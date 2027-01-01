@@ -1,9 +1,3 @@
-use molten_core::world_commit::CaptureRequest;
-use molten_core::world_commit::RevisionRecheck;
-use molten_core::world_commit::WorldCommitCore;
-use molten_core::world_commit::WorldCommitRef;
-use preserves::IOValue;
-
 pub const CONTINUITY_WORLD_COMMIT_RECEIPT_SCHEMA: &str = "molten.world-commit.continuity-capture-receipt.v1";
 pub const CONTINUITY_WORLD_COMMIT_DENIAL_SCHEMA: &str = "molten.world-commit.continuity-capture-denial.v1";
 
@@ -52,8 +46,8 @@ pub struct ContinuitySnapshotCaptureRequest {
     pub prolly_nodes: Vec<ProllyNodeObservation>,
     pub mantle_blobs: Vec<MantleCasBlobObservation>,
     pub retention_cohort_ref: String,
-    pub capture_request: CaptureRequest,
-    pub rechecks: Vec<RevisionRecheck>,
+    pub capture_request: molten_core::world_commit::CaptureRequest,
+    pub rechecks: Vec<molten_core::world_commit::RevisionRecheck>,
 }
 
 /// Canonical published Continuity `WorldCommit` and commit receipt binding the Prolly root,
@@ -61,14 +55,14 @@ pub struct ContinuitySnapshotCaptureRequest {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CanonicalContinuityCommit {
     pub kind: ContinuitySnapshotKind,
-    pub commit_ref: WorldCommitRef,
-    pub core: WorldCommitCore,
+    pub commit_ref: molten_core::world_commit::WorldCommitRef,
+    pub core: molten_core::world_commit::WorldCommitCore,
     pub prolly_root_ref: String,
     pub mantle_blob_refs: Vec<String>,
     pub retention_cohort_ref: String,
-    pub commit_value: IOValue,
+    pub commit_value: preserves::IOValue,
     pub receipt_ref: String,
-    pub receipt_value: IOValue,
+    pub receipt_value: preserves::IOValue,
 }
 
 /// Fail-closed denial reason emitted during Continuity snapshot capture or restore planning.
@@ -106,5 +100,5 @@ pub struct ContinuitySnapshotDenial {
     pub kind: ContinuitySnapshotDenialKind,
     pub detail: String,
     pub receipt_ref: String,
-    pub value: IOValue,
+    pub value: preserves::IOValue,
 }

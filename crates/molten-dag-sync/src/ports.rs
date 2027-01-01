@@ -1,7 +1,4 @@
 use molten_core::dag_sync::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use molten_transport_fabric::fabric;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DagAuthorityObservation {
@@ -36,19 +33,23 @@ pub enum DagTransferOutcome {
 }
 
 pub trait DagAuthorityPort {
-    fn observe_authority(&mut self, plan: &DagSyncPlan) -> Result<DagAuthorityObservation>;
+    fn observe_authority(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagAuthorityObservation>;
 }
 
 pub trait DagResourcePort {
-    fn reserve(&mut self, plan: &DagSyncPlan) -> Result<DagResourceObservation>;
+    fn reserve(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagResourceObservation>;
 
     /// Re-observes an existing reservation before each object fetch without reserving again; a
     /// released or replaced reservation must report `admitted: false` or a different ref.
-    fn confirm(&mut self, plan: &DagSyncPlan, reservation_ref: &str) -> Result<DagResourceObservation>;
+    fn confirm(
+        &mut self,
+        plan: &DagSyncPlan,
+        reservation_ref: &str,
+    ) -> molten_node_host::error::Result<DagResourceObservation>;
 }
 
 pub trait DagTransportPort {
-    fn request(&mut self, request: &DagFetchRequest) -> Result<DagTransferOutcome>;
+    fn request(&mut self, request: &DagFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome>;
 }
 
 // r[impl molten.dag_sync.content_adapter_boundary]
@@ -58,25 +59,23 @@ pub trait DagContentVerificationPort {
         plan: &DagSyncPlan,
         envelope: &DagTransportEnvelope,
         authority_ref: &str,
-    ) -> Result<DagResponseObservation>;
+    ) -> molten_node_host::error::Result<DagResponseObservation>;
 }
 
 // r[impl molten.dag_sync.resume_fencing]
 pub trait DagProgressPort {
-    fn load(&mut self, epoch_ref: &DagEpochRef) -> Result<Option<DagSyncProgress>>;
-    fn store(&mut self, progress: &DagSyncProgress) -> Result<String>;
+    fn load(&mut self, epoch_ref: &DagEpochRef) -> molten_node_host::error::Result<Option<DagSyncProgress>>;
+    fn store(&mut self, progress: &DagSyncProgress) -> molten_node_host::error::Result<String>;
 }
 
 pub trait DagObservationPort {
-    fn publish_response(&mut self, response: &CanonicalDagRecord) -> Result<()>;
-    fn publish_progress(&mut self, progress: &CanonicalDagRecord) -> Result<()>;
+    fn publish_response(&mut self, response: &super::CanonicalDagRecord) -> molten_node_host::error::Result<()>;
+    fn publish_progress(&mut self, progress: &super::CanonicalDagRecord) -> molten_node_host::error::Result<()>;
 }
 
 pub trait DagReceiptPort {
-    fn publish_receipt(&mut self, receipt: &CanonicalDagRecord) -> Result<()>;
+    fn publish_receipt(&mut self, receipt: &super::CanonicalDagRecord) -> molten_node_host::error::Result<()>;
 }
-
-use super::CanonicalDagRecord;
 
 pub const DAG_SYNC_PORT_ID: &str = "molten.extension.dag-sync";
 pub const DAG_SYNC_PORT_VERSION: &str = "v1";
@@ -86,10 +85,12 @@ pub const DAG_SYNC_OPERATION: &str = "sync";
 pub fn dag_sync_port_descriptor(
     profile_ref: &str,
     conformance_refs: &[String],
-) -> Result<fabric::FabricPortDescriptor> {
+) -> molten_node_host::error::Result<molten_transport_fabric::fabric::FabricPortDescriptor> {
     molten_preserves_shell::validate_content_ref(profile_ref)?;
     if conformance_refs.is_empty() || conformance_refs.len() >= 128 {
-        return Err(Failure::invalid_harness("DAG fabric binding requires bounded reviewed conformance refs"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "DAG fabric binding requires bounded reviewed conformance refs",
+        ));
     }
     for reference in conformance_refs {
         molten_preserves_shell::validate_content_ref(reference)?;
@@ -98,38 +99,38 @@ pub fn dag_sync_port_descriptor(
     reviewed.push(profile_ref.to_string());
     reviewed.sort();
     reviewed.dedup();
-    Ok(fabric::FabricPortDescriptor {
-        schema: fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
+    Ok(molten_transport_fabric::fabric::FabricPortDescriptor {
+        schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
         port_id: DAG_SYNC_PORT_ID.to_string(),
         version: DAG_SYNC_PORT_VERSION.to_string(),
-        class: fabric::FabricPortClass::Transport,
+        class: molten_transport_fabric::fabric::FabricPortClass::Transport,
         operation_classes: vec![DAG_SYNC_OPERATION.to_string()],
         input_schema_refs: vec![dag_sync_request_schema_ref()?],
         output_schema_refs: vec![dag_sync_receipt_schema_ref()?],
         authority_requirements: vec![
-            fabric::FabricAuthority::Transport,
-            fabric::FabricAuthority::Policy,
-            fabric::FabricAuthority::Resources,
-            fabric::FabricAuthority::Evidence,
+            molten_transport_fabric::fabric::FabricAuthority::Transport,
+            molten_transport_fabric::fabric::FabricAuthority::Policy,
+            molten_transport_fabric::fabric::FabricAuthority::Resources,
+            molten_transport_fabric::fabric::FabricAuthority::Evidence,
         ],
         resource_requirements: vec![
-            fabric::FabricResource::Memory,
-            fabric::FabricResource::NetworkBytes,
-            fabric::FabricResource::Concurrency,
-            fabric::FabricResource::QueueDepth,
-            fabric::FabricResource::LogicalTime,
-            fabric::FabricResource::Diagnostics,
+            molten_transport_fabric::fabric::FabricResource::Memory,
+            molten_transport_fabric::fabric::FabricResource::NetworkBytes,
+            molten_transport_fabric::fabric::FabricResource::Concurrency,
+            molten_transport_fabric::fabric::FabricResource::QueueDepth,
+            molten_transport_fabric::fabric::FabricResource::LogicalTime,
+            molten_transport_fabric::fabric::FabricResource::Diagnostics,
         ],
-        determinism: fabric::DeterminismClass::ExternalEffect,
-        replay: fabric::ReplayClass::RecordedEffectRequired,
+        determinism: molten_transport_fabric::fabric::DeterminismClass::ExternalEffect,
+        replay: molten_transport_fabric::fabric::ReplayClass::RecordedEffectRequired,
         implementation_profile: "bounded-admitted-dag-sync-v1".to_string(),
         conformance_refs: reviewed,
-        non_claims: fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
+        non_claims: molten_transport_fabric::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
         enabled: true,
     })
 }
 
-pub fn dag_sync_request_schema_ref() -> Result<String> {
+pub fn dag_sync_request_schema_ref() -> molten_node_host::error::Result<String> {
     schema_ref("molten-dag-sync-request-v1", &[
         "roots",
         "strategy",
@@ -142,7 +143,7 @@ pub fn dag_sync_request_schema_ref() -> Result<String> {
         "bounds",
     ])
 }
-pub fn dag_sync_receipt_schema_ref() -> Result<String> {
+pub fn dag_sync_receipt_schema_ref() -> molten_node_host::error::Result<String> {
     schema_ref("molten-dag-sync-receipt-v1", &[
         "decision",
         "plan",
@@ -156,7 +157,7 @@ pub fn dag_sync_receipt_schema_ref() -> Result<String> {
         "non-claims",
     ])
 }
-fn schema_ref(label: &str, fields: &[&str]) -> Result<String> {
+fn schema_ref(label: &str, fields: &[&str]) -> molten_node_host::error::Result<String> {
     molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("dag-sync-fabric-schema-v1", vec![
         molten_preserves_shell::string(label),
         molten_preserves_shell::sequence(fields.iter().map(molten_preserves_shell::string).collect()),

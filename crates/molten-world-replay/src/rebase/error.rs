@@ -1,5 +1,3 @@
-use std::fmt;
-
 /// Fail-closed validation and planning errors for policy-rebase early cutoff.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[octet::sealed_enum]
@@ -50,8 +48,8 @@ pub enum PolicyRebaseError {
     },
 }
 
-impl fmt::Display for PolicyRebaseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for PolicyRebaseError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidDigest { field, value } => {
                 write!(f, "{field} must be a canonical 64-char lowercase BLAKE3 hex digest, got '{value}'")

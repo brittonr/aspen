@@ -122,8 +122,11 @@ impl TransportCommandShell for IrohAdapter {
         &self.profile.profile.profile_id
     }
 
-    fn execute_command(&mut self, command: &TransportCommand) -> FabricPortResult<Transition> {
-        self.execute(command).map_err(|error| FabricPortError::transport(error.to_string()))
+    fn execute_command(
+        &mut self,
+        command: &TransportCommand,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Transition> {
+        map_port_result(self.execute(command))
     }
 }
 
@@ -146,11 +149,15 @@ pub(super) async fn run_iroh_loopback(
         let connection = tokio::time::timeout(timeout, client.connect(server.addr(), &alpn_bytes))
             .await
             .map_err(|_| molten_node_host::error::Failure::invalid_harness("live Iroh connect timed out"))?
-            .map_err(iroh_error)?;
+            .map_err(|error| {
+                molten_node_host::error::Failure::invalid_harness_context("live Iroh transport failed", error)
+            })?;
         let (mut send, mut receive) = tokio::time::timeout(timeout, connection.open_bi())
             .await
             .map_err(|_| molten_node_host::error::Failure::invalid_harness("live Iroh stream open timed out"))?
-            .map_err(iroh_error)?;
+            .map_err(|error| {
+                molten_node_host::error::Failure::invalid_harness_context("live Iroh transport failed", error)
+            })?;
         write_bounded_frame(&mut send, payload, max_frame_bytes, timeout)
             .await
             .map_err(|failure| in_loopback_phase("client write", failure))?;
@@ -185,7 +192,7 @@ pub(super) async fn bind_loopback_endpoint(
         .alpns(vec![alpn_bytes.to_vec()])
         .bind()
         .await
-        .map_err(iroh_error)
+        .map_err(|error| molten_node_host::error::Failure::invalid_harness_context("live Iroh transport failed", error))
 }
 
 /// Accepts one connection and one bidirectional stream, echoes the length-prefixed bounded frame,
@@ -204,12 +211,16 @@ pub(super) async fn echo_one_stream(
     let connection = tokio::time::timeout(timeout, incoming)
         .await
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("live Iroh handshake timed out"))?
-        .map_err(iroh_error)?;
+        .map_err(|error| {
+            molten_node_host::error::Failure::invalid_harness_context("live Iroh transport failed", error)
+        })?;
     let remote_transport_identity_ref = blake3_ref(connection.remote_id().to_string().as_bytes());
     let (mut send, mut receive) = tokio::time::timeout(timeout, connection.accept_bi())
         .await
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("live Iroh stream accept timed out"))?
-        .map_err(iroh_error)?;
+        .map_err(|error| {
+            molten_node_host::error::Failure::invalid_harness_context("live Iroh transport failed", error)
+        })?;
     let received = read_bounded_frame(&mut receive, max_frame_bytes, timeout)
         .await
         .map_err(|failure| in_loopback_phase("server read", failure))?;
@@ -259,10 +270,6 @@ pub(super) fn command_session_id(command: &TransportCommand) -> Option<&ScopedTr
 
 pub(super) fn blake3_ref(bytes: &[u8]) -> String {
     format!("blake3:{}", blake3::hash(bytes).to_hex())
-}
-
-pub(super) fn iroh_error(error: impl std::fmt::Display) -> molten_node_host::error::Failure {
-    molten_node_host::error::Failure::invalid_harness(format!("live Iroh transport failed: {error}"))
 }
 
 pub(super) fn adapter_validation_error(label: &str, issues: &impl std::fmt::Debug) -> molten_node_host::error::Failure {

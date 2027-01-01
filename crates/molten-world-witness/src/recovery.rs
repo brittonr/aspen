@@ -81,7 +81,8 @@ pub(crate) fn reservation<T: super::provider::Transport, P: super::provider::Por
     let candidate = super::lifecycle::reserve::candidate(request.stage)?;
     let minimum = match &request.stage.staged.retained {
         molten_core::world_witness::RetainedWitnessState::Present(highest) => highest.checkpoint.revision,
-        _ => 0,
+        molten_core::world_witness::RetainedWitnessState::Empty
+        | molten_core::world_witness::RetainedWitnessState::Missing => 0,
     };
     let recovered = provider.recover_reservation(&candidate, minimum).map_err(super::store::failure)?;
     if let Some(reservation) = &recovered {

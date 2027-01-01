@@ -25,7 +25,19 @@ fn collect_persistence_effects(effects: &[molten_raft_core::model::ReplicaEffect
         .iter()
         .map(|effect| match effect {
             molten_raft_core::model::ReplicaEffect::PersistEntries { entries: batch, .. } => batch.len(),
-            _ => 0,
+            molten_raft_core::model::ReplicaEffect::PersistHardState { .. }
+            | molten_raft_core::model::ReplicaEffect::PersistRebuildMarker { .. }
+            | molten_raft_core::model::ReplicaEffect::FlushLog { .. }
+            | molten_raft_core::model::ReplicaEffect::PersistCommit { .. }
+            | molten_raft_core::model::ReplicaEffect::PersistSnapshot { .. }
+            | molten_raft_core::model::ReplicaEffect::Send { .. }
+            | molten_raft_core::model::ReplicaEffect::ArmElectionTimer { .. }
+            | molten_raft_core::model::ReplicaEffect::ArmHeartbeatTimer
+            | molten_raft_core::model::ReplicaEffect::RestoreApplicationSnapshot { .. }
+            | molten_raft_core::model::ReplicaEffect::ApplyCommitted { .. }
+            | molten_raft_core::model::ReplicaEffect::ProposalOutcome { .. }
+            | molten_raft_core::model::ReplicaEffect::ReadOutcome { .. }
+            | molten_raft_core::model::ReplicaEffect::LifecycleChanged { .. } => 0,
         })
         .sum();
     let mut truncate_from: Option<u64> = None;

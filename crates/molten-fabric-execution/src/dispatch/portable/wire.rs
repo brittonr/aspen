@@ -170,47 +170,45 @@ impl PortableActorSnapshotV1 {
         expected_module_blake3: Option<&str>,
         expected_source_arch: Option<super::types::NodeArch>,
     ) -> Result<(), super::fault::ClusterRouterError> {
+        self.verify_header(expected_actor_id, expected_module_blake3, expected_source_arch)?;
+        self.verify_memory_and_digest(expected_actor_id)
+    }
+
+    fn verify_header(
+        &self,
+        expected_actor_id: &str,
+        expected_module_blake3: Option<&str>,
+        expected_source_arch: Option<super::types::NodeArch>,
+    ) -> Result<(), super::fault::ClusterRouterError> {
         if self.schema != PORTABLE_SNAPSHOT_SCHEMA_V1 {
-            return Err(super::fault::ClusterRouterError::PortableSnapshotInvalid {
-                actor_id: expected_actor_id.to_string(),
-                reason: format!("unsupported snapshot schema '{}'", self.schema),
-            });
+            return Err(invalid_snapshot(expected_actor_id, format!("unsupported snapshot schema '{}'", self.schema)));
         }
         if self.actor_id != expected_actor_id {
-            return Err(super::fault::ClusterRouterError::PortableSnapshotInvalid {
-                actor_id: expected_actor_id.to_string(),
-                reason: format!("snapshot actor_id '{}' != expected '{}'", self.actor_id, expected_actor_id),
-            });
+            return Err(invalid_snapshot(
+                expected_actor_id,
+                format!("snapshot actor_id '{}' != expected '{}'", self.actor_id, expected_actor_id),
+            ));
         }
         if let Some(expected_arch) = expected_source_arch
             && self.source_arch != expected_arch
         {
-            return Err(super::fault::ClusterRouterError::PortableSnapshotInvalid {
-                actor_id: expected_actor_id.to_string(),
-                reason: format!(
+            return Err(invalid_snapshot(
+                expected_actor_id,
+                format!(
                     "snapshot source_arch '{}' != source node arch '{}'",
                     self.source_arch.as_str(),
                     expected_arch.as_str()
                 ),
-            });
+            ));
         }
         if !super::digest::is_valid_blake3_ref(&self.module_blake3) {
-            return Err(super::fault::ClusterRouterError::PortableSnapshotInvalid {
-                actor_id: expected_actor_id.to_string(),
-                reason: "invalid module_blake3 digest format".into(),
-            });
+            return Err(invalid_snapshot(expected_actor_id, "invalid module_blake3 digest format"));
         }
         if !super::digest::is_valid_blake3_ref(&self.linear_memory_blake3) {
-            return Err(super::fault::ClusterRouterError::PortableSnapshotInvalid {
-                actor_id: expected_actor_id.to_string(),
-                reason: "invalid linear_memory_blake3 digest format".into(),
-            });
+            return Err(invalid_snapshot(expected_actor_id, "invalid linear_memory_blake3 digest format"));
         }
         if !super::digest::is_valid_blake3_ref(&self.snapshot_digest) {
-            return Err(super::fault::ClusterRouterError::PortableSnapshotInvalid {
-                actor_id: expected_actor_id.to_string(),
-                reason: "invalid snapshot_digest format".into(),
-            });
+            return Err(invalid_snapshot(expected_actor_id, "invalid snapshot_digest format"));
         }
         if let Some(expected_mod) = expected_module_blake3
             && self.module_blake3 != expected_mod
@@ -221,56 +219,61 @@ impl PortableActorSnapshotV1 {
                 actual: self.module_blake3.clone(),
             });
         }
+        Ok(())
+    }
+
+    fn verify_memory_and_digest(&self, expected_actor_id: &str) -> Result<(), super::fault::ClusterRouterError> {
         if self.linear_memory_pages == 0 || self.linear_memory_pages > MAX_PORTABLE_MEMORY_PAGES {
-            return Err(super::fault::ClusterRouterError::PortableSnapshotInvalid {
-                actor_id: expected_actor_id.to_string(),
-                reason: format!(
+            return Err(invalid_snapshot(
+                expected_actor_id,
+                format!(
                     "linear_memory_pages {} out of bounds 1..={MAX_PORTABLE_MEMORY_PAGES}",
                     self.linear_memory_pages
                 ),
-            });
+            ));
         }
         let expected_len = usize::try_from(self.linear_memory_pages)
             .ok()
             .and_then(|pages| pages.checked_mul(WASM_PAGE_SIZE_BYTES))
-            .ok_or_else(|| super::fault::ClusterRouterError::PortableSnapshotInvalid {
-                actor_id: expected_actor_id.to_string(),
-                reason: "linear memory size overflow".into(),
-            })?;
+            .ok_or_else(|| invalid_snapshot(expected_actor_id, "linear memory size overflow"))?;
         if self.linear_memory.len() != expected_len {
-            return Err(super::fault::ClusterRouterError::PortableSnapshotInvalid {
-                actor_id: expected_actor_id.to_string(),
-                reason: format!("linear memory length {} != expected {expected_len}", self.linear_memory.len()),
-            });
+            return Err(invalid_snapshot(
+                expected_actor_id,
+                format!("linear memory length {} != expected {expected_len}", self.linear_memory.len()),
+            ));
         }
         let observed_mem_digest = super::digest::blake3_ref(&self.linear_memory);
         if observed_mem_digest != self.linear_memory_blake3 {
-            return Err(super::fault::ClusterRouterError::PortableSnapshotInvalid {
-                actor_id: expected_actor_id.to_string(),
-                reason: format!(
+            return Err(invalid_snapshot(
+                expected_actor_id,
+                format!(
                     "linear_memory_blake3 mismatch: expected {}, observed {observed_mem_digest}",
                     self.linear_memory_blake3
                 ),
-            });
+            ));
         }
         for pair in self.globals_canonical.windows(2) {
             if pair[0].name >= pair[1].name {
-                return Err(super::fault::ClusterRouterError::PortableSnapshotInvalid {
-                    actor_id: expected_actor_id.to_string(),
-                    reason: "globals_canonical must be strictly sorted with unique names".into(),
-                });
+                return Err(invalid_snapshot(
+                    expected_actor_id,
+                    "globals_canonical must be strictly sorted with unique names",
+                ));
             }
         }
         let observed_digest = self.compute_digest();
         if observed_digest != self.snapshot_digest {
-            return Err(super::fault::ClusterRouterError::PortableSnapshotInvalid {
-                actor_id: expected_actor_id.to_string(),
-                reason: format!(
-                    "snapshot_digest mismatch: expected {}, observed {observed_digest}",
-                    self.snapshot_digest
-                ),
-            });
+            return Err(invalid_snapshot(
+                expected_actor_id,
+                format!("snapshot_digest mismatch: expected {}, observed {observed_digest}", self.snapshot_digest),
+            ));
         }
         Ok(())
+    }
+}
+
+fn invalid_snapshot(actor_id: &str, reason: impl Into<String>) -> super::fault::ClusterRouterError {
+    super::fault::ClusterRouterError::PortableSnapshotInvalid {
+        actor_id: actor_id.to_string(),
+        reason: reason.into(),
     }
 }

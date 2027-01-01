@@ -4,11 +4,6 @@
 // `cargo test -p molten --release --lib codec::encoding_throughput -- --ignored --nocapture`
 // Timings are diagnostic observations of one host, never correctness; the bytes are asserted equal.
 
-#![allow(
-    tigerstyle::ambient_clock,
-    reason = "the measurement harness records wall-clock latency of one diagnostic run; no decision reads the clock"
-)]
-
 const SMALL_ROUNDS: u32 = 20_000;
 const LARGE_ROUNDS: u32 = 200;
 const COLLECTION_ENTRIES: u32 = 1_024;
@@ -58,15 +53,24 @@ fn large_collections_record() -> super::IoValue {
     super::IoValue::new(vec![super::IoValue::new(set), super::IoValue::new(map)])
 }
 
-fn nanos_per_round(rounds: u32, mut encode: impl FnMut() -> Vec<u8>) -> u128 {
-    let started = std::time::Instant::now();
+fn nanos_per_round(
+    clock: &molten_node_host::host_clock::HostClock,
+    rounds: u32,
+    mut encode: impl FnMut() -> Vec<u8>,
+) -> u128 {
+    let started = clock.now_monotonic();
     for _ in 0..rounds {
         std::hint::black_box(encode());
     }
-    started.elapsed().as_nanos().checked_div(u128::from(rounds)).expect("at least one round")
+    clock
+        .now_monotonic()
+        .saturating_duration_since(started)
+        .as_nanos()
+        .checked_div(u128::from(rounds))
+        .expect("at least one round")
 }
 
-fn measure(label: &str, value: &super::IoValue, rounds: u32) {
+fn measure(clock: &molten_node_host::host_clock::HostClock, label: &str, value: &super::IoValue, rounds: u32) {
     let writer = || preserves::write_iovalue_packed(value, false).expect("PackedWriter bytes");
     let tree = || {
         let packed = crate::bridge::values::packed_from_iovalue(value).expect("kernel model");
@@ -75,9 +79,9 @@ fn measure(label: &str, value: &super::IoValue, rounds: u32) {
     let borrowed = || crate::bridge::encode::write_iovalue(value).expect("borrowed bytes");
     assert_eq!(borrowed(), writer());
     assert_eq!(tree(), writer());
-    let writer_ns = nanos_per_round(rounds, writer);
-    let tree_ns = nanos_per_round(rounds, tree);
-    let borrowed_ns = nanos_per_round(rounds, borrowed);
+    let writer_ns = nanos_per_round(clock, rounds, writer);
+    let tree_ns = nanos_per_round(clock, rounds, tree);
+    let borrowed_ns = nanos_per_round(clock, rounds, borrowed);
     eprintln!(
         "{label}: {} bytes; PackedWriter {writer_ns} ns, PackedValue tree {tree_ns} ns, borrowed {borrowed_ns} ns",
         writer().len()
@@ -87,7 +91,8 @@ fn measure(label: &str, value: &super::IoValue, rounds: u32) {
 #[test]
 #[ignore = "diagnostic measurement; run explicitly and record the output"]
 fn writer_tree_and_borrowed_paths() {
-    measure("world-commit", &world_commit_record(), SMALL_ROUNDS);
-    measure("raft-envelope", &raft_envelope_record(), SMALL_ROUNDS);
-    measure("large-set-and-dictionary", &large_collections_record(), LARGE_ROUNDS);
+    let clock = molten_node_host::host_clock::HostClock::open_ambient();
+    measure(&clock, "world-commit", &world_commit_record(), SMALL_ROUNDS);
+    measure(&clock, "raft-envelope", &raft_envelope_record(), SMALL_ROUNDS);
+    measure(&clock, "large-set-and-dictionary", &large_collections_record(), LARGE_ROUNDS);
 }

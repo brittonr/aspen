@@ -110,65 +110,10 @@ impl ProllyRetentionPort for LocalProllyBlockStore {
             .database
             .begin_write()
             .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Write, error))?;
+        if let Some(mismatch) = verify_write_retention_inventory(&write, expected, candidates)? {
+            return Ok(mismatch);
+        }
         {
-            let heads = write
-                .open_table(PROLLY_HEADS_TABLE)
-                .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
-            let mut roots = Vec::with_capacity(MAX_HEADS);
-            for head in heads
-                .iter()
-                .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?
-            {
-                let (_key, value) =
-                    head.map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
-                let head = decode_head(value.value())
-                    .map_err(|error| ProllyPortError::new(error.code, error.detail, false))?;
-                roots.push(head.root.top_node_ref);
-            }
-            roots.sort();
-            roots.dedup();
-            if roots != expected.roots {
-                return Ok(GcDeletionOutcome::InventoryMismatch {
-                    reason: "published-roots-changed",
-                });
-            }
-            let meta = write
-                .open_table(PROLLY_META_TABLE)
-                .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
-            let retention_generation = meta
-                .get(PROLLY_RETENTION_GENERATION_KEY)
-                .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?
-                .map(|value| value.value())
-                .unwrap_or(0);
-            if retention_generation != expected.retention_generation {
-                return Ok(GcDeletionOutcome::InventoryMismatch {
-                    reason: "retention-generation-changed",
-                });
-            }
-            let pins = write
-                .open_table(PROLLY_PINS_TABLE)
-                .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
-            let mut pinned = Vec::with_capacity(MAX_PINS);
-            for pin in pins
-                .iter()
-                .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?
-            {
-                let (key, _value) =
-                    pin.map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
-                pinned.push(NodeRef::new(key.value().to_string()));
-            }
-            pinned.sort();
-            pinned.dedup();
-            if !expected.pins.iter().all(|pin| pinned.contains(pin)) {
-                return Ok(GcDeletionOutcome::InventoryMismatch {
-                    reason: "expected-pin-missing",
-                });
-            }
-            if candidates.iter().any(|candidate| pinned.contains(candidate)) {
-                return Ok(GcDeletionOutcome::InventoryMismatch {
-                    reason: "candidate-is-pinned",
-                });
-            }
             let mut blocks = write
                 .open_table(PROLLY_BLOCKS_TABLE)
                 .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Write, error))?;
@@ -185,4 +130,69 @@ impl ProllyRetentionPort for LocalProllyBlockStore {
             deleted: candidates.to_vec(),
         })
     }
+}
+
+fn verify_write_retention_inventory(
+    write: &redb::WriteTransaction,
+    expected: &ProllyRetentionInventory,
+    candidates: &[NodeRef],
+) -> ProllyPortResult<Option<GcDeletionOutcome>> {
+    let heads = write
+        .open_table(PROLLY_HEADS_TABLE)
+        .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
+    let mut roots = Vec::with_capacity(MAX_HEADS);
+    for head in heads
+        .iter()
+        .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?
+    {
+        let (_key, value) =
+            head.map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
+        let head = decode_head(value.value()).map_err(|error| ProllyPortError::new(error.code, error.detail, false))?;
+        roots.push(head.root.top_node_ref);
+    }
+    roots.sort();
+    roots.dedup();
+    if roots != expected.roots {
+        return Ok(Some(GcDeletionOutcome::InventoryMismatch {
+            reason: "published-roots-changed",
+        }));
+    }
+    let meta = write
+        .open_table(PROLLY_META_TABLE)
+        .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
+    let retention_generation = meta
+        .get(PROLLY_RETENTION_GENERATION_KEY)
+        .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?
+        .map(|value| value.value())
+        .unwrap_or(0);
+    if retention_generation != expected.retention_generation {
+        return Ok(Some(GcDeletionOutcome::InventoryMismatch {
+            reason: "retention-generation-changed",
+        }));
+    }
+    let pins = write
+        .open_table(PROLLY_PINS_TABLE)
+        .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
+    let mut pinned = Vec::with_capacity(MAX_PINS);
+    for pin in pins
+        .iter()
+        .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?
+    {
+        let (key, _value) =
+            pin.map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
+        pinned.push(NodeRef::new(key.value().to_string()));
+    }
+    pinned.sort();
+    pinned.dedup();
+    if !expected.pins.iter().all(|pin| pinned.contains(pin)) {
+        return Ok(Some(GcDeletionOutcome::InventoryMismatch {
+            reason: "expected-pin-missing",
+        }));
+    }
+    if candidates.iter().any(|candidate| pinned.contains(candidate)) {
+        return Ok(Some(GcDeletionOutcome::InventoryMismatch {
+            reason: "candidate-is-pinned",
+        }));
+    }
+    Ok(None)
 }

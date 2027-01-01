@@ -1,29 +1,18 @@
-use molten_core::world_snapshot::SnapshotClass;
-use molten_core::world_snapshot::SnapshotRestoreStep;
-
 use super::super::super::*;
-use super::support::Admission;
-use super::support::ChaosObserver;
-use super::support::Handles;
-use super::support::Materializer;
-use super::support::OpaqueRuntime;
-use super::support::Receipts;
-use super::support::binding;
-use super::support::fixture;
 
 // r[verify molten.world_snapshot.opaque]
 // r[verify molten.world_snapshot.restore]
 #[test]
 fn exact_chaoscontrol_descriptor_restores_before_activation_and_receipt() {
-    let (_chaos, descriptor) = fixture();
-    assert_eq!(descriptor.class, SnapshotClass::Opaque);
+    let (_chaos, descriptor) = super::support::fixture();
+    assert_eq!(descriptor.class, molten_core::world_snapshot::SnapshotClass::Opaque);
     let destination = descriptor.cohort.clone();
-    let mut materialization = Materializer;
-    let mut chaoscontrol = ChaosObserver;
-    let mut admission = Admission::current();
-    let mut handles = Handles;
-    let mut runtime = OpaqueRuntime;
-    let mut receipts = Receipts::default();
+    let mut materialization = super::support::Materializer;
+    let mut chaoscontrol = super::support::ChaosObserver;
+    let mut admission = super::support::Admission::current();
+    let mut handles = super::support::Handles;
+    let mut runtime = super::support::OpaqueRuntime;
+    let mut receipts = super::support::Receipts::default();
 
     let outcome = restore_opaque_snapshot(&descriptor, &destination, OpaqueSnapshotPorts {
         materialization: &mut materialization,
@@ -38,7 +27,7 @@ fn exact_chaoscontrol_descriptor_restores_before_activation_and_receipt() {
     assert_eq!(receipts.published, 1);
     assert_eq!(
         outcome.observations.last().map(|observation| observation.step),
-        Some(SnapshotRestoreStep::ActivateRuntime)
+        Some(molten_core::world_snapshot::SnapshotRestoreStep::ActivateRuntime)
     );
     assert!(outcome.plan.artifact_ref.starts_with("blake3:"));
     assert!(outcome.receipt.artifact_ref.starts_with("blake3:"));
@@ -47,23 +36,23 @@ fn exact_chaoscontrol_descriptor_restores_before_activation_and_receipt() {
 // r[verify molten.world_snapshot.verification]
 #[test]
 fn descriptor_identity_drift_is_rejected_before_molten_mapping() {
-    let (mut envelope, _descriptor) = fixture();
+    let (mut envelope, _descriptor) = super::support::fixture();
     envelope.descriptor.architecture = "aarch64".to_string();
-    let result = map_chaoscontrol_snapshot(&envelope, binding());
+    let result = map_chaoscontrol_snapshot(&envelope, super::support::binding());
     assert!(result.is_err());
 }
 
 // r[verify molten.world_snapshot.verification]
 #[test]
 fn opaque_restore_denies_a_crossed_chaoscontrol_observation() {
-    let (_chaos, descriptor) = fixture();
+    let (_chaos, descriptor) = super::support::fixture();
     let destination = descriptor.cohort.clone();
-    let mut materialization = Materializer;
+    let mut materialization = super::support::Materializer;
     let mut chaoscontrol = CrossedChaosObserver;
-    let mut admission = Admission::current();
-    let mut handles = Handles;
-    let mut runtime = OpaqueRuntime;
-    let mut receipts = Receipts::default();
+    let mut admission = super::support::Admission::current();
+    let mut handles = super::support::Handles;
+    let mut runtime = super::support::OpaqueRuntime;
+    let mut receipts = super::support::Receipts::default();
 
     let result = restore_opaque_snapshot(&descriptor, &destination, OpaqueSnapshotPorts {
         materialization: &mut materialization,
@@ -105,7 +94,7 @@ fn framed_identity(domain: &str, label: &str, bytes: &[u8]) -> String {
 // r[verify molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
 #[test]
 fn chaoscontrol_fact_and_component_identities_hash_the_explicit_preserves_projection() {
-    let (envelope, descriptor) = fixture();
+    let (envelope, descriptor) = super::support::fixture();
     let fact = |kind| {
         descriptor
             .cohort

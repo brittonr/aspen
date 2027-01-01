@@ -271,7 +271,7 @@ fn octet_rule_passes_production_noble_admit_core_verifier_with_zero_findings() {
         assert_eq!(report.decision, "pass", "unexpected findings: {:?}", report.diagnostics);
         assert!(report.findings.is_empty());
         assert!(report.files_scanned >= 5, "expected all noble_admit_core source files scanned");
-        for file in ["verify.rs", "pinned_root.rs", "envelope.rs"] {
+        for file in ["verify.rs", "keyring.rs", "envelope.rs"] {
             let src = dir.read_to_string(file).expect("read noble_admit_core source");
             assert!(!src.contains("#[allow("), "{file} must have zero suppression annotations");
         }

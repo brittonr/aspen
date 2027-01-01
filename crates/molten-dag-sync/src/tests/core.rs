@@ -85,7 +85,7 @@ fn receipt_requires_complete_non_claims() {
 pub(super) struct Authority;
 
 impl DagAuthorityPort for Authority {
-    fn observe_authority(&mut self, plan: &DagSyncPlan) -> Result<DagAuthorityObservation> {
+    fn observe_authority(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagAuthorityObservation> {
         Ok(DagAuthorityObservation {
             authority_ref: digest('7'),
             plan_ref: plan.plan_ref.clone(),
@@ -99,7 +99,7 @@ impl DagAuthorityPort for Authority {
 pub(super) struct Resources;
 
 impl DagResourcePort for Resources {
-    fn reserve(&mut self, plan: &DagSyncPlan) -> Result<DagResourceObservation> {
+    fn reserve(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagResourceObservation> {
         Ok(DagResourceObservation {
             reservation_ref: digest('8'),
             plan_ref: plan.plan_ref.clone(),
@@ -107,7 +107,11 @@ impl DagResourcePort for Resources {
         })
     }
 
-    fn confirm(&mut self, plan: &DagSyncPlan, _reservation_ref: &str) -> Result<DagResourceObservation> {
+    fn confirm(
+        &mut self,
+        plan: &DagSyncPlan,
+        _reservation_ref: &str,
+    ) -> molten_node_host::error::Result<DagResourceObservation> {
         self.reserve(plan)
     }
 }
@@ -118,7 +122,7 @@ pub(super) struct Transport {
 }
 
 impl DagTransportPort for Transport {
-    fn request(&mut self, request: &DagFetchRequest) -> Result<DagTransferOutcome> {
+    fn request(&mut self, request: &DagFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome> {
         if self.defer_after == Some(self.calls) {
             return Ok(DagTransferOutcome::Deferred(digest('a')));
         }
@@ -142,7 +146,7 @@ impl DagContentVerificationPort for Content {
         plan: &DagSyncPlan,
         envelope: &DagTransportEnvelope,
         _authority_ref: &str,
-    ) -> Result<DagResponseObservation> {
+    ) -> molten_node_host::error::Result<DagResponseObservation> {
         Ok(DagResponseObservation {
             epoch_ref: plan.epoch_ref.clone(),
             generation: plan.generation,
@@ -158,15 +162,15 @@ impl DagContentVerificationPort for Content {
 pub(super) struct Progress {
     pub(super) loaded: Option<DagSyncProgress>,
     pub(super) stored: Vec<DagSyncProgress>,
-    pub(super) events: Rc<RefCell<Vec<&'static str>>>,
+    pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<&'static str>>>,
 }
 
 impl DagProgressPort for Progress {
-    fn load(&mut self, _epoch_ref: &DagEpochRef) -> Result<Option<DagSyncProgress>> {
+    fn load(&mut self, _epoch_ref: &DagEpochRef) -> molten_node_host::error::Result<Option<DagSyncProgress>> {
         Ok(self.loaded.clone())
     }
 
-    fn store(&mut self, progress: &DagSyncProgress) -> Result<String> {
+    fn store(&mut self, progress: &DagSyncProgress) -> molten_node_host::error::Result<String> {
         self.events.borrow_mut().push("store-progress");
         self.stored.push(progress.clone());
         Ok(digest('c'))
@@ -174,28 +178,28 @@ impl DagProgressPort for Progress {
 }
 
 pub(super) struct Observations {
-    pub(super) events: Rc<RefCell<Vec<&'static str>>>,
+    pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<&'static str>>>,
 }
 
 impl DagObservationPort for Observations {
-    fn publish_response(&mut self, _response: &CanonicalDagRecord) -> Result<()> {
+    fn publish_response(&mut self, _response: &CanonicalDagRecord) -> molten_node_host::error::Result<()> {
         self.events.borrow_mut().push("publish-response");
         Ok(())
     }
 
-    fn publish_progress(&mut self, _progress: &CanonicalDagRecord) -> Result<()> {
+    fn publish_progress(&mut self, _progress: &CanonicalDagRecord) -> molten_node_host::error::Result<()> {
         self.events.borrow_mut().push("publish-progress");
         Ok(())
     }
 }
 
 pub(super) struct Receipts {
-    pub(super) events: Rc<RefCell<Vec<&'static str>>>,
+    pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<&'static str>>>,
     pub(super) count: usize,
 }
 
 impl DagReceiptPort for Receipts {
-    fn publish_receipt(&mut self, _receipt: &CanonicalDagRecord) -> Result<()> {
+    fn publish_receipt(&mut self, _receipt: &CanonicalDagRecord) -> molten_node_host::error::Result<()> {
         self.events.borrow_mut().push("publish-receipt");
         self.count += 1;
         Ok(())
@@ -205,7 +209,7 @@ impl DagReceiptPort for Receipts {
 // r[verify molten.dag_sync.receiver_driven]
 #[test]
 fn receiver_driven_shell_persists_each_verified_object_and_receipt_last() {
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut authority = Authority;
     let mut resources = Resources;
     let mut transport = Transport {

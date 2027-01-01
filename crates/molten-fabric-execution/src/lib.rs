@@ -4,10 +4,6 @@
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::module_file_count,
-    reason = "execution separates canonical contracts, application ports, live mechanics, simulation, and tests"
-)]
 
 mod canonical;
 #[path = "cluster_router/mod.rs"]

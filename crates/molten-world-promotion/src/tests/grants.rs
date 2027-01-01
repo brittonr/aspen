@@ -2,10 +2,8 @@
 //! them.
 
 use molten_core::world_promotion::*;
-use molten_node_host::error::Result;
 
 use super::super::*;
-use super::support::CURRENT_GENERATION;
 
 pub(super) const OBSERVED_UNIX_SECONDS: u64 = 1_000;
 pub(super) const GRANT_EXPIRES_AT: u64 = 2_000;
@@ -25,7 +23,7 @@ pub(super) fn operator_grant(
         branch_id: request.branch_id.clone(),
         authority_ref: request.authority.authority_ref.clone(),
         policy_ref: request.policy_ref.clone(),
-        generation: CURRENT_GENERATION + 1,
+        generation: super::support::CURRENT_GENERATION + 1,
         admitted: true,
         target,
         nonce: grant_nonce(label),
@@ -112,7 +110,10 @@ pub(super) struct Current {
 }
 
 impl WorldPromotionCurrentPort for Current {
-    fn observe_transaction(&mut self, plan: &WorldPromotionPlan) -> Result<WorldPromotionTransactionFacts> {
+    fn observe_transaction(
+        &mut self,
+        plan: &WorldPromotionPlan,
+    ) -> molten_node_host::error::Result<WorldPromotionTransactionFacts> {
         Ok(transaction_facts(plan, promote_grant(plan, self.is_admitted)))
     }
 }
@@ -124,7 +125,10 @@ pub(super) struct PresentedGrant {
 }
 
 impl WorldPromotionCurrentPort for PresentedGrant {
-    fn observe_transaction(&mut self, plan: &WorldPromotionPlan) -> Result<WorldPromotionTransactionFacts> {
+    fn observe_transaction(
+        &mut self,
+        plan: &WorldPromotionPlan,
+    ) -> molten_node_host::error::Result<WorldPromotionTransactionFacts> {
         let mut facts = transaction_facts(plan, self.grant.clone());
         facts.observed_unix_seconds = self.observed_unix_seconds;
         Ok(facts)

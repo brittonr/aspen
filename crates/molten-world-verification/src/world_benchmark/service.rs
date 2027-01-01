@@ -1,6 +1,4 @@
 use molten_core::world_benchmark::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 use super::*;
 
@@ -30,7 +28,7 @@ pub fn run_world_benchmark(
     current_source_revision: &str,
     consumer_id: String,
     ports: WorldBenchmarkPorts<'_>,
-) -> Result<WorldBenchmarkRunOutcome> {
+) -> molten_node_host::error::Result<WorldBenchmarkRunOutcome> {
     let plan = plan_world_benchmark(profile, current_source_revision).map_err(core_issues)?;
     let plan_record = canonical_world_benchmark_plan(&plan)?;
     let (dataset, preparation) = ports.datasets.prepare(&plan)?;
@@ -70,7 +68,7 @@ pub fn run_world_benchmark(
     let receipt_record = canonical_world_benchmark_receipt(&receipt)?;
     let published_receipt_ref = ports.receipts.publish(&receipt_record)?;
     if published_receipt_ref != receipt_record.record_ref {
-        return Err(Failure::invalid_harness(
+        return Err(molten_node_host::error::Failure::invalid_harness(
             "world benchmark receipt publication substituted the canonical record ref",
         ));
     }
@@ -84,6 +82,6 @@ pub fn run_world_benchmark(
     })
 }
 
-fn core_issues(issues: Vec<WorldBenchmarkIssue>) -> Failure {
-    Failure::invalid_harness(format!("world benchmark denied: {issues:?}"))
+fn core_issues(issues: Vec<WorldBenchmarkIssue>) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!("world benchmark denied: {issues:?}"))
 }

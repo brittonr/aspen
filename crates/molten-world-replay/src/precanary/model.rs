@@ -1,9 +1,5 @@
 //! Data model, error types, and fail-closed input validators for whole-cluster pre-canary replay.
 
-use std::fmt;
-
-use super::MAX_NODE_ID_BYTES;
-
 const BLAKE3_HEX_LEN: usize = 64;
 
 /// Fail-closed errors returned by the whole-cluster pre-canary replay gate.
@@ -74,8 +70,8 @@ pub enum ClusterPreCanaryError {
     },
 }
 
-impl fmt::Display for ClusterPreCanaryError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for ClusterPreCanaryError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidDigest { field, value } => {
                 write!(f, "{field} must be a 64-char lowercase hex BLAKE3 digest, got '{value}'")
@@ -262,7 +258,7 @@ pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), Cl
 
 pub(super) fn validate_node_id(node_id: &str) -> Result<(), ClusterPreCanaryError> {
     if node_id.is_empty()
-        || node_id.len() > MAX_NODE_ID_BYTES
+        || node_id.len() > super::MAX_NODE_ID_BYTES
         || !node_id.is_ascii()
         || node_id.trim() != node_id
         || node_id.bytes().any(|b| b.is_ascii_control())

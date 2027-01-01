@@ -60,6 +60,52 @@ pub mod core_api {
     pub use molten_core::*;
 }
 
+pub mod host_clock {
+    /// Capability-backed monotonic instant type re-exported from `cap_std::time`.
+    pub type HostInstant = cap_std::time::Instant;
+
+    /// Capability-backed host monotonic and wall clocks wrapping `cap_std::time`.
+    pub struct HostClock {
+        monotonic: cap_std::time::MonotonicClock,
+        system: cap_std::time::SystemClock,
+    }
+
+    impl std::fmt::Debug for HostClock {
+        fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.debug_struct("HostClock").finish_non_exhaustive()
+        }
+    }
+
+    impl HostClock {
+        /// Open the host's ambient monotonic and system wall clocks once at a shell boundary.
+        #[must_use]
+        pub fn open_ambient() -> Self {
+            Self {
+                monotonic: cap_std::time::MonotonicClock::new(cap_std::ambient_authority()),
+                system: cap_std::time::SystemClock::new(cap_std::ambient_authority()),
+            }
+        }
+
+        /// Sample the monotonic clock capability as a capability-backed [`HostInstant`].
+        #[must_use]
+        pub fn now_monotonic(&self) -> HostInstant {
+            self.monotonic.now()
+        }
+
+        /// Measure elapsed monotonic time since `origin` through this clock capability.
+        #[must_use]
+        pub fn elapsed_since(&self, origin: HostInstant) -> std::time::Duration {
+            self.monotonic.elapsed(origin)
+        }
+
+        /// Sample the wall clock capability as a standard `SystemTime`.
+        #[must_use]
+        pub fn now_wall(&self) -> std::time::SystemTime {
+            self.system.now().into_std()
+        }
+    }
+}
+
 pub mod prelude {
     pub use crate::compute_agent::*;
     pub use crate::error::Failure;

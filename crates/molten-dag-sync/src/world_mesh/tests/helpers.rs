@@ -1,21 +1,13 @@
-use std::collections::BTreeSet;
-
-use super::super::DedupeDeliveryOutcome;
 use super::super::DedupeLedgerPort;
 use super::super::EvidenceProofPort;
-use super::super::LinearizableHeadAnchor;
-use super::super::LinearizableHeadAnchorInput;
 use super::super::LinearizableHeadPort;
-use super::super::ReplicatedWorldArtifact;
-use super::super::WorldArtifactKind;
-use super::super::WorldMeshError;
 
 pub(super) fn hex_digest(label: &str) -> String {
     blake3::hash(label.as_bytes()).to_hex().to_string()
 }
 
 pub(super) struct MockHeadPort {
-    pub(super) anchor: LinearizableHeadAnchor,
+    pub(super) anchor: super::super::LinearizableHeadAnchor,
 }
 
 impl LinearizableHeadPort for MockHeadPort {
@@ -23,7 +15,7 @@ impl LinearizableHeadPort for MockHeadPort {
         &mut self,
         _world_id: &str,
         _branch_id: &str,
-    ) -> Result<LinearizableHeadAnchor, WorldMeshError> {
+    ) -> Result<super::super::LinearizableHeadAnchor, super::super::WorldMeshError> {
         Ok(self.anchor.clone())
     }
 }
@@ -35,11 +27,11 @@ pub(super) struct MockEvidencePort {
 impl EvidenceProofPort for MockEvidencePort {
     fn verify_evidence_proof(
         &mut self,
-        _anchor: &LinearizableHeadAnchor,
-        proof: &ReplicatedWorldArtifact,
-    ) -> Result<(), WorldMeshError> {
+        _anchor: &super::super::LinearizableHeadAnchor,
+        proof: &super::super::ReplicatedWorldArtifact,
+    ) -> Result<(), super::super::WorldMeshError> {
         if self.reject_digest.as_deref() == Some(proof.digest.as_str()) {
-            return Err(WorldMeshError::EvidenceProofRejected {
+            return Err(super::super::WorldMeshError::EvidenceProofRejected {
                 proof_digest: proof.digest.clone(),
                 reason: "signature invalid".to_string(),
             });
@@ -50,32 +42,32 @@ impl EvidenceProofPort for MockEvidencePort {
 
 #[derive(Default)]
 pub(super) struct MockDedupePort {
-    pub(super) seen: BTreeSet<String>,
+    pub(super) seen: std::collections::BTreeSet<String>,
     pub(super) conflict_digest: Option<String>,
 }
 
 impl DedupeLedgerPort for MockDedupePort {
     fn record_artifact_delivery(
         &mut self,
-        _anchor: &LinearizableHeadAnchor,
-        artifact: &ReplicatedWorldArtifact,
-    ) -> Result<DedupeDeliveryOutcome, WorldMeshError> {
+        _anchor: &super::super::LinearizableHeadAnchor,
+        artifact: &super::super::ReplicatedWorldArtifact,
+    ) -> Result<super::super::DedupeDeliveryOutcome, super::super::WorldMeshError> {
         if self.conflict_digest.as_deref() == Some(artifact.digest.as_str()) {
-            return Err(WorldMeshError::DedupeConflict {
+            return Err(super::super::WorldMeshError::DedupeConflict {
                 artifact_digest: artifact.digest.clone(),
                 reason: "payload conflict on reused sequence".to_string(),
             });
         }
         if self.seen.insert(artifact.digest.clone()) {
-            Ok(DedupeDeliveryOutcome::First)
+            Ok(super::super::DedupeDeliveryOutcome::First)
         } else {
-            Ok(DedupeDeliveryOutcome::Duplicate)
+            Ok(super::super::DedupeDeliveryOutcome::Duplicate)
         }
     }
 }
 
-pub(super) fn fixture_anchor() -> Result<LinearizableHeadAnchor, WorldMeshError> {
-    LinearizableHeadAnchor::new_sealed(LinearizableHeadAnchorInput {
+pub(super) fn fixture_anchor() -> Result<super::super::LinearizableHeadAnchor, super::super::WorldMeshError> {
+    super::super::LinearizableHeadAnchor::new_sealed(super::super::LinearizableHeadAnchorInput {
         world_id: "world-prod-1".into(),
         branch_id: "main".into(),
         raft_term: 7,
@@ -87,7 +79,7 @@ pub(super) fn fixture_anchor() -> Result<LinearizableHeadAnchor, WorldMeshError>
     })
 }
 
-pub(super) fn fixture_artifacts() -> Vec<ReplicatedWorldArtifact> {
+pub(super) fn fixture_artifacts() -> Vec<super::super::ReplicatedWorldArtifact> {
     let unchanged_leaf = hex_digest("prolly-leaf-unchanged");
     let changed_leaf = hex_digest("prolly-leaf-changed");
     let prolly_root = hex_digest("prolly-root-42");
@@ -95,36 +87,36 @@ pub(super) fn fixture_artifacts() -> Vec<ReplicatedWorldArtifact> {
     let proof = hex_digest("derive-world-proof-42");
 
     vec![
-        ReplicatedWorldArtifact {
-            kind: WorldArtifactKind::ProllySubtree,
+        super::super::ReplicatedWorldArtifact {
+            kind: super::super::WorldArtifactKind::ProllySubtree,
             digest: unchanged_leaf.clone(),
             parent_digests: Vec::new(),
             schema_id: "aspen.prolly-subtree.v1".into(),
             encoded_bytes: 512,
         },
-        ReplicatedWorldArtifact {
-            kind: WorldArtifactKind::ProllySubtree,
+        super::super::ReplicatedWorldArtifact {
+            kind: super::super::WorldArtifactKind::ProllySubtree,
             digest: changed_leaf.clone(),
             parent_digests: Vec::new(),
             schema_id: "aspen.prolly-subtree.v1".into(),
             encoded_bytes: 768,
         },
-        ReplicatedWorldArtifact {
-            kind: WorldArtifactKind::ProllySubtree,
+        super::super::ReplicatedWorldArtifact {
+            kind: super::super::WorldArtifactKind::ProllySubtree,
             digest: prolly_root.clone(),
             parent_digests: vec![unchanged_leaf, changed_leaf],
             schema_id: "aspen.prolly-subtree.v1".into(),
             encoded_bytes: 256,
         },
-        ReplicatedWorldArtifact {
-            kind: WorldArtifactKind::WorldCommit,
+        super::super::ReplicatedWorldArtifact {
+            kind: super::super::WorldArtifactKind::WorldCommit,
             digest: commit.clone(),
             parent_digests: vec![prolly_root],
             schema_id: "molten.derive-world-commit.v1".into(),
             encoded_bytes: 1024,
         },
-        ReplicatedWorldArtifact {
-            kind: WorldArtifactKind::DeriveWorldEvidenceProof,
+        super::super::ReplicatedWorldArtifact {
+            kind: super::super::WorldArtifactKind::DeriveWorldEvidenceProof,
             digest: proof,
             parent_digests: vec![commit],
             schema_id: "aspen.derive-world-evidence-proof.v1".into(),

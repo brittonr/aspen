@@ -1,8 +1,4 @@
 use molten_core::world_benchmark::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-
-use super::WorldBenchmarkOperationObservation;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldBenchmarkOperationFacts {
@@ -28,17 +24,21 @@ pub struct WorldBenchmarkOperationFacts {
 pub fn instrument_world_benchmark_facts(
     operation: WorldBenchmarkOperation,
     facts: &WorldBenchmarkOperationFacts,
-) -> Result<WorldBenchmarkOperationObservation> {
+) -> molten_node_host::error::Result<super::WorldBenchmarkOperationObservation> {
     if facts.adapter_ref.is_empty() {
-        return Err(Failure::invalid_harness("world benchmark adapter ref is empty"));
+        return Err(molten_node_host::error::Failure::invalid_harness("world benchmark adapter ref is empty"));
     }
     if !facts.physical_measurement_independent {
-        return Err(Failure::invalid_harness("world benchmark collapsed logical and physical measurement sources"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world benchmark collapsed logical and physical measurement sources",
+        ));
     }
     if operation == WorldBenchmarkOperation::RetentionPlan && facts.protected_deletion_candidates != 0 {
-        return Err(Failure::invalid_harness("world benchmark retention plan contains a protected deletion candidate"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world benchmark retention plan contains a protected deletion candidate",
+        ));
     }
-    Ok(WorldBenchmarkOperationObservation {
+    Ok(super::WorldBenchmarkOperationObservation {
         adapter_ref: facts.adapter_ref.clone(),
         metrics: complete_world_benchmark_metrics(&[
             (WorldBenchmarkMetricKind::LogicalBytes, facts.logical_bytes),

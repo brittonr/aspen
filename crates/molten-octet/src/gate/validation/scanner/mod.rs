@@ -35,7 +35,11 @@ impl Token {
     pub(super) fn as_ident(&self) -> Option<&str> {
         match &self.kind {
             TokenKind::Ident(name) => Some(name.as_str()),
-            _ => None,
+            TokenKind::Literal
+            | TokenKind::ColonColon
+            | TokenKind::Arrow
+            | TokenKind::FatArrow
+            | TokenKind::Punct(_) => None,
         }
     }
 }

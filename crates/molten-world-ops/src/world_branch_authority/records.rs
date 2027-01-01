@@ -1,16 +1,3 @@
-use molten_core::world_branch_authority::MAXIMUM_REALIZATION_EVIDENCE;
-use molten_core::world_branch_authority::WORLD_BRANCH_AUTHORITY_NON_CLAIMS;
-use molten_core::world_branch_authority::WorldBranchActivationDecision;
-use molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic;
-use molten_core::world_branch_authority::WorldBranchAuthorityPlan;
-use molten_core::world_branch_authority::WorldBranchRealizationObservation;
-use molten_core::world_branch_authority::valid_content_ref;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
-
-use super::ports::ActivationOutcome;
-
 mod vocabulary;
 
 use vocabulary::*;
@@ -58,7 +45,9 @@ pub struct WorldBranchAuthorityReceipt {
 }
 
 // r[impl molten.world_branch_authority.evidence]
-pub fn plan_receipt(plan: &WorldBranchAuthorityPlan) -> WorldBranchAuthorityReceipt {
+pub fn plan_receipt(
+    plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+) -> WorldBranchAuthorityReceipt {
     WorldBranchAuthorityReceipt {
         schema: RECEIPT_SCHEMA,
         kind: BranchAuthorityReceiptKind::Plan,
@@ -80,9 +69,9 @@ pub fn plan_receipt(plan: &WorldBranchAuthorityPlan) -> WorldBranchAuthorityRece
 }
 
 pub fn activation_receipt(
-    plan: &WorldBranchAuthorityPlan,
-    observation: &WorldBranchRealizationObservation,
-    decision: &WorldBranchActivationDecision,
+    plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+    observation: &molten_core::world_branch_authority::WorldBranchRealizationObservation,
+    decision: &molten_core::world_branch_authority::WorldBranchActivationDecision,
 ) -> WorldBranchAuthorityReceipt {
     WorldBranchAuthorityReceipt {
         schema: RECEIPT_SCHEMA,
@@ -108,22 +97,26 @@ pub fn activation_receipt(
 }
 
 pub fn activation_outcome_receipt(
-    plan: &WorldBranchAuthorityPlan,
-    observation: &WorldBranchRealizationObservation,
-    decision: &WorldBranchActivationDecision,
-    outcome: ActivationOutcome,
+    plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+    observation: &molten_core::world_branch_authority::WorldBranchRealizationObservation,
+    decision: &molten_core::world_branch_authority::WorldBranchActivationDecision,
+    outcome: super::ports::ActivationOutcome,
 ) -> WorldBranchAuthorityReceipt {
     let diagnostic = match outcome {
-        ActivationOutcome::Activated => decision.diagnostic,
-        ActivationOutcome::Denied => WorldBranchAuthorityDiagnostic::ActivationDenied,
-        ActivationOutcome::Unknown => WorldBranchAuthorityDiagnostic::ActivationOutcomeUnknown,
+        super::ports::ActivationOutcome::Activated => decision.diagnostic,
+        super::ports::ActivationOutcome::Denied => {
+            molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActivationDenied
+        }
+        super::ports::ActivationOutcome::Unknown => {
+            molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActivationOutcomeUnknown
+        }
     };
     WorldBranchAuthorityReceipt {
         schema: RECEIPT_SCHEMA,
         kind: BranchAuthorityReceiptKind::ActivationOutcome,
         plan_ref: plan.plan_ref.clone(),
         decision_ref: Some(decision.decision_ref.clone()),
-        allowed: outcome == ActivationOutcome::Activated,
+        allowed: outcome == super::ports::ActivationOutcome::Activated,
         policy_ref: plan.policy_ref.clone(),
         capability_ref: plan.capability_ref.clone(),
         mode: plan.mode.map(|mode| mode.as_str().to_string()),
@@ -141,7 +134,7 @@ pub fn activation_outcome_receipt(
     }
 }
 
-pub fn encode_receipt(receipt: &WorldBranchAuthorityReceipt) -> Result<(String, Vec<u8>)> {
+pub fn encode_receipt(receipt: &WorldBranchAuthorityReceipt) -> molten_node_host::error::Result<(String, Vec<u8>)> {
     validate_receipt(receipt)?;
     let value = molten_preserves_shell::record(RECEIPT_RECORD, vec![
         string(receipt.schema),
@@ -163,16 +156,18 @@ pub fn encode_receipt(receipt: &WorldBranchAuthorityReceipt) -> Result<(String, 
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     let mut hasher = blake3::Hasher::new_derive_key(RECEIPT_IDENTITY_DOMAIN);
-    let length =
-        u64::try_from(bytes.len()).map_err(|_| Failure::invalid_harness("branch-authority receipt exceeds u64"))?;
+    let length = u64::try_from(bytes.len())
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness("branch-authority receipt exceeds u64"))?;
     hasher.update(&length.to_le_bytes());
     hasher.update(&bytes);
     Ok((format!("blake3:{}", hasher.finalize().to_hex()), bytes))
 }
 
-fn validate_receipt(receipt: &WorldBranchAuthorityReceipt) -> Result<()> {
-    if receipt.schema != RECEIPT_SCHEMA || !valid_content_ref(&receipt.plan_ref) {
-        return Err(Failure::invalid_harness("world branch authority receipt schema or plan ref is invalid"));
+fn validate_receipt(receipt: &WorldBranchAuthorityReceipt) -> molten_node_host::error::Result<()> {
+    if receipt.schema != RECEIPT_SCHEMA || !molten_core::world_branch_authority::valid_content_ref(&receipt.plan_ref) {
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world branch authority receipt schema or plan ref is invalid",
+        ));
     }
     for reference in [
         receipt.decision_ref.as_deref(),
@@ -185,27 +180,41 @@ fn validate_receipt(receipt: &WorldBranchAuthorityReceipt) -> Result<()> {
     .into_iter()
     .flatten()
     {
-        if !valid_content_ref(reference) {
-            return Err(Failure::invalid_harness("world branch authority receipt contains an invalid reference"));
+        if !molten_core::world_branch_authority::valid_content_ref(reference) {
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "world branch authority receipt contains an invalid reference",
+            ));
         }
     }
-    if receipt.evidence_refs.len() > MAXIMUM_REALIZATION_EVIDENCE
-        || receipt.evidence_refs.iter().any(|reference| !valid_content_ref(reference))
+    if receipt.evidence_refs.len() > molten_core::world_branch_authority::MAXIMUM_REALIZATION_EVIDENCE
+        || receipt
+            .evidence_refs
+            .iter()
+            .any(|reference| !molten_core::world_branch_authority::valid_content_ref(reference))
     {
-        return Err(Failure::invalid_harness("world branch authority receipt evidence is invalid"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world branch authority receipt evidence is invalid",
+        ));
     }
     if receipt.obligations.is_empty()
-        || receipt.obligations.len() > MAXIMUM_REALIZATION_EVIDENCE
+        || receipt.obligations.len() > molten_core::world_branch_authority::MAXIMUM_REALIZATION_EVIDENCE
         || receipt.obligations.iter().any(|obligation| !valid_obligation(obligation))
         || !receipt.mode.as_deref().is_none_or(valid_mode)
         || !valid_diagnostic(&receipt.diagnostic)
         || !receipt.activation_outcome.as_deref().is_none_or(valid_activation_outcome)
     {
-        return Err(Failure::invalid_harness("world branch authority receipt contains non-closed vocabulary"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world branch authority receipt contains non-closed vocabulary",
+        ));
     }
-    let expected = WORLD_BRANCH_AUTHORITY_NON_CLAIMS.iter().map(ToString::to_string).collect::<Vec<_>>();
+    let expected = molten_core::world_branch_authority::WORLD_BRANCH_AUTHORITY_NON_CLAIMS
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>();
     if receipt.non_claims != expected {
-        return Err(Failure::invalid_harness("world branch authority receipt non-claims are incomplete"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world branch authority receipt non-claims are incomplete",
+        ));
     }
     Ok(())
 }
@@ -214,25 +223,22 @@ fn non_empty(value: &str) -> Option<&str> {
     (!value.is_empty()).then_some(value)
 }
 
-fn field(label: &'static str, value: IOValue) -> IOValue {
+fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     molten_preserves_shell::record(label, vec![value])
 }
 
-fn optional_text(value: Option<&str>) -> IOValue {
-    value.map_or_else(
-        || molten_preserves_shell::record("none", Vec::new()),
-        |text| molten_preserves_shell::record("some", vec![string(text)]),
-    )
+fn optional_text(value: Option<&str>) -> preserves::IOValue {
+    molten_preserves_shell::optional_string_value(value)
 }
 
-fn boolean(value: bool) -> IOValue {
+fn boolean(value: bool) -> preserves::IOValue {
     molten_preserves_shell::record(if value { "true" } else { "false" }, Vec::new())
 }
 
-fn string(value: impl AsRef<str>) -> IOValue {
+fn string(value: impl AsRef<str>) -> preserves::IOValue {
     molten_preserves_shell::string(value.as_ref())
 }
 
-fn sequence(values: Vec<IOValue>) -> IOValue {
+fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::sequence(values)
 }

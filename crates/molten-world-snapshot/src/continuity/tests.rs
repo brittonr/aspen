@@ -1,11 +1,5 @@
 mod helpers;
 
-use helpers::TestRestoreAuthorityVerifier;
-use helpers::b3;
-use helpers::build_closure_request;
-use helpers::mint_restore_witnesses;
-use helpers::valid_capture_request;
-
 use super::*;
 
 // r[verify molten.world_commit.continuity_snapshot_retention]
@@ -15,14 +9,14 @@ fn complete_workspace_and_drop_snapshots_publish_world_commit_and_plan_pure_rest
         ContinuitySnapshotKind::WorkspaceCheckpoint,
         ContinuitySnapshotKind::MeshDropTransferRoot,
     ] {
-        let req = valid_capture_request(kind, 7);
+        let req = helpers::valid_capture_request(kind, 7);
         let commit = capture_continuity_world_commit(&req).expect("complete continuity snapshot captures");
         assert!(commit.commit_ref.as_str().starts_with("blake3:"));
         assert!(commit.receipt_ref.starts_with("blake3:"));
-        assert_eq!(commit.mantle_blob_refs, vec![b3('c')]);
+        assert_eq!(commit.mantle_blob_refs, vec![helpers::b3('c')]);
 
-        let closure_request = build_closure_request(&commit);
-        let (auth_witness, schema_witness) = mint_restore_witnesses(&commit, 100, 500, 150);
+        let closure_request = helpers::build_closure_request(&commit);
+        let (auth_witness, schema_witness) = helpers::mint_restore_witnesses(&commit, 100, 500, 150);
         let restore_plan = plan_continuity_snapshot_restore(ContinuityRestoreRequest {
             commit: &commit,
             closure_request: &closure_request,
@@ -38,23 +32,23 @@ fn complete_workspace_and_drop_snapshots_publish_world_commit_and_plan_pure_rest
 }
 
 fn assert_capture_denials() {
-    let mut missing_blob = valid_capture_request(ContinuitySnapshotKind::MeshDropTransferRoot, 7);
+    let mut missing_blob = helpers::valid_capture_request(ContinuitySnapshotKind::MeshDropTransferRoot, 7);
     missing_blob.mantle_blobs[0].is_present = false;
     let err = capture_continuity_world_commit(&missing_blob).expect_err("missing blob must deny");
     assert_eq!(err.kind, ContinuitySnapshotDenialKind::MissingMantleCasClosure);
     assert!(err.receipt_ref.starts_with("blake3:"));
 
-    let mut bad_bao = valid_capture_request(ContinuitySnapshotKind::MeshDropTransferRoot, 7);
+    let mut bad_bao = helpers::valid_capture_request(ContinuitySnapshotKind::MeshDropTransferRoot, 7);
     bad_bao.mantle_blobs[0].is_bao_verified = false;
     let err = capture_continuity_world_commit(&bad_bao).expect_err("failed bao must deny");
     assert_eq!(err.kind, ContinuitySnapshotDenialKind::MissingMantleCasClosure);
 
-    let mut raw_path = valid_capture_request(ContinuitySnapshotKind::WorkspaceCheckpoint, 7);
+    let mut raw_path = helpers::valid_capture_request(ContinuitySnapshotKind::WorkspaceCheckpoint, 7);
     raw_path.mantle_blobs[0].blob_ref = "/var/lib/aspen/blob.dat".to_string();
     let err = capture_continuity_world_commit(&raw_path).expect_err("raw path must deny");
     assert_eq!(err.kind, ContinuitySnapshotDenialKind::InvalidContentRef);
 
-    let drifted = valid_capture_request(ContinuitySnapshotKind::WorkspaceCheckpoint, 8);
+    let drifted = helpers::valid_capture_request(ContinuitySnapshotKind::WorkspaceCheckpoint, 8);
     let err = capture_continuity_world_commit(&drifted).expect_err("drifted fence must deny");
     assert_eq!(err.kind, ContinuitySnapshotDenialKind::RevisionFenceDrifted);
 }
@@ -65,8 +59,8 @@ fn assert_unwired_verifiers_deny(commit: &CanonicalContinuityCommit) {
             &ContinuityRestoreAuthorityClaim {
                 commit_ref: commit.commit_ref.as_str().to_string(),
                 namespace_id: "continuity.personal.alice".to_string(),
-                requester_ref: b3('1'),
-                authority_grant_ref: b3('f'),
+                requester_ref: helpers::b3('1'),
+                authority_grant_ref: helpers::b3('f'),
                 granted_at_tick: 100,
                 expires_at_tick: 500,
             },
@@ -81,7 +75,7 @@ fn assert_unwired_verifiers_deny(commit: &CanonicalContinuityCommit) {
                 commit_ref: commit.commit_ref.as_str().to_string(),
                 profile_ref: commit.core.profile.profile_ref.as_str().to_string(),
                 schema_id: "molten-world-commit-v1".to_string(),
-                schema_digest_ref: b3('2'),
+                schema_digest_ref: helpers::b3('2'),
             },
             &UnwiredRestoreSchemaVerifier,
         ),
@@ -94,7 +88,7 @@ fn assert_restore_authority_denials(
     closure_request: &molten_core::world_commit::ClosureRequest,
     mantle_blobs: &[MantleCasBlobObservation],
 ) {
-    let (auth_witness, schema_witness) = mint_restore_witnesses(commit, 100, 500, 150);
+    let (auth_witness, schema_witness) = helpers::mint_restore_witnesses(commit, 100, 500, 150);
 
     let denied = plan_continuity_snapshot_restore(ContinuityRestoreRequest {
         commit,
@@ -131,15 +125,15 @@ fn assert_restore_authority_denials(
 
     let wrong_commit_auth = admit_continuity_restore_authority(
         &ContinuityRestoreAuthorityClaim {
-            commit_ref: b3('9'),
+            commit_ref: helpers::b3('9'),
             namespace_id: "continuity.personal.alice".to_string(),
-            requester_ref: b3('1'),
-            authority_grant_ref: b3('f'),
+            requester_ref: helpers::b3('1'),
+            authority_grant_ref: helpers::b3('f'),
             granted_at_tick: 100,
             expires_at_tick: 500,
         },
-        &TestRestoreAuthorityVerifier {
-            allowed_grant_ref: b3('f'),
+        &helpers::TestRestoreAuthorityVerifier {
+            allowed_grant_ref: helpers::b3('f'),
         },
         150,
     )
@@ -160,9 +154,9 @@ fn assert_restore_authority_denials(
 #[test]
 fn missing_mantle_closure_ambient_paths_drifted_fence_and_revoked_authority_fail_closed() {
     assert_capture_denials();
-    let valid_req = valid_capture_request(ContinuitySnapshotKind::WorkspaceCheckpoint, 7);
+    let valid_req = helpers::valid_capture_request(ContinuitySnapshotKind::WorkspaceCheckpoint, 7);
     let commit = capture_continuity_world_commit(&valid_req).expect("capture valid");
-    let closure_request = build_closure_request(&commit);
+    let closure_request = helpers::build_closure_request(&commit);
     assert_unwired_verifiers_deny(&commit);
     assert_restore_authority_denials(&commit, &closure_request, &valid_req.mantle_blobs);
 }

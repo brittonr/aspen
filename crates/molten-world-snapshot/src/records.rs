@@ -1,8 +1,4 @@
-use molten_core::world_commit::WorldRootRef;
 use molten_core::world_snapshot::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
 
 mod codec;
 use self::codec::*;
@@ -23,14 +19,19 @@ const SYNCHRONIZATION_ARITY: u64 = 3;
 #[derive(Debug, Clone)]
 pub struct CanonicalSnapshotArtifact {
     pub artifact_ref: String,
-    pub value: IOValue,
+    pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }
 
-pub fn canonical_snapshot_descriptor(descriptor: &SnapshotDescriptor) -> Result<CanonicalSnapshotArtifact> {
+pub fn canonical_snapshot_descriptor(
+    descriptor: &SnapshotDescriptor,
+) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
     let report = validate_snapshot(descriptor, &descriptor.cohort);
     if report.verdict != CompatibilityVerdict::Compatible {
-        return Err(Failure::invalid_harness(format!("snapshot descriptor denied: {:?}", report.issues)));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "snapshot descriptor denied: {:?}",
+            report.issues
+        )));
     }
     let mut facts = descriptor.cohort.facts.clone();
     facts.sort_by_key(|fact| fact.kind);
@@ -70,7 +71,9 @@ pub fn canonical_snapshot_descriptor(descriptor: &SnapshotDescriptor) -> Result<
     canonical(SnapshotIdentityKind::Descriptor, value)
 }
 
-pub fn parse_canonical_snapshot_descriptor(bytes: &[u8]) -> Result<(SnapshotDescriptor, CanonicalSnapshotArtifact)> {
+pub fn parse_canonical_snapshot_descriptor(
+    bytes: &[u8],
+) -> molten_node_host::error::Result<(SnapshotDescriptor, CanonicalSnapshotArtifact)> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
     let fields = molten_preserves_shell::simple_record_fields(
         &decoded.value,
@@ -79,20 +82,28 @@ pub fn parse_canonical_snapshot_descriptor(bytes: &[u8]) -> Result<(SnapshotDesc
     )?;
     let schema = molten_preserves_shell::required_string_field(&fields[0], "snapshot descriptor schema")?;
     if schema != SNAPSHOT_DESCRIPTOR_SCHEMA {
-        return Err(Failure::invalid_harness("unsupported snapshot descriptor schema"));
+        return Err(molten_node_host::error::Failure::invalid_harness("unsupported snapshot descriptor schema"));
     }
     let class = SnapshotClass::parse(&required_named_string(&fields[1], "class")?).map_err(snapshot_parse_issue)?;
     let commit_ref = molten_core::world_commit::WorldCommitRef::new(required_named_ref(&fields[2], "commit-ref")?)
-        .map_err(|issue| Failure::invalid_harness(format!("invalid snapshot commit ref: {issue:?}")))?;
+        .map_err(|issue| {
+            molten_node_host::error::Failure::invalid_harness(format!("invalid snapshot commit ref: {issue:?}"))
+        })?;
     let profile_ref =
-        molten_core::world_commit::SnapshotProfileRef::new(required_named_ref(&fields[3], "profile-ref")?)
-            .map_err(|issue| Failure::invalid_harness(format!("invalid snapshot profile ref: {issue:?}")))?;
+        molten_core::world_commit::SnapshotProfileRef::new(required_named_ref(&fields[3], "profile-ref")?).map_err(
+            |issue| {
+                molten_node_host::error::Failure::invalid_harness(format!("invalid snapshot profile ref: {issue:?}"))
+            },
+        )?;
     let cohort_ref = molten_core::world_commit::SnapshotCohortRef::new(required_named_ref(&fields[4], "cohort-ref")?)
-        .map_err(|issue| Failure::invalid_harness(format!("invalid snapshot cohort ref: {issue:?}")))?;
+        .map_err(|issue| {
+        molten_node_host::error::Failure::invalid_harness(format!("invalid snapshot cohort ref: {issue:?}"))
+    })?;
     let cohort_values = required_named_sequence(&fields[5], "cohort-facts", MAX_COHORT_FACTS)?;
-    let facts = cohort_values.iter().map(parse_cohort_fact).collect::<Result<Vec<_>>>()?;
+    let facts = cohort_values.iter().map(parse_cohort_fact).collect::<molten_node_host::error::Result<Vec<_>>>()?;
     let component_values = required_named_sequence(&fields[6], "components", MAX_SNAPSHOT_COMPONENTS)?;
-    let components = component_values.iter().map(parse_component).collect::<Result<Vec<_>>>()?;
+    let components =
+        component_values.iter().map(parse_component).collect::<molten_node_host::error::Result<Vec<_>>>()?;
     let is_contains_live_handle = parse_named_boolean(&fields[7], "contains-live-handle")?;
     let synchronization = parse_synchronization(&fields[8])?;
     let descriptor = SnapshotDescriptor {
@@ -106,16 +117,18 @@ pub fn parse_canonical_snapshot_descriptor(bytes: &[u8]) -> Result<(SnapshotDesc
     };
     let canonical = canonical_snapshot_descriptor(&descriptor)?;
     if canonical.bytes != decoded.canonical_bytes {
-        return Err(Failure::invalid_harness(
+        return Err(molten_node_host::error::Failure::invalid_harness(
             "snapshot descriptor is canonical Preserves but not normalized snapshot order",
         ));
     }
     Ok((descriptor, canonical))
 }
 
-pub fn canonical_snapshot_inventory(inventory: &SnapshotInventory) -> Result<CanonicalSnapshotArtifact> {
+pub fn canonical_snapshot_inventory(
+    inventory: &SnapshotInventory,
+) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
     if inventory.required.len() > MAX_SNAPSHOT_COMPONENTS || inventory.observed.len() > MAX_SNAPSHOT_COMPONENTS {
-        return Err(Failure::invalid_harness("snapshot inventory exceeds component bound"));
+        return Err(molten_node_host::error::Failure::invalid_harness("snapshot inventory exceeds component bound"));
     }
     let mut required = inventory.required.clone();
     required.sort();
@@ -131,9 +144,13 @@ pub fn canonical_snapshot_inventory(inventory: &SnapshotInventory) -> Result<Can
     canonical(SnapshotIdentityKind::Inventory, value)
 }
 
-pub fn canonical_snapshot_compatibility(report: &CompatibilityReport) -> Result<CanonicalSnapshotArtifact> {
+pub fn canonical_snapshot_compatibility(
+    report: &CompatibilityReport,
+) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
     if report.issues.len() > MAX_SNAPSHOT_COMPONENTS + MAX_COHORT_FACTS {
-        return Err(Failure::invalid_harness("snapshot compatibility issue count exceeds bound"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "snapshot compatibility issue count exceeds bound",
+        ));
     }
     let mut issues = report.issues.clone();
     issues.sort();
@@ -147,9 +164,11 @@ pub fn canonical_snapshot_compatibility(report: &CompatibilityReport) -> Result<
     canonical(SnapshotIdentityKind::Compatibility, value)
 }
 
-pub fn canonical_snapshot_restore_plan(plan: &SnapshotRestorePlan) -> Result<CanonicalSnapshotArtifact> {
+pub fn canonical_snapshot_restore_plan(
+    plan: &SnapshotRestorePlan,
+) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
     if plan.steps.is_empty() || plan.steps.len() > MAX_SNAPSHOT_COMPONENTS {
-        return Err(Failure::invalid_harness("snapshot restore step count is invalid"));
+        return Err(molten_node_host::error::Failure::invalid_harness("snapshot restore step count is invalid"));
     }
     let value = record(SNAPSHOT_RESTORE_PLAN_RECORD, vec![
         string(SNAPSHOT_RESTORE_PLAN_SCHEMA),
@@ -162,9 +181,12 @@ pub fn canonical_snapshot_restore_plan(plan: &SnapshotRestorePlan) -> Result<Can
     canonical(SnapshotIdentityKind::RestorePlan, value)
 }
 
-pub fn canonical_snapshot_clone_plan(plan: &ClonePlanRequest) -> Result<CanonicalSnapshotArtifact> {
-    validate_clone_plan(plan)
-        .map_err(|issues| Failure::invalid_harness(format!("snapshot clone plan denied: {issues:?}")))?;
+pub fn canonical_snapshot_clone_plan(
+    plan: &ClonePlanRequest,
+) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
+    validate_clone_plan(plan).map_err(|issues| {
+        molten_node_host::error::Failure::invalid_harness(format!("snapshot clone plan denied: {issues:?}"))
+    })?;
     let mut children = plan.children.clone();
     children.sort_by(|left, right| {
         (&left.memory_overlay, &left.device_overlay, &left.disk_overlay, &left.endpoint_overlay).cmp(&(
@@ -199,9 +221,12 @@ pub fn canonical_snapshot_clone_plan(plan: &ClonePlanRequest) -> Result<Canonica
     canonical(SnapshotIdentityKind::ClonePlan, value)
 }
 
-pub fn canonical_snapshot_receipt(receipt: &SnapshotReceipt) -> Result<CanonicalSnapshotArtifact> {
-    validate_snapshot_receipt(receipt)
-        .map_err(|issues| Failure::invalid_harness(format!("snapshot receipt denied: {issues:?}")))?;
+pub fn canonical_snapshot_receipt(
+    receipt: &SnapshotReceipt,
+) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
+    validate_snapshot_receipt(receipt).map_err(|issues| {
+        molten_node_host::error::Failure::invalid_harness(format!("snapshot receipt denied: {issues:?}"))
+    })?;
     let value = record(SNAPSHOT_RECEIPT_RECORD, vec![
         string(SNAPSHOT_RECEIPT_SCHEMA),
         field("decision", string(receipt.decision.as_str())),
@@ -216,7 +241,7 @@ pub fn canonical_snapshot_receipt(receipt: &SnapshotReceipt) -> Result<Canonical
     canonical(SnapshotIdentityKind::Receipt, value)
 }
 
-fn parse_cohort_fact(value: &preserves::Value<IOValue>) -> Result<CohortFact> {
+fn parse_cohort_fact(value: &preserves::Value<preserves::IOValue>) -> molten_node_host::error::Result<CohortFact> {
     let value = molten_preserves_shell::value_to_iovalue(value);
     let fields = molten_preserves_shell::simple_record_fields(&value, "cohort-fact", COHORT_FACT_ARITY)?;
     let kind_text = molten_preserves_shell::required_string_field(&fields[0], "snapshot cohort fact kind")?;
@@ -225,7 +250,7 @@ fn parse_cohort_fact(value: &preserves::Value<IOValue>) -> Result<CohortFact> {
     Ok(CohortFact { kind, identity })
 }
 
-fn parse_component(value: &preserves::Value<IOValue>) -> Result<SnapshotComponent> {
+fn parse_component(value: &preserves::Value<preserves::IOValue>) -> molten_node_host::error::Result<SnapshotComponent> {
     let value = molten_preserves_shell::value_to_iovalue(value);
     let fields = molten_preserves_shell::simple_record_fields(&value, "snapshot-component", SNAPSHOT_COMPONENT_ARITY)?;
     let kind_text = molten_preserves_shell::required_string_field(&fields[0], "snapshot component kind")?;
@@ -242,21 +267,23 @@ fn parse_component(value: &preserves::Value<IOValue>) -> Result<SnapshotComponen
     })
 }
 
-fn parse_optional_root(value: &preserves::Value<IOValue>) -> Result<Option<WorldRootRef>> {
+fn parse_optional_root(
+    value: &preserves::Value<preserves::IOValue>,
+) -> molten_node_host::error::Result<Option<molten_core::world_commit::WorldRootRef>> {
     let value = molten_preserves_shell::value_to_iovalue(value);
     if value.collect_simple_record("none", Some(0)).is_some() {
         return Ok(None);
     }
-    let fields = value
-        .collect_simple_record("some", Some(1))
-        .ok_or_else(|| Failure::invalid_harness("snapshot root must be <none> or <some ROOT>"))?;
+    let fields = value.collect_simple_record("some", Some(1)).ok_or_else(|| {
+        molten_node_host::error::Failure::invalid_harness("snapshot root must be <none> or <some ROOT>")
+    })?;
     let root_value = molten_preserves_shell::value_to_iovalue(&fields[0]);
     let root_fields = molten_preserves_shell::simple_record_fields(&root_value, "typed-root", TYPED_ROOT_ARITY)?;
     let kind_text = molten_preserves_shell::required_string_field(&root_fields[0], "snapshot root kind")?;
     let kind = molten_core::world_commit::RootKind::parse(&kind_text)
-        .map_err(|_| Failure::invalid_harness("unsupported snapshot root kind"))?;
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness("unsupported snapshot root kind"))?;
     let reference = molten_preserves_shell::required_content_ref_string(&root_fields[1], "snapshot root ref")?;
-    molten_core::world_commit::WorldRootRef::parse(kind, reference)
-        .map(Some)
-        .map_err(|issue| Failure::invalid_harness(format!("invalid snapshot root ref: {issue:?}")))
+    molten_core::world_commit::WorldRootRef::parse(kind, reference).map(Some).map_err(|issue| {
+        molten_node_host::error::Failure::invalid_harness(format!("invalid snapshot root ref: {issue:?}"))
+    })
 }

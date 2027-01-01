@@ -1,7 +1,5 @@
 use molten_core::dag_sync::*;
 use molten_fabric_transport::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 use super::*;
 
@@ -18,9 +16,9 @@ pub(super) fn send_command(
     stream_id: &ScopedTransportId,
     request: &DagFetchRequest,
     payload: &[u8],
-) -> Result<TransportCommand> {
+) -> molten_node_host::error::Result<TransportCommand> {
     let payload_bytes = u64::try_from(payload.len())
-        .map_err(|_| Failure::invalid_harness("DAG transport payload length exceeds u64"))?;
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness("DAG transport payload length exceeds u64"))?;
     Ok(TransportCommand::SendFrame {
         operation_id: DAG_TRANSPORT_OPERATION_REF.to_string(),
         session_id: session_id.clone(),
@@ -31,8 +29,9 @@ pub(super) fn send_command(
     })
 }
 
-pub(super) fn observed_tick(sequence: usize) -> Result<u64> {
-    let sequence = u64::try_from(sequence).map_err(|_| Failure::invalid_harness("DAG request sequence exceeds u64"))?;
+pub(super) fn observed_tick(sequence: usize) -> molten_node_host::error::Result<u64> {
+    let sequence = u64::try_from(sequence)
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness("DAG request sequence exceeds u64"))?;
     Ok(DAG_TRANSPORT_INITIAL_TICK.saturating_add(sequence))
 }
 

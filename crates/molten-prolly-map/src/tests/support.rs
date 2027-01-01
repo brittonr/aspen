@@ -1,6 +1,3 @@
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
 use molten_core::prolly_map::*;
 
 use super::super::*;
@@ -85,11 +82,11 @@ pub(super) enum UnknownMode {
 }
 
 pub(super) struct MemoryPort {
-    pub(super) blocks: BTreeMap<String, Vec<u8>>,
+    pub(super) blocks: std::collections::BTreeMap<String, Vec<u8>>,
     pub(super) head: Option<PublishedProllyRoot>,
     pub(super) unknown_mode: UnknownMode,
     pub(super) compare_calls: u32,
-    pub(super) pins: BTreeSet<String>,
+    pub(super) pins: std::collections::BTreeSet<String>,
     pub(super) retention_generation: u64,
     pub(super) staging_attempted: bool,
 }
@@ -97,11 +94,11 @@ pub(super) struct MemoryPort {
 impl MemoryPort {
     pub(super) fn new(unknown_mode: UnknownMode) -> Self {
         Self {
-            blocks: BTreeMap::new(),
+            blocks: std::collections::BTreeMap::new(),
             head: None,
             unknown_mode,
             compare_calls: 0,
-            pins: BTreeSet::new(),
+            pins: std::collections::BTreeSet::new(),
             retention_generation: 0,
             staging_attempted: false,
         }
@@ -241,7 +238,7 @@ impl ProllyRetentionPort for MemoryPort {
 }
 
 pub(super) struct MemorySession<'a> {
-    blocks: &'a BTreeMap<String, Vec<u8>>,
+    blocks: &'a std::collections::BTreeMap<String, Vec<u8>>,
     bounds: ReadSessionBounds,
     blocks_read: u32,
     bytes_copied: u64,

@@ -124,10 +124,14 @@ fn registry_dependency_observation(
             .and_then(|entries| entries.get(&row.manifest_dependency))
             .map(|entry| (*table, entry))
     });
-    let manifest_version_requirement = manifest_entry.and_then(|(_, entry)| match entry {
-        toml::Value::String(requirement) => Some(requirement.clone()),
-        toml::Value::Table(table) => table.get("version").and_then(toml::Value::as_str).map(str::to_owned),
-        _ => None,
+    let manifest_version_requirement = manifest_entry.and_then(|(_, entry)| {
+        entry.as_str().map(str::to_owned).or_else(|| {
+            entry
+                .as_table()
+                .and_then(|table| table.get("version"))
+                .and_then(toml::Value::as_str)
+                .map(str::to_owned)
+        })
     });
     let is_manifest_optional = manifest_entry
         .and_then(|(_, entry)| entry.get("optional"))

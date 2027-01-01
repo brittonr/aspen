@@ -126,8 +126,11 @@ impl TransportCommandShell for DeterministicAdapter {
         &self.profile.profile.profile_id
     }
 
-    fn execute_command(&mut self, command: &TransportCommand) -> FabricPortResult<Transition> {
-        self.execute(command).map_err(|error| FabricPortError::transport(error.to_string()))
+    fn execute_command(
+        &mut self,
+        command: &TransportCommand,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Transition> {
+        map_port_result(self.execute(command))
     }
 }
 

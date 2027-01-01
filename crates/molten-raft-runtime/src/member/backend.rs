@@ -122,3 +122,105 @@ pub(super) fn deterministic_election_ticks(voters: &[String], salt: u64, deprior
     };
     if deprioritized { base.saturating_mul(2) } else { base }
 }
+
+pub(super) struct DriverBuildInput {
+    pub(super) config: super::RaftNodeConfig,
+    pub(super) recovered: super::recovery::boot::RecoveredStartupState,
+    pub(super) transport: crate::network::IrohRaftTransport,
+    pub(super) state_machine: std::sync::Arc<dyn super::RaftStateMachine>,
+    pub(super) isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub(super) shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+fn build_initial_telemetry(
+    config: &super::RaftNodeConfig,
+    recovered: &super::recovery::boot::RecoveredStartupState,
+    transport: &crate::network::IrohRaftTransport,
+    tick_ms: u64,
+    isolated: &std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> std::sync::Arc<SharedTelemetry> {
+    let initial = super::metrics::build_telemetry(&super::metrics::TelemetryInput {
+        replica: &recovered.replica,
+        local_addr: transport.local_addr(),
+        preferred_leader: config.preferred_leader.as_deref(),
+        tick_ms,
+        seeded: recovered.seeded,
+        needs_genesis_snapshot: recovered.needs_genesis_snapshot,
+        term_fence: recovered.term_fence.as_ref(),
+        highest_fencing_token: recovered.highest_fencing_token,
+        applied_commits: recovered.applied_commits,
+        snapshots_installed: 0,
+        transfers_sent: 0,
+        transfers_accepted: 0,
+        counters: transport.counters(),
+        isolated,
+        last_error: None,
+    });
+    std::sync::Arc::new(SharedTelemetry {
+        snapshot: std::sync::Mutex::new(initial),
+    })
+}
+
+pub(super) fn build_driver(
+    input: DriverBuildInput,
+) -> Result<(super::looping::RuntimeDriver, std::sync::Arc<SharedTelemetry>, std::net::SocketAddr), super::RuntimeError>
+{
+    let DriverBuildInput {
+        config,
+        recovered,
+        transport,
+        state_machine,
+        isolated,
+        shutdown,
+    } = input;
+    let local_addr = transport.local_addr();
+    let counters = std::sync::Arc::clone(transport.counters());
+    let is_deprioritized = config.preferred_leader.as_deref().is_some_and(|pref| pref != config.node_id);
+    let initial_election_ticks =
+        deterministic_election_ticks(&recovered.voter_list, cmd_tx_seed(local_addr), is_deprioritized);
+    let tick_ms = u64::try_from(config.tick.as_millis())
+        .map_err(|_| super::RuntimeError::Config("raft tick duration exceeds u64 milliseconds".to_owned()))?;
+    let telemetry = build_initial_telemetry(&config, &recovered, &transport, tick_ms, &isolated);
+    let verified_last_applied = recovered.replica.last_applied;
+    let driver = super::looping::RuntimeDriver {
+        config,
+        local_addr,
+        tick_ms,
+        command_schema_ref: recovered.command_schema_ref,
+        identity: recovered.identity,
+        replica: recovered.replica,
+        store: recovered.store,
+        transport,
+        counters,
+        state_machine,
+        payloads: recovered.payloads,
+        pending_snapshot_bytes: None,
+        has_genesis_seed: recovered.has_genesis_seed,
+        seeded: recovered.seeded,
+        is_bootstrap_seed: recovered.is_bootstrap_seed,
+        needs_genesis_snapshot: recovered.needs_genesis_snapshot,
+        peers_known_seeded: std::collections::BTreeSet::new(),
+        term_fence: recovered.term_fence,
+        highest_fencing_token: recovered.highest_fencing_token,
+        applied_commits: recovered.applied_commits,
+        verified_last_applied,
+        storage_halted: None,
+        apply_halted: None,
+        snapshots_installed: 0,
+        transfers_sent: 0,
+        transfers_accepted: 0,
+        last_error: None,
+        ticks_since_reset: 0,
+        election_timeout_ticks: initial_election_ticks,
+        heartbeat_ticks_elapsed: 0,
+        non_preferred_leader_ticks: 0,
+        transfer_cooldown_ticks: 0,
+        pending_proposals: std::collections::BTreeMap::new(),
+        pending_reads: std::collections::BTreeMap::new(),
+        dropped_replies: 0,
+        telemetry: std::sync::Arc::clone(&telemetry),
+        isolated,
+        shutdown,
+    };
+    Ok((driver, telemetry, local_addr))
+}

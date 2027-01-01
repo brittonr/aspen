@@ -2,6 +2,13 @@
 //! [`super::MeshMembershipProvider`].
 // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
 
+struct NextEpochState {
+    view: crate::MembershipView,
+    descriptors: Vec<crate::NodeDescriptor>,
+    failures: Vec<crate::FailureObservation>,
+    drained: std::collections::BTreeSet<String>,
+}
+
 impl super::provider::MeshMembershipProvider {
     /// Advance the authoritative Raft-committed membership and placement epoch using a verified
     /// [`RaftEpochCommitProof`] for `proposal`.
@@ -12,6 +19,53 @@ impl super::provider::MeshMembershipProvider {
         proof: super::types::RaftEpochCommitProof,
         observed_now_ticks: u64,
     ) -> Result<super::types::AuthoritativeMembershipEpoch, super::types::LiveMeshError> {
+        self.verify_epoch_proposal_and_proof(proposal, &proof)?;
+
+        let mut next_view = self.authoritative_epoch.view.clone();
+        next_view.epoch = proof.membership_epoch;
+        next_view.source_evidence_ref = proof.raft_commit_receipt_ref.clone();
+        next_view.observed_at_ticks = observed_now_ticks;
+        next_view.valid_until_ticks = observed_now_ticks.saturating_add(self.source_profile.max_view_age_ticks);
+
+        let mut next = NextEpochState {
+            view: next_view,
+            descriptors: self.authoritative_epoch.descriptors.clone(),
+            failures: self.authoritative_epoch.committed_failure_observations.clone(),
+            drained: self.authoritative_epoch.drained_nodes.clone(),
+        };
+
+        self.apply_epoch_transition_kind(&proposal.kind, observed_now_ticks, &mut next);
+
+        let member_ids: Vec<String> = next.view.members.iter().map(|m| m.node_id.clone()).collect();
+        let epoch_digest_ref = super::keyring::canonical_epoch_digest(&super::keyring::EpochDigestInput {
+            membership_epoch: proof.membership_epoch,
+            placement_epoch: proof.placement_epoch,
+            raft_term: proof.raft_term,
+            raft_log_index: proof.raft_log_index,
+            raft_commit_receipt_ref: &proof.raft_commit_receipt_ref,
+            member_ids: &member_ids,
+        })?;
+        let committed = super::types::AuthoritativeMembershipEpoch {
+            membership_epoch: proof.membership_epoch,
+            placement_epoch: proof.placement_epoch,
+            commit_proof: proof,
+            view: next.view,
+            descriptors: next.descriptors,
+            committed_failure_observations: next.failures,
+            reservations: self.authoritative_epoch.reservations.clone(),
+            drained_nodes: next.drained,
+            observed_now_ticks,
+            epoch_digest_ref,
+        };
+        self.authoritative_epoch = committed.clone();
+        Ok(committed)
+    }
+
+    fn verify_epoch_proposal_and_proof(
+        &self,
+        proposal: &super::types::EpochTransitionProposal,
+        proof: &super::types::RaftEpochCommitProof,
+    ) -> Result<(), super::types::LiveMeshError> {
         if proposal.base_membership_epoch != self.authoritative_epoch.membership_epoch {
             return Err(super::types::LiveMeshError::NonMonotonicEpoch {
                 current_membership_epoch: self.authoritative_epoch.membership_epoch,
@@ -31,19 +85,16 @@ impl super::provider::MeshMembershipProvider {
                 presented_membership_epoch: proof.membership_epoch,
             });
         }
-        validate_commit_proof(&proof, proposal.target_membership_epoch, proposal.target_placement_epoch)?;
+        validate_commit_proof(proof, proposal.target_membership_epoch, proposal.target_placement_epoch)
+    }
 
-        let mut next_view = self.authoritative_epoch.view.clone();
-        next_view.epoch = proof.membership_epoch;
-        next_view.source_evidence_ref = proof.raft_commit_receipt_ref.clone();
-        next_view.observed_at_ticks = observed_now_ticks;
-        next_view.valid_until_ticks = observed_now_ticks.saturating_add(self.source_profile.max_view_age_ticks);
-
-        let mut next_descriptors = self.authoritative_epoch.descriptors.clone();
-        let mut next_failures = self.authoritative_epoch.committed_failure_observations.clone();
-        let mut next_drained = self.authoritative_epoch.drained_nodes.clone();
-
-        let pending_failure = match &proposal.kind {
+    fn apply_epoch_transition_kind(
+        &mut self,
+        kind: &super::types::EpochTransitionKind,
+        observed_now_ticks: u64,
+        next: &mut NextEpochState,
+    ) {
+        let pending_failure = match kind {
             super::types::EpochTransitionKind::MarkUnavailable {
                 subject_node_id,
                 supporting_event_refs,
@@ -58,7 +109,7 @@ impl super::provider::MeshMembershipProvider {
                 subject_node_id,
                 supporting_event_refs,
             } => {
-                next_drained.remove(subject_node_id);
+                next.drained.remove(subject_node_id);
                 Some(build_committed_failure(
                     &self.liveness,
                     subject_node_id,
@@ -71,15 +122,15 @@ impl super::provider::MeshMembershipProvider {
                 descriptor,
                 eligibility_ref,
             } => {
-                if !next_view.members.iter().any(|m| m.node_id == descriptor.node_id) {
-                    next_view.members.push(crate::MembershipMember {
+                if !next.view.members.iter().any(|m| m.node_id == descriptor.node_id) {
+                    next.view.members.push(crate::MembershipMember {
                         node_id: descriptor.node_id.clone(),
                         descriptor_ref: descriptor.descriptor_ref.clone(),
                         eligibility_ref: eligibility_ref.clone(),
                     });
-                    next_view.members.sort_by(|a, b| a.node_id.cmp(&b.node_id));
-                    next_descriptors.push(descriptor.clone());
-                    next_descriptors.sort_by(|a, b| a.node_id.cmp(&b.node_id));
+                    next.view.members.sort_by(|a, b| a.node_id.cmp(&b.node_id));
+                    next.descriptors.push(descriptor.clone());
+                    next.descriptors.sort_by(|a, b| a.node_id.cmp(&b.node_id));
                 }
                 self.last_heartbeat_ticks.insert(descriptor.node_id.clone(), observed_now_ticks);
                 None
@@ -88,7 +139,7 @@ impl super::provider::MeshMembershipProvider {
                 subject_node_id,
                 supporting_event_refs,
             } => {
-                next_drained.insert(subject_node_id.clone());
+                next.drained.insert(subject_node_id.clone());
                 Some(build_committed_failure(
                     &self.liveness,
                     subject_node_id,
@@ -99,39 +150,14 @@ impl super::provider::MeshMembershipProvider {
             }
         };
         if let Some(observation) = pending_failure {
-            next_failures.retain(|obs| obs.subject_node_id != observation.subject_node_id);
-            next_failures.push(observation);
-            next_failures.sort_by(|a, b| a.subject_node_id.cmp(&b.subject_node_id));
+            next.failures.retain(|obs| obs.subject_node_id != observation.subject_node_id);
+            next.failures.push(observation);
+            next.failures.sort_by(|a, b| a.subject_node_id.cmp(&b.subject_node_id));
         }
-
-        for obs in &mut next_failures {
+        for obs in &mut next.failures {
             obs.observed_at_ticks = observed_now_ticks;
             obs.valid_until_ticks = observed_now_ticks.saturating_add(self.liveness.observation_ttl_ticks);
         }
-
-        let member_ids: Vec<String> = next_view.members.iter().map(|m| m.node_id.clone()).collect();
-        let epoch_digest_ref = super::keyring::canonical_epoch_digest(&super::keyring::EpochDigestInput {
-            membership_epoch: proof.membership_epoch,
-            placement_epoch: proof.placement_epoch,
-            raft_term: proof.raft_term,
-            raft_log_index: proof.raft_log_index,
-            raft_commit_receipt_ref: &proof.raft_commit_receipt_ref,
-            member_ids: &member_ids,
-        })?;
-        let committed = super::types::AuthoritativeMembershipEpoch {
-            membership_epoch: proof.membership_epoch,
-            placement_epoch: proof.placement_epoch,
-            commit_proof: proof,
-            view: next_view,
-            descriptors: next_descriptors,
-            committed_failure_observations: next_failures,
-            reservations: self.authoritative_epoch.reservations.clone(),
-            drained_nodes: next_drained,
-            observed_now_ticks,
-            epoch_digest_ref,
-        };
-        self.authoritative_epoch = committed.clone();
-        Ok(committed)
     }
 
     /// Evaluate deterministic placement strictly against the Raft-committed

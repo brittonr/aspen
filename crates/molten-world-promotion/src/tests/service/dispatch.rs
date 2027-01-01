@@ -4,7 +4,7 @@ use super::*;
 #[test]
 fn retry_plan_rebuilds_the_original_plan_and_requires_duplicate_risk_acknowledgement() {
     let request = promotion_request();
-    let (mut state, reservation, attempt) = promoted_with_uncertain_attempt(&request);
+    let (mut state, reservation, attempt) = super::authority::promoted_with_uncertain_attempt(&request);
     let grant = retry_grant(&request, &attempt, "retry-one");
     // A refused plan (no acknowledgement) does not consume the grant.
     assert!(
@@ -76,7 +76,7 @@ fn deny_transitions_a_committed_reservation_and_abandon_moves_attempt_and_reserv
     let stored = state.store.read_reservation(&reservation.reservation_ref).expect("read").expect("reservation");
     assert_eq!(stored.state, WorldReleaseState::Denied);
 
-    let (mut state, reservation, attempt) = promoted_with_uncertain_attempt(&request);
+    let (mut state, reservation, attempt) = super::authority::promoted_with_uncertain_attempt(&request);
     let grant = abandon_grant(&request, &attempt, "abandon");
     let abandoned = abandon_uncertain_for_attempt(AbandonInput {
         store: &mut state.store,
@@ -121,11 +121,11 @@ fn dispatcher_error_records_uncertain_attempt_and_reservation() {
     })
     .expect("promotion");
     let reservation = promoted.committed_reservations[0].clone();
-    let attempt_ref = expected_initial_attempt(&reservation);
+    let attempt_ref = super::identity::expected_initial_attempt(&reservation);
     let mut admission = Admission {
         facts: dispatch_facts(),
     };
-    let mut dispatcher = FailingDispatcher;
+    let mut dispatcher = super::fakes::FailingDispatcher;
     let mut dispatch_receipts = receipts();
     let result =
         dispatch_world_reservation(&promoted.plan, &reservation.reservation_ref, &attempt_ref, WorldDispatchPorts {
@@ -185,13 +185,13 @@ fn dispatcher_error_with_recording_failure_surfaces_both_errors() {
     })
     .expect("promotion");
     let reservation = promoted.committed_reservations[0].clone();
-    let attempt_ref = expected_initial_attempt(&reservation);
+    let attempt_ref = super::identity::expected_initial_attempt(&reservation);
 
-    let mut failing_store = FailingStore { inner: state.store };
+    let mut failing_store = super::fakes::FailingStore { inner: state.store };
     let mut admission = Admission {
         facts: dispatch_facts(),
     };
-    let mut dispatcher = FailingDispatcher;
+    let mut dispatcher = super::fakes::FailingDispatcher;
     let mut dispatch_receipts = receipts();
     let result =
         dispatch_world_reservation(&promoted.plan, &reservation.reservation_ref, &attempt_ref, WorldDispatchPorts {
@@ -226,7 +226,7 @@ fn recovery_classifies_attempts_interrupted_before_their_result_was_recorded() {
     })
     .expect("promotion");
     let reservation_ref = promoted.committed_reservations[0].reservation_ref.clone();
-    let attempt_ref = expected_initial_attempt(&promoted.committed_reservations[0]);
+    let attempt_ref = super::identity::expected_initial_attempt(&promoted.committed_reservations[0]);
     // A previous process claimed the reservation and stored the attempt, then stopped before the
     // dispatcher's result was recorded.
     let mut attempting = state.store.claim_reservation(&reservation_ref).expect("claim").expect("reservation");

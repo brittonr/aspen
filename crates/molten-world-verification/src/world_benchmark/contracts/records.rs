@@ -1,7 +1,4 @@
 use molten_core::world_benchmark::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
 
 const WORLD_BENCHMARK_RECORD_CONTEXT: &str = "onixresearch.molten.world-benchmark.record.v1";
 const PLAN_RECORD: &str = "molten-world-benchmark-plan-v1";
@@ -9,7 +6,9 @@ const RECEIPT_RECORD: &str = "molten-world-benchmark-receipt-v1";
 
 pub type CanonicalWorldBenchmarkRecord = molten_preserves_shell::CanonicalPreservesRecord;
 
-pub fn canonical_world_benchmark_plan(plan: &WorldBenchmarkPlan) -> Result<CanonicalWorldBenchmarkRecord> {
+pub fn canonical_world_benchmark_plan(
+    plan: &WorldBenchmarkPlan,
+) -> molten_node_host::error::Result<CanonicalWorldBenchmarkRecord> {
     require_non_claims(&plan.non_claims)?;
     canonical(
         "plan",
@@ -31,10 +30,12 @@ pub fn canonical_world_benchmark_plan(plan: &WorldBenchmarkPlan) -> Result<Canon
     )
 }
 
-pub fn canonical_world_benchmark_receipt(receipt: &WorldBenchmarkReceipt) -> Result<CanonicalWorldBenchmarkRecord> {
+pub fn canonical_world_benchmark_receipt(
+    receipt: &WorldBenchmarkReceipt,
+) -> molten_node_host::error::Result<CanonicalWorldBenchmarkRecord> {
     require_non_claims(&receipt.non_claims)?;
     if !validate_world_benchmark_receipt(receipt, &receipt.source_revision).is_empty() {
-        return Err(Failure::invalid_harness("world benchmark receipt is invalid"));
+        return Err(molten_node_host::error::Failure::invalid_harness("world benchmark receipt is invalid"));
     }
     canonical(
         "receipt",
@@ -64,7 +65,7 @@ pub fn canonical_world_benchmark_receipt(receipt: &WorldBenchmarkReceipt) -> Res
     )
 }
 
-fn result_value(result: &WorldBenchmarkResult) -> IOValue {
+fn result_value(result: &WorldBenchmarkResult) -> preserves::IOValue {
     record("result", vec![
         field("operation", string(result.operation.as_str())),
         field("repetition", number(u64::from(result.repetition))),
@@ -86,7 +87,7 @@ fn result_value(result: &WorldBenchmarkResult) -> IOValue {
     ])
 }
 
-fn snapshot_value(snapshot: Option<&WorldBenchmarkSnapshotBinding>) -> IOValue {
+fn snapshot_value(snapshot: Option<&WorldBenchmarkSnapshotBinding>) -> preserves::IOValue {
     snapshot.map_or_else(
         || record("none", Vec::new()),
         |snapshot| {
@@ -102,7 +103,7 @@ fn snapshot_value(snapshot: Option<&WorldBenchmarkSnapshotBinding>) -> IOValue {
     )
 }
 
-fn threshold_value(threshold: &WorldBenchmarkThreshold) -> IOValue {
+fn threshold_value(threshold: &WorldBenchmarkThreshold) -> preserves::IOValue {
     record("threshold", vec![
         field("name", string(&threshold.name)),
         field("metric", string(threshold.metric.as_str())),
@@ -116,7 +117,7 @@ fn threshold_value(threshold: &WorldBenchmarkThreshold) -> IOValue {
     ])
 }
 
-fn threshold_result_value(threshold: &WorldBenchmarkThresholdResult) -> IOValue {
+fn threshold_result_value(threshold: &WorldBenchmarkThresholdResult) -> preserves::IOValue {
     record("threshold-result", vec![
         field("name", string(&threshold.name)),
         field("metric", string(threshold.metric.as_str())),
@@ -126,14 +127,14 @@ fn threshold_result_value(threshold: &WorldBenchmarkThresholdResult) -> IOValue 
     ])
 }
 
-fn unsupported_value(row: &WorldBenchmarkUnsupportedRow) -> IOValue {
+fn unsupported_value(row: &WorldBenchmarkUnsupportedRow) -> preserves::IOValue {
     record("unsupported", vec![
         field("operation", string(row.operation.as_str())),
         field("reason", string(&row.reason)),
     ])
 }
 
-fn bounds_value(bounds: &WorldBenchmarkBounds) -> IOValue {
+fn bounds_value(bounds: &WorldBenchmarkBounds) -> preserves::IOValue {
     record("bounds", vec![
         field("max-operations", number(u64::from(bounds.max_operations))),
         field("max-repetitions", number(u64::from(bounds.max_repetitions))),
@@ -149,45 +150,45 @@ fn bounds_value(bounds: &WorldBenchmarkBounds) -> IOValue {
     ])
 }
 
-fn canonical(kind: &str, value: IOValue) -> Result<CanonicalWorldBenchmarkRecord> {
+fn canonical(kind: &str, value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalWorldBenchmarkRecord> {
     molten_preserves_shell::keyed_canonical_preserves_record(WORLD_BENCHMARK_RECORD_CONTEXT, kind, value)
 }
 
-fn require_non_claims(non_claims: &[String]) -> Result<()> {
+fn require_non_claims(non_claims: &[String]) -> molten_node_host::error::Result<()> {
     if non_claims != world_benchmark_non_claims() {
-        return Err(Failure::invalid_harness("world benchmark non-claims are incomplete"));
+        return Err(molten_node_host::error::Failure::invalid_harness("world benchmark non-claims are incomplete"));
     }
     Ok(())
 }
 
-fn non_claims() -> IOValue {
+fn non_claims() -> preserves::IOValue {
     field("non-claims", sequence(WORLD_BENCHMARK_NON_CLAIMS.iter().map(string).collect()))
 }
 
-fn field(label: &'static str, value: IOValue) -> IOValue {
+fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     record(label, vec![value])
 }
 
-fn optional_number(value: Option<u64>) -> IOValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![number(value)]))
+fn optional_number(value: Option<u64>) -> preserves::IOValue {
+    molten_preserves_shell::optional_u64_value(value)
 }
 
-fn boolean(value: bool) -> IOValue {
+fn boolean(value: bool) -> preserves::IOValue {
     record(if value { "true" } else { "false" }, Vec::new())
 }
 
-fn number(value: u64) -> IOValue {
+fn number(value: u64) -> preserves::IOValue {
     molten_preserves_shell::u64_value(value)
 }
 
-fn string(value: impl AsRef<str>) -> IOValue {
+fn string(value: impl AsRef<str>) -> preserves::IOValue {
     molten_preserves_shell::string(value.as_ref())
 }
 
-fn sequence(values: Vec<IOValue>) -> IOValue {
+fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::sequence(values)
 }
 
-fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
+fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::record(label, fields)
 }

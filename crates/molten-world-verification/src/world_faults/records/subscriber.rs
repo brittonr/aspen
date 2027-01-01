@@ -1,7 +1,7 @@
 use super::*;
 
 // r[impl molten.observations.stream]
-pub(super) fn result_value(result: &CommittedSubscriberResult) -> IOValue {
+pub(super) fn result_value(result: &CommittedSubscriberResult) -> preserves::IOValue {
     record("committed-subscriber-result", vec![
         field(
             "observation",
@@ -15,7 +15,7 @@ pub(super) fn result_value(result: &CommittedSubscriberResult) -> IOValue {
     ])
 }
 
-fn observation_value(observation: &CommittedSubscriberObservation) -> IOValue {
+fn observation_value(observation: &CommittedSubscriberObservation) -> preserves::IOValue {
     record("committed-subscriber-observation", vec![
         field("case-id", string(&observation.case_id)),
         field("phase", string(observation.phase.as_str())),
@@ -29,7 +29,7 @@ fn observation_value(observation: &CommittedSubscriberObservation) -> IOValue {
     ])
 }
 
-fn cursor_value(cursor: &molten_core::committed_stream::StreamCursor) -> IOValue {
+fn cursor_value(cursor: &molten_core::committed_stream::StreamCursor) -> preserves::IOValue {
     record("stream-cursor", vec![
         field("service-id", string(&cursor.service_id)),
         field("stream-epoch", number(cursor.stream_epoch)),
@@ -38,7 +38,7 @@ fn cursor_value(cursor: &molten_core::committed_stream::StreamCursor) -> IOValue
     ])
 }
 
-fn events_value(events: &[molten_core::committed_stream::CommittedChangeEvent]) -> IOValue {
+fn events_value(events: &[molten_core::committed_stream::CommittedChangeEvent]) -> preserves::IOValue {
     sequence(
         events
             .iter()

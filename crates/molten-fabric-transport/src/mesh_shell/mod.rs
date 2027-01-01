@@ -5,28 +5,15 @@
 // r[impl molten.fabric_transport.bounded_concurrent_ingress]
 // r[impl molten.fabric_transport.mesh_relay_and_signed_hints]
 
-mod authority;
-mod codec;
-mod crypto;
-mod dial;
-mod directory;
-mod hooks;
-mod hub;
 mod ingress;
-mod send;
+mod pool;
+mod relay;
 mod server;
-mod types;
-mod wire;
 
 #[cfg(test)]
 mod tests;
 
-pub use self::authority::*;
-pub use self::crypto::*;
-pub use self::directory::*;
-pub use self::hooks::*;
-pub use self::hub::*;
 pub use self::ingress::*;
-pub use self::types::*;
-pub use self::wire::*;
+pub use self::pool::*;
+pub use self::relay::*;
 use crate::*;

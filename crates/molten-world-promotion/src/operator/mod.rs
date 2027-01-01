@@ -4,10 +4,7 @@
 //! the stored reservation and the immutable original plan, then applies its writes and consumes
 //! the grant in one store write transaction that rechecks the head it was decided against.
 
-use molten_core::world_head::WorldHeadState;
 use molten_core::world_promotion::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 use super::*;
 
@@ -22,12 +19,14 @@ pub struct DenyInput<'a, S> {
 /// Denies one stored reservation under a current admitted `deny-reservation` grant for it.
 // r[impl molten.world_promotion.reconciliation]
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
-pub fn deny_reservation<S: WorldPromotionTransactionPort>(input: DenyInput<'_, S>) -> Result<WorldReleaseReservation> {
+pub fn deny_reservation<S: WorldPromotionTransactionPort>(
+    input: DenyInput<'_, S>,
+) -> molten_node_host::error::Result<WorldReleaseReservation> {
     let plan = rebuild_committed_plan(input.store, input.request)?;
     let reservation = input
         .store
         .read_reservation(input.reservation_ref)?
-        .ok_or_else(|| Failure::invalid_harness("world deny reservation is missing"))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("world deny reservation is missing"))?;
     let requested = WorldPromotionGrantTarget::DenyReservation {
         reservation_ref: input.reservation_ref.clone(),
     };
@@ -42,7 +41,7 @@ pub fn deny_reservation<S: WorldPromotionTransactionPort>(input: DenyInput<'_, S
         reservation.state,
         WorldReleaseState::Committed | WorldReleaseState::Blocked | WorldReleaseState::Denied
     ) {
-        return Err(Failure::invalid_harness(
+        return Err(molten_node_host::error::Failure::invalid_harness(
             "world deny cannot replace an attempted release; reconcile or acknowledge abandon",
         ));
     }
@@ -74,12 +73,12 @@ pub struct RetryPlanInput<'a, S> {
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
 pub fn plan_retry_for_reservation<S: WorldPromotionTransactionPort>(
     input: RetryPlanInput<'_, S>,
-) -> Result<WorldRetryPlan> {
+) -> molten_node_host::error::Result<WorldRetryPlan> {
     let plan = rebuild_committed_plan(input.store, input.request)?;
     let reservation = input
         .store
         .read_reservation(input.reservation_ref)?
-        .ok_or_else(|| Failure::invalid_harness("world retry reservation is missing"))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("world retry reservation is missing"))?;
     let requested = WorldPromotionGrantTarget::PlanRetry {
         reservation_ref: input.reservation_ref.clone(),
         attempt_ref: input.attempt_ref.clone(),
@@ -94,10 +93,12 @@ pub fn plan_retry_for_reservation<S: WorldPromotionTransactionPort>(
     let attempt = input
         .store
         .read_attempt(input.attempt_ref)?
-        .ok_or_else(|| Failure::invalid_harness("world retry attempt is missing"))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("world retry attempt is missing"))?;
     let retry =
         plan_world_retry(&plan, &reservation, &attempt, input.next_attempt_ref, input.is_duplicate_risk_acknowledged)
-            .map_err(|issues| Failure::invalid_harness(format!("world retry denied: {issues:?}")))?;
+            .map_err(|issues| {
+            molten_node_host::error::Failure::invalid_harness(format!("world retry denied: {issues:?}"))
+        })?;
     input.store.apply_operator_mutation(&WorldOperatorMutation {
         grant: input.operator.clone(),
         validated_head,
@@ -123,16 +124,16 @@ pub struct AbandonInput<'a, S> {
 // r[impl molten.world_commit.promotion_atomic_dispatch_and_readback]
 pub fn abandon_uncertain_for_attempt<S: WorldPromotionTransactionPort>(
     input: AbandonInput<'_, S>,
-) -> Result<WorldAbandonment> {
+) -> molten_node_host::error::Result<WorldAbandonment> {
     let plan = rebuild_committed_plan(input.store, input.request)?;
     let attempt = input
         .store
         .read_attempt(input.attempt_ref)?
-        .ok_or_else(|| Failure::invalid_harness("world abandon attempt is missing"))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("world abandon attempt is missing"))?;
     let reservation = input
         .store
         .read_reservation(&attempt.reservation_ref)?
-        .ok_or_else(|| Failure::invalid_harness("world abandon reservation is missing"))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("world abandon reservation is missing"))?;
     let requested = WorldPromotionGrantTarget::AbandonUncertain {
         reservation_ref: attempt.reservation_ref.clone(),
         attempt_ref: input.attempt_ref.clone(),
@@ -145,7 +146,9 @@ pub fn abandon_uncertain_for_attempt<S: WorldPromotionTransactionPort>(
         observed_unix_seconds: input.observed_unix_seconds,
     })?;
     let abandonment = abandon_uncertain_attempt(&plan, &reservation, &attempt, input.is_unknown_outcome_acknowledged)
-        .map_err(|issues| Failure::invalid_harness(format!("world abandon denied: {issues:?}")))?;
+        .map_err(|issues| {
+        molten_node_host::error::Failure::invalid_harness(format!("world abandon denied: {issues:?}"))
+    })?;
     input.store.apply_operator_mutation(&WorldOperatorMutation {
         grant: input.operator.clone(),
         validated_head,
@@ -169,7 +172,7 @@ fn authorize<S: WorldPromotionTransitionPort>(
     store: &S,
     label: &str,
     request: OperatorRequest<'_>,
-) -> Result<WorldHeadState> {
+) -> molten_node_host::error::Result<molten_core::world_head::WorldHeadState> {
     let live = store.observe_live(&request.plan.after.branch_id, &request.grant.nonce)?;
     validate_operator_authority(WorldOperatorAuthorityInput {
         grant: request.grant,
@@ -179,9 +182,14 @@ fn authorize<S: WorldPromotionTransitionPort>(
         live: &live,
         observed_unix_seconds: request.observed_unix_seconds,
     })
-    .map_err(|issues| Failure::invalid_harness(format!("world {label} authority denied: {issues:?}")))?;
-    live.head
-        .ok_or_else(|| Failure::invalid_harness(format!("world {label} authority denied: branch head missing")))
+    .map_err(|issues| {
+        molten_node_host::error::Failure::invalid_harness(format!("world {label} authority denied: {issues:?}"))
+    })?;
+    live.head.ok_or_else(|| {
+        molten_node_host::error::Failure::invalid_harness(format!(
+            "world {label} authority denied: branch head missing"
+        ))
+    })
 }
 
 /// Rebuilds the plan that a committed promotion published.
@@ -194,13 +202,14 @@ fn authorize<S: WorldPromotionTransitionPort>(
 fn rebuild_committed_plan<S: WorldPromotionCommitPort>(
     store: &S,
     request: &WorldPromotionRequest,
-) -> Result<WorldPromotionPlan> {
+) -> molten_node_host::error::Result<WorldPromotionPlan> {
     let mut original = request.clone();
     original.authority.admitted = true;
     original.authority.observed_generation = original.expected_generation;
     original.intent_closure_complete = true;
-    let plan = plan_world_promotion(&original)
-        .map_err(|issues| Failure::invalid_harness(format!("world original plan cannot be rebuilt: {issues:?}")))?;
+    let plan = plan_world_promotion(&original).map_err(|issues| {
+        molten_node_host::error::Failure::invalid_harness(format!("world original plan cannot be rebuilt: {issues:?}"))
+    })?;
     let is_committed = match store.read_promotion_identity(&plan.operation_ref)? {
         Some(StoredPromotionIdentity::Current(identity)) => identity == plan.identity,
         Some(StoredPromotionIdentity::Legacy { plan_ref, .. }) => plan_ref == plan.plan_ref,
@@ -209,6 +218,8 @@ fn rebuild_committed_plan<S: WorldPromotionCommitPort>(
     if is_committed {
         Ok(plan)
     } else {
-        Err(Failure::invalid_harness("world operator request does not match a committed promotion"))
+        Err(molten_node_host::error::Failure::invalid_harness(
+            "world operator request does not match a committed promotion",
+        ))
     }
 }

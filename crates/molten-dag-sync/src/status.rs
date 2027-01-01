@@ -1,7 +1,5 @@
 use molten_core::dag_sync::*;
 
-use super::DagSyncOutcome;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DagSyncStatusView {
     pub plan_ref: String,
@@ -19,7 +17,7 @@ pub struct DagSyncStatusView {
     pub non_claims: Vec<String>,
 }
 
-pub fn dag_sync_status(outcome: &DagSyncOutcome) -> DagSyncStatusView {
+pub fn dag_sync_status(outcome: &super::DagSyncOutcome) -> DagSyncStatusView {
     let plan = &outcome.plan;
     let progress = &outcome.progress;
     let receipt = &outcome.receipt;

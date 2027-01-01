@@ -1,12 +1,3 @@
-use molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS;
-use preserves::IOValue;
-
-use super::types::EBPF_CONFIDENTIALITY_CONTRACT_REF;
-use super::types::ForensicCapsuleError;
-use super::types::REPLAY_COMPLETE_FORENSIC_CAPSULE_LABEL;
-use super::types::REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA;
-use super::types::SealedForensicCapsule;
-
 const FORENSIC_CAPSULE_ARITY: usize = 13;
 
 /// Deterministically decode and verify a canonical Preserves `replay-complete-forensic-capsule-v1`
@@ -16,11 +7,15 @@ const FORENSIC_CAPSULE_ARITY: usize = 13;
 /// # Errors
 /// Returns exact [`ForensicCapsuleError`] variants on any validation violation.
 // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
-pub fn verify_forensic_capsule_value(value: &IOValue) -> Result<SealedForensicCapsule, ForensicCapsuleError> {
+pub fn verify_forensic_capsule_value(
+    value: &preserves::IOValue,
+) -> Result<super::types::SealedForensicCapsule, super::types::ForensicCapsuleError> {
     let fields = value
-        .collect_simple_record(REPLAY_COMPLETE_FORENSIC_CAPSULE_LABEL, Some(FORENSIC_CAPSULE_ARITY))
+        .collect_simple_record(super::types::REPLAY_COMPLETE_FORENSIC_CAPSULE_LABEL, Some(FORENSIC_CAPSULE_ARITY))
         .ok_or_else(|| {
-            ForensicCapsuleError::MalformedCapsule(String::from("expected 13-field forensic capsule record"))
+            super::types::ForensicCapsuleError::MalformedCapsule(String::from(
+                "expected 13-field forensic capsule record",
+            ))
         })?;
 
     let schema = read_verified_schema(&fields[0])?;
@@ -36,11 +31,11 @@ pub fn verify_forensic_capsule_value(value: &IOValue) -> Result<SealedForensicCa
     let confidentiality_contract_ref = verify_confidentiality_and_slo(&fields[10], &fields[11], &fields[12])?;
 
     let canonical_bytes = molten_preserves_shell::canonical_bytes(value)
-        .map_err(|err| ForensicCapsuleError::MalformedCapsule(err.to_string()))?;
+        .map_err(|err| super::types::ForensicCapsuleError::MalformedCapsule(err.to_string()))?;
     let capsule_ref = molten_preserves_shell::canonical_hash(value)
-        .map_err(|err| ForensicCapsuleError::MalformedCapsule(err.to_string()))?;
+        .map_err(|err| super::types::ForensicCapsuleError::MalformedCapsule(err.to_string()))?;
 
-    Ok(SealedForensicCapsule {
+    Ok(super::types::SealedForensicCapsule {
         schema,
         capsule_ref,
         replay_boundary_ref,
@@ -59,24 +54,29 @@ pub fn verify_forensic_capsule_value(value: &IOValue) -> Result<SealedForensicCa
     })
 }
 
-fn read_verified_schema(field: &preserves::Value<IOValue>) -> Result<String, ForensicCapsuleError> {
+fn read_verified_schema(
+    field: &preserves::Value<preserves::IOValue>,
+) -> Result<String, super::types::ForensicCapsuleError> {
     let schema = read_str(field, "schema")?;
-    if schema != REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA {
-        return Err(ForensicCapsuleError::UnsupportedSchema(schema));
+    if schema != super::types::REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA {
+        return Err(super::types::ForensicCapsuleError::UnsupportedSchema(schema));
     }
     Ok(schema)
 }
 
-fn read_verified_ref(field: &preserves::Value<IOValue>, name: &'static str) -> Result<String, ForensicCapsuleError> {
+fn read_verified_ref(
+    field: &preserves::Value<preserves::IOValue>,
+    name: &'static str,
+) -> Result<String, super::types::ForensicCapsuleError> {
     let raw = read_str(field, name)?;
     validate_ref(name, &raw)?;
     Ok(raw)
 }
 
 fn read_optional_ref(
-    field: &preserves::Value<IOValue>,
+    field: &preserves::Value<preserves::IOValue>,
     name: &'static str,
-) -> Result<Option<String>, ForensicCapsuleError> {
+) -> Result<Option<String>, super::types::ForensicCapsuleError> {
     let raw = read_str(field, name)?;
     if raw == "none" {
         Ok(None)
@@ -86,44 +86,51 @@ fn read_optional_ref(
     }
 }
 
-fn read_non_empty_str(field: &preserves::Value<IOValue>, name: &'static str) -> Result<String, ForensicCapsuleError> {
+fn read_non_empty_str(
+    field: &preserves::Value<preserves::IOValue>,
+    name: &'static str,
+) -> Result<String, super::types::ForensicCapsuleError> {
     let value = read_str(field, name)?;
     if value.is_empty() {
-        return Err(ForensicCapsuleError::EmptyField(name));
+        return Err(super::types::ForensicCapsuleError::EmptyField(name));
     }
     Ok(value)
 }
 
 fn verify_confidentiality_and_slo(
-    contract_field: &preserves::Value<IOValue>,
-    secrets_field: &preserves::Value<IOValue>,
-    latency_field: &preserves::Value<IOValue>,
-) -> Result<String, ForensicCapsuleError> {
+    contract_field: &preserves::Value<preserves::IOValue>,
+    secrets_field: &preserves::Value<preserves::IOValue>,
+    latency_field: &preserves::Value<preserves::IOValue>,
+) -> Result<String, super::types::ForensicCapsuleError> {
     let confidentiality_contract_ref = read_str(contract_field, "confidentiality_contract_ref")?;
-    if confidentiality_contract_ref != EBPF_CONFIDENTIALITY_CONTRACT_REF {
-        return Err(ForensicCapsuleError::UnsupportedConfidentialityContract(confidentiality_contract_ref));
+    if confidentiality_contract_ref != super::types::EBPF_CONFIDENTIALITY_CONTRACT_REF {
+        return Err(super::types::ForensicCapsuleError::UnsupportedConfidentialityContract(
+            confidentiality_contract_ref,
+        ));
     }
     let has_secrets = secrets_field.as_boolean().ok_or_else(|| {
-        ForensicCapsuleError::MalformedCapsule(String::from("expected bool for contains_raw_secrets_or_cmdline"))
+        super::types::ForensicCapsuleError::MalformedCapsule(String::from(
+            "expected bool for contains_raw_secrets_or_cmdline",
+        ))
     })?;
     if has_secrets {
-        return Err(ForensicCapsuleError::SecretLeakDetected("contains_raw_secrets_or_cmdline"));
+        return Err(super::types::ForensicCapsuleError::SecretLeakDetected("contains_raw_secrets_or_cmdline"));
     }
     let observed_ms = latency_field.as_u64().and_then(Result::ok).ok_or_else(|| {
-        ForensicCapsuleError::MalformedCapsule(String::from("expected u64 for observed_revocation_ms"))
+        super::types::ForensicCapsuleError::MalformedCapsule(String::from("expected u64 for observed_revocation_ms"))
     })?;
-    if observed_ms > MAX_CONTAINMENT_REVOCATION_SLO_MS {
-        return Err(ForensicCapsuleError::RevocationSloExceeded {
+    if observed_ms > molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS {
+        return Err(super::types::ForensicCapsuleError::RevocationSloExceeded {
             observed_ms,
-            limit_ms: MAX_CONTAINMENT_REVOCATION_SLO_MS,
+            limit_ms: molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS,
         });
     }
     Ok(confidentiality_contract_ref)
 }
 
-pub(super) fn validate_ref(field: &'static str, value: &str) -> Result<(), ForensicCapsuleError> {
+pub(super) fn validate_ref(field: &'static str, value: &str) -> Result<(), super::types::ForensicCapsuleError> {
     if molten_preserves_shell::validate_content_ref(value).is_err() {
-        return Err(ForensicCapsuleError::InvalidDigestRef {
+        return Err(super::types::ForensicCapsuleError::InvalidDigestRef {
             field,
             value: value.to_owned(),
         });
@@ -131,9 +138,12 @@ pub(super) fn validate_ref(field: &'static str, value: &str) -> Result<(), Foren
     Ok(())
 }
 
-pub(super) fn validate_redacted_field(field: &'static str, raw: &str) -> Result<String, ForensicCapsuleError> {
+pub(super) fn validate_redacted_field(
+    field: &'static str,
+    raw: &str,
+) -> Result<String, super::types::ForensicCapsuleError> {
     if raw.is_empty() {
-        return Err(ForensicCapsuleError::EmptyField(field));
+        return Err(super::types::ForensicCapsuleError::EmptyField(field));
     }
     let lower = raw.to_ascii_lowercase();
     if lower.contains("begin private key")
@@ -145,20 +155,23 @@ pub(super) fn validate_redacted_field(field: &'static str, raw: &str) -> Result<
         || raw.contains('\n')
         || raw.contains('\r')
     {
-        return Err(ForensicCapsuleError::SecretLeakDetected(field));
+        return Err(super::types::ForensicCapsuleError::SecretLeakDetected(field));
     }
     if !raw
         .bytes()
         .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b'/' | b'@' | b'\\'))
     {
-        return Err(ForensicCapsuleError::SecretLeakDetected(field));
+        return Err(super::types::ForensicCapsuleError::SecretLeakDetected(field));
     }
     Ok(raw.to_owned())
 }
 
-fn read_str(value: &preserves::Value<IOValue>, field: &'static str) -> Result<String, ForensicCapsuleError> {
+fn read_str(
+    value: &preserves::Value<preserves::IOValue>,
+    field: &'static str,
+) -> Result<String, super::types::ForensicCapsuleError> {
     value
         .as_string()
         .map(|s| s.as_ref().to_string())
-        .ok_or_else(|| ForensicCapsuleError::MalformedCapsule(format!("expected string for {field}")))
+        .ok_or_else(|| super::types::ForensicCapsuleError::MalformedCapsule(format!("expected string for {field}")))
 }

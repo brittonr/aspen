@@ -3,31 +3,35 @@
 use super::*;
 
 pub(super) fn verify_chaos_descriptor(
-    chaos_observation: &ChaosControlDescriptorObservation,
+    chaos_observation: &super::super::ChaosControlDescriptorObservation,
     descriptor: &SnapshotDescriptor,
     destination: &SnapshotCohort,
-) -> Result<()> {
+) -> molten_node_host::error::Result<()> {
     let machine_descriptor = descriptor
         .components
         .iter()
         .find(|component| component.kind == SnapshotComponentKind::MachineDescriptor)
-        .ok_or_else(|| Failure::invalid_harness("opaque machine descriptor is missing"))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("opaque machine descriptor is missing"))?;
     if chaos_observation.descriptor_ref != machine_descriptor.identity
         || chaos_observation.cohort_ref != destination.cohort_ref.as_str()
         || !chaos_observation.available
         || !chaos_observation.identity_verified
     {
-        return Err(Failure::invalid_harness("ChaosControl descriptor observation is unavailable or drifted"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "ChaosControl descriptor observation is unavailable or drifted",
+        ));
     }
     Ok(())
 }
 
-pub(super) fn validate_opaque_restore(restored: &[SnapshotStepObservation]) -> Result<()> {
+pub(super) fn validate_opaque_restore(
+    restored: &[super::super::SnapshotStepObservation],
+) -> molten_node_host::error::Result<()> {
     if restored.is_empty()
         || restored.len() > MAX_SNAPSHOT_COMPONENTS
         || restored.iter().any(|observation| observation.step != SnapshotRestoreStep::RestoreOpaqueMachine)
     {
-        return Err(Failure::invalid_harness(
+        return Err(molten_node_host::error::Failure::invalid_harness(
             "ChaosControl restore observations are empty, overbound, or use the wrong step",
         ));
     }
@@ -40,10 +44,12 @@ pub(super) fn validate_opaque_restore(restored: &[SnapshotStepObservation]) -> R
 pub(super) fn materialize_complete_inventory<M: SnapshotMaterializationPort>(
     descriptor: &SnapshotDescriptor,
     port: &mut M,
-) -> Result<BTreeMap<SnapshotComponentKind, SnapshotMaterializationObservation>> {
+) -> molten_node_host::error::Result<
+    std::collections::BTreeMap<SnapshotComponentKind, super::super::SnapshotMaterializationObservation>,
+> {
     let mut components = descriptor.components.iter().collect::<Vec<_>>();
     components.sort_by_key(|component| component.kind);
-    let mut observations = BTreeMap::new();
+    let mut observations = std::collections::BTreeMap::new();
     for component in components {
         let observation = port.observe_component(component)?;
         validate_ref(&observation.observation_ref, "snapshot materialization observation")?;
@@ -51,31 +57,35 @@ pub(super) fn materialize_complete_inventory<M: SnapshotMaterializationPort>(
             || !observation.available
             || !observation.identity_verified
         {
-            return Err(Failure::invalid_harness("snapshot component materialization is unavailable or unverified"));
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "snapshot component materialization is unavailable or unverified",
+            ));
         }
         if observations.insert(component.kind, observation).is_some() {
-            return Err(Failure::invalid_harness("snapshot component materialization was duplicated"));
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "snapshot component materialization was duplicated",
+            ));
         }
     }
     Ok(observations)
 }
 
 pub(super) fn materialization_for(
-    observations: &BTreeMap<SnapshotComponentKind, SnapshotMaterializationObservation>,
+    observations: &std::collections::BTreeMap<SnapshotComponentKind, super::super::SnapshotMaterializationObservation>,
     kind: SnapshotComponentKind,
-) -> Result<&SnapshotMaterializationObservation> {
-    observations
-        .get(&kind)
-        .ok_or_else(|| Failure::invalid_harness("snapshot materialization observation is missing"))
+) -> molten_node_host::error::Result<&super::super::SnapshotMaterializationObservation> {
+    observations.get(&kind).ok_or_else(|| {
+        molten_node_host::error::Failure::invalid_harness("snapshot materialization observation is missing")
+    })
 }
 
 pub(super) fn validate_admission(
-    observation: &SnapshotAdmissionObservation,
+    observation: &super::super::SnapshotAdmissionObservation,
     descriptor: &SnapshotDescriptor,
     destination: &SnapshotCohort,
     descriptor_ref: &str,
     minimum_generation: Option<u64>,
-) -> Result<()> {
+) -> molten_node_host::error::Result<()> {
     validate_ref(&observation.admission_ref, "snapshot current-admission observation")?;
     let is_stale = minimum_generation.is_some_and(|minimum| observation.generation < minimum);
     if !observation.allowed
@@ -84,14 +94,15 @@ pub(super) fn validate_admission(
         || observation.cohort_ref != destination.cohort_ref.as_str()
         || is_stale
     {
-        return Err(Failure::invalid_harness("snapshot current admission denied, drifted, or became stale"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "snapshot current admission denied, drifted, or became stale",
+        ));
     }
     Ok(())
 }
 
-pub(super) fn validate_ref(reference: &str, field: &str) -> Result<()> {
-    molten_preserves_shell::validate_content_ref(reference)
-        .map_err(|_| Failure::invalid_harness(format!("{field} is not a canonical content reference")))
+pub(super) fn validate_ref(reference: &str, field: &str) -> molten_node_host::error::Result<()> {
+    molten_preserves_shell::require_content_ref_field(reference, field)
 }
 
 pub(super) const fn component_for_step(step: SnapshotRestoreStep) -> Option<SnapshotComponentKind> {

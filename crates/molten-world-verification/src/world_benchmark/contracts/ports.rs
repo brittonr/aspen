@@ -1,7 +1,4 @@
 use molten_core::world_benchmark::*;
-use molten_node_host::error::Result;
-
-use super::CanonicalWorldBenchmarkRecord;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldBenchmarkResourceObservation {
@@ -20,7 +17,7 @@ pub trait WorldBenchmarkDatasetPort {
     fn prepare(
         &mut self,
         plan: &WorldBenchmarkPlan,
-    ) -> Result<(WorldBenchmarkDataset, WorldBenchmarkPreparationObservation)>;
+    ) -> molten_node_host::error::Result<(WorldBenchmarkDataset, WorldBenchmarkPreparationObservation)>;
 }
 
 pub trait WorldBenchmarkOperationPort {
@@ -30,7 +27,7 @@ pub trait WorldBenchmarkOperationPort {
         dataset: &WorldBenchmarkDataset,
         operation: WorldBenchmarkOperation,
         repetition: u32,
-    ) -> Result<WorldBenchmarkOperationObservation>;
+    ) -> molten_node_host::error::Result<WorldBenchmarkOperationObservation>;
 }
 
 pub trait WorldBenchmarkResourcePort {
@@ -38,7 +35,7 @@ pub trait WorldBenchmarkResourcePort {
         &mut self,
         operation: WorldBenchmarkOperation,
         repetition: u32,
-    ) -> Result<WorldBenchmarkResourceObservation>;
+    ) -> molten_node_host::error::Result<WorldBenchmarkResourceObservation>;
 }
 
 pub trait WorldBenchmarkSnapshotPort {
@@ -46,9 +43,9 @@ pub trait WorldBenchmarkSnapshotPort {
         &mut self,
         operation: WorldBenchmarkOperation,
         repetition: u32,
-    ) -> Result<Option<WorldBenchmarkSnapshotBinding>>;
+    ) -> molten_node_host::error::Result<Option<WorldBenchmarkSnapshotBinding>>;
 }
 
 pub trait WorldBenchmarkReceiptPort {
-    fn publish(&mut self, record: &CanonicalWorldBenchmarkRecord) -> Result<String>;
+    fn publish(&mut self, record: &super::CanonicalWorldBenchmarkRecord) -> molten_node_host::error::Result<String>;
 }

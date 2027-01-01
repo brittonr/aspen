@@ -1,8 +1,4 @@
-use std::collections::BTreeMap;
-
 use molten_core::world_replay::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 use super::super::*;
 use super::model::*;
@@ -18,7 +14,7 @@ pub fn import_world_replay_capsule(
     request: &WorldReplayPlanRequest,
     payloads: &[WorldReplayMemberPayload],
     ports: WorldReplayImportPorts<'_>,
-) -> Result<WorldReplayImportOutcome> {
+) -> molten_node_host::error::Result<WorldReplayImportOutcome> {
     plan_world_replay(request).map_err(core_issues)?;
     let payloads = payload_map(payloads)?;
     let review = verify_import_members(request, &payloads, ports.validation)?;
@@ -30,9 +26,9 @@ pub fn import_world_replay_capsule(
 
 fn verify_import_members(
     request: &WorldReplayPlanRequest,
-    payloads: &BTreeMap<&str, &WorldReplayMemberPayload>,
+    payloads: &std::collections::BTreeMap<&str, &WorldReplayMemberPayload>,
     validation: &mut dyn WorldReplayImportValidationPort,
-) -> Result<ImportReview> {
+) -> molten_node_host::error::Result<ImportReview> {
     let mut diagnostics = Vec::with_capacity(request.bounds.max_diagnostics);
     let mut verifications = Vec::with_capacity(request.capsule.members.len());
     for member in &request.capsule.members {
@@ -65,7 +61,7 @@ fn verify_import_members(
 fn inspect_verification(
     member: &WorldReplayCapsuleMember,
     verification: &WorldReplayImportVerification,
-) -> Result<Vec<String>> {
+) -> molten_node_host::error::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
     validate_ref(&verification.observation_ref, "world replay import verification")?;
     if verification.object_ref != member.object_ref
@@ -90,7 +86,7 @@ fn inspect_verification(
 
 fn extra_payload_diagnostics(
     request: &WorldReplayPlanRequest,
-    payloads: &BTreeMap<&str, &WorldReplayMemberPayload>,
+    payloads: &std::collections::BTreeMap<&str, &WorldReplayMemberPayload>,
 ) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(request.bounds.max_diagnostics);
     for payload_ref in payloads.keys() {
@@ -105,7 +101,7 @@ fn denied_import_outcome(
     request: &WorldReplayPlanRequest,
     review: ImportReview,
     receipts: &mut dyn WorldReplayReceiptPort,
-) -> Result<WorldReplayImportOutcome> {
+) -> molten_node_host::error::Result<WorldReplayImportOutcome> {
     let receipt_input = import_receipt_input(
         request,
         WorldReplayImportDecision::Denied,
@@ -125,15 +121,15 @@ fn denied_import_outcome(
 
 fn publish_import_outcome(
     request: &WorldReplayPlanRequest,
-    payloads: &BTreeMap<&str, &WorldReplayMemberPayload>,
+    payloads: &std::collections::BTreeMap<&str, &WorldReplayMemberPayload>,
     verifications: Vec<WorldReplayImportVerification>,
     publication: &mut dyn WorldReplayImportPublicationPort,
     receipts: &mut dyn WorldReplayReceiptPort,
-) -> Result<WorldReplayImportOutcome> {
+) -> molten_node_host::error::Result<WorldReplayImportOutcome> {
     let verification_by_ref = verifications
         .iter()
         .map(|verification| (verification.object_ref.as_str(), verification))
-        .collect::<BTreeMap<_, _>>();
+        .collect::<std::collections::BTreeMap<_, _>>();
     let staged_refs = stage_verified_members(request, payloads, &verification_by_ref, publication)?;
     let availability_ref = publication.publish_available(&request.capsule.capsule_ref, &staged_refs)?;
     validate_ref(&availability_ref, "world replay capsule availability")?;
@@ -156,18 +152,18 @@ fn publish_import_outcome(
 
 fn stage_verified_members(
     request: &WorldReplayPlanRequest,
-    payloads: &BTreeMap<&str, &WorldReplayMemberPayload>,
-    verifications: &BTreeMap<&str, &WorldReplayImportVerification>,
+    payloads: &std::collections::BTreeMap<&str, &WorldReplayMemberPayload>,
+    verifications: &std::collections::BTreeMap<&str, &WorldReplayImportVerification>,
     publication: &mut dyn WorldReplayImportPublicationPort,
-) -> Result<Vec<String>> {
+) -> molten_node_host::error::Result<Vec<String>> {
     let mut staged_refs = Vec::with_capacity(request.capsule.members.len());
     for member in &request.capsule.members {
         let payload = payloads
             .get(member.object_ref.as_str())
-            .ok_or_else(|| Failure::invalid_harness("verified replay payload disappeared"))?;
-        let verification = verifications
-            .get(member.object_ref.as_str())
-            .ok_or_else(|| Failure::invalid_harness("replay member verification disappeared"))?;
+            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("verified replay payload disappeared"))?;
+        let verification = verifications.get(member.object_ref.as_str()).ok_or_else(|| {
+            molten_node_host::error::Failure::invalid_harness("replay member verification disappeared")
+        })?;
         let staged_ref = publication.stage_member(member, payload, verification)?;
         validate_ref(&staged_ref, "world replay staged member")?;
         staged_refs.push(staged_ref);

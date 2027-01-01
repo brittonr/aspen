@@ -1,7 +1,4 @@
 use molten_core::prolly_map::*;
-use molten_node_host::node_state::NamespaceKind;
-use molten_node_host::node_state::RelativePath;
-use molten_node_host::node_state::Scope;
 use redb::ReadableDatabase;
 use redb::ReadableTable;
 
@@ -32,11 +29,11 @@ pub struct LocalProllyBlockStore {
 }
 
 impl LocalProllyBlockStore {
-    pub fn open(storage: &Scope) -> ProllyPortResult<Self> {
-        if storage.kind() != NamespaceKind::Storage {
+    pub fn open(storage: &molten_node_host::node_state::Scope) -> ProllyPortResult<Self> {
+        if storage.kind() != molten_node_host::node_state::NamespaceKind::Storage {
             return Err(port_error("prolly-storage-namespace", "Prolly store requires the storage namespace"));
         }
-        let path = RelativePath::parse(PROLLY_DATABASE_FILE).map_err(molten_error)?;
+        let path = molten_node_host::node_state::RelativePath::parse(PROLLY_DATABASE_FILE).map_err(molten_error)?;
         let file = storage.open_database_file(&path).map_err(molten_error)?;
         let database = redb::Database::builder()
             .create_file(file)

@@ -80,7 +80,9 @@ pub(super) fn hard_state_snapshot_for<S: RaftStorageBackend, T: RaftTransportBac
         molten_raft_core::model::ReplicaRejoin::Rebuilding(rebuild) => {
             Some(crate::storage::PersistedRebuildCause::from(rebuild.cause))
         }
-        _ => None,
+        molten_raft_core::model::ReplicaRejoin::Voter
+        | molten_raft_core::model::ReplicaRejoin::Recovering(_)
+        | molten_raft_core::model::ReplicaRejoin::VoteFenced { .. } => None,
     };
     let active_fence = driver.term_fence.as_ref().filter(|f| f.term == term);
     crate::storage::PersistedHardState {

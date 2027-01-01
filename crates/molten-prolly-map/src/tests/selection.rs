@@ -1,6 +1,3 @@
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::NamespaceKind;
-
 use super::*;
 
 const SELECTION: &str = include_str!("../../../../config/marble-store/generated/selection.json");
@@ -17,9 +14,9 @@ fn the_reviewed_selection_keeps_redb_as_the_default_path() {
     let selection = parse_prolly_store_selection(SELECTION).expect("reviewed selection");
     assert_eq!(selection.backend, ProllyStoreBackend::Redb);
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
+    let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let roots = ProllyStoreRoots {
         storage: &storage,
         marble_heap: None,
@@ -55,9 +52,9 @@ fn selecting_marble_needs_the_feature_and_a_heap_directory() {
     let selection =
         parse_prolly_store_selection(&edited(|document| document["backend"] = "marble-art".into())).expect("selection");
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
+    let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let without_heap = ProllyStoreRoots {
         storage: &storage,
         marble_heap: None,
@@ -76,9 +73,9 @@ fn a_marble_selection_opens_the_spike_backend() {
     let selection =
         parse_prolly_store_selection(&edited(|document| document["backend"] = "marble-art".into())).expect("selection");
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
+    let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let heap = temp_workspace("marble_selection");
     let roots = ProllyStoreRoots {
         storage: &storage,

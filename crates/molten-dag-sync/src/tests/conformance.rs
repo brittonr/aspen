@@ -3,7 +3,7 @@ use super::*;
 // r[verify molten.dag_sync.content_adapter_boundary]
 #[test]
 fn deferral_and_corruption_never_publish_false_completion() {
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut authority = Authority;
     let mut resources = Resources;
     let mut transport = Transport {
@@ -35,7 +35,7 @@ fn deferral_and_corruption_never_publish_false_completion() {
     assert_eq!(partial.receipt.issues, vec![DagSyncIssue::TransferDeferred]);
     assert!(!partial.receipt.missing.is_empty());
 
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut authority = Authority;
     let mut resources = Resources;
     let mut transport = Transport {
@@ -149,7 +149,7 @@ fn fixture_job_dag() -> molten_job_dag_core::graph::JobDag<preserves::IOValue> {
 }
 
 fn conformance_outcome(kind: DagTransportFixtureKind) -> DagSyncOutcome {
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut authority = Authority;
     let mut resources = Resources;
     let mut transport = DagFabricTransportAdapter::open(kind, None).expect("transport adapter");
@@ -188,7 +188,7 @@ fn same_core_simulation_and_live_iroh_loopback_agree_on_canonical_outcome() {
 // r[verify molten.dag_sync.final_validation]
 #[test]
 fn partitioned_progress_resumes_after_restart_without_repeating_verified_refs() {
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut authority = Authority;
     let mut resources = Resources;
     let mut transport = DagFabricTransportAdapter::open(

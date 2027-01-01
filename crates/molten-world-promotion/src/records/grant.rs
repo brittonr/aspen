@@ -1,5 +1,4 @@
 use super::*;
-use crate::SignedIntentClosure;
 
 pub const WORLD_PROMOTION_GRANT_SCHEMA: &str = "molten.world-promotion.authority-grant.v2";
 pub const WORLD_PROMOTION_INTENT_CLOSURE_SCHEMA: &str = "molten.world-promotion.intent-closure.v2";
@@ -10,7 +9,9 @@ const CLOSURE_RECORD: &str = "world-promotion-intent-closure";
 /// field is length-delimited by the encoding, and the target record's label is the grant's
 /// action, so distinct grants never share signing bytes.
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
-pub fn canonical_promotion_grant(grant: &WorldPromotionGrant) -> Result<CanonicalWorldPromotionRecord> {
+pub fn canonical_promotion_grant(
+    grant: &WorldPromotionGrant,
+) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
     canonical(molten_preserves_shell::record(GRANT_RECORD, vec![
         molten_preserves_shell::string(WORLD_PROMOTION_GRANT_SCHEMA),
         named("branch-id", string(grant.branch_id.as_str())),
@@ -26,7 +27,9 @@ pub fn canonical_promotion_grant(grant: &WorldPromotionGrant) -> Result<Canonica
 
 /// The canonical packed Preserves record an intent closure is signed over.
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
-pub fn canonical_intent_closure(closure: &SignedIntentClosure) -> Result<CanonicalWorldPromotionRecord> {
+pub fn canonical_intent_closure(
+    closure: &crate::SignedIntentClosure,
+) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
     canonical(molten_preserves_shell::record(CLOSURE_RECORD, vec![
         molten_preserves_shell::string(WORLD_PROMOTION_INTENT_CLOSURE_SCHEMA),
         named("operation-ref", string(&closure.operation_ref)),
@@ -38,7 +41,7 @@ pub fn canonical_intent_closure(closure: &SignedIntentClosure) -> Result<Canonic
     ]))
 }
 
-fn grant_target(target: &WorldPromotionGrantTarget) -> IOValue {
+fn grant_target(target: &WorldPromotionGrantTarget) -> preserves::IOValue {
     let fields = match target {
         WorldPromotionGrantTarget::Promote { candidate_head } => {
             vec![named("candidate-head", string(candidate_head.as_str()))]

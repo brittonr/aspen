@@ -1,8 +1,6 @@
 #![cfg(test)]
 
 use ed25519_dalek::Signer;
-use ed25519_dalek::SigningKey;
-use molten_core::world_promotion::WorldPromotionGrantTarget;
 
 use super::current::*;
 use super::records::*;
@@ -13,26 +11,26 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn key() -> SigningKey {
-    SigningKey::from_bytes(&[7_u8; 32])
+fn key() -> ed25519_dalek::SigningKey {
+    ed25519_dalek::SigningKey::from_bytes(&[7_u8; 32])
 }
 
 fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-fn sign_authority(key: &SigningKey, authority: &mut SignedPromotionAuthority) {
+fn sign_authority(key: &ed25519_dalek::SigningKey, authority: &mut SignedPromotionAuthority) {
     let grant = authority.grant().expect("typed grant");
     let canonical = canonical_promotion_grant(&grant).expect("canonical grant");
     authority.signature = hex(&key.sign(&canonical.bytes).to_bytes());
 }
 
-fn sign_closure(key: &SigningKey, closure: &mut SignedIntentClosure) {
+fn sign_closure(key: &ed25519_dalek::SigningKey, closure: &mut SignedIntentClosure) {
     let canonical = canonical_intent_closure(closure).expect("canonical closure");
     closure.signature = hex(&key.sign(&canonical.bytes).to_bytes());
 }
 
-fn unsigned_authority(key: &SigningKey) -> SignedPromotionAuthority {
+fn unsigned_authority(key: &ed25519_dalek::SigningKey) -> SignedPromotionAuthority {
     SignedPromotionAuthority {
         schema: WORLD_PROMOTION_GRANT_SCHEMA.to_string(),
         action: "promote".to_string(),
@@ -51,13 +49,18 @@ fn unsigned_authority(key: &SigningKey) -> SignedPromotionAuthority {
     }
 }
 
-fn authority(key: &SigningKey) -> SignedPromotionAuthority {
+fn authority(key: &ed25519_dalek::SigningKey) -> SignedPromotionAuthority {
     let mut authority = unsigned_authority(key);
     sign_authority(key, &mut authority);
     authority
 }
 
-fn closure_with(key: &SigningKey, operation_ref: &str, branch_id: &str, intent_refs: &[&str]) -> SignedIntentClosure {
+fn closure_with(
+    key: &ed25519_dalek::SigningKey,
+    operation_ref: &str,
+    branch_id: &str,
+    intent_refs: &[&str],
+) -> SignedIntentClosure {
     let mut closure = SignedIntentClosure {
         schema: WORLD_PROMOTION_INTENT_CLOSURE_SCHEMA.to_string(),
         operation_ref: operation_ref.to_string(),
@@ -73,7 +76,7 @@ fn closure_with(key: &SigningKey, operation_ref: &str, branch_id: &str, intent_r
     closure
 }
 
-fn closure(key: &SigningKey) -> SignedIntentClosure {
+fn closure(key: &ed25519_dalek::SigningKey) -> SignedIntentClosure {
     closure_with(key, &reference("operation"), "release", &[reference("intent").as_str()])
 }
 
@@ -95,7 +98,7 @@ fn signed_authority_and_closure_verify_with_the_trusted_signer() {
     let closure = read_closure(&closure_path, &signer).expect("closure");
     assert!(grant.admitted);
     assert_eq!(grant.expires_at, EXPIRES_AT);
-    assert!(matches!(grant.target, WorldPromotionGrantTarget::Promote { .. }));
+    assert!(matches!(grant.target, molten_core::world_promotion::WorldPromotionGrantTarget::Promote { .. }));
     assert!(closure.complete);
 }
 

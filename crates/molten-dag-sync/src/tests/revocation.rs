@@ -7,7 +7,7 @@ struct RevokingAuthority {
 }
 
 impl DagAuthorityPort for RevokingAuthority {
-    fn observe_authority(&mut self, plan: &DagSyncPlan) -> Result<DagAuthorityObservation> {
+    fn observe_authority(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagAuthorityObservation> {
         self.observations += 1;
         Ok(DagAuthorityObservation {
             authority_ref: digest('7'),
@@ -27,7 +27,7 @@ struct ReleasingResources {
 }
 
 impl DagResourcePort for ReleasingResources {
-    fn reserve(&mut self, plan: &DagSyncPlan) -> Result<DagResourceObservation> {
+    fn reserve(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagResourceObservation> {
         Ok(DagResourceObservation {
             reservation_ref: digest('8'),
             plan_ref: plan.plan_ref.clone(),
@@ -35,7 +35,11 @@ impl DagResourcePort for ReleasingResources {
         })
     }
 
-    fn confirm(&mut self, plan: &DagSyncPlan, reservation_ref: &str) -> Result<DagResourceObservation> {
+    fn confirm(
+        &mut self,
+        plan: &DagSyncPlan,
+        reservation_ref: &str,
+    ) -> molten_node_host::error::Result<DagResourceObservation> {
         self.confirmations += 1;
         Ok(DagResourceObservation {
             reservation_ref: reservation_ref.to_string(),
@@ -49,8 +53,8 @@ fn run_with<A: DagAuthorityPort, R: DagResourcePort>(
     authority: &mut A,
     resources: &mut R,
     transport: &mut Transport,
-) -> Result<DagSyncOutcome> {
-    let events = Rc::new(RefCell::new(Vec::new()));
+) -> molten_node_host::error::Result<DagSyncOutcome> {
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut content = Content { corrupt: false };
     let mut progress = Progress {
         loaded: None,

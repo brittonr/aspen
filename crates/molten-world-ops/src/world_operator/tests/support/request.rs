@@ -1,6 +1,3 @@
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_head::WorldBranchId;
-use molten_core::world_head::WorldHeadPolicyRef;
 use molten_core::world_operator::*;
 
 const EXPECTED_GENERATION: u64 = 11;
@@ -56,11 +53,12 @@ fn request_base(world_ref: &str, profile_ref: &str, profile_kind: WorldProfileKi
     WorldWorkflowRequest {
         schema: WORLD_WORKFLOW_REQUEST_SCHEMA.to_string(),
         request_ref: reference("shell-request"),
-        world_ref: WorldCommitRef::new(world_ref.to_string()).expect("world ref"),
-        branch_id: WorldBranchId::new("world/operator-dogfood".to_string()).expect("branch id"),
-        expected_head: WorldCommitRef::new(world_ref.to_string()).expect("head ref"),
+        world_ref: molten_core::world_commit::WorldCommitRef::new(world_ref.to_string()).expect("world ref"),
+        branch_id: molten_core::world_head::WorldBranchId::new("world/operator-dogfood".to_string())
+            .expect("branch id"),
+        expected_head: molten_core::world_commit::WorldCommitRef::new(world_ref.to_string()).expect("head ref"),
         expected_generation: EXPECTED_GENERATION,
-        policy_ref: WorldHeadPolicyRef::new(reference("shell-policy")).expect("policy ref"),
+        policy_ref: molten_core::world_head::WorldHeadPolicyRef::new(reference("shell-policy")).expect("policy ref"),
         authority_observation_ref: reference("shell-authority-observation"),
         limits: WorldWorkflowLimits::standard(reference("shell-limits")),
         profiles: vec![WorldProfileCapability {

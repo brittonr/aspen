@@ -1,7 +1,5 @@
 use molten_core::dag_sync::*;
 use molten_fabric_transport::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 use super::super::*;
 use super::*;
@@ -63,7 +61,10 @@ pub struct DagFabricTransportAdapter {
 }
 
 impl DagFabricTransportAdapter {
-    pub fn open(kind: DagTransportFixtureKind, fault: Option<DagTransportFixtureFault>) -> Result<Self> {
+    pub fn open(
+        kind: DagTransportFixtureKind,
+        fault: Option<DagTransportFixtureFault>,
+    ) -> molten_node_host::error::Result<Self> {
         let mechanism = match kind {
             DagTransportFixtureKind::DeterministicSimulation => {
                 let profile = dag_transport_profile(TransportAdapterKind::DeterministicSimulation)?;
@@ -71,13 +72,14 @@ impl DagFabricTransportAdapter {
             }
             DagTransportFixtureKind::IrohLiveLoopback => {
                 if fault.is_some() {
-                    return Err(Failure::invalid_harness("live DAG loopback does not synthesize transport faults"));
+                    return Err(molten_node_host::error::Failure::invalid_harness(
+                        "live DAG loopback does not synthesize transport faults",
+                    ));
                 }
                 let profile = dag_transport_profile(TransportAdapterKind::IrohLive)?;
-                let runtime = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .map_err(|error| Failure::invalid_harness(format!("DAG Iroh runtime failed: {error}")))?;
+                let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|error| {
+                    molten_node_host::error::Failure::invalid_harness(format!("DAG Iroh runtime failed: {error}"))
+                })?;
                 DagTransportMechanism::IrohLive {
                     adapter: IrohAdapter::new(profile)?,
                     runtime,
@@ -99,25 +101,25 @@ impl DagFabricTransportAdapter {
         self.request_count
     }
 
-    fn apply_setup(&mut self) -> Result<()> {
+    fn apply_setup(&mut self) -> molten_node_host::error::Result<()> {
         for command in dag_setup_commands() {
             self.execute_command(&command)?;
         }
         Ok(())
     }
 
-    fn execute_command(&mut self, command: &TransportCommand) -> Result<Transition> {
+    fn execute_command(&mut self, command: &TransportCommand) -> molten_node_host::error::Result<Transition> {
         match &mut self.mechanism {
-            DagTransportMechanism::Deterministic(adapter) => adapter
-                .execute_command(command)
-                .map_err(|error| Failure::invalid_harness(format!("simulated DAG transport failed: {error}"))),
-            DagTransportMechanism::IrohLive { adapter, .. } => adapter
-                .execute_command(command)
-                .map_err(|error| Failure::invalid_harness(format!("live DAG transport failed: {error}"))),
+            DagTransportMechanism::Deterministic(adapter) => adapter.execute_command(command).map_err(|error| {
+                molten_node_host::error::Failure::invalid_harness(format!("simulated DAG transport failed: {error}"))
+            }),
+            DagTransportMechanism::IrohLive { adapter, .. } => adapter.execute_command(command).map_err(|error| {
+                molten_node_host::error::Failure::invalid_harness(format!("live DAG transport failed: {error}"))
+            }),
         }
     }
 
-    fn cancel(&mut self) -> Result<DagTransferOutcome> {
+    fn cancel(&mut self) -> molten_node_host::error::Result<DagTransferOutcome> {
         let command = TransportCommand::Cancel {
             operation_id: DAG_TRANSPORT_OPERATION_REF.to_string(),
             target: CancelTarget::Stream {
@@ -129,25 +131,28 @@ impl DagFabricTransportAdapter {
         Ok(DagTransferOutcome::Cancelled(transition.transition_ref))
     }
 
-    fn partition(&mut self, request: &DagFetchRequest) -> Result<DagTransferOutcome> {
+    fn partition(&mut self, request: &DagFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome> {
         let command = self.send_command(request)?;
         let DagTransportMechanism::Deterministic(adapter) = &mut self.mechanism else {
-            return Err(Failure::invalid_harness("partition injection requires the deterministic transport adapter"));
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "partition injection requires the deterministic transport adapter",
+            ));
         };
         let transition = adapter.execute_with_fault(&command, Some(SimulatedFault::Partition))?;
         Ok(DagTransferOutcome::Deferred(transition.transition_ref))
     }
 
-    fn transfer(&mut self, request: &DagFetchRequest) -> Result<DagTransferOutcome> {
+    fn transfer(&mut self, request: &DagFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome> {
         let payload = dag_request_payload(request);
-        let encoded_bytes = u64::try_from(payload.len())
-            .map_err(|_| Failure::invalid_harness("DAG transport payload length exceeds u64"))?;
+        let encoded_bytes = u64::try_from(payload.len()).map_err(|_| {
+            molten_node_host::error::Failure::invalid_harness("DAG transport payload length exceeds u64")
+        })?;
         let observation_ref = match &mut self.mechanism {
             DagTransportMechanism::Deterministic(adapter) => {
                 let send = send_command(&self.session_id, &self.stream_id, request, &payload)?;
-                let _submitted = adapter
-                    .execute_command(&send)
-                    .map_err(|error| Failure::invalid_harness(format!("simulated DAG send failed: {error}")))?;
+                let _submitted = adapter.execute_command(&send).map_err(|error| {
+                    molten_node_host::error::Failure::invalid_harness(format!("simulated DAG send failed: {error}"))
+                })?;
                 let acknowledged = adapter
                     .execute_command(&TransportCommand::AcknowledgeFrame {
                         operation_id: DAG_TRANSPORT_OPERATION_REF.to_string(),
@@ -155,7 +160,9 @@ impl DagFabricTransportAdapter {
                         stream_id: self.stream_id.clone(),
                         payload_bytes: encoded_bytes,
                     })
-                    .map_err(|error| Failure::invalid_harness(format!("simulated DAG ack failed: {error}")))?;
+                    .map_err(|error| {
+                        molten_node_host::error::Failure::invalid_harness(format!("simulated DAG ack failed: {error}"))
+                    })?;
                 acknowledged.transition_ref
             }
             DagTransportMechanism::IrohLive { adapter, runtime } => {
@@ -180,17 +187,17 @@ impl DagFabricTransportAdapter {
         }))
     }
 
-    fn send_command(&self, request: &DagFetchRequest) -> Result<TransportCommand> {
+    fn send_command(&self, request: &DagFetchRequest) -> molten_node_host::error::Result<TransportCommand> {
         send_command(&self.session_id, &self.stream_id, request, &dag_request_payload(request))
     }
 }
 
 impl DagTransportPort for DagFabricTransportAdapter {
-    fn request(&mut self, request: &DagFetchRequest) -> Result<DagTransferOutcome> {
+    fn request(&mut self, request: &DagFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome> {
         self.request_count = self
             .request_count
             .checked_add(1)
-            .ok_or_else(|| Failure::invalid_harness("DAG transport request count overflow"))?;
+            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("DAG transport request count overflow"))?;
         match self.fault {
             Some(DagTransportFixtureFault::CancelAt { sequence }) if sequence == request.sequence => self.cancel(),
             Some(DagTransportFixtureFault::PartitionAt { sequence }) if sequence == request.sequence => {
@@ -201,7 +208,7 @@ impl DagTransportPort for DagFabricTransportAdapter {
     }
 }
 
-fn dag_transport_profile(kind: TransportAdapterKind) -> Result<Profile> {
+fn dag_transport_profile(kind: TransportAdapterKind) -> molten_node_host::error::Result<Profile> {
     profile(&TransportProfile {
         schema: TRANSPORT_PROFILE_SCHEMA.to_string(),
         profile_id: format!("dag-sync-{}", kind.as_str()),

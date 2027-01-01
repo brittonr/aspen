@@ -104,6 +104,10 @@ impl Failure {
         Self::InvalidHarness(message.into())
     }
 
+    pub fn invalid_harness_context(context: &str, error: impl std::fmt::Display) -> Self {
+        Self::InvalidHarness(format!("{context}: {error}"))
+    }
+
     pub fn harness_divergence(divergence: HarnessDivergence) -> Self {
         Self::HarnessDivergence(divergence)
     }

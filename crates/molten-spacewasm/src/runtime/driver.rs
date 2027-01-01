@@ -35,6 +35,20 @@ pub struct ActorInstanceSpec<'a> {
     pub limits: super::WasmtimeHostLimits,
 }
 
+fn compile_canonical_module(
+    wasm_bytes: &[u8],
+) -> Result<(wasmtime::Engine, wasmtime::Module), super::WasmtimeHostError> {
+    let mut config = wasmtime::Config::new();
+    config.consume_fuel(true);
+    // Canonicalize NaN bit patterns for bit-exact cross-ISA (x86_64 <-> aarch64) parity.
+    config.cranelift_nan_canonicalization(true);
+    let engine =
+        wasmtime::Engine::new(&config).map_err(|e| super::WasmtimeHostError::CompilationFailed(e.to_string()))?;
+    let module = wasmtime::Module::from_binary(&engine, wasm_bytes)
+        .map_err(|e| super::WasmtimeHostError::CompilationFailed(e.to_string()))?;
+    Ok((engine, module))
+}
+
 impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
     /// Compiles and instantiates a real Wasm module on a fresh Wasmtime 49 [`wasmtime::Engine`]
     /// and [`wasmtime::Store`] with fuel metering, memory bounds, and typed effect host imports.
@@ -53,15 +67,7 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         limits.validate()?;
         let max_memory_bytes = limits.max_memory_bytes()?;
         let module_blake3 = molten_preserves_shell::content_ref_from_bytes(wasm_bytes);
-
-        let mut config = wasmtime::Config::new();
-        config.consume_fuel(true);
-        // Canonicalize NaN bit patterns for bit-exact cross-ISA (x86_64 <-> aarch64) parity.
-        config.cranelift_nan_canonicalization(true);
-        let engine =
-            wasmtime::Engine::new(&config).map_err(|e| super::WasmtimeHostError::CompilationFailed(e.to_string()))?;
-        let module = wasmtime::Module::from_binary(&engine, wasm_bytes)
-            .map_err(|e| super::WasmtimeHostError::CompilationFailed(e.to_string()))?;
+        let (engine, module) = compile_canonical_module(wasm_bytes)?;
 
         let store_limits = wasmtime::StoreLimitsBuilder::new()
             .memory_size(max_memory_bytes)

@@ -141,41 +141,16 @@ impl HybridPqMeshSessionGate {
         molten_core::fabric_transport::validate_hybrid_pq_suite_id(&exchange.offered_suite_id)
             .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?;
         let bundle_proof_ref = &self.admitted_bundle.descriptor().proof_digest_ref;
-        let transcript_ref = molten_core::fabric_transport::compute_hybrid_pq_transcript_ref(
-            &molten_core::fabric_transport::HybridPqTranscriptInput {
-                suite_id: &exchange.offered_suite_id,
-                protocol_alpn: &exchange.protocol_alpn,
-                protocol_version: exchange.protocol_version,
-                initiator_endpoint_id: &exchange.initiator_endpoint_id,
-                responder_endpoint_id: &exchange.responder_endpoint_id,
-                initiator_x25519_public_key: &exchange.initiator_x25519_public_key,
-                responder_x25519_public_key: &exchange.responder_x25519_public_key,
-                ml_kem_1024_ciphertext: &exchange.ml_kem_1024_ciphertext,
-                bundle_proof_ref,
-            },
-        )
-        .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?;
-
+        let transcript_ref = compute_exchange_transcript_ref(exchange, bundle_proof_ref)?;
         let secrets = crypto_port
             .decapsulate_and_verify(&self.admitted_bundle, exchange, &transcript_ref)
             .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?;
-
-        let expected_mldsa_digest =
-            molten_core::fabric_transport::compute_npkg_v3_blake3_ref(&exchange.ml_dsa_87_peer_signature);
-        if secrets.verified_signatures.ml_dsa_87_sig_digest_ref() != expected_mldsa_digest {
-            return Err(Box::new(build_hybrid_pq_denial(
-                molten_core::fabric_transport::HybridPqIssue::MlDsa87VerificationFailed,
-                "verified ML-DSA-87 proof digest does not match wire signature bytes",
-            )));
-        }
-        let expected_lms_digest =
-            molten_core::fabric_transport::compute_npkg_v3_blake3_ref(&exchange.lms_hss_root_signature);
-        if secrets.verified_signatures.lms_hss_sig_digest_ref() != expected_lms_digest {
-            return Err(Box::new(build_hybrid_pq_denial(
-                molten_core::fabric_transport::HybridPqIssue::LmsHssVerificationFailed,
-                "verified LMS/HSS proof digest does not match wire signature bytes",
-            )));
-        }
+        let MeshVerifiedPqSecrets {
+            x25519_shared_secret,
+            ml_kem_1024_shared_secret,
+            verified_signatures,
+        } = secrets;
+        verify_wire_signature_digests(exchange, &verified_signatures)?;
 
         let previous_leaf = self.lms_leaf_high_water.get(&exchange.lms_hss_root_anchor_id).copied();
         let (local_ep, remote_ep) = if is_initiator {
@@ -191,7 +166,7 @@ impl HybridPqMeshSessionGate {
             remote_endpoint_id: remote_ep.clone(),
             x25519_key_share_bytes: exchange.responder_x25519_public_key.len() as u64,
             ml_kem_1024_ciphertext_bytes: exchange.ml_kem_1024_ciphertext.len() as u64,
-            verified_signatures: secrets.verified_signatures,
+            verified_signatures,
             lms_hss_leaf_index: exchange.lms_hss_leaf_index,
             lms_hss_previous_leaf_index: previous_leaf,
             lms_hss_max_leaves: exchange.lms_hss_max_leaves,
@@ -202,25 +177,29 @@ impl HybridPqMeshSessionGate {
 
         let receipt = molten_core::fabric_transport::validate_hybrid_pq_handshake(&offer, &self.admitted_bundle)
             .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?;
+        let (tx_key, rx_key) = derive_session_keys(
+            exchange,
+            (&x25519_shared_secret, &ml_kem_1024_shared_secret),
+            &transcript_ref,
+            bundle_proof_ref,
+            is_initiator,
+        )?;
+        self.record_lms_leaf_high_water(exchange)?;
 
-        let master = RedactedMeshKey32::from_bytes(
-            molten_core::fabric_transport::derive_hybrid_pq_session_key(
-                &molten_core::fabric_transport::HybridPqSessionKeyInput {
-                    x25519_shared_secret: secrets.x25519_shared_secret.as_bytes(),
-                    ml_kem_1024_shared_secret: secrets.ml_kem_1024_shared_secret.as_bytes(),
-                    local_endpoint_id: &exchange.initiator_endpoint_id,
-                    remote_endpoint_id: &exchange.responder_endpoint_id,
-                    protocol_alpn: molten_core::fabric_transport::HYBRID_PQ_REQUIRED_ALPN,
-                    protocol_version: exchange.protocol_version,
-                    transcript_ref: &transcript_ref,
-                    bundle_proof_ref,
-                },
-            )
-            .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?,
-        );
-        let (tx_bytes, rx_bytes) =
-            molten_core::fabric_transport::derive_directional_hybrid_pq_keys(master.as_bytes(), is_initiator);
+        let receipt_value = project_hybrid_pq_handshake_receipt(&receipt);
+        Ok(AdmittedMeshHybridPqSession {
+            receipt,
+            receipt_value,
+            tx_key,
+            rx_key,
+            replay_within_target_1500us: self.admitted_bundle.within_target_replay_budget(),
+        })
+    }
 
+    fn record_lms_leaf_high_water(
+        &mut self,
+        exchange: &MeshHybridPqWireExchange,
+    ) -> Result<(), Box<HybridPqDenialReceipt>> {
         if exchange.lms_hss_root_anchor_id.is_empty() {
             return Err(Box::new(build_hybrid_pq_denial(
                 molten_core::fabric_transport::HybridPqIssue::InvalidEndpointIdentity,
@@ -237,14 +216,77 @@ impl HybridPqMeshSessionGate {
         }
         self.lms_leaf_high_water
             .insert(exchange.lms_hss_root_anchor_id.clone(), exchange.lms_hss_leaf_index);
-
-        let receipt_value = project_hybrid_pq_handshake_receipt(&receipt);
-        Ok(AdmittedMeshHybridPqSession {
-            receipt,
-            receipt_value,
-            tx_key: RedactedMeshKey32::from_bytes(tx_bytes),
-            rx_key: RedactedMeshKey32::from_bytes(rx_bytes),
-            replay_within_target_1500us: self.admitted_bundle.within_target_replay_budget(),
-        })
+        Ok(())
     }
+}
+
+fn compute_exchange_transcript_ref(
+    exchange: &MeshHybridPqWireExchange,
+    bundle_proof_ref: &str,
+) -> Result<String, Box<HybridPqDenialReceipt>> {
+    molten_core::fabric_transport::compute_hybrid_pq_transcript_ref(
+        &molten_core::fabric_transport::HybridPqTranscriptInput {
+            suite_id: &exchange.offered_suite_id,
+            protocol_alpn: &exchange.protocol_alpn,
+            protocol_version: exchange.protocol_version,
+            initiator_endpoint_id: &exchange.initiator_endpoint_id,
+            responder_endpoint_id: &exchange.responder_endpoint_id,
+            initiator_x25519_public_key: &exchange.initiator_x25519_public_key,
+            responder_x25519_public_key: &exchange.responder_x25519_public_key,
+            ml_kem_1024_ciphertext: &exchange.ml_kem_1024_ciphertext,
+            bundle_proof_ref,
+        },
+    )
+    .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))
+}
+
+fn verify_wire_signature_digests(
+    exchange: &MeshHybridPqWireExchange,
+    verified: &VerifiedHybridPqSignatures,
+) -> Result<(), Box<HybridPqDenialReceipt>> {
+    let expected_mldsa_digest =
+        molten_core::fabric_transport::compute_npkg_v3_blake3_ref(&exchange.ml_dsa_87_peer_signature);
+    if verified.ml_dsa_87_sig_digest_ref() != expected_mldsa_digest {
+        return Err(Box::new(build_hybrid_pq_denial(
+            molten_core::fabric_transport::HybridPqIssue::MlDsa87VerificationFailed,
+            "verified ML-DSA-87 proof digest does not match wire signature bytes",
+        )));
+    }
+    let expected_lms_digest =
+        molten_core::fabric_transport::compute_npkg_v3_blake3_ref(&exchange.lms_hss_root_signature);
+    if verified.lms_hss_sig_digest_ref() != expected_lms_digest {
+        return Err(Box::new(build_hybrid_pq_denial(
+            molten_core::fabric_transport::HybridPqIssue::LmsHssVerificationFailed,
+            "verified LMS/HSS proof digest does not match wire signature bytes",
+        )));
+    }
+    Ok(())
+}
+
+fn derive_session_keys(
+    exchange: &MeshHybridPqWireExchange,
+    secrets: (&RedactedMeshKey32, &RedactedMeshKey32),
+    transcript_ref: &str,
+    bundle_proof_ref: &str,
+    is_initiator: bool,
+) -> Result<(RedactedMeshKey32, RedactedMeshKey32), Box<HybridPqDenialReceipt>> {
+    let (x25519_shared_secret, ml_kem_1024_shared_secret) = secrets;
+    let master = RedactedMeshKey32::from_bytes(
+        molten_core::fabric_transport::derive_hybrid_pq_session_key(
+            &molten_core::fabric_transport::HybridPqSessionKeyInput {
+                x25519_shared_secret: x25519_shared_secret.as_bytes(),
+                ml_kem_1024_shared_secret: ml_kem_1024_shared_secret.as_bytes(),
+                local_endpoint_id: &exchange.initiator_endpoint_id,
+                remote_endpoint_id: &exchange.responder_endpoint_id,
+                protocol_alpn: molten_core::fabric_transport::HYBRID_PQ_REQUIRED_ALPN,
+                protocol_version: exchange.protocol_version,
+                transcript_ref,
+                bundle_proof_ref,
+            },
+        )
+        .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?,
+    );
+    let (tx_bytes, rx_bytes) =
+        molten_core::fabric_transport::derive_directional_hybrid_pq_keys(master.as_bytes(), is_initiator);
+    Ok((RedactedMeshKey32::from_bytes(tx_bytes), RedactedMeshKey32::from_bytes(rx_bytes)))
 }

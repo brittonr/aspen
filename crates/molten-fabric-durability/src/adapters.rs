@@ -1,15 +1,5 @@
 // r[impl molten.modularity.fabric_boundary.adapters]
 
-#[allow(
-    tigerstyle::non_trait_imports,
-    reason = "durability mechanisms implement the application-owned typed port contract"
-)]
-use molten_transport_fabric::fabric::FabricPortError;
-#[allow(
-    tigerstyle::non_trait_imports,
-    reason = "durability mechanisms implement the application-owned typed port contract"
-)]
-use molten_transport_fabric::fabric::FabricPortResult;
 use redb::ReadableDatabase;
 use redb::ReadableTable;
 

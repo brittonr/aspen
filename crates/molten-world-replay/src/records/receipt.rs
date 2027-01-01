@@ -1,11 +1,5 @@
 use molten_core::world_replay::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
 
-use super::CanonicalWorldReplayRecord;
-use super::WORLD_REPLAY_IMPORT_RECEIPT_RECORD;
-use super::WORLD_REPLAY_RECEIPT_RECORD;
 use super::support::*;
 
 const WORLD_REPLAY_RECEIPT_IDENTITY_CONTEXT: &str = "onixresearch.molten.world-replay.receipt.v1";
@@ -14,7 +8,7 @@ const WORLD_REPLAY_IMPORT_RECEIPT_IDENTITY_CONTEXT: &str = "onixresearch.molten.
 // r[impl molten.world_replay.receipts]
 pub fn canonicalize_world_replay_receipt(
     mut receipt: WorldReplayReceipt,
-) -> Result<(WorldReplayReceipt, CanonicalWorldReplayRecord)> {
+) -> molten_node_host::error::Result<(WorldReplayReceipt, super::CanonicalWorldReplayRecord)> {
     validate_receipt_common(&ReceiptValidationInput {
         trace_ref: &receipt.trace_ref,
         capsule_ref: &receipt.capsule_ref,
@@ -24,7 +18,7 @@ pub fn canonicalize_world_replay_receipt(
         non_claims: &receipt.non_claims,
     })?;
     if receipt.schema != WORLD_REPLAY_RECEIPT_SCHEMA {
-        return Err(Failure::invalid_harness("world replay receipt schema is invalid"));
+        return Err(molten_node_host::error::Failure::invalid_harness("world replay receipt schema is invalid"));
     }
     for reference in &receipt.actual_transition_refs {
         validate_ref(reference, "actual transition observation")?;
@@ -37,21 +31,23 @@ pub fn canonicalize_world_replay_receipt(
     }
     let claim_blockers = validate_replay_boundary_claims(&receipt.boundary);
     if !claim_blockers.is_empty() {
-        return Err(Failure::invalid_harness(format!("world replay receipt overclaims: {claim_blockers:?}")));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "world replay receipt overclaims: {claim_blockers:?}"
+        )));
     }
     let identity_value = replay_receipt_value(&receipt, false);
     receipt.receipt_ref = domain_identity(WORLD_REPLAY_RECEIPT_IDENTITY_CONTEXT, &identity_value)?;
     let value = replay_receipt_value(&receipt, true);
-    let record = canonical("receipt", WORLD_REPLAY_RECEIPT_RECORD, value)?;
+    let record = canonical("receipt", super::WORLD_REPLAY_RECEIPT_RECORD, value)?;
     Ok((receipt, record))
 }
 
 // r[impl molten.world_replay.import]
 pub fn canonicalize_world_replay_import_receipt(
     mut receipt: WorldReplayImportReceipt,
-) -> Result<(WorldReplayImportReceipt, CanonicalWorldReplayRecord)> {
+) -> molten_node_host::error::Result<(WorldReplayImportReceipt, super::CanonicalWorldReplayRecord)> {
     if receipt.schema != WORLD_REPLAY_IMPORT_RECEIPT_SCHEMA {
-        return Err(Failure::invalid_harness("world replay import receipt schema is invalid"));
+        return Err(molten_node_host::error::Failure::invalid_harness("world replay import receipt schema is invalid"));
     }
     validate_ref(&receipt.capsule_ref, "import capsule")?;
     if let Some(reference) = &receipt.availability_ref {
@@ -60,16 +56,18 @@ pub fn canonicalize_world_replay_import_receipt(
     validate_diagnostics(&receipt.diagnostics)?;
     require_non_claims(&receipt.non_claims)?;
     if receipt.branch_moved || receipt.runtime_activated || receipt.authority_granted {
-        return Err(Failure::invalid_harness("world replay import receipt claims forbidden mutation or authority"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world replay import receipt claims forbidden mutation or authority",
+        ));
     }
     let identity_value = import_receipt_value(&receipt, false);
     receipt.receipt_ref = domain_identity(WORLD_REPLAY_IMPORT_RECEIPT_IDENTITY_CONTEXT, &identity_value)?;
     let value = import_receipt_value(&receipt, true);
-    let record = canonical("import-receipt", WORLD_REPLAY_IMPORT_RECEIPT_RECORD, value)?;
+    let record = canonical("import-receipt", super::WORLD_REPLAY_IMPORT_RECEIPT_RECORD, value)?;
     Ok((receipt, record))
 }
 
-fn replay_receipt_value(receipt: &WorldReplayReceipt, include_ref: bool) -> IOValue {
+fn replay_receipt_value(receipt: &WorldReplayReceipt, include_ref: bool) -> preserves::IOValue {
     let mut values = Vec::with_capacity(WORLD_REPLAY_RECEIPT_FIELD_CAPACITY);
     values.push(string(&receipt.schema));
     if include_ref {
@@ -94,14 +92,14 @@ fn replay_receipt_value(receipt: &WorldReplayReceipt, include_ref: bool) -> IOVa
         field("release-authorized", boolean(false)),
         non_claims_value(&receipt.non_claims),
     ]);
-    record(WORLD_REPLAY_RECEIPT_RECORD, values)
+    record(super::WORLD_REPLAY_RECEIPT_RECORD, values)
 }
 
 /// The boundary facts of a replay receipt: inventory, handling classes,
 /// horizon, cohorts, effect sealing, opaque diagnostics, redaction, claims,
 /// and non-claims.
 // r[impl molten.world_replay_boundary.claims]
-fn boundary_value(boundary: &ReplayBoundarySummary) -> IOValue {
+fn boundary_value(boundary: &ReplayBoundarySummary) -> preserves::IOValue {
     let horizon = match boundary.horizon {
         Some((step, position)) => sequence(vec![number(step), number(position)]),
         None => sequence(Vec::new()),
@@ -135,7 +133,7 @@ const fn redaction_label(redaction: ReplayRedaction) -> &'static str {
     }
 }
 
-fn import_receipt_value(receipt: &WorldReplayImportReceipt, include_ref: bool) -> IOValue {
+fn import_receipt_value(receipt: &WorldReplayImportReceipt, include_ref: bool) -> preserves::IOValue {
     let mut values = Vec::with_capacity(WORLD_REPLAY_IMPORT_RECEIPT_FIELD_CAPACITY);
     values.push(string(&receipt.schema));
     if include_ref {
@@ -152,7 +150,7 @@ fn import_receipt_value(receipt: &WorldReplayImportReceipt, include_ref: bool) -
         field("authority-granted", boolean(receipt.authority_granted)),
         non_claims_value(&receipt.non_claims),
     ]);
-    record(WORLD_REPLAY_IMPORT_RECEIPT_RECORD, values)
+    record(super::WORLD_REPLAY_IMPORT_RECEIPT_RECORD, values)
 }
 
 const WORLD_REPLAY_RECEIPT_FIELD_CAPACITY: usize = 19;

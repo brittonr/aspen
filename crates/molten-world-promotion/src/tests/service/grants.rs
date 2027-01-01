@@ -86,7 +86,8 @@ fn deny_retry_or_abandon_grant_cannot_authorize_promotion() {
     let mut state = test_state(&request);
     let mut other_candidate = promote_grant(&plan, true);
     other_candidate.target = WorldPromotionGrantTarget::Promote {
-        candidate_head: WorldCommitRef::new(reference("other-candidate")).expect("candidate"),
+        candidate_head: molten_core::world_commit::WorldCommitRef::new(reference("other-candidate"))
+            .expect("candidate"),
     };
     let error = promote_with(&mut state, &request, other_candidate, OBSERVED_UNIX_SECONDS).expect_err("denied");
     assert!(error.to_string().contains("AuthorityTargetMismatch"), "{error}");
@@ -104,7 +105,7 @@ fn expired_or_consumed_promotion_grant_is_denied() {
     assert_unpromoted(&mut state, &request);
 
     // A second branch in the same store, promoted under a grant reusing the first grant's nonce.
-    let second = promotion_request_for_branch("release-two");
+    let second = super::identity::promotion_request_for_branch("release-two");
     force_head(&state.store, &plan_world_promotion(&second).expect("second plan").before);
     promote(&mut state, &request);
     let second_plan = plan_world_promotion(&second).expect("second plan");
@@ -128,7 +129,7 @@ fn operator_grant_is_single_use_and_bound_to_the_live_branch_head() {
     // A later transition advanced the branch: the grant issued at the promoted generation is stale.
     let mut advanced = outcome.plan.after.clone();
     advanced.generation += 1;
-    advanced.head = WorldCommitRef::new(reference("later-head")).expect("head");
+    advanced.head = molten_core::world_commit::WorldCommitRef::new(reference("later-head")).expect("head");
     force_head(&state.store, &advanced);
     let stale = deny_grant(&request, &reservation.reservation_ref, "stale-deny");
     let error = deny_reservation(DenyInput {

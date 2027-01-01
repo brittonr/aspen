@@ -7,40 +7,34 @@
 //! virtual time profile. Each classification is an exhaustive match, so a new
 //! variant cannot reach replay without a handling decision.
 
-use molten_core::fabric_simulation::SchedulerChoiceKind;
-use molten_core::fabric_time::SchedulerReplayPolicy;
-use molten_core::planning::EffectKind;
 use molten_core::world_replay::*;
-use molten_engine_shell::RuntimeHostcall;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 pub const CLOCK_VIRTUAL_TIME_SOURCE: &str = "clock:virtual-time";
 pub const ENTROPY_SEEDED_STREAM_SOURCE: &str = "entropy:seeded-stream";
 pub const SCHEDULER_DECISION_SOURCE: &str = "scheduler:decision";
 
-const RUNTIME_HOSTCALLS: [RuntimeHostcall; 4] = [
-    RuntimeHostcall::Send,
-    RuntimeHostcall::Subscribe,
-    RuntimeHostcall::BlobGet,
-    RuntimeHostcall::BlobPut,
+const RUNTIME_HOSTCALLS: [molten_engine_shell::RuntimeHostcall; 4] = [
+    molten_engine_shell::RuntimeHostcall::Send,
+    molten_engine_shell::RuntimeHostcall::Subscribe,
+    molten_engine_shell::RuntimeHostcall::BlobGet,
+    molten_engine_shell::RuntimeHostcall::BlobPut,
 ];
-const EFFECT_KINDS: [EffectKind; 7] = [
-    EffectKind::StoreWrite,
-    EffectKind::StoreDelete,
-    EffectKind::TransportSend,
-    EffectKind::ExecuteWorker,
-    EffectKind::ClockRead,
-    EffectKind::ReceiptWrite,
-    EffectKind::RegistryRead,
+const EFFECT_KINDS: [molten_core::planning::EffectKind; 7] = [
+    molten_core::planning::EffectKind::StoreWrite,
+    molten_core::planning::EffectKind::StoreDelete,
+    molten_core::planning::EffectKind::TransportSend,
+    molten_core::planning::EffectKind::ExecuteWorker,
+    molten_core::planning::EffectKind::ClockRead,
+    molten_core::planning::EffectKind::ReceiptWrite,
+    molten_core::planning::EffectKind::RegistryRead,
 ];
-const ASYNC_CHOICES: [SchedulerChoiceKind; 6] = [
-    SchedulerChoiceKind::Runnable,
-    SchedulerChoiceKind::MessageDelivery,
-    SchedulerChoiceKind::TimerFire,
-    SchedulerChoiceKind::StorageCompletion,
-    SchedulerChoiceKind::ProcessLifecycle,
-    SchedulerChoiceKind::FaultActivation,
+const ASYNC_CHOICES: [molten_core::fabric_simulation::SchedulerChoiceKind; 6] = [
+    molten_core::fabric_simulation::SchedulerChoiceKind::Runnable,
+    molten_core::fabric_simulation::SchedulerChoiceKind::MessageDelivery,
+    molten_core::fabric_simulation::SchedulerChoiceKind::TimerFire,
+    molten_core::fabric_simulation::SchedulerChoiceKind::StorageCompletion,
+    molten_core::fabric_simulation::SchedulerChoiceKind::ProcessLifecycle,
+    molten_core::fabric_simulation::SchedulerChoiceKind::FaultActivation,
 ];
 
 const fn source(
@@ -52,65 +46,82 @@ const fn source(
 }
 
 /// The source of a runtime hostcall: its capability name.
-pub fn hostcall_source(hostcall: RuntimeHostcall) -> ReplaySource {
-    use ReplaySourceHandling::RecordedObservation;
+pub fn hostcall_source(hostcall: molten_engine_shell::RuntimeHostcall) -> ReplaySource {
     let (kind, handling, is_external_mutation) = match hostcall {
-        RuntimeHostcall::Send | RuntimeHostcall::Subscribe | RuntimeHostcall::BlobPut => {
-            source(ReplaySourceKind::Hostcall, RecordedObservation, true)
+        molten_engine_shell::RuntimeHostcall::Send
+        | molten_engine_shell::RuntimeHostcall::Subscribe
+        | molten_engine_shell::RuntimeHostcall::BlobPut => {
+            source(ReplaySourceKind::Hostcall, ReplaySourceHandling::RecordedObservation, true)
         }
-        RuntimeHostcall::BlobGet => source(ReplaySourceKind::Hostcall, RecordedObservation, false),
+        molten_engine_shell::RuntimeHostcall::BlobGet => {
+            source(ReplaySourceKind::Hostcall, ReplaySourceHandling::RecordedObservation, false)
+        }
     };
     row(hostcall.capability_name(), kind, handling, is_external_mutation)
 }
 
 /// The source of a typed effect port.
-pub fn effect_source(effect: EffectKind) -> ReplaySource {
-    use ReplaySourceHandling::RecordedObservation;
-    use ReplaySourceHandling::Simulated;
+pub fn effect_source(effect: molten_core::planning::EffectKind) -> ReplaySource {
     let (identifier, (kind, handling, is_external_mutation)) = match effect {
-        EffectKind::StoreWrite => {
-            ("effect:store-write", source(ReplaySourceKind::EffectPort, RecordedObservation, true))
+        molten_core::planning::EffectKind::StoreWrite => (
+            "effect:store-write",
+            source(ReplaySourceKind::EffectPort, ReplaySourceHandling::RecordedObservation, true),
+        ),
+        molten_core::planning::EffectKind::StoreDelete => (
+            "effect:store-delete",
+            source(ReplaySourceKind::EffectPort, ReplaySourceHandling::RecordedObservation, true),
+        ),
+        molten_core::planning::EffectKind::TransportSend => (
+            "effect:transport-send",
+            source(ReplaySourceKind::EffectPort, ReplaySourceHandling::RecordedObservation, true),
+        ),
+        molten_core::planning::EffectKind::ExecuteWorker => (
+            "effect:execute-worker",
+            source(ReplaySourceKind::EffectPort, ReplaySourceHandling::RecordedObservation, true),
+        ),
+        molten_core::planning::EffectKind::ClockRead => {
+            ("effect:clock-read", source(ReplaySourceKind::Clock, ReplaySourceHandling::Simulated, false))
         }
-        EffectKind::StoreDelete => {
-            ("effect:store-delete", source(ReplaySourceKind::EffectPort, RecordedObservation, true))
-        }
-        EffectKind::TransportSend => {
-            ("effect:transport-send", source(ReplaySourceKind::EffectPort, RecordedObservation, true))
-        }
-        EffectKind::ExecuteWorker => {
-            ("effect:execute-worker", source(ReplaySourceKind::EffectPort, RecordedObservation, true))
-        }
-        EffectKind::ClockRead => ("effect:clock-read", source(ReplaySourceKind::Clock, Simulated, false)),
-        EffectKind::ReceiptWrite => {
-            ("effect:receipt-write", source(ReplaySourceKind::EffectPort, RecordedObservation, true))
-        }
-        EffectKind::RegistryRead => {
-            ("effect:registry-read", source(ReplaySourceKind::ExternalRead, RecordedObservation, false))
-        }
+        molten_core::planning::EffectKind::ReceiptWrite => (
+            "effect:receipt-write",
+            source(ReplaySourceKind::EffectPort, ReplaySourceHandling::RecordedObservation, true),
+        ),
+        molten_core::planning::EffectKind::RegistryRead => (
+            "effect:registry-read",
+            source(ReplaySourceKind::ExternalRead, ReplaySourceHandling::RecordedObservation, false),
+        ),
     };
     row(identifier, kind, handling, is_external_mutation)
 }
 
 /// The source of one asynchronous delivery or scheduler choice kind.
-pub fn async_source(choice: SchedulerChoiceKind, policy: SchedulerReplayPolicy) -> ReplaySource {
-    use ReplaySourceHandling::RecordedObservation;
-    use ReplaySourceHandling::Simulated;
+pub fn async_source(
+    choice: molten_core::fabric_simulation::SchedulerChoiceKind,
+    policy: molten_core::fabric_time::SchedulerReplayPolicy,
+) -> ReplaySource {
     let (kind, handling, is_external_mutation) = match choice {
-        SchedulerChoiceKind::Runnable => source(ReplaySourceKind::SchedulerDecision, scheduler_handling(policy), false),
-        SchedulerChoiceKind::MessageDelivery
-        | SchedulerChoiceKind::StorageCompletion
-        | SchedulerChoiceKind::ProcessLifecycle => source(ReplaySourceKind::AsyncEvent, RecordedObservation, false),
-        SchedulerChoiceKind::TimerFire | SchedulerChoiceKind::FaultActivation => {
-            source(ReplaySourceKind::AsyncEvent, Simulated, false)
+        molten_core::fabric_simulation::SchedulerChoiceKind::Runnable => {
+            source(ReplaySourceKind::SchedulerDecision, scheduler_handling(policy), false)
+        }
+        molten_core::fabric_simulation::SchedulerChoiceKind::MessageDelivery
+        | molten_core::fabric_simulation::SchedulerChoiceKind::StorageCompletion
+        | molten_core::fabric_simulation::SchedulerChoiceKind::ProcessLifecycle => {
+            source(ReplaySourceKind::AsyncEvent, ReplaySourceHandling::RecordedObservation, false)
+        }
+        molten_core::fabric_simulation::SchedulerChoiceKind::TimerFire
+        | molten_core::fabric_simulation::SchedulerChoiceKind::FaultActivation => {
+            source(ReplaySourceKind::AsyncEvent, ReplaySourceHandling::Simulated, false)
         }
     };
     row(&format!("async:{}", choice.as_str()), kind, handling, is_external_mutation)
 }
 
-const fn scheduler_handling(policy: SchedulerReplayPolicy) -> ReplaySourceHandling {
+const fn scheduler_handling(policy: molten_core::fabric_time::SchedulerReplayPolicy) -> ReplaySourceHandling {
     match policy {
-        SchedulerReplayPolicy::Deterministic => ReplaySourceHandling::Deterministic,
-        SchedulerReplayPolicy::RecordedChoiceRequired => ReplaySourceHandling::RecordedObservation,
+        molten_core::fabric_time::SchedulerReplayPolicy::Deterministic => ReplaySourceHandling::Deterministic,
+        molten_core::fabric_time::SchedulerReplayPolicy::RecordedChoiceRequired => {
+            ReplaySourceHandling::RecordedObservation
+        }
     }
 }
 
@@ -131,7 +142,7 @@ fn row(
 
 /// Every runtime source, in canonical identifier order.
 // r[impl molten.world_replay_boundary.inventory]
-pub fn runtime_replay_sources(policy: SchedulerReplayPolicy) -> Vec<ReplaySource> {
+pub fn runtime_replay_sources(policy: molten_core::fabric_time::SchedulerReplayPolicy) -> Vec<ReplaySource> {
     let mut sources = Vec::with_capacity(
         RUNTIME_HOSTCALLS
             .len()
@@ -161,14 +172,16 @@ pub struct RuntimeInventoryInput<'a> {
     pub adapter_cohort_ref: &'a str,
     pub protection_profile_ref: &'a str,
     pub opaque_diagnostic_cohort_ref: Option<&'a str>,
-    pub scheduler_policy: SchedulerReplayPolicy,
+    pub scheduler_policy: molten_core::fabric_time::SchedulerReplayPolicy,
     /// Sources whose recorded values must be stored protected.
     pub sensitive_source_ids: &'a [&'a str],
 }
 
 /// Build and identify the closed runtime inventory of one replay profile.
 // r[impl molten.world_replay_boundary.inventory]
-pub fn runtime_replay_inventory(input: &RuntimeInventoryInput<'_>) -> Result<ReplaySourceInventory> {
+pub fn runtime_replay_inventory(
+    input: &RuntimeInventoryInput<'_>,
+) -> molten_node_host::error::Result<ReplaySourceInventory> {
     let mut sources = runtime_replay_sources(input.scheduler_policy);
     for source in &mut sources {
         source.is_sensitive = input.sensitive_source_ids.contains(&source.source_id.as_str());
@@ -182,11 +195,14 @@ pub fn runtime_replay_inventory(input: &RuntimeInventoryInput<'_>) -> Result<Rep
         opaque_diagnostic_cohort_ref: input.opaque_diagnostic_cohort_ref.map(ToString::to_string),
         sources,
     };
-    inventory.inventory_ref = identify_replay_source_inventory(&inventory)
-        .map_err(|issue| Failure::invalid_harness(format!("replay source inventory identity failed: {issue:?}")))?;
+    inventory.inventory_ref = identify_replay_source_inventory(&inventory).map_err(|issue| {
+        molten_node_host::error::Failure::invalid_harness(format!("replay source inventory identity failed: {issue:?}"))
+    })?;
     let blockers = validate_replay_source_inventory(&inventory);
     if !blockers.is_empty() {
-        return Err(Failure::invalid_harness(format!("replay source inventory is not closed: {blockers:?}")));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "replay source inventory is not closed: {blockers:?}"
+        )));
     }
     Ok(inventory)
 }

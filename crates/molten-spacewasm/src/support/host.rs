@@ -25,7 +25,8 @@ pub(crate) struct Shared {
 
 // r[impl molten.spacewasm_core.execution]
 pub(crate) fn module(names: &[String], shared: std::rc::Rc<Shared>) -> Result<::spacewasm::HostModule, String> {
-    let mut functions = ::spacewasm::Vec::new(names.len() as u32).map_err(|e| format!("{e:?}"))?;
+    let count = u32::try_from(names.len()).map_err(|_| "hostcall count exceeds u32".to_owned())?;
+    let mut functions = ::spacewasm::Vec::new(count).map_err(|e| format!("{e:?}"))?;
     for name in names {
         let name = match name.as_str() {
             "assert" => "assert",

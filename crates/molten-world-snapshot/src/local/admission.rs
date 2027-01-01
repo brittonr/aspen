@@ -3,14 +3,8 @@
 
 use ed25519_dalek::Signer;
 use ed25519_dalek::Verifier;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use molten_node_host::node_state::RelativePath;
 use serde::Deserialize;
 use serde::Serialize;
-
-use super::SnapshotAdmissionObservation;
-use super::local::LocalLogicalSnapshot;
 
 const ADMISSION_SCHEMA: &str = "molten.runtime-spine-admission.v2";
 
@@ -50,7 +44,7 @@ pub struct LocalAdmissionInput<'a> {
     pub current: LocalCurrentAdmission,
 }
 
-pub fn sign_local_admission(input: LocalAdmissionInput<'_>) -> Result<Vec<u8>> {
+pub fn sign_local_admission(input: LocalAdmissionInput<'_>) -> molten_node_host::error::Result<Vec<u8>> {
     let mut grant = SignedAdmission {
         schema: ADMISSION_SCHEMA.to_string(),
         descriptor_ref: input.descriptor_ref.to_string(),
@@ -64,22 +58,28 @@ pub fn sign_local_admission(input: LocalAdmissionInput<'_>) -> Result<Vec<u8>> {
     serde_json::to_vec(&grant).map_err(admission_error)
 }
 
-impl LocalLogicalSnapshot {
+impl super::local::LocalLogicalSnapshot {
     pub(super) fn admitted(
         &self,
         descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
         descriptor_ref: &str,
-    ) -> Result<SnapshotAdmissionObservation> {
+    ) -> molten_node_host::error::Result<super::SnapshotAdmissionObservation> {
         if super::local::destination_identity(&self.root)? != self.destination_ref {
-            return Err(Failure::invalid_harness("destination node identity/configuration changed"));
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "destination node identity/configuration changed",
+            ));
         }
         let storage = self.root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
-        let grant: SignedAdmission =
-            serde_json::from_slice(&storage.read(&RelativePath::parse("world-snapshot/admission.json")?, 16_384)?)
-                .map_err(admission_error)?;
-        let current: LocalCurrentAdmission =
-            serde_json::from_slice(&storage.read(&RelativePath::parse("world-snapshot/current.json")?, 16_384)?)
-                .map_err(admission_error)?;
+        let grant: SignedAdmission = serde_json::from_slice(
+            &storage
+                .read(&molten_node_host::node_state::RelativePath::parse("world-snapshot/admission.json")?, 16_384)?,
+        )
+        .map_err(admission_error)?;
+        let current: LocalCurrentAdmission = serde_json::from_slice(
+            &storage
+                .read(&molten_node_host::node_state::RelativePath::parse("world-snapshot/current.json")?, 16_384)?,
+        )
+        .map_err(admission_error)?;
         let now = molten_world_witness::WallClock::unix_seconds(&mut molten_world_witness::live_clock()?)?;
         if grant.schema != ADMISSION_SCHEMA
             || grant.destination_ref != self.destination_ref
@@ -91,7 +91,7 @@ impl LocalLogicalSnapshot {
             || current.generation == 0
             || current.expires_unix_seconds <= now
         {
-            return Err(Failure::invalid_harness(
+            return Err(molten_node_host::error::Failure::invalid_harness(
                 "snapshot current policy/capability/revocation/resource/generation/adapter admission denied or drifted",
             ));
         }
@@ -100,7 +100,7 @@ impl LocalLogicalSnapshot {
         let signature = ed25519_dalek::Signature::from_slice(&signature).map_err(admission_error)?;
         self.trusted_signer.verify(&message, &signature).map_err(admission_error)?;
         let admission_ref = molten_preserves_shell::content_ref_from_bytes(&message);
-        Ok(SnapshotAdmissionObservation {
+        Ok(super::SnapshotAdmissionObservation {
             admission_ref,
             descriptor_ref: grant.descriptor_ref,
             profile_ref: grant.profile_ref,
@@ -110,16 +110,18 @@ impl LocalLogicalSnapshot {
         })
     }
 
-    pub(super) fn current_policy_ref(&self) -> Result<String> {
+    pub(super) fn current_policy_ref(&self) -> molten_node_host::error::Result<String> {
         let storage = self.root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
-        let current: LocalCurrentAdmission =
-            serde_json::from_slice(&storage.read(&RelativePath::parse("world-snapshot/current.json")?, 16_384)?)
-                .map_err(admission_error)?;
+        let current: LocalCurrentAdmission = serde_json::from_slice(
+            &storage
+                .read(&molten_node_host::node_state::RelativePath::parse("world-snapshot/current.json")?, 16_384)?,
+        )
+        .map_err(admission_error)?;
         Ok(current.policy_ref)
     }
 }
 
-fn message(grant: &SignedAdmission) -> Result<Vec<u8>> {
+fn message(grant: &SignedAdmission) -> molten_node_host::error::Result<Vec<u8>> {
     let current = &grant.current;
     let references = [
         &grant.descriptor_ref,
@@ -144,6 +146,6 @@ fn message(grant: &SignedAdmission) -> Result<Vec<u8>> {
     ]))
 }
 
-fn admission_error(error: impl std::fmt::Display) -> Failure {
-    Failure::invalid_harness(format!("local runtime admission: {error}"))
+fn admission_error(error: impl std::fmt::Display) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!("local runtime admission: {error}"))
 }

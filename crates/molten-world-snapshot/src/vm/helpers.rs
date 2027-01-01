@@ -1,41 +1,28 @@
-use molten_core::world_snapshot::CloneChild;
-use molten_core::world_snapshot::ClonePlanRequest;
-use molten_core::world_snapshot::CohortFactKind;
-use molten_core::world_snapshot::SnapshotComponentKind;
-use molten_core::world_snapshot::SnapshotDescriptor;
-use molten_core::world_snapshot::SnapshotIssue;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
-
-use super::super::chaoscontrol::guest_artifact_value;
-use super::super::chaoscontrol::guest_artifacts_value;
-use super::cohort::VM_COHORT_ADAPTER_DOMAIN;
-use super::cohort::VM_COHORT_CONTEXT_DOMAIN;
-use super::cohort::VM_COHORT_PLAN_DOMAIN;
-use super::cohort::VM_COHORT_PUBLICATION_REVISION;
-use super::cohort::VmCohortCloneBinding;
-use super::cohort::VmCohortLimits;
-use super::cohort::VmCohortPlanProjection;
-
 pub(super) fn project_plan(
-    descriptor: &SnapshotDescriptor,
-    request: &ClonePlanRequest,
+    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    request: &molten_core::world_snapshot::ClonePlanRequest,
     plan: &vm_cohort_core::CohortPlan,
-) -> Result<VmCohortPlanProjection> {
+) -> molten_node_host::error::Result<super::cohort::VmCohortPlanProjection> {
     if request.children.len() != plan.clones.len() {
-        return Err(Failure::invalid_harness("VM Cohort clone count differs from Molten child count"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "VM Cohort clone count differs from Molten child count",
+        ));
     }
-    let mechanism_plan_json = serde_json::to_vec(plan)
-        .map_err(|error| Failure::invalid_harness(format!("VM Cohort plan serialization failed: {error}")))?;
+    let mechanism_plan_json = serde_json::to_vec(plan).map_err(|error| {
+        molten_node_host::error::Failure::invalid_harness(format!("VM Cohort plan serialization failed: {error}"))
+    })?;
     let plan_ref = canonical_ref("mechanism-plan", &super::plan::cohort_plan_value(plan))?;
     let mut clones = Vec::with_capacity(plan.clones.len());
     for (index, (child, clone)) in request.children.iter().zip(&plan.clones).enumerate() {
         clones.push(clone_binding(index, child, clone)?);
     }
-    Ok(VmCohortPlanProjection {
+    Ok(super::cohort::VmCohortPlanProjection {
         plan_ref,
-        descriptor_ref: component_ref(descriptor, SnapshotComponentKind::MachineDescriptor)?.to_string(),
+        descriptor_ref: component_ref(
+            descriptor,
+            molten_core::world_snapshot::SnapshotComponentKind::MachineDescriptor,
+        )?
+        .to_string(),
         cohort_ref: plan.cohort_ref.as_str().to_string(),
         checkpoint_ref: plan.checkpoint_ref.as_str().to_string(),
         policy_ref: plan.policy_ref.as_str().to_string(),
@@ -48,10 +35,14 @@ pub(super) fn project_plan(
     })
 }
 
-fn clone_binding(index: usize, child: &CloneChild, clone: &vm_cohort_core::ClonePlan) -> Result<VmCohortCloneBinding> {
-    let child_index =
-        u32::try_from(index).map_err(|_| Failure::invalid_harness("VM Cohort child index exceeds u32"))?;
-    Ok(VmCohortCloneBinding {
+fn clone_binding(
+    index: usize,
+    child: &molten_core::world_snapshot::CloneChild,
+    clone: &vm_cohort_core::ClonePlan,
+) -> molten_node_host::error::Result<super::cohort::VmCohortCloneBinding> {
+    let child_index = u32::try_from(index)
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness("VM Cohort child index exceeds u32"))?;
+    Ok(super::cohort::VmCohortCloneBinding {
         child_index,
         vm_clone_ref: clone.clone_ref.as_str().to_string(),
         memory_overlay: child.memory_overlay.0.clone(),
@@ -63,31 +54,38 @@ fn clone_binding(index: usize, child: &CloneChild, clone: &vm_cohort_core::Clone
 }
 
 pub(super) fn validate_mapped_descriptor(
-    descriptor: &SnapshotDescriptor,
+    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
     envelope: &chaoscontrol_snapshot_descriptor::SnapshotDescriptorEnvelope,
-) -> Result<()> {
-    chaoscontrol_snapshot_descriptor::validate_descriptor(&envelope.descriptor)
-        .map_err(|error| Failure::invalid_harness(format!("ChaosControl descriptor denied: {error:?}")))?;
-    let observed = chaoscontrol_snapshot_descriptor::descriptor_identity(&envelope.descriptor)
-        .map_err(|error| Failure::invalid_harness(format!("ChaosControl identity failed: {error:?}")))?;
+) -> molten_node_host::error::Result<()> {
+    chaoscontrol_snapshot_descriptor::validate_descriptor(&envelope.descriptor).map_err(|error| {
+        molten_node_host::error::Failure::invalid_harness(format!("ChaosControl descriptor denied: {error:?}"))
+    })?;
+    let observed = chaoscontrol_snapshot_descriptor::descriptor_identity(&envelope.descriptor).map_err(|error| {
+        molten_node_host::error::Failure::invalid_harness(format!("ChaosControl identity failed: {error:?}"))
+    })?;
     if observed != envelope.descriptor_id
-        || component_ref(descriptor, SnapshotComponentKind::MachineDescriptor)? != tagged_ref(&observed)?
+        || component_ref(descriptor, molten_core::world_snapshot::SnapshotComponentKind::MachineDescriptor)?
+            != tagged_ref(&observed)?
     {
-        return Err(Failure::invalid_harness("VM Cohort ChaosControl descriptor binding drifted"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "VM Cohort ChaosControl descriptor binding drifted",
+        ));
     }
     Ok(())
 }
 
-pub(super) fn validate_limits(limits: &VmCohortLimits) -> Result<()> {
+pub(super) fn validate_limits(limits: &super::cohort::VmCohortLimits) -> molten_node_host::error::Result<()> {
     let adapter = adapter_ref();
     for value in [limits.policy_ref.as_str(), adapter.as_str()] {
         molten_preserves_shell::validate_content_ref(value)
-            .map_err(|_| Failure::invalid_harness("VM Cohort policy reference is invalid"))?;
+            .map_err(|_| molten_node_host::error::Failure::invalid_harness("VM Cohort policy reference is invalid"))?;
     }
     Ok(())
 }
 
-pub(super) fn mechanism_limits(limits: &VmCohortLimits) -> Result<vm_cohort_core::ResourceLimits> {
+pub(super) fn mechanism_limits(
+    limits: &super::cohort::VmCohortLimits,
+) -> molten_node_host::error::Result<vm_cohort_core::ResourceLimits> {
     Ok(vm_cohort_core::ResourceLimits {
         policy_ref: vm_profile_ref(&limits.policy_ref)?,
         maximum: vm_cohort_core::ResourceVector {
@@ -107,43 +105,56 @@ pub(super) fn mechanism_limits(limits: &VmCohortLimits) -> Result<vm_cohort_core
     })
 }
 
-pub(super) fn component_ref(descriptor: &SnapshotDescriptor, kind: SnapshotComponentKind) -> Result<&str> {
+pub(super) fn component_ref(
+    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    kind: molten_core::world_snapshot::SnapshotComponentKind,
+) -> molten_node_host::error::Result<&str> {
     descriptor
         .components
         .iter()
         .find(|component| component.kind == kind)
         .map(|component| component.identity.as_str())
-        .ok_or_else(|| Failure::invalid_harness("VM Cohort descriptor component is missing"))
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("VM Cohort descriptor component is missing"))
 }
 
-pub(super) fn fact_ref(descriptor: &SnapshotDescriptor, kind: CohortFactKind) -> Result<&str> {
+pub(super) fn fact_ref(
+    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    kind: molten_core::world_snapshot::CohortFactKind,
+) -> molten_node_host::error::Result<&str> {
     descriptor
         .cohort
         .facts
         .iter()
         .find(|fact| fact.kind == kind)
         .map(|fact| fact.identity.as_str())
-        .ok_or_else(|| Failure::invalid_harness("VM Cohort cohort fact is missing"))
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("VM Cohort cohort fact is missing"))
 }
 
 pub(super) fn guest_artifact_ref(
     descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor,
     role: chaoscontrol_snapshot_descriptor::GuestArtifactRole,
-) -> Result<String> {
-    let artifact = descriptor
-        .guest_artifacts
-        .iter()
-        .find(|artifact| artifact.role == role)
-        .ok_or_else(|| Failure::invalid_harness("ChaosControl guest artifact is missing"))?;
-    canonical_ref("guest-artifact", &guest_artifact_value(artifact))
+) -> molten_node_host::error::Result<String> {
+    let artifact =
+        descriptor.guest_artifacts.iter().find(|artifact| artifact.role == role).ok_or_else(|| {
+            molten_node_host::error::Failure::invalid_harness("ChaosControl guest artifact is missing")
+        })?;
+    canonical_ref("guest-artifact", &super::super::chaoscontrol::projection::guest_artifact_value(artifact))
 }
 
-pub(super) fn guest_image_ref(descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor) -> Result<String> {
-    canonical_ref("guest-image", &guest_artifacts_value(&descriptor.guest_artifacts))
+pub(super) fn guest_image_ref(
+    descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor,
+) -> molten_node_host::error::Result<String> {
+    canonical_ref(
+        "guest-image",
+        &super::super::chaoscontrol::projection::guest_artifacts_value(&descriptor.guest_artifacts),
+    )
 }
 
-pub(super) fn context_ref(descriptor: &SnapshotDescriptor, request: &ClonePlanRequest) -> Result<String> {
-    let mut hasher = blake3::Hasher::new_derive_key(VM_COHORT_CONTEXT_DOMAIN);
+pub(super) fn context_ref(
+    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    request: &molten_core::world_snapshot::ClonePlanRequest,
+) -> molten_node_host::error::Result<String> {
+    let mut hasher = blake3::Hasher::new_derive_key(super::cohort::VM_COHORT_CONTEXT_DOMAIN);
     update_text(&mut hasher, descriptor.commit_ref.as_str())?;
     update_text(&mut hasher, descriptor.cohort.cohort_ref.as_str())?;
     for child in &request.children {
@@ -156,8 +167,8 @@ pub(super) fn context_ref(descriptor: &SnapshotDescriptor, request: &ClonePlanRe
 }
 
 pub(super) fn adapter_ref() -> String {
-    let mut hasher = blake3::Hasher::new_derive_key(VM_COHORT_ADAPTER_DOMAIN);
-    hasher.update(VM_COHORT_PUBLICATION_REVISION.as_bytes());
+    let mut hasher = blake3::Hasher::new_derive_key(super::cohort::VM_COHORT_ADAPTER_DOMAIN);
+    hasher.update(super::cohort::VM_COHORT_PUBLICATION_REVISION.as_bytes());
     format!("blake3:{}", hasher.finalize().to_hex())
 }
 
@@ -165,43 +176,48 @@ pub(super) fn adapter_ref() -> String {
 /// projection of a VM Cohort or ChaosControl DTO. The JSON mechanism handoff bytes are payload only
 /// and never identity material.
 // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
-pub(super) fn canonical_ref(label: &str, value: &IOValue) -> Result<String> {
-    let bytes = molten_preserves_shell::canonical_bytes(value)
-        .map_err(|error| Failure::invalid_harness(format!("VM Cohort identity projection failed: {error}")))?;
-    let mut hasher = blake3::Hasher::new_derive_key(VM_COHORT_PLAN_DOMAIN);
+pub(super) fn canonical_ref(label: &str, value: &preserves::IOValue) -> molten_node_host::error::Result<String> {
+    let bytes = molten_preserves_shell::canonical_bytes(value).map_err(|error| {
+        molten_node_host::error::Failure::invalid_harness(format!("VM Cohort identity projection failed: {error}"))
+    })?;
+    let mut hasher = blake3::Hasher::new_derive_key(super::cohort::VM_COHORT_PLAN_DOMAIN);
     update_text(&mut hasher, label)?;
     update_bytes(&mut hasher, &bytes)?;
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn tagged_ref(identity: &chaoscontrol_snapshot_descriptor::TaggedDigest) -> Result<String> {
+fn tagged_ref(identity: &chaoscontrol_snapshot_descriptor::TaggedDigest) -> molten_node_host::error::Result<String> {
     if identity.algorithm != chaoscontrol_snapshot_descriptor::DigestAlgorithm::Blake3 {
-        return Err(Failure::invalid_harness("ChaosControl descriptor identity is not BLAKE3"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "ChaosControl descriptor identity is not BLAKE3",
+        ));
     }
     Ok(format!("blake3:{}", identity.hex))
 }
 
-pub(super) fn vm_resource_ref(value: &str) -> Result<vm_cohort_core::ResourceRef> {
+pub(super) fn vm_resource_ref(value: &str) -> molten_node_host::error::Result<vm_cohort_core::ResourceRef> {
     vm_cohort_core::ResourceRef::new(value.to_string())
-        .map_err(|_| Failure::invalid_harness("VM Cohort resource reference is invalid"))
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness("VM Cohort resource reference is invalid"))
 }
 
-pub(super) fn vm_profile_ref(value: &str) -> Result<vm_cohort_core::ProfileRef> {
+pub(super) fn vm_profile_ref(value: &str) -> molten_node_host::error::Result<vm_cohort_core::ProfileRef> {
     vm_cohort_core::ProfileRef::new(value.to_string())
-        .map_err(|_| Failure::invalid_harness("VM Cohort profile reference is invalid"))
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness("VM Cohort profile reference is invalid"))
 }
 
-pub(super) fn clone_issues(issues: Vec<SnapshotIssue>) -> Failure {
-    Failure::invalid_harness(format!("Molten clone plan denied: {issues:?}"))
+pub(super) fn clone_issues(
+    issues: Vec<molten_core::world_snapshot::SnapshotIssue>,
+) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!("Molten clone plan denied: {issues:?}"))
 }
 
-fn update_text(hasher: &mut blake3::Hasher, value: &str) -> Result<()> {
+fn update_text(hasher: &mut blake3::Hasher, value: &str) -> molten_node_host::error::Result<()> {
     update_bytes(hasher, value.as_bytes())
 }
 
-fn update_bytes(hasher: &mut blake3::Hasher, value: &[u8]) -> Result<()> {
-    let length =
-        u64::try_from(value.len()).map_err(|_| Failure::invalid_harness("VM Cohort identity input exceeds u64"))?;
+fn update_bytes(hasher: &mut blake3::Hasher, value: &[u8]) -> molten_node_host::error::Result<()> {
+    let length = u64::try_from(value.len())
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness("VM Cohort identity input exceeds u64"))?;
     hasher.update(&length.to_le_bytes());
     hasher.update(value);
     Ok(())

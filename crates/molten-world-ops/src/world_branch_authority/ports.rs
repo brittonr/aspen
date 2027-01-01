@@ -1,11 +1,3 @@
-use molten_core::world_branch_authority::CurrentAuthorityFacts;
-use molten_core::world_branch_authority::WorldBranchActivationDecision;
-use molten_core::world_branch_authority::WorldBranchAuthorityFacts;
-use molten_core::world_branch_authority::WorldBranchAuthorityPlan;
-use molten_core::world_branch_authority::WorldBranchPromotionReservationAdmission;
-use molten_core::world_branch_authority::WorldBranchRealizationObservation;
-use molten_node_host::error::Result;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CurrentPolicyObservation {
     pub policy_json: String,
@@ -26,7 +18,7 @@ pub struct LinearOwnershipObservation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum LinearTransferOutcome {
-    Committed(Box<WorldBranchRealizationObservation>),
+    Committed(Box<molten_core::world_branch_authority::WorldBranchRealizationObservation>),
     Denied,
     Unknown,
 }
@@ -50,56 +42,71 @@ impl ActivationOutcome {
 }
 
 pub trait CurrentBranchPolicyPort {
-    fn observe_policy(&mut self) -> Result<CurrentPolicyObservation>;
+    fn observe_policy(&mut self) -> molten_node_host::error::Result<CurrentPolicyObservation>;
 }
 
 pub trait CurrentBranchAuthorityPort {
-    fn observe_authority(&mut self, facts: &WorldBranchAuthorityFacts) -> Result<CurrentAuthorityFacts>;
+    fn observe_authority(
+        &mut self,
+        facts: &molten_core::world_branch_authority::WorldBranchAuthorityFacts,
+    ) -> molten_node_host::error::Result<molten_core::world_branch_authority::CurrentAuthorityFacts>;
 }
 
 pub trait DestinationGrantPort {
     fn realize_destination_grant(
         &mut self,
-        plan: &WorldBranchAuthorityPlan,
-    ) -> Result<WorldBranchRealizationObservation>;
+        plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+    ) -> molten_node_host::error::Result<molten_core::world_branch_authority::WorldBranchRealizationObservation>;
 }
 
 pub trait LinearAuthorityTransferPort {
-    fn observe_ownership(&mut self, plan: &WorldBranchAuthorityPlan) -> Result<LinearOwnershipObservation>;
+    fn observe_ownership(
+        &mut self,
+        plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+    ) -> molten_node_host::error::Result<LinearOwnershipObservation>;
 
     fn transfer(
         &mut self,
-        plan: &WorldBranchAuthorityPlan,
+        plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
         expected_generation: u64,
         operation_ref: &str,
-    ) -> Result<LinearTransferOutcome>;
+    ) -> molten_node_host::error::Result<LinearTransferOutcome>;
 
     fn reconcile_transfer(
         &mut self,
-        plan: &WorldBranchAuthorityPlan,
+        plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
         operation_ref: &str,
-    ) -> Result<Option<WorldBranchRealizationObservation>>;
+    ) -> molten_node_host::error::Result<Option<molten_core::world_branch_authority::WorldBranchRealizationObservation>>;
 }
 
 pub trait SimulationAuthorityPort {
-    fn bind_simulation(&mut self, plan: &WorldBranchAuthorityPlan) -> Result<WorldBranchRealizationObservation>;
+    fn bind_simulation(
+        &mut self,
+        plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+    ) -> molten_node_host::error::Result<molten_core::world_branch_authority::WorldBranchRealizationObservation>;
 }
 
 pub trait PromotionReservationPort {
     fn admit_promotion_reservation(
         &mut self,
-        plan: &WorldBranchAuthorityPlan,
-    ) -> Result<WorldBranchPromotionReservationAdmission>;
+        plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+    ) -> molten_node_host::error::Result<molten_core::world_branch_authority::WorldBranchPromotionReservationAdmission>;
 }
 
 pub trait BranchActivationPort {
-    fn activate(&mut self, decision: &WorldBranchActivationDecision) -> Result<ActivationOutcome>;
+    fn activate(
+        &mut self,
+        decision: &molten_core::world_branch_authority::WorldBranchActivationDecision,
+    ) -> molten_node_host::error::Result<ActivationOutcome>;
 
-    fn reconcile_activation(&mut self, decision: &WorldBranchActivationDecision) -> Result<ActivationOutcome>;
+    fn reconcile_activation(
+        &mut self,
+        decision: &molten_core::world_branch_authority::WorldBranchActivationDecision,
+    ) -> molten_node_host::error::Result<ActivationOutcome>;
 }
 
 pub trait BranchAuthorityReceiptPort {
-    fn publish_receipt(&mut self, receipt_ref: &str, canonical_json: &[u8]) -> Result<()>;
+    fn publish_receipt(&mut self, receipt_ref: &str, canonical_json: &[u8]) -> molten_node_host::error::Result<()>;
 }
 
 pub trait WorldBranchAuthorityRuntime:

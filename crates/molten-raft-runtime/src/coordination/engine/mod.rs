@@ -88,25 +88,7 @@ impl ReplicatedCoordinationMachine {
     ) -> super::outcomes::AppliedCoordinationResult {
         match cmd {
             super::types::CoordinationCommand::ExpireTick { now_tick } => {
-                let core_res = self.core.apply_committed(
-                    log_index,
-                    term,
-                    molten_coordination_core::replicated::ReplicatedCoordinationCommand::ExpireTick { now_tick },
-                );
-                let core_expired = match core_res {
-                    Ok(molten_coordination_core::replicated::ReplicatedCoordinationOutcome::TickExpired(summary)) => {
-                        summary.total_expired()
-                    }
-                    Ok(_) => 0,
-                    Err(err) => {
-                        return super::outcomes::AppliedCoordinationResult::Denied(super::mapping::map_core_error(err));
-                    }
-                };
-                let extra_expired = self.reap_extra_leases(now_tick);
-                super::outcomes::AppliedCoordinationResult::Applied(super::outcomes::CoordinationOutcome::TickExpired {
-                    now_tick,
-                    total_expired: core_expired.saturating_add(extra_expired),
-                })
+                self.apply_expire_tick(log_index, term, now_tick)
             }
             super::types::CoordinationCommand::ArriveBarrier {
                 barrier_id,
@@ -164,17 +146,51 @@ impl ReplicatedCoordinationMachine {
                 owner_id,
                 fence,
             } => self.apply_release_job(log_index, term, &job_id, &owner_id, fence),
-            core_cmd => {
-                let mapped = super::mapping::map_to_core_command(core_cmd);
-                match self.core.apply_committed(log_index, term, mapped) {
-                    Ok(outcome) => {
-                        super::outcomes::AppliedCoordinationResult::Applied(super::mapping::map_core_outcome(outcome))
-                    }
-                    Err(err) => {
-                        self.advance_applied_markers(log_index, term);
-                        super::outcomes::AppliedCoordinationResult::Denied(super::mapping::map_core_error(err))
-                    }
-                }
+            core_cmd => self.apply_core_command(log_index, term, core_cmd),
+        }
+    }
+
+    fn apply_expire_tick(
+        &mut self,
+        log_index: u64,
+        term: u64,
+        now_tick: u64,
+    ) -> super::outcomes::AppliedCoordinationResult {
+        let core_res = self.core.apply_committed(
+            log_index,
+            term,
+            molten_coordination_core::replicated::ReplicatedCoordinationCommand::ExpireTick { now_tick },
+        );
+        let core_expired = match core_res {
+            Ok(molten_coordination_core::replicated::ReplicatedCoordinationOutcome::TickExpired(summary)) => {
+                summary.total_expired()
+            }
+            Ok(_) => 0,
+            Err(err) => {
+                return super::outcomes::AppliedCoordinationResult::Denied(super::mapping::map_core_error(err));
+            }
+        };
+        let extra_expired = self.reap_extra_leases(now_tick);
+        super::outcomes::AppliedCoordinationResult::Applied(super::outcomes::CoordinationOutcome::TickExpired {
+            now_tick,
+            total_expired: core_expired.saturating_add(extra_expired),
+        })
+    }
+
+    fn apply_core_command(
+        &mut self,
+        log_index: u64,
+        term: u64,
+        core_cmd: super::types::CoordinationCommand,
+    ) -> super::outcomes::AppliedCoordinationResult {
+        let mapped = super::mapping::map_to_core_command(core_cmd);
+        match self.core.apply_committed(log_index, term, mapped) {
+            Ok(outcome) => {
+                super::outcomes::AppliedCoordinationResult::Applied(super::mapping::map_core_outcome(outcome))
+            }
+            Err(err) => {
+                self.advance_applied_markers(log_index, term);
+                super::outcomes::AppliedCoordinationResult::Denied(super::mapping::map_core_error(err))
             }
         }
     }

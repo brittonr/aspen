@@ -1,7 +1,3 @@
-use transactional_reconciliation_core::PersistenceState;
-use transactional_reconciliation_core::QuarantineReason;
-use transactional_reconciliation_core::QuarantineStatus;
-
 use super::*;
 
 pub const WORLD_PROMOTION_RECONCILIATION_SCHEMA: &str = "molten.world-promotion-reconciliation.v1";
@@ -10,7 +6,7 @@ const RECONCILIATION_RECORD: &str = "world-promotion-reconciliation";
 pub fn canonical_persistence(
     plan: &WorldPromotionPlan,
     persistence: &WorldPromotionPersistence,
-) -> Result<CanonicalWorldPromotionRecord> {
+) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
     require_non_claims(&persistence.non_claims)?;
     canonical(molten_preserves_shell::record(RECONCILIATION_RECORD, vec![
         molten_preserves_shell::string(WORLD_PROMOTION_RECONCILIATION_SCHEMA),
@@ -23,22 +19,32 @@ pub fn canonical_persistence(
     ]))
 }
 
-fn persistence_state(state: PersistenceState) -> &'static str {
+fn persistence_state(state: transactional_reconciliation_core::PersistenceState) -> &'static str {
     match state {
-        PersistenceState::NotPublished => "not-published",
-        PersistenceState::Published => "published",
-        PersistenceState::PublicationUnknown => "publication-unknown",
-        PersistenceState::Conflicting => "conflicting",
+        transactional_reconciliation_core::PersistenceState::NotPublished => "not-published",
+        transactional_reconciliation_core::PersistenceState::Published => "published",
+        transactional_reconciliation_core::PersistenceState::PublicationUnknown => "publication-unknown",
+        transactional_reconciliation_core::PersistenceState::Conflicting => "conflicting",
     }
 }
 
-fn quarantine(status: QuarantineStatus) -> &'static str {
+fn quarantine(status: transactional_reconciliation_core::QuarantineStatus) -> &'static str {
     match status {
-        QuarantineStatus::Clear => "clear",
-        QuarantineStatus::Quarantined(QuarantineReason::CommitOutcomeUnknown) => "commit-outcome-unknown",
-        QuarantineStatus::Quarantined(QuarantineReason::RepairReported) => "repair-reported",
-        QuarantineStatus::Quarantined(QuarantineReason::Corrupt) => "corrupt",
-        QuarantineStatus::Quarantined(QuarantineReason::Missing) => "missing",
-        QuarantineStatus::Quarantined(QuarantineReason::Inconsistent) => "inconsistent",
+        transactional_reconciliation_core::QuarantineStatus::Clear => "clear",
+        transactional_reconciliation_core::QuarantineStatus::Quarantined(
+            transactional_reconciliation_core::QuarantineReason::CommitOutcomeUnknown,
+        ) => "commit-outcome-unknown",
+        transactional_reconciliation_core::QuarantineStatus::Quarantined(
+            transactional_reconciliation_core::QuarantineReason::RepairReported,
+        ) => "repair-reported",
+        transactional_reconciliation_core::QuarantineStatus::Quarantined(
+            transactional_reconciliation_core::QuarantineReason::Corrupt,
+        ) => "corrupt",
+        transactional_reconciliation_core::QuarantineStatus::Quarantined(
+            transactional_reconciliation_core::QuarantineReason::Missing,
+        ) => "missing",
+        transactional_reconciliation_core::QuarantineStatus::Quarantined(
+            transactional_reconciliation_core::QuarantineReason::Inconsistent,
+        ) => "inconsistent",
     }
 }

@@ -6,12 +6,8 @@ mod persistence;
 pub use grant::*;
 pub use identity::*;
 pub use material::*;
-use molten_core::world_commit::WorldCommitRef;
 use molten_core::world_promotion::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 pub use persistence::*;
-use preserves::IOValue;
 
 pub const WORLD_PROMOTION_PLAN_SCHEMA: &str = "molten.world-promotion-plan.v2";
 pub const WORLD_PROMOTION_PLAN_SCHEMA_V1: &str = "molten.world-promotion-plan.v1";
@@ -28,7 +24,9 @@ const ATTEMPT_FIELD_COUNT: u64 = 8;
 
 pub type CanonicalWorldPromotionRecord = molten_preserves_shell::CanonicalPreservesRecord;
 
-pub fn canonical_promotion_plan(plan: &WorldPromotionPlan) -> Result<CanonicalWorldPromotionRecord> {
+pub fn canonical_promotion_plan(
+    plan: &WorldPromotionPlan,
+) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
     require_non_claims(&plan.non_claims)?;
     canonical(molten_preserves_shell::record(PROMOTION_PLAN_RECORD, vec![
         molten_preserves_shell::string(WORLD_PROMOTION_PLAN_SCHEMA),
@@ -53,7 +51,9 @@ pub fn canonical_promotion_plan(plan: &WorldPromotionPlan) -> Result<CanonicalWo
     ]))
 }
 
-pub fn canonical_reservation(reservation: &WorldReleaseReservation) -> Result<CanonicalWorldPromotionRecord> {
+pub fn canonical_reservation(
+    reservation: &WorldReleaseReservation,
+) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
     canonical(molten_preserves_shell::record(RESERVATION_RECORD, vec![
         molten_preserves_shell::string(WORLD_RELEASE_RESERVATION_SCHEMA),
         named("reservation-ref", string(reservation.reservation_ref.as_str())),
@@ -69,7 +69,7 @@ pub fn canonical_reservation(reservation: &WorldReleaseReservation) -> Result<Ca
     ]))
 }
 
-pub fn parse_reservation(bytes: &[u8]) -> Result<WorldReleaseReservation> {
+pub fn parse_reservation(bytes: &[u8]) -> molten_node_host::error::Result<WorldReleaseReservation> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
     let fields =
         molten_preserves_shell::simple_record_fields(&decoded.value, RESERVATION_RECORD, RESERVATION_FIELD_COUNT)?;
@@ -81,27 +81,32 @@ pub fn parse_reservation(bytes: &[u8]) -> Result<WorldReleaseReservation> {
             .map_err(reference_error)?,
         operation_ref: WorldPromotionOperationRef::new(content_ref(&fields[3], "operation-ref")?)
             .map_err(reference_error)?,
-        candidate_head: WorldCommitRef::new(content_ref(&fields[4], "candidate-head")?).map_err(world_commit_error)?,
+        candidate_head: molten_core::world_commit::WorldCommitRef::new(content_ref(&fields[4], "candidate-head")?)
+            .map_err(world_commit_error)?,
         intent_ref: WorldEffectIntentRef::new(content_ref(&fields[5], "intent-ref")?).map_err(reference_error)?,
         semantic_ref: WorldSemanticIntentRef::new(content_ref(&fields[6], "semantic-ref")?).map_err(reference_error)?,
         handler_ref: WorldPromotionHandlerRef::new(content_ref(&fields[7], "handler-ref")?).map_err(reference_error)?,
         adapter_ref: WorldPromotionAdapterRef::new(content_ref(&fields[8], "adapter-ref")?).map_err(reference_error)?,
         generation: u64_field(&fields[9], "generation")?,
         state: WorldReleaseState::parse(&string_field(&fields[10], "state")?)
-            .ok_or_else(|| Failure::invalid_harness("unsupported world release state"))?,
+            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("unsupported world release state"))?,
     };
     let canonical = canonical_reservation(&reservation)?;
     if canonical.bytes != decoded.canonical_bytes {
-        return Err(Failure::invalid_harness("world reservation bytes are not canonical"));
+        return Err(molten_node_host::error::Failure::invalid_harness("world reservation bytes are not canonical"));
     }
     Ok(reservation)
 }
 
-pub fn canonical_attempt(record: &WorldAttemptRecord) -> Result<CanonicalWorldPromotionRecord> {
+pub fn canonical_attempt(
+    record: &WorldAttemptRecord,
+) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
     canonical_attempt_record(ATTEMPT_RECORD, WORLD_RELEASE_ATTEMPT_SCHEMA, record)
 }
 
-pub fn canonical_observation(record: &WorldAttemptRecord) -> Result<CanonicalWorldPromotionRecord> {
+pub fn canonical_observation(
+    record: &WorldAttemptRecord,
+) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
     canonical_attempt_record(OBSERVATION_RECORD, WORLD_RELEASE_OBSERVATION_SCHEMA, record)
 }
 
@@ -109,7 +114,7 @@ fn canonical_attempt_record(
     label: &'static str,
     schema: &'static str,
     record: &WorldAttemptRecord,
-) -> Result<CanonicalWorldPromotionRecord> {
+) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
     canonical(molten_preserves_shell::record(label, vec![
         molten_preserves_shell::string(schema),
         named("reservation-ref", string(record.reservation_ref.as_str())),
@@ -122,7 +127,7 @@ fn canonical_attempt_record(
     ]))
 }
 
-pub fn parse_attempt(bytes: &[u8]) -> Result<WorldAttemptRecord> {
+pub fn parse_attempt(bytes: &[u8]) -> molten_node_host::error::Result<WorldAttemptRecord> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
     let fields = molten_preserves_shell::simple_record_fields(&decoded.value, ATTEMPT_RECORD, ATTEMPT_FIELD_COUNT)?;
     require_schema(&fields[0], WORLD_RELEASE_ATTEMPT_SCHEMA)?;
@@ -132,14 +137,14 @@ pub fn parse_attempt(bytes: &[u8]) -> Result<WorldAttemptRecord> {
     let parsed_non_claims = non_claim_values
         .iter()
         .map(|value| molten_preserves_shell::required_string_field(value, "world promotion non-claim"))
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<molten_node_host::error::Result<Vec<_>>>()?;
     require_non_claims(&parsed_non_claims)?;
     let record = WorldAttemptRecord {
         reservation_ref: WorldReleaseReservationRef::new(content_ref(&fields[1], "reservation-ref")?)
             .map_err(reference_error)?,
         attempt_ref: WorldReleaseAttemptRef::new(content_ref(&fields[2], "attempt-ref")?).map_err(reference_error)?,
         state: WorldReleaseState::parse(&string_field(&fields[3], "state")?)
-            .ok_or_else(|| Failure::invalid_harness("unsupported world attempt state"))?,
+            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("unsupported world attempt state"))?,
         observation_ref: molten_preserves_shell::optional_content_ref_string(
             &named_value(&fields[4], "observation-ref")?,
             "world attempt observation ref",
@@ -148,105 +153,105 @@ pub fn parse_attempt(bytes: &[u8]) -> Result<WorldAttemptRecord> {
         .transpose()
         .map_err(reference_error)?,
         outcome: WorldAttemptOutcome::parse(&string_field(&fields[5], "outcome")?)
-            .ok_or_else(|| Failure::invalid_harness("unsupported world attempt outcome"))?,
+            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("unsupported world attempt outcome"))?,
         external_completion_proven: bool_field(&fields[6], "external-completion-proven")?,
     };
     let canonical = canonical_attempt(&record)?;
     if canonical.bytes != decoded.canonical_bytes {
-        return Err(Failure::invalid_harness("world attempt bytes are not canonical"));
+        return Err(molten_node_host::error::Failure::invalid_harness("world attempt bytes are not canonical"));
     }
     Ok(record)
 }
 
-fn canonical(value: IOValue) -> Result<CanonicalWorldPromotionRecord> {
+fn canonical(value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
     molten_preserves_shell::canonical_preserves_record(value)
 }
 
 // r[impl molten.world_promotion.non_claims]
-fn require_non_claims(non_claims: &[String]) -> Result<()> {
+fn require_non_claims(non_claims: &[String]) -> molten_node_host::error::Result<()> {
     if non_claims != promotion_non_claims() {
-        return Err(Failure::invalid_harness("world promotion non-claims are incomplete"));
+        return Err(molten_node_host::error::Failure::invalid_harness("world promotion non-claims are incomplete"));
     }
     Ok(())
 }
 
-fn require_schema(value: &preserves::Value<IOValue>, expected: &str) -> Result<()> {
+fn require_schema(value: &preserves::Value<preserves::IOValue>, expected: &str) -> molten_node_host::error::Result<()> {
     let actual = molten_preserves_shell::required_string_field(value, "world promotion schema")?;
     if actual == expected {
         Ok(())
     } else {
-        Err(Failure::invalid_harness("unsupported world promotion schema"))
+        Err(molten_node_host::error::Failure::invalid_harness("unsupported world promotion schema"))
     }
 }
 
-fn content_ref(value: &preserves::Value<IOValue>, label: &str) -> Result<String> {
+fn content_ref(value: &preserves::Value<preserves::IOValue>, label: &str) -> molten_node_host::error::Result<String> {
     molten_preserves_shell::required_content_ref_string(&named_value(value, label)?, label)
 }
 
-fn string_field(value: &preserves::Value<IOValue>, label: &str) -> Result<String> {
+fn string_field(value: &preserves::Value<preserves::IOValue>, label: &str) -> molten_node_host::error::Result<String> {
     molten_preserves_shell::required_string_field(&named_value(value, label)?, label)
 }
 
-fn u64_field(value: &preserves::Value<IOValue>, label: &str) -> Result<u64> {
+fn u64_field(value: &preserves::Value<preserves::IOValue>, label: &str) -> molten_node_host::error::Result<u64> {
     named_value(value, label)?
         .as_u64()
-        .ok_or_else(|| Failure::invalid_harness(format!("expected u64 for {label}")))?
-        .map_err(|_| Failure::invalid_harness(format!("u64 out of range for {label}")))
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness(format!("expected u64 for {label}")))?
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness(format!("u64 out of range for {label}")))
 }
 
-fn bool_field(value: &preserves::Value<IOValue>, label: &str) -> Result<bool> {
+fn bool_field(value: &preserves::Value<preserves::IOValue>, label: &str) -> molten_node_host::error::Result<bool> {
     let value = named_value(value, label)?;
     if value.collect_simple_record("true", Some(0)).is_some() {
         Ok(true)
     } else if value.collect_simple_record("false", Some(0)).is_some() {
         Ok(false)
     } else {
-        Err(Failure::invalid_harness(format!("expected boolean for {label}")))
+        Err(molten_node_host::error::Failure::invalid_harness(format!("expected boolean for {label}")))
     }
 }
 
-fn named_value(value: &preserves::Value<IOValue>, label: &str) -> Result<preserves::Value<IOValue>> {
+fn named_value(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+) -> molten_node_host::error::Result<preserves::Value<preserves::IOValue>> {
     let fields = value
         .collect_simple_record(label, Some(1))
-        .ok_or_else(|| Failure::invalid_harness(format!("expected <{label} VALUE>")))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness(format!("expected <{label} VALUE>")))?;
     Ok(fields[0].clone())
 }
 
-fn named(label: &'static str, value: IOValue) -> IOValue {
+fn named(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     molten_preserves_shell::record(label, vec![value])
 }
 
-fn string(value: impl AsRef<str>) -> IOValue {
+fn string(value: impl AsRef<str>) -> preserves::IOValue {
     molten_preserves_shell::string(value.as_ref())
 }
 
-fn number(value: u64) -> IOValue {
+fn number(value: u64) -> preserves::IOValue {
     molten_preserves_shell::u64_value(value)
 }
 
-fn sequence(values: Vec<IOValue>) -> IOValue {
+fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::sequence(values)
 }
 
-fn boolean(value: bool) -> IOValue {
+fn boolean(value: bool) -> preserves::IOValue {
     molten_preserves_shell::record(if value { "true" } else { "false" }, Vec::new())
 }
 
-fn optional(value: Option<&str>) -> IOValue {
-    value.map_or_else(
-        || molten_preserves_shell::record("none", Vec::new()),
-        |value| molten_preserves_shell::record("some", vec![string(value)]),
-    )
+fn optional(value: Option<&str>) -> preserves::IOValue {
+    molten_preserves_shell::optional_string_value(value)
 }
 
-fn non_claims() -> IOValue {
+fn non_claims() -> preserves::IOValue {
     named("non-claims", sequence(WORLD_PROMOTION_NON_CLAIMS.iter().map(string).collect()))
 }
 
-fn reference_error(error: WorldPromotionReferenceError) -> Failure {
-    Failure::invalid_harness(format!("invalid world promotion reference: {error:?}"))
+fn reference_error(error: WorldPromotionReferenceError) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!("invalid world promotion reference: {error:?}"))
 }
 
-fn world_commit_error(error: molten_core::world_commit::WorldCommitReferenceError) -> Failure {
-    Failure::invalid_harness(format!("invalid world commit reference: {error:?}"))
+fn world_commit_error(error: molten_core::world_commit::WorldCommitReferenceError) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!("invalid world commit reference: {error:?}"))
 }

@@ -1,7 +1,4 @@
 use molten_core::world_operator::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
 
 pub const WORLD_WORKFLOW_REQUEST_RECORD: &str = "molten-world-workflow-request-v1";
 pub const WORLD_WORKFLOW_PLAN_RECORD: &str = "molten-world-workflow-plan-v1";
@@ -14,7 +11,7 @@ const WORLD_OPERATOR_RECORD_CONTEXT: &str = "onixresearch.molten.world-workflow.
 pub struct CanonicalWorldOperatorRecord {
     pub kind: &'static str,
     pub record_ref: String,
-    pub value: IOValue,
+    pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }
 
@@ -22,7 +19,7 @@ pub struct CanonicalWorldOperatorRecord {
 pub fn canonical_world_workflow_request(
     request: &WorldWorkflowRequest,
     plan: &WorldWorkflowPlan,
-) -> Result<CanonicalWorldOperatorRecord> {
+) -> molten_node_host::error::Result<CanonicalWorldOperatorRecord> {
     core_issues(validate_world_workflow_request(request), "request")?;
     let mut profiles = request.profiles.clone();
     profiles.sort_by(|left, right| left.profile_ref.cmp(&right.profile_ref));
@@ -50,9 +47,13 @@ pub fn canonical_world_workflow_request(
     )
 }
 
-pub fn canonical_world_workflow_plan(plan: &WorldWorkflowPlan) -> Result<CanonicalWorldOperatorRecord> {
+pub fn canonical_world_workflow_plan(
+    plan: &WorldWorkflowPlan,
+) -> molten_node_host::error::Result<CanonicalWorldOperatorRecord> {
     if plan.schema != WORLD_WORKFLOW_PLAN_SCHEMA || plan.non_claims != world_operator_non_claims() {
-        return Err(Failure::invalid_harness("world workflow plan schema or non-claims are invalid"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world workflow plan schema or non-claims are invalid",
+        ));
     }
     canonical(
         "plan",
@@ -75,13 +76,17 @@ pub fn canonical_world_workflow_plan(plan: &WorldWorkflowPlan) -> Result<Canonic
     )
 }
 
-pub fn canonical_world_workflow_receipt(receipt: &WorldWorkflowReceipt) -> Result<CanonicalWorldOperatorRecord> {
+pub fn canonical_world_workflow_receipt(
+    receipt: &WorldWorkflowReceipt,
+) -> molten_node_host::error::Result<CanonicalWorldOperatorRecord> {
     let identity = identify_world_workflow_receipt(receipt).map_err(core_issue)?;
     if receipt.schema != WORLD_WORKFLOW_RECEIPT_SCHEMA
         || receipt.receipt_ref != identity
         || receipt.non_claims != world_operator_non_claims()
     {
-        return Err(Failure::invalid_harness("world workflow receipt identity or non-claims are invalid"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world workflow receipt identity or non-claims are invalid",
+        ));
     }
     canonical(
         "receipt",
@@ -98,13 +103,17 @@ pub fn canonical_world_workflow_receipt(receipt: &WorldWorkflowReceipt) -> Resul
     )
 }
 
-pub fn canonical_world_workflow_summary(summary: &WorldWorkflowSummary) -> Result<CanonicalWorldOperatorRecord> {
+pub fn canonical_world_workflow_summary(
+    summary: &WorldWorkflowSummary,
+) -> molten_node_host::error::Result<CanonicalWorldOperatorRecord> {
     let identity = identify_world_workflow_summary(summary).map_err(core_issue)?;
     if summary.schema != WORLD_WORKFLOW_SUMMARY_SCHEMA
         || summary.summary_ref != identity
         || summary.non_claims != world_operator_non_claims()
     {
-        return Err(Failure::invalid_harness("world workflow summary identity or non-claims are invalid"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world workflow summary identity or non-claims are invalid",
+        ));
     }
     canonical(
         "summary",
@@ -122,7 +131,7 @@ pub fn canonical_world_workflow_summary(summary: &WorldWorkflowSummary) -> Resul
     )
 }
 
-fn limits_value(limits: &WorldWorkflowLimits) -> IOValue {
+fn limits_value(limits: &WorldWorkflowLimits) -> preserves::IOValue {
     record("limits", vec![
         field("limits-ref", string(&limits.limits_ref)),
         field("max-operations", usize_value_lossless(limits.max_operations)),
@@ -132,7 +141,7 @@ fn limits_value(limits: &WorldWorkflowLimits) -> IOValue {
     ])
 }
 
-fn profile_value(profile: &WorldProfileCapability) -> IOValue {
+fn profile_value(profile: &WorldProfileCapability) -> preserves::IOValue {
     record("profile", vec![
         field("profile-ref", string(&profile.profile_ref)),
         field("kind", string(profile.kind.as_str())),
@@ -141,7 +150,7 @@ fn profile_value(profile: &WorldProfileCapability) -> IOValue {
     ])
 }
 
-fn observation_value(observation: &WorldExpectedObservation) -> IOValue {
+fn observation_value(observation: &WorldExpectedObservation) -> preserves::IOValue {
     record("observation", vec![
         field("kind", string(observation.kind.as_str())),
         field("observation-ref", string(&observation.observation_ref)),
@@ -150,7 +159,7 @@ fn observation_value(observation: &WorldExpectedObservation) -> IOValue {
     ])
 }
 
-fn plan_operation_value(operation: &WorldOperationPlanNode) -> IOValue {
+fn plan_operation_value(operation: &WorldOperationPlanNode) -> preserves::IOValue {
     record("operation", vec![
         field("operation-id", string(&operation.operation_id)),
         field("kind", string(operation.kind.as_str())),
@@ -162,7 +171,7 @@ fn plan_operation_value(operation: &WorldOperationPlanNode) -> IOValue {
     ])
 }
 
-fn receipt_link_value(link: &WorldReceiptLink) -> IOValue {
+fn receipt_link_value(link: &WorldReceiptLink) -> preserves::IOValue {
     record("link", vec![
         field("operation-id", string(&link.operation_id)),
         field("kind", string(link.kind.as_str())),
@@ -176,7 +185,7 @@ fn receipt_link_value(link: &WorldReceiptLink) -> IOValue {
     ])
 }
 
-fn optional_blocker_value(blocker: Option<&WorldWorkflowBlocker>) -> IOValue {
+fn optional_blocker_value(blocker: Option<&WorldWorkflowBlocker>) -> preserves::IOValue {
     blocker.map_or_else(
         || record("none", Vec::new()),
         |blocker| {
@@ -189,10 +198,16 @@ fn optional_blocker_value(blocker: Option<&WorldWorkflowBlocker>) -> IOValue {
     )
 }
 
-fn canonical(identity_kind: &str, record_kind: &'static str, value: IOValue) -> Result<CanonicalWorldOperatorRecord> {
+fn canonical(
+    identity_kind: &str,
+    record_kind: &'static str,
+    value: preserves::IOValue,
+) -> molten_node_host::error::Result<CanonicalWorldOperatorRecord> {
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     if bytes.len() > MAX_WORLD_OPERATOR_CANONICAL_BYTES {
-        return Err(Failure::invalid_harness("world workflow canonical record exceeds the byte bound"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world workflow canonical record exceeds the byte bound",
+        ));
     }
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_OPERATOR_RECORD_CONTEXT);
     molten_preserves_shell::hash_length_prefixed_be_str(&mut hasher, identity_kind, "world workflow identity field")?;
@@ -205,55 +220,58 @@ fn canonical(identity_kind: &str, record_kind: &'static str, value: IOValue) -> 
     })
 }
 
-fn core_issues(issues: Vec<WorldWorkflowIssue>, kind: &str) -> Result<()> {
+fn core_issues(issues: Vec<WorldWorkflowIssue>, kind: &str) -> molten_node_host::error::Result<()> {
     if issues.is_empty() {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("world workflow {kind} denied: {issues:?}")))
+        Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "world workflow {kind} denied: {issues:?}"
+        )))
     }
 }
 
-fn core_issue(issue: WorldWorkflowIssue) -> Failure {
-    Failure::invalid_harness(format!("world workflow identity denied: {issue:?}"))
+fn core_issue(issue: WorldWorkflowIssue) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!("world workflow identity denied: {issue:?}"))
 }
 
-fn non_claims_value(non_claims: &[String]) -> IOValue {
+fn non_claims_value(non_claims: &[String]) -> preserves::IOValue {
     field("non-claims", sequence(non_claims.iter().map(string).collect()))
 }
 
-fn optional_ref(reference: Option<&str>) -> IOValue {
+fn optional_ref(reference: Option<&str>) -> preserves::IOValue {
     molten_preserves_shell::optional_ref_value(reference)
 }
 
-fn boolean(value: bool) -> IOValue {
+fn boolean(value: bool) -> preserves::IOValue {
     record(if value { "true" } else { "false" }, Vec::new())
 }
 
-fn usize_value(value: usize) -> Result<IOValue> {
-    let value = u64::try_from(value).map_err(|_| Failure::invalid_harness("world workflow count exceeds u64"))?;
+fn usize_value(value: usize) -> molten_node_host::error::Result<preserves::IOValue> {
+    let value = u64::try_from(value)
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness("world workflow count exceeds u64"))?;
     Ok(number(value))
 }
 
-fn usize_value_lossless(value: usize) -> IOValue {
+fn usize_value_lossless(value: usize) -> preserves::IOValue {
     u64::try_from(value).map_or_else(|_| number(u64::MAX), number)
 }
 
-fn number(value: u64) -> IOValue {
+fn number(value: u64) -> preserves::IOValue {
     molten_preserves_shell::u64_value(value)
 }
 
-fn field(label: &'static str, value: IOValue) -> IOValue {
+fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     record(label, vec![value])
 }
 
-fn string(value: impl AsRef<str>) -> IOValue {
+fn string(value: impl AsRef<str>) -> preserves::IOValue {
     molten_preserves_shell::string(value.as_ref())
 }
 
-fn sequence(values: Vec<IOValue>) -> IOValue {
+fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::sequence(values)
 }
 
-fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
+fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::record(label, fields)
 }

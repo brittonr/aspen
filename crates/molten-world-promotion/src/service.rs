@@ -1,9 +1,5 @@
 use molten_core::world_promotion::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use transactional_reconciliation_core::QuarantineStatus;
 
-use super::recovery::record_uncertain_attempt;
 use super::*;
 
 pub struct WorldPromotionPorts<'a, C, T, R> {
@@ -28,14 +24,15 @@ pub struct WorldPromotionOutcome {
 pub fn promote_world<C, T, R>(
     request: &WorldPromotionRequest,
     ports: WorldPromotionPorts<'_, C, T, R>,
-) -> Result<WorldPromotionOutcome>
+) -> molten_node_host::error::Result<WorldPromotionOutcome>
 where
     C: WorldPromotionCurrentPort,
     T: WorldPromotionTransactionPort,
     R: WorldPromotionReceiptPort,
 {
-    let plan = plan_world_promotion(request)
-        .map_err(|issues| Failure::invalid_harness(format!("world promotion planning denied: {issues:?}")))?;
+    let plan = plan_world_promotion(request).map_err(|issues| {
+        molten_node_host::error::Failure::invalid_harness(format!("world promotion planning denied: {issues:?}"))
+    })?;
     let canonical_plan = canonical_promotion_plan(&plan)?;
     let committed_reservations = plan
         .reservations
@@ -46,8 +43,10 @@ where
             reservation
         })
         .collect::<Vec<_>>();
-    let canonical_reservations =
-        committed_reservations.iter().map(canonical_reservation).collect::<Result<Vec<_>>>()?;
+    let canonical_reservations = committed_reservations
+        .iter()
+        .map(canonical_reservation)
+        .collect::<molten_node_host::error::Result<Vec<_>>>()?;
     let stored_identity = ports.transaction.read_promotion_identity(&plan.operation_ref)?;
     let decision = match &stored_identity {
         None => WorldPromotionRetryDecision::New,
@@ -55,7 +54,7 @@ where
         Some(StoredPromotionIdentity::Legacy { .. }) => WorldPromotionRetryDecision::Replay,
     };
     if decision == WorldPromotionRetryDecision::IncompatibleRequest {
-        return Err(Failure::invalid_harness(format!(
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "promotion identity conflict for operation {}",
             plan.operation_ref
         )));
@@ -63,7 +62,9 @@ where
     let (persistence, replayed) = if decision == WorldPromotionRetryDecision::Replay {
         let observation = replay_observation(&plan, &stored_identity, ports.transaction)?;
         let persistence = classify_promotion_commit(&plan, &observation).map_err(|issues| {
-            Failure::invalid_harness(format!("promotion replay classification failed: {issues:?}"))
+            molten_node_host::error::Failure::invalid_harness(format!(
+                "promotion replay classification failed: {issues:?}"
+            ))
         })?;
         (persistence, true)
     } else {
@@ -88,7 +89,7 @@ fn replay_observation<T: WorldPromotionTransactionPort>(
     plan: &WorldPromotionPlan,
     stored_identity: &Option<StoredPromotionIdentity>,
     transaction: &T,
-) -> Result<WorldPromotionCommitObservation> {
+) -> molten_node_host::error::Result<WorldPromotionCommitObservation> {
     if matches!(stored_identity, Some(StoredPromotionIdentity::Legacy { .. })) {
         return Ok(WorldPromotionCommitObservation::OutcomeUnknown);
     }
@@ -110,19 +111,21 @@ fn commit_persistence<C, T>(
     canonical_reservations: &[CanonicalWorldPromotionRecord],
     current: &mut C,
     transaction: &mut T,
-) -> Result<WorldPromotionPersistence>
+) -> molten_node_host::error::Result<WorldPromotionPersistence>
 where
     C: WorldPromotionCurrentPort,
     T: WorldPromotionTransactionPort,
 {
     let facts = current.observe_transaction(plan)?;
     let observation = transaction.commit_promotion(plan, canonical_plan, canonical_reservations, &facts)?;
-    let mut persistence = classify_promotion_commit(plan, &observation)
-        .map_err(|issues| Failure::invalid_harness(format!("promotion commit classification failed: {issues:?}")))?;
-    if persistence.shared.quarantine() != QuarantineStatus::Clear {
+    let mut persistence = classify_promotion_commit(plan, &observation).map_err(|issues| {
+        molten_node_host::error::Failure::invalid_harness(format!("promotion commit classification failed: {issues:?}"))
+    })?;
+    if persistence.shared.quarantine() != transactional_reconciliation_core::QuarantineStatus::Clear {
         let read_back = transaction.read_back_promotion(plan)?;
-        persistence = reconcile_promotion_read_back(plan, &persistence, &read_back)
-            .map_err(|issues| Failure::invalid_harness(format!("promotion readback failed: {issues:?}")))?;
+        persistence = reconcile_promotion_read_back(plan, &persistence, &read_back).map_err(|issues| {
+            molten_node_host::error::Failure::invalid_harness(format!("promotion readback failed: {issues:?}"))
+        })?;
     }
     Ok(persistence)
 }
@@ -156,7 +159,7 @@ pub fn dispatch_world_reservation<T, A, D, R>(
     reservation_ref: &WorldReleaseReservationRef,
     attempt_ref: &WorldReleaseAttemptRef,
     ports: WorldDispatchPorts<'_, T, A, D, R>,
-) -> Result<WorldDispatchOutcome>
+) -> molten_node_host::error::Result<WorldDispatchOutcome>
 where
     T: WorldPromotionTransactionPort,
     A: WorldEffectAdmissionPort,
@@ -166,7 +169,7 @@ where
     let reservation = ports
         .transaction
         .claim_reservation(reservation_ref)?
-        .ok_or_else(|| Failure::invalid_harness("world reservation does not exist"))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("world reservation does not exist"))?;
     let facts = ports.admission.observe_dispatch(plan, &reservation)?;
     let dispatch = match plan_world_dispatch(plan, &reservation, &facts, attempt_ref) {
         Ok(dispatch) => dispatch,
@@ -188,14 +191,14 @@ where
         Ok(observation) => observation,
         Err(error) => {
             return Err(
-                match record_uncertain_attempt(
+                match super::recovery::record_uncertain_attempt(
                     &attempting_reservation,
                     &dispatch.attempt_ref,
                     ports.transaction,
                     ports.receipts,
                 ) {
                     Ok(_) => error,
-                    Err(recording_error) => Failure::invalid_harness(format!(
+                    Err(recording_error) => molten_node_host::error::Failure::invalid_harness(format!(
                         "world dispatch failed: {error}; recording its uncertain outcome also failed: {recording_error}"
                     )),
                 },
@@ -222,7 +225,7 @@ fn block_dispatch<T, R>(
     issues: Vec<WorldPromotionIssue>,
     transaction: &mut T,
     receipts: &mut R,
-) -> Result<WorldDispatchOutcome>
+) -> molten_node_host::error::Result<WorldDispatchOutcome>
 where
     T: WorldPromotionTransactionPort,
     R: WorldPromotionReceiptPort,

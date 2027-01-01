@@ -1,8 +1,4 @@
-use std::collections::BTreeMap;
-
 use molten_core::prolly_map::*;
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::NamespaceKind;
 
 use super::*;
 
@@ -10,9 +6,9 @@ use super::*;
 #[test]
 fn local_store_stages_publishes_restarts_and_executes_revalidated_gc() {
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
+    let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let mut store = LocalProllyBlockStore::open(&storage).expect("Prolly store");
     let profile = profile();
     let initial = initial_plan();
@@ -109,9 +105,9 @@ fn assert_unexpected_generation_is_stale(store: &mut LocalProllyBlockStore, prof
 #[test]
 fn prolly_snapshot_validates_profile_before_block_read() {
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
+    let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let mut store = LocalProllyBlockStore::open(&storage).expect("typed Prolly block store");
     let profile = profile();
     assert_eq!(profile.limits.max_graph_facts, MAX_GRAPH_FACTS);
@@ -175,7 +171,7 @@ pub(super) fn merged_facts(profile: &ProllyProfile, snapshots: &[&MapSnapshot]) 
         .iter()
         .flat_map(|snapshot| facts_from_snapshot(profile, snapshot).expect("facts"))
         .map(|fact| (fact.node_ref.as_str().to_string(), fact))
-        .collect::<BTreeMap<_, _>>()
+        .collect::<std::collections::BTreeMap<_, _>>()
         .into_values()
         .collect()
 }
@@ -184,9 +180,9 @@ pub(super) fn merged_facts(profile: &ProllyProfile, snapshots: &[&MapSnapshot]) 
 #[test]
 fn one_read_session_serves_a_full_snapshot_load_and_decodes_each_block_once() {
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
+    let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let mut store = LocalProllyBlockStore::open(&storage).expect("Prolly store");
     let profile = profile();
     let plan = initial_plan();
@@ -204,9 +200,9 @@ fn one_read_session_serves_a_full_snapshot_load_and_decodes_each_block_once() {
 #[test]
 fn a_closed_or_exhausted_read_session_refuses_further_reads() {
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
+    let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let mut store = LocalProllyBlockStore::open(&storage).expect("Prolly store");
     let plan = initial_plan();
     store.stage_blocks(&plan.staged_blocks).expect("stage blocks");

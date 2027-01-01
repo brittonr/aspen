@@ -23,7 +23,7 @@ async fn within<T, E: std::fmt::Display>(
     tokio::time::timeout(timeout, step)
         .await
         .map_err(|_| molten_node_host::error::Failure::invalid_harness(format!("test client {phase} timed out")))?
-        .map_err(iroh_error)
+        .map_err(|error| molten_node_host::error::Failure::invalid_harness_context("live Iroh transport failed", error))
 }
 
 /// Write `raw` bytes to the loopback server's stream and return the server's outcome.
@@ -39,7 +39,9 @@ async fn serve_raw(raw: &[u8]) -> molten_node_host::error::Result<Vec<u8>> {
     let connection = within(timeout, "connect", client.connect(server.addr(), TEST_ALPN)).await?;
     let (mut send, mut receive) = within(timeout, "stream open", connection.open_bi()).await?;
     within(timeout, "write", send.write_all(raw)).await?;
-    send.finish().map_err(iroh_error)?;
+    send.finish().map_err(|error| {
+        molten_node_host::error::Failure::invalid_harness_context("live Iroh transport failed", error)
+    })?;
     // A refused frame ends the server's connection, so this read fails instead of waiting.
     let _echo = read_bounded_frame(&mut receive, TEST_MAX_FRAME_BYTES, timeout).await;
     connection.close(IROH_CLOSE_CODE.into(), IROH_CLOSE_REASON);

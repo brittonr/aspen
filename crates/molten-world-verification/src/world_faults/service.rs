@@ -1,9 +1,4 @@
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
 use molten_core::world_faults::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 use super::*;
 
@@ -22,14 +17,18 @@ pub fn run_world_fault_conformance(
     inventory: &WorldMutationInventory,
     profile: &WorldFaultProfile,
     ports: WorldFaultHarnessPorts<'_>,
-) -> Result<WorldFaultHarnessOutcome> {
+) -> molten_node_host::error::Result<WorldFaultHarnessOutcome> {
     core_issues(
         validate_world_mutation_inventory(inventory, &registered_world_mutation_names()),
         "world mutation inventory",
     )?;
     core_issues(validate_world_fault_profile(profile), "world fault profile")?;
 
-    let support = inventory.rows.iter().map(|row| (row.mutation, row.support)).collect::<BTreeMap<_, _>>();
+    let support = inventory
+        .rows
+        .iter()
+        .map(|row| (row.mutation, row.support))
+        .collect::<std::collections::BTreeMap<_, _>>();
     let mut observations = Vec::with_capacity(profile.limits.max_observations);
     let mut restart_count = 0_u32;
     for case in &profile.cases {
@@ -40,7 +39,7 @@ pub fn run_world_fault_conformance(
         if matches!(case.phase, FaultPhase::ProcessRestart | FaultPhase::RecoveryReadBack) {
             restart_count = restart_count.saturating_add(1);
             if restart_count > profile.limits.max_restarts {
-                return Err(Failure::invalid_harness("world fault restart bound exceeded"));
+                return Err(molten_node_host::error::Failure::invalid_harness("world fault restart bound exceeded"));
             }
             ports.restart.restart(case)?;
         }
@@ -59,23 +58,10 @@ pub fn run_world_fault_conformance(
         });
     }
 
-    let mut schedules = Vec::with_capacity(profile.schedules.len());
-    for schedule in &profile.schedules {
-        if schedule.mutation == WorldMutationKind::Witness {
-            schedules.push(evaluate_concurrent_schedule(schedule, Vec::new(), Vec::new()));
-            continue;
-        }
-        let positions = schedule.steps.iter().map(|step| step.position).collect::<BTreeSet<_>>();
-        let eligible = positions
-            .into_iter()
-            .map(|position| eligible_world_fault_choices(schedule, position))
-            .collect::<Vec<_>>();
-        let execution = ports.concurrent_schedule.execute_schedule(schedule, &eligible)?;
-        schedules.push(evaluate_concurrent_schedule(schedule, execution.observations, execution.scheduler_choices));
-    }
+    let schedules = run_schedules(profile, ports.concurrent_schedule)?;
 
     if restart_count >= profile.limits.max_restarts {
-        return Err(Failure::invalid_harness("world fault subscriber restart bound exceeded"));
+        return Err(molten_node_host::error::Failure::invalid_harness("world fault subscriber restart bound exceeded"));
     }
     let subscriber = exercise_committed_subscriber_case(&profile.subscriber)
         .map_err(|issues| core_error("committed subscriber fault case", issues))?;
@@ -84,7 +70,9 @@ pub fn run_world_fault_conformance(
     let record = canonical_world_fault_receipt(&receipt, profile)?;
     let persisted_receipt_ref = ports.receipts.publish_receipt(&record)?;
     if persisted_receipt_ref != record.record_ref {
-        return Err(Failure::invalid_harness("world fault receipt port returned a crossed record identity"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world fault receipt port returned a crossed record identity",
+        ));
     }
     Ok(WorldFaultHarnessOutcome {
         receipt,
@@ -93,7 +81,28 @@ pub fn run_world_fault_conformance(
     })
 }
 
-fn core_issues(issues: Vec<WorldFaultIssue>, context: &str) -> Result<()> {
+fn run_schedules(
+    profile: &WorldFaultProfile,
+    concurrent_schedule: &mut dyn WorldConcurrentSchedulePort,
+) -> molten_node_host::error::Result<Vec<ConcurrentScheduleResult>> {
+    let mut schedules = Vec::with_capacity(profile.schedules.len());
+    for schedule in &profile.schedules {
+        if schedule.mutation == WorldMutationKind::Witness {
+            schedules.push(evaluate_concurrent_schedule(schedule, Vec::new(), Vec::new()));
+            continue;
+        }
+        let positions = schedule.steps.iter().map(|step| step.position).collect::<std::collections::BTreeSet<_>>();
+        let eligible = positions
+            .into_iter()
+            .map(|position| eligible_world_fault_choices(schedule, position))
+            .collect::<Vec<_>>();
+        let execution = concurrent_schedule.execute_schedule(schedule, &eligible)?;
+        schedules.push(evaluate_concurrent_schedule(schedule, execution.observations, execution.scheduler_choices));
+    }
+    Ok(schedules)
+}
+
+fn core_issues(issues: Vec<WorldFaultIssue>, context: &str) -> molten_node_host::error::Result<()> {
     if issues.is_empty() {
         Ok(())
     } else {
@@ -101,6 +110,6 @@ fn core_issues(issues: Vec<WorldFaultIssue>, context: &str) -> Result<()> {
     }
 }
 
-fn core_error(context: &str, issues: Vec<WorldFaultIssue>) -> Failure {
-    Failure::invalid_harness(format!("{context} denied: {issues:?}"))
+fn core_error(context: &str, issues: Vec<WorldFaultIssue>) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!("{context} denied: {issues:?}"))
 }

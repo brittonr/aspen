@@ -104,13 +104,7 @@ impl super::broker::ClusterActorRouter {
         plan: TransferOwnershipPlan<'_>,
         replay_handler: &mut H,
     ) -> Result<super::types::FailoverReceipt, super::fault::ClusterRouterError> {
-        let TransferOwnershipPlan {
-            actor_id,
-            current,
-            target_node,
-            new_epoch,
-            now_tick,
-        } = plan;
+        let actor_id = plan.actor_id;
         let log = self
             .committed_logs
             .get(actor_id)
@@ -126,24 +120,52 @@ impl super::broker::ClusterActorRouter {
             .get(actor_id)
             .ok_or_else(|| super::fault::ClusterRouterError::UnknownActor(actor_id.to_string()))?
             .clone();
-
-        let existing_replica = self.node_replicas.get(&(target_node.to_string(), actor_id.to_string())).cloned();
+        let existing_replica = self.node_replicas.get(&(plan.target_node.to_string(), actor_id.to_string())).cloned();
         let (start_seq, mut state_bytes) = match existing_replica {
             Some(rep) if rep.last_seq <= snapshot.last_seq => (rep.last_seq, rep.state_bytes),
-            _ => {
-                // Replay from the actor's persisted initial_state so non-empty initial states
-                // survive full failover and cold-node replay faithfully.
-                if log.is_empty() {
-                    (snapshot.last_seq, snapshot.state_bytes.clone())
-                } else {
-                    (0, initial_state)
-                }
-            }
+            _ if log.is_empty() => (snapshot.last_seq, snapshot.state_bytes.clone()),
+            _ => (0, initial_state),
         };
+        let replayed = self.replay_committed_log(&plan, &log, start_seq, &mut state_bytes, replay_handler)?;
+        let verified_state_ref = self.verify_replayed_snapshot(&plan, &log, &snapshot, &state_bytes, replayed)?;
+        self.node_replicas.insert(
+            (plan.target_node.to_string(), actor_id.to_string()),
+            super::broker::NodeLocalReplica {
+                last_seq: snapshot.last_seq,
+                state_bytes,
+            },
+        );
+        let lease = super::digest::build_lease(
+            actor_id,
+            plan.target_node,
+            plan.new_epoch,
+            plan.now_tick,
+            self.lease_duration_ticks,
+        );
+        self.leases.insert(actor_id.to_string(), lease.clone());
+        Ok(super::types::FailoverReceipt {
+            actor_id: actor_id.to_string(),
+            previous_owner: plan.current.owner_node.clone(),
+            previous_epoch: plan.current.placement_epoch,
+            new_owner: plan.target_node.to_string(),
+            new_epoch: plan.new_epoch,
+            replayed_entries: replayed,
+            verified_state_ref,
+            lease,
+        })
+    }
 
+    fn replay_committed_log<H: ClusterActorHandler>(
+        &mut self,
+        plan: &TransferOwnershipPlan<'_>,
+        log: &[super::types::ActorLogEntry],
+        start_seq: u64,
+        state_bytes: &mut Vec<u8>,
+        replay_handler: &mut H,
+    ) -> Result<usize, super::fault::ClusterRouterError> {
         let mut replayed = 0usize;
         for entry in log.iter().filter(|e| e.seq > start_seq) {
-            match replay_handler.apply(&state_bytes, &entry.command_id, &entry.payload) {
+            match replay_handler.apply(state_bytes, &entry.command_id, &entry.payload) {
                 Ok(step) => {
                     let observed_ref = super::digest::blake3_ref(&step.new_state);
                     if observed_ref != entry.after_state_ref {
@@ -151,12 +173,12 @@ impl super::broker::ClusterActorRouter {
                             expected_state_ref: entry.after_state_ref.clone(),
                             actual_state_ref: observed_ref.clone(),
                         };
-                        let capsule = super::digest::build_quarantine_capsule(super::digest::QuarantineCapsuleInput {
-                            actor_id,
-                            node_id: target_node,
-                            placement_epoch: new_epoch,
+                        return Err(self.record_quarantine_capsule(super::digest::QuarantineCapsuleInput {
+                            actor_id: plan.actor_id,
+                            node_id: plan.target_node,
+                            placement_epoch: plan.new_epoch,
                             failed_seq: entry.seq,
-                            lease_fence_digest: &current.fence_digest,
+                            lease_fence_digest: &plan.current.fence_digest,
                             command_id: &entry.command_id,
                             reason,
                             expected_state_ref: entry.after_state_ref.clone(),
@@ -166,25 +188,23 @@ impl super::broker::ClusterActorRouter {
                             effect_response_ref: step.effect_response_ref,
                             output_ref: step.output_ref,
                             replayed_log_len: replayed,
-                        });
-                        self.quarantines.insert(actor_id.to_string(), capsule.clone());
-                        return Err(super::fault::ClusterRouterError::Quarantined(Box::new(capsule)));
+                        }));
                     }
-                    state_bytes = step.new_state;
+                    *state_bytes = step.new_state;
                     replayed = replayed.saturating_add(1);
                 }
                 Err(reason) => {
                     let actual_ref = super::digest::domain_ref("aspen.quarantine-replay-error.v1", &[
-                        actor_id.as_bytes(),
+                        plan.actor_id.as_bytes(),
                         entry.command_id.as_bytes(),
                         reason.detail_string().as_bytes(),
                     ]);
-                    let capsule = super::digest::build_quarantine_capsule(super::digest::QuarantineCapsuleInput {
-                        actor_id,
-                        node_id: target_node,
-                        placement_epoch: new_epoch,
+                    return Err(self.record_quarantine_capsule(super::digest::QuarantineCapsuleInput {
+                        actor_id: plan.actor_id,
+                        node_id: plan.target_node,
+                        placement_epoch: plan.new_epoch,
                         failed_seq: entry.seq,
-                        lease_fence_digest: &current.fence_digest,
+                        lease_fence_digest: &plan.current.fence_digest,
                         command_id: &entry.command_id,
                         reason,
                         expected_state_ref: entry.after_state_ref.clone(),
@@ -194,84 +214,69 @@ impl super::broker::ClusterActorRouter {
                         effect_response_ref: entry.effect_response_ref.clone(),
                         output_ref: entry.output_ref.clone(),
                         replayed_log_len: replayed,
-                    });
-                    self.quarantines.insert(actor_id.to_string(), capsule.clone());
-                    return Err(super::fault::ClusterRouterError::Quarantined(Box::new(capsule)));
+                    }));
                 }
             }
         }
+        Ok(replayed)
+    }
 
-        let verified_state_ref = super::digest::blake3_ref(&state_bytes);
-        if verified_state_ref != snapshot.state_ref {
-            let reason = super::types::QuarantineReason::ReplayDivergence {
-                expected_state_ref: snapshot.state_ref.clone(),
-                actual_state_ref: verified_state_ref.clone(),
-            };
-            let last_entry = log.last();
-            let capsule = super::digest::build_quarantine_capsule(super::digest::QuarantineCapsuleInput {
-                actor_id,
-                node_id: target_node,
-                placement_epoch: new_epoch,
-                failed_seq: snapshot.last_seq,
-                lease_fence_digest: &current.fence_digest,
-                command_id: last_entry.map_or("snapshot-verification", |e| e.command_id.as_str()),
-                reason,
-                expected_state_ref: snapshot.state_ref.clone(),
-                actual_state_ref: verified_state_ref,
-                input_ref: last_entry.map_or_else(
-                    || super::digest::blake3_ref(&snapshot.state_bytes),
-                    |e| super::digest::blake3_ref(&e.payload),
-                ),
-                effect_request_ref: last_entry.map_or_else(
-                    || {
-                        super::digest::domain_ref("aspen.snapshot-effect-request.v1", &[
-                            actor_id.as_bytes(),
-                            &snapshot.last_seq.to_le_bytes(),
-                        ])
-                    },
-                    |e| e.effect_ref.clone(),
-                ),
-                effect_response_ref: last_entry.map_or_else(
-                    || {
-                        super::digest::domain_ref("aspen.snapshot-effect-response.v1", &[
-                            actor_id.as_bytes(),
-                            &snapshot.last_seq.to_le_bytes(),
-                        ])
-                    },
-                    |e| e.effect_response_ref.clone(),
-                ),
-                output_ref: last_entry.map_or_else(
-                    || {
-                        super::digest::domain_ref("aspen.snapshot-output.v1", &[
-                            actor_id.as_bytes(),
-                            &snapshot.state_bytes,
-                        ])
-                    },
-                    |e| e.output_ref.clone(),
-                ),
-                replayed_log_len: replayed,
-            });
-            self.quarantines.insert(actor_id.to_string(), capsule.clone());
-            return Err(super::fault::ClusterRouterError::Quarantined(Box::new(capsule)));
+    fn verify_replayed_snapshot(
+        &mut self,
+        plan: &TransferOwnershipPlan<'_>,
+        log: &[super::types::ActorLogEntry],
+        snapshot: &super::types::ActorSnapshot,
+        state_bytes: &[u8],
+        replayed: usize,
+    ) -> Result<String, super::fault::ClusterRouterError> {
+        let verified_state_ref = super::digest::blake3_ref(state_bytes);
+        if verified_state_ref == snapshot.state_ref {
+            return Ok(verified_state_ref);
         }
+        let reason = super::types::QuarantineReason::ReplayDivergence {
+            expected_state_ref: snapshot.state_ref.clone(),
+            actual_state_ref: verified_state_ref.clone(),
+        };
+        let last_entry = log.last();
+        let seq_bytes = snapshot.last_seq.to_le_bytes();
+        let actor_bytes = plan.actor_id.as_bytes();
+        Err(self.record_quarantine_capsule(super::digest::QuarantineCapsuleInput {
+            actor_id: plan.actor_id,
+            node_id: plan.target_node,
+            placement_epoch: plan.new_epoch,
+            failed_seq: snapshot.last_seq,
+            lease_fence_digest: &plan.current.fence_digest,
+            command_id: last_entry.map_or("snapshot-verification", |e| e.command_id.as_str()),
+            reason,
+            expected_state_ref: snapshot.state_ref.clone(),
+            actual_state_ref: verified_state_ref,
+            input_ref: last_entry.map_or_else(
+                || super::digest::blake3_ref(&snapshot.state_bytes),
+                |e| super::digest::blake3_ref(&e.payload),
+            ),
+            effect_request_ref: last_entry.map_or_else(
+                || super::digest::domain_ref("aspen.snapshot-effect-request.v1", &[actor_bytes, &seq_bytes]),
+                |e| e.effect_ref.clone(),
+            ),
+            effect_response_ref: last_entry.map_or_else(
+                || super::digest::domain_ref("aspen.snapshot-effect-response.v1", &[actor_bytes, &seq_bytes]),
+                |e| e.effect_response_ref.clone(),
+            ),
+            output_ref: last_entry.map_or_else(
+                || super::digest::domain_ref("aspen.snapshot-output.v1", &[actor_bytes, &snapshot.state_bytes]),
+                |e| e.output_ref.clone(),
+            ),
+            replayed_log_len: replayed,
+        }))
+    }
 
-        self.node_replicas
-            .insert((target_node.to_string(), actor_id.to_string()), super::broker::NodeLocalReplica {
-                last_seq: snapshot.last_seq,
-                state_bytes,
-            });
-
-        let lease = super::digest::build_lease(actor_id, target_node, new_epoch, now_tick, self.lease_duration_ticks);
-        self.leases.insert(actor_id.to_string(), lease.clone());
-        Ok(super::types::FailoverReceipt {
-            actor_id: actor_id.to_string(),
-            previous_owner: current.owner_node.clone(),
-            previous_epoch: current.placement_epoch,
-            new_owner: target_node.to_string(),
-            new_epoch,
-            replayed_entries: replayed,
-            verified_state_ref,
-            lease,
-        })
+    fn record_quarantine_capsule(
+        &mut self,
+        input: super::digest::QuarantineCapsuleInput<'_>,
+    ) -> super::fault::ClusterRouterError {
+        let actor_id = input.actor_id.to_string();
+        let capsule = super::digest::build_quarantine_capsule(input);
+        self.quarantines.insert(actor_id, capsule.clone());
+        super::fault::ClusterRouterError::Quarantined(Box::new(capsule))
     }
 }

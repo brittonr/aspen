@@ -9,7 +9,6 @@
 use molten_core::marble_store::*;
 use molten_core::prolly_map::*;
 
-use super::super::store::decode_head;
 use super::super::*;
 use super::backend::*;
 
@@ -54,7 +53,7 @@ impl MarbleBackend {
         self.ensure_serving()?;
         let mut roots = Vec::with_capacity(self.catalog.heads.len());
         for head in self.catalog.heads.values() {
-            roots.push(decode_head(head)?.root.top_node_ref);
+            roots.push(super::super::store::decode_head(head)?.root.top_node_ref);
         }
         roots.sort();
         roots.dedup();

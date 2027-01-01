@@ -34,10 +34,11 @@ fn canonical_claim_and_artifact_auth_statement_bind_exact_transition_bytes() {
 fn local_store_atomically_creates_advances_and_survives_restart() {
     // r[verify molten.world_heads.cas]
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
+    let root =
+        molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
     root.create_layout().expect("node state layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
-    let secrets = root.namespace(NamespaceKind::Secrets).expect("secrets namespace");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
+    let secrets = root.namespace(molten_node_host::node_state::NamespaceKind::Secrets).expect("secrets namespace");
     let mut signer = signing_adapter(&secrets);
     let mut store = LocalWorldHeadStore::open(&storage).expect("world-head store");
     let mut authority = TestAuthority::new(true);
@@ -59,7 +60,7 @@ fn local_store_atomically_creates_advances_and_survives_restart() {
         store.transition_receipt(&advanced.receipt.receipt_ref).expect("transition receipt read"),
         Some(advanced.receipt.bytes.clone())
     );
-    assert_eq!(authority.signer_roles, vec![WorldHeadSignerRole::Maintainer; 4]);
+    assert_eq!(authority.signer_roles, vec![molten_core::world_head::WorldHeadSignerRole::Maintainer; 4]);
 
     let replayed = execute_world_head_transition(&mut store, &mut authority, &advance).expect("replayed advance");
     assert_eq!(replayed.status, WorldHeadExecutionStatus::Denied);
@@ -73,9 +74,10 @@ fn local_store_atomically_creates_advances_and_survives_restart() {
 fn valid_signature_never_overrides_denied_authority_or_stale_state() {
     // r[verify molten.world_heads.authentication]
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
+    let root =
+        molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
     root.create_layout().expect("node state layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let secrets = root.secrets().expect("secrets namespace");
     let mut signer = signing_adapter(&secrets);
     let mut store = LocalWorldHeadStore::open(&storage).expect("world-head store");
@@ -101,19 +103,21 @@ fn valid_signature_never_overrides_denied_authority_or_stale_state() {
 fn threshold_tamper_revocation_and_wrong_purpose_fail_closed() {
     // r[verify molten.world_heads.verification]
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
+    let root =
+        molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
     root.create_layout().expect("node state layout");
     let secrets = root.secrets().expect("secrets namespace");
     let mut signer = signing_adapter(&secrets);
     let claim = canonical_world_head_claim(&create_claim()).expect("claim");
     let (_, carrier, _) =
-        sign_world_head_claim(&mut signer, &claim.claim, WorldHeadSignerRole::Maintainer).expect("signed claim");
+        sign_world_head_claim(&mut signer, &claim.claim, molten_core::world_head::WorldHeadSignerRole::Maintainer)
+            .expect("signed claim");
     let policy = authentication_policy(&carrier);
     let mut authority = TestAuthority::new(true);
     let passed = evaluate_world_head_authentication(&claim, &policy, std::slice::from_ref(&carrier), &mut authority)
         .expect("authentication");
     assert!(passed.observation.passed);
-    assert_eq!(passed.observation.signers[0].role, Some(WorldHeadSignerRole::Maintainer));
+    assert_eq!(passed.observation.signers[0].role, Some(molten_core::world_head::WorldHeadSignerRole::Maintainer));
     assert!(passed.observation.signers[0].authority_admitted);
 
     let mut tampered = carrier.clone();
@@ -126,7 +130,7 @@ fn threshold_tamper_revocation_and_wrong_purpose_fail_closed() {
     );
 
     let mut revoked_policy = policy.clone();
-    revoked_policy.trusted_keys[0].currentness = KeyCurrentness::Revoked;
+    revoked_policy.trusted_keys[0].currentness = artifact_auth_core::KeyCurrentness::Revoked;
     assert!(
         !evaluate_world_head_authentication(&claim, &revoked_policy, std::slice::from_ref(&carrier), &mut authority)
             .expect("revoked authentication")
@@ -149,7 +153,8 @@ fn uncertain_storage_outcome_enters_reconciliation_without_success_overclaim() {
     // r[verify molten.world_heads.rollback]
     // r[verify molten.world_commit.world_head_truthful_receipts_and_verified_signers]
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
+    let root =
+        molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
     root.create_layout().expect("node state layout");
     let secrets = root.secrets().expect("secrets namespace");
     let mut signer = signing_adapter(&secrets);
@@ -174,7 +179,8 @@ fn uncertain_storage_outcome_enters_reconciliation_without_success_overclaim() {
 fn applied_stale_and_uncertain_outcomes_emit_distinct_truthful_receipts() {
     // r[verify molten.world_commit.world_head_truthful_receipts_and_verified_signers]
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
+    let root =
+        molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
     root.create_layout().expect("node state layout");
     let secrets = root.secrets().expect("secrets namespace");
     let mut signer = signing_adapter(&secrets);
@@ -202,10 +208,10 @@ fn applied_stale_and_uncertain_outcomes_emit_distinct_truthful_receipts() {
         assert_eq!(offered.bytes == result.receipt.bytes, outcome == WorldHeadMutationOutcome::Applied);
         assert_eq!(store.reconciliation_receipt.is_some(), outcome == WorldHeadMutationOutcome::Uncertain);
         let is_stale = outcome == WorldHeadMutationOutcome::Stale;
-        assert_eq!(result.issues == vec![WorldHeadIssue::StaleExpectedHead], is_stale);
+        assert_eq!(result.issues == vec![molten_core::world_head::WorldHeadIssue::StaleExpectedHead], is_stale);
         receipts.push(result.receipt.receipt_ref);
     }
-    let distinct = receipts.iter().collect::<BTreeSet<_>>();
+    let distinct = receipts.iter().collect::<std::collections::BTreeSet<_>>();
     assert_eq!(distinct.len(), receipts.len(), "every outcome has its own canonical receipt identity");
 }
 
@@ -213,9 +219,10 @@ fn applied_stale_and_uncertain_outcomes_emit_distinct_truthful_receipts() {
 fn local_cas_conflict_returns_stale_receipt_and_persists_nothing() {
     // r[verify molten.world_commit.world_head_truthful_receipts_and_verified_signers]
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
+    let root =
+        molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
     root.create_layout().expect("node state layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let secrets = root.secrets().expect("secrets namespace");
     let mut signer = signing_adapter(&secrets);
     let mut store = LocalWorldHeadStore::open(&storage).expect("world-head store");
@@ -230,7 +237,7 @@ fn local_cas_conflict_returns_stale_receipt_and_persists_nothing() {
 
     assert_eq!(stale.status, WorldHeadExecutionStatus::Stale);
     assert_eq!(receipt_decision(&stale.receipt), "stale");
-    assert_eq!(stale.issues, vec![WorldHeadIssue::StaleExpectedHead]);
+    assert_eq!(stale.issues, vec![molten_core::world_head::WorldHeadIssue::StaleExpectedHead]);
     assert_eq!(store.read_head(&branch()).unwrap(), before);
     assert!(store.transition_receipt(&stale.receipt.receipt_ref).expect("transition receipt read").is_none());
 }
@@ -239,9 +246,10 @@ fn local_cas_conflict_returns_stale_receipt_and_persists_nothing() {
 fn signer_authority_withdrawn_before_commit_denies_inside_mutation_boundary() {
     // r[verify molten.world_commit.world_head_truthful_receipts_and_verified_signers]
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
+    let root =
+        molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
     root.create_layout().expect("node state layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let secrets = root.secrets().expect("secrets namespace");
     let mut signer = signing_adapter(&secrets);
     let mut store = LocalWorldHeadStore::open(&storage).expect("world-head store");

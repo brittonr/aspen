@@ -1,6 +1,4 @@
 use molten_core::world_replay::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 use super::super::*;
 use super::model::*;
@@ -63,9 +61,11 @@ pub fn run_world_replay(
     initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
     dependency_refs: &[String],
     ports: WorldReplayPorts<'_>,
-) -> Result<WorldReplayRunOutcome> {
+) -> molten_node_host::error::Result<WorldReplayRunOutcome> {
     if initial_commit.commit_ref != request.trace.initial_commit {
-        return Err(Failure::invalid_harness("world replay initial commit does not match the transition trace"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world replay initial commit does not match the transition trace",
+        ));
     }
     validate_initial_profile(&request.trace.profile, initial_commit)?;
     validate_dependency_refs(dependency_refs)?;
@@ -104,7 +104,7 @@ fn publish_input_records(
     request: &WorldReplayPlanRequest,
     plan: &WorldReplayPlan,
     receipts: &mut dyn WorldReplayReceiptPort,
-) -> Result<ReplayInputRecords> {
+) -> molten_node_host::error::Result<ReplayInputRecords> {
     let records = ReplayInputRecords {
         trace: canonical_world_transition_trace(&request.trace)?,
         capsule: canonical_world_replay_capsule(&request.capsule)?,
@@ -116,7 +116,10 @@ fn publish_input_records(
     Ok(records)
 }
 
-fn materialize_members(request: &WorldReplayPlanRequest, port: &mut dyn WorldReplayMaterializationPort) -> Result<()> {
+fn materialize_members(
+    request: &WorldReplayPlanRequest,
+    port: &mut dyn WorldReplayMaterializationPort,
+) -> molten_node_host::error::Result<()> {
     for member in &request.capsule.members {
         let observation = port.materialize(member)?;
         validate_materialization(member, &observation)?;
@@ -128,7 +131,7 @@ fn restore_profile(
     request: &WorldReplayPlanRequest,
     initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
     port: &mut dyn WorldReplayRestorePort,
-) -> Result<WorldReplayRestoreObservation> {
+) -> molten_node_host::error::Result<WorldReplayRestoreObservation> {
     let restore = match request.trace.profile.kind {
         WorldReplayProfileKind::Logical => port.restore_logical(&request.trace.profile, initial_commit)?,
         WorldReplayProfileKind::Opaque => port.restore_opaque_exact(&request.trace.profile, initial_commit)?,
@@ -144,7 +147,7 @@ fn execute_replay_steps(
     transitions: &mut dyn WorldReplayTransitionPort,
     capture: &mut dyn WorldReplayCapturePort,
     receipts: &mut dyn WorldReplayReceiptPort,
-) -> Result<ReplayExecution> {
+) -> molten_node_host::error::Result<ReplayExecution> {
     let mut execution = ReplayExecution {
         effect_attempts: 0,
         executions: Vec::with_capacity(request.trace.steps.len()),
@@ -169,10 +172,9 @@ fn execute_replay_steps(
             execution.divergence_record = Some(record);
             break;
         }
-        execution.matched_steps = execution
-            .matched_steps
-            .checked_add(comparison.matched_steps)
-            .ok_or_else(|| Failure::invalid_harness("world replay matched-step count overflowed"))?;
+        execution.matched_steps = execution.matched_steps.checked_add(comparison.matched_steps).ok_or_else(|| {
+            molten_node_host::error::Failure::invalid_harness("world replay matched-step count overflowed")
+        })?;
     }
     execution.effect_attempts = observations.effect_attempts();
     Ok(execution)
@@ -182,9 +184,11 @@ fn compare_captured_step(
     request: &WorldReplayPlanRequest,
     step: &WorldTransitionStep,
     capture: &WorldReplayCaptureObservation,
-) -> Result<WorldReplayComparison> {
+) -> molten_node_host::error::Result<WorldReplayComparison> {
     if capture.transition.position != step.position {
-        return Err(Failure::invalid_harness("world replay successor capture returned the wrong transition position"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world replay successor capture returned the wrong transition position",
+        ));
     }
     let trace = WorldTransitionTrace {
         schema: request.trace.schema.clone(),
@@ -197,7 +201,7 @@ fn compare_captured_step(
         .map_err(core_issues)
 }
 
-fn finish_run_outcome(input: FinishRunInput<'_>) -> Result<WorldReplayRunOutcome> {
+fn finish_run_outcome(input: FinishRunInput<'_>) -> molten_node_host::error::Result<WorldReplayRunOutcome> {
     let decision = if input.execution.divergence_record.is_some() {
         WorldReplayReceiptDecision::Diverged
     } else {
@@ -241,7 +245,7 @@ fn finish_run_outcome(input: FinishRunInput<'_>) -> Result<WorldReplayRunOutcome
     })
 }
 
-fn denied_run_outcome(input: DeniedRunInput<'_>) -> Result<WorldReplayRunOutcome> {
+fn denied_run_outcome(input: DeniedRunInput<'_>) -> molten_node_host::error::Result<WorldReplayRunOutcome> {
     let receipt_input = replay_receipt_input(ReplayReceiptFields {
         request: input.request,
         boundary: boundary_summary(input.request, 0)?,
@@ -287,14 +291,4 @@ fn replay_receipt_input(fields: ReplayReceiptFields<'_>) -> WorldReplayReceipt {
         boundary: fields.boundary,
         non_claims: world_replay_non_claims(),
     }
-}
-
-/// The boundary facts the receipt states for the admitted observation boundary.
-// r[impl molten.world_replay_boundary.claims]
-fn boundary_summary(request: &WorldReplayPlanRequest, effect_attempts: u32) -> Result<ReplayBoundarySummary> {
-    let admission = admit_replay_observations(&request.boundary, &request.trace).map_err(|blockers| {
-        Failure::invalid_harness(format!("world replay observation boundary is blocked: {blockers:?}"))
-    })?;
-    summarize_replay_boundary(&admission, &request.boundary, &request.trace.profile, effect_attempts)
-        .map_err(|blocker| Failure::invalid_harness(format!("world replay boundary summary failed: {blocker:?}")))
 }

@@ -5,8 +5,6 @@
 //! deterministically skipped (`subtrees_not_traversed > 0`, `reused_subtrees`) without re-hashing
 //! or re-traversing unchanged partitions.
 
-use std::collections::BTreeSet;
-
 use molten_core::prolly_map::*;
 use serde::Deserialize;
 use serde::Serialize;
@@ -65,9 +63,9 @@ pub fn plan_prolly_early_cutoff(
         return Err(ProllyServiceError::Receipt("prolly early cutoff requires a complete structural diff".to_string()));
     }
 
-    let prior_refs: BTreeSet<&str> = prior.blocks.iter().map(|b| b.node_ref.as_str()).collect();
-    let mut reused_set = BTreeSet::new();
-    let mut delta_set = BTreeSet::new();
+    let prior_refs: std::collections::BTreeSet<&str> = prior.blocks.iter().map(|b| b.node_ref.as_str()).collect();
+    let mut reused_set = std::collections::BTreeSet::new();
+    let mut delta_set = std::collections::BTreeSet::new();
     for block in &next.blocks {
         let node_ref = block.node_ref.as_str();
         if prior_refs.contains(node_ref) {
@@ -133,7 +131,7 @@ pub fn verify_prolly_early_cutoff_receipt(receipt: &ProllyEarlyCutoffReceipt) ->
     {
         return Err(ProllyServiceError::Receipt("node_ref list lengths disagree with block counters".to_string()));
     }
-    let reused: BTreeSet<&str> = receipt.reused_node_refs.iter().map(String::as_str).collect();
+    let reused: std::collections::BTreeSet<&str> = receipt.reused_node_refs.iter().map(String::as_str).collect();
     if receipt.delta_node_refs.iter().any(|node| reused.contains(node.as_str())) {
         return Err(ProllyServiceError::Receipt("reused_node_refs and delta_node_refs must be disjoint".to_string()));
     }

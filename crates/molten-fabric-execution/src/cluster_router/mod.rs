@@ -14,11 +14,11 @@ mod failover;
 mod fault;
 #[path = "../dispatch/mesh/mod.rs"]
 mod mesh;
-#[path = "../dispatch/migration.rs"]
+#[path = "../dispatch/portable/migration.rs"]
 mod migration;
 #[path = "../dispatch/types.rs"]
 mod types;
-#[path = "../dispatch/wire.rs"]
+#[path = "../dispatch/portable/wire.rs"]
 mod wire;
 
 #[cfg(test)]

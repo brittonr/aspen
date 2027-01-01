@@ -166,32 +166,7 @@ impl PortableActorSnapshotV1 {
                 actual: self.module_blake3.clone(),
             });
         }
-        let capped_pages = max_memory_pages.min(super::MAX_PORTABLE_MEMORY_PAGES);
-        if self.linear_memory_pages == 0 || self.linear_memory_pages > capped_pages {
-            return Err(super::WasmtimeHostError::MemoryPagesExceeded {
-                observed: self.linear_memory_pages,
-                limit: capped_pages,
-            });
-        }
-        let expected_len = usize::try_from(self.linear_memory_pages)
-            .ok()
-            .and_then(|pages| pages.checked_mul(super::WASM_PAGE_SIZE_BYTES))
-            .ok_or_else(|| super::WasmtimeHostError::InvalidSnapshot("linear memory length overflow".into()))?;
-        if self.linear_memory.len() != expected_len {
-            return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
-                "linear memory length {} != expected {} ({} pages)",
-                self.linear_memory.len(),
-                expected_len,
-                self.linear_memory_pages
-            )));
-        }
-        let computed_mem_ref = molten_preserves_shell::content_ref_from_bytes(&self.linear_memory);
-        if computed_mem_ref != self.linear_memory_blake3 {
-            return Err(super::WasmtimeHostError::LinearMemoryDigestMismatch {
-                expected: self.linear_memory_blake3.clone(),
-                actual: computed_mem_ref,
-            });
-        }
+        self.verify_linear_memory(max_memory_pages)?;
         if self.globals_canonical.len() > super::MAX_PORTABLE_GLOBALS {
             return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
                 "globals_canonical length {} exceeds limit {}",
@@ -218,6 +193,36 @@ impl PortableActorSnapshotV1 {
             return Err(super::WasmtimeHostError::SnapshotDigestMismatch {
                 expected: self.snapshot_digest.clone(),
                 actual: computed_digest,
+            });
+        }
+        Ok(())
+    }
+
+    fn verify_linear_memory(&self, max_memory_pages: u32) -> Result<(), super::WasmtimeHostError> {
+        let capped_pages = max_memory_pages.min(super::MAX_PORTABLE_MEMORY_PAGES);
+        if self.linear_memory_pages == 0 || self.linear_memory_pages > capped_pages {
+            return Err(super::WasmtimeHostError::MemoryPagesExceeded {
+                observed: self.linear_memory_pages,
+                limit: capped_pages,
+            });
+        }
+        let expected_len = usize::try_from(self.linear_memory_pages)
+            .ok()
+            .and_then(|pages| pages.checked_mul(super::WASM_PAGE_SIZE_BYTES))
+            .ok_or_else(|| super::WasmtimeHostError::InvalidSnapshot("linear memory length overflow".into()))?;
+        if self.linear_memory.len() != expected_len {
+            return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
+                "linear memory length {} != expected {} ({} pages)",
+                self.linear_memory.len(),
+                expected_len,
+                self.linear_memory_pages
+            )));
+        }
+        let computed_mem_ref = molten_preserves_shell::content_ref_from_bytes(&self.linear_memory);
+        if computed_mem_ref != self.linear_memory_blake3 {
+            return Err(super::WasmtimeHostError::LinearMemoryDigestMismatch {
+                expected: self.linear_memory_blake3.clone(),
+                actual: computed_mem_ref,
             });
         }
         Ok(())

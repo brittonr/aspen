@@ -1,6 +1,4 @@
 use molten_core::world_operator::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 use super::*;
 
@@ -19,7 +17,9 @@ pub struct WorldOperatorRun {
 }
 
 // r[impl molten.world_operator.plan]
-pub fn plan_world_operator_request(request: &WorldWorkflowRequest) -> Result<WorldOperatorRun> {
+pub fn plan_world_operator_request(
+    request: &WorldWorkflowRequest,
+) -> molten_node_host::error::Result<WorldOperatorRun> {
     let plan = core_plan(request)?;
     build_run(request, plan, Vec::new(), None)
 }
@@ -28,7 +28,7 @@ pub fn plan_world_operator_request(request: &WorldWorkflowRequest) -> Result<Wor
 pub fn preview_world_operator_with_handlers(
     request: &WorldWorkflowRequest,
     handlers: &mut [&mut dyn WorldOperationHandler],
-) -> Result<WorldOperatorRun> {
+) -> molten_node_host::error::Result<WorldOperatorRun> {
     validate_handler_registry(handlers)?;
     let plan = core_plan(request)?;
     let mut links = Vec::with_capacity(plan.operations.len());
@@ -57,7 +57,7 @@ pub fn apply_world_operator_with_handlers(
     submitted_plan_ref: &str,
     handlers: &mut [&mut dyn WorldOperationHandler],
     current_facts: &mut dyn WorldOperationCurrentFactsPort,
-) -> Result<WorldOperatorRun> {
+) -> molten_node_host::error::Result<WorldOperatorRun> {
     validate_handler_registry(handlers)?;
     let plan = core_plan(request)?;
     if submitted_plan_ref != plan.plan_ref {
@@ -70,7 +70,7 @@ pub fn apply_world_operator_with_handlers(
 pub fn publish_world_operator_run(
     run: &WorldOperatorRun,
     port: &mut dyn WorldWorkflowRecordPort,
-) -> Result<Vec<String>> {
+) -> molten_node_host::error::Result<Vec<String>> {
     let records = [
         &run.request_record,
         &run.plan_record,
@@ -85,7 +85,7 @@ fn execute_plan(
     plan: WorldWorkflowPlan,
     handlers: &mut [&mut dyn WorldOperationHandler],
     current_facts: &mut dyn WorldOperationCurrentFactsPort,
-) -> Result<WorldOperatorRun> {
+) -> molten_node_host::error::Result<WorldOperatorRun> {
     let mut links = Vec::with_capacity(plan.operations.len().saturating_mul(MAX_LINKS_PER_EXECUTED_OPERATION));
     let mut shell_blocker = None;
     for operation in &plan.operations {
@@ -127,7 +127,7 @@ fn current_admission(
     plan: &WorldWorkflowPlan,
     operation: &WorldOperationPlanNode,
     current_facts: &mut dyn WorldOperationCurrentFactsPort,
-) -> Result<std::result::Result<WorldOperationApplyAdmission, WorldWorkflowBlocker>> {
+) -> molten_node_host::error::Result<std::result::Result<WorldOperationApplyAdmission, WorldWorkflowBlocker>> {
     let facts = current_facts.observe_current(plan, operation)?;
     match admit_world_operation_apply(plan, &facts) {
         Ok(admission) => Ok(Ok(admission)),
@@ -139,9 +139,10 @@ fn current_admission(
     }
 }
 
-fn core_plan(request: &WorldWorkflowRequest) -> Result<WorldWorkflowPlan> {
-    plan_world_workflow(request)
-        .map_err(|issues| Failure::invalid_harness(format!("world workflow planning denied: {issues:?}")))
+fn core_plan(request: &WorldWorkflowRequest) -> molten_node_host::error::Result<WorldWorkflowPlan> {
+    plan_world_workflow(request).map_err(|issues| {
+        molten_node_host::error::Failure::invalid_harness(format!("world workflow planning denied: {issues:?}"))
+    })
 }
 
 fn build_run(
@@ -149,13 +150,16 @@ fn build_run(
     plan: WorldWorkflowPlan,
     links: Vec<WorldReceiptLink>,
     shell_blocker: Option<WorldWorkflowBlocker>,
-) -> Result<WorldOperatorRun> {
-    let receipt = build_world_workflow_receipt(&plan, links, shell_blocker)
-        .map_err(|issues| Failure::invalid_harness(format!("world workflow receipt denied: {issues:?}")))?;
-    let summary = summarize_world_workflow(&plan, &receipt)
-        .map_err(|issue| Failure::invalid_harness(format!("world workflow summary denied: {issue:?}")))?;
-    let rendered_summary = render_world_workflow_summary(&summary)
-        .map_err(|issue| Failure::invalid_harness(format!("world workflow rendering denied: {issue:?}")))?;
+) -> molten_node_host::error::Result<WorldOperatorRun> {
+    let receipt = build_world_workflow_receipt(&plan, links, shell_blocker).map_err(|issues| {
+        molten_node_host::error::Failure::invalid_harness(format!("world workflow receipt denied: {issues:?}"))
+    })?;
+    let summary = summarize_world_workflow(&plan, &receipt).map_err(|issue| {
+        molten_node_host::error::Failure::invalid_harness(format!("world workflow summary denied: {issue:?}"))
+    })?;
+    let rendered_summary = render_world_workflow_summary(&summary).map_err(|issue| {
+        molten_node_host::error::Failure::invalid_harness(format!("world workflow rendering denied: {issue:?}"))
+    })?;
     let request_record = canonical_world_workflow_request(request, &plan)?;
     let plan_record = canonical_world_workflow_plan(&plan)?;
     let receipt_record = canonical_world_workflow_receipt(&receipt)?;
@@ -172,15 +176,17 @@ fn build_run(
     })
 }
 
-fn validate_handler_registry(handlers: &[&mut dyn WorldOperationHandler]) -> Result<()> {
+fn validate_handler_registry(handlers: &[&mut dyn WorldOperationHandler]) -> molten_node_host::error::Result<()> {
     let mut kinds = std::collections::BTreeSet::new();
     for handler in handlers {
         let kind = handler.kind();
         if handler.owner() != kind.owner() {
-            return Err(Failure::invalid_harness("world workflow handler registry crosses a component owner boundary"));
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "world workflow handler registry crosses a component owner boundary",
+            ));
         }
         if !kinds.insert(kind) {
-            return Err(Failure::invalid_harness(
+            return Err(molten_node_host::error::Failure::invalid_harness(
                 "world workflow handler registry contains a duplicate operation kind",
             ));
         }

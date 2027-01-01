@@ -31,7 +31,9 @@ pub fn reconcile_and_resume<T: crate::provider::Transport, P: crate::provider::P
         | molten_core::world_witness::ReconciliationDecision::Superseded => {
             super::reservation(store, provider, &request)?
         }
-        _ => None,
+        molten_core::world_witness::ReconciliationDecision::Conflict
+        | molten_core::world_witness::ReconciliationDecision::Denied(_)
+        | molten_core::world_witness::ReconciliationDecision::ManualReview => None,
     };
     let Some(reservation) = reservation else {
         return Ok(ReconciledOutcome {
@@ -65,7 +67,11 @@ pub fn reconcile_and_resume<T: crate::provider::Transport, P: crate::provider::P
                 crate::Outcome::Superseded
             })
         }
-        _ => None,
+        molten_core::world_witness::ReconciliationDecision::Retryable
+        | molten_core::world_witness::ReconciliationDecision::AlreadyComplete
+        | molten_core::world_witness::ReconciliationDecision::Conflict
+        | molten_core::world_witness::ReconciliationDecision::Denied(_)
+        | molten_core::world_witness::ReconciliationDecision::ManualReview => None,
     };
     Ok(ReconciledOutcome { decision, outcome })
 }

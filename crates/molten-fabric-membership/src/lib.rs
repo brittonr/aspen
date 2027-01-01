@@ -4,10 +4,6 @@
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::module_file_count,
-    reason = "membership separates core projection, ports, shells, mechanisms, and tests into owned modules"
-)]
 
 mod adapters;
 mod canonical;

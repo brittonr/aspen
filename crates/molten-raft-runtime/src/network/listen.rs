@@ -84,44 +84,14 @@ impl super::IrohRaftTransport {
 
         let counters = std::sync::Arc::new(super::TransportCounters::default());
         let pool = std::sync::Arc::new(super::PeerConnectionPool::new(pool_limits, std::sync::Arc::clone(&counters))?);
-        let mut allowed_sender_entries: Vec<(iroh_base::PublicKey, String)> = Vec::with_capacity(peer_endpoints.len());
-        let mut peer_entries: Vec<(String, super::endpoint::PeerHandle)> = Vec::with_capacity(peer_endpoints.len());
-        let mut tasks: Vec<tokio::task::JoinHandle<()>> =
-            Vec::with_capacity(peer_endpoints.len().saturating_mul(2).saturating_add(1));
-
-        for (peer_id, peer_addr) in peer_endpoints {
-            allowed_sender_entries.push((peer_addr.id, peer_id.clone()));
-
-            let (control_tx, control_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(super::CONTROL_CHANNEL_CAPACITY);
-            let snapshot_slot = std::sync::Arc::new(super::io::LatestSnapshotSlot::default());
-
-            tasks.push(super::io::spawn_control_sender(super::io::ControlSenderConfig {
-                endpoint: endpoint.clone(),
-                pool: std::sync::Arc::clone(&pool),
-                peer_addr: peer_addr.clone(),
-                rx: control_rx,
-                isolated: std::sync::Arc::clone(&isolated),
-                shutdown: std::sync::Arc::clone(&shutdown),
-            }));
-            tasks.push(super::io::spawn_snapshot_sender(super::io::SnapshotSenderConfig {
-                endpoint: endpoint.clone(),
-                pool: std::sync::Arc::clone(&pool),
-                peer_addr: peer_addr.clone(),
-                slot: std::sync::Arc::clone(&snapshot_slot),
-                counters: std::sync::Arc::clone(&counters),
-                isolated: std::sync::Arc::clone(&isolated),
-                shutdown: std::sync::Arc::clone(&shutdown),
-            }));
-
-            peer_entries.push((peer_id, super::endpoint::PeerHandle {
-                endpoint_addr: peer_addr,
-                control_tx,
-                snapshot_slot,
-            }));
-        }
-        let allowed_senders: std::collections::BTreeMap<iroh_base::PublicKey, String> =
-            allowed_sender_entries.into_iter().collect();
-        let peers: std::collections::BTreeMap<String, super::endpoint::PeerHandle> = peer_entries.into_iter().collect();
+        let (allowed_senders, peers, mut tasks) = spawn_peer_senders(PeerSenderSpawnSpec {
+            endpoint: &endpoint,
+            pool: &pool,
+            peer_endpoints,
+            counters: &counters,
+            isolated: &isolated,
+            shutdown: &shutdown,
+        });
 
         let (ingress_tx, ingress_rx) =
             tokio::sync::mpsc::channel::<crate::protocol::RuntimeFrame>(super::INGRESS_CHANNEL_CAPACITY);
@@ -152,4 +122,66 @@ impl super::IrohRaftTransport {
             ingress_rx,
         ))
     }
+}
+
+type PeerSenderSetup = (
+    std::collections::BTreeMap<iroh_base::PublicKey, String>,
+    std::collections::BTreeMap<String, super::endpoint::PeerHandle>,
+    Vec<tokio::task::JoinHandle<()>>,
+);
+
+struct PeerSenderSpawnSpec<'a> {
+    endpoint: &'a super::driver::QuicEndpoint,
+    pool: &'a std::sync::Arc<super::PeerConnectionPool>,
+    peer_endpoints: std::collections::BTreeMap<String, super::driver::PeerEndpointAddr>,
+    counters: &'a std::sync::Arc<super::TransportCounters>,
+    isolated: &'a std::sync::Arc<std::sync::atomic::AtomicBool>,
+    shutdown: &'a std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+fn spawn_peer_senders(spec: PeerSenderSpawnSpec<'_>) -> PeerSenderSetup {
+    let PeerSenderSpawnSpec {
+        endpoint,
+        pool,
+        peer_endpoints,
+        counters,
+        isolated,
+        shutdown,
+    } = spec;
+    let mut allowed_sender_entries: Vec<(iroh_base::PublicKey, String)> = Vec::with_capacity(peer_endpoints.len());
+    let mut peer_entries: Vec<(String, super::endpoint::PeerHandle)> = Vec::with_capacity(peer_endpoints.len());
+    let mut tasks: Vec<tokio::task::JoinHandle<()>> =
+        Vec::with_capacity(peer_endpoints.len().saturating_mul(2).saturating_add(1));
+
+    for (peer_id, peer_addr) in peer_endpoints {
+        allowed_sender_entries.push((peer_addr.id, peer_id.clone()));
+
+        let (control_tx, control_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(super::CONTROL_CHANNEL_CAPACITY);
+        let snapshot_slot = std::sync::Arc::new(super::io::LatestSnapshotSlot::default());
+
+        tasks.push(super::io::spawn_control_sender(super::io::ControlSenderConfig {
+            endpoint: endpoint.clone(),
+            pool: std::sync::Arc::clone(pool),
+            peer_addr: peer_addr.clone(),
+            rx: control_rx,
+            isolated: std::sync::Arc::clone(isolated),
+            shutdown: std::sync::Arc::clone(shutdown),
+        }));
+        tasks.push(super::io::spawn_snapshot_sender(super::io::SnapshotSenderConfig {
+            endpoint: endpoint.clone(),
+            pool: std::sync::Arc::clone(pool),
+            peer_addr: peer_addr.clone(),
+            slot: std::sync::Arc::clone(&snapshot_slot),
+            counters: std::sync::Arc::clone(counters),
+            isolated: std::sync::Arc::clone(isolated),
+            shutdown: std::sync::Arc::clone(shutdown),
+        }));
+
+        peer_entries.push((peer_id, super::endpoint::PeerHandle {
+            endpoint_addr: peer_addr,
+            control_tx,
+            snapshot_slot,
+        }));
+    }
+    (allowed_sender_entries.into_iter().collect(), peer_entries.into_iter().collect(), tasks)
 }

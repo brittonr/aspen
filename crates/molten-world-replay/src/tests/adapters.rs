@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use molten_core::world_replay::*;
 
 use super::super::*;
@@ -20,7 +18,7 @@ fn export_uses_exact_declared_members_without_transport_identity_claims() {
         .observations
         .iter()
         .map(|item| (item.object_ref.clone(), item.locator_hint.clone()))
-        .collect::<BTreeMap<_, _>>();
+        .collect::<std::collections::BTreeMap<_, _>>();
     let fetched = fetch_world_replay_capsule(&fixture.request, &locators, &mut exchange).expect("capsule fetch");
     assert_eq!(fetched.len(), fixture.request.capsule.members.len());
 }

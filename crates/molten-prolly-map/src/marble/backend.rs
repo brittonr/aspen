@@ -10,10 +10,6 @@
 use molten_core::marble_store::*;
 use molten_core::prolly_map::*;
 
-use super::super::store::decode_head;
-use super::super::store::encode_head;
-use super::super::store::expected_matches;
-use super::super::store::validate_map_id;
 use super::super::*;
 
 const TARGET_FILE_BYTES: usize = 64 * 1_024 * 1_024;
@@ -204,8 +200,8 @@ impl MarbleBackend {
 
     pub(super) fn read_root(&self, map_id: &str) -> ProllyPortResult<Option<PublishedProllyRoot>> {
         self.ensure_serving()?;
-        validate_map_id(map_id)?;
-        self.catalog.heads.get(map_id).map(|head| decode_head(head)).transpose()
+        super::super::store::validate_map_id(map_id)?;
+        self.catalog.heads.get(map_id).map(|head| super::super::store::decode_head(head)).transpose()
     }
 
     pub(super) fn compare_and_advance(
@@ -218,11 +214,11 @@ impl MarbleBackend {
         if observed.as_ref() == Some(next) {
             return Ok(ProllyPublicationObservation::AlreadyApplied);
         }
-        if !expected_matches(expected, observed.as_ref()) {
+        if !super::super::store::expected_matches(expected, observed.as_ref()) {
             return Ok(ProllyPublicationObservation::Stale);
         }
         let mut catalog = self.catalog.clone();
-        catalog.heads.insert(map_id, encode_head(next)?);
+        catalog.heads.insert(map_id, super::super::store::encode_head(next)?);
         catalog.retention_generation = catalog.retention_generation.saturating_add(1);
         self.write_catalog(catalog, ProllyPortPhase::Publication)?;
         Ok(ProllyPublicationObservation::Applied)

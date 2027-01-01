@@ -1,14 +1,6 @@
 //! Pure Continuity & Workspace `WorldCommit` restore planning with closure and current
 //! authority/schema admission verification.
 
-use molten_core::world_commit::ClosureRequest;
-use molten_core::world_commit::RestorePlan;
-use molten_core::world_commit::plan_restore;
-use molten_core::world_commit::validate_closure;
-use preserves::IOValue;
-
-use super::authority::VerifiedRestoreAuthorityWitness;
-use super::authority::VerifiedRestoreSchemaWitness;
 use super::capture::*;
 
 pub const CONTINUITY_RESTORE_PLAN_SCHEMA: &str = "molten.world-commit.continuity-restore-plan.v1";
@@ -21,10 +13,10 @@ pub const CONTINUITY_RESTORE_PLAN_SCHEMA: &str = "molten.world-commit.continuity
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContinuityRestoreRequest<'a> {
     pub commit: &'a CanonicalContinuityCommit,
-    pub closure_request: &'a ClosureRequest,
+    pub closure_request: &'a molten_core::world_commit::ClosureRequest,
     pub mantle_blobs: &'a [MantleCasBlobObservation],
-    pub authority_witness: Option<&'a VerifiedRestoreAuthorityWitness>,
-    pub schema_witness: Option<&'a VerifiedRestoreSchemaWitness>,
+    pub authority_witness: Option<&'a super::authority::VerifiedRestoreAuthorityWitness>,
+    pub schema_witness: Option<&'a super::authority::VerifiedRestoreSchemaWitness>,
     pub now_tick: u64,
 }
 
@@ -32,10 +24,10 @@ pub struct ContinuityRestoreRequest<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CanonicalContinuityRestorePlan {
     pub commit_ref: String,
-    pub world_commit_plan: RestorePlan,
+    pub world_commit_plan: molten_core::world_commit::RestorePlan,
     pub verified_mantle_blobs: Vec<String>,
     pub plan_ref: String,
-    pub plan_value: IOValue,
+    pub plan_value: preserves::IOValue,
 }
 
 /// Computes a pure Continuity snapshot restore plan without executing side effects.
@@ -55,14 +47,16 @@ pub fn plan_continuity_snapshot_restore(
         )));
     }
 
-    let closure = validate_closure(request.closure_request);
+    let closure = molten_core::world_commit::validate_closure(request.closure_request);
     let world_commit_plan =
-        plan_restore(&request.commit.commit_ref, &request.commit.core, &closure).map_err(|issue| {
-            Box::new(build_snapshot_denial(
-                ContinuitySnapshotDenialKind::IncompleteRestoreClosure,
-                &format!("world-commit restore plan denied: {issue:?}"),
-            ))
-        })?;
+        molten_core::world_commit::plan_restore(&request.commit.commit_ref, &request.commit.core, &closure).map_err(
+            |issue| {
+                Box::new(build_snapshot_denial(
+                    ContinuitySnapshotDenialKind::IncompleteRestoreClosure,
+                    &format!("world-commit restore plan denied: {issue:?}"),
+                ))
+            },
+        )?;
 
     let steps = world_commit_plan.steps.iter().map(|s| molten_preserves_shell::string(s.kind.as_str())).collect();
     let blobs = verified_mantle_blobs.iter().map(molten_preserves_shell::string).collect();
@@ -96,7 +90,13 @@ pub fn plan_continuity_snapshot_restore(
 
 fn verify_restore_witnesses<'a>(
     request: &ContinuityRestoreRequest<'a>,
-) -> Result<(&'a VerifiedRestoreAuthorityWitness, &'a VerifiedRestoreSchemaWitness), Box<ContinuitySnapshotDenial>> {
+) -> Result<
+    (
+        &'a super::authority::VerifiedRestoreAuthorityWitness,
+        &'a super::authority::VerifiedRestoreSchemaWitness,
+    ),
+    Box<ContinuitySnapshotDenial>,
+> {
     let Some(authority_witness) = request.authority_witness else {
         return Err(Box::new(build_snapshot_denial(
             ContinuitySnapshotDenialKind::AuthorityOrSchemaDenied,

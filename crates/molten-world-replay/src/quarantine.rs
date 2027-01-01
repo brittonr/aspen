@@ -1,10 +1,6 @@
 //! World-replay quarantine capsule assessment linking `ClusterActorRouter`
 //! `QuarantineReplayCapsule` emissions directly into `molten-world-replay`.
 
-use std::fmt;
-
-use preserves::IOValue;
-
 /// Canonical schema identifier for `ClusterActorRouter` quarantine replay capsules.
 pub const QUARANTINE_CAPSULE_SCHEMA_V1: &str = "aspen.actor-quarantine-replay-capsule.v1";
 /// Canonical Preserves record label for `ClusterActorRouter` quarantine replay capsules.
@@ -54,8 +50,8 @@ pub enum QuarantineReplayError {
     EmptyField(&'static str),
 }
 
-impl fmt::Display for QuarantineReplayError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for QuarantineReplayError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::MalformedCapsule(msg) => write!(f, "malformed quarantine replay capsule: {msg}"),
             Self::UnsupportedSchema(schema) => write!(f, "unsupported quarantine capsule schema '{schema}'"),
@@ -100,7 +96,7 @@ pub struct QuarantineReplayAssessment {
 /// Validates and assesses a canonical `actor-quarantine-replay-capsule-v1` record emitted by
 /// `ClusterActorRouter` against a world-replay expected turn baseline.
 pub fn assess_quarantine_replay_capsule(
-    capsule_value: &IOValue,
+    capsule_value: &preserves::IOValue,
     expected: &WorldReplayExpectedTurn,
 ) -> Result<QuarantineReplayAssessment, QuarantineReplayError> {
     validate_expected(expected)?;
@@ -223,14 +219,20 @@ fn validate_expected(expected: &WorldReplayExpectedTurn) -> Result<(), Quarantin
     Ok(())
 }
 
-fn read_string(value: &preserves::Value<IOValue>, field: &'static str) -> Result<String, QuarantineReplayError> {
+fn read_string(
+    value: &preserves::Value<preserves::IOValue>,
+    field: &'static str,
+) -> Result<String, QuarantineReplayError> {
     value
         .as_string()
         .map(|s| s.as_ref().to_string())
         .ok_or_else(|| QuarantineReplayError::MalformedCapsule(format!("expected string for {field}")))
 }
 
-fn read_non_empty(value: &preserves::Value<IOValue>, field: &'static str) -> Result<String, QuarantineReplayError> {
+fn read_non_empty(
+    value: &preserves::Value<preserves::IOValue>,
+    field: &'static str,
+) -> Result<String, QuarantineReplayError> {
     let text = read_string(value, field)?;
     if text.is_empty() {
         return Err(QuarantineReplayError::EmptyField(field));
@@ -238,14 +240,17 @@ fn read_non_empty(value: &preserves::Value<IOValue>, field: &'static str) -> Res
     Ok(text)
 }
 
-fn read_u64(value: &preserves::Value<IOValue>, field: &'static str) -> Result<u64, QuarantineReplayError> {
+fn read_u64(value: &preserves::Value<preserves::IOValue>, field: &'static str) -> Result<u64, QuarantineReplayError> {
     value
         .as_u64()
         .and_then(Result::ok)
         .ok_or_else(|| QuarantineReplayError::MalformedCapsule(format!("expected u64 for {field}")))
 }
 
-fn read_ref(value: &preserves::Value<IOValue>, field: &'static str) -> Result<String, QuarantineReplayError> {
+fn read_ref(
+    value: &preserves::Value<preserves::IOValue>,
+    field: &'static str,
+) -> Result<String, QuarantineReplayError> {
     let text = read_string(value, field)?;
     if molten_preserves_shell::validate_content_ref(&text).is_err() {
         return Err(QuarantineReplayError::InvalidRef { field, value: text });

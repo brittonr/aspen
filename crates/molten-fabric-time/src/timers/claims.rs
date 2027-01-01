@@ -33,7 +33,6 @@ impl super::DurableScheduleRegistry {
             return Err(super::DurableScheduleError::InvalidSchedule("holder_node must not be empty".into()));
         }
         self.check_tick_monotonic(now_tick)?;
-
         if self.completed_slots.contains_key(&(schedule_id.to_owned(), slot_epoch)) {
             return Err(super::DurableScheduleError::SlotAlreadyCompleted {
                 schedule_id: schedule_id.to_owned(),
@@ -47,63 +46,11 @@ impl super::DurableScheduleRegistry {
                 now_tick,
             });
         }
-
         let schedule = self
             .schedules
             .get(schedule_id)
             .ok_or_else(|| super::DurableScheduleError::ScheduleNotFound(schedule_id.to_owned()))?;
-        if !schedule.enabled {
-            return Err(super::DurableScheduleError::ScheduleDisabled(schedule_id.to_owned()));
-        }
-        if schedule.cadence.latest_slot_at_or_before(slot_epoch) != Some(slot_epoch) {
-            return Err(super::DurableScheduleError::InvalidSchedule(format!(
-                "slot {slot_epoch} does not align with cadence for schedule `{schedule_id}`"
-            )));
-        }
-        let is_takeover_slot = schedule.pending_takeover_slot == Some(slot_epoch)
-            || schedule
-                .active_claim
-                .as_ref()
-                .is_some_and(|existing| existing.slot_epoch == slot_epoch && existing.lease_until_tick <= now_tick);
-        if !is_takeover_slot && slot_epoch < schedule.next_due_tick {
-            return Err(super::DurableScheduleError::SlotNotDue {
-                schedule_id: schedule_id.to_owned(),
-                slot_epoch,
-                now_tick,
-            });
-        }
-
-        let lease_until_tick = now_tick
-            .checked_add(schedule.lease_ttl_ticks)
-            .ok_or_else(|| super::DurableScheduleError::InvalidSchedule("lease_until_tick overflow".into()))?;
-
-        let presented_fence = (fence_term, fence_index);
-        let current_fence = (schedule.fence_term, schedule.fence_index);
-        if presented_fence <= current_fence {
-            return Err(super::DurableScheduleError::StaleFenceToken {
-                schedule_id: schedule_id.to_owned(),
-                required: current_fence,
-                presented: presented_fence,
-            });
-        }
-
-        let mut next_attempt = 1u64;
-        if let Some(existing) = schedule.active_claim.as_ref() {
-            if existing.lease_until_tick > now_tick {
-                return Err(super::DurableScheduleError::AlreadyClaimed {
-                    schedule_id: schedule_id.to_owned(),
-                    slot_epoch: existing.slot_epoch,
-                    holder_node: existing.holder_node.clone(),
-                    lease_until_tick: existing.lease_until_tick,
-                });
-            }
-            if existing.slot_epoch == slot_epoch {
-                next_attempt = existing.attempt.saturating_add(1);
-            }
-        } else if schedule.pending_takeover_slot == Some(slot_epoch) {
-            next_attempt = 2;
-        }
-
+        let (lease_until_tick, next_attempt) = validate_slot_claim(schedule, request)?;
         self.logical_tick = now_tick;
         let claim = super::ScheduleTriggerClaim {
             schedule_id: schedule_id.to_owned(),
@@ -211,6 +158,69 @@ impl super::DurableScheduleRegistry {
         self.completed_slots.insert(key, receipt.clone());
         Ok(receipt)
     }
+}
+
+fn validate_slot_claim(
+    schedule: &super::DurableScheduleV1,
+    request: SlotLeaseRequest<'_>,
+) -> Result<(u64, u64), super::DurableScheduleError> {
+    let SlotLeaseRequest {
+        schedule_id,
+        slot_epoch,
+        fence_term,
+        fence_index,
+        now_tick,
+        ..
+    } = request;
+    if !schedule.enabled {
+        return Err(super::DurableScheduleError::ScheduleDisabled(schedule_id.to_owned()));
+    }
+    if schedule.cadence.latest_slot_at_or_before(slot_epoch) != Some(slot_epoch) {
+        return Err(super::DurableScheduleError::InvalidSchedule(format!(
+            "slot {slot_epoch} does not align with cadence for schedule `{schedule_id}`"
+        )));
+    }
+    let is_takeover_slot = schedule.pending_takeover_slot == Some(slot_epoch)
+        || schedule
+            .active_claim
+            .as_ref()
+            .is_some_and(|existing| existing.slot_epoch == slot_epoch && existing.lease_until_tick <= now_tick);
+    if !is_takeover_slot && slot_epoch < schedule.next_due_tick {
+        return Err(super::DurableScheduleError::SlotNotDue {
+            schedule_id: schedule_id.to_owned(),
+            slot_epoch,
+            now_tick,
+        });
+    }
+    let lease_until_tick = now_tick
+        .checked_add(schedule.lease_ttl_ticks)
+        .ok_or_else(|| super::DurableScheduleError::InvalidSchedule("lease_until_tick overflow".into()))?;
+    let presented_fence = (fence_term, fence_index);
+    let current_fence = (schedule.fence_term, schedule.fence_index);
+    if presented_fence <= current_fence {
+        return Err(super::DurableScheduleError::StaleFenceToken {
+            schedule_id: schedule_id.to_owned(),
+            required: current_fence,
+            presented: presented_fence,
+        });
+    }
+    let mut next_attempt = 1u64;
+    if let Some(existing) = schedule.active_claim.as_ref() {
+        if existing.lease_until_tick > now_tick {
+            return Err(super::DurableScheduleError::AlreadyClaimed {
+                schedule_id: schedule_id.to_owned(),
+                slot_epoch: existing.slot_epoch,
+                holder_node: existing.holder_node.clone(),
+                lease_until_tick: existing.lease_until_tick,
+            });
+        }
+        if existing.slot_epoch == slot_epoch {
+            next_attempt = existing.attempt.saturating_add(1);
+        }
+    } else if schedule.pending_takeover_slot == Some(slot_epoch) {
+        next_attempt = 2;
+    }
+    Ok((lease_until_tick, next_attempt))
 }
 
 fn verify_active_claim<'a>(

@@ -79,7 +79,7 @@ fn stale_revoked_or_foreign_operator_authority_cannot_deny_retry_or_abandon() {
     let (mut state, reservation, attempt) = promoted_with_uncertain_attempt(&request);
     // Deny applies to a committed reservation, so its authority is exercised on one.
     let mut committed_state = test_state(&request);
-    let committed = promote(&mut committed_state, &request).committed_reservations[0].clone();
+    let committed = super::grants::promote(&mut committed_state, &request).committed_reservations[0].clone();
     let deny = |store: &mut LocalWorldPromotionStore, operator: &WorldPromotionGrant| {
         deny_reservation(DenyInput {
             store,
@@ -134,7 +134,8 @@ fn operator_requests_rebuild_only_the_committed_original_plan() {
 
     // A request naming another candidate or operation is not the committed plan.
     let mut other_candidate = request.clone();
-    other_candidate.candidate_head = WorldCommitRef::new(reference("other-candidate")).expect("candidate");
+    other_candidate.candidate_head =
+        molten_core::world_commit::WorldCommitRef::new(reference("other-candidate")).expect("candidate");
     let mut other_operation = request.clone();
     other_operation.operation_ref =
         WorldPromotionOperationRef::new(reference("replacement-operation")).expect("operation");

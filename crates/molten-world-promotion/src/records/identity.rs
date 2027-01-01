@@ -5,7 +5,9 @@ const IDENTITY_RECORD: &str = "world-promotion-identity";
 const IDENTITY_FIELD_COUNT: u64 = 6;
 
 // r[impl molten.promotion_identity.roles]
-pub fn canonical_promotion_identity(identity: &WorldPromotionIdentity) -> Result<CanonicalWorldPromotionRecord> {
+pub fn canonical_promotion_identity(
+    identity: &WorldPromotionIdentity,
+) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
     canonical(molten_preserves_shell::record(IDENTITY_RECORD, vec![
         molten_preserves_shell::string(WORLD_PROMOTION_IDENTITY_SCHEMA),
         named("operation-ref", string(identity.operation_ref.as_str())),
@@ -16,7 +18,7 @@ pub fn canonical_promotion_identity(identity: &WorldPromotionIdentity) -> Result
     ]))
 }
 
-pub fn parse_promotion_identity(bytes: &[u8]) -> Result<WorldPromotionIdentity> {
+pub fn parse_promotion_identity(bytes: &[u8]) -> molten_node_host::error::Result<WorldPromotionIdentity> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
     let fields = molten_preserves_shell::simple_record_fields(&decoded.value, IDENTITY_RECORD, IDENTITY_FIELD_COUNT)?;
     require_schema(&fields[0], WORLD_PROMOTION_IDENTITY_SCHEMA)?;
@@ -26,7 +28,7 @@ pub fn parse_promotion_identity(bytes: &[u8]) -> Result<WorldPromotionIdentity> 
     let parsed_non_claims = non_claim_values
         .iter()
         .map(|value| molten_preserves_shell::required_string_field(value, "world promotion non-claim"))
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<molten_node_host::error::Result<Vec<_>>>()?;
     require_non_claims(&parsed_non_claims)?;
     let identity = WorldPromotionIdentity {
         operation_ref: WorldPromotionOperationRef::new(content_ref(&fields[1], "operation-ref")?)
@@ -38,14 +40,18 @@ pub fn parse_promotion_identity(bytes: &[u8]) -> Result<WorldPromotionIdentity> 
     };
     let canonical = canonical_promotion_identity(&identity)?;
     if canonical.bytes != decoded.canonical_bytes {
-        return Err(Failure::invalid_harness("world promotion identity bytes are not canonical"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world promotion identity bytes are not canonical",
+        ));
     }
     Ok(identity)
 }
 
 /// Reads only the operation and plan identities from a stored promotion plan.
 /// Used for records written before the identity role table existed.
-pub fn parse_promotion_operation(bytes: &[u8]) -> Result<(WorldPromotionOperationRef, WorldPromotionPlanRef)> {
+pub fn parse_promotion_operation(
+    bytes: &[u8],
+) -> molten_node_host::error::Result<(WorldPromotionOperationRef, WorldPromotionPlanRef)> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
     let fields = molten_preserves_shell::simple_record_fields(&decoded.value, PROMOTION_PLAN_RECORD, 14)
         .or_else(|_| molten_preserves_shell::simple_record_fields(&decoded.value, PROMOTION_PLAN_RECORD, 11))?;

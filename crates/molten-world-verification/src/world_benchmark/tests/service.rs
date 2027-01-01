@@ -1,4 +1,3 @@
-use chaoscontrol_snapshot_descriptor::SnapshotDescriptor;
 use molten_core::world_benchmark::*;
 
 use super::super::*;
@@ -93,7 +92,7 @@ fn hidden_prepopulation_and_protected_deletion_candidates_fail_closed() {
 // r[verify molten.world_bench.snapshot_profiles]
 #[test]
 fn published_chaoscontrol_descriptor_binds_one_exact_opaque_cohort() {
-    let descriptor: SnapshotDescriptor = serde_json::from_str(include_str!(
+    let descriptor: chaoscontrol_snapshot_descriptor::SnapshotDescriptor = serde_json::from_str(include_str!(
         "../../../../../tests/fixtures/world-benchmark/chaoscontrol-snapshot-descriptor.valid.json"
     ))
     .expect("published descriptor fixture");

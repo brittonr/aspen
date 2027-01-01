@@ -4,26 +4,9 @@
 mod projection;
 mod receipt;
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
-use molten_core::dag_sync::DagGraph;
-use preserves::IOValue;
-
-use super::DedupeDeliveryOutcome;
 use super::DedupeLedgerPort;
 use super::EvidenceProofPort;
-use super::LinearizableHeadAnchor;
 use super::LinearizableHeadPort;
-use super::MAX_MESH_ARTIFACTS;
-use super::ReplicatedWorldArtifact;
-use super::WORLD_MESH_REPLICATION_SCHEMA_V1;
-use super::WorldArtifactKind;
-use super::WorldMeshError;
-use super::WorldMeshReplicationReceipt;
-use super::model::validate_hex_64;
-use super::model::validate_identifier;
-use crate::CanonicalDagRecord;
 
 struct DeliveryBuckets {
     replicated_digests: Vec<String>,
@@ -41,10 +24,10 @@ struct DeliveryBuckets {
 /// bound violations.
 // r[impl aspen.w9.dag_sync_raft_mesh]
 pub fn project_world_mesh_dag(
-    anchor: &LinearizableHeadAnchor,
-    artifacts: &[ReplicatedWorldArtifact],
+    anchor: &super::LinearizableHeadAnchor,
+    artifacts: &[super::ReplicatedWorldArtifact],
     local_inventory_digests: &[String],
-) -> Result<DagGraph, WorldMeshError> {
+) -> Result<molten_core::dag_sync::DagGraph, super::WorldMeshError> {
     anchor.validate()?;
     let (artifact_map, inventory_set) = projection::validate_and_index_artifacts(artifacts, local_inventory_digests)?;
     projection::validate_anchor_coverage(anchor, &artifact_map, &inventory_set)?;
@@ -67,8 +50,8 @@ pub fn project_world_mesh_dag(
 /// or bound violation.
 /// Inputs for a single linearizable replication pass via [`replicate_world_mesh`].
 pub struct SyncBatchInput<'a> {
-    pub claimed_anchor: &'a LinearizableHeadAnchor,
-    pub artifacts: &'a [ReplicatedWorldArtifact],
+    pub claimed_anchor: &'a super::LinearizableHeadAnchor,
+    pub artifacts: &'a [super::ReplicatedWorldArtifact],
     pub local_inventory_digests: &'a [String],
 }
 
@@ -83,7 +66,7 @@ pub struct SyncPorts<'a, H, E, D> {
 pub fn replicate_world_mesh<H, E, D>(
     input: SyncBatchInput<'_>,
     ports: SyncPorts<'_, H, E, D>,
-) -> Result<WorldMeshReplicationReceipt, WorldMeshError>
+) -> Result<super::WorldMeshReplicationReceipt, super::WorldMeshError>
 where
     H: LinearizableHeadPort,
     E: EvidenceProofPort,
@@ -104,8 +87,8 @@ where
     let dag_root_refs = collect_dag_root_refs(&artifact_map)?;
     let buckets = deliver_artifacts(&observed_anchor, &artifact_map, &inventory_set, ports.dedupe)?;
 
-    let mut receipt = WorldMeshReplicationReceipt {
-        schema: WORLD_MESH_REPLICATION_SCHEMA_V1.to_string(),
+    let mut receipt = super::WorldMeshReplicationReceipt {
+        schema: super::WORLD_MESH_REPLICATION_SCHEMA_V1.to_string(),
         world_id: observed_anchor.world_id.clone(),
         branch_id: observed_anchor.branch_id.clone(),
         raft_term: observed_anchor.raft_term,
@@ -119,9 +102,9 @@ where
         deduplicated_digests: buckets.deduplicated_digests,
         verified_evidence_proof_digests,
         receipt_digest: String::new(),
-        canonical_record: CanonicalDagRecord {
+        canonical_record: crate::CanonicalDagRecord {
             record_ref: String::new(),
-            value: IOValue::symbol("pending"),
+            value: preserves::IOValue::symbol("pending"),
             bytes: Vec::new(),
         },
     };
@@ -131,39 +114,39 @@ where
 }
 
 fn verify_evidence_proofs<E: EvidenceProofPort>(
-    observed_anchor: &LinearizableHeadAnchor,
-    artifact_map: &BTreeMap<&str, &ReplicatedWorldArtifact>,
+    observed_anchor: &super::LinearizableHeadAnchor,
+    artifact_map: &std::collections::BTreeMap<&str, &super::ReplicatedWorldArtifact>,
     evidence_port: &mut E,
-) -> Result<Vec<String>, WorldMeshError> {
+) -> Result<Vec<String>, super::WorldMeshError> {
     let mut verified = Vec::new();
     for artifact in artifact_map.values() {
-        if artifact.kind == WorldArtifactKind::DeriveWorldEvidenceProof {
+        if artifact.kind == super::WorldArtifactKind::DeriveWorldEvidenceProof {
             evidence_port.verify_evidence_proof(observed_anchor, artifact)?;
-            if verified.len() >= MAX_MESH_ARTIFACTS {
-                return Err(WorldMeshError::ArtifactCountExceeded {
+            if verified.len() >= super::MAX_MESH_ARTIFACTS {
+                return Err(super::WorldMeshError::ArtifactCountExceeded {
                     count: verified.len().saturating_add(1),
-                    max: MAX_MESH_ARTIFACTS,
+                    max: super::MAX_MESH_ARTIFACTS,
                 });
             }
             verified.push(artifact.digest.clone());
         }
     }
     if verified.is_empty() {
-        return Err(WorldMeshError::MissingEvidenceProof);
+        return Err(super::WorldMeshError::MissingEvidenceProof);
     }
     Ok(verified)
 }
 
 fn collect_dag_root_refs(
-    artifact_map: &BTreeMap<&str, &ReplicatedWorldArtifact>,
-) -> Result<Vec<String>, WorldMeshError> {
+    artifact_map: &std::collections::BTreeMap<&str, &super::ReplicatedWorldArtifact>,
+) -> Result<Vec<String>, super::WorldMeshError> {
     let dag_graph = projection::build_dag_graph(artifact_map)?;
     let mut dag_root_refs = Vec::new();
     for root in &dag_graph.roots {
-        if dag_root_refs.len() >= MAX_MESH_ARTIFACTS {
-            return Err(WorldMeshError::ArtifactCountExceeded {
+        if dag_root_refs.len() >= super::MAX_MESH_ARTIFACTS {
+            return Err(super::WorldMeshError::ArtifactCountExceeded {
                 count: dag_root_refs.len().saturating_add(1),
-                max: MAX_MESH_ARTIFACTS,
+                max: super::MAX_MESH_ARTIFACTS,
             });
         }
         dag_root_refs.push(root.root_ref.as_str().to_string());
@@ -173,11 +156,11 @@ fn collect_dag_root_refs(
 }
 
 fn deliver_artifacts<D: DedupeLedgerPort>(
-    observed_anchor: &LinearizableHeadAnchor,
-    artifact_map: &BTreeMap<&str, &ReplicatedWorldArtifact>,
-    inventory_set: &BTreeSet<&str>,
+    observed_anchor: &super::LinearizableHeadAnchor,
+    artifact_map: &std::collections::BTreeMap<&str, &super::ReplicatedWorldArtifact>,
+    inventory_set: &std::collections::BTreeSet<&str>,
     dedupe_port: &mut D,
-) -> Result<DeliveryBuckets, WorldMeshError> {
+) -> Result<DeliveryBuckets, super::WorldMeshError> {
     let mut buckets = DeliveryBuckets {
         replicated_digests: Vec::new(),
         early_cutoff_skipped_digests: Vec::new(),
@@ -185,30 +168,30 @@ fn deliver_artifacts<D: DedupeLedgerPort>(
     };
     for artifact in artifact_map.values() {
         if inventory_set.contains(artifact.digest.as_str()) {
-            if buckets.early_cutoff_skipped_digests.len() >= MAX_MESH_ARTIFACTS {
-                return Err(WorldMeshError::ArtifactCountExceeded {
+            if buckets.early_cutoff_skipped_digests.len() >= super::MAX_MESH_ARTIFACTS {
+                return Err(super::WorldMeshError::ArtifactCountExceeded {
                     count: buckets.early_cutoff_skipped_digests.len().saturating_add(1),
-                    max: MAX_MESH_ARTIFACTS,
+                    max: super::MAX_MESH_ARTIFACTS,
                 });
             }
             buckets.early_cutoff_skipped_digests.push(artifact.digest.clone());
             continue;
         }
         match dedupe_port.record_artifact_delivery(observed_anchor, artifact)? {
-            DedupeDeliveryOutcome::First => {
-                if buckets.replicated_digests.len() >= MAX_MESH_ARTIFACTS {
-                    return Err(WorldMeshError::ArtifactCountExceeded {
+            super::DedupeDeliveryOutcome::First => {
+                if buckets.replicated_digests.len() >= super::MAX_MESH_ARTIFACTS {
+                    return Err(super::WorldMeshError::ArtifactCountExceeded {
                         count: buckets.replicated_digests.len().saturating_add(1),
-                        max: MAX_MESH_ARTIFACTS,
+                        max: super::MAX_MESH_ARTIFACTS,
                     });
                 }
                 buckets.replicated_digests.push(artifact.digest.clone());
             }
-            DedupeDeliveryOutcome::Duplicate => {
-                if buckets.deduplicated_digests.len() >= MAX_MESH_ARTIFACTS {
-                    return Err(WorldMeshError::ArtifactCountExceeded {
+            super::DedupeDeliveryOutcome::Duplicate => {
+                if buckets.deduplicated_digests.len() >= super::MAX_MESH_ARTIFACTS {
+                    return Err(super::WorldMeshError::ArtifactCountExceeded {
                         count: buckets.deduplicated_digests.len().saturating_add(1),
-                        max: MAX_MESH_ARTIFACTS,
+                        max: super::MAX_MESH_ARTIFACTS,
                     });
                 }
                 buckets.deduplicated_digests.push(artifact.digest.clone());
@@ -223,32 +206,32 @@ fn deliver_artifacts<D: DedupeLedgerPort>(
 /// # Errors
 /// Returns [`WorldMeshError`] on schema drift, malformed digests, receipt digest mismatch, or
 /// canonical Preserves byte/ref tampering.
-pub fn verify_world_mesh_receipt(receipt: &WorldMeshReplicationReceipt) -> Result<(), WorldMeshError> {
-    if receipt.schema != WORLD_MESH_REPLICATION_SCHEMA_V1 {
-        return Err(WorldMeshError::UnsupportedSchema {
+pub fn verify_world_mesh_receipt(receipt: &super::WorldMeshReplicationReceipt) -> Result<(), super::WorldMeshError> {
+    if receipt.schema != super::WORLD_MESH_REPLICATION_SCHEMA_V1 {
+        return Err(super::WorldMeshError::UnsupportedSchema {
             field: "world_mesh_receipt",
             schema: receipt.schema.clone(),
         });
     }
-    validate_identifier("world_id", &receipt.world_id)?;
-    validate_identifier("branch_id", &receipt.branch_id)?;
+    super::model::validate_identifier("world_id", &receipt.world_id)?;
+    super::model::validate_identifier("branch_id", &receipt.branch_id)?;
     if receipt.raft_term == 0 || receipt.raft_commit_index == 0 {
-        return Err(WorldMeshError::InvalidRaftCoordinates {
+        return Err(super::WorldMeshError::InvalidRaftCoordinates {
             term: receipt.raft_term,
             commit_index: receipt.raft_commit_index,
         });
     }
-    validate_hex_64("head_claim_digest", &receipt.head_claim_digest)?;
-    validate_hex_64("head_commit_digest", &receipt.head_commit_digest)?;
-    validate_hex_64("prolly_root_digest", &receipt.prolly_root_digest)?;
-    validate_hex_64("receipt_digest", &receipt.receipt_digest)?;
+    super::model::validate_hex_64("head_claim_digest", &receipt.head_claim_digest)?;
+    super::model::validate_hex_64("head_commit_digest", &receipt.head_commit_digest)?;
+    super::model::validate_hex_64("prolly_root_digest", &receipt.prolly_root_digest)?;
+    super::model::validate_hex_64("receipt_digest", &receipt.receipt_digest)?;
     if receipt.verified_evidence_proof_digests.is_empty() {
-        return Err(WorldMeshError::MissingEvidenceProof);
+        return Err(super::WorldMeshError::MissingEvidenceProof);
     }
 
     let expected_digest = receipt::compute_receipt_digest(receipt);
     if receipt.receipt_digest != expected_digest {
-        return Err(WorldMeshError::ReceiptDigestMismatch {
+        return Err(super::WorldMeshError::ReceiptDigestMismatch {
             expected: expected_digest,
             actual: receipt.receipt_digest.clone(),
         });
@@ -257,7 +240,7 @@ pub fn verify_world_mesh_receipt(receipt: &WorldMeshReplicationReceipt) -> Resul
     if receipt.canonical_record.bytes != expected_record.bytes
         || receipt.canonical_record.record_ref != expected_record.record_ref
     {
-        return Err(WorldMeshError::CanonicalEncodingFailed {
+        return Err(super::WorldMeshError::CanonicalEncodingFailed {
             reason: "canonical Preserves record bytes or record_ref mismatch".to_string(),
         });
     }

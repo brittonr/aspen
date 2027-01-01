@@ -1,8 +1,4 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use molten_core::world_faults::*;
-use molten_node_host::node_state::DirectoryRoot;
 
 use super::super::*;
 use super::support::*;
@@ -15,9 +11,9 @@ fn full_harness_reopens_local_state_and_publishes_bounded_receipt_last() {
     let inventory = standard_world_mutation_inventory();
     let profile = standard_world_fault_profile(TEST_SOURCE_REVISION).expect("fault profile");
     let workspace = tempfile::Builder::new().prefix("world-fault-restart-").tempdir().expect("process workspace");
-    let root = DirectoryRoot::open(workspace.path()).expect("node state root");
+    let root = molten_node_host::node_state::DirectoryRoot::open(workspace.path()).expect("node state root");
     root.create_layout().expect("node state layout");
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut control = DeterministicFaultControl { events: events.clone() };
     let mut restart = LocalRestartPort {
         root: workspace.path().to_path_buf(),
@@ -64,9 +60,9 @@ fn owner_core_misclassification_is_recorded_as_failure_without_shell_compensatio
     let inventory = standard_world_mutation_inventory();
     let profile = standard_world_fault_profile(TEST_SOURCE_REVISION).expect("fault profile");
     let workspace = tempfile::Builder::new().prefix("world-fault-owner-negative-").tempdir().expect("workspace");
-    let root = DirectoryRoot::open(workspace.path()).expect("node state root");
+    let root = molten_node_host::node_state::DirectoryRoot::open(workspace.path()).expect("node state root");
     root.create_layout().expect("node state layout");
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut control = DeterministicFaultControl { events: events.clone() };
     let mut restart = LocalRestartPort {
         root: workspace.path().to_path_buf(),
@@ -122,9 +118,9 @@ fn receipt_port_cannot_cross_the_canonical_identity() {
     let inventory = standard_world_mutation_inventory();
     let profile = standard_world_fault_profile(TEST_SOURCE_REVISION).expect("fault profile");
     let workspace = tempfile::Builder::new().prefix("world-fault-crossed-receipt-").tempdir().expect("workspace");
-    let root = DirectoryRoot::open(workspace.path()).expect("node state root");
+    let root = molten_node_host::node_state::DirectoryRoot::open(workspace.path()).expect("node state root");
     root.create_layout().expect("node state layout");
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut control = DeterministicFaultControl { events: events.clone() };
     let mut restart = LocalRestartPort {
         root: workspace.path().to_path_buf(),

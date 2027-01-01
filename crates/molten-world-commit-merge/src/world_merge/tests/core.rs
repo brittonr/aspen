@@ -5,12 +5,12 @@ pub(super) fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-pub(super) fn commit(label: &str) -> WorldCommitRef {
-    WorldCommitRef::new(reference(label)).expect("commit ref")
+pub(super) fn commit(label: &str) -> molten_core::world_commit::WorldCommitRef {
+    molten_core::world_commit::WorldCommitRef::new(reference(label)).expect("commit ref")
 }
 
-pub(super) fn root(kind: RootKind, label: &str) -> WorldRootRef {
-    WorldRootRef::parse(kind, reference(label)).expect("root ref")
+pub(super) fn root(kind: molten_core::world_commit::RootKind, label: &str) -> molten_core::world_commit::WorldRootRef {
+    molten_core::world_commit::WorldRootRef::parse(kind, reference(label)).expect("root ref")
 }
 
 pub(super) fn schema() -> WorldMergeSchemaRef {
@@ -19,14 +19,14 @@ pub(super) fn schema() -> WorldMergeSchemaRef {
 
 #[derive(Default)]
 pub(super) struct TestObjects {
-    pub(super) persisted: Vec<WorldRootRef>,
+    pub(super) persisted: Vec<molten_core::world_commit::WorldRootRef>,
     pub(super) fail: bool,
 }
 
 impl WorldMergeObjectPort for TestObjects {
     fn load_root(
         &mut self,
-        _root: &WorldRootRef,
+        _root: &molten_core::world_commit::WorldRootRef,
         _maximum_bytes: u64,
     ) -> std::result::Result<Vec<u8>, WorldMergePortError> {
         Ok(b"loaded-root".to_vec())
@@ -34,15 +34,18 @@ impl WorldMergeObjectPort for TestObjects {
 
     fn persist_generated_root(
         &mut self,
-        kind: RootKind,
+        kind: molten_core::world_commit::RootKind,
         _schema_ref: &WorldMergeSchemaRef,
         canonical_bytes: &[u8],
-    ) -> std::result::Result<WorldRootRef, WorldMergePortError> {
+    ) -> std::result::Result<molten_core::world_commit::WorldRootRef, WorldMergePortError> {
         if self.fail {
             return Err(WorldMergePortError::new("persist", "injected failure"));
         }
-        let root = WorldRootRef::parse(kind, molten_preserves_shell::content_ref_from_bytes(canonical_bytes))
-            .map_err(|error| WorldMergePortError::new("identity", format!("{error:?}")))?;
+        let root = molten_core::world_commit::WorldRootRef::parse(
+            kind,
+            molten_preserves_shell::content_ref_from_bytes(canonical_bytes),
+        )
+        .map_err(|error| WorldMergePortError::new("identity", format!("{error:?}")))?;
         self.persisted.push(root.clone());
         Ok(root)
     }
@@ -94,7 +97,7 @@ pub(super) struct TestAuthority {
 impl WorldMergeAuthorityPort for TestAuthority {
     fn recheck_merge_authority(
         &mut self,
-        _source_heads: &[WorldCommitRef],
+        _source_heads: &[molten_core::world_commit::WorldCommitRef],
         _policy_ref: &WorldMergePolicyRef,
     ) -> std::result::Result<String, WorldMergePortError> {
         self.calls = self.calls.saturating_add(1);
@@ -105,16 +108,16 @@ impl WorldMergeAuthorityPort for TestAuthority {
 #[derive(Default)]
 pub(super) struct TestCommits {
     pub(super) calls: usize,
-    pub(super) observed_roots: Vec<WorldRootRef>,
+    pub(super) observed_roots: Vec<molten_core::world_commit::WorldRootRef>,
 }
 
 impl WorldMergeCommitPort for TestCommits {
     fn publish_merge_commit(
         &mut self,
-        _base_head: &WorldCommitRef,
-        _source_heads: &[WorldCommitRef],
-        roots: &[WorldRootRef],
-    ) -> std::result::Result<WorldCommitRef, WorldMergePortError> {
+        _base_head: &molten_core::world_commit::WorldCommitRef,
+        _source_heads: &[molten_core::world_commit::WorldCommitRef],
+        roots: &[molten_core::world_commit::WorldRootRef],
+    ) -> std::result::Result<molten_core::world_commit::WorldCommitRef, WorldMergePortError> {
         self.calls = self.calls.saturating_add(1);
         self.observed_roots = roots.to_vec();
         Ok(commit("merged"))
@@ -124,21 +127,24 @@ impl WorldMergeCommitPort for TestCommits {
 #[test]
 fn preparation_loads_root_bytes_before_pure_planning() {
     // r[verify molten.world_merge.handlers]
-    let artifact = root(RootKind::Artifact, "artifact");
+    let artifact = root(molten_core::world_commit::RootKind::Artifact, "artifact");
     let schema_ref = schema();
     let merge_value = WorldMergeValue {
         root: Some(artifact.clone()),
         schema_ref: Some(schema_ref),
         available: true,
         canonical_bytes: None,
-        keyed_values: BTreeMap::new(),
+        keyed_values: std::collections::BTreeMap::new(),
     };
     let profile = WorldMergeProfile {
         profile_ref: WorldMergeProfileRef::new(reference("profile")).expect("profile ref"),
         policy_ref: WorldMergePolicyRef::new(reference("policy")).expect("policy ref"),
-        root_modes: BTreeMap::from([(RootKind::Artifact, WorldMergeMode::AncestorReplacement)]),
-        migrations: BTreeMap::new(),
-        handlers: BTreeMap::new(),
+        root_modes: std::collections::BTreeMap::from([(
+            molten_core::world_commit::RootKind::Artifact,
+            WorldMergeMode::AncestorReplacement,
+        )]),
+        migrations: std::collections::BTreeMap::new(),
+        handlers: std::collections::BTreeMap::new(),
     };
     let request = WorldMergeRequest {
         base_head: commit("base"),
@@ -146,10 +152,10 @@ fn preparation_loads_root_bytes_before_pure_planning() {
         common_ancestor_verified: true,
         common_ancestor_ambiguous: false,
         roots: vec![WorldMergeRootInput {
-            kind: RootKind::Artifact,
+            kind: molten_core::world_commit::RootKind::Artifact,
             base: merge_value.clone(),
             left: WorldMergeValue {
-                root: Some(root(RootKind::Artifact, "left-artifact")),
+                root: Some(root(molten_core::world_commit::RootKind::Artifact, "left-artifact")),
                 ..merge_value.clone()
             },
             right: merge_value,
@@ -166,7 +172,7 @@ fn preparation_loads_root_bytes_before_pure_planning() {
 
     assert!(matches!(
         &plan.outputs[0].output,
-        WorldMergeOutput::Selected(selected) if selected == &root(RootKind::Artifact, "left-artifact")
+        WorldMergeOutput::Selected(selected) if selected == &root(molten_core::world_commit::RootKind::Artifact, "left-artifact")
     ));
 }
 

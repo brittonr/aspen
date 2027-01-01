@@ -1,10 +1,3 @@
-use molten_preserves_core::identity::ContentRef;
-use molten_preserves_core::identity::domain_ref;
-
-use super::ContinuityRestoreAuthorityClaim;
-use super::ContinuityRestoreSchemaClaim;
-use super::MAX_RESTORE_AUTHORITY_WINDOW_TICKS;
-use super::RestoreAdmissionError;
 use super::RestoreAuthorityVerifierPort;
 use super::RestoreSchemaVerifierPort;
 
@@ -123,27 +116,27 @@ impl VerifiedRestoreSchemaWitness {
 /// mints a non-constructible [`VerifiedRestoreAuthorityWitness`].
 // r[impl molten.world_commit.continuity_snapshot_retention]
 pub fn admit_continuity_restore_authority(
-    claim: &ContinuityRestoreAuthorityClaim,
+    claim: &super::ContinuityRestoreAuthorityClaim,
     verifier: &dyn RestoreAuthorityVerifierPort,
     now_tick: u64,
-) -> Result<VerifiedRestoreAuthorityWitness, RestoreAdmissionError> {
+) -> Result<VerifiedRestoreAuthorityWitness, super::RestoreAdmissionError> {
     if !verifier.is_authority_verifier_wired() {
-        return Err(RestoreAdmissionError::UnwiredAuthorityVerifier);
+        return Err(super::RestoreAdmissionError::UnwiredAuthorityVerifier);
     }
     require_blake3_ref(&claim.commit_ref, "commit_ref")?;
     require_blake3_ref(&claim.requester_ref, "requester_ref")?;
     require_blake3_ref(&claim.authority_grant_ref, "authority_grant_ref")?;
     if claim.namespace_id.trim().is_empty() {
-        return Err(RestoreAdmissionError::EmptyField("namespace_id"));
+        return Err(super::RestoreAdmissionError::EmptyField("namespace_id"));
     }
     if claim.expires_at_tick <= claim.granted_at_tick || now_tick < claim.granted_at_tick {
-        return Err(RestoreAdmissionError::InvalidAuthorityWindow);
+        return Err(super::RestoreAdmissionError::InvalidAuthorityWindow);
     }
     if now_tick >= claim.expires_at_tick {
-        return Err(RestoreAdmissionError::AuthorityWitnessExpired);
+        return Err(super::RestoreAdmissionError::AuthorityWitnessExpired);
     }
-    if claim.expires_at_tick.saturating_sub(claim.granted_at_tick) > MAX_RESTORE_AUTHORITY_WINDOW_TICKS {
-        return Err(RestoreAdmissionError::AuthorityWindowExceedsCeiling);
+    if claim.expires_at_tick.saturating_sub(claim.granted_at_tick) > super::MAX_RESTORE_AUTHORITY_WINDOW_TICKS {
+        return Err(super::RestoreAdmissionError::AuthorityWindowExceedsCeiling);
     }
 
     verifier.verify_restore_authority(claim, now_tick)?;
@@ -157,7 +150,11 @@ pub fn admit_continuity_restore_authority(
         claim.granted_at_tick,
         claim.expires_at_tick
     );
-    let witness_ref = domain_ref("molten.world-commit.restore-authority-witness.v1", preimage.as_bytes()).into_string();
+    let witness_ref = molten_preserves_core::identity::domain_ref(
+        "molten.world-commit.restore-authority-witness.v1",
+        preimage.as_bytes(),
+    )
+    .into_string();
 
     Ok(VerifiedRestoreAuthorityWitness {
         commit_ref: claim.commit_ref.clone(),
@@ -174,24 +171,28 @@ pub fn admit_continuity_restore_authority(
 /// [`VerifiedRestoreSchemaWitness`].
 // r[impl molten.world_commit.continuity_snapshot_retention]
 pub fn admit_continuity_restore_schema(
-    claim: &ContinuityRestoreSchemaClaim,
+    claim: &super::ContinuityRestoreSchemaClaim,
     verifier: &dyn RestoreSchemaVerifierPort,
-) -> Result<VerifiedRestoreSchemaWitness, RestoreAdmissionError> {
+) -> Result<VerifiedRestoreSchemaWitness, super::RestoreAdmissionError> {
     if !verifier.is_schema_verifier_wired() {
-        return Err(RestoreAdmissionError::UnwiredSchemaVerifier);
+        return Err(super::RestoreAdmissionError::UnwiredSchemaVerifier);
     }
     require_blake3_ref(&claim.commit_ref, "commit_ref")?;
     require_blake3_ref(&claim.profile_ref, "profile_ref")?;
     require_blake3_ref(&claim.schema_digest_ref, "schema_digest_ref")?;
     if claim.schema_id.trim().is_empty() {
-        return Err(RestoreAdmissionError::EmptyField("schema_id"));
+        return Err(super::RestoreAdmissionError::EmptyField("schema_id"));
     }
 
     verifier.verify_restore_schema(claim)?;
 
     let preimage =
         format!("{}\0{}\0{}\0{}", claim.commit_ref, claim.profile_ref, claim.schema_id, claim.schema_digest_ref);
-    let witness_ref = domain_ref("molten.world-commit.restore-schema-witness.v1", preimage.as_bytes()).into_string();
+    let witness_ref = molten_preserves_core::identity::domain_ref(
+        "molten.world-commit.restore-schema-witness.v1",
+        preimage.as_bytes(),
+    )
+    .into_string();
 
     Ok(VerifiedRestoreSchemaWitness {
         commit_ref: claim.commit_ref.clone(),
@@ -202,6 +203,8 @@ pub fn admit_continuity_restore_schema(
     })
 }
 
-fn require_blake3_ref(raw: &str, field: &'static str) -> Result<(), RestoreAdmissionError> {
-    ContentRef::parse(raw).map(|_| ()).map_err(|_| RestoreAdmissionError::InvalidContentRef(field))
+fn require_blake3_ref(raw: &str, field: &'static str) -> Result<(), super::RestoreAdmissionError> {
+    molten_preserves_core::identity::ContentRef::parse(raw)
+        .map(|_| ())
+        .map_err(|_| super::RestoreAdmissionError::InvalidContentRef(field))
 }

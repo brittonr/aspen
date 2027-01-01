@@ -5,10 +5,6 @@
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::module_file_count,
-    reason = "time separates capacity, core projection, ports, shells, mechanisms, fixtures, and tests"
-)]
 
 pub mod capacity;
 pub mod durable_schedule {

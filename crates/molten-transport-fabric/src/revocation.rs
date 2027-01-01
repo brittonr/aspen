@@ -231,19 +231,14 @@ fn kv(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
 }
 
 fn expect_string(value: &molten_preserves_core::model::PackedValue) -> Result<String, PriorityRevocationCodecError> {
-    match value {
-        molten_preserves_core::model::PackedValue::String(text) => Ok(text.clone()),
-        _ => Err(PriorityRevocationCodecError::MalformedPreserves),
-    }
+    value.as_str().map(str::to_owned).ok_or(PriorityRevocationCodecError::MalformedPreserves)
 }
 
 fn expect_u64(value: &molten_preserves_core::model::PackedValue) -> Result<u64, PriorityRevocationCodecError> {
-    match value {
-        molten_preserves_core::model::PackedValue::SignedInteger(raw) => {
-            raw.to_u64().ok_or(PriorityRevocationCodecError::MalformedPreserves)
-        }
-        _ => Err(PriorityRevocationCodecError::MalformedPreserves),
-    }
+    let molten_preserves_core::model::PackedValue::SignedInteger(raw) = value else {
+        return Err(PriorityRevocationCodecError::MalformedPreserves);
+    };
+    raw.to_u64().ok_or(PriorityRevocationCodecError::MalformedPreserves)
 }
 
 #[cfg(test)]

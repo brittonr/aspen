@@ -1,6 +1,4 @@
 use molten_core::world_benchmark::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 use super::*;
 
@@ -18,7 +16,7 @@ impl WorldBenchmarkDatasetPort for DeterministicWorldBenchmarkFixture {
     fn prepare(
         &mut self,
         _plan: &WorldBenchmarkPlan,
-    ) -> Result<(WorldBenchmarkDataset, WorldBenchmarkPreparationObservation)> {
+    ) -> molten_node_host::error::Result<(WorldBenchmarkDataset, WorldBenchmarkPreparationObservation)> {
         Ok((self.dataset.clone(), self.preparation.clone()))
     }
 }
@@ -30,7 +28,7 @@ impl WorldBenchmarkOperationPort for DeterministicWorldBenchmarkFixture {
         dataset: &WorldBenchmarkDataset,
         operation: WorldBenchmarkOperation,
         _repetition: u32,
-    ) -> Result<WorldBenchmarkOperationObservation> {
+    ) -> molten_node_host::error::Result<WorldBenchmarkOperationObservation> {
         let facts = fixture_facts(dataset, operation)?;
         instrument_world_benchmark_facts(operation, &facts)
     }
@@ -41,7 +39,7 @@ impl WorldBenchmarkResourcePort for DeterministicWorldBenchmarkFixture {
         &mut self,
         _operation: WorldBenchmarkOperation,
         _repetition: u32,
-    ) -> Result<WorldBenchmarkResourceObservation> {
+    ) -> molten_node_host::error::Result<WorldBenchmarkResourceObservation> {
         Ok(WorldBenchmarkResourceObservation {
             duration_nanoseconds: None,
             peak_memory_bytes: None,
@@ -54,20 +52,18 @@ impl WorldBenchmarkSnapshotPort for DeterministicWorldBenchmarkFixture {
         &mut self,
         operation: WorldBenchmarkOperation,
         _repetition: u32,
-    ) -> Result<Option<WorldBenchmarkSnapshotBinding>> {
+    ) -> molten_node_host::error::Result<Option<WorldBenchmarkSnapshotBinding>> {
         match operation {
-            WorldBenchmarkOperation::SnapshotShare => self
-                .snapshot
-                .clone()
-                .map(Some)
-                .ok_or_else(|| Failure::invalid_harness("opaque fixture is missing an exact snapshot binding")),
+            WorldBenchmarkOperation::SnapshotShare => self.snapshot.clone().map(Some).ok_or_else(|| {
+                molten_node_host::error::Failure::invalid_harness("opaque fixture is missing an exact snapshot binding")
+            }),
             _ => Ok(None),
         }
     }
 }
 
 impl WorldBenchmarkReceiptPort for DeterministicWorldBenchmarkFixture {
-    fn publish(&mut self, record: &CanonicalWorldBenchmarkRecord) -> Result<String> {
+    fn publish(&mut self, record: &CanonicalWorldBenchmarkRecord) -> molten_node_host::error::Result<String> {
         self.published_records.push(record.record_ref.clone());
         Ok(record.record_ref.clone())
     }
@@ -76,13 +72,12 @@ impl WorldBenchmarkReceiptPort for DeterministicWorldBenchmarkFixture {
 fn fixture_facts(
     dataset: &WorldBenchmarkDataset,
     operation: WorldBenchmarkOperation,
-) -> Result<WorldBenchmarkOperationFacts> {
+) -> molten_node_host::error::Result<WorldBenchmarkOperationFacts> {
     let unchanged_objects = dataset.object_count.saturating_sub(dataset.changed_objects);
     let mapped_pages = dataset.page_count.saturating_sub(dataset.changed_objects);
-    let snapshot_physical = dataset
-        .changed_objects
-        .checked_mul(dataset.page_size_bytes)
-        .ok_or_else(|| Failure::invalid_harness("snapshot fixture physical byte count overflow"))?;
+    let snapshot_physical = dataset.changed_objects.checked_mul(dataset.page_size_bytes).ok_or_else(|| {
+        molten_node_host::error::Failure::invalid_harness("snapshot fixture physical byte count overflow")
+    })?;
     let mut facts = WorldBenchmarkOperationFacts {
         adapter_ref: "molten-deterministic-world-benchmark-v1".to_string(),
         logical_bytes: 0,

@@ -1,7 +1,4 @@
 use molten_core::world_state_oracle::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
 
 pub const ORACLE_SOURCE_RECORD: &str = "molten-semantic-state-oracle-source-v1";
 pub const ORACLE_OBSERVATION_RECORD: &str = "molten-semantic-state-oracle-observation-v1";
@@ -13,10 +10,12 @@ const MAX_ORACLE_RECORD_BYTES: usize = 1_048_576;
 
 pub type CanonicalOracleRecord = molten_preserves_shell::CanonicalPreservesRecord;
 
-pub fn canonical_oracle_source(source: &OracleSourceDescriptor) -> Result<CanonicalOracleRecord> {
+pub fn canonical_oracle_source(
+    source: &OracleSourceDescriptor,
+) -> molten_node_host::error::Result<CanonicalOracleRecord> {
     let issues = validate_source_descriptor(source);
     if !issues.is_empty() {
-        return Err(Failure::invalid_harness(format!("oracle source denied: {issues:?}")));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!("oracle source denied: {issues:?}")));
     }
     canonical(
         "source",
@@ -38,10 +37,14 @@ pub fn canonical_oracle_source(source: &OracleSourceDescriptor) -> Result<Canoni
     )
 }
 
-pub fn canonical_oracle_observation(observation: &OracleObservation) -> Result<CanonicalOracleRecord> {
+pub fn canonical_oracle_observation(
+    observation: &OracleObservation,
+) -> molten_node_host::error::Result<CanonicalOracleRecord> {
     let issues = validate_observation(observation, OracleBounds::standard(), true);
     if !issues.is_empty() {
-        return Err(Failure::invalid_harness(format!("oracle observation denied: {issues:?}")));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "oracle observation denied: {issues:?}"
+        )));
     }
     canonical(
         "observation",
@@ -63,10 +66,12 @@ pub fn canonical_oracle_observation(observation: &OracleObservation) -> Result<C
     )
 }
 
-pub fn canonical_oracle_comparison(comparison: &OracleComparison) -> Result<CanonicalOracleRecord> {
+pub fn canonical_oracle_comparison(
+    comparison: &OracleComparison,
+) -> molten_node_host::error::Result<CanonicalOracleRecord> {
     let issues = validate_oracle_comparison(comparison);
     if !issues.is_empty() {
-        return Err(Failure::invalid_harness(format!("oracle comparison denied: {issues:?}")));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!("oracle comparison denied: {issues:?}")));
     }
     canonical(
         "comparison",
@@ -83,10 +88,12 @@ pub fn canonical_oracle_comparison(comparison: &OracleComparison) -> Result<Cano
     )
 }
 
-pub fn canonical_oracle_projection(projection: &OracleEvidenceProjection) -> Result<CanonicalOracleRecord> {
+pub fn canonical_oracle_projection(
+    projection: &OracleEvidenceProjection,
+) -> molten_node_host::error::Result<CanonicalOracleRecord> {
     let issues = validate_oracle_projection(projection);
     if !issues.is_empty() {
-        return Err(Failure::invalid_harness(format!("oracle projection denied: {issues:?}")));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!("oracle projection denied: {issues:?}")));
     }
     canonical(
         "projection",
@@ -112,13 +119,13 @@ pub fn canonical_oracle_projection(projection: &OracleEvidenceProjection) -> Res
     )
 }
 
-fn canonical(kind: &str, value: IOValue) -> Result<CanonicalOracleRecord> {
+fn canonical(kind: &str, value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalOracleRecord> {
     let limit = u64::try_from(MAX_ORACLE_RECORD_BYTES)
-        .map_err(|_| Failure::invalid_harness("oracle record byte limit overflow"))?;
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness("oracle record byte limit overflow"))?;
     molten_preserves_shell::bounded_keyed_canonical_preserves_record(ORACLE_RECORD_CONTEXT, kind, value, Some(limit))
 }
 
-fn bounds_value(bounds: OracleBounds) -> Result<IOValue> {
+fn bounds_value(bounds: OracleBounds) -> molten_node_host::error::Result<preserves::IOValue> {
     Ok(record("bounds", vec![
         field("max-rows", usize_value(bounds.max_rows)?),
         field("max-key-bytes", usize_value(bounds.max_key_bytes)?),
@@ -127,11 +134,11 @@ fn bounds_value(bounds: OracleBounds) -> Result<IOValue> {
     ]))
 }
 
-fn row_value(row: &SemanticStateRow) -> IOValue {
+fn row_value(row: &SemanticStateRow) -> preserves::IOValue {
     record("row", vec![field("key", string(&row.key)), field("value", string(&row.value))])
 }
 
-fn non_claims(values: &[OracleNonClaim]) -> IOValue {
+fn non_claims(values: &[OracleNonClaim]) -> preserves::IOValue {
     field("non-claims", sequence(values.iter().map(|value| string(value.as_str())).collect()))
 }
 
@@ -143,34 +150,36 @@ fn decision_name(decision: ComparisonDecision) -> &'static str {
     }
 }
 
-fn optional_string(value: Option<&str>) -> IOValue {
+fn optional_string(value: Option<&str>) -> preserves::IOValue {
     molten_preserves_shell::optional_string_value(value)
 }
 
-fn usize_value(value: usize) -> Result<IOValue> {
-    u64::try_from(value).map(number).map_err(|_| Failure::invalid_harness("oracle bound exceeds u64"))
+fn usize_value(value: usize) -> molten_node_host::error::Result<preserves::IOValue> {
+    u64::try_from(value)
+        .map(number)
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness("oracle bound exceeds u64"))
 }
 
-fn boolean(value: bool) -> IOValue {
+fn boolean(value: bool) -> preserves::IOValue {
     record(if value { "true" } else { "false" }, Vec::new())
 }
 
-fn number(value: u64) -> IOValue {
+fn number(value: u64) -> preserves::IOValue {
     molten_preserves_shell::u64_value(value)
 }
 
-fn string(value: impl AsRef<str>) -> IOValue {
+fn string(value: impl AsRef<str>) -> preserves::IOValue {
     molten_preserves_shell::string(value.as_ref())
 }
 
-fn sequence(values: Vec<IOValue>) -> IOValue {
+fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::sequence(values)
 }
 
-fn field(label: &'static str, value: IOValue) -> IOValue {
+fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     record(label, vec![value])
 }
 
-fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
+fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::record(label, fields)
 }

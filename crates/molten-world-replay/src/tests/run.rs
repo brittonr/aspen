@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use molten_core::world_replay::*;
 
 use super::super::*;
@@ -41,7 +39,7 @@ fn logical_replay_uses_ports_and_emits_bounded_receipts() {
             .members
             .iter()
             .map(|member| member.object_ref.as_str())
-            .collect::<BTreeSet<_>>()
+            .collect::<std::collections::BTreeSet<_>>()
             .len(),
         fixture.request.capsule.members.len()
     );

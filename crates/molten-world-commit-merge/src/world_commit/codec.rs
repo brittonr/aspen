@@ -1,23 +1,4 @@
-use molten_core::world_commit::CompletenessClaim;
-use molten_core::world_commit::RootKind;
-use molten_core::world_commit::SnapshotCohortRef;
-use molten_core::world_commit::SnapshotProfile;
-use molten_core::world_commit::SnapshotProfileKind;
-use molten_core::world_commit::SnapshotProfileRef;
-use molten_core::world_commit::WorldCommitBounds;
-use molten_core::world_commit::WorldCommitCore;
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_commit::WorldCommitVersion;
-use molten_core::world_commit::WorldRootRef;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
-use preserves::Value;
 use preserves::ValueImpl;
-
-use super::CanonicalWorldCommit;
-use super::WORLD_COMMIT_RECORD;
-use super::canonical_world_commit;
 
 const WORLD_COMMIT_RECORD_ARITY: u64 = 6;
 const PROFILE_RECORD_ARITY: u64 = 3;
@@ -25,24 +6,32 @@ const TYPED_ROOT_RECORD_ARITY: u64 = 2;
 
 // r[impl molten.world_commit.core]
 // r[impl molten.world_commit.verification]
-pub fn parse_canonical_world_commit(bytes: &[u8], bounds: &WorldCommitBounds) -> Result<CanonicalWorldCommit> {
+pub fn parse_canonical_world_commit(
+    bytes: &[u8],
+    bounds: &molten_core::world_commit::WorldCommitBounds,
+) -> molten_node_host::error::Result<super::CanonicalWorldCommit> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
-    let fields =
-        molten_preserves_shell::simple_record_fields(&decoded.value, WORLD_COMMIT_RECORD, WORLD_COMMIT_RECORD_ARITY)?;
+    let fields = molten_preserves_shell::simple_record_fields(
+        &decoded.value,
+        super::WORLD_COMMIT_RECORD,
+        WORLD_COMMIT_RECORD_ARITY,
+    )?;
     let schema = molten_preserves_shell::required_string_field(&fields[0], "world commit schema")?;
     if schema != molten_core::world_commit::WORLD_COMMIT_SCHEMA {
-        return Err(Failure::invalid_harness(format!("world commit schema {schema} is not supported")));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "world commit schema {schema} is not supported"
+        )));
     }
-    let core = WorldCommitCore {
+    let core = molten_core::world_commit::WorldCommitCore {
         version: parse_version(&fields[1])?,
         profile: parse_profile(&fields[2])?,
         parents: parse_parents(&fields[3], bounds.max_parents)?,
         roots: parse_roots(&fields[4], bounds.max_roots)?,
         completeness: parse_completeness(&fields[5], bounds.max_roots)?,
     };
-    let canonical = canonical_world_commit(&core, bounds)?;
+    let canonical = super::canonical_world_commit(&core, bounds)?;
     if canonical.bytes != bytes {
-        return Err(Failure::invalid_harness(
+        return Err(molten_node_host::error::Failure::invalid_harness(
             "world commit input is canonical Preserves but not normalized world-commit order",
         ));
     }
@@ -51,12 +40,12 @@ pub fn parse_canonical_world_commit(bytes: &[u8], bounds: &WorldCommitBounds) ->
 
 pub fn parse_canonical_world_commit_with_ref(
     bytes: &[u8],
-    expected_ref: &WorldCommitRef,
-    bounds: &WorldCommitBounds,
-) -> Result<CanonicalWorldCommit> {
+    expected_ref: &molten_core::world_commit::WorldCommitRef,
+    bounds: &molten_core::world_commit::WorldCommitBounds,
+) -> molten_node_host::error::Result<super::CanonicalWorldCommit> {
     let canonical = parse_canonical_world_commit(bytes, bounds)?;
     if canonical.commit_ref != *expected_ref {
-        return Err(Failure::invalid_harness(format!(
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "world commit identity mismatch: expected {expected_ref}, got {}",
             canonical.commit_ref
         )));
@@ -64,94 +53,127 @@ pub fn parse_canonical_world_commit_with_ref(
     Ok(canonical)
 }
 
-fn parse_version(value: &Value<IOValue>) -> Result<WorldCommitVersion> {
+fn parse_version(
+    value: &preserves::Value<preserves::IOValue>,
+) -> molten_node_host::error::Result<molten_core::world_commit::WorldCommitVersion> {
     let fields = wrapped_fields(value, "version", 1)?;
     let version = molten_preserves_shell::required_string_field(&fields[0], "world commit version")?;
-    WorldCommitVersion::parse(&version)
-        .map_err(|_| Failure::invalid_harness(format!("unsupported world commit version {version}")))
+    molten_core::world_commit::WorldCommitVersion::parse(&version).map_err(|_| {
+        molten_node_host::error::Failure::invalid_harness(format!("unsupported world commit version {version}"))
+    })
 }
 
-fn parse_profile(value: &Value<IOValue>) -> Result<SnapshotProfile> {
+fn parse_profile(
+    value: &preserves::Value<preserves::IOValue>,
+) -> molten_node_host::error::Result<molten_core::world_commit::SnapshotProfile> {
     let fields = wrapped_fields(value, "profile", PROFILE_RECORD_ARITY)?;
     let kind_text = molten_preserves_shell::required_string_field(&fields[0], "snapshot profile kind")?;
-    let kind = SnapshotProfileKind::parse(&kind_text)
-        .map_err(|_| Failure::invalid_harness(format!("unsupported snapshot profile kind {kind_text}")))?;
+    let kind = molten_core::world_commit::SnapshotProfileKind::parse(&kind_text).map_err(|_| {
+        molten_node_host::error::Failure::invalid_harness(format!("unsupported snapshot profile kind {kind_text}"))
+    })?;
     let profile_ref = molten_preserves_shell::required_content_ref_string(&fields[1], "snapshot profile ref")?;
     let cohort_ref = parse_optional_ref(&fields[2], "snapshot cohort ref")?
-        .map(SnapshotCohortRef::new)
+        .map(molten_core::world_commit::SnapshotCohortRef::new)
         .transpose()
-        .map_err(|issue| Failure::invalid_harness(format!("invalid snapshot cohort ref: {issue:?}")))?;
-    Ok(SnapshotProfile {
+        .map_err(|issue| {
+            molten_node_host::error::Failure::invalid_harness(format!("invalid snapshot cohort ref: {issue:?}"))
+        })?;
+    Ok(molten_core::world_commit::SnapshotProfile {
         kind,
-        profile_ref: SnapshotProfileRef::new(profile_ref)
-            .map_err(|issue| Failure::invalid_harness(format!("invalid snapshot profile ref: {issue:?}")))?,
+        profile_ref: molten_core::world_commit::SnapshotProfileRef::new(profile_ref).map_err(|issue| {
+            molten_node_host::error::Failure::invalid_harness(format!("invalid snapshot profile ref: {issue:?}"))
+        })?,
         cohort_ref,
     })
 }
 
-fn parse_parents(value: &Value<IOValue>, maximum: usize) -> Result<Vec<WorldCommitRef>> {
+fn parse_parents(
+    value: &preserves::Value<preserves::IOValue>,
+    maximum: usize,
+) -> molten_node_host::error::Result<Vec<molten_core::world_commit::WorldCommitRef>> {
     let values = wrapped_sequence(value, "parents", maximum)?;
     values
         .as_slice()
         .iter()
         .map(|value| {
             let reference = molten_preserves_shell::required_content_ref_string(value, "world commit parent")?;
-            WorldCommitRef::new(reference)
-                .map_err(|issue| Failure::invalid_harness(format!("invalid world commit parent: {issue:?}")))
+            molten_core::world_commit::WorldCommitRef::new(reference).map_err(|issue| {
+                molten_node_host::error::Failure::invalid_harness(format!("invalid world commit parent: {issue:?}"))
+            })
         })
         .collect()
 }
 
-fn parse_roots(value: &Value<IOValue>, maximum: usize) -> Result<Vec<WorldRootRef>> {
+fn parse_roots(
+    value: &preserves::Value<preserves::IOValue>,
+    maximum: usize,
+) -> molten_node_host::error::Result<Vec<molten_core::world_commit::WorldRootRef>> {
     let values = wrapped_sequence(value, "roots", maximum)?;
     values.as_slice().iter().map(parse_root).collect()
 }
 
-fn parse_root(value: &Value<IOValue>) -> Result<WorldRootRef> {
+fn parse_root(
+    value: &preserves::Value<preserves::IOValue>,
+) -> molten_node_host::error::Result<molten_core::world_commit::WorldRootRef> {
     let fields = wrapped_fields(value, "typed-root", TYPED_ROOT_RECORD_ARITY)?;
     let kind_text = molten_preserves_shell::required_string_field(&fields[0], "world root kind")?;
-    let kind = RootKind::parse(&kind_text)
-        .map_err(|_| Failure::invalid_harness(format!("unsupported world root kind {kind_text}")))?;
+    let kind = molten_core::world_commit::RootKind::parse(&kind_text).map_err(|_| {
+        molten_node_host::error::Failure::invalid_harness(format!("unsupported world root kind {kind_text}"))
+    })?;
     let reference = molten_preserves_shell::required_content_ref_string(&fields[1], "world root ref")?;
-    WorldRootRef::parse(kind, reference)
-        .map_err(|issue| Failure::invalid_harness(format!("invalid {} root ref: {issue:?}", kind.as_str())))
+    molten_core::world_commit::WorldRootRef::parse(kind, reference).map_err(|issue| {
+        molten_node_host::error::Failure::invalid_harness(format!("invalid {} root ref: {issue:?}", kind.as_str()))
+    })
 }
 
-fn parse_completeness(value: &Value<IOValue>, maximum: usize) -> Result<CompletenessClaim> {
+fn parse_completeness(
+    value: &preserves::Value<preserves::IOValue>,
+    maximum: usize,
+) -> molten_node_host::error::Result<molten_core::world_commit::CompletenessClaim> {
     let values = wrapped_sequence(value, "completeness", maximum)?;
     let mut required_roots = Vec::with_capacity(values.len());
     for value in values.as_slice() {
         let kind_text = molten_preserves_shell::required_string_field(value, "completeness root kind")?;
-        required_roots.push(
-            RootKind::parse(&kind_text)
-                .map_err(|_| Failure::invalid_harness(format!("unsupported completeness root kind {kind_text}")))?,
-        );
+        required_roots.push(molten_core::world_commit::RootKind::parse(&kind_text).map_err(|_| {
+            molten_node_host::error::Failure::invalid_harness(format!("unsupported completeness root kind {kind_text}"))
+        })?);
     }
-    Ok(CompletenessClaim { required_roots })
+    Ok(molten_core::world_commit::CompletenessClaim { required_roots })
 }
 
-fn parse_optional_ref(value: &Value<IOValue>, field: &str) -> Result<Option<String>> {
+fn parse_optional_ref(
+    value: &preserves::Value<preserves::IOValue>,
+    field: &str,
+) -> molten_node_host::error::Result<Option<String>> {
     let value = molten_preserves_shell::value_to_iovalue(value);
     if value.collect_simple_record("none", Some(0)).is_some() {
         return Ok(None);
     }
-    let fields = value
-        .collect_simple_record("some", Some(1))
-        .ok_or_else(|| Failure::invalid_harness(format!("expected <none> or <some ref> for {field}")))?;
+    let fields = value.collect_simple_record("some", Some(1)).ok_or_else(|| {
+        molten_node_host::error::Failure::invalid_harness(format!("expected <none> or <some ref> for {field}"))
+    })?;
     molten_preserves_shell::required_content_ref_string(&fields[0], field).map(Some)
 }
 
-fn wrapped_fields(value: &Value<IOValue>, label: &str, arity: u64) -> Result<Vec<Value<IOValue>>> {
+fn wrapped_fields(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+    arity: u64,
+) -> molten_node_host::error::Result<Vec<preserves::Value<preserves::IOValue>>> {
     let value = molten_preserves_shell::value_to_iovalue(value);
     let fields = molten_preserves_shell::simple_record_fields(&value, label, arity)?;
     Ok(fields.fields_iter().cloned().collect())
 }
 
-fn wrapped_sequence(value: &Value<IOValue>, label: &str, maximum: usize) -> Result<Vec<Value<IOValue>>> {
+fn wrapped_sequence(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+    maximum: usize,
+) -> molten_node_host::error::Result<Vec<preserves::Value<preserves::IOValue>>> {
     let fields = wrapped_fields(value, label, 1)?;
     let values = molten_preserves_shell::required_sequence_field(&fields[0], label)?;
     if values.len() > maximum {
-        return Err(Failure::invalid_harness(format!(
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "world commit {label} count {} exceeds maximum {maximum}",
             values.len()
         )));

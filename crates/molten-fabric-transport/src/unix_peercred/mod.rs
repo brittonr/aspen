@@ -31,10 +31,20 @@ pub enum LocalUnixTransportError {
 impl LocalUnixTransportError {
     #[must_use]
     pub fn policy_issue(&self) -> Option<molten_core::fabric_transport::LocalPeerCredIssue> {
+        type HostError = molten_node_host::zero_trust::unix_peercred::LocalUnixHostError;
         match self {
             Self::PolicyDenied(denial) => Some(denial.issue),
-            Self::Host(molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::Policy(issue)) => Some(*issue),
-            _ => None,
+            Self::Host(HostError::Policy(issue)) => Some(*issue),
+            Self::Host(
+                HostError::PeerCredLookupFailed(_)
+                | HostError::ProcfsProvenanceUnavailable(_)
+                | HostError::PidReuseRaceDetected { .. }
+                | HostError::ListenerBindFailed(_)
+                | HostError::AcceptFailed(_),
+            )
+            | Self::Io(_)
+            | Self::FrameTooLarge { .. }
+            | Self::UnexpectedStatusByte(_) => None,
         }
     }
 }
@@ -149,83 +159,8 @@ impl LocalUnixPeerCredServer {
             .accept()
             .await
             .map_err(|err| LocalUnixTransportError::Io(format!("accept failed: {err}")))?;
-
-        let max_bytes =
-            usize::try_from(molten_transport_fabric::unix_peercred::MAX_LOCAL_UNIX_HANDSHAKE_BYTES).unwrap_or(8_192);
-        let raw_handshake = match framing::read_bounded_frame(&mut stream, max_bytes).await {
-            Ok(bytes) => bytes,
-            Err(_) => {
-                let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(
-                    molten_core::fabric_transport::LocalPeerCredIssue::MissingCapabilityProof,
-                    "missing or malformed capability proofset frame",
-                ));
-                framing::send_denial_reply_best_effort(&mut stream, &denial).await;
-                return Err(LocalUnixTransportError::PolicyDenied(denial));
-            }
-        };
-
-        let handshake = match molten_transport_fabric::unix_peercred::decode_local_unix_handshake(&raw_handshake) {
-            Ok(frame) => frame,
-            Err(issue) => {
-                let denial =
-                    Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(issue, issue.code()));
-                framing::send_denial_reply_best_effort(&mut stream, &denial).await;
-                return Err(LocalUnixTransportError::PolicyDenied(denial));
-            }
-        };
-
-        let cred_before = stream.peer_cred().map_err(|err| {
-            LocalUnixTransportError::Host(
-                molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::PeerCredLookupFailed(err.to_string()),
-            )
-        })?;
-        let pid_before = cred_before.pid().and_then(|raw| u32::try_from(raw).ok());
-
-        let observation = match molten_node_host::zero_trust::unix_peercred::build_local_peer_observation(
-            cred_before.uid(),
-            cred_before.gid(),
-            pid_before,
-            handshake.socket_generation,
-            provenance_port,
-        ) {
-            Ok(obs) => obs,
-            Err(molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::Policy(issue)) => {
-                let denial =
-                    Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(issue, issue.code()));
-                framing::send_denial_reply_best_effort(&mut stream, &denial).await;
-                return Err(LocalUnixTransportError::PolicyDenied(denial));
-            }
-            Err(host_err) => {
-                let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(
-                    molten_core::fabric_transport::LocalPeerCredIssue::InvalidObservationPid,
-                    &host_err.to_string(),
-                ));
-                framing::send_denial_reply_best_effort(&mut stream, &denial).await;
-                return Err(LocalUnixTransportError::Host(host_err));
-            }
-        };
-
-        let cred_after = stream.peer_cred().map_err(|err| {
-            LocalUnixTransportError::Host(
-                molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::PeerCredLookupFailed(err.to_string()),
-            )
-        })?;
-        if cred_after.uid() != cred_before.uid()
-            || cred_after.gid() != cred_before.gid()
-            || cred_after.pid() != cred_before.pid()
-        {
-            let err = molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::PidReuseRaceDetected {
-                pid: observation.pid,
-                detail: "tokio UnixStream SO_PEERCRED changed during provenance extraction",
-            };
-            let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(
-                molten_core::fabric_transport::LocalPeerCredIssue::InvalidObservationPid,
-                &err.to_string(),
-            ));
-            framing::send_denial_reply_best_effort(&mut stream, &denial).await;
-            return Err(LocalUnixTransportError::Host(err));
-        }
-
+        let handshake = read_and_decode_handshake(&mut stream).await?;
+        let observation = verify_peer_observation(&mut stream, handshake.socket_generation, provenance_port).await?;
         let admission = match molten_transport_fabric::unix_peercred::admit_local_unix_request(
             &self.policy,
             &observation,
@@ -237,8 +172,92 @@ impl LocalUnixPeerCredServer {
                 return Err(LocalUnixTransportError::PolicyDenied(denial));
             }
         };
-
         framing::write_admit_reply(&mut stream, &admission.receipt).await?;
         Ok(AdmittedLocalUnixStream { stream, admission })
     }
+}
+
+#[cfg(unix)]
+async fn read_and_decode_handshake(
+    stream: &mut tokio::net::UnixStream,
+) -> Result<molten_transport_fabric::unix_peercred::LocalUnixHandshakeFrame, LocalUnixTransportError> {
+    let max_bytes =
+        usize::try_from(molten_transport_fabric::unix_peercred::MAX_LOCAL_UNIX_HANDSHAKE_BYTES).unwrap_or(8_192);
+    let raw_handshake = match framing::read_bounded_frame(stream, max_bytes).await {
+        Ok(bytes) => bytes,
+        Err(_) => {
+            let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(
+                molten_core::fabric_transport::LocalPeerCredIssue::MissingCapabilityProof,
+                "missing or malformed capability proofset frame",
+            ));
+            framing::send_denial_reply_best_effort(stream, &denial).await;
+            return Err(LocalUnixTransportError::PolicyDenied(denial));
+        }
+    };
+    match molten_transport_fabric::unix_peercred::decode_local_unix_handshake(&raw_handshake) {
+        Ok(frame) => Ok(frame),
+        Err(issue) => {
+            let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(issue, issue.code()));
+            framing::send_denial_reply_best_effort(stream, &denial).await;
+            Err(LocalUnixTransportError::PolicyDenied(denial))
+        }
+    }
+}
+
+#[cfg(unix)]
+async fn verify_peer_observation(
+    stream: &mut tokio::net::UnixStream,
+    socket_generation: u64,
+    provenance_port: &dyn PeerPidfdVerifierPort,
+) -> Result<molten_core::fabric_transport::LocalPeerCredentialObservation, LocalUnixTransportError> {
+    let cred_before = read_peer_cred(stream)?;
+    let pid_before = cred_before.pid().and_then(|raw| u32::try_from(raw).ok());
+    let observation = match molten_node_host::zero_trust::unix_peercred::build_local_peer_observation(
+        cred_before.uid(),
+        cred_before.gid(),
+        pid_before,
+        socket_generation,
+        provenance_port,
+    ) {
+        Ok(obs) => obs,
+        Err(molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::Policy(issue)) => {
+            let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(issue, issue.code()));
+            framing::send_denial_reply_best_effort(stream, &denial).await;
+            return Err(LocalUnixTransportError::PolicyDenied(denial));
+        }
+        Err(host_err) => {
+            let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(
+                molten_core::fabric_transport::LocalPeerCredIssue::InvalidObservationPid,
+                &host_err.to_string(),
+            ));
+            framing::send_denial_reply_best_effort(stream, &denial).await;
+            return Err(LocalUnixTransportError::Host(host_err));
+        }
+    };
+    let cred_after = read_peer_cred(stream)?;
+    if cred_after.uid() != cred_before.uid()
+        || cred_after.gid() != cred_before.gid()
+        || cred_after.pid() != cred_before.pid()
+    {
+        let err = molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::PidReuseRaceDetected {
+            pid: observation.pid,
+            detail: "tokio UnixStream SO_PEERCRED changed during provenance extraction",
+        };
+        let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(
+            molten_core::fabric_transport::LocalPeerCredIssue::InvalidObservationPid,
+            &err.to_string(),
+        ));
+        framing::send_denial_reply_best_effort(stream, &denial).await;
+        return Err(LocalUnixTransportError::Host(err));
+    }
+    Ok(observation)
+}
+
+#[cfg(unix)]
+fn read_peer_cred(stream: &tokio::net::UnixStream) -> Result<tokio::net::unix::UCred, LocalUnixTransportError> {
+    stream.peer_cred().map_err(|err| {
+        LocalUnixTransportError::Host(
+            molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::PeerCredLookupFailed(err.to_string()),
+        )
+    })
 }

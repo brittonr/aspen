@@ -2,19 +2,19 @@ use super::*;
 
 #[derive(Debug, Clone)]
 pub struct WorldHeadExecutionRequest {
-    pub claim: WorldHeadClaim,
-    pub history: Vec<WorldCommitHistoryNode>,
-    pub policy: WorldHeadPolicy,
-    pub authentication_policy: AuthenticationPolicy,
-    pub signatures: Vec<WorldHeadSignatureCarrier>,
-    pub currentness: WorldHeadCurrentnessObservation,
-    pub bounds: WorldHeadBounds,
+    pub claim: molten_core::world_head::WorldHeadClaim,
+    pub history: Vec<molten_core::world_head::WorldCommitHistoryNode>,
+    pub policy: molten_core::world_head::WorldHeadPolicy,
+    pub authentication_policy: artifact_auth_core::AuthenticationPolicy,
+    pub signatures: Vec<super::super::WorldHeadSignatureCarrier>,
+    pub currentness: molten_core::world_head::WorldHeadCurrentnessObservation,
+    pub bounds: molten_core::world_head::WorldHeadBounds,
 }
 
 #[derive(Debug, Clone)]
 pub struct WorldHeadAuthenticationResult {
-    pub observation: WorldHeadAuthenticationObservation,
-    pub statement_ref: WorldHeadStatementRef,
+    pub observation: molten_core::world_head::WorldHeadAuthenticationObservation,
+    pub statement_ref: molten_core::world_head::WorldHeadStatementRef,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,23 +42,28 @@ impl WorldHeadExecutionStatus {
 #[derive(Debug, Clone)]
 pub struct WorldHeadExecutionResult {
     pub status: WorldHeadExecutionStatus,
-    pub plan: Option<WorldHeadTransitionPlan>,
-    pub issues: Vec<WorldHeadIssue>,
-    pub receipt: CanonicalWorldHeadTransitionReceipt,
+    pub plan: Option<molten_core::world_head::WorldHeadTransitionPlan>,
+    pub issues: Vec<molten_core::world_head::WorldHeadIssue>,
+    pub receipt: super::super::CanonicalWorldHeadTransitionReceipt,
 }
 
 pub fn sign_world_head_claim<S: WorldHeadSigningPort>(
     signer: &mut S,
-    claim: &WorldHeadClaim,
-    role: WorldHeadSignerRole,
-) -> Result<(CanonicalWorldHeadClaim, WorldHeadSignatureCarrier, WorldHeadStatementRef)> {
-    let canonical = canonical_world_head_claim(claim)?;
+    claim: &molten_core::world_head::WorldHeadClaim,
+    role: molten_core::world_head::WorldHeadSignerRole,
+) -> molten_node_host::error::Result<(
+    super::super::CanonicalWorldHeadClaim,
+    super::super::WorldHeadSignatureCarrier,
+    molten_core::world_head::WorldHeadStatementRef,
+)> {
+    let canonical = super::super::canonical_world_head_claim(claim)?;
     let identity = signer.signer_identity(role, &claim.policy_ref).map_err(port_error)?;
-    let (statement, statement_ref) = world_head_artifact_statement(&canonical, WorldHeadArtifactAuthInput {
-        producer_id: &identity.producer_id,
-        key_id: &identity.key_id,
-        key_identity: identity.key_identity,
-    })?;
+    let (statement, statement_ref) =
+        super::super::world_head_artifact_statement(&canonical, super::super::WorldHeadArtifactAuthInput {
+            producer_id: &identity.producer_id,
+            key_id: &identity.key_id,
+            key_identity: identity.key_identity,
+        })?;
     let signature = signer.sign_statement(&statement, role, &claim.policy_ref).map_err(port_error)?;
     Ok((canonical, signature, statement_ref))
 }
@@ -69,27 +74,27 @@ pub fn sign_world_head_claim<S: WorldHeadSigningPort>(
 /// authority comes from `signer_authority`; neither is taken from the unsigned carrier.
 // r[impl molten.world_commit.world_head_truthful_receipts_and_verified_signers]
 pub fn evaluate_world_head_authentication<P: WorldHeadSignerAuthorityPort + ?Sized>(
-    claim: &CanonicalWorldHeadClaim,
-    policy: &AuthenticationPolicy,
-    carriers: &[WorldHeadSignatureCarrier],
+    claim: &super::super::CanonicalWorldHeadClaim,
+    policy: &artifact_auth_core::AuthenticationPolicy,
+    carriers: &[super::super::WorldHeadSignatureCarrier],
     signer_authority: &mut P,
-) -> Result<WorldHeadAuthenticationResult> {
-    let scope = world_head_authentication_scope(claim)?;
+) -> molten_node_host::error::Result<WorldHeadAuthenticationResult> {
+    let scope = super::super::world_head_authentication_scope(claim)?;
     let statements = carriers
         .iter()
         .map(|carrier| {
             let key_identity = artifact_auth_ed25519::public_key_identity(&carrier.public_key_bytes);
-            world_head_artifact_statement(claim, WorldHeadArtifactAuthInput {
+            super::super::world_head_artifact_statement(claim, super::super::WorldHeadArtifactAuthInput {
                 producer_id: &carrier.producer_id,
                 key_id: &carrier.key_id,
                 key_identity,
             })
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<molten_node_host::error::Result<Vec<_>>>()?;
     let evidence = statements
         .iter()
         .zip(carriers)
-        .map(|((statement, _), carrier)| Ed25519Evidence {
+        .map(|((statement, _), carrier)| artifact_auth_ed25519::Ed25519Evidence {
             statement,
             generation: carrier.key_generation,
             public_key_bytes: &carrier.public_key_bytes,
@@ -111,15 +116,20 @@ pub fn evaluate_world_head_authentication<P: WorldHeadSignerAuthorityPort + ?Siz
                 &mut *signer_authority,
             )
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<molten_node_host::error::Result<Vec<_>>>()?;
     let statement_ref = statement_set_ref(&statements)?;
-    let decision_ref = WorldHeadAuthenticationDecisionRef::new(format!("blake3:{}", decision.decision_blake3))
-        .map_err(|error| Failure::invalid_harness(format!("invalid authentication decision ref: {error}")))?;
+    let decision_ref = molten_core::world_head::WorldHeadAuthenticationDecisionRef::new(format!(
+        "blake3:{}",
+        decision.decision_blake3
+    ))
+    .map_err(|error| {
+        molten_node_host::error::Failure::invalid_harness(format!("invalid authentication decision ref: {error}"))
+    })?;
     let is_policy_matches = policy.profile_id == scope.profile_id
         && scope.verifier_context.digest_hex
             == molten_preserves_shell::content_ref_hex(claim.claim.policy_ref.as_str())?;
     Ok(WorldHeadAuthenticationResult {
-        observation: WorldHeadAuthenticationObservation {
+        observation: molten_core::world_head::WorldHeadAuthenticationObservation {
             statement_ref: statement_ref.clone(),
             decision_ref,
             passed: decision.passed,
@@ -135,19 +145,19 @@ pub fn execute_world_head_transition<S, A>(
     store: &mut S,
     authority: &mut A,
     request: &WorldHeadExecutionRequest,
-) -> Result<WorldHeadExecutionResult>
+) -> molten_node_host::error::Result<WorldHeadExecutionResult>
 where
     S: WorldHeadStatePort + WorldHeadReconciliationPort,
     A: WorldHeadAuthorityPort,
 {
-    let canonical = canonical_world_head_claim(&request.claim)?;
+    let canonical = super::super::canonical_world_head_claim(&request.claim)?;
     let current = store.read_head(&request.claim.branch_id).map_err(port_error)?;
     let authentication =
         evaluate_world_head_authentication(&canonical, &request.authentication_policy, &request.signatures, authority)?;
     let authority_observation = authority
         .observe_authority(&request.claim.branch_id, &request.claim.policy_ref, request.claim.expected_generation)
         .map_err(port_error)?;
-    let plan_request = WorldHeadPlanRequest {
+    let plan_request = molten_core::world_head::WorldHeadPlanRequest {
         claim_ref: canonical.claim_ref.clone(),
         claim: request.claim.clone(),
         current,
@@ -158,8 +168,8 @@ where
         currentness: request.currentness.clone(),
         bounds: request.bounds.clone(),
     };
-    let decision = plan_world_head_transition(&plan_request);
-    let WorldHeadDecision::Admitted(plan) = decision else {
+    let decision = molten_core::world_head::plan_world_head_transition(&plan_request);
+    let molten_core::world_head::WorldHeadDecision::Admitted(plan) = decision else {
         return denied_execution(decision, &canonical, &authentication, authority_observation.authority_ref.as_str());
     };
     let receipt_context = OutcomeReceiptContext {

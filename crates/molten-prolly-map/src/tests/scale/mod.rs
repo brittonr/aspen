@@ -5,12 +5,7 @@
 //! byte footprint, and explicitly records the upstream `MAX_ENTRIES = 4_096`
 //! single-map ceiling in `molten-core`.
 
-use std::time::Duration;
-use std::time::Instant;
-
 use molten_core::prolly_map::*;
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::NamespaceKind;
 
 use super::super::*;
 
@@ -28,7 +23,7 @@ struct SeedStats {
     mid_shard_id: String,
     mid_root: PublishedProllyRoot,
     mid_snapshot: MapSnapshot,
-    elapsed: Duration,
+    elapsed: std::time::Duration,
 }
 
 fn make_entry(index: usize, fill: u8) -> SemanticEntry {
@@ -43,6 +38,7 @@ fn total_block_bytes(snapshot: &MapSnapshot) -> usize {
 }
 
 fn seed_shards(
+    clock: &cap_std::time::MonotonicClock,
     store: &mut LocalProllyBlockStore,
     profile: &ProllyProfile,
     label: &str,
@@ -50,7 +46,7 @@ fn seed_shards(
 ) -> SeedStats {
     let shard_cap = usize::try_from(profile.limits.max_entries).expect("max_entries");
     let shard_count = total_entries.div_ceil(shard_cap);
-    let seed_start = Instant::now();
+    let seed_start = clock.now();
     let mut total_blocks = 0usize;
     let mut total_bytes = 0usize;
     let mut max_height = 0u16;
@@ -108,11 +104,12 @@ fn seed_shards(
         mid_shard_id,
         mid_root: mid_shard_root.expect("mid shard root"),
         mid_snapshot: mid_shard_snapshot.expect("mid shard snapshot"),
-        elapsed: seed_start.elapsed(),
+        elapsed: clock.elapsed(seed_start),
     }
 }
 
 fn measure_point_lookup_us(
+    clock: &cap_std::time::MonotonicClock,
     profile: &ProllyProfile,
     snapshot: &MapSnapshot,
     seed: &SeedStats,
@@ -121,7 +118,7 @@ fn measure_point_lookup_us(
     let shard_start = seed.mid_shard_idx * seed.shard_cap;
     let shard_len = ((seed.mid_shard_idx + 1) * seed.shard_cap).min(total_entries) - shard_start;
     let expected_updated_value = vec![b'z'; PROFILE_VALUE_BYTES];
-    let lookup_start = Instant::now();
+    let lookup_start = clock.now();
     for sample in 0..POINT_LOOKUP_SAMPLES {
         let offset = (sample * 17).checked_rem(shard_len).expect("non-zero shard_len");
         let idx = shard_start + offset;
@@ -131,35 +128,41 @@ fn measure_point_lookup_us(
             assert_eq!(found.value, expected_updated_value);
         }
     }
-    lookup_start.elapsed().as_secs_f64() * 1_000_000.0 / (POINT_LOOKUP_SAMPLES as f64)
+    clock.elapsed(lookup_start).as_secs_f64() * 1_000_000.0 / (POINT_LOOKUP_SAMPLES as f64)
 }
 
-fn measure_partitioned(store: &mut LocalProllyBlockStore, profile: &ProllyProfile, label: &str, total_entries: usize) {
-    let seed = seed_shards(store, profile, label, total_entries);
+fn measure_partitioned(
+    clock: &cap_std::time::MonotonicClock,
+    store: &mut LocalProllyBlockStore,
+    profile: &ProllyProfile,
+    label: &str,
+    total_entries: usize,
+) {
+    let seed = seed_shards(clock, store, profile, label, total_entries);
 
     // 2. Single-key edit (in-memory plan_edits + durable publish_prolly_edit, AND end-to-end with
     //    load_prolly_snapshot from redb).
     let target_entry = make_entry(seed.mid_global_index, b'z');
-    let edit_plan_start = Instant::now();
+    let edit_plan_start = clock.now();
     let update =
         plan_edits(profile, &seed.mid_snapshot, &[MapEdit::Update(target_entry)]).expect("plan single-key edit");
-    let edit_plan_elapsed = edit_plan_start.elapsed();
+    let edit_plan_elapsed = clock.elapsed(edit_plan_start);
 
-    let publish_start = Instant::now();
+    let publish_start = clock.now();
     let expected = ExpectedProllyRoot {
         root_ref: Some(seed.mid_root.root.root_ref.clone()),
         generation: seed.mid_root.generation,
     };
     let pub_receipt = publish_prolly_edit(store, &seed.mid_shard_id, &expected, &update).expect("publish edit");
     assert_eq!(pub_receipt.status, ProllyPublicationStatus::Applied);
-    let publish_elapsed = publish_start.elapsed();
+    let publish_elapsed = clock.elapsed(publish_start);
 
     // 3. Cold snapshot reload from redb + point-lookup latency.
     let updated_root = store.read_root(&seed.mid_shard_id).expect("read updated root").expect("updated root");
-    let load_start = Instant::now();
+    let load_start = clock.now();
     let loaded = load_prolly_snapshot(store, profile, updated_root.root).expect("load snapshot");
-    let load_elapsed = load_start.elapsed();
-    let lookup_avg_us = measure_point_lookup_us(profile, &loaded.snapshot, &seed, total_entries);
+    let load_elapsed = clock.elapsed(load_start);
+    let lookup_avg_us = measure_point_lookup_us(clock, profile, &loaded.snapshot, &seed, total_entries);
 
     let raw_payload_bytes = total_entries * (12 + PROFILE_VALUE_BYTES);
     eprintln!(
@@ -193,14 +196,15 @@ fn prolly_map_scale_baseline_1k_4k_10k_100k() {
     assert!(cap_err.contains(&ProllyIssue::EntryLimitExceeded), "expected EntryLimitExceeded, got {cap_err:?}");
     eprintln!("PROLLY_NATIVE_MAX_ENTRIES={} (10k_single_map={:?})", profile.limits.max_entries, cap_err);
 
+    let clock = cap_std::time::MonotonicClock::new(cap_std::ambient_authority());
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("tempdir");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone dir"));
+    let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone dir"));
     root.create_layout().expect("layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage");
     let mut store = LocalProllyBlockStore::open(&storage).expect("open store");
 
-    measure_partitioned(&mut store, &profile, "1k-native", 1_000);
-    measure_partitioned(&mut store, &profile, "4k-cap", 4_096);
-    measure_partitioned(&mut store, &profile, "10k-sharded", 10_000);
-    measure_partitioned(&mut store, &profile, "100k-sharded", 100_000);
+    measure_partitioned(&clock, &mut store, &profile, "1k-native", 1_000);
+    measure_partitioned(&clock, &mut store, &profile, "4k-cap", 4_096);
+    measure_partitioned(&clock, &mut store, &profile, "10k-sharded", 10_000);
+    measure_partitioned(&clock, &mut store, &profile, "100k-sharded", 100_000);
 }

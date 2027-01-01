@@ -1,8 +1,4 @@
-use chaoscontrol_snapshot_descriptor::SnapshotDescriptor;
-use chaoscontrol_snapshot_descriptor::validate_descriptor;
 use molten_core::world_benchmark::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChaosControlSnapshotSharingObservation {
@@ -24,17 +20,19 @@ pub struct ChaosControlSnapshotBenchmarkObservation {
 // r[impl molten.world_bench.snapshot_profiles]
 pub fn bind_chaoscontrol_snapshot(
     descriptor_ref: String,
-    descriptor: &SnapshotDescriptor,
-) -> Result<WorldBenchmarkSnapshotBinding> {
-    validate_descriptor(descriptor)
-        .map_err(|error| Failure::invalid_harness(format!("ChaosControl snapshot descriptor denied: {error:?}")))?;
+    descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor,
+) -> molten_node_host::error::Result<WorldBenchmarkSnapshotBinding> {
+    chaoscontrol_snapshot_descriptor::validate_descriptor(descriptor).map_err(|error| {
+        molten_node_host::error::Failure::invalid_harness(format!("ChaosControl snapshot descriptor denied: {error:?}"))
+    })?;
     if descriptor.completeness_profile != CHAOSCONTROL_SNAPSHOT_PROFILE {
-        return Err(Failure::invalid_harness(
+        return Err(molten_node_host::error::Failure::invalid_harness(
             "ChaosControl snapshot descriptor profile drifted from the exact benchmark cohort",
         ));
     }
-    let closure_members = u64::try_from(descriptor.payload.members.len())
-        .map_err(|_| Failure::invalid_harness("ChaosControl snapshot closure member count overflow"))?;
+    let closure_members = u64::try_from(descriptor.payload.members.len()).map_err(|_| {
+        molten_node_host::error::Failure::invalid_harness("ChaosControl snapshot closure member count overflow")
+    })?;
     Ok(WorldBenchmarkSnapshotBinding {
         descriptor_ref,
         source_revision: CHAOSCONTROL_SNAPSHOT_REVISION.to_string(),
@@ -46,32 +44,32 @@ pub fn bind_chaoscontrol_snapshot(
 
 pub fn instrument_chaoscontrol_snapshot(
     descriptor_ref: String,
-    descriptor: &SnapshotDescriptor,
+    descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor,
     observation: &ChaosControlSnapshotSharingObservation,
-) -> Result<ChaosControlSnapshotBenchmarkObservation> {
-    molten_preserves_shell::validate_content_ref(&observation.observation_ref)
-        .map_err(|_| Failure::invalid_harness("ChaosControl sharing observation ref is invalid"))?;
+) -> molten_node_host::error::Result<ChaosControlSnapshotBenchmarkObservation> {
+    molten_preserves_shell::validate_content_ref(&observation.observation_ref).map_err(|_| {
+        molten_node_host::error::Failure::invalid_harness("ChaosControl sharing observation ref is invalid")
+    })?;
     if observation.page_size_bytes == 0 || !descriptor.topology.memory_bytes.is_multiple_of(observation.page_size_bytes)
     {
-        return Err(Failure::invalid_harness(
+        return Err(molten_node_host::error::Failure::invalid_harness(
             "ChaosControl sharing page geometry does not cover exact snapshot memory",
         ));
     }
-    let page_count = descriptor
-        .topology
-        .memory_bytes
-        .checked_div(observation.page_size_bytes)
-        .ok_or_else(|| Failure::invalid_harness("ChaosControl sharing page size is zero"))?;
+    let page_count =
+        descriptor.topology.memory_bytes.checked_div(observation.page_size_bytes).ok_or_else(|| {
+            molten_node_host::error::Failure::invalid_harness("ChaosControl sharing page size is zero")
+        })?;
     let observed_pages = observation
         .copied_pages
         .checked_add(observation.mapped_pages)
-        .ok_or_else(|| Failure::invalid_harness("ChaosControl sharing page count overflow"))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("ChaosControl sharing page count overflow"))?;
     let expected_physical_bytes = observation
         .copied_pages
         .checked_mul(observation.page_size_bytes)
-        .ok_or_else(|| Failure::invalid_harness("ChaosControl sharing byte count overflow"))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("ChaosControl sharing byte count overflow"))?;
     if observed_pages != page_count || observation.physical_bytes_written != expected_physical_bytes {
-        return Err(Failure::invalid_harness(
+        return Err(molten_node_host::error::Failure::invalid_harness(
             "ChaosControl sharing observation is incomplete or internally inconsistent",
         ));
     }

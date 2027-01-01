@@ -1,8 +1,5 @@
-use basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON;
 use molten_core::world_branch_authority::*;
-use molten_core::world_commit::WorldCommitRef;
 use molten_core::world_promotion::*;
-use molten_node_host::error::Result;
 
 use super::fixture::*;
 use super::*;
@@ -11,7 +8,7 @@ impl PromotionReservationPort for Runtime {
     fn admit_promotion_reservation(
         &mut self,
         plan: &WorldBranchAuthorityPlan,
-    ) -> Result<WorldBranchPromotionReservationAdmission> {
+    ) -> molten_node_host::error::Result<WorldBranchPromotionReservationAdmission> {
         self.promotion_calls += 1;
         let (promotion, committed, selected_ref) = promotion_material(plan);
         let mut admission = bind_world_branch_promotion_reservation(plan, &promotion, &committed, &selected_ref)?;
@@ -26,7 +23,10 @@ impl PromotionReservationPort for Runtime {
 }
 
 impl BranchActivationPort for Runtime {
-    fn activate(&mut self, _decision: &WorldBranchActivationDecision) -> Result<ActivationOutcome> {
+    fn activate(
+        &mut self,
+        _decision: &WorldBranchActivationDecision,
+    ) -> molten_node_host::error::Result<ActivationOutcome> {
         self.activation_calls += 1;
         if self.activation_unknown {
             Ok(ActivationOutcome::Unknown)
@@ -35,14 +35,17 @@ impl BranchActivationPort for Runtime {
         }
     }
 
-    fn reconcile_activation(&mut self, _decision: &WorldBranchActivationDecision) -> Result<ActivationOutcome> {
+    fn reconcile_activation(
+        &mut self,
+        _decision: &WorldBranchActivationDecision,
+    ) -> molten_node_host::error::Result<ActivationOutcome> {
         self.activation_reconcile_calls += 1;
         Ok(self.activation_reconcile_outcome)
     }
 }
 
 impl BranchAuthorityReceiptPort for Runtime {
-    fn publish_receipt(&mut self, _receipt_ref: &str, canonical_json: &[u8]) -> Result<()> {
+    fn publish_receipt(&mut self, _receipt_ref: &str, canonical_json: &[u8]) -> molten_node_host::error::Result<()> {
         self.receipt_bytes.push(canonical_json.to_vec());
         Ok(())
     }
@@ -187,7 +190,7 @@ fn activation_rechecks_policy_and_reconciles_unknown_outcomes() {
 #[test]
 fn promotion_adapter_requires_complete_committed_exact_reservations() {
     let authority = plan_world_branch_authority(
-        DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
+        basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
         &facts(CapabilityKind::DeferredEffect, WorldBranchAction::Promote),
         &current("promotion-current"),
     );
@@ -205,7 +208,8 @@ fn promotion_adapter_requires_complete_committed_exact_reservations() {
     assert!(bind_world_branch_promotion_reservation(&authority, &promotion, &uncommitted, &selected_ref,).is_err());
 
     let mut crossed = committed;
-    crossed[0].candidate_head = WorldCommitRef::new(content_ref("crossed-candidate")).expect("candidate ref");
+    crossed[0].candidate_head =
+        molten_core::world_commit::WorldCommitRef::new(content_ref("crossed-candidate")).expect("candidate ref");
     assert!(bind_world_branch_promotion_reservation(&authority, &promotion, &crossed, &selected_ref).is_err());
 }
 

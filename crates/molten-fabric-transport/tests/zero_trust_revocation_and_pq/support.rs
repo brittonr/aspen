@@ -9,11 +9,12 @@ pub(crate) const LEAN_DIGEST: &str = "blake3:11111111111111111111111111111111111
 
 pub(crate) struct LiveTestClock {
     pub(crate) origin: std::time::Instant,
+    pub(crate) now: fn() -> std::time::Instant,
 }
 
 impl RevocationClockPort for LiveTestClock {
     fn now_ms(&self) -> u64 {
-        let elapsed = self.origin.elapsed();
+        let elapsed = (self.now)().saturating_duration_since(self.origin);
         elapsed.as_secs().saturating_mul(1_000).saturating_add(u64::from(elapsed.subsec_millis()))
     }
 }

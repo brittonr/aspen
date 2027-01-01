@@ -1,8 +1,4 @@
-use molten_core::fabric_simulation::EligibleChoice;
 use molten_core::world_faults::*;
-use molten_node_host::error::Result;
-
-use super::CanonicalWorldFaultReceipt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WorldFaultInterruption {
@@ -15,22 +11,22 @@ pub struct WorldFaultInterruption {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldConcurrentExecution {
     pub observations: Vec<ConcurrentOperationObservation>,
-    pub scheduler_choices: Vec<EligibleChoice>,
+    pub scheduler_choices: Vec<molten_core::fabric_simulation::EligibleChoice>,
 }
 
 // r[impl molten.world_faults.shell_boundary]
 pub trait WorldFaultControlPort {
-    fn interrupt(&mut self, case: &WorldFaultCase) -> Result<WorldFaultInterruption>;
+    fn interrupt(&mut self, case: &WorldFaultCase) -> molten_node_host::error::Result<WorldFaultInterruption>;
 }
 
 // r[impl molten.world_faults.shell_boundary]
 pub trait WorldFaultRestartPort {
-    fn restart(&mut self, case: &WorldFaultCase) -> Result<()>;
+    fn restart(&mut self, case: &WorldFaultCase) -> molten_node_host::error::Result<()>;
 }
 
 // r[impl molten.world_faults.shell_boundary]
 pub trait WorldFaultDurableObservationPort {
-    fn read_back(&mut self, case: &WorldFaultCase) -> Result<DurableReadBack>;
+    fn read_back(&mut self, case: &WorldFaultCase) -> molten_node_host::error::Result<DurableReadBack>;
 }
 
 // r[impl molten.world_faults.shell_boundary]
@@ -40,7 +36,7 @@ pub trait WorldFaultOwnerDecisionPort {
         case: &WorldFaultCase,
         interruption: WorldFaultInterruption,
         read_back: &DurableReadBack,
-    ) -> Result<RecoveryClass>;
+    ) -> molten_node_host::error::Result<RecoveryClass>;
 }
 
 // r[impl molten.world_faults.concurrency]
@@ -48,13 +44,16 @@ pub trait WorldConcurrentSchedulePort {
     fn execute_schedule(
         &mut self,
         schedule: &ConcurrentSchedule,
-        eligible_by_position: &[Vec<EligibleChoice>],
-    ) -> Result<WorldConcurrentExecution>;
+        eligible_by_position: &[Vec<molten_core::fabric_simulation::EligibleChoice>],
+    ) -> molten_node_host::error::Result<WorldConcurrentExecution>;
 }
 
 // r[impl molten.world_faults.receipt]
 pub trait WorldFaultReceiptPort {
-    fn publish_receipt(&mut self, record: &CanonicalWorldFaultReceipt) -> Result<String>;
+    fn publish_receipt(
+        &mut self,
+        record: &super::CanonicalWorldFaultReceipt,
+    ) -> molten_node_host::error::Result<String>;
 }
 
 pub struct WorldFaultHarnessPorts<'a> {

@@ -1,14 +1,5 @@
-use std::collections::VecDeque;
-
-use basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON;
-use basalt::world_branch_authority::parse_branch_authority_policy;
 use molten_core::world_branch_authority::*;
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_head::WorldBranchClass;
-use molten_core::world_head::WorldBranchId;
-use molten_core::world_head::WorldHeadPolicyRef;
 use molten_core::world_promotion::*;
-use molten_node_host::error::Result;
 
 use super::*;
 
@@ -66,7 +57,7 @@ pub(super) fn current(label: &str) -> CurrentAuthorityFacts {
 }
 
 pub(super) struct Runtime {
-    pub(super) current: VecDeque<CurrentAuthorityFacts>,
+    pub(super) current: std::collections::VecDeque<CurrentAuthorityFacts>,
     pub(super) transfer_unknown: bool,
     pub(super) reconcile_available: bool,
     pub(super) simulation_deterministic: bool,
@@ -91,7 +82,7 @@ pub(super) struct Runtime {
 impl Runtime {
     pub(super) fn new() -> Self {
         Self {
-            current: VecDeque::from([current("initial"), current("activation")]),
+            current: std::collections::VecDeque::from([current("initial"), current("activation")]),
             transfer_unknown: false,
             reconcile_available: true,
             simulation_deterministic: true,
@@ -151,13 +142,16 @@ impl Runtime {
 pub(super) fn promotion_material(
     plan: &WorldBranchAuthorityPlan,
 ) -> (WorldPromotionPlan, Vec<WorldReleaseReservation>, WorldReleaseReservationRef) {
-    let policy_ref = WorldHeadPolicyRef::new(content_ref("promotion-policy")).expect("policy ref");
+    let policy_ref =
+        molten_core::world_head::WorldHeadPolicyRef::new(content_ref("promotion-policy")).expect("policy ref");
     let request = WorldPromotionRequest {
         operation_ref: WorldPromotionOperationRef::new(content_ref("promotion-operation")).expect("operation ref"),
-        branch_id: WorldBranchId::new("release").expect("branch id"),
-        branch_class: WorldBranchClass::Candidate,
-        expected_head: WorldCommitRef::new(content_ref("promotion-active")).expect("active head"),
-        candidate_head: WorldCommitRef::new(content_ref("promotion-candidate")).expect("candidate head"),
+        branch_id: molten_core::world_head::WorldBranchId::new("release").expect("branch id"),
+        branch_class: molten_core::world_head::WorldBranchClass::Candidate,
+        expected_head: molten_core::world_commit::WorldCommitRef::new(content_ref("promotion-active"))
+            .expect("active head"),
+        candidate_head: molten_core::world_commit::WorldCommitRef::new(content_ref("promotion-candidate"))
+            .expect("candidate head"),
         expected_generation: POLICY_GENERATION,
         policy_ref: policy_ref.clone(),
         authority: WorldPromotionAuthorityObservation {
@@ -188,12 +182,14 @@ pub(super) fn promotion_material(
 }
 
 impl CurrentBranchPolicyPort for Runtime {
-    fn observe_policy(&mut self) -> Result<CurrentPolicyObservation> {
-        let policy =
-            parse_branch_authority_policy(DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON).expect("valid Basalt policy");
+    fn observe_policy(&mut self) -> molten_node_host::error::Result<CurrentPolicyObservation> {
+        let policy = basalt::world_branch_authority::parse_branch_authority_policy(
+            basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
+        )
+        .expect("valid Basalt policy");
         self.policy_calls += 1;
         Ok(CurrentPolicyObservation {
-            policy_json: DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON.to_string(),
+            policy_json: basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON.to_string(),
             policy_ref: policy.identity().to_string(),
             generation: policy.generation(),
             current: self.policy_calls == 1 || self.activation_policy_current,
@@ -202,7 +198,10 @@ impl CurrentBranchPolicyPort for Runtime {
 }
 
 impl CurrentBranchAuthorityPort for Runtime {
-    fn observe_authority(&mut self, _facts: &WorldBranchAuthorityFacts) -> Result<CurrentAuthorityFacts> {
+    fn observe_authority(
+        &mut self,
+        _facts: &WorldBranchAuthorityFacts,
+    ) -> molten_node_host::error::Result<CurrentAuthorityFacts> {
         Ok(self.current.pop_front().expect("bounded authority observation"))
     }
 }
@@ -211,14 +210,17 @@ impl DestinationGrantPort for Runtime {
     fn realize_destination_grant(
         &mut self,
         plan: &WorldBranchAuthorityPlan,
-    ) -> Result<WorldBranchRealizationObservation> {
+    ) -> molten_node_host::error::Result<WorldBranchRealizationObservation> {
         self.grant_calls += 1;
         Ok(Self::realization(plan, content_ref("grant-operation"), true, None))
     }
 }
 
 impl LinearAuthorityTransferPort for Runtime {
-    fn observe_ownership(&mut self, plan: &WorldBranchAuthorityPlan) -> Result<LinearOwnershipObservation> {
+    fn observe_ownership(
+        &mut self,
+        plan: &WorldBranchAuthorityPlan,
+    ) -> molten_node_host::error::Result<LinearOwnershipObservation> {
         self.ownership_calls += 1;
         let is_initial = self.ownership_calls == 1;
         Ok(LinearOwnershipObservation {
@@ -243,7 +245,7 @@ impl LinearAuthorityTransferPort for Runtime {
         plan: &WorldBranchAuthorityPlan,
         expected_generation: u64,
         operation_ref: &str,
-    ) -> Result<LinearTransferOutcome> {
+    ) -> molten_node_host::error::Result<LinearTransferOutcome> {
         self.transfer_calls += 1;
         if self.transfer_unknown {
             Ok(LinearTransferOutcome::Unknown)
@@ -261,7 +263,7 @@ impl LinearAuthorityTransferPort for Runtime {
         &mut self,
         plan: &WorldBranchAuthorityPlan,
         operation_ref: &str,
-    ) -> Result<Option<WorldBranchRealizationObservation>> {
+    ) -> molten_node_host::error::Result<Option<WorldBranchRealizationObservation>> {
         Ok(self
             .reconcile_available
             .then(|| Self::realization(plan, operation_ref.to_string(), false, Some(DESTINATION_GENERATION))))
@@ -269,7 +271,10 @@ impl LinearAuthorityTransferPort for Runtime {
 }
 
 impl SimulationAuthorityPort for Runtime {
-    fn bind_simulation(&mut self, plan: &WorldBranchAuthorityPlan) -> Result<WorldBranchRealizationObservation> {
+    fn bind_simulation(
+        &mut self,
+        plan: &WorldBranchAuthorityPlan,
+    ) -> molten_node_host::error::Result<WorldBranchRealizationObservation> {
         self.simulation_calls += 1;
         let mut observation = Self::realization(plan, content_ref("simulation-operation"), true, None);
         observation.simulation_adapter_deterministic = self.simulation_deterministic;

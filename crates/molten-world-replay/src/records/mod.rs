@@ -2,7 +2,6 @@ mod receipt;
 mod support;
 mod value;
 
-use preserves::IOValue;
 pub use receipt::*;
 pub use value::*;
 
@@ -17,6 +16,6 @@ pub const WORLD_REPLAY_IMPORT_RECEIPT_RECORD: &str = "molten-world-replay-import
 pub struct CanonicalWorldReplayRecord {
     pub kind: &'static str,
     pub record_ref: String,
-    pub value: IOValue,
+    pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }

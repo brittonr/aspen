@@ -1,5 +1,5 @@
-//! Persistence-before-send effect partitioning, atomic batch execution, and post-persist effect
-//! dispatch for [`super::RuntimeDriver`].
+//! Persistence-before-send effect partitioning and atomic batch execution for
+//! [`super::RuntimeDriver`].
 
 use crate::member::backend::RaftStorageBackend;
 use crate::member::backend::RaftTransportBackend;
@@ -32,30 +32,48 @@ pub(super) fn partition_effects(effects: Vec<Effect>) -> (Vec<Effect>, Vec<Effec
     (persistence, post_persist)
 }
 
+struct CollectedPersistenceBatch {
+    truncate_from: Option<u64>,
+    entries: Vec<molten_raft_core::model::ReplicatedEntry>,
+    snapshot_effect: Option<(molten_raft_core::model::ReplicaSnapshot, bool)>,
+    hard_state: Option<crate::storage::PersistedHardState>,
+}
+
+fn persisted_entry_count(effect: &Effect) -> usize {
+    match effect {
+        Effect::PersistEntries { entries: batch, .. } => batch.len(),
+        Effect::PersistHardState { .. }
+        | Effect::PersistRebuildMarker { .. }
+        | Effect::FlushLog { .. }
+        | Effect::PersistCommit { .. }
+        | Effect::PersistSnapshot { .. }
+        | Effect::Send { .. }
+        | Effect::ArmElectionTimer { .. }
+        | Effect::ArmHeartbeatTimer
+        | Effect::RestoreApplicationSnapshot { .. }
+        | Effect::ApplyCommitted { .. }
+        | Effect::ProposalOutcome { .. }
+        | Effect::ReadOutcome { .. }
+        | Effect::LifecycleChanged { .. } => 0,
+    }
+}
+
 impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> {
-    pub(super) fn execute_persistence_batch(
-        &mut self,
+    fn collect_persistence_batch(
+        &self,
         next_replica: &molten_raft_core::model::ReplicaState,
-        effects: Vec<molten_raft_core::model::ReplicaEffect>,
-    ) -> Result<(), crate::member::RuntimeError> {
-        if effects.is_empty() {
-            return Ok(());
-        }
-        let total_entries: usize = effects
-            .iter()
-            .map(|effect| match effect {
-                molten_raft_core::model::ReplicaEffect::PersistEntries { entries: batch, .. } => batch.len(),
-                _ => 0,
-            })
-            .sum();
+        effects: Vec<Effect>,
+    ) -> CollectedPersistenceBatch {
+        let total_entries: usize = effects.iter().map(persisted_entry_count).sum();
         let mut truncate_from: Option<u64> = None;
-        let mut entries: Vec<molten_raft_core::model::ReplicatedEntry> = Vec::with_capacity(total_entries);
-        let mut snapshot_effect: Option<(molten_raft_core::model::ReplicaSnapshot, bool)> = None;
-        let mut hard_state: Option<crate::storage::PersistedHardState> = None;
+        let mut entries = Vec::with_capacity(total_entries);
+        let mut snapshot_effect = None;
+        let mut hard_state = None;
+        let is_recovering = matches!(next_replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_));
 
         for effect in effects {
             match effect {
-                molten_raft_core::model::ReplicaEffect::PersistEntries {
+                Effect::PersistEntries {
                     truncate_from: tf,
                     entries: batch_entries,
                 } => {
@@ -64,8 +82,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
                     }
                     entries.extend(batch_entries);
                 }
-                molten_raft_core::model::ReplicaEffect::FlushLog { .. } => {}
-                molten_raft_core::model::ReplicaEffect::PersistSnapshot {
+                Effect::PersistSnapshot {
                     snapshot,
                     is_suffix_retained,
                 } => {
@@ -75,10 +92,10 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
                         next_replica,
                         next_replica.current_term,
                         next_replica.voted_for.clone(),
-                        matches!(next_replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
+                        is_recovering,
                     ));
                 }
-                molten_raft_core::model::ReplicaEffect::PersistHardState {
+                Effect::PersistHardState {
                     term,
                     voted_for,
                     is_recovery_required,
@@ -91,31 +108,58 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
                         is_recovery_required,
                     ));
                 }
-                molten_raft_core::model::ReplicaEffect::PersistRebuildMarker { .. }
-                | molten_raft_core::model::ReplicaEffect::PersistCommit { .. } => {
+                Effect::PersistRebuildMarker { .. } | Effect::PersistCommit { .. } => {
                     hard_state = Some(super::envelope::hard_state_snapshot_for(
                         self,
                         next_replica,
                         next_replica.current_term,
                         next_replica.voted_for.clone(),
-                        matches!(next_replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
+                        is_recovering,
                     ));
                 }
-                _ => {}
+                Effect::FlushLog { .. }
+                | Effect::Send { .. }
+                | Effect::ArmElectionTimer { .. }
+                | Effect::ArmHeartbeatTimer
+                | Effect::RestoreApplicationSnapshot { .. }
+                | Effect::ApplyCommitted { .. }
+                | Effect::ProposalOutcome { .. }
+                | Effect::ReadOutcome { .. }
+                | Effect::LifecycleChanged { .. } => {}
             }
         }
+        CollectedPersistenceBatch {
+            truncate_from,
+            entries,
+            snapshot_effect,
+            hard_state,
+        }
+    }
 
-        if truncate_from.is_none() && entries.is_empty() && snapshot_effect.is_none() && hard_state.is_none() {
+    pub(super) fn execute_persistence_batch(
+        &mut self,
+        next_replica: &molten_raft_core::model::ReplicaState,
+        effects: Vec<Effect>,
+    ) -> Result<(), crate::member::RuntimeError> {
+        if effects.is_empty() {
+            return Ok(());
+        }
+        let collected = self.collect_persistence_batch(next_replica, effects);
+        if collected.truncate_from.is_none()
+            && collected.entries.is_empty()
+            && collected.snapshot_effect.is_none()
+            && collected.hard_state.is_none()
+        {
             return Ok(());
         }
 
-        let loaded_snapshot_bytes = if snapshot_effect.is_some() && self.pending_snapshot_bytes.is_none() {
+        let loaded_snapshot_bytes = if collected.snapshot_effect.is_some() && self.pending_snapshot_bytes.is_none() {
             self.store.load_snapshot_bytes()?
         } else {
             None
         };
 
-        let snapshot_write = match &snapshot_effect {
+        let snapshot_write = match &collected.snapshot_effect {
             Some((snapshot, retain_suffix)) => {
                 let Some(bytes) = self.pending_snapshot_bytes.as_deref().or(loaded_snapshot_bytes.as_deref()) else {
                     return Err(crate::member::RuntimeError::Storage(format!(
@@ -133,15 +177,15 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
         };
 
         let batch = crate::storage::RaftStepBatch {
-            truncate_from,
-            entries: &entries,
+            truncate_from: collected.truncate_from,
+            entries: &collected.entries,
             payloads: &self.payloads,
             snapshot: snapshot_write,
-            hard_state: hard_state.as_ref(),
+            hard_state: collected.hard_state.as_ref(),
         };
         self.store.persist_step_atomic(&batch)?;
 
-        if snapshot_effect.is_some() {
+        if collected.snapshot_effect.is_some() {
             let referenced: std::collections::BTreeSet<String> = next_replica
                 .log
                 .iter()
@@ -153,137 +197,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
         Ok(())
     }
 
-    pub(super) fn execute_post_persist_effect(&mut self, effect: molten_raft_core::model::ReplicaEffect) {
-        match effect {
-            molten_raft_core::model::ReplicaEffect::Send { envelope } => {
-                super::envelope::send_message(self, envelope);
-            }
-            molten_raft_core::model::ReplicaEffect::ArmElectionTimer { .. } => {
-                self.ticks_since_reset = 0;
-                self.reseed_election_timeout();
-            }
-            molten_raft_core::model::ReplicaEffect::ArmHeartbeatTimer => {
-                self.heartbeat_ticks_elapsed = 0;
-            }
-            molten_raft_core::model::ReplicaEffect::RestoreApplicationSnapshot { snapshot } => {
-                let loaded_bytes = if self.pending_snapshot_bytes.is_none() {
-                    match self.store.load_snapshot_bytes() {
-                        Ok(bytes) => bytes,
-                        Err(err) => {
-                            self.halt_on_storage_error(&err);
-                            return;
-                        }
-                    }
-                } else {
-                    None
-                };
-                if let Some(bytes) = self.pending_snapshot_bytes.as_deref().or(loaded_bytes.as_deref()) {
-                    match self.state_machine.install_snapshot(
-                        snapshot.last_included_index,
-                        snapshot.last_included_term,
-                        bytes,
-                    ) {
-                        Ok(()) => {
-                            self.seeded = true;
-                            self.snapshots_installed = self.snapshots_installed.saturating_add(1);
-                            self.verified_last_applied = snapshot.last_included_index;
-                            self.replica.last_applied = snapshot.last_included_index;
-                            crate::member::recovery::apply::restore_snapshot_fence(
-                                &self.identity,
-                                &snapshot,
-                                self.replica.current_term,
-                                &mut self.term_fence,
-                                &mut self.highest_fencing_token,
-                            );
-                            self.persist_current_hard_state();
-                        }
-                        Err(err) => {
-                            let _ = self.halt_on_apply_error(format!("install snapshot failed: {err}"));
-                        }
-                    }
-                }
-            }
-            molten_raft_core::model::ReplicaEffect::ApplyCommitted { entries } => {
-                if let Err(err) = super::apply::committed_entries(self, &entries) {
-                    self.last_error = Some(err.to_string());
-                }
-            }
-            molten_raft_core::model::ReplicaEffect::ProposalOutcome {
-                request_ref,
-                disposition,
-                ..
-            } => {
-                if !matches!(disposition, molten_raft_core::model::ProposalDisposition::Committed)
-                    && let Some(pending) = self.pending_proposals.remove(&request_ref)
-                {
-                    let err = match disposition {
-                        molten_raft_core::model::ProposalDisposition::Retryable => {
-                            crate::member::RuntimeError::NotLeader {
-                                node_id: self.replica.node_id.clone(),
-                                term: self.replica.current_term,
-                                leader_hint: self.replica.leader_id.clone(),
-                            }
-                        }
-                        other => crate::member::RuntimeError::Apply(format!("proposal rejected: {other:?}")),
-                    };
-                    self.send_reply(pending.reply, Err(err));
-                }
-            }
-            molten_raft_core::model::ReplicaEffect::ReadOutcome {
-                request_ref,
-                mode,
-                disposition,
-                observed_index,
-            } => {
-                if let Some(pending) = self.pending_reads.remove(&request_ref) {
-                    type Disp = molten_raft_core::model::ReadDisposition;
-                    let result = match disposition {
-                        Disp::Current | Disp::Local
-                            if mode == molten_raft_core::model::ReadMode::Linearizable
-                                && self.verified_last_applied < observed_index =>
-                        {
-                            Err(crate::member::RuntimeError::LeaderNotReady {
-                                term: self.replica.current_term,
-                            })
-                        }
-                        Disp::Current | Disp::Local => Ok(crate::member::ReadBarrierOutcome {
-                            node_id: self.replica.node_id.clone(),
-                            term: self.replica.current_term,
-                            mode: mode.as_str().to_owned(),
-                            observed_index,
-                        }),
-                        Disp::Retryable if mode == molten_raft_core::model::ReadMode::Lease => {
-                            Err(crate::member::RuntimeError::UnsupportedReadMode {
-                                mode,
-                                reason: "ReadMode::Lease is denied fail-closed".to_owned(),
-                            })
-                        }
-                        Disp::Retryable if self.replica.role != molten_raft_core::model::ReplicaRole::Leader => {
-                            Err(crate::member::RuntimeError::NotLeader {
-                                node_id: self.replica.node_id.clone(),
-                                term: self.replica.current_term,
-                                leader_hint: self.replica.leader_id.clone(),
-                            })
-                        }
-                        Disp::Retryable => Err(crate::member::RuntimeError::QuorumUnavailable {
-                            term: self.replica.current_term,
-                        }),
-                        Disp::Denied => Err(crate::member::RuntimeError::Apply("raft read denied".to_owned())),
-                    };
-                    self.send_reply(pending.reply, result);
-                }
-            }
-            Effect::LifecycleChanged { .. }
-            | Effect::PersistHardState { .. }
-            | Effect::PersistRebuildMarker { .. }
-            | Effect::PersistEntries { .. }
-            | Effect::FlushLog { .. }
-            | Effect::PersistCommit { .. }
-            | Effect::PersistSnapshot { .. } => {}
-        }
-    }
-
-    fn persist_current_hard_state(&mut self) {
+    pub(super) fn persist_current_hard_state(&mut self) {
         let hard = super::envelope::hard_state_snapshot(
             self,
             self.replica.current_term,

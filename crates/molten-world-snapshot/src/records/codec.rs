@@ -1,26 +1,32 @@
 use super::*;
 
-pub(super) fn parse_synchronization(value: &preserves::Value<IOValue>) -> Result<Option<SnapshotSynchronization>> {
+pub(super) fn parse_synchronization(
+    value: &preserves::Value<preserves::IOValue>,
+) -> molten_node_host::error::Result<Option<SnapshotSynchronization>> {
     let inner = named_field_value(value, "synchronization")?;
     if inner.collect_simple_record("none", Some(0)).is_some() {
         return Ok(None);
     }
-    let some = inner
-        .collect_simple_record("some", Some(1))
-        .ok_or_else(|| Failure::invalid_harness("snapshot synchronization must be <none> or <some FACT>"))?;
+    let some = inner.collect_simple_record("some", Some(1)).ok_or_else(|| {
+        molten_node_host::error::Failure::invalid_harness("snapshot synchronization must be <none> or <some FACT>")
+    })?;
     let synchronization_value = molten_preserves_shell::value_to_iovalue(&some[0]);
     let fields =
         molten_preserves_shell::simple_record_fields(&synchronization_value, "synchronization", SYNCHRONIZATION_ARITY)?;
     let logical_commit_ref = molten_core::world_commit::WorldCommitRef::new(
         molten_preserves_shell::required_content_ref_string(&fields[0], "synchronized logical commit")?,
     )
-    .map_err(|issue| Failure::invalid_harness(format!("invalid synchronized commit: {issue:?}")))?;
+    .map_err(|issue| {
+        molten_node_host::error::Failure::invalid_harness(format!("invalid synchronized commit: {issue:?}"))
+    })?;
     let opaque_ref = molten_preserves_shell::required_content_ref_string(&fields[1], "synchronized opaque root")?;
     let opaque_snapshot_ref = molten_core::world_commit::WorldRootRef::parse(
         molten_core::world_commit::RootKind::OpaqueMachineSnapshot,
         opaque_ref,
     )
-    .map_err(|issue| Failure::invalid_harness(format!("invalid synchronized opaque root: {issue:?}")))?;
+    .map_err(|issue| {
+        molten_node_host::error::Failure::invalid_harness(format!("invalid synchronized opaque root: {issue:?}"))
+    })?;
     let observation_ref =
         molten_preserves_shell::required_content_ref_string(&fields[2], "snapshot synchronization observation")?;
     Ok(Some(SnapshotSynchronization {
@@ -30,23 +36,29 @@ pub(super) fn parse_synchronization(value: &preserves::Value<IOValue>) -> Result
     }))
 }
 
-pub(super) fn required_named_string(value: &preserves::Value<IOValue>, label: &str) -> Result<String> {
+pub(super) fn required_named_string(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+) -> molten_node_host::error::Result<String> {
     molten_preserves_shell::required_string_field(&named_field_value(value, label)?, label)
 }
 
-pub(super) fn required_named_ref(value: &preserves::Value<IOValue>, label: &str) -> Result<String> {
+pub(super) fn required_named_ref(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+) -> molten_node_host::error::Result<String> {
     molten_preserves_shell::required_content_ref_string(&named_field_value(value, label)?, label)
 }
 
 pub(super) fn required_named_sequence(
-    value: &preserves::Value<IOValue>,
+    value: &preserves::Value<preserves::IOValue>,
     label: &str,
     maximum: usize,
-) -> Result<Vec<preserves::Value<IOValue>>> {
+) -> molten_node_host::error::Result<Vec<preserves::Value<preserves::IOValue>>> {
     let inner = named_field_value(value, label)?;
     let values = molten_preserves_shell::required_sequence_field(&inner, label)?;
     if values.len() > maximum {
-        return Err(Failure::invalid_harness(format!(
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "snapshot {label} count {} exceeds maximum {maximum}",
             values.len()
         )));
@@ -54,7 +66,10 @@ pub(super) fn required_named_sequence(
     Ok(values.into_owned())
 }
 
-pub(super) fn parse_named_boolean(value: &preserves::Value<IOValue>, label: &str) -> Result<bool> {
+pub(super) fn parse_named_boolean(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+) -> molten_node_host::error::Result<bool> {
     let inner = named_field_value(value, label)?;
     if inner.collect_simple_record("true", Some(0)).is_some() {
         return Ok(true);
@@ -62,24 +77,32 @@ pub(super) fn parse_named_boolean(value: &preserves::Value<IOValue>, label: &str
     if inner.collect_simple_record("false", Some(0)).is_some() {
         return Ok(false);
     }
-    Err(Failure::invalid_harness(format!("snapshot {label} must be <true> or <false>")))
+    Err(molten_node_host::error::Failure::invalid_harness(format!(
+        "snapshot {label} must be <true> or <false>"
+    )))
 }
 
-pub(super) fn named_field_value(value: &preserves::Value<IOValue>, label: &str) -> Result<preserves::Value<IOValue>> {
-    let fields = value
-        .collect_simple_record(label, Some(1))
-        .ok_or_else(|| Failure::invalid_harness(format!("expected <{label} VALUE>")))?;
+pub(super) fn named_field_value(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+) -> molten_node_host::error::Result<preserves::Value<preserves::IOValue>> {
+    let owned = molten_preserves_shell::value_to_iovalue(value);
+    let fields = molten_preserves_shell::simple_record_fields(&owned, label, 1)?;
     Ok(fields[0].clone())
 }
 
-pub(super) fn snapshot_parse_issue(issue: SnapshotIssue) -> Failure {
-    Failure::invalid_harness(format!("snapshot descriptor parse denied: {issue:?}"))
+pub(super) fn snapshot_parse_issue(issue: SnapshotIssue) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!("snapshot descriptor parse denied: {issue:?}"))
 }
 
-pub(super) fn canonical(kind: SnapshotIdentityKind, value: IOValue) -> Result<CanonicalSnapshotArtifact> {
+pub(super) fn canonical(
+    kind: SnapshotIdentityKind,
+    value: preserves::IOValue,
+) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    let artifact_ref = identify_snapshot_artifact(kind, &bytes)
-        .map_err(|issue| Failure::invalid_harness(format!("snapshot identity denied: {issue:?}")))?;
+    let artifact_ref = identify_snapshot_artifact(kind, &bytes).map_err(|issue| {
+        molten_node_host::error::Failure::invalid_harness(format!("snapshot identity denied: {issue:?}"))
+    })?;
     Ok(CanonicalSnapshotArtifact {
         artifact_ref,
         value,
@@ -87,7 +110,7 @@ pub(super) fn canonical(kind: SnapshotIdentityKind, value: IOValue) -> Result<Ca
     })
 }
 
-pub(super) fn component_value(component: &SnapshotComponent) -> IOValue {
+pub(super) fn component_value(component: &SnapshotComponent) -> preserves::IOValue {
     record("snapshot-component", vec![
         string(component.kind.as_str()),
         string(&component.identity),
@@ -99,11 +122,11 @@ pub(super) fn component_value(component: &SnapshotComponent) -> IOValue {
     ])
 }
 
-pub(super) fn root_value(root: &WorldRootRef) -> IOValue {
+pub(super) fn root_value(root: &molten_core::world_commit::WorldRootRef) -> preserves::IOValue {
     record("typed-root", vec![string(root.kind().as_str()), string(root.as_str())])
 }
 
-pub(super) fn issue_value(issue: &SnapshotIssue) -> IOValue {
+pub(super) fn issue_value(issue: &SnapshotIssue) -> preserves::IOValue {
     let (code, detail) = match issue {
         SnapshotIssue::DuplicateComponent(kind) => ("duplicate-component", Some(kind.as_str())),
         SnapshotIssue::MissingComponent(kind) => ("missing-component", Some(kind.as_str())),
@@ -161,30 +184,30 @@ fn simple_issue_code(issue: &SnapshotIssue) -> &'static str {
     }
 }
 
-pub(super) fn field(label: &'static str, value: IOValue) -> IOValue {
+pub(super) fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     record(label, vec![value])
 }
 
-pub(super) fn non_claims() -> IOValue {
+pub(super) fn non_claims() -> preserves::IOValue {
     field("non-claims", sequence(SNAPSHOT_NON_CLAIMS.iter().map(string).collect()))
 }
 
-pub(super) fn optional_ref(value: Option<&str>) -> IOValue {
-    value.map_or_else(|| record("none", Vec::new()), |reference| record("some", vec![string(reference)]))
+pub(super) fn optional_ref(value: Option<&str>) -> preserves::IOValue {
+    molten_preserves_shell::optional_ref_value(value)
 }
 
-pub(super) fn boolean(value: bool) -> IOValue {
+pub(super) fn boolean(value: bool) -> preserves::IOValue {
     record(if value { "true" } else { "false" }, Vec::new())
 }
 
-pub(super) fn string(value: impl AsRef<str>) -> IOValue {
+pub(super) fn string(value: impl AsRef<str>) -> preserves::IOValue {
     molten_preserves_shell::string(value.as_ref())
 }
 
-pub(super) fn sequence(values: Vec<IOValue>) -> IOValue {
+pub(super) fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::sequence(values)
 }
 
-pub(super) fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
+pub(super) fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::record(label, fields)
 }

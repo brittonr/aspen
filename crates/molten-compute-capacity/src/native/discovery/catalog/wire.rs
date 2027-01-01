@@ -10,6 +10,23 @@ impl super::FleetComputeOfferV1 {
     /// Returns [`molten_node_host::error::Failure`] if any field violates Kiln's strict
     /// `ComputeOfferV1::validate` invariants.
     pub fn validate(&self) -> molten_node_host::error::Result<()> {
+        self.validate_header()?;
+        self.validate_accelerators()?;
+        for digest in &self.warm_model_digests {
+            if !is_valid_bao_digest(digest) {
+                return Err(invalid("invalid Bao CAS model digest in warm_model_digests"));
+            }
+        }
+        for prefix in &self.kv_cache_prefixes {
+            if !is_bounded_text(prefix, super::MAX_FLEET_TOKEN_BYTES) {
+                return Err(invalid("invalid kv_cache_prefix token in fleet compute offer"));
+            }
+        }
+        self.validate_peer_links()?;
+        self.validate_views()
+    }
+
+    fn validate_header(&self) -> molten_node_host::error::Result<()> {
         if self.schema != super::FLEET_COMPUTE_OFFER_V1_SCHEMA {
             return Err(invalid("unsupported fleet compute offer schema"));
         }
@@ -43,7 +60,10 @@ impl super::FleetComputeOfferV1 {
         if self.peer_links.len() > super::MAX_FLEET_PEER_LINKS {
             return Err(invalid("fleet compute offer exceeds max peer_links"));
         }
+        Ok(())
+    }
 
+    fn validate_accelerators(&self) -> molten_node_host::error::Result<()> {
         let mut seen_devices = std::collections::BTreeSet::new();
         for accel in &self.accelerators {
             if !is_bounded_text(&accel.device_id, super::MAX_FLEET_TOKEN_BYTES) {
@@ -68,17 +88,10 @@ impl super::FleetComputeOfferV1 {
                 return Err(invalid("duplicate fleet accelerator device_id"));
             }
         }
+        Ok(())
+    }
 
-        for digest in &self.warm_model_digests {
-            if !is_valid_bao_digest(digest) {
-                return Err(invalid("invalid Bao CAS model digest in warm_model_digests"));
-            }
-        }
-        for prefix in &self.kv_cache_prefixes {
-            if !is_bounded_text(prefix, super::MAX_FLEET_TOKEN_BYTES) {
-                return Err(invalid("invalid kv_cache_prefix token in fleet compute offer"));
-            }
-        }
+    fn validate_peer_links(&self) -> molten_node_host::error::Result<()> {
         for link in &self.peer_links {
             if !is_bounded_text(&link.peer_host, super::MAX_FLEET_TOKEN_BYTES) {
                 return Err(invalid("invalid interconnect peer_host in fleet compute offer"));
@@ -93,6 +106,10 @@ impl super::FleetComputeOfferV1 {
                 return Err(invalid("interconnect bandwidth_gbps out of bounds"));
             }
         }
+        Ok(())
+    }
+
+    fn validate_views(&self) -> molten_node_host::error::Result<()> {
         let mut seen_views = std::collections::BTreeSet::new();
         for view in &self.views {
             if !is_bounded_text(&view.id, super::MAX_FLEET_TOKEN_BYTES) {
@@ -135,7 +152,16 @@ impl super::FleetComputeOfferV1 {
         out.push_kv_u64("total_memory_mib", self.total_memory_mib, false);
         out.push_kv_u64("free_storage_mib", self.free_storage_mib, false);
         out.push_kv_bool("cgroup_v2_delegated", self.cgroup_v2_delegated, false);
+        self.push_accelerators_json(&mut out);
+        push_str_array_field(&mut out, "warm_model_digests", &self.warm_model_digests);
+        push_str_array_field(&mut out, "kv_cache_prefixes", &self.kv_cache_prefixes);
+        self.push_peer_links_json(&mut out);
+        self.push_views_json(&mut out);
+        out.push('}');
+        out.into_string()
+    }
 
+    fn push_accelerators_json(&self, out: &mut crate::live_probe::codec::JsonBuffer) {
         out.push_str(",\"accelerators\":[");
         for (idx, accel) in self.accelerators.iter().enumerate() {
             if idx > 0 {
@@ -156,29 +182,9 @@ impl super::FleetComputeOfferV1 {
             out.push('}');
         }
         out.push(']');
+    }
 
-        out.push_str(",\"warm_model_digests\":[");
-        for (idx, digest) in self.warm_model_digests.iter().enumerate() {
-            if idx > 0 {
-                out.push(',');
-            }
-            out.push('"');
-            out.push_escaped(digest);
-            out.push('"');
-        }
-        out.push(']');
-
-        out.push_str(",\"kv_cache_prefixes\":[");
-        for (idx, prefix) in self.kv_cache_prefixes.iter().enumerate() {
-            if idx > 0 {
-                out.push(',');
-            }
-            out.push('"');
-            out.push_escaped(prefix);
-            out.push('"');
-        }
-        out.push(']');
-
+    fn push_peer_links_json(&self, out: &mut crate::live_probe::codec::JsonBuffer) {
         out.push_str(",\"peer_links\":[");
         for (idx, link) in self.peer_links.iter().enumerate() {
             if idx > 0 {
@@ -193,7 +199,9 @@ impl super::FleetComputeOfferV1 {
             out.push('}');
         }
         out.push(']');
+    }
 
+    fn push_views_json(&self, out: &mut crate::live_probe::codec::JsonBuffer) {
         out.push_str(",\"views\":[");
         for (idx, view) in self.views.iter().enumerate() {
             if idx > 0 {
@@ -202,21 +210,11 @@ impl super::FleetComputeOfferV1 {
             out.push('{');
             out.push_kv_str("id", &view.id, true);
             out.push_kv_str("granularity", &view.granularity, false);
-            out.push_str(",\"backing_pools\":[");
-            for (pidx, pool_id) in view.backing_pools.iter().enumerate() {
-                if pidx > 0 {
-                    out.push(',');
-                }
-                out.push('"');
-                out.push_escaped(pool_id);
-                out.push('"');
-            }
-            out.push(']');
+            push_str_array_field(out, "backing_pools", &view.backing_pools);
             out.push_kv_bool("is_grouping_enforced", view.is_grouping_enforced, false);
             out.push('}');
         }
-        out.push_str("]}");
-        out.into_string()
+        out.push(']');
     }
 
     /// Validate and serialize to UTF-8 JSON bytes bounded to [`MAX_FLEET_OFFER_BYTES`] (65,536
@@ -237,6 +235,25 @@ impl super::FleetComputeOfferV1 {
         }
         Ok(json.into_bytes())
     }
+}
+
+fn push_str_array_field<'a>(
+    out: &mut crate::live_probe::codec::JsonBuffer,
+    key: &str,
+    items: impl IntoIterator<Item = &'a String>,
+) {
+    out.push_str(",\"");
+    out.push_str(key);
+    out.push_str("\":[");
+    for (idx, item) in items.into_iter().enumerate() {
+        if idx > 0 {
+            out.push(',');
+        }
+        out.push('"');
+        out.push_escaped(item);
+        out.push('"');
+    }
+    out.push(']');
 }
 
 fn is_bounded_text(value: &str, max_bytes: usize) -> bool {

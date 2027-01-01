@@ -1,15 +1,4 @@
-use std::cell::RefCell;
-use std::path::PathBuf;
-use std::rc::Rc;
-
-use molten_core::fabric_simulation::EligibleChoice;
 use molten_core::world_faults::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::MAX_NODE_STATE_FILE_BYTES;
-use molten_node_host::node_state::NamespaceKind;
-use molten_node_host::node_state::RelativePath;
 
 use super::super::*;
 
@@ -21,11 +10,11 @@ pub(super) const EXPECTED_RECEIPTS: usize = 1;
 
 #[derive(Default)]
 pub(super) struct DeterministicFaultControl {
-    pub(super) events: Rc<RefCell<Vec<String>>>,
+    pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
 }
 
 impl WorldFaultControlPort for DeterministicFaultControl {
-    fn interrupt(&mut self, case: &WorldFaultCase) -> Result<WorldFaultInterruption> {
+    fn interrupt(&mut self, case: &WorldFaultCase) -> molten_node_host::error::Result<WorldFaultInterruption> {
         self.events.borrow_mut().push(format!("interrupt:{}", case.case_id));
         let is_complete = case.expected_decision == RecoveryClass::AlreadyComplete;
         Ok(WorldFaultInterruption {
@@ -50,16 +39,17 @@ impl WorldFaultControlPort for DeterministicFaultControl {
 }
 
 pub(super) struct LocalRestartPort {
-    pub(super) root: PathBuf,
+    pub(super) root: std::path::PathBuf,
     pub(super) restarts: u32,
-    pub(super) events: Rc<RefCell<Vec<String>>>,
+    pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
 }
 
 impl WorldFaultRestartPort for LocalRestartPort {
-    fn restart(&mut self, case: &WorldFaultCase) -> Result<()> {
-        let root = DirectoryRoot::open_existing(&self.root)?;
-        let storage = root.namespace(NamespaceKind::Storage)?;
-        storage.write(&RelativePath::parse(RESTART_MARKER_PATH)?, case.case_id.as_bytes())?;
+    fn restart(&mut self, case: &WorldFaultCase) -> molten_node_host::error::Result<()> {
+        let root = molten_node_host::node_state::DirectoryRoot::open_existing(&self.root)?;
+        let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
+        storage
+            .write(&molten_node_host::node_state::RelativePath::parse(RESTART_MARKER_PATH)?, case.case_id.as_bytes())?;
         self.restarts = self.restarts.saturating_add(1);
         self.events.borrow_mut().push(format!("restart:{}", case.case_id));
         Ok(())
@@ -67,19 +57,23 @@ impl WorldFaultRestartPort for LocalRestartPort {
 }
 
 pub(super) struct LocalDurableObservationPort {
-    pub(super) root: PathBuf,
-    pub(super) events: Rc<RefCell<Vec<String>>>,
+    pub(super) root: std::path::PathBuf,
+    pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
 }
 
 impl WorldFaultDurableObservationPort for LocalDurableObservationPort {
-    fn read_back(&mut self, case: &WorldFaultCase) -> Result<DurableReadBack> {
+    fn read_back(&mut self, case: &WorldFaultCase) -> molten_node_host::error::Result<DurableReadBack> {
         if matches!(case.phase, FaultPhase::ProcessRestart | FaultPhase::RecoveryReadBack) {
-            let reopened = DirectoryRoot::open_existing(&self.root)?;
-            let storage = reopened.namespace(NamespaceKind::Storage)?;
-            let marker =
-                storage.read_to_string(&RelativePath::parse(RESTART_MARKER_PATH)?, MAX_NODE_STATE_FILE_BYTES)?;
+            let reopened = molten_node_host::node_state::DirectoryRoot::open_existing(&self.root)?;
+            let storage = reopened.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
+            let marker = storage.read_to_string(
+                &molten_node_host::node_state::RelativePath::parse(RESTART_MARKER_PATH)?,
+                molten_node_host::node_state::MAX_NODE_STATE_FILE_BYTES,
+            )?;
             if marker != case.case_id {
-                return Err(Failure::invalid_harness("world fault restart marker crossed case identity"));
+                return Err(molten_node_host::error::Failure::invalid_harness(
+                    "world fault restart marker crossed case identity",
+                ));
             }
         }
         self.events.borrow_mut().push(format!("read-back:{}", case.case_id));
@@ -90,7 +84,7 @@ impl WorldFaultDurableObservationPort for LocalDurableObservationPort {
 pub(super) struct ExpectedOwnerCore {
     pub(super) calls: usize,
     pub(super) misclassify_lost_response: bool,
-    pub(super) events: Rc<RefCell<Vec<String>>>,
+    pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
 }
 
 impl WorldFaultOwnerDecisionPort for ExpectedOwnerCore {
@@ -99,7 +93,7 @@ impl WorldFaultOwnerDecisionPort for ExpectedOwnerCore {
         case: &WorldFaultCase,
         _interruption: WorldFaultInterruption,
         _read_back: &DurableReadBack,
-    ) -> Result<RecoveryClass> {
+    ) -> molten_node_host::error::Result<RecoveryClass> {
         self.calls = self.calls.saturating_add(1);
         self.events.borrow_mut().push(format!("owner-decision:{}", case.case_id));
         if self.misclassify_lost_response && case.phase == FaultPhase::LostResponse {
@@ -112,21 +106,23 @@ impl WorldFaultOwnerDecisionPort for ExpectedOwnerCore {
 
 #[derive(Default)]
 pub(super) struct DeterministicSchedulePort {
-    pub(super) events: Rc<RefCell<Vec<String>>>,
+    pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
 }
 
 impl WorldConcurrentSchedulePort for DeterministicSchedulePort {
     fn execute_schedule(
         &mut self,
         schedule: &ConcurrentSchedule,
-        eligible_by_position: &[Vec<EligibleChoice>],
-    ) -> Result<WorldConcurrentExecution> {
+        eligible_by_position: &[Vec<molten_core::fabric_simulation::EligibleChoice>],
+    ) -> molten_node_host::error::Result<WorldConcurrentExecution> {
         self.events.borrow_mut().push(format!("schedule:{}", schedule.schedule_id));
         let mut operations = schedule.steps.iter().map(|step| step.operation_id.clone()).collect::<Vec<_>>();
         operations.sort();
         operations.dedup();
         if operations.len() != WORLD_FAULT_CONTENDER_COUNT {
-            return Err(Failure::invalid_harness("world fault schedule contender count is invalid"));
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "world fault schedule contender count is invalid",
+            ));
         }
         let release_count =
             u32::from(matches!(schedule.mutation, WorldMutationKind::Promotion | WorldMutationKind::Outbox));
@@ -145,11 +141,11 @@ impl WorldConcurrentSchedulePort for DeterministicSchedulePort {
 pub(super) struct RecordingReceiptPort {
     pub(super) records: Vec<Vec<u8>>,
     pub(super) return_crossed_ref: bool,
-    pub(super) events: Rc<RefCell<Vec<String>>>,
+    pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
 }
 
 impl WorldFaultReceiptPort for RecordingReceiptPort {
-    fn publish_receipt(&mut self, record: &CanonicalWorldFaultReceipt) -> Result<String> {
+    fn publish_receipt(&mut self, record: &CanonicalWorldFaultReceipt) -> molten_node_host::error::Result<String> {
         self.records.push(record.bytes.clone());
         self.events.borrow_mut().push("receipt".to_string());
         if self.return_crossed_ref {

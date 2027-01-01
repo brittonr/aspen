@@ -4,7 +4,6 @@ use molten_core::marble_store::*;
 use molten_core::prolly_map::*;
 
 use super::super::*;
-use super::marble_profile;
 
 const HEAP_DIRECTORY: &str = "heap";
 
@@ -33,7 +32,7 @@ fn heap_files(root: &std::path::Path) -> Vec<std::path::PathBuf> {
 fn an_interrupted_batch_leaves_no_mapping_after_recovery() {
     let target = temp_workspace("marble_interrupted");
     let scratch = temp_workspace("marble_interrupted_scratch");
-    let profile = marble_profile(64);
+    let profile = super::marble_profile(64);
     let mut store = MarbleArtBlockStore::open(&target, &profile).expect("target store");
     store.stage_blocks(&[block("committed")]).expect("committed batch");
     drop(store);
@@ -57,7 +56,7 @@ fn an_interrupted_batch_leaves_no_mapping_after_recovery() {
 #[test]
 fn a_torn_batch_trailer_refuses_the_open() {
     let workspace = temp_workspace("marble_torn");
-    let profile = marble_profile(64);
+    let profile = super::marble_profile(64);
     let mut store = MarbleArtBlockStore::open(&workspace, &profile).expect("store");
     store.stage_blocks(&[block("a"), block("b")]).expect("batch");
     drop(store);
@@ -75,7 +74,7 @@ fn a_torn_batch_trailer_refuses_the_open() {
 #[test]
 fn a_failed_write_batch_poisons_the_store_until_reopen() {
     let workspace = temp_workspace("marble_poison");
-    let profile = marble_profile(64);
+    let profile = super::marble_profile(64);
     let mut store = MarbleArtBlockStore::open(&workspace, &profile).expect("store");
     store.stage_blocks(&[block("before")]).expect("first batch");
     let heap = workspace.join(HEAP_DIRECTORY);
@@ -102,7 +101,7 @@ fn a_failed_write_batch_poisons_the_store_until_reopen() {
 #[test]
 fn the_backend_runs_scheduled_and_explicit_maintenance() {
     let workspace = temp_workspace("marble_maintenance");
-    let mut store = MarbleArtBlockStore::open(&workspace, &marble_profile(64)).expect("store");
+    let mut store = MarbleArtBlockStore::open(&workspace, &super::marble_profile(64)).expect("store");
     for index in 0..9 {
         store.stage_blocks(&[block(&format!("block-{index}"))]).expect("batch");
     }

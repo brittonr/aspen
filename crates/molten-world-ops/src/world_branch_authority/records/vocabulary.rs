@@ -1,5 +1,3 @@
-use molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic;
-
 pub(super) fn valid_obligation(value: &str) -> bool {
     matches!(
         value,
@@ -60,29 +58,57 @@ pub(super) fn valid_activation_outcome(value: &str) -> bool {
     matches!(value, "activated" | "denied" | "unknown")
 }
 
-pub(super) const fn diagnostic_text(diagnostic: WorldBranchAuthorityDiagnostic) -> &'static str {
+pub(super) const fn diagnostic_text(
+    diagnostic: molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic,
+) -> &'static str {
     match diagnostic {
-        WorldBranchAuthorityDiagnostic::Admitted => "admitted",
-        WorldBranchAuthorityDiagnostic::InvalidInput => "invalid-input",
-        WorldBranchAuthorityDiagnostic::PolicyMalformed => "policy-malformed",
-        WorldBranchAuthorityDiagnostic::PolicyStale => "policy-stale",
-        WorldBranchAuthorityDiagnostic::MappingLossy => "mapping-lossy",
-        WorldBranchAuthorityDiagnostic::CurrentnessDenied => "currentness-denied",
-        WorldBranchAuthorityDiagnostic::UcanCompositionMissing => "ucan-composition-missing",
-        WorldBranchAuthorityDiagnostic::ScopeWidened => "scope-widened",
-        WorldBranchAuthorityDiagnostic::AttenuationNotNarrower => "attenuation-not-narrower",
-        WorldBranchAuthorityDiagnostic::ActionModeMismatch => "action-mode-mismatch",
-        WorldBranchAuthorityDiagnostic::NonBranchable => "non-branchable",
-        WorldBranchAuthorityDiagnostic::ObservationMismatch => "observation-mismatch",
-        WorldBranchAuthorityDiagnostic::MissingObligationEvidence => "missing-obligation-evidence",
-        WorldBranchAuthorityDiagnostic::LinearOwnershipAmbiguous => "linear-ownership-ambiguous",
-        WorldBranchAuthorityDiagnostic::SimulationAdapterMissing => "simulation-adapter-missing",
-        WorldBranchAuthorityDiagnostic::SimulationLiveFallback => "simulation-live-fallback",
-        WorldBranchAuthorityDiagnostic::PromotionReservationMissing => "promotion-reservation-missing",
-        WorldBranchAuthorityDiagnostic::PromotionDispatchOverclaim => "promotion-dispatch-overclaim",
-        WorldBranchAuthorityDiagnostic::BearerMaterialPresent => "bearer-material-present",
-        WorldBranchAuthorityDiagnostic::ReceiptAuthorityOverclaim => "receipt-authority-overclaim",
-        WorldBranchAuthorityDiagnostic::ActivationDenied => "activation-denied",
-        WorldBranchAuthorityDiagnostic::ActivationOutcomeUnknown => "activation-outcome-unknown",
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::Admitted => "admitted",
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::InvalidInput => "invalid-input",
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::PolicyMalformed => "policy-malformed",
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::PolicyStale => "policy-stale",
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::MappingLossy => "mapping-lossy",
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::CurrentnessDenied => "currentness-denied",
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::UcanCompositionMissing => {
+            "ucan-composition-missing"
+        }
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ScopeWidened => "scope-widened",
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::AttenuationNotNarrower => {
+            "attenuation-not-narrower"
+        }
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActionModeMismatch => {
+            "action-mode-mismatch"
+        }
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::NonBranchable => "non-branchable",
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ObservationMismatch => {
+            "observation-mismatch"
+        }
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::MissingObligationEvidence => {
+            "missing-obligation-evidence"
+        }
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::LinearOwnershipAmbiguous => {
+            "linear-ownership-ambiguous"
+        }
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::SimulationAdapterMissing => {
+            "simulation-adapter-missing"
+        }
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::SimulationLiveFallback => {
+            "simulation-live-fallback"
+        }
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::PromotionReservationMissing => {
+            "promotion-reservation-missing"
+        }
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::PromotionDispatchOverclaim => {
+            "promotion-dispatch-overclaim"
+        }
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::BearerMaterialPresent => {
+            "bearer-material-present"
+        }
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ReceiptAuthorityOverclaim => {
+            "receipt-authority-overclaim"
+        }
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActivationDenied => "activation-denied",
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActivationOutcomeUnknown => {
+            "activation-outcome-unknown"
+        }
     }
 }

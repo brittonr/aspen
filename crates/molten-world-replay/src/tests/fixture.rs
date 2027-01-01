@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use molten_core::world_commit::*;
 use molten_core::world_replay::*;
 
@@ -170,7 +168,7 @@ fn additional_requirements() -> Vec<WorldReplayClosureRequirement> {
 }
 
 fn capsule_members(requirements: Vec<WorldReplayClosureRequirement>) -> Vec<WorldReplayCapsuleMember> {
-    let mut roles = BTreeMap::<String, Vec<WorldReplayCapsuleMemberRole>>::new();
+    let mut roles = std::collections::BTreeMap::<String, Vec<WorldReplayCapsuleMemberRole>>::new();
     for requirement in requirements {
         roles.entry(requirement.object_ref).or_default().push(requirement.role);
     }

@@ -1,9 +1,6 @@
 mod subscriber;
 
 use molten_core::world_faults::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
 
 pub const WORLD_FAULT_RECEIPT_RECORD: &str = "molten-world-fault-conformance-receipt-v2";
 
@@ -16,10 +13,12 @@ pub type CanonicalWorldFaultReceipt = molten_preserves_shell::CanonicalPreserves
 pub fn canonical_world_fault_receipt(
     receipt: &WorldFaultConformanceReceipt,
     profile: &WorldFaultProfile,
-) -> Result<CanonicalWorldFaultReceipt> {
+) -> molten_node_host::error::Result<CanonicalWorldFaultReceipt> {
     let issues = validate_world_fault_receipt(receipt, profile);
     if !issues.is_empty() {
-        return Err(Failure::invalid_harness(format!("world fault receipt denied: {issues:?}")));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "world fault receipt denied: {issues:?}"
+        )));
     }
     let value = record(WORLD_FAULT_RECEIPT_RECORD, vec![
         string(receipt.schema),
@@ -42,7 +41,7 @@ pub fn canonical_world_fault_receipt(
         ),
     ]);
     let limit = u64::try_from(MAX_WORLD_FAULT_RECEIPT_BYTES)
-        .map_err(|_| Failure::invalid_harness("world fault receipt byte limit overflow"))?;
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness("world fault receipt byte limit overflow"))?;
     molten_preserves_shell::bounded_keyed_canonical_preserves_record(
         WORLD_FAULT_RECEIPT_CONTEXT,
         WORLD_FAULT_RECEIPT_RECORD,
@@ -51,7 +50,7 @@ pub fn canonical_world_fault_receipt(
     )
 }
 
-fn limits_value(limits: WorldFaultLimits) -> IOValue {
+fn limits_value(limits: WorldFaultLimits) -> preserves::IOValue {
     record("limits", vec![
         field("max-cases", usize_value(limits.max_cases)),
         field("max-schedules", usize_value(limits.max_schedules)),
@@ -63,7 +62,7 @@ fn limits_value(limits: WorldFaultLimits) -> IOValue {
     ])
 }
 
-fn result_value(result: &WorldFaultConformanceResult) -> IOValue {
+fn result_value(result: &WorldFaultConformanceResult) -> preserves::IOValue {
     record("case-result", vec![
         field("case-id", string(&result.case_id)),
         field("mutation", string(result.mutation.as_str())),
@@ -76,7 +75,7 @@ fn result_value(result: &WorldFaultConformanceResult) -> IOValue {
     ])
 }
 
-fn observation_value(observation: &WorldOperationObservation) -> IOValue {
+fn observation_value(observation: &WorldOperationObservation) -> preserves::IOValue {
     record("observation", vec![
         field("operation-id", string(&observation.operation_id)),
         field("submission", string(submission_name(observation.submission))),
@@ -88,7 +87,7 @@ fn observation_value(observation: &WorldOperationObservation) -> IOValue {
     ])
 }
 
-fn read_back_value(read_back: &DurableReadBack) -> IOValue {
+fn read_back_value(read_back: &DurableReadBack) -> preserves::IOValue {
     record("durable-read-back", vec![
         field("status", string(read_back_name(read_back.status))),
         field("state-ref", optional_string(read_back.state_ref.as_deref())),
@@ -98,7 +97,7 @@ fn read_back_value(read_back: &DurableReadBack) -> IOValue {
     ])
 }
 
-fn schedule_result_value(result: &ConcurrentScheduleResult) -> IOValue {
+fn schedule_result_value(result: &ConcurrentScheduleResult) -> preserves::IOValue {
     record("schedule-result", vec![
         field("schedule-id", string(&result.schedule_id)),
         field("observations", sequence(result.observations.iter().map(concurrent_observation_value).collect())),
@@ -108,7 +107,7 @@ fn schedule_result_value(result: &ConcurrentScheduleResult) -> IOValue {
     ])
 }
 
-fn concurrent_observation_value(observation: &ConcurrentOperationObservation) -> IOValue {
+fn concurrent_observation_value(observation: &ConcurrentOperationObservation) -> preserves::IOValue {
     record("concurrent-observation", vec![
         field("operation-id", string(&observation.operation_id)),
         field("mutation", string(observation.mutation.as_str())),
@@ -119,7 +118,7 @@ fn concurrent_observation_value(observation: &ConcurrentOperationObservation) ->
     ])
 }
 
-fn scheduler_choice_value(choice: &molten_core::fabric_simulation::EligibleChoice) -> IOValue {
+fn scheduler_choice_value(choice: &molten_core::fabric_simulation::EligibleChoice) -> preserves::IOValue {
     record("scheduler-choice", vec![
         field("kind", string(choice.kind.as_str())),
         field("choice-id", string(&choice.choice_id)),
@@ -129,7 +128,7 @@ fn scheduler_choice_value(choice: &molten_core::fabric_simulation::EligibleChoic
     ])
 }
 
-fn unsupported_value(row: &UnsupportedConformanceRow) -> IOValue {
+fn unsupported_value(row: &UnsupportedConformanceRow) -> preserves::IOValue {
     record("unsupported-row", vec![
         field("mutation", string(row.mutation.as_str())),
         field("case-id", string(&row.case_id)),
@@ -231,38 +230,38 @@ fn issue_code(issue: &WorldFaultIssue) -> &'static str {
     }
 }
 
-fn optional_string(value: Option<&str>) -> IOValue {
+fn optional_string(value: Option<&str>) -> preserves::IOValue {
     value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
 }
 
-fn optional_number(value: Option<u64>) -> IOValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![number(value)]))
+fn optional_number(value: Option<u64>) -> preserves::IOValue {
+    molten_preserves_shell::optional_u64_value(value)
 }
 
-fn usize_value(value: usize) -> IOValue {
+fn usize_value(value: usize) -> preserves::IOValue {
     u64::try_from(value).map_or_else(|_| number(u64::MAX), number)
 }
 
-fn boolean(value: bool) -> IOValue {
+fn boolean(value: bool) -> preserves::IOValue {
     record(if value { "true" } else { "false" }, Vec::new())
 }
 
-fn number(value: u64) -> IOValue {
+fn number(value: u64) -> preserves::IOValue {
     molten_preserves_shell::u64_value(value)
 }
 
-fn field(label: &'static str, value: IOValue) -> IOValue {
+fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     record(label, vec![value])
 }
 
-fn string(value: impl AsRef<str>) -> IOValue {
+fn string(value: impl AsRef<str>) -> preserves::IOValue {
     molten_preserves_shell::string(value.as_ref())
 }
 
-fn sequence(values: Vec<IOValue>) -> IOValue {
+fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::sequence(values)
 }
 
-fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
+fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::record(label, fields)
 }

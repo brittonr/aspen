@@ -1,9 +1,3 @@
-use molten_core::world_head::WorldBranchId;
-use molten_core::world_head::WorldHeadState;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use molten_node_host::node_state::Scope;
-use molten_world_head::LocalWorldHeadStore;
 use molten_world_head::WorldHeadStatePort;
 use redb::ReadableDatabase;
 
@@ -24,12 +18,12 @@ pub(super) const CONSUMED_GRANTS_TABLE: redb::TableDefinition<&str, &[u8]> =
     redb::TableDefinition::new("world_promotion_consumed_grants_v1");
 
 pub struct LocalWorldPromotionStore {
-    pub(super) heads: LocalWorldHeadStore,
+    pub(super) heads: molten_world_head::LocalWorldHeadStore,
 }
 
 impl LocalWorldPromotionStore {
-    pub fn open(storage: &Scope) -> Result<Self> {
-        let heads = LocalWorldHeadStore::open(storage)?;
+    pub fn open(storage: &molten_node_host::node_state::Scope) -> molten_node_host::error::Result<Self> {
+        let heads = molten_world_head::LocalWorldHeadStore::open(storage)?;
         initialize_tables(heads.database())?;
         Ok(Self { heads })
     }
@@ -38,19 +32,22 @@ impl LocalWorldPromotionStore {
         self.heads.database()
     }
 
-    pub fn read_head(&self, branch_id: &WorldBranchId) -> Result<Option<WorldHeadState>> {
-        self.heads
-            .read_head(branch_id)
-            .map_err(|error| Failure::invalid_harness(format!("world head read failed: {error}")))
+    pub fn read_head(
+        &self,
+        branch_id: &molten_core::world_head::WorldBranchId,
+    ) -> molten_node_host::error::Result<Option<molten_core::world_head::WorldHeadState>> {
+        self.heads.read_head(branch_id).map_err(|error| {
+            molten_node_host::error::Failure::invalid_harness(format!("world head read failed: {error}"))
+        })
     }
 
     #[cfg(test)]
-    pub(crate) fn head_store_mut(&mut self) -> &mut LocalWorldHeadStore {
+    pub(crate) fn head_store_mut(&mut self) -> &mut molten_world_head::LocalWorldHeadStore {
         &mut self.heads
     }
 }
 
-fn initialize_tables(database: &redb::Database) -> Result<()> {
+fn initialize_tables(database: &redb::Database) -> molten_node_host::error::Result<()> {
     let write = database.begin_write().map_err(store_error)?;
     {
         write.open_table(PROMOTIONS_TABLE).map_err(store_error)?;
@@ -62,6 +59,6 @@ fn initialize_tables(database: &redb::Database) -> Result<()> {
     write.commit().map_err(store_error)
 }
 
-pub(super) fn store_error(error: impl std::fmt::Display) -> Failure {
-    Failure::invalid_harness(format!("world promotion store failed: {error}"))
+pub(super) fn store_error(error: impl std::fmt::Display) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness_context("world promotion store failed", error)
 }

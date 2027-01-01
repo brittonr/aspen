@@ -19,17 +19,14 @@ pub(super) const PROCESS_SUPERVISION_UNIT_BOUND: u64 = 1;
 #[derive(Debug)]
 pub struct LiveClockAdapter {
     profile_ref: String,
-    monotonic_origin: std::time::Instant,
+    clock: molten_node_host::host_clock::HostClock,
+    monotonic_origin: molten_node_host::host_clock::HostInstant,
     wall_uncertainty_nanos: u64,
     observation_sequence: u64,
     last_monotonic_ticks: u64,
 }
 
 impl LiveClockAdapter {
-    #[allow(
-        tigerstyle::ambient_clock,
-        reason = "LiveClockAdapter is the documented live monotonic clock capability; it anchors its origin at the host monotonic clock once, and every other reader goes through the TimerClockAdapter port"
-    )]
     pub fn new(
         profile: &super::AdmittedTimeProfile,
         wall_uncertainty_nanos: u64,
@@ -45,9 +42,12 @@ impl LiveClockAdapter {
                 profile.max_uncertainty_ticks
             )));
         }
+        let clock = molten_node_host::host_clock::HostClock::open_ambient();
+        let monotonic_origin = clock.now_monotonic();
         Ok(Self {
             profile_ref: profile.profile_ref.clone(),
-            monotonic_origin: std::time::Instant::now(),
+            clock,
+            monotonic_origin,
             wall_uncertainty_nanos,
             observation_sequence: 0,
             last_monotonic_ticks: 0,
@@ -55,12 +55,8 @@ impl LiveClockAdapter {
     }
 
     // r[impl molten.fabric_time.live_sim_parity]
-    #[allow(
-        tigerstyle::ambient_clock,
-        reason = "LiveClockAdapter is the documented live wall-clock capability; observe_wall is the single place that reads the host wall clock and returns it as a canonical uncertainty-bounded observation"
-    )]
     pub fn observe_wall(&mut self) -> molten_node_host::error::Result<super::WallClockObservation> {
-        let duration = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|error| {
+        let duration = self.clock.now_wall().duration_since(std::time::UNIX_EPOCH).map_err(|error| {
             molten_node_host::error::Failure::invalid_harness(format!("system clock predates Unix epoch: {error}"))
         })?;
         self.observation_sequence = self
@@ -76,7 +72,8 @@ impl LiveClockAdapter {
     }
 
     pub fn observe_monotonic(&mut self) -> molten_node_host::error::Result<super::MonotonicInstant> {
-        let ticks = duration_to_u64_nanos(self.monotonic_origin.elapsed())?;
+        let elapsed = self.clock.elapsed_since(self.monotonic_origin);
+        let ticks = duration_to_u64_nanos(elapsed)?;
         if ticks < self.last_monotonic_ticks {
             return Err(molten_node_host::error::Failure::invalid_harness("live monotonic clock moved backwards"));
         }
@@ -88,14 +85,14 @@ impl LiveClockAdapter {
     }
 
     /// Returns the host monotonic anchor captured when this adapter was opened.
-    pub fn monotonic_origin(&self) -> std::time::Instant {
+    pub fn monotonic_origin(&self) -> molten_node_host::host_clock::HostInstant {
         self.monotonic_origin
     }
 
     /// Reads one host monotonic instant anchored from this adapter's origin, suitable for
     /// translating a single monotonic reading across multiple live clock bases.
-    pub fn observe_monotonic_instant(&self) -> Option<std::time::Instant> {
-        self.monotonic_origin.checked_add(self.monotonic_origin.elapsed())
+    pub fn observe_monotonic_instant(&self) -> Option<molten_node_host::host_clock::HostInstant> {
+        self.monotonic_origin.checked_add(self.clock.elapsed_since(self.monotonic_origin))
     }
 }
 
@@ -109,11 +106,11 @@ impl TimerClockAdapter for LiveClockAdapter {
         super::TimeDomain::Monotonic
     }
 
-    fn now_ticks(&mut self) -> FabricPortResult<u64> {
-        Ok(self.observe_monotonic().map_err(FabricPortError::from)?.ticks)
+    fn now_ticks(&mut self) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
+        Ok(self.observe_monotonic().map_err(molten_transport_fabric::fabric::FabricPortError::from)?.ticks)
     }
 
-    fn await_ticks(&mut self, target_ticks: u64) -> FabricPortResult<u64> {
+    fn await_ticks(&mut self, target_ticks: u64) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
         let wait_deadline = TickDeadline::after(self, LIVE_CONFORMANCE_TIMEOUT_MILLIS * NANOS_PER_MILLISECOND)?;
         let wait_slice = std::time::Duration::from_micros(LIVE_WAIT_SLICE_MICROS);
         loop {
@@ -122,7 +119,7 @@ impl TimerClockAdapter for LiveClockAdapter {
                 return Ok(now);
             }
             if wait_deadline.is_expired(self)? {
-                return Err(FabricPortError::Timeout {
+                return Err(molten_transport_fabric::fabric::FabricPortError::Timeout {
                     message: format!(
                         "live timer did not reach {target_ticks} within {} milliseconds",
                         LIVE_CONFORMANCE_TIMEOUT_MILLIS
@@ -143,19 +140,27 @@ pub struct TickDeadline {
 }
 
 impl TickDeadline {
-    pub fn after(clock: &mut impl TimerClockAdapter, timeout_ticks: u64) -> FabricPortResult<Self> {
-        let deadline_ticks = clock
-            .now_ticks()?
-            .checked_add(timeout_ticks)
-            .ok_or_else(|| FabricPortError::malformed("tick deadline overflows the clock domain"))?;
+    pub fn after(
+        clock: &mut impl TimerClockAdapter,
+        timeout_ticks: u64,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Self> {
+        let deadline_ticks = clock.now_ticks()?.checked_add(timeout_ticks).ok_or_else(|| {
+            molten_transport_fabric::fabric::FabricPortError::malformed("tick deadline overflows the clock domain")
+        })?;
         Ok(Self { deadline_ticks })
     }
 
-    pub fn remaining_ticks(&self, clock: &mut impl TimerClockAdapter) -> FabricPortResult<u64> {
+    pub fn remaining_ticks(
+        &self,
+        clock: &mut impl TimerClockAdapter,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
         Ok(self.deadline_ticks.saturating_sub(clock.now_ticks()?))
     }
 
-    pub fn is_expired(&self, clock: &mut impl TimerClockAdapter) -> FabricPortResult<bool> {
+    pub fn is_expired(
+        &self,
+        clock: &mut impl TimerClockAdapter,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<bool> {
         Ok(self.remaining_ticks(clock)? == 0)
     }
 }

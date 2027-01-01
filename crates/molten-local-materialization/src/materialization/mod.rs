@@ -1,6 +1,7 @@
 mod attest;
 mod bundle;
 mod codec;
+mod commit;
 mod fs;
 #[path = "plan.rs"]
 mod layout;

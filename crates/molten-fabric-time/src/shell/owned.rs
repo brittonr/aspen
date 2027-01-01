@@ -3,7 +3,7 @@ use super::*;
 #[derive(Debug)]
 pub enum SchedulerRuntimeError {
     Activation(capacity::ActivationError),
-    Admission(Failure),
+    Admission(molten_node_host::error::Failure),
     Core(SchedulerError),
     Capacity(molten_core::fabric_time::capacity::UseDecisionKind),
     Prepare(molten_transport_fabric::fabric::FabricPortError),
@@ -11,9 +11,9 @@ pub enum SchedulerRuntimeError {
     CommittedEffectUncertain(molten_transport_fabric::fabric::FabricPortError),
 }
 
-impl From<SchedulerRuntimeError> for Failure {
+impl From<SchedulerRuntimeError> for molten_node_host::error::Failure {
     fn from(error: SchedulerRuntimeError) -> Self {
-        Failure::invalid_harness(format!("scheduler runtime: {error:?}"))
+        molten_node_host::error::Failure::invalid_harness(format!("scheduler runtime: {error:?}"))
     }
 }
 
@@ -169,7 +169,7 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
     pub fn release(&mut self) -> std::result::Result<(), SchedulerRuntimeError> {
         self.check_usage()?;
         if self.capacity_state().runnable_usage != 0 {
-            return Err(SchedulerRuntimeError::Admission(Failure::invalid_harness(
+            return Err(SchedulerRuntimeError::Admission(molten_node_host::error::Failure::invalid_harness(
                 "scheduler release requires quiescence",
             )));
         }
@@ -229,7 +229,7 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
                 .is_none_or(|count| count > self.capacity.plan().physical_runnable_slots)
             || self.state().terminal_retention_limit != self.capacity.plan().terminal_retention_slots
         {
-            return Err(SchedulerRuntimeError::Admission(Failure::invalid_harness(
+            return Err(SchedulerRuntimeError::Admission(molten_node_host::error::Failure::invalid_harness(
                 "scheduler capacity disagrees with phases",
             )));
         }

@@ -52,86 +52,11 @@ impl super::PortableActorSnapshotV1 {
         let actor_id = cursor.read_string()?;
         let source_arch = super::PortableArch::from_tag_byte(cursor.read_u8()?)?;
         let module_blake3 = cursor.read_string()?;
-        let linear_memory_pages = cursor.read_u32()?;
-        let capped_pages = max_memory_pages.min(super::MAX_PORTABLE_MEMORY_PAGES);
-        if linear_memory_pages == 0 || linear_memory_pages > capped_pages {
-            return Err(super::WasmtimeHostError::MemoryPagesExceeded {
-                observed: linear_memory_pages,
-                limit: capped_pages,
-            });
-        }
-        let expected_mem_len = usize::try_from(linear_memory_pages)
-            .ok()
-            .and_then(|pages| pages.checked_mul(super::WASM_PAGE_SIZE_BYTES))
-            .ok_or_else(|| super::WasmtimeHostError::InvalidSnapshot("linear memory length overflow".into()))?;
-        let declared_mem_len = usize::try_from(cursor.read_u32()?)
-            .map_err(|_| super::WasmtimeHostError::InvalidSnapshot("declared linear memory length overflow".into()))?;
-        if declared_mem_len != expected_mem_len {
-            return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
-                "declared linear memory length {declared_mem_len} != expected {expected_mem_len} ({linear_memory_pages} pages)"
-            )));
-        }
-        let linear_memory = cursor.read_slice(declared_mem_len)?.to_vec();
+        let (linear_memory_pages, linear_memory) = decode_linear_memory(&mut cursor, max_memory_pages)?;
         let linear_memory_blake3 = cursor.read_string()?;
-        let globals_len = usize::try_from(cursor.read_u32()?)
-            .map_err(|_| super::WasmtimeHostError::InvalidSnapshot("declared globals count overflow".into()))?;
-        if globals_len > super::MAX_PORTABLE_GLOBALS || globals_len > cursor.remaining() / MIN_WIRE_GLOBAL_BYTES {
-            return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
-                "declared globals count {globals_len} exceeds wire/ceiling bounds"
-            )));
-        }
-        let mut globals_canonical = Vec::new();
-        globals_canonical
-            .try_reserve_exact(globals_len)
-            .map_err(|_| super::WasmtimeHostError::InvalidSnapshot("globals allocation exceeded".into()))?;
-        for _ in 0..globals_len {
-            let name = cursor.read_string()?;
-            let mut_byte = cursor.read_u8()?;
-            let is_mutable = match mut_byte {
-                0 => false,
-                1 => true,
-                other => {
-                    return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
-                        "invalid global mutability byte {other}"
-                    )));
-                }
-            };
-            let value = super::CanonicalGlobalValue::decode_le(&mut cursor)?;
-            if globals_canonical.len() >= super::MAX_PORTABLE_GLOBALS {
-                return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
-                    "decoded globals count exceeds ceiling {}",
-                    super::MAX_PORTABLE_GLOBALS
-                )));
-            }
-            globals_canonical.push(super::CanonicalGlobalEntry {
-                name,
-                mutable: is_mutable,
-                value,
-            });
-        }
+        let globals_canonical = decode_globals(&mut cursor)?;
         let committed_seq = cursor.read_u64()?;
-        let keys_len = usize::try_from(cursor.read_u32()?).map_err(|_| {
-            super::WasmtimeHostError::InvalidSnapshot("declared idempotency keys count overflow".into())
-        })?;
-        if keys_len > super::MAX_PORTABLE_IDEMPOTENCY_KEYS || keys_len > cursor.remaining() / MIN_WIRE_KEY_BYTES {
-            return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
-                "declared idempotency keys count {keys_len} exceeds wire/ceiling bounds"
-            )));
-        }
-        let mut idempotency_keys = std::collections::BTreeSet::new();
-        let mut prev_key: Option<String> = None;
-        for _ in 0..keys_len {
-            let key = cursor.read_string()?;
-            if let Some(prev) = &prev_key
-                && prev >= &key
-            {
-                return Err(super::WasmtimeHostError::InvalidSnapshot(
-                    "idempotency_keys must be strictly sorted and unique on the wire".into(),
-                ));
-            }
-            prev_key = Some(key.clone());
-            idempotency_keys.insert(key);
-        }
+        let idempotency_keys = decode_idempotency_keys(&mut cursor)?;
         let snapshot_digest = cursor.read_string()?;
         if !cursor.is_eof() {
             return Err(super::WasmtimeHostError::InvalidSnapshot(
@@ -154,6 +79,99 @@ impl super::PortableActorSnapshotV1 {
         snapshot.verify(None, max_memory_pages)?;
         Ok(snapshot)
     }
+}
+
+fn decode_linear_memory(
+    cursor: &mut WireCursor<'_>,
+    max_memory_pages: u32,
+) -> Result<(u32, Vec<u8>), super::WasmtimeHostError> {
+    let linear_memory_pages = cursor.read_u32()?;
+    let capped_pages = max_memory_pages.min(super::MAX_PORTABLE_MEMORY_PAGES);
+    if linear_memory_pages == 0 || linear_memory_pages > capped_pages {
+        return Err(super::WasmtimeHostError::MemoryPagesExceeded {
+            observed: linear_memory_pages,
+            limit: capped_pages,
+        });
+    }
+    let expected_mem_len = usize::try_from(linear_memory_pages)
+        .ok()
+        .and_then(|pages| pages.checked_mul(super::WASM_PAGE_SIZE_BYTES))
+        .ok_or_else(|| super::WasmtimeHostError::InvalidSnapshot("linear memory length overflow".into()))?;
+    let declared_mem_len = usize::try_from(cursor.read_u32()?)
+        .map_err(|_| super::WasmtimeHostError::InvalidSnapshot("declared linear memory length overflow".into()))?;
+    if declared_mem_len != expected_mem_len {
+        return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
+            "declared linear memory length {declared_mem_len} != expected {expected_mem_len} ({linear_memory_pages} pages)"
+        )));
+    }
+    let linear_memory = cursor.read_slice(declared_mem_len)?.to_vec();
+    Ok((linear_memory_pages, linear_memory))
+}
+
+fn decode_globals(cursor: &mut WireCursor<'_>) -> Result<Vec<super::CanonicalGlobalEntry>, super::WasmtimeHostError> {
+    let globals_len = usize::try_from(cursor.read_u32()?)
+        .map_err(|_| super::WasmtimeHostError::InvalidSnapshot("declared globals count overflow".into()))?;
+    if globals_len > super::MAX_PORTABLE_GLOBALS || globals_len > cursor.remaining() / MIN_WIRE_GLOBAL_BYTES {
+        return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
+            "declared globals count {globals_len} exceeds wire/ceiling bounds"
+        )));
+    }
+    let mut globals_canonical = Vec::new();
+    globals_canonical
+        .try_reserve_exact(globals_len)
+        .map_err(|_| super::WasmtimeHostError::InvalidSnapshot("globals allocation exceeded".into()))?;
+    for _ in 0..globals_len {
+        let name = cursor.read_string()?;
+        let is_mutable = match cursor.read_u8()? {
+            0 => false,
+            1 => true,
+            other => {
+                return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
+                    "invalid global mutability byte {other}"
+                )));
+            }
+        };
+        let value = super::CanonicalGlobalValue::decode_le(cursor)?;
+        if globals_canonical.len() >= super::MAX_PORTABLE_GLOBALS {
+            return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
+                "decoded globals count exceeds ceiling {}",
+                super::MAX_PORTABLE_GLOBALS
+            )));
+        }
+        globals_canonical.push(super::CanonicalGlobalEntry {
+            name,
+            mutable: is_mutable,
+            value,
+        });
+    }
+    Ok(globals_canonical)
+}
+
+fn decode_idempotency_keys(
+    cursor: &mut WireCursor<'_>,
+) -> Result<std::collections::BTreeSet<String>, super::WasmtimeHostError> {
+    let keys_len = usize::try_from(cursor.read_u32()?)
+        .map_err(|_| super::WasmtimeHostError::InvalidSnapshot("declared idempotency keys count overflow".into()))?;
+    if keys_len > super::MAX_PORTABLE_IDEMPOTENCY_KEYS || keys_len > cursor.remaining() / MIN_WIRE_KEY_BYTES {
+        return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
+            "declared idempotency keys count {keys_len} exceeds wire/ceiling bounds"
+        )));
+    }
+    let mut idempotency_keys = std::collections::BTreeSet::new();
+    let mut prev_key: Option<String> = None;
+    for _ in 0..keys_len {
+        let key = cursor.read_string()?;
+        if let Some(prev) = &prev_key
+            && prev >= &key
+        {
+            return Err(super::WasmtimeHostError::InvalidSnapshot(
+                "idempotency_keys must be strictly sorted and unique on the wire".into(),
+            ));
+        }
+        prev_key = Some(key.clone());
+        idempotency_keys.insert(key);
+    }
+    Ok(idempotency_keys)
 }
 
 pub(super) fn write_len_bytes(out: &mut impl Extend<u8>, bytes: &[u8]) -> Result<(), super::WasmtimeHostError> {

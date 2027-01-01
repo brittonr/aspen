@@ -181,9 +181,9 @@ async fn run_cold_echo(payload: &[u8], frames: usize, clock: ClockFn) -> BenchRe
         let (mut s, mut r) = conn.open_bi().await.map_err(|x| x.to_string())?;
         assert_eq!(echo_frame(&mut s, &mut r, Some(payload)).await?, payload, "echo mismatch");
         conn.close(iroh::endpoint::VarInt::from_u32(0), b"done");
-        samples.push(us(s0.elapsed())?);
+        samples.push(us(clock().saturating_duration_since(s0))?);
     }
-    let total_us = us(t0.elapsed())?;
+    let total_us = us(clock().saturating_duration_since(t0))?;
     srv_task.await.map_err(|x| x.to_string())??;
     client.close().await;
     server.close().await;
@@ -203,7 +203,7 @@ async fn send_warm(cli: &Mesh, tgt: &PeerTarget, seq: u64, body: &[u8], clock: C
     let fseq = molten_fabric_transport::MeshFrameSequence::new(seq);
     let tick = molten_fabric_transport::MeshTickMs::new(u64::saturating_add(100, seq));
     let rcpt = cli.send_request(tgt, fseq, body, tick).await.map_err(|x| x.to_string())?;
-    let elapsed = us(s0.elapsed())?;
+    let elapsed = us(clock().saturating_duration_since(s0))?;
     assert_eq!(rcpt.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);
     assert_eq!(rcpt.verdict.boundary, Some(molten_fabric_transport::AckBoundaryClaim::TransportWriteOnly));
     assert_eq!(rcpt.verdict.anomaly, None);
@@ -228,7 +228,7 @@ async fn run_warm_pooled(payload: &[u8], frames: usize, clock: ClockFn) -> Bench
         let seq = u64::try_from(idx).map_err(|x| x.to_string())?;
         seq_samples.push(send_warm(&client, &target, seq, payload, clock).await?);
     }
-    let seq_us = us(seq_t0.elapsed())?;
+    let seq_us = us(clock().saturating_duration_since(seq_t0))?;
     let client = std::sync::Arc::new(client);
     let body: std::sync::Arc<[u8]> = std::sync::Arc::from(payload);
     let gate = std::sync::Arc::new(tokio::sync::Semaphore::new(WARM_CONCURRENCY));
@@ -247,7 +247,7 @@ async fn run_warm_pooled(payload: &[u8], frames: usize, clock: ClockFn) -> Bench
     while let Some(res) = tasks.join_next().await {
         mux_samples.push(res.map_err(|x| x.to_string())??);
     }
-    let mux_us = us(mux_t0.elapsed())?;
+    let mux_us = us(clock().saturating_duration_since(mux_t0))?;
     let snap = client.snapshot().await.map_err(|x| x.to_string())?;
     let hits = u64::try_from(frames).map_err(|x| x.to_string())?;
     assert_eq!(snap.handshakes_completed, 1);

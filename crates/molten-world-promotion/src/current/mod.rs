@@ -8,28 +8,12 @@
 
 mod grant;
 
-use std::collections::BTreeSet;
-use std::path::Path;
-
-use ed25519_dalek::Signature;
 use ed25519_dalek::Verifier;
-use ed25519_dalek::VerifyingKey;
-use molten_core::world_promotion::WorldPromotionPlan;
-use molten_core::world_promotion::WorldPromotionTransactionFacts;
 use molten_core::world_promotion::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::NamespaceKind;
 use serde::Deserialize;
 use serde::Serialize;
 
-use super::LocalIntentMaterial;
-use super::WORLD_PROMOTION_GRANT_SCHEMA;
-use super::WORLD_PROMOTION_INTENT_CLOSURE_SCHEMA;
 use super::WorldPromotionCurrentPort;
-use super::canonical_intent_closure;
-use super::canonical_promotion_grant;
 
 /// The JSON carrier of one signed grant. The signature covers the canonical record of the typed
 /// grant it parses to (`canonical_promotion_grant`); exactly the target fields of `action` must
@@ -74,13 +58,16 @@ pub struct ObservedPromotionCurrent {
     pub grant: WorldPromotionGrant,
     pub observed_unix_seconds: u64,
     pub closure: SignedIntentClosure,
-    material: LocalIntentMaterial,
+    material: super::LocalIntentMaterial,
 }
 
 impl ObservedPromotionCurrent {
     /// Reads the content-addressed material for every plan intent now, at
     /// application time, and requires it to match the plan exactly.
-    fn is_intent_material_available(&self, plan: &WorldPromotionPlan) -> Result<bool> {
+    fn is_intent_material_available(
+        &self,
+        plan: &molten_core::world_promotion::WorldPromotionPlan,
+    ) -> molten_node_host::error::Result<bool> {
         let mut material = Vec::with_capacity(plan.intents.len());
         for intent in &plan.intents {
             match self.material.read(&intent.intent_ref)? {
@@ -94,9 +81,17 @@ impl ObservedPromotionCurrent {
 
 impl WorldPromotionCurrentPort for ObservedPromotionCurrent {
     // r[impl molten.world_promotion.transaction]
-    fn observe_transaction(&mut self, plan: &WorldPromotionPlan) -> Result<WorldPromotionTransactionFacts> {
-        let expected_intents = plan.intents.iter().map(|intent| intent.intent_ref.as_str()).collect::<BTreeSet<_>>();
-        let closure_intents = self.closure.intent_refs.iter().map(String::as_str).collect::<BTreeSet<_>>();
+    fn observe_transaction(
+        &mut self,
+        plan: &molten_core::world_promotion::WorldPromotionPlan,
+    ) -> molten_node_host::error::Result<molten_core::world_promotion::WorldPromotionTransactionFacts> {
+        let expected_intents = plan
+            .intents
+            .iter()
+            .map(|intent| intent.intent_ref.as_str())
+            .collect::<std::collections::BTreeSet<_>>();
+        let closure_intents =
+            self.closure.intent_refs.iter().map(String::as_str).collect::<std::collections::BTreeSet<_>>();
         let is_closure_intents_unique = closure_intents.len() == self.closure.intent_refs.len();
         let is_closure_complete = self.closure.complete
             && is_closure_intents_unique
@@ -105,7 +100,7 @@ impl WorldPromotionCurrentPort for ObservedPromotionCurrent {
             && self.closure.candidate_head == plan.after.head.as_str()
             && self.closure.expected_generation == plan.before.generation
             && expected_intents == closure_intents;
-        Ok(WorldPromotionTransactionFacts {
+        Ok(molten_core::world_promotion::WorldPromotionTransactionFacts {
             grant: self.grant.clone(),
             observed_unix_seconds: self.observed_unix_seconds,
             intent_closure_complete: is_closure_complete,
@@ -117,9 +112,9 @@ impl WorldPromotionCurrentPort for ObservedPromotionCurrent {
 
 /// The signed inputs of one promotion and the wall-clock time they are decided at.
 pub struct ObservedCurrentInput<'a> {
-    pub state_root: &'a Path,
-    pub authority_path: &'a Path,
-    pub closure_path: &'a Path,
+    pub state_root: &'a std::path::Path,
+    pub authority_path: &'a std::path::Path,
+    pub closure_path: &'a std::path::Path,
     pub trusted_signer: &'a str,
     pub branch_id: &'a str,
     pub observed_unix_seconds: u64,
@@ -127,19 +122,21 @@ pub struct ObservedCurrentInput<'a> {
 
 /// Verifies the signed promotion grant and intent closure for `branch_id`. The live branch head
 /// and grant consumption are read later, inside the store's write transaction.
-pub fn read_observed_current(input: ObservedCurrentInput<'_>) -> Result<ObservedPromotionCurrent> {
+pub fn read_observed_current(
+    input: ObservedCurrentInput<'_>,
+) -> molten_node_host::error::Result<ObservedPromotionCurrent> {
     let grant = read_promotion_grant(input.authority_path, input.trusted_signer)?;
     let closure = read_closure(input.closure_path, input.trusted_signer)?;
     if grant.branch_id.as_str() != input.branch_id || closure.branch_id != input.branch_id {
-        return Err(Failure::invalid_harness("signed promotion input names the wrong branch"));
+        return Err(molten_node_host::error::Failure::invalid_harness("signed promotion input names the wrong branch"));
     }
-    let root = DirectoryRoot::open(input.state_root)?;
-    let storage = root.namespace(NamespaceKind::Storage)?;
+    let root = molten_node_host::node_state::DirectoryRoot::open(input.state_root)?;
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
     Ok(ObservedPromotionCurrent {
         grant,
         observed_unix_seconds: input.observed_unix_seconds,
         closure,
-        material: LocalIntentMaterial::from_storage(storage),
+        material: super::LocalIntentMaterial::from_storage(storage),
     })
 }
 
@@ -147,7 +144,10 @@ pub fn read_observed_current(input: ObservedCurrentInput<'_>) -> Result<Observed
 /// which exact action, target, nonce and expiry; it does not establish that the grant is current:
 /// the store decides that against the live head and consumed nonces inside its write transaction.
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
-pub fn read_promotion_grant(path: &Path, trusted_signer: &str) -> Result<WorldPromotionGrant> {
+pub fn read_promotion_grant(
+    path: &std::path::Path,
+    trusted_signer: &str,
+) -> molten_node_host::error::Result<WorldPromotionGrant> {
     let authority: SignedPromotionAuthority = read_json(path)?;
     verify_promotion_grant(&authority, trusted_signer)
 }
@@ -156,59 +156,72 @@ pub fn read_promotion_grant(path: &Path, trusted_signer: &str) -> Result<WorldPr
 pub fn verify_promotion_grant(
     authority: &SignedPromotionAuthority,
     trusted_signer: &str,
-) -> Result<WorldPromotionGrant> {
-    if authority.schema != WORLD_PROMOTION_GRANT_SCHEMA {
-        return Err(Failure::invalid_harness("promotion authority schema is unsupported"));
+) -> molten_node_host::error::Result<WorldPromotionGrant> {
+    if authority.schema != super::WORLD_PROMOTION_GRANT_SCHEMA {
+        return Err(molten_node_host::error::Failure::invalid_harness("promotion authority schema is unsupported"));
     }
     let grant = authority.grant()?;
-    let canonical = canonical_promotion_grant(&grant)?;
+    let canonical = super::canonical_promotion_grant(&grant)?;
     verify(trusted_signer, &authority.signer, &authority.signature, &canonical.bytes)?;
     Ok(grant)
 }
 
-pub(super) fn read_closure(path: &Path, trusted_signer: &str) -> Result<SignedIntentClosure> {
+pub(super) fn read_closure(
+    path: &std::path::Path,
+    trusted_signer: &str,
+) -> molten_node_host::error::Result<SignedIntentClosure> {
     let closure: SignedIntentClosure = read_json(path)?;
     verify_closure(&closure, trusted_signer)?;
     Ok(closure)
 }
 
-pub(super) fn verify_closure(closure: &SignedIntentClosure, trusted_signer: &str) -> Result<()> {
-    if closure.schema != WORLD_PROMOTION_INTENT_CLOSURE_SCHEMA {
-        return Err(Failure::invalid_harness("promotion intent-closure schema is unsupported"));
+pub(super) fn verify_closure(
+    closure: &SignedIntentClosure,
+    trusted_signer: &str,
+) -> molten_node_host::error::Result<()> {
+    if closure.schema != super::WORLD_PROMOTION_INTENT_CLOSURE_SCHEMA {
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "promotion intent-closure schema is unsupported",
+        ));
     }
     if closure.operation_ref.trim().is_empty()
         || closure.branch_id.trim().is_empty()
         || closure.candidate_head.trim().is_empty()
         || closure.expected_generation == 0
     {
-        return Err(Failure::invalid_harness("promotion intent closure is incomplete"));
+        return Err(molten_node_host::error::Failure::invalid_harness("promotion intent closure is incomplete"));
     }
     if closure.intent_refs.len() > molten_core::world_promotion::MAX_WORLD_PROMOTION_INTENTS {
-        return Err(Failure::invalid_harness("promotion intent closure exceeds its bound"));
+        return Err(molten_node_host::error::Failure::invalid_harness("promotion intent closure exceeds its bound"));
     }
-    let canonical = canonical_intent_closure(closure)?;
+    let canonical = super::canonical_intent_closure(closure)?;
     verify(trusted_signer, &closure.signer, &closure.signature, &canonical.bytes)
 }
 
-fn verify(trusted_signer: &str, signer: &str, signature: &str, message: &[u8]) -> Result<()> {
+fn verify(trusted_signer: &str, signer: &str, signature: &str, message: &[u8]) -> molten_node_host::error::Result<()> {
     if signer != trusted_signer {
-        return Err(Failure::invalid_harness("promotion signer does not match the trusted operator key"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "promotion signer does not match the trusted operator key",
+        ));
     }
     let key_bytes = decode_hex(signer, 32)?;
     let mut key_array = [0_u8; 32];
     key_array.copy_from_slice(&key_bytes);
-    let key = VerifyingKey::from_bytes(&key_array)
-        .map_err(|error| Failure::invalid_harness(format!("promotion signer key is invalid: {error}")))?;
+    let key = ed25519_dalek::VerifyingKey::from_bytes(&key_array).map_err(|error| {
+        molten_node_host::error::Failure::invalid_harness(format!("promotion signer key is invalid: {error}"))
+    })?;
     let signature_bytes = decode_hex(signature, 64)?;
-    let signature = Signature::from_slice(&signature_bytes)
-        .map_err(|error| Failure::invalid_harness(format!("promotion signature is invalid: {error}")))?;
-    key.verify(message, &signature)
-        .map_err(|error| Failure::invalid_harness(format!("promotion signature does not verify: {error}")))
+    let signature = ed25519_dalek::Signature::from_slice(&signature_bytes).map_err(|error| {
+        molten_node_host::error::Failure::invalid_harness(format!("promotion signature is invalid: {error}"))
+    })?;
+    key.verify(message, &signature).map_err(|error| {
+        molten_node_host::error::Failure::invalid_harness(format!("promotion signature does not verify: {error}"))
+    })
 }
 
-fn decode_hex(value: &str, expected_bytes: usize) -> Result<Vec<u8>> {
+fn decode_hex(value: &str, expected_bytes: usize) -> molten_node_host::error::Result<Vec<u8>> {
     if value.len() != expected_bytes.saturating_mul(2) {
-        return Err(Failure::invalid_harness("promotion hex input has the wrong length"));
+        return Err(molten_node_host::error::Failure::invalid_harness("promotion hex input has the wrong length"));
     }
     let mut bytes = Vec::with_capacity(expected_bytes);
     let mut chars = value.bytes();
@@ -218,16 +231,17 @@ fn decode_hex(value: &str, expected_bytes: usize) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn hex_nibble(value: u8) -> Result<u8> {
+fn hex_nibble(value: u8) -> molten_node_host::error::Result<u8> {
     match value {
         b'0'..=b'9' => Ok(value.saturating_sub(b'0')),
         b'a'..=b'f' => Ok((value.saturating_sub(b'a')).saturating_add(10)),
         b'A'..=b'F' => Ok((value.saturating_sub(b'A')).saturating_add(10)),
-        _ => Err(Failure::invalid_harness("promotion hex input contains a non-hex digit")),
+        _ => Err(molten_node_host::error::Failure::invalid_harness("promotion hex input contains a non-hex digit")),
     }
 }
 
-fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> {
+fn read_json<T: for<'de> Deserialize<'de>>(path: &std::path::Path) -> molten_node_host::error::Result<T> {
     let bytes = std::fs::read(path)?;
-    serde_json::from_slice(&bytes).map_err(|error| Failure::invalid_harness(format!("{}: {error}", path.display())))
+    serde_json::from_slice(&bytes)
+        .map_err(|error| molten_node_host::error::Failure::invalid_harness(format!("{}: {error}", path.display())))
 }

@@ -1,25 +1,16 @@
-use preserves::IOValue;
-
-use super::super::WORLD_MESH_DOMAIN_V1;
-use super::super::WORLD_MESH_RECEIPT_RECORD;
-use super::super::WorldMeshError;
-use super::super::WorldMeshReplicationReceipt;
-use super::super::model::update_field;
-use crate::CanonicalDagRecord;
-
 const WORLD_MESH_PRESERVES_CONTEXT: &str = "onixresearch.molten.dag-sync.world-mesh-receipt.v1";
 const MAX_WORLD_MESH_RECEIPT_BYTES: usize = 1_048_576;
 
-pub(super) fn compute_receipt_digest(receipt: &WorldMeshReplicationReceipt) -> String {
-    let mut hasher = blake3::Hasher::new_derive_key(WORLD_MESH_DOMAIN_V1);
-    update_field(&mut hasher, receipt.schema.as_bytes());
-    update_field(&mut hasher, receipt.world_id.as_bytes());
-    update_field(&mut hasher, receipt.branch_id.as_bytes());
+pub(super) fn compute_receipt_digest(receipt: &super::super::WorldMeshReplicationReceipt) -> String {
+    let mut hasher = blake3::Hasher::new_derive_key(super::super::WORLD_MESH_DOMAIN_V1);
+    super::super::model::update_field(&mut hasher, receipt.schema.as_bytes());
+    super::super::model::update_field(&mut hasher, receipt.world_id.as_bytes());
+    super::super::model::update_field(&mut hasher, receipt.branch_id.as_bytes());
     hasher.update(&receipt.raft_term.to_be_bytes());
     hasher.update(&receipt.raft_commit_index.to_be_bytes());
-    update_field(&mut hasher, receipt.head_claim_digest.as_bytes());
-    update_field(&mut hasher, receipt.head_commit_digest.as_bytes());
-    update_field(&mut hasher, receipt.prolly_root_digest.as_bytes());
+    super::super::model::update_field(&mut hasher, receipt.head_claim_digest.as_bytes());
+    super::super::model::update_field(&mut hasher, receipt.head_commit_digest.as_bytes());
+    super::super::model::update_field(&mut hasher, receipt.prolly_root_digest.as_bytes());
     hash_string_slice(&mut hasher, &receipt.dag_root_refs);
     hash_string_slice(&mut hasher, &receipt.replicated_digests);
     hash_string_slice(&mut hasher, &receipt.early_cutoff_skipped_digests);
@@ -31,19 +22,19 @@ pub(super) fn compute_receipt_digest(receipt: &WorldMeshReplicationReceipt) -> S
 fn hash_string_slice(hasher: &mut blake3::Hasher, items: &[String]) {
     hasher.update(&(items.len() as u64).to_be_bytes());
     for item in items {
-        update_field(hasher, item.as_bytes());
+        super::super::model::update_field(hasher, item.as_bytes());
     }
 }
 
 pub(super) fn encode_canonical_receipt(
-    receipt: &WorldMeshReplicationReceipt,
-) -> Result<CanonicalDagRecord, WorldMeshError> {
-    let value = molten_preserves_shell::record(WORLD_MESH_RECEIPT_RECORD, vec![
+    receipt: &super::super::WorldMeshReplicationReceipt,
+) -> Result<crate::CanonicalDagRecord, super::super::WorldMeshError> {
+    let value = molten_preserves_shell::record(super::super::WORLD_MESH_RECEIPT_RECORD, vec![
         field("schema", molten_preserves_shell::string(&receipt.schema)),
         field("world-id", molten_preserves_shell::string(&receipt.world_id)),
         field("branch-id", molten_preserves_shell::string(&receipt.branch_id)),
-        field("raft-term", IOValue::new(receipt.raft_term)),
-        field("raft-commit-index", IOValue::new(receipt.raft_commit_index)),
+        field("raft-term", preserves::IOValue::new(receipt.raft_term)),
+        field("raft-commit-index", preserves::IOValue::new(receipt.raft_commit_index)),
         field("head-claim-digest", molten_preserves_shell::string(&receipt.head_claim_digest)),
         field("head-commit-digest", molten_preserves_shell::string(&receipt.head_commit_digest)),
         field("prolly-root-digest", molten_preserves_shell::string(&receipt.prolly_root_digest)),
@@ -54,24 +45,26 @@ pub(super) fn encode_canonical_receipt(
         field("verified-evidence-proof-digests", string_seq(&receipt.verified_evidence_proof_digests)),
         field("receipt-digest", molten_preserves_shell::string(&receipt.receipt_digest)),
     ]);
-    let limit = u64::try_from(MAX_WORLD_MESH_RECEIPT_BYTES).map_err(|_| WorldMeshError::CanonicalEncodingFailed {
-        reason: String::from("world mesh receipt byte limit overflow"),
+    let limit = u64::try_from(MAX_WORLD_MESH_RECEIPT_BYTES).map_err(|_| {
+        super::super::WorldMeshError::CanonicalEncodingFailed {
+            reason: String::from("world mesh receipt byte limit overflow"),
+        }
     })?;
     molten_preserves_shell::bounded_keyed_canonical_preserves_record(
         WORLD_MESH_PRESERVES_CONTEXT,
-        WORLD_MESH_RECEIPT_RECORD,
+        super::super::WORLD_MESH_RECEIPT_RECORD,
         value,
         Some(limit),
     )
-    .map_err(|err| WorldMeshError::CanonicalEncodingFailed {
+    .map_err(|err| super::super::WorldMeshError::CanonicalEncodingFailed {
         reason: err.to_string(),
     })
 }
 
-fn field(name: &'static str, value: IOValue) -> IOValue {
+fn field(name: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     molten_preserves_shell::record(name, vec![value])
 }
 
-fn string_seq(items: &[String]) -> IOValue {
-    IOValue::new(items.iter().map(molten_preserves_shell::string).collect::<Vec<_>>())
+fn string_seq(items: &[String]) -> preserves::IOValue {
+    preserves::IOValue::new(items.iter().map(molten_preserves_shell::string).collect::<Vec<_>>())
 }

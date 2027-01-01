@@ -7,10 +7,6 @@
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::module_file_count,
-    reason = "transport separates cross-process mechanisms, ports, shells, projection, mechanisms, and tests"
-)]
 
 mod adapters;
 mod address;

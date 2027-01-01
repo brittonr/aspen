@@ -26,6 +26,7 @@ pub enum BudgetError {
 struct State {
     active: bool,
     usage: Usage,
+    allocated_i32: i32,
     reserved: Option<(std::ptr::NonNull<u8>, std::alloc::Layout)>,
 }
 
@@ -60,6 +61,7 @@ impl Budget {
                     ir_limit: limit,
                     ..Usage::default()
                 },
+                allocated_i32: 0,
                 reserved: None,
             });
             Ok(Self {
@@ -92,7 +94,7 @@ impl Drop for Budget {
             let mut current = state.get();
             if let Some((pointer, layout)) = current.reserved.take() {
                 unsafe { std::alloc::dealloc(pointer.as_ptr(), layout) };
-                uncharge(&mut current.usage, layout);
+                uncharge(&mut current, layout);
             }
             current.active = false;
             state.set(current);
@@ -132,26 +134,29 @@ fn is_ir(layout: std::alloc::Layout) -> bool {
 /// denies every later allocation, because a panic here would abort through the `extern "C"`
 /// boundary.
 // r[impl molten.project.release_overflow_checks]
-fn uncharge(usage: &mut Usage, layout: std::alloc::Layout) {
+fn uncharge(current: &mut State, layout: std::alloc::Layout) {
     let mut is_faulted = false;
-    match usage.allocated.checked_sub(layout.size()) {
-        Some(allocated) => usage.allocated = allocated,
-        None => {
-            usage.allocated = 0;
+    match current.usage.allocated.checked_sub(layout.size()).map(|a| (a, i32::try_from(a))) {
+        Some((allocated, Ok(allocated_i32))) => {
+            current.usage.allocated = allocated;
+            current.allocated_i32 = allocated_i32;
+        }
+        Some((_, Err(_))) | None => {
+            current.usage.allocated = 0;
+            current.allocated_i32 = 0;
             is_faulted = true;
         }
     }
     if is_ir(layout) {
-        match usage.ir_allocated.checked_sub(layout.size()) {
-            Some(ir_allocated) => usage.ir_allocated = ir_allocated,
-            None => {
-                usage.ir_allocated = 0;
-                is_faulted = true;
-            }
+        if let Some(ir_allocated) = current.usage.ir_allocated.checked_sub(layout.size()) {
+            current.usage.ir_allocated = ir_allocated;
+        } else {
+            current.usage.ir_allocated = 0;
+            is_faulted = true;
         }
     }
     if is_faulted {
-        usage.accounting_faults = usage.accounting_faults.saturating_add(1);
+        current.usage.accounting_faults = current.usage.accounting_faults.saturating_add(1);
     }
 }
 
@@ -175,9 +180,12 @@ fn allocate(layout: std::alloc::Layout) -> Result<std::ptr::NonNull<u8>, ::space
             state.set(current);
             return Err(::spacewasm::AllocError::OutOfMemory);
         }
+        let next_allocated = current.usage.allocated.saturating_add(layout.size());
+        let next_allocated_i32 = i32::try_from(next_allocated).map_err(|_| ::spacewasm::AllocError::OutOfMemory)?;
         let pointer = std::ptr::NonNull::new(unsafe { std::alloc::alloc(layout) })
             .ok_or(::spacewasm::AllocError::AllocationFailed)?;
-        current.usage.allocated = current.usage.allocated.saturating_add(layout.size());
+        current.usage.allocated = next_allocated;
+        current.allocated_i32 = next_allocated_i32;
         if is_ir(layout) {
             current.usage.ir_allocated = current.usage.ir_allocated.saturating_add(layout.size());
         }
@@ -220,7 +228,7 @@ unsafe extern "C" fn __spacewasm_dealloc(pointer: *mut u8, size: usize, align: u
         unsafe { std::alloc::dealloc(pointer, layout) };
         STATE.with(|state| {
             let mut current = state.get();
-            uncharge(&mut current.usage, layout);
+            uncharge(&mut current, layout);
             state.set(current);
         });
     }
@@ -229,7 +237,7 @@ unsafe extern "C" fn __spacewasm_dealloc(pointer: *mut u8, size: usize, align: u
 #[unsafe(no_mangle)]
 extern "C" fn __spacewasm_memory_statistics() -> ::spacewasm::MemoryStatistics {
     STATE.with(|state| ::spacewasm::MemoryStatistics {
-        total_bytes: state.get().usage.allocated as i32,
+        total_bytes: state.get().allocated_i32,
         pad_bytes: 0,
     })
 }

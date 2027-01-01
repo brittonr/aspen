@@ -1,8 +1,4 @@
 #![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the world-commit boundary composes explicit domain DTOs, canonical records, and narrow port contracts"
-)]
-#![allow(
     tigerstyle::path_segment_repetition,
     reason = "public world-commit names remain explicit because the crate contains other commit and evidence domains"
 )]

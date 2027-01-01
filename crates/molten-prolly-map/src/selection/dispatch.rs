@@ -3,19 +3,18 @@
 use molten_core::prolly_map::*;
 
 use super::super::*;
-use super::SelectedProllyStore;
 
 macro_rules! dispatch {
     ($selected:expr, $store:ident => $call:expr) => {
         match $selected {
-            SelectedProllyStore::Redb($store) => $call,
+            super::SelectedProllyStore::Redb($store) => $call,
             #[cfg(feature = "marble-object-store")]
-            SelectedProllyStore::MarbleArt($store) => $call,
+            super::SelectedProllyStore::MarbleArt($store) => $call,
         }
     };
 }
 
-impl ProllyBlockStorePort for SelectedProllyStore {
+impl ProllyBlockStorePort for super::SelectedProllyStore {
     fn read_block(&self, node_ref: &NodeRef) -> ProllyPortResult<Option<Vec<u8>>> {
         dispatch!(self, store => store.read_block(node_ref))
     }
@@ -42,7 +41,7 @@ impl ProllyBlockStorePort for SelectedProllyStore {
     }
 }
 
-impl ProllyRetentionPort for SelectedProllyStore {
+impl ProllyRetentionPort for super::SelectedProllyStore {
     fn pin_blocks(&mut self, node_refs: &[NodeRef]) -> ProllyPortResult<()> {
         dispatch!(self, store => store.pin_blocks(node_refs))
     }

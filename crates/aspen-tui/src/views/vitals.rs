@@ -74,20 +74,7 @@ impl ClusterTopView {
         buf.clear();
         buf.write_header_bar(0, &format!("ASPEN CLUSTER TOP | {}", crate::READ_ONLY_DIAGNOSTIC_BANNER));
 
-        let (ebpf_label, ebpf_style) = match self.ebpf_state {
-            molten_node_host::observability::EbpfStreamState::AwaitingInitialFrame => {
-                ("awaiting-initial", crate::canvas::CellStyle::MUTED)
-            }
-            molten_node_host::observability::EbpfStreamState::Connected { .. } => {
-                ("connected", crate::canvas::CellStyle::OK)
-            }
-            molten_node_host::observability::EbpfStreamState::Reconnecting { .. } => {
-                ("reconnecting", crate::canvas::CellStyle::WARN)
-            }
-            molten_node_host::observability::EbpfStreamState::Unavailable { .. } => {
-                ("unavailable", crate::canvas::CellStyle::ALERT)
-            }
-        };
+        let (ebpf_label, ebpf_style) = self.ebpf_status_badge();
         buf.write_str(
             1,
             1,
@@ -102,6 +89,28 @@ impl ClusterTopView {
             crate::canvas::CellStyle::PLAIN,
         );
 
+        let row = self.render_nodes(buf);
+        self.render_recent_frames(buf, row);
+    }
+
+    fn ebpf_status_badge(&self) -> (&'static str, crate::canvas::CellStyle) {
+        match self.ebpf_state {
+            molten_node_host::observability::EbpfStreamState::AwaitingInitialFrame => {
+                ("awaiting-initial", crate::canvas::CellStyle::MUTED)
+            }
+            molten_node_host::observability::EbpfStreamState::Connected { .. } => {
+                ("connected", crate::canvas::CellStyle::OK)
+            }
+            molten_node_host::observability::EbpfStreamState::Reconnecting { .. } => {
+                ("reconnecting", crate::canvas::CellStyle::WARN)
+            }
+            molten_node_host::observability::EbpfStreamState::Unavailable { .. } => {
+                ("unavailable", crate::canvas::CellStyle::ALERT)
+            }
+        }
+    }
+
+    fn render_nodes(&self, buf: &mut crate::canvas::ScreenBuffer) -> u16 {
         let mut row = 4_u16;
         let max_node_rows = buf.height().saturating_sub(6);
         for snapshot in self.nodes.values() {
@@ -133,20 +142,24 @@ impl ClusterTopView {
             buf.write_str(1, row, &line, style);
             row = row.saturating_add(1);
         }
+        row
+    }
 
-        if row < buf.height().saturating_sub(2) {
-            buf.write_divider(row);
-            row = row.saturating_add(1);
-            buf.write_str(1, row, "Recent observe frames:", crate::canvas::CellStyle::MUTED);
-            row = row.saturating_add(1);
-            for frame in self.recent_frames.iter().rev() {
-                if row >= buf.height() {
-                    break;
-                }
-                let line = format!("#{} [{}ms] {}", frame.sequence, frame.recorded_at_ms, frame.payload);
-                buf.write_str(1, row, &line, crate::canvas::CellStyle::PLAIN);
-                row = row.saturating_add(1);
+    fn render_recent_frames(&self, buf: &mut crate::canvas::ScreenBuffer, mut row: u16) {
+        if row >= buf.height().saturating_sub(2) {
+            return;
+        }
+        buf.write_divider(row);
+        row = row.saturating_add(1);
+        buf.write_str(1, row, "Recent observe frames:", crate::canvas::CellStyle::MUTED);
+        row = row.saturating_add(1);
+        for frame in self.recent_frames.iter().rev() {
+            if row >= buf.height() {
+                break;
             }
+            let line = format!("#{} [{}ms] {}", frame.sequence, frame.recorded_at_ms, frame.payload);
+            buf.write_str(1, row, &line, crate::canvas::CellStyle::PLAIN);
+            row = row.saturating_add(1);
         }
     }
 }

@@ -1,25 +1,14 @@
 //! Inbound conversion from [`super::types::WireMessage`] to `molten_raft_core::model::Message`.
 
-impl From<super::types::WireMessage> for molten_raft_core::model::Message {
-    fn from(message: super::types::WireMessage) -> Self {
-        match message {
-            super::types::WireMessage::RecoveryQuery {
-                term,
-                requester_id,
-                round_ref,
-                from_index,
-                is_barrier,
-                config_epoch,
-                fencing_epoch,
-            } => Self::RecoveryQuery {
-                term,
-                requester_id,
-                round_ref,
-                from_index,
-                is_barrier,
-                config_epoch,
-                fencing_epoch,
-            },
+macro_rules! convert_inbound_variants {
+    (
+        $message:expr;
+        $( $variant:ident { $( $field:ident ),* $(,)? } ),* $(,)?
+    ) => {
+        match $message {
+            $(
+                super::types::WireMessage::$variant { $( $field ),* } => Self::$variant { $( $field ),* },
+            )*
             super::types::WireMessage::RecoveryReport {
                 term,
                 peer_id,
@@ -45,66 +34,6 @@ impl From<super::types::WireMessage> for molten_raft_core::model::Message {
                 config_epoch,
                 fencing_epoch,
             },
-            super::types::WireMessage::RequestVote {
-                term,
-                candidate_id,
-                last_log_index,
-                last_log_term,
-                config_epoch,
-                fencing_epoch,
-            } => Self::RequestVote {
-                term,
-                candidate_id,
-                last_log_index,
-                last_log_term,
-                config_epoch,
-                fencing_epoch,
-            },
-            super::types::WireMessage::VoteResponse {
-                term,
-                voter_id,
-                granted,
-                config_epoch,
-                fencing_epoch,
-            } => Self::VoteResponse {
-                term,
-                voter_id,
-                granted,
-                config_epoch,
-                fencing_epoch,
-            },
-            super::types::WireMessage::PreVote {
-                term,
-                candidate_id,
-                round_ref,
-                last_log_index,
-                last_log_term,
-                config_epoch,
-                fencing_epoch,
-            } => Self::PreVote {
-                term,
-                candidate_id,
-                round_ref,
-                last_log_index,
-                last_log_term,
-                config_epoch,
-                fencing_epoch,
-            },
-            super::types::WireMessage::PreVoteResponse {
-                term,
-                voter_id,
-                round_ref,
-                granted,
-                config_epoch,
-                fencing_epoch,
-            } => Self::PreVoteResponse {
-                term,
-                voter_id,
-                round_ref,
-                granted,
-                config_epoch,
-                fencing_epoch,
-            },
             super::types::WireMessage::AppendEntries {
                 term,
                 leader_id,
@@ -124,53 +53,6 @@ impl From<super::types::WireMessage> for molten_raft_core::model::Message {
                 config_epoch,
                 fencing_epoch,
             },
-            super::types::WireMessage::AppendResponse {
-                term,
-                follower_id,
-                success,
-                request_prev_log_index,
-                match_index,
-                conflict_index,
-                config_epoch,
-                fencing_epoch,
-            } => Self::AppendResponse {
-                term,
-                follower_id,
-                success,
-                request_prev_log_index,
-                match_index,
-                conflict_index,
-                config_epoch,
-                fencing_epoch,
-            },
-            super::types::WireMessage::ReadProbe {
-                term,
-                leader_id,
-                request_ref,
-                required_index,
-                config_epoch,
-                fencing_epoch,
-            } => Self::ReadProbe {
-                term,
-                leader_id,
-                request_ref,
-                required_index,
-                config_epoch,
-                fencing_epoch,
-            },
-            super::types::WireMessage::ReadAcknowledgement {
-                term,
-                follower_id,
-                request_ref,
-                config_epoch,
-                fencing_epoch,
-            } => Self::ReadAcknowledgement {
-                term,
-                follower_id,
-                request_ref,
-                config_epoch,
-                fencing_epoch,
-            },
             super::types::WireMessage::InstallSnapshot {
                 term,
                 leader_id,
@@ -184,47 +66,25 @@ impl From<super::types::WireMessage> for molten_raft_core::model::Message {
                 config_epoch,
                 fencing_epoch,
             },
-            super::types::WireMessage::SnapshotResponse {
-                term,
-                follower_id,
-                snapshot_index,
-                accepted,
-                config_epoch,
-                fencing_epoch,
-            } => Self::SnapshotResponse {
-                term,
-                follower_id,
-                snapshot_index,
-                accepted,
-                config_epoch,
-                fencing_epoch,
-            },
-            super::types::WireMessage::RebuildRequired {
-                term,
-                leader_id,
-                acknowledged_index,
-                acknowledged_term,
-                config_epoch,
-                fencing_epoch,
-            } => Self::RebuildRequired {
-                term,
-                leader_id,
-                acknowledged_index,
-                acknowledged_term,
-                config_epoch,
-                fencing_epoch,
-            },
-            super::types::WireMessage::TimeoutNow {
-                term,
-                leader_id,
-                config_epoch,
-                fencing_epoch,
-            } => Self::TimeoutNow {
-                term,
-                leader_id,
-                config_epoch,
-                fencing_epoch,
-            },
         }
+    };
+}
+
+impl From<super::types::WireMessage> for molten_raft_core::model::Message {
+    fn from(message: super::types::WireMessage) -> Self {
+        convert_inbound_variants!(
+            message;
+            RecoveryQuery { term, requester_id, round_ref, from_index, is_barrier, config_epoch, fencing_epoch },
+            RequestVote { term, candidate_id, last_log_index, last_log_term, config_epoch, fencing_epoch },
+            VoteResponse { term, voter_id, granted, config_epoch, fencing_epoch },
+            PreVote { term, candidate_id, round_ref, last_log_index, last_log_term, config_epoch, fencing_epoch },
+            PreVoteResponse { term, voter_id, round_ref, granted, config_epoch, fencing_epoch },
+            AppendResponse { term, follower_id, success, request_prev_log_index, match_index, conflict_index, config_epoch, fencing_epoch },
+            ReadProbe { term, leader_id, request_ref, required_index, config_epoch, fencing_epoch },
+            ReadAcknowledgement { term, follower_id, request_ref, config_epoch, fencing_epoch },
+            SnapshotResponse { term, follower_id, snapshot_index, accepted, config_epoch, fencing_epoch },
+            RebuildRequired { term, leader_id, acknowledged_index, acknowledged_term, config_epoch, fencing_epoch },
+            TimeoutNow { term, leader_id, config_epoch, fencing_epoch },
+        )
     }
 }

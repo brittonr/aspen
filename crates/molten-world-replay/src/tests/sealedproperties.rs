@@ -5,7 +5,6 @@ use molten_core::world_replay::*;
 
 use super::super::*;
 use super::fixture::*;
-use super::sealed::faithful_demands;
 
 const MAX_MISBOUND_DEMANDS: u32 = 3;
 
@@ -14,7 +13,7 @@ const MAX_MISBOUND_DEMANDS: u32 = 3;
 fn hegel_misbound_demands_never_consume_a_slot_and_always_fail_the_step(tc: hegel::TestCase) {
     let fixture = fixture(WorldReplayProfileKind::Logical);
     let first = fixture.request.trace.steps[0].position;
-    let bound = faithful_demands(&fixture.request.boundary).get(&first).expect("first step")[0].clone();
+    let bound = super::sealed::faithful_demands(&fixture.request.boundary).get(&first).expect("first step")[0].clone();
     let misbound_count = tc.draw(hegel::generators::integers::<u32>().min_value(0).max_value(MAX_MISBOUND_DEMANDS));
     let is_operation_mismatch = tc.draw(hegel::generators::booleans());
 

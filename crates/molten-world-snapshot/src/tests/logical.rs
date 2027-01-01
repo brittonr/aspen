@@ -1,12 +1,4 @@
-use std::collections::VecDeque;
-
-use molten_core::world_commit::SnapshotCohortRef;
-use molten_core::world_commit::SnapshotProfileRef;
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_commit::WorldRootRef;
 use molten_core::world_snapshot::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 use super::super::*;
 
@@ -29,16 +21,18 @@ fn logical_descriptor() -> SnapshotDescriptor {
         .map(|kind| SnapshotComponent {
             kind: *kind,
             identity: digest('d'),
-            root: kind.root_kind().map(|root_kind| WorldRootRef::parse(root_kind, digest('d')).expect("valid root")),
+            root: kind.root_kind().map(|root_kind| {
+                molten_core::world_commit::WorldRootRef::parse(root_kind, digest('d')).expect("valid root")
+            }),
             owner: ComponentOwner::Molten,
         })
         .collect();
     SnapshotDescriptor {
         class: SnapshotClass::Logical,
-        commit_ref: WorldCommitRef::new(digest('a')).expect("valid commit"),
-        profile_ref: SnapshotProfileRef::new(digest('b')).expect("valid profile"),
+        commit_ref: molten_core::world_commit::WorldCommitRef::new(digest('a')).expect("valid commit"),
+        profile_ref: molten_core::world_commit::SnapshotProfileRef::new(digest('b')).expect("valid profile"),
         cohort: SnapshotCohort {
-            cohort_ref: SnapshotCohortRef::new(digest('c')).expect("valid cohort"),
+            cohort_ref: molten_core::world_commit::SnapshotCohortRef::new(digest('c')).expect("valid cohort"),
             facts,
         },
         components,
@@ -102,7 +96,10 @@ struct Materializer {
 }
 
 impl SnapshotMaterializationPort for Materializer {
-    fn observe_component(&mut self, component: &SnapshotComponent) -> Result<SnapshotMaterializationObservation> {
+    fn observe_component(
+        &mut self,
+        component: &SnapshotComponent,
+    ) -> molten_node_host::error::Result<SnapshotMaterializationObservation> {
         Ok(SnapshotMaterializationObservation {
             component_identity: component.identity.clone(),
             observation_ref: digest('4'),
@@ -113,7 +110,7 @@ impl SnapshotMaterializationPort for Materializer {
 }
 
 struct Authority {
-    observations: VecDeque<SnapshotAdmissionObservation>,
+    observations: std::collections::VecDeque<SnapshotAdmissionObservation>,
 }
 
 impl CurrentSnapshotAdmissionPort for Authority {
@@ -122,10 +119,10 @@ impl CurrentSnapshotAdmissionPort for Authority {
         _descriptor: &SnapshotDescriptor,
         _descriptor_ref: &str,
         _destination: &SnapshotCohort,
-    ) -> Result<SnapshotAdmissionObservation> {
+    ) -> molten_node_host::error::Result<SnapshotAdmissionObservation> {
         self.observations
             .pop_front()
-            .ok_or_else(|| Failure::invalid_harness("missing authority observation"))
+            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("missing authority observation"))
     }
 }
 
@@ -135,7 +132,7 @@ struct Handles {
 }
 
 impl SnapshotHostHandlePort for Handles {
-    fn recreate_handles(&mut self, _descriptor_ref: &str) -> Result<String> {
+    fn recreate_handles(&mut self, _descriptor_ref: &str) -> molten_node_host::error::Result<String> {
         self.calls += 1;
         Ok(digest('5'))
     }
@@ -153,7 +150,7 @@ impl LogicalSnapshotRestorePort for Runtime {
         step: SnapshotRestoreStep,
         _component: &SnapshotComponent,
         _materialization: &SnapshotMaterializationObservation,
-    ) -> Result<SnapshotStepObservation> {
+    ) -> molten_node_host::error::Result<SnapshotStepObservation> {
         self.restored.push(step);
         Ok(SnapshotStepObservation {
             step,
@@ -161,7 +158,7 @@ impl LogicalSnapshotRestorePort for Runtime {
         })
     }
 
-    fn activate(&mut self, _descriptor_ref: &str) -> Result<String> {
+    fn activate(&mut self, _descriptor_ref: &str) -> molten_node_host::error::Result<String> {
         self.activated = true;
         Ok(digest('7'))
     }
@@ -173,7 +170,7 @@ struct Receipts {
 }
 
 impl SnapshotReceiptPort for Receipts {
-    fn publish_receipt(&mut self, receipt_ref: &str, canonical_bytes: &[u8]) -> Result<()> {
+    fn publish_receipt(&mut self, receipt_ref: &str, canonical_bytes: &[u8]) -> molten_node_host::error::Result<()> {
         assert!(!canonical_bytes.is_empty());
         self.published.push(receipt_ref.to_string());
         Ok(())
@@ -200,7 +197,7 @@ fn logical_restore_rechecks_authority_and_publishes_receipt_last() {
     let descriptor_ref = canonical_snapshot_descriptor(&descriptor).expect("descriptor").artifact_ref;
     let mut materialization = Materializer::default();
     let mut authority = Authority {
-        observations: VecDeque::from([
+        observations: std::collections::VecDeque::from([
             admission(&descriptor, &descriptor_ref, INITIAL_GENERATION),
             admission(&descriptor, &descriptor_ref, FINAL_GENERATION),
         ]),
@@ -231,7 +228,7 @@ fn stale_recheck_and_unavailable_component_never_activate() {
     let descriptor_ref = canonical_snapshot_descriptor(&descriptor).expect("descriptor").artifact_ref;
     let mut materialization = Materializer::default();
     let mut authority = Authority {
-        observations: VecDeque::from([
+        observations: std::collections::VecDeque::from([
             admission(&descriptor, &descriptor_ref, FRESH_GENERATION),
             admission(&descriptor, &descriptor_ref, STALE_GENERATION),
         ]),
@@ -254,7 +251,7 @@ fn stale_recheck_and_unavailable_component_never_activate() {
         unavailable: Some(SnapshotComponentKind::Tasks),
     };
     let mut authority = Authority {
-        observations: VecDeque::from([admission(&descriptor, &descriptor_ref, FRESH_GENERATION)]),
+        observations: std::collections::VecDeque::from([admission(&descriptor, &descriptor_ref, FRESH_GENERATION)]),
     };
     let mut handles = Handles::default();
     let mut runtime = Runtime::default();

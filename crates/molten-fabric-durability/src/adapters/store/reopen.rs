@@ -48,33 +48,7 @@ impl RedbDurableStateAdapter {
             };
         let is_repaired_now = is_repaired.load(std::sync::atomic::Ordering::Acquire);
         reopened.is_repair_observed |= is_repaired_now;
-        let reconciled = match reference {
-            ReconciliationReference::SelfConsistent => {
-                let inventory = RecoveryInventory {
-                    active_generation: read_back.descriptor.generation,
-                    expected_schema_ref: read_back.descriptor.value_schema_ref.clone(),
-                    permit_repair: false,
-                    permit_quarantine: false,
-                };
-                reconcile_self_consistent(
-                    evaluate_recovery(&read_back, &inventory).disposition,
-                    snapshot_payloads_match(&reopened.root, &read_back),
-                )
-            }
-            ReconciliationReference::Acknowledged | ReconciliationReference::Supplied(_) => {
-                let acknowledged = match reference {
-                    ReconciliationReference::Supplied(reference) => Some(reference),
-                    _ => reopened.is_reference_trusted.then_some(&reopened.state),
-                };
-                reconcile_after_reopen(&ReconciliationInput {
-                    acknowledged,
-                    pending: reopened.pending.as_ref(),
-                    read_back: &read_back,
-                    is_repair_observed: is_repaired_now,
-                })
-            }
-        };
-        if let Err(reason) = reconciled {
+        if let Err(reason) = reopened.reconcile_against_reference(reference, &read_back, is_repaired_now) {
             reopened.health = AdapterHealth::Quarantined(reason);
             return Ok(reopened);
         }
@@ -93,6 +67,40 @@ impl RedbDurableStateAdapter {
             _ => reopened.health = AdapterHealth::Quarantined(QuarantineReason::OutcomeUnknown),
         }
         Ok(reopened)
+    }
+
+    fn reconcile_against_reference(
+        &self,
+        reference: ReconciliationReference<'_>,
+        read_back: &DurableState,
+        is_repaired_now: bool,
+    ) -> Result<ReconciledState, QuarantineReason> {
+        match reference {
+            ReconciliationReference::SelfConsistent => {
+                let inventory = RecoveryInventory {
+                    active_generation: read_back.descriptor.generation,
+                    expected_schema_ref: read_back.descriptor.value_schema_ref.clone(),
+                    permit_repair: false,
+                    permit_quarantine: false,
+                };
+                reconcile_self_consistent(
+                    evaluate_recovery(read_back, &inventory).disposition,
+                    snapshot_payloads_match(&self.root, read_back),
+                )
+            }
+            ReconciliationReference::Acknowledged | ReconciliationReference::Supplied(_) => {
+                let acknowledged = match reference {
+                    ReconciliationReference::Supplied(reference) => Some(reference),
+                    _ => self.is_reference_trusted.then_some(&self.state),
+                };
+                reconcile_after_reopen(&ReconciliationInput {
+                    acknowledged,
+                    pending: self.pending.as_ref(),
+                    read_back,
+                    is_repair_observed: is_repaired_now,
+                })
+            }
+        }
     }
 
     /// Explicitly reconcile a store that a local repair reopened, by its own

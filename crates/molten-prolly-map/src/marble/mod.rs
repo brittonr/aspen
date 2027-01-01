@@ -10,7 +10,6 @@
 use molten_core::marble_store::*;
 use molten_core::prolly_map::*;
 
-use super::storesession::read_session_error;
 use super::*;
 
 mod backend;
@@ -126,14 +125,20 @@ struct MarbleReadSession<'a> {
 impl ProllyReadSession for MarbleReadSession<'_> {
     fn read_block(&mut self, node_ref: &NodeRef) -> ProllyPortResult<Option<Vec<u8>>> {
         if self.is_exhausted {
-            return Err(read_session_error("prolly-read-session-exhausted", "the read session bounds are exhausted"));
+            return Err(super::storesession::read_session_error(
+                "prolly-read-session-exhausted",
+                "the read session bounds are exhausted",
+            ));
         }
         let Some(store) = self.store else {
-            return Err(read_session_error("prolly-read-session-closed", "the read session is closed"));
+            return Err(super::storesession::read_session_error(
+                "prolly-read-session-closed",
+                "the read session is closed",
+            ));
         };
         if self.blocks_read >= self.bounds.max_blocks {
             self.is_exhausted = true;
-            return Err(read_session_error(
+            return Err(super::storesession::read_session_error(
                 "prolly-read-session-block-bound",
                 "the read session block bound is reached",
             ));
@@ -143,7 +148,10 @@ impl ProllyReadSession for MarbleReadSession<'_> {
         let copied = length.and_then(|length| self.bytes_copied.checked_add(length));
         let Some(copied) = copied.filter(|copied| *copied <= self.bounds.max_bytes) else {
             self.is_exhausted = true;
-            return Err(read_session_error("prolly-read-session-byte-bound", "the read session byte bound is reached"));
+            return Err(super::storesession::read_session_error(
+                "prolly-read-session-byte-bound",
+                "the read session byte bound is reached",
+            ));
         };
         self.blocks_read = self.blocks_read.saturating_add(1);
         self.bytes_copied = copied;

@@ -1,14 +1,9 @@
 //! Application shell for system-extension time, scheduling, and entropy admission.
 
 #![allow(
-    tigerstyle::non_trait_imports,
     tigerstyle::path_segment_repetition,
     reason = "the shell composes explicit application-owned time and extension domain types"
 )]
-
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use molten_transport_fabric::fabric::FabricPortKey;
 
 use super::*;
 
@@ -41,7 +36,7 @@ pub trait TimeHostDescriptor {
     fn generation(&self) -> u64;
     fn limits(&self) -> TimeHostLimits;
     fn capability_refs(&self) -> &[String];
-    fn bound_port_profile(&self, key: &FabricPortKey) -> Option<String>;
+    fn bound_port_profile(&self, key: &molten_transport_fabric::fabric::FabricPortKey) -> Option<String>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -119,13 +114,13 @@ impl ExtensionTimeContext {
         profile: &AdmittedTimeProfile,
         active_timer_count: u64,
         request: &TimerScheduleRequest,
-    ) -> Result<TimerState> {
+    ) -> molten_node_host::error::Result<TimerState> {
         ensure_bound_profile(&self.timer_profile, profile, "timer")?;
         if request.key.service_id != self.service_id {
-            return Err(Failure::invalid_harness("timer service identity mismatch"));
+            return Err(molten_node_host::error::Failure::invalid_harness("timer service identity mismatch"));
         }
         if active_timer_count >= self.max_timers {
-            return Err(Failure::invalid_harness(format!(
+            return Err(molten_node_host::error::Failure::invalid_harness(format!(
                 "system-extension timer limit {} exhausted",
                 self.max_timers
             )));
@@ -140,8 +135,10 @@ impl ExtensionTimeContext {
         policy: SchedulerPolicy,
         state: &SchedulerState,
         command: &SchedulerCommand,
-    ) -> Result<SchedulerTransition> {
-        let decision = self.preview_command(profile, policy, state, command).map_err(Failure::from)?;
+    ) -> molten_node_host::error::Result<SchedulerTransition> {
+        let decision = self
+            .preview_command(profile, policy, state, command)
+            .map_err(molten_node_host::error::Failure::from)?;
         let mut next = state.clone();
         let action = decision.apply(&mut next, command.clone());
         Ok(SchedulerTransition {
@@ -157,12 +154,14 @@ impl ExtensionTimeContext {
         policy: SchedulerPolicy,
         state: &SchedulerState,
         recorded_choice: Option<&RunnableKey>,
-    ) -> Result<SchedulerSelection> {
-        let decision = self.preview_choice(profile, policy, state, recorded_choice, None).map_err(Failure::from)?;
+    ) -> molten_node_host::error::Result<SchedulerSelection> {
+        let decision = self
+            .preview_choice(profile, policy, state, recorded_choice, None)
+            .map_err(molten_node_host::error::Failure::from)?;
         let selected = state.runnables[decision.index]
             .as_ref()
             .ok_or(SchedulerRuntimeError::Core(SchedulerError::NoReadyRunnable))
-            .map_err(Failure::from)?
+            .map_err(molten_node_host::error::Failure::from)?
             .key
             .clone();
         let choice_sequence = decision.choice_sequence;
@@ -187,7 +186,7 @@ impl ExtensionTimeContext {
         ensure_bound_profile(&self.scheduler_profile, profile, "scheduler")
             .map_err(SchedulerRuntimeError::Admission)?;
         if scheduler_command_key(command).service_id != self.service_id {
-            return Err(SchedulerRuntimeError::Admission(Failure::invalid_harness(
+            return Err(SchedulerRuntimeError::Admission(molten_node_host::error::Failure::invalid_harness(
                 "runnable service identity mismatch",
             )));
         }
@@ -205,7 +204,7 @@ impl ExtensionTimeContext {
             if u64::try_from(active).map_err(|_| SchedulerRuntimeError::Core(SchedulerError::Overflow))?
                 >= self.max_runnables
             {
-                return Err(SchedulerRuntimeError::Admission(Failure::invalid_harness(
+                return Err(SchedulerRuntimeError::Admission(molten_node_host::error::Failure::invalid_harness(
                     "system-extension runnable limit exhausted",
                 )));
             }
@@ -235,7 +234,7 @@ impl ExtensionTimeContext {
         if u64::try_from(running).map_err(|_| SchedulerRuntimeError::Core(SchedulerError::Overflow))?
             >= self.max_concurrency
         {
-            return Err(SchedulerRuntimeError::Admission(Failure::invalid_harness(
+            return Err(SchedulerRuntimeError::Admission(molten_node_host::error::Failure::invalid_harness(
                 "system-extension concurrency limit exhausted",
             )));
         }
@@ -246,19 +245,21 @@ impl ExtensionTimeContext {
         &self,
         profile: &AdmittedTimeProfile,
         request: &EntropyStreamRequest,
-    ) -> Result<EntropyStreamState> {
+    ) -> molten_node_host::error::Result<EntropyStreamState> {
         ensure_bound_profile(&self.entropy_profile, profile, "entropy")?;
         if !self.capability_refs.contains(&request.capability_ref) {
-            return Err(Failure::invalid_harness("entropy request lacks an admitted system-extension capability"));
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "entropy request lacks an admitted system-extension capability",
+            ));
         }
         super::open_entropy_stream(profile, self.generation, request)
             .map_err(|error| core_error("system-extension entropy stream", error))
     }
 
-    pub fn admit_entropy_request(&self, request: EntropyRequest) -> Result<()> {
+    pub fn admit_entropy_request(&self, request: EntropyRequest) -> molten_node_host::error::Result<()> {
         let requested = request.requested_bytes();
         if requested > self.max_entropy_request_bytes {
-            return Err(Failure::invalid_harness(format!(
+            return Err(molten_node_host::error::Failure::invalid_harness(format!(
                 "entropy request {requested} exceeds system-extension byte envelope {}",
                 self.max_entropy_request_bytes
             )));

@@ -74,7 +74,10 @@ fn assert_conversion_evidence(plan: &WorldMergePlan, request: &WorldMergeRequest
     let conversion = evidence.conversion();
     assert_eq!(conversion.side(), WorldMergeInputSide::Left);
     assert_eq!(conversion.original_root(), original_source.root.as_ref().expect("source root"));
-    assert_eq!(conversion.binding(), &request.profile.migrations[&RootKind::DurableState]);
+    assert_eq!(
+        conversion.binding(),
+        &request.profile.migrations[&molten_core::world_commit::RootKind::DurableState]
+    );
     assert_eq!(conversion.source_ref(), identity(b"legacy-left"));
     assert_eq!(conversion.max_output_bytes(), request.bounds.max_value_bytes);
     let canonical = canonical_world_merge_plan(plan).expect("canonical plan evidence");
@@ -110,7 +113,7 @@ fn exercise_absent_positive() {
         schema_ref: None,
         available: true,
         canonical_bytes: None,
-        keyed_values: BTreeMap::new(),
+        keyed_values: std::collections::BTreeMap::new(),
     };
     request.roots[0].base = absent.clone();
     request.roots[0].right = absent;
@@ -163,11 +166,24 @@ fn exercise_original_denial(case: &'static str) {
     // r[verify molten.audit_f06.validation]
     let (mut request, memory) = fixture();
     match case {
-        "unadmitted" => request.profile.migrations.get_mut(&RootKind::DurableState).expect("binding").admitted = false,
+        "unadmitted" => {
+            request
+                .profile
+                .migrations
+                .get_mut(&molten_core::world_commit::RootKind::DurableState)
+                .expect("binding")
+                .admitted = false
+        }
         "missing" => {
             request.profile.migrations.clear();
         }
-        "malformed" => request.profile.migrations.get_mut(&RootKind::DurableState).expect("binding").profile_id.clear(),
+        "malformed" => request
+            .profile
+            .migrations
+            .get_mut(&molten_core::world_commit::RootKind::DurableState)
+            .expect("binding")
+            .profile_id
+            .clear(),
         "wrong-source" => request.roots[0].left.schema_ref = Some(schema_ref("unbound-schema")),
         "empty-source" => request.roots[0].left.canonical_bytes = Some(Vec::new()),
         "unavailable" => request.roots[0].left.available = false,
@@ -186,30 +202,7 @@ fn exercise_original_denial(case: &'static str) {
         }
         _ => panic!("unknown original denial"),
     }
-    let application = WorldApplicationHandlerProfile {
-        handler_ref: WorldMergeHandlerRef::new(identity(b"app-handler")).expect("handler"),
-        behavior_ref: WorldMergeHandlerRef::new(identity(b"app-behavior")).expect("behavior"),
-        input_schema: schema_ref("app"),
-        output_schema: schema_ref("app"),
-        policy_ref: request.profile.policy_ref.clone(),
-        max_output_bytes: request.bounds.max_value_bytes,
-        pure: true,
-    };
-    request.profile.root_modes.insert(RootKind::Schema, WorldMergeMode::ApplicationHandler);
-    request.profile.handlers.insert(RootKind::Schema, application);
-    let app_value = WorldMergeValue {
-        root: Some(WorldRootRef::parse(RootKind::Schema, identity(b"a")).expect("app root")),
-        schema_ref: Some(schema_ref("app")),
-        available: true,
-        canonical_bytes: Some(b"a".to_vec()),
-        keyed_values: BTreeMap::new(),
-    };
-    request.roots.push(WorldMergeRootInput {
-        kind: RootKind::Schema,
-        base: app_value.clone(),
-        left: app_value.clone(),
-        right: app_value,
-    });
+    attach_schema_app_handler(&mut request);
     let before_objects = memory.borrow().objects.clone();
     let before_heads = memory.borrow().heads.clone();
     let mut adapter = MigrationAdapter {

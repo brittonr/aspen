@@ -1,16 +1,3 @@
-use std::ffi::OsString;
-use std::path::Path;
-use std::path::PathBuf;
-
-use bounded_exec::CommandSpec;
-use bounded_exec::Completion;
-use bounded_exec::Disposition;
-use bounded_exec::EnvironmentMode;
-use bounded_exec::ExecutionLimits;
-use bounded_exec::Input;
-use bounded_exec::OutcomePolicy;
-use bounded_exec::RunRequest;
-use bounded_exec::TerminationScope;
 use molten_core::world_state_oracle::*;
 
 use super::scripts::*;
@@ -27,16 +14,16 @@ const MAX_DATABASE_ID_BYTES: usize = 96;
 
 #[derive(Debug)]
 pub struct DoltLiteProcessOracle {
-    executable: PathBuf,
-    workspace: PathBuf,
+    executable: std::path::PathBuf,
+    workspace: std::path::PathBuf,
     source: OracleSourceDescriptor,
     adapter_ref: String,
 }
 
 impl DoltLiteProcessOracle {
     pub fn new(
-        executable: PathBuf,
-        workspace: PathBuf,
+        executable: std::path::PathBuf,
+        workspace: std::path::PathBuf,
         source: OracleSourceDescriptor,
         adapter_ref: String,
     ) -> OraclePortResult<Self> {
@@ -94,12 +81,16 @@ impl DoltLiteProcessOracle {
         }
     }
 
-    fn run_detached_case(&self, database: &Path, request: &OracleCaseRequest) -> OraclePortResult<ParsedOracleOutput> {
+    fn run_detached_case(
+        &self,
+        database: &std::path::Path,
+        request: &OracleCaseRequest,
+    ) -> OraclePortResult<ParsedOracleOutput> {
         let first = self.run_sql(database, &detached_setup_script(request))?;
         let commit_ref = first.commit_ref.ok_or_else(|| {
             OraclePortError::new("oracle-detached-commit-missing", "setup did not emit a commit", true)
         })?;
-        let qualified = PathBuf::from(format!("{}/{}", database.display(), commit_ref));
+        let qualified = std::path::PathBuf::from(format!("{}/{}", database.display(), commit_ref));
         let mut output = self.run_sql(&qualified, &read_script(OracleOutcome::ReadOnly))?;
         output.branch = None;
         Ok(output)
@@ -107,14 +98,14 @@ impl DoltLiteProcessOracle {
 
     fn run_expected_denial(
         &self,
-        database: &Path,
+        database: &std::path::Path,
         request: &OracleCaseRequest,
     ) -> OraclePortResult<ParsedOracleOutput> {
         let script = denial_script(request.case, request);
         let output = self.execute(database, &script)?;
         let stderr = String::from_utf8_lossy(&output.stderr.bytes).to_string();
         let expected = expected_denial_needle(request.case);
-        if output.disposition == Disposition::Succeeded || !stderr.contains(expected) {
+        if output.disposition == bounded_exec::Disposition::Succeeded || !stderr.contains(expected) {
             return Err(OraclePortError::new(
                 "oracle-denial-mismatch",
                 format!("expected denial containing {expected:?}, got {stderr:?}"),
@@ -131,37 +122,39 @@ impl DoltLiteProcessOracle {
         })
     }
 
-    fn run_sql(&self, database: &Path, script: &str) -> OraclePortResult<ParsedOracleOutput> {
+    fn run_sql(&self, database: &std::path::Path, script: &str) -> OraclePortResult<ParsedOracleOutput> {
         let output = self.execute(database, script)?;
-        if output.completion != Completion::Exited || output.disposition != Disposition::Succeeded {
+        if output.completion != bounded_exec::Completion::Exited
+            || output.disposition != bounded_exec::Disposition::Succeeded
+        {
             return Err(OraclePortError::new(
                 "oracle-process-failed",
                 String::from_utf8_lossy(&output.stderr.bytes).to_string(),
-                output.completion != Completion::Exited,
+                output.completion != bounded_exec::Completion::Exited,
             ));
         }
         parse_output(&output.stdout.bytes)
     }
 
-    fn execute(&self, database: &Path, script: &str) -> OraclePortResult<bounded_exec::ExecutionOutput> {
-        let policy = OutcomePolicy::new(vec![ACCEPTED_EXIT_CODE], true, true)
+    fn execute(&self, database: &std::path::Path, script: &str) -> OraclePortResult<bounded_exec::ExecutionOutput> {
+        let policy = bounded_exec::OutcomePolicy::new(vec![ACCEPTED_EXIT_CODE], true, true)
             .map_err(|error| OraclePortError::new("oracle-outcome-policy-invalid", format!("{error:?}"), false))?;
-        bounded_exec::run(RunRequest {
-            command: CommandSpec {
+        bounded_exec::run(bounded_exec::RunRequest {
+            command: bounded_exec::CommandSpec {
                 program: self.executable.clone(),
                 args: vec![
-                    OsString::from("-batch"),
-                    OsString::from("-noheader"),
-                    OsString::from("-separator"),
-                    OsString::from("\t"),
+                    std::ffi::OsString::from("-batch"),
+                    std::ffi::OsString::from("-noheader"),
+                    std::ffi::OsString::from("-separator"),
+                    std::ffi::OsString::from("\t"),
                     database.as_os_str().to_os_string(),
                 ],
                 current_dir: self.workspace.clone(),
-                environment_mode: EnvironmentMode::Clear,
+                environment_mode: bounded_exec::EnvironmentMode::Clear,
                 environment: Vec::new(),
-                input: Input::Bytes(script.as_bytes().to_vec()),
+                input: bounded_exec::Input::Bytes(script.as_bytes().to_vec()),
             },
-            limits: ExecutionLimits {
+            limits: bounded_exec::ExecutionLimits {
                 timeout_ms: ORACLE_TIMEOUT_MS,
                 stdin_max_bytes: ORACLE_STDIN_BYTES,
                 stdout_max_bytes: ORACLE_STDOUT_BYTES,
@@ -169,7 +162,7 @@ impl DoltLiteProcessOracle {
                 poll_interval_ms: ORACLE_POLL_INTERVAL_MS,
                 teardown_timeout_ms: ORACLE_TEARDOWN_TIMEOUT_MS,
             },
-            termination_scope: TerminationScope::ProcessGroup,
+            termination_scope: bounded_exec::TerminationScope::ProcessGroup,
             outcome_policy: policy,
         })
         .map_err(|error| OraclePortError::new("oracle-process-mechanism", format!("{error:?}"), false))
@@ -233,7 +226,7 @@ pub(super) fn is_safe_database_id(value: &str) -> bool {
         && value.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }
 
-fn remove_if_present(path: &Path) -> OraclePortResult<()> {
+fn remove_if_present(path: &std::path::Path) -> OraclePortResult<()> {
     match std::fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),

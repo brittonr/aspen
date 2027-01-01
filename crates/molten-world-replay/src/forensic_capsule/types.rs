@@ -1,11 +1,3 @@
-use core::fmt;
-
-use molten_retention_core::continuity_holds::VerifiedRetentionAuthorityWitness;
-use molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy;
-use molten_service_fsm_core::auto_containment::ContainmentActionPlan;
-use molten_service_fsm_core::auto_containment::EbpfContainmentObservation;
-use preserves::IOValue;
-
 /// Canonical schema identifier for redacted `ReplayComplete` eBPF forensic capsules.
 pub const REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA: &str = "molten.forensic.replay-complete-capsule.v1";
 /// Canonical Preserves record label for `ReplayComplete` forensic capsules.
@@ -33,8 +25,8 @@ pub enum ForensicCapsuleError {
     UnsupportedSchema(String),
 }
 
-impl fmt::Display for ForensicCapsuleError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl core::fmt::Display for ForensicCapsuleError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::ProtectedRescueTargetForbidden { rescue_id } => {
                 write!(f, "verified protected rescue binary `{rescue_id}` is exempt from quarantine forensic capture")
@@ -71,9 +63,9 @@ impl std::error::Error for ForensicCapsuleError {}
 /// [`ContainmentActionPlan`] and [`EbpfContainmentObservation`].
 #[derive(Clone, Debug)]
 pub struct ForensicCapsuleSealInput<'a> {
-    pub policy: &'a AdmittedAutoContainmentPolicy,
-    pub observation: &'a EbpfContainmentObservation,
-    pub plan: &'a ContainmentActionPlan,
+    pub policy: &'a molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy,
+    pub observation: &'a molten_service_fsm_core::auto_containment::EbpfContainmentObservation,
+    pub plan: &'a molten_service_fsm_core::auto_containment::ContainmentActionPlan,
     pub revocation_receipt_ref: &'a str,
     pub observed_revocation_ms: u64,
     pub mutated_bpf_loader_state: bool,
@@ -119,7 +111,7 @@ pub struct SealedForensicCapsule {
     pub confidentiality_contract_ref: String,
     pub contains_raw_secrets_or_cmdline: bool,
     pub canonical_bytes: Vec<u8>,
-    pub canonical_value: IOValue,
+    pub canonical_value: preserves::IOValue,
 }
 
 /// Sealed `ReplayComplete` forensic capsule paired with its active `molten-retention-core`
@@ -143,7 +135,7 @@ pub fn forensic_capsule_hold_name(capsule_ref: &str) -> String {
 /// Authority and lease parameters for [`super::pin_forensic_capsule_in_ledger`].
 #[derive(Debug, Clone)]
 pub struct ForensicCapsulePinInput {
-    pub authority_witness: VerifiedRetentionAuthorityWitness,
+    pub authority_witness: molten_retention_core::continuity_holds::VerifiedRetentionAuthorityWitness,
     pub policy_refs: Vec<String>,
     pub now_tick: u64,
     pub hold_ttl_ticks: u64,

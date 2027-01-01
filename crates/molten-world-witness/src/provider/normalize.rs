@@ -59,47 +59,7 @@ impl<T: super::Transport, P: super::Ports> super::Index<T, P> {
             });
         }
         let predecessor = consistency(input.retained, input.subject, candidate, snapshot.revision)?;
-        let checkpoint = molten_core::world_witness::SignedCheckpoint {
-            provider_id: input.contract.provider_id.clone(),
-            checkpoint_id: checkpoint_id.clone(),
-            revision: snapshot.revision,
-            signature_verified: true,
-            observed_at: input.observed_at,
-        };
-        let subject = input.subject.clone();
-        let operation_id = input.operation_id.to_owned();
-        Ok(molten_core::world_witness::WitnessObservation::Available(Box::new(
-            molten_core::world_witness::AvailableWitnessObservation {
-                contract: input.contract.clone(),
-                checkpoint,
-                append: molten_core::world_witness::AppendObservation {
-                    operation_id,
-                    subject: subject.clone(),
-                    accepted: true,
-                },
-                inclusion: molten_core::world_witness::InclusionObservation {
-                    subject: subject.clone(),
-                    checkpoint_id: checkpoint_id.clone(),
-                    verified: true,
-                },
-                consistency: molten_core::world_witness::ConsistencyObservation {
-                    predecessor,
-                    checkpoint_id: checkpoint_id.clone(),
-                    verified: true,
-                },
-                quorum: molten_core::world_witness::QuorumObservation {
-                    checkpoint_id: checkpoint_id.clone(),
-                    witnesses: std::collections::BTreeSet::from([input.contract.provider_id.clone()]),
-                    verified: true,
-                },
-                current_head: molten_core::world_witness::CurrentHeadObservation {
-                    subject,
-                    checkpoint_id,
-                    verified: true,
-                    phase,
-                },
-            },
-        )))
+        Ok(build_available_observation(input, checkpoint_id, snapshot.revision, predecessor, phase))
     }
 
     fn phase(
@@ -136,8 +96,61 @@ fn consistency(
             }
             Ok(Some(highest.checkpoint.checkpoint_id.clone()))
         }
-        _ => Err(super::types::Error::invalid("missing retained witness state or invalid enrollment predecessor")),
+        molten_core::world_witness::RetainedWitnessState::Empty
+        | molten_core::world_witness::RetainedWitnessState::Missing => {
+            Err(super::types::Error::invalid("missing retained witness state or invalid enrollment predecessor"))
+        }
     }
+}
+
+fn build_available_observation(
+    input: Input<'_>,
+    checkpoint_id: String,
+    revision: u64,
+    predecessor: Option<String>,
+    phase: molten_core::world_witness::CurrentHeadPhase,
+) -> molten_core::world_witness::WitnessObservation {
+    let checkpoint = molten_core::world_witness::SignedCheckpoint {
+        provider_id: input.contract.provider_id.clone(),
+        checkpoint_id: checkpoint_id.clone(),
+        revision,
+        signature_verified: true,
+        observed_at: input.observed_at,
+    };
+    let subject = input.subject.clone();
+    let operation_id = input.operation_id.to_owned();
+    molten_core::world_witness::WitnessObservation::Available(Box::new(
+        molten_core::world_witness::AvailableWitnessObservation {
+            contract: input.contract.clone(),
+            checkpoint,
+            append: molten_core::world_witness::AppendObservation {
+                operation_id,
+                subject: subject.clone(),
+                accepted: true,
+            },
+            inclusion: molten_core::world_witness::InclusionObservation {
+                subject: subject.clone(),
+                checkpoint_id: checkpoint_id.clone(),
+                verified: true,
+            },
+            consistency: molten_core::world_witness::ConsistencyObservation {
+                predecessor,
+                checkpoint_id: checkpoint_id.clone(),
+                verified: true,
+            },
+            quorum: molten_core::world_witness::QuorumObservation {
+                checkpoint_id: checkpoint_id.clone(),
+                witnesses: std::collections::BTreeSet::from([input.contract.provider_id.clone()]),
+                verified: true,
+            },
+            current_head: molten_core::world_witness::CurrentHeadObservation {
+                subject,
+                checkpoint_id,
+                verified: true,
+                phase,
+            },
+        },
+    ))
 }
 
 pub fn claim_digest(reference: &molten_core::world_head::WorldHeadClaimRef) -> Result<[u8; 32], super::types::Error> {

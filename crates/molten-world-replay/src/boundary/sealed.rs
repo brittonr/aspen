@@ -6,11 +6,7 @@
 //! execute an original effect. Any demand it cannot match exactly fails the
 //! replay before the transition is accepted.
 
-use std::collections::BTreeMap;
-
 use molten_core::world_replay::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 /// A transition's demand for one recorded observation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,16 +22,21 @@ pub struct ReplayObservationDemand {
 #[derive(Debug)]
 pub struct SealedReplayObservations {
     inventory: ReplaySourceInventory,
-    pending: BTreeMap<(u64, u64), RecordedReplayObservation>,
+    pending: std::collections::BTreeMap<(u64, u64), RecordedReplayObservation>,
     effect_attempts: u32,
     demand_violations: u32,
 }
 
 impl SealedReplayObservations {
     /// Seal the observations of an admitted boundary.
-    pub fn new(boundary: &WorldReplayObservationBoundary, trace: &WorldTransitionTrace) -> Result<Self> {
+    pub fn new(
+        boundary: &WorldReplayObservationBoundary,
+        trace: &WorldTransitionTrace,
+    ) -> molten_node_host::error::Result<Self> {
         admit_replay_observations(boundary, trace).map_err(|blockers| {
-            Failure::invalid_harness(format!("world replay observation boundary is blocked: {blockers:?}"))
+            molten_node_host::error::Failure::invalid_harness(format!(
+                "world replay observation boundary is blocked: {blockers:?}"
+            ))
         })?;
         let pending = boundary
             .ledger
@@ -60,7 +61,10 @@ impl SealedReplayObservations {
     // r[impl molten.world_replay_boundary.effect_sealing]
     // r[impl molten.world_replay_boundary.ordering]
     // r[impl molten.world_commit.replay_sealed_observation_and_full_comparison]
-    pub fn observe(&mut self, demand: &ReplayObservationDemand) -> Result<RecordedReplayObservation> {
+    pub fn observe(
+        &mut self,
+        demand: &ReplayObservationDemand,
+    ) -> molten_node_host::error::Result<RecordedReplayObservation> {
         let key = match self.admitted_demand_key(demand) {
             Ok(key) => key,
             Err(reason) => {
@@ -97,28 +101,28 @@ impl SealedReplayObservations {
 
     /// Deny an attempt to execute an original effect during replay.
     // r[impl molten.world_replay_boundary.effect_sealing]
-    pub fn attempt_effect(&mut self, source_id: &str) -> Result<()> {
+    pub fn attempt_effect(&mut self, source_id: &str) -> molten_node_host::error::Result<()> {
         self.effect_attempts = self.effect_attempts.saturating_add(1);
-        Err(Failure::invalid_harness(format!(
+        Err(molten_node_host::error::Failure::invalid_harness(format!(
             "world replay denied the original effect of {source_id}; replay returns sealed observations only"
         )))
     }
 
     /// Fail unless the step consumed every observation recorded for it and
     /// made no denied demand.
-    pub fn finish_step(&self, step_position: u64) -> Result<()> {
+    pub fn finish_step(&self, step_position: u64) -> molten_node_host::error::Result<()> {
         if self.effect_attempts > 0 {
-            return Err(Failure::invalid_harness("world replay attempted an original effect"));
+            return Err(molten_node_host::error::Failure::invalid_harness("world replay attempted an original effect"));
         }
         if self.demand_violations > 0 {
-            return Err(Failure::invalid_harness(format!(
+            return Err(molten_node_host::error::Failure::invalid_harness(format!(
                 "world replay step {step_position} made {} denied observation demand(s)",
                 self.demand_violations
             )));
         }
         let is_unconsumed = self.pending.keys().any(|(step, _)| *step <= step_position);
         if is_unconsumed {
-            return Err(Failure::invalid_harness(format!(
+            return Err(molten_node_host::error::Failure::invalid_harness(format!(
                 "world replay step {step_position} left a recorded observation unconsumed"
             )));
         }
@@ -134,8 +138,8 @@ impl SealedReplayObservations {
     }
 }
 
-fn denial(reason: &str, demand: &ReplayObservationDemand) -> Failure {
-    Failure::invalid_harness(format!(
+fn denial(reason: &str, demand: &ReplayObservationDemand) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!(
         "world replay denied observation {} at step {} position {}: {reason}",
         demand.source_id, demand.step_position, demand.logical_position
     ))

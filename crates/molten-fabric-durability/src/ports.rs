@@ -1,12 +1,5 @@
 //! Application-owned durable command capability.
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the durable port exposes explicit domain commands and canonical transitions"
-)]
-
-use molten_transport_fabric::fabric::FabricPortResult;
-
 use super::*;
 
 // r[impl molten.modularity.fabric_boundary.ports]
@@ -80,5 +73,8 @@ impl DurablePortCommand {
 
 pub trait DurableCommandShell {
     fn profile_id(&self) -> &str;
-    fn execute_command(&mut self, command: &DurablePortCommand) -> FabricPortResult<TransitionEnvelope>;
+    fn execute_command(
+        &mut self,
+        command: &DurablePortCommand,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<TransitionEnvelope>;
 }

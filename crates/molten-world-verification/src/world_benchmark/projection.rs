@@ -1,6 +1,4 @@
 use molten_core::world_benchmark::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -73,23 +71,28 @@ struct DatasetProjection {
 pub fn decode_world_benchmark_input(
     bytes: &[u8],
     current_source_revision: &str,
-) -> Result<(WorldBenchmarkProfile, WorldBenchmarkDataset)> {
-    let input: InputProjection = serde_json::from_slice(bytes)
-        .map_err(|error| Failure::invalid_harness(format!("world benchmark projection is invalid: {error}")))?;
+) -> molten_node_host::error::Result<(WorldBenchmarkProfile, WorldBenchmarkDataset)> {
+    let input: InputProjection = serde_json::from_slice(bytes).map_err(|error| {
+        molten_node_host::error::Failure::invalid_harness(format!("world benchmark projection is invalid: {error}"))
+    })?;
     let profile = project_profile(input.profile)?;
     let dataset = project_dataset(input.dataset)?;
     let profile_issues = validate_world_benchmark_profile(&profile, current_source_revision);
     if !profile_issues.is_empty() {
-        return Err(Failure::invalid_harness(format!("world benchmark profile projection denied: {profile_issues:?}")));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "world benchmark profile projection denied: {profile_issues:?}"
+        )));
     }
     let dataset_issues = validate_world_benchmark_dataset(&profile, &dataset);
     if !dataset_issues.is_empty() {
-        return Err(Failure::invalid_harness(format!("world benchmark dataset projection denied: {dataset_issues:?}")));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "world benchmark dataset projection denied: {dataset_issues:?}"
+        )));
     }
     Ok((profile, dataset))
 }
 
-fn project_profile(profile: ProfileProjection) -> Result<WorldBenchmarkProfile> {
+fn project_profile(profile: ProfileProjection) -> molten_node_host::error::Result<WorldBenchmarkProfile> {
     Ok(WorldBenchmarkProfile {
         schema: profile.schema,
         profile_ref: profile.profile_ref,
@@ -98,7 +101,11 @@ fn project_profile(profile: ProfileProjection) -> Result<WorldBenchmarkProfile> 
         preparation: preparation(&profile.preparation)?,
         class: class(&profile.class)?,
         adapters: profile.adapters,
-        operations: profile.operations.iter().map(|value| operation(value)).collect::<Result<Vec<_>>>()?,
+        operations: profile
+            .operations
+            .iter()
+            .map(|value| operation(value))
+            .collect::<molten_node_host::error::Result<Vec<_>>>()?,
         bounds: WorldBenchmarkBounds {
             max_operations: profile.bounds.max_operations,
             max_repetitions: profile.bounds.max_repetitions,
@@ -129,11 +136,11 @@ fn project_profile(profile: ProfileProjection) -> Result<WorldBenchmarkProfile> 
                     },
                 })
             })
-            .collect::<Result<Vec<_>>>()?,
+            .collect::<molten_node_host::error::Result<Vec<_>>>()?,
     })
 }
 
-fn project_dataset(dataset: DatasetProjection) -> Result<WorldBenchmarkDataset> {
+fn project_dataset(dataset: DatasetProjection) -> molten_node_host::error::Result<WorldBenchmarkDataset> {
     Ok(WorldBenchmarkDataset {
         dataset_ref: dataset.dataset_ref,
         source_revision: dataset.source_revision,
@@ -154,7 +161,7 @@ fn project_dataset(dataset: DatasetProjection) -> Result<WorldBenchmarkDataset> 
     })
 }
 
-fn preparation(value: &str) -> Result<WorldBenchmarkPreparation> {
+fn preparation(value: &str) -> molten_node_host::error::Result<WorldBenchmarkPreparation> {
     match value {
         "cold" => Ok(WorldBenchmarkPreparation::Cold),
         "declared-warm" => Ok(WorldBenchmarkPreparation::DeclaredWarm),
@@ -162,7 +169,7 @@ fn preparation(value: &str) -> Result<WorldBenchmarkPreparation> {
     }
 }
 
-fn class(value: &str) -> Result<WorldBenchmarkClass> {
+fn class(value: &str) -> molten_node_host::error::Result<WorldBenchmarkClass> {
     match value {
         "logical" => Ok(WorldBenchmarkClass::Logical),
         "opaque-exact-snapshot" => Ok(WorldBenchmarkClass::OpaqueExactSnapshot),
@@ -170,7 +177,7 @@ fn class(value: &str) -> Result<WorldBenchmarkClass> {
     }
 }
 
-fn operation(value: &str) -> Result<WorldBenchmarkOperation> {
+fn operation(value: &str) -> molten_node_host::error::Result<WorldBenchmarkOperation> {
     match value {
         "root-branch" => Ok(WorldBenchmarkOperation::RootBranch),
         "first-mutation" => Ok(WorldBenchmarkOperation::FirstMutation),
@@ -185,13 +192,13 @@ fn operation(value: &str) -> Result<WorldBenchmarkOperation> {
     }
 }
 
-fn metric(value: &str) -> Result<WorldBenchmarkMetricKind> {
+fn metric(value: &str) -> molten_node_host::error::Result<WorldBenchmarkMetricKind> {
     WorldBenchmarkMetricKind::ALL
         .into_iter()
         .find(|kind| kind.as_str() == value)
         .ok_or_else(|| invalid_value("metric", value))
 }
 
-fn invalid_value(kind: &str, value: &str) -> Failure {
-    Failure::invalid_harness(format!("unknown world benchmark {kind}: {value}"))
+fn invalid_value(kind: &str, value: &str) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!("unknown world benchmark {kind}: {value}"))
 }

@@ -1,6 +1,4 @@
 use molten_core::dag_sync::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 use super::*;
 
@@ -32,7 +30,7 @@ pub fn run_dag_sync<A, R, T, C, P, O, E>(
     graph: &DagGraph,
     mut request: DagSyncRequest,
     mut ports: DagSyncPorts<'_, A, R, T, C, P, O, E>,
-) -> Result<DagSyncOutcome>
+) -> molten_node_host::error::Result<DagSyncOutcome>
 where
     A: DagAuthorityPort,
     R: DagResourcePort,
@@ -44,15 +42,17 @@ where
 {
     let loaded = ports.progress.load(&request.epoch_ref)?;
     if request.progress.is_some() && loaded.is_some() && request.progress != loaded {
-        return Err(Failure::invalid_harness("DAG-sync caller progress differs from durable progress"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "DAG-sync caller progress differs from durable progress",
+        ));
     }
     if request.progress.is_none() {
         request.progress = loaded;
     }
     let result = plan_dag_sync(graph, &request);
-    let plan = result
-        .plan
-        .ok_or_else(|| Failure::invalid_harness(format!("DAG-sync planning denied: {:?}", result.issues)))?;
+    let plan = result.plan.ok_or_else(|| {
+        molten_node_host::error::Failure::invalid_harness(format!("DAG-sync planning denied: {:?}", result.issues))
+    })?;
     let authority = ports.authority.observe_authority(&plan)?;
     validate_authority(&authority, &plan)?;
     let resources = ports.resources.reserve(&plan)?;
@@ -115,7 +115,7 @@ enum DagFetchStepOutcome {
 fn execute_dag_fetch_step<A, R, T, C, P, O, E>(
     ctx: &DagFetchContext<'_>,
     ports: &mut DagSyncPorts<'_, A, R, T, C, P, O, E>,
-) -> Result<(DagFetchStepOutcome, Vec<String>)>
+) -> molten_node_host::error::Result<(DagFetchStepOutcome, Vec<String>)>
 where
     A: DagAuthorityPort,
     R: DagResourcePort,
@@ -134,7 +134,9 @@ where
     let current_resources = ports.resources.confirm(ctx.plan, ctx.reservation_ref)?;
     validate_resources(&current_resources, ctx.plan)?;
     if current_resources.reservation_ref != ctx.reservation_ref {
-        return Err(Failure::invalid_harness("DAG resource reservation changed during transfer"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "DAG resource reservation changed during transfer",
+        ));
     }
     step_evidence.push(current_authority.authority_ref.clone());
     let envelope = match received_envelope(ports.transport.request(ctx.fetch)?)? {
@@ -144,8 +146,9 @@ where
     validate_envelope(&envelope, ctx.fetch)?;
     step_evidence.push(envelope.transport_observation_ref.clone());
     let response = ports.content.verify(ctx.plan, &envelope, &current_authority.authority_ref)?;
-    let next = admit_dag_response(ctx.plan, ctx.progress, &response)
-        .map_err(|issue| Failure::invalid_harness(format!("DAG response denied: {issue:?}")))?;
+    let next = admit_dag_response(ctx.plan, ctx.progress, &response).map_err(|issue| {
+        molten_node_host::error::Failure::invalid_harness(format!("DAG response denied: {issue:?}"))
+    })?;
     let canonical_response = canonical_dag_response(&response)?;
     ports.observations.publish_response(&canonical_response)?;
     step_evidence.push(canonical_response.record_ref);
@@ -173,7 +176,9 @@ fn initial_progress(plan: &DagSyncPlan, policy_ref: &DagPolicyRef) -> DagSyncPro
 }
 
 /// The received envelope, or the terminal issue for a validated deferral or cancellation.
-fn received_envelope(outcome: DagTransferOutcome) -> Result<std::result::Result<DagTransportEnvelope, DagSyncIssue>> {
+fn received_envelope(
+    outcome: DagTransferOutcome,
+) -> molten_node_host::error::Result<std::result::Result<DagTransportEnvelope, DagSyncIssue>> {
     match outcome {
         DagTransferOutcome::Received(envelope) => Ok(Ok(envelope)),
         DagTransferOutcome::Deferred(observation_ref) => {
@@ -218,40 +223,49 @@ fn sync_receipt(
     }
 }
 
-fn validate_authority(observation: &DagAuthorityObservation, plan: &DagSyncPlan) -> Result<()> {
+fn validate_authority(
+    observation: &DagAuthorityObservation,
+    plan: &DagSyncPlan,
+) -> molten_node_host::error::Result<()> {
     validate_ref(&observation.authority_ref, "DAG authority observation")?;
     if !observation.admitted
         || observation.plan_ref != plan.plan_ref
         || observation.epoch_ref != plan.epoch_ref
         || observation.generation != plan.generation
     {
-        return Err(Failure::invalid_harness("DAG authority observation denied or drifted"));
+        return Err(molten_node_host::error::Failure::invalid_harness("DAG authority observation denied or drifted"));
     }
     Ok(())
 }
 
-fn validate_resources(observation: &DagResourceObservation, plan: &DagSyncPlan) -> Result<()> {
+fn validate_resources(observation: &DagResourceObservation, plan: &DagSyncPlan) -> molten_node_host::error::Result<()> {
     validate_ref(&observation.reservation_ref, "DAG resource reservation")?;
     if !observation.admitted || observation.plan_ref != plan.plan_ref {
-        return Err(Failure::invalid_harness("DAG resource reservation denied or drifted"));
+        return Err(molten_node_host::error::Failure::invalid_harness("DAG resource reservation denied or drifted"));
     }
     Ok(())
 }
 
 // r[impl molten.dag_sync.receiver_driven]
-fn validate_envelope(envelope: &DagTransportEnvelope, request: &DagFetchRequest) -> Result<()> {
+fn validate_envelope(
+    envelope: &DagTransportEnvelope,
+    request: &DagFetchRequest,
+) -> molten_node_host::error::Result<()> {
     validate_ref(&envelope.transport_observation_ref, "DAG transport observation")?;
     if envelope.object_ref != request.object_ref
         || envelope.assigned_peer != request.assigned_peer
         || envelope.encoded_bytes == 0
         || envelope.encoded_bytes > MAX_DAG_BYTES
     {
-        return Err(Failure::invalid_harness("DAG transport envelope was unsolicited, misassigned, or over-bound"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "DAG transport envelope was unsolicited, misassigned, or over-bound",
+        ));
     }
     Ok(())
 }
 
-fn validate_ref(reference: &str, field: &str) -> Result<()> {
-    molten_preserves_shell::validate_content_ref(reference)
-        .map_err(|_| Failure::invalid_harness(format!("{field} is not a canonical content reference")))
+fn validate_ref(reference: &str, field: &str) -> molten_node_host::error::Result<()> {
+    molten_preserves_shell::validate_content_ref(reference).map_err(|_| {
+        molten_node_host::error::Failure::invalid_harness(format!("{field} is not a canonical content reference"))
+    })
 }

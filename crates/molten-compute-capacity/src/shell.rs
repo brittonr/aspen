@@ -142,17 +142,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
                 return Ok(ReserveOutcome::Denied(issue));
             }
             molten_core::compute_capacity::ReservationOutcome::Existing { allocation } => {
-                return Ok(if allocation.status == molten_core::compute_capacity::ReservationStatus::Active {
-                    ReserveOutcome::Existing(allocation)
-                } else {
-                    ReserveOutcome::Uncertain(UncertainOutcome {
-                        allocation: Some(allocation),
-                        phase: Phase::IntentPersistence,
-                        message: "existing operation has no acknowledged activation; reconcile without replay".into(),
-                        has_possible_effect: true,
-                        port_error: None,
-                    })
-                });
+                return Ok(existing_reserve_outcome(allocation));
             }
             molten_core::compute_capacity::ReservationOutcome::Reserved { allocation, .. } => allocation,
         };
@@ -162,73 +152,106 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
             )));
         }
         if let Err(error) = self.store.compare_and_store(&current, &transition.state) {
-            return Ok(
-                if matches!(error, molten_transport_fabric::fabric::FabricPortError::UncertainExternalOutcome { .. }) {
-                    ReserveOutcome::Uncertain(UncertainOutcome {
-                        allocation: None,
-                        phase: Phase::IntentPersistence,
-                        message: error.to_string(),
-                        has_possible_effect: false,
-                        port_error: Some(error),
-                    })
-                } else {
-                    ReserveOutcome::PortDenied(error)
-                },
-            );
+            return Ok(intent_persistence_outcome(error));
         }
-        let evidence = match self.backend.activate(&allocation) {
+        let evidence = match self.activate_or_abort_intent(&transition.state, &allocation) {
             Ok(evidence) => evidence,
+            Err(outcome) => return Ok(outcome),
+        };
+        Ok(self.commit_activation(&transition.state, allocation, &evidence))
+    }
+
+    fn activate_or_abort_intent(
+        &mut self,
+        intent_state: &molten_core::compute_capacity::CapacityState,
+        allocation: &molten_core::compute_capacity::Allocation,
+    ) -> Result<molten_core::compute_capacity::ActivationEvidence, ReserveOutcome> {
+        match self.backend.activate(allocation) {
+            Ok(evidence) => Ok(evidence),
             Err(error) if !error.has_possible_effect => {
-                let aborted = molten_core::compute_capacity::abort_unstarted_intent(
-                    &transition.state,
-                    &owner_of(&allocation),
-                    true,
-                );
+                let aborted =
+                    molten_core::compute_capacity::abort_unstarted_intent(intent_state, &owner_of(allocation), true);
                 if aborted.issue.is_some() {
-                    return Ok(ReserveOutcome::Uncertain(backend_uncertain(
-                        &allocation,
+                    return Err(ReserveOutcome::Uncertain(backend_uncertain(
+                        allocation,
                         Phase::BackendActivation,
                         error,
                     )));
                 }
-                if let Err(persist_error) = self.store.compare_and_store(&transition.state, &aborted.state) {
-                    return Ok(ReserveOutcome::Uncertain(UncertainOutcome {
-                        allocation: Some(allocation),
+                if let Err(persist_error) = self.store.compare_and_store(intent_state, &aborted.state) {
+                    return Err(ReserveOutcome::Uncertain(UncertainOutcome {
+                        allocation: Some(allocation.clone()),
                         phase: Phase::ReleasePersistence,
                         message: persist_error.to_string(),
                         has_possible_effect: false,
                         port_error: Some(persist_error),
                     }));
                 }
-                return Ok(ReserveOutcome::PortDenied(molten_transport_fabric::fabric::FabricPortError::capability(
+                Err(ReserveOutcome::PortDenied(molten_transport_fabric::fabric::FabricPortError::capability(
                     error.message,
-                )));
+                )))
             }
             Err(error) => {
-                return Ok(ReserveOutcome::Uncertain(backend_uncertain(&allocation, Phase::BackendActivation, error)));
+                Err(ReserveOutcome::Uncertain(backend_uncertain(allocation, Phase::BackendActivation, error)))
             }
-        };
+        }
+    }
+
+    fn commit_activation(
+        &mut self,
+        intent_state: &molten_core::compute_capacity::CapacityState,
+        allocation: molten_core::compute_capacity::Allocation,
+        evidence: &molten_core::compute_capacity::ActivationEvidence,
+    ) -> ReserveOutcome {
         let acknowledged =
-            molten_core::compute_capacity::acknowledge_activation(&transition.state, &owner_of(&allocation), &evidence);
+            molten_core::compute_capacity::acknowledge_activation(intent_state, &owner_of(&allocation), evidence);
         if acknowledged.issue.is_some() {
-            return Ok(ReserveOutcome::Uncertain(UncertainOutcome {
+            return ReserveOutcome::Uncertain(UncertainOutcome {
                 allocation: Some(allocation),
                 phase: Phase::BackendActivation,
                 message: "backend activation evidence did not match reservation intent".into(),
                 has_possible_effect: true,
                 port_error: None,
-            }));
+            });
         }
-        if let Err(error) = self.store.compare_and_store(&transition.state, &acknowledged.state) {
-            return Ok(ReserveOutcome::Uncertain(UncertainOutcome {
+        if let Err(error) = self.store.compare_and_store(intent_state, &acknowledged.state) {
+            return ReserveOutcome::Uncertain(UncertainOutcome {
                 allocation: Some(allocation),
                 phase: Phase::CommitPersistence,
                 message: error.to_string(),
                 has_possible_effect: true,
                 port_error: Some(error),
-            }));
+            });
         }
-        Ok(ReserveOutcome::Reserved(acknowledged.state.allocations[&allocation.id].clone()))
+        ReserveOutcome::Reserved(acknowledged.state.allocations[&allocation.id].clone())
+    }
+}
+
+fn existing_reserve_outcome(allocation: molten_core::compute_capacity::Allocation) -> ReserveOutcome {
+    if allocation.status == molten_core::compute_capacity::ReservationStatus::Active {
+        ReserveOutcome::Existing(allocation)
+    } else {
+        ReserveOutcome::Uncertain(UncertainOutcome {
+            allocation: Some(allocation),
+            phase: Phase::IntentPersistence,
+            message: "existing operation has no acknowledged activation; reconcile without replay".into(),
+            has_possible_effect: true,
+            port_error: None,
+        })
+    }
+}
+
+fn intent_persistence_outcome(error: molten_transport_fabric::fabric::FabricPortError) -> ReserveOutcome {
+    if matches!(error, molten_transport_fabric::fabric::FabricPortError::UncertainExternalOutcome { .. }) {
+        ReserveOutcome::Uncertain(UncertainOutcome {
+            allocation: None,
+            phase: Phase::IntentPersistence,
+            message: error.to_string(),
+            has_possible_effect: false,
+            port_error: Some(error),
+        })
+    } else {
+        ReserveOutcome::PortDenied(error)
     }
 }
 

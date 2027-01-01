@@ -85,26 +85,24 @@ fn observed_attempt(outcome: WorldAttemptOutcome) -> WorldAttemptRecord {
 
 /// Hand-built attempt bytes; `outcome: None` reproduces the seven-field v1 layout.
 fn attempt_bytes(schema: &str, attempt: &WorldAttemptRecord, outcome: Option<&str>) -> Vec<u8> {
-    use molten_preserves_shell::record;
-    use molten_preserves_shell::string;
-    let named = |label: &'static str, value| record(label, vec![value]);
-    let observation = attempt
-        .observation_ref
-        .as_ref()
-        .map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value.as_str())]));
+    let named = |label: &'static str, value| molten_preserves_shell::record(label, vec![value]);
+    let observation = attempt.observation_ref.as_ref().map_or_else(
+        || molten_preserves_shell::record("none", Vec::new()),
+        |value| molten_preserves_shell::record("some", vec![molten_preserves_shell::string(value.as_str())]),
+    );
     let mut fields = vec![
-        string(schema),
-        named("reservation-ref", string(attempt.reservation_ref.as_str())),
-        named("attempt-ref", string(attempt.attempt_ref.as_str())),
-        named("state", string(attempt.state.as_str())),
+        molten_preserves_shell::string(schema),
+        named("reservation-ref", molten_preserves_shell::string(attempt.reservation_ref.as_str())),
+        named("attempt-ref", molten_preserves_shell::string(attempt.attempt_ref.as_str())),
+        named("state", molten_preserves_shell::string(attempt.state.as_str())),
         named("observation-ref", observation),
     ];
     if let Some(outcome) = outcome {
-        fields.push(named("outcome", string(outcome)));
+        fields.push(named("outcome", molten_preserves_shell::string(outcome)));
     }
     fields.push(named(
         "external-completion-proven",
-        record(
+        molten_preserves_shell::record(
             if attempt.external_completion_proven {
                 "true"
             } else {
@@ -115,7 +113,10 @@ fn attempt_bytes(schema: &str, attempt: &WorldAttemptRecord, outcome: Option<&st
     ));
     fields.push(named(
         "non-claims",
-        molten_preserves_shell::sequence(WORLD_PROMOTION_NON_CLAIMS.iter().copied().map(string).collect()),
+        molten_preserves_shell::sequence(
+            WORLD_PROMOTION_NON_CLAIMS.iter().copied().map(molten_preserves_shell::string).collect(),
+        ),
     ));
-    molten_preserves_shell::canonical_bytes(&record("world-release-attempt", fields)).expect("attempt bytes")
+    molten_preserves_shell::canonical_bytes(&molten_preserves_shell::record("world-release-attempt", fields))
+        .expect("attempt bytes")
 }

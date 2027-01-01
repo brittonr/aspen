@@ -1,18 +1,9 @@
 //! Application shell for admitted transport effect routing.
 
 #![allow(
-    tigerstyle::non_trait_imports,
     tigerstyle::path_segment_repetition,
     reason = "the shell visibly composes transport contracts with system-extension effect routing"
 )]
-
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use molten_transport_fabric::fabric::FabricPortError;
-use molten_transport_fabric::fabric::FabricPortResult;
 
 use super::*;
 
@@ -28,29 +19,33 @@ pub struct RegisteredTransportEffectPort<A: TransportCommandShell> {
     adapter: A,
     context: ExtensionContext,
     profile: Profile,
-    requests: BTreeMap<String, TransportCommand>,
+    requests: std::collections::BTreeMap<String, TransportCommand>,
     /// Registered requests already handed to the adapter; each executes at most once.
-    consumed_requests: BTreeSet<String>,
+    consumed_requests: std::collections::BTreeSet<String>,
 }
 
 impl<A: TransportCommandShell> RegisteredTransportEffectPort<A> {
-    pub fn new(adapter: A, context: ExtensionContext, profile: Profile) -> Result<Self> {
+    pub fn new(adapter: A, context: ExtensionContext, profile: Profile) -> molten_node_host::error::Result<Self> {
         if adapter.profile_id() != profile.profile.profile_id {
-            return Err(Failure::invalid_harness("registered transport adapter profile mismatch"));
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "registered transport adapter profile mismatch",
+            ));
         }
         Ok(Self {
             adapter,
             context,
             profile,
-            requests: BTreeMap::new(),
-            consumed_requests: BTreeSet::new(),
+            requests: std::collections::BTreeMap::new(),
+            consumed_requests: std::collections::BTreeSet::new(),
         })
     }
 
-    pub fn register(&mut self, request_ref: String, command: TransportCommand) -> Result<()> {
+    pub fn register(&mut self, request_ref: String, command: TransportCommand) -> molten_node_host::error::Result<()> {
         molten_preserves_shell::validate_content_ref(&request_ref)?;
         if self.requests.insert(request_ref.clone(), command).is_some() {
-            return Err(Failure::invalid_harness(format!("transport request {request_ref} is already registered")));
+            return Err(molten_node_host::error::Failure::invalid_harness(format!(
+                "transport request {request_ref} is already registered"
+            )));
         }
         Ok(())
     }
@@ -63,43 +58,56 @@ impl<A: TransportCommandShell> RegisteredTransportEffectPort<A> {
         &mut self.adapter
     }
 
-    pub(crate) fn registered_command(&self, request_ref: &str) -> FabricPortResult<&TransportCommand> {
-        self.requests
-            .get(request_ref)
-            .ok_or_else(|| FabricPortError::malformed("transport effect request is not registered"))
+    pub(crate) fn registered_command(
+        &self,
+        request_ref: &str,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<&TransportCommand> {
+        self.requests.get(request_ref).ok_or_else(|| {
+            molten_transport_fabric::fabric::FabricPortError::malformed("transport effect request is not registered")
+        })
     }
 
     pub(crate) fn execute_effect(
         &mut self,
         binding: &molten_transport_fabric::fabric::CanonicalPortBinding,
         effect: &molten_core::system_extension::TypedEffectRequest,
-    ) -> FabricPortResult<(TransportCommand, Transition)> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<(TransportCommand, Transition)> {
         if binding.binding.key.port_id != FABRIC_TRANSPORT_PORT_ID
             || binding.binding.key.version != FABRIC_TRANSPORT_PORT_VERSION
         {
-            return Err(FabricPortError::malformed("transport effect routed through the wrong fabric port"));
+            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+                "transport effect routed through the wrong fabric port",
+            ));
         }
         if binding.binding.implementation_profile != self.adapter.profile_id() {
-            return Err(FabricPortError::malformed("transport effect profile substitution denied"));
+            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+                "transport effect profile substitution denied",
+            ));
         }
         match &effect.target {
             molten_core::system_extension::EffectTarget::FabricPort(key) if key == &binding.binding.key => {}
             molten_core::system_extension::EffectTarget::FabricPort(_) => {
-                return Err(FabricPortError::malformed("transport effect target does not match its bound port"));
+                return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+                    "transport effect target does not match its bound port",
+                ));
             }
             molten_core::system_extension::EffectTarget::Ambient(_) => {
-                return Err(FabricPortError::malformed("ambient effect cannot route through a transport port"));
+                return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+                    "ambient effect cannot route through a transport port",
+                ));
             }
         }
         if self.consumed_requests.contains(&effect.request_ref) {
-            return Err(FabricPortError::malformed("transport effect request replay denied"));
+            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+                "transport effect request replay denied",
+            ));
         }
         let command = self.registered_command(&effect.request_ref)?.clone();
         self.context
             .admit_command(&self.profile, &command, effect.accounted_bytes)
-            .map_err(FabricPortError::from)?;
+            .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
         if effect.generation.get() != command.generation() {
-            return Err(FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
                 "transport effect generation does not match its registered command",
             ));
         }
@@ -115,7 +123,7 @@ impl<A: TransportCommandShell> RegisteredTransportEffectPort<A> {
         &mut self,
         binding: &molten_transport_fabric::fabric::CanonicalPortBinding,
         effect: &molten_core::system_extension::TypedEffectRequest,
-    ) -> FabricPortResult<TransportEffectOutput> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<TransportEffectOutput> {
         let (_command, transition) = self.execute_effect(binding, effect)?;
         Ok(TransportEffectOutput {
             output_schema_ref: effect.output_schema_ref.clone(),

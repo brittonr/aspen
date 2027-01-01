@@ -1,18 +1,3 @@
-use molten_core::world_commit::CaptureRequest;
-use molten_core::world_commit::ClosureRequest;
-use molten_core::world_commit::ObservationStability;
-use molten_core::world_commit::RevisionFence;
-use molten_core::world_commit::RevisionRecheck;
-use molten_core::world_commit::RootClosureObservation;
-use molten_core::world_commit::RootKind;
-use molten_core::world_commit::RootObservation;
-use molten_core::world_commit::SnapshotProfile;
-use molten_core::world_commit::SnapshotProfileKind;
-use molten_core::world_commit::SnapshotProfileRef;
-use molten_core::world_commit::WorldCommitBounds;
-use molten_core::world_commit::WorldCommitVersion;
-use molten_core::world_commit::WorldRootRef;
-
 use super::super::*;
 
 pub fn b3(ch: char) -> String {
@@ -96,8 +81,8 @@ pub fn mint_restore_witnesses(
     (auth, schema)
 }
 
-pub fn build_closure_request(commit: &CanonicalContinuityCommit) -> ClosureRequest {
-    ClosureRequest {
+pub fn build_closure_request(commit: &CanonicalContinuityCommit) -> molten_core::world_commit::ClosureRequest {
+    molten_core::world_commit::ClosureRequest {
         commit_ref: commit.commit_ref.clone(),
         core: commit.core.clone(),
         roots: commit
@@ -105,7 +90,7 @@ pub fn build_closure_request(commit: &CanonicalContinuityCommit) -> ClosureReque
             .roots
             .iter()
             .cloned()
-            .map(|root| RootClosureObservation {
+            .map(|root| molten_core::world_commit::RootClosureObservation {
                 root,
                 object_present: true,
                 identity_matches: true,
@@ -113,31 +98,36 @@ pub fn build_closure_request(commit: &CanonicalContinuityCommit) -> ClosureReque
             })
             .collect(),
         parent_graph: Vec::new(),
-        bounds: WorldCommitBounds::default(),
+        bounds: molten_core::world_commit::WorldCommitBounds::default(),
     }
 }
 
-fn logical_observations(prolly_root_ref: &str, durable_rev: u64) -> Vec<RootObservation> {
-    SnapshotProfileKind::Logical
+fn logical_observations(prolly_root_ref: &str, durable_rev: u64) -> Vec<molten_core::world_commit::RootObservation> {
+    molten_core::world_commit::SnapshotProfileKind::Logical
         .required_roots()
         .iter()
         .copied()
         .enumerate()
         .map(|(idx, kind)| {
-            let ref_str = if kind == RootKind::DurableState {
+            let ref_str = if kind == molten_core::world_commit::RootKind::DurableState {
                 prolly_root_ref.to_string()
             } else {
                 b3_id((idx as u64).saturating_add(1))
             };
-            let stability = if kind == RootKind::DurableState {
-                ObservationStability::Mutable(
-                    RevisionFence::new(RootKind::DurableState, "prolly-continuity-head", durable_rev).expect("fence"),
+            let stability = if kind == molten_core::world_commit::RootKind::DurableState {
+                molten_core::world_commit::ObservationStability::Mutable(
+                    molten_core::world_commit::RevisionFence::new(
+                        molten_core::world_commit::RootKind::DurableState,
+                        "prolly-continuity-head",
+                        durable_rev,
+                    )
+                    .expect("fence"),
                 )
             } else {
-                ObservationStability::Immutable
+                molten_core::world_commit::ObservationStability::Immutable
             };
-            RootObservation {
-                root: WorldRootRef::parse(kind, ref_str).expect("valid world root"),
+            molten_core::world_commit::RootObservation {
+                root: molten_core::world_commit::WorldRootRef::parse(kind, ref_str).expect("valid world root"),
                 source_kind: kind,
                 schema_validated: true,
                 stability,
@@ -169,19 +159,19 @@ pub fn valid_capture_request(kind: ContinuitySnapshotKind, recheck_rev: u64) -> 
             is_bao_verified: true,
         }],
         retention_cohort_ref: b3('e'),
-        capture_request: CaptureRequest {
-            version: WorldCommitVersion::V1,
-            profile: SnapshotProfile {
-                kind: SnapshotProfileKind::Logical,
-                profile_ref: SnapshotProfileRef::new(b3_id(99)).expect("profile ref"),
+        capture_request: molten_core::world_commit::CaptureRequest {
+            version: molten_core::world_commit::WorldCommitVersion::V1,
+            profile: molten_core::world_commit::SnapshotProfile {
+                kind: molten_core::world_commit::SnapshotProfileKind::Logical,
+                profile_ref: molten_core::world_commit::SnapshotProfileRef::new(b3_id(99)).expect("profile ref"),
                 cohort_ref: None,
             },
             parents: Vec::new(),
             observations,
-            bounds: WorldCommitBounds::default(),
+            bounds: molten_core::world_commit::WorldCommitBounds::default(),
         },
-        rechecks: vec![RevisionRecheck {
-            root_kind: RootKind::DurableState,
+        rechecks: vec![molten_core::world_commit::RevisionRecheck {
+            root_kind: molten_core::world_commit::RootKind::DurableState,
             source_id: "prolly-continuity-head".to_string(),
             current_revision: recheck_rev,
             inventory_complete: true,

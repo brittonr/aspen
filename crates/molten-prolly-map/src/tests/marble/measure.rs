@@ -5,17 +5,9 @@
 //  tests::marble::measure -- --ignored --nocapture`
 // Timings are diagnostic observations of one host, never correctness.
 
-#![allow(
-    tigerstyle::ambient_clock,
-    reason = "the measurement harness records wall-clock latency of one diagnostic run; no decision reads the clock"
-)]
-
 use molten_core::prolly_map::*;
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::NamespaceKind;
 
 use super::super::*;
-use super::marble_profile;
 
 struct Workload {
     workload_ref: &'static str,
@@ -74,6 +66,7 @@ fn mean(total: u128, count: usize) -> u64 {
 }
 
 fn measure<S: ProllyBlockStorePort + ProllyRetentionPort>(
+    clock: &cap_std::time::MonotonicClock,
     plans: &[EditPlan],
     open: &dyn Fn() -> S,
     disk_bytes: &dyn Fn(&mut S) -> u64,
@@ -86,9 +79,9 @@ fn measure<S: ProllyBlockStorePort + ProllyRetentionPort>(
     };
     let mut writes = 0_u128;
     for plan in plans {
-        let started = std::time::Instant::now();
+        let started = clock.now();
         publish_prolly_edit(&mut store, MAP_ID, &expected, plan).expect("publication");
-        writes += started.elapsed().as_nanos();
+        writes += clock.now().duration_since(started).as_nanos();
         let head = store.read_root(MAP_ID).expect("root").expect("published");
         expected = ExpectedProllyRoot {
             root_ref: Some(head.root.root_ref.clone()),
@@ -116,18 +109,18 @@ fn measure<S: ProllyBlockStorePort + ProllyRetentionPort>(
     .expect("gc");
     let live_bytes = last.blocks.iter().map(|block| block.bytes.len() as u64).sum::<u64>();
     let space_permille = disk_bytes(&mut store) * 1_000 / live_bytes.max(1);
-    let started = std::time::Instant::now();
+    let started = clock.now();
     for _ in 0..2 {
         for block in &last.blocks {
             assert!(store.read_block(&block.node_ref).expect("read").is_some());
         }
     }
-    let point_read_nanos = mean(started.elapsed().as_nanos(), last.blocks.len() * 2);
+    let point_read_nanos = mean(clock.now().duration_since(started).as_nanos(), last.blocks.len() * 2);
     drop(store);
-    let started = std::time::Instant::now();
+    let started = clock.now();
     let reopened = open();
     load_prolly_snapshot(&reopened, &profile, last.root.clone()).expect("recovered snapshot");
-    let recovery_nanos = mean(started.elapsed().as_nanos(), 1);
+    let recovery_nanos = mean(clock.now().duration_since(started).as_nanos(), 1);
     Observed {
         batch_write_nanos: mean(writes, plans.len()),
         point_read_nanos,
@@ -168,24 +161,27 @@ fn print(workload_ref: &str, backend: &str, observed: &Observed) {
 #[test]
 #[ignore = "diagnostic measurement; run explicitly and record the output"]
 fn measure_redb_and_marble_stores() {
+    let clock = cap_std::time::MonotonicClock::new(cap_std::ambient_authority());
     for workload in &WORKLOADS {
         let plans = plans(workload);
         let redb_root = temp_workspace("measure_redb");
         let redb_path = redb_root.to_path_buf();
         let directory = cap_std::fs::Dir::open_ambient_dir(&redb_root, cap_std::ambient_authority()).expect("dir");
-        let root = DirectoryRoot::from_dir(directory);
+        let root = molten_node_host::node_state::DirectoryRoot::from_dir(directory);
         root.create_layout().expect("node state layout");
-        let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
-        let redb =
-            measure(&plans, &|| LocalProllyBlockStore::open(&storage).expect("redb"), &|_| redb_file_bytes(&redb_path));
+        let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
+        let redb = measure(&clock, &plans, &|| LocalProllyBlockStore::open(&storage).expect("redb"), &|_| {
+            redb_file_bytes(&redb_path)
+        });
         print(workload.workload_ref, "redb-current", &redb);
 
         let heap = temp_workspace("measure_marble");
-        let profile = marble_profile(1 << 32);
-        let marble = measure(&plans, &|| MarbleArtBlockStore::open(&heap, &profile).expect("marble"), &|store| {
-            store.maintain().expect("maintenance");
-            store.statistics().expect("statistics").heap_bytes
-        });
+        let profile = super::marble_profile(1 << 32);
+        let marble =
+            measure(&clock, &plans, &|| MarbleArtBlockStore::open(&heap, &profile).expect("marble"), &|store| {
+                store.maintain().expect("maintenance");
+                store.statistics().expect("statistics").heap_bytes
+            });
         print(workload.workload_ref, "marble-art", &marble);
     }
 }

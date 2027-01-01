@@ -3,14 +3,14 @@ use super::*;
 
 pub(super) fn publication_request() -> WorldMergeRequest {
     let artifact = WorldMergeValue {
-        root: Some(root(RootKind::Artifact, "artifact")),
+        root: Some(root(molten_core::world_commit::RootKind::Artifact, "artifact")),
         schema_ref: Some(schema()),
         available: true,
         canonical_bytes: Some(b"artifact".to_vec()),
-        keyed_values: BTreeMap::new(),
+        keyed_values: std::collections::BTreeMap::new(),
     };
     let keyed = |label: &str, entries: &[(&str, &str)]| WorldMergeValue {
-        root: Some(root(RootKind::DurableState, label)),
+        root: Some(root(molten_core::world_commit::RootKind::DurableState, label)),
         schema_ref: Some(schema()),
         available: true,
         canonical_bytes: None,
@@ -23,13 +23,13 @@ pub(super) fn publication_request() -> WorldMergeRequest {
         common_ancestor_ambiguous: false,
         roots: vec![
             WorldMergeRootInput {
-                kind: RootKind::Artifact,
+                kind: molten_core::world_commit::RootKind::Artifact,
                 base: artifact.clone(),
                 left: artifact.clone(),
                 right: artifact,
             },
             WorldMergeRootInput {
-                kind: RootKind::DurableState,
+                kind: molten_core::world_commit::RootKind::DurableState,
                 base: keyed("base-state", &[("a", "base-a"), ("b", "base-b")]),
                 left: keyed("left-state", &[("a", "left-a"), ("b", "base-b")]),
                 right: keyed("right-state", &[("a", "base-a"), ("b", "right-b")]),
@@ -38,12 +38,12 @@ pub(super) fn publication_request() -> WorldMergeRequest {
         profile: WorldMergeProfile {
             profile_ref: WorldMergeProfileRef::new(reference("profile")).expect("profile"),
             policy_ref: WorldMergePolicyRef::new(reference("policy")).expect("policy"),
-            root_modes: BTreeMap::from([
-                (RootKind::Artifact, WorldMergeMode::IdenticalOnly),
-                (RootKind::DurableState, WorldMergeMode::KeyedDurableValues),
+            root_modes: std::collections::BTreeMap::from([
+                (molten_core::world_commit::RootKind::Artifact, WorldMergeMode::IdenticalOnly),
+                (molten_core::world_commit::RootKind::DurableState, WorldMergeMode::KeyedDurableValues),
             ]),
-            migrations: BTreeMap::new(),
-            handlers: BTreeMap::new(),
+            migrations: std::collections::BTreeMap::new(),
+            handlers: std::collections::BTreeMap::new(),
         },
         bounds: WorldMergeBounds::standard(),
     }
@@ -68,11 +68,15 @@ fn absent_outputs_publish_without_generated_roots() {
                 schema_ref: artifact_schema.clone(),
                 available: true,
                 canonical_bytes: None,
-                keyed_values: BTreeMap::new(),
+                keyed_values: std::collections::BTreeMap::new(),
             };
         }
         let plan = plan_world_merge(request.clone(), Vec::new(), None).expect("absent artifact plan");
-        let artifact = plan.outputs.iter().find(|output| output.kind == RootKind::Artifact).expect("artifact output");
+        let artifact = plan
+            .outputs
+            .iter()
+            .find(|output| output.kind == molten_core::world_commit::RootKind::Artifact)
+            .expect("artifact output");
         assert_eq!(artifact.output, WorldMergeOutput::Absent);
         let mut objects = TestObjects::default();
         let mut conflicts = TestConflicts::default();
@@ -139,12 +143,17 @@ fn mixed_absent_and_generated_outputs_publish_the_exact_inventory() {
             schema_ref: Some(schema()),
             available: true,
             canonical_bytes: None,
-            keyed_values: BTreeMap::new(),
+            keyed_values: std::collections::BTreeMap::new(),
         };
     }
     let plan = plan_world_merge(request.clone(), Vec::new(), None).expect("mixed output plan");
     assert!(matches!(
-        &plan.outputs.iter().find(|output| output.kind == RootKind::Artifact).expect("artifact").output,
+        &plan
+            .outputs
+            .iter()
+            .find(|output| output.kind == molten_core::world_commit::RootKind::Artifact)
+            .expect("artifact")
+            .output,
         WorldMergeOutput::Absent
     ));
     let mut objects = TestObjects::default();
@@ -165,7 +174,7 @@ fn mixed_absent_and_generated_outputs_publish_the_exact_inventory() {
     assert_eq!(objects.persisted.len(), 1, "only the generated durable root is written");
     assert_eq!(commits.observed_roots, result.output_roots);
     assert_eq!(result.output_roots.len(), 1);
-    assert_eq!(result.output_roots[0].kind(), RootKind::DurableState);
+    assert_eq!(result.output_roots[0].kind(), molten_core::world_commit::RootKind::DurableState);
     assert_eq!(commits.calls, 1);
 }
 
@@ -175,7 +184,7 @@ fn changed_plan_output_denies_before_any_publication_effect() {
     let durable = plan
         .outputs
         .iter_mut()
-        .find(|output| output.kind == RootKind::DurableState)
+        .find(|output| output.kind == molten_core::world_commit::RootKind::DurableState)
         .expect("durable output");
     let WorldMergeOutput::Generated(generated) = &mut durable.output else {
         panic!("durable output is generated data");
@@ -213,7 +222,7 @@ fn generated_payload_presence_tampering_denies_before_publication() {
     let output = plan
         .outputs
         .iter_mut()
-        .find(|output| output.kind == RootKind::DurableState)
+        .find(|output| output.kind == molten_core::world_commit::RootKind::DurableState)
         .expect("generated durable output");
     let original_root = canonical_generated_world_root(output).expect("original root").0;
     {

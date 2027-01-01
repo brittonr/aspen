@@ -1,7 +1,4 @@
 use molten_core::prolly_map::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
 
 pub const PROLLY_PUBLICATION_RECEIPT_SCHEMA: &str = "molten.prolly-map-publication-receipt.v1";
 pub const PROLLY_PUBLICATION_RECEIPT_RECORD: &str = "molten-prolly-map-publication-receipt-v1";
@@ -51,7 +48,7 @@ pub struct ProllyPublicationReceipt {
 pub struct CanonicalProllyPublicationReceipt {
     pub receipt_ref: String,
     pub status: ProllyPublicationStatus,
-    pub value: IOValue,
+    pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }
 
@@ -67,14 +64,14 @@ pub fn prolly_receipt_non_claims() -> Vec<String> {
 
 pub fn canonical_prolly_publication_receipt(
     receipt: &ProllyPublicationReceipt,
-) -> Result<CanonicalProllyPublicationReceipt> {
+) -> molten_node_host::error::Result<CanonicalProllyPublicationReceipt> {
     if receipt.schema != PROLLY_PUBLICATION_RECEIPT_SCHEMA
         || receipt.map_id.is_empty()
         || receipt.authorizes_future_mutation
         || receipt.deletion_authorized
         || receipt.non_claims != prolly_receipt_non_claims()
     {
-        return Err(Failure::invalid_harness("Prolly publication receipt is invalid"));
+        return Err(molten_node_host::error::Failure::invalid_harness("Prolly publication receipt is invalid"));
     }
     let value = record(PROLLY_PUBLICATION_RECEIPT_RECORD, vec![
         field("schema", string(&receipt.schema)),
@@ -93,7 +90,9 @@ pub fn canonical_prolly_publication_receipt(
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     if bytes.len() > MAX_PROLLY_RECEIPT_BYTES {
-        return Err(Failure::invalid_harness("Prolly publication receipt exceeds its byte bound"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "Prolly publication receipt exceeds its byte bound",
+        ));
     }
     let mut hasher = blake3::Hasher::new_derive_key(PROLLY_RECEIPT_DOMAIN);
     hasher.update(&bytes);
@@ -105,30 +104,30 @@ pub fn canonical_prolly_publication_receipt(
     })
 }
 
-fn optional_ref(value: Option<&RootRef>) -> IOValue {
+fn optional_ref(value: Option<&RootRef>) -> preserves::IOValue {
     value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value.as_str())]))
 }
 
-fn boolean(value: bool) -> IOValue {
+fn boolean(value: bool) -> preserves::IOValue {
     record(if value { "true" } else { "false" }, Vec::new())
 }
 
-fn number(value: u64) -> IOValue {
+fn number(value: u64) -> preserves::IOValue {
     molten_preserves_shell::u64_value(value)
 }
 
-fn string(value: impl AsRef<str>) -> IOValue {
+fn string(value: impl AsRef<str>) -> preserves::IOValue {
     molten_preserves_shell::string(value.as_ref())
 }
 
-fn sequence(values: Vec<IOValue>) -> IOValue {
+fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::sequence(values)
 }
 
-fn field(label: &'static str, value: IOValue) -> IOValue {
+fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     record(label, vec![value])
 }
 
-fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
+fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::record(label, fields)
 }

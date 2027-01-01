@@ -1,12 +1,4 @@
-use molten_core::content_store_adapter::ContentManifestDescriptor;
 use molten_core::world_replay::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
-
-use super::CanonicalWorldReplayRecord;
-use super::WORLD_TRANSITION_TRACE_RECORD;
-use super::WorldReplayMemberPayload;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SealedReproBundleKind {
@@ -23,7 +15,10 @@ pub struct ParsedSealedReproBundle {
 }
 
 pub trait SealedReproBundleParser {
-    fn parse_repro_bundle(&self, bundle_value: &IOValue) -> Result<ParsedSealedReproBundle>;
+    fn parse_repro_bundle(
+        &self,
+        bundle_value: &preserves::IOValue,
+    ) -> molten_node_host::error::Result<ParsedSealedReproBundle>;
 }
 
 // r[impl molten.world_replay.capsule]
@@ -37,14 +32,16 @@ pub trait SealedReproBundleParser {
 /// object ref can never name one trace while carrying another trace's bytes.
 pub fn world_replay_trace_member(
     trace: &WorldTransitionTrace,
-    record: &CanonicalWorldReplayRecord,
-) -> Result<(WorldReplayCapsuleMember, WorldReplayMemberPayload)> {
-    if record.kind != WORLD_TRANSITION_TRACE_RECORD {
-        return Err(Failure::invalid_harness("world replay trace adapter received the wrong record kind"));
+    record: &super::CanonicalWorldReplayRecord,
+) -> molten_node_host::error::Result<(WorldReplayCapsuleMember, super::WorldReplayMemberPayload)> {
+    if record.kind != super::WORLD_TRANSITION_TRACE_RECORD {
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world replay trace adapter received the wrong record kind",
+        ));
     }
     let expected = super::canonical_world_transition_trace(trace)?;
     if record.bytes != expected.bytes || record.record_ref != expected.record_ref {
-        return Err(Failure::invalid_harness(
+        return Err(molten_node_host::error::Failure::invalid_harness(
             "world replay trace record bytes do not encode the trace they are paired with",
         ));
     }
@@ -59,7 +56,7 @@ pub fn world_replay_trace_member(
 
 pub fn world_replay_commit_member(
     commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
-) -> Result<(WorldReplayCapsuleMember, WorldReplayMemberPayload)> {
+) -> molten_node_host::error::Result<(WorldReplayCapsuleMember, super::WorldReplayMemberPayload)> {
     member_payload(
         commit.commit_ref.as_str().to_string(),
         vec![WorldReplayCapsuleMemberRole::WorldCommit],
@@ -71,7 +68,7 @@ pub fn world_replay_commit_member(
 
 pub fn world_replay_snapshot_descriptor_member(
     descriptor: &molten_world_snapshot::CanonicalSnapshotArtifact,
-) -> Result<(WorldReplayCapsuleMember, WorldReplayMemberPayload)> {
+) -> molten_node_host::error::Result<(WorldReplayCapsuleMember, super::WorldReplayMemberPayload)> {
     member_payload(
         descriptor.artifact_ref.clone(),
         vec![WorldReplayCapsuleMemberRole::SnapshotDescriptor],
@@ -83,16 +80,20 @@ pub fn world_replay_snapshot_descriptor_member(
 
 // r[impl molten.world_replay.capsule]
 pub fn world_replay_content_manifest_member(
-    descriptor: &ContentManifestDescriptor,
+    descriptor: &molten_core::content_store_adapter::ContentManifestDescriptor,
     canonical_manifest_bytes: &[u8],
-) -> Result<(WorldReplayCapsuleMember, WorldReplayMemberPayload)> {
+) -> molten_node_host::error::Result<(WorldReplayCapsuleMember, super::WorldReplayMemberPayload)> {
     let issues = molten_core::content_store_adapter::validate_manifest_descriptor(descriptor);
     if !issues.is_empty() {
-        return Err(Failure::invalid_harness(format!("world replay content manifest denied: {issues:?}")));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "world replay content manifest denied: {issues:?}"
+        )));
     }
     let observed_ref = molten_preserves_shell::content_ref_from_bytes(canonical_manifest_bytes);
     if observed_ref != descriptor.manifest_ref {
-        return Err(Failure::invalid_harness("world replay content manifest bytes do not match the manifest identity"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world replay content manifest bytes do not match the manifest identity",
+        ));
     }
     member_payload(
         descriptor.manifest_ref.clone(),
@@ -105,22 +106,26 @@ pub fn world_replay_content_manifest_member(
 
 // r[impl molten.world_replay.capsule]
 pub fn world_replay_sealed_reproduction_member_with(
-    bundle_value: &IOValue,
+    bundle_value: &preserves::IOValue,
     parser: &dyn SealedReproBundleParser,
-) -> Result<(WorldReplayCapsuleMember, WorldReplayMemberPayload)> {
+) -> molten_node_host::error::Result<(WorldReplayCapsuleMember, super::WorldReplayMemberPayload)> {
     let bundle = parser.parse_repro_bundle(bundle_value)?;
     if bundle.kind != SealedReproBundleKind::Report {
-        return Err(Failure::invalid_harness("failure reproduction bundles cannot satisfy a world replay capsule"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "failure reproduction bundles cannot satisfy a world replay capsule",
+        ));
     }
     if bundle.loss_classification.as_deref() == Some("diagnostic-only") {
-        return Err(Failure::invalid_harness(
+        return Err(molten_node_host::error::Failure::invalid_harness(
             "diagnostic-only reproduction bundles cannot satisfy a world replay capsule",
         ));
     }
     let protection = if bundle.loss_classification.as_deref() == Some("requires-reveal") {
-        let descriptor_ref = bundle
-            .private_bundle_profile_ref
-            .ok_or_else(|| Failure::invalid_harness("encrypted reproduction bundle lacks its protection descriptor"))?;
+        let descriptor_ref = bundle.private_bundle_profile_ref.ok_or_else(|| {
+            molten_node_host::error::Failure::invalid_harness(
+                "encrypted reproduction bundle lacks its protection descriptor",
+            )
+        })?;
         WorldReplayMemberProtection::Ciphertext { descriptor_ref }
     } else {
         WorldReplayMemberProtection::Public
@@ -128,7 +133,9 @@ pub fn world_replay_sealed_reproduction_member_with(
     let bytes = molten_preserves_shell::canonical_bytes(bundle_value)?;
     let object_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
     if object_ref != bundle.bundle_ref {
-        return Err(Failure::invalid_harness("sealed reproduction bundle identity does not match canonical bytes"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "sealed reproduction bundle identity does not match canonical bytes",
+        ));
     }
     member_payload(
         object_ref,
@@ -143,7 +150,7 @@ pub fn world_replay_raw_member(
     roles: Vec<WorldReplayCapsuleMemberRole>,
     protection: WorldReplayMemberProtection,
     bytes: Vec<u8>,
-) -> Result<(WorldReplayCapsuleMember, WorldReplayMemberPayload)> {
+) -> molten_node_host::error::Result<(WorldReplayCapsuleMember, super::WorldReplayMemberPayload)> {
     let object_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
     member_payload(object_ref, roles, WorldReplayMemberCodec::RawBytesV1, protection, bytes)
 }
@@ -154,21 +161,29 @@ fn member_payload(
     codec: WorldReplayMemberCodec,
     protection: WorldReplayMemberProtection,
     bytes: Vec<u8>,
-) -> Result<(WorldReplayCapsuleMember, WorldReplayMemberPayload)> {
-    molten_preserves_shell::validate_content_ref(&object_ref)
-        .map_err(|_| Failure::invalid_harness("world replay adapter produced a noncanonical object ref"))?;
+) -> molten_node_host::error::Result<(WorldReplayCapsuleMember, super::WorldReplayMemberPayload)> {
+    molten_preserves_shell::validate_content_ref(&object_ref).map_err(|_| {
+        molten_node_host::error::Failure::invalid_harness("world replay adapter produced a noncanonical object ref")
+    })?;
     if bytes.is_empty() {
-        return Err(Failure::invalid_harness("world replay capsule member bytes must not be empty"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world replay capsule member bytes must not be empty",
+        ));
     }
-    let byte_length = u64::try_from(bytes.len())
-        .map_err(|_| Failure::invalid_harness("world replay capsule member length exceeds u64"))?;
+    let byte_length = u64::try_from(bytes.len()).map_err(|_| {
+        molten_node_host::error::Failure::invalid_harness("world replay capsule member length exceeds u64")
+    })?;
     if byte_length > MAX_WORLD_REPLAY_MEMBER_BYTES {
-        return Err(Failure::invalid_harness("world replay capsule member exceeds the byte bound"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world replay capsule member exceeds the byte bound",
+        ));
     }
     roles.sort();
     roles.dedup();
     if roles.is_empty() || roles.len() > MAX_WORLD_REPLAY_ROLES_PER_MEMBER {
-        return Err(Failure::invalid_harness("world replay capsule member roles are empty or overbound"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "world replay capsule member roles are empty or overbound",
+        ));
     }
     Ok((
         WorldReplayCapsuleMember {
@@ -178,6 +193,6 @@ fn member_payload(
             byte_length,
             protection,
         },
-        WorldReplayMemberPayload { object_ref, bytes },
+        super::WorldReplayMemberPayload { object_ref, bytes },
     ))
 }

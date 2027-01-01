@@ -15,10 +15,10 @@ pub(super) struct LivePoolInner {
 
 /// Shared-runtime pooled QUIC shell over `molten/mesh-pool/2`.
 pub struct IrohPeerMesh {
-    pub(super) endpoint: iroh::Endpoint,
+    pub(in crate::overlay) endpoint: iroh::Endpoint,
     local_addr: std::net::SocketAddr,
-    pub(super) config: PeerPoolConfig,
-    pub(super) policy: AdmissionPolicy,
+    pub(in crate::overlay) config: PeerPoolConfig,
+    pub(in crate::overlay) policy: AdmissionPolicy,
     pub(super) inner: std::sync::Arc<tokio::sync::Mutex<LivePoolInner>>,
     pub(super) next_stream_id: std::sync::atomic::AtomicU64,
     pub(super) handshakes_completed: std::sync::atomic::AtomicU64,

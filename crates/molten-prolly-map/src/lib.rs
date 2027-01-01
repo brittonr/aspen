@@ -5,7 +5,6 @@
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]
 #![allow(
-    tigerstyle::non_trait_imports,
     tigerstyle::path_segment_repetition,
     reason = "the shell keeps application ports, Redb adapter types, and canonical record names explicit"
 )]

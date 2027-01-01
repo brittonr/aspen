@@ -3,17 +3,6 @@
 
 mod types;
 
-use molten_core::world_commit::CapturePlan;
-use molten_core::world_commit::RootKind;
-use molten_core::world_commit::WORLD_COMMIT_ARTIFACT_AUTH_PROFILE;
-use molten_core::world_commit::WORLD_COMMIT_SCHEMA;
-use molten_core::world_commit::WorldCommitCore;
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_commit::compare_revision_rechecks;
-use molten_core::world_commit::plan_capture;
-use molten_preserves_core::identity::ContentRef;
-use molten_preserves_core::identity::domain_ref;
-use preserves::IOValue;
 pub use types::CONTINUITY_WORLD_COMMIT_DENIAL_SCHEMA;
 pub use types::CONTINUITY_WORLD_COMMIT_RECEIPT_SCHEMA;
 pub use types::CanonicalContinuityCommit;
@@ -36,7 +25,7 @@ pub fn capture_continuity_world_commit(
     verify_prolly_closure(&request.prolly_nodes)?;
     let mantle_blob_refs = verify_mantle_cas_closure(&request.mantle_blobs)?;
 
-    let plan = plan_capture(&request.capture_request).map_err(|issues| {
+    let plan = molten_core::world_commit::plan_capture(&request.capture_request).map_err(|issues| {
         Box::new(build_snapshot_denial(
             ContinuitySnapshotDenialKind::WorldCommitCoreDenied,
             &format!("world-commit capture plan denied: {issues:?}"),
@@ -44,7 +33,7 @@ pub fn capture_continuity_world_commit(
     })?;
     verify_prolly_root_bound_in_core(&plan, prolly_root.as_str())?;
 
-    let fence_cmp = compare_revision_rechecks(&plan, &request.rechecks);
+    let fence_cmp = molten_core::world_commit::compare_revision_rechecks(&plan, &request.rechecks);
     if !fence_cmp.current {
         return Err(Box::new(build_snapshot_denial(
             ContinuitySnapshotDenialKind::RevisionFenceDrifted,
@@ -56,9 +45,9 @@ pub fn capture_continuity_world_commit(
 
 fn publish_canonical_commit(
     request: &ContinuitySnapshotCaptureRequest,
-    core: WorldCommitCore,
-    prolly_root: ContentRef,
-    cohort_ref: ContentRef,
+    core: molten_core::world_commit::WorldCommitCore,
+    prolly_root: molten_preserves_core::identity::ContentRef,
+    cohort_ref: molten_preserves_core::identity::ContentRef,
     mantle_blob_refs: Vec<String>,
 ) -> Result<CanonicalContinuityCommit, Box<ContinuitySnapshotDenial>> {
     let commit_value = canonical_world_commit_core_value(&core);
@@ -68,8 +57,11 @@ fn publish_canonical_commit(
             &format!("canonical world-commit encode failed: {err}"),
         ))
     })?;
-    let commit_digest = domain_ref(WORLD_COMMIT_ARTIFACT_AUTH_PROFILE, &commit_bytes);
-    let commit_ref = WorldCommitRef::new(commit_digest.as_str()).map_err(|err| {
+    let commit_digest = molten_preserves_core::identity::domain_ref(
+        molten_core::world_commit::WORLD_COMMIT_ARTIFACT_AUTH_PROFILE,
+        &commit_bytes,
+    );
+    let commit_ref = molten_core::world_commit::WorldCommitRef::new(commit_digest.as_str()).map_err(|err| {
         Box::new(build_snapshot_denial(
             ContinuitySnapshotDenialKind::InvalidContentRef,
             &format!("derived commit ref invalid: {err:?}"),
@@ -152,10 +144,10 @@ pub(super) fn verify_mantle_cas_closure(
 }
 
 fn verify_prolly_root_bound_in_core(
-    plan: &CapturePlan,
+    plan: &molten_core::world_commit::CapturePlan,
     prolly_root_ref: &str,
 ) -> Result<(), Box<ContinuitySnapshotDenial>> {
-    let durable = plan.core.roots.iter().find(|r| r.kind() == RootKind::DurableState);
+    let durable = plan.core.roots.iter().find(|r| r.kind() == molten_core::world_commit::RootKind::DurableState);
     match durable {
         Some(root) if root.as_str() == prolly_root_ref => Ok(()),
         Some(root) => Err(Box::new(build_snapshot_denial(
@@ -169,8 +161,11 @@ fn verify_prolly_root_bound_in_core(
     }
 }
 
-fn parse_blake3_ref(raw: &str, label: &str) -> Result<ContentRef, Box<ContinuitySnapshotDenial>> {
-    ContentRef::parse(raw).map_err(|err| {
+fn parse_blake3_ref(
+    raw: &str,
+    label: &str,
+) -> Result<molten_preserves_core::identity::ContentRef, Box<ContinuitySnapshotDenial>> {
+    molten_preserves_core::identity::ContentRef::parse(raw).map_err(|err| {
         Box::new(build_snapshot_denial(
             ContinuitySnapshotDenialKind::InvalidContentRef,
             &format!("{label} must be canonical lowercase blake3 ref, got `{raw}`: {err}"),
@@ -178,7 +173,7 @@ fn parse_blake3_ref(raw: &str, label: &str) -> Result<ContentRef, Box<Continuity
     })
 }
 
-fn canonical_world_commit_core_value(core: &WorldCommitCore) -> IOValue {
+fn canonical_world_commit_core_value(core: &molten_core::world_commit::WorldCommitCore) -> preserves::IOValue {
     let parents = core.parents.iter().map(|p| molten_preserves_shell::string(p.as_str())).collect();
     let roots = core
         .roots
@@ -197,7 +192,7 @@ fn canonical_world_commit_core_value(core: &WorldCommitCore) -> IOValue {
         .map(|k| molten_preserves_shell::string(k.as_str()))
         .collect();
     molten_preserves_shell::record("molten-world-commit-v1", vec![
-        molten_preserves_shell::string(WORLD_COMMIT_SCHEMA),
+        molten_preserves_shell::string(molten_core::world_commit::WORLD_COMMIT_SCHEMA),
         field("version", molten_preserves_shell::string(core.version.as_str())),
         field("profile-kind", molten_preserves_shell::string(core.profile.kind.as_str())),
         field("profile-ref", molten_preserves_shell::string(core.profile.profile_ref.as_str())),
@@ -216,7 +211,7 @@ struct CaptureReceiptInput<'a> {
     retention_cohort_ref: &'a str,
 }
 
-fn canonical_capture_receipt_value(input: &CaptureReceiptInput<'_>) -> IOValue {
+fn canonical_capture_receipt_value(input: &CaptureReceiptInput<'_>) -> preserves::IOValue {
     let blobs = input.mantle_blob_refs.iter().map(molten_preserves_shell::string).collect();
     molten_preserves_shell::record("continuity-world-commit-receipt-v1", vec![
         molten_preserves_shell::string(CONTINUITY_WORLD_COMMIT_RECEIPT_SCHEMA),
@@ -236,7 +231,11 @@ pub(super) fn build_snapshot_denial(kind: ContinuitySnapshotDenialKind, detail: 
         field("detail", molten_preserves_shell::string(detail)),
     ]);
     let receipt_ref = molten_preserves_shell::canonical_hash(&value).unwrap_or_else(|_| {
-        domain_ref("molten.world-commit.continuity-denial-fallback.v1", detail.as_bytes()).into_string()
+        molten_preserves_core::identity::domain_ref(
+            "molten.world-commit.continuity-denial-fallback.v1",
+            detail.as_bytes(),
+        )
+        .into_string()
     });
     ContinuitySnapshotDenial {
         kind,
@@ -246,6 +245,6 @@ pub(super) fn build_snapshot_denial(kind: ContinuitySnapshotDenialKind, detail: 
     }
 }
 
-pub(super) fn field(label: &'static str, value: IOValue) -> IOValue {
+pub(super) fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     molten_preserves_shell::record(label, vec![value])
 }

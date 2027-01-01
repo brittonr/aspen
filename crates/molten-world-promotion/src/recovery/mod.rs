@@ -1,8 +1,6 @@
 //! Recovery of release attempts whose outcome a previous process did not record.
 
 use molten_core::world_promotion::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 use super::*;
 
@@ -17,7 +15,10 @@ use super::*;
 /// recorded a result takes that result's state.
 // r[impl molten.world_promotion.reconciliation]
 // r[impl molten.world_commit.promotion_atomic_dispatch_and_readback]
-pub fn recover_interrupted_attempts<T, R>(transaction: &mut T, receipts: &mut R) -> Result<Vec<WorldAttemptRecord>>
+pub fn recover_interrupted_attempts<T, R>(
+    transaction: &mut T,
+    receipts: &mut R,
+) -> molten_node_host::error::Result<Vec<WorldAttemptRecord>>
 where
     T: WorldPromotionTransactionPort,
     R: WorldPromotionReceiptPort,
@@ -28,9 +29,9 @@ where
         if !matches!(attempt.state, WorldReleaseState::Attempting | WorldReleaseState::Abandoned) {
             continue;
         }
-        let reservation = transaction
-            .read_reservation(&attempt.reservation_ref)?
-            .ok_or_else(|| Failure::invalid_harness("an unsettled world attempt has no reservation"))?;
+        let reservation = transaction.read_reservation(&attempt.reservation_ref)?.ok_or_else(|| {
+            molten_node_host::error::Failure::invalid_harness("an unsettled world attempt has no reservation")
+        })?;
         if attempt.state == WorldReleaseState::Attempting {
             recovered.push(record_uncertain_attempt(&reservation, &attempt.attempt_ref, transaction, receipts)?);
         } else if matches!(reservation.state, WorldReleaseState::Uncertain | WorldReleaseState::Attempting) {
@@ -53,7 +54,7 @@ fn settle_abandoned<T, R>(
     attempt: &WorldAttemptRecord,
     transaction: &mut T,
     receipts: &mut R,
-) -> Result<()>
+) -> molten_node_host::error::Result<()>
 where
     T: WorldPromotionTransactionPort,
     R: WorldPromotionReceiptPort,
@@ -72,13 +73,14 @@ fn settle_attempting_reservation<T, R>(
     reservation: WorldReleaseReservation,
     transaction: &mut T,
     receipts: &mut R,
-) -> Result<WorldAttemptRecord>
+) -> molten_node_host::error::Result<WorldAttemptRecord>
 where
     T: WorldPromotionTransactionPort,
     R: WorldPromotionReceiptPort,
 {
-    let attempt_ref = initial_attempt_ref(&reservation)
-        .map_err(|issues| Failure::invalid_harness(format!("world attempt identity failed: {issues:?}")))?;
+    let attempt_ref = initial_attempt_ref(&reservation).map_err(|issues| {
+        molten_node_host::error::Failure::invalid_harness(format!("world attempt identity failed: {issues:?}"))
+    })?;
     match transaction.read_attempt(&attempt_ref)? {
         None => record_uncertain_attempt(&reservation, &attempt_ref, transaction, receipts),
         Some(attempt)
@@ -94,7 +96,7 @@ where
             receipts.publish_promotion_receipt(&canonical_observation(&attempt)?)?;
             Ok(attempt)
         }
-        Some(_) => Err(Failure::invalid_harness(
+        Some(_) => Err(molten_node_host::error::Failure::invalid_harness(
             "an attempting world reservation has an attempt record in an unrecoverable state",
         )),
     }
@@ -107,7 +109,7 @@ pub(super) fn record_uncertain_attempt<T, R>(
     attempt_ref: &WorldReleaseAttemptRef,
     transaction: &mut T,
     receipts: &mut R,
-) -> Result<WorldAttemptRecord>
+) -> molten_node_host::error::Result<WorldAttemptRecord>
 where
     T: WorldPromotionTransactionPort,
     R: WorldPromotionReceiptPort,

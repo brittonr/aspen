@@ -24,22 +24,7 @@ impl RaftNode {
         config: super::RaftNodeConfig,
         state_machine: std::sync::Arc<dyn RaftStateMachine>,
     ) -> Result<Self, super::RuntimeError> {
-        let super::recovery::boot::RecoveredStartupState {
-            voter_list,
-            command_schema_ref,
-            identity,
-            replica,
-            store,
-            payloads,
-            has_genesis_seed,
-            seeded,
-            is_bootstrap_seed,
-            needs_genesis_snapshot,
-            term_fence,
-            highest_fencing_token,
-            applied_commits,
-        } = super::recovery::boot::recover_startup_state(&config, &state_machine)?;
-
+        let recovered = super::recovery::boot::recover_startup_state(&config, &state_machine)?;
         let isolated = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let shutdown = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
 
@@ -55,83 +40,17 @@ impl RaftNode {
                 shutdown: std::sync::Arc::clone(&shutdown),
             })
             .await?;
-        let local_addr = transport.local_addr();
-        let counters = std::sync::Arc::clone(transport.counters());
 
-        let is_deprioritized = config.preferred_leader.as_deref().is_some_and(|pref| pref != config.node_id);
-        let initial_election_ticks = super::backend::deterministic_election_ticks(
-            &voter_list,
-            super::backend::cmd_tx_seed(local_addr),
-            is_deprioritized,
-        );
-
-        let tick_ms = u64::try_from(config.tick.as_millis())
-            .map_err(|_| super::RuntimeError::Config("raft tick duration exceeds u64 milliseconds".to_owned()))?;
-        let initial_telemetry = super::metrics::build_telemetry(&super::metrics::TelemetryInput {
-            replica: &replica,
-            local_addr,
-            preferred_leader: config.preferred_leader.as_deref(),
-            tick_ms,
-            seeded,
-            needs_genesis_snapshot,
-            term_fence: term_fence.as_ref(),
-            highest_fencing_token,
-            applied_commits,
-            snapshots_installed: 0,
-            transfers_sent: 0,
-            transfers_accepted: 0,
-            counters: &counters,
-            isolated: &isolated,
-            last_error: None,
-        });
-        let telemetry = std::sync::Arc::new(super::backend::SharedTelemetry {
-            snapshot: std::sync::Mutex::new(initial_telemetry),
-        });
-
-        let (cmd_tx, cmd_rx) = tokio::sync::mpsc::channel(super::COMMAND_CHANNEL_CAPACITY);
-        let verified_last_applied = replica.last_applied;
-
-        let driver = super::looping::RuntimeDriver {
+        let (driver, telemetry, local_addr) = super::backend::build_driver(super::backend::DriverBuildInput {
             config,
-            local_addr,
-            tick_ms,
-            command_schema_ref,
-            identity,
-            replica,
-            store,
+            recovered,
             transport,
-            counters,
             state_machine,
-            payloads,
-            pending_snapshot_bytes: None,
-            has_genesis_seed,
-            seeded,
-            is_bootstrap_seed,
-            needs_genesis_snapshot,
-            peers_known_seeded: std::collections::BTreeSet::new(),
-            term_fence,
-            highest_fencing_token,
-            applied_commits,
-            verified_last_applied,
-            storage_halted: None,
-            apply_halted: None,
-            snapshots_installed: 0,
-            transfers_sent: 0,
-            transfers_accepted: 0,
-            last_error: None,
-            ticks_since_reset: 0,
-            election_timeout_ticks: initial_election_ticks,
-            heartbeat_ticks_elapsed: 0,
-            non_preferred_leader_ticks: 0,
-            transfer_cooldown_ticks: 0,
-            pending_proposals: std::collections::BTreeMap::new(),
-            pending_reads: std::collections::BTreeMap::new(),
-            dropped_replies: 0,
-            telemetry: std::sync::Arc::clone(&telemetry),
             isolated: std::sync::Arc::clone(&isolated),
             shutdown: std::sync::Arc::clone(&shutdown),
-        };
+        })?;
 
+        let (cmd_tx, cmd_rx) = tokio::sync::mpsc::channel(super::COMMAND_CHANNEL_CAPACITY);
         let driver_task = tokio::spawn(driver.run(ingress_rx, cmd_rx));
 
         Ok(Self {

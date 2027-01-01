@@ -72,7 +72,7 @@ fn canonical_diff_plan_conflict_and_result_records_are_stable() {
         base_head: plan.base_head.clone(),
         source_heads: plan.source_heads.clone(),
         roots: vec![WorldRootDiff {
-            kind: RootKind::Artifact,
+            kind: molten_core::world_commit::RootKind::Artifact,
             class: WorldRootDiffClass::Equal,
         }],
     };

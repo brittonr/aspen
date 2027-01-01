@@ -13,11 +13,7 @@ mod projection;
 mod tests;
 
 pub use molten_core::fabric::*;
-#[allow(
-    tigerstyle::non_trait_imports,
-    reason = "fabric application modules share one typed external capability error vocabulary"
-)]
-pub use port::*;
 
 pub use self::channel::*;
+pub use self::port::*;
 pub use self::projection::*;

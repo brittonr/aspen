@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use molten_core::prolly_map::*;
 
 use super::*;
@@ -83,7 +81,7 @@ fn discover_blocks(
     cache: &mut DecodedNodeCache,
 ) -> ProllyServiceResult<(Vec<EncodedBlock>, u32)> {
     let mut pending = vec![root.top_node_ref.clone()];
-    let mut seen = BTreeSet::new();
+    let mut seen = std::collections::BTreeSet::new();
     let mut blocks = Vec::new();
     let mut decodes = 0_u32;
     while let Some(node_ref) = pending.pop() {

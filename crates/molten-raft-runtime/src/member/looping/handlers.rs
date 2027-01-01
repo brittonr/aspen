@@ -164,7 +164,18 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
         let frame_term = match &frame.envelope.message {
             molten_raft_core::model::Message::AppendEntries { term, .. }
             | molten_raft_core::model::Message::InstallSnapshot { term, .. } => *term,
-            _ => 0,
+            molten_raft_core::model::Message::RecoveryQuery { .. }
+            | molten_raft_core::model::Message::RecoveryReport { .. }
+            | molten_raft_core::model::Message::RequestVote { .. }
+            | molten_raft_core::model::Message::VoteResponse { .. }
+            | molten_raft_core::model::Message::PreVote { .. }
+            | molten_raft_core::model::Message::PreVoteResponse { .. }
+            | molten_raft_core::model::Message::AppendResponse { .. }
+            | molten_raft_core::model::Message::ReadProbe { .. }
+            | molten_raft_core::model::Message::ReadAcknowledgement { .. }
+            | molten_raft_core::model::Message::SnapshotResponse { .. }
+            | molten_raft_core::model::Message::RebuildRequired { .. }
+            | molten_raft_core::model::Message::TimeoutNow { .. } => 0,
         };
         if frame_term < self.replica.current_term {
             return true;

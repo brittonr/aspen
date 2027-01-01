@@ -71,7 +71,7 @@ impl super::Engine {
                 memory.store(input_offset, &self.input).map_err(|_| crate::continuation::Failure::Memory)?;
                 (Phase::Run, "molten_run", vec![
                     ::spacewasm::Value::I32(self.input_ptr as i32),
-                    ::spacewasm::Value::I32(self.input.len() as i32),
+                    ::spacewasm::Value::I32(wasm_i32_len(self.input.len())?),
                 ])
             }
             Phase::Run => {
@@ -101,7 +101,7 @@ impl super::Engine {
                 self.output = crate::receipt::Output::Canonical(captured);
                 (Phase::FreeInput, "molten_dealloc", vec![
                     ::spacewasm::Value::I32(self.input_ptr as i32),
-                    ::spacewasm::Value::I32(self.input.len() as i32),
+                    ::spacewasm::Value::I32(wasm_i32_len(self.input.len())?),
                 ])
             }
             Phase::FreeInput if self.output_ptr != self.input_ptr => {
@@ -112,7 +112,7 @@ impl super::Engine {
                     .len();
                 (Phase::FreeOutput, "molten_dealloc", vec![
                     ::spacewasm::Value::I32(self.output_ptr as i32),
-                    ::spacewasm::Value::I32(length as i32),
+                    ::spacewasm::Value::I32(wasm_i32_len(length)?),
                 ])
             }
             Phase::FreeInput | Phase::FreeOutput => {
@@ -163,6 +163,10 @@ impl super::Engine {
             Ok(())
         }
     }
+}
+
+fn wasm_i32_len(len: usize) -> Result<i32, crate::continuation::Failure> {
+    i32::try_from(len).map_err(|_| crate::continuation::Failure::Memory)
 }
 
 #[derive(Default)]

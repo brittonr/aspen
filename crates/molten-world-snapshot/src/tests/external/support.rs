@@ -1,12 +1,4 @@
-use std::collections::VecDeque;
-
-use molten_core::world_commit::RootKind;
-use molten_core::world_commit::SnapshotProfileRef;
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_commit::WorldRootRef;
 use molten_core::world_snapshot::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
 
 use super::super::super::*;
 
@@ -59,12 +51,12 @@ pub(super) fn fixture() -> (chaoscontrol_snapshot_descriptor::SnapshotDescriptor
 
 pub(super) fn binding() -> ChaosControlSnapshotBinding {
     ChaosControlSnapshotBinding {
-        commit_ref: WorldCommitRef::new(digest('a')).expect("commit ref"),
-        profile_ref: SnapshotProfileRef::new(digest('b')).expect("profile ref"),
-        artifact_root: root(RootKind::Artifact, 'c'),
-        schema_root: root(RootKind::Schema, 'd'),
-        runtime_profile_root: root(RootKind::RuntimeProfile, 'e'),
-        policy_root: root(RootKind::Policy, 'f'),
+        commit_ref: molten_core::world_commit::WorldCommitRef::new(digest('a')).expect("commit ref"),
+        profile_ref: molten_core::world_commit::SnapshotProfileRef::new(digest('b')).expect("profile ref"),
+        artifact_root: root(molten_core::world_commit::RootKind::Artifact, 'c'),
+        schema_root: root(molten_core::world_commit::RootKind::Schema, 'd'),
+        runtime_profile_root: root(molten_core::world_commit::RootKind::RuntimeProfile, 'e'),
+        policy_root: root(molten_core::world_commit::RootKind::Policy, 'f'),
         runtime_abi_ref: digest('1'),
         memory_format_ref: digest('2'),
         disk_format_ref: digest('3'),
@@ -120,7 +112,10 @@ pub(super) fn machine_descriptor_ref(descriptor: &SnapshotDescriptor) -> String 
 pub(super) struct Materializer;
 
 impl SnapshotMaterializationPort for Materializer {
-    fn observe_component(&mut self, component: &SnapshotComponent) -> Result<SnapshotMaterializationObservation> {
+    fn observe_component(
+        &mut self,
+        component: &SnapshotComponent,
+    ) -> molten_node_host::error::Result<SnapshotMaterializationObservation> {
         Ok(SnapshotMaterializationObservation {
             component_identity: component.identity.clone(),
             observation_ref: digest('6'),
@@ -133,7 +128,10 @@ impl SnapshotMaterializationPort for Materializer {
 pub(super) struct ChaosObserver;
 
 impl ChaosControlSnapshotDescriptorPort for ChaosObserver {
-    fn observe_descriptor(&mut self, descriptor: &SnapshotDescriptor) -> Result<ChaosControlDescriptorObservation> {
+    fn observe_descriptor(
+        &mut self,
+        descriptor: &SnapshotDescriptor,
+    ) -> molten_node_host::error::Result<ChaosControlDescriptorObservation> {
         Ok(ChaosControlDescriptorObservation {
             descriptor_ref: machine_descriptor_ref(descriptor),
             cohort_ref: descriptor.cohort.cohort_ref.as_str().to_string(),
@@ -144,13 +142,13 @@ impl ChaosControlSnapshotDescriptorPort for ChaosObserver {
 }
 
 pub(super) struct Admission {
-    generations: VecDeque<u64>,
+    generations: std::collections::VecDeque<u64>,
 }
 
 impl Admission {
     pub(super) fn current() -> Self {
         Self {
-            generations: VecDeque::from([FIRST_GENERATION, SECOND_GENERATION]),
+            generations: std::collections::VecDeque::from([FIRST_GENERATION, SECOND_GENERATION]),
         }
     }
 }
@@ -161,7 +159,7 @@ impl CurrentSnapshotAdmissionPort for Admission {
         descriptor: &SnapshotDescriptor,
         descriptor_ref: &str,
         destination: &SnapshotCohort,
-    ) -> Result<SnapshotAdmissionObservation> {
+    ) -> molten_node_host::error::Result<SnapshotAdmissionObservation> {
         Ok(SnapshotAdmissionObservation {
             admission_ref: digest('7'),
             descriptor_ref: descriptor_ref.to_string(),
@@ -170,7 +168,7 @@ impl CurrentSnapshotAdmissionPort for Admission {
             generation: self
                 .generations
                 .pop_front()
-                .ok_or_else(|| Failure::invalid_harness("admission fixture exhausted"))?,
+                .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("admission fixture exhausted"))?,
             allowed: true,
         })
     }
@@ -179,7 +177,7 @@ impl CurrentSnapshotAdmissionPort for Admission {
 pub(super) struct Handles;
 
 impl SnapshotHostHandlePort for Handles {
-    fn recreate_handles(&mut self, _descriptor_ref: &str) -> Result<String> {
+    fn recreate_handles(&mut self, _descriptor_ref: &str) -> molten_node_host::error::Result<String> {
         Ok(digest('8'))
     }
 }
@@ -191,14 +189,14 @@ impl OpaqueSnapshotRestorePort for OpaqueRuntime {
         &mut self,
         _descriptor: &SnapshotDescriptor,
         _destination: &SnapshotCohort,
-    ) -> Result<Vec<SnapshotStepObservation>> {
+    ) -> molten_node_host::error::Result<Vec<SnapshotStepObservation>> {
         Ok(vec![SnapshotStepObservation {
             step: SnapshotRestoreStep::RestoreOpaqueMachine,
             observation_ref: digest('9'),
         }])
     }
 
-    fn activate(&mut self, _descriptor_ref: &str) -> Result<String> {
+    fn activate(&mut self, _descriptor_ref: &str) -> molten_node_host::error::Result<String> {
         Ok(digest('a'))
     }
 }
@@ -209,15 +207,17 @@ pub(super) struct Receipts {
 }
 
 impl SnapshotReceiptPort for Receipts {
-    fn publish_receipt(&mut self, _receipt_ref: &str, _canonical_bytes: &[u8]) -> Result<()> {
-        self.published =
-            self.published.checked_add(1).ok_or_else(|| Failure::invalid_harness("receipt count overflow"))?;
+    fn publish_receipt(&mut self, _receipt_ref: &str, _canonical_bytes: &[u8]) -> molten_node_host::error::Result<()> {
+        self.published = self
+            .published
+            .checked_add(1)
+            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("receipt count overflow"))?;
         Ok(())
     }
 }
 
-fn root(kind: RootKind, byte: char) -> WorldRootRef {
-    WorldRootRef::parse(kind, digest(byte)).expect("typed root")
+fn root(kind: molten_core::world_commit::RootKind, byte: char) -> molten_core::world_commit::WorldRootRef {
+    molten_core::world_commit::WorldRootRef::parse(kind, digest(byte)).expect("typed root")
 }
 
 #[cfg(feature = "world-snapshot-vm-cohort")]

@@ -9,6 +9,12 @@ const MAX_PERSISTED_GROUP_LOG_ENTRIES: usize = 65_536;
 const MAX_PERSISTED_GROUP_PAYLOADS: usize = 65_536;
 const MAX_PERSISTED_GROUP_CONFIG_ENTRIES: usize = 65_536;
 
+type LoadedMetaState = (
+    Option<crate::storage::PersistedHardState>,
+    Option<(molten_raft_core::model::ReplicaSnapshot, Vec<u8>)>,
+    Option<molten_raft_core::reconfig::SnapshotConfigBoundary>,
+);
+
 impl super::GroupNamespaceStore {
     /// Load and BLAKE3-verify all persisted state for this single group namespace.
     pub fn load_group_state(&self) -> Result<super::LoadedGroupState, crate::member::RuntimeError> {
@@ -16,6 +22,23 @@ impl super::GroupNamespaceStore {
         let read = db
             .begin_read()
             .map_err(|err| crate::member::RuntimeError::Storage(format!("begin group read: {err}")))?;
+        let (hard_state, snapshot, snapshot_config) = self.load_meta_state(&read)?;
+        let log = self.load_log_entries(&read)?;
+        let payloads = self.load_payloads(&read)?;
+        let config_entries = self.load_config_entries(&read)?;
+
+        Ok(super::LoadedGroupState {
+            routing_key: self.routing_key,
+            hard_state,
+            log,
+            payloads,
+            snapshot,
+            snapshot_config,
+            config_entries,
+        })
+    }
+
+    fn load_meta_state(&self, read: &redb::ReadTransaction) -> Result<LoadedMetaState, crate::member::RuntimeError> {
         let meta = read
             .open_table(redb::TableDefinition::<&str, &[u8]>::new(&self.meta_table))
             .map_err(|err| crate::member::RuntimeError::Storage(format!("open group meta: {err}")))?;
@@ -58,23 +81,20 @@ impl super::GroupNamespaceStore {
                     .map_err(|err| crate::member::RuntimeError::Storage(format!("decode snapshot config: {err}")))
             })
             .transpose()?;
+        Ok((hard_state, snapshot, snapshot_config))
+    }
 
+    fn load_log_entries(
+        &self,
+        read: &redb::ReadTransaction,
+    ) -> Result<Vec<molten_raft_core::model::ReplicatedEntry>, crate::member::RuntimeError> {
         let log_table = read
             .open_table(redb::TableDefinition::<u64, &[u8]>::new(&self.log_table))
             .map_err(|err| crate::member::RuntimeError::Storage(format!("open group log: {err}")))?;
         let raw_log_len = log_table
             .len()
             .map_err(|err| crate::member::RuntimeError::Storage(format!("len group log: {err}")))?;
-        let log_len = usize::try_from(raw_log_len).map_err(|_| {
-            crate::member::RuntimeError::Storage(format!(
-                "group log table exceeds maximum persisted entries: {raw_log_len} > {MAX_PERSISTED_GROUP_LOG_ENTRIES}"
-            ))
-        })?;
-        if log_len > MAX_PERSISTED_GROUP_LOG_ENTRIES {
-            return Err(crate::member::RuntimeError::Storage(format!(
-                "group log table exceeds maximum persisted entries: {log_len} > {MAX_PERSISTED_GROUP_LOG_ENTRIES}"
-            )));
-        }
+        let log_len = bounded_table_len(raw_log_len, MAX_PERSISTED_GROUP_LOG_ENTRIES, "group log table", "entries")?;
         let mut log = Vec::with_capacity(log_len);
         for row in log_table
             .iter()
@@ -90,24 +110,22 @@ impl super::GroupNamespaceStore {
                 .map_err(|err| crate::member::RuntimeError::Storage(format!("decode log entry: {err}")))?;
             log.push(molten_raft_core::model::ReplicatedEntry::from(stored));
         }
+        Ok(log)
+    }
 
+    fn load_payloads(
+        &self,
+        read: &redb::ReadTransaction,
+    ) -> Result<std::collections::BTreeMap<String, Vec<u8>>, crate::member::RuntimeError> {
         let payload_table = read
             .open_table(redb::TableDefinition::<&str, &[u8]>::new(&self.payload_table))
             .map_err(|err| crate::member::RuntimeError::Storage(format!("open group payloads: {err}")))?;
         let raw_payload_len = payload_table
             .len()
             .map_err(|err| crate::member::RuntimeError::Storage(format!("len group payloads: {err}")))?;
-        let payload_len = usize::try_from(raw_payload_len).map_err(|_| {
-            crate::member::RuntimeError::Storage(format!(
-                "group payload table exceeds maximum persisted payloads: {raw_payload_len} > {MAX_PERSISTED_GROUP_PAYLOADS}"
-            ))
-        })?;
-        if payload_len > MAX_PERSISTED_GROUP_PAYLOADS {
-            return Err(crate::member::RuntimeError::Storage(format!(
-                "group payload table exceeds maximum persisted payloads: {payload_len} > {MAX_PERSISTED_GROUP_PAYLOADS}"
-            )));
-        }
-        let payloads = payload_table
+        let _payload_len =
+            bounded_table_len(raw_payload_len, MAX_PERSISTED_GROUP_PAYLOADS, "group payload table", "payloads")?;
+        payload_table
             .iter()
             .map_err(|err| crate::member::RuntimeError::Storage(format!("iter payloads: {err}")))?
             .enumerate()
@@ -126,24 +144,21 @@ impl super::GroupNamespaceStore {
                 }
                 Ok((cmd_ref, bytes))
             })
-            .collect::<Result<std::collections::BTreeMap<_, _>, crate::member::RuntimeError>>()?;
+            .collect()
+    }
 
+    fn load_config_entries(
+        &self,
+        read: &redb::ReadTransaction,
+    ) -> Result<Vec<molten_raft_core::reconfig::ConfigLogEntry>, crate::member::RuntimeError> {
         let config_table = read
             .open_table(redb::TableDefinition::<u64, &[u8]>::new(&self.config_table))
             .map_err(|err| crate::member::RuntimeError::Storage(format!("open group configs: {err}")))?;
         let raw_config_len = config_table
             .len()
             .map_err(|err| crate::member::RuntimeError::Storage(format!("len group configs: {err}")))?;
-        let config_len = usize::try_from(raw_config_len).map_err(|_| {
-            crate::member::RuntimeError::Storage(format!(
-                "group config table exceeds maximum persisted entries: {raw_config_len} > {MAX_PERSISTED_GROUP_CONFIG_ENTRIES}"
-            ))
-        })?;
-        if config_len > MAX_PERSISTED_GROUP_CONFIG_ENTRIES {
-            return Err(crate::member::RuntimeError::Storage(format!(
-                "group config table exceeds maximum persisted entries: {config_len} > {MAX_PERSISTED_GROUP_CONFIG_ENTRIES}"
-            )));
-        }
+        let config_len =
+            bounded_table_len(raw_config_len, MAX_PERSISTED_GROUP_CONFIG_ENTRIES, "group config table", "entries")?;
         let mut config_entries = Vec::with_capacity(config_len);
         for row in config_table
             .iter()
@@ -160,15 +175,25 @@ impl super::GroupNamespaceStore {
                 .map_err(|err| crate::member::RuntimeError::Storage(format!("decode config entry: {err}")))?;
             config_entries.push(molten_raft_core::reconfig::ConfigLogEntry::from(stored));
         }
-
-        Ok(super::LoadedGroupState {
-            routing_key: self.routing_key,
-            hard_state,
-            log,
-            payloads,
-            snapshot,
-            snapshot_config,
-            config_entries,
-        })
+        Ok(config_entries)
     }
+}
+
+fn bounded_table_len(
+    raw_len: u64,
+    limit: usize,
+    table_label: &str,
+    unit_label: &str,
+) -> Result<usize, crate::member::RuntimeError> {
+    let len = usize::try_from(raw_len).map_err(|_| {
+        crate::member::RuntimeError::Storage(format!(
+            "{table_label} exceeds maximum persisted {unit_label}: {raw_len} > {limit}"
+        ))
+    })?;
+    if len > limit {
+        return Err(crate::member::RuntimeError::Storage(format!(
+            "{table_label} exceeds maximum persisted {unit_label}: {len} > {limit}"
+        )));
+    }
+    Ok(len)
 }

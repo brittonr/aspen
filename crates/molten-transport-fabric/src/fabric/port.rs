@@ -1,13 +1,9 @@
 //! Application-owned failure vocabulary for external fabric capabilities.
 
 #![allow(
-    tigerstyle::non_trait_imports,
     tigerstyle::path_segment_repetition,
     reason = "the port vocabulary keeps explicit domain-qualified infrastructure failure names"
 )]
-
-use molten_node_host::error::Failure;
-use molten_node_host::error::FailureClass;
 
 /// Infrastructure failures that can cross a maintained fabric port boundary.
 // r[impl molten.modularity.fabric_boundary.errors]
@@ -54,27 +50,29 @@ impl FabricPortError {
         }
     }
 
-    pub fn class(&self) -> FailureClass {
+    pub fn class(&self) -> molten_node_host::error::FailureClass {
         match self {
-            Self::CapabilityUnavailable { .. } => FailureClass::CapabilityUnavailable,
-            Self::MalformedObservation { .. } => FailureClass::MalformedObservation,
-            Self::Timeout { .. } => FailureClass::Timeout,
-            Self::Cancelled { .. } => FailureClass::Cancelled,
-            Self::StorageFailure { .. } => FailureClass::StorageFailure,
-            Self::TransportFailure { .. } => FailureClass::TransportFailure,
-            Self::UncertainExternalOutcome { .. } => FailureClass::UncertainExternalOutcome,
+            Self::CapabilityUnavailable { .. } => molten_node_host::error::FailureClass::CapabilityUnavailable,
+            Self::MalformedObservation { .. } => molten_node_host::error::FailureClass::MalformedObservation,
+            Self::Timeout { .. } => molten_node_host::error::FailureClass::Timeout,
+            Self::Cancelled { .. } => molten_node_host::error::FailureClass::Cancelled,
+            Self::StorageFailure { .. } => molten_node_host::error::FailureClass::StorageFailure,
+            Self::TransportFailure { .. } => molten_node_host::error::FailureClass::TransportFailure,
+            Self::UncertainExternalOutcome { .. } => molten_node_host::error::FailureClass::UncertainExternalOutcome,
         }
     }
 
-    fn from_class(class: FailureClass, message: String) -> Self {
+    fn from_class(class: molten_node_host::error::FailureClass, message: String) -> Self {
         match class {
-            FailureClass::CapabilityUnavailable => Self::CapabilityUnavailable { message },
-            FailureClass::MalformedObservation => Self::MalformedObservation { message },
-            FailureClass::Timeout => Self::Timeout { message },
-            FailureClass::Cancelled => Self::Cancelled { message },
-            FailureClass::StorageFailure => Self::StorageFailure { message },
-            FailureClass::TransportFailure => Self::TransportFailure { message },
-            FailureClass::UncertainExternalOutcome => Self::UncertainExternalOutcome { message },
+            molten_node_host::error::FailureClass::CapabilityUnavailable => Self::CapabilityUnavailable { message },
+            molten_node_host::error::FailureClass::MalformedObservation => Self::MalformedObservation { message },
+            molten_node_host::error::FailureClass::Timeout => Self::Timeout { message },
+            molten_node_host::error::FailureClass::Cancelled => Self::Cancelled { message },
+            molten_node_host::error::FailureClass::StorageFailure => Self::StorageFailure { message },
+            molten_node_host::error::FailureClass::TransportFailure => Self::TransportFailure { message },
+            molten_node_host::error::FailureClass::UncertainExternalOutcome => {
+                Self::UncertainExternalOutcome { message }
+            }
         }
     }
 
@@ -103,17 +101,17 @@ impl std::fmt::Display for FabricPortError {
 
 impl std::error::Error for FabricPortError {}
 
-impl From<Failure> for FabricPortError {
-    fn from(error: Failure) -> Self {
+impl From<molten_node_host::error::Failure> for FabricPortError {
+    fn from(error: molten_node_host::error::Failure) -> Self {
         match error {
-            Failure::Classified { class, message } => Self::from_class(class, message),
+            molten_node_host::error::Failure::Classified { class, message } => Self::from_class(class, message),
             other => Self::capability(other.to_string()),
         }
     }
 }
 
 // r[impl molten.modularity.fabric_boundary.errors]
-impl From<FabricPortError> for Failure {
+impl From<FabricPortError> for molten_node_host::error::Failure {
     /// Keeps the port's class, including uncertainty, instead of flattening it into harness text.
     fn from(error: FabricPortError) -> Self {
         let class = error.class();
@@ -124,7 +122,9 @@ impl From<FabricPortError> for Failure {
             | FabricPortError::Cancelled { message }
             | FabricPortError::StorageFailure { message }
             | FabricPortError::TransportFailure { message }
-            | FabricPortError::UncertainExternalOutcome { message } => Failure::classified(class, message),
+            | FabricPortError::UncertainExternalOutcome { message } => {
+                molten_node_host::error::Failure::classified(class, message)
+            }
         }
     }
 }
@@ -151,7 +151,7 @@ mod tests {
     #[test]
     fn malformed_observation_does_not_become_policy_denial() {
         let error = FabricPortError::malformed("clock moved backwards");
-        let molten = Failure::from(error.clone());
+        let molten = molten_node_host::error::Failure::from(error.clone());
 
         assert!(matches!(error, FabricPortError::MalformedObservation { .. }));
         assert!(molten.to_string().contains("malformed observation"));
@@ -174,9 +174,9 @@ mod tests {
             FabricPortError::transport("transport"),
             FabricPortError::uncertain("uncertain"),
         ] {
-            let failure = Failure::from(error.clone());
+            let failure = molten_node_host::error::Failure::from(error.clone());
             assert_eq!(failure.class(), Some(error.class()));
-            assert!(!matches!(failure, Failure::InvalidHarness(_)));
+            assert!(!matches!(failure, molten_node_host::error::Failure::InvalidHarness(_)));
             assert_eq!(failure.to_string(), error.to_string());
             assert_eq!(FabricPortError::from(failure), error);
         }
@@ -184,7 +184,7 @@ mod tests {
 
     #[test]
     fn unclassified_failures_stay_unclassified() {
-        let failure = Failure::invalid_harness("uncertain external outcome: looks classified");
+        let failure = molten_node_host::error::Failure::invalid_harness("uncertain external outcome: looks classified");
         assert_eq!(failure.class(), None);
         assert!(matches!(FabricPortError::from(failure), FabricPortError::CapabilityUnavailable { .. }));
     }

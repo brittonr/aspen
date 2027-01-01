@@ -137,20 +137,7 @@ impl<P: ExecutionOutputPublisher> ExecutionFabricPort for SimulatedAdapter<P> {
 impl<P: ExecutionOutputPublisher> SimulatedAdapter<P> {
     fn publish_and_record(&mut self, request: &Request, process: ProcessObservation) -> PortResult<Receipt> {
         if process.lifecycle == ExecutionLifecycleState::FailedBeforeStart {
-            self.operations.insert(
-                request.plan.request.operation_ref.clone(),
-                (request.plan.request.generation, Status::DefinitePreStartFailure),
-            );
-            return Err(failure(
-                request,
-                PortFailureKind::RejectedBeforeStart,
-                SIMULATION_PRESTART_CODE,
-                "scripted execution refused before process start".to_string(),
-                super::mechanics::FailureEvidence {
-                    process_observation: Some(process),
-                    receipt: None,
-                },
-            ));
+            return Err(self.record_prestart_failure(request, process));
         }
         let stdout_publication =
             super::mechanics::publish_stream(&mut self.publisher, &request.plan.request.operation_ref, &process.stdout);
@@ -207,6 +194,23 @@ impl<P: ExecutionOutputPublisher> SimulatedAdapter<P> {
             ));
         }
         Ok(receipt)
+    }
+
+    fn record_prestart_failure(&mut self, request: &Request, process: ProcessObservation) -> Box<PortFailure> {
+        self.operations.insert(
+            request.plan.request.operation_ref.clone(),
+            (request.plan.request.generation, Status::DefinitePreStartFailure),
+        );
+        failure(
+            request,
+            PortFailureKind::RejectedBeforeStart,
+            SIMULATION_PRESTART_CODE,
+            "scripted execution refused before process start".to_string(),
+            super::mechanics::FailureEvidence {
+                process_observation: Some(process),
+                receipt: None,
+            },
+        )
     }
 }
 

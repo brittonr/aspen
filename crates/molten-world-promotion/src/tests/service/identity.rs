@@ -26,8 +26,10 @@ pub(super) fn promotion_request_for_branch(branch: &str) -> WorldPromotionReques
     request.branch_id = molten_core::world_head::WorldBranchId::new(branch).expect("branch");
     request.operation_ref =
         WorldPromotionOperationRef::new(reference(&format!("operation:{branch}"))).expect("operation ref");
-    request.expected_head = WorldCommitRef::new(reference(&format!("active:{branch}"))).expect("head");
-    request.candidate_head = WorldCommitRef::new(reference(&format!("candidate:{branch}"))).expect("candidate");
+    request.expected_head =
+        molten_core::world_commit::WorldCommitRef::new(reference(&format!("active:{branch}"))).expect("head");
+    request.candidate_head =
+        molten_core::world_commit::WorldCommitRef::new(reference(&format!("candidate:{branch}"))).expect("candidate");
     request
 }
 
@@ -91,7 +93,8 @@ fn promotion_identity_rejects_incompatible_parameters_after_reopen() {
     let mut restarted = LocalWorldPromotionStore::open(&state.storage).expect("restarted store");
     let before = restarted.head_store_mut().read_head(&request.branch_id).expect("head").expect("active head");
     let mut incompatible = request.clone();
-    incompatible.candidate_head = WorldCommitRef::new(reference("other-candidate")).expect("other candidate");
+    incompatible.candidate_head =
+        molten_core::world_commit::WorldCommitRef::new(reference("other-candidate")).expect("other candidate");
     let denied = promote_world(&incompatible, WorldPromotionPorts {
         current: &mut Current { is_admitted: true },
         transaction: &mut restarted,

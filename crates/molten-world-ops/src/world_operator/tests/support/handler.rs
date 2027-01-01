@@ -1,10 +1,6 @@
 use molten_core::world_operator::*;
-use molten_node_host::error::Result;
 
 use super::super::super::*;
-use super::request::STALE_GENERATION;
-use super::request::operation_kinds;
-use super::request::reference;
 
 pub(crate) const EXPECTED_PUBLISHED_RECORDS: usize = 4;
 
@@ -43,7 +39,7 @@ impl FixtureHandler {
             kind: operation.kind,
             owner: self.owner,
             role,
-            component_ref: reference(&format!(
+            component_ref: super::request::reference(&format!(
                 "component:{}:{}:{}",
                 operation.kind.as_str(),
                 role.as_str(),
@@ -66,7 +62,11 @@ impl WorldOperationHandler for FixtureHandler {
         self.owner
     }
 
-    fn preview(&mut self, _plan: &WorldWorkflowPlan, operation: &WorldOperationPlanNode) -> Result<WorldReceiptLink> {
+    fn preview(
+        &mut self,
+        _plan: &WorldWorkflowPlan,
+        operation: &WorldOperationPlanNode,
+    ) -> molten_node_host::error::Result<WorldReceiptLink> {
         self.preview_calls += 1;
         Ok(self.link(operation, WorldReceiptRole::ComponentPlan, WorldComponentCompletionState::Planned))
     }
@@ -76,7 +76,7 @@ impl WorldOperationHandler for FixtureHandler {
         _plan: &WorldWorkflowPlan,
         operation: &WorldOperationPlanNode,
         admission: Option<&WorldOperationApplyAdmission>,
-    ) -> Result<WorldReceiptLink> {
+    ) -> molten_node_host::error::Result<WorldReceiptLink> {
         if operation.kind.is_mutating() {
             assert!(admission.is_some(), "mutating fixture operation requires admission");
         } else {
@@ -102,14 +102,14 @@ impl WorldOperationCurrentFactsPort for FixtureFacts {
         &mut self,
         plan: &WorldWorkflowPlan,
         operation: &WorldOperationPlanNode,
-    ) -> Result<WorldOperationCurrentFacts> {
+    ) -> molten_node_host::error::Result<WorldOperationCurrentFacts> {
         self.observations += 1;
         Ok(WorldOperationCurrentFacts {
             plan_ref: plan.plan_ref.clone(),
             operation_id: operation.operation_id.clone(),
             observed_head: plan.expected_head.clone(),
             observed_generation: if self.stale {
-                STALE_GENERATION
+                super::request::STALE_GENERATION
             } else {
                 plan.expected_generation
             },
@@ -127,7 +127,7 @@ pub(crate) struct RecordingPort {
 }
 
 impl WorldWorkflowRecordPort for RecordingPort {
-    fn publish(&mut self, record: &CanonicalWorldOperatorRecord) -> Result<String> {
+    fn publish(&mut self, record: &CanonicalWorldOperatorRecord) -> molten_node_host::error::Result<String> {
         self.refs.push(record.record_ref.clone());
         Ok(record.record_ref.clone())
     }
@@ -136,7 +136,7 @@ impl WorldWorkflowRecordPort for RecordingPort {
 pub(crate) fn fixture_handlers(
     special: Option<(WorldOperationKind, WorldComponentCompletionState)>,
 ) -> Vec<FixtureHandler> {
-    operation_kinds()
+    super::request::operation_kinds()
         .into_iter()
         .map(|kind| {
             let mut handler = FixtureHandler::new(kind);

@@ -175,55 +175,15 @@ impl super::RedbRaftStore {
             let mut log_table = write
                 .open_table(super::LOG_TABLE)
                 .map_err(|error| crate::member::RuntimeError::Storage(format!("open log table: {error}")))?;
-            let to_remove: Vec<u64> = if retain_suffix {
-                log_table
-                    .range(..=snapshot.last_included_index)
-                    .map_err(|error| crate::member::RuntimeError::Storage(format!("range compact log: {error}")))?
-                    .filter_map(|row| row.ok().map(|(k, _)| k.value()))
-                    .collect()
-            } else {
-                log_table
-                    .iter()
-                    .map_err(|error| crate::member::RuntimeError::Storage(format!("iter clear log: {error}")))?
-                    .filter_map(|row| row.ok().map(|(k, _)| k.value()))
-                    .collect()
-            };
-            for idx in to_remove {
-                let _ = log_table
-                    .remove(idx)
-                    .map_err(|error| crate::member::RuntimeError::Storage(format!("compact log {idx}: {error}")))?;
-            }
-
-            // Retain only command payloads still referenced by remaining log entries.
-            let mut referenced = std::collections::BTreeSet::new();
-            for row in log_table
-                .iter()
-                .map_err(|error| crate::member::RuntimeError::Storage(format!("scan kept entries: {error}")))?
-            {
-                if let Ok((_, value)) = row
-                    && let Ok(stored) = serde_json::from_slice::<super::model::StoredEntry>(value.value())
-                {
-                    referenced.insert(stored.command_ref);
-                }
-            }
             let mut payload_table = write
                 .open_table(super::PAYLOAD_TABLE)
                 .map_err(|error| crate::member::RuntimeError::Storage(format!("open payload table: {error}")))?;
-            let stale_payloads: Vec<String> = payload_table
-                .iter()
-                .map_err(|error| crate::member::RuntimeError::Storage(format!("scan payloads: {error}")))?
-                .filter_map(|row| {
-                    row.ok().and_then(|(k, _)| {
-                        let key = k.value();
-                        (!referenced.contains(key)).then(|| key.to_owned())
-                    })
-                })
-                .collect();
-            for key in stale_payloads {
-                let _ = payload_table
-                    .remove(key.as_str())
-                    .map_err(|error| crate::member::RuntimeError::Storage(format!("prune payload: {error}")))?;
-            }
+            super::batch::compact_log_and_prune_payloads(
+                &mut log_table,
+                &mut payload_table,
+                snapshot.last_included_index,
+                retain_suffix,
+            )?;
         }
         write
             .commit()

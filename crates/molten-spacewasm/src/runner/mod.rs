@@ -73,6 +73,41 @@ fn validate_start_binding(bytes: &[u8], start: &Start) -> Result<String, super::
     Ok(binding_ref)
 }
 
+fn compile_streamed_module(
+    bytes: &[u8],
+    memory_pages: u32,
+    ir_bytes: u64,
+    store: &mut ::spacewasm::Store,
+) -> Result<::spacewasm::Vec<::spacewasm::Box<::spacewasm::TextPage>>, super::continuation::Failure> {
+    let mut builder = ::spacewasm::CodeBuilder::<128>::new();
+    let memory_bytes = u64::from(memory_pages)
+        .checked_mul(65536)
+        .ok_or_else(|| super::continuation::Failure::Allocation("guest-memory-limit-overflow".into()))?;
+    let allocator = ::spacewasm::Rc::new(super::allocation::GuestAllocator::new(memory_bytes))
+        .map_err(|e| super::continuation::Failure::Allocation(format!("{e:?}")))?
+        .into_wasm_memory_allocator();
+    let mut stream = super::stream::BorrowedStream::new(bytes, 1024)
+        .map_err(|e| super::continuation::Failure::Allocation(format!("{e:?}")))?;
+    let module = ::spacewasm::Module::new::<128, 128, 1024>(
+        "molten-pilot",
+        &mut stream,
+        store,
+        &mut builder,
+        allocator,
+        ::spacewasm::CompilerOptions {
+            allow_memory_grow: false,
+        },
+    )
+    .map_err(super::vm::decode_failure)?;
+    let (code, _) = builder.finish().map_err(|e| super::continuation::Failure::Allocation(format!("{e:?}")))?;
+    if (code.len() as u64).saturating_mul(512) > ir_bytes {
+        return Err(super::continuation::Failure::Denied("IR bound".into()));
+    }
+    store.push_module(module);
+    drop(stream);
+    Ok(code)
+}
+
 impl Engine {
     // r[impl molten.spacewasm_core.execution]
     pub fn start(bytes: &[u8], start: Start) -> Result<Self, super::continuation::Failure> {
@@ -98,45 +133,16 @@ impl Engine {
             .map_err(super::continuation::Failure::Allocation)?;
         let mut store = ::spacewasm::Store::new(1, [host])
             .map_err(|e| super::continuation::Failure::Allocation(format!("{e:?}")))?;
-        let mut builder = ::spacewasm::CodeBuilder::<128>::new();
-        let memory_bytes = u64::from(limits.memory_pages)
-            .checked_mul(65536)
-            .ok_or_else(|| super::continuation::Failure::Allocation("guest-memory-limit-overflow".into()))?;
-        let allocator = ::spacewasm::Rc::new(super::allocation::GuestAllocator::new(memory_bytes))
-            .map_err(|e| super::continuation::Failure::Allocation(format!("{e:?}")))?
-            .into_wasm_memory_allocator();
-        let mut stream = super::stream::BorrowedStream::new(bytes, 1024)
-            .map_err(|e| super::continuation::Failure::Allocation(format!("{e:?}")))?;
-        let module = ::spacewasm::Module::new::<128, 128, 1024>(
-            "molten-pilot",
-            &mut stream,
-            &mut store,
-            &mut builder,
-            allocator,
-            ::spacewasm::CompilerOptions {
-                allow_memory_grow: false,
-            },
-        )
-        .map_err(super::vm::decode_failure)?;
-        let (code, _) = builder.finish().map_err(|e| super::continuation::Failure::Allocation(format!("{e:?}")))?;
-        if (code.len() as u64).saturating_mul(512) > limits.ir_bytes {
-            return Err(super::continuation::Failure::Denied("IR bound".into()));
-        }
-        store.push_module(module);
+        let code = compile_streamed_module(bytes, limits.memory_pages, limits.ir_bytes, &mut store)?;
         let stack_bytes = usize::try_from(limits.stack_bytes)
             .map_err(|_| super::continuation::Failure::Allocation("stack-limit-overflow".into()))?;
         let mut state = store
             .allocate(stack_bytes / 4)
             .map_err(|e| super::continuation::Failure::Allocation(format!("{e:?}")))?;
-        super::vm::invoke(
-            &mut state,
-            "molten_alloc",
-            &[::spacewasm::Value::I32(start.input.len() as i32)],
-            stack_bytes,
-        )
-        .map_err(super::continuation::Failure::Denied)?;
+        let input_len = i32::try_from(start.input.len()).map_err(|_| super::continuation::Failure::Memory)?;
+        super::vm::invoke(&mut state, "molten_alloc", &[::spacewasm::Value::I32(input_len)], stack_bytes)
+            .map_err(super::continuation::Failure::Denied)?;
         let machine = Some(super::vm::Machine::capture(state));
-        drop(stream);
         let mut engine = Self {
             machine,
             store,

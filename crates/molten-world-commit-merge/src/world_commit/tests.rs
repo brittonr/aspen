@@ -1,16 +1,3 @@
-use molten_core::world_commit::CaptureRequest;
-use molten_core::world_commit::ObservationStability;
-use molten_core::world_commit::RevisionFence;
-use molten_core::world_commit::RootKind;
-use molten_core::world_commit::RootObservation;
-use molten_core::world_commit::SnapshotProfile;
-use molten_core::world_commit::SnapshotProfileKind;
-use molten_core::world_commit::SnapshotProfileRef;
-use molten_core::world_commit::WorldCommitBounds;
-use molten_core::world_commit::WorldCommitVersion;
-use molten_core::world_commit::WorldRootRef;
-use molten_core::world_commit::plan_capture;
-
 use super::*;
 
 const INITIAL_REVISION: u64 = 1;
@@ -27,26 +14,32 @@ fn fixture_ref(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-fn profile() -> SnapshotProfile {
-    SnapshotProfile {
-        kind: SnapshotProfileKind::Logical,
-        profile_ref: SnapshotProfileRef::new(fixture_ref("world-profile")).expect("profile ref"),
+fn profile() -> molten_core::world_commit::SnapshotProfile {
+    molten_core::world_commit::SnapshotProfile {
+        kind: molten_core::world_commit::SnapshotProfileKind::Logical,
+        profile_ref: molten_core::world_commit::SnapshotProfileRef::new(fixture_ref("world-profile"))
+            .expect("profile ref"),
         cohort_ref: None,
     }
 }
 
-fn observation(kind: RootKind) -> RootObservation {
+fn observation(kind: molten_core::world_commit::RootKind) -> molten_core::world_commit::RootObservation {
     let value = molten_preserves_shell::record("world-root-fixture-v1", vec![
         molten_preserves_shell::string(kind.as_str()),
         molten_preserves_shell::string(format!("{}-payload", kind.as_str())),
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value).expect("root bytes");
-    RootObservation {
-        root: WorldRootRef::parse(kind, molten_preserves_shell::content_ref_from_bytes(&bytes)).expect("typed root"),
+    molten_core::world_commit::RootObservation {
+        root: molten_core::world_commit::WorldRootRef::parse(
+            kind,
+            molten_preserves_shell::content_ref_from_bytes(&bytes),
+        )
+        .expect("typed root"),
         source_kind: kind,
         schema_validated: true,
-        stability: ObservationStability::Mutable(
-            RevisionFence::new(kind, format!("{}-source", kind.as_str()), INITIAL_REVISION).expect("revision fence"),
+        stability: molten_core::world_commit::ObservationStability::Mutable(
+            molten_core::world_commit::RevisionFence::new(kind, format!("{}-source", kind.as_str()), INITIAL_REVISION)
+                .expect("revision fence"),
         ),
         durable: false,
         inventory_complete: true,
@@ -55,19 +48,19 @@ fn observation(kind: RootKind) -> RootObservation {
 
 fn canonical_fixture() -> CanonicalWorldCommit {
     let profile = profile();
-    let request = CaptureRequest {
-        version: WorldCommitVersion::V1,
+    let request = molten_core::world_commit::CaptureRequest {
+        version: molten_core::world_commit::WorldCommitVersion::V1,
         profile: profile.clone(),
         parents: Vec::new(),
         observations: profile.kind.required_roots().iter().map(|kind| observation(*kind)).collect(),
         bounds: explicit_bounds(),
     };
-    let plan = plan_capture(&request).expect("capture plan");
+    let plan = molten_core::world_commit::plan_capture(&request).expect("capture plan");
     canonical_world_commit(&plan.core, &request.bounds).expect("canonical commit")
 }
 
-fn explicit_bounds() -> WorldCommitBounds {
-    WorldCommitBounds {
+fn explicit_bounds() -> molten_core::world_commit::WorldCommitBounds {
+    molten_core::world_commit::WorldCommitBounds {
         max_parents: molten_core::world_commit::MAX_WORLD_COMMIT_PARENTS,
         max_roots: molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS,
         max_revision_fences: molten_core::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
@@ -152,9 +145,12 @@ fn canonical_codec_roundtrips_fixture_and_binds_every_behavior_input() {
     assert_eq!(parsed, first);
 
     let mut changed = first.core.clone();
-    let replacement =
-        WorldRootRef::parse(RootKind::Artifact, fixture_ref("changed-artifact-root")).expect("changed artifact root");
-    changed.roots.retain(|root| root.kind() != RootKind::Artifact);
+    let replacement = molten_core::world_commit::WorldRootRef::parse(
+        molten_core::world_commit::RootKind::Artifact,
+        fixture_ref("changed-artifact-root"),
+    )
+    .expect("changed artifact root");
+    changed.roots.retain(|root| root.kind() != molten_core::world_commit::RootKind::Artifact);
     changed.roots.push(replacement);
     let changed = canonical_world_commit(&changed, &explicit_bounds()).expect("changed commit");
     assert_ne!(changed.commit_ref, first.commit_ref);
@@ -225,12 +221,12 @@ fn closure_report_receipt_identity_uses_typed_issue_codes_not_debug_output() {
     let report = molten_core::world_commit::ClosureReport {
         commit_ref: commit.commit_ref.clone(),
         complete: false,
-        first_missing_root: Some(RootKind::Policy),
+        first_missing_root: Some(molten_core::world_commit::RootKind::Policy),
         issues: vec![
             molten_core::world_commit::ClosureIssue::InvalidCore(molten_core::world_commit::CaptureIssue::ZeroBound(
                 "max-closure-objects",
             )),
-            molten_core::world_commit::ClosureIssue::MissingRootObject(RootKind::Policy),
+            molten_core::world_commit::ClosureIssue::MissingRootObject(molten_core::world_commit::RootKind::Policy),
         ],
     };
     let canonical = canonical_closure_report(&commit.commit_ref, &report).expect("closure report");

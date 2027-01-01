@@ -1,13 +1,4 @@
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
-use molten_artifacts::ArtifactClosure;
-use molten_artifacts::ArtifactDependencyEdge;
 use molten_core::dag_sync::*;
-use molten_job_dag_core::graph::JobDag;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
 
 const JOB_NODE_CONTEXT: &str = "onixresearch.molten.dag-sync.job-node.v1";
 const JOB_ROOT_CONTEXT: &str = "onixresearch.molten.dag-sync.job-root.v1";
@@ -15,20 +6,22 @@ const JOB_SCHEMA_CONTEXT: &str = "onixresearch.molten.dag-sync.job-schema-set.v1
 const ARTIFACT_SCHEMA_CONTEXT: &str = "onixresearch.molten.dag-sync.artifact-schema.v1";
 
 // r[impl molten.dag_sync.domain_boundary]
-pub fn project_job_dag(dag: &JobDag<IOValue>) -> Result<DagGraph> {
+pub fn project_job_dag(
+    dag: &molten_job_dag_core::graph::JobDag<preserves::IOValue>,
+) -> molten_node_host::error::Result<DagGraph> {
     let schema_ref = derived_schema(JOB_SCHEMA_CONTEXT, &dag.schema_refs)?;
     let node_refs = dag
         .nodes
         .iter()
         .map(|node| Ok((node.id.clone(), derived_node(JOB_NODE_CONTEXT, &[dag.job_ref.as_str(), node.id.as_str()])?)))
-        .collect::<Result<BTreeMap<_, _>>>()?;
-    let mut reverse_edges = BTreeMap::<String, Vec<DagEdge>>::new();
+        .collect::<molten_node_host::error::Result<std::collections::BTreeMap<_, _>>>()?;
+    let mut reverse_edges = std::collections::BTreeMap::<String, Vec<DagEdge>>::new();
     for edge in &dag.edges {
         let source = node_refs
             .get(&edge.from_node)
-            .ok_or_else(|| Failure::invalid_harness("job DAG edge source is unknown"))?;
+            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("job DAG edge source is unknown"))?;
         if !node_refs.contains_key(&edge.to_node) {
-            return Err(Failure::invalid_harness("job DAG edge destination is unknown"));
+            return Err(molten_node_host::error::Failure::invalid_harness("job DAG edge destination is unknown"));
         }
         reverse_edges.entry(edge.to_node.clone()).or_default().push(DagEdge {
             kind: DagEdgeKind::Dependency,
@@ -40,8 +33,8 @@ pub fn project_job_dag(dag: &JobDag<IOValue>) -> Result<DagGraph> {
         .iter()
         .map(|node| {
             let bytes = molten_preserves_shell::canonical_bytes(&node.config)?;
-            let encoded_bytes =
-                u64::try_from(bytes.len()).map_err(|_| Failure::invalid_harness("job node bytes exceed u64"))?;
+            let encoded_bytes = u64::try_from(bytes.len())
+                .map_err(|_| molten_node_host::error::Failure::invalid_harness("job node bytes exceed u64"))?;
             let payload_ref = node
                 .stage_artifact_ref
                 .as_ref()
@@ -53,7 +46,7 @@ pub fn project_job_dag(dag: &JobDag<IOValue>) -> Result<DagGraph> {
             Ok(DagNode {
                 node_ref: node_refs
                     .get(&node.id)
-                    .ok_or_else(|| Failure::invalid_harness("job node identity is missing"))?
+                    .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("job node identity is missing"))?
                     .clone(),
                 schema_ref: schema_ref.clone(),
                 payload_ref,
@@ -61,13 +54,14 @@ pub fn project_job_dag(dag: &JobDag<IOValue>) -> Result<DagGraph> {
                 edges,
             })
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<molten_node_host::error::Result<Vec<_>>>()?;
     let roots = dag
         .output_roots
         .iter()
         .map(|output| {
-            let node_ref =
-                node_refs.get(output).ok_or_else(|| Failure::invalid_harness("job output root is unknown"))?;
+            let node_ref = node_refs
+                .get(output)
+                .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("job output root is unknown"))?;
             Ok(DagRoot {
                 root_ref: derived_root(JOB_ROOT_CONTEXT, &[dag.job_ref.as_str(), output.as_str()])?,
                 domain: "molten-job-dag".to_string(),
@@ -75,18 +69,23 @@ pub fn project_job_dag(dag: &JobDag<IOValue>) -> Result<DagGraph> {
                 schema_ref: schema_ref.clone(),
             })
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<molten_node_host::error::Result<Vec<_>>>()?;
     Ok(DagGraph { roots, nodes })
 }
 
 // r[impl molten.dag_sync.domain_boundary]
-pub fn project_artifact_closure(closure: &ArtifactClosure, edges: &[ArtifactDependencyEdge]) -> Result<DagGraph> {
+pub fn project_artifact_closure(
+    closure: &molten_artifacts::ArtifactClosure,
+    edges: &[molten_artifacts::ArtifactDependencyEdge],
+) -> molten_node_host::error::Result<DagGraph> {
     if !closure.missing_refs.is_empty() {
-        return Err(Failure::invalid_harness("incomplete artifact closure cannot become a completed DAG projection"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "incomplete artifact closure cannot become a completed DAG projection",
+        ));
     }
-    let members = closure.closure_refs.iter().cloned().collect::<BTreeSet<_>>();
+    let members = closure.closure_refs.iter().cloned().collect::<std::collections::BTreeSet<_>>();
     let schema_ref = derived_schema(ARTIFACT_SCHEMA_CONTEXT, &["artifact-dependency-v1".to_string()])?;
-    let mut by_source = BTreeMap::<String, Vec<DagEdge>>::new();
+    let mut by_source = std::collections::BTreeMap::<String, Vec<DagEdge>>::new();
     for edge in edges {
         if !members.contains(&edge.source_ref) || !members.contains(&edge.target_ref) {
             continue;
@@ -105,18 +104,21 @@ pub fn project_artifact_closure(closure: &ArtifactClosure, edges: &[ArtifactDepe
                 node_ref: DagNodeRef::new(reference.clone()).map_err(dag_reference_error)?,
                 schema_ref: schema_ref.clone(),
                 payload_ref: Some(DagContentRef::new(reference.clone()).map_err(dag_reference_error)?),
-                encoded_bytes: u64::try_from(reference.len())
-                    .map_err(|_| Failure::invalid_harness("artifact reference length exceeds u64"))?,
+                encoded_bytes: u64::try_from(reference.len()).map_err(|_| {
+                    molten_node_host::error::Failure::invalid_harness("artifact reference length exceeds u64")
+                })?,
                 edges: node_edges,
             })
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<molten_node_host::error::Result<Vec<_>>>()?;
     let roots = closure
         .roots
         .iter()
         .map(|reference| {
             if !members.contains(reference) {
-                return Err(Failure::invalid_harness("artifact closure root is not a closure member"));
+                return Err(molten_node_host::error::Failure::invalid_harness(
+                    "artifact closure root is not a closure member",
+                ));
             }
             Ok(DagRoot {
                 root_ref: DagRootRef::new(reference.clone()).map_err(dag_reference_error)?,
@@ -125,34 +127,34 @@ pub fn project_artifact_closure(closure: &ArtifactClosure, edges: &[ArtifactDepe
                 schema_ref: schema_ref.clone(),
             })
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<molten_node_host::error::Result<Vec<_>>>()?;
     Ok(DagGraph { roots, nodes })
 }
 
-fn derived_node(context: &'static str, fields: &[&str]) -> Result<DagNodeRef> {
+fn derived_node(context: &'static str, fields: &[&str]) -> molten_node_host::error::Result<DagNodeRef> {
     DagNodeRef::new(derived(context, fields)?).map_err(dag_reference_error)
 }
 
-fn derived_root(context: &'static str, fields: &[&str]) -> Result<DagRootRef> {
+fn derived_root(context: &'static str, fields: &[&str]) -> molten_node_host::error::Result<DagRootRef> {
     DagRootRef::new(derived(context, fields)?).map_err(dag_reference_error)
 }
 
-fn derived_schema(context: &'static str, fields: &[String]) -> Result<DagSchemaRef> {
+fn derived_schema(context: &'static str, fields: &[String]) -> molten_node_host::error::Result<DagSchemaRef> {
     let values = fields.iter().map(String::as_str).collect::<Vec<_>>();
     DagSchemaRef::new(derived(context, &values)?).map_err(dag_reference_error)
 }
 
-fn derived(context: &'static str, fields: &[&str]) -> Result<String> {
+fn derived(context: &'static str, fields: &[&str]) -> molten_node_host::error::Result<String> {
     let mut hasher = blake3::Hasher::new_derive_key(context);
     for field in fields {
-        let length =
-            u64::try_from(field.len()).map_err(|_| Failure::invalid_harness("DAG domain field length exceeds u64"))?;
+        let length = u64::try_from(field.len())
+            .map_err(|_| molten_node_host::error::Failure::invalid_harness("DAG domain field length exceeds u64"))?;
         hasher.update(&length.to_be_bytes());
         hasher.update(field.as_bytes());
     }
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn dag_reference_error(error: DagReferenceError) -> Failure {
-    Failure::invalid_harness(format!("DAG domain projection reference is invalid: {error:?}"))
+fn dag_reference_error(error: DagReferenceError) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!("DAG domain projection reference is invalid: {error:?}"))
 }

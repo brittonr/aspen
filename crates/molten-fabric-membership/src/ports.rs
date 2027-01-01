@@ -1,12 +1,9 @@
 //! Application-owned capability contracts for membership orchestration.
 
 #![allow(
-    tigerstyle::non_trait_imports,
     tigerstyle::path_segment_repetition,
     reason = "membership port contracts use explicit domain-owned request and result types"
 )]
-
-use molten_transport_fabric::fabric::FabricPortResult;
 
 use super::*;
 
@@ -26,7 +23,7 @@ pub struct MembershipProviderSnapshot {
 
 pub trait MembershipPlacementProvider {
     fn provider_kind(&self) -> MembershipProviderKind;
-    fn snapshot(&mut self) -> FabricPortResult<MembershipProviderSnapshot>;
+    fn snapshot(&mut self) -> molten_transport_fabric::fabric::FabricPortResult<MembershipProviderSnapshot>;
 }
 
 /// Canonical current assignment observed from the assignment persistence owner.
@@ -91,7 +88,7 @@ pub trait QuarantineAuthorityPort {
     fn authorize_quarantine(
         &mut self,
         request: &QuarantineAuthorizationRequest,
-    ) -> FabricPortResult<QuarantineAuthorization>;
+    ) -> molten_transport_fabric::fabric::FabricPortResult<QuarantineAuthorization>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,31 +107,40 @@ impl<T: AssignmentLog + PendingIntentRecovery + QuarantineRecovery + ?Sized> Ass
 pub trait AssignmentLog {
     /// Insert pure Proposed state without replacing an ID. A role successor must bind its exact
     /// released predecessor and advance the durable role-slot epoch and fencing token.
-    fn initialize(&mut self, proposal: &AssignmentProposal) -> FabricPortResult<CurrentAssignment>;
+    fn initialize(
+        &mut self,
+        proposal: &AssignmentProposal,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<CurrentAssignment>;
 
     /// Read committed current role ownership. An unresolved intent or superseded ID fails closed,
     /// never returning an old apparently-current assignment. Pending role effects must not replay.
-    fn current(&self, assignment_id: &str) -> FabricPortResult<Option<CurrentAssignment>>;
+    fn current(
+        &self,
+        assignment_id: &str,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<CurrentAssignment>>;
 
     fn record_intent(
         &mut self,
         current: &RoleAssignment,
         transition: &AssignmentTransition,
-    ) -> FabricPortResult<String>;
+    ) -> molten_transport_fabric::fabric::FabricPortResult<String>;
 
     fn commit(
         &mut self,
         transition: &AssignmentTransition,
         intent_ref: &str,
         role_effect_ref: Option<&str>,
-    ) -> FabricPortResult<String>;
+    ) -> molten_transport_fabric::fabric::FabricPortResult<String>;
 }
 
 /// Recovery of an intent recorded but not committed, without replaying its role effect.
 pub trait PendingIntentRecovery {
     /// Read the unresolved intent for an assignment, if any. Never replays its role effect.
     // r[impl molten.fabric_membership.recoverable_pending_and_quarantined_slots]
-    fn inspect_pending(&self, assignment_id: &str) -> FabricPortResult<Option<PendingAssignmentIntent>>;
+    fn inspect_pending(
+        &self,
+        assignment_id: &str,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<PendingAssignmentIntent>>;
 
     /// Clear the exact pending intent and keep the last committed assignment. An effectless
     /// transition (`reserve`, `assign`, `acknowledge`, per the persisted intent) aborts directly.
@@ -147,7 +153,7 @@ pub trait PendingIntentRecovery {
         assignment_id: &str,
         intent_ref: &str,
         lifecycle: &mut dyn ExtensionRoleLifecyclePort,
-    ) -> FabricPortResult<CurrentAssignment>;
+    ) -> molten_transport_fabric::fabric::FabricPortResult<CurrentAssignment>;
 
     /// Resolve the exact pending intent whose role effect may have happened, preserving
     /// uncertainty unless the lifecycle port observes the exact intent's effect as executed.
@@ -157,14 +163,17 @@ pub trait PendingIntentRecovery {
         assignment_id: &str,
         intent_ref: &str,
         reconciliation: PendingIntentReconciliation<'_>,
-    ) -> FabricPortResult<ReconciledAssignment>;
+    ) -> molten_transport_fabric::fabric::FabricPortResult<ReconciledAssignment>;
 }
 
 /// Reconciliation and fenced succession of quarantined role slots.
 pub trait QuarantineRecovery {
     /// Read the reconciliation record this owner persisted when the assignment was quarantined.
     // r[impl molten.fabric_membership.recoverable_pending_and_quarantined_slots]
-    fn quarantine_reconciliation(&self, assignment_id: &str) -> FabricPortResult<Option<QuarantineReconciliation>>;
+    fn quarantine_reconciliation(
+        &self,
+        assignment_id: &str,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<QuarantineReconciliation>>;
 
     /// Migrate a `Quarantined` record written before reconciliation records existed: with no
     /// pending intent and no record, ask `authority` to authorize the exact quarantined
@@ -174,7 +183,7 @@ pub trait QuarantineRecovery {
         &mut self,
         assignment_id: &str,
         authority: &mut dyn QuarantineAuthorityPort,
-    ) -> FabricPortResult<QuarantineReconciliation>;
+    ) -> molten_transport_fabric::fabric::FabricPortResult<QuarantineReconciliation>;
 
     /// Insert a fenced successor over a `Quarantined` role-slot owner. Before the role slot
     /// changes owner, the clearance is checked against the persisted reconciliation record for
@@ -186,13 +195,16 @@ pub trait QuarantineRecovery {
         proposal: &AssignmentProposal,
         clearance: &QuarantineClearance,
         fencing: &mut dyn FencingAuthorityPort,
-    ) -> FabricPortResult<CurrentAssignment>;
+    ) -> molten_transport_fabric::fabric::FabricPortResult<CurrentAssignment>;
 }
 
 /// Independent observation of the fence a fencing authority currently enforces.
 pub trait FencingAuthorityPort {
     /// Observe the fence enforced for `successor`'s role slot and fencing profile.
-    fn observe_fence(&mut self, successor: &RoleAssignment) -> FabricPortResult<FenceObservation>;
+    fn observe_fence(
+        &mut self,
+        successor: &RoleAssignment,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<FenceObservation>;
 }
 
 /// The role lifecycle port's evidence about one exact recorded intent.

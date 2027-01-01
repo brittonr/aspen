@@ -45,6 +45,9 @@ pub struct ReceivedRequest {
 }
 
 /// Running handle to a bounded concurrent acceptor task set on [`IrohPeerMesh`].
+///
+/// Lock order: `received_requests` and `received_heartbeats` are independent leaf mutexes and are
+/// never acquired together.
 pub struct AcceptorHandle {
     counters: std::sync::Arc<Counters>,
     received_requests: std::sync::Arc<tokio::sync::Mutex<Vec<ReceivedRequest>>>,
@@ -91,6 +94,8 @@ impl AcceptorHandle {
     }
 }
 
+/// Lock order: `peer_gates`, `received_requests`, and `received_heartbeats` are independent leaf
+/// mutexes and are never acquired simultaneously.
 #[derive(Clone)]
 pub(super) struct PumpContext {
     pub(super) policy: AdmissionPolicy,

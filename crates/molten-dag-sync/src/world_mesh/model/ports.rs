@@ -1,7 +1,3 @@
-use super::LinearizableHeadAnchor;
-use super::ReplicatedWorldArtifact;
-use super::WorldMeshError;
-
 /// Outcome returned by [`DedupeLedgerPort`] when admitting a replicated artifact delivery.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[octet::sealed_enum]
@@ -20,7 +16,7 @@ pub trait LinearizableHeadPort {
         &mut self,
         world_id: &str,
         branch_id: &str,
-    ) -> Result<LinearizableHeadAnchor, WorldMeshError>;
+    ) -> Result<super::LinearizableHeadAnchor, super::WorldMeshError>;
 }
 
 /// Explicit effect port for independently verifying Derive-the-World evidence proofs.
@@ -31,9 +27,9 @@ pub trait EvidenceProofPort {
     /// Fails closed if the proof is malformed, unsigned, revoked, or bound to a different head.
     fn verify_evidence_proof(
         &mut self,
-        anchor: &LinearizableHeadAnchor,
-        proof: &ReplicatedWorldArtifact,
-    ) -> Result<(), WorldMeshError>;
+        anchor: &super::LinearizableHeadAnchor,
+        proof: &super::ReplicatedWorldArtifact,
+    ) -> Result<(), super::WorldMeshError>;
 }
 
 /// Explicit effect port for deduplicating replicated world-mesh deliveries.
@@ -45,7 +41,7 @@ pub trait DedupeLedgerPort {
     /// with conflicting payload or evidence.
     fn record_artifact_delivery(
         &mut self,
-        anchor: &LinearizableHeadAnchor,
-        artifact: &ReplicatedWorldArtifact,
-    ) -> Result<DedupeDeliveryOutcome, WorldMeshError>;
+        anchor: &super::LinearizableHeadAnchor,
+        artifact: &super::ReplicatedWorldArtifact,
+    ) -> Result<DedupeDeliveryOutcome, super::WorldMeshError>;
 }

@@ -147,6 +147,7 @@ async fn live_priority_revocation_lane_halts_iroh_mesh_retracts_continuity_under
     let mut harness = setup_revocation_harness(cap_id).await.expect("setup revocation harness");
     let clock = support::LiveTestClock {
         origin: std::time::Instant::now(),
+        now: std::time::Instant::now,
     };
     let ingress = harness.server.spawn_bounded_ingress(molten_fabric_transport::mesh_shell::FaultMode::Normal);
     let target = harness.server.explicit_target();

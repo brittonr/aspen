@@ -1,7 +1,4 @@
 use molten_core::world_replay::*;
-use molten_node_host::error::Result;
-
-use super::CanonicalWorldReplayRecord;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldReplayMemberPayload {
@@ -84,7 +81,10 @@ pub struct WorldReplayExchangeObservation {
 }
 
 pub trait WorldReplayMaterializationPort {
-    fn materialize(&mut self, member: &WorldReplayCapsuleMember) -> Result<WorldReplayMaterializationObservation>;
+    fn materialize(
+        &mut self,
+        member: &WorldReplayCapsuleMember,
+    ) -> molten_node_host::error::Result<WorldReplayMaterializationObservation>;
 }
 
 pub trait WorldReplayRestorePort {
@@ -92,13 +92,13 @@ pub trait WorldReplayRestorePort {
         &mut self,
         profile: &WorldReplayProfile,
         initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
-    ) -> Result<WorldReplayRestoreObservation>;
+    ) -> molten_node_host::error::Result<WorldReplayRestoreObservation>;
 
     fn restore_opaque_exact(
         &mut self,
         profile: &WorldReplayProfile,
         initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
-    ) -> Result<WorldReplayRestoreObservation>;
+    ) -> molten_node_host::error::Result<WorldReplayRestoreObservation>;
 }
 
 pub trait WorldReplayAdmissionPort {
@@ -106,7 +106,7 @@ pub trait WorldReplayAdmissionPort {
         &mut self,
         trace: &WorldTransitionTrace,
         capsule: &WorldReplayCapsule,
-    ) -> Result<WorldReplayAdmissionObservation>;
+    ) -> molten_node_host::error::Result<WorldReplayAdmissionObservation>;
 }
 
 pub trait WorldReplayTransitionPort {
@@ -116,7 +116,7 @@ pub trait WorldReplayTransitionPort {
         &mut self,
         step: &WorldTransitionStep,
         observations: &mut super::SealedReplayObservations,
-    ) -> Result<WorldReplayExecutionObservation>;
+    ) -> molten_node_host::error::Result<WorldReplayExecutionObservation>;
 }
 
 pub trait WorldReplayCapturePort {
@@ -124,7 +124,7 @@ pub trait WorldReplayCapturePort {
         &mut self,
         step: &WorldTransitionStep,
         execution: &WorldReplayExecutionObservation,
-    ) -> Result<WorldReplayCaptureObservation>;
+    ) -> molten_node_host::error::Result<WorldReplayCaptureObservation>;
 }
 
 pub trait WorldReplayImportValidationPort {
@@ -132,7 +132,7 @@ pub trait WorldReplayImportValidationPort {
         &mut self,
         member: &WorldReplayCapsuleMember,
         payload: &WorldReplayMemberPayload,
-    ) -> Result<WorldReplayImportVerification>;
+    ) -> molten_node_host::error::Result<WorldReplayImportVerification>;
 }
 
 pub trait WorldReplayImportPublicationPort {
@@ -141,9 +141,13 @@ pub trait WorldReplayImportPublicationPort {
         member: &WorldReplayCapsuleMember,
         payload: &WorldReplayMemberPayload,
         verification: &WorldReplayImportVerification,
-    ) -> Result<String>;
+    ) -> molten_node_host::error::Result<String>;
 
-    fn publish_available(&mut self, capsule_ref: &str, staged_refs: &[String]) -> Result<String>;
+    fn publish_available(
+        &mut self,
+        capsule_ref: &str,
+        staged_refs: &[String],
+    ) -> molten_node_host::error::Result<String>;
 }
 
 pub trait WorldReplayExchangePort {
@@ -151,15 +155,15 @@ pub trait WorldReplayExchangePort {
         &mut self,
         member: &WorldReplayCapsuleMember,
         payload: &WorldReplayMemberPayload,
-    ) -> Result<WorldReplayExchangeObservation>;
+    ) -> molten_node_host::error::Result<WorldReplayExchangeObservation>;
 
     fn import_member(
         &mut self,
         member: &WorldReplayCapsuleMember,
         locator_hint: &str,
-    ) -> Result<WorldReplayMemberPayload>;
+    ) -> molten_node_host::error::Result<WorldReplayMemberPayload>;
 }
 
 pub trait WorldReplayReceiptPort {
-    fn publish(&mut self, record: &CanonicalWorldReplayRecord) -> Result<String>;
+    fn publish(&mut self, record: &super::CanonicalWorldReplayRecord) -> molten_node_host::error::Result<String>;
 }

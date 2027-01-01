@@ -18,18 +18,23 @@ impl ScriptedStore {
 }
 
 impl WorldHeadStatePort for ScriptedStore {
-    fn read_head(&self, _branch_id: &WorldBranchId) -> std::result::Result<Option<WorldHeadState>, WorldHeadPortError> {
+    fn read_head(
+        &self,
+        _branch_id: &molten_core::world_head::WorldBranchId,
+    ) -> std::result::Result<Option<molten_core::world_head::WorldHeadState>, WorldHeadPortError> {
         Ok(None)
     }
 
     fn apply_transition<F>(
         &mut self,
-        _plan: &WorldHeadTransitionPlan,
+        _plan: &molten_core::world_head::WorldHeadTransitionPlan,
         receipt: &CanonicalWorldHeadTransitionReceipt,
         recheck: F,
     ) -> std::result::Result<WorldHeadMutationOutcome, WorldHeadPortError>
     where
-        F: FnOnce(Option<&WorldHeadState>) -> std::result::Result<WorldHeadFreshAdmission, WorldHeadPortError>,
+        F: FnOnce(
+            Option<&molten_core::world_head::WorldHeadState>,
+        ) -> std::result::Result<WorldHeadFreshAdmission, WorldHeadPortError>,
     {
         let fresh = recheck(None)?;
         assert!(fresh.authentication_passed);
@@ -42,7 +47,7 @@ impl WorldHeadStatePort for ScriptedStore {
 impl WorldHeadReconciliationPort for ScriptedStore {
     fn record_uncertain_transition(
         &mut self,
-        _plan: &WorldHeadTransitionPlan,
+        _plan: &molten_core::world_head::WorldHeadTransitionPlan,
         receipt: &CanonicalWorldHeadTransitionReceipt,
     ) -> std::result::Result<(), WorldHeadPortError> {
         self.reconciliation_receipt = Some(receipt.clone());
@@ -98,9 +103,10 @@ fn checked_schema_artifacts_match_world_head_boundary_specs() {
 fn invalid_bounds_denial_receipt_carries_closed_kebab_case_codes() {
     // r[verify molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
+    let root =
+        molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
     root.create_layout().expect("node state layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let secrets = root.secrets().expect("secrets namespace");
     let mut signer = signing_adapter(&secrets);
     let mut store = LocalWorldHeadStore::open(&storage).expect("world-head store");

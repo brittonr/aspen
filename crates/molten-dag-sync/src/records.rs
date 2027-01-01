@@ -1,7 +1,4 @@
 use molten_core::dag_sync::*;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
 
 const DAG_RECORD_IDENTITY_CONTEXT: &str = "onixresearch.molten.dag-sync.record.identity.v1";
 const DAG_NODE_RECORD: &str = "molten-dag-node-v1";
@@ -15,7 +12,7 @@ const DAG_RECEIPT_RECORD: &str = "molten-dag-sync-receipt-v1";
 // r[impl molten.dag_sync.model]
 pub type CanonicalDagRecord = molten_preserves_shell::CanonicalPreservesRecord;
 
-pub fn canonical_dag_node(node: &DagNode) -> Result<CanonicalDagRecord> {
+pub fn canonical_dag_node(node: &DagNode) -> molten_node_host::error::Result<CanonicalDagRecord> {
     let mut edges = node.edges.clone();
     edges.sort();
     let value = record(DAG_NODE_RECORD, vec![
@@ -36,9 +33,10 @@ pub fn canonical_dag_node(node: &DagNode) -> Result<CanonicalDagRecord> {
     canonical("node", value)
 }
 
-pub fn canonical_dag_root(root: &DagRoot) -> Result<CanonicalDagRecord> {
-    root.validate_domain()
-        .map_err(|issue| Failure::invalid_harness(format!("invalid DAG root domain: {issue:?}")))?;
+pub fn canonical_dag_root(root: &DagRoot) -> molten_node_host::error::Result<CanonicalDagRecord> {
+    root.validate_domain().map_err(|issue| {
+        molten_node_host::error::Failure::invalid_harness(format!("invalid DAG root domain: {issue:?}"))
+    })?;
     canonical(
         "root",
         record(DAG_ROOT_RECORD, vec![
@@ -50,7 +48,7 @@ pub fn canonical_dag_root(root: &DagRoot) -> Result<CanonicalDagRecord> {
     )
 }
 
-pub fn canonical_dag_request(request: &DagSyncRequest) -> Result<CanonicalDagRecord> {
+pub fn canonical_dag_request(request: &DagSyncRequest) -> molten_node_host::error::Result<CanonicalDagRecord> {
     let mut roots = request.root_refs.clone();
     roots.sort();
     let mut available = request.inventory.available.clone();
@@ -76,7 +74,7 @@ pub fn canonical_dag_request(request: &DagSyncRequest) -> Result<CanonicalDagRec
     )
 }
 
-pub fn canonical_dag_plan(plan: &DagSyncPlan) -> Result<CanonicalDagRecord> {
+pub fn canonical_dag_plan(plan: &DagSyncPlan) -> molten_node_host::error::Result<CanonicalDagRecord> {
     canonical(
         "plan",
         record(DAG_PLAN_RECORD, vec![
@@ -101,7 +99,7 @@ pub fn canonical_dag_plan(plan: &DagSyncPlan) -> Result<CanonicalDagRecord> {
                                 usize_field(request.sequence)?,
                             ]))
                         })
-                        .collect::<Result<Vec<_>>>()?,
+                        .collect::<molten_node_host::error::Result<Vec<_>>>()?,
                 ),
             ),
             field("complete", boolean(plan.complete)),
@@ -110,7 +108,9 @@ pub fn canonical_dag_plan(plan: &DagSyncPlan) -> Result<CanonicalDagRecord> {
     )
 }
 
-pub fn canonical_dag_response(response: &DagResponseObservation) -> Result<CanonicalDagRecord> {
+pub fn canonical_dag_response(
+    response: &DagResponseObservation,
+) -> molten_node_host::error::Result<CanonicalDagRecord> {
     canonical(
         "response",
         record(DAG_RESPONSE_RECORD, vec![
@@ -126,15 +126,15 @@ pub fn canonical_dag_response(response: &DagResponseObservation) -> Result<Canon
     )
 }
 
-pub fn canonical_dag_progress(progress: &DagSyncProgress) -> Result<CanonicalDagRecord> {
+pub fn canonical_dag_progress(progress: &DagSyncProgress) -> molten_node_host::error::Result<CanonicalDagRecord> {
     canonical("progress", progress_value(progress)?)
 }
 
 // r[impl molten.dag_sync.domain_boundary]
-pub fn canonical_dag_receipt(receipt: &DagSyncReceipt) -> Result<CanonicalDagRecord> {
+pub fn canonical_dag_receipt(receipt: &DagSyncReceipt) -> molten_node_host::error::Result<CanonicalDagRecord> {
     let expected_non_claims = DAG_SYNC_NON_CLAIMS.iter().map(ToString::to_string).collect::<Vec<_>>();
     if receipt.non_claims != expected_non_claims {
-        return Err(Failure::invalid_harness("DAG-sync receipt non-claims are incomplete"));
+        return Err(molten_node_host::error::Failure::invalid_harness("DAG-sync receipt non-claims are incomplete"));
     }
     canonical(
         "receipt",
@@ -153,7 +153,7 @@ pub fn canonical_dag_receipt(receipt: &DagSyncReceipt) -> Result<CanonicalDagRec
     )
 }
 
-fn progress_value(progress: &DagSyncProgress) -> Result<IOValue> {
+fn progress_value(progress: &DagSyncProgress) -> molten_node_host::error::Result<preserves::IOValue> {
     let mut verified = progress.verified.clone();
     verified.sort();
     Ok(record(DAG_PROGRESS_RECORD, vec![
@@ -169,7 +169,7 @@ fn progress_value(progress: &DagSyncProgress) -> Result<IOValue> {
     ]))
 }
 
-fn bounds_value(bounds: &DagBounds) -> Result<IOValue> {
+fn bounds_value(bounds: &DagBounds) -> molten_node_host::error::Result<preserves::IOValue> {
     Ok(record("dag-bounds", vec![
         usize_field(bounds.max_nodes)?,
         usize_field(bounds.max_edges)?,
@@ -181,51 +181,53 @@ fn bounds_value(bounds: &DagBounds) -> Result<IOValue> {
     ]))
 }
 
-fn object_value(object: &DagObjectRef) -> IOValue {
+fn object_value(object: &DagObjectRef) -> preserves::IOValue {
     record("dag-object", vec![string(object.kind()), string(object.as_str())])
 }
 
-fn canonical(kind: &str, value: IOValue) -> Result<CanonicalDagRecord> {
+fn canonical(kind: &str, value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalDagRecord> {
     molten_preserves_shell::keyed_canonical_preserves_record(DAG_RECORD_IDENTITY_CONTEXT, kind, value)
 }
 
-fn non_claims() -> IOValue {
+fn non_claims() -> preserves::IOValue {
     field("non-claims", sequence(DAG_SYNC_NON_CLAIMS.iter().map(string).collect()))
 }
 
-fn optional(value: Option<&str>) -> IOValue {
+fn optional(value: Option<&str>) -> preserves::IOValue {
     molten_preserves_shell::optional_string_value(value)
 }
 
-fn refs<'a>(values: impl Iterator<Item = &'a str>) -> IOValue {
+fn refs<'a>(values: impl Iterator<Item = &'a str>) -> preserves::IOValue {
     sequence(values.map(string).collect())
 }
 
-fn field(label: &'static str, value: IOValue) -> IOValue {
+fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     record(label, vec![value])
 }
 
-fn boolean(value: bool) -> IOValue {
+fn boolean(value: bool) -> preserves::IOValue {
     record(if value { "true" } else { "false" }, Vec::new())
 }
 
-fn usize_field(value: usize) -> Result<IOValue> {
-    let converted = u64::try_from(value).map_err(|_| Failure::invalid_harness("DAG record count exceeds u64"))?;
-    Ok(number(converted))
+fn usize_field(value: usize) -> molten_node_host::error::Result<preserves::IOValue> {
+    let Ok(converted) = u64::try_from(value) else {
+        return Err(molten_node_host::error::Failure::invalid_harness("DAG record count exceeds u64"));
+    };
+    Ok(molten_preserves_shell::u64_value(converted))
 }
 
-fn number(value: u64) -> IOValue {
+fn number(value: u64) -> preserves::IOValue {
     molten_preserves_shell::u64_value(value)
 }
 
-fn string(value: impl AsRef<str>) -> IOValue {
+fn string(value: impl AsRef<str>) -> preserves::IOValue {
     molten_preserves_shell::string(value.as_ref())
 }
 
-fn sequence(values: Vec<IOValue>) -> IOValue {
+fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::sequence(values)
 }
 
-fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
+fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
     molten_preserves_shell::record(label, fields)
 }

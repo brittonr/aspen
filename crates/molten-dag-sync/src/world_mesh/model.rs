@@ -4,21 +4,11 @@
 mod error;
 mod ports;
 
-use std::collections::BTreeSet;
-
 pub use error::WorldMeshError;
 pub use ports::DedupeDeliveryOutcome;
 pub use ports::DedupeLedgerPort;
 pub use ports::EvidenceProofPort;
 pub use ports::LinearizableHeadPort;
-
-use super::MAX_ARTIFACT_PARENTS;
-use super::MAX_IDENTIFIER_BYTES;
-use super::MAX_QUORUM_NODES;
-use super::MIN_RAFT_QUORUM_NODES;
-use super::WORLD_MESH_HEAD_CLAIM_SCHEMA_V1;
-use super::WORLD_MESH_HEAD_DOMAIN_V1;
-use crate::CanonicalDagRecord;
 
 const BLAKE3_HEX_LEN: usize = 64;
 
@@ -78,7 +68,7 @@ impl LinearizableHeadAnchor {
     /// insufficient quorum, or duplicate quorum nodes.
     pub fn new_sealed(input: LinearizableHeadAnchorInput) -> Result<Self, WorldMeshError> {
         let mut anchor = Self {
-            schema: WORLD_MESH_HEAD_CLAIM_SCHEMA_V1.to_string(),
+            schema: super::WORLD_MESH_HEAD_CLAIM_SCHEMA_V1.to_string(),
             world_id: input.world_id,
             branch_id: input.branch_id,
             raft_term: input.raft_term,
@@ -101,7 +91,7 @@ impl LinearizableHeadAnchor {
     /// Fails closed if any field is malformed.
     pub fn compute_claim_digest(&self) -> Result<String, WorldMeshError> {
         let sorted_quorum = self.validate_fields()?;
-        let mut hasher = blake3::Hasher::new_derive_key(WORLD_MESH_HEAD_DOMAIN_V1);
+        let mut hasher = blake3::Hasher::new_derive_key(super::WORLD_MESH_HEAD_DOMAIN_V1);
         update_field(&mut hasher, self.schema.as_bytes());
         update_field(&mut hasher, self.world_id.as_bytes());
         update_field(&mut hasher, self.branch_id.as_bytes());
@@ -134,7 +124,7 @@ impl LinearizableHeadAnchor {
     }
 
     fn validate_fields(&self) -> Result<Vec<String>, WorldMeshError> {
-        if self.schema != WORLD_MESH_HEAD_CLAIM_SCHEMA_V1 {
+        if self.schema != super::WORLD_MESH_HEAD_CLAIM_SCHEMA_V1 {
             return Err(WorldMeshError::UnsupportedSchema {
                 field: "head_anchor",
                 schema: self.schema.clone(),
@@ -148,19 +138,19 @@ impl LinearizableHeadAnchor {
                 commit_index: self.raft_commit_index,
             });
         }
-        if self.quorum_node_ids.len() < MIN_RAFT_QUORUM_NODES {
+        if self.quorum_node_ids.len() < super::MIN_RAFT_QUORUM_NODES {
             return Err(WorldMeshError::InsufficientQuorum {
-                required: MIN_RAFT_QUORUM_NODES,
+                required: super::MIN_RAFT_QUORUM_NODES,
                 observed: self.quorum_node_ids.len(),
             });
         }
-        if self.quorum_node_ids.len() > MAX_QUORUM_NODES {
+        if self.quorum_node_ids.len() > super::MAX_QUORUM_NODES {
             return Err(WorldMeshError::QuorumLimitExceeded {
                 count: self.quorum_node_ids.len(),
-                max: MAX_QUORUM_NODES,
+                max: super::MAX_QUORUM_NODES,
             });
         }
-        let mut seen = BTreeSet::new();
+        let mut seen = std::collections::BTreeSet::new();
         for node_id in &self.quorum_node_ids {
             validate_identifier("quorum_node_id", node_id)?;
             if !seen.insert(node_id.clone()) {
@@ -194,11 +184,11 @@ impl ReplicatedWorldArtifact {
     pub fn validate(&self) -> Result<(), WorldMeshError> {
         validate_hex_64("artifact.digest", &self.digest)?;
         validate_identifier("artifact.schema_id", &self.schema_id)?;
-        if self.parent_digests.len() > MAX_ARTIFACT_PARENTS {
+        if self.parent_digests.len() > super::MAX_ARTIFACT_PARENTS {
             return Err(WorldMeshError::ParentCountExceeded {
                 artifact_digest: self.digest.clone(),
                 count: self.parent_digests.len(),
-                max: MAX_ARTIFACT_PARENTS,
+                max: super::MAX_ARTIFACT_PARENTS,
             });
         }
         for parent in &self.parent_digests {
@@ -225,7 +215,7 @@ pub struct WorldMeshReplicationReceipt {
     pub deduplicated_digests: Vec<String>,
     pub verified_evidence_proof_digests: Vec<String>,
     pub receipt_digest: String,
-    pub canonical_record: CanonicalDagRecord,
+    pub canonical_record: crate::CanonicalDagRecord,
 }
 
 pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), WorldMeshError> {
@@ -242,7 +232,7 @@ pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), Wo
 
 pub(super) fn validate_identifier(field: &'static str, value: &str) -> Result<(), WorldMeshError> {
     let is_valid = !value.is_empty()
-        && value.len() <= MAX_IDENTIFIER_BYTES
+        && value.len() <= super::MAX_IDENTIFIER_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
     if !is_valid {
         return Err(WorldMeshError::InvalidIdentifier {

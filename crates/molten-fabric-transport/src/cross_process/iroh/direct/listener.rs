@@ -69,77 +69,9 @@ impl Acceptor {
         validate_request(&request, &self.inner.protocol)?;
         let started = (self.clock)();
         let contract = contract_ref(&self.inner.profile, &self.inner.protocol, &self.bounds)?;
-        let mut progress = Progress::default();
-        let mut session = None;
-        let mut connection = None;
-        let mut actual_peer = None;
-        let mut path = DirectStreamPath::Unavailable;
-        let mut is_reserved = false;
+        let mut accept_state = AcceptState::default();
         let total_timeout = std::time::Duration::from_millis(self.bounds.total_timeout_ms);
-        let runtime = async {
-            if !self.inner.state.is_ready() {
-                return Err(DirectStreamTerminal::Denied);
-            }
-            let incoming = self.inner.endpoint.accept().await.ok_or(DirectStreamTerminal::Disconnected)?;
-            let source = match incoming.remote_addr() {
-                iroh::endpoint::IncomingAddr::Ip(address) => ReceiveSource::from(address.ip()),
-                _ => {
-                    incoming.refuse();
-                    return Err(DirectStreamTerminal::Denied);
-                }
-            };
-            self.inner.state =
-                apply_cross_process_listener_command(&self.inner.state, &CrossProcessListenerCommand::AcceptSession {
-                    callback_generation: self.inner.protocol.generation,
-                })
-                .map_err(|_| DirectStreamTerminal::Denied)?
-                .next;
-            is_reserved = true;
-            // Full handshake only. Never into_0rtt or a replayable early stream.
-            let accepted = incoming.await.map_err(|_| DirectStreamTerminal::Disconnected)?;
-            actual_peer = Some(accepted.remote_id().to_string());
-            connection = Some(accepted);
-            path = observe_path(connection.as_ref().ok_or(DirectStreamTerminal::Disconnected)?)?;
-            let connection = connection.as_ref().ok_or(DirectStreamTerminal::Disconnected)?;
-            let elapsed = elapsed_ms(self.clock_origin, (self.clock)()).map_err(|_| DirectStreamTerminal::OverBound)?;
-            let now = self.initial_tick.checked_add(elapsed).ok_or(DirectStreamTerminal::Denied)?;
-            let gated = self
-                .gate
-                .admit_inbound(
-                    source,
-                    observation(connection, &self.peer, &self.inner.protocol, EndpointParticipantRole::Client),
-                    now,
-                )
-                .map_err(|deny| {
-                    progress.deny_code = Some(deny.code());
-                    DirectStreamTerminal::Denied
-                })?;
-            validate_direct_peer(&gated, &self.peer, &self.inner.protocol, true).map_err(|issue| {
-                progress.deny_code = Some(issue.code());
-                DirectStreamTerminal::Denied
-            })?;
-            let (mut send, mut receive) = connection.accept_bi().await.map_err(connection_error)?;
-            let operation = exchange(
-                Exchange {
-                    send: &mut send,
-                    receive: &mut receive,
-                    gated,
-                    peer: &self.peer,
-                    protocol: &self.inner.protocol,
-                    bounds: &self.bounds,
-                    request: &request,
-                    contract: &contract,
-                    descriptor: &self.inner.endpoint_artifact.descriptor,
-                },
-                service,
-                &mut progress,
-                &mut session,
-            );
-            tokio::select! {
-                result = operation => result,
-                _ = refuse_excess(&self.inner.endpoint) => Err(DirectStreamTerminal::Disconnected),
-            }
-        };
+        let runtime = self.run_accept_exchange(&request, &contract, service, &mut accept_state);
         let terminal = tokio::select! {
             biased;
             _ = cancellation(&mut cancel) => DirectStreamTerminal::Cancelled,
@@ -148,13 +80,101 @@ impl Acceptor {
                     Err(_) => DirectStreamTerminal::Timeout }
             }
         };
-        let is_reset = terminal != DirectStreamTerminal::Clean && connection.is_some();
+        self.finalize_accept_proxy(started, &request, &contract, terminal, accept_state).await
+    }
+
+    async fn run_accept_exchange<S: ProtectedSocketService>(
+        &mut self,
+        request: &DirectStreamRequest,
+        contract: &str,
+        service: &mut S,
+        state: &mut AcceptState,
+    ) -> Result<(), DirectStreamTerminal> {
+        let gated = self.accept_and_gate_peer(state).await?;
+        let connection = state.connection.as_ref().ok_or(DirectStreamTerminal::Disconnected)?;
+        let (mut send, mut receive) = connection.accept_bi().await.map_err(connection_error)?;
+        let operation = exchange(
+            Exchange {
+                send: &mut send,
+                receive: &mut receive,
+                gated,
+                peer: &self.peer,
+                protocol: &self.inner.protocol,
+                bounds: &self.bounds,
+                request,
+                contract,
+                descriptor: &self.inner.endpoint_artifact.descriptor,
+            },
+            service,
+            &mut state.progress,
+            &mut state.session,
+        );
+        tokio::select! {
+            result = operation => result,
+            _ = refuse_excess(&self.inner.endpoint) => Err(DirectStreamTerminal::Disconnected),
+        }
+    }
+
+    async fn accept_and_gate_peer(&mut self, state: &mut AcceptState) -> Result<GatedInbound, DirectStreamTerminal> {
+        if !self.inner.state.is_ready() {
+            return Err(DirectStreamTerminal::Denied);
+        }
+        let incoming = self.inner.endpoint.accept().await.ok_or(DirectStreamTerminal::Disconnected)?;
+        let source = match incoming.remote_addr() {
+            iroh::endpoint::IncomingAddr::Ip(address) => ReceiveSource::from(address.ip()),
+            _ => {
+                incoming.refuse();
+                return Err(DirectStreamTerminal::Denied);
+            }
+        };
+        self.inner.state =
+            apply_cross_process_listener_command(&self.inner.state, &CrossProcessListenerCommand::AcceptSession {
+                callback_generation: self.inner.protocol.generation,
+            })
+            .map_err(|_| DirectStreamTerminal::Denied)?
+            .next;
+        state.is_reserved = true;
+        // Full handshake only. Never into_0rtt or a replayable early stream.
+        let accepted = incoming.await.map_err(|_| DirectStreamTerminal::Disconnected)?;
+        state.actual_peer = Some(accepted.remote_id().to_string());
+        state.connection = Some(accepted);
+        state.path = observe_path(state.connection.as_ref().ok_or(DirectStreamTerminal::Disconnected)?)?;
+        let connection = state.connection.as_ref().ok_or(DirectStreamTerminal::Disconnected)?;
+        let elapsed = elapsed_ms(self.clock_origin, (self.clock)()).map_err(|_| DirectStreamTerminal::OverBound)?;
+        let now = self.initial_tick.checked_add(elapsed).ok_or(DirectStreamTerminal::Denied)?;
+        let gated = self
+            .gate
+            .admit_inbound(
+                source,
+                observation(connection, &self.peer, &self.inner.protocol, EndpointParticipantRole::Client),
+                now,
+            )
+            .map_err(|deny| {
+                state.progress.deny_code = Some(deny.code());
+                DirectStreamTerminal::Denied
+            })?;
+        validate_direct_peer(&gated, &self.peer, &self.inner.protocol, true).map_err(|issue| {
+            state.progress.deny_code = Some(issue.code());
+            DirectStreamTerminal::Denied
+        })?;
+        Ok(gated)
+    }
+
+    async fn finalize_accept_proxy(
+        &mut self,
+        started: std::time::Instant,
+        request: &DirectStreamRequest,
+        contract: &str,
+        terminal: DirectStreamTerminal,
+        mut state: AcceptState,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Evidence> {
+        let is_reset = terminal != DirectStreamTerminal::Clean && state.connection.is_some();
         let grace = std::time::Duration::from_millis(self.bounds.cleanup_timeout_ms);
         let mut is_cleanup = true;
-        if let Some(connection) = &connection {
+        if let Some(connection) = &state.connection {
             connection.close(if is_reset { 1_u8 } else { 0_u8 }.into(), b"direct-stream-terminal");
             is_cleanup = tokio::time::timeout(grace, connection.closed()).await.is_ok();
-        } else if is_reserved {
+        } else if state.is_reserved {
             // A cancelled handshake has no authenticated connection handle to
             // observe. Close the owning endpoint, rather than inventing cleanup
             // from merely dropping a handshake future or silently rebinding it.
@@ -164,21 +184,21 @@ impl Acceptor {
         if !is_cleanup && self.inner.state.is_ready() {
             self.begin_drain_with_reason(ListenerDrainReason::AdapterFailure)?;
         }
-        if is_cleanup && is_reserved {
+        if is_cleanup && state.is_reserved {
             self.inner.finish_listener_session().map_err(port_error)?;
         }
         if is_cleanup {
-            finish_session(&mut session, terminal, &request, &contract)?;
+            finish_session(&mut state.session, terminal, request, contract)?;
         }
         evidence::build(evidence::Input {
             descriptor_ref: &self.inner.endpoint_artifact.descriptor_ref,
-            request: &request,
+            request,
             peer: &self.peer,
-            actual_peer: actual_peer.as_deref(),
-            contract_ref: &contract,
-            progress: &progress,
+            actual_peer: state.actual_peer.as_deref(),
+            contract_ref: contract,
+            progress: &state.progress,
             terminal,
-            path,
+            path: state.path,
             duration_ms: elapsed_ms(started, (self.clock)())?,
             is_reset,
             is_cleanup,
@@ -201,5 +221,27 @@ impl Acceptor {
         .map_err(|_| molten_transport_fabric::fabric::FabricPortError::Timeout {
             message: "direct listener cleanup deadline elapsed".to_owned(),
         })?
+    }
+}
+
+struct AcceptState {
+    progress: Progress,
+    session: Option<CrossProcessSessionState>,
+    connection: Option<iroh::endpoint::Connection>,
+    actual_peer: Option<String>,
+    path: DirectStreamPath,
+    is_reserved: bool,
+}
+
+impl Default for AcceptState {
+    fn default() -> Self {
+        Self {
+            progress: Progress::default(),
+            session: None,
+            connection: None,
+            actual_peer: None,
+            path: DirectStreamPath::Unavailable,
+            is_reserved: false,
+        }
     }
 }

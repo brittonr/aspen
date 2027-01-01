@@ -221,20 +221,17 @@ fn expect_string(
     value: &molten_preserves_core::model::PackedValue,
     err: molten_core::fabric_transport::LocalPeerCredIssue,
 ) -> Result<String, molten_core::fabric_transport::LocalPeerCredIssue> {
-    match value {
-        molten_preserves_core::model::PackedValue::String(text) => Ok(text.clone()),
-        _ => Err(err),
-    }
+    value.as_str().map(str::to_owned).ok_or(err)
 }
 
 fn expect_u64(
     value: &molten_preserves_core::model::PackedValue,
     err: molten_core::fabric_transport::LocalPeerCredIssue,
 ) -> Result<u64, molten_core::fabric_transport::LocalPeerCredIssue> {
-    match value {
-        molten_preserves_core::model::PackedValue::SignedInteger(raw) => raw.to_u64().ok_or(err),
-        _ => Err(err),
-    }
+    let molten_preserves_core::model::PackedValue::SignedInteger(raw) = value else {
+        return Err(err);
+    };
+    raw.to_u64().ok_or(err)
 }
 
 #[cfg(test)]

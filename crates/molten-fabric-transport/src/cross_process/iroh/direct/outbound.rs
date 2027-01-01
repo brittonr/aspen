@@ -226,9 +226,14 @@ async fn connect_and_select_source(
     connection
         .paths()
         .iter()
-        .find_map(|path| match path.remote_addr() {
-            iroh::TransportAddr::Ip(address) if path.is_selected() => Some(ReceiveSource::from(address.ip())),
-            _ => None,
+        .find_map(|path| {
+            if !path.is_selected() {
+                return None;
+            }
+            let iroh::TransportAddr::Ip(address) = path.remote_addr() else {
+                return None;
+            };
+            Some(ReceiveSource::from(address.ip()))
         })
         .ok_or(DirectStreamTerminal::Denied)
 }

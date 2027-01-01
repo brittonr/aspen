@@ -46,7 +46,7 @@ fn dispatch_records_attempt_before_effect_and_denial_never_calls_adapter() {
     })
     .expect("promotion");
     let reservation = promoted.committed_reservations[0].clone();
-    let actual_attempt = expected_initial_attempt(&reservation);
+    let actual_attempt = super::identity::expected_initial_attempt(&reservation);
     let mut admission = Admission {
         facts: dispatch_facts(),
     };
@@ -70,7 +70,7 @@ fn dispatch_records_attempt_before_effect_and_denial_never_calls_adapter() {
     assert_eq!(dispatched.attempt.as_ref().expect("attempt").state, WorldReleaseState::Observed);
     assert!(state.store.read_attempt(&actual_attempt).expect("attempt read").is_some());
 
-    let second_request = promotion_request_for_branch("release-two");
+    let second_request = super::identity::promotion_request_for_branch("release-two");
     let mut second_state = test_state(&second_request);
     let mut second_current = Current { is_admitted: true };
     let mut second_promotion_receipts = receipts();
@@ -92,7 +92,7 @@ fn dispatch_records_attempt_before_effect_and_denial_never_calls_adapter() {
     let blocked = dispatch_world_reservation(
         &second.plan,
         &second_reservation.reservation_ref,
-        &expected_initial_attempt(&second_reservation),
+        &super::identity::expected_initial_attempt(&second_reservation),
         WorldDispatchPorts {
             transaction: &mut second_state.store,
             admission: &mut denied_admission,

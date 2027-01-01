@@ -3,7 +3,7 @@ use super::*;
 // r[verify molten.dag_sync.final_validation]
 #[test]
 fn cancellation_corruption_and_authority_denial_fail_before_false_completion() {
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut authority = Authority;
     let mut resources = Resources;
     let mut cancelled_transport = DagFabricTransportAdapter::open(
@@ -68,7 +68,7 @@ fn cancellation_corruption_and_authority_denial_fail_before_false_completion() {
 struct DeniedAuthority;
 
 impl DagAuthorityPort for DeniedAuthority {
-    fn observe_authority(&mut self, plan: &DagSyncPlan) -> Result<DagAuthorityObservation> {
+    fn observe_authority(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagAuthorityObservation> {
         Ok(DagAuthorityObservation {
             authority_ref: digest('7'),
             plan_ref: plan.plan_ref.clone(),
@@ -145,7 +145,7 @@ fn peer_reassignment_requires_a_new_epoch_and_discards_old_progress() {
 
 /// Fresh progress, observation, and receipt ports that record into one shared event log.
 fn shared_event_ports() -> (Progress, Observations, Receipts) {
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let progress = Progress {
         loaded: None,
         stored: Vec::new(),

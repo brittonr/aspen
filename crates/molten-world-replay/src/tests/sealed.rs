@@ -1,12 +1,8 @@
-use std::collections::BTreeMap;
-
-use molten_core::fabric_time::SchedulerReplayPolicy;
 use molten_core::world_replay::*;
 
 use super::super::*;
 use super::fixture::*;
 use super::ports::*;
-use super::run::run_with_transitions;
 
 const REGISTRY_READ: &str = "effect:registry-read";
 const TRANSPORT_SEND: &str = "effect:transport-send";
@@ -22,7 +18,7 @@ pub(super) fn fixture_boundary(trace: &WorldTransitionTrace) -> WorldReplayObser
         adapter_cohort_ref: &adapter_cohort_ref,
         protection_profile_ref: &protection_profile_ref,
         opaque_diagnostic_cohort_ref: None,
-        scheduler_policy: SchedulerReplayPolicy::Deterministic,
+        scheduler_policy: molten_core::fabric_time::SchedulerReplayPolicy::Deterministic,
         sensitive_source_ids: &[REGISTRY_READ],
     })
     .expect("runtime inventory");
@@ -98,8 +94,8 @@ fn fixture_observation(inventory: &ReplaySourceInventory, slot: ReplayObservatio
 /// The demands a faithful transition makes, by step.
 pub(super) fn faithful_demands(
     boundary: &WorldReplayObservationBoundary,
-) -> BTreeMap<u64, Vec<ReplayObservationDemand>> {
-    let mut demands = BTreeMap::<u64, Vec<ReplayObservationDemand>>::new();
+) -> std::collections::BTreeMap<u64, Vec<ReplayObservationDemand>> {
+    let mut demands = std::collections::BTreeMap::<u64, Vec<ReplayObservationDemand>>::new();
     for slot in &boundary.ledger.slots {
         demands.entry(slot.step_position).or_default().push(ReplayObservationDemand {
             step_position: slot.step_position,
@@ -115,7 +111,7 @@ pub(super) fn faithful_demands(
 // r[verify molten.world_replay_boundary.inventory]
 #[test]
 fn the_runtime_catalog_binds_every_hostcall_effect_and_async_kind_once() {
-    let sources = runtime_replay_sources(SchedulerReplayPolicy::RecordedChoiceRequired);
+    let sources = runtime_replay_sources(molten_core::fabric_time::SchedulerReplayPolicy::RecordedChoiceRequired);
     let identifiers = sources.iter().map(|source| source.source_id.as_str()).collect::<Vec<_>>();
     let mut unique = identifiers.clone();
     unique.dedup();
@@ -149,7 +145,7 @@ fn the_runtime_catalog_binds_every_hostcall_effect_and_async_kind_once() {
 fn replay_returns_sealed_observations_and_never_repeats_the_send() {
     let fixture = fixture(WorldReplayProfileKind::Logical);
     let mut transitions = Transitions::demanding(faithful_demands(&fixture.request.boundary));
-    let outcome = run_with_transitions(&fixture, &mut transitions).expect("sealed replay");
+    let outcome = super::run::run_with_transitions(&fixture, &mut transitions).expect("sealed replay");
     assert_eq!(outcome.receipt.decision, WorldReplayReceiptDecision::Replayed);
     let served = fixture
         .request
@@ -171,7 +167,8 @@ fn an_adapter_that_attempts_the_original_effect_fails_the_replay() {
     let fixture = fixture(WorldReplayProfileKind::Logical);
     let mut transitions = Transitions::demanding(faithful_demands(&fixture.request.boundary));
     transitions.attempt_effect = Some(TRANSPORT_SEND.to_string());
-    let error = run_with_transitions(&fixture, &mut transitions).expect_err("an attempted effect fails replay");
+    let error =
+        super::run::run_with_transitions(&fixture, &mut transitions).expect_err("an attempted effect fails replay");
     assert!(error.to_string().contains("denied the original effect"), "{error}");
 }
 
@@ -196,7 +193,7 @@ fn an_unknown_reordered_misbound_or_skipped_demand_fails_the_replay() {
     cases.push(("unconsumed", skipped));
     for (expected, demands) in cases {
         let mut transitions = Transitions::demanding(demands);
-        let error = run_with_transitions(&fixture, &mut transitions).expect_err(expected);
+        let error = super::run::run_with_transitions(&fixture, &mut transitions).expect_err(expected);
         assert!(error.to_string().contains(expected), "{expected}: {error}");
     }
 }
@@ -237,11 +234,12 @@ fn a_transition_that_swallows_a_misbound_demand_error_fails_the_replay() {
     misbound.get_mut(&second).expect("second step")[1].request_ref = digest("another-request");
     let mut transitions = Transitions::demanding(misbound);
     transitions.ignore_denials = true;
-    let error = run_with_transitions(&fixture, &mut transitions).expect_err("the swallowed denial still fails");
+    let error =
+        super::run::run_with_transitions(&fixture, &mut transitions).expect_err("the swallowed denial still fails");
     assert!(error.to_string().contains("denied observation demand"), "{error}");
 
     let mut faithful = Transitions::for_fixture(&fixture);
     faithful.ignore_denials = true;
-    let outcome = run_with_transitions(&fixture, &mut faithful).expect("faithful replay");
+    let outcome = super::run::run_with_transitions(&fixture, &mut faithful).expect("faithful replay");
     assert_eq!(outcome.receipt.decision, WorldReplayReceiptDecision::Replayed);
 }

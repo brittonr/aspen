@@ -1,11 +1,4 @@
-use ed25519_dalek::SigningKey;
-use molten_core::world_commit::WorldCommitRef;
 use molten_core::world_snapshot::*;
-use molten_engine_shell::RuntimeState;
-use molten_engine_shell::RuntimeStep;
-use molten_engine_shell::RuntimeValue;
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::RelativePath;
 
 use super::super::*;
 
@@ -23,12 +16,13 @@ fn local_logical_runtime_restores_owner_state_and_continues_deterministically() 
     assert_eq!(readback.runtime.snapshot(), fixture.image.snapshot);
     assert_eq!(restored.runtime.snapshot(), fixture.image.snapshot);
     assert_eq!(readback.unresolved_effects, fixture.image.unresolved_effects);
-    let mut uninterrupted = RuntimeState::from_snapshot(fixture.image.snapshot.clone()).expect("uninterrupted");
+    let mut uninterrupted =
+        molten_engine_shell::RuntimeState::from_snapshot(fixture.image.snapshot.clone()).expect("uninterrupted");
     for step in [
-        RuntimeStep::Clock {
+        molten_engine_shell::RuntimeStep::Clock {
             actor: "producer".into(),
         },
-        RuntimeStep::Random {
+        molten_engine_shell::RuntimeStep::Random {
             actor: "producer".into(),
             upper: 100,
         },
@@ -54,7 +48,7 @@ fn local_logical_runtime_denies_untrusted_revoked_expired_and_corrupt_inputs() {
     changed.expires_unix_seconds = 0;
     fixture.admit(&changed, &fixture.signer);
     assert!(fixture.restore().is_err());
-    fixture.admit(&fixture.current, &SigningKey::from_bytes(&[9; 32]));
+    fixture.admit(&fixture.current, &ed25519_dalek::SigningKey::from_bytes(&[9; 32]));
     assert!(fixture.restore().is_err());
     fixture.admit(&fixture.current, &fixture.signer);
     fixture.write("storage/world-snapshot/bundle/entropy/state.preserves", b"corrupt");
@@ -62,7 +56,9 @@ fn local_logical_runtime_denies_untrusted_revoked_expired_and_corrupt_inputs() {
     assert!(
         !fixture
             .root
-            .try_exists(&RelativePath::parse("ledger/world-snapshot/runtime.redb").expect("path"))
+            .try_exists(
+                &molten_node_host::node_state::RelativePath::parse("ledger/world-snapshot/runtime.redb").expect("path")
+            )
             .expect("exists")
     );
 }
@@ -156,13 +152,13 @@ fn local_logical_runtime_retains_completed_activation_when_receipt_storage_fails
 
 #[test]
 fn runtime_snapshot_owner_rejects_zero_rng_crossed_scopes_and_malformed_value_refs() {
-    let mut invalid = RuntimeState::new(7).snapshot();
+    let mut invalid = molten_engine_shell::RuntimeState::new(7).snapshot();
     invalid.rng_state = 0;
-    assert!(RuntimeState::from_snapshot(invalid).is_err());
+    assert!(molten_engine_shell::RuntimeState::from_snapshot(invalid).is_err());
     let fixture = Fixture::new("logical-runtime-owner-invariants");
     let mut invalid = fixture.image.snapshot.clone();
     invalid.facets.get_mut("facet:root").expect("facet").actor = "other-owner".into();
-    assert!(RuntimeState::from_snapshot(invalid).is_err());
+    assert!(molten_engine_shell::RuntimeState::from_snapshot(invalid).is_err());
     let bytes = molten_preserves_core::writer::encode_canonical(&fixture.image.snapshot.to_value());
     assert_eq!(
         molten_engine_shell::RuntimeSnapshot::from_canonical_bytes(&bytes).expect("decode"),
@@ -176,7 +172,7 @@ fn runtime_snapshot_owner_rejects_zero_rng_crossed_scopes_and_malformed_value_re
     assert!(molten_engine_shell::RuntimeSnapshot::from_canonical_bytes(&crossed).is_err());
     let mut cycle = fixture.image.snapshot.clone();
     cycle.facets.get_mut("facet:root").expect("facet").parent = Some("facet:root".into());
-    assert!(RuntimeState::from_snapshot(cycle).is_err());
+    assert!(molten_engine_shell::RuntimeState::from_snapshot(cycle).is_err());
 }
 
 #[test]
@@ -209,7 +205,9 @@ fn local_logical_runtime_denies_hash_verified_but_semantically_crossed_component
     assert!(
         !fixture
             .root
-            .try_exists(&RelativePath::parse("ledger/world-snapshot/runtime.redb").expect("path"))
+            .try_exists(
+                &molten_node_host::node_state::RelativePath::parse("ledger/world-snapshot/runtime.redb").expect("path")
+            )
             .expect("no handles")
     );
 }
@@ -219,7 +217,8 @@ fn local_logical_runtime_refuses_replacing_a_different_active_world() {
     let mut fixture = Fixture::new("logical-runtime-active-world-refusal");
     fixture.restore().expect("first active world");
     let original = read_local_logical_runtime(&fixture.root).expect("active runtime").descriptor_ref;
-    fixture.descriptor.commit_ref = WorldCommitRef::new(reference("different world commit")).expect("commit");
+    fixture.descriptor.commit_ref =
+        molten_core::world_commit::WorldCommitRef::new(reference("different world commit")).expect("commit");
     fixture.admit(&fixture.current, &fixture.signer);
     let error = fixture.restore().expect_err("replacement lacks separate authority").to_string();
     assert!(error.contains("activation=inactive"), "{error}");
@@ -258,12 +257,12 @@ fn local_logical_runtime_rejects_retained_admission_generation_rollback() {
 #[test]
 fn runtime_snapshot_owner_denies_exhausted_resume_counters() {
     for exhausted_time in [true, false] {
-        let mut snapshot = RuntimeState::new(7).snapshot();
+        let mut snapshot = molten_engine_shell::RuntimeState::new(7).snapshot();
         if exhausted_time {
             snapshot.logical_time = u64::MAX;
         } else {
             snapshot.effect_sequence = u64::MAX;
         }
-        assert!(RuntimeState::from_snapshot(snapshot).is_err());
+        assert!(molten_engine_shell::RuntimeState::from_snapshot(snapshot).is_err());
     }
 }
