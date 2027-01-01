@@ -147,8 +147,14 @@ pub(super) fn every_interrupted_base_prefix_preserves_committed_suffix_or_denies
         entries: &suffix,
         rebuild: None,
     };
-    port.persist_snapshot_through(&snapshot, true, &retained, Some(CompactionStep::BaseWritten))
-        .expect("base before retirement or truncation");
+    super::super::super::flow::persist_snapshot_through(
+        &mut port,
+        &snapshot,
+        true,
+        &retained,
+        Some(CompactionStep::BaseWritten),
+    )
+    .expect("base before retirement or truncation");
     let records = &port.adapter().state().durable_log;
     let coverage = port.adapter().state().snapshots[&snapshot.snapshot_ref].covered_log_sequence;
     let base_start = records
@@ -223,7 +229,7 @@ pub(super) fn interrupted_base_writes_reopen_with_the_original_full_suffix_and_r
             entries: &suffix,
             rebuild: None,
         };
-        port.persist_snapshot_through(&snapshot, true, &retained, Some(step))
+        super::super::super::flow::persist_snapshot_through(&mut port, &snapshot, true, &retained, Some(step))
             .expect("interrupted base write");
         let expected_records = match step {
             CompactionStep::BaseStarted => 1,

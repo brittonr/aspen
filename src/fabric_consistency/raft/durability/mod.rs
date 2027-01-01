@@ -1,5 +1,5 @@
 mod acceptance;
-mod flow;
+pub(in super::super) mod flow;
 mod paging;
 pub(super) mod rebuild;
 mod recovery;
@@ -267,7 +267,8 @@ impl ReplicaDurabilityEffects for RedbReplicaPort {
         is_suffix_retained: bool,
         retained: &ReplicaRetainedState<'_>,
     ) -> crate::failures::Result<String> {
-        self.persist_snapshot_through(snapshot, is_suffix_retained, retained, Some(CompactionStep::RecordsTruncated))
+        let stop = Some(CompactionStep::RecordsTruncated);
+        flow::persist_snapshot_through(self, snapshot, is_suffix_retained, retained, stop)
     }
 }
 

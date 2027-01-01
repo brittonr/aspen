@@ -36,7 +36,7 @@ fn prepare(
     if intents.is_empty() {
         return Ok(intents);
     }
-    let evidence = observations::Evidence::read(root, request)?;
+    let evidence = observations::ControlEvidence::read(root, request)?;
     let mut needs_queue_observation = false;
     for intent in &intents {
         match classify(request, store, intent, &evidence)? {
@@ -77,7 +77,7 @@ fn complete_intents(
     if intents.is_empty() {
         return Ok(());
     }
-    let evidence = observations::Evidence::read(root, request)?;
+    let evidence = observations::ControlEvidence::read(root, request)?;
     for intent in intents.iter() {
         if classify(request, store, intent, &evidence)? != PublicationDecision::CompletedDispatch {
             return Err(crate::failures::Failure::invalid_harness(
@@ -95,7 +95,7 @@ fn classify(
     request: &crate::kernel::ControlRequest,
     store: &crate::dedupe::PublicationStore<'_>,
     intent: &crate::dedupe::PublicationIntent,
-    evidence: &observations::Evidence,
+    evidence: &observations::ControlEvidence,
 ) -> crate::failures::Result<PublicationDecision> {
     Ok(reconcile(&ReconcileInput {
         operation_ref: &intent.operation_ref,

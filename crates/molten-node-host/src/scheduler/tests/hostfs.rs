@@ -189,6 +189,38 @@ fn publish_compute_offer_atomic_preserves_colliding_stage_entries_and_retries() 
     std::fs::remove_dir_all(&base).expect("cleanup test base");
 }
 
+fn sample_host_ram_allocation() -> molten_core::compute_capacity::Allocation {
+    molten_core::compute_capacity::Allocation {
+        schema: String::from(molten_core::compute_capacity::RESERVATION_SCHEMA),
+        id: String::from("alloc-deduct-1"),
+        host_id: String::from("node-a"),
+        host_incarnation: String::from("inc-1"),
+        device_incarnation: String::from("dev-1"),
+        offer_revision: 1,
+        topology_generation: 1,
+        charge_cursor: 1,
+        charge_at: 100,
+        valid_until: 200,
+        authority_ids: vec![String::from("authority:node-a")],
+        view_id: String::from("view:host-cpu-ram"),
+        granularity: molten_core::compute_capacity::Granularity::Partition,
+        consumer_id: String::from("tester"),
+        operation_id: String::from("op-1"),
+        attempt_id: String::from("attempt-1"),
+        owner_generation: 1,
+        grant_ref: String::from("blake3:0000000000000000000000000000000000000000000000000000000000000001"),
+        claims: vec![molten_core::compute_capacity::Claim {
+            pool_id: String::from("pool:host-ram"),
+            quantity: 3 * 1_024 * 1_024 + 1,
+        }],
+        serving_allocation_id: None,
+        kind: molten_core::compute_capacity::AllocationKind::Execution,
+        status: molten_core::compute_capacity::ReservationStatus::Active,
+        enforcement: molten_core::compute_capacity::EnforcementStrength::BackendFenced,
+        activation_backend_ref: Some(String::from("ref-1")),
+    }
+}
+
 #[test]
 fn host_fs_storage_delegation_and_cgroup_enrollment_fail_closed() {
     let base = std::env::temp_dir().join(format!(
@@ -253,35 +285,7 @@ fn host_fs_storage_delegation_and_cgroup_enrollment_fail_closed() {
 
     // 4. Ledger deductions reflect active host RAM + CPU reservations and clear on release.
     let mut ledger = super::super::ComputeReservationLedger::new();
-    let alloc = molten_core::compute_capacity::Allocation {
-        schema: String::from(molten_core::compute_capacity::RESERVATION_SCHEMA),
-        id: String::from("alloc-deduct-1"),
-        host_id: String::from("node-a"),
-        host_incarnation: String::from("inc-1"),
-        device_incarnation: String::from("dev-1"),
-        offer_revision: 1,
-        topology_generation: 1,
-        charge_cursor: 1,
-        charge_at: 100,
-        valid_until: 200,
-        authority_ids: vec![String::from("authority:node-a")],
-        view_id: String::from("view:host-cpu-ram"),
-        granularity: molten_core::compute_capacity::Granularity::Partition,
-        consumer_id: String::from("tester"),
-        operation_id: String::from("op-1"),
-        attempt_id: String::from("attempt-1"),
-        owner_generation: 1,
-        grant_ref: String::from("blake3:0000000000000000000000000000000000000000000000000000000000000001"),
-        claims: vec![molten_core::compute_capacity::Claim {
-            pool_id: String::from("pool:host-ram"),
-            quantity: 3 * 1_024 * 1_024 + 1,
-        }],
-        serving_allocation_id: None,
-        kind: molten_core::compute_capacity::AllocationKind::Execution,
-        status: molten_core::compute_capacity::ReservationStatus::Active,
-        enforcement: molten_core::compute_capacity::EnforcementStrength::BackendFenced,
-        activation_backend_ref: Some(String::from("ref-1")),
-    };
+    let alloc = sample_host_ram_allocation();
     ledger.record_reservation(alloc).expect("record");
     let deductions = ledger.host_reservation_deductions("node-a");
     assert_eq!(deductions.reserved_cpu_cores, 1);

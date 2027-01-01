@@ -136,6 +136,36 @@ impl RedbDurableStateAdapter {
         decode_hard_state(guard.value()).map(Some)
     }
 
+    /// Commit log appends, ordered key-value mutations, optional verified snapshot metadata, and
+    /// consensus hard state in **one single atomic Redb write transaction** (1 fsync total).
+    pub fn commit_batch(
+        &mut self,
+        batch: &GroupCommitBatch<'_>,
+    ) -> molten_node_host::error::Result<GroupCommitReceipt> {
+        apply::commit_batch(self, batch)
+    }
+
+    /// Atomically persists one validated [`DurableStepBatch`] in a single `MachineLoss` Redb
+    /// write transaction (1 fsync), refusing empty, oversized, corrupt, or volatile `PreVote`
+    /// batches fail-closed before touching disk.
+    // r[impl molten.consensus.raft_group_commit_and_pipelined_fanout]
+    pub fn commit_step_batch(
+        &mut self,
+        batch: &DurableStepBatch,
+    ) -> molten_node_host::error::Result<GroupCommitReceipt> {
+        group::commit_step_batch(self, batch)
+    }
+
+    /// Coalesces a bounded group of concurrent [`DurableStepBatch`] proposals and commits them
+    /// atomically in one single `MachineLoss` Redb write transaction.
+    // r[impl molten.consensus.raft_group_commit_and_pipelined_fanout]
+    pub fn commit_coalesced_steps(
+        &mut self,
+        batches: &[DurableStepBatch],
+    ) -> molten_node_host::error::Result<GroupCommitReceipt> {
+        group::commit_coalesced_steps(self, batches)
+    }
+
     /// Alias for [`Self::commit_batch`] matching the atomic Raft step persistence name.
     pub fn persist_step_atomic(
         &mut self,

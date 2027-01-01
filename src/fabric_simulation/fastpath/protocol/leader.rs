@@ -189,7 +189,7 @@ impl super::super::model::cluster::FastPathWorld {
 
     fn propose_entry(&mut self, node: usize, event: molten_raft_core::model::ReplicaEvent) {
         let before = self.nodes[node].raft.log.len();
-        self.raft_event(node, event);
+        super::stepping::raft_event(self, node, event);
         if self.nodes[node].raft.log.len() == before {
             self.count("proposal-not-appended");
         }
@@ -209,7 +209,7 @@ impl super::super::model::cluster::FastPathWorld {
             self.count("acknowledgement-without-coordinator");
             return;
         };
-        let scope = self.attempt_scope(node, operation, view);
+        let scope = super::convergence::attempt_scope(self, node, operation, view);
         let quorums = self.quorums;
         let Some(coordinator) = self.nodes[node].coordinator.as_mut() else {
             return;
@@ -231,7 +231,7 @@ impl super::super::model::cluster::FastPathWorld {
                 if let Some(issue) = gate_issue {
                     self.count(&format!("gate-refused:{issue}"));
                 }
-                self.converge_reply(node, &bound, &result);
+                super::convergence::reply_for_committed(self, node, &bound, &result);
             }
         }
     }

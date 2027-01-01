@@ -31,7 +31,7 @@ fn enqueue_locked(
     envelope: &ControlIngressEnvelope,
     store: &mut crate::dedupe::PublicationStore<'_>,
 ) -> crate::failures::Result<super::checks::delivery::EnqueueOutcome> {
-    let evidence = observations::Evidence::read(root, &envelope.request)?;
+    let evidence = observations::ControlEvidence::read(root, &envelope.request)?;
     let intent = store.read(&envelope.operation_ref, &envelope.request.request_ref)?;
     let preflight =
         state::decide(envelope, store, intent.as_ref(), &evidence, DedupObservation::Unobserved).or_else(|error| {
@@ -61,7 +61,7 @@ fn complete_enqueue(
     envelope: &ControlIngressEnvelope,
     store: &mut crate::dedupe::PublicationStore<'_>,
     delivery: crate::dedupe::Decision,
-    evidence: &observations::Evidence,
+    evidence: &observations::ControlEvidence,
 ) -> crate::failures::Result<super::checks::delivery::EnqueueOutcome> {
     super::store::storage::import_artifact(root, &delivery.receipt.value)?;
     let mut intent = store.read(&envelope.operation_ref, &envelope.request.request_ref)?;
@@ -118,7 +118,7 @@ pub(super) fn reserve(
 struct ExecuteInput<'a> {
     root: &'a crate::node_state::DirectoryRoot,
     envelope: &'a ControlIngressEnvelope,
-    evidence: &'a observations::Evidence,
+    evidence: &'a observations::ControlEvidence,
     decision: PublicationDecision,
 }
 

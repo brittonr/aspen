@@ -1,10 +1,5 @@
-//! Small retained campaign runs in the layout `molten reliability campaign` writes, one per
-//! scenario family: a workload run's `live-reliability/` tree and `import-inputs/` (from the
-//! intake's synthetic campaign), and the replay, membership-probe, runbook and soak transcripts,
-//! each with the selection its summary binds. Replay requests carry real signatures under the
-//! fixture controller's client key. The bundle and content tests build on them; [`committed`]
-//! lists the runs copied to [`COMMITTED`] for the CLI harness.
-
+//! Small retained campaign runs in the layout `molten reliability campaign` writes (workload
+//! trees, replay, membership-probe, runbook and soak transcripts) for bundle/content tests.
 #![cfg(test)]
 
 pub(crate) type Files = std::collections::BTreeMap<String, Vec<u8>>;

@@ -16,7 +16,55 @@ mod io;
 mod lanes;
 mod listen;
 mod proxy;
-mod quic;
+
+#[path = "network/quic"]
+mod driver {
+    #[cfg(feature = "iroh-relay")]
+    mod irohbackend;
+    #[cfg(all(feature = "no-reqwest", not(feature = "iroh-relay")))]
+    mod noq_backend;
+
+    pub(super) struct BindEndpointRequest<'a> {
+        pub(super) node_id: &'a str,
+        pub(super) bind_addr: std::net::SocketAddr,
+        pub(super) peer_addrs: &'a std::collections::BTreeMap<String, std::net::SocketAddr>,
+        pub(super) key: &'a crate::protocol::ClusterKey,
+        pub(super) relay_policy: &'a super::MeshRelayPolicy,
+        pub(super) pool_limits: super::PeerPoolLimits,
+    }
+
+    #[cfg(feature = "iroh-relay")]
+    pub(super) use irohbackend::*;
+    #[cfg(all(feature = "no-reqwest", not(feature = "iroh-relay")))]
+    pub(super) use noq_backend::BoundQuicSetup;
+    #[cfg(all(feature = "no-reqwest", not(feature = "iroh-relay")))]
+    pub(super) use noq_backend::PeerEndpointAddr;
+    #[cfg(all(feature = "no-reqwest", not(feature = "iroh-relay")))]
+    pub(super) use noq_backend::QuicConnection;
+    #[cfg(all(feature = "no-reqwest", not(feature = "iroh-relay")))]
+    pub(super) use noq_backend::QuicEndpoint;
+    #[cfg(all(feature = "no-reqwest", not(feature = "iroh-relay")))]
+    pub(super) use noq_backend::QuicIncoming;
+    #[cfg(all(feature = "no-reqwest", not(feature = "iroh-relay")))]
+    pub(super) use noq_backend::QuicRecvStream;
+    #[cfg(all(feature = "no-reqwest", not(feature = "iroh-relay")))]
+    pub(super) use noq_backend::QuicSendStream;
+
+    #[cfg(all(feature = "no-reqwest", not(feature = "iroh-relay")))]
+    pub(super) async fn bind_endpoint(
+        req: BindEndpointRequest<'_>,
+    ) -> Result<BoundQuicSetup, crate::member::RuntimeError> {
+        noq_backend::bind_endpoint(
+            req.node_id,
+            req.bind_addr,
+            req.peer_addrs,
+            req.key,
+            req.relay_policy,
+            req.pool_limits,
+        )
+        .await
+    }
+}
 
 #[cfg(test)]
 mod tests;

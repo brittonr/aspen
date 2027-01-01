@@ -79,8 +79,8 @@ pub fn run_world(
         let Some(selected) = cursor.select(&world, &candidates, selection, position)? else {
             break;
         };
-        world.apply(selected.action)?;
-        for (oracle, detail) in world.judge() {
+        super::actions::apply(&mut world, selected.action)?;
+        for (oracle, detail) in super::invariant::judge(&world) {
             if violations.iter().all(|violation| violation.oracle != oracle) {
                 violations.push(super::super::scheduler::invariant::OracleViolation {
                     oracle,

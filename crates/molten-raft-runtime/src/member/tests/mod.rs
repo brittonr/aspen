@@ -129,11 +129,15 @@ fn restore_snapshot_fence_is_monotonic_for_non_genesis_higher_term_snapshot() ->
     Ok(())
 }
 
+pub(super) struct FaultStoreRecords {
+    pub(super) saved_hard_states: Vec<crate::storage::PersistedHardState>,
+    pub(super) op_log: Vec<&'static str>,
+}
+
 pub(super) struct FaultStore {
     pub(super) fail_hard_state: std::sync::atomic::AtomicBool,
     pub(super) fail_persist_entries: std::sync::atomic::AtomicBool,
-    pub(super) saved_hard_states: std::sync::Mutex<Vec<crate::storage::PersistedHardState>>,
-    pub(super) op_log: std::sync::Mutex<Vec<&'static str>>,
+    pub(super) records: std::sync::Mutex<FaultStoreRecords>,
 }
 
 impl FaultStore {
@@ -141,8 +145,10 @@ impl FaultStore {
         Self {
             fail_hard_state: std::sync::atomic::AtomicBool::new(fail_hard_state),
             fail_persist_entries: std::sync::atomic::AtomicBool::new(false),
-            saved_hard_states: std::sync::Mutex::new(Vec::new()),
-            op_log: std::sync::Mutex::new(Vec::new()),
+            records: std::sync::Mutex::new(FaultStoreRecords {
+                saved_hard_states: Vec::new(),
+                op_log: Vec::new(),
+            }),
         }
     }
 
@@ -150,39 +156,41 @@ impl FaultStore {
         Self {
             fail_hard_state: std::sync::atomic::AtomicBool::new(false),
             fail_persist_entries: std::sync::atomic::AtomicBool::new(true),
-            saved_hard_states: std::sync::Mutex::new(Vec::new()),
-            op_log: std::sync::Mutex::new(Vec::new()),
+            records: std::sync::Mutex::new(FaultStoreRecords {
+                saved_hard_states: Vec::new(),
+                op_log: Vec::new(),
+            }),
         }
     }
 }
 
 impl super::RaftStorageBackend for FaultStore {
     fn save_hard_state(&self, hard_state: &crate::storage::PersistedHardState) -> Result<(), super::RuntimeError> {
-        if let Ok(mut guard) = self.op_log.lock() {
-            guard.push("save_hard_state");
+        if let Ok(mut guard) = self.records.lock() {
+            guard.op_log.push("save_hard_state");
         }
         if self.fail_hard_state.load(std::sync::atomic::Ordering::Acquire) {
             return Err(super::RuntimeError::Storage("injected disk failure on save_hard_state".to_owned()));
         }
-        if let Ok(mut guard) = self.saved_hard_states.lock() {
-            guard.push(hard_state.clone());
+        if let Ok(mut guard) = self.records.lock() {
+            guard.saved_hard_states.push(hard_state.clone());
         }
         Ok(())
     }
 
     fn persist_step_atomic(&self, batch: &crate::storage::RaftStepBatch<'_>) -> Result<(), super::RuntimeError> {
         if batch.truncate_from.is_some() || !batch.entries.is_empty() {
-            if let Ok(mut guard) = self.op_log.lock() {
-                guard.push("persist_entries");
+            if let Ok(mut guard) = self.records.lock() {
+                guard.op_log.push("persist_entries");
             }
             if self.fail_persist_entries.load(std::sync::atomic::Ordering::Acquire) {
                 return Err(super::RuntimeError::Storage("injected disk failure on persist_entries".to_owned()));
             }
         }
         if batch.snapshot.is_some()
-            && let Ok(mut guard) = self.op_log.lock()
+            && let Ok(mut guard) = self.records.lock()
         {
-            guard.push("persist_snapshot");
+            guard.op_log.push("persist_snapshot");
         }
         if let Some(hard_state) = batch.hard_state {
             self.save_hard_state(hard_state)?;

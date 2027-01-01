@@ -20,6 +20,10 @@ impl ReplicaFrameSource for DelayedSource {
             frame.await
         })
     }
+
+    fn retire_abandoned_sessions(&mut self) -> crate::failures::Result<u64> {
+        Ok(0)
+    }
 }
 
 // r[verify molten.consensus.long_running_service_bounds]

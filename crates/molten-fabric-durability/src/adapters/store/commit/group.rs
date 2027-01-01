@@ -81,41 +81,39 @@ pub fn coalesce_step_batches(batches: &[DurableStepBatch]) -> molten_node_host::
     Ok(combined)
 }
 
-impl RedbDurableStateAdapter {
-    /// Atomically persists one validated [`DurableStepBatch`] in a single `MachineLoss` Redb
-    /// write transaction (1 fsync), refusing empty, oversized, corrupt, or volatile `PreVote`
-    /// batches fail-closed before touching disk.
-    // r[impl molten.consensus.raft_group_commit_and_pipelined_fanout]
-    pub fn commit_step_batch(
-        &mut self,
-        batch: &DurableStepBatch,
-    ) -> molten_node_host::error::Result<GroupCommitReceipt> {
-        validate_durable_step_batch(batch)?;
-        if let Some(ref next_hs) = batch.hard_state {
-            let prior = self.read_hard_state()?;
-            super::bounds::check_hard_state_advance(prior.as_ref(), next_hs)?;
-        }
-        let snapshot_ref = batch.snapshot.as_ref().map(|(req, bytes)| (req, bytes.as_slice()));
-        let group = GroupCommitBatch {
-            hard_state: batch.hard_state.as_ref(),
-            appends: &batch.appends,
-            ordered_batch: batch.ordered_batch.as_ref(),
-            snapshot: snapshot_ref,
-            durability: batch.durability,
-        };
-        self.commit_batch(&group)
+/// Atomically persists one validated [`DurableStepBatch`] in a single `MachineLoss` Redb
+/// write transaction (1 fsync), refusing empty, oversized, corrupt, or volatile `PreVote`
+/// batches fail-closed before touching disk.
+// r[impl molten.consensus.raft_group_commit_and_pipelined_fanout]
+pub(super) fn commit_step_batch(
+    adapter: &mut RedbDurableStateAdapter,
+    batch: &DurableStepBatch,
+) -> molten_node_host::error::Result<GroupCommitReceipt> {
+    validate_durable_step_batch(batch)?;
+    if let Some(ref next_hs) = batch.hard_state {
+        let prior = adapter.read_hard_state()?;
+        super::bounds::check_hard_state_advance(prior.as_ref(), next_hs)?;
     }
+    let snapshot_ref = batch.snapshot.as_ref().map(|(req, bytes)| (req, bytes.as_slice()));
+    let group = GroupCommitBatch {
+        hard_state: batch.hard_state.as_ref(),
+        appends: &batch.appends,
+        ordered_batch: batch.ordered_batch.as_ref(),
+        snapshot: snapshot_ref,
+        durability: batch.durability,
+    };
+    adapter.commit_batch(&group)
+}
 
-    /// Coalesces a bounded group of concurrent [`DurableStepBatch`] proposals and commits them
-    /// atomically in one single `MachineLoss` Redb write transaction.
-    // r[impl molten.consensus.raft_group_commit_and_pipelined_fanout]
-    pub fn commit_coalesced_steps(
-        &mut self,
-        batches: &[DurableStepBatch],
-    ) -> molten_node_host::error::Result<GroupCommitReceipt> {
-        let coalesced = coalesce_step_batches(batches)?;
-        self.commit_step_batch(&coalesced)
-    }
+/// Coalesces a bounded group of concurrent [`DurableStepBatch`] proposals and commits them
+/// atomically in one single `MachineLoss` Redb write transaction.
+// r[impl molten.consensus.raft_group_commit_and_pipelined_fanout]
+pub(super) fn commit_coalesced_steps(
+    adapter: &mut RedbDurableStateAdapter,
+    batches: &[DurableStepBatch],
+) -> molten_node_host::error::Result<GroupCommitReceipt> {
+    let coalesced = coalesce_step_batches(batches)?;
+    commit_step_batch(adapter, &coalesced)
 }
 
 fn count_coalesced_appends(batches: &[DurableStepBatch]) -> molten_node_host::error::Result<u32> {

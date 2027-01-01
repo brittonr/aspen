@@ -153,6 +153,14 @@ impl RetentionPort for Retention {
         })
     }
 
+    fn verify_erasure_barrier(
+        &mut self,
+        _action: &Action,
+        _envelope: &TransferEnvelope,
+    ) -> crate::failures::Result<Option<String>> {
+        Ok(None)
+    }
+
     fn authorize_cleanup(&mut self, action: &Action) -> crate::failures::Result<CleanupObservation> {
         self.events.borrow_mut().push("authorize-cleanup");
         Ok(CleanupObservation {

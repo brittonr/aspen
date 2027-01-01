@@ -115,4 +115,14 @@ impl RedbDurableStateAdapter {
         }
         Ok(adapter)
     }
+
+    /// Open a live journal below an already admitted storage capability.
+    pub fn open_root(
+        root: molten_local_materialization::local_store::DurableStoreRoot,
+        profile: DurableProfile,
+        descriptor: DurableNamespaceDescriptor,
+    ) -> molten_node_host::error::Result<Self> {
+        validate_live_descriptor(&profile, &descriptor)?;
+        Self::open_root_with(root, profile, descriptor, DatabaseSource::File, PublicationSource::Linux)
+    }
 }

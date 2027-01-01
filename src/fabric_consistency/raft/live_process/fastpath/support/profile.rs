@@ -281,6 +281,8 @@ impl crate::fabric_consistency::fastpath::shell::FastPathRouter for FastRoute {
             reason: molten_fastpath_core::acceleration::helm::RouteReason::WithinPolicy,
         }
     }
+
+    fn observe(&mut self, _tick: u64, _observations: &[molten_fastpath_core::acceleration::helm::gauge::Observation]) {}
 }
 
 /// The supervision policy every child runs under; no scenario fails the shell on purpose, so a

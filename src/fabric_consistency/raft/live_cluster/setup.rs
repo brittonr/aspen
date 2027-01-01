@@ -285,14 +285,7 @@ pub(in crate::fabric_consistency::raft) async fn close_node(node: Node) {
 pub(in crate::fabric_consistency::raft) async fn try_close_node(
     node: Node,
 ) -> crate::failures::Result<crate::fabric_transport::ListenerCleanup> {
-    let Node {
-        service,
-        listener,
-        session_ref: _,
-        recovery_ref: _,
-        _workspace: _,
-        _control_receiver: _,
-    } = node;
+    let Node { service, listener, .. } = node;
     drop(service);
     listener
         .ok_or_else(|| crate::failures::Failure::invalid_harness("live node listener is absent"))?

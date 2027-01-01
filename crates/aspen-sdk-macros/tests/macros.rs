@@ -5,10 +5,7 @@
 
 extern crate alloc;
 
-mod mock_sdk {
-    pub const WIT_PACKAGE: &str = "aspen:fabric@1.0.0";
-    pub const WIT_WORLD: &str = "fabric-component";
-
+mod mock_types {
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum ComponentKind {
         Actor,
@@ -33,6 +30,13 @@ mod mock_sdk {
         pub wit_world: &'static str,
         pub required_interfaces: &'static [FabricInterface],
     }
+}
+
+mod mock_sdk {
+    pub use super::mock_types::*;
+
+    pub const WIT_PACKAGE: &str = "aspen:fabric@1.0.0";
+    pub const WIT_WORLD: &str = "fabric-component";
 
     pub struct ActorContext<'a> {
         pub trace: &'a mut Vec<String>,

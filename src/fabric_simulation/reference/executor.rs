@@ -27,18 +27,7 @@ impl ServiceExecutor {
         operations: std::collections::BTreeMap<String, ReferenceServiceOperation>,
         port_profiles: &[SimulatedPortProfile],
     ) -> crate::failures::Result<Self> {
-        if operations.values().any(|operation| operation.kind() != kind) {
-            return Err(crate::failures::Failure::invalid_harness(
-                "reference executor operation kind does not match its extension service",
-            ));
-        }
-        let port_profiles = port_profiles.iter().cloned().map(|profile| (profile.class, profile)).collect();
-        Ok(Self {
-            state: initial_reference_state(kind),
-            operations,
-            port_profiles,
-            last_transition: None,
-        })
+        Self::recovered(kind, operations, port_profiles, initial_reference_state(kind))
     }
 
     // r[impl molten.fabric_simulation.stateful_storage]
@@ -140,6 +129,21 @@ impl SystemExtensionExecutor for ServiceExecutor {
             checkpoint_ref: None,
             health: crate::system_extension::HealthState::Healthy,
         })
+    }
+    fn failure_class(&self) -> crate::system_extension::FailureClass {
+        crate::system_extension::FailureClass::Retryable
+    }
+    fn commit_admitted_outcome(
+        &mut self,
+        _invocation: &crate::system_extension::CallbackInvocation,
+        outcome: &crate::system_extension::CallbackOutcome,
+    ) -> std::result::Result<(), String> {
+        if let Some(state_ref) = &outcome.state_ref
+            && *state_ref != self.current_state_ref()
+        {
+            return Err("admitted outcome state_ref drifted from reference executor state".to_string());
+        }
+        Ok(())
     }
 }
 
@@ -247,16 +251,10 @@ pub fn reference_manifest_input(
         extension_id: format!("molten.reference.{service}.extension"),
         service_id: format!("molten.reference.{service}"),
         implementation_ref,
-        callback_groups: vec![
-            "initialize".to_string(),
-            "start".to_string(),
-            "request".to_string(),
-            "health".to_string(),
-            "checkpoint".to_string(),
-            "recover".to_string(),
-            "drain".to_string(),
-            "shutdown".to_string(),
-        ],
+        callback_groups: "initialize,start,request,health,checkpoint,recover,drain,shutdown"
+            .split(',')
+            .map(str::to_string)
+            .collect(),
         required_ports,
         optional_ports: Vec::new(),
         capability_refs: vec![blake3_ref(format!("capability:{service}").as_bytes())],

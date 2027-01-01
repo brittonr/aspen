@@ -5,159 +5,185 @@ use molten_raft_core::identity::ReplicaIdentity as _;
 use crate::member::backend::RaftStorageBackend;
 use crate::member::backend::RaftTransportBackend;
 
-impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> {
-    pub(in crate::member) fn apply_committed_entries(
-        &mut self,
-        entries: &[molten_raft_core::model::ReplicatedEntry],
-    ) -> Result<(), crate::member::RuntimeError> {
-        for entry in entries {
-            if let Some(err) = self.halted_error() {
-                return Err(err);
-            }
-            if entry.is_leader_noop() {
-                if let Ok(token) = crate::member::compute_fencing_token(entry.term, entry.index)
-                    && let Ok(entry_ref) = self.identity.entry_ref(entry)
-                {
-                    if token > self.highest_fencing_token {
-                        self.highest_fencing_token = token;
-                    }
-                    self.term_fence = Some(crate::member::TermFence {
-                        term: entry.term,
-                        term_start_index: entry.index,
-                        token,
-                        commit_receipt_ref: entry_ref,
-                    });
-                }
-                let prev_applied = self.verified_last_applied;
-                self.verified_last_applied = entry.index;
-                self.replica.last_applied = entry.index;
-                let hard = self.hard_state_snapshot(
-                    self.replica.current_term,
-                    self.replica.voted_for.clone(),
-                    matches!(self.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
-                );
-                if let Err(err) = self.store.save_hard_state(&hard) {
-                    self.verified_last_applied = prev_applied;
-                    self.replica.last_applied = prev_applied;
-                    self.halt_on_storage_error(&err);
-                    return Err(err);
-                }
-                continue;
-            }
-            let (fence, commit_receipt_ref) = match self.term_fence.as_ref().filter(|f| f.term == entry.term) {
-                Some(active) => (active.token, active.commit_receipt_ref.clone()),
-                None => match crate::member::compute_fencing_token(entry.term, entry.index) {
-                    Ok(token) => {
-                        if token > self.highest_fencing_token {
-                            self.highest_fencing_token = token;
-                        }
-                        let entry_ref = self.identity.entry_ref(entry).unwrap_or_default();
-                        (token, entry_ref)
-                    }
-                    Err(err) => {
-                        let halted_err = self.halt_on_apply_error(err.to_string());
-                        if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                            self.send_reply(pending.reply, Err(halted_err.clone()));
-                        }
-                        return Err(halted_err);
-                    }
-                },
-            };
-            let Some(payload) = self.payloads.get(&entry.command_ref).cloned() else {
-                let msg =
-                    format!("missing command payload for committed entry {} ({})", entry.index, entry.command_ref);
-                let err = self.halt_on_apply_error(msg);
-                if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                    self.send_reply(pending.reply, Err(err.clone()));
-                }
-                return Err(err);
-            };
-            match self.state_machine.apply(entry.index, entry.term, fence, &payload) {
-                Ok(response) => {
-                    let prev_applied = self.verified_last_applied;
-                    let prev_commits = self.applied_commits;
-                    self.applied_commits = self.applied_commits.saturating_add(1);
-                    self.verified_last_applied = entry.index;
-                    self.replica.last_applied = entry.index;
-                    let hard = self.hard_state_snapshot(
-                        self.replica.current_term,
-                        self.replica.voted_for.clone(),
-                        matches!(self.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
-                    );
-                    if let Err(err) = self.store.save_hard_state(&hard) {
-                        self.applied_commits = prev_commits;
-                        self.verified_last_applied = prev_applied;
-                        self.replica.last_applied = prev_applied;
-                        self.halt_on_storage_error(&err);
-                        if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                            self.send_reply(pending.reply, Err(err.clone()));
-                        }
-                        return Err(err);
-                    }
-                    if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                        let outcome = crate::member::CommitOutcome {
-                            leader_node: self.replica.node_id.clone(),
-                            term: entry.term,
-                            log_index: entry.index,
-                            fencing_token: fence,
-                            commit_receipt_ref,
-                            command_ref: entry.command_ref.clone(),
-                            response,
-                        };
-                        self.send_reply(pending.reply, Ok(outcome));
-                    }
-                }
-                Err(msg) => {
-                    // Fail-closed halt on apply error: do NOT increment `applied_commits`,
-                    // do NOT advance `last_applied`, and do NOT persist a skipped index.
-                    let err = self.halt_on_apply_error(format!("state machine apply failed at {}: {msg}", entry.index));
-                    if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                        self.send_reply(pending.reply, Err(err.clone()));
-                    }
-                    return Err(err);
-                }
-            }
+pub(in crate::member) fn committed_entries<S: RaftStorageBackend, T: RaftTransportBackend>(
+    driver: &mut super::RuntimeDriver<S, T>,
+    entries: &[molten_raft_core::model::ReplicatedEntry],
+) -> Result<(), crate::member::RuntimeError> {
+    for entry in entries {
+        if let Some(err) = driver.halted_error() {
+            return Err(err);
         }
-        Ok(())
+        if entry.is_leader_noop() {
+            leader_noop(driver, entry)?;
+        } else {
+            command_entry(driver, entry)?;
+        }
     }
+    Ok(())
+}
 
-    pub(super) fn maybe_create_snapshot(&mut self) {
-        let is_genesis_due = self.needs_genesis_snapshot
-            && self.replica.role == molten_raft_core::model::ReplicaRole::Leader
-            && self.replica.quorum_confirmed_term == Some(self.replica.current_term)
-            && self.replica.last_applied >= 1;
-        if !is_genesis_due && !molten_raft_core::transition::is_snapshot_due(&self.replica) {
-            return;
+fn leader_noop<S: RaftStorageBackend, T: RaftTransportBackend>(
+    driver: &mut super::RuntimeDriver<S, T>,
+    entry: &molten_raft_core::model::ReplicatedEntry,
+) -> Result<(), crate::member::RuntimeError> {
+    if let Ok(token) = crate::member::compute_fencing_token(entry.term, entry.index)
+        && let Ok(entry_ref) = driver.identity.entry_ref(entry)
+    {
+        if token > driver.highest_fencing_token {
+            driver.highest_fencing_token = token;
         }
-        match self.state_machine.create_snapshot() {
-            Ok(bytes) => {
-                let application_state_ref = crate::naming::content_ref_bytes(&bytes);
-                if is_genesis_due {
-                    let hard = self.hard_state_snapshot(
-                        self.replica.current_term,
-                        self.replica.voted_for.clone(),
-                        matches!(self.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
-                    );
-                    if let Err(err) = self.store.save_genesis_seed_parts(
-                        self.replica.last_applied,
-                        self.replica.current_term,
-                        &application_state_ref,
-                        &bytes,
-                        &hard,
-                    ) {
-                        self.halt_on_storage_error(&err);
-                        return;
-                    }
-                    self.has_genesis_seed = true;
+        driver.term_fence = Some(crate::member::TermFence {
+            term: entry.term,
+            term_start_index: entry.index,
+            token,
+            commit_receipt_ref: entry_ref,
+        });
+    }
+    let prev_applied = driver.verified_last_applied;
+    driver.verified_last_applied = entry.index;
+    driver.replica.last_applied = entry.index;
+    let hard = super::envelope::hard_state_snapshot(
+        driver,
+        driver.replica.current_term,
+        driver.replica.voted_for.clone(),
+        matches!(driver.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
+    );
+    if let Err(err) = driver.store.save_hard_state(&hard) {
+        driver.verified_last_applied = prev_applied;
+        driver.replica.last_applied = prev_applied;
+        driver.halt_on_storage_error(&err);
+        return Err(err);
+    }
+    Ok(())
+}
+
+fn resolve_entry_fence<S: RaftStorageBackend, T: RaftTransportBackend>(
+    driver: &mut super::RuntimeDriver<S, T>,
+    entry: &molten_raft_core::model::ReplicatedEntry,
+) -> Result<(u64, String), crate::member::RuntimeError> {
+    if let Some(active) = driver.term_fence.as_ref().filter(|f| f.term == entry.term) {
+        return Ok((active.token, active.commit_receipt_ref.clone()));
+    }
+    match crate::member::compute_fencing_token(entry.term, entry.index) {
+        Ok(token) => {
+            if token > driver.highest_fencing_token {
+                driver.highest_fencing_token = token;
+            }
+            let entry_ref = driver.identity.entry_ref(entry).unwrap_or_default();
+            Ok((token, entry_ref))
+        }
+        Err(err) => {
+            let halted_err = driver.halt_on_apply_error(err.to_string());
+            if let Some(pending) = driver.pending_proposals.remove(&entry.request_ref) {
+                driver.send_reply(pending.reply, Err(halted_err.clone()));
+            }
+            Err(halted_err)
+        }
+    }
+}
+
+fn command_entry<S: RaftStorageBackend, T: RaftTransportBackend>(
+    driver: &mut super::RuntimeDriver<S, T>,
+    entry: &molten_raft_core::model::ReplicatedEntry,
+) -> Result<(), crate::member::RuntimeError> {
+    let (fence, commit_receipt_ref) = resolve_entry_fence(driver, entry)?;
+    let Some(payload) = driver.payloads.get(&entry.command_ref).cloned() else {
+        let msg = format!("missing command payload for committed entry {} ({})", entry.index, entry.command_ref);
+        let err = driver.halt_on_apply_error(msg);
+        if let Some(pending) = driver.pending_proposals.remove(&entry.request_ref) {
+            driver.send_reply(pending.reply, Err(err.clone()));
+        }
+        return Err(err);
+    };
+    let response = match driver.state_machine.apply(entry.index, entry.term, fence, &payload) {
+        Ok(response) => response,
+        Err(msg) => {
+            // Fail-closed halt on apply error: do NOT increment `applied_commits`,
+            // do NOT advance `last_applied`, and do NOT persist a skipped index.
+            let err = driver.halt_on_apply_error(format!("state machine apply failed at {}: {msg}", entry.index));
+            if let Some(pending) = driver.pending_proposals.remove(&entry.request_ref) {
+                driver.send_reply(pending.reply, Err(err.clone()));
+            }
+            return Err(err);
+        }
+    };
+    let prev_applied = driver.verified_last_applied;
+    let prev_commits = driver.applied_commits;
+    driver.applied_commits = driver.applied_commits.saturating_add(1);
+    driver.verified_last_applied = entry.index;
+    driver.replica.last_applied = entry.index;
+    let hard = super::envelope::hard_state_snapshot(
+        driver,
+        driver.replica.current_term,
+        driver.replica.voted_for.clone(),
+        matches!(driver.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
+    );
+    if let Err(err) = driver.store.save_hard_state(&hard) {
+        driver.applied_commits = prev_commits;
+        driver.verified_last_applied = prev_applied;
+        driver.replica.last_applied = prev_applied;
+        driver.halt_on_storage_error(&err);
+        if let Some(pending) = driver.pending_proposals.remove(&entry.request_ref) {
+            driver.send_reply(pending.reply, Err(err.clone()));
+        }
+        return Err(err);
+    }
+    if let Some(pending) = driver.pending_proposals.remove(&entry.request_ref) {
+        driver.send_reply(
+            pending.reply,
+            Ok(crate::member::CommitOutcome {
+                leader_node: driver.replica.node_id.clone(),
+                term: entry.term,
+                log_index: entry.index,
+                fencing_token: fence,
+                commit_receipt_ref,
+                command_ref: entry.command_ref.clone(),
+                response,
+            }),
+        );
+    }
+    Ok(())
+}
+
+pub(super) fn maybe_create_snapshot<S: RaftStorageBackend, T: RaftTransportBackend>(
+    driver: &mut super::RuntimeDriver<S, T>,
+) {
+    let is_genesis_due = driver.needs_genesis_snapshot
+        && driver.replica.role == molten_raft_core::model::ReplicaRole::Leader
+        && driver.replica.quorum_confirmed_term == Some(driver.replica.current_term)
+        && driver.replica.last_applied >= 1;
+    if !is_genesis_due && !molten_raft_core::transition::is_snapshot_due(&driver.replica) {
+        return;
+    }
+    match driver.state_machine.create_snapshot() {
+        Ok(bytes) => {
+            let application_state_ref = crate::naming::content_ref_bytes(&bytes);
+            if is_genesis_due {
+                let hard = super::envelope::hard_state_snapshot(
+                    driver,
+                    driver.replica.current_term,
+                    driver.replica.voted_for.clone(),
+                    matches!(driver.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
+                );
+                if let Err(err) = driver.store.save_genesis_seed_parts(
+                    driver.replica.last_applied,
+                    driver.replica.current_term,
+                    &application_state_ref,
+                    &bytes,
+                    &hard,
+                ) {
+                    driver.halt_on_storage_error(&err);
+                    return;
                 }
-                self.pending_snapshot_bytes = Some(bytes);
-                self.needs_genesis_snapshot = false;
-                self.step(molten_raft_core::model::ReplicaEvent::CreateSnapshot { application_state_ref });
-                self.pending_snapshot_bytes = None;
+                driver.has_genesis_seed = true;
             }
-            Err(err) => {
-                self.last_error = Some(format!("create snapshot failed: {err}"));
-            }
+            driver.pending_snapshot_bytes = Some(bytes);
+            driver.needs_genesis_snapshot = false;
+            driver.step(molten_raft_core::model::ReplicaEvent::CreateSnapshot { application_state_ref });
+            driver.pending_snapshot_bytes = None;
+        }
+        Err(err) => {
+            driver.last_error = Some(format!("create snapshot failed: {err}"));
         }
     }
 }

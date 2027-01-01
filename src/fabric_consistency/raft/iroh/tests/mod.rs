@@ -197,6 +197,10 @@ impl ReplicaFrameSource for ScriptedFrames {
             frame
         })
     }
+
+    fn retire_abandoned_sessions(&mut self) -> crate::failures::Result<u64> {
+        Ok(0)
+    }
 }
 
 fn scripted_event(label: &str) -> ReceivedReplicaEvent {

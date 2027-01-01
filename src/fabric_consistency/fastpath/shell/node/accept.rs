@@ -61,17 +61,17 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         self.config_epoch = base.config_epoch;
         self.leader_id.clone_from(&base.leader_id);
         if base.term > self.term {
-            self.close_view();
+            super::leader::tally::close_view(self);
             self.term = base.term;
             self.reachable = std::iter::once(self.config.node_id.clone()).collect();
             self.pause_for(base.term);
         }
         let is_leading = self.lead.as_ref().is_some_and(|lead| lead.term == base.term);
         if base.is_leader && !is_leading {
-            self.begin_leadership();
+            super::leader::lead::begin_term(self);
         }
         if !base.is_leader && self.lead.is_some() {
-            self.close_leadership();
+            super::leader::lead::close_term(self);
         }
         Ok(())
     }
@@ -99,9 +99,11 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         self.reachable.insert(frame.from.clone());
         match frame.message {
             Message::Accept { operation, command } => self.on_accept(&frame.from, *operation, command),
-            Message::Acknowledge(acknowledgement) => self.on_acknowledgement(*acknowledgement),
+            Message::Acknowledge(acknowledgement) => super::leader::settle::on_acknowledgement(self, *acknowledgement),
             Message::RequestReports => self.on_request_reports(&frame.from),
-            Message::Report { report, commands } => self.on_report(&frame.from, report, commands),
+            Message::Report { report, commands } => {
+                super::leader::recover::on_report(self, &frame.from, report, commands)
+            }
             Message::Install { view } => self.on_install(&frame.from, view),
         }
         Ok(())
@@ -196,7 +198,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
     pub(super) fn observe_marker(&mut self, entry: &super::Entry) -> crate::failures::Result<()> {
         self.anchored.clear();
         if self.lead.as_ref().is_some_and(|lead| lead.is_marker(&entry.request_ref)) {
-            return self.resume(entry);
+            return super::leader::recover::resume(self, entry);
         }
         let state = self.gate.state().clone();
         match state.phase {

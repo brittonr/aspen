@@ -61,10 +61,10 @@ impl DurableScheduleRegistry {
             if !schedule.enabled {
                 continue;
             }
-            if !reap_or_keep_active_claim(schedule, now_tick, &mut outcome.expired_claims)? {
+            if !reap_or_keep_active_claim(schedule, now_tick, &mut outcome)? {
                 continue;
             }
-            if emit_pending_takeover(schedule, &self.completed_slots, &mut outcome.due_slots)? {
+            if emit_pending_takeover(schedule, &self.completed_slots, &mut outcome)? {
                 continue;
             }
             evaluate_schedule_cadence(schedule, now_tick, &self.completed_slots, &mut outcome)?;
@@ -94,7 +94,7 @@ impl DurableScheduleRegistry {
 fn reap_or_keep_active_claim(
     schedule: &mut super::DurableScheduleV1,
     now_tick: u64,
-    expired_claims: &mut Vec<super::ScheduleTriggerClaim>,
+    outcome: &mut super::ScheduleTickOutcome,
 ) -> Result<bool, super::DurableScheduleError> {
     let Some(claim) = schedule.active_claim.as_ref() else {
         return Ok(true);
@@ -103,11 +103,11 @@ fn reap_or_keep_active_claim(
         return Ok(false);
     }
     if let Some(expired) = schedule.active_claim.take() {
-        if expired_claims.len() >= super::MAX_DURABLE_SCHEDULES {
+        if outcome.expired_claims.len() >= super::MAX_DURABLE_SCHEDULES {
             return Err(super::DurableScheduleError::CapacityExceeded(super::MAX_DURABLE_SCHEDULES));
         }
         schedule.pending_takeover_slot = Some(expired.slot_epoch);
-        expired_claims.push(expired);
+        outcome.expired_claims.push(expired);
     }
     Ok(true)
 }
@@ -116,7 +116,7 @@ fn reap_or_keep_active_claim(
 fn emit_pending_takeover(
     schedule: &mut super::DurableScheduleV1,
     completed_slots: &std::collections::BTreeMap<(String, u64), super::CompletedSlotReceipt>,
-    due_slots: &mut Vec<super::DueScheduleSlot>,
+    outcome: &mut super::ScheduleTickOutcome,
 ) -> Result<bool, super::DurableScheduleError> {
     let Some(takeover_slot) = schedule.pending_takeover_slot else {
         return Ok(false);
@@ -126,7 +126,7 @@ fn emit_pending_takeover(
         schedule.pending_takeover_slot = None;
         return Ok(false);
     }
-    push_due_slot(due_slots, super::DueScheduleSlot {
+    push_due_slot(outcome, super::DueScheduleSlot {
         schedule_id: schedule.schedule_id.clone(),
         target_job: schedule.target_job.clone(),
         slot_epoch: takeover_slot,
@@ -167,7 +167,7 @@ fn evaluate_schedule_cadence(
         return Ok(());
     }
     schedule.next_due_tick = latest_due;
-    push_due_slot(&mut outcome.due_slots, super::DueScheduleSlot {
+    push_due_slot(outcome, super::DueScheduleSlot {
         schedule_id: schedule.schedule_id.clone(),
         target_job: schedule.target_job.clone(),
         slot_epoch: latest_due,
@@ -192,12 +192,12 @@ fn record_skipped_missed(
 }
 
 fn push_due_slot(
-    due_slots: &mut Vec<super::DueScheduleSlot>,
+    outcome: &mut super::ScheduleTickOutcome,
     slot: super::DueScheduleSlot,
 ) -> Result<(), super::DurableScheduleError> {
-    if due_slots.len() >= super::MAX_DURABLE_SCHEDULES {
+    if outcome.due_slots.len() >= super::MAX_DURABLE_SCHEDULES {
         return Err(super::DurableScheduleError::CapacityExceeded(super::MAX_DURABLE_SCHEDULES));
     }
-    due_slots.push(slot);
+    outcome.due_slots.push(slot);
     Ok(())
 }

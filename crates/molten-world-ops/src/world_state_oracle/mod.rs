@@ -9,6 +9,7 @@
 mod ports;
 mod process;
 mod records;
+mod scripts;
 
 pub use ports::*;
 pub use process::*;

@@ -121,7 +121,8 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
                 if frame_term >= self.replica.current_term {
                     match self.state_machine.install_snapshot(seed.snapshot_index, seed.snapshot_term, &seed.bytes) {
                         Ok(()) => {
-                            let hard = self.hard_state_snapshot(
+                            let hard = super::envelope::hard_state_snapshot(
+                                self,
                                 self.replica.current_term,
                                 self.replica.voted_for.clone(),
                                 matches!(self.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),

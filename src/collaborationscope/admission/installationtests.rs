@@ -11,6 +11,10 @@ impl crate::system_extension::SystemExtensionExecutor for Executor {
         crate::system_extension::ExecutionProfile::InProcessNative
     }
 
+    fn failure_class(&self) -> crate::system_extension::FailureClass {
+        crate::system_extension::FailureClass::Retryable
+    }
+
     fn invoke(
         &mut self,
         _invocation: &crate::system_extension::CallbackInvocation,
@@ -22,6 +26,14 @@ impl crate::system_extension::SystemExtensionExecutor for Executor {
             checkpoint_ref: None,
             health: crate::system_extension::HealthState::Healthy,
         })
+    }
+
+    fn commit_admitted_outcome(
+        &mut self,
+        _invocation: &crate::system_extension::CallbackInvocation,
+        _outcome: &crate::system_extension::CallbackOutcome,
+    ) -> std::result::Result<(), String> {
+        Ok(())
     }
 }
 

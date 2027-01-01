@@ -228,6 +228,10 @@ where
         ExecutionProfile::NativeProcess
     }
 
+    fn failure_class(&self) -> crate::system_extension::FailureClass {
+        crate::system_extension::FailureClass::Retryable
+    }
+
     fn invoke(&mut self, invocation: &CallbackInvocation) -> std::result::Result<CallbackOutcome, String> {
         self.invoke_native(invocation).map_err(|error| {
             // The receipt records the code; the bounded detail says why the code was chosen.

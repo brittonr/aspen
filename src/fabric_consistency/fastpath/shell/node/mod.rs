@@ -214,6 +214,23 @@ impl<D: AcceptanceDurability, B: ProposalBuffer, R: FastPathRouter> FastPathNode
         std::mem::take(&mut self.effects)
     }
 
+    /// Base and fast availability over the replicas heard from in this term.
+    pub fn availability(&self) -> molten_fastpath_core::acceleration::compose::PathAvailability {
+        leader::launch::availability(self)
+    }
+
+    /// Admit one client submission. Before the recovery marker commits, work is held, never
+    /// proposed; afterwards it takes the next durable acceptance position and enters the buffer.
+    pub fn submit(&mut self, operation: Operation, command: Command, fencing_epoch: u64) {
+        leader::lead::submit(self, operation, command, fencing_epoch);
+    }
+
+    /// What the base replica did with a released proposal: a refusal makes the submission
+    /// retryable, and a request the base engine already committed converges as committed.
+    pub fn on_proposal_receipt(&mut self, request_ref: &str, receipt: super::ProposalReceipt) {
+        leader::settle::on_proposal_receipt(self, request_ref, receipt);
+    }
+
     fn set_fault(&mut self, fault: NodeFault) {
         if self.fault.is_none() {
             tracing::warn!(target: "molten_fastpath", node = %self.config.node_id, ?fault, "fast path stopped routing");

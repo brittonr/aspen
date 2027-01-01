@@ -3,6 +3,8 @@
 //! Guarantees byte-for-byte canonical encoding and BLAKE3 identity parity with the Aspen host.
 // r[impl molten.wasm_component.official_aspen_sdk]
 
+mod impls;
+
 /// Default maximum single canonical Preserves payload size in bytes (256 KiB).
 pub const DEFAULT_MAX_PAYLOAD_BYTES: u64 = 262_144;
 /// Default bounded Preserves decode limits matching `molten.wasm.component.fabric.v1`.
@@ -99,198 +101,19 @@ pub trait PreservesCodec: Sized {
     fn decode_preserves(value: &molten_preserves_core::model::PackedValue) -> Result<Self, CodecError>;
 
     #[must_use]
-    fn to_canonical_bytes(&self) -> alloc::vec::Vec<u8> {
-        encode_canonical_bytes(&self.encode_preserves())
-    }
+    fn to_canonical_bytes(&self) -> alloc::vec::Vec<u8>;
 
     /// # Errors
     /// Returns [`CodecError`] if `bytes` are non-canonical or do not match the expected schema.
-    fn from_canonical_bytes(bytes: &[u8]) -> Result<Self, CodecError> {
-        Self::from_canonical_bytes_with_limits(bytes, &DEFAULT_DECODE_LIMITS)
-    }
+    fn from_canonical_bytes(bytes: &[u8]) -> Result<Self, CodecError>;
 
     /// # Errors
     /// Returns [`CodecError`] if `bytes` are non-canonical, exceed `limits`, or fail schema decode.
     fn from_canonical_bytes_with_limits(
         bytes: &[u8],
         limits: &molten_preserves_core::reader::DecodeLimits,
-    ) -> Result<Self, CodecError> {
-        let value = decode_canonical_bytes(bytes, limits)?;
-        Self::decode_preserves(&value)
-    }
+    ) -> Result<Self, CodecError>;
 
     #[must_use]
-    fn content_ref(&self) -> molten_preserves_core::identity::ContentRef {
-        canonical_content_ref(&self.to_canonical_bytes())
-    }
-}
-
-impl PreservesCodec for molten_preserves_core::model::PackedValue {
-    fn encode_preserves(&self) -> Self {
-        self.clone()
-    }
-
-    fn decode_preserves(value: &Self) -> Result<Self, CodecError> {
-        Ok(value.clone())
-    }
-}
-
-impl PreservesCodec for () {
-    fn encode_preserves(&self) -> molten_preserves_core::model::PackedValue {
-        molten_preserves_core::model::PackedValue::symbol_record("unit", alloc::vec::Vec::new())
-    }
-
-    fn decode_preserves(value: &molten_preserves_core::model::PackedValue) -> Result<Self, CodecError> {
-        value.symbol_record_fields("unit", 0).map(|_| ()).ok_or(CodecError::InvalidRecord { label: "unit" })
-    }
-}
-
-impl PreservesCodec for bool {
-    fn encode_preserves(&self) -> molten_preserves_core::model::PackedValue {
-        molten_preserves_core::model::PackedValue::Boolean(*self)
-    }
-
-    fn decode_preserves(value: &molten_preserves_core::model::PackedValue) -> Result<Self, CodecError> {
-        match value {
-            molten_preserves_core::model::PackedValue::Boolean(flag) => Ok(*flag),
-            molten_preserves_core::model::PackedValue::Double(_)
-            | molten_preserves_core::model::PackedValue::SignedInteger(_)
-            | molten_preserves_core::model::PackedValue::String(_)
-            | molten_preserves_core::model::PackedValue::ByteString(_)
-            | molten_preserves_core::model::PackedValue::Symbol(_)
-            | molten_preserves_core::model::PackedValue::Record(_)
-            | molten_preserves_core::model::PackedValue::Sequence(_)
-            | molten_preserves_core::model::PackedValue::Set(_)
-            | molten_preserves_core::model::PackedValue::Dictionary(_)
-            | molten_preserves_core::model::PackedValue::Embedded(_) => {
-                Err(CodecError::TypeMismatch { expected: "boolean" })
-            }
-        }
-    }
-}
-
-impl PreservesCodec for u64 {
-    fn encode_preserves(&self) -> molten_preserves_core::model::PackedValue {
-        molten_preserves_core::model::PackedValue::from(*self)
-    }
-
-    fn decode_preserves(value: &molten_preserves_core::model::PackedValue) -> Result<Self, CodecError> {
-        let molten_preserves_core::model::PackedValue::SignedInteger(integer) = value else {
-            return Err(CodecError::TypeMismatch { expected: "u64" });
-        };
-        integer.to_u64().ok_or(CodecError::IntegerOutOfRange)
-    }
-}
-
-impl PreservesCodec for u32 {
-    fn encode_preserves(&self) -> molten_preserves_core::model::PackedValue {
-        molten_preserves_core::model::PackedValue::from(u64::from(*self))
-    }
-
-    fn decode_preserves(value: &molten_preserves_core::model::PackedValue) -> Result<Self, CodecError> {
-        let wide = u64::decode_preserves(value)?;
-        Self::try_from(wide).map_err(|_| CodecError::IntegerOutOfRange)
-    }
-}
-
-impl PreservesCodec for i64 {
-    fn encode_preserves(&self) -> molten_preserves_core::model::PackedValue {
-        molten_preserves_core::model::PackedValue::from(*self)
-    }
-
-    fn decode_preserves(value: &molten_preserves_core::model::PackedValue) -> Result<Self, CodecError> {
-        let molten_preserves_core::model::PackedValue::SignedInteger(integer) = value else {
-            return Err(CodecError::TypeMismatch { expected: "i64" });
-        };
-        integer.to_i128().and_then(|val| Self::try_from(val).ok()).ok_or(CodecError::IntegerOutOfRange)
-    }
-}
-
-impl PreservesCodec for alloc::string::String {
-    fn encode_preserves(&self) -> molten_preserves_core::model::PackedValue {
-        molten_preserves_core::model::PackedValue::String(self.clone())
-    }
-
-    fn decode_preserves(value: &molten_preserves_core::model::PackedValue) -> Result<Self, CodecError> {
-        value.as_str().map(Self::from).ok_or(CodecError::TypeMismatch { expected: "string" })
-    }
-}
-
-impl PreservesCodec for alloc::vec::Vec<u8> {
-    fn encode_preserves(&self) -> molten_preserves_core::model::PackedValue {
-        molten_preserves_core::model::PackedValue::ByteString(self.clone())
-    }
-
-    fn decode_preserves(value: &molten_preserves_core::model::PackedValue) -> Result<Self, CodecError> {
-        match value {
-            molten_preserves_core::model::PackedValue::ByteString(bytes) => Ok(bytes.clone()),
-            molten_preserves_core::model::PackedValue::Boolean(_)
-            | molten_preserves_core::model::PackedValue::Double(_)
-            | molten_preserves_core::model::PackedValue::SignedInteger(_)
-            | molten_preserves_core::model::PackedValue::String(_)
-            | molten_preserves_core::model::PackedValue::Symbol(_)
-            | molten_preserves_core::model::PackedValue::Record(_)
-            | molten_preserves_core::model::PackedValue::Sequence(_)
-            | molten_preserves_core::model::PackedValue::Set(_)
-            | molten_preserves_core::model::PackedValue::Dictionary(_)
-            | molten_preserves_core::model::PackedValue::Embedded(_) => Err(CodecError::TypeMismatch {
-                expected: "byte-string",
-            }),
-        }
-    }
-}
-
-impl PreservesCodec for molten_preserves_core::identity::ContentRef {
-    fn encode_preserves(&self) -> molten_preserves_core::model::PackedValue {
-        molten_preserves_core::model::PackedValue::string(self.as_str())
-    }
-
-    fn decode_preserves(value: &molten_preserves_core::model::PackedValue) -> Result<Self, CodecError> {
-        let text = value.as_str().ok_or(CodecError::TypeMismatch {
-            expected: "content-ref string",
-        })?;
-        Self::parse(text).map_err(CodecError::InvalidRef)
-    }
-}
-
-impl<T: PreservesCodec> PreservesCodec for Option<T> {
-    fn encode_preserves(&self) -> molten_preserves_core::model::PackedValue {
-        match self {
-            None => molten_preserves_core::model::PackedValue::symbol_record("none", alloc::vec::Vec::new()),
-            Some(inner) => {
-                molten_preserves_core::model::PackedValue::symbol_record("some", alloc::vec![inner.encode_preserves()])
-            }
-        }
-    }
-
-    fn decode_preserves(value: &molten_preserves_core::model::PackedValue) -> Result<Self, CodecError> {
-        if value.symbol_record_fields("none", 0).is_some() {
-            return Ok(None);
-        }
-        let Some([inner]) = value.symbol_record_fields("some", 1) else {
-            return Err(CodecError::InvalidRecord { label: "some|none" });
-        };
-        T::decode_preserves(inner).map(Some)
-    }
-}
-
-impl<T: PreservesCodec> PreservesCodec for alloc::vec::Vec<T> {
-    fn encode_preserves(&self) -> molten_preserves_core::model::PackedValue {
-        let mut items = alloc::vec::Vec::with_capacity(self.len());
-        for entry in self {
-            items.push(entry.encode_preserves());
-        }
-        molten_preserves_core::model::PackedValue::Sequence(items)
-    }
-
-    fn decode_preserves(value: &molten_preserves_core::model::PackedValue) -> Result<Self, CodecError> {
-        let molten_preserves_core::model::PackedValue::Sequence(items) = value else {
-            return Err(CodecError::TypeMismatch { expected: "sequence" });
-        };
-        let mut decoded = alloc::vec::Vec::with_capacity(items.len());
-        for item in items {
-            decoded.push(T::decode_preserves(item)?);
-        }
-        Ok(decoded)
-    }
+    fn content_ref(&self) -> molten_preserves_core::identity::ContentRef;
 }

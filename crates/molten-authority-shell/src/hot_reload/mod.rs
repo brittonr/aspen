@@ -68,7 +68,7 @@ impl OperationalGrantHub {
         Ok(Self {
             shared: std::sync::Arc::new(crate::hotreload::WatchShared {
                 startup_decision,
-                state: std::sync::RwLock::new(crate::hotreload::GrantHubState {
+                state: std::sync::Mutex::new(crate::hotreload::GrantHubState {
                     grant_set,
                     policy,
                     min_epoch,
@@ -77,7 +77,6 @@ impl OperationalGrantHub {
                     watch_version: 1,
                 }),
                 changed: std::sync::Condvar::new(),
-                wait_lock: std::sync::Mutex::new(1),
             }),
         })
     }
@@ -91,23 +90,23 @@ impl OperationalGrantHub {
     pub fn subscribe(&self) -> OperationalGrantWatcher {
         OperationalGrantWatcher {
             shared: std::sync::Arc::clone(&self.shared),
-            last_seen_version: self.shared.read_state().watch_version,
+            last_seen_version: self.shared.lock_state().watch_version,
         }
     }
 
     #[must_use]
     pub fn current_grant_set(&self) -> ActiveOperationalGrantSet {
-        self.shared.read_state().grant_set.clone()
+        self.shared.lock_state().grant_set.clone()
     }
 
     #[must_use]
     pub fn watch_version(&self) -> u64 {
-        self.shared.read_state().watch_version
+        self.shared.lock_state().watch_version
     }
 
     #[must_use]
     pub fn evaluate_fsm(&self, now_secs: u64) -> OperationalGrantFsmReport {
-        let guard = self.shared.read_state();
+        let guard = self.shared.lock_state();
         evaluate_operational_grant_fsm(&molten_capability_authority_core::hot_rotation::HotRotationEvalInput {
             grant: guard.grant_set.active_grant(),
             policy: &guard.policy,
@@ -132,8 +131,8 @@ impl OperationalGrantHub {
         ActiveOperationalGrantSet,
         molten_capability_authority_core::hot_rotation::HotRotationDenial,
     > {
-        let (swapped, new_version) = {
-            let mut guard = self.shared.write_state();
+        let swapped = {
+            let mut guard = self.shared.lock_state();
             let swapped = apply_operational_grant_swap(HotRotationSwapInput {
                 current: &guard.grant_set,
                 expected_plan,
@@ -148,9 +147,9 @@ impl OperationalGrantHub {
                 guard.cluster_revocation_epoch.max(swapped.active_grant().revocation_epoch);
             guard.grant_set = swapped.clone();
             guard.watch_version = guard.watch_version.saturating_add(1);
-            (swapped, guard.watch_version)
+            self.shared.changed.notify_all();
+            swapped
         };
-        self.notify_version(new_version);
         Ok(swapped)
     }
 
@@ -180,17 +179,15 @@ impl OperationalGrantHub {
 
     /// Immediately revoke a grant, subject, issuer, or parent reference and notify all watchers.
     pub fn revoke_ref(&self, target_ref: impl Into<String>) -> u64 {
-        let new_version = {
-            let mut guard = self.shared.write_state();
-            let target = target_ref.into();
-            if !target.is_empty() && guard.revoked_refs.len() < MAX_HUB_REVOKED_REFS {
-                guard.revoked_refs.insert(target);
-            }
-            guard.cluster_revocation_epoch = guard.cluster_revocation_epoch.saturating_add(1);
-            guard.watch_version = guard.watch_version.saturating_add(1);
-            guard.watch_version
-        };
-        self.notify_version(new_version);
+        let mut guard = self.shared.lock_state();
+        let target = target_ref.into();
+        if !target.is_empty() && guard.revoked_refs.len() < MAX_HUB_REVOKED_REFS {
+            guard.revoked_refs.insert(target);
+        }
+        guard.cluster_revocation_epoch = guard.cluster_revocation_epoch.saturating_add(1);
+        guard.watch_version = guard.watch_version.saturating_add(1);
+        let new_version = guard.watch_version;
+        self.shared.changed.notify_all();
         new_version
     }
 
@@ -198,7 +195,7 @@ impl OperationalGrantHub {
     /// immutable once-per-start [`StartupProductionDecision`].
     #[must_use]
     pub fn admit_effect(&self, requested_scope: &str, now_secs: u64) -> OperationalEffectDecision {
-        let guard = self.shared.read_state();
+        let guard = self.shared.lock_state();
         admit_operational_effect(&OperationalEffectAdmissionInput {
             grant_set: &guard.grant_set,
             policy: &guard.policy,
@@ -208,14 +205,5 @@ impl OperationalGrantHub {
             revoked_refs: &guard.revoked_refs,
             cluster_revocation_epoch: guard.cluster_revocation_epoch,
         })
-    }
-
-    fn notify_version(&self, new_version: u64) {
-        let mut version_guard = match self.shared.wait_lock.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        *version_guard = new_version;
-        self.shared.changed.notify_all();
     }
 }

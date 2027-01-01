@@ -233,7 +233,5 @@ pub trait ExtensionRoleLifecyclePort {
     /// Observe the outcome of the role effect for one exact recorded intent of `transition`.
     /// Ports that keep no intent-bound effect record report `Unknown`, so recovery stays
     /// uncertain rather than trusting a caller's claim.
-    fn observe_intent(&mut self, _transition: &AssignmentTransition, _intent_ref: &str) -> RoleEffectObservation {
-        RoleEffectObservation::Unknown
-    }
+    fn observe_intent(&mut self, transition: &AssignmentTransition, intent_ref: &str) -> RoleEffectObservation;
 }

@@ -78,7 +78,7 @@ impl super::LiveComputeActuator {
             .ok_or_else(|| super::refused(format!("unknown allocation {allocation_id} for teardown")))?;
 
         // Fail closed BEFORE mutating locks or accounting if cgroup v2 teardown fails.
-        let cgroup_removed = if let Some(base) = &self.config.cgroup_root {
+        let is_cgroup_removed = if let Some(base) = &self.config.cgroup_root {
             molten_node_host::compute_agent::host_fs::teardown_cgroup_v2(base, &cgroup_name).map_err(|err| {
                 crate::ports::BackendIssue {
                     message: format!("failed to tear down cgroup v2 leaf {cgroup_name}: {err}"),
@@ -116,7 +116,7 @@ impl super::LiveComputeActuator {
             enforcement: molten_core::compute_capacity::EnforcementStrength::BackendFenced,
         };
         self.record_retired_release(rec.allocation.id, evidence.clone());
-        Ok((evidence, cgroup_removed))
+        Ok((evidence, is_cgroup_removed))
     }
 
     fn record_retired_release(

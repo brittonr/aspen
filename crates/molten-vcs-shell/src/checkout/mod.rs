@@ -37,7 +37,7 @@ pub fn create_workspace_with_id(
         ref_name,
         agent_id,
         now_tick,
-        lease_ttl_ticks,
+        lease_ttl_ticks: _,
         dir: workspace_dir,
     } = *request;
     molten_vcs_core::validate_identifier("workspace_id", workspace_id)?;

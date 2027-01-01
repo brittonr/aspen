@@ -13,9 +13,7 @@ pub trait SystemExtensionExecutor {
 
     /// Classification of the latest executor error. An accepted, unresolved
     /// effect must return a non-retryable class rather than request a restart.
-    fn failure_class(&self) -> super::FailureClass {
-        super::FailureClass::Retryable
-    }
+    fn failure_class(&self) -> super::FailureClass;
 
     /// Invoke admitted code. The host passes only canonical callback context;
     /// execution profiles own any stronger isolation or process boundary.
@@ -24,11 +22,9 @@ pub trait SystemExtensionExecutor {
 
     fn commit_admitted_outcome(
         &mut self,
-        _invocation: &super::CallbackInvocation,
-        _outcome: &super::CallbackOutcome,
-    ) -> std::result::Result<(), String> {
-        Ok(())
-    }
+        invocation: &super::CallbackInvocation,
+        outcome: &super::CallbackOutcome,
+    ) -> std::result::Result<(), String>;
 }
 
 pub trait FabricEffectPort {

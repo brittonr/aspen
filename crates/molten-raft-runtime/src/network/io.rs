@@ -22,9 +22,9 @@ impl LatestSnapshotSlot {
 }
 
 pub(super) struct ControlSenderConfig {
-    pub(super) endpoint: super::quic::QuicEndpoint,
+    pub(super) endpoint: super::driver::QuicEndpoint,
     pub(super) pool: std::sync::Arc<super::PeerConnectionPool>,
-    pub(super) peer_addr: super::quic::PeerEndpointAddr,
+    pub(super) peer_addr: super::driver::PeerEndpointAddr,
     pub(super) rx: tokio::sync::mpsc::Receiver<Vec<u8>>,
     pub(super) isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub(super) shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -57,9 +57,9 @@ pub(super) fn spawn_control_sender(config: ControlSenderConfig) -> tokio::task::
 }
 
 pub(super) struct SnapshotSenderConfig {
-    pub(super) endpoint: super::quic::QuicEndpoint,
+    pub(super) endpoint: super::driver::QuicEndpoint,
     pub(super) pool: std::sync::Arc<super::PeerConnectionPool>,
-    pub(super) peer_addr: super::quic::PeerEndpointAddr,
+    pub(super) peer_addr: super::driver::PeerEndpointAddr,
     pub(super) slot: std::sync::Arc<LatestSnapshotSlot>,
     pub(super) counters: std::sync::Arc<super::TransportCounters>,
     pub(super) isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -97,9 +97,9 @@ pub(super) fn spawn_snapshot_sender(config: SnapshotSenderConfig) -> tokio::task
 }
 
 async fn send_one_pooled_frame(
-    endpoint: &super::quic::QuicEndpoint,
+    endpoint: &super::driver::QuicEndpoint,
     pool: &super::PeerConnectionPool,
-    peer_addr: &super::quic::PeerEndpointAddr,
+    peer_addr: &super::driver::PeerEndpointAddr,
     bytes: &[u8],
     timeout: std::time::Duration,
 ) -> Result<(), ()> {
@@ -130,7 +130,7 @@ async fn send_one_pooled_frame(
 }
 
 pub(super) struct IngressLoopConfig {
-    pub(super) endpoint: super::quic::QuicEndpoint,
+    pub(super) endpoint: super::driver::QuicEndpoint,
     pub(super) local_node_id: String,
     pub(super) key: crate::protocol::ClusterKey,
     pub(super) allowed_senders: std::sync::Arc<std::collections::BTreeMap<iroh_base::PublicKey, String>>,
@@ -152,7 +152,7 @@ struct PeerConnectionContext {
     shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
-async fn serve_incoming_peer_connection(incoming: super::quic::QuicIncoming, ctx: PeerConnectionContext) {
+async fn serve_incoming_peer_connection(incoming: super::driver::QuicIncoming, ctx: PeerConnectionContext) {
     let Ok(conn) = tokio::time::timeout(super::IO_TIMEOUT, incoming.accept()).await else {
         return;
     };

@@ -31,6 +31,10 @@ impl crate::fabric_consistency::raft::ReplicaFrameSource for ScriptedFastPath {
             Ok(frame)
         })
     }
+
+    fn retire_abandoned_sessions(&mut self) -> crate::failures::Result<u64> {
+        Ok(0)
+    }
 }
 
 fn scripted_frame(label: &str) -> Frame {

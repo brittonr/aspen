@@ -79,6 +79,11 @@ struct DedupRecord {
     invocation_id: String,
 }
 
+struct RouterState {
+    dedup_registry: std::collections::BTreeMap<String, DedupRecord>,
+    transcripts: Vec<RecordedRpcTranscript>,
+}
+
 /// Concurrent multiplexed unary router for `molten-fabric-wit-rpc-v1` enforcing identical
 /// admission, callee binding, retry/dedup, and replayable transcript laws on local and remote
 /// channels.
@@ -88,8 +93,7 @@ pub struct Router {
     max_concurrent_streams: u32,
     concurrency_gate: std::sync::Arc<tokio::sync::Semaphore>,
     next_sequence: std::sync::atomic::AtomicU64,
-    dedup_registry: std::sync::Mutex<std::collections::BTreeMap<String, DedupRecord>>,
-    transcripts: std::sync::Mutex<Vec<RecordedRpcTranscript>>,
+    state: std::sync::Mutex<RouterState>,
     handler: std::sync::Arc<dyn CalleeHandler>,
 }
 
@@ -113,14 +117,16 @@ impl Router {
             max_concurrent_streams: config.max_concurrent_streams,
             concurrency_gate: std::sync::Arc::new(tokio::sync::Semaphore::new(permits)),
             next_sequence: std::sync::atomic::AtomicU64::new(0),
-            dedup_registry: std::sync::Mutex::new(std::collections::BTreeMap::new()),
-            transcripts: std::sync::Mutex::new(Vec::new()),
+            state: std::sync::Mutex::new(RouterState {
+                dedup_registry: std::collections::BTreeMap::new(),
+                transcripts: Vec::new(),
+            }),
             handler: config.handler,
         })
     }
 
     pub fn transcripts(&self) -> Vec<RecordedRpcTranscript> {
-        self.transcripts.lock().map(|guard| guard.clone()).unwrap_or_default()
+        self.state.lock().map(|guard| guard.transcripts.clone()).unwrap_or_default()
     }
 
     /// Executes full pre-effect admission, callee component verification, dedup enforcement,
@@ -216,13 +222,13 @@ impl Router {
         &self,
         retry_dedup: &molten_wasm_policy_core::witrpc::model::RetryDedupContext,
     ) -> Result<(), molten_wasm_policy_core::witrpc::model::DenialReceipt> {
-        let mut guard = self.dedup_registry.lock().map_err(|_| {
+        let mut guard = self.state.lock().map_err(|_| {
             molten_wasm_policy_core::witrpc::planning::build_denial_receipt(
                 molten_wasm_policy_core::witrpc::model::DenialClass::RetryPolicyDenied,
                 "dedup registry lock poisoned",
             )
         })?;
-        if let Some(existing) = guard.get(&retry_dedup.operation_id) {
+        if let Some(existing) = guard.dedup_registry.get(&retry_dedup.operation_id) {
             if existing.dedup_key_ref != retry_dedup.dedup_key_ref
                 || existing.invocation_id != retry_dedup.invocation_id
             {
@@ -236,13 +242,13 @@ impl Router {
                 "duplicate invocation replay is denied under zero automatic retries",
             ));
         }
-        if guard.len() >= MAX_DEDUP_ENTRIES {
+        if guard.dedup_registry.len() >= MAX_DEDUP_ENTRIES {
             return Err(molten_wasm_policy_core::witrpc::planning::build_denial_receipt(
                 molten_wasm_policy_core::witrpc::model::DenialClass::ResourceLimitDenied,
                 "dedup registry capacity ceiling reached",
             ));
         }
-        guard.insert(retry_dedup.operation_id.clone(), DedupRecord {
+        guard.dedup_registry.insert(retry_dedup.operation_id.clone(), DedupRecord {
             dedup_key_ref: retry_dedup.dedup_key_ref.clone(),
             invocation_id: retry_dedup.invocation_id.clone(),
         });
@@ -253,19 +259,19 @@ impl Router {
         &self,
         recorded: RecordedRpcTranscript,
     ) -> Result<(), molten_wasm_policy_core::witrpc::model::DenialReceipt> {
-        let mut guard = self.transcripts.lock().map_err(|_| {
+        let mut guard = self.state.lock().map_err(|_| {
             molten_wasm_policy_core::witrpc::planning::build_denial_receipt(
                 molten_wasm_policy_core::witrpc::model::DenialClass::TranscriptTampered,
                 "transcript log lock poisoned",
             )
         })?;
-        if guard.len() >= MAX_TRANSCRIPT_RECORDS {
+        if guard.transcripts.len() >= MAX_TRANSCRIPT_RECORDS {
             return Err(molten_wasm_policy_core::witrpc::planning::build_denial_receipt(
                 molten_wasm_policy_core::witrpc::model::DenialClass::ResourceLimitDenied,
                 "transcript log capacity ceiling reached",
             ));
         }
-        guard.push(recorded);
+        guard.transcripts.push(recorded);
         Ok(())
     }
 }

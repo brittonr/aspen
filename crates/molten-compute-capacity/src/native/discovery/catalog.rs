@@ -5,12 +5,14 @@
 //! `#[serde(deny_unknown_fields)]` `ComputeOfferV1` parsers in `kiln-adapter-herdr` and
 //! `kiln-adapter-lattice`.
 
+mod classify;
 mod graph;
 mod render;
 mod types;
 mod wire;
 
 pub use graph::compute_topology_digest;
+pub use render::FleetGresOfferEpoch;
 pub use render::project_fleet_gres_offer;
 pub use render::to_fleet_gres_offer_json;
 pub use types::FleetAcceleratorGresDescriptor;

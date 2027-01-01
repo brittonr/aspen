@@ -1,6 +1,6 @@
 //! Core Raft runtime driver event loop, step orchestrator, halt fencing, and telemetry publisher.
 
-mod apply;
+pub(super) mod apply;
 mod client;
 mod dispatch;
 mod envelope;
@@ -97,10 +97,10 @@ impl RuntimeDriver<crate::storage::RedbRaftStore, crate::network::IrohRaftTransp
                 maybe_cmd = cmd_rx.recv() => {
                     match maybe_cmd {
                         Some(super::backend::DriverCommand::Propose { expected_fence, request_ref, payload, reply }) => {
-                            self.on_propose(expected_fence, request_ref, payload, reply);
+                            client::on_propose(&mut self, expected_fence, request_ref, payload, reply);
                         }
                         Some(super::backend::DriverCommand::ReadIndex { request_ref, mode, reply }) => {
-                            self.on_read_index(request_ref, mode, reply);
+                            client::on_read_index(&mut self, request_ref, mode, reply);
                         }
                         Some(super::backend::DriverCommand::TransferLeadership { target_id, reply }) => {
                             let res = self.on_transfer_request(target_id);
@@ -199,7 +199,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                     self.fail_pending_leadership_lost();
                 }
                 if !self.is_halted() {
-                    self.maybe_create_snapshot();
+                    apply::maybe_create_snapshot(self);
                 }
             }
             Err(error) => {

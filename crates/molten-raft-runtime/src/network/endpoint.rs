@@ -2,14 +2,14 @@
 //! for `molten-raft-runtime`.
 
 pub(super) struct PeerHandle {
-    pub(super) endpoint_addr: super::quic::PeerEndpointAddr,
+    pub(super) endpoint_addr: super::driver::PeerEndpointAddr,
     pub(super) control_tx: tokio::sync::mpsc::Sender<Vec<u8>>,
     pub(super) snapshot_slot: std::sync::Arc<super::io::LatestSnapshotSlot>,
 }
 
 /// Live Iroh QUIC transport for one Raft voter.
 pub struct IrohRaftTransport {
-    pub(super) endpoint: super::quic::QuicEndpoint,
+    pub(super) endpoint: super::driver::QuicEndpoint,
     pub(super) local_addr: std::net::SocketAddr,
     pub(super) key: crate::protocol::ClusterKey,
     pub(super) relay_policy: super::MeshRelayPolicy,

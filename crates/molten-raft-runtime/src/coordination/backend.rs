@@ -116,6 +116,12 @@ impl ReplicatedCoordinationBackend {
     }
 }
 
+#[derive(Debug)]
+struct LocalOnlyState {
+    machine: super::engine::ReplicatedCoordinationMachine,
+    next_index: u64,
+}
+
 /// Explicitly separated single-process local-only coordination backend.
 ///
 /// Labeled strictly `LocalOnlySingleProcess`: admits only `LocalCommitted` and `LocalStale`
@@ -124,8 +130,7 @@ impl ReplicatedCoordinationBackend {
 // r[impl molten.coordination.replicated_raft_backend]
 #[derive(Debug)]
 pub struct LocalOnlyCoordinationBackend {
-    machine: std::sync::Mutex<super::engine::ReplicatedCoordinationMachine>,
-    next_index: std::sync::Mutex<u64>,
+    state: std::sync::Mutex<LocalOnlyState>,
 }
 
 impl Default for LocalOnlyCoordinationBackend {
@@ -138,8 +143,10 @@ impl LocalOnlyCoordinationBackend {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            machine: std::sync::Mutex::new(super::engine::ReplicatedCoordinationMachine::new()),
-            next_index: std::sync::Mutex::new(1),
+            state: std::sync::Mutex::new(LocalOnlyState {
+                machine: super::engine::ReplicatedCoordinationMachine::new(),
+                next_index: 1,
+            }),
         }
     }
 
@@ -152,17 +159,13 @@ impl LocalOnlyCoordinationBackend {
         &self,
         command: super::types::CoordinationCommand,
     ) -> Result<super::outcomes::CoordinationOutcome, super::outcomes::CoordinationBackendError> {
-        let mut idx = self
-            .next_index
-            .lock()
-            .map_err(|_| super::outcomes::CoordinationBackendError::Codec("local index lock poisoned".to_owned()))?;
-        let log_index = *idx;
-        *idx = idx.saturating_add(1);
         let mut guard = self
-            .machine
+            .state
             .lock()
-            .map_err(|_| super::outcomes::CoordinationBackendError::Codec("local machine lock poisoned".to_owned()))?;
-        match guard.apply_committed(log_index, 1, command) {
+            .map_err(|_| super::outcomes::CoordinationBackendError::Codec("local state lock poisoned".to_owned()))?;
+        let log_index = guard.next_index;
+        guard.next_index = guard.next_index.saturating_add(1);
+        match guard.machine.apply_committed(log_index, 1, command) {
             super::outcomes::AppliedCoordinationResult::Applied(outcome) => Ok(outcome),
             super::outcomes::AppliedCoordinationResult::Denied(denial) => {
                 Err(super::outcomes::CoordinationBackendError::Denied(denial))
@@ -176,10 +179,10 @@ impl LocalOnlyCoordinationBackend {
         mode: super::types::LocalOnlyReadMode,
     ) -> Result<super::outcomes::CoordinationReadReceipt, super::outcomes::CoordinationBackendError> {
         let guard = self
-            .machine
+            .state
             .lock()
-            .map_err(|_| super::outcomes::CoordinationBackendError::Codec("local machine lock poisoned".to_owned()))?;
-        let snapshot = guard.snapshot_view();
+            .map_err(|_| super::outcomes::CoordinationBackendError::Codec("local state lock poisoned".to_owned()))?;
+        let snapshot = guard.machine.snapshot_view();
         Ok(super::outcomes::CoordinationReadReceipt {
             execution_mode: super::types::CoordinationExecutionMode::LocalOnlySingleProcess,
             read_mode: mode.as_str().to_owned(),

@@ -26,21 +26,13 @@ impl core::fmt::Debug for GrantHubState {
 #[derive(Debug)]
 pub(crate) struct WatchShared {
     pub(crate) startup_decision: molten_capability_authority_core::cadence::StartupProductionDecision,
-    pub(crate) state: std::sync::RwLock<GrantHubState>,
+    pub(crate) state: std::sync::Mutex<GrantHubState>,
     pub(crate) changed: std::sync::Condvar,
-    pub(crate) wait_lock: std::sync::Mutex<u64>,
 }
 
 impl WatchShared {
-    pub(crate) fn read_state(&self) -> std::sync::RwLockReadGuard<'_, GrantHubState> {
-        match self.state.read() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        }
-    }
-
-    pub(crate) fn write_state(&self) -> std::sync::RwLockWriteGuard<'_, GrantHubState> {
-        match self.state.write() {
+    pub(crate) fn lock_state(&self) -> std::sync::MutexGuard<'_, GrantHubState> {
+        match self.state.lock() {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         }
@@ -67,7 +59,7 @@ pub struct OperationalGrantWatcher {
 impl OperationalGrantWatcher {
     #[must_use]
     pub fn latest(&self) -> molten_capability_authority_core::cadence::ActiveOperationalGrantSet {
-        self.shared.read_state().grant_set.clone()
+        self.shared.lock_state().grant_set.clone()
     }
 
     #[must_use]
@@ -77,19 +69,19 @@ impl OperationalGrantWatcher {
 
     #[must_use]
     pub fn has_changed(&self) -> bool {
-        self.shared.read_state().watch_version > self.last_seen_version
+        self.shared.lock_state().watch_version > self.last_seen_version
     }
 
     #[must_use]
     pub fn observe_latest(&mut self) -> molten_capability_authority_core::cadence::ActiveOperationalGrantSet {
-        let guard = self.shared.read_state();
+        let guard = self.shared.lock_state();
         self.last_seen_version = guard.watch_version;
         guard.grant_set.clone()
     }
 
     #[must_use]
     pub fn try_recv_latest(&mut self) -> Option<molten_capability_authority_core::cadence::ActiveOperationalGrantSet> {
-        let guard = self.shared.read_state();
+        let guard = self.shared.lock_state();
         if guard.watch_version <= self.last_seen_version {
             return None;
         }
@@ -99,18 +91,14 @@ impl OperationalGrantWatcher {
 
     #[must_use]
     pub fn wait_for_change(&mut self) -> molten_capability_authority_core::cadence::ActiveOperationalGrantSet {
-        {
-            let mut version_guard = match self.shared.wait_lock.lock() {
+        let mut guard = self.shared.lock_state();
+        while guard.watch_version <= self.last_seen_version {
+            guard = match self.shared.changed.wait(guard) {
                 Ok(guard) => guard,
                 Err(poisoned) => poisoned.into_inner(),
             };
-            while *version_guard <= self.last_seen_version {
-                version_guard = match self.shared.changed.wait(version_guard) {
-                    Ok(guard) => guard,
-                    Err(poisoned) => poisoned.into_inner(),
-                };
-            }
         }
-        self.observe_latest()
+        self.last_seen_version = guard.watch_version;
+        guard.grant_set.clone()
     }
 }

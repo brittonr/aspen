@@ -39,14 +39,14 @@ impl super::VaultAuthorityService {
                 Ok(machine) => machine,
                 Err(resp) => return resp,
             };
-        if let Err(resp) = self.verify_fetch_uki(
-            &id,
+        if let Err(resp) = self.verify_fetch_uki(&UkiCheckInput {
+            id: &id,
             effective_machine,
-            &parsed.unit,
+            unit: &parsed.unit,
             header_measured_uki,
-            parsed.measured_uki_blake3.as_deref(),
+            body_measured_uki: parsed.measured_uki_blake3.as_deref(),
             now_ms,
-        ) {
+        }) {
             return resp;
         }
         match self.store.authorize_and_open(
@@ -56,7 +56,7 @@ impl super::VaultAuthorityService {
             parsed.capability_token.as_deref(),
             now_ms,
         ) {
-            Ok((authorized, plaintext)) => encode_authorized_fetch_response(&authorized, plaintext),
+            Ok((authorized, plaintext)) => encode_authorized_response(&authorized, plaintext),
             Err(err) => crate::VaultResponse::from_secret_error(&err),
         }
     }
@@ -90,36 +90,28 @@ impl super::VaultAuthorityService {
         }
     }
 
-    fn verify_fetch_uki(
-        &self,
-        id: &molten_vault_core::SecretId,
-        effective_machine: &str,
-        unit: &str,
-        header_measured_uki: Option<&str>,
-        body_measured_uki: Option<&str>,
-        now_ms: u64,
-    ) -> Result<(), crate::VaultResponse> {
-        let effective_uki =
-            super::payload::reconcile_measured_uki(header_measured_uki, body_measured_uki).map_err(|()| {
+    fn verify_fetch_uki(&self, input: &UkiCheckInput<'_>) -> Result<(), crate::VaultResponse> {
+        let effective_uki = super::payload::reconcile_measured_uki(input.header_measured_uki, input.body_measured_uki)
+            .map_err(|()| {
                 let denial = molten_vault_core::UkiAttestationDenial::MeasurementConflict {
-                    machine: String::from(effective_machine),
+                    machine: String::from(input.effective_machine),
                 };
                 self.store.record_uki_attestation_denial(
-                    Some(id.clone()),
-                    effective_machine,
-                    Some(unit),
+                    Some(input.id.clone()),
+                    input.effective_machine,
+                    Some(input.unit),
                     denial.reason_code(),
-                    now_ms,
+                    input.now_ms,
                 );
                 crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string())
             })?;
-        if let Err(denial) = self.uki_policy.verify(effective_machine, effective_uki) {
+        if let Err(denial) = self.uki_policy.verify(input.effective_machine, effective_uki) {
             self.store.record_uki_attestation_denial(
-                Some(id.clone()),
-                effective_machine,
-                Some(unit),
+                Some(input.id.clone()),
+                input.effective_machine,
+                Some(input.unit),
                 denial.reason_code(),
-                now_ms,
+                input.now_ms,
             );
             return Err(crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string()));
         }
@@ -127,7 +119,16 @@ impl super::VaultAuthorityService {
     }
 }
 
-fn encode_authorized_fetch_response(
+struct UkiCheckInput<'a> {
+    id: &'a molten_vault_core::SecretId,
+    effective_machine: &'a str,
+    unit: &'a str,
+    header_measured_uki: Option<&'a str>,
+    body_measured_uki: Option<&'a str>,
+    now_ms: u64,
+}
+
+fn encode_authorized_response(
     authorized: &molten_vault_core::AuthorizedFetch,
     plaintext: molten_vault_core::SecretPlaintext,
 ) -> crate::VaultResponse {

@@ -59,11 +59,9 @@ pub trait RetentionPort {
     /// refuses sync fail-closed (defeating stale-peer resurrection).
     fn verify_erasure_barrier(
         &mut self,
-        _action: &Action,
-        _envelope: &TransferEnvelope,
-    ) -> crate::failures::Result<Option<String>> {
-        Ok(None)
-    }
+        action: &Action,
+        envelope: &TransferEnvelope,
+    ) -> crate::failures::Result<Option<String>>;
 
     fn authorize_cleanup(&mut self, action: &Action) -> crate::failures::Result<CleanupObservation>;
 }

@@ -74,7 +74,7 @@ impl PeerPoolLimits {
 }
 
 struct PooledPeerEntry {
-    connection: super::quic::QuicConnection,
+    connection: super::driver::QuicConnection,
     streams_used: u64,
     last_touch_seq: u64,
 }
@@ -106,11 +106,11 @@ impl PeerConnectionPool {
     /// was_reused)`.
     pub(super) async fn acquire(
         &self,
-        endpoint: &super::quic::QuicEndpoint,
-        peer_addr: &super::quic::PeerEndpointAddr,
+        endpoint: &super::driver::QuicEndpoint,
+        peer_addr: &super::driver::PeerEndpointAddr,
         alpn: &[u8],
         connect_timeout: std::time::Duration,
-    ) -> Result<(super::quic::QuicConnection, bool), crate::member::RuntimeError> {
+    ) -> Result<(super::driver::QuicConnection, bool), crate::member::RuntimeError> {
         let mut has_replaced_stale = false;
         {
             let mut cache = self.cache.lock().await;
@@ -179,7 +179,7 @@ impl PeerConnectionPool {
     pub(super) async fn invalidate_if_same(
         &self,
         peer_id: &iroh_base::PublicKey,
-        broken: &super::quic::QuicConnection,
+        broken: &super::driver::QuicConnection,
     ) {
         let mut cache = self.cache.lock().await;
         if let Some(entry) = cache.get(peer_id)
@@ -231,11 +231,11 @@ impl PeerConnectionPool {
 }
 
 async fn connect_peer(
-    endpoint: &super::quic::QuicEndpoint,
-    peer_addr: &super::quic::PeerEndpointAddr,
+    endpoint: &super::driver::QuicEndpoint,
+    peer_addr: &super::driver::PeerEndpointAddr,
     alpn: &[u8],
     timeout: std::time::Duration,
-) -> Result<super::quic::QuicConnection, crate::member::RuntimeError> {
+) -> Result<super::driver::QuicConnection, crate::member::RuntimeError> {
     tokio::time::timeout(timeout, endpoint.connect(peer_addr, alpn))
         .await
         .map_err(|_| crate::member::RuntimeError::Timeout("timed out dialing peer".to_owned()))?

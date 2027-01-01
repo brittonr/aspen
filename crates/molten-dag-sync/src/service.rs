@@ -65,14 +65,15 @@ where
         if progress.verified.contains(&fetch.object_ref) {
             continue;
         }
-        match execute_dag_fetch_step(
-            &plan,
+        let step_ctx = DagFetchContext {
+            plan: &plan,
             fetch,
-            &resources.reservation_ref,
-            &progress,
-            &mut ports,
-            &mut evidence_refs,
-        )? {
+            reservation_ref: &resources.reservation_ref,
+            progress: &progress,
+        };
+        let (step_outcome, step_evidence) = execute_dag_fetch_step(&step_ctx, &mut ports)?;
+        evidence_refs.extend(step_evidence);
+        match step_outcome {
             DagFetchStepOutcome::Verified(next) => progress = next,
             DagFetchStepOutcome::Stopped(issue) => {
                 terminal_issue = Some(issue);
@@ -98,19 +99,22 @@ where
     })
 }
 
+struct DagFetchContext<'a> {
+    plan: &'a DagSyncPlan,
+    fetch: &'a DagFetchRequest,
+    reservation_ref: &'a str,
+    progress: &'a DagSyncProgress,
+}
+
 enum DagFetchStepOutcome {
     Verified(DagSyncProgress),
     Stopped(DagSyncIssue),
 }
 
 fn execute_dag_fetch_step<A, R, T, C, P, O, E>(
-    plan: &DagSyncPlan,
-    fetch: &DagFetchRequest,
-    reservation_ref: &str,
-    progress: &DagSyncProgress,
+    ctx: &DagFetchContext<'_>,
     ports: &mut DagSyncPorts<'_, A, R, T, C, P, O, E>,
-    evidence_refs: &mut Vec<String>,
-) -> Result<DagFetchStepOutcome>
+) -> Result<(DagFetchStepOutcome, Vec<String>)>
 where
     A: DagAuthorityPort,
     R: DagResourcePort,
@@ -120,36 +124,37 @@ where
     O: DagObservationPort,
     E: DagReceiptPort,
 {
+    let mut step_evidence = Vec::with_capacity(5);
     // Authority and the reservation are re-admitted before every object fetch, so a revocation or
     // released reservation observed mid-transfer stops the next request.
     // r[impl molten.runtime_spine.admission_and_capability_hardening]
-    let current_authority = ports.authority.observe_authority(plan)?;
-    validate_authority(&current_authority, plan)?;
-    let current_resources = ports.resources.confirm(plan, reservation_ref)?;
-    validate_resources(&current_resources, plan)?;
-    if current_resources.reservation_ref != reservation_ref {
+    let current_authority = ports.authority.observe_authority(ctx.plan)?;
+    validate_authority(&current_authority, ctx.plan)?;
+    let current_resources = ports.resources.confirm(ctx.plan, ctx.reservation_ref)?;
+    validate_resources(&current_resources, ctx.plan)?;
+    if current_resources.reservation_ref != ctx.reservation_ref {
         return Err(Failure::invalid_harness("DAG resource reservation changed during transfer"));
     }
-    evidence_refs.push(current_authority.authority_ref.clone());
-    let envelope = match received_envelope(ports.transport.request(fetch)?)? {
+    step_evidence.push(current_authority.authority_ref.clone());
+    let envelope = match received_envelope(ports.transport.request(ctx.fetch)?)? {
         Ok(envelope) => envelope,
-        Err(issue) => return Ok(DagFetchStepOutcome::Stopped(issue)),
+        Err(issue) => return Ok((DagFetchStepOutcome::Stopped(issue), step_evidence)),
     };
-    validate_envelope(&envelope, fetch)?;
-    evidence_refs.push(envelope.transport_observation_ref.clone());
-    let response = ports.content.verify(plan, &envelope, &current_authority.authority_ref)?;
-    let next = admit_dag_response(plan, progress, &response)
+    validate_envelope(&envelope, ctx.fetch)?;
+    step_evidence.push(envelope.transport_observation_ref.clone());
+    let response = ports.content.verify(ctx.plan, &envelope, &current_authority.authority_ref)?;
+    let next = admit_dag_response(ctx.plan, ctx.progress, &response)
         .map_err(|issue| Failure::invalid_harness(format!("DAG response denied: {issue:?}")))?;
     let canonical_response = canonical_dag_response(&response)?;
     ports.observations.publish_response(&canonical_response)?;
-    evidence_refs.push(canonical_response.record_ref);
+    step_evidence.push(canonical_response.record_ref);
     let durable_ref = ports.progress.store(&next)?;
     validate_ref(&durable_ref, "DAG durable progress")?;
-    evidence_refs.push(durable_ref);
+    step_evidence.push(durable_ref);
     let canonical_progress = canonical_dag_progress(&next)?;
     ports.observations.publish_progress(&canonical_progress)?;
-    evidence_refs.push(canonical_progress.record_ref);
-    Ok(DagFetchStepOutcome::Verified(next))
+    step_evidence.push(canonical_progress.record_ref);
+    Ok((DagFetchStepOutcome::Verified(next), step_evidence))
 }
 
 fn initial_progress(plan: &DagSyncPlan, policy_ref: &DagPolicyRef) -> DagSyncProgress {

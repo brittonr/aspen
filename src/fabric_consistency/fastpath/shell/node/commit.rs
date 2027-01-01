@@ -20,7 +20,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
             self.observed_index = entry.index;
         }
         if self.lead.is_some() {
-            self.advance_leader(base)?;
+            super::leader::recover::advance_term(self, base)?;
         }
         Ok(())
     }
@@ -37,7 +37,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         }
         let Some((operation, _)) = self.known.get(&entry.request_ref).cloned() else {
             self.observe_gate_commit(None);
-            self.deliver_original(&entry.request_ref);
+            super::leader::settle::deliver_original(self, &entry.request_ref);
             return Ok(());
         };
         match self.committed.converge(&operation) {
@@ -49,7 +49,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         }
         self.log.observe_committed(&operation);
         self.observe_gate_commit(Some(&operation));
-        self.deliver_original(&entry.request_ref);
+        super::leader::settle::deliver_original(self, &entry.request_ref);
         Ok(())
     }
 
@@ -57,13 +57,13 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
     /// committed before this shell observed it, so it converges as committed here and now.
     pub(super) fn observe_already_committed(&mut self, request_ref: &str) {
         let Some((operation, _)) = self.known.get(request_ref).cloned() else {
-            return self.deliver_original(request_ref);
+            return super::leader::settle::deliver_original(self, request_ref);
         };
         if self.committed.converge(&operation).is_err() {
             self.set_fault(super::NodeFault::Ledger);
         }
         self.observe_gate_commit(Some(&operation));
-        self.deliver_original(request_ref);
+        super::leader::settle::deliver_original(self, request_ref);
     }
 
     /// Feed one committed command to the recovery gate. While a recovery is agreed only its next
@@ -80,6 +80,6 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
             return self.set_fault(super::NodeFault::Recovery(issue));
         }
         self.counters.recovered = self.counters.recovered.saturating_add(1);
-        self.drain_recovered_duplicates();
+        super::leader::recover::drain_duplicates(self);
     }
 }

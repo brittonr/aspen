@@ -154,7 +154,7 @@ impl RedbDurableStateAdapter {
         }
         let transition = create_snapshot(&self.profile.profile, &self.state, request)
             .map_err(|issues| adapter_validation_error("snapshot", &issues))?;
-        self.publish_then_commit_snapshot(request, bytes, transition)
+        publish_then_commit_snapshot(self, request, bytes, transition)
     }
 
     /// Retire snapshots superseded by `keep_snapshot_ref`. Metadata commits before payload files

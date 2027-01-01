@@ -32,7 +32,7 @@ pub trait FastPathRouter {
 
     /// Measured telemetry at `tick` of the service's time port; a router that reads none ignores
     /// it.
-    fn observe(&mut self, _tick: u64, _observations: &[molten_fastpath_core::acceleration::helm::gauge::Observation]) {}
+    fn observe(&mut self, tick: u64, observations: &[molten_fastpath_core::acceleration::helm::gauge::Observation]);
 }
 
 /// The order-preserving buffer: proposals leave in exactly the order they entered.

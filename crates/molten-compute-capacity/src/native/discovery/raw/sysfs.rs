@@ -33,7 +33,7 @@ pub fn collect_live_host_snapshot_with_work_root(
     let cpu_entries = collect_cpu_entries();
     let (drm_cards, drm_connectors) = collect_drm_entries();
     let free_storage_mib = collect_free_storage_mib(work_root);
-    let cgroup_v2_delegated = molten_node_host::compute_agent::host_fs::is_cgroup_v2_delegated();
+    let is_cgroup_v2_delegated = molten_node_host::compute_agent::host_fs::is_cgroup_v2_delegated();
 
     super::HostSysfsSnapshot {
         host_id,
@@ -52,7 +52,7 @@ pub fn collect_live_host_snapshot_with_work_root(
         net_links: super::probes::collect_net_links(),
         infiniband_devices: super::probes::collect_infiniband_devices(),
         free_storage_mib,
-        cgroup_v2_delegated,
+        cgroup_v2_delegated: is_cgroup_v2_delegated,
     }
 }
 

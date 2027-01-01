@@ -60,71 +60,62 @@ impl SystemExtensionExecutor for TestExecutor {
             health: crate::system_extension::HealthState::Healthy,
         })
     }
+    fn failure_class(&self) -> crate::system_extension::FailureClass {
+        crate::system_extension::FailureClass::Retryable
+    }
+    fn commit_admitted_outcome(
+        &mut self,
+        _: &crate::system_extension::CallbackInvocation,
+        _: &crate::system_extension::CallbackOutcome,
+    ) -> std::result::Result<(), String> {
+        Ok(())
+    }
+}
+
+fn port_spec(
+    port_id: &'static str,
+    class: crate::fabric::FabricPortClass,
+    authorities: &[crate::fabric::FabricAuthority],
+    resources: &[crate::fabric::FabricResource],
+) -> TestPortSpec {
+    TestPortSpec {
+        port_id,
+        class,
+        authorities: authorities.to_vec(),
+        resources: resources.to_vec(),
+    }
 }
 
 pub(super) fn port_specs() -> Vec<TestPortSpec> {
+    type A = crate::fabric::FabricAuthority;
+    type C = crate::fabric::FabricPortClass;
+    type R = crate::fabric::FabricResource;
     vec![
-        TestPortSpec {
-            port_id: crate::fabric_transport::FABRIC_TRANSPORT_PORT_ID,
-            class: crate::fabric::FabricPortClass::Transport,
-            authorities: vec![
-                crate::fabric::FabricAuthority::Transport,
-                crate::fabric::FabricAuthority::ProtocolOwnership,
-            ],
-            resources: vec![
-                crate::fabric::FabricResource::NetworkBytes,
-                crate::fabric::FabricResource::Concurrency,
-            ],
-        },
-        TestPortSpec {
-            port_id: crate::fabric_durability::FABRIC_DURABLE_LOG_PORT_ID,
-            class: crate::fabric::FabricPortClass::DurableState,
-            authorities: vec![crate::fabric::FabricAuthority::DurableState],
-            resources: vec![
-                crate::fabric::FabricResource::StorageBytes,
-                crate::fabric::FabricResource::QueueDepth,
-            ],
-        },
-        TestPortSpec {
-            port_id: crate::fabric_durability::FABRIC_SNAPSHOT_PORT_ID,
-            class: crate::fabric::FabricPortClass::DurableState,
-            authorities: vec![crate::fabric::FabricAuthority::DurableState],
-            resources: vec![
-                crate::fabric::FabricResource::StorageBytes,
-                crate::fabric::FabricResource::QueueDepth,
-            ],
-        },
-        TestPortSpec {
-            port_id: crate::fabric_time::FABRIC_TIMER_PORT_ID,
-            class: crate::fabric::FabricPortClass::Time,
-            authorities: vec![crate::fabric::FabricAuthority::Time],
-            resources: vec![crate::fabric::FabricResource::LogicalTime],
-        },
-        TestPortSpec {
-            port_id: crate::fabric_time::FABRIC_ENTROPY_PORT_ID,
-            class: crate::fabric::FabricPortClass::Time,
-            authorities: vec![crate::fabric::FabricAuthority::Time],
-            resources: vec![crate::fabric::FabricResource::Memory],
-        },
-        TestPortSpec {
-            port_id: crate::fabric_membership::FABRIC_MEMBERSHIP_PORT_ID,
-            class: crate::fabric::FabricPortClass::Membership,
-            authorities: vec![
-                crate::fabric::FabricAuthority::Membership,
-                crate::fabric::FabricAuthority::Policy,
-            ],
-            resources: vec![crate::fabric::FabricResource::Diagnostics],
-        },
-        TestPortSpec {
-            port_id: crate::fabric_membership::FABRIC_PLACEMENT_PORT_ID,
-            class: crate::fabric::FabricPortClass::Placement,
-            authorities: vec![
-                crate::fabric::FabricAuthority::Placement,
-                crate::fabric::FabricAuthority::Policy,
-                crate::fabric::FabricAuthority::Resources,
-            ],
-            resources: vec![crate::fabric::FabricResource::Diagnostics],
-        },
+        port_spec(
+            crate::fabric_transport::FABRIC_TRANSPORT_PORT_ID,
+            C::Transport,
+            &[A::Transport, A::ProtocolOwnership],
+            &[R::NetworkBytes, R::Concurrency],
+        ),
+        port_spec(crate::fabric_durability::FABRIC_DURABLE_LOG_PORT_ID, C::DurableState, &[A::DurableState], &[
+            R::StorageBytes,
+            R::QueueDepth,
+        ]),
+        port_spec(crate::fabric_durability::FABRIC_SNAPSHOT_PORT_ID, C::DurableState, &[A::DurableState], &[
+            R::StorageBytes,
+            R::QueueDepth,
+        ]),
+        port_spec(crate::fabric_time::FABRIC_TIMER_PORT_ID, C::Time, &[A::Time], &[R::LogicalTime]),
+        port_spec(crate::fabric_time::FABRIC_ENTROPY_PORT_ID, C::Time, &[A::Time], &[R::Memory]),
+        port_spec(crate::fabric_membership::FABRIC_MEMBERSHIP_PORT_ID, C::Membership, &[A::Membership, A::Policy], &[
+            R::Diagnostics,
+        ]),
+        port_spec(
+            crate::fabric_membership::FABRIC_PLACEMENT_PORT_ID,
+            C::Placement,
+            &[A::Placement, A::Policy, A::Resources],
+            &[R::Diagnostics],
+        ),
     ]
 }
 

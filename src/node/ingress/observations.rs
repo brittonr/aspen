@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) struct Evidence {
+pub(super) struct ControlEvidence {
     pub(super) inbox: Option<crate::kernel::ControlRequest>,
     pub(super) queue: Option<ControlQueueReceipt>,
     pub(super) dispatch: Option<crate::kernel::ControlReceipt>,
@@ -8,7 +8,7 @@ pub(super) struct Evidence {
     pub(super) has_conflict: bool,
 }
 
-impl Evidence {
+impl ControlEvidence {
     pub(super) fn read(
         root: &crate::node_state::DirectoryRoot,
         request: &crate::kernel::ControlRequest,

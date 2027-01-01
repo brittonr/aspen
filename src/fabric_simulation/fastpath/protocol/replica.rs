@@ -195,7 +195,7 @@ impl super::super::model::cluster::FastPathWorld {
             replica.reports_view = report.base_view;
         }
         replica.reports.insert(report.replica_id.clone(), report);
-        self.progress_recovery(node);
+        super::recovery::progress_catchup(self, node);
     }
 
     /// Install a resumed view's recovered order: reset the durable store and reopen the log.

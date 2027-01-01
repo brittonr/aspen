@@ -167,6 +167,8 @@ impl crate::fabric_consistency::fastpath::shell::FastPathRouter for FixedRoute {
     fn route(&mut self, _availability: molten_fastpath_core::acceleration::compose::PathAvailability) -> RouteDecision {
         self.0
     }
+
+    fn observe(&mut self, _tick: u64, _observations: &[molten_fastpath_core::acceleration::helm::gauge::Observation]) {}
 }
 
 /// The fallback classes leader `A` recorded when its views closed.

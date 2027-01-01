@@ -14,14 +14,14 @@ fn project_accelerators(
             break;
         }
         let fallback_id = format!("accel-{idx}");
-        let device_id = sanitize_public_token(&dev.id, &fallback_id);
+        let device_id = super::classify::sanitize_public_token(&dev.id, &fallback_id);
         if !seen_device_ids.insert(device_id.clone()) {
             continue;
         }
-        let (kind, unified_memory_pool, total_bytes, used_bytes) = classify_device(dev);
+        let (kind, unified_memory_pool, total_bytes, used_bytes) = super::classify::device_kind(dev);
         let vram_total_mib = (total_bytes / BYTES_PER_MIB).min(super::MAX_FLEET_VRAM_MIB);
         let vram_used_mib = (used_bytes / BYTES_PER_MIB).min(vram_total_mib);
-        let label = sanitize_label(&dev.model);
+        let label = super::classify::sanitize_label(&dev.model);
         accelerators.push(super::FleetAcceleratorGresDescriptor {
             device_id,
             kind,
@@ -84,7 +84,7 @@ fn build_apple_and_avd_accelerators(
         added.push(super::FleetAcceleratorGresDescriptor {
             device_id,
             kind: super::FleetAcceleratorKind::AvdMediaEncoder,
-            label: sanitize_label(&enc.label),
+            label: super::classify::sanitize_label(&enc.label),
             vram_total_mib: 0,
             vram_used_mib: 0,
             compute_util_permille: 0,
@@ -105,7 +105,9 @@ fn project_peer_links(
         if peer_links.len() >= super::MAX_FLEET_PEER_LINKS {
             break;
         }
-        let Some((transport, default_mtu, bandwidth_gbps)) = classify_peer_link(link.kind, &link.name) else {
+        let Some((transport, default_mtu, bandwidth_gbps)) =
+            super::classify::peer_link_transport(link.kind, &link.name)
+        else {
             continue;
         };
         let mtu_bytes = if link.mtu < super::MIN_FLEET_MTU_BYTES {
@@ -113,10 +115,10 @@ fn project_peer_links(
         } else {
             link.mtu.min(super::MAX_FLEET_MTU_BYTES)
         };
-        let sanitized_name = sanitize_public_token(&link.name, "link");
-        let mut peer_host = sanitize_public_token(&format!("iface:{sanitized_name}"), "iface:link");
+        let sanitized_name = super::classify::sanitize_public_token(&link.name, "link");
+        let mut peer_host = super::classify::sanitize_public_token(&format!("iface:{sanitized_name}"), "iface:link");
         if peer_host == host_id {
-            peer_host = sanitize_public_token(&format!("peer:{sanitized_name}"), "peer:link");
+            peer_host = super::classify::sanitize_public_token(&format!("peer:{sanitized_name}"), "peer:link");
         }
         if peer_host == host_id {
             continue;
@@ -140,7 +142,7 @@ fn project_views(views: &[molten_core::compute_capacity::View]) -> Vec<super::Fl
             break;
         }
         let fallback_id = format!("view-{idx}");
-        let id = sanitize_public_token(&view.id, &fallback_id);
+        let id = super::classify::sanitize_public_token(&view.id, &fallback_id);
         if !seen_view_ids.insert(id.clone()) {
             continue;
         }
@@ -151,7 +153,7 @@ fn project_views(views: &[molten_core::compute_capacity::View]) -> Vec<super::Fl
                 break;
             }
             let fallback_pool = format!("pool-{pidx}");
-            let sanitized_pool = sanitize_public_token(pool_id, &fallback_pool);
+            let sanitized_pool = super::classify::sanitize_public_token(pool_id, &fallback_pool);
             if seen_pools.insert(sanitized_pool.clone()) {
                 backing_pools.push(sanitized_pool);
             }
@@ -180,6 +182,15 @@ const fn granularity_wire_str(granularity: molten_core::compute_capacity::Granul
     }
 }
 
+/// Monotonic revision, topology generation, and observation timestamp metadata for projecting a
+/// [`super::FleetComputeOfferV1`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FleetGresOfferEpoch {
+    pub revision: u64,
+    pub topology_generation: u64,
+    pub observed_at_ms: u64,
+}
+
 /// Purely project a probed [`HostAcceleratorInventory`], advertised views, and active reservation
 /// deductions into a Kiln-compatible [`FleetComputeOfferV1`].
 #[must_use]
@@ -187,13 +198,11 @@ pub fn project_fleet_gres_offer(
     inventory: &crate::live_probe::HostAcceleratorInventory,
     views: &[molten_core::compute_capacity::View],
     deductions: molten_node_host::compute_agent::HostReservationDeductions,
-    revision: u64,
-    topology_generation: u64,
-    observed_at_ms: u64,
+    epoch: FleetGresOfferEpoch,
 ) -> super::FleetComputeOfferV1 {
-    let host_id = sanitize_public_token(&inventory.host_id, "unknown-host");
-    let effective_revision = revision.max(1);
-    let effective_generation = topology_generation.max(1);
+    let host_id = super::classify::sanitize_public_token(&inventory.host_id, "unknown-host");
+    let effective_revision = epoch.revision.max(1);
+    let effective_generation = epoch.topology_generation.max(1);
     let accelerators = project_accelerators(inventory, effective_generation);
     let peer_links = project_peer_links(&inventory.interconnects, &host_id);
     let projected_views = project_views(views);
@@ -208,7 +217,7 @@ pub fn project_fleet_gres_offer(
         host_id,
         revision: effective_revision,
         topology_generation: effective_generation,
-        observed_at_ms,
+        observed_at_ms: epoch.observed_at_ms,
         free_cpu_cores,
         free_memory_mib,
         total_memory_mib,
@@ -232,116 +241,9 @@ pub fn to_fleet_gres_offer_json(
     inventory: &crate::live_probe::HostAcceleratorInventory,
     views: &[molten_core::compute_capacity::View],
     deductions: molten_node_host::compute_agent::HostReservationDeductions,
-    revision: u64,
-    topology_generation: u64,
-    observed_at_ms: u64,
+    epoch: FleetGresOfferEpoch,
 ) -> molten_node_host::error::Result<String> {
-    let offer = project_fleet_gres_offer(inventory, views, deductions, revision, topology_generation, observed_at_ms);
+    let offer = project_fleet_gres_offer(inventory, views, deductions, epoch);
     let bytes = offer.to_bounded_json_bytes()?;
     String::from_utf8(bytes).map_err(|err| super::wire::invalid(format!("fleet compute offer utf8 error: {err}")))
-}
-
-fn classify_device(dev: &crate::live_probe::AcceleratorDevice) -> (super::FleetAcceleratorKind, bool, u64, u64) {
-    match dev.kind {
-        crate::live_probe::AcceleratorKind::AmdRocmVulkanGpu => {
-            if dev.gtt_total_bytes > 0 {
-                let total = dev.vram_total_bytes.saturating_add(dev.gtt_total_bytes);
-                let used = dev.vram_used_bytes.saturating_add(dev.gtt_used_bytes).min(total);
-                (super::FleetAcceleratorKind::AmdRocmGpu, true, total, used)
-            } else {
-                let used = dev.vram_used_bytes.min(dev.vram_total_bytes);
-                (super::FleetAcceleratorKind::AmdRocmGpu, false, dev.vram_total_bytes, used)
-            }
-        }
-        crate::live_probe::AcceleratorKind::TenstorrentBlackhole => {
-            let used = dev.vram_used_bytes.min(dev.vram_total_bytes);
-            (super::FleetAcceleratorKind::TenstorrentBlackhole, false, dev.vram_total_bytes, used)
-        }
-        crate::live_probe::AcceleratorKind::AmdXdna2Npu => {
-            let used = dev.vram_used_bytes.min(dev.vram_total_bytes);
-            (super::FleetAcceleratorKind::AmdXdnaNpu, false, dev.vram_total_bytes, used)
-        }
-        crate::live_probe::AcceleratorKind::NvidiaEgpu => {
-            let is_gb10 = dev.model.to_ascii_lowercase().contains("gb10");
-            let kind = if is_gb10 {
-                super::FleetAcceleratorKind::NvidiaGb10
-            } else {
-                super::FleetAcceleratorKind::NvidiaCudaGpu
-            };
-            let is_unified = is_gb10 || dev.gtt_total_bytes > 0;
-            let total = dev.vram_total_bytes.saturating_add(dev.gtt_total_bytes);
-            let used = dev.vram_used_bytes.saturating_add(dev.gtt_used_bytes).min(total);
-            (kind, is_unified, total, used)
-        }
-        crate::live_probe::AcceleratorKind::AppleG14dGpu => {
-            let total = dev.vram_total_bytes.saturating_add(dev.gtt_total_bytes);
-            let used = dev.vram_used_bytes.saturating_add(dev.gtt_used_bytes).min(total);
-            (super::FleetAcceleratorKind::AppleG14dGpu, true, total, used)
-        }
-    }
-}
-
-fn classify_peer_link(
-    kind: crate::live_probe::InterconnectKind,
-    name: &str,
-) -> Option<(super::FleetInterconnectKind, u32, u32)> {
-    match kind {
-        crate::live_probe::InterconnectKind::Thunderbolt => {
-            Some((super::FleetInterconnectKind::Thunderbolt, 65_520, 40))
-        }
-        crate::live_probe::InterconnectKind::Rdma => {
-            let lower = name.to_ascii_lowercase();
-            let transport = if lower.starts_with("roce") {
-                super::FleetInterconnectKind::RoceV2
-            } else if lower.starts_with("ib") {
-                super::FleetInterconnectKind::InfiniBand
-            } else {
-                super::FleetInterconnectKind::Rdma
-            };
-            Some((transport, 4_096, 100))
-        }
-        crate::live_probe::InterconnectKind::Ethernet => Some((super::FleetInterconnectKind::Ethernet, 1_500, 10)),
-        crate::live_probe::InterconnectKind::Other => None,
-    }
-}
-
-fn sanitize_public_token(raw: &str, fallback: &str) -> String {
-    let mut cleaned = String::new();
-    let mut is_prev_dot = false;
-    for ch in raw.trim().chars() {
-        if cleaned.len() >= super::MAX_FLEET_TOKEN_BYTES {
-            break;
-        }
-        let mapped = if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.' | ':' | '@' | '+') {
-            ch
-        } else if ch.is_control() {
-            continue;
-        } else {
-            '-'
-        };
-        if mapped == '.' && is_prev_dot {
-            continue;
-        }
-        is_prev_dot = mapped == '.';
-        cleaned.push(mapped);
-    }
-    if cleaned.is_empty() {
-        String::from(fallback)
-    } else {
-        cleaned
-    }
-}
-
-fn sanitize_label(raw: &str) -> Option<String> {
-    let mut cleaned = String::new();
-    for ch in raw.trim().chars() {
-        if ch.is_control() {
-            continue;
-        }
-        if cleaned.len().saturating_add(ch.len_utf8()) > super::MAX_FLEET_TOKEN_BYTES {
-            break;
-        }
-        cleaned.push(ch);
-    }
-    if cleaned.is_empty() { None } else { Some(cleaned) }
 }

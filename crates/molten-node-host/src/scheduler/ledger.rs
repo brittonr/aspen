@@ -154,8 +154,10 @@ impl ComputeReservationLedger {
                 if claim.pool_id == "pool:host-ram" {
                     reserved_ram_bytes = reserved_ram_bytes.saturating_add(claim.quantity);
                 } else if claim.pool_id == "pool:host-cpu" {
-                    let cores = u32::try_from(claim.quantity).unwrap_or(u32::MAX);
-                    reserved_cpu_cores = reserved_cpu_cores.saturating_add(cores);
+                    let clamped = claim.quantity.min(u64::from(u32::MAX));
+                    if let Ok(cores) = u32::try_from(clamped) {
+                        reserved_cpu_cores = reserved_cpu_cores.saturating_add(cores);
+                    }
                     has_explicit_cpu_claim = true;
                 }
             }

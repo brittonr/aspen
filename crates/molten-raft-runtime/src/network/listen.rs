@@ -68,11 +68,19 @@ impl super::IrohRaftTransport {
             )));
         }
 
-        let super::quic::BoundQuicSetup {
+        let super::driver::BoundQuicSetup {
             endpoint,
             local_addr,
             peer_endpoints,
-        } = super::quic::bind_endpoint(node_id, bind_addr, peer_addrs, &key, relay_policy, pool_limits).await?;
+        } = super::driver::bind_endpoint(super::driver::BindEndpointRequest {
+            node_id,
+            bind_addr,
+            peer_addrs,
+            key: &key,
+            relay_policy,
+            pool_limits,
+        })
+        .await?;
 
         let counters = std::sync::Arc::new(super::TransportCounters::default());
         let pool = std::sync::Arc::new(super::PeerConnectionPool::new(pool_limits, std::sync::Arc::clone(&counters))?);

@@ -3,246 +3,278 @@
 //! A crash loses every volatile field and every unflushed write; a restart rebuilds the Raft
 //! follower and the acceptance log from durable state alone and republishes a pending report.
 
-impl super::super::model::cluster::FastPathWorld {
-    pub(in super::super) fn apply(
-        &mut self,
-        action: super::super::scheduler::choices::Action,
-    ) -> crate::failures::Result<()> {
-        match action {
-            super::super::scheduler::choices::Action::Deliver(id) => self.deliver(id),
-            super::super::scheduler::choices::Action::Drop(id) => {
-                self.budget.drops = self.budget.drops.saturating_sub(1);
-                self.frames.remove(&id);
-                Ok(())
+pub(in super::super) fn apply(
+    world: &mut super::super::model::cluster::FastPathWorld,
+    action: super::super::scheduler::choices::Action,
+) -> crate::failures::Result<()> {
+    match action {
+        super::super::scheduler::choices::Action::Deliver(id) => deliver(world, id),
+        super::super::scheduler::choices::Action::Drop(id) => {
+            world.budget.drops = world.budget.drops.saturating_sub(1);
+            world.frames.remove(&id);
+            Ok(())
+        }
+        super::super::scheduler::choices::Action::Duplicate(id) => {
+            world.budget.duplicates = world.budget.duplicates.saturating_sub(1);
+            match world.frames.get(&id).cloned() {
+                Some(frame) => dispatch(world, frame),
+                None => Ok(()),
             }
-            super::super::scheduler::choices::Action::Duplicate(id) => {
-                self.budget.duplicates = self.budget.duplicates.saturating_sub(1);
-                match self.frames.get(&id).cloned() {
-                    Some(frame) => self.dispatch(frame),
-                    None => Ok(()),
-                }
+        }
+        super::super::scheduler::choices::Action::ElectionTimeout(node) => {
+            spend_election_timeout(world);
+            fire_election_timer(world, node);
+            Ok(())
+        }
+        super::super::scheduler::choices::Action::Depose(node) => {
+            spend_election_timeout(world);
+            cut_off_every_leader(world);
+            lapse_every_follower(world);
+            fire_election_timer(world, node);
+            complete_pre_vote_round(world, node)
+        }
+        super::super::scheduler::choices::Action::LapseLeaderContact(node) => {
+            super::super::protocol::stepping::raft_event(
+                world,
+                node,
+                molten_raft_core::model::ReplicaEvent::LeaderContactLapsed,
+            );
+            Ok(())
+        }
+        super::super::scheduler::choices::Action::Heartbeat(node) => {
+            world.budget.heartbeats = world.budget.heartbeats.saturating_sub(1);
+            super::super::protocol::stepping::raft_event(
+                world,
+                node,
+                molten_raft_core::model::ReplicaEvent::HeartbeatTimeout,
+            );
+            Ok(())
+        }
+        super::super::scheduler::choices::Action::Submit(operation) => {
+            world.submitted.insert(operation);
+            for to in 0..world.nodes.len() {
+                world.send(
+                    super::super::model::wire::CLIENT,
+                    to,
+                    super::super::model::wire::Payload::Request(operation),
+                );
             }
-            super::super::scheduler::choices::Action::ElectionTimeout(node) => {
-                self.spend_election_timeout();
-                self.fire_election_timer(node);
-                Ok(())
+            Ok(())
+        }
+        super::super::scheduler::choices::Action::Persist(node) => {
+            world.persist(node);
+            Ok(())
+        }
+        super::super::scheduler::choices::Action::Acknowledge(node) => {
+            world.acknowledge(node);
+            Ok(())
+        }
+        super::super::scheduler::choices::Action::Flush(node) => {
+            world.flush(node);
+            Ok(())
+        }
+        fault => apply_fault(world, fault),
+    }
+}
+
+fn apply_fault(
+    world: &mut super::super::model::cluster::FastPathWorld,
+    action: super::super::scheduler::choices::Action,
+) -> crate::failures::Result<()> {
+    match action {
+        super::super::scheduler::choices::Action::Crash(node) => crash(world, node),
+        super::super::scheduler::choices::Action::Restart(node) => return restart(world, node),
+        super::super::scheduler::choices::Action::Isolate(node) => {
+            world.budget.partitions = world.budget.partitions.saturating_sub(1);
+            world.isolated = Some(node);
+        }
+        super::super::scheduler::choices::Action::Heal => world.isolated = None,
+        super::super::scheduler::choices::Action::ExhaustStorage(node) => {
+            world.budget.storage_exhaustions = world.budget.storage_exhaustions.saturating_sub(1);
+            world.nodes[node].staged = None;
+            world.count("storage-exhausted");
+            world.advance_pipeline(node);
+        }
+        super::super::scheduler::choices::Action::Cancel(operation) => {
+            world.budget.cancellations = world.budget.cancellations.saturating_sub(1);
+            world.cancelled.insert(operation);
+            world
+                .frames
+                .retain(|_, frame| frame.payload != super::super::model::wire::Payload::Request(operation));
+            for node in &mut world.nodes {
+                node.inbox.retain(|queued| *queued != operation);
             }
-            super::super::scheduler::choices::Action::Depose(node) => {
-                self.spend_election_timeout();
-                self.cut_off_every_leader();
-                self.lapse_every_follower();
-                self.fire_election_timer(node);
-                self.complete_pre_vote_round(node)
+        }
+        super::super::scheduler::choices::Action::Drain(node) => {
+            world.budget.drains = world.budget.drains.saturating_sub(1);
+            super::super::protocol::stepping::raft_event(
+                world,
+                node,
+                molten_raft_core::model::ReplicaEvent::BeginDrain,
+            );
+            world.retire_coordinator(node);
+            world.nodes[node].is_draining = true;
+            world.nodes[node].inbox.clear();
+            world.frames.retain(|_, frame| frame.to != node);
+        }
+        super::super::scheduler::choices::Action::Deliver(_)
+        | super::super::scheduler::choices::Action::Drop(_)
+        | super::super::scheduler::choices::Action::Duplicate(_)
+        | super::super::scheduler::choices::Action::ElectionTimeout(_)
+        | super::super::scheduler::choices::Action::Depose(_)
+        | super::super::scheduler::choices::Action::LapseLeaderContact(_)
+        | super::super::scheduler::choices::Action::Heartbeat(_)
+        | super::super::scheduler::choices::Action::Submit(_)
+        | super::super::scheduler::choices::Action::Persist(_)
+        | super::super::scheduler::choices::Action::Acknowledge(_)
+        | super::super::scheduler::choices::Action::Flush(_) => {}
+    }
+    Ok(())
+}
+
+/// A timer fired while something is in flight or someone leads spends the election budget.
+fn spend_election_timeout(world: &mut super::super::model::cluster::FastPathWorld) {
+    if !world.is_idle_and_leaderless() {
+        world.budget.election_timeouts = world.budget.election_timeouts.saturating_sub(1);
+    }
+}
+
+fn fire_election_timer(world: &mut super::super::model::cluster::FastPathWorld, node: usize) {
+    let timer_ref = world.nodes[node].raft.active_election_timer_ref.clone();
+    super::super::protocol::stepping::raft_event(world, node, molten_raft_core::model::ReplicaEvent::ElectionTimeout {
+        timer_ref,
+    });
+}
+
+/// Every active leader's heartbeat timer fires, through the kernel, until it has been cut off
+/// from a quorum for one election timeout: no acknowledgement reaches it in that window. What
+/// it sends meanwhile stays in flight, delayed past the window, for the scheduler to
+/// deliver, drop or duplicate later.
+fn cut_off_every_leader(world: &mut super::super::model::cluster::FastPathWorld) {
+    let leaders: Vec<usize> = (0..world.nodes.len())
+        .filter(|index| {
+            let node = &world.nodes[*index];
+            node.is_up && !node.is_draining && node.raft.role == molten_raft_core::model::ReplicaRole::Leader
+        })
+        .collect();
+    for leader in leaders {
+        let window = molten_raft_core::transition::acknowledgement_window(&world.nodes[leader].raft.profile);
+        for _ in 0..=window {
+            if crate::fabric_consistency::raft::is_cut_off_leader(&world.nodes[leader].raft) {
+                break;
             }
-            super::super::scheduler::choices::Action::LapseLeaderContact(node) => {
-                self.raft_event(node, molten_raft_core::model::ReplicaEvent::LeaderContactLapsed);
-                Ok(())
-            }
-            super::super::scheduler::choices::Action::Heartbeat(node) => {
-                self.budget.heartbeats = self.budget.heartbeats.saturating_sub(1);
-                self.raft_event(node, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout);
-                Ok(())
-            }
-            super::super::scheduler::choices::Action::Submit(operation) => {
-                self.submitted.insert(operation);
-                for to in 0..self.nodes.len() {
-                    self.send(
-                        super::super::model::wire::CLIENT,
-                        to,
-                        super::super::model::wire::Payload::Request(operation),
-                    );
-                }
-                Ok(())
-            }
-            super::super::scheduler::choices::Action::Persist(node) => {
-                self.persist(node);
-                Ok(())
-            }
-            super::super::scheduler::choices::Action::Acknowledge(node) => {
-                self.acknowledge(node);
-                Ok(())
-            }
-            super::super::scheduler::choices::Action::Flush(node) => {
-                self.flush(node);
-                Ok(())
-            }
-            fault => self.apply_fault(fault),
+            super::super::protocol::stepping::raft_event(
+                world,
+                leader,
+                molten_raft_core::model::ReplicaEvent::HeartbeatTimeout,
+            );
         }
     }
+}
 
-    fn apply_fault(&mut self, action: super::super::scheduler::choices::Action) -> crate::failures::Result<()> {
-        match action {
-            super::super::scheduler::choices::Action::Crash(node) => self.crash(node),
-            super::super::scheduler::choices::Action::Restart(node) => return self.restart(node),
-            super::super::scheduler::choices::Action::Isolate(node) => {
-                self.budget.partitions = self.budget.partitions.saturating_sub(1);
-                self.isolated = Some(node);
-            }
-            super::super::scheduler::choices::Action::Heal => self.isolated = None,
-            super::super::scheduler::choices::Action::ExhaustStorage(node) => {
-                self.budget.storage_exhaustions = self.budget.storage_exhaustions.saturating_sub(1);
-                self.nodes[node].staged = None;
-                self.count("storage-exhausted");
-                self.advance_pipeline(node);
-            }
-            super::super::scheduler::choices::Action::Cancel(operation) => {
-                self.budget.cancellations = self.budget.cancellations.saturating_sub(1);
-                self.cancelled.insert(operation);
-                self.frames
-                    .retain(|_, frame| frame.payload != super::super::model::wire::Payload::Request(operation));
-                for node in &mut self.nodes {
-                    node.inbox.retain(|queued| *queued != operation);
-                }
-            }
-            super::super::scheduler::choices::Action::Drain(node) => {
-                self.budget.drains = self.budget.drains.saturating_sub(1);
-                self.raft_event(node, molten_raft_core::model::ReplicaEvent::BeginDrain);
-                self.retire_coordinator(node);
-                self.nodes[node].is_draining = true;
-                self.nodes[node].inbox.clear();
-                self.frames.retain(|_, frame| frame.to != node);
-            }
-            super::super::scheduler::choices::Action::Deliver(_)
-            | super::super::scheduler::choices::Action::Drop(_)
-            | super::super::scheduler::choices::Action::Duplicate(_)
-            | super::super::scheduler::choices::Action::ElectionTimeout(_)
-            | super::super::scheduler::choices::Action::Depose(_)
-            | super::super::scheduler::choices::Action::LapseLeaderContact(_)
-            | super::super::scheduler::choices::Action::Heartbeat(_)
-            | super::super::scheduler::choices::Action::Submit(_)
-            | super::super::scheduler::choices::Action::Persist(_)
-            | super::super::scheduler::choices::Action::Acknowledge(_)
-            | super::super::scheduler::choices::Action::Flush(_) => {}
-        }
-        Ok(())
+/// Every active follower that still holds its leader contact loses it.
+fn lapse_every_follower(world: &mut super::super::model::cluster::FastPathWorld) {
+    let holding: Vec<usize> = (0..world.nodes.len())
+        .filter(|index| {
+            let node = &world.nodes[*index];
+            let is_follower = node.raft.role != molten_raft_core::model::ReplicaRole::Leader;
+            node.is_up && !node.is_draining && is_follower && node.raft.is_leader_contact_fresh
+        })
+        .collect();
+    for follower in holding {
+        super::super::protocol::stepping::raft_event(
+            world,
+            follower,
+            molten_raft_core::model::ReplicaEvent::LeaderContactLapsed,
+        );
     }
+}
 
-    /// A timer fired while something is in flight or someone leads spends the election budget.
-    fn spend_election_timeout(&mut self) {
-        if !self.is_idle_and_leaderless() {
-            self.budget.election_timeouts = self.budget.election_timeouts.saturating_sub(1);
-        }
+/// The leader stays silent while `node`'s pre-vote round runs: every pre-vote `node` sent and
+/// then every answer to it arrive, unless the partition holds them back. A quorum of grants
+/// starts the real election, whose votes are delivered like any other frames.
+fn complete_pre_vote_round(
+    world: &mut super::super::model::cluster::FastPathWorld,
+    node: usize,
+) -> crate::failures::Result<()> {
+    deliver_every(world, |frame| frame.from == node && is_pre_vote(frame))?;
+    deliver_every(world, |frame| frame.to == node && is_pre_vote_answer(frame))
+}
+
+/// Deliver every frame in flight that `selects` picks and the partition does not hold back.
+fn deliver_every(
+    world: &mut super::super::model::cluster::FastPathWorld,
+    selects: impl Fn(&super::super::model::wire::Frame) -> bool,
+) -> crate::failures::Result<()> {
+    let ids: Vec<u64> = world
+        .frames
+        .iter()
+        .filter(|(_, frame)| selects(frame) && !world.is_partitioned(frame))
+        .map(|(id, _)| *id)
+        .collect();
+    for id in ids {
+        deliver(world, id)?;
     }
+    Ok(())
+}
 
-    fn fire_election_timer(&mut self, node: usize) {
-        let timer_ref = self.nodes[node].raft.active_election_timer_ref.clone();
-        self.raft_event(node, molten_raft_core::model::ReplicaEvent::ElectionTimeout { timer_ref });
+fn deliver(world: &mut super::super::model::cluster::FastPathWorld, id: u64) -> crate::failures::Result<()> {
+    match world.frames.remove(&id) {
+        Some(frame) => dispatch(world, frame),
+        None => Ok(()),
     }
+}
 
-    /// Every active leader's heartbeat timer fires, through the kernel, until it has been cut off
-    /// from a quorum for one election timeout: no acknowledgement reaches it in that window. What
-    /// it sends meanwhile stays in flight, delayed past the window, for the scheduler to
-    /// deliver, drop or duplicate later.
-    fn cut_off_every_leader(&mut self) {
-        let leaders: Vec<usize> = (0..self.nodes.len())
-            .filter(|index| {
-                let node = &self.nodes[*index];
-                node.is_up && !node.is_draining && node.raft.role == molten_raft_core::model::ReplicaRole::Leader
+fn dispatch(
+    world: &mut super::super::model::cluster::FastPathWorld,
+    frame: super::super::model::wire::Frame,
+) -> crate::failures::Result<()> {
+    let super::super::model::wire::Frame { from, to, payload } = frame;
+    if !world.nodes[to].is_up || world.nodes[to].is_draining {
+        return Ok(());
+    }
+    match payload {
+        super::super::model::wire::Payload::Raft(envelope) => {
+            super::super::protocol::stepping::raft_event(world, to, molten_raft_core::model::ReplicaEvent::Message {
+                envelope: *envelope,
             })
-            .collect();
-        for leader in leaders {
-            let window = molten_raft_core::transition::acknowledgement_window(&self.nodes[leader].raft.profile);
-            for _ in 0..=window {
-                if crate::fabric_consistency::raft::is_cut_off_leader(&self.nodes[leader].raft) {
-                    break;
-                }
-                self.raft_event(leader, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout);
-            }
+        }
+        super::super::model::wire::Payload::Request(operation) => world.receive_request(to, operation),
+        super::super::model::wire::Payload::Acknowledgement(acknowledgement) => {
+            world.observe_acknowledgement(to, *acknowledgement)
+        }
+        super::super::model::wire::Payload::Report(report) => world.receive_report(to, *report),
+        super::super::model::wire::Payload::Install { view, recovered } => {
+            world.install_view(to, from, view, &recovered)
         }
     }
+    Ok(())
+}
 
-    /// Every active follower that still holds its leader contact loses it.
-    fn lapse_every_follower(&mut self) {
-        let holding: Vec<usize> = (0..self.nodes.len())
-            .filter(|index| {
-                let node = &self.nodes[*index];
-                let is_follower = node.raft.role != molten_raft_core::model::ReplicaRole::Leader;
-                node.is_up && !node.is_draining && is_follower && node.raft.is_leader_contact_fresh
-            })
-            .collect();
-        for follower in holding {
-            self.raft_event(follower, molten_raft_core::model::ReplicaEvent::LeaderContactLapsed);
-        }
-    }
+fn crash(world: &mut super::super::model::cluster::FastPathWorld, node: usize) {
+    world.budget.crashes = world.budget.crashes.saturating_sub(1);
+    world.retire_coordinator(node);
+    world.nodes[node].crash();
+    world.frames.retain(|_, frame| frame.to != node);
+}
 
-    /// The leader stays silent while `node`'s pre-vote round runs: every pre-vote `node` sent and
-    /// then every answer to it arrive, unless the partition holds them back. A quorum of grants
-    /// starts the real election, whose votes are delivered like any other frames.
-    fn complete_pre_vote_round(&mut self, node: usize) -> crate::failures::Result<()> {
-        self.deliver_every(|frame| frame.from == node && is_pre_vote(frame))?;
-        self.deliver_every(|frame| frame.to == node && is_pre_vote_answer(frame))
+fn restart(world: &mut super::super::model::cluster::FastPathWorld, node: usize) -> crate::failures::Result<()> {
+    let raft = super::super::model::membership::restarted(&world.nodes[node].raft)?;
+    let replica = &mut world.nodes[node];
+    replica.raft = raft;
+    replica.restore_log().map_err(super::super::protocol::replica::acceptance_failure)?;
+    replica.is_up = true;
+    replica.incarnation = replica.incarnation.saturating_add(1);
+    if let Some(view) = replica.durable.paused_view {
+        let report = molten_fastpath_core::acceleration::recover::RecoveryReport {
+            replica_id: replica.id.clone(),
+            base_view: view,
+            accepted: replica.log.accepted(),
+        };
+        world.publish_report(node, report);
     }
-
-    /// Deliver every frame in flight that `selects` picks and the partition does not hold back.
-    fn deliver_every(
-        &mut self,
-        selects: impl Fn(&super::super::model::wire::Frame) -> bool,
-    ) -> crate::failures::Result<()> {
-        let ids: Vec<u64> = self
-            .frames
-            .iter()
-            .filter(|(_, frame)| selects(frame) && !self.is_partitioned(frame))
-            .map(|(id, _)| *id)
-            .collect();
-        for id in ids {
-            self.deliver(id)?;
-        }
-        Ok(())
-    }
-
-    fn deliver(&mut self, id: u64) -> crate::failures::Result<()> {
-        match self.frames.remove(&id) {
-            Some(frame) => self.dispatch(frame),
-            None => Ok(()),
-        }
-    }
-
-    fn dispatch(&mut self, frame: super::super::model::wire::Frame) -> crate::failures::Result<()> {
-        let super::super::model::wire::Frame { from, to, payload } = frame;
-        if !self.nodes[to].is_up || self.nodes[to].is_draining {
-            return Ok(());
-        }
-        match payload {
-            super::super::model::wire::Payload::Raft(envelope) => {
-                self.raft_event(to, molten_raft_core::model::ReplicaEvent::Message { envelope: *envelope })
-            }
-            super::super::model::wire::Payload::Request(operation) => self.receive_request(to, operation),
-            super::super::model::wire::Payload::Acknowledgement(acknowledgement) => {
-                self.observe_acknowledgement(to, *acknowledgement)
-            }
-            super::super::model::wire::Payload::Report(report) => self.receive_report(to, *report),
-            super::super::model::wire::Payload::Install { view, recovered } => {
-                self.install_view(to, from, view, &recovered)
-            }
-        }
-        Ok(())
-    }
-
-    fn crash(&mut self, node: usize) {
-        self.budget.crashes = self.budget.crashes.saturating_sub(1);
-        self.retire_coordinator(node);
-        self.nodes[node].crash();
-        self.frames.retain(|_, frame| frame.to != node);
-    }
-
-    fn restart(&mut self, node: usize) -> crate::failures::Result<()> {
-        let raft = super::super::model::membership::restarted(&self.nodes[node].raft)?;
-        let replica = &mut self.nodes[node];
-        replica.raft = raft;
-        replica.restore_log().map_err(super::super::protocol::replica::acceptance_failure)?;
-        replica.is_up = true;
-        replica.incarnation = replica.incarnation.saturating_add(1);
-        if let Some(view) = replica.durable.paused_view {
-            let report = molten_fastpath_core::acceleration::recover::RecoveryReport {
-                replica_id: replica.id.clone(),
-                base_view: view,
-                accepted: replica.log.accepted(),
-            };
-            self.publish_report(node, report);
-        }
-        self.after_raft_step(node);
-        Ok(())
-    }
+    super::super::protocol::stepping::after_raft_transition(world, node);
+    Ok(())
 }
 
 fn is_pre_vote(frame: &super::super::model::wire::Frame) -> bool {

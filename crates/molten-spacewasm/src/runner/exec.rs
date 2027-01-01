@@ -162,6 +162,9 @@ impl super::Engine {
     }
 }
 
+#[derive(Default)]
+struct SteppingInterpreter<'store>(::spacewasm::Interpreter<'store>);
+
 fn run_segment(
     code: &[::spacewasm::Box<::spacewasm::TextPage>],
     state: &mut ::spacewasm::InterpreterState<'_>,
@@ -170,8 +173,9 @@ fn run_segment(
 ) -> (::spacewasm::InterpreterResult, u64) {
     // The upstream runner exposes no consumed count. Single-instruction stepping
     // keeps the total-work law exact and pushes host results before admitted pause.
+    let runner = SteppingInterpreter::default();
     for consumed in 1..=grant {
-        let result = ::spacewasm::InterpreterRunner::run(&::spacewasm::Interpreter::default(), code, state, 1);
+        let result = ::spacewasm::InterpreterRunner::run(&runner.0, code, state, 1);
         if shared.pending.take().is_some() {
             return (::spacewasm::InterpreterResult::Pause, consumed);
         }

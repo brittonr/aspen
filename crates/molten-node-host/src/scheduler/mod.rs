@@ -48,21 +48,6 @@ pub const MAX_LEDGER_RESERVATIONS: usize = molten_core::compute_capacity::MAX_IT
 /// free of ambient unsorted directory reads and ambient wall-clock calls.
 pub mod host_fs {
     pub use super::emit::publish_compute_offer_atomic;
-    pub use super::probe::free_storage_mib;
-    pub use super::probe::is_cgroup_v2_delegated;
-    pub use super::probe::is_cgroup_v2_delegated_in;
-    pub use super::probe::is_device_node_present;
-    pub use super::probe::list_dir_names_sorted;
-    pub use super::probe::list_dir_names_with_prefix_sorted;
-    pub use super::probe::now_epoch_millis;
-    pub use super::probe::now_epoch_seconds;
-    pub use super::probe::read_bounded_nul_separated_text;
-    pub use super::probe::read_bounded_text;
-    pub use super::probe::read_hostname;
-    pub use super::probe::read_symlink_basename;
-    pub use super::slice::enroll_pid_in_cgroup_v2;
-    pub use super::slice::is_valid_cgroup_leaf;
-    pub use super::slice::materialize_cgroup_v2;
-    pub use super::slice::teardown_cgroup_v2;
-    pub use super::slice::validate_cgroup_v2_leaf;
+    pub use super::probe::*;
+    pub use super::slice::*;
 }

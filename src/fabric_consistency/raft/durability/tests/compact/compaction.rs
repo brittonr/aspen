@@ -224,10 +224,14 @@ pub(in super::super) fn a_crash_after_any_compaction_step_recovers_the_compacted
                     Some(CompactionStep::RecordsTruncated)
                 };
                 let retained = ReplicaRetainedState::after(&transition.next, snapshot);
-                durable
-                    .port
-                    .persist_snapshot_through(snapshot, *is_suffix_retained, &retained, step)
-                    .expect("persist");
+                super::super::durability::flow::persist_snapshot_through(
+                    &mut durable.port,
+                    snapshot,
+                    *is_suffix_retained,
+                    &retained,
+                    step,
+                )
+                .expect("persist");
                 durable.leader = transition.next;
                 completed += 1;
                 continue;

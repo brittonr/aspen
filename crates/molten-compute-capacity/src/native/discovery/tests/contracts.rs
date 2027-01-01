@@ -96,11 +96,27 @@ fn fleet_gres_projection_matches_kiln_strict_schema_across_hardware_profiles() {
         reserved_cpu_cores: 2,
         reserved_memory_mib: 1_024,
     };
-    let json = to_fleet_gres_offer_json(&probed.inventory, &probed.offer.views, deductions, 3, 2, 1_700_000_000_123)
-        .expect("fleet gres json");
+    let json = to_fleet_gres_offer_json(&probed.inventory, &probed.offer.views, deductions, FleetGresOfferEpoch {
+        revision: 3,
+        topology_generation: 2,
+        observed_at_ms: 1_700_000_000_123,
+    })
+    .expect("fleet gres json");
     assert!(json.len() <= MAX_FLEET_OFFER_BYTES);
 
     let parsed: serde_json::Value = serde_json::from_str(&json).expect("valid json");
+    assert_fleet_offer_root_fields(&parsed, &probed.inventory, deductions);
+
+    let views = parsed["views"].as_array().expect("views array");
+    assert_fleet_offer_views(views);
+    assert_projected_accelerators_and_links(&parsed);
+}
+
+fn assert_fleet_offer_root_fields(
+    parsed: &serde_json::Value,
+    inventory: &HostAcceleratorInventory,
+    deductions: molten_node_host::compute_agent::HostReservationDeductions,
+) {
     let root = parsed.as_object().expect("root object");
     let root_keys: std::collections::BTreeSet<&str> = root.keys().map(String::as_str).collect();
     let expected_root: std::collections::BTreeSet<&str> = [
@@ -130,16 +146,23 @@ fn fleet_gres_projection_matches_kiln_strict_schema_across_hardware_profiles() {
     assert_eq!(parsed["observed_at_ms"], 1_700_000_000_123_u64);
     assert_eq!(
         parsed["free_cpu_cores"],
-        u64::from(probed.inventory.cpu.logical_cores.saturating_sub(deductions.reserved_cpu_cores))
+        u64::from(inventory.cpu.logical_cores.saturating_sub(deductions.reserved_cpu_cores))
     );
-    let expected_total_mib = probed.inventory.memory.total_bytes / (1_024 * 1_024);
-    let expected_base_free_mib = (probed.inventory.memory.available_bytes / (1_024 * 1_024)).min(expected_total_mib);
+    let mib_bytes: u64 = 1_024 * 1_024;
+    let expected_total_mib = inventory.memory.total_bytes.checked_div(mib_bytes).expect("non-zero MiB divisor");
+    let expected_base_free_mib = inventory
+        .memory
+        .available_bytes
+        .checked_div(mib_bytes)
+        .expect("non-zero MiB divisor")
+        .min(expected_total_mib);
     assert_eq!(parsed["total_memory_mib"], expected_total_mib);
     assert_eq!(parsed["free_memory_mib"], expected_base_free_mib.saturating_sub(deductions.reserved_memory_mib));
     assert_eq!(parsed["free_storage_mib"], 123_456);
     assert_eq!(parsed["cgroup_v2_delegated"], true);
+}
 
-    let views = parsed["views"].as_array().expect("views array");
+fn assert_fleet_offer_views(views: &[serde_json::Value]) {
     assert!(!views.is_empty());
     assert!(views.iter().any(|v| v["id"] == "view:host-cpu-ram" && v["granularity"] == "partition"));
     let expected_view_keys: std::collections::BTreeSet<&str> =
@@ -150,13 +173,10 @@ fn fleet_gres_projection_matches_kiln_strict_schema_across_hardware_profiles() {
         assert_eq!(actual, expected_view_keys);
         assert!(!view["backing_pools"].as_array().expect("backing_pools").is_empty());
     }
-
-    assert_projected_accelerators_and_links(&parsed);
 }
 
-#[test]
-fn fleet_gres_offer_validation_fails_closed_on_invalid_bounds() {
-    let mut offer = FleetComputeOfferV1 {
+fn sample_fleet_compute_offer() -> FleetComputeOfferV1 {
+    FleetComputeOfferV1 {
         schema: String::from(FLEET_COMPUTE_OFFER_V1_SCHEMA),
         host_id: String::from("node-a"),
         revision: 1,
@@ -193,7 +213,12 @@ fn fleet_gres_offer_validation_fails_closed_on_invalid_bounds() {
             backing_pools: vec![String::from("pool:host-ram")],
             is_grouping_enforced: true,
         }],
-    };
+    }
+}
+
+#[test]
+fn fleet_gres_offer_validation_fails_closed_on_invalid_bounds() {
+    let mut offer = sample_fleet_compute_offer();
     let bytes = offer.to_bounded_json_bytes().expect("valid offer");
     let parsed: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
     assert!(parsed["accelerators"][0].get("label").is_none());

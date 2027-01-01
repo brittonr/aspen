@@ -157,6 +157,10 @@ impl SystemExtensionExecutor for EchoExecutor {
         self.profile
     }
 
+    fn failure_class(&self) -> super::FailureClass {
+        super::FailureClass::Retryable
+    }
+
     fn invoke(
         &mut self,
         invocation: &super::CallbackInvocation,
@@ -200,6 +204,14 @@ impl SystemExtensionExecutor for EchoExecutor {
             checkpoint_ref,
             health: super::HealthState::Healthy,
         })
+    }
+
+    fn commit_admitted_outcome(
+        &mut self,
+        _invocation: &super::CallbackInvocation,
+        _outcome: &super::CallbackOutcome,
+    ) -> std::result::Result<(), String> {
+        Ok(())
     }
 }
 

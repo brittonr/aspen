@@ -84,9 +84,7 @@ pub trait ReplicaFrameSource: Send + 'static {
 
     /// Retire the one session a poll cancelled mid-session left counted (0 or 1), before the
     /// source is returned for drain. Any other counted session must stay counted.
-    fn retire_abandoned_sessions(&mut self) -> crate::failures::Result<u64> {
-        Ok(0)
-    }
+    fn retire_abandoned_sessions(&mut self) -> crate::failures::Result<u64>;
 }
 
 impl ReplicaFrameSource for crate::fabric_transport::Listener {

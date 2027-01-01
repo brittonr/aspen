@@ -70,16 +70,20 @@ fn state_machine_apply_error_and_missing_payload_halt_without_advancing_last_app
         },
     ];
 
-    assert!(driver.apply_committed_entries(&entries).is_err(), "apply error at index 2 must fail closed");
+    assert!(
+        crate::member::looping::apply::committed_entries(&mut driver, &entries).is_err(),
+        "apply error at index 2 must fail closed"
+    );
     assert!(driver.apply_halted.is_some(), "driver must set apply_halted");
     assert_eq!(driver.applied_commits, 1);
     assert_eq!(driver.verified_last_applied, 1);
     assert_eq!(driver.replica.last_applied, 1);
     let last_persisted = driver
         .store
-        .saved_hard_states
+        .records
         .lock()
         .map_err(|_| "lock poisoned".to_owned())?
+        .saved_hard_states
         .last()
         .cloned()
         .ok_or_else(|| "hard state persisted for entry 1".to_owned())?;
@@ -97,7 +101,10 @@ fn state_machine_apply_error_and_missing_payload_halt_without_advancing_last_app
         command_ref: crate::naming::labeled_ref("cmd", "not-in-payloads"),
         command_schema_ref: crate::naming::labeled_ref("schema", "test.cmd.v1"),
     };
-    assert!(driver_b.apply_committed_entries(&[missing_entry]).is_err(), "missing payload must halt apply");
+    assert!(
+        crate::member::looping::apply::committed_entries(&mut driver_b, &[missing_entry]).is_err(),
+        "missing payload must halt apply"
+    );
     assert!(driver_b.apply_halted.is_some());
     assert_eq!(driver_b.applied_commits, 0);
     assert_eq!(driver_b.replica.last_applied, 0);
@@ -149,7 +156,7 @@ fn higher_term_append_entries_persists_entries_before_hard_state_and_halts_on_en
     let append_ok = single_entry_append_envelope(driver_ok.replica.profile.group_binding_ref.clone(), entry.clone());
     driver_ok.step(molten_raft_core::model::ReplicaEvent::Message { envelope: append_ok });
     assert!(driver_ok.storage_halted.is_none(), "healthy persist must not halt");
-    let ops = driver_ok.store.op_log.lock().map_err(|_| "op_log lock poisoned".to_owned())?.clone();
+    let ops = driver_ok.store.records.lock().map_err(|_| "records lock poisoned".to_owned())?.op_log.clone();
     let entries_pos = ops.iter().position(|op| *op == "persist_entries").ok_or("expected persist_entries")?;
     let hard_pos = ops.iter().position(|op| *op == "save_hard_state").ok_or("expected save_hard_state")?;
     assert!(entries_pos < hard_pos, "persist_entries must execute BEFORE save_hard_state (observed: {ops:?})");
@@ -163,8 +170,8 @@ fn higher_term_append_entries_persists_entries_before_hard_state_and_halts_on_en
     driver_fail.payloads.insert(cmd_ref, payload);
     let append_fail = single_entry_append_envelope(driver_fail.replica.profile.group_binding_ref.clone(), entry);
     driver_fail.step(molten_raft_core::model::ReplicaEvent::Message { envelope: append_fail });
-    let saved = driver_fail.store.saved_hard_states.lock().map_err(|_| "saved_hard_states lock".to_owned())?;
-    assert!(saved.is_empty(), "save_hard_state must NOT run when persist_entries fails");
+    let saved = driver_fail.store.records.lock().map_err(|_| "records lock".to_owned())?;
+    assert!(saved.saved_hard_states.is_empty(), "save_hard_state must NOT run when persist_entries fails");
     assert_eq!(driver_fail.transport.sent_count(), 0);
     assert_eq!(driver_fail.replica.current_term, 0);
     assert_eq!(driver_fail.replica.commit_index, 0);

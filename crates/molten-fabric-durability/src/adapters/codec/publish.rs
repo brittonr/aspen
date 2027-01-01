@@ -178,42 +178,40 @@ pub(in crate::adapters) fn snapshot_payloads_match(
     state.snapshots.values().all(|snapshot| snapshot_payload_matches(root, &snapshot.content_ref))
 }
 
-impl RedbDurableStateAdapter {
-    /// Publish the payload, then commit its metadata only after the payload
-    /// and its parent are synchronized.
-    // r[impl molten.fabric_durability.snapshot_publication]
-    pub(in crate::adapters) fn publish_then_commit_snapshot(
-        &mut self,
-        request: &SnapshotRequest,
-        bytes: &[u8],
-        transition: DurableTransition,
-    ) -> molten_node_host::error::Result<TransitionEnvelope> {
-        let (observation, failure) =
-            publish_snapshot_payload(&self.root, &self.publication, &request.content_ref, bytes)?;
-        match snapshot_metadata_decision(observation) {
-            SnapshotMetadataDecision::CommitMetadata => {}
-            SnapshotMetadataDecision::VerifyExistingThenCommit => {
-                if !snapshot_payload_matches(&self.root, &request.content_ref) {
-                    self.health = health_after(self.health, PersistenceClassification::CorruptOrInconsistent);
-                    return Err(molten_node_host::error::Failure::invalid_harness(
-                        "existing snapshot payload does not match its content identity",
-                    ));
-                }
-            }
-            SnapshotMetadataDecision::Abandon => {
-                return Err(molten_node_host::error::Failure::invalid_harness(format!(
-                    "snapshot payload publication did not commit: {}",
-                    failure.unwrap_or_default()
-                )));
-            }
-            SnapshotMetadataDecision::QuarantineUntilReconciled => {
-                self.health = health_after(self.health, PersistenceClassification::OutcomeUnknown);
+/// Publish the payload, then commit its metadata only after the payload
+/// and its parent are synchronized.
+// r[impl molten.fabric_durability.snapshot_publication]
+pub(in crate::adapters) fn publish_then_commit_snapshot(
+    adapter: &mut RedbDurableStateAdapter,
+    request: &SnapshotRequest,
+    bytes: &[u8],
+    transition: DurableTransition,
+) -> molten_node_host::error::Result<TransitionEnvelope> {
+    let (observation, failure) =
+        publish_snapshot_payload(&adapter.root, &adapter.publication, &request.content_ref, bytes)?;
+    match snapshot_metadata_decision(observation) {
+        SnapshotMetadataDecision::CommitMetadata => {}
+        SnapshotMetadataDecision::VerifyExistingThenCommit => {
+            if !snapshot_payload_matches(&adapter.root, &request.content_ref) {
+                adapter.health = health_after(adapter.health, PersistenceClassification::CorruptOrInconsistent);
                 return Err(molten_node_host::error::Failure::invalid_harness(
-                    "snapshot payload committed with unknown durability; metadata withheld until reconciliation",
+                    "existing snapshot payload does not match its content identity",
                 ));
             }
         }
-        let attempt = persist_snapshot_metadata(&self.database, request, &transition.next);
-        self.settle(request.durability, attempt, transition)
+        SnapshotMetadataDecision::Abandon => {
+            return Err(molten_node_host::error::Failure::invalid_harness(format!(
+                "snapshot payload publication did not commit: {}",
+                failure.unwrap_or_default()
+            )));
+        }
+        SnapshotMetadataDecision::QuarantineUntilReconciled => {
+            adapter.health = health_after(adapter.health, PersistenceClassification::OutcomeUnknown);
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "snapshot payload committed with unknown durability; metadata withheld until reconciliation",
+            ));
+        }
     }
+    let attempt = persist_snapshot_metadata(&adapter.database, request, &transition.next);
+    adapter.settle(request.durability, attempt, transition)
 }

@@ -37,13 +37,16 @@ pub(in crate::network) struct BoundQuicSetup {
 }
 
 pub(in crate::network) async fn bind_endpoint(
-    node_id: &str,
-    bind_addr: std::net::SocketAddr,
-    peer_addrs: &std::collections::BTreeMap<String, std::net::SocketAddr>,
-    key: &crate::protocol::ClusterKey,
-    relay_policy: &crate::network::MeshRelayPolicy,
-    pool_limits: crate::network::PeerPoolLimits,
+    req: super::BindEndpointRequest<'_>,
 ) -> Result<BoundQuicSetup, crate::member::RuntimeError> {
+    let super::BindEndpointRequest {
+        node_id,
+        bind_addr,
+        peer_addrs,
+        key,
+        relay_policy,
+        pool_limits,
+    } = req;
     let validated_relays = relay_policy.validate()?;
     let relay_mode = relay_policy.to_iroh_relay_mode()?;
     let idle = pool_limits
@@ -75,20 +78,20 @@ pub(in crate::network) async fn bind_endpoint(
 
     let local_addr = endpoint.bound_sockets().into_iter().next().unwrap_or(bind_addr);
 
-    let mut peer_endpoints = std::collections::BTreeMap::new();
-    for (peer_id, peer_socket) in peer_addrs {
-        if peer_id == node_id {
-            continue;
-        }
-        let remote_id = key.derive_iroh_endpoint_id(peer_id);
-        let mut transport_addrs = Vec::with_capacity(validated_relays.len().saturating_add(1));
-        transport_addrs.push(iroh::TransportAddr::Ip(*peer_socket));
-        for relay_url in &validated_relays {
-            transport_addrs.push(iroh::TransportAddr::Relay(relay_url.clone()));
-        }
-        let inner = iroh::EndpointAddr::from_parts(remote_id, transport_addrs);
-        peer_endpoints.insert(peer_id.clone(), PeerEndpointAddr { id: remote_id, inner });
-    }
+    let peer_endpoints: std::collections::BTreeMap<String, PeerEndpointAddr> = peer_addrs
+        .iter()
+        .filter(|(peer_id, _)| peer_id.as_str() != node_id)
+        .map(|(peer_id, peer_socket)| {
+            let remote_id = key.derive_iroh_endpoint_id(peer_id);
+            let mut transport_addrs = Vec::with_capacity(validated_relays.len().saturating_add(1));
+            transport_addrs.push(iroh::TransportAddr::Ip(*peer_socket));
+            for relay_url in &validated_relays {
+                transport_addrs.push(iroh::TransportAddr::Relay(relay_url.clone()));
+            }
+            let inner = iroh::EndpointAddr::from_parts(remote_id, transport_addrs);
+            (peer_id.clone(), PeerEndpointAddr { id: remote_id, inner })
+        })
+        .collect();
 
     Ok(BoundQuicSetup {
         endpoint: QuicEndpoint { inner: endpoint },

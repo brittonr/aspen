@@ -53,7 +53,7 @@ pub(super) fn decide(
     envelope: &ControlIngressEnvelope,
     store: &crate::dedupe::PublicationStore<'_>,
     intent: Option<&crate::dedupe::PublicationIntent>,
-    evidence: &observations::Evidence,
+    evidence: &observations::ControlEvidence,
     dedup: DedupObservation,
 ) -> crate::failures::Result<PublicationDecision> {
     let intent = intent
