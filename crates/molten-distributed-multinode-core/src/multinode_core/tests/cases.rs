@@ -271,7 +271,7 @@ pub(super) fn generated_case_with_fault(
                     target: operation_id.to_string(),
                     operation_id: Some(operation_id.to_string()),
                     start_tick: FAULT_START_TICK,
-                    duration_ticks: FAULT_DURATION_TICKS,
+                    span_ticks: FAULT_DURATION_TICKS,
                     diagnostic: format!("generated:{fault_kind}"),
                 }],
                 caveats: vec!["generated bounded fault plan".to_string()],

@@ -120,8 +120,8 @@ fn measure_point_lookup_us(
     let expected_updated_value = vec![b'z'; PROFILE_VALUE_BYTES];
     let lookup_start = clock.now();
     for sample in 0..POINT_LOOKUP_SAMPLES {
-        let offset = (sample * 17).checked_rem(shard_len).expect("non-zero shard_len");
-        let idx = shard_start + offset;
+        let shard_entry_index = (sample * 17).checked_rem(shard_len).expect("non-zero shard_len");
+        let idx = shard_start + shard_entry_index;
         let key = format!("rec:{idx:08}").into_bytes();
         let found = point_lookup(profile, snapshot, &key).expect("point read").expect("entry present");
         if idx == seed.mid_global_index {

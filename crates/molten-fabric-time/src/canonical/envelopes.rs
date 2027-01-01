@@ -4,18 +4,11 @@
 // r[impl molten.preserves.mantle_coord_and_rising_tide_envelopes]
 
 mod timers;
+mod vocab;
 
 pub use self::timers::*;
+pub use self::vocab::*;
 use super::*;
-
-pub const FABRIC_TIME_ENVELOPE_DOMAIN: &str = "aspen.fabric-time.envelope.v2";
-pub const FABRIC_TIME_PROFILE_ENVELOPE_SCHEMA: &str = "aspen.fabric-time.profile.v2";
-pub const FABRIC_TIME_VALUE_ENVELOPE_SCHEMA: &str = "aspen.fabric-time.value.v2";
-pub const FABRIC_TIME_DURATION_ENVELOPE_SCHEMA: &str = "aspen.fabric-time.duration.v2";
-pub const FABRIC_TIME_EVENT_ENVELOPE_SCHEMA: &str = "aspen.fabric-time.event.v2";
-pub const FABRIC_TIME_RUN_ENVELOPE_SCHEMA: &str = "aspen.fabric-time.run.v2";
-pub const FABRIC_TIME_SCHEDULE_ENVELOPE_SCHEMA: &str = "aspen.fabric-time.durable-schedule.v2";
-pub const FABRIC_TIME_SLOT_RECEIPT_ENVELOPE_SCHEMA: &str = "aspen.fabric-time.completed-slot-receipt.v2";
 
 /// Encodes an admitted [`Profile`] into a canonical `kamacite-preserves-packed-canonical-v2`
 /// `vein_envelope`.

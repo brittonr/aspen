@@ -137,7 +137,7 @@ fn resource_of(observation: &gauge::Observation) -> Option<(u32, u32)> {
 
 fn base_latency_of(observation: &gauge::Observation) -> Option<u64> {
     match observation {
-        Obs::BaseLatency { latency_ticks } => Some(*latency_ticks),
+        Obs::BaseLatency { elapsed_ticks } => Some(*elapsed_ticks),
         Obs::FastHealth { .. } | Obs::Resource { .. } | Obs::FastAttempt { .. } => None,
     }
 }
@@ -145,10 +145,10 @@ fn base_latency_of(observation: &gauge::Observation) -> Option<u64> {
 fn fast_of(observation: &gauge::Observation) -> Option<(u64, gauge::FastOutcome, gauge::AttemptPurpose)> {
     match observation {
         Obs::FastAttempt {
-            latency_ticks,
+            elapsed_ticks,
             outcome,
             purpose,
-        } => Some((*latency_ticks, *outcome, *purpose)),
+        } => Some((*elapsed_ticks, *outcome, *purpose)),
         Obs::FastHealth { .. } | Obs::Resource { .. } | Obs::BaseLatency { .. } => None,
     }
 }
@@ -165,7 +165,7 @@ fn binding(policy: &Policy, window: &Window) -> Option<RouteDecision> {
     if *window.topology() != policy.topology {
         return Some(decision(RouteChoice::Deny, RouteReason::TopologyMismatch));
     }
-    let is_sized = policy.telemetry_capacity == window.capacity();
+    let is_sized = policy.telemetry_slots == window.capacity();
     (!is_sized).then(|| decision(RouteChoice::Deny, RouteReason::TelemetryCapacityMismatch))
 }
 
@@ -224,8 +224,8 @@ fn conflicts(policy: &Policy, window: &Window) -> Option<RouteDecision> {
                 )
             });
     let is_observed = attempts >= u64::from(policy.windows.conflict.min_samples);
-    let limit = u128::from(policy.conflict.max_conflict_permille).saturating_mul(u128::from(attempts));
-    let is_over_rate = u128::from(conflicted).saturating_mul(u128::from(course::PERMILLE_SCALE)) > limit;
+    let allowed_scaled = u128::from(policy.conflict.max_conflict_permille).saturating_mul(u128::from(attempts));
+    let is_over_rate = u128::from(conflicted).saturating_mul(u128::from(course::PERMILLE_SCALE)) > allowed_scaled;
     (is_observed && is_over_rate).then(|| original(RouteReason::ConflictRate))
 }
 
@@ -237,9 +237,9 @@ fn backoff(policy: &Policy, window: &Window) -> Option<RouteDecision> {
         .recent_samples(rule.lookback_ticks)
         .filter(|sample| resource_of(&sample.observation).is_some_and(|(_, permille)| permille > threshold))
         .fold((0_usize, None), |(count, _), sample| (count.saturating_add(1), Some(sample.tick)));
-    let duration = (1..count)
+    let backoff_ticks = (1..count)
         .fold(rule.initial_ticks, |ticks, _| ticks.saturating_mul(u64::from(rule.multiplier)).min(rule.max_ticks));
-    let until_tick = latest?.saturating_add(duration);
+    let until_tick = latest?.saturating_add(backoff_ticks);
     (window.now() < until_tick).then(|| original(RouteReason::BackingOff { until_tick }))
 }
 
@@ -251,7 +251,7 @@ fn attempt_budget(policy: &Policy, window: &Window) -> Option<RouteDecision> {
 /// The fast path is attempted only where the declared base latency bound says round trips dominate.
 fn base_latency(policy: &Policy, window: &Window) -> Option<RouteDecision> {
     let base = mean(window.recent(policy.windows.latency.span_ticks).filter_map(base_latency_of));
-    base.is_none_or(|base| base < policy.latency.min_base_latency_ticks)
+    base.is_none_or(|base| base < policy.latency.min_base_rtt_ticks)
         .then(|| original(RouteReason::BaseLatencyBelowThreshold))
 }
 
@@ -266,7 +266,7 @@ fn latency_or_probe(policy: &Policy, window: &Window) -> RouteDecision {
     let (Some(fast_mean), Some(base_mean)) = (fast_mean, base_mean) else {
         return original(RouteReason::MissingTelemetry(TelemetryKind::BaseLatency));
     };
-    let allowed = u128::from(base_mean).saturating_mul(u128::from(policy.latency.max_fast_to_base_latency_permille));
+    let allowed = u128::from(base_mean).saturating_mul(u128::from(policy.latency.max_fast_to_base_permille));
     if u128::from(fast_mean).saturating_mul(u128::from(course::PERMILLE_SCALE)) > allowed {
         return original(RouteReason::FastSlowerThanBase);
     }
@@ -283,7 +283,7 @@ fn probe(policy: &Policy, window: &Window) -> RouteDecision {
         })
         .map(|sample| sample.tick);
     let (count, latest) = probe_ticks.fold((0_usize, None), |(count, _), tick| (count.saturating_add(1), Some(tick)));
-    let is_spaced = latest.is_none_or(|tick| window.now().saturating_sub(tick) >= bounds.probe_interval_ticks);
+    let is_spaced = latest.is_none_or(|tick| window.now().saturating_sub(tick) >= bounds.probe_spacing_ticks);
     if at_least(count, bounds.max_probes) || !is_spaced {
         return original(RouteReason::ProbeBound);
     }

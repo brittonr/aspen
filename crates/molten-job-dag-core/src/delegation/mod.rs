@@ -117,91 +117,103 @@ pub struct WorkerScheduleReplayReport<V = PackedValue> {
     pub value: V,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct WorkerRequestValueInput<'a> {
-    pub job_ref: &'a str,
-    pub target_peer: &'a str,
-    pub stage_ids: &'a [String],
-    pub sync_ref: &'a str,
-    pub admission_ref: &'a str,
-    pub execution_request_ref: &'a str,
-    pub authority_refs: &'a [String],
-    pub resource_refs: &'a [String],
-    pub peer_bootstrap_refs: &'a [String],
-    pub node_identity_refs: &'a [String],
-    pub evidence_refs: &'a [String],
+mod forms {
+    #[cfg(not(test))]
+    #[allow(unused_imports)]
+    use crate::prelude::*;
+
+    type PackedValue = crate::codec::PackedValue;
+    type WorkerRequest<V> = super::WorkerRequest<V>;
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct WorkerRequestValueInput<'a> {
+        pub job_ref: &'a str,
+        pub target_peer: &'a str,
+        pub stage_ids: &'a [String],
+        pub sync_ref: &'a str,
+        pub admission_ref: &'a str,
+        pub execution_request_ref: &'a str,
+        pub authority_refs: &'a [String],
+        pub resource_refs: &'a [String],
+        pub peer_bootstrap_refs: &'a [String],
+        pub node_identity_refs: &'a [String],
+        pub evidence_refs: &'a [String],
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct WorkerScheduleReceiptValueInput<'a> {
+        pub operation: &'a str,
+        pub decision: &'a str,
+        pub job_ref: &'a str,
+        pub request_ref: &'a str,
+        pub queue_key: &'a str,
+        pub lease_key: &'a str,
+        pub worker_session: &'a str,
+        pub coordination_report_ref: &'a str,
+        pub enqueue_receipt_ref: Option<&'a str>,
+        pub enqueue_duplicate_receipt_ref: Option<&'a str>,
+        pub dequeue_receipt_ref: Option<&'a str>,
+        pub lease_receipt_ref: Option<&'a str>,
+        pub release_receipt_ref: Option<&'a str>,
+        pub token_ref: Option<&'a str>,
+        pub worker_receipt_ref: Option<&'a str>,
+        pub result_ref: Option<&'a str>,
+        pub diagnostics: &'a [String],
+        pub refs: &'a [String],
+        pub checks: &'a [(&'a str, &'a str)],
+    }
+
+    /// The remote-dataspace delivery a worker answers, as the assignment and status records bind
+    /// it: the sending peer, the delivered envelope's ref, and its operation ref.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct DeliveryBinding<'a> {
+        pub from_peer: &'a str,
+        pub envelope_ref: &'a str,
+        pub operation_ref: &'a str,
+    }
+
+    /// A worker status record for `request` in `state`, bound to the delivery it answers.
+    #[derive(Debug)]
+    pub struct WorkerStatusValueInput<'a, V = PackedValue> {
+        pub request: &'a WorkerRequest<V>,
+        pub delivery: DeliveryBinding<'a>,
+        pub state: &'a str,
+        pub execution_receipt_ref: Option<&'a str>,
+        pub diagnostics: &'a [String],
+        pub checks: &'a [(&'a str, &'a str)],
+    }
+
+    /// A worker result record for `request`; `checks` precede the appended `canonical-result`
+    /// check.
+    #[derive(Debug)]
+    pub struct WorkerResultValueInput<'a, V = PackedValue> {
+        pub decision: &'a str,
+        pub request: &'a WorkerRequest<V>,
+        pub execution_receipt_ref: Option<&'a str>,
+        pub output_refs: &'a [String],
+        pub stage_receipt_refs: &'a [(String, String)],
+        pub resource_receipt_refs: &'a [String],
+        pub delivery_log_ref: Option<&'a str>,
+        pub diagnostics: &'a [String],
+        pub checks: &'a [(&'a str, &'a str)],
+    }
+
+    /// A worker receipt record; `request` is absent when the delivered request did not parse.
+    #[derive(Debug)]
+    pub struct WorkerReceiptValueInput<'a, V = PackedValue> {
+        pub decision: &'a str,
+        pub request: Option<&'a WorkerRequest<V>>,
+        pub assignment_ref: &'a str,
+        pub status_refs: &'a [String],
+        pub result_ref: &'a str,
+        pub execution_receipt_ref: Option<&'a str>,
+        pub delivery_log_ref: Option<&'a str>,
+        pub diagnostics: &'a [String],
+        pub checks: &'a [(&'a str, &'a str)],
+    }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct WorkerScheduleReceiptValueInput<'a> {
-    pub operation: &'a str,
-    pub decision: &'a str,
-    pub job_ref: &'a str,
-    pub request_ref: &'a str,
-    pub queue_key: &'a str,
-    pub lease_key: &'a str,
-    pub worker_session: &'a str,
-    pub coordination_report_ref: &'a str,
-    pub enqueue_receipt_ref: Option<&'a str>,
-    pub enqueue_duplicate_receipt_ref: Option<&'a str>,
-    pub dequeue_receipt_ref: Option<&'a str>,
-    pub lease_receipt_ref: Option<&'a str>,
-    pub release_receipt_ref: Option<&'a str>,
-    pub token_ref: Option<&'a str>,
-    pub worker_receipt_ref: Option<&'a str>,
-    pub result_ref: Option<&'a str>,
-    pub diagnostics: &'a [String],
-    pub refs: &'a [String],
-    pub checks: &'a [(&'a str, &'a str)],
-}
-
-/// The remote-dataspace delivery a worker answers, as the assignment and status records bind it:
-/// the sending peer, the delivered envelope's ref, and its operation ref.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct DeliveryBinding<'a> {
-    pub from_peer: &'a str,
-    pub envelope_ref: &'a str,
-    pub operation_ref: &'a str,
-}
-
-/// A worker status record for `request` in `state`, bound to the delivery it answers.
-#[derive(Debug)]
-pub struct WorkerStatusValueInput<'a, V = PackedValue> {
-    pub request: &'a WorkerRequest<V>,
-    pub delivery: DeliveryBinding<'a>,
-    pub state: &'a str,
-    pub execution_receipt_ref: Option<&'a str>,
-    pub diagnostics: &'a [String],
-    pub checks: &'a [(&'a str, &'a str)],
-}
-
-/// A worker result record for `request`; `checks` precede the appended `canonical-result` check.
-#[derive(Debug)]
-pub struct WorkerResultValueInput<'a, V = PackedValue> {
-    pub decision: &'a str,
-    pub request: &'a WorkerRequest<V>,
-    pub execution_receipt_ref: Option<&'a str>,
-    pub output_refs: &'a [String],
-    pub stage_receipt_refs: &'a [(String, String)],
-    pub resource_receipt_refs: &'a [String],
-    pub delivery_log_ref: Option<&'a str>,
-    pub diagnostics: &'a [String],
-    pub checks: &'a [(&'a str, &'a str)],
-}
-
-/// A worker receipt record; `request` is absent when the delivered request did not parse.
-#[derive(Debug)]
-pub struct WorkerReceiptValueInput<'a, V = PackedValue> {
-    pub decision: &'a str,
-    pub request: Option<&'a WorkerRequest<V>>,
-    pub assignment_ref: &'a str,
-    pub status_refs: &'a [String],
-    pub result_ref: &'a str,
-    pub execution_receipt_ref: Option<&'a str>,
-    pub delivery_log_ref: Option<&'a str>,
-    pub diagnostics: &'a [String],
-    pub checks: &'a [(&'a str, &'a str)],
-}
+pub use self::forms::*;
 
 /// `Clone` and `Copy` for borrowing inputs without requiring them of the borrowed value type, which
 /// `derive` would.

@@ -129,107 +129,118 @@ pub struct OperationReceipt {
     pub value: Value,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LifecycleGateInput {
-    pub install_receipt: Value,
-    pub initial_states: Vec<Value>,
-    pub operation_receipts: Vec<Value>,
-    pub messages: Vec<Value>,
-    pub next_states: Vec<Value>,
+mod forms {
+    #[cfg(not(test))]
+    #[allow(unused_imports)]
+    use crate::prelude::*;
+
+    type LocalState = super::LocalState;
+    type Value = super::Value;
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LifecycleGateInput {
+        pub install_receipt: Value,
+        pub initial_states: Vec<Value>,
+        pub operation_receipts: Vec<Value>,
+        pub messages: Vec<Value>,
+        pub next_states: Vec<Value>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LifecycleGate {
+        pub receipt_ref: String,
+        pub decision: String,
+        pub install_ref: String,
+        pub protocol_ref: String,
+        pub session_ids: Vec<String>,
+        pub initial_state_count: usize,
+        pub operation_count: usize,
+        pub message_count: usize,
+        pub final_state_count: usize,
+        pub diagnostics: Vec<String>,
+        pub value: Value,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LifecycleGateReceipt {
+        pub receipt_ref: String,
+        pub decision: String,
+        pub install_ref: String,
+        pub protocol_ref: String,
+        pub session_ids: Vec<String>,
+        pub initial_state_refs: Vec<String>,
+        pub operation_refs: Vec<String>,
+        pub message_refs: Vec<String>,
+        pub final_state_refs: Vec<String>,
+        pub diagnostics: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct OperationRun {
+        pub decision: String,
+        pub message: Option<super::ExchangeMessage>,
+        pub next_state: Option<super::DialogState>,
+        pub receipt: super::OperationReceipt,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct EndpointTransitionInput<'a> {
+        pub operation: &'a str,
+        pub prior: &'a super::DialogState,
+        pub peer: Option<&'a str>,
+        pub label: &'a str,
+        pub payload_tag: Option<&'a str>,
+        pub message: Option<&'a super::ExchangeMessage>,
+        pub next: Option<&'a super::DialogState>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct EndpointTransitionDecision {
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub next_local_state: Option<LocalState>,
+        pub seen_message_refs: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct SendStepInput {
+        pub state: Value,
+        pub to_role: String,
+        pub label: String,
+        pub payload_tag: String,
+        pub body_or_ref: Value,
+        pub authority_refs: Vec<String>,
+        pub resource_refs: Vec<String>,
+        pub evidence_refs: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReceiveStepInput {
+        pub state: Value,
+        pub message: Value,
+        pub authority_refs: Vec<String>,
+        pub resource_refs: Vec<String>,
+        pub carrier_refs: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct BranchOperationInput {
+        pub state: Value,
+        pub label: String,
+        pub authority_refs: Vec<String>,
+        pub resource_refs: Vec<String>,
+        pub carrier_refs: Vec<String>,
+    }
+
+    /// The canonical request-response fixture: its manifest, install, initial states, and the four
+    /// operations that carry one request and one response.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct RequestResponseLifecycle {
+        pub manifest_value: Value,
+        pub install: super::InstallReceipt,
+        pub initial_states: Vec<super::DialogState>,
+        pub operations: Vec<OperationRun>,
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LifecycleGate {
-    pub receipt_ref: String,
-    pub decision: String,
-    pub install_ref: String,
-    pub protocol_ref: String,
-    pub session_ids: Vec<String>,
-    pub initial_state_count: usize,
-    pub operation_count: usize,
-    pub message_count: usize,
-    pub final_state_count: usize,
-    pub diagnostics: Vec<String>,
-    pub value: Value,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LifecycleGateReceipt {
-    pub receipt_ref: String,
-    pub decision: String,
-    pub install_ref: String,
-    pub protocol_ref: String,
-    pub session_ids: Vec<String>,
-    pub initial_state_refs: Vec<String>,
-    pub operation_refs: Vec<String>,
-    pub message_refs: Vec<String>,
-    pub final_state_refs: Vec<String>,
-    pub diagnostics: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OperationRun {
-    pub decision: String,
-    pub message: Option<ExchangeMessage>,
-    pub next_state: Option<DialogState>,
-    pub receipt: OperationReceipt,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EndpointTransitionInput<'a> {
-    pub operation: &'a str,
-    pub prior: &'a DialogState,
-    pub peer: Option<&'a str>,
-    pub label: &'a str,
-    pub payload_tag: Option<&'a str>,
-    pub message: Option<&'a ExchangeMessage>,
-    pub next: Option<&'a DialogState>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EndpointTransitionDecision {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub next_local_state: Option<LocalState>,
-    pub seen_message_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SendStepInput {
-    pub state: Value,
-    pub to_role: String,
-    pub label: String,
-    pub payload_tag: String,
-    pub body_or_ref: Value,
-    pub authority_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReceiveStepInput {
-    pub state: Value,
-    pub message: Value,
-    pub authority_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub carrier_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BranchOperationInput {
-    pub state: Value,
-    pub label: String,
-    pub authority_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub carrier_refs: Vec<String>,
-}
-
-/// The canonical request-response fixture: its manifest, install, initial states, and the four
-/// operations that carry one request and one response.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RequestResponseLifecycle {
-    pub manifest_value: Value,
-    pub install: InstallReceipt,
-    pub initial_states: Vec<DialogState>,
-    pub operations: Vec<OperationRun>,
-}
+pub use self::forms::*;

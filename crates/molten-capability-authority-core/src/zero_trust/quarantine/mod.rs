@@ -9,10 +9,8 @@ mod fault;
 mod gate;
 mod rules;
 
-pub use fault::ContainmentWitnessError;
-pub use gate::AutoContainmentPolicyAdmissionReceipt;
-pub use gate::AutoContainmentPolicyWitness;
-pub use gate::admit_auto_containment_policy;
+pub use fault::*;
+pub use gate::*;
 
 /// Canonical schema tag for [`AutoContainmentPolicyAdmissionReceipt`].
 pub const AUTO_CONTAINMENT_POLICY_RECEIPT_SCHEMA: &str = "molten.authority.ebpf-auto-containment-policy-witness.v1";

@@ -171,72 +171,83 @@ fn command_cause(contract: &ConflictClassifierContract, command: &BoundCommand) 
     is_unresolved.then_some(FallbackCause::UnresolvedShape)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ExpectedRelation {
-    Independent,
-    Conflict,
-    Fallback,
-}
+mod suite {
+    use super::*;
 
-/// One semantic fixture of the declared command domain.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ConflictFixture {
-    pub name: alloc::string::String,
-    pub left: BoundCommand,
-    pub right: BoundCommand,
-    pub expected: ExpectedRelation,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum ExpectedRelation {
+        Independent,
+        Conflict,
+        Fallback,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum FixtureFinding {
-    /// The classifier called a pair independent that the fixture says conflicts or must fall back:
-    /// a false non-conflict, the safety-critical direction.
-    UnsafeIndependence(alloc::string::String),
-    /// The fixture claimed independence that the classifier refutes.
-    RefutedIndependence(alloc::string::String),
-    /// Conflict and fallback were swapped; both are safe, but the fixture does not match.
-    RelationMismatch(alloc::string::String),
-}
+    /// One semantic fixture of the declared command domain.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ConflictFixture {
+        pub name: alloc::string::String,
+        pub left: BoundCommand,
+        pub right: BoundCommand,
+        pub expected: ExpectedRelation,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct FixtureReport {
-    pub findings: alloc::vec::Vec<FixtureFinding>,
-    pub independent_cases: usize,
-    pub conflict_cases: usize,
-    pub fallback_cases: usize,
-}
+    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+    pub enum FixtureFinding {
+        /// The classifier called a pair independent that the fixture says conflicts or must fall
+        /// back: a false non-conflict, the safety-critical direction.
+        UnsafeIndependence(alloc::string::String),
+        /// The fixture claimed independence that the classifier refutes.
+        RefutedIndependence(alloc::string::String),
+        /// Conflict and fallback were swapped; both are safe, but the fixture does not match.
+        RelationMismatch(alloc::string::String),
+    }
 
-impl FixtureReport {
-    /// Matching fixtures that exercise every relation of the domain.
-    pub fn is_complete(&self) -> bool {
-        self.findings.is_empty() && self.independent_cases > 0 && self.conflict_cases > 0 && self.fallback_cases > 0
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
+    pub struct FixtureReport {
+        pub findings: alloc::vec::Vec<FixtureFinding>,
+        pub independent_cases: usize,
+        pub conflict_cases: usize,
+        pub fallback_cases: usize,
+    }
+
+    impl FixtureReport {
+        /// Matching fixtures that exercise every relation of the domain.
+        pub fn is_complete(&self) -> bool {
+            self.findings.is_empty() && self.independent_cases > 0 && self.conflict_cases > 0 && self.fallback_cases > 0
+        }
+    }
+
+    // r[impl molten.consensus.fast_path_acceleration.conflict_binding]
+    pub fn verify_conflict_fixtures(
+        contract: &ConflictClassifierContract,
+        fixtures: &[ConflictFixture],
+    ) -> FixtureReport {
+        let mut findings: alloc::vec::Vec<FixtureFinding> = fixtures
+            .iter()
+            .filter_map(|fixture| fixture_finding(fixture, classify_bound(contract, &fixture.left, &fixture.right)))
+            .collect();
+        findings.sort();
+        let count = |relation: ExpectedRelation| fixtures.iter().filter(|fixture| fixture.expected == relation).count();
+        FixtureReport {
+            findings,
+            independent_cases: count(ExpectedRelation::Independent),
+            conflict_cases: count(ExpectedRelation::Conflict),
+            fallback_cases: count(ExpectedRelation::Fallback),
+        }
+    }
+
+    fn fixture_finding(fixture: &ConflictFixture, observed: BoundDecision) -> Option<FixtureFinding> {
+        let name = fixture.name.clone();
+        match (fixture.expected, observed) {
+            (ExpectedRelation::Independent, BoundDecision::Independent)
+            | (ExpectedRelation::Conflict, BoundDecision::Conflict)
+            | (ExpectedRelation::Fallback, BoundDecision::Fallback(_)) => None,
+            (ExpectedRelation::Independent, _) => Some(FixtureFinding::RefutedIndependence(name)),
+            (_, BoundDecision::Independent) => Some(FixtureFinding::UnsafeIndependence(name)),
+            (ExpectedRelation::Conflict | ExpectedRelation::Fallback, _) => {
+                Some(FixtureFinding::RelationMismatch(name))
+            }
+        }
     }
 }
 
-// r[impl molten.consensus.fast_path_acceleration.conflict_binding]
-pub fn verify_conflict_fixtures(contract: &ConflictClassifierContract, fixtures: &[ConflictFixture]) -> FixtureReport {
-    let mut findings: alloc::vec::Vec<FixtureFinding> = fixtures
-        .iter()
-        .filter_map(|fixture| fixture_finding(fixture, classify_bound(contract, &fixture.left, &fixture.right)))
-        .collect();
-    findings.sort();
-    let count = |relation: ExpectedRelation| fixtures.iter().filter(|fixture| fixture.expected == relation).count();
-    FixtureReport {
-        findings,
-        independent_cases: count(ExpectedRelation::Independent),
-        conflict_cases: count(ExpectedRelation::Conflict),
-        fallback_cases: count(ExpectedRelation::Fallback),
-    }
-}
-
-fn fixture_finding(fixture: &ConflictFixture, observed: BoundDecision) -> Option<FixtureFinding> {
-    let name = fixture.name.clone();
-    match (fixture.expected, observed) {
-        (ExpectedRelation::Independent, BoundDecision::Independent)
-        | (ExpectedRelation::Conflict, BoundDecision::Conflict)
-        | (ExpectedRelation::Fallback, BoundDecision::Fallback(_)) => None,
-        (ExpectedRelation::Independent, _) => Some(FixtureFinding::RefutedIndependence(name)),
-        (_, BoundDecision::Independent) => Some(FixtureFinding::UnsafeIndependence(name)),
-        (ExpectedRelation::Conflict | ExpectedRelation::Fallback, _) => Some(FixtureFinding::RelationMismatch(name)),
-    }
-}
+pub use self::suite::*;

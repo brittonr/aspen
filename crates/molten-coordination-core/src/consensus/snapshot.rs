@@ -81,7 +81,7 @@ impl super::ReplicatedControlState {
                     .collect();
                 molten_preserves_core::build::record("semaphore-entry", vec![
                     molten_preserves_core::build::string(key),
-                    molten_preserves_core::build::u64_value(sem.capacity),
+                    molten_preserves_core::build::u64_value(sem.max_permits),
                     molten_preserves_core::build::sequence(holders),
                 ])
             })

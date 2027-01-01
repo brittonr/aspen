@@ -220,10 +220,10 @@ pub(super) fn metric_values(entries: &[MetricEntry]) -> Vec<IoValue> {
         .collect()
 }
 
-pub(super) fn sorted_metric_entries(counts: Map<String, u64>, limit: usize) -> Vec<MetricEntry> {
+pub(super) fn sorted_metric_entries(counts: Map<String, u64>, max_entries: usize) -> Vec<MetricEntry> {
     let mut entries = counts.into_iter().map(|(name, count)| MetricEntry { name, count }).collect::<Vec<_>>();
     entries.sort_by(|left, right| right.count.cmp(&left.count).then(left.name.cmp(&right.name)));
-    entries.truncate(limit);
+    entries.truncate(max_entries);
     entries
 }
 
@@ -231,10 +231,10 @@ pub(super) fn insert_count_bounded(
     counts: &mut Map<String, u64>,
     name: &str,
     count: u64,
-    limit: usize,
+    max_rows: usize,
     label: &str,
 ) -> Result<()> {
-    if !counts.contains_key(name) && counts.len() >= limit {
+    if !counts.contains_key(name) && counts.len() >= max_rows {
         return Err(Failure::invalid_harness(format!("{label} count section exceeds row bound")));
     }
     counts.insert(name.to_string(), count);
@@ -249,10 +249,10 @@ pub(super) fn increment_count(counts: &mut Map<String, u64>, name: &str, count: 
 pub(super) fn push_bounded<T>(
     values: &mut impl crate::bounded::VecSink<T>,
     value: T,
-    limit: usize,
+    max_items: usize,
     label: &str,
 ) -> Result<()> {
-    if values.item_count() >= limit {
+    if values.item_count() >= max_items {
         return Err(Failure::invalid_harness(format!("{label} exceeds item bound")));
     }
     values.push_item(value);

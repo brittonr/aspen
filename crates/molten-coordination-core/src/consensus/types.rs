@@ -49,8 +49,8 @@ pub enum ReplicatedControlCommand {
     /// Advance logical fabric time and deterministically expire all elapsed leases across locks,
     /// semaphores, and leader elections.
     ExpireTick { now_tick: u64 },
-    /// Create or update capacity of a distributed semaphore.
-    CreateSemaphore { key: String, capacity: u64 },
+    /// Create or update permit ceiling of a distributed semaphore.
+    CreateSemaphore { key: String, max_permits: u64 },
     /// Acquire `permits` on a semaphore with an explicit logical lease TTL.
     AcquireSemaphore {
         key: String,
@@ -116,7 +116,7 @@ pub struct ReplicatedSemaphoreGrant {
 /// Replicated distributed semaphore state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplicatedSemaphoreState {
-    pub capacity: u64,
+    pub max_permits: u64,
     pub holders: alloc::collections::BTreeMap<String, ReplicatedSemaphoreGrant>,
 }
 
@@ -133,11 +133,11 @@ impl ReplicatedSemaphoreState {
     }
 
     pub fn available(&self) -> u64 {
-        self.capacity.saturating_sub(self.in_use())
+        self.max_permits.saturating_sub(self.in_use())
     }
 
     pub fn available_at(&self, now_tick: u64) -> u64 {
-        self.capacity.saturating_sub(self.in_use_at(now_tick))
+        self.max_permits.saturating_sub(self.in_use_at(now_tick))
     }
 }
 
@@ -188,7 +188,7 @@ pub enum ReplicatedControlOutcome {
     TickExpired(ExpiredLeasesSummary),
     SemaphoreConfigured {
         key: String,
-        capacity: u64,
+        max_permits: u64,
     },
     SemaphoreGranted {
         key: String,

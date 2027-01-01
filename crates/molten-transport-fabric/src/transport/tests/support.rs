@@ -99,7 +99,7 @@ pub(super) fn framed_input(registry: &ProtocolRegistry) -> FramedEnvelopeInput {
         node: "node-b".to_string(),
         stream_id: "stream-1".to_string(),
         sequence: VALID_FRAME_SEQUENCE,
-        declared_length: bytes.len() as u64,
+        declared_length_bytes: bytes.len() as u64,
         declared_envelope_ref: declared,
         envelope_bytes: bytes,
         limit_profile_ref: default_limit_profile_ref(),
@@ -136,7 +136,7 @@ fn framed_envelope_passes_for_canonical_preserves_and_denies_bad_refs() {
 fn framed_envelope_denies_oversized_before_payload_parse() {
     let registry = installed_registry();
     let input = FramedEnvelopeInput {
-        declared_length: OVERSIZED_FRAME_LENGTH,
+        declared_length_bytes: OVERSIZED_FRAME_LENGTH,
         limits: FramedEnvelopeLimits {
             max_frame_bytes: VALID_FRAME_LIMIT,
             max_frames_per_session: MAX_SESSION_FRAMES,

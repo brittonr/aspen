@@ -149,7 +149,7 @@ fn encode_canonical_record(
         field("reliability-slo-digest", molten_preserves_shell::string(&receipt.reliability_slo_digest)),
         field("receipt-digest", molten_preserves_shell::string(&receipt.receipt_digest)),
     ]);
-    let limit = u64::try_from(MAX_SHADOW_UPGRADE_RECEIPT_BYTES).map_err(|_| {
+    let limit_bytes = u64::try_from(MAX_SHADOW_UPGRADE_RECEIPT_BYTES).map_err(|_| {
         super::types::ShadowUpgradeGateError::CanonicalEncodingFailed {
             reason: String::from("shadow upgrade receipt byte limit overflow"),
         }
@@ -158,7 +158,7 @@ fn encode_canonical_record(
         SHADOW_UPGRADE_PRESERVES_CONTEXT,
         super::SHADOW_UPGRADE_GATE_RECORD,
         value,
-        Some(limit),
+        Some(limit_bytes),
     )
     .map_err(|err| super::types::ShadowUpgradeGateError::CanonicalEncodingFailed {
         reason: err.to_string(),

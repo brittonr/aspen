@@ -14,25 +14,31 @@ impl InMemoryChunkStore {
 }
 
 impl PlaybackChunkStore for InMemoryChunkStore {
-    fn put_bytes(&self, _chunk_root: &Path, object_kind: &str, bytes: &[u8], chunk_size: u64) -> Result<ChunkPut> {
+    fn put_bytes(&self, _chunk_root: &Path, object_kind: &str, bytes: &[u8], chunk_bytes: u64) -> Result<ChunkPut> {
         let mut hasher = blake3::Hasher::new();
         hasher.update(object_kind.as_bytes());
-        hasher.update(&chunk_size.to_le_bytes());
+        hasher.update(&chunk_bytes.to_le_bytes());
         hasher.update(bytes);
         let manifest_ref = format!("blake3:{}", hasher.finalize().to_hex());
         self.objects.borrow_mut().insert(manifest_ref.clone(), bytes.to_vec());
         Ok(ChunkPut { manifest_ref })
     }
 
-    fn range_read(&self, _chunk_root: &Path, manifest_ref: &str, offset: u64, length: u64) -> Result<ChunkRangeRead> {
+    fn range_read(
+        &self,
+        _chunk_root: &Path,
+        manifest_ref: &str,
+        offset_bytes: u64,
+        length_bytes: u64,
+    ) -> Result<ChunkRangeRead> {
         let bytes = self.read_object(manifest_ref)?;
-        let start = usize::try_from(offset).unwrap_or(bytes.len()).min(bytes.len());
-        let len = usize::try_from(length).unwrap_or(bytes.len());
+        let start = usize::try_from(offset_bytes).unwrap_or(bytes.len()).min(bytes.len());
+        let len = usize::try_from(length_bytes).unwrap_or(bytes.len());
         let end = start.saturating_add(len).min(bytes.len());
         let slice = bytes[start..end].to_vec();
         let receipt_value = record("chunk-range-read-receipt-v1", vec![
             string(manifest_ref),
-            u64_value(offset),
+            u64_value(offset_bytes),
             u64_value(slice.len() as u64),
         ]);
         Ok(ChunkRangeRead {

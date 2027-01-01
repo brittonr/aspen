@@ -83,7 +83,7 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
             self.record_zero_fuel_denial(&ctx, Some(capability), super::types::EffectAuditOutcome::DeniedPayloadLimit)?;
             return Err(super::types::EffectDispatchError::PayloadLimitExceeded {
                 observed: ctx.payload_bytes,
-                limit: self.budget.max_payload_bytes,
+                max_bytes: self.budget.max_payload_bytes,
             });
         }
 
@@ -105,7 +105,7 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                     })?;
                     return Err(super::types::EffectDispatchError::PayloadLimitExceeded {
                         observed: resp_bytes,
-                        limit: self.budget.max_payload_bytes,
+                        max_bytes: self.budget.max_payload_bytes,
                     });
                 }
                 let response_ref = molten_preserves_shell::content_ref_from_bytes(&encoded_resp);
@@ -143,14 +143,14 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
             self.record_zero_fuel_denial(ctx, Some(capability), super::types::EffectAuditOutcome::DeniedEffectCount)?;
             return Err(super::types::EffectDispatchError::EffectCountExceeded {
                 observed: u32::MAX,
-                limit: self.budget.max_effects_per_turn,
+                max_effects: self.budget.max_effects_per_turn,
             });
         };
         if next_effects > self.budget.max_effects_per_turn {
             self.record_zero_fuel_denial(ctx, Some(capability), super::types::EffectAuditOutcome::DeniedEffectCount)?;
             return Err(super::types::EffectDispatchError::EffectCountExceeded {
                 observed: next_effects,
-                limit: self.budget.max_effects_per_turn,
+                max_effects: self.budget.max_effects_per_turn,
             });
         }
 

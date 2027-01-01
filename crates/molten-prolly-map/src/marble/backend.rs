@@ -39,7 +39,7 @@ impl HeapStorage {
         if let Some(issue) = validate_store_profile(&profile).into_iter().next() {
             return Err(issue_error("prolly-marble-profile", &issue));
         }
-        let max_object_size = usize::try_from(profile.max_object_bytes)
+        let max_object_bytes = usize::try_from(profile.max_object_bytes)
             .map_err(|_| issue_error("prolly-marble-profile", &MarbleStoreIssue::ObjectBoundOutOfRange))?;
         let heap = ::marble::Config {
             path: directory,
@@ -47,7 +47,7 @@ impl HeapStorage {
             fsync_each_batch: true,
             target_file_size: TARGET_FILE_BYTES,
             file_compaction_percent: FILE_COMPACTION_PERCENT,
-            max_object_size,
+            max_object_size: max_object_bytes,
             small_file_cleanup_threshold: SMALL_FILE_CLEANUP_THRESHOLD,
             partition_function: ::marble::default_partition_function,
             min_compaction_files: MIN_COMPACTION_FILES,

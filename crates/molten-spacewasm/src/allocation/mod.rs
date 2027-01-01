@@ -1,11 +1,11 @@
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Usage {
-    pub limit: usize,
+    pub limit_bytes: usize,
     pub allocated: usize,
     pub peak: usize,
     pub allocations: usize,
     pub denied: usize,
-    pub ir_limit: usize,
+    pub ir_limit_bytes: usize,
     pub ir_allocated: usize,
     pub ir_peak: usize,
     /// Frees larger than the recorded usage. After one, every allocation in the session is denied.
@@ -41,8 +41,8 @@ pub struct Budget {
 }
 
 impl Budget {
-    pub fn enter(limit: u64) -> Result<Self, BudgetError> {
-        let limit = usize::try_from(limit).map_err(|_| BudgetError::LimitTooLarge)?;
+    pub fn enter(limit_bytes: u64) -> Result<Self, BudgetError> {
+        let limit_bytes = usize::try_from(limit_bytes).map_err(|_| BudgetError::LimitTooLarge)?;
         STATE.with(|state| {
             let previous = state.get();
             if previous.active {
@@ -51,14 +51,14 @@ impl Budget {
             if previous.usage.allocated != 0 {
                 return Err(BudgetError::OutstandingAllocations);
             }
-            if i32::try_from(limit).is_err() {
+            if i32::try_from(limit_bytes).is_err() {
                 return Err(BudgetError::LimitTooLarge);
             }
             state.set(State {
                 active: true,
                 usage: Usage {
-                    limit,
-                    ir_limit: limit,
+                    limit_bytes,
+                    ir_limit_bytes: limit_bytes,
                     ..Usage::default()
                 },
                 allocated_i32: 0,
@@ -81,7 +81,7 @@ impl Budget {
             if bytes < current.usage.ir_allocated {
                 return Err(BudgetError::OutOfMemory);
             }
-            current.usage.ir_limit = bytes.min(current.usage.limit);
+            current.usage.ir_limit_bytes = bytes.min(current.usage.limit_bytes);
             state.set(current);
             Ok(())
         })
@@ -173,9 +173,9 @@ fn allocate(layout: std::alloc::Layout) -> Result<std::ptr::NonNull<u8>, ::space
             return Ok(pointer);
         }
         let is_denied = !current.active || current.usage.accounting_faults != 0;
-        let is_over_total = layout.size() > current.usage.limit.saturating_sub(current.usage.allocated);
+        let is_over_total = layout.size() > current.usage.limit_bytes.saturating_sub(current.usage.allocated);
         let is_over_ir =
-            is_ir(layout) && layout.size() > current.usage.ir_limit.saturating_sub(current.usage.ir_allocated);
+            is_ir(layout) && layout.size() > current.usage.ir_limit_bytes.saturating_sub(current.usage.ir_allocated);
         if is_denied || is_over_total || is_over_ir {
             current.usage.denied = current.usage.denied.saturating_add(1);
             state.set(current);
@@ -201,8 +201,8 @@ fn allocate(layout: std::alloc::Layout) -> Result<std::ptr::NonNull<u8>, ::space
 /// # Safety
 /// `err`, when nonnull, must be writable for one u32.
 #[unsafe(export_name = "__spacewasm_alloc")]
-unsafe extern "C" fn reserve_guest_bytes(size: usize, align: usize, err: *mut u32) -> *mut u8 {
-    let result = std::alloc::Layout::from_size_align(size, align)
+unsafe extern "C" fn reserve_guest_bytes(size_bytes: usize, align: usize, err: *mut u32) -> *mut u8 {
+    let result = std::alloc::Layout::from_size_align(size_bytes, align)
         .ok()
         .filter(|layout| layout.size() != 0)
         .ok_or(::spacewasm::AllocError::AllocationFailed)
@@ -221,11 +221,11 @@ unsafe extern "C" fn reserve_guest_bytes(size: usize, align: usize, err: *mut u3
 /// # Safety
 /// The pointer and layout must match a live allocation on this thread.
 #[unsafe(export_name = "__spacewasm_dealloc")]
-unsafe extern "C" fn release_guest_bytes(pointer: *mut u8, size: usize, align: usize) {
-    if pointer.is_null() || size == 0 {
+unsafe extern "C" fn release_guest_bytes(pointer: *mut u8, size_bytes: usize, align: usize) {
+    if pointer.is_null() || size_bytes == 0 {
         return;
     }
-    if let Ok(layout) = std::alloc::Layout::from_size_align(size, align) {
+    if let Ok(layout) = std::alloc::Layout::from_size_align(size_bytes, align) {
         unsafe { std::alloc::dealloc(pointer, layout) };
         STATE.with(|state| {
             let mut current = state.get();
@@ -264,8 +264,8 @@ impl GuestAllocator {
 
 impl ::spacewasm::WasmMemoryAllocator for GuestAllocator {
     fn allocate(&self, layout: std::alloc::Layout) -> Result<std::ptr::NonNull<u8>, ::spacewasm::AllocError> {
-        let size = crate::usize_to_u64(layout.size());
-        if size > self.max_bytes.saturating_sub(self.allocated.get()) {
+        let size_bytes = crate::usize_to_u64(layout.size());
+        if size_bytes > self.max_bytes.saturating_sub(self.allocated.get()) {
             return Err(::spacewasm::AllocError::OutOfMemory);
         }
         if layout.size() == 0 {
@@ -273,7 +273,7 @@ impl ::spacewasm::WasmMemoryAllocator for GuestAllocator {
         }
         let pointer = std::ptr::NonNull::new(unsafe { std::alloc::alloc(layout) })
             .ok_or(::spacewasm::AllocError::AllocationFailed)?;
-        self.allocated.set(self.allocated.get().saturating_add(size));
+        self.allocated.set(self.allocated.get().saturating_add(size_bytes));
         Ok(pointer)
     }
 
@@ -289,8 +289,8 @@ impl ::spacewasm::WasmMemoryAllocator for GuestAllocator {
     fn deallocate(&self, pointer: std::ptr::NonNull<u8>, layout: std::alloc::Layout) {
         if layout.size() != 0 {
             unsafe { std::alloc::dealloc(pointer.as_ptr(), layout) };
-            let size = crate::usize_to_u64(layout.size());
-            self.allocated.set(self.allocated.get().saturating_sub(size));
+            let size_bytes = crate::usize_to_u64(layout.size());
+            self.allocated.set(self.allocated.get().saturating_sub(size_bytes));
         }
     }
 }

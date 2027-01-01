@@ -60,7 +60,7 @@ impl ConsensusNode {
         })?;
 
         let (cmd_tx, cmd_rx) = tokio::sync::mpsc::channel(super::COMMAND_CHANNEL_CAPACITY);
-        let driver_task = tokio::spawn(driver.run(ingress_rx, cmd_rx));
+        let driver_task = tokio::spawn(super::looping::run_driver(driver, ingress_rx, cmd_rx));
 
         Ok(Self {
             local_addr,

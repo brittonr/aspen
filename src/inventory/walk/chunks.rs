@@ -105,7 +105,7 @@ impl<'a> StoreScan<'a> {
             object_kind: &manifest.object_kind,
             root_ref: &manifest.root_ref,
             total_len: manifest.total_len,
-            chunk_size: manifest.chunk_size,
+            chunk_size_bytes: manifest.chunk_size,
             chunk_count: manifest.chunks.len(),
             is_manifest_pinned,
             available_chunks: stats.available,

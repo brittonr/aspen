@@ -116,14 +116,14 @@ fn bound_exceeded_finding(
     symbol: &str,
     line: u64,
     kind: &str,
-    limit: usize,
+    max_items: usize,
 ) -> SelfReferentialPubkeyFinding {
     SelfReferentialPubkeyFinding {
         rule: SELF_REFERENTIAL_PUBKEY_VERIFY_RULE,
         file: file_label.to_owned(),
         line,
         symbol: symbol.to_owned(),
-        offending_expression: format!("scanner_bound_exceeded({kind} > {limit})"),
+        offending_expression: format!("scanner_bound_exceeded({kind} > {max_items})"),
         remediation: SELF_REFERENTIAL_PUBKEY_REMEDIATION,
     }
 }
@@ -143,7 +143,7 @@ pub fn lint_rust_source_for_self_referential_pubkey(
                 "<file>",
                 exceeded.line,
                 "lexed_tokens",
-                exceeded.limit,
+                exceeded.max_tokens,
             )];
         }
     };
@@ -156,7 +156,7 @@ pub fn lint_rust_source_for_self_referential_pubkey(
                 "<file>",
                 exceeded.line,
                 exceeded.kind,
-                exceeded.limit,
+                exceeded.max_items,
             )];
         }
     };

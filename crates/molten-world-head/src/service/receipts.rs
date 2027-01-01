@@ -69,9 +69,9 @@ pub(super) fn statement_set_ref(
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("statement set count overflow"))?;
     hasher.update(&count.to_le_bytes());
     for reference in refs {
-        let length = u64::try_from(reference.len())
+        let length_bytes = u64::try_from(reference.len())
             .map_err(|_| molten_node_host::error::Failure::invalid_harness("statement ref length overflow"))?;
-        hasher.update(&length.to_le_bytes());
+        hasher.update(&length_bytes.to_le_bytes());
         hasher.update(reference.as_bytes());
     }
     molten_core::world_head::WorldHeadStatementRef::new(format!("blake3:{}", hasher.finalize().to_hex())).map_err(

@@ -197,12 +197,12 @@ fn hash_bounded_file(file: std::fs::File) -> std::io::Result<(u64, blake3::Hash)
     let mut bytes = [0_u8; 8192];
     let mut count = 0_u64;
     loop {
-        let size = std::io::Read::read(&mut reader, &mut bytes)?;
-        if size == 0 {
+        let read_bytes = std::io::Read::read(&mut reader, &mut bytes)?;
+        if read_bytes == 0 {
             break;
         }
-        count = count.saturating_add(size as u64);
-        hasher.update(&bytes[..size]);
+        count = count.saturating_add(read_bytes as u64);
+        hasher.update(&bytes[..read_bytes]);
     }
     Ok((count, hasher.finalize()))
 }

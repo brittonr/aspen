@@ -12,16 +12,20 @@ pub(super) const DEFAULT_REDACTION_PROFILE: &str =
 pub(super) const DEFAULT_REDACTION_POLICY: &str =
     "blake3:6d9a5a7e7b7f33c443f8edbe8c9f74af78e90ce8bf93517ff349be62a06f335a";
 
-pub const SECRET_ACCESS_REVEAL_MISSING: &str = "secret access reveal receipt missing";
-pub const SECRET_ACCESS_REVEAL_FAILED: &str = "secret access reveal receipt did not pass";
-pub const SECRET_ACCESS_REVEAL_SECRET_MISMATCH: &str = "secret access reveal secret mismatch";
-pub const SECRET_ACCESS_REVEAL_ENCRYPTED_MISMATCH: &str = "secret access reveal encrypted-ref mismatch";
-pub const SECRET_ACCESS_REVEAL_COMMITMENT_MISMATCH: &str = "secret access reveal commitment mismatch";
-pub const SECRET_ACCESS_DECRYPT_FAILED: &str = "secret access decrypt receipt did not pass";
-pub const SECRET_ACCESS_DECRYPT_ENCRYPTED_MISMATCH: &str = "secret access decrypt encrypted-ref mismatch";
-pub const SECRET_ACCESS_DECRYPT_REVEAL_MISMATCH: &str = "secret access decrypt reveal receipt mismatch";
-pub const SECRET_ACCESS_DECRYPT_COMMITMENT_MISMATCH: &str = "secret access decrypt commitment mismatch";
-pub const SECRET_ACCESS_PLAINTEXT_MISMATCH: &str = "secret access plaintext output ref mismatch";
+mod diagnostics {
+    pub const SECRET_ACCESS_REVEAL_MISSING: &str = "secret access reveal receipt missing";
+    pub const SECRET_ACCESS_REVEAL_FAILED: &str = "secret access reveal receipt did not pass";
+    pub const SECRET_ACCESS_REVEAL_SECRET_MISMATCH: &str = "secret access reveal secret mismatch";
+    pub const SECRET_ACCESS_REVEAL_ENCRYPTED_MISMATCH: &str = "secret access reveal encrypted-ref mismatch";
+    pub const SECRET_ACCESS_REVEAL_COMMITMENT_MISMATCH: &str = "secret access reveal commitment mismatch";
+    pub const SECRET_ACCESS_DECRYPT_FAILED: &str = "secret access decrypt receipt did not pass";
+    pub const SECRET_ACCESS_DECRYPT_ENCRYPTED_MISMATCH: &str = "secret access decrypt encrypted-ref mismatch";
+    pub const SECRET_ACCESS_DECRYPT_REVEAL_MISMATCH: &str = "secret access decrypt reveal receipt mismatch";
+    pub const SECRET_ACCESS_DECRYPT_COMMITMENT_MISMATCH: &str = "secret access decrypt commitment mismatch";
+    pub const SECRET_ACCESS_PLAINTEXT_MISMATCH: &str = "secret access plaintext output ref mismatch";
+}
+
+pub use self::diagnostics::*;
 pub const SECRET_REDACTION_PROFILE_DIAGNOSTIC_ONLY: &str =
     "secret redaction profile is diagnostic-only, not gate-preserving";
 pub const SECRET_REDACTION_PROFILE_TRANSFORM_MISMATCH: &str = "secret redaction transform binding mismatch";

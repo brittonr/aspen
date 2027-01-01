@@ -48,76 +48,109 @@ mod types;
 #[cfg(test)]
 mod tests;
 
-pub use agreement::*;
-pub use backend::*;
-pub use charter::parse_raft_group_manifest;
-pub use charter::raft_group_manifest_value;
-pub use charter::raft_group_manifest_value_with_cluster_config;
-pub use charter::raft_group_manifest_value_with_profile;
-pub use checkpoint::parse_raft_snapshot;
-pub use checkpoint::recover_control_registry;
-pub use checkpoint::snapshot_control_registry;
-pub use denial::RegistryError;
-pub use directive::control_registry_command_value;
-pub use directive::parse_control_registry_command;
-pub use directive::parse_raft_command_envelope;
-pub use directive::raft_command_envelope_value;
-pub use instance::control_registry_fixture_manifest_value;
-pub use instance::control_registry_summary;
-pub use instance::new_control_registry_model_runtime;
-pub use instance::new_control_registry_production_runtime;
-pub use instance::new_control_registry_runtime;
-pub use instance::run_control_registry_fixture;
-pub use lookup::read_control_registry;
-pub use screening::allowed_command_schemas;
-pub use standing::control_registry_state_value;
-pub use standing::find_entry;
-pub use standing::initial_control_registry_state;
-pub use standing::parse_control_registry_state;
-pub use standing::session_record_value;
-pub use submission::CommandScreen;
-pub use submission::propose_control_registry_command;
-pub use submission::propose_control_registry_transition_kernel;
-pub use tuning::ClusterConsensusConfig;
-pub use tuning::ConsensusAlgorithmProfileInput;
-pub use tuning::consensus_algorithm_profile_from_cluster_config;
-pub use tuning::default_raft_algorithm_profile_input;
-pub use tuning::leaderless_experimental_algorithm_profile_input;
-pub use tuning::validate_cluster_consensus_config;
-pub use types::*;
+mod flow_exports {
+    pub use super::checkpoint::*;
+    pub use super::instance::*;
+    pub use super::lookup::*;
+    pub use super::screening::*;
+    pub use super::standing::*;
+    pub use super::submission::*;
+}
 
-/// Diagnostic for a linearizable read requested from the in-process control registry.
-pub const IN_PROCESS_REGISTRY_LINEARIZABLE_UNSUPPORTED: &str =
-    "linearizable read unsupported by the in-process control registry: no replicated read index";
-pub const CONSENSUS_PROFILE_RAFT: &str = "raft";
-pub const CONSENSUS_PROFILE_LEADERLESS_EXPERIMENTAL: &str = "leaderless-quorum-experimental";
-pub const CONSENSUS_PROFILE_VERSION_RAFT: &str = "raft-production-v1";
-pub const CONSENSUS_PROFILE_VERSION_LEADERLESS_EXPERIMENTAL: &str = "leaderless-quorum-experimental-v1";
-/// The profile version and implementation identity of the live replicated Raft engine
-/// (`fabric_consistency::raft`), which consistency groups name as their engine implementation.
-pub const CONSENSUS_PROFILE_VERSION_LIVE_RAFT: &str = "live-raft-static-v1";
-pub const LIVE_RAFT_IMPLEMENTATION_ID: &str = "live-raft-static-v1";
-/// The profile version and implementation identity of the live replicated Raft engine bound to
-/// five static voters; its descriptor stays outside the default engine registry.
-pub const CONSENSUS_PROFILE_VERSION_LIVE_RAFT_FIVE: &str = "live-raft-static-5-v1";
-pub const LIVE_RAFT_FIVE_VOTER_IMPLEMENTATION_ID: &str = "live-raft-static-5-v1";
-pub const QUORUM_RULE_MAJORITY_READ_INDEX: &str = "majority-read-index";
-pub const QUORUM_RULE_LEADERLESS_MAJORITY: &str = "leaderless-majority";
-pub const PRODUCTION_STATUS_ADMITTED: &str = "admitted-production";
-pub const PRODUCTION_STATUS_MODEL_ONLY: &str = "model-only-denied-production";
-pub const PRODUCTION_STATUS_EXPERIMENTAL: &str = "experimental-denied-production";
-/// Denied production unless the environment-scoped policy admits it for that environment alone, on
-/// the startup source binding the policy names.
-pub const PRODUCTION_STATUS_POLICY_GATED: &str = "policy-gated-denied-production";
-/// The state machine a control-registry group manifest must name.
-pub const CONTROL_REGISTRY_STATE_MACHINE: &str = "control-registry-v1";
-pub const READ_MODE_READ_INDEX: &str = "read-index";
-/// The group id of the built-in fixture group.
-pub const DEFAULT_GROUP_ID: &str = "raft:control";
+mod value_exports {
+    pub use super::charter::*;
+    pub use super::denial::*;
+    pub use super::directive::*;
+    pub use super::tuning::*;
+}
+
+mod profile_tags {
+    /// Diagnostic for a linearizable read requested from the in-process control registry.
+    pub const IN_PROCESS_REGISTRY_LINEARIZABLE_UNSUPPORTED: &str =
+        "linearizable read unsupported by the in-process control registry: no replicated read index";
+    pub const CONSENSUS_PROFILE_RAFT: &str = "raft";
+    pub const CONSENSUS_PROFILE_LEADERLESS_EXPERIMENTAL: &str = "leaderless-quorum-experimental";
+    pub const CONSENSUS_PROFILE_VERSION_RAFT: &str = "raft-production-v1";
+    pub const CONSENSUS_PROFILE_VERSION_LEADERLESS_EXPERIMENTAL: &str = "leaderless-quorum-experimental-v1";
+    /// The profile version and implementation identity of the live replicated Raft engine
+    /// (`fabric_consistency::raft`), which consistency groups name as their engine implementation.
+    pub const CONSENSUS_PROFILE_VERSION_LIVE_RAFT: &str = "live-raft-static-v1";
+    pub const LIVE_RAFT_IMPLEMENTATION_ID: &str = "live-raft-static-v1";
+    /// The profile version and implementation identity of the live replicated Raft engine bound to
+    /// five static voters; its descriptor stays outside the default engine registry.
+    pub const CONSENSUS_PROFILE_VERSION_LIVE_RAFT_FIVE: &str = "live-raft-static-5-v1";
+    pub const LIVE_RAFT_FIVE_VOTER_IMPLEMENTATION_ID: &str = "live-raft-static-5-v1";
+    pub const QUORUM_RULE_MAJORITY_READ_INDEX: &str = "majority-read-index";
+    pub const QUORUM_RULE_LEADERLESS_MAJORITY: &str = "leaderless-majority";
+}
+
+mod status_tags {
+    pub const PRODUCTION_STATUS_ADMITTED: &str = "admitted-production";
+    pub const PRODUCTION_STATUS_MODEL_ONLY: &str = "model-only-denied-production";
+    pub const PRODUCTION_STATUS_EXPERIMENTAL: &str = "experimental-denied-production";
+    /// Denied production unless the environment-scoped policy admits it for that environment alone,
+    /// on the startup source binding the policy names.
+    pub const PRODUCTION_STATUS_POLICY_GATED: &str = "policy-gated-denied-production";
+    /// The state machine a control-registry group manifest must name.
+    pub const CONTROL_REGISTRY_STATE_MACHINE: &str = "control-registry-v1";
+    pub const READ_MODE_READ_INDEX: &str = "read-index";
+    /// The group id of the built-in fixture group.
+    pub const DEFAULT_GROUP_ID: &str = "raft:control";
+    pub const MAX_RAFT_MEMBERS: usize = 32;
+}
+
+/// Non-shadowed types, constants, and passthrough helpers for shells that wrap the fallible
+/// registry functions with shell `Failure` results.
+pub mod shapes {
+    pub use super::ClientSessionRecord;
+    pub use super::ControlRegistryEntry;
+    pub use super::ControlRegistryKey;
+    pub use super::agreement::ConsensusClaimBoundaryInput;
+    pub use super::agreement::ConsensusClaimBoundaryReceipt;
+    pub use super::agreement::ConsensusPlacementInput;
+    pub use super::agreement::ConsensusPlacementReport;
+    pub use super::agreement::ConsensusSimulationInput;
+    pub use super::agreement::ConsensusSimulationReceipt;
+    pub use super::backend::passthrough::*;
+    pub use super::backend::shapes::*;
+    pub use super::passthrough_extras::*;
+}
+
+mod passthrough_extras {
+    pub use super::agreement::SCENARIO_CONCURRENT_PROPOSAL_RESOLUTION;
+    pub use super::agreement::SCENARIO_LEADERLESS_MISSING_EVIDENCE;
+    pub use super::agreement::SCENARIO_LEADERLESS_NON_LEADER_PROGRESS;
+    pub use super::agreement::SCENARIO_MAJORITY_PROGRESS;
+    pub use super::agreement::SCENARIO_MINORITY_DENIAL;
+    pub use super::agreement::SCENARIO_STALE_READ_CLASSIFICATION;
+    pub use super::agreement::SCENARIO_UNSAFE_PLACEMENT;
+    pub use super::denial::RegistryError;
+    pub use super::profile_tags::*;
+    pub use super::status_tags::*;
+    pub use super::types::*;
+    pub use super::unwrapped_helpers::*;
+}
+
+mod unwrapped_helpers {
+    pub use super::instance::control_registry_summary;
+    pub use super::screening::allowed_command_schemas;
+    pub use super::standing::find_entry;
+    pub use super::standing::session_record_value;
+    pub use super::submission::CommandScreen;
+    pub use super::tuning::ConsensusAlgorithmProfileInput;
+    pub use super::tuning::leaderless_experimental_algorithm_profile_input;
+}
+
+pub use self::agreement::*;
+pub use self::backend::*;
+pub use self::flow_exports::*;
+pub use self::profile_tags::*;
+pub use self::status_tags::*;
+pub use self::types::*;
+pub use self::value_exports::*;
+
 /// Marker check naming the evaluator of every registry predicate receipt.
 const IN_PROCESS_REGISTRY_CHECK: &str = "in-process-registry";
-
-pub const MAX_RAFT_MEMBERS: usize = 32;
 const MAX_RAFT_REFS: usize = 4096;
 const MAX_RAFT_COMMANDS: usize = 128;
 const MAX_RAFT_ENTRIES: usize = 4096;

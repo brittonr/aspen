@@ -63,7 +63,7 @@ pub(super) fn build_telemetry(input: &TelemetryInput<'_>) -> super::NodeTelemetr
         listen: input.local_addr.to_string(),
         voters: replica.membership.voters.clone(),
         peer_count: replica.membership.voters.len().saturating_sub(1),
-        quorum_size: (replica.membership.voters.len() / 2).saturating_add(1),
+        quorum_members: (replica.membership.voters.len() / 2).saturating_add(1),
         role: role.to_owned(),
         lifecycle: lifecycle.to_owned(),
         term: replica.current_term,

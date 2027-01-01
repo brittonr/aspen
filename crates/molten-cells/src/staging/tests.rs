@@ -8,7 +8,7 @@ impl CellChunkStore for InlineOnlyChunkStore {
         _chunk_root: &Path,
         _object_kind: &str,
         _bytes: &[u8],
-        _chunk_size: u64,
+        _chunk_bytes: u64,
     ) -> Result<CellChunkPut> {
         Err(Failure::invalid_harness("chunk store not expected for inline test payload"))
     }

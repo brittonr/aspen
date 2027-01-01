@@ -1,0 +1,12 @@
+pub const CLAIM_SELECTOR_SCHEMA: &str = "molten.claim-authority.subject-selector.v1";
+pub const AUTHORITY_CLAIM_SCHEMA: &str = "molten.claim-authority.claim.v1";
+pub const CLAIM_ADMISSION_SCHEMA: &str = "molten.claim-authority.admission.v1";
+pub const CLAIM_USE_SCHEMA: &str = "molten.claim-authority.use-decision.v1";
+pub const CLAIM_ATTEST_ABILITY: &str = "claim:attest";
+pub const CLAIM_TOKEN_KIND: &str = "external-claim-authority";
+pub const DECISION_PASS: &str = "pass";
+pub const DECISION_DENY: &str = "deny";
+pub const EVIDENCE_ONLY_CAVEAT: &str = "claim authority evidence is evidence-only until the exact subsystem gate consumes a matching admitted claim and still does not grant unrelated authority, provenance, source-gate, retention, execution, release, deployment, transport, or policy trust";
+pub const MAX_REFS: usize = 128;
+pub const MAX_DIAGNOSTICS: usize = 512;
+pub const MAX_CAVEATS: usize = 128;

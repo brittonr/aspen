@@ -115,7 +115,7 @@ pub(super) fn parse_audit_limit(query: Option<&str>) -> core::result::Result<u64
     let Some(raw_query) = query.filter(|q| !q.is_empty()) else {
         return Ok(DEFAULT_AUDIT_LIMIT);
     };
-    let mut limit = DEFAULT_AUDIT_LIMIT;
+    let mut max_events = DEFAULT_AUDIT_LIMIT;
     for pair in raw_query.split('&') {
         let Some((key, value)) = pair.split_once('=') else {
             return Err(crate::AuthorityResponse::error(
@@ -145,7 +145,7 @@ pub(super) fn parse_audit_limit(query: Option<&str>) -> core::result::Result<u64
                 format!("`limit` must be an integer in 1..={}", molten_vault_core::MAX_AUDIT_EVENTS),
             ));
         }
-        limit = parsed;
+        max_events = parsed;
     }
-    Ok(limit)
+    Ok(max_events)
 }

@@ -19,11 +19,7 @@ mod tests;
 pub use self::digest::is_canonical_blake3_hex;
 pub use self::error::RuleRecutFailure;
 pub use self::plan::RuleRecutSchedule;
-pub use self::surface::VatBaselineState;
-pub use self::surface::VatCapabilityFootprintDigest;
-pub use self::surface::VatCapabilitySliceEntry;
-pub use self::surface::VatPlaybackReason;
-pub use self::surface::VatRecutDecision;
+pub use self::surface::*;
 
 /// Domain-separation tag for per-vat capability-surface digests.
 pub const VAT_CAPABILITY_SURFACE_DOMAIN_V1: &str = "aspen.vat-capability-surface.v1";

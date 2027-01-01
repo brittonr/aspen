@@ -94,7 +94,7 @@ pub(crate) fn fault_event_values(events: &[FaultEvent]) -> Result<Vec<IoValue>> 
                 record("target", vec![string(&event.target)]),
                 record("operation", vec![optional_string_value(event.operation_id.as_deref())]),
                 record("start-tick", vec![u64_value(event.start_tick)]),
-                record("duration-ticks", vec![u64_value(event.duration_ticks)]),
+                record("duration-ticks", vec![u64_value(event.span_ticks)]),
                 record("diagnostic", vec![string(&event.diagnostic)]),
             ]))
         })

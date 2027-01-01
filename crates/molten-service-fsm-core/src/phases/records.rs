@@ -106,53 +106,59 @@ pub struct ScopeCleanupReceipt {
     pub value: PackedValue,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MonitorInput<'a> {
-    pub observer_id: &'a str,
-    pub child_id: &'a str,
-    pub child_failure_ref: &'a str,
-    pub policy_refs: &'a [String],
-    pub evidence_refs: &'a [String],
-    pub logical_step: u64,
-}
+pub use self::oversight::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MonitorReceipt {
-    pub receipt_ref: String,
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub value: PackedValue,
-}
+mod oversight {
+    use super::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RestartWindow {
-    pub start_step: u64,
-    pub end_step: u64,
-    pub max_restarts: u64,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct MonitorInput<'a> {
+        pub observer_id: &'a str,
+        pub child_id: &'a str,
+        pub child_failure_ref: &'a str,
+        pub policy_refs: &'a [String],
+        pub evidence_refs: &'a [String],
+        pub logical_step: u64,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SupervisorPolicy {
-    pub supervisor_id: String,
-    pub strategy: RestartStrategy,
-    pub restart_window: Option<RestartWindow>,
-    pub policy_refs: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct MonitorReceipt {
+        pub receipt_ref: String,
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub value: PackedValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SupervisorDecisionInput<'a> {
-    pub policy: &'a SupervisorPolicy,
-    pub child_id: &'a str,
-    pub child_failure_ref: &'a str,
-    pub restart_count_in_window: u64,
-    pub logical_step: u64,
-    pub evidence_refs: &'a [String],
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct RestartWindow {
+        pub start_step: u64,
+        pub end_step: u64,
+        pub max_restarts: u64,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SupervisorDecisionReceipt {
-    pub receipt_ref: String,
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub value: PackedValue,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct SupervisorPolicy {
+        pub supervisor_id: String,
+        pub strategy: RestartStrategy,
+        pub restart_window: Option<RestartWindow>,
+        pub policy_refs: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct SupervisorDecisionInput<'a> {
+        pub policy: &'a SupervisorPolicy,
+        pub child_id: &'a str,
+        pub child_failure_ref: &'a str,
+        pub restart_count_in_window: u64,
+        pub logical_step: u64,
+        pub evidence_refs: &'a [String],
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct SupervisorDecisionReceipt {
+        pub receipt_ref: String,
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub value: PackedValue,
+    }
 }

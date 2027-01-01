@@ -36,8 +36,8 @@ pub(super) fn rollout_request_for_branch(branch: &str) -> RolloutRequest {
 pub(super) fn expected_initial_attempt(reservation: &RolloutReleaseReservation) -> WorldReleaseAttemptRef {
     let mut hasher = blake3::Hasher::new_derive_key("onixresearch.molten.world-promotion.transaction-attempt.v1");
     for field in [reservation.reservation_ref.as_str(), reservation.operation_ref.as_str()] {
-        let length = u64::try_from(field.len()).expect("field length");
-        hasher.update(&length.to_be_bytes());
+        let length_bytes = u64::try_from(field.len()).expect("field length");
+        hasher.update(&length_bytes.to_be_bytes());
         hasher.update(field.as_bytes());
     }
     WorldReleaseAttemptRef::new(format!("blake3:{}", hasher.finalize().to_hex())).expect("attempt ref")

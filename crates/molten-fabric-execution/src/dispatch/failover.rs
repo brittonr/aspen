@@ -140,7 +140,7 @@ impl super::broker::ClusterActorRouter {
             plan.target_node,
             plan.new_epoch,
             plan.now_tick,
-            self.lease_duration_ticks,
+            self.lease_span_ticks,
         );
         self.leases.insert(actor_id.to_string(), lease.clone());
         Ok(super::types::FailoverReceipt {

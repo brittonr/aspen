@@ -77,7 +77,7 @@ pub(super) fn decode_request_args(
             check_arity(args, 2, "timer.schedule")?;
             Ok(super::envelope::EffectRequest::TimerSchedule {
                 timer_id: arg_string_at(args, 0, "timer.schedule.timer_id")?,
-                delay_ticks: arg_u64_at(args, 1, "timer.schedule.delay_ticks")?,
+                wait_ticks: arg_u64_at(args, 1, "timer.schedule.delay_ticks")?,
             })
         }
         "blob.get" => Ok(super::envelope::EffectRequest::BlobGet {

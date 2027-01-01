@@ -158,7 +158,7 @@ fn operation(admitted: &crate::profile::Admitted, choice: &Choice) -> Result<Pla
     // A wave rotates one admitted client window; all operations in that wave have distinct processes.
     let concurrency = core::num::NonZeroU32::new(profile.concurrency).ok_or(PlanIssue::Bounds)?;
     let wave = choice.operation / concurrency;
-    let offset = choice.operation % concurrency;
+    let slot = choice.operation % concurrency;
     let endpoint = match final_index {
         Some(index) => profile
             .endpoints
@@ -168,7 +168,7 @@ fn operation(admitted: &crate::profile::Admitted, choice: &Choice) -> Result<Pla
     };
     Ok(PlannedOperation {
         id: alloc::format!("{}:operation:{}", admitted.profile_ref(), choice.operation),
-        process: pick(&profile.clients, u64::from(wave).saturating_add(u64::from(offset)))?.clone(),
+        process: pick(&profile.clients, u64::from(wave).saturating_add(u64::from(slot)))?.clone(),
         function,
         value,
         endpoint: endpoint.clone(),

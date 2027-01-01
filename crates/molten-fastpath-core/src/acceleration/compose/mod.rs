@@ -113,47 +113,51 @@ impl core::fmt::Display for CompatibilityIssue {
 
 impl core::error::Error for CompatibilityIssue {}
 
-/// The running base engine, as observed from its admitted start plan and evidence.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BaseEngineObservation {
-    pub identity: super::blueprint::BaseEngineIdentity,
-    pub live_engine: bool,
-    pub ordering: crate::envelope::BaseOrderingPrerequisites,
-    pub ordering_evidence_ref: alloc::string::String,
+mod intake {
+    /// The running base engine, as observed from its admitted start plan and evidence.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct BaseEngineObservation {
+        pub identity: crate::acceleration::blueprint::BaseEngineIdentity,
+        pub live_engine: bool,
+        pub ordering: crate::envelope::BaseOrderingPrerequisites,
+        pub ordering_evidence_ref: alloc::string::String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct GroupObservation {
+        pub base: BaseEngineObservation,
+        pub membership: alloc::collections::BTreeSet<alloc::string::String>,
+        pub application_schema_ref: alloc::string::String,
+        pub command_schema_ref: alloc::string::String,
+        pub environment_ref: alloc::string::String,
+    }
+
+    /// A registered acceleration and its current generation.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct CatalogEntry {
+        pub identity: crate::acceleration::blueprint::ProfileIdentity,
+        pub current_generation: u64,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum GroupSelection<'a> {
+        Absent,
+        /// The group manifest names this descriptor.
+        Explicit(&'a crate::acceleration::blueprint::ProfileDescriptor),
+        /// A registry or inherited default supplied the descriptor; acceleration is opt-in only.
+        Defaulted(&'a crate::acceleration::blueprint::ProfileDescriptor),
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct AdmissionInput<'a> {
+        pub selection: GroupSelection<'a>,
+        pub group: &'a GroupObservation,
+        pub catalog: &'a [CatalogEntry],
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GroupObservation {
-    pub base: BaseEngineObservation,
-    pub membership: alloc::collections::BTreeSet<alloc::string::String>,
-    pub application_schema_ref: alloc::string::String,
-    pub command_schema_ref: alloc::string::String,
-    pub environment_ref: alloc::string::String,
-}
-
-/// A registered acceleration and its current generation.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CatalogEntry {
-    pub identity: super::blueprint::ProfileIdentity,
-    pub current_generation: u64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum GroupSelection<'a> {
-    Absent,
-    /// The group manifest names this descriptor.
-    Explicit(&'a super::blueprint::ProfileDescriptor),
-    /// A registry or inherited default supplied the descriptor; acceleration is opt-in only.
-    Defaulted(&'a super::blueprint::ProfileDescriptor),
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct AdmissionInput<'a> {
-    pub selection: GroupSelection<'a>,
-    pub group: &'a GroupObservation,
-    pub catalog: &'a [CatalogEntry],
-}
+pub use self::intake::*;
 
 /// The exact composite: the base engine stays the original and recovery path.
 #[derive(Debug, Clone, PartialEq, Eq)]

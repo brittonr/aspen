@@ -79,23 +79,27 @@ mod driver {
 #[cfg(test)]
 mod tests;
 
-/// Dedicated ALPN for `molten-raft-runtime` direct QUIC peering.
-pub const RAFT_RUNTIME_ALPN: &[u8] = b"molten/raft-runtime/v1";
+mod constants {
+    /// Dedicated ALPN for `molten-raft-runtime` direct QUIC peering.
+    pub const RAFT_RUNTIME_ALPN: &[u8] = b"molten/raft-runtime/v1";
 
-/// Dedicated ALPN for persistent multiplexed Aspen mesh connection pooling.
-pub const MESH_POOL_ALPN: &[u8] = b"molten/mesh-pool/2";
+    /// Dedicated ALPN for persistent multiplexed Aspen mesh connection pooling.
+    pub const MESH_POOL_ALPN: &[u8] = b"molten/mesh-pool/2";
 
-/// Protocol identifier for Aspen self-hosted relay servers.
-pub const MESH_RELAY_PROTOCOL_ID: &str = "mesh-relay-v1";
+    /// Protocol identifier for Aspen self-hosted relay servers.
+    pub const MESH_RELAY_PROTOCOL_ID: &str = "mesh-relay-v1";
 
-/// Fixed byte length of a compact BLAKE3 digest acknowledgement (32 bytes).
-pub const COMPACT_DIGEST_ACK_BYTES: usize = blake3::OUT_LEN;
+    /// Fixed byte length of a compact BLAKE3 digest acknowledgement (32 bytes).
+    pub const COMPACT_DIGEST_ACK_BYTES: usize = blake3::OUT_LEN;
 
-/// Maximum number of self-hosted relay URLs allowed in one [`MeshRelayPolicy`].
-pub const MAX_SELF_HOSTED_RELAY_URLS: usize = 8;
+    /// Maximum number of self-hosted relay URLs allowed in one [`super::MeshRelayPolicy`].
+    pub const MAX_SELF_HOSTED_RELAY_URLS: usize = 8;
 
-/// Maximum byte length of a single self-hosted relay URL.
-pub const MAX_RELAY_URL_BYTES: usize = 256;
+    /// Maximum byte length of a single self-hosted relay URL.
+    pub const MAX_RELAY_URL_BYTES: usize = 256;
+}
+
+pub use self::constants::*;
 
 const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(500);
 const IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);

@@ -61,7 +61,7 @@ pub(super) fn frame_fixture(input: super::command::iroh::FrameFixture) -> Outcom
         node: "node:local".to_string(),
         stream_id: "stream:fixture".to_string(),
         sequence: FRAME_SEQUENCE,
-        declared_length: bytes.len() as u64,
+        declared_length_bytes: bytes.len() as u64,
         declared_envelope_ref: molten::codec::content_ref_from_bytes(&bytes),
         envelope_bytes: bytes,
         limit_profile_ref: molten::transport::default_limit_profile_ref(),

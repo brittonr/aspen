@@ -6,31 +6,38 @@
 use super::pack::*;
 use super::*;
 
-/// Domain separation tag for all `mantle-coord` Kamacite Preserves v2 envelopes.
-pub const MANTLE_COORD_ENVELOPE_DOMAIN: &str = "aspen.mantle-coord.envelope.v2";
+mod model {
+    use super::*;
 
-/// Inputs for fail-closed envelope-verified Mantle GC plan evaluation.
-pub struct MantleGcEnvelopeRequest<'a> {
-    pub plan_envelope_bytes: &'a [u8],
-    pub lease_envelope_bytes: &'a [&'a [u8]],
-    pub flake_replay_index_envelope_bytes: Option<&'a [u8]>,
-    /// Minimum monotonic generation fence required for admission; any plan with
-    /// `generation_fence < required_min_fence` is denied fail-closed as stale.
-    pub required_min_fence: u64,
-    pub candidate_roots: &'a [alloc::string::String],
-    pub protected_paths: &'a [alloc::string::String],
+    /// Domain separation tag for all `mantle-coord` Kamacite Preserves v2 envelopes.
+    pub const MANTLE_COORD_ENVELOPE_DOMAIN: &str = "aspen.mantle-coord.envelope.v2";
+
+    /// Inputs for fail-closed envelope-verified Mantle GC plan evaluation.
+    pub struct MantleGcEnvelopeRequest<'a> {
+        pub plan_envelope_bytes: &'a [u8],
+        pub lease_envelope_bytes: &'a [&'a [u8]],
+        pub flake_replay_index_envelope_bytes: Option<&'a [u8]>,
+        /// Minimum monotonic generation fence required for admission; any plan with
+        /// `generation_fence < required_min_fence` is denied fail-closed as stale.
+        pub required_min_fence: u64,
+        pub candidate_roots: &'a [alloc::string::String],
+        pub protected_paths: &'a [alloc::string::String],
+    }
+
+    /// Verified Mantle GC coordination receipt binding the canonical Preserves v2 digests of the
+    /// evaluated plan, active leases, optional Flake-Replay index, and emitted decision envelope.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct MantleGcEnvelopeReceipt {
+        pub decision: GcSafetyDecision,
+        pub decision_envelope: molten_preserves_core::kamacite_v2::VeinEnvelope,
+        pub plan_envelope_digest: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
+        pub lease_envelope_digests: alloc::vec::Vec<molten_preserves_core::kamacite_v2::CanonicalBlake3Hex>,
+        pub flake_replay_index_digest: Option<molten_preserves_core::kamacite_v2::CanonicalBlake3Hex>,
+    }
 }
 
-/// Verified Mantle GC coordination receipt binding the canonical Preserves v2 digests of the
-/// evaluated plan, active leases, optional Flake-Replay index, and emitted decision envelope.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MantleGcEnvelopeReceipt {
-    pub decision: GcSafetyDecision,
-    pub decision_envelope: molten_preserves_core::kamacite_v2::VeinEnvelope,
-    pub plan_envelope_digest: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
-    pub lease_envelope_digests: alloc::vec::Vec<molten_preserves_core::kamacite_v2::CanonicalBlake3Hex>,
-    pub flake_replay_index_digest: Option<molten_preserves_core::kamacite_v2::CanonicalBlake3Hex>,
-}
+pub use self::eval::*;
+pub use self::model::*;
 
 /// Encodes a validated [`MantleGcLease`] into a canonical `vein_envelope`.
 pub fn encode_gc_lease_envelope(
@@ -165,107 +172,113 @@ pub fn encode_flake_replay_index_envelope(
     )?)
 }
 
-/// Strictly decodes and validates a [`FlakeReplayIndex`] from a canonical `vein_envelope`.
-pub fn decode_flake_replay_index_envelope(
-    bytes: &[u8],
-) -> Result<(FlakeReplayIndex, molten_preserves_core::kamacite_v2::VeinEnvelope), MantleCoordError> {
-    let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
-        bytes,
-        FLAKE_REPLAY_INDEX_SCHEMA,
-        MANTLE_COORD_ENVELOPE_DOMAIN,
-        &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
-    )?;
-    let index = flake_replay_index_from_packed(envelope.payload())?;
-    Ok((index, envelope))
-}
+mod eval {
+    use super::*;
 
-/// Strictly decodes a sealed [`MantleGcEnvelopeReceipt`] from its canonical `vein_envelope` bytes.
-pub fn decode_gc_receipt_envelope(bytes: &[u8]) -> Result<MantleGcEnvelopeReceipt, MantleCoordError> {
-    let decision_envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
-        bytes,
-        MANTLE_GC_DECISION_SCHEMA,
-        MANTLE_COORD_ENVELOPE_DOMAIN,
-        &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
-    )?;
-    let (decision, plan_hex, lease_hexes, replay_hex) = gc_decision_from_packed(decision_envelope.payload())?;
-    let plan_envelope_digest = molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(&plan_hex)
-        .map_err(|_| MantleCoordError::MalformedEnvelopePayload("invalid plan_envelope_digest"))?;
-    let mut lease_envelope_digests = alloc::vec::Vec::with_capacity(lease_hexes.len());
-    for hex in &lease_hexes {
-        lease_envelope_digests.push(
-            molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(hex)
-                .map_err(|_| MantleCoordError::MalformedEnvelopePayload("invalid lease_envelope_digest"))?,
-        );
-    }
-    let flake_replay_index_digest = match replay_hex {
-        None => None,
-        Some(hex) => Some(
-            molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(&hex)
-                .map_err(|_| MantleCoordError::MalformedEnvelopePayload("invalid flake_replay_index_digest"))?,
-        ),
-    };
-    Ok(MantleGcEnvelopeReceipt {
-        decision,
-        decision_envelope,
-        plan_envelope_digest,
-        lease_envelope_digests,
-        flake_replay_index_digest,
-    })
-}
-
-/// Verifies canonical `kamacite-preserves-packed-canonical-v2` envelopes for the GC plan, active
-/// leases, and optional Flake-Replay index, checks monotonic fence progression against
-/// `required_min_fence`, evaluates GC safety, and seals a digest-bound canonical GC receipt.
-pub fn evaluate_gc_plan_envelope_safety(
-    request: &MantleGcEnvelopeRequest<'_>,
-) -> Result<MantleGcEnvelopeReceipt, MantleCoordError> {
-    let (plan, plan_envelope) = decode_gc_plan_envelope(request.plan_envelope_bytes)?;
-    if plan.generation_fence < request.required_min_fence {
-        return Err(MantleCoordError::StaleGenerationFence {
-            host: plan.host,
-            submitted_fence: plan.generation_fence,
-            required_min_fence: request.required_min_fence,
-        });
+    /// Strictly decodes and validates a [`FlakeReplayIndex`] from a canonical `vein_envelope`.
+    pub fn decode_flake_replay_index_envelope(
+        bytes: &[u8],
+    ) -> Result<(FlakeReplayIndex, molten_preserves_core::kamacite_v2::VeinEnvelope), MantleCoordError> {
+        let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
+            bytes,
+            FLAKE_REPLAY_INDEX_SCHEMA,
+            MANTLE_COORD_ENVELOPE_DOMAIN,
+            &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
+        )?;
+        let index = flake_replay_index_from_packed(envelope.payload())?;
+        Ok((index, envelope))
     }
 
-    let mut leases = alloc::vec::Vec::with_capacity(request.lease_envelope_bytes.len());
-    let mut lease_digests = alloc::vec::Vec::with_capacity(request.lease_envelope_bytes.len());
-    for lease_bytes in request.lease_envelope_bytes {
-        let (lease, lease_env) = decode_gc_lease_envelope(lease_bytes)?;
-        leases.push(lease);
-        lease_digests.push(lease_env.envelope_digest().clone());
-    }
-
-    let flake_replay_index_digest = match request.flake_replay_index_envelope_bytes {
-        None => None,
-        Some(bytes) => {
-            let (_index, index_env) = decode_flake_replay_index_envelope(bytes)?;
-            Some(index_env.envelope_digest().clone())
+    /// Strictly decodes a sealed [`MantleGcEnvelopeReceipt`] from its canonical `vein_envelope`
+    /// bytes.
+    pub fn decode_gc_receipt_envelope(bytes: &[u8]) -> Result<MantleGcEnvelopeReceipt, MantleCoordError> {
+        let decision_envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
+            bytes,
+            MANTLE_GC_DECISION_SCHEMA,
+            MANTLE_COORD_ENVELOPE_DOMAIN,
+            &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
+        )?;
+        let (decision, plan_hex, lease_hexes, replay_hex) = gc_decision_from_packed(decision_envelope.payload())?;
+        let plan_envelope_digest = molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(&plan_hex)
+            .map_err(|_| MantleCoordError::MalformedEnvelopePayload("invalid plan_envelope_digest"))?;
+        let mut lease_envelope_digests = alloc::vec::Vec::with_capacity(lease_hexes.len());
+        for hex in &lease_hexes {
+            lease_envelope_digests.push(
+                molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(hex)
+                    .map_err(|_| MantleCoordError::MalformedEnvelopePayload("invalid lease_envelope_digest"))?,
+            );
         }
-    };
+        let flake_replay_index_digest = match replay_hex {
+            None => None,
+            Some(hex) => Some(
+                molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(&hex)
+                    .map_err(|_| MantleCoordError::MalformedEnvelopePayload("invalid flake_replay_index_digest"))?,
+            ),
+        };
+        Ok(MantleGcEnvelopeReceipt {
+            decision,
+            decision_envelope,
+            plan_envelope_digest,
+            lease_envelope_digests,
+            flake_replay_index_digest,
+        })
+    }
 
-    let decision = evaluate_gc_plan_safety(&plan, &leases, request.candidate_roots, request.protected_paths);
-    let lease_hex_strings: alloc::vec::Vec<alloc::string::String> =
-        lease_digests.iter().map(|d| alloc::string::String::from(d.as_hex())).collect();
-    let decision_payload = gc_decision_to_packed(
-        &decision,
-        plan_envelope.envelope_digest().as_hex(),
-        &lease_hex_strings,
-        flake_replay_index_digest
-            .as_ref()
-            .map(molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::as_hex),
-    );
-    let decision_envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-        MANTLE_GC_DECISION_SCHEMA,
-        MANTLE_COORD_ENVELOPE_DOMAIN,
-        decision_payload,
-    )?;
+    /// Verifies canonical `kamacite-preserves-packed-canonical-v2` envelopes for the GC plan,
+    /// active leases, and optional Flake-Replay index, checks monotonic fence progression
+    /// against `required_min_fence`, evaluates GC safety, and seals a digest-bound canonical GC
+    /// receipt.
+    pub fn evaluate_gc_plan_envelope_safety(
+        request: &MantleGcEnvelopeRequest<'_>,
+    ) -> Result<MantleGcEnvelopeReceipt, MantleCoordError> {
+        let (plan, plan_envelope) = decode_gc_plan_envelope(request.plan_envelope_bytes)?;
+        if plan.generation_fence < request.required_min_fence {
+            return Err(MantleCoordError::StaleGenerationFence {
+                host: plan.host,
+                submitted_fence: plan.generation_fence,
+                required_min_fence: request.required_min_fence,
+            });
+        }
 
-    Ok(MantleGcEnvelopeReceipt {
-        decision,
-        decision_envelope,
-        plan_envelope_digest: plan_envelope.envelope_digest().clone(),
-        lease_envelope_digests: lease_digests,
-        flake_replay_index_digest,
-    })
+        let mut leases = alloc::vec::Vec::with_capacity(request.lease_envelope_bytes.len());
+        let mut lease_digests = alloc::vec::Vec::with_capacity(request.lease_envelope_bytes.len());
+        for lease_bytes in request.lease_envelope_bytes {
+            let (lease, lease_env) = decode_gc_lease_envelope(lease_bytes)?;
+            leases.push(lease);
+            lease_digests.push(lease_env.envelope_digest().clone());
+        }
+
+        let flake_replay_index_digest = match request.flake_replay_index_envelope_bytes {
+            None => None,
+            Some(bytes) => {
+                let (_index, index_env) = decode_flake_replay_index_envelope(bytes)?;
+                Some(index_env.envelope_digest().clone())
+            }
+        };
+
+        let decision = evaluate_gc_plan_safety(&plan, &leases, request.candidate_roots, request.protected_paths);
+        let lease_hex_strings: alloc::vec::Vec<alloc::string::String> =
+            lease_digests.iter().map(|d| alloc::string::String::from(d.as_hex())).collect();
+        let decision_payload = gc_decision_to_packed(
+            &decision,
+            plan_envelope.envelope_digest().as_hex(),
+            &lease_hex_strings,
+            flake_replay_index_digest
+                .as_ref()
+                .map(molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::as_hex),
+        );
+        let decision_envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
+            MANTLE_GC_DECISION_SCHEMA,
+            MANTLE_COORD_ENVELOPE_DOMAIN,
+            decision_payload,
+        )?;
+
+        Ok(MantleGcEnvelopeReceipt {
+            decision,
+            decision_envelope,
+            plan_envelope_digest: plan_envelope.envelope_digest().clone(),
+            lease_envelope_digests: lease_digests,
+            flake_replay_index_digest,
+        })
+    }
 }

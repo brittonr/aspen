@@ -80,7 +80,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
                         &mut self.term_fence,
                         &mut self.highest_fencing_token,
                     );
-                    self.persist_current_hard_state();
+                    super::dispatch::persist_current_hard_state(self);
                 }
                 Err(err) => {
                     let _ = self.halt_on_apply_error(format!("install snapshot failed: {err}"));

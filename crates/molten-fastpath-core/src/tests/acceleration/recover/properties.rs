@@ -23,12 +23,12 @@ fn hegel_five_replica_recovery_matches_the_reference_model(tc: hegel::TestCase) 
     let quorum: Vec<&[Operation]> =
         (0..FIVE).filter(|index| members & (1 << index) != 0).map(|index| logs[index]).collect();
     let proposer = logs[0];
-    let base_length = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(proposer.len()));
-    let base = &proposer[..base_length];
+    let base_count = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(proposer.len()));
+    let base = &proposer[..base_count];
     let recovered = super::planned(&quorum, base, FIVE);
     let choices = super::admissible(&quorum, base, &universe, super::threshold(FIVE));
-    assert!(choices.contains(&recovered[base_length..].to_vec()), "{recovered:?} outside {choices:?}");
-    let based = (1..=base_length).map(|position| (position, base[position - 1].clone()));
+    assert!(choices.contains(&recovered[base_count..].to_vec()), "{recovered:?} outside {choices:?}");
+    let based = (1..=base_count).map(|position| (position, base[position - 1].clone()));
     let chosen: Vec<(usize, Operation)> =
         super::fast_chosen(&logs, proposer, quorums.superquorum).into_iter().chain(based).collect();
     assert!(super::recovers(&chosen, &recovered), "{chosen:?} lost from {recovered:?}");

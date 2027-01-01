@@ -4,107 +4,127 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-pub const CLASS_EPHEMERAL_CACHE: &str = "ephemeral-cache";
-pub const CLASS_DEBUG_TRACE: &str = "debug-trace";
-pub const CLASS_REPLAY_SNAPSHOT: &str = "replay-snapshot";
-pub const CLASS_AUDIT_RECEIPT: &str = "audit-receipt";
-pub const CLASS_DURABLE_VALUE: &str = "durable-value";
-pub const CLASS_PUBLIC_ARTIFACT: &str = "public-artifact";
-pub const CLASS_PRIVATE_SECRET_REF: &str = "private-secret-ref";
-pub const CLASS_UPGRADE_ROLLBACK: &str = "upgrade-rollback";
-pub const CLASS_LEGAL_HOLD: &str = "legal-hold";
 
-pub const SOURCE_ACTIVE_SESSION: &str = "active-session";
-pub const SOURCE_ARTIFACT: &str = "artifact";
-pub const SOURCE_BLOB: &str = "blob";
-pub const SOURCE_RECEIPT: &str = "receipt";
-pub const SOURCE_SNAPSHOT: &str = "snapshot";
-pub const SOURCE_TRANSCRIPT: &str = "transcript";
-pub const SOURCE_DOC: &str = "doc";
-pub const SOURCE_POLICY: &str = "policy";
-pub const SOURCE_UPGRADE: &str = "upgrade";
-pub const SOURCE_STORAGE_REF: &str = "storage-ref";
-pub const SOURCE_REMOTE_CACHE: &str = "remote-cache";
-pub const SOURCE_EVALUATION_CACHE: &str = "evaluation-cache";
-pub const SOURCE_OPERATOR_HOLD: &str = "operator-hold";
-pub const SOURCE_LEGAL_HOLD: &str = "legal-hold";
-pub const SOURCE_SECRET_REDACTION: &str = "secret-redaction";
+mod classes {
+    pub const CLASS_EPHEMERAL_CACHE: &str = "ephemeral-cache";
+    pub const CLASS_DEBUG_TRACE: &str = "debug-trace";
+    pub const CLASS_REPLAY_SNAPSHOT: &str = "replay-snapshot";
+    pub const CLASS_AUDIT_RECEIPT: &str = "audit-receipt";
+    pub const CLASS_DURABLE_VALUE: &str = "durable-value";
+    pub const CLASS_PUBLIC_ARTIFACT: &str = "public-artifact";
+    pub const CLASS_PRIVATE_SECRET_REF: &str = "private-secret-ref";
+    pub const CLASS_UPGRADE_ROLLBACK: &str = "upgrade-rollback";
+    pub const CLASS_LEGAL_HOLD: &str = "legal-hold";
 
-pub const ACTION_PIN: &str = "pin";
-pub const ACTION_UNPIN: &str = "unpin";
-pub const ACTION_RETAIN: &str = "retain";
-pub const ACTION_ELIGIBILITY: &str = "eligibility";
-pub const ACTION_DELETE: &str = "delete";
-pub const ACTION_TOMBSTONE: &str = "tombstone";
-pub const ACTION_REDACT: &str = "redact";
-pub const ACTION_COMPACT: &str = "compact";
-
-pub const ADMISSION_KIND_POLICY: &str = "policy";
-pub const ADMISSION_KIND_AUTHORITY: &str = "authority";
-pub const ADMISSION_KIND_SUPPORTING_EVIDENCE: &str = "supporting-evidence";
-pub const ADMISSION_KIND_REFERENCE_INDEX: &str = "reference-index";
-pub const ADMISSION_KIND_REMOTE_GC: &str = "remote-gc";
-
-pub const MAX_REFS: u64 = 4096;
-pub const MAX_DIAGNOSTICS: u64 = 128;
-pub const MAX_TEXT_LEN: u64 = 1024;
-const _: () = assert!(MAX_REFS <= 100_000);
-const _: () = assert!(MAX_DIAGNOSTICS <= 10_000);
-const _: () = assert!(MAX_TEXT_LEN <= 4096);
-
-pub const CLASSES: &[&str] = &[
-    CLASS_EPHEMERAL_CACHE,
-    CLASS_DEBUG_TRACE,
-    CLASS_REPLAY_SNAPSHOT,
-    CLASS_AUDIT_RECEIPT,
-    CLASS_DURABLE_VALUE,
-    CLASS_PUBLIC_ARTIFACT,
-    CLASS_PRIVATE_SECRET_REF,
-    CLASS_UPGRADE_ROLLBACK,
-    CLASS_LEGAL_HOLD,
-];
-
-pub const PIN_SOURCES: &[&str] = &[
-    SOURCE_ACTIVE_SESSION,
-    SOURCE_ARTIFACT,
-    SOURCE_BLOB,
-    SOURCE_RECEIPT,
-    SOURCE_SNAPSHOT,
-    SOURCE_TRANSCRIPT,
-    SOURCE_DOC,
-    SOURCE_POLICY,
-    SOURCE_UPGRADE,
-    SOURCE_STORAGE_REF,
-    SOURCE_REMOTE_CACHE,
-    SOURCE_EVALUATION_CACHE,
-    SOURCE_OPERATOR_HOLD,
-    SOURCE_LEGAL_HOLD,
-    SOURCE_SECRET_REDACTION,
-];
-
-pub const ACTIONS: &[&str] = &[
-    ACTION_PIN,
-    ACTION_UNPIN,
-    ACTION_RETAIN,
-    ACTION_ELIGIBILITY,
-    ACTION_DELETE,
-    ACTION_TOMBSTONE,
-    ACTION_REDACT,
-    ACTION_COMPACT,
-];
-
-pub const ADMISSION_KINDS: &[&str] = &[
-    ADMISSION_KIND_POLICY,
-    ADMISSION_KIND_AUTHORITY,
-    ADMISSION_KIND_SUPPORTING_EVIDENCE,
-    ADMISSION_KIND_REFERENCE_INDEX,
-    ADMISSION_KIND_REMOTE_GC,
-];
-
-/// Whether an action removes, hides, or rewrites the retained object.
-pub fn is_destructive_action(action: &str) -> bool {
-    matches!(action, ACTION_DELETE | ACTION_TOMBSTONE | ACTION_REDACT | ACTION_COMPACT)
+    pub const CLASSES: &[&str] = &[
+        CLASS_EPHEMERAL_CACHE,
+        CLASS_DEBUG_TRACE,
+        CLASS_REPLAY_SNAPSHOT,
+        CLASS_AUDIT_RECEIPT,
+        CLASS_DURABLE_VALUE,
+        CLASS_PUBLIC_ARTIFACT,
+        CLASS_PRIVATE_SECRET_REF,
+        CLASS_UPGRADE_ROLLBACK,
+        CLASS_LEGAL_HOLD,
+    ];
 }
+
+mod core_sources {
+    pub const SOURCE_ACTIVE_SESSION: &str = "active-session";
+    pub const SOURCE_ARTIFACT: &str = "artifact";
+    pub const SOURCE_BLOB: &str = "blob";
+    pub const SOURCE_RECEIPT: &str = "receipt";
+    pub const SOURCE_SNAPSHOT: &str = "snapshot";
+    pub const SOURCE_TRANSCRIPT: &str = "transcript";
+    pub const SOURCE_DOC: &str = "doc";
+    pub const SOURCE_POLICY: &str = "policy";
+}
+
+mod extended_sources {
+    use super::core_sources::*;
+
+    pub const SOURCE_UPGRADE: &str = "upgrade";
+    pub const SOURCE_STORAGE_REF: &str = "storage-ref";
+    pub const SOURCE_REMOTE_CACHE: &str = "remote-cache";
+    pub const SOURCE_EVALUATION_CACHE: &str = "evaluation-cache";
+    pub const SOURCE_OPERATOR_HOLD: &str = "operator-hold";
+    pub const SOURCE_LEGAL_HOLD: &str = "legal-hold";
+    pub const SOURCE_SECRET_REDACTION: &str = "secret-redaction";
+
+    pub const PIN_SOURCES: &[&str] = &[
+        SOURCE_ACTIVE_SESSION,
+        SOURCE_ARTIFACT,
+        SOURCE_BLOB,
+        SOURCE_RECEIPT,
+        SOURCE_SNAPSHOT,
+        SOURCE_TRANSCRIPT,
+        SOURCE_DOC,
+        SOURCE_POLICY,
+        SOURCE_UPGRADE,
+        SOURCE_STORAGE_REF,
+        SOURCE_REMOTE_CACHE,
+        SOURCE_EVALUATION_CACHE,
+        SOURCE_OPERATOR_HOLD,
+        SOURCE_LEGAL_HOLD,
+        SOURCE_SECRET_REDACTION,
+    ];
+}
+
+mod actions {
+    pub const ACTION_PIN: &str = "pin";
+    pub const ACTION_UNPIN: &str = "unpin";
+    pub const ACTION_RETAIN: &str = "retain";
+    pub const ACTION_ELIGIBILITY: &str = "eligibility";
+    pub const ACTION_DELETE: &str = "delete";
+    pub const ACTION_TOMBSTONE: &str = "tombstone";
+    pub const ACTION_REDACT: &str = "redact";
+    pub const ACTION_COMPACT: &str = "compact";
+
+    pub const ACTIONS: &[&str] = &[
+        ACTION_PIN,
+        ACTION_UNPIN,
+        ACTION_RETAIN,
+        ACTION_ELIGIBILITY,
+        ACTION_DELETE,
+        ACTION_TOMBSTONE,
+        ACTION_REDACT,
+        ACTION_COMPACT,
+    ];
+
+    /// Whether an action removes, hides, or rewrites the retained object.
+    pub fn is_destructive_action(action: &str) -> bool {
+        matches!(action, ACTION_DELETE | ACTION_TOMBSTONE | ACTION_REDACT | ACTION_COMPACT)
+    }
+}
+
+mod admissions {
+    pub const ADMISSION_KIND_POLICY: &str = "policy";
+    pub const ADMISSION_KIND_AUTHORITY: &str = "authority";
+    pub const ADMISSION_KIND_SUPPORTING_EVIDENCE: &str = "supporting-evidence";
+    pub const ADMISSION_KIND_REFERENCE_INDEX: &str = "reference-index";
+    pub const ADMISSION_KIND_REMOTE_GC: &str = "remote-gc";
+
+    pub const MAX_REFS: u64 = 4096;
+    pub const MAX_DIAGNOSTICS: u64 = 128;
+    pub const MAX_TEXT_LEN: u64 = 1024;
+    const _: () = assert!(MAX_REFS <= 100_000);
+    const _: () = assert!(MAX_DIAGNOSTICS <= 10_000);
+    const _: () = assert!(MAX_TEXT_LEN <= 4096);
+
+    pub const ADMISSION_KINDS: &[&str] = &[
+        ADMISSION_KIND_POLICY,
+        ADMISSION_KIND_AUTHORITY,
+        ADMISSION_KIND_SUPPORTING_EVIDENCE,
+        ADMISSION_KIND_REFERENCE_INDEX,
+        ADMISSION_KIND_REMOTE_GC,
+    ];
+}
+
+pub use self::actions::*;
+pub use self::admissions::*;
+pub use self::classes::*;
+pub use self::core_sources::*;
+pub use self::extended_sources::*;
 
 /// Binary gate outcome serialized as `"pass"` or `"deny"`.
 #[octet::sealed_enum]

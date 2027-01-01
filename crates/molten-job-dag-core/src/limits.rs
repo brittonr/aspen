@@ -12,22 +12,26 @@ use crate::denial::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-pub const MAX_JOB_NODES: u64 = 256;
-pub const MAX_JOB_EDGES: u64 = 4_096;
-pub const MAX_JOB_ROOTS: u64 = MAX_JOB_NODES;
-pub const MAX_JOB_REFS: u64 = 4_096;
-pub const MAX_JOB_PORTS: u64 = 64;
-pub const MAX_JOB_CHECKS: u64 = 256;
-pub const MAX_JOB_STAGE_VALUES: u64 = 4_096;
-pub const MAX_JOB_INLINE_BYTES: u64 = 4_096;
-pub const MAX_REMOTE_EXECUTION_DIAGNOSTICS: u64 = 128;
+mod caps {
+    pub const MAX_JOB_NODES: u64 = 256;
+    pub const MAX_JOB_EDGES: u64 = 4_096;
+    pub const MAX_JOB_ROOTS: u64 = MAX_JOB_NODES;
+    pub const MAX_JOB_REFS: u64 = 4_096;
+    pub const MAX_JOB_PORTS: u64 = 64;
+    pub const MAX_JOB_CHECKS: u64 = 256;
+    pub const MAX_JOB_STAGE_VALUES: u64 = 4_096;
+    pub const MAX_JOB_INLINE_BYTES: u64 = 4_096;
+    pub const MAX_REMOTE_EXECUTION_DIAGNOSTICS: u64 = 128;
 
-const _: () = assert!(MAX_JOB_NODES > 0);
-const _: () = assert!(MAX_JOB_ROOTS <= MAX_JOB_NODES);
-const _: () = assert!(MAX_JOB_EDGES >= MAX_JOB_NODES);
-const _: () = assert!(MAX_JOB_STAGE_VALUES >= MAX_JOB_NODES);
-const _: () = assert!(MAX_REMOTE_EXECUTION_DIAGNOSTICS > 0);
-const _: () = assert!(MAX_REMOTE_EXECUTION_DIAGNOSTICS <= MAX_JOB_CHECKS);
+    const _: () = assert!(MAX_JOB_NODES > 0);
+    const _: () = assert!(MAX_JOB_ROOTS <= MAX_JOB_NODES);
+    const _: () = assert!(MAX_JOB_EDGES >= MAX_JOB_NODES);
+    const _: () = assert!(MAX_JOB_STAGE_VALUES >= MAX_JOB_NODES);
+    const _: () = assert!(MAX_REMOTE_EXECUTION_DIAGNOSTICS > 0);
+    const _: () = assert!(MAX_REMOTE_EXECUTION_DIAGNOSTICS <= MAX_JOB_CHECKS);
+}
+
+pub use self::caps::*;
 
 /// `TryFromIntError`'s text, which `count_as_u64` refusals embed.
 const OUT_OF_RANGE_CONVERSION: &str = "out of range integral type conversion attempted";

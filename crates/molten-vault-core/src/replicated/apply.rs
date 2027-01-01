@@ -80,7 +80,7 @@ impl super::CatalogStateMachine {
                 actor,
                 reason,
                 now_ms,
-            } => self.apply_revoke_principal(governance::RevokePrincipalParams {
+            } => governance::revoke_principal(self, governance::RevokePrincipalParams {
                 log_index,
                 term,
                 principal,
@@ -89,7 +89,7 @@ impl super::CatalogStateMachine {
                 reason,
                 now_ms,
             }),
-            super::CatalogLogCommand::RecordBreakGlass { receipt } => self.apply_record_break_glass(receipt),
+            super::CatalogLogCommand::RecordBreakGlass { receipt } => governance::record_break_glass(self, receipt),
             super::CatalogLogCommand::RegisterCustodianShare {
                 custodian_id,
                 share_index,

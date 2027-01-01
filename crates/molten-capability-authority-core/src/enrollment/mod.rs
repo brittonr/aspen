@@ -175,13 +175,13 @@ fn compute_join_token_digest(input: &JoinTokenIssueInput<'_>) -> alloc::string::
         input.issuer_ref.as_bytes(),
         input.cluster_secret_ref.as_bytes(),
     ];
-    let capacity = head
+    let capacity_bytes = head
         .iter()
         .chain(tail.iter())
         .map(|field| field.len().saturating_add(8))
         .sum::<usize>()
         .saturating_add(8);
-    let mut bytes = alloc::vec::Vec::with_capacity(capacity);
+    let mut bytes = alloc::vec::Vec::with_capacity(capacity_bytes);
     for field in head {
         bytes.extend_from_slice(&(field.len() as u64).to_le_bytes());
         bytes.extend_from_slice(field);

@@ -90,7 +90,7 @@ fn decode_linear_memory(
     if linear_memory_pages == 0 || linear_memory_pages > capped_pages {
         return Err(super::WasmtimeHostError::MemoryPagesExceeded {
             observed: linear_memory_pages,
-            limit: capped_pages,
+            max_pages: capped_pages,
         });
     }
     let expected_mem_len = usize::try_from(linear_memory_pages)

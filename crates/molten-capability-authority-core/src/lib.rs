@@ -47,43 +47,47 @@ mod carrier;
 
 pub mod actions;
 pub mod cadence;
-#[path = "continuity_lease/mod.rs"]
-mod session;
-pub mod continuity_lease {
-    pub use super::session::*;
-}
 pub mod credential;
 pub mod delegation;
 pub mod denial;
-#[path = "fleet_policy/mod.rs"]
-mod governance;
-pub mod fleet_policy {
-    pub use super::governance::*;
-}
-mod rollover;
-pub mod hot_rotation {
-    pub use super::rollover::*;
-}
 mod enrollment;
-pub mod isolation;
-pub mod join_token {
-    pub use super::enrollment::*;
-}
 #[path = "noble_admit_core/mod.rs"]
 mod gatekeeper;
-pub mod noble_admit_core {
-    pub use super::gatekeeper::*;
-}
+#[path = "fleet_policy/mod.rs"]
+mod governance;
+pub mod isolation;
 pub mod onboarding;
+mod rollover;
+#[path = "continuity_lease/mod.rs"]
+mod session;
 pub mod wire;
 #[path = "zero_trust/mod.rs"]
 mod zt;
-pub mod zero_trust {
-    pub use super::zt::*;
+
+mod exports {
+    pub mod continuity_lease {
+        pub use crate::session::*;
+    }
+    pub mod fleet_policy {
+        pub use crate::governance::*;
+    }
+    pub mod hot_rotation {
+        pub use crate::rollover::*;
+    }
+    pub mod join_token {
+        pub use crate::enrollment::*;
+    }
+    pub mod noble_admit_core {
+        pub use crate::gatekeeper::*;
+    }
+    pub mod zero_trust {
+        pub use crate::zt::*;
+    }
+    pub use crate::gatekeeper::PinnedTrustRoot;
+    pub use crate::governance::QuorumAuthPolicy;
 }
 
-pub use crate::fleet_policy::QuorumAuthPolicy;
-pub use crate::noble_admit_core::PinnedTrustRoot;
+pub use self::exports::*;
 
 #[cfg(test)]
 mod tests;

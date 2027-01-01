@@ -142,9 +142,9 @@ pub struct TickDeadline {
 impl TickDeadline {
     pub fn after(
         clock: &mut impl TimerClockAdapter,
-        timeout_ticks: u64,
+        wait_ticks: u64,
     ) -> molten_transport_fabric::fabric::BoundaryResult<Self> {
-        let deadline_ticks = clock.now_ticks()?.checked_add(timeout_ticks).ok_or_else(|| {
+        let deadline_ticks = clock.now_ticks()?.checked_add(wait_ticks).ok_or_else(|| {
             molten_transport_fabric::fabric::BoundaryError::malformed("tick deadline overflows the clock domain")
         })?;
         Ok(Self { deadline_ticks })
@@ -175,15 +175,15 @@ pub struct SupervisionDeadline {
 
 impl SupervisionDeadline {
     pub fn after(timeout: std::time::Duration) -> molten_node_host::error::Result<Self> {
-        let timeout_ticks = duration_to_u64_nanos(timeout)?;
-        if timeout_ticks > PROCESS_SUPERVISION_MAX_TICKS {
+        let wait_ticks = duration_to_u64_nanos(timeout)?;
+        if wait_ticks > PROCESS_SUPERVISION_MAX_TICKS {
             return Err(molten_node_host::error::Failure::invalid_harness(format!(
-                "supervision timeout {timeout_ticks}ns exceeds the admitted maximum {PROCESS_SUPERVISION_MAX_TICKS}ns"
+                "supervision timeout {wait_ticks}ns exceeds the admitted maximum {PROCESS_SUPERVISION_MAX_TICKS}ns"
             )));
         }
         let profile = super::admit_profile(&process_supervision_profile())?;
         let mut clock = LiveClockAdapter::new(&profile.profile, 0)?;
-        let deadline = TickDeadline::after(&mut clock, timeout_ticks)?;
+        let deadline = TickDeadline::after(&mut clock, wait_ticks)?;
         Ok(Self { clock, deadline })
     }
 

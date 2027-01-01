@@ -1,0 +1,9 @@
+pub const IROH_PROTOCOL_ROUTER_SCHEMA: &str = "molten.node.iroh-protocol-router-receipt.v1";
+pub const IROH_FRAMED_ENVELOPE_SCHEMA: &str = "molten.node.iroh-framed-envelope-receipt.v1";
+pub const IROH_STREAM_SESSION_SCHEMA: &str = "molten.node.iroh-stream-session-receipt.v1";
+pub const NETWORK_DIAGNOSTICS_REPORT_SCHEMA: &str = "molten.node.network-diagnostics-report.v1";
+pub const NETWORK_CONNECTIVITY_PROBE_SCHEMA: &str = "molten.node.network-connectivity-probe-receipt.v1";
+pub const NETWORK_PORT_MAPPING_SCHEMA: &str = "molten.node.network-port-mapping-receipt.v1";
+pub const NETWORK_WATCHER_SNAPSHOT_SCHEMA: &str = "molten.node.network-watcher-snapshot.v1";
+pub const METRICS_SNAPSHOT_SCHEMA: &str = "molten.node.metrics-snapshot-receipt.v1";
+pub const EXTERNAL_DIAGNOSTICS_BRIDGE_SCHEMA: &str = "molten.node.external-diagnostics-bridge-receipt.v1";

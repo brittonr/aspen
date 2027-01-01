@@ -65,7 +65,7 @@ fn inspect_verification(
     let mut diagnostics = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
     validate_ref(&verification.observation_ref, "world replay import verification")?;
     let is_member_match =
-        verification.object_ref == member.object_ref && verification.byte_length == member.length_bytes;
+        verification.object_ref == member.object_ref && verification.length_bytes == member.length_bytes;
     let is_verified = verification.canonical && verification.identity_verified;
     if !is_member_match || !is_verified {
         diagnostics.push(format!("member-verification-failed:{}", member.object_ref));

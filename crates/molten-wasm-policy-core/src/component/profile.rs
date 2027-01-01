@@ -3,60 +3,18 @@
 //! The reviewed profile data arrives as a decoded [`ProfileExport`]; the shell embeds and decodes
 //! the generated Nickel exports under `config/wasm-component-runtime/generated/`.
 
+mod bounds;
 mod checks;
+mod cohort;
+mod effects;
+mod surface;
 
 pub use checks::validate_runtime;
 
-pub const COMPONENT_PROFILE_SCHEMA: &str = "molten.wasm-component-profile.v1";
-pub const COMPONENT_PROFILE_SCHEMA_VERSION: u32 = 1;
-pub const COMPONENT_PROFILE_SOURCE_LANGUAGE: &str = "nickel";
-pub const COMPONENT_PROFILE_ID: &str = "molten.wasm.component.v1";
-pub const TIME_SLICED_PROFILE_ID: &str = "molten.wasm.component.time-sliced.v1";
-pub const COMPONENT_RUNTIME_STRATEGY: &str = "portable-component";
-pub const COMPONENT_WASMTIME_VERSION: &str = "49.0.5";
-pub const COMPONENT_WASM_TOOLS_VERSION: &str = "1.240.0";
-pub const COMPONENT_WASMPARSER_VERSION: &str = "0.240.0";
-pub const COMPONENT_WIT_BINDGEN_VERSION: &str = "0.46.0";
-pub const COMPONENT_WASMTIME_WASI_VERSION: &str = "49.0.5";
-pub const COMPONENT_WASI_PACKAGE_VERSION: &str = "0.2.6";
-pub const COMPONENT_WIT_PACKAGE: &str = "molten:component-runtime@1.0.0";
-pub const COMPONENT_WIT_WORLD: &str = "actor";
-pub const COMPONENT_WIT_SOURCE_REF: &str = "blake3:83be349bb27975ada30dbe60817c5404df7862babdf02ae229b399886e76d5e8";
-pub const COMPONENT_FUEL_LIMIT: u64 = 100_000;
-pub const COMPONENT_MAX_BYTES: u64 = 4_194_304;
-pub const COMPONENT_MAX_WIT_BYTES: u64 = 65_536;
-pub const COMPONENT_MAX_MEMORY_BYTES: u64 = 16_777_216;
-pub const COMPONENT_MAX_TABLE_ELEMENTS: u64 = 1_024;
-pub const COMPONENT_MAX_INSTANCES: u64 = 16;
-pub const COMPONENT_MAX_MEMORIES: u64 = 4;
-pub const COMPONENT_MAX_TABLES: u64 = 4;
-pub const COMPONENT_MAX_STACK_BYTES: u64 = 524_288;
-pub const COMPONENT_MAX_HOSTCALL_BYTES: u64 = 65_536;
-pub const COMPONENT_MAX_RESULT_BYTES: u64 = 65_536;
-pub const COMPONENT_MAX_CONCURRENCY: u64 = 1;
-pub const COMPONENT_MAX_IMPORTS: u64 = 128;
-pub const COMPONENT_MAX_EXPORTS: u64 = 128;
-pub const COMPONENT_FIXED_GROWTH: &str = "fixed";
-pub const COMPONENT_RECORDED_HOST_INPUTS: &str = "recorded-effects-only";
-
-/// The closed no-WASI effect-request cohort; the carrier codec and host stay in the shell.
-pub const HOST_PROFILE_ID: &str = "molten.wasm.component.effects.v1";
-pub const HOST_WIT_PACKAGE: &str = "molten:component-effects@1.0.0";
-pub const HOST_WIT_WORLD: &str = "actor-effects";
-pub const HOST_WIT_SOURCE_REF: &str = "blake3:9478f7ddd9380bcbe898f2101d615674067e0f167ddc6f0fc345553751b5eaa2";
-pub const HOST_REQUEST_IMPORT: &str = "effect-request";
-
-pub const COMPONENT_NON_CLAIMS: &[&str] = &[
-    "not-behavioral-correctness",
-    "not-semantic-equivalence",
-    "not-authority",
-    "not-release-eligibility",
-    "not-whole-system-safety",
-    "not-build-trust-transfer",
-];
-
-pub const COMPONENT_PROFILE_REF_DOMAIN: &str = "molten.wasm-component-profile-ref.v2";
-pub const COMPONENT_PROFILE_RECORD_LABEL: &str = "wasm-component-runtime-profile-v2";
+pub use self::bounds::*;
+pub use self::cohort::*;
+pub use self::effects::*;
+pub use self::surface::*;
 
 /// Admits one decoded profile export: schema header first, then the full runtime cohort.
 // r[impl molten.wasm_component_adoption.patched_engine]

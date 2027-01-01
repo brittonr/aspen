@@ -39,8 +39,9 @@ fn update_part(
     field: &'static str,
     value: &[u8],
 ) -> Result<(), super::error::RuleRecutFailure> {
-    let length = u64::try_from(value.len()).map_err(|_| super::error::RuleRecutFailure::LengthOverflow { field })?;
-    hasher.update(&length.to_le_bytes());
+    let length_bytes =
+        u64::try_from(value.len()).map_err(|_| super::error::RuleRecutFailure::LengthOverflow { field })?;
+    hasher.update(&length_bytes.to_le_bytes());
     hasher.update(value);
     Ok(())
 }

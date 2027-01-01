@@ -16,7 +16,7 @@ pub(super) fn prepare_queue_enqueue(
         Some(values) => super::len_u64(values.len(), VECTOR_OVERFLOW)?,
         None => 0,
     };
-    if current_len >= committed.manifest.queue_capacity {
+    if current_len >= committed.manifest.max_queue_items {
         return Err(crate::denial::ControlError::Denied("coordination queue overflow"));
     }
     let queue = state.queues.entry(request.key.clone()).or_default();
@@ -69,13 +69,13 @@ pub(super) fn prepare_semaphore_acquire(
     committed: super::Committed<'_>,
     request: &crate::petition::ControlRequest,
 ) -> crate::denial::Result<super::PreparedMutation> {
-    let capacity = committed.manifest.semaphore_capacity;
+    let max_holders = committed.manifest.max_semaphore_holders;
     let mut state = committed.state.clone();
     let holders = state.semaphores.entry(request.key.clone()).or_default();
     if holders.contains(&request.client_session) {
         return Err(crate::denial::ControlError::Denied("coordination semaphore already held by client"));
     }
-    if super::len_u64(holders.len(), SET_OVERFLOW)? >= capacity {
+    if super::len_u64(holders.len(), SET_OVERFLOW)? >= max_holders {
         return Err(crate::denial::ControlError::Denied("coordination semaphore exhausted"));
     }
     molten_preserves_core::bounded::ensure_count_at_most(
@@ -84,7 +84,7 @@ pub(super) fn prepare_semaphore_acquire(
         "coordination semaphore holders",
     )?;
     holders.insert(request.client_session.clone());
-    let available = capacity.saturating_sub(super::len_u64(holders.len(), SET_OVERFLOW)?);
+    let available = max_holders.saturating_sub(super::len_u64(holders.len(), SET_OVERFLOW)?);
     let fact = molten_preserves_core::build::record("semaphore-available", vec![
         molten_preserves_core::build::string(&request.key),
         molten_preserves_core::build::u64_value(available),
@@ -107,7 +107,10 @@ pub(super) fn prepare_semaphore_release(
     if !holders.remove(&request.client_session) {
         return Err(crate::denial::ControlError::Denied("coordination semaphore release holder mismatch"));
     }
-    let available = committed.manifest.semaphore_capacity.saturating_sub(super::len_u64(holders.len(), SET_OVERFLOW)?);
+    let available = committed
+        .manifest
+        .max_semaphore_holders
+        .saturating_sub(super::len_u64(holders.len(), SET_OVERFLOW)?);
     let fact = molten_preserves_core::build::record("semaphore-available", vec![
         molten_preserves_core::build::string(&request.key),
         molten_preserves_core::build::u64_value(available),
@@ -127,7 +130,7 @@ pub(super) fn prepare_rate_acquire(
     request: &crate::petition::ControlRequest,
 ) -> crate::denial::Result<super::PreparedMutation> {
     let used = committed.state.rates.get(&request.key).copied().unwrap_or(0);
-    if used >= committed.manifest.rate_limit {
+    if used >= committed.manifest.max_rate_acquisitions {
         return Err(crate::denial::ControlError::Denied("coordination rate-limit quota exhausted; it does not reset"));
     }
     let mut state = committed.state.clone();
@@ -135,7 +138,7 @@ pub(super) fn prepare_rate_acquire(
     let fact = molten_preserves_core::build::record("rate-limit", vec![
         molten_preserves_core::build::string(&request.key),
         molten_preserves_core::build::u64_value(used.saturating_add(1)),
-        molten_preserves_core::build::u64_value(committed.manifest.rate_limit),
+        molten_preserves_core::build::u64_value(committed.manifest.max_rate_acquisitions),
     ]);
     Ok(super::PreparedMutation::untokened(state, fact, &[("rate-limit-bounds", "pass")]))
 }

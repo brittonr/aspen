@@ -42,7 +42,7 @@ impl MeasuredExecutable {
 struct FileStamp {
     device: u64,
     inode: u64,
-    size: u64,
+    size_bytes: u64,
     modified: (i64, i64),
     changed: (i64, i64),
 }
@@ -53,7 +53,7 @@ impl FileStamp {
         Self {
             device: metadata.dev(),
             inode: metadata.ino(),
-            size: metadata.size(),
+            size_bytes: metadata.size(),
             modified: (metadata.mtime(), metadata.mtime_nsec()),
             changed: (metadata.ctime(), metadata.ctime_nsec()),
         }

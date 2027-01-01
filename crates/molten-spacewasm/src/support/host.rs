@@ -17,7 +17,7 @@ pub(crate) struct Shared {
     pub binding: super::continuation::Binding,
     pub current: std::rc::Rc<dyn super::continuation::CurrentAdmission>,
     pub port: std::rc::Rc<dyn HostPort>,
-    pub limit: usize,
+    pub max_hostcall_bytes: usize,
     pub calls: std::cell::RefCell<Vec<super::receipt::Hostcall>>,
     pub failure: std::cell::RefCell<Option<super::continuation::Failure>>,
     pub pending: std::cell::Cell<Option<u64>>,
@@ -81,7 +81,7 @@ fn invoke(
     };
     let ptr = usize::try_from(*ptr).map_err(|_| super::continuation::Failure::Memory)?;
     let len = usize::try_from(*len).map_err(|_| super::continuation::Failure::Memory)?;
-    if len > shared.limit {
+    if len > shared.max_hostcall_bytes {
         return Err(super::continuation::Failure::Memory);
     }
     let bytes = state.memory.load(ptr, len).map_err(|_| super::continuation::Failure::Memory)?;
@@ -109,7 +109,7 @@ fn invoke(
         authority: shared.binding.authority.clone(),
     });
     let reply = result?;
-    if reply.bytes.len() > shared.limit {
+    if reply.bytes.len() > shared.max_hostcall_bytes {
         return Err(super::continuation::Failure::Uncertain("post-effect-response-budget".into()));
     }
     molten_preserves_shell::parse_canonical_bytes(&reply.bytes)

@@ -6,7 +6,7 @@
 
 extern crate alloc;
 
-use aspen_sdk::PreservesCodec;
+use aspen_sdk::wire::PreservesCodec;
 
 /// Deterministic SplitMix64 generator (zero ambient entropy, zero extra dependencies).
 struct DetRng {
@@ -77,37 +77,41 @@ impl DetRng {
     }
 }
 
-fn gen_leaf(rng: &mut DetRng) -> aspen_sdk::PackedValue {
+fn gen_leaf(rng: &mut DetRng) -> aspen_sdk::preserves::PackedValue {
     match rng.next_range(7) {
-        0 => aspen_sdk::PackedValue::Boolean(rng.next_bool()),
-        1 => aspen_sdk::PackedValue::from(rng.next_u64()),
-        2 => aspen_sdk::PackedValue::from(i64::from_ne_bytes(rng.next_u64().to_ne_bytes())),
-        3 => aspen_sdk::PackedValue::from((u128::from(rng.next_u64()) << 64) | u128::from(rng.next_u64())),
+        0 => aspen_sdk::preserves::PackedValue::Boolean(rng.next_bool()),
+        1 => aspen_sdk::preserves::PackedValue::from(rng.next_u64()),
+        2 => aspen_sdk::preserves::PackedValue::from(i64::from_ne_bytes(rng.next_u64().to_ne_bytes())),
+        3 => aspen_sdk::preserves::PackedValue::from((u128::from(rng.next_u64()) << 64) | u128::from(rng.next_u64())),
         4 => {
             let hi = i128::from(i64::from_ne_bytes(rng.next_u64().to_ne_bytes()));
             let lo = i128::from(rng.next_u64());
-            aspen_sdk::PackedValue::from((hi << 64) | lo)
+            aspen_sdk::preserves::PackedValue::from((hi << 64) | lo)
         }
-        5 => aspen_sdk::PackedValue::String(rng.next_ascii_string(24)),
-        6 => aspen_sdk::PackedValue::ByteString(rng.next_bytes(24)),
-        _ => aspen_sdk::PackedValue::Symbol(rng.next_ascii_string(16)),
+        5 => aspen_sdk::preserves::PackedValue::String(rng.next_ascii_string(24)),
+        6 => aspen_sdk::preserves::PackedValue::ByteString(rng.next_bytes(24)),
+        _ => aspen_sdk::preserves::PackedValue::Symbol(rng.next_ascii_string(16)),
     }
 }
 
-fn combine_pool_items(kind: usize, label: String, mut items: Vec<aspen_sdk::PackedValue>) -> aspen_sdk::PackedValue {
+fn combine_pool_items(
+    kind: usize,
+    label: String,
+    mut items: Vec<aspen_sdk::preserves::PackedValue>,
+) -> aspen_sdk::preserves::PackedValue {
     match kind {
-        0 => aspen_sdk::build::record(&label, items),
-        1 => aspen_sdk::PackedValue::Sequence(items),
-        2 => aspen_sdk::PackedValue::Set(items.into_iter().collect()),
+        0 => aspen_sdk::preserves::build::record(&label, items),
+        1 => aspen_sdk::preserves::PackedValue::Sequence(items),
+        2 => aspen_sdk::preserves::PackedValue::Set(items.into_iter().collect()),
         _ => {
             let values = items.split_off(items.len() / 2);
-            aspen_sdk::PackedValue::Dictionary(items.into_iter().zip(values).collect())
+            aspen_sdk::preserves::PackedValue::Dictionary(items.into_iter().zip(values).collect())
         }
     }
 }
 
 /// Non-recursive bottom-up nested `PackedValue` tree builder.
-fn gen_tree(rng: &mut DetRng) -> aspen_sdk::PackedValue {
+fn gen_tree(rng: &mut DetRng) -> aspen_sdk::preserves::PackedValue {
     let leaf_count = rng.next_range(8).saturating_add(1);
     let mut pool = Vec::with_capacity(leaf_count);
     for _ in 0..leaf_count {
@@ -127,36 +131,37 @@ fn gen_tree(rng: &mut DetRng) -> aspen_sdk::PackedValue {
     {
         root
     } else {
-        aspen_sdk::PackedValue::Sequence(pool)
+        aspen_sdk::preserves::PackedValue::Sequence(pool)
     }
 }
 
-fn assert_sdk_host_value_parity(value: &aspen_sdk::PackedValue) {
-    let sdk_bytes = aspen_sdk::encode_canonical_bytes(value);
+fn assert_sdk_host_value_parity(value: &aspen_sdk::preserves::PackedValue) {
+    let sdk_bytes = aspen_sdk::wire::encode_canonical_bytes(value);
     let host_bytes = molten_preserves_core::writer::encode_canonical(value);
     assert_eq!(sdk_bytes, host_bytes, "SDK bytes must match host molten-preserves-core byte-for-byte");
 
-    let sdk_ref = aspen_sdk::canonical_content_ref(&sdk_bytes);
+    let sdk_ref = aspen_sdk::wire::canonical_content_ref(&sdk_bytes);
     let host_ref = molten_preserves_core::identity::ContentRef::of_value(value);
     assert_eq!(sdk_ref, host_ref, "BLAKE3 content ref must match host exactly");
 
-    let sdk_decoded = aspen_sdk::decode_canonical_bytes(&sdk_bytes, &aspen_sdk::DEFAULT_DECODE_LIMITS);
-    let host_decoded = molten_preserves_core::reader::decode_canonical(&host_bytes, &aspen_sdk::DEFAULT_DECODE_LIMITS);
+    let sdk_decoded = aspen_sdk::wire::decode_canonical_bytes(&sdk_bytes, &aspen_sdk::wire::DEFAULT_DECODE_LIMITS);
+    let host_decoded =
+        molten_preserves_core::reader::decode_canonical(&host_bytes, &aspen_sdk::wire::DEFAULT_DECODE_LIMITS);
     assert_eq!(sdk_decoded, Ok(value.clone()));
     assert_eq!(host_decoded, Ok(value.clone()));
 
     if let Ok(roundtripped) = sdk_decoded {
-        assert_eq!(aspen_sdk::encode_canonical_bytes(&roundtripped), sdk_bytes);
+        assert_eq!(aspen_sdk::wire::encode_canonical_bytes(&roundtripped), sdk_bytes);
     }
     assert_planted_mutations_denied(&sdk_bytes);
 }
 
 fn assert_sdk_host_decode_err_matches(malformed: &[u8]) {
-    let sdk_res = aspen_sdk::decode_canonical_bytes(malformed, &aspen_sdk::DEFAULT_DECODE_LIMITS);
-    let host_res = molten_preserves_core::reader::decode_canonical(malformed, &aspen_sdk::DEFAULT_DECODE_LIMITS);
+    let sdk_res = aspen_sdk::wire::decode_canonical_bytes(malformed, &aspen_sdk::wire::DEFAULT_DECODE_LIMITS);
+    let host_res = molten_preserves_core::reader::decode_canonical(malformed, &aspen_sdk::wire::DEFAULT_DECODE_LIMITS);
     assert!(matches!(
         (sdk_res, host_res),
-        (Err(aspen_sdk::CodecError::Decode(sdk_err)), Err(host_err)) if sdk_err == host_err
+        (Err(aspen_sdk::wire::CodecError::Decode(sdk_err)), Err(host_err)) if sdk_err == host_err
     ));
 }
 
@@ -179,20 +184,20 @@ fn assert_planted_mutations_denied(sdk_bytes: &[u8]) {
 #[test]
 fn differential_property_256_nested_preserves_trees_match_host_byte_for_byte() {
     let boundary_values = [
-        aspen_sdk::PackedValue::Boolean(false),
-        aspen_sdk::PackedValue::Boolean(true),
-        aspen_sdk::PackedValue::from(0_u64),
-        aspen_sdk::PackedValue::from(1_u64),
-        aspen_sdk::PackedValue::from(u64::MAX),
-        aspen_sdk::PackedValue::from(-1_i64),
-        aspen_sdk::PackedValue::from(i64::MIN),
-        aspen_sdk::PackedValue::from(i64::MAX),
-        aspen_sdk::PackedValue::from(u128::MAX),
-        aspen_sdk::PackedValue::from(i128::MIN),
-        aspen_sdk::PackedValue::from(i128::MAX),
-        aspen_sdk::PackedValue::String(String::from("utf8-\u{03bb}-\u{2603}-\u{1f980}")),
-        aspen_sdk::PackedValue::ByteString(Vec::new()),
-        aspen_sdk::PackedValue::Symbol(String::new()),
+        aspen_sdk::preserves::PackedValue::Boolean(false),
+        aspen_sdk::preserves::PackedValue::Boolean(true),
+        aspen_sdk::preserves::PackedValue::from(0_u64),
+        aspen_sdk::preserves::PackedValue::from(1_u64),
+        aspen_sdk::preserves::PackedValue::from(u64::MAX),
+        aspen_sdk::preserves::PackedValue::from(-1_i64),
+        aspen_sdk::preserves::PackedValue::from(i64::MIN),
+        aspen_sdk::preserves::PackedValue::from(i64::MAX),
+        aspen_sdk::preserves::PackedValue::from(u128::MAX),
+        aspen_sdk::preserves::PackedValue::from(i128::MIN),
+        aspen_sdk::preserves::PackedValue::from(i128::MAX),
+        aspen_sdk::preserves::PackedValue::String(String::from("utf8-\u{03bb}-\u{2603}-\u{1f980}")),
+        aspen_sdk::preserves::PackedValue::ByteString(Vec::new()),
+        aspen_sdk::preserves::PackedValue::Symbol(String::new()),
     ];
     for value in &boundary_values {
         assert_sdk_host_value_parity(value);
@@ -229,9 +234,9 @@ fn typed_preserves_codec_roundtrips_and_enforces_payload_and_range_bounds() {
         assert_eq!(String::from_canonical_bytes(&text.to_canonical_bytes()), Ok(text.clone()));
 
         let raw = rng.next_bytes(32);
-        let cref = aspen_sdk::ContentRef::of_bytes(&raw);
+        let cref = aspen_sdk::preserves::ContentRef::of_bytes(&raw);
         assert_eq!(Vec::<u8>::from_canonical_bytes(&raw.to_canonical_bytes()), Ok(raw));
-        assert_eq!(aspen_sdk::ContentRef::from_canonical_bytes(&cref.to_canonical_bytes()), Ok(cref));
+        assert_eq!(aspen_sdk::preserves::ContentRef::from_canonical_bytes(&cref.to_canonical_bytes()), Ok(cref));
 
         let opt_val: Option<u64> = if rng.next_bool() { Some(n_u64) } else { None };
         assert_eq!(Option::<u64>::from_canonical_bytes(&opt_val.to_canonical_bytes()), Ok(opt_val));
@@ -245,21 +250,21 @@ fn typed_preserves_codec_roundtrips_and_enforces_payload_and_range_bounds() {
 fn assert_typed_codec_negatives() {
     assert_eq!(
         u64::from_canonical_bytes(&(-1_i64).to_canonical_bytes()),
-        Err(aspen_sdk::CodecError::IntegerOutOfRange)
+        Err(aspen_sdk::wire::CodecError::IntegerOutOfRange)
     );
     assert_eq!(
         u32::from_canonical_bytes(&(u64::from(u32::MAX).saturating_add(1)).to_canonical_bytes()),
-        Err(aspen_sdk::CodecError::IntegerOutOfRange)
+        Err(aspen_sdk::wire::CodecError::IntegerOutOfRange)
     );
     assert_eq!(
         bool::from_canonical_bytes(&String::from("true").to_canonical_bytes()),
-        Err(aspen_sdk::CodecError::TypeMismatch { expected: "boolean" })
+        Err(aspen_sdk::wire::CodecError::TypeMismatch { expected: "boolean" })
     );
     assert!(matches!(
-        aspen_sdk::ContentRef::from_canonical_bytes(&String::from("not-a-blake3-ref").to_canonical_bytes()),
-        Err(aspen_sdk::CodecError::InvalidRef(_))
+        aspen_sdk::preserves::ContentRef::from_canonical_bytes(&String::from("not-a-blake3-ref").to_canonical_bytes()),
+        Err(aspen_sdk::wire::CodecError::InvalidRef(_))
     ));
-    let tight_limits = aspen_sdk::DecodeLimits {
+    let tight_limits = aspen_sdk::preserves::DecodeLimits {
         max_bytes: 8,
         max_depth: 4,
         max_nodes: 16,
@@ -268,6 +273,6 @@ fn assert_typed_codec_negatives() {
     let oversized = String::from("0123456789abcdef").to_canonical_bytes();
     assert!(matches!(
         String::from_canonical_bytes_with_limits(&oversized, &tight_limits),
-        Err(aspen_sdk::CodecError::PayloadTooLarge { max_bytes: 8, .. })
+        Err(aspen_sdk::wire::CodecError::PayloadTooLarge { max_bytes: 8, .. })
     ));
 }

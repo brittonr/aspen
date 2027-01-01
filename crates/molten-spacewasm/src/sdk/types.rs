@@ -170,11 +170,11 @@ pub enum EffectDispatchError {
     },
     PayloadLimitExceeded {
         observed: u64,
-        limit: u64,
+        max_bytes: u64,
     },
     EffectCountExceeded {
         observed: u32,
-        limit: u32,
+        max_effects: u32,
     },
     FuelExhausted {
         requested: u64,

@@ -40,7 +40,7 @@ fn profile(on_missing: Missing) -> molten_fastpath_core::acceleration::helm::cou
         min_samples: MIN_SAMPLES,
     };
     let adaptive = molten_fastpath_core::acceleration::helm::course::AdaptivePolicy {
-        telemetry_capacity: CAPACITY,
+        telemetry_slots: CAPACITY,
         windows: molten_fastpath_core::acceleration::helm::course::ObservationWindows {
             health: window,
             latency: window,
@@ -51,15 +51,15 @@ fn profile(on_missing: Missing) -> molten_fastpath_core::acceleration::helm::cou
         attempts: molten_fastpath_core::acceleration::helm::course::AttemptBounds {
             max_fast_attempts: 8,
             max_probes: 2,
-            probe_interval_ticks: 1,
+            probe_spacing_ticks: 1,
         },
         resources: molten_fastpath_core::acceleration::helm::course::ResourceThresholds {
             max_inflight_fast_attempts: INFLIGHT_BOUND,
             max_fast_resource_permille: MAX_PERMILLE,
         },
         latency: molten_fastpath_core::acceleration::helm::course::LatencyThresholds {
-            min_base_latency_ticks: MIN_BASE_LATENCY_MICROS,
-            max_fast_to_base_latency_permille: 1_000,
+            min_base_rtt_ticks: MIN_BASE_LATENCY_MICROS,
+            max_fast_to_base_permille: 1_000,
         },
         conflict: molten_fastpath_core::acceleration::helm::course::ConflictThresholds {
             max_conflict_permille: 250,
@@ -153,7 +153,7 @@ fn the_time_port_measures_fast_and_base_latency_into_the_window() {
     assert_eq!(
         fast_seen,
         Some(Observation::FastAttempt {
-            latency_ticks: 5_000,
+            elapsed_ticks: 5_000,
             outcome: Outcome::Committed,
             purpose: Purpose::Routed,
         })
@@ -161,7 +161,7 @@ fn the_time_port_measures_fast_and_base_latency_into_the_window() {
     super::rig::advance(3 * MILLI);
     let original = crate::fabric_consistency::fastpath::shell::PathOutcome::Original;
     let base_seen = telemetry.observe_path(&path("op-1", original));
-    assert_eq!(base_seen, Some(Observation::BaseLatency { latency_ticks: 8_000 }));
+    assert_eq!(base_seen, Some(Observation::BaseLatency { elapsed_ticks: 8_000 }));
     assert_eq!(telemetry.pending(), 0, "a base commit ends the measurement");
     let window = telemetry.take_window().expect("window");
     assert_eq!((window.first_tick, window.last_tick), (0, 8_000));

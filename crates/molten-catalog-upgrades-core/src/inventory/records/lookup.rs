@@ -36,11 +36,11 @@ pub fn resolve_short_id(input: &ShortIdInput, visible_candidates: Vec<String>) -
     validate_non_empty(&input.prefix, "catalog short id prefix")?;
     let query_ref = canonical_hash(&short_id_query(&input.prefix, &input.visibility)?);
     let prefix = classify(&input.prefix);
-    let candidates = matching(&prefix, visible_candidates, &input.prefix, input.min_length);
-    let outcome = decide(&prefix, &candidates, input.min_length);
+    let candidates = matching(&prefix, visible_candidates, &input.prefix, input.min_chars);
+    let outcome = decide(&prefix, &candidates, input.min_chars);
     let value = resolution_value(&input.prefix, &candidates, &outcome)?;
     let checks = [
-        ("short-id-minimum", minimum_status(&prefix, input.min_length)),
+        ("short-id-minimum", minimum_status(&prefix, input.min_chars)),
         ("ambiguity-denial", if candidates.len() <= 1 { "pass" } else { "fail" }),
         ("visible-candidates-only", "pass"),
     ];
@@ -103,10 +103,10 @@ fn classify(prefix: &str) -> Prefix<'_> {
     Prefix::FullRef
 }
 
-fn matching(prefix: &Prefix<'_>, candidates: Vec<String>, input_prefix: &str, min_length: usize) -> Vec<String> {
+fn matching(prefix: &Prefix<'_>, candidates: Vec<String>, input_prefix: &str, min_chars: usize) -> Vec<String> {
     match prefix {
         Prefix::FullRef => candidates.into_iter().filter(|candidate| candidate == input_prefix).collect(),
-        Prefix::Hex(hex) if hex.len() >= min_length => candidates
+        Prefix::Hex(hex) if hex.len() >= min_chars => candidates
             .into_iter()
             .filter(|candidate| {
                 molten_preserves_core::identity::ref_digest(candidate).is_ok_and(|digest| digest.starts_with(*hex))
@@ -124,11 +124,11 @@ fn denied(diagnostic: String) -> Outcome {
     }
 }
 
-fn decide(prefix: &Prefix<'_>, candidates: &[String], min_length: usize) -> Outcome {
+fn decide(prefix: &Prefix<'_>, candidates: &[String], min_chars: usize) -> Outcome {
     match (prefix, candidates) {
         (Prefix::Deny(message), _) => denied(message.clone()),
-        (Prefix::Hex(hex), _) if hex.len() < min_length => {
-            denied(format!("short id prefix requires at least {min_length} hex characters"))
+        (Prefix::Hex(hex), _) if hex.len() < min_chars => {
+            denied(format!("short id prefix requires at least {min_chars} hex characters"))
         }
         (_, [only]) => Outcome {
             decision: "pass",
@@ -140,10 +140,10 @@ fn decide(prefix: &Prefix<'_>, candidates: &[String], min_length: usize) -> Outc
     }
 }
 
-fn minimum_status(prefix: &Prefix<'_>, min_length: usize) -> &'static str {
+fn minimum_status(prefix: &Prefix<'_>, min_chars: usize) -> &'static str {
     match prefix {
         Prefix::FullRef => "pass",
-        Prefix::Hex(hex) if hex.len() >= min_length => "pass",
+        Prefix::Hex(hex) if hex.len() >= min_chars => "pass",
         Prefix::Hex(_) | Prefix::Deny(_) => "fail",
     }
 }

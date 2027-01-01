@@ -7,22 +7,15 @@
 // r[impl molten.peer_bootstrap.single_step_cluster_join]
 
 mod codec;
+mod types;
 
-pub use molten_capability_authority_core::onboarding::BOUND_JOIN_TOKEN_DOMAIN;
-pub use molten_capability_authority_core::onboarding::BootstrapJoinRole;
-pub use molten_capability_authority_core::onboarding::BoundJoinTokenIssueInput;
-pub use molten_capability_authority_core::onboarding::BoundJoinVerificationContext;
-pub use molten_capability_authority_core::onboarding::DurableNonceLedger;
-pub use molten_capability_authority_core::onboarding::DurableNonceLedgerConfig;
-pub use molten_capability_authority_core::onboarding::DurableNonceRecord;
-pub use molten_capability_authority_core::onboarding::DurableNonceReservation;
-pub use molten_capability_authority_core::onboarding::JOIN_TOKEN_WIRE_PREFIX;
-pub use molten_capability_authority_core::onboarding::JoinAdmissionReceipt;
 pub use molten_capability_authority_core::onboarding::JoinRedemptionRequest;
 pub use molten_capability_authority_core::onboarding::JoinToken;
 pub use molten_capability_authority_core::onboarding::JoinTokenDenial;
 pub use molten_capability_authority_core::onboarding::NonceDisposition;
 pub use molten_capability_authority_core::onboarding::reject_unsigned_iroh_ticket;
+
+pub use self::types::*;
 
 /// Version header for the persisted canonical nonce ledger file.
 pub const DURABLE_NONCE_LEDGER_HEADER: &str = "aspen.durable-nonce-ledger.v1";

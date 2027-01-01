@@ -175,7 +175,7 @@ fn short_id(command: Command) -> Outcome<()> {
     let resolution =
         molten::inventory::resolve_short_id(&registry, ledger.as_deref(), &molten::inventory::ShortIdInput {
             prefix,
-            min_length,
+            min_chars: min_length,
             visibility: catalog_visibility(hidden_refs),
         })?;
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &resolution.receipt_value)?;

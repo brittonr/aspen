@@ -10,8 +10,8 @@ use crate::datum::*;
 fn sample_parent_ref(seed: u8) -> CausalParentRef {
     let mut bytes = [0_u8; 32];
     for (index, slot) in bytes.iter_mut().enumerate() {
-        let offset = u8::try_from(index).unwrap_or(0);
-        *slot = seed.wrapping_add(offset).max(1);
+        let delta = u8::try_from(index).unwrap_or(0);
+        *slot = seed.wrapping_add(delta).max(1);
     }
     CausalParentRef::from_bytes(bytes).expect("non-zero causal parent ref")
 }

@@ -4,7 +4,7 @@ fn setup_semaphores_and_election(
     state
         .apply_committed(1, 1, crate::replicated::ReplicatedControlCommand::CreateSemaphore {
             key: "gpu-slots".into(),
-            capacity: 3,
+            max_permits: 3,
         })
         .expect("create semaphore");
     let sem_a = state

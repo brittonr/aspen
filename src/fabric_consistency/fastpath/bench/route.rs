@@ -63,15 +63,15 @@ impl crate::fabric_consistency::fastpath::shell::FastPathRouter for ArmSelector 
 /// An observation with its latency in routing ticks.
 pub(super) fn scale(observation: Observation) -> Observation {
     match observation {
-        Observation::BaseLatency { latency_ticks } => Observation::BaseLatency {
-            latency_ticks: latency_ticks / TICK_MICROS,
+        Observation::BaseLatency { elapsed_ticks } => Observation::BaseLatency {
+            elapsed_ticks: elapsed_ticks / TICK_MICROS,
         },
         Observation::FastAttempt {
-            latency_ticks,
+            elapsed_ticks,
             outcome,
             purpose,
         } => Observation::FastAttempt {
-            latency_ticks: latency_ticks / TICK_MICROS,
+            elapsed_ticks: elapsed_ticks / TICK_MICROS,
             outcome,
             purpose,
         },
@@ -95,7 +95,7 @@ pub(super) fn adaptive_loopback() -> Profile {
         min_samples: MIN_SAMPLES,
     };
     let adaptive = molten_fastpath_core::acceleration::helm::course::AdaptivePolicy {
-        telemetry_capacity: TELEMETRY_CAPACITY,
+        telemetry_slots: TELEMETRY_CAPACITY,
         windows: molten_fastpath_core::acceleration::helm::course::ObservationWindows {
             health: window,
             latency: window,
@@ -106,15 +106,15 @@ pub(super) fn adaptive_loopback() -> Profile {
         attempts: molten_fastpath_core::acceleration::helm::course::AttemptBounds {
             max_fast_attempts: 128,
             max_probes: 4,
-            probe_interval_ticks: 100,
+            probe_spacing_ticks: 100,
         },
         resources: molten_fastpath_core::acceleration::helm::course::ResourceThresholds {
             max_inflight_fast_attempts: 4,
             max_fast_resource_permille: 800,
         },
         latency: molten_fastpath_core::acceleration::helm::course::LatencyThresholds {
-            min_base_latency_ticks: 2,
-            max_fast_to_base_latency_permille: 900,
+            min_base_rtt_ticks: 2,
+            max_fast_to_base_permille: 900,
         },
         conflict: molten_fastpath_core::acceleration::helm::course::ConflictThresholds {
             max_conflict_permille: 50,

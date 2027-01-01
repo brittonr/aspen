@@ -161,4 +161,110 @@ impl super::broker::ClusterActorRouter {
         self.quarantines.insert(req.actor_id.to_string(), capsule.clone());
         super::fault::ClusterRouterError::Quarantined(Box::new(capsule))
     }
+
+    pub fn migrate_actor_portable(
+        &mut self,
+        actor_id: &str,
+        source_node: &str,
+        target_node: &str,
+        snapshot: super::wire::PortableActorSnapshotV1,
+        now_tick: u64,
+    ) -> Result<super::types::CrossIsaMigrationReceiptV1, super::fault::ClusterRouterError> {
+        let estimated_micros = u64::from(snapshot.linear_memory_pages)
+            .saturating_mul(180)
+            .saturating_add((snapshot.globals_canonical.len() as u64).saturating_mul(15))
+            .saturating_add(120);
+        super::migration::migrate_actor_portable_with_latency(self, super::migration::PortableTransferRequest {
+            actor_id,
+            source_node,
+            target_node,
+            snapshot,
+            now_tick,
+            freeze_latency_micros: estimated_micros,
+        })
+    }
+
+    pub fn migrate_actor_portable_with_latency(
+        &mut self,
+        request: super::migration::PortableTransferRequest<'_>,
+    ) -> Result<super::types::CrossIsaMigrationReceiptV1, super::fault::ClusterRouterError> {
+        super::migration::migrate_actor_portable_with_latency(self, request)
+    }
+
+    // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
+    pub fn commit_membership_epoch(
+        &mut self,
+        token: molten_core::fabric_membership::CommittedEpochToken,
+    ) -> Result<(), super::fault::ClusterRouterError> {
+        super::mesh::placement::commit_membership_epoch(self, token)
+    }
+
+    // r[impl molten.addressable_actor.location_transparent_cluster_mesh]
+    pub fn admit_committed_actor_placement(
+        &mut self,
+        placement: molten_core::addressable_actor::CommittedEntityPlacement,
+        initial_state: Vec<u8>,
+        now_tick: u64,
+    ) -> Result<super::types::ActorPlacementLease, super::fault::ClusterRouterError> {
+        super::mesh::placement::admit_committed_actor(self, placement, initial_state, now_tick)
+    }
+
+    // r[impl molten.addressable_actor.location_transparent_cluster_mesh]
+    pub fn resolve_actor_owner(
+        &self,
+        actor_uri: &str,
+    ) -> Result<&molten_core::addressable_actor::CommittedEntityPlacement, super::fault::ClusterRouterError> {
+        super::mesh::placement::resolve_actor_owner(self, actor_uri)
+    }
+
+    pub fn sleep_actor_dormant(
+        &mut self,
+        actor_uri: &str,
+    ) -> Result<super::types::ActorSnapshot, super::fault::ClusterRouterError> {
+        super::mesh::placement::sleep_actor_dormant(self, actor_uri)
+    }
+
+    // r[impl molten.addressable_actor.location_transparent_cluster_mesh]
+    pub fn wake_dormant_actor(
+        &mut self,
+        actor_uri: &str,
+    ) -> Result<super::mesh::DormantWakeReceipt, super::fault::ClusterRouterError> {
+        super::mesh::placement::wake_dormant_actor(self, actor_uri)
+    }
+
+    pub fn record_uncertain_post_effect(
+        &mut self,
+        input: super::mesh::UncertainEffectInput<'_>,
+    ) -> Result<(), super::fault::ClusterRouterError> {
+        super::mesh::placement::record_uncertain_post_effect(self, input)
+    }
+
+    // r[impl molten.addressable_actor.location_transparent_cluster_mesh]
+    // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
+    pub fn failover_actor_with_raft_epoch<H: ClusterActorHandler>(
+        &mut self,
+        req: super::mesh::RaftFailoverRequest<'_>,
+        replay_handler: &mut H,
+    ) -> Result<super::mesh::RaftFailoverReceipt, super::fault::ClusterRouterError> {
+        super::mesh::failover::run_actor_with_raft_epoch(self, req, replay_handler)
+    }
+
+    // r[impl molten.addressable_actor.location_transparent_cluster_mesh]
+    pub fn invoke_actor_uri<H: ClusterActorHandler, T: super::mesh::ClusterForwardTransport>(
+        &mut self,
+        req: &super::mesh::ClusterInvocationRequest<'_>,
+        handler: &mut H,
+        transport: &mut T,
+    ) -> Result<super::mesh::ClusterInvocationReceipt, super::fault::ClusterRouterError> {
+        super::mesh::invoke::call_actor_uri(self, req, handler, transport)
+    }
+
+    // r[impl molten.addressable_actor.location_transparent_cluster_mesh]
+    pub fn execute_fenced_write<H: ClusterActorHandler>(
+        &mut self,
+        attempt: &super::mesh::FencedWriteAttempt<'_>,
+        handler: &mut H,
+    ) -> Result<super::mesh::ClusterInvocationReceipt, super::fault::ClusterRouterError> {
+        super::mesh::invoke::execute_fenced_write(self, attempt, handler)
+    }
 }

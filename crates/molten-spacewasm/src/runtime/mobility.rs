@@ -24,7 +24,7 @@ impl<B: EffectBackend + 'static> super::WasmtimeEffectHost<B> {
         if pages == 0 || pages > self.limits.max_memory_pages {
             return Err(super::WasmtimeHostError::MemoryPagesExceeded {
                 observed: pages,
-                limit: self.limits.max_memory_pages,
+                max_pages: self.limits.max_memory_pages,
             });
         }
         let linear_memory = memory.data(&self.store).to_vec();

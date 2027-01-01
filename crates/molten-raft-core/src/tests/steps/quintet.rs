@@ -33,9 +33,9 @@ fn start_admission_binds_exactly_the_profile_voter_count() {
         (membership(), StaticVoterCount::Five, 5),
     ];
     for (membership, count, required) in denials {
-        let size = membership.voters.len();
+        let voter_count = membership.voters.len();
         let error = admit(membership, count).expect_err("a voter count outside the profile must deny");
-        assert_eq!(error, crate::denial::ReplicaError::VoterCount { required }, "{size} voters under {count:?}");
+        assert_eq!(error, crate::denial::ReplicaError::VoterCount { required }, "{voter_count} voters under {count:?}");
         assert_eq!(error.class(), crate::denial::ReplicaErrorClass::Invalid);
     }
     let mut duplicate = five_voter_membership();

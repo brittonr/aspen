@@ -1,0 +1,9 @@
+pub const CAPABILITY_TOKEN_SCHEMA: &str = "molten.capability-token.v1";
+pub const CAPABILITY_PROOFSET_SCHEMA: &str = "molten.capability-proofset.v1";
+pub const CAPABILITY_ADMISSION_SCHEMA: &str = "molten.capability-admission-receipt.v1";
+pub const UCAN_VERIFICATION_RECEIPT_SCHEMA: &str = "molten.capability.ucan-verification-receipt.v1";
+pub const WILDCARD_SCOPE: &str = "*";
+pub const CHECK_STATUS_PASS: &str = "pass";
+pub const CHECK_STATUS_FAIL: &str = "fail";
+pub const DECISION_PASS: &str = "pass";
+pub const DECISION_DENY: &str = "deny";

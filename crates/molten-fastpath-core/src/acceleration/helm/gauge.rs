@@ -32,10 +32,10 @@ pub enum Observation {
         fast_resource_permille: u32,
     },
     BaseLatency {
-        latency_ticks: u64,
+        elapsed_ticks: u64,
     },
     FastAttempt {
-        latency_ticks: u64,
+        elapsed_ticks: u64,
         outcome: FastOutcome,
         purpose: AttemptPurpose,
     },
@@ -49,7 +49,7 @@ pub struct Sample {
 
 #[derive(Debug, Clone)]
 pub struct TelemetryWindow {
-    capacity: u32,
+    max_samples: u32,
     retained: usize,
     now: u64,
     topology: super::course::TopologyInputs,
@@ -57,14 +57,14 @@ pub struct TelemetryWindow {
 }
 
 impl TelemetryWindow {
-    /// An empty window of `capacity` samples gathered on `topology`, starting at tick `now`.
-    pub fn new(capacity: u32, topology: super::course::TopologyInputs, now: u64) -> Result<Self, Issue> {
-        let retained = usize::try_from(capacity)
+    /// An empty window of `max_samples` samples gathered on `topology`, starting at tick `now`.
+    pub fn new(max_samples: u32, topology: super::course::TopologyInputs, now: u64) -> Result<Self, Issue> {
+        let retained = usize::try_from(max_samples)
             .ok()
             .filter(|retained| *retained > 0)
             .ok_or(Issue::OutOfRange("telemetry_capacity"))?;
         Ok(Self {
-            capacity,
+            max_samples,
             retained,
             now,
             topology,
@@ -96,7 +96,7 @@ impl TelemetryWindow {
     }
 
     pub fn capacity(&self) -> u32 {
-        self.capacity
+        self.max_samples
     }
 
     pub fn topology(&self) -> &super::course::TopologyInputs {

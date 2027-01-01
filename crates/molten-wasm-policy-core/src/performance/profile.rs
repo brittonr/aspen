@@ -5,72 +5,17 @@
 
 use alloc::string::ToString;
 
+mod bounds;
+mod fixtures;
+mod manifest;
+mod sampling;
+
+pub use self::bounds::*;
+pub use self::fixtures::*;
+pub use self::manifest::*;
+pub use self::sampling::*;
 pub use super::identity::r#ref;
 pub use super::identity::suite_ref;
-
-pub const PERFORMANCE_PROFILE_SCHEMA: &str = "molten.wasm-component-performance-profile.v1";
-pub const PERFORMANCE_PROFILE_SCHEMA_VERSION: u32 = 1;
-pub const PERFORMANCE_PROFILE_SOURCE_LANGUAGE: &str = "nickel";
-pub const PERFORMANCE_PROFILE_ID: &str = "molten.wasm.performance.v1";
-pub const PERFORMANCE_COMPONENT_PROFILE_ID: &str = "molten.wasm.component.v1";
-pub const SIGHTGLASS_REVISION: &str = "c18bbe75803a6a610f7ff3b15549c927c6e02667";
-pub const SIGHTGLASS_RUNNER: &str = "sightglass-cli";
-pub const SIGHTGLASS_RAW_SCHEMA: &str = "sightglass-data.measurement.v1";
-pub const SIGHTGLASS_MEASUREMENT: &str = "cycles";
-pub const WASMTIME_COMPONENT_COHORT: &str = "49.0.5";
-pub const FAST_SUITE_ID: &str = "molten-wasm-component-fast-v1";
-pub const DEEP_SUITE_ID: &str = "molten-wasm-component-deep-v1";
-pub const PARTS_PER_MILLION: u64 = 1_000_000;
-pub const BASIS_POINTS: u32 = 10_000;
-pub const CONFIDENCE_BASIS_POINTS: u32 = 9_500;
-pub const PRACTICAL_THRESHOLD_PPM: u64 = 10_000;
-pub const MAX_SAMPLE_VALUE: u64 = 1_000_000_000;
-pub const MAX_SIGHTGLASS_OUTPUT_BYTES: u64 = 4_194_304;
-pub const MAX_SIGHTGLASS_RUNNER_BYTES: u64 = 33_554_432;
-pub const MAX_SIGHTGLASS_ENGINE_BYTES: u64 = 67_108_864;
-pub const MAX_SIGHTGLASS_BENCHMARK_BYTES: u64 = 16_777_216;
-pub const MAX_SIGHTGLASS_RUN_SECONDS: u64 = 3_600;
-pub const FAST_PROCESSES: u32 = 1;
-pub const FAST_ITERATIONS: u32 = 3;
-pub const FAST_MAX_SAMPLES: u32 = 3;
-pub const DEEP_PROCESSES: u32 = 10;
-pub const DEEP_ITERATIONS: u32 = 10;
-pub const DEEP_MAX_SAMPLES: u32 = 128;
-pub const MAX_OPTIMIZATION_CONCURRENCY: u32 = 16;
-pub const MAX_OPTIMIZATION_QUEUE_DEPTH: u32 = 64;
-pub const MAX_POOL_MEMORIES: u32 = 32;
-pub const MAX_POOL_TABLES: u32 = 32;
-pub const REVIEWED_OPTIMIZATION_PROFILE_IDS: &[&str] = &[
-    "molten.wasm.optimization.baseline.v1",
-    "molten.wasm.optimization.pooling.v1",
-    "molten.wasm.optimization.cow.v1",
-    "molten.wasm.optimization.instance-pre.v1",
-];
-
-pub const FAST_BUNDLE_REFS: &[&str] = &["blake3:8984e68c835ce8bd0b3af729092b98cc2c47d3a7a8f2eada28f2d23970e26884"];
-pub const DEEP_BUNDLE_REFS: &[&str] = &[
-    "blake3:6ea7c323251905bff8a51935567a0ce75fad233ac498530f202307c35ea9b925",
-    "blake3:7393db08a46ff6733394426fa42c38c3a4be2ca11eaf8746631d0cae2fdc8a5b",
-];
-pub const ACTOR_WORKLOAD_REF: &str = "blake3:31e5f8b8a4579f62dde10521790a1a36905cb1900480fabb0e190f61b3f95a3b";
-pub const SYSTEM_EXTENSION_WORKLOAD_REF: &str =
-    "blake3:c41e25ce415096156dde58eb0057e60a3b84a6d4f1912506accc4eab1da39e26";
-pub const HOST_CLASS_REF: &str = "blake3:09959b9b17ddf92cef356c835fc8bfb6020f642d7f5018b9b758f0f8e9bfa62c";
-pub const RESOURCE_ENVELOPE_REF: &str = "blake3:291658cf3a3c5653c1f109b66453cef93e3f1b9e8a9bcb20d55014d2ad93ff1b";
-pub const ENGINE_COHORT_REF: &str = "blake3:5295b3f4ef5ec7f4ebabff7a2e8aaa8ef585a4dda6c40226b67988c5474c09d1";
-pub const ENGINE_ARTIFACT_REF: &str = "blake3:5295b3f4ef5ec7f4ebabff7a2e8aaa8ef585a4dda6c40226b67988c5474c09d1";
-pub const RUNNER_ARTIFACT_REF: &str = "blake3:b06044cd1cc2067897ae836504de53e63e56b4171ec09180e08f9c4208927462";
-
-pub const PERFORMANCE_NON_CLAIMS: &[&str] = &[
-    "not-behavioral-correctness",
-    "not-determinism-beyond-conformance",
-    "not-authority",
-    "not-security",
-    "not-cross-machine-performance",
-    "not-cross-runtime-ranking",
-    "not-release-eligibility",
-    "not-semantic-equivalence",
-];
 
 /// Admits one decoded performance profile export: schema header first, then the reviewed profile.
 pub fn admit_export(exported: super::model::ProfileExport) -> super::model::Result<super::model::Profile> {

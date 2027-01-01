@@ -104,14 +104,14 @@ fn graph_input(request: &Request) -> Result<GraphInput> {
 
 fn short_id_route(request: &Request) -> Result<Route> {
     let prefix = required_arg_string(&request.args, "prefix")?;
-    let min_length = match arg_u64(&request.args, "min-length")? {
+    let min_chars = match arg_u64(&request.args, "min-length")? {
         Some(value) => usize::try_from(value)
             .map_err(|error| KernelError::invalid_harness(format!("catalog MCP min-length is unsupported: {error}")))?,
         None => DEFAULT_SHORT_ID_MIN_LENGTH,
     };
     Ok(Route::ShortId(ShortIdInput {
         prefix,
-        min_length,
+        min_chars,
         visibility: request.visibility.clone(),
     }))
 }

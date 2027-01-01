@@ -101,9 +101,9 @@ impl ActorInspectView {
                 buf.write_str(1, row, "STATE ENTRIES:", crate::canvas::CellStyle::MUTED);
                 row = row.saturating_add(1);
 
-                let state_limit_row = buf.height().saturating_sub(5);
+                let state_end_row = buf.height().saturating_sub(5);
                 for (key, value) in &snap.state_entries {
-                    if row >= state_limit_row {
+                    if row >= state_end_row {
                         break;
                     }
                     let rendered_val = format_preview_bytes(value);

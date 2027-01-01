@@ -1,0 +1,9 @@
+pub const BINDING_RECORD_SCHEMA: &str = "molten.binding.record.v1";
+pub const BINDING_SNAPSHOT_SCHEMA: &str = "molten.binding.snapshot.v1";
+pub const RESOLUTION_RECEIPT_SCHEMA: &str = "molten.binding.resolution-receipt.v1";
+pub const TRANSITION_RECEIPT_SCHEMA: &str = "molten.binding.transition-receipt.v1";
+pub const ROOT_INVENTORY_SCHEMA: &str = "molten.retirement.root-inventory.v1";
+pub const GENERATION_ATTRIBUTION_SCHEMA: &str = "molten.retirement.generation-attribution.v1";
+pub const RETIREMENT_REPORT_SCHEMA: &str = "molten.retirement.report.v1";
+pub const DEPLOY_DIAGNOSTIC_SCHEMA: &str = "molten.retirement.deploy-diagnostic.v1";
+pub const SEMANTIC_OPERATION_BINDING_SCHEMA: &str = "molten.effects.semantic-operation-binding.v1";

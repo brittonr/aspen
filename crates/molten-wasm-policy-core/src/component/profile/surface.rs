@@ -1,0 +1,10 @@
+pub const COMPONENT_WASMTIME_WASI_VERSION: &str = "49.0.5";
+pub const COMPONENT_WASI_PACKAGE_VERSION: &str = "0.2.6";
+pub const COMPONENT_WIT_PACKAGE: &str = "molten:component-runtime@1.0.0";
+pub const COMPONENT_WIT_WORLD: &str = "actor";
+pub const COMPONENT_WIT_SOURCE_REF: &str = "blake3:83be349bb27975ada30dbe60817c5404df7862babdf02ae229b399886e76d5e8";
+pub const COMPONENT_FUEL_LIMIT: u64 = 100_000;
+pub const COMPONENT_MAX_BYTES: u64 = 4_194_304;
+pub const COMPONENT_MAX_WIT_BYTES: u64 = 65_536;
+pub const COMPONENT_MAX_MEMORY_BYTES: u64 = 16_777_216;
+pub const COMPONENT_MAX_TABLE_ELEMENTS: u64 = 1_024;

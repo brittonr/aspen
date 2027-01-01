@@ -8,12 +8,16 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-pub const SCOPE_ACTOR_TURN: &str = "actor-turn";
-pub const SCOPE_SERVICE_LIFECYCLE: &str = "service-lifecycle";
-pub const SCOPE_PROTOCOL_SESSION: &str = "protocol-session";
-pub const SCOPE_REMOTE_TOPIC: &str = "remote-dataspace-topic";
-pub const SCOPE_JOB_WORKER: &str = "job-worker";
-pub const SCOPE_CONTROL_COMMAND: &str = "control-plane-command";
+mod profile_tags {
+    pub const SCOPE_ACTOR_TURN: &str = "actor-turn";
+    pub const SCOPE_SERVICE_LIFECYCLE: &str = "service-lifecycle";
+    pub const SCOPE_PROTOCOL_SESSION: &str = "protocol-session";
+    pub const SCOPE_REMOTE_TOPIC: &str = "remote-dataspace-topic";
+    pub const SCOPE_JOB_WORKER: &str = "job-worker";
+    pub const SCOPE_CONTROL_COMMAND: &str = "control-plane-command";
+}
+
+pub use self::profile_tags::*;
 
 const MAX_REFS: usize = 4096;
 const MAX_SCOPE_NAME_LEN: usize = 256;

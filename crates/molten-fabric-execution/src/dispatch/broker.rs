@@ -9,7 +9,7 @@ pub(super) struct NodeLocalReplica {
 /// Multi-node actor placement router enforcing monotonic epoch fencing, lease-gated
 /// deterministic `B -> C -> B` failover, idempotent replay, and automatic quarantine.
 pub struct ClusterActorRouter {
-    pub(super) lease_duration_ticks: u64,
+    pub(super) lease_span_ticks: u64,
     pub(super) nodes: std::collections::BTreeMap<String, super::types::ClusterNodeState>,
     pub(super) node_arches: std::collections::BTreeMap<String, super::types::NodeArch>,
     pub(super) leases: std::collections::BTreeMap<String, super::types::ActorPlacementLease>,
@@ -33,12 +33,12 @@ pub struct ClusterActorRouter {
 
 impl ClusterActorRouter {
     /// Creates a new router with a fixed logical lease duration in ticks.
-    pub fn new(lease_duration_ticks: u64) -> Result<Self, super::fault::ClusterRouterError> {
-        if lease_duration_ticks == 0 {
+    pub fn new(lease_span_ticks: u64) -> Result<Self, super::fault::ClusterRouterError> {
+        if lease_span_ticks == 0 {
             return Err(super::fault::ClusterRouterError::ZeroLeaseDuration);
         }
         Ok(Self {
-            lease_duration_ticks,
+            lease_span_ticks,
             nodes: std::collections::BTreeMap::new(),
             node_arches: std::collections::BTreeMap::new(),
             leases: std::collections::BTreeMap::new(),
@@ -148,7 +148,7 @@ impl ClusterActorRouter {
             return Err(super::fault::ClusterRouterError::ActorAlreadyPlaced(actor_id));
         }
         let state_ref = super::digest::blake3_ref(&initial_state);
-        let lease = super::digest::build_lease(&actor_id, &owner_node, 1, now_tick, self.lease_duration_ticks);
+        let lease = super::digest::build_lease(&actor_id, &owner_node, 1, now_tick, self.lease_span_ticks);
         self.leases.insert(actor_id.clone(), lease.clone());
         self.initial_states.insert(actor_id.clone(), initial_state.clone());
         self.committed_logs.insert(actor_id.clone(), Vec::new());
@@ -224,7 +224,7 @@ impl ClusterActorRouter {
             });
         }
         let renewed =
-            super::digest::build_lease(actor_id, node_id, current.placement_epoch, now_tick, self.lease_duration_ticks);
+            super::digest::build_lease(actor_id, node_id, current.placement_epoch, now_tick, self.lease_span_ticks);
         self.leases.insert(actor_id.to_string(), renewed.clone());
         Ok(renewed)
     }

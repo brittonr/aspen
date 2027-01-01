@@ -2,11 +2,7 @@
 
 mod records;
 
-pub use records::EnvelopeCiphertext;
-pub use records::MachineRevocation;
-pub use records::RotationNotification;
-pub use records::SecretMetadata;
-pub use records::SecretRecord;
+pub use records::*;
 
 /// Maximum number of distinct secrets stored in one catalog.
 pub const MAX_SECRETS: u64 = 4_096;

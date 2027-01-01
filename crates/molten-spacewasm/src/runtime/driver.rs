@@ -106,7 +106,7 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         if initial_pages == 0 || initial_pages > limits.max_memory_pages {
             return Err(super::WasmtimeHostError::MemoryPagesExceeded {
                 observed: initial_pages,
-                limit: limits.max_memory_pages,
+                max_pages: limits.max_memory_pages,
             });
         }
 
@@ -183,21 +183,21 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
     }
 
     /// Writes bytes directly into guest linear memory with strict bounds checking.
-    pub fn write_linear_memory(&mut self, offset: u64, bytes: &[u8]) -> Result<(), super::WasmtimeHostError> {
-        let offset = usize::try_from(offset)
+    pub fn write_linear_memory(&mut self, offset_bytes: u64, bytes: &[u8]) -> Result<(), super::WasmtimeHostError> {
+        let offset_bytes = usize::try_from(offset_bytes)
             .map_err(|_| super::WasmtimeHostError::MemoryOutOfBounds("write offset exceeds platform usize".into()))?;
         let memory = self
             .instance
             .get_memory(&mut self.store, "memory")
             .ok_or(super::WasmtimeHostError::MissingMemoryExport)?;
         memory
-            .write(&mut self.store, offset, bytes)
+            .write(&mut self.store, offset_bytes, bytes)
             .map_err(|e| super::WasmtimeHostError::MemoryOutOfBounds(e.to_string()))
     }
 
     /// Reads bytes directly from guest linear memory with strict bounds checking before allocation.
-    pub fn read_linear_memory(&mut self, offset: u64, len: u64) -> Result<Vec<u8>, super::WasmtimeHostError> {
-        let offset = usize::try_from(offset)
+    pub fn read_linear_memory(&mut self, offset_bytes: u64, len: u64) -> Result<Vec<u8>, super::WasmtimeHostError> {
+        let offset_bytes = usize::try_from(offset_bytes)
             .map_err(|_| super::WasmtimeHostError::MemoryOutOfBounds("read offset exceeds platform usize".into()))?;
         let len = usize::try_from(len)
             .map_err(|_| super::WasmtimeHostError::MemoryOutOfBounds("read length exceeds platform usize".into()))?;
@@ -206,14 +206,14 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
             .get_memory(&mut self.store, "memory")
             .ok_or(super::WasmtimeHostError::MissingMemoryExport)?;
         let mem_len = memory.data_size(&self.store);
-        if offset.checked_add(len).is_none_or(|end| end > mem_len) {
+        if offset_bytes.checked_add(len).is_none_or(|end| end > mem_len) {
             return Err(super::WasmtimeHostError::MemoryOutOfBounds(format!(
-                "read range {offset}..+{len} exceeds linear memory size {mem_len}"
+                "read range {offset_bytes}..+{len} exceeds linear memory size {mem_len}"
             )));
         }
         let mut buf = vec![0u8; len];
         memory
-            .read(&self.store, offset, &mut buf)
+            .read(&self.store, offset_bytes, &mut buf)
             .map_err(|e| super::WasmtimeHostError::MemoryOutOfBounds(e.to_string()))?;
         Ok(buf)
     }

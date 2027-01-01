@@ -89,13 +89,13 @@ impl super::SecretStore {
         })
     }
 
-    /// Return the most recent `limit` audit events.
+    /// Return the most recent `max_events` audit events.
     ///
     /// # Errors
     /// Returns a diagnostic if the store lock is poisoned.
-    pub fn audit_log(&self, limit: u64) -> core::result::Result<Vec<molten_vault_core::SecretAuditEvent>, String> {
+    pub fn audit_log(&self, max_events: u64) -> core::result::Result<Vec<molten_vault_core::SecretAuditEvent>, String> {
         let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
-        Ok(guard.state_machine.catalog().audit_log(limit))
+        Ok(guard.state_machine.catalog().audit_log(max_events))
     }
 
     /// Serialize the current encrypted catalog for Raft snapshot replication (never plaintext).

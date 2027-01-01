@@ -130,13 +130,13 @@ fn read_members(
     let mut remeasured = Vec::with_capacity(bundle.extents.len());
     let mut payloads = Vec::with_capacity(bundle.extents.len());
     for extent in &bundle.extents {
-        let expected_length =
+        let expected_bytes =
             usize::try_from(extent.length_bytes).map_err(|_error| super::ConsumeError::ExtentRemeasurement)?;
-        if expected_length > MAX_EXTENT_BYTES {
+        if expected_bytes > MAX_EXTENT_BYTES {
             return Err(super::ConsumeError::ExtentRemeasurement);
         }
-        let bytes = source.read_leaf(&extent.member_leaf, expected_length).map_err(super::ConsumeError::Source)?;
-        if bytes.len() != expected_length {
+        let bytes = source.read_leaf(&extent.member_leaf, expected_bytes).map_err(super::ConsumeError::Source)?;
+        if bytes.len() != expected_bytes {
             return Err(super::ConsumeError::ExtentRemeasurement);
         }
         let measured = *blake3::hash(&bytes).as_bytes();

@@ -34,8 +34,8 @@ impl EffectBackend for InMemoryBackend {
                 self.assertions.remove(handle);
                 Ok(EffectResponse::Ack)
             }
-            EffectRequest::TimerSchedule { timer_id, delay_ticks } => {
-                self.timers.push((timer_id.clone(), *delay_ticks));
+            EffectRequest::TimerSchedule { timer_id, wait_ticks } => {
+                self.timers.push((timer_id.clone(), *wait_ticks));
                 Ok(EffectResponse::Ack)
             }
             EffectRequest::BlobGet { content_ref } => self
@@ -181,24 +181,22 @@ fn dispatcher_enforces_payload_count_and_fuel_budgets() -> Result<(), EffectDisp
         payload: alloc::vec![0xAA; 256],
     });
     assert!(matches!(oversize, Err(EffectDispatchError::PayloadLimitExceeded { .. })));
-    assert!(
-        dispatcher
-            .dispatch(EffectRequest::EmitTelemetry {
-                metric: "m".into(),
-                value: 1
-            })
-            .is_ok()
-    );
-    assert!(
-        dispatcher
-            .dispatch(EffectRequest::TimerSchedule {
-                timer_id: "t".into(),
-                delay_ticks: 5
-            })
-            .is_ok()
-    );
+    let _ = dispatcher.dispatch(EffectRequest::EmitTelemetry {
+        metric: "m".into(),
+        value: 1,
+    })?;
+    let _ = dispatcher.dispatch(EffectRequest::TimerSchedule {
+        timer_id: "t".into(),
+        wait_ticks: 5,
+    })?;
     let over_count = dispatcher.dispatch(EffectRequest::KvRead { key: "k".into() });
-    assert!(matches!(over_count, Err(EffectDispatchError::EffectCountExceeded { observed: 3, limit: 2 })));
+    assert_eq!(
+        over_count,
+        Err(EffectDispatchError::EffectCountExceeded {
+            observed: 3,
+            max_effects: 2
+        })
+    );
     let tight_fuel = EffectBudget {
         max_fuel: 300,
         fuel_per_effect: 250,
@@ -230,7 +228,7 @@ fn canonical_wire_codec_roundtrips_all_effect_variants_and_rejects_unknown_on_di
         EffectRequest::DataspaceRetract { handle: "ds-1".into() },
         EffectRequest::TimerSchedule {
             timer_id: "retry".into(),
-            delay_ticks: 42,
+            wait_ticks: 42,
         },
         EffectRequest::BlobGet {
             content_ref: crate::refs::content_ref(b"hi"),

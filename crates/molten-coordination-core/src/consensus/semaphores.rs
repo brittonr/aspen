@@ -9,163 +9,163 @@ pub fn semaphore_resource_key(key: &str, holder: &str) -> String {
     format!("sem:{key}:{holder}")
 }
 
-impl super::ReplicatedControlState {
-    pub(super) fn apply_create_semaphore(
-        &mut self,
-        key: String,
-        capacity: u64,
-    ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
-        super::fencing::require_non_empty(&key, "semaphore.key")?;
-        if capacity == 0 {
-            return Err(super::fault::ReplicatedControlError::InvalidField("semaphore.capacity"));
-        }
-        if !self.semaphores.contains_key(&key) && self.semaphores.len() >= super::MAX_REPLICATED_RESOURCES {
-            return Err(super::fault::ReplicatedControlError::CapacityExceeded("semaphores"));
-        }
-        self.semaphores.entry(key.clone()).and_modify(|sem| sem.capacity = capacity).or_insert_with(|| {
-            super::types::ReplicatedSemaphoreState {
-                capacity,
-                holders: alloc::collections::BTreeMap::new(),
-            }
-        });
-        Ok(super::types::ReplicatedControlOutcome::SemaphoreConfigured { key, capacity })
+pub(super) fn apply_create_semaphore(
+    state: &mut super::ReplicatedControlState,
+    key: String,
+    max_permits: u64,
+) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
+    super::fencing::require_non_empty(&key, "semaphore.key")?;
+    if max_permits == 0 {
+        return Err(super::fault::ReplicatedControlError::InvalidField("semaphore.capacity"));
     }
+    if !state.semaphores.contains_key(&key) && state.semaphores.len() >= super::MAX_REPLICATED_RESOURCES {
+        return Err(super::fault::ReplicatedControlError::CapacityExceeded("semaphores"));
+    }
+    state
+        .semaphores
+        .entry(key.clone())
+        .and_modify(|sem| sem.max_permits = max_permits)
+        .or_insert_with(|| super::types::ReplicatedSemaphoreState {
+            max_permits,
+            holders: alloc::collections::BTreeMap::new(),
+        });
+    Ok(super::types::ReplicatedControlOutcome::SemaphoreConfigured { key, max_permits })
+}
 
-    pub(super) fn apply_acquire_semaphore(
-        &mut self,
-        params: super::types::SemaphoreAcquireParams,
-    ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
-        let super::types::SemaphoreAcquireParams {
-            log_index,
-            term,
+pub(super) fn apply_acquire_semaphore(
+    state: &mut super::ReplicatedControlState,
+    params: super::types::SemaphoreAcquireParams,
+) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
+    let super::types::SemaphoreAcquireParams {
+        log_index,
+        term,
+        key,
+        holder,
+        permits,
+        lease_ticks,
+        now_tick,
+    } = params;
+    super::fencing::require_non_empty(&key, "semaphore.key")?;
+    super::fencing::require_non_empty(&holder, "semaphore.holder")?;
+    if permits == 0 {
+        return Err(super::fault::ReplicatedControlError::InvalidField("semaphore.permits"));
+    }
+    if lease_ticks == 0 {
+        return Err(super::fault::ReplicatedControlError::InvalidField("semaphore.lease_ticks"));
+    }
+    state.check_tick_monotonic(now_tick)?;
+    let lease_expires_tick = now_tick
+        .checked_add(lease_ticks)
+        .ok_or(super::fault::ReplicatedControlError::InvalidField("semaphore.lease_ticks"))?;
+
+    let available = state
+        .semaphores
+        .get(&key)
+        .ok_or_else(|| super::fault::ReplicatedControlError::SemaphoreNotFound(key.clone()))?
+        .available_at(now_tick);
+    if permits > available {
+        return Err(super::fault::ReplicatedControlError::InsufficientPermits {
             key,
-            holder,
-            permits,
-            lease_ticks,
-            now_tick,
-        } = params;
-        super::fencing::require_non_empty(&key, "semaphore.key")?;
-        super::fencing::require_non_empty(&holder, "semaphore.holder")?;
-        if permits == 0 {
-            return Err(super::fault::ReplicatedControlError::InvalidField("semaphore.permits"));
-        }
-        if lease_ticks == 0 {
-            return Err(super::fault::ReplicatedControlError::InvalidField("semaphore.lease_ticks"));
-        }
-        self.check_tick_monotonic(now_tick)?;
-        let lease_expires_tick = now_tick
-            .checked_add(lease_ticks)
-            .ok_or(super::fault::ReplicatedControlError::InvalidField("semaphore.lease_ticks"))?;
+            requested: permits,
+            available,
+        });
+    }
+    let next_seq = state.next_fence_sequence.max(1);
+    next_seq.checked_add(1).ok_or(super::fault::ReplicatedControlError::SequenceOverflow)?;
 
-        let available = self
-            .semaphores
-            .get(&key)
-            .ok_or_else(|| super::fault::ReplicatedControlError::SemaphoreNotFound(key.clone()))?
-            .available_at(now_tick);
-        if permits > available {
-            return Err(super::fault::ReplicatedControlError::InsufficientPermits {
-                key,
-                requested: permits,
-                available,
-            });
-        }
-        let next_seq = self.next_fence_sequence.max(1);
-        next_seq.checked_add(1).ok_or(super::fault::ReplicatedControlError::SequenceOverflow)?;
+    state.logical_tick = now_tick;
+    state.reap_expired(now_tick);
 
-        self.logical_tick = now_tick;
-        self.reap_expired(now_tick);
-
-        let resource = semaphore_resource_key(&key, &holder);
-        let fence = self.mint_fence(&resource, log_index, term)?;
-        if let Some(sem) = self.semaphores.get_mut(&key) {
-            let existing_permits = sem.holders.get(&holder).map_or(0, |grant| grant.permits);
-            sem.holders.insert(holder.clone(), super::types::ReplicatedSemaphoreGrant {
-                permits: existing_permits.saturating_add(permits),
-                fence,
-                lease_expires_tick,
-            });
-        }
-        Ok(super::types::ReplicatedControlOutcome::SemaphoreGranted {
-            key,
-            holder,
-            permits,
+    let resource = semaphore_resource_key(&key, &holder);
+    let fence = state.mint_fence(&resource, log_index, term)?;
+    if let Some(sem) = state.semaphores.get_mut(&key) {
+        let existing_permits = sem.holders.get(&holder).map_or(0, |grant| grant.permits);
+        sem.holders.insert(holder.clone(), super::types::ReplicatedSemaphoreGrant {
+            permits: existing_permits.saturating_add(permits),
             fence,
             lease_expires_tick,
-        })
+        });
     }
+    Ok(super::types::ReplicatedControlOutcome::SemaphoreGranted {
+        key,
+        holder,
+        permits,
+        fence,
+        lease_expires_tick,
+    })
+}
 
-    pub(super) fn apply_release_semaphore(
-        &mut self,
-        key: String,
-        holder: String,
-        fence: super::types::RaftFenceToken,
-    ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
-        super::fencing::require_non_empty(&key, "semaphore.key")?;
-        super::fencing::require_non_empty(&holder, "semaphore.holder")?;
-        let resource = semaphore_resource_key(&key, &holder);
-        self.check_exact_hwm(&resource, fence)?;
+pub(super) fn apply_release_semaphore(
+    state: &mut super::ReplicatedControlState,
+    key: String,
+    holder: String,
+    fence: super::types::RaftFenceToken,
+) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
+    super::fencing::require_non_empty(&key, "semaphore.key")?;
+    super::fencing::require_non_empty(&holder, "semaphore.holder")?;
+    let resource = semaphore_resource_key(&key, &holder);
+    state.check_exact_hwm(&resource, fence)?;
 
-        let sem = self
-            .semaphores
-            .get_mut(&key)
-            .ok_or_else(|| super::fault::ReplicatedControlError::SemaphoreNotFound(key.clone()))?;
-        let grant =
-            sem.holders
-                .get(&holder)
-                .ok_or_else(|| super::fault::ReplicatedControlError::SemaphoreGrantNotFound {
-                    key: key.clone(),
-                    holder: holder.clone(),
-                })?;
-        if grant.lease_expires_tick <= self.logical_tick {
-            return Err(super::fault::ReplicatedControlError::SemaphoreGrantNotFound { key, holder });
-        }
-        if grant.fence != fence {
-            return Err(super::fault::ReplicatedControlError::StaleFenceToken {
-                resource,
-                expected: grant.fence,
-                presented: fence,
-            });
-        }
-        sem.holders.remove(&holder);
-        Ok(super::types::ReplicatedControlOutcome::SemaphoreReleased { key, holder, fence })
+    let sem = state
+        .semaphores
+        .get_mut(&key)
+        .ok_or_else(|| super::fault::ReplicatedControlError::SemaphoreNotFound(key.clone()))?;
+    let grant =
+        sem.holders
+            .get(&holder)
+            .ok_or_else(|| super::fault::ReplicatedControlError::SemaphoreGrantNotFound {
+                key: key.clone(),
+                holder: holder.clone(),
+            })?;
+    if grant.lease_expires_tick <= state.logical_tick {
+        return Err(super::fault::ReplicatedControlError::SemaphoreGrantNotFound { key, holder });
     }
-
-    pub(super) fn apply_counter_add(
-        &mut self,
-        key: String,
-        delta: i64,
-        fence_resource: Option<(String, super::types::RaftFenceToken)>,
-    ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
-        super::fencing::require_non_empty(&key, "counter.key")?;
-        if let Some((resource, presented)) = fence_resource {
-            self.validate_fence(&resource, presented)?;
-        }
-        if !self.counters.contains_key(&key) && self.counters.len() >= super::MAX_REPLICATED_RESOURCES {
-            return Err(super::fault::ReplicatedControlError::CapacityExceeded("counters"));
-        }
-        let current = self.counters.get(&key).copied().unwrap_or(0);
-        let next = current
-            .checked_add(delta)
-            .ok_or_else(|| super::fault::ReplicatedControlError::CounterOverflow(key.clone()))?;
-        self.counters.insert(key.clone(), next);
-        Ok(super::types::ReplicatedControlOutcome::CounterUpdated { key, value: next })
+    if grant.fence != fence {
+        return Err(super::fault::ReplicatedControlError::StaleFenceToken {
+            resource,
+            expected: grant.fence,
+            presented: fence,
+        });
     }
+    sem.holders.remove(&holder);
+    Ok(super::types::ReplicatedControlOutcome::SemaphoreReleased { key, holder, fence })
+}
 
-    pub(super) fn apply_counter_cas(
-        &mut self,
-        key: String,
-        expected: i64,
-        next: i64,
-    ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
-        super::fencing::require_non_empty(&key, "counter.key")?;
-        if !self.counters.contains_key(&key) && self.counters.len() >= super::MAX_REPLICATED_RESOURCES {
-            return Err(super::fault::ReplicatedControlError::CapacityExceeded("counters"));
-        }
-        let actual = self.counters.get(&key).copied().unwrap_or(0);
-        if actual != expected {
-            return Err(super::fault::ReplicatedControlError::CompareAndSwapMismatch { key, expected, actual });
-        }
-        self.counters.insert(key.clone(), next);
-        Ok(super::types::ReplicatedControlOutcome::CounterUpdated { key, value: next })
+pub(super) fn apply_counter_add(
+    state: &mut super::ReplicatedControlState,
+    key: String,
+    delta: i64,
+    fence_resource: Option<(String, super::types::RaftFenceToken)>,
+) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
+    super::fencing::require_non_empty(&key, "counter.key")?;
+    if let Some((resource, presented)) = fence_resource {
+        state.validate_fence(&resource, presented)?;
     }
+    if !state.counters.contains_key(&key) && state.counters.len() >= super::MAX_REPLICATED_RESOURCES {
+        return Err(super::fault::ReplicatedControlError::CapacityExceeded("counters"));
+    }
+    let current = state.counters.get(&key).copied().unwrap_or(0);
+    let next = current
+        .checked_add(delta)
+        .ok_or_else(|| super::fault::ReplicatedControlError::CounterOverflow(key.clone()))?;
+    state.counters.insert(key.clone(), next);
+    Ok(super::types::ReplicatedControlOutcome::CounterUpdated { key, value: next })
+}
+
+pub(super) fn apply_counter_cas(
+    state: &mut super::ReplicatedControlState,
+    key: String,
+    expected: i64,
+    next: i64,
+) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
+    super::fencing::require_non_empty(&key, "counter.key")?;
+    if !state.counters.contains_key(&key) && state.counters.len() >= super::MAX_REPLICATED_RESOURCES {
+        return Err(super::fault::ReplicatedControlError::CapacityExceeded("counters"));
+    }
+    let actual = state.counters.get(&key).copied().unwrap_or(0);
+    if actual != expected {
+        return Err(super::fault::ReplicatedControlError::CompareAndSwapMismatch { key, expected, actual });
+    }
+    state.counters.insert(key.clone(), next);
+    Ok(super::types::ReplicatedControlOutcome::CounterUpdated { key, value: next })
 }

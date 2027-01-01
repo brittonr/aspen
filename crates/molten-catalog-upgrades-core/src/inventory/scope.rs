@@ -40,47 +40,58 @@ pub enum Filter {
     Text(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ListInput {
-    pub kind: Option<String>,
-    pub visibility: VisibilityInput,
+mod requests {
+    #[cfg(not(test))]
+    #[allow(unused_imports)]
+    use crate::prelude::*;
+
+    type Filter = super::Filter;
+    type VisibilityInput = super::VisibilityInput;
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ListInput {
+        pub kind: Option<String>,
+        pub visibility: VisibilityInput,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct SearchInput {
+        pub root_refs: Vec<String>,
+        pub include_dependencies: bool,
+        pub include_dependents: bool,
+        pub filters: Vec<Filter>,
+        pub visibility: VisibilityInput,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ViewInput {
+        pub reference: String,
+        pub include_payload: bool,
+        pub redacted: bool,
+        pub visibility: VisibilityInput,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct GraphInput {
+        pub reference: String,
+        pub transitive: bool,
+        pub visibility: VisibilityInput,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ShortIdInput {
+        pub prefix: String,
+        pub min_chars: usize,
+        pub visibility: VisibilityInput,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ChunkStoreInput {
+        pub visibility: VisibilityInput,
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SearchInput {
-    pub root_refs: Vec<String>,
-    pub include_dependencies: bool,
-    pub include_dependents: bool,
-    pub filters: Vec<Filter>,
-    pub visibility: VisibilityInput,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ViewInput {
-    pub reference: String,
-    pub include_payload: bool,
-    pub redacted: bool,
-    pub visibility: VisibilityInput,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GraphInput {
-    pub reference: String,
-    pub transitive: bool,
-    pub visibility: VisibilityInput,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ShortIdInput {
-    pub prefix: String,
-    pub min_length: usize,
-    pub visibility: VisibilityInput,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChunkStoreInput {
-    pub visibility: VisibilityInput,
-}
+pub use self::requests::*;
 
 impl Filter {
     /// The filter's wire kind and value.

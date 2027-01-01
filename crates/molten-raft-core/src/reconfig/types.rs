@@ -6,18 +6,27 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-/// Canonical cluster member identifier.
-pub type NodeId = String;
+mod constants {
+    #[cfg(not(test))]
+    #[allow(unused_imports)]
+    use crate::prelude::*;
 
-/// Minimum absolute voting cohort size required by Raft safety (at least one full voter).
-pub const ABSOLUTE_MIN_VOTERS: u32 = 1;
-/// Default high-availability minimum safe voting cohort size (3 voting members, quorum = 2).
-pub const DEFAULT_MIN_SAFE_VOTERS: u32 = 3;
-/// Hard upper bound on voting members in a single dynamic consensus group.
-pub const MAX_DYNAMIC_VOTERS: u32 = 9;
-/// Default initial canonical `config_ref` used by convenience constructors
-/// (`blake3("molten.raft.initial-dynamic-config-ref.v1")`).
-pub const INITIAL_DYNAMIC_CONFIG_REF: &str = "blake3:576eff5d93d31f20a4142b3771aa9f4adb446a3d540d9b0406b5954f030dc35f";
+    /// Canonical cluster member identifier.
+    pub type NodeId = String;
+
+    /// Minimum absolute voting cohort size required by Raft safety (at least one full voter).
+    pub const ABSOLUTE_MIN_VOTERS: u32 = 1;
+    /// Default high-availability minimum safe voting cohort size (3 voting members, quorum = 2).
+    pub const DEFAULT_MIN_SAFE_VOTERS: u32 = 3;
+    /// Hard upper bound on voting members in a single dynamic consensus group.
+    pub const MAX_DYNAMIC_VOTERS: u32 = 9;
+    /// Default initial canonical `config_ref` used by convenience constructors
+    /// (`blake3("molten.raft.initial-dynamic-config-ref.v1")`).
+    pub const INITIAL_DYNAMIC_CONFIG_REF: &str =
+        "blake3:576eff5d93d31f20a4142b3771aa9f4adb446a3d540d9b0406b5954f030dc35f";
+}
+
+pub use self::constants::*;
 
 /// Canonical identity port for deriving durable `config_ref` digests over [`MembershipConfig`].
 pub trait MembershipConfigIdentity {

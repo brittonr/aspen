@@ -81,7 +81,7 @@ pub fn admit_shadow_upgrade(
     if candidate.max_memory_pages == 0 || candidate.memory_pages > candidate.max_memory_pages {
         return Err(ShadowAdmissionError::MemoryPagesExceeded {
             requested: candidate.memory_pages,
-            limit: candidate.max_memory_pages,
+            max_pages: candidate.max_memory_pages,
         });
     }
     if candidate.fuel_budget == 0 {
@@ -159,7 +159,7 @@ pub fn verify_shadow_admission(receipt: &ShadowAdmissionReceipt) -> Result<(), S
     if receipt.max_memory_pages == 0 || receipt.memory_pages > receipt.max_memory_pages {
         return Err(ShadowAdmissionError::MemoryPagesExceeded {
             requested: receipt.memory_pages,
-            limit: receipt.max_memory_pages,
+            max_pages: receipt.max_memory_pages,
         });
     }
     if receipt.fuel_budget == 0 {

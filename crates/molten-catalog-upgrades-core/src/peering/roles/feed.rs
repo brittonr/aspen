@@ -19,7 +19,7 @@ pub struct SubscriptionGrant {
     pub projection_kind: String,
     pub egress_policy_ref: String,
     pub redaction_profile: String,
-    pub resource_limit: u64,
+    pub max_items: u64,
     pub expires_at_tick: u64,
     pub revoked_refs: Vec<String>,
     pub read_authority_refs: Vec<String>,
@@ -72,7 +72,7 @@ pub fn subscription_grant_value(grant: &SubscriptionGrant) -> PackedValue {
         field("projection-kind", &grant.projection_kind),
         field("egress-policy-ref", &grant.egress_policy_ref),
         field("redaction-profile", &grant.redaction_profile),
-        u64_field("resource-limit", grant.resource_limit),
+        u64_field("resource-limit", grant.max_items),
         u64_field("expires-at-tick", grant.expires_at_tick),
         list_field("revoked-refs", &grant.revoked_refs),
         list_field("read-authority-refs", &grant.read_authority_refs),
@@ -112,7 +112,7 @@ fn request_diagnostics(grant: &SubscriptionGrant, request: &ProjectionRequest) -
     let failed = [
         (grant.projection_kind != request.projection_kind, "projection kind mismatch"),
         (request.at_tick > grant.expires_at_tick, "subscription grant expired"),
-        (request.item_count > grant.resource_limit, "subscription resource limit exceeded"),
+        (request.item_count > grant.max_items, "subscription resource limit exceeded"),
         (
             request.contains_sensitive_content && grant.redaction_profile == "none",
             "sensitive content requires redaction",

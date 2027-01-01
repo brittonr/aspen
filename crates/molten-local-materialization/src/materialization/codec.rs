@@ -24,7 +24,7 @@ pub(super) fn plan_value(
                         molten_preserves_shell::string(member.logical_path.as_str()),
                         molten_preserves_shell::string(member.kind.as_str()),
                         molten_preserves_shell::string(&member.expected_content_ref),
-                        molten_preserves_shell::u64_value(member.expected_size),
+                        molten_preserves_shell::u64_value(member.expected_bytes),
                     ])
                 })
                 .collect(),
@@ -207,12 +207,13 @@ pub(super) fn validate_payloads<'a>(
 }
 
 pub(super) fn verify_payload_bytes(member: &Member, bytes: &[u8]) -> molten_node_host::error::Result<()> {
-    let size = u64::try_from(bytes.len()).map_err(|_| invalid("materialization payload size does not fit u64"))?;
-    if size != member.expected_size {
+    let observed_bytes =
+        u64::try_from(bytes.len()).map_err(|_| invalid("materialization payload size does not fit u64"))?;
+    if observed_bytes != member.expected_bytes {
         return Err(invalid(format!(
-            "materialization payload {} size mismatch: expected {} observed {size}",
+            "materialization payload {} size mismatch: expected {} observed {observed_bytes}",
             member.logical_path.as_str(),
-            member.expected_size
+            member.expected_bytes
         )));
     }
     let observed_ref = molten_preserves_shell::content_ref_from_bytes(bytes);
@@ -231,7 +232,7 @@ pub(super) fn verify_member_bytes(
     dir: &cap_std::fs::Dir,
     path: &std::path::Path,
 ) -> molten_node_host::error::Result<()> {
-    let bytes = read_regular_file_bounded(dir, path, member.expected_size)?;
+    let bytes = read_regular_file_bounded(dir, path, member.expected_bytes)?;
     verify_payload_bytes(member, &bytes)
 }
 

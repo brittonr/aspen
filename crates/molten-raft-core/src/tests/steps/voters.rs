@@ -93,15 +93,18 @@ fn every_admitted_count_has_an_intersecting_strict_majority_quorum() {
         crate::admission::MINIMUM_LIVE_REPLICA_STEP_EFFECTS + 2
     );
     for voters in StaticVoterCount::ALL {
-        let size = voters.voters();
-        assert!(2 * voters.quorum() > size, "two quorums of {size} voters must intersect");
-        assert!(2 * (voters.quorum() - 1) <= size, "a quorum of {size} voters must be the smallest majority");
-        assert_eq!(StaticVoterCount::from_voters(size), Some(voters));
+        let voter_count = voters.voters();
+        assert!(2 * voters.quorum() > voter_count, "two quorums of {voter_count} voters must intersect");
+        assert!(
+            2 * (voters.quorum() - 1) <= voter_count,
+            "a quorum of {voter_count} voters must be the smallest majority"
+        );
+        assert_eq!(StaticVoterCount::from_voters(voter_count), Some(voters));
         assert_eq!(StaticVoterCount::of_members(voters.voter_total()), Some(voters));
-        let all = 0_u32..1 << size;
+        let all = 0_u32..1 << voter_count;
         let quorums = all.filter(|mask| mask.count_ones() >= voters.quorum()).collect::<Vec<_>>();
         for (left, right) in quorums.iter().flat_map(|left| quorums.iter().map(move |right| (left, right))) {
-            assert_ne!(left & right, 0, "quorums {left:b} and {right:b} of {size} voters are disjoint");
+            assert_ne!(left & right, 0, "quorums {left:b} and {right:b} of {voter_count} voters are disjoint");
         }
     }
     for unadmitted in [0, 1, 2, 4, 6, 7] {
@@ -173,8 +176,8 @@ fn a_linearizable_read_completes_exactly_when_its_acknowledgements_form_a_quorum
 fn hegel_duplicated_and_reordered_votes_count_each_voter_once(tc: hegel::TestCase) {
     let voters = StaticVoterCount::ALL[tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(1))];
     let peers = peers(voters);
-    let length = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(MAX_DRAWN_DELIVERIES));
-    let deliveries = (0..length)
+    let delivery_count = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(MAX_DRAWN_DELIVERIES));
+    let deliveries = (0..delivery_count)
         .map(|_| peers[tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(peers.len() - 1))])
         .collect::<Vec<_>>();
     let (state, _followers) = campaign(voters, &deliveries);
@@ -187,8 +190,8 @@ fn hegel_duplicated_and_reordered_votes_count_each_voter_once(tc: hegel::TestCas
 fn hegel_duplicated_and_reordered_append_acknowledgements_count_each_voter_once(tc: hegel::TestCase) {
     let voters = StaticVoterCount::ALL[tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(1))];
     let peers = peers(voters);
-    let length = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(MAX_DRAWN_DELIVERIES));
-    let deliveries = (0..length)
+    let delivery_count = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(MAX_DRAWN_DELIVERIES));
+    let deliveries = (0..delivery_count)
         .map(|_| peers[tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(peers.len() - 1))])
         .collect::<Vec<_>>();
     let (leader, followers) = elected(voters);

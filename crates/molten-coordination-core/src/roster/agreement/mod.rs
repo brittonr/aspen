@@ -9,12 +9,21 @@ mod limits;
 mod rehearsal;
 mod siting;
 
-pub use limits::consensus_claim_boundary_receipt;
-pub use limits::parse_consensus_claim_boundary_receipt;
-pub use rehearsal::parse_consensus_simulation_receipt;
-pub use rehearsal::run_consensus_simulation;
-pub use siting::consensus_placement_report;
-pub use siting::parse_consensus_placement_report;
+pub use limits::*;
+pub use rehearsal::*;
+pub use siting::*;
+
+mod cases {
+    pub const SCENARIO_MAJORITY_PROGRESS: &str = "majority-progress";
+    pub const SCENARIO_MINORITY_DENIAL: &str = "minority-denial";
+    pub const SCENARIO_STALE_READ_CLASSIFICATION: &str = "stale-read-classification";
+    pub const SCENARIO_LEADERLESS_NON_LEADER_PROGRESS: &str = "leaderless-non-leader-progress";
+    pub const SCENARIO_LEADERLESS_MISSING_EVIDENCE: &str = "leaderless-missing-evidence";
+    pub const SCENARIO_CONCURRENT_PROPOSAL_RESOLUTION: &str = "concurrent-proposal-resolution";
+    pub const SCENARIO_UNSAFE_PLACEMENT: &str = "unsafe-placement";
+}
+
+pub use self::cases::*;
 
 type PackedValue = molten_preserves_core::model::PackedValue;
 
@@ -26,13 +35,6 @@ const CONSENSUS_NON_CLAIM_FIELD_COUNT: u64 = 8;
 const CONSENSUS_SIMULATION_FIELD_COUNT: u64 = 13;
 const MAJORITY_QUORUM_DIVISOR: usize = 2;
 const MAJORITY_QUORUM_OFFSET: usize = 1;
-pub const SCENARIO_MAJORITY_PROGRESS: &str = "majority-progress";
-pub const SCENARIO_MINORITY_DENIAL: &str = "minority-denial";
-pub const SCENARIO_STALE_READ_CLASSIFICATION: &str = "stale-read-classification";
-pub const SCENARIO_LEADERLESS_NON_LEADER_PROGRESS: &str = "leaderless-non-leader-progress";
-pub const SCENARIO_LEADERLESS_MISSING_EVIDENCE: &str = "leaderless-missing-evidence";
-pub const SCENARIO_CONCURRENT_PROPOSAL_RESOLUTION: &str = "concurrent-proposal-resolution";
-pub const SCENARIO_UNSAFE_PLACEMENT: &str = "unsafe-placement";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConsensusPlacementInput {

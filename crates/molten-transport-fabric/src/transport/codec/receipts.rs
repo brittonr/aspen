@@ -57,7 +57,7 @@ pub(super) struct FramedReceiptInput<'a> {
     pub(super) node: &'a str,
     pub(super) stream_id: &'a str,
     pub(super) sequence: u64,
-    pub(super) declared_length: u64,
+    pub(super) declared_length_bytes: u64,
     pub(super) declared_envelope_ref: &'a str,
     pub(super) actual_envelope_ref: Option<&'a str>,
     pub(super) limit_profile_ref: &'a str,
@@ -79,7 +79,7 @@ pub(super) fn framed_receipt_value(
         molten_preserves_shell::record("node", vec![molten_preserves_shell::string(input.node)]),
         molten_preserves_shell::record("stream", vec![molten_preserves_shell::string(input.stream_id)]),
         molten_preserves_shell::record("sequence", vec![molten_preserves_shell::u64_value(input.sequence)]),
-        molten_preserves_shell::record("length", vec![molten_preserves_shell::u64_value(input.declared_length)]),
+        molten_preserves_shell::record("length", vec![molten_preserves_shell::u64_value(input.declared_length_bytes)]),
         molten_preserves_shell::record("declared-envelope", vec![molten_preserves_shell::string(
             input.declared_envelope_ref,
         )]),

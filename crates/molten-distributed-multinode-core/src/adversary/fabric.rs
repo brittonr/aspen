@@ -54,9 +54,9 @@ impl SimNetwork {
             stats.packets_dropped = stats.packets_dropped.saturating_add(1);
             return;
         }
-        let delay = u64::saturating_add(1, rng.next_range(4));
-        let deliver_tick = now_tick.saturating_add(delay);
-        if delay > 1 {
+        let tick_lag = u64::saturating_add(1, rng.next_range(4));
+        let deliver_tick = now_tick.saturating_add(tick_lag);
+        if tick_lag > 1 {
             stats.packets_delayed = stats.packets_delayed.saturating_add(1);
         }
         if deliver_tick < self.last_sent_deliver_tick {

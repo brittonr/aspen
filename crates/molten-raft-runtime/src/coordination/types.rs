@@ -105,7 +105,8 @@ pub enum CoordinationCommand {
     },
     CreateSemaphore {
         key: String,
-        capacity: u64,
+        #[serde(rename = "capacity")]
+        max_permits: u64,
     },
     AcquireSemaphore {
         key: String,

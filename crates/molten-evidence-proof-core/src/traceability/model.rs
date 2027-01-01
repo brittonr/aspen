@@ -106,42 +106,50 @@ pub struct TraceabilitySummary {
     pub compatibility_only: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VerificationRunInput {
-    pub requirement_id: String,
-    pub coverage_kind: String,
-    pub target: String,
-    pub argv: Vec<String>,
-    pub profile_ref: String,
-    pub toolchain_refs: Vec<String>,
-    pub exit_status: i64,
-    pub stdout_ref: String,
-    pub stderr_ref: String,
-    pub artifact_refs: Vec<String>,
-}
+pub use self::outcomes::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VerificationRunReceipt<V = molten_preserves_core::model::PackedValue> {
-    pub decision: String,
-    pub requirement_id: String,
-    pub coverage_kind: String,
-    pub target: String,
-    pub argv: Vec<String>,
-    pub profile_ref: String,
-    pub toolchain_refs: Vec<String>,
-    pub exit_status: i64,
-    pub stdout_ref: String,
-    pub stderr_ref: String,
-    pub artifact_refs: Vec<String>,
-    pub diagnostics: Vec<String>,
-    pub receipt_ref: String,
-    pub value: V,
-}
+mod outcomes {
+    #[cfg(not(test))]
+    #[allow(unused_imports)]
+    use crate::prelude::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReceiptCoverageSource<V = molten_preserves_core::model::PackedValue> {
-    pub value: V,
-    pub target_exists: bool,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct VerificationRunInput {
+        pub requirement_id: String,
+        pub coverage_kind: String,
+        pub target: String,
+        pub argv: Vec<String>,
+        pub profile_ref: String,
+        pub toolchain_refs: Vec<String>,
+        pub exit_status: i64,
+        pub stdout_ref: String,
+        pub stderr_ref: String,
+        pub artifact_refs: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct VerificationRunReceipt<V = molten_preserves_core::model::PackedValue> {
+        pub decision: String,
+        pub requirement_id: String,
+        pub coverage_kind: String,
+        pub target: String,
+        pub argv: Vec<String>,
+        pub profile_ref: String,
+        pub toolchain_refs: Vec<String>,
+        pub exit_status: i64,
+        pub stdout_ref: String,
+        pub stderr_ref: String,
+        pub artifact_refs: Vec<String>,
+        pub diagnostics: Vec<String>,
+        pub receipt_ref: String,
+        pub value: V,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReceiptCoverageSource<V = molten_preserves_core::model::PackedValue> {
+        pub value: V,
+        pub target_exists: bool,
+    }
 }
 
 impl<V> TraceabilityManifest<V> {

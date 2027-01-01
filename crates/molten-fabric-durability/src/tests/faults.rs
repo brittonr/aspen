@@ -74,9 +74,10 @@ impl redb::StorageBackend for FaultBackend {
         Ok(self.0.medium().visible.len() as u64)
     }
 
-    fn read(&self, offset: u64, out: &mut [u8]) -> Result<(), std::io::Error> {
+    fn read(&self, offset_bytes: u64, out: &mut [u8]) -> Result<(), std::io::Error> {
         let medium = self.0.medium();
-        let start = usize::try_from(offset).map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
+        let start =
+            usize::try_from(offset_bytes).map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
         let bytes = medium
             .visible
             .get(start..start.saturating_add(out.len()))
@@ -100,9 +101,10 @@ impl redb::StorageBackend for FaultBackend {
         Ok(())
     }
 
-    fn write(&self, offset: u64, data: &[u8]) -> Result<(), std::io::Error> {
+    fn write(&self, offset_bytes: u64, data: &[u8]) -> Result<(), std::io::Error> {
         let mut medium = self.0.medium();
-        let start = usize::try_from(offset).map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
+        let start =
+            usize::try_from(offset_bytes).map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
         if medium.visible.len() < start.saturating_add(data.len()) {
             medium.visible.resize(start.saturating_add(data.len()), 0);
         }
@@ -182,8 +184,8 @@ fn reopen_reconciles_an_unknown_outcome_and_makes_the_result_durable() {
     disk.fail_syncs(crate::tests::SyncFailureMode::Normal);
     let reconciled = adapter.reopen_and_reconcile(ReconciliationReference::Acknowledged).expect("reopen and reconcile");
     assert_eq!(reconciled.health(), AdapterHealth::Serving);
-    let length = reconciled.state().durable_log.len();
-    assert!([1, 2].contains(&length), "the read-back is the acknowledged or the uncertain state");
+    let record_count = reconciled.state().durable_log.len();
+    assert!([1, 2].contains(&record_count), "the read-back is the acknowledged or the uncertain state");
     let recovered = fault_adapter(&root, &disk.power_loss_image());
     assert_eq!(recovered.state().durable_log, reconciled.state().durable_log, "the reconciled state is durable");
 }

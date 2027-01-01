@@ -64,7 +64,7 @@ pub(crate) fn content_arg(value: &str, label: &str) -> Result<molten::workload::
     };
     Ok(molten::workload::ArtifactContentRef {
         content_ref: parts[0].to_string(),
-        size,
+        size_bytes: size,
         format: parts[2].to_string(),
         schema_ref,
     })

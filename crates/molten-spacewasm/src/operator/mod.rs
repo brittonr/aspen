@@ -139,17 +139,17 @@ impl super::continuation::CurrentAdmission for Stale {
     }
 }
 
-fn read(root: &cap_std::fs::Dir, relative: &std::path::Path, limit: u64) -> Result<Vec<u8>, String> {
+fn read(root: &cap_std::fs::Dir, relative: &std::path::Path, max_bytes: u64) -> Result<Vec<u8>, String> {
     if relative.as_os_str().is_empty()
         || relative.components().any(|part| !matches!(part, std::path::Component::Normal(_)))
     {
         return Err("fixture source must be a capability-relative normal path".into());
     }
     let file = root.open(relative).map_err(|e| e.to_string())?;
-    let mut reader = std::io::Read::take(file, limit.saturating_add(1));
+    let mut reader = std::io::Read::take(file, max_bytes.saturating_add(1));
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut reader, &mut bytes).map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > limit {
+    if bytes.len() as u64 > max_bytes {
         return Err("fixture source byte bound".into());
     }
     Ok(bytes)

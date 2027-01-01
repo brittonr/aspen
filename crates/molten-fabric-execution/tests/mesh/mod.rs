@@ -58,7 +58,7 @@ impl ClusterActorHandler for BoundedOrdersHandler {
         if payload.len() > MAX_ACTOR_ENVELOPE_BYTES {
             return Err(molten_fabric_execution::cluster_router::QuarantineReason::BudgetExceeded {
                 budget_kind: "envelope-bytes".to_owned(),
-                limit: MAX_ACTOR_ENVELOPE_BYTES as u64,
+                max_allowed: MAX_ACTOR_ENVELOPE_BYTES as u64,
                 observed: payload.len() as u64,
             });
         }

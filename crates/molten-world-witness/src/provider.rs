@@ -9,10 +9,7 @@ mod projection;
 mod recovery;
 mod types;
 
-pub use types::Error;
-pub use types::ErrorKind;
-pub use types::Observation;
-pub use types::Reservation;
+pub use types::*;
 
 /// The caller supplies the transport capability; no endpoint or trust discovery occurs.
 pub trait Transport {

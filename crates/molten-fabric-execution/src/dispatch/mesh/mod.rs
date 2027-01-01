@@ -5,9 +5,9 @@
 //! r[impl molten.addressable_actor.location_transparent_cluster_mesh]
 //! r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
 
-mod failover;
-mod invoke;
-mod placement;
+pub(super) mod failover;
+pub(super) mod invoke;
+pub(super) mod placement;
 pub(super) mod types;
 
 pub use types::ClusterForwardTransport;

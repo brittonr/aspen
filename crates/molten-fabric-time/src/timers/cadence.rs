@@ -4,17 +4,17 @@
 pub enum ScheduleCadence {
     /// Fires at `anchor_tick + k * every_ticks` for `k = 0, 1, 2, ...`.
     Interval { every_ticks: u64, anchor_tick: u64 },
-    /// Fires on specific `active_slots` within a repeating cycle of `cycle_length_slots` slots,
-    /// each of width `slot_width_ticks`, anchored at `epoch_offset_ticks`.
+    /// Fires on specific `active_slots` within a repeating cycle of `cycle_slots` slots,
+    /// each of width `slot_width_ticks`, anchored at `epoch_anchor_ticks`.
     ///
     /// Example (daily at 03:00 UTC with 1 tick = 1 second):
-    /// `slot_width_ticks = 3600`, `cycle_length_slots = 24`, `active_slots = {3}`,
-    /// `epoch_offset_ticks = 0`.
+    /// `slot_width_ticks = 3600`, `cycle_slots = 24`, `active_slots = {3}`,
+    /// `epoch_anchor_ticks = 0`.
     CalendarSlot {
         slot_width_ticks: u64,
-        cycle_length_slots: u64,
+        cycle_slots: u64,
         active_slots: std::collections::BTreeSet<u64>,
-        epoch_offset_ticks: u64,
+        epoch_anchor_ticks: u64,
     },
 }
 
@@ -31,7 +31,7 @@ impl ScheduleCadence {
             }
             Self::CalendarSlot {
                 slot_width_ticks,
-                cycle_length_slots,
+                cycle_slots,
                 active_slots,
                 ..
             } => {
@@ -40,9 +40,9 @@ impl ScheduleCadence {
                         "calendar slot_width_ticks must be greater than zero".into(),
                     ));
                 }
-                if *cycle_length_slots == 0 {
+                if *cycle_slots == 0 {
                     return Err(super::DurableScheduleError::InvalidSchedule(
-                        "calendar cycle_length_slots must be greater than zero".into(),
+                        "calendar cycle_slots must be greater than zero".into(),
                     ));
                 }
                 if active_slots.is_empty() {
@@ -50,9 +50,9 @@ impl ScheduleCadence {
                         "calendar active_slots must not be empty".into(),
                     ));
                 }
-                if let Some(&bad) = active_slots.iter().find(|&&slot| slot >= *cycle_length_slots) {
+                if let Some(&bad) = active_slots.iter().find(|&&slot| slot >= *cycle_slots) {
                     return Err(super::DurableScheduleError::InvalidSchedule(format!(
-                        "calendar active slot {bad} must be strictly less than cycle_length_slots {cycle_length_slots}"
+                        "calendar active slot {bad} must be strictly less than cycle_slots {cycle_slots}"
                     )));
                 }
                 Ok(())
@@ -79,27 +79,27 @@ impl ScheduleCadence {
             }
             Self::CalendarSlot {
                 slot_width_ticks,
-                cycle_length_slots,
+                cycle_slots,
                 ref active_slots,
-                epoch_offset_ticks,
+                epoch_anchor_ticks,
             } => {
-                if slot_width_ticks == 0 || cycle_length_slots == 0 || active_slots.is_empty() {
+                if slot_width_ticks == 0 || cycle_slots == 0 || active_slots.is_empty() {
                     return None;
                 }
-                let global_slot = if from_tick <= epoch_offset_ticks {
+                let global_slot = if from_tick <= epoch_anchor_ticks {
                     0
                 } else {
-                    from_tick.saturating_sub(epoch_offset_ticks).div_ceil(slot_width_ticks)
+                    from_tick.saturating_sub(epoch_anchor_ticks).div_ceil(slot_width_ticks)
                 };
-                let cycle = global_slot.checked_div(cycle_length_slots)?;
-                let phase = global_slot.checked_rem(cycle_length_slots)?;
+                let cycle = global_slot.checked_div(cycle_slots)?;
+                let phase = global_slot.checked_rem(cycle_slots)?;
                 let next_global = if let Some(&slot) = active_slots.range(phase..).next() {
-                    cycle.checked_mul(cycle_length_slots)?.checked_add(slot)?
+                    cycle.checked_mul(cycle_slots)?.checked_add(slot)?
                 } else {
                     let first = *active_slots.iter().next()?;
-                    cycle.checked_add(1)?.checked_mul(cycle_length_slots)?.checked_add(first)?
+                    cycle.checked_add(1)?.checked_mul(cycle_slots)?.checked_add(first)?
                 };
-                epoch_offset_ticks.checked_add(next_global.checked_mul(slot_width_ticks)?)
+                epoch_anchor_ticks.checked_add(next_global.checked_mul(slot_width_ticks)?)
             }
         }
     }
@@ -119,28 +119,28 @@ impl ScheduleCadence {
             }
             Self::CalendarSlot {
                 slot_width_ticks,
-                cycle_length_slots,
+                cycle_slots,
                 ref active_slots,
-                epoch_offset_ticks,
+                epoch_anchor_ticks,
             } => {
-                if slot_width_ticks == 0 || cycle_length_slots == 0 || active_slots.is_empty() {
+                if slot_width_ticks == 0 || cycle_slots == 0 || active_slots.is_empty() {
                     return None;
                 }
-                if at_tick < epoch_offset_ticks {
+                if at_tick < epoch_anchor_ticks {
                     return None;
                 }
-                let global_slot = at_tick.saturating_sub(epoch_offset_ticks).checked_div(slot_width_ticks)?;
-                let cycle = global_slot.checked_div(cycle_length_slots)?;
-                let phase = global_slot.checked_rem(cycle_length_slots)?;
+                let global_slot = at_tick.saturating_sub(epoch_anchor_ticks).checked_div(slot_width_ticks)?;
+                let cycle = global_slot.checked_div(cycle_slots)?;
+                let phase = global_slot.checked_rem(cycle_slots)?;
                 let prev_global = if let Some(&slot) = active_slots.range(..=phase).next_back() {
-                    cycle.checked_mul(cycle_length_slots)?.checked_add(slot)?
+                    cycle.checked_mul(cycle_slots)?.checked_add(slot)?
                 } else if cycle > 0 {
                     let last = *active_slots.iter().next_back()?;
-                    cycle.saturating_sub(1).checked_mul(cycle_length_slots)?.checked_add(last)?
+                    cycle.saturating_sub(1).checked_mul(cycle_slots)?.checked_add(last)?
                 } else {
                     return None;
                 };
-                epoch_offset_ticks.checked_add(prev_global.checked_mul(slot_width_ticks)?)
+                epoch_anchor_ticks.checked_add(prev_global.checked_mul(slot_width_ticks)?)
             }
         }
     }
@@ -173,21 +173,21 @@ impl ScheduleCadence {
             }
             Self::CalendarSlot {
                 slot_width_ticks,
-                cycle_length_slots,
+                cycle_slots,
                 ref active_slots,
-                epoch_offset_ticks,
+                epoch_anchor_ticks,
             } => {
                 let (Some(first_global), Some(last_global)) = (
-                    first.saturating_sub(epoch_offset_ticks).checked_div(slot_width_ticks),
-                    last.saturating_sub(epoch_offset_ticks).checked_div(slot_width_ticks),
+                    first.saturating_sub(epoch_anchor_ticks).checked_div(slot_width_ticks),
+                    last.saturating_sub(epoch_anchor_ticks).checked_div(slot_width_ticks),
                 ) else {
                     return 0;
                 };
                 let (Some(first_cycle), Some(first_phase), Some(last_cycle), Some(last_phase)) = (
-                    first_global.checked_div(cycle_length_slots),
-                    first_global.checked_rem(cycle_length_slots),
-                    last_global.checked_div(cycle_length_slots),
-                    last_global.checked_rem(cycle_length_slots),
+                    first_global.checked_div(cycle_slots),
+                    first_global.checked_rem(cycle_slots),
+                    last_global.checked_div(cycle_slots),
+                    last_global.checked_rem(cycle_slots),
                 ) else {
                     return 0;
                 };

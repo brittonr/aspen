@@ -7,10 +7,7 @@ use crate::prelude::*;
 mod intake;
 mod receipt;
 
-pub use receipt::Comparison;
-pub use receipt::artifact_summary;
-pub use receipt::compare;
-pub use receipt::comparison_value;
+pub use receipt::*;
 
 use crate::denial::*;
 

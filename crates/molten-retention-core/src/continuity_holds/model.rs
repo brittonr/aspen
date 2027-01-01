@@ -5,10 +5,6 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-pub const MANTLE_GC_ROOT_MANIFEST_SCHEMA: &str = "molten.retention.mantle-cas-gc-root-manifest.v1";
-pub const MANTLE_GC_ROOT_REGISTRATION_SCHEMA: &str = "molten.retention.mantle-cas-gc-root-registration.v1";
-pub const MANTLE_GC_ROOT_RELEASE_SCHEMA: &str = "molten.retention.mantle-cas-gc-root-release.v1";
-
 /// Maximum concurrent named Continuity snapshot holds admitted in one ledger.
 pub const MAX_CONTINUITY_HOLDS: usize = 256;
 /// Maximum explicit TTL horizon (in logical ticks) per Continuity retention hold so pins cannot

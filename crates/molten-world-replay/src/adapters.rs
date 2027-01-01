@@ -170,10 +170,10 @@ fn member_payload(
             "world replay capsule member bytes must not be empty",
         ));
     }
-    let byte_length = u64::try_from(bytes.len()).map_err(|_| {
+    let length_bytes = u64::try_from(bytes.len()).map_err(|_| {
         molten_node_host::error::Failure::invalid_harness("world replay capsule member length exceeds u64")
     })?;
-    if byte_length > MAX_WORLD_REPLAY_MEMBER_BYTES {
+    if length_bytes > MAX_WORLD_REPLAY_MEMBER_BYTES {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world replay capsule member exceeds the byte bound",
         ));
@@ -190,7 +190,7 @@ fn member_payload(
             object_ref: object_ref.clone(),
             roles,
             codec,
-            length_bytes: byte_length,
+            length_bytes,
             protection,
         },
         super::PlaybackMemberPayload { object_ref, bytes },

@@ -20,13 +20,17 @@ type Result<T, E = KernelError> = crate::denial::Result<T, E>;
 const PROTOCOL_FACADE_GENERATION_RECEIPT_SCHEMA: &str = "molten.protocol.facade-generation-receipt.v1";
 const PROTOCOL_FACADE_GENERATION_RECEIPT_FIELDS: u64 = 13;
 
-pub const FACADE_NON_CLAIM_AUTHORITY: &str = "no-authority-grant";
-pub const FACADE_NON_CLAIM_POLICY: &str = "no-policy-admission";
-pub const FACADE_NON_CLAIM_RESOURCE: &str = "no-resource-grant";
-pub const FACADE_NON_CLAIM_PROVENANCE: &str = "no-provenance-approval";
-pub const FACADE_NON_CLAIM_TRANSPORT: &str = "no-transport-trust";
-pub const FACADE_NON_CLAIM_CHORUS: &str = "no-chorus-compatibility";
-pub const FACADE_NON_CLAIM_JSON: &str = "no-serde-json-protocol-identity";
+mod disclaimers {
+    pub const FACADE_NON_CLAIM_AUTHORITY: &str = "no-authority-grant";
+    pub const FACADE_NON_CLAIM_POLICY: &str = "no-policy-admission";
+    pub const FACADE_NON_CLAIM_RESOURCE: &str = "no-resource-grant";
+    pub const FACADE_NON_CLAIM_PROVENANCE: &str = "no-provenance-approval";
+    pub const FACADE_NON_CLAIM_TRANSPORT: &str = "no-transport-trust";
+    pub const FACADE_NON_CLAIM_CHORUS: &str = "no-chorus-compatibility";
+    pub const FACADE_NON_CLAIM_JSON: &str = "no-serde-json-protocol-identity";
+}
+
+pub use self::disclaimers::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FacadeGenerationInput {

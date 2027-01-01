@@ -86,125 +86,131 @@ impl ReproBundleRole {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GeneratedClusterCase {
-    pub case_id: String,
-    pub invariant_name: String,
-    pub simulation: crate::distributed_core::SimulationInput,
-}
+pub use self::suite::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GeneratedClusterRepro {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub case_ref: String,
-    pub run_ref: String,
-    pub replay_run_ref: String,
-    pub repro_ref: String,
-    pub value: IoValue,
-}
+mod suite {
+    use super::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FailureReproBundleInput {
-    pub scenario_fixture_ref: String,
-    pub topology_ref: String,
-    pub scheduler_ref: String,
-    pub seed_ref: String,
-    pub fault_plan_ref: String,
-    pub command_refs: Vec<String>,
-    pub node_summary_refs: Vec<String>,
-    pub receipt_refs: Vec<String>,
-    pub diagnostic_refs: Vec<String>,
-    pub log_refs: Vec<String>,
-    pub redaction_policy_ref: String,
-    pub replay_status: String,
-    pub diagnostic_only: bool,
-    pub sealed: bool,
-    pub private_attachment_refs: Vec<String>,
-    pub reveal_receipt_refs: Vec<String>,
-    pub claimed_payload_ref: Option<String>,
-    pub caveats: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct GeneratedClusterCase {
+        pub case_id: String,
+        pub invariant_name: String,
+        pub simulation: crate::distributed_core::SimulationInput,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FailureReproBundle {
-    pub payload_ref: String,
-    pub bundle_ref: String,
-    pub value: IoValue,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct GeneratedClusterRepro {
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub case_ref: String,
+        pub run_ref: String,
+        pub replay_run_ref: String,
+        pub repro_ref: String,
+        pub value: IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FailureReproVerification {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub payload_ref: String,
-    pub verification_ref: String,
-    pub value: IoValue,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct FailureReproBundleInput {
+        pub scenario_fixture_ref: String,
+        pub topology_ref: String,
+        pub scheduler_ref: String,
+        pub seed_ref: String,
+        pub fault_plan_ref: String,
+        pub command_refs: Vec<String>,
+        pub node_summary_refs: Vec<String>,
+        pub receipt_refs: Vec<String>,
+        pub diagnostic_refs: Vec<String>,
+        pub log_refs: Vec<String>,
+        pub redaction_policy_ref: String,
+        pub replay_status: String,
+        pub diagnostic_only: bool,
+        pub sealed: bool,
+        pub private_attachment_refs: Vec<String>,
+        pub reveal_receipt_refs: Vec<String>,
+        pub claimed_payload_ref: Option<String>,
+        pub caveats: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FailureReproPassGate {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub gate_ref: String,
-    pub value: IoValue,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct FailureReproBundle {
+        pub payload_ref: String,
+        pub bundle_ref: String,
+        pub value: IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LiveTransportVmEvidenceInput {
-    pub expected_sender_node: String,
-    pub actual_sender_node: String,
-    pub expected_receiver_node: String,
-    pub actual_receiver_node: String,
-    pub expected_peer: String,
-    pub actual_peer: String,
-    pub topic: String,
-    pub operation_id: String,
-    pub ticket_ref: String,
-    pub peer_admission_ref: String,
-    pub authority_ref: String,
-    pub send_ref: String,
-    pub receive_ref: String,
-    pub ingress_ref: String,
-    pub queue_ref: String,
-    pub dispatch_ref: String,
-    pub reconcile_ref: String,
-    pub ack_ref: String,
-    pub protocol_gate_ref: String,
-    pub log_refs: Vec<String>,
-    pub caveats: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct FailureReproVerification {
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub payload_ref: String,
+        pub verification_ref: String,
+        pub value: IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LiveTransportVmGate {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub gate_ref: String,
-    pub value: IoValue,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct FailureReproPassGate {
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub gate_ref: String,
+        pub value: IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VmFaultSupportCase {
-    pub fault_kind: String,
-    pub required_capability: String,
-    pub target: String,
-    pub command_profile: String,
-    pub expected_outcome: String,
-    pub host_support: String,
-    pub preflight_refs: Vec<String>,
-    pub injection_refs: Vec<String>,
-    pub child_refs: Vec<String>,
-    pub post_fault_refs: Vec<String>,
-    pub diagnostic_refs: Vec<String>,
-    pub caveats: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LiveTransportVmEvidenceInput {
+        pub expected_sender_node: String,
+        pub actual_sender_node: String,
+        pub expected_receiver_node: String,
+        pub actual_receiver_node: String,
+        pub expected_peer: String,
+        pub actual_peer: String,
+        pub topic: String,
+        pub operation_id: String,
+        pub ticket_ref: String,
+        pub peer_admission_ref: String,
+        pub authority_ref: String,
+        pub send_ref: String,
+        pub receive_ref: String,
+        pub ingress_ref: String,
+        pub queue_ref: String,
+        pub dispatch_ref: String,
+        pub reconcile_ref: String,
+        pub ack_ref: String,
+        pub protocol_gate_ref: String,
+        pub log_refs: Vec<String>,
+        pub caveats: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VmFaultSupportMatrix {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub matrix_ref: String,
-    pub value: IoValue,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LiveTransportVmGate {
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub gate_ref: String,
+        pub value: IoValue,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct VmFaultSupportCase {
+        pub fault_kind: String,
+        pub required_capability: String,
+        pub target: String,
+        pub command_profile: String,
+        pub expected_outcome: String,
+        pub host_support: String,
+        pub preflight_refs: Vec<String>,
+        pub injection_refs: Vec<String>,
+        pub child_refs: Vec<String>,
+        pub post_fault_refs: Vec<String>,
+        pub diagnostic_refs: Vec<String>,
+        pub caveats: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct VmFaultSupportMatrix {
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub matrix_ref: String,
+        pub value: IoValue,
+    }
 }
 
 pub fn default_topology_profiles() -> Vec<TopologyProfile> {

@@ -204,7 +204,7 @@ impl PortableActorSnapshotV1 {
         if self.linear_memory_pages == 0 || self.linear_memory_pages > capped_pages {
             return Err(super::WasmtimeHostError::MemoryPagesExceeded {
                 observed: self.linear_memory_pages,
-                limit: capped_pages,
+                max_pages: capped_pages,
             });
         }
         let expected_len = usize::try_from(self.linear_memory_pages)

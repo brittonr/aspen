@@ -67,8 +67,9 @@ impl super::Engine {
         let (next, name, args) = match self.phase {
             Phase::Allocate => {
                 self.input_ptr = value.ok_or(crate::continuation::Failure::Memory)?.read_32();
-                let input_offset = usize::try_from(self.input_ptr).map_err(|_| crate::continuation::Failure::Memory)?;
-                memory.store(input_offset, &self.input).map_err(|_| crate::continuation::Failure::Memory)?;
+                let input_offset_bytes =
+                    usize::try_from(self.input_ptr).map_err(|_| crate::continuation::Failure::Memory)?;
+                memory.store(input_offset_bytes, &self.input).map_err(|_| crate::continuation::Failure::Memory)?;
                 (Phase::Run, "molten_run", vec![
                     ::spacewasm::Value::I32(self.input_ptr as i32),
                     ::spacewasm::Value::I32(wasm_i32_len(self.input.len())?),
@@ -76,43 +77,27 @@ impl super::Engine {
             }
             Phase::Run => {
                 let packed = value.ok_or(crate::continuation::Failure::Memory)?.read_64();
-                self.output_ptr = u32::try_from(packed >> 32).map_err(|_| crate::continuation::Failure::Memory)?;
-                let length_u32 =
-                    u32::try_from(packed & 0xffff_ffff).map_err(|_| crate::continuation::Failure::Memory)?;
-                if u64::from(length_u32) > self.plan.profile.limits.output_bytes {
-                    return Err(crate::continuation::Failure::Memory);
-                }
-                let length = usize::try_from(length_u32).map_err(|_| crate::continuation::Failure::Memory)?;
-                let output_offset =
-                    usize::try_from(self.output_ptr).map_err(|_| crate::continuation::Failure::Memory)?;
-                let bytes = memory.load(output_offset, length).map_err(|_| crate::continuation::Failure::Memory)?;
-                let mut captured = Vec::new();
-                captured
-                    .try_reserve_exact(length)
-                    .map_err(|_| crate::continuation::Failure::Allocation("output-capture".into()))?;
-                captured.extend_from_slice(bytes);
-                if molten_preserves_shell::parse_canonical_bytes(&captured).is_err() {
-                    self.output = crate::receipt::Output::Rejected {
-                        bytes: captured,
-                        issue: "canonical-validation-failed".into(),
-                    };
-                    return Err(crate::continuation::Failure::InvalidOutput);
-                }
-                self.output = crate::receipt::Output::Canonical(captured);
+                capture_run_output(
+                    &memory,
+                    packed,
+                    self.plan.profile.limits.output_bytes,
+                    &mut self.output_ptr,
+                    &mut self.output,
+                )?;
                 (Phase::FreeInput, "molten_dealloc", vec![
                     ::spacewasm::Value::I32(self.input_ptr as i32),
                     ::spacewasm::Value::I32(wasm_i32_len(self.input.len())?),
                 ])
             }
             Phase::FreeInput if self.output_ptr != self.input_ptr => {
-                let length = self
+                let output_len_bytes = self
                     .output
                     .bytes()
                     .ok_or_else(|| crate::continuation::Failure::Proof("missing-deallocator-output".into()))?
                     .len();
                 (Phase::FreeOutput, "molten_dealloc", vec![
                     ::spacewasm::Value::I32(self.output_ptr as i32),
-                    ::spacewasm::Value::I32(wasm_i32_len(length)?),
+                    ::spacewasm::Value::I32(wasm_i32_len(output_len_bytes)?),
                 ])
             }
             Phase::FreeInput | Phase::FreeOutput => {
@@ -163,6 +148,39 @@ impl super::Engine {
             Ok(())
         }
     }
+}
+
+fn capture_run_output(
+    memory: &::spacewasm::Memory,
+    packed: u64,
+    max_output_bytes: u64,
+    output_ptr: &mut u32,
+    output: &mut crate::receipt::Output,
+) -> Result<(), crate::continuation::Failure> {
+    *output_ptr = u32::try_from(packed >> 32).map_err(|_| crate::continuation::Failure::Memory)?;
+    let output_len_u32 = u32::try_from(packed & 0xffff_ffff).map_err(|_| crate::continuation::Failure::Memory)?;
+    if u64::from(output_len_u32) > max_output_bytes {
+        return Err(crate::continuation::Failure::Memory);
+    }
+    let output_len_bytes = usize::try_from(output_len_u32).map_err(|_| crate::continuation::Failure::Memory)?;
+    let output_offset_bytes = usize::try_from(*output_ptr).map_err(|_| crate::continuation::Failure::Memory)?;
+    let bytes = memory
+        .load(output_offset_bytes, output_len_bytes)
+        .map_err(|_| crate::continuation::Failure::Memory)?;
+    let mut captured = Vec::new();
+    captured
+        .try_reserve_exact(output_len_bytes)
+        .map_err(|_| crate::continuation::Failure::Allocation("output-capture".into()))?;
+    captured.extend_from_slice(bytes);
+    if molten_preserves_shell::parse_canonical_bytes(&captured).is_err() {
+        *output = crate::receipt::Output::Rejected {
+            bytes: captured,
+            issue: "canonical-validation-failed".into(),
+        };
+        return Err(crate::continuation::Failure::InvalidOutput);
+    }
+    *output = crate::receipt::Output::Canonical(captured);
+    Ok(())
 }
 
 fn wasm_i32_len(len: usize) -> Result<i32, crate::continuation::Failure> {

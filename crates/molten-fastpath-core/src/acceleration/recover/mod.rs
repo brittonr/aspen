@@ -51,11 +51,11 @@ pub struct RecoveryMarker {
     pub kind: MarkerKind,
     pub base_view: u64,
     /// Command positions the marker seals: the durable base log plus the recovered commands.
-    pub sealed_length: usize,
+    pub sealed_commands: usize,
 }
 
 impl RecoveryMarker {
-    fn sealing(base_view: u64, base_length: usize, recovered: usize) -> Self {
+    fn sealing(base_view: u64, base_commands: usize, recovered: usize) -> Self {
         Self {
             kind: if recovered == 0 {
                 MarkerKind::NoOp
@@ -63,7 +63,7 @@ impl RecoveryMarker {
                 MarkerKind::Recovery
             },
             base_view,
-            sealed_length: base_length.saturating_add(recovered),
+            sealed_commands: base_commands.saturating_add(recovered),
         }
     }
 
@@ -73,7 +73,7 @@ impl RecoveryMarker {
             MarkerKind::Recovery => "recovery-marker",
             MarkerKind::NoOp => "noop-marker",
         };
-        alloc::format!("{kind}:view-{}:sealed-{}", self.base_view, self.sealed_length)
+        alloc::format!("{kind}:view-{}:sealed-{}", self.base_view, self.sealed_commands)
     }
 }
 

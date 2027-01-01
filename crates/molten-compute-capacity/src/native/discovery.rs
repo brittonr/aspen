@@ -20,17 +20,7 @@ mod tests;
 pub use self::catalog::*;
 pub use self::model::*;
 pub use self::parser::probe_from_snapshot;
-pub use self::raw::AccelDeviceSnapshot;
-pub use self::raw::CpuSysfsEntry;
-pub use self::raw::DrmCardSnapshot;
-pub use self::raw::HostSysfsSnapshot;
-pub use self::raw::InfinibandDeviceSnapshot;
-pub use self::raw::NetLinkSnapshot;
-pub use self::raw::NvidiaGpuSnapshot;
-pub use self::raw::TenstorrentChipSnapshot;
-pub use self::raw::VideoDeviceSnapshot;
-pub use self::raw::collect_live_host_snapshot;
-pub use self::raw::collect_live_host_snapshot_with_work_root;
+pub use self::raw::*;
 
 /// Authority and lease-horizon configuration for live or snapshot-based probes.
 #[derive(Debug, Clone, PartialEq, Eq)]

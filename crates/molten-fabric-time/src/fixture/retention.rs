@@ -17,12 +17,12 @@ pub(super) fn scheduler_retention_scenario<P: SchedulerWakePort>(
         .ok_or_else(|| core_error("retention repetition bound", SchedulerError::Overflow))?;
     const EVENTS_PER_OCCURRENCE: u64 = 3;
     const FINAL_EVENTS: u64 = 2;
-    let event_capacity = repetitions
+    let expected_events = repetitions
         .checked_mul(EVENTS_PER_OCCURRENCE)
         .and_then(|count| count.checked_add(FINAL_EVENTS))
         .and_then(|count| usize::try_from(count).ok())
         .ok_or_else(|| core_error("retention event bound", SchedulerError::Overflow))?;
-    let mut events = Vec::with_capacity(event_capacity);
+    let mut events = Vec::with_capacity(expected_events);
     let stale = runnable_key("retained-logical-name", owner.next_occurrence_sequence()?);
     for repetition in 0..repetitions {
         let key = runnable_key("retained-logical-name", owner.next_occurrence_sequence()?);

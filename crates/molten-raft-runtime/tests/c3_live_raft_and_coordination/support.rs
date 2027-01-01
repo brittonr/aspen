@@ -1,14 +1,18 @@
 //! Shared receipt, UDP port helper, and Multi-Raft cluster builders for C3 live tests.
 
-pub type TestResult<T> = core::result::Result<T, String>;
+mod constants {
+    pub type TestResult<T> = core::result::Result<T, String>;
 
-pub const RECEIPT_SCHEMA: &str = "molten-c3-live-raft-coord-receipt-v1";
+    pub const RECEIPT_SCHEMA: &str = "molten-c3-live-raft-coord-receipt-v1";
 
-pub const NODE_A: &str = "node-a";
-pub const NODE_B: &str = "node-b";
-pub const NODE_C: &str = "node-c";
-pub const NODE_D: &str = "node-d";
-pub const NODE_E: &str = "node-e";
+    pub const NODE_A: &str = "node-a";
+    pub const NODE_B: &str = "node-b";
+    pub const NODE_C: &str = "node-c";
+    pub const NODE_D: &str = "node-d";
+    pub const NODE_E: &str = "node-e";
+}
+
+pub use self::constants::*;
 
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct C3LiveReceipt {

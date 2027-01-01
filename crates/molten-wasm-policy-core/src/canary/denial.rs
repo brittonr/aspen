@@ -21,7 +21,7 @@ pub enum ShadowAdmissionError {
     },
     MemoryPagesExceeded {
         requested: u32,
-        limit: u32,
+        max_pages: u32,
     },
     ZeroFuelBudget,
     CapabilityCountExceeded {
@@ -49,8 +49,8 @@ impl core::fmt::Display for ShadowAdmissionError {
             Self::ProfileMismatch { expected, declared } => {
                 write!(f, "shadow Wasm profile mismatch: expected '{expected}', declared '{declared}'")
             }
-            Self::MemoryPagesExceeded { requested, limit } => {
-                write!(f, "shadow Wasm linear memory pages {requested} exceeds limit {limit}")
+            Self::MemoryPagesExceeded { requested, max_pages } => {
+                write!(f, "shadow Wasm linear memory pages {requested} exceeds limit {max_pages}")
             }
             Self::ZeroFuelBudget => write!(f, "shadow Wasm upgrade requires a non-zero deterministic fuel budget"),
             Self::CapabilityCountExceeded { field, count, max } => {

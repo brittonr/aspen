@@ -16,45 +16,56 @@ pub const MAX_PROTOCOL_STEPS: usize = 256;
 const _: () = assert!(MAX_PROTOCOL_ITEMS > 0);
 const _: () = assert!(MAX_PROTOCOL_STEPS > 0);
 
-/// A protocol name: non-empty ASCII alphanumerics plus `:`, `-`, `_`, and `.`.
-pub fn validate_name(value: &str, label: &str) -> Result<()> {
-    let has_valid_chars = value
-        .chars()
-        .all(|ch| ch.is_ascii_alphanumeric() || ch == ':' || ch == '-' || ch == '_' || ch == '.');
-    if !value.is_empty() && has_valid_chars {
-        return Ok(());
+mod scalars {
+    #[cfg(not(test))]
+    #[allow(unused_imports)]
+    use crate::prelude::*;
+
+    type KernelError = crate::denial::KernelError;
+    type Result<T, E = KernelError> = crate::denial::Result<T, E>;
+
+    /// A protocol name: non-empty ASCII alphanumerics plus `:`, `-`, `_`, and `.`.
+    pub fn validate_name(value: &str, label: &str) -> Result<()> {
+        let has_valid_chars = value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == ':' || ch == '-' || ch == '_' || ch == '.');
+        if !value.is_empty() && has_valid_chars {
+            return Ok(());
+        }
+        Err(KernelError::artifact(format!("invalid {label}: {value}")))
     }
-    Err(KernelError::artifact(format!("invalid {label}: {value}")))
-}
 
-fn require_prefixed_id(value: &str, prefix: &str, label: &str) -> Result<()> {
-    if value.starts_with(prefix) {
-        return Ok(());
+    fn require_prefixed_id(value: &str, prefix: &str, label: &str) -> Result<()> {
+        if value.starts_with(prefix) {
+            return Ok(());
+        }
+        Err(KernelError::artifact(format!("expected {prefix} {label}, got {value}")))
     }
-    Err(KernelError::artifact(format!("expected {prefix} {label}, got {value}")))
-}
 
-pub fn validate_exchange_id(value: &str) -> Result<()> {
-    require_prefixed_id(value, "proto:", "protocol id")
-}
-
-pub fn validate_conversation_id(value: &str) -> Result<()> {
-    require_prefixed_id(value, "session:", "protocol session id")
-}
-
-pub fn validate_direction(value: &str) -> Result<()> {
-    if value == "send" || value == "recv" {
-        return Ok(());
+    pub fn validate_exchange_id(value: &str) -> Result<()> {
+        require_prefixed_id(value, "proto:", "protocol id")
     }
-    Err(KernelError::artifact(format!("unsupported protocol local action direction {value}")))
+
+    pub fn validate_conversation_id(value: &str) -> Result<()> {
+        require_prefixed_id(value, "session:", "protocol session id")
+    }
+
+    pub fn validate_direction(value: &str) -> Result<()> {
+        if value == "send" || value == "recv" {
+            return Ok(());
+        }
+        Err(KernelError::artifact(format!("unsupported protocol local action direction {value}")))
+    }
+
+    pub fn validate_gate_decision(value: &str, label: &str) -> Result<()> {
+        if matches!(value, "pass" | "deny") {
+            return Ok(());
+        }
+        Err(KernelError::artifact(format!("unsupported {label} {value}")))
+    }
 }
 
-pub fn validate_gate_decision(value: &str, label: &str) -> Result<()> {
-    if matches!(value, "pass" | "deny") {
-        return Ok(());
-    }
-    Err(KernelError::artifact(format!("unsupported {label} {value}")))
-}
+pub use self::scalars::*;
 
 /// Bounded, individually valid, pairwise distinct names.
 pub fn validate_unique_names(values: &[String], label: &str) -> Result<()> {

@@ -14,9 +14,9 @@ struct Encoder {
 }
 
 impl Encoder {
-    fn with_capacity(capacity: usize) -> Self {
+    fn with_capacity(capacity_bytes: usize) -> Self {
         Self {
-            buf: Vec::with_capacity(capacity),
+            buf: Vec::with_capacity(capacity_bytes),
         }
     }
 

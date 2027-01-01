@@ -102,7 +102,7 @@ fn attempt_bound_routes_original_once_exhausted() {
 // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
 #[test]
 fn base_latency_below_the_topology_threshold_routes_original() {
-    let demanding = super::with_policy(|policy| policy.latency.min_base_latency_ticks = super::BASE_LATENCY + 1);
+    let demanding = super::with_policy(|policy| policy.latency.min_base_rtt_ticks = super::BASE_LATENCY + 1);
     let decision = super::decide(&demanding, &super::healthy_window());
     assert_eq!(decision, super::original(Reason::BaseLatencyBelowThreshold));
 }

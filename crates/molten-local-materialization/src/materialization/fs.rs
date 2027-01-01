@@ -177,9 +177,12 @@ pub(super) fn read_regular_file_bounded(
 }
 
 pub(super) fn read_bounded(reader: &mut impl Read, max_bytes: u64) -> molten_node_host::error::Result<Vec<u8>> {
-    let read_limit = max_bytes.checked_add(1).ok_or_else(|| invalid("materialization read bound overflow"))?;
+    let read_limit_bytes = max_bytes.checked_add(1).ok_or_else(|| invalid("materialization read bound overflow"))?;
     let mut bytes = Vec::new();
-    reader.take(read_limit).read_to_end(&mut bytes).map_err(molten_node_host::error::Failure::from)?;
+    reader
+        .take(read_limit_bytes)
+        .read_to_end(&mut bytes)
+        .map_err(molten_node_host::error::Failure::from)?;
     if u64::try_from(bytes.len()).map_err(|_| invalid("materialization read size does not fit u64"))? > max_bytes {
         return Err(invalid("materialization read exceeded configured byte bound"));
     }

@@ -121,10 +121,7 @@ pub(super) fn decode_bounded(
 ) -> Result<molten_preserves_core::model::PackedValue, super::EffectCodecError> {
     let observed = super::usize_to_u64(bytes.len());
     if observed > max_bytes {
-        return Err(super::EffectCodecError::PayloadTooLarge {
-            observed,
-            limit: max_bytes,
-        });
+        return Err(super::EffectCodecError::PayloadTooLarge { observed, max_bytes });
     }
     let limits = molten_preserves_core::reader::DecodeLimits {
         max_bytes,

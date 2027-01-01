@@ -123,9 +123,10 @@ impl RedbDurableStateAdapter {
         Ok(read_log(&self.state, sequence))
     }
 
-    pub fn scan_log(&self, start_sequence: u64, limit: u64) -> molten_node_host::error::Result<LogScanPage> {
+    pub fn scan_log(&self, start_sequence: u64, max_records: u64) -> molten_node_host::error::Result<LogScanPage> {
         self.admit(AdapterOperation::Read)?;
-        scan_log(&self.state, start_sequence, limit).map_err(|issue| adapter_validation_error("log scan", &[issue]))
+        scan_log(&self.state, start_sequence, max_records)
+            .map_err(|issue| adapter_validation_error("log scan", &[issue]))
     }
 
     // r[impl molten.fabric_durability.ordered_store]

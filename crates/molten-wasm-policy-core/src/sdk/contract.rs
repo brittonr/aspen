@@ -104,11 +104,11 @@ impl<'a> GuestContext<'a> {
     pub fn timer_schedule(
         &mut self,
         timer_id: impl Into<alloc::string::String>,
-        delay_ticks: u64,
+        wait_ticks: u64,
     ) -> Result<(), super::EffectDispatchError> {
         expect_ack(self.invoke(super::EffectRequest::TimerSchedule {
             timer_id: timer_id.into(),
-            delay_ticks,
+            wait_ticks,
         })?)
     }
 

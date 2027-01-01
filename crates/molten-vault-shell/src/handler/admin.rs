@@ -70,11 +70,11 @@ impl super::SecretAuthorityService {
     /// Handle `GET /v1/secrets/audit[?limit=<N>]`.
     #[must_use]
     pub fn handle_audit(&self, query: Option<&str>) -> crate::AuthorityResponse {
-        let limit = match super::payload::parse_audit_limit(query) {
-            Ok(limit) => limit,
+        let max_events = match super::payload::parse_audit_limit(query) {
+            Ok(max_events) => max_events,
             Err(resp) => return resp,
         };
-        match self.store.audit_log(limit) {
+        match self.store.audit_log(max_events) {
             Ok(events) => {
                 let total = events.len();
                 crate::AuthorityResponse::ok(serde_json::json!({

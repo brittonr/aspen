@@ -154,9 +154,9 @@ pub fn encode_receipt(receipt: &LineageGovReceipt) -> molten_node_host::error::R
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     let mut hasher = blake3::Hasher::new_derive_key(RECEIPT_IDENTITY_DOMAIN);
-    let length = u64::try_from(bytes.len())
+    let length_bytes = u64::try_from(bytes.len())
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("branch-authority receipt exceeds u64"))?;
-    hasher.update(&length.to_le_bytes());
+    hasher.update(&length_bytes.to_le_bytes());
     hasher.update(&bytes);
     Ok((format!("blake3:{}", hasher.finalize().to_hex()), bytes))
 }

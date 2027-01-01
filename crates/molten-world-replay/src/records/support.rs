@@ -96,18 +96,18 @@ fn domain_identity_with_context(
 ) -> molten_node_host::error::Result<String> {
     let mut hasher = blake3::Hasher::new_derive_key(context);
     update(&mut hasher, kind)?;
-    let length = u64::try_from(bytes.len())
+    let length_bytes = u64::try_from(bytes.len())
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("world replay canonical length exceeds u64"))?;
-    hasher.update(&length.to_be_bytes());
+    hasher.update(&length_bytes.to_be_bytes());
     hasher.update(bytes);
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
 fn update(hasher: &mut blake3::Hasher, value: &str) -> molten_node_host::error::Result<()> {
-    let length = u64::try_from(value.len()).map_err(|_| {
+    let length_bytes = u64::try_from(value.len()).map_err(|_| {
         molten_node_host::error::Failure::invalid_harness("world replay identity field length exceeds u64")
     })?;
-    hasher.update(&length.to_be_bytes());
+    hasher.update(&length_bytes.to_be_bytes());
     hasher.update(value.as_bytes());
     Ok(())
 }

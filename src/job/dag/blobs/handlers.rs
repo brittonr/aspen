@@ -176,10 +176,10 @@ fn fetch_verified(
     receipts: &mut ContentReceipts,
 ) -> super::super::Result<Vec<u8>> {
     let manifest = crate::blocks::read_manifest(chunk_root, &content.content_ref)?;
-    if manifest.total_len != content.size {
+    if manifest.total_len != content.size_bytes {
         return Err(super::super::Failure::invalid_harness(format!(
             "job content {} size hint {} does not match manifest length {}",
-            content.content_ref, content.size, manifest.total_len
+            content.content_ref, content.size_bytes, manifest.total_len
         )));
     }
     let verify = crate::blocks::verify_manifest(chunk_root, &content.content_ref)?;

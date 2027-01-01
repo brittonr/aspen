@@ -6,7 +6,7 @@ const AUDIT_RECEIPT_RECORD_LABEL: &str = "component-effect-audit-receipt-v1";
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum EffectCodecError {
-    PayloadTooLarge { observed: u64, limit: u64 },
+    PayloadTooLarge { observed: u64, max_bytes: u64 },
     DecodeFailed(alloc::string::String),
     InvalidEnvelope(alloc::string::String),
 }
@@ -14,8 +14,8 @@ pub enum EffectCodecError {
 impl core::fmt::Display for EffectCodecError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::PayloadTooLarge { observed, limit } => {
-                write!(f, "effect envelope size {observed} exceeds limit {limit}")
+            Self::PayloadTooLarge { observed, max_bytes } => {
+                write!(f, "effect envelope size {observed} exceeds limit {max_bytes}")
             }
             Self::DecodeFailed(msg) => write!(f, "canonical effect decode failed: {msg}"),
             Self::InvalidEnvelope(msg) => write!(f, "invalid effect envelope: {msg}"),
@@ -129,11 +129,11 @@ pub enum EffectDispatchError {
     },
     PayloadLimitExceeded {
         observed: u64,
-        limit: u64,
+        max_bytes: u64,
     },
     EffectCountExceeded {
         observed: u32,
-        limit: u32,
+        max_effects: u32,
     },
     FuelExhausted {
         requested: u64,
@@ -160,11 +160,11 @@ impl core::fmt::Display for EffectDispatchError {
             Self::CapabilityDenied { actor_id, capability } => {
                 write!(f, "actor '{actor_id}' lacks required capability '{capability}'")
             }
-            Self::PayloadLimitExceeded { observed, limit } => {
-                write!(f, "effect payload {observed} bytes exceeds ceiling {limit}")
+            Self::PayloadLimitExceeded { observed, max_bytes } => {
+                write!(f, "effect payload {observed} bytes exceeds ceiling {max_bytes}")
             }
-            Self::EffectCountExceeded { observed, limit } => {
-                write!(f, "effect count {observed} exceeds turn limit {limit}")
+            Self::EffectCountExceeded { observed, max_effects } => {
+                write!(f, "effect count {observed} exceeds turn limit {max_effects}")
             }
             Self::FuelExhausted { requested, remaining } => {
                 write!(f, "effect fuel exhausted: requested {requested}, remaining {remaining}")

@@ -197,8 +197,8 @@ pub fn admit_plan(fault: &Mechanism, plan: &crate::generator::OperationPlan) -> 
 /// Every bound lies in `1..=MAX_FAULT_BOUND_MS`, except the heal deadline of a guest VM reboot or
 /// power loss and of a snapshot catch-up restart.
 fn admit_bounds(profile: &Profile) -> Result<(), Issue> {
-    let heal_limit = heal_limit(&profile.fault);
-    if !(1..=heal_limit).contains(&profile.heal_deadline_ms) {
+    let heal_limit_ms = heal_limit(&profile.fault);
+    if !(1..=heal_limit_ms).contains(&profile.heal_deadline_ms) {
         return Err(Issue::InvalidFaultBound);
     }
     for bound in [

@@ -14,12 +14,7 @@ mod tests;
 
 pub use evaluate::assess_shadow_cohort_playback;
 pub use evaluate::verify_shadow_cohort_report;
-pub use model::CohortSloThresholds;
-pub use model::RecordedNodeTrace;
-pub use model::ShadowCohortError;
-pub use model::ShadowCohortPlaybackReport;
-pub use model::ShadowNodePlaybackObservation;
-pub use model::ShadowRuntimeSpec;
+pub use model::*;
 
 /// Canonical schema version for whole-cluster pre-canary replay reports.
 pub const CLUSTER_PRE_CANARY_SCHEMA_V1: &str = "aspen.cluster-pre-canary-replay.v1";

@@ -138,118 +138,124 @@ pub struct TopologyMembershipGate {
     pub value: IoValue,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SemanticCommitEvidence {
-    pub operation_id: String,
-    pub commit_ref: String,
-}
+pub use self::harness::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NodeSummary {
-    pub node_id: String,
-    pub topology_ref: String,
-    pub scenario_fixture_ref: String,
-    pub receipt_refs: Vec<String>,
-    pub queue_ref: String,
-    pub ledger_ref: String,
-    pub dispatch_ref: String,
-    pub ack_ref: String,
-    pub protocol_ref: String,
-    pub semantic_commits: Vec<SemanticCommitEvidence>,
-    pub diagnostic_log_refs: Vec<String>,
-}
+mod harness {
+    use super::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReconciliationEqualityClass {
-    pub name: String,
-    pub refs: Vec<String>,
-    pub variance_ref: Option<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct SemanticCommitEvidence {
+        pub operation_id: String,
+        pub commit_ref: String,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReconciliationInput {
-    pub topology_ref: String,
-    pub scenario_fixture_ref: String,
-    pub required_receipt_refs: Vec<String>,
-    pub node_summaries: Vec<NodeSummary>,
-    pub equality_classes: Vec<ReconciliationEqualityClass>,
-    pub allowed_variance_refs: Vec<String>,
-    pub caveats: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct NodeSummary {
+        pub node_id: String,
+        pub topology_ref: String,
+        pub scenario_fixture_ref: String,
+        pub receipt_refs: Vec<String>,
+        pub queue_ref: String,
+        pub ledger_ref: String,
+        pub dispatch_ref: String,
+        pub ack_ref: String,
+        pub protocol_ref: String,
+        pub semantic_commits: Vec<SemanticCommitEvidence>,
+        pub diagnostic_log_refs: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReconciliationGate {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub receipt_ref: String,
-    pub value: IoValue,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReconciliationEqualityClass {
+        pub name: String,
+        pub refs: Vec<String>,
+        pub variance_ref: Option<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalProcessNodePlan {
-    pub node_id: String,
-    pub state_root_handle: String,
-    pub transport_handle: String,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReconciliationInput {
+        pub topology_ref: String,
+        pub scenario_fixture_ref: String,
+        pub required_receipt_refs: Vec<String>,
+        pub node_summaries: Vec<NodeSummary>,
+        pub equality_classes: Vec<ReconciliationEqualityClass>,
+        pub allowed_variance_refs: Vec<String>,
+        pub caveats: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalMultiprocessPlanInput {
-    pub fixture_ref: String,
-    pub nodes: Vec<LocalProcessNodePlan>,
-    pub command_plan_ref: String,
-    pub expected_receipt_refs: Vec<String>,
-    pub cleanup_policy: String,
-    pub caveats: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReconciliationGate {
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub receipt_ref: String,
+        pub value: IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalMultiprocessPlan {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub plan_ref: String,
-    pub value: IoValue,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LocalProcessNodePlan {
+        pub node_id: String,
+        pub state_root_handle: String,
+        pub transport_handle: String,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalMultiprocessRunInput {
-    pub plan_ref: String,
-    pub startup_refs: Vec<String>,
-    pub workflow_refs: Vec<String>,
-    pub shutdown_refs: Vec<String>,
-    pub cleanup_refs: Vec<String>,
-    pub diagnostics: Vec<String>,
-    pub caveats: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LocalMultiprocessPlanInput {
+        pub fixture_ref: String,
+        pub nodes: Vec<LocalProcessNodePlan>,
+        pub command_plan_ref: String,
+        pub expected_receipt_refs: Vec<String>,
+        pub cleanup_policy: String,
+        pub caveats: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalMultiprocessRunReceipt {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub receipt_ref: String,
-    pub value: IoValue,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LocalMultiprocessPlan {
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub plan_ref: String,
+        pub value: IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalMultiprocessExecutableRunInput {
-    pub plan: LocalMultiprocessPlanInput,
-    pub startup_refs: Vec<String>,
-    pub workflow_refs: Vec<String>,
-    pub shutdown_refs: Vec<String>,
-    pub cleanup_refs: Vec<String>,
-    pub ticket_status: String,
-    pub child_timed_out: bool,
-    pub orphaned_processes: Vec<String>,
-    pub cleanup_succeeded: bool,
-    pub diagnostics: Vec<String>,
-    pub caveats: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LocalMultiprocessRunInput {
+        pub plan_ref: String,
+        pub startup_refs: Vec<String>,
+        pub workflow_refs: Vec<String>,
+        pub shutdown_refs: Vec<String>,
+        pub cleanup_refs: Vec<String>,
+        pub diagnostics: Vec<String>,
+        pub caveats: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalMultiprocessExecutableRunReceipt {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub plan_ref: String,
-    pub run_ref: String,
-    pub executable_ref: String,
-    pub value: IoValue,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LocalMultiprocessRunReceipt {
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub receipt_ref: String,
+        pub value: IoValue,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LocalMultiprocessExecutableRunInput {
+        pub plan: LocalMultiprocessPlanInput,
+        pub startup_refs: Vec<String>,
+        pub workflow_refs: Vec<String>,
+        pub shutdown_refs: Vec<String>,
+        pub cleanup_refs: Vec<String>,
+        pub ticket_status: String,
+        pub child_timed_out: bool,
+        pub orphaned_processes: Vec<String>,
+        pub cleanup_succeeded: bool,
+        pub diagnostics: Vec<String>,
+        pub caveats: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LocalMultiprocessExecutableRunReceipt {
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub plan_ref: String,
+        pub run_ref: String,
+        pub executable_ref: String,
+        pub value: IoValue,
+    }
 }

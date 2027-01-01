@@ -11,18 +11,23 @@ mod writes;
 #[cfg(test)]
 mod tests;
 
-pub use model::AtomicSnapshotWrite;
-pub use model::LoadedStoreMetadata;
-pub use model::LoadedStoreState;
-pub use model::LogStepBatch;
-pub use model::PersistedHardState;
-pub use model::PersistedRebuildCause;
-pub use namespaced::GroupNamespaceStore;
-pub use namespaced::GroupRedbStore;
-pub use namespaced::GroupStepBatch;
-pub use namespaced::LoadedGroupState;
+mod reexports {
+    pub use super::model::AtomicSnapshotWrite;
+    pub use super::model::LoadedStoreMetadata;
+    pub use super::model::LoadedStoreState;
+    pub use super::model::LogStepBatch;
+    pub use super::model::PersistedHardState;
+    pub use super::model::PersistedRebuildCause;
+    pub use super::namespaced::GroupNamespaceStore;
+    pub use super::namespaced::GroupRedbStore;
+    pub use super::namespaced::GroupStepBatch;
+    pub use super::namespaced::LoadedGroupState;
+    pub use super::writes::LogSuffixRetention;
+}
+
 use redb::ReadableDatabase;
-pub use writes::LogSuffixRetention;
+
+pub use self::reexports::*;
 
 /// Default Redb page cache size (4 MiB) instead of Redb's 1 GiB default.
 pub const DEFAULT_REDB_CACHE_BYTES: usize = 4 * 1024 * 1024;

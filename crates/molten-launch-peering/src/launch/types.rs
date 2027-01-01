@@ -82,74 +82,78 @@ pub(super) const INCIDENT_KINDS: &[&str] = &[
     "emergency-stop",
 ];
 
-pub struct DeploymentProfileInput<'a> {
-    pub decision: &'a str,
-    pub profile_name: &'a str,
-    pub schema_id: &'a str,
-    pub schema_version: u64,
-    pub source_language: &'a str,
-    pub profile_identity: &'a str,
-    pub profile_ref: &'a str,
-    pub state_layout_refs: &'a [String],
-    pub required_adapter_refs: &'a [String],
-    pub source_gate_refs: &'a [String],
-    pub resource_limit_refs: &'a [String],
-    pub redaction_setting_refs: &'a [String],
-    pub live_transport_refs: &'a [String],
-    pub startup_expectation_refs: &'a [String],
-    pub shutdown_expectation_refs: &'a [String],
-    pub diagnostics: &'a [String],
+mod ops {
+    pub struct DeploymentProfileInput<'a> {
+        pub decision: &'a str,
+        pub profile_name: &'a str,
+        pub schema_id: &'a str,
+        pub schema_version: u64,
+        pub source_language: &'a str,
+        pub profile_identity: &'a str,
+        pub profile_ref: &'a str,
+        pub state_layout_refs: &'a [String],
+        pub required_adapter_refs: &'a [String],
+        pub source_gate_refs: &'a [String],
+        pub resource_limit_refs: &'a [String],
+        pub redaction_setting_refs: &'a [String],
+        pub live_transport_refs: &'a [String],
+        pub startup_expectation_refs: &'a [String],
+        pub shutdown_expectation_refs: &'a [String],
+        pub diagnostics: &'a [String],
+    }
+
+    pub struct BackupRestoreDrillInput<'a> {
+        pub decision: &'a str,
+        pub drill_name: &'a str,
+        pub ledger_refs: &'a [String],
+        pub redb_refs: &'a [String],
+        pub chunk_refs: &'a [String],
+        pub identity_refs: &'a [String],
+        pub retention_pin_refs: &'a [String],
+        pub source_gate_refs: &'a [String],
+        pub restore_verification_refs: &'a [String],
+        pub tamper_denial_refs: &'a [String],
+        pub diagnostics: &'a [String],
+    }
+
+    pub struct UpgradeRollbackDrillInput<'a> {
+        pub decision: &'a str,
+        pub plan_name: &'a str,
+        pub migration_refs: &'a [String],
+        pub smoke_refs: &'a [String],
+        pub rollback_eligibility_refs: &'a [String],
+        pub irreversible_exclusion_refs: &'a [String],
+        pub post_rollback_refs: &'a [String],
+        pub diagnostics: &'a [String],
+    }
+
+    pub struct ObservabilitySloInput<'a> {
+        pub decision: &'a str,
+        pub snapshot_name: &'a str,
+        pub adapter_health_refs: &'a [String],
+        pub queue_depth: u64,
+        pub max_queue_depth: u64,
+        pub control_loop_refs: &'a [String],
+        pub resource_pressure_refs: &'a [String],
+        pub retention_drift_refs: &'a [String],
+        pub source_gate_freshness_refs: &'a [String],
+        pub live_transport_refs: &'a [String],
+        pub import_export_failure_refs: &'a [String],
+        pub diagnostics: &'a [String],
+    }
+
+    pub struct RunbookCheckInput<'a> {
+        pub decision: &'a str,
+        pub runbook_name: &'a str,
+        pub operation: &'a str,
+        pub canonical_artifact_refs: &'a [String],
+        pub denial_fixture_refs: &'a [String],
+        pub auxiliary_log_refs: &'a [String],
+        pub diagnostics: &'a [String],
+    }
 }
 
-pub struct BackupRestoreDrillInput<'a> {
-    pub decision: &'a str,
-    pub drill_name: &'a str,
-    pub ledger_refs: &'a [String],
-    pub redb_refs: &'a [String],
-    pub chunk_refs: &'a [String],
-    pub identity_refs: &'a [String],
-    pub retention_pin_refs: &'a [String],
-    pub source_gate_refs: &'a [String],
-    pub restore_verification_refs: &'a [String],
-    pub tamper_denial_refs: &'a [String],
-    pub diagnostics: &'a [String],
-}
-
-pub struct UpgradeRollbackDrillInput<'a> {
-    pub decision: &'a str,
-    pub plan_name: &'a str,
-    pub migration_refs: &'a [String],
-    pub smoke_refs: &'a [String],
-    pub rollback_eligibility_refs: &'a [String],
-    pub irreversible_exclusion_refs: &'a [String],
-    pub post_rollback_refs: &'a [String],
-    pub diagnostics: &'a [String],
-}
-
-pub struct ObservabilitySloInput<'a> {
-    pub decision: &'a str,
-    pub snapshot_name: &'a str,
-    pub adapter_health_refs: &'a [String],
-    pub queue_depth: u64,
-    pub max_queue_depth: u64,
-    pub control_loop_refs: &'a [String],
-    pub resource_pressure_refs: &'a [String],
-    pub retention_drift_refs: &'a [String],
-    pub source_gate_freshness_refs: &'a [String],
-    pub live_transport_refs: &'a [String],
-    pub import_export_failure_refs: &'a [String],
-    pub diagnostics: &'a [String],
-}
-
-pub struct RunbookCheckInput<'a> {
-    pub decision: &'a str,
-    pub runbook_name: &'a str,
-    pub operation: &'a str,
-    pub canonical_artifact_refs: &'a [String],
-    pub denial_fixture_refs: &'a [String],
-    pub auxiliary_log_refs: &'a [String],
-    pub diagnostics: &'a [String],
-}
+pub use self::ops::*;
 
 pub struct ThreatModelInput<'a> {
     pub decision: &'a str,

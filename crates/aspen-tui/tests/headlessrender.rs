@@ -103,7 +103,7 @@ fn seal_capsule(
 
 #[test]
 fn cluster_top_and_actor_inspect_render_deterministically_with_ansi_flush() {
-    let mut top = aspen_tui::ClusterTopView::new();
+    let mut top = aspen_tui::views::vitals::ClusterTopView::new();
     top.set_ebpf_state(molten_node_host::observability::EbpfStreamState::Connected { generation: 1 });
     top.upsert_node(molten_node_host::observability::MetricsSnapshot {
         node_id: String::from("node-alpha"),
@@ -120,7 +120,7 @@ fn cluster_top_and_actor_inspect_render_deterministically_with_ansi_flush() {
         mandatory_kek_rotation_required: false,
     });
 
-    let mut buf = aspen_tui::ScreenBuffer::new(100, 14);
+    let mut buf = aspen_tui::canvas::ScreenBuffer::new(100, 14);
     top.render(&mut buf);
     let top_text = buf.render_plain_text();
     assert!(top_text.contains("ASPEN CLUSTER TOP"));
@@ -134,8 +134,8 @@ fn cluster_top_and_actor_inspect_render_deterministically_with_ansi_flush() {
 
     let mut entries = std::collections::BTreeMap::new();
     entries.insert(String::from("counter"), b"42".to_vec());
-    let mut inspect = aspen_tui::ActorInspectView::new("actor:counter");
-    inspect.set_snapshot(aspen_tui::ActorSnapshot {
+    let mut inspect = aspen_tui::views::entity::ActorInspectView::new("actor:counter");
+    inspect.set_snapshot(aspen_tui::views::entity::ActorSnapshot {
         actor_id: String::from("actor:counter"),
         incarnation_id: String::from("inc-01"),
         generation: 3,
@@ -172,7 +172,7 @@ fn dataspace_watch_view_respects_mid_stream_revocation() {
     let _ = hub.publish(&kind, "orders/42 asserted", 1_100);
     let _ = hub.publish(&kind, "orders/43 asserted", 1_200);
 
-    let mut watch = aspen_tui::DataspaceWatchView::new("orders/*");
+    let mut watch = aspen_tui::views::feed::DataspaceWatchView::new("orders/*");
     if let Ok(Some(frame)) = hub.release_next_frame(sub_id, 1_250) {
         watch.ingest_frame(frame);
     }
@@ -180,9 +180,9 @@ fn dataspace_watch_view_respects_mid_stream_revocation() {
     if let Err(err) = hub.release_next_frame(sub_id, 1_300) {
         watch.apply_stream_error(&err);
     }
-    assert!(matches!(watch.status(), aspen_tui::StreamStatus::Revoked(_)));
+    assert!(matches!(watch.status(), aspen_tui::views::feed::StreamStatus::Revoked(_)));
 
-    let mut buf = aspen_tui::ScreenBuffer::new(100, 14);
+    let mut buf = aspen_tui::canvas::ScreenBuffer::new(100, 14);
     watch.render(&mut buf);
     let watch_text = buf.render_plain_text();
     assert!(watch_text.contains("orders/42 asserted"));
@@ -194,7 +194,7 @@ fn dataspace_watch_view_respects_mid_stream_revocation() {
 fn trace_debug_view_refuses_diagnostic_redacted_and_evicted_capsules_fail_closed() {
     let redacted =
         seal_capsule(molten_core::fabric_observability::CapsuleKind::DiagnosticRedacted).expect("redacted capsule");
-    let redacted_open = aspen_tui::TraceDebugView::open(redacted);
+    let redacted_open = aspen_tui::views::timetravel::TraceDebugView::open(redacted);
     assert!(matches!(
         redacted_open,
         Err(ref issues) if issues.contains(&molten_core::fabric_observability::CapsuleIssue::ExactReplayDeniedRedactedCapsule)
@@ -203,7 +203,7 @@ fn trace_debug_view_refuses_diagnostic_redacted_and_evicted_capsules_fail_closed
     let mut evicted =
         seal_capsule(molten_core::fabric_observability::CapsuleKind::ReplayComplete).expect("evicted capsule");
     evicted.eviction_watermark.evicted_turn_count = 1;
-    let evicted_open = aspen_tui::TraceDebugView::open(evicted);
+    let evicted_open = aspen_tui::views::timetravel::TraceDebugView::open(evicted);
     assert!(matches!(
         evicted_open,
         Err(ref issues) if issues.iter().any(|issue| matches!(
@@ -217,28 +217,31 @@ fn trace_debug_view_refuses_diagnostic_redacted_and_evicted_capsules_fail_closed
 fn trace_debug_view_steps_diffs_and_highlights_first_divergence() {
     let replay_capsule =
         seal_capsule(molten_core::fabric_observability::CapsuleKind::ReplayComplete).expect("replay capsule");
-    let opened = aspen_tui::TraceDebugView::open(replay_capsule.clone());
+    let opened = aspen_tui::views::timetravel::TraceDebugView::open(replay_capsule.clone());
     assert!(opened.is_ok(), "ReplayComplete capsule must open cleanly");
     let Ok(mut debugger) = opened else {
         return;
     };
     assert!(debugger.session().is_network_disabled());
-    assert_eq!(debugger.apply_command(aspen_tui::DebugCommand::StepForward), aspen_tui::DebugFeedback::Moved {
-        cursor: 1,
-        turn_count: 2,
-    });
+    assert_eq!(
+        debugger.apply_command(aspen_tui::views::timetravel::DebugCommand::StepForward),
+        aspen_tui::views::timetravel::DebugFeedback::Moved {
+            cursor: 1,
+            turn_count: 2,
+        }
+    );
 
-    let mut buf = aspen_tui::ScreenBuffer::new(110, 20);
+    let mut buf = aspen_tui::canvas::ScreenBuffer::new(110, 20);
     debugger.render(&mut buf);
     let turn0_screen = buf.render_plain_text();
     assert!(turn0_screen.contains("NETWORK DISABLED"));
     assert!(turn0_screen.contains("+ status = \"warm\""));
     assert!(turn0_screen.contains("~ counter: \"0\" -> \"1\""));
 
-    let _ = debugger.apply_command(aspen_tui::DebugCommand::StepForward);
-    let mut app = aspen_tui::TerminalApp::new();
+    let _ = debugger.apply_command(aspen_tui::views::timetravel::DebugCommand::StepForward);
+    let mut app = aspen_tui::shell::TerminalApp::new();
     app.attach_trace_debugger(debugger);
-    assert_eq!(app.active_view(), aspen_tui::ActiveView::TraceDebug);
+    assert_eq!(app.active_view(), aspen_tui::shell::ActiveView::TraceDebug);
     app.handle_key_event(crossterm::event::KeyEvent::new(
         crossterm::event::KeyCode::Char('p'),
         crossterm::event::KeyModifiers::NONE,

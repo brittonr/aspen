@@ -45,7 +45,7 @@ pub fn status_fact_for(
                 .semaphores
                 .get(key)
                 .map_or(Ok(0), |values| crate::mechanics::len_u64(values.len(), "coordination set length overflow"))?;
-            let available = manifest.semaphore_capacity.saturating_sub(used);
+            let available = manifest.max_semaphore_holders.saturating_sub(used);
             Ok(molten_preserves_core::build::record("semaphore-available", vec![
                 molten_preserves_core::build::string(key),
                 molten_preserves_core::build::u64_value(available),
@@ -56,7 +56,7 @@ pub fn status_fact_for(
             Ok(molten_preserves_core::build::record("rate-limit", vec![
                 molten_preserves_core::build::string(key),
                 molten_preserves_core::build::u64_value(used),
-                molten_preserves_core::build::u64_value(manifest.rate_limit),
+                molten_preserves_core::build::u64_value(manifest.max_rate_acquisitions),
             ]))
         }
         other => membership_status_fact(state, manifest, other, key),

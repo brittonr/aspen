@@ -29,13 +29,13 @@ fn blob_ref_job_submission_worker_verifies_and_outputs_manifest() {
         operation_id: &operation_id,
         executable: ArtifactContentRef {
             content_ref: executable.manifest_ref.clone(),
-            size: executable.total_len,
+            size_bytes: executable.total_len,
             format: "elf-executable".to_string(),
             schema_ref: None,
         },
         inputs: vec![ArtifactContentRef {
             content_ref: input.manifest_ref.clone(),
-            size: input.total_len,
+            size_bytes: input.total_len,
             format: "bytes".to_string(),
             schema_ref: None,
         }],
@@ -90,13 +90,13 @@ fn blob_ref_job_submission_denies_missing_ref_before_run() {
         operation_id: &operation_id,
         executable: ArtifactContentRef {
             content_ref: executable.manifest_ref.clone(),
-            size: executable.total_len,
+            size_bytes: executable.total_len,
             format: "elf-executable".to_string(),
             schema_ref: None,
         },
         inputs: vec![ArtifactContentRef {
             content_ref: missing_ref,
-            size: 5,
+            size_bytes: 5,
             format: "bytes".to_string(),
             schema_ref: None,
         }],
@@ -138,7 +138,7 @@ fn blob_ref_job_submission_rejects_malformed_content_refs() {
             operation_id: &operation_id,
             executable: ArtifactContentRef {
                 content_ref: invalid.to_string(),
-                size: 4,
+                size_bytes: 4,
                 format: "elf-executable".to_string(),
                 schema_ref: None,
             },
@@ -227,13 +227,13 @@ fn hegel_blob_ref_submission_rejects_inline_tokens_and_records_pin_lifecycle(tc:
         operation_id: &operation_id,
         executable: ArtifactContentRef {
             content_ref: executable.manifest_ref.clone(),
-            size: executable.total_len,
+            size_bytes: executable.total_len,
             format: "elf-executable".to_string(),
             schema_ref: None,
         },
         inputs: vec![ArtifactContentRef {
             content_ref: input.manifest_ref.clone(),
-            size: input.total_len,
+            size_bytes: input.total_len,
             format: "bytes".to_string(),
             schema_ref: None,
         }],

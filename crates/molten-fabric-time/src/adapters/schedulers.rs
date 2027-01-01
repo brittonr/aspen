@@ -63,19 +63,19 @@ impl super::SchedulerWakePort for ThreadSchedulerWakeAdapter {
 #[derive(Debug)]
 pub struct SimulationSchedulerWakeAdapter {
     pending: std::collections::VecDeque<super::SchedulerWakeToken>,
-    limit: usize,
+    max_pending: usize,
 }
 
 impl SimulationSchedulerWakeAdapter {
     pub fn activate(profile: &super::AdmittedTimeProfile) -> molten_transport_fabric::fabric::BoundaryResult<Self> {
-        let limit = usize::try_from(profile.max_scheduler_queue_depth).map_err(|_| {
+        let max_pending = usize::try_from(profile.max_scheduler_queue_depth).map_err(|_| {
             molten_transport_fabric::fabric::BoundaryError::capability("simulation wake capacity is unrepresentable")
         })?;
         let mut pending = std::collections::VecDeque::new();
-        pending.try_reserve_exact(limit).map_err(|_| {
+        pending.try_reserve_exact(max_pending).map_err(|_| {
             molten_transport_fabric::fabric::BoundaryError::capability("simulation wake allocation failed")
         })?;
-        Ok(Self { pending, limit })
+        Ok(Self { pending, max_pending })
     }
 
     pub fn drain_next(&mut self) -> Option<super::SchedulerWakeToken> {
@@ -91,7 +91,7 @@ impl super::SchedulerWakePort for SimulationSchedulerWakeAdapter {
         key: &super::RunnableKey,
         index: usize,
     ) -> molten_transport_fabric::fabric::BoundaryResult<Self::Prepared> {
-        if self.pending.len() >= self.limit {
+        if self.pending.len() >= self.max_pending {
             return Err(molten_transport_fabric::fabric::BoundaryError::capability(
                 "simulation wake delivery queue is full",
             ));
@@ -113,7 +113,7 @@ impl super::SchedulerWakePort for SimulationSchedulerWakeAdapter {
                 "simulation scheduler wake token does not match committed occurrence",
             ));
         }
-        if self.pending.len() >= self.limit {
+        if self.pending.len() >= self.max_pending {
             return Err(molten_transport_fabric::fabric::BoundaryError::capability(
                 "simulation wake delivery queue is full",
             ));

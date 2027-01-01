@@ -30,8 +30,8 @@ enum Step {
 }
 
 fn draw_schedule(tc: &hegel::TestCase) -> Vec<Step> {
-    let length = tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(MAX_STEPS));
-    (0..length)
+    let step_count = tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(MAX_STEPS));
+    (0..step_count)
         .map(|_| {
             let kind = tc.draw(hegel::generators::integers::<u8>().min_value(0).max_value(6));
             let target = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(63));

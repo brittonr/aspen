@@ -33,38 +33,48 @@ mod mock_types {
 }
 
 mod mock_sdk {
-    pub use super::mock_types::*;
-
     pub const WIT_PACKAGE: &str = "aspen:fabric@1.0.0";
     pub const WIT_WORLD: &str = "fabric-component";
 
-    pub struct ActorContext<'a> {
-        pub trace: &'a mut Vec<String>,
+    pub mod turn {
+        pub struct ActorContext<'a> {
+            pub trace: &'a mut Vec<String>,
+        }
     }
 
-    pub trait ActorHandler {
-        type Input;
-        type Output;
-        type Error: core::fmt::Display;
+    pub mod contract {
+        pub use super::super::mock_types::ComponentDescriptor;
+        pub use super::super::mock_types::ComponentKind;
+        pub use super::super::mock_types::FabricInterface;
 
-        fn descriptor(&self) -> ComponentDescriptor;
+        pub trait ActorHandler {
+            type Input;
+            type Output;
+            type Error: core::fmt::Display;
 
-        fn handle(&mut self, ctx: &mut ActorContext<'_>, input: Self::Input) -> Result<Self::Output, Self::Error>;
-    }
+            fn descriptor(&self) -> ComponentDescriptor;
 
-    pub trait ServiceHandler: ActorHandler {
-        fn service_descriptor(&self) -> ComponentDescriptor;
-    }
+            fn handle(
+                &mut self,
+                ctx: &mut super::turn::ActorContext<'_>,
+                input: Self::Input,
+            ) -> Result<Self::Output, Self::Error>;
+        }
 
-    pub fn dispatch_invoke<H>(
-        handler: &mut H,
-        ctx: &mut ActorContext<'_>,
-        raw_input: &[u8],
-    ) -> Result<Vec<u8>, String>
-    where
-        H: ActorHandler<Input = Vec<u8>, Output = Vec<u8>>,
-    {
-        handler.handle(ctx, raw_input.to_vec()).map_err(|err| err.to_string())
+        pub trait ServiceHandler: ActorHandler {
+            fn service_descriptor(&self) -> ComponentDescriptor;
+        }
+
+        pub fn dispatch_invoke<H>(
+            handler: &mut H,
+            ctx: &mut super::turn::ActorContext<'_>,
+            raw_input: &[u8],
+        ) -> Result<Vec<u8>, String>
+        where
+            H: ActorHandler<Input = Vec<u8>, Output = Vec<u8>>,
+        {
+            handler.handle(ctx, raw_input.to_vec()).map_err(|err| err.to_string())
+        }
     }
 }
 
@@ -78,7 +88,7 @@ struct CounterActor {
     sdk = crate::mock_sdk
 )]
 impl CounterActor {
-    fn handle(&mut self, ctx: &mut mock_sdk::ActorContext<'_>, input: Vec<u8>) -> Result<Vec<u8>, String> {
+    fn handle(&mut self, ctx: &mut mock_sdk::turn::ActorContext<'_>, input: Vec<u8>) -> Result<Vec<u8>, String> {
         self.count = self.count.saturating_add(1);
         ctx.trace.push(format!("actor:{}:{}", self.count, input.len()));
         Ok(input)
@@ -89,7 +99,7 @@ struct EchoService;
 
 #[aspen_sdk_macros::service(interfaces(actor, blob), sdk = crate::mock_sdk)]
 impl EchoService {
-    fn handle(&mut self, ctx: &mut mock_sdk::ActorContext<'_>, input: Vec<u8>) -> Result<Vec<u8>, String> {
+    fn handle(&mut self, ctx: &mut mock_sdk::turn::ActorContext<'_>, input: Vec<u8>) -> Result<Vec<u8>, String> {
         ctx.trace.push(String::from("service:echo"));
         Ok(input)
     }
@@ -97,24 +107,24 @@ impl EchoService {
 
 #[test]
 fn actor_macro_generates_descriptor_handler_and_canonical_invoke() {
-    use mock_sdk::ActorHandler;
+    use mock_sdk::contract::ActorHandler;
 
     assert_eq!(CounterActor::DESCRIPTOR.name, "counter-actor");
-    assert_eq!(CounterActor::DESCRIPTOR.kind, mock_sdk::ComponentKind::Actor);
+    assert_eq!(CounterActor::DESCRIPTOR.kind, mock_sdk::contract::ComponentKind::Actor);
     assert_eq!(CounterActor::DESCRIPTOR.wit_package, "aspen:fabric@1.0.0");
     assert_eq!(CounterActor::DESCRIPTOR.wit_world, "fabric-component");
     assert_eq!(CounterActor::DESCRIPTOR.required_interfaces, &[
-        mock_sdk::FabricInterface::State,
-        mock_sdk::FabricInterface::Dataspace,
-        mock_sdk::FabricInterface::Time,
-        mock_sdk::FabricInterface::Telemetry,
+        mock_sdk::contract::FabricInterface::State,
+        mock_sdk::contract::FabricInterface::Dataspace,
+        mock_sdk::contract::FabricInterface::Time,
+        mock_sdk::contract::FabricInterface::Telemetry,
     ]);
 
     let mut actor = CounterActor { count: 0 };
     assert_eq!(actor.descriptor(), CounterActor::DESCRIPTOR);
 
     let mut trace = Vec::new();
-    let mut ctx = mock_sdk::ActorContext { trace: &mut trace };
+    let mut ctx = mock_sdk::turn::ActorContext { trace: &mut trace };
     let reply = actor.invoke_canonical(&mut ctx, b"ping");
     assert_eq!(reply, Ok(b"ping".to_vec()));
     assert_eq!(trace, vec![String::from("actor:1:4")]);
@@ -122,20 +132,20 @@ fn actor_macro_generates_descriptor_handler_and_canonical_invoke() {
 
 #[test]
 fn service_macro_derives_kebab_name_and_implements_service_handler() {
-    use mock_sdk::ServiceHandler;
+    use mock_sdk::contract::ServiceHandler;
 
     assert_eq!(EchoService::DESCRIPTOR.name, "echo-service");
-    assert_eq!(EchoService::DESCRIPTOR.kind, mock_sdk::ComponentKind::Service);
+    assert_eq!(EchoService::DESCRIPTOR.kind, mock_sdk::contract::ComponentKind::Service);
     assert_eq!(EchoService::DESCRIPTOR.required_interfaces, &[
-        mock_sdk::FabricInterface::Actor,
-        mock_sdk::FabricInterface::Blob,
+        mock_sdk::contract::FabricInterface::Actor,
+        mock_sdk::contract::FabricInterface::Blob,
     ]);
 
     let mut service = EchoService;
     assert_eq!(service.service_descriptor(), EchoService::DESCRIPTOR);
 
     let mut trace = Vec::new();
-    let mut ctx = mock_sdk::ActorContext { trace: &mut trace };
+    let mut ctx = mock_sdk::turn::ActorContext { trace: &mut trace };
     let reply = service.invoke_canonical(&mut ctx, b"hello");
     assert_eq!(reply, Ok(b"hello".to_vec()));
     assert_eq!(trace, vec![String::from("service:echo")]);

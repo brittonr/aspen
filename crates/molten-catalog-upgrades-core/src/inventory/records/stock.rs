@@ -29,7 +29,7 @@ pub struct ChunkManifestInput<'a> {
     pub object_kind: &'a str,
     pub root_ref: &'a str,
     pub total_len: u64,
-    pub chunk_size: u64,
+    pub chunk_size_bytes: u64,
     pub chunk_count: usize,
     pub is_manifest_pinned: bool,
     pub available_chunks: usize,
@@ -90,7 +90,7 @@ pub fn chunk_manifest_value(input: &ChunkManifestInput<'_>) -> Result<PackedValu
         ]),
         record("size", vec![
             u64_value(input.total_len),
-            u64_value(input.chunk_size),
+            u64_value(input.chunk_size_bytes),
             count(input.chunk_count, "chunk catalog manifest chunks")?,
         ]),
         record("availability", vec![

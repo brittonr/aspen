@@ -1,15 +1,15 @@
 use molten_retention_core::continuity_holds::RetentionAuthorityVerifierPort;
 
-pub const REF_POLICY: &str = "blake3:1111111111111111111111111111111111111111111111111111111111111111";
-pub const REF_AUTH: &str = "blake3:2222222222222222222222222222222222222222222222222222222222222222";
-pub const REF_WINDOW: &str = "blake3:3333333333333333333333333333333333333333333333333333333333333333";
-pub const REF_RESCUE_BIN: &str = "blake3:4444444444444444444444444444444444444444444444444444444444444444";
-pub const REF_EXPECTED_BIN: &str = "blake3:5555555555555555555555555555555555555555555555555555555555555555";
-pub const REF_TAMPERED_BIN: &str = "blake3:6666666666666666666666666666666666666666666666666666666666666666";
-pub const REF_EVIDENCE: &str = "blake3:7777777777777777777777777777777777777777777777777777777777777777";
-pub const REF_OWNER: &str = "blake3:8888888888888888888888888888888888888888888888888888888888888888";
+pub(super) const REF_POLICY: &str = "blake3:1111111111111111111111111111111111111111111111111111111111111111";
+pub(super) const REF_AUTH: &str = "blake3:2222222222222222222222222222222222222222222222222222222222222222";
+pub(super) const REF_WINDOW: &str = "blake3:3333333333333333333333333333333333333333333333333333333333333333";
+pub(super) const REF_RESCUE_BIN: &str = "blake3:4444444444444444444444444444444444444444444444444444444444444444";
+pub(super) const REF_EXPECTED_BIN: &str = "blake3:5555555555555555555555555555555555555555555555555555555555555555";
+pub(super) const REF_TAMPERED_BIN: &str = "blake3:6666666666666666666666666666666666666666666666666666666666666666";
+pub(super) const REF_EVIDENCE: &str = "blake3:7777777777777777777777777777777777777777777777777777777777777777";
+pub(super) const REF_OWNER: &str = "blake3:8888888888888888888888888888888888888888888888888888888888888888";
 
-pub struct TestRetentionVerifier;
+pub(super) struct TestRetentionVerifier;
 
 impl RetentionAuthorityVerifierPort for TestRetentionVerifier {
     fn is_authority_verifier_wired(&self) -> bool {
@@ -25,7 +25,7 @@ impl RetentionAuthorityVerifierPort for TestRetentionVerifier {
     }
 }
 
-pub fn sample_policy()
+pub(super) fn sample_policy()
 -> core::result::Result<molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy, String> {
     let pins = molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST
         .iter()
@@ -53,7 +53,7 @@ pub fn sample_policy()
     .map_err(|err| format!("policy admits: {err:?}"))
 }
 
-pub fn valid_grant() -> molten_service_fsm_core::auto_containment::ContainmentAuthorityGrant {
+pub(super) fn valid_grant() -> molten_service_fsm_core::auto_containment::ContainmentAuthorityGrant {
     molten_service_fsm_core::auto_containment::ContainmentAuthorityGrant {
         authority_ref: REF_AUTH.to_owned(),
         is_explicit_containment_authority: true,
@@ -63,7 +63,7 @@ pub fn valid_grant() -> molten_service_fsm_core::auto_containment::ContainmentAu
     }
 }
 
-pub fn evaluate_plan(
+pub(super) fn evaluate_plan(
     policy: &molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy,
     obs: &molten_service_fsm_core::auto_containment::EbpfContainmentObservation,
 ) -> core::result::Result<molten_service_fsm_core::auto_containment::ContainmentActionPlan, String> {
@@ -76,7 +76,7 @@ pub fn evaluate_plan(
     }
 }
 
-pub fn seal_default(
+pub(super) fn seal_default(
     policy: &molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy,
     observation: &molten_service_fsm_core::auto_containment::EbpfContainmentObservation,
     plan: &molten_service_fsm_core::auto_containment::ContainmentActionPlan,
@@ -97,7 +97,7 @@ pub fn seal_default(
     )
 }
 
-pub fn rogue_attack_observation() -> molten_service_fsm_core::auto_containment::EbpfContainmentObservation {
+pub(super) fn rogue_attack_observation() -> molten_service_fsm_core::auto_containment::EbpfContainmentObservation {
     molten_service_fsm_core::auto_containment::EbpfContainmentObservation {
         window_ref: REF_WINDOW.to_owned(),
         window_status: molten_service_fsm_core::auto_containment::EbpfObservationWindowStatus::Complete,
@@ -116,7 +116,7 @@ pub fn rogue_attack_observation() -> molten_service_fsm_core::auto_containment::
     }
 }
 
-pub fn assert_pinned_and_roundtrips(
+pub(super) fn assert_pinned_and_roundtrips(
     sealed: &molten_world_replay::forensic_capsule::SealedEvidenceBundle,
 ) -> core::result::Result<(), String> {
     let mut ledger = molten_retention_core::continuity_holds::ContinuityHoldLedger::new();
@@ -180,7 +180,7 @@ fn mint_register_hold_witness(
     .map_err(|err| format!("retention authority witness: {err}"))
 }
 
-pub fn assert_spoofed_getty_does_not_evade(
+pub(super) fn assert_spoofed_getty_does_not_evade(
     policy: &molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy,
 ) -> core::result::Result<(), String> {
     let evader = molten_service_fsm_core::auto_containment::EbpfContainmentObservation {

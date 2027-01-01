@@ -82,9 +82,9 @@ pub struct CalendarSlotSpec {
     pub schedule_id: String,
     pub target_job: String,
     pub slot_width_ticks: u64,
-    pub cycle_length_slots: u64,
+    pub cycle_slots: u64,
     pub active_slots: std::collections::BTreeSet<u64>,
-    pub epoch_offset_ticks: u64,
+    pub epoch_anchor_ticks: u64,
     pub start_tick: u64,
     pub lease_ttl_ticks: u64,
     pub catch_up: super::CatchUpPolicy,
@@ -131,18 +131,18 @@ impl DurableScheduleV1 {
             schedule_id,
             target_job,
             slot_width_ticks,
-            cycle_length_slots,
+            cycle_slots,
             active_slots,
-            epoch_offset_ticks,
+            epoch_anchor_ticks,
             start_tick,
             lease_ttl_ticks,
             catch_up,
         } = spec;
         let cadence = super::ScheduleCadence::CalendarSlot {
             slot_width_ticks,
-            cycle_length_slots,
+            cycle_slots,
             active_slots,
-            epoch_offset_ticks,
+            epoch_anchor_ticks,
         };
         cadence.validate()?;
         let next_due_tick = cadence.first_slot_at_or_after(start_tick).ok_or_else(|| {

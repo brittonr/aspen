@@ -179,7 +179,7 @@ impl super::super::model::cluster::FastPathWorld {
         };
         let (request_ref, command_ref) = super::super::model::names::marker_refs(&marker);
         self.catalog.register_marker(command_ref.clone(), marker.base_view);
-        self.evidence.sealed.insert(marker.base_view, marker.sealed_length);
+        self.evidence.sealed.insert(marker.base_view, marker.sealed_commands);
         let event = molten_raft_core::model::ReplicaEvent::Propose {
             request_ref,
             command_ref,

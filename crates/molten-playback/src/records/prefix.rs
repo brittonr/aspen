@@ -60,8 +60,8 @@ pub(super) fn first_prefix_mismatch(expected: &ReplayPrefixManifest, actual: &Re
 }
 
 fn first_prefix_vector_mismatch(kind: &str, expected_refs: &[String], actual_refs: &[String]) -> Option<IoValue> {
-    let limit = expected_refs.len().max(actual_refs.len());
-    for index in 0..limit {
+    let max_items = expected_refs.len().max(actual_refs.len());
+    for index in 0..max_items {
         let expected_ref = expected_refs.get(index).map(String::as_str).unwrap_or("none");
         let actual_ref = actual_refs.get(index).map(String::as_str).unwrap_or("none");
         if expected_ref != actual_ref {

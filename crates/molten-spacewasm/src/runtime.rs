@@ -12,16 +12,11 @@ mod mobility;
 #[cfg(test)]
 mod tests;
 
-pub use checkpoint::CanonicalGlobalEntry;
-pub use checkpoint::CanonicalGlobalValue;
-pub use checkpoint::PortableActorSnapshotV1;
-pub use driver::ActorInstanceSpec;
-pub use driver::WasmtimeEffectHost;
-pub use fault::WasmTurnOutcome;
-pub use fault::WasmtimeHostError;
-pub use fault::WasmtimeHostLimits;
-pub use isa::PortableArch;
-pub use mobility::RestoreSpec;
+pub use checkpoint::*;
+pub use driver::*;
+pub use fault::*;
+pub use isa::*;
+pub use mobility::*;
 
 /// Canonical schema identifier for architecture-neutral portable Wasm actor snapshots.
 pub const PORTABLE_SNAPSHOT_SCHEMA_V1: &str = "molten.wasm.portable-actor-snapshot.v1";

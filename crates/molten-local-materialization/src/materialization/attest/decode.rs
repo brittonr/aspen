@@ -88,7 +88,7 @@ fn parse_plan_members(
                 content_ref_field,
                 "materialization plan member content ref",
             )?,
-            expected_size: required_preserves_u64(size_field, "materialization plan member size")?,
+            expected_bytes: required_preserves_u64(size_field, "materialization plan member size")?,
         });
     }
     Ok(inputs)

@@ -12,7 +12,7 @@ const SUBMISSION_ARITY: u64 = 15;
 
 /// Refuse a content ref that is not canonical, has no format, or carries a malformed schema ref.
 pub fn validate_content_ref_entry(content: &ArtifactContentRef, field: &str) -> Result<()> {
-    if content.size > MAX_JOB_INLINE_BYTES && content.content_ref.is_empty() {
+    if content.size_bytes > MAX_JOB_INLINE_BYTES && content.content_ref.is_empty() {
         return Err(WorkflowError::rejected("large job content must use a content ref"));
     }
     validate_ref(&content.content_ref, field)?;
@@ -24,7 +24,7 @@ pub fn content_ref_value(content: &ArtifactContentRef) -> Result<PackedValue> {
     validate_content_ref_entry(content, "job content ref")?;
     Ok(record("job-content-ref", vec![
         record("content-ref", vec![string(&content.content_ref)]),
-        record("size", vec![u64_value(content.size)]),
+        record("size", vec![u64_value(content.size_bytes)]),
         record("format", vec![string(&content.format)]),
         record("schema", vec![optional_ref_value(content.schema_ref.as_deref())]),
     ]))
@@ -35,7 +35,7 @@ pub fn parse_content_ref_value(value: &PackedValue) -> Result<ArtifactContentRef
     let size_value = record_inner(&fields[1], "size")?;
     let content = ArtifactContentRef {
         content_ref: record_ref(&fields[0], "content-ref")?,
-        size: required_u64_value(&size_value, "job content size")?,
+        size_bytes: required_u64_value(&size_value, "job content size")?,
         format: record_string(&fields[2], "format")?,
         schema_ref: record_optional_ref(&fields[3], "schema")?,
     };

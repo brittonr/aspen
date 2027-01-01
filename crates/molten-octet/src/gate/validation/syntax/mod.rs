@@ -55,7 +55,7 @@ pub(super) const MAX_IMPL_NESTING_DEPTH: usize = 64;
 pub(super) struct ParserBoundExceeded {
     pub(super) kind: &'static str,
     pub(super) line: u64,
-    pub(super) limit: usize,
+    pub(super) max_items: usize,
 }
 
 struct FunctionScanFrame<'a> {
@@ -91,7 +91,7 @@ pub(super) fn collect_functions<'a>(
                 return Err(ParserBoundExceeded {
                     kind: "impl_nesting_depth",
                     line: slice[idx].line,
-                    limit: MAX_IMPL_NESTING_DEPTH,
+                    max_items: MAX_IMPL_NESTING_DEPTH,
                 });
             }
             frames.push(FunctionScanFrame {
@@ -108,7 +108,7 @@ pub(super) fn collect_functions<'a>(
                 return Err(ParserBoundExceeded {
                     kind: "parsed_functions",
                     line: slice[idx].line,
-                    limit: MAX_PARSED_FUNCTIONS,
+                    max_items: MAX_PARSED_FUNCTIONS,
                 });
             }
             out.push(parsed);
@@ -164,7 +164,7 @@ pub(super) fn extract_bound_identifiers(pat: &[super::scanner::Token]) -> Result
                 return Err(ParserBoundExceeded {
                     kind: "bound_identifiers",
                     line: tok.line,
-                    limit: MAX_BOUND_IDENTIFIERS,
+                    max_items: MAX_BOUND_IDENTIFIERS,
                 });
             }
             out.push(ident);
@@ -216,7 +216,7 @@ pub(super) fn split_top_level(
                     return Err(ParserBoundExceeded {
                         kind: "top_level_parts",
                         line: tok.line,
-                        limit: MAX_TOP_LEVEL_PARTS,
+                        max_items: MAX_TOP_LEVEL_PARTS,
                     });
                 }
                 parts.push(&tokens[start..idx]);
@@ -230,7 +230,7 @@ pub(super) fn split_top_level(
             return Err(ParserBoundExceeded {
                 kind: "top_level_parts",
                 line: tokens[start].line,
-                limit: MAX_TOP_LEVEL_PARTS,
+                max_items: MAX_TOP_LEVEL_PARTS,
             });
         }
         parts.push(&tokens[start..]);

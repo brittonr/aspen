@@ -168,7 +168,7 @@ fn grant() -> SubscriptionGrant {
         projection_kind: "catalog".to_string(),
         egress_policy_ref: ref_for("egress"),
         redaction_profile: "public".to_string(),
-        resource_limit: LIMIT,
+        max_items: LIMIT,
         expires_at_tick: 2,
         revoked_refs: Vec::new(),
         read_authority_refs: vec![ref_for("read-authority")],

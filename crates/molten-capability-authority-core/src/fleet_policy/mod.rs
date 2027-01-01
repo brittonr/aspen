@@ -6,16 +6,9 @@
 //! from `kamacite_core::fleet_domain_types` with zero hand-forked shadow structs.
 // r[impl molten.kamacite.vein_generated_nostd_domain_types]
 
-pub use kamacite_core::fleet_domain_types::Blake3Hex;
-pub use kamacite_core::fleet_domain_types::DomainTypeError;
-pub use kamacite_core::fleet_domain_types::FleetTcbPins;
-pub use kamacite_core::fleet_domain_types::MantleSealPolicy;
-pub use kamacite_core::fleet_domain_types::QuorumAuthPolicy;
-pub use kamacite_core::fleet_domain_types::QuorumThreshold;
-pub use kamacite_core::fleet_domain_types::RescueGuardPolicy;
-pub use kamacite_core::fleet_domain_types::SCHEMA_BLAKE3;
-pub use kamacite_core::fleet_domain_types::SourceGateTrust;
-pub use kamacite_core::fleet_domain_types::SymlinkClass;
+mod types;
+
+pub use self::types::*;
 
 #[cfg(test)]
 mod tests;

@@ -167,7 +167,10 @@ fn verify_tamper_rejection(
     };
     assert!(matches!(
         restore(wasm_bytes, decoded_snapshot, tight_limits),
-        Err(molten_spacewasm::wasmtime_host::WasmtimeHostError::MemoryPagesExceeded { observed: 2, limit: 1 })
+        Err(molten_spacewasm::wasmtime_host::WasmtimeHostError::MemoryPagesExceeded {
+            observed: 2,
+            max_pages: 1
+        })
     ));
 
     let mut tampered_wire = wire_bytes.to_vec();

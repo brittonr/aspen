@@ -9,9 +9,9 @@ pub struct ControlServiceManifestInput {
     pub service_id: String,
     pub services: Vec<String>,
     pub control_group_ref: String,
-    pub queue_capacity: u64,
-    pub semaphore_capacity: u64,
-    pub rate_limit: u64,
+    pub max_queue_items: u64,
+    pub max_semaphore_holders: u64,
+    pub max_rate_acquisitions: u64,
     pub barrier_parties: u64,
     pub policy_refs: Vec<String>,
     pub resource_refs: Vec<String>,
@@ -23,9 +23,9 @@ pub struct ControlServiceManifest {
     pub service_id: String,
     pub services: Vec<String>,
     pub control_group_ref: String,
-    pub queue_capacity: u64,
-    pub semaphore_capacity: u64,
-    pub rate_limit: u64,
+    pub max_queue_items: u64,
+    pub max_semaphore_holders: u64,
+    pub max_rate_acquisitions: u64,
     pub barrier_parties: u64,
     pub policy_refs: Vec<String>,
     pub resource_refs: Vec<String>,
@@ -54,9 +54,9 @@ fn validate_manifest_input(input: &ControlServiceManifestInput) -> crate::denial
     crate::refcheck::validate_ref(&input.control_group_ref, "coordination control group ref")?;
     crate::refcheck::validate_refs(&input.policy_refs, "coordination manifest policy ref")?;
     crate::refcheck::validate_refs(&input.resource_refs, "coordination manifest resource ref")?;
-    crate::checks::validate_capacity(input.queue_capacity, "coordination queue capacity")?;
-    crate::checks::validate_capacity(input.semaphore_capacity, "coordination semaphore capacity")?;
-    crate::checks::validate_capacity(input.rate_limit, "coordination rate limit")?;
+    crate::checks::validate_capacity(input.max_queue_items, "coordination queue capacity")?;
+    crate::checks::validate_capacity(input.max_semaphore_holders, "coordination semaphore capacity")?;
+    crate::checks::validate_capacity(input.max_rate_acquisitions, "coordination rate limit")?;
     crate::checks::validate_capacity(input.barrier_parties, "coordination barrier parties")
 }
 
@@ -74,13 +74,13 @@ pub fn control_service_manifest_value(
             &input.control_group_ref,
         )]),
         molten_preserves_core::build::record("queue-capacity", vec![molten_preserves_core::build::u64_value(
-            input.queue_capacity,
+            input.max_queue_items,
         )]),
         molten_preserves_core::build::record("semaphore-capacity", vec![molten_preserves_core::build::u64_value(
-            input.semaphore_capacity,
+            input.max_semaphore_holders,
         )]),
         molten_preserves_core::build::record("rate-limit", vec![molten_preserves_core::build::u64_value(
-            input.rate_limit,
+            input.max_rate_acquisitions,
         )]),
         molten_preserves_core::build::record("barrier-parties", vec![molten_preserves_core::build::u64_value(
             input.barrier_parties,
@@ -108,9 +108,9 @@ pub fn parse_control_service_manifest(
         service_id: crate::values::record_string(&fields[1], "service-id")?,
         services: crate::values::record_string_sequence(&fields[2], "services")?,
         control_group_ref: crate::values::record_ref(&fields[3], "control-group")?,
-        queue_capacity: crate::values::record_u64(&fields[4], "queue-capacity")?,
-        semaphore_capacity: crate::values::record_u64(&fields[5], "semaphore-capacity")?,
-        rate_limit: crate::values::record_u64(&fields[6], "rate-limit")?,
+        max_queue_items: crate::values::record_u64(&fields[4], "queue-capacity")?,
+        max_semaphore_holders: crate::values::record_u64(&fields[5], "semaphore-capacity")?,
+        max_rate_acquisitions: crate::values::record_u64(&fields[6], "rate-limit")?,
         barrier_parties: crate::values::record_u64(&fields[7], "barrier-parties")?,
         policy_refs: crate::values::record_ref_sequence(&fields[8], "policy")?,
         resource_refs: crate::values::record_ref_sequence(&fields[9], "resource")?,
@@ -127,9 +127,9 @@ pub fn parse_control_service_manifest(
         service_id: input.service_id,
         services: input.services,
         control_group_ref: input.control_group_ref,
-        queue_capacity: input.queue_capacity,
-        semaphore_capacity: input.semaphore_capacity,
-        rate_limit: input.rate_limit,
+        max_queue_items: input.max_queue_items,
+        max_semaphore_holders: input.max_semaphore_holders,
+        max_rate_acquisitions: input.max_rate_acquisitions,
         barrier_parties: input.barrier_parties,
         policy_refs: input.policy_refs,
         resource_refs: input.resource_refs,

@@ -86,18 +86,18 @@ fn decode_frame_trailer(
     snapshot_byte_len: Option<usize>,
     genesis_meta: Option<super::types::WireGenesisSeedMeta>,
 ) -> Result<(Option<Vec<u8>>, Option<super::credential::GenesisSeedPayload>), crate::member::NodeError> {
-    let mut offset = 0_usize;
+    let mut offset_bytes = 0_usize;
     let snapshot_bytes = if let Some(len) = snapshot_byte_len {
         if len > super::credential::MAX_SNAPSHOT_BYTES {
             return Err(crate::member::NodeError::Codec("InstallSnapshot bytes exceed MAX_SNAPSHOT_BYTES".to_owned()));
         }
-        let end = offset
+        let end = offset_bytes
             .checked_add(len)
             .ok_or_else(|| crate::member::NodeError::Codec("snapshot length overflow".to_owned()))?;
         let slice = trailer
-            .get(offset..end)
+            .get(offset_bytes..end)
             .ok_or_else(|| crate::member::NodeError::Codec("truncated snapshot trailer".to_owned()))?;
-        offset = end;
+        offset_bytes = end;
         Some(slice.to_vec())
     } else {
         None
@@ -107,13 +107,13 @@ fn decode_frame_trailer(
         if meta.byte_len > super::credential::MAX_SNAPSHOT_BYTES {
             return Err(crate::member::NodeError::Codec("genesis seed bytes exceed MAX_SNAPSHOT_BYTES".to_owned()));
         }
-        let end = offset
+        let end = offset_bytes
             .checked_add(meta.byte_len)
             .ok_or_else(|| crate::member::NodeError::Codec("genesis seed length overflow".to_owned()))?;
         let slice = trailer
-            .get(offset..end)
+            .get(offset_bytes..end)
             .ok_or_else(|| crate::member::NodeError::Codec("truncated genesis seed trailer".to_owned()))?;
-        offset = end;
+        offset_bytes = end;
         if crate::naming::content_ref_bytes(slice) != meta.application_state_ref {
             return Err(crate::member::NodeError::Codec(
                 "genesis seed bytes do not match application_state_ref".to_owned(),
@@ -129,7 +129,7 @@ fn decode_frame_trailer(
         None
     };
 
-    if offset != trailer.len() {
+    if offset_bytes != trailer.len() {
         return Err(crate::member::NodeError::Codec("frame trailer has trailing bytes".to_owned()));
     }
     Ok((snapshot_bytes, genesis_seed))

@@ -214,10 +214,10 @@ fn linear_operation_ref(
 ) -> molten_node_host::error::Result<String> {
     let mut hasher = blake3::Hasher::new_derive_key(LINEAR_OPERATION_DOMAIN);
     for value in [plan.plan_ref.as_str(), plan.capability_ref.as_str()] {
-        let length = u64::try_from(value.len()).map_err(|_| {
+        let length_bytes = u64::try_from(value.len()).map_err(|_| {
             molten_node_host::error::Failure::invalid_harness("branch authority operation ref length exceeds u64")
         })?;
-        hasher.update(&length.to_le_bytes());
+        hasher.update(&length_bytes.to_le_bytes());
         hasher.update(value.as_bytes());
     }
     hasher.update(&generation.to_le_bytes());

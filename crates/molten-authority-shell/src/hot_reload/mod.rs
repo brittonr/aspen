@@ -3,20 +3,13 @@
 // r[impl molten.authority.zero_downtime_hot_renewal]
 // r[impl molten.node_runtime.in_place_credential_reload]
 
-pub use molten_capability_authority_core::cadence::ActiveOperationalGrantSet;
-pub use molten_capability_authority_core::cadence::HotRotationSwapInput;
-pub use molten_capability_authority_core::cadence::OperationalEffectAdmissionInput;
-pub use molten_capability_authority_core::cadence::OperationalEffectDecision;
-pub use molten_capability_authority_core::cadence::OperationalEffectDenial;
-pub use molten_capability_authority_core::cadence::OperationalGrantFsmReport;
-pub use molten_capability_authority_core::cadence::OperationalGrantState;
-pub use molten_capability_authority_core::cadence::StartupProductionDecision;
-pub use molten_capability_authority_core::cadence::StartupProductionDecisionInput;
-pub use molten_capability_authority_core::cadence::StartupProductionOutcome;
+mod types;
+
 pub use molten_capability_authority_core::cadence::admit_operational_effect;
 pub use molten_capability_authority_core::cadence::apply_operational_grant_swap;
 pub use molten_capability_authority_core::cadence::evaluate_operational_grant_fsm;
 
+pub use self::types::*;
 pub use crate::hotreload::OperationalGrantWatcher;
 
 /// Maximum number of revoked target references retained by one [`OperationalGrantHub`].

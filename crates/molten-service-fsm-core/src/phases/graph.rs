@@ -85,56 +85,62 @@ pub const LIFECYCLE_ACTION_TARGETS: [ActionTarget; LIFECYCLE_ACTION_TARGET_COUNT
     target(Action::Cleanup, State::Cleaned),
 ];
 
-pub fn lifecycle_states() -> &'static [State] {
-    &LIFECYCLE_STATES
-}
+pub use self::queries::*;
 
-pub fn lifecycle_actions() -> &'static [Action] {
-    &LIFECYCLE_ACTIONS
-}
+mod queries {
+    use super::*;
 
-pub fn allowed_transition_relation() -> &'static [StateTransition] {
-    &LIFECYCLE_TRANSITIONS
-}
+    pub fn lifecycle_states() -> &'static [State] {
+        &LIFECYCLE_STATES
+    }
 
-pub fn action_target_relation() -> &'static [ActionTarget] {
-    &LIFECYCLE_ACTION_TARGETS
-}
+    pub fn lifecycle_actions() -> &'static [Action] {
+        &LIFECYCLE_ACTIONS
+    }
 
-pub fn action_matches_target(action: Action, to_state: State) -> bool {
-    action == Action::SupervisorDecision
-        || LIFECYCLE_ACTION_TARGETS.iter().any(|target| target.action == action && target.to_state == to_state)
-}
+    pub fn allowed_transition_relation() -> &'static [StateTransition] {
+        &LIFECYCLE_TRANSITIONS
+    }
 
-pub fn allowed_transition(from_state: State, to_state: State) -> bool {
-    LIFECYCLE_TRANSITIONS
-        .iter()
-        .any(|transition| transition.from_state == from_state && transition.to_state == to_state)
-}
+    pub fn action_target_relation() -> &'static [ActionTarget] {
+        &LIFECYCLE_ACTION_TARGETS
+    }
 
-pub fn lifecycle_successor_states(from_state: State) -> Vec<State> {
-    LIFECYCLE_TRANSITIONS
-        .iter()
-        .filter(|transition| transition.from_state == from_state)
-        .map(|transition| transition.to_state)
-        .collect()
-}
+    pub fn action_matches_target(action: Action, to_state: State) -> bool {
+        action == Action::SupervisorDecision
+            || LIFECYCLE_ACTION_TARGETS.iter().any(|target| target.action == action && target.to_state == to_state)
+    }
 
-pub fn reachable_lifecycle_states(from_state: State) -> Vec<State> {
-    let mut reachable = Vec::with_capacity(LIFECYCLE_STATE_COUNT);
-    reachable.push(from_state);
-    let mut cursor = 0;
-    while let Some(current) = reachable.get(cursor).copied() {
-        cursor = cursor.saturating_add(1);
-        for successor in lifecycle_successor_states(current) {
-            if !reachable.contains(&successor) {
-                reachable.push(successor);
+    pub fn allowed_transition(from_state: State, to_state: State) -> bool {
+        LIFECYCLE_TRANSITIONS
+            .iter()
+            .any(|transition| transition.from_state == from_state && transition.to_state == to_state)
+    }
+
+    pub fn lifecycle_successor_states(from_state: State) -> Vec<State> {
+        LIFECYCLE_TRANSITIONS
+            .iter()
+            .filter(|transition| transition.from_state == from_state)
+            .map(|transition| transition.to_state)
+            .collect()
+    }
+
+    pub fn reachable_lifecycle_states(from_state: State) -> Vec<State> {
+        let mut reachable = Vec::with_capacity(LIFECYCLE_STATE_COUNT);
+        reachable.push(from_state);
+        let mut cursor = 0;
+        while let Some(current) = reachable.get(cursor).copied() {
+            cursor = cursor.saturating_add(1);
+            for successor in lifecycle_successor_states(current) {
+                if !reachable.contains(&successor) {
+                    reachable.push(successor);
+                }
             }
         }
+        reachable
     }
-    reachable
-}
 
-pub fn lifecycle_state_reachable(from_state: State, to_state: State) -> bool {
-    reachable_lifecycle_states(from_state).contains(&to_state)
+    pub fn lifecycle_state_reachable(from_state: State, to_state: State) -> bool {
+        reachable_lifecycle_states(from_state).contains(&to_state)
+    }
 }

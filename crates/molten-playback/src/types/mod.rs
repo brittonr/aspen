@@ -1,6 +1,8 @@
+mod evidence;
 mod models;
 mod wire;
 
+pub use self::evidence::*;
 pub use self::models::*;
 pub use self::wire::ChunkPut;
 pub use self::wire::ChunkRangeRead;

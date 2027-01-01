@@ -19,11 +19,13 @@ pub(super) fn run_entropy_conformance(
         explicit_simulation_seed_ref: seed.map(|_| CONFORMANCE_CAPABILITY_REF.to_string()),
     })
     .map_err(|error| core_error("open conformance entropy stream", error))?;
-    let over_limit = profile
+    let over_bound_bytes = profile
         .max_entropy_request_bytes
         .checked_add(1)
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("conformance entropy bound overflow"))?;
-    let request = super::EntropyRequest::Bytes { count: over_limit };
+    let request = super::EntropyRequest::Bytes {
+        count: over_bound_bytes,
+    };
     let is_rejected = match mode {
         super::EntropyMode::DeterministicSimulation => matches!(
             super::draw_deterministic_entropy(profile, generation, &stream, request),
@@ -143,11 +145,11 @@ pub fn poll_timer_with_fault(
     state: &super::TimerState,
     active_generation: u64,
     now_ticks: u64,
-    delivery_capacity: u64,
+    delivery_budget: u64,
     fault: Option<&Fault>,
 ) -> molten_node_host::error::Result<super::TimerTransition> {
     let mut faulted = state.clone();
-    let mut capacity = delivery_capacity;
+    let mut budget = delivery_budget;
     if let Some(fault) = fault {
         match fault {
             Fault::DelayTimer { key, ticks } if key == &state.key => {
@@ -157,7 +159,7 @@ pub fn poll_timer_with_fault(
             }
             Fault::DropTimerDelivery { key } if key == &state.key => {
                 faulted.overload = super::TimerOverloadPolicy::DropDue;
-                capacity = 0;
+                budget = 0;
             }
             Fault::CancelTimer { key } if key == &state.key => {
                 return super::cancel_timer(&faulted, active_generation)
@@ -166,7 +168,7 @@ pub fn poll_timer_with_fault(
             _ => {}
         }
     }
-    super::poll_timer(&faulted, active_generation, now_ticks, capacity)
+    super::poll_timer(&faulted, active_generation, now_ticks, budget)
         .map_err(|error| core_error("poll faulted timer", error))
 }
 

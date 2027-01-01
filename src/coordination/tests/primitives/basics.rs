@@ -64,9 +64,9 @@ fn coordination_rejects_malformed_content_refs() {
             service_id: DEFAULT_COORDINATION_SERVICE_ID.to_string(),
             services: vec![SERVICE_LOCK.to_string(), SERVICE_QUEUE.to_string()],
             control_group_ref: invalid.to_string(),
-            queue_capacity: DEFAULT_COORDINATION_QUEUE_CAPACITY,
-            semaphore_capacity: DEFAULT_COORDINATION_SEMAPHORE_CAPACITY,
-            rate_limit: DEFAULT_COORDINATION_RATE_LIMIT,
+            max_queue_items: DEFAULT_COORDINATION_QUEUE_CAPACITY,
+            max_semaphore_holders: DEFAULT_COORDINATION_SEMAPHORE_CAPACITY,
+            max_rate_acquisitions: DEFAULT_COORDINATION_RATE_LIMIT,
             barrier_parties: DEFAULT_COORDINATION_BARRIER_PARTIES,
             policy_refs: policy_refs.clone(),
             resource_refs: resource_refs.clone(),
@@ -170,7 +170,7 @@ fn queue_fifo_duplicate_overflow_and_resource_denial_are_receipted() {
     assert_eq!(coord_runtime.state.queues.get("queue:test").expect("queue")[0], "two");
 
     let mut small = runtime();
-    small.manifest.queue_capacity = 1;
+    small.manifest.max_queue_items = 1;
     apply_coordination_request(
         &mut small,
         &request(SERVICE_QUEUE, OP_ENQUEUE, "queue:small", "p", 1, Some(record("item", vec![string("a")]))),

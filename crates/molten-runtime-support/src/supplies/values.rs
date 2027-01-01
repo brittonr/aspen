@@ -32,16 +32,17 @@ pub fn apply_mailbox_backpressure(queue: &[String], message_ref: &str, max_slots
         .map_err(Failure::from_kernel)
 }
 
-pub fn enforce_assertion_bound(current: u64, limit: u64, assertion_ref: &str) -> Result<ResourceDecision> {
-    molten_resources_core::grants::enforce_assertion_bound(current, limit, assertion_ref).map_err(Failure::from_kernel)
+pub fn enforce_assertion_bound(current: u64, max_assertions: u64, assertion_ref: &str) -> Result<ResourceDecision> {
+    molten_resources_core::grants::enforce_assertion_bound(current, max_assertions, assertion_ref)
+        .map_err(Failure::from_kernel)
 }
 
 pub fn deterministic_schedule(tasks: &[SchedulerTask], quantum: u64) -> Result<PackedValue> {
     molten_resources_core::grants::deterministic_schedule(tasks, quantum).map_err(Failure::from_kernel)
 }
 
-pub fn adapter_budget_decision(kind: &str, requested: u64, limit: u64, context: &str) -> Result<ResourceDecision> {
-    molten_resources_core::grants::adapter_budget_decision(kind, requested, limit, context)
+pub fn adapter_budget_decision(kind: &str, requested: u64, budget_cap: u64, context: &str) -> Result<ResourceDecision> {
+    molten_resources_core::grants::adapter_budget_decision(kind, requested, budget_cap, context)
         .map_err(Failure::from_kernel)
 }
 

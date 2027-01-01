@@ -18,18 +18,10 @@ pub mod shadow_upgrade {
 }
 mod store;
 
-pub use orchestrator::ConsumeError;
-pub use orchestrator::ConsumeOutcome;
-pub use orchestrator::ConsumerRequest;
-pub use orchestrator::MappedBundle;
-pub use orchestrator::consume_bundle;
-pub use ports::AdmissionPortError;
-pub use ports::BundleSource;
-pub use ports::CurrentAdmissionPort;
-pub use ports::SourceError;
-pub use record::ConsumerMappingObservation;
-pub use record::ConsumerReceipt;
-pub use store::CapabilityBundleSource;
+pub use orchestrator::*;
+pub use ports::*;
+pub use record::*;
+pub use store::*;
 
 /// Immutable executable-extent source repository.
 pub const EXECUTABLE_EXTENT_REPOSITORY: &str = "rad://z37R1bP1kHcELs89RNbQRaqbCVKxB";

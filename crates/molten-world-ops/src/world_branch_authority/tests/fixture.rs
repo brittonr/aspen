@@ -19,8 +19,8 @@ pub(super) fn content_ref(label: &str) -> String {
     format!("blake3:{}", hasher.finalize().to_hex())
 }
 
-fn scope(resource: &str, abilities: &[&str], limit: u64) -> NormalizedCapabilityScope {
-    NormalizedCapabilityScope::new(resource, abilities.iter().map(|ability| (*ability).to_string()), Some(limit))
+fn scope(resource: &str, abilities: &[&str], quota: u64) -> NormalizedCapabilityScope {
+    NormalizedCapabilityScope::new(resource, abilities.iter().map(|ability| (*ability).to_string()), Some(quota))
         .expect("valid test scope")
 }
 

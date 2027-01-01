@@ -8,7 +8,7 @@ pub enum EffectRequest {
     KvWrite { key: String, value: Vec<u8> },
     DataspaceAssert { assertion: Vec<u8> },
     DataspaceRetract { handle: String },
-    TimerSchedule { timer_id: String, delay_ticks: u64 },
+    TimerSchedule { timer_id: String, wait_ticks: u64 },
     BlobGet { content_ref: String },
     BlobPut { payload: Vec<u8> },
     EmitTelemetry { metric: String, value: u64 },
@@ -53,9 +53,9 @@ impl EffectRequest {
             ],
             Self::DataspaceAssert { assertion } => vec![preserves::IOValue::bytes(assertion.clone())],
             Self::DataspaceRetract { handle } => vec![molten_preserves_shell::string(handle)],
-            Self::TimerSchedule { timer_id, delay_ticks } => vec![
+            Self::TimerSchedule { timer_id, wait_ticks } => vec![
                 molten_preserves_shell::string(timer_id),
-                molten_preserves_shell::u64_value(*delay_ticks),
+                molten_preserves_shell::u64_value(*wait_ticks),
             ],
             Self::BlobGet { content_ref } => vec![molten_preserves_shell::string(content_ref)],
             Self::BlobPut { payload } => vec![preserves::IOValue::bytes(payload.clone())],
@@ -80,10 +80,7 @@ impl EffectRequest {
     pub fn decode_canonical(bytes: &[u8], max_bytes: u64) -> Result<Self, super::types::EffectDispatchError> {
         let observed = crate::usize_to_u64(bytes.len());
         if observed > max_bytes {
-            return Err(super::types::EffectDispatchError::PayloadLimitExceeded {
-                observed,
-                limit: max_bytes,
-            });
+            return Err(super::types::EffectDispatchError::PayloadLimitExceeded { observed, max_bytes });
         }
         let value = molten_preserves_shell::parse_canonical_bytes(bytes)
             .map_err(|e| super::types::EffectDispatchError::Codec(e.to_string()))?;
@@ -143,10 +140,7 @@ impl EffectResponse {
     pub fn decode_canonical(bytes: &[u8], max_bytes: u64) -> Result<Self, super::types::EffectDispatchError> {
         let observed = crate::usize_to_u64(bytes.len());
         if observed > max_bytes {
-            return Err(super::types::EffectDispatchError::PayloadLimitExceeded {
-                observed,
-                limit: max_bytes,
-            });
+            return Err(super::types::EffectDispatchError::PayloadLimitExceeded { observed, max_bytes });
         }
         let value = molten_preserves_shell::parse_canonical_bytes(bytes)
             .map_err(|e| super::types::EffectDispatchError::Codec(e.to_string()))?;

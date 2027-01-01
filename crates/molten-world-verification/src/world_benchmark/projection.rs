@@ -37,6 +37,7 @@ struct BoundsView {
     max_references: u64,
     max_keys: u64,
     max_conflicts: u64,
+    #[serde(rename = "max_duration_nanoseconds")]
     max_duration_ns: u64,
     max_peak_memory_bytes: u64,
 }

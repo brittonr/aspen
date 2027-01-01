@@ -40,8 +40,8 @@ fn draw_step(tc: &hegel::TestCase) -> Step {
 }
 
 fn draw_schedule(tc: &hegel::TestCase) -> Vec<Step> {
-    let length = tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(MAX_STEPS));
-    (0..length).map(|_| draw_step(tc)).collect()
+    let step_count = tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(MAX_STEPS));
+    (0..step_count).map(|_| draw_step(tc)).collect()
 }
 
 /// The group, the envelopes in flight, and every step's input and outcome as the kernel returned

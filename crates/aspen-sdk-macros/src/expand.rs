@@ -42,21 +42,21 @@ fn build_inherent_impl(
     let self_ty = &impl_block.self_ty;
     let (impl_generics, _ty_generics, where_clause) = impl_block.generics.split_for_impl();
     let kind_variant = match role {
-        crate::parse::MacroRole::Actor => quote::quote! { #sdk::ComponentKind::Actor },
-        crate::parse::MacroRole::Service => quote::quote! { #sdk::ComponentKind::Service },
+        crate::parse::MacroRole::Actor => quote::quote! { #sdk::contract::ComponentKind::Actor },
+        crate::parse::MacroRole::Service => quote::quote! { #sdk::contract::ComponentKind::Service },
     };
     let interface_tokens: Vec<proc_macro2::TokenStream> = interfaces
         .iter()
         .map(|spec| {
             let ident = syn::Ident::new(spec.variant_name(), proc_macro2::Span::call_site());
-            quote::quote! { #sdk::FabricInterface::#ident }
+            quote::quote! { #sdk::contract::FabricInterface::#ident }
         })
         .collect();
 
     quote::quote! {
         impl #impl_generics #self_ty #where_clause {
             /// Canonical component descriptor generated for `aspen:fabric@1.0.0`.
-            pub const DESCRIPTOR: #sdk::ComponentDescriptor = #sdk::ComponentDescriptor {
+            pub const DESCRIPTOR: #sdk::contract::ComponentDescriptor = #sdk::contract::ComponentDescriptor {
                 name: #component_name,
                 kind: #kind_variant,
                 wit_package: #sdk::WIT_PACKAGE,
@@ -67,10 +67,10 @@ fn build_inherent_impl(
             /// Canonical Preserves byte-level invocation entrypoint matching `aspen:fabric@1.0.0#invoke`.
             pub fn invoke_canonical(
                 &mut self,
-                ctx: &mut #sdk::ActorContext<'_>,
+                ctx: &mut #sdk::turn::ActorContext<'_>,
                 raw_input: &[u8],
             ) -> ::core::result::Result<::alloc::vec::Vec<u8>, ::alloc::string::String> {
-                #sdk::dispatch_invoke(self, ctx, raw_input)
+                #sdk::contract::dispatch_invoke(self, ctx, raw_input)
             }
         }
     }
@@ -88,18 +88,18 @@ fn build_handler_impl(
     let error_ty = &sig.error_ty;
 
     quote::quote! {
-        impl #impl_generics #sdk::ActorHandler for #self_ty #where_clause {
+        impl #impl_generics #sdk::contract::ActorHandler for #self_ty #where_clause {
             type Input = #input_ty;
             type Output = #output_ty;
             type Error = #error_ty;
 
-            fn descriptor(&self) -> #sdk::ComponentDescriptor {
+            fn descriptor(&self) -> #sdk::contract::ComponentDescriptor {
                 Self::DESCRIPTOR
             }
 
             fn handle(
                 &mut self,
-                ctx: &mut #sdk::ActorContext<'_>,
+                ctx: &mut #sdk::turn::ActorContext<'_>,
                 input: Self::Input,
             ) -> ::core::result::Result<Self::Output, Self::Error> {
                 Self::handle(self, ctx, input)
@@ -119,8 +119,8 @@ fn build_service_impl(
             let self_ty = &impl_block.self_ty;
             let (impl_generics, _ty_generics, where_clause) = impl_block.generics.split_for_impl();
             quote::quote! {
-                impl #impl_generics #sdk::ServiceHandler for #self_ty #where_clause {
-                    fn service_descriptor(&self) -> #sdk::ComponentDescriptor {
+                impl #impl_generics #sdk::contract::ServiceHandler for #self_ty #where_clause {
+                    fn service_descriptor(&self) -> #sdk::contract::ComponentDescriptor {
                         Self::DESCRIPTOR
                     }
                 }

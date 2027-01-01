@@ -115,7 +115,7 @@ pub(super) fn test_driver(
         transfers_accepted: 0,
         last_error: None,
         ticks_since_reset: 0,
-        election_timeout_ticks: 6,
+        election_deadline_ticks: 6,
         heartbeat_ticks_elapsed: 0,
         non_preferred_leader_ticks: 0,
         transfer_cooldown_ticks: 0,

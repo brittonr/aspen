@@ -27,7 +27,7 @@ pub enum ShadowRebaseError {
     InvalidIdentifier { field: &'static str, value: String },
     InvalidDigest { field: &'static str, value: String },
     CandidateModuleDigestMismatch { declared: String, actual: String },
-    MemoryBoundsExceeded { source_pages: u32, limit_pages: u32 },
+    MemoryBoundsExceeded { source_pages: u32, max_pages: u32 },
     ShadowHostRejected { reason: String },
     ParityMismatch { expected_return: i64, observed_return: i64 },
     ReceiptDigestMismatch { expected: String, actual: String },
@@ -45,8 +45,8 @@ impl std::fmt::Display for ShadowRebaseError {
             }
             Self::MemoryBoundsExceeded {
                 source_pages,
-                limit_pages,
-            } => write!(f, "source actor linear memory {source_pages} pages exceeds shadow limit {limit_pages}"),
+                max_pages,
+            } => write!(f, "source actor linear memory {source_pages} pages exceeds shadow limit {max_pages}"),
             Self::ShadowHostRejected { reason } => write!(f, "shadow Wasm host execution failed: {reason}"),
             Self::ParityMismatch {
                 expected_return,
@@ -113,7 +113,7 @@ pub fn execute_shadow_wasm_rebase<B: EffectBackend + 'static>(
     if request.source_snapshot.linear_memory_pages > request.limits.max_memory_pages {
         return Err(ShadowRebaseError::MemoryBoundsExceeded {
             source_pages: request.source_snapshot.linear_memory_pages,
-            limit_pages: request.limits.max_memory_pages,
+            max_pages: request.limits.max_memory_pages,
         });
     }
 

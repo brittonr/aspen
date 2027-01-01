@@ -74,7 +74,7 @@ fn empty_registry_results_and_denials_match_capture() {
     assert_eq!(short, "invalid harness artifact: short id abcdef0123 did not resolve");
     let empty_prefix = crate::inventory::resolve_short_id(&registry, None, &ShortIdInput {
         prefix: String::new(),
-        min_length: 8,
+        min_chars: 8,
         visibility: VisibilityInput::default(),
     });
     let message = empty_prefix.expect_err("empty prefix").to_string();
@@ -247,7 +247,7 @@ fn assert_chunk_and_short_ids(fixture: &Populated) {
     }
     let resolution = crate::inventory::resolve_short_id(&fixture.registry, Some(&fixture.ledger), &ShortIdInput {
         prefix: fixture.doc[7..19].to_string(),
-        min_length: 8,
+        min_chars: 8,
         visibility: VisibilityInput::default(),
     })
     .expect("short id");

@@ -6,14 +6,20 @@ type IoValue = preserves::IOValue;
 type PackedValue = molten_preserves_core::model::PackedValue;
 type Result<T, E = molten_node_host::error::Failure> = core::result::Result<T, E>;
 
-pub use molten_service_fsm_core::worker::EvidenceInput;
-pub use molten_service_fsm_core::worker::Replay;
-pub use molten_service_fsm_core::worker::Suite;
+mod types {
+    pub use molten_service_fsm_core::worker::EvidenceInput;
+    pub use molten_service_fsm_core::worker::Replay;
+    pub use molten_service_fsm_core::worker::Suite;
 
-/// The records a suite is built from, as shell values.
-pub type SuiteInput = molten_service_fsm_core::worker::SuiteInput<IoValue>;
-/// A suite run, or a parsed run report, with shell values.
-pub type Run = molten_service_fsm_core::worker::Run<IoValue>;
+    use super::*;
+
+    /// The records a suite is built from, as shell values.
+    pub type SuiteInput = molten_service_fsm_core::worker::SuiteInput<IoValue>;
+    /// A suite run, or a parsed run report, with shell values.
+    pub type Run = molten_service_fsm_core::worker::Run<IoValue>;
+}
+
+pub use self::types::*;
 
 fn kernel<T>(result: molten_service_fsm_core::denial::Result<T>) -> Result<T> {
     result.map_err(molten_node_host::error::Failure::from_kernel)

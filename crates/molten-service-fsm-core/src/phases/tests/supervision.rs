@@ -137,8 +137,8 @@ fn readiness_probe() -> LifecycleProbe {
 fn probe_result_status_refs_obey_lifecycle_reference_bound() {
     // r[verify molten.runtime_spine.lifecycle_probe_result_bound]
     let mut probes = vec![readiness_probe(); crate::phases::values::MAX_REFS];
-    let limit = crate::phases::values::MAX_REFS;
-    assert_eq!(validate_probe_results(&probes, 1).expect("exact lifecycle ref limit").len(), limit);
+    let max_refs = crate::phases::values::MAX_REFS;
+    assert_eq!(validate_probe_results(&probes, 1).expect("exact lifecycle ref limit").len(), max_refs);
     probes.push(probes[0].clone());
     let error = validate_probe_results(&probes, 1).expect_err("additional status ref must be denied");
     assert!(error.to_string().contains("probe results exceed lifecycle bound"));

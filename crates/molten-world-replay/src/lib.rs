@@ -16,15 +16,19 @@ pub mod quarantine;
 mod records;
 mod service;
 
-pub use adapters::*;
-pub use boundary::*;
+mod facade {
+    pub use crate::adapters::*;
+    pub use crate::boundary::*;
+    pub use crate::ports::*;
+    pub use crate::records::*;
+    pub use crate::service::*;
+}
+
 pub use cluster_pre_canary::*;
+pub use facade::*;
 pub use forensic_capsule::*;
 pub use policy_rebase::*;
-pub use ports::*;
 pub use quarantine::*;
-pub use records::*;
-pub use service::*;
 
 #[cfg(test)]
 mod tests;

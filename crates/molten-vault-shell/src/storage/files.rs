@@ -60,9 +60,9 @@ pub fn read_bounded_regular_file(path: &std::path::Path, max_bytes: u64) -> core
     if !opened_meta.file_type().is_file() {
         return Err(format!("{} must be a regular file", path.display()));
     }
-    let limit = max_bytes.saturating_add(1);
+    let read_limit_bytes = max_bytes.saturating_add(1);
     let mut out = Vec::new();
-    file.take(limit)
+    file.take(read_limit_bytes)
         .read_to_end(&mut out)
         .map_err(|err| format!("cannot read {}: {err}", path.display()))?;
     if (out.len() as u64) > max_bytes {

@@ -4,11 +4,16 @@
 //! [`validate`] rejects any profile the Nickel contract rejects, so the routing core never runs on
 //! an unbounded or silently defaulted policy.
 
-pub const ROUTING_PROFILE_SCHEMA: &str = "molten.consensus.fastpath-routing-profile.v1";
-/// The only routing default: every operation takes the original path.
-pub const ORIGINAL_ONLY_ROUTING_REF: &str = "original-only-routing-v1";
-/// Resource, latency-ratio, and conflict thresholds are fractions in thousandths.
-pub const PERMILLE_SCALE: u32 = 1000;
+mod constants {
+    pub const ROUTING_PROFILE_SCHEMA: &str = "molten.consensus.fastpath-routing-profile.v1";
+    /// The only routing default: every operation takes the original path.
+    pub const ORIGINAL_ONLY_ROUTING_REF: &str = "original-only-routing-v1";
+    /// Resource, latency-ratio, and conflict thresholds are fractions in thousandths.
+    pub const PERMILLE_SCALE: u32 = 1000;
+}
+
+pub use self::constants::*;
+
 const THREE_REPLICAS: u32 = 3;
 const FIVE_REPLICAS: u32 = 5;
 const REQUIRED_NON_CLAIMS: [&str; 3] = [
@@ -37,76 +42,80 @@ pub enum MissingTelemetryPolicy {
     Deny,
 }
 
-/// A named observation window: samples younger than `span_ticks` count, and fewer than
-/// `min_samples` of them is missing telemetry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ObservationWindow {
-    pub span_ticks: u64,
-    pub min_samples: u32,
+mod tuning {
+    /// A named observation window: samples younger than `span_ticks` count, and fewer than
+    /// `min_samples` of them is missing telemetry.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct ObservationWindow {
+        pub span_ticks: u64,
+        pub min_samples: u32,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct ObservationWindows {
+        pub health: ObservationWindow,
+        pub latency: ObservationWindow,
+        pub conflict: ObservationWindow,
+        pub resource: ObservationWindow,
+        pub attempts: ObservationWindow,
+    }
+
+    /// Fast attempts and probes allowed per attempt window, and the minimum spacing of probes.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct AttemptBounds {
+        pub max_fast_attempts: u32,
+        pub max_probes: u32,
+        pub probe_spacing_ticks: u64,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct ResourceThresholds {
+        pub max_inflight_fast_attempts: u32,
+        pub max_fast_resource_permille: u32,
+    }
+
+    /// The fast path is worth attempting only when base latency reaches `min_base_rtt_ticks` and
+    /// the fast path's mean latency stays within `max_fast_to_base_permille` of the base's.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct LatencyThresholds {
+        pub min_base_rtt_ticks: u64,
+        pub max_fast_to_base_permille: u32,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct ConflictThresholds {
+        pub max_conflict_permille: u32,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct HealthRequirements {
+        pub max_unhealthy_samples: u32,
+    }
+
+    /// The declared topology the telemetry must have been gathered on.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct TopologyInputs {
+        pub placement_ref: alloc::string::String,
+        pub replica_count: u32,
+        pub locality_ref: alloc::string::String,
+    }
+
+    /// Each saturation sample within `lookback_ticks` multiplies the backoff, from `initial_ticks`
+    /// up to `max_ticks`, after the latest saturation sample.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct BackoffPolicy {
+        pub lookback_ticks: u64,
+        pub initial_ticks: u64,
+        pub max_ticks: u64,
+        pub multiplier: u32,
+    }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ObservationWindows {
-    pub health: ObservationWindow,
-    pub latency: ObservationWindow,
-    pub conflict: ObservationWindow,
-    pub resource: ObservationWindow,
-    pub attempts: ObservationWindow,
-}
-
-/// Fast attempts and probes allowed per attempt window, and the minimum spacing of probes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AttemptBounds {
-    pub max_fast_attempts: u32,
-    pub max_probes: u32,
-    pub probe_interval_ticks: u64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ResourceThresholds {
-    pub max_inflight_fast_attempts: u32,
-    pub max_fast_resource_permille: u32,
-}
-
-/// The fast path is worth attempting only when base latency reaches `min_base_latency_ticks` and
-/// the fast path's mean latency stays within `max_fast_to_base_latency_permille` of the base's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LatencyThresholds {
-    pub min_base_latency_ticks: u64,
-    pub max_fast_to_base_latency_permille: u32,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ConflictThresholds {
-    pub max_conflict_permille: u32,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct HealthRequirements {
-    pub max_unhealthy_samples: u32,
-}
-
-/// The declared topology the telemetry must have been gathered on.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TopologyInputs {
-    pub placement_ref: alloc::string::String,
-    pub replica_count: u32,
-    pub locality_ref: alloc::string::String,
-}
-
-/// Each saturation sample within `lookback_ticks` multiplies the backoff, from `initial_ticks` up
-/// to `max_ticks`, after the latest saturation sample.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BackoffPolicy {
-    pub lookback_ticks: u64,
-    pub initial_ticks: u64,
-    pub max_ticks: u64,
-    pub multiplier: u32,
-}
+pub use self::tuning::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdaptivePolicy {
-    pub telemetry_capacity: u32,
+    pub telemetry_slots: u32,
     pub windows: ObservationWindows,
     pub attempts: AttemptBounds,
     pub resources: ResourceThresholds,
@@ -198,8 +207,8 @@ pub fn validate(profile: &RoutingProfile) -> Result<(), RoutingIssue> {
 }
 
 fn validate_adaptive(policy: &AdaptivePolicy) -> Result<(), RoutingIssue> {
-    let capacity = policy.telemetry_capacity;
-    require(capacity > 0, RoutingIssue::OutOfRange("telemetry_capacity"))?;
+    let slots = policy.telemetry_slots;
+    require(slots > 0, RoutingIssue::OutOfRange("telemetry_capacity"))?;
     let windows = &policy.windows;
     for (name, window) in [
         ("windows.health", windows.health),
@@ -208,7 +217,7 @@ fn validate_adaptive(policy: &AdaptivePolicy) -> Result<(), RoutingIssue> {
         ("windows.resource", windows.resource),
         ("windows.attempts", windows.attempts),
     ] {
-        let is_bounded = window.span_ticks > 0 && (1..=capacity).contains(&window.min_samples);
+        let is_bounded = window.span_ticks > 0 && (1..=slots).contains(&window.min_samples);
         require(is_bounded, RoutingIssue::OutOfRange(name))?;
     }
     validate_bounds(policy)?;
@@ -221,18 +230,18 @@ fn validate_bounds(policy: &AdaptivePolicy) -> Result<(), RoutingIssue> {
     require(attempts.max_fast_attempts > 0, RoutingIssue::OutOfRange("attempts.max_fast_attempts"))?;
     let is_probe_bounded = (1..=attempts.max_fast_attempts).contains(&attempts.max_probes);
     require(is_probe_bounded, RoutingIssue::OutOfRange("attempts.max_probes"))?;
-    require(attempts.probe_interval_ticks > 0, RoutingIssue::OutOfRange("attempts.probe_interval_ticks"))?;
+    require(attempts.probe_spacing_ticks > 0, RoutingIssue::OutOfRange("attempts.probe_interval_ticks"))?;
     let is_inflight_bounded = policy.resources.max_inflight_fast_attempts > 0;
     require(is_inflight_bounded, RoutingIssue::OutOfRange("resources.max_inflight_fast_attempts"))?;
     let is_resource_scaled = (1..=PERMILLE_SCALE).contains(&policy.resources.max_fast_resource_permille);
     require(is_resource_scaled, RoutingIssue::OutOfRange("resources.max_fast_resource_permille"))?;
-    let is_base_latency_declared = policy.latency.min_base_latency_ticks > 0;
+    let is_base_latency_declared = policy.latency.min_base_rtt_ticks > 0;
     require(is_base_latency_declared, RoutingIssue::OutOfRange("latency.min_base_latency_ticks"))?;
-    let is_ratio_scaled = (1..=PERMILLE_SCALE).contains(&policy.latency.max_fast_to_base_latency_permille);
+    let is_ratio_scaled = (1..=PERMILLE_SCALE).contains(&policy.latency.max_fast_to_base_permille);
     require(is_ratio_scaled, RoutingIssue::OutOfRange("latency.max_fast_to_base_latency_permille"))?;
     let is_conflict_scaled = policy.conflict.max_conflict_permille <= PERMILLE_SCALE;
     require(is_conflict_scaled, RoutingIssue::OutOfRange("conflict.max_conflict_permille"))?;
-    let is_unhealthy_bounded = policy.health.max_unhealthy_samples < policy.telemetry_capacity;
+    let is_unhealthy_bounded = policy.health.max_unhealthy_samples < policy.telemetry_slots;
     require(is_unhealthy_bounded, RoutingIssue::OutOfRange("health.max_unhealthy_samples"))
 }
 

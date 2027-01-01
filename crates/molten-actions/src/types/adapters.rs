@@ -1,0 +1,11 @@
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_BLOB;
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_DATASPACE;
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_HOSTCALL;
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_NETWORK;
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_REMOTE_SYNC;
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_REPLAY_RECORD;
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_STORAGE;
+pub use molten_capability_authority_core::actions::EFFECT_RESOURCE_CLASS_DEFAULT;
+pub use molten_capability_authority_core::actions::TRANSFER_ATTENUATED_DELEGATION;
+pub use molten_capability_authority_core::actions::TRANSFER_LOCAL_ONLY;
+pub use molten_capability_authority_core::actions::TRANSFER_REMOTE_PROXY;

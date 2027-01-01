@@ -82,11 +82,11 @@ fn persist_snapshot_compacts_redb_file_size() -> Result<(), Box<dyn std::error::
     }
     drop(store);
 
-    let db_size = std::fs::metadata(dir.path().join("raft.redb"))?.len();
+    let db_size_bytes = std::fs::metadata(dir.path().join("raft.redb"))?.len();
     let max_expected_bytes = 12 * 1024 * 1024;
     assert!(
-        db_size < max_expected_bytes,
-        "expected compacted raft.redb to stay below {max_expected_bytes} bytes, got {db_size} bytes"
+        db_size_bytes < max_expected_bytes,
+        "expected compacted raft.redb to stay below {max_expected_bytes} bytes, got {db_size_bytes} bytes"
     );
     Ok(())
 }

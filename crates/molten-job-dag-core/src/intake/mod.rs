@@ -16,11 +16,90 @@ pub use gate::*;
 pub use launch::*;
 pub use targets::*;
 
-pub use crate::codec::guards::validate_ref;
-pub use crate::codec::guards::validate_request_materialization;
 use crate::codec::*;
 use crate::denial::*;
 use crate::limits::*;
+
+mod forms {
+    pub use crate::codec::guards::validate_ref;
+    pub use crate::codec::guards::validate_request_materialization;
+    #[cfg(not(test))]
+    #[allow(unused_imports)]
+    use crate::prelude::*;
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ArtifactContentRef {
+        pub content_ref: String,
+        pub size_bytes: u64,
+        pub format: String,
+        pub schema_ref: Option<String>,
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct OutputRequestValueInput<'a> {
+        pub dag_ref: &'a str,
+        pub roots: &'a [String],
+        pub materialization: &'a str,
+        pub policy_refs: &'a [String],
+        pub handler_profile_ref: Option<&'a str>,
+        pub seed_config_ref: Option<&'a str>,
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct SyncRequestValueInput<'a> {
+        pub job_ref: &'a str,
+        pub stage_ids: &'a [String],
+        pub target_peer: &'a str,
+        pub policy_refs: &'a [String],
+        pub capability_refs: &'a [String],
+        pub evidence_refs: &'a [String],
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct AdmissionRequestValueInput<'a> {
+        pub job_ref: &'a str,
+        pub sync_ref: &'a str,
+        pub stage_ids: &'a [String],
+        pub target_peer: &'a str,
+        pub policy_refs: &'a [String],
+        pub capability_refs: &'a [String],
+        pub evidence_refs: &'a [String],
+        pub resource_refs: &'a [String],
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct ExecutionRequestValueInput<'a> {
+        pub job_ref: &'a str,
+        pub admission_ref: &'a str,
+        pub stage_ids: &'a [String],
+        pub target_peer: &'a str,
+        pub storage_profile_ref: &'a str,
+        pub cache_profile_ref: &'a str,
+        pub chunk_profile_ref: &'a str,
+        pub policy_refs: &'a [String],
+        pub capability_refs: &'a [String],
+        pub resource_refs: &'a [String],
+    }
+
+    #[derive(Debug, Clone)]
+    pub struct BlobRefSubmissionValueInput<'a> {
+        pub job_id: &'a str,
+        pub operation_id: &'a str,
+        pub executable: ArtifactContentRef,
+        pub inputs: Vec<ArtifactContentRef>,
+        pub output_mode: &'a str,
+        pub input_schema_refs: &'a [String],
+        pub output_schema_refs: &'a [String],
+        pub effect_manifest_refs: &'a [String],
+        pub handler_profile: &'a str,
+        pub context_ref: &'a str,
+        pub policy_refs: &'a [String],
+        pub provenance_refs: &'a [String],
+        pub evidence_refs: &'a [String],
+    }
+}
+
+pub use self::forms::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutputRequest<V = PackedValue> {
@@ -77,14 +156,6 @@ pub struct ExecutionRequest<V = PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ArtifactContentRef {
-    pub content_ref: String,
-    pub size: u64,
-    pub format: String,
-    pub schema_ref: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlobRefSubmission<V = PackedValue> {
     pub submission_ref: String,
     pub job_id: String,
@@ -101,69 +172,6 @@ pub struct BlobRefSubmission<V = PackedValue> {
     pub provenance_refs: Vec<String>,
     pub evidence_refs: Vec<String>,
     pub value: V,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct OutputRequestValueInput<'a> {
-    pub dag_ref: &'a str,
-    pub roots: &'a [String],
-    pub materialization: &'a str,
-    pub policy_refs: &'a [String],
-    pub handler_profile_ref: Option<&'a str>,
-    pub seed_config_ref: Option<&'a str>,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct SyncRequestValueInput<'a> {
-    pub job_ref: &'a str,
-    pub stage_ids: &'a [String],
-    pub target_peer: &'a str,
-    pub policy_refs: &'a [String],
-    pub capability_refs: &'a [String],
-    pub evidence_refs: &'a [String],
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct AdmissionRequestValueInput<'a> {
-    pub job_ref: &'a str,
-    pub sync_ref: &'a str,
-    pub stage_ids: &'a [String],
-    pub target_peer: &'a str,
-    pub policy_refs: &'a [String],
-    pub capability_refs: &'a [String],
-    pub evidence_refs: &'a [String],
-    pub resource_refs: &'a [String],
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ExecutionRequestValueInput<'a> {
-    pub job_ref: &'a str,
-    pub admission_ref: &'a str,
-    pub stage_ids: &'a [String],
-    pub target_peer: &'a str,
-    pub storage_profile_ref: &'a str,
-    pub cache_profile_ref: &'a str,
-    pub chunk_profile_ref: &'a str,
-    pub policy_refs: &'a [String],
-    pub capability_refs: &'a [String],
-    pub resource_refs: &'a [String],
-}
-
-#[derive(Debug, Clone)]
-pub struct BlobRefSubmissionValueInput<'a> {
-    pub job_id: &'a str,
-    pub operation_id: &'a str,
-    pub executable: ArtifactContentRef,
-    pub inputs: Vec<ArtifactContentRef>,
-    pub output_mode: &'a str,
-    pub input_schema_refs: &'a [String],
-    pub output_schema_refs: &'a [String],
-    pub effect_manifest_refs: &'a [String],
-    pub handler_profile: &'a str,
-    pub context_ref: &'a str,
-    pub policy_refs: &'a [String],
-    pub provenance_refs: &'a [String],
-    pub evidence_refs: &'a [String],
 }
 
 revalue!(OutputRequest { request_ref, dag_ref, roots, materialization, policy_refs, handler_profile_ref, seed_config_ref } values { value });

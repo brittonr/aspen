@@ -147,9 +147,9 @@ fn derived_schema(context: &'static str, fields: &[String]) -> molten_node_host:
 fn derived(context: &'static str, fields: &[&str]) -> molten_node_host::error::Result<String> {
     let mut hasher = blake3::Hasher::new_derive_key(context);
     for field in fields {
-        let length = u64::try_from(field.len())
+        let len_bytes = u64::try_from(field.len())
             .map_err(|_| molten_node_host::error::Failure::invalid_harness("DAG domain field length exceeds u64"))?;
-        hasher.update(&length.to_be_bytes());
+        hasher.update(&len_bytes.to_be_bytes());
         hasher.update(field.as_bytes());
     }
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))

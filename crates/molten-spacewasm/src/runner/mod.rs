@@ -125,7 +125,7 @@ impl Engine {
             binding: start.binding.clone(),
             current: start.current,
             port: start.host,
-            limit: hostcall_bytes,
+            max_hostcall_bytes: hostcall_bytes,
             calls: std::cell::RefCell::new(Vec::new()),
             failure: std::cell::RefCell::new(None),
             pending: std::cell::Cell::new(None),

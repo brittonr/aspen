@@ -126,12 +126,12 @@ pub fn run_timer_adapter_conformance<A: TimerClockAdapter>(
         return Err(molten_node_host::error::Failure::invalid_harness("timer adapter profile mismatch"));
     }
     let start = adapter.now_ticks()?;
-    let delay = match profile.kind {
+    let step_ticks = match profile.kind {
         super::TimeProfileKind::Live => LIVE_CONFORMANCE_DELAY_NANOS,
         super::TimeProfileKind::DeterministicSimulation => 1,
     };
     let deadline = start
-        .checked_add(delay)
+        .checked_add(step_ticks)
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("conformance deadline overflow"))?;
     let request = conformance_timer_request(TimerRequestInput {
         profile,

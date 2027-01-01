@@ -217,7 +217,7 @@ impl WorldReplayImportValidationPort for ImportValidation {
         Ok(PlaybackImportVerification {
             object_ref: member.object_ref.clone(),
             observation_ref: digest(&format!("verified-{}", member.object_ref)),
-            byte_length: member.length_bytes,
+            length_bytes: member.length_bytes,
             canonical: !is_denied || !self.fail_canonical,
             identity_verified: !is_denied || !self.fail_identity,
             sensitive_plaintext_found: is_denied && self.sensitive,

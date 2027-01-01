@@ -22,7 +22,8 @@ pub enum CoordinationOutcome {
     },
     SemaphoreConfigured {
         key: String,
-        capacity: u64,
+        #[serde(rename = "capacity")]
+        max_permits: u64,
     },
     SemaphoreGranted {
         key: String,

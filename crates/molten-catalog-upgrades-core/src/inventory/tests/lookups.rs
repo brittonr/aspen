@@ -9,10 +9,10 @@ use crate::inventory::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-fn resolve(prefix: &str, min_length: usize, candidates: Vec<String>) -> ShortIdResolution {
+fn resolve(prefix: &str, min_chars: usize, candidates: Vec<String>) -> ShortIdResolution {
     let input = ShortIdInput {
         prefix: prefix.to_string(),
-        min_length,
+        min_chars,
         visibility: full_visibility(),
     };
     crate::inventory::resolve_short_id(&input, candidates).expect("resolution")
@@ -67,9 +67,9 @@ fn empty_registry_denials_match_capture() {
             "bab5241ac2af4132f50443f28c9305e4a22f58a817d32c78d6d51028c42bc8ec",
         ),
     ];
-    for (prefix, min_length, value, receipt) in cases {
+    for (prefix, min_chars, value, receipt) in cases {
         let expected = ("deny".to_string(), blake(value), blake(receipt));
-        assert_eq!(refs(&resolve(prefix, min_length, Vec::new())), expected, "prefix {prefix}");
+        assert_eq!(refs(&resolve(prefix, min_chars, Vec::new())), expected, "prefix {prefix}");
     }
 }
 
@@ -77,7 +77,7 @@ fn empty_registry_denials_match_capture() {
 fn empty_prefix_is_denied() {
     let input = ShortIdInput {
         prefix: String::new(),
-        min_length: 8,
+        min_chars: 8,
         visibility: VisibilityInput::default(),
     };
     let error = crate::inventory::resolve_short_id(&input, Vec::new()).expect_err("empty prefix");

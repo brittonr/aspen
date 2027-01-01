@@ -19,19 +19,10 @@ mod sealing;
 mod tests;
 mod types;
 
-pub use ports::ExtentAdmissionPort;
-pub use ports::ReliabilitySloPort;
-pub use ports::SpaceWasmShadowPort;
-pub use ports::WasmPolicyPort;
-pub use ports::WorldParityVerificationPort;
-pub use runner::ShadowUpgradeCoordinator;
-pub use runner::ShadowUpgradePorts;
+pub use ports::*;
+pub use runner::*;
 pub use sealing::verify_shadow_upgrade_gate_receipt;
-pub use types::ActiveStateSnapshot;
-pub use types::ShadowRebaseOutcome;
-pub use types::ShadowUpgradeCandidate;
-pub use types::ShadowUpgradeGateError;
-pub use types::ShadowUpgradeGateReceipt;
+pub use types::*;
 
 /// Canonical schema identifier for Wave 9 shadow live-upgrade verification receipts.
 pub const SHADOW_UPGRADE_GATE_SCHEMA_V1: &str = "aspen.shadow-live-upgrade-gate.v1";

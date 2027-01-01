@@ -22,69 +22,28 @@ mod tagging;
 #[cfg(test)]
 mod tests;
 
-pub use fields::validate_non_empty;
-pub use fields::validate_ref;
-pub use fields::validate_refs;
-pub use records::ChunkManifestInput;
-pub use records::ChunkStoreStatusInput;
-pub use records::PayloadVisibility;
-pub use records::QueryResult;
-pub use records::QueryValueInput;
-pub use records::Receipt;
-pub use records::RedactionMode;
-pub use records::ShortIdResolution;
-pub use records::SubjectOperation;
-pub use records::Summary;
-pub use records::SummaryValueInput;
-pub use records::chunk_manifest_value;
-pub use records::chunk_store_query;
-pub use records::chunk_store_status_value;
-pub use records::finish_query;
-pub use records::full_reference;
-pub use records::list_query;
-pub use records::parse_receipt;
-pub use records::query_value;
-pub use records::resolve_short_id;
-pub use records::search_query;
-pub use records::subject_query;
-pub use records::summary;
-pub use records::summary_value;
-pub use records::view_value;
-pub use scope::ChunkStoreInput;
-pub use scope::Filter;
-pub use scope::GraphInput;
-pub use scope::ListInput;
-pub use scope::SearchInput;
-pub use scope::ShortIdInput;
-pub use scope::ViewInput;
-pub use scope::VisibilityInput;
-pub use scope::hidden_set;
-pub use scope::matches_filters;
-pub use scope::mentions_hidden_ref;
-pub use scope::validate_filters;
-pub use scope::validate_visibility;
-pub use tagging::Labels;
-pub use tagging::Probe;
-pub use tagging::candidate_labels;
-pub use tagging::octet_baseline_labels;
-pub use tagging::octet_evidence_labels;
-pub use tagging::octet_gate_labels;
-pub use tagging::provenance_labels;
-pub use tagging::replay_labels;
-pub use tagging::retention_artifact_labels;
-pub use tagging::retention_execute_audit_labels;
-pub use tagging::retention_plan_apply_labels;
-pub use tagging::retention_tail_labels;
-pub use tagging::upgrade_labels;
+mod validation {
+    pub use super::fields::validate_non_empty;
+    pub use super::fields::validate_ref;
+    pub use super::fields::validate_refs;
+}
 
-pub const TOOL_VERSION: &str = "local-artifact-catalog-v1";
-pub const DEFAULT_SHORT_ID_MIN_LENGTH: usize = 8;
+mod constants {
+    pub const TOOL_VERSION: &str = "local-artifact-catalog-v1";
+    pub const DEFAULT_SHORT_ID_MIN_LENGTH: usize = 8;
 
-pub const MAX_CATALOG_ITEMS: usize = 100_000;
-pub const MAX_CATALOG_REFS: usize = 4096;
-pub const MAX_CATALOG_CHECKS: usize = 128;
+    pub const MAX_CATALOG_ITEMS: usize = 100_000;
+    pub const MAX_CATALOG_REFS: usize = 4096;
+    pub const MAX_CATALOG_CHECKS: usize = 128;
 
-const _: () = assert!(DEFAULT_SHORT_ID_MIN_LENGTH <= 64);
-const _: () = assert!(MAX_CATALOG_ITEMS <= 1_000_000);
-const _: () = assert!(MAX_CATALOG_REFS <= 100_000);
-const _: () = assert!(MAX_CATALOG_CHECKS <= 1_000);
+    const _: () = assert!(DEFAULT_SHORT_ID_MIN_LENGTH <= 64);
+    const _: () = assert!(MAX_CATALOG_ITEMS <= 1_000_000);
+    const _: () = assert!(MAX_CATALOG_REFS <= 100_000);
+    const _: () = assert!(MAX_CATALOG_CHECKS <= 1_000);
+}
+
+pub use self::constants::*;
+pub use self::records::*;
+pub use self::scope::*;
+pub use self::tagging::*;
+pub use self::validation::*;

@@ -113,7 +113,7 @@ pub struct FaultEvent {
     pub target: String,
     pub operation_id: Option<String>,
     pub start_tick: u64,
-    pub duration_ticks: u64,
+    pub span_ticks: u64,
     pub diagnostic: String,
 }
 
@@ -151,113 +151,119 @@ pub struct SimulationInput {
     pub allowed_variance_refs: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SimulationEventOutcome {
-    pub tick: u64,
-    pub operation_id: String,
-    pub kind: String,
-    pub decision: String,
-    pub diagnostic: String,
-    pub event_ref: String,
-    pub value: IoValue,
-}
+pub use self::records::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SimulationRun {
-    pub decision: String,
-    pub topology_ref: String,
-    pub seed_ref: String,
-    pub scheduler_ref: String,
-    pub fault_plan_ref: String,
-    pub source_ref: String,
-    pub test_binary_ref: String,
-    pub child_workflow_refs: Vec<String>,
-    pub event_refs: Vec<String>,
-    pub event_outcomes: Vec<SimulationEventOutcome>,
-    pub committed_operation_ids: Vec<String>,
-    pub denied_operation_ids: Vec<String>,
-    pub final_state_ref: String,
-    pub replay_status: String,
-    pub allowed_variance_refs: Vec<String>,
-    pub diagnostics: Vec<String>,
-    pub receipt_ref: String,
-    pub value: IoValue,
-}
+mod records {
+    use super::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParsedTestRun {
-    pub decision: String,
-    pub topology_ref: String,
-    pub seed_ref: String,
-    pub scheduler_ref: String,
-    pub fault_plan_ref: String,
-    pub event_refs: Vec<String>,
-    pub final_state_ref: String,
-    pub diagnostics: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct SimulationEventOutcome {
+        pub tick: u64,
+        pub operation_id: String,
+        pub kind: String,
+        pub decision: String,
+        pub diagnostic: String,
+        pub event_ref: String,
+        pub value: IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CiProfile {
-    pub id: String,
-    pub purpose: String,
-    pub command: String,
-    pub expected_artifact_kinds: Vec<String>,
-    pub evidence_scope: String,
-    pub cost_class: String,
-    pub release_review_status: String,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct SimulationRun {
+        pub decision: String,
+        pub topology_ref: String,
+        pub seed_ref: String,
+        pub scheduler_ref: String,
+        pub fault_plan_ref: String,
+        pub source_ref: String,
+        pub test_binary_ref: String,
+        pub child_workflow_refs: Vec<String>,
+        pub event_refs: Vec<String>,
+        pub event_outcomes: Vec<SimulationEventOutcome>,
+        pub committed_operation_ids: Vec<String>,
+        pub denied_operation_ids: Vec<String>,
+        pub final_state_ref: String,
+        pub replay_status: String,
+        pub allowed_variance_refs: Vec<String>,
+        pub diagnostics: Vec<String>,
+        pub receipt_ref: String,
+        pub value: IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CiMatrix {
-    pub decision: String,
-    pub profiles: Vec<CiProfile>,
-    pub diagnostics: Vec<String>,
-    pub matrix_ref: String,
-    pub value: IoValue,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ParsedTestRun {
+        pub decision: String,
+        pub topology_ref: String,
+        pub seed_ref: String,
+        pub scheduler_ref: String,
+        pub fault_plan_ref: String,
+        pub event_refs: Vec<String>,
+        pub final_state_ref: String,
+        pub diagnostics: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TestMetadataInput {
-    pub source_ref: String,
-    pub nix_input_refs: Vec<String>,
-    pub test_binary_ref: String,
-    pub profile_id: String,
-    pub command: String,
-    pub expected_artifact_kinds: Vec<String>,
-    pub cost_class: String,
-    pub release_review_status: String,
-    pub shard_id: String,
-    pub seed_ref: String,
-    pub topology_ref: String,
-    pub fault_plan_ref: String,
-    pub receipt_refs: Vec<String>,
-    pub variance_refs: Vec<String>,
-    pub diagnostic_log_refs: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct CiProfile {
+        pub id: String,
+        pub purpose: String,
+        pub command: String,
+        pub expected_artifact_kinds: Vec<String>,
+        pub evidence_scope: String,
+        pub cost_class: String,
+        pub release_review_status: String,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TestMetadata {
-    pub profile_id: String,
-    pub command: String,
-    pub expected_artifact_kinds: Vec<String>,
-    pub cost_class: String,
-    pub release_review_status: String,
-    pub shard_id: String,
-    pub metadata_ref: String,
-    pub value: IoValue,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct CiMatrix {
+        pub decision: String,
+        pub profiles: Vec<CiProfile>,
+        pub diagnostics: Vec<String>,
+        pub matrix_ref: String,
+        pub value: IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProfileRun {
-    pub profile_id: String,
-    pub decision: String,
-    pub metadata_ref: String,
-    pub traceability_ref: String,
-    pub positive_coverage: bool,
-    pub negative_coverage: bool,
-    pub retry_attempts: u64,
-    pub unavailable: bool,
-    pub unsupported_reason: Option<String>,
-    pub variance_declared: bool,
-    pub required_for_release: bool,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct TestMetadataInput {
+        pub source_ref: String,
+        pub nix_input_refs: Vec<String>,
+        pub test_binary_ref: String,
+        pub profile_id: String,
+        pub command: String,
+        pub expected_artifact_kinds: Vec<String>,
+        pub cost_class: String,
+        pub release_review_status: String,
+        pub shard_id: String,
+        pub seed_ref: String,
+        pub topology_ref: String,
+        pub fault_plan_ref: String,
+        pub receipt_refs: Vec<String>,
+        pub variance_refs: Vec<String>,
+        pub diagnostic_log_refs: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct TestMetadata {
+        pub profile_id: String,
+        pub command: String,
+        pub expected_artifact_kinds: Vec<String>,
+        pub cost_class: String,
+        pub release_review_status: String,
+        pub shard_id: String,
+        pub metadata_ref: String,
+        pub value: IoValue,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ProfileRun {
+        pub profile_id: String,
+        pub decision: String,
+        pub metadata_ref: String,
+        pub traceability_ref: String,
+        pub positive_coverage: bool,
+        pub negative_coverage: bool,
+        pub retry_attempts: u64,
+        pub unavailable: bool,
+        pub unsupported_reason: Option<String>,
+        pub variance_declared: bool,
+        pub required_for_release: bool,
+    }
 }

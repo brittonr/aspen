@@ -10,7 +10,7 @@ fn validate(profile: &super::Profile) -> Result<(), Issue> {
 }
 
 const NEGATIVE_POLICY: [(Issue, Mutation); 25] = [
-    (Issue::OutOfRange("telemetry_capacity"), |policy| policy.telemetry_capacity = 0),
+    (Issue::OutOfRange("telemetry_capacity"), |policy| policy.telemetry_slots = 0),
     (Issue::OutOfRange("windows.health"), |policy| policy.windows.health.span_ticks = 0),
     (Issue::OutOfRange("windows.latency"), |policy| policy.windows.latency.min_samples = 0),
     (Issue::OutOfRange("windows.conflict"), |policy| {
@@ -23,9 +23,7 @@ const NEGATIVE_POLICY: [(Issue, Mutation); 25] = [
     (Issue::OutOfRange("attempts.max_probes"), |policy| {
         policy.attempts.max_probes = policy.attempts.max_fast_attempts + 1;
     }),
-    (Issue::OutOfRange("attempts.probe_interval_ticks"), |policy| {
-        policy.attempts.probe_interval_ticks = 0
-    }),
+    (Issue::OutOfRange("attempts.probe_interval_ticks"), |policy| policy.attempts.probe_spacing_ticks = 0),
     (Issue::OutOfRange("resources.max_inflight_fast_attempts"), |policy| {
         policy.resources.max_inflight_fast_attempts = 0;
     }),
@@ -35,14 +33,12 @@ const NEGATIVE_POLICY: [(Issue, Mutation); 25] = [
     (Issue::OutOfRange("resources.max_fast_resource_permille"), |policy| {
         policy.resources.max_fast_resource_permille = 1001;
     }),
-    (Issue::OutOfRange("latency.min_base_latency_ticks"), |policy| {
-        policy.latency.min_base_latency_ticks = 0
+    (Issue::OutOfRange("latency.min_base_latency_ticks"), |policy| policy.latency.min_base_rtt_ticks = 0),
+    (Issue::OutOfRange("latency.max_fast_to_base_latency_permille"), |policy| {
+        policy.latency.max_fast_to_base_permille = 0;
     }),
     (Issue::OutOfRange("latency.max_fast_to_base_latency_permille"), |policy| {
-        policy.latency.max_fast_to_base_latency_permille = 0;
-    }),
-    (Issue::OutOfRange("latency.max_fast_to_base_latency_permille"), |policy| {
-        policy.latency.max_fast_to_base_latency_permille = 1001;
+        policy.latency.max_fast_to_base_permille = 1001;
     }),
     (Issue::OutOfRange("conflict.max_conflict_permille"), |policy| {
         policy.conflict.max_conflict_permille = 1001
@@ -65,10 +61,10 @@ const POSITIVE_BOUNDARIES: [Mutation; 13] = [
     |policy| policy.windows.health.min_samples = super::CAPACITY,
     |policy| policy.windows.latency.span_ticks = 1,
     |policy| policy.attempts.max_probes = policy.attempts.max_fast_attempts,
-    |policy| policy.attempts.probe_interval_ticks = 1,
+    |policy| policy.attempts.probe_spacing_ticks = 1,
     |policy| policy.resources.max_fast_resource_permille = 1000,
-    |policy| policy.latency.min_base_latency_ticks = 1,
-    |policy| policy.latency.max_fast_to_base_latency_permille = 1000,
+    |policy| policy.latency.min_base_rtt_ticks = 1,
+    |policy| policy.latency.max_fast_to_base_permille = 1000,
     |policy| policy.conflict.max_conflict_permille = 0,
     |policy| policy.conflict.max_conflict_permille = 1000,
     |policy| policy.health.max_unhealthy_samples = super::CAPACITY - 1,
@@ -126,7 +122,7 @@ fn each_identity_and_claim_field_rejects_its_invalid_value() {
 // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
 #[test]
 fn invalid_adaptive_policy_denies() {
-    let invalid = super::with_policy(|policy| policy.telemetry_capacity = 0);
+    let invalid = super::with_policy(|policy| policy.telemetry_slots = 0);
     let issue = Issue::OutOfRange("telemetry_capacity");
     assert_eq!(
         super::decide(&invalid, &super::healthy_window()),

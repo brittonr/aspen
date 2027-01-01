@@ -37,8 +37,8 @@ fn map_lock_and_semaphore_command(
                 fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
             })
         }
-        super::types::CoordinationCommand::CreateSemaphore { key, capacity } => {
-            Ok(molten_coordination_core::replicated::ReplicatedControlCommand::CreateSemaphore { key, capacity })
+        super::types::CoordinationCommand::CreateSemaphore { key, max_permits } => {
+            Ok(molten_coordination_core::replicated::ReplicatedControlCommand::CreateSemaphore { key, max_permits })
         }
         super::types::CoordinationCommand::AcquireSemaphore {
             key,
@@ -182,8 +182,8 @@ pub(super) fn map_core_outcome(
                 total_expired: summary.total_expired(),
             }
         }
-        molten_coordination_core::replicated::ReplicatedControlOutcome::SemaphoreConfigured { key, capacity } => {
-            super::outcomes::CoordinationOutcome::SemaphoreConfigured { key, capacity }
+        molten_coordination_core::replicated::ReplicatedControlOutcome::SemaphoreConfigured { key, max_permits } => {
+            super::outcomes::CoordinationOutcome::SemaphoreConfigured { key, max_permits }
         }
         molten_coordination_core::replicated::ReplicatedControlOutcome::SemaphoreGranted {
             key,

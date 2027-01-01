@@ -182,7 +182,8 @@ pub struct NodeTelemetry {
     pub listen: String,
     pub voters: Vec<String>,
     pub peer_count: usize,
-    pub quorum_size: usize,
+    #[serde(rename = "quorum_size")]
+    pub quorum_members: usize,
     pub role: String,
     pub lifecycle: String,
     pub term: u64,

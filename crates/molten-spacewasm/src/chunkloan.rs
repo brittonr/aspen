@@ -10,7 +10,7 @@ pub struct BorrowedStream<'a> {
     input: &'a [u8],
     position: usize,
     pointer: std::ptr::NonNull<u8>,
-    capacity: u32,
+    chunk_cap_bytes: u32,
     capacity_bytes: usize,
     layout: Option<std::alloc::Layout>,
     loaned: bool,
@@ -18,14 +18,14 @@ pub struct BorrowedStream<'a> {
 }
 
 impl<'a> BorrowedStream<'a> {
-    pub fn new(input: &'a [u8], chunk_size: u32) -> Result<Self, StreamError> {
-        if chunk_size == 0 {
+    pub fn new(input: &'a [u8], chunk_bytes: u32) -> Result<Self, StreamError> {
+        if chunk_bytes == 0 {
             return Err(StreamError::InvalidChunkSize);
         }
-        let chunk_bytes = usize::try_from(chunk_size).map_err(|_| StreamError::InvalidChunkSize)?;
-        let capacity_bytes = chunk_bytes.min(input.len());
-        let capacity = u32::try_from(capacity_bytes).map_err(|_| StreamError::InvalidChunkSize)?;
-        let (pointer, layout) = if capacity == 0 {
+        let chunk_bytes_usize = usize::try_from(chunk_bytes).map_err(|_| StreamError::InvalidChunkSize)?;
+        let capacity_bytes = chunk_bytes_usize.min(input.len());
+        let chunk_cap_bytes = u32::try_from(capacity_bytes).map_err(|_| StreamError::InvalidChunkSize)?;
+        let (pointer, layout) = if chunk_cap_bytes == 0 {
             (std::ptr::NonNull::dangling(), None)
         } else {
             let layout = std::alloc::Layout::array::<u8>(capacity_bytes).map_err(|_| StreamError::InvalidChunkSize)?;
@@ -37,7 +37,7 @@ impl<'a> BorrowedStream<'a> {
             input,
             position: 0,
             pointer,
-            capacity,
+            chunk_cap_bytes,
             capacity_bytes,
             layout,
             loaned: false,
@@ -63,7 +63,7 @@ impl ::spacewasm::WasmStream for BorrowedStream<'_> {
         self.loaned = true;
         Ok(Some(::spacewasm::InnerVec {
             ptr: self.pointer.as_ptr(),
-            capacity: self.capacity,
+            capacity: self.chunk_cap_bytes,
             len,
         }))
     }
@@ -74,7 +74,7 @@ impl ::spacewasm::WasmStream for BorrowedStream<'_> {
             return;
         }
         let has_invalid_chunk =
-            chunk.ptr != self.pointer.as_ptr() || chunk.capacity != self.capacity || chunk.len > chunk.capacity;
+            chunk.ptr != self.pointer.as_ptr() || chunk.capacity != self.chunk_cap_bytes || chunk.len > chunk.capacity;
         if !self.loaned || has_invalid_chunk {
             self.poisoned = true;
             return;

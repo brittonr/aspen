@@ -24,7 +24,7 @@ fn direct_fault_fixture_mutations_change_evidence_or_fail_closed() {
     let operation_run = run_simulation(&operation_mutation).expect("operation mutation run");
 
     let mut schedule_mutation = base_input.clone();
-    schedule_mutation.fault_plan.events[0].duration_ticks += 1;
+    schedule_mutation.fault_plan.events[0].span_ticks += 1;
     let schedule_run = run_simulation(&schedule_mutation).expect("schedule mutation run");
 
     let mut payload_mutation = base_input.clone();

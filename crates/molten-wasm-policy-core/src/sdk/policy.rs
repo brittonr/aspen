@@ -172,10 +172,21 @@ impl EffectBudget {
     }
 }
 
+/// Default maximum encoded request/response envelope size in bytes (64 KiB).
+pub const DEFAULT_MAX_EFFECT_PAYLOAD_BYTES: u64 = 65_536;
+/// Default fuel ceiling per actor turn.
+pub const DEFAULT_TURN_FUEL_BUDGET: u64 = 100_000;
+/// Default fuel cost charged per effect invocation.
+pub const DEFAULT_FUEL_PER_EFFECT: u64 = 250;
+/// Default maximum effect calls permitted in one actor turn.
+pub const DEFAULT_MAX_EFFECTS_PER_TURN: u32 = 64;
+/// Default guest scratch memory budget in bytes (256 KiB).
+pub const DEFAULT_GUEST_MEMORY_LIMIT_BYTES: u64 = 262_144;
+
 /// Bounded memory, fuel, and effect-count guard carried by `#![no_std]` guest turns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BoundedGuestGuard {
-    fuel_limit: u64,
+    max_fuel: u64,
     fuel_spent: u64,
     memory_limit_bytes: u64,
     memory_used_bytes: u64,
@@ -187,7 +198,7 @@ impl BoundedGuestGuard {
     /// Creates a guard from an [`EffectBudget`].
     pub const fn from_budget(budget: EffectBudget) -> Self {
         Self {
-            fuel_limit: budget.max_fuel,
+            max_fuel: budget.max_fuel,
             fuel_spent: 0,
             memory_limit_bytes: budget.max_memory_bytes,
             memory_used_bytes: 0,
@@ -205,7 +216,7 @@ impl BoundedGuestGuard {
                 remaining,
             });
         };
-        if next > self.fuel_limit {
+        if next > self.max_fuel {
             return Err(super::GuestGuardError::FuelExhausted {
                 requested: amount,
                 remaining,
@@ -255,7 +266,7 @@ impl BoundedGuestGuard {
     }
 
     pub const fn fuel_remaining(&self) -> u64 {
-        match self.fuel_limit.checked_sub(self.fuel_spent) {
+        match self.max_fuel.checked_sub(self.fuel_spent) {
             Some(rem) => rem,
             None => 0,
         }

@@ -209,8 +209,8 @@ impl PinnedTrustRootSet {
             return Err(super::fault::NobleAdmitError::EmptyPinnedRootSet);
         }
         if roots.len() > MAX_PINNED_TRUST_ROOTS {
-            let limit = u64::try_from(MAX_PINNED_TRUST_ROOTS).unwrap_or(64);
-            return Err(super::fault::NobleAdmitError::PinnedRootSetTooLarge { limit });
+            let max_roots = u64::try_from(MAX_PINNED_TRUST_ROOTS).unwrap_or(64);
+            return Err(super::fault::NobleAdmitError::PinnedRootSetTooLarge { max_roots });
         }
         Ok(Self { roots })
     }

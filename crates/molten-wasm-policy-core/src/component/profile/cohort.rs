@@ -1,0 +1,10 @@
+pub const COMPONENT_PROFILE_SCHEMA: &str = "molten.wasm-component-profile.v1";
+pub const COMPONENT_PROFILE_SCHEMA_VERSION: u32 = 1;
+pub const COMPONENT_PROFILE_SOURCE_LANGUAGE: &str = "nickel";
+pub const COMPONENT_PROFILE_ID: &str = "molten.wasm.component.v1";
+pub const TIME_SLICED_PROFILE_ID: &str = "molten.wasm.component.time-sliced.v1";
+pub const COMPONENT_RUNTIME_STRATEGY: &str = "portable-component";
+pub const COMPONENT_WASMTIME_VERSION: &str = "49.0.5";
+pub const COMPONENT_WASM_TOOLS_VERSION: &str = "1.240.0";
+pub const COMPONENT_WASMPARSER_VERSION: &str = "0.240.0";
+pub const COMPONENT_WIT_BINDGEN_VERSION: &str = "0.46.0";

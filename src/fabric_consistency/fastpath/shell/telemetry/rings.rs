@@ -148,7 +148,7 @@ impl FastPathMeter {
         let latency_ticks = self.latency(&observation.request_ref, false)?;
         self.record_fast(outcome, latency_ticks);
         Some(Observation::FastAttempt {
-            latency_ticks,
+            elapsed_ticks: latency_ticks,
             outcome,
             purpose,
         })
@@ -176,7 +176,9 @@ impl FastPathMeter {
         let latency_ticks = self.latency(request_ref, true)?;
         self.counts.original_commits = self.counts.original_commits.saturating_add(1);
         push(&mut self.base, latency_ticks);
-        Some(Observation::BaseLatency { latency_ticks })
+        Some(Observation::BaseLatency {
+            elapsed_ticks: latency_ticks,
+        })
     }
 
     /// The health and resource samples due now: none until a sample interval has passed.

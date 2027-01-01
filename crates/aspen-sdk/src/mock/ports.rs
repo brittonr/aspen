@@ -35,8 +35,8 @@ impl crate::bridge::DataspacePort for super::InMemoryFabricHost {
         max_matches: u32,
     ) -> Result<alloc::vec::Vec<alloc::vec::Vec<u8>>, crate::fault::HostError> {
         self.begin_call()?;
-        let limit_u32 = max_matches.min(crate::bridge::MAX_QUERY_MATCHES);
-        let limit = usize::try_from(limit_u32).map_err(|_| {
+        let max_matches_u32 = max_matches.min(crate::bridge::MAX_QUERY_MATCHES);
+        let max_matches_count = usize::try_from(max_matches_u32).map_err(|_| {
             crate::fault::HostError::new(
                 crate::fault::HostErrorClass::BudgetExceeded,
                 "query-limit",
@@ -45,7 +45,7 @@ impl crate::bridge::DataspacePort for super::InMemoryFabricHost {
         })?;
         let mut results = alloc::vec::Vec::new();
         for payload in self.assertions.values() {
-            if results.len() >= limit {
+            if results.len() >= max_matches_count {
                 break;
             }
             if pattern.is_empty()

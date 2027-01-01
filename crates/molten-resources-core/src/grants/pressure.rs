@@ -42,14 +42,14 @@ pub fn apply_mailbox_backpressure(queue: &[String], message_ref: &str, max_slots
     })
 }
 
-/// Admit one more assertion unless `current` already reaches `limit`.
-pub fn enforce_assertion_bound(current: u64, limit: u64, assertion_ref: &str) -> Result<ResourceDecision> {
+/// Admit one more assertion unless `current` already reaches `max_assertions`.
+pub fn enforce_assertion_bound(current: u64, max_assertions: u64, assertion_ref: &str) -> Result<ResourceDecision> {
     require_ref(assertion_ref, "assertion ref")?;
     ensure_within_bound(current, MAX_RESOURCE_SEQUENCE_ITEMS_U64, "current assertions")?;
-    ensure_within_bound(limit, MAX_RESOURCE_SEQUENCE_ITEMS_U64, "assertion limit")?;
-    let is_over_limit = current.saturating_add(1) > limit;
+    ensure_within_bound(max_assertions, MAX_RESOURCE_SEQUENCE_ITEMS_U64, "assertion limit")?;
+    let is_over_limit = current.saturating_add(1) > max_assertions;
     let admitted_increment = u64::from(!is_over_limit);
-    let remaining = limit.saturating_sub(current.saturating_add(admitted_increment));
+    let remaining = max_assertions.saturating_sub(current.saturating_add(admitted_increment));
     let decision = if is_over_limit { "deny" } else { "pass" };
     let receipt_value = resource_receipt_value(&ReceiptValueInput {
         operation: "assertion-bound",
@@ -116,11 +116,11 @@ fn scheduled_value(task: &SchedulerTask) -> PackedValue {
     ])
 }
 
-/// Admit an adapter's `requested` budget against its `limit`.
-pub fn adapter_budget_decision(kind: &str, requested: u64, limit: u64, context: &str) -> Result<ResourceDecision> {
+/// Admit an adapter's `requested` budget against its `budget_cap`.
+pub fn adapter_budget_decision(kind: &str, requested: u64, budget_cap: u64, context: &str) -> Result<ResourceDecision> {
     validate_resource_kind(kind)?;
     validate_non_empty(context, "adapter budget context")?;
-    let is_over_limit = requested > limit;
+    let is_over_limit = requested > budget_cap;
     let consumed = if is_over_limit { 0 } else { requested };
     let decision = if is_over_limit { "deny" } else { "pass" };
     let receipt_value = resource_receipt_value(&ReceiptValueInput {
@@ -130,7 +130,7 @@ pub fn adapter_budget_decision(kind: &str, requested: u64, limit: u64, context: 
         kind,
         requested,
         consumed,
-        remaining: limit.saturating_sub(consumed),
+        remaining: budget_cap.saturating_sub(consumed),
         diagnostics: &[if is_over_limit {
             "adapter-budget-exceeded"
         } else {
@@ -141,7 +141,7 @@ pub fn adapter_budget_decision(kind: &str, requested: u64, limit: u64, context: 
     Ok(ResourceDecision {
         decision: decision.to_string(),
         consumed,
-        remaining: limit.saturating_sub(consumed),
+        remaining: budget_cap.saturating_sub(consumed),
         receipt_value,
     })
 }

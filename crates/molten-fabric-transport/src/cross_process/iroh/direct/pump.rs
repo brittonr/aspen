@@ -44,10 +44,11 @@ pub(super) async fn run<S: ProtectedSocketService>(
     socket: tokio::net::UnixStream,
     mut context: Context<'_, S>,
 ) -> Result<(), DirectStreamTerminal> {
-    let capacity = usize::try_from(context.bounds.max_frame_bytes).map_err(|_| DirectStreamTerminal::OverBound)?;
+    let capacity_bytes =
+        usize::try_from(context.bounds.max_frame_bytes).map_err(|_| DirectStreamTerminal::OverBound)?;
     let mut transfer = Transfer {
-        outbound: vec![0_u8; capacity],
-        inbound: vec![0_u8; capacity],
+        outbound: vec![0_u8; capacity_bytes],
+        inbound: vec![0_u8; capacity_bytes],
         header: [0_u8; HEADER_BYTES],
         header_bytes: 0,
         next_sequence: 1,
@@ -113,8 +114,8 @@ impl Transfer {
         let remaining = context.bounds.max_total_bytes.saturating_sub(context.progress.sent_bytes);
         // Clamp in the wire-width domain before conversion; no platform-sized
         // sentinel can silently turn a failed conversion into an admitted read.
-        let capacity = u64::try_from(self.outbound.len()).map_err(|_| DirectStreamTerminal::OverBound)?;
-        let probe = remaining.saturating_add(1).min(capacity);
+        let capacity_bytes = u64::try_from(self.outbound.len()).map_err(|_| DirectStreamTerminal::OverBound)?;
+        let probe = remaining.saturating_add(1).min(capacity_bytes);
         usize::try_from(probe).map_err(|_| DirectStreamTerminal::OverBound)
     }
 

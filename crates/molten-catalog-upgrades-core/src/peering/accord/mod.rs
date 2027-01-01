@@ -9,60 +9,66 @@ mod encode;
 mod rules;
 mod scan;
 
-pub use choose::negotiate_peers;
-pub use decode::parse_handshake;
-pub use encode::bootstrap_input_value;
-pub use encode::bootstrap_receipt_value;
-pub use encode::handshake_value;
+pub use choose::*;
+pub use decode::*;
+pub use encode::*;
 use molten_preserves_core::model::*;
 
 /// The most joins a remote handshake may request, and so the most admitted or denied joins.
 const MAX_PEER_JOIN_REQUESTS: usize = 256;
 const _: () = assert!(MAX_PEER_JOIN_REQUESTS > 0);
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BootstrapInput {
-    pub kind: String,
-    pub peer: String,
-    pub endpoint_id: String,
-    pub provenance_ref: String,
-    pub policy_refs: Vec<String>,
+mod shapes {
+    #[cfg(not(test))]
+    #[allow(unused_imports)]
+    use crate::prelude::*;
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct BootstrapInput {
+        pub kind: String,
+        pub peer: String,
+        pub endpoint_id: String,
+        pub provenance_ref: String,
+        pub policy_refs: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct FeatureVector {
+        pub runtime_versions: Vec<String>,
+        pub registry_protocols: Vec<String>,
+        pub schema_identities: Vec<String>,
+        pub preserves_boundaries: Vec<String>,
+        pub handler_profiles: Vec<String>,
+        pub transports: Vec<String>,
+        pub replay: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct CapabilityOffer {
+        pub capability: String,
+        pub scope: String,
+        pub attenuation: String,
+        pub expires_at: Option<u64>,
+        pub policy_refs: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct JoinRequest {
+        pub kind: String,
+        pub target: String,
+        pub required_capability: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ResourceLimits {
+        pub max_inflight: u64,
+        pub max_bytes: u64,
+        pub max_topics: u64,
+        pub max_jobs: u64,
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FeatureVector {
-    pub runtime_versions: Vec<String>,
-    pub registry_protocols: Vec<String>,
-    pub schema_identities: Vec<String>,
-    pub preserves_boundaries: Vec<String>,
-    pub handler_profiles: Vec<String>,
-    pub transports: Vec<String>,
-    pub replay: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CapabilityOffer {
-    pub capability: String,
-    pub scope: String,
-    pub attenuation: String,
-    pub expires_at: Option<u64>,
-    pub policy_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JoinRequest {
-    pub kind: String,
-    pub target: String,
-    pub required_capability: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResourceLimits {
-    pub max_inflight: u64,
-    pub max_bytes: u64,
-    pub max_topics: u64,
-    pub max_jobs: u64,
-}
+pub use self::shapes::*;
 
 /// A parsed `peer-handshake-v1` record; `value` is the record it was parsed from.
 #[derive(Debug, Clone, PartialEq, Eq)]

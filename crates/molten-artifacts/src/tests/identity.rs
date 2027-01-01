@@ -156,7 +156,7 @@ pub(super) fn artifact_registry_rejects_malformed_refs_and_missing_materializati
 
     let content_payload = ArtifactPayloadRef::ContentRef {
         manifest_ref: "blake3:0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef".to_string(),
-        length: 128,
+        length_bytes: 128,
     };
     let artifact_error = artifact_value(ArtifactValueInput {
         kind: "doc",

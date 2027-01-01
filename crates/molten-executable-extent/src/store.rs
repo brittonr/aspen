@@ -31,10 +31,10 @@ impl crate::BundleSource for CapabilityBundleSource<'_> {
         options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
         let file = self.root.open_with(leaf, &options).map_err(crate::SourceError::Io)?;
         validate_member(&file.metadata().map_err(crate::SourceError::Io)?)?;
-        let read_limit =
+        let read_limit_bytes =
             maximum_bytes.checked_add(READ_BOUND_SENTINEL_BYTES).ok_or(crate::SourceError::BoundExceeded)?;
         let mut bytes = Vec::with_capacity(maximum_bytes);
-        file.take(u64::try_from(read_limit).map_err(|_error| crate::SourceError::BoundExceeded)?)
+        file.take(u64::try_from(read_limit_bytes).map_err(|_error| crate::SourceError::BoundExceeded)?)
             .read_to_end(&mut bytes)
             .map_err(crate::SourceError::Io)?;
         if bytes.len() > maximum_bytes {

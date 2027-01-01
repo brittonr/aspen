@@ -4,6 +4,15 @@ use alloc::string::ToString;
 
 const REQUEST_RECORD_LABEL: &str = "component-effect-request-v1";
 
+/// Canonical profile identifier for the typed WIT effect runtime.
+pub const EFFECT_RUNTIME_PROFILE_ID: &str = crate::component::profile::HOST_PROFILE_ID;
+/// Canonical schema identifier for typed WIT effect requests.
+pub const EFFECT_REQUEST_SCHEMA: &str = "molten.component-effect-request.v1";
+/// Canonical schema identifier for typed WIT effect responses.
+pub const EFFECT_RESPONSE_SCHEMA: &str = "molten.component-effect-response.v1";
+/// Canonical schema identifier for deterministic effect audit receipts.
+pub const EFFECT_AUDIT_RECEIPT_SCHEMA: &str = "molten.component-effect-audit-receipt.v1";
+
 /// Typed WIT effect request envelope for `molten.wasm.component.effects.v1`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[octet::sealed_enum]
@@ -23,7 +32,7 @@ pub enum EffectRequest {
     },
     TimerSchedule {
         timer_id: alloc::string::String,
-        delay_ticks: u64,
+        wait_ticks: u64,
     },
     BlobGet {
         content_ref: alloc::string::String,
@@ -85,9 +94,9 @@ impl EffectRequest {
                 alloc::vec![molten_preserves_core::model::PackedValue::ByteString(assertion.clone())]
             }
             Self::DataspaceRetract { handle } => alloc::vec![molten_preserves_core::build::string(handle)],
-            Self::TimerSchedule { timer_id, delay_ticks } => alloc::vec![
+            Self::TimerSchedule { timer_id, wait_ticks } => alloc::vec![
                 molten_preserves_core::build::string(timer_id),
-                molten_preserves_core::build::u64_value(*delay_ticks),
+                molten_preserves_core::build::u64_value(*wait_ticks),
             ],
             Self::BlobGet { content_ref } => alloc::vec![molten_preserves_core::build::string(content_ref)],
             Self::BlobPut { payload } => {
@@ -168,7 +177,7 @@ fn decode_request_variant(
             super::reply::expect_arity(args, 2, "timer.schedule")?;
             Ok(EffectRequest::TimerSchedule {
                 timer_id: super::reply::expect_string(&args[0], "timer.schedule.timer_id")?.to_string(),
-                delay_ticks: super::reply::expect_u64(&args[1], "timer.schedule.delay_ticks")?,
+                wait_ticks: super::reply::expect_u64(&args[1], "timer.schedule.delay_ticks")?,
             })
         }
         "blob.get" => {

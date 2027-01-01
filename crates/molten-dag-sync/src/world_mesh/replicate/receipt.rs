@@ -45,7 +45,7 @@ pub(super) fn encode_canonical_proof(
         field("verified-evidence-proof-digests", string_seq(&receipt.verified_evidence_proof_digests)),
         field("receipt-digest", molten_preserves_shell::string(&receipt.receipt_digest)),
     ]);
-    let limit = u64::try_from(MAX_WORLD_MESH_RECEIPT_BYTES).map_err(|_| {
+    let max_bytes = u64::try_from(MAX_WORLD_MESH_RECEIPT_BYTES).map_err(|_| {
         super::super::ReplicationFailure::CanonicalEncodingFailed {
             reason: String::from("world mesh receipt byte limit overflow"),
         }
@@ -54,7 +54,7 @@ pub(super) fn encode_canonical_proof(
         WORLD_MESH_PRESERVES_CONTEXT,
         super::super::WORLD_MESH_RECEIPT_RECORD,
         value,
-        Some(limit),
+        Some(max_bytes),
     )
     .map_err(|err| super::super::ReplicationFailure::CanonicalEncodingFailed {
         reason: err.to_string(),

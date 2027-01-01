@@ -17,70 +17,39 @@ mod inspection;
 mod model;
 pub mod port;
 
-pub use admission::admit::accept_chain_checkpoint;
-pub use admission::admit::append_chain_link;
-pub use admission::admit::publish_chain_anchor;
-pub use admission::admit::validate_chain_checkpoint_freshness;
-pub use admission::rules::validate_append;
-pub use admission::rules::validate_genesis;
-pub use codec::decode::parse_chain_anchor;
-pub use codec::decode::parse_chain_checkpoint;
-pub use codec::decode::parse_chain_fork_record;
-pub use codec::decode::parse_chain_link;
-pub use codec::decode::parse_chain_predicate_receipt;
-pub use codec::encode::chain_anchor_value;
-pub use codec::encode::chain_append_receipt_value;
-pub use codec::encode::chain_checkpoint_value;
-pub use codec::encode::chain_fork_record_value;
-pub use codec::encode::chain_link_ref;
-pub use codec::encode::chain_link_value;
-pub use codec::encode::chain_predicate_receipt_value;
-pub use codec::encode::chain_verify_receipt_value;
-pub use codec::encode::chain_verify_receipt_value_with_policy;
-pub use inspection::audit::build_chain_index;
-pub use inspection::audit::verify_chain_segment;
-pub use inspection::audit::verify_chain_segment_with_policy;
-pub use model::artifacts::ChainAnchor;
-pub use model::artifacts::ChainCheckpoint;
-pub use model::artifacts::ChainCheckpointInput;
-pub use model::artifacts::ChainForkRecord;
-pub use model::artifacts::ChainForkRecordValueInput;
-pub use model::artifacts::ChainPredicateReceipt;
-pub use model::artifacts::ChainPredicateReceiptValueInput;
-pub use model::artifacts::ChainVerifyReceiptPolicyValueInput;
-pub use model::artifacts::ChainVerifyReceiptValueInput;
-pub use model::catalog::ChainIndex;
-pub use model::outcome::ChainAppend;
-pub use model::outcome::ChainVerify;
-pub use model::terms::ChainCheck;
-pub use model::terms::ChainContextRef;
-pub use model::terms::ChainDiagnostic;
-pub use model::terms::ChainForkPolicy;
-pub use model::terms::ChainLink;
-pub use model::terms::ChainLinkInput;
-pub use model::terms::ChainPayload;
-pub use model::terms::ChainProducer;
-pub use model::terms::ChainScope;
-pub use model::terms::ChainTrellisRecord;
-pub use model::terms::append_checks;
-pub use model::terms::genesis_checks;
+mod exports {
+    pub use super::admission::admit::*;
+    pub use super::admission::rules::*;
+    pub use super::codec::decode::*;
+    pub use super::codec::encode::*;
+    pub use super::inspection::audit::*;
+    pub use super::model::artifacts::*;
+    pub use super::model::catalog::*;
+    pub use super::model::outcome::*;
+    pub use super::model::terms::*;
+}
+
+mod constants {
+    pub const GENESIS_VALID_PREDICATE: &str = "molten.chain.genesis_valid.v1";
+    pub const APPEND_VALID_PREDICATE: &str = "molten.chain.append_valid.v1";
+    pub const SEGMENT_NO_GAP_PREDICATE: &str = "molten.chain.segment_no_gap.v1";
+    pub const SEGMENT_NO_FORK_PREDICATE: &str = "molten.chain.segment_no_fork.v1";
+    pub const DESCENDS_FROM_ANCHOR_PREDICATE: &str = "molten.chain.descends_from_anchor.v1";
+    pub const CHECKPOINT_COVERS_RANGE_PREDICATE: &str = "molten.chain.checkpoint_covers_range.v1";
+    pub const CHAIN_EVIDENCE_PURPOSE: &str = "chain-evidence";
+    /// Checkpoint control-plane mode: the checkpoint is accepted into the local ledger, not through
+    /// a replicated Raft command. v1 checkpoints named this `trellis-raft`, which no code path
+    /// implemented.
+    pub const CHECKPOINT_CONTROL_PLANE_MODE: &str = "local-checkpoint";
+    /// The most links one verification walks.
+    pub const MAX_EVIDENCE_CHAIN_LINKS: usize = 100_000;
+}
+
+pub use constants::*;
+pub use exports::*;
 use port::*;
 
 use crate::denial::*;
-
-pub const GENESIS_VALID_PREDICATE: &str = "molten.chain.genesis_valid.v1";
-pub const APPEND_VALID_PREDICATE: &str = "molten.chain.append_valid.v1";
-pub const SEGMENT_NO_GAP_PREDICATE: &str = "molten.chain.segment_no_gap.v1";
-pub const SEGMENT_NO_FORK_PREDICATE: &str = "molten.chain.segment_no_fork.v1";
-pub const DESCENDS_FROM_ANCHOR_PREDICATE: &str = "molten.chain.descends_from_anchor.v1";
-pub const CHECKPOINT_COVERS_RANGE_PREDICATE: &str = "molten.chain.checkpoint_covers_range.v1";
-pub const CHAIN_EVIDENCE_PURPOSE: &str = "chain-evidence";
-/// Checkpoint control-plane mode: the checkpoint is accepted into the local ledger, not through a
-/// replicated Raft command. v1 checkpoints named this `trellis-raft`, which no code path
-/// implemented.
-pub const CHECKPOINT_CONTROL_PLANE_MODE: &str = "local-checkpoint";
-/// The most links one verification walks.
-pub const MAX_EVIDENCE_CHAIN_LINKS: usize = 100_000;
 
 const _: () = assert!(MAX_EVIDENCE_CHAIN_LINKS <= 1_000_000);
 

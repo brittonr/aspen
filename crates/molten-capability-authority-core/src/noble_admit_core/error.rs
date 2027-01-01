@@ -9,7 +9,7 @@ pub enum NobleAdmitError {
     ParentAnchorNotCompiled,
     EmptyPinnedRootSet,
     PinnedRootSetTooLarge {
-        limit: u64,
+        max_roots: u64,
     },
     Envelope(molten_preserves_core::kamacite_v2::VeinEnvelopeError),
     InvalidDigest {
@@ -42,8 +42,8 @@ impl core::fmt::Display for NobleAdmitError {
                 formatter.write_str("attested store root requires a CompiledAnchor parent (trust-on-file is forbidden)")
             }
             Self::EmptyPinnedRootSet => formatter.write_str("pinned trust root set must not be empty"),
-            Self::PinnedRootSetTooLarge { limit } => {
-                write!(formatter, "pinned trust root set exceeds maximum bound of {limit} anchors")
+            Self::PinnedRootSetTooLarge { max_roots } => {
+                write!(formatter, "pinned trust root set exceeds maximum bound of {max_roots} anchors")
             }
             Self::Envelope(error) => write!(formatter, "source-gate-trust envelope rejected: {error}"),
             Self::InvalidDigest { field, error } => {

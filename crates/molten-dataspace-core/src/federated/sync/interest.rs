@@ -118,14 +118,14 @@ pub fn validate_interest_pattern(
     max_pattern_bytes: u64,
 ) -> Result<RuntimePattern, FederatedError> {
     let actual_bytes = pattern_value.canonical_bytes().len();
-    let effective_limit = match usize::try_from(max_pattern_bytes) {
-        Ok(limit) => limit.min(MAX_INTEREST_PATTERN_BYTES),
+    let effective_limit_bytes = match usize::try_from(max_pattern_bytes) {
+        Ok(limit_bytes) => limit_bytes.min(MAX_INTEREST_PATTERN_BYTES),
         Err(_) => MAX_INTEREST_PATTERN_BYTES,
     };
-    if actual_bytes > effective_limit {
+    if actual_bytes > effective_limit_bytes {
         return Err(FederatedError::PatternExceededBounds {
             actual_bytes,
-            max_bytes: effective_limit,
+            max_bytes: effective_limit_bytes,
         });
     }
     let parsed =

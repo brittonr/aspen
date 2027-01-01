@@ -13,11 +13,11 @@ pub(super) const PROPERTY_MAX_DEMANDS: usize = 6;
 /// A recorded clock value near the current time or near the restorable maximum, where regression
 /// and exhaustion live.
 pub(super) fn draw_recorded_clock_value(tc: &hegel::TestCase, logical_time: u64) -> u64 {
-    let offset = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(PROPERTY_MAX_BOUNDARY_OFFSET));
+    let delta = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(PROPERTY_MAX_BOUNDARY_OFFSET));
     match tc.draw(hegel::generators::integers::<u8>().min_value(0).max_value(2)) {
-        0 => logical_time.saturating_sub(offset),
-        1 => logical_time.saturating_add(offset),
-        _ => u64::MAX - offset,
+        0 => logical_time.saturating_sub(delta),
+        1 => logical_time.saturating_add(delta),
+        _ => u64::MAX - delta,
     }
 }
 
@@ -55,11 +55,11 @@ fn hegel_recorded_clock_responses_never_regress_or_exhaust_logical_time(tc: hege
 fn hegel_recorded_random_values_replay_only_inside_their_range(tc: hegel::TestCase) {
     // r[verify molten.runtime_spine.dataspace_determinism_and_rollback_integrity]
     let upper = tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(PROPERTY_MAX_RANDOM_UPPER));
-    let offset = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(PROPERTY_MAX_BOUNDARY_OFFSET));
+    let delta = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(PROPERTY_MAX_BOUNDARY_OFFSET));
     let recorded = if tc.draw(hegel::generators::booleans()) {
-        upper.saturating_sub(offset + 1)
+        upper.saturating_sub(delta + 1)
     } else {
-        upper + offset
+        upper + delta
     };
     let mut state = RuntimeState::new(DETERMINISM_SEED);
     let request = state

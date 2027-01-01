@@ -53,7 +53,7 @@ impl<'a> FrameEvaluator<'a> {
     }
 
     fn collect_limit_diagnostics(&mut self) -> molten_node_host::error::Result<()> {
-        if self.input.declared_length > self.input.limits.max_frame_bytes {
+        if self.input.declared_length_bytes > self.input.limits.max_frame_bytes {
             push_diagnostic(&mut self.diagnostics, "oversized frame denied before parsing payload")?;
         }
         if self.input.sequence >= self.input.limits.max_frames_per_session {
@@ -76,10 +76,10 @@ impl<'a> FrameEvaluator<'a> {
 
     fn evaluate_payload(&mut self) -> molten_node_host::error::Result<String> {
         let byte_len = self.input.envelope_bytes.len() as u64;
-        if byte_len != self.input.declared_length {
+        if byte_len != self.input.declared_length_bytes {
             push_diagnostic(
                 &mut self.diagnostics,
-                format!("declared frame length {} does not match bytes {byte_len}", self.input.declared_length),
+                format!("declared frame length {} does not match bytes {byte_len}", self.input.declared_length_bytes),
             )?;
         }
         let parsed = match molten_preserves_shell::parse_canonical_bytes(&self.input.envelope_bytes) {
@@ -125,7 +125,7 @@ pub fn evaluate_framed_envelope(
         node: &input.node,
         stream_id: &input.stream_id,
         sequence: input.sequence,
-        declared_length: input.declared_length,
+        declared_length_bytes: input.declared_length_bytes,
         declared_envelope_ref: &input.declared_envelope_ref,
         actual_envelope_ref: evaluation.actual_ref.as_deref(),
         limit_profile_ref: &input.limit_profile_ref,

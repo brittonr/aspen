@@ -36,7 +36,7 @@ impl ArtifactChunkStore for InMemoryArtifactChunkStore {
         _chunk_root: &molten_local_materialization::local_store::ChunkStoreRoot,
         object_kind: &str,
         bytes: &[u8],
-        _chunk_size: u64,
+        _chunk_bytes: u64,
     ) -> Result<ArtifactChunkPut> {
         let manifest_value =
             record("in-memory-artifact-chunk-manifest", vec![string(object_kind), IoValue::bytes(bytes.to_vec())]);

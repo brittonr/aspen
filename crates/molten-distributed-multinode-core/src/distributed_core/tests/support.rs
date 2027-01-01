@@ -82,7 +82,7 @@ pub(super) fn fault(kind: &str, operation_id: &str, diagnostic: &str) -> FaultEv
         target: operation_id.to_string(),
         operation_id: Some(operation_id.to_string()),
         start_tick: FAULT_START_TICK,
-        duration_ticks: FAULT_DURATION_TICKS,
+        span_ticks: FAULT_DURATION_TICKS,
         diagnostic: diagnostic.to_string(),
     }
 }

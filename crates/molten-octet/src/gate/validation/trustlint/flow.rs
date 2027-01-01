@@ -71,8 +71,9 @@ fn build_block_frame<'a>(
     symbol: &str,
     inner_tokens: &'a [super::super::scanner::Token],
 ) -> std::result::Result<BlockScanFrame<'a>, SelfReferentialPubkeyFinding> {
-    let stmts = super::super::syntax::split_top_level(inner_tokens, ';')
-        .map_err(|exceeded| bound_exceeded_finding(file_label, symbol, exceeded.line, exceeded.kind, exceeded.limit))?;
+    let stmts = super::super::syntax::split_top_level(inner_tokens, ';').map_err(|exceeded| {
+        bound_exceeded_finding(file_label, symbol, exceeded.line, exceeded.kind, exceeded.max_items)
+    })?;
     Ok(BlockScanFrame {
         stmts,
         stmt_idx: 0,
@@ -154,7 +155,7 @@ fn process_let_statement(
     let bound_names = match super::super::syntax::extract_bound_identifiers(pat) {
         Ok(names) => names,
         Err(exceeded) => {
-            findings.push(bound_exceeded_finding(file_label, symbol, exceeded.line, exceeded.kind, exceeded.limit));
+            findings.push(bound_exceeded_finding(file_label, symbol, exceeded.line, exceeded.kind, exceeded.max_items));
             return;
         }
     };
@@ -249,7 +250,7 @@ fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Findi
                 site.symbol,
                 exceeded.line,
                 exceeded.kind,
-                exceeded.limit,
+                exceeded.max_items,
             ));
             return;
         }

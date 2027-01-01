@@ -256,7 +256,7 @@ fn semaphore_rate_election_barrier_and_registry_primitives_are_deterministic() {
 #[test]
 fn rate_limit_is_a_per_key_quota_that_later_operations_do_not_reset() {
     let mut runtime = runtime();
-    let quota = runtime.manifest.rate_limit;
+    let quota = runtime.manifest.max_rate_acquisitions;
     let mut sequence = 0;
     let mut acquire = |runtime: &mut CoordinationRuntime, key: &str, label: &str, decision: &str| {
         let request_value =

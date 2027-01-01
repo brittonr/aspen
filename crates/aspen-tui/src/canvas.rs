@@ -253,7 +253,7 @@ impl ScreenBuffer {
         if col >= self.width || row >= self.height {
             return None;
         }
-        let offset = usize::from(row).checked_mul(usize::from(self.width))?.checked_add(usize::from(col))?;
-        (offset < self.cells.len()).then_some(offset)
+        let cell_index = usize::from(row).checked_mul(usize::from(self.width))?.checked_add(usize::from(col))?;
+        (cell_index < self.cells.len()).then_some(cell_index)
     }
 }

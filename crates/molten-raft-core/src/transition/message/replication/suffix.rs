@@ -54,8 +54,8 @@ pub(super) fn merge_entries(
         .ok_or(crate::denial::ReplicaError::Overflow("Raft append change index underflow"))?;
     let truncate_from = state.log.iter().any(|entry| entry.index >= change_index).then_some(change_index);
     state.log.retain(|entry| entry.index < change_index);
-    let capacity = state.profile.max_log_entries.saturating_sub(state.log.len());
-    let appended = incoming.into_iter().skip(first_change).take(capacity).collect::<Vec<_>>();
+    let remaining_slots = state.profile.max_log_entries.saturating_sub(state.log.len());
+    let appended = incoming.into_iter().skip(first_change).take(remaining_slots).collect::<Vec<_>>();
     state.log.extend(appended.iter().cloned());
     Ok(MergedEntries {
         truncate_from,

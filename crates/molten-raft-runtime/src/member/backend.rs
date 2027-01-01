@@ -210,7 +210,7 @@ pub(super) fn build_driver(
         transfers_accepted: 0,
         last_error: None,
         ticks_since_reset: 0,
-        election_timeout_ticks: initial_election_ticks,
+        election_deadline_ticks: initial_election_ticks,
         heartbeat_ticks_elapsed: 0,
         non_preferred_leader_ticks: 0,
         transfer_cooldown_ticks: 0,

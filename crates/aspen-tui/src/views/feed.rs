@@ -51,7 +51,7 @@ pub struct DataspaceWatchView {
     pattern: String,
     status: StreamStatus,
     events: std::collections::VecDeque<molten_node_host::observability::ObserveFrame>,
-    scroll_offset: usize,
+    scroll_index: usize,
 }
 
 impl DataspaceWatchView {
@@ -61,7 +61,7 @@ impl DataspaceWatchView {
             pattern: pattern.into(),
             status: StreamStatus::Connected,
             events: std::collections::VecDeque::new(),
-            scroll_offset: 0,
+            scroll_index: 0,
         }
     }
 
@@ -90,12 +90,12 @@ impl DataspaceWatchView {
     }
 
     pub fn scroll_down(&mut self) {
-        let max_offset = self.events.len().saturating_sub(1);
-        self.scroll_offset = self.scroll_offset.saturating_add(1).min(max_offset);
+        let max_scroll_index = self.events.len().saturating_sub(1);
+        self.scroll_index = self.scroll_index.saturating_add(1).min(max_scroll_index);
     }
 
     pub fn scroll_up(&mut self) {
-        self.scroll_offset = self.scroll_offset.saturating_sub(1);
+        self.scroll_index = self.scroll_index.saturating_sub(1);
     }
 
     #[must_use]
@@ -116,7 +116,7 @@ impl DataspaceWatchView {
         buf.write_str(1, 3, "SEQ    TIME_MS   FACT", crate::canvas::CellStyle::MUTED);
 
         let mut row = 4_u16;
-        for frame in self.events.iter().skip(self.scroll_offset) {
+        for frame in self.events.iter().skip(self.scroll_index) {
             if row >= buf.height() {
                 break;
             }

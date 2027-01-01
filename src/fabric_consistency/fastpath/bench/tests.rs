@@ -85,8 +85,8 @@ fn the_adaptive_arm_routes_by_its_profile_and_the_fixed_arm_always_attempts() {
     assert_eq!(without_telemetry.choice, molten_fastpath_core::acceleration::helm::RouteChoice::OriginalOnly);
     let mut fixed = super::route::ArmSelector::for_shell(super::super::codec::script::Shell::Admitted).expect("fixed route");
     assert_eq!(fixed.route(available).choice, molten_fastpath_core::acceleration::helm::RouteChoice::FastAttempt);
-    let base = super::route::scale(Observation::BaseLatency { latency_ticks: 4_999 });
-    assert_eq!(base, Observation::BaseLatency { latency_ticks: 4 }, "5 ms of the time port is 4 whole routing ticks");
+    let base = super::route::scale(Observation::BaseLatency { elapsed_ticks: 4_999 });
+    assert_eq!(base, Observation::BaseLatency { elapsed_ticks: 4 }, "5 ms of the time port is 4 whole routing ticks");
     let health = Observation::FastHealth { healthy: true };
     assert_eq!(super::route::scale(health), health);
 }

@@ -1,12 +1,16 @@
 //! The model profile: source cohort, bounds, base-ordering prerequisites, claims, and quorums.
 
-pub const JETPACK_ARTIFACT_REVISION: &str = "c03e318ec355b11edd42aac56c68d0765f88d1d2";
-pub const JETPACK_ARTIFACT_SOURCE: &str = "https://github.com/stonysystems/jetpack";
-pub const JETPACK_PAPER: &str = "Jetpack: Consensus Made Generally Fast, OSDI 2026";
-pub const CRASH_FAULT_MODEL: &str = "crash-fault";
-pub const MODEL_ONLY_CLAIM: &str = "pure-model-only";
-pub const THREE_REPLICA_PROFILE: &str = "three-replica-fastpath-hazards-v1";
-pub const FIVE_REPLICA_PROFILE: &str = "five-replica-fastpath-hazards-v1";
+mod constants {
+    pub const JETPACK_ARTIFACT_REVISION: &str = "c03e318ec355b11edd42aac56c68d0765f88d1d2";
+    pub const JETPACK_ARTIFACT_SOURCE: &str = "https://github.com/stonysystems/jetpack";
+    pub const JETPACK_PAPER: &str = "Jetpack: Consensus Made Generally Fast, OSDI 2026";
+    pub const CRASH_FAULT_MODEL: &str = "crash-fault";
+    pub const MODEL_ONLY_CLAIM: &str = "pure-model-only";
+    pub const THREE_REPLICA_PROFILE: &str = "three-replica-fastpath-hazards-v1";
+    pub const FIVE_REPLICA_PROFILE: &str = "five-replica-fastpath-hazards-v1";
+}
+
+pub use self::constants::*;
 
 const MIN_NODE_COUNT: u32 = 3;
 const THREE_NODE_COUNT: usize = 3;
@@ -237,24 +241,28 @@ fn claim_issues(profile: &FastPathModelProfile) -> [Option<ProfileIssue>; 3] {
     ]
 }
 
-pub fn required_invariants() -> &'static [&'static str] {
-    &[
-        "recoverability",
-        "no-conflicting-predecessor",
-        "committed-order-agreement",
-        "execution-order-agreement",
-        "linearizable-conflict-order",
-        "at-most-once-application",
-    ]
+mod checklists {
+    pub fn required_invariants() -> &'static [&'static str] {
+        &[
+            "recoverability",
+            "no-conflicting-predecessor",
+            "committed-order-agreement",
+            "execution-order-agreement",
+            "linearizable-conflict-order",
+            "at-most-once-application",
+        ]
+    }
+
+    pub fn required_non_claims() -> &'static [&'static str] {
+        &[
+            "no-live-engine-proof",
+            "no-transport-proof",
+            "no-durability-proof",
+            "no-performance-proof",
+            "no-production-linearizability-proof",
+            "no-release-readiness",
+        ]
+    }
 }
 
-pub fn required_non_claims() -> &'static [&'static str] {
-    &[
-        "no-live-engine-proof",
-        "no-transport-proof",
-        "no-durability-proof",
-        "no-performance-proof",
-        "no-production-linearizability-proof",
-        "no-release-readiness",
-    ]
-}
+pub use self::checklists::*;

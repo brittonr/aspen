@@ -70,13 +70,19 @@ pub(in super::super) fn push_snapshot_diagnostic(
 
 pub(in super::super) fn payload_value(payload: &ArtifactPayloadRef) -> Result<IoValue> {
     Ok(record("payload", vec![match payload {
-        ArtifactPayloadRef::Inline { value_ref, length } => {
+        ArtifactPayloadRef::Inline {
+            value_ref,
+            length_bytes,
+        } => {
             validate_ref(value_ref, "inline payload value ref")?;
-            record("inline", vec![string(value_ref), molten_preserves_shell::u64_value(*length)])
+            record("inline", vec![string(value_ref), molten_preserves_shell::u64_value(*length_bytes)])
         }
-        ArtifactPayloadRef::ContentRef { manifest_ref, length } => {
+        ArtifactPayloadRef::ContentRef {
+            manifest_ref,
+            length_bytes,
+        } => {
             validate_ref(manifest_ref, "content payload manifest ref")?;
-            record("content-ref", vec![string(manifest_ref), molten_preserves_shell::u64_value(*length)])
+            record("content-ref", vec![string(manifest_ref), molten_preserves_shell::u64_value(*length_bytes)])
         }
     }]))
 }
@@ -88,13 +94,13 @@ pub(in super::super) fn parse_payload_ref(value: &RailValue) -> Result<ArtifactP
     if let Some(inline) = payload.collect_simple_record("inline", Some(2)) {
         return Ok(ArtifactPayloadRef::Inline {
             value_ref: required_ref(&inline[0], "inline payload ref")?,
-            length: required_u64(&inline[1], "inline payload length")?,
+            length_bytes: required_u64(&inline[1], "inline payload length")?,
         });
     }
     if let Some(content) = payload.collect_simple_record("content-ref", Some(2)) {
         return Ok(ArtifactPayloadRef::ContentRef {
             manifest_ref: required_ref(&content[0], "content payload manifest ref")?,
-            length: required_u64(&content[1], "content payload length")?,
+            length_bytes: required_u64(&content[1], "content payload length")?,
         });
     }
     Err(Failure::invalid_harness("artifact payload must be inline or content-ref"))

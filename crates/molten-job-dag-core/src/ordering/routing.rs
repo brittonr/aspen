@@ -85,12 +85,12 @@ pub fn combined_policy_refs<V, W>(
     node: Option<&StageNode<W>>,
 ) -> Vec<String> {
     let node_policy_refs = node.map_or(&[][..], |node| node.policy_refs.as_slice());
-    let capacity = dag
+    let total_refs = dag
         .policy_refs
         .len()
         .saturating_add(request_policy_refs.len())
         .saturating_add(node_policy_refs.len());
-    let mut refs = Vec::with_capacity(capacity);
+    let mut refs = Vec::with_capacity(total_refs);
     refs.extend(dag.policy_refs.iter().cloned());
     refs.extend(request_policy_refs.iter().cloned());
     refs.extend(node_policy_refs.iter().cloned());

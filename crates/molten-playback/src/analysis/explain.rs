@@ -140,8 +140,8 @@ fn first_boundary_divergence(
     expected: &ReplayTraceSummary,
     actual: &ReplayTraceSummary,
 ) -> Option<ReplayDivergencePath> {
-    let limit = expected.boundary_refs.len().max(actual.boundary_refs.len());
-    for index in 0..limit {
+    let max_items = expected.boundary_refs.len().max(actual.boundary_refs.len());
+    for index in 0..max_items {
         let expected_boundary = expected.boundary_refs.get(index);
         let actual_boundary = actual.boundary_refs.get(index);
         match (expected_boundary, actual_boundary) {
@@ -167,8 +167,8 @@ fn first_ref_vector_divergence(
     actual: &ReplayTraceSummary,
 ) -> Option<ReplayDivergencePath> {
     let (kind_label, path_prefix, expected_refs, actual_refs) = replay_ref_vector(kind, expected, actual);
-    let limit = expected_refs.len().max(actual_refs.len());
-    for index in 0..limit {
+    let max_items = expected_refs.len().max(actual_refs.len());
+    for index in 0..max_items {
         let expected_ref = expected_refs.get(index).map(String::as_str).unwrap_or("none");
         let actual_ref = actual_refs.get(index).map(String::as_str).unwrap_or("none");
         if expected_ref != actual_ref {

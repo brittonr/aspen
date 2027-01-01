@@ -1,0 +1,10 @@
+pub use molten_capability_authority_core::onboarding::BOUND_JOIN_TOKEN_DOMAIN;
+pub use molten_capability_authority_core::onboarding::BootstrapJoinRole;
+pub use molten_capability_authority_core::onboarding::BoundJoinTokenIssueInput;
+pub use molten_capability_authority_core::onboarding::BoundJoinVerificationContext;
+pub use molten_capability_authority_core::onboarding::DurableNonceLedger;
+pub use molten_capability_authority_core::onboarding::DurableNonceLedgerConfig;
+pub use molten_capability_authority_core::onboarding::DurableNonceRecord;
+pub use molten_capability_authority_core::onboarding::DurableNonceReservation;
+pub use molten_capability_authority_core::onboarding::JOIN_TOKEN_WIRE_PREFIX;
+pub use molten_capability_authority_core::onboarding::JoinAdmissionReceipt;

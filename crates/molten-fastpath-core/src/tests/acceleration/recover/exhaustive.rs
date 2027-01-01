@@ -16,7 +16,7 @@ fn marker(base: &[Operation], extension: &[Operation]) -> crate::acceleration::r
             crate::acceleration::recover::MarkerKind::Recovery
         },
         base_view: crate::tests::support::NEXT_VIEW,
-        sealed_length: base.len() + extension.len(),
+        sealed_commands: base.len() + extension.len(),
     }
 }
 

@@ -1,0 +1,11 @@
+pub const PERFORMANCE_PROFILE_SCHEMA: &str = "molten.wasm-component-performance-profile.v1";
+pub const PERFORMANCE_PROFILE_SCHEMA_VERSION: u32 = 1;
+pub const PERFORMANCE_PROFILE_SOURCE_LANGUAGE: &str = "nickel";
+pub const PERFORMANCE_PROFILE_ID: &str = "molten.wasm.performance.v1";
+pub const PERFORMANCE_COMPONENT_PROFILE_ID: &str = "molten.wasm.component.v1";
+pub const SIGHTGLASS_REVISION: &str = "c18bbe75803a6a610f7ff3b15549c927c6e02667";
+pub const SIGHTGLASS_RUNNER: &str = "sightglass-cli";
+pub const SIGHTGLASS_RAW_SCHEMA: &str = "sightglass-data.measurement.v1";
+pub const SIGHTGLASS_MEASUREMENT: &str = "cycles";
+pub const WASMTIME_COMPONENT_COHORT: &str = "49.0.5";
+pub const FAST_SUITE_ID: &str = "molten-wasm-component-fast-v1";

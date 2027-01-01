@@ -78,22 +78,22 @@ pub(in crate::adapters) fn push_blob(
 
 pub(in crate::adapters) struct ByteCursor<'a> {
     bytes: &'a [u8],
-    offset: usize,
+    offset_bytes: usize,
 }
 
 impl<'a> ByteCursor<'a> {
     pub(in crate::adapters) const fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, offset: 0 }
+        Self { bytes, offset_bytes: 0 }
     }
 
     pub(in crate::adapters) fn take_byte(&mut self) -> molten_node_host::error::Result<u8> {
         let value = self
             .bytes
-            .get(self.offset)
+            .get(self.offset_bytes)
             .copied()
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("truncated durable adapter record"))?;
-        self.offset = self
-            .offset
+        self.offset_bytes = self
+            .offset_bytes
             .checked_add(1)
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("durable adapter cursor overflow"))?;
         Ok(value)
@@ -101,32 +101,32 @@ impl<'a> ByteCursor<'a> {
 
     pub(in crate::adapters) fn take_u64(&mut self) -> molten_node_host::error::Result<u64> {
         let end = self
-            .offset
+            .offset_bytes
             .checked_add(LENGTH_PREFIX_BYTES)
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("durable adapter cursor overflow"))?;
         let bytes = self
             .bytes
-            .get(self.offset..end)
+            .get(self.offset_bytes..end)
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("truncated durable adapter integer"))?;
         let array: [u8; LENGTH_PREFIX_BYTES] = bytes
             .try_into()
             .map_err(|_| molten_node_host::error::Failure::invalid_harness("invalid durable adapter integer width"))?;
-        self.offset = end;
+        self.offset_bytes = end;
         Ok(u64::from_be_bytes(array))
     }
 
     pub(in crate::adapters) fn take_blob(&mut self) -> molten_node_host::error::Result<&'a [u8]> {
-        let length = usize::try_from(self.take_u64()?)
+        let length_bytes = usize::try_from(self.take_u64()?)
             .map_err(|_| molten_node_host::error::Failure::invalid_harness("durable adapter blob length overflow"))?;
         let end = self
-            .offset
-            .checked_add(length)
+            .offset_bytes
+            .checked_add(length_bytes)
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("durable adapter cursor overflow"))?;
         let value = self
             .bytes
-            .get(self.offset..end)
+            .get(self.offset_bytes..end)
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("truncated durable adapter blob"))?;
-        self.offset = end;
+        self.offset_bytes = end;
         Ok(value)
     }
 
@@ -145,7 +145,7 @@ impl<'a> ByteCursor<'a> {
     }
 
     pub(in crate::adapters) fn finish(&self) -> molten_node_host::error::Result<()> {
-        if self.offset == self.bytes.len() {
+        if self.offset_bytes == self.bytes.len() {
             Ok(())
         } else {
             Err(molten_node_host::error::Failure::invalid_harness("durable adapter record contains trailing bytes"))

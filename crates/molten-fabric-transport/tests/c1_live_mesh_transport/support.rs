@@ -1,21 +1,21 @@
 //! Shared fixtures, RAII temp-dir cleanup, and canonical receipt helpers for C1 live tests.
 
-pub type TestResult<T> = core::result::Result<T, String>;
+pub(crate) type TestResult<T> = core::result::Result<T, String>;
 
-pub const RECEIPT_SCHEMA: &str = "molten-c1-live-mesh-test-receipt-v1";
+pub(crate) const RECEIPT_SCHEMA: &str = "molten-c1-live-mesh-test-receipt-v1";
 
 #[derive(Debug, Clone, serde::Serialize)]
-pub struct LiveTestReceipt {
-    pub schema: &'static str,
-    pub scenario: &'static str,
-    pub initial_state: serde_json::Value,
-    pub planted_fault: &'static str,
-    pub observed_outcome: serde_json::Value,
-    pub pass_predicate: &'static str,
-    pub passed: bool,
+pub(crate) struct LiveTestReceipt {
+    pub(crate) schema: &'static str,
+    pub(crate) scenario: &'static str,
+    pub(crate) initial_state: serde_json::Value,
+    pub(crate) planted_fault: &'static str,
+    pub(crate) observed_outcome: serde_json::Value,
+    pub(crate) pass_predicate: &'static str,
+    pub(crate) passed: bool,
 }
 
-pub fn record_and_verify_receipt(receipt: &LiveTestReceipt) -> TestResult<String> {
+pub(crate) fn record_and_verify_receipt(receipt: &LiveTestReceipt) -> TestResult<String> {
     if !receipt.passed {
         return Err(format!("receipt failed pass predicate for {}", receipt.scenario));
     }
@@ -29,12 +29,12 @@ pub fn record_and_verify_receipt(receipt: &LiveTestReceipt) -> TestResult<String
     Ok(receipt_ref)
 }
 
-pub struct TempDirGuard {
+pub(crate) struct TempDirGuard {
     path: std::path::PathBuf,
 }
 
 impl TempDirGuard {
-    pub fn new(base_dir: &std::path::Path, label: &str) -> TestResult<Self> {
+    pub(crate) fn new(base_dir: &std::path::Path, label: &str) -> TestResult<Self> {
         static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let nonce = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let path = base_dir.join(format!("molten-c1-live-{label}-{}-{nonce}", std::process::id()));
@@ -45,7 +45,7 @@ impl TempDirGuard {
         Ok(Self { path })
     }
 
-    pub fn path(&self) -> &std::path::Path {
+    pub(crate) fn path(&self) -> &std::path::Path {
         &self.path
     }
 }
@@ -56,19 +56,19 @@ impl Drop for TempDirGuard {
     }
 }
 
-pub fn loopback_zero() -> std::net::SocketAddr {
+pub(crate) fn loopback_zero() -> std::net::SocketAddr {
     std::net::SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), 0)
 }
 
-pub fn blake3_tag(label: &str) -> String {
+pub(crate) fn blake3_tag(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-pub fn make_secret_key(seed: u8) -> iroh::SecretKey {
+pub(crate) fn make_secret_key(seed: u8) -> iroh::SecretKey {
     iroh::SecretKey::from_bytes(&[seed; molten_fabric_transport::IROH_SECRET_KEY_BYTES])
 }
 
-pub fn make_capability(seed: u8, tag: &str) -> TestResult<molten_fabric_transport::EndpointCapability> {
+pub(crate) fn make_capability(seed: u8, tag: &str) -> TestResult<molten_fabric_transport::EndpointCapability> {
     molten_fabric_transport::EndpointCapability::from_secret_bytes(
         [seed; molten_fabric_transport::IROH_SECRET_KEY_BYTES],
         blake3_tag(tag),
@@ -76,7 +76,7 @@ pub fn make_capability(seed: u8, tag: &str) -> TestResult<molten_fabric_transpor
     .map_err(|e| e.to_string())
 }
 
-pub fn make_authority(tag: &str) -> molten_fabric_transport::PeerIdentityRefs {
+pub(crate) fn make_authority(tag: &str) -> molten_fabric_transport::PeerIdentityRefs {
     molten_fabric_transport::PeerIdentityRefs {
         transport_identity_ref: blake3_tag(&format!("transport-{tag}")),
         membership_ref: Some(blake3_tag(&format!("member-{tag}"))),
@@ -87,14 +87,14 @@ pub fn make_authority(tag: &str) -> molten_fabric_transport::PeerIdentityRefs {
     }
 }
 
-pub fn admit_entry(id: iroh::EndpointId, tag: &str) -> molten_fabric_transport::mesh_shell::PeerAdmission {
+pub(crate) fn admit_entry(id: iroh::EndpointId, tag: &str) -> molten_fabric_transport::mesh_shell::PeerAdmission {
     molten_fabric_transport::mesh_shell::PeerAdmission {
         endpoint_id: id,
         authority: make_authority(tag),
     }
 }
 
-pub fn direct_lan_config(
+pub(crate) fn direct_lan_config(
     max_frame_bytes: u64,
     max_ingress_conns: u32,
     max_per_peer_ops: u32,
@@ -125,7 +125,7 @@ pub fn direct_lan_config(
     })
 }
 
-pub async fn bind_client_mesh(
+pub(crate) async fn bind_client_mesh(
     seed: u8,
     tag: &str,
     cfg: molten_fabric_transport::mesh_shell::PeerHubConfig,
@@ -135,7 +135,7 @@ pub async fn bind_client_mesh(
         .map_err(|e| e.to_string())
 }
 
-pub async fn bind_raw_endpoint(seed: u8) -> TestResult<iroh::Endpoint> {
+pub(crate) async fn bind_raw_endpoint(seed: u8) -> TestResult<iroh::Endpoint> {
     iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .relay_mode(iroh::RelayMode::Disabled)
         .dns_resolver(molten_fabric_transport::mesh_shell::build_hardened_dns_resolver())

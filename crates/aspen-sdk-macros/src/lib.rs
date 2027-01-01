@@ -4,11 +4,11 @@
 
 //! Procedural attribute macros for the Aspen Fabric Wasm SDK (`aspen:fabric@1.0.0`).
 //!
-//! - `#[actor]` generates canonical [`aspen_sdk::ComponentDescriptor`] metadata,
-//!   [`aspen_sdk::ActorHandler`] implementation, and canonical Preserves `invoke_canonical`
-//!   dispatch boilerplate for a stateful Fabric actor `impl` block.
+//! - `#[actor]` generates canonical [`aspen_sdk::contract::ComponentDescriptor`] metadata,
+//!   [`aspen_sdk::contract::ActorHandler`] implementation, and canonical Preserves
+//!   `invoke_canonical` dispatch boilerplate for a stateful Fabric actor `impl` block.
 //! - `#[service]` generates the same canonical dispatch boilerplate tagged as a Fabric service
-//!   along with [`aspen_sdk::ServiceHandler`].
+//!   along with [`aspen_sdk::contract::ServiceHandler`].
 // r[impl molten.wasm_component.official_aspen_sdk]
 
 mod expand;

@@ -83,8 +83,8 @@ impl RuntimeStore {
         let Some(value) = value else {
             return Ok(None);
         };
-        let length = u64::try_from(value.value().len()).map_err(store_error)?;
-        if length > MAX_LOCAL_LOGICAL_IMAGE_BYTES {
+        let length_bytes = u64::try_from(value.value().len()).map_err(store_error)?;
+        if length_bytes > MAX_LOCAL_LOGICAL_IMAGE_BYTES {
             return Err(molten_node_host::error::Failure::invalid_harness("stored runtime state exceeds byte bound"));
         }
         Ok(Some(value.value().to_vec()))

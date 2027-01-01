@@ -153,3 +153,5 @@ impl ExclusiveLeaseKind {
 }
 
 mod ops;
+
+pub(super) use ops::*;

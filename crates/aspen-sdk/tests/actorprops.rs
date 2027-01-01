@@ -5,13 +5,17 @@
 
 extern crate alloc;
 
-use aspen_sdk::PreservesCodec;
+use aspen_sdk::wire::PreservesCodec;
 
 struct LedgerActor;
 
 #[aspen_sdk::actor(name = "property-ledger", interfaces(dataspace, actor, state, blob, time, telemetry))]
 impl LedgerActor {
-    fn handle(&mut self, ctx: &mut aspen_sdk::ActorContext<'_>, delta: u64) -> Result<u64, aspen_sdk::ClientError> {
+    fn handle(
+        &mut self,
+        ctx: &mut aspen_sdk::turn::ActorContext<'_>,
+        delta: u64,
+    ) -> Result<u64, aspen_sdk::fault::ClientError> {
         let self_id = ctx.actor().self_id()?;
         let now_ms = ctx.clock().logical_now()?;
         let next = ctx.state().get::<u64>("balance")?.unwrap_or(0).saturating_add(delta);
@@ -38,8 +42,8 @@ fn six_interface_actor_replay_determinism_and_error_taxonomy_property() {
     for delta in steps {
         expected_total = expected_total.saturating_add(delta);
         let input = delta.to_canonical_bytes();
-        let out_a = actor_a.invoke_canonical(&mut aspen_sdk::ActorContext::new(&mut host_a), &input);
-        let out_b = actor_b.invoke_canonical(&mut aspen_sdk::ActorContext::new(&mut host_b), &input);
+        let out_a = actor_a.invoke_canonical(&mut aspen_sdk::turn::ActorContext::new(&mut host_a), &input);
+        let out_b = actor_b.invoke_canonical(&mut aspen_sdk::turn::ActorContext::new(&mut host_b), &input);
         assert_eq!(out_a, Ok(expected_total.to_canonical_bytes()));
         assert_eq!(out_a, out_b, "identical turn sequences must yield byte-identical output");
     }
@@ -55,25 +59,25 @@ fn six_interface_actor_replay_determinism_and_error_taxonomy_property() {
     assert_eq!(host_a.timer_count(), 5);
     assert_eq!(host_a.timer_count(), host_b.timer_count());
 
-    let root_a = aspen_sdk::ActorContext::new(&mut host_a).state().checkpoint_root();
-    let root_b = aspen_sdk::ActorContext::new(&mut host_b).state().checkpoint_root();
+    let root_a = aspen_sdk::turn::ActorContext::new(&mut host_a).state().checkpoint_root();
+    let root_b = aspen_sdk::turn::ActorContext::new(&mut host_b).state().checkpoint_root();
     assert_eq!(root_a, root_b, "identical turns must converge to identical checkpoint root");
 
     let divergent_out =
-        actor_b.invoke_canonical(&mut aspen_sdk::ActorContext::new(&mut host_b), &1_u64.to_canonical_bytes());
+        actor_b.invoke_canonical(&mut aspen_sdk::turn::ActorContext::new(&mut host_b), &1_u64.to_canonical_bytes());
     assert_eq!(divergent_out, Ok(expected_total.saturating_add(1).to_canonical_bytes()));
-    assert_ne!(root_a, aspen_sdk::ActorContext::new(&mut host_b).state().checkpoint_root());
+    assert_ne!(root_a, aspen_sdk::turn::ActorContext::new(&mut host_b).state().checkpoint_root());
 
-    for class in aspen_sdk::HostErrorClass::ALL {
-        assert_eq!(aspen_sdk::HostErrorClass::parse_str(class.as_str()), Some(class));
-        assert_eq!(aspen_sdk::HostErrorClass::parse_str("unknown-class"), None);
-        host_a.inject_next_fault(aspen_sdk::HostError::new(class, "prop-fault", "injected"));
-        let typed_outcome = actor_a.handle(&mut aspen_sdk::ActorContext::new(&mut host_a), 1);
-        assert!(matches!(typed_outcome, Err(aspen_sdk::ClientError::Host(err)) if err.class == class));
+    for class in aspen_sdk::fault::HostErrorClass::ALL {
+        assert_eq!(aspen_sdk::fault::HostErrorClass::parse_str(class.as_str()), Some(class));
+        assert_eq!(aspen_sdk::fault::HostErrorClass::parse_str("unknown-class"), None);
+        host_a.inject_next_fault(aspen_sdk::fault::HostError::new(class, "prop-fault", "injected"));
+        let typed_outcome = actor_a.handle(&mut aspen_sdk::turn::ActorContext::new(&mut host_a), 1);
+        assert!(matches!(typed_outcome, Err(aspen_sdk::fault::ClientError::Host(err)) if err.class == class));
 
-        host_a.inject_next_fault(aspen_sdk::HostError::new(class, "prop-fault", "injected"));
+        host_a.inject_next_fault(aspen_sdk::fault::HostError::new(class, "prop-fault", "injected"));
         let canon_outcome =
-            actor_a.invoke_canonical(&mut aspen_sdk::ActorContext::new(&mut host_a), &1_u64.to_canonical_bytes());
+            actor_a.invoke_canonical(&mut aspen_sdk::turn::ActorContext::new(&mut host_a), &1_u64.to_canonical_bytes());
         assert!(matches!(canon_outcome, Err(err) if err.contains(class.as_str())));
     }
 }

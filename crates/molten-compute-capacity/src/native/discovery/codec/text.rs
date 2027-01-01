@@ -130,9 +130,9 @@ pub(crate) struct JsonBuffer {
 }
 
 impl JsonBuffer {
-    pub(crate) fn with_capacity(capacity: usize) -> Self {
+    pub(crate) fn with_capacity(capacity_bytes: usize) -> Self {
         Self {
-            inner: String::with_capacity(capacity),
+            inner: String::with_capacity(capacity_bytes),
         }
     }
 

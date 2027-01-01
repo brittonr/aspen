@@ -151,116 +151,123 @@ impl ChaosRunConfig {
     }
 }
 
-/// Single canonical trace record hashed into the run's deterministic BLAKE3 trace digest.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ChaosTraceEvent {
-    pub tick: u64,
-    pub kind: &'static str,
-    pub node: String,
-    pub actor_id: String,
-    pub epoch: u64,
-    pub seq: u64,
-    pub state_value: i64,
-}
+pub use self::outcomes::*;
 
-/// Counters proving every chaos fault class actually executed during the run.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ChaosFaultStats {
-    pub asymmetric_partitions: u64,
-    pub packets_dropped: u64,
-    pub packets_delayed: u64,
-    pub packets_duplicated: u64,
-    pub packets_reordered: u64,
-    pub sigkill_crashes: u64,
-    pub disk_loss_recoveries: u64,
-    pub stale_epoch_rejections: u64,
-    pub duplicate_commands_suppressed: u64,
-}
+mod outcomes {
+    use super::*;
 
-/// Verified outcome of a single seeded chaos simulation run.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ChaosSeedReport {
-    pub seed: u64,
-    pub repro_token: String,
-    pub cluster_size: ClusterSize,
-    pub committed_writes: usize,
-    pub final_actor_state: i64,
-    pub final_owner: String,
-    pub final_epoch: u64,
-    pub single_member_disk_loss_recovered: bool,
-    pub b_to_c_to_b_completed: bool,
-    pub stats: ChaosFaultStats,
-    pub trace_digest: String,
-    pub event_count: usize,
-}
+    /// Single canonical trace record hashed into the run's deterministic BLAKE3 trace digest.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct ChaosTraceEvent {
+        pub tick: u64,
+        pub kind: &'static str,
+        pub node: String,
+        pub actor_id: String,
+        pub epoch: u64,
+        pub seq: u64,
+        pub state_value: i64,
+    }
 
-/// Summary report across a multi-seed qualification campaign (`128+` seeds).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ChaosCampaignReport {
-    pub cluster_size: ClusterSize,
-    pub seeds_executed: u64,
-    pub total_committed_writes: usize,
-    pub total_disk_loss_recoveries: u64,
-    pub total_failovers_b_c_b: usize,
-    pub aggregate_trace_digest: String,
-}
+    /// Counters proving every chaos fault class actually executed during the run.
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub struct ChaosFaultStats {
+        pub asymmetric_partitions: u64,
+        pub packets_dropped: u64,
+        pub packets_delayed: u64,
+        pub packets_duplicated: u64,
+        pub packets_reordered: u64,
+        pub sigkill_crashes: u64,
+        pub disk_loss_recoveries: u64,
+        pub stale_epoch_rejections: u64,
+        pub duplicate_commands_suppressed: u64,
+    }
 
-/// Configuration for one seeded heterogeneous 5-node cross-ISA migration chaos run.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CrossIsaFleetConfig {
-    pub seed: u64,
-    pub lease_ticks: u64,
-    pub probe: ChaosFaultProbe,
-}
+    /// Verified outcome of a single seeded chaos simulation run.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct ChaosSeedReport {
+        pub seed: u64,
+        pub repro_token: String,
+        pub cluster_size: ClusterSize,
+        pub committed_writes: usize,
+        pub final_actor_state: i64,
+        pub final_owner: String,
+        pub final_epoch: u64,
+        pub single_member_disk_loss_recovered: bool,
+        pub b_to_c_to_b_completed: bool,
+        pub stats: ChaosFaultStats,
+        pub trace_digest: String,
+        pub event_count: usize,
+    }
 
-impl CrossIsaFleetConfig {
-    pub const fn standard(seed: u64) -> Self {
-        Self {
-            seed,
-            lease_ticks: DEFAULT_SIM_LEASE_TICKS,
-            probe: ChaosFaultProbe::None,
+    /// Summary report across a multi-seed qualification campaign (`128+` seeds).
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct ChaosCampaignReport {
+        pub cluster_size: ClusterSize,
+        pub seeds_executed: u64,
+        pub total_committed_writes: usize,
+        pub total_disk_loss_recoveries: u64,
+        pub total_failovers_b_c_b: usize,
+        pub aggregate_trace_digest: String,
+    }
+
+    /// Configuration for one seeded heterogeneous 5-node cross-ISA migration chaos run.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct CrossIsaFleetConfig {
+        pub seed: u64,
+        pub lease_ticks: u64,
+        pub probe: ChaosFaultProbe,
+    }
+
+    impl CrossIsaFleetConfig {
+        pub const fn standard(seed: u64) -> Self {
+            Self {
+                seed,
+                lease_ticks: DEFAULT_SIM_LEASE_TICKS,
+                probe: ChaosFaultProbe::None,
+            }
         }
     }
-}
 
-/// Verified record of one portable cross-ISA migration hop during a chaos simulation.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CrossIsaMigrationHop {
-    pub from_node: String,
-    pub from_arch: SimNodeArch,
-    pub to_node: String,
-    pub to_arch: SimNodeArch,
-    pub new_epoch: u64,
-    pub committed_seq: u64,
-    pub snapshot_digest: String,
-}
+    /// Verified record of one portable cross-ISA migration hop during a chaos simulation.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct CrossIsaMigrationHop {
+        pub from_node: String,
+        pub from_arch: SimNodeArch,
+        pub to_node: String,
+        pub to_arch: SimNodeArch,
+        pub new_epoch: u64,
+        pub committed_seq: u64,
+        pub snapshot_digest: String,
+    }
 
-/// Verified outcome of a single seeded heterogeneous 5-node cross-ISA migration chaos run.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CrossIsaSeedReport {
-    pub seed: u64,
-    pub repro_token: String,
-    pub committed_writes: usize,
-    pub final_actor_state: i64,
-    pub final_owner: String,
-    pub final_owner_arch: SimNodeArch,
-    pub final_epoch: u64,
-    pub x86_to_arm_to_x86_completed: bool,
-    pub single_member_disk_loss_recovered: bool,
-    pub migrations: Vec<CrossIsaMigrationHop>,
-    pub stats: ChaosFaultStats,
-    pub trace_digest: String,
-    pub event_count: usize,
-}
+    /// Verified outcome of a single seeded heterogeneous 5-node cross-ISA migration chaos run.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct CrossIsaSeedReport {
+        pub seed: u64,
+        pub repro_token: String,
+        pub committed_writes: usize,
+        pub final_actor_state: i64,
+        pub final_owner: String,
+        pub final_owner_arch: SimNodeArch,
+        pub final_epoch: u64,
+        pub x86_to_arm_to_x86_completed: bool,
+        pub single_member_disk_loss_recovered: bool,
+        pub migrations: Vec<CrossIsaMigrationHop>,
+        pub stats: ChaosFaultStats,
+        pub trace_digest: String,
+        pub event_count: usize,
+    }
 
-/// Summary report across a heterogeneous 5-node cross-ISA qualification campaign (`256+` seeds).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CrossIsaCampaignReport {
-    pub seeds_executed: u64,
-    pub total_committed_writes: usize,
-    pub total_cross_isa_migrations: usize,
-    pub total_disk_loss_recoveries: u64,
-    pub total_duplicate_commands_suppressed: u64,
-    pub total_stale_epoch_rejections: u64,
-    pub aggregate_trace_digest: String,
+    /// Summary report across a heterogeneous 5-node cross-ISA qualification campaign (`256+`
+    /// seeds).
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct CrossIsaCampaignReport {
+        pub seeds_executed: u64,
+        pub total_committed_writes: usize,
+        pub total_cross_isa_migrations: usize,
+        pub total_disk_loss_recoveries: u64,
+        pub total_duplicate_commands_suppressed: u64,
+        pub total_stale_epoch_rejections: u64,
+        pub aggregate_trace_digest: String,
+    }
 }

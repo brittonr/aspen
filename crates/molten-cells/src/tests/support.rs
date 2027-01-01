@@ -40,7 +40,13 @@ impl InMemoryCellChunkStore {
 }
 
 impl CellChunkStore for InMemoryCellChunkStore {
-    fn put_bytes(&self, _chunk_root: &Path, object_kind: &str, bytes: &[u8], _chunk_size: u64) -> Result<CellChunkPut> {
+    fn put_bytes(
+        &self,
+        _chunk_root: &Path,
+        object_kind: &str,
+        bytes: &[u8],
+        _chunk_bytes: u64,
+    ) -> Result<CellChunkPut> {
         let manifest_value =
             record("in-memory-cell-chunk-manifest", vec![string(object_kind), IoValue::bytes(bytes.to_vec())]);
         let manifest_ref = canonical_hash(&manifest_value)?;

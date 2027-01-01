@@ -17,17 +17,11 @@ mod rerun;
 mod scrutiny;
 mod tally;
 
-pub use holds::retention_artifact_labels;
-pub use holds::retention_execute_audit_labels;
-pub use holds::retention_plan_apply_labels;
-pub use lineage::provenance_labels;
-pub use lineage::upgrade_labels;
-pub use lint::octet_baseline_labels;
-pub use lint::octet_evidence_labels;
-pub use lint::octet_gate_labels;
-pub use rerun::replay_labels;
-pub use scrutiny::candidate_labels;
-pub use scrutiny::retention_tail_labels;
+pub use holds::*;
+pub use lineage::*;
+pub use lint::*;
+pub use rerun::*;
+pub use scrutiny::*;
 
 /// A probe's verdict: not this kind, or this kind's labels.
 pub type Labels = crate::failure::Result<Option<Vec<String>>>;

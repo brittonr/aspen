@@ -31,8 +31,8 @@ impl redb::StorageBackend for BoxedBackend {
         self.0.len()
     }
 
-    fn read(&self, offset: u64, out: &mut [u8]) -> Result<(), std::io::Error> {
-        self.0.read(offset, out)
+    fn read(&self, offset_bytes: u64, out: &mut [u8]) -> Result<(), std::io::Error> {
+        self.0.read(offset_bytes, out)
     }
 
     fn set_len(&self, len: u64) -> Result<(), std::io::Error> {
@@ -43,8 +43,8 @@ impl redb::StorageBackend for BoxedBackend {
         self.0.sync_data()
     }
 
-    fn write(&self, offset: u64, data: &[u8]) -> Result<(), std::io::Error> {
-        self.0.write(offset, data)
+    fn write(&self, offset_bytes: u64, data: &[u8]) -> Result<(), std::io::Error> {
+        self.0.write(offset_bytes, data)
     }
 
     fn close(&self) -> Result<(), std::io::Error> {

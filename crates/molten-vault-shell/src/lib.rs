@@ -30,55 +30,19 @@ mod uds;
 #[cfg(test)]
 mod tests;
 
-pub use emergency::BREAK_GLASS_AUDIT_LOG_FILENAME;
-pub use emergency::LOCAL_RECOVERY_ANCHOR_FILENAME;
-pub use emergency::LocalBreakGlassRunner;
-pub use emergency::LocalHardwareKeyRecoveryInput;
-pub use emergency::LocalOfflineShareRecoveryInput;
-pub use handler::SecretAuthorityService;
-pub use handler::SecretFetchRequest;
-pub use handler::SecretWriteMode;
-pub use ledger::AuthorityHealthSummary;
-pub use ledger::SecretStore;
-pub use listener::AuthorityHttpServer;
-pub use listener::MEASURED_UKI_HEADER;
-pub use meshlink::ALPN_ONIX_SECRETS_V1;
-pub use meshlink::AuthorityIrohClient;
-pub use meshlink::AuthorityIrohServer;
-pub use meshlink::load_iroh_secret_key;
-pub use requester::AuthorityClientReply;
-pub use requester::AuthorityHttpClient;
-pub use storage::DeterministicSecretRng;
-pub use storage::OsSecretRng;
-pub use storage::SplitKekSummary;
-pub use storage::VAULT_AUDIT_LOG_FILENAME;
-pub use storage::VAULT_CATALOG_FILENAME;
-pub use storage::VAULT_CATALOG_SCHEMA;
-pub use storage::VAULT_STATE_FILENAME;
-pub use storage::VaultRng;
-pub use storage::generate_envelope_entropy;
-pub use storage::generate_envelope_entropy_with;
-pub use storage::load_kek_file;
-pub use storage::load_kek_from_shares;
-pub use storage::load_kek_share_file;
-pub use storage::load_uki_policy_file;
-pub use storage::read_bounded_declarative_config_file;
-pub use storage::read_bounded_regular_file;
-pub use storage::reject_immutable_store_path;
-pub use storage::write_kek_shares_dir;
-pub use storage::write_shares_dir_with;
-#[cfg(unix)]
-pub use uds::AuthorityUnixServer;
-#[cfg(unix)]
-pub use uds::PeerCredential;
-#[cfg(unix)]
-pub use uds::PeerCredentialPolicy;
-#[cfg(unix)]
-pub use uds::UNIX_SOCKET_MODE;
-#[cfg(unix)]
-pub use uds::send_unix_http_request;
-#[cfg(unix)]
-pub use uds::validate_symlink_safe_socket_path;
+mod exports {
+    pub use crate::emergency::*;
+    pub use crate::handler::*;
+    pub use crate::ledger::*;
+    pub use crate::listener::*;
+    pub use crate::meshlink::*;
+    pub use crate::requester::*;
+    pub use crate::storage::*;
+    #[cfg(unix)]
+    pub use crate::uds::*;
+}
+
+pub use exports::*;
 
 /// Default HTTP server URL used by `molten vault` CLI subcommands.
 pub const DEFAULT_VAULT_SERVER_URL: &str = "http://127.0.0.1:8443";

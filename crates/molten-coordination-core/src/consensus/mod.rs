@@ -17,14 +17,7 @@ pub use semaphores::semaphore_resource_key;
 pub use snapshot::REPLICATED_COORDINATION_SNAPSHOT_SCHEMA;
 pub use tenure::election_resource_key;
 pub use tenure::lock_resource_key;
-pub use types::ExpiredLeasesSummary;
-pub use types::RaftFenceToken;
-pub use types::ReplicatedControlCommand;
-pub use types::ReplicatedControlOutcome;
-pub use types::ReplicatedLeaderEntry;
-pub use types::ReplicatedLockEntry;
-pub use types::ReplicatedSemaphoreGrant;
-pub use types::ReplicatedSemaphoreState;
+pub use types::*;
 
 #[cfg(not(test))]
 #[allow(unused_imports)]
@@ -106,29 +99,37 @@ impl ReplicatedControlState {
                 owner,
                 lease_ticks,
                 now_tick,
-            } => self.apply_acquire_exclusive_lease(tenure::ExclusiveLeaseKind::Lock, tenure::ExclusiveLeaseAcquire {
-                log_index,
-                term,
-                key,
-                holder: owner,
-                lease_ticks,
-                now_tick,
-            }),
+            } => tenure::apply_acquire_exclusive_lease(
+                self,
+                tenure::ExclusiveLeaseKind::Lock,
+                tenure::ExclusiveLeaseAcquire {
+                    log_index,
+                    term,
+                    key,
+                    holder: owner,
+                    lease_ticks,
+                    now_tick,
+                },
+            ),
             ReplicatedControlCommand::RenewLock {
                 key,
                 owner,
                 fence,
                 lease_ticks,
                 now_tick,
-            } => self.apply_renew_exclusive_lease(tenure::ExclusiveLeaseKind::Lock, tenure::ExclusiveLeaseRenew {
-                key,
-                holder: owner,
-                fence,
-                lease_ticks,
-                now_tick,
-            }),
+            } => tenure::apply_renew_exclusive_lease(
+                self,
+                tenure::ExclusiveLeaseKind::Lock,
+                tenure::ExclusiveLeaseRenew {
+                    key,
+                    holder: owner,
+                    fence,
+                    lease_ticks,
+                    now_tick,
+                },
+            ),
             ReplicatedControlCommand::ReleaseLock { key, owner, fence } => {
-                self.apply_release_exclusive_lease(tenure::ExclusiveLeaseKind::Lock, key, owner, fence)
+                tenure::apply_release_exclusive_lease(self, tenure::ExclusiveLeaseKind::Lock, key, owner, fence)
             }
             other => self.apply_resource_command(log_index, term, other),
         }
@@ -146,7 +147,8 @@ impl ReplicatedControlState {
                 candidate,
                 lease_ticks,
                 now_tick,
-            } => self.apply_acquire_exclusive_lease(
+            } => tenure::apply_acquire_exclusive_lease(
+                self,
                 tenure::ExclusiveLeaseKind::Election,
                 tenure::ExclusiveLeaseAcquire {
                     log_index,
@@ -163,15 +165,19 @@ impl ReplicatedControlState {
                 fence,
                 lease_ticks,
                 now_tick,
-            } => self.apply_renew_exclusive_lease(tenure::ExclusiveLeaseKind::Election, tenure::ExclusiveLeaseRenew {
-                key: group,
-                holder: leader,
-                fence,
-                lease_ticks,
-                now_tick,
-            }),
+            } => tenure::apply_renew_exclusive_lease(
+                self,
+                tenure::ExclusiveLeaseKind::Election,
+                tenure::ExclusiveLeaseRenew {
+                    key: group,
+                    holder: leader,
+                    fence,
+                    lease_ticks,
+                    now_tick,
+                },
+            ),
             ReplicatedControlCommand::StepDownLeader { group, leader, fence } => {
-                self.apply_release_exclusive_lease(tenure::ExclusiveLeaseKind::Election, group, leader, fence)
+                tenure::apply_release_exclusive_lease(self, tenure::ExclusiveLeaseKind::Election, group, leader, fence)
             }
             other => self.apply_resource_command(log_index, term, other),
         }
@@ -188,14 +194,16 @@ impl ReplicatedControlState {
                 self.advance_tick(now_tick)?;
                 Ok(ReplicatedControlOutcome::TickExpired(self.reap_expired(now_tick)))
             }
-            ReplicatedControlCommand::CreateSemaphore { key, capacity } => self.apply_create_semaphore(key, capacity),
+            ReplicatedControlCommand::CreateSemaphore { key, max_permits } => {
+                semaphores::apply_create_semaphore(self, key, max_permits)
+            }
             ReplicatedControlCommand::AcquireSemaphore {
                 key,
                 holder,
                 permits,
                 lease_ticks,
                 now_tick,
-            } => self.apply_acquire_semaphore(types::SemaphoreAcquireParams {
+            } => semaphores::apply_acquire_semaphore(self, types::SemaphoreAcquireParams {
                 log_index,
                 term,
                 key,
@@ -205,15 +213,15 @@ impl ReplicatedControlState {
                 now_tick,
             }),
             ReplicatedControlCommand::ReleaseSemaphore { key, holder, fence } => {
-                self.apply_release_semaphore(key, holder, fence)
+                semaphores::apply_release_semaphore(self, key, holder, fence)
             }
             ReplicatedControlCommand::CounterAdd {
                 key,
                 delta,
                 fence_resource,
-            } => self.apply_counter_add(key, delta, fence_resource),
+            } => semaphores::apply_counter_add(self, key, delta, fence_resource),
             ReplicatedControlCommand::CounterCompareAndSwap { key, expected, next } => {
-                self.apply_counter_cas(key, expected, next)
+                semaphores::apply_counter_cas(self, key, expected, next)
             }
             other => self.apply_lock_command(log_index, term, other),
         }

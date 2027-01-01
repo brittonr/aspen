@@ -22,125 +22,123 @@ pub(in crate::engine) struct CobUpsertInput {
     pub payload_json: alloc::string::String,
 }
 
-impl crate::engine::RepositoryStateMachine {
-    pub(in crate::engine) fn apply_append_jj_op(
-        &mut self,
-        log_index: u64,
-        term: u64,
-        input: JjOpAppendInput,
-    ) -> Result<crate::engine::ApplyOutcome, crate::engine::StateError> {
-        let JjOpAppendInput {
-            repo,
-            op_id,
-            parent_ops,
-            view_digest,
-            working_copy_commit,
-            origin_node,
-        } = input;
-        crate::model::validate_repo_name(&repo)?;
-        crate::model::validate_identifier("origin_node", &origin_node)?;
-        if parent_ops.contains(&op_id) {
-            return Err(crate::engine::StateError::SelfParentJjOp { repo, op_id });
-        }
-
-        let log_state = self.jj_ops.entry(repo.clone()).or_default();
-        if let Some(existing) = log_state.operations.get(&op_id) {
-            let has_same_digests = existing.parent_ops == parent_ops
-                && existing.view_digest == view_digest
-                && existing.working_copy_commit == working_copy_commit;
-            if has_same_digests && existing.origin_node == origin_node {
-                return Ok(crate::engine::ApplyOutcome::JjOpAppended {
-                    repo,
-                    op_id,
-                    op_heads: log_state.op_heads.clone(),
-                });
-            }
-            return Err(crate::engine::StateError::ConflictingJjOpId { repo, op_id });
-        }
-
-        for parent in &parent_ops {
-            log_state.referenced_as_parent.insert(parent.clone());
-            log_state.op_heads.remove(parent);
-        }
-        if !log_state.referenced_as_parent.contains(&op_id) {
-            log_state.op_heads.insert(op_id.clone());
-        }
-
-        self.known_objects.insert(view_digest.clone());
-        self.known_objects.insert(working_copy_commit.clone());
-
-        let op = crate::engine::JjOperation {
-            repo: repo.clone(),
-            op_id: op_id.clone(),
-            parent_ops,
-            view_digest,
-            working_copy_commit,
-            origin_node,
-            log_index,
-            term,
-        };
-        log_state.operations.insert(op_id.clone(), op);
-        let op_heads = log_state.op_heads.clone();
-
-        Ok(crate::engine::ApplyOutcome::JjOpAppended { repo, op_id, op_heads })
+pub(in crate::engine) fn append_jj_op(
+    machine: &mut crate::engine::RepositoryStateMachine,
+    log_index: u64,
+    term: u64,
+    input: JjOpAppendInput,
+) -> Result<crate::engine::ApplyOutcome, crate::engine::StateError> {
+    let JjOpAppendInput {
+        repo,
+        op_id,
+        parent_ops,
+        view_digest,
+        working_copy_commit,
+        origin_node,
+    } = input;
+    crate::model::validate_repo_name(&repo)?;
+    crate::model::validate_identifier("origin_node", &origin_node)?;
+    if parent_ops.contains(&op_id) {
+        return Err(crate::engine::StateError::SelfParentJjOp { repo, op_id });
     }
 
-    pub(in crate::engine) fn apply_upsert_cob(
-        &mut self,
-        log_index: u64,
-        term: u64,
-        input: CobUpsertInput,
-    ) -> Result<crate::engine::ApplyOutcome, crate::engine::StateError> {
-        let CobUpsertInput {
-            repo,
-            cob_type,
-            object_id,
-            actor_id,
-            expected_epoch,
-            payload_digest,
-            payload_json,
-        } = input;
-        crate::model::validate_repo_name(&repo)?;
-        crate::model::validate_identifier("cob_type", &cob_type)?;
-        crate::model::validate_identifier("object_id", &object_id)?;
-        crate::model::validate_identifier("actor_id", &actor_id)?;
-
-        validate_cob_payload(&payload_json, &payload_digest)?;
-
-        let key = (repo.clone(), cob_type.clone(), object_id.clone());
-        let current_epoch = self.cobs.get(&key).map_or(0, |rec| rec.epoch);
-        if current_epoch != expected_epoch {
-            return Err(crate::engine::StateError::CobEpochMismatch {
+    let log_state = machine.jj_ops.entry(repo.clone()).or_default();
+    if let Some(existing) = log_state.operations.get(&op_id) {
+        let has_same_digests = existing.parent_ops == parent_ops
+            && existing.view_digest == view_digest
+            && existing.working_copy_commit == working_copy_commit;
+        if has_same_digests && existing.origin_node == origin_node {
+            return Ok(crate::engine::ApplyOutcome::JjOpAppended {
                 repo,
-                cob_type,
-                object_id,
-                expected: expected_epoch,
-                actual: current_epoch,
+                op_id,
+                op_heads: log_state.op_heads.clone(),
             });
         }
-        let new_epoch = current_epoch.checked_add(1).ok_or_else(|| crate::engine::StateError::ArithmeticOverflow {
-            field: "cob_epoch".to_string(),
-        })?;
+        return Err(crate::engine::StateError::ConflictingJjOpId { repo, op_id });
+    }
 
-        self.known_objects.insert(payload_digest.clone());
-        self.cobs.insert(key, crate::engine::CobRecord {
-            repo: repo.clone(),
-            cob_type: cob_type.clone(),
-            object_id: object_id.clone(),
-            epoch: new_epoch,
-            actor_id,
-            payload_digest,
-            payload_json,
-            updated_log_index: log_index,
-            updated_term: term,
-        });
-        Ok(crate::engine::ApplyOutcome::CobUpserted {
+    for parent in &parent_ops {
+        log_state.referenced_as_parent.insert(parent.clone());
+        log_state.op_heads.remove(parent);
+    }
+    if !log_state.referenced_as_parent.contains(&op_id) {
+        log_state.op_heads.insert(op_id.clone());
+    }
+
+    machine.known_objects.insert(view_digest.clone());
+    machine.known_objects.insert(working_copy_commit.clone());
+
+    let op = crate::engine::JjOperation {
+        repo: repo.clone(),
+        op_id: op_id.clone(),
+        parent_ops,
+        view_digest,
+        working_copy_commit,
+        origin_node,
+        log_index,
+        term,
+    };
+    log_state.operations.insert(op_id.clone(), op);
+    let op_heads = log_state.op_heads.clone();
+
+    Ok(crate::engine::ApplyOutcome::JjOpAppended { repo, op_id, op_heads })
+}
+
+pub(in crate::engine) fn upsert_cob(
+    machine: &mut crate::engine::RepositoryStateMachine,
+    log_index: u64,
+    term: u64,
+    input: CobUpsertInput,
+) -> Result<crate::engine::ApplyOutcome, crate::engine::StateError> {
+    let CobUpsertInput {
+        repo,
+        cob_type,
+        object_id,
+        actor_id,
+        expected_epoch,
+        payload_digest,
+        payload_json,
+    } = input;
+    crate::model::validate_repo_name(&repo)?;
+    crate::model::validate_identifier("cob_type", &cob_type)?;
+    crate::model::validate_identifier("object_id", &object_id)?;
+    crate::model::validate_identifier("actor_id", &actor_id)?;
+
+    validate_cob_payload(&payload_json, &payload_digest)?;
+
+    let key = (repo.clone(), cob_type.clone(), object_id.clone());
+    let current_epoch = machine.cobs.get(&key).map_or(0, |rec| rec.epoch);
+    if current_epoch != expected_epoch {
+        return Err(crate::engine::StateError::CobEpochMismatch {
             repo,
             cob_type,
             object_id,
-            new_epoch,
-        })
+            expected: expected_epoch,
+            actual: current_epoch,
+        });
     }
+    let new_epoch = current_epoch.checked_add(1).ok_or_else(|| crate::engine::StateError::ArithmeticOverflow {
+        field: "cob_epoch".to_string(),
+    })?;
+
+    machine.known_objects.insert(payload_digest.clone());
+    machine.cobs.insert(key, crate::engine::CobRecord {
+        repo: repo.clone(),
+        cob_type: cob_type.clone(),
+        object_id: object_id.clone(),
+        epoch: new_epoch,
+        actor_id,
+        payload_digest,
+        payload_json,
+        updated_log_index: log_index,
+        updated_term: term,
+    });
+    Ok(crate::engine::ApplyOutcome::CobUpserted {
+        repo,
+        cob_type,
+        object_id,
+        new_epoch,
+    })
 }
 
 fn validate_cob_payload(

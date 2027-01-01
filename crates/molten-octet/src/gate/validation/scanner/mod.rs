@@ -49,7 +49,7 @@ pub(super) const MAX_LEXED_TOKENS: usize = 1_048_576;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct LexerBoundExceeded {
     pub(super) line: u64,
-    pub(super) limit: usize,
+    pub(super) max_tokens: usize,
 }
 
 /// Tokenizes Rust source text into a bounded stream of code tokens with 1-based line numbers.
@@ -76,7 +76,7 @@ pub(super) fn tokenize_rust(source: &str) -> Result<Vec<Token>, LexerBoundExceed
         if tokens.len() >= MAX_LEXED_TOKENS {
             return Err(LexerBoundExceeded {
                 line,
-                limit: MAX_LEXED_TOKENS,
+                max_tokens: MAX_LEXED_TOKENS,
             });
         }
         let (kind, next_index, added_lines) = consume_next_token(source, bytes, index);

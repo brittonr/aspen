@@ -13,16 +13,8 @@ mod snapshot;
 mod tests;
 mod types;
 
-pub use breakglass::BreakGlassCustodianAttestation;
-pub use breakglass::OfflineBreakGlassReceipt;
-pub use breakglass::verify_and_build_break_glass_receipt;
-pub use types::CatalogApplyOutcome;
-pub use types::CatalogLogCommand;
-pub use types::CatalogSnapshot;
-pub use types::PrincipalRevocation;
-pub use types::RegisteredCustodianShare;
-pub use types::RevealAuthorizationInput;
-pub use types::ThresholdCustodyPolicy;
+pub use breakglass::*;
+pub use types::*;
 
 /// Canonical schema tag for serialized [`CatalogSnapshot`] records.
 pub const VAULT_STATE_SNAPSHOT_SCHEMA: &str = "aspen.vault-state-machine-snapshot.v1";
@@ -219,6 +211,13 @@ impl CatalogStateMachine {
     #[must_use]
     pub fn revoked_grant_count(&self) -> u64 {
         self.revoked_grants.len() as u64
+    }
+
+    /// Compute a canonical, deterministic 64-character lowercase hex BLAKE3 digest over the entire
+    /// replicated state machine. Two replicas applying the same Raft log produce identical digests.
+    #[must_use]
+    pub fn canonical_digest_hex(&self) -> alloc::string::String {
+        digest::canonical_hex(self)
     }
 }
 

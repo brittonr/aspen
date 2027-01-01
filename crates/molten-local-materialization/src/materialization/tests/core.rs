@@ -53,7 +53,7 @@ fn planner_rejects_unsafe_duplicate_reserved_and_over_bound_members() {
             logical_path: path.to_string(),
             kind: MemberKind::RegularFile,
             expected_content_ref: molten_preserves_shell::content_ref_from_bytes(b"x"),
-            expected_size: 1,
+            expected_bytes: 1,
         };
         assert!(plan(&policy, &[input]).is_err(), "unsafe path accepted: {path}");
     }
@@ -64,7 +64,7 @@ fn planner_rejects_unsafe_duplicate_reserved_and_over_bound_members() {
         logical_path: "link".to_string(),
         kind: MemberKind::Symlink,
         expected_content_ref: molten_preserves_shell::content_ref_from_bytes(b"x"),
-        expected_size: 1,
+        expected_bytes: 1,
     };
     assert!(plan(&policy, &[unsupported]).is_err());
     let oversized = Payload::new("large", vec![0; usize::try_from(SMALL_MAX_MEMBER_BYTES).expect("small bound") + 1]);

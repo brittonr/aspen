@@ -26,7 +26,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
             if self.ticks_since_reset == crate::member::ELECTION_MIN_TICKS && self.replica.is_leader_contact_fresh {
                 self.step(molten_raft_core::model::ReplicaEvent::LeaderContactLapsed);
             }
-            if self.ticks_since_reset >= self.election_timeout_ticks {
+            if self.ticks_since_reset >= self.election_deadline_ticks {
                 self.ticks_since_reset = 0;
                 self.reseed_election_timeout();
                 let timer_ref = self.replica.active_election_timer_ref.clone();
@@ -80,7 +80,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
         )
         .map_err(|err| crate::member::NodeError::Config(format!("transfer leadership denied: {err:?}")))?;
         let (persistence_effects, post_persist_effects) = super::dispatch::partition_effects(transition.effects);
-        if let Err(err) = self.execute_persistence_batch(&transition.next, persistence_effects) {
+        if let Err(err) = super::dispatch::execute_persistence_batch(self, &transition.next, persistence_effects) {
             self.halt_on_storage_error(&err);
             return Err(err);
         }

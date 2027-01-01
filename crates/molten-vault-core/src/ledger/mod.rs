@@ -140,11 +140,11 @@ impl SecretCatalog {
             .collect()
     }
 
-    /// Return the most recent `limit` audit events in chronological order (capped at
+    /// Return the most recent `max_events` audit events in chronological order (capped at
     /// [`crate::policy::MAX_AUDIT_EVENTS`]).
     #[must_use]
-    pub fn audit_log(&self, limit: u64) -> alloc::vec::Vec<crate::journal::SecretAuditEvent> {
-        let cap_u64 = limit.min(crate::policy::MAX_AUDIT_EVENTS);
+    pub fn audit_log(&self, max_events: u64) -> alloc::vec::Vec<crate::journal::SecretAuditEvent> {
+        let cap_u64 = max_events.min(crate::policy::MAX_AUDIT_EVENTS);
         let Ok(cap) = usize::try_from(cap_u64) else {
             return alloc::vec::Vec::new();
         };

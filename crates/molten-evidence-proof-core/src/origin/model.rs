@@ -85,77 +85,83 @@ pub struct AdvisoryBoundaryDecision {
     pub diagnostics: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Record<V = molten_preserves_core::model::PackedValue> {
-    pub record_ref: String,
-    pub artifact_ref: String,
-    pub trust_state: String,
-    pub source_refs: Vec<String>,
-    pub dependency_closure_ref: String,
-    pub toolchain_refs: Vec<String>,
-    pub builder_ref: String,
-    pub review_refs: Vec<String>,
-    pub test_refs: Vec<String>,
-    pub source_gate_refs: Vec<String>,
-    pub policy_refs: Vec<String>,
-    pub build_record_refs: Vec<String>,
-    pub value: V,
-}
+pub use self::outputs::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Evaluation<V = molten_preserves_core::model::PackedValue> {
-    pub decision: String,
-    pub receipt_ref: String,
-    pub receipt_value: V,
-    pub matched_record_ref: Option<String>,
-    pub diagnostics: Vec<String>,
-}
+mod outputs {
+    use super::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BuildRecord<V = molten_preserves_core::model::PackedValue> {
-    pub record_ref: String,
-    pub expected_artifact_ref: String,
-    pub source_refs: Vec<String>,
-    pub dependency_closure_ref: String,
-    pub toolchain_refs: Vec<String>,
-    pub build_params: Vec<BuildParam>,
-    pub builder_ref: String,
-    pub nix_derivation_refs: Vec<String>,
-    pub policy_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub value: V,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Record<V = molten_preserves_core::model::PackedValue> {
+        pub record_ref: String,
+        pub artifact_ref: String,
+        pub trust_state: String,
+        pub source_refs: Vec<String>,
+        pub dependency_closure_ref: String,
+        pub toolchain_refs: Vec<String>,
+        pub builder_ref: String,
+        pub review_refs: Vec<String>,
+        pub test_refs: Vec<String>,
+        pub source_gate_refs: Vec<String>,
+        pub policy_refs: Vec<String>,
+        pub build_record_refs: Vec<String>,
+        pub value: V,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BuildVerification<V = molten_preserves_core::model::PackedValue> {
-    pub decision: String,
-    pub receipt_ref: String,
-    pub receipt_value: V,
-    pub build_record_ref: String,
-    pub expected_artifact_ref: String,
-    pub actual_artifact_ref: String,
-    pub diagnostics: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Evaluation<V = molten_preserves_core::model::PackedValue> {
+        pub decision: String,
+        pub receipt_ref: String,
+        pub receipt_value: V,
+        pub matched_record_ref: Option<String>,
+        pub diagnostics: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BuildVerificationReceipt<V = molten_preserves_core::model::PackedValue> {
-    pub decision: String,
-    pub receipt_ref: String,
-    pub expected_artifact_ref: String,
-    pub actual_artifact_ref: String,
-    pub build_record_ref: String,
-    pub diagnostics: Vec<String>,
-    pub value: V,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct BuildRecord<V = molten_preserves_core::model::PackedValue> {
+        pub record_ref: String,
+        pub expected_artifact_ref: String,
+        pub source_refs: Vec<String>,
+        pub dependency_closure_ref: String,
+        pub toolchain_refs: Vec<String>,
+        pub build_params: Vec<BuildParam>,
+        pub builder_ref: String,
+        pub nix_derivation_refs: Vec<String>,
+        pub policy_refs: Vec<String>,
+        pub evidence_refs: Vec<String>,
+        pub value: V,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BuildVerificationBinding {
-    pub provenance_record_ref: String,
-    pub artifact_ref: String,
-    pub matched_receipt_ref: Option<String>,
-    pub matched_build_record_ref: Option<String>,
-    pub is_bound: bool,
-    pub diagnostics: Vec<String>,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct BuildVerification<V = molten_preserves_core::model::PackedValue> {
+        pub decision: String,
+        pub receipt_ref: String,
+        pub receipt_value: V,
+        pub build_record_ref: String,
+        pub expected_artifact_ref: String,
+        pub actual_artifact_ref: String,
+        pub diagnostics: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct BuildVerificationReceipt<V = molten_preserves_core::model::PackedValue> {
+        pub decision: String,
+        pub receipt_ref: String,
+        pub expected_artifact_ref: String,
+        pub actual_artifact_ref: String,
+        pub build_record_ref: String,
+        pub diagnostics: Vec<String>,
+        pub value: V,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct BuildVerificationBinding {
+        pub provenance_record_ref: String,
+        pub artifact_ref: String,
+        pub matched_receipt_ref: Option<String>,
+        pub matched_build_record_ref: Option<String>,
+        pub is_bound: bool,
+        pub diagnostics: Vec<String>,
+    }
 }
 
 impl<V> Record<V> {

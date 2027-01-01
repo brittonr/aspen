@@ -93,9 +93,9 @@ fn execution_request(admission_ref: &str, target_peer: &str) -> ExecutionRequest
 }
 
 fn submission() -> BlobRefSubmission {
-    let content = |label: &str, size| ArtifactContentRef {
+    let content = |label: &str, size_bytes| ArtifactContentRef {
         content_ref: content_ref(label),
-        size,
+        size_bytes,
         format: "raw".to_string(),
         schema_ref: None,
     };

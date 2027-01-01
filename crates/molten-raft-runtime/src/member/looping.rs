@@ -46,7 +46,7 @@ pub(super) struct NodeDriver<S = crate::storage::RedbLogStore, T = crate::networ
     pub(super) transfers_accepted: u64,
     pub(super) last_error: Option<String>,
     pub(super) ticks_since_reset: u64,
-    pub(super) election_timeout_ticks: u64,
+    pub(super) election_deadline_ticks: u64,
     pub(super) heartbeat_ticks_elapsed: u64,
     pub(super) non_preferred_leader_ticks: u64,
     pub(super) transfer_cooldown_ticks: u64,
@@ -64,69 +64,67 @@ pub(super) fn send_reply_counted<V>(reply: tokio::sync::oneshot::Sender<V>, valu
     }
 }
 
-impl NodeDriver<crate::storage::RedbLogStore, crate::network::IrohPeerTransport> {
-    pub(super) async fn run(
-        mut self,
-        mut ingress_rx: tokio::sync::mpsc::Receiver<crate::protocol::WireFrame>,
-        mut cmd_rx: tokio::sync::mpsc::Receiver<super::backend::DriverCommand>,
-    ) {
-        let mut ticker = tokio::time::interval(self.config.tick);
-        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+pub(super) async fn run_driver(
+    mut driver: NodeDriver<crate::storage::RedbLogStore, crate::network::IrohPeerTransport>,
+    mut ingress_rx: tokio::sync::mpsc::Receiver<crate::protocol::WireFrame>,
+    mut cmd_rx: tokio::sync::mpsc::Receiver<super::backend::DriverCommand>,
+) {
+    let mut ticker = tokio::time::interval(driver.config.tick);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
-        // If starting in rebuilding mode, kick off initial recovery query immediately.
-        if matches!(self.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Rebuilding(_)) {
-            let timer_ref = self.replica.active_election_timer_ref.clone();
-            self.step(molten_raft_core::model::ReplicaEvent::ElectionTimeout { timer_ref });
+    // If starting in rebuilding mode, kick off initial recovery query immediately.
+    if matches!(driver.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Rebuilding(_)) {
+        let timer_ref = driver.replica.active_election_timer_ref.clone();
+        driver.step(molten_raft_core::model::ReplicaEvent::ElectionTimeout { timer_ref });
+    }
+    driver.publish_telemetry();
+
+    let mut shutdown_ack: Option<tokio::sync::oneshot::Sender<()>> = None;
+    loop {
+        if driver.shutdown.load(std::sync::atomic::Ordering::Acquire) {
+            break;
         }
-        self.publish_telemetry();
-
-        let mut shutdown_ack: Option<tokio::sync::oneshot::Sender<()>> = None;
-        loop {
-            if self.shutdown.load(std::sync::atomic::Ordering::Acquire) {
-                break;
+        tokio::select! {
+            _ = ticker.tick() => {
+                driver.on_tick();
             }
-            tokio::select! {
-                _ = ticker.tick() => {
-                    self.on_tick();
-                }
-                maybe_frame = ingress_rx.recv() => {
-                    match maybe_frame {
-                        Some(frame) => self.on_frame(frame),
-                        None => break,
-                    }
-                }
-                maybe_cmd = cmd_rx.recv() => {
-                    match maybe_cmd {
-                        Some(super::backend::DriverCommand::Propose { expected_fence, request_ref, payload, reply }) => {
-                            client::on_propose(&mut self, expected_fence, request_ref, payload, reply);
-                        }
-                        Some(super::backend::DriverCommand::ReadIndex { request_ref, mode, reply }) => {
-                            client::on_read_index(&mut self, request_ref, mode, reply);
-                        }
-                        Some(super::backend::DriverCommand::TransferLeadership { target_id, reply }) => {
-                            let res = self.on_transfer_request(target_id);
-                            self.send_reply(reply, res);
-                        }
-                        Some(super::backend::DriverCommand::Shutdown { ack }) => {
-                            shutdown_ack = Some(ack);
-                            break;
-                        }
-                        None => break,
-                    }
+            maybe_frame = ingress_rx.recv() => {
+                match maybe_frame {
+                    Some(frame) => driver.on_frame(frame),
+                    None => break,
                 }
             }
-            self.publish_telemetry();
+            maybe_cmd = cmd_rx.recv() => {
+                match maybe_cmd {
+                    Some(super::backend::DriverCommand::Propose { expected_fence, request_ref, payload, reply }) => {
+                        client::on_propose(&mut driver, expected_fence, request_ref, payload, reply);
+                    }
+                    Some(super::backend::DriverCommand::ReadIndex { request_ref, mode, reply }) => {
+                        client::on_read_index(&mut driver, request_ref, mode, reply);
+                    }
+                    Some(super::backend::DriverCommand::TransferLeadership { target_id, reply }) => {
+                        let res = driver.on_transfer_request(target_id);
+                        driver.send_reply(reply, res);
+                    }
+                    Some(super::backend::DriverCommand::Shutdown { ack }) => {
+                        shutdown_ack = Some(ack);
+                        break;
+                    }
+                    None => break,
+                }
+            }
         }
-        self.replica.lifecycle = molten_raft_core::model::ReplicaLifecycle::Stopped;
-        self.publish_telemetry();
-        self.fail_all_pending(super::NodeError::ShuttingDown);
-        self.transport.close().await;
-        // Release Redb's exclusive database lock before acknowledging shutdown so
-        // immediate restarts or store inspections never race `drop(self.store)`.
-        drop(self.store);
-        if let Some(ack) = shutdown_ack {
-            send_reply_counted(ack, (), &mut self.dropped_replies);
-        }
+        driver.publish_telemetry();
+    }
+    driver.replica.lifecycle = molten_raft_core::model::ReplicaLifecycle::Stopped;
+    driver.publish_telemetry();
+    driver.fail_all_pending(super::NodeError::ShuttingDown);
+    driver.transport.close().await;
+    // Release Redb's exclusive database lock before acknowledging shutdown so
+    // immediate restarts or store inspections never race `drop(driver.store)`.
+    drop(driver.store);
+    if let Some(ack) = shutdown_ack {
+        send_reply_counted(ack, (), &mut driver.dropped_replies);
     }
 }
 
@@ -173,7 +171,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> NodeDriver<S, T> {
                 // `ReplicaEffect::Send` network frame. Any storage error aborts the step
                 // immediately and fences this replica (`storage_halted`).
                 let (persistence_effects, post_persist_effects) = dispatch::partition_effects(transition.effects);
-                if let Err(err) = self.execute_persistence_batch(&transition.next, persistence_effects) {
+                if let Err(err) = dispatch::execute_persistence_batch(self, &transition.next, persistence_effects) {
                     self.halt_on_storage_error(&err);
                     return;
                 }
@@ -225,7 +223,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> NodeDriver<S, T> {
             .wrapping_mul(6_364_136_223_846_793_005)
             .wrapping_add(super::backend::cmd_tx_seed(self.local_addr));
         let is_deprioritized = self.config.preferred_leader.as_deref().is_some_and(|pref| pref != self.replica.node_id);
-        self.election_timeout_ticks =
+        self.election_deadline_ticks =
             super::backend::deterministic_election_ticks(&self.replica.membership.voters, salt, is_deprioritized);
     }
 

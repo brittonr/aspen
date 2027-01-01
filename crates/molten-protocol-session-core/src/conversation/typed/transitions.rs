@@ -215,13 +215,13 @@ fn advance(
 
 /// The caller's evidence refs followed by the authority and resource refs.
 fn receipt_input_refs(input: &FacadeStepInput) -> Result<Vec<String>> {
-    let capacity = input
+    let total_refs = input
         .evidence_refs
         .len()
         .checked_add(input.authority_refs.len())
         .and_then(|count| count.checked_add(input.resource_refs.len()))
         .ok_or_else(|| KernelError::artifact(FACADE_REF_CAPACITY_OVERFLOW))?;
-    let mut refs = Vec::with_capacity(capacity);
+    let mut refs = Vec::with_capacity(total_refs);
     refs.extend(input.evidence_refs.iter().cloned());
     refs.extend(input.authority_refs.iter().cloned());
     refs.extend(input.resource_refs.iter().cloned());

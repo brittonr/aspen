@@ -47,7 +47,10 @@ fn admits_valid_shadow_candidate_deterministically_and_rejects_violations() -> R
     too_much_mem.memory_pages = 9;
     assert_eq!(
         admit_shadow_upgrade(&too_much_mem, "aspen-spacewasm-shadow-v1"),
-        Err(ShadowAdmissionError::MemoryPagesExceeded { requested: 9, limit: 8 })
+        Err(ShadowAdmissionError::MemoryPagesExceeded {
+            requested: 9,
+            max_pages: 8,
+        })
     );
 
     // Zero fuel budget fails closed.

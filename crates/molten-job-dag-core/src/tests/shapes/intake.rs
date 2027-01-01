@@ -81,7 +81,7 @@ fn sync_admission_and_execution_requests_round_trip() {
 fn content(label: &str) -> ArtifactContentRef {
     ArtifactContentRef {
         content_ref: test_ref(label),
-        size: 5,
+        size_bytes: 5,
         format: "bytes".into(),
         schema_ref: None,
     }

@@ -282,8 +282,8 @@ fn update_text(hasher: &mut blake3::Hasher, value: &str) -> molten_node_host::er
 }
 
 fn update_bytes(hasher: &mut blake3::Hasher, value: &[u8]) -> molten_node_host::error::Result<()> {
-    let length = u64::try_from(value.len()).map_err(|_| invalid("ChaosControl identity input exceeds u64"))?;
-    hasher.update(&length.to_le_bytes());
+    let length_bytes = u64::try_from(value.len()).map_err(|_| invalid("ChaosControl identity input exceeds u64"))?;
+    hasher.update(&length_bytes.to_le_bytes());
     hasher.update(value);
     Ok(())
 }

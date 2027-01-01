@@ -1,0 +1,9 @@
+pub const PROFILE_ID: &str = "molten-fabric-wit-rpc-v1";
+pub const ALPN: &str = "molten/fabric-wit-rpc/1";
+pub const MESH_POOL_ALPN: &str = "molten/mesh-pool/2";
+pub const STREAM_DISCRIMINATOR: [u8; 4] = *b"MWR1";
+pub const PLAN_REF_DOMAIN: &str = "molten.fabric-wit-rpc-plan-ref.v1";
+pub const TRANSCRIPT_SCHEMA: &str = "molten.fabric-wit-rpc-transcript.v1";
+pub const TRANSCRIPT_REF_DOMAIN: &str = "molten.fabric-wit-rpc-transcript-ref.v1";
+pub const DENIAL_RECEIPT_SCHEMA: &str = "molten.fabric-wit-rpc-denial-receipt.v1";
+pub const DENIAL_RECEIPT_DOMAIN: &str = "molten.fabric-wit-rpc-denial-receipt-ref.v1";

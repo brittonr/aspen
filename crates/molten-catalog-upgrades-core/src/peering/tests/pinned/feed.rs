@@ -73,7 +73,7 @@ fn grant() -> SubscriptionGrant {
         projection_kind: "catalog".to_string(),
         egress_policy_ref: ref_for("egress"),
         redaction_profile: "public".to_string(),
-        resource_limit: 8,
+        max_items: 8,
         expires_at_tick: 2,
         revoked_refs: vec![ref_for("revoked")],
         read_authority_refs: vec![ref_for("read-authority")],

@@ -13,19 +13,9 @@ mod records;
 mod snapshot;
 mod workspace;
 
-pub use commands::ApplyOutcome;
-pub use commands::ApplyReceipt;
-pub use commands::RepositoryCommand;
-pub use fault::StateError;
-pub use records::CobRecord;
-pub use records::JjOpLogState;
-pub use records::JjOperation;
-pub use records::MissingObjectsDelta;
-pub use records::OverlayDelta;
-pub use records::ProofCarryingMergeBundle;
-pub use records::ProtectedBranchPolicy;
-pub use records::RefRecord;
-pub use records::VirtualWorkspaceLease;
+pub use commands::*;
+pub use fault::*;
+pub use records::*;
 
 /// Current snapshot schema version embedded in canonical Preserves envelopes.
 pub const VCS_SNAPSHOT_SCHEMA_VERSION: u64 = 1;
@@ -141,8 +131,8 @@ impl RepositoryStateMachine {
         cmd: RepositoryCommand,
     ) -> Result<ApplyOutcome, StateError> {
         match cmd {
-            RepositoryCommand::RegisterCommit { commit } => self.apply_register_commit(commit),
-            RepositoryCommand::RegisterObjects { digests } => Ok(self.apply_register_objects(digests)),
+            RepositoryCommand::RegisterCommit { commit } => mutations::refs::register_commit(self, commit),
+            RepositoryCommand::RegisterObjects { digests } => Ok(mutations::refs::register_objects(self, digests)),
             RepositoryCommand::SetPolicy { policy } => {
                 self.policy = policy;
                 Ok(ApplyOutcome::PolicyUpdated)
@@ -156,7 +146,7 @@ impl RepositoryStateMachine {
                 ref_name,
                 commit_digest,
                 git_oid,
-            } => self.apply_bootstrap_import_ref(log_index, term, mutations::refs::BootstrapImportInput {
+            } => mutations::refs::bootstrap_import_ref(self, log_index, term, mutations::refs::BootstrapImportInput {
                 repo,
                 ref_name,
                 commit_digest,
@@ -170,7 +160,7 @@ impl RepositoryStateMachine {
                 proof_bundle,
                 allow_force,
                 touched_paths,
-            } => self.apply_advance_ref(log_index, term, mutations::refs::RefAdvanceInput {
+            } => mutations::refs::advance_ref(self, log_index, term, mutations::refs::RefAdvanceInput {
                 repo,
                 ref_name,
                 expected_old,
@@ -197,7 +187,7 @@ impl RepositoryStateMachine {
                 view_digest,
                 working_copy_commit,
                 origin_node,
-            } => self.apply_append_jj_op(log_index, term, mutations::collab::JjOpAppendInput {
+            } => mutations::collab::append_jj_op(self, log_index, term, mutations::collab::JjOpAppendInput {
                 repo,
                 op_id,
                 parent_ops,
@@ -213,7 +203,7 @@ impl RepositoryStateMachine {
                 expected_epoch,
                 payload_digest,
                 payload_json,
-            } => self.apply_upsert_cob(log_index, term, mutations::collab::CobUpsertInput {
+            } => mutations::collab::upsert_cob(self, log_index, term, mutations::collab::CobUpsertInput {
                 repo,
                 cob_type,
                 object_id,
@@ -241,7 +231,7 @@ impl RepositoryStateMachine {
                 agent_id,
                 now_tick,
                 lease_ttl_ticks,
-            } => self.apply_acquire_workspace_lease(workspace::LeaseAcquireInput {
+            } => workspace::acquire_lease(self, workspace::LeaseAcquireInput {
                 workspace_id,
                 repo,
                 base_ref,
@@ -257,7 +247,7 @@ impl RepositoryStateMachine {
                 now_tick,
                 delta,
                 new_commit,
-            } => self.apply_flush_workspace_overlay(workspace::OverlayFlushInput {
+            } => workspace::flush_overlay(self, workspace::OverlayFlushInput {
                 workspace_id,
                 agent_id,
                 fence_token,
@@ -269,8 +259,8 @@ impl RepositoryStateMachine {
                 workspace_id,
                 agent_id,
                 fence_token,
-            } => self.apply_release_workspace_lease(workspace_id, agent_id, fence_token),
-            RepositoryCommand::ExpireWorkspaceLeases { now_tick } => Ok(self.apply_expire_workspace_leases(now_tick)),
+            } => workspace::release_lease(self, workspace_id, agent_id, fence_token),
+            RepositoryCommand::ExpireWorkspaceLeases { now_tick } => Ok(workspace::expire_leases(self, now_tick)),
             other => self.apply_ref_or_policy_command(log_index, term, other),
         }
     }

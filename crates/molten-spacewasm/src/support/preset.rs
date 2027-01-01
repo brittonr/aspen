@@ -1,25 +1,10 @@
-pub const ID: &str = "spacewasm-core-mvp-pilot";
-pub const REVISION: &str = "e24cf09355a90497148eb5029fdb8e3400bd63e3";
-pub const ABI: &str = "molten.wasm.abi.v1";
-// The exact engine, materialization and evidence cohort the pilot evaluates.
-pub const MODULE_FEATURES: &str = "wasm1";
-pub const MATERIALIZATION_SCHEMA: &str = "mantle-spacewasm-reference-bundle-v1";
-pub const MATERIALIZATION_PROFILE: &str = "nasa-spacewasm-e24cf093-reference-v1";
-pub const OCTET_RECEIPT_SCHEMA: &str = "octet-evidence-rail-receipt/v1";
-pub const OCTET_PROFILE: &str = "spacewasm-molten-abi-pilot";
-pub const OCTET_RUNTIME_COHORT: &str = "b3:7c537eef7bff66d0a90508715de08de79c9aaac23352e1007a6d47e7fb4674a2";
-pub const CHAOS_DIFFERENTIAL_SCHEMA: &str = "chaoscontrol.spacewasm-molten-abi-differential.v1";
-pub const REFERENCE_ENGINE: &str = "wasmtime";
-pub const REFERENCE_ENGINE_VERSION: &str = "49.0.5";
-pub const NON_CLAIMS: &[&str] = &[
-    "not-component-compatible",
-    "not-portable-state",
-    "not-cross-host-migration",
-    "not-runtime-correctness",
-    "not-sandbox-completeness",
-    "not-production-ready",
-    "not-release-eligible",
-];
+#[path = "preset/pins.rs"]
+mod pins;
+#[path = "preset/rails.rs"]
+mod rails;
+
+pub use self::pins::*;
+pub use self::rails::*;
 
 // Match the integer and transfer envelopes in config/spacewasm/contracts.ncl.
 const MAX_CHECKED_INTEGER: u64 = 9_007_199_254_740_991;

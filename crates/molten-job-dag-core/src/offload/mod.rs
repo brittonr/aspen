@@ -24,30 +24,38 @@ use crate::codec::*;
 use crate::denial::*;
 use crate::limits::*;
 
-pub const REMOTE_EXECUTION_CLOSURE_DESCRIPTOR_SCHEMA: &str = "molten.remote-execution.closure-descriptor.v1";
-pub const REMOTE_EXECUTION_REQUEST_SCHEMA: &str = "molten.remote-execution.request.v1";
-pub const REMOTE_EXECUTION_CLOSURE_PLAN_SCHEMA: &str = "molten.remote-execution.closure-plan.v1";
-pub const REMOTE_EXECUTION_ADMISSION_RECEIPT_SCHEMA: &str = "molten.remote-execution.admission-receipt.v1";
+mod wire {
+    #[cfg(not(test))]
+    #[allow(unused_imports)]
+    use crate::prelude::*;
 
-/// Fields of each record after its schema string.
-pub const REMOTE_EXECUTION_CLOSURE_DESCRIPTOR_FIELDS: u64 = 10;
-pub const REMOTE_EXECUTION_REQUEST_FIELDS: u64 = 15;
-pub const REMOTE_EXECUTION_CLOSURE_PLAN_FIELDS: u64 = 8;
-pub const REMOTE_EXECUTION_ADMISSION_RECEIPT_FIELDS: u64 = 12;
+    pub const REMOTE_EXECUTION_CLOSURE_DESCRIPTOR_SCHEMA: &str = "molten.remote-execution.closure-descriptor.v1";
+    pub const REMOTE_EXECUTION_REQUEST_SCHEMA: &str = "molten.remote-execution.request.v1";
+    pub const REMOTE_EXECUTION_CLOSURE_PLAN_SCHEMA: &str = "molten.remote-execution.closure-plan.v1";
+    pub const REMOTE_EXECUTION_ADMISSION_RECEIPT_SCHEMA: &str = "molten.remote-execution.admission-receipt.v1";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RemoteExecutionClosureDescriptorInput {
-    pub root_artifact_ref: String,
-    pub dependency_refs: Vec<String>,
-    pub closure_digest_ref: Option<String>,
-    pub artifact_kind: String,
-    pub size_bound_ref: String,
-    pub effect_manifest_ref: String,
-    pub handler_profile: String,
-    pub policy_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub replay_nonce_ref: String,
+    /// Fields of each record after its schema string.
+    pub const REMOTE_EXECUTION_CLOSURE_DESCRIPTOR_FIELDS: u64 = 10;
+    pub const REMOTE_EXECUTION_REQUEST_FIELDS: u64 = 15;
+    pub const REMOTE_EXECUTION_CLOSURE_PLAN_FIELDS: u64 = 8;
+    pub const REMOTE_EXECUTION_ADMISSION_RECEIPT_FIELDS: u64 = 12;
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct RemoteExecutionClosureDescriptorInput {
+        pub root_artifact_ref: String,
+        pub dependency_refs: Vec<String>,
+        pub closure_digest_ref: Option<String>,
+        pub artifact_kind: String,
+        pub size_bound_ref: String,
+        pub effect_manifest_ref: String,
+        pub handler_profile: String,
+        pub policy_refs: Vec<String>,
+        pub evidence_refs: Vec<String>,
+        pub replay_nonce_ref: String,
+    }
 }
+
+pub use self::wire::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteExecutionClosureDescriptor<V = PackedValue> {

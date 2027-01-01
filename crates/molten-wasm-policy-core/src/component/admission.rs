@@ -124,14 +124,14 @@ struct GrantPlan {
 }
 
 impl GrantPlan {
-    fn with_capacity(capacity: usize) -> Self {
+    fn with_capacity(entry_cap: usize) -> Self {
         Self {
-            bindings: alloc::vec::Vec::with_capacity(capacity),
-            capabilities: alloc::vec::Vec::with_capacity(capacity),
-            policy_refs: alloc::vec::Vec::with_capacity(capacity),
-            authority_refs: alloc::vec::Vec::with_capacity(capacity),
-            resource_refs: alloc::vec::Vec::with_capacity(capacity),
-            recorded_effect_refs: alloc::vec::Vec::with_capacity(capacity),
+            bindings: alloc::vec::Vec::with_capacity(entry_cap),
+            capabilities: alloc::vec::Vec::with_capacity(entry_cap),
+            policy_refs: alloc::vec::Vec::with_capacity(entry_cap),
+            authority_refs: alloc::vec::Vec::with_capacity(entry_cap),
+            resource_refs: alloc::vec::Vec::with_capacity(entry_cap),
+            recorded_effect_refs: alloc::vec::Vec::with_capacity(entry_cap),
         }
     }
 }

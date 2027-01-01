@@ -1,0 +1,10 @@
+pub const TRAVERSAL_DESCRIPTOR_SCHEMA: &str = "molten.remote-sync.traversal-descriptor.v1";
+pub const TRAVERSAL_PLAN_RECEIPT_SCHEMA: &str = "molten.remote-sync.traversal-plan-receipt.v1";
+pub const TRAVERSAL_ARTIFACT_CLOSURE: &str = "artifact-closure";
+pub const TRAVERSAL_CHUNK_MANIFEST: &str = "chunk-manifest";
+pub const TRAVERSAL_JOB_OUTPUTS: &str = "job-dag-outputs";
+pub const TRAVERSAL_SEQUENCE: &str = "sequence";
+pub const TRAVERSAL_POLICY_DEFINED: &str = "policy-defined";
+pub const TRAVERSAL_ORDER_LEXICOGRAPHIC: &str = "lexicographic";
+pub const INLINE_POLICY_METADATA_ONLY: &str = "metadata-only";
+pub const MIN_TRAVERSAL_BOUND: u64 = 1;

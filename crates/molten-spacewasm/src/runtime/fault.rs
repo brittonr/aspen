@@ -70,7 +70,7 @@ pub enum WasmtimeHostError {
     MissingMemoryExport,
     MissingExport(String),
     MemoryOutOfBounds(String),
-    MemoryPagesExceeded { observed: u32, limit: u32 },
+    MemoryPagesExceeded { observed: u32, max_pages: u32 },
     MemorySizeMismatch { instance_pages: u32, snapshot_pages: u32 },
     UnsupportedGlobalType(String),
     GlobalRestoreFailed { name: String, detail: String },
@@ -93,8 +93,8 @@ impl std::fmt::Display for WasmtimeHostError {
             Self::MissingMemoryExport => f.write_str("guest module does not export linear memory 'memory'"),
             Self::MissingExport(name) => write!(f, "guest module missing export '{name}'"),
             Self::MemoryOutOfBounds(msg) => write!(f, "guest memory out of bounds: {msg}"),
-            Self::MemoryPagesExceeded { observed, limit } => {
-                write!(f, "guest memory pages {observed} exceed limit {limit}")
+            Self::MemoryPagesExceeded { observed, max_pages } => {
+                write!(f, "guest memory pages {observed} exceed limit {max_pages}")
             }
             Self::MemorySizeMismatch {
                 instance_pages,

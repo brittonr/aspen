@@ -112,16 +112,16 @@ fn durable_schedule_to_iovalue(schedule: &crate::durable_schedule::DurableSchedu
         ]),
         crate::durable_schedule::ScheduleCadence::CalendarSlot {
             slot_width_ticks,
-            cycle_length_slots,
+            cycle_slots,
             active_slots,
-            epoch_offset_ticks,
+            epoch_anchor_ticks,
         } => molten_preserves_shell::record("calendar-slot", vec![
             molten_preserves_shell::u64_value(*slot_width_ticks),
-            molten_preserves_shell::u64_value(*cycle_length_slots),
+            molten_preserves_shell::u64_value(*cycle_slots),
             molten_preserves_shell::sequence(
                 active_slots.iter().copied().map(molten_preserves_shell::u64_value).collect(),
             ),
-            molten_preserves_shell::u64_value(*epoch_offset_ticks),
+            molten_preserves_shell::u64_value(*epoch_anchor_ticks),
         ]),
     };
     let active_claim = match &schedule.active_claim {
@@ -218,9 +218,9 @@ fn decode_cadence(
         }
         return Ok(crate::durable_schedule::ScheduleCadence::CalendarSlot {
             slot_width_ticks: decode_u64(&fields[0], "slot-width-ticks")?,
-            cycle_length_slots: decode_u64(&fields[1], "cycle-length-slots")?,
+            cycle_slots: decode_u64(&fields[1], "cycle-length-slots")?,
             active_slots,
-            epoch_offset_ticks: decode_u64(&fields[3], "epoch-offset-ticks")?,
+            epoch_anchor_ticks: decode_u64(&fields[3], "epoch-offset-ticks")?,
         });
     }
     Err(molten_node_host::error::Failure::invalid_harness("unsupported durable schedule cadence record"))

@@ -53,9 +53,9 @@ pub(super) fn fixed_client_addr() -> (std::net::SocketAddr, LoopbackPortClaim) {
     assert!(!candidates.is_empty(), "ephemeral range leaves no test port");
     let pid = usize::try_from(std::process::id()).unwrap_or_default();
     let reservation = PORT_RESERVATIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let offset = pid.wrapping_mul(PROCESS_PORT_STRIDE).checked_rem(candidates.len()).unwrap_or_default();
+    let pid_stride_index = pid.wrapping_mul(PROCESS_PORT_STRIDE).checked_rem(candidates.len()).unwrap_or_default();
     let lane = reservation.wrapping_mul(RESERVATION_PORT_LANE).checked_rem(candidates.len()).unwrap_or_default();
-    let start = offset.wrapping_add(lane).checked_rem(candidates.len()).unwrap_or_default();
+    let start = pid_stride_index.wrapping_add(lane).checked_rem(candidates.len()).unwrap_or_default();
     let mut claimed = CLAIMED_PORTS.lock().expect("claimed ports lock");
     for port in candidates.as_slice().iter().cycle().skip(start).take(candidates.len()).copied() {
         if claimed.contains(&port) {

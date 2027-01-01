@@ -1,93 +1,19 @@
 mod helpers;
+mod model;
 #[cfg(test)]
 mod tests;
+mod vocab;
 
 use self::helpers::*;
+pub use self::model::*;
+pub use self::vocab::*;
 
-pub const TRAVERSAL_DESCRIPTOR_SCHEMA: &str = "molten.remote-sync.traversal-descriptor.v1";
-pub const TRAVERSAL_PLAN_RECEIPT_SCHEMA: &str = "molten.remote-sync.traversal-plan-receipt.v1";
 const TRAVERSAL_RESPONSE_RECEIPT_SCHEMA: &str = "molten.remote-sync.traversal-response-receipt.v1";
 const EXTERNAL_DIGEST_MAPPING_RECEIPT_SCHEMA: &str = "molten.remote-sync.external-digest-mapping-receipt.v1";
-pub const TRAVERSAL_ARTIFACT_CLOSURE: &str = "artifact-closure";
-pub const TRAVERSAL_CHUNK_MANIFEST: &str = "chunk-manifest";
-pub const TRAVERSAL_JOB_OUTPUTS: &str = "job-dag-outputs";
-pub const TRAVERSAL_SEQUENCE: &str = "sequence";
-pub const TRAVERSAL_POLICY_DEFINED: &str = "policy-defined";
-pub const TRAVERSAL_ORDER_LEXICOGRAPHIC: &str = "lexicographic";
-pub const INLINE_POLICY_METADATA_ONLY: &str = "metadata-only";
 const INLINE_POLICY_NONE: &str = "none";
 const INLINE_POLICY_ALL: &str = "all";
 const INLINE_POLICY_STEM_ONLY: &str = "stem-only";
-pub const EXTERNAL_DIGEST_CID_SHA2_256: &str = "cid-sha2-256";
-pub const EXTERNAL_DIGEST_CID_SHA2_512: &str = "cid-sha2-512";
-pub const EXTERNAL_DIGEST_BLAKE3: &str = "blake3";
 const TRAVERSAL_DIAGNOSTIC_CAPACITY: usize = 12;
-pub const MIN_TRAVERSAL_BOUND: u64 = 1;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TraversalDescriptor {
-    pub traversal_kind: String,
-    pub root_refs: Vec<String>,
-    pub visited_refs: Vec<String>,
-    pub order: String,
-    pub filters: Vec<String>,
-    pub inline_policy: String,
-    pub resource_bound: u64,
-    pub replay_bound: u64,
-    pub policy_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalInventorySummary {
-    pub verified_refs: Vec<String>,
-    pub chunk_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TraversalPlan {
-    pub decision: String,
-    pub descriptor_ref: String,
-    pub local_inventory_ref: String,
-    pub selected_refs: Vec<String>,
-    pub already_present_refs: Vec<String>,
-    pub fetch_refs: Vec<String>,
-    pub diagnostics: Vec<String>,
-    pub replayable: bool,
-    pub receipt_value: preserves::IOValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TraversalResponseInput<'a> {
-    pub plan: &'a TraversalPlan,
-    pub response_refs: &'a [String],
-    pub inline_data_refs: &'a [String],
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TraversalResponseReceipt {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub receipt_value: preserves::IOValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExternalDigestMappingInput<'a> {
-    pub algorithm: &'a str,
-    pub external_digest: &'a str,
-    pub bytes: &'a [u8],
-    pub expected_content_ref: &'a str,
-    pub evidence_refs: &'a [String],
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExternalDigestMappingReceipt {
-    pub decision: String,
-    pub content_ref: String,
-    pub external_digest: String,
-    pub diagnostics: Vec<String>,
-    pub receipt_value: preserves::IOValue,
-}
 
 pub fn traversal_descriptor_value(
     descriptor: &TraversalDescriptor,

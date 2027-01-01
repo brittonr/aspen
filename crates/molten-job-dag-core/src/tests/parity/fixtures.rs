@@ -206,7 +206,7 @@ pub(super) fn flow() -> Flow {
 pub(super) fn executable() -> ArtifactContentRef {
     ArtifactContentRef {
         content_ref: r("parity-executable"),
-        size: 4,
+        size_bytes: 4,
         format: "elf-executable".to_string(),
         schema_ref: None,
     }
@@ -215,7 +215,7 @@ pub(super) fn executable() -> ArtifactContentRef {
 pub(super) fn input_content() -> ArtifactContentRef {
     ArtifactContentRef {
         content_ref: r("parity-input"),
-        size: 5,
+        size_bytes: 5,
         format: "bytes".to_string(),
         schema_ref: Some(r("parity-input-schema")),
     }

@@ -5,132 +5,149 @@
 //! ordering authority: the base engine remains the original and recovery path, and a descriptor
 //! that is absent, disabled, or denied leaves that base engine unchanged.
 
-pub const ACCELERATION_DESCRIPTOR_SCHEMA: &str = "molten.consensus.fastpath-acceleration-descriptor.v1";
-/// The live base engine every initial acceleration descriptor composes with: three static voters
-/// run `live-raft-static-v1`, five static voters run `live-raft-static-5-v1`.
-pub const LIVE_RAFT_ALGORITHM_PROFILE: &str = "raft";
-pub const LIVE_RAFT_IMPLEMENTATION_PROFILE: &str = "live-raft-static-v1";
-pub const LIVE_RAFT_FIVE_VOTER_IMPLEMENTATION_PROFILE: &str = "live-raft-static-5-v1";
+mod constants {
+    pub const ACCELERATION_DESCRIPTOR_SCHEMA: &str = "molten.consensus.fastpath-acceleration-descriptor.v1";
+    /// The live base engine every initial acceleration descriptor composes with: three static
+    /// voters run `live-raft-static-v1`, five static voters run `live-raft-static-5-v1`.
+    pub const LIVE_RAFT_ALGORITHM_PROFILE: &str = "raft";
+    pub const LIVE_RAFT_IMPLEMENTATION_PROFILE: &str = "live-raft-static-v1";
+    pub const LIVE_RAFT_FIVE_VOTER_IMPLEMENTATION_PROFILE: &str = "live-raft-static-5-v1";
+    /// The only claim an acceleration descriptor may make while production admission is
+    /// unestablished.
+    pub const EXPERIMENTAL_DEFAULT_OFF_CLAIM: &str = "experimental-default-off";
+}
+
+pub use self::constants::*;
+
 const THREE_VOTERS: usize = 3;
 const FIVE_VOTERS: usize = 5;
-/// The only claim an acceleration descriptor may make while production admission is unestablished.
-pub const EXPERIMENTAL_DEFAULT_OFF_CLAIM: &str = "experimental-default-off";
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ProfileIdentity {
-    pub acceleration_id: alloc::string::String,
-    pub version: u32,
+mod kinds {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    pub enum MembershipMode {
+        Static,
+        Dynamic,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    pub enum FaultModel {
+        CrashFault,
+        Byzantine,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    pub enum CommandClass {
+        PointRead,
+        PointWrite,
+        PointDelete,
+        Range,
+        Predicate,
+        Conditional,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    pub enum ReadMode {
+        LogOrdered,
+        LeaseLocal,
+        Stale,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum EnablementPosture {
+        Disabled,
+        Enabled,
+    }
+
+    /// What happens when admission finds the acceleration unavailable. `OriginalPath` must name the
+    /// descriptor's own base implementation; naming any other engine is a substitution.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum FallbackPolicy {
+        OriginalPath {
+            base_implementation_profile: alloc::string::String,
+        },
+        Deny,
+    }
 }
 
-/// The exact base engine a descriptor composes with; `implementation_ref` pins the build/profile
-/// revision, so a different version of the same implementation is a different base.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct BaseEngineIdentity {
-    pub algorithm_profile: alloc::string::String,
-    pub implementation_profile: alloc::string::String,
-    pub implementation_ref: alloc::string::String,
+pub use self::kinds::*;
+
+mod parts {
+    use super::*;
+
+    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+    pub struct ProfileIdentity {
+        pub acceleration_id: alloc::string::String,
+        pub version: u32,
+    }
+
+    /// The exact base engine a descriptor composes with; `implementation_ref` pins the
+    /// build/profile revision, so a different version of the same implementation is a different
+    /// base.
+    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+    pub struct BaseEngineIdentity {
+        pub algorithm_profile: alloc::string::String,
+        pub implementation_profile: alloc::string::String,
+        pub implementation_ref: alloc::string::String,
+    }
+
+    /// The composition obligations of the checked hazard model; every flag must hold.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct QuorumRecoveryPolicy {
+        pub same_view_superquorum: bool,
+        pub all_active_proposer_promises: bool,
+        pub independent_acceleration_view: bool,
+        pub recovery_marker_via_base_log: bool,
+        pub recovery_before_new_view: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct CapabilityScope {
+        pub membership: MembershipMode,
+        pub fault_model: FaultModel,
+        pub leadership_transfer: bool,
+        pub interactive_transactions: bool,
+        pub cross_group_atomicity: bool,
+        pub command_classes: alloc::collections::BTreeSet<CommandClass>,
+        pub read_modes: alloc::collections::BTreeSet<ReadMode>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct TopologyScope {
+        pub replicas: alloc::collections::BTreeSet<alloc::string::String>,
+        pub placement_ref: alloc::string::String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct EnvironmentScope {
+        pub environment_ref: alloc::string::String,
+        pub selection: crate::envelope::SelectionMode,
+    }
+
+    /// Structural bounds on fast-path state; benefit thresholds live in typed routing policy.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct ResourceEnvelope {
+        pub max_inflight_fast_attempts: u32,
+        pub max_recovery_set: u32,
+        pub max_fanout_per_attempt: u32,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct EvidenceRefs {
+        /// The archived hazard-model profile for this replica count.
+        pub model_profile: alloc::string::String,
+        pub model_run_ref: alloc::string::String,
+        pub conflict_fixtures_ref: alloc::string::String,
+        /// Must equal the running base engine's ordering-prerequisite evidence.
+        pub base_ordering_ref: alloc::string::String,
+        /// Distinct-process evidence that the exact base engine runs live.
+        pub base_live_engine_ref: alloc::string::String,
+        pub simulation_ref: Option<alloc::string::String>,
+    }
 }
 
-/// The composition obligations of the checked hazard model; every flag must hold.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct QuorumRecoveryPolicy {
-    pub same_view_superquorum: bool,
-    pub all_active_proposer_promises: bool,
-    pub independent_acceleration_view: bool,
-    pub recovery_marker_via_base_log: bool,
-    pub recovery_before_new_view: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum MembershipMode {
-    Static,
-    Dynamic,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum FaultModel {
-    CrashFault,
-    Byzantine,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum CommandClass {
-    PointRead,
-    PointWrite,
-    PointDelete,
-    Range,
-    Predicate,
-    Conditional,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum ReadMode {
-    LogOrdered,
-    LeaseLocal,
-    Stale,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CapabilityScope {
-    pub membership: MembershipMode,
-    pub fault_model: FaultModel,
-    pub leadership_transfer: bool,
-    pub interactive_transactions: bool,
-    pub cross_group_atomicity: bool,
-    pub command_classes: alloc::collections::BTreeSet<CommandClass>,
-    pub read_modes: alloc::collections::BTreeSet<ReadMode>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TopologyScope {
-    pub replicas: alloc::collections::BTreeSet<alloc::string::String>,
-    pub placement_ref: alloc::string::String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EnvironmentScope {
-    pub environment_ref: alloc::string::String,
-    pub selection: crate::envelope::SelectionMode,
-}
-
-/// Structural bounds on fast-path state; benefit thresholds live in typed routing policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ResourceEnvelope {
-    pub max_inflight_fast_attempts: u32,
-    pub max_recovery_set: u32,
-    pub max_fanout_per_attempt: u32,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EvidenceRefs {
-    /// The archived hazard-model profile for this replica count.
-    pub model_profile: alloc::string::String,
-    pub model_run_ref: alloc::string::String,
-    pub conflict_fixtures_ref: alloc::string::String,
-    /// Must equal the running base engine's ordering-prerequisite evidence.
-    pub base_ordering_ref: alloc::string::String,
-    /// Distinct-process evidence that the exact base engine runs live.
-    pub base_live_engine_ref: alloc::string::String,
-    pub simulation_ref: Option<alloc::string::String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum EnablementPosture {
-    Disabled,
-    Enabled,
-}
-
-/// What happens when admission finds the acceleration unavailable. `OriginalPath` must name the
-/// descriptor's own base implementation; naming any other engine is a substitution.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum FallbackPolicy {
-    OriginalPath {
-        base_implementation_profile: alloc::string::String,
-    },
-    Deny,
-}
+pub use self::parts::*;
 
 // r[impl molten.consensus.fast_path_acceleration.profile]
 #[derive(Debug, Clone, PartialEq, Eq)]

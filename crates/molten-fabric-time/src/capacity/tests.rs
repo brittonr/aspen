@@ -65,16 +65,16 @@ fn allocation_failure_denies_without_smaller_fallback() {
 fn steady_state_is_bounded_and_generation_fenced_without_growth() {
     let profile = profile();
     let mut runtime = Runtime::activate(&profile, GENERATION).expect("activation");
-    let runnable_capacity = runtime.runnable_capacity();
-    let queue_capacity = runtime.queue_capacity();
+    let initial_runnable_slots = runtime.runnable_capacity();
+    let initial_queue_slots = runtime.queue_capacity();
 
     let admitted = runtime.apply(&profile.profile_ref, GENERATION, molten_core::fabric_time::capacity::UseRequest {
         runnable_delta: 1,
         queue_delta: 1,
     });
     assert_eq!(admitted, molten_core::fabric_time::capacity::UseDecisionKind::Admit);
-    assert_eq!(runtime.runnable_capacity(), runnable_capacity);
-    assert_eq!(runtime.queue_capacity(), queue_capacity);
+    assert_eq!(runtime.runnable_capacity(), initial_runnable_slots);
+    assert_eq!(runtime.queue_capacity(), initial_queue_slots);
 
     let stale = runtime.apply(&profile.profile_ref, STALE_GENERATION, molten_core::fabric_time::capacity::UseRequest {
         runnable_delta: 1,

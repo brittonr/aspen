@@ -26,7 +26,7 @@ impl ClusterActorHandler for AccumulatorHandler {
             return Err(QuarantineReason::BudgetExceeded {
                 budget_kind: "fuel".into(),
                 observed: 100_001,
-                limit: 100_000,
+                max_allowed: 100_000,
             });
         }
         let current = if state.len() == 8 {

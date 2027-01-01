@@ -2,18 +2,14 @@ mod grant;
 mod identity;
 mod material;
 mod persistence;
+mod schema;
 
 pub use grant::*;
 pub use identity::*;
 pub use material::*;
 use molten_core::world_promotion::*;
 pub use persistence::*;
-
-pub const WORLD_PROMOTION_PLAN_SCHEMA: &str = "molten.world-promotion-plan.v2";
-pub const WORLD_PROMOTION_PLAN_SCHEMA_V1: &str = "molten.world-promotion-plan.v1";
-pub const WORLD_RELEASE_RESERVATION_SCHEMA: &str = "molten.world-release-reservation.v1";
-pub const WORLD_RELEASE_ATTEMPT_SCHEMA: &str = "molten.world-release-attempt.v2";
-pub const WORLD_RELEASE_OBSERVATION_SCHEMA: &str = "molten.world-release-observation.v1";
+pub use schema::*;
 
 const PROMOTION_PLAN_RECORD: &str = "world-promotion-plan";
 const RESERVATION_RECORD: &str = "world-release-reservation";
@@ -21,8 +17,6 @@ const ATTEMPT_RECORD: &str = "world-release-attempt";
 const OBSERVATION_RECORD: &str = "world-release-observation";
 const RESERVATION_FIELD_COUNT: u64 = 11;
 const ATTEMPT_FIELD_COUNT: u64 = 8;
-
-pub type CanonicalRolloutRecord = molten_preserves_shell::CanonicalRecord;
 
 pub fn canonical_rollout_plan(plan: &RolloutBlueprint) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
     require_non_claims(&plan.non_claims)?;

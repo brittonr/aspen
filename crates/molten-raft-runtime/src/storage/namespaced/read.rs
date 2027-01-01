@@ -177,18 +177,18 @@ impl super::GroupNamespaceStore {
 
 fn bounded_table_len(
     raw_len: u64,
-    limit: usize,
+    max_rows: usize,
     table_label: &str,
     unit_label: &str,
 ) -> Result<usize, crate::member::NodeError> {
     let len = usize::try_from(raw_len).map_err(|_| {
         crate::member::NodeError::Storage(format!(
-            "{table_label} exceeds maximum persisted {unit_label}: {raw_len} > {limit}"
+            "{table_label} exceeds maximum persisted {unit_label}: {raw_len} > {max_rows}"
         ))
     })?;
-    if len > limit {
+    if len > max_rows {
         return Err(crate::member::NodeError::Storage(format!(
-            "{table_label} exceeds maximum persisted {unit_label}: {len} > {limit}"
+            "{table_label} exceeds maximum persisted {unit_label}: {len} > {max_rows}"
         )));
     }
     Ok(len)

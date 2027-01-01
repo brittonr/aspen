@@ -59,7 +59,7 @@ fn telemetry_from_another_topology_or_capacity_denies() {
         let decision = super::decide(&super::with_policy(mutation), &super::healthy_window());
         assert_eq!(decision, super::denied(Reason::TopologyMismatch));
     }
-    let resized = super::with_policy(|policy| policy.telemetry_capacity = super::CAPACITY - 1);
+    let resized = super::with_policy(|policy| policy.telemetry_slots = super::CAPACITY - 1);
     let decision = super::decide(&resized, &super::healthy_window());
     assert_eq!(decision, super::denied(Reason::TelemetryCapacityMismatch));
 }

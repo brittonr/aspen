@@ -127,8 +127,8 @@ impl CanonicalFrame {
     }
 
     fn part(&mut self, value: &[u8]) {
-        let length = usize_to_u64(value.len());
-        self.bytes.extend_from_slice(&length.to_le_bytes());
+        let length_bytes = usize_to_u64(value.len());
+        self.bytes.extend_from_slice(&length_bytes.to_le_bytes());
         self.bytes.extend_from_slice(value);
     }
 

@@ -1,14 +1,11 @@
-use super::*;
+mod control;
+mod telemetry;
+mod vocab;
 
-pub const IROH_PROTOCOL_ROUTER_SCHEMA: &str = "molten.node.iroh-protocol-router-receipt.v1";
-pub const IROH_FRAMED_ENVELOPE_SCHEMA: &str = "molten.node.iroh-framed-envelope-receipt.v1";
-pub const IROH_STREAM_SESSION_SCHEMA: &str = "molten.node.iroh-stream-session-receipt.v1";
-pub const NETWORK_DIAGNOSTICS_REPORT_SCHEMA: &str = "molten.node.network-diagnostics-report.v1";
-pub const NETWORK_CONNECTIVITY_PROBE_SCHEMA: &str = "molten.node.network-connectivity-probe-receipt.v1";
-pub const NETWORK_PORT_MAPPING_SCHEMA: &str = "molten.node.network-port-mapping-receipt.v1";
-pub const NETWORK_WATCHER_SNAPSHOT_SCHEMA: &str = "molten.node.network-watcher-snapshot.v1";
-pub const METRICS_SNAPSHOT_SCHEMA: &str = "molten.node.metrics-snapshot-receipt.v1";
-pub const EXTERNAL_DIAGNOSTICS_BRIDGE_SCHEMA: &str = "molten.node.external-diagnostics-bridge-receipt.v1";
+pub use self::control::*;
+pub use self::telemetry::*;
+pub use self::vocab::*;
+use super::*;
 
 pub(super) const MIN_GENERATION: u64 = 1;
 pub(super) const MAX_GENERATION: u64 = u64::MAX.saturating_sub(1);
@@ -48,153 +45,6 @@ const _: () = assert!(MAX_SESSION_FRAMES > 0);
 const _: () = assert!(MAX_FRAME_BYTES > MIN_FRAME_BYTES);
 const _: () = assert!(MAX_METRIC_LABELS > 0);
 const _: () = assert!(MAX_OPENMETRICS_BYTES > 0);
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolHandlerDescriptor {
-    pub alpn: String,
-    pub handler_kind: String,
-    pub owner_namespace: String,
-    pub handler_profile: String,
-    pub generation: u64,
-    pub authority_refs: Vec<String>,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub drain_policy: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ProtocolRegistry {
-    pub handlers: std::collections::BTreeMap<String, ProtocolHandlerDescriptor>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RouterOperationInput {
-    pub operation: String,
-    pub alpn: String,
-    pub handler_kind: String,
-    pub owner_namespace: String,
-    pub handler_profile: String,
-    pub generation: u64,
-    pub prior_generation: Option<u64>,
-    pub authority_refs: Vec<String>,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub shutdown_evidence_ref: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RouterDecision {
-    pub decision: String,
-    pub operation: String,
-    pub alpn: String,
-    pub outcome: String,
-    pub generation: Option<u64>,
-    pub previous_generation: Option<u64>,
-    pub diagnostics: Vec<String>,
-    pub registry: ProtocolRegistry,
-    pub registry_entry_ref: Option<String>,
-    pub receipt_value: preserves::IOValue,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FramedEnvelopeLimits {
-    pub max_frame_bytes: u64,
-    pub max_frames_per_session: u64,
-    pub max_outstanding_frames: u64,
-}
-
-impl Default for FramedEnvelopeLimits {
-    fn default() -> Self {
-        Self {
-            max_frame_bytes: MAX_FRAME_BYTES,
-            max_frames_per_session: MAX_SESSION_FRAMES,
-            max_outstanding_frames: MAX_SESSION_FRAMES,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FramedEnvelopeInput {
-    pub alpn: String,
-    pub peer: String,
-    pub node: String,
-    pub stream_id: String,
-    pub sequence: u64,
-    pub declared_length: u64,
-    pub declared_envelope_ref: String,
-    pub envelope_bytes: Vec<u8>,
-    pub limit_profile_ref: String,
-    pub authority_refs: Vec<String>,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub limits: FramedEnvelopeLimits,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FramedEnvelopeDecision {
-    pub decision: String,
-    pub alpn: String,
-    pub peer: String,
-    pub node: String,
-    pub stream_id: String,
-    pub sequence: u64,
-    pub declared_envelope_ref: String,
-    pub actual_envelope_ref: Option<String>,
-    pub diagnostics: Vec<String>,
-    pub receipt_value: preserves::IOValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceSessionInput {
-    pub service_id: String,
-    pub operation_id: String,
-    pub interaction_kind: String,
-    pub path_kind: String,
-    pub request_ref: String,
-    pub response_refs: Vec<String>,
-    pub capability_refs: Vec<String>,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub alpn: Option<String>,
-    pub peer: Option<String>,
-    pub node: Option<String>,
-    pub stream_id: Option<String>,
-    pub frame_receipt_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceSessionDecision {
-    pub decision: String,
-    pub service_id: String,
-    pub operation_id: String,
-    pub interaction_kind: String,
-    pub path_kind: String,
-    pub diagnostics: Vec<String>,
-    pub receipt_value: preserves::IOValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NetworkDiagnosticsInput {
-    pub nat_class: String,
-    pub udp_status: String,
-    pub direct_path_status: String,
-    pub relay_latency_ms: Option<u64>,
-    pub port_map_protocols: Vec<String>,
-    pub interface_refs: Vec<String>,
-    pub route_refs: Vec<String>,
-    pub live_observations_recorded: bool,
-    pub diagnostics: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DiagnosticDecision {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub receipt_value: preserves::IOValue,
-}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct DiagnosticLog {
@@ -250,35 +100,4 @@ impl DiagnosticSink for Vec<String> {
         self.push(diagnostic);
         Ok(())
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ConnectivityProbeInput {
-    pub source_node: String,
-    pub target_node: String,
-    pub expected_endpoint_ref: String,
-    pub observed_endpoint_ref: Option<String>,
-    pub direct_path_status: String,
-    pub relay_path_status: String,
-    pub timeout_ms: Option<u64>,
-    pub authority_refs: Vec<String>,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PortMappingInput {
-    pub mode: String,
-    pub requester_ref: Option<String>,
-    pub identity_ref: Option<String>,
-    pub protocol: String,
-    pub external_port: Option<u64>,
-    pub internal_port: Option<u64>,
-    pub duration_seconds: Option<u64>,
-    pub authority_refs: Vec<String>,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub operator_evidence_refs: Vec<String>,
-    pub available_protocols: Vec<String>,
 }

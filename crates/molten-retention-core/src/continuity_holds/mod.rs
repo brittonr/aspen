@@ -12,6 +12,7 @@ mod permit;
 #[cfg(test)]
 mod tests;
 
+pub use self::codec::*;
 pub use self::journal::*;
 pub use self::model::*;
 pub use self::permit::*;

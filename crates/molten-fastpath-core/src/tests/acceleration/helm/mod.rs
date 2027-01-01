@@ -52,7 +52,7 @@ fn window_bound() -> crate::acceleration::helm::course::ObservationWindow {
 fn adaptive() -> Adaptive {
     let bound = window_bound();
     Adaptive {
-        telemetry_capacity: CAPACITY,
+        telemetry_slots: CAPACITY,
         windows: crate::acceleration::helm::course::ObservationWindows {
             health: bound,
             latency: bound,
@@ -63,15 +63,15 @@ fn adaptive() -> Adaptive {
         attempts: crate::acceleration::helm::course::AttemptBounds {
             max_fast_attempts: 8,
             max_probes: 2,
-            probe_interval_ticks: PROBE_INTERVAL,
+            probe_spacing_ticks: PROBE_INTERVAL,
         },
         resources: crate::acceleration::helm::course::ResourceThresholds {
             max_inflight_fast_attempts: 4,
             max_fast_resource_permille: MAX_PERMILLE,
         },
         latency: crate::acceleration::helm::course::LatencyThresholds {
-            min_base_latency_ticks: BASE_LATENCY,
-            max_fast_to_base_latency_permille: 500,
+            min_base_rtt_ticks: BASE_LATENCY,
+            max_fast_to_base_permille: 500,
         },
         conflict: crate::acceleration::helm::course::ConflictThresholds {
             max_conflict_permille: 250,
@@ -131,13 +131,13 @@ fn resource(inflight_fast_attempts: u32, fast_resource_permille: u32) -> Observa
     }
 }
 
-fn base(latency_ticks: u64) -> Observation {
-    Observation::BaseLatency { latency_ticks }
+fn base(elapsed_ticks: u64) -> Observation {
+    Observation::BaseLatency { elapsed_ticks }
 }
 
-fn fast(latency_ticks: u64, outcome: Outcome, purpose: Purpose) -> Observation {
+fn fast(elapsed_ticks: u64, outcome: Outcome, purpose: Purpose) -> Observation {
     Observation::FastAttempt {
-        latency_ticks,
+        elapsed_ticks,
         outcome,
         purpose,
     }

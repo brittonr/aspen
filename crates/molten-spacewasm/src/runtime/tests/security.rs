@@ -46,7 +46,10 @@ fn b1_n1_n3_wire_decoder_rejects_oom_counts_unsorted_keys_and_non_lowercase_hex(
     let bad_pages = snapshot_wire_header("actor-oom", &mod_ref, 99);
     assert!(matches!(
         PortableActorSnapshotV1::from_canonical_bytes(&bad_pages, 4),
-        Err(WasmtimeHostError::MemoryPagesExceeded { observed: 99, limit: 4 })
+        Err(WasmtimeHostError::MemoryPagesExceeded {
+            observed: 99,
+            max_pages: 4
+        })
     ));
 
     let mut bad_mem_len = snapshot_wire_header("actor-oom", &mod_ref, 1);

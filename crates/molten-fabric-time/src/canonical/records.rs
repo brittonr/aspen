@@ -1,12 +1,9 @@
-use super::*;
+mod types;
+mod vocab;
 
-pub const FABRIC_CLOCK_PORT_ID: &str = "molten.fabric.time.clock";
-pub const FABRIC_TIMER_PORT_ID: &str = "molten.fabric.time.timer";
-pub const FABRIC_SCHEDULER_PORT_ID: &str = "molten.fabric.scheduler.runnable";
-pub const FABRIC_ENTROPY_PORT_ID: &str = "molten.fabric.entropy.stream";
-pub const FABRIC_TIME_PORT_VERSION: &str = "v1";
-pub const FABRIC_SCHEDULER_PORT_VERSION: &str = "v2";
-pub const FABRIC_RUNNABLE_SCHEMA: &str = "molten.fabric-time.runnable.v2";
+pub use self::types::*;
+pub use self::vocab::*;
+use super::*;
 
 pub(super) const FABRIC_TIME_PROFILE_RECORD: &str = "fabric-time-profile-v1";
 pub(super) const FABRIC_TIME_EVENT_RECORD: &str = "fabric-time-event-v1";
@@ -14,93 +11,6 @@ pub(super) const FABRIC_SCHEDULER_EVENT_RECORD: &str = "fabric-time-event-v2";
 pub(super) const FABRIC_RUNNABLE_RECORD: &str = "fabric-time-runnable-v2";
 pub(super) const FABRIC_TIME_RUN_RECORD: &str = "fabric-time-run-v1";
 pub(super) const MAX_RUN_EVIDENCE_REFS: usize = 4_096;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Profile {
-    pub profile: super::AdmittedTimeProfile,
-    pub profile_ref: String,
-    pub value: preserves::IOValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Value {
-    pub time: super::TimeValue,
-    pub value_ref: String,
-    pub value: preserves::IOValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Duration {
-    pub duration: super::CheckedDuration,
-    pub value_ref: String,
-    pub value: preserves::IOValue,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum EventKind {
-    ClockAnomaly,
-    Timer,
-    Scheduler,
-    Entropy,
-    Deadline,
-    Lease,
-    Fault,
-    Conformance,
-}
-
-impl EventKind {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::ClockAnomaly => "clock-anomaly",
-            Self::Timer => "timer",
-            Self::Scheduler => "scheduler",
-            Self::Entropy => "entropy",
-            Self::Deadline => "deadline",
-            Self::Lease => "lease",
-            Self::Fault => "fault",
-            Self::Conformance => "conformance",
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Event {
-    pub evidence_ref: String,
-    pub profile_ref: String,
-    pub kind: EventKind,
-    pub generation: u64,
-    pub value: preserves::IOValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RunReport {
-    pub profile_ref: String,
-    pub profile_kind: String,
-    pub generation: u64,
-    pub initial_state_ref: String,
-    pub scheduler_trace_ref: String,
-    pub entropy_trace_ref: String,
-    pub fault_plan_ref: String,
-    pub terminal_outcome_ref: String,
-    pub final_time_ticks: u64,
-    pub timer_events: u64,
-    pub scheduler_events: u64,
-    pub entropy_events: u64,
-    pub deadline_lease_events: u64,
-    pub fault_events: u64,
-    pub live_clock_observed: bool,
-    pub shared_conformance_passed: bool,
-    pub evidence_refs: Vec<String>,
-    pub non_claims: Vec<super::TimeNonClaim>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Run {
-    pub report_ref: String,
-    pub report: RunReport,
-    pub value: preserves::IOValue,
-}
 
 // r[impl molten.modularity.fabric_boundary.compatibility]
 // r[impl molten.fabric_time.evidence]

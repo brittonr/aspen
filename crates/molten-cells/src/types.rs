@@ -1,33 +1,14 @@
 mod aliases;
+mod inputs;
+mod records;
 
 pub(crate) use self::aliases::*;
+pub use self::inputs::*;
+pub use self::records::*;
 use super::*;
-
-pub const DEFAULT_FIXED_V1_CHUNK_SIZE: u64 = 64 * 1024;
-const _: () = assert!(DEFAULT_FIXED_V1_CHUNK_SIZE > 0);
-
-pub const INLINE_VALUE_LIMIT: usize = 4096;
 
 pub(super) const MAX_TYPED_STORAGE_RECEIPTS: usize = 100_000;
 const _: () = assert!(MAX_TYPED_STORAGE_RECEIPTS > 0);
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CellChunkPut {
-    pub manifest_ref: String,
-    pub receipt_value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CellChunkRead {
-    pub bytes: Vec<u8>,
-}
-
-/// Port seam decoupling large typed-storage cell payloads from the root `blocks` chunk store.
-pub trait CellChunkStore {
-    fn put_bytes(&self, chunk_root: &Path, object_kind: &str, bytes: &[u8], chunk_size: u64) -> Result<CellChunkPut>;
-
-    fn read_object(&self, chunk_root: &Path, manifest_ref: &str) -> Result<CellChunkRead>;
-}
 
 pub(super) const TYPED_STORAGE_REF_FIELD_COUNT: usize = 19;
 pub(super) const TYPED_STORAGE_REF_SCHEMA_IDENTITY_FIELD_INDEX: usize = 12;
@@ -65,175 +46,10 @@ pub(super) const INDEX_RECEIPTS: redb::TableDefinition<&str, &[u8]> =
     redb::TableDefinition::new("typed_storage_receipts_v1");
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Admission {
-    pub actor_ref: String,
-    pub capability_ref: String,
-    pub policy_ref: String,
-    pub resource_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-impl Admission {
-    pub fn local_fixture(label: &str) -> Self {
-        Self {
-            actor_ref: local_ref("storage-actor", label),
-            capability_ref: local_ref("storage-capability", label),
-            policy_ref: local_ref("storage-policy", label),
-            resource_refs: vec![local_ref("storage-resource", label)],
-            evidence_refs: vec![local_ref("storage-evidence", label)],
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PutInput {
-    pub namespace: String,
-    pub key: String,
-    pub schema_ref: Option<String>,
-    pub value: IoValue,
-    pub producer_ref: String,
-    pub policy_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub admission: Admission,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Put {
-    pub storage_ref: String,
-    pub typed_ref_value: IoValue,
-    pub schema_ref: String,
-    pub value_ref: String,
-    pub receipt_value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Get {
-    pub storage_ref: String,
-    pub typed_ref: EntryRef,
-    pub value: IoValue,
-    pub receipt_value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Verify {
-    pub storage_ref: String,
-    pub typed_ref: EntryRef,
-    pub receipt_value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Migrate {
-    pub old_storage_ref: String,
-    pub new_storage_ref: String,
-    pub old_value_ref: String,
-    pub new_value_ref: String,
-    pub recipe_ref: String,
-    pub typed_ref_value: IoValue,
-    pub receipt_value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MigrationRecipeInput {
-    pub source_schema_ref: String,
-    pub target_schema_ref: String,
-    pub transformer_ref: String,
-    pub transformer_kind: String,
-    pub mode: String,
-    pub policy_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MigrationRecipe {
-    pub recipe_ref: String,
-    pub source_schema_ref: String,
-    pub target_schema_ref: String,
-    pub transformer_ref: String,
-    pub transformer_kind: String,
-    pub mode: String,
-    pub effect_manifest_ref: String,
-    pub handler_profile: String,
-    pub policy_refs: Vec<String>,
-    pub provenance_refs: Vec<String>,
-    pub source_gate_refs: Vec<String>,
-    pub test_evidence_refs: Vec<String>,
-    pub rollback_ref: String,
-    pub lineage_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub checks: Vec<String>,
-    pub value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Receipt {
-    pub receipt_ref: String,
-    pub operation: String,
-    pub decision: String,
-    pub storage_ref: Option<String>,
-    pub namespace: Option<String>,
-    pub key: Option<String>,
-    pub schema_ref: Option<String>,
-    pub value_ref: Option<String>,
-    pub checks: Vec<String>,
-    pub value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum Payload {
-    Inline { length: u64 },
-    ContentRef { manifest_ref: String, length: u64 },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EntryRef {
-    pub storage_ref: String,
-    pub namespace: String,
-    pub key: String,
-    pub schema_ref: String,
-    pub schema_identity_mode: String,
-    pub value_ref: String,
-    pub payload: Payload,
-    pub producer_ref: String,
-    pub consumer_refs: Vec<String>,
-    pub handler_profile: String,
-    pub policy_refs: Vec<String>,
-    pub capability_refs: Vec<String>,
-    pub retention_refs: Vec<String>,
-    pub provenance_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub decoder_artifact_refs: Vec<String>,
-    pub revision: u64,
-    pub actor_ref: String,
-    pub capability_ref: String,
-    pub effect_handle_ref: String,
-    pub checks: Vec<String>,
-    pub value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct EffectEvidence {
     pub(super) manifest_ref: String,
     pub(super) handler_binding_ref: String,
     pub(super) handle_ref: String,
-}
-
-pub struct SchemaCompatibilityGetInput<'a> {
-    pub root: &'a Path,
-    pub namespace: &'a str,
-    pub key: &'a str,
-    pub expected_schema_ref: &'a str,
-    pub schema_compatibility_value: &'a IoValue,
-    pub admission: &'a Admission,
-}
-
-pub struct MigrationGetInput<'a> {
-    pub root: &'a Path,
-    pub namespace: &'a str,
-    pub key: &'a str,
-    pub expected_schema_ref: &'a str,
-    pub migration_recipe_value: &'a IoValue,
-    pub admission: &'a Admission,
 }
 
 pub(super) struct GetValueInnerInput<'a> {

@@ -2,6 +2,10 @@
 
 use alloc::string::ToString;
 
+pub const MANTLE_GC_ROOT_MANIFEST_SCHEMA: &str = "molten.retention.mantle-cas-gc-root-manifest.v1";
+pub const MANTLE_GC_ROOT_REGISTRATION_SCHEMA: &str = "molten.retention.mantle-cas-gc-root-registration.v1";
+pub const MANTLE_GC_ROOT_RELEASE_SCHEMA: &str = "molten.retention.mantle-cas-gc-root-release.v1";
+
 pub(super) fn canonical_hold_ref(
     request: &super::model::ContinuitySnapshotHoldRequest,
     now_tick: u64,
@@ -39,7 +43,7 @@ pub(super) fn build_manifest_value(
     blobs: &[molten_preserves_core::identity::ContentRef],
 ) -> molten_preserves_core::model::PackedValue {
     molten_preserves_core::build::record("mantle-cas-gc-root-manifest-v1", alloc::vec![
-        molten_preserves_core::build::string(super::model::MANTLE_GC_ROOT_MANIFEST_SCHEMA),
+        molten_preserves_core::build::string(MANTLE_GC_ROOT_MANIFEST_SCHEMA),
         field("holds", molten_preserves_core::build::sequence(ref_strings(hold_refs))),
         field("commits", molten_preserves_core::build::sequence(ref_strings(commits))),
         field("prolly-nodes", molten_preserves_core::build::sequence(ref_strings(prolly))),
@@ -52,7 +56,7 @@ pub(super) fn build_registration_receipt(
     manifest_ref: &molten_preserves_core::identity::ContentRef,
 ) -> super::model::GcRootRegistrationReceipt {
     let value = molten_preserves_core::build::record("mantle-cas-gc-root-registration-v1", alloc::vec![
-        molten_preserves_core::build::string(super::model::MANTLE_GC_ROOT_REGISTRATION_SCHEMA),
+        molten_preserves_core::build::string(MANTLE_GC_ROOT_REGISTRATION_SCHEMA),
         field("hold-name", molten_preserves_core::build::string(&hold.hold_name)),
         field("hold-ref", molten_preserves_core::build::string(hold.hold_ref.as_str())),
         field("commit-ref", molten_preserves_core::build::string(hold.commit_ref.as_str())),
@@ -81,7 +85,7 @@ pub(super) struct ReleaseReceiptInput<'a> {
 
 pub(super) fn build_release_receipt(input: ReleaseReceiptInput<'_>) -> super::model::GcRootReleaseReceipt {
     let value = molten_preserves_core::build::record("mantle-cas-gc-root-release-v1", alloc::vec![
-        molten_preserves_core::build::string(super::model::MANTLE_GC_ROOT_RELEASE_SCHEMA),
+        molten_preserves_core::build::string(MANTLE_GC_ROOT_RELEASE_SCHEMA),
         field("decision", molten_preserves_core::build::string(input.decision)),
         field("hold-name", molten_preserves_core::build::string(input.hold_name)),
         field("hold-ref", molten_preserves_core::build::string(input.hold_ref.as_str())),

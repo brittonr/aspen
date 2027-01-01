@@ -97,7 +97,7 @@ pub(super) fn decode_semaphores(
                 super::super::fault::ReplicatedControlError::SnapshotDecode("expected <semaphore-entry ...>".into())
             })?;
             let key = read_str(&fields[0], "semaphore.key")?;
-            let capacity = read_u64(&fields[1], "semaphore.capacity")?;
+            let max_permits = read_u64(&fields[1], "semaphore.capacity")?;
             let holders = read_seq(&fields[2], "semaphore.holders")?
                 .iter()
                 .map(|holder_val| {
@@ -115,7 +115,7 @@ pub(super) fn decode_semaphores(
                     }))
                 })
                 .collect::<Result<alloc::collections::BTreeMap<_, _>, super::super::fault::ReplicatedControlError>>()?;
-            Ok((key, super::super::types::ReplicatedSemaphoreState { capacity, holders }))
+            Ok((key, super::super::types::ReplicatedSemaphoreState { max_permits, holders }))
         })
         .collect()
 }

@@ -65,16 +65,16 @@ pub(in super::super) fn assert_coordination_invariants(
         assert!(election.token < runtime.state.next_fencing_token);
     }
     for queue in runtime.state.queues.values() {
-        assert!(len_u64(queue.len()).expect("queue len") <= runtime.manifest.queue_capacity);
+        assert!(len_u64(queue.len()).expect("queue len") <= runtime.manifest.max_queue_items);
     }
     if let Some(queue) = runtime.state.queues.get(queue_key) {
         assert_eq!(queue, expected_queue);
     }
     for holders in runtime.state.semaphores.values() {
-        assert!(len_u64(holders.len()).expect("semaphore holders") <= runtime.manifest.semaphore_capacity);
+        assert!(len_u64(holders.len()).expect("semaphore holders") <= runtime.manifest.max_semaphore_holders);
     }
     for used in runtime.state.rates.values() {
-        assert!(*used <= runtime.manifest.rate_limit);
+        assert!(*used <= runtime.manifest.max_rate_acquisitions);
     }
     for barrier in runtime.state.barriers.values() {
         let participants = len_u64(barrier.participants.len()).expect("barrier participants");
@@ -208,7 +208,7 @@ fn hegel_fencing_fifo_semaphore_and_no_actor_traffic_invariants(tc: TestCase) {
     .expect("sem a");
     assert!(
         len_u64(runtime.state.semaphores.get(&sem_key).expect("sem").len()).expect("sem count")
-            <= runtime.manifest.semaphore_capacity
+            <= runtime.manifest.max_semaphore_holders
     );
     let snapshot_before_actor_message = snapshot_from_state(&runtime.state).expect("before").state_ref;
     let snapshot_after_actor_message = snapshot_from_state(&runtime.state).expect("after").state_ref;

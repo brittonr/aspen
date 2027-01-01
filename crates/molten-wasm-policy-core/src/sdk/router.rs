@@ -93,7 +93,7 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                         super::EffectAuditOutcome::DeniedPayloadLimit,
                         super::EffectDispatchError::PayloadLimitExceeded {
                             observed: response_bytes,
-                            limit: self.budget.max_payload_bytes,
+                            max_bytes: self.budget.max_payload_bytes,
                         },
                     );
                 }
@@ -133,7 +133,7 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                 super::EffectAuditOutcome::DeniedPayloadLimit,
                 super::EffectDispatchError::PayloadLimitExceeded {
                     observed: ctx.payload_bytes,
-                    limit: self.budget.max_payload_bytes,
+                    max_bytes: self.budget.max_payload_bytes,
                 },
             ));
         }
@@ -149,7 +149,7 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                 super::EffectAuditOutcome::DeniedEffectCount,
                 super::EffectDispatchError::EffectCountExceeded {
                     observed: u32::MAX,
-                    limit: self.budget.max_effects_per_turn,
+                    max_effects: self.budget.max_effects_per_turn,
                 },
             ));
         };
@@ -158,7 +158,7 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                 super::EffectAuditOutcome::DeniedEffectCount,
                 super::EffectDispatchError::EffectCountExceeded {
                     observed: next_effects,
-                    limit: self.budget.max_effects_per_turn,
+                    max_effects: self.budget.max_effects_per_turn,
                 },
             ));
         }

@@ -118,7 +118,7 @@ fn reordered_recovery_is_refused() {
     assert_eq!(refused, Err(Issue::RecoveryOrderUnsupported));
     let mut truncated = correct.clone();
     truncated.ordered.pop();
-    truncated.marker.sealed_length -= 1;
+    truncated.marker.sealed_commands -= 1;
     assert_eq!(gate.agree(&truncated, evidence(&reports, &[], &quorums)), Err(Issue::RecoveryIncomplete));
     gate.agree(&correct, evidence(&reports, &[], &quorums)).expect("agree");
     assert_eq!(gate.observe_base_commit(&op(1)), Err(Issue::RecoveredOutOfOrder));
@@ -145,7 +145,7 @@ fn a_missing_or_false_marker_is_refused() {
     gate.agree(&correct, evidence(&reports, &[], &quorums)).expect("agree");
     gate.observe_base_commit(&op(0)).expect("commit a");
     let mut longer = correct.marker;
-    longer.sealed_length += 1;
+    longer.sealed_commands += 1;
     assert_eq!(gate.commit_marker(&longer), Err(Issue::MarkerMismatch));
     assert_eq!(gate.resume(crate::tests::support::NEXT_VIEW), Err(Issue::ResumeBeforeMarker));
     assert!(!gate.admits_new_view_work());

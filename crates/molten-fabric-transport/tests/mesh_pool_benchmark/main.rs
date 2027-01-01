@@ -41,8 +41,10 @@ struct BenchmarkReceiptBody {
     warm_multiplexed: ModeMetrics,
     seq_throughput_speedup_x100: u64,
     mux_throughput_speedup_x100: u64,
-    p50_latency_ratio_x1000: u64,
-    p99_latency_ratio_x1000: u64,
+    #[serde(rename = "p50_latency_ratio_x1000")]
+    p50_ratio_x1000: u64,
+    #[serde(rename = "p99_latency_ratio_x1000")]
+    p99_ratio_x1000: u64,
     non_claim: &'static str,
 }
 
@@ -240,8 +242,8 @@ async fn paired_cold_vs_warm_loopback_benchmark_emits_canonical_receipt() -> Ben
         payload_bytes: u64::try_from(PAYLOAD_BYTES).map_err(|x| x.to_string())?,
         seq_throughput_speedup_x100: ratio(warm_seq.throughput_fps_x100, cold.throughput_fps_x100, 100)?,
         mux_throughput_speedup_x100: ratio(warm_mux.throughput_fps_x100, cold.throughput_fps_x100, 100)?,
-        p50_latency_ratio_x1000: ratio(warm_seq.p50_us, cold.p50_us, 1_000)?,
-        p99_latency_ratio_x1000: ratio(warm_seq.p99_us, cold.p99_us, 1_000)?,
+        p50_ratio_x1000: ratio(warm_seq.p50_us, cold.p50_us, 1_000)?,
+        p99_ratio_x1000: ratio(warm_seq.p99_us, cold.p99_us, 1_000)?,
         cold,
         warm_sequential: warm_seq,
         warm_multiplexed: warm_mux,
@@ -257,6 +259,6 @@ async fn paired_cold_vs_warm_loopback_benchmark_emits_canonical_receipt() -> Ben
     assert_eq!(body.warm_multiplexed.handshakes, 1);
     assert_eq!(body.cold.handshakes, frames_u64);
     assert!(body.mux_throughput_speedup_x100 >= 400);
-    assert!(body.p99_latency_ratio_x1000 <= 400);
+    assert!(body.p99_ratio_x1000 <= 400);
     Ok(())
 }

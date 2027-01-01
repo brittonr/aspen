@@ -28,9 +28,9 @@ pub(super) fn build_lease(
     owner_node: &str,
     placement_epoch: u64,
     granted_tick: u64,
-    lease_duration_ticks: u64,
+    lease_span_ticks: u64,
 ) -> super::types::ActorPlacementLease {
-    let expires_at_tick = granted_tick.saturating_add(lease_duration_ticks);
+    let expires_at_tick = granted_tick.saturating_add(lease_span_ticks);
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"aspen.actor-placement-lease.v1\0");
     hasher.update(actor_id.as_bytes());
@@ -138,7 +138,7 @@ pub(super) struct MigrationReceiptInput<'a> {
     pub(super) previous_epoch: u64,
     pub(super) new_epoch: u64,
     pub(super) snapshot: &'a super::wire::PortableActorSnapshotV1,
-    pub(super) freeze_latency_ticks: u64,
+    pub(super) freeze_ticks: u64,
     pub(super) freeze_latency_micros: u64,
     pub(super) lease: super::types::ActorPlacementLease,
 }
@@ -162,7 +162,7 @@ pub(super) fn build_migration_receipt(input: MigrationReceiptInput<'_>) -> super
     hasher.update(&input.snapshot.linear_memory_pages.to_le_bytes());
     hasher.update(&input.snapshot.committed_seq.to_le_bytes());
     hasher.update(&(preserved_idempotency_keys as u64).to_le_bytes());
-    hasher.update(&input.freeze_latency_ticks.to_le_bytes());
+    hasher.update(&input.freeze_ticks.to_le_bytes());
     hasher.update(&input.freeze_latency_micros.to_le_bytes());
     hasher.update(&[u8::from(is_cross_isa)]);
     hash_len_prefixed(&mut hasher, input.lease.fence_digest.as_bytes());
@@ -183,7 +183,7 @@ pub(super) fn build_migration_receipt(input: MigrationReceiptInput<'_>) -> super
         linear_memory_pages: input.snapshot.linear_memory_pages,
         committed_seq: input.snapshot.committed_seq,
         preserved_idempotency_keys,
-        freeze_latency_ticks: input.freeze_latency_ticks,
+        freeze_ticks: input.freeze_ticks,
         freeze_latency_micros: input.freeze_latency_micros,
         is_cross_isa,
         lease: input.lease,

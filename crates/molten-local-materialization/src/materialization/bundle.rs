@@ -38,7 +38,7 @@ impl SourceDirectoryRoot {
                 logical_path: member.logical_path.as_str().to_string(),
                 kind: member.kind,
                 expected_content_ref: member.expected_content_ref.clone(),
-                expected_size: member.expected_size,
+                expected_bytes: member.expected_bytes,
             })
             .collect::<Vec<_>>();
         if super::plan(policy, &planned_inputs)? != *plan {
@@ -124,7 +124,7 @@ pub fn write_archive<W: Write>(writer: W, policy: &Policy, payloads: &[Payload])
             .get(&member.logical_path)
             .ok_or_else(|| invalid("archive payload disappeared after validation"))?;
         let mut header = tar::Header::new_gnu();
-        header.set_size(member.expected_size);
+        header.set_size(member.expected_bytes);
         header.set_mode(ARCHIVE_READ_ONLY_MODE);
         header.set_uid(0);
         header.set_gid(0);
@@ -163,17 +163,18 @@ pub fn verify_archive<R: Read>(reader: R, policy: &Policy) -> molten_node_host::
         if !seen.insert(logical_path.clone()) {
             return Err(invalid(format!("duplicate normalized archive member: {}", logical_path.as_str())));
         }
-        let declared_size = entry.header().size().map_err(molten_node_host::error::Failure::from)?;
-        if declared_size > policy.max_member_bytes {
+        let declared_bytes = entry.header().size().map_err(molten_node_host::error::Failure::from)?;
+        if declared_bytes > policy.max_member_bytes {
             return Err(invalid("archive member exceeds materialization byte bound"));
         }
-        total_bytes =
-            total_bytes.checked_add(declared_size).ok_or_else(|| invalid("archive total byte count overflow"))?;
+        total_bytes = total_bytes
+            .checked_add(declared_bytes)
+            .ok_or_else(|| invalid("archive total byte count overflow"))?;
         if total_bytes > policy.max_total_bytes {
             return Err(invalid("archive total bytes exceed materialization policy"));
         }
         let bytes = read_bounded(&mut entry, policy.max_member_bytes)?;
-        if u64::try_from(bytes.len()).map_err(|_| invalid("archive member size does not fit u64"))? != declared_size {
+        if u64::try_from(bytes.len()).map_err(|_| invalid("archive member size does not fit u64"))? != declared_bytes {
             return Err(invalid("archive member byte count does not match header"));
         }
         payloads.push(Payload::new(logical_path.as_str(), bytes));
@@ -240,7 +241,7 @@ impl Payload {
             logical_path: self.logical_path.clone(),
             kind: MemberKind::RegularFile,
             expected_content_ref: molten_preserves_shell::content_ref_from_bytes(&self.bytes),
-            expected_size: u64::try_from(self.bytes.len())
+            expected_bytes: u64::try_from(self.bytes.len())
                 .map_err(|_| invalid("materialization payload size does not fit u64"))?,
         })
     }

@@ -15,10 +15,14 @@ pub use build::*;
 pub use decode::*;
 pub use variants::*;
 
-pub use crate::codec::guards::validate_node_id;
-pub use crate::codec::guards::validate_stage_operation;
-pub use crate::codec::scan::AmbientTokenOrder;
-pub use crate::codec::writers::local_ref;
+mod support {
+    pub use crate::codec::guards::validate_node_id;
+    pub use crate::codec::guards::validate_stage_operation;
+    pub use crate::codec::scan::AmbientTokenOrder;
+    pub use crate::codec::writers::local_ref;
+}
+
+pub use self::support::*;
 use crate::codec::*;
 use crate::denial::*;
 use crate::limits::*;

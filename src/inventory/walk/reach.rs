@@ -129,7 +129,7 @@ pub(super) fn resolve_reference(
     }
     let resolution = resolve_short_id(registry_root, ledger_root, &ShortIdInput {
         prefix: reference.to_string(),
-        min_length: DEFAULT_SHORT_ID_MIN_LENGTH,
+        min_chars: DEFAULT_SHORT_ID_MIN_LENGTH,
         visibility: visibility.clone(),
     })?;
     resolution

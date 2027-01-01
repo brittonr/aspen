@@ -41,7 +41,7 @@ pub(super) fn read_payload_bytes(
     chunk_store: &dyn CellChunkStore,
 ) -> Result<Vec<u8>> {
     match &typed_ref.payload {
-        Payload::Inline { length } => {
+        Payload::Inline { length_bytes } => {
             let db = ensure_index_tables(root)?;
             let read_txn = db.begin_read().map_err(index_error)?;
             let table = read_txn.open_table(INDEX_INLINE_VALUES).map_err(index_error)?;
@@ -52,19 +52,22 @@ pub(super) fn read_payload_bytes(
                 )));
             };
             let bytes = bytes.value().to_vec();
-            if bytes.len() as u64 != *length {
+            if bytes.len() as u64 != *length_bytes {
                 return Err(Failure::invalid_harness(format!(
-                    "inline typed storage length mismatch: got {}, expected {length}",
+                    "inline typed storage length mismatch: got {}, expected {length_bytes}",
                     bytes.len()
                 )));
             }
             Ok(bytes)
         }
-        Payload::ContentRef { manifest_ref, length } => {
+        Payload::ContentRef {
+            manifest_ref,
+            length_bytes,
+        } => {
             let read = chunk_store.read_object(&chunk_root(root), manifest_ref)?;
-            if read.bytes.len() as u64 != *length {
+            if read.bytes.len() as u64 != *length_bytes {
                 return Err(Failure::invalid_harness(format!(
-                    "chunk-backed typed storage length mismatch: got {}, expected {length}",
+                    "chunk-backed typed storage length mismatch: got {}, expected {length_bytes}",
                     read.bytes.len()
                 )));
             }
@@ -146,13 +149,13 @@ pub(super) fn parse_payload(value: &Value<IoValue>) -> Result<Payload> {
     let payload_value = value_to_iovalue(&payload[0]);
     if let Some(inline) = payload_value.collect_simple_record("inline", Some(1)) {
         return Ok(Payload::Inline {
-            length: required_u64(&inline[0], "inline payload length")?,
+            length_bytes: required_u64(&inline[0], "inline payload length")?,
         });
     }
     if let Some(content) = payload_value.collect_simple_record("content-ref", Some(2)) {
         return Ok(Payload::ContentRef {
             manifest_ref: required_ref(&content[0], "payload manifest ref")?,
-            length: required_u64(&content[1], "content payload length")?,
+            length_bytes: required_u64(&content[1], "content payload length")?,
         });
     }
     Err(Failure::invalid_harness("typed storage payload must be inline or content-ref"))

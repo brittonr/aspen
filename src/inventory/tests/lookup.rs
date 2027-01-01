@@ -11,7 +11,7 @@ fn resolve(
 ) -> crate::inventory::ShortIdResolution {
     crate::inventory::resolve_short_id(registry, None, &ShortIdInput {
         prefix: prefix.to_string(),
-        min_length,
+        min_chars: min_length,
         visibility: VisibilityInput {
             hidden_refs,
             ..VisibilityInput::default()

@@ -5,10 +5,7 @@
 
 mod boot;
 
-pub use boot::initial_dynamic_state;
-pub use boot::initial_effects;
-pub use boot::initial_state;
-pub use boot::initial_state_with_role;
+pub use boot::*;
 
 use crate::model::*;
 #[cfg(not(test))]
