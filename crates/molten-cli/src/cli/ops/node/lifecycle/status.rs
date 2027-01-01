@@ -18,7 +18,7 @@ async fn bind_live_listener_retry<'a>(
     loop {
         match molten::daemon_core::bind_control_live_listener(ctx.input).await {
             Ok(bound) => return Ok(bound),
-            Err(err) if attempt < max_attempts && !ctx.shutdown_signal.is_triggered() => {
+            Err(_err) if attempt < max_attempts && !ctx.shutdown_signal.is_triggered() => {
                 let backoff_ms = u64::from(attempt).saturating_mul(50).min(500);
                 tokio::time::sleep(std::time::Duration::from_millis(backoff_ms)).await;
                 attempt = attempt.saturating_add(1);
