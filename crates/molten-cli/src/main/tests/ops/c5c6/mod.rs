@@ -30,7 +30,7 @@ fn build_single_turn_recorder(
             "kv-put",
             b"k=v1".to_vec(),
             b"ok".to_vec(),
-            false,
+            molten_node_host::observability::EffectExportability::Exportable,
         )],
     });
     recorder

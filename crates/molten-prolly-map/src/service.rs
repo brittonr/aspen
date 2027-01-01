@@ -4,7 +4,7 @@ use super::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProllyServiceError {
-    Domain(Vec<ProllyIssue>),
+    Domain(Vec<MerkleError>),
     Port(ProllyPortError),
     Receipt(String),
     GenerationOverflow,
@@ -14,9 +14,9 @@ pub enum ProllyServiceError {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProllyDeletionAdmission {
-    pub roots: Vec<NodeRef>,
-    pub pins: Vec<NodeRef>,
-    pub candidate_unreachable: Vec<NodeRef>,
+    pub roots: Vec<PageRef>,
+    pub pins: Vec<PageRef>,
+    pub candidate_unreachable: Vec<PageRef>,
     pub generation_current: bool,
     pub retention_policy_allows: bool,
     pub deletion_authority_present: bool,
@@ -29,8 +29,8 @@ pub type ProllyServiceResult<T> = std::result::Result<T, ProllyServiceError>;
 /// A snapshot loaded from the block store, with the work the load performed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoadedProllySnapshot {
-    pub snapshot: MapSnapshot,
-    pub work: ProllyWorkCounters,
+    pub snapshot: IndexSnapshot,
+    pub work: MerkleWorkCounters,
 }
 
 /// Load and validate a snapshot through one bounded read session.
@@ -43,27 +43,27 @@ pub struct LoadedProllySnapshot {
 // r[impl molten.prolly.readsession]
 pub fn load_prolly_snapshot(
     port: &impl ProllyBlockStorePort,
-    profile: &ProllyProfile,
-    root: ProllyRoot,
+    profile: &MerkleSpec,
+    root: MerkleRoot,
 ) -> ProllyServiceResult<LoadedProllySnapshot> {
-    let profile_issues = validate_profile(profile);
+    let profile_issues = validate_spec(profile);
     if !profile_issues.is_empty() {
         return Err(ProllyServiceError::Domain(profile_issues));
     }
     let max_blocks = usize::try_from(profile.limits.max_graph_facts)
-        .map_err(|_| ProllyServiceError::Domain(vec![ProllyIssue::GraphLimitExceeded]))?;
+        .map_err(|_| ProllyServiceError::Domain(vec![MerkleError::GraphLimitExceeded]))?;
     let bounds = ReadSessionBounds {
         max_blocks: profile.limits.max_graph_facts,
         max_bytes: u64::from(profile.limits.max_graph_facts).saturating_mul(u64::from(profile.max_node_bytes)),
     };
     let mut session = port.open_read_session(bounds).map_err(ProllyServiceError::Port)?;
-    let mut cache = DecodedNodeCache::operation_scoped(profile.limits.max_graph_facts);
+    let mut cache = DecodedNodeMemo::operation_scoped(profile.limits.max_graph_facts);
     let discovered = discover_blocks(session.as_mut(), profile, &root, max_blocks, &mut cache);
     let observation = session.close();
     let (blocks, discovery_decodes) = discovered?;
-    let snapshot = MapSnapshot { root, blocks };
+    let snapshot = IndexSnapshot { root, blocks };
     let read = validate_snapshot_cached(profile, &snapshot, &mut cache).map_err(ProllyServiceError::Domain)?;
-    let work = ProllyWorkCounters {
+    let work = MerkleWorkCounters {
         nodes_read: observation.blocks_read,
         nodes_decoded: discovery_decodes.saturating_add(read.work.nodes_decoded),
         subtrees_not_traversed: 0,
@@ -75,10 +75,10 @@ pub fn load_prolly_snapshot(
 
 fn discover_blocks(
     session: &mut dyn ProllyReadSession,
-    profile: &ProllyProfile,
-    root: &ProllyRoot,
+    profile: &MerkleSpec,
+    root: &MerkleRoot,
     max_blocks: usize,
-    cache: &mut DecodedNodeCache,
+    cache: &mut DecodedNodeMemo,
 ) -> ProllyServiceResult<(Vec<EncodedBlock>, u32)> {
     let mut pending = vec![root.top_node_ref.clone()];
     let mut seen = std::collections::BTreeSet::new();
@@ -89,7 +89,7 @@ fn discover_blocks(
             continue;
         }
         if blocks.len() >= max_blocks {
-            return Err(ProllyServiceError::Domain(vec![ProllyIssue::GraphLimitExceeded]));
+            return Err(ProllyServiceError::Domain(vec![MerkleError::GraphLimitExceeded]));
         }
         let bytes = session
             .read_block(&node_ref)
@@ -103,7 +103,7 @@ fn discover_blocks(
         if is_decoded {
             decodes = decodes.saturating_add(1);
         }
-        if let ProllyNode::Internal(internal) = node {
+        if let MerklePage::Internal(internal) = node {
             pending.extend(internal.children.into_iter().map(|child| child.node_ref));
         }
         blocks.push(block);
@@ -111,8 +111,8 @@ fn discover_blocks(
     Ok((blocks, decodes))
 }
 
-fn missing_block_error(node_ref: &NodeRef) -> ProllyServiceError {
-    ProllyServiceError::Domain(vec![ProllyIssue::MissingBlock(node_ref.as_str().to_string())])
+fn missing_block_error(node_ref: &PageRef) -> ProllyServiceError {
+    ProllyServiceError::Domain(vec![MerkleError::MissingBlock(node_ref.as_str().to_string())])
 }
 
 pub fn publish_prolly_edit(
@@ -123,7 +123,7 @@ pub fn publish_prolly_edit(
 ) -> ProllyServiceResult<CanonicalProllyPublicationReceipt> {
     validate_snapshot_from_plan(plan)?;
     if expected.root_ref.as_ref().is_some_and(|root_ref| root_ref != &plan.prior_root_ref) {
-        return Err(ProllyServiceError::Domain(vec![ProllyIssue::RootIdentityMismatch]));
+        return Err(ProllyServiceError::Domain(vec![MerkleError::RootIdentityMismatch]));
     }
     // The staged blocks are pinned before they are staged, so a garbage
     // collection cannot delete content that an in-progress publication still
@@ -214,7 +214,7 @@ fn validate_snapshot_from_plan(plan: &EditPlan) -> ProllyServiceResult<()> {
         && plan.edit_count > 0
         && !plan.staged_blocks.is_empty();
     if is_profile_mismatch || is_unchanged_root_with_edits {
-        return Err(ProllyServiceError::Domain(vec![ProllyIssue::RootProfileMismatch]));
+        return Err(ProllyServiceError::Domain(vec![MerkleError::RootProfileMismatch]));
     }
     Ok(())
 }

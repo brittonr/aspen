@@ -1,11 +1,3 @@
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "local validators append to one preallocated bounded typed issue sink"
-    )
-)]
-
 use super::super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -14,34 +6,34 @@ use crate::no_std_prelude::*;
 const WORLD_RETENTION_ROOT_CONTEXT: &str = "onixresearch.molten.world-distribution.retention-root.v1";
 
 pub(super) fn validate_class_observation(
-    observation: &WorldRetentionClassObservation,
-    known: &alloc::collections::BTreeSet<WorldObjectRef>,
-    issues: &mut Vec<WorldDistributionIssue>,
+    observation: &ReplicaKeepClassObservation,
+    known: &alloc::collections::BTreeSet<ReplicaObjectRef>,
+    issues: &mut Vec<ReplicaMeshIssue>,
 ) {
     if validate_content_ref(&observation.owner_ref, "owner").is_err() {
-        issues.push(WorldDistributionIssue::RetentionOwnerInvalid(observation.owner_ref.clone()));
+        issues.push(ReplicaMeshIssue::RetentionOwnerInvalid(observation.owner_ref.clone()));
     }
     if observation.roots.len() > MAX_WORLD_RETENTION_ROOTS_PER_CLASS {
-        issues.push(WorldDistributionIssue::RetentionRootLimitExceeded(observation.class.as_str().to_string()));
+        issues.push(ReplicaMeshIssue::RetentionRootLimitExceeded(observation.class.as_str().to_string()));
     }
     issues.extend(
         observation
             .roots
             .iter()
             .filter(|root| !known.contains(*root))
-            .map(|root| WorldDistributionIssue::RetentionRootUnknown(root.as_str().to_string())),
+            .map(|root| ReplicaMeshIssue::RetentionRootUnknown(root.as_str().to_string())),
     );
     for evidence in &observation.evidence_refs {
         if validate_content_ref(evidence, "evidence").is_err() {
-            issues.push(WorldDistributionIssue::RetentionOwnerInvalid(evidence.clone()));
+            issues.push(ReplicaMeshIssue::RetentionOwnerInvalid(evidence.clone()));
         }
     }
 }
 
 pub(super) fn validate_remote_lease(
-    lease: &WorldRemoteLeaseObservation,
-    known: &alloc::collections::BTreeSet<WorldObjectRef>,
-    issues: &mut Vec<WorldDistributionIssue>,
+    lease: &ReplicaRemoteLeaseObservation,
+    known: &alloc::collections::BTreeSet<ReplicaObjectRef>,
+    issues: &mut Vec<ReplicaMeshIssue>,
 ) {
     let references = [
         lease.lease_ref.as_str(),
@@ -52,44 +44,41 @@ pub(super) fn validate_remote_lease(
     if lease.generation == 0
         || references.into_iter().any(|reference| validate_content_ref(reference, "lease").is_err())
     {
-        issues.push(WorldDistributionIssue::RemoteLeaseInvalid(lease.lease_ref.clone()));
+        issues.push(ReplicaMeshIssue::RemoteLeaseInvalid(lease.lease_ref.clone()));
     }
     if lease.roots.len() > MAX_WORLD_RETENTION_ROOTS_PER_CLASS {
-        issues.push(WorldDistributionIssue::RetentionRootLimitExceeded("remote-lease".to_string()));
+        issues.push(ReplicaMeshIssue::RetentionRootLimitExceeded("remote-lease".to_string()));
     }
     issues.extend(
         lease
             .roots
             .iter()
             .filter(|root| !known.contains(*root))
-            .map(|root| WorldDistributionIssue::RetentionRootUnknown(root.as_str().to_string())),
+            .map(|root| ReplicaMeshIssue::RetentionRootUnknown(root.as_str().to_string())),
     );
 }
 
 pub(super) fn binding_root(
-    class: WorldRetentionClass,
+    class: ReplicaKeepClass,
     owner_ref: &str,
-    object: &WorldObjectRef,
-) -> Result<artifact_binding_core::GraphRoot, Vec<WorldDistributionIssue>> {
-    let root_id = retention_root_id(class, owner_ref, object)?;
+    object: &ReplicaObjectRef,
+) -> Result<artifact_binding_core::GraphRoot, Vec<ReplicaMeshIssue>> {
+    let root_id = keep_root_id(class, owner_ref, object)?;
     Ok(artifact_binding_core::GraphRoot {
         class: binding_root_class()?,
-        id: artifact_binding_core::RootId::try_new(&root_id, WORLD_BINDING_IDENTIFIER_BYTES).map_err(|error| {
-            vec![WorldDistributionIssue::RetentionBindingDenied(format!(
-                "root:{error:?}"
-            ))]
-        })?,
+        id: artifact_binding_core::RootId::try_new(&root_id, WORLD_BINDING_IDENTIFIER_BYTES)
+            .map_err(|error| vec![ReplicaMeshIssue::RetentionBindingDenied(format!("root:{error:?}"))])?,
         target: artifact(object.as_str())?,
         generation_scope: None,
     })
 }
 
 pub(super) fn binding_edges(
-    projection: &WorldDagProjection,
-) -> Result<Vec<artifact_binding_core::GraphEdge>, Vec<WorldDistributionIssue>> {
+    projection: &ReplicaDagProjection,
+) -> Result<Vec<artifact_binding_core::GraphEdge>, Vec<ReplicaMeshIssue>> {
     let edge_capacity = bounded_sum(projection.graph.nodes.iter().map(|node| node.edges.len()))?;
     if edge_capacity > MAX_WORLD_BINDING_EDGES {
-        return Err(vec![WorldDistributionIssue::ObjectLimitExceeded]);
+        return Err(vec![ReplicaMeshIssue::ObjectLimitExceeded]);
     }
     let mut edges = Vec::with_capacity(edge_capacity);
     for node in &projection.graph.nodes {
@@ -107,13 +96,9 @@ pub(super) fn binding_edges(
     Ok(edges)
 }
 
-pub(super) fn binding_root_class() -> Result<artifact_binding_core::RootClassId, Vec<WorldDistributionIssue>> {
+pub(super) fn binding_root_class() -> Result<artifact_binding_core::RootClassId, Vec<ReplicaMeshIssue>> {
     artifact_binding_core::RootClassId::try_new(WORLD_RETENTION_BINDING_ROOT_CLASS, WORLD_BINDING_IDENTIFIER_BYTES)
-        .map_err(|error| {
-            vec![WorldDistributionIssue::RetentionBindingDenied(format!(
-                "class:{error:?}"
-            ))]
-        })
+        .map_err(|error| vec![ReplicaMeshIssue::RetentionBindingDenied(format!("class:{error:?}"))])
 }
 
 pub(super) const fn binding_limits() -> artifact_binding_core::RetirementLimits {
@@ -131,19 +116,16 @@ pub(super) const fn binding_limits() -> artifact_binding_core::RetirementLimits 
     }
 }
 
-pub(super) fn artifact(value: &str) -> Result<artifact_binding_core::ArtifactId, Vec<WorldDistributionIssue>> {
-    artifact_binding_core::ArtifactId::try_new(value, WORLD_BINDING_IDENTIFIER_BYTES).map_err(|error| {
-        vec![WorldDistributionIssue::RetentionBindingDenied(format!(
-            "artifact:{error:?}"
-        ))]
-    })
+pub(super) fn artifact(value: &str) -> Result<artifact_binding_core::ArtifactId, Vec<ReplicaMeshIssue>> {
+    artifact_binding_core::ArtifactId::try_new(value, WORLD_BINDING_IDENTIFIER_BYTES)
+        .map_err(|error| vec![ReplicaMeshIssue::RetentionBindingDenied(format!("artifact:{error:?}"))])
 }
 
-fn retention_root_id(
-    class: WorldRetentionClass,
+fn keep_root_id(
+    class: ReplicaKeepClass,
     owner_ref: &str,
-    object: &WorldObjectRef,
-) -> Result<String, Vec<WorldDistributionIssue>> {
+    object: &ReplicaObjectRef,
+) -> Result<String, Vec<ReplicaMeshIssue>> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_RETENTION_ROOT_CONTEXT);
     update(&mut hasher, class.as_str())?;
     update(&mut hasher, owner_ref)?;
@@ -151,28 +133,26 @@ fn retention_root_id(
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), Vec<WorldDistributionIssue>> {
-    let length = u64::try_from(value.len()).map_err(|_| vec![WorldDistributionIssue::ByteLimitExceeded])?;
+fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), Vec<ReplicaMeshIssue>> {
+    let length = u64::try_from(value.len()).map_err(|_| vec![ReplicaMeshIssue::ByteLimitExceeded])?;
     hasher.update(&length.to_be_bytes());
     hasher.update(value.as_bytes());
     Ok(())
 }
 
-pub(super) fn validate_content_ref(value: &str, field: &str) -> Result<(), Vec<WorldDistributionIssue>> {
-    crate::world_commit::WorldCommitRef::new(value.to_string()).map(|_| ()).map_err(|error| {
-        vec![WorldDistributionIssue::RetentionOwnerInvalid(format!(
-            "{field}:{error:?}"
-        ))]
-    })
+pub(super) fn validate_content_ref(value: &str, field: &str) -> Result<(), Vec<ReplicaMeshIssue>> {
+    crate::world_commit::WorldCommitRef::new(value.to_string())
+        .map(|_| ())
+        .map_err(|error| vec![ReplicaMeshIssue::RetentionOwnerInvalid(format!("{field}:{error:?}"))])
 }
 
-pub(super) fn bounded_sum(mut values: impl Iterator<Item = usize>) -> Result<usize, Vec<WorldDistributionIssue>> {
+pub(super) fn bounded_sum(mut values: impl Iterator<Item = usize>) -> Result<usize, Vec<ReplicaMeshIssue>> {
     values.try_fold(0_usize, |total, value| {
-        total.checked_add(value).ok_or_else(|| vec![WorldDistributionIssue::ObjectLimitExceeded])
+        total.checked_add(value).ok_or_else(|| vec![ReplicaMeshIssue::ObjectLimitExceeded])
     })
 }
 
-pub(super) fn normalize_issues(mut issues: Vec<WorldDistributionIssue>) -> Vec<WorldDistributionIssue> {
+pub(super) fn normalize_issues(mut issues: Vec<ReplicaMeshIssue>) -> Vec<ReplicaMeshIssue> {
     issues.sort();
     issues.dedup();
     issues

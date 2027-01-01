@@ -30,6 +30,6 @@ pub const WORLD_PROMOTION_NON_CLAIMS: &[&str] = &[
     "promotion evidence does not grant capability, policy, adapter, or release authority",
 ];
 
-pub fn promotion_non_claims() -> Vec<String> {
+pub fn rollout_non_claims() -> Vec<String> {
     WORLD_PROMOTION_NON_CLAIMS.iter().map(ToString::to_string).collect()
 }

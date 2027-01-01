@@ -50,7 +50,7 @@ pub(super) fn readback(state_root: &std::path::Path, out: &std::path::Path) -> m
 pub(super) fn load_descriptor(
     path: &std::path::Path,
 ) -> molten::failures::Result<(
-    molten_core::world_snapshot::SnapshotDescriptor,
+    molten_core::world_snapshot::CheckpointDescriptor,
     molten::world_snapshot::CanonicalSnapshotArtifact,
 )> {
     let bytes = read_bounded(path, molten_core::world_snapshot::MAX_SNAPSHOT_CANONICAL_BYTES as u64)?;
@@ -74,7 +74,7 @@ fn read_bounded(path: &std::path::Path, maximum: u64) -> molten::failures::Resul
 }
 
 pub(super) fn clone_child(
-    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
     index: u32,
 ) -> molten::failures::Result<molten_core::world_snapshot::CloneChild> {
     Ok(molten_core::world_snapshot::CloneChild {
@@ -87,7 +87,7 @@ pub(super) fn clone_child(
 }
 
 fn overlay(
-    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
     index: u32,
     surface: &str,
 ) -> molten::failures::Result<molten_core::world_snapshot::OverlayIdentity> {

@@ -39,7 +39,7 @@ fn nickel_profile_and_benchmark_match_the_rust_projection() {
     );
     assert_eq!(
         proof.get("obligations").and_then(serde_json::Value::as_array).map(Vec::len),
-        Some(standard_proof_obligations().len())
+        Some(standard_witness_obligations().len())
     );
     assert_eq!(proof.get("formal_refinement_complete").and_then(serde_json::Value::as_bool), Some(false));
 }
@@ -47,9 +47,9 @@ fn nickel_profile_and_benchmark_match_the_rust_projection() {
 #[test]
 fn named_benchmark_thresholds_bind_measured_structural_facts() {
     let profile = profile();
-    let prior = build_map(&profile, &entries()).expect("prior map");
+    let prior = construct_index(&profile, &entries()).expect("prior map");
     let edit = update_plan(&prior.snapshot);
-    let diff = diff_maps(&profile, &prior.snapshot, &edit.next.snapshot).expect("diff");
+    let diff = delta_maps(&profile, &prior.snapshot, &edit.next.snapshot).expect("diff");
     let facts = merged_facts(&profile, &[&prior.snapshot, &edit.next.snapshot]);
     let all_nodes = prior
         .snapshot
@@ -60,7 +60,7 @@ fn named_benchmark_thresholds_bind_measured_structural_facts() {
         .collect::<Vec<_>>();
     let gc = plan_gc(&profile, &all_nodes, core::slice::from_ref(&edit.next.snapshot.root.top_node_ref), &[], &facts)
         .expect("gc plan");
-    let measured = benchmark_map(&edit.next, &edit, &diff, &gc, true).expect("measurement");
+    let measured = benchmark_index(&edit.next, &edit, &diff, &gc, RestartVerification::Verified).expect("measurement");
     let declared = serde_json::from_str::<serde_json::Value>(include_str!(
         "../../../../config/prolly-map/generated/benchmark.json"
     ))
@@ -96,7 +96,7 @@ fn named_benchmark_thresholds_bind_measured_structural_facts() {
     assert!(!measured.timing_proves_correctness);
 }
 
-fn merged_facts(profile: &ProllyProfile, snapshots: &[&MapSnapshot]) -> Vec<GraphFact> {
+fn merged_facts(profile: &MerkleSpec, snapshots: &[&IndexSnapshot]) -> Vec<GraphFact> {
     snapshots
         .iter()
         .flat_map(|snapshot| facts_from_snapshot(profile, snapshot).expect("facts"))

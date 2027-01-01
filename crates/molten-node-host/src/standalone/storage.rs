@@ -20,7 +20,7 @@ pub(super) struct SessionTokenInput<'a> {
     pub(super) session_nonce: u64,
 }
 
-pub(super) fn validate_node_id(node_id: &str) -> crate::error::Result<()> {
+pub(super) fn validate_instance_id(node_id: &str) -> crate::error::Result<()> {
     if node_id.trim().is_empty() || node_id.len() > 128 {
         return Err(crate::error::Failure::invalid_harness(
             "local personal node_id must be 1..=128 non-blank characters",

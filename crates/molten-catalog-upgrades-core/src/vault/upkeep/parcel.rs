@@ -66,7 +66,7 @@ pub fn private_bundle_profile_value(input: &PrivateBundleProfileInput) -> Result
         record("encrypted-refs", vec![refs_sequence(&input.encrypted_refs)]),
         record("reveal-receipts", vec![refs_sequence(&input.reveal_receipt_refs)]),
         record("transform-receipt", vec![string(&input.transform_receipt_ref)]),
-        record("gate-preserving", vec![bool_value(input.is_gate_preserving)]),
+        record("gate-preserving", vec![bool_value(BooleanAtom::from(input.is_gate_preserving))]),
         checks_value(&checks.map(|name| (name, "pass"))),
     ]))
 }

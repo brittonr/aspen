@@ -65,7 +65,7 @@ impl<A: super::super::AuthorityPort, R: super::super::RuntimePort> super::super:
 
 fn validate_receipt(
     value: &preserves::IOValue,
-    current: &crate::system_extension::NativeInstanceRecord,
+    current: &crate::system_extension::GuestInstanceRecord,
 ) -> crate::failures::Result<()> {
     let fields = crate::codec::simple_record_fields(value, "system-extension-state-migration-v1", 11)?;
     if super::super::codec::text(&fields[0])? != crate::system_extension::SYSTEM_EXTENSION_STATE_MIGRATION_SCHEMA

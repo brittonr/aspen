@@ -25,11 +25,11 @@ fn content_label(values: &KeyedValues) -> String {
     format!("keyed-state|{}", entries.join("|"))
 }
 
-fn keyed(values: &KeyedValues) -> Option<molten_core::world_merge::WorldMergeValue> {
-    Some(molten_core::world_merge::WorldMergeValue {
+fn keyed(values: &KeyedValues) -> Option<molten_core::world_merge::JoinValue> {
+    Some(molten_core::world_merge::JoinValue {
         // Equal maps name the same root, matching a content-addressed world.
         root: Some(
-            molten_core::world_commit::WorldRootRef::parse(
+            molten_core::world_commit::RevisionRootRef::parse(
                 molten_core::world_commit::RootKind::DurableState,
                 reference(&content_label(values)),
             )
@@ -46,8 +46,8 @@ fn request(
     base: &KeyedValues,
     left: &KeyedValues,
     right: &KeyedValues,
-) -> Option<molten_core::world_merge::WorldMergeRequest> {
-    Some(molten_core::world_merge::WorldMergeRequest {
+) -> Option<molten_core::world_merge::JoinRequest> {
+    Some(molten_core::world_merge::JoinRequest {
         base_head: molten_core::world_commit::WorldCommitRef::new(reference("base-head")).ok()?,
         source_heads: vec![
             molten_core::world_commit::WorldCommitRef::new(reference("left-head")).ok()?,
@@ -55,23 +55,23 @@ fn request(
         ],
         common_ancestor_verified: true,
         common_ancestor_ambiguous: false,
-        roots: vec![molten_core::world_merge::WorldMergeRootInput {
+        roots: vec![molten_core::world_merge::JoinRootInput {
             kind: molten_core::world_commit::RootKind::DurableState,
             base: keyed(base)?,
             left: keyed(left)?,
             right: keyed(right)?,
         }],
-        profile: molten_core::world_merge::WorldMergeProfile {
+        profile: molten_core::world_merge::JoinProfile {
             profile_ref: molten_core::world_merge::WorldMergeProfileRef::new(reference("merge-profile")).ok()?,
             policy_ref: molten_core::world_merge::WorldMergePolicyRef::new(reference("merge-policy")).ok()?,
             root_modes: std::collections::BTreeMap::from([(
                 molten_core::world_commit::RootKind::DurableState,
-                molten_core::world_merge::WorldMergeMode::KeyedDurableValues,
+                molten_core::world_merge::JoinMode::KeyedDurableValues,
             )]),
             migrations: std::collections::BTreeMap::new(),
             handlers: std::collections::BTreeMap::new(),
         },
-        bounds: molten_core::world_merge::WorldMergeBounds::standard(),
+        bounds: molten_core::world_merge::JoinBounds::standard(),
     })
 }
 
@@ -89,11 +89,11 @@ fn plan_keyed(
     base: &KeyedValues,
     left: &KeyedValues,
     right: &KeyedValues,
-) -> Option<molten_core::world_merge::WorldMergePlan> {
-    molten_core::world_merge::plan_world_merge(request(base, left, right)?, Vec::new(), None).ok()
+) -> Option<molten_core::world_merge::JoinPlan> {
+    molten_core::world_merge::plan_join(request(base, left, right)?, Vec::new(), None).ok()
 }
 
-fn state_root(values: &KeyedValues) -> Option<molten_core::world_commit::WorldRootRef> {
+fn state_root(values: &KeyedValues) -> Option<molten_core::world_commit::RevisionRootRef> {
     keyed(values)?.root
 }
 
@@ -101,19 +101,19 @@ fn state_root(values: &KeyedValues) -> Option<molten_core::world_commit::WorldRo
 /// values, and a selected root (the planner's shortcut when both sides already agree) names itself.
 /// `None` means no durable output; `Some(None)` would mean an absent root.
 fn merged_root(
-    plan: &molten_core::world_merge::WorldMergePlan,
-) -> Option<Option<molten_core::world_commit::WorldRootRef>> {
+    plan: &molten_core::world_merge::JoinPlan,
+) -> Option<Option<molten_core::world_commit::RevisionRootRef>> {
     plan.outputs
         .iter()
         .find(|output| output.kind == molten_core::world_commit::RootKind::DurableState)
         .map(|output| match &output.output {
-            molten_core::world_merge::WorldMergeOutput::Generated(generated) => state_root(&generated.values),
-            molten_core::world_merge::WorldMergeOutput::Selected(selected) => Some(selected.clone()),
-            molten_core::world_merge::WorldMergeOutput::Absent => None,
+            molten_core::world_merge::JoinOutput::Generated(generated) => state_root(&generated.values),
+            molten_core::world_merge::JoinOutput::Selected(selected) => Some(selected.clone()),
+            molten_core::world_merge::JoinOutput::Absent => None,
         })
 }
 
-fn conflict_keys(plan: &molten_core::world_merge::WorldMergePlan) -> Vec<String> {
+fn conflict_keys(plan: &molten_core::world_merge::JoinPlan) -> Vec<String> {
     plan.conflicts.iter().filter_map(|conflict| conflict.key.clone()).collect()
 }
 

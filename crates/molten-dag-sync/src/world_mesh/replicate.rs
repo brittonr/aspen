@@ -27,7 +27,7 @@ pub fn project_world_mesh_dag(
     anchor: &super::LinearizableHeadAnchor,
     artifacts: &[super::ReplicatedWorldArtifact],
     local_inventory_digests: &[String],
-) -> Result<molten_core::dag_sync::DagGraph, super::WorldMeshError> {
+) -> Result<molten_core::dag_sync::PullGraph, super::WorldMeshError> {
     anchor.validate()?;
     let (artifact_map, inventory_set) = projection::validate_and_index_artifacts(artifacts, local_inventory_digests)?;
     projection::validate_anchor_coverage(anchor, &artifact_map, &inventory_set)?;

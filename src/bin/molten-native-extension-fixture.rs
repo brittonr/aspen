@@ -106,8 +106,8 @@ fn effect_request(
     })
 }
 
-fn value(bytes: Vec<u8>) -> molten::system_extension::NativeCallbackValue {
-    molten::system_extension::NativeCallbackValue {
+fn value(bytes: Vec<u8>) -> molten::system_extension::GuestCallbackValue {
+    molten::system_extension::GuestCallbackValue {
         value_ref: molten::codec::content_ref_from_bytes(&bytes),
         bytes,
     }

@@ -4,7 +4,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WorldFaultLimits {
+pub struct ChaosLimits {
     pub max_cases: usize,
     pub max_schedules: usize,
     pub max_schedule_steps: usize,
@@ -14,7 +14,7 @@ pub struct WorldFaultLimits {
     pub max_restarts: u32,
 }
 
-impl WorldFaultLimits {
+impl ChaosLimits {
     pub const fn standard() -> Self {
         Self {
             max_cases: MAX_WORLD_FAULT_CASES,
@@ -29,9 +29,9 @@ impl WorldFaultLimits {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct WorldFaultAdapterBinding {
+pub struct ChaosAdapterBinding {
     pub adapter_id: String,
-    pub owner: WorldMutationOwner,
+    pub owner: ChaosTamperOwner,
     pub profile: String,
     pub implementation_ref: String,
     pub semantic_phase_map_ref: String,
@@ -66,9 +66,9 @@ impl RecoveryClass {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldFaultCase {
+pub struct ChaosCase {
     pub case_id: String,
-    pub mutation: WorldMutationKind,
+    pub mutation: ChaosTamperKind,
     pub operation_id: String,
     pub phase: FaultPhase,
     pub adapter_id: String,
@@ -105,7 +105,7 @@ impl InterleavingPoint {
 pub struct ConcurrentScheduleStep {
     pub position: u32,
     pub operation_id: String,
-    pub mutation: WorldMutationKind,
+    pub mutation: ChaosTamperKind,
     pub expected_generation: u64,
     pub pre_state_ref: String,
     pub interleaving: InterleavingPoint,
@@ -116,19 +116,19 @@ pub struct ConcurrentScheduleStep {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConcurrentSchedule {
     pub schedule_id: String,
-    pub mutation: WorldMutationKind,
+    pub mutation: ChaosTamperKind,
     pub steps: Vec<ConcurrentScheduleStep>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldFaultProfile {
+pub struct ChaosSpec {
     pub schema: &'static str,
     pub profile_name: String,
     pub source_revision: String,
     pub inventory_ref: String,
-    pub adapters: Vec<WorldFaultAdapterBinding>,
-    pub limits: WorldFaultLimits,
-    pub cases: Vec<WorldFaultCase>,
+    pub adapters: Vec<ChaosAdapterBinding>,
+    pub limits: ChaosLimits,
+    pub cases: Vec<ChaosCase>,
     pub schedules: Vec<ConcurrentSchedule>,
     pub subscriber: CommittedSubscriberCase,
 }

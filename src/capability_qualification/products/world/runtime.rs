@@ -202,7 +202,7 @@ pub(super) fn capture(
 ) -> crate::failures::Result<(crate::world_commit::CanonicalWorldCommit, crate::world_commit::CanonicalCaptureReceipt)>
 {
     let input = crate::world_commit::CaptureShellInput {
-        version: molten_core::world_commit::WorldCommitVersion::V1,
+        version: molten_core::world_commit::RevisionVersion::V1,
         profile: logical_profile()?,
         parents,
         root_kinds: molten_core::world_commit::SnapshotProfileKind::Logical.required_roots().to_vec(),
@@ -227,13 +227,8 @@ pub(super) fn commit_store(
 
 /// The world-commit bounds the producers capture and parse under: the
 /// molten-core defaults, spelled out.
-pub(super) fn commit_bounds() -> molten_core::world_commit::WorldCommitBounds {
-    molten_core::world_commit::WorldCommitBounds {
-        max_parents: molten_core::world_commit::MAX_WORLD_COMMIT_PARENTS,
-        max_roots: molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS,
-        max_revision_fences: molten_core::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
-        max_closure_objects: molten_core::world_commit::MAX_WORLD_COMMIT_CLOSURE_OBJECTS,
-    }
+pub(super) fn commit_bounds() -> molten_core::world_commit::RevisionBounds {
+    molten_core::world_commit::RevisionBounds::default()
 }
 
 /// Root observations of one committed runtime state. A committed turn image is
@@ -253,10 +248,11 @@ impl WorldRootObservationPort for CommittedRoots {
             .cloned()
             .ok_or_else(|| crate::world_commit::WorldCommitPortError::new("missing-runtime-root", kind.as_str()))?;
         let is_schema_validated = crate::codec::strict_canonical_decode(&bytes).is_ok();
-        let root = molten_core::world_commit::WorldRootRef::parse(kind, crate::codec::content_ref_from_bytes(&bytes))
-            .map_err(|error| {
-            crate::world_commit::WorldCommitPortError::new("runtime-root-ref", format!("{error:?}"))
-        })?;
+        let root =
+            molten_core::world_commit::RevisionRootRef::parse(kind, crate::codec::content_ref_from_bytes(&bytes))
+                .map_err(|error| {
+                    crate::world_commit::WorldCommitPortError::new("runtime-root-ref", format!("{error:?}"))
+                })?;
         Ok(crate::world_commit::ObservedRootMaterial {
             observation: molten_core::world_commit::RootObservation {
                 root,

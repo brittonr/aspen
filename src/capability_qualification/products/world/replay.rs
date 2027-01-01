@@ -19,7 +19,7 @@ const SNAPSHOT_REVOCATION: &str = "aspen qualification replay snapshot revocatio
 
 /// Everything one replay run observed.
 struct Run {
-    request: molten_core::world_replay::WorldReplayPlanRequest,
+    request: molten_core::world_replay::PlaybackBlueprintRequest,
     outcome: crate::world_replay::WorldReplayRunOutcome,
     materialized: usize,
     restores: usize,
@@ -42,7 +42,7 @@ pub(super) fn admitted() -> crate::failures::Result<super::super::Evidence> {
     evidence.check("every-successor-captured", run.captured == steps.len() && outcome.captures.len() == steps.len());
     evidence.check(
         "replay-receipt-replayed",
-        outcome.receipt.decision == molten_core::world_replay::WorldReplayReceiptDecision::Replayed,
+        outcome.receipt.decision == molten_core::world_replay::PlaybackReceiptDecision::Replayed,
     );
     evidence.check(
         "successors-match-recorded-commits",
@@ -85,7 +85,7 @@ pub(super) fn authority_denied(revoke: bool) -> crate::failures::Result<super::s
     );
     evidence.check(
         "replay-receipt-denied",
-        outcome.receipt.decision == molten_core::world_replay::WorldReplayReceiptDecision::Denied,
+        outcome.receipt.decision == molten_core::world_replay::PlaybackReceiptDecision::Denied,
     );
     evidence.check(
         "denied-before-any-transition",
@@ -134,7 +134,7 @@ fn closure_objects(
 /// Every recorded commit, read back from the source store and re-identified.
 fn commit_closures(
     recording: &history::Recording,
-) -> crate::failures::Result<Vec<molten_core::world_replay::WorldReplayCommitClosure>> {
+) -> crate::failures::Result<Vec<molten_core::world_replay::PlaybackCommitClosure>> {
     let mut closures = Vec::with_capacity(recording.commits.len());
     for commit in &recording.commits {
         let bytes = recording.store.read_commit(&commit.commit_ref).map_err(super::runtime::store_error)?;
@@ -144,7 +144,7 @@ fn commit_closures(
             &super::runtime::commit_bounds(),
         )
         .is_ok_and(|parsed| parsed == *commit);
-        closures.push(molten_core::world_replay::WorldReplayCommitClosure {
+        closures.push(molten_core::world_replay::PlaybackCommitClosure {
             commit_ref: commit.commit_ref.clone(),
             parents: commit.core.parents.clone(),
             roots: commit.core.roots.clone(),
@@ -155,8 +155,8 @@ fn commit_closures(
 }
 
 /// The plan bounds the replay runs under: the molten-core defaults, spelled out.
-fn plan_bounds() -> molten_core::world_replay::WorldReplayBounds {
-    molten_core::world_replay::WorldReplayBounds {
+fn plan_bounds() -> molten_core::world_replay::PlaybackBounds {
+    molten_core::world_replay::PlaybackBounds {
         max_steps: molten_core::world_replay::MAX_WORLD_REPLAY_STEPS,
         max_members: molten_core::world_replay::MAX_WORLD_REPLAY_MEMBERS,
         max_member_bytes: molten_core::world_replay::MAX_WORLD_REPLAY_MEMBER_BYTES,
@@ -170,12 +170,12 @@ fn plan_bounds() -> molten_core::world_replay::WorldReplayBounds {
 /// The capsule over the recorded closure and the plan request that carries it.
 fn sealed_plan<'a>(
     recording: &'a history::Recording,
-    boundary: &'a molten_core::world_replay::WorldReplayObservationBoundary,
-) -> crate::failures::Result<(closure::CapsuleStore<'a>, molten_core::world_replay::WorldReplayPlanRequest)> {
+    boundary: &'a molten_core::world_replay::PlaybackSightingEdge,
+) -> crate::failures::Result<(closure::CapsuleStore<'a>, molten_core::world_replay::PlaybackBlueprintRequest)> {
     let objects = closure_objects(recording)?;
     let closures = commit_closures(recording)?;
-    let mut requirements = molten_core::world_replay::required_world_replay_closure(&recording.trace, &closures, &[]);
-    requirements.extend(molten_core::world_replay::required_world_replay_boundary_closure(boundary));
+    let mut requirements = molten_core::world_replay::required_playback_bundle(&recording.trace, &closures, &[]);
+    requirements.extend(molten_core::world_replay::required_playback_boundary_bundle(boundary));
     requirements.sort();
     requirements.dedup();
     let capsule_store = closure::CapsuleStore {
@@ -186,7 +186,7 @@ fn sealed_plan<'a>(
         materialized: 0,
     };
     let capsule = capsule_store.capsule(requirements)?;
-    let request = molten_core::world_replay::WorldReplayPlanRequest {
+    let request = molten_core::world_replay::PlaybackBlueprintRequest {
         supported_profile_refs: vec![recording.trace.profile.profile_ref.as_str().to_string()],
         trace: recording.trace.clone(),
         capsule,
@@ -203,7 +203,7 @@ fn sealed_plan<'a>(
 fn admitted_destination(
     scratch: &std::path::Path,
     recording: &history::Recording,
-) -> crate::failures::Result<(super::fixture::NodeRoot, molten_core::world_snapshot::SnapshotDescriptor)> {
+) -> crate::failures::Result<(super::fixture::NodeRoot, molten_core::world_snapshot::CheckpointDescriptor)> {
     let node = super::fixture::NodeRoot::open(&scratch.join("destination"), "replay-destination")?;
     let descriptor =
         node.adapter()?.prepare_bundle(&recording.initial.image(), recording.trace.initial_commit.clone())?;
@@ -223,7 +223,7 @@ fn admitted_destination(
 /// `revoke` the document revokes the token issuer.
 fn published_authority(
     root: &crate::node_state::DirectoryRoot,
-    request: &molten_core::world_replay::WorldReplayPlanRequest,
+    request: &molten_core::world_replay::PlaybackBlueprintRequest,
     revoke: bool,
 ) -> crate::failures::Result<(
     ed25519_dalek::VerifyingKey,

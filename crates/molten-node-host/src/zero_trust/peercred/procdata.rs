@@ -7,16 +7,16 @@ const MAX_PROC_FILE_BYTES: u64 = 8_192;
 /// consistency to detect PID reuse races.
 ///
 /// # Errors
-/// Returns [`super::LocalUnixHostError`] if `pid == 0`, procfs files are missing/malformed,
+/// Returns [`super::LocalUnixError`] if `pid == 0`, procfs files are missing/malformed,
 /// UID/GID do not match kernel `SO_PEERCRED`, or the process starttime changes between reads.
 // r[impl molten.fabric_transport.local_unix_peercred_transport]
 pub fn inspect_linux_procfs_peer_provenance(
     expected_uid: u32,
     expected_gid: u32,
     pid: u32,
-) -> Result<(String, String), super::LocalUnixHostError> {
+) -> Result<(String, String), super::LocalUnixError> {
     if pid == 0 {
-        return Err(super::LocalUnixHostError::Policy(
+        return Err(super::LocalUnixError::Policy(
             molten_core::fabric_transport::LocalPeerCredIssue::InvalidObservationPid,
         ));
     }
@@ -25,37 +25,36 @@ pub fn inspect_linux_procfs_peer_provenance(
     let cgroup_path = std::path::PathBuf::from(format!("/proc/{pid}/cgroup"));
 
     let stat_before = crate::scheduler::probe::read_bounded_text(&stat_path, MAX_PROC_FILE_BYTES).ok_or_else(|| {
-        super::LocalUnixHostError::ProcfsProvenanceUnavailable(format!("missing {}", stat_path.display()))
+        super::LocalUnixError::ProcfsProvenanceUnavailable(format!("missing {}", stat_path.display()))
     })?;
     let start_before = parse_proc_stat_starttime(&stat_before).ok_or_else(|| {
-        super::LocalUnixHostError::ProcfsProvenanceUnavailable(format!("malformed {}", stat_path.display()))
+        super::LocalUnixError::ProcfsProvenanceUnavailable(format!("malformed {}", stat_path.display()))
     })?;
 
     let status_text =
         crate::scheduler::probe::read_bounded_text(&status_path, MAX_PROC_FILE_BYTES).ok_or_else(|| {
-            super::LocalUnixHostError::ProcfsProvenanceUnavailable(format!("missing {}", status_path.display()))
+            super::LocalUnixError::ProcfsProvenanceUnavailable(format!("missing {}", status_path.display()))
         })?;
     verify_proc_status_uid_gid(&status_text, expected_uid, expected_gid, pid)?;
 
     let cgroup_text =
         crate::scheduler::probe::read_bounded_text(&cgroup_path, MAX_PROC_FILE_BYTES).ok_or_else(|| {
-            super::LocalUnixHostError::ProcfsProvenanceUnavailable(format!("missing {}", cgroup_path.display()))
+            super::LocalUnixError::ProcfsProvenanceUnavailable(format!("missing {}", cgroup_path.display()))
         })?;
     let (cgroup_class_ref, systemd_unit_ref) = parse_cgroup_v2_and_unit(&cgroup_text)?;
 
     let stat_after = crate::scheduler::probe::read_bounded_text(&stat_path, MAX_PROC_FILE_BYTES).ok_or(
-        super::LocalUnixHostError::PidReuseRaceDetected {
+        super::LocalUnixError::PidReuseRaceDetected {
             pid,
             detail: "process exited during provenance inspection",
         },
     )?;
-    let start_after =
-        parse_proc_stat_starttime(&stat_after).ok_or(super::LocalUnixHostError::PidReuseRaceDetected {
-            pid,
-            detail: "malformed post-check /proc/<pid>/stat",
-        })?;
+    let start_after = parse_proc_stat_starttime(&stat_after).ok_or(super::LocalUnixError::PidReuseRaceDetected {
+        pid,
+        detail: "malformed post-check /proc/<pid>/stat",
+    })?;
     if start_before != start_after {
-        return Err(super::LocalUnixHostError::PidReuseRaceDetected {
+        return Err(super::LocalUnixError::PidReuseRaceDetected {
             pid,
             detail: "process starttime changed during provenance inspection",
         });
@@ -69,9 +68,9 @@ pub fn inspect_linux_procfs_peer_provenance(
 /// `LocalPeerCredentialObservation` validation rules.
 ///
 /// # Errors
-/// Returns [`super::LocalUnixHostError::Policy`] if the cgroup text contains path traversal or no
+/// Returns [`super::LocalUnixError::Policy`] if the cgroup text contains path traversal or no
 /// valid hierarchy line.
-pub fn parse_cgroup_v2_and_unit(cgroup_text: &str) -> Result<(String, String), super::LocalUnixHostError> {
+pub fn parse_cgroup_v2_and_unit(cgroup_text: &str) -> Result<(String, String), super::LocalUnixError> {
     let mut selected_path: Option<&str> = None;
     for line in cgroup_text.lines() {
         let trimmed = line.trim();
@@ -93,11 +92,10 @@ pub fn parse_cgroup_v2_and_unit(cgroup_text: &str) -> Result<(String, String), s
         }
     }
 
-    let raw_path = selected_path.ok_or(super::LocalUnixHostError::Policy(
-        molten_core::fabric_transport::LocalPeerCredIssue::InvalidCgroupClass,
-    ))?;
+    let raw_path = selected_path
+        .ok_or(super::LocalUnixError::Policy(molten_core::fabric_transport::LocalPeerCredIssue::InvalidCgroupClass))?;
     if raw_path.contains("..") || raw_path.contains("//") {
-        return Err(super::LocalUnixHostError::Policy(
+        return Err(super::LocalUnixError::Policy(
             molten_core::fabric_transport::LocalPeerCredIssue::InvalidCgroupClass,
         ));
     }
@@ -150,7 +148,7 @@ fn verify_proc_status_uid_gid(
     expected_uid: u32,
     expected_gid: u32,
     pid: u32,
-) -> Result<(), super::LocalUnixHostError> {
+) -> Result<(), super::LocalUnixError> {
     let mut has_found_uid = false;
     let mut has_found_gid = false;
     for line in status_text.lines() {
@@ -159,7 +157,7 @@ fn verify_proc_status_uid_gid(
             let real_uid = cols.next().and_then(|s| s.parse::<u32>().ok());
             let eff_uid = cols.next().and_then(|s| s.parse::<u32>().ok());
             if real_uid != Some(expected_uid) && eff_uid != Some(expected_uid) {
-                return Err(super::LocalUnixHostError::PidReuseRaceDetected {
+                return Err(super::LocalUnixError::PidReuseRaceDetected {
                     pid,
                     detail: "procfs status UID does not match SO_PEERCRED UID",
                 });
@@ -170,7 +168,7 @@ fn verify_proc_status_uid_gid(
             let real_gid = cols.next().and_then(|s| s.parse::<u32>().ok());
             let eff_gid = cols.next().and_then(|s| s.parse::<u32>().ok());
             if real_gid != Some(expected_gid) && eff_gid != Some(expected_gid) {
-                return Err(super::LocalUnixHostError::PidReuseRaceDetected {
+                return Err(super::LocalUnixError::PidReuseRaceDetected {
                     pid,
                     detail: "procfs status GID does not match SO_PEERCRED GID",
                 });
@@ -179,7 +177,7 @@ fn verify_proc_status_uid_gid(
         }
     }
     if !has_found_uid || !has_found_gid {
-        return Err(super::LocalUnixHostError::ProcfsProvenanceUnavailable(format!(
+        return Err(super::LocalUnixError::ProcfsProvenanceUnavailable(format!(
             "incomplete Uid/Gid fields in /proc/{pid}/status"
         )));
     }

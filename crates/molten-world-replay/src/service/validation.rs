@@ -3,12 +3,12 @@ use molten_core::world_replay::*;
 use super::super::*;
 
 pub(super) fn validate_initial_profile(
-    profile: &WorldReplayProfile,
+    profile: &PlaybackProfile,
     initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
 ) -> molten_node_host::error::Result<()> {
     let expected_kind = match profile.kind {
-        WorldReplayProfileKind::Logical => molten_core::world_commit::SnapshotProfileKind::Logical,
-        WorldReplayProfileKind::Opaque => molten_core::world_commit::SnapshotProfileKind::Opaque,
+        PlaybackProfileKind::Logical => molten_core::world_commit::SnapshotProfileKind::Logical,
+        PlaybackProfileKind::Opaque => molten_core::world_commit::SnapshotProfileKind::Opaque,
     };
     if initial_commit.core.profile.kind != expected_kind
         || initial_commit.core.profile.profile_ref != profile.profile_ref
@@ -22,7 +22,7 @@ pub(super) fn validate_initial_profile(
 }
 
 pub(super) fn validate_materialization(
-    member: &WorldReplayCapsuleMember,
+    member: &PlaybackPodMember,
     observation: &WorldReplayMaterializationObservation,
 ) -> molten_node_host::error::Result<()> {
     super::support::validate_ref(&observation.observation_ref, "world replay materialization")?;
@@ -35,7 +35,7 @@ pub(super) fn validate_materialization(
 }
 
 pub(super) fn validate_restore(
-    profile: &WorldReplayProfile,
+    profile: &PlaybackProfile,
     observation: &WorldReplayRestoreObservation,
 ) -> molten_node_host::error::Result<()> {
     super::support::validate_ref(&observation.observation_ref, "world replay restore")?;
@@ -46,7 +46,7 @@ pub(super) fn validate_restore(
     if observation.cohort_ref.as_deref() != expected_cohort {
         return Err(molten_node_host::error::Failure::invalid_harness("world replay restore cohort drifted"));
     }
-    if profile.kind == WorldReplayProfileKind::Opaque && observation.logical_fallback_used {
+    if profile.kind == PlaybackProfileKind::Opaque && observation.logical_fallback_used {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "opaque world replay attempted a logical fallback",
         ));
@@ -55,8 +55,8 @@ pub(super) fn validate_restore(
 }
 
 pub(super) fn validate_admission_binding(
-    trace: &WorldTransitionTrace,
-    capsule: &WorldReplayCapsule,
+    trace: &PlaybackTransitionTrail,
+    capsule: &PlaybackPod,
     observation: &WorldReplayAdmissionObservation,
 ) -> molten_node_host::error::Result<()> {
     super::support::validate_ref(&observation.observation_ref, "world replay current admission")?;
@@ -72,7 +72,7 @@ pub(super) fn validate_admission_binding(
 }
 
 pub(super) fn validate_execution(
-    step: &WorldTransitionStep,
+    step: &PlaybackTransitionStep,
     observation: &WorldReplayExecutionObservation,
 ) -> molten_node_host::error::Result<()> {
     super::support::validate_ref(&observation.observation_ref, "world replay transition execution")?;

@@ -12,7 +12,7 @@ const RECEIPT_DIRECTORY: &str = "storage/world-replay/receipts";
 /// capture ports of one replay.
 pub(super) struct Destination {
     pub(super) node: super::super::fixture::NodeRoot,
-    pub(super) descriptor: molten_core::world_snapshot::SnapshotDescriptor,
+    pub(super) descriptor: molten_core::world_snapshot::CheckpointDescriptor,
     pub(super) store: crate::world_commit::LocalWorldCommitStore,
     pub(super) world: Option<super::super::runtime::CommittedState>,
     pub(super) parent: Option<molten_core::world_commit::WorldCommitRef>,
@@ -25,7 +25,7 @@ impl Destination {
     /// The not-yet-restored destination, shared by the ports of one replay.
     pub(super) fn shared(
         node: super::super::fixture::NodeRoot,
-        descriptor: molten_core::world_snapshot::SnapshotDescriptor,
+        descriptor: molten_core::world_snapshot::CheckpointDescriptor,
         store: crate::world_commit::LocalWorldCommitStore,
     ) -> Shared {
         std::rc::Rc::new(std::cell::RefCell::new(Self {
@@ -50,7 +50,7 @@ pub(super) struct SnapshotRestore(pub(super) Shared);
 impl WorldReplayRestorePort for SnapshotRestore {
     fn restore_logical(
         &mut self,
-        profile: &molten_core::world_replay::WorldReplayProfile,
+        profile: &molten_core::world_replay::PlaybackProfile,
         initial_commit: &crate::world_commit::CanonicalWorldCommit,
     ) -> crate::failures::Result<crate::world_replay::WorldReplayRestoreObservation> {
         let mut guard = self.0.borrow_mut();
@@ -93,7 +93,7 @@ impl WorldReplayRestorePort for SnapshotRestore {
 
     fn restore_opaque_exact(
         &mut self,
-        _profile: &molten_core::world_replay::WorldReplayProfile,
+        _profile: &molten_core::world_replay::PlaybackProfile,
         _initial_commit: &crate::world_commit::CanonicalWorldCommit,
     ) -> crate::failures::Result<crate::world_replay::WorldReplayRestoreObservation> {
         Err(super::super::invalid("the runtime-spine destination restores only the logical profile"))
@@ -109,7 +109,7 @@ pub(super) struct RuntimeTransitions {
 impl WorldReplayTransitionPort for RuntimeTransitions {
     fn execute_transition(
         &mut self,
-        step: &molten_core::world_replay::WorldTransitionStep,
+        step: &molten_core::world_replay::PlaybackTransitionStep,
         _observations: &mut crate::world_replay::SealedReplayObservations,
     ) -> crate::failures::Result<crate::world_replay::WorldReplayExecutionObservation> {
         let input = self
@@ -154,7 +154,7 @@ pub(super) struct RuntimeCapture(pub(super) Shared);
 impl WorldReplayCapturePort for RuntimeCapture {
     fn capture_successor(
         &mut self,
-        step: &molten_core::world_replay::WorldTransitionStep,
+        step: &molten_core::world_replay::PlaybackTransitionStep,
         _execution: &crate::world_replay::WorldReplayExecutionObservation,
     ) -> crate::failures::Result<crate::world_replay::WorldReplayCaptureObservation> {
         let mut guard = self.0.borrow_mut();
@@ -175,10 +175,10 @@ impl WorldReplayCapturePort for RuntimeCapture {
             .ok_or_else(|| super::super::invalid("capture count overflowed"))?;
         Ok(crate::world_replay::WorldReplayCaptureObservation {
             observation_ref: receipt.receipt_ref,
-            transition: molten_core::world_replay::WorldReplayTransitionObservation {
+            transition: molten_core::world_replay::PlaybackTransitionObservation {
                 position: step.position,
                 observed_parent: parent,
-                actual: molten_core::world_replay::WorldReplayObservedCommit {
+                actual: molten_core::world_replay::PlaybackObservedCommit {
                     commit_ref: commit.commit_ref,
                     roots: commit.core.roots,
                 },

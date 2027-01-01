@@ -40,7 +40,7 @@ pub fn run(root: &std::path::Path, revision: &str, program: Option<&std::path::P
         let (claim, carrier, _) = molten::world_head::sign_world_head_claim(
             &mut signer,
             &super::domain::claim(generation)?,
-            molten_core::world_head::WorldHeadSignerRole::Maintainer,
+            molten_core::world_head::TipSignerRole::Maintainer,
         )?;
         if trust.is_none() {
             trust = Some(operator_trust(&issuer, &audience, &carrier, (now, expires), witness_policy_ref.clone())?);

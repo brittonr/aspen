@@ -32,7 +32,7 @@ fn provider_domain_generation_and_operation_substitution_are_denied() {
         (
             |i| {
                 super::support::observation(i).append.subject.branch_id =
-                    crate::world_head::WorldBranchId::new("other").unwrap()
+                    crate::world_head::TipBranchId::new("other").unwrap()
             },
             super::super::domain::WitnessIssue::DomainSubstitution,
         ),

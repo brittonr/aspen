@@ -7,7 +7,7 @@ const FRAME_SEPARATOR: &[u8] = &[0];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum SnapshotIdentityKind {
+pub enum CheckpointDigestKind {
     Descriptor,
     Inventory,
     Compatibility,
@@ -16,7 +16,7 @@ pub enum SnapshotIdentityKind {
     Receipt,
 }
 
-impl SnapshotIdentityKind {
+impl CheckpointDigestKind {
     const fn context(self) -> &'static str {
         match self {
             Self::Descriptor => "onixresearch.molten.world-snapshot.descriptor.identity.v1",
@@ -41,27 +41,27 @@ impl SnapshotIdentityKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SnapshotIdentityIssue {
+pub enum CheckpointDigestIssue {
     EmptyCanonicalBytes,
     CanonicalBytesExceeded { actual: usize, maximum: usize },
     ByteLengthOverflow,
 }
 
-pub fn identify_snapshot_artifact(
-    kind: SnapshotIdentityKind,
+pub fn identify_checkpoint_artifact(
+    kind: CheckpointDigestKind,
     canonical_preserves_bytes: &[u8],
-) -> Result<String, SnapshotIdentityIssue> {
+) -> Result<String, CheckpointDigestIssue> {
     if canonical_preserves_bytes.is_empty() {
-        return Err(SnapshotIdentityIssue::EmptyCanonicalBytes);
+        return Err(CheckpointDigestIssue::EmptyCanonicalBytes);
     }
     if canonical_preserves_bytes.len() > super::MAX_SNAPSHOT_CANONICAL_BYTES {
-        return Err(SnapshotIdentityIssue::CanonicalBytesExceeded {
+        return Err(CheckpointDigestIssue::CanonicalBytesExceeded {
             actual: canonical_preserves_bytes.len(),
             maximum: super::MAX_SNAPSHOT_CANONICAL_BYTES,
         });
     }
     let length =
-        u64::try_from(canonical_preserves_bytes.len()).map_err(|_| SnapshotIdentityIssue::ByteLengthOverflow)?;
+        u64::try_from(canonical_preserves_bytes.len()).map_err(|_| CheckpointDigestIssue::ByteLengthOverflow)?;
     let mut hasher = blake3::Hasher::new_derive_key(kind.context());
     hasher.update(SNAPSHOT_FRAME_VERSION);
     hasher.update(FRAME_SEPARATOR);

@@ -8,7 +8,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ActorKey {
+pub struct EntityKey {
     pub schema: String,
     pub namespace_ref: String,
     pub actor_type: String,
@@ -17,7 +17,7 @@ pub struct ActorKey {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ActorReferenceSource {
+pub struct EntityReferenceSource {
     pub repository: String,
     pub revision: String,
     pub license: String,
@@ -101,13 +101,13 @@ pub struct SurvivalRule {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ActorSurvivalMatrix {
+pub struct EntitySurvivalMatrix {
     pub schema: String,
     pub profile_version: u32,
     pub rules: Vec<SurvivalRule>,
 }
 
-impl ActorSurvivalMatrix {
+impl EntitySurvivalMatrix {
     #[must_use]
     pub fn disposition(&self, class: SurvivalClass) -> Option<SurvivalDisposition> {
         self.rules.iter().find(|rule| rule.class == class).map(|rule| rule.disposition)
@@ -116,11 +116,11 @@ impl ActorSurvivalMatrix {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct AddressableActorProfile {
+pub struct EntitySpec {
     pub schema: String,
     pub profile_id: String,
     pub profile_version: u32,
-    pub reference_source: ActorReferenceSource,
+    pub reference_source: EntityReferenceSource,
     pub system_extension_profile_ref: String,
     pub placement_profile_ref: String,
     pub delivery_profile_ref: String,
@@ -132,13 +132,13 @@ pub struct AddressableActorProfile {
     pub evidence_profile_ref: String,
     pub idle_after_ticks: u64,
     pub maximum_drain_items: u32,
-    pub survival: ActorSurvivalMatrix,
+    pub survival: EntitySurvivalMatrix,
     pub non_claims: Vec<String>,
 }
 
 #[must_use]
-pub fn standard_actor_survival_matrix() -> ActorSurvivalMatrix {
-    ActorSurvivalMatrix {
+pub fn standard_entity_survival_matrix() -> EntitySurvivalMatrix {
+    EntitySurvivalMatrix {
         schema: ACTOR_SURVIVAL_MATRIX_SCHEMA.to_string(),
         profile_version: ADDRESSABLE_ACTOR_PROFILE_VERSION,
         rules: vec![

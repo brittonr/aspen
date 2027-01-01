@@ -19,7 +19,7 @@ fn atomic_promotion_moves_head_and_commits_every_reservation() {
         outcome
             .committed_reservations
             .iter()
-            .all(|reservation| reservation.state == WorldReleaseState::Committed)
+            .all(|reservation| reservation.state == RolloutReleaseState::Committed)
     );
     let head = state.store.head_store_mut().read_head(&request.branch_id).expect("head read").expect("active head");
     assert_eq!(head, outcome.plan.after);
@@ -52,7 +52,7 @@ fn dispatch_records_attempt_before_effect_and_denial_never_calls_adapter() {
     };
     let mut dispatcher = Dispatcher {
         calls: 0,
-        observation: WorldAttemptObservation::Succeeded(
+        observation: RolloutAttemptObservation::Succeeded(
             WorldReleaseObservationRef::new(reference("dispatch-success")).expect("observation ref"),
         ),
     };
@@ -67,7 +67,7 @@ fn dispatch_records_attempt_before_effect_and_denial_never_calls_adapter() {
         .expect("dispatch");
     assert_eq!(dispatched.decision, WorldDispatchDecision::Dispatched);
     assert_eq!(dispatcher.calls, 1);
-    assert_eq!(dispatched.attempt.as_ref().expect("attempt").state, WorldReleaseState::Observed);
+    assert_eq!(dispatched.attempt.as_ref().expect("attempt").state, RolloutReleaseState::Observed);
     assert!(state.store.read_attempt(&actual_attempt).expect("attempt read").is_some());
 
     let second_request = super::identity::promotion_request_for_branch("release-two");
@@ -86,7 +86,7 @@ fn dispatch_records_attempt_before_effect_and_denial_never_calls_adapter() {
     let mut denied_admission = Admission { facts: denied_facts };
     let mut denied_dispatcher = Dispatcher {
         calls: 0,
-        observation: WorldAttemptObservation::Unknown,
+        observation: RolloutAttemptObservation::Unknown,
     };
     let mut denied_receipts = receipts();
     let blocked = dispatch_world_reservation(
@@ -103,7 +103,7 @@ fn dispatch_records_attempt_before_effect_and_denial_never_calls_adapter() {
     .expect("blocked dispatch");
     assert_eq!(blocked.decision, WorldDispatchDecision::Blocked);
     assert_eq!(denied_dispatcher.calls, 0);
-    assert_eq!(blocked.reservation.state, WorldReleaseState::Blocked);
+    assert_eq!(blocked.reservation.state, RolloutReleaseState::Blocked);
 }
 
 // r[verify molten.world_promotion.reconciliation]

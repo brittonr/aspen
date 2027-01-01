@@ -4,7 +4,7 @@ use crate::no_std_prelude::*;
 
 mod issue;
 
-pub use issue::CaptureIssue;
+pub use issue::RecordError;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct RevisionFence {
@@ -18,7 +18,7 @@ impl RevisionFence {
         root_kind: super::RootKind,
         source_id: impl Into<String>,
         observed_revision: u64,
-    ) -> Result<Self, super::WorldCommitReferenceError> {
+    ) -> Result<Self, super::RevisionPointerError> {
         let source_id = source_id.into();
         super::validate_source_id(&source_id)?;
         Ok(Self {
@@ -37,7 +37,7 @@ pub enum ObservationStability {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RootObservation {
-    pub root: super::WorldRootRef,
+    pub root: super::RevisionRootRef,
     pub source_kind: super::RootKind,
     pub schema_validated: bool,
     pub stability: ObservationStability,
@@ -46,18 +46,18 @@ pub struct RootObservation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CaptureRequest {
-    pub version: super::WorldCommitVersion,
+pub struct RecordRequest {
+    pub version: super::RevisionVersion,
     pub profile: super::SnapshotProfile,
     pub parents: Vec<super::WorldCommitRef>,
     pub observations: Vec<RootObservation>,
-    pub bounds: super::WorldCommitBounds,
+    pub bounds: super::RevisionBounds,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CapturePlan {
-    pub core: super::WorldCommitCore,
-    pub roots_to_persist: Vec<super::WorldRootRef>,
+pub struct RecordPlan {
+    pub core: super::RevisionBase,
+    pub roots_to_persist: Vec<super::RevisionRootRef>,
     pub revision_fences: Vec<RevisionFence>,
 }
 
@@ -72,15 +72,15 @@ pub struct RevisionRecheck {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RevisionComparison {
     pub current: bool,
-    pub issues: Vec<CaptureIssue>,
+    pub issues: Vec<RecordError>,
 }
 
 // r[impl molten.world_commit.capture]
-pub fn plan_capture(request: &CaptureRequest) -> Result<CapturePlan, Vec<CaptureIssue>> {
+pub fn plan_record(request: &RecordRequest) -> Result<RecordPlan, Vec<RecordError>> {
     let mut issues = super::validate_bounds(&request.bounds);
     issues.extend(validate_observation_bound(request));
     if request.parents.len() > request.bounds.max_parents {
-        issues.push(CaptureIssue::BoundExceeded {
+        issues.push(RecordError::BoundExceeded {
             field: "parents",
             actual: request.parents.len(),
             maximum: request.bounds.max_parents,
@@ -103,26 +103,26 @@ pub fn plan_capture(request: &CaptureRequest) -> Result<CapturePlan, Vec<Capture
         }
         if let ObservationStability::Mutable(fence) = &observation.stability {
             if !fence_sources.insert(fence.source_id.as_str()) {
-                issues.push(CaptureIssue::DuplicateFenceSource(fence.source_id.clone()));
+                issues.push(RecordError::DuplicateFenceSource(fence.source_id.clone()));
             }
             revision_fences.push(fence.clone());
         }
     }
     if revision_fences.len() > request.bounds.max_revision_fences {
-        issues.push(CaptureIssue::BoundExceeded {
+        issues.push(RecordError::BoundExceeded {
             field: "revision-fences",
             actual: revision_fences.len(),
             maximum: request.bounds.max_revision_fences,
         });
     }
-    let candidate = super::WorldCommitCore {
+    let candidate = super::RevisionBase {
         version: request.version,
         profile: request.profile.clone(),
         parents: request.parents.clone(),
         roots,
         completeness: super::CompletenessClaim::for_profile(request.profile.kind),
     };
-    let normalized = match super::validate_and_normalize_core(&candidate, &request.bounds) {
+    let normalized = match super::validate_and_normalize_base(&candidate, &request.bounds) {
         Ok(normalized) => Some(normalized),
         Err(core_issues) => {
             issues.extend(core_issues);
@@ -138,9 +138,9 @@ pub fn plan_capture(request: &CaptureRequest) -> Result<CapturePlan, Vec<Capture
         .sort_by(|left, right| left.kind().cmp(&right.kind()).then_with(|| left.as_str().cmp(right.as_str())));
     revision_fences.sort();
     let Some(core) = normalized else {
-        return Err(vec![CaptureIssue::CompletenessMismatch]);
+        return Err(vec![RecordError::CompletenessMismatch]);
     };
-    Ok(CapturePlan {
+    Ok(RecordPlan {
         core,
         roots_to_persist,
         revision_fences,
@@ -148,7 +148,7 @@ pub fn plan_capture(request: &CaptureRequest) -> Result<CapturePlan, Vec<Capture
 }
 
 // r[impl molten.world_commit.capture]
-pub fn compare_revision_rechecks(plan: &CapturePlan, rechecks: &[RevisionRecheck]) -> RevisionComparison {
+pub fn compare_revision_rechecks(plan: &RecordPlan, rechecks: &[RevisionRecheck]) -> RevisionComparison {
     let issue_capacity = plan.revision_fences.len().saturating_add(rechecks.len());
     let mut issues = Vec::with_capacity(issue_capacity);
     let expected = plan
@@ -159,18 +159,18 @@ pub fn compare_revision_rechecks(plan: &CapturePlan, rechecks: &[RevisionRecheck
     let mut actual = alloc::collections::BTreeMap::new();
     for recheck in rechecks {
         if actual.insert(recheck.source_id.as_str(), recheck).is_some() {
-            issues.push(CaptureIssue::DuplicateRecheck(recheck.source_id.clone()));
+            issues.push(RecordError::DuplicateRecheck(recheck.source_id.clone()));
         }
     }
     for (source_id, fence) in expected {
         let Some(recheck) = actual.remove(source_id) else {
-            issues.push(CaptureIssue::MissingRecheck(fence.source_id.clone()));
+            issues.push(RecordError::MissingRecheck(fence.source_id.clone()));
             continue;
         };
         issues.extend(compare_recheck(fence, recheck));
     }
     for recheck in actual.into_values() {
-        issues.push(CaptureIssue::UnexpectedRecheck(recheck.source_id.clone()));
+        issues.push(RecordError::UnexpectedRecheck(recheck.source_id.clone()));
     }
     issues.sort();
     issues.dedup();
@@ -180,32 +180,32 @@ pub fn compare_revision_rechecks(plan: &CapturePlan, rechecks: &[RevisionRecheck
     }
 }
 
-fn validate_observation_bound(request: &CaptureRequest) -> Option<CaptureIssue> {
-    (request.observations.len() > request.bounds.max_roots).then_some(CaptureIssue::BoundExceeded {
+fn validate_observation_bound(request: &RecordRequest) -> Option<RecordError> {
+    (request.observations.len() > request.bounds.max_roots).then_some(RecordError::BoundExceeded {
         field: "root-observations",
         actual: request.observations.len(),
         maximum: request.bounds.max_roots,
     })
 }
 
-fn validate_observation(observation: &super::RootObservation) -> Vec<CaptureIssue> {
+fn validate_observation(observation: &super::RootObservation) -> Vec<RecordError> {
     let mut issues = Vec::new();
     if observation.root.kind() != observation.source_kind {
-        issues.push(CaptureIssue::RootDomainMismatch {
+        issues.push(RecordError::RootDomainMismatch {
             expected: observation.root.kind(),
             actual: observation.source_kind,
         });
     }
     if !observation.schema_validated {
-        issues.push(CaptureIssue::RootSchemaNotValidated(observation.root.kind()));
+        issues.push(RecordError::RootSchemaNotValidated(observation.root.kind()));
     }
     if !observation.inventory_complete {
-        issues.push(CaptureIssue::IncompleteInventory(observation.root.kind()));
+        issues.push(RecordError::IncompleteInventory(observation.root.kind()));
     }
     if let ObservationStability::Mutable(fence) = &observation.stability
         && fence.root_kind != observation.root.kind()
     {
-        issues.push(CaptureIssue::FenceRootMismatch {
+        issues.push(RecordError::FenceRootMismatch {
             root: observation.root.kind(),
             fence: fence.root_kind,
         });
@@ -213,23 +213,23 @@ fn validate_observation(observation: &super::RootObservation) -> Vec<CaptureIssu
     issues
 }
 
-fn compare_recheck(fence: &RevisionFence, recheck: &RevisionRecheck) -> Vec<CaptureIssue> {
+fn compare_recheck(fence: &RevisionFence, recheck: &RevisionRecheck) -> Vec<RecordError> {
     let mut issues = Vec::new();
     if recheck.root_kind != fence.root_kind {
-        issues.push(CaptureIssue::FenceRootMismatch {
+        issues.push(RecordError::FenceRootMismatch {
             root: fence.root_kind,
             fence: recheck.root_kind,
         });
     }
     if recheck.current_revision != fence.observed_revision {
-        issues.push(CaptureIssue::RevisionDrift {
+        issues.push(RecordError::RevisionDrift {
             source_id: fence.source_id.clone(),
             expected: fence.observed_revision,
             actual: recheck.current_revision,
         });
     }
     if !recheck.inventory_complete {
-        issues.push(CaptureIssue::RecheckInventoryIncomplete(fence.source_id.clone()));
+        issues.push(RecordError::RecheckInventoryIncomplete(fence.source_id.clone()));
     }
     issues
 }

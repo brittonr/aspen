@@ -7,7 +7,7 @@ pub(super) const EXTENSION_ID: &str = "molten.addressable-counter";
 pub(super) const STATE_SCHEMA: &str = "molten.addressable-counter.state.v1";
 
 pub(super) struct Selection {
-    key: molten::core_api::addressable_actor::ActorKey,
+    key: molten::core_api::addressable_actor::EntityKey,
     placement: molten::addressable_actor::command::placement::Selection,
 }
 
@@ -22,13 +22,13 @@ pub(super) fn selected_key(args: &super::Arguments) -> molten::failures::Result<
     let required = |field: &Option<String>| {
         field.clone().ok_or_else(|| super::invalid("counter requires namespace, type and key"))
     };
-    let key = molten::core_api::addressable_actor::ActorKey {
+    let key = molten::core_api::addressable_actor::EntityKey {
         schema: molten::core_api::addressable_actor::ACTOR_KEY_SCHEMA.to_string(),
         namespace_ref: required(&args.actor_namespace_ref)?,
         actor_type: required(&args.actor_type)?,
         key: required(&args.actor_key)?,
     };
-    let issues = molten::core_api::addressable_actor::validate_actor_key(&key);
+    let issues = molten::core_api::addressable_actor::validate_entity_key(&key);
     if !issues.is_empty() {
         return Err(super::invalid(format!("counter actor key denied: {issues:?}")));
     }
@@ -39,7 +39,7 @@ pub(super) fn selected_key(args: &super::Arguments) -> molten::failures::Result<
     let bytes = super::source::read_input(path, 65_536)?;
     let placement: molten::addressable_actor::command::placement::Selection = serde_json::from_slice(&bytes)
         .map_err(|error| super::invalid(format!("invalid counter placement JSON: {error}")))?;
-    placement.validate(&molten::core_api::addressable_actor::identify_actor_key(&key))?;
+    placement.validate(&molten::core_api::addressable_actor::identify_entity_key(&key))?;
     Ok(Some(Selection { key, placement }))
 }
 
@@ -50,7 +50,7 @@ pub(super) fn create(
     elapsed_ref: &str,
     selection: Selection,
 ) -> molten::failures::Result<()> {
-    let actor = molten::core_api::addressable_actor::identify_actor_key(&selection.key);
+    let actor = molten::core_api::addressable_actor::identify_entity_key(&selection.key);
     let delivery_member = super::source::record(&source.root, "counter-delivery-member-selection-v1", vec![
         molten::codec::string(&actor),
         molten::codec::string(&source.artifact_ref),
@@ -58,7 +58,7 @@ pub(super) fn create(
     ])?;
     let context = super::service::Context::new(source, operator, policy_ref)?;
     let mut selected = profiles::build(&context, operator, &selection.placement)?;
-    let delivery_policy_ref = molten::core_api::coordination_delivery::identify_delivery_policy(&selected.policy);
+    let delivery_policy_ref = molten::core_api::coordination_delivery::identify_dispatch_policy(&selected.policy);
     let actor_group = group("molten.counter.actor", &actor, elapsed_ref);
     let delivery_group = group("molten.counter.delivery", &delivery_member, elapsed_ref);
     let actor_descriptors = molten::fabric_membership::port_descriptors(&selected.membership);
@@ -121,16 +121,16 @@ struct AuthoredReferences<'a> {
 
 fn publish_receipt(
     source: &super::source::Prepared,
-    profile: &molten::core_api::addressable_actor::AddressableActorProfile,
+    profile: &molten::core_api::addressable_actor::EntitySpec,
     selected: &profiles::Selected,
-    delivery: &molten::core_api::coordination_delivery::DeliveryManifest,
+    delivery: &molten::core_api::coordination_delivery::DispatchManifest,
     references: AuthoredReferences<'_>,
 ) -> molten::failures::Result<()> {
     let receipt = molten::codec::record("experimental-addressable-counter-cohort-authored-v1", vec![
         molten::codec::string(references.bundle),
         molten::codec::string(references.configuration),
-        molten::codec::string(molten::core_api::addressable_actor::identify_addressable_actor_profile(profile)),
-        molten::codec::string(molten::core_api::coordination_delivery::identify_delivery_manifest(delivery)),
+        molten::codec::string(molten::core_api::addressable_actor::identify_entity_profile(profile)),
+        molten::codec::string(molten::core_api::coordination_delivery::identify_dispatch_manifest(delivery)),
         molten::codec::string(&selected.time.profile_ref),
         molten::codec::string(&selected.membership.admission_ref),
         molten::codec::string(&source.validation.selected_output_validation_ref),
@@ -165,7 +165,7 @@ fn group(id: &str, member: &str, elapsed: &str) -> molten::system_extension::Rec
 
 struct ActorServices<'a> {
     actor: &'a molten::node_service_host::codec::ExtensionInput,
-    delivery: &'a molten::core_api::coordination_delivery::DeliveryManifest,
+    delivery: &'a molten::core_api::coordination_delivery::DispatchManifest,
     recovery: &'a molten::system_extension::RecoveryGroupDeclaration,
 }
 
@@ -174,7 +174,7 @@ fn actor_profile(
     placement: &molten::addressable_actor::command::placement::Selection,
     services: ActorServices<'_>,
     time_ref: &str,
-) -> molten::failures::Result<molten::core_api::addressable_actor::AddressableActorProfile> {
+) -> molten::failures::Result<molten::core_api::addressable_actor::EntitySpec> {
     let group = services.recovery;
     let supervision = super::source::record(&context.source.root, "counter-recovery-group-selection-v1", vec![
         molten::codec::string(&group.group_id),
@@ -186,11 +186,11 @@ fn actor_profile(
         molten::codec::u64_value(group.max_restarts_per_group),
         molten::codec::string(&group.elapsed_source_ref),
     ])?;
-    let profile = molten::core_api::addressable_actor::AddressableActorProfile {
+    let profile = molten::core_api::addressable_actor::EntitySpec {
         schema: molten::core_api::addressable_actor::ACTOR_PROFILE_SCHEMA.to_string(),
         profile_id: "addressable-counter-v1".to_string(),
         profile_version: molten::core_api::addressable_actor::ADDRESSABLE_ACTOR_PROFILE_VERSION,
-        reference_source: molten::core_api::addressable_actor::ActorReferenceSource {
+        reference_source: molten::core_api::addressable_actor::EntityReferenceSource {
             repository: molten::core_api::addressable_actor::RIVET_ACTORS_REPOSITORY.to_string(),
             revision: molten::core_api::addressable_actor::RIVET_ACTORS_REVISION.to_string(),
             license: molten::core_api::addressable_actor::RIVET_ACTORS_LICENSE.to_string(),
@@ -207,7 +207,7 @@ fn actor_profile(
         },
         system_extension_profile_ref: services.actor.host_profile.profile_ref.clone(),
         placement_profile_ref: placement.fencing_profile_ref.clone(),
-        delivery_profile_ref: molten::core_api::coordination_delivery::identify_delivery_manifest(services.delivery),
+        delivery_profile_ref: molten::core_api::coordination_delivery::identify_dispatch_manifest(services.delivery),
         durable_state_profile_ref: services.actor.durability_profile.profile_ref.clone(),
         time_profile_ref: time_ref.to_string(),
         resource_profile_ref: context.profiles.resource_ref.clone(),
@@ -216,10 +216,10 @@ fn actor_profile(
         evidence_profile_ref: context.evidence_ref.clone(),
         idle_after_ticks: 5,
         maximum_drain_items: 16,
-        survival: molten::core_api::addressable_actor::standard_actor_survival_matrix(),
-        non_claims: molten::core_api::addressable_actor::required_addressable_actor_non_claims(),
+        survival: molten::core_api::addressable_actor::standard_entity_survival_matrix(),
+        non_claims: molten::core_api::addressable_actor::required_entity_non_claims(),
     };
-    let issues = molten::core_api::addressable_actor::validate_addressable_actor_profile(&profile);
+    let issues = molten::core_api::addressable_actor::validate_entity_profile(&profile);
     if !issues.is_empty() {
         return Err(super::invalid(format!("counter actor profile denied: {issues:?}")));
     }
@@ -238,7 +238,7 @@ fn admit(
 fn delivery_manifest(
     admitted: &molten::system_extension::AdmittedManifest,
     selected: &profiles::Selected,
-) -> molten::failures::Result<molten::core_api::coordination_delivery::DeliveryManifest> {
+) -> molten::failures::Result<molten::core_api::coordination_delivery::DispatchManifest> {
     let bindings = molten::core_api::coordination_delivery::REQUIRED_DELIVERY_PORTS
         .into_iter()
         .map(|port| {
@@ -252,18 +252,18 @@ fn delivery_manifest(
             Ok((port.to_string(), binding.binding_ref.clone()))
         })
         .collect::<molten::failures::Result<_>>()?;
-    let manifest = molten::core_api::coordination_delivery::DeliveryManifest {
+    let manifest = molten::core_api::coordination_delivery::DispatchManifest {
         schema: molten::core_api::coordination_delivery::DELIVERY_MANIFEST_SCHEMA.to_string(),
         extension_id: admitted.manifest().extension_id.clone(),
         service_id: admitted.manifest().service_id.clone(),
         service_generation: 1,
         implementation_ref: admitted.manifest().implementation_ref.clone(),
         time_profile_ref: selected.time.profile.profile_ref.clone(),
-        policy_ref: molten::core_api::coordination_delivery::identify_delivery_policy(&selected.policy),
+        policy_ref: molten::core_api::coordination_delivery::identify_dispatch_policy(&selected.policy),
         port_bindings: bindings,
-        non_claims: molten::core_api::coordination_delivery::required_delivery_non_claims(),
+        non_claims: molten::core_api::coordination_delivery::required_dispatch_non_claims(),
     };
-    molten::core_api::coordination_delivery::validate_delivery_manifest(&manifest, &selected.policy)
+    molten::core_api::coordination_delivery::validate_dispatch_manifest(&manifest, &selected.policy)
         .map_err(|issues| super::invalid(format!("counter delivery manifest denied: {issues:?}")))?;
     Ok(manifest)
 }

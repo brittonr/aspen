@@ -5,16 +5,16 @@ use super::fixture::*;
 use crate::no_std_prelude::*;
 
 #[test]
-fn comparison_stops_at_earliest_typed_root_divergence() {
+fn parity_stops_at_earliest_typed_root_divergence() {
     // r[verify molten.world_replay.divergence]
     let request = valid_request();
     let first_step = &request.trace.steps[0];
     let second_step = &request.trace.steps[1];
     let observations = vec![
-        WorldReplayTransitionObservation {
+        PlaybackTransitionObservation {
             position: first_step.position,
             observed_parent: first_step.expected_parent.clone(),
-            actual: WorldReplayObservedCommit {
+            actual: PlaybackObservedCommit {
                 commit_ref: commit_ref("unexpected-successor"),
                 roots: vec![
                     root(crate::world_commit::RootKind::Artifact, "unexpected-artifact"),
@@ -22,20 +22,20 @@ fn comparison_stops_at_earliest_typed_root_divergence() {
                 ],
             },
             field_differences: vec![
-                WorldReplayFieldDifference {
+                PlaybackFieldDifference {
                     root_kind: crate::world_commit::RootKind::Artifact,
                     field_path: vec!["z-last".to_string()],
                 },
-                WorldReplayFieldDifference {
+                PlaybackFieldDifference {
                     root_kind: crate::world_commit::RootKind::Artifact,
                     field_path: vec!["a-first".to_string(), "leaf".to_string()],
                 },
             ],
         },
-        WorldReplayTransitionObservation {
+        PlaybackTransitionObservation {
             position: second_step.position,
             observed_parent: commit_ref("also-wrong-parent"),
-            actual: WorldReplayObservedCommit {
+            actual: PlaybackObservedCommit {
                 commit_ref: commit_ref("also-wrong-successor"),
                 roots: Vec::new(),
             },
@@ -43,8 +43,8 @@ fn comparison_stops_at_earliest_typed_root_divergence() {
         },
     ];
 
-    let comparison = compare_world_replay(&request.trace, &request.commits, &observations, &request.bounds)
-        .expect("bounded comparison");
+    let comparison =
+        compare_playback(&request.trace, &request.commits, &observations, &request.bounds).expect("bounded comparison");
     let divergence = comparison.divergence.expect("first divergence");
     assert!(!comparison.complete);
     assert_eq!(comparison.matched_steps, 0);
@@ -54,12 +54,12 @@ fn comparison_stops_at_earliest_typed_root_divergence() {
 }
 
 #[test]
-fn comparison_accepts_complete_repeated_observations() {
+fn parity_accepts_complete_repeated_observations() {
     let request = valid_request();
     let observations = matching_observations(&request);
-    let first = compare_world_replay(&request.trace, &request.commits, &observations, &request.bounds)
-        .expect("matching replay");
-    let second = compare_world_replay(&request.trace, &request.commits, &observations, &request.bounds)
+    let first =
+        compare_playback(&request.trace, &request.commits, &observations, &request.bounds).expect("matching replay");
+    let second = compare_playback(&request.trace, &request.commits, &observations, &request.bounds)
         .expect("stable matching replay");
 
     assert_eq!(first, second);
@@ -69,17 +69,17 @@ fn comparison_accepts_complete_repeated_observations() {
 }
 
 #[test]
-fn malformed_field_path_is_denied_before_comparison() {
+fn malformed_field_path_is_denied_before_parity() {
     let request = valid_request();
     let mut observations = matching_observations(&request);
-    observations[0].field_differences.push(WorldReplayFieldDifference {
+    observations[0].field_differences.push(PlaybackFieldDifference {
         root_kind: crate::world_commit::RootKind::Artifact,
         field_path: vec!["secret value".to_string()],
     });
 
-    let issues = compare_world_replay(&request.trace, &request.commits, &observations, &request.bounds)
+    let issues = compare_playback(&request.trace, &request.commits, &observations, &request.bounds)
         .expect_err("malformed field path denied");
-    assert!(issues.contains(&WorldReplayIssue::InvalidFieldPath));
+    assert!(issues.contains(&PlaybackIssue::InvalidFieldPath));
 }
 
 #[test]
@@ -91,25 +91,25 @@ fn equal_commit_ref_with_divergent_roots_is_a_root_divergence() {
         root(crate::world_commit::RootKind::Artifact, "unexpected-artifact"),
         root(crate::world_commit::RootKind::Schema, "schema"),
     ];
-    observations[1].field_differences = vec![WorldReplayFieldDifference {
+    observations[1].field_differences = vec![PlaybackFieldDifference {
         root_kind: crate::world_commit::RootKind::Artifact,
         field_path: vec!["payload".to_string()],
     }];
     assert_eq!(observations[1].actual.commit_ref, request.trace.steps[1].expected_successor);
 
-    let comparison = compare_world_replay(&request.trace, &request.commits, &observations, &request.bounds)
-        .expect("bounded comparison");
+    let comparison =
+        compare_playback(&request.trace, &request.commits, &observations, &request.bounds).expect("bounded comparison");
     let divergence = comparison.divergence.expect("root divergence under an equal commit ref");
     assert!(!comparison.complete);
     assert_eq!(comparison.matched_steps, 1);
-    assert_eq!(divergence.kind, WorldReplayDivergenceKind::RootMismatch);
+    assert_eq!(divergence.kind, PlaybackDivergenceKind::RootMismatch);
     assert_eq!(divergence.position, 1);
     assert_eq!(divergence.root_kind, Some(crate::world_commit::RootKind::Artifact));
     assert_eq!(divergence.field_path, vec!["payload".to_string()]);
 
     let mut missing_root = matching_observations(&request);
     missing_root[0].actual.roots.retain(|root| root.kind() != crate::world_commit::RootKind::Schema);
-    let divergence = compare_world_replay(&request.trace, &request.commits, &missing_root, &request.bounds)
+    let divergence = compare_playback(&request.trace, &request.commits, &missing_root, &request.bounds)
         .expect("bounded comparison")
         .divergence
         .expect("a missing root diverges");
@@ -123,21 +123,21 @@ fn equal_commit_ref_and_roots_with_field_differences_is_a_divergence() {
     let request = valid_request();
     let mut observations = matching_observations(&request);
     observations[0].field_differences = vec![
-        WorldReplayFieldDifference {
+        PlaybackFieldDifference {
             root_kind: crate::world_commit::RootKind::Schema,
             field_path: vec!["version".to_string()],
         },
-        WorldReplayFieldDifference {
+        PlaybackFieldDifference {
             root_kind: crate::world_commit::RootKind::Artifact,
             field_path: vec!["z-last".to_string()],
         },
     ];
 
-    let comparison = compare_world_replay(&request.trace, &request.commits, &observations, &request.bounds)
-        .expect("bounded comparison");
+    let comparison =
+        compare_playback(&request.trace, &request.commits, &observations, &request.bounds).expect("bounded comparison");
     let divergence = comparison.divergence.expect("field divergence under equal commit and roots");
     assert_eq!(comparison.matched_steps, 0);
-    assert_eq!(divergence.kind, WorldReplayDivergenceKind::RootMismatch);
+    assert_eq!(divergence.kind, PlaybackDivergenceKind::RootMismatch);
     let expected_first = [
         (crate::world_commit::RootKind::Schema, "version"),
         (crate::world_commit::RootKind::Artifact, "z-last"),
@@ -150,7 +150,7 @@ fn equal_commit_ref_and_roots_with_field_differences_is_a_divergence() {
 
     let clean = matching_observations(&request);
     let complete =
-        compare_world_replay(&request.trace, &request.commits, &clean, &request.bounds).expect("bounded comparison");
+        compare_playback(&request.trace, &request.commits, &clean, &request.bounds).expect("bounded comparison");
     assert!(complete.complete);
     assert!(complete.divergence.is_none());
 }

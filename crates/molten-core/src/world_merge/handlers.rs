@@ -2,7 +2,7 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub struct WorldApplicationMergeInput<'a> {
+pub struct JoinApplicationJoinInput<'a> {
     pub kind: crate::world_commit::RootKind,
     pub base: &'a [u8],
     pub left: &'a [u8],
@@ -10,33 +10,32 @@ pub struct WorldApplicationMergeInput<'a> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldApplicationMergeOutput {
+pub struct JoinApplicationJoinOutput {
     pub canonical_bytes: Vec<u8>,
     pub requested_effect: bool,
 }
 
 pub trait WorldMergeHandler {
-    fn profile(&self) -> &super::WorldApplicationHandlerProfile;
+    fn profile(&self) -> &super::JoinApplicationHandlerProfile;
 
-    fn merge(&self, input: &WorldApplicationMergeInput<'_>) -> Result<WorldApplicationMergeOutput, &'static str>;
+    fn merge(&self, input: &JoinApplicationJoinInput<'_>) -> Result<JoinApplicationJoinOutput, &'static str>;
 }
 
-pub(crate) struct KeyedMergeResult {
+pub(crate) struct KeyedJoinResult {
     pub values: alloc::collections::BTreeMap<String, Vec<u8>>,
-    pub conflicts: Vec<super::WorldMergeConflict>,
+    pub conflicts: Vec<super::JoinConflict>,
 }
 
-pub(crate) fn merge_keyed_values(
+pub(crate) fn join_keyed_values(
     kind: crate::world_commit::RootKind,
     base: &alloc::collections::BTreeMap<String, Vec<u8>>,
     left: &alloc::collections::BTreeMap<String, Vec<u8>>,
     right: &alloc::collections::BTreeMap<String, Vec<u8>>,
-    bounds: &super::WorldMergeBounds,
-) -> Result<KeyedMergeResult, super::WorldMergeIssue> {
-    let maximum_keys =
-        usize::try_from(bounds.max_keys).map_err(|_| super::WorldMergeIssue::InvalidBounds("max_keys"))?;
+    bounds: &super::JoinBounds,
+) -> Result<KeyedJoinResult, super::JoinIssue> {
+    let maximum_keys = usize::try_from(bounds.max_keys).map_err(|_| super::JoinIssue::InvalidBounds("max_keys"))?;
     let maximum_conflicts =
-        usize::try_from(bounds.max_conflicts).map_err(|_| super::WorldMergeIssue::InvalidBounds("max_conflicts"))?;
+        usize::try_from(bounds.max_conflicts).map_err(|_| super::JoinIssue::InvalidBounds("max_conflicts"))?;
     let keys = base
         .keys()
         .chain(left.keys())
@@ -44,7 +43,7 @@ pub(crate) fn merge_keyed_values(
         .cloned()
         .collect::<alloc::collections::BTreeSet<_>>();
     if keys.len() > maximum_keys {
-        return Err(super::WorldMergeIssue::KeyLimitExceeded);
+        return Err(super::JoinIssue::KeyLimitExceeded);
     }
     let mut merged = alloc::collections::BTreeMap::new();
     let mut conflicts = Vec::with_capacity(maximum_conflicts.min(keys.len()));
@@ -56,9 +55,9 @@ pub(crate) fn merge_keyed_values(
             KeySelection::Selected(value) => value,
             KeySelection::Conflict => {
                 if conflicts.len() >= maximum_conflicts {
-                    return Err(super::WorldMergeIssue::ConflictLimitExceeded);
+                    return Err(super::JoinIssue::ConflictLimitExceeded);
                 }
-                conflicts.push(super::WorldMergeConflict {
+                conflicts.push(super::JoinConflict {
                     kind,
                     key: Some(key),
                     code: "concurrent-key-change",
@@ -67,17 +66,17 @@ pub(crate) fn merge_keyed_values(
             }
         };
         if let Some(value) = selected {
-            let value_bytes = u64::try_from(value.len()).map_err(|_| super::WorldMergeIssue::ValueLimitExceeded)?;
+            let value_bytes = u64::try_from(value.len()).map_err(|_| super::JoinIssue::ValueLimitExceeded)?;
             if value_bytes > bounds.max_value_bytes {
-                return Err(super::WorldMergeIssue::ValueLimitExceeded);
+                return Err(super::JoinIssue::ValueLimitExceeded);
             }
             if merged.len() >= maximum_keys {
-                return Err(super::WorldMergeIssue::KeyLimitExceeded);
+                return Err(super::JoinIssue::KeyLimitExceeded);
             }
             merged.insert(key, value.clone());
         }
     }
-    Ok(KeyedMergeResult {
+    Ok(KeyedJoinResult {
         values: merged,
         conflicts,
     })

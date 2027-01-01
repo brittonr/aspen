@@ -10,7 +10,7 @@ const CLOSURE_RECORD: &str = "world-promotion-intent-closure";
 /// action, so distinct grants never share signing bytes.
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
 pub fn canonical_promotion_grant(
-    grant: &WorldPromotionGrant,
+    grant: &RolloutPermit,
 ) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
     canonical(molten_preserves_shell::record(GRANT_RECORD, vec![
         molten_preserves_shell::string(WORLD_PROMOTION_GRANT_SCHEMA),
@@ -41,19 +41,19 @@ pub fn canonical_intent_closure(
     ]))
 }
 
-fn grant_target(target: &WorldPromotionGrantTarget) -> preserves::IOValue {
+fn grant_target(target: &RolloutPermitTarget) -> preserves::IOValue {
     let fields = match target {
-        WorldPromotionGrantTarget::Promote { candidate_head } => {
+        RolloutPermitTarget::Promote { candidate_head } => {
             vec![named("candidate-head", string(candidate_head.as_str()))]
         }
-        WorldPromotionGrantTarget::DenyReservation { reservation_ref } => {
+        RolloutPermitTarget::DenyReservation { reservation_ref } => {
             vec![named("reservation-ref", string(reservation_ref.as_str()))]
         }
-        WorldPromotionGrantTarget::PlanRetry {
+        RolloutPermitTarget::PlanRetry {
             reservation_ref,
             attempt_ref,
         }
-        | WorldPromotionGrantTarget::AbandonUncertain {
+        | RolloutPermitTarget::AbandonUncertain {
             reservation_ref,
             attempt_ref,
         } => vec![

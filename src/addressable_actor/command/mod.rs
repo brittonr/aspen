@@ -84,8 +84,8 @@ pub fn run(command: Subcommand) -> crate::failures::Result<()> {
     }
     let bundle = crate::node_service_host::codec::decode(&bytes, &bundle_ref)?;
     let configuration: super::native::Configuration = read_json(&root, &args.configuration)?;
-    let policy: molten_core::coordination_delivery::DeliveryPolicy = read_json(&root, &args.delivery_policy)?;
-    let manifest: molten_core::coordination_delivery::DeliveryManifest = read_json(&root, &args.delivery_manifest)?;
+    let policy: molten_core::coordination_delivery::DispatchRule = read_json(&root, &args.delivery_policy)?;
+    let manifest: molten_core::coordination_delivery::DispatchManifest = read_json(&root, &args.delivery_manifest)?;
     let time: configuration::TimeSelection = read_json(&root, &args.time_profile)?;
     let time = time.admit()?;
     validate_live_profile(&configuration, &manifest, &time)?;
@@ -128,13 +128,13 @@ pub fn run(command: Subcommand) -> crate::failures::Result<()> {
 
 fn validate_live_profile(
     configuration: &super::native::Configuration,
-    manifest: &molten_core::coordination_delivery::DeliveryManifest,
+    manifest: &molten_core::coordination_delivery::DispatchManifest,
     time: &crate::fabric_time::Profile,
 ) -> crate::failures::Result<()> {
     let is_time_valid = time.profile.kind == crate::fabric_time::TimeProfileKind::Live
         && configuration.profile.time_profile_ref == time.profile.profile_ref;
     let is_delivery_valid = configuration.profile.delivery_profile_ref
-        == molten_core::coordination_delivery::identify_delivery_manifest(manifest)
+        == molten_core::coordination_delivery::identify_dispatch_manifest(manifest)
         && configuration.delivery_member == manifest.service_id;
     if !is_time_valid || !is_delivery_valid {
         return Err(invalid("public actor profile selections do not match exact live delivery/time configuration"));
@@ -160,7 +160,7 @@ pub(super) struct Session {
     root: crate::node_state::DirectoryRoot,
     storage: crate::node_state::Scope,
     configuration: super::native::Configuration,
-    manifest: molten_core::coordination_delivery::DeliveryManifest,
+    manifest: molten_core::coordination_delivery::DispatchManifest,
     membership: crate::fabric_membership::Profile,
     bundle: crate::node_service_host::codec::Bundle,
     bundle_ref: String,
@@ -174,9 +174,9 @@ pub(super) struct Session {
 
 impl Session {
     fn member(&self) -> String {
-        molten_core::addressable_actor::identify_actor_key(&self.configuration.actor_key)
+        molten_core::addressable_actor::identify_entity_key(&self.configuration.actor_key)
     }
-    fn observe(&mut self) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    fn observe(&mut self) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         let member = self.member();
         self.signing.prepare(
             &self

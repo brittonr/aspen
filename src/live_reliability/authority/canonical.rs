@@ -39,7 +39,8 @@ fn push_visit<'a>(
 ) -> crate::failures::Result<()> {
     match node {
         serde_json::Value::Null => out.push(crate::codec::record("null", vec![])),
-        serde_json::Value::Bool(v) => out.push(crate::codec::record("boolean", vec![crate::codec::bool_value(*v)])),
+        serde_json::Value::Bool(v) => out
+            .push(crate::codec::record("boolean", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(*v))])),
         serde_json::Value::Number(v) => {
             let integer = v
                 .as_i64()

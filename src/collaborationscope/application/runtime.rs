@@ -78,7 +78,7 @@ impl Application {
         let bytes = crate::codec::canonical_bytes(value)?;
         let value_ref = crate::codec::content_ref_from_bytes(&bytes);
         self.values
-            .publish(&crate::system_extension::NativeCallbackValue { value_ref, bytes }, MAX_RECORD_BYTES)
+            .publish(&crate::system_extension::GuestCallbackValue { value_ref, bytes }, MAX_RECORD_BYTES)
             .map_err(|_| denied(Denial::Uncertain))?;
         Ok(())
     }
@@ -127,7 +127,7 @@ impl Application {
         let bytes = crate::codec::canonical_bytes(&value)?;
         self.values
             .publish(
-                &crate::system_extension::NativeCallbackValue {
+                &crate::system_extension::GuestCallbackValue {
                     value_ref: command_ref.clone(),
                     bytes,
                 },

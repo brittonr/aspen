@@ -6,7 +6,7 @@
 use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum CommittedStreamIssue {
+pub enum JournalError {
     /// The stream epoch is zero, so no cursor can identify a position in it.
     MissingStreamEpoch,
     /// The service identity is empty.
@@ -27,7 +27,7 @@ pub enum CommittedStreamIssue {
     InvalidBufferBound,
 }
 
-impl CommittedStreamIssue {
+impl JournalError {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::MissingStreamEpoch => "missing-stream-epoch",

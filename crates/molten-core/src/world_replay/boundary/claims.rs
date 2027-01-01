@@ -19,7 +19,7 @@ pub const REPLAY_BOUNDARY_NON_CLAIMS: &[&str] = &[
 /// A claim a replay receipt makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum ReplayBoundaryClaim {
+pub enum PlaybackEdgeClaim {
     /// The one admitted claim: the selected adapters reproduced the recorded
     /// observations and expected transitions for this profile and horizon.
     LogicalReplayForProfile,
@@ -32,7 +32,7 @@ pub enum ReplayBoundaryClaim {
     OpaqueSemanticEquivalence,
 }
 
-impl ReplayBoundaryClaim {
+impl PlaybackEdgeClaim {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::LogicalReplayForProfile => "logical-replay-for-profile",
@@ -49,7 +49,7 @@ impl ReplayBoundaryClaim {
 
 /// How recorded values of sensitive sources were stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum ReplayRedaction {
+pub enum PlaybackRedaction {
     /// No inventory source is sensitive.
     NoSensitiveSources,
     /// Every sensitive observation is protected; none is public plaintext.
@@ -58,7 +58,7 @@ pub enum ReplayRedaction {
 
 /// The boundary facts a replay receipt states.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReplayBoundarySummary {
+pub struct PlaybackEdgeSummary {
     pub inventory_ref: String,
     pub ledger_ref: String,
     pub deterministic_sources: u32,
@@ -74,24 +74,24 @@ pub struct ReplayBoundarySummary {
     /// Attempts to execute an original effect during replay. Success requires zero.
     pub repeated_effect_attempts: u32,
     pub opaque_diagnostic_refs: Vec<String>,
-    pub redaction: ReplayRedaction,
-    pub claims: Vec<ReplayBoundaryClaim>,
+    pub redaction: PlaybackRedaction,
+    pub claims: Vec<PlaybackEdgeClaim>,
     pub non_claims: Vec<String>,
 }
 
 /// Summarize an admitted boundary for a receipt that claims only logical
 /// replay of this profile.
 // r[impl molten.world_replay_boundary.claims]
-pub fn summarize_replay_boundary(
-    admission: &ReplayObservationAdmission,
-    boundary: &WorldReplayObservationBoundary,
-    profile: &WorldReplayProfile,
+pub fn summarize_playback_edge(
+    admission: &PlaybackObservationAdmission,
+    boundary: &PlaybackSightingEdge,
+    profile: &PlaybackProfile,
     repeated_effect_attempts: u32,
-) -> Result<ReplayBoundarySummary, ReplayBoundaryBlocker> {
+) -> Result<PlaybackEdgeSummary, PlaybackEdgeBlocker> {
     let has_sensitive = boundary.inventory.sources.iter().any(|source| source.is_sensitive);
-    let sealed_effects = u32::try_from(admission.sealed_effect_refs.len())
-        .map_err(|_| ReplayBoundaryBlocker::LimitExceeded("sealed"))?;
-    Ok(ReplayBoundarySummary {
+    let sealed_effects =
+        u32::try_from(admission.sealed_effect_refs.len()).map_err(|_| PlaybackEdgeBlocker::LimitExceeded("sealed"))?;
+    Ok(PlaybackEdgeSummary {
         inventory_ref: admission.inventory_ref.clone(),
         ledger_ref: admission.ledger_ref.clone(),
         deterministic_sources: admission.deterministic_sources,
@@ -105,11 +105,11 @@ pub fn summarize_replay_boundary(
         repeated_effect_attempts,
         opaque_diagnostic_refs: admission.opaque_diagnostic_refs.clone(),
         redaction: if has_sensitive {
-            ReplayRedaction::SensitiveProtected
+            PlaybackRedaction::SensitiveProtected
         } else {
-            ReplayRedaction::NoSensitiveSources
+            PlaybackRedaction::NoSensitiveSources
         },
-        claims: vec![ReplayBoundaryClaim::LogicalReplayForProfile],
+        claims: vec![PlaybackEdgeClaim::LogicalReplayForProfile],
         non_claims: REPLAY_BOUNDARY_NON_CLAIMS.iter().map(ToString::to_string).collect(),
     })
 }
@@ -117,22 +117,22 @@ pub fn summarize_replay_boundary(
 /// Reject a summary that claims more than logical replay of its profile,
 /// drops a non-claim, or claims success after an effect was attempted.
 // r[impl molten.world_replay_boundary.claims]
-pub fn validate_replay_boundary_claims(summary: &ReplayBoundarySummary) -> Vec<ReplayBoundaryBlocker> {
+pub fn validate_playback_edge_assertions(summary: &PlaybackEdgeSummary) -> Vec<PlaybackEdgeBlocker> {
     let mut blockers = summary
         .claims
         .iter()
-        .filter(|claim| **claim != ReplayBoundaryClaim::LogicalReplayForProfile)
-        .map(|claim| ReplayBoundaryBlocker::Overclaim(claim.as_str()))
+        .filter(|claim| **claim != PlaybackEdgeClaim::LogicalReplayForProfile)
+        .map(|claim| PlaybackEdgeBlocker::Overclaim(claim.as_str()))
         .collect::<Vec<_>>();
     let is_complete = REPLAY_BOUNDARY_NON_CLAIMS
         .iter()
         .all(|non_claim| summary.non_claims.iter().any(|stated| stated == non_claim));
     if !is_complete {
-        blockers.push(ReplayBoundaryBlocker::InvalidRecord("non-claims"));
+        blockers.push(PlaybackEdgeBlocker::InvalidRecord("non-claims"));
     }
-    let is_claiming_replay = summary.claims.contains(&ReplayBoundaryClaim::LogicalReplayForProfile);
+    let is_claiming_replay = summary.claims.contains(&PlaybackEdgeClaim::LogicalReplayForProfile);
     if is_claiming_replay && summary.repeated_effect_attempts > 0 {
-        blockers.push(ReplayBoundaryBlocker::Overclaim("replay-after-repeated-effect"));
+        blockers.push(PlaybackEdgeBlocker::Overclaim("replay-after-repeated-effect"));
     }
     blockers
 }

@@ -55,8 +55,8 @@ fn domain_separation_produces_distinct_digests_for_same_payload() {
     assert_ne!(env_a.payload_digest(), env_c.payload_digest());
     assert_ne!(env_a.envelope_digest(), env_b.envelope_digest());
 
-    let d1 = domain_preserves_digest("domain.one", &payload);
-    let d2 = domain_preserves_digest("domain.two", &payload);
+    let d1 = domain_value_digest("domain.one", &payload);
+    let d2 = domain_value_digest("domain.two", &payload);
     assert_ne!(d1, d2);
 
     let key = [0x42_u8; 32];

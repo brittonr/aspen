@@ -19,7 +19,7 @@ pub const CONTINUITY_GC_ROOT_MANIFEST_FILENAME: &str = "mantle-cas-gc-root-manif
 /// Typed fail-closed errors for host Continuity GC-root hold coordination.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum HostGcHoldError {
+pub enum GcHoldError {
     MissingAuthorityWitness,
     RegistrationRejected(String),
     ReleaseDenied {
@@ -30,7 +30,7 @@ pub enum HostGcHoldError {
     ExpiryFailed(String),
 }
 
-impl core::fmt::Display for HostGcHoldError {
+impl core::fmt::Display for GcHoldError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::MissingAuthorityWitness => {
@@ -44,12 +44,12 @@ impl core::fmt::Display for HostGcHoldError {
     }
 }
 
-impl core::error::Error for HostGcHoldError {}
+impl core::error::Error for GcHoldError {}
 
 /// Host request to pin a Continuity/Workspace or forensic `WorldCommit` closure in Mantle CAS GC
 /// roots.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HostSnapshotHoldInput {
+pub struct SnapshotHoldInput {
     pub hold_name: String,
     pub commit_ref: molten_preserves_core::identity::ContentRef,
     pub prolly_root_ref: molten_preserves_core::identity::ContentRef,
@@ -66,12 +66,12 @@ pub struct HostSnapshotHoldInput {
 // r[impl molten.world_commit.continuity_snapshot_retention]
 // r[impl molten.world_commit.mantle_cas_gc_root_coordination]
 #[derive(Debug)]
-pub struct HostContinuityGcRootCoordinator {
+pub struct ContinuityGcRootCoordinator {
     state_dir: Option<cap_std::fs::Dir>,
     ledger: molten_retention_core::continuity_holds::ContinuityRetentionLedger,
 }
 
-impl HostContinuityGcRootCoordinator {
+impl ContinuityGcRootCoordinator {
     /// Create a host GC-root coordinator persisting canonical packed Preserves manifests atomically
     /// inside `state_dir`.
     #[must_use]
@@ -106,17 +106,17 @@ impl HostContinuityGcRootCoordinator {
     /// canonical GC-root manifest atomically.
     ///
     /// # Errors
-    /// Returns [`HostGcHoldError`] fail-closed if authority is missing/expired, closure refs are
+    /// Returns [`GcHoldError`] fail-closed if authority is missing/expired, closure refs are
     /// invalid/empty, or manifest persistence fails.
     // r[impl molten.world_commit.continuity_snapshot_retention]
     // r[impl molten.world_commit.mantle_cas_gc_root_coordination]
     pub fn register_hold(
         &mut self,
         authority: Option<VerifiedRetentionAuthorityWitness>,
-        input: &HostSnapshotHoldInput,
+        input: &SnapshotHoldInput,
         now_tick: u64,
-    ) -> Result<molten_retention_core::continuity_holds::GcRootRegistrationReceipt, HostGcHoldError> {
-        let witness = authority.ok_or(HostGcHoldError::MissingAuthorityWitness)?;
+    ) -> Result<molten_retention_core::continuity_holds::GcRootRegistrationReceipt, GcHoldError> {
+        let witness = authority.ok_or(GcHoldError::MissingAuthorityWitness)?;
         let req = molten_retention_core::continuity_holds::ContinuitySnapshotHoldRequest {
             hold_name: input.hold_name.clone(),
             commit_ref: input.commit_ref.clone(),
@@ -133,7 +133,7 @@ impl HostContinuityGcRootCoordinator {
         let receipt = self
             .ledger
             .register_hold(&req, now_tick)
-            .map_err(|err| HostGcHoldError::RegistrationRejected(err.to_string()))?;
+            .map_err(|err| GcHoldError::RegistrationRejected(err.to_string()))?;
         self.sync_manifest_to_disk()?;
         Ok(receipt)
     }
@@ -152,7 +152,7 @@ impl HostContinuityGcRootCoordinator {
     /// all active pins unchanged on denial.
     ///
     /// # Errors
-    /// Returns [`HostGcHoldError`] fail-closed on missing/expired authority, unknown hold, or
+    /// Returns [`GcHoldError`] fail-closed on missing/expired authority, unknown hold, or
     /// stale/drifted `hold_ref`.
     // r[impl molten.world_commit.mantle_cas_gc_root_coordination]
     pub fn release_hold(
@@ -162,7 +162,7 @@ impl HostContinuityGcRootCoordinator {
         hold_ref: molten_preserves_core::identity::ContentRef,
         requester_ref: molten_preserves_core::identity::ContentRef,
         now_tick: u64,
-    ) -> Result<molten_retention_core::continuity_holds::GcRootReleaseReceipt, HostGcHoldError> {
+    ) -> Result<molten_retention_core::continuity_holds::GcRootReleaseReceipt, GcHoldError> {
         let evidence_refs = authority.as_ref().map(|w| w.evidence_refs().to_vec()).unwrap_or_default();
         let req = molten_retention_core::continuity_holds::ContinuityHoldReleaseRequest {
             hold_name: hold_name.to_owned(),
@@ -173,7 +173,7 @@ impl HostContinuityGcRootCoordinator {
         };
         let receipt = self.ledger.release_hold(&req, now_tick).map_err(|denial_receipt| {
             let reason = denial_receipt.release_reason.clone();
-            HostGcHoldError::ReleaseDenied {
+            GcHoldError::ReleaseDenied {
                 reason,
                 receipt: denial_receipt,
             }
@@ -186,18 +186,17 @@ impl HostContinuityGcRootCoordinator {
     /// GC-root manifest.
     ///
     /// # Errors
-    /// Returns [`HostGcHoldError`] on logical tick regression or manifest write failure.
+    /// Returns [`GcHoldError`] on logical tick regression or manifest write failure.
     pub fn expire_holds(
         &mut self,
         now_tick: u64,
-    ) -> Result<Vec<molten_retention_core::continuity_holds::GcRootReleaseReceipt>, HostGcHoldError> {
-        let receipts =
-            self.ledger.expire_holds(now_tick).map_err(|err| HostGcHoldError::ExpiryFailed(err.to_string()))?;
+    ) -> Result<Vec<molten_retention_core::continuity_holds::GcRootReleaseReceipt>, GcHoldError> {
+        let receipts = self.ledger.expire_holds(now_tick).map_err(|err| GcHoldError::ExpiryFailed(err.to_string()))?;
         self.sync_manifest_to_disk()?;
         Ok(receipts)
     }
 
-    fn sync_manifest_to_disk(&self) -> Result<(), HostGcHoldError> {
+    fn sync_manifest_to_disk(&self) -> Result<(), GcHoldError> {
         let Some(dir) = &self.state_dir else {
             return Ok(());
         };
@@ -208,14 +207,14 @@ impl HostContinuityGcRootCoordinator {
         opts.write(true).create(true).truncate(true).follow(cap_fs_ext::FollowSymlinks::No);
         let mut file = dir
             .open_with(&tmp_name, &opts)
-            .map_err(|err| HostGcHoldError::PersistenceFailed(format!("open temp manifest: {err}")))?;
+            .map_err(|err| GcHoldError::PersistenceFailed(format!("open temp manifest: {err}")))?;
         file.write_all(&bytes)
-            .map_err(|err| HostGcHoldError::PersistenceFailed(format!("write temp manifest: {err}")))?;
+            .map_err(|err| GcHoldError::PersistenceFailed(format!("write temp manifest: {err}")))?;
         file.sync_all()
-            .map_err(|err| HostGcHoldError::PersistenceFailed(format!("sync temp manifest: {err}")))?;
+            .map_err(|err| GcHoldError::PersistenceFailed(format!("sync temp manifest: {err}")))?;
         drop(file);
         dir.rename(&tmp_name, dir, CONTINUITY_GC_ROOT_MANIFEST_FILENAME)
-            .map_err(|err| HostGcHoldError::PersistenceFailed(format!("atomic rename manifest: {err}")))?;
+            .map_err(|err| GcHoldError::PersistenceFailed(format!("atomic rename manifest: {err}")))?;
         Ok(())
     }
 }

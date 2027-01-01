@@ -3,7 +3,7 @@ pub(super) const TRAILING_SENTINEL_BYTE: u8 = 0;
 const TAMPER_MASK: u8 = 1;
 
 #[test]
-fn preserves_text_roundtrip_keeps_hash() {
+fn text_roundtrip_keeps_hash() {
     let value = super::parse_text("<example \"a\" [1 2 3]>").expect("parse initial text");
     let hash = super::canonical_hash(&value).expect("hash initial value");
     let rendered = super::to_text(&value).expect("render preserves text");
@@ -12,7 +12,7 @@ fn preserves_text_roundtrip_keeps_hash() {
 }
 
 #[test]
-fn strict_canonical_decode_accepts_molten_canonical_bytes() {
+fn strict_canonical_decode_accepts_canonical_bytes() {
     // r[verify molten.preserves_canonical_bytes.strict_decode]
     let value = super::parse_text("<strict-decode-fixture [#t 42]>").expect("parse fixture");
     let bytes = super::canonical_bytes(&value).expect("canonical bytes");

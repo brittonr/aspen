@@ -1,10 +1,10 @@
 impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
     pub(super) fn validate_survival(
         &mut self,
-        operation: &molten_core::addressable_actor::ActorOperation,
+        operation: &molten_core::addressable_actor::EntityOperation,
         logical_tick: u64,
     ) -> crate::failures::Result<()> {
-        let molten_core::addressable_actor::ActorOperation::RecoverySucceeded {
+        let molten_core::addressable_actor::EntityOperation::RecoverySucceeded {
             checkpoint_ref,
             restored_classes,
             durable_state_ref,
@@ -19,7 +19,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
         }) {
             return Err(super::invalid("native actor cannot restore a runtime-only or unsupported survival class"));
         }
-        let key = molten_core::addressable_actor::identify_actor_key(&self.configuration.actor_key);
+        let key = molten_core::addressable_actor::identify_entity_key(&self.configuration.actor_key);
         super::prepare(
             self.signing,
             self.owner,
@@ -72,7 +72,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
         &mut self,
         key: &str,
         checkpoint_ref: &str,
-        materialized: &crate::system_extension::NativeCallbackValue,
+        materialized: &crate::system_extension::GuestCallbackValue,
         logical_tick: u64,
     ) -> crate::failures::Result<()> {
         super::prepare(

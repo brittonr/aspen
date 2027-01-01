@@ -12,15 +12,15 @@ pub(super) fn dag_ref(value: &preserves::IOValue) -> crate::failures::Result<Str
     let plan = plan.collect_simple_record("some", Some(1)).ok_or_else(|| invalid("DAG receipt lacks plan"))?;
     let plan = plan[0].as_string().ok_or_else(|| invalid("invalid DAG plan reference"))?;
     let strategy = match text(&fields[4], "strategy")?.as_str() {
-        "full" => molten_core::dag_sync::DagSyncStrategy::Full,
-        "stem-first" => molten_core::dag_sync::DagSyncStrategy::StemFirst,
-        "leaf-only" => molten_core::dag_sync::DagSyncStrategy::LeafOnly,
-        "resumable" => molten_core::dag_sync::DagSyncStrategy::Resumable,
-        "peer-partitioned" => molten_core::dag_sync::DagSyncStrategy::PeerPartitioned,
+        "full" => molten_core::dag_sync::GraphPullStrategy::Full,
+        "stem-first" => molten_core::dag_sync::GraphPullStrategy::StemFirst,
+        "leaf-only" => molten_core::dag_sync::GraphPullStrategy::LeafOnly,
+        "resumable" => molten_core::dag_sync::GraphPullStrategy::Resumable,
+        "peer-partitioned" => molten_core::dag_sync::GraphPullStrategy::PeerPartitioned,
         _ => return Err(invalid("unknown DAG strategy")),
     };
-    let receipt = molten_core::dag_sync::DagSyncReceipt {
-        decision: molten_core::dag_sync::DagSyncDecision::Complete,
+    let receipt = molten_core::dag_sync::GraphPullReceipt {
+        decision: molten_core::dag_sync::GraphPullDecision::Complete,
         plan_ref: Some(molten_core::dag_sync::DagPlanRef::new(plan.as_ref()).map_err(|_| invalid("invalid DAG plan"))?),
         epoch_ref: molten_core::dag_sync::DagEpochRef::new(text(&fields[2], "epoch-ref")?)
             .map_err(|_| invalid("invalid DAG epoch"))?,

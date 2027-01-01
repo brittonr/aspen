@@ -144,7 +144,10 @@ fn durable_schedule_to_iovalue(schedule: &crate::durable_schedule::DurableSchedu
         field("cadence", cadence),
         field("catch-up", molten_preserves_shell::string(schedule.catch_up.as_str())),
         field("lease-ttl-ticks", molten_preserves_shell::u64_value(schedule.lease_ttl_ticks)),
-        field("enabled", molten_preserves_shell::bool_value(schedule.enabled)),
+        field(
+            "enabled",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(schedule.enabled)),
+        ),
         field("next-due-tick", molten_preserves_shell::u64_value(schedule.next_due_tick)),
         field("last-completed-slot", optional_u64(schedule.last_completed_slot)),
         field("last-receipt-ref", optional_string(schedule.last_receipt_ref.as_deref())),

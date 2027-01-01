@@ -17,54 +17,54 @@ const TRANSFER_LIMIT: usize = 64;
 const QUEUE_LIMIT: usize = 128;
 const TIMER_LIMIT: usize = 16;
 
-pub(super) fn fixture_projection() -> WorldDagProjection {
-    project_world_dag(&fixture_projection_input()).expect("world DAG projection")
+pub(super) fn fixture_projection() -> ReplicaDagProjection {
+    project_replica_dag(&fixture_projection_input()).expect("world DAG projection")
 }
 
-pub(super) fn fixture_projection_input() -> WorldDagProjectionInput {
+pub(super) fn fixture_projection_input() -> ReplicaDagProjectionInput {
     let roots = logical_roots();
     let base_ref = commit_ref(BASE_BYTES);
     let child_ref = commit_ref(CHILD_BYTES);
-    WorldDagProjectionInput {
+    ReplicaDagProjectionInput {
         requested: child_ref.clone(),
         commits: vec![
-            WorldCommitObject {
+            ReplicaCommitObject {
                 commit_ref: base_ref.clone(),
-                core: logical_core(Vec::new(), &roots),
+                core: logical_base(Vec::new(), &roots),
                 canonical_bytes: BASE_BYTES.to_vec(),
             },
-            WorldCommitObject {
+            ReplicaCommitObject {
                 commit_ref: child_ref,
-                core: logical_core(vec![base_ref], &roots),
+                core: logical_base(vec![base_ref], &roots),
                 canonical_bytes: CHILD_BYTES.to_vec(),
             },
         ],
         roots: roots
             .iter()
-            .map(|root| WorldRootObject {
+            .map(|root| ReplicaRootObject {
                 root: root.clone(),
                 schema_ref: crate::dag_sync::DagSchemaRef::new(reference(&format!("schema:{}", root.kind().as_str())))
                     .expect("root schema ref"),
                 encoded_bytes: ENCODED_ROOT_BYTES,
             })
             .collect(),
-        bounds: world_bounds(),
+        bounds: replica_bounds(),
     }
 }
 
 pub(super) fn sync_context(
-    inventory: Vec<WorldObjectRef>,
-    strategy: crate::dag_sync::DagSyncStrategy,
-) -> WorldSyncContext {
-    WorldSyncContext {
+    inventory: Vec<ReplicaObjectRef>,
+    strategy: crate::dag_sync::GraphPullStrategy,
+) -> ReplicaSyncContext {
+    ReplicaSyncContext {
         inventory,
         progress: None,
-        peers: vec![crate::dag_sync::DagPeerId::new(reference("dag-peer")).expect("peer ref")],
+        peers: vec![crate::dag_sync::GraphPeerId::new(reference("dag-peer")).expect("peer ref")],
         epoch_ref: crate::dag_sync::DagEpochRef::new(reference("dag-epoch")).expect("epoch ref"),
         generation: CURRENT_GENERATION,
         policy_ref: crate::dag_sync::DagPolicyRef::new(reference("dag-policy")).expect("policy ref"),
         strategy,
-        bounds: crate::dag_sync::DagBounds {
+        bounds: crate::dag_sync::GraphBounds {
             max_nodes: MAX_WORLD_DISTRIBUTION_OBJECTS,
             max_edges: crate::dag_sync::MAX_DAG_EDGES,
             max_roots: crate::dag_sync::MAX_DAG_ROOTS,
@@ -76,8 +76,8 @@ pub(super) fn sync_context(
     }
 }
 
-pub(super) fn replication_profile() -> WorldReplicationProfile {
-    WorldReplicationProfile {
+pub(super) fn replication_profile() -> ReplicaReplicationProfile {
+    ReplicaReplicationProfile {
         service_id: "world-distribution-test".to_string(),
         generation: CURRENT_GENERATION,
         membership_epoch: CURRENT_GENERATION,
@@ -99,39 +99,39 @@ pub(super) fn replication_profile() -> WorldReplicationProfile {
     }
 }
 
-pub(super) fn claim_request(is_authority_admitted: bool) -> WorldClaimAdmissionRequest {
+pub(super) fn claim_request(is_authority_admitted: bool) -> ReplicaClaimAdmissionRequest {
     let root = commit_ref(BASE_BYTES);
     let left = commit_ref(CHILD_BYTES);
     let right = commit_ref(ALTERNATE_BYTES);
     let policy_ref = crate::world_head::WorldHeadPolicyRef::new(reference("claim-policy")).expect("claim policy");
-    let branch = crate::world_head::WorldBranchId::new("main").expect("branch");
-    let current = crate::world_head::WorldHeadState {
+    let branch = crate::world_head::TipBranchId::new("main").expect("branch");
+    let current = crate::world_head::TipState {
         branch_id: branch.clone(),
-        branch_class: crate::world_head::WorldBranchClass::Local,
+        branch_class: crate::world_head::TipBranchClass::Local,
         head: root.clone(),
         generation: CURRENT_GENERATION,
         policy_ref: policy_ref.clone(),
     };
-    let policy = crate::world_head::WorldHeadPolicy {
+    let policy = crate::world_head::TipPolicy {
         policy_ref: policy_ref.clone(),
-        allowed_branch_classes: std::collections::BTreeSet::from([crate::world_head::WorldBranchClass::Local]),
-        allowed_purposes: std::collections::BTreeSet::from([crate::world_head::WorldHeadPurpose::Advance]),
-        allowed_signer_roles: std::collections::BTreeSet::from([crate::world_head::WorldHeadSignerRole::Maintainer]),
+        allowed_branch_classes: std::collections::BTreeSet::from([crate::world_head::TipBranchClass::Local]),
+        allowed_purposes: std::collections::BTreeSet::from([crate::world_head::TipPurpose::Advance]),
+        allowed_signer_roles: std::collections::BTreeSet::from([crate::world_head::TipSignerRole::Maintainer]),
         signature_threshold: MINIMUM_REPLICAS,
         max_conflicts: crate::world_head::MAX_WORLD_HEAD_CONFLICTS,
         allow_recovery: false,
         require_independent_recovery_currentness: false,
     };
     let history = vec![
-        crate::world_head::WorldCommitHistoryNode {
+        crate::world_head::TipCommitHistoryNode {
             commit: root.clone(),
             parents: Vec::new(),
         },
-        crate::world_head::WorldCommitHistoryNode {
+        crate::world_head::TipCommitHistoryNode {
             commit: left.clone(),
             parents: vec![root.clone()],
         },
-        crate::world_head::WorldCommitHistoryNode {
+        crate::world_head::TipCommitHistoryNode {
             commit: right.clone(),
             parents: vec![root.clone()],
         },
@@ -140,20 +140,20 @@ pub(super) fn claim_request(is_authority_admitted: bool) -> WorldClaimAdmissionR
         .into_iter()
         .map(|(label, successor)| remote_claim(label, successor, &root, &branch, &policy_ref, is_authority_admitted))
         .collect();
-    WorldClaimAdmissionRequest {
+    ReplicaClaimAdmissionRequest {
         claims,
         current: Some(current),
         history,
         policy,
-        bounds: crate::world_head::WorldHeadBounds::standard(),
+        bounds: crate::world_head::TipBounds::standard(),
         max_claims: MAX_WORLD_DISTRIBUTION_CLAIMS,
     }
 }
 
-pub(super) fn complete_retention_classes() -> Vec<WorldRetentionClassObservation> {
-    WorldRetentionClass::all()
+pub(super) fn complete_retention_classes() -> Vec<ReplicaKeepClassObservation> {
+    ReplicaKeepClass::all()
         .into_iter()
-        .map(|class| WorldRetentionClassObservation {
+        .map(|class| ReplicaKeepClassObservation {
             class,
             owner_ref: reference(&format!("owner:{}", class.as_str())),
             roots: Vec::new(),
@@ -164,19 +164,19 @@ pub(super) fn complete_retention_classes() -> Vec<WorldRetentionClassObservation
 }
 
 pub(super) fn commit_ref(bytes: &[u8]) -> crate::world_commit::WorldCommitRef {
-    crate::world_commit::identify_world_commit(bytes).expect("commit fixture identity")
+    crate::world_commit::identify_revision(bytes).expect("commit fixture identity")
 }
 
 pub(super) fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-fn logical_core(
+fn logical_base(
     parents: Vec<crate::world_commit::WorldCommitRef>,
-    roots: &[crate::world_commit::WorldRootRef],
-) -> crate::world_commit::WorldCommitCore {
-    crate::world_commit::WorldCommitCore {
-        version: crate::world_commit::WorldCommitVersion::V1,
+    roots: &[crate::world_commit::RevisionRootRef],
+) -> crate::world_commit::RevisionBase {
+    crate::world_commit::RevisionBase {
+        version: crate::world_commit::RevisionVersion::V1,
         profile: crate::world_commit::SnapshotProfile {
             kind: crate::world_commit::SnapshotProfileKind::Logical,
             profile_ref: crate::world_commit::SnapshotProfileRef::new(reference("logical-profile"))
@@ -191,19 +191,19 @@ fn logical_core(
     }
 }
 
-fn logical_roots() -> Vec<crate::world_commit::WorldRootRef> {
+fn logical_roots() -> Vec<crate::world_commit::RevisionRootRef> {
     crate::world_commit::SnapshotProfileKind::Logical
         .required_roots()
         .iter()
         .map(|kind| {
-            crate::world_commit::WorldRootRef::parse(*kind, reference(&format!("root:{}", kind.as_str())))
+            crate::world_commit::RevisionRootRef::parse(*kind, reference(&format!("root:{}", kind.as_str())))
                 .expect("root ref")
         })
         .collect()
 }
 
-fn world_bounds() -> crate::world_commit::WorldCommitBounds {
-    crate::world_commit::WorldCommitBounds {
+fn replica_bounds() -> crate::world_commit::RevisionBounds {
+    crate::world_commit::RevisionBounds {
         max_parents: crate::world_commit::MAX_WORLD_COMMIT_PARENTS,
         max_roots: crate::world_commit::MAX_WORLD_COMMIT_ROOTS,
         max_revision_fences: crate::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
@@ -215,25 +215,25 @@ fn remote_claim(
     label: &str,
     successor: crate::world_commit::WorldCommitRef,
     root: &crate::world_commit::WorldCommitRef,
-    branch: &crate::world_head::WorldBranchId,
+    branch: &crate::world_head::TipBranchId,
     policy_ref: &crate::world_head::WorldHeadPolicyRef,
     is_authority_admitted: bool,
-) -> RemoteWorldHeadClaim {
-    RemoteWorldHeadClaim {
+) -> RemoteReplicaHeadClaim {
+    RemoteReplicaHeadClaim {
         peer_ref: reference(&format!("peer:{label}")),
         claim_ref: crate::world_head::WorldHeadClaimRef::new(reference(label)).expect("claim ref"),
-        claim: crate::world_head::WorldHeadClaim {
+        claim: crate::world_head::TipClaim {
             branch_id: branch.clone(),
-            branch_class: crate::world_head::WorldBranchClass::Local,
+            branch_class: crate::world_head::TipBranchClass::Local,
             expected_head: Some(root.clone()),
             successor_head: successor,
             expected_generation: CURRENT_GENERATION,
             successor_generation: NEXT_GENERATION,
-            purpose: crate::world_head::WorldHeadPurpose::Advance,
+            purpose: crate::world_head::TipPurpose::Advance,
             policy_ref: policy_ref.clone(),
             source_heads: Vec::new(),
         },
-        authentication: crate::world_head::WorldHeadAuthenticationObservation {
+        authentication: crate::world_head::TipAuthenticationObservation {
             statement_ref: crate::world_head::WorldHeadStatementRef::new(reference(&format!("statement:{label}")))
                 .expect("statement ref"),
             decision_ref: crate::world_head::WorldHeadAuthenticationDecisionRef::new(reference(&format!(
@@ -243,23 +243,23 @@ fn remote_claim(
             passed: true,
             purpose_matches: true,
             policy_matches: true,
-            signers: vec![crate::world_head::WorldHeadSignerObservation {
+            signers: vec![crate::world_head::TipSignerObservation {
                 key_identity_ref: reference(&format!("key:{label}")),
-                role: Some(crate::world_head::WorldHeadSignerRole::Maintainer),
+                role: Some(crate::world_head::TipSignerRole::Maintainer),
                 authenticated: true,
                 current: true,
                 revoked: false,
                 authority_admitted: true,
             }],
         },
-        authority: crate::world_head::WorldHeadAuthorityObservation {
+        authority: crate::world_head::TipAuthorityObservation {
             authority_ref: crate::world_head::WorldHeadAuthorityRef::new(reference(&format!("authority:{label}")))
                 .expect("authority ref"),
             policy_ref: policy_ref.clone(),
             admitted: is_authority_admitted,
             observed_generation: CURRENT_GENERATION,
         },
-        currentness: crate::world_head::WorldHeadCurrentnessObservation {
+        currentness: crate::world_head::TipCurrentnessObservation {
             durable_generation_observed: true,
             independent_ref: None,
         },

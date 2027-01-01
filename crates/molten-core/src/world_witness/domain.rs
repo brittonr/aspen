@@ -43,7 +43,7 @@ pub struct WitnessPolicy {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WitnessSubject {
-    pub branch_id: crate::world_head::WorldBranchId,
+    pub branch_id: crate::world_head::TipBranchId,
     pub claim_ref: crate::world_head::WorldHeadClaimRef,
     pub generation: u64,
 }

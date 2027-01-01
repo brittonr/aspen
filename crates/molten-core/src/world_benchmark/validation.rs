@@ -22,11 +22,11 @@ pub(super) fn valid_revision(value: &str) -> bool {
     value.len() == REVISION_LENGTH && value.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
 }
 
-pub(super) fn metric_name(kind: super::WorldBenchmarkMetricKind) -> &'static str {
+pub(super) fn metric_name(kind: super::PerfMetricKind) -> &'static str {
     kind.as_str()
 }
 
-pub(super) fn sorted_issues(mut issues: Vec<super::WorldBenchmarkIssue>) -> Vec<super::WorldBenchmarkIssue> {
+pub(super) fn sorted_issues(mut issues: Vec<super::PerfIssue>) -> Vec<super::PerfIssue> {
     issues.sort();
     issues.dedup();
     issues

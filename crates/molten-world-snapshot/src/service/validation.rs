@@ -4,13 +4,13 @@ use super::*;
 
 pub(super) fn verify_chaos_descriptor(
     chaos_observation: &super::super::ChaosControlDescriptorObservation,
-    descriptor: &SnapshotDescriptor,
-    destination: &SnapshotCohort,
+    descriptor: &CheckpointDescriptor,
+    destination: &CheckpointCohort,
 ) -> molten_node_host::error::Result<()> {
     let machine_descriptor = descriptor
         .components
         .iter()
-        .find(|component| component.kind == SnapshotComponentKind::MachineDescriptor)
+        .find(|component| component.kind == CheckpointComponentKind::MachineDescriptor)
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("opaque machine descriptor is missing"))?;
     let is_target_match = chaos_observation.descriptor_ref == machine_descriptor.identity
         && chaos_observation.cohort_ref == destination.cohort_ref.as_str();
@@ -28,7 +28,7 @@ pub(super) fn validate_opaque_restore(
 ) -> molten_node_host::error::Result<()> {
     if restored.is_empty()
         || restored.len() > MAX_SNAPSHOT_COMPONENTS
-        || restored.iter().any(|observation| observation.step != SnapshotRestoreStep::RestoreOpaqueMachine)
+        || restored.iter().any(|observation| observation.step != CheckpointRestoreStep::RestoreOpaqueMachine)
     {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "ChaosControl restore observations are empty, overbound, or use the wrong step",
@@ -41,10 +41,10 @@ pub(super) fn validate_opaque_restore(
 }
 
 pub(super) fn materialize_complete_inventory<M: SnapshotMaterializationPort>(
-    descriptor: &SnapshotDescriptor,
+    descriptor: &CheckpointDescriptor,
     port: &mut M,
 ) -> molten_node_host::error::Result<
-    std::collections::BTreeMap<SnapshotComponentKind, super::super::SnapshotMaterializationObservation>,
+    std::collections::BTreeMap<CheckpointComponentKind, super::super::SnapshotMaterializationObservation>,
 > {
     let mut components = descriptor.components.iter().collect::<Vec<_>>();
     components.sort_by_key(|component| component.kind);
@@ -70,8 +70,11 @@ pub(super) fn materialize_complete_inventory<M: SnapshotMaterializationPort>(
 }
 
 pub(super) fn materialization_for(
-    observations: &std::collections::BTreeMap<SnapshotComponentKind, super::super::SnapshotMaterializationObservation>,
-    kind: SnapshotComponentKind,
+    observations: &std::collections::BTreeMap<
+        CheckpointComponentKind,
+        super::super::SnapshotMaterializationObservation,
+    >,
+    kind: CheckpointComponentKind,
 ) -> molten_node_host::error::Result<&super::super::SnapshotMaterializationObservation> {
     observations.get(&kind).ok_or_else(|| {
         molten_node_host::error::Failure::invalid_harness("snapshot materialization observation is missing")
@@ -80,8 +83,8 @@ pub(super) fn materialization_for(
 
 pub(super) fn validate_admission(
     observation: &super::super::SnapshotAdmissionObservation,
-    descriptor: &SnapshotDescriptor,
-    destination: &SnapshotCohort,
+    descriptor: &CheckpointDescriptor,
+    destination: &CheckpointCohort,
     descriptor_ref: &str,
     minimum_generation: Option<u64>,
 ) -> molten_node_host::error::Result<()> {
@@ -102,21 +105,21 @@ pub(super) fn validate_ref(reference: &str, field: &str) -> molten_node_host::er
     molten_preserves_shell::require_content_ref_field(reference, field)
 }
 
-pub(super) const fn component_for_step(step: SnapshotRestoreStep) -> Option<SnapshotComponentKind> {
+pub(super) const fn component_for_step(step: CheckpointRestoreStep) -> Option<CheckpointComponentKind> {
     match step {
-        SnapshotRestoreStep::RestoreDurableState => Some(SnapshotComponentKind::DurableState),
-        SnapshotRestoreStep::RestoreHistory => Some(SnapshotComponentKind::History),
-        SnapshotRestoreStep::RestoreTasks => Some(SnapshotComponentKind::Tasks),
-        SnapshotRestoreStep::RestoreScheduler => Some(SnapshotComponentKind::Scheduler),
-        SnapshotRestoreStep::RestoreTime => Some(SnapshotComponentKind::Time),
-        SnapshotRestoreStep::RestoreEntropy => Some(SnapshotComponentKind::Entropy),
-        SnapshotRestoreStep::RestoreEffects => Some(SnapshotComponentKind::Effects),
-        SnapshotRestoreStep::VerifyClosure
-        | SnapshotRestoreStep::VerifyCohort
-        | SnapshotRestoreStep::MaterializeArtifacts
-        | SnapshotRestoreStep::RestoreOpaqueMachine
-        | SnapshotRestoreStep::RecreateHostHandles
-        | SnapshotRestoreStep::RecheckCurrentAdmission
-        | SnapshotRestoreStep::ActivateRuntime => None,
+        CheckpointRestoreStep::RestoreDurableState => Some(CheckpointComponentKind::DurableState),
+        CheckpointRestoreStep::RestoreHistory => Some(CheckpointComponentKind::History),
+        CheckpointRestoreStep::RestoreTasks => Some(CheckpointComponentKind::Tasks),
+        CheckpointRestoreStep::RestoreScheduler => Some(CheckpointComponentKind::Scheduler),
+        CheckpointRestoreStep::RestoreTime => Some(CheckpointComponentKind::Time),
+        CheckpointRestoreStep::RestoreEntropy => Some(CheckpointComponentKind::Entropy),
+        CheckpointRestoreStep::RestoreEffects => Some(CheckpointComponentKind::Effects),
+        CheckpointRestoreStep::VerifyClosure
+        | CheckpointRestoreStep::VerifyCohort
+        | CheckpointRestoreStep::MaterializeArtifacts
+        | CheckpointRestoreStep::RestoreOpaqueMachine
+        | CheckpointRestoreStep::RecreateHostHandles
+        | CheckpointRestoreStep::RecheckCurrentAdmission
+        | CheckpointRestoreStep::ActivateRuntime => None,
     }
 }

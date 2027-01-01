@@ -10,7 +10,7 @@ where
         delivery_member: &str,
         actor_member: &str,
         bridge: &mut crate::addressable_actor::delivery::Bridge<C>,
-        request: &molten_core::coordination_delivery::DeliveryRequest,
+        request: &molten_core::coordination_delivery::DispatchCall,
         commit: &crate::addressable_actor::delivery::Commit,
     ) -> crate::failures::Result<crate::addressable_actor::delivery::Acknowledgement> {
         bridge.acknowledge(

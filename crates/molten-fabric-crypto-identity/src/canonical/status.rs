@@ -26,9 +26,22 @@ pub fn status(input: &AdapterDiagnosticInput) -> molten_node_host::error::Result
     }
     fields.extend([
         field("receipt-refs", strings_value(status.receipt_refs.iter().map(String::as_str))),
-        field("backend-locator-redacted", molten_preserves_shell::bool_value(status.has_redacted_backend_locator)),
-        field("raw-error-redacted", molten_preserves_shell::bool_value(status.has_redacted_error)),
-        field("bearer-token-redacted", molten_preserves_shell::bool_value(status.has_redacted_bearer_token)),
+        field(
+            "backend-locator-redacted",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
+                status.has_redacted_backend_locator,
+            )),
+        ),
+        field(
+            "raw-error-redacted",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(status.has_redacted_error)),
+        ),
+        field(
+            "bearer-token-redacted",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
+                status.has_redacted_bearer_token,
+            )),
+        ),
         checks(&[
             "private-key-excluded",
             "backend-locator-excluded",

@@ -2,8 +2,8 @@ pub fn crypto_config_ref(kind: &str) -> super::Result<String> {
     Ok(super::payload::crypto_config(kind)?.0)
 }
 
-pub fn branch() -> super::Result<molten_core::world_head::WorldBranchId> {
-    molten_core::world_head::WorldBranchId::new("main").map_err(|error| format!("fixed pilot branch: {error:?}").into())
+pub fn branch() -> super::Result<molten_core::world_head::TipBranchId> {
+    molten_core::world_head::TipBranchId::new("main").map_err(|error| format!("fixed pilot branch: {error:?}").into())
 }
 
 pub fn policy_ref() -> super::Result<molten_core::world_head::WorldHeadPolicyRef> {
@@ -14,25 +14,25 @@ pub fn commit(generation: u64) -> super::Result<molten_core::world_commit::World
     Ok(super::payload::commit(generation)?.0)
 }
 
-pub fn claim(generation: u64) -> super::Result<molten_core::world_head::WorldHeadClaim> {
+pub fn claim(generation: u64) -> super::Result<molten_core::world_head::TipClaim> {
     successor(generation, commit(generation)?)
 }
 
 /// A competing successor reserved externally by a writer whose local CAS never ran.
-pub fn abandoned_claim(generation: u64) -> super::Result<molten_core::world_head::WorldHeadClaim> {
+pub fn abandoned_claim(generation: u64) -> super::Result<molten_core::world_head::TipClaim> {
     successor(generation, super::payload::abandoned(generation)?.0)
 }
 
 fn successor(
     generation: u64,
     successor_head: molten_core::world_commit::WorldCommitRef,
-) -> super::Result<molten_core::world_head::WorldHeadClaim> {
+) -> super::Result<molten_core::world_head::TipClaim> {
     if !(1..=super::payload::GENERATIONS).contains(&generation) {
         return Err("pilot supports exactly generations 1 through 3".into());
     }
-    Ok(molten_core::world_head::WorldHeadClaim {
+    Ok(molten_core::world_head::TipClaim {
         branch_id: branch()?,
-        branch_class: molten_core::world_head::WorldBranchClass::Local,
+        branch_class: molten_core::world_head::TipBranchClass::Local,
         expected_head: if generation > 1 {
             Some(commit(generation.saturating_sub(1))?)
         } else {
@@ -42,20 +42,20 @@ fn successor(
         expected_generation: generation.saturating_sub(1),
         successor_generation: generation,
         purpose: if generation == 1 {
-            molten_core::world_head::WorldHeadPurpose::Create
+            molten_core::world_head::TipPurpose::Create
         } else {
-            molten_core::world_head::WorldHeadPurpose::Advance
+            molten_core::world_head::TipPurpose::Advance
         },
         policy_ref: policy_ref()?,
         source_heads: Vec::new(),
     })
 }
 
-pub fn policy() -> super::Result<molten_core::world_head::WorldHeadPolicy> {
+pub fn policy() -> super::Result<molten_core::world_head::TipPolicy> {
     Ok(super::payload::policy()?.0)
 }
 
-pub fn history() -> super::Result<Vec<molten_core::world_head::WorldCommitHistoryNode>> {
+pub fn history() -> super::Result<Vec<molten_core::world_head::TipCommitHistoryNode>> {
     (1..=super::payload::GENERATIONS)
         .map(|generation| {
             let parents = if generation > 1 {
@@ -63,7 +63,7 @@ pub fn history() -> super::Result<Vec<molten_core::world_head::WorldCommitHistor
             } else {
                 Vec::new()
             };
-            Ok(molten_core::world_head::WorldCommitHistoryNode {
+            Ok(molten_core::world_head::TipCommitHistoryNode {
                 commit: commit(generation)?,
                 parents,
             })

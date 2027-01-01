@@ -10,9 +10,9 @@ pub struct WorldPromotionPorts<'a, C, T, R> {
 
 #[derive(Debug, Clone)]
 pub struct WorldPromotionOutcome {
-    pub plan: WorldPromotionPlan,
-    pub committed_reservations: Vec<WorldReleaseReservation>,
-    pub persistence: WorldPromotionPersistence,
+    pub plan: RolloutBlueprint,
+    pub committed_reservations: Vec<RolloutReleaseReservation>,
+    pub persistence: RolloutPersistence,
     pub canonical_plan: CanonicalWorldPromotionRecord,
     pub canonical_reservations: Vec<CanonicalWorldPromotionRecord>,
     pub canonical_receipt: CanonicalWorldPromotionRecord,
@@ -22,7 +22,7 @@ pub struct WorldPromotionOutcome {
 // r[impl molten.world_promotion.transaction]
 // r[impl molten.world_promotion.reconciliation]
 pub fn promote_world<C, T, R>(
-    request: &WorldPromotionRequest,
+    request: &RolloutRequest,
     ports: WorldPromotionPorts<'_, C, T, R>,
 ) -> molten_node_host::error::Result<WorldPromotionOutcome>
 where
@@ -30,7 +30,7 @@ where
     T: WorldPromotionTransactionPort,
     R: WorldPromotionReceiptPort,
 {
-    let plan = plan_world_promotion(request).map_err(|issues| {
+    let plan = plan_rollout(request).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("world promotion planning denied: {issues:?}"))
     })?;
     let canonical_plan = canonical_promotion_plan(&plan)?;
@@ -39,7 +39,7 @@ where
         .iter()
         .cloned()
         .map(|mut reservation| {
-            reservation.state = WorldReleaseState::Committed;
+            reservation.state = RolloutReleaseState::Committed;
             reservation
         })
         .collect::<Vec<_>>();
@@ -49,19 +49,19 @@ where
         .collect::<molten_node_host::error::Result<Vec<_>>>()?;
     let stored_identity = ports.transaction.read_promotion_identity(&plan.operation_ref)?;
     let decision = match &stored_identity {
-        None => WorldPromotionRetryDecision::New,
-        Some(StoredPromotionIdentity::Current(existing)) => evaluate_promotion_retry(&plan.identity, Some(existing)),
-        Some(StoredPromotionIdentity::Legacy { .. }) => WorldPromotionRetryDecision::Replay,
+        None => RolloutRetryDecision::New,
+        Some(StoredPromotionIdentity::Current(existing)) => evaluate_rollout_retry(&plan.identity, Some(existing)),
+        Some(StoredPromotionIdentity::Legacy { .. }) => RolloutRetryDecision::Replay,
     };
-    if decision == WorldPromotionRetryDecision::IncompatibleRequest {
+    if decision == RolloutRetryDecision::IncompatibleRequest {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "promotion identity conflict for operation {}",
             plan.operation_ref
         )));
     }
-    let (persistence, replayed) = if decision == WorldPromotionRetryDecision::Replay {
+    let (persistence, replayed) = if decision == RolloutRetryDecision::Replay {
         let observation = replay_observation(&plan, &stored_identity, ports.transaction)?;
-        let persistence = classify_promotion_commit(&plan, &observation).map_err(|issues| {
+        let persistence = classify_rollout_commit(&plan, &observation).map_err(|issues| {
             molten_node_host::error::Failure::invalid_harness(format!(
                 "promotion replay classification failed: {issues:?}"
             ))
@@ -86,44 +86,44 @@ where
 }
 
 fn replay_observation<T: WorldPromotionTransactionPort>(
-    plan: &WorldPromotionPlan,
+    plan: &RolloutBlueprint,
     stored_identity: &Option<StoredPromotionIdentity>,
     transaction: &T,
-) -> molten_node_host::error::Result<WorldPromotionCommitObservation> {
+) -> molten_node_host::error::Result<RolloutCommitObservation> {
     if matches!(stored_identity, Some(StoredPromotionIdentity::Legacy { .. })) {
-        return Ok(WorldPromotionCommitObservation::OutcomeUnknown);
+        return Ok(RolloutCommitObservation::OutcomeUnknown);
     }
     Ok(match transaction.read_back_promotion(plan)? {
-        WorldPromotionReadBackObservation::Reservation => WorldPromotionCommitObservation::Applied,
-        WorldPromotionReadBackObservation::Prior { head, generation } => WorldPromotionCommitObservation::NotApplied {
+        RolloutReadBackObservation::Reservation => RolloutCommitObservation::Applied,
+        RolloutReadBackObservation::Prior { head, generation } => RolloutCommitObservation::NotApplied {
             current_head: head,
             current_generation: generation,
         },
-        WorldPromotionReadBackObservation::Missing | WorldPromotionReadBackObservation::Corrupt => {
-            WorldPromotionCommitObservation::OutcomeUnknown
+        RolloutReadBackObservation::Missing | RolloutReadBackObservation::Corrupt => {
+            RolloutCommitObservation::OutcomeUnknown
         }
     })
 }
 
 fn commit_persistence<C, T>(
-    plan: &WorldPromotionPlan,
+    plan: &RolloutBlueprint,
     canonical_plan: &CanonicalWorldPromotionRecord,
     canonical_reservations: &[CanonicalWorldPromotionRecord],
     current: &mut C,
     transaction: &mut T,
-) -> molten_node_host::error::Result<WorldPromotionPersistence>
+) -> molten_node_host::error::Result<RolloutPersistence>
 where
     C: WorldPromotionCurrentPort,
     T: WorldPromotionTransactionPort,
 {
     let facts = current.observe_transaction(plan)?;
     let observation = transaction.commit_promotion(plan, canonical_plan, canonical_reservations, &facts)?;
-    let mut persistence = classify_promotion_commit(plan, &observation).map_err(|issues| {
+    let mut persistence = classify_rollout_commit(plan, &observation).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("promotion commit classification failed: {issues:?}"))
     })?;
     if persistence.shared.quarantine() != transactional_reconciliation_core::QuarantineStatus::Clear {
         let read_back = transaction.read_back_promotion(plan)?;
-        persistence = reconcile_promotion_read_back(plan, &persistence, &read_back).map_err(|issues| {
+        persistence = reconcile_rollout_read_back(plan, &persistence, &read_back).map_err(|issues| {
             molten_node_host::error::Failure::invalid_harness(format!("promotion readback failed: {issues:?}"))
         })?;
     }
@@ -146,8 +146,8 @@ pub enum WorldDispatchDecision {
 #[derive(Debug, Clone)]
 pub struct WorldDispatchOutcome {
     pub decision: WorldDispatchDecision,
-    pub reservation: WorldReleaseReservation,
-    pub attempt: Option<WorldAttemptRecord>,
+    pub reservation: RolloutReleaseReservation,
+    pub attempt: Option<RolloutAttemptRecord>,
     pub issue_codes: Vec<String>,
     pub canonical_receipt: CanonicalWorldPromotionRecord,
 }
@@ -155,7 +155,7 @@ pub struct WorldDispatchOutcome {
 // r[impl molten.world_promotion.dispatch]
 // r[impl molten.world_commit.promotion_atomic_dispatch_and_readback]
 pub fn dispatch_world_reservation<T, A, D, R>(
-    plan: &WorldPromotionPlan,
+    plan: &RolloutBlueprint,
     reservation_ref: &WorldReleaseReservationRef,
     attempt_ref: &WorldReleaseAttemptRef,
     ports: WorldDispatchPorts<'_, T, A, D, R>,
@@ -171,18 +171,18 @@ where
         .claim_reservation(reservation_ref)?
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("world reservation does not exist"))?;
     let facts = ports.admission.observe_dispatch(plan, &reservation)?;
-    let dispatch = match plan_world_dispatch(plan, &reservation, &facts, attempt_ref) {
+    let dispatch = match plan_rollout_send(plan, &reservation, &facts, attempt_ref) {
         Ok(dispatch) => dispatch,
         Err(issues) => return block_dispatch(reservation, issues, ports.transaction, ports.receipts),
     };
     let mut attempting_reservation = reservation;
-    attempting_reservation.state = WorldReleaseState::Attempting;
-    let attempting = WorldAttemptRecord {
+    attempting_reservation.state = RolloutReleaseState::Attempting;
+    let attempting = RolloutAttemptRecord {
         reservation_ref: attempting_reservation.reservation_ref.clone(),
         attempt_ref: dispatch.attempt_ref.clone(),
-        state: WorldReleaseState::Attempting,
+        state: RolloutReleaseState::Attempting,
         observation_ref: None,
-        outcome: WorldAttemptOutcome::Unknown,
+        outcome: RolloutAttemptOutcome::Unknown,
         external_completion_proven: false,
     };
     // The reservation and its attempt become `attempting` together, before the effect.
@@ -221,8 +221,8 @@ where
 }
 
 fn block_dispatch<T, R>(
-    reservation: WorldReleaseReservation,
-    issues: Vec<WorldPromotionIssue>,
+    reservation: RolloutReleaseReservation,
+    issues: Vec<RolloutIssue>,
     transaction: &mut T,
     receipts: &mut R,
 ) -> molten_node_host::error::Result<WorldDispatchOutcome>

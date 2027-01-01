@@ -64,7 +64,7 @@ impl molten_preserves_core::inspect::TraversalNode for IoNode {
     }
 }
 
-fn shell_match(found: molten_preserves_core::inspect::TokenMatch) -> super::StructuralMatch {
+fn to_structural_match(found: molten_preserves_core::inspect::TokenMatch) -> super::StructuralMatch {
     super::StructuralMatch {
         kind: found.kind,
         token: found.token,
@@ -72,12 +72,12 @@ fn shell_match(found: molten_preserves_core::inspect::TokenMatch) -> super::Stru
     }
 }
 
-fn shell_result(
+fn to_structural_result(
     found: Result<Option<molten_preserves_core::inspect::TokenMatch>, molten_preserves_core::inspect::TraversalError>,
 ) -> super::Result<Option<super::StructuralMatch>> {
     found
-        .map(|found| found.map(shell_match))
-        .map_err(|error| super::MoltenError::invalid_harness(error.to_string()))
+        .map(|found| found.map(to_structural_match))
+        .map_err(|error| super::Failure::invalid_harness(error.to_string()))
 }
 
 /// The first token in preorder that `predicate` selects, within the shell's scope and limits.
@@ -101,12 +101,12 @@ where
         max_nodes: crate::bounded::u64_from_usize(limits.max_nodes, "structural scan node limit")?,
         max_depth: crate::bounded::u64_from_usize(limits.max_depth, "structural scan depth limit")?,
     };
-    shell_result(molten_preserves_core::inspect::find_match(IoNode(value.clone()), scope, limits, predicate))
+    to_structural_result(molten_preserves_core::inspect::find_match(IoNode(value.clone()), scope, limits, predicate))
 }
 
 /// The first record label or symbol in `names`, under the kernel's default limits.
 pub(crate) fn find_named(value: &super::IoValue, names: &[&str]) -> super::Result<Option<super::StructuralMatch>> {
-    shell_result(molten_preserves_core::inspect::catalog::find_named(IoNode(value.clone()), names))
+    to_structural_result(molten_preserves_core::inspect::catalog::find_named(IoNode(value.clone()), names))
 }
 
 /// The first string equal to `target`, under the kernel's default limits.
@@ -116,5 +116,5 @@ pub(crate) fn find_content_ref(
 ) -> super::Result<Option<super::StructuralMatch>> {
     let target = molten_preserves_core::identity::ContentRef::parse(target.as_str())
         .map_err(|error| crate::bridge::refs::ref_failure(target.as_str(), error))?;
-    shell_result(molten_preserves_core::inspect::catalog::find_content_ref(IoNode(value.clone()), &target))
+    to_structural_result(molten_preserves_core::inspect::catalog::find_content_ref(IoNode(value.clone()), &target))
 }

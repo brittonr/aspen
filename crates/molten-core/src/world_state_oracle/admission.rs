@@ -22,8 +22,8 @@ const REQUIRED_CONTRACTS: [&str; 3] = [
 ];
 
 // r[impl molten.world_state_oracle.source]
-pub fn standard_source_descriptor(build_ref: String) -> OracleSourceDescriptor {
-    OracleSourceDescriptor {
+pub fn standard_source_descriptor(build_ref: String) -> ExternalOriginDescriptor {
+    ExternalOriginDescriptor {
         schema: ORACLE_SOURCE_SCHEMA.to_string(),
         repository: DOLTLITE_REPOSITORY.to_string(),
         revision: DOLTLITE_REVISION.to_string(),
@@ -36,42 +36,42 @@ pub fn standard_source_descriptor(build_ref: String) -> OracleSourceDescriptor {
         remotes_enabled: false,
         vec1_enabled: false,
         build_ref,
-        bounds: OracleBounds::standard(),
+        bounds: ExternalBounds::standard(),
     }
 }
 
 // r[impl molten.world_state_oracle.source]
-pub fn validate_source_descriptor(descriptor: &OracleSourceDescriptor) -> Vec<OracleIssue> {
+pub fn validate_source_descriptor(descriptor: &ExternalOriginDescriptor) -> Vec<ExternalError> {
     let mut issues = Vec::with_capacity(MAX_ORACLE_DIAGNOSTICS);
     if descriptor.schema != ORACLE_SOURCE_SCHEMA {
-        issues.push(OracleIssue::SchemaMismatch);
+        issues.push(ExternalError::SchemaMismatch);
     }
     if descriptor.repository != DOLTLITE_REPOSITORY || descriptor.revision != DOLTLITE_REVISION {
-        issues.push(OracleIssue::SourceMismatch);
+        issues.push(ExternalError::SourceMismatch);
     }
     if descriptor.adapter_version != DOLTLITE_ADAPTER_VERSION {
-        issues.push(OracleIssue::AdapterMismatch);
+        issues.push(ExternalError::AdapterMismatch);
     }
     if descriptor.backend_format != DOLTLITE_BACKEND_FORMAT {
-        issues.push(OracleIssue::BackendFormatMismatch);
+        issues.push(ExternalError::BackendFormatMismatch);
     }
     if descriptor.remotes_enabled {
-        issues.push(OracleIssue::RemoteSupportEnabled);
+        issues.push(ExternalError::RemoteSupportEnabled);
     }
     if descriptor.vec1_enabled {
-        issues.push(OracleIssue::Vec1Unexpected);
+        issues.push(ExternalError::Vec1Unexpected);
     }
     if descriptor.imported_scope != REQUIRED_SCOPE {
-        issues.push(OracleIssue::ImportedScopeMismatch);
+        issues.push(ExternalError::ImportedScopeMismatch);
     }
     if descriptor.build_inputs != REQUIRED_BUILD_INPUTS {
-        issues.push(OracleIssue::BuildInputMismatch);
+        issues.push(ExternalError::BuildInputMismatch);
     }
     if descriptor.notice_refs != REQUIRED_NOTICES {
-        issues.push(OracleIssue::NoticeMismatch);
+        issues.push(ExternalError::NoticeMismatch);
     }
     if descriptor.contract_refs != REQUIRED_CONTRACTS {
-        issues.push(OracleIssue::ContractMismatch);
+        issues.push(ExternalError::ContractMismatch);
     }
     for reference in descriptor
         .notice_refs
@@ -80,18 +80,18 @@ pub fn validate_source_descriptor(descriptor: &OracleSourceDescriptor) -> Vec<Or
         .chain(core::iter::once(&descriptor.build_ref))
     {
         if !is_blake3_ref(reference) {
-            issues.push(OracleIssue::MalformedReference(reference.clone()));
+            issues.push(ExternalError::MalformedReference(reference.clone()));
         }
     }
     if !valid_bounds(descriptor.bounds) {
-        issues.push(OracleIssue::InvalidBounds);
+        issues.push(ExternalError::InvalidBounds);
     }
     issues.sort();
     issues.dedup();
     issues
 }
 
-fn valid_bounds(bounds: OracleBounds) -> bool {
+fn valid_bounds(bounds: ExternalBounds) -> bool {
     bounds.max_rows > 0
         && bounds.max_rows <= MAX_ORACLE_ROWS
         && bounds.max_key_bytes > 0

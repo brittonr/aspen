@@ -21,8 +21,8 @@ pub struct WorldDistributionStatusView {
 
 pub fn world_distribution_status(
     sync: &super::WorldSyncOutcome,
-    claims: Option<&molten_core::world_distribution::WorldClaimAdmission>,
-    retention: Option<&molten_core::world_distribution::WorldRetentionReport>,
+    claims: Option<&molten_core::world_distribution::ReplicaClaimAdmission>,
+    retention: Option<&molten_core::world_distribution::ReplicaKeepReport>,
 ) -> WorldDistributionStatusView {
     let mut missing = sync
         .missing
@@ -61,6 +61,6 @@ pub fn world_distribution_status(
         evidence_refs,
         activation_authorized: false,
         deletion_authorized: false,
-        non_claims: molten_core::world_distribution::distribution_non_claims(),
+        non_claims: molten_core::world_distribution::mesh_non_claims(),
     }
 }

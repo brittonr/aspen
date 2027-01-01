@@ -7,10 +7,10 @@ pub const MAX_CLUSTER_NODES: usize = 128;
 /// Maximum recent `cluster top` frames retained in [`ClusterTopView`].
 pub const MAX_TOP_FRAMES: usize = 128;
 
-/// Read-only `cluster top` dashboard backed by `NodeMetricsSnapshot` and `ObserveFrame`.
+/// Read-only `cluster top` dashboard backed by `MetricsSnapshot` and `ObserveFrame`.
 #[derive(Clone, Debug)]
 pub struct ClusterTopView {
-    nodes: std::collections::BTreeMap<String, molten_node_host::observability::NodeMetricsSnapshot>,
+    nodes: std::collections::BTreeMap<String, molten_node_host::observability::MetricsSnapshot>,
     ebpf_state: molten_node_host::observability::EbpfStreamState,
     recent_frames: std::collections::VecDeque<molten_node_host::observability::ObserveFrame>,
     status_line: String,
@@ -34,7 +34,7 @@ impl ClusterTopView {
     }
 
     /// Record or update one node snapshot, refusing unbounded growth past [`MAX_CLUSTER_NODES`].
-    pub fn upsert_node(&mut self, snapshot: molten_node_host::observability::NodeMetricsSnapshot) {
+    pub fn upsert_node(&mut self, snapshot: molten_node_host::observability::MetricsSnapshot) {
         if !self.nodes.contains_key(&snapshot.node_id) && self.nodes.len() >= MAX_CLUSTER_NODES {
             self.status_line = format!("node table capped at {MAX_CLUSTER_NODES} entries");
             return;

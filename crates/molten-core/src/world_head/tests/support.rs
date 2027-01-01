@@ -21,45 +21,42 @@ pub(super) fn policy_ref() -> WorldHeadPolicyRef {
     WorldHeadPolicyRef::new(reference("world-head-policy")).expect("policy ref")
 }
 
-pub(super) fn branch() -> WorldBranchId {
-    WorldBranchId::new("main").expect("branch")
+pub(super) fn branch() -> TipBranchId {
+    TipBranchId::new("main").expect("branch")
 }
 
-pub(super) fn history() -> Vec<WorldCommitHistoryNode> {
+pub(super) fn history() -> Vec<TipCommitHistoryNode> {
     vec![
-        WorldCommitHistoryNode {
+        TipCommitHistoryNode {
             commit: commit("root"),
             parents: Vec::new(),
         },
-        WorldCommitHistoryNode {
+        TipCommitHistoryNode {
             commit: commit("left"),
             parents: vec![commit("root")],
         },
-        WorldCommitHistoryNode {
+        TipCommitHistoryNode {
             commit: commit("right"),
             parents: vec![commit("root")],
         },
-        WorldCommitHistoryNode {
+        TipCommitHistoryNode {
             commit: commit("merge"),
             parents: vec![commit("left"), commit("right")],
         },
     ]
 }
 
-pub(super) fn policy() -> WorldHeadPolicy {
-    WorldHeadPolicy {
+pub(super) fn policy() -> TipPolicy {
+    TipPolicy {
         policy_ref: policy_ref(),
-        allowed_branch_classes: std::collections::BTreeSet::from([WorldBranchClass::Local]),
+        allowed_branch_classes: std::collections::BTreeSet::from([TipBranchClass::Local]),
         allowed_purposes: std::collections::BTreeSet::from([
-            WorldHeadPurpose::Create,
-            WorldHeadPurpose::Advance,
-            WorldHeadPurpose::Merge,
-            WorldHeadPurpose::Recovery,
+            TipPurpose::Create,
+            TipPurpose::Advance,
+            TipPurpose::Merge,
+            TipPurpose::Recovery,
         ]),
-        allowed_signer_roles: std::collections::BTreeSet::from([
-            WorldHeadSignerRole::Maintainer,
-            WorldHeadSignerRole::Recovery,
-        ]),
+        allowed_signer_roles: std::collections::BTreeSet::from([TipSignerRole::Maintainer, TipSignerRole::Recovery]),
         signature_threshold: SIGNATURE_THRESHOLD,
         max_conflicts: MAX_WORLD_HEAD_CONFLICTS,
         allow_recovery: true,
@@ -67,17 +64,17 @@ pub(super) fn policy() -> WorldHeadPolicy {
     }
 }
 
-fn authentication() -> WorldHeadAuthenticationObservation {
-    WorldHeadAuthenticationObservation {
+fn authentication() -> TipAuthenticationObservation {
+    TipAuthenticationObservation {
         statement_ref: WorldHeadStatementRef::new(reference("statement")).expect("statement ref"),
         decision_ref: WorldHeadAuthenticationDecisionRef::new(reference("authentication-decision"))
             .expect("authentication decision ref"),
         passed: true,
         purpose_matches: true,
         policy_matches: true,
-        signers: vec![WorldHeadSignerObservation {
+        signers: vec![TipSignerObservation {
             key_identity_ref: reference("key"),
-            role: Some(WorldHeadSignerRole::Maintainer),
+            role: Some(TipSignerRole::Maintainer),
             authenticated: true,
             current: true,
             revoked: false,
@@ -86,8 +83,8 @@ fn authentication() -> WorldHeadAuthenticationObservation {
     }
 }
 
-fn authority(generation: u64) -> WorldHeadAuthorityObservation {
-    WorldHeadAuthorityObservation {
+fn authority(generation: u64) -> TipAuthorityObservation {
+    TipAuthorityObservation {
         authority_ref: WorldHeadAuthorityRef::new(reference("authority")).expect("authority ref"),
         policy_ref: policy_ref(),
         admitted: true,
@@ -95,30 +92,30 @@ fn authority(generation: u64) -> WorldHeadAuthorityObservation {
     }
 }
 
-fn currentness() -> WorldHeadCurrentnessObservation {
-    WorldHeadCurrentnessObservation {
+fn currentness() -> TipCurrentnessObservation {
+    TipCurrentnessObservation {
         durable_generation_observed: true,
         independent_ref: None,
     }
 }
 
-pub(super) fn advance_request() -> WorldHeadPlanRequest {
-    WorldHeadPlanRequest {
+pub(super) fn advance_request() -> TipPlanRequest {
+    TipPlanRequest {
         claim_ref: WorldHeadClaimRef::new(reference("advance-claim")).expect("claim ref"),
-        claim: WorldHeadClaim {
+        claim: TipClaim {
             branch_id: branch(),
-            branch_class: WorldBranchClass::Local,
+            branch_class: TipBranchClass::Local,
             expected_head: Some(commit("root")),
             successor_head: commit("left"),
             expected_generation: CURRENT_GENERATION,
             successor_generation: NEXT_GENERATION,
-            purpose: WorldHeadPurpose::Advance,
+            purpose: TipPurpose::Advance,
             policy_ref: policy_ref(),
             source_heads: Vec::new(),
         },
-        current: Some(WorldHeadState {
+        current: Some(TipState {
             branch_id: branch(),
-            branch_class: WorldBranchClass::Local,
+            branch_class: TipBranchClass::Local,
             head: commit("root"),
             generation: CURRENT_GENERATION,
             policy_ref: policy_ref(),
@@ -128,20 +125,20 @@ pub(super) fn advance_request() -> WorldHeadPlanRequest {
         authentication: authentication(),
         authority: authority(CURRENT_GENERATION),
         currentness: currentness(),
-        bounds: WorldHeadBounds::standard(),
+        bounds: TipBounds::standard(),
     }
 }
 
-pub(super) fn admitted(request: &WorldHeadPlanRequest) -> WorldHeadTransitionPlan {
-    match plan_world_head_transition(request) {
-        WorldHeadDecision::Admitted(plan) => plan,
+pub(super) fn admitted(request: &TipPlanRequest) -> TipTransitionPlan {
+    match plan_tip_transition(request) {
+        TipDecision::Admitted(plan) => plan,
         decision => panic!("expected admitted plan, got {decision:?}"),
     }
 }
 
-pub(super) fn denied_issues(request: &WorldHeadPlanRequest) -> Vec<WorldHeadIssue> {
-    match plan_world_head_transition(request) {
-        WorldHeadDecision::Denied(issues) => issues,
+pub(super) fn denied_issues(request: &TipPlanRequest) -> Vec<TipError> {
+    match plan_tip_transition(request) {
+        TipDecision::Denied(issues) => issues,
         decision => panic!("expected denial, got {decision:?}"),
     }
 }

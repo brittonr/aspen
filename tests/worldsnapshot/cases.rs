@@ -87,10 +87,10 @@ fn public_logical_restore_receipt_output_failure_does_not_claim_no_activation() 
 fn public_opaque_machine_restore_remains_denied_without_an_admitted_adapter() -> FixtureResult<()> {
     let fixture = Fixture::new("public-opaque-process-denial")?;
     let mut descriptor = fixture.descriptor.clone();
-    descriptor.class = molten_core::world_snapshot::SnapshotClass::Opaque;
+    descriptor.class = molten_core::world_snapshot::CheckpointClass::Opaque;
     descriptor.profile_ref = molten_core::world_commit::SnapshotProfileRef::new(reference("opaque profile"))
         .map_err(|error| format!("profile: {error:?}"))?;
-    descriptor.cohort = molten_core::world_snapshot::SnapshotCohort {
+    descriptor.cohort = molten_core::world_snapshot::CheckpointCohort {
         cohort_ref: molten_core::world_commit::SnapshotCohortRef::new(reference("opaque cohort"))
             .map_err(|error| format!("cohort: {error:?}"))?,
         facts: molten_core::world_snapshot::OPAQUE_COHORT_FACTS.iter().map(|kind| molten_core::world_snapshot::CohortFact {
@@ -110,18 +110,18 @@ fn public_opaque_machine_restore_remains_denied_without_an_admitted_adapter() ->
     Ok(())
 }
 
-fn opaque_component(kind: molten_core::world_snapshot::SnapshotComponentKind) -> FixtureResult<molten_core::world_snapshot::SnapshotComponent> {
+fn opaque_component(kind: molten_core::world_snapshot::CheckpointComponentKind) -> FixtureResult<molten_core::world_snapshot::CheckpointComponent> {
     let identity = reference(kind.as_str());
-    Ok(molten_core::world_snapshot::SnapshotComponent {
+    Ok(molten_core::world_snapshot::CheckpointComponent {
         kind,
         identity: identity.clone(),
-        root: kind.root_kind().map(|root| molten_core::world_commit::WorldRootRef::parse(root, identity))
+        root: kind.root_kind().map(|root| molten_core::world_commit::RevisionRootRef::parse(root, identity))
             .transpose().map_err(|error| format!("root: {error:?}"))?,
         owner: if matches!(kind,
-            molten_core::world_snapshot::SnapshotComponentKind::Artifact
-                | molten_core::world_snapshot::SnapshotComponentKind::Schema
-                | molten_core::world_snapshot::SnapshotComponentKind::RuntimeProfile
-                | molten_core::world_snapshot::SnapshotComponentKind::Policy
+            molten_core::world_snapshot::CheckpointComponentKind::Artifact
+                | molten_core::world_snapshot::CheckpointComponentKind::Schema
+                | molten_core::world_snapshot::CheckpointComponentKind::RuntimeProfile
+                | molten_core::world_snapshot::CheckpointComponentKind::Policy
         ) {
             molten_core::world_snapshot::ComponentOwner::Molten
         } else {

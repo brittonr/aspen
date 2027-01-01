@@ -101,7 +101,7 @@ where
     ) -> std::result::Result<(), Failure> {
         let bytes = crate::codec::canonical_bytes(&migration.value)?;
         executor
-            .publish_external_value(&migration.receipt_ref, "generation-migration-receipt", &NativeCallbackValue {
+            .publish_external_value(&migration.receipt_ref, "generation-migration-receipt", &GuestCallbackValue {
                 value_ref: migration.receipt_ref.clone(),
                 bytes,
             })

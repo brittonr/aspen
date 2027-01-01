@@ -210,7 +210,7 @@ impl MeshPriorityRevocationEnforcer {
         let pre_elapsed_ms = clock.now_ms().saturating_sub(frame.published_at_ms);
         let outcome = self
             .host_lane
-            .apply_revocation(&directive, molten_node_host::observability::HostEnforcementInput {
+            .apply_revocation(&directive, molten_node_host::observability::EnforcementInput {
                 authenticated_sender,
                 replica,
                 now_tick,

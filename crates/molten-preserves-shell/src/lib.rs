@@ -8,11 +8,10 @@
 #![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
-#![register_tool(tigerstyle)]
 
 type IoValue = preserves::IOValue;
 type Value<T> = preserves::Value<T>;
-type MoltenError = molten_node_host::error::Failure;
+type Failure = molten_node_host::error::Failure;
 type Result<T> = molten_node_host::error::Result<T>;
 
 /// The schema-id constants live in the `no_std` kernel; every `preserves_rail::*_SCHEMA` path

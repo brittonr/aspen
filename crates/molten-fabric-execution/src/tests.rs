@@ -62,18 +62,18 @@ impl ExecutionOutputPublisher for MemoryPublisher {
     }
 }
 
-fn descriptor(kind: ExecutionProfileKind) -> ExecutionProfileDescriptor {
-    ExecutionProfileDescriptor {
+fn descriptor(kind: RunnerSpecKind) -> RunnerSpecDescriptor {
+    RunnerSpecDescriptor {
         schema: EXECUTION_PROFILE_SCHEMA.to_string(),
         profile_id: match kind {
-            ExecutionProfileKind::LiveBoundedProcess => "bounded-process-live-v1",
-            ExecutionProfileKind::DeterministicSimulation => "bounded-process-simulation-v1",
+            RunnerSpecKind::LiveBoundedProcess => "bounded-process-live-v1",
+            RunnerSpecKind::DeterministicSimulation => "bounded-process-simulation-v1",
         }
         .to_string(),
         profile_ref: HASH_A.to_string(),
         kind,
-        platform: ExecutionPlatform::UnixProcessGroup,
-        supported_termination_scopes: vec![ExecutionTerminationScope::ProcessGroup],
+        platform: RunnerPlatform::UnixProcessGroup,
+        supported_termination_scopes: vec![RunnerTerminationScope::ProcessGroup],
         max_timeout_ms: TIMEOUT_MS,
         max_stdin_bytes: STREAM_BYTES,
         max_stdout_bytes: STREAM_BYTES,
@@ -97,8 +97,8 @@ fn descriptor(kind: ExecutionProfileKind) -> ExecutionProfileDescriptor {
     }
 }
 
-fn request(arguments: Vec<String>) -> ExecutionRequest {
-    ExecutionRequest {
+fn request(arguments: Vec<String>) -> RunnerJob {
+    RunnerJob {
         schema: EXECUTION_REQUEST_SCHEMA.to_string(),
         operation_ref: HASH_B.to_string(),
         idempotency_ref: HASH_C.to_string(),
@@ -116,13 +116,13 @@ fn request(arguments: Vec<String>) -> ExecutionRequest {
             value: "bounded".to_string(),
             value_class: EnvironmentValueClass::Public,
         }],
-        environment_mode: ExecutionEnvironmentMode::Clear,
-        invocation_mode: ExecutionInvocationMode::Direct,
+        environment_mode: RunnerEnvironmentMode::Clear,
+        invocation_mode: RunnerInvocationMode::Direct,
         executable_resolution: ExecutableResolutionMode::ExactArtifact,
         workspace_ref: HASH_D.to_string(),
         workspace_mode: WorkspaceMode::CapabilityRoot,
         stdin_ref: Some(molten_preserves_shell::content_ref_from_bytes(INPUT_BYTES)),
-        limits: ExecutionRequestLimits {
+        limits: RunnerJobLimits {
             timeout_ms: TIMEOUT_MS,
             stdin_max_bytes: STREAM_BYTES,
             stdout_max_bytes: STREAM_BYTES,
@@ -132,7 +132,7 @@ fn request(arguments: Vec<String>) -> ExecutionRequest {
             concurrency_units: CONCURRENCY_UNITS,
             queue_units: QUEUE_UNITS,
         },
-        termination_scope: ExecutionTerminationScope::ProcessGroup,
+        termination_scope: RunnerTerminationScope::ProcessGroup,
         accepted_exit_codes: vec![SUCCESS_EXIT_CODE],
         reject_stdout_truncation: true,
         reject_stderr_truncation: true,
@@ -141,8 +141,8 @@ fn request(arguments: Vec<String>) -> ExecutionRequest {
     }
 }
 
-fn authority(request: &ExecutionRequest) -> ExecutionAuthorityFacts {
-    ExecutionAuthorityFacts {
+fn authority(request: &RunnerJob) -> RunnerAuthorityFacts {
+    RunnerAuthorityFacts {
         authority_ref: request.authority_ref.clone(),
         executable_authority_ref: HASH_A.to_string(),
         provenance_ref: HASH_B.to_string(),
@@ -162,8 +162,8 @@ fn authority(request: &ExecutionRequest) -> ExecutionAuthorityFacts {
     }
 }
 
-const fn resources() -> ExecutionResourceGrant {
-    ExecutionResourceGrant {
+const fn resources() -> RunnerResourceGrant {
+    RunnerResourceGrant {
         memory_bytes: MEMORY_BYTES,
         storage_bytes: STORAGE_BYTES,
         diagnostic_bytes: MEMORY_BYTES,
@@ -173,18 +173,15 @@ const fn resources() -> ExecutionResourceGrant {
     }
 }
 
-fn canonical_request(kind: ExecutionProfileKind, arguments: Vec<String>) -> (Profile, Request) {
+fn canonical_request(kind: RunnerSpecKind, arguments: Vec<String>) -> (Profile, Request) {
     canonicalize_request(kind, request(arguments))
 }
 
-fn canonicalize_request(kind: ExecutionProfileKind, request: ExecutionRequest) -> (Profile, Request) {
+fn canonicalize_request(kind: RunnerSpecKind, request: RunnerJob) -> (Profile, Request) {
     canonicalize_request_with_descriptor(&descriptor(kind), request)
 }
 
-fn canonicalize_request_with_descriptor(
-    descriptor: &ExecutionProfileDescriptor,
-    request: ExecutionRequest,
-) -> (Profile, Request) {
+fn canonicalize_request_with_descriptor(descriptor: &RunnerSpecDescriptor, request: RunnerJob) -> (Profile, Request) {
     let profile = admit_profile(descriptor).expect("canonical profile");
     let authority = authority(&request);
     let request = admit_request(&profile, &request, &authority, resources(), GENERATION).expect("canonical request");
@@ -218,19 +215,13 @@ fn script_arguments(script: &str) -> Vec<String> {
     vec!["-c".to_string(), script.to_string()]
 }
 
-fn scripted_process(lifecycle: ExecutionLifecycleState, bytes: &[u8]) -> ProcessObservation {
+fn scripted_process(lifecycle: RunnerStageState, bytes: &[u8]) -> ProcessObservation {
     let byte_count = u64::try_from(bytes.len()).expect("fixture output byte count");
     ProcessObservation {
         lifecycle,
-        start_observed: lifecycle != ExecutionLifecycleState::FailedBeforeStart,
-        terminal_observed: !matches!(
-            lifecycle,
-            ExecutionLifecycleState::Unknown | ExecutionLifecycleState::TeardownIncomplete
-        ),
-        teardown_observed: !matches!(
-            lifecycle,
-            ExecutionLifecycleState::Unknown | ExecutionLifecycleState::TeardownIncomplete
-        ),
+        start_observed: lifecycle != RunnerStageState::FailedBeforeStart,
+        terminal_observed: !matches!(lifecycle, RunnerStageState::Unknown | RunnerStageState::TeardownIncomplete),
+        teardown_observed: !matches!(lifecycle, RunnerStageState::Unknown | RunnerStageState::TeardownIncomplete),
         exit_code: Some(SUCCESS_EXIT_CODE),
         signal: None,
         disposition: ObservedDisposition::ExitPolicyAccepted,
@@ -255,11 +246,11 @@ fn scripted_process(lifecycle: ExecutionLifecycleState, bytes: &[u8]) -> Process
 // r[verify molten.fabric_execution.port_contract]
 #[test]
 fn source_cohort_and_exact_port_binding_are_canonical() {
-    let source = bounded_exec_source_cohort(ExecutionPlatform::UnixProcessGroup).expect("bounded exec source cohort");
+    let source = bounded_exec_source_cohort(RunnerPlatform::UnixProcessGroup).expect("bounded exec source cohort");
     assert_eq!(source.revision, BOUNDED_EXEC_REVISION);
     assert!(source.source_ref.starts_with("blake3:"));
 
-    let profile = admit_profile(&descriptor(ExecutionProfileKind::LiveBoundedProcess)).expect("live profile");
+    let profile = admit_profile(&descriptor(RunnerSpecKind::LiveBoundedProcess)).expect("live profile");
     let descriptor = fabric_execution_port_descriptor(&profile);
     let registry = molten_transport_fabric::fabric::build_fabric_port_registry(std::slice::from_ref(&descriptor))
         .expect("execution registry");

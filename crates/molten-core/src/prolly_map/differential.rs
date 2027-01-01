@@ -10,22 +10,22 @@ const REQUIRED_RECEIPTS_PER_CONSUMER: u32 = 1;
 
 // r[impl molten.prolly_map.differential]
 pub fn compare_with_doltlite(
-    profile: &ProllyProfile,
-    snapshot: &MapSnapshot,
-    oracle: &OracleObservation,
-) -> Result<ProllyDifferentialEvidence, Vec<ProllyIssue>> {
-    let oracle_issues = validate_observation(oracle, OracleBounds::standard(), true);
+    profile: &MerkleSpec,
+    snapshot: &IndexSnapshot,
+    oracle: &ExternalSighting,
+) -> Result<MerkleDifferentialEvidence, Vec<MerkleError>> {
+    let oracle_issues = validate_observation(oracle, ExternalBounds::standard(), RefCheck::Required);
     if !oracle_issues.is_empty() {
-        return Err(vec![ProllyIssue::IdentityFailure(format!(
+        return Err(vec![MerkleError::IdentityFailure(format!(
             "oracle observation denied: {oracle_issues:?}"
         ))]);
     }
     let read = validate_snapshot(profile, snapshot)?;
     let rows = read.entries.iter().map(entry_as_row).collect::<Result<Vec<_>, _>>()?;
-    let is_unsupported = oracle.outcome == OracleOutcome::Unsupported;
+    let is_unsupported = oracle.outcome == ExternalOutcome::Unsupported;
     let first_divergence = if rows != oracle.rows {
-        first_row_divergence(&rows, &oracle.rows)
-    } else if !matches!(oracle.outcome, OracleOutcome::Applied | OracleOutcome::EqualState) {
+        crate::world_state_oracle::comparison::first_row_divergence(&rows, &oracle.rows)
+    } else if !matches!(oracle.outcome, ExternalOutcome::Applied | ExternalOutcome::EqualState) {
         Some("outcome".to_string())
     } else {
         None
@@ -37,7 +37,7 @@ pub fn compare_with_doltlite(
     } else {
         DifferentialDecision::Agreement
     };
-    Ok(ProllyDifferentialEvidence {
+    Ok(MerkleDifferentialEvidence {
         map_root_ref: snapshot.root.root_ref.clone(),
         oracle_observation_ref: oracle.observation_ref.clone(),
         decision,
@@ -48,16 +48,14 @@ pub fn compare_with_doltlite(
 }
 
 // r[impl molten.prolly_map.extraction]
-pub fn classify_local_extraction(
-    receipt: WorldBenchmarkReceipt,
-) -> Result<WorldBenchmarkExtractionDecision, Vec<WorldBenchmarkIssue>> {
-    classify_world_benchmark_extraction(
-        &[WorldBenchmarkExtractionEvidence {
+pub fn classify_local_extraction(receipt: PerfReceipt) -> Result<PerfExtractionVerdict, Vec<PerfIssue>> {
+    classify_perf_extraction(
+        &[PerfExtractionEvidence {
             receipt,
             owned_adapter: true,
             product_neutral_limit_failed: false,
         }],
-        &WorldBenchmarkExtractionPolicy {
+        &PerfExtractionPolicy {
             minimum_accepted_receipts_per_consumer: REQUIRED_RECEIPTS_PER_CONSUMER,
             minimum_credible_consumers: REQUIRED_CONSUMER_COUNT,
             require_product_neutral_limit: true,
@@ -65,18 +63,8 @@ pub fn classify_local_extraction(
     )
 }
 
-fn entry_as_row(entry: &SemanticEntry) -> Result<SemanticStateRow, Vec<ProllyIssue>> {
-    let key = String::from_utf8(entry.key.clone()).map_err(|_| vec![ProllyIssue::DifferentialInputNotText])?;
-    let value = String::from_utf8(entry.value.clone()).map_err(|_| vec![ProllyIssue::DifferentialInputNotText])?;
-    Ok(SemanticStateRow { key, value })
-}
-
-fn first_row_divergence(expected: &[SemanticStateRow], observed: &[SemanticStateRow]) -> Option<String> {
-    let common = expected.len().min(observed.len());
-    for index in 0..common {
-        if expected[index] != observed[index] {
-            return Some(format!("rows[{index}]"));
-        }
-    }
-    Some("row-count".to_string())
+fn entry_as_row(entry: &SemanticEntry) -> Result<SemanticLedgerRow, Vec<MerkleError>> {
+    let key = String::from_utf8(entry.key.clone()).map_err(|_| vec![MerkleError::DifferentialInputNotText])?;
+    let value = String::from_utf8(entry.value.clone()).map_err(|_| vec![MerkleError::DifferentialInputNotText])?;
+    Ok(SemanticLedgerRow { key, value })
 }

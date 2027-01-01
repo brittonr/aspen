@@ -13,7 +13,7 @@ pub(super) fn collect_tenstorrent_chips() -> Vec<super::TenstorrentChipSnapshot>
             continue;
         };
         let dev_path = dev_root.join(&name);
-        if !molten_node_host::compute_agent::host_fs::is_device_node_present(&dev_path) {
+        if !molten_node_host::compute_agent::host_fs::is_device_path_present(&dev_path) {
             continue;
         }
         let sys_dir = std::path::PathBuf::from(format!("/sys/class/tenstorrent/tenstorrent!{index}"));
@@ -39,7 +39,7 @@ pub(super) fn collect_accel_devices() -> Vec<super::AccelDeviceSnapshot> {
             continue;
         }
         let dev_path = dev_root.join(&name);
-        if !molten_node_host::compute_agent::host_fs::is_device_node_present(&dev_path) {
+        if !molten_node_host::compute_agent::host_fs::is_device_path_present(&dev_path) {
             continue;
         }
         let sys_dev = std::path::PathBuf::from(format!("/sys/class/accel/{name}/device"));
@@ -72,7 +72,7 @@ pub(super) fn collect_nvidia_gpus() -> Vec<super::NvidiaGpuSnapshot> {
     let mut gpus = Vec::with_capacity(usize::try_from(MAX_NVIDIA_GPUS).unwrap_or(32));
     for (slot, index) in (0..MAX_NVIDIA_INDEX).enumerate() {
         let dev_path_str = format!("/dev/nvidia{index}");
-        if !molten_node_host::compute_agent::host_fs::is_device_node_present(std::path::Path::new(&dev_path_str)) {
+        if !molten_node_host::compute_agent::host_fs::is_device_path_present(std::path::Path::new(&dev_path_str)) {
             continue;
         }
         gpus.push(super::NvidiaGpuSnapshot {
@@ -110,7 +110,7 @@ pub(super) fn collect_video_devices() -> Vec<super::VideoDeviceSnapshot> {
             continue;
         }
         let dev_path = std::path::PathBuf::from(format!("/dev/{name}"));
-        if !molten_node_host::compute_agent::host_fs::is_device_node_present(&dev_path) {
+        if !molten_node_host::compute_agent::host_fs::is_device_path_present(&dev_path) {
             continue;
         }
         let label = super::sysfs::read_trimmed(&v4l_root.join(&name).join("name")).unwrap_or_else(|| name.clone());

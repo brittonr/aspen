@@ -28,7 +28,9 @@ pub(super) fn texts(label: &'static str, values: &[impl AsRef<str>]) -> IoValue 
 }
 
 pub(super) fn flag(label: &'static str, value: bool) -> IoValue {
-    rail_record(label, vec![molten_preserves_shell::bool_value(value)])
+    rail_record(label, vec![molten_preserves_shell::bool_value(
+        molten_preserves_shell::BooleanAtom::from(value),
+    )])
 }
 
 pub(super) fn assert_parity(kernel: &IoValue, kernel_ref: &str, rail: &IoValue) {

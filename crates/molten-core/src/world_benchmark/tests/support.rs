@@ -16,26 +16,26 @@ pub(super) fn reference(seed: char) -> String {
     format!("blake3:{}", seed.to_string().repeat(64))
 }
 
-pub(super) fn logical_profile() -> WorldBenchmarkProfile {
-    WorldBenchmarkProfile {
+pub(super) fn logical_profile() -> PerfSpec {
+    PerfSpec {
         schema: WORLD_BENCHMARK_PROFILE_SCHEMA.to_string(),
         profile_ref: reference('a'),
         source_revision: SOURCE_REVISION.to_string(),
         dataset_ref: reference('b'),
-        preparation: WorldBenchmarkPreparation::Cold,
-        class: WorldBenchmarkClass::Logical,
+        preparation: PerfPreparation::Cold,
+        class: PerfClass::Logical,
         adapters: vec!["molten-memory-fixture-v1".to_string()],
         operations: vec![
-            WorldBenchmarkOperation::RootBranch,
-            WorldBenchmarkOperation::FirstMutation,
-            WorldBenchmarkOperation::RepeatedMutation,
-            WorldBenchmarkOperation::Diff,
-            WorldBenchmarkOperation::MergePlan,
-            WorldBenchmarkOperation::CapsuleExport,
-            WorldBenchmarkOperation::Replication,
-            WorldBenchmarkOperation::RetentionPlan,
+            PerfOperation::RootBranch,
+            PerfOperation::FirstMutation,
+            PerfOperation::RepeatedMutation,
+            PerfOperation::Diff,
+            PerfOperation::MergePlan,
+            PerfOperation::CapsuleExport,
+            PerfOperation::Replication,
+            PerfOperation::RetentionPlan,
         ],
-        bounds: WorldBenchmarkBounds {
+        bounds: PerfBounds {
             max_operations: 8,
             max_repetitions: REPETITIONS,
             max_logical_bytes: LOGICAL_BYTES,
@@ -50,29 +50,29 @@ pub(super) fn logical_profile() -> WorldBenchmarkProfile {
         },
         repetitions: REPETITIONS,
         hardware_cohort: "fixture-host-v1".to_string(),
-        thresholds: vec![WorldBenchmarkThreshold {
+        thresholds: vec![PerfThreshold {
             name: "physical-write-ceiling".to_string(),
-            metric: WorldBenchmarkMetricKind::PhysicalBytesWritten,
+            metric: PerfMetricKind::PhysicalBytesWritten,
             maximum: LOGICAL_BYTES,
             operation: None,
         }],
     }
 }
 
-pub(super) fn opaque_profile() -> WorldBenchmarkProfile {
+pub(super) fn opaque_profile() -> PerfSpec {
     let mut profile = logical_profile();
     profile.profile_ref = reference('c');
-    profile.class = WorldBenchmarkClass::OpaqueExactSnapshot;
-    profile.operations = vec![WorldBenchmarkOperation::SnapshotShare];
+    profile.class = PerfClass::OpaqueExactSnapshot;
+    profile.operations = vec![PerfOperation::SnapshotShare];
     profile.bounds.max_operations = 1;
     profile
 }
 
-pub(super) fn dataset(profile: &WorldBenchmarkProfile) -> WorldBenchmarkDataset {
-    WorldBenchmarkDataset {
+pub(super) fn dataset(profile: &PerfSpec) -> PerfDataset {
+    PerfDataset {
         dataset_ref: profile.dataset_ref.clone(),
         source_revision: profile.source_revision.clone(),
-        shape: WorldBenchmarkDatasetShape::Synthetic,
+        shape: PerfDatasetShape::Synthetic,
         preparation: profile.preparation,
         logical_bytes: LOGICAL_BYTES,
         object_count: OBJECTS,
@@ -85,36 +85,35 @@ pub(super) fn dataset(profile: &WorldBenchmarkProfile) -> WorldBenchmarkDataset 
     }
 }
 
-pub(super) fn results(plan: &WorldBenchmarkPlan) -> Vec<WorldBenchmarkResult> {
+pub(super) fn results(plan: &PerfPlan) -> Vec<PerfOutcome> {
     let repetition_count = usize::try_from(plan.repetitions).expect("bounded repetition count");
     let result_capacity = plan.operations.len().checked_mul(repetition_count).expect("bounded result count");
     assert!(result_capacity <= MAX_WORLD_BENCHMARK_RESULTS);
     let mut results = Vec::with_capacity(result_capacity);
     for repetition in 0..plan.repetitions {
         for operation in &plan.operations {
-            let snapshot =
-                (*operation == WorldBenchmarkOperation::SnapshotShare).then(|| WorldBenchmarkSnapshotBinding {
-                    descriptor_ref: reference('d'),
-                    source_revision: CHAOSCONTROL_SNAPSHOT_REVISION.to_string(),
-                    completeness_profile: CHAOSCONTROL_SNAPSHOT_PROFILE.to_string(),
-                    memory_bytes: LOGICAL_BYTES,
-                    closure_members: 1,
-                });
-            results.push(WorldBenchmarkResult {
+            let snapshot = (*operation == PerfOperation::SnapshotShare).then(|| PerfSnapshotBinding {
+                descriptor_ref: reference('d'),
+                source_revision: CHAOSCONTROL_SNAPSHOT_REVISION.to_string(),
+                completeness_profile: CHAOSCONTROL_SNAPSHOT_PROFILE.to_string(),
+                memory_bytes: LOGICAL_BYTES,
+                closure_members: 1,
+            });
+            results.push(PerfOutcome {
                 operation: *operation,
                 repetition,
                 adapter_ref: plan.adapters[0].clone(),
-                metrics: complete_world_benchmark_metrics(&[
-                    (WorldBenchmarkMetricKind::LogicalBytes, LOGICAL_BYTES),
-                    (WorldBenchmarkMetricKind::PhysicalBytesWritten, PHYSICAL_BYTES),
-                    (WorldBenchmarkMetricKind::NewObjects, 1),
-                    (WorldBenchmarkMetricKind::ReusedObjects, OBJECTS - 1),
-                    (WorldBenchmarkMetricKind::CopiedPages, 1),
-                    (WorldBenchmarkMetricKind::MappedPages, PAGES - 1),
-                    (WorldBenchmarkMetricKind::TraversedReferences, OBJECTS),
-                    (WorldBenchmarkMetricKind::ComparedKeys, KEYS),
-                    (WorldBenchmarkMetricKind::TransferredBytes, PHYSICAL_BYTES),
-                    (WorldBenchmarkMetricKind::RetainedObjects, OBJECTS),
+                metrics: complete_perf_metrics(&[
+                    (PerfMetricKind::LogicalBytes, LOGICAL_BYTES),
+                    (PerfMetricKind::PhysicalBytesWritten, PHYSICAL_BYTES),
+                    (PerfMetricKind::NewObjects, 1),
+                    (PerfMetricKind::ReusedObjects, OBJECTS - 1),
+                    (PerfMetricKind::CopiedPages, 1),
+                    (PerfMetricKind::MappedPages, PAGES - 1),
+                    (PerfMetricKind::TraversedReferences, OBJECTS),
+                    (PerfMetricKind::ComparedKeys, KEYS),
+                    (PerfMetricKind::TransferredBytes, PHYSICAL_BYTES),
+                    (PerfMetricKind::RetainedObjects, OBJECTS),
                 ]),
                 duration_nanoseconds: Some(1_000),
                 peak_memory_bytes: Some(LOGICAL_BYTES),
@@ -126,8 +125,8 @@ pub(super) fn results(plan: &WorldBenchmarkPlan) -> Vec<WorldBenchmarkResult> {
     results
 }
 
-pub(super) fn accepted_receipt(consumer: &str) -> WorldBenchmarkReceipt {
+pub(super) fn accepted_receipt(consumer: &str) -> PerfReceipt {
     let profile = logical_profile();
-    let plan = plan_world_benchmark(&profile, SOURCE_REVISION).expect("plan");
-    finalize_world_benchmark_receipt(&plan, consumer.to_string(), results(&plan), Vec::new()).expect("receipt")
+    let plan = plan_perf(&profile, SOURCE_REVISION).expect("plan");
+    finalize_perf_voucher(&plan, consumer.to_string(), results(&plan), Vec::new()).expect("receipt")
 }

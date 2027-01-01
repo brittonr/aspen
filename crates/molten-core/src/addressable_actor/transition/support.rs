@@ -4,27 +4,27 @@ use crate::addressable_actor::*;
 use crate::no_std_prelude::*;
 
 pub(super) struct FinishInput<'a> {
-    pub state: &'a ActorState,
-    pub request: &'a ActorRequest,
-    pub refs: super::TransitionRefs,
+    pub state: &'a EntityLedger,
+    pub request: &'a EntityCall,
+    pub refs: super::StepRefs,
     pub planned: super::PlannedChange,
 }
 
 pub(super) struct PreserveInput<'a> {
-    pub state: &'a ActorState,
-    pub refs: &'a super::TransitionRefs,
-    pub decision: ActorDecision,
-    pub issue: ActorIssue,
+    pub state: &'a EntityLedger,
+    pub refs: &'a super::StepRefs,
+    pub decision: EntityDecision,
+    pub issue: EntityError,
 }
 
-pub(super) fn finish_applied(input: FinishInput<'_>) -> ActorTransition {
+pub(super) fn finish_applied(input: FinishInput<'_>) -> EntityTransition {
     let planned = match advance_planned_state(input.state, input.request, &input.refs, input.planned) {
         Ok(planned) => planned,
         Err(issue) => {
             return preserve(PreserveInput {
                 state: input.state,
                 refs: &input.refs,
-                decision: ActorDecision::Denied,
+                decision: EntityDecision::Denied,
                 issue,
             });
         }
@@ -35,15 +35,15 @@ pub(super) fn finish_applied(input: FinishInput<'_>) -> ActorTransition {
             return preserve(PreserveInput {
                 state: input.state,
                 refs: &input.refs,
-                decision: ActorDecision::Denied,
+                decision: EntityDecision::Denied,
                 issue,
             });
         }
     };
-    let after_state_ref = identify_actor_state(&planned.next);
-    ActorTransition {
+    let after_state_ref = identify_entity_state(&planned.next);
+    EntityTransition {
         schema: ACTOR_TRANSITION_SCHEMA.to_string(),
-        decision: ActorDecision::Applied,
+        decision: EntityDecision::Applied,
         kind: planned.kind,
         request_ref: input.refs.request_ref,
         operation_ref: input.refs.operation_ref,
@@ -60,38 +60,38 @@ pub(super) fn finish_applied(input: FinishInput<'_>) -> ActorTransition {
 }
 
 fn advance_planned_state(
-    state: &ActorState,
-    request: &ActorRequest,
-    refs: &super::TransitionRefs,
+    state: &EntityLedger,
+    request: &EntityCall,
+    refs: &super::StepRefs,
     mut planned: super::PlannedChange,
-) -> Result<super::PlannedChange, ActorIssue> {
+) -> Result<super::PlannedChange, EntityError> {
     planned.next.lifecycle_sequence = state
         .lifecycle_sequence
         .checked_add(ADDRESSABLE_ACTOR_SEQUENCE_INCREMENT)
-        .ok_or(ActorIssue::CounterOverflow)?;
+        .ok_or(EntityError::CounterOverflow)?;
     planned.next.revision = state
         .revision
         .checked_add(ADDRESSABLE_ACTOR_REVISION_INCREMENT)
-        .ok_or(ActorIssue::CounterOverflow)?;
-    planned.next.applied_operations.insert(request.operation_id.clone(), AppliedActorOperation {
+        .ok_or(EntityError::CounterOverflow)?;
+    planned.next.applied_operations.insert(request.operation_id.clone(), AppliedEntityOperation {
         request_ref: refs.request_ref.clone(),
         operation_ref: refs.operation_ref.clone(),
         operation_kind: request.operation.kind().to_string(),
     });
     if planned.effects.len() > MAX_ACTOR_EFFECTS_PER_TRANSITION {
-        return Err(ActorIssue::OperationCapacityExceeded);
+        return Err(EntityError::OperationCapacityExceeded);
     }
-    if !validate_actor_state(&planned.next).is_empty() {
-        return Err(ActorIssue::StateIdentityMismatch);
+    if !validate_entity_state(&planned.next).is_empty() {
+        return Err(EntityError::StateIdentityMismatch);
     }
     Ok(planned)
 }
 
 fn build_effects(
-    state: &ActorState,
+    state: &EntityLedger,
     request_ref: &str,
     drafts: Vec<super::EffectDraft>,
-) -> Result<Vec<ActorEffectIntent>, ActorIssue> {
+) -> Result<Vec<EntityEffectIntent>, EntityError> {
     let mut effects = Vec::with_capacity(drafts.len());
     for (ordinal, draft) in drafts.into_iter().enumerate() {
         effects.push(build_effect_intent(state, request_ref, ordinal, draft)?);
@@ -100,13 +100,13 @@ fn build_effects(
 }
 
 fn build_effect_intent(
-    state: &ActorState,
+    state: &EntityLedger,
     request_ref: &str,
     ordinal: usize,
     draft: super::EffectDraft,
-) -> Result<ActorEffectIntent, ActorIssue> {
-    let ordinal = u64::try_from(ordinal).map_err(|_| ActorIssue::CounterOverflow)?;
-    let effect_ref = identify_actor_effect(ActorEffectIdentityInput {
+) -> Result<EntityEffectIntent, EntityError> {
+    let ordinal = u64::try_from(ordinal).map_err(|_| EntityError::CounterOverflow)?;
+    let effect_ref = identify_entity_effect(EntityEffectDigestInput {
         request_ref,
         ordinal,
         kind: draft.kind,
@@ -119,7 +119,7 @@ fn build_effect_intent(
         wake_ref: draft.wake_ref.as_deref(),
         subject_ref: draft.subject_ref.as_deref(),
     });
-    Ok(ActorEffectIntent {
+    Ok(EntityEffectIntent {
         schema: ACTOR_EFFECT_INTENT_SCHEMA.to_string(),
         effect_ref,
         request_ref: request_ref.to_string(),
@@ -137,21 +137,21 @@ fn build_effect_intent(
 }
 
 pub(super) fn duplicate_or_deny(
-    state: &ActorState,
-    refs: &super::TransitionRefs,
-    issue: Option<ActorIssue>,
-) -> ActorTransition {
+    state: &EntityLedger,
+    refs: &super::StepRefs,
+    issue: Option<EntityError>,
+) -> EntityTransition {
     match issue {
         Some(issue) => preserve(PreserveInput {
             state,
             refs,
-            decision: ActorDecision::Denied,
+            decision: EntityDecision::Denied,
             issue,
         }),
-        None => ActorTransition {
+        None => EntityTransition {
             schema: ACTOR_TRANSITION_SCHEMA.to_string(),
-            decision: ActorDecision::DuplicateReplay,
-            kind: ActorTransitionKind::DuplicatePreserve,
+            decision: EntityDecision::DuplicateReplay,
+            kind: EntityTransitionKind::DuplicatePreserve,
             request_ref: refs.request_ref.clone(),
             operation_ref: refs.operation_ref.clone(),
             after_state_ref: refs.before_state_ref.clone(),
@@ -167,11 +167,11 @@ pub(super) fn duplicate_or_deny(
     }
 }
 
-pub(super) fn preserve(input: PreserveInput<'_>) -> ActorTransition {
-    ActorTransition {
+pub(super) fn preserve(input: PreserveInput<'_>) -> EntityTransition {
+    EntityTransition {
         schema: ACTOR_TRANSITION_SCHEMA.to_string(),
         decision: input.decision,
-        kind: ActorTransitionKind::DeniedPreserve,
+        kind: EntityTransitionKind::DeniedPreserve,
         request_ref: input.refs.request_ref.clone(),
         operation_ref: input.refs.operation_ref.clone(),
         after_state_ref: input.refs.before_state_ref.clone(),

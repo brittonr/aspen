@@ -60,7 +60,7 @@ fn local_store_atomically_creates_advances_and_survives_restart() {
         store.transition_receipt(&advanced.receipt.receipt_ref).expect("transition receipt read"),
         Some(advanced.receipt.bytes.clone())
     );
-    assert_eq!(authority.signer_roles, vec![molten_core::world_head::WorldHeadSignerRole::Maintainer; 4]);
+    assert_eq!(authority.signer_roles, vec![molten_core::world_head::TipSignerRole::Maintainer; 4]);
 
     let replayed = execute_world_head_transition(&mut store, &mut authority, &advance).expect("replayed advance");
     assert_eq!(replayed.status, WorldHeadExecutionStatus::Denied);
@@ -110,14 +110,14 @@ fn threshold_tamper_revocation_and_wrong_purpose_fail_closed() {
     let mut signer = signing_adapter(&secrets);
     let claim = canonical_world_head_claim(&create_claim()).expect("claim");
     let (_, carrier, _) =
-        sign_world_head_claim(&mut signer, &claim.claim, molten_core::world_head::WorldHeadSignerRole::Maintainer)
+        sign_world_head_claim(&mut signer, &claim.claim, molten_core::world_head::TipSignerRole::Maintainer)
             .expect("signed claim");
     let policy = authentication_policy(&carrier);
     let mut authority = TestAuthority::new(true);
     let passed = evaluate_world_head_authentication(&claim, &policy, std::slice::from_ref(&carrier), &mut authority)
         .expect("authentication");
     assert!(passed.observation.passed);
-    assert_eq!(passed.observation.signers[0].role, Some(molten_core::world_head::WorldHeadSignerRole::Maintainer));
+    assert_eq!(passed.observation.signers[0].role, Some(molten_core::world_head::TipSignerRole::Maintainer));
     assert!(passed.observation.signers[0].authority_admitted);
 
     let mut tampered = carrier.clone();
@@ -208,7 +208,7 @@ fn applied_stale_and_uncertain_outcomes_emit_distinct_truthful_receipts() {
         assert_eq!(offered.bytes == result.receipt.bytes, outcome == WorldHeadMutationOutcome::Applied);
         assert_eq!(store.reconciliation_receipt.is_some(), outcome == WorldHeadMutationOutcome::Uncertain);
         let is_stale = outcome == WorldHeadMutationOutcome::Stale;
-        assert_eq!(result.issues == vec![molten_core::world_head::WorldHeadIssue::StaleExpectedHead], is_stale);
+        assert_eq!(result.issues == vec![molten_core::world_head::TipError::StaleExpectedHead], is_stale);
         receipts.push(result.receipt.receipt_ref);
     }
     let distinct = receipts.iter().collect::<std::collections::BTreeSet<_>>();
@@ -237,7 +237,7 @@ fn local_cas_conflict_returns_stale_receipt_and_persists_nothing() {
 
     assert_eq!(stale.status, WorldHeadExecutionStatus::Stale);
     assert_eq!(receipt_decision(&stale.receipt), "stale");
-    assert_eq!(stale.issues, vec![molten_core::world_head::WorldHeadIssue::StaleExpectedHead]);
+    assert_eq!(stale.issues, vec![molten_core::world_head::TipError::StaleExpectedHead]);
     assert_eq!(store.read_head(&branch()).unwrap(), before);
     assert!(store.transition_receipt(&stale.receipt.receipt_ref).expect("transition receipt read").is_none());
 }

@@ -1,13 +1,5 @@
 //! Domain-neutral deterministic DAG synchronization planning.
 
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "public DAG-prefixed protocol types remain unambiguous when consumers import them outside this module"
-    )
-)]
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;

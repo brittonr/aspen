@@ -164,7 +164,7 @@ pub(in super::super) fn reference_nodes(
         let implementation_ref = blake3_ref(format!("reference-implementation:{}", kind.as_str()).as_bytes());
         let input = reference_manifest_input(kind, implementation_ref.clone(), profiles)?;
         let node_id = reference_node_id(kind);
-        let identity = ExtensionCoreIdentity {
+        let identity = ExtensionEngineIdentity {
             implementation_ref,
             manifest_ref: blake3_ref(format!("reference-manifest:{}", kind.as_str()).as_bytes()),
             callback_dispatcher_ref: blake3_ref(b"system-extension-callback-dispatcher-v1"),
@@ -182,7 +182,7 @@ pub(in super::super) fn reference_nodes(
             membership_view_ref: blake3_ref(b"reference-membership-view"),
             placement_ref: blake3_ref(format!("reference-placement:{}", kind.as_str()).as_bytes()),
             consistency_profile_ref: blake3_ref(b"reference-consistency-profile"),
-            same_core: SameCoreWitness {
+            same_core: SameEngineWitness {
                 simulation: identity.clone(),
                 live: identity,
             },

@@ -184,22 +184,22 @@ pub(crate) fn run_world_promotion_command(command: WorldPromotionCommand) -> mol
     }
 }
 
-pub(super) fn read_request(path: &std::path::Path) -> molten::failures::Result<WorldPromotionRequest> {
+pub(super) fn read_request(path: &std::path::Path) -> molten::failures::Result<RolloutRequest> {
     let document: PromotionDocument = serde_json::from_slice(&std::fs::read(path)?)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("parse promotion request: {error}")))?;
     let policy_ref =
         molten_core::world_head::WorldHeadPolicyRef::new(document.policy_ref).map_err(head_reference_error)?;
-    Ok(WorldPromotionRequest {
+    Ok(RolloutRequest {
         operation_ref: WorldPromotionOperationRef::new(document.operation_ref).map_err(reference_error)?,
-        branch_id: molten_core::world_head::WorldBranchId::new(document.branch_id).map_err(head_reference_error)?,
-        branch_class: molten_core::world_head::WorldBranchClass::Candidate,
+        branch_id: molten_core::world_head::TipBranchId::new(document.branch_id).map_err(head_reference_error)?,
+        branch_class: molten_core::world_head::TipBranchClass::Candidate,
         expected_head: molten_core::world_commit::WorldCommitRef::new(document.expected_head)
             .map_err(commit_reference_error)?,
         candidate_head: molten_core::world_commit::WorldCommitRef::new(document.candidate_head)
             .map_err(commit_reference_error)?,
         expected_generation: document.expected_generation,
         policy_ref: policy_ref.clone(),
-        authority: WorldPromotionAuthorityObservation {
+        authority: RolloutAuthorityObservation {
             authority_ref: WorldPromotionAuthorityRef::new(document.authority_ref).map_err(reference_error)?,
             policy_ref,
             observed_generation: document.expected_generation,
@@ -212,7 +212,7 @@ pub(super) fn read_request(path: &std::path::Path) -> molten::failures::Result<W
             .into_iter()
             .map(material::parse_intent)
             .collect::<molten::failures::Result<Vec<_>>>()?,
-        bounds: WorldPromotionBounds::standard(),
+        bounds: RolloutBounds::standard(),
     })
 }
 
@@ -229,14 +229,14 @@ pub(super) fn open_store(
     molten::world_promotion::LocalWorldPromotionStore::open(&storage)
 }
 
-pub(super) fn reference_error(error: WorldPromotionReferenceError) -> molten::failures::Failure {
+pub(super) fn reference_error(error: RolloutPointerError) -> molten::failures::Failure {
     molten::failures::Failure::invalid_harness(format!("invalid world promotion reference: {error:?}"))
 }
 
-fn head_reference_error(error: molten_core::world_head::WorldHeadReferenceError) -> molten::failures::Failure {
+fn head_reference_error(error: molten_core::world_head::TipPointerError) -> molten::failures::Failure {
     molten::failures::Failure::invalid_harness(format!("invalid world head reference: {error}"))
 }
 
-fn commit_reference_error(error: molten_core::world_commit::WorldCommitReferenceError) -> molten::failures::Failure {
+fn commit_reference_error(error: molten_core::world_commit::RevisionPointerError) -> molten::failures::Failure {
     molten::failures::Failure::invalid_harness(format!("invalid world commit reference: {error:?}"))
 }

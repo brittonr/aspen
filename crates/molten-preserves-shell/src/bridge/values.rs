@@ -56,14 +56,14 @@ impl<S, T> Assembly<S, T> {
             .done
             .len()
             .checked_sub(count)
-            .ok_or_else(|| super::MoltenError::invalid_harness("Preserves value conversion lost a child"))?;
+            .ok_or_else(|| super::Failure::invalid_harness("Preserves value conversion lost a child"))?;
         Ok(self.done.split_off(start))
     }
 
     fn into_root(mut self) -> super::Result<T> {
         match (self.done.pop(), self.done.is_empty()) {
             (Some(root), true) => Ok(root),
-            (Some(_) | None, _) => Err(super::MoltenError::invalid_harness("Preserves value conversion lost its root")),
+            (Some(_) | None, _) => Err(super::Failure::invalid_harness("Preserves value conversion lost its root")),
         }
     }
 }
@@ -109,8 +109,8 @@ fn enter_iovalue(assembly: &mut Assembly<super::IoValue, Packed>, value: &super:
     Ok(())
 }
 
-fn class_mismatch() -> super::MoltenError {
-    super::MoltenError::invalid_harness("Preserves value class and accessor disagree")
+fn class_mismatch() -> super::Failure {
+    super::Failure::invalid_harness("Preserves value class and accessor disagree")
 }
 
 fn packed_atom(value: &super::IoValue, atom: preserves::AtomClass) -> super::Result<Packed> {
@@ -134,7 +134,7 @@ fn packed_integer(integer: &preserves::SignedInteger) -> super::Result<Packed> {
         preserves::signed_integer::SignedIntegerRepr::Big(value) => {
             molten_preserves_core::model::signed::PackedInteger::from_be_bytes(&value.to_signed_bytes_be())
                 .map(Packed::SignedInteger)
-                .map_err(|_| super::MoltenError::Preserves("big integer bytes are not minimal".to_string()))
+                .map_err(|_| super::Failure::Preserves("big integer bytes are not minimal".to_string()))
         }
     }
 }
@@ -201,7 +201,7 @@ fn iovalue_integer(integer: &molten_preserves_core::model::signed::PackedInteger
         return Ok(super::IoValue::new(preserves::SignedInteger::from(value)));
     }
     let bytes = molten_preserves_core::writer::encode_canonical(&Packed::SignedInteger(integer.clone()));
-    preserves::read_iovalue_packed(&bytes, false).map_err(|error| super::MoltenError::Preserves(error.to_string()))
+    preserves::read_iovalue_packed(&bytes, false).map_err(|error| super::Failure::Preserves(error.to_string()))
 }
 
 fn iovalue_compound(compound: Compound, children: Vec<super::IoValue>) -> super::Result<super::IoValue> {

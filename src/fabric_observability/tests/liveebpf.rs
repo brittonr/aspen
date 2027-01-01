@@ -122,7 +122,7 @@ fn live_ebpf_stream_kill_truncation_malformed_and_generation_restart_recovery() 
     let obs = build_obs_profile();
     let (binding, ebpf) = build_ebpf_binding_and_profile();
     let (window1, ctx1) = build_window_and_context(binding.clone(), 1);
-    let mut stream = molten_node_host::observability::LinuxHostObservationStream::new(obs, ebpf, 8, 8);
+    let mut stream = molten_node_host::observability::LinuxObservationStream::new(obs, ebpf, 8, 8);
     assert_eq!(stream.state(), molten_node_host::observability::EbpfStreamState::AwaitingInitialFrame);
 
     let first = stream.ingest(molten_node_host::observability::EbpfFrameInput::Window {

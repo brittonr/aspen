@@ -29,7 +29,7 @@ fn service_commits_then_schedules_claim_timer_and_publishes_bounded_status() {
     assert_eq!(statuses.status_refs.len(), 1);
 
     let published = commit.head.clone().expect("published enqueue");
-    let claim = request(&manifest, '2', INITIAL_TICK, DeliveryOperation::Claim);
+    let claim = request(&manifest, '2', INITIAL_TICK, DispatchOperation::Claim);
     let claimed = apply_request(&mut commit, &mut timers, &mut statuses, &Request {
         manifest: &manifest,
         policy: &policy,
@@ -39,7 +39,7 @@ fn service_commits_then_schedules_claim_timer_and_publishes_bounded_status() {
         request: &claim,
     })
     .expect("claim");
-    assert_eq!(claimed.transition.kind, DeliveryTransitionKind::Claimed);
+    assert_eq!(claimed.transition.kind, DispatchTransitionKind::Claimed);
     assert_eq!(timers.observed.len(), 1);
     assert_eq!(statuses.status_refs.len(), EXPECTED_STATUS_COUNT_AFTER_CLAIM);
     assert!(!claimed.receipt.bytes.is_empty());
@@ -64,7 +64,7 @@ fn stopped_or_mismatched_system_extension_host_denies_before_storage() {
         expected: empty_expected(),
         request: &request,
     });
-    assert_eq!(result.expect_err("stopped host"), Error::Host(DeliveryIssue::HostNotRunning));
+    assert_eq!(result.expect_err("stopped host"), Error::Host(DispatchError::HostNotRunning));
     assert_eq!(commit.compare_calls, 0);
 }
 
@@ -112,7 +112,7 @@ fn duplicate_and_denied_service_requests_preserve_state_and_effects() {
     let mut statuses = MemoryStatusPort::default();
     let enqueue = enqueue_request(&manifest, '1');
     apply_current_request(&mut commit, &mut timers, &mut statuses, &manifest, &policy, &enqueue);
-    let claim = request(&manifest, '2', INITIAL_TICK, DeliveryOperation::Claim);
+    let claim = request(&manifest, '2', INITIAL_TICK, DispatchOperation::Claim);
     let claimed = apply_current_request(&mut commit, &mut timers, &mut statuses, &manifest, &policy, &claim);
     let token = claimed.transition.token.expect("claimed token");
     let before = commit.head.clone();
@@ -123,23 +123,23 @@ fn duplicate_and_denied_service_requests_preserve_state_and_effects() {
     let mut changed_claim = claim.clone();
     changed_claim.actor_id = OTHER_ACTOR_ID.to_string();
     let mut wrong_owner =
-        request(&manifest, '3', INITIAL_TICK + 1, DeliveryOperation::Acknowledge { token: token.clone() });
+        request(&manifest, '3', INITIAL_TICK + 1, DispatchOperation::Acknowledge { token: token.clone() });
     wrong_owner.actor_id = OTHER_ACTOR_ID.to_string();
-    let expired = request(&manifest, '4', token.visibility_deadline_tick, DeliveryOperation::Acknowledge {
+    let expired = request(&manifest, '4', token.visibility_deadline_tick, DispatchOperation::Acknowledge {
         token: token.clone(),
     });
     let mut stale_token = token.clone();
     stale_token.fencing_token += 1;
-    stale_token.token_ref = identify_delivery_token(&stale_token);
-    let stale = request(&manifest, '5', INITIAL_TICK + 1, DeliveryOperation::Acknowledge { token: stale_token });
+    stale_token.token_ref = identify_dispatch_token(&stale_token);
+    let stale = request(&manifest, '5', INITIAL_TICK + 1, DispatchOperation::Acknowledge { token: stale_token });
     for (request, issue) in [
-        (&changed_claim, DeliveryIssue::ConflictingDuplicateOperation),
-        (&wrong_owner, DeliveryIssue::WrongOwner),
-        (&expired, DeliveryIssue::LeaseExpired),
-        (&stale, DeliveryIssue::TokenMismatch),
+        (&changed_claim, DispatchError::ConflictingDuplicateOperation),
+        (&wrong_owner, DispatchError::WrongOwner),
+        (&expired, DispatchError::LeaseExpired),
+        (&stale, DispatchError::TokenMismatch),
     ] {
         let denied = apply_current_request(&mut commit, &mut timers, &mut statuses, &manifest, &policy, request);
-        assert_eq!(denied.transition.decision, DeliveryDecisionKind::Denied);
+        assert_eq!(denied.transition.decision, DispatchDecisionKind::Denied);
         assert_eq!(denied.transition.issue, Some(issue));
         assert_eq!(commit.head, before);
         assert_eq!(commit.compare_calls, before_calls);
@@ -166,7 +166,7 @@ fn duplicate_and_denied_service_requests_preserve_state_and_effects() {
     delegated.authority_refs.push(policy.completion_authority_ref.clone());
     let completed = apply_current_request(&mut commit, &mut timers, &mut statuses, &manifest, &policy, &delegated);
     assert_eq!(completed.receipt.status, ServiceStatus::Applied);
-    assert_eq!(completed.transition.kind, DeliveryTransitionKind::Acknowledged);
+    assert_eq!(completed.transition.kind, DispatchTransitionKind::Acknowledged);
     assert!(completed.transition.next_state.completed.contains_key(&token.item_ref));
     assert_eq!(commit.compare_calls, before_calls + 1);
 }
@@ -182,7 +182,7 @@ fn duplicate_claim_after_redb_reopen_never_returns_reclaimed_token() {
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage");
     let policy = policy();
     let manifest = manifest(&policy);
-    let claim = request(&manifest, '2', INITIAL_TICK, DeliveryOperation::Claim);
+    let claim = request(&manifest, '2', INITIAL_TICK, DispatchOperation::Claim);
     let mut timers = timer_port(false);
     let mut statuses = MemoryStatusPort::default();
     let (original_operation_ref, before) = {
@@ -192,12 +192,12 @@ fn duplicate_claim_after_redb_reopen_never_returns_reclaimed_token() {
         let claimed = apply_current_request(&mut store, &mut timers, &mut statuses, &manifest, &policy, &claim);
         let token = claimed.transition.token.expect("original token");
         let mut expiry =
-            request(&manifest, '3', token.visibility_deadline_tick, DeliveryOperation::ExpireLease { token });
+            request(&manifest, '3', token.visibility_deadline_tick, DispatchOperation::ExpireLease { token });
         expiry.authority_refs.push(policy.expiry_authority_ref.clone());
         let expired = apply_current_request(&mut store, &mut timers, &mut statuses, &manifest, &policy, &expiry);
-        assert_eq!(expired.transition.kind, DeliveryTransitionKind::RetryScheduled);
+        assert_eq!(expired.transition.kind, DispatchTransitionKind::RetryScheduled);
         let mut reclaim =
-            request(&manifest, '4', INITIAL_TICK + VISIBILITY_TICKS + RETRY_TICKS, DeliveryOperation::Claim);
+            request(&manifest, '4', INITIAL_TICK + VISIBILITY_TICKS + RETRY_TICKS, DispatchOperation::Claim);
         reclaim.actor_id = OTHER_ACTOR_ID.to_string();
         let reclaimed = apply_current_request(&mut store, &mut timers, &mut statuses, &manifest, &policy, &reclaim);
         assert_eq!(reclaimed.transition.token.as_ref().expect("reclaimed token").consumer_id, OTHER_ACTOR_ID);

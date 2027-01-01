@@ -3,8 +3,8 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub struct StatusProjectionInput<'a> {
-    pub policy: &'a DeliveryPolicy,
+pub struct PhaseProjectionInput<'a> {
+    pub policy: &'a DispatchRule,
     pub requested_limit: u32,
     pub resource_refs: &'a [String],
     pub evidence_refs: &'a [String],
@@ -12,12 +12,12 @@ pub struct StatusProjectionInput<'a> {
 
 // r[impl molten.coordination_delivery.content_refs]
 #[must_use]
-pub fn plan_delivery_worker_dispatch(
-    active: &ActiveDelivery,
-    admission: &DeliveryWorkerAdmission,
-) -> DeliveryWorkerPlan {
+pub fn plan_dispatch_worker_dispatch(
+    active: &ActiveDispatch,
+    admission: &DispatchWorkerAdmission,
+) -> DispatchWorkerPlan {
     let is_reference_set_valid = !admission.evidence_refs.is_empty()
-        && admission.evidence_refs.iter().all(|reference| valid_delivery_ref(reference));
+        && admission.evidence_refs.iter().all(|reference| valid_dispatch_ref(reference));
     let is_admitted = admission.content_verified
         && admission.provenance_current
         && admission.authority_current
@@ -25,34 +25,34 @@ pub fn plan_delivery_worker_dispatch(
         && admission.resource_admitted
         && admission.execution_admitted
         && is_reference_set_valid;
-    DeliveryWorkerPlan {
+    DispatchWorkerPlan {
         schema: DELIVERY_WORKER_PLAN_SCHEMA.to_string(),
         admitted: is_admitted,
         delivery_id: active.token.delivery_id.clone(),
         item_ref: active.item.item_ref.clone(),
         content_ref: active.item.content_ref.clone(),
-        issue: (!is_admitted).then_some(DeliveryIssue::WorkerAdmissionIncomplete),
+        issue: (!is_admitted).then_some(DispatchError::WorkerAdmissionIncomplete),
         external_effect_authorized: false,
         exact_once_claimed: false,
     }
 }
 
 // r[impl molten.coordination_delivery.retry_dlq_policy]
-pub fn project_delivery_status(
-    state: &DeliveryState,
-    input: &StatusProjectionInput<'_>,
-) -> Result<DeliveryStatus, DeliveryIssue> {
+pub fn project_dispatch_phase(
+    state: &DispatchLedger,
+    input: &PhaseProjectionInput<'_>,
+) -> Result<DispatchStatus, DispatchError> {
     let has_valid_limit = input.requested_limit > 0 && input.requested_limit <= input.policy.status_item_limit;
     let has_valid_refs = !input.resource_refs.is_empty()
         && !input.evidence_refs.is_empty()
-        && input.resource_refs.iter().chain(input.evidence_refs).all(|reference| valid_delivery_ref(reference));
+        && input.resource_refs.iter().chain(input.evidence_refs).all(|reference| valid_dispatch_ref(reference));
     if !has_valid_limit || !has_valid_refs {
-        return Err(DeliveryIssue::InvalidPolicy);
+        return Err(DispatchError::InvalidPolicy);
     }
     let mut active_claims = state
         .in_flight
         .values()
-        .map(|active| ActiveDeliveryStatus {
+        .map(|active| ActiveDispatchStatus {
             item_ref: active.item.item_ref.clone(),
             delivery_id: active.token.delivery_id.clone(),
             consumer_id: active.token.consumer_id.clone(),
@@ -67,7 +67,7 @@ pub fn project_delivery_status(
             &right.delivery_id,
         ))
     });
-    let requested_limit = usize::try_from(input.requested_limit).map_err(|_| DeliveryIssue::ArithmeticOverflow)?;
+    let requested_limit = usize::try_from(input.requested_limit).map_err(|_| DispatchError::ArithmeticOverflow)?;
     let is_truncated = active_claims.len() > requested_limit;
     active_claims.truncate(requested_limit);
     let retry_count = state.ready.values().filter(|ready| ready.attempts_in_cycle > 0).count();
@@ -79,10 +79,10 @@ pub fn project_delivery_status(
     let mut evidence_refs = input.evidence_refs.to_vec();
     evidence_refs.sort();
     evidence_refs.dedup();
-    Ok(DeliveryStatus {
+    Ok(DispatchStatus {
         schema: DELIVERY_STATUS_SCHEMA.to_string(),
         queue_id: state.queue_id.clone(),
-        state_ref: identify_delivery_state(state),
+        state_ref: identify_dispatch_state(state),
         revision: state.revision,
         policy_ref: state.policy_ref.clone(),
         maximum_attempts: input.policy.maximum_attempts,
@@ -100,6 +100,6 @@ pub fn project_delivery_status(
     })
 }
 
-fn bounded_count(length: usize) -> Result<u32, DeliveryIssue> {
-    u32::try_from(length).map_err(|_| DeliveryIssue::ArithmeticOverflow)
+fn bounded_count(length: usize) -> Result<u32, DispatchError> {
+    u32::try_from(length).map_err(|_| DispatchError::ArithmeticOverflow)
 }

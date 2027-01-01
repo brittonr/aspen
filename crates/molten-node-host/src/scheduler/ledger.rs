@@ -23,7 +23,7 @@ impl ComputeAgentConfig {
 /// Host CPU and memory deductions derived from active reservations in
 /// [`ComputeReservationLedger`].
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct HostReservationDeductions {
+pub struct ReservationDeductions {
     /// Logical host CPU cores reserved by active leases on this host.
     pub reserved_cpu_cores: u32,
     /// Host RAM in MiB (rounded up from claimed bytes) reserved by active leases on this host.
@@ -141,7 +141,7 @@ impl ComputeReservationLedger {
 
     /// Compute deterministic host CPU and RAM deductions from active reservations for `host_id`.
     #[must_use]
-    pub fn host_reservation_deductions(&self, host_id: &str) -> HostReservationDeductions {
+    pub fn host_reservation_deductions(&self, host_id: &str) -> ReservationDeductions {
         const BYTES_PER_MIB: u64 = 1_024 * 1_024;
         let mut reserved_ram_bytes: u64 = 0;
         let mut reserved_cpu_cores: u32 = 0;
@@ -165,7 +165,7 @@ impl ComputeReservationLedger {
                 reserved_cpu_cores = reserved_cpu_cores.saturating_add(1);
             }
         }
-        HostReservationDeductions {
+        ReservationDeductions {
             reserved_cpu_cores,
             reserved_memory_mib: reserved_ram_bytes.div_ceil(BYTES_PER_MIB),
         }

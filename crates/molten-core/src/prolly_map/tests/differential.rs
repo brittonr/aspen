@@ -11,13 +11,13 @@ const SOURCE_REVISION: &str = "1111111111111111111111111111111111111111";
 #[test]
 fn normalized_oracle_agreement_never_requires_cross_format_roots() {
     let profile = profile();
-    let build = build_map(&profile, &text_entries()).expect("text map");
+    let build = construct_index(&profile, &text_entries()).expect("text map");
     let oracle = oracle_observation(vec![
-        SemanticStateRow {
+        SemanticLedgerRow {
             key: "alpha".to_string(),
             value: "one".to_string(),
         },
-        SemanticStateRow {
+        SemanticLedgerRow {
             key: "beta".to_string(),
             value: "two".to_string(),
         },
@@ -27,7 +27,7 @@ fn normalized_oracle_agreement_never_requires_cross_format_roots() {
     assert!(!agreement.cross_format_root_equality_required);
     assert!(!agreement.proves_correctness);
 
-    let changed = oracle_observation(vec![SemanticStateRow {
+    let changed = oracle_observation(vec![SemanticLedgerRow {
         key: "alpha".to_string(),
         value: "changed".to_string(),
     }]);
@@ -40,28 +40,28 @@ fn normalized_oracle_agreement_never_requires_cross_format_roots() {
 #[test]
 fn one_local_consumer_cannot_trigger_shared_component_extraction() {
     let decision = classify_local_extraction(benchmark_receipt()).expect("extraction decision");
-    assert_eq!(decision.disposition, WorldBenchmarkExtractionDisposition::RetainCurrent);
+    assert_eq!(decision.disposition, PerfExtractionDisposition::RetainCurrent);
     assert!(!decision.creates_repository);
     assert!(!decision.approves_dependency);
     assert_eq!(decision.credible_consumers, ["molten-prolly-pilot"]);
 }
 
-fn oracle_observation(rows: Vec<SemanticStateRow>) -> OracleObservation {
+fn oracle_observation(rows: Vec<SemanticLedgerRow>) -> ExternalSighting {
     let source = standard_source_descriptor(reference("doltlite-build"));
-    build_oracle_observation(&source, OracleObservationInput {
+    build_external_observation(&source, ExternalSightingInput {
         adapter_ref: reference("doltlite-adapter"),
-        case: OracleCaseKind::HistoryIndependentState,
+        case: ExternalCaseKind::HistoryIndependentState,
         branch: Some("main".to_string()),
         rows,
-        outcome: OracleOutcome::EqualState,
+        outcome: ExternalOutcome::EqualState,
         backend_root: Some("backend-local-root".to_string()),
         diagnostics: Vec::new(),
     })
     .expect("oracle observation")
 }
 
-fn benchmark_receipt() -> WorldBenchmarkReceipt {
-    WorldBenchmarkReceipt {
+fn benchmark_receipt() -> PerfReceipt {
+    PerfReceipt {
         schema: WORLD_BENCHMARK_RECEIPT_SCHEMA.to_string(),
         receipt_ref: reference("benchmark-receipt"),
         plan_ref: reference("benchmark-plan"),
@@ -69,11 +69,11 @@ fn benchmark_receipt() -> WorldBenchmarkReceipt {
         profile_ref: profile().profile_ref.as_str().to_string(),
         source_revision: SOURCE_REVISION.to_string(),
         dataset_ref: reference("dataset"),
-        preparation: WorldBenchmarkPreparation::Cold,
-        class: WorldBenchmarkClass::Logical,
+        preparation: PerfPreparation::Cold,
+        class: PerfClass::Logical,
         adapters: vec!["molten-prolly-map".to_string()],
         hardware_cohort: "logical-no-hardware".to_string(),
-        bounds: WorldBenchmarkBounds {
+        bounds: PerfBounds {
             max_operations: 1,
             max_repetitions: 1,
             max_logical_bytes: 1,
@@ -90,7 +90,7 @@ fn benchmark_receipt() -> WorldBenchmarkReceipt {
         threshold_results: Vec::new(),
         unsupported_rows: Vec::new(),
         accepted: true,
-        non_claims: world_benchmark_non_claims(),
+        non_claims: perf_non_claims(),
     }
 }
 

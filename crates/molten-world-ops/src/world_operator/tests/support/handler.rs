@@ -6,23 +6,23 @@ pub(crate) const EXPECTED_PUBLISHED_RECORDS: usize = 4;
 
 #[derive(Debug)]
 pub(crate) struct FixtureHandler {
-    pub(crate) kind: WorldOperationKind,
-    pub(crate) owner: WorldComponentOwner,
+    pub(crate) kind: OpsOperationKind,
+    pub(crate) owner: OpsComponentOwner,
     pub(crate) preview_calls: usize,
     pub(crate) execute_calls: usize,
-    execute_state: WorldComponentCompletionState,
+    execute_state: OpsComponentCompletionState,
     pub(crate) claims_authority: bool,
     pub(crate) sensitive_material_present: bool,
 }
 
 impl FixtureHandler {
-    pub(crate) fn new(kind: WorldOperationKind) -> Self {
+    pub(crate) fn new(kind: OpsOperationKind) -> Self {
         Self {
             kind,
             owner: kind.owner(),
             preview_calls: 0,
             execute_calls: 0,
-            execute_state: WorldComponentCompletionState::Complete,
+            execute_state: OpsComponentCompletionState::Complete,
             claims_authority: false,
             sensitive_material_present: false,
         }
@@ -30,11 +30,11 @@ impl FixtureHandler {
 
     fn link(
         &self,
-        operation: &WorldOperationPlanNode,
-        role: WorldReceiptRole,
-        state: WorldComponentCompletionState,
-    ) -> WorldReceiptLink {
-        WorldReceiptLink {
+        operation: &OpsOperationBlueprintNode,
+        role: OpsVoucherRole,
+        state: OpsComponentCompletionState,
+    ) -> OpsVoucherLink {
+        OpsVoucherLink {
             operation_id: operation.operation_id.clone(),
             kind: operation.kind,
             owner: self.owner,
@@ -54,39 +54,39 @@ impl FixtureHandler {
 }
 
 impl WorldOperationHandler for FixtureHandler {
-    fn kind(&self) -> WorldOperationKind {
+    fn kind(&self) -> OpsOperationKind {
         self.kind
     }
 
-    fn owner(&self) -> WorldComponentOwner {
+    fn owner(&self) -> OpsComponentOwner {
         self.owner
     }
 
     fn preview(
         &mut self,
-        _plan: &WorldWorkflowPlan,
-        operation: &WorldOperationPlanNode,
-    ) -> molten_node_host::error::Result<WorldReceiptLink> {
+        _plan: &OpsWorkflowBlueprint,
+        operation: &OpsOperationBlueprintNode,
+    ) -> molten_node_host::error::Result<OpsVoucherLink> {
         self.preview_calls += 1;
-        Ok(self.link(operation, WorldReceiptRole::ComponentPlan, WorldComponentCompletionState::Planned))
+        Ok(self.link(operation, OpsVoucherRole::ComponentPlan, OpsComponentCompletionState::Planned))
     }
 
     fn execute(
         &mut self,
-        _plan: &WorldWorkflowPlan,
-        operation: &WorldOperationPlanNode,
-        admission: Option<&WorldOperationApplyAdmission>,
-    ) -> molten_node_host::error::Result<WorldReceiptLink> {
+        _plan: &OpsWorkflowBlueprint,
+        operation: &OpsOperationBlueprintNode,
+        admission: Option<&OpsOperationApplyAdmission>,
+    ) -> molten_node_host::error::Result<OpsVoucherLink> {
         if operation.kind.is_mutating() {
             assert!(admission.is_some(), "mutating fixture operation requires admission");
         } else {
             assert!(admission.is_none(), "read-only fixture operation has no mutation admission");
         }
         self.execute_calls += 1;
-        let role = if self.execute_state == WorldComponentCompletionState::Unknown {
-            WorldReceiptRole::Reconciliation
+        let role = if self.execute_state == OpsComponentCompletionState::Unknown {
+            OpsVoucherRole::Reconciliation
         } else {
-            WorldReceiptRole::ComponentReceipt
+            OpsVoucherRole::ComponentReceipt
         };
         Ok(self.link(operation, role, self.execute_state))
     }
@@ -100,11 +100,11 @@ pub(crate) struct FixtureFacts {
 impl WorldOperationCurrentFactsPort for FixtureFacts {
     fn observe_current(
         &mut self,
-        plan: &WorldWorkflowPlan,
-        operation: &WorldOperationPlanNode,
-    ) -> molten_node_host::error::Result<WorldOperationCurrentFacts> {
+        plan: &OpsWorkflowBlueprint,
+        operation: &OpsOperationBlueprintNode,
+    ) -> molten_node_host::error::Result<OpsOperationCurrentFacts> {
         self.observations += 1;
-        Ok(WorldOperationCurrentFacts {
+        Ok(OpsOperationCurrentFacts {
             plan_ref: plan.plan_ref.clone(),
             operation_id: operation.operation_id.clone(),
             observed_head: plan.expected_head.clone(),
@@ -116,7 +116,7 @@ impl WorldOperationCurrentFactsPort for FixtureFacts {
             policy_ref: plan.policy_ref.clone(),
             authority_observation_ref: plan.authority_observation_ref.clone(),
             profile_ref: operation.profile_ref.clone(),
-            profile_status: WorldProfileStatus::Admitted,
+            profile_status: OpsProfileStatus::Admitted,
         })
     }
 }
@@ -134,7 +134,7 @@ impl WorldWorkflowRecordPort for RecordingPort {
 }
 
 pub(crate) fn fixture_handlers(
-    special: Option<(WorldOperationKind, WorldComponentCompletionState)>,
+    special: Option<(OpsOperationKind, OpsComponentCompletionState)>,
 ) -> Vec<FixtureHandler> {
     super::request::operation_kinds()
         .into_iter()

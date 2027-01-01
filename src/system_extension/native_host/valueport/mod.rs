@@ -22,10 +22,10 @@ impl NativeCallbackValuePort for CapabilityCallbackValuePort {
         &mut self,
         value_ref: &str,
         maximum_bytes: u64,
-    ) -> std::result::Result<crate::system_extension::NativeCallbackValue, super::ValuePortFailure> {
+    ) -> std::result::Result<crate::system_extension::GuestCallbackValue, super::ValuePortFailure> {
         let path = value_path(value_ref)?;
         let bytes = self.namespace.read(&path, maximum_bytes).map_err(read_failure)?;
-        let value = crate::system_extension::NativeCallbackValue {
+        let value = crate::system_extension::GuestCallbackValue {
             value_ref: value_ref.to_string(),
             bytes,
         };
@@ -35,7 +35,7 @@ impl NativeCallbackValuePort for CapabilityCallbackValuePort {
 
     fn publish(
         &mut self,
-        value: &crate::system_extension::NativeCallbackValue,
+        value: &crate::system_extension::GuestCallbackValue,
         maximum_bytes: u64,
     ) -> std::result::Result<super::ValuePublicationReceipt, super::ValuePortFailure> {
         super::admit_callback_value(value, maximum_bytes)?;

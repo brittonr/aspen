@@ -17,26 +17,26 @@ pub(super) fn reference(seed: char) -> String {
     format!("blake3:{}", seed.to_string().repeat(64))
 }
 
-pub(super) fn profile() -> WorldBenchmarkProfile {
-    WorldBenchmarkProfile {
+pub(super) fn profile() -> PerfSpec {
+    PerfSpec {
         schema: WORLD_BENCHMARK_PROFILE_SCHEMA.to_string(),
         profile_ref: reference('a'),
         source_revision: SOURCE_REVISION.to_string(),
         dataset_ref: reference('b'),
-        preparation: WorldBenchmarkPreparation::Cold,
-        class: WorldBenchmarkClass::Logical,
+        preparation: PerfPreparation::Cold,
+        class: PerfClass::Logical,
         adapters: vec![ADAPTER.to_string()],
         operations: vec![
-            WorldBenchmarkOperation::RootBranch,
-            WorldBenchmarkOperation::FirstMutation,
-            WorldBenchmarkOperation::RepeatedMutation,
-            WorldBenchmarkOperation::Diff,
-            WorldBenchmarkOperation::MergePlan,
-            WorldBenchmarkOperation::CapsuleExport,
-            WorldBenchmarkOperation::Replication,
-            WorldBenchmarkOperation::RetentionPlan,
+            PerfOperation::RootBranch,
+            PerfOperation::FirstMutation,
+            PerfOperation::RepeatedMutation,
+            PerfOperation::Diff,
+            PerfOperation::MergePlan,
+            PerfOperation::CapsuleExport,
+            PerfOperation::Replication,
+            PerfOperation::RetentionPlan,
         ],
-        bounds: WorldBenchmarkBounds {
+        bounds: PerfBounds {
             max_operations: LOGICAL_OPERATION_COUNT,
             max_repetitions: REPETITIONS,
             max_logical_bytes: LOGICAL_BYTES,
@@ -51,20 +51,20 @@ pub(super) fn profile() -> WorldBenchmarkProfile {
         },
         repetitions: REPETITIONS,
         hardware_cohort: "fixture-host-v1".to_string(),
-        thresholds: vec![WorldBenchmarkThreshold {
+        thresholds: vec![PerfThreshold {
             name: "mutation-physical-write-ceiling".to_string(),
-            metric: WorldBenchmarkMetricKind::PhysicalBytesWritten,
+            metric: PerfMetricKind::PhysicalBytesWritten,
             maximum: LOGICAL_BYTES,
             operation: None,
         }],
     }
 }
 
-pub(super) fn dataset(profile: &WorldBenchmarkProfile) -> WorldBenchmarkDataset {
-    WorldBenchmarkDataset {
+pub(super) fn dataset(profile: &PerfSpec) -> PerfDataset {
+    PerfDataset {
         dataset_ref: profile.dataset_ref.clone(),
         source_revision: profile.source_revision.clone(),
-        shape: WorldBenchmarkDatasetShape::Synthetic,
+        shape: PerfDatasetShape::Synthetic,
         preparation: profile.preparation,
         logical_bytes: LOGICAL_BYTES,
         object_count: OBJECT_COUNT,
@@ -77,10 +77,10 @@ pub(super) fn dataset(profile: &WorldBenchmarkProfile) -> WorldBenchmarkDataset 
     }
 }
 
-pub(super) fn fixture(profile: &WorldBenchmarkProfile) -> DeterministicWorldBenchmarkFixture {
+pub(super) fn fixture(profile: &PerfSpec) -> DeterministicWorldBenchmarkFixture {
     DeterministicWorldBenchmarkFixture {
         dataset: dataset(profile),
-        preparation: WorldBenchmarkPreparationObservation {
+        preparation: PerfPreparationObservation {
             dataset_ref: profile.dataset_ref.clone(),
             source_revision: profile.source_revision.clone(),
             preparation: profile.preparation,

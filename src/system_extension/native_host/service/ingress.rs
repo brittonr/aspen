@@ -10,7 +10,7 @@ where
     pub fn status(&self) -> std::result::Result<CanonicalStatus, Failure> {
         let instance = self.instance()?;
         let operator = self.host.operator_status()?;
-        let recovery = classify_native_recovery(&instance);
+        let recovery = classify_guest_restore(&instance);
         let value = crate::codec::record(STATUS_RECORD, vec![
             crate::codec::string(NATIVE_STATUS_SCHEMA),
             crate::codec::string(CLAIM_LEVEL),
@@ -59,7 +59,7 @@ where
         self.replace_instance(next)
     }
 
-    pub(super) fn replace_instance(&mut self, next: NativeInstanceRecord) -> std::result::Result<(), Failure> {
+    pub(super) fn replace_instance(&mut self, next: GuestInstanceRecord) -> std::result::Result<(), Failure> {
         save_shared(&self.journal, &next)?;
         *lock_instance(&self.instance)? = next;
         Ok(())
@@ -75,7 +75,7 @@ where
 
     fn submit(
         &mut self,
-        ingress: &NativeIngressEnvelope,
+        ingress: &GuestIngressEnvelope,
         logical_tick: u64,
     ) -> std::result::Result<IngressResult, Self::Error> {
         self.ingress(ingress, logical_tick)
@@ -88,9 +88,9 @@ where
     E: FabricEffectPort + ?Sized,
     J: NativeHostJournal,
 {
-    pub(super) profile: &'a AdmittedNativeHostProfile,
+    pub(super) profile: &'a AdmittedGuestDaemonProfile,
     pub(super) journal: std::sync::Arc<std::sync::Mutex<J>>,
-    pub(super) instance: std::sync::Arc<std::sync::Mutex<NativeInstanceRecord>>,
+    pub(super) instance: std::sync::Arc<std::sync::Mutex<GuestInstanceRecord>>,
     pub(super) delegate: &'a mut E,
 }
 
@@ -104,19 +104,19 @@ where
         binding: &crate::fabric::CanonicalPortBinding,
         effect: &TypedEffectRequest,
     ) -> crate::fabric::FabricPortResult<PortEffectOutput> {
-        let operation_ref = native_identity_ref(&[
+        let operation_ref = guest_identity_ref(&[
             "native-effect-operation-v2",
             &effect.request_ref,
             &binding.binding_ref,
             &effect.generation.to_string(),
         ]);
-        let operation = NativeOperationRecord {
+        let operation = GuestOperationRecord {
             schema: NATIVE_OPERATION_SCHEMA.to_string(),
             operation_ref: operation_ref.clone(),
             parent_ref: effect.request_ref.clone(),
-            kind: NativeOperationKind::Effect,
+            kind: GuestOperationKind::Effect,
             generation: effect.generation,
-            state: NativeOperationState::IntentCommitted,
+            state: GuestOperationState::IntentCommitted,
             terminal_ref: None,
             is_retry_permitted: false,
         };
@@ -127,7 +127,7 @@ where
                 .instance
                 .lock()
                 .map_err(|_| crate::fabric::FabricPortError::storage("native effect instance state is unavailable"))?;
-            commit_native_operation_intent(self.profile, &current, operation)
+            commit_guest_operation_intent(self.profile, &current, operation)
                 .map_err(|_| crate::fabric::FabricPortError::storage("native effect intent admission failed"))?
         };
         save_shared(&self.journal, &next)
@@ -145,8 +145,8 @@ where
             .route(binding, effect)
             .and_then(|output| admit_materialized_effect_output(self.profile, &output).map(|()| output));
         let (state, terminal_ref) = match &outcome {
-            Ok(output) => (NativeOperationState::Terminal, Some(output.output_ref.clone())),
-            Err(_) => (NativeOperationState::Unknown, None),
+            Ok(output) => (GuestOperationState::Terminal, Some(output.output_ref.clone())),
+            Err(_) => (GuestOperationState::Unknown, None),
         };
         self.record_routed_outcome(&operation_ref, state, terminal_ref)?;
         outcome
@@ -165,7 +165,7 @@ where
     fn record_routed_outcome(
         &self,
         operation_ref: &str,
-        state: NativeOperationState,
+        state: GuestOperationState,
         terminal_ref: Option<String>,
     ) -> crate::fabric::FabricPortResult<()> {
         let current = self
@@ -173,7 +173,7 @@ where
             .lock()
             .map_err(|_| crate::fabric::FabricPortError::uncertain(EFFECT_UNRECORDED_STATE))?
             .clone();
-        let next = observe_native_operation(&current, operation_ref, state, terminal_ref)
+        let next = observe_guest_operation(&current, operation_ref, state, terminal_ref)
             .map_err(|_| crate::fabric::FabricPortError::uncertain(EFFECT_UNRECORDED_ADMISSION))?;
         save_shared(&self.journal, &next)
             .map_err(|_| crate::fabric::FabricPortError::uncertain(EFFECT_UNRECORDED_JOURNAL))?;
@@ -191,10 +191,10 @@ const EFFECT_UNRECORDED_JOURNAL: &str = "native effect was routed but its outcom
 
 // r[impl molten.system_extension.native_host.effect_completion_value]
 fn admit_materialized_effect_output(
-    profile: &AdmittedNativeHostProfile,
+    profile: &AdmittedGuestDaemonProfile,
     output: &PortEffectOutput,
 ) -> crate::fabric::FabricPortResult<()> {
-    molten_core::system_extension::admit_native_effect_output(
+    molten_core::system_extension::admit_guest_effect_output(
         profile,
         &output.output_ref,
         output.materialized_output.as_ref(),
@@ -207,13 +207,13 @@ fn admit_materialized_effect_output(
 }
 
 pub(super) fn initial_instance(
-    profile: &AdmittedNativeHostProfile,
-    executable: &AdmittedNativeExecutable,
+    profile: &AdmittedGuestDaemonProfile,
+    executable: &AdmittedGuestExecutable,
     admitted: &AdmittedManifest,
-) -> NativeInstanceRecord {
-    NativeInstanceRecord {
+) -> GuestInstanceRecord {
+    GuestInstanceRecord {
         schema: NATIVE_INSTANCE_STATE_SCHEMA.to_string(),
-        instance_id: native_identity_ref(&[
+        instance_id: guest_identity_ref(&[
             "native-instance-v2",
             &admitted.manifest().extension_id,
             &admitted.manifest().service_id,
@@ -247,14 +247,14 @@ pub(super) fn initial_instance(
 }
 
 pub(super) fn lock_instance(
-    instance: &std::sync::Arc<std::sync::Mutex<NativeInstanceRecord>>,
-) -> std::result::Result<std::sync::MutexGuard<'_, NativeInstanceRecord>, Failure> {
+    instance: &std::sync::Arc<std::sync::Mutex<GuestInstanceRecord>>,
+) -> std::result::Result<std::sync::MutexGuard<'_, GuestInstanceRecord>, Failure> {
     instance.lock().map_err(|_| Failure::StatePoisoned)
 }
 
 pub(super) fn save_shared<J: NativeHostJournal>(
     journal: &std::sync::Arc<std::sync::Mutex<J>>,
-    instance: &NativeInstanceRecord,
+    instance: &GuestInstanceRecord,
 ) -> std::result::Result<(), Failure> {
     journal
         .lock()

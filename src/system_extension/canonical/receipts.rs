@@ -78,7 +78,7 @@ pub(crate) fn callback_receipt(
 pub struct PortEffectOutput {
     pub output_schema_ref: String,
     pub output_ref: String,
-    pub materialized_output: Option<super::NativeCallbackValue>,
+    pub materialized_output: Option<super::GuestCallbackValue>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,7 +89,7 @@ pub struct EffectCompletion {
     pub request_ref: String,
     pub generation: u64,
     pub output_ref: String,
-    pub materialized_output: Option<super::NativeCallbackValue>,
+    pub materialized_output: Option<super::GuestCallbackValue>,
     pub value: preserves::IOValue,
 }
 
@@ -247,7 +247,7 @@ pub fn service_readiness(
         super::inspect::field("generation", crate::codec::u64_value(state.generation.get())),
         super::inspect::field("phase", crate::codec::string(state.phase.as_str())),
         super::inspect::field("health", crate::codec::string(state.health.as_str())),
-        super::inspect::field("ready", crate::codec::bool_value(is_ready)),
+        super::inspect::field("ready", crate::codec::bool_value(crate::codec::BooleanAtom::from(is_ready))),
         super::inspect::field("action", crate::codec::string(action)),
         super::inspect::field("boundary-ref", crate::codec::string(boundary_ref)),
         super::inspect::checks_value(&[

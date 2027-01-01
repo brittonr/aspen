@@ -68,7 +68,7 @@ pub(super) fn r#ref(
         crate::codec::u64_value(state.profile.service_generation),
         crate::codec::u64_value(state.current_term),
         crate::codec::u64_value(state.commit_index),
-        crate::codec::bool_value(matches!(state.rejoin, ReplicaRejoin::Recovering(_))),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(matches!(state.rejoin, ReplicaRejoin::Recovering(_)))),
         crate::codec::sequence(durable_record_refs.iter().map(crate::codec::string).collect()),
         snapshot_value,
     ]))

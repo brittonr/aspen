@@ -1,6 +1,6 @@
 /// A receiver-issued transfer is staged outside trusted local registries.
 pub struct StagedObject {
-    pub(super) object_ref: molten_core::dag_sync::DagObjectRef,
+    pub(super) object_ref: molten_core::dag_sync::GraphObjectRef,
     pub(super) origin: crate::mesh::envelope::network::VerifiedRecord,
     pub(super) transport_ref: String,
     pub(super) encoded_bytes: u64,
@@ -14,7 +14,7 @@ pub struct NetworkDagPort<'a> {
     pub signing: crate::mesh::envelope::signatures::SigningInput<'a>,
     pub verification: crate::mesh::envelope::signatures::VerificationInput<'a>,
     pub session_ref: &'a str,
-    pub peer: molten_core::dag_sync::DagPeerId,
+    pub peer: molten_core::dag_sync::GraphPeerId,
     pub maximum_bytes: u64,
     pub remaining_bytes: u64,
     pub timeout: std::time::Duration,
@@ -28,7 +28,7 @@ pub struct NetworkDagPort<'a> {
 impl NetworkDagPort<'_> {
     fn send_signed_request(
         &mut self,
-        request: &molten_core::dag_sync::DagFetchRequest,
+        request: &molten_core::dag_sync::GraphFetchRequest,
         maximum_bytes: u64,
     ) -> crate::failures::Result<String> {
         let payload = crate::codec::record("federation-fetch-v1", vec![
@@ -65,7 +65,7 @@ impl NetworkDagPort<'_> {
 
     fn receive_correlated_response(
         &mut self,
-        request: &molten_core::dag_sync::DagFetchRequest,
+        request: &molten_core::dag_sync::GraphFetchRequest,
         request_ref: &str,
         maximum_bytes: u64,
     ) -> crate::failures::Result<crate::mesh::envelope::network::VerifiedRecord> {
@@ -117,7 +117,7 @@ impl NetworkDagPort<'_> {
 impl crate::dag_sync::DagTransportPort for NetworkDagPort<'_> {
     fn request(
         &mut self,
-        request: &molten_core::dag_sync::DagFetchRequest,
+        request: &molten_core::dag_sync::GraphFetchRequest,
     ) -> crate::failures::Result<crate::dag_sync::DagTransferOutcome> {
         if self.staged.borrow().is_some() || request.assigned_peer.as_ref() != Some(&self.peer) {
             return Err(invalid("federation transfer has pending bytes or unassigned peer"));

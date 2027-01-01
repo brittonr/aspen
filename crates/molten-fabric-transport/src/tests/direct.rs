@@ -93,8 +93,11 @@ pub(super) fn direct_peer_binding_denies_early_data_and_every_authenticated_bind
     .expect("budget");
     let source = ReceiveSource::from(std::net::Ipv4Addr::LOCALHOST);
     let admitted = gate.admit_inbound(source, observed.clone(), 0).expect("admitted");
-    assert_eq!(validate_direct_peer(&admitted, &expected, &protocol, true), Ok(()));
-    assert_eq!(validate_direct_peer(&admitted, &expected, &protocol, false), Err(DirectStreamIssue::EarlyData));
+    assert_eq!(validate_direct_peer(&admitted, &expected, &protocol, DirectSessionState::Established), Ok(()));
+    assert_eq!(
+        validate_direct_peer(&admitted, &expected, &protocol, DirectSessionState::EarlyData),
+        Err(DirectStreamIssue::EarlyData)
+    );
     for issue in [
         DirectStreamIssue::WrongPeer,
         DirectStreamIssue::WrongContext,
@@ -117,7 +120,7 @@ pub(super) fn direct_peer_binding_denies_early_data_and_every_authenticated_bind
             | DirectStreamIssue::EarlyData => unreachable!("closed test case inventory"),
         }
         let admitted = gate.admit_inbound(source, changed, 0).expect("cheap gate admits bounded observation");
-        assert_eq!(validate_direct_peer(&admitted, &expected, &protocol, true), Err(issue));
+        assert_eq!(validate_direct_peer(&admitted, &expected, &protocol, DirectSessionState::Established), Err(issue));
     }
 }
 

@@ -3,64 +3,64 @@ use super::super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub fn required_world_replay_closure(
-    trace: &WorldTransitionTrace,
-    commits: &[WorldReplayCommitClosure],
-    additional: &[WorldReplayClosureRequirement],
-) -> Vec<WorldReplayClosureRequirement> {
+pub fn required_playback_bundle(
+    trace: &PlaybackTransitionTrail,
+    commits: &[PlaybackCommitClosure],
+    additional: &[PlaybackClosureRequirement],
+) -> Vec<PlaybackClosureRequirement> {
     let mut requirements = alloc::collections::BTreeSet::new();
-    requirements.insert(WorldReplayClosureRequirement {
+    requirements.insert(PlaybackClosureRequirement {
         object_ref: trace.trace_ref.clone(),
-        role: WorldReplayCapsuleMemberRole::Trace,
+        role: PlaybackPodMemberRole::Trace,
     });
-    requirements.insert(WorldReplayClosureRequirement {
+    requirements.insert(PlaybackClosureRequirement {
         object_ref: trace.profile.profile_ref.as_str().to_string(),
-        role: WorldReplayCapsuleMemberRole::RuntimeProfile,
+        role: PlaybackPodMemberRole::RuntimeProfile,
     });
     if let Some(cohort_ref) = &trace.profile.cohort_ref {
-        requirements.insert(WorldReplayClosureRequirement {
+        requirements.insert(PlaybackClosureRequirement {
             object_ref: cohort_ref.as_str().to_string(),
-            role: WorldReplayCapsuleMemberRole::RuntimeCohort,
+            role: PlaybackPodMemberRole::RuntimeCohort,
         });
     }
     if let Some(descriptor_ref) = &trace.profile.snapshot_descriptor_ref {
-        requirements.insert(WorldReplayClosureRequirement {
+        requirements.insert(PlaybackClosureRequirement {
             object_ref: descriptor_ref.clone(),
-            role: WorldReplayCapsuleMemberRole::SnapshotDescriptor,
+            role: PlaybackPodMemberRole::SnapshotDescriptor,
         });
     }
     for step in &trace.steps {
-        requirements.insert(WorldReplayClosureRequirement {
+        requirements.insert(PlaybackClosureRequirement {
             object_ref: step.input.input_ref.clone(),
-            role: WorldReplayCapsuleMemberRole::TransitionInput,
+            role: PlaybackPodMemberRole::TransitionInput,
         });
     }
-    requirements.extend(commits.iter().flat_map(commit_closure_requirements));
+    requirements.extend(commits.iter().flat_map(commit_bundle_requirements));
     requirements.extend(additional.iter().cloned());
     requirements.into_iter().collect()
 }
 
-fn commit_closure_requirements(commit: &WorldReplayCommitClosure) -> Vec<WorldReplayClosureRequirement> {
+fn commit_bundle_requirements(commit: &PlaybackCommitClosure) -> Vec<PlaybackClosureRequirement> {
     let mut entries = Vec::with_capacity(commit.roots.len().saturating_mul(2).saturating_add(1));
-    entries.push(WorldReplayClosureRequirement {
+    entries.push(PlaybackClosureRequirement {
         object_ref: commit.commit_ref.as_str().to_string(),
-        role: WorldReplayCapsuleMemberRole::WorldCommit,
+        role: PlaybackPodMemberRole::WorldCommit,
     });
-    entries.extend(commit.roots.iter().flat_map(root_closure_requirements));
+    entries.extend(commit.roots.iter().flat_map(root_bundle_requirements));
     entries
 }
 
-fn root_closure_requirements(
-    root: &crate::world_commit::WorldRootRef,
-) -> impl Iterator<Item = WorldReplayClosureRequirement> {
+fn root_bundle_requirements(
+    root: &crate::world_commit::RevisionRootRef,
+) -> impl Iterator<Item = PlaybackClosureRequirement> {
     let object_ref = root.as_str().to_string();
-    let semantic = semantic_root_role(root.kind()).map(|role| WorldReplayClosureRequirement {
+    let semantic = semantic_root_role(root.kind()).map(|role| PlaybackClosureRequirement {
         object_ref: object_ref.clone(),
         role,
     });
-    let typed = WorldReplayClosureRequirement {
+    let typed = PlaybackClosureRequirement {
         object_ref,
-        role: WorldReplayCapsuleMemberRole::TypedRoot(root.kind()),
+        role: PlaybackPodMemberRole::TypedRoot(root.kind()),
     };
     core::iter::once(typed).chain(semantic)
 }
@@ -68,30 +68,28 @@ fn root_closure_requirements(
 /// The capsule members the observation boundary requires: the inventory, the
 /// ledger, and each detached opaque diagnostic.
 // r[impl molten.world_replay_boundary.observations]
-pub fn required_world_replay_boundary_closure(
-    boundary: &WorldReplayObservationBoundary,
-) -> Vec<WorldReplayClosureRequirement> {
+pub fn required_playback_boundary_bundle(boundary: &PlaybackSightingEdge) -> Vec<PlaybackClosureRequirement> {
     let mut requirements = vec![
-        WorldReplayClosureRequirement {
+        PlaybackClosureRequirement {
             object_ref: boundary.inventory.inventory_ref.clone(),
-            role: WorldReplayCapsuleMemberRole::SourceInventory,
+            role: PlaybackPodMemberRole::SourceInventory,
         },
-        WorldReplayClosureRequirement {
+        PlaybackClosureRequirement {
             object_ref: boundary.ledger.ledger_ref.clone(),
-            role: WorldReplayCapsuleMemberRole::ObservationLedger,
+            role: PlaybackPodMemberRole::ObservationLedger,
         },
     ];
-    requirements.extend(boundary.opaque_diagnostics.iter().map(|diagnostic| WorldReplayClosureRequirement {
+    requirements.extend(boundary.opaque_diagnostics.iter().map(|diagnostic| PlaybackClosureRequirement {
         object_ref: diagnostic.descriptor_ref.clone(),
-        role: WorldReplayCapsuleMemberRole::OpaqueDiagnostic,
+        role: PlaybackPodMemberRole::OpaqueDiagnostic,
     }));
     requirements
 }
 
-pub(crate) fn validate_commit_closure(
-    trace: &WorldTransitionTrace,
-    commits: &[WorldReplayCommitClosure],
-) -> Vec<WorldReplayIssue> {
+pub(crate) fn validate_commit_bundle(
+    trace: &PlaybackTransitionTrail,
+    commits: &[PlaybackCommitClosure],
+) -> Vec<PlaybackIssue> {
     let mut issues = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
     let mut by_ref = alloc::collections::BTreeMap::new();
     for commit in commits {
@@ -108,25 +106,25 @@ pub(crate) fn validate_commit_closure(
     super::bounded_sorted_issues(issues, MAX_WORLD_REPLAY_DIAGNOSTICS)
 }
 
-fn duplicate_commit_issue(commit_ref: &str) -> WorldReplayIssue {
-    WorldReplayIssue::DuplicateCommit(commit_ref.to_string())
+fn duplicate_commit_issue(commit_ref: &str) -> PlaybackIssue {
+    PlaybackIssue::DuplicateCommit(commit_ref.to_string())
 }
 
-fn unverified_commit_issue(commit_ref: &str) -> WorldReplayIssue {
-    WorldReplayIssue::CommitIdentityUnverified(commit_ref.to_string())
+fn unverified_commit_issue(commit_ref: &str) -> PlaybackIssue {
+    PlaybackIssue::CommitIdentityUnverified(commit_ref.to_string())
 }
 
-pub(crate) fn validate_capsule_closure(
-    capsule: &WorldReplayCapsule,
-    requirements: &[WorldReplayClosureRequirement],
+pub(crate) fn validate_capsule_bundle(
+    capsule: &PlaybackPod,
+    requirements: &[PlaybackClosureRequirement],
     maximum: usize,
-) -> Vec<WorldReplayIssue> {
+) -> Vec<PlaybackIssue> {
     let required = requirements.iter().cloned().collect::<alloc::collections::BTreeSet<_>>();
     let provided = capsule
         .members
         .iter()
         .flat_map(|member| {
-            member.roles.iter().map(|role| WorldReplayClosureRequirement {
+            member.roles.iter().map(|role| PlaybackClosureRequirement {
                 object_ref: member.object_ref.clone(),
                 role: *role,
             })
@@ -134,13 +132,13 @@ pub(crate) fn validate_capsule_closure(
         .collect::<alloc::collections::BTreeSet<_>>();
     let mut issues = Vec::with_capacity(maximum);
     for missing in required.difference(&provided) {
-        issues.push(WorldReplayIssue::MissingClosureRole {
+        issues.push(PlaybackIssue::MissingClosureRole {
             object_ref: missing.object_ref.clone(),
             role: missing.role.label(),
         });
     }
     for extra in provided.difference(&required) {
-        issues.push(WorldReplayIssue::UndeclaredClosureRole {
+        issues.push(PlaybackIssue::UndeclaredClosureRole {
             object_ref: extra.object_ref.clone(),
             role: extra.role.label(),
         });
@@ -148,12 +146,12 @@ pub(crate) fn validate_capsule_closure(
     super::bounded_sorted_issues(issues, maximum)
 }
 
-fn semantic_root_role(kind: crate::world_commit::RootKind) -> Option<WorldReplayCapsuleMemberRole> {
+fn semantic_root_role(kind: crate::world_commit::RootKind) -> Option<PlaybackPodMemberRole> {
     match kind {
-        crate::world_commit::RootKind::Artifact => Some(WorldReplayCapsuleMemberRole::Artifact),
-        crate::world_commit::RootKind::Schema => Some(WorldReplayCapsuleMemberRole::Schema),
-        crate::world_commit::RootKind::Policy => Some(WorldReplayCapsuleMemberRole::Policy),
-        crate::world_commit::RootKind::RuntimeProfile => Some(WorldReplayCapsuleMemberRole::RuntimeProfile),
+        crate::world_commit::RootKind::Artifact => Some(PlaybackPodMemberRole::Artifact),
+        crate::world_commit::RootKind::Schema => Some(PlaybackPodMemberRole::Schema),
+        crate::world_commit::RootKind::Policy => Some(PlaybackPodMemberRole::Policy),
+        crate::world_commit::RootKind::RuntimeProfile => Some(PlaybackPodMemberRole::RuntimeProfile),
         crate::world_commit::RootKind::DurableState
         | crate::world_commit::RootKind::Tasks
         | crate::world_commit::RootKind::History
@@ -166,13 +164,13 @@ fn semantic_root_role(kind: crate::world_commit::RootKind) -> Option<WorldReplay
     }
 }
 
-fn validate_commit_roots(commit: &WorldReplayCommitClosure) -> Vec<WorldReplayIssue> {
+fn validate_commit_roots(commit: &PlaybackCommitClosure) -> Vec<PlaybackIssue> {
     let mut root_kinds = alloc::collections::BTreeSet::new();
     commit
         .roots
         .iter()
         .filter(|root| !root_kinds.insert(root.kind()))
-        .map(|root| WorldReplayIssue::DuplicateCommitRoot {
+        .map(|root| PlaybackIssue::DuplicateCommitRoot {
             commit_ref: commit.commit_ref.as_str().to_string(),
             root_kind: root.kind(),
         })
@@ -180,9 +178,9 @@ fn validate_commit_roots(commit: &WorldReplayCommitClosure) -> Vec<WorldReplayIs
 }
 
 fn validate_required_commits<'a>(
-    trace: &WorldTransitionTrace,
-    by_ref: &alloc::collections::BTreeMap<&'a str, &'a WorldReplayCommitClosure>,
-) -> Vec<WorldReplayIssue> {
+    trace: &PlaybackTransitionTrail,
+    by_ref: &alloc::collections::BTreeMap<&'a str, &'a PlaybackCommitClosure>,
+) -> Vec<PlaybackIssue> {
     let mut issues = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
     let mut required = alloc::collections::BTreeSet::new();
     required.insert(trace.initial_commit.as_str());
@@ -206,10 +204,10 @@ fn validate_required_commits<'a>(
     issues
 }
 
-fn missing_commit_issue(commit_ref: &str) -> WorldReplayIssue {
-    WorldReplayIssue::MissingCommit(commit_ref.to_string())
+fn missing_commit_issue(commit_ref: &str) -> PlaybackIssue {
+    PlaybackIssue::MissingCommit(commit_ref.to_string())
 }
 
-fn commit_parent_mismatch_issue(commit_ref: &str) -> WorldReplayIssue {
-    WorldReplayIssue::CommitParentMismatch(commit_ref.to_string())
+fn commit_parent_mismatch_issue(commit_ref: &str) -> PlaybackIssue {
+    PlaybackIssue::CommitParentMismatch(commit_ref.to_string())
 }

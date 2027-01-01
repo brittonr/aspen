@@ -46,7 +46,7 @@ pub struct ContinuitySnapshotCaptureRequest {
     pub prolly_nodes: Vec<ProllyNodeObservation>,
     pub mantle_blobs: Vec<MantleCasBlobObservation>,
     pub retention_cohort_ref: String,
-    pub capture_request: molten_core::world_commit::CaptureRequest,
+    pub capture_request: molten_core::world_commit::RecordRequest,
     pub rechecks: Vec<molten_core::world_commit::RevisionRecheck>,
 }
 
@@ -56,7 +56,7 @@ pub struct ContinuitySnapshotCaptureRequest {
 pub struct CanonicalContinuityCommit {
     pub kind: ContinuitySnapshotKind,
     pub commit_ref: molten_core::world_commit::WorldCommitRef,
-    pub core: molten_core::world_commit::WorldCommitCore,
+    pub core: molten_core::world_commit::RevisionBase,
     pub prolly_root_ref: String,
     pub mantle_blob_refs: Vec<String>,
     pub retention_cohort_ref: String,

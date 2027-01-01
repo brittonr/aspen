@@ -4,7 +4,7 @@ const PUBLICATIONS_PER_EFFECT: usize = 5;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordedEffect {
-    pub record: crate::system_extension::NativeCallbackValue,
+    pub record: crate::system_extension::GuestCallbackValue,
     pub response_bytes: Vec<u8>,
     pub entry: crate::playback::EffectLogEntry,
 }

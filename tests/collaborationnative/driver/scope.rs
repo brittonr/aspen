@@ -135,7 +135,7 @@ pub(super) fn publish_command(
     intent: &super::operations::Intent,
 ) -> crate::producer::Result<()> {
     let bytes = molten::codec::canonical_bytes(&molten::collaboration_scope::intent_value(&intent.prepared.request))?;
-    let value = molten::system_extension::NativeCallbackValue {
+    let value = molten::system_extension::GuestCallbackValue {
         value_ref: molten::codec::content_ref_from_bytes(&bytes),
         bytes,
     };

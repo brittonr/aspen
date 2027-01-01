@@ -17,39 +17,39 @@ pub const MAX_WORLD_HEAD_LABEL_BYTES: usize = 128;
 pub const MAX_WORLD_HEAD_METADATA_ENTRIES: usize = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadClaim {
-    pub branch_id: super::WorldBranchId,
-    pub branch_class: super::WorldBranchClass,
+pub struct TipClaim {
+    pub branch_id: super::TipBranchId,
+    pub branch_class: super::TipBranchClass,
     pub expected_head: Option<crate::world_commit::WorldCommitRef>,
     pub successor_head: crate::world_commit::WorldCommitRef,
     pub expected_generation: u64,
     pub successor_generation: u64,
-    pub purpose: super::WorldHeadPurpose,
+    pub purpose: super::TipPurpose,
     pub policy_ref: super::WorldHeadPolicyRef,
     pub source_heads: Vec<crate::world_commit::WorldCommitRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadState {
-    pub branch_id: super::WorldBranchId,
-    pub branch_class: super::WorldBranchClass,
+pub struct TipState {
+    pub branch_id: super::TipBranchId,
+    pub branch_class: super::TipBranchClass,
     pub head: crate::world_commit::WorldCommitRef,
     pub generation: u64,
     pub policy_ref: super::WorldHeadPolicyRef,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldCommitHistoryNode {
+pub struct TipCommitHistoryNode {
     pub commit: crate::world_commit::WorldCommitRef,
     pub parents: Vec<crate::world_commit::WorldCommitRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadPolicy {
+pub struct TipPolicy {
     pub policy_ref: super::WorldHeadPolicyRef,
-    pub allowed_branch_classes: alloc::collections::BTreeSet<super::WorldBranchClass>,
-    pub allowed_purposes: alloc::collections::BTreeSet<super::WorldHeadPurpose>,
-    pub allowed_signer_roles: alloc::collections::BTreeSet<super::WorldHeadSignerRole>,
+    pub allowed_branch_classes: alloc::collections::BTreeSet<super::TipBranchClass>,
+    pub allowed_purposes: alloc::collections::BTreeSet<super::TipPurpose>,
+    pub allowed_signer_roles: alloc::collections::BTreeSet<super::TipSignerRole>,
     pub signature_threshold: usize,
     pub max_conflicts: u32,
     pub allow_recovery: bool,
@@ -57,11 +57,11 @@ pub struct WorldHeadPolicy {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadSignerObservation {
+pub struct TipSignerObservation {
     pub key_identity_ref: String,
     /// Role named by the trusted policy key that verified the signed statement; `None` when no
     /// trusted key binds the signer to a world-head role.
-    pub role: Option<super::WorldHeadSignerRole>,
+    pub role: Option<super::TipSignerRole>,
     pub authenticated: bool,
     pub current: bool,
     pub revoked: bool,
@@ -69,17 +69,17 @@ pub struct WorldHeadSignerObservation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadAuthenticationObservation {
+pub struct TipAuthenticationObservation {
     pub statement_ref: super::WorldHeadStatementRef,
     pub decision_ref: super::WorldHeadAuthenticationDecisionRef,
     pub passed: bool,
     pub purpose_matches: bool,
     pub policy_matches: bool,
-    pub signers: Vec<WorldHeadSignerObservation>,
+    pub signers: Vec<TipSignerObservation>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadAuthorityObservation {
+pub struct TipAuthorityObservation {
     pub authority_ref: super::WorldHeadAuthorityRef,
     pub policy_ref: super::WorldHeadPolicyRef,
     pub admitted: bool,
@@ -87,20 +87,20 @@ pub struct WorldHeadAuthorityObservation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadCurrentnessObservation {
+pub struct TipCurrentnessObservation {
     pub durable_generation_observed: bool,
     pub independent_ref: Option<super::WorldHeadCurrentnessRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadBounds {
+pub struct TipBounds {
     pub max_history_nodes: usize,
     pub max_parents_per_commit: usize,
     pub max_signers: usize,
     pub max_conflicts: u32,
 }
 
-impl WorldHeadBounds {
+impl TipBounds {
     pub const fn standard() -> Self {
         Self {
             max_history_nodes: MAX_WORLD_HEAD_HISTORY_NODES,
@@ -112,39 +112,39 @@ impl WorldHeadBounds {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadPlanRequest {
+pub struct TipPlanRequest {
     pub claim_ref: super::WorldHeadClaimRef,
-    pub claim: WorldHeadClaim,
-    pub current: Option<WorldHeadState>,
-    pub history: Vec<WorldCommitHistoryNode>,
-    pub policy: WorldHeadPolicy,
-    pub authentication: WorldHeadAuthenticationObservation,
-    pub authority: WorldHeadAuthorityObservation,
-    pub currentness: WorldHeadCurrentnessObservation,
-    pub bounds: WorldHeadBounds,
+    pub claim: TipClaim,
+    pub current: Option<TipState>,
+    pub history: Vec<TipCommitHistoryNode>,
+    pub policy: TipPolicy,
+    pub authentication: TipAuthenticationObservation,
+    pub authority: TipAuthorityObservation,
+    pub currentness: TipCurrentnessObservation,
+    pub bounds: TipBounds,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadTransitionPlan {
+pub struct TipTransitionPlan {
     pub claim_ref: super::WorldHeadClaimRef,
-    pub before: Option<WorldHeadState>,
-    pub after: WorldHeadState,
+    pub before: Option<TipState>,
+    pub after: TipState,
     pub choregraph_before_identity: Option<String>,
     pub choregraph_after_identity: String,
-    pub currentness: super::WorldHeadCurrentnessClass,
+    pub currentness: super::TipCurrentnessClass,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct WorldHeadConflictMember {
+pub struct TipConflictMember {
     pub claim_ref: super::WorldHeadClaimRef,
     pub successor_head: crate::world_commit::WorldCommitRef,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadConflictSet {
-    pub branch_id: super::WorldBranchId,
+pub struct TipConflictSet {
+    pub branch_id: super::TipBranchId,
     pub expected_head: crate::world_commit::WorldCommitRef,
     pub expected_generation: u64,
-    pub members: Vec<WorldHeadConflictMember>,
+    pub members: Vec<TipConflictMember>,
     pub conflict_ref: String,
 }

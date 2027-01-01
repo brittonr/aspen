@@ -8,10 +8,10 @@ pub const ORACLE_PROJECTION_RECORD: &str = "molten-semantic-state-oracle-project
 const ORACLE_RECORD_CONTEXT: &str = "onixresearch.molten.semantic-state-oracle.record.v1";
 const MAX_ORACLE_RECORD_BYTES: usize = 1_048_576;
 
-pub type CanonicalOracleRecord = molten_preserves_shell::CanonicalPreservesRecord;
+pub type CanonicalOracleRecord = molten_preserves_shell::CanonicalRecord;
 
 pub fn canonical_oracle_source(
-    source: &OracleSourceDescriptor,
+    source: &ExternalOriginDescriptor,
 ) -> molten_node_host::error::Result<CanonicalOracleRecord> {
     let issues = validate_source_descriptor(source);
     if !issues.is_empty() {
@@ -38,9 +38,9 @@ pub fn canonical_oracle_source(
 }
 
 pub fn canonical_oracle_observation(
-    observation: &OracleObservation,
+    observation: &ExternalSighting,
 ) -> molten_node_host::error::Result<CanonicalOracleRecord> {
-    let issues = validate_observation(observation, OracleBounds::standard(), true);
+    let issues = validate_observation(observation, ExternalBounds::standard(), RefCheck::Required);
     if !issues.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "oracle observation denied: {issues:?}"
@@ -67,9 +67,9 @@ pub fn canonical_oracle_observation(
 }
 
 pub fn canonical_oracle_comparison(
-    comparison: &OracleComparison,
+    comparison: &ExternalComparison,
 ) -> molten_node_host::error::Result<CanonicalOracleRecord> {
-    let issues = validate_oracle_comparison(comparison);
+    let issues = validate_external_parity(comparison);
     if !issues.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness(format!("oracle comparison denied: {issues:?}")));
     }
@@ -89,9 +89,9 @@ pub fn canonical_oracle_comparison(
 }
 
 pub fn canonical_oracle_projection(
-    projection: &OracleEvidenceProjection,
+    projection: &ExternalEvidenceProjection,
 ) -> molten_node_host::error::Result<CanonicalOracleRecord> {
-    let issues = validate_oracle_projection(projection);
+    let issues = validate_external_view(projection);
     if !issues.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness(format!("oracle projection denied: {issues:?}")));
     }
@@ -122,10 +122,10 @@ pub fn canonical_oracle_projection(
 fn canonical(kind: &str, value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalOracleRecord> {
     let limit = u64::try_from(MAX_ORACLE_RECORD_BYTES)
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("oracle record byte limit overflow"))?;
-    molten_preserves_shell::bounded_keyed_canonical_preserves_record(ORACLE_RECORD_CONTEXT, kind, value, Some(limit))
+    molten_preserves_shell::bounded_keyed_canonical_record(ORACLE_RECORD_CONTEXT, kind, value, Some(limit))
 }
 
-fn bounds_value(bounds: OracleBounds) -> molten_node_host::error::Result<preserves::IOValue> {
+fn bounds_value(bounds: ExternalBounds) -> molten_node_host::error::Result<preserves::IOValue> {
     Ok(record("bounds", vec![
         field("max-rows", usize_value(bounds.max_rows)?),
         field("max-key-bytes", usize_value(bounds.max_key_bytes)?),
@@ -134,11 +134,11 @@ fn bounds_value(bounds: OracleBounds) -> molten_node_host::error::Result<preserv
     ]))
 }
 
-fn row_value(row: &SemanticStateRow) -> preserves::IOValue {
+fn row_value(row: &SemanticLedgerRow) -> preserves::IOValue {
     record("row", vec![field("key", string(&row.key)), field("value", string(&row.value))])
 }
 
-fn non_claims(values: &[OracleNonClaim]) -> preserves::IOValue {
+fn non_claims(values: &[ExternalNonClaim]) -> preserves::IOValue {
     field("non-claims", sequence(values.iter().map(|value| string(value.as_str())).collect()))
 }
 

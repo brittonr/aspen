@@ -3,14 +3,6 @@
 //! Generic DAG synchronization, content replication, and Artifact Binding keep
 //! their mechanism ownership. This module adds only Molten world meaning.
 
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "world distribution protocol names remain explicit at repository boundaries"
-    )
-)]
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;

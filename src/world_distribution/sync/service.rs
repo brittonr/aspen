@@ -22,10 +22,10 @@ pub struct WorldSyncPorts<'a, A, R, T, C, P, O, E, W> {
 
 #[derive(Debug, Clone)]
 pub struct WorldSyncOutcome {
-    pub initial_plan: WorldClosurePlan,
+    pub initial_plan: ReplicaBundlePlan,
     pub dag: crate::dag_sync::DagSyncOutcome,
     pub complete: bool,
-    pub missing: Vec<WorldObjectRef>,
+    pub missing: Vec<ReplicaObjectRef>,
     pub activation_authorized: bool,
     pub canonical_receipt: super::CanonicalWorldDistributionRecord,
 }
@@ -33,8 +33,8 @@ pub struct WorldSyncOutcome {
 // r[impl molten.world_distribution.closure]
 // r[impl molten.world_distribution.partial]
 pub fn run_world_sync<A, R, T, C, P, O, E, W>(
-    projection: &WorldDagProjection,
-    context: &WorldSyncContext,
+    projection: &ReplicaDagProjection,
+    context: &ReplicaSyncContext,
     ports: WorldSyncPorts<'_, A, R, T, C, P, O, E, W>,
 ) -> crate::failures::Result<WorldSyncOutcome>
 where
@@ -47,7 +47,7 @@ where
     E: DagReceiptPort,
     W: WorldDistributionReceiptPort,
 {
-    let initial_plan = plan_world_closure(projection, context).map_err(|issues| {
+    let initial_plan = plan_replica_bundle(projection, context).map_err(|issues| {
         crate::failures::Failure::invalid_harness(format!("world closure planning denied: {issues:?}"))
     })?;
     let dag = crate::dag_sync::run_dag_sync(&projection.graph, initial_plan.request.clone(), ports.dag)?;
@@ -59,12 +59,12 @@ where
         .missing
         .iter()
         .map(|object| {
-            dag_object_to_world(object, &projection.objects).ok_or_else(|| {
+            dag_object_to_replica(object, &projection.objects).ok_or_else(|| {
                 crate::failures::Failure::invalid_harness("DAG receipt contains an untyped world object")
             })
         })
         .collect::<crate::failures::Result<Vec<_>>>()?;
-    let is_complete = dag.receipt.decision == molten_core::dag_sync::DagSyncDecision::Complete && missing.is_empty();
+    let is_complete = dag.receipt.decision == molten_core::dag_sync::GraphPullDecision::Complete && missing.is_empty();
     let canonical_receipt = super::canonical_world_sync_receipt(
         &initial_plan,
         &dag.canonical_receipt.record_ref,

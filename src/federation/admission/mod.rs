@@ -148,7 +148,7 @@ fn manifest_value(input: &ManifestInput) -> preserves::IOValue {
                         crate::codec::string(&peer.signer_ref),
                         crate::codec::u64_value(peer.observed_at),
                         crate::codec::u64_value(peer.expires_at),
-                        crate::codec::bool_value(peer.available),
+                        crate::codec::bool_value(crate::codec::BooleanAtom::from(peer.available)),
                     ])
                 })
                 .collect(),

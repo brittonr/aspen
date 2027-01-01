@@ -2,12 +2,12 @@ use super::*;
 impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C> {
     pub(super) fn validate_operation(
         &mut self,
-        operation: &ActorOperation,
+        operation: &EntityOperation,
         work: Option<&crate::node_service_hosting::DeliveryInput>,
-        acknowledgement: Option<&molten_core::coordination_delivery::DeliveryRequest>,
+        acknowledgement: Option<&molten_core::coordination_delivery::DispatchCall>,
     ) -> crate::failures::Result<Option<crate::addressable_actor::delivery::Commit>> {
         match operation {
-            ActorOperation::Wake {
+            EntityOperation::Wake {
                 reason:
                     WakeReason::Message {
                         delivery_item_ref,
@@ -17,23 +17,23 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
                 self.validate_message_claim(delivery_item_ref, delivery_token_ref, work, acknowledgement)?;
                 Ok(None)
             }
-            ActorOperation::CompleteDelivery { .. } => {
+            EntityOperation::CompleteDelivery { .. } => {
                 self.validate_completion(operation, work, acknowledgement).map(Some)
             }
-            ActorOperation::StartSucceeded { .. }
-            | ActorOperation::IdleSleep { .. }
-            | ActorOperation::BeginRecovery { .. }
-            | ActorOperation::RecoverySucceeded { .. } => Ok(None),
-            ActorOperation::Wake {
+            EntityOperation::StartSucceeded { .. }
+            | EntityOperation::IdleSleep { .. }
+            | EntityOperation::BeginRecovery { .. }
+            | EntityOperation::RecoverySucceeded { .. } => Ok(None),
+            EntityOperation::Wake {
                 reason: WakeReason::Timer { .. } | WakeReason::Connection { .. } | WakeReason::Operator { .. },
             }
-            | ActorOperation::BeginDrain
-            | ActorOperation::DrainSucceeded { .. }
-            | ActorOperation::Stop
-            | ActorOperation::Degrade { .. }
-            | ActorOperation::RecoveryFailed { .. }
-            | ActorOperation::RecordUnknownEffect { .. }
-            | ActorOperation::ResolveUnknownEffect { .. } => {
+            | EntityOperation::BeginDrain
+            | EntityOperation::DrainSucceeded { .. }
+            | EntityOperation::Stop
+            | EntityOperation::Degrade { .. }
+            | EntityOperation::RecoveryFailed { .. }
+            | EntityOperation::RecordUnknownEffect { .. }
+            | EntityOperation::ResolveUnknownEffect { .. } => {
                 Err(super::super::invalid("operation is outside the bounded native counter profile"))
             }
         }
@@ -44,13 +44,13 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
         delivery_item_ref: &str,
         delivery_token_ref: &str,
         work: Option<&crate::node_service_hosting::DeliveryInput>,
-        acknowledgement: Option<&molten_core::coordination_delivery::DeliveryRequest>,
+        acknowledgement: Option<&molten_core::coordination_delivery::DispatchCall>,
     ) -> crate::failures::Result<()> {
-        let key = identify_actor_key(&self.configuration.actor_key);
+        let key = identify_entity_key(&self.configuration.actor_key);
         let work = work.ok_or_else(|| super::super::invalid("counter wake requires exact native retained work"))?;
         let ack =
             acknowledgement.ok_or_else(|| super::super::invalid("counter wake requires its coordination claim"))?;
-        let molten_core::coordination_delivery::DeliveryOperation::Acknowledge { token } = &ack.operation else {
+        let molten_core::coordination_delivery::DispatchOperation::Acknowledge { token } = &ack.operation else {
             return Err(super::super::invalid("counter wake claim has no exact token"));
         };
         let is_work_match = work.member == key
@@ -72,11 +72,11 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
 
     pub(super) fn validate_completion(
         &mut self,
-        operation: &ActorOperation,
+        operation: &EntityOperation,
         work: Option<&crate::node_service_hosting::DeliveryInput>,
-        acknowledgement: Option<&molten_core::coordination_delivery::DeliveryRequest>,
+        acknowledgement: Option<&molten_core::coordination_delivery::DispatchCall>,
     ) -> crate::failures::Result<crate::addressable_actor::delivery::Commit> {
-        let ActorOperation::CompleteDelivery {
+        let EntityOperation::CompleteDelivery {
             delivery_item_ref,
             delivery_token_ref,
             semantic_event_ref,
@@ -85,11 +85,11 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
         else {
             return Err(super::super::invalid("operation is not a native delivery completion"));
         };
-        let key = identify_actor_key(&self.configuration.actor_key);
+        let key = identify_entity_key(&self.configuration.actor_key);
         let work = work.ok_or_else(|| super::super::invalid("counter completion requires original native ingress"))?;
         let ack =
             acknowledgement.ok_or_else(|| super::super::invalid("counter completion requires exact ack request"))?;
-        let molten_core::coordination_delivery::DeliveryOperation::Acknowledge { token } = &ack.operation else {
+        let molten_core::coordination_delivery::DispatchOperation::Acknowledge { token } = &ack.operation else {
             return Err(super::super::invalid("counter completion has no acknowledgement token"));
         };
         self.signing.prepare(&self.owner.delivery_native_commit_preview(

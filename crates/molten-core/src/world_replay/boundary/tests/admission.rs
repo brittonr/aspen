@@ -6,7 +6,7 @@ use crate::no_std_prelude::*;
 // r[verify molten.world_replay_boundary.completeness]
 // r[verify molten.world_replay_boundary.verification]
 #[test]
-fn a_complete_boundary_is_admitted_and_bound_into_a_stable_plan() {
+fn a_complete_edge_is_admitted_and_bound_into_a_stable_plan() {
     let request = valid_request();
     let admission = admit(&request).expect("complete boundary");
     assert_eq!(admission, admit(&request).expect("stable admission"), "admission is stable");
@@ -21,53 +21,53 @@ fn a_complete_boundary_is_admitted_and_bound_into_a_stable_plan() {
     assert_eq!(send.slot.source_id, SEND);
     assert_eq!(admission.sealed_effect_refs, vec![send.observation_ref.clone()], "the send is sealed");
 
-    let plan = plan_world_replay(&request).expect("plan");
-    assert_eq!(plan, plan_world_replay(&request).expect("stable plan"));
+    let plan = plan_playback(&request).expect("plan");
+    assert_eq!(plan, plan_playback(&request).expect("stable plan"));
     assert_eq!(plan.inventory_ref, request.boundary.inventory.inventory_ref);
     assert_eq!(plan.ledger_ref, request.boundary.ledger.ledger_ref);
     let admit_position = plan
         .operations
         .iter()
-        .position(|operation| operation.kind == WorldReplayOperationKind::AdmitObservationBoundary)
+        .position(|operation| operation.kind == PlaybackOperationKind::AdmitObservationBoundary)
         .expect("boundary admission operation");
     let execute_position = plan
         .operations
         .iter()
-        .position(|operation| operation.kind == WorldReplayOperationKind::ExecuteTransition)
+        .position(|operation| operation.kind == PlaybackOperationKind::ExecuteTransition)
         .expect("transition execution");
     assert!(admit_position < execute_position, "the boundary is admitted before any transition executes");
 }
 
 // r[verify molten.world_replay_boundary.inventory]
 #[test]
-fn an_unknown_source_or_an_omitted_inventory_row_blocks_replay() {
+fn an_unknown_source_or_an_omitted_inventory_row_blocks_playback() {
     let mut unknown = valid_request();
     with_ledger(&mut unknown, |ledger| {
         ledger.reached_sources.push("hostcall:subscribe".to_string());
         ledger.reached_sources.sort();
     });
-    assert!(blockers(&unknown).contains(&ReplayBoundaryBlocker::UnknownSource("hostcall:subscribe".to_string())));
+    assert!(blockers(&unknown).contains(&PlaybackEdgeBlocker::UnknownSource("hostcall:subscribe".to_string())));
 
     let mut omitted = valid_request();
     with_inventory(&mut omitted, |inventory| inventory.sources.retain(|source| source.source_id != DELIVERY));
-    assert!(blockers(&omitted).contains(&ReplayBoundaryBlocker::UnknownSource(DELIVERY.to_string())));
+    assert!(blockers(&omitted).contains(&PlaybackEdgeBlocker::UnknownSource(DELIVERY.to_string())));
 
     let mut unsupported = valid_request();
     with_ledger(&mut unsupported, |ledger| {
         ledger.reached_sources.push(BLOB_PUT.to_string());
         ledger.reached_sources.sort();
     });
-    assert_eq!(blockers(&unsupported), vec![ReplayBoundaryBlocker::UnsupportedSource(BLOB_PUT.to_string())]);
+    assert_eq!(blockers(&unsupported), vec![PlaybackEdgeBlocker::UnsupportedSource(BLOB_PUT.to_string())]);
 }
 
 // r[verify molten.world_replay_boundary.completeness]
 #[test]
-fn a_missing_result_an_extra_value_and_a_duplicate_event_block_replay() {
+fn a_missing_result_an_extra_value_and_a_duplicate_event_block_playback() {
     let mut missing = valid_request();
     with_ledger(&mut missing, |ledger| {
         ledger.observations.remove(0);
     });
-    assert_eq!(blockers(&missing), vec![ReplayBoundaryBlocker::MissingObservation {
+    assert_eq!(blockers(&missing), vec![PlaybackEdgeBlocker::MissingObservation {
         step_position: first_step(&missing),
         logical_position: 0,
     }]);
@@ -76,7 +76,7 @@ fn a_missing_result_an_extra_value_and_a_duplicate_event_block_replay() {
     let inventory = extra.boundary.inventory.clone();
     let stray = record(&inventory, slot(second_step(&extra), 2, DELIVERY, "delivery-3"), None);
     with_ledger(&mut extra, |ledger| ledger.observations.push(stray));
-    assert_eq!(blockers(&extra), vec![ReplayBoundaryBlocker::ExtraObservation {
+    assert_eq!(blockers(&extra), vec![PlaybackEdgeBlocker::ExtraObservation {
         step_position: second_step(&extra),
         logical_position: 2,
     }]);
@@ -86,7 +86,7 @@ fn a_missing_result_an_extra_value_and_a_duplicate_event_block_replay() {
         let repeated = ledger.observations[3].clone();
         ledger.observations.push(repeated);
     });
-    assert!(blockers(&duplicate).contains(&ReplayBoundaryBlocker::DuplicateObservation {
+    assert!(blockers(&duplicate).contains(&PlaybackEdgeBlocker::DuplicateObservation {
         step_position: second_step(&duplicate),
         logical_position: 1,
     }));
@@ -100,7 +100,7 @@ fn a_result_bound_to_another_request_is_rejected() {
         ledger.observations[0].slot.request_ref = digest("another-request");
         ledger.observations[0] = reidentify_observation(ledger.observations[0].clone());
     });
-    assert_eq!(blockers(&wrong), vec![ReplayBoundaryBlocker::WrongRequest {
+    assert_eq!(blockers(&wrong), vec![PlaybackEdgeBlocker::WrongRequest {
         step_position: first_step(&wrong),
         logical_position: 0,
     }]);
@@ -115,7 +115,7 @@ fn reordered_events_report_the_earliest_divergence_and_arrival_never_orders() {
         observations[1].arrival_observation > observations[3].arrival_observation,
         "the fixture's arrivals run opposite to logical order"
     );
-    let dispatched = replay_dispatch_order(observations)
+    let dispatched = playback_dispatch_order(observations)
         .into_iter()
         .map(|observation| observation.slot.operation_id.as_str())
         .collect::<Vec<_>>();
@@ -132,7 +132,7 @@ fn reordered_events_report_the_earliest_divergence_and_arrival_never_orders() {
         ledger.observations[2] = reidentify_observation(moved_delivery);
         ledger.observations[3] = reidentify_observation(moved_send);
     });
-    assert_eq!(blockers(&reordered), vec![ReplayBoundaryBlocker::OrderingDivergence {
+    assert_eq!(blockers(&reordered), vec![PlaybackEdgeBlocker::OrderingDivergence {
         step_position: second,
         logical_position: 0,
     }]);
@@ -140,10 +140,10 @@ fn reordered_events_report_the_earliest_divergence_and_arrival_never_orders() {
 
 // r[verify molten.world_replay_boundary.completeness]
 #[test]
-fn profile_adapter_protection_and_secrecy_drift_block_replay() {
+fn profile_adapter_protection_and_secrecy_drift_block_playback() {
     let mut profile = valid_request();
     with_inventory(&mut profile, |inventory| inventory.profile_ref = digest("another-profile"));
-    assert_eq!(blockers(&profile), vec![ReplayBoundaryBlocker::ProfileDrift]);
+    assert_eq!(blockers(&profile), vec![PlaybackEdgeBlocker::ProfileDrift]);
 
     let mut adapter = valid_request();
     with_ledger(&mut adapter, |ledger| {
@@ -151,15 +151,15 @@ fn profile_adapter_protection_and_secrecy_drift_block_replay() {
         ledger.observations[1] = reidentify_observation(ledger.observations[1].clone());
     });
     let drifted = adapter.boundary.ledger.observations[1].observation_ref.clone();
-    assert_eq!(blockers(&adapter), vec![ReplayBoundaryBlocker::AdapterDrift(drifted)]);
+    assert_eq!(blockers(&adapter), vec![PlaybackEdgeBlocker::AdapterDrift(drifted)]);
 
     let mut secret = valid_request();
     with_ledger(&mut secret, |ledger| {
-        ledger.observations[0].protection = WorldReplayMemberProtection::Public;
+        ledger.observations[0].protection = PlaybackMemberProtection::Public;
         ledger.observations[0] = reidentify_observation(ledger.observations[0].clone());
     });
     let exposed = secret.boundary.ledger.observations[0].observation_ref.clone();
-    assert_eq!(blockers(&secret), vec![ReplayBoundaryBlocker::PlaintextSecret(exposed)]);
+    assert_eq!(blockers(&secret), vec![PlaybackEdgeBlocker::PlaintextSecret(exposed)]);
 }
 
 // r[verify molten.world_replay_boundary.observations]
@@ -167,16 +167,16 @@ fn profile_adapter_protection_and_secrecy_drift_block_replay() {
 fn a_tampered_observation_or_ledger_is_rejected() {
     let mut observation = valid_request();
     with_ledger(&mut observation, |ledger| {
-        ledger.observations[1].outcome = ReplayObservationOutcome::Error {
+        ledger.observations[1].outcome = PlaybackSightingOutcome::Error {
             error_class: "timeout".to_string(),
         };
     });
     let tampered = observation.boundary.ledger.observations[1].observation_ref.clone();
-    assert_eq!(blockers(&observation), vec![ReplayBoundaryBlocker::ObservationIdentityMismatch(tampered)]);
+    assert_eq!(blockers(&observation), vec![PlaybackEdgeBlocker::ObservationIdentityMismatch(tampered)]);
 
     let mut ledger = valid_request();
     ledger.boundary.ledger.slots[0].operation_id = "read-2".to_string();
-    assert!(blockers(&ledger).contains(&ReplayBoundaryBlocker::LedgerIdentityMismatch));
+    assert!(blockers(&ledger).contains(&PlaybackEdgeBlocker::LedgerIdentityMismatch));
 }
 
 // r[verify molten.world_replay_boundary.effect_sealing]
@@ -185,21 +185,21 @@ fn an_external_mutation_cannot_be_declared_replayable() {
     let mut replayable = valid_request();
     with_inventory(&mut replayable, |inventory| {
         let send = inventory.sources.iter_mut().find(|source| source.source_id == SEND).expect("send source");
-        send.handling = ReplaySourceHandling::Deterministic;
+        send.handling = PlaybackSourceHandling::Deterministic;
     });
     let found = blockers(&replayable);
-    assert!(found.contains(&ReplayBoundaryBlocker::MutationNotSealed(SEND.to_string())), "{found:?}");
+    assert!(found.contains(&PlaybackEdgeBlocker::MutationNotSealed(SEND.to_string())), "{found:?}");
 }
 
 // r[verify molten.world_replay_boundary.completeness]
 #[test]
-fn a_blocked_boundary_or_an_unbound_ledger_blocks_the_replay_plan() {
+fn a_blocked_edge_or_an_unbound_ledger_blocks_the_playback_plan() {
     let mut missing = valid_request();
     with_ledger(&mut missing, |ledger| {
         ledger.observations.remove(0);
     });
-    let issues = plan_world_replay(&missing).expect_err("blocked boundary");
-    assert!(issues.contains(&WorldReplayIssue::ObservationBoundary(ReplayBoundaryBlocker::MissingObservation {
+    let issues = plan_playback(&missing).expect_err("blocked boundary");
+    assert!(issues.contains(&PlaybackIssue::ObservationBoundary(PlaybackEdgeBlocker::MissingObservation {
         step_position: first_step(&missing),
         logical_position: 0,
     })));
@@ -207,10 +207,10 @@ fn a_blocked_boundary_or_an_unbound_ledger_blocks_the_replay_plan() {
     let mut unbound = valid_request();
     with_ledger(&mut unbound, |ledger| ledger.reached_sources.retain(|source| source != CLOCK));
     admit(&unbound).expect("the changed ledger is itself admissible");
-    let issues = plan_world_replay(&unbound).expect_err("the capsule does not carry the new ledger");
+    let issues = plan_playback(&unbound).expect_err("the capsule does not carry the new ledger");
     assert!(
         issues.iter().any(
-            |issue| matches!(issue, WorldReplayIssue::MissingClosureRole { role, .. } if role == "observation-ledger")
+            |issue| matches!(issue, PlaybackIssue::MissingClosureRole { role, .. } if role == "observation-ledger")
         ),
         "{issues:?}"
     );

@@ -1,5 +1,5 @@
 use super::*;
-pub(super) fn read_receipt(value: &crate::system_extension::NativeCallbackValue) -> crate::failures::Result<Receipt> {
+pub(super) fn read_receipt(value: &crate::system_extension::GuestCallbackValue) -> crate::failures::Result<Receipt> {
     let decoded = crate::codec::strict_canonical_decode_with_ref(
         &value.bytes,
         &value.value_ref,
@@ -49,7 +49,7 @@ pub(super) fn number_field(value: &preserves::Value<preserves::IOValue>, label: 
 }
 
 pub(super) fn publication_ref(parent_ref: &str, role: &str, value_ref: &str, generation: u64) -> String {
-    crate::system_extension::native_identity_ref(&[
+    crate::system_extension::guest_identity_ref(&[
         "native-value-publication-operation-v2",
         parent_ref,
         role,
@@ -59,25 +59,25 @@ pub(super) fn publication_ref(parent_ref: &str, role: &str, value_ref: &str, gen
 }
 
 pub(super) fn publication_completed(
-    record: &crate::system_extension::NativeInstanceRecord,
+    record: &crate::system_extension::GuestInstanceRecord,
     operation_ref: &str,
     parent_ref: &str,
     generation: u64,
 ) -> bool {
     record.completed_operations.iter().any(|operation| {
-        completed(operation, crate::system_extension::NativeOperationKind::ValuePublication, generation)
+        completed(operation, crate::system_extension::GuestOperationKind::ValuePublication, generation)
             && operation.operation_ref == operation_ref
             && operation.parent_ref == parent_ref
     })
 }
 
 pub(super) fn completed(
-    operation: &crate::system_extension::NativeOperationRecord,
-    kind: crate::system_extension::NativeOperationKind,
+    operation: &crate::system_extension::GuestOperationRecord,
+    kind: crate::system_extension::GuestOperationKind,
     generation: u64,
 ) -> bool {
     operation.kind == kind
         && operation.generation.get() == generation
-        && operation.state == crate::system_extension::NativeOperationState::Terminal
+        && operation.state == crate::system_extension::GuestOperationState::Terminal
         && operation.terminal_ref.is_some()
 }

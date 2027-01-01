@@ -135,7 +135,7 @@ macro_rules! domains {
 
 domains!(
     (PrincipalDomain, PrincipalRef, "principal", EntityRef),
-    (NodeDomain, NodeRef, "node", EntityRef),
+    (NodeDomain, PageRef, "node", EntityRef),
     (ActorDomain, ActorRef, "actor", EntityRef),
     (ServiceDomain, ServiceRef, "service", EntityRef),
     (SessionDomain, SessionRef, "session", EntityRef),
@@ -199,7 +199,7 @@ impl ReferenceRole {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdmittedReference {
     Principal(PrincipalRef),
-    Node(NodeRef),
+    Node(PageRef),
     Actor(ActorRef),
     Service(ServiceRef),
     Session(SessionRef),
@@ -218,7 +218,7 @@ pub enum AdmittedReference {
 pub fn admit_reference(role: ReferenceRole, value: &str) -> Result<AdmittedReference, ReferenceError> {
     let admitted = match role {
         ReferenceRole::Principal => AdmittedReference::Principal(PrincipalRef::new(value)?),
-        ReferenceRole::Node => AdmittedReference::Node(NodeRef::new(value)?),
+        ReferenceRole::Node => AdmittedReference::Node(PageRef::new(value)?),
         ReferenceRole::Actor => AdmittedReference::Actor(ActorRef::new(value)?),
         ReferenceRole::Service => AdmittedReference::Service(ServiceRef::new(value)?),
         ReferenceRole::Session => AdmittedReference::Session(SessionRef::new(value)?),
@@ -251,7 +251,7 @@ pub struct AuthorityReferenceSet {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExecutionReferenceSet {
-    pub node: NodeRef,
+    pub node: PageRef,
     pub actor: ActorRef,
     pub service: ServiceRef,
     pub session: SessionRef,
@@ -286,6 +286,7 @@ mod checks;
 #[cfg(test)]
 mod tests;
 
+pub use checks::AuthorityState;
 pub use checks::decide_authority;
 pub use checks::historical_replay_is_evidence_only;
 pub use checks::require_session;

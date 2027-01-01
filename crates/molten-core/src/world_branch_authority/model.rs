@@ -40,7 +40,7 @@ pub enum CapabilityKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum WorldBranchAction {
+pub enum LineageAction {
     Create,
     Activate,
     Promote,
@@ -50,7 +50,7 @@ pub enum WorldBranchAction {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum WorldBranchMode {
+pub enum LineageMode {
     Copyable,
     Attenuated,
     Linear,
@@ -60,7 +60,7 @@ pub enum WorldBranchMode {
     NonBranchable,
 }
 
-impl WorldBranchMode {
+impl LineageMode {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Copyable => "copyable",
@@ -76,7 +76,7 @@ impl WorldBranchMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldBranchObligation {
+pub enum LineageObligation {
     IndependentDestinationGrant,
     NarrowerDerivation,
     GenerationFencedTransfer,
@@ -88,7 +88,7 @@ pub enum WorldBranchObligation {
     DenyActivation,
 }
 
-impl WorldBranchObligation {
+impl LineageObligation {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::IndependentDestinationGrant => "independent-destination-grant",
@@ -106,7 +106,7 @@ impl WorldBranchObligation {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldBranchAuthorityDiagnostic {
+pub enum LineageGovDiagnostic {
     Admitted,
     InvalidInput,
     PolicyMalformed,
@@ -143,7 +143,7 @@ impl NormalizedCapabilityScope {
         resource: impl Into<String>,
         abilities: impl IntoIterator<Item = String>,
         limit: Option<u64>,
-    ) -> Result<Self, WorldBranchAuthorityDiagnostic> {
+    ) -> Result<Self, LineageGovDiagnostic> {
         let resource = resource.into();
         let abilities = abilities.into_iter().collect::<alloc::collections::BTreeSet<_>>();
         let is_resource_valid = valid_normalized_text(&resource);
@@ -151,7 +151,7 @@ impl NormalizedCapabilityScope {
             && abilities.len() <= MAXIMUM_SCOPE_ABILITIES
             && abilities.iter().all(|ability| valid_normalized_text(ability));
         if !is_resource_valid || !has_valid_abilities {
-            return Err(WorldBranchAuthorityDiagnostic::InvalidInput);
+            return Err(LineageGovDiagnostic::InvalidInput);
         }
         Ok(Self {
             resource,
@@ -184,9 +184,9 @@ impl NormalizedCapabilityScope {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBranchAuthorityFacts {
+pub struct LineageGovFacts {
     pub capability_kind: CapabilityKind,
-    pub action: WorldBranchAction,
+    pub action: LineageAction,
     pub source_branch_ref: String,
     pub destination_branch_ref: String,
     pub capability_ref: String,
@@ -197,7 +197,7 @@ pub struct WorldBranchAuthorityFacts {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CurrentAuthorityFacts {
+pub struct CurrentGovernanceFacts {
     pub observation_ref: String,
     pub policy_current: bool,
     pub capability_current: bool,
@@ -207,7 +207,7 @@ pub struct CurrentAuthorityFacts {
     pub ucan_verified: bool,
 }
 
-impl CurrentAuthorityFacts {
+impl CurrentGovernanceFacts {
     pub const fn all_current(&self) -> bool {
         self.policy_current
             && self.capability_current
@@ -218,7 +218,7 @@ impl CurrentAuthorityFacts {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBranchAuthorityPlan {
+pub struct LineageGovPlan {
     pub schema: &'static str,
     pub plan_ref: String,
     pub allowed: bool,
@@ -230,14 +230,14 @@ pub struct WorldBranchAuthorityPlan {
     pub destination_branch_ref: String,
     pub source_scope: NormalizedCapabilityScope,
     pub destination_scope: NormalizedCapabilityScope,
-    pub mode: Option<WorldBranchMode>,
-    pub obligations: Vec<WorldBranchObligation>,
-    pub diagnostic: WorldBranchAuthorityDiagnostic,
+    pub mode: Option<LineageMode>,
+    pub obligations: Vec<LineageObligation>,
+    pub diagnostic: LineageGovDiagnostic,
     pub non_claims: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBranchRealizationObservation {
+pub struct LineageRealizationObservation {
     pub plan_ref: String,
     pub policy_ref: String,
     pub capability_ref: String,
@@ -251,19 +251,19 @@ pub struct WorldBranchRealizationObservation {
     pub simulation_adapter_ref: Option<String>,
     pub simulation_adapter_deterministic: bool,
     pub release_reservation_ref: Option<String>,
-    pub promotion_admission: Option<super::promotion::WorldBranchPromotionReservationAdmission>,
+    pub promotion_admission: Option<super::promotion::LineageRolloutReservationAdmission>,
     pub bearer_material_present: bool,
     pub receipt_claims_authority: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBranchActivationDecision {
+pub struct LineageActivationDecision {
     pub schema: &'static str,
     pub decision_ref: String,
     pub allowed: bool,
     pub plan_ref: String,
     pub observation_ref: String,
-    pub diagnostic: WorldBranchAuthorityDiagnostic,
+    pub diagnostic: LineageGovDiagnostic,
     pub non_claims: Vec<String>,
 }
 

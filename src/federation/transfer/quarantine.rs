@@ -13,7 +13,7 @@ pub struct VerificationPort<'a> {
 }
 
 pub struct QuarantinedObject {
-    pub object_ref: molten_core::dag_sync::DagObjectRef,
+    pub object_ref: molten_core::dag_sync::GraphObjectRef,
     pub manifest_ref: String,
     pub verification_ref: String,
     pub content_evidence: preserves::IOValue,
@@ -28,7 +28,7 @@ impl QuarantinedObject {
 impl VerificationPort<'_> {
     fn decode_staged_payload(
         &self,
-        plan: &molten_core::dag_sync::DagSyncPlan,
+        plan: &molten_core::dag_sync::GraphPullPlan,
         envelope: &crate::dag_sync::DagTransportEnvelope,
         staged: &super::dagnetwork::StagedObject,
     ) -> crate::failures::Result<(crate::blocks::ChunkManifest, Vec<u8>)> {
@@ -74,10 +74,10 @@ impl VerificationPort<'_> {
 impl crate::dag_sync::DagContentVerificationPort for VerificationPort<'_> {
     fn verify(
         &mut self,
-        plan: &molten_core::dag_sync::DagSyncPlan,
+        plan: &molten_core::dag_sync::GraphPullPlan,
         envelope: &crate::dag_sync::DagTransportEnvelope,
         authority_ref: &str,
-    ) -> crate::failures::Result<molten_core::dag_sync::DagResponseObservation> {
+    ) -> crate::failures::Result<molten_core::dag_sync::GraphResponseObservation> {
         crate::codec::validate_content_ref(authority_ref)?;
         if self.completed.borrow().len() >= self.maximum_objects
             || self.maximum_objects > molten_core::dag_sync::MAX_DAG_NODES
@@ -121,7 +121,7 @@ impl crate::dag_sync::DagContentVerificationPort for VerificationPort<'_> {
             content_evidence: execution.event.value,
             origin: staged.origin,
         });
-        Ok(molten_core::dag_sync::DagResponseObservation {
+        Ok(molten_core::dag_sync::GraphResponseObservation {
             epoch_ref: plan.epoch_ref.clone(),
             generation: plan.generation,
             object_ref: envelope.object_ref.clone(),

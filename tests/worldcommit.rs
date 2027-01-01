@@ -20,15 +20,15 @@ struct Store {
     outcome: Option<PublicationOutcome>,
 }
 impl WorldImmutableObjectPort for Store {
-    fn contains_root(&self, root: &WorldRootRef) -> std::result::Result<bool, WorldCommitPortError> {
+    fn contains_root(&self, root: &RevisionRootRef) -> std::result::Result<bool, WorldCommitPortError> {
         Ok(self.roots.contains_key(root.as_str()))
     }
-    fn persist_root(&mut self, root: &WorldRootRef, bytes: &[u8]) -> std::result::Result<(), WorldCommitPortError> {
+    fn persist_root(&mut self, root: &RevisionRootRef, bytes: &[u8]) -> std::result::Result<(), WorldCommitPortError> {
         self.roots.insert(root.as_str().to_string(), bytes.to_vec());
         self.mutations.push(format!("root:{}", root.kind().as_str()));
         Ok(())
     }
-    fn read_root(&self, root: &WorldRootRef) -> std::result::Result<Vec<u8>, WorldCommitPortError> {
+    fn read_root(&self, root: &RevisionRootRef) -> std::result::Result<Vec<u8>, WorldCommitPortError> {
         self.roots
             .get(root.as_str())
             .cloned()
@@ -86,8 +86,8 @@ impl WorldRestorePort for Restore {
 fn fixture_ref(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
-fn bounds() -> WorldCommitBounds {
-    WorldCommitBounds {
+fn bounds() -> RevisionBounds {
+    RevisionBounds {
         max_parents: MAX_WORLD_COMMIT_PARENTS,
         max_roots: MAX_WORLD_COMMIT_ROOTS,
         max_revision_fences: MAX_WORLD_COMMIT_REVISION_FENCES,
@@ -104,7 +104,7 @@ fn commit_ref(label: &str) -> TestResult<WorldCommitRef> {
     ok(label, WorldCommitRef::new(fixture_ref(label)))
 }
 
-fn root_observations(roots: &[WorldRootRef]) -> Vec<RootClosureObservation> {
+fn root_observations(roots: &[RevisionRootRef]) -> Vec<RootClosureObservation> {
     roots
         .iter()
         .cloned()
@@ -130,7 +130,7 @@ fn inputs() -> TestResult<(CaptureShellInput, Roots, Revisions)> {
         .map(|kind| {
             let value = molten::codec::record("root-v1", vec![molten::codec::string(kind.as_str())]);
             let bytes = ok("root bytes", molten::codec::canonical_bytes(&value))?;
-            let root = ok("root ref", WorldRootRef::parse(*kind, molten::codec::content_ref_from_bytes(&bytes)))?;
+            let root = ok("root ref", RevisionRootRef::parse(*kind, molten::codec::content_ref_from_bytes(&bytes)))?;
             let fence = ok("fence", RevisionFence::new(*kind, format!("{}-source", kind.as_str()), INITIAL_REVISION))?;
             let recheck = (fence.source_id.clone(), RevisionRecheck {
                 root_kind: *kind,
@@ -155,7 +155,7 @@ fn inputs() -> TestResult<(CaptureShellInput, Roots, Revisions)> {
     let (root_entries, revision_entries): (Vec<_>, Vec<_>) = materials.into_iter().unzip();
     Ok((
         CaptureShellInput {
-            version: WorldCommitVersion::V1,
+            version: RevisionVersion::V1,
             profile,
             parents: Vec::new(),
             root_kinds,
@@ -208,14 +208,14 @@ fn capture_denies_drift_and_uncertain_publication() -> TestResult {
 fn closure_accepts_shared_ancestor_and_requires_transitive_parent_objects() -> TestResult {
     // r[verify molten.world_commit.restore]
     let (input, roots, _) = inputs()?;
-    let request = CaptureRequest {
+    let request = RecordRequest {
         version: input.version,
         profile: input.profile,
         parents: Vec::new(),
         observations: roots.0.into_values().map(|material| material.observation).collect(),
         bounds: bounds(),
     };
-    let mut core = ok("capture plan", plan_capture(&request))?.core;
+    let mut core = ok("capture plan", plan_record(&request))?.core;
     let (subject, left, right, shared) =
         (commit_ref("subject")?, commit_ref("left")?, commit_ref("right")?, commit_ref("shared")?);
     core.parents = vec![left.clone(), right.clone()];
@@ -250,7 +250,7 @@ fn closure_accepts_shared_ancestor_and_requires_transitive_parent_objects() -> T
         validate_closure(&closure_request)
             .issues
             .iter()
-            .any(|issue| matches!(issue, ClosureIssue::MissingParentObservation(_)))
+            .any(|issue| matches!(issue, ClosureError::MissingParentObservation(_)))
     );
     Ok(())
 }
@@ -278,9 +278,9 @@ fn local_store_closure_and_restore_roundtrip() -> TestResult {
         parent_graph: Vec::new(),
         bounds: bounds(),
     });
-    let plan = ok("plan", plan_restore(&commit.commit_ref, &commit.core, &closure))?;
+    let plan = ok("plan", plan_recover(&commit.commit_ref, &commit.core, &closure))?;
     assert_eq!(
-        plan_restore(&commit_ref("wrong-commit")?, &commit.core, &closure),
+        plan_recover(&commit_ref("wrong-commit")?, &commit.core, &closure),
         Err(RestoreIssue::ClosureCommitMismatch)
     );
     let mut restore = Restore::default();

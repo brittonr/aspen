@@ -13,17 +13,17 @@ const SHA256_HEX_LENGTH: usize = 64;
 const EXACT_VERSION_OPERATOR: &str = "=";
 
 // r[impl aspen.marble_store.pinning]
-pub(super) fn validate_registry_rows(
+pub(super) fn validate_catalog_rows(
     input: &ReleaseDependencyInput,
     diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
 ) {
-    let observations = registry_observation_index(&input.registry_observations, diagnostics);
+    let observations = catalog_observation_index(&input.registry_observations, diagnostics);
     let git_dependencies: alloc::collections::BTreeSet<&str> =
         input.dependencies.iter().map(|row| row.manifest_dependency.as_str()).collect();
     let mut registry_dependencies = alloc::collections::BTreeSet::new();
 
     for expectation in &input.registry_dependencies {
-        validate_registry_expectation(expectation, diagnostics);
+        validate_catalog_expectation(expectation, diagnostics);
         let manifest_dependency = expectation.manifest_dependency.as_str();
         if git_dependencies.contains(manifest_dependency) {
             push_diagnostic(
@@ -55,7 +55,7 @@ pub(super) fn validate_registry_rows(
     }
 }
 
-fn registry_observation_index<'a>(
+fn catalog_observation_index<'a>(
     observations: &'a [RegistryDependencyObservation],
     diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
 ) -> alloc::collections::BTreeMap<&'a str, &'a RegistryDependencyObservation> {
@@ -73,7 +73,7 @@ fn registry_observation_index<'a>(
     index
 }
 
-fn validate_registry_expectation(
+fn validate_catalog_expectation(
     expectation: &RegistryDependencyExpectation,
     diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
 ) {
@@ -205,7 +205,7 @@ fn is_sha256_hex(value: &str) -> bool {
     value.len() == SHA256_HEX_LENGTH && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
-pub(super) fn registry_material_rows(input: &ReleaseDependencyInput) -> Vec<String> {
+pub(super) fn catalog_material_rows(input: &ReleaseDependencyInput) -> Vec<String> {
     let mut rows =
         Vec::with_capacity(input.registry_dependencies.len().saturating_add(input.registry_observations.len()));
     rows.extend(input.registry_dependencies.iter().map(|row| {

@@ -163,7 +163,7 @@ fn verify_forged(forged: Benchmark) -> crate::fabric_consistency::fastpath::shel
         crate::codec::string(
             crate::fabric_consistency::fastpath::shell::ledger_ref(refs.iter().map(String::as_str)).expect("ledger ref"),
         ),
-        crate::codec::bool_value(false),
+        crate::codec::false_value(),
     ]);
     let manifest = crate::codec::canonical_bytes(&manifest).expect("manifest bytes");
     storage.write(&path("fastpath-evidence/manifest.preserves"), &manifest).expect("re-seal manifest");

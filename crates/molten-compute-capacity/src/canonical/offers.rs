@@ -32,7 +32,7 @@ fn pool_value(pool: &molten_core::compute_capacity::Pool) -> preserves::IOValue 
         molten_preserves_shell::u64_value(pool.allocatable),
         optional_value(pool.observed_used, molten_preserves_shell::u64_value),
         optional_value(pool.observed_free, molten_preserves_shell::u64_value),
-        molten_preserves_shell::bool_value(pool.is_observation_debited),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(pool.is_observation_debited)),
     ])
 }
 
@@ -57,7 +57,7 @@ fn view_value(view: &molten_core::compute_capacity::View) -> preserves::IOValue 
         optional_value(view.partition_id.as_deref(), molten_preserves_shell::string),
         molten_preserves_shell::string(granularity_name(view.granularity)),
         strings(&view.backing_pools),
-        molten_preserves_shell::bool_value(view.is_grouping_enforced),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(view.is_grouping_enforced)),
     ])
 }
 

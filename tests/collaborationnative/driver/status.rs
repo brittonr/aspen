@@ -161,7 +161,7 @@ pub(super) fn observed_commit(
     let has_unresolved_effect = native
         .unresolved
         .iter()
-        .any(|operation| operation.kind == molten::system_extension::NativeOperationKind::Effect);
+        .any(|operation| operation.kind == molten::system_extension::GuestOperationKind::Effect);
     let is_ready_and_accepting =
         readiness.ready && native.evidence_refs.contains(&readiness.readiness_ref) && native.is_accepting_ingress;
     if !is_ready_and_accepting || has_unresolved_effect {
@@ -188,7 +188,7 @@ pub(super) fn observed_commit(
 
 pub(super) fn latest_instance(
     fixture: &crate::producer::Node,
-) -> crate::producer::Result<molten::system_extension::NativeInstanceRecord> {
+) -> crate::producer::Result<molten::system_extension::GuestInstanceRecord> {
     let service = fixture.bundle.services.first().ok_or("native service")?;
     let root = molten::local_store::DurableStoreRoot::from_ledger(
         &fixture.root.ledger_store()?,

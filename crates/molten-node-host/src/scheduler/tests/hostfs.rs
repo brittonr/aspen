@@ -5,7 +5,7 @@ fn remove_dir_if_exists(path: &std::path::Path) {
 }
 
 #[test]
-fn host_fs_cgroup_v2_materializes_and_tears_down_safely() {
+fn fs_cgroup_v2_materializes_and_tears_down_safely() {
     let dir = cap_tempfile::tempdir(cap_tempfile::ambient_authority()).expect("tempdir");
     // Verify validation rejects path traversal.
     assert!(!super::super::host_fs::is_valid_cgroup_leaf("../escape"));
@@ -189,7 +189,7 @@ fn publish_compute_offer_atomic_preserves_colliding_stage_entries_and_retries() 
     std::fs::remove_dir_all(&base).expect("cleanup test base");
 }
 
-fn sample_host_ram_allocation() -> molten_core::compute_capacity::Allocation {
+fn sample_ram_allocation() -> molten_core::compute_capacity::Allocation {
     molten_core::compute_capacity::Allocation {
         schema: String::from(molten_core::compute_capacity::RESERVATION_SCHEMA),
         id: String::from("alloc-deduct-1"),
@@ -222,7 +222,7 @@ fn sample_host_ram_allocation() -> molten_core::compute_capacity::Allocation {
 }
 
 #[test]
-fn host_fs_storage_delegation_and_cgroup_enrollment_fail_closed() {
+fn fs_storage_delegation_and_cgroup_enrollment_fail_closed() {
     let base = std::env::temp_dir().join(format!(
         "aspen-host-cap-test-{}-{}",
         std::process::id(),
@@ -285,16 +285,16 @@ fn host_fs_storage_delegation_and_cgroup_enrollment_fail_closed() {
 
     // 4. Ledger deductions reflect active host RAM + CPU reservations and clear on release.
     let mut ledger = super::super::ComputeReservationLedger::new();
-    let alloc = sample_host_ram_allocation();
+    let alloc = sample_ram_allocation();
     ledger.record_reservation(alloc).expect("record");
     let deductions = ledger.host_reservation_deductions("node-a");
     assert_eq!(deductions.reserved_cpu_cores, 1);
     assert_eq!(deductions.reserved_memory_mib, 4);
     assert_eq!(ledger.active_allocation_ids("node-a"), vec![String::from("alloc-deduct-1")]);
-    assert_eq!(ledger.host_reservation_deductions("other-host"), super::super::HostReservationDeductions::default());
+    assert_eq!(ledger.host_reservation_deductions("other-host"), super::super::ReservationDeductions::default());
 
     let _ = ledger.remove_reservation("alloc-deduct-1");
-    assert_eq!(ledger.host_reservation_deductions("node-a"), super::super::HostReservationDeductions::default());
+    assert_eq!(ledger.host_reservation_deductions("node-a"), super::super::ReservationDeductions::default());
 
     std::fs::remove_dir_all(&base).expect("cleanup test base");
 }

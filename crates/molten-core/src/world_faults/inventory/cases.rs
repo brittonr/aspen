@@ -76,16 +76,16 @@ const GARBAGE_COLLECTION_CASES: &[RequiredFailureCase] = &[
     RequiredFailureCase::FaultCoverageOverclaim,
 ];
 
-pub(super) fn expected_failure_cases(mutation: WorldMutationKind) -> Vec<RequiredFailureCase> {
+pub(super) fn expected_failure_scenarios(mutation: ChaosTamperKind) -> Vec<RequiredFailureCase> {
     match mutation {
-        WorldMutationKind::Capture => CAPTURE_CASES,
-        WorldMutationKind::Head => HEAD_CASES,
-        WorldMutationKind::Promotion => PROMOTION_CASES,
-        WorldMutationKind::Witness => WITNESS_CASES,
-        WorldMutationKind::Outbox => OUTBOX_CASES,
-        WorldMutationKind::Replication | WorldMutationKind::Import => REPLICATION_AND_IMPORT_CASES,
-        WorldMutationKind::Retention => RETENTION_CASES,
-        WorldMutationKind::GarbageCollection => GARBAGE_COLLECTION_CASES,
+        ChaosTamperKind::Capture => CAPTURE_CASES,
+        ChaosTamperKind::Head => HEAD_CASES,
+        ChaosTamperKind::Promotion => PROMOTION_CASES,
+        ChaosTamperKind::Witness => WITNESS_CASES,
+        ChaosTamperKind::Outbox => OUTBOX_CASES,
+        ChaosTamperKind::Replication | ChaosTamperKind::Import => REPLICATION_AND_IMPORT_CASES,
+        ChaosTamperKind::Retention => RETENTION_CASES,
+        ChaosTamperKind::GarbageCollection => GARBAGE_COLLECTION_CASES,
     }
     .to_vec()
 }

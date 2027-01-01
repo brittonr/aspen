@@ -12,15 +12,15 @@ fn uncommitted_advisory_placement_dedup_conflict_and_uncertain_effect_deny_fail_
     let mut router = super::mesh::setup_orders_cluster();
 
     // Planted negative 1: Uncommitted advisory placement is rejected fail-closed.
-    let advisory = molten_core::addressable_actor::CommittedActorPlacement {
+    let advisory = molten_core::addressable_actor::CommittedEntityPlacement {
         schema: molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_string(),
-        actor_uri: molten_core::addressable_actor::ActorUri::parse("actor://orders/advisory-cart").expect("uri"),
+        actor_uri: molten_core::addressable_actor::EntityLocator::parse("actor://orders/advisory-cart").expect("uri"),
         owner_node: "node-b".to_string(),
-        fence: molten_core::addressable_actor::ActorIncarnationFence {
+        fence: molten_core::addressable_actor::EntityIncarnationFence {
             placement_epoch: 1,
             incarnation_id: 1,
         },
-        authority: molten_core::addressable_actor::ActorPlacementAuthority::AdvisoryUncommitted {
+        authority: molten_core::addressable_actor::EntityPlacementAuthority::AdvisoryUncommitted {
             source_node_id: "node-a".to_string(),
             observed_epoch_hint: 1,
         },
@@ -109,7 +109,7 @@ fn stale_incarnation_split_brain_writes_and_corrupted_snapshot_wake_deny_fail_cl
             &FencedWriteAttempt {
                 actor_uri: "actor://orders/cart-42",
                 node_id: "node-b",
-                presented_fence: molten_core::addressable_actor::ActorIncarnationFence {
+                presented_fence: molten_core::addressable_actor::EntityIncarnationFence {
                     placement_epoch: 1,
                     incarnation_id: 1,
                 },
@@ -134,7 +134,7 @@ fn stale_incarnation_split_brain_writes_and_corrupted_snapshot_wake_deny_fail_cl
             &FencedWriteAttempt {
                 actor_uri: "actor://orders/cart-42",
                 node_id: "node-c",
-                presented_fence: molten_core::addressable_actor::ActorIncarnationFence {
+                presented_fence: molten_core::addressable_actor::EntityIncarnationFence {
                     placement_epoch: 2,
                     incarnation_id: 1,
                 },

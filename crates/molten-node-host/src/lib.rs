@@ -62,21 +62,21 @@ pub mod core_api {
 
 pub mod host_clock {
     /// Capability-backed monotonic instant type re-exported from `cap_std::time`.
-    pub type HostInstant = cap_std::time::Instant;
+    pub type MonotonicInstant = cap_std::time::Instant;
 
     /// Capability-backed host monotonic and wall clocks wrapping `cap_std::time`.
-    pub struct HostClock {
+    pub struct TimeSource {
         monotonic: cap_std::time::MonotonicClock,
         system: cap_std::time::SystemClock,
     }
 
-    impl std::fmt::Debug for HostClock {
+    impl std::fmt::Debug for TimeSource {
         fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            formatter.debug_struct("HostClock").finish_non_exhaustive()
+            formatter.debug_struct("TimeSource").finish_non_exhaustive()
         }
     }
 
-    impl HostClock {
+    impl TimeSource {
         /// Open the host's ambient monotonic and system wall clocks once at a shell boundary.
         #[must_use]
         pub fn open_ambient() -> Self {
@@ -86,15 +86,15 @@ pub mod host_clock {
             }
         }
 
-        /// Sample the monotonic clock capability as a capability-backed [`HostInstant`].
+        /// Sample the monotonic clock capability as a capability-backed [`MonotonicInstant`].
         #[must_use]
-        pub fn now_monotonic(&self) -> HostInstant {
+        pub fn now_monotonic(&self) -> MonotonicInstant {
             self.monotonic.now()
         }
 
         /// Measure elapsed monotonic time since `origin` through this clock capability.
         #[must_use]
-        pub fn elapsed_since(&self, origin: HostInstant) -> std::time::Duration {
+        pub fn elapsed_since(&self, origin: MonotonicInstant) -> std::time::Duration {
             self.monotonic.elapsed(origin)
         }
 

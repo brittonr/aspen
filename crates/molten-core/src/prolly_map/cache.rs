@@ -30,15 +30,15 @@ pub const MAX_DECODED_NODE_CACHE_SEGMENT: usize = 65_536;
 /// The identity of a cached decoded node.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DecodedNodeKey {
-    pub node_ref: NodeRef,
-    pub profile_ref: ProfileRef,
+    pub node_ref: PageRef,
+    pub profile_ref: SpecRef,
     pub format_version: u32,
     pub node_codec: String,
 }
 
 impl DecodedNodeKey {
     /// The key of a block decoded under a profile.
-    pub fn for_block(profile: &ProllyProfile, node_ref: &NodeRef) -> Self {
+    pub fn for_block(profile: &MerkleSpec, node_ref: &PageRef) -> Self {
         Self {
             node_ref: node_ref.clone(),
             profile_ref: profile.profile_ref.clone(),
@@ -50,7 +50,7 @@ impl DecodedNodeKey {
 
 /// The observations a cache records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct DecodedNodeCacheStats {
+pub struct DecodedNodeMemoStats {
     pub hits: u64,
     pub misses: u64,
     pub insertions: u64,
@@ -68,14 +68,14 @@ enum Segment {
 #[derive(Debug, Clone)]
 struct CachedNode {
     bytes: Vec<u8>,
-    node: ProllyNode,
+    node: MerklePage,
     tick: u64,
     segment: Segment,
 }
 
 /// A bounded cache of verified, decoded immutable nodes.
 #[derive(Debug, Clone)]
-pub struct DecodedNodeCache {
+pub struct DecodedNodeMemo {
     probation_capacity: usize,
     protected_capacity: usize,
     retained: u32,
@@ -83,7 +83,7 @@ pub struct DecodedNodeCache {
     probation: alloc::collections::BTreeMap<u64, DecodedNodeKey>,
     protected: alloc::collections::BTreeMap<u64, DecodedNodeKey>,
     tick: u64,
-    stats: DecodedNodeCacheStats,
+    stats: DecodedNodeMemoStats,
 }
 
 /// Clamp one admitted segment capacity to the cache bound.
@@ -94,7 +94,7 @@ fn segment_capacity(capacity: u32) -> usize {
     }
 }
 
-impl DecodedNodeCache {
+impl DecodedNodeMemo {
     /// A cache with the given segment capacities, each clamped to the bound.
     pub fn new(probation_capacity: u32, protected_capacity: u32) -> Self {
         Self {
@@ -105,7 +105,7 @@ impl DecodedNodeCache {
             probation: alloc::collections::BTreeMap::new(),
             protected: alloc::collections::BTreeMap::new(),
             tick: 0,
-            stats: DecodedNodeCacheStats::default(),
+            stats: DecodedNodeMemoStats::default(),
         }
     }
 
@@ -140,7 +140,7 @@ impl DecodedNodeCache {
     }
 
     /// The observations the cache recorded.
-    pub fn stats(&self) -> DecodedNodeCacheStats {
+    pub fn stats(&self) -> DecodedNodeMemoStats {
         self.stats
     }
 
@@ -149,7 +149,7 @@ impl DecodedNodeCache {
     /// A hit requires byte-identical input. Bytes that differ from the cached
     /// bytes are a miss: the caller decodes and verifies them, and the cached
     /// entry stays as it is.
-    pub fn get(&mut self, key: &DecodedNodeKey, bytes: &[u8]) -> Option<ProllyNode> {
+    pub fn get(&mut self, key: &DecodedNodeKey, bytes: &[u8]) -> Option<MerklePage> {
         let Some(entry) = self.entries.get(key) else {
             self.stats.misses = self.stats.misses.saturating_add(1);
             return None;
@@ -190,7 +190,7 @@ impl DecodedNodeCache {
     ///
     /// An existing entry under the key is never replaced: cached contents are
     /// immutable under their reference.
-    pub fn insert(&mut self, key: DecodedNodeKey, bytes: Vec<u8>, node: ProllyNode) {
+    pub fn insert(&mut self, key: DecodedNodeKey, bytes: Vec<u8>, node: MerklePage) {
         if self.probation_capacity == 0 || self.entries.contains_key(&key) {
             return;
         }
@@ -244,10 +244,10 @@ impl DecodedNodeCache {
 /// The decode runs, and verifies the block identity, only on a miss. The
 /// returned flag says whether the block was decoded.
 pub fn decode_block_cached(
-    profile: &ProllyProfile,
+    profile: &MerkleSpec,
     block: &EncodedBlock,
-    cache: &mut DecodedNodeCache,
-) -> Result<(ProllyNode, bool), Vec<ProllyIssue>> {
+    cache: &mut DecodedNodeMemo,
+) -> Result<(MerklePage, bool), Vec<MerkleError>> {
     let key = DecodedNodeKey::for_block(profile, &block.node_ref);
     if let Some(node) = cache.get(&key, &block.bytes) {
         return Ok((node, false));

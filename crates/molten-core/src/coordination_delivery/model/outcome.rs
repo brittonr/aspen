@@ -8,13 +8,13 @@ use crate::no_std_prelude::*;
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 #[octet::sealed_enum]
-pub enum DeliveryDecisionKind {
+pub enum DispatchDecisionKind {
     Applied,
     DuplicateReplay,
     Denied,
 }
 
-impl DeliveryDecisionKind {
+impl DispatchDecisionKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Applied => "applied",
@@ -27,7 +27,7 @@ impl DeliveryDecisionKind {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 #[octet::sealed_enum]
-pub enum DeliveryTransitionKind {
+pub enum DispatchTransitionKind {
     Enqueued,
     Claimed,
     Acknowledged,
@@ -40,7 +40,7 @@ pub enum DeliveryTransitionKind {
     DeniedPreserve,
 }
 
-impl DeliveryTransitionKind {
+impl DispatchTransitionKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Enqueued => "enqueued",
@@ -60,7 +60,7 @@ impl DeliveryTransitionKind {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 #[octet::sealed_enum]
-pub enum DeliveryTimerIntentKind {
+pub enum DispatchTimerIntentKind {
     ScheduleLeaseExpiry,
     CancelLeaseExpiry,
     ScheduleRetryEligibility,
@@ -68,7 +68,7 @@ pub enum DeliveryTimerIntentKind {
     CancelDeadLetterRetention,
 }
 
-impl DeliveryTimerIntentKind {
+impl DispatchTimerIntentKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ScheduleLeaseExpiry => "schedule-lease-expiry",
@@ -82,8 +82,8 @@ impl DeliveryTimerIntentKind {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeliveryTimerIntent {
-    pub kind: DeliveryTimerIntentKind,
+pub struct DispatchTimerIntent {
+    pub kind: DispatchTimerIntentKind,
     pub timer_id: String,
     pub item_ref: String,
     pub delivery_id: Option<String>,
@@ -94,18 +94,18 @@ pub struct DeliveryTimerIntent {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeliveryTransition {
+pub struct DispatchTransition {
     pub schema: String,
-    pub decision: DeliveryDecisionKind,
-    pub kind: DeliveryTransitionKind,
+    pub decision: DispatchDecisionKind,
+    pub kind: DispatchTransitionKind,
     pub request_ref: String,
     pub operation_ref: String,
     pub before_state_ref: String,
     pub after_state_ref: String,
-    pub next_state: super::state::DeliveryState,
-    pub token: Option<super::state::DeliveryToken>,
-    pub timer_intents: Vec<DeliveryTimerIntent>,
-    pub issue: Option<super::issue::DeliveryIssue>,
+    pub next_state: super::state::DispatchLedger,
+    pub token: Option<super::state::DispatchToken>,
+    pub timer_intents: Vec<DispatchTimerIntent>,
+    pub issue: Option<super::issue::DispatchError>,
     pub prior_operation_ref: Option<String>,
     pub worker_dispatch_authorized: bool,
     pub external_effect_exactly_once: bool,
@@ -113,7 +113,7 @@ pub struct DeliveryTransition {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeliveryWorkerAdmission {
+pub struct DispatchWorkerAdmission {
     pub content_verified: bool,
     pub provenance_current: bool,
     pub authority_current: bool,
@@ -125,20 +125,20 @@ pub struct DeliveryWorkerAdmission {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeliveryWorkerPlan {
+pub struct DispatchWorkerPlan {
     pub schema: String,
     pub admitted: bool,
     pub delivery_id: String,
     pub item_ref: String,
     pub content_ref: String,
-    pub issue: Option<super::issue::DeliveryIssue>,
+    pub issue: Option<super::issue::DispatchError>,
     pub external_effect_authorized: bool,
     pub exact_once_claimed: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ActiveDeliveryStatus {
+pub struct ActiveDispatchStatus {
     pub item_ref: String,
     pub delivery_id: String,
     pub consumer_id: String,
@@ -148,7 +148,7 @@ pub struct ActiveDeliveryStatus {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeliveryStatus {
+pub struct DispatchStatus {
     pub schema: String,
     pub queue_id: String,
     pub state_ref: String,
@@ -161,7 +161,7 @@ pub struct DeliveryStatus {
     pub dead_letter_count: u32,
     pub completed_count: u32,
     pub failed_attempt_count: u32,
-    pub active_claims: Vec<ActiveDeliveryStatus>,
+    pub active_claims: Vec<ActiveDispatchStatus>,
     pub resource_refs: Vec<String>,
     pub evidence_refs: Vec<String>,
     pub truncated: bool,

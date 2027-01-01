@@ -11,11 +11,11 @@ struct ImportReview {
 
 // r[impl molten.world_replay.import]
 pub fn import_world_replay_capsule(
-    request: &WorldReplayPlanRequest,
+    request: &PlaybackBlueprintRequest,
     payloads: &[WorldReplayMemberPayload],
     ports: WorldReplayImportPorts<'_>,
 ) -> molten_node_host::error::Result<WorldReplayImportOutcome> {
-    plan_world_replay(request).map_err(core_issues)?;
+    plan_playback(request).map_err(core_issues)?;
     let payloads = payload_map(payloads)?;
     let review = verify_import_members(request, &payloads, ports.validation)?;
     if !review.diagnostics.is_empty() {
@@ -25,7 +25,7 @@ pub fn import_world_replay_capsule(
 }
 
 fn verify_import_members(
-    request: &WorldReplayPlanRequest,
+    request: &PlaybackBlueprintRequest,
     payloads: &std::collections::BTreeMap<&str, &WorldReplayMemberPayload>,
     validation: &mut dyn WorldReplayImportValidationPort,
 ) -> molten_node_host::error::Result<ImportReview> {
@@ -59,7 +59,7 @@ fn verify_import_members(
 }
 
 fn inspect_verification(
-    member: &WorldReplayCapsuleMember,
+    member: &PlaybackPodMember,
     verification: &WorldReplayImportVerification,
 ) -> molten_node_host::error::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
@@ -76,15 +76,14 @@ fn inspect_verification(
     if verification.bearer_material_found {
         diagnostics.push(format!("bearer-material-member:{}", member.object_ref));
     }
-    if matches!(member.protection, WorldReplayMemberProtection::Ciphertext { .. }) && !verification.decryption_available
-    {
+    if matches!(member.protection, PlaybackMemberProtection::Ciphertext { .. }) && !verification.decryption_available {
         diagnostics.push(format!("decryption-unavailable:{}", member.object_ref));
     }
     Ok(diagnostics)
 }
 
 fn extra_payload_diagnostics(
-    request: &WorldReplayPlanRequest,
+    request: &PlaybackBlueprintRequest,
     payloads: &std::collections::BTreeMap<&str, &WorldReplayMemberPayload>,
 ) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(request.bounds.max_diagnostics);
@@ -97,13 +96,13 @@ fn extra_payload_diagnostics(
 }
 
 fn denied_import_outcome(
-    request: &WorldReplayPlanRequest,
+    request: &PlaybackBlueprintRequest,
     review: ImportReview,
     receipts: &mut dyn WorldReplayReceiptPort,
 ) -> molten_node_host::error::Result<WorldReplayImportOutcome> {
     let receipt_input = import_receipt_input(
         request,
-        WorldReplayImportDecision::Denied,
+        PlaybackImportDecision::Denied,
         review.verifications.len(),
         None,
         review.diagnostics,
@@ -119,7 +118,7 @@ fn denied_import_outcome(
 }
 
 fn publish_import_outcome(
-    request: &WorldReplayPlanRequest,
+    request: &PlaybackBlueprintRequest,
     payloads: &std::collections::BTreeMap<&str, &WorldReplayMemberPayload>,
     verifications: Vec<WorldReplayImportVerification>,
     publication: &mut dyn WorldReplayImportPublicationPort,
@@ -134,7 +133,7 @@ fn publish_import_outcome(
     validate_ref(&availability_ref, "world replay capsule availability")?;
     let receipt_input = import_receipt_input(
         request,
-        WorldReplayImportDecision::Available,
+        PlaybackImportDecision::Available,
         verifications.len(),
         Some(availability_ref),
         Vec::new(),
@@ -150,7 +149,7 @@ fn publish_import_outcome(
 }
 
 fn stage_verified_members(
-    request: &WorldReplayPlanRequest,
+    request: &PlaybackBlueprintRequest,
     payloads: &std::collections::BTreeMap<&str, &WorldReplayMemberPayload>,
     verifications: &std::collections::BTreeMap<&str, &WorldReplayImportVerification>,
     publication: &mut dyn WorldReplayImportPublicationPort,
@@ -171,13 +170,13 @@ fn stage_verified_members(
 }
 
 fn import_receipt_input(
-    request: &WorldReplayPlanRequest,
-    decision: WorldReplayImportDecision,
+    request: &PlaybackBlueprintRequest,
+    decision: PlaybackImportDecision,
     verified_members: usize,
     availability_ref: Option<String>,
     diagnostics: Vec<String>,
-) -> WorldReplayImportReceipt {
-    WorldReplayImportReceipt {
+) -> PlaybackImportReceipt {
+    PlaybackImportReceipt {
         schema: WORLD_REPLAY_IMPORT_RECEIPT_SCHEMA.to_string(),
         receipt_ref: placeholder_ref(),
         decision,
@@ -188,6 +187,6 @@ fn import_receipt_input(
         branch_moved: false,
         runtime_activated: false,
         authority_granted: false,
-        non_claims: world_replay_non_claims(),
+        non_claims: playback_non_claims(),
     }
 }

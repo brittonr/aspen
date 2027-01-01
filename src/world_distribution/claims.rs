@@ -10,23 +10,23 @@ const EVIDENCE_REFS_PER_CLAIM: usize = 5;
 pub struct WorldClaimCarrier {
     pub peer_ref: String,
     pub claim_ref: molten_core::world_head::WorldHeadClaimRef,
-    pub claim: molten_core::world_head::WorldHeadClaim,
+    pub claim: molten_core::world_head::TipClaim,
     pub encoded_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldClaimAuthorityFacts {
-    pub authority: molten_core::world_head::WorldHeadAuthorityObservation,
-    pub currentness: molten_core::world_head::WorldHeadCurrentnessObservation,
+    pub authority: molten_core::world_head::TipAuthorityObservation,
+    pub currentness: molten_core::world_head::TipCurrentnessObservation,
     pub evidence_ref: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldClaimAdmissionContext {
-    pub current: Option<molten_core::world_head::WorldHeadState>,
-    pub history: Vec<molten_core::world_head::WorldCommitHistoryNode>,
-    pub policy: molten_core::world_head::WorldHeadPolicy,
-    pub bounds: molten_core::world_head::WorldHeadBounds,
+    pub current: Option<molten_core::world_head::TipState>,
+    pub history: Vec<molten_core::world_head::TipCommitHistoryNode>,
+    pub policy: molten_core::world_head::TipPolicy,
+    pub bounds: molten_core::world_head::TipBounds,
     pub max_claims: usize,
 }
 
@@ -38,7 +38,7 @@ pub trait WorldClaimAuthenticationPort {
     fn authenticate_claim(
         &mut self,
         carrier: &WorldClaimCarrier,
-    ) -> crate::failures::Result<molten_core::world_head::WorldHeadAuthenticationObservation>;
+    ) -> crate::failures::Result<molten_core::world_head::TipAuthenticationObservation>;
 }
 
 pub trait WorldClaimAuthorityPort {
@@ -57,7 +57,7 @@ pub struct WorldClaimPorts<'a, T, A, U, R> {
 
 #[derive(Debug, Clone)]
 pub struct WorldClaimExchangeOutcome {
-    pub admission: WorldClaimAdmission,
+    pub admission: ReplicaClaimAdmission,
     pub evidence_refs: Vec<String>,
     pub canonical_receipt: super::CanonicalWorldDistributionRecord,
 }
@@ -88,7 +88,7 @@ where
         evidence_refs.extend(refs);
         claims.push(claim);
     }
-    let admission = admit_remote_head_claims(&WorldClaimAdmissionRequest {
+    let admission = admit_remote_head_assertions(&ReplicaClaimAdmissionRequest {
         claims,
         current: context.current.clone(),
         history: context.history.clone(),
@@ -113,7 +113,7 @@ fn collect_carrier_claim<A, U>(
     carrier: WorldClaimCarrier,
     authentication_port: &mut A,
     authority_port: &mut U,
-) -> crate::failures::Result<(RemoteWorldHeadClaim, [String; EVIDENCE_REFS_PER_CLAIM])>
+) -> crate::failures::Result<(RemoteReplicaHeadClaim, [String; EVIDENCE_REFS_PER_CLAIM])>
 where
     A: WorldClaimAuthenticationPort,
     U: WorldClaimAuthorityPort,
@@ -132,7 +132,7 @@ where
         authority.authority.authority_ref.as_str().to_string(),
         authority.evidence_ref,
     ];
-    let claim = RemoteWorldHeadClaim {
+    let claim = RemoteReplicaHeadClaim {
         peer_ref: carrier.peer_ref,
         claim_ref: carrier.claim_ref,
         claim: carrier.claim,

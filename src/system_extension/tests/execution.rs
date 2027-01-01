@@ -48,20 +48,18 @@ impl ExecutionOutputPublisher for MemoryPublisher {
     }
 }
 
-fn descriptor(
-    kind: crate::fabric_execution::ExecutionProfileKind,
-) -> crate::fabric_execution::ExecutionProfileDescriptor {
-    crate::fabric_execution::ExecutionProfileDescriptor {
+fn descriptor(kind: crate::fabric_execution::RunnerSpecKind) -> crate::fabric_execution::RunnerSpecDescriptor {
+    crate::fabric_execution::RunnerSpecDescriptor {
         schema: crate::fabric_execution::EXECUTION_PROFILE_SCHEMA.to_string(),
         profile_id: match kind {
-            crate::fabric_execution::ExecutionProfileKind::LiveBoundedProcess => "bounded-process-live-v1",
-            crate::fabric_execution::ExecutionProfileKind::DeterministicSimulation => "bounded-process-simulation-v1",
+            crate::fabric_execution::RunnerSpecKind::LiveBoundedProcess => "bounded-process-live-v1",
+            crate::fabric_execution::RunnerSpecKind::DeterministicSimulation => "bounded-process-simulation-v1",
         }
         .to_string(),
         profile_ref: HASH_A.to_string(),
         kind,
-        platform: crate::fabric_execution::ExecutionPlatform::UnixProcessGroup,
-        supported_termination_scopes: vec![crate::fabric_execution::ExecutionTerminationScope::ProcessGroup],
+        platform: crate::fabric_execution::RunnerPlatform::UnixProcessGroup,
+        supported_termination_scopes: vec![crate::fabric_execution::RunnerTerminationScope::ProcessGroup],
         max_timeout_ms: TIMEOUT_MS,
         max_stdin_bytes: STREAM_BYTES,
         max_stdout_bytes: STREAM_BYTES,
@@ -91,8 +89,8 @@ fn shell_identity_ref() -> String {
     )
 }
 
-fn request(arguments: Vec<String>) -> crate::fabric_execution::ExecutionRequest {
-    crate::fabric_execution::ExecutionRequest {
+fn request(arguments: Vec<String>) -> crate::fabric_execution::RunnerJob {
+    crate::fabric_execution::RunnerJob {
         schema: crate::fabric_execution::EXECUTION_REQUEST_SCHEMA.to_string(),
         operation_ref: HASH_B.to_string(),
         idempotency_ref: HASH_C.to_string(),
@@ -110,13 +108,13 @@ fn request(arguments: Vec<String>) -> crate::fabric_execution::ExecutionRequest 
             value: "bounded".to_string(),
             value_class: crate::fabric_execution::EnvironmentValueClass::Public,
         }],
-        environment_mode: crate::fabric_execution::ExecutionEnvironmentMode::Clear,
-        invocation_mode: crate::fabric_execution::ExecutionInvocationMode::Direct,
+        environment_mode: crate::fabric_execution::RunnerEnvironmentMode::Clear,
+        invocation_mode: crate::fabric_execution::RunnerInvocationMode::Direct,
         executable_resolution: crate::fabric_execution::ExecutableResolutionMode::ExactArtifact,
         workspace_ref: HASH_D.to_string(),
         workspace_mode: crate::fabric_execution::WorkspaceMode::CapabilityRoot,
         stdin_ref: Some(crate::codec::content_ref_from_bytes(INPUT_BYTES)),
-        limits: crate::fabric_execution::ExecutionRequestLimits {
+        limits: crate::fabric_execution::RunnerJobLimits {
             timeout_ms: TIMEOUT_MS,
             stdin_max_bytes: STREAM_BYTES,
             stdout_max_bytes: STREAM_BYTES,
@@ -126,7 +124,7 @@ fn request(arguments: Vec<String>) -> crate::fabric_execution::ExecutionRequest 
             concurrency_units: CONCURRENCY_UNITS,
             queue_units: QUEUE_UNITS,
         },
-        termination_scope: crate::fabric_execution::ExecutionTerminationScope::ProcessGroup,
+        termination_scope: crate::fabric_execution::RunnerTerminationScope::ProcessGroup,
         accepted_exit_codes: vec![SUCCESS_EXIT_CODE],
         reject_stdout_truncation: true,
         reject_stderr_truncation: true,
@@ -135,8 +133,8 @@ fn request(arguments: Vec<String>) -> crate::fabric_execution::ExecutionRequest 
     }
 }
 
-fn authority(request: &crate::fabric_execution::ExecutionRequest) -> crate::fabric_execution::ExecutionAuthorityFacts {
-    crate::fabric_execution::ExecutionAuthorityFacts {
+fn authority(request: &crate::fabric_execution::RunnerJob) -> crate::fabric_execution::RunnerAuthorityFacts {
+    crate::fabric_execution::RunnerAuthorityFacts {
         authority_ref: request.authority_ref.clone(),
         executable_authority_ref: HASH_A.to_string(),
         provenance_ref: HASH_B.to_string(),
@@ -156,8 +154,8 @@ fn authority(request: &crate::fabric_execution::ExecutionRequest) -> crate::fabr
     }
 }
 
-const fn resources() -> crate::fabric_execution::ExecutionResourceGrant {
-    crate::fabric_execution::ExecutionResourceGrant {
+const fn resources() -> crate::fabric_execution::RunnerResourceGrant {
+    crate::fabric_execution::RunnerResourceGrant {
         memory_bytes: MEMORY_BYTES,
         storage_bytes: STORAGE_BYTES,
         diagnostic_bytes: MEMORY_BYTES,
@@ -168,7 +166,7 @@ const fn resources() -> crate::fabric_execution::ExecutionResourceGrant {
 }
 
 fn canonical_request(
-    kind: crate::fabric_execution::ExecutionProfileKind,
+    kind: crate::fabric_execution::RunnerSpecKind,
     arguments: Vec<String>,
 ) -> (crate::fabric_execution::Profile, crate::fabric_execution::Request) {
     let profile = crate::fabric_execution::admit_profile(&descriptor(kind)).expect("canonical profile");
@@ -196,22 +194,22 @@ fn script_arguments(script: &str) -> Vec<String> {
 }
 
 fn scripted_process(
-    lifecycle: crate::fabric_execution::ExecutionLifecycleState,
+    lifecycle: crate::fabric_execution::RunnerStageState,
     bytes: &[u8],
 ) -> crate::fabric_execution::ProcessObservation {
     let byte_count = u64::try_from(bytes.len()).expect("fixture output byte count");
     crate::fabric_execution::ProcessObservation {
         lifecycle,
-        start_observed: lifecycle != crate::fabric_execution::ExecutionLifecycleState::FailedBeforeStart,
+        start_observed: lifecycle != crate::fabric_execution::RunnerStageState::FailedBeforeStart,
         terminal_observed: !matches!(
             lifecycle,
-            crate::fabric_execution::ExecutionLifecycleState::Unknown
-                | crate::fabric_execution::ExecutionLifecycleState::TeardownIncomplete
+            crate::fabric_execution::RunnerStageState::Unknown
+                | crate::fabric_execution::RunnerStageState::TeardownIncomplete
         ),
         teardown_observed: !matches!(
             lifecycle,
-            crate::fabric_execution::ExecutionLifecycleState::Unknown
-                | crate::fabric_execution::ExecutionLifecycleState::TeardownIncomplete
+            crate::fabric_execution::RunnerStageState::Unknown
+                | crate::fabric_execution::RunnerStageState::TeardownIncomplete
         ),
         exit_code: Some(SUCCESS_EXIT_CODE),
         signal: None,
@@ -239,7 +237,7 @@ fn scripted_process(
 fn live_and_compositions_share_command_and_outcome_shape() {
     let arguments = script_arguments("IFS= read -r value; printf 'bounded:%s' \"$value\"");
     let (live_profile, live_request) =
-        canonical_request(crate::fabric_execution::ExecutionProfileKind::LiveBoundedProcess, arguments.clone());
+        canonical_request(crate::fabric_execution::RunnerSpecKind::LiveBoundedProcess, arguments.clone());
     let mut live = crate::system_extension::compose_execution_fabric(
         live_profile,
         MemoryPublisher::default(),
@@ -251,10 +249,10 @@ fn live_and_compositions_share_command_and_outcome_shape() {
         .expect("live composed execution");
 
     let (simulation_profile, simulation_request) =
-        canonical_request(crate::fabric_execution::ExecutionProfileKind::DeterministicSimulation, arguments);
+        canonical_request(crate::fabric_execution::RunnerSpecKind::DeterministicSimulation, arguments);
     let mut scripts = std::collections::BTreeMap::new();
     scripts.insert(HASH_B.to_string(), crate::fabric_execution::ScriptedObservation {
-        process: scripted_process(crate::fabric_execution::ExecutionLifecycleState::Exited, EXPECTED_STDOUT),
+        process: scripted_process(crate::fabric_execution::RunnerStageState::Exited, EXPECTED_STDOUT),
     });
     let mut simulation =
         crate::system_extension::compose_execution_fabric(simulation_profile, MemoryPublisher::default(), scripts)
@@ -273,7 +271,7 @@ fn live_and_compositions_share_command_and_outcome_shape() {
 #[test]
 fn composition_selects_only_the_exact_profile() {
     let live = crate::fabric_execution::admit_profile(&descriptor(
-        crate::fabric_execution::ExecutionProfileKind::LiveBoundedProcess,
+        crate::fabric_execution::RunnerSpecKind::LiveBoundedProcess,
     ))
     .expect("live profile");
     let selected = crate::system_extension::compose_execution_fabric(
@@ -286,7 +284,7 @@ fn composition_selects_only_the_exact_profile() {
 
     let mut scripts = std::collections::BTreeMap::new();
     scripts.insert(HASH_B.to_string(), crate::fabric_execution::ScriptedObservation {
-        process: scripted_process(crate::fabric_execution::ExecutionLifecycleState::Exited, &[]),
+        process: scripted_process(crate::fabric_execution::RunnerStageState::Exited, &[]),
     });
     assert_eq!(
         crate::system_extension::compose_execution_fabric(live, MemoryPublisher::default(), scripts).err(),

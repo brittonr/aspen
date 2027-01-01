@@ -10,7 +10,10 @@ pub(super) fn fault_value(fault: &SimulationFaultAction) -> preserves::IOValue {
         field("duration-choices", optional_u64(fault.duration_choices)),
         field("resource-cost", crate::codec::u64_value(fault.resource_cost)),
         field("expected-observation", crate::codec::string(&fault.expected_observation)),
-        field("direct-extension-state-mutation", crate::codec::bool_value(fault.direct_extension_state_mutation)),
+        field(
+            "direct-extension-state-mutation",
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(fault.direct_extension_state_mutation)),
+        ),
     ])
 }
 
@@ -70,7 +73,7 @@ pub(super) fn eligible_choice_value(choice: &EligibleChoice) -> preserves::IOVal
 pub(super) fn invariant_result_value(result: &InvariantResult) -> preserves::IOValue {
     crate::codec::record("fabric-simulation-invariant-result-v1", vec![
         field("invariant", invariant_value(&result.invariant)),
-        field("passed", crate::codec::bool_value(result.passed)),
+        field("passed", crate::codec::bool_value(crate::codec::BooleanAtom::from(result.passed))),
         field("first-failure-sequence", optional_u64(result.first_failure_sequence)),
     ])
 }

@@ -75,7 +75,7 @@ pub fn validate_release_dependencies(input: &ReleaseDependencyInput) -> ReleaseD
     let mut diagnostics: Vec<ReleaseDependencyDiagnostic> = Vec::new();
     sources::validate_bounds(input, &mut diagnostics);
     sources::validate_dependency_rows(input, &mut diagnostics);
-    registry::validate_registry_rows(input, &mut diagnostics);
+    registry::validate_catalog_rows(input, &mut diagnostics);
     policy::validate_resolved_package_identities(input, &mut diagnostics);
     policy::validate_unprofiled_dependencies(input, &mut diagnostics);
     policy::validate_canonical_valence(input, &mut diagnostics);

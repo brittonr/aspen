@@ -4,11 +4,11 @@ mod digest;
 pub use self::digest::*;
 
 pub fn parse_text(source: &str) -> Result<IoValue> {
-    preserves::read_iovalue_text(source, false).map_err(|error| MoltenError::Preserves(error.to_string()))
+    preserves::read_iovalue_text(source, false).map_err(|error| Failure::Preserves(error.to_string()))
 }
 
 pub fn to_text(value: &IoValue) -> Result<String> {
-    preserves::write_iovalue_text(value, false).map_err(|error| MoltenError::Preserves(error.to_string()))
+    preserves::write_iovalue_text(value, false).map_err(|error| Failure::Preserves(error.to_string()))
 }
 
 /// Canonical packed bytes of `value`, without annotations, from the kernel's borrowed encoder.
@@ -50,8 +50,8 @@ pub fn strict_canonical_decode(bytes: &[u8]) -> Result<StrictCanonicalDecode> {
 /// Keeps the established failure classes through the kernel's shared `StrictDecodeError`: bytes no
 /// Preserves reader accepts are `Preserves` errors; parseable bytes that are not the canonical
 /// encoding of their value, or exceed a limit, are denials.
-pub(super) fn strict_decode_failure(error: molten_preserves_core::reader::failure::DecodeError) -> MoltenError {
-    MoltenError::from_kernel(molten_preserves_core::reader::failure::StrictDecodeError(error))
+pub(super) fn strict_decode_failure(error: molten_preserves_core::reader::failure::DecodeError) -> Failure {
+    Failure::from_kernel(molten_preserves_core::reader::failure::StrictDecodeError(error))
 }
 
 fn hash_length_prefixed(
@@ -60,8 +60,7 @@ fn hash_length_prefixed(
     encode_length: fn(u64) -> [u8; 8],
     label: &str,
 ) -> Result<()> {
-    let length =
-        u64::try_from(bytes.len()).map_err(|_| MoltenError::invalid_harness(format!("{label} exceeds u64")))?;
+    let length = u64::try_from(bytes.len()).map_err(|_| Failure::invalid_harness(format!("{label} exceeds u64")))?;
     hasher.update(&encode_length(length));
     hasher.update(bytes);
     Ok(())
@@ -82,16 +81,16 @@ pub fn hash_length_prefixed_le_str(hasher: &mut blake3::Hasher, value: &str, lab
 /// Canonical packed Preserves record envelope carrying its derived `blake3:` ref,
 /// canonical `IOValue`, and packed bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CanonicalPreservesRecord {
+pub struct CanonicalRecord {
     pub record_ref: String,
     pub value: IoValue,
     pub bytes: Vec<u8>,
 }
 
 /// Encodes `value` into canonical packed Preserves bytes and derives its unkeyed `blake3:` ref.
-pub fn canonical_preserves_record(value: IoValue) -> Result<CanonicalPreservesRecord> {
+pub fn canonical_record(value: IoValue) -> Result<CanonicalRecord> {
     let bytes = canonical_bytes(&value)?;
-    Ok(CanonicalPreservesRecord {
+    Ok(CanonicalRecord {
         record_ref: content_ref_from_bytes(&bytes),
         value,
         bytes,
@@ -101,23 +100,23 @@ pub fn canonical_preserves_record(value: IoValue) -> Result<CanonicalPreservesRe
 /// Encodes `value` into canonical packed Preserves bytes and derives a domain-separated `blake3:`
 /// ref using `blake3::Hasher::new_derive_key(context)` over length-prefixed big-endian `kind` and
 /// canonical `bytes`.
-pub fn keyed_canonical_preserves_record(context: &str, kind: &str, value: IoValue) -> Result<CanonicalPreservesRecord> {
-    bounded_keyed_canonical_preserves_record(context, kind, value, None)
+pub fn keyed_canonical_record(context: &str, kind: &str, value: IoValue) -> Result<CanonicalRecord> {
+    bounded_keyed_canonical_record(context, kind, value, None)
 }
 
-/// Like [`keyed_canonical_preserves_record`], additionally denying packed records whose byte
+/// Like [`keyed_canonical_record`], additionally denying packed records whose byte
 /// length exceeds `max_bytes` before hashing.
-pub fn bounded_keyed_canonical_preserves_record(
+pub fn bounded_keyed_canonical_record(
     context: &str,
     kind: &str,
     value: IoValue,
     max_bytes: Option<u64>,
-) -> Result<CanonicalPreservesRecord> {
+) -> Result<CanonicalRecord> {
     let bytes = canonical_bytes(&value)?;
     if let Some(limit) = max_bytes
         && !u64::try_from(bytes.len()).is_ok_and(|len| len <= limit)
     {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "canonical {kind} record exceeds its canonical byte bound ({} > {limit})",
             bytes.len()
         )));
@@ -125,7 +124,7 @@ pub fn bounded_keyed_canonical_preserves_record(
     let mut hasher = blake3::Hasher::new_derive_key(context);
     hash_length_prefixed_be_str(&mut hasher, kind, "canonical record kind")?;
     hash_length_prefixed_be_bytes(&mut hasher, &bytes, "canonical record bytes")?;
-    Ok(CanonicalPreservesRecord {
+    Ok(CanonicalRecord {
         record_ref: content_ref_from_blake3_hash(hasher.finalize()),
         value,
         bytes,
@@ -173,7 +172,7 @@ pub fn validate_content_ref_styled_with(
                 format!("invalid {field} ref {reference}: {error}")
             }
         };
-        MoltenError::invalid_harness(message)
+        Failure::invalid_harness(message)
     })
 }
 

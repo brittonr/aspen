@@ -118,9 +118,9 @@ fn sample_ebpf_window(
     }
 }
 
-pub(super) fn connected_ebpf_stream() -> crate::observability::LinuxHostObservationStream {
+pub(super) fn connected_ebpf_stream() -> crate::observability::LinuxObservationStream {
     let binding = sample_ebpf_binding();
-    let mut stream = crate::observability::LinuxHostObservationStream::new(
+    let mut stream = crate::observability::LinuxObservationStream::new(
         sample_observation_profile(),
         sample_ebpf_profile(binding.clone()),
         16,

@@ -8,7 +8,7 @@ pub(super) struct Recording {
     pub(super) store: crate::world_commit::LocalWorldCommitStore,
     pub(super) initial: super::super::runtime::CommittedState,
     pub(super) commits: Vec<crate::world_commit::CanonicalWorldCommit>,
-    pub(super) trace: molten_core::world_replay::WorldTransitionTrace,
+    pub(super) trace: molten_core::world_replay::PlaybackTransitionTrail,
     pub(super) inputs: std::collections::BTreeMap<String, crate::engine::RuntimeStep>,
 }
 
@@ -22,8 +22,8 @@ pub(super) fn record(source: &crate::node_state::DirectoryRoot) -> crate::failur
     let mut world = initial.clone();
     let (initial_commit, _) = super::super::runtime::capture(&mut store, &world, Vec::new())?;
     let profile = super::super::runtime::logical_profile()?;
-    let replay_profile = molten_core::world_replay::WorldReplayProfile {
-        kind: molten_core::world_replay::WorldReplayProfileKind::Logical,
+    let replay_profile = molten_core::world_replay::PlaybackProfile {
+        kind: molten_core::world_replay::PlaybackProfileKind::Logical,
         profile_ref: profile.profile_ref.clone(),
         cohort_ref: None,
         snapshot_descriptor_ref: None,
@@ -41,11 +41,11 @@ pub(super) fn record(source: &crate::node_state::DirectoryRoot) -> crate::failur
         let (successor, _) = super::super::runtime::capture(&mut store, &world, vec![parent.clone()])?;
         let input_bytes = molten_preserves_core::writer::encode_canonical(&input.to_value());
         let input_ref = input.step_ref();
-        steps.push(molten_core::world_replay::WorldTransitionStep {
+        steps.push(molten_core::world_replay::PlaybackTransitionStep {
             position,
             expected_parent: parent,
-            input: molten_core::world_replay::WorldTransitionInput {
-                kind: molten_core::world_replay::WorldTransitionInputKind::Command,
+            input: molten_core::world_replay::PlaybackTransitionInput {
+                kind: molten_core::world_replay::PlaybackTransitionInputKind::Command,
                 input_ref: input_ref.clone(),
                 schema_ref: step_schema_ref(),
                 byte_length: u64::try_from(input_bytes.len())
@@ -57,14 +57,14 @@ pub(super) fn record(source: &crate::node_state::DirectoryRoot) -> crate::failur
         inputs.push((input_ref, input));
         commits.push(successor);
     }
-    let mut trace = molten_core::world_replay::WorldTransitionTrace {
+    let mut trace = molten_core::world_replay::PlaybackTransitionTrail {
         schema: molten_core::world_replay::WORLD_TRANSITION_TRACE_SCHEMA.to_string(),
         trace_ref: String::new(),
         initial_commit: commits[0].commit_ref.clone(),
         profile: replay_profile,
         steps,
     };
-    trace.trace_ref = molten_core::world_replay::identify_world_transition_trace(&trace)
+    trace.trace_ref = molten_core::world_replay::identify_playback_transition_trace(&trace)
         .map_err(|issue| super::super::invalid(format!("world transition trace identity: {issue:?}")))?;
     Ok(Recording {
         store,
@@ -79,8 +79,8 @@ pub(super) fn record(source: &crate::node_state::DirectoryRoot) -> crate::failur
 /// virtual clock and entropy stream and the deterministic scheduler, so no
 /// recorded observation slot exists.
 pub(super) fn boundary(
-    trace: &molten_core::world_replay::WorldTransitionTrace,
-) -> crate::failures::Result<molten_core::world_replay::WorldReplayObservationBoundary> {
+    trace: &molten_core::world_replay::PlaybackTransitionTrail,
+) -> crate::failures::Result<molten_core::world_replay::PlaybackSightingEdge> {
     let adapter_cohort_ref =
         super::super::runtime::reference("aspen qualification runtime-spine replay adapter cohort");
     let protection_profile_ref =
@@ -101,7 +101,7 @@ pub(super) fn boundary(
     .map(ToString::to_string)
     .to_vec();
     reached_sources.sort();
-    let mut ledger = molten_core::world_replay::ReplayObservationLedger {
+    let mut ledger = molten_core::world_replay::PlaybackSightingLedger {
         schema: molten_core::world_replay::REPLAY_OBSERVATION_LEDGER_SCHEMA.to_string(),
         ledger_ref: String::new(),
         inventory_ref: inventory.inventory_ref.clone(),
@@ -110,9 +110,9 @@ pub(super) fn boundary(
         slots: Vec::new(),
         observations: Vec::new(),
     };
-    ledger.ledger_ref = molten_core::world_replay::identify_replay_observation_ledger(&ledger)
+    ledger.ledger_ref = molten_core::world_replay::identify_playback_sighting_ledger(&ledger)
         .map_err(|issue| super::super::invalid(format!("replay observation ledger identity: {issue:?}")))?;
-    Ok(molten_core::world_replay::WorldReplayObservationBoundary {
+    Ok(molten_core::world_replay::PlaybackSightingEdge {
         inventory,
         ledger,
         opaque_diagnostics: Vec::new(),
@@ -120,7 +120,7 @@ pub(super) fn boundary(
 }
 
 pub(super) fn inventory_bytes(
-    inventory: &molten_core::world_replay::ReplaySourceInventory,
+    inventory: &molten_core::world_replay::PlaybackSourceManifest,
 ) -> crate::failures::Result<Vec<u8>> {
     crate::codec::canonical_bytes(&crate::codec::record("aspen-replay-source-inventory-v1", vec![
         crate::codec::string(&inventory.schema),
@@ -138,8 +138,8 @@ pub(super) fn inventory_bytes(
                         crate::codec::string(&source.source_id),
                         crate::codec::string(source.kind.as_str()),
                         crate::codec::string(source.handling.as_str()),
-                        crate::codec::bool_value(source.is_external_mutation),
-                        crate::codec::bool_value(source.is_sensitive),
+                        crate::codec::bool_value(crate::codec::BooleanAtom::from(source.is_external_mutation)),
+                        crate::codec::bool_value(crate::codec::BooleanAtom::from(source.is_sensitive)),
                     ])
                 })
                 .collect(),
@@ -148,7 +148,7 @@ pub(super) fn inventory_bytes(
 }
 
 pub(super) fn ledger_bytes(
-    ledger: &molten_core::world_replay::ReplayObservationLedger,
+    ledger: &molten_core::world_replay::PlaybackSightingLedger,
 ) -> crate::failures::Result<Vec<u8>> {
     crate::codec::canonical_bytes(&crate::codec::record("aspen-replay-observation-ledger-v1", vec![
         crate::codec::string(&ledger.schema),

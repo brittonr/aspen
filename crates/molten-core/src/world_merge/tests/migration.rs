@@ -4,23 +4,23 @@ use super::support::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-fn migration_request() -> WorldMergeRequest {
+fn evolution_request() -> JoinRequest {
     let mut input = request();
     input.roots.retain(|root| root.kind == crate::world_commit::RootKind::DurableState);
-    let target = WorldMergeValue {
+    let target = JoinValue {
         schema_ref: Some(schema("new-schema")),
         ..value(crate::world_commit::RootKind::DurableState, "modern-base")
     };
-    input.roots[0] = WorldMergeRootInput {
+    input.roots[0] = JoinRootInput {
         kind: crate::world_commit::RootKind::DurableState,
         base: target.clone(),
-        left: WorldMergeValue {
+        left: JoinValue {
             schema_ref: Some(schema("old-schema")),
             ..value(crate::world_commit::RootKind::DurableState, "legacy-left")
         },
         right: target,
     };
-    input.profile.migrations.insert(crate::world_commit::RootKind::DurableState, WorldMigrationBinding {
+    input.profile.migrations.insert(crate::world_commit::RootKind::DurableState, JoinMigrationBinding {
         plan_ref: WorldMigrationPlanRef::new(reference("migration-plan")).expect("migration plan"),
         profile_id: "durable-state-v1-to-v2".to_string(),
         source_schema: schema("old-schema"),
@@ -31,16 +31,15 @@ fn migration_request() -> WorldMergeRequest {
 }
 
 fn converted(
-    input: &WorldMergeRequest,
+    input: &JoinRequest,
     keyed: std::collections::BTreeMap<String, Vec<u8>>,
-) -> Vec<MaterializedWorldMigration> {
-    admit_world_migrations(input)
+) -> Vec<MaterializedJoinEvolution> {
+    admit_join_migrations(input)
         .expect("admitted original")
         .into_iter()
         .map(|conversion| {
-            let result =
-                WorldMigrationResult::new(&conversion, b"modern-left".to_vec(), keyed.clone()).expect("result");
-            validate_world_migration_result(&conversion, result).expect("validated result")
+            let result = JoinEvolutionResult::new(&conversion, b"modern-left".to_vec(), keyed.clone()).expect("result");
+            validate_join_evolution_outcome(&conversion, result).expect("validated result")
         })
         .collect()
 }
@@ -48,22 +47,19 @@ fn converted(
 #[test]
 fn mixed_schema_conversion_keeps_original_evidence_and_generates_target_bytes() {
     // r[verify molten.audit_f06.binding]
-    let input = migration_request();
-    assert!(
-        plan_world_merge(input.clone(), Vec::new(), None).is_err(),
-        "raw source cannot replace conversion evidence"
-    );
-    let plan = plan_world_merge(input.clone(), converted(&input, std::collections::BTreeMap::new()), None)
-        .expect("converted plan");
+    let input = evolution_request();
+    assert!(plan_join(input.clone(), Vec::new(), None).is_err(), "raw source cannot replace conversion evidence");
+    let plan =
+        plan_join(input.clone(), converted(&input, std::collections::BTreeMap::new()), None).expect("converted plan");
     assert!(plan.conflicts.is_empty());
-    let WorldMergeOutput::Generated(generated) = &plan.outputs[0].output else {
+    let JoinOutput::Generated(generated) = &plan.outputs[0].output else {
         panic!("old root cannot carry converted bytes");
     };
     assert_eq!(generated.bytes.as_deref(), Some(b"modern-left".as_slice()));
     assert_eq!(generated.schema, schema("new-schema"));
     assert_eq!(plan.migrations.len(), 1);
     let conversion = plan.migrations[0].conversion();
-    assert_eq!(conversion.side(), WorldMergeInputSide::Left);
+    assert_eq!(conversion.side(), JoinInputSide::Left);
     assert_eq!(conversion.original_root(), input.roots[0].left.root.as_ref().expect("original root"));
     assert_eq!(conversion.binding(), &input.profile.migrations[&crate::world_commit::RootKind::DurableState]);
     assert_eq!(input.roots[0].left.schema_ref, Some(schema("old-schema")));
@@ -72,7 +68,7 @@ fn mixed_schema_conversion_keeps_original_evidence_and_generates_target_bytes() 
 #[test]
 fn stale_conversion_cannot_be_reused_after_original_context_changes() {
     // r[verify molten.audit_f06.binding]
-    let input = migration_request();
+    let input = evolution_request();
     for case in ["root", "bytes", "head", "base", "policy", "profile", "bound", "binding"] {
         let materialized = converted(&input, std::collections::BTreeMap::new());
         let mut changed = input.clone();
@@ -99,24 +95,24 @@ fn stale_conversion_cannot_be_reused_after_original_context_changes() {
                 .push_str("-changed"),
             _ => unreachable!(),
         }
-        assert!(plan_world_merge(changed, materialized, None).is_err(), "stale {case} conversion admitted");
+        assert!(plan_join(changed, materialized, None).is_err(), "stale {case} conversion admitted");
     }
 }
 
 #[test]
 fn conversion_replaces_legacy_keyed_values_before_keyed_reduction() {
-    let mut input = migration_request();
+    let mut input = evolution_request();
     input
         .profile
         .root_modes
-        .insert(crate::world_commit::RootKind::DurableState, WorldMergeMode::KeyedDurableValues);
+        .insert(crate::world_commit::RootKind::DurableState, JoinMode::KeyedDurableValues);
     input.roots[0].base.keyed_values.insert("a".to_string(), b"base".to_vec());
     input.roots[0].right.keyed_values = input.roots[0].base.keyed_values.clone();
     input.roots[0].left.keyed_values.insert("legacy-key".to_string(), b"obsolete".to_vec());
     let result = std::collections::BTreeMap::from([("a".to_string(), b"converted".to_vec())]);
-    let plan = plan_world_merge(input.clone(), converted(&input, result), None).expect("keyed converted plan");
+    let plan = plan_join(input.clone(), converted(&input, result), None).expect("keyed converted plan");
     assert!(plan.conflicts.is_empty());
-    let WorldMergeOutput::Generated(generated) = &plan.outputs[0].output else {
+    let JoinOutput::Generated(generated) = &plan.outputs[0].output else {
         panic!("keyed converted output is generated data");
     };
     assert_eq!(generated.values, std::collections::BTreeMap::from([("a".to_string(), b"converted".to_vec())]));
@@ -124,11 +120,11 @@ fn conversion_replaces_legacy_keyed_values_before_keyed_reduction() {
 
 #[test]
 fn result_validation_rejects_target_identity_and_conversion_substitution() {
-    let input = migration_request();
-    let conversion = admit_world_migrations(&input).expect("admission").remove(0);
+    let input = evolution_request();
+    let conversion = admit_join_migrations(&input).expect("admission").remove(0);
     for case in ["empty", "oversized", "target", "content", "conversion", "keyed-content"] {
         let mut result =
-            WorldMigrationResult::new(&conversion, b"modern-left".to_vec(), std::collections::BTreeMap::new())
+            JoinEvolutionResult::new(&conversion, b"modern-left".to_vec(), std::collections::BTreeMap::new())
                 .expect("result");
         match case {
             "empty" => result.canonical_bytes.clear(),
@@ -143,18 +139,18 @@ fn result_validation_rejects_target_identity_and_conversion_substitution() {
             }
             _ => unreachable!(),
         }
-        assert!(validate_world_migration_result(&conversion, result).is_err(), "accepted {case} result");
+        assert!(validate_join_evolution_outcome(&conversion, result).is_err(), "accepted {case} result");
     }
 }
 
 #[test]
 fn normalized_targets_without_original_conversion_are_not_admission_evidence() {
-    let mut input = migration_request();
-    input.roots[0].left = WorldMergeValue {
+    let mut input = evolution_request();
+    input.roots[0].left = JoinValue {
         schema_ref: Some(schema("new-schema")),
         ..value(crate::world_commit::RootKind::DurableState, "modern-left")
     };
-    let issues = plan_world_merge(input, Vec::new(), None)
-        .expect_err("normalized raw values cannot stand in for original conversions");
-    assert!(issues.contains(&WorldMergeIssue::MigrationResultMissing(crate::world_commit::RootKind::DurableState)));
+    let issues =
+        plan_join(input, Vec::new(), None).expect_err("normalized raw values cannot stand in for original conversions");
+    assert!(issues.contains(&JoinIssue::MigrationResultMissing(crate::world_commit::RootKind::DurableState)));
 }

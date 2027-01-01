@@ -1,7 +1,7 @@
 impl super::Database<'_> {
     pub fn retained(
         &self,
-        branch: &molten_core::world_head::WorldBranchId,
+        branch: &molten_core::world_head::TipBranchId,
     ) -> molten_node_host::error::Result<molten_core::world_witness::RetainedWitnessState> {
         let read = redb::ReadableDatabase::begin_read(self.heads.database()).map_err(super::failure)?;
         let highest = read.open_table(molten_world_head::store::WITNESS_HIGHEST).map_err(super::failure)?;
@@ -20,7 +20,7 @@ impl super::Database<'_> {
 
     pub fn retained_local(
         &self,
-        branch: &molten_core::world_head::WorldBranchId,
+        branch: &molten_core::world_head::TipBranchId,
     ) -> molten_node_host::error::Result<molten_core::world_witness::RetainedWitnessState> {
         let retained = self.retained(branch)?;
         if !matches!(retained, molten_core::world_witness::RetainedWitnessState::Missing) {
@@ -54,8 +54,8 @@ impl super::Database<'_> {
 
     pub fn current(
         &self,
-        branch: &molten_core::world_head::WorldBranchId,
-    ) -> molten_node_host::error::Result<Option<molten_core::world_head::WorldHeadState>> {
+        branch: &molten_core::world_head::TipBranchId,
+    ) -> molten_node_host::error::Result<Option<molten_core::world_head::TipState>> {
         let read = redb::ReadableDatabase::begin_read(self.heads.database()).map_err(super::failure)?;
         let table = read.open_table(super::HEADS).map_err(super::failure)?;
         redb::ReadableTable::get(&table, branch.as_str())
@@ -106,7 +106,7 @@ impl super::Database<'_> {
 pub(super) fn head(
     write: &redb::WriteTransaction,
     branch: &str,
-) -> molten_node_host::error::Result<Option<molten_core::world_head::WorldHeadState>> {
+) -> molten_node_host::error::Result<Option<molten_core::world_head::TipState>> {
     let table = write.open_table(super::HEADS).map_err(super::failure)?;
     redb::ReadableTable::get(&table, branch)
         .map_err(super::failure)?

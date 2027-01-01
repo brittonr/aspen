@@ -4,31 +4,29 @@ use super::*;
 use crate::no_std_prelude::*;
 
 // r[impl molten.world_promotion.reconciliation]
-pub fn classify_promotion_commit(
-    plan: &WorldPromotionPlan,
-    observation: &WorldPromotionCommitObservation,
-) -> Result<WorldPromotionPersistence, Vec<WorldPromotionIssue>> {
+pub fn classify_rollout_commit(
+    plan: &RolloutBlueprint,
+    observation: &RolloutCommitObservation,
+) -> Result<RolloutPersistence, Vec<RolloutIssue>> {
     let shared_observation = match observation {
-        WorldPromotionCommitObservation::Applied => {
+        RolloutCommitObservation::Applied => {
             transactional_reconciliation_core::CommitObservation::Applied(plan.transaction.persistence_binding)
         }
-        WorldPromotionCommitObservation::NotApplied {
+        RolloutCommitObservation::NotApplied {
             current_head,
             current_generation,
         } => transactional_reconciliation_core::CommitObservation::NotApplied {
             current_revision: transactional_reconciliation_core::Revision::observed(*current_generation),
             current_content_identity: super::planning::transaction::identity(current_head.as_str())?,
         },
-        WorldPromotionCommitObservation::OutcomeUnknown => {
+        RolloutCommitObservation::OutcomeUnknown => {
             transactional_reconciliation_core::CommitObservation::OutcomeUnknown
         }
-        WorldPromotionCommitObservation::RepairReported => {
+        RolloutCommitObservation::RepairReported => {
             transactional_reconciliation_core::CommitObservation::RepairReported
         }
-        WorldPromotionCommitObservation::Corrupt => transactional_reconciliation_core::CommitObservation::Corrupt,
-        WorldPromotionCommitObservation::Inconsistent => {
-            transactional_reconciliation_core::CommitObservation::Inconsistent
-        }
+        RolloutCommitObservation::Corrupt => transactional_reconciliation_core::CommitObservation::Corrupt,
+        RolloutCommitObservation::Inconsistent => transactional_reconciliation_core::CommitObservation::Inconsistent,
     };
     Ok(persistence(
         plan,
@@ -37,43 +35,43 @@ pub fn classify_promotion_commit(
 }
 
 // r[impl molten.world_promotion.reconciliation]
-pub fn reconcile_promotion_read_back(
-    plan: &WorldPromotionPlan,
-    prior: &WorldPromotionPersistence,
-    observation: &WorldPromotionReadBackObservation,
-) -> Result<WorldPromotionPersistence, Vec<WorldPromotionIssue>> {
+pub fn reconcile_rollout_read_back(
+    plan: &RolloutBlueprint,
+    prior: &RolloutPersistence,
+    observation: &RolloutReadBackObservation,
+) -> Result<RolloutPersistence, Vec<RolloutIssue>> {
     let shared_observation = match observation {
-        WorldPromotionReadBackObservation::Prior { head, generation } => {
+        RolloutReadBackObservation::Prior { head, generation } => {
             transactional_reconciliation_core::ReadBackObservation::Prior {
                 revision: transactional_reconciliation_core::Revision::observed(*generation),
                 content_identity: super::planning::transaction::identity(head.as_str())?,
             }
         }
-        WorldPromotionReadBackObservation::Reservation => {
+        RolloutReadBackObservation::Reservation => {
             transactional_reconciliation_core::ReadBackObservation::Reservation(plan.transaction.persistence_binding)
         }
-        WorldPromotionReadBackObservation::Missing => transactional_reconciliation_core::ReadBackObservation::Missing,
-        WorldPromotionReadBackObservation::Corrupt => transactional_reconciliation_core::ReadBackObservation::Corrupt,
+        RolloutReadBackObservation::Missing => transactional_reconciliation_core::ReadBackObservation::Missing,
+        RolloutReadBackObservation::Corrupt => transactional_reconciliation_core::ReadBackObservation::Corrupt,
     };
-    let reconciled = transactional_reconciliation_core::reconcile_read_back(prior.shared, shared_observation)
-        .map_err(transaction_error)?;
+    let reconciled =
+        transactional_reconciliation_core::reconcile_read_back(prior.shared, shared_observation).map_err(tx_error)?;
     Ok(persistence(plan, reconciled))
 }
 
 fn persistence(
-    plan: &WorldPromotionPlan,
+    plan: &RolloutBlueprint,
     shared: transactional_reconciliation_core::PersistenceDecision,
-) -> WorldPromotionPersistence {
+) -> RolloutPersistence {
     let is_dispatch_eligible = shared.state() == transactional_reconciliation_core::PersistenceState::Published
         && transactional_reconciliation_core::admit_published(shared, plan.transaction.publication_reservation).is_ok();
-    WorldPromotionPersistence {
+    RolloutPersistence {
         shared,
         dispatch_eligible: is_dispatch_eligible,
         mutation_authorized_by_evidence: false,
-        non_claims: promotion_non_claims(),
+        non_claims: rollout_non_claims(),
     }
 }
 
-fn transaction_error(error: transactional_reconciliation_core::CoreError) -> Vec<WorldPromotionIssue> {
-    vec![WorldPromotionIssue::TransactionalMapping(format!("{error:?}"))]
+fn tx_error(error: transactional_reconciliation_core::CoreError) -> Vec<RolloutIssue> {
+    vec![RolloutIssue::TransactionalMapping(format!("{error:?}"))]
 }

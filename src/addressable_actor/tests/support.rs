@@ -12,12 +12,12 @@ pub(super) fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-pub(super) fn profile() -> AddressableActorProfile {
-    AddressableActorProfile {
+pub(super) fn profile() -> EntitySpec {
+    EntitySpec {
         schema: ACTOR_PROFILE_SCHEMA.to_string(),
         profile_id: "addressable-actor-v1".to_string(),
         profile_version: ADDRESSABLE_ACTOR_PROFILE_VERSION,
-        reference_source: ActorReferenceSource {
+        reference_source: EntityReferenceSource {
             repository: RIVET_ACTORS_REPOSITORY.to_string(),
             revision: RIVET_ACTORS_REVISION.to_string(),
             license: RIVET_ACTORS_LICENSE.to_string(),
@@ -40,13 +40,13 @@ pub(super) fn profile() -> AddressableActorProfile {
         evidence_profile_ref: reference("evidence-profile"),
         idle_after_ticks: IDLE_AFTER_TICKS,
         maximum_drain_items: MAXIMUM_DRAIN_ITEMS,
-        survival: standard_actor_survival_matrix(),
-        non_claims: required_addressable_actor_non_claims(),
+        survival: standard_entity_survival_matrix(),
+        non_claims: required_entity_non_claims(),
     }
 }
 
-pub(super) fn key() -> ActorKey {
-    ActorKey {
+pub(super) fn key() -> EntityKey {
+    EntityKey {
         schema: ACTOR_KEY_SCHEMA.to_string(),
         namespace_ref: reference("namespace"),
         actor_type: "workspace-agent".to_string(),
@@ -54,18 +54,18 @@ pub(super) fn key() -> ActorKey {
     }
 }
 
-pub(super) fn initial_state(profile: &AddressableActorProfile, actor_key: &ActorKey) -> ActorState {
-    ActorState::dormant(
-        identify_actor_key(actor_key),
-        identify_addressable_actor_profile(profile),
+pub(super) fn initial_state(profile: &EntitySpec, actor_key: &EntityKey) -> EntityLedger {
+    EntityLedger::dormant(
+        identify_entity_key(actor_key),
+        identify_entity_profile(profile),
         reference("system-extension-manifest"),
         reference("placement"),
         ADDRESSABLE_ACTOR_INITIAL_GENERATION,
     )
 }
 
-pub(super) fn admission(state: &ActorState) -> ActorAdmissionFacts {
-    ActorAdmissionFacts {
+pub(super) fn admission(state: &EntityLedger) -> EntityAdmissionFacts {
+    EntityAdmissionFacts {
         profile_ref: state.profile_ref.clone(),
         system_extension_manifest_ref: state.system_extension_manifest_ref.clone(),
         authority_ref: reference("authority"),
@@ -81,12 +81,12 @@ pub(super) fn admission(state: &ActorState) -> ActorAdmissionFacts {
 }
 
 pub(super) fn request(
-    state: &ActorState,
+    state: &EntityLedger,
     operation_id: &str,
     logical_tick: u64,
-    operation: ActorOperation,
-) -> ActorRequest {
-    ActorRequest {
+    operation: EntityOperation,
+) -> EntityCall {
+    EntityCall {
         schema: ACTOR_REQUEST_SCHEMA.to_string(),
         operation_id: operation_id.to_string(),
         actor_key_ref: state.actor_key_ref.clone(),
@@ -120,7 +120,7 @@ pub(super) fn expected(published: &PublishedState) -> ExpectedState {
     }
 }
 
-pub(super) fn host_binding(profile: &AddressableActorProfile, state: &ActorState) -> HostBindingFacts {
+pub(super) fn host_binding(profile: &EntitySpec, state: &EntityLedger) -> HostBindingFacts {
     HostBindingFacts {
         schema: ACTOR_HOST_BINDING_SCHEMA.to_string(),
         actor_key_ref: state.actor_key_ref.clone(),
@@ -140,15 +140,15 @@ pub(super) fn host_binding(profile: &AddressableActorProfile, state: &ActorState
     }
 }
 
-fn extension_phase(phase: ActorPhase) -> molten_core::system_extension::LifecyclePhase {
+fn extension_phase(phase: EntityPhase) -> molten_core::system_extension::LifecyclePhase {
     match phase {
-        ActorPhase::Dormant => molten_core::system_extension::LifecyclePhase::Drained,
-        ActorPhase::Starting => molten_core::system_extension::LifecyclePhase::Starting,
-        ActorPhase::Running => molten_core::system_extension::LifecyclePhase::Running,
-        ActorPhase::Draining => molten_core::system_extension::LifecyclePhase::Draining,
-        ActorPhase::Stopped => molten_core::system_extension::LifecyclePhase::Stopped,
-        ActorPhase::Degraded => molten_core::system_extension::LifecyclePhase::Failed,
-        ActorPhase::Recovering => molten_core::system_extension::LifecyclePhase::Recovering,
+        EntityPhase::Dormant => molten_core::system_extension::LifecyclePhase::Drained,
+        EntityPhase::Starting => molten_core::system_extension::LifecyclePhase::Starting,
+        EntityPhase::Running => molten_core::system_extension::LifecyclePhase::Running,
+        EntityPhase::Draining => molten_core::system_extension::LifecyclePhase::Draining,
+        EntityPhase::Stopped => molten_core::system_extension::LifecyclePhase::Stopped,
+        EntityPhase::Degraded => molten_core::system_extension::LifecyclePhase::Failed,
+        EntityPhase::Recovering => molten_core::system_extension::LifecyclePhase::Recovering,
     }
 }
 
@@ -239,7 +239,7 @@ impl MemoryEffectPort {
 }
 
 impl ActorEffectPort for MemoryEffectPort {
-    fn observe_admission(&mut self, effect: &ActorEffectIntent) -> PortResult<EffectAdmissionObservation> {
+    fn observe_admission(&mut self, effect: &EntityEffectIntent) -> PortResult<EffectAdmissionObservation> {
         let call = self.admission_calls;
         self.admission_calls = self.admission_calls.saturating_add(1);
         Ok(EffectAdmissionObservation {
@@ -260,7 +260,7 @@ impl ActorEffectPort for MemoryEffectPort {
 
     fn execute(
         &mut self,
-        effect: &ActorEffectIntent,
+        effect: &EntityEffectIntent,
         admission: &EffectAdmissionObservation,
     ) -> PortResult<EffectObservation> {
         self.execution_calls = self.execution_calls.saturating_add(1);
@@ -281,7 +281,7 @@ pub(super) struct MemoryStatusPort {
 }
 
 impl ActorStatusPort for MemoryStatusPort {
-    fn publish_status(&mut self, status: &ActorStatus) -> PortResult<StatusObservation> {
+    fn publish_status(&mut self, status: &EntitySummary) -> PortResult<StatusObservation> {
         let status_ref = identify_canonical_status(status)
             .map_err(|error| PortError::new("actor-status", error.to_string(), false))?;
         self.status_refs.push(status_ref.clone());

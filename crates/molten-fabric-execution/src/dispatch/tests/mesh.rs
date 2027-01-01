@@ -67,16 +67,16 @@ pub(super) fn committed_actor_placement(
     owner: &str,
     placement_epoch: u64,
     incarnation_id: u64,
-) -> molten_core::addressable_actor::CommittedActorPlacement {
-    molten_core::addressable_actor::CommittedActorPlacement {
+) -> molten_core::addressable_actor::CommittedEntityPlacement {
+    molten_core::addressable_actor::CommittedEntityPlacement {
         schema: molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_string(),
-        actor_uri: molten_core::addressable_actor::ActorUri::parse(uri).expect("valid actor uri"),
+        actor_uri: molten_core::addressable_actor::EntityLocator::parse(uri).expect("valid actor uri"),
         owner_node: owner.to_string(),
-        fence: molten_core::addressable_actor::ActorIncarnationFence {
+        fence: molten_core::addressable_actor::EntityIncarnationFence {
             placement_epoch,
             incarnation_id,
         },
-        authority: molten_core::addressable_actor::ActorPlacementAuthority::CommittedRaft {
+        authority: molten_core::addressable_actor::EntityPlacementAuthority::CommittedRaft {
             membership_epoch: placement_epoch,
             raft_term: 4,
             raft_log_index: placement_epoch.saturating_mul(100),
@@ -121,7 +121,7 @@ fn generic_orders_actor_forwards_remotely_and_wakes_from_dormant_snapshot() {
     assert!(!r1.woke_from_snapshot);
     assert!(!r1.deduplicated);
     assert_eq!(r1.owner_node, "node-b");
-    assert_eq!(r1.outcome, molten_core::addressable_actor::ActorInvocationOutcomeClass::Committed);
+    assert_eq!(r1.outcome, molten_core::addressable_actor::EntityInvocationOutcomeClass::Committed);
     assert_eq!(transport.frames().len(), 1);
     assert_eq!(transport.frames()[0].target_owner_node, "node-b");
 
@@ -170,7 +170,7 @@ fn verify_post_failover_dedup_and_commit(
     assert!(r1_retry.deduplicated);
     assert!(r1_retry.forwarded);
     assert_eq!(r1_retry.owner_node, "node-c");
-    assert_eq!(r1_retry.outcome, molten_core::addressable_actor::ActorInvocationOutcomeClass::DeduplicatedReplay);
+    assert_eq!(r1_retry.outcome, molten_core::addressable_actor::EntityInvocationOutcomeClass::DeduplicatedReplay);
     assert_eq!(r1_retry.after_state_ref, r1.after_state_ref);
     assert_eq!(r1_retry.output_ref, r1.output_ref);
     assert_eq!(r1_retry.dedup_key, r1.dedup_key);
@@ -234,7 +234,7 @@ fn generic_orders_actor_survives_owner_crash_failover_and_deduplicates_retry_exa
         .expect("raft failover to node-c");
     assert_eq!(failover.previous_owner, "node-b");
     assert_eq!(failover.new_owner, "node-c");
-    assert_eq!(failover.new_fence, molten_core::addressable_actor::ActorIncarnationFence {
+    assert_eq!(failover.new_fence, molten_core::addressable_actor::EntityIncarnationFence {
         placement_epoch: 2,
         incarnation_id: 2,
     });

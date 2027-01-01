@@ -5,7 +5,7 @@ pub struct Authority<'a> {
 impl crate::dag_sync::DagAuthorityPort for Authority<'_> {
     fn observe_authority(
         &mut self,
-        plan: &molten_core::dag_sync::DagSyncPlan,
+        plan: &molten_core::dag_sync::GraphPullPlan,
     ) -> crate::failures::Result<crate::dag_sync::DagAuthorityObservation> {
         if plan.missing.iter().any(|object| object.as_str() != self.head) {
             return Err(super::super::invalid("DAG authority refuses objects outside exact local grant"));
@@ -44,7 +44,7 @@ pub struct Resources<'a> {
 impl crate::dag_sync::DagResourcePort for Resources<'_> {
     fn reserve(
         &mut self,
-        plan: &molten_core::dag_sync::DagSyncPlan,
+        plan: &molten_core::dag_sync::GraphPullPlan,
     ) -> crate::failures::Result<crate::dag_sync::DagResourceObservation> {
         self.remaining = self
             .remaining
@@ -67,7 +67,7 @@ impl crate::dag_sync::DagResourcePort for Resources<'_> {
     /// The reservation stays admitted only while the persisted reservation leaf still hashes to it.
     fn confirm(
         &mut self,
-        plan: &molten_core::dag_sync::DagSyncPlan,
+        plan: &molten_core::dag_sync::GraphPullPlan,
         reservation_ref: &str,
     ) -> crate::failures::Result<crate::dag_sync::DagResourceObservation> {
         let leaf = crate::node_state::RelativePath::parse("reservation.preserves")?;
@@ -91,7 +91,7 @@ impl crate::dag_sync::DagProgressPort for Progress<'_> {
     fn load(
         &mut self,
         _epoch: &molten_core::dag_sync::DagEpochRef,
-    ) -> crate::failures::Result<Option<molten_core::dag_sync::DagSyncProgress>> {
+    ) -> crate::failures::Result<Option<molten_core::dag_sync::GraphPullProgress>> {
         if self.scope.try_exists(&crate::node_state::RelativePath::parse("dag-progress.preserves")?)? {
             return Err(super::super::invalid(
                 "live fixture requires a fresh receiver; retained progress cannot be overwritten",
@@ -99,7 +99,7 @@ impl crate::dag_sync::DagProgressPort for Progress<'_> {
         }
         Ok(None)
     }
-    fn store(&mut self, progress: &molten_core::dag_sync::DagSyncProgress) -> crate::failures::Result<String> {
+    fn store(&mut self, progress: &molten_core::dag_sync::GraphPullProgress) -> crate::failures::Result<String> {
         persist(self.scope, "dag-progress.preserves", &crate::dag_sync::canonical_dag_progress(progress)?.value)
     }
 }
@@ -135,20 +135,20 @@ pub fn request(
     session: &str,
     schema: &str,
     encoded_bytes: u64,
-) -> crate::failures::Result<(molten_core::dag_sync::DagGraph, molten_core::dag_sync::DagSyncRequest)> {
+) -> crate::failures::Result<(molten_core::dag_sync::PullGraph, molten_core::dag_sync::GraphPullRequest)> {
     let node = molten_core::dag_sync::DagNodeRef::new(head).map_err(|_| super::super::invalid("invalid node ref"))?;
     let schema =
         molten_core::dag_sync::DagSchemaRef::new(schema).map_err(|_| super::super::invalid("invalid schema ref"))?;
     let root = molten_core::dag_sync::DagRootRef::new(super::transport::reference("federation-live-root"))
         .map_err(|_| super::super::invalid("invalid root ref"))?;
-    let graph = molten_core::dag_sync::DagGraph {
-        roots: vec![molten_core::dag_sync::DagRoot {
+    let graph = molten_core::dag_sync::PullGraph {
+        roots: vec![molten_core::dag_sync::GraphRoot {
             root_ref: root.clone(),
             domain: "federation-live".to_string(),
             node_ref: node.clone(),
             schema_ref: schema.clone(),
         }],
-        nodes: vec![molten_core::dag_sync::DagNode {
+        nodes: vec![molten_core::dag_sync::GraphNode {
             node_ref: node,
             schema_ref: schema,
             payload_ref: None,
@@ -156,13 +156,13 @@ pub fn request(
             edges: Vec::new(),
         }],
     };
-    let request = molten_core::dag_sync::DagSyncRequest {
+    let request = molten_core::dag_sync::GraphPullRequest {
         root_refs: vec![root],
-        strategy: molten_core::dag_sync::DagSyncStrategy::PeerPartitioned,
-        inventory: molten_core::dag_sync::DagInventory { available: Vec::new() },
+        strategy: molten_core::dag_sync::GraphPullStrategy::PeerPartitioned,
+        inventory: molten_core::dag_sync::GraphInventory { available: Vec::new() },
         progress: None,
         peers: vec![
-            molten_core::dag_sync::DagPeerId::new("federation-live-provider")
+            molten_core::dag_sync::GraphPeerId::new("federation-live-provider")
                 .map_err(|_| super::super::invalid("invalid DAG peer"))?,
         ],
         epoch_ref: molten_core::dag_sync::DagEpochRef::new(session)
@@ -170,7 +170,7 @@ pub fn request(
         generation: 1,
         policy_ref: molten_core::dag_sync::DagPolicyRef::new(super::transport::reference("federation-live-dag-policy"))
             .map_err(|_| super::super::invalid("invalid DAG policy"))?,
-        bounds: molten_core::dag_sync::DagBounds {
+        bounds: molten_core::dag_sync::GraphBounds {
             max_nodes: 1,
             max_edges: 1,
             max_roots: 1,

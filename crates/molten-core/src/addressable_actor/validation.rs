@@ -14,10 +14,10 @@ const REQUIRED_SELECTED_CONCEPTS: [&str; REQUIRED_SELECTED_CONCEPT_COUNT] = [
 ];
 
 // r[impl molten.addressable_actor.profile]
-pub fn validate_actor_key(key: &ActorKey) -> Vec<ActorIssue> {
+pub fn validate_entity_key(key: &EntityKey) -> Vec<EntityError> {
     let mut issues = Vec::new();
     if key.schema != ACTOR_KEY_SCHEMA {
-        issues.push(ActorIssue::SchemaMismatch);
+        issues.push(EntityError::SchemaMismatch);
     }
     let has_valid_scope =
         crate::fabric::valid_blake3_ref(&key.namespace_ref) && crate::fabric::valid_fabric_token(&key.actor_type);
@@ -28,23 +28,23 @@ pub fn validate_actor_key(key: &ActorKey) -> Vec<ActorIssue> {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':' | b'/'));
     if !has_valid_scope || !has_valid_key {
-        issues.push(ActorIssue::MalformedActorKey);
+        issues.push(EntityError::MalformedActorKey);
     }
     issues
 }
 
 // r[impl molten.addressable_actor.profile]
 // r[impl molten.addressable_actor.survival]
-pub fn validate_addressable_actor_profile(profile: &AddressableActorProfile) -> Vec<ActorIssue> {
+pub fn validate_entity_profile(profile: &EntitySpec) -> Vec<EntityError> {
     let mut issues = Vec::new();
     if profile.schema != ACTOR_PROFILE_SCHEMA {
-        issues.push(ActorIssue::SchemaMismatch);
+        issues.push(EntityError::SchemaMismatch);
     }
     if profile.profile_version != ADDRESSABLE_ACTOR_PROFILE_VERSION {
-        issues.push(ActorIssue::UnsupportedProfileVersion);
+        issues.push(EntityError::UnsupportedProfileVersion);
     }
     if !crate::fabric::valid_fabric_token(&profile.profile_id) {
-        issues.push(ActorIssue::MalformedActorKey);
+        issues.push(EntityError::MalformedActorKey);
     }
     let is_source_matched = profile.reference_source.repository == RIVET_ACTORS_REPOSITORY
         && profile.reference_source.revision == RIVET_ACTORS_REVISION
@@ -52,7 +52,7 @@ pub fn validate_addressable_actor_profile(profile: &AddressableActorProfile) -> 
     let is_concepts_matched =
         profile.reference_source.selected_concepts.iter().map(String::as_str).eq(REQUIRED_SELECTED_CONCEPTS);
     if !is_source_matched || !is_concepts_matched {
-        issues.push(ActorIssue::ReferenceSourceMismatch);
+        issues.push(EntityError::ReferenceSourceMismatch);
     }
     let references = [
         &profile.system_extension_profile_ref,
@@ -66,25 +66,25 @@ pub fn validate_addressable_actor_profile(profile: &AddressableActorProfile) -> 
         &profile.evidence_profile_ref,
     ];
     if references.iter().any(|reference| !crate::fabric::valid_blake3_ref(reference)) {
-        issues.push(ActorIssue::MalformedReference);
+        issues.push(EntityError::MalformedReference);
     }
     if profile.idle_after_ticks == 0 {
-        issues.push(ActorIssue::InvalidIdlePolicy);
+        issues.push(EntityError::InvalidIdlePolicy);
     }
     if profile.maximum_drain_items == 0 {
-        issues.push(ActorIssue::InvalidDrainPolicy);
+        issues.push(EntityError::InvalidDrainPolicy);
     }
     issues.extend(validate_survival_matrix(&profile.survival));
-    if profile.non_claims != required_addressable_actor_non_claims() {
-        issues.push(ActorIssue::MissingNonClaim);
+    if profile.non_claims != required_entity_non_claims() {
+        issues.push(EntityError::MissingNonClaim);
     }
     issues
 }
 
-pub fn validate_actor_state(state: &ActorState) -> Vec<ActorIssue> {
+pub fn validate_entity_state(state: &EntityLedger) -> Vec<EntityError> {
     let mut issues = Vec::new();
     if state.schema != ACTOR_STATE_SCHEMA {
-        issues.push(ActorIssue::SchemaMismatch);
+        issues.push(EntityError::SchemaMismatch);
     }
     let required_refs = [
         &state.actor_key_ref,
@@ -102,16 +102,16 @@ pub fn validate_actor_state(state: &ActorState) -> Vec<ActorIssue> {
     let has_invalid_optional =
         optional_refs.into_iter().flatten().any(|reference| !crate::fabric::valid_blake3_ref(reference));
     if has_invalid_required || has_invalid_optional {
-        issues.push(ActorIssue::MalformedReference);
+        issues.push(EntityError::MalformedReference);
     }
     if state.extension_generation < ADDRESSABLE_ACTOR_INITIAL_GENERATION {
-        issues.push(ActorIssue::StaleGeneration);
+        issues.push(EntityError::StaleGeneration);
     }
     if state.applied_operations.len() > MAX_ACTOR_OPERATIONS {
-        issues.push(ActorIssue::OperationCapacityExceeded);
+        issues.push(EntityError::OperationCapacityExceeded);
     }
     if state.completed_event_refs.len() > MAX_ACTOR_COMPLETED_EVENTS {
-        issues.push(ActorIssue::CompletedEventCapacityExceeded);
+        issues.push(EntityError::CompletedEventCapacityExceeded);
     }
     if !sorted_unique_refs(&state.completed_event_refs)
         || state.applied_operations.values().any(|operation| {
@@ -119,15 +119,15 @@ pub fn validate_actor_state(state: &ActorState) -> Vec<ActorIssue> {
                 || !crate::fabric::valid_blake3_ref(&operation.operation_ref)
         })
     {
-        issues.push(ActorIssue::StateIdentityMismatch);
+        issues.push(EntityError::StateIdentityMismatch);
     }
     issues
 }
 
-pub fn validate_actor_request(request: &ActorRequest) -> Vec<ActorIssue> {
+pub fn validate_entity_request(request: &EntityCall) -> Vec<EntityError> {
     let mut issues = Vec::new();
     if request.schema != ACTOR_REQUEST_SCHEMA {
-        issues.push(ActorIssue::SchemaMismatch);
+        issues.push(EntityError::SchemaMismatch);
     }
     if request.operation_id.is_empty()
         || request.operation_id.len() > MAX_ACTOR_OPERATION_ID_BYTES
@@ -136,7 +136,7 @@ pub fn validate_actor_request(request: &ActorRequest) -> Vec<ActorIssue> {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':'))
     {
-        issues.push(ActorIssue::MalformedOperationId);
+        issues.push(EntityError::MalformedOperationId);
     }
     let references = [
         &request.actor_key_ref,
@@ -152,22 +152,22 @@ pub fn validate_actor_request(request: &ActorRequest) -> Vec<ActorIssue> {
             .iter()
             .any(|reference| !crate::fabric::valid_blake3_ref(reference))
     {
-        issues.push(ActorIssue::MalformedReference);
+        issues.push(EntityError::MalformedReference);
     }
     issues
 }
 
 // r[impl molten.addressable_actor.survival]
-pub fn validate_restore_classes(matrix: &ActorSurvivalMatrix, classes: &[SurvivalClass]) -> Vec<ActorIssue> {
+pub fn validate_restore_classes(matrix: &EntitySurvivalMatrix, classes: &[SurvivalClass]) -> Vec<EntityError> {
     let issue_capacity = classes.len().saturating_mul(MAX_RESTORE_ISSUES_PER_CLASS);
     let mut issues = Vec::with_capacity(issue_capacity);
     let mut seen = alloc::collections::BTreeSet::new();
     for class in classes {
         if !seen.insert(*class) {
-            issues.push(ActorIssue::DuplicateRestoreClass { class: *class });
+            issues.push(EntityError::DuplicateRestoreClass { class: *class });
         }
         if !matrix.disposition(*class).is_some_and(SurvivalDisposition::permits_restore) {
-            issues.push(ActorIssue::RestoreClassDenied { class: *class });
+            issues.push(EntityError::RestoreClassDenied { class: *class });
         }
     }
     issues
@@ -175,59 +175,59 @@ pub fn validate_restore_classes(matrix: &ActorSurvivalMatrix, classes: &[Surviva
 
 // r[impl molten.addressable_actor.lifecycle]
 pub fn validate_system_extension_binding(
-    actor: &ActorState,
+    actor: &EntityLedger,
     extension: &crate::system_extension::LifecycleState,
-) -> Vec<ActorIssue> {
+) -> Vec<EntityError> {
     let mut issues = Vec::new();
     if actor.extension_generation != extension.generation.get() {
-        issues.push(ActorIssue::SystemExtensionGenerationMismatch);
+        issues.push(EntityError::SystemExtensionGenerationMismatch);
     }
-    if !actor_phase_matches_system_extension(actor.phase, extension.phase) {
-        issues.push(ActorIssue::SystemExtensionPhaseMismatch);
+    if !entity_phase_matches_system_extension(actor.phase, extension.phase) {
+        issues.push(EntityError::SystemExtensionPhaseMismatch);
     }
     if actor.checkpoint_ref != extension.checkpoint_ref {
-        issues.push(ActorIssue::SystemExtensionCheckpointMismatch);
+        issues.push(EntityError::SystemExtensionCheckpointMismatch);
     }
     issues
 }
 
 #[must_use]
-pub const fn actor_phase_matches_system_extension(
-    actor: ActorPhase,
+pub const fn entity_phase_matches_system_extension(
+    actor: EntityPhase,
     extension: crate::system_extension::LifecyclePhase,
 ) -> bool {
     match actor {
-        ActorPhase::Dormant => matches!(extension, crate::system_extension::LifecyclePhase::Drained),
-        ActorPhase::Starting => matches!(
+        EntityPhase::Dormant => matches!(extension, crate::system_extension::LifecyclePhase::Drained),
+        EntityPhase::Starting => matches!(
             extension,
             crate::system_extension::LifecyclePhase::Starting | crate::system_extension::LifecyclePhase::Initializing
         ),
-        ActorPhase::Running => matches!(extension, crate::system_extension::LifecyclePhase::Running),
-        ActorPhase::Draining => matches!(extension, crate::system_extension::LifecyclePhase::Draining),
-        ActorPhase::Stopped => matches!(extension, crate::system_extension::LifecyclePhase::Stopped),
-        ActorPhase::Degraded => matches!(
+        EntityPhase::Running => matches!(extension, crate::system_extension::LifecyclePhase::Running),
+        EntityPhase::Draining => matches!(extension, crate::system_extension::LifecyclePhase::Draining),
+        EntityPhase::Stopped => matches!(extension, crate::system_extension::LifecyclePhase::Stopped),
+        EntityPhase::Degraded => matches!(
             extension,
             crate::system_extension::LifecyclePhase::Failed | crate::system_extension::LifecyclePhase::Quarantined
         ),
-        ActorPhase::Recovering => matches!(
+        EntityPhase::Recovering => matches!(
             extension,
             crate::system_extension::LifecyclePhase::Recovering | crate::system_extension::LifecyclePhase::Restarting
         ),
     }
 }
 
-fn validate_survival_matrix(matrix: &ActorSurvivalMatrix) -> Vec<ActorIssue> {
+fn validate_survival_matrix(matrix: &EntitySurvivalMatrix) -> Vec<EntityError> {
     let mut issues = Vec::with_capacity(MAX_RESTORE_ISSUES_PER_CLASS);
     if matrix.schema != ACTOR_SURVIVAL_MATRIX_SCHEMA
         || matrix.profile_version != ADDRESSABLE_ACTOR_PROFILE_VERSION
-        || matrix != &standard_actor_survival_matrix()
+        || matrix != &standard_entity_survival_matrix()
     {
-        issues.push(ActorIssue::SurvivalMatrixMismatch);
+        issues.push(EntityError::SurvivalMatrixMismatch);
     }
     let mut seen = alloc::collections::BTreeSet::new();
     for rule in &matrix.rules {
         if !seen.insert(rule.class) {
-            issues.push(ActorIssue::DuplicateSurvivalClass);
+            issues.push(EntityError::DuplicateSurvivalClass);
             break;
         }
     }
@@ -239,9 +239,9 @@ fn sorted_unique_refs(values: &[String]) -> bool {
         && values.iter().all(|reference| crate::fabric::valid_blake3_ref(reference))
 }
 
-fn operation_refs(operation: &ActorOperation) -> Vec<&str> {
+fn operation_refs(operation: &EntityOperation) -> Vec<&str> {
     match operation {
-        ActorOperation::Wake { reason } => match reason {
+        EntityOperation::Wake { reason } => match reason {
             WakeReason::Message {
                 delivery_item_ref,
                 delivery_token_ref,
@@ -250,20 +250,20 @@ fn operation_refs(operation: &ActorOperation) -> Vec<&str> {
             WakeReason::Connection { connection_ref } => vec![connection_ref],
             WakeReason::Operator { operator_request_ref } => vec![operator_request_ref],
         },
-        ActorOperation::StartSucceeded { wake_ref } => vec![wake_ref],
-        ActorOperation::IdleSleep { checkpoint_ref, .. }
-        | ActorOperation::DrainSucceeded { checkpoint_ref, .. }
-        | ActorOperation::BeginRecovery { checkpoint_ref } => vec![checkpoint_ref],
-        ActorOperation::BeginDrain | ActorOperation::Stop => Vec::new(),
-        ActorOperation::Degrade { failure_ref } | ActorOperation::RecoveryFailed { failure_ref } => {
+        EntityOperation::StartSucceeded { wake_ref } => vec![wake_ref],
+        EntityOperation::IdleSleep { checkpoint_ref, .. }
+        | EntityOperation::DrainSucceeded { checkpoint_ref, .. }
+        | EntityOperation::BeginRecovery { checkpoint_ref } => vec![checkpoint_ref],
+        EntityOperation::BeginDrain | EntityOperation::Stop => Vec::new(),
+        EntityOperation::Degrade { failure_ref } | EntityOperation::RecoveryFailed { failure_ref } => {
             vec![failure_ref]
         }
-        ActorOperation::RecoverySucceeded {
+        EntityOperation::RecoverySucceeded {
             checkpoint_ref,
             durable_state_ref,
             ..
         } => vec![checkpoint_ref, durable_state_ref],
-        ActorOperation::CompleteDelivery {
+        EntityOperation::CompleteDelivery {
             delivery_item_ref,
             delivery_token_ref,
             semantic_event_ref,
@@ -274,8 +274,8 @@ fn operation_refs(operation: &ActorOperation) -> Vec<&str> {
             semantic_event_ref,
             semantic_commit_ref,
         ],
-        ActorOperation::RecordUnknownEffect { effect_ref } => vec![effect_ref],
-        ActorOperation::ResolveUnknownEffect {
+        EntityOperation::RecordUnknownEffect { effect_ref } => vec![effect_ref],
+        EntityOperation::ResolveUnknownEffect {
             effect_ref,
             resolution_ref,
             checkpoint_ref,

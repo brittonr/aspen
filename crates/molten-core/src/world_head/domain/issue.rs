@@ -5,7 +5,7 @@ use crate::no_std_prelude::*;
 /// The closed set of world-head bounds an `InvalidBounds` issue can name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldHeadBound {
+pub enum TipBound {
     MaxHistoryNodes,
     MaxParentsPerCommit,
     MaxSigners,
@@ -18,7 +18,7 @@ pub enum WorldHeadBound {
     ConflictIdentityLength,
 }
 
-impl WorldHeadBound {
+impl TipBound {
     /// The stable kebab-case receipt code for this bound.
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -38,8 +38,8 @@ impl WorldHeadBound {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldHeadIssue {
-    InvalidBounds(WorldHeadBound),
+pub enum TipError {
+    InvalidBounds(TipBound),
     PolicyMismatch,
     BranchMismatch,
     BranchClassMismatch,
@@ -85,7 +85,7 @@ pub enum WorldHeadIssue {
     ConflictStateMismatch,
 }
 
-impl WorldHeadIssue {
+impl TipError {
     /// The stable receipt code for this issue: a closed kebab-case tag, followed by the bounded
     /// field name for `InvalidBounds`. Receipt identity never derives from Rust `Debug` output.
     // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
@@ -142,8 +142,8 @@ impl WorldHeadIssue {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum WorldHeadDecision {
-    Admitted(super::WorldHeadTransitionPlan),
-    Denied(Vec<WorldHeadIssue>),
-    Conflict(super::WorldHeadConflictSet),
+pub enum TipDecision {
+    Admitted(super::TipTransitionPlan),
+    Denied(Vec<TipError>),
+    Conflict(super::TipConflictSet),
 }

@@ -21,10 +21,10 @@ impl ThresholdApprovalVerifierPort for TestWiredThresholdVerifier {
 }
 
 fn execute_offline_break_glass_drill(
-    bg_adapter: &mut HostBreakGlassLocalAdapter,
+    bg_adapter: &mut BreakGlassLocalAdapter,
     shares: &[molten_vault_core::DomainAssignedKekShare],
     now_secs: u64,
-) -> HostBreakGlassDrillExecution {
+) -> BreakGlassDrillExecution {
     bg_adapter
         .execute_drill_and_mint_witness(
             "cohort-home",
@@ -50,15 +50,15 @@ fn execute_offline_break_glass_drill(
 }
 
 fn assert_tampered_chain_and_key_drift_denied(
-    bg_adapter: &HostBreakGlassLocalAdapter,
-    drill_exec: &HostBreakGlassDrillExecution,
+    bg_adapter: &BreakGlassLocalAdapter,
+    drill_exec: &BreakGlassDrillExecution,
     kek: &molten_vault_core::ClusterKek,
     now_secs: u64,
 ) {
     let mut tampered_chain = bg_adapter.audit_chain().to_vec();
     tampered_chain[0].reason = String::from("tampered-reason");
     let fake_key = molten_vault_core::CapabilityAuthorityKey::from_bytes([0x11; 32]);
-    let tamper_err = HostBreakGlassLocalAdapter::verify_audit_chain_and_mint_witness_for_test(
+    let tamper_err = BreakGlassLocalAdapter::verify_audit_chain_and_mint_witness_for_test(
         "cohort-home",
         &tampered_chain,
         &drill_exec.vault_outcome.capability,
@@ -68,12 +68,12 @@ fn assert_tampered_chain_and_key_drift_denied(
     .expect_err("tampered audit chain must deny");
     assert!(matches!(
         tamper_err,
-        HostBreakGlassError::AuthorityWitness(
+        BreakGlassError::AuthorityWitness(
             molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(_)
         )
     ));
 
-    let forged_mac_err = HostBreakGlassLocalAdapter::verify_audit_chain_and_mint_witness_for_test(
+    let forged_mac_err = BreakGlassLocalAdapter::verify_audit_chain_and_mint_witness_for_test(
         "cohort-home",
         bg_adapter.audit_chain(),
         &drill_exec.vault_outcome.capability,
@@ -83,7 +83,7 @@ fn assert_tampered_chain_and_key_drift_denied(
     .expect_err("wrong capability MAC key must deny");
     assert!(matches!(
         forged_mac_err,
-        HostBreakGlassError::AuthorityWitness(
+        BreakGlassError::AuthorityWitness(
             molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(ref msg)
         ) if msg.contains("capability token verification failed")
     ));
@@ -92,7 +92,7 @@ fn assert_tampered_chain_and_key_drift_denied(
         molten_preserves_core::kamacite_v2::domain_blake3_bytes(rescue::RECOVERY_CAP_KEY_CONTEXT, kek.as_bytes()),
     );
     assert!(
-        HostBreakGlassLocalAdapter::verify_audit_chain_and_mint_witness_for_test(
+        BreakGlassLocalAdapter::verify_audit_chain_and_mint_witness_for_test(
             "cohort-home",
             bg_adapter.audit_chain(),
             &drill_exec.vault_outcome.capability,
@@ -106,7 +106,7 @@ fn assert_tampered_chain_and_key_drift_denied(
             "aspen.vault.break-glass-local-recovery-cap.v2",
             kek.as_bytes(),
         ));
-    let drift_err = HostBreakGlassLocalAdapter::verify_audit_chain_and_mint_witness_for_test(
+    let drift_err = BreakGlassLocalAdapter::verify_audit_chain_and_mint_witness_for_test(
         "cohort-home",
         bg_adapter.audit_chain(),
         &drill_exec.vault_outcome.capability,
@@ -116,14 +116,14 @@ fn assert_tampered_chain_and_key_drift_denied(
     .expect_err("drifted RECOVERY_CAP_KEY_CONTEXT must fail capability MAC");
     assert!(matches!(
         drift_err,
-        HostBreakGlassError::AuthorityWitness(
+        BreakGlassError::AuthorityWitness(
             molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(ref msg)
         ) if msg.contains("capability token verification failed")
     ));
 }
 
 fn assert_rollout_promotion_and_rollback(
-    controller: &mut HostZeroTrustRolloutController,
+    controller: &mut ZeroTrustRolloutController,
     drill_witness: &VerifiedBreakGlassDrillWitness,
     now_secs: u64,
 ) {
@@ -202,7 +202,7 @@ fn assert_rollout_promotion_and_rollback(
 // r[verify molten.authority.threshold_root_and_break_glass_recovery]
 // r[verify molten.authority.two_phase_audit_to_enforce_rollout]
 #[test]
-fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_machine() {
+fn break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_machine() {
     let dir = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("cap tempdir");
     let kek = molten_vault_core::ClusterKek::from_bytes([0x5A; 32]);
     let shares = molten_vault_core::split_root_kek_two_of_four(&kek, &[0xAB; 32]).expect("split 2-of-4 KEK");
@@ -215,11 +215,11 @@ fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_mac
     };
 
     let mut bg_adapter =
-        HostBreakGlassLocalAdapter::new(anchor, Some(dir.open_dir(".").expect("open dir"))).expect("adapter init");
+        BreakGlassLocalAdapter::new(anchor, Some(dir.open_dir(".").expect("open dir"))).expect("adapter init");
     assert!(!bg_adapter.requires_network());
     assert!(!bg_adapter.requires_raft_quorum());
 
-    let mut controller = HostZeroTrustRolloutController::new(ZeroTrustRolloutPolicy {
+    let mut controller = ZeroTrustRolloutController::new(ZeroTrustRolloutPolicy {
         cohort_id: String::from("cohort-home"),
         target_generation: 7,
         min_soak_duration_secs: 60,

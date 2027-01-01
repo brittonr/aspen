@@ -55,8 +55,16 @@ pub fn run(report: RunReport) -> molten_node_host::error::Result<Run> {
         field("entropy-events", molten_preserves_shell::u64_value(report.entropy_events)),
         field("deadline-lease-events", molten_preserves_shell::u64_value(report.deadline_lease_events)),
         field("fault-events", molten_preserves_shell::u64_value(report.fault_events)),
-        field("live-clock-observed", molten_preserves_shell::bool_value(report.live_clock_observed)),
-        field("shared-conformance-passed", molten_preserves_shell::bool_value(report.shared_conformance_passed)),
+        field(
+            "live-clock-observed",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(report.live_clock_observed)),
+        ),
+        field(
+            "shared-conformance-passed",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
+                report.shared_conformance_passed,
+            )),
+        ),
         field("evidence-refs", strings_value(report.evidence_refs.iter().map(String::as_str))),
         field("non-claims", strings_value(report.non_claims.iter().map(|claim| claim.as_str()))),
         checks(&[

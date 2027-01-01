@@ -149,7 +149,9 @@ pub(in super::super) fn admission_authority_value(
     crate::codec::record("authority", vec![
         crate::codec::record("source", vec![crate::codec::string(&authority.source)]),
         crate::codec::record("capability-ref", vec![crate::codec::string(&authority.capability_ref)]),
-        crate::codec::record("authorized", vec![crate::codec::bool_value(authority.authorized)]),
+        crate::codec::record("authorized", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(
+            authority.authorized,
+        ))]),
         optional_string_value(authority.grant_ref.as_deref()),
         crate::codec::record("request-ref", vec![crate::codec::string(&authority.request_ref)]),
         crate::codec::record("ucan-proofset-ref", vec![crate::codec::string(&authority.proofset_ref)]),

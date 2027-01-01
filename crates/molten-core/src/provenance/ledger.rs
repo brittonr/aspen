@@ -10,7 +10,7 @@ pub(super) fn canonical_report_material(
     diagnostics: &[ReleaseDependencyDiagnostic],
 ) -> String {
     let mut rows = dependency_material_rows(input);
-    rows.extend(registry::registry_material_rows(input));
+    rows.extend(registry::catalog_material_rows(input));
     rows.extend(archive_material_rows(input));
     rows.extend(distribution_material_rows(input));
     rows.extend(diagnostics.iter().map(|diagnostic| {

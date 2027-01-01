@@ -73,7 +73,7 @@ pub fn redaction_transform_receipt_value(input: &RedactionTransformInput) -> Res
         record("policy", vec![refs_sequence(&input.policy_refs)]),
         record("profile", vec![string(&input.profile_ref)]),
         record("markers", vec![refs_sequence(&input.marker_refs)]),
-        record("gate-preserving", vec![bool_value(input.is_gate_preserving)]),
+        record("gate-preserving", vec![bool_value(BooleanAtom::from(input.is_gate_preserving))]),
         diagnostics_value(&input.diagnostics),
         checks_value(&checks.map(|name| (name, "pass"))),
     ]))

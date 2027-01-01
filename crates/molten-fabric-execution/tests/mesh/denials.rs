@@ -28,16 +28,16 @@ pub(crate) fn run_poison_oversized_advisory_and_divergence_cases() -> super::Tes
 fn verify_uri_and_request_bounds(harness: &mut super::ActorHarness, uri_poison: &str) -> (bool, bool, bool) {
     let long_ns = format!("actor://{}/k", "a".repeat(molten_core::addressable_actor::MAX_ACTOR_NAMESPACE_BYTES + 1));
     let is_long_ns_denied = matches!(
-        molten_core::addressable_actor::ActorUri::parse(&long_ns),
-        Err(molten_core::addressable_actor::ActorMeshIssue::MalformedNamespace)
+        molten_core::addressable_actor::EntityLocator::parse(&long_ns),
+        Err(molten_core::addressable_actor::EntityFabricnetIssue::MalformedNamespace)
     );
     assert!(is_long_ns_denied, "oversized namespace must deny with MalformedNamespace");
 
     let long_key =
         format!("actor://orders/{}", "k".repeat(molten_core::addressable_actor::MAX_ACTOR_URI_KEY_BYTES + 1));
     let is_long_key_denied = matches!(
-        molten_core::addressable_actor::ActorUri::parse(&long_key),
-        Err(molten_core::addressable_actor::ActorMeshIssue::MalformedKey)
+        molten_core::addressable_actor::EntityLocator::parse(&long_key),
+        Err(molten_core::addressable_actor::EntityFabricnetIssue::MalformedKey)
     );
     assert!(is_long_key_denied, "oversized key must deny with MalformedKey");
 
@@ -52,23 +52,23 @@ fn verify_uri_and_request_bounds(harness: &mut super::ActorHarness, uri_poison: 
     let is_req_bound_denied = matches!(
         req_bound_err,
         Err(molten_fabric_execution::cluster_router::ClusterRouterError::InvalidActorUri { ref reason, .. })
-            if reason == molten_core::addressable_actor::ActorMeshIssue::MalformedLogicalRequestId.code()
+            if reason == molten_core::addressable_actor::EntityFabricnetIssue::MalformedLogicalRequestId.code()
     );
     assert!(is_req_bound_denied, "expected MalformedLogicalRequestId denial, got {req_bound_err:?}");
     (is_long_ns_denied, is_long_key_denied, is_req_bound_denied)
 }
 
 fn verify_advisory_and_oversized(harness: &mut super::ActorHarness) -> super::TestResult<(bool, bool)> {
-    let advisory_placement = molten_core::addressable_actor::CommittedActorPlacement {
+    let advisory_placement = molten_core::addressable_actor::CommittedEntityPlacement {
         schema: molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_owned(),
-        actor_uri: molten_core::addressable_actor::ActorUri::parse("actor://orders/advisory-only")
+        actor_uri: molten_core::addressable_actor::EntityLocator::parse("actor://orders/advisory-only")
             .map_err(|e| format!("{e:?}"))?,
         owner_node: "node-b".to_owned(),
-        fence: molten_core::addressable_actor::ActorIncarnationFence {
+        fence: molten_core::addressable_actor::EntityIncarnationFence {
             placement_epoch: 1,
             incarnation_id: 1,
         },
-        authority: molten_core::addressable_actor::ActorPlacementAuthority::AdvisoryUncommitted {
+        authority: molten_core::addressable_actor::EntityPlacementAuthority::AdvisoryUncommitted {
             source_node_id: "node-a".to_owned(),
             observed_epoch_hint: 1,
         },

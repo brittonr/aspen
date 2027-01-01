@@ -9,23 +9,23 @@ pub struct WorldBenchmarkResourceObservation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldBenchmarkOperationObservation {
     pub adapter_ref: String,
-    pub metrics: Vec<WorldBenchmarkMetric>,
+    pub metrics: Vec<PerfMetric>,
     pub physical_measurement_independent: bool,
 }
 
 pub trait WorldBenchmarkDatasetPort {
     fn prepare(
         &mut self,
-        plan: &WorldBenchmarkPlan,
-    ) -> molten_node_host::error::Result<(WorldBenchmarkDataset, WorldBenchmarkPreparationObservation)>;
+        plan: &PerfPlan,
+    ) -> molten_node_host::error::Result<(PerfDataset, PerfPreparationObservation)>;
 }
 
 pub trait WorldBenchmarkOperationPort {
     fn observe(
         &mut self,
-        plan: &WorldBenchmarkPlan,
-        dataset: &WorldBenchmarkDataset,
-        operation: WorldBenchmarkOperation,
+        plan: &PerfPlan,
+        dataset: &PerfDataset,
+        operation: PerfOperation,
         repetition: u32,
     ) -> molten_node_host::error::Result<WorldBenchmarkOperationObservation>;
 }
@@ -33,7 +33,7 @@ pub trait WorldBenchmarkOperationPort {
 pub trait WorldBenchmarkResourcePort {
     fn observe_resources(
         &mut self,
-        operation: WorldBenchmarkOperation,
+        operation: PerfOperation,
         repetition: u32,
     ) -> molten_node_host::error::Result<WorldBenchmarkResourceObservation>;
 }
@@ -41,9 +41,9 @@ pub trait WorldBenchmarkResourcePort {
 pub trait WorldBenchmarkSnapshotPort {
     fn observe_snapshot(
         &mut self,
-        operation: WorldBenchmarkOperation,
+        operation: PerfOperation,
         repetition: u32,
-    ) -> molten_node_host::error::Result<Option<WorldBenchmarkSnapshotBinding>>;
+    ) -> molten_node_host::error::Result<Option<PerfSnapshotBinding>>;
 }
 
 pub trait WorldBenchmarkReceiptPort {

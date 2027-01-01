@@ -21,17 +21,17 @@ pub struct HostBindingFacts {
 
 #[derive(Clone, Debug)]
 pub struct Request<'a> {
-    pub profile: &'a AddressableActorProfile,
-    pub actor_key: &'a ActorKey,
+    pub profile: &'a EntitySpec,
+    pub actor_key: &'a EntityKey,
     pub host_binding: &'a HostBindingFacts,
     pub expected: ExpectedState,
-    pub request: &'a ActorRequest,
+    pub request: &'a EntityCall,
     pub requested_engine_epoch: u64,
 }
 
 #[derive(Clone, Debug)]
 pub struct Outcome {
-    pub transition: ActorTransition,
+    pub transition: EntityTransition,
     pub receipt: CanonicalCommitReceipt,
     pub commit_observation: Option<CommitObservation>,
     pub effect_observations: Vec<EffectObservation>,
@@ -42,10 +42,10 @@ pub struct Outcome {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Error {
     Port(PortError),
-    Profile(ActorIssue),
-    Host(ActorIssue),
+    Profile(EntityError),
+    Host(EntityError),
     Receipt(String),
-    Status(ActorIssue),
+    Status(EntityError),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -72,8 +72,8 @@ pub fn apply_request(
         );
     }
 
-    let transition = plan_actor_transition(service.profile, &state, service.request);
-    if transition.decision != ActorDecision::Applied {
+    let transition = plan_entity_step(service.profile, &state, service.request);
+    if transition.decision != EntityDecision::Applied {
         let status = no_commit_status(transition.decision);
         return no_commit_outcome(transition, status, service, status_port);
     }
@@ -131,10 +131,10 @@ pub fn apply_request(
 
 /// The committed actor state, or a dormant state for the requested actor when nothing is committed
 /// yet.
-fn current_published_state(observed: Option<&PublishedState>, service: &Request<'_>) -> ActorState {
+fn current_published_state(observed: Option<&PublishedState>, service: &Request<'_>) -> EntityLedger {
     observed.map_or_else(
         || {
-            ActorState::dormant(
+            EntityLedger::dormant(
                 service.request.actor_key_ref.clone(),
                 service.host_binding.profile_ref.clone(),
                 service.host_binding.system_extension_manifest_ref.clone(),
@@ -146,11 +146,11 @@ fn current_published_state(observed: Option<&PublishedState>, service: &Request<
     )
 }
 
-const fn no_commit_status(decision: ActorDecision) -> ServiceStatus {
+const fn no_commit_status(decision: EntityDecision) -> ServiceStatus {
     match decision {
-        ActorDecision::Denied => ServiceStatus::Denied,
-        ActorDecision::DuplicateReplay => ServiceStatus::DuplicateReplay,
-        ActorDecision::Unknown | ActorDecision::Applied => ServiceStatus::Unknown,
+        EntityDecision::Denied => ServiceStatus::Denied,
+        EntityDecision::DuplicateReplay => ServiceStatus::DuplicateReplay,
+        EntityDecision::Unknown | EntityDecision::Applied => ServiceStatus::Unknown,
     }
 }
 
@@ -159,7 +159,7 @@ const fn no_commit_status(decision: ActorDecision) -> ServiceStatus {
 /// another effect or admission.
 fn admitted_effect_observation(
     effect_port: &mut impl ActorEffectPort,
-    effect: &ActorEffectIntent,
+    effect: &EntityEffectIntent,
 ) -> std::ops::ControlFlow<(ServiceStatus, EffectObservation), EffectObservation> {
     let admission = match effect_port.observe_admission(effect) {
         Ok(admission) => admission,
@@ -218,22 +218,22 @@ const fn stopping_status(disposition: EffectDisposition) -> Option<ServiceStatus
 }
 
 fn validate_profile(service: &Request<'_>) -> Result<()> {
-    if let Some(issue) = validate_addressable_actor_profile(service.profile).into_iter().next() {
+    if let Some(issue) = validate_entity_profile(service.profile).into_iter().next() {
         return Err(Error::Profile(issue));
     }
-    if let Some(issue) = validate_actor_key(service.actor_key).into_iter().next() {
+    if let Some(issue) = validate_entity_key(service.actor_key).into_iter().next() {
         return Err(Error::Profile(issue));
     }
-    if identify_actor_key(service.actor_key) != service.request.actor_key_ref
-        || identify_addressable_actor_profile(service.profile) != service.host_binding.profile_ref
+    if identify_entity_key(service.actor_key) != service.request.actor_key_ref
+        || identify_entity_profile(service.profile) != service.host_binding.profile_ref
         || service.requested_engine_epoch == 0
     {
-        return Err(Error::Profile(ActorIssue::ProfileIdentityMismatch));
+        return Err(Error::Profile(EntityError::ProfileIdentityMismatch));
     }
     Ok(())
 }
 
-fn validate_host_binding(service: &Request<'_>, state: &ActorState) -> Result<()> {
+fn validate_host_binding(service: &Request<'_>, state: &EntityLedger) -> Result<()> {
     let host = service.host_binding;
     let is_identity_match = host.schema == ACTOR_HOST_BINDING_SCHEMA
         && host.actor_key_ref == state.actor_key_ref
@@ -242,14 +242,14 @@ fn validate_host_binding(service: &Request<'_>, state: &ActorState) -> Result<()
         && host.placement_ref == state.placement_ref
         && host.extension_generation == state.extension_generation;
     if !is_identity_match || !is_manifest_match {
-        return Err(Error::Host(ActorIssue::AdmissionDenied));
+        return Err(Error::Host(EntityError::AdmissionDenied));
     }
     let is_current = host.delivery_profile_ref == service.profile.delivery_profile_ref
         && host.policy_current
         && host.capability_current;
     let is_admitted = host.placement_current && host.resources_admitted && host.adapter_admitted;
     if !is_current || !is_admitted {
-        return Err(Error::Host(ActorIssue::AdmissionDenied));
+        return Err(Error::Host(EntityError::AdmissionDenied));
     }
     let extension = molten_core::system_extension::LifecycleState {
         incarnation: molten_core::system_extension::Incarnation::new(0),
@@ -260,10 +260,10 @@ fn validate_host_binding(service: &Request<'_>, state: &ActorState) -> Result<()
         checkpoint_ref: host.system_extension_checkpoint_ref.clone(),
     };
     // Completion observes the terminal native postcondition, not a fabricated starting phase.
-    let is_completed_start = state.phase == ActorPhase::Starting
-        && matches!(service.request.operation, ActorOperation::StartSucceeded { .. });
-    let is_completed_recovery = state.phase == ActorPhase::Recovering
-        && matches!(service.request.operation, ActorOperation::RecoverySucceeded { .. });
+    let is_completed_start = state.phase == EntityPhase::Starting
+        && matches!(service.request.operation, EntityOperation::StartSucceeded { .. });
+    let is_completed_recovery = state.phase == EntityPhase::Recovering
+        && matches!(service.request.operation, EntityOperation::RecoverySucceeded { .. });
     let is_completion = is_completed_start || is_completed_recovery;
     let is_running_match = extension.phase == molten_core::system_extension::LifecyclePhase::Running
         && extension.generation.get() == state.extension_generation

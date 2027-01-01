@@ -190,7 +190,7 @@ pub(super) fn fence(state: &mut super::State, member: &str) {
 pub(super) fn exit_ref(exit: &crate::system_extension::RecoveryExit) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::record("host-exit-v1", vec![
         crate::codec::string(&exit.member_id),
-        crate::codec::bool_value(exit.was_successful),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(exit.was_successful)),
         crate::codec::string(exit.failure.map_or("none", crate::system_extension::FailureClass::as_str)),
     ]))
 }

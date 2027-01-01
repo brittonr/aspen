@@ -9,7 +9,7 @@ pub const REQUIRED_ORACLE_NON_CLAIM_COUNT: usize = 7;
 // r[impl molten.world_state_oracle.behavior]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum OracleCaseKind {
+pub enum ExternalCaseKind {
     HistoryIndependentState,
     DetachedRead,
     BranchIsolation,
@@ -30,7 +30,7 @@ pub enum OracleCaseKind {
     IdentityOverclaimRejected,
 }
 
-impl OracleCaseKind {
+impl ExternalCaseKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::HistoryIndependentState => "history-independent-state",
@@ -57,7 +57,7 @@ impl OracleCaseKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum OracleOutcome {
+pub enum ExternalOutcome {
     Applied,
     EqualState,
     ReadOnly,
@@ -69,7 +69,7 @@ pub enum OracleOutcome {
     Unsupported,
 }
 
-impl OracleOutcome {
+impl ExternalOutcome {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Applied => "applied",
@@ -86,42 +86,42 @@ impl OracleOutcome {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct SemanticStateRow {
+pub struct SemanticLedgerRow {
     pub key: String,
     pub value: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OracleObservationInput {
+pub struct ExternalSightingInput {
     pub adapter_ref: String,
-    pub case: OracleCaseKind,
+    pub case: ExternalCaseKind,
     pub branch: Option<String>,
-    pub rows: Vec<SemanticStateRow>,
-    pub outcome: OracleOutcome,
+    pub rows: Vec<SemanticLedgerRow>,
+    pub outcome: ExternalOutcome,
     pub backend_root: Option<String>,
     pub diagnostics: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OracleObservation {
+pub struct ExternalSighting {
     pub schema: String,
     pub observation_ref: String,
     pub source_revision: String,
     pub build_ref: String,
     pub adapter_ref: String,
-    pub case: OracleCaseKind,
+    pub case: ExternalCaseKind,
     pub branch: Option<String>,
-    pub rows: Vec<SemanticStateRow>,
-    pub outcome: OracleOutcome,
+    pub rows: Vec<SemanticLedgerRow>,
+    pub outcome: ExternalOutcome,
     pub backend_root: Option<String>,
     pub backend_root_is_global_identity: bool,
     pub diagnostics: Vec<String>,
-    pub non_claims: Vec<OracleNonClaim>,
+    pub non_claims: Vec<ExternalNonClaim>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum OracleNonClaim {
+pub enum ExternalNonClaim {
     MoltenCorrectness,
     RootFormatEquality,
     CompleteWorldAtomicity,
@@ -131,7 +131,7 @@ pub enum OracleNonClaim {
     ReleaseEligibility,
 }
 
-impl OracleNonClaim {
+impl ExternalNonClaim {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::MoltenCorrectness => "does-not-prove-molten-correctness",
@@ -145,24 +145,24 @@ impl OracleNonClaim {
     }
 }
 
-pub const REQUIRED_ORACLE_NON_CLAIMS: [OracleNonClaim; REQUIRED_ORACLE_NON_CLAIM_COUNT] = [
-    OracleNonClaim::MoltenCorrectness,
-    OracleNonClaim::RootFormatEquality,
-    OracleNonClaim::CompleteWorldAtomicity,
-    OracleNonClaim::DurableConflictSafety,
-    OracleNonClaim::Authority,
-    OracleNonClaim::ProductionReadiness,
-    OracleNonClaim::ReleaseEligibility,
+pub const REQUIRED_ORACLE_NON_CLAIMS: [ExternalNonClaim; REQUIRED_ORACLE_NON_CLAIM_COUNT] = [
+    ExternalNonClaim::MoltenCorrectness,
+    ExternalNonClaim::RootFormatEquality,
+    ExternalNonClaim::CompleteWorldAtomicity,
+    ExternalNonClaim::DurableConflictSafety,
+    ExternalNonClaim::Authority,
+    ExternalNonClaim::ProductionReadiness,
+    ExternalNonClaim::ReleaseEligibility,
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum OracleConsumer {
+pub enum ExternalConsumer {
     ProllyPilot,
     WorldBenchmark,
 }
 
-impl OracleConsumer {
+impl ExternalConsumer {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ProllyPilot => "pilot-prolly-semantic-state-map",
@@ -180,7 +180,7 @@ pub enum ComparisonDecision {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OracleComparison {
+pub struct ExternalComparison {
     pub schema: String,
     pub comparison_ref: String,
     pub expected_ref: String,
@@ -188,26 +188,26 @@ pub struct OracleComparison {
     pub decision: ComparisonDecision,
     pub first_divergence: Option<String>,
     pub backend_roots_compared_as_global: bool,
-    pub non_claims: Vec<OracleNonClaim>,
+    pub non_claims: Vec<ExternalNonClaim>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OracleEvidenceProjection {
+pub struct ExternalEvidenceProjection {
     pub schema: String,
     pub projection_ref: String,
-    pub consumer: OracleConsumer,
+    pub consumer: ExternalConsumer,
     pub source_revision: String,
     pub build_ref: String,
     pub adapter_ref: String,
-    pub case: OracleCaseKind,
+    pub case: ExternalCaseKind,
     pub observation_ref: String,
     pub comparison_ref: String,
     pub decision: ComparisonDecision,
     pub branch: Option<String>,
-    pub rows: Vec<SemanticStateRow>,
-    pub outcome: OracleOutcome,
+    pub rows: Vec<SemanticLedgerRow>,
+    pub outcome: ExternalOutcome,
     pub backend_root_included: bool,
     pub authority_granted: bool,
     pub correctness_proven: bool,
-    pub non_claims: Vec<OracleNonClaim>,
+    pub non_claims: Vec<ExternalNonClaim>,
 }

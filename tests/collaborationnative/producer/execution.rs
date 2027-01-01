@@ -1,6 +1,6 @@
 pub(super) struct Template {
-    pub request: molten::fabric_execution::ExecutionRequest,
-    pub authority: molten::fabric_execution::ExecutionAuthorityFacts,
+    pub request: molten::fabric_execution::RunnerJob,
+    pub authority: molten::fabric_execution::RunnerAuthorityFacts,
     pub resolved: molten::fabric_execution::ResolvedContext,
     pub context: molten::system_extension::CallbackContext,
 }
@@ -50,8 +50,8 @@ fn authority(
     profiles: &super::mechanisms::Profiles,
     workspace_ref: &str,
     operation_ref: String,
-) -> molten::fabric_execution::ExecutionAuthorityFacts {
-    molten::fabric_execution::ExecutionAuthorityFacts {
+) -> molten::fabric_execution::RunnerAuthorityFacts {
+    molten::fabric_execution::RunnerAuthorityFacts {
         authority_ref: profiles.grant_ref.clone(),
         executable_authority_ref: profiles.grant_ref.clone(),
         provenance_ref: source.provenance_ref.clone(),
@@ -90,7 +90,7 @@ fn callback(
     profiles: &super::mechanisms::Profiles,
     admitted: &molten::system_extension::AdmittedManifest,
 ) -> molten::system_extension::CallbackContext {
-    let instance_id = molten::system_extension::native_identity_ref(&[
+    let instance_id = molten::system_extension::guest_identity_ref(&[
         "native-instance-v2",
         molten::collaboration_scope::EXTENSION_ID,
         super::SERVICE,
@@ -114,8 +114,8 @@ fn request(
     profiles: &super::mechanisms::Profiles,
     workspace_ref: &str,
     operation_ref: &str,
-) -> molten::fabric_execution::ExecutionRequest {
-    molten::fabric_execution::ExecutionRequest {
+) -> molten::fabric_execution::RunnerJob {
+    molten::fabric_execution::RunnerJob {
         schema: molten::fabric_execution::EXECUTION_REQUEST_SCHEMA.into(),
         operation_ref: operation_ref.into(),
         idempotency_ref: operation_ref.into(),
@@ -129,13 +129,13 @@ fn request(
         executable_identity_ref: source.bytes_ref.clone(),
         arguments: Vec::new(),
         environment: Vec::new(),
-        environment_mode: molten::fabric_execution::ExecutionEnvironmentMode::Clear,
-        invocation_mode: molten::fabric_execution::ExecutionInvocationMode::Direct,
+        environment_mode: molten::fabric_execution::RunnerEnvironmentMode::Clear,
+        invocation_mode: molten::fabric_execution::RunnerInvocationMode::Direct,
         executable_resolution: molten::fabric_execution::ExecutableResolutionMode::ExactArtifact,
         workspace_ref: workspace_ref.into(),
         workspace_mode: molten::fabric_execution::WorkspaceMode::CapabilityRoot,
         stdin_ref: None,
-        limits: molten::fabric_execution::ExecutionRequestLimits {
+        limits: molten::fabric_execution::RunnerJobLimits {
             timeout_ms: 60_000,
             stdin_max_bytes: 8_388_608,
             stdout_max_bytes: 8_388_608,
@@ -145,7 +145,7 @@ fn request(
             concurrency_units: 1,
             queue_units: 1,
         },
-        termination_scope: molten::fabric_execution::ExecutionTerminationScope::ProcessGroup,
+        termination_scope: molten::fabric_execution::RunnerTerminationScope::ProcessGroup,
         accepted_exit_codes: vec![0],
         reject_stdout_truncation: true,
         reject_stderr_truncation: true,

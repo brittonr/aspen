@@ -6,20 +6,20 @@ use crate::no_std_prelude::*;
 const PROJECTION_IDENTITY_DOMAIN: &str = "onixresearch.molten.semantic-state-oracle-projection.v1";
 
 // r[impl molten.world_state_oracle.observations]
-pub fn project_oracle_evidence(
-    consumer: OracleConsumer,
-    observation: &OracleObservation,
-    comparison: &OracleComparison,
-) -> Result<OracleEvidenceProjection, Vec<OracleIssue>> {
-    let mut issues = validate_observation(observation, OracleBounds::standard(), true);
+pub fn project_external_evidence(
+    consumer: ExternalConsumer,
+    observation: &ExternalSighting,
+    comparison: &ExternalComparison,
+) -> Result<ExternalEvidenceProjection, Vec<ExternalError>> {
+    let mut issues = validate_observation(observation, ExternalBounds::standard(), RefCheck::Required);
     if comparison.schema != ORACLE_COMPARISON_SCHEMA
         || comparison.comparison_ref != identify_comparison(comparison)
         || comparison.observed_ref != observation.observation_ref
     {
-        issues.push(OracleIssue::ProjectionComparisonMismatch);
+        issues.push(ExternalError::ProjectionComparisonMismatch);
     }
     if comparison.backend_roots_compared_as_global || comparison.non_claims != REQUIRED_ORACLE_NON_CLAIMS {
-        issues.push(OracleIssue::ProjectionOverclaim);
+        issues.push(ExternalError::ProjectionOverclaim);
     }
     issues.sort();
     issues.dedup();
@@ -27,7 +27,7 @@ pub fn project_oracle_evidence(
         return Err(issues);
     }
 
-    let mut projection = OracleEvidenceProjection {
+    let mut projection = ExternalEvidenceProjection {
         schema: ORACLE_PROJECTION_SCHEMA.to_string(),
         projection_ref: String::new(),
         consumer,
@@ -46,14 +46,14 @@ pub fn project_oracle_evidence(
         correctness_proven: false,
         non_claims: REQUIRED_ORACLE_NON_CLAIMS.to_vec(),
     };
-    projection.projection_ref = identify_projection(&projection);
+    projection.projection_ref = identify_view(&projection);
     Ok(projection)
 }
 
-pub fn validate_oracle_projection(projection: &OracleEvidenceProjection) -> Vec<OracleIssue> {
+pub fn validate_external_view(projection: &ExternalEvidenceProjection) -> Vec<ExternalError> {
     let mut issues = Vec::with_capacity(7);
     if projection.schema != ORACLE_PROJECTION_SCHEMA {
-        issues.push(OracleIssue::SchemaMismatch);
+        issues.push(ExternalError::SchemaMismatch);
     }
     for reference in [
         &projection.build_ref,
@@ -62,23 +62,23 @@ pub fn validate_oracle_projection(projection: &OracleEvidenceProjection) -> Vec<
         &projection.comparison_ref,
     ] {
         if !is_blake3_ref(reference) {
-            issues.push(OracleIssue::MalformedReference(reference.clone()));
+            issues.push(ExternalError::MalformedReference(reference.clone()));
         }
     }
     let has_overclaim_flag =
         projection.backend_root_included || projection.authority_granted || projection.correctness_proven;
     if has_overclaim_flag || projection.non_claims != REQUIRED_ORACLE_NON_CLAIMS {
-        issues.push(OracleIssue::ProjectionOverclaim);
+        issues.push(ExternalError::ProjectionOverclaim);
     }
-    if projection.projection_ref != identify_projection(projection) {
-        issues.push(OracleIssue::ProjectionIdentityMismatch);
+    if projection.projection_ref != identify_view(projection) {
+        issues.push(ExternalError::ProjectionIdentityMismatch);
     }
     issues.sort();
     issues.dedup();
     issues
 }
 
-pub fn identify_projection(projection: &OracleEvidenceProjection) -> String {
+pub fn identify_view(projection: &ExternalEvidenceProjection) -> String {
     let mut bytes = Vec::new();
     push(&mut bytes, PROJECTION_IDENTITY_DOMAIN);
     push(&mut bytes, &projection.schema);

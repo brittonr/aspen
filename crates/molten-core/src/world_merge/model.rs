@@ -17,7 +17,7 @@ macro_rules! digest_reference {
         pub struct $name(String);
 
         impl $name {
-            pub fn new(value: impl Into<String>) -> Result<Self, WorldMergeReferenceError> {
+            pub fn new(value: impl Into<String>) -> Result<Self, JoinReferenceError> {
                 let value = value.into();
                 validate_digest_reference(&value)?;
                 Ok(Self(value))
@@ -46,7 +46,7 @@ digest_reference!(WorldMergeConflictRef);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldRootDiffClass {
+pub enum JoinRootDiffClass {
     Equal,
     Changed,
     Absent,
@@ -55,7 +55,7 @@ pub enum WorldRootDiffClass {
     ProfileExcluded,
 }
 
-impl WorldRootDiffClass {
+impl JoinRootDiffClass {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Equal => "equal",
@@ -70,14 +70,14 @@ impl WorldRootDiffClass {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldMergeMode {
+pub enum JoinMode {
     IdenticalOnly,
     AncestorReplacement,
     KeyedDurableValues,
     ApplicationHandler,
 }
 
-impl WorldMergeMode {
+impl JoinMode {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::IdenticalOnly => "identical-only",
@@ -89,14 +89,14 @@ impl WorldMergeMode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMergeBounds {
+pub struct JoinBounds {
     pub max_roots: u32,
     pub max_keys: u32,
     pub max_value_bytes: u64,
     pub max_conflicts: u32,
 }
 
-impl WorldMergeBounds {
+impl JoinBounds {
     pub const fn standard() -> Self {
         Self {
             max_roots: MAX_WORLD_MERGE_ROOTS,
@@ -108,8 +108,8 @@ impl WorldMergeBounds {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMergeValue {
-    pub root: Option<crate::world_commit::WorldRootRef>,
+pub struct JoinValue {
+    pub root: Option<crate::world_commit::RevisionRootRef>,
     pub schema_ref: Option<WorldMergeSchemaRef>,
     pub available: bool,
     pub canonical_bytes: Option<Vec<u8>>,
@@ -117,15 +117,15 @@ pub struct WorldMergeValue {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMergeRootInput {
+pub struct JoinRootInput {
     pub kind: crate::world_commit::RootKind,
-    pub base: WorldMergeValue,
-    pub left: WorldMergeValue,
-    pub right: WorldMergeValue,
+    pub base: JoinValue,
+    pub left: JoinValue,
+    pub right: JoinValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMigrationBinding {
+pub struct JoinMigrationBinding {
     pub plan_ref: WorldMigrationPlanRef,
     pub profile_id: String,
     pub source_schema: WorldMergeSchemaRef,
@@ -134,7 +134,7 @@ pub struct WorldMigrationBinding {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldApplicationHandlerProfile {
+pub struct JoinApplicationHandlerProfile {
     pub handler_ref: WorldMergeHandlerRef,
     pub behavior_ref: WorldMergeHandlerRef,
     pub input_schema: WorldMergeSchemaRef,
@@ -145,47 +145,47 @@ pub struct WorldApplicationHandlerProfile {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMergeProfile {
+pub struct JoinProfile {
     pub profile_ref: WorldMergeProfileRef,
     pub policy_ref: WorldMergePolicyRef,
-    pub root_modes: alloc::collections::BTreeMap<crate::world_commit::RootKind, WorldMergeMode>,
-    pub migrations: alloc::collections::BTreeMap<crate::world_commit::RootKind, WorldMigrationBinding>,
-    pub handlers: alloc::collections::BTreeMap<crate::world_commit::RootKind, WorldApplicationHandlerProfile>,
+    pub root_modes: alloc::collections::BTreeMap<crate::world_commit::RootKind, JoinMode>,
+    pub migrations: alloc::collections::BTreeMap<crate::world_commit::RootKind, JoinMigrationBinding>,
+    pub handlers: alloc::collections::BTreeMap<crate::world_commit::RootKind, JoinApplicationHandlerProfile>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMergeRequest {
+pub struct JoinRequest {
     pub base_head: crate::world_commit::WorldCommitRef,
     pub source_heads: Vec<crate::world_commit::WorldCommitRef>,
     pub common_ancestor_verified: bool,
     pub common_ancestor_ambiguous: bool,
-    pub roots: Vec<WorldMergeRootInput>,
-    pub profile: WorldMergeProfile,
-    pub bounds: WorldMergeBounds,
+    pub roots: Vec<JoinRootInput>,
+    pub profile: JoinProfile,
+    pub bounds: JoinBounds,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldRootDiff {
+pub struct JoinRootDiff {
     pub kind: crate::world_commit::RootKind,
-    pub class: WorldRootDiffClass,
+    pub class: JoinRootDiffClass,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldDiffReport {
+pub struct JoinDiffReport {
     pub base_head: crate::world_commit::WorldCommitRef,
     pub source_heads: Vec<crate::world_commit::WorldCommitRef>,
-    pub roots: Vec<WorldRootDiff>,
+    pub roots: Vec<JoinRootDiff>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMergeConflict {
+pub struct JoinConflict {
     pub kind: crate::world_commit::RootKind,
     pub key: Option<String>,
     pub code: &'static str,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMergeGenerated {
+pub struct JoinGenerated {
     pub schema: WorldMergeSchemaRef,
     pub values: alloc::collections::BTreeMap<String, Vec<u8>>,
     pub bytes: Option<Vec<u8>>,
@@ -193,31 +193,31 @@ pub struct WorldMergeGenerated {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum WorldMergeOutput {
+pub enum JoinOutput {
     Absent,
-    Selected(crate::world_commit::WorldRootRef),
-    Generated(WorldMergeGenerated),
+    Selected(crate::world_commit::RevisionRootRef),
+    Generated(JoinGenerated),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMergedRoot {
+pub struct JoinMergedRoot {
     pub kind: crate::world_commit::RootKind,
-    pub output: WorldMergeOutput,
+    pub output: JoinOutput,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMergePlan {
+pub struct JoinPlan {
     pub plan_ref: WorldMergePlanRef,
     pub base_head: crate::world_commit::WorldCommitRef,
     pub source_heads: Vec<crate::world_commit::WorldCommitRef>,
-    pub outputs: Vec<WorldMergedRoot>,
-    pub conflicts: Vec<WorldMergeConflict>,
-    pub migrations: Vec<super::WorldMigrationEvidence>,
+    pub outputs: Vec<JoinMergedRoot>,
+    pub conflicts: Vec<JoinConflict>,
+    pub migrations: Vec<super::JoinEvolutionEvidence>,
     pub(crate) original_request_ref: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum WorldMergeIssue {
+pub enum JoinIssue {
     InvalidBounds(&'static str),
     MissingBase,
     AmbiguousBase,
@@ -256,26 +256,26 @@ pub enum WorldMergeIssue {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum WorldMergeReferenceError {
+pub enum JoinReferenceError {
     InvalidDigest,
 }
 
-impl core::fmt::Display for WorldMergeReferenceError {
+impl core::fmt::Display for JoinReferenceError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(formatter, "{self:?}")
     }
 }
 
-impl core::error::Error for WorldMergeReferenceError {}
+impl core::error::Error for JoinReferenceError {}
 
-fn validate_digest_reference(value: &str) -> Result<(), WorldMergeReferenceError> {
+fn validate_digest_reference(value: &str) -> Result<(), JoinReferenceError> {
     const BLAKE3_PREFIX: &str = "blake3:";
     const BLAKE3_HEX_LENGTH: usize = 64;
-    let digest = value.strip_prefix(BLAKE3_PREFIX).ok_or(WorldMergeReferenceError::InvalidDigest)?;
+    let digest = value.strip_prefix(BLAKE3_PREFIX).ok_or(JoinReferenceError::InvalidDigest)?;
     if digest.len() != BLAKE3_HEX_LENGTH
         || !digest.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
     {
-        return Err(WorldMergeReferenceError::InvalidDigest);
+        return Err(JoinReferenceError::InvalidDigest);
     }
     Ok(())
 }

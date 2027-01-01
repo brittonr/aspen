@@ -26,7 +26,13 @@ fn sample_flight_recorder() -> FlightRecorder {
         before_state_root: b3(1),
         after_state_root: b3(12),
         state_entries_after: after_t0,
-        effects: vec![make_capsule_effect(0, "kv-put", b"k=1".to_vec(), b"ok".to_vec(), false)],
+        effects: vec![make_capsule_effect(
+            0,
+            "kv-put",
+            b"k=1".to_vec(),
+            b"ok".to_vec(),
+            EffectExportability::Exportable,
+        )],
     });
     recorder
 }

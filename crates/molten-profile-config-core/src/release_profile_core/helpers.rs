@@ -22,7 +22,7 @@ pub(super) fn string_values(values: &[String]) -> Result<Vec<IoValue>> {
 }
 
 pub(super) fn bool_value(value: bool) -> IoValue {
-    molten_preserves_shell::bool_value(value)
+    molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(value))
 }
 
 pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {

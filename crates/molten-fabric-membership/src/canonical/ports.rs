@@ -291,8 +291,17 @@ pub(super) fn role_requirements_value(requirements: &RoleRequirements) -> preser
             "anti-affinity-label-keys",
             strings_value(requirements.anti_affinity_label_keys.iter().map(String::as_str)),
         ),
-        field("distinct-nodes", molten_preserves_shell::bool_value(requirements.distinct_nodes)),
-        field("avoid-suspected", molten_preserves_shell::bool_value(requirements.avoid_suspected)),
-        field("allow-degraded", molten_preserves_shell::bool_value(requirements.allow_degraded)),
+        field(
+            "distinct-nodes",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(requirements.distinct_nodes)),
+        ),
+        field(
+            "avoid-suspected",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(requirements.avoid_suspected)),
+        ),
+        field(
+            "allow-degraded",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(requirements.allow_degraded)),
+        ),
     ])
 }

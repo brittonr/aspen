@@ -1,6 +1,6 @@
 pub(super) struct Facts {
     pub binding: super::binding::Transaction,
-    pub current: Option<molten_core::world_head::WorldHeadState>,
+    pub current: Option<molten_core::world_head::TipState>,
     pub retained: molten_core::world_witness::RetainedWitnessState,
     pub currentness: molten_core::world_witness::CurrentnessInput,
     pub receipt: Option<crate::records::Receipt>,
@@ -76,7 +76,7 @@ pub(super) fn classify(
 fn publication(
     request: &super::Request<'_>,
     binding: &super::binding::Transaction,
-    current: Option<&molten_core::world_head::WorldHeadState>,
+    current: Option<&molten_core::world_head::TipState>,
 ) -> transactional_reconciliation_core::PublicationObservation {
     let transition = &request.stage.staged.transition;
     if current == Some(&transition.after) {
@@ -100,10 +100,10 @@ fn publication(
 
 fn observed_authority(
     request: &super::Request<'_>,
-    current: Option<&molten_core::world_head::WorldHeadState>,
+    current: Option<&molten_core::world_head::TipState>,
     historical: Option<&crate::records::Receipt>,
     authority: &mut impl crate::FreshAdmission,
-) -> molten_node_host::error::Result<molten_core::world_head::WorldHeadAuthorityObservation> {
+) -> molten_node_host::error::Result<molten_core::world_head::TipAuthorityObservation> {
     if current == Some(&request.stage.staged.transition.after) {
         let receipt = historical.ok_or_else(|| crate::store::failure("completed operation lacks durable receipt"))?;
         crate::records::receipt::validate(receipt)?;
@@ -115,7 +115,7 @@ fn observed_authority(
         if !is_operation_match || !is_decisions_match {
             return Err(crate::store::failure("historical completion receipt substitutes operation or decision roles"));
         }
-        return Ok(molten_core::world_head::WorldHeadAuthorityObservation {
+        return Ok(molten_core::world_head::TipAuthorityObservation {
             authority_ref: receipt.authority_ref.clone(),
             policy_ref: request.stage.staged.transition.after.policy_ref.clone(),
             admitted: receipt.branch_authorization == crate::records::RoleDecision::Admitted,

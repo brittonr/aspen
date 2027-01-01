@@ -8,11 +8,11 @@ const ISSUE_CLASS_PARITY: &str = "no-issues";
 const ISSUE_CLASS_MAPPED_REJECTION: &str = "consumer-specific-taxonomy";
 
 pub(super) fn compare_decisions(
-    observation: &MoltenArtifactAuthObservation<'_>,
+    observation: &ArtifactAuthObservation<'_>,
     legacy: &VerificationDecision,
     standalone: Option<&artifact_auth_core::AuthenticationDecision>,
     mut blockers: Vec<String>,
-) -> MoltenArtifactAuthCompatibility {
+) -> ArtifactAuthCompatibility {
     let causes = legacy_failure_causes(observation.profile, observation.request);
     let standalone_causes = standalone.map_or_else(alloc::collections::BTreeSet::new, standalone_failure_causes);
     let is_legacy_passed = legacy.kind == VerificationDecisionKind::Accept;
@@ -51,7 +51,7 @@ pub(super) fn compare_decisions(
     } else {
         ISSUE_CLASS_MAPPED_REJECTION
     };
-    MoltenArtifactAuthCompatibility {
+    ArtifactAuthCompatibility {
         case_explained: blockers.is_empty(),
         preimage_class: PREIMAGE_CLASS.to_string(),
         identity_drift_explained: is_identity_drift_explained,

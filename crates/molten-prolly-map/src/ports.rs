@@ -2,7 +2,7 @@ use molten_core::prolly_map::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PublishedProllyRoot {
-    pub root: ProllyRoot,
+    pub root: MerkleRoot,
     pub generation: u64,
 }
 
@@ -47,8 +47,8 @@ pub type ProllyPortResult<T> = std::result::Result<T, ProllyPortError>;
 /// finds a different inventory is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProllyRetentionInventory {
-    pub roots: Vec<NodeRef>,
-    pub pins: Vec<NodeRef>,
+    pub roots: Vec<PageRef>,
+    pub pins: Vec<PageRef>,
     pub retention_generation: u64,
 }
 
@@ -57,7 +57,7 @@ pub struct ProllyRetentionInventory {
 #[octet::sealed_enum]
 pub enum GcDeletionOutcome {
     /// The inventory matched and the candidates were deleted.
-    Deleted { deleted: Vec<NodeRef> },
+    Deleted { deleted: Vec<PageRef> },
     /// The inventory did not match, so nothing was deleted.
     InventoryMismatch { reason: &'static str },
 }
@@ -76,7 +76,7 @@ impl GcDeletionOutcome {
 // r[impl molten.prolly.readsession]
 pub trait ProllyReadSession {
     /// Read one block inside the session bounds.
-    fn read_block(&mut self, node_ref: &NodeRef) -> ProllyPortResult<Option<Vec<u8>>>;
+    fn read_block(&mut self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>>;
 
     /// Close the session and release its transaction.
     fn close(&mut self) -> ReadSessionObservation;
@@ -85,7 +85,7 @@ pub trait ProllyReadSession {
 // r[impl molten.prolly_map.storage_boundary]
 // r[impl molten.prolly.gc.currentness]
 pub trait ProllyBlockStorePort {
-    fn read_block(&self, node_ref: &NodeRef) -> ProllyPortResult<Option<Vec<u8>>>;
+    fn read_block(&self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>>;
 
     /// Open a bounded read session.
     fn open_read_session(&self, bounds: ReadSessionBounds) -> ProllyPortResult<Box<dyn ProllyReadSession + '_>>;
@@ -105,10 +105,10 @@ pub trait ProllyBlockStorePort {
 // r[impl molten.prolly.gc.currentness]
 pub trait ProllyRetentionPort {
     /// Pin blocks so a garbage collection cannot delete them.
-    fn pin_blocks(&mut self, node_refs: &[NodeRef]) -> ProllyPortResult<()>;
+    fn pin_blocks(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()>;
 
     /// Release pins the caller no longer needs.
-    fn release_pins(&mut self, node_refs: &[NodeRef]) -> ProllyPortResult<()>;
+    fn release_pins(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()>;
 
     /// The current retention inventory of the store.
     fn retention_inventory(&self) -> ProllyPortResult<ProllyRetentionInventory>;
@@ -118,6 +118,6 @@ pub trait ProllyRetentionPort {
     fn compare_retention_inventory_and_delete(
         &mut self,
         expected: &ProllyRetentionInventory,
-        candidates: &[NodeRef],
+        candidates: &[PageRef],
     ) -> ProllyPortResult<GcDeletionOutcome>;
 }

@@ -27,13 +27,13 @@ impl<V: NativeCallbackValuePort> NativeCallbackValuePort for RecordingValuePort<
         &mut self,
         reference: &str,
         maximum: u64,
-    ) -> Result<crate::system_extension::NativeCallbackValue, crate::system_extension::ValuePortFailure> {
+    ) -> Result<crate::system_extension::GuestCallbackValue, crate::system_extension::ValuePortFailure> {
         self.inner.materialize(reference, maximum)
     }
 
     fn publish(
         &mut self,
-        value: &crate::system_extension::NativeCallbackValue,
+        value: &crate::system_extension::GuestCallbackValue,
         maximum: u64,
     ) -> Result<crate::system_extension::ValuePublicationReceipt, crate::system_extension::ValuePortFailure> {
         // Reserve the attempt before dispatch, but never hold the recording lock

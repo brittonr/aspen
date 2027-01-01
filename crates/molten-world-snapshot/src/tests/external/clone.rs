@@ -170,7 +170,7 @@ impl VmCohortRealizationPort for AuthorityRealization {
 }
 
 fn snapshot_plan(
-    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
     chaos: &chaoscontrol_snapshot_descriptor::SnapshotDescriptorEnvelope,
     request: &molten_core::world_snapshot::ClonePlanRequest,
 ) -> Result<VmCohortPlanProjection> {

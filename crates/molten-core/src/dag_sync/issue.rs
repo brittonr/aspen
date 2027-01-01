@@ -3,7 +3,7 @@
 use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum DagSyncIssue {
+pub enum GraphPullError {
     InvalidBounds,
     EmptyRoots,
     TooManyRoots,
@@ -45,12 +45,12 @@ pub enum DagSyncIssue {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagPlanResult {
-    pub plan: Option<super::DagSyncPlan>,
-    pub issues: Vec<DagSyncIssue>,
+pub struct GraphPlanResult {
+    pub plan: Option<super::GraphPullPlan>,
+    pub issues: Vec<GraphPullError>,
 }
 
-impl DagSyncIssue {
+impl GraphPullError {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidBounds => "invalid-bounds",

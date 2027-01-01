@@ -4,7 +4,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldReceiptRole {
+pub enum OpsVoucherRole {
     ComponentPlan,
     ComponentReceipt,
     Observation,
@@ -12,7 +12,7 @@ pub enum WorldReceiptRole {
     Reconciliation,
 }
 
-impl WorldReceiptRole {
+impl OpsVoucherRole {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ComponentPlan => "component-plan",
@@ -26,14 +26,14 @@ impl WorldReceiptRole {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldComponentCompletionState {
+pub enum OpsComponentCompletionState {
     Planned,
     Complete,
     Blocked,
     Unknown,
 }
 
-impl WorldComponentCompletionState {
+impl OpsComponentCompletionState {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Planned => "planned",
@@ -45,13 +45,13 @@ impl WorldComponentCompletionState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReceiptLink {
+pub struct OpsVoucherLink {
     pub operation_id: String,
-    pub kind: super::WorldOperationKind,
-    pub owner: super::WorldComponentOwner,
-    pub role: WorldReceiptRole,
+    pub kind: super::OpsOperationKind,
+    pub owner: super::OpsComponentOwner,
+    pub role: OpsVoucherRole,
     pub component_ref: String,
-    pub state: WorldComponentCompletionState,
+    pub state: OpsComponentCompletionState,
     pub sensitive_material_present: bool,
     pub claims_authority: bool,
     pub claims_deletion_authority: bool,
@@ -59,7 +59,7 @@ pub struct WorldReceiptLink {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum WorldWorkflowCompletionState {
+pub enum OpsWorkflowCompletionState {
     Planned,
     Partial,
     Complete,
@@ -67,7 +67,7 @@ pub enum WorldWorkflowCompletionState {
     Unknown,
 }
 
-impl WorldWorkflowCompletionState {
+impl OpsWorkflowCompletionState {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Planned => "planned",
@@ -80,24 +80,24 @@ impl WorldWorkflowCompletionState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldWorkflowReceipt {
+pub struct OpsWorkflowVoucher {
     pub schema: &'static str,
     pub receipt_ref: String,
     pub plan_ref: String,
-    pub links: Vec<WorldReceiptLink>,
-    pub completion: WorldWorkflowCompletionState,
-    pub first_blocker: Option<super::WorldWorkflowBlocker>,
+    pub links: Vec<OpsVoucherLink>,
+    pub completion: OpsWorkflowCompletionState,
+    pub first_blocker: Option<super::OpsWorkflowBlocker>,
     pub non_claims: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldWorkflowSummary {
+pub struct OpsWorkflowSummary {
     pub schema: &'static str,
     pub summary_ref: String,
     pub plan_ref: String,
-    pub completion: WorldWorkflowCompletionState,
+    pub completion: OpsWorkflowCompletionState,
     pub operation_count: usize,
     pub linked_receipt_count: usize,
-    pub first_blocker: Option<super::WorldWorkflowBlocker>,
+    pub first_blocker: Option<super::OpsWorkflowBlocker>,
     pub non_claims: Vec<String>,
 }

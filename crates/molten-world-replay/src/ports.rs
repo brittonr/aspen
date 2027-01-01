@@ -58,7 +58,7 @@ pub struct WorldReplayExecutionObservation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldReplayCaptureObservation {
     pub observation_ref: String,
-    pub transition: WorldReplayTransitionObservation,
+    pub transition: PlaybackTransitionObservation,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,20 +83,20 @@ pub struct WorldReplayExchangeObservation {
 pub trait WorldReplayMaterializationPort {
     fn materialize(
         &mut self,
-        member: &WorldReplayCapsuleMember,
+        member: &PlaybackPodMember,
     ) -> molten_node_host::error::Result<WorldReplayMaterializationObservation>;
 }
 
 pub trait WorldReplayRestorePort {
     fn restore_logical(
         &mut self,
-        profile: &WorldReplayProfile,
+        profile: &PlaybackProfile,
         initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
     ) -> molten_node_host::error::Result<WorldReplayRestoreObservation>;
 
     fn restore_opaque_exact(
         &mut self,
-        profile: &WorldReplayProfile,
+        profile: &PlaybackProfile,
         initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
     ) -> molten_node_host::error::Result<WorldReplayRestoreObservation>;
 }
@@ -104,8 +104,8 @@ pub trait WorldReplayRestorePort {
 pub trait WorldReplayAdmissionPort {
     fn observe_current(
         &mut self,
-        trace: &WorldTransitionTrace,
-        capsule: &WorldReplayCapsule,
+        trace: &PlaybackTransitionTrail,
+        capsule: &PlaybackPod,
     ) -> molten_node_host::error::Result<WorldReplayAdmissionObservation>;
 }
 
@@ -114,7 +114,7 @@ pub trait WorldReplayTransitionPort {
     /// consumes comes from `observations`; an original effect is denied there.
     fn execute_transition(
         &mut self,
-        step: &WorldTransitionStep,
+        step: &PlaybackTransitionStep,
         observations: &mut super::SealedReplayObservations,
     ) -> molten_node_host::error::Result<WorldReplayExecutionObservation>;
 }
@@ -122,7 +122,7 @@ pub trait WorldReplayTransitionPort {
 pub trait WorldReplayCapturePort {
     fn capture_successor(
         &mut self,
-        step: &WorldTransitionStep,
+        step: &PlaybackTransitionStep,
         execution: &WorldReplayExecutionObservation,
     ) -> molten_node_host::error::Result<WorldReplayCaptureObservation>;
 }
@@ -130,7 +130,7 @@ pub trait WorldReplayCapturePort {
 pub trait WorldReplayImportValidationPort {
     fn verify_member(
         &mut self,
-        member: &WorldReplayCapsuleMember,
+        member: &PlaybackPodMember,
         payload: &WorldReplayMemberPayload,
     ) -> molten_node_host::error::Result<WorldReplayImportVerification>;
 }
@@ -138,7 +138,7 @@ pub trait WorldReplayImportValidationPort {
 pub trait WorldReplayImportPublicationPort {
     fn stage_member(
         &mut self,
-        member: &WorldReplayCapsuleMember,
+        member: &PlaybackPodMember,
         payload: &WorldReplayMemberPayload,
         verification: &WorldReplayImportVerification,
     ) -> molten_node_host::error::Result<String>;
@@ -153,13 +153,13 @@ pub trait WorldReplayImportPublicationPort {
 pub trait WorldReplayExchangePort {
     fn export_member(
         &mut self,
-        member: &WorldReplayCapsuleMember,
+        member: &PlaybackPodMember,
         payload: &WorldReplayMemberPayload,
     ) -> molten_node_host::error::Result<WorldReplayExchangeObservation>;
 
     fn import_member(
         &mut self,
-        member: &WorldReplayCapsuleMember,
+        member: &PlaybackPodMember,
         locator_hint: &str,
     ) -> molten_node_host::error::Result<WorldReplayMemberPayload>;
 }

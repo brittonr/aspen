@@ -84,11 +84,11 @@ impl super::super::broker::ClusterActorRouter {
 }
 
 fn build_next_raft_placement(
-    previous: &molten_core::addressable_actor::CommittedActorPlacement,
+    previous: &molten_core::addressable_actor::CommittedEntityPlacement,
     req: &super::types::RaftFailoverRequest<'_>,
     target_node: &str,
     canonical: &str,
-) -> Result<molten_core::addressable_actor::CommittedActorPlacement, super::super::fault::ClusterRouterError> {
+) -> Result<molten_core::addressable_actor::CommittedEntityPlacement, super::super::fault::ClusterRouterError> {
     let min_next_fence =
         previous
             .fence
@@ -96,16 +96,16 @@ fn build_next_raft_placement(
             .ok_or_else(|| super::super::fault::ClusterRouterError::EpochOverflow {
                 actor_id: canonical.to_string(),
             })?;
-    let next_fence = molten_core::addressable_actor::ActorIncarnationFence {
+    let next_fence = molten_core::addressable_actor::EntityIncarnationFence {
         placement_epoch: req.next_epoch.placement_epoch.max(min_next_fence.placement_epoch),
         incarnation_id: min_next_fence.incarnation_id,
     };
-    let next_placement = molten_core::addressable_actor::CommittedActorPlacement {
+    let next_placement = molten_core::addressable_actor::CommittedEntityPlacement {
         schema: molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_string(),
         actor_uri: previous.actor_uri.clone(),
         owner_node: target_node.to_string(),
         fence: next_fence,
-        authority: molten_core::addressable_actor::ActorPlacementAuthority::CommittedRaft {
+        authority: molten_core::addressable_actor::EntityPlacementAuthority::CommittedRaft {
             membership_epoch: req.next_epoch.membership_epoch,
             raft_term: req.next_epoch.raft_term,
             raft_log_index: req.next_epoch.raft_log_index,

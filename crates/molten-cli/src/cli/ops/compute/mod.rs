@@ -69,7 +69,7 @@ fn run_offers(args: &self::input::ComputeOffersArgs) -> molten::failures::Result
             let rendered = molten::compute_capacity::to_fleet_gres_offer_json(
                 &probed.inventory,
                 &probed.offer.views,
-                molten_node_host::compute_agent::HostReservationDeductions {
+                molten_node_host::compute_agent::ReservationDeductions {
                     reserved_cpu_cores: 0,
                     reserved_memory_mib: 0,
                 },

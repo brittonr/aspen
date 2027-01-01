@@ -5,7 +5,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ActorStatus {
+pub struct EntitySummary {
     pub schema: String,
     pub actor_key_ref: String,
     pub profile_ref: String,
@@ -14,7 +14,7 @@ pub struct ActorStatus {
     pub extension_generation: u64,
     pub lifecycle_sequence: u64,
     pub revision: u64,
-    pub phase: ActorPhase,
+    pub phase: EntityPhase,
     pub checkpoint_ref: Option<String>,
     pub durable_state_ref: Option<String>,
     pub active_wake_ref: Option<String>,
@@ -29,25 +29,25 @@ pub struct ActorStatus {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct ActorStatusProjectionInput<'a> {
+pub struct EntityPhaseProjectionInput<'a> {
     pub maximum_events: usize,
     pub evidence_refs: &'a [String],
 }
 
 // r[impl molten.addressable_actor.verification]
-pub fn project_actor_status(
-    state: &ActorState,
-    input: ActorStatusProjectionInput<'_>,
-) -> Result<ActorStatus, ActorIssue> {
-    if !validate_actor_state(state).is_empty() || input.maximum_events == 0 {
-        return Err(ActorIssue::StateIdentityMismatch);
+pub fn project_entity_phase(
+    state: &EntityLedger,
+    input: EntityPhaseProjectionInput<'_>,
+) -> Result<EntitySummary, EntityError> {
+    if !validate_entity_state(state).is_empty() || input.maximum_events == 0 {
+        return Err(EntityError::StateIdentityMismatch);
     }
     if input.evidence_refs.iter().any(|reference| !crate::fabric::valid_blake3_ref(reference)) {
-        return Err(ActorIssue::MalformedReference);
+        return Err(EntityError::MalformedReference);
     }
     let completed_event_refs =
         state.completed_event_refs.iter().take(input.maximum_events).cloned().collect::<Vec<_>>();
-    Ok(ActorStatus {
+    Ok(EntitySummary {
         schema: ACTOR_STATUS_SCHEMA.to_string(),
         actor_key_ref: state.actor_key_ref.clone(),
         profile_ref: state.profile_ref.clone(),

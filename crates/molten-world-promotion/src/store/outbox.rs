@@ -6,7 +6,7 @@ use super::*;
 pub(super) fn read_reservation(
     database: &redb::Database,
     reservation_ref: &WorldReleaseReservationRef,
-) -> molten_node_host::error::Result<Option<WorldReleaseReservation>> {
+) -> molten_node_host::error::Result<Option<RolloutReleaseReservation>> {
     let read = database.begin_read().map_err(store_error)?;
     let table = read.open_table(RESERVATIONS_TABLE).map_err(store_error)?;
     table
@@ -18,7 +18,7 @@ pub(super) fn read_reservation(
 
 /// Every stored attempt in attempt-reference order. Dispatch records one attempt per reservation
 /// (its initial attempt identity), so the reservation bound also bounds this scan's result.
-pub(super) fn list_attempts(database: &redb::Database) -> molten_node_host::error::Result<Vec<WorldAttemptRecord>> {
+pub(super) fn list_attempts(database: &redb::Database) -> molten_node_host::error::Result<Vec<RolloutAttemptRecord>> {
     let read = database.begin_read().map_err(store_error)?;
     let table = read.open_table(ATTEMPTS_TABLE).map_err(store_error)?;
     let mut attempts = Vec::with_capacity(MAX_WORLD_PROMOTION_INTENTS);
@@ -34,7 +34,7 @@ pub(super) fn list_attempts(database: &redb::Database) -> molten_node_host::erro
 
 pub(super) fn list_reservations(
     database: &redb::Database,
-) -> molten_node_host::error::Result<Vec<WorldReleaseReservation>> {
+) -> molten_node_host::error::Result<Vec<RolloutReleaseReservation>> {
     let read = database.begin_read().map_err(store_error)?;
     let table = read.open_table(RESERVATIONS_TABLE).map_err(store_error)?;
     let mut reservations = Vec::with_capacity(MAX_WORLD_PROMOTION_INTENTS);
@@ -52,7 +52,7 @@ pub(super) fn list_reservations(
 pub(super) fn claim_reservation(
     database: &redb::Database,
     reservation_ref: &WorldReleaseReservationRef,
-) -> molten_node_host::error::Result<Option<WorldReleaseReservation>> {
+) -> molten_node_host::error::Result<Option<RolloutReleaseReservation>> {
     let write = database.begin_write().map_err(store_error)?;
     let current = {
         let table = write.open_table(RESERVATIONS_TABLE).map_err(store_error)?;
@@ -62,13 +62,13 @@ pub(super) fn claim_reservation(
         return Ok(None);
     };
     let mut reservation = crate::parse_reservation(&bytes)?;
-    if reservation.state == WorldReleaseState::Claimed {
+    if reservation.state == RolloutReleaseState::Claimed {
         return Ok(Some(reservation));
     }
-    if reservation.state != WorldReleaseState::Committed {
+    if reservation.state != RolloutReleaseState::Committed {
         return Err(invalid("only a committed world reservation can be claimed"));
     }
-    reservation.state = WorldReleaseState::Claimed;
+    reservation.state = RolloutReleaseState::Claimed;
     let canonical = crate::canonical_reservation(&reservation)?;
     {
         let mut table = write.open_table(RESERVATIONS_TABLE).map_err(store_error)?;
@@ -82,7 +82,7 @@ pub(super) fn claim_reservation(
 
 pub(super) fn update_reservation(
     database: &redb::Database,
-    reservation: &WorldReleaseReservation,
+    reservation: &RolloutReleaseReservation,
 ) -> molten_node_host::error::Result<()> {
     let write = database.begin_write().map_err(store_error)?;
     write_reservation_transition(&write, reservation)?;
@@ -91,7 +91,7 @@ pub(super) fn update_reservation(
 
 pub(super) fn store_attempt(
     database: &redb::Database,
-    attempt: &WorldAttemptRecord,
+    attempt: &RolloutAttemptRecord,
 ) -> molten_node_host::error::Result<()> {
     let write = database.begin_write().map_err(store_error)?;
     write_attempt(&write, attempt)?;
@@ -103,8 +103,8 @@ pub(super) fn store_attempt(
 // r[impl molten.world_commit.promotion_atomic_dispatch_and_readback]
 pub(super) fn record_attempt_transition(
     database: &redb::Database,
-    reservation: &WorldReleaseReservation,
-    attempt: &WorldAttemptRecord,
+    reservation: &RolloutReleaseReservation,
+    attempt: &RolloutAttemptRecord,
 ) -> molten_node_host::error::Result<()> {
     if attempt.reservation_ref != reservation.reservation_ref {
         return Err(invalid("world attempt names another reservation"));
@@ -118,7 +118,7 @@ pub(super) fn record_attempt_transition(
 pub(super) fn read_attempt(
     database: &redb::Database,
     attempt_ref: &WorldReleaseAttemptRef,
-) -> molten_node_host::error::Result<Option<WorldAttemptRecord>> {
+) -> molten_node_host::error::Result<Option<RolloutAttemptRecord>> {
     let read = database.begin_read().map_err(store_error)?;
     let table = read.open_table(ATTEMPTS_TABLE).map_err(store_error)?;
     table
@@ -130,9 +130,9 @@ pub(super) fn read_attempt(
 
 pub(super) fn observe_live(
     database: &redb::Database,
-    branch_id: &molten_core::world_head::WorldBranchId,
-    nonce: &WorldPromotionGrantNonce,
-) -> molten_node_host::error::Result<WorldPromotionLiveFacts> {
+    branch_id: &molten_core::world_head::TipBranchId,
+    nonce: &RolloutPermitNonce,
+) -> molten_node_host::error::Result<RolloutLiveFacts> {
     let read = database.begin_read().map_err(store_error)?;
     let head = {
         let heads = read.open_table(WORLD_HEADS_TABLE).map_err(store_error)?;
@@ -143,7 +143,7 @@ pub(super) fn observe_live(
             .transpose()?
     };
     let consumed = read.open_table(CONSUMED_GRANTS_TABLE).map_err(store_error)?;
-    Ok(WorldPromotionLiveFacts {
+    Ok(RolloutLiveFacts {
         head,
         grant_nonce_consumed: consumed.get(nonce.as_str()).map_err(store_error)?.is_some(),
     })
@@ -189,14 +189,12 @@ pub(super) fn apply_operator_mutation(
 /// Records a grant nonce as consumed by `grant_bytes`; a nonce already consumed is denied.
 pub(super) fn consume_grant(
     write: &redb::WriteTransaction,
-    nonce: &WorldPromotionGrantNonce,
+    nonce: &RolloutPermitNonce,
     grant_bytes: &[u8],
 ) -> molten_node_host::error::Result<()> {
     let mut consumed = write.open_table(CONSUMED_GRANTS_TABLE).map_err(store_error)?;
     if consumed.get(nonce.as_str()).map_err(store_error)?.is_some() {
-        return Err(invalid(format!("world promotion authority denied: {:?}", [
-            WorldPromotionIssue::AuthorityNonceConsumed
-        ])));
+        return Err(invalid(format!("world promotion authority denied: {:?}", [RolloutIssue::AuthorityNonceConsumed])));
     }
     consumed.insert(nonce.as_str(), grant_bytes).map_err(store_error)?;
     Ok(())
@@ -207,7 +205,7 @@ pub(super) fn consume_grant(
 // r[impl molten.world_commit.promotion_atomic_dispatch_and_readback]
 fn write_reservation_transition(
     write: &redb::WriteTransaction,
-    reservation: &WorldReleaseReservation,
+    reservation: &RolloutReleaseReservation,
 ) -> molten_node_host::error::Result<()> {
     let mut table = write.open_table(RESERVATIONS_TABLE).map_err(store_error)?;
     let current = table
@@ -229,7 +227,10 @@ fn write_reservation_transition(
     Ok(())
 }
 
-fn write_attempt(write: &redb::WriteTransaction, attempt: &WorldAttemptRecord) -> molten_node_host::error::Result<()> {
+fn write_attempt(
+    write: &redb::WriteTransaction,
+    attempt: &RolloutAttemptRecord,
+) -> molten_node_host::error::Result<()> {
     let canonical = crate::canonical_attempt(attempt)?;
     let mut table = write.open_table(ATTEMPTS_TABLE).map_err(store_error)?;
     let existing = table.get(attempt.attempt_ref.as_str()).map_err(store_error)?.map(|guard| guard.value().to_vec());
@@ -249,7 +250,10 @@ fn write_attempt(write: &redb::WriteTransaction, attempt: &WorldAttemptRecord) -
 }
 
 /// True when two reservation records differ at most in their mutable state.
-pub(super) fn is_same_reservation_identity(left: &WorldReleaseReservation, right: &WorldReleaseReservation) -> bool {
+pub(super) fn is_same_reservation_identity(
+    left: &RolloutReleaseReservation,
+    right: &RolloutReleaseReservation,
+) -> bool {
     left.reservation_ref == right.reservation_ref
         && left.promotion_ref == right.promotion_ref
         && left.operation_ref == right.operation_ref
@@ -261,35 +265,35 @@ pub(super) fn is_same_reservation_identity(left: &WorldReleaseReservation, right
         && left.generation == right.generation
 }
 
-fn allowed_attempt_transition(before: WorldReleaseState, after: WorldReleaseState) -> bool {
+fn allowed_attempt_transition(before: RolloutReleaseState, after: RolloutReleaseState) -> bool {
     before == after
         || matches!(
             (before, after),
-            (WorldReleaseState::Attempting, WorldReleaseState::Observed)
-                | (WorldReleaseState::Attempting, WorldReleaseState::Uncertain)
-                | (WorldReleaseState::Attempting, WorldReleaseState::Conflict)
-                | (WorldReleaseState::Observed, WorldReleaseState::Acknowledged)
-                | (WorldReleaseState::Uncertain, WorldReleaseState::Reconciled)
-                | (WorldReleaseState::Uncertain, WorldReleaseState::Abandoned)
+            (RolloutReleaseState::Attempting, RolloutReleaseState::Observed)
+                | (RolloutReleaseState::Attempting, RolloutReleaseState::Uncertain)
+                | (RolloutReleaseState::Attempting, RolloutReleaseState::Conflict)
+                | (RolloutReleaseState::Observed, RolloutReleaseState::Acknowledged)
+                | (RolloutReleaseState::Uncertain, RolloutReleaseState::Reconciled)
+                | (RolloutReleaseState::Uncertain, RolloutReleaseState::Abandoned)
         )
 }
 
-fn allowed_transition(before: WorldReleaseState, after: WorldReleaseState) -> bool {
+fn allowed_transition(before: RolloutReleaseState, after: RolloutReleaseState) -> bool {
     before == after
         || matches!(
             (before, after),
-            (WorldReleaseState::Committed, WorldReleaseState::Claimed)
-                | (WorldReleaseState::Committed, WorldReleaseState::Blocked)
-                | (WorldReleaseState::Committed, WorldReleaseState::Denied)
-                | (WorldReleaseState::Claimed, WorldReleaseState::Attempting)
-                | (WorldReleaseState::Claimed, WorldReleaseState::Blocked)
-                | (WorldReleaseState::Attempting, WorldReleaseState::Observed)
-                | (WorldReleaseState::Attempting, WorldReleaseState::Uncertain)
-                | (WorldReleaseState::Attempting, WorldReleaseState::Conflict)
-                | (WorldReleaseState::Observed, WorldReleaseState::Acknowledged)
-                | (WorldReleaseState::Uncertain, WorldReleaseState::Reconciled)
-                | (WorldReleaseState::Uncertain, WorldReleaseState::Abandoned)
-                | (WorldReleaseState::Blocked, WorldReleaseState::Denied)
+            (RolloutReleaseState::Committed, RolloutReleaseState::Claimed)
+                | (RolloutReleaseState::Committed, RolloutReleaseState::Blocked)
+                | (RolloutReleaseState::Committed, RolloutReleaseState::Denied)
+                | (RolloutReleaseState::Claimed, RolloutReleaseState::Attempting)
+                | (RolloutReleaseState::Claimed, RolloutReleaseState::Blocked)
+                | (RolloutReleaseState::Attempting, RolloutReleaseState::Observed)
+                | (RolloutReleaseState::Attempting, RolloutReleaseState::Uncertain)
+                | (RolloutReleaseState::Attempting, RolloutReleaseState::Conflict)
+                | (RolloutReleaseState::Observed, RolloutReleaseState::Acknowledged)
+                | (RolloutReleaseState::Uncertain, RolloutReleaseState::Reconciled)
+                | (RolloutReleaseState::Uncertain, RolloutReleaseState::Abandoned)
+                | (RolloutReleaseState::Blocked, RolloutReleaseState::Denied)
         )
 }
 

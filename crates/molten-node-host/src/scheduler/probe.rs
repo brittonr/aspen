@@ -138,7 +138,7 @@ pub fn list_dir_names_with_prefix_sorted(path: &std::path::Path, prefix: &str, m
 
 /// Check whether `path` exists as a non-symlink device node (or regular file on non-Unix).
 #[must_use]
-pub fn is_device_node_present(path: &std::path::Path) -> bool {
+pub fn is_device_path_present(path: &std::path::Path) -> bool {
     let Ok(meta) = std::fs::symlink_metadata(path) else {
         return false;
     };

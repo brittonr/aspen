@@ -5,11 +5,11 @@ use super::support::*;
 
 // r[impl molten.world_replay.capsule]
 pub fn export_world_replay_capsule(
-    request: &WorldReplayPlanRequest,
+    request: &PlaybackBlueprintRequest,
     payloads: &[WorldReplayMemberPayload],
     exchange: &mut dyn WorldReplayExchangePort,
 ) -> molten_node_host::error::Result<super::model::WorldReplayExportOutcome> {
-    plan_world_replay(request).map_err(core_issues)?;
+    plan_playback(request).map_err(core_issues)?;
     let payloads = payload_map(payloads)?;
     if payloads.len() != request.capsule.members.len() {
         return Err(molten_node_host::error::Failure::invalid_harness(
@@ -39,11 +39,11 @@ pub fn export_world_replay_capsule(
 }
 
 pub fn fetch_world_replay_capsule(
-    request: &WorldReplayPlanRequest,
+    request: &PlaybackBlueprintRequest,
     locator_hints: &std::collections::BTreeMap<String, String>,
     exchange: &mut dyn WorldReplayExchangePort,
 ) -> molten_node_host::error::Result<Vec<WorldReplayMemberPayload>> {
-    plan_world_replay(request).map_err(core_issues)?;
+    plan_playback(request).map_err(core_issues)?;
     if locator_hints.len() != request.capsule.members.len() {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world replay locator set does not match the capsule member set",
@@ -74,7 +74,7 @@ pub fn fetch_world_replay_capsule(
 }
 
 fn validate_payload_shape(
-    member: &WorldReplayCapsuleMember,
+    member: &PlaybackPodMember,
     payload: &WorldReplayMemberPayload,
     operation: &str,
 ) -> molten_node_host::error::Result<()> {

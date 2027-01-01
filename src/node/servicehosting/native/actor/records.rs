@@ -12,7 +12,7 @@ where
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+    ) -> crate::failures::Result<crate::system_extension::GuestCallbackValue> {
         self.actor_materialize(Input::State(member), logical_tick)
     }
 
@@ -21,7 +21,7 @@ where
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+    ) -> crate::failures::Result<crate::system_extension::GuestCallbackValue> {
         self.actor_materialize(Input::CheckpointValue(member), logical_tick)
     }
 
@@ -57,7 +57,7 @@ where
         &self,
         member: &str,
         bridge: &crate::addressable_actor::delivery::Bridge<C>,
-        request: &molten_core::coordination_delivery::DeliveryRequest,
+        request: &molten_core::coordination_delivery::DispatchCall,
         commit: Option<&crate::addressable_actor::delivery::Commit>,
     ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         bridge.preview(self.runtime.service(member)?.host(), request, commit)
@@ -67,7 +67,7 @@ where
         &mut self,
         member: &str,
         bridge: &mut crate::addressable_actor::delivery::Bridge<C>,
-        request: &molten_core::coordination_delivery::DeliveryRequest,
+        request: &molten_core::coordination_delivery::DispatchCall,
     ) -> crate::failures::Result<crate::coordination_delivery::Outcome> {
         bridge.apply(&mut self.authority, self.runtime.service(member)?.host(), request)
     }
@@ -75,7 +75,7 @@ where
         &mut self,
         input: Input<'_>,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+    ) -> crate::failures::Result<crate::system_extension::GuestCallbackValue> {
         self.actor_admit(input, logical_tick)?;
         let (_, member) = input.parts();
         let current = self.actor_current(member, logical_tick)?;

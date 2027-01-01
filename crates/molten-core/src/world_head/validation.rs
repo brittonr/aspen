@@ -2,13 +2,13 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub fn plan_world_head_transition(request: &super::WorldHeadPlanRequest) -> super::WorldHeadDecision {
+pub fn plan_tip_transition(request: &super::TipPlanRequest) -> super::TipDecision {
     let mut issues = super::admission::validate_request(request);
-    let history = match super::choregraph::build_choregraph_history(
+    let history = match super::choregraph::build_history(
         &request.history,
         &request.policy.policy_ref,
         &request.bounds,
-        &super::adapter::ChoregraphHistoryAdapter,
+        &super::adapter::ChoregraphHistoryBridge,
     ) {
         Ok(history) => Some(history),
         Err(history_issues) => {
@@ -19,21 +19,21 @@ pub fn plan_world_head_transition(request: &super::WorldHeadPlanRequest) -> supe
     if !issues.is_empty() {
         issues.sort();
         issues.dedup();
-        return super::WorldHeadDecision::Denied(issues);
+        return super::TipDecision::Denied(issues);
     }
     let Some(history) = history else {
-        return super::WorldHeadDecision::Denied(vec![super::WorldHeadIssue::ChoregraphDenied]);
+        return super::TipDecision::Denied(vec![super::TipError::ChoregraphDenied]);
     };
     let Some(successor_event) = history.events.get(&request.claim.successor_head).copied() else {
-        return super::WorldHeadDecision::Denied(vec![super::WorldHeadIssue::SuccessorMissing]);
+        return super::TipDecision::Denied(vec![super::TipError::SuccessorMissing]);
     };
 
     let currentness = if request.currentness.independent_ref.is_some() {
-        super::WorldHeadCurrentnessClass::IndependentObservation
+        super::TipCurrentnessClass::IndependentObservation
     } else {
-        super::WorldHeadCurrentnessClass::RelativeToObservedStore
+        super::TipCurrentnessClass::RelativeToObservedStore
     };
-    let after = super::WorldHeadState {
+    let after = super::TipState {
         branch_id: request.claim.branch_id.clone(),
         branch_class: request.claim.branch_class,
         head: request.claim.successor_head.clone(),
@@ -41,8 +41,8 @@ pub fn plan_world_head_transition(request: &super::WorldHeadPlanRequest) -> supe
         policy_ref: request.claim.policy_ref.clone(),
     };
 
-    if request.claim.purpose == super::WorldHeadPurpose::Create {
-        return super::WorldHeadDecision::Admitted(super::WorldHeadTransitionPlan {
+    if request.claim.purpose == super::TipPurpose::Create {
+        return super::TipDecision::Admitted(super::TipTransitionPlan {
             claim_ref: request.claim_ref.clone(),
             before: None,
             after,
@@ -56,17 +56,17 @@ pub fn plan_world_head_transition(request: &super::WorldHeadPlanRequest) -> supe
 }
 
 fn plan_advance_transition(
-    request: &super::WorldHeadPlanRequest,
-    history: &super::choregraph::ChoregraphWorldHistory,
+    request: &super::TipPlanRequest,
+    history: &super::choregraph::HistoryTipHistory,
     successor_event: choregraph_history::identity::EventId,
-    after: super::WorldHeadState,
-    currentness: super::WorldHeadCurrentnessClass,
-) -> super::WorldHeadDecision {
+    after: super::TipState,
+    currentness: super::TipCurrentnessClass,
+) -> super::TipDecision {
     let Some(current) = request.current.as_ref() else {
-        return super::WorldHeadDecision::Denied(vec![super::WorldHeadIssue::CurrentHeadRequired]);
+        return super::TipDecision::Denied(vec![super::TipError::CurrentHeadRequired]);
     };
     let Some(current_event) = history.events.get(&current.head).copied() else {
-        return super::WorldHeadDecision::Denied(vec![super::WorldHeadIssue::ExpectedHistoryHeadMissing]);
+        return super::TipDecision::Denied(vec![super::TipError::ExpectedHistoryHeadMissing]);
     };
     let branch = choregraph_history::refs::BranchRef {
         name: current.branch_id.as_str().to_string(),
@@ -80,12 +80,12 @@ fn plan_advance_transition(
         current_event,
         successor_event,
     ) else {
-        return super::WorldHeadDecision::Denied(vec![super::WorldHeadIssue::ChoregraphDenied]);
+        return super::TipDecision::Denied(vec![super::TipError::ChoregraphDenied]);
     };
     if mutation.after.generation != request.claim.successor_generation {
-        return super::WorldHeadDecision::Denied(vec![super::WorldHeadIssue::SkippedGeneration]);
+        return super::TipDecision::Denied(vec![super::TipError::SkippedGeneration]);
     }
-    super::WorldHeadDecision::Admitted(super::WorldHeadTransitionPlan {
+    super::TipDecision::Admitted(super::TipTransitionPlan {
         claim_ref: request.claim_ref.clone(),
         before: Some(current.clone()),
         after,

@@ -8,7 +8,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeliveryItem {
+pub struct DispatchItem {
     pub item_ref: String,
     pub content_ref: String,
     pub metadata_ref: String,
@@ -19,8 +19,8 @@ pub struct DeliveryItem {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ReadyDelivery {
-    pub item: DeliveryItem,
+pub struct ReadyDispatch {
+    pub item: DispatchItem,
     pub eligible_at_tick: u64,
     pub cycle: u32,
     pub attempts_in_cycle: u64,
@@ -28,7 +28,7 @@ pub struct ReadyDelivery {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeliveryToken {
+pub struct DispatchToken {
     pub token_ref: String,
     pub delivery_id: String,
     pub queue_id: String,
@@ -46,14 +46,14 @@ pub struct DeliveryToken {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ActiveDelivery {
-    pub item: DeliveryItem,
-    pub token: DeliveryToken,
+pub struct ActiveDispatch {
+    pub item: DispatchItem,
+    pub token: DispatchToken,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeliveryAttempt {
+pub struct DispatchAttempt {
     pub delivery_id: String,
     pub item_ref: String,
     pub consumer_id: String,
@@ -66,8 +66,8 @@ pub struct DeliveryAttempt {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeadLetterDelivery {
-    pub item: DeliveryItem,
+pub struct DeadLetterDispatch {
+    pub item: DispatchItem,
     pub entered_at_tick: u64,
     pub cycle: u32,
     pub attempts_in_cycle: u64,
@@ -77,8 +77,8 @@ pub struct DeadLetterDelivery {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct CompletedDelivery {
-    pub item: DeliveryItem,
+pub struct CompletedDispatch {
+    pub item: DispatchItem,
     pub delivery_id: String,
     pub acknowledged_at_tick: u64,
     pub total_attempts: u64,
@@ -86,7 +86,7 @@ pub struct CompletedDelivery {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct AppliedDeliveryOperation {
+pub struct AppliedDispatchOperation {
     pub request_ref: String,
     pub operation_ref: String,
     pub operation_kind: String,
@@ -96,7 +96,7 @@ pub struct AppliedDeliveryOperation {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeliveryState {
+pub struct DispatchLedger {
     pub schema: String,
     pub queue_id: String,
     pub policy_ref: String,
@@ -105,15 +105,15 @@ pub struct DeliveryState {
     pub revision: u64,
     pub next_sequence: u64,
     pub next_fencing_token: u64,
-    pub ready: alloc::collections::BTreeMap<String, ReadyDelivery>,
-    pub in_flight: alloc::collections::BTreeMap<String, ActiveDelivery>,
-    pub dead_letter: alloc::collections::BTreeMap<String, DeadLetterDelivery>,
-    pub completed: alloc::collections::BTreeMap<String, CompletedDelivery>,
-    pub attempts: alloc::collections::BTreeMap<String, Vec<DeliveryAttempt>>,
-    pub operations: alloc::collections::BTreeMap<String, AppliedDeliveryOperation>,
+    pub ready: alloc::collections::BTreeMap<String, ReadyDispatch>,
+    pub in_flight: alloc::collections::BTreeMap<String, ActiveDispatch>,
+    pub dead_letter: alloc::collections::BTreeMap<String, DeadLetterDispatch>,
+    pub completed: alloc::collections::BTreeMap<String, CompletedDispatch>,
+    pub attempts: alloc::collections::BTreeMap<String, Vec<DispatchAttempt>>,
+    pub operations: alloc::collections::BTreeMap<String, AppliedDispatchOperation>,
 }
 
-impl DeliveryState {
+impl DispatchLedger {
     pub fn empty(
         queue_id: impl Into<String>,
         policy_ref: impl Into<String>,

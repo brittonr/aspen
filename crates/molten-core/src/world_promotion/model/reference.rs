@@ -6,7 +6,7 @@ const BLAKE3_PREFIX: &str = "blake3:";
 const BLAKE3_HEX_LENGTH: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum WorldPromotionReferenceError {
+pub enum RolloutPointerError {
     UnsupportedAlgorithm,
     WrongDigestLength,
     InvalidDigestSpelling,
@@ -18,9 +18,9 @@ macro_rules! promotion_reference {
         pub struct $name(String);
 
         impl $name {
-            pub fn new(value: impl Into<String>) -> Result<Self, WorldPromotionReferenceError> {
+            pub fn new(value: impl Into<String>) -> Result<Self, RolloutPointerError> {
                 let value = value.into();
-                validate_reference(&value)?;
+                validate_pointer(&value)?;
                 Ok(Self(value))
             }
 
@@ -49,15 +49,15 @@ promotion_reference!(WorldPromotionAuthorityRef);
 promotion_reference!(WorldPromotionHandlerRef);
 promotion_reference!(WorldPromotionAdapterRef);
 
-fn validate_reference(value: &str) -> Result<(), WorldPromotionReferenceError> {
+fn validate_pointer(value: &str) -> Result<(), RolloutPointerError> {
     let Some(hex) = value.strip_prefix(BLAKE3_PREFIX) else {
-        return Err(WorldPromotionReferenceError::UnsupportedAlgorithm);
+        return Err(RolloutPointerError::UnsupportedAlgorithm);
     };
     if hex.len() != BLAKE3_HEX_LENGTH {
-        return Err(WorldPromotionReferenceError::WrongDigestLength);
+        return Err(RolloutPointerError::WrongDigestLength);
     }
     if !hex.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)) {
-        return Err(WorldPromotionReferenceError::InvalidDigestSpelling);
+        return Err(RolloutPointerError::InvalidDigestSpelling);
     }
     Ok(())
 }

@@ -4,7 +4,7 @@
 fn builders_write_the_canonical_packed_bytes() {
     // `<a #t 255 "x" []>`: record, symbol label, boolean, integer, string, empty sequence.
     let value = super::record("a", alloc::vec![
-        super::bool_value(true),
+        super::true_value(),
         super::u64_value(255),
         super::string("x"),
         super::sequence(alloc::vec::Vec::new()),

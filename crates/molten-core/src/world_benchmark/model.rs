@@ -34,6 +34,6 @@ pub const WORLD_BENCHMARK_NON_CLAIMS: &[&str] = &[
     "benchmark receipts do not grant activation, dependency, extraction, or release authority",
 ];
 
-pub fn world_benchmark_non_claims() -> Vec<String> {
+pub fn perf_non_claims() -> Vec<String> {
     WORLD_BENCHMARK_NON_CLAIMS.iter().map(ToString::to_string).collect()
 }

@@ -18,7 +18,7 @@ pub use self::checksum::DigestPrefixPolicy;
 pub use self::checksum::constant_time_eq;
 pub use self::checksum::domain_blake3_bytes;
 pub use self::checksum::domain_blake3_hex;
-pub use self::checksum::domain_preserves_digest;
+pub use self::checksum::domain_value_digest;
 pub use self::checksum::keyed_domain_mac;
 pub use self::checksum::validate_blake3_hex_with_policy;
 pub use self::wire::KAMACITE_PRESERVES_FORMAT_V2;

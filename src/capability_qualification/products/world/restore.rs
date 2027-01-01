@@ -10,7 +10,7 @@ struct Prepared {
     world: super::runtime::CommittedState,
     image: crate::world_snapshot::LogicalRuntimeImage,
     commit_ref: molten_core::world_commit::WorldCommitRef,
-    descriptor: molten_core::world_snapshot::SnapshotDescriptor,
+    descriptor: molten_core::world_snapshot::CheckpointDescriptor,
     descriptor_ref: String,
 }
 
@@ -87,8 +87,8 @@ fn continuation() -> [crate::engine::RuntimeStep; 2] {
 }
 
 fn step_position(
-    steps: &[molten_core::world_snapshot::SnapshotRestoreStep],
-    step: molten_core::world_snapshot::SnapshotRestoreStep,
+    steps: &[molten_core::world_snapshot::CheckpointRestoreStep],
+    step: molten_core::world_snapshot::CheckpointRestoreStep,
 ) -> Option<usize> {
     steps.iter().position(|observed| *observed == step)
 }
@@ -103,9 +103,9 @@ pub(super) fn current_admission() -> crate::failures::Result<super::super::Evide
 
     let restored = prepared.restore()?;
     let steps = restored.restore.observations.iter().map(|observation| observation.step).collect::<Vec<_>>();
-    let activation = step_position(&steps, molten_core::world_snapshot::SnapshotRestoreStep::ActivateRuntime);
-    let handles = step_position(&steps, molten_core::world_snapshot::SnapshotRestoreStep::RecreateHostHandles);
-    let recheck = step_position(&steps, molten_core::world_snapshot::SnapshotRestoreStep::RecheckCurrentAdmission);
+    let activation = step_position(&steps, molten_core::world_snapshot::CheckpointRestoreStep::ActivateRuntime);
+    let handles = step_position(&steps, molten_core::world_snapshot::CheckpointRestoreStep::RecreateHostHandles);
+    let recheck = step_position(&steps, molten_core::world_snapshot::CheckpointRestoreStep::RecheckCurrentAdmission);
     evidence.check("runtime-activated", activation.is_some());
     evidence.check("new-host-handles-before-activation", handles.zip(activation).is_some_and(|(h, a)| h < a));
     evidence

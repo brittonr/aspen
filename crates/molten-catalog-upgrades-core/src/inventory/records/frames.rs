@@ -59,12 +59,15 @@ pub fn query_value(input: &QueryValueInput<'_>) -> Result<PackedValue> {
         record("operation", vec![string(input.operation)]),
         record("scope", vec![
             refs_sequence(input.root_refs),
-            bool_value(input.include_dependencies),
-            bool_value(input.include_dependents),
+            bool_value(BooleanAtom::from(input.include_dependencies)),
+            bool_value(BooleanAtom::from(input.include_dependents)),
         ]),
         record("filters", vec![sequence(input.filters.iter().map(Filter::value).collect())]),
         visibility_value(input.visibility),
-        record("render", vec![string(input.render_mode), bool_value(input.include_payload)]),
+        record("render", vec![
+            string(input.render_mode),
+            bool_value(BooleanAtom::from(input.include_payload)),
+        ]),
         checks_value(&passing(&[
             "no-name-identity",
             "visibility-filtered",

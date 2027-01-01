@@ -18,7 +18,7 @@ pub const NATIVE_FRAMING: &str = "preserves-packed-materialized-values-v2";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum NativeHostNonClaim {
+pub enum GuestDaemonNonClaim {
     Sandboxing,
     Hermeticity,
     ExecutableTrust,
@@ -31,7 +31,7 @@ pub enum NativeHostNonClaim {
     ProductionReadiness,
 }
 
-impl NativeHostNonClaim {
+impl GuestDaemonNonClaim {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Sandboxing => "does-not-prove-sandboxing",
@@ -50,21 +50,21 @@ impl NativeHostNonClaim {
 
 const REQUIRED_NATIVE_HOST_NON_CLAIM_COUNT: usize = 10;
 
-pub const REQUIRED_NATIVE_HOST_NON_CLAIMS: [NativeHostNonClaim; REQUIRED_NATIVE_HOST_NON_CLAIM_COUNT] = [
-    NativeHostNonClaim::Sandboxing,
-    NativeHostNonClaim::Hermeticity,
-    NativeHostNonClaim::ExecutableTrust,
-    NativeHostNonClaim::CallbackCorrectness,
-    NativeHostNonClaim::EffectSuccess,
-    NativeHostNonClaim::ValueMeaning,
-    NativeHostNonClaim::ValueDurability,
-    NativeHostNonClaim::TransportDelivery,
-    NativeHostNonClaim::DistributedAvailability,
-    NativeHostNonClaim::ProductionReadiness,
+pub const REQUIRED_NATIVE_HOST_NON_CLAIMS: [GuestDaemonNonClaim; REQUIRED_NATIVE_HOST_NON_CLAIM_COUNT] = [
+    GuestDaemonNonClaim::Sandboxing,
+    GuestDaemonNonClaim::Hermeticity,
+    GuestDaemonNonClaim::ExecutableTrust,
+    GuestDaemonNonClaim::CallbackCorrectness,
+    GuestDaemonNonClaim::EffectSuccess,
+    GuestDaemonNonClaim::ValueMeaning,
+    GuestDaemonNonClaim::ValueDurability,
+    GuestDaemonNonClaim::TransportDelivery,
+    GuestDaemonNonClaim::DistributedAvailability,
+    GuestDaemonNonClaim::ProductionReadiness,
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NativeHostProfile {
+pub struct GuestDaemonProfile {
     pub schema: String,
     pub profile_id: String,
     pub profile_ref: String,
@@ -83,16 +83,16 @@ pub struct NativeHostProfile {
     pub max_materialized_values: usize,
     pub is_local_live_pilot: bool,
     pub requires_materialized_values: bool,
-    pub non_claims: Vec<NativeHostNonClaim>,
+    pub non_claims: Vec<GuestDaemonNonClaim>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AdmittedNativeHostProfile {
-    pub profile: NativeHostProfile,
+pub struct AdmittedGuestDaemonProfile {
+    pub profile: GuestDaemonProfile,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NativeExecutableEvidence {
+pub struct GuestExecutableEvidence {
     pub schema: String,
     pub executable_ref: String,
     pub executable_bytes_ref: String,
@@ -112,21 +112,21 @@ pub struct NativeExecutableEvidence {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AdmittedNativeExecutable {
-    pub executable: NativeExecutableEvidence,
+pub struct AdmittedGuestExecutable {
+    pub executable: GuestExecutableEvidence,
     pub profile_ref: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum NativeOperationKind {
+pub enum GuestOperationKind {
     Callback,
     Effect,
     Ingress,
     ValuePublication,
 }
 
-impl NativeOperationKind {
+impl GuestOperationKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Callback => "callback",
@@ -139,7 +139,7 @@ impl NativeOperationKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum NativeOperationState {
+pub enum GuestOperationState {
     IntentCommitted,
     Started,
     Terminal,
@@ -147,7 +147,7 @@ pub enum NativeOperationState {
     Stale,
 }
 
-impl NativeOperationState {
+impl GuestOperationState {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::IntentCommitted => "intent-committed",
@@ -160,13 +160,13 @@ impl NativeOperationState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NativeOperationRecord {
+pub struct GuestOperationRecord {
     pub schema: String,
     pub operation_ref: String,
     pub parent_ref: String,
-    pub kind: NativeOperationKind,
+    pub kind: GuestOperationKind,
     pub generation: super::super::Generation,
-    pub state: NativeOperationState,
+    pub state: GuestOperationState,
     pub terminal_ref: Option<String>,
     pub is_retry_permitted: bool,
 }
@@ -174,7 +174,7 @@ pub struct NativeOperationRecord {
 // r[impl molten.system_extension.native_host.durability]
 // r[impl molten.system_extension.native_host.semantic_state]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NativeInstanceRecord {
+pub struct GuestInstanceRecord {
     pub schema: String,
     pub instance_id: String,
     pub extension_id: String,
@@ -189,8 +189,8 @@ pub struct NativeInstanceRecord {
     pub event_sequence: u64,
     pub state_ref: Option<String>,
     pub checkpoint_ref: Option<String>,
-    pub unresolved: Vec<NativeOperationRecord>,
-    pub completed_operations: Vec<NativeOperationRecord>,
+    pub unresolved: Vec<GuestOperationRecord>,
+    pub completed_operations: Vec<GuestOperationRecord>,
     pub completed_operation_refs: Vec<String>,
     pub evidence_refs: Vec<String>,
     pub is_accepting_ingress: bool,
@@ -199,13 +199,13 @@ pub struct NativeInstanceRecord {
 // r[impl molten.system_extension.native_host.value_materialization]
 // r[impl molten.system_extension.native_host.value_publication]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NativeCallbackValue {
+pub struct GuestCallbackValue {
     pub value_ref: String,
     pub bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NativeIngressEnvelope {
+pub struct GuestIngressEnvelope {
     pub schema: String,
     pub request_ref: String,
     pub endpoint_ref: String,
@@ -219,12 +219,12 @@ pub struct NativeIngressEnvelope {
     pub transport_profile_ref: String,
     pub alpn: String,
     pub framing: String,
-    pub payload: NativeCallbackValue,
+    pub payload: GuestCallbackValue,
     pub accounted_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NativeIngressAdmission {
+pub struct GuestIngressAdmission {
     pub request_ref: String,
     pub generation: super::super::Generation,
     pub acknowledgement_ref: String,
@@ -232,7 +232,7 @@ pub struct NativeIngressAdmission {
 
 // r[impl molten.system_extension.native_host.effects]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NativeEffectCompletionInput {
+pub struct GuestEffectCompletionInput {
     pub completion_ref: String,
     pub effect_ref: String,
     pub operation_ref: String,
@@ -241,7 +241,7 @@ pub struct NativeEffectCompletionInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NativeCompletionCallbackPlan {
+pub struct GuestCompletionCallbackPlan {
     pub completion_ref: String,
     pub payload_ref: String,
     pub generation: super::super::Generation,

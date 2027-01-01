@@ -128,8 +128,13 @@ impl HybridPqSessionNegotiator {
                 },
             )?,
         );
+        let role = if input.is_initiator {
+            molten_core::fabric_transport::HandshakeRole::Initiator
+        } else {
+            molten_core::fabric_transport::HandshakeRole::Responder
+        };
         let (tx_bytes, rx_bytes) =
-            molten_core::fabric_transport::derive_directional_hybrid_pq_keys(master.as_bytes(), input.is_initiator);
+            molten_core::fabric_transport::derive_directional_hybrid_pq_keys(master.as_bytes(), role);
         Ok((
             super::intake::RedactedSessionKey32::from_bytes(tx_bytes),
             super::intake::RedactedSessionKey32::from_bytes(rx_bytes),

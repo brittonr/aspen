@@ -4,10 +4,10 @@ const WORLD_BENCHMARK_RECORD_CONTEXT: &str = "onixresearch.molten.world-benchmar
 const PLAN_RECORD: &str = "molten-world-benchmark-plan-v1";
 const RECEIPT_RECORD: &str = "molten-world-benchmark-receipt-v1";
 
-pub type CanonicalWorldBenchmarkRecord = molten_preserves_shell::CanonicalPreservesRecord;
+pub type CanonicalWorldBenchmarkRecord = molten_preserves_shell::CanonicalRecord;
 
 pub fn canonical_world_benchmark_plan(
-    plan: &WorldBenchmarkPlan,
+    plan: &PerfPlan,
 ) -> molten_node_host::error::Result<CanonicalWorldBenchmarkRecord> {
     require_non_claims(&plan.non_claims)?;
     canonical(
@@ -31,10 +31,10 @@ pub fn canonical_world_benchmark_plan(
 }
 
 pub fn canonical_world_benchmark_receipt(
-    receipt: &WorldBenchmarkReceipt,
+    receipt: &PerfReceipt,
 ) -> molten_node_host::error::Result<CanonicalWorldBenchmarkRecord> {
     require_non_claims(&receipt.non_claims)?;
-    if !validate_world_benchmark_receipt(receipt, &receipt.source_revision).is_empty() {
+    if !validate_perf_voucher(receipt, &receipt.source_revision).is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness("world benchmark receipt is invalid"));
     }
     canonical(
@@ -65,7 +65,7 @@ pub fn canonical_world_benchmark_receipt(
     )
 }
 
-fn result_value(result: &WorldBenchmarkResult) -> preserves::IOValue {
+fn result_value(result: &PerfOutcome) -> preserves::IOValue {
     record("result", vec![
         field("operation", string(result.operation.as_str())),
         field("repetition", number(u64::from(result.repetition))),
@@ -87,7 +87,7 @@ fn result_value(result: &WorldBenchmarkResult) -> preserves::IOValue {
     ])
 }
 
-fn snapshot_value(snapshot: Option<&WorldBenchmarkSnapshotBinding>) -> preserves::IOValue {
+fn snapshot_value(snapshot: Option<&PerfSnapshotBinding>) -> preserves::IOValue {
     snapshot.map_or_else(
         || record("none", Vec::new()),
         |snapshot| {
@@ -103,7 +103,7 @@ fn snapshot_value(snapshot: Option<&WorldBenchmarkSnapshotBinding>) -> preserves
     )
 }
 
-fn threshold_value(threshold: &WorldBenchmarkThreshold) -> preserves::IOValue {
+fn threshold_value(threshold: &PerfThreshold) -> preserves::IOValue {
     record("threshold", vec![
         field("name", string(&threshold.name)),
         field("metric", string(threshold.metric.as_str())),
@@ -117,7 +117,7 @@ fn threshold_value(threshold: &WorldBenchmarkThreshold) -> preserves::IOValue {
     ])
 }
 
-fn threshold_result_value(threshold: &WorldBenchmarkThresholdResult) -> preserves::IOValue {
+fn threshold_result_value(threshold: &PerfThresholdOutcome) -> preserves::IOValue {
     record("threshold-result", vec![
         field("name", string(&threshold.name)),
         field("metric", string(threshold.metric.as_str())),
@@ -127,14 +127,14 @@ fn threshold_result_value(threshold: &WorldBenchmarkThresholdResult) -> preserve
     ])
 }
 
-fn unsupported_value(row: &WorldBenchmarkUnsupportedRow) -> preserves::IOValue {
+fn unsupported_value(row: &PerfUnsupportedRow) -> preserves::IOValue {
     record("unsupported", vec![
         field("operation", string(row.operation.as_str())),
         field("reason", string(&row.reason)),
     ])
 }
 
-fn bounds_value(bounds: &WorldBenchmarkBounds) -> preserves::IOValue {
+fn bounds_value(bounds: &PerfBounds) -> preserves::IOValue {
     record("bounds", vec![
         field("max-operations", number(u64::from(bounds.max_operations))),
         field("max-repetitions", number(u64::from(bounds.max_repetitions))),
@@ -151,11 +151,11 @@ fn bounds_value(bounds: &WorldBenchmarkBounds) -> preserves::IOValue {
 }
 
 fn canonical(kind: &str, value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalWorldBenchmarkRecord> {
-    molten_preserves_shell::keyed_canonical_preserves_record(WORLD_BENCHMARK_RECORD_CONTEXT, kind, value)
+    molten_preserves_shell::keyed_canonical_record(WORLD_BENCHMARK_RECORD_CONTEXT, kind, value)
 }
 
 fn require_non_claims(non_claims: &[String]) -> molten_node_host::error::Result<()> {
-    if non_claims != world_benchmark_non_claims() {
+    if non_claims != perf_non_claims() {
         return Err(molten_node_host::error::Failure::invalid_harness("world benchmark non-claims are incomplete"));
     }
     Ok(())

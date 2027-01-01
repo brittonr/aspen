@@ -5,14 +5,6 @@
 //! filesystem, process, network, clock, credential, storage, or component
 //! operation.
 
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "world operator protocol names remain explicit at the product boundary"
-    )
-)]
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;

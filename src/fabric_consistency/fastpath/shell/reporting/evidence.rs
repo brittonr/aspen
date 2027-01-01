@@ -23,7 +23,7 @@ pub fn material_value(material: &Material) -> preserves::IOValue {
         Material::Symbol(symbol) => crate::codec::symbol(symbol),
         Material::Text(text) => crate::codec::string(text),
         Material::Count(count) => crate::codec::u64_value(*count),
-        Material::Flag(flag) => crate::codec::bool_value(*flag),
+        Material::Flag(flag) => crate::codec::bool_value(crate::codec::BooleanAtom::from(*flag)),
         Material::Sequence(items) => crate::codec::sequence(items.iter().map(material_value).collect()),
     }
 }

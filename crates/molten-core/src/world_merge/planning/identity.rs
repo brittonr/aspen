@@ -6,17 +6,17 @@ use crate::no_std_prelude::*;
 
 #[derive(Serialize)]
 #[serde(rename = "world-merge-plan-identity-v3")]
-struct PlanIdentity<'a> {
+struct PlanDigest<'a> {
     original_request: &'a str,
     base_head: &'a str,
     source_heads: Vec<&'a str>,
-    outputs: Vec<OutputIdentity<'a>>,
+    outputs: Vec<OutputDigest<'a>>,
     conflicts: Vec<(&'a str, Option<&'a str>, &'a str)>,
     migrations: Vec<(&'a str, &'a str)>,
 }
 
 #[derive(Serialize)]
-struct OutputIdentity<'a> {
+struct OutputDigest<'a> {
     kind: &'a str,
     case: OutputCase<'a>,
 }
@@ -35,26 +35,26 @@ enum OutputCase<'a> {
     },
 }
 
-pub(in crate::world_merge) struct PlanIdentityInput<'a> {
+pub(in crate::world_merge) struct PlanDigestInput<'a> {
     pub original_request: &'a str,
     pub base_head: &'a crate::world_commit::WorldCommitRef,
     pub source_heads: &'a [crate::world_commit::WorldCommitRef],
-    pub outputs: &'a [super::super::WorldMergedRoot],
-    pub conflicts: &'a [super::super::WorldMergeConflict],
-    pub migrations: &'a [super::super::WorldMigrationEvidence],
+    pub outputs: &'a [super::super::JoinMergedRoot],
+    pub conflicts: &'a [super::super::JoinConflict],
+    pub migrations: &'a [super::super::JoinEvolutionEvidence],
 }
 
 pub(in crate::world_merge) fn identify_plan(
-    input: PlanIdentityInput<'_>,
-) -> Result<super::super::WorldMergePlanRef, super::super::WorldMergeIssue> {
+    input: PlanDigestInput<'_>,
+) -> Result<super::super::WorldMergePlanRef, super::super::JoinIssue> {
     let outputs = input
         .outputs
         .iter()
         .map(|output| {
             let case = match &output.output {
-                super::super::WorldMergeOutput::Absent => OutputCase::Absent,
-                super::super::WorldMergeOutput::Selected(root) => OutputCase::Selected { root: root.as_str() },
-                super::super::WorldMergeOutput::Generated(generated) => OutputCase::Generated {
+                super::super::JoinOutput::Absent => OutputCase::Absent,
+                super::super::JoinOutput::Selected(root) => OutputCase::Selected { root: root.as_str() },
+                super::super::JoinOutput::Generated(generated) => OutputCase::Generated {
                     schema: generated.schema.as_str(),
                     bytes_present: generated.bytes.is_some(),
                     payload: super::super::migration::identity::payload_ref(
@@ -63,13 +63,13 @@ pub(in crate::world_merge) fn identify_plan(
                     )?,
                 },
             };
-            Ok(OutputIdentity {
+            Ok(OutputDigest {
                 kind: output.kind.as_str(),
                 case,
             })
         })
-        .collect::<Result<Vec<_>, super::super::WorldMergeIssue>>()?;
-    let value = PlanIdentity {
+        .collect::<Result<Vec<_>, super::super::JoinIssue>>()?;
+    let value = PlanDigest {
         original_request: input.original_request,
         base_head: input.base_head.as_str(),
         source_heads: input.source_heads.iter().map(crate::world_commit::WorldCommitRef::as_str).collect(),
@@ -89,13 +89,13 @@ pub(in crate::world_merge) fn identify_plan(
         &value,
         "world-merge-plan-identity-v3",
     )?)
-    .map_err(|_| super::super::WorldMergeIssue::InvalidBounds("plan_identity"))
+    .map_err(|_| super::super::JoinIssue::InvalidBounds("plan_identity"))
 }
 
 // r[impl molten.audit_f06.publication]
 // r[impl molten.audit_f13.compatibility]
-pub fn validate_world_merge_plan(plan: &super::super::WorldMergePlan) -> Result<(), super::super::WorldMergeIssue> {
-    let expected = identify_plan(PlanIdentityInput {
+pub fn validate_world_merge_plan(plan: &super::super::JoinPlan) -> Result<(), super::super::JoinIssue> {
+    let expected = identify_plan(PlanDigestInput {
         original_request: &plan.original_request_ref,
         base_head: &plan.base_head,
         source_heads: &plan.source_heads,
@@ -104,7 +104,7 @@ pub fn validate_world_merge_plan(plan: &super::super::WorldMergePlan) -> Result<
         migrations: &plan.migrations,
     })?;
     if expected != plan.plan_ref {
-        return Err(super::super::WorldMergeIssue::PlanIdentityMismatch);
+        return Err(super::super::JoinIssue::PlanIdentityMismatch);
     }
     Ok(())
 }

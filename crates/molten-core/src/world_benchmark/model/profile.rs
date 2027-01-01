@@ -4,12 +4,12 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldBenchmarkClass {
+pub enum PerfClass {
     Logical,
     OpaqueExactSnapshot,
 }
 
-impl WorldBenchmarkClass {
+impl PerfClass {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Logical => "logical",
@@ -20,13 +20,13 @@ impl WorldBenchmarkClass {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldBenchmarkPreparation {
+pub enum PerfPreparation {
     Unknown,
     Cold,
     DeclaredWarm,
 }
 
-impl WorldBenchmarkPreparation {
+impl PerfPreparation {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -38,12 +38,12 @@ impl WorldBenchmarkPreparation {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldBenchmarkDatasetShape {
+pub enum PerfDatasetShape {
     Synthetic,
     DownstreamShaped,
 }
 
-impl WorldBenchmarkDatasetShape {
+impl PerfDatasetShape {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Synthetic => "synthetic",
@@ -54,7 +54,7 @@ impl WorldBenchmarkDatasetShape {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldBenchmarkOperation {
+pub enum PerfOperation {
     RootBranch,
     FirstMutation,
     RepeatedMutation,
@@ -66,7 +66,7 @@ pub enum WorldBenchmarkOperation {
     SnapshotShare,
 }
 
-impl WorldBenchmarkOperation {
+impl PerfOperation {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::RootBranch => "root-branch",
@@ -83,7 +83,7 @@ impl WorldBenchmarkOperation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkBounds {
+pub struct PerfBounds {
     pub max_operations: u32,
     pub max_repetitions: u32,
     pub max_logical_bytes: u64,
@@ -98,11 +98,11 @@ pub struct WorldBenchmarkBounds {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkDataset {
+pub struct PerfDataset {
     pub dataset_ref: String,
     pub source_revision: String,
-    pub shape: WorldBenchmarkDatasetShape,
-    pub preparation: WorldBenchmarkPreparation,
+    pub shape: PerfDatasetShape,
+    pub preparation: PerfPreparation,
     pub logical_bytes: u64,
     pub object_count: u64,
     pub preexisting_objects: u64,
@@ -114,41 +114,41 @@ pub struct WorldBenchmarkDataset {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkThreshold {
+pub struct PerfThreshold {
     pub name: String,
-    pub metric: super::WorldBenchmarkMetricKind,
+    pub metric: super::PerfMetricKind,
     pub maximum: u64,
-    pub operation: Option<WorldBenchmarkOperation>,
+    pub operation: Option<PerfOperation>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkProfile {
+pub struct PerfSpec {
     pub schema: String,
     pub profile_ref: String,
     pub source_revision: String,
     pub dataset_ref: String,
-    pub preparation: WorldBenchmarkPreparation,
-    pub class: WorldBenchmarkClass,
+    pub preparation: PerfPreparation,
+    pub class: PerfClass,
     pub adapters: Vec<String>,
-    pub operations: Vec<WorldBenchmarkOperation>,
-    pub bounds: WorldBenchmarkBounds,
+    pub operations: Vec<PerfOperation>,
+    pub bounds: PerfBounds,
     pub repetitions: u32,
     pub hardware_cohort: String,
-    pub thresholds: Vec<WorldBenchmarkThreshold>,
+    pub thresholds: Vec<PerfThreshold>,
 }
 
-impl WorldBenchmarkProfile {
+impl PerfSpec {
     pub fn new(profile_ref: String) -> Self {
         Self {
             schema: super::WORLD_BENCHMARK_PROFILE_SCHEMA.to_string(),
             profile_ref,
             source_revision: String::new(),
             dataset_ref: String::new(),
-            preparation: WorldBenchmarkPreparation::Unknown,
-            class: WorldBenchmarkClass::Logical,
+            preparation: PerfPreparation::Unknown,
+            class: PerfClass::Logical,
             adapters: Vec::new(),
             operations: Vec::new(),
-            bounds: WorldBenchmarkBounds {
+            bounds: PerfBounds {
                 max_operations: 0,
                 max_repetitions: 0,
                 max_logical_bytes: 0,

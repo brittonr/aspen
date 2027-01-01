@@ -286,7 +286,9 @@ fn slicing_value(slicing: Option<super::model::SlicingProfile>) -> molten_preser
 }
 
 fn bool_field(label: &str, value: bool) -> molten_preserves_core::model::PackedValue {
-    molten_preserves_core::build::record(label, alloc::vec![molten_preserves_core::build::bool_value(value)])
+    molten_preserves_core::build::record(label, alloc::vec![molten_preserves_core::build::bool_value(
+        molten_preserves_core::build::BooleanAtom::from(value)
+    )])
 }
 
 fn u64_field(label: &str, value: u64) -> molten_preserves_core::model::PackedValue {

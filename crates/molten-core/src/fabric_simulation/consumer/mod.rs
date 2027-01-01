@@ -20,7 +20,7 @@ pub struct InstalledExtensionProfile {
     pub profile_ref: crate::nominal::ArtifactRef,
     pub extension_id: crate::nominal::ServiceRef,
     pub service_generation: u64,
-    pub core: ExtensionCoreIdentity,
+    pub core: ExtensionEngineIdentity,
     pub required_invariants: Vec<InstalledInvariant>,
     pub max_nodes: u64,
     pub max_steps: u64,

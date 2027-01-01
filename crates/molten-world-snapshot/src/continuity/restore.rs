@@ -49,7 +49,7 @@ pub fn plan_continuity_snapshot_restore(
 
     let closure = molten_core::world_commit::validate_closure(request.closure_request);
     let world_commit_plan =
-        molten_core::world_commit::plan_restore(&request.commit.commit_ref, &request.commit.core, &closure).map_err(
+        molten_core::world_commit::plan_recover(&request.commit.commit_ref, &request.commit.core, &closure).map_err(
             |issue| {
                 Box::new(build_snapshot_denial(
                     ContinuitySnapshotDenialKind::IncompleteRestoreClosure,
@@ -70,7 +70,9 @@ pub fn plan_continuity_snapshot_restore(
         field("schema-witness-ref", molten_preserves_shell::string(schema_witness.witness_ref())),
         field(
             "current-admission-required",
-            molten_preserves_shell::bool_value(world_commit_plan.current_admission_required),
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
+                world_commit_plan.current_admission_required,
+            )),
         ),
     ]);
     let plan_ref = molten_preserves_shell::canonical_hash(&plan_value).map_err(|err| {

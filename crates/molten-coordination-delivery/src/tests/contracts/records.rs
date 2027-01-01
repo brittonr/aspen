@@ -12,7 +12,7 @@ fn receipt() -> CommitReceipt {
         after_state_ref: reference('4'),
         revision: 1,
         status: ServiceStatus::Applied,
-        currentness: DeliveryCurrentness::Linearizable,
+        currentness: DispatchCurrentness::Linearizable,
         durability: DurabilityOutcome::Durable,
         engine_epoch: ENGINE_EPOCH,
         timer_refs: vec![reference('5')],
@@ -22,7 +22,7 @@ fn receipt() -> CommitReceipt {
         authorizes_future_mutation: false,
         authorizes_worker_effects: false,
         claims_exactly_once: false,
-        non_claims: required_delivery_non_claims(),
+        non_claims: required_dispatch_non_claims(),
     }
 }
 
@@ -47,7 +47,7 @@ fn canonical_receipt_is_stable_and_rejects_authority_overclaims() {
 // r[verify molten.coordination_delivery.retry_dlq_policy]
 #[test]
 fn status_identity_is_ordered_bounded_and_payload_free() {
-    let status = DeliveryStatus {
+    let status = DispatchStatus {
         schema: DELIVERY_STATUS_SCHEMA.to_string(),
         queue_id: QUEUE_ID.to_string(),
         state_ref: reference('1'),
@@ -60,7 +60,7 @@ fn status_identity_is_ordered_bounded_and_payload_free() {
         dead_letter_count: 0,
         completed_count: 0,
         failed_attempt_count: 0,
-        active_claims: vec![ActiveDeliveryStatus {
+        active_claims: vec![ActiveDispatchStatus {
             item_ref: reference('2'),
             delivery_id: reference('3'),
             consumer_id: ACTOR_ID.to_string(),
@@ -93,21 +93,21 @@ fn unavailable_duplicate_round_trips_without_rewriting_original() {
     let mut statuses = MemoryStatusPort::default();
     let enqueue = enqueue_request(&manifest, '1');
     apply_current_request(&mut commit, &mut timers, &mut statuses, &manifest, &policy, &enqueue);
-    let claim = request(&manifest, '2', INITIAL_TICK, DeliveryOperation::Claim);
+    let claim = request(&manifest, '2', INITIAL_TICK, DispatchOperation::Claim);
     let claimed = apply_current_request(&mut commit, &mut timers, &mut statuses, &manifest, &policy, &claim);
     let original_receipt_bytes = claimed.receipt.bytes.clone();
     let original_transition_bytes = serde_json::to_vec(&claimed.transition).expect("serialize historical claim");
     let token = claimed.transition.token.clone().expect("original claim token");
-    let extension = request(&manifest, '3', INITIAL_TICK + 1, DeliveryOperation::ExtendLease { token });
+    let extension = request(&manifest, '3', INITIAL_TICK + 1, DispatchOperation::ExtendLease { token });
     let extended = apply_current_request(&mut commit, &mut timers, &mut statuses, &manifest, &policy, &extension);
     let duplicate = apply_current_request(&mut commit, &mut timers, &mut statuses, &manifest, &policy, &claim);
     assert_eq!(duplicate.transition.token, None);
     let encoded = serde_json::to_vec(&duplicate.transition).expect("serialize unavailable replay");
-    let decoded: DeliveryTransition = serde_json::from_slice(&encoded).expect("decode unavailable replay");
+    let decoded: DispatchTransition = serde_json::from_slice(&encoded).expect("decode unavailable replay");
     assert_eq!(decoded, duplicate.transition);
     assert_eq!(decoded.operation_ref, claimed.transition.operation_ref);
     assert_eq!(decoded.prior_operation_ref, Some(claimed.transition.operation_ref.clone()));
-    let historical: DeliveryTransition = serde_json::from_slice(&original_transition_bytes).expect("old claim");
+    let historical: DispatchTransition = serde_json::from_slice(&original_transition_bytes).expect("old claim");
     assert_eq!(historical, claimed.transition);
     assert_ne!(historical.token, extended.transition.token);
 
@@ -130,7 +130,7 @@ fn unavailable_duplicate_round_trips_without_rewriting_original() {
 
     let mut malformed = serde_json::to_value(&decoded).expect("replay JSON");
     malformed["token"] = serde_json::json!({ "token_ref": reference('f') });
-    assert!(serde_json::from_value::<DeliveryTransition>(malformed).is_err());
+    assert!(serde_json::from_value::<DispatchTransition>(malformed).is_err());
     let truncated = &duplicate.receipt.bytes[..duplicate.receipt.bytes.len() - 1];
     assert!(molten_preserves_shell::parse_canonical_bytes(truncated).is_err());
 }

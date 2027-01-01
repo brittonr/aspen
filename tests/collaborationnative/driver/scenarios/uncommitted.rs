@@ -50,15 +50,15 @@ pub(super) fn queued(cohort: &crate::producer::Cohort) -> crate::producer::Resul
 }
 
 fn require_unknown(
-    native: &molten::system_extension::NativeInstanceRecord,
+    native: &molten::system_extension::GuestInstanceRecord,
     effect: &str,
 ) -> crate::producer::Result<()> {
     if native.completed_operations.iter().any(|operation| {
-        operation.kind == molten::system_extension::NativeOperationKind::Effect && operation.parent_ref == effect
+        operation.kind == molten::system_extension::GuestOperationKind::Effect && operation.parent_ref == effect
     }) || !native.unresolved.iter().any(|operation| {
-        operation.kind == molten::system_extension::NativeOperationKind::Effect
+        operation.kind == molten::system_extension::GuestOperationKind::Effect
             && operation.parent_ref == effect
-            && operation.state == molten::system_extension::NativeOperationState::Unknown
+            && operation.state == molten::system_extension::GuestOperationState::Unknown
             && !operation.is_retry_permitted
     }) {
         return Err("actual queued native effect is not unresolved Unknown with retry forbidden".into());

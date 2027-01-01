@@ -25,7 +25,7 @@ pub fn differential(input: DifferentialInput<'_>) -> crate::failures::Result<Dif
         field("simulation-trace-refs", strings_value(simulation_trace_refs.iter().map(String::as_str))),
         field("live-trace-refs", strings_value(live_trace_refs.iter().map(String::as_str))),
         field("normalized-difference-refs", strings_value(normalized_difference_refs.iter().map(String::as_str))),
-        field("equivalent", crate::codec::bool_value(is_equivalent)),
+        field("equivalent", crate::codec::bool_value(crate::codec::BooleanAtom::from(is_equivalent))),
         checks(&[
             "shared-port-contract",
             "declared-capability-differences-visible",
@@ -56,7 +56,7 @@ pub fn claim_promotion(
         field("current-profile", crate::codec::string(current.as_str())),
         field("target-profile", crate::codec::string(target.as_str())),
         field("evidence-profile", crate::codec::string(evidence.profile.as_str())),
-        field("admitted", crate::codec::bool_value(decision.admitted)),
+        field("admitted", crate::codec::bool_value(crate::codec::BooleanAtom::from(decision.admitted))),
         field("missing-evidence", strings_value(decision.missing_evidence.iter().copied())),
         checks(&[
             "profile-specific-evidence-required",
@@ -86,7 +86,10 @@ pub fn shrink(
         field("shrunk-world-ref", crate::codec::string(&shrunk_world.world_ref)),
         field("attempts", crate::codec::u64_value(result.attempts)),
         field("removed-workload-steps", crate::codec::u64_value(result.removed_workload_steps)),
-        field("failure-preserved", crate::codec::bool_value(result.failure_preserved)),
+        field(
+            "failure-preserved",
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(result.failure_preserved)),
+        ),
         checks(&[
             "candidate-replayed-from-initial-world",
             "invalid-candidates-rejected",
@@ -233,7 +236,7 @@ fn node_value(node: &SimulatedNode) -> preserves::IOValue {
     ])
 }
 
-fn core_identity_value(identity: &ExtensionCoreIdentity) -> preserves::IOValue {
+fn core_identity_value(identity: &ExtensionEngineIdentity) -> preserves::IOValue {
     crate::codec::record("fabric-simulation-core-identity-v1", vec![
         field("implementation-ref", crate::codec::string(&identity.implementation_ref)),
         field("manifest-ref", crate::codec::string(&identity.manifest_ref)),
@@ -254,7 +257,7 @@ fn port_profile_value(profile: &SimulatedPortProfile) -> preserves::IOValue {
         field("descriptor-ref", crate::codec::string(&profile.descriptor_ref)),
         field("command-schema-ref", crate::codec::string(&profile.command_schema_ref)),
         field("event-schema-ref", crate::codec::string(&profile.event_schema_ref)),
-        field("deterministic", crate::codec::bool_value(profile.deterministic)),
+        field("deterministic", crate::codec::bool_value(crate::codec::BooleanAtom::from(profile.deterministic))),
         field("declared-faults", strings_value(profile.declared_faults.iter().map(|fault| fault.as_str()))),
     ])
 }

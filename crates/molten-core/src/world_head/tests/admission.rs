@@ -13,7 +13,7 @@ fn explicit_creation_and_linear_advance_are_stable_and_generation_fenced() {
     create.claim.successor_head = commit("root");
     create.claim.expected_generation = 0;
     create.claim.successor_generation = CURRENT_GENERATION;
-    create.claim.purpose = WorldHeadPurpose::Create;
+    create.claim.purpose = TipPurpose::Create;
     create.current = None;
     create.authority.observed_generation = 0;
     let created = admitted(&create);
@@ -27,7 +27,7 @@ fn explicit_creation_and_linear_advance_are_stable_and_generation_fenced() {
     assert_eq!(first, second);
     assert_eq!(first.after.head, commit("left"));
     assert_eq!(first.after.generation, NEXT_GENERATION);
-    assert_eq!(first.currentness, WorldHeadCurrentnessClass::RelativeToObservedStore);
+    assert_eq!(first.currentness, TipCurrentnessClass::RelativeToObservedStore);
 }
 
 #[test]
@@ -39,11 +39,11 @@ fn authorized_merge_requires_every_declared_immediate_source() {
     request.claim.successor_head = commit("merge");
     request.claim.expected_generation = NEXT_GENERATION;
     request.claim.successor_generation = MERGE_GENERATION;
-    request.claim.purpose = WorldHeadPurpose::Merge;
+    request.claim.purpose = TipPurpose::Merge;
     request.claim.source_heads = vec![commit("left"), commit("right")];
-    request.current = Some(WorldHeadState {
+    request.current = Some(TipState {
         branch_id: branch(),
-        branch_class: WorldBranchClass::Local,
+        branch_class: TipBranchClass::Local,
         head: commit("left"),
         generation: NEXT_GENERATION,
         policy_ref: policy_ref(),
@@ -56,7 +56,7 @@ fn authorized_merge_requires_every_declared_immediate_source() {
 
     request.claim.source_heads.pop();
     let issues = denied_issues(&request);
-    assert!(issues.contains(&WorldHeadIssue::MergeNeedsMultipleSources));
+    assert!(issues.contains(&TipError::MergeNeedsMultipleSources));
 }
 
 #[test]
@@ -64,17 +64,17 @@ fn stale_unrelated_and_unobservable_claims_fail_closed() {
     // r[verify molten.world_heads.rollback]
     let mut stale_head = advance_request();
     stale_head.claim.expected_head = Some(commit("right"));
-    assert!(denied_issues(&stale_head).contains(&WorldHeadIssue::StaleExpectedHead));
+    assert!(denied_issues(&stale_head).contains(&TipError::StaleExpectedHead));
 
     let mut old = advance_request();
     old.claim.expected_generation = 0;
     old.claim.successor_generation = CURRENT_GENERATION;
     old.authority.observed_generation = 0;
-    assert!(denied_issues(&old).contains(&WorldHeadIssue::OldGeneration));
+    assert!(denied_issues(&old).contains(&TipError::OldGeneration));
 
     let mut skipped = advance_request();
     skipped.claim.successor_generation = MERGE_GENERATION;
-    assert!(denied_issues(&skipped).contains(&WorldHeadIssue::SkippedGeneration));
+    assert!(denied_issues(&skipped).contains(&TipError::SkippedGeneration));
 
     let mut unrelated = advance_request();
     unrelated.claim.successor_head = commit("right");
@@ -85,11 +85,11 @@ fn stale_unrelated_and_unobservable_claims_fail_closed() {
         .expect("right node")
         .parents
         .clear();
-    assert!(denied_issues(&unrelated).contains(&WorldHeadIssue::UnrelatedSuccessor));
+    assert!(denied_issues(&unrelated).contains(&TipError::UnrelatedSuccessor));
 
     let mut unavailable = advance_request();
     unavailable.currentness.durable_generation_observed = false;
-    assert!(denied_issues(&unavailable).contains(&WorldHeadIssue::DurableGenerationUnavailable));
+    assert!(denied_issues(&unavailable).contains(&TipError::DurableGenerationUnavailable));
 }
 
 #[test]
@@ -99,28 +99,28 @@ fn authentication_authority_and_signer_failures_never_promote_a_claim() {
     denied.authentication.passed = false;
     denied.authority.admitted = false;
     let issues = denied_issues(&denied);
-    assert!(issues.contains(&WorldHeadIssue::AuthenticationDenied));
-    assert!(issues.contains(&WorldHeadIssue::AuthorityDenied));
+    assert!(issues.contains(&TipError::AuthenticationDenied));
+    assert!(issues.contains(&TipError::AuthorityDenied));
 
     let mut revoked = advance_request();
     revoked.authentication.signers[0].revoked = true;
     let issues = denied_issues(&revoked);
-    assert!(issues.contains(&WorldHeadIssue::SignerRevoked));
-    assert!(issues.contains(&WorldHeadIssue::SignerThresholdMiss));
+    assert!(issues.contains(&TipError::SignerRevoked));
+    assert!(issues.contains(&TipError::SignerThresholdMiss));
 
     let mut duplicate = advance_request();
     let duplicate_signer = duplicate.authentication.signers[0].clone();
     duplicate.authentication.signers.push(duplicate_signer);
-    assert!(denied_issues(&duplicate).contains(&WorldHeadIssue::DuplicateSigner));
+    assert!(denied_issues(&duplicate).contains(&TipError::DuplicateSigner));
 
     let mut wrong_role = advance_request();
-    wrong_role.authentication.signers[0].role = Some(WorldHeadSignerRole::Release);
-    assert!(denied_issues(&wrong_role).contains(&WorldHeadIssue::UnknownSignerRole));
+    wrong_role.authentication.signers[0].role = Some(TipSignerRole::Release);
+    assert!(denied_issues(&wrong_role).contains(&TipError::UnknownSignerRole));
 
     // A signer no trusted policy key binds to a role is never admitted under any role.
     let mut unattributed = advance_request();
     unattributed.authentication.signers[0].role = None;
-    assert!(denied_issues(&unattributed).contains(&WorldHeadIssue::UnknownSignerRole));
+    assert!(denied_issues(&unattributed).contains(&TipError::UnknownSignerRole));
 }
 
 #[test]
@@ -128,14 +128,14 @@ fn recovery_requires_independent_currentness_and_never_implies_whole_store_detec
     // r[verify molten.world_heads.rollback]
     let mut request = advance_request();
     request.claim_ref = WorldHeadClaimRef::new(reference("recovery-claim")).expect("recovery claim ref");
-    request.claim.purpose = WorldHeadPurpose::Recovery;
+    request.claim.purpose = TipPurpose::Recovery;
     request.claim.successor_head = commit("right");
-    request.authentication.signers[0].role = Some(WorldHeadSignerRole::Recovery);
+    request.authentication.signers[0].role = Some(TipSignerRole::Recovery);
     let issues = denied_issues(&request);
-    assert!(issues.contains(&WorldHeadIssue::IndependentCurrentnessRequired));
+    assert!(issues.contains(&TipError::IndependentCurrentnessRequired));
 
     request.currentness.independent_ref =
         Some(WorldHeadCurrentnessRef::new(reference("independent-currentness")).expect("currentness ref"));
     let plan = admitted(&request);
-    assert_eq!(plan.currentness, WorldHeadCurrentnessClass::IndependentObservation);
+    assert_eq!(plan.currentness, TipCurrentnessClass::IndependentObservation);
 }

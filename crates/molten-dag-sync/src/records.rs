@@ -10,9 +10,9 @@ const DAG_PROGRESS_RECORD: &str = "molten-dag-sync-progress-v1";
 const DAG_RECEIPT_RECORD: &str = "molten-dag-sync-receipt-v1";
 
 // r[impl molten.dag_sync.model]
-pub type CanonicalDagRecord = molten_preserves_shell::CanonicalPreservesRecord;
+pub type CanonicalDagRecord = molten_preserves_shell::CanonicalRecord;
 
-pub fn canonical_dag_node(node: &DagNode) -> molten_node_host::error::Result<CanonicalDagRecord> {
+pub fn canonical_dag_node(node: &GraphNode) -> molten_node_host::error::Result<CanonicalDagRecord> {
     let mut edges = node.edges.clone();
     edges.sort();
     let value = record(DAG_NODE_RECORD, vec![
@@ -33,7 +33,7 @@ pub fn canonical_dag_node(node: &DagNode) -> molten_node_host::error::Result<Can
     canonical("node", value)
 }
 
-pub fn canonical_dag_root(root: &DagRoot) -> molten_node_host::error::Result<CanonicalDagRecord> {
+pub fn canonical_dag_root(root: &GraphRoot) -> molten_node_host::error::Result<CanonicalDagRecord> {
     root.validate_domain().map_err(|issue| {
         molten_node_host::error::Failure::invalid_harness(format!("invalid DAG root domain: {issue:?}"))
     })?;
@@ -48,7 +48,7 @@ pub fn canonical_dag_root(root: &DagRoot) -> molten_node_host::error::Result<Can
     )
 }
 
-pub fn canonical_dag_request(request: &DagSyncRequest) -> molten_node_host::error::Result<CanonicalDagRecord> {
+pub fn canonical_dag_request(request: &GraphPullRequest) -> molten_node_host::error::Result<CanonicalDagRecord> {
     let mut roots = request.root_refs.clone();
     roots.sort();
     let mut available = request.inventory.available.clone();
@@ -65,7 +65,7 @@ pub fn canonical_dag_request(request: &DagSyncRequest) -> molten_node_host::erro
                 Some(progress) => record("some", vec![progress_value(progress)?]),
                 None => record("none", Vec::new()),
             }),
-            field("peers", refs(peers.iter().map(DagPeerId::as_str))),
+            field("peers", refs(peers.iter().map(GraphPeerId::as_str))),
             field("epoch-ref", string(request.epoch_ref.as_str())),
             field("generation", number(request.generation)),
             field("policy-ref", string(request.policy_ref.as_str())),
@@ -74,7 +74,7 @@ pub fn canonical_dag_request(request: &DagSyncRequest) -> molten_node_host::erro
     )
 }
 
-pub fn canonical_dag_plan(plan: &DagSyncPlan) -> molten_node_host::error::Result<CanonicalDagRecord> {
+pub fn canonical_dag_plan(plan: &GraphPullPlan) -> molten_node_host::error::Result<CanonicalDagRecord> {
     canonical(
         "plan",
         record(DAG_PLAN_RECORD, vec![
@@ -84,7 +84,7 @@ pub fn canonical_dag_plan(plan: &DagSyncPlan) -> molten_node_host::error::Result
             field("strategy", string(plan.strategy.as_str())),
             field("roots", refs(plan.roots.iter().map(DagRootRef::as_str))),
             field("schemas", refs(plan.schema_refs.iter().map(DagSchemaRef::as_str))),
-            field("peers", refs(plan.peers.iter().map(DagPeerId::as_str))),
+            field("peers", refs(plan.peers.iter().map(GraphPeerId::as_str))),
             field("topological-nodes", refs(plan.topological_nodes.iter().map(DagNodeRef::as_str))),
             field("missing", sequence(plan.missing.iter().map(object_value).collect())),
             field(
@@ -95,7 +95,7 @@ pub fn canonical_dag_plan(plan: &DagSyncPlan) -> molten_node_host::error::Result
                         .map(|request| {
                             Ok(record("fetch-request", vec![
                                 object_value(&request.object_ref),
-                                optional(request.assigned_peer.as_ref().map(DagPeerId::as_str)),
+                                optional(request.assigned_peer.as_ref().map(GraphPeerId::as_str)),
                                 usize_field(request.sequence)?,
                             ]))
                         })
@@ -109,7 +109,7 @@ pub fn canonical_dag_plan(plan: &DagSyncPlan) -> molten_node_host::error::Result
 }
 
 pub fn canonical_dag_response(
-    response: &DagResponseObservation,
+    response: &GraphResponseObservation,
 ) -> molten_node_host::error::Result<CanonicalDagRecord> {
     canonical(
         "response",
@@ -117,7 +117,7 @@ pub fn canonical_dag_response(
             field("epoch-ref", string(response.epoch_ref.as_str())),
             field("generation", number(response.generation)),
             field("object", object_value(&response.object_ref)),
-            field("assigned-peer", optional(response.assigned_peer.as_ref().map(DagPeerId::as_str))),
+            field("assigned-peer", optional(response.assigned_peer.as_ref().map(GraphPeerId::as_str))),
             field("identity-verified", boolean(response.identity_verified)),
             field("authorization-admitted", boolean(response.authorization_admitted)),
             field("encoded-bytes", number(response.encoded_bytes)),
@@ -126,12 +126,12 @@ pub fn canonical_dag_response(
     )
 }
 
-pub fn canonical_dag_progress(progress: &DagSyncProgress) -> molten_node_host::error::Result<CanonicalDagRecord> {
+pub fn canonical_dag_progress(progress: &GraphPullProgress) -> molten_node_host::error::Result<CanonicalDagRecord> {
     canonical("progress", progress_value(progress)?)
 }
 
 // r[impl molten.dag_sync.domain_boundary]
-pub fn canonical_dag_receipt(receipt: &DagSyncReceipt) -> molten_node_host::error::Result<CanonicalDagRecord> {
+pub fn canonical_dag_receipt(receipt: &GraphPullReceipt) -> molten_node_host::error::Result<CanonicalDagRecord> {
     let expected_non_claims = DAG_SYNC_NON_CLAIMS.iter().map(ToString::to_string).collect::<Vec<_>>();
     if receipt.non_claims != expected_non_claims {
         return Err(molten_node_host::error::Failure::invalid_harness("DAG-sync receipt non-claims are incomplete"));
@@ -153,7 +153,7 @@ pub fn canonical_dag_receipt(receipt: &DagSyncReceipt) -> molten_node_host::erro
     )
 }
 
-fn progress_value(progress: &DagSyncProgress) -> molten_node_host::error::Result<preserves::IOValue> {
+fn progress_value(progress: &GraphPullProgress) -> molten_node_host::error::Result<preserves::IOValue> {
     let mut verified = progress.verified.clone();
     verified.sort();
     Ok(record(DAG_PROGRESS_RECORD, vec![
@@ -163,13 +163,13 @@ fn progress_value(progress: &DagSyncProgress) -> molten_node_host::error::Result
         field("policy-ref", string(progress.policy_ref.as_str())),
         field("roots", refs(progress.root_refs.iter().map(DagRootRef::as_str))),
         field("schemas", refs(progress.schema_refs.iter().map(DagSchemaRef::as_str))),
-        field("peers", refs(progress.peers.iter().map(DagPeerId::as_str))),
+        field("peers", refs(progress.peers.iter().map(GraphPeerId::as_str))),
         field("verified", sequence(verified.iter().map(object_value).collect())),
         field("steps-completed", usize_field(progress.steps_completed)?),
     ]))
 }
 
-fn bounds_value(bounds: &DagBounds) -> molten_node_host::error::Result<preserves::IOValue> {
+fn bounds_value(bounds: &GraphBounds) -> molten_node_host::error::Result<preserves::IOValue> {
     Ok(record("dag-bounds", vec![
         usize_field(bounds.max_nodes)?,
         usize_field(bounds.max_edges)?,
@@ -181,12 +181,12 @@ fn bounds_value(bounds: &DagBounds) -> molten_node_host::error::Result<preserves
     ]))
 }
 
-fn object_value(object: &DagObjectRef) -> preserves::IOValue {
+fn object_value(object: &GraphObjectRef) -> preserves::IOValue {
     record("dag-object", vec![string(object.kind()), string(object.as_str())])
 }
 
 fn canonical(kind: &str, value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalDagRecord> {
-    molten_preserves_shell::keyed_canonical_preserves_record(DAG_RECORD_IDENTITY_CONTEXT, kind, value)
+    molten_preserves_shell::keyed_canonical_record(DAG_RECORD_IDENTITY_CONTEXT, kind, value)
 }
 
 fn non_claims() -> preserves::IOValue {

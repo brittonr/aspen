@@ -4,8 +4,8 @@ use super::super::*;
 use crate::no_std_prelude::*;
 
 pub(super) fn observations_by_case(
-    observations: &[WorldOperationObservation],
-) -> alloc::collections::BTreeMap<String, &WorldOperationObservation> {
+    observations: &[ChaosOperationSighting],
+) -> alloc::collections::BTreeMap<String, &ChaosOperationSighting> {
     let mut by_case = alloc::collections::BTreeMap::new();
     for observation in observations {
         by_case.entry(observation.case_id.clone()).or_insert(observation);
@@ -14,31 +14,25 @@ pub(super) fn observations_by_case(
 }
 
 // r[impl molten.world_faults.recovery]
-pub fn compare_world_fault_observation(
-    case: &WorldFaultCase,
-    observation: &WorldOperationObservation,
-) -> WorldFaultConformanceResult {
+pub fn compare_chaos_observation(case: &ChaosCase, observation: &ChaosOperationSighting) -> ChaosConformanceResult {
     compare_case(case, Some(observation))
 }
 
-pub(super) fn compare_case(
-    case: &WorldFaultCase,
-    observation: Option<&WorldOperationObservation>,
-) -> WorldFaultConformanceResult {
+pub(super) fn compare_case(case: &ChaosCase, observation: Option<&ChaosOperationSighting>) -> ChaosConformanceResult {
     let is_observation_missing = observation.is_none();
     let observation = observation.cloned().unwrap_or_else(|| missing_observation(case));
     let mut diagnostics = Vec::with_capacity(REQUIRED_FAULT_PHASE_COUNT);
     if is_observation_missing {
-        diagnostics.push(WorldFaultIssue::ObservationMissing(case.case_id.clone()));
+        diagnostics.push(ChaosError::ObservationMissing(case.case_id.clone()));
     }
     if observation.case_id != case.case_id || observation.operation_id != case.operation_id {
-        diagnostics.push(WorldFaultIssue::ObservationOperationMismatch(case.case_id.clone()));
+        diagnostics.push(ChaosError::ObservationOperationMismatch(case.case_id.clone()));
     }
     if observation.phase != case.phase {
-        diagnostics.push(WorldFaultIssue::ObservationPhaseMismatch(case.case_id.clone()));
+        diagnostics.push(ChaosError::ObservationPhaseMismatch(case.case_id.clone()));
     }
     if observation.owner_decision != case.expected_decision {
-        diagnostics.push(WorldFaultIssue::OwnerDecisionMismatch {
+        diagnostics.push(ChaosError::OwnerDecisionMismatch {
             case_id: case.case_id.clone(),
             expected: case.expected_decision,
             actual: observation.owner_decision,
@@ -47,7 +41,7 @@ pub(super) fn compare_case(
     validate_conservative_observation(case, &observation, &mut diagnostics);
     diagnostics.sort();
     diagnostics.dedup();
-    WorldFaultConformanceResult {
+    ChaosConformanceResult {
         case_id: case.case_id.clone(),
         mutation: case.mutation,
         phase: case.phase,
@@ -65,9 +59,9 @@ pub(super) fn compare_case(
 
 // r[impl molten.world_faults.verification]
 fn validate_conservative_observation(
-    case: &WorldFaultCase,
-    observation: &WorldOperationObservation,
-    diagnostics: &mut Vec<WorldFaultIssue>,
+    case: &ChaosCase,
+    observation: &ChaosOperationSighting,
+    diagnostics: &mut Vec<ChaosError>,
 ) {
     let is_complete = observation.owner_decision == RecoveryClass::AlreadyComplete;
     if is_complete
@@ -75,47 +69,47 @@ fn validate_conservative_observation(
             || observation.read_back.state_ref.is_none()
             || observation.read_back.record_ref.is_none())
     {
-        diagnostics.push(WorldFaultIssue::SuccessWithoutDurableReadBack(case.case_id.clone()));
+        diagnostics.push(ChaosError::SuccessWithoutDurableReadBack(case.case_id.clone()));
     }
-    if observation.submission == SubmissionObservation::PossiblySubmitted
+    if observation.submission == SubmissionSighting::PossiblySubmitted
         && observation.owner_decision == RecoveryClass::SafeToRetry
     {
-        diagnostics.push(WorldFaultIssue::UnsafeRetryAfterPossibleSubmit(case.case_id.clone()));
+        diagnostics.push(ChaosError::UnsafeRetryAfterPossibleSubmit(case.case_id.clone()));
     }
     if observation.read_back.status == DurableReadBackStatus::Missing && is_complete {
-        diagnostics.push(WorldFaultIssue::MissingStateBecameSuccess(case.case_id.clone()));
+        diagnostics.push(ChaosError::MissingStateBecameSuccess(case.case_id.clone()));
     }
     if observation.read_back.status == DurableReadBackStatus::Corrupt
         && !matches!(observation.owner_decision, RecoveryClass::Corrupt | RecoveryClass::ManualReview)
     {
-        diagnostics.push(WorldFaultIssue::CorruptStateMisclassified(case.case_id.clone()));
+        diagnostics.push(ChaosError::CorruptStateMisclassified(case.case_id.clone()));
     }
     if observation.read_back.status == DurableReadBackStatus::Contradictory
         && !matches!(observation.owner_decision, RecoveryClass::Conflict | RecoveryClass::ManualReview)
     {
-        diagnostics.push(WorldFaultIssue::ContradictoryStateMisclassified(case.case_id.clone()));
+        diagnostics.push(ChaosError::ContradictoryStateMisclassified(case.case_id.clone()));
     }
     if observation.whole_store_rollback
         && !observation.read_back.independent_witness
         && !matches!(observation.owner_decision, RecoveryClass::Uncertain | RecoveryClass::ManualReview)
     {
-        diagnostics.push(WorldFaultIssue::LocalRollbackDetectionOverclaim(case.case_id.clone()));
+        diagnostics.push(ChaosError::LocalRollbackDetectionOverclaim(case.case_id.clone()));
     }
     let is_cleanup_facts_complete = is_complete
         && observation.read_back.status == DurableReadBackStatus::Applied
         && observation.read_back.independent_witness;
     if observation.cleanup_authorized && !is_cleanup_facts_complete {
-        diagnostics.push(WorldFaultIssue::UnsafeCleanupAuthority(case.case_id.clone()));
+        diagnostics.push(ChaosError::UnsafeCleanupAuthority(case.case_id.clone()));
     }
 }
 
-fn missing_observation(case: &WorldFaultCase) -> WorldOperationObservation {
-    WorldOperationObservation {
+fn missing_observation(case: &ChaosCase) -> ChaosOperationSighting {
+    ChaosOperationSighting {
         case_id: case.case_id.clone(),
         operation_id: case.operation_id.clone(),
         phase: case.phase,
-        submission: SubmissionObservation::NotSubmitted,
-        response: ResponseObservation::NotExpected,
+        submission: SubmissionSighting::NotSubmitted,
+        response: ResponseSighting::NotExpected,
         read_back: DurableReadBack {
             status: DurableReadBackStatus::Missing,
             state_ref: None,

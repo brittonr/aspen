@@ -8,12 +8,12 @@ const MAX_ARITY: usize = 3;
 const MAX_BOUND: usize = 4;
 
 type Built = super::buildparity::Built;
-type Failure = crate::MoltenError;
+type RailFailure = crate::Failure;
 type PackedValue = molten_preserves_core::model::PackedValue;
 type ViewError = molten_preserves_core::view::ViewError;
 
-fn agree<T: PartialEq + std::fmt::Debug>(rail: Result<T, Failure>, kernel: Result<T, ViewError>) {
-    assert_eq!(rail, kernel.map_err(Failure::from));
+fn agree<T: PartialEq + std::fmt::Debug>(rail: Result<T, RailFailure>, kernel: Result<T, ViewError>) {
+    assert_eq!(rail, kernel.map_err(RailFailure::from));
 }
 
 fn packed(value: &super::Value<super::IoValue>) -> PackedValue {

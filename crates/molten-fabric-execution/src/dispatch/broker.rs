@@ -24,7 +24,7 @@ pub struct ClusterActorRouter {
     pub(super) quarantines: std::collections::BTreeMap<String, super::types::QuarantineReplayCapsule>,
     pub(super) committed_epoch: Option<molten_core::fabric_membership::CommittedEpochToken>,
     pub(super) actor_placements:
-        std::collections::BTreeMap<String, molten_core::addressable_actor::CommittedActorPlacement>,
+        std::collections::BTreeMap<String, molten_core::addressable_actor::CommittedEntityPlacement>,
     pub(super) dormant_actors: std::collections::BTreeSet<String>,
     pub(super) invocation_dedup_records:
         std::collections::BTreeMap<(String, String), super::mesh::ClusterInvocationReceipt>,
@@ -196,7 +196,10 @@ impl ClusterActorRouter {
     }
 
     /// Returns the committed actor placement record for `actor_uri`, if admitted.
-    pub fn actor_placement(&self, actor_uri: &str) -> Option<&molten_core::addressable_actor::CommittedActorPlacement> {
+    pub fn actor_placement(
+        &self,
+        actor_uri: &str,
+    ) -> Option<&molten_core::addressable_actor::CommittedEntityPlacement> {
         self.actor_placements.get(actor_uri)
     }
 

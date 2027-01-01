@@ -1,8 +1,8 @@
 pub(in crate::authoring) struct Selected {
-    pub execution: molten::fabric_execution::ExecutionProfileDescriptor,
+    pub execution: molten::fabric_execution::RunnerSpecDescriptor,
     pub admitted: molten::fabric_execution::Profile,
-    pub native: molten::system_extension::NativeHostProfile,
-    pub resources: molten::fabric_execution::ExecutionResourceGrant,
+    pub native: molten::system_extension::GuestDaemonProfile,
+    pub resources: molten::fabric_execution::RunnerResourceGrant,
     pub resource_ref: String,
 }
 
@@ -17,7 +17,7 @@ pub(super) fn build(source: &super::super::source::Prepared) -> molten::failures
             molten::codec::string("local-callback-standard-input-output-not-network-availability"),
         ])?;
     let native_ref = native_declaration(source, &admitted.profile_ref, &transport_ref)?;
-    let native = molten::system_extension::NativeHostProfile {
+    let native = molten::system_extension::GuestDaemonProfile {
         schema: molten::system_extension::NATIVE_HOST_PROFILE_SCHEMA.to_string(),
         profile_id: "native-host-local-pilot-v2".to_string(),
         profile_ref: native_ref,
@@ -38,7 +38,7 @@ pub(super) fn build(source: &super::super::source::Prepared) -> molten::failures
         requires_materialized_values: true,
         non_claims: molten::system_extension::REQUIRED_NATIVE_HOST_NON_CLAIMS.to_vec(),
     };
-    let resources = molten::fabric_execution::ExecutionResourceGrant {
+    let resources = molten::fabric_execution::RunnerResourceGrant {
         memory_bytes: 2_097_152,
         storage_bytes: 1_048_576,
         diagnostic_bytes: 2_097_152,
@@ -66,14 +66,14 @@ pub(super) fn build(source: &super::super::source::Prepared) -> molten::failures
 fn execution_descriptor(
     source: &super::super::source::Prepared,
     profile_ref: String,
-) -> molten::fabric_execution::ExecutionProfileDescriptor {
-    molten::fabric_execution::ExecutionProfileDescriptor {
+) -> molten::fabric_execution::RunnerSpecDescriptor {
+    molten::fabric_execution::RunnerSpecDescriptor {
         schema: molten::fabric_execution::EXECUTION_PROFILE_SCHEMA.to_string(),
         profile_id: "native-callback-live-v1".to_string(),
         profile_ref,
-        kind: molten::fabric_execution::ExecutionProfileKind::LiveBoundedProcess,
-        platform: molten::fabric_execution::ExecutionPlatform::UnixProcessGroup,
-        supported_termination_scopes: vec![molten::fabric_execution::ExecutionTerminationScope::ProcessGroup],
+        kind: molten::fabric_execution::RunnerSpecKind::LiveBoundedProcess,
+        platform: molten::fabric_execution::RunnerPlatform::UnixProcessGroup,
+        supported_termination_scopes: vec![molten::fabric_execution::RunnerTerminationScope::ProcessGroup],
         max_timeout_ms: 5000,
         max_stdin_bytes: 1_048_576,
         max_stdout_bytes: 1_048_576,
@@ -101,9 +101,9 @@ fn execution_declaration(source: &super::super::source::Prepared) -> molten::fai
     super::super::source::record(&source.root, "experimental-bounded-process-profile-v1", vec![
         molten::codec::string(molten::fabric_execution::EXECUTION_PROFILE_SCHEMA),
         molten::codec::string("native-callback-live-v1"),
-        molten::codec::string(molten::fabric_execution::ExecutionProfileKind::LiveBoundedProcess.as_str()),
-        molten::codec::string(molten::fabric_execution::ExecutionPlatform::UnixProcessGroup.as_str()),
-        molten::codec::string(molten::fabric_execution::ExecutionTerminationScope::ProcessGroup.as_str()),
+        molten::codec::string(molten::fabric_execution::RunnerSpecKind::LiveBoundedProcess.as_str()),
+        molten::codec::string(molten::fabric_execution::RunnerPlatform::UnixProcessGroup.as_str()),
+        molten::codec::string(molten::fabric_execution::RunnerTerminationScope::ProcessGroup.as_str()),
         molten::codec::string(molten::fabric_execution::BOUNDED_EXEC_REPOSITORY),
         molten::codec::string(molten::fabric_execution::BOUNDED_EXEC_REVISION),
         molten::codec::string(molten::fabric_execution::BOUNDED_EXEC_LICENSE),
@@ -151,8 +151,8 @@ fn native_declaration(
                 .map(molten::codec::u64_value)
                 .collect(),
         ),
-        molten::codec::bool_value(true),
-        molten::codec::bool_value(true),
+        molten::codec::true_value(),
+        molten::codec::true_value(),
         molten::codec::sequence(
             molten::system_extension::REQUIRED_NATIVE_HOST_NON_CLAIMS
                 .iter()

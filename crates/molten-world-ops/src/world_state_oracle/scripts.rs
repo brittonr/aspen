@@ -6,7 +6,7 @@ use super::*;
 
 pub(super) fn state_script(request: &OracleCaseRequest, include_commit: bool) -> String {
     let mut sql = base_state_script(request, include_commit);
-    sql.push_str(&read_script(OracleOutcome::EqualState));
+    sql.push_str(&read_script(ExternalOutcome::EqualState));
     sql
 }
 
@@ -38,14 +38,14 @@ pub(super) fn branch_script(request: &OracleCaseRequest) -> String {
         ));
     }
     sql.push_str("SELECT dolt_commit('-Am','feature');\nSELECT dolt_checkout('main');\n");
-    sql.push_str(&read_script(OracleOutcome::Applied));
+    sql.push_str(&read_script(ExternalOutcome::Applied));
     sql
 }
 
 pub(super) fn gc_script(request: &OracleCaseRequest) -> String {
     let mut sql = base_state_script(request, true);
     sql.push_str("SELECT dolt_gc();\n");
-    sql.push_str(&read_script(OracleOutcome::Applied));
+    sql.push_str(&read_script(ExternalOutcome::Applied));
     sql
 }
 
@@ -71,88 +71,88 @@ pub(super) fn detached_setup_script(request: &OracleCaseRequest) -> String {
     sql
 }
 
-pub(super) fn read_script(outcome: OracleOutcome) -> String {
+pub(super) fn read_script(outcome: ExternalOutcome) -> String {
     format!(
         "SELECT 'ROOT',dolt_hashof_table('semantic_state');\nSELECT 'BRANCH',active_branch();\nSELECT 'ROW',key,value FROM semantic_state ORDER BY key;\nSELECT 'OUTCOME','{}';\n",
         outcome.as_str()
     )
 }
 
-pub(super) fn denial_script(case: OracleCaseKind, request: &OracleCaseRequest) -> String {
+pub(super) fn denial_script(case: ExternalCaseKind, request: &OracleCaseRequest) -> String {
     match case {
-        OracleCaseKind::RemoteDisabled => "SELECT dolt_clone('file:///oracle-denied');\n".to_string(),
-        OracleCaseKind::RowIdRejected => {
+        ExternalCaseKind::RemoteDisabled => "SELECT dolt_clone('file:///oracle-denied');\n".to_string(),
+        ExternalCaseKind::RowIdRejected => {
             "CREATE TABLE semantic_state(key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID; UPDATE semantic_state SET rowid=2;\n".to_string()
         }
-        OracleCaseKind::CustomCollationRejected => {
+        ExternalCaseKind::CustomCollationRejected => {
             "CREATE TABLE semantic_state(key TEXT PRIMARY KEY COLLATE oracle_custom, value TEXT);\n".to_string()
         }
-        OracleCaseKind::MultiFileWriteUnsupported => format!(
+        ExternalCaseKind::MultiFileWriteUnsupported => format!(
             "CREATE TABLE main_state(key TEXT PRIMARY KEY,value TEXT); ATTACH DATABASE '{}-other.db' AS other; CREATE TABLE other.other_state(key TEXT PRIMARY KEY,value TEXT); BEGIN; INSERT INTO main_state VALUES('a','1'); INSERT INTO other.other_state VALUES('b','2'); COMMIT;\n",
             sql_text(&request.database_id)
         ),
-        OracleCaseKind::HistoryIndependentState
-        | OracleCaseKind::DetachedRead
-        | OracleCaseKind::BranchIsolation
-        | OracleCaseKind::CompareAndAdvance
-        | OracleCaseKind::ReaderSafeGarbageCollection
-        | OracleCaseKind::ExactFormatReopen
-        | OracleCaseKind::SerializationRoundTrip
-        | OracleCaseKind::StaleWriterDenied
-        | OracleCaseKind::CompetingWriterClassified
-        | OracleCaseKind::MissingSourcePin
-        | OracleCaseKind::TamperedStorage
-        | OracleCaseKind::WrongFormatRejected
-        | OracleCaseKind::MalformedSerialization
-        | OracleCaseKind::IdentityOverclaimRejected => String::new(),
+        ExternalCaseKind::HistoryIndependentState
+        | ExternalCaseKind::DetachedRead
+        | ExternalCaseKind::BranchIsolation
+        | ExternalCaseKind::CompareAndAdvance
+        | ExternalCaseKind::ReaderSafeGarbageCollection
+        | ExternalCaseKind::ExactFormatReopen
+        | ExternalCaseKind::SerializationRoundTrip
+        | ExternalCaseKind::StaleWriterDenied
+        | ExternalCaseKind::CompetingWriterClassified
+        | ExternalCaseKind::MissingSourcePin
+        | ExternalCaseKind::TamperedStorage
+        | ExternalCaseKind::WrongFormatRejected
+        | ExternalCaseKind::MalformedSerialization
+        | ExternalCaseKind::IdentityOverclaimRejected => String::new(),
     }
 }
 
-pub(super) fn expected_denial_needle(case: OracleCaseKind) -> &'static str {
+pub(super) fn expected_denial_needle(case: ExternalCaseKind) -> &'static str {
     match case {
-        OracleCaseKind::RemoteDisabled => "remotes are disabled",
-        OracleCaseKind::RowIdRejected => "no such column",
-        OracleCaseKind::CustomCollationRejected => "no such collation sequence",
-        OracleCaseKind::MultiFileWriteUnsupported => {
+        ExternalCaseKind::RemoteDisabled => "remotes are disabled",
+        ExternalCaseKind::RowIdRejected => "no such column",
+        ExternalCaseKind::CustomCollationRejected => "no such collation sequence",
+        ExternalCaseKind::MultiFileWriteUnsupported => {
             "atomic commit across multiple file-backed databases is not supported"
         }
-        OracleCaseKind::HistoryIndependentState
-        | OracleCaseKind::DetachedRead
-        | OracleCaseKind::BranchIsolation
-        | OracleCaseKind::CompareAndAdvance
-        | OracleCaseKind::ReaderSafeGarbageCollection
-        | OracleCaseKind::ExactFormatReopen
-        | OracleCaseKind::SerializationRoundTrip
-        | OracleCaseKind::StaleWriterDenied
-        | OracleCaseKind::CompetingWriterClassified
-        | OracleCaseKind::MissingSourcePin
-        | OracleCaseKind::TamperedStorage
-        | OracleCaseKind::WrongFormatRejected
-        | OracleCaseKind::MalformedSerialization
-        | OracleCaseKind::IdentityOverclaimRejected => "unsupported oracle denial case",
+        ExternalCaseKind::HistoryIndependentState
+        | ExternalCaseKind::DetachedRead
+        | ExternalCaseKind::BranchIsolation
+        | ExternalCaseKind::CompareAndAdvance
+        | ExternalCaseKind::ReaderSafeGarbageCollection
+        | ExternalCaseKind::ExactFormatReopen
+        | ExternalCaseKind::SerializationRoundTrip
+        | ExternalCaseKind::StaleWriterDenied
+        | ExternalCaseKind::CompetingWriterClassified
+        | ExternalCaseKind::MissingSourcePin
+        | ExternalCaseKind::TamperedStorage
+        | ExternalCaseKind::WrongFormatRejected
+        | ExternalCaseKind::MalformedSerialization
+        | ExternalCaseKind::IdentityOverclaimRejected => "unsupported oracle denial case",
     }
 }
 
-pub(super) fn denial_code(case: OracleCaseKind) -> &'static str {
+pub(super) fn denial_code(case: ExternalCaseKind) -> &'static str {
     match case {
-        OracleCaseKind::RemoteDisabled => "remote-disabled",
-        OracleCaseKind::RowIdRejected => "rowid-rejected",
-        OracleCaseKind::CustomCollationRejected => "custom-collation-rejected",
-        OracleCaseKind::MultiFileWriteUnsupported => "multi-file-write-unsupported",
-        OracleCaseKind::HistoryIndependentState
-        | OracleCaseKind::DetachedRead
-        | OracleCaseKind::BranchIsolation
-        | OracleCaseKind::CompareAndAdvance
-        | OracleCaseKind::ReaderSafeGarbageCollection
-        | OracleCaseKind::ExactFormatReopen
-        | OracleCaseKind::SerializationRoundTrip
-        | OracleCaseKind::StaleWriterDenied
-        | OracleCaseKind::CompetingWriterClassified
-        | OracleCaseKind::MissingSourcePin
-        | OracleCaseKind::TamperedStorage
-        | OracleCaseKind::WrongFormatRejected
-        | OracleCaseKind::MalformedSerialization
-        | OracleCaseKind::IdentityOverclaimRejected => "unsupported-denial",
+        ExternalCaseKind::RemoteDisabled => "remote-disabled",
+        ExternalCaseKind::RowIdRejected => "rowid-rejected",
+        ExternalCaseKind::CustomCollationRejected => "custom-collation-rejected",
+        ExternalCaseKind::MultiFileWriteUnsupported => "multi-file-write-unsupported",
+        ExternalCaseKind::HistoryIndependentState
+        | ExternalCaseKind::DetachedRead
+        | ExternalCaseKind::BranchIsolation
+        | ExternalCaseKind::CompareAndAdvance
+        | ExternalCaseKind::ReaderSafeGarbageCollection
+        | ExternalCaseKind::ExactFormatReopen
+        | ExternalCaseKind::SerializationRoundTrip
+        | ExternalCaseKind::StaleWriterDenied
+        | ExternalCaseKind::CompetingWriterClassified
+        | ExternalCaseKind::MissingSourcePin
+        | ExternalCaseKind::TamperedStorage
+        | ExternalCaseKind::WrongFormatRejected
+        | ExternalCaseKind::MalformedSerialization
+        | ExternalCaseKind::IdentityOverclaimRejected => "unsupported-denial",
     }
 }
 

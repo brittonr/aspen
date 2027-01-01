@@ -218,8 +218,8 @@ impl Profile {
                 self.cohort.fields().into_iter().map(molten_preserves_shell::string).collect(),
             ),
             molten_preserves_shell::sequence(bounds.into_iter().map(molten_preserves_shell::u64_value).collect()),
-            molten_preserves_shell::bool_value(self.production),
-            molten_preserves_shell::bool_value(self.release),
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(self.production)),
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(self.release)),
             molten_preserves_shell::sequence(self.non_claims.iter().map(molten_preserves_shell::string).collect()),
         ]);
         molten_preserves_shell::canonical_hash(&value).map_err(|error| error.to_string())

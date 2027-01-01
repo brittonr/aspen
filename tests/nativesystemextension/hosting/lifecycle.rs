@@ -106,7 +106,7 @@ fn successful_native_ingress_persists_exact_callback_receipt_before_terminal_ing
         .or_fail("native receipt journal")?
         .history(&current.instance_id)
         .or_fail("native receipt publication history")?;
-    let publication_ref = molten::system_extension::native_identity_ref(&[
+    let publication_ref = molten::system_extension::guest_identity_ref(&[
         "native-value-publication-operation-v2",
         &request.request_ref,
         "ingress-callback-receipt",

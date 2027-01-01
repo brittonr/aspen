@@ -37,7 +37,7 @@ pub(super) fn request(
         session,
         &input.request_id,
         "acknowledge",
-        DeliveryOperation::Acknowledge { token: token.clone() },
+        DispatchOperation::Acknowledge { token: token.clone() },
         Vec::new(),
     );
     wake_request(session, &input.request_id, &ingress, &ack, reason)?;
@@ -47,9 +47,9 @@ pub(super) fn request(
 pub(super) fn prepare_work(
     session: &mut super::super::Session,
     input: &crate::addressable_actor::counter::Add,
-    payload: crate::system_extension::NativeCallbackValue,
+    payload: crate::system_extension::GuestCallbackValue,
     ingress_ref: String,
-) -> crate::failures::Result<Option<(crate::node_service_hosting::DeliveryInput, DeliveryToken)>> {
+) -> crate::failures::Result<Option<(crate::node_service_hosting::DeliveryInput, DispatchToken)>> {
     let member = session.member();
     let native = session.observe()?;
     let service = session
@@ -79,7 +79,7 @@ pub(super) fn prepare_work(
         presentation,
         claim_ref: None,
         logical_tick: session.tick,
-        ingress: crate::system_extension::NativeIngressEnvelope {
+        ingress: crate::system_extension::GuestIngressEnvelope {
             schema: crate::system_extension::NATIVE_INGRESS_SCHEMA.to_string(),
             request_ref: ingress_ref,
             endpoint_ref,
@@ -104,7 +104,7 @@ pub(super) fn submit_work(
     session: &mut super::super::Session,
     member: &str,
     presentation: &crate::system_extension::WorkPresentation,
-    payload: &crate::system_extension::NativeCallbackValue,
+    payload: &crate::system_extension::GuestCallbackValue,
     phase: crate::system_extension::LifecyclePhase,
 ) -> crate::failures::Result<()> {
     if phase == crate::system_extension::LifecyclePhase::Drained {
@@ -131,14 +131,14 @@ pub(super) fn submit_work(
 pub(super) fn claim_request(
     session: &mut super::super::Session,
     input: &crate::addressable_actor::counter::Add,
-    payload: &crate::system_extension::NativeCallbackValue,
-) -> crate::failures::Result<Option<DeliveryToken>> {
+    payload: &crate::system_extension::GuestCallbackValue,
+) -> crate::failures::Result<Option<DispatchToken>> {
     let item_ref = &payload.value_ref;
     let enqueue = delivery_request(
         session,
         &input.request_id,
         "enqueue",
-        DeliveryOperation::Enqueue {
+        DispatchOperation::Enqueue {
             item_ref: item_ref.clone(),
             content_ref: payload.value_ref.clone(),
             metadata_ref: payload.value_ref.clone(),
@@ -149,7 +149,7 @@ pub(super) fn claim_request(
     if !session.bridge.retained_enqueue(&enqueue)? {
         apply_delivery(session, &enqueue)?;
     }
-    let claim = delivery_request(session, &input.request_id, "claim", DeliveryOperation::Claim, Vec::new());
+    let claim = delivery_request(session, &input.request_id, "claim", DispatchOperation::Claim, Vec::new());
     if session.bridge.claimable_item(&claim)?.as_deref() != Some(item_ref.as_str()) {
         return Ok(None);
     }
@@ -166,17 +166,17 @@ pub(super) fn wake_request(
     session: &mut super::super::Session,
     request_id: &str,
     ingress: &crate::node_service_hosting::DeliveryInput,
-    ack: &DeliveryRequest,
+    ack: &DispatchCall,
     reason: WakeReason,
 ) -> crate::failures::Result<()> {
-    let wake_ref = identify_actor_wake(&reason);
+    let wake_ref = identify_entity_wake(&reason);
     let tick = session.tick;
     let mut consumer = session.consumer()?;
     let fence = consumer.fence(tick)?;
     let wake = consumer.apply(crate::addressable_actor::native::Apply {
         fence: &fence,
         operation_id: &format!("wake-{}", &request_id[7..]),
-        operation: ActorOperation::Wake { reason },
+        operation: EntityOperation::Wake { reason },
         logical_tick: tick,
         work: Some(ingress),
         acknowledgement: Some(ack),
@@ -184,12 +184,12 @@ pub(super) fn wake_request(
     if !matches!(crate::addressable_actor::public_outcome(&wake), crate::addressable_actor::PublicOutcome::Progress) {
         return Err(super::super::invalid("actor wake did not durably complete its actual native effects"));
     }
-    if wake.final_state.state.phase == ActorPhase::Starting {
+    if wake.final_state.state.phase == EntityPhase::Starting {
         let fence = consumer.fence(tick)?;
         let started = consumer.apply(crate::addressable_actor::native::Apply {
             fence: &fence,
             operation_id: &format!("start-{}", &request_id[7..]),
-            operation: ActorOperation::StartSucceeded { wake_ref },
+            operation: EntityOperation::StartSucceeded { wake_ref },
             logical_tick: tick,
             work: None,
             acknowledgement: None,
@@ -205,8 +205,8 @@ pub(super) fn complete_request(
     session: &mut super::super::Session,
     request_id: &str,
     ingress: crate::node_service_hosting::DeliveryInput,
-    ack: DeliveryRequest,
-    token: DeliveryToken,
+    ack: DispatchCall,
+    token: DispatchToken,
 ) -> crate::failures::Result<serde_json::Value> {
     let tick = session.tick;
     session.signing.prepare(&session.owner.delivery_native_commit_preview(
@@ -221,7 +221,7 @@ pub(super) fn complete_request(
         proof.commit_ref().to_string(),
         proof.state().value_ref.clone(),
     ];
-    let operation = ActorOperation::CompleteDelivery {
+    let operation = EntityOperation::CompleteDelivery {
         delivery_item_ref: ingress.ingress.payload.value_ref.clone(),
         delivery_token_ref: token.token_ref,
         semantic_event_ref: proof.event_ref().to_string(),

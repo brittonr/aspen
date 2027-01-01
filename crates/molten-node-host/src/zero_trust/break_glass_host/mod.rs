@@ -20,7 +20,7 @@ pub use molten_capability_authority_core::zero_trust::VerifiedBreakGlassDrillWit
 #[path = "../breakglass/check.rs"]
 mod check;
 
-pub use check::HostBreakGlassError;
+pub use check::BreakGlassError;
 
 /// Filename inside the capability-rooted host state directory holding pending local break-glass
 /// audit records queued for delayed `molten/observe/1` reconciliation.
@@ -36,7 +36,7 @@ pub(crate) const RECOVERY_CAP_KEY_CONTEXT: &str = "aspen.vault.break-glass-local
 /// Outcome of executing a local zero-network, zero-Raft Break-Glass Local Recovery drill through
 /// `molten-vault-core` and minting its canonical `molten-capability-authority-core` drill witness.
 #[derive(Debug, Clone)]
-pub struct HostBreakGlassDrillExecution {
+pub struct BreakGlassDrillExecution {
     pub vault_outcome: molten_vault_core::BreakGlassRecoveryOutcome,
     pub drill_witness: VerifiedBreakGlassDrillWitness,
 }
@@ -48,7 +48,7 @@ pub struct HostBreakGlassDrillExecution {
 /// mints canonical `molten-capability-authority-core` [`VerifiedBreakGlassDrillWitness`] proofs.
 // r[impl molten.authority.threshold_root_and_break_glass_recovery]
 #[derive(Debug)]
-pub struct HostBreakGlassLocalAdapter {
+pub struct BreakGlassLocalAdapter {
     anchor: molten_vault_core::SealedLocalRecoveryAnchor,
     machine: molten_vault_core::BreakGlassLocalRecoveryMachine,
     state_dir: Option<cap_std::fs::Dir>,
@@ -56,17 +56,17 @@ pub struct HostBreakGlassLocalAdapter {
     pending_reconciliation_refs: Vec<String>,
 }
 
-impl HostBreakGlassLocalAdapter {
+impl BreakGlassLocalAdapter {
     /// Initialize a local Break-Glass host adapter from a locally sealed public-key-only anchor.
     ///
     /// # Errors
-    /// Returns [`HostBreakGlassError::Vault`] if the anchor fails validation.
+    /// Returns [`BreakGlassError::Vault`] if the anchor fails validation.
     pub fn new(
         anchor: molten_vault_core::SealedLocalRecoveryAnchor,
         state_dir: Option<cap_std::fs::Dir>,
-    ) -> Result<Self, HostBreakGlassError> {
+    ) -> Result<Self, BreakGlassError> {
         let machine = molten_vault_core::BreakGlassLocalRecoveryMachine::new(anchor.clone())
-            .map_err(|err| HostBreakGlassError::Vault(err.to_string()))?;
+            .map_err(|err| BreakGlassError::Vault(err.to_string()))?;
         Ok(Self {
             anchor,
             machine,
@@ -119,14 +119,12 @@ impl HostBreakGlassLocalAdapter {
     /// [`BreakGlassLocalRecoveryMachine::issue_console_challenge`].
     ///
     /// # Errors
-    /// Returns [`HostBreakGlassError::Vault`] on invalid key/TTY/TTL or pending-challenge cap.
+    /// Returns [`BreakGlassError::Vault`] on invalid key/TTY/TTL or pending-challenge cap.
     pub fn issue_console_challenge(
         &mut self,
         input: &molten_vault_core::IssueConsoleChallengeInput<'_>,
-    ) -> Result<molten_vault_core::ConsoleRecoveryChallenge, HostBreakGlassError> {
-        self.machine
-            .issue_console_challenge(input)
-            .map_err(|err| HostBreakGlassError::Vault(err.to_string()))
+    ) -> Result<molten_vault_core::ConsoleRecoveryChallenge, BreakGlassError> {
+        self.machine.issue_console_challenge(input).map_err(|err| BreakGlassError::Vault(err.to_string()))
     }
 
     /// Execute local zero-network, zero-Raft Break-Glass recovery through
@@ -135,7 +133,7 @@ impl HostBreakGlassLocalAdapter {
     /// canonical [`VerifiedBreakGlassDrillWitness`] for `cohort_id`.
     ///
     /// # Errors
-    /// Returns [`HostBreakGlassError`] fail-closed on vault recovery denial, tampered audit chain,
+    /// Returns [`BreakGlassError`] fail-closed on vault recovery denial, tampered audit chain,
     /// invalid capability MAC, witness denial, or persistence failure.
     // r[impl molten.authority.threshold_root_and_break_glass_recovery]
     pub fn execute_drill_and_mint_witness(
@@ -144,9 +142,8 @@ impl HostBreakGlassLocalAdapter {
         request: &molten_vault_core::BreakGlassRecoveryRequest,
         ports: &molten_vault_core::BreakGlassRecoveryPorts<'_>,
         now_secs: u64,
-    ) -> Result<HostBreakGlassDrillExecution, HostBreakGlassError> {
-        let outcome =
-            self.machine.execute(request, ports).map_err(|err| HostBreakGlassError::Vault(err.to_string()))?;
+    ) -> Result<BreakGlassDrillExecution, BreakGlassError> {
+        let outcome = self.machine.execute(request, ports).map_err(|err| BreakGlassError::Vault(err.to_string()))?;
 
         let signing_key = check::derive_verification_key(&outcome, &self.anchor, ports)?;
         let mut candidate_chain = self.audit_chain.clone();
@@ -172,13 +169,13 @@ impl HostBreakGlassLocalAdapter {
             check::VaultAuditChainBreakGlassVerifier::new(&candidate_chain, &outcome.capability, &signing_key);
         let drill_witness =
             molten_capability_authority_core::zero_trust::verify_break_glass_drill_receipt(&claim, &verifier, now_secs)
-                .map_err(HostBreakGlassError::AuthorityWitness)?;
+                .map_err(BreakGlassError::AuthorityWitness)?;
 
         self.append_pending_reconciliation_line(&drill_witness, &outcome.audit_receipt.recovery_method)?;
         self.audit_chain = candidate_chain;
         self.pending_reconciliation_refs.push(receipt_ref);
 
-        Ok(HostBreakGlassDrillExecution {
+        Ok(BreakGlassDrillExecution {
             vault_outcome: outcome,
             drill_witness,
         })
@@ -198,9 +195,9 @@ impl HostBreakGlassLocalAdapter {
         capability: &molten_vault_core::BreakGlassRecoveryCapability,
         capability_signing_key: &molten_vault_core::CapabilityAuthorityKey,
         now_secs: u64,
-    ) -> Result<VerifiedBreakGlassDrillWitness, HostBreakGlassError> {
+    ) -> Result<VerifiedBreakGlassDrillWitness, BreakGlassError> {
         let Some(latest) = audit_chain.last() else {
-            return Err(HostBreakGlassError::AuthorityWitness(
+            return Err(BreakGlassError::AuthorityWitness(
                 molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(String::from(
                     "break-glass audit chain is empty",
                 )),
@@ -223,7 +220,7 @@ impl HostBreakGlassLocalAdapter {
         };
         let verifier = check::VaultAuditChainBreakGlassVerifier::new(audit_chain, capability, capability_signing_key);
         molten_capability_authority_core::zero_trust::verify_break_glass_drill_receipt(&claim, &verifier, now_secs)
-            .map_err(HostBreakGlassError::AuthorityWitness)
+            .map_err(BreakGlassError::AuthorityWitness)
     }
 
     /// Drain queued local break-glass audit refs after network connectivity returns and
@@ -236,7 +233,7 @@ impl HostBreakGlassLocalAdapter {
         &self,
         witness: &VerifiedBreakGlassDrillWitness,
         recovery_method: &str,
-    ) -> Result<(), HostBreakGlassError> {
+    ) -> Result<(), BreakGlassError> {
         let Some(dir) = &self.state_dir else {
             return Ok(());
         };
@@ -244,7 +241,7 @@ impl HostBreakGlassLocalAdapter {
         opts.create(true).append(true).follow(cap_fs_ext::FollowSymlinks::No);
         let mut file = dir
             .open_with(HOST_BREAK_GLASS_PENDING_LOG, &opts)
-            .map_err(|err| HostBreakGlassError::PersistenceFailed(err.to_string()))?;
+            .map_err(|err| BreakGlassError::PersistenceFailed(err.to_string()))?;
         writeln!(
             file,
             "node={} cohort={} gen={} kind={} audit={} witness={}",
@@ -255,8 +252,8 @@ impl HostBreakGlassLocalAdapter {
             witness.receipt_ref(),
             witness.witness_ref()
         )
-        .map_err(|err| HostBreakGlassError::PersistenceFailed(err.to_string()))?;
-        file.sync_all().map_err(|err| HostBreakGlassError::PersistenceFailed(err.to_string()))?;
+        .map_err(|err| BreakGlassError::PersistenceFailed(err.to_string()))?;
+        file.sync_all().map_err(|err| BreakGlassError::PersistenceFailed(err.to_string()))?;
         Ok(())
     }
 }

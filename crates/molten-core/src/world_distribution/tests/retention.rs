@@ -7,17 +7,17 @@ use crate::no_std_prelude::*;
 // r[verify molten.world_distribution.retention_roots]
 // r[verify molten.world_distribution.gc_boundary]
 #[test]
-fn complete_retention_inventory_reports_binding_reachability_without_delete_authority() {
+fn complete_keep_inventory_reports_binding_reachability_without_delete_authority() {
     let projection = fixture_projection();
-    let requested = WorldObjectRef::Commit(projection.requested.clone());
+    let requested = ReplicaObjectRef::Commit(projection.requested.clone());
     let mut classes = complete_retention_classes();
     classes
         .iter_mut()
-        .find(|observation| observation.class == WorldRetentionClass::CurrentHead)
+        .find(|observation| observation.class == ReplicaKeepClass::CurrentHead)
         .expect("current head class")
         .roots
         .push(requested);
-    let report = project_world_retention(&WorldRetentionProjectionRequest {
+    let report = project_replica_keep(&ReplicaKeepProjectionRequest {
         snapshot_ref: reference("retention-snapshot"),
         generation_ref: reference("retention-generation"),
         projection: projection.clone(),
@@ -36,22 +36,22 @@ fn complete_retention_inventory_reports_binding_reachability_without_delete_auth
 }
 
 #[test]
-fn stale_remote_state_and_missing_classes_keep_retention_incomplete() {
+fn stale_remote_state_and_missing_classes_keep_incomplete() {
     let projection = fixture_projection();
-    let requested = WorldObjectRef::Commit(projection.requested.clone());
+    let requested = ReplicaObjectRef::Commit(projection.requested.clone());
     let mut classes = complete_retention_classes();
     classes
         .iter_mut()
-        .find(|observation| observation.class == WorldRetentionClass::ActiveExecution)
+        .find(|observation| observation.class == ReplicaKeepClass::ActiveExecution)
         .expect("execution class")
         .observed = false;
     let lease_ref = reference("uncertain-lease");
-    let report = project_world_retention(&WorldRetentionProjectionRequest {
+    let report = project_replica_keep(&ReplicaKeepProjectionRequest {
         snapshot_ref: reference("retention-snapshot-uncertain"),
         generation_ref: reference("retention-generation-uncertain"),
         projection,
         classes,
-        remote_leases: vec![WorldRemoteLeaseObservation {
+        remote_leases: vec![ReplicaRemoteLeaseObservation {
             lease_ref: lease_ref.clone(),
             peer_ref: reference("remote-peer"),
             generation: CURRENT_GENERATION,
@@ -65,7 +65,7 @@ fn stale_remote_state_and_missing_classes_keep_retention_incomplete() {
     })
     .expect("conservative incomplete report");
     assert!(!report.reference_index_complete);
-    assert!(report.missing_classes.contains(&WorldRetentionClass::ActiveExecution));
+    assert!(report.missing_classes.contains(&ReplicaKeepClass::ActiveExecution));
     assert_eq!(report.unresolved_remote, vec![lease_ref]);
     assert_ne!(report.shared_classification, artifact_binding_core::RetirementClassification::Retired);
     assert!(!report.deletion_authorized);

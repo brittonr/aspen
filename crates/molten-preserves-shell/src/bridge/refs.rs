@@ -3,8 +3,8 @@
 
 /// The shell diagnostic for a string the kernel rejected as a content reference: the kernel's
 /// reason followed by the rejected text.
-pub(crate) fn ref_failure(value: &str, error: molten_preserves_core::identity::RefError) -> super::MoltenError {
-    super::MoltenError::invalid_harness(format!("{error}, got {value}"))
+pub(crate) fn ref_failure(value: &str, error: molten_preserves_core::identity::RefError) -> super::Failure {
+    super::Failure::invalid_harness(format!("{error}, got {value}"))
 }
 
 /// Why a value is not `<none>` or `<some "blake3:...">`.
@@ -17,7 +17,7 @@ pub(crate) enum OptionalRefIssue {
         value: String,
         error: molten_preserves_core::identity::RefError,
     },
-    Conversion(super::MoltenError),
+    Conversion(super::Failure),
 }
 
 /// Decodes the single canonical optional-reference encoding with the kernel rule.

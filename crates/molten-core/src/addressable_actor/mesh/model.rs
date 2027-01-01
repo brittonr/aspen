@@ -24,12 +24,12 @@ const ACTOR_DEDUP_IDENTITY_DOMAIN: &str = "onixresearch.molten.addressable-actor
     serde::Serialize
 )]
 #[serde(deny_unknown_fields)]
-pub struct ActorIncarnationFence {
+pub struct EntityIncarnationFence {
     pub placement_epoch: u64,
     pub incarnation_id: u64,
 }
 
-impl ActorIncarnationFence {
+impl EntityIncarnationFence {
     pub const fn is_valid(self) -> bool {
         self.placement_epoch > 0 && self.incarnation_id > 0
     }
@@ -70,7 +70,7 @@ impl ActorIncarnationFence {
 #[derive(Clone, Debug, serde::Deserialize, Eq, PartialEq, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 #[octet::sealed_enum]
-pub enum ActorPlacementAuthority {
+pub enum EntityPlacementAuthority {
     AdvisoryUncommitted {
         source_node_id: String,
         observed_epoch_hint: u64,
@@ -86,19 +86,19 @@ pub enum ActorPlacementAuthority {
 /// Placement record binding a generic [`ActorUri`] to an owner node and incarnation fence.
 #[derive(Clone, Debug, serde::Deserialize, Eq, PartialEq, serde::Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct CommittedActorPlacement {
+pub struct CommittedEntityPlacement {
     pub schema: String,
-    pub actor_uri: super::uri::ActorUri,
+    pub actor_uri: super::uri::EntityLocator,
     pub owner_node: String,
-    pub fence: ActorIncarnationFence,
-    pub authority: ActorPlacementAuthority,
+    pub fence: EntityIncarnationFence,
+    pub authority: EntityPlacementAuthority,
 }
 
 /// Deterministic retry-deduplication key independent of owner node or placement epoch.
 // r[impl molten.addressable_actor.location_transparent_cluster_mesh]
 #[derive(Clone, Debug, serde::Deserialize, Eq, Ord, PartialEq, PartialOrd, serde::Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ActorInvocationDedupKey {
+pub struct EntityInvocationDedupKey {
     pub schema: String,
     pub actor_uri: String,
     pub logical_request_id: String,
@@ -106,17 +106,17 @@ pub struct ActorInvocationDedupKey {
     pub dedup_ref: String,
 }
 
-impl ActorInvocationDedupKey {
+impl EntityInvocationDedupKey {
     /// Derives a canonical deduplication key from `(actor_uri, logical_request_id, payload)`.
     pub fn derive(
-        actor_uri: &super::uri::ActorUri,
+        actor_uri: &super::uri::EntityLocator,
         logical_request_id: &str,
         payload: &[u8],
-    ) -> Result<Self, super::uri::ActorMeshIssue> {
+    ) -> Result<Self, super::uri::EntityFabricnetIssue> {
         if !crate::fabric::valid_fabric_token(logical_request_id)
             || logical_request_id.len() > super::uri::MAX_ACTOR_LOGICAL_REQUEST_ID_BYTES
         {
-            return Err(super::uri::ActorMeshIssue::MalformedLogicalRequestId);
+            return Err(super::uri::EntityFabricnetIssue::MalformedLogicalRequestId);
         }
         let canonical_uri = actor_uri.canonical_uri();
         let payload_ref = format!("blake3:{}", blake3::hash(payload).to_hex());
@@ -139,14 +139,14 @@ impl ActorInvocationDedupKey {
 /// Comparison bundle for classifying an incoming invocation against a committed dedup key.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DedupComparison<'a> {
-    pub committed: &'a ActorInvocationDedupKey,
-    pub incoming: &'a ActorInvocationDedupKey,
+    pub committed: &'a EntityInvocationDedupKey,
+    pub incoming: &'a EntityInvocationDedupKey,
 }
 
 /// Deterministic deduplication classification for an incoming logical invocation.
 #[derive(Clone, Copy, Debug, serde::Deserialize, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum ActorDedupVerdict {
+pub enum EntityDedupVerdict {
     ExactReplay,
     PayloadConflict,
     Distinct,
@@ -155,7 +155,7 @@ pub enum ActorDedupVerdict {
 /// Canonical outcome classification for location-transparent cluster actor invocations.
 #[derive(Clone, Copy, Debug, serde::Deserialize, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum ActorInvocationOutcomeClass {
+pub enum EntityInvocationOutcomeClass {
     Committed,
     DeduplicatedReplay,
     UncertainPostEffect,
@@ -165,6 +165,6 @@ pub enum ActorInvocationOutcomeClass {
 /// Named previous/next placements for validating a fenced failover transition.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FailoverFenceTransition<'a> {
-    pub previous: &'a CommittedActorPlacement,
-    pub next: &'a CommittedActorPlacement,
+    pub previous: &'a CommittedEntityPlacement,
+    pub next: &'a CommittedEntityPlacement,
 }

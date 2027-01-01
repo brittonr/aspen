@@ -13,7 +13,7 @@ const STANDALONE_FAILURE_CODE: &str = "molten-supplied-cryptographic-verificatio
 const AUTHORITY_BOUNDARY: &str = "standalone authentication is diagnostic input only; Molten retains key generation, signing, storage, capability, federation, transport, runtime, evidence, deployment, and release authority";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MoltenArtifactAuthStatementInput<'a> {
+pub struct ArtifactAuthStatementInput<'a> {
     pub profile: &'a CryptoAdapterProfile,
     pub request: &'a VerificationRequest,
     pub producer_id: &'a str,
@@ -22,7 +22,7 @@ pub struct MoltenArtifactAuthStatementInput<'a> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MoltenArtifactAuthObservation<'a> {
+pub struct ArtifactAuthObservation<'a> {
     pub profile: &'a CryptoAdapterProfile,
     pub request: &'a VerificationRequest,
     pub producer_id: &'a str,
@@ -32,7 +32,7 @@ pub struct MoltenArtifactAuthObservation<'a> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MoltenArtifactAuthCompatibility {
+pub struct ArtifactAuthCompatibility {
     pub case_explained: bool,
     pub preimage_class: String,
     pub identity_drift_explained: bool,
@@ -48,10 +48,10 @@ pub struct MoltenArtifactAuthCompatibility {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MoltenArtifactAuthReport {
+pub struct ArtifactAuthReport {
     pub legacy: VerificationDecision,
     pub standalone: Option<artifact_auth_core::AuthenticationDecision>,
-    pub compatibility: MoltenArtifactAuthCompatibility,
+    pub compatibility: ArtifactAuthCompatibility,
     pub opaque_handle_authority_retained: bool,
     pub backend_authority_retained: bool,
     pub rotation_authority_retained: bool,
@@ -61,7 +61,7 @@ pub struct MoltenArtifactAuthReport {
 // r[impl molten.artifact_auth_adoption.authority]
 // r[impl molten.artifact_auth_adoption.cutover]
 #[must_use]
-pub fn evaluate_artifact_auth_dual_run(observation: &MoltenArtifactAuthObservation<'_>) -> MoltenArtifactAuthReport {
+pub fn evaluate_artifact_auth_dual_run(observation: &ArtifactAuthObservation<'_>) -> ArtifactAuthReport {
     let legacy = evaluate_verification(observation.profile, observation.request);
     let mapped = map_observation(observation);
     let standalone = mapped
@@ -70,7 +70,7 @@ pub fn evaluate_artifact_auth_dual_run(observation: &MoltenArtifactAuthObservati
         .map(|(policy, scope, evidence)| artifact_auth_core::evaluate_authentication(policy, scope, evidence));
     let mapping_blockers = mapped.err().unwrap_or_default();
     let compatibility = drift::compare_decisions(observation, &legacy, standalone.as_ref(), mapping_blockers);
-    MoltenArtifactAuthReport {
+    ArtifactAuthReport {
         legacy,
         standalone,
         compatibility,
@@ -87,14 +87,14 @@ pub fn evaluate_artifact_auth_dual_run(observation: &MoltenArtifactAuthObservati
 /// This pure mapping performs no signing or verification and never consumes the
 /// legacy cryptographic decision as standalone proof.
 pub fn map_artifact_auth_statement(
-    input: &MoltenArtifactAuthStatementInput<'_>,
+    input: &ArtifactAuthStatementInput<'_>,
 ) -> Result<artifact_auth_core::ArtifactStatement, Vec<String>> {
     let (_, _, statement) = map_statement_and_policy(input)?;
     Ok(statement)
 }
 
 fn map_observation(
-    observation: &MoltenArtifactAuthObservation<'_>,
+    observation: &ArtifactAuthObservation<'_>,
 ) -> Result<
     (
         artifact_auth_core::AuthenticationPolicy,
@@ -103,7 +103,7 @@ fn map_observation(
     ),
     Vec<String>,
 > {
-    let input = MoltenArtifactAuthStatementInput {
+    let input = ArtifactAuthStatementInput {
         profile: observation.profile,
         request: observation.request,
         producer_id: observation.producer_id,
@@ -120,7 +120,7 @@ fn map_observation(
 }
 
 fn map_statement_and_policy(
-    input: &MoltenArtifactAuthStatementInput<'_>,
+    input: &ArtifactAuthStatementInput<'_>,
 ) -> Result<
     (
         artifact_auth_core::AuthenticationPolicy,
@@ -203,16 +203,27 @@ const fn map_currentness(currentness: KeyCurrentness) -> artifact_auth_core::Key
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum VerificationVerdict {
+    Unverified,
+    Verified,
+}
+
 pub fn standalone_observation(
     key_ref: &str,
-    verified: bool,
+    outcome: VerificationVerdict,
 ) -> Result<artifact_auth_core::CryptographicObservation, String> {
+    let is_verified = match outcome {
+        VerificationVerdict::Unverified => false,
+        VerificationVerdict::Verified => true,
+    };
     let key_identity = artifact_ref(artifact_auth_core::ED25519_PUBLIC_KEY_PROFILE_V1, key_ref, "key_ref")
         .map_err(|issues| issues.join(","))?;
     Ok(artifact_auth_core::CryptographicObservation {
         algorithm: artifact_auth_core::ALGORITHM_ED25519.to_string(),
         key_identity,
-        verified,
-        failure_code: (!verified).then(|| STANDALONE_FAILURE_CODE.to_string()),
+        verified: is_verified,
+        failure_code: (!is_verified).then(|| STANDALONE_FAILURE_CODE.to_string()),
     })
 }

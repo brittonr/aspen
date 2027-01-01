@@ -26,42 +26,40 @@ pub(super) fn commit(label: &str) -> molten_core::world_commit::WorldCommitRef {
     molten_core::world_commit::WorldCommitRef::new(reference(label)).expect("commit ref")
 }
 
-pub(super) fn branch() -> molten_core::world_head::WorldBranchId {
-    molten_core::world_head::WorldBranchId::new("main").expect("branch")
+pub(super) fn branch() -> molten_core::world_head::TipBranchId {
+    molten_core::world_head::TipBranchId::new("main").expect("branch")
 }
 
 pub(super) fn policy_ref() -> molten_core::world_head::WorldHeadPolicyRef {
     molten_core::world_head::WorldHeadPolicyRef::new(reference("head-policy")).expect("policy ref")
 }
 
-pub(super) fn history() -> Vec<molten_core::world_head::WorldCommitHistoryNode> {
+pub(super) fn history() -> Vec<molten_core::world_head::TipCommitHistoryNode> {
     vec![
-        molten_core::world_head::WorldCommitHistoryNode {
+        molten_core::world_head::TipCommitHistoryNode {
             commit: commit("root"),
             parents: Vec::new(),
         },
-        molten_core::world_head::WorldCommitHistoryNode {
+        molten_core::world_head::TipCommitHistoryNode {
             commit: commit("left"),
             parents: vec![commit("root")],
         },
-        molten_core::world_head::WorldCommitHistoryNode {
+        molten_core::world_head::TipCommitHistoryNode {
             commit: commit("right"),
             parents: vec![commit("root")],
         },
     ]
 }
 
-pub(super) fn world_policy() -> molten_core::world_head::WorldHeadPolicy {
-    molten_core::world_head::WorldHeadPolicy {
+pub(super) fn world_policy() -> molten_core::world_head::TipPolicy {
+    molten_core::world_head::TipPolicy {
         policy_ref: policy_ref(),
-        allowed_branch_classes: std::collections::BTreeSet::from([molten_core::world_head::WorldBranchClass::Local]),
+        allowed_branch_classes: std::collections::BTreeSet::from([molten_core::world_head::TipBranchClass::Local]),
         allowed_purposes: std::collections::BTreeSet::from([
-            molten_core::world_head::WorldHeadPurpose::Create,
-            molten_core::world_head::WorldHeadPurpose::Advance,
+            molten_core::world_head::TipPurpose::Create,
+            molten_core::world_head::TipPurpose::Advance,
         ]),
-        allowed_signer_roles: std::collections::BTreeSet::from([
-            molten_core::world_head::WorldHeadSignerRole::Maintainer,
-        ]),
+        allowed_signer_roles: std::collections::BTreeSet::from([molten_core::world_head::TipSignerRole::Maintainer]),
         signature_threshold: usize::from(SIGNATURE_THRESHOLD),
         max_conflicts: molten_core::world_head::MAX_WORLD_HEAD_CONFLICTS,
         allow_recovery: false,
@@ -69,29 +67,29 @@ pub(super) fn world_policy() -> molten_core::world_head::WorldHeadPolicy {
     }
 }
 
-pub(super) fn create_claim() -> molten_core::world_head::WorldHeadClaim {
-    molten_core::world_head::WorldHeadClaim {
+pub(super) fn create_claim() -> molten_core::world_head::TipClaim {
+    molten_core::world_head::TipClaim {
         branch_id: branch(),
-        branch_class: molten_core::world_head::WorldBranchClass::Local,
+        branch_class: molten_core::world_head::TipBranchClass::Local,
         expected_head: None,
         successor_head: commit("root"),
         expected_generation: 0,
         successor_generation: INITIAL_GENERATION,
-        purpose: molten_core::world_head::WorldHeadPurpose::Create,
+        purpose: molten_core::world_head::TipPurpose::Create,
         policy_ref: policy_ref(),
         source_heads: Vec::new(),
     }
 }
 
-pub(super) fn advance_claim(successor: &str) -> molten_core::world_head::WorldHeadClaim {
-    molten_core::world_head::WorldHeadClaim {
+pub(super) fn advance_claim(successor: &str) -> molten_core::world_head::TipClaim {
+    molten_core::world_head::TipClaim {
         branch_id: branch(),
-        branch_class: molten_core::world_head::WorldBranchClass::Local,
+        branch_class: molten_core::world_head::TipBranchClass::Local,
         expected_head: Some(commit("root")),
         successor_head: commit(successor),
         expected_generation: INITIAL_GENERATION,
         successor_generation: NEXT_GENERATION,
-        purpose: molten_core::world_head::WorldHeadPurpose::Advance,
+        purpose: molten_core::world_head::TipPurpose::Advance,
         policy_ref: policy_ref(),
         source_heads: Vec::new(),
     }
@@ -138,11 +136,10 @@ pub(super) fn signing_adapter<'a>(
 
 pub(super) fn signed_request(
     signer: &mut LocalWorldHeadSigningAdapter<'_>,
-    claim: molten_core::world_head::WorldHeadClaim,
+    claim: molten_core::world_head::TipClaim,
 ) -> WorldHeadExecutionRequest {
-    let (_, carrier, _) =
-        sign_world_head_claim(signer, &claim, molten_core::world_head::WorldHeadSignerRole::Maintainer)
-            .expect("signed world-head claim");
+    let (_, carrier, _) = sign_world_head_claim(signer, &claim, molten_core::world_head::TipSignerRole::Maintainer)
+        .expect("signed world-head claim");
     let policy = authentication_policy(&carrier);
     WorldHeadExecutionRequest {
         claim,
@@ -150,11 +147,11 @@ pub(super) fn signed_request(
         policy: world_policy(),
         authentication_policy: policy,
         signatures: vec![carrier],
-        currentness: molten_core::world_head::WorldHeadCurrentnessObservation {
+        currentness: molten_core::world_head::TipCurrentnessObservation {
             durable_generation_observed: true,
             independent_ref: None,
         },
-        bounds: molten_core::world_head::WorldHeadBounds::standard(),
+        bounds: molten_core::world_head::TipBounds::standard(),
     }
 }
 
@@ -164,7 +161,7 @@ pub(super) struct TestAuthority {
     pub(super) stale_on_recheck: bool,
     pub(super) withdraw_signer_on_recheck: bool,
     pub(super) calls: usize,
-    pub(super) signer_roles: Vec<molten_core::world_head::WorldHeadSignerRole>,
+    pub(super) signer_roles: Vec<molten_core::world_head::TipSignerRole>,
 }
 
 impl TestAuthority {
@@ -183,7 +180,7 @@ impl TestAuthority {
 impl WorldHeadSignerAuthorityPort for TestAuthority {
     fn signer_authority(
         &mut self,
-        _claim: &molten_core::world_head::WorldHeadClaim,
+        _claim: &molten_core::world_head::TipClaim,
         signer: &WorldHeadVerifiedSigner<'_>,
     ) -> std::result::Result<bool, WorldHeadPortError> {
         self.signer_roles.push(signer.role);
@@ -196,10 +193,10 @@ impl WorldHeadSignerAuthorityPort for TestAuthority {
 impl WorldHeadAuthorityPort for TestAuthority {
     fn observe_authority(
         &mut self,
-        _branch_id: &molten_core::world_head::WorldBranchId,
+        _branch_id: &molten_core::world_head::TipBranchId,
         policy_ref: &molten_core::world_head::WorldHeadPolicyRef,
         expected_generation: u64,
-    ) -> std::result::Result<molten_core::world_head::WorldHeadAuthorityObservation, WorldHeadPortError> {
+    ) -> std::result::Result<molten_core::world_head::TipAuthorityObservation, WorldHeadPortError> {
         self.calls = self.calls.saturating_add(1);
         // A recheck that observes a concurrent generation makes the local CAS report `Stale`.
         let is_recheck = self.calls > 1;
@@ -208,7 +205,7 @@ impl WorldHeadAuthorityPort for TestAuthority {
         } else {
             expected_generation
         };
-        Ok(molten_core::world_head::WorldHeadAuthorityObservation {
+        Ok(molten_core::world_head::TipAuthorityObservation {
             authority_ref: molten_core::world_head::WorldHeadAuthorityRef::new(reference("authority-observation"))
                 .expect("authority ref"),
             policy_ref: policy_ref.clone(),

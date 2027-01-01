@@ -266,7 +266,7 @@ fn malformed_requests_are_denied() {
         "unsupported catalog MCP request schema x; expected molten.catalog.mcp-request.v1"
     );
     assert!(console::mcp_request_value("", Vec::new()).is_err());
-    let flagged = console::mcp_request_value("catalog.view", vec![record("payload", vec![bool_value(true)])]);
+    let flagged = console::mcp_request_value("catalog.view", vec![record("payload", vec![true_value()])]);
     assert_eq!((console::is_read_only("catalog.view"), flagged.is_ok()), (true, true));
     assert!(!console::is_read_only("catalog.install"));
 }

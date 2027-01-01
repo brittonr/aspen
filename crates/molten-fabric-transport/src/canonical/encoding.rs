@@ -137,7 +137,10 @@ pub(super) fn event(event: TransportEvent) -> molten_node_host::error::Result<Ev
         field("failure", optional_string(event.failure.map(|failure| failure.as_str()))),
         field("delivery", molten_preserves_shell::string(event.delivery.as_str())),
         field("retry", molten_preserves_shell::string(event.retry.as_str())),
-        field("terminal", molten_preserves_shell::bool_value(event.terminal)),
+        field(
+            "terminal",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(event.terminal)),
+        ),
         checks(&[
             "opaque-generation-scoped-handles",
             "identity-classes-separated",

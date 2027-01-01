@@ -21,8 +21,8 @@ pub struct ReplayObservationDemand {
 /// The admitted observations of one replay, consumed in logical order.
 #[derive(Debug)]
 pub struct SealedReplayObservations {
-    inventory: ReplaySourceInventory,
-    pending: std::collections::BTreeMap<(u64, u64), RecordedReplayObservation>,
+    inventory: PlaybackSourceManifest,
+    pending: std::collections::BTreeMap<(u64, u64), RecordedPlaybackSighting>,
     effect_attempts: u32,
     demand_violations: u32,
 }
@@ -30,10 +30,10 @@ pub struct SealedReplayObservations {
 impl SealedReplayObservations {
     /// Seal the observations of an admitted boundary.
     pub fn new(
-        boundary: &WorldReplayObservationBoundary,
-        trace: &WorldTransitionTrace,
+        boundary: &PlaybackSightingEdge,
+        trace: &PlaybackTransitionTrail,
     ) -> molten_node_host::error::Result<Self> {
-        admit_replay_observations(boundary, trace).map_err(|blockers| {
+        admit_playback_observations(boundary, trace).map_err(|blockers| {
             molten_node_host::error::Failure::invalid_harness(format!(
                 "world replay observation boundary is blocked: {blockers:?}"
             ))
@@ -64,7 +64,7 @@ impl SealedReplayObservations {
     pub fn observe(
         &mut self,
         demand: &ReplayObservationDemand,
-    ) -> molten_node_host::error::Result<RecordedReplayObservation> {
+    ) -> molten_node_host::error::Result<RecordedPlaybackSighting> {
         let key = match self.admitted_demand_key(demand) {
             Ok(key) => key,
             Err(reason) => {
@@ -79,7 +79,7 @@ impl SealedReplayObservations {
     fn admitted_demand_key(&self, demand: &ReplayObservationDemand) -> std::result::Result<(u64, u64), &'static str> {
         match self.inventory.source(&demand.source_id).map(|source| source.handling) {
             None => return Err("unknown source"),
-            Some(ReplaySourceHandling::RecordedObservation) => {}
+            Some(PlaybackSourceHandling::RecordedObservation) => {}
             Some(_) => return Err("source is not replayed from recorded observations"),
         }
         let key = (demand.step_position, demand.logical_position);

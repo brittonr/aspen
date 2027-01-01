@@ -15,7 +15,7 @@ pub(super) const MAX_INSTANCE_COLLECTION_ITEMS: usize = 1_024;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CanonicalInstanceRecord {
     pub record_ref: String,
-    pub record: NativeInstanceRecord,
+    pub record: GuestInstanceRecord,
     pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }
@@ -28,11 +28,11 @@ pub enum Error {
 }
 
 pub trait NativeHostJournal {
-    fn save_instance(&mut self, record: &NativeInstanceRecord) -> Result<CanonicalInstanceRecord, Error>;
+    fn save_instance(&mut self, record: &GuestInstanceRecord) -> Result<CanonicalInstanceRecord, Error>;
 
-    fn latest_instance(&self, instance_id: &str) -> Result<Option<NativeInstanceRecord>, Error>;
+    fn latest_instance(&self, instance_id: &str) -> Result<Option<GuestInstanceRecord>, Error>;
 
-    fn history(&self, instance_id: &str) -> Result<Vec<NativeInstanceRecord>, Error>;
+    fn history(&self, instance_id: &str) -> Result<Vec<GuestInstanceRecord>, Error>;
 }
 
 #[derive(Debug, Clone)]
@@ -54,13 +54,13 @@ impl Default for InMemory {
 }
 
 impl NativeHostJournal for InMemory {
-    fn save_instance(&mut self, record: &NativeInstanceRecord) -> Result<CanonicalInstanceRecord, Error> {
+    fn save_instance(&mut self, record: &GuestInstanceRecord) -> Result<CanonicalInstanceRecord, Error> {
         let canonical = canonical_instance_record(record).map_err(invalid)?;
         self.records.push(canonical.clone());
         Ok(canonical)
     }
 
-    fn latest_instance(&self, instance_id: &str) -> Result<Option<NativeInstanceRecord>, Error> {
+    fn latest_instance(&self, instance_id: &str) -> Result<Option<GuestInstanceRecord>, Error> {
         Ok(self
             .records
             .iter()
@@ -69,7 +69,7 @@ impl NativeHostJournal for InMemory {
             .map(|record| record.record.clone()))
     }
 
-    fn history(&self, instance_id: &str) -> Result<Vec<NativeInstanceRecord>, Error> {
+    fn history(&self, instance_id: &str) -> Result<Vec<GuestInstanceRecord>, Error> {
         Ok(self
             .records
             .iter()
@@ -95,7 +95,7 @@ impl Durable {
 
 // r[impl molten.system_extension.native_host.durability]
 impl NativeHostJournal for Durable {
-    fn save_instance(&mut self, record: &NativeInstanceRecord) -> Result<CanonicalInstanceRecord, Error> {
+    fn save_instance(&mut self, record: &GuestInstanceRecord) -> Result<CanonicalInstanceRecord, Error> {
         let canonical = canonical_instance_record(record).map_err(invalid)?;
         let descriptor = &self.adapter.state().descriptor;
         let expected_sequence = self
@@ -117,7 +117,7 @@ impl NativeHostJournal for Durable {
         Ok(canonical)
     }
 
-    fn latest_instance(&self, instance_id: &str) -> Result<Option<NativeInstanceRecord>, Error> {
+    fn latest_instance(&self, instance_id: &str) -> Result<Option<GuestInstanceRecord>, Error> {
         for record in self.adapter.state().durable_log.iter().rev() {
             let decoded = decode_instance_record(&record.value).map_err(invalid)?;
             if decoded.instance_id == instance_id {
@@ -127,7 +127,7 @@ impl NativeHostJournal for Durable {
         Ok(None)
     }
 
-    fn history(&self, instance_id: &str) -> Result<Vec<NativeInstanceRecord>, Error> {
+    fn history(&self, instance_id: &str) -> Result<Vec<GuestInstanceRecord>, Error> {
         self.adapter
             .state()
             .durable_log
@@ -142,7 +142,7 @@ impl NativeHostJournal for Durable {
 
 // r[impl molten.system_extension.native_host.durability]
 pub fn canonical_instance_record(
-    record_input: &NativeInstanceRecord,
+    record_input: &GuestInstanceRecord,
 ) -> crate::failures::Result<CanonicalInstanceRecord> {
     let value = instance_value(record_input);
     let record_ref = crate::codec::canonical_hash(&value)?;
@@ -156,14 +156,14 @@ pub fn canonical_instance_record(
 }
 
 // r[impl molten.system_extension.native_host.durability]
-pub fn decode_instance_record(bytes: &[u8]) -> crate::failures::Result<NativeInstanceRecord> {
+pub fn decode_instance_record(bytes: &[u8]) -> crate::failures::Result<GuestInstanceRecord> {
     let decoded = crate::codec::strict_canonical_decode(bytes)?;
     let fields = crate::codec::simple_record_fields(&decoded.value, INSTANCE_RECORD, INSTANCE_FIELD_COUNT)?;
     let schema = crate::codec::required_string_field(&fields[0], "native instance schema")?;
     if schema != NATIVE_INSTANCE_STATE_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness("native instance schema mismatch"));
     }
-    Ok(NativeInstanceRecord {
+    Ok(GuestInstanceRecord {
         schema,
         instance_id: crate::codec::required_string_field(&fields[1], "native instance id")?,
         extension_id: crate::codec::required_string_field(&fields[2], "native extension id")?,
@@ -186,7 +186,7 @@ pub fn decode_instance_record(bytes: &[u8]) -> crate::failures::Result<NativeIns
     })
 }
 
-fn instance_value(instance: &NativeInstanceRecord) -> preserves::IOValue {
+fn instance_value(instance: &GuestInstanceRecord) -> preserves::IOValue {
     crate::codec::record(INSTANCE_RECORD, vec![
         crate::codec::string(&instance.schema),
         crate::codec::string(&instance.instance_id),
@@ -206,7 +206,7 @@ fn instance_value(instance: &NativeInstanceRecord) -> preserves::IOValue {
         crate::codec::sequence(instance.completed_operations.iter().map(operation_value).collect()),
         ref_sequence(&instance.completed_operation_refs),
         ref_sequence(&instance.evidence_refs),
-        crate::codec::bool_value(instance.is_accepting_ingress),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(instance.is_accepting_ingress)),
     ])
 }
 
@@ -232,7 +232,7 @@ fn usage_value(usage: ResourceUsage) -> preserves::IOValue {
     ])
 }
 
-fn operation_value(operation: &NativeOperationRecord) -> preserves::IOValue {
+fn operation_value(operation: &GuestOperationRecord) -> preserves::IOValue {
     crate::codec::record(OPERATION_RECORD, vec![
         crate::codec::string(&operation.schema),
         crate::codec::string(&operation.operation_ref),
@@ -241,7 +241,7 @@ fn operation_value(operation: &NativeOperationRecord) -> preserves::IOValue {
         crate::codec::u64_value(operation.generation.get()),
         crate::codec::string(operation.state.as_str()),
         optional_ref_value(operation.terminal_ref.as_deref()),
-        crate::codec::bool_value(operation.is_retry_permitted),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(operation.is_retry_permitted)),
     ])
 }
 
@@ -273,7 +273,7 @@ fn parse_usage(value: &preserves::Value<preserves::IOValue>) -> crate::failures:
 
 fn parse_operations(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::failures::Result<Vec<NativeOperationRecord>> {
+) -> crate::failures::Result<Vec<GuestOperationRecord>> {
     let values = crate::codec::required_sequence_field(value, "native operations")?;
     require_item_bound(values.len(), "native operations")?;
     values.iter().map(parse_operation).collect()

@@ -20,7 +20,7 @@ fn exercise_positive() {
     .expect("mixed schema preparation");
     assert_eq!(adapter.calls, 1, "target-schema values must not be migrated");
     assert_eq!(plan.migrations.len(), 1);
-    let WorldMergeOutput::Generated(generated) = &plan.outputs[0].output else {
+    let JoinOutput::Generated(generated) = &plan.outputs[0].output else {
         panic!("converted bytes cannot retain old root identity");
     };
     assert_eq!(generated.bytes.as_deref(), Some(b"modern-left".as_slice()));
@@ -68,11 +68,11 @@ fn exercise_positive() {
     );
 }
 
-fn assert_conversion_evidence(plan: &WorldMergePlan, request: &WorldMergeRequest) {
+fn assert_conversion_evidence(plan: &JoinPlan, request: &JoinRequest) {
     let original_source = &request.roots[0].left;
     let evidence = &plan.migrations[0];
     let conversion = evidence.conversion();
-    assert_eq!(conversion.side(), WorldMergeInputSide::Left);
+    assert_eq!(conversion.side(), JoinInputSide::Left);
     assert_eq!(conversion.original_root(), original_source.root.as_ref().expect("source root"));
     assert_eq!(
         conversion.binding(),
@@ -108,7 +108,7 @@ fn assert_conversion_evidence(plan: &WorldMergePlan, request: &WorldMergeRequest
 
 fn exercise_absent_positive() {
     let (mut request, memory) = fixture();
-    let absent = WorldMergeValue {
+    let absent = JoinValue {
         root: None,
         schema_ref: None,
         available: true,
@@ -130,8 +130,8 @@ fn exercise_absent_positive() {
     .expect("absent sides do not need migration");
     assert_eq!(adapter.calls, 1, "absent sides must not invoke the adapter");
     assert_eq!(plan.migrations.len(), 1);
-    assert_eq!(plan.migrations[0].conversion().side(), WorldMergeInputSide::Left);
-    let WorldMergeOutput::Generated(generated) = &plan.outputs[0].output else {
+    assert_eq!(plan.migrations[0].conversion().side(), JoinInputSide::Left);
+    let JoinOutput::Generated(generated) = &plan.outputs[0].output else {
         panic!("converted present side is generated data");
     };
     assert_eq!(generated.bytes.as_deref(), Some(b"modern-left".as_slice()));

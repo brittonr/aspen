@@ -7,14 +7,14 @@ const EXECUTION_SOURCE_RECORD: &str = "fabric-execution-source-v1";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Profile {
-    pub profile: AdmittedExecutionProfile,
+    pub profile: AdmittedRunnerSpec,
     pub profile_ref: String,
     pub value: preserves::IOValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
-    pub plan: AdmittedExecutionPlan,
+    pub plan: AdmittedRunnerPlan,
     pub request_ref: String,
     pub value: preserves::IOValue,
 }
@@ -29,7 +29,7 @@ pub struct Receipt {
     pub process: ProcessObservation,
     pub stdout_publication: StreamPublication,
     pub stderr_publication: StreamPublication,
-    pub non_claims: Vec<ExecutionNonClaim>,
+    pub non_claims: Vec<RunnerNonClaim>,
     pub value: preserves::IOValue,
 }
 
@@ -39,15 +39,15 @@ pub struct BoundedExecSourceCohort {
     pub revision: String,
     pub license: String,
     pub package: String,
-    pub platform: ExecutionPlatform,
-    pub non_claims: Vec<ExecutionNonClaim>,
+    pub platform: RunnerPlatform,
+    pub non_claims: Vec<RunnerNonClaim>,
     pub source_ref: String,
     pub value: preserves::IOValue,
 }
 
 // r[impl molten.fabric_execution.component_pin]
 pub fn bounded_exec_source_cohort(
-    platform: ExecutionPlatform,
+    platform: RunnerPlatform,
 ) -> molten_node_host::error::Result<BoundedExecSourceCohort> {
     let value = molten_preserves_shell::record(EXECUTION_SOURCE_RECORD, vec![
         field("repository", molten_preserves_shell::string(BOUNDED_EXEC_REPOSITORY)),
@@ -80,9 +80,8 @@ pub fn bounded_exec_source_cohort(
 
 // r[impl molten.fabric_execution.port_contract]
 // r[impl molten.fabric_execution.nonclaims]
-pub fn admit_profile(descriptor: &ExecutionProfileDescriptor) -> molten_node_host::error::Result<Profile> {
-    let profile =
-        admit_execution_profile(descriptor).map_err(|issues| validation_error("execution profile", &issues))?;
+pub fn admit_profile(descriptor: &RunnerSpecDescriptor) -> molten_node_host::error::Result<Profile> {
+    let profile = admit_runner_profile(descriptor).map_err(|issues| validation_error("execution profile", &issues))?;
     let value = profile_value(&profile);
     let profile_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(Profile {
@@ -96,12 +95,12 @@ pub fn admit_profile(descriptor: &ExecutionProfileDescriptor) -> molten_node_hos
 // r[impl molten.fabric_execution.authority]
 pub fn admit_request(
     profile: &Profile,
-    request: &ExecutionRequest,
-    authority: &ExecutionAuthorityFacts,
-    resources: ExecutionResourceGrant,
+    request: &RunnerJob,
+    authority: &RunnerAuthorityFacts,
+    resources: RunnerResourceGrant,
     active_generation: u64,
 ) -> molten_node_host::error::Result<Request> {
-    let plan = admit_execution_request(&profile.profile, request, authority, resources, active_generation)
+    let plan = admit_runner_request(&profile.profile, request, authority, resources, active_generation)
         .map_err(|issues| validation_error("execution request", &issues))?;
     let value = request_value(&plan, &profile.profile_ref);
     let request_ref = molten_preserves_shell::canonical_hash(&value)?;
@@ -121,7 +120,7 @@ pub fn receipt(
     stdout_publication: StreamPublication,
     stderr_publication: StreamPublication,
 ) -> molten_node_host::error::Result<Receipt> {
-    admit_execution_completion(
+    admit_runner_completion(
         &request.plan.request.identity(),
         &request.plan.request.identity(),
         process.lifecycle,
@@ -147,11 +146,11 @@ pub fn receipt(
 // r[impl molten.fabric_execution.port_contract]
 pub fn fabric_execution_port_descriptor(profile: &Profile) -> molten_transport_fabric::fabric::FabricPortDescriptor {
     let (determinism, replay) = match profile.profile.descriptor.kind {
-        ExecutionProfileKind::LiveBoundedProcess => (
+        RunnerSpecKind::LiveBoundedProcess => (
             molten_transport_fabric::fabric::DeterminismClass::ExternalEffect,
             molten_transport_fabric::fabric::ReplayClass::RecordedEffectRequired,
         ),
-        ExecutionProfileKind::DeterministicSimulation => (
+        RunnerSpecKind::DeterministicSimulation => (
             molten_transport_fabric::fabric::DeterminismClass::DeterministicWithRecordedInputs,
             molten_transport_fabric::fabric::ReplayClass::Recompute,
         ),

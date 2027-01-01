@@ -37,7 +37,7 @@ pub struct ProllyPublicationReceipt {
     pub prior_root_ref: Option<RootRef>,
     pub next_root_ref: RootRef,
     pub generation: u64,
-    pub staged_block_refs: Vec<NodeRef>,
+    pub staged_block_refs: Vec<PageRef>,
     pub status: ProllyPublicationStatus,
     pub authorizes_future_mutation: bool,
     pub deletion_authorized: bool,

@@ -11,7 +11,7 @@ pub(super) trait NativeActivation {
         &mut self,
         service_id: &str,
         tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord>;
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord>;
 }
 
 pub(super) struct Native<'a> {
@@ -31,7 +31,7 @@ impl NativeActivation for Native<'_> {
         &mut self,
         service_id: &str,
         tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         self.owner.actor_rewake(service_id, tick)
     }
 }

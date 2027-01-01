@@ -21,11 +21,11 @@ impl Blake3IdentityDeriver for Deriver {
 }
 
 pub(super) fn transactional_plan(
-    request: &WorldPromotionRequest,
+    request: &RolloutRequest,
     plan_ref: &WorldPromotionPlanRef,
-    reservations: &[WorldReleaseReservation],
+    reservations: &[RolloutReleaseReservation],
     generation: u64,
-) -> Result<TransactionalPromotionPlan, Vec<WorldPromotionIssue>> {
+) -> Result<TransactionalRolloutBlueprint, Vec<RolloutIssue>> {
     let deriver = Deriver;
     let desired = identity(plan_ref.as_str())?;
     let policy = identity(request.policy_ref.as_str())?;
@@ -35,11 +35,11 @@ pub(super) fn transactional_plan(
         transactional_reconciliation_core::Prerequisite::new(predecessor, predecessor),
         transactional_reconciliation_core::Prerequisite::new(policy, authority),
     ];
-    let drafts = transaction_drafts(request, reservations, generation)?;
-    let operation_limit = transactional_reconciliation_core::Bound::new(MAX_WORLD_PROMOTION_TRANSACTION_OPERATIONS)
-        .map_err(transaction_error)?;
+    let drafts = tx_drafts(request, reservations, generation)?;
+    let operation_limit =
+        transactional_reconciliation_core::Bound::new(MAX_WORLD_PROMOTION_TRANSACTION_OPERATIONS).map_err(tx_error)?;
     let prerequisite_limit =
-        transactional_reconciliation_core::Bound::new(MAX_WORLD_PROMOTION_PREREQUISITES).map_err(transaction_error)?;
+        transactional_reconciliation_core::Bound::new(MAX_WORLD_PROMOTION_PREREQUISITES).map_err(tx_error)?;
     let shared_plan = transactional_reconciliation_core::build_plan(
         &deriver,
         transactional_reconciliation_core::Limits::new(operation_limit, prerequisite_limit),
@@ -51,21 +51,20 @@ pub(super) fn transactional_plan(
             drafts,
         ),
     )
-    .map_err(transaction_error)?;
+    .map_err(tx_error)?;
     let current = transactional_reconciliation_core::CurrentFacts::new(
         transactional_reconciliation_core::Revision::observed(request.expected_generation),
         desired,
         policy,
         prerequisites,
     );
-    let publication = transactional_reconciliation_core::plan_publication(&shared_plan, &current, desired)
-        .map_err(transaction_error)?;
+    let publication =
+        transactional_reconciliation_core::plan_publication(&shared_plan, &current, desired).map_err(tx_error)?;
     let release_operations = transactional_release_operations(&shared_plan, reservations)?;
-    let publication_operation = shared_plan.operations().first().ok_or_else(|| {
-        vec![WorldPromotionIssue::TransactionalMapping(
-            "shared-plan-empty".to_string(),
-        )]
-    })?;
+    let publication_operation = shared_plan
+        .operations()
+        .first()
+        .ok_or_else(|| vec![RolloutIssue::TransactionalMapping("shared-plan-empty".to_string())])?;
     let publication_attempt_identity = identity(&super::derived_reference(super::TRANSACTION_ATTEMPT_CONTEXT, &[
         plan_ref.as_str(),
         request.operation_ref.as_str(),
@@ -75,11 +74,11 @@ pub(super) fn transactional_plan(
         publication_operation.idempotency_identity(),
         publication_attempt_identity,
     )
-    .map_err(transaction_error)?;
+    .map_err(tx_error)?;
     let persistence_binding =
         transactional_reconciliation_core::PersistenceBinding::new(publication, publication_reservation, predecessor)
-            .map_err(transaction_error)?;
-    Ok(TransactionalPromotionPlan {
+            .map_err(tx_error)?;
+    Ok(TransactionalRolloutBlueprint {
         shared_plan,
         publication,
         publication_reservation,
@@ -88,9 +87,9 @@ pub(super) fn transactional_plan(
     })
 }
 
-pub(in crate::world_promotion) fn transaction_current_facts(
-    plan: &WorldPromotionPlan,
-) -> Result<transactional_reconciliation_core::CurrentFacts, Vec<WorldPromotionIssue>> {
+pub(in crate::world_promotion) fn tx_current_facts(
+    plan: &RolloutBlueprint,
+) -> Result<transactional_reconciliation_core::CurrentFacts, Vec<RolloutIssue>> {
     let desired = identity(plan.plan_ref.as_str())?;
     let policy = identity(plan.after.policy_ref.as_str())?;
     let predecessor = identity(plan.before.head.as_str())?;
@@ -108,12 +107,12 @@ pub(in crate::world_promotion) fn transaction_current_facts(
 
 pub(in crate::world_promotion) fn identity(
     reference: &str,
-) -> Result<transactional_reconciliation_core::Identity, Vec<WorldPromotionIssue>> {
+) -> Result<transactional_reconciliation_core::Identity, Vec<RolloutIssue>> {
     let hex = reference
         .strip_prefix("blake3:")
-        .ok_or_else(|| vec![WorldPromotionIssue::TransactionalMapping("identity-prefix".to_string())])?;
+        .ok_or_else(|| vec![RolloutIssue::TransactionalMapping("identity-prefix".to_string())])?;
     if hex.len() != IDENTITY_BYTES.saturating_mul(HEX_PAIR_BYTES) {
-        return Err(vec![WorldPromotionIssue::TransactionalMapping("identity-length".to_string())]);
+        return Err(vec![RolloutIssue::TransactionalMapping("identity-length".to_string())]);
     }
     let mut bytes = [0_u8; IDENTITY_BYTES];
     for (index, pair) in hex.as_bytes().chunks_exact(HEX_PAIR_BYTES).enumerate() {
@@ -121,14 +120,14 @@ pub(in crate::world_promotion) fn identity(
         let low = hex_nibble(pair[1])?;
         bytes[index] = (high << 4) | low;
     }
-    transactional_reconciliation_core::Identity::new(bytes).map_err(transaction_error)
+    transactional_reconciliation_core::Identity::new(bytes).map_err(tx_error)
 }
 
-fn transaction_drafts(
-    request: &WorldPromotionRequest,
-    reservations: &[WorldReleaseReservation],
+fn tx_drafts(
+    request: &RolloutRequest,
+    reservations: &[RolloutReleaseReservation],
     generation: u64,
-) -> Result<Vec<transactional_reconciliation_core::OperationDraft>, Vec<WorldPromotionIssue>> {
+) -> Result<Vec<transactional_reconciliation_core::OperationDraft>, Vec<RolloutIssue>> {
     if reservations.is_empty() {
         return Ok(vec![transactional_reconciliation_core::OperationDraft::new(
             identity(request.candidate_head.as_str())?,
@@ -152,15 +151,15 @@ fn transaction_drafts(
 
 fn transactional_release_operations(
     plan: &transactional_reconciliation_core::ImmutablePlan,
-    reservations: &[WorldReleaseReservation],
-) -> Result<Vec<TransactionalReleaseOperation>, Vec<WorldPromotionIssue>> {
+    reservations: &[RolloutReleaseReservation],
+) -> Result<Vec<TransactionalReleaseOperation>, Vec<RolloutIssue>> {
     reservations.iter().map(|reservation| build_release_operation(plan, reservation)).collect()
 }
 
 fn build_release_operation(
     plan: &transactional_reconciliation_core::ImmutablePlan,
-    reservation: &WorldReleaseReservation,
-) -> Result<TransactionalReleaseOperation, Vec<WorldPromotionIssue>> {
+    reservation: &RolloutReleaseReservation,
+) -> Result<TransactionalReleaseOperation, Vec<RolloutIssue>> {
     let semantic = identity(reservation.semantic_ref.as_str())?;
     let intent = identity(reservation.intent_ref.as_str())?;
     let shared = plan
@@ -168,7 +167,7 @@ fn build_release_operation(
         .iter()
         .find(|operation| operation.subject() == semantic && operation.input() == intent)
         .ok_or_else(|| {
-            vec![WorldPromotionIssue::TransactionalMapping(
+            vec![RolloutIssue::TransactionalMapping(
                 "release-operation-missing".to_string(),
             )]
         })?;
@@ -178,7 +177,7 @@ fn build_release_operation(
     ])?)?;
     let initial_attempt =
         transactional_reconciliation_core::reserve_attempt(plan, shared.idempotency_identity(), attempt_identity)
-            .map_err(transaction_error)?;
+            .map_err(tx_error)?;
     Ok(TransactionalReleaseOperation {
         reservation_ref: reservation.reservation_ref.clone(),
         shared_operation_identity: shared.idempotency_identity(),
@@ -186,14 +185,14 @@ fn build_release_operation(
     })
 }
 
-fn hex_nibble(byte: u8) -> Result<u8, Vec<WorldPromotionIssue>> {
+fn hex_nibble(byte: u8) -> Result<u8, Vec<RolloutIssue>> {
     match byte {
         b'0'..=b'9' => Ok(byte.saturating_sub(b'0')),
         b'a'..=b'f' => Ok(byte.saturating_sub(b'a').saturating_add(10)),
-        _ => Err(vec![WorldPromotionIssue::TransactionalMapping("identity-hex".to_string())]),
+        _ => Err(vec![RolloutIssue::TransactionalMapping("identity-hex".to_string())]),
     }
 }
 
-fn transaction_error(error: transactional_reconciliation_core::CoreError) -> Vec<WorldPromotionIssue> {
-    vec![WorldPromotionIssue::TransactionalMapping(format!("{error:?}"))]
+fn tx_error(error: transactional_reconciliation_core::CoreError) -> Vec<RolloutIssue> {
+    vec![RolloutIssue::TransactionalMapping(format!("{error:?}"))]
 }

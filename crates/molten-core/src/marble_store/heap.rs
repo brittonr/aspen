@@ -21,7 +21,7 @@ pub struct BlockFrame<'a> {
 /// Only the canonical form, `blake3:` followed by 64 lowercase hexadecimal
 /// digits, is accepted, so the digest renders back to the identical reference.
 // r[impl aspen.marble_store.art_index]
-pub fn digest_of_node_ref(node_ref: &crate::prolly_map::NodeRef) -> Result<Digest, MarbleStoreIssue> {
+pub fn digest_of_node_ref(node_ref: &crate::prolly_map::PageRef) -> Result<Digest, MarbleStoreIssue> {
     let hex = node_ref.as_str().strip_prefix(NODE_REF_PREFIX).ok_or(MarbleStoreIssue::InvalidNodeRef)?;
     if hex.len() != DIGEST_BYTES * 2 {
         return Err(MarbleStoreIssue::InvalidNodeRef);
@@ -37,14 +37,14 @@ pub fn digest_of_node_ref(node_ref: &crate::prolly_map::NodeRef) -> Result<Diges
 }
 
 /// Render a digest as its canonical Prolly node reference.
-pub fn node_ref_of_digest(digest: &Digest) -> crate::prolly_map::NodeRef {
+pub fn node_ref_of_digest(digest: &Digest) -> crate::prolly_map::PageRef {
     let mut text = String::with_capacity(NODE_REF_PREFIX.len().saturating_add(DIGEST_BYTES * 2));
     text.push_str(NODE_REF_PREFIX);
     for byte in digest {
         text.push(hex_digit(byte >> 4));
         text.push(hex_digit(byte & 0x0f));
     }
-    crate::prolly_map::NodeRef::new(text)
+    crate::prolly_map::PageRef::new(text)
 }
 
 /// Frame a block payload under its digest for the marble heap.

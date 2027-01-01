@@ -236,7 +236,7 @@ fn write_horizon_fixture(
         crate::codec::string("node-a"),
     ];
     fields.extend(interval.into_iter().map(crate::codec::u64_value));
-    fields.push(crate::codec::bool_value(is_fault_off));
+    fields.push(crate::codec::bool_value(crate::codec::BooleanAtom::from(is_fault_off)));
     write_value(
         &directory.join("node-a-client-horizon.preserves"),
         &crate::codec::record("molten-client-native-horizon-v2", fields),

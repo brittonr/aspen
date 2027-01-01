@@ -3,19 +3,19 @@
 use crate::no_std_prelude::*;
 
 const MIGRATION_PROFILE_MAX_BYTES: u16 = 256;
-const SIDES: [super::WorldMergeInputSide; 3] = [
-    super::WorldMergeInputSide::Base,
-    super::WorldMergeInputSide::Left,
-    super::WorldMergeInputSide::Right,
+const SIDES: [super::JoinInputSide; 3] = [
+    super::JoinInputSide::Base,
+    super::JoinInputSide::Left,
+    super::JoinInputSide::Right,
 ];
 
 // r[impl molten.audit_f06.admission]
-pub fn admit_world_migrations(
-    request: &super::super::WorldMergeRequest,
-) -> Result<Vec<super::AdmittedWorldMigration>, Vec<super::super::WorldMergeIssue>> {
+pub fn admit_join_migrations(
+    request: &super::super::JoinRequest,
+) -> Result<Vec<super::AdmittedJoinEvolution>, Vec<super::super::JoinIssue>> {
     let mut issues = super::super::admission::validate_request(request);
     if request.bounds.max_value_bytes > super::super::MAX_WORLD_MERGE_VALUE_BYTES {
-        issues.push(super::super::WorldMergeIssue::InvalidBounds("max_value_bytes"));
+        issues.push(super::super::JoinIssue::InvalidBounds("max_value_bytes"));
     }
     if !issues.is_empty() {
         return Err(issues);
@@ -54,9 +54,9 @@ pub fn admit_world_migrations(
             let source = value
                 .canonical_bytes
                 .as_deref()
-                .ok_or_else(|| vec![super::super::WorldMergeIssue::MigrationSourceMalformed(root.kind)])?;
+                .ok_or_else(|| vec![super::super::JoinIssue::MigrationSourceMalformed(root.kind)])?;
             let source_ref = super::identity::bytes_ref(source);
-            let mut conversion = super::AdmittedWorldMigration {
+            let mut conversion = super::AdmittedJoinEvolution {
                 kind: root.kind,
                 side,
                 binding: binding.clone(),
@@ -75,10 +75,7 @@ pub fn admit_world_migrations(
     Ok(conversions)
 }
 
-fn validate_root_migrations(
-    request: &super::super::WorldMergeRequest,
-    issues: &mut Vec<super::super::WorldMergeIssue>,
-) {
+fn validate_root_migrations(request: &super::super::JoinRequest, issues: &mut Vec<super::super::JoinIssue>) {
     for root in &request.roots {
         for side in SIDES {
             if let Err(issue) = validate_input(side.value(root), &request.bounds, root.kind) {
@@ -87,15 +84,15 @@ fn validate_root_migrations(
         }
         if let Some(binding) = request.profile.migrations.get(&root.kind) {
             if !binding.admitted {
-                issues.push(super::super::WorldMergeIssue::MigrationRequired(root.kind));
+                issues.push(super::super::JoinIssue::MigrationRequired(root.kind));
             }
             if binding.source_schema == binding.target_schema {
-                issues.push(super::super::WorldMergeIssue::MigrationMismatch(root.kind));
+                issues.push(super::super::JoinIssue::MigrationMismatch(root.kind));
             }
             let profile_valid = schema_migration_core::TextLimit::new(MIGRATION_PROFILE_MAX_BYTES)
                 .and_then(|limit| schema_migration_core::MigrationProfileId::new(binding.profile_id.clone(), limit));
             if profile_valid.is_err() {
-                issues.push(super::super::WorldMergeIssue::MigrationProfileInvalid(root.kind));
+                issues.push(super::super::JoinIssue::MigrationProfileInvalid(root.kind));
             }
             for side in SIDES {
                 let value = side.value(root);
@@ -104,16 +101,16 @@ fn validate_root_migrations(
                 }
                 if value.schema_ref.as_ref() == Some(&binding.source_schema) {
                     if super::super::admission::is_runtime_sensitive(root.kind) {
-                        issues.push(super::super::WorldMergeIssue::RuntimeSensitiveRoot(root.kind));
+                        issues.push(super::super::JoinIssue::RuntimeSensitiveRoot(root.kind));
                     }
                     if !request.profile.root_modes.contains_key(&root.kind) {
-                        issues.push(super::super::WorldMergeIssue::ModeNotDeclared(root.kind));
+                        issues.push(super::super::JoinIssue::ModeNotDeclared(root.kind));
                     }
                     if value.canonical_bytes.as_ref().is_none_or(Vec::is_empty) {
-                        issues.push(super::super::WorldMergeIssue::MigrationSourceMalformed(root.kind));
+                        issues.push(super::super::JoinIssue::MigrationSourceMalformed(root.kind));
                     }
                 } else if value.schema_ref.as_ref() != Some(&binding.target_schema) {
-                    issues.push(super::super::WorldMergeIssue::MigrationMismatch(root.kind));
+                    issues.push(super::super::JoinIssue::MigrationMismatch(root.kind));
                 }
             }
             if [&root.base, &root.left, &root.right].into_iter().any(|value| value.root.is_some())
@@ -122,7 +119,7 @@ fn validate_root_migrations(
                     value.root.is_some() && value.schema_ref.as_ref() == Some(&binding.source_schema)
                 })
             {
-                issues.push(super::super::WorldMergeIssue::MigrationResultMissing(root.kind));
+                issues.push(super::super::JoinIssue::MigrationResultMissing(root.kind));
             }
         } else {
             let mut schemas = SIDES
@@ -133,38 +130,38 @@ fn validate_root_migrations(
             if let Some(first) = schemas.next()
                 && schemas.any(|schema| schema != first)
             {
-                issues.push(super::super::WorldMergeIssue::MigrationRequired(root.kind));
+                issues.push(super::super::JoinIssue::MigrationRequired(root.kind));
             }
         }
     }
 }
 
 fn validate_input(
-    value: &super::super::WorldMergeValue,
-    bounds: &super::super::WorldMergeBounds,
+    value: &super::super::JoinValue,
+    bounds: &super::super::JoinBounds,
     kind: crate::world_commit::RootKind,
-) -> Result<(), super::super::WorldMergeIssue> {
+) -> Result<(), super::super::JoinIssue> {
     if value.root.as_ref().is_some_and(|root| root.kind() != kind) {
-        return Err(super::super::WorldMergeIssue::MigrationMismatch(kind));
+        return Err(super::super::JoinIssue::MigrationMismatch(kind));
     }
     if value.root.is_some() && !value.available {
-        return Err(super::super::WorldMergeIssue::UnavailableRoot(kind));
+        return Err(super::super::JoinIssue::UnavailableRoot(kind));
     }
     if value.canonical_bytes.as_ref().is_some_and(|bytes| bytes.len() as u64 > bounds.max_value_bytes) {
-        return Err(super::super::WorldMergeIssue::ValueLimitExceeded);
+        return Err(super::super::JoinIssue::ValueLimitExceeded);
     }
     if value.keyed_values.len() as u64 > u64::from(bounds.max_keys) {
-        return Err(super::super::WorldMergeIssue::KeyLimitExceeded);
+        return Err(super::super::JoinIssue::KeyLimitExceeded);
     }
     let mut size = 0_u64;
     for (key, bytes) in &value.keyed_values {
         size = size
             .checked_add(key.len() as u64)
             .and_then(|total| total.checked_add(bytes.len() as u64))
-            .ok_or(super::super::WorldMergeIssue::ValueLimitExceeded)?;
+            .ok_or(super::super::JoinIssue::ValueLimitExceeded)?;
     }
     if size > bounds.max_value_bytes {
-        return Err(super::super::WorldMergeIssue::ValueLimitExceeded);
+        return Err(super::super::JoinIssue::ValueLimitExceeded);
     }
     Ok(())
 }

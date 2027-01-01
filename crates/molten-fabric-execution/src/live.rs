@@ -34,7 +34,7 @@ pub struct Adapter<P: ExecutionOutputPublisher> {
 
 impl<P: ExecutionOutputPublisher> Adapter<P> {
     pub fn new(profile: Profile, publisher: P) -> Result<Self, AdapterBuildError> {
-        if profile.profile.descriptor.kind != ExecutionProfileKind::LiveBoundedProcess {
+        if profile.profile.descriptor.kind != RunnerSpecKind::LiveBoundedProcess {
             return Err(AdapterBuildError::WrongProfileKind);
         }
         Ok(Self {

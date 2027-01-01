@@ -96,7 +96,7 @@ fn native_restart_journals_the_new_fence_before_any_recovery_callback_intent() -
             && record
                 .unresolved
                 .iter()
-                .any(|operation| operation.kind == molten::system_extension::NativeOperationKind::Callback)
+                .any(|operation| operation.kind == molten::system_extension::GuestOperationKind::Callback)
     });
     let record = fenced_callback.or_fail("durable fresh fence exists while callback intent is unresolved")?;
     assert!(!record.is_accepting_ingress, "fresh recovery fence must precede reopening ingress");
@@ -157,7 +157,7 @@ fn dormant_native_actor_recovery_commits_fresh_incarnation_before_callback() -> 
                 && record
                     .unresolved
                     .iter()
-                    .any(|operation| operation.kind == molten::system_extension::NativeOperationKind::Callback)
+                    .any(|operation| operation.kind == molten::system_extension::GuestOperationKind::Callback)
         })
         .or_fail("fresh-incarnation callback intent")?;
     assert!(fence < callback, "the durable incarnation must precede callback intent");

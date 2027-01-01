@@ -44,7 +44,7 @@ fn build_sample_recorder() -> molten_node_host::observability::FlightRecorder {
             "state.put",
             b"counter=1".to_vec(),
             b"ok".to_vec(),
-            false,
+            molten_node_host::observability::EffectExportability::Exportable,
         )],
     });
 
@@ -66,7 +66,7 @@ fn build_sample_recorder() -> molten_node_host::observability::FlightRecorder {
             "state.delete",
             b"status".to_vec(),
             b"true".to_vec(),
-            false,
+            molten_node_host::observability::EffectExportability::Exportable,
         )],
     });
 
@@ -105,7 +105,7 @@ fn seal_capsule(
 fn cluster_top_and_actor_inspect_render_deterministically_with_ansi_flush() {
     let mut top = aspen_tui::ClusterTopView::new();
     top.set_ebpf_state(molten_node_host::observability::EbpfStreamState::Connected { generation: 1 });
-    top.upsert_node(molten_node_host::observability::NodeMetricsSnapshot {
+    top.upsert_node(molten_node_host::observability::MetricsSnapshot {
         node_id: String::from("node-alpha"),
         raft_term: 7,
         raft_commit_index: 128,

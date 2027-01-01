@@ -10,12 +10,12 @@ impl NativeCallbackValuePort for Values {
         &mut self,
         reference: &str,
         bound: u64,
-    ) -> Result<crate::system_extension::NativeCallbackValue, crate::system_extension::ValuePortFailure> {
+    ) -> Result<crate::system_extension::GuestCallbackValue, crate::system_extension::ValuePortFailure> {
         self.0.lock().map_err(|_| value_error())?.materialize(reference, bound)
     }
     fn publish(
         &mut self,
-        value: &crate::system_extension::NativeCallbackValue,
+        value: &crate::system_extension::GuestCallbackValue,
         bound: u64,
     ) -> Result<crate::system_extension::ValuePublicationReceipt, crate::system_extension::ValuePortFailure> {
         self.0.lock().map_err(|_| value_error())?.publish(value, bound)

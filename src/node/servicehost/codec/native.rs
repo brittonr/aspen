@@ -1,5 +1,5 @@
 wire_struct!(
-    crate::system_extension::NativeHostProfile,
+    crate::system_extension::GuestDaemonProfile,
     "host-native-profile-v1",
     schema,
     profile_id,
@@ -22,7 +22,7 @@ wire_struct!(
     non_claims
 );
 wire_struct!(
-    crate::system_extension::NativeExecutableEvidence,
+    crate::system_extension::GuestExecutableEvidence,
     "host-native-executable-v1",
     schema,
     executable_ref,
@@ -55,7 +55,7 @@ wire_struct!(
     port_binding_refs
 );
 wire_enum!(
-    crate::system_extension::NativeHostNonClaim,
+    crate::system_extension::GuestDaemonNonClaim,
     Sandboxing,
     Hermeticity,
     ExecutableTrust,

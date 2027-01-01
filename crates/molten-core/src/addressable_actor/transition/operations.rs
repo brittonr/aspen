@@ -10,14 +10,14 @@ mod wake;
 use crate::addressable_actor::*;
 
 pub(super) fn plan_operation(
-    profile: &AddressableActorProfile,
-    state: &ActorState,
-    request: &ActorRequest,
-) -> Result<super::PlannedChange, ActorIssue> {
+    profile: &EntitySpec,
+    state: &EntityLedger,
+    request: &EntityCall,
+) -> Result<super::PlannedChange, EntityError> {
     match &request.operation {
-        ActorOperation::Wake { reason } => wake::wake(state, request, reason),
-        ActorOperation::StartSucceeded { wake_ref } => wake::start_succeeded(state, request, wake_ref),
-        ActorOperation::IdleSleep {
+        EntityOperation::Wake { reason } => wake::notify(state, request, reason),
+        EntityOperation::StartSucceeded { wake_ref } => wake::start_succeeded(state, request, wake_ref),
+        EntityOperation::IdleSleep {
             checkpoint_ref,
             pending_mailbox_items,
             unresolved_effects,
@@ -26,37 +26,37 @@ pub(super) fn plan_operation(
             pending_mailbox_items: *pending_mailbox_items,
             unresolved_effects: *unresolved_effects,
         }),
-        ActorOperation::BeginDrain => lifecycle::begin_drain(state),
-        ActorOperation::DrainSucceeded {
+        EntityOperation::BeginDrain => lifecycle::begin_drain(state),
+        EntityOperation::DrainSucceeded {
             checkpoint_ref,
             remaining_items,
         } => lifecycle::drain_succeeded(profile, state, checkpoint_ref, *remaining_items),
-        ActorOperation::Stop => lifecycle::stop(state),
-        ActorOperation::Degrade { failure_ref } => lifecycle::degrade(state, failure_ref),
-        ActorOperation::BeginRecovery { checkpoint_ref } => recovery::begin_recovery(state, checkpoint_ref),
-        ActorOperation::RecoverySucceeded {
+        EntityOperation::Stop => lifecycle::stop(state),
+        EntityOperation::Degrade { failure_ref } => lifecycle::degrade(state, failure_ref),
+        EntityOperation::BeginRecovery { checkpoint_ref } => recovery::begin_restore(state, checkpoint_ref),
+        EntityOperation::RecoverySucceeded {
             checkpoint_ref,
             restored_classes,
             durable_state_ref,
-        } => recovery::recovery_succeeded(profile, state, request, recovery::RecoverySuccessInput {
+        } => recovery::restore_succeeded(profile, state, request, recovery::RestoreSuccessInput {
             checkpoint_ref,
             restored_classes,
             durable_state_ref,
         }),
-        ActorOperation::RecoveryFailed { failure_ref } => recovery::recovery_failed(state, failure_ref),
-        ActorOperation::CompleteDelivery {
+        EntityOperation::RecoveryFailed { failure_ref } => recovery::restore_failed(state, failure_ref),
+        EntityOperation::CompleteDelivery {
             delivery_item_ref,
             delivery_token_ref,
             semantic_event_ref,
             semantic_commit_ref,
-        } => delivery::complete_delivery(state, request, delivery::CompletionInput {
+        } => delivery::complete_dispatch(state, request, delivery::CompletionInput {
             delivery_item_ref,
             delivery_token_ref,
             semantic_event_ref,
             semantic_commit_ref,
         }),
-        ActorOperation::RecordUnknownEffect { effect_ref } => delivery::record_unknown_effect(state, effect_ref),
-        ActorOperation::ResolveUnknownEffect {
+        EntityOperation::RecordUnknownEffect { effect_ref } => delivery::record_unknown_effect(state, effect_ref),
+        EntityOperation::ResolveUnknownEffect {
             effect_ref,
             resolution_ref,
             checkpoint_ref,

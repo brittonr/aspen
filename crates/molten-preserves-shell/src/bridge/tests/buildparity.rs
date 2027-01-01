@@ -83,8 +83,10 @@ fn draw_scalar(tc: &hegel::TestCase) -> Built {
         _ => {
             let is_set = tc.draw(hegel::generators::booleans());
             Built {
-                rail: super::bool_value(is_set),
-                kernel: molten_preserves_core::build::bool_value(is_set),
+                rail: super::bool_value(super::BooleanAtom::from(is_set)),
+                kernel: molten_preserves_core::build::bool_value(molten_preserves_core::build::BooleanAtom::from(
+                    is_set,
+                )),
             }
         }
     }

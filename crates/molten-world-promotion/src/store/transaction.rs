@@ -11,11 +11,11 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
     // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
     fn commit_promotion(
         &mut self,
-        plan: &WorldPromotionPlan,
+        plan: &RolloutBlueprint,
         canonical_plan: &crate::CanonicalWorldPromotionRecord,
         reservations: &[crate::CanonicalWorldPromotionRecord],
-        facts: &WorldPromotionTransactionFacts,
-    ) -> molten_node_host::error::Result<WorldPromotionCommitObservation> {
+        facts: &RolloutTransactionFacts,
+    ) -> molten_node_host::error::Result<RolloutCommitObservation> {
         let parsed = parse_committed_reservations(plan, reservations)?;
         let canonical_identity = crate::canonical_promotion_identity(&plan.identity)?;
         let canonical_grant = crate::canonical_promotion_grant(&facts.grant)?;
@@ -28,7 +28,7 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
                 .map(|guard| guard.value().to_vec());
             match existing {
                 Some(existing) if crate::parse_promotion_identity(&existing)? != plan.identity => {
-                    return Ok(WorldPromotionCommitObservation::Inconsistent);
+                    return Ok(RolloutCommitObservation::Inconsistent);
                 }
                 Some(_) => true,
                 None => false,
@@ -46,20 +46,20 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
             // This operation already committed: report it without writing or consuming authority.
             let is_complete = live_head.as_ref() == Some(&plan.after) && reservations_match(&write, &parsed)?;
             return Ok(if is_complete {
-                WorldPromotionCommitObservation::Applied
+                RolloutCommitObservation::Applied
             } else {
-                WorldPromotionCommitObservation::Inconsistent
+                RolloutCommitObservation::Inconsistent
             });
         }
         let is_nonce_consumed = {
             let consumed = write.open_table(CONSUMED_GRANTS_TABLE).map_err(store_error)?;
             consumed.get(facts.grant.nonce.as_str()).map_err(store_error)?.is_some()
         };
-        let live = WorldPromotionLiveFacts {
+        let live = RolloutLiveFacts {
             head: live_head,
             grant_nonce_consumed: is_nonce_consumed,
         };
-        validate_promotion_transaction(plan, facts, &live).map_err(|issues| {
+        validate_rollout_transaction(plan, facts, &live).map_err(|issues| {
             molten_node_host::error::Failure::invalid_harness(format!("world promotion transaction denied: {issues:?}"))
         })?;
         let (_, state_bytes) = molten_world_head::canonical_world_head_state(&plan.after)?;
@@ -76,8 +76,8 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
             }
         }
         Ok(match write.commit() {
-            Ok(()) => WorldPromotionCommitObservation::Applied,
-            Err(_) => WorldPromotionCommitObservation::OutcomeUnknown,
+            Ok(()) => RolloutCommitObservation::Applied,
+            Err(_) => RolloutCommitObservation::OutcomeUnknown,
         })
     }
 
@@ -88,8 +88,8 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
     // r[impl molten.world_commit.promotion_atomic_dispatch_and_readback]
     fn read_back_promotion(
         &self,
-        plan: &WorldPromotionPlan,
-    ) -> molten_node_host::error::Result<WorldPromotionReadBackObservation> {
+        plan: &RolloutBlueprint,
+    ) -> molten_node_host::error::Result<RolloutReadBackObservation> {
         let read = self.database().begin_read().map_err(store_error)?;
         let head = {
             let table = read.open_table(WORLD_HEADS_TABLE).map_err(store_error)?;
@@ -100,7 +100,7 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
                 .transpose()
         };
         let Ok(head) = head else {
-            return Ok(WorldPromotionReadBackObservation::Corrupt);
+            return Ok(RolloutReadBackObservation::Corrupt);
         };
         let is_plan_recorded = {
             let promotions = read.open_table(PROMOTIONS_TABLE).map_err(store_error)?;
@@ -113,12 +113,12 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
                 continue;
             };
             let Ok(observed) = crate::parse_reservation(guard.value()) else {
-                return Ok(WorldPromotionReadBackObservation::Corrupt);
+                return Ok(RolloutReadBackObservation::Corrupt);
             };
             if !super::outbox::is_same_reservation_identity(&observed, expected)
-                || observed.state == WorldReleaseState::Planned
+                || observed.state == RolloutReleaseState::Planned
             {
-                return Ok(WorldPromotionReadBackObservation::Corrupt);
+                return Ok(RolloutReadBackObservation::Corrupt);
             }
             present = present.saturating_add(1);
         }
@@ -153,28 +153,28 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
 }
 
 fn classify_read_back(
-    plan: &WorldPromotionPlan,
-    head: Option<molten_core::world_head::WorldHeadState>,
+    plan: &RolloutBlueprint,
+    head: Option<molten_core::world_head::TipState>,
     is_plan_recorded: bool,
     present: usize,
-) -> WorldPromotionReadBackObservation {
+) -> RolloutReadBackObservation {
     let is_complete = is_plan_recorded && present == plan.reservations.len();
     let is_absent = !is_plan_recorded && present == 0;
     match head {
         // Applied, possibly superseded by a later promotion of the same branch.
         Some(head) if is_complete && head.generation >= plan.after.generation => {
             if head.generation == plan.after.generation && head != plan.after {
-                WorldPromotionReadBackObservation::Corrupt
+                RolloutReadBackObservation::Corrupt
             } else {
-                WorldPromotionReadBackObservation::Reservation
+                RolloutReadBackObservation::Reservation
             }
         }
-        Some(head) if is_absent && head != plan.after => WorldPromotionReadBackObservation::Prior {
+        Some(head) if is_absent && head != plan.after => RolloutReadBackObservation::Prior {
             head: head.head,
             generation: head.generation,
         },
-        None if is_absent => WorldPromotionReadBackObservation::Missing,
-        Some(_) | None => WorldPromotionReadBackObservation::Corrupt,
+        None if is_absent => RolloutReadBackObservation::Missing,
+        Some(_) | None => RolloutReadBackObservation::Corrupt,
     }
 }
 
@@ -182,37 +182,37 @@ impl WorldPromotionBookkeepingPort for LocalWorldPromotionStore {
     fn read_reservation(
         &self,
         reservation_ref: &WorldReleaseReservationRef,
-    ) -> molten_node_host::error::Result<Option<WorldReleaseReservation>> {
+    ) -> molten_node_host::error::Result<Option<RolloutReleaseReservation>> {
         super::outbox::read_reservation(self.database(), reservation_ref)
     }
 
-    fn list_reservations(&self) -> molten_node_host::error::Result<Vec<WorldReleaseReservation>> {
+    fn list_reservations(&self) -> molten_node_host::error::Result<Vec<RolloutReleaseReservation>> {
         super::outbox::list_reservations(self.database())
     }
 
     fn claim_reservation(
         &mut self,
         reservation_ref: &WorldReleaseReservationRef,
-    ) -> molten_node_host::error::Result<Option<WorldReleaseReservation>> {
+    ) -> molten_node_host::error::Result<Option<RolloutReleaseReservation>> {
         super::outbox::claim_reservation(self.database(), reservation_ref)
     }
 
-    fn update_reservation(&mut self, reservation: &WorldReleaseReservation) -> molten_node_host::error::Result<()> {
+    fn update_reservation(&mut self, reservation: &RolloutReleaseReservation) -> molten_node_host::error::Result<()> {
         super::outbox::update_reservation(self.database(), reservation)
     }
 
-    fn store_attempt(&mut self, attempt: &WorldAttemptRecord) -> molten_node_host::error::Result<()> {
+    fn store_attempt(&mut self, attempt: &RolloutAttemptRecord) -> molten_node_host::error::Result<()> {
         super::outbox::store_attempt(self.database(), attempt)
     }
 
     fn read_attempt(
         &self,
         attempt_ref: &WorldReleaseAttemptRef,
-    ) -> molten_node_host::error::Result<Option<WorldAttemptRecord>> {
+    ) -> molten_node_host::error::Result<Option<RolloutAttemptRecord>> {
         super::outbox::read_attempt(self.database(), attempt_ref)
     }
 
-    fn list_attempts(&self) -> molten_node_host::error::Result<Vec<WorldAttemptRecord>> {
+    fn list_attempts(&self) -> molten_node_host::error::Result<Vec<RolloutAttemptRecord>> {
         super::outbox::list_attempts(self.database())
     }
 }
@@ -220,17 +220,17 @@ impl WorldPromotionBookkeepingPort for LocalWorldPromotionStore {
 impl WorldPromotionTransitionPort for LocalWorldPromotionStore {
     fn record_attempt_transition(
         &mut self,
-        reservation: &WorldReleaseReservation,
-        attempt: &WorldAttemptRecord,
+        reservation: &RolloutReleaseReservation,
+        attempt: &RolloutAttemptRecord,
     ) -> molten_node_host::error::Result<()> {
         super::outbox::record_attempt_transition(self.database(), reservation, attempt)
     }
 
     fn observe_live(
         &self,
-        branch_id: &molten_core::world_head::WorldBranchId,
-        nonce: &WorldPromotionGrantNonce,
-    ) -> molten_node_host::error::Result<WorldPromotionLiveFacts> {
+        branch_id: &molten_core::world_head::TipBranchId,
+        nonce: &RolloutPermitNonce,
+    ) -> molten_node_host::error::Result<RolloutLiveFacts> {
         super::outbox::observe_live(self.database(), branch_id, nonce)
     }
 
@@ -243,9 +243,9 @@ impl WorldPromotionTransitionPort for LocalWorldPromotionStore {
 }
 
 fn parse_committed_reservations(
-    plan: &WorldPromotionPlan,
+    plan: &RolloutBlueprint,
     records: &[crate::CanonicalWorldPromotionRecord],
-) -> molten_node_host::error::Result<Vec<WorldReleaseReservation>> {
+) -> molten_node_host::error::Result<Vec<RolloutReleaseReservation>> {
     let parsed = records
         .iter()
         .map(|record| crate::parse_reservation(&record.bytes))
@@ -254,7 +254,7 @@ fn parse_committed_reservations(
     validate_reservation_set(plan, &refs).map_err(|issue| {
         molten_node_host::error::Failure::invalid_harness(format!("reservation set mismatch: {issue:?}"))
     })?;
-    if parsed.iter().any(|reservation| reservation.state != WorldReleaseState::Committed) {
+    if parsed.iter().any(|reservation| reservation.state != RolloutReleaseState::Committed) {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "promotion transaction requires committed reservation records",
         ));
@@ -266,7 +266,7 @@ fn parse_committed_reservations(
 /// have advanced since the promotion committed.
 fn reservations_match(
     write: &redb::WriteTransaction,
-    expected: &[WorldReleaseReservation],
+    expected: &[RolloutReleaseReservation],
 ) -> molten_node_host::error::Result<bool> {
     let table = write.open_table(RESERVATIONS_TABLE).map_err(store_error)?;
     for reservation in expected {

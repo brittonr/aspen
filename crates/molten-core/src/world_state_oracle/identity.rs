@@ -9,16 +9,16 @@ const CANONICAL_LENGTH_BYTES: usize = core::mem::size_of::<u128>();
 const _: () = assert!(core::mem::size_of::<usize>() <= CANONICAL_LENGTH_BYTES);
 
 // r[impl molten.world_state_oracle.observations]
-pub fn build_oracle_observation(
-    source: &OracleSourceDescriptor,
-    mut input: OracleObservationInput,
-) -> Result<OracleObservation, Vec<OracleIssue>> {
+pub fn build_external_observation(
+    source: &ExternalOriginDescriptor,
+    mut input: ExternalSightingInput,
+) -> Result<ExternalSighting, Vec<ExternalError>> {
     let source_issues = validate_source_descriptor(source);
     if !source_issues.is_empty() {
         return Err(source_issues);
     }
     input.rows.sort();
-    let mut observation = OracleObservation {
+    let mut observation = ExternalSighting {
         schema: ORACLE_OBSERVATION_SCHEMA.to_string(),
         observation_ref: String::new(),
         source_revision: source.revision.clone(),
@@ -33,7 +33,7 @@ pub fn build_oracle_observation(
         diagnostics: input.diagnostics,
         non_claims: REQUIRED_ORACLE_NON_CLAIMS.to_vec(),
     };
-    let issues = validate_observation(&observation, source.bounds, false);
+    let issues = validate_observation(&observation, source.bounds, RefCheck::Optional);
     if !issues.is_empty() {
         return Err(issues);
     }
@@ -41,60 +41,67 @@ pub fn build_oracle_observation(
     Ok(observation)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum RefCheck {
+    Optional,
+    Required,
+}
+
 pub fn validate_observation(
-    observation: &OracleObservation,
-    bounds: OracleBounds,
-    require_identity: bool,
-) -> Vec<OracleIssue> {
+    observation: &ExternalSighting,
+    bounds: ExternalBounds,
+    ref_check: RefCheck,
+) -> Vec<ExternalError> {
     let mut issues = Vec::with_capacity(bounds.max_diagnostics);
     if observation.schema != ORACLE_OBSERVATION_SCHEMA {
-        issues.push(OracleIssue::SchemaMismatch);
+        issues.push(ExternalError::SchemaMismatch);
     }
     for reference in [&observation.build_ref, &observation.adapter_ref] {
         if !is_blake3_ref(reference) {
-            issues.push(OracleIssue::MalformedReference(reference.clone()));
+            issues.push(ExternalError::MalformedReference(reference.clone()));
         }
     }
     if observation.rows.len() > bounds.max_rows {
-        issues.push(OracleIssue::RowLimitExceeded);
+        issues.push(ExternalError::RowLimitExceeded);
     }
     let mut keys = alloc::collections::BTreeSet::new();
     let mut prior = None;
     for row in &observation.rows {
         if !keys.insert(row.key.as_str()) {
-            issues.push(OracleIssue::DuplicateSemanticKey(row.key.clone()));
+            issues.push(ExternalError::DuplicateSemanticKey(row.key.clone()));
         }
         if prior.is_some_and(|prior_key: &str| prior_key >= row.key.as_str()) {
-            issues.push(OracleIssue::NonCanonicalRowOrder);
+            issues.push(ExternalError::NonCanonicalRowOrder);
         }
         prior = Some(row.key.as_str());
         if row.key.len() > bounds.max_key_bytes {
-            issues.push(OracleIssue::KeyLimitExceeded(row.key.clone()));
+            issues.push(ExternalError::KeyLimitExceeded(row.key.clone()));
         }
         if row.value.len() > bounds.max_value_bytes {
-            issues.push(OracleIssue::ValueLimitExceeded(row.key.clone()));
+            issues.push(ExternalError::ValueLimitExceeded(row.key.clone()));
         }
     }
     if observation.diagnostics.len() > bounds.max_diagnostics {
-        issues.push(OracleIssue::DiagnosticLimitExceeded);
+        issues.push(ExternalError::DiagnosticLimitExceeded);
     }
     if observation.backend_root_is_global_identity {
-        issues.push(OracleIssue::BackendIdentityOverclaim);
+        issues.push(ExternalError::BackendIdentityOverclaim);
     }
     for non_claim in REQUIRED_ORACLE_NON_CLAIMS {
         if !observation.non_claims.contains(&non_claim) {
-            issues.push(OracleIssue::MissingNonClaim(non_claim));
+            issues.push(ExternalError::MissingNonClaim(non_claim));
         }
     }
-    if require_identity && observation.observation_ref != identify_observation(observation) {
-        issues.push(OracleIssue::ObservationIdentityMismatch);
+    if ref_check == RefCheck::Required && observation.observation_ref != identify_observation(observation) {
+        issues.push(ExternalError::ObservationIdentityMismatch);
     }
     issues.sort();
     issues.dedup();
     issues
 }
 
-pub fn identify_observation(observation: &OracleObservation) -> String {
+pub fn identify_observation(observation: &ExternalSighting) -> String {
     let mut bytes = Vec::new();
     push(&mut bytes, OBSERVATION_IDENTITY_DOMAIN);
     push(&mut bytes, &observation.schema);
@@ -120,7 +127,7 @@ pub fn identify_observation(observation: &OracleObservation) -> String {
     content_ref(&bytes)
 }
 
-pub(crate) fn identify_comparison(comparison: &OracleComparison) -> String {
+pub(crate) fn identify_comparison(comparison: &ExternalComparison) -> String {
     let mut bytes = Vec::new();
     push(&mut bytes, COMPARISON_IDENTITY_DOMAIN);
     push(&mut bytes, &comparison.schema);

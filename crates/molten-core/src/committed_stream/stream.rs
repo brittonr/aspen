@@ -12,14 +12,14 @@ pub const MAX_SUBSCRIPTION_EVENTS: usize = 1_024;
 
 // r[impl molten.observations.stream]
 /// A new stream for one service.
-pub fn new_stream(service_id: &str, stream_epoch: u64) -> Result<CommittedChangeStream, CommittedStreamIssue> {
+pub fn new_journal(service_id: &str, stream_epoch: u64) -> Result<SealedChangeJournal, JournalError> {
     if service_id.is_empty() {
-        return Err(CommittedStreamIssue::MissingServiceId);
+        return Err(JournalError::MissingServiceId);
     }
     if stream_epoch == 0 {
-        return Err(CommittedStreamIssue::MissingStreamEpoch);
+        return Err(JournalError::MissingStreamEpoch);
     }
-    Ok(CommittedChangeStream {
+    Ok(SealedChangeJournal {
         service_id: service_id.to_string(),
         stream_epoch,
         revision: 0,
@@ -36,42 +36,42 @@ pub fn new_stream(service_id: &str, stream_epoch: u64) -> Result<CommittedChange
 /// A transition that commits several events commits them in one revision with
 /// increasing ordinals.
 pub fn commit_transition(
-    stream: &mut CommittedChangeStream,
+    journal: &mut SealedChangeJournal,
     input: &CommitInput,
-) -> Result<Vec<CommittedChangeEvent>, CommittedStreamIssue> {
+) -> Result<Vec<SealedChangeEvent>, JournalError> {
     // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
     if !crate::fabric::valid_blake3_ref(&input.payload_ref) {
-        return Err(CommittedStreamIssue::InvalidPayloadRef);
+        return Err(JournalError::InvalidPayloadRef);
     }
     if !crate::fabric::valid_blake3_ref(&input.state_ref) {
-        return Err(CommittedStreamIssue::InvalidStateRef);
+        return Err(JournalError::InvalidStateRef);
     }
     if input.event_count == 0 {
-        return Err(CommittedStreamIssue::InvalidEventCount);
+        return Err(JournalError::InvalidEventCount);
     }
-    let revision = stream.revision.checked_add(1).ok_or(CommittedStreamIssue::RevisionOverflow)?;
-    let event_count = usize::try_from(input.event_count).map_err(|_| CommittedStreamIssue::InvalidEventCount)?;
+    let revision = journal.revision.checked_add(1).ok_or(JournalError::RevisionOverflow)?;
+    let event_count = usize::try_from(input.event_count).map_err(|_| JournalError::InvalidEventCount)?;
     let mut committed = Vec::with_capacity(event_count);
     for ordinal in 0..input.event_count {
-        let event = CommittedChangeEvent {
+        let event = SealedChangeEvent {
             event_ref: String::new(),
-            service_id: stream.service_id.clone(),
-            stream_epoch: stream.stream_epoch,
+            service_id: journal.service_id.clone(),
+            stream_epoch: journal.stream_epoch,
             revision,
             ordinal,
             payload_ref: input.payload_ref.clone(),
             committed_at_tick: input.committed_at_tick,
         };
-        let event_ref = committed_change_identity(&event);
-        committed.push(CommittedChangeEvent { event_ref, ..event });
+        let event_ref = sealed_change_digest(&event);
+        committed.push(SealedChangeEvent { event_ref, ..event });
     }
-    stream.events.extend(committed.iter().cloned());
-    stream.revision = revision;
-    stream.state_ref = Some(input.state_ref.clone());
-    if stream.events.len() > MAX_RETAINED_STREAM_EVENTS {
-        let overflow = stream.events.len().saturating_sub(MAX_RETAINED_STREAM_EVENTS);
-        stream.events.drain(0..overflow);
-        stream.first_retained_revision = stream.events.first().map(|event| event.revision).unwrap_or(revision);
+    journal.events.extend(committed.iter().cloned());
+    journal.revision = revision;
+    journal.state_ref = Some(input.state_ref.clone());
+    if journal.events.len() > MAX_RETAINED_STREAM_EVENTS {
+        let overflow = journal.events.len().saturating_sub(MAX_RETAINED_STREAM_EVENTS);
+        journal.events.drain(0..overflow);
+        journal.first_retained_revision = journal.events.first().map(|event| event.revision).unwrap_or(revision);
     }
     Ok(committed)
 }
@@ -83,36 +83,36 @@ pub fn commit_transition(
 /// explicit retention gap, a cursor from a prior epoch is rejected, and a cursor
 /// for another service is refused.
 pub fn subscribe(
-    stream: &CommittedChangeStream,
-    cursor: &StreamCursor,
+    journal: &SealedChangeJournal,
+    cursor: &JournalCursor,
     buffer_bound: u32,
-) -> Result<SubscriptionOutcome, CommittedStreamIssue> {
-    let buffer_bound = usize::try_from(buffer_bound).map_err(|_| CommittedStreamIssue::InvalidBufferBound)?;
+) -> Result<SubscriptionOutcome, JournalError> {
+    let buffer_bound = usize::try_from(buffer_bound).map_err(|_| JournalError::InvalidBufferBound)?;
     if buffer_bound == 0 || buffer_bound > MAX_SUBSCRIPTION_EVENTS {
-        return Err(CommittedStreamIssue::InvalidBufferBound);
+        return Err(JournalError::InvalidBufferBound);
     }
-    if cursor.service_id != stream.service_id {
+    if cursor.service_id != journal.service_id {
         return Ok(SubscriptionOutcome::ForeignService {
             service_id: cursor.service_id.clone(),
         });
     }
-    if cursor.stream_epoch != stream.stream_epoch {
+    if cursor.stream_epoch != journal.stream_epoch {
         return Ok(SubscriptionOutcome::StaleEpoch {
-            current_epoch: stream.stream_epoch,
+            current_epoch: journal.stream_epoch,
         });
     }
-    if cursor.revision < stream.first_retained_revision
-        || stream
+    if cursor.revision < journal.first_retained_revision
+        || journal
             .events
             .first()
             .is_some_and(|first| cursor.revision == first.revision && cursor.ordinal < first.ordinal)
     {
         return Ok(SubscriptionOutcome::RetentionGap {
-            resnapshot_from: StreamCursor::start(&stream.service_id, stream.stream_epoch),
+            resnapshot_from: JournalCursor::start(&journal.service_id, journal.stream_epoch),
         });
     }
     let mut events = Vec::with_capacity(buffer_bound);
-    for event in &stream.events {
+    for event in &journal.events {
         let is_after_cursor =
             event.revision > cursor.revision || (event.revision == cursor.revision && event.ordinal >= cursor.ordinal);
         if is_after_cursor {
@@ -122,7 +122,7 @@ pub fn subscribe(
             events.push(event.clone());
         }
     }
-    let next_cursor = events.last().map(StreamCursor::after).unwrap_or_else(|| cursor.clone());
+    let next_cursor = events.last().map(JournalCursor::after).unwrap_or_else(|| cursor.clone());
     Ok(SubscriptionOutcome::Events { events, next_cursor })
 }
 
@@ -132,15 +132,15 @@ pub fn subscribe(
 /// The watermark is the position after the last committed event, so the
 /// combined view of the snapshot and the events from the watermark onward
 /// cannot miss a committed change.
-pub fn snapshot_with_watermark(stream: &CommittedChangeStream) -> SnapshotWithWatermark {
-    let watermark = stream
+pub fn snapshot_with_watermark(journal: &SealedChangeJournal) -> SnapshotWithWatermark {
+    let watermark = journal
         .events
         .last()
-        .map(StreamCursor::after)
-        .unwrap_or_else(|| StreamCursor::start(&stream.service_id, stream.stream_epoch));
+        .map(JournalCursor::after)
+        .unwrap_or_else(|| JournalCursor::start(&journal.service_id, journal.stream_epoch));
     SnapshotWithWatermark {
-        state_ref: stream.state_ref.clone(),
+        state_ref: journal.state_ref.clone(),
         watermark,
-        revision: stream.revision,
+        revision: journal.revision,
     }
 }

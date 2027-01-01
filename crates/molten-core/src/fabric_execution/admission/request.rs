@@ -4,13 +4,13 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub(super) fn validate_request_shape(
-    profile: &AdmittedExecutionProfile,
-    request: &ExecutionRequest,
-    issues: &mut Vec<ExecutionAdmissionIssue>,
+pub(super) fn validate_job_shape(
+    profile: &AdmittedRunnerSpec,
+    request: &RunnerJob,
+    issues: &mut Vec<RunnerIntakeIssue>,
 ) {
     if request.schema != EXECUTION_REQUEST_SCHEMA {
-        issues.push(ExecutionAdmissionIssue::SchemaMismatch {
+        issues.push(RunnerIntakeIssue::SchemaMismatch {
             field: "request-schema",
             actual: request.schema.clone(),
             expected: EXECUTION_REQUEST_SCHEMA,
@@ -36,31 +36,27 @@ pub(super) fn validate_request_shape(
     validate_token("extension-id", &request.extension_id, issues);
     validate_token("service-id", &request.service_id, issues);
     if request.profile_ref != profile.descriptor.profile_ref {
-        issues.push(ExecutionAdmissionIssue::ProfileMismatch);
+        issues.push(RunnerIntakeIssue::ProfileMismatch);
     }
     validate_arguments(profile, request, issues);
     validate_exit_policy(request, issues);
     if !profile.descriptor.supported_termination_scopes.contains(&request.termination_scope) {
-        issues.push(ExecutionAdmissionIssue::UnsupportedTerminationScope(request.termination_scope));
+        issues.push(RunnerIntakeIssue::UnsupportedTerminationScope(request.termination_scope));
     }
-    if request.invocation_mode != ExecutionInvocationMode::Direct {
-        issues.push(ExecutionAdmissionIssue::ShellExpansionDenied);
+    if request.invocation_mode != RunnerInvocationMode::Direct {
+        issues.push(RunnerIntakeIssue::ShellExpansionDenied);
     }
     if request.executable_resolution != ExecutableResolutionMode::ExactArtifact {
-        issues.push(ExecutionAdmissionIssue::PathSearchDenied);
+        issues.push(RunnerIntakeIssue::PathSearchDenied);
     }
     if request.workspace_mode != WorkspaceMode::CapabilityRoot {
-        issues.push(ExecutionAdmissionIssue::ImplicitCurrentDirectoryDenied);
+        issues.push(RunnerIntakeIssue::ImplicitCurrentDirectoryDenied);
     }
 }
 
-fn validate_arguments(
-    profile: &AdmittedExecutionProfile,
-    request: &ExecutionRequest,
-    issues: &mut Vec<ExecutionAdmissionIssue>,
-) {
+fn validate_arguments(profile: &AdmittedRunnerSpec, request: &RunnerJob, issues: &mut Vec<RunnerIntakeIssue>) {
     if request.arguments.len() > profile.descriptor.max_arguments {
-        issues.push(ExecutionAdmissionIssue::CollectionBoundExceeded {
+        issues.push(RunnerIntakeIssue::CollectionBoundExceeded {
             field: "arguments",
             actual: request.arguments.len(),
             maximum: profile.descriptor.max_arguments,
@@ -68,10 +64,10 @@ fn validate_arguments(
     }
     for argument in &request.arguments {
         if argument.as_bytes().contains(&0) {
-            issues.push(ExecutionAdmissionIssue::EmbeddedNul("argument"));
+            issues.push(RunnerIntakeIssue::EmbeddedNul("argument"));
         }
         if argument.len() > profile.descriptor.max_argument_bytes {
-            issues.push(ExecutionAdmissionIssue::TextBoundExceeded {
+            issues.push(RunnerIntakeIssue::TextBoundExceeded {
                 field: "argument",
                 actual: argument.len(),
                 maximum: profile.descriptor.max_argument_bytes,
@@ -80,28 +76,28 @@ fn validate_arguments(
     }
 }
 
-fn validate_exit_policy(request: &ExecutionRequest, issues: &mut Vec<ExecutionAdmissionIssue>) {
+fn validate_exit_policy(request: &RunnerJob, issues: &mut Vec<RunnerIntakeIssue>) {
     if request.accepted_exit_codes.is_empty() {
-        issues.push(ExecutionAdmissionIssue::AcceptedExitCodesEmpty);
+        issues.push(RunnerIntakeIssue::AcceptedExitCodesEmpty);
     }
     let mut codes = alloc::collections::BTreeSet::new();
     for code in &request.accepted_exit_codes {
         if !codes.insert(*code) {
-            issues.push(ExecutionAdmissionIssue::DuplicateAcceptedExitCode(*code));
+            issues.push(RunnerIntakeIssue::DuplicateAcceptedExitCode(*code));
         }
     }
 }
 
 pub(super) fn validate_environment(
-    profile: &AdmittedExecutionProfile,
-    request: &ExecutionRequest,
-    issues: &mut Vec<ExecutionAdmissionIssue>,
+    profile: &AdmittedRunnerSpec,
+    request: &RunnerJob,
+    issues: &mut Vec<RunnerIntakeIssue>,
 ) {
-    if request.environment_mode != ExecutionEnvironmentMode::Clear {
-        issues.push(ExecutionAdmissionIssue::InheritedEnvironmentDenied);
+    if request.environment_mode != RunnerEnvironmentMode::Clear {
+        issues.push(RunnerIntakeIssue::InheritedEnvironmentDenied);
     }
     if request.environment.len() > profile.descriptor.max_environment_entries {
-        issues.push(ExecutionAdmissionIssue::CollectionBoundExceeded {
+        issues.push(RunnerIntakeIssue::CollectionBoundExceeded {
             field: "environment",
             actual: request.environment.len(),
             maximum: profile.descriptor.max_environment_entries,
@@ -111,44 +107,44 @@ pub(super) fn validate_environment(
     for entry in &request.environment {
         validate_environment_entry(profile, entry, issues);
         if !names.insert(entry.name.clone()) {
-            issues.push(ExecutionAdmissionIssue::DuplicateEnvironmentName(entry.name.clone()));
+            issues.push(RunnerIntakeIssue::DuplicateEnvironmentName(entry.name.clone()));
         }
     }
 }
 
 fn validate_environment_entry(
-    profile: &AdmittedExecutionProfile,
+    profile: &AdmittedRunnerSpec,
     entry: &EnvironmentEntry,
-    issues: &mut Vec<ExecutionAdmissionIssue>,
+    issues: &mut Vec<RunnerIntakeIssue>,
 ) {
     validate_token("environment-name", &entry.name, issues);
     if entry.name.len() > profile.descriptor.max_environment_name_bytes {
-        issues.push(ExecutionAdmissionIssue::TextBoundExceeded {
+        issues.push(RunnerIntakeIssue::TextBoundExceeded {
             field: "environment-name",
             actual: entry.name.len(),
             maximum: profile.descriptor.max_environment_name_bytes,
         });
     }
     if entry.value.len() > profile.descriptor.max_environment_value_bytes {
-        issues.push(ExecutionAdmissionIssue::TextBoundExceeded {
+        issues.push(RunnerIntakeIssue::TextBoundExceeded {
             field: "environment-value",
             actual: entry.value.len(),
             maximum: profile.descriptor.max_environment_value_bytes,
         });
     }
     if entry.value.as_bytes().contains(&0) {
-        issues.push(ExecutionAdmissionIssue::EmbeddedNul("environment-value"));
+        issues.push(RunnerIntakeIssue::EmbeddedNul("environment-value"));
     }
     if entry.value_class == EnvironmentValueClass::Secret {
-        issues.push(ExecutionAdmissionIssue::SecretEnvironmentDenied(entry.name.clone()));
+        issues.push(RunnerIntakeIssue::SecretEnvironmentDenied(entry.name.clone()));
     }
 }
 
 pub(super) fn validate_limits(
-    profile: &AdmittedExecutionProfile,
-    request: &ExecutionRequest,
-    resources: ExecutionResourceGrant,
-    issues: &mut Vec<ExecutionAdmissionIssue>,
+    profile: &AdmittedRunnerSpec,
+    request: &RunnerJob,
+    resources: RunnerResourceGrant,
+    issues: &mut Vec<RunnerIntakeIssue>,
 ) {
     let limits = request.limits;
     for (field, actual, maximum) in [
@@ -164,17 +160,17 @@ pub(super) fn validate_limits(
         validate_bound(field, actual, maximum, issues);
     }
     if limits.poll_interval_ms > limits.timeout_ms {
-        issues.push(ExecutionAdmissionIssue::PollIntervalExceedsTimeout);
+        issues.push(RunnerIntakeIssue::PollIntervalExceedsTimeout);
     }
     if limits.concurrency_units > resources.concurrency_units {
-        issues.push(ExecutionAdmissionIssue::BoundExceeded {
+        issues.push(RunnerIntakeIssue::BoundExceeded {
             field: "resource-concurrency-units",
             actual: limits.concurrency_units,
             maximum: resources.concurrency_units,
         });
     }
     if limits.queue_units > resources.queue_units {
-        issues.push(ExecutionAdmissionIssue::BoundExceeded {
+        issues.push(RunnerIntakeIssue::BoundExceeded {
             field: "resource-queue-units",
             actual: limits.queue_units,
             maximum: resources.queue_units,
@@ -184,41 +180,41 @@ pub(super) fn validate_limits(
 }
 
 fn validate_capture_resources(
-    limits: ExecutionRequestLimits,
-    resources: ExecutionResourceGrant,
-    issues: &mut Vec<ExecutionAdmissionIssue>,
+    limits: RunnerJobLimits,
+    resources: RunnerResourceGrant,
+    issues: &mut Vec<RunnerIntakeIssue>,
 ) {
     let capture_bytes = limits.stdout_max_bytes.checked_add(limits.stderr_max_bytes);
     let Some(capture_bytes) = capture_bytes else {
-        issues.push(ExecutionAdmissionIssue::CaptureMemoryOverflow);
+        issues.push(RunnerIntakeIssue::CaptureMemoryOverflow);
         return;
     };
     if capture_bytes > resources.memory_bytes {
-        issues.push(ExecutionAdmissionIssue::CaptureMemoryGrantExceeded {
+        issues.push(RunnerIntakeIssue::CaptureMemoryGrantExceeded {
             required: capture_bytes,
             granted: resources.memory_bytes,
         });
     }
     if capture_bytes > resources.diagnostic_bytes {
-        issues.push(ExecutionAdmissionIssue::DiagnosticGrantExceeded {
+        issues.push(RunnerIntakeIssue::DiagnosticGrantExceeded {
             required: capture_bytes,
             granted: resources.diagnostic_bytes,
         });
     }
     if resources.storage_bytes == 0 {
-        issues.push(ExecutionAdmissionIssue::StorageGrantMissing);
+        issues.push(RunnerIntakeIssue::StorageGrantMissing);
     }
     if resources.logical_deadline_ticks == 0 {
-        issues.push(ExecutionAdmissionIssue::ZeroBound("logical-deadline-ticks"));
+        issues.push(RunnerIntakeIssue::ZeroBound("logical-deadline-ticks"));
     }
 }
 
 pub(super) fn validate_authority(
-    profile: &AdmittedExecutionProfile,
-    request: &ExecutionRequest,
-    authority: &ExecutionAuthorityFacts,
+    profile: &AdmittedRunnerSpec,
+    request: &RunnerJob,
+    authority: &RunnerAuthorityFacts,
     active_generation: u64,
-    issues: &mut Vec<ExecutionAdmissionIssue>,
+    issues: &mut Vec<RunnerIntakeIssue>,
 ) {
     validate_authority_refs(authority, issues);
     for (field, is_matching) in [
@@ -233,21 +229,21 @@ pub(super) fn validate_authority(
         ("profile-ref", authority.profile_ref == profile.descriptor.profile_ref),
     ] {
         if !is_matching {
-            issues.push(ExecutionAdmissionIssue::AuthorityMismatch(field));
+            issues.push(RunnerIntakeIssue::AuthorityMismatch(field));
         }
     }
     if request.generation != active_generation {
-        issues.push(ExecutionAdmissionIssue::StaleGeneration {
+        issues.push(RunnerIntakeIssue::StaleGeneration {
             actual: request.generation,
             active: active_generation,
         });
     }
     if authority.generation != request.generation {
-        issues.push(ExecutionAdmissionIssue::AuthorityMismatch("generation"));
+        issues.push(RunnerIntakeIssue::AuthorityMismatch("generation"));
     }
 }
 
-fn validate_authority_refs(authority: &ExecutionAuthorityFacts, issues: &mut Vec<ExecutionAdmissionIssue>) {
+fn validate_authority_refs(authority: &RunnerAuthorityFacts, issues: &mut Vec<RunnerIntakeIssue>) {
     for (field, value) in [
         ("authority-ref", authority.authority_ref.as_str()),
         ("executable-authority-ref", authority.executable_authority_ref.as_str()),
@@ -259,7 +255,7 @@ fn validate_authority_refs(authority: &ExecutionAuthorityFacts, issues: &mut Vec
         ("policy-ref", authority.policy_ref.as_str()),
     ] {
         if value.is_empty() {
-            issues.push(ExecutionAdmissionIssue::MissingAuthorityEvidence(field));
+            issues.push(RunnerIntakeIssue::MissingAuthorityEvidence(field));
         } else {
             validate_ref(field, value, issues);
         }

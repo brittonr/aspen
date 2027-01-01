@@ -13,7 +13,7 @@ pub(super) struct TestState {
     pub store: LocalWorldPromotionStore,
 }
 
-pub(super) fn test_state(request: &WorldPromotionRequest) -> TestState {
+pub(super) fn test_state(request: &RolloutRequest) -> TestState {
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
     let root =
         molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
@@ -28,17 +28,17 @@ pub(super) fn test_state(request: &WorldPromotionRequest) -> TestState {
     }
 }
 
-pub(super) fn promotion_request() -> WorldPromotionRequest {
+pub(super) fn promotion_request() -> RolloutRequest {
     let policy_ref = WorldHeadPolicyRef::new(reference("promotion-policy")).expect("policy ref");
-    WorldPromotionRequest {
+    RolloutRequest {
         operation_ref: WorldPromotionOperationRef::new(reference("promotion-operation")).expect("operation ref"),
-        branch_id: WorldBranchId::new("release").expect("branch"),
-        branch_class: WorldBranchClass::Candidate,
+        branch_id: TipBranchId::new("release").expect("branch"),
+        branch_class: TipBranchClass::Candidate,
         expected_head: commit("active"),
         candidate_head: commit("candidate"),
         expected_generation: CURRENT_GENERATION,
         policy_ref: policy_ref.clone(),
-        authority: WorldPromotionAuthorityObservation {
+        authority: RolloutAuthorityObservation {
             authority_ref: WorldPromotionAuthorityRef::new(reference("promotion-authority")).expect("authority ref"),
             policy_ref,
             observed_generation: CURRENT_GENERATION,
@@ -47,15 +47,15 @@ pub(super) fn promotion_request() -> WorldPromotionRequest {
         intent_closure_complete: true,
         simulation_only: false,
         intents: vec![
-            intent("release", WorldIntentReleaseClass::Release),
-            intent("retain", WorldIntentReleaseClass::Retain),
+            intent("release", RolloutIntentReleaseClass::Release),
+            intent("retain", RolloutIntentReleaseClass::Retain),
         ],
-        bounds: WorldPromotionBounds::standard(),
+        bounds: RolloutBounds::standard(),
     }
 }
 
-pub(super) fn dispatch_facts() -> WorldDispatchFacts {
-    WorldDispatchFacts {
+pub(super) fn dispatch_facts() -> RolloutSendFacts {
+    RolloutSendFacts {
         observed_generation: CURRENT_GENERATION + 1,
         authority_admitted: true,
         policy_admitted: true,
@@ -66,26 +66,26 @@ pub(super) fn dispatch_facts() -> WorldDispatchFacts {
 }
 
 pub(super) struct Admission {
-    pub facts: WorldDispatchFacts,
+    pub facts: RolloutSendFacts,
 }
 
 impl WorldEffectAdmissionPort for Admission {
     fn observe_dispatch(
         &mut self,
-        _plan: &WorldPromotionPlan,
-        _reservation: &WorldReleaseReservation,
-    ) -> molten_node_host::error::Result<WorldDispatchFacts> {
+        _plan: &RolloutBlueprint,
+        _reservation: &RolloutReleaseReservation,
+    ) -> molten_node_host::error::Result<RolloutSendFacts> {
         Ok(self.facts.clone())
     }
 }
 
 pub(super) struct Dispatcher {
     pub calls: usize,
-    pub observation: WorldAttemptObservation,
+    pub observation: RolloutAttemptObservation,
 }
 
 impl WorldEffectDispatcherPort for Dispatcher {
-    fn dispatch(&mut self, _plan: &WorldDispatchPlan) -> molten_node_host::error::Result<WorldAttemptObservation> {
+    fn dispatch(&mut self, _plan: &RolloutSendPlan) -> molten_node_host::error::Result<RolloutAttemptObservation> {
         self.calls = self.calls.saturating_add(1);
         Ok(self.observation.clone())
     }
@@ -121,20 +121,20 @@ pub(super) struct UnknownTransaction {
 impl WorldPromotionCommitPort for UnknownTransaction {
     fn commit_promotion(
         &mut self,
-        _plan: &WorldPromotionPlan,
+        _plan: &RolloutBlueprint,
         _canonical_plan: &CanonicalWorldPromotionRecord,
         _reservations: &[CanonicalWorldPromotionRecord],
-        _facts: &WorldPromotionTransactionFacts,
-    ) -> molten_node_host::error::Result<WorldPromotionCommitObservation> {
-        Ok(WorldPromotionCommitObservation::OutcomeUnknown)
+        _facts: &RolloutTransactionFacts,
+    ) -> molten_node_host::error::Result<RolloutCommitObservation> {
+        Ok(RolloutCommitObservation::OutcomeUnknown)
     }
 
     fn read_back_promotion(
         &self,
-        _plan: &WorldPromotionPlan,
-    ) -> molten_node_host::error::Result<WorldPromotionReadBackObservation> {
+        _plan: &RolloutBlueprint,
+    ) -> molten_node_host::error::Result<RolloutReadBackObservation> {
         self.readback_calls.set(self.readback_calls.get().saturating_add(1));
-        Ok(WorldPromotionReadBackObservation::Reservation)
+        Ok(RolloutReadBackObservation::Reservation)
     }
     fn read_promotion_identity(
         &self,
@@ -148,37 +148,37 @@ impl WorldPromotionBookkeepingPort for UnknownTransaction {
     fn read_reservation(
         &self,
         _reservation_ref: &WorldReleaseReservationRef,
-    ) -> molten_node_host::error::Result<Option<WorldReleaseReservation>> {
+    ) -> molten_node_host::error::Result<Option<RolloutReleaseReservation>> {
         Ok(None)
     }
 
-    fn list_reservations(&self) -> molten_node_host::error::Result<Vec<WorldReleaseReservation>> {
+    fn list_reservations(&self) -> molten_node_host::error::Result<Vec<RolloutReleaseReservation>> {
         Ok(Vec::new())
     }
 
     fn claim_reservation(
         &mut self,
         _reservation_ref: &WorldReleaseReservationRef,
-    ) -> molten_node_host::error::Result<Option<WorldReleaseReservation>> {
+    ) -> molten_node_host::error::Result<Option<RolloutReleaseReservation>> {
         Ok(None)
     }
 
-    fn update_reservation(&mut self, _reservation: &WorldReleaseReservation) -> molten_node_host::error::Result<()> {
+    fn update_reservation(&mut self, _reservation: &RolloutReleaseReservation) -> molten_node_host::error::Result<()> {
         Ok(())
     }
 
-    fn store_attempt(&mut self, _attempt: &WorldAttemptRecord) -> molten_node_host::error::Result<()> {
+    fn store_attempt(&mut self, _attempt: &RolloutAttemptRecord) -> molten_node_host::error::Result<()> {
         Ok(())
     }
 
     fn read_attempt(
         &self,
         _attempt_ref: &WorldReleaseAttemptRef,
-    ) -> molten_node_host::error::Result<Option<WorldAttemptRecord>> {
+    ) -> molten_node_host::error::Result<Option<RolloutAttemptRecord>> {
         Ok(None)
     }
 
-    fn list_attempts(&self) -> molten_node_host::error::Result<Vec<WorldAttemptRecord>> {
+    fn list_attempts(&self) -> molten_node_host::error::Result<Vec<RolloutAttemptRecord>> {
         Ok(Vec::new())
     }
 }
@@ -186,18 +186,18 @@ impl WorldPromotionBookkeepingPort for UnknownTransaction {
 impl WorldPromotionTransitionPort for UnknownTransaction {
     fn record_attempt_transition(
         &mut self,
-        _reservation: &WorldReleaseReservation,
-        _attempt: &WorldAttemptRecord,
+        _reservation: &RolloutReleaseReservation,
+        _attempt: &RolloutAttemptRecord,
     ) -> molten_node_host::error::Result<()> {
         Ok(())
     }
 
     fn observe_live(
         &self,
-        _branch_id: &WorldBranchId,
-        _nonce: &WorldPromotionGrantNonce,
-    ) -> molten_node_host::error::Result<WorldPromotionLiveFacts> {
-        Ok(WorldPromotionLiveFacts {
+        _branch_id: &TipBranchId,
+        _nonce: &RolloutPermitNonce,
+    ) -> molten_node_host::error::Result<RolloutLiveFacts> {
+        Ok(RolloutLiveFacts {
             head: None,
             grant_nonce_consumed: false,
         })
@@ -212,8 +212,8 @@ pub(super) fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-fn seed_head(store: &mut LocalWorldPromotionStore, request: &WorldPromotionRequest) {
-    let state = WorldHeadState {
+fn seed_head(store: &mut LocalWorldPromotionStore, request: &RolloutRequest) {
+    let state = TipState {
         branch_id: request.branch_id.clone(),
         branch_class: request.branch_class,
         head: request.expected_head.clone(),
@@ -221,13 +221,13 @@ fn seed_head(store: &mut LocalWorldPromotionStore, request: &WorldPromotionReque
         policy_ref: request.policy_ref.clone(),
     };
     let claim_ref = WorldHeadClaimRef::new(reference("seed-claim")).expect("claim ref");
-    let plan = WorldHeadTransitionPlan {
+    let plan = TipTransitionPlan {
         claim_ref: claim_ref.clone(),
         before: None,
         after: state,
         choregraph_before_identity: None,
         choregraph_after_identity: reference("seed-choregraph"),
-        currentness: WorldHeadCurrentnessClass::RelativeToObservedStore,
+        currentness: TipCurrentnessClass::RelativeToObservedStore,
     };
     let statement_ref = WorldHeadStatementRef::new(reference("seed-statement")).expect("statement ref");
     let receipt = molten_world_head::canonical_world_head_transition_receipt(
@@ -247,7 +247,7 @@ fn seed_head(store: &mut LocalWorldPromotionStore, request: &WorldPromotionReque
         .apply_transition(&plan, &receipt, |_observed| {
             Ok(molten_world_head::WorldHeadFreshAdmission {
                 authentication_passed: true,
-                authority: WorldHeadAuthorityObservation {
+                authority: TipAuthorityObservation {
                     authority_ref: WorldHeadAuthorityRef::new(reference("seed-authority")).expect("authority ref"),
                     policy_ref: request.policy_ref.clone(),
                     admitted: true,
@@ -259,8 +259,8 @@ fn seed_head(store: &mut LocalWorldPromotionStore, request: &WorldPromotionReque
     assert_eq!(outcome, molten_world_head::WorldHeadMutationOutcome::Applied);
 }
 
-fn intent(label: &str, class: WorldIntentReleaseClass) -> WorldEffectIntent {
-    WorldEffectIntent {
+fn intent(label: &str, class: RolloutIntentReleaseClass) -> RolloutEffectIntent {
+    RolloutEffectIntent {
         intent_ref: WorldEffectIntentRef::new(reference(&format!("intent:{label}"))).expect("intent ref"),
         semantic_ref: WorldSemanticIntentRef::new(reference(&format!("semantic:{label}"))).expect("semantic ref"),
         handler_ref: WorldPromotionHandlerRef::new(reference(&format!("handler:{label}"))).expect("handler ref"),

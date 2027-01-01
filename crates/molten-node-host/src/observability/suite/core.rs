@@ -1,7 +1,7 @@
 use super::*;
 
-fn sample_snapshot() -> NodeMetricsSnapshot {
-    NodeMetricsSnapshot {
+fn sample_snapshot() -> MetricsSnapshot {
+    MetricsSnapshot {
         node_id: String::from("aspen1"),
         raft_term: 7,
         raft_commit_index: 420,

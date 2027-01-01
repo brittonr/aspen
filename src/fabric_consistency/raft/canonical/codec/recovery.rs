@@ -42,7 +42,7 @@ pub(super) fn recovery_message_value(message: &Message) -> crate::failures::Resu
             crate::codec::string(requester_id),
             crate::codec::string(round_ref),
             crate::codec::u64_value(*from_index),
-            crate::codec::bool_value(*is_barrier),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(*is_barrier)),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
         ]));

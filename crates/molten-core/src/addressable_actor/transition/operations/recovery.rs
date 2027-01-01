@@ -3,74 +3,74 @@ use crate::addressable_actor::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub(super) struct RecoverySuccessInput<'a> {
+pub(super) struct RestoreSuccessInput<'a> {
     pub checkpoint_ref: &'a str,
     pub restored_classes: &'a [SurvivalClass],
     pub durable_state_ref: &'a str,
 }
 
-pub(super) fn begin_recovery(
-    state: &ActorState,
+pub(super) fn begin_restore(
+    state: &EntityLedger,
     checkpoint_ref: &str,
-) -> Result<super::super::PlannedChange, ActorIssue> {
-    if !matches!(state.phase, ActorPhase::Dormant | ActorPhase::Degraded) {
+) -> Result<super::super::PlannedChange, EntityError> {
+    if !matches!(state.phase, EntityPhase::Dormant | EntityPhase::Degraded) {
         return Err(super::common::illegal(state.phase, "begin-recovery"));
     }
     if state.checkpoint_ref.as_ref().is_some_and(|stored| stored != checkpoint_ref) {
-        return Err(ActorIssue::MissingCheckpoint);
+        return Err(EntityError::MissingCheckpoint);
     }
     let mut next = state.clone();
-    next.phase = ActorPhase::Recovering;
+    next.phase = EntityPhase::Recovering;
     next.checkpoint_ref = Some(checkpoint_ref.to_string());
     let effects = vec![super::common::draft(
-        ActorEffectIntentKind::RestoreCheckpoint,
+        EntityEffectIntentKind::RestoreCheckpoint,
         None,
         Some(checkpoint_ref.to_string()),
     )];
-    Ok(super::common::change(ActorTransitionKind::RecoveryBegin, next, effects))
+    Ok(super::common::change(EntityTransitionKind::RecoveryBegin, next, effects))
 }
 
-pub(super) fn recovery_succeeded(
-    profile: &AddressableActorProfile,
-    state: &ActorState,
-    request: &ActorRequest,
-    input: RecoverySuccessInput<'_>,
-) -> Result<super::super::PlannedChange, ActorIssue> {
-    if state.phase != ActorPhase::Recovering {
+pub(super) fn restore_succeeded(
+    profile: &EntitySpec,
+    state: &EntityLedger,
+    request: &EntityCall,
+    input: RestoreSuccessInput<'_>,
+) -> Result<super::super::PlannedChange, EntityError> {
+    if state.phase != EntityPhase::Recovering {
         return Err(super::common::illegal(state.phase, "recovery-succeeded"));
     }
     if state.checkpoint_ref.as_deref() != Some(input.checkpoint_ref) {
-        return Err(ActorIssue::MissingCheckpoint);
+        return Err(EntityError::MissingCheckpoint);
     }
     if let Some(issue) = validate_restore_classes(&profile.survival, input.restored_classes).into_iter().next() {
         return Err(issue);
     }
     let mut next = state.clone();
-    next.phase = ActorPhase::Running;
+    next.phase = EntityPhase::Running;
     next.durable_state_ref = Some(input.durable_state_ref.to_string());
     next.last_activity_tick = request.logical_tick;
-    let effects = vec![super::common::draft(ActorEffectIntentKind::StartRuntime, None, None)];
+    let effects = vec![super::common::draft(EntityEffectIntentKind::StartRuntime, None, None)];
     Ok(super::super::PlannedChange {
-        kind: ActorTransitionKind::RecoveryComplete,
+        kind: EntityTransitionKind::RecoveryComplete,
         next,
         effects,
         restored_classes: input.restored_classes.to_vec(),
     })
 }
 
-pub(super) fn recovery_failed(
-    state: &ActorState,
+pub(super) fn restore_failed(
+    state: &EntityLedger,
     failure_ref: &str,
-) -> Result<super::super::PlannedChange, ActorIssue> {
-    if state.phase != ActorPhase::Recovering {
+) -> Result<super::super::PlannedChange, EntityError> {
+    if state.phase != EntityPhase::Recovering {
         return Err(super::common::illegal(state.phase, "recovery-failed"));
     }
     let mut next = state.clone();
-    next.phase = ActorPhase::Degraded;
+    next.phase = EntityPhase::Degraded;
     let effects = vec![super::common::draft(
-        ActorEffectIntentKind::NotifyOperator,
+        EntityEffectIntentKind::NotifyOperator,
         None,
         Some(failure_ref.to_string()),
     )];
-    Ok(super::common::change(ActorTransitionKind::RecoveryFailed, next, effects))
+    Ok(super::common::change(EntityTransitionKind::RecoveryFailed, next, effects))
 }

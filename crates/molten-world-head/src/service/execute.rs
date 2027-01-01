@@ -2,18 +2,18 @@ use super::*;
 
 #[derive(Debug, Clone)]
 pub struct WorldHeadExecutionRequest {
-    pub claim: molten_core::world_head::WorldHeadClaim,
-    pub history: Vec<molten_core::world_head::WorldCommitHistoryNode>,
-    pub policy: molten_core::world_head::WorldHeadPolicy,
+    pub claim: molten_core::world_head::TipClaim,
+    pub history: Vec<molten_core::world_head::TipCommitHistoryNode>,
+    pub policy: molten_core::world_head::TipPolicy,
     pub authentication_policy: artifact_auth_core::AuthenticationPolicy,
     pub signatures: Vec<super::super::WorldHeadSignatureCarrier>,
-    pub currentness: molten_core::world_head::WorldHeadCurrentnessObservation,
-    pub bounds: molten_core::world_head::WorldHeadBounds,
+    pub currentness: molten_core::world_head::TipCurrentnessObservation,
+    pub bounds: molten_core::world_head::TipBounds,
 }
 
 #[derive(Debug, Clone)]
 pub struct WorldHeadAuthenticationResult {
-    pub observation: molten_core::world_head::WorldHeadAuthenticationObservation,
+    pub observation: molten_core::world_head::TipAuthenticationObservation,
     pub statement_ref: molten_core::world_head::WorldHeadStatementRef,
 }
 
@@ -42,15 +42,15 @@ impl WorldHeadExecutionStatus {
 #[derive(Debug, Clone)]
 pub struct WorldHeadExecutionResult {
     pub status: WorldHeadExecutionStatus,
-    pub plan: Option<molten_core::world_head::WorldHeadTransitionPlan>,
-    pub issues: Vec<molten_core::world_head::WorldHeadIssue>,
+    pub plan: Option<molten_core::world_head::TipTransitionPlan>,
+    pub issues: Vec<molten_core::world_head::TipError>,
     pub receipt: super::super::CanonicalWorldHeadTransitionReceipt,
 }
 
 pub fn sign_world_head_claim<S: WorldHeadSigningPort>(
     signer: &mut S,
-    claim: &molten_core::world_head::WorldHeadClaim,
-    role: molten_core::world_head::WorldHeadSignerRole,
+    claim: &molten_core::world_head::TipClaim,
+    role: molten_core::world_head::TipSignerRole,
 ) -> molten_node_host::error::Result<(
     super::super::CanonicalWorldHeadClaim,
     super::super::WorldHeadSignatureCarrier,
@@ -129,7 +129,7 @@ pub fn evaluate_world_head_authentication<P: WorldHeadSignerAuthorityPort + ?Siz
         && scope.verifier_context.digest_hex
             == molten_preserves_shell::content_ref_hex(claim.claim.policy_ref.as_str())?;
     Ok(WorldHeadAuthenticationResult {
-        observation: molten_core::world_head::WorldHeadAuthenticationObservation {
+        observation: molten_core::world_head::TipAuthenticationObservation {
             statement_ref: statement_ref.clone(),
             decision_ref,
             passed: decision.passed,
@@ -157,7 +157,7 @@ where
     let authority_observation = authority
         .observe_authority(&request.claim.branch_id, &request.claim.policy_ref, request.claim.expected_generation)
         .map_err(port_error)?;
-    let plan_request = molten_core::world_head::WorldHeadPlanRequest {
+    let plan_request = molten_core::world_head::TipPlanRequest {
         claim_ref: canonical.claim_ref.clone(),
         claim: request.claim.clone(),
         current,
@@ -168,8 +168,8 @@ where
         currentness: request.currentness.clone(),
         bounds: request.bounds.clone(),
     };
-    let decision = molten_core::world_head::plan_world_head_transition(&plan_request);
-    let molten_core::world_head::WorldHeadDecision::Admitted(plan) = decision else {
+    let decision = molten_core::world_head::plan_tip_transition(&plan_request);
+    let molten_core::world_head::TipDecision::Admitted(plan) = decision else {
         return denied_execution(decision, &canonical, &authentication, authority_observation.authority_ref.as_str());
     };
     let receipt_context = OutcomeReceiptContext {

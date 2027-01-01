@@ -9,7 +9,7 @@ use self::cases::*;
 // r[verify molten.evidence_gates.no_std_evidence_proof_kernel]
 #[test]
 fn comparison_receipt_bytes_match_the_rail_encoding() {
-    let bool_value = molten_preserves_shell::bool_value;
+    let true_value = molten_preserves_shell::true_value;
     let record = molten_preserves_shell::record;
     let sequence = molten_preserves_shell::sequence;
     let string = |value: &str| molten_preserves_shell::string(value);
@@ -28,7 +28,7 @@ fn comparison_receipt_bytes_match_the_rail_encoding() {
         record("normalized-fields", vec![sequence(vec![record("field", vec![
             record("path", vec![string("bundle")]),
             record("value", vec![string(&field.value)]),
-            record("ref", vec![bool_value(true)]),
+            record("ref", vec![true_value()]),
         ])])]),
         record("diagnostics", vec![sequence(Vec::new())]),
         record("checks", vec![sequence(vec![

@@ -16,7 +16,7 @@ const MAX_DATABASE_ID_BYTES: usize = 96;
 pub struct DoltLiteProcessOracle {
     executable: std::path::PathBuf,
     workspace: std::path::PathBuf,
-    source: OracleSourceDescriptor,
+    source: ExternalOriginDescriptor,
     adapter_ref: String,
 }
 
@@ -24,7 +24,7 @@ impl DoltLiteProcessOracle {
     pub fn new(
         executable: std::path::PathBuf,
         workspace: std::path::PathBuf,
-        source: OracleSourceDescriptor,
+        source: ExternalOriginDescriptor,
         adapter_ref: String,
     ) -> OraclePortResult<Self> {
         if !executable.is_absolute() || !workspace.is_absolute() {
@@ -58,30 +58,30 @@ impl DoltLiteProcessOracle {
         let database = self.workspace.join(format!("{}.db", request.database_id));
         remove_if_present(&database)?;
         match request.case {
-            OracleCaseKind::HistoryIndependentState => self.run_sql(&database, &state_script(request, true)),
-            OracleCaseKind::BranchIsolation => self.run_sql(&database, &branch_script(request)),
-            OracleCaseKind::ReaderSafeGarbageCollection => self.run_sql(&database, &gc_script(request)),
-            OracleCaseKind::ExactFormatReopen => {
+            ExternalCaseKind::HistoryIndependentState => self.run_sql(&database, &state_script(request, true)),
+            ExternalCaseKind::BranchIsolation => self.run_sql(&database, &branch_script(request)),
+            ExternalCaseKind::ReaderSafeGarbageCollection => self.run_sql(&database, &gc_script(request)),
+            ExternalCaseKind::ExactFormatReopen => {
                 self.run_sql(&database, &state_script(request, true))?;
-                self.run_sql(&database, &read_script(OracleOutcome::Applied))
+                self.run_sql(&database, &read_script(ExternalOutcome::Applied))
             }
-            OracleCaseKind::DetachedRead => self.run_detached_case(&database, request),
-            OracleCaseKind::RemoteDisabled
-            | OracleCaseKind::RowIdRejected
-            | OracleCaseKind::CustomCollationRejected
-            | OracleCaseKind::MultiFileWriteUnsupported => self.run_expected_denial(&database, request),
-            OracleCaseKind::CompareAndAdvance
-            | OracleCaseKind::SerializationRoundTrip
-            | OracleCaseKind::StaleWriterDenied
-            | OracleCaseKind::CompetingWriterClassified
-            | OracleCaseKind::MissingSourcePin
-            | OracleCaseKind::TamperedStorage
-            | OracleCaseKind::WrongFormatRejected
-            | OracleCaseKind::MalformedSerialization
-            | OracleCaseKind::IdentityOverclaimRejected => Ok(ParsedOracleOutput {
+            ExternalCaseKind::DetachedRead => self.run_detached_case(&database, request),
+            ExternalCaseKind::RemoteDisabled
+            | ExternalCaseKind::RowIdRejected
+            | ExternalCaseKind::CustomCollationRejected
+            | ExternalCaseKind::MultiFileWriteUnsupported => self.run_expected_denial(&database, request),
+            ExternalCaseKind::CompareAndAdvance
+            | ExternalCaseKind::SerializationRoundTrip
+            | ExternalCaseKind::StaleWriterDenied
+            | ExternalCaseKind::CompetingWriterClassified
+            | ExternalCaseKind::MissingSourcePin
+            | ExternalCaseKind::TamperedStorage
+            | ExternalCaseKind::WrongFormatRejected
+            | ExternalCaseKind::MalformedSerialization
+            | ExternalCaseKind::IdentityOverclaimRejected => Ok(ParsedOracleOutput {
                 branch: request.branch.clone(),
                 rows: Vec::new(),
-                outcome: OracleOutcome::Unsupported,
+                outcome: ExternalOutcome::Unsupported,
                 backend_root: None,
                 diagnostics: vec!["case-requires-reviewed-external-evidence".to_string()],
                 commit_ref: None,
@@ -99,7 +99,7 @@ impl DoltLiteProcessOracle {
             OraclePortError::new("oracle-detached-commit-missing", "setup did not emit a commit", true)
         })?;
         let qualified = std::path::PathBuf::from(format!("{}/{}", database.display(), commit_ref));
-        let mut output = self.run_sql(&qualified, &read_script(OracleOutcome::ReadOnly))?;
+        let mut output = self.run_sql(&qualified, &read_script(ExternalOutcome::ReadOnly))?;
         output.branch = None;
         Ok(output)
     }
@@ -123,7 +123,7 @@ impl DoltLiteProcessOracle {
         Ok(ParsedOracleOutput {
             branch: request.branch.clone(),
             rows: Vec::new(),
-            outcome: OracleOutcome::Rejected,
+            outcome: ExternalOutcome::Rejected,
             backend_root: None,
             diagnostics: vec![denial_code(request.case).to_string()],
             commit_ref: None,
@@ -179,9 +179,9 @@ impl DoltLiteProcessOracle {
 
 impl SemanticStateOracle for DoltLiteProcessOracle {
     // r[impl molten.world_state_oracle.boundary]
-    fn execute_case(&mut self, request: &OracleCaseRequest) -> OraclePortResult<OracleObservation> {
+    fn execute_case(&mut self, request: &OracleCaseRequest) -> OraclePortResult<ExternalSighting> {
         let parsed = self.run_case(request)?;
-        build_oracle_observation(&self.source, OracleObservationInput {
+        build_external_observation(&self.source, ExternalSightingInput {
             adapter_ref: self.adapter_ref.clone(),
             case: request.case,
             branch: parsed.branch,
@@ -196,14 +196,14 @@ impl SemanticStateOracle for DoltLiteProcessOracle {
 
 struct ParsedOracleOutput {
     branch: Option<String>,
-    rows: Vec<SemanticStateRow>,
-    outcome: OracleOutcome,
+    rows: Vec<SemanticLedgerRow>,
+    outcome: ExternalOutcome,
     backend_root: Option<String>,
     diagnostics: Vec<String>,
     commit_ref: Option<String>,
 }
 
-fn validate_request(request: &OracleCaseRequest, bounds: OracleBounds) -> OraclePortResult<()> {
+fn validate_request(request: &OracleCaseRequest, bounds: ExternalBounds) -> OraclePortResult<()> {
     if !is_safe_database_id(&request.database_id) {
         return Err(OraclePortError::new("oracle-database-id-invalid", "database id is invalid", false));
     }
@@ -247,7 +247,7 @@ fn parse_output(bytes: &[u8]) -> OraclePortResult<ParsedOracleOutput> {
         .map_err(|error| OraclePortError::new("oracle-output-utf8", error.to_string(), false))?;
     let mut branch = None;
     let mut rows = Vec::with_capacity(64);
-    let mut outcome = OracleOutcome::Applied;
+    let mut outcome = ExternalOutcome::Applied;
     let mut backend_root = None;
     let mut commit_ref = None;
     for line in text.lines() {
@@ -261,9 +261,9 @@ fn parse_output(bytes: &[u8]) -> OraclePortResult<ParsedOracleOutput> {
             _ => {}
         }
     }
-    let mut rows: Vec<SemanticStateRow> = rows
+    let mut rows: Vec<SemanticLedgerRow> = rows
         .into_iter()
-        .map(|(key, value)| SemanticStateRow {
+        .map(|(key, value)| SemanticLedgerRow {
             key: key.to_string(),
             value: value.to_string(),
         })
@@ -279,11 +279,11 @@ fn parse_output(bytes: &[u8]) -> OraclePortResult<ParsedOracleOutput> {
     })
 }
 
-fn parse_outcome(value: &str) -> OraclePortResult<OracleOutcome> {
+fn parse_outcome(value: &str) -> OraclePortResult<ExternalOutcome> {
     match value {
-        "applied" => Ok(OracleOutcome::Applied),
-        "equal-state" => Ok(OracleOutcome::EqualState),
-        "read-only" => Ok(OracleOutcome::ReadOnly),
+        "applied" => Ok(ExternalOutcome::Applied),
+        "equal-state" => Ok(ExternalOutcome::EqualState),
+        "read-only" => Ok(ExternalOutcome::ReadOnly),
         _ => Err(OraclePortError::new("oracle-outcome-unknown", value.to_string(), false)),
     }
 }

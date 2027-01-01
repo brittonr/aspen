@@ -1,17 +1,17 @@
 //! Configuration, session delegation, upgrade handoff, and cold-start metrics types for
-//! [`super::LocalPersonalNode`].
+//! [`super::LocalPersonalInstance`].
 
 pub(super) const TRUST_ROOT_SECRET_BYTES: usize = 32;
 pub(super) const MAX_SCOPES_PER_SESSION: usize = 64;
 pub(super) const SESSION_UCAN_DOMAIN: &str = "onixresearch.molten.local-personal.session-ucan.v1";
 pub(super) const UPGRADE_HANDOFF_DOMAIN: &str = "onixresearch.molten.local-personal.cluster-upgrade.v1";
 
-/// Configuration for opening a [`super::LocalPersonalNode`].
+/// Configuration for opening a [`super::LocalPersonalInstance`].
 #[derive(Debug)]
 #[derive(Clone)]
 #[derive(PartialEq)]
 #[derive(Eq)]
-pub struct LocalPersonalNodeConfig {
+pub struct LocalPersonalConfig {
     /// Stable local node identifier (non-empty).
     pub node_id: String,
     /// Local POSIX UID permitted to receive `SO_PEERCRED`-delegated session
@@ -25,7 +25,7 @@ pub struct LocalPersonalNodeConfig {
     pub port_descriptors: Vec<molten_core::fabric::FabricPortDescriptor>,
 }
 
-/// Short-lived session-scoped UCAN delegation minted by [`super::LocalPersonalNode`]
+/// Short-lived session-scoped UCAN delegation minted by [`super::LocalPersonalInstance`]
 /// after verifying a local peer via `SO_PEERCRED`.
 #[derive(Debug)]
 #[derive(Clone)]
@@ -52,7 +52,7 @@ pub struct SessionUcanDelegation {
     pub session_nonce: u64,
 }
 
-/// Explicit handoff descriptor emitted when upgrading a [`super::LocalPersonalNode`]
+/// Explicit handoff descriptor emitted when upgrading a [`super::LocalPersonalInstance`]
 /// to full operator-signed cluster admission (`service-host-trust`).
 #[derive(Debug)]
 #[derive(Clone)]
@@ -67,7 +67,7 @@ pub struct ClusterUpgradeHandoff {
     pub descriptors: Vec<molten_core::fabric::FabricPortDescriptor>,
 }
 
-/// Startup telemetry recorded when [`super::LocalPersonalNode::open`] completes.
+/// Startup telemetry recorded when [`super::LocalPersonalInstance::open`] completes.
 #[derive(Debug)]
 #[derive(Clone)]
 #[derive(Copy)]
@@ -80,6 +80,6 @@ pub struct ColdStartMetrics {
     pub bootstrapped_trust_root: bool,
     /// Whether an existing logical tick was recovered from durable ledger state.
     pub recovered_logical_tick: bool,
-    /// Always `0` for `LocalPersonalNode` (single-node, zero Raft quorum wait).
+    /// Always `0` for `LocalPersonalInstance` (single-node, zero Raft quorum wait).
     pub raft_quorum_wait_ms: u64,
 }

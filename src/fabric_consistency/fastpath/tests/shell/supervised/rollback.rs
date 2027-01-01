@@ -42,7 +42,7 @@ fn write_manifest(storage: &molten_node_host::node_state::Scope, refs: &[String]
         ]),
         crate::codec::sequence(refs.iter().map(String::as_str).map(crate::codec::string).collect()),
         crate::codec::string(&ledger_ref),
-        crate::codec::bool_value(false),
+        crate::codec::false_value(),
     ]);
     let bytes = crate::codec::canonical_bytes(&manifest).expect("manifest bytes");
     storage.write(&path("fastpath-evidence/manifest.preserves"), &bytes).expect("manifest");

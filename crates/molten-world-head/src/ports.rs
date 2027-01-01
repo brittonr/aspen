@@ -48,13 +48,13 @@ pub struct WorldHeadVerifiedSigner<'a> {
     pub key_identity_ref: &'a str,
     pub producer_id: &'a str,
     pub key_id: &'a str,
-    pub role: molten_core::world_head::WorldHeadSignerRole,
+    pub role: molten_core::world_head::TipSignerRole,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldHeadFreshAdmission {
     pub authentication_passed: bool,
-    pub authority: molten_core::world_head::WorldHeadAuthorityObservation,
+    pub authority: molten_core::world_head::TipAuthorityObservation,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,14 +80,14 @@ impl WorldHeadMutationOutcome {
 pub trait WorldHeadSigningPort {
     fn signer_identity(
         &mut self,
-        role: molten_core::world_head::WorldHeadSignerRole,
+        role: molten_core::world_head::TipSignerRole,
         policy_ref: &molten_core::world_head::WorldHeadPolicyRef,
     ) -> Result<WorldHeadSignerIdentity, WorldHeadPortError>;
 
     fn sign_statement(
         &mut self,
         statement: &artifact_auth_core::ArtifactStatement,
-        role: molten_core::world_head::WorldHeadSignerRole,
+        role: molten_core::world_head::TipSignerRole,
         policy_ref: &molten_core::world_head::WorldHeadPolicyRef,
     ) -> Result<WorldHeadSignatureCarrier, WorldHeadPortError>;
 }
@@ -96,7 +96,7 @@ pub trait WorldHeadSigningPort {
 pub trait WorldHeadSignerAuthorityPort {
     fn signer_authority(
         &mut self,
-        claim: &molten_core::world_head::WorldHeadClaim,
+        claim: &molten_core::world_head::TipClaim,
         signer: &WorldHeadVerifiedSigner<'_>,
     ) -> Result<bool, WorldHeadPortError>;
 }
@@ -104,47 +104,45 @@ pub trait WorldHeadSignerAuthorityPort {
 pub trait WorldHeadAuthorityPort: WorldHeadSignerAuthorityPort {
     fn observe_authority(
         &mut self,
-        branch_id: &molten_core::world_head::WorldBranchId,
+        branch_id: &molten_core::world_head::TipBranchId,
         policy_ref: &molten_core::world_head::WorldHeadPolicyRef,
         expected_generation: u64,
-    ) -> Result<molten_core::world_head::WorldHeadAuthorityObservation, WorldHeadPortError>;
+    ) -> Result<molten_core::world_head::TipAuthorityObservation, WorldHeadPortError>;
 }
 
 pub trait WorldHeadStatePort {
     fn read_head(
         &self,
-        branch_id: &molten_core::world_head::WorldBranchId,
-    ) -> Result<Option<molten_core::world_head::WorldHeadState>, WorldHeadPortError>;
+        branch_id: &molten_core::world_head::TipBranchId,
+    ) -> Result<Option<molten_core::world_head::TipState>, WorldHeadPortError>;
 
     fn apply_transition<F>(
         &mut self,
-        plan: &molten_core::world_head::WorldHeadTransitionPlan,
+        plan: &molten_core::world_head::TipTransitionPlan,
         receipt: &super::CanonicalWorldHeadTransitionReceipt,
         recheck: F,
     ) -> Result<WorldHeadMutationOutcome, WorldHeadPortError>
     where
-        F: FnOnce(
-            Option<&molten_core::world_head::WorldHeadState>,
-        ) -> Result<WorldHeadFreshAdmission, WorldHeadPortError>;
+        F: FnOnce(Option<&molten_core::world_head::TipState>) -> Result<WorldHeadFreshAdmission, WorldHeadPortError>;
 }
 
 pub trait WorldHeadConflictPort {
     fn record_conflict(
         &mut self,
-        conflict: &molten_core::world_head::WorldHeadConflictSet,
+        conflict: &molten_core::world_head::TipConflictSet,
         canonical: &super::CanonicalWorldHeadConflict,
     ) -> Result<(), WorldHeadPortError>;
 
     fn read_conflicts(
         &self,
-        branch_id: &molten_core::world_head::WorldBranchId,
+        branch_id: &molten_core::world_head::TipBranchId,
     ) -> Result<Vec<Vec<u8>>, WorldHeadPortError>;
 }
 
 pub trait WorldHeadReconciliationPort {
     fn record_uncertain_transition(
         &mut self,
-        plan: &molten_core::world_head::WorldHeadTransitionPlan,
+        plan: &molten_core::world_head::TipTransitionPlan,
         receipt: &super::CanonicalWorldHeadTransitionReceipt,
     ) -> Result<(), WorldHeadPortError>;
 }

@@ -36,7 +36,7 @@ impl std::fmt::Display for ContentRef {
 }
 
 impl std::str::FromStr for ContentRef {
-    type Err = MoltenError;
+    type Err = Failure;
 
     fn from_str(value: &str) -> std::result::Result<Self, Self::Err> {
         Self::parse(value)
@@ -44,7 +44,7 @@ impl std::str::FromStr for ContentRef {
 }
 
 impl TryFrom<&str> for ContentRef {
-    type Error = MoltenError;
+    type Error = Failure;
 
     fn try_from(value: &str) -> std::result::Result<Self, Self::Error> {
         Self::parse(value)
@@ -52,7 +52,7 @@ impl TryFrom<&str> for ContentRef {
 }
 
 impl TryFrom<String> for ContentRef {
-    type Error = MoltenError;
+    type Error = Failure;
 
     fn try_from(value: String) -> std::result::Result<Self, Self::Error> {
         Self::parse(value)

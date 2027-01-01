@@ -7,14 +7,14 @@ pub const WORLD_FAULT_RECEIPT_RECORD: &str = "molten-world-fault-conformance-rec
 const WORLD_FAULT_RECEIPT_CONTEXT: &str = "onixresearch.molten.world-fault-conformance.record.v2";
 const MAX_WORLD_FAULT_RECEIPT_BYTES: usize = 1_048_576;
 
-pub type CanonicalWorldFaultReceipt = molten_preserves_shell::CanonicalPreservesRecord;
+pub type CanonicalWorldFaultReceipt = molten_preserves_shell::CanonicalRecord;
 
 // r[impl molten.world_faults.receipt]
 pub fn canonical_world_fault_receipt(
-    receipt: &WorldFaultConformanceReceipt,
-    profile: &WorldFaultProfile,
+    receipt: &ChaosConformanceReceipt,
+    profile: &ChaosSpec,
 ) -> molten_node_host::error::Result<CanonicalWorldFaultReceipt> {
-    let issues = validate_world_fault_receipt(receipt, profile);
+    let issues = validate_chaos_voucher(receipt, profile);
     if !issues.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "world fault receipt denied: {issues:?}"
@@ -42,7 +42,7 @@ pub fn canonical_world_fault_receipt(
     ]);
     let limit = u64::try_from(MAX_WORLD_FAULT_RECEIPT_BYTES)
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("world fault receipt byte limit overflow"))?;
-    molten_preserves_shell::bounded_keyed_canonical_preserves_record(
+    molten_preserves_shell::bounded_keyed_canonical_record(
         WORLD_FAULT_RECEIPT_CONTEXT,
         WORLD_FAULT_RECEIPT_RECORD,
         value,
@@ -50,7 +50,7 @@ pub fn canonical_world_fault_receipt(
     )
 }
 
-fn limits_value(limits: WorldFaultLimits) -> preserves::IOValue {
+fn limits_value(limits: ChaosLimits) -> preserves::IOValue {
     record("limits", vec![
         field("max-cases", usize_value(limits.max_cases)),
         field("max-schedules", usize_value(limits.max_schedules)),
@@ -62,7 +62,7 @@ fn limits_value(limits: WorldFaultLimits) -> preserves::IOValue {
     ])
 }
 
-fn result_value(result: &WorldFaultConformanceResult) -> preserves::IOValue {
+fn result_value(result: &ChaosConformanceResult) -> preserves::IOValue {
     record("case-result", vec![
         field("case-id", string(&result.case_id)),
         field("mutation", string(result.mutation.as_str())),
@@ -75,7 +75,7 @@ fn result_value(result: &WorldFaultConformanceResult) -> preserves::IOValue {
     ])
 }
 
-fn observation_value(observation: &WorldOperationObservation) -> preserves::IOValue {
+fn observation_value(observation: &ChaosOperationSighting) -> preserves::IOValue {
     record("observation", vec![
         field("operation-id", string(&observation.operation_id)),
         field("submission", string(submission_name(observation.submission))),
@@ -107,7 +107,7 @@ fn schedule_result_value(result: &ConcurrentScheduleResult) -> preserves::IOValu
     ])
 }
 
-fn concurrent_observation_value(observation: &ConcurrentOperationObservation) -> preserves::IOValue {
+fn concurrent_observation_value(observation: &ConcurrentOperationSighting) -> preserves::IOValue {
     record("concurrent-observation", vec![
         field("operation-id", string(&observation.operation_id)),
         field("mutation", string(observation.mutation.as_str())),
@@ -136,19 +136,19 @@ fn unsupported_value(row: &UnsupportedConformanceRow) -> preserves::IOValue {
     ])
 }
 
-fn submission_name(observation: SubmissionObservation) -> &'static str {
+fn submission_name(observation: SubmissionSighting) -> &'static str {
     match observation {
-        SubmissionObservation::NotSubmitted => "not-submitted",
-        SubmissionObservation::PossiblySubmitted => "possibly-submitted",
-        SubmissionObservation::DurablySubmitted => "durably-submitted",
+        SubmissionSighting::NotSubmitted => "not-submitted",
+        SubmissionSighting::PossiblySubmitted => "possibly-submitted",
+        SubmissionSighting::DurablySubmitted => "durably-submitted",
     }
 }
 
-fn response_name(observation: ResponseObservation) -> &'static str {
+fn response_name(observation: ResponseSighting) -> &'static str {
     match observation {
-        ResponseObservation::NotExpected => "not-expected",
-        ResponseObservation::Received => "received",
-        ResponseObservation::Lost => "lost",
+        ResponseSighting::NotExpected => "not-expected",
+        ResponseSighting::Received => "received",
+        ResponseSighting::Lost => "lost",
     }
 }
 
@@ -174,59 +174,59 @@ fn concurrent_outcome_name(outcome: ConcurrentOutcome) -> &'static str {
     }
 }
 
-fn issue_code(issue: &WorldFaultIssue) -> &'static str {
+fn issue_code(issue: &ChaosError) -> &'static str {
     match issue {
-        WorldFaultIssue::SchemaMismatch(_) => "schema-mismatch",
-        WorldFaultIssue::InventoryVersionMismatch => "inventory-version-mismatch",
-        WorldFaultIssue::InventoryRowCount { .. } => "inventory-row-count",
-        WorldFaultIssue::MissingMutation(_) => "missing-mutation",
-        WorldFaultIssue::DuplicateMutation(_) => "duplicate-mutation",
-        WorldFaultIssue::UnknownProductMutation(_) => "unknown-product-mutation",
-        WorldFaultIssue::ProductMutationMissing(_) => "product-mutation-missing",
-        WorldFaultIssue::InventoryContractMismatch(_) => "inventory-contract-mismatch",
-        WorldFaultIssue::MissingRequiredPhase { .. } => "missing-required-phase",
-        WorldFaultIssue::MissingRequiredFailureCase { .. } => "missing-required-failure-case",
-        WorldFaultIssue::WitnessSupportOverclaim => "witness-support-overclaim",
-        WorldFaultIssue::InvalidLimit(_) => "invalid-limit",
-        WorldFaultIssue::BoundExceeded { .. } => "bound-exceeded",
-        WorldFaultIssue::EmptyIdentifier(_) => "empty-identifier",
-        WorldFaultIssue::MalformedReference { .. } => "malformed-reference",
-        WorldFaultIssue::IdentityLengthOverflow(_) => "identity-length-overflow",
-        WorldFaultIssue::DuplicateAdapter(_) => "duplicate-adapter",
-        WorldFaultIssue::AdapterOwnerMissing(_) => "adapter-owner-missing",
-        WorldFaultIssue::DuplicateCase(_) => "duplicate-case",
-        WorldFaultIssue::CaseMutationMissing(_) => "case-mutation-missing",
-        WorldFaultIssue::CaseAdapterMissing(_) => "case-adapter-missing",
-        WorldFaultIssue::CasePhaseNotRequired { .. } => "case-phase-not-required",
-        WorldFaultIssue::CaseExpectedDecisionMismatch { .. } => "case-expected-decision-mismatch",
-        WorldFaultIssue::DuplicateSchedule(_) => "duplicate-schedule",
-        WorldFaultIssue::ScheduleMutationMismatch(_) => "schedule-mutation-mismatch",
-        WorldFaultIssue::SchedulePositionGap { .. } => "schedule-position-gap",
-        WorldFaultIssue::ScheduleOperationMissing(_) => "schedule-operation-missing",
-        WorldFaultIssue::ScheduleStepBoundExceeded { .. } => "schedule-step-bound-exceeded",
-        WorldFaultIssue::ScheduleNodeGenerationZero(_) => "schedule-node-generation-zero",
-        WorldFaultIssue::ObservationMissing(_) => "observation-missing",
-        WorldFaultIssue::DuplicateObservation(_) => "duplicate-observation",
-        WorldFaultIssue::ObservationOperationMismatch(_) => "observation-operation-mismatch",
-        WorldFaultIssue::ObservationPhaseMismatch(_) => "observation-phase-mismatch",
-        WorldFaultIssue::OwnerDecisionMismatch { .. } => "owner-decision-mismatch",
-        WorldFaultIssue::SuccessWithoutDurableReadBack(_) => "success-without-durable-read-back",
-        WorldFaultIssue::UnsafeRetryAfterPossibleSubmit(_) => "unsafe-retry-after-possible-submit",
-        WorldFaultIssue::MissingStateBecameSuccess(_) => "missing-state-became-success",
-        WorldFaultIssue::CorruptStateMisclassified(_) => "corrupt-state-misclassified",
-        WorldFaultIssue::ContradictoryStateMisclassified(_) => "contradictory-state-misclassified",
-        WorldFaultIssue::LocalRollbackDetectionOverclaim(_) => "local-rollback-detection-overclaim",
-        WorldFaultIssue::UnsafeCleanupAuthority(_) => "unsafe-cleanup-authority",
-        WorldFaultIssue::ConcurrentObservationMissing(_) => "concurrent-observation-missing",
-        WorldFaultIssue::ConcurrentObservationUnexpected(_) => "concurrent-observation-unexpected",
-        WorldFaultIssue::ConcurrentBindingMismatch(_) => "concurrent-binding-mismatch",
-        WorldFaultIssue::MultipleLinearizations { .. } => "multiple-linearizations",
-        WorldFaultIssue::DuplicateEffectRelease { .. } => "duplicate-effect-release",
-        WorldFaultIssue::UnsupportedRowDropped(_) => "unsupported-row-dropped",
-        WorldFaultIssue::ReceiptNonClaimMissing(_) => "receipt-non-claim-missing",
-        WorldFaultIssue::EvidenceAuthorityOverclaim => "evidence-authority-overclaim",
-        WorldFaultIssue::SubscriberInvalidCase(_) => "subscriber-invalid-case",
-        WorldFaultIssue::SubscriberObservationMismatch(_) => "subscriber-observation-mismatch",
+        ChaosError::SchemaMismatch(_) => "schema-mismatch",
+        ChaosError::InventoryVersionMismatch => "inventory-version-mismatch",
+        ChaosError::InventoryRowCount { .. } => "inventory-row-count",
+        ChaosError::MissingMutation(_) => "missing-mutation",
+        ChaosError::DuplicateMutation(_) => "duplicate-mutation",
+        ChaosError::UnknownProductMutation(_) => "unknown-product-mutation",
+        ChaosError::ProductMutationMissing(_) => "product-mutation-missing",
+        ChaosError::InventoryContractMismatch(_) => "inventory-contract-mismatch",
+        ChaosError::MissingRequiredPhase { .. } => "missing-required-phase",
+        ChaosError::MissingRequiredFailureCase { .. } => "missing-required-failure-case",
+        ChaosError::WitnessSupportOverclaim => "witness-support-overclaim",
+        ChaosError::InvalidLimit(_) => "invalid-limit",
+        ChaosError::BoundExceeded { .. } => "bound-exceeded",
+        ChaosError::EmptyIdentifier(_) => "empty-identifier",
+        ChaosError::MalformedReference { .. } => "malformed-reference",
+        ChaosError::IdentityLengthOverflow(_) => "identity-length-overflow",
+        ChaosError::DuplicateAdapter(_) => "duplicate-adapter",
+        ChaosError::AdapterOwnerMissing(_) => "adapter-owner-missing",
+        ChaosError::DuplicateCase(_) => "duplicate-case",
+        ChaosError::CaseMutationMissing(_) => "case-mutation-missing",
+        ChaosError::CaseAdapterMissing(_) => "case-adapter-missing",
+        ChaosError::CasePhaseNotRequired { .. } => "case-phase-not-required",
+        ChaosError::CaseExpectedDecisionMismatch { .. } => "case-expected-decision-mismatch",
+        ChaosError::DuplicateSchedule(_) => "duplicate-schedule",
+        ChaosError::ScheduleMutationMismatch(_) => "schedule-mutation-mismatch",
+        ChaosError::SchedulePositionGap { .. } => "schedule-position-gap",
+        ChaosError::ScheduleOperationMissing(_) => "schedule-operation-missing",
+        ChaosError::ScheduleStepBoundExceeded { .. } => "schedule-step-bound-exceeded",
+        ChaosError::ScheduleNodeGenerationZero(_) => "schedule-node-generation-zero",
+        ChaosError::ObservationMissing(_) => "observation-missing",
+        ChaosError::DuplicateObservation(_) => "duplicate-observation",
+        ChaosError::ObservationOperationMismatch(_) => "observation-operation-mismatch",
+        ChaosError::ObservationPhaseMismatch(_) => "observation-phase-mismatch",
+        ChaosError::OwnerDecisionMismatch { .. } => "owner-decision-mismatch",
+        ChaosError::SuccessWithoutDurableReadBack(_) => "success-without-durable-read-back",
+        ChaosError::UnsafeRetryAfterPossibleSubmit(_) => "unsafe-retry-after-possible-submit",
+        ChaosError::MissingStateBecameSuccess(_) => "missing-state-became-success",
+        ChaosError::CorruptStateMisclassified(_) => "corrupt-state-misclassified",
+        ChaosError::ContradictoryStateMisclassified(_) => "contradictory-state-misclassified",
+        ChaosError::LocalRollbackDetectionOverclaim(_) => "local-rollback-detection-overclaim",
+        ChaosError::UnsafeCleanupAuthority(_) => "unsafe-cleanup-authority",
+        ChaosError::ConcurrentObservationMissing(_) => "concurrent-observation-missing",
+        ChaosError::ConcurrentObservationUnexpected(_) => "concurrent-observation-unexpected",
+        ChaosError::ConcurrentBindingMismatch(_) => "concurrent-binding-mismatch",
+        ChaosError::MultipleLinearizations { .. } => "multiple-linearizations",
+        ChaosError::DuplicateEffectRelease { .. } => "duplicate-effect-release",
+        ChaosError::UnsupportedRowDropped(_) => "unsupported-row-dropped",
+        ChaosError::ReceiptNonClaimMissing(_) => "receipt-non-claim-missing",
+        ChaosError::EvidenceAuthorityOverclaim => "evidence-authority-overclaim",
+        ChaosError::SubscriberInvalidCase(_) => "subscriber-invalid-case",
+        ChaosError::SubscriberObservationMismatch(_) => "subscriber-observation-mismatch",
     }
 }
 

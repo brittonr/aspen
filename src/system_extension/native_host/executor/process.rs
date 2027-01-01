@@ -9,7 +9,7 @@ where
         port: P,
         journal: std::sync::Arc<std::sync::Mutex<J>>,
         values: SharedCallbackValuePort,
-        instance: std::sync::Arc<std::sync::Mutex<NativeInstanceRecord>>,
+        instance: std::sync::Arc<std::sync::Mutex<GuestInstanceRecord>>,
         template: ExecutionTemplate,
     ) -> Result<Self, CallbackFailure> {
         if template.request.profile_ref != port.profile().profile.descriptor.profile_ref {
@@ -54,7 +54,7 @@ where
         &self.values
     }
 
-    pub fn instance(&self) -> &std::sync::Arc<std::sync::Mutex<NativeInstanceRecord>> {
+    pub fn instance(&self) -> &std::sync::Arc<std::sync::Mutex<GuestInstanceRecord>> {
         &self.instance
     }
 
@@ -71,13 +71,13 @@ where
                     operation_ref: &operation_ref,
                     envelope_ref: &operation_ref,
                     invocation,
-                    state: NativeOperationState::Terminal,
-                    terminal_ref: Some(native_identity_ref(&[
+                    state: GuestOperationState::Terminal,
+                    terminal_ref: Some(guest_identity_ref(&[
                         "native-callback-materialization-failure-v2",
                         &operation_ref,
                     ])),
                     execution_receipt_ref: None,
-                    lifecycle: ExecutionLifecycleState::FailedBeforeStart,
+                    lifecycle: RunnerStageState::FailedBeforeStart,
                     diagnostic_code: Some(CALLBACK_VALUE_CODE),
                 })?;
                 return Err(error);
@@ -96,10 +96,10 @@ where
                 operation_ref: &operation_ref,
                 envelope_ref: &envelope.envelope_ref,
                 invocation,
-                state: NativeOperationState::Terminal,
-                terminal_ref: Some(native_identity_ref(&["native-callback-envelope-denial-v2", &operation_ref])),
+                state: GuestOperationState::Terminal,
+                terminal_ref: Some(guest_identity_ref(&["native-callback-envelope-denial-v2", &operation_ref])),
                 execution_receipt_ref: None,
-                lifecycle: ExecutionLifecycleState::FailedBeforeStart,
+                lifecycle: RunnerStageState::FailedBeforeStart,
                 diagnostic_code: Some(CALLBACK_WIRE_CODE),
             })?;
             return Err(CallbackFailure::Wire(error.to_string()));
@@ -119,30 +119,30 @@ where
         &mut self,
         parent_ref: &str,
         role: &str,
-        value: &NativeCallbackValue,
+        value: &GuestCallbackValue,
     ) -> Result<ValuePublicationReceipt, CallbackFailure> {
         admit_callback_value(value, self.template.host_profile.profile.max_materialized_value_bytes)
             .map_err(CallbackFailure::Value)?;
         let generation = self.instance.lock().map_err(|_| CallbackFailure::StatePoisoned)?.lifecycle.generation;
-        let operation_ref = native_identity_ref(&[
+        let operation_ref = guest_identity_ref(&[
             "native-value-publication-operation-v2",
             parent_ref,
             role,
             &value.value_ref,
             &generation.to_string(),
         ]);
-        let operation = NativeOperationRecord {
+        let operation = GuestOperationRecord {
             schema: NATIVE_OPERATION_SCHEMA.to_string(),
             operation_ref: operation_ref.clone(),
             parent_ref: parent_ref.to_string(),
-            kind: NativeOperationKind::ValuePublication,
+            kind: GuestOperationKind::ValuePublication,
             generation,
-            state: NativeOperationState::IntentCommitted,
+            state: GuestOperationState::IntentCommitted,
             terminal_ref: None,
             is_retry_permitted: false,
         };
         let current = self.instance.lock().map_err(|_| CallbackFailure::StatePoisoned)?.clone();
-        let next = commit_native_operation_intent(&self.template.host_profile, &current, operation)
+        let next = commit_guest_operation_intent(&self.template.host_profile, &current, operation)
             .map_err(|issues| CallbackFailure::Admission(format!("value publication intent denied: {issues:?}")))?;
         self.replace_instance(next)?;
         let publication = self
@@ -152,22 +152,22 @@ where
             .publish(value, self.template.host_profile.profile.max_materialized_value_bytes);
         match publication {
             Ok(receipt) => {
-                let terminal_ref = native_identity_ref(&[
+                let terminal_ref = guest_identity_ref(&[
                     "native-value-publication-observation-v2",
                     &operation_ref,
                     &receipt.publication_ref,
                 ]);
-                self.observe_operation(&operation_ref, NativeOperationState::Terminal, Some(terminal_ref))?;
+                self.observe_operation(&operation_ref, GuestOperationState::Terminal, Some(terminal_ref))?;
                 Ok(receipt)
             }
             Err(failure) => {
                 let state = if failure.may_have_published() {
-                    NativeOperationState::Unknown
+                    GuestOperationState::Unknown
                 } else {
-                    NativeOperationState::Terminal
+                    GuestOperationState::Terminal
                 };
                 let terminal_ref = (!failure.may_have_published())
-                    .then(|| native_identity_ref(&["native-value-publication-rejection-v2", &operation_ref]));
+                    .then(|| guest_identity_ref(&["native-value-publication-rejection-v2", &operation_ref]));
                 self.observe_operation(&operation_ref, state, terminal_ref)?;
                 Err(CallbackFailure::Value(failure))
             }
@@ -213,18 +213,18 @@ where
         operation_ref: &str,
         invocation: &CallbackInvocation,
     ) -> Result<(), CallbackFailure> {
-        let operation = NativeOperationRecord {
+        let operation = GuestOperationRecord {
             schema: NATIVE_OPERATION_SCHEMA.to_string(),
             operation_ref: operation_ref.to_string(),
             parent_ref: invocation.event_ref.clone(),
-            kind: NativeOperationKind::Callback,
+            kind: GuestOperationKind::Callback,
             generation: invocation.generation,
-            state: NativeOperationState::IntentCommitted,
+            state: GuestOperationState::IntentCommitted,
             terminal_ref: None,
             is_retry_permitted: false,
         };
         let current = self.instance.lock().map_err(|_| CallbackFailure::StatePoisoned)?.clone();
-        let next = commit_native_operation_intent(&self.template.host_profile, &current, operation)
+        let next = commit_guest_operation_intent(&self.template.host_profile, &current, operation)
             .map_err(|issues| CallbackFailure::Admission(format!("callback intent denied: {issues:?}")))?;
         self.replace_instance(next)
     }
@@ -247,7 +247,7 @@ where
             self.instance.lock().map_err(|_| CallbackFailure::StatePoisoned)?.lifecycle.generation.get();
         let mut request = self.template.request.clone();
         request.operation_ref = operation_ref.to_string();
-        request.idempotency_ref = native_identity_ref(&[
+        request.idempotency_ref = guest_identity_ref(&[
             "native-callback-idempotency-v2",
             operation_ref,
             &envelope.envelope_ref,

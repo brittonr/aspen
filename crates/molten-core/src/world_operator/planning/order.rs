@@ -3,11 +3,9 @@ use super::super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub(super) fn order_operations(
-    request: &WorldWorkflowRequest,
-) -> Result<Vec<WorldOperationRequest>, Vec<WorldWorkflowIssue>> {
+pub(super) fn sequence_operations(request: &OpsWorkflowCall) -> Result<Vec<OpsOperationCall>, Vec<OpsWorkflowIssue>> {
     if request.operations.len() > MAX_WORLD_OPERATOR_OPERATIONS {
-        return Err(vec![WorldWorkflowIssue::OperationLimitExceeded]);
+        return Err(vec![OpsWorkflowIssue::OperationLimitExceeded]);
     }
     let operations = request
         .operations
@@ -32,7 +30,7 @@ pub(super) fn order_operations(
     let mut ordered = Vec::with_capacity(request.operations.len());
     while let Some((_, operation_id)) = ready.pop_first() {
         let Some(operation) = operations.get(&operation_id).cloned() else {
-            return Err(vec![WorldWorkflowIssue::MissingDependency(operation_id)]);
+            return Err(vec![OpsWorkflowIssue::MissingDependency(operation_id)]);
         };
         ordered.push(operation);
         release_dependents(&operation_id, &operations, &outgoing, &mut incoming, &mut ready)?;
@@ -40,14 +38,14 @@ pub(super) fn order_operations(
     if ordered.len() == request.operations.len() {
         Ok(ordered)
     } else {
-        Err(vec![WorldWorkflowIssue::DependencyCycle])
+        Err(vec![OpsWorkflowIssue::DependencyCycle])
     }
 }
 
 fn initial_ready(
-    operations: &[WorldOperationRequest],
+    operations: &[OpsOperationCall],
     incoming: &alloc::collections::BTreeMap<String, usize>,
-) -> alloc::collections::BTreeSet<(WorldOperationKind, String)> {
+) -> alloc::collections::BTreeSet<(OpsOperationKind, String)> {
     operations
         .iter()
         .filter(|operation| incoming.get(&operation.operation_id) == Some(&0))
@@ -57,25 +55,25 @@ fn initial_ready(
 
 fn release_dependents(
     operation_id: &str,
-    operations: &alloc::collections::BTreeMap<String, WorldOperationRequest>,
+    operations: &alloc::collections::BTreeMap<String, OpsOperationCall>,
     outgoing: &alloc::collections::BTreeMap<String, Vec<String>>,
     incoming: &mut alloc::collections::BTreeMap<String, usize>,
-    ready: &mut alloc::collections::BTreeSet<(WorldOperationKind, String)>,
-) -> Result<(), Vec<WorldWorkflowIssue>> {
+    ready: &mut alloc::collections::BTreeSet<(OpsOperationKind, String)>,
+) -> Result<(), Vec<OpsWorkflowIssue>> {
     let Some(targets) = outgoing.get(operation_id) else {
         return Ok(());
     };
     for target in targets {
         let Some(count) = incoming.get_mut(target) else {
-            return Err(vec![WorldWorkflowIssue::MissingDependency(target.clone())]);
+            return Err(vec![OpsWorkflowIssue::MissingDependency(target.clone())]);
         };
         let Some(next_count) = count.checked_sub(1) else {
-            return Err(vec![WorldWorkflowIssue::DependencyCycle]);
+            return Err(vec![OpsWorkflowIssue::DependencyCycle]);
         };
         *count = next_count;
         if next_count == 0 {
             let Some(operation) = operations.get(target) else {
-                return Err(vec![WorldWorkflowIssue::MissingDependency(target.clone())]);
+                return Err(vec![OpsWorkflowIssue::MissingDependency(target.clone())]);
             };
             ready.insert((operation.kind, target.clone()));
         }

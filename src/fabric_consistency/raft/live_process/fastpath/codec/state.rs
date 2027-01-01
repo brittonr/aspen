@@ -167,19 +167,19 @@ fn counter_values(counters: &Counters) -> [u64; COUNTER_COUNT] {
 
 fn shell_value(shell: &ShellState) -> preserves::IOValue {
     crate::codec::record("shell", vec![
-        crate::codec::bool_value(shell.is_active),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(shell.is_active)),
         crate::codec::string(&shell.inactive),
         crate::codec::string(&shell.supervision),
         crate::codec::u64_value(shell.view),
         crate::codec::string(&shell.phase),
-        crate::codec::bool_value(shell.is_leading),
-        crate::codec::bool_value(shell.is_every_replica_required),
-        crate::codec::bool_value(shell.is_order_broken),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(shell.is_leading)),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(shell.is_every_replica_required)),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(shell.is_order_broken)),
         crate::codec::string(&shell.fault),
         crate::codec::u64_value(shell.inflight),
         numbers(&counter_values(&shell.counters)),
         strings(&shell.accepted),
-        crate::codec::bool_value(shell.has_table),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(shell.has_table)),
     ])
 }
 
@@ -189,7 +189,7 @@ fn entry_value(entry: &LogEntry) -> preserves::IOValue {
         crate::codec::u64_value(entry.term),
         crate::codec::string(entry.kind.as_str()),
         crate::codec::string(&entry.request_ref),
-        crate::codec::bool_value(entry.is_committed),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(entry.is_committed)),
     ])
 }
 
@@ -197,7 +197,7 @@ fn reply_value(reply: &Reply) -> preserves::IOValue {
     crate::codec::record("reply", vec![
         crate::codec::string(&reply.request_ref),
         crate::codec::string(&reply.outcome),
-        crate::codec::bool_value(reply.is_before_base_commit),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(reply.is_before_base_commit)),
     ])
 }
 
@@ -210,7 +210,7 @@ pub(in super::super) fn state_value(state: &NodeState) -> preserves::IOValue {
         crate::codec::string(state.role.as_str()),
         crate::codec::u64_value(state.term),
         crate::codec::u64_value(state.commit_index),
-        crate::codec::bool_value(state.is_recovering),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(state.is_recovering)),
         crate::codec::sequence(state.log.iter().map(entry_value).collect()),
         shell_value(&state.shell),
         numbers(&wire),

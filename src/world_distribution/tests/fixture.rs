@@ -30,14 +30,14 @@ impl WorldCommitPublicationPort for FixtureStore {
 impl WorldImmutableObjectPort for FixtureStore {
     fn contains_root(
         &self,
-        root: &WorldRootRef,
+        root: &RevisionRootRef,
     ) -> std::result::Result<bool, crate::world_commit::WorldCommitPortError> {
         Ok(self.roots.contains_key(root.as_str()))
     }
 
     fn persist_root(
         &mut self,
-        _root: &WorldRootRef,
+        _root: &RevisionRootRef,
         _canonical_bytes: &[u8],
     ) -> std::result::Result<(), crate::world_commit::WorldCommitPortError> {
         Err(crate::world_commit::WorldCommitPortError::new("fixture", "persistence disabled"))
@@ -45,7 +45,7 @@ impl WorldImmutableObjectPort for FixtureStore {
 
     fn read_root(
         &self,
-        root: &WorldRootRef,
+        root: &RevisionRootRef,
     ) -> std::result::Result<Vec<u8>, crate::world_commit::WorldCommitPortError> {
         self.roots
             .get(root.as_str())
@@ -64,13 +64,13 @@ pub(super) fn fixture_store() -> (FixtureStore, crate::world_commit::CanonicalWo
                 crate::codec::record("world-distribution-root-fixture", vec![crate::codec::string(kind.as_str())]);
             let bytes = crate::codec::canonical_bytes(&value).expect("root bytes");
             let reference = crate::codec::content_ref_from_bytes(&bytes);
-            let root = WorldRootRef::parse(*kind, reference).expect("root ref");
+            let root = RevisionRootRef::parse(*kind, reference).expect("root ref");
             store.roots.insert(root.as_str().to_string(), bytes);
             root
         })
         .collect::<Vec<_>>();
-    let core = WorldCommitCore {
-        version: WorldCommitVersion::V1,
+    let core = RevisionBase {
+        version: RevisionVersion::V1,
         profile: SnapshotProfile {
             kind: SnapshotProfileKind::Logical,
             profile_ref: SnapshotProfileRef::new(reference("logical-profile")).expect("profile ref"),
@@ -160,7 +160,7 @@ pub(super) struct DagAuthority;
 impl DagAuthorityPort for DagAuthority {
     fn observe_authority(
         &mut self,
-        plan: &DagSyncPlan,
+        plan: &GraphPullPlan,
     ) -> crate::failures::Result<crate::dag_sync::DagAuthorityObservation> {
         Ok(crate::dag_sync::DagAuthorityObservation {
             authority_ref: reference("dag-authority"),
@@ -175,7 +175,7 @@ impl DagAuthorityPort for DagAuthority {
 pub(super) struct DagResources;
 
 impl DagResourcePort for DagResources {
-    fn reserve(&mut self, plan: &DagSyncPlan) -> crate::failures::Result<crate::dag_sync::DagResourceObservation> {
+    fn reserve(&mut self, plan: &GraphPullPlan) -> crate::failures::Result<crate::dag_sync::DagResourceObservation> {
         Ok(crate::dag_sync::DagResourceObservation {
             reservation_ref: reference("dag-resources"),
             plan_ref: plan.plan_ref.clone(),
@@ -185,7 +185,7 @@ impl DagResourcePort for DagResources {
 
     fn confirm(
         &mut self,
-        plan: &DagSyncPlan,
+        plan: &GraphPullPlan,
         _reservation_ref: &str,
     ) -> crate::failures::Result<crate::dag_sync::DagResourceObservation> {
         self.reserve(plan)
@@ -193,16 +193,16 @@ impl DagResourcePort for DagResources {
 }
 
 pub(super) struct Progress {
-    pub(super) loaded: Option<DagSyncProgress>,
+    pub(super) loaded: Option<GraphPullProgress>,
     pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<&'static str>>>,
 }
 
 impl DagProgressPort for Progress {
-    fn load(&mut self, _epoch_ref: &DagEpochRef) -> crate::failures::Result<Option<DagSyncProgress>> {
+    fn load(&mut self, _epoch_ref: &DagEpochRef) -> crate::failures::Result<Option<GraphPullProgress>> {
         Ok(self.loaded.clone())
     }
 
-    fn store(&mut self, progress: &DagSyncProgress) -> crate::failures::Result<String> {
+    fn store(&mut self, progress: &GraphPullProgress) -> crate::failures::Result<String> {
         self.loaded = Some(progress.clone());
         self.events.borrow_mut().push("progress");
         Ok(reference("durable-progress"))

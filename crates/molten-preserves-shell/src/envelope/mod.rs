@@ -21,7 +21,7 @@ impl IoVeinEnvelope {
     /// digests without ever hashing JSON text.
     pub fn to_json_projection(&self) -> Result<JsonEnvelopeProjection> {
         let canonical_byte_len = u64::try_from(self.canonical_bytes.len())
-            .map_err(|_| MoltenError::invalid_harness("vein_envelope byte length exceeds u64"))?;
+            .map_err(|_| Failure::invalid_harness("vein_envelope byte length exceeds u64"))?;
         Ok(JsonEnvelopeProjection {
             format: molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2.to_owned(),
             schema_id: self.schema_id.clone(),
@@ -57,8 +57,7 @@ pub fn parse_canonical_blake3_hex(
     raw: &str,
     policy: molten_preserves_core::kamacite_v2::DigestPrefixPolicy,
 ) -> Result<molten_preserves_core::kamacite_v2::CanonicalBlake3Hex> {
-    molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_with_policy(raw, policy)
-        .map_err(MoltenError::from_kernel)
+    molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_with_policy(raw, policy).map_err(Failure::from_kernel)
 }
 
 /// Seals a `preserves::IOValue` into a canonical `kamacite-preserves-packed-canonical-v2`
@@ -66,7 +65,7 @@ pub fn parse_canonical_blake3_hex(
 pub fn seal_iovalue_vein_envelope(schema_id: &str, domain_tag: &str, payload: &IoValue) -> Result<IoVeinEnvelope> {
     let packed_payload = packed_from_iovalue(payload)?;
     let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::seal(schema_id, domain_tag, packed_payload)
-        .map_err(MoltenError::from_kernel)?;
+        .map_err(Failure::from_kernel)?;
     io_envelope_from_core(envelope)
 }
 
@@ -75,7 +74,7 @@ pub fn seal_iovalue_vein_envelope(schema_id: &str, domain_tag: &str, payload: &I
 pub fn decode_iovalue_vein_envelope(bytes: &[u8]) -> Result<IoVeinEnvelope> {
     let limits = molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits();
     let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical(bytes, &limits)
-        .map_err(MoltenError::from_kernel)?;
+        .map_err(Failure::from_kernel)?;
     io_envelope_from_core(envelope)
 }
 
@@ -93,7 +92,7 @@ pub fn decode_iovalue_vein_envelope_for_schema(
         expected_domain,
         &limits,
     )
-    .map_err(MoltenError::from_kernel)?;
+    .map_err(Failure::from_kernel)?;
     io_envelope_from_core(envelope)
 }
 

@@ -12,7 +12,7 @@ pub(super) struct Materialization {
 impl WorldReplayMaterializationPort for Materialization {
     fn materialize(
         &mut self,
-        member: &WorldReplayCapsuleMember,
+        member: &PlaybackPodMember,
     ) -> molten_node_host::error::Result<WorldReplayMaterializationObservation> {
         self.members = self.members.checked_add(1).expect("bounded fixture count");
         Ok(WorldReplayMaterializationObservation {
@@ -34,7 +34,7 @@ pub(super) struct Restore {
 impl WorldReplayRestorePort for Restore {
     fn restore_logical(
         &mut self,
-        profile: &WorldReplayProfile,
+        profile: &PlaybackProfile,
         _initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
     ) -> molten_node_host::error::Result<WorldReplayRestoreObservation> {
         self.logical_calls = self.logical_calls.checked_add(1).expect("bounded fixture count");
@@ -43,7 +43,7 @@ impl WorldReplayRestorePort for Restore {
 
     fn restore_opaque_exact(
         &mut self,
-        profile: &WorldReplayProfile,
+        profile: &PlaybackProfile,
         _initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
     ) -> molten_node_host::error::Result<WorldReplayRestoreObservation> {
         self.opaque_calls = self.opaque_calls.checked_add(1).expect("bounded fixture count");
@@ -58,8 +58,8 @@ pub(super) struct Admission {
 impl WorldReplayAdmissionPort for Admission {
     fn observe_current(
         &mut self,
-        trace: &WorldTransitionTrace,
-        capsule: &WorldReplayCapsule,
+        trace: &PlaybackTransitionTrail,
+        capsule: &PlaybackPod,
     ) -> molten_node_host::error::Result<WorldReplayAdmissionObservation> {
         Ok(WorldReplayAdmissionObservation {
             observation_ref: digest("current-admission"),
@@ -107,7 +107,7 @@ impl Transitions {
 impl WorldReplayTransitionPort for Transitions {
     fn execute_transition(
         &mut self,
-        step: &WorldTransitionStep,
+        step: &PlaybackTransitionStep,
         observations: &mut SealedReplayObservations,
     ) -> molten_node_host::error::Result<WorldReplayExecutionObservation> {
         self.positions.push(step.position);
@@ -130,7 +130,7 @@ impl WorldReplayTransitionPort for Transitions {
 }
 
 pub(super) struct Capture {
-    roots: std::collections::BTreeMap<String, Vec<WorldRootRef>>,
+    roots: std::collections::BTreeMap<String, Vec<RevisionRootRef>>,
     pub diverge_at: Option<u64>,
 }
 
@@ -151,7 +151,7 @@ impl Capture {
 impl WorldReplayCapturePort for Capture {
     fn capture_successor(
         &mut self,
-        step: &WorldTransitionStep,
+        step: &PlaybackTransitionStep,
         _execution: &WorldReplayExecutionObservation,
     ) -> molten_node_host::error::Result<WorldReplayCaptureObservation> {
         let is_diverged = self.diverge_at == Some(step.position);
@@ -163,7 +163,7 @@ impl WorldReplayCapturePort for Capture {
         let mut roots = self.roots.get(step.expected_successor.as_str()).cloned().expect("expected roots");
         let field_differences = if is_diverged {
             replace_artifact_root(&mut roots);
-            vec![WorldReplayFieldDifference {
+            vec![PlaybackFieldDifference {
                 root_kind: RootKind::Artifact,
                 field_path: vec!["state".to_string(), "counter".to_string()],
             }]
@@ -172,10 +172,10 @@ impl WorldReplayCapturePort for Capture {
         };
         Ok(WorldReplayCaptureObservation {
             observation_ref: digest(&format!("capture-{}", step.position)),
-            transition: WorldReplayTransitionObservation {
+            transition: PlaybackTransitionObservation {
                 position: step.position,
                 observed_parent: step.expected_parent.clone(),
-                actual: WorldReplayObservedCommit {
+                actual: PlaybackObservedCommit {
                     commit_ref: actual_ref,
                     roots,
                 },
@@ -210,7 +210,7 @@ pub(super) struct ImportValidation {
 impl WorldReplayImportValidationPort for ImportValidation {
     fn verify_member(
         &mut self,
-        member: &WorldReplayCapsuleMember,
+        member: &PlaybackPodMember,
         _payload: &WorldReplayMemberPayload,
     ) -> molten_node_host::error::Result<WorldReplayImportVerification> {
         let is_denied = self.denied_ref.as_deref() == Some(member.object_ref.as_str());
@@ -236,7 +236,7 @@ pub(super) struct ImportPublication {
 impl WorldReplayImportPublicationPort for ImportPublication {
     fn stage_member(
         &mut self,
-        member: &WorldReplayCapsuleMember,
+        member: &PlaybackPodMember,
         _payload: &WorldReplayMemberPayload,
         _verification: &WorldReplayImportVerification,
     ) -> molten_node_host::error::Result<String> {
@@ -262,7 +262,7 @@ pub(super) struct Exchange {
 impl WorldReplayExchangePort for Exchange {
     fn export_member(
         &mut self,
-        member: &WorldReplayCapsuleMember,
+        member: &PlaybackPodMember,
         _payload: &WorldReplayMemberPayload,
     ) -> molten_node_host::error::Result<WorldReplayExchangeObservation> {
         self.exported = self.exported.checked_add(1).expect("bounded fixture count");
@@ -275,7 +275,7 @@ impl WorldReplayExchangePort for Exchange {
 
     fn import_member(
         &mut self,
-        member: &WorldReplayCapsuleMember,
+        member: &PlaybackPodMember,
         _locator_hint: &str,
     ) -> molten_node_host::error::Result<WorldReplayMemberPayload> {
         Ok(WorldReplayMemberPayload {
@@ -285,7 +285,7 @@ impl WorldReplayExchangePort for Exchange {
     }
 }
 
-fn restore_observation(profile: &WorldReplayProfile, logical_fallback_used: bool) -> WorldReplayRestoreObservation {
+fn restore_observation(profile: &PlaybackProfile, logical_fallback_used: bool) -> WorldReplayRestoreObservation {
     WorldReplayRestoreObservation {
         observation_ref: digest("restore-observation"),
         profile_ref: profile.profile_ref.as_str().to_string(),
@@ -294,7 +294,7 @@ fn restore_observation(profile: &WorldReplayProfile, logical_fallback_used: bool
     }
 }
 
-fn replace_artifact_root(roots: &mut [WorldRootRef]) {
+fn replace_artifact_root(roots: &mut [RevisionRootRef]) {
     let artifact = roots.iter_mut().find(|root| root.kind() == RootKind::Artifact).expect("artifact root");
-    *artifact = WorldRootRef::parse(RootKind::Artifact, digest("diverged-artifact")).expect("artifact ref");
+    *artifact = RevisionRootRef::parse(RootKind::Artifact, digest("diverged-artifact")).expect("artifact ref");
 }

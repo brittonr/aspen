@@ -154,7 +154,7 @@ pub(super) fn validate_anchor_coverage(
 
 pub(super) fn build_dag_graph(
     artifact_map: &std::collections::BTreeMap<&str, &super::super::ReplicatedWorldArtifact>,
-) -> Result<molten_core::dag_sync::DagGraph, super::super::WorldMeshError> {
+) -> Result<molten_core::dag_sync::PullGraph, super::super::WorldMeshError> {
     let mut nodes = Vec::new();
     let mut roots = Vec::new();
     for artifact in artifact_map.values() {
@@ -178,7 +178,7 @@ pub(super) fn build_dag_graph(
                 max: super::super::MAX_MESH_ARTIFACTS,
             });
         }
-        nodes.push(molten_core::dag_sync::DagNode {
+        nodes.push(molten_core::dag_sync::GraphNode {
             node_ref: node_ref.clone(),
             schema_ref: schema_ref.clone(),
             payload_ref: Some(payload_ref),
@@ -201,7 +201,7 @@ pub(super) fn build_dag_graph(
                     reason: format!("{err:?}"),
                 }
             })?;
-            roots.push(molten_core::dag_sync::DagRoot {
+            roots.push(molten_core::dag_sync::GraphRoot {
                 root_ref,
                 domain: format!("molten-world-mesh-{}", artifact.kind.as_str()),
                 node_ref,
@@ -209,13 +209,13 @@ pub(super) fn build_dag_graph(
             });
         }
     }
-    Ok(molten_core::dag_sync::DagGraph { roots, nodes })
+    Ok(molten_core::dag_sync::PullGraph { roots, nodes })
 }
 
 fn build_artifact_edges(
     artifact: &super::super::ReplicatedWorldArtifact,
     artifact_map: &std::collections::BTreeMap<&str, &super::super::ReplicatedWorldArtifact>,
-) -> Result<Vec<molten_core::dag_sync::DagEdge>, super::super::WorldMeshError> {
+) -> Result<Vec<molten_core::dag_sync::GraphEdge>, super::super::WorldMeshError> {
     let mut edges = Vec::new();
     for parent in &artifact.parent_digests {
         if !artifact_map.contains_key(parent.as_str()) {
@@ -233,8 +233,8 @@ fn build_artifact_edges(
                 reason: format!("{err:?}"),
             }
         })?;
-        edges.push(molten_core::dag_sync::DagEdge {
-            kind: molten_core::dag_sync::DagEdgeKind::Dependency,
+        edges.push(molten_core::dag_sync::GraphEdge {
+            kind: molten_core::dag_sync::GraphEdgeKind::Dependency,
             target,
         });
     }

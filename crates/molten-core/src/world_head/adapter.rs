@@ -1,6 +1,6 @@
-pub(crate) struct ChoregraphHistoryAdapter;
+pub(crate) struct ChoregraphHistoryBridge;
 
-impl super::choregraph::HistoryGraphPort for ChoregraphHistoryAdapter {
+impl super::choregraph::HistoryGraphPort for ChoregraphHistoryBridge {
     fn new_graph(
         &self,
         limits: choregraph_history::model::Limits,

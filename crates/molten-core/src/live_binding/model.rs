@@ -90,13 +90,13 @@ pub struct ProductGateFacts {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct MoltenCutoverRequest {
+pub struct CutoverRequest {
     pub transition: artifact_binding_core::TransitionRequest,
     pub gates: ProductGateFacts,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct MoltenCutoverPlan {
+pub struct CutoverPlan {
     pub shared_plan: artifact_binding_core::TransitionPlan,
     pub publication_authorized: bool,
     pub non_claims: Vec<String>,
@@ -157,7 +157,7 @@ pub struct RootInventoryInput {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct MoltenRetirementReport {
+pub struct RetirementReport {
     pub profile: String,
     pub snapshot: artifact_binding_core::SnapshotId,
     pub decision: artifact_binding_core::RetirementDecision,

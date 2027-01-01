@@ -43,8 +43,8 @@ fn mneme_recall_requirement() -> molten_core::fabric::FabricPortRequirement {
     }
 }
 
-fn sample_config() -> molten_node_host::local_personal::LocalPersonalNodeConfig {
-    molten_node_host::local_personal::LocalPersonalNodeConfig {
+fn sample_config() -> molten_node_host::local_personal::LocalPersonalConfig {
+    molten_node_host::local_personal::LocalPersonalConfig {
         node_id: "personal-vault-local".to_string(),
         owner_uid: None,
         session_ttl_ticks: 8,
@@ -58,8 +58,8 @@ fn local_personal_node_bootstraps_0600_root_starts_fast_and_delegates_via_peercr
     let root = molten_node_host::node_state::DirectoryRoot::from_dir(temp.try_clone().expect("clone dir"));
     root.create_layout().expect("layout");
 
-    let mut node =
-        molten_node_host::local_personal::LocalPersonalNode::open(&root, sample_config()).expect("open personal node");
+    let mut node = molten_node_host::local_personal::LocalPersonalInstance::open(&root, sample_config())
+        .expect("open personal node");
     let metrics = node.startup_metrics();
     assert!(metrics.bootstrapped_trust_root);
     assert!(!metrics.recovered_logical_tick);
@@ -128,7 +128,7 @@ fn local_personal_node_crash_recovery_preserves_trust_root_and_monotonic_ticks()
     root.create_layout().expect("layout");
 
     let mut first =
-        molten_node_host::local_personal::LocalPersonalNode::open(&root, sample_config()).expect("first open");
+        molten_node_host::local_personal::LocalPersonalInstance::open(&root, sample_config()).expect("first open");
     let root_ref = first.trust_root_ref().to_string();
     let owner_uid = first.owner_uid();
     let delegation = first
@@ -149,7 +149,7 @@ fn local_personal_node_crash_recovery_preserves_trust_root_and_monotonic_ticks()
 
     // Reopen recovers exact trust root, monotonic tick, and cold start < 50 ms.
     let mut second =
-        molten_node_host::local_personal::LocalPersonalNode::open(&root, sample_config()).expect("recovered open");
+        molten_node_host::local_personal::LocalPersonalInstance::open(&root, sample_config()).expect("recovered open");
     let metrics = second.startup_metrics();
     assert!(!metrics.bootstrapped_trust_root);
     assert!(metrics.recovered_logical_tick);
@@ -182,7 +182,7 @@ fn local_personal_node_crash_recovery_preserves_trust_root_and_monotonic_ticks()
             .set_permissions("local-personal-trust-root.v1", cap_std::fs::Permissions::from_mode(0o644))
             .expect("loosen mode");
         assert!(
-            molten_node_host::local_personal::LocalPersonalNode::open(&root, sample_config()).is_err(),
+            molten_node_host::local_personal::LocalPersonalInstance::open(&root, sample_config()).is_err(),
             "loose 0644 permissions on local trust root must fail closed"
         );
     }

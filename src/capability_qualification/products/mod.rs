@@ -135,7 +135,10 @@ pub(super) fn observation(
                 .checks
                 .iter()
                 .map(|(name, held)| {
-                    crate::codec::record("check", vec![crate::codec::string(name), crate::codec::bool_value(*held)])
+                    crate::codec::record("check", vec![
+                        crate::codec::string(name),
+                        crate::codec::bool_value(crate::codec::BooleanAtom::from(*held)),
+                    ])
                 })
                 .collect(),
         ),

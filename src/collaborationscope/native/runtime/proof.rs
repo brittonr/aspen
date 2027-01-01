@@ -41,7 +41,7 @@ pub(super) fn complete(
     Ok(Some(crate::system_extension::PortEffectOutput {
         output_schema_ref: super::super::super::COMMIT_OUTPUT_SCHEMA.to_string(),
         output_ref: reference.clone(),
-        materialized_output: Some(crate::system_extension::NativeCallbackValue {
+        materialized_output: Some(crate::system_extension::GuestCallbackValue {
             value_ref: reference,
             bytes,
         }),

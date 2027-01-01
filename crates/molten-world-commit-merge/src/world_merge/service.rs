@@ -13,8 +13,8 @@ pub fn prepare_world_merge_plan<O, M, H>(
     objects: &mut O,
     migrations: &mut M,
     handlers: &mut H,
-    request: &molten_core::world_merge::WorldMergeRequest,
-) -> molten_node_host::error::Result<molten_core::world_merge::WorldMergePlan>
+    request: &molten_core::world_merge::JoinRequest,
+) -> molten_node_host::error::Result<molten_core::world_merge::JoinPlan>
 where
     O: WorldMergeObjectPort,
     M: WorldMergeMigrationPort,
@@ -26,7 +26,7 @@ where
         load_value(objects, &mut root.left, loaded.bounds.max_value_bytes)?;
         load_value(objects, &mut root.right, loaded.bounds.max_value_bytes)?;
     }
-    let conversions = molten_core::world_merge::admit_world_migrations(&loaded).map_err(|issues| {
+    let conversions = molten_core::world_merge::admit_join_migrations(&loaded).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("world merge migration admission denied: {issues:?}"))
     })?;
     let mut materializations = Vec::with_capacity(conversions.len());
@@ -39,7 +39,7 @@ where
         })?;
         let result = migrations.materialize_migration(conversion, source).map_err(port_error)?;
         materializations.push(
-            molten_core::world_merge::validate_world_migration_result(conversion, result)
+            molten_core::world_merge::validate_join_evolution_outcome(conversion, result)
                 .map_err(migration_result_error)?,
         );
     }
@@ -48,7 +48,7 @@ where
         .root_modes
         .iter()
         .filter_map(|(kind, mode)| {
-            (*mode == molten_core::world_merge::WorldMergeMode::ApplicationHandler)
+            (*mode == molten_core::world_merge::JoinMode::ApplicationHandler)
                 .then(|| loaded.profile.handlers.get(kind))
                 .flatten()
         })
@@ -62,20 +62,20 @@ where
         .first()
         .map(|profile| handlers.load_handler(profile).map_err(port_error))
         .transpose()?;
-    molten_core::world_merge::plan_world_merge(loaded, materializations, handler.as_deref()).map_err(|issues| {
+    molten_core::world_merge::plan_join(loaded, materializations, handler.as_deref()).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("world merge planning denied: {issues:?}"))
     })
 }
 
 pub struct WorldMergePublicationRequest<'a> {
-    pub plan: &'a molten_core::world_merge::WorldMergePlan,
+    pub plan: &'a molten_core::world_merge::JoinPlan,
     pub policy_ref: &'a molten_core::world_merge::WorldMergePolicyRef,
 }
 
 #[derive(Debug, Clone)]
 pub struct WorldMergePublicationResult {
     pub result_commit: Option<molten_core::world_commit::WorldCommitRef>,
-    pub output_roots: Vec<molten_core::world_commit::WorldRootRef>,
+    pub output_roots: Vec<molten_core::world_commit::RevisionRootRef>,
     pub conflicts: Vec<super::CanonicalWorldMergeConflict>,
     pub receipt: super::CanonicalWorldMergeResult,
 }
@@ -105,9 +105,9 @@ where
     let mut output_roots = Vec::with_capacity(request.plan.outputs.len());
     for output in &request.plan.outputs {
         match &output.output {
-            molten_core::world_merge::WorldMergeOutput::Absent => {}
-            molten_core::world_merge::WorldMergeOutput::Selected(root) => output_roots.push(root.clone()),
-            molten_core::world_merge::WorldMergeOutput::Generated(generated) => {
+            molten_core::world_merge::JoinOutput::Absent => {}
+            molten_core::world_merge::JoinOutput::Selected(root) => output_roots.push(root.clone()),
+            molten_core::world_merge::JoinOutput::Generated(generated) => {
                 let (expected_root, bytes) = super::canonical_generated_world_root(output)?;
                 let observed =
                     objects.persist_generated_root(output.kind, &generated.schema, &bytes).map_err(port_error)?;
@@ -141,7 +141,7 @@ where
 
 fn persist_conflicts<C: WorldMergeConflictPort>(
     store: &mut C,
-    plan: &molten_core::world_merge::WorldMergePlan,
+    plan: &molten_core::world_merge::JoinPlan,
 ) -> molten_node_host::error::Result<WorldMergePublicationResult> {
     let mut canonical_conflicts = Vec::with_capacity(plan.conflicts.len());
     for conflict in &plan.conflicts {
@@ -169,7 +169,7 @@ fn persist_conflicts<C: WorldMergeConflictPort>(
 
 fn load_value<O: WorldMergeObjectPort>(
     objects: &mut O,
-    value: &mut molten_core::world_merge::WorldMergeValue,
+    value: &mut molten_core::world_merge::JoinValue,
     maximum_bytes: u64,
 ) -> molten_node_host::error::Result<()> {
     if value.canonical_bytes.is_some() {
@@ -182,7 +182,7 @@ fn load_value<O: WorldMergeObjectPort>(
     Ok(())
 }
 
-fn migration_result_error(issue: molten_core::world_merge::WorldMergeIssue) -> molten_node_host::error::Failure {
+fn migration_result_error(issue: molten_core::world_merge::JoinIssue) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("world merge migration result denied: {issue:?}"))
 }
 

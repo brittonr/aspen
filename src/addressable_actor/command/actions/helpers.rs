@@ -3,10 +3,10 @@ pub(super) fn delivery_request(
     session: &super::super::Session,
     id: &str,
     step: &str,
-    operation: DeliveryOperation,
+    operation: DispatchOperation,
     evidence_refs: Vec<String>,
-) -> DeliveryRequest {
-    DeliveryRequest {
+) -> DispatchCall {
+    DispatchCall {
         schema: DELIVERY_REQUEST_SCHEMA.to_string(),
         queue_id: session.configuration.queue_id.clone(),
         operation_id: crate::codec::content_ref_from_bytes(format!("{id}:{step}:{}", session.tick).as_bytes()),
@@ -16,7 +16,7 @@ pub(super) fn delivery_request(
         engine_epoch: session.engine_epoch,
         time_profile_ref: session.manifest.time_profile_ref.clone(),
         logical_tick: session.tick,
-        currentness: DeliveryCurrentness::Linearizable,
+        currentness: DispatchCurrentness::Linearizable,
         authority_refs: vec![session.configuration.profile.authority_profile_ref.clone()],
         policy_refs: vec![session.manifest.policy_ref.clone()],
         resource_refs: vec![session.configuration.profile.resource_profile_ref.clone()],
@@ -30,7 +30,7 @@ pub(super) fn delivery_request(
 }
 pub(super) fn apply_delivery(
     session: &mut super::super::Session,
-    request: &DeliveryRequest,
+    request: &DispatchCall,
 ) -> crate::failures::Result<()> {
     session.signing.prepare(&session.owner.delivery_preview(
         &session.configuration.delivery_member,

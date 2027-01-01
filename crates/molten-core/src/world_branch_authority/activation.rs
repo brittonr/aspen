@@ -7,21 +7,21 @@ const ACTIVATION_IDENTITY_DOMAIN: &str = "onixresearch.molten.world-branch-autho
 
 // r[impl molten.world_branch_authority.activation]
 // r[impl molten.world_branch_authority.simulation]
-pub fn decide_world_branch_activation(
-    plan: &WorldBranchAuthorityPlan,
-    observation: &WorldBranchRealizationObservation,
-    current: &CurrentAuthorityFacts,
-) -> WorldBranchActivationDecision {
-    let diagnostic = activation_diagnostic(plan, observation, current);
-    let is_allowed = diagnostic == WorldBranchAuthorityDiagnostic::Admitted;
-    let decision_ref = activation_identity(
+pub fn decide_lineage_enablement(
+    plan: &LineageGovPlan,
+    observation: &LineageRealizationObservation,
+    current: &CurrentGovernanceFacts,
+) -> LineageActivationDecision {
+    let diagnostic = enablement_diagnostic(plan, observation, current);
+    let is_allowed = diagnostic == LineageGovDiagnostic::Admitted;
+    let decision_ref = enablement_identity(
         plan.plan_ref.as_str(),
         observation.operation_ref.as_str(),
         current.observation_ref.as_str(),
         is_allowed,
         diagnostic,
     );
-    WorldBranchActivationDecision {
+    LineageActivationDecision {
         schema: WORLD_BRANCH_AUTHORITY_ACTIVATION_SCHEMA,
         decision_ref,
         allowed: is_allowed,
@@ -32,13 +32,13 @@ pub fn decide_world_branch_activation(
     }
 }
 
-fn activation_diagnostic(
-    plan: &WorldBranchAuthorityPlan,
-    observation: &WorldBranchRealizationObservation,
-    current: &CurrentAuthorityFacts,
-) -> WorldBranchAuthorityDiagnostic {
-    if !plan.allowed || plan.mode.is_none() || plan.obligations.contains(&WorldBranchObligation::DenyActivation) {
-        return WorldBranchAuthorityDiagnostic::NonBranchable;
+fn enablement_diagnostic(
+    plan: &LineageGovPlan,
+    observation: &LineageRealizationObservation,
+    current: &CurrentGovernanceFacts,
+) -> LineageGovDiagnostic {
+    if !plan.allowed || plan.mode.is_none() || plan.obligations.contains(&LineageObligation::DenyActivation) {
+        return LineageGovDiagnostic::NonBranchable;
     }
     let has_invalid_ref = [
         plan.plan_ref.as_str(),
@@ -50,7 +50,7 @@ fn activation_diagnostic(
     .iter()
     .any(|reference| !valid_content_ref(reference));
     if has_invalid_ref {
-        return WorldBranchAuthorityDiagnostic::InvalidInput;
+        return LineageGovDiagnostic::InvalidInput;
     }
     let is_observation_mismatch = [
         observation.plan_ref != plan.plan_ref,
@@ -60,94 +60,94 @@ fn activation_diagnostic(
     ]
     .contains(&true);
     if is_observation_mismatch {
-        return WorldBranchAuthorityDiagnostic::ObservationMismatch;
+        return LineageGovDiagnostic::ObservationMismatch;
     }
     if !current.policy_current {
-        return WorldBranchAuthorityDiagnostic::PolicyStale;
+        return LineageGovDiagnostic::PolicyStale;
     }
     if !current.all_current() {
-        return WorldBranchAuthorityDiagnostic::CurrentnessDenied;
+        return LineageGovDiagnostic::CurrentnessDenied;
     }
     let Some(mode) = plan.mode else {
-        return WorldBranchAuthorityDiagnostic::NonBranchable;
+        return LineageGovDiagnostic::NonBranchable;
     };
     if mode_requires_ucan(mode) && !current.ucan_verified {
-        return WorldBranchAuthorityDiagnostic::UcanCompositionMissing;
+        return LineageGovDiagnostic::UcanCompositionMissing;
     }
     if observation.bearer_material_present {
-        return WorldBranchAuthorityDiagnostic::BearerMaterialPresent;
+        return LineageGovDiagnostic::BearerMaterialPresent;
     }
     if observation.receipt_claims_authority {
-        return WorldBranchAuthorityDiagnostic::ReceiptAuthorityOverclaim;
+        return LineageGovDiagnostic::ReceiptAuthorityOverclaim;
     }
     if observation.destination_active {
-        return WorldBranchAuthorityDiagnostic::ObservationMismatch;
+        return LineageGovDiagnostic::ObservationMismatch;
     }
     if !complete_evidence(plan, observation) {
-        return WorldBranchAuthorityDiagnostic::MissingObligationEvidence;
+        return LineageGovDiagnostic::MissingObligationEvidence;
     }
     mode_diagnostic(plan, mode, observation)
 }
 
 fn mode_diagnostic(
-    plan: &WorldBranchAuthorityPlan,
-    mode: WorldBranchMode,
-    observation: &WorldBranchRealizationObservation,
-) -> WorldBranchAuthorityDiagnostic {
+    plan: &LineageGovPlan,
+    mode: LineageMode,
+    observation: &LineageRealizationObservation,
+) -> LineageGovDiagnostic {
     match mode {
-        WorldBranchMode::Copyable | WorldBranchMode::Attenuated | WorldBranchMode::ReplaceBeforeActivation => {
+        LineageMode::Copyable | LineageMode::Attenuated | LineageMode::ReplaceBeforeActivation => {
             if observation.destination_grant_current {
-                WorldBranchAuthorityDiagnostic::Admitted
+                LineageGovDiagnostic::Admitted
             } else {
-                WorldBranchAuthorityDiagnostic::CurrentnessDenied
+                LineageGovDiagnostic::CurrentnessDenied
             }
         }
-        WorldBranchMode::Linear => {
+        LineageMode::Linear => {
             if observation.source_active || observation.transfer_generation.is_none() {
-                WorldBranchAuthorityDiagnostic::LinearOwnershipAmbiguous
+                LineageGovDiagnostic::LinearOwnershipAmbiguous
             } else if observation.destination_grant_current {
-                WorldBranchAuthorityDiagnostic::Admitted
+                LineageGovDiagnostic::Admitted
             } else {
-                WorldBranchAuthorityDiagnostic::CurrentnessDenied
+                LineageGovDiagnostic::CurrentnessDenied
             }
         }
-        WorldBranchMode::SimulationOnly => {
+        LineageMode::SimulationOnly => {
             if !observation.simulation_adapter_ref.as_deref().is_some_and(valid_content_ref) {
-                WorldBranchAuthorityDiagnostic::SimulationAdapterMissing
+                LineageGovDiagnostic::SimulationAdapterMissing
             } else if !observation.simulation_adapter_deterministic {
-                WorldBranchAuthorityDiagnostic::SimulationLiveFallback
+                LineageGovDiagnostic::SimulationLiveFallback
             } else {
-                WorldBranchAuthorityDiagnostic::Admitted
+                LineageGovDiagnostic::Admitted
             }
         }
-        WorldBranchMode::PromotionGated => promotion_mode_diagnostic(plan, observation),
-        WorldBranchMode::NonBranchable => WorldBranchAuthorityDiagnostic::NonBranchable,
+        LineageMode::PromotionGated => promotion_mode_diagnostic(plan, observation),
+        LineageMode::NonBranchable => LineageGovDiagnostic::NonBranchable,
     }
 }
 
 fn promotion_mode_diagnostic(
-    plan: &WorldBranchAuthorityPlan,
-    observation: &WorldBranchRealizationObservation,
-) -> WorldBranchAuthorityDiagnostic {
+    plan: &LineageGovPlan,
+    observation: &LineageRealizationObservation,
+) -> LineageGovDiagnostic {
     let (Some(reservation_ref), Some(admission)) =
         (observation.release_reservation_ref.as_deref(), observation.promotion_admission.as_ref())
     else {
-        return WorldBranchAuthorityDiagnostic::PromotionReservationMissing;
+        return LineageGovDiagnostic::PromotionReservationMissing;
     };
     if reservation_ref != admission.reservation_ref {
-        return WorldBranchAuthorityDiagnostic::ObservationMismatch;
+        return LineageGovDiagnostic::ObservationMismatch;
     }
-    if let Err(diagnostic) = super::promotion::validate_world_branch_promotion_admission(plan, admission) {
+    if let Err(diagnostic) = super::promotion::validate_lineage_rollout_admission(plan, admission) {
         return diagnostic;
     }
     if observation.destination_grant_current {
-        WorldBranchAuthorityDiagnostic::Admitted
+        LineageGovDiagnostic::Admitted
     } else {
-        WorldBranchAuthorityDiagnostic::CurrentnessDenied
+        LineageGovDiagnostic::CurrentnessDenied
     }
 }
 
-fn complete_evidence(plan: &WorldBranchAuthorityPlan, observation: &WorldBranchRealizationObservation) -> bool {
+fn complete_evidence(plan: &LineageGovPlan, observation: &LineageRealizationObservation) -> bool {
     if observation.evidence_refs.len() > MAXIMUM_REALIZATION_EVIDENCE
         || observation.evidence_refs.iter().any(|evidence| !valid_content_ref(evidence))
     {
@@ -160,27 +160,24 @@ fn complete_evidence(plan: &WorldBranchAuthorityPlan, observation: &WorldBranchR
     let required = plan
         .obligations
         .iter()
-        .filter(|obligation| **obligation != WorldBranchObligation::DenyActivation)
+        .filter(|obligation| **obligation != LineageObligation::DenyActivation)
         .count();
     observation.evidence_refs.len() >= required
 }
 
-const fn mode_requires_ucan(mode: WorldBranchMode) -> bool {
+const fn mode_requires_ucan(mode: LineageMode) -> bool {
     matches!(
         mode,
-        WorldBranchMode::Copyable
-            | WorldBranchMode::Attenuated
-            | WorldBranchMode::Linear
-            | WorldBranchMode::PromotionGated
+        LineageMode::Copyable | LineageMode::Attenuated | LineageMode::Linear | LineageMode::PromotionGated
     )
 }
 
-fn activation_identity(
+fn enablement_identity(
     plan_ref: &str,
     operation_ref: &str,
     current_ref: &str,
     is_allowed: bool,
-    diagnostic: WorldBranchAuthorityDiagnostic,
+    diagnostic: LineageGovDiagnostic,
 ) -> String {
     let mut hasher = blake3::Hasher::new_derive_key(ACTIVATION_IDENTITY_DOMAIN);
     for value in [
@@ -212,29 +209,29 @@ fn update_identity_text(hasher: &mut blake3::Hasher, value: &str) {
     hasher.update(value.as_bytes());
 }
 
-const fn diagnostic_text(diagnostic: WorldBranchAuthorityDiagnostic) -> &'static str {
+const fn diagnostic_text(diagnostic: LineageGovDiagnostic) -> &'static str {
     match diagnostic {
-        WorldBranchAuthorityDiagnostic::Admitted => "admitted",
-        WorldBranchAuthorityDiagnostic::InvalidInput => "invalid-input",
-        WorldBranchAuthorityDiagnostic::PolicyMalformed => "policy-malformed",
-        WorldBranchAuthorityDiagnostic::PolicyStale => "policy-stale",
-        WorldBranchAuthorityDiagnostic::MappingLossy => "mapping-lossy",
-        WorldBranchAuthorityDiagnostic::CurrentnessDenied => "currentness-denied",
-        WorldBranchAuthorityDiagnostic::UcanCompositionMissing => "ucan-composition-missing",
-        WorldBranchAuthorityDiagnostic::ScopeWidened => "scope-widened",
-        WorldBranchAuthorityDiagnostic::AttenuationNotNarrower => "attenuation-not-narrower",
-        WorldBranchAuthorityDiagnostic::ActionModeMismatch => "action-mode-mismatch",
-        WorldBranchAuthorityDiagnostic::NonBranchable => "non-branchable",
-        WorldBranchAuthorityDiagnostic::ObservationMismatch => "observation-mismatch",
-        WorldBranchAuthorityDiagnostic::MissingObligationEvidence => "missing-obligation-evidence",
-        WorldBranchAuthorityDiagnostic::LinearOwnershipAmbiguous => "linear-ownership-ambiguous",
-        WorldBranchAuthorityDiagnostic::SimulationAdapterMissing => "simulation-adapter-missing",
-        WorldBranchAuthorityDiagnostic::SimulationLiveFallback => "simulation-live-fallback",
-        WorldBranchAuthorityDiagnostic::PromotionReservationMissing => "promotion-reservation-missing",
-        WorldBranchAuthorityDiagnostic::PromotionDispatchOverclaim => "promotion-dispatch-overclaim",
-        WorldBranchAuthorityDiagnostic::BearerMaterialPresent => "bearer-material-present",
-        WorldBranchAuthorityDiagnostic::ReceiptAuthorityOverclaim => "receipt-authority-overclaim",
-        WorldBranchAuthorityDiagnostic::ActivationDenied => "activation-denied",
-        WorldBranchAuthorityDiagnostic::ActivationOutcomeUnknown => "activation-outcome-unknown",
+        LineageGovDiagnostic::Admitted => "admitted",
+        LineageGovDiagnostic::InvalidInput => "invalid-input",
+        LineageGovDiagnostic::PolicyMalformed => "policy-malformed",
+        LineageGovDiagnostic::PolicyStale => "policy-stale",
+        LineageGovDiagnostic::MappingLossy => "mapping-lossy",
+        LineageGovDiagnostic::CurrentnessDenied => "currentness-denied",
+        LineageGovDiagnostic::UcanCompositionMissing => "ucan-composition-missing",
+        LineageGovDiagnostic::ScopeWidened => "scope-widened",
+        LineageGovDiagnostic::AttenuationNotNarrower => "attenuation-not-narrower",
+        LineageGovDiagnostic::ActionModeMismatch => "action-mode-mismatch",
+        LineageGovDiagnostic::NonBranchable => "non-branchable",
+        LineageGovDiagnostic::ObservationMismatch => "observation-mismatch",
+        LineageGovDiagnostic::MissingObligationEvidence => "missing-obligation-evidence",
+        LineageGovDiagnostic::LinearOwnershipAmbiguous => "linear-ownership-ambiguous",
+        LineageGovDiagnostic::SimulationAdapterMissing => "simulation-adapter-missing",
+        LineageGovDiagnostic::SimulationLiveFallback => "simulation-live-fallback",
+        LineageGovDiagnostic::PromotionReservationMissing => "promotion-reservation-missing",
+        LineageGovDiagnostic::PromotionDispatchOverclaim => "promotion-dispatch-overclaim",
+        LineageGovDiagnostic::BearerMaterialPresent => "bearer-material-present",
+        LineageGovDiagnostic::ReceiptAuthorityOverclaim => "receipt-authority-overclaim",
+        LineageGovDiagnostic::ActivationDenied => "activation-denied",
+        LineageGovDiagnostic::ActivationOutcomeUnknown => "activation-outcome-unknown",
     }
 }

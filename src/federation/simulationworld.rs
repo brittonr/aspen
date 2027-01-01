@@ -66,7 +66,7 @@ pub fn run(input: CampaignInput<'_, '_>) -> crate::failures::Result<preserves::I
         crate::codec::string(&scheduled.record.semantic_output_ref),
         output,
         crate::codec::u64_value(terminal.next_choice_position),
-        crate::codec::bool_value(terminal.terminal),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(terminal.terminal)),
         crate::codec::string("actual owned-core evaluator; recorded crypto inputs; not live networking or authority"),
     ]))
 }
@@ -114,7 +114,7 @@ fn inputs(
 
 fn extension_profile(
     input: &CampaignInput<'_, '_>,
-    core: molten_core::fabric_simulation::ExtensionCoreIdentity,
+    core: molten_core::fabric_simulation::ExtensionEngineIdentity,
 ) -> crate::failures::Result<molten_core::fabric_simulation::InstalledExtensionProfile> {
     let handler = artifact(source(
         "federation-invariant-evaluator-v1",
@@ -159,7 +159,7 @@ fn extension_profile(
 /// Returns the single-node simulation mechanisms and the receiver node identity.
 fn mechanisms(
     input: &CampaignInput<'_, '_>,
-    core: molten_core::fabric_simulation::ExtensionCoreIdentity,
+    core: molten_core::fabric_simulation::ExtensionEngineIdentity,
 ) -> crate::failures::Result<(molten_core::fabric_simulation::SimulatedWorldManifest, String)> {
     let mut mechanisms = crate::fabric_simulation::reference_world_manifest()?;
     mechanisms.runtime_ref = core.implementation_ref.clone();
@@ -184,7 +184,7 @@ fn mechanisms(
     node.extension_id = input.manifest.extension().manifest().extension_id.clone();
     node.service_id = input.manifest.extension().manifest().service_id.clone();
     node.initial_state_ref = mechanisms.initial_durable_state_ref.clone();
-    node.same_core = molten_core::fabric_simulation::SameCoreWitness {
+    node.same_core = molten_core::fabric_simulation::SameEngineWitness {
         live: core.clone(),
         simulation: core,
     };
@@ -192,8 +192,8 @@ fn mechanisms(
     Ok((mechanisms, node_id))
 }
 
-fn identity(manifest_ref: &str) -> crate::failures::Result<molten_core::fabric_simulation::ExtensionCoreIdentity> {
-    Ok(molten_core::fabric_simulation::ExtensionCoreIdentity {
+fn identity(manifest_ref: &str) -> crate::failures::Result<molten_core::fabric_simulation::ExtensionEngineIdentity> {
+    Ok(molten_core::fabric_simulation::ExtensionEngineIdentity {
         implementation_ref: source(
             "federation-implementation-v1",
             concat!(include_str!("lifecycle/mod.rs"), include_str!("transfer/execution.rs")),

@@ -12,7 +12,7 @@ fn unknown_before_apply_reconciles_without_blind_retry_or_effects() {
     let profile = profile();
     let actor_key = key();
     let initial = initial_state(&profile, &actor_key);
-    let request = request(&initial, "wake-message", INITIAL_TICK, ActorOperation::Wake { reason: message_wake() });
+    let request = request(&initial, "wake-message", INITIAL_TICK, EntityOperation::Wake { reason: message_wake() });
     let mut commit = MemoryCommitPort::new(CommitMode::UnknownBefore);
     let mut effects = MemoryEffectPort::succeeding(WAKE_EFFECT_COUNT);
     let mut statuses = MemoryStatusPort::default();
@@ -37,7 +37,7 @@ fn unknown_after_apply_reconciles_then_executes_each_effect_once() {
     let profile = profile();
     let actor_key = key();
     let initial = initial_state(&profile, &actor_key);
-    let request = request(&initial, "wake-message", INITIAL_TICK, ActorOperation::Wake { reason: message_wake() });
+    let request = request(&initial, "wake-message", INITIAL_TICK, EntityOperation::Wake { reason: message_wake() });
     let mut commit = MemoryCommitPort::new(CommitMode::UnknownAfter);
     let mut effects = MemoryEffectPort::succeeding(WAKE_EFFECT_COUNT);
     let mut statuses = MemoryStatusPort::default();
@@ -62,7 +62,7 @@ fn changed_generation_denies_the_next_effect_before_execution() {
     let profile = profile();
     let actor_key = key();
     let initial = initial_state(&profile, &actor_key);
-    let request = request(&initial, "wake-message", INITIAL_TICK, ActorOperation::Wake { reason: message_wake() });
+    let request = request(&initial, "wake-message", INITIAL_TICK, EntityOperation::Wake { reason: message_wake() });
     let mut commit = MemoryCommitPort::new(CommitMode::Apply);
     let mut effects = MemoryEffectPort::succeeding(WAKE_EFFECT_COUNT);
     effects.deny_admission_at = Some(1);
@@ -89,7 +89,7 @@ fn unknown_effect_quarantines_without_executing_later_effects() {
     let profile = profile();
     let actor_key = key();
     let initial = initial_state(&profile, &actor_key);
-    let request = request(&initial, "wake-message", INITIAL_TICK, ActorOperation::Wake { reason: message_wake() });
+    let request = request(&initial, "wake-message", INITIAL_TICK, EntityOperation::Wake { reason: message_wake() });
     let mut commit = MemoryCommitPort::new(CommitMode::Apply);
     let mut effects = MemoryEffectPort::scripted([EffectDisposition::Unknown, EffectDisposition::Succeeded]);
     let mut statuses = MemoryStatusPort::default();
@@ -106,7 +106,7 @@ fn unknown_effect_quarantines_without_executing_later_effects() {
     assert_eq!(outcome.receipt.status, ServiceStatus::EffectOutcomeUnknown);
     assert_eq!(commit.compare_calls, EXPECTED_COMMITS_WITH_UNKNOWN_EFFECT);
     assert_eq!(effects.execution_calls, 1);
-    assert_eq!(outcome.final_state.state.phase, ActorPhase::Degraded);
+    assert_eq!(outcome.final_state.state.phase, EntityPhase::Degraded);
     assert!(outcome.final_state.state.unknown_effect_ref.is_some());
     assert!(!outcome.receipt.bytes.is_empty());
 }
@@ -116,7 +116,7 @@ fn stale_commit_observation_never_executes_effects() {
     let profile = profile();
     let actor_key = key();
     let initial = initial_state(&profile, &actor_key);
-    let request = request(&initial, "wake-message", INITIAL_TICK, ActorOperation::Wake { reason: message_wake() });
+    let request = request(&initial, "wake-message", INITIAL_TICK, EntityOperation::Wake { reason: message_wake() });
     let mut commit = MemoryCommitPort::new(CommitMode::Stale);
     let mut effects = MemoryEffectPort::succeeding(WAKE_EFFECT_COUNT);
     let mut statuses = MemoryStatusPort::default();
@@ -139,7 +139,7 @@ fn stale_expected_state_never_calls_compare_or_effect_ports() {
     let profile = profile();
     let actor_key = key();
     let initial = initial_state(&profile, &actor_key);
-    let request = request(&initial, "wake-message", INITIAL_TICK, ActorOperation::Wake { reason: message_wake() });
+    let request = request(&initial, "wake-message", INITIAL_TICK, EntityOperation::Wake { reason: message_wake() });
     let mut commit = MemoryCommitPort::new(CommitMode::Apply);
     let mut effects = MemoryEffectPort::succeeding(WAKE_EFFECT_COUNT);
     let mut statuses = MemoryStatusPort::default();

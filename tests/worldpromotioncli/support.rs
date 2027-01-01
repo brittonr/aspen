@@ -19,15 +19,15 @@ pub(super) fn interrupt_attempt(
         .claim_reservation(&reservation_ref)
         .map_err(|err| fail("claim", err))?
         .ok_or_else(|| "missing claimed reservation".to_string())?;
-    reservation.state = molten_core::world_promotion::WorldReleaseState::Attempting;
+    reservation.state = molten_core::world_promotion::RolloutReleaseState::Attempting;
     store.update_reservation(&reservation).map_err(|err| fail("attempting reservation", err))?;
     store
-        .store_attempt(&molten_core::world_promotion::WorldAttemptRecord {
+        .store_attempt(&molten_core::world_promotion::RolloutAttemptRecord {
             reservation_ref: reservation_ref.clone(),
             attempt_ref: attempt_ref.clone(),
-            state: molten_core::world_promotion::WorldReleaseState::Attempting,
+            state: molten_core::world_promotion::RolloutReleaseState::Attempting,
             observation_ref: None,
-            outcome: molten_core::world_promotion::WorldAttemptOutcome::Unknown,
+            outcome: molten_core::world_promotion::RolloutAttemptOutcome::Unknown,
             external_completion_proven: false,
         })
         .map_err(|err| fail("attempting attempt", err))?;

@@ -8,7 +8,7 @@ const PROMOTION_ADMISSION_IDENTITY_DOMAIN: &str = "onixresearch.molten.world-bra
 pub const WORLD_BRANCH_PROMOTION_ADMISSION_SCHEMA: &str = "molten.world-branch-promotion-admission.v1";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBranchPromotionReservationFacts {
+pub struct LineageRolloutReservationFacts {
     pub authority_plan_ref: String,
     pub promotion_plan_ref: String,
     pub reservation_ref: String,
@@ -23,7 +23,7 @@ pub struct WorldBranchPromotionReservationFacts {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBranchPromotionReservationAdmission {
+pub struct LineageRolloutReservationAdmission {
     pub schema: &'static str,
     pub admission_ref: String,
     pub authority_plan_ref: String,
@@ -37,12 +37,12 @@ pub struct WorldBranchPromotionReservationAdmission {
 }
 
 // r[impl molten.world_branch_authority.activation]
-pub fn plan_world_branch_promotion_admission(
-    plan: &WorldBranchAuthorityPlan,
-    facts: &WorldBranchPromotionReservationFacts,
-) -> Result<WorldBranchPromotionReservationAdmission, WorldBranchAuthorityDiagnostic> {
-    validate_promotion_facts(plan, facts)?;
-    let mut admission = WorldBranchPromotionReservationAdmission {
+pub fn plan_lineage_rollout_admission(
+    plan: &LineageGovPlan,
+    facts: &LineageRolloutReservationFacts,
+) -> Result<LineageRolloutReservationAdmission, LineageGovDiagnostic> {
+    validate_rollout_facts(plan, facts)?;
+    let mut admission = LineageRolloutReservationAdmission {
         schema: WORLD_BRANCH_PROMOTION_ADMISSION_SCHEMA,
         admission_ref: String::new(),
         authority_plan_ref: facts.authority_plan_ref.clone(),
@@ -54,17 +54,17 @@ pub fn plan_world_branch_promotion_admission(
         complete_reservation_set: facts.complete_reservation_set,
         dispatch_authorized: false,
     };
-    admission.admission_ref = promotion_admission_identity(&admission)?;
-    debug_assert_eq!(validate_world_branch_promotion_admission(plan, &admission), Ok(()));
+    admission.admission_ref = rollout_admission_identity(&admission)?;
+    debug_assert_eq!(validate_lineage_rollout_admission(plan, &admission), Ok(()));
     Ok(admission)
 }
 
-pub fn validate_world_branch_promotion_admission(
-    plan: &WorldBranchAuthorityPlan,
-    admission: &WorldBranchPromotionReservationAdmission,
-) -> Result<(), WorldBranchAuthorityDiagnostic> {
-    if plan.mode != Some(WorldBranchMode::PromotionGated) || !plan.allowed {
-        return Err(WorldBranchAuthorityDiagnostic::NonBranchable);
+pub fn validate_lineage_rollout_admission(
+    plan: &LineageGovPlan,
+    admission: &LineageRolloutReservationAdmission,
+) -> Result<(), LineageGovDiagnostic> {
+    if plan.mode != Some(LineageMode::PromotionGated) || !plan.allowed {
+        return Err(LineageGovDiagnostic::NonBranchable);
     }
     if admission.schema != WORLD_BRANCH_PROMOTION_ADMISSION_SCHEMA
         || [
@@ -78,32 +78,32 @@ pub fn validate_world_branch_promotion_admission(
         .iter()
         .any(|reference| !valid_content_ref(reference))
     {
-        return Err(WorldBranchAuthorityDiagnostic::InvalidInput);
+        return Err(LineageGovDiagnostic::InvalidInput);
     }
     if admission.authority_plan_ref != plan.plan_ref || admission.capability_ref != plan.capability_ref {
-        return Err(WorldBranchAuthorityDiagnostic::ObservationMismatch);
+        return Err(LineageGovDiagnostic::ObservationMismatch);
     }
     if admission.dispatch_authorized {
-        return Err(WorldBranchAuthorityDiagnostic::PromotionDispatchOverclaim);
+        return Err(LineageGovDiagnostic::PromotionDispatchOverclaim);
     }
     if !admission.reservation_committed || !admission.complete_reservation_set {
-        return Err(WorldBranchAuthorityDiagnostic::PromotionReservationMissing);
+        return Err(LineageGovDiagnostic::PromotionReservationMissing);
     }
-    if promotion_admission_identity(admission)? != admission.admission_ref {
-        return Err(WorldBranchAuthorityDiagnostic::ObservationMismatch);
+    if rollout_admission_identity(admission)? != admission.admission_ref {
+        return Err(LineageGovDiagnostic::ObservationMismatch);
     }
     Ok(())
 }
 
-fn validate_promotion_facts(
-    plan: &WorldBranchAuthorityPlan,
-    facts: &WorldBranchPromotionReservationFacts,
-) -> Result<(), WorldBranchAuthorityDiagnostic> {
-    if plan.mode != Some(WorldBranchMode::PromotionGated) || !plan.allowed {
-        return Err(WorldBranchAuthorityDiagnostic::NonBranchable);
+fn validate_rollout_facts(
+    plan: &LineageGovPlan,
+    facts: &LineageRolloutReservationFacts,
+) -> Result<(), LineageGovDiagnostic> {
+    if plan.mode != Some(LineageMode::PromotionGated) || !plan.allowed {
+        return Err(LineageGovDiagnostic::NonBranchable);
     }
     if facts.authority_plan_ref != plan.plan_ref || facts.capability_ref != plan.capability_ref {
-        return Err(WorldBranchAuthorityDiagnostic::ObservationMismatch);
+        return Err(LineageGovDiagnostic::ObservationMismatch);
     }
     if [
         facts.authority_plan_ref.as_str(),
@@ -115,23 +115,21 @@ fn validate_promotion_facts(
     .iter()
     .any(|reference| !valid_content_ref(reference))
     {
-        return Err(WorldBranchAuthorityDiagnostic::InvalidInput);
+        return Err(LineageGovDiagnostic::InvalidInput);
     }
     if facts.dispatch_authorized {
-        return Err(WorldBranchAuthorityDiagnostic::PromotionDispatchOverclaim);
+        return Err(LineageGovDiagnostic::PromotionDispatchOverclaim);
     }
     let is_reservation_ready =
         facts.reservation_committed && facts.complete_reservation_set && facts.reservation_matches_plan;
     let is_candidate_ready = facts.candidate_matches && !facts.external_effects_completed;
     if !is_reservation_ready || !is_candidate_ready {
-        return Err(WorldBranchAuthorityDiagnostic::PromotionReservationMissing);
+        return Err(LineageGovDiagnostic::PromotionReservationMissing);
     }
     Ok(())
 }
 
-fn promotion_admission_identity(
-    admission: &WorldBranchPromotionReservationAdmission,
-) -> Result<String, WorldBranchAuthorityDiagnostic> {
+fn rollout_admission_identity(admission: &LineageRolloutReservationAdmission) -> Result<String, LineageGovDiagnostic> {
     let mut hasher = blake3::Hasher::new_derive_key(PROMOTION_ADMISSION_IDENTITY_DOMAIN);
     for value in [
         admission.schema,
@@ -153,8 +151,8 @@ fn promotion_admission_identity(
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn update_identity_text(hasher: &mut blake3::Hasher, value: &str) -> Result<(), WorldBranchAuthorityDiagnostic> {
-    let length = u64::try_from(value.len()).map_err(|_| WorldBranchAuthorityDiagnostic::InvalidInput)?;
+fn update_identity_text(hasher: &mut blake3::Hasher, value: &str) -> Result<(), LineageGovDiagnostic> {
+    let length = u64::try_from(value.len()).map_err(|_| LineageGovDiagnostic::InvalidInput)?;
     hasher.update(&length.to_le_bytes());
     hasher.update(value.as_bytes());
     Ok(())

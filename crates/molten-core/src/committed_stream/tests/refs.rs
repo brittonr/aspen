@@ -20,20 +20,20 @@ fn input(payload_ref: &str, state_ref: &str) -> CommitInput {
 // r[verify molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
 #[test]
 fn only_lowercase_canonical_digests_commit() {
-    let mut accepted = new_stream("service:orchestrator", 1).expect("new");
+    let mut accepted = new_journal("service:orchestrator", 1).expect("new");
     commit_transition(&mut accepted, &input(LOWERCASE_REF, LOWERCASE_REF)).expect("lowercase refs commit");
     assert_eq!(accepted.revision, 1);
 
     for spelling in [UPPERCASE_REF, MIXED_CASE_REF, PREFIX_ONLY_REF] {
-        let mut denied = new_stream("service:orchestrator", 1).expect("new");
+        let mut denied = new_journal("service:orchestrator", 1).expect("new");
         assert_eq!(
             commit_transition(&mut denied, &input(spelling, LOWERCASE_REF)).expect_err("payload spelling denied"),
-            CommittedStreamIssue::InvalidPayloadRef,
+            JournalError::InvalidPayloadRef,
             "{spelling}"
         );
         assert_eq!(
             commit_transition(&mut denied, &input(LOWERCASE_REF, spelling)).expect_err("state spelling denied"),
-            CommittedStreamIssue::InvalidStateRef,
+            JournalError::InvalidStateRef,
             "{spelling}"
         );
         assert_eq!(denied.revision, 0);

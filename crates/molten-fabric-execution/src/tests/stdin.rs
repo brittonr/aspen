@@ -5,15 +5,12 @@ use super::*;
 const PIPE_OVERFLOW_INPUT_BYTES: u64 = 262_144;
 
 /// Admits a request whose child never reads stdin, so no input is supplied.
-pub(super) fn canonical_request_without_input(
-    kind: ExecutionProfileKind,
-    arguments: Vec<String>,
-) -> (Profile, Request) {
+pub(super) fn canonical_request_without_input(kind: RunnerSpecKind, arguments: Vec<String>) -> (Profile, Request) {
     canonicalize_request(kind, request_without_input(arguments))
 }
 
-pub(super) fn request_without_input(arguments: Vec<String>) -> ExecutionRequest {
-    ExecutionRequest {
+pub(super) fn request_without_input(arguments: Vec<String>) -> RunnerJob {
+    RunnerJob {
         stdin_ref: None,
         ..request(arguments)
     }
@@ -31,14 +28,14 @@ fn live_adapter_publishes_normal_exit_with_unconsumed_oversized_input_without_re
     let mut oversized_request = request(script_arguments("exit 0"));
     oversized_request.limits.stdin_max_bytes = PIPE_OVERFLOW_INPUT_BYTES;
     oversized_request.stdin_ref = Some(molten_preserves_shell::content_ref_from_bytes(&input));
-    let mut oversized_descriptor = descriptor(ExecutionProfileKind::LiveBoundedProcess);
+    let mut oversized_descriptor = descriptor(RunnerSpecKind::LiveBoundedProcess);
     oversized_descriptor.max_stdin_bytes = PIPE_OVERFLOW_INPUT_BYTES;
     let (profile, request) = canonicalize_request_with_descriptor(&oversized_descriptor, oversized_request);
     let mut adapter = Adapter::new(profile, MemoryPublisher::default()).expect("live adapter");
     let receipt = adapter
         .execute(&request, &resolved(Some(input.clone())), None)
         .expect("bounded-exec 36f5a09ae5 completes normally when child exits without reading stdin");
-    assert_eq!(receipt.process.lifecycle, ExecutionLifecycleState::Exited);
+    assert_eq!(receipt.process.lifecycle, RunnerStageState::Exited);
     assert_eq!(receipt.process.exit_code, Some(SUCCESS_EXIT_CODE));
     assert_eq!(receipt.process.disposition, ObservedDisposition::ExitPolicyAccepted);
     assert!(!adapter.publisher().published.is_empty());

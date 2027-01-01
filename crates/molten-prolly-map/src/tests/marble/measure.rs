@@ -41,13 +41,13 @@ fn entry(index: u32, round: u32) -> SemanticEntry {
 /// The plans of one workload: the initial build, then each update round.
 fn plans(workload: &Workload) -> Vec<EditPlan> {
     let profile = profile();
-    let empty = build_map(&profile, &[]).expect("empty map");
-    let initial = (0..workload.entries).map(|index| MapEdit::Insert(entry(index, 0))).collect::<Vec<_>>();
+    let empty = construct_index(&profile, &[]).expect("empty map");
+    let initial = (0..workload.entries).map(|index| IndexEdit::Insert(entry(index, 0))).collect::<Vec<_>>();
     let mut plans = vec![plan_edits(&profile, &empty.snapshot, &initial).expect("initial plan")];
     for round in 1..=workload.rounds {
         let prior = plans.last().expect("prior plan").next.snapshot.clone();
         let edits = (0..workload.keys_per_round)
-            .map(|offset| MapEdit::Update(entry((round * 97 + offset * 131) % workload.entries, round)))
+            .map(|offset| IndexEdit::Update(entry((round * 97 + offset * 131) % workload.entries, round)))
             .collect::<Vec<_>>();
         plans.push(plan_edits(&profile, &prior, &edits).expect("update plan"));
     }

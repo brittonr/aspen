@@ -109,7 +109,7 @@ fn plan(state_root: &std::path::Path, commit: &str, out: Option<&std::path::Path
     let (canonical, store) = load_commit(state_root, commit)?;
     let closure = closure_report(&canonical, &store)?;
     let restore =
-        molten_core::world_commit::plan_restore(&canonical.commit_ref, &canonical.core, &closure).map_err(|issue| {
+        molten_core::world_commit::plan_recover(&canonical.commit_ref, &canonical.core, &closure).map_err(|issue| {
             molten::failures::Failure::invalid_harness(format!("world restore planning denied: {issue:?}"))
         })?;
     let canonical_plan = molten::world_commit::canonical_restore_plan(&restore)?;
@@ -163,7 +163,7 @@ fn closure_report(
 
 fn observe_root_closure(
     store: &molten::world_commit::LocalWorldCommitStore,
-    root: &molten_core::world_commit::WorldRootRef,
+    root: &molten_core::world_commit::RevisionRootRef,
 ) -> molten::failures::Result<molten_core::world_commit::RootClosureObservation> {
     let is_present = store.contains_root(root).map_err(|error| {
         molten::failures::Failure::invalid_harness(format!("world root observation failed: {error}"))
@@ -212,13 +212,8 @@ fn observe_parent_graph(
     Ok(observations)
 }
 
-fn operator_bounds() -> molten_core::world_commit::WorldCommitBounds {
-    molten_core::world_commit::WorldCommitBounds {
-        max_parents: molten_core::world_commit::MAX_WORLD_COMMIT_PARENTS,
-        max_roots: molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS,
-        max_revision_fences: molten_core::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
-        max_closure_objects: molten_core::world_commit::MAX_WORLD_COMMIT_CLOSURE_OBJECTS,
-    }
+fn operator_bounds() -> molten_core::world_commit::RevisionBounds {
+    molten_core::world_commit::RevisionBounds::default()
 }
 
 fn write_optional(path: Option<&std::path::Path>, bytes: &[u8]) -> molten::failures::Result<()> {

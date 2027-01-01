@@ -59,55 +59,43 @@ pub(super) fn valid_activation_outcome(value: &str) -> bool {
 }
 
 pub(super) const fn diagnostic_text(
-    diagnostic: molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic,
+    diagnostic: molten_core::world_branch_authority::LineageGovDiagnostic,
 ) -> &'static str {
     match diagnostic {
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::Admitted => "admitted",
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::InvalidInput => "invalid-input",
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::PolicyMalformed => "policy-malformed",
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::PolicyStale => "policy-stale",
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::MappingLossy => "mapping-lossy",
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::CurrentnessDenied => "currentness-denied",
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::UcanCompositionMissing => {
-            "ucan-composition-missing"
-        }
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ScopeWidened => "scope-widened",
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::AttenuationNotNarrower => {
-            "attenuation-not-narrower"
-        }
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActionModeMismatch => {
-            "action-mode-mismatch"
-        }
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::NonBranchable => "non-branchable",
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ObservationMismatch => {
-            "observation-mismatch"
-        }
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::MissingObligationEvidence => {
+        molten_core::world_branch_authority::LineageGovDiagnostic::Admitted => "admitted",
+        molten_core::world_branch_authority::LineageGovDiagnostic::InvalidInput => "invalid-input",
+        molten_core::world_branch_authority::LineageGovDiagnostic::PolicyMalformed => "policy-malformed",
+        molten_core::world_branch_authority::LineageGovDiagnostic::PolicyStale => "policy-stale",
+        molten_core::world_branch_authority::LineageGovDiagnostic::MappingLossy => "mapping-lossy",
+        molten_core::world_branch_authority::LineageGovDiagnostic::CurrentnessDenied => "currentness-denied",
+        molten_core::world_branch_authority::LineageGovDiagnostic::UcanCompositionMissing => "ucan-composition-missing",
+        molten_core::world_branch_authority::LineageGovDiagnostic::ScopeWidened => "scope-widened",
+        molten_core::world_branch_authority::LineageGovDiagnostic::AttenuationNotNarrower => "attenuation-not-narrower",
+        molten_core::world_branch_authority::LineageGovDiagnostic::ActionModeMismatch => "action-mode-mismatch",
+        molten_core::world_branch_authority::LineageGovDiagnostic::NonBranchable => "non-branchable",
+        molten_core::world_branch_authority::LineageGovDiagnostic::ObservationMismatch => "observation-mismatch",
+        molten_core::world_branch_authority::LineageGovDiagnostic::MissingObligationEvidence => {
             "missing-obligation-evidence"
         }
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::LinearOwnershipAmbiguous => {
+        molten_core::world_branch_authority::LineageGovDiagnostic::LinearOwnershipAmbiguous => {
             "linear-ownership-ambiguous"
         }
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::SimulationAdapterMissing => {
+        molten_core::world_branch_authority::LineageGovDiagnostic::SimulationAdapterMissing => {
             "simulation-adapter-missing"
         }
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::SimulationLiveFallback => {
-            "simulation-live-fallback"
-        }
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::PromotionReservationMissing => {
+        molten_core::world_branch_authority::LineageGovDiagnostic::SimulationLiveFallback => "simulation-live-fallback",
+        molten_core::world_branch_authority::LineageGovDiagnostic::PromotionReservationMissing => {
             "promotion-reservation-missing"
         }
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::PromotionDispatchOverclaim => {
+        molten_core::world_branch_authority::LineageGovDiagnostic::PromotionDispatchOverclaim => {
             "promotion-dispatch-overclaim"
         }
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::BearerMaterialPresent => {
-            "bearer-material-present"
-        }
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ReceiptAuthorityOverclaim => {
+        molten_core::world_branch_authority::LineageGovDiagnostic::BearerMaterialPresent => "bearer-material-present",
+        molten_core::world_branch_authority::LineageGovDiagnostic::ReceiptAuthorityOverclaim => {
             "receipt-authority-overclaim"
         }
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActivationDenied => "activation-denied",
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActivationOutcomeUnknown => {
+        molten_core::world_branch_authority::LineageGovDiagnostic::ActivationDenied => "activation-denied",
+        molten_core::world_branch_authority::LineageGovDiagnostic::ActivationOutcomeUnknown => {
             "activation-outcome-unknown"
         }
     }

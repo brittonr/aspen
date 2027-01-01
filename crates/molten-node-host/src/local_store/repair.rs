@@ -1,6 +1,6 @@
 type Locator = super::paths::Locator;
 type MemberKind = super::paths::MemberKind;
-type MoltenError = crate::error::Failure;
+type Failure = crate::error::Failure;
 type Result<T> = crate::error::Result<T>;
 type StorageRoot = super::ops::StorageRoot;
 
@@ -98,7 +98,7 @@ impl StorageRoot {
             }
             Ok(_) => Ok(None),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(MoltenError::from(error)),
+            Err(error) => Err(Failure::from(error)),
         }
     }
 }

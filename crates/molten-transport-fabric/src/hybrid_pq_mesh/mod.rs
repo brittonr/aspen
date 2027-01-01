@@ -286,7 +286,12 @@ fn derive_session_keys(
         )
         .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?,
     );
+    let role = if is_initiator {
+        molten_core::fabric_transport::HandshakeRole::Initiator
+    } else {
+        molten_core::fabric_transport::HandshakeRole::Responder
+    };
     let (tx_bytes, rx_bytes) =
-        molten_core::fabric_transport::derive_directional_hybrid_pq_keys(master.as_bytes(), is_initiator);
+        molten_core::fabric_transport::derive_directional_hybrid_pq_keys(master.as_bytes(), role);
     Ok((RedactedMeshKey32::from_bytes(tx_bytes), RedactedMeshKey32::from_bytes(rx_bytes)))
 }

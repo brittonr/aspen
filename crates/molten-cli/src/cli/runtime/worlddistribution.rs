@@ -126,9 +126,9 @@ fn sync_plan(input: SyncPlanInput) -> molten::failures::Result<()> {
     } else {
         projection.objects.iter().map(|object| object.object_ref.clone()).collect()
     };
-    let plan = molten_core::world_distribution::plan_world_closure(
+    let plan = molten_core::world_distribution::plan_replica_bundle(
         &projection,
-        &molten_core::world_distribution::WorldSyncContext {
+        &molten_core::world_distribution::ReplicaSyncContext {
             inventory,
             progress: None,
             peers: Vec::new(),
@@ -139,7 +139,7 @@ fn sync_plan(input: SyncPlanInput) -> molten::failures::Result<()> {
             policy_ref: molten_core::dag_sync::DagPolicyRef::new(input.policy_ref).map_err(|error| {
                 molten::failures::Failure::invalid_harness(format!("invalid sync policy ref: {error:?}"))
             })?,
-            strategy: molten_core::dag_sync::DagSyncStrategy::Resumable,
+            strategy: molten_core::dag_sync::GraphPullStrategy::Resumable,
             bounds: dag_bounds(),
         },
     )
@@ -188,7 +188,7 @@ fn unavailable_sync(
 }
 
 fn claims_inspect(state_root: &std::path::Path, branch: &str) -> molten::failures::Result<()> {
-    let branch = molten_core::world_head::WorldBranchId::new(branch)
+    let branch = molten_core::world_head::TipBranchId::new(branch)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("invalid world branch: {error}")))?;
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
@@ -237,7 +237,7 @@ fn retention_explain(
 fn local_projection(
     state_root: &std::path::Path,
     commit: &molten_core::world_commit::WorldCommitRef,
-) -> molten::failures::Result<molten_core::world_distribution::WorldDagProjection> {
+) -> molten::failures::Result<molten_core::world_distribution::ReplicaDagProjection> {
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
     let store = molten::world_commit::LocalWorldCommitStore::open(&storage)?;
@@ -249,8 +249,8 @@ fn parse_commit_ref(value: &str) -> molten::failures::Result<molten_core::world_
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("invalid world commit ref: {error:?}")))
 }
 
-fn world_bounds() -> molten_core::world_commit::WorldCommitBounds {
-    molten_core::world_commit::WorldCommitBounds {
+fn world_bounds() -> molten_core::world_commit::RevisionBounds {
+    molten_core::world_commit::RevisionBounds {
         max_parents: molten_core::world_commit::MAX_WORLD_COMMIT_PARENTS,
         max_roots: molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS,
         max_revision_fences: molten_core::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
@@ -258,8 +258,8 @@ fn world_bounds() -> molten_core::world_commit::WorldCommitBounds {
     }
 }
 
-fn dag_bounds() -> molten_core::dag_sync::DagBounds {
-    molten_core::dag_sync::DagBounds {
+fn dag_bounds() -> molten_core::dag_sync::GraphBounds {
+    molten_core::dag_sync::GraphBounds {
         max_nodes: molten_core::world_distribution::MAX_WORLD_DISTRIBUTION_OBJECTS,
         max_edges: molten_core::dag_sync::MAX_DAG_EDGES,
         max_roots: molten_core::dag_sync::MAX_DAG_ROOTS,

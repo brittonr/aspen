@@ -24,7 +24,7 @@ pub(super) struct CurrentAuthority {
     pub(super) issuer: ed25519_dalek::VerifyingKey,
     pub(super) token: crate::capabilities_core::CapabilityToken,
     pub(super) signature: ed25519_dalek::Signature,
-    pub(super) boundary: molten_core::world_replay::WorldReplayObservationBoundary,
+    pub(super) boundary: molten_core::world_replay::PlaybackSightingEdge,
     pub(super) receipts: Vec<preserves::IOValue>,
 }
 
@@ -71,8 +71,8 @@ impl CurrentAuthority {
 impl WorldReplayAdmissionPort for CurrentAuthority {
     fn observe_current(
         &mut self,
-        trace: &molten_core::world_replay::WorldTransitionTrace,
-        capsule: &molten_core::world_replay::WorldReplayCapsule,
+        trace: &molten_core::world_replay::PlaybackTransitionTrail,
+        capsule: &molten_core::world_replay::PlaybackPod,
     ) -> crate::failures::Result<crate::world_replay::WorldReplayAdmissionObservation> {
         let destination = self.destination.borrow();
         let (generation, revoked) = Self::revocations(&destination.node.root)?;
@@ -126,7 +126,9 @@ impl WorldReplayAdmissionPort for CurrentAuthority {
                 crate::codec::string(&capsule.capsule_ref),
                 crate::codec::string(&admission.receipt_ref),
                 crate::codec::u64_value(generation),
-                crate::codec::sequence(facts.iter().map(|held| crate::codec::bool_value(*held)).collect()),
+                crate::codec::sequence(
+                    facts.iter().map(|held| crate::codec::bool_value(crate::codec::BooleanAtom::from(*held))).collect(),
+                ),
             ]))?;
         self.receipts.push(admission.value);
         Ok(crate::world_replay::WorldReplayAdmissionObservation {
@@ -148,7 +150,7 @@ impl WorldReplayAdmissionPort for CurrentAuthority {
 /// Sign the replay execution token the current authority admits.
 pub(super) fn execution_token(
     issuer: &ed25519_dalek::SigningKey,
-    request: &molten_core::world_replay::WorldReplayPlanRequest,
+    request: &molten_core::world_replay::PlaybackBlueprintRequest,
 ) -> crate::failures::Result<(crate::capabilities_core::CapabilityToken, ed25519_dalek::Signature)> {
     let token = crate::capabilities_core::CapabilityToken {
         token_kind: TOKEN_KIND.to_string(),

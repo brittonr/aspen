@@ -45,7 +45,7 @@ where
         admission: AdmissionSet,
         executor: Process<P, J>,
         journal: std::sync::Arc<std::sync::Mutex<J>>,
-        instance: std::sync::Arc<std::sync::Mutex<NativeInstanceRecord>>,
+        instance: std::sync::Arc<std::sync::Mutex<GuestInstanceRecord>>,
     ) -> std::result::Result<Self, Failure> {
         let AdmissionSet {
             profile,
@@ -53,7 +53,7 @@ where
             admitted,
         } = admission;
         let restored = lock_instance(&instance)?.clone();
-        admit_native_instance_recovery(&profile, &executable, &restored).map_err(Failure::Admission)?;
+        admit_guest_instance_restore(&profile, &executable, &restored).map_err(Failure::Admission)?;
         if restored.manifest_ref != admitted.manifest_ref() {
             return Err(Failure::Host(
                 "durable native instance manifest differs from the admitted manifest".to_string(),
@@ -80,7 +80,7 @@ where
         &self.host
     }
 
-    pub fn executable(&self) -> &AdmittedNativeExecutable {
+    pub fn executable(&self) -> &AdmittedGuestExecutable {
         &self.executable
     }
 
@@ -88,7 +88,7 @@ where
         &mut self.host
     }
 
-    pub fn instance(&self) -> std::result::Result<NativeInstanceRecord, Failure> {
+    pub fn instance(&self) -> std::result::Result<GuestInstanceRecord, Failure> {
         Ok(lock_instance(&self.instance)?.clone())
     }
 
@@ -102,23 +102,23 @@ where
     // r[impl molten.system_extension.native_host.ingress]
     pub fn ingress(
         &mut self,
-        ingress: &NativeIngressEnvelope,
+        ingress: &GuestIngressEnvelope,
         logical_tick: u64,
     ) -> std::result::Result<IngressResult, Failure> {
         let current = self.instance()?;
-        let admission = admit_native_ingress(&self.profile, &current, ingress).map_err(Failure::Admission)?;
-        let operation = NativeOperationRecord {
+        let admission = admit_guest_ingress(&self.profile, &current, ingress).map_err(Failure::Admission)?;
+        let operation = GuestOperationRecord {
             schema: NATIVE_OPERATION_SCHEMA.to_string(),
             operation_ref: ingress.request_ref.clone(),
             parent_ref: ingress.payload.value_ref.clone(),
-            kind: NativeOperationKind::Ingress,
+            kind: GuestOperationKind::Ingress,
             generation: ingress.generation,
-            state: NativeOperationState::IntentCommitted,
+            state: GuestOperationState::IntentCommitted,
             terminal_ref: None,
             is_retry_permitted: false,
         };
         let with_intent =
-            commit_native_operation_intent(&self.profile, &current, operation).map_err(Failure::Admission)?;
+            commit_guest_operation_intent(&self.profile, &current, operation).map_err(Failure::Admission)?;
         self.replace_instance(with_intent)?;
         if let Err(error) =
             self.host
@@ -126,19 +126,19 @@ where
                 .publish_external_value(&ingress.request_ref, "ingress-payload", &ingress.payload)
         {
             let state = match &error {
-                CallbackFailure::Value(failure) if failure.may_have_published() => NativeOperationState::Unknown,
-                _ => NativeOperationState::Terminal,
+                CallbackFailure::Value(failure) if failure.may_have_published() => GuestOperationState::Unknown,
+                _ => GuestOperationState::Terminal,
             };
-            let terminal_ref = (state == NativeOperationState::Terminal)
-                .then(|| native_identity_ref(&["native-ingress-publication-rejection-v2", &ingress.request_ref]));
-            let next = observe_native_operation(&self.instance()?, &ingress.request_ref, state, terminal_ref)
+            let terminal_ref = (state == GuestOperationState::Terminal)
+                .then(|| guest_identity_ref(&["native-ingress-publication-rejection-v2", &ingress.request_ref]));
+            let next = observe_guest_operation(&self.instance()?, &ingress.request_ref, state, terminal_ref)
                 .map_err(Failure::Admission)?;
             self.replace_instance(next)?;
             return Err(Failure::Executor(error));
         }
         let dispatch = self.host.dispatch_request(&ingress.payload.value_ref, ingress.accounted_bytes, logical_tick)?;
         if let DispatchResult::Executed { receipt, .. } = &dispatch {
-            let value = NativeCallbackValue {
+            let value = GuestCallbackValue {
                 value_ref: receipt.receipt_ref.clone(),
                 bytes: crate::codec::canonical_bytes(&receipt.value)?,
             };
@@ -153,10 +153,10 @@ where
             }
             DispatchResult::Deferred { .. } => admission.acknowledgement_ref.clone(),
         };
-        let terminal = observe_native_operation(
+        let terminal = observe_guest_operation(
             &self.instance()?,
             &ingress.request_ref,
-            NativeOperationState::Terminal,
+            GuestOperationState::Terminal,
             Some(terminal_ref),
         )
         .map_err(Failure::Admission)?;
@@ -189,22 +189,22 @@ where
         completion: &EffectCompletion,
         logical_tick: u64,
     ) -> std::result::Result<DispatchResult, Failure> {
-        let operation_ref = native_identity_ref(&[
+        let operation_ref = guest_identity_ref(&[
             "native-effect-operation-v2",
             &completion.request_ref,
             &completion.binding_ref,
             &completion.generation.to_string(),
         ]);
-        let input = NativeEffectCompletionInput {
+        let input = GuestEffectCompletionInput {
             completion_ref: completion.completion_ref.clone(),
             effect_ref: completion.request_ref.clone(),
             operation_ref,
             port_binding_ref: completion.binding_ref.clone(),
             generation: molten_core::system_extension::Generation::new(completion.generation),
         };
-        let plan = admit_native_effect_completion(&self.instance()?, &input).map_err(Failure::Admission)?;
+        let plan = admit_guest_effect_completion(&self.instance()?, &input).map_err(Failure::Admission)?;
         let completion_bytes = crate::codec::canonical_bytes(&completion.value)?;
-        let completion_value = NativeCallbackValue {
+        let completion_value = GuestCallbackValue {
             value_ref: completion.completion_ref.clone(),
             bytes: completion_bytes,
         };
@@ -216,7 +216,7 @@ where
             .map_err(|_| Failure::Host("effect completion byte count does not fit u64".to_string()))?;
         let dispatch = self.host.dispatch_message(&plan.payload_ref, completion_bytes, logical_tick)?;
         if matches!(dispatch, DispatchResult::Executed { .. }) {
-            let consumed = consume_native_effect_completion(&self.instance()?, &input).map_err(Failure::Admission)?;
+            let consumed = consume_guest_effect_completion(&self.instance()?, &input).map_err(Failure::Admission)?;
             self.replace_instance(consumed)?;
         }
         self.sync_instance(true)?;
@@ -281,7 +281,7 @@ where
     }
 
     pub fn remove(&mut self) -> std::result::Result<LifecycleReceipt, Failure> {
-        admit_native_removal(&self.instance()?).map_err(Failure::Admission)?;
+        admit_guest_removal(&self.instance()?).map_err(Failure::Admission)?;
         let receipt = self.host.remove()?;
         self.sync_instance(false)?;
         Ok(receipt)

@@ -28,7 +28,7 @@ fn verify_forward_and_dormant_wake(harness: &mut super::ActorHarness, uri: &str)
         .map_err(|e| e.to_string())?;
     assert!(r1.forwarded);
     assert_eq!(r1.owner_node, "node-b");
-    assert_eq!(r1.outcome, molten_core::addressable_actor::ActorInvocationOutcomeClass::Committed);
+    assert_eq!(r1.outcome, molten_core::addressable_actor::EntityInvocationOutcomeClass::Committed);
 
     let _cp = harness.router.sleep_actor_dormant(uri).map_err(|e| e.to_string())?;
     assert!(harness.router.is_actor_dormant(uri));
@@ -76,7 +76,7 @@ fn verify_failover_and_retry_dedup(
         .map_err(|e| e.to_string())?;
     assert_eq!(failover.previous_owner, "node-b");
     assert_eq!(failover.new_owner, "node-c");
-    assert_eq!(failover.new_fence, molten_core::addressable_actor::ActorIncarnationFence {
+    assert_eq!(failover.new_fence, molten_core::addressable_actor::EntityIncarnationFence {
         placement_epoch: 2,
         incarnation_id: 3,
     });
@@ -92,7 +92,7 @@ fn verify_failover_and_retry_dedup(
         .map_err(|e| e.to_string())?;
     assert!(r2_dup.deduplicated);
     assert_eq!(r2_dup.owner_node, "node-c");
-    assert_eq!(r2_dup.outcome, molten_core::addressable_actor::ActorInvocationOutcomeClass::DeduplicatedReplay);
+    assert_eq!(r2_dup.outcome, molten_core::addressable_actor::EntityInvocationOutcomeClass::DeduplicatedReplay);
     assert_eq!(r2_dup.after_state_ref, expected_state_ref);
     assert_eq!(harness.handler.applied, vec!["req-1", "req-2"]);
     Ok(r2_dup.deduplicated)
@@ -103,7 +103,7 @@ fn verify_stale_fence_and_conflict(harness: &mut super::ActorHarness, uri: &str)
         &molten_fabric_execution::cluster_router::FencedWriteAttempt {
             actor_uri: uri,
             node_id: "node-c",
-            presented_fence: molten_core::addressable_actor::ActorIncarnationFence {
+            presented_fence: molten_core::addressable_actor::EntityIncarnationFence {
                 placement_epoch: 1,
                 incarnation_id: 2,
             },

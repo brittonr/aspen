@@ -24,7 +24,7 @@ impl effects::NativeActivation for ScriptedNative {
         &mut self,
         _service_id: &str,
         _tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         self.rewakes += 1;
         Err(super::super::invalid("injected lost rewake outcome"))
     }

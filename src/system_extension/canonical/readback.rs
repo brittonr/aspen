@@ -253,7 +253,7 @@ pub(super) fn optional_string(value: Option<&str>) -> preserves::IOValue {
     }
 }
 
-pub(super) fn optional_native_callback_value(value: Option<&super::NativeCallbackValue>) -> preserves::IOValue {
+pub(super) fn optional_native_callback_value(value: Option<&super::GuestCallbackValue>) -> preserves::IOValue {
     value.map_or_else(
         || crate::codec::record("none", Vec::new()),
         |value| {

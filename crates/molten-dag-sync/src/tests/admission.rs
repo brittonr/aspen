@@ -33,7 +33,7 @@ fn resource_denial_fails_before_any_transfer() {
 struct DeniedResources;
 
 impl DagResourcePort for DeniedResources {
-    fn reserve(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagResourceObservation> {
+    fn reserve(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagResourceObservation> {
         Ok(DagResourceObservation {
             reservation_ref: digest('8'),
             plan_ref: plan.plan_ref.clone(),
@@ -43,7 +43,7 @@ impl DagResourcePort for DeniedResources {
 
     fn confirm(
         &mut self,
-        plan: &DagSyncPlan,
+        plan: &GraphPullPlan,
         _reservation_ref: &str,
     ) -> molten_node_host::error::Result<DagResourceObservation> {
         self.reserve(plan)

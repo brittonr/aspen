@@ -24,15 +24,15 @@ pub type PortResult<T> = std::result::Result<T, PortError>;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PublishedState {
-    pub state: ActorState,
+    pub state: EntityLedger,
     pub state_ref: String,
     pub revision: u64,
 }
 
 impl PublishedState {
     #[must_use]
-    pub fn from_state(state: ActorState) -> Self {
-        let state_ref = identify_actor_state(&state);
+    pub fn from_state(state: EntityLedger) -> Self {
+        let state_ref = identify_entity_state(&state);
         let revision = state.revision;
         Self {
             state,
@@ -138,7 +138,7 @@ pub struct EffectAdmissionObservation {
 
 impl EffectAdmissionObservation {
     #[must_use]
-    pub fn admits(&self, effect: &ActorEffectIntent) -> bool {
+    pub fn admits(&self, effect: &EntityEffectIntent) -> bool {
         valid_reference(&self.admission_ref)
             && self.actor_key_ref == effect.actor_key_ref
             && self.profile_ref == effect.profile_ref
@@ -184,11 +184,11 @@ pub struct EffectObservation {
 }
 
 pub trait ActorEffectPort {
-    fn observe_admission(&mut self, effect: &ActorEffectIntent) -> PortResult<EffectAdmissionObservation>;
+    fn observe_admission(&mut self, effect: &EntityEffectIntent) -> PortResult<EffectAdmissionObservation>;
 
     fn execute(
         &mut self,
-        effect: &ActorEffectIntent,
+        effect: &EntityEffectIntent,
         admission: &EffectAdmissionObservation,
     ) -> PortResult<EffectObservation>;
 }
@@ -200,7 +200,7 @@ pub struct StatusObservation {
 }
 
 pub trait ActorStatusPort {
-    fn publish_status(&mut self, status: &ActorStatus) -> PortResult<StatusObservation>;
+    fn publish_status(&mut self, status: &EntitySummary) -> PortResult<StatusObservation>;
 }
 
 pub(crate) fn valid_reference(value: &str) -> bool {

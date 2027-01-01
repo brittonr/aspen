@@ -4,7 +4,7 @@ use crate::no_std_prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StagedClaim {
     pub operation_id: String,
-    pub transition: crate::world_head::WorldHeadTransitionPlan,
+    pub transition: crate::world_head::TipTransitionPlan,
     pub selected_profile: super::domain::AssuranceProfile,
     pub retained: super::domain::RetainedWitnessState,
 }
@@ -13,7 +13,7 @@ pub struct StagedClaim {
 pub struct StageInput {
     pub staged: StagedClaim,
     pub authenticated: bool,
-    pub authority: crate::world_head::WorldHeadAuthorityObservation,
+    pub authority: crate::world_head::TipAuthorityObservation,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,14 +49,14 @@ pub fn plan_stage(input: &StageInput) -> Result<WitnessRequestPlan, super::domai
 pub struct FinalizationInput {
     pub staged: StagedClaim,
     pub durable_stage: Option<StagedClaim>,
-    pub current_head: Option<crate::world_head::WorldHeadState>,
-    pub authority: crate::world_head::WorldHeadAuthorityObservation,
+    pub current_head: Option<crate::world_head::TipState>,
+    pub authority: crate::world_head::TipAuthorityObservation,
     pub currentness: super::domain::CurrentnessInput,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FinalizationPlan {
-    pub transition: crate::world_head::WorldHeadTransitionPlan,
+    pub transition: crate::world_head::TipTransitionPlan,
     pub currentness: super::domain::CurrentnessAdmission,
     pub operation_id: String,
 }
@@ -97,9 +97,7 @@ pub fn plan_finalization(input: &FinalizationInput) -> Result<FinalizationPlan, 
     })
 }
 
-fn validate_transition(
-    transition: &crate::world_head::WorldHeadTransitionPlan,
-) -> Result<(), super::domain::WitnessIssue> {
+fn validate_transition(transition: &crate::world_head::TipTransitionPlan) -> Result<(), super::domain::WitnessIssue> {
     let generation = transition.before.as_ref().map_or(0, |before| before.generation);
     if generation.checked_add(1) != Some(transition.after.generation)
         || transition.before.as_ref().is_some_and(|before| {
@@ -112,8 +110,8 @@ fn validate_transition(
 }
 
 fn validate_authority(
-    authority: &crate::world_head::WorldHeadAuthorityObservation,
-    transition: &crate::world_head::WorldHeadTransitionPlan,
+    authority: &crate::world_head::TipAuthorityObservation,
+    transition: &crate::world_head::TipTransitionPlan,
 ) -> Result<(), super::domain::WitnessIssue> {
     let generation = transition.before.as_ref().map_or(0, |before| before.generation);
     if !authority.admitted

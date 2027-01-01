@@ -32,7 +32,7 @@ pub(super) fn encode_preserves(inv: &super::HostAcceleratorInventory) -> Result<
         molten_preserves_shell::sequence(inv.display_outputs.iter().map(encode_display).collect()),
         molten_preserves_shell::sequence(inv.hardware_encoders.iter().map(encode_encoder).collect()),
         molten_preserves_shell::u64_value(inv.free_storage_mib),
-        molten_preserves_shell::bool_value(inv.cgroup_v2_delegated),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(inv.cgroup_v2_delegated)),
     ]);
     let reference = molten_preserves_shell::canonical_hash(&value)?;
     Ok(crate::canonical::Record { value, reference })
@@ -62,7 +62,7 @@ fn encode_cpu(cpu: &super::CpuTopology) -> preserves::IOValue {
         molten_preserves_shell::u64_value(u64::from(cpu.physical_cores)),
         molten_preserves_shell::string(&cpu.model_name),
         molten_preserves_shell::sequence(cpu.banks.iter().map(encode_bank).collect()),
-        molten_preserves_shell::bool_value(cpu.has_amx),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(cpu.has_amx)),
     ])
 }
 
@@ -137,9 +137,9 @@ fn encode_accel(dev: &super::AcceleratorDevice) -> preserves::IOValue {
         molten_preserves_shell::u64_value(dev.vram_used_bytes),
         molten_preserves_shell::u64_value(dev.gtt_total_bytes),
         molten_preserves_shell::u64_value(dev.gtt_used_bytes),
-        molten_preserves_shell::bool_value(dev.is_exclusive),
-        molten_preserves_shell::bool_value(dev.is_hotplug),
-        molten_preserves_shell::bool_value(dev.has_kfd),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(dev.is_exclusive)),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(dev.is_hotplug)),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(dev.has_kfd)),
     ])
 }
 
@@ -170,7 +170,7 @@ fn encode_link(link: &super::InterconnectLink) -> preserves::IOValue {
         molten_preserves_shell::string(link.kind.as_str()),
         molten_preserves_shell::u64_value(u64::from(link.mtu)),
         molten_preserves_shell::string(&link.operstate),
-        molten_preserves_shell::bool_value(link.is_up),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(link.is_up)),
     ])
 }
 
@@ -190,7 +190,7 @@ fn encode_display(disp: &super::DisplayOutput) -> preserves::IOValue {
     molten_preserves_shell::record(DISPLAY_RECORD, vec![
         molten_preserves_shell::string(&disp.connector),
         molten_preserves_shell::string(&disp.status),
-        molten_preserves_shell::bool_value(disp.is_connected),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(disp.is_connected)),
     ])
 }
 

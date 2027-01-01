@@ -4,7 +4,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldReplayCapsuleMemberRole {
+pub enum PlaybackPodMemberRole {
     Trace,
     WorldCommit,
     TypedRoot(crate::world_commit::RootKind),
@@ -22,7 +22,7 @@ pub enum WorldReplayCapsuleMemberRole {
     OpaqueDiagnostic,
 }
 
-impl WorldReplayCapsuleMemberRole {
+impl PlaybackPodMemberRole {
     pub fn label(self) -> String {
         match self {
             Self::Trace => "trace".to_string(),
@@ -46,14 +46,14 @@ impl WorldReplayCapsuleMemberRole {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldReplayMemberCodec {
+pub enum PlaybackMemberCodec {
     CanonicalPreservesV1,
     RawBytesV1,
     ContentManifestV1,
     SealedReproductionBundleV1,
 }
 
-impl WorldReplayMemberCodec {
+impl PlaybackMemberCodec {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::CanonicalPreservesV1 => "canonical-preserves-v1",
@@ -66,12 +66,12 @@ impl WorldReplayMemberCodec {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldReplayMemberProtection {
+pub enum PlaybackMemberProtection {
     Public,
     Ciphertext { descriptor_ref: String },
 }
 
-impl WorldReplayMemberProtection {
+impl PlaybackMemberProtection {
     pub const fn as_str(&self) -> &'static str {
         match self {
             Self::Public => "public",
@@ -81,34 +81,34 @@ impl WorldReplayMemberProtection {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayCapsuleMember {
+pub struct PlaybackPodMember {
     pub object_ref: String,
-    pub roles: Vec<WorldReplayCapsuleMemberRole>,
-    pub codec: WorldReplayMemberCodec,
+    pub roles: Vec<PlaybackPodMemberRole>,
+    pub codec: PlaybackMemberCodec,
     pub byte_length: u64,
-    pub protection: WorldReplayMemberProtection,
+    pub protection: PlaybackMemberProtection,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayCapsule {
+pub struct PlaybackPod {
     pub schema: String,
     pub capsule_ref: String,
     pub trace_ref: String,
-    pub profile: super::trace::WorldReplayProfile,
-    pub members: Vec<WorldReplayCapsuleMember>,
+    pub profile: super::trace::PlaybackProfile,
+    pub members: Vec<PlaybackPodMember>,
     pub non_claims: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct WorldReplayClosureRequirement {
+pub struct PlaybackClosureRequirement {
     pub object_ref: String,
-    pub role: WorldReplayCapsuleMemberRole,
+    pub role: PlaybackPodMemberRole,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayCommitClosure {
+pub struct PlaybackCommitClosure {
     pub commit_ref: crate::world_commit::WorldCommitRef,
     pub parents: Vec<crate::world_commit::WorldCommitRef>,
-    pub roots: Vec<crate::world_commit::WorldRootRef>,
+    pub roots: Vec<crate::world_commit::RevisionRootRef>,
     pub canonical_identity_verified: bool,
 }

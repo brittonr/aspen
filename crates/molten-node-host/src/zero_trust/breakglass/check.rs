@@ -1,18 +1,18 @@
 //! Cryptographic audit-chain + capability-MAC verifier and error types for
-//! [`super::HostBreakGlassLocalAdapter`].
+//! [`super::BreakGlassLocalAdapter`].
 
 use molten_capability_authority_core::zero_trust::BreakGlassDrillVerifierPort;
 
-/// Typed fail-closed errors returned by [`super::HostBreakGlassLocalAdapter`].
+/// Typed fail-closed errors returned by [`super::BreakGlassLocalAdapter`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum HostBreakGlassError {
+pub enum BreakGlassError {
     Vault(String),
     AuthorityWitness(molten_capability_authority_core::zero_trust::ThresholdWitnessError),
     PersistenceFailed(String),
 }
 
-impl core::fmt::Display for HostBreakGlassError {
+impl core::fmt::Display for BreakGlassError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Vault(msg) => write!(f, "vault break-glass recovery failed: {msg}"),
@@ -22,7 +22,7 @@ impl core::fmt::Display for HostBreakGlassError {
     }
 }
 
-impl core::error::Error for HostBreakGlassError {}
+impl core::error::Error for BreakGlassError {}
 
 /// Module-private [`BreakGlassDrillVerifierPort`] backed by
 /// `molten_vault_core::verify_break_glass_audit_chain`
@@ -30,7 +30,7 @@ impl core::error::Error for HostBreakGlassError {}
 ///
 /// Kept non-public so external callers can NEVER pass a self-chosen signing key to forge a
 /// [`super::VerifiedBreakGlassDrillWitness`]: production callers MUST go through
-/// [`super::HostBreakGlassLocalAdapter::execute_drill_and_mint_witness`], which derives the MAC
+/// [`super::BreakGlassLocalAdapter::execute_drill_and_mint_witness`], which derives the MAC
 /// key exclusively from a KEK reconstructed against
 /// `SealedLocalRecoveryAnchor.kek_commitment_blake3` or unsealed from
 /// `BreakGlassRecoveryPorts::recovery_signing_key_port`.
@@ -158,7 +158,7 @@ pub(super) fn derive_verification_key(
     outcome: &molten_vault_core::BreakGlassRecoveryOutcome,
     anchor: &molten_vault_core::SealedLocalRecoveryAnchor,
     ports: &molten_vault_core::BreakGlassRecoveryPorts<'_>,
-) -> Result<molten_vault_core::CapabilityAuthorityKey, HostBreakGlassError> {
+) -> Result<molten_vault_core::CapabilityAuthorityKey, BreakGlassError> {
     if let Some(kek) = &outcome.recovered_kek {
         return Ok(molten_vault_core::CapabilityAuthorityKey::from_bytes(
             molten_preserves_core::kamacite_v2::domain_blake3_bytes(super::RECOVERY_CAP_KEY_CONTEXT, kek.as_bytes()),
@@ -167,5 +167,5 @@ pub(super) fn derive_verification_key(
     ports
         .recovery_signing_key_port
         .unseal_local_recovery_signing_key(&anchor.node_id, anchor.generation)
-        .map_err(|err| HostBreakGlassError::Vault(err.to_string()))
+        .map_err(|err| BreakGlassError::Vault(err.to_string()))
 }

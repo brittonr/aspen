@@ -16,13 +16,13 @@
 #[path = "../containment/model.rs"]
 mod model;
 
-pub use model::HostContainmentError;
-pub use model::HostContainmentOutcome;
+pub use model::ContainmentError;
+pub use model::ContainmentOutcome;
+pub use model::ContainmentRevocationReceipt;
 pub use model::HostContainmentRevocationPort;
-pub use model::HostContainmentRevocationReceipt;
-pub use model::HostQuarantinedReport;
 pub use model::HostUnitQuarantinePort;
-pub use model::HostUnitQuarantineReceipt;
+pub use model::QuarantinedReport;
+pub use model::UnitQuarantineReceipt;
 pub use molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy;
 pub use molten_service_fsm_core::auto_containment::ContainmentActionPlan;
 pub use molten_service_fsm_core::auto_containment::ContainmentAuditReason;
@@ -37,19 +37,30 @@ pub use molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST;
 
 const RESCUE_ALERT_DOMAIN: &str = "molten.host.protected-rescue-alert.v1";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum MantleStorePrefixPolicy {
+    Deny,
+    Allow,
+}
+
 /// Materialize an [`AdmittedAutoContainmentPolicy`] strictly from a non-constructible
 /// `molten-capability-authority-core` [`AutoContainmentPolicyAuthorityWitness`] (validating all 7
 /// compile-time [`PROTECTED_RESCUE_ALLOWLIST`] entries through
 /// `molten_service_fsm_core::auto_containment::validate_auto_containment_policy_update`).
 ///
 /// # Errors
-/// Returns [`HostContainmentError::Policy`] if policy validation fails.
+/// Returns [`ContainmentError::Policy`] if policy validation fails.
 // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[impl linux_ebpf_observability.protected_rescue_allowlist]
-pub fn admit_host_containment_policy_from_witness(
+pub fn admit_containment_policy_from_witness(
     witness: &molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness,
-    allow_mantle_store_prefix: bool,
-) -> Result<AdmittedAutoContainmentPolicy, HostContainmentError> {
+    mantle_store_prefix: MantleStorePrefixPolicy,
+) -> Result<AdmittedAutoContainmentPolicy, ContainmentError> {
+    let is_mantle_store_prefix_allowed = match mantle_store_prefix {
+        MantleStorePrefixPolicy::Deny => false,
+        MantleStorePrefixPolicy::Allow => true,
+    };
     let pins: Vec<molten_service_fsm_core::auto_containment::PinnedRescueBinaryDigest> = witness
         .pinned_rescue_digests()
         .iter()
@@ -66,24 +77,24 @@ pub fn admit_host_containment_policy_from_witness(
         is_override_builtin_rescue_requested: false,
         requested_allowlist_removals: Vec::new(),
         pinned_rescue_digests: pins,
-        allow_mantle_store_prefix,
+        allow_mantle_store_prefix: is_mantle_store_prefix_allowed,
         revocation_slo_ms: witness.revocation_slo_ms(),
     };
     molten_service_fsm_core::auto_containment::validate_auto_containment_policy_update(&update)
-        .map_err(HostContainmentError::Policy)
+        .map_err(ContainmentError::Policy)
 }
 
-/// Capability-gated host bridge wiring [`LinuxHostObservationStream`] + pure-core
+/// Capability-gated host bridge wiring [`LinuxObservationStream`] + pure-core
 /// `evaluate_ebpf_containment` -> quarantine port -> `<100 ms` revocation port.
 // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[impl linux_ebpf_observability.protected_rescue_allowlist]
 #[derive(Debug)]
-pub struct HostEbpfContainmentBridge<Q, R> {
+pub struct EbpfContainmentBridge<Q, R> {
     quarantine_port: Q,
     revocation_port: R,
 }
 
-impl<Q, R> HostEbpfContainmentBridge<Q, R>
+impl<Q, R> EbpfContainmentBridge<Q, R>
 where
     Q: HostUnitQuarantinePort,
     R: HostContainmentRevocationPort,
@@ -112,27 +123,27 @@ where
     ///
     /// - All 7 compile-time [`PROTECTED_RESCUE_ALLOWLIST`] entries verified via immutable
     ///   `/nix/store/...` path + pinned BLAKE3 digest + exact unit & boundary-checked cgroup prefix
-    ///   ALWAYS return [`HostContainmentOutcome::ProtectedRescueExempt`] with ZERO quarantine or
+    ///   ALWAYS return [`ContainmentOutcome::ProtectedRescueExempt`] with ZERO quarantine or
     ///   revocation calls.
-    /// - Disconnected/incomplete [`LinuxHostObservationStream`] or missing/expired authority
-    ///   witness returns [`HostContainmentOutcome::AuditOnly`] with ZERO quarantine calls.
+    /// - Disconnected/incomplete [`LinuxObservationStream`] or missing/expired authority witness
+    ///   returns [`ContainmentOutcome::AuditOnly`] with ZERO quarantine calls.
     /// - Authorized non-protected triggers execute quarantine (rejecting BPF loader mutation),
-    ///   broadcast priority revocation (`<= 100 ms`), and return [`HostQuarantinedReport`] ready
-    ///   for `molten_world_replay::forensic_capsule`.
+    ///   broadcast priority revocation (`<= 100 ms`), and return [`QuarantinedReport`] ready for
+    ///   `molten_world_replay::forensic_capsule`.
     ///
     /// # Errors
-    /// Returns exact [`HostContainmentError`] variants fail-closed on policy error, BPF loader
+    /// Returns exact [`ContainmentError`] variants fail-closed on policy error, BPF loader
     /// mutation, SLO breach, or port failure.
     // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
     // r[impl linux_ebpf_observability.protected_rescue_allowlist]
     pub fn handle_observation(
         &mut self,
-        stream: &crate::observability::LinuxHostObservationStream,
+        stream: &crate::observability::LinuxObservationStream,
         policy: &AdmittedAutoContainmentPolicy,
         authority_witness: Option<&molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness>,
         observation: &EbpfContainmentObservation,
         now_secs: u64,
-    ) -> Result<HostContainmentOutcome, HostContainmentError> {
+    ) -> Result<ContainmentOutcome, ContainmentError> {
         let mut effective_obs = observation.clone();
         if !matches!(stream.state(), crate::observability::EbpfStreamState::Connected { .. }) {
             effective_obs.window_status = EbpfObservationWindowStatus::PartialLossy;
@@ -152,21 +163,21 @@ where
             &effective_obs,
             now_secs,
         )
-        .map_err(HostContainmentError::Policy)?;
+        .map_err(ContainmentError::Policy)?;
 
         match decision {
-            ContainmentDecision::NoActionBenign => Ok(HostContainmentOutcome::BenignNoAction),
+            ContainmentDecision::NoActionBenign => Ok(ContainmentOutcome::BenignNoAction),
             ContainmentDecision::ProtectedRescueExempt {
                 rescue_id,
                 critical_alert_code,
                 ..
-            } => Ok(HostContainmentOutcome::ProtectedRescueExempt {
+            } => Ok(ContainmentOutcome::ProtectedRescueExempt {
                 rescue_id,
                 critical_alert_code,
                 readonly_alert_ref: compute_rescue_alert_ref(rescue_id, critical_alert_code, &observation.window_ref),
                 quarantine_executed: false,
             }),
-            ContainmentDecision::AuditOnlyDenial { reason, trigger_kind } => Ok(HostContainmentOutcome::AuditOnly {
+            ContainmentDecision::AuditOnlyDenial { reason, trigger_kind } => Ok(ContainmentOutcome::AuditOnly {
                 reason,
                 trigger_kind,
                 quarantine_executed: false,
@@ -182,12 +193,12 @@ where
         policy: &AdmittedAutoContainmentPolicy,
         observation: &EbpfContainmentObservation,
         plan: ContainmentActionPlan,
-    ) -> Result<HostContainmentOutcome, HostContainmentError> {
+    ) -> Result<ContainmentOutcome, ContainmentError> {
         // Defense-in-depth: re-verify canonical digest-pinned protected rescue invariant.
         if let Some(protected) =
             molten_service_fsm_core::auto_containment::match_verified_protected_rescue(policy, observation)
         {
-            return Ok(HostContainmentOutcome::ProtectedRescueExempt {
+            return Ok(ContainmentOutcome::ProtectedRescueExempt {
                 rescue_id: protected.rescue_id,
                 critical_alert_code: protected.critical_alert_code,
                 readonly_alert_ref: compute_rescue_alert_ref(
@@ -202,18 +213,18 @@ where
         let quarantine_receipt =
             self.quarantine_port.quarantine_unit(&plan.target_unit, &plan.target_cgroup, &plan.authority_ref)?;
         if quarantine_receipt.mutated_bpf_loader_state {
-            return Err(HostContainmentError::BpfLoaderMutationForbidden);
+            return Err(ContainmentError::BpfLoaderMutationForbidden);
         }
 
         let revocation_receipt = self.revocation_port.revoke_unit_capabilities(&plan)?;
         if revocation_receipt.observed_propagation_ms > plan.revocation_slo_ms {
-            return Err(HostContainmentError::RevocationSloExceeded {
+            return Err(ContainmentError::RevocationSloExceeded {
                 observed_ms: revocation_receipt.observed_propagation_ms,
                 limit_ms: plan.revocation_slo_ms,
             });
         }
 
-        Ok(HostContainmentOutcome::QuarantinedAndReadyForReplayCapture(Box::new(HostQuarantinedReport {
+        Ok(ContainmentOutcome::QuarantinedAndReadyForReplayCapture(Box::new(QuarantinedReport {
             plan,
             quarantine_receipt,
             revocation_receipt,

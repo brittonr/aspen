@@ -5,12 +5,11 @@ pub fn strict_canonical_decode_with_ref(
     expected_ref: &str,
     boundary: &str,
 ) -> Result<StrictCanonicalDecode> {
-    let expected = ContentRef::parse(expected_ref).map_err(|error| {
-        MoltenError::invalid_harness(format!("{boundary} expected content ref is invalid: {error}"))
-    })?;
+    let expected = ContentRef::parse(expected_ref)
+        .map_err(|error| Failure::invalid_harness(format!("{boundary} expected content ref is invalid: {error}")))?;
     let decoded = strict_canonical_decode(bytes)?;
     if decoded.value_ref != expected {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "{boundary} strict canonical decode ref mismatch: expected {}, got {}",
             expected, decoded.value_ref
         )));
@@ -77,8 +76,21 @@ pub fn u64_value(value: u64) -> IoValue {
     IoValue::new(value)
 }
 
-pub fn bool_value(value: bool) -> IoValue {
-    IoValue::new(value)
+pub use molten_preserves_core::build::BooleanAtom;
+
+pub fn true_value() -> IoValue {
+    IoValue::new(true)
+}
+
+pub fn false_value() -> IoValue {
+    IoValue::new(false)
+}
+
+pub fn bool_value(value: BooleanAtom) -> IoValue {
+    match value {
+        BooleanAtom::False => false_value(),
+        BooleanAtom::True => true_value(),
+    }
 }
 
 pub fn sequence(values: Vec<IoValue>) -> IoValue {
@@ -105,7 +117,7 @@ pub fn simple_record_fields<'a>(
 ) -> Result<std::borrow::Cow<'a, preserves::Record<Value<IoValue>>>> {
     let expected_arity = crate::bounded::usize_from_u64(arity, "record arity")?;
     value.collect_simple_record(label, Some(expected_arity)).ok_or_else(|| {
-        MoltenError::from(ViewError::RecordShape {
+        Failure::from(ViewError::RecordShape {
             label: label.to_owned(),
             arity,
         })
@@ -114,7 +126,7 @@ pub fn simple_record_fields<'a>(
 
 pub fn required_string_field(value: &Value<IoValue>, field: &str) -> Result<String> {
     value.as_string().map(|value| value.to_string()).ok_or_else(|| {
-        MoltenError::from(ViewError::ExpectedString {
+        Failure::from(ViewError::ExpectedString {
             field: field.to_owned(),
         })
     })
@@ -123,8 +135,8 @@ pub fn required_string_field(value: &Value<IoValue>, field: &str) -> Result<Stri
 pub fn required_u64_field(value: &Value<IoValue>, field: &str) -> Result<u64> {
     value
         .as_u64()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected u64 for {field}")))?
-        .map_err(|error| MoltenError::invalid_harness(format!("u64 out of range for {field}: {error}")))
+        .ok_or_else(|| Failure::invalid_harness(format!("expected u64 for {field}")))?
+        .map_err(|error| Failure::invalid_harness(format!("u64 out of range for {field}: {error}")))
 }
 
 fn require_schema_with(
@@ -137,7 +149,7 @@ fn require_schema_with(
     if actual == expected {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format_mismatch(&actual)))
+        Err(Failure::invalid_harness(format_mismatch(&actual)))
     }
 }
 
@@ -169,7 +181,7 @@ fn check_text_presence(value: &str, field: &str, mode: BlanknessCheck) -> Result
         BlanknessCheck::NonBlank => (value.trim().is_empty(), "must not be empty"),
     };
     if missing {
-        Err(MoltenError::invalid_harness(format!("{field} {message}")))
+        Err(Failure::invalid_harness(format!("{field} {message}")))
     } else {
         Ok(())
     }
@@ -187,14 +199,14 @@ pub fn validate_vocabulary(value: &str, allowed: &[&str], label: &str) -> Result
     if allowed.contains(&value) {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("unsupported {label} {value}")))
+        Err(Failure::invalid_harness(format!("unsupported {label} {value}")))
     }
 }
 
 pub fn require_allowed_value(value: &str, allowed: &[&str], label: &str) -> Result<()> {
     validate_vocabulary(value, allowed, label).map_err(|_| {
         let expected = format_allowed_vocabulary(allowed);
-        MoltenError::invalid_harness(format!("unsupported {label} {value}; expected {expected}"))
+        Failure::invalid_harness(format!("unsupported {label} {value}; expected {expected}"))
     })
 }
 
@@ -211,7 +223,7 @@ pub fn required_content_ref(value: &Value<IoValue>, field: &str) -> Result<Conte
     let reference = required_string_field(value, field)?;
     match molten_preserves_core::identity::validate_ref(&reference) {
         Ok(()) => Ok(ContentRef(reference)),
-        Err(error) => Err(MoltenError::from(ViewError::ContentRef {
+        Err(error) => Err(Failure::from(ViewError::ContentRef {
             field: field.to_owned(),
             value: reference,
             error,
@@ -231,10 +243,10 @@ pub fn optional_content_ref(value: &Value<IoValue>, field: &str) -> Result<Optio
     crate::bridge::refs::decode_optional_ref(&value_to_iovalue(value)).map_err(|issue| {
         let field = field.to_owned();
         match issue {
-            crate::bridge::refs::OptionalRefIssue::Shape => MoltenError::from(ViewError::OptionalRefShape { field }),
-            crate::bridge::refs::OptionalRefIssue::NotString => MoltenError::from(ViewError::ExpectedString { field }),
+            crate::bridge::refs::OptionalRefIssue::Shape => Failure::from(ViewError::OptionalRefShape { field }),
+            crate::bridge::refs::OptionalRefIssue::NotString => Failure::from(ViewError::ExpectedString { field }),
             crate::bridge::refs::OptionalRefIssue::InvalidRef { value, error } => {
-                MoltenError::from(ViewError::ContentRef { field, value, error })
+                Failure::from(ViewError::ContentRef { field, value, error })
             }
             crate::bridge::refs::OptionalRefIssue::Conversion(error) => error,
         }

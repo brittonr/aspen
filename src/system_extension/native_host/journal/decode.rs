@@ -2,14 +2,14 @@ use super::*;
 
 pub(super) fn parse_operation(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::failures::Result<NativeOperationRecord> {
+) -> crate::failures::Result<GuestOperationRecord> {
     let value = crate::codec::value_to_iovalue(value);
     let fields = crate::codec::simple_record_fields(&value, OPERATION_RECORD, OPERATION_FIELD_COUNT)?;
     let schema = crate::codec::required_string_field(&fields[0], "native operation schema")?;
     if schema != NATIVE_OPERATION_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness("native operation schema mismatch"));
     }
-    Ok(NativeOperationRecord {
+    Ok(GuestOperationRecord {
         schema,
         operation_ref: crate::codec::required_content_ref_string(&fields[1], "native operation ref")?,
         parent_ref: crate::codec::required_content_ref_string(&fields[2], "native operation parent ref")?,
@@ -107,23 +107,23 @@ pub(super) fn parse_health(value: &str) -> crate::failures::Result<HealthState> 
     }
 }
 
-fn parse_operation_kind(value: &str) -> crate::failures::Result<NativeOperationKind> {
+fn parse_operation_kind(value: &str) -> crate::failures::Result<GuestOperationKind> {
     match value {
-        "callback" => Ok(NativeOperationKind::Callback),
-        "effect" => Ok(NativeOperationKind::Effect),
-        "ingress" => Ok(NativeOperationKind::Ingress),
-        "value-publication" => Ok(NativeOperationKind::ValuePublication),
+        "callback" => Ok(GuestOperationKind::Callback),
+        "effect" => Ok(GuestOperationKind::Effect),
+        "ingress" => Ok(GuestOperationKind::Ingress),
+        "value-publication" => Ok(GuestOperationKind::ValuePublication),
         _ => Err(crate::failures::Failure::invalid_harness("native operation kind is unsupported")),
     }
 }
 
-fn parse_operation_state(value: &str) -> crate::failures::Result<NativeOperationState> {
+fn parse_operation_state(value: &str) -> crate::failures::Result<GuestOperationState> {
     match value {
-        "intent-committed" => Ok(NativeOperationState::IntentCommitted),
-        "started" => Ok(NativeOperationState::Started),
-        "terminal" => Ok(NativeOperationState::Terminal),
-        "unknown" => Ok(NativeOperationState::Unknown),
-        "stale" => Ok(NativeOperationState::Stale),
+        "intent-committed" => Ok(GuestOperationState::IntentCommitted),
+        "started" => Ok(GuestOperationState::Started),
+        "terminal" => Ok(GuestOperationState::Terminal),
+        "unknown" => Ok(GuestOperationState::Unknown),
+        "stale" => Ok(GuestOperationState::Stale),
         _ => Err(crate::failures::Failure::invalid_harness("native operation state is unsupported")),
     }
 }

@@ -4,7 +4,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 // r[impl molten.dag_sync.traversal_core]
-pub(super) fn validate_shape(graph: &DagGraph, request: &DagSyncRequest) -> Vec<DagSyncIssue> {
+pub(super) fn validate_shape(graph: &PullGraph, request: &GraphPullRequest) -> Vec<GraphPullError> {
     let mut issues = alloc::collections::BTreeSet::new();
     validate_request_shape(graph, request, &mut issues);
     validate_root_shape(graph, request, &mut issues);
@@ -13,9 +13,9 @@ pub(super) fn validate_shape(graph: &DagGraph, request: &DagSyncRequest) -> Vec<
 }
 
 fn validate_request_shape(
-    graph: &DagGraph,
-    request: &DagSyncRequest,
-    issues: &mut alloc::collections::BTreeSet<DagSyncIssue>,
+    graph: &PullGraph,
+    request: &GraphPullRequest,
+    issues: &mut alloc::collections::BTreeSet<GraphPullError>,
 ) {
     let bounds = request.bounds;
     let count_bounds = [
@@ -27,87 +27,87 @@ fn validate_request_shape(
         bounds.max_peers,
     ];
     if bounds.max_bytes == 0 || count_bounds.contains(&0) {
-        issues.insert(DagSyncIssue::InvalidBounds);
+        issues.insert(GraphPullError::InvalidBounds);
     }
     if request.generation == 0 {
-        issues.insert(DagSyncIssue::ProgressGenerationMismatch);
+        issues.insert(GraphPullError::ProgressGenerationMismatch);
     }
     if request.root_refs.is_empty() {
-        issues.insert(DagSyncIssue::EmptyRoots);
+        issues.insert(GraphPullError::EmptyRoots);
     }
     if graph.roots.len() > bounds.max_roots || request.root_refs.len() > bounds.max_roots {
-        issues.insert(DagSyncIssue::TooManyRoots);
+        issues.insert(GraphPullError::TooManyRoots);
     }
     if graph.nodes.len() > bounds.max_nodes {
-        issues.insert(DagSyncIssue::TooManyNodes);
+        issues.insert(GraphPullError::TooManyNodes);
     }
     if request.peers.len() > bounds.max_peers {
-        issues.insert(DagSyncIssue::TooManyPeers);
+        issues.insert(GraphPullError::TooManyPeers);
     }
-    if request.strategy == DagSyncStrategy::PeerPartitioned && request.peers.is_empty() {
-        issues.insert(DagSyncIssue::StrategyRequiresPeers);
+    if request.strategy == GraphPullStrategy::PeerPartitioned && request.peers.is_empty() {
+        issues.insert(GraphPullError::StrategyRequiresPeers);
     }
 }
 
 fn validate_root_shape(
-    graph: &DagGraph,
-    request: &DagSyncRequest,
-    issues: &mut alloc::collections::BTreeSet<DagSyncIssue>,
+    graph: &PullGraph,
+    request: &GraphPullRequest,
+    issues: &mut alloc::collections::BTreeSet<GraphPullError>,
 ) {
     let mut root_refs = alloc::collections::BTreeSet::new();
     for root in &graph.roots {
         if !root_refs.insert(root.root_ref.clone()) {
-            issues.insert(DagSyncIssue::DuplicateRoot);
+            issues.insert(GraphPullError::DuplicateRoot);
         }
         if root.validate_domain().is_err() {
-            issues.insert(DagSyncIssue::InvalidDomain);
+            issues.insert(GraphPullError::InvalidDomain);
         }
     }
     let mut requested_roots = alloc::collections::BTreeSet::new();
     for root in &request.root_refs {
         if !requested_roots.insert(root.clone()) {
-            issues.insert(DagSyncIssue::DuplicateRoot);
+            issues.insert(GraphPullError::DuplicateRoot);
         }
         if !root_refs.contains(root) {
-            issues.insert(DagSyncIssue::UnknownRoot);
+            issues.insert(GraphPullError::UnknownRoot);
         }
     }
 }
 
 fn validate_node_shape(
-    graph: &DagGraph,
-    request: &DagSyncRequest,
-    issues: &mut alloc::collections::BTreeSet<DagSyncIssue>,
+    graph: &PullGraph,
+    request: &GraphPullRequest,
+    issues: &mut alloc::collections::BTreeSet<GraphPullError>,
 ) {
     let mut node_refs = alloc::collections::BTreeSet::new();
     let mut edge_count = 0_usize;
     for node in &graph.nodes {
         if !node_refs.insert(node.node_ref.clone()) {
-            issues.insert(DagSyncIssue::DuplicateNode);
+            issues.insert(GraphPullError::DuplicateNode);
         }
         if node.encoded_bytes == 0 || node.encoded_bytes > request.bounds.max_bytes {
-            issues.insert(DagSyncIssue::InvalidNodeLength);
+            issues.insert(GraphPullError::InvalidNodeLength);
         }
         edge_count = edge_count.saturating_add(node.edges.len());
         let mut edges = alloc::collections::BTreeSet::new();
         if node.edges.iter().any(|edge| !edges.insert(edge.clone())) {
-            issues.insert(DagSyncIssue::DuplicateEdge);
+            issues.insert(GraphPullError::DuplicateEdge);
         }
     }
     if edge_count > request.bounds.max_edges {
-        issues.insert(DagSyncIssue::TooManyEdges);
+        issues.insert(GraphPullError::TooManyEdges);
     }
     if graph.nodes.iter().any(|node| node.edges.iter().any(|edge| !node_refs.contains(&edge.target))) {
-        issues.insert(DagSyncIssue::UnknownEdgeTarget);
+        issues.insert(GraphPullError::UnknownEdgeTarget);
     }
 }
 
 // r[impl molten.dag_sync.traversal_core]
 pub(super) fn reachable_nodes(
-    request: &DagSyncRequest,
-    roots: &alloc::collections::BTreeMap<DagRootRef, &DagRoot>,
-    nodes: &alloc::collections::BTreeMap<DagNodeRef, &DagNode>,
-) -> Result<alloc::collections::BTreeSet<DagNodeRef>, DagSyncIssue> {
+    request: &GraphPullRequest,
+    roots: &alloc::collections::BTreeMap<DagRootRef, &GraphRoot>,
+    nodes: &alloc::collections::BTreeMap<DagNodeRef, &GraphNode>,
+) -> Result<alloc::collections::BTreeSet<DagNodeRef>, GraphPullError> {
     let mut stack = request
         .root_refs
         .iter()
@@ -117,20 +117,20 @@ pub(super) fn reachable_nodes(
     let mut visited = alloc::collections::BTreeSet::new();
     let mut steps = 0_usize;
     while let Some(node_ref) = stack.pop() {
-        steps = steps.checked_add(1).ok_or(DagSyncIssue::StepBoundExceeded)?;
+        steps = steps.checked_add(1).ok_or(GraphPullError::StepBoundExceeded)?;
         if steps > request.bounds.max_steps {
-            return Err(DagSyncIssue::StepBoundExceeded);
+            return Err(GraphPullError::StepBoundExceeded);
         }
         if !visited.insert(node_ref.clone()) {
             continue;
         }
-        let node = nodes.get(&node_ref).ok_or(DagSyncIssue::UnknownRoot)?;
+        let node = nodes.get(&node_ref).ok_or(GraphPullError::UnknownRoot)?;
         let mut targets = node.edges.iter().map(|edge| edge.target.clone()).collect::<Vec<_>>();
         targets.sort_by(|left, right| right.cmp(left));
         stack.extend(targets);
     }
     if visited.len() > request.bounds.max_nodes {
-        return Err(DagSyncIssue::TooManyNodes);
+        return Err(GraphPullError::TooManyNodes);
     }
     Ok(visited)
 }
@@ -138,26 +138,26 @@ pub(super) fn reachable_nodes(
 // r[impl molten.dag_sync.traversal_core]
 pub(super) fn topological_order(
     reachable: &alloc::collections::BTreeSet<DagNodeRef>,
-    nodes: &alloc::collections::BTreeMap<DagNodeRef, &DagNode>,
-    bounds: &DagBounds,
-) -> Result<Vec<DagNodeRef>, DagSyncIssue> {
+    nodes: &alloc::collections::BTreeMap<DagNodeRef, &GraphNode>,
+    bounds: &GraphBounds,
+) -> Result<Vec<DagNodeRef>, GraphPullError> {
     let mut indegree = reachable
         .iter()
         .map(|node_ref| (node_ref.clone(), 0_usize))
         .collect::<alloc::collections::BTreeMap<_, _>>();
     let mut bytes = 0_u64;
     for node_ref in reachable {
-        let node = nodes.get(node_ref).ok_or(DagSyncIssue::UnknownEdgeTarget)?;
-        bytes = bytes.checked_add(node.encoded_bytes).ok_or(DagSyncIssue::ByteBoundExceeded)?;
+        let node = nodes.get(node_ref).ok_or(GraphPullError::UnknownEdgeTarget)?;
+        bytes = bytes.checked_add(node.encoded_bytes).ok_or(GraphPullError::ByteBoundExceeded)?;
         for edge in &node.edges {
             if reachable.contains(&edge.target) {
-                let value = indegree.get_mut(&edge.target).ok_or(DagSyncIssue::UnknownEdgeTarget)?;
-                *value = value.checked_add(1).ok_or(DagSyncIssue::TooManyEdges)?;
+                let value = indegree.get_mut(&edge.target).ok_or(GraphPullError::UnknownEdgeTarget)?;
+                *value = value.checked_add(1).ok_or(GraphPullError::TooManyEdges)?;
             }
         }
     }
     if bytes > bounds.max_bytes {
-        return Err(DagSyncIssue::ByteBoundExceeded);
+        return Err(GraphPullError::ByteBoundExceeded);
     }
     let mut ready = indegree
         .iter()
@@ -170,71 +170,71 @@ pub(super) fn topological_order(
         .collect::<alloc::collections::BTreeMap<_, _>>();
     while let Some(node_ref) = ready.pop_first() {
         order.push(node_ref.clone());
-        let node_depth = *depth.get(&node_ref).ok_or(DagSyncIssue::DepthBoundExceeded)?;
+        let node_depth = *depth.get(&node_ref).ok_or(GraphPullError::DepthBoundExceeded)?;
         if node_depth > bounds.max_depth {
-            return Err(DagSyncIssue::DepthBoundExceeded);
+            return Err(GraphPullError::DepthBoundExceeded);
         }
-        let node = nodes.get(&node_ref).ok_or(DagSyncIssue::UnknownEdgeTarget)?;
+        let node = nodes.get(&node_ref).ok_or(GraphPullError::UnknownEdgeTarget)?;
         let mut edges = node.edges.iter().collect::<Vec<_>>();
         edges.sort();
         for edge in edges {
             if !reachable.contains(&edge.target) {
                 continue;
             }
-            let target_depth = depth.get_mut(&edge.target).ok_or(DagSyncIssue::DepthBoundExceeded)?;
+            let target_depth = depth.get_mut(&edge.target).ok_or(GraphPullError::DepthBoundExceeded)?;
             *target_depth = (*target_depth).max(node_depth.saturating_add(1));
-            let degree = indegree.get_mut(&edge.target).ok_or(DagSyncIssue::UnknownEdgeTarget)?;
-            *degree = degree.checked_sub(1).ok_or(DagSyncIssue::Cycle)?;
+            let degree = indegree.get_mut(&edge.target).ok_or(GraphPullError::UnknownEdgeTarget)?;
+            *degree = degree.checked_sub(1).ok_or(GraphPullError::Cycle)?;
             if *degree == 0 {
                 ready.insert(edge.target.clone());
             }
         }
     }
     if order.len() != reachable.len() {
-        return Err(DagSyncIssue::Cycle);
+        return Err(GraphPullError::Cycle);
     }
     Ok(order)
 }
 
-pub(super) struct ProgressValidationContext<'a> {
+pub(super) struct ProgressCheckContext<'a> {
     pub reachable: &'a alloc::collections::BTreeSet<DagNodeRef>,
-    pub nodes: &'a alloc::collections::BTreeMap<DagNodeRef, &'a DagNode>,
+    pub nodes: &'a alloc::collections::BTreeMap<DagNodeRef, &'a GraphNode>,
     pub root_refs: &'a [DagRootRef],
     pub schema_refs: &'a [DagSchemaRef],
-    pub peers: &'a [DagPeerId],
+    pub peers: &'a [GraphPeerId],
 }
 
 // r[impl molten.dag_sync.resume_fencing]
 pub(super) fn validate_progress(
-    request: &DagSyncRequest,
-    context: &ProgressValidationContext<'_>,
-) -> Result<alloc::collections::BTreeSet<DagObjectRef>, DagSyncIssue> {
+    request: &GraphPullRequest,
+    context: &ProgressCheckContext<'_>,
+) -> Result<alloc::collections::BTreeSet<GraphObjectRef>, GraphPullError> {
     let Some(progress) = &request.progress else {
         return Ok(alloc::collections::BTreeSet::new());
     };
     if progress.epoch_ref != request.epoch_ref {
-        return Err(DagSyncIssue::ProgressEpochMismatch);
+        return Err(GraphPullError::ProgressEpochMismatch);
     }
     if progress.generation != request.generation {
-        return Err(DagSyncIssue::ProgressGenerationMismatch);
+        return Err(GraphPullError::ProgressGenerationMismatch);
     }
     if progress.strategy != request.strategy {
-        return Err(DagSyncIssue::ProgressStrategyMismatch);
+        return Err(GraphPullError::ProgressStrategyMismatch);
     }
     if progress.policy_ref != request.policy_ref {
-        return Err(DagSyncIssue::ProgressPolicyMismatch);
+        return Err(GraphPullError::ProgressPolicyMismatch);
     }
     if progress.root_refs != context.root_refs {
-        return Err(DagSyncIssue::ProgressRootMismatch);
+        return Err(GraphPullError::ProgressRootMismatch);
     }
     if progress.schema_refs != context.schema_refs {
-        return Err(DagSyncIssue::ProgressSchemaMismatch);
+        return Err(GraphPullError::ProgressSchemaMismatch);
     }
     if progress.peers != context.peers {
-        return Err(DagSyncIssue::ProgressPeerAssignmentMismatch);
+        return Err(GraphPullError::ProgressPeerAssignmentMismatch);
     }
     if progress.steps_completed > request.bounds.max_steps {
-        return Err(DagSyncIssue::ProgressStepRegression);
+        return Err(GraphPullError::ProgressStepRegression);
     }
     let verified = unique_objects(&progress.verified)?;
     let valid_objects =
@@ -242,36 +242,36 @@ pub(super) fn validate_progress(
             .into_iter()
             .collect::<alloc::collections::BTreeSet<_>>();
     if verified.iter().any(|object| !valid_objects.contains(object)) {
-        return Err(DagSyncIssue::ProgressContainsUnknownObject);
+        return Err(GraphPullError::ProgressContainsUnknownObject);
     }
     Ok(verified)
 }
 
 // r[impl molten.dag_sync.strategy_profiles]
 pub(super) fn strategy_objects(
-    strategy: DagSyncStrategy,
+    strategy: GraphPullStrategy,
     order: &[DagNodeRef],
-    nodes: &alloc::collections::BTreeMap<DagNodeRef, &DagNode>,
-) -> Vec<DagObjectRef> {
+    nodes: &alloc::collections::BTreeMap<DagNodeRef, &GraphNode>,
+) -> Vec<GraphObjectRef> {
     let mut objects = Vec::new();
     match strategy {
-        DagSyncStrategy::StemFirst => {
-            objects.extend(order.iter().cloned().map(DagObjectRef::Node));
+        GraphPullStrategy::StemFirst => {
+            objects.extend(order.iter().cloned().map(GraphObjectRef::Node));
             objects.extend(order.iter().filter_map(|node_ref| {
-                nodes.get(node_ref).and_then(|node| node.payload_ref.clone()).map(DagObjectRef::Content)
+                nodes.get(node_ref).and_then(|node| node.payload_ref.clone()).map(GraphObjectRef::Content)
             }));
         }
-        DagSyncStrategy::LeafOnly => {
+        GraphPullStrategy::LeafOnly => {
             objects.extend(order.iter().filter_map(|node_ref| {
                 let node = nodes.get(node_ref)?;
-                node.edges.is_empty().then(|| node.payload_ref.clone().map(DagObjectRef::Content)).flatten()
+                node.edges.is_empty().then(|| node.payload_ref.clone().map(GraphObjectRef::Content)).flatten()
             }));
         }
-        DagSyncStrategy::Full | DagSyncStrategy::Resumable | DagSyncStrategy::PeerPartitioned => {
+        GraphPullStrategy::Full | GraphPullStrategy::Resumable | GraphPullStrategy::PeerPartitioned => {
             for node_ref in order {
-                objects.push(DagObjectRef::Node(node_ref.clone()));
+                objects.push(GraphObjectRef::Node(node_ref.clone()));
                 if let Some(content_ref) = nodes.get(node_ref).and_then(|node| node.payload_ref.clone()) {
-                    objects.push(DagObjectRef::Content(content_ref));
+                    objects.push(GraphObjectRef::Content(content_ref));
                 }
             }
         }
@@ -282,12 +282,12 @@ pub(super) fn strategy_objects(
 }
 
 pub(super) fn unique_objects(
-    objects: &[DagObjectRef],
-) -> Result<alloc::collections::BTreeSet<DagObjectRef>, DagSyncIssue> {
+    objects: &[GraphObjectRef],
+) -> Result<alloc::collections::BTreeSet<GraphObjectRef>, GraphPullError> {
     let mut unique = alloc::collections::BTreeSet::new();
     for object in objects {
         if !unique.insert(object.clone()) {
-            return Err(DagSyncIssue::DuplicateInventoryObject);
+            return Err(GraphPullError::DuplicateInventoryObject);
         }
     }
     Ok(unique)

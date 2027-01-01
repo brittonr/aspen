@@ -1,13 +1,5 @@
 //! Pure world promotion, release reservation, dispatch, and reconciliation policy.
 
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "world promotion names remain explicit at the authority boundary"
-    )
-)]
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;

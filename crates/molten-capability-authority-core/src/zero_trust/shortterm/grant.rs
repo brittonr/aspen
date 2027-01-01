@@ -38,7 +38,7 @@ impl EphemeralCapabilityLeaseRequest {
                 molten_preserves_core::build::u64_value(self.requested_ttl_secs)
             ]),
             molten_preserves_core::build::record("standing", alloc::vec![molten_preserves_core::build::bool_value(
-                self.is_standing_credential
+                molten_preserves_core::build::BooleanAtom::from(self.is_standing_credential)
             )]),
         ]);
         molten_preserves_core::build::canonical_hash(&value)

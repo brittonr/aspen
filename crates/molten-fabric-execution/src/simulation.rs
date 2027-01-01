@@ -40,7 +40,7 @@ impl<P: ExecutionOutputPublisher> SimulatedAdapter<P> {
         publisher: P,
         scripts: std::collections::BTreeMap<String, ScriptedObservation>,
     ) -> Result<Self, SimulatedAdapterBuildError> {
-        if profile.profile.descriptor.kind != ExecutionProfileKind::DeterministicSimulation {
+        if profile.profile.descriptor.kind != RunnerSpecKind::DeterministicSimulation {
             return Err(SimulatedAdapterBuildError::WrongProfileKind);
         }
         Ok(Self {
@@ -67,7 +67,7 @@ impl<P: ExecutionOutputPublisher> ExecutionFabricPort for SimulatedAdapter<P> {
         resolved: &ResolvedContext,
         cancellation: Option<&std::sync::atomic::AtomicBool>,
     ) -> PortResult<Receipt> {
-        if request.plan.profile.descriptor.kind != ExecutionProfileKind::DeterministicSimulation {
+        if request.plan.profile.descriptor.kind != RunnerSpecKind::DeterministicSimulation {
             return Err(failure(
                 request,
                 PortFailureKind::ProfileUnavailable,
@@ -96,7 +96,7 @@ impl<P: ExecutionOutputPublisher> ExecutionFabricPort for SimulatedAdapter<P> {
         };
         let mut process = script.process.clone();
         if cancellation.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire)) {
-            process.lifecycle = ExecutionLifecycleState::Cancelled;
+            process.lifecycle = RunnerStageState::Cancelled;
             process.disposition = ObservedDisposition::Cancelled;
             process.start_observed = true;
             process.terminal_observed = true;
@@ -136,7 +136,7 @@ impl<P: ExecutionOutputPublisher> ExecutionFabricPort for SimulatedAdapter<P> {
 
 impl<P: ExecutionOutputPublisher> SimulatedAdapter<P> {
     fn publish_and_record(&mut self, request: &Request, process: ProcessObservation) -> PortResult<Receipt> {
-        if process.lifecycle == ExecutionLifecycleState::FailedBeforeStart {
+        if process.lifecycle == RunnerStageState::FailedBeforeStart {
             return Err(self.record_prestart_failure(request, process));
         }
         let stdout_publication =
@@ -160,9 +160,7 @@ impl<P: ExecutionOutputPublisher> SimulatedAdapter<P> {
             })?;
         if matches!(
             process.lifecycle,
-            ExecutionLifecycleState::Unknown
-                | ExecutionLifecycleState::FailedAfterStart
-                | ExecutionLifecycleState::TeardownIncomplete
+            RunnerStageState::Unknown | RunnerStageState::FailedAfterStart | RunnerStageState::TeardownIncomplete
         ) {
             self.operations
                 .insert(request.plan.request.operation_ref.clone(), (request.plan.request.generation, Status::Unknown));

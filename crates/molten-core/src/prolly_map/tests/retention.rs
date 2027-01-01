@@ -12,7 +12,7 @@ fn complete_graph_plans_candidates_but_never_grants_deletion() {
         key: entry(UPDATE_INDEX).key,
         value: vec![UPDATED_VALUE_BYTE; VALUE_BYTES],
     };
-    let edit = plan_edits(&profile, &old.snapshot, &[MapEdit::Update(changed)]).expect("edit");
+    let edit = plan_edits(&profile, &old.snapshot, &[IndexEdit::Update(changed)]).expect("edit");
     let all_nodes = old
         .snapshot
         .blocks
@@ -58,11 +58,11 @@ fn incomplete_graph_and_duplicate_facts_fail_closed() {
     assert!(
         plan_gc(&profile, &all_nodes, core::slice::from_ref(&build.snapshot.root.top_node_ref), &[], &facts,)
             .expect_err("duplicate fact")
-            .contains(&ProllyIssue::DuplicateGraphFact(removed.node_ref.as_str().to_string()))
+            .contains(&MerkleError::DuplicateGraphFact(removed.node_ref.as_str().to_string()))
     );
 }
 
-fn merged_facts(profile: &ProllyProfile, snapshots: &[&MapSnapshot]) -> Vec<GraphFact> {
+fn merged_facts(profile: &MerkleSpec, snapshots: &[&IndexSnapshot]) -> Vec<GraphFact> {
     snapshots
         .iter()
         .flat_map(|snapshot| facts_from_snapshot(profile, snapshot).expect("snapshot facts"))

@@ -15,13 +15,13 @@ pub(super) fn parse_capability_kind(
 
 pub(super) fn parse_action(
     value: &str,
-) -> molten::failures::Result<molten_core::world_branch_authority::WorldBranchAction> {
+) -> molten::failures::Result<molten_core::world_branch_authority::LineageAction> {
     match value {
-        "create" => Ok(molten_core::world_branch_authority::WorldBranchAction::Create),
-        "activate" => Ok(molten_core::world_branch_authority::WorldBranchAction::Activate),
-        "promote" => Ok(molten_core::world_branch_authority::WorldBranchAction::Promote),
-        "simulate" => Ok(molten_core::world_branch_authority::WorldBranchAction::Simulate),
-        "transfer" => Ok(molten_core::world_branch_authority::WorldBranchAction::Transfer),
+        "create" => Ok(molten_core::world_branch_authority::LineageAction::Create),
+        "activate" => Ok(molten_core::world_branch_authority::LineageAction::Activate),
+        "promote" => Ok(molten_core::world_branch_authority::LineageAction::Promote),
+        "simulate" => Ok(molten_core::world_branch_authority::LineageAction::Simulate),
+        "transfer" => Ok(molten_core::world_branch_authority::LineageAction::Transfer),
         _ => Err(molten::failures::Failure::invalid_harness("unknown world authority action")),
     }
 }
@@ -91,7 +91,7 @@ mod tests {
         let request = super::super::ops::parse_request(&request_json("")).expect("valid request");
         let (facts, current) = request.into_facts().expect("closed facts");
         assert_eq!(facts.capability_kind, molten_core::world_branch_authority::CapabilityKind::PublicArtifact);
-        assert_eq!(facts.action, molten_core::world_branch_authority::WorldBranchAction::Create);
+        assert_eq!(facts.action, molten_core::world_branch_authority::LineageAction::Create);
         assert!(facts.mapping_lossless);
         assert!(current.all_current());
         assert!(current.ucan_verified);
@@ -119,15 +119,15 @@ mod tests {
     fn runtime_denial_receipt_excludes_raw_scope_and_policy_material() {
         let request = super::super::ops::parse_request(&request_json("")).expect("valid request");
         let (facts, current) = request.into_facts().expect("closed facts");
-        let plan = molten_core::world_branch_authority::plan_world_branch_authority(
+        let plan = molten_core::world_branch_authority::plan_lineage_gov(
             basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
             &facts,
             &current,
         );
         assert!(plan.allowed);
-        let denied = molten_core::world_branch_authority::deny_world_branch_authority_plan(
+        let denied = molten_core::world_branch_authority::deny_lineage_gov_plan(
             plan,
-            molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::MissingObligationEvidence,
+            molten_core::world_branch_authority::LineageGovDiagnostic::MissingObligationEvidence,
         );
         let receipt = molten::world_branch_authority::plan_receipt(&denied);
         let mut secret_diagnostic = receipt.clone();

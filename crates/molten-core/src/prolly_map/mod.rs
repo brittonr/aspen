@@ -1,13 +1,5 @@
 //! Pure bounded Prolly semantic-state map.
 
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "domain-qualified map and evidence types keep profile, node, oracle, and benchmark ownership explicit"
-    )
-)]
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -44,7 +36,7 @@ mod tests;
 // r[impl molten.prolly.publication.classification]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum ProllyPortPhase {
+pub enum MerklePortPhase {
     /// Admission and validation, before any store access mutates state.
     Validation,
     /// Staging content blocks into the store.
@@ -60,7 +52,7 @@ pub enum ProllyPortPhase {
 /// The kind of failure a port observed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum ProllyPortFailureKind {
+pub enum MerklePortFailureKind {
     /// A read of the store failed.
     Read,
     /// Encoding or decoding a value failed.
@@ -75,7 +67,7 @@ pub enum ProllyPortFailureKind {
 
 /// The outcome class of a port failure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum ProllyPortFailureOutcome {
+pub enum MerklePortFailureOutcome {
     /// The request was rejected and no state changed.
     DefiniteRejection,
     /// The operation failed before any mutation, so it did not apply.
@@ -84,7 +76,7 @@ pub enum ProllyPortFailureOutcome {
     Unknown,
 }
 
-impl ProllyPortFailureOutcome {
+impl MerklePortFailureOutcome {
     /// Whether the outcome of the operation is unknown.
     pub const fn is_unknown(self) -> bool {
         matches!(self, Self::Unknown)
@@ -96,17 +88,17 @@ impl ProllyPortFailureOutcome {
 /// A commit failure in the staging, publication, or deletion phase is unknown:
 /// the transaction may already have become durable. Every other failure
 /// precedes any mutation, so the outcome is known.
-pub fn classify_port_failure(phase: ProllyPortPhase, kind: ProllyPortFailureKind) -> ProllyPortFailureOutcome {
+pub fn classify_port_failure(phase: MerklePortPhase, kind: MerklePortFailureKind) -> MerklePortFailureOutcome {
     match kind {
-        ProllyPortFailureKind::Validation => ProllyPortFailureOutcome::DefiniteRejection,
-        ProllyPortFailureKind::Read | ProllyPortFailureKind::Codec | ProllyPortFailureKind::Write => {
-            ProllyPortFailureOutcome::NotApplied
+        MerklePortFailureKind::Validation => MerklePortFailureOutcome::DefiniteRejection,
+        MerklePortFailureKind::Read | MerklePortFailureKind::Codec | MerklePortFailureKind::Write => {
+            MerklePortFailureOutcome::NotApplied
         }
-        ProllyPortFailureKind::Commit => match phase {
-            ProllyPortPhase::Staging | ProllyPortPhase::Publication | ProllyPortPhase::Deletion => {
-                ProllyPortFailureOutcome::Unknown
+        MerklePortFailureKind::Commit => match phase {
+            MerklePortPhase::Staging | MerklePortPhase::Publication | MerklePortPhase::Deletion => {
+                MerklePortFailureOutcome::Unknown
             }
-            ProllyPortPhase::Validation | ProllyPortPhase::Readback => ProllyPortFailureOutcome::NotApplied,
+            MerklePortPhase::Validation | MerklePortPhase::Readback => MerklePortFailureOutcome::NotApplied,
         },
     }
 }

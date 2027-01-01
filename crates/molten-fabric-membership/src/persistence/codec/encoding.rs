@@ -22,7 +22,7 @@ pub(super) fn assignment_value(assignment: &crate::RoleAssignment) -> Value {
             assignment.predecessor_epoch.into_iter().map(molten_preserves_shell::u64_value).collect(),
         ),
         molten_preserves_shell::string(assignment.state.as_str()),
-        molten_preserves_shell::bool_value(assignment.uncertain_old_owner),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(assignment.uncertain_old_owner)),
         molten_preserves_shell::sequence(
             assignment.transition_refs.iter().map(molten_preserves_shell::string).collect(),
         ),

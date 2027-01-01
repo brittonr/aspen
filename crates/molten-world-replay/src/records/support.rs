@@ -39,13 +39,13 @@ pub(super) fn validate_diagnostics(diagnostics: &[String]) -> molten_node_host::
 }
 
 pub(super) fn require_non_claims(non_claims: &[String]) -> molten_node_host::error::Result<()> {
-    if non_claims != world_replay_non_claims() {
+    if non_claims != playback_non_claims() {
         return Err(molten_node_host::error::Failure::invalid_harness("world replay non-claims are incomplete"));
     }
     Ok(())
 }
 
-pub(super) fn core_issues(issues: Vec<WorldReplayIssue>) -> molten_node_host::error::Result<()> {
+pub(super) fn core_issues(issues: Vec<PlaybackIssue>) -> molten_node_host::error::Result<()> {
     if issues.is_empty() {
         Ok(())
     } else {
@@ -53,7 +53,7 @@ pub(super) fn core_issues(issues: Vec<WorldReplayIssue>) -> molten_node_host::er
     }
 }
 
-pub(super) fn core_issue(issue: WorldReplayIssue) -> molten_node_host::error::Failure {
+pub(super) fn core_issue(issue: PlaybackIssue) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("world replay identity denied: {issue:?}"))
 }
 

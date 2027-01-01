@@ -20,7 +20,7 @@ pub fn compose_execution_fabric<P: ExecutionOutputPublisher>(
     scripts: std::collections::BTreeMap<String, crate::fabric_execution::ScriptedObservation>,
 ) -> Result<ExecutionFabric<P>, ExecutionFabricSelectionError> {
     match profile.profile.descriptor.kind {
-        crate::fabric_execution::ExecutionProfileKind::LiveBoundedProcess => {
+        crate::fabric_execution::RunnerSpecKind::LiveBoundedProcess => {
             if !scripts.is_empty() {
                 return Err(ExecutionFabricSelectionError::LiveProfileHasSimulationScripts);
             }
@@ -28,7 +28,7 @@ pub fn compose_execution_fabric<P: ExecutionOutputPublisher>(
                 .map_err(|_| ExecutionFabricSelectionError::AdapterProfileMismatch)?;
             Ok(ExecutionFabric::Live(adapter))
         }
-        crate::fabric_execution::ExecutionProfileKind::DeterministicSimulation => {
+        crate::fabric_execution::RunnerSpecKind::DeterministicSimulation => {
             let adapter = crate::fabric_execution::SimulatedAdapter::new(profile, publisher, scripts)
                 .map_err(|_| ExecutionFabricSelectionError::AdapterProfileMismatch)?;
             Ok(ExecutionFabric::Simulation(adapter))

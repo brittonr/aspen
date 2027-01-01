@@ -35,8 +35,8 @@ fn content_ref(character: char) -> String {
     format!("blake3:{}", character.to_string().repeat(TEST_DIGEST_HEX_LENGTH))
 }
 
-fn core_identity() -> ExtensionCoreIdentity {
-    ExtensionCoreIdentity {
+fn engine_identity() -> ExtensionEngineIdentity {
+    ExtensionEngineIdentity {
         implementation_ref: content_ref('a'),
         manifest_ref: content_ref('b'),
         callback_dispatcher_ref: content_ref('c'),
@@ -48,7 +48,7 @@ fn core_identity() -> ExtensionCoreIdentity {
 }
 
 fn node(node_id: &str, service_id: &str) -> SimulatedNode {
-    let identity = core_identity();
+    let identity = engine_identity();
     SimulatedNode {
         node_id: node_id.to_string(),
         extension_id: format!("molten.reference.{node_id}"),
@@ -58,7 +58,7 @@ fn node(node_id: &str, service_id: &str) -> SimulatedNode {
         membership_view_ref: content_ref('3'),
         placement_ref: content_ref('4'),
         consistency_profile_ref: content_ref('5'),
-        same_core: SameCoreWitness {
+        same_core: SameEngineWitness {
             simulation: identity.clone(),
             live: identity,
         },

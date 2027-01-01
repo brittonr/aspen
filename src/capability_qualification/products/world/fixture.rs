@@ -59,14 +59,14 @@ impl NodeRoot {
 
 pub(super) struct SnapshotGrant<'a> {
     pub signer: &'a ed25519_dalek::SigningKey,
-    pub descriptor: &'a molten_core::world_snapshot::SnapshotDescriptor,
+    pub descriptor: &'a molten_core::world_snapshot::CheckpointDescriptor,
     pub descriptor_ref: &'a str,
     pub granted: &'a crate::world_snapshot::LocalCurrentAdmission,
     pub current: &'a crate::world_snapshot::LocalCurrentAdmission,
 }
 
 pub(super) fn descriptor_ref(
-    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
 ) -> crate::failures::Result<String> {
     Ok(crate::world_snapshot::canonical_snapshot_descriptor(descriptor)?.artifact_ref)
 }

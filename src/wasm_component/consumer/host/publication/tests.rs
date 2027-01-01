@@ -11,13 +11,13 @@ impl NativeCallbackValuePort for ControlledPort {
         &mut self,
         reference: &str,
         maximum: u64,
-    ) -> Result<crate::system_extension::NativeCallbackValue, crate::system_extension::ValuePortFailure> {
+    ) -> Result<crate::system_extension::GuestCallbackValue, crate::system_extension::ValuePortFailure> {
         self.store.lock().expect("store").materialize(reference, maximum)
     }
 
     fn publish(
         &mut self,
-        value: &crate::system_extension::NativeCallbackValue,
+        value: &crate::system_extension::GuestCallbackValue,
         maximum: u64,
     ) -> Result<crate::system_extension::ValuePublicationReceipt, crate::system_extension::ValuePortFailure> {
         let before = self.recording.snapshot().expect("port can inspect readback without a held recording lock");
@@ -48,9 +48,9 @@ impl NativeCallbackValuePort for ControlledPort {
     }
 }
 
-fn value() -> crate::system_extension::NativeCallbackValue {
+fn value() -> crate::system_extension::GuestCallbackValue {
     let bytes = crate::codec::canonical_bytes(&crate::codec::string("live-session-value")).expect("canonical bytes");
-    crate::system_extension::NativeCallbackValue {
+    crate::system_extension::GuestCallbackValue {
         value_ref: crate::codec::content_ref_from_bytes(&bytes),
         bytes,
     }
@@ -101,7 +101,7 @@ fn capacity_denies_before_an_unrecordable_effect() {
     for _ in 0..recording.maximum_publications {
         port.publish(&value(), 65_536).expect("reserved publication slot");
     }
-    let extra = crate::system_extension::NativeCallbackValue {
+    let extra = crate::system_extension::GuestCallbackValue {
         value_ref: crate::codec::content_ref_from_bytes(b"extra"),
         bytes: b"extra".to_vec(),
     };

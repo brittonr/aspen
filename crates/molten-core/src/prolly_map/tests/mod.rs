@@ -22,8 +22,8 @@ const UPDATE_INDEX: usize = ENTRY_COUNT / 2;
 const DELETE_INDEX: usize = UPDATE_INDEX + 1;
 const PROPERTY_ENTRY_COUNT: usize = 5;
 
-fn profile() -> ProllyProfile {
-    standard_prolly_profile().expect("standard profile")
+fn profile() -> MerkleSpec {
+    standard_merkle_spec().expect("standard profile")
 }
 
 fn entries() -> Vec<SemanticEntry> {
@@ -39,8 +39,8 @@ fn entry(index: usize) -> SemanticEntry {
     entries().get(index).cloned().expect("entry index")
 }
 
-fn build() -> MapBuild {
-    build_map(&profile(), &entries()).expect("canonical build")
+fn build() -> IndexBuild {
+    construct_index(&profile(), &entries()).expect("canonical build")
 }
 
 fn text_entries() -> Vec<SemanticEntry> {

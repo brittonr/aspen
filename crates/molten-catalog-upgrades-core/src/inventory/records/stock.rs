@@ -100,7 +100,7 @@ pub fn chunk_manifest_value(input: &ChunkManifestInput<'_>) -> Result<PackedValu
             refs_sequence(input.visible_chunks),
         ]),
         record("pins", vec![
-            bool_value(input.is_manifest_pinned),
+            bool_value(BooleanAtom::from(input.is_manifest_pinned)),
             count(input.chunk_pins, "chunk catalog chunk pins")?,
         ]),
         record("redaction", vec![count(input.hidden_chunk_count, "chunk catalog hidden chunks")?]),

@@ -2,7 +2,7 @@ const WORLD_DISTRIBUTION_SUBSYSTEM: &str = "world-distribution";
 
 pub struct WorldRetentionHandoffInput<'a> {
     pub retention_root: &'a std::path::Path,
-    pub report: &'a molten_core::world_distribution::WorldRetentionReport,
+    pub report: &'a molten_core::world_distribution::ReplicaKeepReport,
     pub object_ref: &'a str,
     pub object_kind: &'a str,
     pub retention_class: &'a str,

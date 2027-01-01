@@ -72,9 +72,9 @@ fn deny_transitions_a_committed_reservation_and_abandon_moves_attempt_and_reserv
         observed_unix_seconds: OBSERVED_UNIX_SECONDS,
     })
     .expect("deny");
-    assert_eq!(denied.state, WorldReleaseState::Denied);
+    assert_eq!(denied.state, RolloutReleaseState::Denied);
     let stored = state.store.read_reservation(&reservation.reservation_ref).expect("read").expect("reservation");
-    assert_eq!(stored.state, WorldReleaseState::Denied);
+    assert_eq!(stored.state, RolloutReleaseState::Denied);
 
     let (mut state, reservation, attempt) = super::authority::promoted_with_uncertain_attempt(&request);
     let grant = abandon_grant(&request, &attempt, "abandon");
@@ -87,13 +87,13 @@ fn deny_transitions_a_committed_reservation_and_abandon_moves_attempt_and_reserv
         observed_unix_seconds: OBSERVED_UNIX_SECONDS,
     })
     .expect("abandon");
-    assert_eq!(abandoned.attempt.state, WorldReleaseState::Abandoned);
-    assert_eq!(abandoned.reservation.state, WorldReleaseState::Abandoned);
+    assert_eq!(abandoned.attempt.state, RolloutReleaseState::Abandoned);
+    assert_eq!(abandoned.reservation.state, RolloutReleaseState::Abandoned);
     let stored = state.store.read_attempt(&attempt.attempt_ref).expect("read").expect("attempt");
-    assert_eq!(stored.state, WorldReleaseState::Abandoned);
+    assert_eq!(stored.state, RolloutReleaseState::Abandoned);
     // The reservation left `Uncertain` in the same transaction.
     let stored = state.store.read_reservation(&reservation.reservation_ref).expect("read").expect("reservation");
-    assert_eq!(stored.state, WorldReleaseState::Abandoned);
+    assert_eq!(stored.state, RolloutReleaseState::Abandoned);
     assert!(
         abandon_uncertain_for_attempt(AbandonInput {
             store: &mut state.store,
@@ -136,13 +136,13 @@ fn dispatcher_error_records_uncertain_attempt_and_reservation() {
         });
     assert!(result.is_err());
     let stored_attempt = state.store.read_attempt(&attempt_ref).expect("attempt read").expect("attempt");
-    assert_eq!(stored_attempt.state, WorldReleaseState::Uncertain);
+    assert_eq!(stored_attempt.state, RolloutReleaseState::Uncertain);
     let stored_reservation = state
         .store
         .read_reservation(&reservation.reservation_ref)
         .expect("reservation read")
         .expect("reservation");
-    assert_eq!(stored_reservation.state, WorldReleaseState::Uncertain);
+    assert_eq!(stored_reservation.state, RolloutReleaseState::Uncertain);
 
     // retry/abandon paths are reachable from the uncertain state
     let next = WorldReleaseAttemptRef::new(reference("retry-after-error")).expect("next");
@@ -168,8 +168,8 @@ fn dispatcher_error_records_uncertain_attempt_and_reservation() {
         observed_unix_seconds: OBSERVED_UNIX_SECONDS,
     })
     .expect("abandon");
-    assert_eq!(abandoned.attempt.state, WorldReleaseState::Abandoned);
-    assert_eq!(abandoned.reservation.state, WorldReleaseState::Abandoned);
+    assert_eq!(abandoned.attempt.state, RolloutReleaseState::Abandoned);
+    assert_eq!(abandoned.reservation.state, RolloutReleaseState::Abandoned);
 }
 
 #[test]
@@ -207,9 +207,9 @@ fn dispatcher_error_with_recording_failure_surfaces_both_errors() {
     state.store = failing_store.inner;
     // The failed uncertain write left both records `attempting` together, which recovery settles.
     let stored = state.store.read_reservation(&reservation.reservation_ref).expect("read").expect("reservation");
-    assert_eq!(stored.state, WorldReleaseState::Attempting);
+    assert_eq!(stored.state, RolloutReleaseState::Attempting);
     let attempt = state.store.read_attempt(&attempt_ref).expect("read").expect("attempt");
-    assert_eq!(attempt.state, WorldReleaseState::Attempting);
+    assert_eq!(attempt.state, RolloutReleaseState::Attempting);
 }
 
 // r[verify molten.world_promotion.reconciliation]
@@ -230,13 +230,13 @@ fn recovery_classifies_attempts_interrupted_before_their_result_was_recorded() {
     // A previous process claimed the reservation and stored the attempt, then stopped before the
     // dispatcher's result was recorded.
     let mut attempting = state.store.claim_reservation(&reservation_ref).expect("claim").expect("reservation");
-    attempting.state = WorldReleaseState::Attempting;
-    let attempting_attempt = WorldAttemptRecord {
+    attempting.state = RolloutReleaseState::Attempting;
+    let attempting_attempt = RolloutAttemptRecord {
         reservation_ref: reservation_ref.clone(),
         attempt_ref: attempt_ref.clone(),
-        state: WorldReleaseState::Attempting,
+        state: RolloutReleaseState::Attempting,
         observation_ref: None,
-        outcome: WorldAttemptOutcome::Unknown,
+        outcome: RolloutAttemptOutcome::Unknown,
         external_completion_proven: false,
     };
     state.store.record_attempt_transition(&attempting, &attempting_attempt).expect("attempting records");
@@ -245,12 +245,12 @@ fn recovery_classifies_attempts_interrupted_before_their_result_was_recorded() {
     let recovered = recover_interrupted_attempts(&mut state.store, &mut recovery_receipts).expect("recovery");
     assert_eq!(recovered.len(), 1);
     assert_eq!(recovered[0].attempt_ref, attempt_ref);
-    assert_eq!(recovered[0].outcome, WorldAttemptOutcome::Unknown);
+    assert_eq!(recovered[0].outcome, RolloutAttemptOutcome::Unknown);
     assert_eq!(recovery_receipts.count, 1);
     let stored = state.store.read_attempt(&attempt_ref).expect("attempt read").expect("attempt");
-    assert_eq!(stored.state, WorldReleaseState::Uncertain);
+    assert_eq!(stored.state, RolloutReleaseState::Uncertain);
     let reservation = state.store.read_reservation(&reservation_ref).expect("reservation read").expect("reservation");
-    assert_eq!(reservation.state, WorldReleaseState::Uncertain);
+    assert_eq!(reservation.state, RolloutReleaseState::Uncertain);
 
     // Nothing is in progress any more, and the uncertain attempt can now be abandoned.
     assert!(
@@ -268,6 +268,6 @@ fn recovery_classifies_attempts_interrupted_before_their_result_was_recorded() {
         observed_unix_seconds: OBSERVED_UNIX_SECONDS,
     })
     .expect("abandon");
-    assert_eq!(abandoned.attempt.state, WorldReleaseState::Abandoned);
-    assert_eq!(abandoned.reservation.state, WorldReleaseState::Abandoned);
+    assert_eq!(abandoned.attempt.state, RolloutReleaseState::Abandoned);
+    assert_eq!(abandoned.reservation.state, RolloutReleaseState::Abandoned);
 }

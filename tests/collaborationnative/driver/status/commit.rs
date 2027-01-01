@@ -4,15 +4,15 @@ use preserves::ValueImpl;
 
 pub(super) fn materialize(
     fixture: &crate::producer::Node,
-    native: &molten::system_extension::NativeInstanceRecord,
+    native: &molten::system_extension::GuestInstanceRecord,
     effect: &str,
 ) -> crate::producer::Result<(preserves::IOValue, preserves::IOValue)> {
     let mut effects = native.completed_operations.iter().filter(|operation| {
-        operation.kind == molten::system_extension::NativeOperationKind::Effect && operation.parent_ref == effect
+        operation.kind == molten::system_extension::GuestOperationKind::Effect && operation.parent_ref == effect
     });
     let completed = effects.next().ok_or("actual terminal effect missing")?;
     if effects.next().is_some()
-        || completed.state != molten::system_extension::NativeOperationState::Terminal
+        || completed.state != molten::system_extension::GuestOperationState::Terminal
         || !native.completed_operation_refs.contains(&completed.operation_ref)
     {
         return Err("the actual effect is duplicated, nonterminal or lacks consumed completion".into());
@@ -26,7 +26,7 @@ pub(super) fn materialize(
 
 pub(in crate::driver) fn find_completion(
     fixture: &crate::producer::Node,
-    native: &molten::system_extension::NativeInstanceRecord,
+    native: &molten::system_extension::GuestInstanceRecord,
     effect: &str,
     output: &str,
 ) -> crate::producer::Result<preserves::IOValue> {
@@ -68,7 +68,7 @@ pub(in crate::driver) fn find_completion(
 
 fn matches_completion(
     value: &preserves::IOValue,
-    native: &molten::system_extension::NativeInstanceRecord,
+    native: &molten::system_extension::GuestInstanceRecord,
     effect: &str,
     output: &str,
 ) -> crate::producer::Result<bool> {
@@ -88,28 +88,28 @@ fn matches_completion(
     let binding = molten::codec::record_string_field(&fields[2], "binding-ref", "completion binding")?;
     let generation = fields[6].collect_simple_record("generation", Some(1)).ok_or("completion generation")?;
     let generation = crate::driver::operations::wire::number(&generation[0])?;
-    let operation_ref = molten_core::system_extension::native_identity_ref(&[
+    let operation_ref = molten_core::system_extension::guest_identity_ref(&[
         "native-effect-operation-v2",
         effect,
         &binding,
         &generation.to_string(),
     ]);
     if !native.completed_operations.iter().any(|operation| {
-        operation.kind == molten::system_extension::NativeOperationKind::Effect
+        operation.kind == molten::system_extension::GuestOperationKind::Effect
             && operation.operation_ref == operation_ref
             && operation.parent_ref == effect
             && operation.generation.get() == generation
             && operation.terminal_ref.as_deref() == Some(output)
-            && operation.state == molten::system_extension::NativeOperationState::Terminal
+            && operation.state == molten::system_extension::GuestOperationState::Terminal
     }) {
         return Ok(false);
     }
     let receipt = molten::codec::record_string_field(&fields[1], "callback-receipt-ref", "request callback")?;
     if !native.completed_operations.iter().any(|operation| {
-        operation.kind == molten::system_extension::NativeOperationKind::Ingress
+        operation.kind == molten::system_extension::GuestOperationKind::Ingress
             && operation.parent_ref == effect
             && operation.terminal_ref.as_deref() == Some(receipt.as_str())
-            && operation.state == molten::system_extension::NativeOperationState::Terminal
+            && operation.state == molten::system_extension::GuestOperationState::Terminal
     }) {
         return Err("actual completion does not link the exact native Request callback".into());
     }

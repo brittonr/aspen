@@ -179,7 +179,9 @@ pub fn drift_summary_value(summary: &crate::drift_core::EvidenceSummary) -> crat
             crate::codec::record("field", vec![
                 crate::codec::record("path", vec![crate::codec::string(&field.path)]),
                 crate::codec::record("value", vec![crate::codec::string(&field.value)]),
-                crate::codec::record("is-ref", vec![crate::codec::bool_value(field.is_ref)]),
+                crate::codec::record("is-ref", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(
+                    field.is_ref,
+                ))]),
             ])
         })
         .collect();
@@ -234,8 +236,12 @@ pub fn child_process_value(input: &ChildProcessInput) -> crate::failures::Result
         crate::codec::record("command-profile", vec![crate::codec::string(&input.command_profile_ref)]),
         crate::codec::record("diagnostic-log", vec![crate::codec::string(&input.diagnostic_log_ref)]),
         crate::codec::record("exit-code", vec![exit_code]),
-        crate::codec::record("timed-out", vec![crate::codec::bool_value(input.timed_out)]),
-        crate::codec::record("orphaned", vec![crate::codec::bool_value(input.orphaned)]),
+        crate::codec::record("timed-out", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(
+            input.timed_out,
+        ))]),
+        crate::codec::record("orphaned", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(
+            input.orphaned,
+        ))]),
         crate::codec::checks_value(&[
             ("child-exited-successfully", status(input.succeeded)),
             ("child-within-timeout", status(!input.timed_out)),

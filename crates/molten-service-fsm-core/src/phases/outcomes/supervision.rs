@@ -27,7 +27,7 @@ pub fn monitor_receipt(input: &MonitorInput<'_>) -> Result<MonitorReceipt> {
         text_field("child-failure-ref", input.child_failure_ref),
         refs_field("policy", input.policy_refs),
         refs_field("evidence", input.evidence_refs),
-        record("authority-escalated", vec![bool_value(false)]),
+        record("authority-escalated", vec![false_value()]),
     ];
     fields.extend(receipt_trailer(decision, &diagnostics, input.logical_step));
     let value = record("lifecycle-monitor-receipt-v1", fields);

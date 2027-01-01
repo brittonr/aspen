@@ -82,7 +82,7 @@ pub fn write_run(
         ]),
         crate::codec::sequence(refs),
         crate::codec::string(ledger.ledger_ref()?),
-        crate::codec::bool_value(ledger.is_saturated()),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(ledger.is_saturated())),
     ]))?;
     storage.write(&path(MANIFEST_FILE)?, &manifest)?;
     Ok(crate::codec::content_ref_from_bytes(&manifest))

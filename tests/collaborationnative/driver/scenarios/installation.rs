@@ -182,7 +182,7 @@ fn native_journal(fixture: &crate::producer::Node) -> crate::producer::Result<pr
         && (record
             .completed_operations
             .iter()
-            .any(|operation| operation.kind == molten::system_extension::NativeOperationKind::Effect)
+            .any(|operation| operation.kind == molten::system_extension::GuestOperationKind::Effect)
             || record.unresolved.iter().any(|operation| operation.is_retry_permitted))
     {
         return Err("failed worker startup completed a protected effect or permitted an uncertain retry".into());

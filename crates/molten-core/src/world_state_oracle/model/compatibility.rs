@@ -3,7 +3,7 @@
 use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum CompatibilityStatus {
+pub enum InteropStatus {
     Compatible,
     Adapted,
     Intentional,
@@ -11,7 +11,7 @@ pub enum CompatibilityStatus {
     EngineGap,
 }
 
-impl CompatibilityStatus {
+impl InteropStatus {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Compatible => "compatible",
@@ -28,10 +28,10 @@ impl CompatibilityStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CompatibilityRow {
+pub struct InteropRow {
     pub id: String,
     pub source_contract: String,
-    pub status: CompatibilityStatus,
+    pub status: InteropStatus,
     pub evidence_ref: String,
     pub fixture: String,
     pub issue: Option<String>,
@@ -39,7 +39,7 @@ pub struct CompatibilityRow {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CompatibilityLimits {
+pub struct InteropLimits {
     pub max_adapted: usize,
     pub max_intentional: usize,
     pub max_unsupported: usize,
@@ -47,7 +47,7 @@ pub struct CompatibilityLimits {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CompatibilitySummary {
+pub struct InteropSummary {
     pub compatible: usize,
     pub adapted: usize,
     pub intentional: usize,

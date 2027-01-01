@@ -54,7 +54,7 @@ fn large_collections_record() -> super::IoValue {
 }
 
 fn nanos_per_round(
-    clock: &molten_node_host::host_clock::HostClock,
+    clock: &molten_node_host::host_clock::TimeSource,
     rounds: u32,
     mut encode: impl FnMut() -> Vec<u8>,
 ) -> u128 {
@@ -70,7 +70,7 @@ fn nanos_per_round(
         .expect("at least one round")
 }
 
-fn measure(clock: &molten_node_host::host_clock::HostClock, label: &str, value: &super::IoValue, rounds: u32) {
+fn measure(clock: &molten_node_host::host_clock::TimeSource, label: &str, value: &super::IoValue, rounds: u32) {
     let writer = || preserves::write_iovalue_packed(value, false).expect("PackedWriter bytes");
     let tree = || {
         let packed = crate::bridge::values::packed_from_iovalue(value).expect("kernel model");
@@ -91,7 +91,7 @@ fn measure(clock: &molten_node_host::host_clock::HostClock, label: &str, value: 
 #[test]
 #[ignore = "diagnostic measurement; run explicitly and record the output"]
 fn writer_tree_and_borrowed_paths() {
-    let clock = molten_node_host::host_clock::HostClock::open_ambient();
+    let clock = molten_node_host::host_clock::TimeSource::open_ambient();
     measure(&clock, "world-commit", &world_commit_record(), SMALL_ROUNDS);
     measure(&clock, "raft-envelope", &raft_envelope_record(), SMALL_ROUNDS);
     measure(&clock, "large-set-and-dictionary", &large_collections_record(), LARGE_ROUNDS);

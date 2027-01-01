@@ -2,12 +2,12 @@ use super::*;
 impl<C: TimerClockAdapter> Bridge<C> {
     pub fn new(
         local: crate::coordination_delivery::Local,
-        manifest: DeliveryManifest,
-        policy: DeliveryPolicy,
+        manifest: DispatchManifest,
+        policy: DispatchRule,
         time_profile: crate::fabric_time::AdmittedTimeProfile,
         clock: C,
     ) -> crate::failures::Result<Self> {
-        validate_delivery_manifest(&manifest, &policy).map_err(problem)?;
+        validate_dispatch_manifest(&manifest, &policy).map_err(problem)?;
         let time_admission_ref = admit_time_profile(&time_profile)?;
         if time_profile.profile_ref != manifest.time_profile_ref
             || clock.profile_ref() != time_profile.profile_ref
@@ -32,14 +32,14 @@ impl<C: TimerClockAdapter> Bridge<C> {
     pub fn preview<E: SystemExtensionExecutor>(
         &self,
         native: &crate::system_extension::Dispatcher<E>,
-        request: &DeliveryRequest,
+        request: &DispatchCall,
         commit: Option<&Commit>,
     ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         self.binding(native)?;
         let observed = self.local.load(&request.queue_id).map_err(problem)?;
         let state_ref = observed.as_ref().map_or_else(
             || {
-                identify_delivery_state(&DeliveryState::empty(
+                identify_dispatch_state(&DispatchLedger::empty(
                     &request.queue_id,
                     &self.manifest.policy_ref,
                     request.service_generation,
@@ -49,12 +49,12 @@ impl<C: TimerClockAdapter> Bridge<C> {
             |published| published.state_ref.clone(),
         );
         let input = crate::codec::record("actor-coordination-delivery-input-v1", vec![
-            crate::codec::string(identify_delivery_manifest(&self.manifest)),
-            crate::codec::string(identify_delivery_policy(&self.policy)),
+            crate::codec::string(identify_dispatch_manifest(&self.manifest)),
+            crate::codec::string(identify_dispatch_policy(&self.policy)),
             crate::codec::string(&self.time_profile.profile_ref),
             crate::codec::string(&self.time_admission_ref),
             crate::codec::string(native.manifest().manifest_ref()),
-            crate::codec::string(identify_delivery_request(request)),
+            crate::codec::string(identify_dispatch_request(request)),
             commit.map_or_else(|| crate::codec::record("none", vec![]), |commit| commit.binding_value()),
         ]);
         Ok(crate::node_service_hosting::OperationRequest {
@@ -67,14 +67,14 @@ impl<C: TimerClockAdapter> Bridge<C> {
     }
 
     pub fn delivery_manifest_ref(&self) -> String {
-        identify_delivery_manifest(&self.manifest)
+        identify_dispatch_manifest(&self.manifest)
     }
 
     pub fn time_profile_ref(&self) -> &str {
         &self.time_profile.profile_ref
     }
 
-    pub fn active_token(&self, queue_id: &str, item_ref: &str) -> crate::failures::Result<Option<DeliveryToken>> {
+    pub fn active_token(&self, queue_id: &str, item_ref: &str) -> crate::failures::Result<Option<DispatchToken>> {
         Ok(self
             .local
             .load(queue_id)
@@ -84,8 +84,8 @@ impl<C: TimerClockAdapter> Bridge<C> {
 
     /// Observe exact ready work, not admission or permission to claim it. The current
     /// fenced claim still passes through native delivery authorization and Local CAS.
-    pub(crate) fn retained_enqueue(&self, request: &DeliveryRequest) -> crate::failures::Result<bool> {
-        let DeliveryOperation::Enqueue {
+    pub(crate) fn retained_enqueue(&self, request: &DispatchCall) -> crate::failures::Result<bool> {
+        let DispatchOperation::Enqueue {
             item_ref,
             content_ref,
             metadata_ref,
@@ -126,21 +126,21 @@ impl<C: TimerClockAdapter> Bridge<C> {
     }
 
     /// Pure claim preview. Subsequent authorization still binds the exact queue state.
-    pub fn claimable_item(&self, request: &DeliveryRequest) -> crate::failures::Result<Option<String>> {
-        if !matches!(request.operation, DeliveryOperation::Claim) {
+    pub fn claimable_item(&self, request: &DispatchCall) -> crate::failures::Result<Option<String>> {
+        if !matches!(request.operation, DispatchOperation::Claim) {
             return Err(invalid("claim preview requires a claim request"));
         }
         let Some(published) = self.local.load(&request.queue_id).map_err(problem)? else {
             return Ok(None);
         };
-        let transition = plan_delivery_transition(&DeliveryTransitionInput {
+        let transition = plan_dispatch_step(&DispatchStepInput {
             manifest: &self.manifest,
             policy: &self.policy,
             time_profile: &self.time_profile,
             state: &published.state,
             request,
         });
-        if transition.decision == DeliveryDecisionKind::Denied {
+        if transition.decision == DispatchDecisionKind::Denied {
             return Err(invalid(format!("exact actor claim preview refused: {:?}", transition.issue)));
         }
         Ok(transition.token.map(|token| token.item_ref))
@@ -165,7 +165,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
         &self,
         queue_id: &str,
         item_ref: &str,
-    ) -> crate::failures::Result<Option<CompletedDelivery>> {
+    ) -> crate::failures::Result<Option<CompletedDispatch>> {
         Ok(self
             .local
             .load(queue_id)
@@ -176,9 +176,9 @@ impl<C: TimerClockAdapter> Bridge<C> {
     /// Observe the exact original acknowledgement without applying it again.
     pub(crate) fn completed_acknowledgement(
         &self,
-        request: &DeliveryRequest,
-    ) -> crate::failures::Result<Option<CompletedDelivery>> {
-        let DeliveryOperation::Acknowledge { token } = &request.operation else {
+        request: &DispatchCall,
+    ) -> crate::failures::Result<Option<CompletedDispatch>> {
+        let DispatchOperation::Acknowledge { token } = &request.operation else {
             return Ok(None);
         };
         let Some(published) = self.local.load(&request.queue_id).map_err(problem)? else {

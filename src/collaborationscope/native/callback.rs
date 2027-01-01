@@ -77,10 +77,10 @@ pub fn handle_callback(
     })
 }
 
-fn materialized(value: &preserves::IOValue) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+fn materialized(value: &preserves::IOValue) -> crate::failures::Result<crate::system_extension::GuestCallbackValue> {
     let bytes = crate::codec::canonical_bytes(value)?;
     let value_ref = crate::codec::content_ref_from_bytes(&bytes);
-    Ok(crate::system_extension::NativeCallbackValue { value_ref, bytes })
+    Ok(crate::system_extension::GuestCallbackValue { value_ref, bytes })
 }
 
 /// An actual bounded queue into the running consistency replica. Only commands

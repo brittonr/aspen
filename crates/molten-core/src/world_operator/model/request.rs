@@ -4,7 +4,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldComponentOwner {
+pub enum OpsComponentOwner {
     WorldCommit,
     WorldHead,
     FabricSimulation,
@@ -14,7 +14,7 @@ pub enum WorldComponentOwner {
     WorldDistribution,
 }
 
-impl WorldComponentOwner {
+impl OpsComponentOwner {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::WorldCommit => "world-commit",
@@ -30,7 +30,7 @@ impl WorldComponentOwner {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldOperationKind {
+pub enum OpsOperationKind {
     Inspect,
     Checkpoint,
     Branch,
@@ -46,7 +46,7 @@ pub enum WorldOperationKind {
     GarbageCollectionPlan,
 }
 
-impl WorldOperationKind {
+impl OpsOperationKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Inspect => "inspect",
@@ -73,29 +73,29 @@ impl WorldOperationKind {
         matches!(self, Self::Diff | Self::Conflicts)
     }
 
-    pub const fn owner(self) -> WorldComponentOwner {
+    pub const fn owner(self) -> OpsComponentOwner {
         match self {
-            Self::Inspect | Self::Checkpoint => WorldComponentOwner::WorldCommit,
-            Self::Branch => WorldComponentOwner::WorldHead,
-            Self::Run | Self::Simulate => WorldComponentOwner::FabricSimulation,
-            Self::Diff | Self::Conflicts => WorldComponentOwner::WorldMerge,
-            Self::Replay | Self::Verify | Self::Export | Self::Import => WorldComponentOwner::WorldReplay,
-            Self::Promote => WorldComponentOwner::WorldPromotion,
-            Self::GarbageCollectionPlan => WorldComponentOwner::WorldDistribution,
+            Self::Inspect | Self::Checkpoint => OpsComponentOwner::WorldCommit,
+            Self::Branch => OpsComponentOwner::WorldHead,
+            Self::Run | Self::Simulate => OpsComponentOwner::FabricSimulation,
+            Self::Diff | Self::Conflicts => OpsComponentOwner::WorldMerge,
+            Self::Replay | Self::Verify | Self::Export | Self::Import => OpsComponentOwner::WorldReplay,
+            Self::Promote => OpsComponentOwner::WorldPromotion,
+            Self::GarbageCollectionPlan => OpsComponentOwner::WorldDistribution,
         }
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldProfileKind {
+pub enum OpsProfileKind {
     Logical,
     Opaque,
     WitnessedHead,
     ExecutableExtent,
 }
 
-impl WorldProfileKind {
+impl OpsProfileKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Logical => "logical",
@@ -108,14 +108,14 @@ impl WorldProfileKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldProfileStatus {
+pub enum OpsProfileStatus {
     Admitted,
     Blocked,
     Unsupported,
     Unavailable,
 }
 
-impl WorldProfileStatus {
+impl OpsProfileStatus {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Admitted => "admitted",
@@ -127,16 +127,16 @@ impl WorldProfileStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldProfileCapability {
+pub struct OpsProfileCapability {
     pub profile_ref: String,
-    pub kind: WorldProfileKind,
-    pub status: WorldProfileStatus,
+    pub kind: OpsProfileKind,
+    pub status: OpsProfileStatus,
     pub status_ref: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldExpectedObservationKind {
+pub enum OpsExpectedObservationKind {
     Head,
     Policy,
     Authority,
@@ -149,7 +149,7 @@ pub enum WorldExpectedObservationKind {
     ExecutableExtent,
 }
 
-impl WorldExpectedObservationKind {
+impl OpsExpectedObservationKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Head => "head",
@@ -167,15 +167,15 @@ impl WorldExpectedObservationKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldExpectedObservation {
-    pub kind: WorldExpectedObservationKind,
+pub struct OpsExpectedObservation {
+    pub kind: OpsExpectedObservationKind,
     pub observation_ref: String,
     pub subject_ref: String,
     pub admitted: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldWorkflowLimits {
+pub struct OpsWorkflowLimits {
     pub limits_ref: String,
     pub max_operations: usize,
     pub max_dependencies_per_operation: usize,
@@ -183,7 +183,7 @@ pub struct WorldWorkflowLimits {
     pub max_canonical_bytes: usize,
 }
 
-impl WorldWorkflowLimits {
+impl OpsWorkflowLimits {
     pub fn standard(limits_ref: String) -> Self {
         Self {
             limits_ref,
@@ -196,26 +196,26 @@ impl WorldWorkflowLimits {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldOperationRequest {
+pub struct OpsOperationCall {
     pub operation_id: String,
-    pub kind: WorldOperationKind,
+    pub kind: OpsOperationKind,
     pub subject_ref: String,
     pub profile_ref: String,
     pub dependencies: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldWorkflowRequest {
+pub struct OpsWorkflowCall {
     pub schema: String,
     pub request_ref: String,
     pub world_ref: crate::world_commit::WorldCommitRef,
-    pub branch_id: crate::world_head::WorldBranchId,
+    pub branch_id: crate::world_head::TipBranchId,
     pub expected_head: crate::world_commit::WorldCommitRef,
     pub expected_generation: u64,
     pub policy_ref: crate::world_head::WorldHeadPolicyRef,
     pub authority_observation_ref: String,
-    pub limits: WorldWorkflowLimits,
-    pub profiles: Vec<WorldProfileCapability>,
-    pub observations: Vec<WorldExpectedObservation>,
-    pub operations: Vec<WorldOperationRequest>,
+    pub limits: OpsWorkflowLimits,
+    pub profiles: Vec<OpsProfileCapability>,
+    pub observations: Vec<OpsExpectedObservation>,
+    pub operations: Vec<OpsOperationCall>,
 }

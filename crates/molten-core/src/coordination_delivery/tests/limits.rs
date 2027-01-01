@@ -10,15 +10,15 @@ fn metadata_bounds_and_worker_admission_fail_before_payload_effects() {
     let manifest = manifest(&policy);
     let initial = state(&manifest);
     let mut oversized = enqueue_request(&manifest, '1', 'a');
-    if let DeliveryOperation::Enqueue { metadata_bytes, .. } = &mut oversized.operation {
+    if let DispatchOperation::Enqueue { metadata_bytes, .. } = &mut oversized.operation {
         *metadata_bytes = METADATA_BYTES + 1;
     }
     let denied = transition(&manifest, &policy, &initial, &oversized);
-    assert_eq!(denied.issue, Some(DeliveryIssue::MetadataLimitExceeded));
+    assert_eq!(denied.issue, Some(DispatchError::MetadataLimitExceeded));
 
     let (_, _, claimed_state, token) = enqueue_and_claim();
     let active = claimed_state.in_flight.get(&token.item_ref).expect("active claim");
-    let incomplete = plan_delivery_worker_dispatch(active, &DeliveryWorkerAdmission {
+    let incomplete = plan_dispatch_worker_dispatch(active, &DispatchWorkerAdmission {
         content_verified: true,
         provenance_current: true,
         authority_current: false,
@@ -30,7 +30,7 @@ fn metadata_bounds_and_worker_admission_fail_before_payload_effects() {
     assert!(!incomplete.admitted);
     assert!(!incomplete.external_effect_authorized);
 
-    let complete = plan_delivery_worker_dispatch(active, &DeliveryWorkerAdmission {
+    let complete = plan_dispatch_worker_dispatch(active, &DispatchWorkerAdmission {
         content_verified: true,
         provenance_current: true,
         authority_current: true,
@@ -50,7 +50,7 @@ fn status_is_bounded_and_never_renders_payloads() {
     let (policy, manifest, claimed_state, token) = enqueue_and_claim();
     let resource_refs = vec![reference('7')];
     let evidence_refs = vec![reference('8')];
-    let status = project_delivery_status(&claimed_state, &StatusProjectionInput {
+    let status = project_dispatch_phase(&claimed_state, &PhaseProjectionInput {
         policy: &policy,
         requested_limit: STATUS_LIMIT,
         resource_refs: &resource_refs,
@@ -64,12 +64,12 @@ fn status_is_bounded_and_never_renders_payloads() {
     assert_eq!(status.evidence_refs, evidence_refs);
     assert!(!status.payloads_rendered);
 
-    let nack = request(&manifest, '3', ACTOR_ID, INITIAL_TICK + 1, DeliveryOperation::NegativeAcknowledge {
+    let nack = request(&manifest, '3', ACTOR_ID, INITIAL_TICK + 1, DispatchOperation::NegativeAcknowledge {
         token,
         failure_class: RETRYABLE_FAILURE.to_string(),
     });
     let retry = transition(&manifest, &policy, &claimed_state, &nack);
-    let retry_status = project_delivery_status(&retry.next_state, &StatusProjectionInput {
+    let retry_status = project_dispatch_phase(&retry.next_state, &PhaseProjectionInput {
         policy: &policy,
         requested_limit: STATUS_LIMIT,
         resource_refs: &resource_refs,
@@ -81,13 +81,13 @@ fn status_is_bounded_and_never_renders_payloads() {
     assert_eq!(retry_status.maximum_attempts, MAX_ATTEMPTS);
 
     assert_eq!(
-        project_delivery_status(&claimed_state, &StatusProjectionInput {
+        project_dispatch_phase(&claimed_state, &PhaseProjectionInput {
             policy: &policy,
             requested_limit: 0,
             resource_refs: &status.resource_refs,
             evidence_refs: &status.evidence_refs,
         },),
-        Err(DeliveryIssue::InvalidPolicy)
+        Err(DispatchError::InvalidPolicy)
     );
 }
 
@@ -96,25 +96,25 @@ fn status_is_bounded_and_never_renders_payloads() {
 fn policy_drift_wall_clock_and_missing_port_fail_closed() {
     let mut invalid_policy = policy();
     invalid_policy.maximum_attempts = 0;
-    assert!(validate_delivery_policy(&invalid_policy).is_err());
+    assert!(validate_dispatch_rule(&invalid_policy).is_err());
 
     let valid_policy = policy();
     let mut invalid_manifest = manifest(&valid_policy);
     invalid_manifest.port_bindings.remove(PORT_DURABLE_STATE);
-    assert!(validate_delivery_manifest(&invalid_manifest, &valid_policy).is_err());
+    assert!(validate_dispatch_manifest(&invalid_manifest, &valid_policy).is_err());
 
     let valid_manifest = manifest(&valid_policy);
     let initial = state(&valid_manifest);
     let request = enqueue_request(&valid_manifest, '1', 'a');
     let mut wall_only = time_profile(&valid_manifest);
     wall_only.supported_domains = vec![crate::fabric_time::TimeDomain::WallClock];
-    let denied = plan_delivery_transition(&DeliveryTransitionInput {
+    let denied = plan_dispatch_step(&DispatchStepInput {
         manifest: &valid_manifest,
         policy: &valid_policy,
         time_profile: &wall_only,
         state: &initial,
         request: &request,
     });
-    assert_eq!(denied.issue, Some(DeliveryIssue::LogicalTimeRequired));
+    assert_eq!(denied.issue, Some(DispatchError::LogicalTimeRequired));
     assert_eq!(denied.before_state_ref, denied.after_state_ref);
 }

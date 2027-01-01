@@ -3,7 +3,7 @@
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum OracleIssue {
+pub enum ExternalError {
     SchemaMismatch,
     SourceMismatch,
     AdapterMismatch,
@@ -21,7 +21,7 @@ pub enum OracleIssue {
     CompatibilityFixtureMissing(String),
     CompatibilityExplanationMissing(String),
     CompatibilityIssueMissing(String),
-    CompatibilityLimitExceeded(super::CompatibilityStatus),
+    CompatibilityLimitExceeded(super::InteropStatus),
     RowLimitExceeded,
     DuplicateSemanticKey(String),
     NonCanonicalRowOrder,
@@ -30,7 +30,7 @@ pub enum OracleIssue {
     DiagnosticLimitExceeded,
     ObservationIdentityMismatch,
     BackendIdentityOverclaim,
-    MissingNonClaim(super::OracleNonClaim),
+    MissingNonClaim(super::ExternalNonClaim),
     ComparisonCaseMismatch,
     ComparisonIdentityMismatch,
     ComparisonOverclaim,

@@ -6,7 +6,7 @@ const MAX_COMPLETION_ISSUES: usize = 11;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum ExecutionLifecycleState {
+pub enum RunnerStageState {
     Admitted,
     Queued,
     Started,
@@ -19,7 +19,7 @@ pub enum ExecutionLifecycleState {
     Unknown,
 }
 
-impl ExecutionLifecycleState {
+impl RunnerStageState {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Admitted => "admitted",
@@ -51,7 +51,7 @@ impl ExecutionLifecycleState {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ExecutionLifecycleEvent {
+pub enum RunnerStageEvent {
     Queue,
     Start,
     Exit,
@@ -64,52 +64,43 @@ pub enum ExecutionLifecycleEvent {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ExecutionLifecycleTransition {
-    pub previous: ExecutionLifecycleState,
-    pub event: ExecutionLifecycleEvent,
-    pub next: ExecutionLifecycleState,
+pub struct RunnerStageTransition {
+    pub previous: RunnerStageState,
+    pub event: RunnerStageEvent,
+    pub next: RunnerStageState,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ExecutionLifecycleIssue {
+pub enum RunnerStageIssue {
     InvalidTransition {
-        state: ExecutionLifecycleState,
-        event: ExecutionLifecycleEvent,
+        state: RunnerStageState,
+        event: RunnerStageEvent,
     },
 }
 
 // r[impl molten.fabric_execution.lifecycle]
-pub fn plan_execution_lifecycle_transition(
-    state: ExecutionLifecycleState,
-    event: ExecutionLifecycleEvent,
-) -> Result<ExecutionLifecycleTransition, ExecutionLifecycleIssue> {
+pub fn plan_runner_stage_transition(
+    state: RunnerStageState,
+    event: RunnerStageEvent,
+) -> Result<RunnerStageTransition, RunnerStageIssue> {
     let next = match (state, event) {
-        (ExecutionLifecycleState::Admitted, ExecutionLifecycleEvent::Queue) => ExecutionLifecycleState::Queued,
-        (ExecutionLifecycleState::Admitted | ExecutionLifecycleState::Queued, ExecutionLifecycleEvent::Start) => {
-            ExecutionLifecycleState::Started
+        (RunnerStageState::Admitted, RunnerStageEvent::Queue) => RunnerStageState::Queued,
+        (RunnerStageState::Admitted | RunnerStageState::Queued, RunnerStageEvent::Start) => RunnerStageState::Started,
+        (RunnerStageState::Admitted | RunnerStageState::Queued, RunnerStageEvent::FailBeforeStart) => {
+            RunnerStageState::FailedBeforeStart
         }
+        (RunnerStageState::Started, RunnerStageEvent::Exit) => RunnerStageState::Exited,
+        (RunnerStageState::Started, RunnerStageEvent::Timeout) => RunnerStageState::TimedOut,
+        (RunnerStageState::Started, RunnerStageEvent::Cancel) => RunnerStageState::Cancelled,
+        (RunnerStageState::Started, RunnerStageEvent::FailAfterStart) => RunnerStageState::FailedAfterStart,
+        (RunnerStageState::Started, RunnerStageEvent::TeardownIncomplete) => RunnerStageState::TeardownIncomplete,
         (
-            ExecutionLifecycleState::Admitted | ExecutionLifecycleState::Queued,
-            ExecutionLifecycleEvent::FailBeforeStart,
-        ) => ExecutionLifecycleState::FailedBeforeStart,
-        (ExecutionLifecycleState::Started, ExecutionLifecycleEvent::Exit) => ExecutionLifecycleState::Exited,
-        (ExecutionLifecycleState::Started, ExecutionLifecycleEvent::Timeout) => ExecutionLifecycleState::TimedOut,
-        (ExecutionLifecycleState::Started, ExecutionLifecycleEvent::Cancel) => ExecutionLifecycleState::Cancelled,
-        (ExecutionLifecycleState::Started, ExecutionLifecycleEvent::FailAfterStart) => {
-            ExecutionLifecycleState::FailedAfterStart
-        }
-        (ExecutionLifecycleState::Started, ExecutionLifecycleEvent::TeardownIncomplete) => {
-            ExecutionLifecycleState::TeardownIncomplete
-        }
-        (
-            ExecutionLifecycleState::Started
-            | ExecutionLifecycleState::FailedAfterStart
-            | ExecutionLifecycleState::TeardownIncomplete,
-            ExecutionLifecycleEvent::LoseDefinitiveObservation,
-        ) => ExecutionLifecycleState::Unknown,
-        _ => return Err(ExecutionLifecycleIssue::InvalidTransition { state, event }),
+            RunnerStageState::Started | RunnerStageState::FailedAfterStart | RunnerStageState::TeardownIncomplete,
+            RunnerStageEvent::LoseDefinitiveObservation,
+        ) => RunnerStageState::Unknown,
+        _ => return Err(RunnerStageIssue::InvalidTransition { state, event }),
     };
-    Ok(ExecutionLifecycleTransition {
+    Ok(RunnerStageTransition {
         previous: state,
         event,
         next,
@@ -117,22 +108,22 @@ pub fn plan_execution_lifecycle_transition(
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ExecutionCompletionIssue {
+pub enum RunnerCompletionIssue {
     StaleGeneration { actual: u64, active: u64 },
     IdentityMismatch(&'static str),
-    NonTerminalState(ExecutionLifecycleState),
+    NonTerminalState(RunnerStageState),
 }
 
 // r[impl molten.fabric_execution.generation]
-pub fn admit_execution_completion(
-    expected: &super::ExecutionIdentity,
-    observed: &super::ExecutionIdentity,
-    observed_state: ExecutionLifecycleState,
+pub fn admit_runner_completion(
+    expected: &super::RunnerIdentity,
+    observed: &super::RunnerIdentity,
+    observed_state: RunnerStageState,
     active_generation: u64,
-) -> Result<(), Vec<ExecutionCompletionIssue>> {
+) -> Result<(), Vec<RunnerCompletionIssue>> {
     let mut issues = Vec::with_capacity(MAX_COMPLETION_ISSUES);
     if observed.generation != active_generation {
-        issues.push(ExecutionCompletionIssue::StaleGeneration {
+        issues.push(RunnerCompletionIssue::StaleGeneration {
             actual: observed.generation,
             active: active_generation,
         });
@@ -149,18 +140,18 @@ pub fn admit_execution_completion(
         ("idempotency-ref", observed.idempotency_ref == expected.idempotency_ref),
     ] {
         if !matches {
-            issues.push(ExecutionCompletionIssue::IdentityMismatch(field));
+            issues.push(RunnerCompletionIssue::IdentityMismatch(field));
         }
     }
     if !observed_state.is_terminal() {
-        issues.push(ExecutionCompletionIssue::NonTerminalState(observed_state));
+        issues.push(RunnerCompletionIssue::NonTerminalState(observed_state));
     }
     if issues.is_empty() { Ok(()) } else { Err(issues) }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExecutionRecoveryFacts {
-    pub identity: super::ExecutionIdentity,
+pub struct RunnerRecoveryFacts {
+    pub identity: super::RunnerIdentity,
     pub active_generation: u64,
     pub intent_committed: bool,
     pub start_observed: bool,
@@ -169,7 +160,7 @@ pub struct ExecutionRecoveryFacts {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ExecutionRecoveryDecision {
+pub enum RunnerRecoveryDecision {
     NoCommittedIntent,
     DefiniteNotStarted,
     Terminal,
@@ -178,18 +169,18 @@ pub enum ExecutionRecoveryDecision {
 }
 
 // r[impl molten.fabric_execution.uncertainty]
-pub fn classify_execution_recovery(facts: &ExecutionRecoveryFacts) -> ExecutionRecoveryDecision {
+pub fn classify_runner_recovery(facts: &RunnerRecoveryFacts) -> RunnerRecoveryDecision {
     if facts.identity.generation != facts.active_generation {
-        return ExecutionRecoveryDecision::Stale;
+        return RunnerRecoveryDecision::Stale;
     }
     if !facts.intent_committed {
-        return ExecutionRecoveryDecision::NoCommittedIntent;
+        return RunnerRecoveryDecision::NoCommittedIntent;
     }
     if !facts.start_observed {
-        return ExecutionRecoveryDecision::DefiniteNotStarted;
+        return RunnerRecoveryDecision::DefiniteNotStarted;
     }
     if facts.terminal_observed && facts.teardown_observed {
-        return ExecutionRecoveryDecision::Terminal;
+        return RunnerRecoveryDecision::Terminal;
     }
-    ExecutionRecoveryDecision::UnknownRequiresReconciliation
+    RunnerRecoveryDecision::UnknownRequiresReconciliation
 }

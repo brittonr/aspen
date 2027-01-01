@@ -8,7 +8,7 @@ use crate::no_std_prelude::*;
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case", tag = "kind")]
 #[octet::sealed_enum]
-pub enum DeliveryOperation {
+pub enum DispatchOperation {
     Enqueue {
         item_ref: String,
         content_ref: String,
@@ -17,17 +17,17 @@ pub enum DeliveryOperation {
     },
     Claim,
     Acknowledge {
-        token: super::state::DeliveryToken,
+        token: super::state::DispatchToken,
     },
     NegativeAcknowledge {
-        token: super::state::DeliveryToken,
+        token: super::state::DispatchToken,
         failure_class: String,
     },
     ExtendLease {
-        token: super::state::DeliveryToken,
+        token: super::state::DispatchToken,
     },
     ExpireLease {
-        token: super::state::DeliveryToken,
+        token: super::state::DispatchToken,
     },
     Redrive {
         item_ref: String,
@@ -37,7 +37,7 @@ pub enum DeliveryOperation {
     },
 }
 
-impl DeliveryOperation {
+impl DispatchOperation {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Enqueue { .. } => "enqueue",
@@ -65,7 +65,7 @@ impl DeliveryOperation {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeliveryRequest {
+pub struct DispatchCall {
     pub schema: String,
     pub queue_id: String,
     pub operation_id: String,
@@ -75,10 +75,10 @@ pub struct DeliveryRequest {
     pub engine_epoch: u64,
     pub time_profile_ref: String,
     pub logical_tick: u64,
-    pub currentness: super::policy::DeliveryCurrentness,
+    pub currentness: super::policy::DispatchCurrentness,
     pub authority_refs: Vec<String>,
     pub policy_refs: Vec<String>,
     pub resource_refs: Vec<String>,
     pub evidence_refs: Vec<String>,
-    pub operation: DeliveryOperation,
+    pub operation: DispatchOperation,
 }

@@ -34,7 +34,7 @@ fn crossed_expected_root_and_receipt_overclaims_fail_closed() {
     };
     assert!(matches!(
         publish_prolly_edit(&mut port, MAP_ID, &crossed, &plan),
-        Err(ProllyServiceError::Domain(issues)) if issues.contains(&ProllyIssue::RootIdentityMismatch)
+        Err(ProllyServiceError::Domain(issues)) if issues.contains(&MerkleError::RootIdentityMismatch)
     ));
 
     let receipt = ProllyPublicationReceipt {

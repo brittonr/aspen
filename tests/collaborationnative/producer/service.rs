@@ -14,9 +14,9 @@ pub(super) fn build(
             execution_profiles: &[molten::system_extension::ExecutionProfile::NativeProcess],
         })?;
     let executable = executable(source, &profiles, &admitted)?;
-    let native = molten::system_extension::admit_native_host_profile(&profiles.native)
+    let native = molten::system_extension::admit_guest_daemon_profile(&profiles.native)
         .map_err(|error| format!("native host profile: {error:?}"))?;
-    molten::system_extension::admit_native_executable(&native, &executable)
+    molten::system_extension::admit_guest_executable(&native, &executable)
         .map_err(|error| format!("native executable: {error:?}"))?;
     let execution = super::execution::build(source, &profiles, &admitted)?;
     let mechanisms = super::mechanisms::experimental("collaboration-journal")?;
@@ -66,13 +66,13 @@ fn executable(
     source: &super::Source,
     profiles: &super::mechanisms::Profiles,
     admitted: &molten::system_extension::AdmittedManifest,
-) -> super::Result<molten::system_extension::NativeExecutableEvidence> {
+) -> super::Result<molten::system_extension::GuestExecutableEvidence> {
     let state_schema_ref = super::record(&source.root, "collaboration-native-state-schema-v1", &[
         molten::collaboration_scope::SCHEMA,
         "collaboration-native-bridge-v1",
         &source.bytes_ref,
     ])?;
-    Ok(molten::system_extension::NativeExecutableEvidence {
+    Ok(molten::system_extension::GuestExecutableEvidence {
         schema: molten::system_extension::NATIVE_EXECUTABLE_EVIDENCE_SCHEMA.into(),
         executable_ref: source.artifact_ref.clone(),
         executable_bytes_ref: source.bytes_ref.clone(),

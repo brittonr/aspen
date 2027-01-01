@@ -33,7 +33,7 @@ impl RaftRoleMetric {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-pub struct NodeMetricsSnapshot {
+pub struct MetricsSnapshot {
     pub node_id: String,
     pub raft_term: u64,
     pub raft_commit_index: u64,
@@ -122,7 +122,7 @@ impl core::error::Error for ScrapeAuthError {}
 /// Returns [`ScrapeAuthError`] if `capability` is missing, unknown, revoked, expired, wrong-scope,
 /// or if rendered output would exceed [`MAX_PROMETHEUS_EXPOSITION_BYTES`].
 pub fn render_prometheus_metrics(
-    snapshot: &NodeMetricsSnapshot,
+    snapshot: &MetricsSnapshot,
     capability: Option<&ScrapeCapability>,
     policy: &ScrapeAuthPolicy,
     now_ms: u64,
@@ -137,7 +137,7 @@ pub fn render_prometheus_metrics(
 /// Returns [`ScrapeAuthError`] if `capability` is missing, unknown, revoked, expired, wrong-scope,
 /// or if rendered output would exceed [`MAX_PROMETHEUS_EXPOSITION_BYTES`].
 pub fn render_prometheus_metrics_with_compute(
-    snapshot: &NodeMetricsSnapshot,
+    snapshot: &MetricsSnapshot,
     compute: Option<&crate::compute_agent::ComputeMetricsSnapshot>,
     capability: Option<&ScrapeCapability>,
     policy: &ScrapeAuthPolicy,

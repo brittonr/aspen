@@ -19,7 +19,7 @@ pub(crate) fn validate_optional_ref_boundary_record(
         }
         Err(crate::bridge::refs::OptionalRefIssue::InvalidRef { value, error }) => {
             let error = crate::bridge::refs::ref_failure(&value, error);
-            Err(MoltenError::invalid_harness(format!(
+            Err(Failure::invalid_harness(format!(
                 "{} schema validation deny: field {label} expected canonical content ref string using schema {}: {error}",
                 spec.family, schema_ref
             )))
@@ -45,13 +45,13 @@ pub(crate) fn validate_checks_boundary_record(
         let name = ensure_string(&check[0], "check name", spec, schema_ref)?;
         let status = ensure_string(&check[1], "check status", spec, schema_ref)?;
         if !insert_unique_name(&mut seen, name.as_ref()) {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "{} schema validation deny: duplicate check {name} using schema {}",
                 spec.family, schema_ref
             )));
         }
-        CheckStatus::parse(status.as_ref()).map_err(MoltenError::from).map_err(|error| {
-            MoltenError::invalid_harness(format!(
+        CheckStatus::parse(status.as_ref()).map_err(Failure::from).map_err(|error| {
+            Failure::invalid_harness(format!(
                 "{} schema validation deny: unsupported check status using schema {}: {error}",
                 spec.family, schema_ref
             ))

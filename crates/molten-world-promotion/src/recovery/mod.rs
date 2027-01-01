@@ -18,7 +18,7 @@ use super::*;
 pub fn recover_interrupted_attempts<T, R>(
     transaction: &mut T,
     receipts: &mut R,
-) -> molten_node_host::error::Result<Vec<WorldAttemptRecord>>
+) -> molten_node_host::error::Result<Vec<RolloutAttemptRecord>>
 where
     T: WorldPromotionTransactionPort,
     R: WorldPromotionReceiptPort,
@@ -26,21 +26,21 @@ where
     let attempts = transaction.list_attempts()?;
     let mut recovered = Vec::with_capacity(MAX_WORLD_PROMOTION_INTENTS);
     for attempt in &attempts {
-        if !matches!(attempt.state, WorldReleaseState::Attempting | WorldReleaseState::Abandoned) {
+        if !matches!(attempt.state, RolloutReleaseState::Attempting | RolloutReleaseState::Abandoned) {
             continue;
         }
         let reservation = transaction.read_reservation(&attempt.reservation_ref)?.ok_or_else(|| {
             molten_node_host::error::Failure::invalid_harness("an unsettled world attempt has no reservation")
         })?;
-        if attempt.state == WorldReleaseState::Attempting {
+        if attempt.state == RolloutReleaseState::Attempting {
             recovered.push(record_uncertain_attempt(&reservation, &attempt.attempt_ref, transaction, receipts)?);
-        } else if matches!(reservation.state, WorldReleaseState::Uncertain | WorldReleaseState::Attempting) {
+        } else if matches!(reservation.state, RolloutReleaseState::Uncertain | RolloutReleaseState::Attempting) {
             settle_abandoned(reservation, attempt, transaction, receipts)?;
             recovered.push(attempt.clone());
         }
     }
     for reservation in transaction.list_reservations()? {
-        if reservation.state == WorldReleaseState::Attempting {
+        if reservation.state == RolloutReleaseState::Attempting {
             recovered.push(settle_attempting_reservation(reservation, transaction, receipts)?);
         }
     }
@@ -50,8 +50,8 @@ where
 /// Moves the reservation of an already abandoned attempt to `abandoned`, through `uncertain` when
 /// it is still `attempting`, so it matches its attempt.
 fn settle_abandoned<T, R>(
-    mut reservation: WorldReleaseReservation,
-    attempt: &WorldAttemptRecord,
+    mut reservation: RolloutReleaseReservation,
+    attempt: &RolloutAttemptRecord,
     transaction: &mut T,
     receipts: &mut R,
 ) -> molten_node_host::error::Result<()>
@@ -59,21 +59,21 @@ where
     T: WorldPromotionTransactionPort,
     R: WorldPromotionReceiptPort,
 {
-    if reservation.state == WorldReleaseState::Attempting {
-        reservation.state = WorldReleaseState::Uncertain;
+    if reservation.state == RolloutReleaseState::Attempting {
+        reservation.state = RolloutReleaseState::Uncertain;
         transaction.record_attempt_transition(&reservation, attempt)?;
     }
-    reservation.state = WorldReleaseState::Abandoned;
+    reservation.state = RolloutReleaseState::Abandoned;
     transaction.record_attempt_transition(&reservation, attempt)?;
     receipts.publish_promotion_receipt(&canonical_observation(attempt)?)
 }
 
 /// Settles an `attempting` reservation that has no in-progress attempt against its initial attempt.
 fn settle_attempting_reservation<T, R>(
-    reservation: WorldReleaseReservation,
+    reservation: RolloutReleaseReservation,
     transaction: &mut T,
     receipts: &mut R,
-) -> molten_node_host::error::Result<WorldAttemptRecord>
+) -> molten_node_host::error::Result<RolloutAttemptRecord>
 where
     T: WorldPromotionTransactionPort,
     R: WorldPromotionReceiptPort,
@@ -87,7 +87,7 @@ where
             if attempt.reservation_ref == reservation.reservation_ref
                 && matches!(
                     attempt.state,
-                    WorldReleaseState::Observed | WorldReleaseState::Uncertain | WorldReleaseState::Conflict
+                    RolloutReleaseState::Observed | RolloutReleaseState::Uncertain | RolloutReleaseState::Conflict
                 ) =>
         {
             let mut settled = reservation;
@@ -105,26 +105,26 @@ where
 /// The external effect's outcome is unknown: record the attempt and its reservation as uncertain
 /// in one write transaction and publish that observation receipt.
 pub(super) fn record_uncertain_attempt<T, R>(
-    reservation: &WorldReleaseReservation,
+    reservation: &RolloutReleaseReservation,
     attempt_ref: &WorldReleaseAttemptRef,
     transaction: &mut T,
     receipts: &mut R,
-) -> molten_node_host::error::Result<WorldAttemptRecord>
+) -> molten_node_host::error::Result<RolloutAttemptRecord>
 where
     T: WorldPromotionTransactionPort,
     R: WorldPromotionReceiptPort,
 {
-    let attempt = WorldAttemptRecord {
+    let attempt = RolloutAttemptRecord {
         reservation_ref: reservation.reservation_ref.clone(),
         attempt_ref: attempt_ref.clone(),
-        state: WorldReleaseState::Uncertain,
+        state: RolloutReleaseState::Uncertain,
         observation_ref: None,
-        outcome: WorldAttemptOutcome::Unknown,
+        outcome: RolloutAttemptOutcome::Unknown,
         external_completion_proven: false,
     };
     let mut uncertain = reservation.clone();
-    if reservation.state == WorldReleaseState::Attempting {
-        uncertain.state = WorldReleaseState::Uncertain;
+    if reservation.state == RolloutReleaseState::Attempting {
+        uncertain.state = RolloutReleaseState::Uncertain;
     }
     transaction.record_attempt_transition(&uncertain, &attempt)?;
     receipts.publish_promotion_receipt(&canonical_observation(&attempt)?)?;

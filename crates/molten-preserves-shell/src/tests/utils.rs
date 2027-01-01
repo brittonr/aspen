@@ -119,7 +119,7 @@ fn typed_domain_newtypes_parse_format_and_reject_invalid_values() {
 }
 
 #[test]
-fn content_ref_serde_preserves_wire_string_and_rejects_invalid_input() {
+fn content_ref_serde_keeps_wire_string_and_rejects_invalid_input() {
     let valid = "blake3:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     let parsed = super::ContentRef::parse(valid).expect("valid content ref");
     let rendered = serde_json::to_string(&parsed).expect("serialized ref");

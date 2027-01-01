@@ -239,7 +239,7 @@ pub(super) fn start_artifact(
         crate::codec::string(role.as_str()),
         crate::codec::string(invocation_ref),
         crate::codec::string(&command_profile_ref),
-        crate::codec::bool_value(true),
+        crate::codec::true_value(),
         checks(&["parent-observed-start", "raw-process-id-excluded"]),
     ]);
     let artifact_ref = crate::codec::canonical_hash(&value)?;
@@ -266,9 +266,9 @@ pub(super) fn cleanup_artifact(
         crate::codec::string(&client.artifact_ref),
         crate::codec::string(&listener.endpoint_cleanup_ref),
         crate::codec::string(&client.endpoint_cleanup_ref),
-        crate::codec::bool_value(listener_exited),
-        crate::codec::bool_value(client_exited),
-        crate::codec::bool_value(no_orphans),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(listener_exited)),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(client_exited)),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(no_orphans)),
         checks(&[
             "listener-reaped",
             "client-reaped",

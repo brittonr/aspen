@@ -21,7 +21,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         self.actor_admit(Input::Observe(member), logical_tick)?;
         self.actor_current(member, logical_tick)
     }
@@ -31,7 +31,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         self.actor_require_running(member, logical_tick)?;
         self.actor_transition(
             Input::Checkpoint(member),
@@ -45,7 +45,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         self.actor_require_running(member, logical_tick)?;
         self.actor_transition(
             Input::Sleep(member),
@@ -62,7 +62,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         self.actor_require_running(member, logical_tick)?;
         if self.actor_current(member, logical_tick)?.checkpoint_ref.is_none() {
             return Err(crate::node_service_hosting::invalid("actor drain requires its selected durable checkpoint"));
@@ -76,7 +76,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         let current = self.actor_current(member, logical_tick)?;
         if current.checkpoint_ref.is_none() || current.state_ref.is_none() || current.evidence_refs.is_empty() {
             return Err(crate::node_service_hosting::invalid("native actor has no durable checkpoint/state evidence"));
@@ -129,7 +129,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         let group = self.member_group(member)?;
         self.available_group(&group, logical_tick)?;
         let current = self.runtime.instance(member)?;
@@ -159,7 +159,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         input: Input<'_>,
         actions: &[crate::node_service_hosting::RuntimeAction],
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         let (operation, member) = input.parts();
         let request = self.actor_preview(input, logical_tick)?;
         let admission = self.admit(operation, member, &request.input_ref, logical_tick)?;

@@ -10,7 +10,7 @@ const MESSAGE_DELIVERY: &str = "async:message-delivery";
 
 /// The fixture boundary over the real runtime catalog: a protected registry
 /// read in the first step, then a delivery and a sealed send in the second.
-pub(super) fn fixture_boundary(trace: &WorldTransitionTrace) -> WorldReplayObservationBoundary {
+pub(super) fn fixture_boundary(trace: &PlaybackTransitionTrail) -> PlaybackSightingEdge {
     let adapter_cohort_ref = digest("replay-adapter-cohort");
     let protection_profile_ref = digest("replay-protection");
     let inventory = runtime_replay_inventory(&RuntimeInventoryInput {
@@ -40,7 +40,7 @@ pub(super) fn fixture_boundary(trace: &WorldTransitionTrace) -> WorldReplayObser
     .map(ToString::to_string)
     .to_vec();
     reached_sources.sort();
-    let mut ledger = ReplayObservationLedger {
+    let mut ledger = PlaybackSightingLedger {
         schema: REPLAY_OBSERVATION_LEDGER_SCHEMA.to_string(),
         ledger_ref: String::new(),
         inventory_ref: inventory.inventory_ref.clone(),
@@ -49,16 +49,16 @@ pub(super) fn fixture_boundary(trace: &WorldTransitionTrace) -> WorldReplayObser
         slots,
         observations,
     };
-    ledger.ledger_ref = identify_replay_observation_ledger(&ledger).expect("ledger identity");
-    WorldReplayObservationBoundary {
+    ledger.ledger_ref = identify_playback_sighting_ledger(&ledger).expect("ledger identity");
+    PlaybackSightingEdge {
         inventory,
         ledger,
         opaque_diagnostics: Vec::new(),
     }
 }
 
-fn fixture_slot(step_position: u64, logical_position: u64, source_id: &str, operation: &str) -> ReplayObservationSlot {
-    ReplayObservationSlot {
+fn fixture_slot(step_position: u64, logical_position: u64, source_id: &str, operation: &str) -> PlaybackSightingSlot {
+    PlaybackSightingSlot {
         step_position,
         logical_position,
         source_id: source_id.to_string(),
@@ -67,33 +67,33 @@ fn fixture_slot(step_position: u64, logical_position: u64, source_id: &str, oper
     }
 }
 
-fn fixture_observation(inventory: &ReplaySourceInventory, slot: ReplayObservationSlot) -> RecordedReplayObservation {
+fn fixture_observation(inventory: &PlaybackSourceManifest, slot: PlaybackSightingSlot) -> RecordedPlaybackSighting {
     let is_sensitive = inventory.source(&slot.source_id).is_some_and(|source| source.is_sensitive);
-    let mut observation = RecordedReplayObservation {
+    let mut observation = RecordedPlaybackSighting {
         observation_ref: String::new(),
-        outcome: ReplayObservationOutcome::Result {
+        outcome: PlaybackSightingOutcome::Result {
             result_ref: digest(&format!("{}-result", slot.operation_id)),
             byte_length: 16,
         },
         slot,
         protection: if is_sensitive {
-            WorldReplayMemberProtection::Ciphertext {
+            PlaybackMemberProtection::Ciphertext {
                 descriptor_ref: digest("replay-observation-key"),
             }
         } else {
-            WorldReplayMemberProtection::Public
+            PlaybackMemberProtection::Public
         },
         protection_profile_ref: inventory.protection_profile_ref.clone(),
         adapter_cohort_ref: inventory.adapter_cohort_ref.clone(),
         arrival_observation: None,
     };
-    observation.observation_ref = identify_recorded_replay_observation(&observation).expect("observation identity");
+    observation.observation_ref = identify_recorded_playback_sighting(&observation).expect("observation identity");
     observation
 }
 
 /// The demands a faithful transition makes, by step.
 pub(super) fn faithful_demands(
-    boundary: &WorldReplayObservationBoundary,
+    boundary: &PlaybackSightingEdge,
 ) -> std::collections::BTreeMap<u64, Vec<ReplayObservationDemand>> {
     let mut demands = std::collections::BTreeMap::<u64, Vec<ReplayObservationDemand>>::new();
     for slot in &boundary.ledger.slots {
@@ -133,20 +133,20 @@ fn the_runtime_catalog_binds_every_hostcall_effect_and_async_kind_once() {
     }
     assert_eq!(sources.len(), 4 + 7 + 6 + 3, "every hostcall, effect kind, async kind, clock, entropy, scheduler");
     for source in sources.iter().filter(|source| source.is_external_mutation) {
-        assert_eq!(source.handling, ReplaySourceHandling::RecordedObservation, "{} is sealed", source.source_id);
+        assert_eq!(source.handling, PlaybackSourceHandling::RecordedObservation, "{} is sealed", source.source_id);
     }
     let scheduler = sources.iter().find(|source| source.source_id == SCHEDULER_DECISION_SOURCE).expect("scheduler");
-    assert_eq!(scheduler.handling, ReplaySourceHandling::RecordedObservation, "recorded choices are observations");
+    assert_eq!(scheduler.handling, PlaybackSourceHandling::RecordedObservation, "recorded choices are observations");
 }
 
 // r[verify molten.world_replay_boundary.effect_sealing]
 // r[verify molten.world_replay_boundary.verification]
 #[test]
 fn replay_returns_sealed_observations_and_never_repeats_the_send() {
-    let fixture = fixture(WorldReplayProfileKind::Logical);
+    let fixture = fixture(PlaybackProfileKind::Logical);
     let mut transitions = Transitions::demanding(faithful_demands(&fixture.request.boundary));
     let outcome = super::run::run_with_transitions(&fixture, &mut transitions).expect("sealed replay");
-    assert_eq!(outcome.receipt.decision, WorldReplayReceiptDecision::Replayed);
+    assert_eq!(outcome.receipt.decision, PlaybackReceiptDecision::Replayed);
     let served = fixture
         .request
         .boundary
@@ -157,14 +157,14 @@ fn replay_returns_sealed_observations_and_never_repeats_the_send() {
     assert_eq!(transitions.served, served.collect::<Vec<_>>(), "observations are served in logical order");
     assert_eq!(outcome.receipt.boundary.sealed_effects, 1, "the recorded send is returned sealed");
     assert_eq!(outcome.receipt.boundary.repeated_effect_attempts, 0);
-    assert_eq!(outcome.receipt.boundary.claims, vec![ReplayBoundaryClaim::LogicalReplayForProfile]);
+    assert_eq!(outcome.receipt.boundary.claims, vec![PlaybackEdgeClaim::LogicalReplayForProfile]);
     assert_eq!(outcome.plan.ledger_ref, fixture.request.boundary.ledger.ledger_ref);
 }
 
 // r[verify molten.world_replay_boundary.effect_sealing]
 #[test]
 fn an_adapter_that_attempts_the_original_effect_fails_the_replay() {
-    let fixture = fixture(WorldReplayProfileKind::Logical);
+    let fixture = fixture(PlaybackProfileKind::Logical);
     let mut transitions = Transitions::demanding(faithful_demands(&fixture.request.boundary));
     transitions.attempt_effect = Some(TRANSPORT_SEND.to_string());
     let error =
@@ -176,7 +176,7 @@ fn an_adapter_that_attempts_the_original_effect_fails_the_replay() {
 // r[verify molten.world_replay_boundary.ordering]
 #[test]
 fn an_unknown_reordered_misbound_or_skipped_demand_fails_the_replay() {
-    let fixture = fixture(WorldReplayProfileKind::Logical);
+    let fixture = fixture(PlaybackProfileKind::Logical);
     let second = fixture.request.trace.steps[1].position;
     let mut cases = Vec::new();
     let mut unknown = faithful_demands(&fixture.request.boundary);
@@ -201,7 +201,7 @@ fn an_unknown_reordered_misbound_or_skipped_demand_fails_the_replay() {
 // r[verify molten.world_commit.replay_sealed_observation_and_full_comparison]
 #[test]
 fn a_denied_demand_is_not_consumed_and_fails_the_step_even_when_ignored() {
-    let fixture = fixture(WorldReplayProfileKind::Logical);
+    let fixture = fixture(PlaybackProfileKind::Logical);
     let first = fixture.request.trace.steps[0].position;
     let faithful = faithful_demands(&fixture.request.boundary);
     let bound = faithful.get(&first).expect("first step")[0].clone();
@@ -228,7 +228,7 @@ fn a_denied_demand_is_not_consumed_and_fails_the_step_even_when_ignored() {
 // r[verify molten.world_commit.replay_sealed_observation_and_full_comparison]
 #[test]
 fn a_transition_that_swallows_a_misbound_demand_error_fails_the_replay() {
-    let fixture = fixture(WorldReplayProfileKind::Logical);
+    let fixture = fixture(PlaybackProfileKind::Logical);
     let second = fixture.request.trace.steps[1].position;
     let mut misbound = faithful_demands(&fixture.request.boundary);
     misbound.get_mut(&second).expect("second step")[1].request_ref = digest("another-request");
@@ -241,5 +241,5 @@ fn a_transition_that_swallows_a_misbound_demand_error_fails_the_replay() {
     let mut faithful = Transitions::for_fixture(&fixture);
     faithful.ignore_denials = true;
     let outcome = super::run::run_with_transitions(&fixture, &mut faithful).expect("faithful replay");
-    assert_eq!(outcome.receipt.decision, WorldReplayReceiptDecision::Replayed);
+    assert_eq!(outcome.receipt.decision, PlaybackReceiptDecision::Replayed);
 }

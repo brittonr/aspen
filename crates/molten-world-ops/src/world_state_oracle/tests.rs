@@ -24,40 +24,40 @@ fn process_oracle_rejects_ambient_relative_paths_and_invalid_source() {
     assert_eq!(error.code, "oracle-adapter-ref-invalid");
 }
 
-fn source_descriptor() -> OracleSourceDescriptor {
+fn source_descriptor() -> ExternalOriginDescriptor {
     standard_source_descriptor("blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_string())
 }
 
 #[test]
 fn canonical_records_bind_source_observation_comparison_and_consumer() {
     let source = source_descriptor();
-    let rows = vec![SemanticStateRow {
+    let rows = vec![SemanticLedgerRow {
         key: "alpha".to_string(),
         value: "one".to_string(),
     }];
-    let expected = build_oracle_observation(&source, OracleObservationInput {
+    let expected = build_external_observation(&source, ExternalSightingInput {
         adapter_ref: "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".to_string(),
-        case: OracleCaseKind::HistoryIndependentState,
+        case: ExternalCaseKind::HistoryIndependentState,
         branch: Some("main".to_string()),
         rows: rows.clone(),
-        outcome: OracleOutcome::EqualState,
+        outcome: ExternalOutcome::EqualState,
         backend_root: Some("backend-root-a".to_string()),
         diagnostics: Vec::new(),
     })
     .expect("expected observation");
-    let observed = build_oracle_observation(&source, OracleObservationInput {
+    let observed = build_external_observation(&source, ExternalSightingInput {
         adapter_ref: "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".to_string(),
-        case: OracleCaseKind::HistoryIndependentState,
+        case: ExternalCaseKind::HistoryIndependentState,
         branch: Some("main".to_string()),
         rows,
-        outcome: OracleOutcome::EqualState,
+        outcome: ExternalOutcome::EqualState,
         backend_root: Some("backend-root-b".to_string()),
         diagnostics: Vec::new(),
     })
     .expect("observed observation");
-    let comparison = compare_oracle_observations(&expected, &observed).expect("comparison");
-    let projection =
-        project_oracle_evidence(OracleConsumer::WorldBenchmark, &observed, &comparison).expect("benchmark projection");
+    let comparison = compare_external_observations(&expected, &observed).expect("comparison");
+    let projection = project_external_evidence(ExternalConsumer::WorldBenchmark, &observed, &comparison)
+        .expect("benchmark projection");
 
     let source_record = canonical_oracle_source(&source).expect("source record");
     let observation_record = canonical_oracle_observation(&observed).expect("observation record");

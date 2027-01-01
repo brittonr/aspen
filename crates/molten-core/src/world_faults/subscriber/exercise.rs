@@ -5,15 +5,15 @@ use crate::no_std_prelude::*;
 
 /// Model subscriber restart in process, retaining the stream and only the acknowledged cursor.
 /// This does not exercise process crashes, storage durability, or physical power loss.
-pub fn exercise_committed_subscriber_case(
+pub fn drill_committed_listener_case(
     case: &CommittedSubscriberCase,
-) -> Result<CommittedSubscriberObservation, Vec<WorldFaultIssue>> {
-    let issues = validate_committed_subscriber_case(case);
+) -> Result<CommittedSubscriberSighting, Vec<ChaosError>> {
+    let issues = validate_committed_listener_case(case);
     if !issues.is_empty() {
         return Err(issues);
     }
     let mut stream =
-        crate::committed_stream::new_stream(&case.service_id, case.stream_epoch).map_err(|_| failure("new-stream"))?;
+        crate::committed_stream::new_journal(&case.service_id, case.stream_epoch).map_err(|_| failure("new-stream"))?;
     let baseline = crate::committed_stream::commit_transition(&mut stream, &crate::committed_stream::CommitInput {
         payload_ref: reference("committed-subscriber:baseline-payload"),
         state_ref: reference("committed-subscriber:baseline-state"),
@@ -23,7 +23,7 @@ pub fn exercise_committed_subscriber_case(
     .map_err(|_| failure("baseline-commit"))?;
     let checkpoint_before = baseline
         .first()
-        .map(crate::committed_stream::StreamCursor::after)
+        .map(crate::committed_stream::JournalCursor::after)
         .ok_or_else(|| failure("baseline-event"))?;
     let published = crate::committed_stream::commit_transition(&mut stream, &crate::committed_stream::CommitInput {
         payload_ref: reference("committed-subscriber:published-payload"),
@@ -40,7 +40,7 @@ pub fn exercise_committed_subscriber_case(
     combined.extend_from_slice(&delivered_before_restart);
     combined.extend_from_slice(&delivered_after_restart);
     let deduplicated = crate::committed_stream::deduplicate_events(&combined).events;
-    Ok(CommittedSubscriberObservation {
+    Ok(CommittedSubscriberSighting {
         case_id: case.case_id.clone(),
         phase: case.phase,
         checkpoint_before,
@@ -54,10 +54,10 @@ pub fn exercise_committed_subscriber_case(
 }
 
 fn unacknowledged_page(
-    stream: &crate::committed_stream::CommittedChangeStream,
-    checkpoint: &crate::committed_stream::StreamCursor,
+    stream: &crate::committed_stream::SealedChangeJournal,
+    checkpoint: &crate::committed_stream::JournalCursor,
     buffer_bound: u32,
-) -> Result<Vec<crate::committed_stream::CommittedChangeEvent>, Vec<WorldFaultIssue>> {
+) -> Result<Vec<crate::committed_stream::SealedChangeEvent>, Vec<ChaosError>> {
     match crate::committed_stream::subscribe(stream, checkpoint, buffer_bound)
         .map_err(|_| failure("pre-restart-subscription"))?
     {
@@ -71,15 +71,15 @@ fn unacknowledged_page(
 }
 
 fn resumed_pages(
-    stream: &crate::committed_stream::CommittedChangeStream,
-    checkpoint: &crate::committed_stream::StreamCursor,
+    stream: &crate::committed_stream::SealedChangeJournal,
+    checkpoint: &crate::committed_stream::JournalCursor,
     case: &CommittedSubscriberCase,
-) -> Result<Vec<crate::committed_stream::CommittedChangeEvent>, Vec<WorldFaultIssue>> {
+) -> Result<Vec<crate::committed_stream::SealedChangeEvent>, Vec<ChaosError>> {
     let Ok(event_count) = usize::try_from(case.event_count) else {
-        return Err(vec![WorldFaultIssue::SubscriberInvalidCase("event-count")]);
+        return Err(vec![ChaosError::SubscriberInvalidCase("event-count")]);
     };
     let Ok(buffer_bound) = usize::try_from(case.buffer_bound) else {
-        return Err(vec![WorldFaultIssue::SubscriberInvalidCase("buffer-bound")]);
+        return Err(vec![ChaosError::SubscriberInvalidCase("buffer-bound")]);
     };
     let mut acknowledged = checkpoint.clone();
     let mut delivered = Vec::with_capacity(event_count);
@@ -105,6 +105,6 @@ fn resumed_pages(
     Ok(delivered)
 }
 
-fn failure(field: &'static str) -> Vec<WorldFaultIssue> {
-    vec![WorldFaultIssue::SubscriberObservationMismatch(field)]
+fn failure(field: &'static str) -> Vec<ChaosError> {
+    vec![ChaosError::SubscriberObservationMismatch(field)]
 }

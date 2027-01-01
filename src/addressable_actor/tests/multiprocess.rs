@@ -27,7 +27,7 @@ fn restart_recovers_state_and_fences_stale_generation() {
     let actor_key = key();
     let initial = initial_state(&profile, &actor_key);
     let actor_key_ref = initial.actor_key_ref.clone();
-    let wake_request = request(&initial, "parent-wake", INITIAL_TICK, ActorOperation::Wake { reason: message_wake() });
+    let wake_request = request(&initial, "parent-wake", INITIAL_TICK, EntityOperation::Wake { reason: message_wake() });
     let mut effects = MemoryEffectPort::succeeding(WAKE_EFFECT_COUNT);
     let mut statuses = MemoryStatusPort::default();
     let current_generation = {
@@ -46,7 +46,7 @@ fn restart_recovers_state_and_fences_stale_generation() {
         replacement.extension_generation = replacement.extension_generation.saturating_add(1);
         replacement.lifecycle_sequence = replacement.lifecycle_sequence.saturating_add(1);
         replacement.revision = replacement.revision.saturating_add(1);
-        replacement.phase = ActorPhase::Dormant;
+        replacement.phase = EntityPhase::Dormant;
         replacement.active_wake_ref = None;
         let replacement = PublishedState::from_state(replacement);
         let observation = store
@@ -74,7 +74,7 @@ fn restart_recovers_state_and_fences_stale_generation() {
     let store = Local::open(&storage, ENGINE_EPOCH).expect("reopened actor store");
     let observed = store.load(&actor_key_ref).expect("read final actor state").expect("final actor state");
     assert_eq!(observed.state.extension_generation, current_generation);
-    assert_eq!(observed.state.phase, ActorPhase::Starting);
+    assert_eq!(observed.state.phase, EntityPhase::Starting);
 }
 
 #[test]
@@ -93,7 +93,7 @@ fn child_process() {
         .expect("child storage namespace");
     let profile = profile();
     let actor_key = key();
-    let actor_key_ref = identify_actor_key(&actor_key);
+    let actor_key_ref = identify_entity_key(&actor_key);
     let mut store = Local::open(&storage, ENGINE_EPOCH).expect("child actor store");
     let published = store.load(&actor_key_ref).expect("child actor state read").expect("child actor state");
     let mut wake_request = request(
@@ -104,7 +104,7 @@ fn child_process() {
             "child-current"
         },
         IDLE_TICK,
-        ActorOperation::Wake { reason: message_wake() },
+        EntityOperation::Wake { reason: message_wake() },
     );
     if mode == CHILD_MODE_STALE {
         wake_request.extension_generation = wake_request.extension_generation.saturating_sub(1);
@@ -123,12 +123,12 @@ fn child_process() {
     match mode.as_str() {
         CHILD_MODE_STALE => {
             assert_eq!(outcome.receipt.status, ServiceStatus::Denied);
-            assert_eq!(outcome.transition.issue, Some(ActorIssue::StaleGeneration));
+            assert_eq!(outcome.transition.issue, Some(EntityError::StaleGeneration));
             assert_eq!(effects.execution_calls, 0);
         }
         CHILD_MODE_CURRENT => {
             assert_eq!(outcome.receipt.status, ServiceStatus::Applied);
-            assert_eq!(outcome.final_state.state.phase, ActorPhase::Starting);
+            assert_eq!(outcome.final_state.state.phase, EntityPhase::Starting);
         }
         other => panic!("unsupported actor child mode {other}"),
     }

@@ -10,8 +10,9 @@ fn artifact_auth_dual_run_maps_current_identity_without_promoting_authority() {
     let profile = production_profile();
     let handle = handle(KeyPurpose::EvidenceSigning, GENERATION_ONE, KeyCurrentness::Current);
     let request = verification_request(&profile, &handle);
-    let standalone = standalone_observation(&handle.public_key_ref, true).expect("standalone observation");
-    let report = evaluate_artifact_auth_dual_run(&MoltenArtifactAuthObservation {
+    let standalone =
+        standalone_observation(&handle.public_key_ref, VerificationVerdict::Verified).expect("standalone observation");
+    let report = evaluate_artifact_auth_dual_run(&ArtifactAuthObservation {
         profile: &profile,
         request: &request,
         producer_id: "molten-evidence-producer",
@@ -41,8 +42,9 @@ fn artifact_auth_dual_run_classifies_tamper_revocation_and_false_parity() {
     let mut tampered = verification_request(&profile, &current_handle);
     tampered.observed.payload_ref = test_ref("tampered-payload");
     tampered.cryptographic_verification_passed = false;
-    let rejected = standalone_observation(&current_handle.public_key_ref, false).expect("rejected observation");
-    let report = evaluate_artifact_auth_dual_run(&MoltenArtifactAuthObservation {
+    let rejected = standalone_observation(&current_handle.public_key_ref, VerificationVerdict::Unverified)
+        .expect("rejected observation");
+    let report = evaluate_artifact_auth_dual_run(&ArtifactAuthObservation {
         profile: &profile,
         request: &tampered,
         producer_id: "molten-evidence-producer",
@@ -54,8 +56,9 @@ fn artifact_auth_dual_run_classifies_tamper_revocation_and_false_parity() {
     assert!(report.compatibility.mapped_failure_causes.contains(&"payload".to_string()));
     assert!(report.compatibility.mapped_failure_causes.contains(&"signature".to_string()));
 
-    let standalone_pass = standalone_observation(&current_handle.public_key_ref, true).expect("passing observation");
-    let false_parity = evaluate_artifact_auth_dual_run(&MoltenArtifactAuthObservation {
+    let standalone_pass = standalone_observation(&current_handle.public_key_ref, VerificationVerdict::Verified)
+        .expect("passing observation");
+    let false_parity = evaluate_artifact_auth_dual_run(&ArtifactAuthObservation {
         profile: &profile,
         request: &tampered,
         producer_id: "molten-evidence-producer",
@@ -68,8 +71,9 @@ fn artifact_auth_dual_run_classifies_tamper_revocation_and_false_parity() {
 
     let revoked_handle = handle(KeyPurpose::EvidenceSigning, GENERATION_ONE, KeyCurrentness::Revoked);
     let revoked_request = verification_request(&profile, &revoked_handle);
-    let revoked_crypto = standalone_observation(&revoked_handle.public_key_ref, true).expect("revoked observation");
-    let revoked = evaluate_artifact_auth_dual_run(&MoltenArtifactAuthObservation {
+    let revoked_crypto = standalone_observation(&revoked_handle.public_key_ref, VerificationVerdict::Verified)
+        .expect("revoked observation");
+    let revoked = evaluate_artifact_auth_dual_run(&ArtifactAuthObservation {
         profile: &profile,
         request: &revoked_request,
         producer_id: "molten-evidence-producer",
@@ -98,7 +102,7 @@ fn artifact_auth_rejects_lossy_key_mapping_and_keeps_overlap_verification_bounde
         verified: true,
         failure_code: None,
     };
-    let malformed_report = evaluate_artifact_auth_dual_run(&MoltenArtifactAuthObservation {
+    let malformed_report = evaluate_artifact_auth_dual_run(&ArtifactAuthObservation {
         profile: &profile,
         request: &malformed_request,
         producer_id: "molten-evidence-producer",
@@ -111,8 +115,9 @@ fn artifact_auth_rejects_lossy_key_mapping_and_keeps_overlap_verification_bounde
 
     let overlap_handle = handle(KeyPurpose::EvidenceSigning, GENERATION_ONE, KeyCurrentness::Overlap);
     let overlap_request = verification_request(&profile, &overlap_handle);
-    let overlap_crypto = standalone_observation(&overlap_handle.public_key_ref, true).expect("overlap observation");
-    let overlap = evaluate_artifact_auth_dual_run(&MoltenArtifactAuthObservation {
+    let overlap_crypto = standalone_observation(&overlap_handle.public_key_ref, VerificationVerdict::Verified)
+        .expect("overlap observation");
+    let overlap = evaluate_artifact_auth_dual_run(&ArtifactAuthObservation {
         profile: &profile,
         request: &overlap_request,
         producer_id: "molten-evidence-producer",
@@ -134,13 +139,13 @@ fn artifact_auth_blocks_profile_context_generation_and_key_drift() {
 
     let mut wrong_profile = verification_request(&profile, &current_handle);
     wrong_profile.profile_ref = test_ref("wrong-profile");
-    let wrong_profile_report = evaluate_artifact_auth_dual_run(&MoltenArtifactAuthObservation {
+    let wrong_profile_report = evaluate_artifact_auth_dual_run(&ArtifactAuthObservation {
         profile: &profile,
         request: &wrong_profile,
         producer_id: "molten-evidence-producer",
         key_id: "evidence-signing-key",
         currentness_ref: &current_handle.currentness_evidence_ref,
-        standalone_cryptographic: standalone_observation(&current_handle.public_key_ref, true)
+        standalone_cryptographic: standalone_observation(&current_handle.public_key_ref, VerificationVerdict::Verified)
             .expect("profile observation"),
     });
     assert!(wrong_profile_report.compatibility.decision_drift);
@@ -149,14 +154,17 @@ fn artifact_auth_blocks_profile_context_generation_and_key_drift() {
     let mut wrong_context = verification_request(&profile, &current_handle);
     wrong_context.observed.verifier_context_ref = test_ref("wrong-verifier-context");
     wrong_context.cryptographic_verification_passed = false;
-    let wrong_context_report = evaluate_artifact_auth_dual_run(&MoltenArtifactAuthObservation {
+    let wrong_context_report = evaluate_artifact_auth_dual_run(&ArtifactAuthObservation {
         profile: &profile,
         request: &wrong_context,
         producer_id: "molten-evidence-producer",
         key_id: "evidence-signing-key",
         currentness_ref: &current_handle.currentness_evidence_ref,
-        standalone_cryptographic: standalone_observation(&current_handle.public_key_ref, false)
-            .expect("context observation"),
+        standalone_cryptographic: standalone_observation(
+            &current_handle.public_key_ref,
+            VerificationVerdict::Unverified,
+        )
+        .expect("context observation"),
     });
     assert!(wrong_context_report.compatibility.case_explained);
     assert!(wrong_context_report.compatibility.mapped_failure_causes.contains(&"verifier-context".to_string()));
@@ -164,39 +172,46 @@ fn artifact_auth_blocks_profile_context_generation_and_key_drift() {
     let mut stale_generation = verification_request(&profile, &current_handle);
     stale_generation.observed.generation = GENERATION_TWO;
     stale_generation.cryptographic_verification_passed = false;
-    let stale_report = evaluate_artifact_auth_dual_run(&MoltenArtifactAuthObservation {
+    let stale_report = evaluate_artifact_auth_dual_run(&ArtifactAuthObservation {
         profile: &profile,
         request: &stale_generation,
         producer_id: "molten-evidence-producer",
         key_id: "evidence-signing-key",
         currentness_ref: &current_handle.currentness_evidence_ref,
-        standalone_cryptographic: standalone_observation(&current_handle.public_key_ref, false)
-            .expect("stale observation"),
+        standalone_cryptographic: standalone_observation(
+            &current_handle.public_key_ref,
+            VerificationVerdict::Unverified,
+        )
+        .expect("stale observation"),
     });
     assert!(stale_report.compatibility.case_explained);
     assert!(stale_report.compatibility.mapped_failure_causes.contains(&"generation".to_string()));
 
     let wrong_key_ref = test_ref("wrong-standalone-key");
-    let wrong_key_report = evaluate_artifact_auth_dual_run(&MoltenArtifactAuthObservation {
+    let wrong_key_report = evaluate_artifact_auth_dual_run(&ArtifactAuthObservation {
         profile: &profile,
         request: &verification_request(&profile, &current_handle),
         producer_id: "molten-evidence-producer",
         key_id: "evidence-signing-key",
         currentness_ref: &current_handle.currentness_evidence_ref,
-        standalone_cryptographic: standalone_observation(&wrong_key_ref, true).expect("wrong-key observation"),
+        standalone_cryptographic: standalone_observation(&wrong_key_ref, VerificationVerdict::Verified)
+            .expect("wrong-key observation"),
     });
     assert!(!wrong_key_report.compatibility.case_explained);
     assert!(wrong_key_report.compatibility.blockers.contains(&"identity-drift".to_string()));
 
     let superseded_handle = handle(KeyPurpose::EvidenceSigning, GENERATION_ONE, KeyCurrentness::Superseded);
-    let superseded_report = evaluate_artifact_auth_dual_run(&MoltenArtifactAuthObservation {
+    let superseded_report = evaluate_artifact_auth_dual_run(&ArtifactAuthObservation {
         profile: &profile,
         request: &verification_request(&profile, &superseded_handle),
         producer_id: "molten-evidence-producer",
         key_id: "evidence-signing-key",
         currentness_ref: &superseded_handle.currentness_evidence_ref,
-        standalone_cryptographic: standalone_observation(&superseded_handle.public_key_ref, true)
-            .expect("superseded observation"),
+        standalone_cryptographic: standalone_observation(
+            &superseded_handle.public_key_ref,
+            VerificationVerdict::Verified,
+        )
+        .expect("superseded observation"),
     });
     assert!(superseded_report.compatibility.case_explained);
     assert!(superseded_report.compatibility.mapped_failure_causes.contains(&"currentness".to_string()));

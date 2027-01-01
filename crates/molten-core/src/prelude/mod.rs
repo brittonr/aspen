@@ -68,24 +68,24 @@ mod stack_exports {
 }
 
 mod commit_types {
-    pub use crate::world_commit::CapturePlan;
-    pub use crate::world_commit::CaptureRequest;
     pub use crate::world_commit::ClosureReport;
     pub use crate::world_commit::ClosureRequest;
+    pub use crate::world_commit::RecordPlan;
+    pub use crate::world_commit::RecordRequest;
     pub use crate::world_commit::RestorePlan;
+    pub use crate::world_commit::RevisionBase;
+    pub use crate::world_commit::RevisionRootRef;
     pub use crate::world_commit::RootKind;
     pub use crate::world_commit::SnapshotProfile;
     pub use crate::world_commit::SnapshotProfileKind;
-    pub use crate::world_commit::WorldCommitCore;
     pub use crate::world_commit::WorldCommitRef;
-    pub use crate::world_commit::WorldRootRef;
 }
 
 mod commit_ops {
     pub use crate::world_commit::compare_revision_rechecks;
-    pub use crate::world_commit::identify_world_commit;
-    pub use crate::world_commit::plan_capture;
-    pub use crate::world_commit::plan_restore;
+    pub use crate::world_commit::identify_revision;
+    pub use crate::world_commit::plan_record;
+    pub use crate::world_commit::plan_recover;
     pub use crate::world_commit::validate_closure;
 }
 

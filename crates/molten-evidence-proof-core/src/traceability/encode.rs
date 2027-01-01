@@ -22,7 +22,9 @@ pub(super) fn manifest_value(
         molten_preserves_core::build::record("summary", vec![summary_value(summary)?]),
         molten_preserves_core::build::record("policy", vec![molten_preserves_core::build::record(
             "receipt-backed-required",
-            vec![molten_preserves_core::build::bool_value(require_receipt_backed)],
+            vec![molten_preserves_core::build::bool_value(
+                molten_preserves_core::build::BooleanAtom::from(require_receipt_backed),
+            )],
         )]),
         status_checks(&[
             ("requirements-enumerated", !entries.is_empty()),
@@ -82,7 +84,9 @@ fn entry_value(entry: &TraceabilityEntry) -> Result<molten_preserves_core::model
         )]),
         molten_preserves_core::build::record("source", vec![molten_preserves_core::build::string(&entry.source)]),
         molten_preserves_core::build::record("kind", vec![molten_preserves_core::build::string(&entry.kind)]),
-        molten_preserves_core::build::record("changed", vec![molten_preserves_core::build::bool_value(entry.changed)]),
+        molten_preserves_core::build::record("changed", vec![molten_preserves_core::build::bool_value(
+            molten_preserves_core::build::BooleanAtom::from(entry.changed),
+        )]),
         molten_preserves_core::build::record("status", vec![molten_preserves_core::build::string(&entry.status)]),
         molten_preserves_core::build::record("positive", vec![molten_preserves_core::build::sequence(
             evidence_values(&entry.positive)?,
@@ -117,10 +121,10 @@ fn evidence_value(item: &VerificationEvidence) -> Result<molten_preserves_core::
             &item.artifact_refs,
         )?)]),
         molten_preserves_core::build::record("target-exists", vec![molten_preserves_core::build::bool_value(
-            item.target_exists,
+            molten_preserves_core::build::BooleanAtom::from(item.target_exists),
         )]),
         molten_preserves_core::build::record("artifact-present", vec![molten_preserves_core::build::bool_value(
-            item.artifact_present,
+            molten_preserves_core::build::BooleanAtom::from(item.artifact_present),
         )]),
         molten_preserves_core::build::record("source", vec![molten_preserves_core::build::string(&item.source)]),
         molten_preserves_core::build::record("receipt", vec![molten_preserves_core::build::optional_ref_value(

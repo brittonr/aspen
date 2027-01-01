@@ -53,13 +53,13 @@ impl MarbleBackend {
             min_compaction_files: MIN_COMPACTION_FILES,
         }
         .open()
-        .map_err(|error| heap_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?;
+        .map_err(|error| heap_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?;
         let (high_water, _) = heap.free_object_ids();
         let mut recovery = IndexRecovery::new(profile.layout, profile.max_object_bytes);
         for object_id in heap.allocated_object_ids() {
             let object = heap
                 .read(object_id)
-                .map_err(|error| heap_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?;
+                .map_err(|error| heap_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?;
             if let Some(object) = object {
                 recovery.observe(object_id, &object);
             }
@@ -99,7 +99,7 @@ impl MarbleBackend {
     }
 
     /// Read one block: the in-flight batch, then the cache, then the heap.
-    pub(super) fn read_block(&mut self, node_ref: &NodeRef) -> ProllyPortResult<Option<Vec<u8>>> {
+    pub(super) fn read_block(&mut self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>> {
         self.ensure_serving()?;
         let Ok(digest) = digest_of_node_ref(node_ref) else {
             return Ok(None);
@@ -123,7 +123,7 @@ impl MarbleBackend {
         let object = self
             .heap
             .read(object_id)
-            .map_err(|error| heap_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?
+            .map_err(|error| heap_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?
             .ok_or_else(|| ProllyPortError::new("prolly-marble-corrupt", "an indexed object is missing", false))?;
         let frame = decode_block_frame(&object, self.profile.max_object_bytes)
             .map_err(|issue| issue_error("prolly-marble-corrupt", &issue))?;
@@ -181,7 +181,7 @@ impl MarbleBackend {
         self.in_flight = Some(InFlightBatch::begin(&plan));
         let written = self.write_objects(
             frames.iter().map(|(object_id, frame)| (*object_id, Some(frame.as_slice()))),
-            ProllyPortPhase::Staging,
+            MerklePortPhase::Staging,
         );
         let batch = self.in_flight.take().unwrap_or_default();
         let observation = match written {
@@ -220,12 +220,12 @@ impl MarbleBackend {
         let mut catalog = self.catalog.clone();
         catalog.heads.insert(map_id, super::super::store::encode_head(next)?);
         catalog.retention_generation = catalog.retention_generation.saturating_add(1);
-        self.write_catalog(catalog, ProllyPortPhase::Publication)?;
+        self.write_catalog(catalog, MerklePortPhase::Publication)?;
         Ok(ProllyPublicationObservation::Applied)
     }
 
     /// Rewrite the catalog object as one batch, then adopt it.
-    pub(super) fn write_catalog(&mut self, next: MarbleCatalog, phase: ProllyPortPhase) -> ProllyPortResult<()> {
+    pub(super) fn write_catalog(&mut self, next: MarbleCatalog, phase: MerklePortPhase) -> ProllyPortResult<()> {
         let bytes = encode_catalog(&next).map_err(|issue| issue_error("prolly-marble-catalog", &issue))?;
         let catalog_id = self.profile.layout.catalog_id();
         self.write_objects([(catalog_id, Some(bytes.as_slice()))], phase)?;
@@ -238,12 +238,12 @@ impl MarbleBackend {
     pub(super) fn write_objects<'a>(
         &mut self,
         objects: impl IntoIterator<Item = (u64, Option<&'a [u8]>)>,
-        phase: ProllyPortPhase,
+        phase: MerklePortPhase,
     ) -> ProllyPortResult<()> {
         let written = self.heap.write_batch(objects);
         written.map_err(|error| {
             self.is_poisoned = true;
-            heap_error(phase, ProllyPortFailureKind::Commit, error)
+            heap_error(phase, MerklePortFailureKind::Commit, error)
         })
     }
 
@@ -260,12 +260,11 @@ impl MarbleBackend {
 }
 
 pub(super) fn heap_error(
-    phase: ProllyPortPhase,
-    kind: ProllyPortFailureKind,
+    phase: MerklePortPhase,
+    kind: MerklePortFailureKind,
     error: impl std::fmt::Display,
 ) -> ProllyPortError {
-    let outcome = classify_port_failure(phase, kind);
-    ProllyPortError::new("prolly-marble", error.to_string(), outcome.is_unknown())
+    crate::store::classified_port_error("prolly-marble", phase, kind, error)
 }
 
 pub(super) fn issue_error(code: &'static str, issue: &MarbleStoreIssue) -> ProllyPortError {

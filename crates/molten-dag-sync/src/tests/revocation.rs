@@ -7,7 +7,7 @@ struct RevokingAuthority {
 }
 
 impl DagAuthorityPort for RevokingAuthority {
-    fn observe_authority(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagAuthorityObservation> {
+    fn observe_authority(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagAuthorityObservation> {
         self.observations += 1;
         Ok(DagAuthorityObservation {
             authority_ref: digest('7'),
@@ -27,7 +27,7 @@ struct ReleasingResources {
 }
 
 impl DagResourcePort for ReleasingResources {
-    fn reserve(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagResourceObservation> {
+    fn reserve(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagResourceObservation> {
         Ok(DagResourceObservation {
             reservation_ref: digest('8'),
             plan_ref: plan.plan_ref.clone(),
@@ -37,7 +37,7 @@ impl DagResourcePort for ReleasingResources {
 
     fn confirm(
         &mut self,
-        plan: &DagSyncPlan,
+        plan: &GraphPullPlan,
         reservation_ref: &str,
     ) -> molten_node_host::error::Result<DagResourceObservation> {
         self.confirmations += 1;
@@ -92,7 +92,7 @@ fn authority_revoked_mid_transfer_stops_the_next_fetch() {
     .expect("positive control");
     let requests = control.plan.requests.len();
     assert!(requests >= 2, "fixture must transfer more than one object, got {requests}");
-    assert_eq!(control.receipt.decision, DagSyncDecision::Complete);
+    assert_eq!(control.receipt.decision, GraphPullDecision::Complete);
 
     // The plan-time observation and the first fetch are admitted; revocation lands before the second.
     let mut transport = Transport {

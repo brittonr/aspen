@@ -24,8 +24,8 @@ struct IntentMaterialDocument {
 
 pub(super) fn parse_intent(
     document: IntentDocument,
-) -> molten::failures::Result<molten_core::world_promotion::WorldEffectIntent> {
-    Ok(molten_core::world_promotion::WorldEffectIntent {
+) -> molten::failures::Result<molten_core::world_promotion::RolloutEffectIntent> {
+    Ok(molten_core::world_promotion::RolloutEffectIntent {
         intent_ref: molten_core::world_promotion::WorldEffectIntentRef::new(document.intent_ref)
             .map_err(super::reference_error)?,
         semantic_ref: molten_core::world_promotion::WorldSemanticIntentRef::new(document.semantic_ref)
@@ -66,7 +66,9 @@ pub(super) fn publish_intent(
     Ok(())
 }
 
-fn parse_release_class(value: &str) -> molten::failures::Result<molten_core::world_promotion::WorldIntentReleaseClass> {
-    molten_core::world_promotion::WorldIntentReleaseClass::parse(value)
+fn parse_release_class(
+    value: &str,
+) -> molten::failures::Result<molten_core::world_promotion::RolloutIntentReleaseClass> {
+    molten_core::world_promotion::RolloutIntentReleaseClass::parse(value)
         .ok_or_else(|| molten::failures::Failure::invalid_harness("unsupported intent release class"))
 }

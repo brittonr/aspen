@@ -45,16 +45,16 @@ pub struct CanonicalWorldMergeResult {
 
 #[derive(Debug, Clone)]
 pub struct WorldMergeResultInput<'a> {
-    pub plan: &'a molten_core::world_merge::WorldMergePlan,
+    pub plan: &'a molten_core::world_merge::JoinPlan,
     pub result_commit: Option<&'a molten_core::world_commit::WorldCommitRef>,
-    pub output_roots: &'a [molten_core::world_commit::WorldRootRef],
+    pub output_roots: &'a [molten_core::world_commit::RevisionRootRef],
     pub authority_ref: &'a str,
     pub decision: &'a str,
     pub issues: &'a [String],
 }
 
 pub fn canonical_world_diff(
-    report: &molten_core::world_merge::WorldDiffReport,
+    report: &molten_core::world_merge::JoinDiffReport,
 ) -> molten_node_host::error::Result<CanonicalWorldDiff> {
     let roots = report
         .roots
@@ -80,7 +80,7 @@ pub fn canonical_world_diff(
 }
 
 pub fn canonical_world_merge_plan(
-    plan: &molten_core::world_merge::WorldMergePlan,
+    plan: &molten_core::world_merge::JoinPlan,
 ) -> molten_node_host::error::Result<CanonicalWorldMergePlan> {
     let outputs = plan.outputs.iter().map(output_value).collect();
     let conflicts = plan.conflicts.iter().map(conflict_value).collect();
@@ -107,8 +107,8 @@ pub fn canonical_world_merge_plan(
 }
 
 pub fn canonical_world_merge_conflict(
-    plan: &molten_core::world_merge::WorldMergePlan,
-    conflict: &molten_core::world_merge::WorldMergeConflict,
+    plan: &molten_core::world_merge::JoinPlan,
+    conflict: &molten_core::world_merge::JoinConflict,
 ) -> molten_node_host::error::Result<CanonicalWorldMergeConflict> {
     let value = molten_preserves_shell::record(WORLD_MERGE_CONFLICT_RECORD, vec![
         molten_preserves_shell::string(molten_core::world_merge::WORLD_MERGE_CONFLICT_SCHEMA),
@@ -133,9 +133,9 @@ pub fn canonical_world_merge_conflict(
 }
 
 pub fn canonical_generated_world_root(
-    output: &molten_core::world_merge::WorldMergedRoot,
-) -> molten_node_host::error::Result<(molten_core::world_commit::WorldRootRef, Vec<u8>)> {
-    let molten_core::world_merge::WorldMergeOutput::Generated(generated) = &output.output else {
+    output: &molten_core::world_merge::JoinMergedRoot,
+) -> molten_node_host::error::Result<(molten_core::world_commit::RevisionRootRef, Vec<u8>)> {
+    let molten_core::world_merge::JoinOutput::Generated(generated) = &output.output else {
         return Err(molten_node_host::error::Failure::invalid_harness("merge output is not generated data"));
     };
     let mut entries = generated.values.iter().collect::<Vec<_>>();
@@ -160,7 +160,7 @@ pub fn canonical_generated_world_root(
         ),
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    let root = molten_core::world_commit::WorldRootRef::parse(
+    let root = molten_core::world_commit::RevisionRootRef::parse(
         output.kind,
         molten_preserves_shell::content_ref_from_bytes(&bytes),
     )
@@ -183,7 +183,10 @@ pub fn canonical_world_merge_result(
                 input.result_commit.map(molten_core::world_commit::WorldCommitRef::as_str),
             ),
         ),
-        field("output-roots", refs(input.output_roots.iter().map(molten_core::world_commit::WorldRootRef::as_str))),
+        field(
+            "output-roots",
+            refs(input.output_roots.iter().map(molten_core::world_commit::RevisionRootRef::as_str)),
+        ),
         field("authority-ref", molten_preserves_shell::string(input.authority_ref)),
         field(
             "issues",
@@ -208,7 +211,7 @@ fn canonical_diff(value: preserves::IOValue) -> molten_node_host::error::Result<
     })
 }
 
-fn migration_value(evidence: &molten_core::world_merge::WorldMigrationEvidence) -> preserves::IOValue {
+fn migration_value(evidence: &molten_core::world_merge::JoinEvolutionEvidence) -> preserves::IOValue {
     let conversion = evidence.conversion();
     let binding = conversion.binding();
     molten_preserves_shell::record("merge-migration", vec![
@@ -226,20 +229,20 @@ fn migration_value(evidence: &molten_core::world_merge::WorldMigrationEvidence) 
     ])
 }
 
-fn output_value(output: &molten_core::world_merge::WorldMergedRoot) -> preserves::IOValue {
+fn output_value(output: &molten_core::world_merge::JoinMergedRoot) -> preserves::IOValue {
     let case = match &output.output {
-        molten_core::world_merge::WorldMergeOutput::Absent => molten_preserves_shell::record("absent", Vec::new()),
-        molten_core::world_merge::WorldMergeOutput::Selected(root) => {
+        molten_core::world_merge::JoinOutput::Absent => molten_preserves_shell::record("absent", Vec::new()),
+        molten_core::world_merge::JoinOutput::Selected(root) => {
             molten_preserves_shell::record("selected", vec![molten_preserves_shell::string(root.as_str())])
         }
-        molten_core::world_merge::WorldMergeOutput::Generated(generated) => {
+        molten_core::world_merge::JoinOutput::Generated(generated) => {
             molten_preserves_shell::record("generated", vec![molten_preserves_shell::string(generated.schema.as_str())])
         }
     };
     molten_preserves_shell::record("merge-output", vec![molten_preserves_shell::string(output.kind.as_str()), case])
 }
 
-fn conflict_value(conflict: &molten_core::world_merge::WorldMergeConflict) -> preserves::IOValue {
+fn conflict_value(conflict: &molten_core::world_merge::JoinConflict) -> preserves::IOValue {
     molten_preserves_shell::record("merge-conflict", vec![
         molten_preserves_shell::string(conflict.kind.as_str()),
         conflict.key.as_deref().map_or_else(

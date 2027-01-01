@@ -37,8 +37,8 @@ impl crate::coordination_delivery::store::CommitAdapter for Adapter {
 
     fn validate_published(published: &PublishedState) -> PortResult<()> {
         let is_valid_state =
-            validate_actor_state(&published.state).is_empty() && !published.state.actor_key_ref.is_empty();
-        let is_identity_match = published.state_ref == identify_actor_state(&published.state)
+            validate_entity_state(&published.state).is_empty() && !published.state.actor_key_ref.is_empty();
+        let is_identity_match = published.state_ref == identify_entity_state(&published.state)
             && published.revision == published.state.revision;
         if !is_valid_state || !is_identity_match {
             return Err(port_error(
@@ -58,8 +58,8 @@ impl crate::coordination_delivery::store::CommitAdapter for Adapter {
     }
 
     fn decode_state(bytes: &[u8]) -> PortResult<PublishedState> {
-        let state = serde_json::from_slice::<ActorState>(bytes).map_err(codec_error)?;
-        if !validate_actor_state(&state).is_empty() {
+        let state = serde_json::from_slice::<EntityLedger>(bytes).map_err(codec_error)?;
+        if !validate_entity_state(&state).is_empty() {
             return Err(port_error("actor-state-validation", "stored addressable actor state is invalid"));
         }
         Ok(PublishedState::from_state(state))

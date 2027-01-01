@@ -38,8 +38,8 @@ fn retention_claim(
     }
 }
 
-fn sample_hold_input(hold_name: &str) -> HostSnapshotHoldInput {
-    HostSnapshotHoldInput {
+fn sample_hold_input(hold_name: &str) -> SnapshotHoldInput {
+    SnapshotHoldInput {
         hold_name: hold_name.to_owned(),
         commit_ref: super::cref(super::REF_D),
         prolly_root_ref: super::cref(super::REF_E),
@@ -72,9 +72,9 @@ fn admit_release_witness(
 // r[verify molten.world_commit.continuity_snapshot_retention]
 // r[verify molten.world_commit.mantle_cas_gc_root_coordination]
 #[test]
-fn host_gc_root_coordinator_uses_canonical_retention_witness_and_enforces_release() {
+fn gc_root_coordinator_uses_canonical_retention_witness_and_enforces_release() {
     let dir = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("cap tempdir");
-    let mut coord = HostContinuityGcRootCoordinator::with_cap_dir(dir.open_dir(".").expect("open cap dir"));
+    let mut coord = ContinuityGcRootCoordinator::with_cap_dir(dir.open_dir(".").expect("open cap dir"));
 
     let hold_name = "workspace-continuity-snap-1";
     let register_claim = retention_claim(
@@ -98,7 +98,7 @@ fn host_gc_root_coordinator_uses_canonical_retention_witness_and_enforces_releas
     )
     .expect("canonical retention authority witness");
     let hold_input = sample_hold_input(hold_name);
-    assert_eq!(coord.register_hold(None, &hold_input, 10), Err(HostGcHoldError::MissingAuthorityWitness));
+    assert_eq!(coord.register_hold(None, &hold_input, 10), Err(GcHoldError::MissingAuthorityWitness));
 
     let reg = coord.register_hold(Some(reg_witness), &hold_input, 10).expect("register hold");
     assert!(dir.exists(CONTINUITY_GC_ROOT_MANIFEST_FILENAME));
@@ -116,7 +116,7 @@ fn host_gc_root_coordinator_uses_canonical_retention_witness_and_enforces_releas
         .expect_err("unauthorized release must deny");
     assert!(matches!(
         unauth_err,
-        HostGcHoldError::ReleaseDenied { ref reason, .. } if reason == "missing-retention-authority"
+        GcHoldError::ReleaseDenied { ref reason, .. } if reason == "missing-retention-authority"
     ));
     assert!(coord.ledger().active_hold(hold_name).is_some());
 
@@ -126,7 +126,7 @@ fn host_gc_root_coordinator_uses_canonical_retention_witness_and_enforces_releas
         .expect_err("stale hold ref must deny");
     assert!(matches!(
         stale_err,
-        HostGcHoldError::ReleaseDenied { ref reason, .. } if reason == "stale-hold-ref"
+        GcHoldError::ReleaseDenied { ref reason, .. } if reason == "stale-hold-ref"
     ));
 
     let valid_release_witness = admit_release_witness(hold_name, reg.hold_ref.clone(), 30);

@@ -149,7 +149,7 @@ fn transport<'a>(
             &input.context.policy_ref,
         ),
         session_ref: &input.session.session_ref,
-        peer: molten_core::dag_sync::DagPeerId::new("federation-live-provider")
+        peer: molten_core::dag_sync::GraphPeerId::new("federation-live-provider")
             .map_err(|_| super::super::invalid("invalid peer"))?,
         maximum_bytes: super::super::setup::transport::LIMIT,
         remaining_bytes: super::super::setup::transport::LIMIT,

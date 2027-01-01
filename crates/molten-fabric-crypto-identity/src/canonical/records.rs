@@ -73,7 +73,10 @@ pub fn profile(profile: &CryptoAdapterProfile) -> molten_node_host::error::Resul
         field("allowed-purposes", strings_value(profile.allowed_purposes.iter().map(|purpose| purpose.as_str()))),
         field("entropy-profile-ref", optional_string(profile.entropy_profile_ref.as_deref())),
         field("domain-version", molten_preserves_shell::string(&profile.domain_version)),
-        field("allow-key-sharing", molten_preserves_shell::bool_value(profile.allow_key_sharing)),
+        field(
+            "allow-key-sharing",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(profile.allow_key_sharing)),
+        ),
         field("sharing-policy-ref", optional_string(profile.sharing_policy_ref.as_deref())),
         field("max-signature-bytes", molten_preserves_shell::u64_value(profile.max_signature_bytes)),
         field("non-claims", strings_value(profile.non_claims.iter().map(|claim| claim.as_str()))),

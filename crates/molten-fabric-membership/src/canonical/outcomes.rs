@@ -97,8 +97,14 @@ fn placement_outcome_value(outcome: &PlacementOutcome) -> preserves::IOValue {
                 field("schema", molten_preserves_shell::string(&plan.schema)),
                 field("roles", molten_preserves_shell::sequence(roles)),
                 field("residual-capacity", molten_preserves_shell::sequence(residual)),
-                field("degraded", molten_preserves_shell::bool_value(plan.degraded)),
-                field("advisory-only", molten_preserves_shell::bool_value(plan.advisory_only)),
+                field(
+                    "degraded",
+                    molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(plan.degraded)),
+                ),
+                field(
+                    "advisory-only",
+                    molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(plan.advisory_only)),
+                ),
             ])
         }
         PlacementOutcome::Unsatisfied(unsatisfied) => {
@@ -159,7 +165,12 @@ pub fn assignment_transition(
         field("previous-state", molten_preserves_shell::string(transition.previous_state.as_str())),
         field("command", molten_preserves_shell::string(transition.kind.as_str())),
         field("next-state", molten_preserves_shell::string(assignment.state.as_str())),
-        field("uncertain-old-owner", molten_preserves_shell::bool_value(assignment.uncertain_old_owner)),
+        field(
+            "uncertain-old-owner",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
+                assignment.uncertain_old_owner,
+            )),
+        ),
         field("intent-ref", molten_preserves_shell::string(intent_ref)),
         field("role-effect-ref", optional_string(role_effect_ref)),
         field("persistence-ref", molten_preserves_shell::string(persistence_ref)),

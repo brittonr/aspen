@@ -97,7 +97,7 @@ fn matching_receipt_hash_cannot_authorize_production_overclaim() {
             .fields_iter()
             .map(molten_preserves_shell::value_to_iovalue)
             .collect();
-    fields[13] = molten_preserves_shell::bool_value(true);
+    fields[13] = molten_preserves_shell::true_value();
     let overclaim = molten_preserves_shell::record("molten-spacewasm-fixture-admission-status-v1", fields);
     let identity = store(&root, &overclaim);
     assert!(
@@ -182,7 +182,7 @@ fn terminal_outcome_preserves_failure_phase_reason_and_cancel_schedule() {
     }
     .value();
     let canonical = crate::receipt::Output::Canonical(
-        molten_preserves_shell::canonical_bytes(&molten_preserves_shell::bool_value(false)).unwrap(),
+        molten_preserves_shell::canonical_bytes(&molten_preserves_shell::false_value()).unwrap(),
     )
     .value();
     assert_ne!(absent, rejected);

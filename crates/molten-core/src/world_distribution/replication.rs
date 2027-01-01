@@ -6,15 +6,15 @@ use crate::no_std_prelude::*;
 const WORLD_OBJECT_MANIFEST_CONTEXT: &str = "onixresearch.molten.world-distribution.object-manifest.v1";
 
 // r[impl molten.world_distribution.closure]
-pub fn world_replication_manifest(
-    projection: &WorldDagProjection,
-    profile: &WorldReplicationProfile,
-) -> Result<crate::content_replication::Manifest, Vec<WorldDistributionIssue>> {
+pub fn replica_mirroring_manifest(
+    projection: &ReplicaDagProjection,
+    profile: &ReplicaReplicationProfile,
+) -> Result<crate::content_replication::Manifest, Vec<ReplicaMeshIssue>> {
     if projection.objects.is_empty() || projection.objects.len() > MAX_WORLD_DISTRIBUTION_OBJECTS {
-        return Err(vec![WorldDistributionIssue::ObjectLimitExceeded]);
+        return Err(vec![ReplicaMeshIssue::ObjectLimitExceeded]);
     }
     if profile.max_transfer_bytes == 0 || profile.max_transfer_bytes > MAX_WORLD_DISTRIBUTION_BYTES {
-        return Err(vec![WorldDistributionIssue::InvalidBounds("replication-transfer-bytes")]);
+        return Err(vec![ReplicaMeshIssue::InvalidBounds("replication-transfer-bytes")]);
     }
     let mut contents = projection
         .objects
@@ -29,7 +29,7 @@ pub fn world_replication_manifest(
                 cleanup_authority_ref: None,
             })
         })
-        .collect::<Result<Vec<_>, WorldDistributionIssue>>()
+        .collect::<Result<Vec<_>, ReplicaMeshIssue>>()
         .map_err(|issue| vec![issue])?;
     contents.sort();
     let manifest = crate::content_replication::Manifest {
@@ -66,7 +66,7 @@ pub fn world_replication_manifest(
     };
     let issues = crate::content_replication::validate_manifest(&manifest);
     if !issues.is_empty() {
-        return Err(vec![WorldDistributionIssue::ReplicationPlanningDenied(format!(
+        return Err(vec![ReplicaMeshIssue::ReplicationPlanningDenied(format!(
             "manifest:{issues:?}"
         ))]);
     }
@@ -75,12 +75,12 @@ pub fn world_replication_manifest(
 
 // r[impl molten.world_distribution.closure]
 // r[impl molten.world_distribution.partial]
-pub fn plan_world_replication(
-    projection: &WorldDagProjection,
-    request: &WorldReplicationPlanRequest,
-) -> Result<WorldReplicationPlan, Vec<WorldDistributionIssue>> {
-    let manifest = world_replication_manifest(projection, &request.profile)?;
-    validate_replication_inventory(projection, &manifest, &request.inventory)?;
+pub fn plan_replica_mirroring(
+    projection: &ReplicaDagProjection,
+    request: &ReplicaReplicationPlanRequest,
+) -> Result<ReplicaReplicationPlan, Vec<ReplicaMeshIssue>> {
+    let manifest = replica_mirroring_manifest(projection, &request.profile)?;
+    validate_mirroring_inventory(projection, &manifest, &request.inventory)?;
     let shared_plan = crate::content_replication::plan(&crate::content_replication::ReconcileInput {
         manifest: manifest.clone(),
         inventory: request.inventory.clone(),
@@ -88,7 +88,7 @@ pub fn plan_world_replication(
         history: request.history.clone(),
         observed_tick: request.observed_tick,
     })
-    .map_err(|issue| vec![WorldDistributionIssue::ReplicationPlanningDenied(format!("{issue:?}"))])?;
+    .map_err(|issue| vec![ReplicaMeshIssue::ReplicationPlanningDenied(format!("{issue:?}"))])?;
     let expected = projection
         .objects
         .iter()
@@ -96,31 +96,31 @@ pub fn plan_world_replication(
         .collect::<alloc::collections::BTreeSet<_>>();
     let unsolicited = shared_plan.actions.iter().find(|action| !expected.contains(action.content_ref.as_str()));
     if let Some(action) = unsolicited {
-        return Err(vec![WorldDistributionIssue::ReplicationObjectUnsolicited(
+        return Err(vec![ReplicaMeshIssue::ReplicationObjectUnsolicited(
             action.content_ref.clone(),
         )]);
     }
-    Ok(WorldReplicationPlan {
+    Ok(ReplicaReplicationPlan {
         closure_ref: projection.requested.clone(),
         manifest,
         shared_plan,
         activation_authorized: false,
-        non_claims: distribution_non_claims(),
+        non_claims: mesh_non_claims(),
     })
 }
 
-fn validate_replication_inventory(
-    projection: &WorldDagProjection,
+fn validate_mirroring_inventory(
+    projection: &ReplicaDagProjection,
     manifest: &crate::content_replication::Manifest,
     inventory: &crate::content_replication::Inventory,
-) -> Result<(), Vec<WorldDistributionIssue>> {
+) -> Result<(), Vec<ReplicaMeshIssue>> {
     let manifest_by_ref = manifest
         .contents
         .iter()
         .map(|content| (content.content_ref.as_str(), content))
         .collect::<alloc::collections::BTreeMap<_, _>>();
     if manifest_by_ref.len() != projection.objects.len() {
-        return Err(vec![WorldDistributionIssue::ReplicationManifestDrift]);
+        return Err(vec![ReplicaMeshIssue::ReplicationManifestDrift]);
     }
     let expected = projection
         .objects
@@ -129,7 +129,7 @@ fn validate_replication_inventory(
         .collect::<alloc::collections::BTreeSet<_>>();
     let unknown = inventory.replicas.iter().find(|replica| !expected.contains(replica.content_ref.as_str()));
     if let Some(replica) = unknown {
-        return Err(vec![WorldDistributionIssue::ReplicationObjectUnsolicited(
+        return Err(vec![ReplicaMeshIssue::ReplicationObjectUnsolicited(
             replica.content_ref.clone(),
         )]);
     }
@@ -138,8 +138,8 @@ fn validate_replication_inventory(
 
 fn object_manifest_ref(
     closure_ref: &crate::world_commit::WorldCommitRef,
-    descriptor: &WorldObjectDescriptor,
-) -> Result<String, WorldDistributionIssue> {
+    descriptor: &ReplicaObjectDescriptor,
+) -> Result<String, ReplicaMeshIssue> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_OBJECT_MANIFEST_CONTEXT);
     update(&mut hasher, closure_ref.as_str())?;
     update(&mut hasher, descriptor.object_ref.as_str())?;
@@ -149,8 +149,8 @@ fn object_manifest_ref(
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), WorldDistributionIssue> {
-    let length = u64::try_from(value.len()).map_err(|_| WorldDistributionIssue::ByteLimitExceeded)?;
+fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), ReplicaMeshIssue> {
+    let length = u64::try_from(value.len()).map_err(|_| ReplicaMeshIssue::ByteLimitExceeded)?;
     hasher.update(&length.to_be_bytes());
     hasher.update(value.as_bytes());
     Ok(())

@@ -30,16 +30,16 @@ pub(super) fn write_apply_denial(
         .operations
         .first()
         .ok_or_else(|| molten::failures::Failure::invalid_harness("world mutation plan has no operation"))?;
-    let blocker = WorldWorkflowBlocker {
+    let blocker = OpsWorkflowBlocker {
         operation_id: operation.operation_id.clone(),
         code: if submitted_plan_ref == run.plan.plan_ref {
-            WorldWorkflowBlockerCode::HandlerUnavailable
+            OpsWorkflowBlockerCode::HandlerUnavailable
         } else {
-            WorldWorkflowBlockerCode::StalePlan
+            OpsWorkflowBlockerCode::StalePlan
         },
         evidence_ref: canonical_ref(submitted_plan_ref),
     };
-    let receipt = build_world_workflow_receipt(&run.plan, Vec::new(), Some(blocker)).map_err(|issues| {
+    let receipt = build_ops_workflow_voucher(&run.plan, Vec::new(), Some(blocker)).map_err(|issues| {
         molten::failures::Failure::invalid_harness(format!("world mutation denial receipt failed: {issues:?}"))
     })?;
     let canonical = canonical_world_workflow_receipt(&receipt)?;

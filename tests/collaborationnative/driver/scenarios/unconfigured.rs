@@ -165,21 +165,21 @@ fn require_request(
     fixture: &crate::producer::Node,
     session: &crate::driver::scenarios::Session,
     status: &preserves::IOValue,
-    native: &molten::system_extension::NativeInstanceRecord,
+    native: &molten::system_extension::GuestInstanceRecord,
 ) -> crate::producer::Result<preserves::IOValue> {
     if native
         .completed_operations
         .iter()
-        .any(|operation| operation.kind == molten::system_extension::NativeOperationKind::Effect)
+        .any(|operation| operation.kind == molten::system_extension::GuestOperationKind::Effect)
         || native.unresolved.iter().any(|operation| operation.is_retry_permitted)
     {
         return Err("unconfigured target completed a protected effect or permitted an uncertain retry".into());
     }
     let receipt = work_receipt(status, &session.work.presentation.work_ref)?;
     if !native.completed_operations.iter().any(|operation| {
-        operation.kind == molten::system_extension::NativeOperationKind::Ingress
+        operation.kind == molten::system_extension::GuestOperationKind::Ingress
             && operation.parent_ref == session.work.payload.value_ref
-            && operation.state == molten::system_extension::NativeOperationState::Terminal
+            && operation.state == molten::system_extension::GuestOperationState::Terminal
             && operation.terminal_ref.as_deref() == Some(receipt.as_str())
     }) {
         return Err("actual native journal does not bind the delivered staged payload".into());

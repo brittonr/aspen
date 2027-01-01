@@ -1,7 +1,7 @@
 //! Session UCAN delegation, fail-closed verification, revocation, and cluster upgrade handoff for
-//! [`super::LocalPersonalNode`].
+//! [`super::LocalPersonalInstance`].
 
-impl super::LocalPersonalNode {
+impl super::LocalPersonalInstance {
     /// Delegate a short-lived session UCAN credential to a local Unix socket
     /// peer after reading and verifying kernel `SO_PEERCRED`.
     #[cfg(unix)]

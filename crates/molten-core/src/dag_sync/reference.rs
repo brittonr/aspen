@@ -5,7 +5,7 @@ const BLAKE3_PREFIX: &str = "blake3:";
 const BLAKE3_HEX_LENGTH: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum DagReferenceError {
+pub enum GraphPointerError {
     UnsupportedAlgorithm,
     WrongDigestLength,
     InvalidDigestSpelling,
@@ -18,7 +18,7 @@ macro_rules! digest_reference {
         pub struct $name(String);
 
         impl $name {
-            pub fn new(value: impl Into<String>) -> Result<Self, DagReferenceError> {
+            pub fn new(value: impl Into<String>) -> Result<Self, GraphPointerError> {
                 let value = value.into();
                 validate_digest(&value)?;
                 Ok(Self(value))
@@ -53,13 +53,13 @@ impl DagPlanRef {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct DagPeerId(String);
+pub struct GraphPeerId(String);
 
-impl DagPeerId {
-    pub fn new(value: impl Into<String>) -> Result<Self, DagReferenceError> {
+impl GraphPeerId {
+    pub fn new(value: impl Into<String>) -> Result<Self, GraphPointerError> {
         let value = value.into();
         if value.is_empty() || value.len() > super::MAX_DAG_DOMAIN_BYTES || value.chars().any(char::is_control) {
-            return Err(DagReferenceError::InvalidDomain);
+            return Err(GraphPointerError::InvalidDomain);
         }
         Ok(Self(value))
     }
@@ -69,15 +69,15 @@ impl DagPeerId {
     }
 }
 
-fn validate_digest(value: &str) -> Result<(), DagReferenceError> {
+fn validate_digest(value: &str) -> Result<(), GraphPointerError> {
     let Some(hex) = value.strip_prefix(BLAKE3_PREFIX) else {
-        return Err(DagReferenceError::UnsupportedAlgorithm);
+        return Err(GraphPointerError::UnsupportedAlgorithm);
     };
     if hex.len() != BLAKE3_HEX_LENGTH {
-        return Err(DagReferenceError::WrongDigestLength);
+        return Err(GraphPointerError::WrongDigestLength);
     }
     if !hex.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)) {
-        return Err(DagReferenceError::InvalidDigestSpelling);
+        return Err(GraphPointerError::InvalidDigestSpelling);
     }
     Ok(())
 }

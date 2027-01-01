@@ -3,11 +3,8 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub fn plan_world_benchmark(
-    profile: &WorldBenchmarkProfile,
-    current_source_revision: &str,
-) -> Result<WorldBenchmarkPlan, Vec<WorldBenchmarkIssue>> {
-    let issues = validate_world_benchmark_profile(profile, current_source_revision);
+pub fn plan_perf(profile: &PerfSpec, current_source_revision: &str) -> Result<PerfPlan, Vec<PerfIssue>> {
+    let issues = validate_perf_spec(profile, current_source_revision);
     if !issues.is_empty() {
         return Err(issues);
     }
@@ -15,8 +12,8 @@ pub fn plan_world_benchmark(
     adapters.sort();
     let mut thresholds = profile.thresholds.clone();
     thresholds.sort_by(|left, right| left.name.cmp(&right.name));
-    let plan_ref = identify_world_benchmark_plan(profile, &adapters, &thresholds).map_err(|issue| vec![issue])?;
-    Ok(WorldBenchmarkPlan {
+    let plan_ref = identify_perf_plan(profile, &adapters, &thresholds).map_err(|issue| vec![issue])?;
+    Ok(PerfPlan {
         schema: WORLD_BENCHMARK_PLAN_SCHEMA.to_string(),
         plan_ref,
         profile_ref: profile.profile_ref.clone(),
@@ -30,11 +27,11 @@ pub fn plan_world_benchmark(
         hardware_cohort: profile.hardware_cohort.clone(),
         bounds: profile.bounds.clone(),
         thresholds,
-        non_claims: world_benchmark_non_claims(),
+        non_claims: perf_non_claims(),
     })
 }
 
-pub fn identify_world_benchmark_receipt(receipt: &WorldBenchmarkReceipt) -> Result<String, WorldBenchmarkIssue> {
+pub fn identify_perf_receipt(receipt: &PerfReceipt) -> Result<String, PerfIssue> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_BENCHMARK_RECEIPT_DOMAIN);
     update_text(&mut hasher, &receipt.plan_ref)?;
     update_text(&mut hasher, &receipt.consumer_id)?;
@@ -79,11 +76,11 @@ pub fn identify_world_benchmark_receipt(receipt: &WorldBenchmarkReceipt) -> Resu
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn identify_world_benchmark_plan(
-    profile: &WorldBenchmarkProfile,
+fn identify_perf_plan(
+    profile: &PerfSpec,
     adapters: &[String],
-    thresholds: &[WorldBenchmarkThreshold],
-) -> Result<String, WorldBenchmarkIssue> {
+    thresholds: &[PerfThreshold],
+) -> Result<String, PerfIssue> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_BENCHMARK_PLAN_DOMAIN);
     update_text(&mut hasher, &profile.profile_ref)?;
     update_text(&mut hasher, &profile.source_revision)?;
@@ -111,7 +108,7 @@ fn identify_world_benchmark_plan(
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn update_bounds(hasher: &mut blake3::Hasher, bounds: &WorldBenchmarkBounds) {
+fn update_bounds(hasher: &mut blake3::Hasher, bounds: &PerfBounds) {
     update_number(hasher, u64::from(bounds.max_operations));
     update_number(hasher, u64::from(bounds.max_repetitions));
     update_number(hasher, bounds.max_logical_bytes);
@@ -125,10 +122,7 @@ fn update_bounds(hasher: &mut blake3::Hasher, bounds: &WorldBenchmarkBounds) {
     update_number(hasher, bounds.max_peak_memory_bytes);
 }
 
-fn update_snapshot(
-    hasher: &mut blake3::Hasher,
-    snapshot: Option<&WorldBenchmarkSnapshotBinding>,
-) -> Result<(), WorldBenchmarkIssue> {
+fn update_snapshot(hasher: &mut blake3::Hasher, snapshot: Option<&PerfSnapshotBinding>) -> Result<(), PerfIssue> {
     match snapshot {
         Some(snapshot) => {
             update_bool(hasher, true);
@@ -143,8 +137,8 @@ fn update_snapshot(
     Ok(())
 }
 
-fn update_text(hasher: &mut blake3::Hasher, value: &str) -> Result<(), WorldBenchmarkIssue> {
-    let length = u64::try_from(value.len()).map_err(|_| WorldBenchmarkIssue::InvalidReference("identity_length"))?;
+fn update_text(hasher: &mut blake3::Hasher, value: &str) -> Result<(), PerfIssue> {
+    let length = u64::try_from(value.len()).map_err(|_| PerfIssue::InvalidReference("identity_length"))?;
     update_number(hasher, length);
     hasher.update(value.as_bytes());
     Ok(())

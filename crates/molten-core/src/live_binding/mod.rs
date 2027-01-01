@@ -8,7 +8,7 @@ mod operation;
 pub use binding::classify_generation;
 pub use binding::diagnose_retirement;
 pub use binding::diagnose_transition;
-pub use binding::plan_molten_cutover;
+pub use binding::plan_cutover;
 pub use binding::resolve_system_extension_callback;
 pub use binding::resolve_unit_once;
 pub use binding::retirement_is_complete;

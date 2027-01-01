@@ -158,5 +158,5 @@ pub struct ShadowUpgradeGateReceipt {
     pub world_verification_digest: String,
     pub reliability_slo_digest: String,
     pub receipt_digest: String,
-    pub canonical_record: molten_preserves_shell::CanonicalPreservesRecord,
+    pub canonical_record: molten_preserves_shell::CanonicalRecord,
 }

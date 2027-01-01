@@ -12,8 +12,8 @@ pub(super) const COMPLETION_TABLE: redb::TableDefinition<&str, &[u8]> =
 pub(crate) struct Evidence {
     pub ingress_ref: String,
     pub actor_key_ref: String,
-    pub operation: ActorOperation,
-    pub acknowledgement: molten_core::coordination_delivery::DeliveryRequest,
+    pub operation: EntityOperation,
+    pub acknowledgement: molten_core::coordination_delivery::DispatchCall,
     pub receipt_bytes: Vec<u8>,
     pub receipt_ref: String,
 }
@@ -24,7 +24,7 @@ impl Evidence {
         let fields = crate::codec::simple_record_fields(&decoded.value, ACTOR_COMMIT_RECEIPT_RECORD, 21)?;
         let text = |index: usize, label: &str| crate::codec::record_string_field(&fields[index], label, label);
         let request_ref = text(2, "request-ref")?;
-        let ActorOperation::CompleteDelivery {
+        let EntityOperation::CompleteDelivery {
             delivery_item_ref,
             delivery_token_ref,
             ..
@@ -32,7 +32,7 @@ impl Evidence {
         else {
             return Err(crate::failures::Failure::invalid_harness("retained actor evidence is not a completion"));
         };
-        let molten_core::coordination_delivery::DeliveryOperation::Acknowledge { token } =
+        let molten_core::coordination_delivery::DispatchOperation::Acknowledge { token } =
             &self.acknowledgement.operation
         else {
             return Err(crate::failures::Failure::invalid_harness(
@@ -60,7 +60,7 @@ impl Evidence {
         if !is_receipt_match {
             return Err(inconsistent());
         }
-        let is_commit_match = text(3, "operation-ref")? == identify_actor_operation(&request_ref, &self.operation)
+        let is_commit_match = text(3, "operation-ref")? == identify_entity_operation(&request_ref, &self.operation)
             && matches!(text(8, "status")?.as_str(), "applied" | "already-applied" | "applied-after-reconciliation")
             && text(9, "currentness")? == "linearizable";
         if !is_commit_match {
@@ -70,20 +70,17 @@ impl Evidence {
         let is_token_refs_match = token.item_ref == *delivery_item_ref
             && token.token_ref == *delivery_token_ref
             && token.queue_id == self.acknowledgement.queue_id;
-        let is_token_id_match = token.token_ref == molten_core::coordination_delivery::identify_delivery_token(token);
+        let is_token_id_match = token.token_ref == molten_core::coordination_delivery::identify_dispatch_token(token);
         if !is_effect_match || !is_token_refs_match || !is_token_id_match {
             return Err(inconsistent());
         }
         Ok(())
     }
 
-    pub(crate) fn matches_original(
-        &self,
-        original: Option<&molten_core::coordination_delivery::DeliveryRequest>,
-    ) -> bool {
+    pub(crate) fn matches_original(&self, original: Option<&molten_core::coordination_delivery::DispatchCall>) -> bool {
         original.is_none_or(|request| {
-            molten_core::coordination_delivery::identify_delivery_request(request)
-                == molten_core::coordination_delivery::identify_delivery_request(&self.acknowledgement)
+            molten_core::coordination_delivery::identify_dispatch_request(request)
+                == molten_core::coordination_delivery::identify_dispatch_request(&self.acknowledgement)
         })
     }
 }

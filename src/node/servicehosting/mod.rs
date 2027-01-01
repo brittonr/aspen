@@ -41,7 +41,7 @@ pub enum RuntimeAction {
 }
 
 pub struct NativeEffectRouteInput<'a> {
-    pub instance: &'a crate::system_extension::NativeInstanceRecord,
+    pub instance: &'a crate::system_extension::GuestInstanceRecord,
     pub callback: &'a crate::system_extension::CallbackReceipt,
     pub group_id: Option<&'a str>,
 }
@@ -59,23 +59,23 @@ pub enum NativeEffectDisposition {
 }
 
 pub struct RuntimeDelivery {
-    pub admission: crate::system_extension::NativeIngressAdmission,
+    pub admission: crate::system_extension::GuestIngressAdmission,
     pub dispatch: crate::system_extension::DispatchResult,
     pub effects: NativeEffectDisposition,
 }
 
 pub trait RuntimePort {
-    fn instance(&self, member: &str) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord>;
+    fn instance(&self, member: &str) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord>;
     fn apply(
         &mut self,
         member: &str,
         action: &RuntimeAction,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord>;
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord>;
     fn deliver(
         &mut self,
         member: &str,
-        ingress: &crate::system_extension::NativeIngressEnvelope,
+        ingress: &crate::system_extension::GuestIngressEnvelope,
         logical_tick: u64,
     ) -> crate::failures::Result<RuntimeDelivery>;
     fn migration(&mut self, member: &str, migration_ref: &str) -> crate::failures::Result<preserves::IOValue>;
@@ -92,7 +92,7 @@ pub struct Host<A, R> {
 struct State {
     revision: u64,
     groups: std::collections::BTreeMap<String, Group>,
-    members: std::collections::BTreeMap<String, crate::system_extension::NativeInstanceRecord>,
+    members: std::collections::BTreeMap<String, crate::system_extension::GuestInstanceRecord>,
     work: std::collections::BTreeMap<String, Work>,
 }
 
@@ -110,7 +110,7 @@ struct Group {
 struct Action {
     member: String,
     kind: RuntimeAction,
-    before: crate::system_extension::NativeInstanceRecord,
+    before: crate::system_extension::GuestInstanceRecord,
     is_attempted: bool,
 }
 
@@ -118,7 +118,7 @@ struct Action {
 struct Work {
     member: String,
     presentation: crate::system_extension::WorkPresentation,
-    payload: crate::system_extension::NativeCallbackValue,
+    payload: crate::system_extension::GuestCallbackValue,
     claim: Option<crate::system_extension::DeliveryClaim>,
     state: WorkState,
     receipt_ref: Option<String>,
@@ -136,7 +136,7 @@ struct WorkMigration {
 pub struct MigratedWorkInput {
     pub work_ref: String,
     pub migration_ref: String,
-    pub payload: crate::system_extension::NativeCallbackValue,
+    pub payload: crate::system_extension::GuestCallbackValue,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,7 +152,7 @@ pub struct DeliveryInput {
     pub member: String,
     pub presentation: crate::system_extension::WorkPresentation,
     pub claim_ref: Option<String>,
-    pub ingress: crate::system_extension::NativeIngressEnvelope,
+    pub ingress: crate::system_extension::GuestIngressEnvelope,
     pub logical_tick: u64,
 }
 

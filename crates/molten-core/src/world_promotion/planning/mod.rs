@@ -11,46 +11,44 @@ pub(super) const TRANSACTION_ATTEMPT_CONTEXT: &str = "onixresearch.molten.world-
 
 // r[impl molten.world_promotion.plan]
 // r[impl molten.world_promotion.transaction]
-pub fn plan_world_promotion(request: &WorldPromotionRequest) -> Result<WorldPromotionPlan, Vec<WorldPromotionIssue>> {
+pub fn plan_rollout(request: &RolloutRequest) -> Result<RolloutBlueprint, Vec<RolloutIssue>> {
     let mut issues = validate_request(request);
     if !issues.is_empty() {
         issues.sort();
         issues.dedup();
         return Err(issues);
     }
-    let successor_generation = request
-        .expected_generation
-        .checked_add(1)
-        .ok_or_else(|| vec![WorldPromotionIssue::GenerationOverflow])?;
+    let successor_generation =
+        request.expected_generation.checked_add(1).ok_or_else(|| vec![RolloutIssue::GenerationOverflow])?;
     let mut intents = request.intents.clone();
     intents.sort_by(|left, right| left.intent_ref.cmp(&right.intent_ref));
-    let identity = promotion_identity(request, &intents, successor_generation)?;
-    let plan_ref = identify_promotion(request, &intents)?;
+    let identity = rollout_digest(request, &intents, successor_generation)?;
+    let plan_ref = identify_rollout(request, &intents)?;
     let mut reservations = intents
         .iter()
-        .filter(|intent| intent.release_class == Some(WorldIntentReleaseClass::Release))
+        .filter(|intent| intent.release_class == Some(RolloutIntentReleaseClass::Release))
         .map(|intent| release_reservation(request, &plan_ref, successor_generation, intent))
         .collect::<Result<Vec<_>, _>>()?;
     reservations.sort_by(|left, right| left.reservation_ref.cmp(&right.reservation_ref));
     if reservations.len() > request.bounds.max_reservations {
-        return Err(vec![WorldPromotionIssue::ReservationLimitExceeded]);
+        return Err(vec![RolloutIssue::ReservationLimitExceeded]);
     }
-    let before = crate::world_head::WorldHeadState {
+    let before = crate::world_head::TipState {
         branch_id: request.branch_id.clone(),
         branch_class: request.branch_class,
         head: request.expected_head.clone(),
         generation: request.expected_generation,
         policy_ref: request.policy_ref.clone(),
     };
-    let after = crate::world_head::WorldHeadState {
+    let after = crate::world_head::TipState {
         branch_id: request.branch_id.clone(),
-        branch_class: crate::world_head::WorldBranchClass::Release,
+        branch_class: crate::world_head::TipBranchClass::Release,
         head: request.candidate_head.clone(),
         generation: successor_generation,
         policy_ref: request.policy_ref.clone(),
     };
     let transaction = transaction::transactional_plan(request, &plan_ref, &reservations, successor_generation)?;
-    Ok(WorldPromotionPlan {
+    Ok(RolloutBlueprint {
         plan_ref,
         operation_ref: request.operation_ref.clone(),
         identity,
@@ -61,7 +59,7 @@ pub fn plan_world_promotion(request: &WorldPromotionRequest) -> Result<WorldProm
         reservations,
         transaction,
         external_effects_completed: false,
-        non_claims: promotion_non_claims(),
+        non_claims: rollout_non_claims(),
     })
 }
 
@@ -73,36 +71,36 @@ pub fn plan_world_promotion(request: &WorldPromotionRequest) -> Result<WorldProm
 /// policy.
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
 // r[impl molten.world_commit.promotion_atomic_dispatch_and_readback]
-pub fn validate_promotion_transaction(
-    plan: &WorldPromotionPlan,
-    facts: &WorldPromotionTransactionFacts,
-    live: &WorldPromotionLiveFacts,
-) -> Result<(), Vec<WorldPromotionIssue>> {
+pub fn validate_rollout_transaction(
+    plan: &RolloutBlueprint,
+    facts: &RolloutTransactionFacts,
+    live: &RolloutLiveFacts,
+) -> Result<(), Vec<RolloutIssue>> {
     let mut issues = Vec::with_capacity(MAX_WORLD_PROMOTION_DIAGNOSTICS);
     if live.head.as_ref() != Some(&plan.before) {
-        issues.push(WorldPromotionIssue::AuthorityGenerationMismatch);
+        issues.push(RolloutIssue::AuthorityGenerationMismatch);
     }
-    let expected = WorldPromotionGrantTarget::Promote {
+    let expected = RolloutPermitTarget::Promote {
         candidate_head: plan.after.head.clone(),
     };
     super::operator::push_grant_issues(&facts.grant, &expected, live, facts.observed_unix_seconds, &mut issues);
     if facts.grant.branch_id != plan.before.branch_id || facts.grant.authority_ref != plan.authority_ref {
-        issues.push(WorldPromotionIssue::AuthorityDenied);
+        issues.push(RolloutIssue::AuthorityDenied);
     }
     if facts.grant.generation != plan.before.generation {
-        issues.push(WorldPromotionIssue::AuthorityGenerationMismatch);
+        issues.push(RolloutIssue::AuthorityGenerationMismatch);
     }
     if facts.grant.policy_ref != plan.after.policy_ref {
-        issues.push(WorldPromotionIssue::AuthorityPolicyMismatch);
+        issues.push(RolloutIssue::AuthorityPolicyMismatch);
     }
     if !facts.intent_closure_complete {
-        issues.push(WorldPromotionIssue::IntentClosureIncomplete);
+        issues.push(RolloutIssue::IntentClosureIncomplete);
     }
     if !facts.intent_material_available {
-        issues.push(WorldPromotionIssue::IntentMaterialUnavailable);
+        issues.push(RolloutIssue::IntentMaterialUnavailable);
     }
     if validate_reservation_set(plan, &facts.reservation_refs).is_err() {
-        issues.push(WorldPromotionIssue::ReservationSetMismatch);
+        issues.push(RolloutIssue::ReservationSetMismatch);
     }
     if issues.is_empty() {
         Ok(())
@@ -114,9 +112,9 @@ pub fn validate_promotion_transaction(
 }
 
 pub fn validate_reservation_set(
-    plan: &WorldPromotionPlan,
+    plan: &RolloutBlueprint,
     observed: &[WorldReleaseReservationRef],
-) -> Result<(), WorldPromotionIssue> {
+) -> Result<(), RolloutIssue> {
     let mut expected =
         plan.reservations.iter().map(|reservation| reservation.reservation_ref.clone()).collect::<Vec<_>>();
     let mut observed = observed.to_vec();
@@ -125,54 +123,47 @@ pub fn validate_reservation_set(
     if expected == observed {
         Ok(())
     } else {
-        Err(WorldPromotionIssue::ReservationSetMismatch)
+        Err(RolloutIssue::ReservationSetMismatch)
     }
 }
 
-fn validate_request(request: &WorldPromotionRequest) -> Vec<WorldPromotionIssue> {
+fn validate_request(request: &RolloutRequest) -> Vec<RolloutIssue> {
     let mut issues = Vec::with_capacity(MAX_WORLD_PROMOTION_DIAGNOSTICS);
     if request.bounds.max_intents == 0
         || request.bounds.max_intents > MAX_WORLD_PROMOTION_INTENTS
         || request.bounds.max_reservations > request.bounds.max_intents
     {
-        issues.push(WorldPromotionIssue::InvalidBounds);
+        issues.push(RolloutIssue::InvalidBounds);
     }
     if request.intents.len() > request.bounds.max_intents {
-        issues.push(WorldPromotionIssue::IntentLimitExceeded);
+        issues.push(RolloutIssue::IntentLimitExceeded);
     }
     if !request.intent_closure_complete {
-        issues.push(WorldPromotionIssue::IntentClosureIncomplete);
+        issues.push(RolloutIssue::IntentClosureIncomplete);
     }
     if request.simulation_only {
-        issues.push(WorldPromotionIssue::SimulationBranchDenied);
+        issues.push(RolloutIssue::SimulationBranchDenied);
     }
-    if request.branch_class != crate::world_head::WorldBranchClass::Candidate {
-        issues.push(WorldPromotionIssue::BranchClassDenied);
+    if request.branch_class != crate::world_head::TipBranchClass::Candidate {
+        issues.push(RolloutIssue::BranchClassDenied);
     }
     if request.expected_head == request.candidate_head {
-        issues.push(WorldPromotionIssue::CandidateEqualsActive);
+        issues.push(RolloutIssue::CandidateEqualsActive);
     }
     if !request.authority.admitted {
-        issues.push(WorldPromotionIssue::AuthorityDenied);
+        issues.push(RolloutIssue::AuthorityDenied);
     }
     if request.authority.policy_ref != request.policy_ref {
-        issues.push(WorldPromotionIssue::AuthorityPolicyMismatch);
+        issues.push(RolloutIssue::AuthorityPolicyMismatch);
     }
     if request.authority.observed_generation != request.expected_generation {
-        issues.push(WorldPromotionIssue::AuthorityGenerationMismatch);
+        issues.push(RolloutIssue::AuthorityGenerationMismatch);
     }
     validate_intents(&request.intents, &mut issues);
     issues
 }
 
-#[cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
-)]
-fn validate_intents(intents: &[WorldEffectIntent], issues: &mut Vec<WorldPromotionIssue>) {
+fn validate_intents(intents: &[RolloutEffectIntent], issues: &mut Vec<RolloutIssue>) {
     let mut intent_refs = alloc::collections::BTreeSet::new();
     let mut semantic_refs = alloc::collections::BTreeSet::new();
     for intent in intents {
@@ -181,26 +172,26 @@ fn validate_intents(intents: &[WorldEffectIntent], issues: &mut Vec<WorldPromoti
 }
 
 fn validate_intent_entry<'a>(
-    intent: &'a WorldEffectIntent,
+    intent: &'a RolloutEffectIntent,
     intent_refs: &mut alloc::collections::BTreeSet<&'a str>,
     semantic_refs: &mut alloc::collections::BTreeSet<&'a str>,
-    issues: &mut impl crate::accumulate::VecSink<WorldPromotionIssue>,
+    issues: &mut impl crate::accumulate::VecSink<RolloutIssue>,
 ) {
     if !intent_refs.insert(intent.intent_ref.as_str()) {
-        issues.push_item(WorldPromotionIssue::DuplicateIntent(intent.intent_ref.as_str().to_string()));
+        issues.push_item(RolloutIssue::DuplicateIntent(intent.intent_ref.as_str().to_string()));
     }
     if !semantic_refs.insert(intent.semantic_ref.as_str()) {
-        issues.push_item(WorldPromotionIssue::DuplicateSemanticIntent(intent.semantic_ref.as_str().to_string()));
+        issues.push_item(RolloutIssue::DuplicateSemanticIntent(intent.semantic_ref.as_str().to_string()));
     }
     if intent.release_class.is_none() {
-        issues.push_item(WorldPromotionIssue::IntentUnclassified(intent.intent_ref.as_str().to_string()));
+        issues.push_item(RolloutIssue::IntentUnclassified(intent.intent_ref.as_str().to_string()));
     }
 }
 
-fn identify_promotion(
-    request: &WorldPromotionRequest,
-    intents: &[WorldEffectIntent],
-) -> Result<WorldPromotionPlanRef, Vec<WorldPromotionIssue>> {
+fn identify_rollout(
+    request: &RolloutRequest,
+    intents: &[RolloutEffectIntent],
+) -> Result<WorldPromotionPlanRef, Vec<RolloutIssue>> {
     let mut hasher = blake3::Hasher::new_derive_key(PROMOTION_PLAN_CONTEXT);
     update(&mut hasher, request.operation_ref.as_str())?;
     update(&mut hasher, request.branch_id.as_str())?;
@@ -211,34 +202,29 @@ fn identify_promotion(
     update(&mut hasher, request.policy_ref.as_str())?;
     update(&mut hasher, request.authority.authority_ref.as_str())?;
     for intent in intents {
-        hash_promotion_intent(&mut hasher, intent)?;
+        hash_rollout_intent(&mut hasher, intent)?;
     }
     WorldPromotionPlanRef::new(format!("blake3:{}", hasher.finalize().to_hex()))
-        .map_err(|error| vec![WorldPromotionIssue::TransactionalMapping(format!("{error:?}"))])
+        .map_err(|error| vec![RolloutIssue::TransactionalMapping(format!("{error:?}"))])
 }
 
-fn hash_promotion_intent(
-    hasher: &mut blake3::Hasher,
-    intent: &WorldEffectIntent,
-) -> Result<(), Vec<WorldPromotionIssue>> {
+fn hash_rollout_intent(hasher: &mut blake3::Hasher, intent: &RolloutEffectIntent) -> Result<(), Vec<RolloutIssue>> {
     update(hasher, intent.intent_ref.as_str())?;
     update(hasher, intent.semantic_ref.as_str())?;
     update(hasher, intent.handler_ref.as_str())?;
     update(hasher, intent.adapter_ref.as_str())?;
-    let release_class = intent.release_class.ok_or_else(|| {
-        vec![WorldPromotionIssue::IntentUnclassified(
-            intent.intent_ref.as_str().to_string(),
-        )]
-    })?;
+    let release_class = intent
+        .release_class
+        .ok_or_else(|| vec![RolloutIssue::IntentUnclassified(intent.intent_ref.as_str().to_string())])?;
     update(hasher, release_class.as_str())
 }
 
 fn release_reservation(
-    request: &WorldPromotionRequest,
+    request: &RolloutRequest,
     plan_ref: &WorldPromotionPlanRef,
     generation: u64,
-    intent: &WorldEffectIntent,
-) -> Result<WorldReleaseReservation, Vec<WorldPromotionIssue>> {
+    intent: &RolloutEffectIntent,
+) -> Result<RolloutReleaseReservation, Vec<RolloutIssue>> {
     let reservation_ref = derived_reference(RELEASE_RESERVATION_CONTEXT, &[
         plan_ref.as_str(),
         request.operation_ref.as_str(),
@@ -246,9 +232,9 @@ fn release_reservation(
         intent.intent_ref.as_str(),
         intent.semantic_ref.as_str(),
     ])?;
-    Ok(WorldReleaseReservation {
+    Ok(RolloutReleaseReservation {
         reservation_ref: WorldReleaseReservationRef::new(reservation_ref)
-            .map_err(|error| vec![WorldPromotionIssue::TransactionalMapping(format!("{error:?}"))])?,
+            .map_err(|error| vec![RolloutIssue::TransactionalMapping(format!("{error:?}"))])?,
         promotion_ref: plan_ref.clone(),
         operation_ref: request.operation_ref.clone(),
         candidate_head: request.candidate_head.clone(),
@@ -257,21 +243,21 @@ fn release_reservation(
         handler_ref: intent.handler_ref.clone(),
         adapter_ref: intent.adapter_ref.clone(),
         generation,
-        state: WorldReleaseState::Planned,
+        state: RolloutReleaseState::Planned,
     })
 }
 
 pub(super) fn expected_attempt_ref(
-    reservation: &WorldReleaseReservation,
-) -> Result<WorldReleaseAttemptRef, Vec<WorldPromotionIssue>> {
+    reservation: &RolloutReleaseReservation,
+) -> Result<WorldReleaseAttemptRef, Vec<RolloutIssue>> {
     WorldReleaseAttemptRef::new(derived_reference(TRANSACTION_ATTEMPT_CONTEXT, &[
         reservation.reservation_ref.as_str(),
         reservation.operation_ref.as_str(),
     ])?)
-    .map_err(|error| vec![WorldPromotionIssue::TransactionalMapping(format!("{error:?}"))])
+    .map_err(|error| vec![RolloutIssue::TransactionalMapping(format!("{error:?}"))])
 }
 
-fn derived_reference(context: &str, fields: &[&str]) -> Result<String, Vec<WorldPromotionIssue>> {
+fn derived_reference(context: &str, fields: &[&str]) -> Result<String, Vec<RolloutIssue>> {
     let mut hasher = blake3::Hasher::new_derive_key(context);
     for field in fields {
         update(&mut hasher, field)?;
@@ -279,9 +265,9 @@ fn derived_reference(context: &str, fields: &[&str]) -> Result<String, Vec<World
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), Vec<WorldPromotionIssue>> {
-    let length = u64::try_from(value.len())
-        .map_err(|_| vec![WorldPromotionIssue::TransactionalMapping("frame-length".to_string())])?;
+fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), Vec<RolloutIssue>> {
+    let length =
+        u64::try_from(value.len()).map_err(|_| vec![RolloutIssue::TransactionalMapping("frame-length".to_string())])?;
     hasher.update(&length.to_be_bytes());
     hasher.update(value.as_bytes());
     Ok(())

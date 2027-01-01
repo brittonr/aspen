@@ -19,7 +19,7 @@ fn optional_refs_admit_none_some_and_a_bare_string() {
     assert_eq!(decode(record("none", Vec::new())).expect("none"), None);
     assert_eq!(decode(record("some", vec![string(&reference)])).expect("some"), Some(reference.clone()));
     assert_eq!(decode(string(&reference)).expect("bare"), Some(reference));
-    let denied = decode(bool_value(true)).expect_err("not a ref");
+    let denied = decode(true_value()).expect_err("not a ref");
     assert_eq!(denied.to_string(), "expected string for optional ref");
 }
 

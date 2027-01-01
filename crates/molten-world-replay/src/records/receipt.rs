@@ -7,8 +7,8 @@ const WORLD_REPLAY_IMPORT_RECEIPT_IDENTITY_CONTEXT: &str = "onixresearch.molten.
 
 // r[impl molten.world_replay.receipts]
 pub fn canonicalize_world_replay_receipt(
-    mut receipt: WorldReplayReceipt,
-) -> molten_node_host::error::Result<(WorldReplayReceipt, super::CanonicalWorldReplayRecord)> {
+    mut receipt: PlaybackReceipt,
+) -> molten_node_host::error::Result<(PlaybackReceipt, super::CanonicalWorldReplayRecord)> {
     validate_receipt_common(&ReceiptValidationInput {
         trace_ref: &receipt.trace_ref,
         capsule_ref: &receipt.capsule_ref,
@@ -29,7 +29,7 @@ pub fn canonicalize_world_replay_receipt(
     if let Some(reference) = &receipt.current_admission_ref {
         validate_ref(reference, "replay current admission")?;
     }
-    let claim_blockers = validate_replay_boundary_claims(&receipt.boundary);
+    let claim_blockers = validate_playback_edge_assertions(&receipt.boundary);
     if !claim_blockers.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "world replay receipt overclaims: {claim_blockers:?}"
@@ -44,8 +44,8 @@ pub fn canonicalize_world_replay_receipt(
 
 // r[impl molten.world_replay.import]
 pub fn canonicalize_world_replay_import_receipt(
-    mut receipt: WorldReplayImportReceipt,
-) -> molten_node_host::error::Result<(WorldReplayImportReceipt, super::CanonicalWorldReplayRecord)> {
+    mut receipt: PlaybackImportReceipt,
+) -> molten_node_host::error::Result<(PlaybackImportReceipt, super::CanonicalWorldReplayRecord)> {
     if receipt.schema != WORLD_REPLAY_IMPORT_RECEIPT_SCHEMA {
         return Err(molten_node_host::error::Failure::invalid_harness("world replay import receipt schema is invalid"));
     }
@@ -67,7 +67,7 @@ pub fn canonicalize_world_replay_import_receipt(
     Ok((receipt, record))
 }
 
-fn replay_receipt_value(receipt: &WorldReplayReceipt, include_ref: bool) -> preserves::IOValue {
+fn replay_receipt_value(receipt: &PlaybackReceipt, include_ref: bool) -> preserves::IOValue {
     let mut values = Vec::with_capacity(WORLD_REPLAY_RECEIPT_FIELD_CAPACITY);
     values.push(string(&receipt.schema));
     if include_ref {
@@ -99,7 +99,7 @@ fn replay_receipt_value(receipt: &WorldReplayReceipt, include_ref: bool) -> pres
 /// horizon, cohorts, effect sealing, opaque diagnostics, redaction, claims,
 /// and non-claims.
 // r[impl molten.world_replay_boundary.claims]
-fn boundary_value(boundary: &ReplayBoundarySummary) -> preserves::IOValue {
+fn boundary_value(boundary: &PlaybackEdgeSummary) -> preserves::IOValue {
     let horizon = match boundary.horizon {
         Some((step, position)) => sequence(vec![number(step), number(position)]),
         None => sequence(Vec::new()),
@@ -126,14 +126,14 @@ fn boundary_value(boundary: &ReplayBoundarySummary) -> preserves::IOValue {
     )
 }
 
-const fn redaction_label(redaction: ReplayRedaction) -> &'static str {
+const fn redaction_label(redaction: PlaybackRedaction) -> &'static str {
     match redaction {
-        ReplayRedaction::NoSensitiveSources => "no-sensitive-sources",
-        ReplayRedaction::SensitiveProtected => "sensitive-protected",
+        PlaybackRedaction::NoSensitiveSources => "no-sensitive-sources",
+        PlaybackRedaction::SensitiveProtected => "sensitive-protected",
     }
 }
 
-fn import_receipt_value(receipt: &WorldReplayImportReceipt, include_ref: bool) -> preserves::IOValue {
+fn import_receipt_value(receipt: &PlaybackImportReceipt, include_ref: bool) -> preserves::IOValue {
     let mut values = Vec::with_capacity(WORLD_REPLAY_IMPORT_RECEIPT_FIELD_CAPACITY);
     values.push(string(&receipt.schema));
     if include_ref {

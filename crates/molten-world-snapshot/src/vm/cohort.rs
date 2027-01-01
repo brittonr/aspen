@@ -86,13 +86,13 @@ pub trait VmCohortRealizationPort {
 /// isolation, missing disk facts, resource denial, or projection failure.
 // r[impl molten.world_snapshot.cow]
 pub fn plan_vm_cohort_clones(
-    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
     chaos_descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptorEnvelope,
     request: &molten_core::world_snapshot::ClonePlanRequest,
     effective_disk_bytes: u64,
     limits: &VmCohortLimits,
 ) -> molten_node_host::error::Result<VmCohortPlanProjection> {
-    if descriptor.class != molten_core::world_snapshot::SnapshotClass::Opaque
+    if descriptor.class != molten_core::world_snapshot::CheckpointClass::Opaque
         || descriptor.commit_ref != request.parent_ref
     {
         return Err(molten_node_host::error::Failure::invalid_harness(
@@ -130,7 +130,7 @@ pub fn plan_vm_cohort_clones(
 }
 
 fn compatibility_profile(
-    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
     chaos_descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptorEnvelope,
 ) -> molten_node_host::error::Result<vm_cohort_core::CompatibilityProfile> {
     Ok(vm_cohort_core::CompatibilityProfile {
@@ -138,7 +138,7 @@ fn compatibility_profile(
         architecture: chaos_descriptor.descriptor.architecture.clone(),
         vcpu_state_ref: vm_resource_ref(component_ref(
             descriptor,
-            molten_core::world_snapshot::SnapshotComponentKind::CpuState,
+            molten_core::world_snapshot::CheckpointComponentKind::CpuState,
         )?)?,
         memory_layout_ref: vm_resource_ref(fact_ref(
             descriptor,
@@ -151,7 +151,7 @@ fn compatibility_profile(
         guest_image_ref: vm_resource_ref(&guest_image_ref(&chaos_descriptor.descriptor)?)?,
         device_model_ref: vm_resource_ref(component_ref(
             descriptor,
-            molten_core::world_snapshot::SnapshotComponentKind::DeviceState,
+            molten_core::world_snapshot::CheckpointComponentKind::DeviceState,
         )?)?,
         disk_format_ref: vm_resource_ref(fact_ref(
             descriptor,
@@ -163,7 +163,7 @@ fn compatibility_profile(
 }
 
 fn admit_vm_checkpoint(
-    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
     chaos_descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptorEnvelope,
     compatibility: &vm_cohort_core::CompatibilityProfile,
     effective_disk_bytes: u64,
@@ -176,11 +176,11 @@ fn admit_vm_checkpoint(
         compatibility: compatibility.clone(),
         effective_memory_base_ref: vm_resource_ref(component_ref(
             descriptor,
-            molten_core::world_snapshot::SnapshotComponentKind::Memory,
+            molten_core::world_snapshot::CheckpointComponentKind::Memory,
         )?)?,
         effective_disk_base_ref: vm_resource_ref(component_ref(
             descriptor,
-            molten_core::world_snapshot::SnapshotComponentKind::DiskState,
+            molten_core::world_snapshot::CheckpointComponentKind::DiskState,
         )?)?,
         memory_bytes: chaos_descriptor.descriptor.topology.memory_bytes,
         disk_bytes: effective_disk_bytes,

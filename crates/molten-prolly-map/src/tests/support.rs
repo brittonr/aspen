@@ -40,8 +40,8 @@ pub(super) fn temp_workspace(label: &str) -> TestWorkspace {
     TestWorkspace { dir }
 }
 
-pub(super) fn profile() -> ProllyProfile {
-    standard_prolly_profile().expect("profile")
+pub(super) fn profile() -> MerkleSpec {
+    standard_merkle_spec().expect("profile")
 }
 
 pub(super) fn entries() -> Vec<SemanticEntry> {
@@ -55,18 +55,18 @@ pub(super) fn entries() -> Vec<SemanticEntry> {
 
 pub(super) fn initial_plan() -> EditPlan {
     let profile = profile();
-    let empty = build_map(&profile, &[]).expect("empty map");
-    let edits = entries().into_iter().map(MapEdit::Insert).collect::<Vec<_>>();
+    let empty = construct_index(&profile, &[]).expect("empty map");
+    let edits = entries().into_iter().map(IndexEdit::Insert).collect::<Vec<_>>();
     plan_edits(&profile, &empty.snapshot, &edits).expect("initial plan")
 }
 
-pub(super) fn update_plan(snapshot: &MapSnapshot) -> EditPlan {
+pub(super) fn update_plan(snapshot: &IndexSnapshot) -> EditPlan {
     let item = entries().get(UPDATE_INDEX).cloned().expect("update entry");
     let updated = SemanticEntry {
         key: item.key,
         value: vec![b'z'; SHELL_VALUE_BYTES],
     };
-    plan_edits(&profile(), snapshot, &[MapEdit::Update(updated)]).expect("update plan")
+    plan_edits(&profile(), snapshot, &[IndexEdit::Update(updated)]).expect("update plan")
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,7 +111,7 @@ impl MemoryPort {
         }
         roots.sort();
         roots.dedup();
-        let pins = self.pins.iter().map(|pin| NodeRef::new(pin.clone())).collect();
+        let pins = self.pins.iter().map(|pin| PageRef::new(pin.clone())).collect();
         ProllyRetentionInventory {
             roots,
             pins,
@@ -121,7 +121,7 @@ impl MemoryPort {
 }
 
 impl ProllyBlockStorePort for MemoryPort {
-    fn read_block(&self, node_ref: &NodeRef) -> ProllyPortResult<Option<Vec<u8>>> {
+    fn read_block(&self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>> {
         Ok(self.blocks.get(node_ref.as_str()).cloned())
     }
 
@@ -184,14 +184,14 @@ impl ProllyBlockStorePort for MemoryPort {
 }
 
 impl ProllyRetentionPort for MemoryPort {
-    fn pin_blocks(&mut self, node_refs: &[NodeRef]) -> ProllyPortResult<()> {
+    fn pin_blocks(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
         for node_ref in node_refs {
             self.pins.insert(node_ref.as_str().to_string());
         }
         Ok(())
     }
 
-    fn release_pins(&mut self, node_refs: &[NodeRef]) -> ProllyPortResult<()> {
+    fn release_pins(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
         for node_ref in node_refs {
             self.pins.remove(node_ref.as_str());
         }
@@ -205,7 +205,7 @@ impl ProllyRetentionPort for MemoryPort {
     fn compare_retention_inventory_and_delete(
         &mut self,
         expected: &ProllyRetentionInventory,
-        candidates: &[NodeRef],
+        candidates: &[PageRef],
     ) -> ProllyPortResult<GcDeletionOutcome> {
         let current = self.current_inventory();
         if current.roots != expected.roots {
@@ -246,7 +246,7 @@ pub(super) struct MemorySession<'a> {
 }
 
 impl ProllyReadSession for MemorySession<'_> {
-    fn read_block(&mut self, node_ref: &NodeRef) -> ProllyPortResult<Option<Vec<u8>>> {
+    fn read_block(&mut self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>> {
         if self.is_closed {
             return Err(ProllyPortError::new("prolly-read-session-closed", "the read session is closed", false));
         }

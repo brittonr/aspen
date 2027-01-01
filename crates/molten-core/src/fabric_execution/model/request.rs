@@ -11,7 +11,7 @@ pub struct EnvironmentEntry {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ExecutionRequestLimits {
+pub struct RunnerJobLimits {
     pub timeout_ms: u64,
     pub stdin_max_bytes: u64,
     pub stdout_max_bytes: u64,
@@ -23,7 +23,7 @@ pub struct ExecutionRequestLimits {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExecutionRequest {
+pub struct RunnerJob {
     pub schema: String,
     pub operation_ref: String,
     pub idempotency_ref: String,
@@ -37,14 +37,14 @@ pub struct ExecutionRequest {
     pub executable_identity_ref: String,
     pub arguments: Vec<String>,
     pub environment: Vec<EnvironmentEntry>,
-    pub environment_mode: ExecutionEnvironmentMode,
-    pub invocation_mode: ExecutionInvocationMode,
+    pub environment_mode: RunnerEnvironmentMode,
+    pub invocation_mode: RunnerInvocationMode,
     pub executable_resolution: ExecutableResolutionMode,
     pub workspace_ref: String,
     pub workspace_mode: WorkspaceMode,
     pub stdin_ref: Option<String>,
-    pub limits: ExecutionRequestLimits,
-    pub termination_scope: ExecutionTerminationScope,
+    pub limits: RunnerJobLimits,
+    pub termination_scope: RunnerTerminationScope,
     pub accepted_exit_codes: Vec<i32>,
     pub reject_stdout_truncation: bool,
     pub reject_stderr_truncation: bool,
@@ -53,7 +53,7 @@ pub struct ExecutionRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExecutionAuthorityFacts {
+pub struct RunnerAuthorityFacts {
     pub authority_ref: String,
     pub executable_authority_ref: String,
     pub provenance_ref: String,
@@ -73,7 +73,7 @@ pub struct ExecutionAuthorityFacts {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ExecutionResourceGrant {
+pub struct RunnerResourceGrant {
     pub memory_bytes: u64,
     pub storage_bytes: u64,
     pub diagnostic_bytes: u64,
@@ -94,16 +94,16 @@ pub struct CapabilityResolutionPlan {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AdmittedExecutionPlan {
-    pub profile: AdmittedExecutionProfile,
-    pub request: ExecutionRequest,
-    pub authority: ExecutionAuthorityFacts,
-    pub resources: ExecutionResourceGrant,
+pub struct AdmittedRunnerPlan {
+    pub profile: AdmittedRunnerSpec,
+    pub request: RunnerJob,
+    pub authority: RunnerAuthorityFacts,
+    pub resources: RunnerResourceGrant,
     pub resolution: CapabilityResolutionPlan,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExecutionIdentity {
+pub struct RunnerIdentity {
     pub extension_id: String,
     pub service_id: String,
     pub generation: u64,
@@ -115,10 +115,10 @@ pub struct ExecutionIdentity {
     pub idempotency_ref: String,
 }
 
-impl ExecutionRequest {
+impl RunnerJob {
     #[must_use]
-    pub fn identity(&self) -> ExecutionIdentity {
-        ExecutionIdentity {
+    pub fn identity(&self) -> RunnerIdentity {
+        RunnerIdentity {
             extension_id: self.extension_id.clone(),
             service_id: self.service_id.clone(),
             generation: self.generation,

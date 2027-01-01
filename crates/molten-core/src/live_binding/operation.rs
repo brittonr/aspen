@@ -36,7 +36,7 @@ pub fn validate_exact_handler(
     validate_semantic_surfaces(requested_operation, surfaces)
 }
 
-fn validate_molten_compatibility_context(
+fn validate_compatibility_context(
     input: &super::SemanticCompatibilityAdmissionInput,
 ) -> Result<(), super::LiveBindingError> {
     let is_live_context = matches!(
@@ -62,7 +62,7 @@ fn validate_molten_compatibility_context(
 pub fn admit_directional_compatibility(
     input: &super::SemanticCompatibilityAdmissionInput,
 ) -> Result<super::SemanticCompatibilityAdmission, super::LiveBindingError> {
-    validate_molten_compatibility_context(input)?;
+    validate_compatibility_context(input)?;
     kamacite_core::admit_semantic_operation_compatibility(
         &input.compatibility,
         &input.source_operation,

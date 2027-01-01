@@ -10,7 +10,7 @@ pub(super) struct Executor<'a, C: crate::fabric_time::TimerClockAdapter> {
     pub signing: &'a mut dyn super::SigningPort,
     pub prepared_incarnation: Option<u64>,
     pub work: Option<&'a crate::node_service_hosting::DeliveryInput>,
-    pub acknowledgement: Option<&'a molten_core::coordination_delivery::DeliveryRequest>,
+    pub acknowledgement: Option<&'a molten_core::coordination_delivery::DispatchCall>,
     pub commit: Option<&'a crate::addressable_actor::delivery::Commit>,
     pub logical_tick: u64,
 }
@@ -18,7 +18,7 @@ pub(super) struct Executor<'a, C: crate::fabric_time::TimerClockAdapter> {
 impl<C: crate::fabric_time::TimerClockAdapter> crate::addressable_actor::ActorEffectPort for Executor<'_, C> {
     fn observe_admission(
         &mut self,
-        effect: &ActorEffectIntent,
+        effect: &EntityEffectIntent,
     ) -> crate::addressable_actor::PortResult<crate::addressable_actor::EffectAdmissionObservation> {
         let observed = super::binding::observe(self.owner, self.signing, self.placement, super::binding::Input {
             configuration: self.configuration,
@@ -46,7 +46,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> crate::addressable_actor::ActorEf
 
     fn execute(
         &mut self,
-        effect: &ActorEffectIntent,
+        effect: &EntityEffectIntent,
         admission: &crate::addressable_actor::EffectAdmissionObservation,
     ) -> crate::addressable_actor::PortResult<crate::addressable_actor::EffectObservation> {
         if !admission.admits(effect) {
@@ -62,7 +62,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> crate::addressable_actor::ActorEf
         {
             return Err(super::port_error("actor placement became stale before effect", false));
         }
-        let member = identify_actor_key(&self.configuration.actor_key);
+        let member = identify_entity_key(&self.configuration.actor_key);
         super::prepare(
             self.signing,
             self.owner,
@@ -102,12 +102,12 @@ impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
 
     fn run(
         &mut self,
-        effect: &ActorEffectIntent,
+        effect: &EntityEffectIntent,
         member: &str,
         attempted: &mut bool,
     ) -> crate::failures::Result<String> {
         let observed = match effect.kind {
-            ActorEffectIntentKind::RestoreCheckpoint => {
+            EntityEffectIntentKind::RestoreCheckpoint => {
                 self.prepare(crate::node_service_hosting::native::actor::Input::CheckpointValue(member))?;
                 let checkpoint = self.owner.actor_checkpoint_value(member, self.logical_tick)?;
                 if effect.subject_ref.as_deref() != Some(checkpoint.value_ref.as_str()) {
@@ -121,12 +121,12 @@ impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
                 *attempted = true;
                 self.owner.actor_rewake(member, self.logical_tick)?
             }
-            ActorEffectIntentKind::StartRuntime => {
+            EntityEffectIntentKind::StartRuntime => {
                 self.prepare(crate::node_service_hosting::native::actor::Input::Rewake(member))?;
                 *attempted = true;
                 self.owner.actor_rewake(member, self.logical_tick)?
             }
-            ActorEffectIntentKind::PersistCheckpoint => {
+            EntityEffectIntentKind::PersistCheckpoint => {
                 self.prepare(crate::node_service_hosting::native::actor::Input::Checkpoint(member))?;
                 *attempted = true;
                 let observed = self.owner.actor_checkpoint(member, self.logical_tick)?;
@@ -135,21 +135,21 @@ impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
                 }
                 observed
             }
-            ActorEffectIntentKind::StopRuntime => {
+            EntityEffectIntentKind::StopRuntime => {
                 self.prepare(crate::node_service_hosting::native::actor::Input::Drain(member))?;
                 *attempted = true;
                 self.owner.actor_drain(member, self.logical_tick)?
             }
-            ActorEffectIntentKind::DeliverMessage => {
+            EntityEffectIntentKind::DeliverMessage => {
                 return self.deliver_message(effect, member, attempted);
             }
-            ActorEffectIntentKind::AcknowledgeDelivery => {
+            EntityEffectIntentKind::AcknowledgeDelivery => {
                 return self.acknowledge(effect, member, attempted);
             }
-            ActorEffectIntentKind::InvokeTimer
-            | ActorEffectIntentKind::AcceptConnection
-            | ActorEffectIntentKind::NotifyOperator
-            | ActorEffectIntentKind::PublishStatus => {
+            EntityEffectIntentKind::InvokeTimer
+            | EntityEffectIntentKind::AcceptConnection
+            | EntityEffectIntentKind::NotifyOperator
+            | EntityEffectIntentKind::PublishStatus => {
                 return Err(super::invalid("counter profile does not admit this wake/effect class"));
             }
         };
@@ -158,7 +158,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
 
     fn deliver_message(
         &mut self,
-        effect: &ActorEffectIntent,
+        effect: &EntityEffectIntent,
         member: &str,
         attempted: &mut bool,
     ) -> crate::failures::Result<String> {
@@ -210,13 +210,13 @@ impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
 
     fn acknowledge(
         &mut self,
-        effect: &ActorEffectIntent,
+        effect: &EntityEffectIntent,
         member: &str,
         attempted: &mut bool,
     ) -> crate::failures::Result<String> {
         let request = self.acknowledgement.ok_or_else(|| super::invalid("actor completion has no acknowledgement"))?;
         let proof = self.commit.ok_or_else(|| super::invalid("actor completion has no native durable proof"))?;
-        let molten_core::coordination_delivery::DeliveryOperation::Acknowledge { token } = &request.operation else {
+        let molten_core::coordination_delivery::DispatchOperation::Acknowledge { token } = &request.operation else {
             return Err(super::invalid("actor completion does not name an acknowledgement"));
         };
         if effect.subject_ref.as_deref() != Some(token.token_ref.as_str()) {

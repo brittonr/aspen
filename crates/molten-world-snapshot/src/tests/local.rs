@@ -84,9 +84,9 @@ struct ChangingAdmission<'a> {
 impl CurrentSnapshotAdmissionPort for ChangingAdmission<'_> {
     fn observe_current(
         &mut self,
-        descriptor: &SnapshotDescriptor,
+        descriptor: &CheckpointDescriptor,
         descriptor_ref: &str,
-        destination: &SnapshotCohort,
+        destination: &CheckpointCohort,
     ) -> molten_node_host::error::Result<SnapshotAdmissionObservation> {
         self.calls += 1;
         if self.calls == 2 {
@@ -189,11 +189,11 @@ fn local_logical_runtime_denies_hash_verified_but_semantically_crossed_component
         .descriptor
         .components
         .iter_mut()
-        .find(|component| component.kind == SnapshotComponentKind::Time)
+        .find(|component| component.kind == CheckpointComponentKind::Time)
         .expect("time component");
     component.identity = molten_preserves_shell::content_ref_from_bytes(&bytes);
     component.root = Some(
-        molten_core::world_commit::WorldRootRef::parse(
+        molten_core::world_commit::RevisionRootRef::parse(
             component.kind.root_kind().expect("root kind"),
             component.identity.clone(),
         )

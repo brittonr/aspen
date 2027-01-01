@@ -192,13 +192,20 @@ pub fn reconcile_after_reopen(input: &ReconciliationInput<'_>) -> Result<Reconci
 /// snapshot payload must match its identity. This is storage reconciliation
 /// only: a repaired store stays suspect for any protocol that needs proof of
 /// retained history, such as Raft voting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum PayloadConsistency {
+    Mismatch,
+    Consistent,
+}
+
 // r[impl molten.fabric_durability.adapter_quarantine]
 pub const fn reconcile_self_consistent(
     disposition: RecoveryDisposition,
-    is_payload_consistent: bool,
+    consistency: PayloadConsistency,
 ) -> Result<ReconciledState, QuarantineReason> {
-    match (disposition, is_payload_consistent) {
-        (RecoveryDisposition::Admit, true) => Ok(ReconciledState::SelfConsistent),
+    match (disposition, consistency) {
+        (RecoveryDisposition::Admit, PayloadConsistency::Consistent) => Ok(ReconciledState::SelfConsistent),
         _ => Err(QuarantineReason::ReconciliationMismatch),
     }
 }

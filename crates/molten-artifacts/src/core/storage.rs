@@ -148,7 +148,7 @@ pub(in super::super) fn string(value: impl AsRef<str>) -> IoValue {
 }
 
 pub(in super::super) fn bool_value(value: bool) -> IoValue {
-    molten_preserves_shell::bool_value(value)
+    molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(value))
 }
 
 pub(in super::super) fn value_to_iovalue(value: &RailValue) -> IoValue {

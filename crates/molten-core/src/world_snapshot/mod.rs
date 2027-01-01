@@ -1,12 +1,3 @@
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        tigerstyle::path_segment_repetition,
-        reason = "the bounded pure snapshot protocol keeps closed DTO names and validators together for review"
-    )
-)]
-
 //! Pure execution-snapshot profile, compatibility, restore, and clone planning.
 
 #[cfg(not(any(feature = "std", test)))]
@@ -21,6 +12,20 @@ pub use identity::*;
 pub use model::*;
 pub use operation::*;
 pub use validation::*;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum CurrentAdmission {
+    Denied,
+    Admitted,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum RootEquality {
+    Different,
+    Equal,
+}
 
 #[cfg(test)]
 mod tests;

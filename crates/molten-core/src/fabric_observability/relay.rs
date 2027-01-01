@@ -13,7 +13,7 @@ pub fn evaluate_adapter_delivery(
     last_export_tick: Option<u64>,
 ) -> AdapterOutcome {
     let mut issues = validate_adapter_profile(observation_profile, adapter);
-    validate_delivery_request(observation_profile, adapter, request, last_export_tick, &mut issues);
+    validate_dispatch_request(observation_profile, adapter, request, last_export_tick, &mut issues);
     let (kind, outcome_issues) = adapter_outcome_kind(adapter, request, runtime, &issues);
     issues.extend(outcome_issues);
     AdapterOutcome {
@@ -96,7 +96,7 @@ pub fn adapter_status_from_outcome(
     }
 }
 
-fn validate_delivery_request(
+fn validate_dispatch_request(
     observation_profile: &ObservationProfile,
     adapter: &ObservationAdapterProfile,
     request: &AdapterDeliveryRequest,

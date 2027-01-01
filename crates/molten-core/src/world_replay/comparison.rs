@@ -4,12 +4,12 @@ use super::*;
 use crate::no_std_prelude::*;
 
 // r[impl molten.world_replay.divergence]
-pub fn compare_world_replay(
-    trace: &WorldTransitionTrace,
-    expected_commits: &[WorldReplayCommitClosure],
-    observations: &[WorldReplayTransitionObservation],
-    bounds: &WorldReplayBounds,
-) -> Result<WorldReplayComparison, Vec<WorldReplayIssue>> {
+pub fn compare_playback(
+    trace: &PlaybackTransitionTrail,
+    expected_commits: &[PlaybackCommitClosure],
+    observations: &[PlaybackTransitionObservation],
+    bounds: &PlaybackBounds,
+) -> Result<PlaybackComparison, Vec<PlaybackIssue>> {
     let expected = expected_commits
         .iter()
         .map(|commit| (commit.commit_ref.as_str(), commit))
@@ -20,30 +20,30 @@ pub fn compare_world_replay(
             .steps
             .iter()
             .filter(|step| !expected.contains_key(step.expected_successor.as_str()))
-            .map(|step| WorldReplayIssue::MissingCommit(step.expected_successor.as_str().to_string())),
+            .map(|step| PlaybackIssue::MissingCommit(step.expected_successor.as_str().to_string())),
     );
     if !issues.is_empty() {
         return Err(sorted_issues(issues));
     }
     for (index, step) in trace.steps.iter().enumerate() {
         let Some(observation) = observations.get(index) else {
-            return comparison_with_divergence(
+            return parity_with_divergence(
                 index,
-                make_divergence(WorldReplayDivergenceKind::MissingObservation, step, None, None, Vec::new())?,
+                make_divergence(PlaybackDivergenceKind::MissingObservation, step, None, None, Vec::new())?,
             );
         };
         if let Some(divergence) = compare_step(step, observation, &expected)? {
-            return comparison_with_divergence(index, divergence);
+            return parity_with_divergence(index, divergence);
         }
     }
     if let Some(extra) = observations.get(trace.steps.len()) {
-        let last = trace.steps.last().ok_or_else(|| vec![WorldReplayIssue::EmptyTrace])?;
-        return comparison_with_divergence(
+        let last = trace.steps.last().ok_or_else(|| vec![PlaybackIssue::EmptyTrace])?;
+        return parity_with_divergence(
             trace.steps.len(),
-            make_divergence(WorldReplayDivergenceKind::UnexpectedObservation, last, Some(extra), None, Vec::new())?,
+            make_divergence(PlaybackDivergenceKind::UnexpectedObservation, last, Some(extra), None, Vec::new())?,
         );
     }
-    Ok(WorldReplayComparison {
+    Ok(PlaybackComparison {
         complete: true,
         matched_steps: trace.steps.len(),
         divergence: None,
@@ -51,22 +51,22 @@ pub fn compare_world_replay(
 }
 
 fn compare_step(
-    step: &WorldTransitionStep,
-    observation: &WorldReplayTransitionObservation,
-    expected: &alloc::collections::BTreeMap<&str, &WorldReplayCommitClosure>,
-) -> Result<Option<WorldReplayDivergence>, Vec<WorldReplayIssue>> {
+    step: &PlaybackTransitionStep,
+    observation: &PlaybackTransitionObservation,
+    expected: &alloc::collections::BTreeMap<&str, &PlaybackCommitClosure>,
+) -> Result<Option<PlaybackDivergence>, Vec<PlaybackIssue>> {
     if observation.position != step.position {
-        return Err(vec![WorldReplayIssue::ObservationPositionMismatch {
+        return Err(vec![PlaybackIssue::ObservationPositionMismatch {
             expected: step.position,
             actual: observation.position,
         }]);
     }
     if observation.observed_parent != step.expected_parent {
-        return make_divergence(WorldReplayDivergenceKind::ParentMismatch, step, Some(observation), None, Vec::new())
+        return make_divergence(PlaybackDivergenceKind::ParentMismatch, step, Some(observation), None, Vec::new())
             .map(Some);
     }
     let Some(expected_commit) = expected.get(step.expected_successor.as_str()) else {
-        return Err(vec![WorldReplayIssue::MissingCommit(
+        return Err(vec![PlaybackIssue::MissingCommit(
             step.expected_successor.as_str().to_string(),
         )]);
     };
@@ -75,9 +75,9 @@ fn compare_step(
         let field_path = first_field_path(root_kind, &observation.field_differences);
         return make_divergence(
             if root_kind.is_some() {
-                WorldReplayDivergenceKind::RootMismatch
+                PlaybackDivergenceKind::RootMismatch
             } else {
-                WorldReplayDivergenceKind::CommitMismatch
+                PlaybackDivergenceKind::CommitMismatch
             },
             step,
             Some(observation),
@@ -97,23 +97,23 @@ fn compare_step(
     match divergent_root {
         None => Ok(None),
         Some((kind, field_path)) => {
-            make_divergence(WorldReplayDivergenceKind::RootMismatch, step, Some(observation), Some(kind), field_path)
+            make_divergence(PlaybackDivergenceKind::RootMismatch, step, Some(observation), Some(kind), field_path)
                 .map(Some)
         }
     }
 }
 
 fn first_field_difference(
-    differences: &[WorldReplayFieldDifference],
+    differences: &[PlaybackFieldDifference],
 ) -> Option<(crate::world_commit::RootKind, Vec<String>)> {
     differences.iter().map(|difference| (difference.root_kind, difference.field_path.clone())).min()
 }
 
-fn comparison_with_divergence(
+fn parity_with_divergence(
     matched_steps: usize,
-    divergence: WorldReplayDivergence,
-) -> Result<WorldReplayComparison, Vec<WorldReplayIssue>> {
-    Ok(WorldReplayComparison {
+    divergence: PlaybackDivergence,
+) -> Result<PlaybackComparison, Vec<PlaybackIssue>> {
+    Ok(PlaybackComparison {
         complete: false,
         matched_steps,
         divergence: Some(divergence),
@@ -121,39 +121,39 @@ fn comparison_with_divergence(
 }
 
 fn validate_observations(
-    observations: &[WorldReplayTransitionObservation],
-    bounds: &WorldReplayBounds,
-) -> Vec<WorldReplayIssue> {
+    observations: &[PlaybackTransitionObservation],
+    bounds: &PlaybackBounds,
+) -> Vec<PlaybackIssue> {
     let mut issues = Vec::with_capacity(bounds.max_diagnostics);
     if observations.len() > bounds.max_steps {
-        issues.push(WorldReplayIssue::ObservationLimitExceeded);
+        issues.push(PlaybackIssue::ObservationLimitExceeded);
     }
     for observation in observations {
         issues.extend(validate_observed_roots(observation));
         for difference in &observation.field_differences {
             if difference.field_path.is_empty() || difference.field_path.len() > bounds.max_field_path_segments {
-                issues.push(WorldReplayIssue::FieldPathLimitExceeded);
+                issues.push(PlaybackIssue::FieldPathLimitExceeded);
             }
             if difference
                 .field_path
                 .iter()
                 .any(|segment| !valid_field_segment(segment, bounds.max_field_segment_bytes))
             {
-                issues.push(WorldReplayIssue::InvalidFieldPath);
+                issues.push(PlaybackIssue::InvalidFieldPath);
             }
         }
     }
     bounded_sorted_issues(issues, bounds.max_diagnostics)
 }
 
-fn validate_observed_roots(observation: &WorldReplayTransitionObservation) -> Vec<WorldReplayIssue> {
+fn validate_observed_roots(observation: &PlaybackTransitionObservation) -> Vec<PlaybackIssue> {
     let mut root_kinds = alloc::collections::BTreeSet::new();
     observation
         .actual
         .roots
         .iter()
         .filter(|root| !root_kinds.insert(root.kind()))
-        .map(|root| WorldReplayIssue::DuplicateCommitRoot {
+        .map(|root| PlaybackIssue::DuplicateCommitRoot {
             commit_ref: observation.actual.commit_ref.as_str().to_string(),
             root_kind: root.kind(),
         })
@@ -161,8 +161,8 @@ fn validate_observed_roots(observation: &WorldReplayTransitionObservation) -> Ve
 }
 
 fn first_root_difference(
-    expected: &[crate::world_commit::WorldRootRef],
-    actual: &[crate::world_commit::WorldRootRef],
+    expected: &[crate::world_commit::RevisionRootRef],
+    actual: &[crate::world_commit::RevisionRootRef],
 ) -> Option<crate::world_commit::RootKind> {
     let expected = expected
         .iter()
@@ -178,7 +178,7 @@ fn first_root_difference(
 
 fn first_field_path(
     root_kind: Option<crate::world_commit::RootKind>,
-    differences: &[WorldReplayFieldDifference],
+    differences: &[PlaybackFieldDifference],
 ) -> Vec<String> {
     let Some(root_kind) = root_kind else {
         return Vec::new();
@@ -193,13 +193,13 @@ fn first_field_path(
 }
 
 fn make_divergence(
-    kind: WorldReplayDivergenceKind,
-    step: &WorldTransitionStep,
-    observation: Option<&WorldReplayTransitionObservation>,
+    kind: PlaybackDivergenceKind,
+    step: &PlaybackTransitionStep,
+    observation: Option<&PlaybackTransitionObservation>,
     root_kind: Option<crate::world_commit::RootKind>,
     field_path: Vec<String>,
-) -> Result<WorldReplayDivergence, Vec<WorldReplayIssue>> {
-    let mut divergence = WorldReplayDivergence {
+) -> Result<PlaybackDivergence, Vec<PlaybackIssue>> {
+    let mut divergence = PlaybackDivergence {
         schema: WORLD_REPLAY_DIVERGENCE_SCHEMA.to_string(),
         divergence_ref: placeholder_ref(),
         kind,
@@ -211,7 +211,7 @@ fn make_divergence(
         root_kind,
         field_path,
     };
-    divergence.divergence_ref = identify_world_replay_divergence(&divergence).map_err(|issue| vec![issue])?;
+    divergence.divergence_ref = identify_playback_divergence(&divergence).map_err(|issue| vec![issue])?;
     Ok(divergence)
 }
 

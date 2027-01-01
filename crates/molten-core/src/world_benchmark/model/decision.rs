@@ -4,13 +4,13 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldBenchmarkExtractionDisposition {
+pub enum PerfExtractionDisposition {
     RetainCurrent,
     OptimizeInPlace,
     EvaluateSharedComponent,
 }
 
-impl WorldBenchmarkExtractionDisposition {
+impl PerfExtractionDisposition {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::RetainCurrent => "retain-current",
@@ -21,23 +21,23 @@ impl WorldBenchmarkExtractionDisposition {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkExtractionPolicy {
+pub struct PerfExtractionPolicy {
     pub minimum_accepted_receipts_per_consumer: u32,
     pub minimum_credible_consumers: u32,
     pub require_product_neutral_limit: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkExtractionEvidence {
-    pub receipt: super::WorldBenchmarkReceipt,
+pub struct PerfExtractionEvidence {
+    pub receipt: super::PerfReceipt,
     pub owned_adapter: bool,
     pub product_neutral_limit_failed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkExtractionDecision {
+pub struct PerfExtractionVerdict {
     pub schema: String,
-    pub disposition: WorldBenchmarkExtractionDisposition,
+    pub disposition: PerfExtractionDisposition,
     pub accepted_receipt_refs: Vec<String>,
     pub credible_consumers: Vec<String>,
     pub diagnostics: Vec<String>,
@@ -47,7 +47,7 @@ pub struct WorldBenchmarkExtractionDecision {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum WorldBenchmarkIssue {
+pub enum PerfIssue {
     SchemaMismatch,
     InvalidReference(&'static str),
     InvalidRevision,

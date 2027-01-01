@@ -33,10 +33,10 @@ pub fn public_outcome(outcome: &super::Outcome) -> PublicOutcome {
     if matches!(
         outcome.transition.issue,
         Some(
-            molten_core::addressable_actor::ActorIssue::StaleActorKey
-                | molten_core::addressable_actor::ActorIssue::StalePlacement
-                | molten_core::addressable_actor::ActorIssue::StaleGeneration
-                | molten_core::addressable_actor::ActorIssue::StaleLifecycleSequence
+            molten_core::addressable_actor::EntityError::StaleActorKey
+                | molten_core::addressable_actor::EntityError::StalePlacement
+                | molten_core::addressable_actor::EntityError::StaleGeneration
+                | molten_core::addressable_actor::EntityError::StaleLifecycleSequence
         )
     ) {
         return PublicOutcome::Stale;
@@ -67,10 +67,10 @@ pub fn public_outcome(outcome: &super::Outcome) -> PublicOutcome {
     if !is_durable_commit || !is_effects_complete {
         return PublicOutcome::Unknown;
     }
-    if outcome.transition.kind == molten_core::addressable_actor::ActorTransitionKind::DeliveryComplete
+    if outcome.transition.kind == molten_core::addressable_actor::EntityTransitionKind::DeliveryComplete
         && outcome.transition.effects.len() == 1
         && outcome.transition.effects[0].kind
-            == molten_core::addressable_actor::ActorEffectIntentKind::AcknowledgeDelivery
+            == molten_core::addressable_actor::EntityEffectIntentKind::AcknowledgeDelivery
     {
         PublicOutcome::Applied
     } else {

@@ -10,7 +10,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &self,
         member: &str,
         presentation: &crate::system_extension::WorkPresentation,
-        payload: &crate::system_extension::NativeCallbackValue,
+        payload: &crate::system_extension::GuestCallbackValue,
         logical_tick: u64,
     ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         let current = self.actor_current(member, logical_tick)?;
@@ -48,7 +48,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &mut self,
         member: &str,
         presentation: crate::system_extension::WorkPresentation,
-        payload: crate::system_extension::NativeCallbackValue,
+        payload: crate::system_extension::GuestCallbackValue,
         logical_tick: u64,
     ) -> crate::failures::Result<()> {
         let request = self.actor_submit_dormant_preview(member, &presentation, &payload, logical_tick)?;

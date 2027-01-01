@@ -204,6 +204,13 @@ pub fn open_offline_time_travel_in_empty_root(
         .map_err(FlightRecorderError::Capsule)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum EffectExportability {
+    Exportable,
+    NonExportable,
+}
+
 /// Helper to build a deterministic [`CapsuleEffectRecord`] for capture tests and CLI harnesses.
 #[must_use]
 pub fn make_capsule_effect(
@@ -211,8 +218,12 @@ pub fn make_capsule_effect(
     effect_kind: impl Into<String>,
     input_bytes: Vec<u8>,
     output_bytes: Vec<u8>,
-    is_non_exportable: bool,
+    exportability: EffectExportability,
 ) -> molten_core::fabric_observability::CapsuleEffectRecord {
+    let is_non_exportable = match exportability {
+        EffectExportability::Exportable => false,
+        EffectExportability::NonExportable => true,
+    };
     molten_core::fabric_observability::CapsuleEffectRecord {
         sequence,
         effect_kind: effect_kind.into(),

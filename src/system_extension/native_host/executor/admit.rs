@@ -10,7 +10,7 @@ where
         operation_ref: &str,
         envelope: &CanonicalCallbackEnvelope,
         receipt_ref: String,
-        outcome: (NativeOperationState, ExecutionLifecycleState, Option<&'static str>),
+        outcome: (GuestOperationState, RunnerStageState, Option<&'static str>),
     ) -> Result<(), CallbackFailure> {
         let (state, lifecycle, diagnostic_code) = outcome;
         self.complete_callback(CallbackCompletionInput {
@@ -18,7 +18,7 @@ where
             envelope_ref: &envelope.envelope_ref,
             invocation: &envelope.invocation,
             state,
-            terminal_ref: (state == NativeOperationState::Terminal).then(|| receipt_ref.clone()),
+            terminal_ref: (state == GuestOperationState::Terminal).then(|| receipt_ref.clone()),
             execution_receipt_ref: Some(receipt_ref),
             lifecycle,
             diagnostic_code,
@@ -31,7 +31,7 @@ where
         envelope: &CanonicalCallbackEnvelope,
         receipt: Receipt,
     ) -> Result<CallbackOutcome, CallbackFailure> {
-        let is_accepted = receipt.process.lifecycle == ExecutionLifecycleState::Exited
+        let is_accepted = receipt.process.lifecycle == RunnerStageState::Exited
             && receipt.process.disposition == ObservedDisposition::ExitPolicyAccepted
             && !receipt.process.stdout.truncated;
         if !is_accepted {
@@ -39,7 +39,7 @@ where
                 operation_ref,
                 envelope,
                 receipt.receipt_ref,
-                (NativeOperationState::Terminal, receipt.process.lifecycle, Some(CALLBACK_DIAGNOSTIC_CODE)),
+                (GuestOperationState::Terminal, receipt.process.lifecycle, Some(CALLBACK_DIAGNOSTIC_CODE)),
             )?;
             return Err(CallbackFailure::ProcessObservation(CALLBACK_DIAGNOSTIC_CODE));
         }
@@ -56,7 +56,7 @@ where
                     operation_ref,
                     envelope,
                     receipt.receipt_ref,
-                    (NativeOperationState::Terminal, ExecutionLifecycleState::Exited, Some(CALLBACK_WIRE_CODE)),
+                    (GuestOperationState::Terminal, RunnerStageState::Exited, Some(CALLBACK_WIRE_CODE)),
                 )?;
                 return Err(CallbackFailure::Wire(error.to_string()));
             }
@@ -74,7 +74,7 @@ where
                 operation_ref,
                 envelope,
                 receipt.receipt_ref,
-                (NativeOperationState::Terminal, ExecutionLifecycleState::Exited, Some(CALLBACK_WIRE_CODE)),
+                (GuestOperationState::Terminal, RunnerStageState::Exited, Some(CALLBACK_WIRE_CODE)),
             )?;
             return Err(CallbackFailure::Admission(format!("callback outcome denied: {issues:?}")));
         }
@@ -85,7 +85,7 @@ where
             operation_ref,
             envelope,
             receipt.receipt_ref,
-            (NativeOperationState::Terminal, ExecutionLifecycleState::Exited, None),
+            (GuestOperationState::Terminal, RunnerStageState::Exited, None),
         )?;
         Ok(outcome)
     }
@@ -100,15 +100,15 @@ where
         let state = if let CallbackFailure::Value(failure) = &error
             && failure.may_have_published()
         {
-            NativeOperationState::Unknown
+            GuestOperationState::Unknown
         } else {
-            NativeOperationState::Terminal
+            GuestOperationState::Terminal
         };
         self.finish_receipt(
             operation_ref,
             envelope,
             receipt_ref,
-            (state, ExecutionLifecycleState::Exited, Some(CALLBACK_VALUE_CODE)),
+            (state, RunnerStageState::Exited, Some(CALLBACK_VALUE_CODE)),
         )?;
         Err(error)
     }
@@ -118,7 +118,7 @@ where
         callback_operation_ref: &str,
         outcome: &MaterializedCallbackOutcome,
     ) -> Result<(), CallbackFailure> {
-        let mut values = std::collections::BTreeMap::<String, (String, &NativeCallbackValue)>::new();
+        let mut values = std::collections::BTreeMap::<String, (String, &GuestCallbackValue)>::new();
         for (position, value) in outcome.outputs.iter().enumerate() {
             let role = format!("output-{position}");
             insert_publication_value(&mut values, role, value)?;
@@ -146,18 +146,18 @@ where
         failure: Box<PortFailure>,
     ) -> Result<CallbackOutcome, CallbackFailure> {
         let next_state = if failure.kind == PortFailureKind::RejectedBeforeStart {
-            NativeOperationState::Terminal
+            GuestOperationState::Terminal
         } else {
-            NativeOperationState::Unknown
+            GuestOperationState::Unknown
         };
         let terminal_ref = failure.receipt.as_ref().map(|receipt| receipt.receipt_ref.clone()).or_else(|| {
-            (next_state == NativeOperationState::Terminal)
-                .then(|| native_identity_ref(&["native-callback-prestart-failure-v2", operation_ref]))
+            (next_state == GuestOperationState::Terminal)
+                .then(|| guest_identity_ref(&["native-callback-prestart-failure-v2", operation_ref]))
         });
         let lifecycle = failure
             .process_observation
             .as_ref()
-            .map_or(ExecutionLifecycleState::FailedBeforeStart, |process| process.lifecycle);
+            .map_or(RunnerStageState::FailedBeforeStart, |process| process.lifecycle);
         self.complete_callback(CallbackCompletionInput {
             operation_ref,
             envelope_ref: &envelope.envelope_ref,
@@ -203,22 +203,22 @@ where
     pub(super) fn observe_operation(
         &self,
         operation_ref: &str,
-        state: NativeOperationState,
+        state: GuestOperationState,
         terminal_ref: Option<String>,
     ) -> Result<(), CallbackFailure> {
         let current = self.instance.lock().map_err(|_| CallbackFailure::StatePoisoned)?.clone();
-        let next = observe_native_operation(&current, operation_ref, state, terminal_ref)
+        let next = observe_guest_operation(&current, operation_ref, state, terminal_ref)
             .map_err(|issues| CallbackFailure::Admission(format!("native operation observation denied: {issues:?}")))?;
         self.replace_instance(next)
     }
 
-    pub(super) fn replace_instance(&self, instance: NativeInstanceRecord) -> Result<(), CallbackFailure> {
+    pub(super) fn replace_instance(&self, instance: GuestInstanceRecord) -> Result<(), CallbackFailure> {
         self.save_instance(&instance)?;
         *self.instance.lock().map_err(|_| CallbackFailure::StatePoisoned)? = instance;
         Ok(())
     }
 
-    pub(super) fn save_instance(&self, instance: &NativeInstanceRecord) -> Result<(), CallbackFailure> {
+    pub(super) fn save_instance(&self, instance: &GuestInstanceRecord) -> Result<(), CallbackFailure> {
         self.journal
             .lock()
             .map_err(|_| CallbackFailure::StatePoisoned)?

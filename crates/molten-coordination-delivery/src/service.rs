@@ -4,17 +4,17 @@ use super::*;
 
 #[derive(Clone, Debug)]
 pub struct Request<'a> {
-    pub manifest: &'a DeliveryManifest,
-    pub policy: &'a DeliveryPolicy,
+    pub manifest: &'a DispatchManifest,
+    pub policy: &'a DispatchRule,
     pub time_profile: &'a molten_core::fabric_time::AdmittedTimeProfile,
     pub host_binding: &'a BindingFacts,
     pub expected: ExpectedState,
-    pub request: &'a DeliveryRequest,
+    pub request: &'a DispatchCall,
 }
 
 #[derive(Clone, Debug)]
 pub struct Outcome {
-    pub transition: DeliveryTransition,
+    pub transition: DispatchTransition,
     pub receipt: CanonicalCommitReceipt,
     pub commit_observation: Option<CommitObservation>,
     pub timer_observation: TimerObservation,
@@ -25,8 +25,8 @@ pub struct Outcome {
 pub enum Error {
     Port(PortError),
     Receipt(String),
-    Host(DeliveryIssue),
-    Status(DeliveryIssue),
+    Host(DispatchError),
+    Status(DispatchError),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -45,7 +45,7 @@ pub fn apply_request(
     let observed = commit_port.load(&service.request.queue_id).map_err(Error::Port)?;
     let state = observed.as_ref().map_or_else(
         || {
-            DeliveryState::empty(
+            DispatchLedger::empty(
                 &service.request.queue_id,
                 service.manifest.policy_ref.clone(),
                 service.request.service_generation,
@@ -57,14 +57,14 @@ pub fn apply_request(
     if !expected_matches(&service.expected, observed.as_ref()) {
         return stale_outcome(&state, service);
     }
-    let transition = plan_delivery_transition(&DeliveryTransitionInput {
+    let transition = plan_dispatch_step(&DispatchStepInput {
         manifest: service.manifest,
         policy: service.policy,
         time_profile: service.time_profile,
         state: &state,
         request: service.request,
     });
-    if transition.decision != DeliveryDecisionKind::Applied {
+    if transition.decision != DispatchDecisionKind::Applied {
         return no_commit_outcome(transition, service);
     }
 
@@ -90,7 +90,7 @@ pub fn apply_request(
     };
     if status.commit_confirmed() {
         timer_observation = observe_timers(timer_port, &transition.timer_intents);
-        let projected = project_delivery_status(&transition.next_state, &StatusProjectionInput {
+        let projected = project_dispatch_phase(&transition.next_state, &PhaseProjectionInput {
             policy: service.policy,
             requested_limit: service.policy.status_item_limit,
             resource_refs: &service.request.resource_refs,
@@ -109,15 +109,15 @@ pub fn apply_request(
     })
 }
 
-fn stale_outcome(state: &DeliveryState, service: &Request<'_>) -> Result<Outcome> {
-    let state_ref = identify_delivery_state(state);
-    let transition = DeliveryTransition {
+fn stale_outcome(state: &DispatchLedger, service: &Request<'_>) -> Result<Outcome> {
+    let state_ref = identify_dispatch_state(state);
+    let transition = DispatchTransition {
         schema: DELIVERY_TRANSITION_SCHEMA.to_string(),
-        decision: DeliveryDecisionKind::Denied,
-        kind: DeliveryTransitionKind::DeniedPreserve,
-        request_ref: identify_delivery_request(service.request),
+        decision: DispatchDecisionKind::Denied,
+        kind: DispatchTransitionKind::DeniedPreserve,
+        request_ref: identify_dispatch_request(service.request),
         operation_ref: identify_applied_operation(
-            &identify_delivery_request(service.request),
+            &identify_dispatch_request(service.request),
             "stale-expected-state",
             service.request.operation.item_ref(),
             None,
@@ -127,7 +127,7 @@ fn stale_outcome(state: &DeliveryState, service: &Request<'_>) -> Result<Outcome
         next_state: state.clone(),
         token: None,
         timer_intents: Vec::new(),
-        issue: Some(DeliveryIssue::CurrentnessRequired),
+        issue: Some(DispatchError::CurrentnessRequired),
         prior_operation_ref: None,
         worker_dispatch_authorized: false,
         external_effect_exactly_once: false,
@@ -135,17 +135,17 @@ fn stale_outcome(state: &DeliveryState, service: &Request<'_>) -> Result<Outcome
     no_commit_with_status(transition, service, ServiceStatus::Stale)
 }
 
-fn no_commit_outcome(transition: DeliveryTransition, service: &Request<'_>) -> Result<Outcome> {
+fn no_commit_outcome(transition: DispatchTransition, service: &Request<'_>) -> Result<Outcome> {
     let status = match transition.decision {
-        DeliveryDecisionKind::DuplicateReplay => ServiceStatus::DuplicateReplay,
-        DeliveryDecisionKind::Denied => ServiceStatus::Denied,
-        DeliveryDecisionKind::Applied => ServiceStatus::Unknown,
+        DispatchDecisionKind::DuplicateReplay => ServiceStatus::DuplicateReplay,
+        DispatchDecisionKind::Denied => ServiceStatus::Denied,
+        DispatchDecisionKind::Applied => ServiceStatus::Unknown,
     };
     no_commit_with_status(transition, service, status)
 }
 
 fn no_commit_with_status(
-    transition: DeliveryTransition,
+    transition: DispatchTransition,
     service: &Request<'_>,
     status: ServiceStatus,
 ) -> Result<Outcome> {
@@ -186,7 +186,7 @@ fn reconcile_unknown_commit(
     };
     let observation = original.unwrap_or(CommitObservation {
         disposition: CommitDisposition::Unknown,
-        currentness: DeliveryCurrentness::Unknown,
+        currentness: DispatchCurrentness::Unknown,
         durability: DurabilityOutcome::Unknown,
         engine_epoch: request.requested_engine_epoch,
         observed_state_ref: state_ref,
@@ -194,7 +194,7 @@ fn reconcile_unknown_commit(
     Ok((status, observation))
 }
 
-fn status_from_observation(observation: &CommitObservation, request: &DeliveryRequest) -> ServiceStatus {
+fn status_from_observation(observation: &CommitObservation, request: &DispatchCall) -> ServiceStatus {
     if observation.engine_epoch != request.engine_epoch
         || !observation.currentness.is_current()
         || observation.durability != DurabilityOutcome::Durable
@@ -209,7 +209,7 @@ fn status_from_observation(observation: &CommitObservation, request: &DeliveryRe
     }
 }
 
-fn observe_timers(timer_port: &mut impl DeliveryTimerPort, intents: &[DeliveryTimerIntent]) -> TimerObservation {
+fn observe_timers(timer_port: &mut impl DeliveryTimerPort, intents: &[DispatchTimerIntent]) -> TimerObservation {
     if intents.is_empty() {
         return TimerObservation::empty();
     }
@@ -223,7 +223,7 @@ fn observe_timers(timer_port: &mut impl DeliveryTimerPort, intents: &[DeliveryTi
     }
 }
 
-fn observe_status(status_port: &mut impl DeliveryStatusPort, status: &DeliveryStatus) -> StatusObservation {
+fn observe_status(status_port: &mut impl DeliveryStatusPort, status: &DispatchStatus) -> StatusObservation {
     match status_port.publish_status(status) {
         Ok(observation) => observation,
         Err(error) => StatusObservation {
@@ -234,7 +234,7 @@ fn observe_status(status_port: &mut impl DeliveryStatusPort, status: &DeliverySt
 }
 
 fn build_receipt(
-    transition: &DeliveryTransition,
+    transition: &DispatchTransition,
     status: ServiceStatus,
     commit: &CommitObservation,
     timers: &TimerObservation,
@@ -258,7 +258,7 @@ fn build_receipt(
         authorizes_future_mutation: false,
         authorizes_worker_effects: false,
         claims_exactly_once: false,
-        non_claims: required_delivery_non_claims(),
+        non_claims: required_dispatch_non_claims(),
     })
     .map_err(|error| Error::Receipt(error.to_string()))
 }

@@ -9,7 +9,7 @@ pub fn admission_chain_result_to_value(result: &AdmissionChainResult) -> PackedV
     let phase_values = result.phase_results.iter().map(phase_value).collect();
     record("resource-admission-receipt-v1", vec![
         symbol(result.operation.as_str()),
-        bool_value(result.pass),
+        bool_value(BooleanAtom::from(result.pass)),
         record("phases", vec![sequence(phase_values)]),
         optional_ref_value(result.commit_plan_ref.as_deref()),
         diagnostics_value(&result.diagnostics),

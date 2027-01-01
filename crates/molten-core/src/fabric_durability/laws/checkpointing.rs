@@ -189,7 +189,7 @@ pub fn plan_snapshot_restore(
     snapshot_ref: &str,
     target_generation: u64,
     expected_content_ref: &str,
-) -> Result<SnapshotRestorePlan, Vec<DurabilityIssue>> {
+) -> Result<CheckpointRestorePlan, Vec<DurabilityIssue>> {
     let Some(snapshot) = state.snapshots.get(snapshot_ref) else {
         return Err(vec![DurabilityIssue::SnapshotNotFound]);
     };
@@ -217,7 +217,7 @@ pub fn plan_snapshot_restore(
     if !issues.is_empty() {
         return Err(issues);
     }
-    Ok(SnapshotRestorePlan {
+    Ok(CheckpointRestorePlan {
         snapshot: snapshot.clone(),
         target_generation,
         restored_state_ref: snapshot.ordered_state_ref.clone(),

@@ -86,7 +86,7 @@ fn diff(
     out: Option<&std::path::Path>,
 ) -> molten::failures::Result<()> {
     let (_, request) = load_request(state_root, base, left, right, default_profile()?)?;
-    let report = molten_core::world_merge::diff_world_roots(&request)
+    let report = molten_core::world_merge::delta_join_roots(&request)
         .map_err(|issues| molten::failures::Failure::invalid_harness(format!("world diff denied: {issues:?}")))?;
     let canonical = molten::world_merge::canonical_world_diff(&report)?;
     if let Some(out) = out {
@@ -112,7 +112,7 @@ struct PlanInput {
 fn plan(input: PlanInput) -> molten::failures::Result<()> {
     let profile = conservative_profile(&input.profile_ref, &input.policy_ref)?;
     let (_, request) = load_request(&input.state_root, &input.base, &input.left, &input.right, profile)?;
-    let plan = molten_core::world_merge::plan_world_merge(request, Vec::new(), None).map_err(|issues| {
+    let plan = molten_core::world_merge::plan_join(request, Vec::new(), None).map_err(|issues| {
         molten::failures::Failure::invalid_harness(format!("world merge planning denied: {issues:?}"))
     })?;
     let canonical = molten::world_merge::canonical_world_merge_plan(&plan)?;
@@ -149,9 +149,8 @@ fn load_request(
     base: &str,
     left: &str,
     right: &str,
-    profile: molten_core::world_merge::WorldMergeProfile,
-) -> molten::failures::Result<(molten::world_commit::LocalWorldCommitStore, molten_core::world_merge::WorldMergeRequest)>
-{
+    profile: molten_core::world_merge::JoinProfile,
+) -> molten::failures::Result<(molten::world_commit::LocalWorldCommitStore, molten_core::world_merge::JoinRequest)> {
     let base_ref = parse_commit_ref(base)?;
     let left_ref = parse_commit_ref(left)?;
     let right_ref = parse_commit_ref(right)?;
@@ -164,14 +163,14 @@ fn load_request(
     let is_left_descendant = is_ancestor(&store, &base_ref, &left_commit)?;
     let is_right_descendant = is_ancestor(&store, &base_ref, &right_commit)?;
     let roots = root_inputs(&base_commit, &left_commit, &right_commit)?;
-    Ok((store, molten_core::world_merge::WorldMergeRequest {
+    Ok((store, molten_core::world_merge::JoinRequest {
         base_head: base_ref,
         source_heads: vec![left_ref, right_ref],
         common_ancestor_verified: is_left_descendant && is_right_descendant,
         common_ancestor_ambiguous: false,
         roots,
         profile,
-        bounds: molten_core::world_merge::WorldMergeBounds::standard(),
+        bounds: molten_core::world_merge::JoinBounds::standard(),
     }))
 }
 
@@ -215,7 +214,7 @@ fn root_inputs(
     base: &molten::world_commit::CanonicalWorldCommit,
     left: &molten::world_commit::CanonicalWorldCommit,
     right: &molten::world_commit::CanonicalWorldCommit,
-) -> molten::failures::Result<Vec<molten_core::world_merge::WorldMergeRootInput>> {
+) -> molten::failures::Result<Vec<molten_core::world_merge::JoinRootInput>> {
     let base_roots = roots_by_kind(base);
     let left_roots = roots_by_kind(left);
     let right_roots = roots_by_kind(right);
@@ -230,7 +229,7 @@ fn root_inputs(
     let right_schema = schema_for(right)?;
     Ok(kinds
         .into_iter()
-        .map(|kind| molten_core::world_merge::WorldMergeRootInput {
+        .map(|kind| molten_core::world_merge::JoinRootInput {
             kind,
             base: merge_value(base_roots.get(&kind), base_schema.clone()),
             left: merge_value(left_roots.get(&kind), left_schema.clone()),
@@ -241,7 +240,7 @@ fn root_inputs(
 
 fn roots_by_kind(
     commit: &molten::world_commit::CanonicalWorldCommit,
-) -> std::collections::BTreeMap<molten_core::world_commit::RootKind, molten_core::world_commit::WorldRootRef> {
+) -> std::collections::BTreeMap<molten_core::world_commit::RootKind, molten_core::world_commit::RevisionRootRef> {
     commit.core.roots.iter().map(|root| (root.kind(), root.clone())).collect()
 }
 
@@ -262,10 +261,10 @@ fn schema_for(
 }
 
 fn merge_value(
-    root: Option<&molten_core::world_commit::WorldRootRef>,
+    root: Option<&molten_core::world_commit::RevisionRootRef>,
     schema_ref: Option<molten_core::world_merge::WorldMergeSchemaRef>,
-) -> molten_core::world_merge::WorldMergeValue {
-    molten_core::world_merge::WorldMergeValue {
+) -> molten_core::world_merge::JoinValue {
+    molten_core::world_merge::JoinValue {
         root: root.cloned(),
         schema_ref,
         available: true,
@@ -274,6 +273,6 @@ fn merge_value(
     }
 }
 
-fn default_profile() -> molten::failures::Result<molten_core::world_merge::WorldMergeProfile> {
+fn default_profile() -> molten::failures::Result<molten_core::world_merge::JoinProfile> {
     conservative_profile(&reference("diff-profile"), &reference("diff-policy"))
 }

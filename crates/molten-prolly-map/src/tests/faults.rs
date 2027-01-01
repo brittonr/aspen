@@ -32,9 +32,9 @@ fn a_corrupt_readback_keeps_the_publication_unknown() {
 }
 
 /// Build a garbage collection plan with unreachable candidates.
-fn plan_with_candidates() -> (MapSnapshot, GcPlan) {
+fn plan_with_candidates() -> (IndexSnapshot, GcPlan) {
     let profile = profile();
-    let first = build_map(&profile, &entries()).expect("first build");
+    let first = construct_index(&profile, &entries()).expect("first build");
     let update = update_plan(&first.snapshot);
     let second = update.next.snapshot.clone();
     let all_nodes = first
@@ -70,10 +70,10 @@ fn a_stale_admission_against_an_advanced_head_refuses_the_deletion() {
 
     // A later publication advances the head after the admission was built.
     port.head = Some(PublishedProllyRoot {
-        root: ProllyRoot {
+        root: MerkleRoot {
             schema: second.root.schema.clone(),
             profile_ref: second.root.profile_ref.clone(),
-            top_node_ref: NodeRef::new("blake3:stale-admission-advanced-head".to_string()),
+            top_node_ref: PageRef::new("blake3:stale-admission-advanced-head".to_string()),
             height: second.root.height,
             entry_count: second.root.entry_count,
             root_ref: RootRef::new("blake3:stale-admission-advanced-root".to_string()),

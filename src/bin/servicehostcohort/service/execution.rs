@@ -1,6 +1,6 @@
 pub(super) struct Template {
-    pub request: molten::fabric_execution::ExecutionRequest,
-    pub authority: molten::fabric_execution::ExecutionAuthorityFacts,
+    pub request: molten::fabric_execution::RunnerJob,
+    pub authority: molten::fabric_execution::RunnerAuthorityFacts,
     pub resolved: molten::fabric_execution::ResolvedContext,
     pub context: molten::system_extension::CallbackContext,
 }
@@ -8,7 +8,7 @@ pub(super) struct Template {
 pub(super) fn build(
     context: &super::Context<'_>,
     admitted: &molten::system_extension::AdmittedManifest,
-    executable: &molten::system_extension::NativeExecutableEvidence,
+    executable: &molten::system_extension::GuestExecutableEvidence,
     cache: &str,
 ) -> molten::failures::Result<Template> {
     let source = context.source;
@@ -25,7 +25,7 @@ pub(super) fn build(
         molten::codec::string("template-not-observed-execution"),
     ])?;
     let request = request(context, admitted, executable, &operation_ref, &workspace_ref);
-    let authority = molten::fabric_execution::ExecutionAuthorityFacts {
+    let authority = molten::fabric_execution::RunnerAuthorityFacts {
         authority_ref: context.grant_ref.clone(),
         executable_authority_ref: context.grant_ref.clone(),
         provenance_ref: source.provenance_ref.clone(),
@@ -71,11 +71,11 @@ pub(super) fn build(
 fn request(
     context: &super::Context<'_>,
     admitted: &molten::system_extension::AdmittedManifest,
-    executable: &molten::system_extension::NativeExecutableEvidence,
+    executable: &molten::system_extension::GuestExecutableEvidence,
     operation_ref: &str,
     workspace_ref: &str,
-) -> molten::fabric_execution::ExecutionRequest {
-    molten::fabric_execution::ExecutionRequest {
+) -> molten::fabric_execution::RunnerJob {
+    molten::fabric_execution::RunnerJob {
         schema: molten::fabric_execution::EXECUTION_REQUEST_SCHEMA.to_string(),
         operation_ref: operation_ref.to_string(),
         idempotency_ref: operation_ref.to_string(),
@@ -89,13 +89,13 @@ fn request(
         executable_identity_ref: executable.executable_bytes_ref.clone(),
         arguments: Vec::new(),
         environment: Vec::new(),
-        environment_mode: molten::fabric_execution::ExecutionEnvironmentMode::Clear,
-        invocation_mode: molten::fabric_execution::ExecutionInvocationMode::Direct,
+        environment_mode: molten::fabric_execution::RunnerEnvironmentMode::Clear,
+        invocation_mode: molten::fabric_execution::RunnerInvocationMode::Direct,
         executable_resolution: molten::fabric_execution::ExecutableResolutionMode::ExactArtifact,
         workspace_ref: workspace_ref.to_string(),
         workspace_mode: molten::fabric_execution::WorkspaceMode::CapabilityRoot,
         stdin_ref: None,
-        limits: molten::fabric_execution::ExecutionRequestLimits {
+        limits: molten::fabric_execution::RunnerJobLimits {
             timeout_ms: 5000,
             stdin_max_bytes: 1_048_576,
             stdout_max_bytes: 1_048_576,
@@ -105,7 +105,7 @@ fn request(
             concurrency_units: 1,
             queue_units: 1,
         },
-        termination_scope: molten::fabric_execution::ExecutionTerminationScope::ProcessGroup,
+        termination_scope: molten::fabric_execution::RunnerTerminationScope::ProcessGroup,
         accepted_exit_codes: vec![0],
         reject_stdout_truncation: true,
         reject_stderr_truncation: true,
@@ -118,7 +118,7 @@ fn callback(
     context: &super::Context<'_>,
     admitted: &molten::system_extension::AdmittedManifest,
 ) -> molten::system_extension::CallbackContext {
-    let instance_id = molten::system_extension::native_identity_ref(&[
+    let instance_id = molten::system_extension::guest_identity_ref(&[
         "native-instance-v2",
         &admitted.manifest().extension_id,
         &admitted.manifest().service_id,

@@ -72,19 +72,19 @@ pub(crate) struct WorldMutationArgs {
 pub(crate) fn run_world_command(command: WorldCommand) -> molten::failures::Result<()> {
     match command {
         WorldCommand::Plan(args) => plan_complete(args),
-        WorldCommand::Inspect(args) => plan_one(WorldOperationKind::Inspect, args),
-        WorldCommand::Checkpoint(args) => plan_mutation(WorldOperationKind::Checkpoint, args),
-        WorldCommand::Branch(args) => plan_mutation(WorldOperationKind::Branch, args),
-        WorldCommand::Run(args) => plan_mutation(WorldOperationKind::Run, args),
-        WorldCommand::Diff(args) => plan_one(WorldOperationKind::Diff, args),
-        WorldCommand::Conflicts(args) => plan_one(WorldOperationKind::Conflicts, args),
-        WorldCommand::Replay(args) => plan_one(WorldOperationKind::Replay, args),
-        WorldCommand::Simulate(args) => plan_one(WorldOperationKind::Simulate, args),
-        WorldCommand::Verify(args) => plan_one(WorldOperationKind::Verify, args),
-        WorldCommand::Promote(args) => plan_mutation(WorldOperationKind::Promote, args),
-        WorldCommand::Export(args) => plan_one(WorldOperationKind::Export, args),
-        WorldCommand::Import(args) => plan_mutation(WorldOperationKind::Import, args),
-        WorldCommand::GarbageCollectionPlan(args) => plan_one(WorldOperationKind::GarbageCollectionPlan, args),
+        WorldCommand::Inspect(args) => plan_one(OpsOperationKind::Inspect, args),
+        WorldCommand::Checkpoint(args) => plan_mutation(OpsOperationKind::Checkpoint, args),
+        WorldCommand::Branch(args) => plan_mutation(OpsOperationKind::Branch, args),
+        WorldCommand::Run(args) => plan_mutation(OpsOperationKind::Run, args),
+        WorldCommand::Diff(args) => plan_one(OpsOperationKind::Diff, args),
+        WorldCommand::Conflicts(args) => plan_one(OpsOperationKind::Conflicts, args),
+        WorldCommand::Replay(args) => plan_one(OpsOperationKind::Replay, args),
+        WorldCommand::Simulate(args) => plan_one(OpsOperationKind::Simulate, args),
+        WorldCommand::Verify(args) => plan_one(OpsOperationKind::Verify, args),
+        WorldCommand::Promote(args) => plan_mutation(OpsOperationKind::Promote, args),
+        WorldCommand::Export(args) => plan_one(OpsOperationKind::Export, args),
+        WorldCommand::Import(args) => plan_mutation(OpsOperationKind::Import, args),
+        WorldCommand::GarbageCollectionPlan(args) => plan_one(OpsOperationKind::GarbageCollectionPlan, args),
     }
 }
 
@@ -94,14 +94,14 @@ fn plan_complete(args: WorldPlanArgs) -> molten::failures::Result<()> {
     output::write_plan(&run, &args.out, args.receipt_out.as_deref(), args.summary_out.as_deref())
 }
 
-fn plan_one(kind: WorldOperationKind, args: WorldReadArgs) -> molten::failures::Result<()> {
+fn plan_one(kind: OpsOperationKind, args: WorldReadArgs) -> molten::failures::Result<()> {
     let request = document::read_world_workflow_request(&args.request)?;
     require_one_operation(&request, kind)?;
     let run = molten::world_operator::plan_world_operator_request(&request)?;
     output::write_plan(&run, &args.plan_out, args.receipt_out.as_deref(), args.summary_out.as_deref())
 }
 
-fn plan_mutation(kind: WorldOperationKind, args: WorldMutationArgs) -> molten::failures::Result<()> {
+fn plan_mutation(kind: OpsOperationKind, args: WorldMutationArgs) -> molten::failures::Result<()> {
     let request = document::read_world_workflow_request(&args.request)?;
     require_one_operation(&request, kind)?;
     let run = molten::world_operator::plan_world_operator_request(&request)?;
@@ -115,7 +115,7 @@ fn plan_mutation(kind: WorldOperationKind, args: WorldMutationArgs) -> molten::f
     output::write_apply_denial(&run, &submitted_plan_ref, &receipt_out)
 }
 
-fn require_one_operation(request: &WorldWorkflowRequest, expected: WorldOperationKind) -> molten::failures::Result<()> {
+fn require_one_operation(request: &OpsWorkflowCall, expected: OpsOperationKind) -> molten::failures::Result<()> {
     let Some(operation) = request.operations.first() else {
         return Err(molten::failures::Failure::invalid_harness("typed world command requires exactly one operation"));
     };

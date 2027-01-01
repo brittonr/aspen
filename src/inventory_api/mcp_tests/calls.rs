@@ -79,7 +79,7 @@ fn impact_query_tool_links_refs_redacts_hidden_and_denies_unison_compat_mutation
     let base = install_fixture(&registry, "schema", parse_text("<schema \"impact\">"), &[], &[]);
     let doc_deps = std::slice::from_ref(&base.artifact_ref);
     let doc = install_fixture(&registry, "doc", parse_text("<doc \"impact-doc\">"), doc_deps, &[]);
-    let transitive = record("transitive", vec![crate::codec::bool_value(true)]);
+    let transitive = record("transitive", vec![crate::codec::true_value()]);
     let impact =
         call(&registry, None, &request("impact_query", vec![arg("reference", &base.artifact_ref), transitive]));
     assert_eq!(impact.decision, "pass");

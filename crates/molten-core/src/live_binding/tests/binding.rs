@@ -13,7 +13,7 @@ fn exact_sources_and_all_product_gates_produce_non_publishing_plan() {
     });
     assert!(pins.release_eligible);
 
-    let plan = plan_molten_cutover(&MoltenCutoverRequest {
+    let plan = plan_cutover(&CutoverRequest {
         transition: transition(),
         gates: admitted_gates(),
     })
@@ -42,7 +42,7 @@ fn source_drift_stale_cas_and_missing_product_gate_fail_closed() {
     let mut gates = admitted_gates();
     gates.authority_admitted = false;
     assert_eq!(
-        plan_molten_cutover(&MoltenCutoverRequest {
+        plan_cutover(&CutoverRequest {
             transition: transition(),
             gates,
         }),

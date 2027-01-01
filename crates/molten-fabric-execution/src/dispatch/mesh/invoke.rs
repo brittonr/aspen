@@ -9,8 +9,8 @@ use super::types::ClusterForwardTransport;
 struct DedupReplayContext<'a> {
     canonical_uri: &'a str,
     caller_node: &'a str,
-    placement: &'a molten_core::addressable_actor::CommittedActorPlacement,
-    dedup_key: &'a molten_core::addressable_actor::ActorInvocationDedupKey,
+    placement: &'a molten_core::addressable_actor::CommittedEntityPlacement,
+    dedup_key: &'a molten_core::addressable_actor::EntityInvocationDedupKey,
     forwarded: bool,
     woke_from_snapshot: bool,
 }
@@ -30,7 +30,7 @@ impl super::super::broker::ClusterActorRouter {
         let canonical = uri.canonical_uri();
         self.require_healthy_node(req.caller_node)?;
         let dedup_key =
-            molten_core::addressable_actor::ActorInvocationDedupKey::derive(&uri, req.logical_request_id, req.payload)
+            molten_core::addressable_actor::EntityInvocationDedupKey::derive(&uri, req.logical_request_id, req.payload)
                 .map_err(|issue| super::placement::map_routing_issue(&canonical, issue))?;
 
         let mut placement = self.resolve_actor_owner(&canonical)?.clone();
@@ -93,7 +93,7 @@ impl super::super::broker::ClusterActorRouter {
             dedup_key,
             after_state_ref: exec.after_state_ref,
             output_ref: exec.output_ref,
-            outcome: molten_core::addressable_actor::ActorInvocationOutcomeClass::Committed,
+            outcome: molten_core::addressable_actor::EntityInvocationOutcomeClass::Committed,
             deduplicated: false,
         };
         self.invocation_dedup_records
@@ -117,8 +117,8 @@ impl super::super::broker::ClusterActorRouter {
             attempt.presented_fence,
         )
         .map_err(|issue| match issue {
-            molten_core::addressable_actor::ActorMeshIssue::StalePlacementEpoch { .. }
-            | molten_core::addressable_actor::ActorMeshIssue::StaleIncarnation { .. } => {
+            molten_core::addressable_actor::EntityFabricnetIssue::StalePlacementEpoch { .. }
+            | molten_core::addressable_actor::EntityFabricnetIssue::StaleIncarnation { .. } => {
                 super::super::fault::ClusterRouterError::StaleIncarnationFence {
                     actor_uri: canonical.clone(),
                     node_id: attempt.node_id.to_string(),
@@ -128,7 +128,7 @@ impl super::super::broker::ClusterActorRouter {
                     actual_incarnation: attempt.presented_fence.incarnation_id,
                 }
             }
-            molten_core::addressable_actor::ActorMeshIssue::OwnerNodeMismatch { expected, actual } => {
+            molten_core::addressable_actor::EntityFabricnetIssue::OwnerNodeMismatch { expected, actual } => {
                 super::super::fault::ClusterRouterError::NotLeaseOwner {
                     actor_id: canonical.clone(),
                     presented_node: actual,
@@ -173,7 +173,7 @@ impl super::super::broker::ClusterActorRouter {
                 incoming: ctx.dedup_key,
             },
         ) {
-            molten_core::addressable_actor::ActorDedupVerdict::ExactReplay => {
+            molten_core::addressable_actor::EntityDedupVerdict::ExactReplay => {
                 let mut replay = existing.clone();
                 replay.caller_node = ctx.caller_node.to_string();
                 replay.owner_node = ctx.placement.owner_node.clone();
@@ -181,12 +181,12 @@ impl super::super::broker::ClusterActorRouter {
                 replay.woke_from_snapshot = ctx.woke_from_snapshot;
                 replay.placement_epoch = ctx.placement.fence.placement_epoch;
                 replay.incarnation_id = ctx.placement.fence.incarnation_id;
-                replay.outcome = molten_core::addressable_actor::ActorInvocationOutcomeClass::DeduplicatedReplay;
+                replay.outcome = molten_core::addressable_actor::EntityInvocationOutcomeClass::DeduplicatedReplay;
                 replay.deduplicated = true;
                 Ok(Some(replay))
             }
-            molten_core::addressable_actor::ActorDedupVerdict::PayloadConflict
-            | molten_core::addressable_actor::ActorDedupVerdict::Distinct => {
+            molten_core::addressable_actor::EntityDedupVerdict::PayloadConflict
+            | molten_core::addressable_actor::EntityDedupVerdict::Distinct => {
                 Err(super::super::fault::ClusterRouterError::DedupPayloadConflict {
                     actor_uri: ctx.canonical_uri.to_string(),
                     logical_request_id: ctx.dedup_key.logical_request_id.clone(),

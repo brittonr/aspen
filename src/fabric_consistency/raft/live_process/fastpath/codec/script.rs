@@ -221,11 +221,11 @@ pub(in super::super) fn command_value(command: &Command) -> preserves::IOValue {
         Command::Heartbeat => crate::codec::record("heartbeat", Vec::new()),
         Command::Submit { puts, when } => crate::codec::record("submit", vec![
             crate::codec::sequence(puts.iter().map(put_value).collect()),
-            crate::codec::bool_value(*when == When::Recovering),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(*when == When::Recovering)),
         ]),
         Command::Set(switch, is_on) => crate::codec::record("set", vec![
             crate::codec::string(switch.as_str()),
-            crate::codec::bool_value(*is_on),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(*is_on)),
         ]),
         Command::Replay { to } => peer("replay", to, Vec::new()),
         Command::Forge { to, forgery } => peer("forge", to, vec![crate::codec::string(forgery.as_str())]),

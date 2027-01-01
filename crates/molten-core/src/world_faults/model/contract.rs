@@ -79,24 +79,24 @@ impl RequiredFailureCase {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMutationContract {
-    pub mutation: WorldMutationKind,
-    pub owner: WorldMutationOwner,
+pub struct ChaosMutationCovenant {
+    pub mutation: ChaosTamperKind,
+    pub owner: ChaosTamperOwner,
     pub operation_domain: OperationIdentityDomain,
     pub expected_pre_state: &'static str,
-    pub effects: Vec<WorldMutationEffect>,
+    pub effects: Vec<ChaosMutationEffect>,
     pub linearization_point: LinearizationPoint,
     pub durable_record: DurableRecordKind,
     pub uncertain_window: UncertainWindow,
     pub reconciliation_entry: ReconciliationEntry,
     pub required_phases: Vec<FaultPhase>,
     pub required_cases: Vec<RequiredFailureCase>,
-    pub support: MutationSupport,
+    pub support: TamperSupport,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMutationInventory {
+pub struct ChaosMutationInventory {
     pub schema: &'static str,
     pub version: u32,
-    pub rows: Vec<WorldMutationContract>,
+    pub rows: Vec<ChaosMutationCovenant>,
 }

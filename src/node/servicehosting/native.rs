@@ -62,7 +62,7 @@ where
     P: crate::fabric_execution::ExecutionFabricPort,
     J: crate::system_extension::NativeHostJournal,
 {
-    fn instance(&self, member: &str) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    fn instance(&self, member: &str) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         let service = self.services.get(member).ok_or_else(|| super::invalid("unknown native hosted member"))?;
         let current = service.instance().map_err(supervisor_error)?;
         let journal = service
@@ -86,7 +86,7 @@ where
         member: &str,
         action: &super::RuntimeAction,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         let service = self.services.get_mut(member).ok_or_else(|| super::invalid("unknown native hosted member"))?;
         match action {
             super::RuntimeAction::Start => {
@@ -137,7 +137,7 @@ where
     fn deliver(
         &mut self,
         member: &str,
-        ingress: &crate::system_extension::NativeIngressEnvelope,
+        ingress: &crate::system_extension::GuestIngressEnvelope,
         logical_tick: u64,
     ) -> crate::failures::Result<super::RuntimeDelivery> {
         self.deliver_routed(member, ingress, logical_tick)

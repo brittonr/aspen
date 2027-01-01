@@ -18,7 +18,7 @@ const HEX_CHARS_PER_BYTE: usize = 2;
 
 #[derive(Debug, Clone, Copy)]
 pub struct ShellInput<'a> {
-    pub statement: molten_core::fabric_crypto_identity::MoltenArtifactAuthStatementInput<'a>,
+    pub statement: molten_core::fabric_crypto_identity::ArtifactAuthStatementInput<'a>,
     pub handle: &'a molten_core::fabric_crypto_identity::OpaqueKeyHandle,
     pub signing_policy_ref: &'a str,
 }
@@ -55,7 +55,7 @@ pub struct ShellReport {
     pub signature_ref: String,
     pub signature_hex: String,
     pub cryptographic_failure_code: Option<String>,
-    pub dual_run: molten_core::fabric_crypto_identity::MoltenArtifactAuthReport,
+    pub dual_run: molten_core::fabric_crypto_identity::ArtifactAuthReport,
 }
 
 // r[impl molten.artifact_auth_shell.exact_verification]
@@ -90,7 +90,7 @@ pub fn sign_for_dual_run(
 // r[impl molten.artifact_auth_shell.evidence]
 // r[impl molten.artifact_auth_shell.authority]
 pub fn evaluate_artifact_auth_shell_dual_run(
-    input: &molten_core::fabric_crypto_identity::MoltenArtifactAuthStatementInput<'_>,
+    input: &molten_core::fabric_crypto_identity::ArtifactAuthStatementInput<'_>,
     signed: &SignedStatement,
 ) -> molten_node_host::error::Result<ShellReport> {
     let statement = map_statement(input)?;
@@ -120,7 +120,7 @@ pub fn evaluate_artifact_auth_shell_dual_run(
         artifact_auth_ed25519::verify_statement(&statement, public_key.as_bytes(), &signed.signature_bytes);
     let cryptographic_failure_code = cryptographic.failure_code.clone();
     let dual_run = molten_core::fabric_crypto_identity::evaluate_artifact_auth_dual_run(
-        &molten_core::fabric_crypto_identity::MoltenArtifactAuthObservation {
+        &molten_core::fabric_crypto_identity::ArtifactAuthObservation {
             profile: input.profile,
             request: input.request,
             producer_id: input.producer_id,
@@ -171,7 +171,7 @@ fn admit_signing_input(input: &ShellInput<'_>) -> molten_node_host::error::Resul
 }
 
 fn map_statement(
-    input: &molten_core::fabric_crypto_identity::MoltenArtifactAuthStatementInput<'_>,
+    input: &molten_core::fabric_crypto_identity::ArtifactAuthStatementInput<'_>,
 ) -> molten_node_host::error::Result<artifact_auth_core::ArtifactStatement> {
     molten_core::fabric_crypto_identity::map_artifact_auth_statement(input).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!(

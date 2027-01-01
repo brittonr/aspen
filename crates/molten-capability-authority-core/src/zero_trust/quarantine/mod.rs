@@ -145,10 +145,12 @@ impl AutoContainmentPolicyAuthorityRequest {
                 &self.policy_ref
             )]),
             molten_preserves_core::build::record("enabled", alloc::vec![molten_preserves_core::build::bool_value(
-                self.is_enabled
+                molten_preserves_core::build::BooleanAtom::from(self.is_enabled)
             )]),
             molten_preserves_core::build::record("forbids-bpf-loader-mutation", alloc::vec![
-                molten_preserves_core::build::bool_value(self.forbids_bpf_loader_mutation)
+                molten_preserves_core::build::bool_value(molten_preserves_core::build::BooleanAtom::from(
+                    self.forbids_bpf_loader_mutation
+                ))
             ]),
             molten_preserves_core::build::record("revocation-slo-ms", alloc::vec![
                 molten_preserves_core::build::u64_value(self.revocation_slo_ms)

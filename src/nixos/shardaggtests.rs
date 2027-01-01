@@ -134,7 +134,7 @@ fn legacy_claimed_pass_shard(case: &ShardCase, with_obsolete_fields: bool) -> Io
         super::shardtests::record("diagnostic-logs", vec![super::shardtests::sequence(vec![
             super::shardtests::string(local_ref("log")),
         ])]),
-        super::shardtests::record("unavailable", vec![bool_value(false)]),
+        super::shardtests::record("unavailable", vec![crate::codec::false_value()]),
         super::shardtests::record("diagnostics", vec![super::shardtests::sequence(Vec::new())]),
         super::shardtests::record("caveats", vec![super::shardtests::sequence(vec![super::shardtests::string(
             "fixture",

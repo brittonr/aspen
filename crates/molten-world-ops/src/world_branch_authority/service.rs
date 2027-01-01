@@ -5,9 +5,9 @@ const LINEAR_OPERATION_DOMAIN: &str = "onixresearch.molten.world-branch-authorit
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldBranchAuthorityExecution {
-    pub plan: molten_core::world_branch_authority::WorldBranchAuthorityPlan,
-    pub realization: Option<molten_core::world_branch_authority::WorldBranchRealizationObservation>,
-    pub activation: Option<molten_core::world_branch_authority::WorldBranchActivationDecision>,
+    pub plan: molten_core::world_branch_authority::LineageGovPlan,
+    pub realization: Option<molten_core::world_branch_authority::LineageRealizationObservation>,
+    pub activation: Option<molten_core::world_branch_authority::LineageActivationDecision>,
     pub activation_outcome: Option<ActivationOutcome>,
     pub receipt_refs: Vec<String>,
 }
@@ -16,12 +16,12 @@ pub struct WorldBranchAuthorityExecution {
 // r[impl molten.world_branch_authority.linear]
 // r[impl molten.world_branch_authority.simulation]
 pub fn execute_world_branch_authority<R: WorldBranchAuthorityRuntime>(
-    facts: &molten_core::world_branch_authority::WorldBranchAuthorityFacts,
+    facts: &molten_core::world_branch_authority::LineageGovFacts,
     runtime: &mut R,
 ) -> molten_node_host::error::Result<WorldBranchAuthorityExecution> {
     let policy_observation = runtime.observe_policy()?;
     let initial_current = runtime.observe_authority(facts)?;
-    let mut plan = molten_core::world_branch_authority::plan_world_branch_authority(
+    let mut plan = molten_core::world_branch_authority::plan_lineage_gov(
         policy_observation.policy_json.as_str(),
         facts,
         &initial_current,
@@ -30,9 +30,9 @@ pub fn execute_world_branch_authority<R: WorldBranchAuthorityRuntime>(
         && (!plan.allowed || policy_observation.policy_ref == plan.policy_ref);
     if !policy_observation.current || policy_observation.generation != facts.policy_generation || !is_policy_ref_current
     {
-        plan = molten_core::world_branch_authority::deny_world_branch_authority_plan(
+        plan = molten_core::world_branch_authority::deny_lineage_gov_plan(
             plan,
-            molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::PolicyStale,
+            molten_core::world_branch_authority::LineageGovDiagnostic::PolicyStale,
         );
     }
 
@@ -49,7 +49,7 @@ pub fn execute_world_branch_authority<R: WorldBranchAuthorityRuntime>(
     }
 
     let mut realization = realize(&plan, runtime)?;
-    if plan.mode == Some(molten_core::world_branch_authority::WorldBranchMode::Linear) {
+    if plan.mode == Some(molten_core::world_branch_authority::LineageMode::Linear) {
         recheck_linear_ownership(&plan, &mut realization, runtime)?;
     }
     let activation_policy = runtime.observe_policy()?;
@@ -58,7 +58,7 @@ pub fn execute_world_branch_authority<R: WorldBranchAuthorityRuntime>(
         activation_current.policy_current = false;
     }
     let activation =
-        molten_core::world_branch_authority::decide_world_branch_activation(&plan, &realization, &activation_current);
+        molten_core::world_branch_authority::decide_lineage_enablement(&plan, &realization, &activation_current);
     publish(runtime, &activation_receipt(&plan, &realization, &activation), &mut receipt_refs)?;
     let activation_outcome = if activation.allowed {
         let attempted = runtime.activate(&activation)?;
@@ -85,7 +85,7 @@ pub fn execute_world_branch_authority<R: WorldBranchAuthorityRuntime>(
 
 fn policy_matches_plan(
     policy: &CurrentPolicyObservation,
-    plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+    plan: &molten_core::world_branch_authority::LineageGovPlan,
     expected_generation: u64,
 ) -> bool {
     policy.current
@@ -95,8 +95,8 @@ fn policy_matches_plan(
 }
 
 fn recheck_linear_ownership<R: LinearAuthorityTransferPort>(
-    plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
-    realization: &mut molten_core::world_branch_authority::WorldBranchRealizationObservation,
+    plan: &molten_core::world_branch_authority::LineageGovPlan,
+    realization: &mut molten_core::world_branch_authority::LineageRealizationObservation,
     runtime: &mut R,
 ) -> molten_node_host::error::Result<()> {
     let ownership = runtime.observe_ownership(plan)?;
@@ -118,28 +118,28 @@ fn recheck_linear_ownership<R: LinearAuthorityTransferPort>(
 }
 
 fn realize<R: WorldBranchAuthorityRuntime>(
-    plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+    plan: &molten_core::world_branch_authority::LineageGovPlan,
     runtime: &mut R,
-) -> molten_node_host::error::Result<molten_core::world_branch_authority::WorldBranchRealizationObservation> {
+) -> molten_node_host::error::Result<molten_core::world_branch_authority::LineageRealizationObservation> {
     match plan.mode {
         Some(
-            molten_core::world_branch_authority::WorldBranchMode::Copyable
-            | molten_core::world_branch_authority::WorldBranchMode::Attenuated
-            | molten_core::world_branch_authority::WorldBranchMode::ReplaceBeforeActivation,
+            molten_core::world_branch_authority::LineageMode::Copyable
+            | molten_core::world_branch_authority::LineageMode::Attenuated
+            | molten_core::world_branch_authority::LineageMode::ReplaceBeforeActivation,
         ) => runtime.realize_destination_grant(plan),
-        Some(molten_core::world_branch_authority::WorldBranchMode::Linear) => realize_linear(plan, runtime),
-        Some(molten_core::world_branch_authority::WorldBranchMode::SimulationOnly) => runtime.bind_simulation(plan),
-        Some(molten_core::world_branch_authority::WorldBranchMode::PromotionGated) => realize_promotion(plan, runtime),
-        Some(molten_core::world_branch_authority::WorldBranchMode::NonBranchable) | None => {
+        Some(molten_core::world_branch_authority::LineageMode::Linear) => realize_linear(plan, runtime),
+        Some(molten_core::world_branch_authority::LineageMode::SimulationOnly) => runtime.bind_simulation(plan),
+        Some(molten_core::world_branch_authority::LineageMode::PromotionGated) => realize_promotion(plan, runtime),
+        Some(molten_core::world_branch_authority::LineageMode::NonBranchable) | None => {
             Err(molten_node_host::error::Failure::invalid_harness("branch-authority denied plan cannot be realized"))
         }
     }
 }
 
 fn realize_linear<R: WorldBranchAuthorityRuntime>(
-    plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+    plan: &molten_core::world_branch_authority::LineageGovPlan,
     runtime: &mut R,
-) -> molten_node_host::error::Result<molten_core::world_branch_authority::WorldBranchRealizationObservation> {
+) -> molten_node_host::error::Result<molten_core::world_branch_authority::LineageRealizationObservation> {
     let ownership = runtime.observe_ownership(plan)?;
     let has_expected_owner = ownership.capability_ref == plan.capability_ref
         && ownership.generation != 0
@@ -179,16 +179,16 @@ fn realize_linear<R: WorldBranchAuthorityRuntime>(
 }
 
 fn realize_promotion<R: PromotionReservationPort>(
-    plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+    plan: &molten_core::world_branch_authority::LineageGovPlan,
     runtime: &mut R,
-) -> molten_node_host::error::Result<molten_core::world_branch_authority::WorldBranchRealizationObservation> {
+) -> molten_node_host::error::Result<molten_core::world_branch_authority::LineageRealizationObservation> {
     let admission = runtime.admit_promotion_reservation(plan)?;
     let evidence_refs = vec![
         admission.promotion_plan_ref.clone(),
         admission.reservation_ref.clone(),
         admission.admission_ref.clone(),
     ];
-    Ok(molten_core::world_branch_authority::WorldBranchRealizationObservation {
+    Ok(molten_core::world_branch_authority::LineageRealizationObservation {
         plan_ref: plan.plan_ref.clone(),
         policy_ref: plan.policy_ref.clone(),
         capability_ref: plan.capability_ref.clone(),
@@ -209,7 +209,7 @@ fn realize_promotion<R: PromotionReservationPort>(
 }
 
 fn linear_operation_ref(
-    plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+    plan: &molten_core::world_branch_authority::LineageGovPlan,
     generation: u64,
 ) -> molten_node_host::error::Result<String> {
     let mut hasher = blake3::Hasher::new_derive_key(LINEAR_OPERATION_DOMAIN);
@@ -235,6 +235,6 @@ fn publish<R: BranchAuthorityReceiptPort>(
     Ok(())
 }
 
-pub const fn action_requires_promotion(action: molten_core::world_branch_authority::WorldBranchAction) -> bool {
-    matches!(action, molten_core::world_branch_authority::WorldBranchAction::Promote)
+pub const fn action_requires_promotion(action: molten_core::world_branch_authority::LineageAction) -> bool {
+    matches!(action, molten_core::world_branch_authority::LineageAction::Promote)
 }

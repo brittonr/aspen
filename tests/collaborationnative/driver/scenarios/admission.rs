@@ -69,24 +69,24 @@ pub(super) fn run(
 }
 
 fn require_unresolved_effect(
-    native: &molten::system_extension::NativeInstanceRecord,
+    native: &molten::system_extension::GuestInstanceRecord,
     intent: &crate::driver::operations::Intent,
 ) -> crate::producer::Result<()> {
     let effects: Vec<_> = native
         .unresolved
         .iter()
         .filter(|entry| {
-            entry.kind == molten::system_extension::NativeOperationKind::Effect
+            entry.kind == molten::system_extension::GuestOperationKind::Effect
                 && entry.parent_ref == intent.prepared.effect_ref
         })
         .collect();
     let has_completed_effect = native.completed_operations.iter().any(|entry| {
-        entry.kind == molten::system_extension::NativeOperationKind::Effect
+        entry.kind == molten::system_extension::GuestOperationKind::Effect
             && entry.parent_ref == intent.prepared.effect_ref
     });
     let has_unknown_effect = effects.len() == 1
         && !effects[0].is_retry_permitted
-        && effects[0].state == molten::system_extension::NativeOperationState::Unknown;
+        && effects[0].state == molten::system_extension::GuestOperationState::Unknown;
     if !has_unknown_effect || has_completed_effect {
         return Err("scope denial did not retain the exact unresolved nonretryable effect".into());
     }

@@ -3,8 +3,8 @@ use super::super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub(super) fn admission(plan: &WorldBranchAuthorityPlan) -> WorldBranchPromotionReservationAdmission {
-    plan_world_branch_promotion_admission(plan, &WorldBranchPromotionReservationFacts {
+pub(super) fn admission(plan: &LineageGovPlan) -> LineageRolloutReservationAdmission {
+    plan_lineage_rollout_admission(plan, &LineageRolloutReservationFacts {
         authority_plan_ref: plan.plan_ref.clone(),
         promotion_plan_ref: super::content_ref("promotion-plan"),
         reservation_ref: super::content_ref("promotion-reservation"),
@@ -22,20 +22,20 @@ pub(super) fn admission(plan: &WorldBranchAuthorityPlan) -> WorldBranchPromotion
 
 // r[verify molten.world_branch_authority.activation]
 #[test]
-fn promotion_admission_rejects_missing_incomplete_and_dispatching_reservations() {
-    let promotion = super::plan(CapabilityKind::DeferredEffect, WorldBranchAction::Promote);
+fn rollout_admission_rejects_missing_incomplete_and_dispatching_reservations() {
+    let promotion = super::plan(CapabilityKind::DeferredEffect, LineageAction::Promote);
     let mut missing_reservation = super::observation(&promotion);
     missing_reservation.promotion_admission = None;
     assert_eq!(
-        decide_world_branch_activation(&promotion, &missing_reservation, &super::current()).diagnostic,
-        WorldBranchAuthorityDiagnostic::PromotionReservationMissing
+        decide_lineage_enablement(&promotion, &missing_reservation, &super::current()).diagnostic,
+        LineageGovDiagnostic::PromotionReservationMissing
     );
 
     let mut dispatch_overclaim = super::observation(&promotion);
     dispatch_overclaim.promotion_admission.as_mut().expect("promotion admission").dispatch_authorized = true;
     assert_eq!(
-        decide_world_branch_activation(&promotion, &dispatch_overclaim, &super::current()).diagnostic,
-        WorldBranchAuthorityDiagnostic::PromotionDispatchOverclaim
+        decide_lineage_enablement(&promotion, &dispatch_overclaim, &super::current()).diagnostic,
+        LineageGovDiagnostic::PromotionDispatchOverclaim
     );
 
     let mut incomplete_reservations = super::observation(&promotion);
@@ -45,7 +45,7 @@ fn promotion_admission_rejects_missing_incomplete_and_dispatching_reservations()
         .expect("promotion admission")
         .complete_reservation_set = false;
     assert_eq!(
-        decide_world_branch_activation(&promotion, &incomplete_reservations, &super::current()).diagnostic,
-        WorldBranchAuthorityDiagnostic::PromotionReservationMissing
+        decide_lineage_enablement(&promotion, &incomplete_reservations, &super::current()).diagnostic,
+        LineageGovDiagnostic::PromotionReservationMissing
     );
 }

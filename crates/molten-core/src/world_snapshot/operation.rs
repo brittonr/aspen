@@ -4,7 +4,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum SnapshotRestoreStep {
+pub enum CheckpointRestoreStep {
     VerifyClosure,
     VerifyCohort,
     MaterializeArtifacts,
@@ -22,10 +22,10 @@ pub enum SnapshotRestoreStep {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SnapshotRestorePlan {
+pub struct CheckpointRestorePlan {
     pub commit_ref: crate::world_commit::WorldCommitRef,
-    pub class: super::model::SnapshotClass,
-    pub steps: Vec<SnapshotRestoreStep>,
+    pub class: super::model::CheckpointClass,
+    pub steps: Vec<CheckpointRestoreStep>,
     pub activation_permitted: bool,
 }
 
@@ -49,7 +49,7 @@ pub struct ClonePlanRequest {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum SnapshotReceiptDecision {
+pub enum CheckpointReceiptDecision {
     Planned,
     Restored,
     Cloned,
@@ -57,8 +57,8 @@ pub enum SnapshotReceiptDecision {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SnapshotReceipt {
-    pub decision: SnapshotReceiptDecision,
+pub struct CheckpointReceipt {
+    pub decision: CheckpointReceiptDecision,
     pub descriptor_ref: String,
     pub compatibility_ref: String,
     pub restore_plan_ref: Option<String>,
@@ -79,7 +79,7 @@ pub const SNAPSHOT_NON_CLAIMS: &[&str] = &[
 ];
 
 // r[impl molten.world_snapshot.profiles]
-impl super::model::SnapshotClass {
+impl super::model::CheckpointClass {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Logical => "logical",
@@ -87,16 +87,16 @@ impl super::model::SnapshotClass {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, super::model::SnapshotIssue> {
+    pub fn parse(value: &str) -> Result<Self, super::model::CheckpointIssue> {
         match value {
             "logical" => Ok(Self::Logical),
             "opaque" => Ok(Self::Opaque),
-            _ => Err(super::model::SnapshotIssue::UnsupportedProfile),
+            _ => Err(super::model::CheckpointIssue::UnsupportedProfile),
         }
     }
 }
 
-impl super::model::SnapshotComponentKind {
+impl super::model::CheckpointComponentKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Artifact => "artifact",
@@ -119,7 +119,7 @@ impl super::model::SnapshotComponentKind {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, super::model::SnapshotIssue> {
+    pub fn parse(value: &str) -> Result<Self, super::model::CheckpointIssue> {
         match value {
             "artifact" => Ok(Self::Artifact),
             "schema" => Ok(Self::Schema),
@@ -138,7 +138,7 @@ impl super::model::SnapshotComponentKind {
             "device-state" => Ok(Self::DeviceState),
             "disk-state" => Ok(Self::DiskState),
             "backend-state" => Ok(Self::BackendState),
-            _ => Err(super::model::SnapshotIssue::UnsupportedComponentKind),
+            _ => Err(super::model::CheckpointIssue::UnsupportedComponentKind),
         }
     }
 }
@@ -166,7 +166,7 @@ impl super::model::CohortFactKind {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, super::model::SnapshotIssue> {
+    pub fn parse(value: &str) -> Result<Self, super::model::CheckpointIssue> {
         match value {
             "architecture" => Ok(Self::Architecture),
             "runtime-build" => Ok(Self::RuntimeBuild),
@@ -185,7 +185,7 @@ impl super::model::CohortFactKind {
             "memory-format" => Ok(Self::MemoryFormat),
             "disk-format" => Ok(Self::DiskFormat),
             "backend-profile" => Ok(Self::BackendProfile),
-            _ => Err(super::model::SnapshotIssue::UnsupportedCohortFact),
+            _ => Err(super::model::CheckpointIssue::UnsupportedCohortFact),
         }
     }
 }
@@ -198,11 +198,11 @@ impl super::model::ComponentOwner {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, super::model::SnapshotIssue> {
+    pub fn parse(value: &str) -> Result<Self, super::model::CheckpointIssue> {
         match value {
             "molten" => Ok(Self::Molten),
             "chaoscontrol" => Ok(Self::ChaosControl),
-            _ => Err(super::model::SnapshotIssue::UnsupportedOwner),
+            _ => Err(super::model::CheckpointIssue::UnsupportedOwner),
         }
     }
 }
@@ -218,7 +218,7 @@ impl super::model::CompatibilityVerdict {
     }
 }
 
-impl SnapshotRestoreStep {
+impl CheckpointRestoreStep {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::VerifyClosure => "verify-closure",
@@ -239,7 +239,7 @@ impl SnapshotRestoreStep {
     }
 }
 
-impl SnapshotReceiptDecision {
+impl CheckpointReceiptDecision {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Planned => "planned",

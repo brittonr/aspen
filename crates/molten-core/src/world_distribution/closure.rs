@@ -8,7 +8,7 @@ use self::support::*;
 use super::*;
 
 // r[impl molten.world_distribution.closure]
-pub fn project_world_dag(input: &WorldDagProjectionInput) -> Result<WorldDagProjection, Vec<WorldDistributionIssue>> {
+pub fn project_replica_dag(input: &ReplicaDagProjectionInput) -> Result<ReplicaDagProjection, Vec<ReplicaMeshIssue>> {
     let (commits, roots) = index_and_validate_dag_inputs(input)?;
     let commit_schema = commit_schema_ref().map_err(|issue| vec![issue])?;
     let mut commit_parts = project_commit_nodes(&commits, &commit_schema)?;
@@ -18,8 +18,8 @@ pub fn project_world_dag(input: &WorldDagProjectionInput) -> Result<WorldDagProj
     commit_parts.objects.extend(root_parts.objects);
     commit_parts.nodes.sort_by(|left, right| left.node_ref.cmp(&right.node_ref));
     commit_parts.objects.sort_by(|left, right| left.object_ref.cmp(&right.object_ref));
-    let graph = crate::dag_sync::DagGraph {
-        roots: vec![crate::dag_sync::DagRoot {
+    let graph = crate::dag_sync::PullGraph {
+        roots: vec![crate::dag_sync::GraphRoot {
             root_ref: root_ref(input.requested.as_str())?,
             domain: WORLD_DAG_DOMAIN.to_string(),
             node_ref: node_ref(input.requested.as_str())?,
@@ -27,7 +27,7 @@ pub fn project_world_dag(input: &WorldDagProjectionInput) -> Result<WorldDagProj
         }],
         nodes: commit_parts.nodes,
     };
-    Ok(WorldDagProjection {
+    Ok(ReplicaDagProjection {
         requested: input.requested.clone(),
         graph,
         objects: commit_parts.objects,
@@ -36,19 +36,19 @@ pub fn project_world_dag(input: &WorldDagProjectionInput) -> Result<WorldDagProj
 }
 
 struct ProjectedDagParts {
-    nodes: Vec<crate::dag_sync::DagNode>,
-    objects: Vec<WorldObjectDescriptor>,
+    nodes: Vec<crate::dag_sync::GraphNode>,
+    objects: Vec<ReplicaObjectDescriptor>,
     total_bytes: u64,
 }
 
 type ValidatedDagInputs<'a> = (
-    alloc::collections::BTreeMap<crate::world_commit::WorldCommitRef, &'a WorldCommitObject>,
-    alloc::collections::BTreeMap<crate::world_commit::WorldRootRef, &'a WorldRootObject>,
+    alloc::collections::BTreeMap<crate::world_commit::WorldCommitRef, &'a ReplicaCommitObject>,
+    alloc::collections::BTreeMap<crate::world_commit::RevisionRootRef, &'a ReplicaRootObject>,
 );
 
 fn index_and_validate_dag_inputs(
-    input: &WorldDagProjectionInput,
-) -> Result<ValidatedDagInputs<'_>, Vec<WorldDistributionIssue>> {
+    input: &ReplicaDagProjectionInput,
+) -> Result<ValidatedDagInputs<'_>, Vec<ReplicaMeshIssue>> {
     let issue_capacity = input.commits.len().saturating_add(input.roots.len()).saturating_add(1);
     let mut issues = Vec::with_capacity(issue_capacity);
     validate_projection_bounds(input, &mut issues);
@@ -70,7 +70,7 @@ fn index_and_validate_dag_inputs(
         }
     }
     if !commits.contains_key(&input.requested) {
-        issues.push(WorldDistributionIssue::MissingRequestedCommit);
+        issues.push(ReplicaMeshIssue::MissingRequestedCommit);
     }
     validate_dependencies(&commits, &roots, &mut issues);
     if !issues.is_empty() {
@@ -79,22 +79,22 @@ fn index_and_validate_dag_inputs(
     Ok((commits, roots))
 }
 
-fn duplicate_commit_issue(commit_ref: &crate::world_commit::WorldCommitRef) -> WorldDistributionIssue {
-    WorldDistributionIssue::DuplicateCommit(commit_ref.as_str().to_string())
+fn duplicate_commit_issue(commit_ref: &crate::world_commit::WorldCommitRef) -> ReplicaMeshIssue {
+    ReplicaMeshIssue::DuplicateCommit(commit_ref.as_str().to_string())
 }
 
-fn duplicate_root_issue(root: &crate::world_commit::WorldRootRef) -> WorldDistributionIssue {
-    WorldDistributionIssue::DuplicateRoot(root.as_str().to_string())
+fn duplicate_root_issue(root: &crate::world_commit::RevisionRootRef) -> ReplicaMeshIssue {
+    ReplicaMeshIssue::DuplicateRoot(root.as_str().to_string())
 }
 
-fn empty_root_issue(root: &crate::world_commit::WorldRootRef) -> WorldDistributionIssue {
-    WorldDistributionIssue::EmptyRootObject(root.as_str().to_string())
+fn empty_root_issue(root: &crate::world_commit::RevisionRootRef) -> ReplicaMeshIssue {
+    ReplicaMeshIssue::EmptyRootObject(root.as_str().to_string())
 }
 
 fn project_commit_nodes(
-    commits: &alloc::collections::BTreeMap<crate::world_commit::WorldCommitRef, &WorldCommitObject>,
+    commits: &alloc::collections::BTreeMap<crate::world_commit::WorldCommitRef, &ReplicaCommitObject>,
     commit_schema: &crate::dag_sync::DagSchemaRef,
-) -> Result<ProjectedDagParts, Vec<WorldDistributionIssue>> {
+) -> Result<ProjectedDagParts, Vec<ReplicaMeshIssue>> {
     let mut nodes = Vec::with_capacity(commits.len());
     let mut objects = Vec::with_capacity(commits.len());
     let mut total_bytes = 0_u64;
@@ -112,35 +112,35 @@ fn project_commit_nodes(
 }
 
 fn project_commit_node(
-    commit: &WorldCommitObject,
+    commit: &ReplicaCommitObject,
     commit_schema: &crate::dag_sync::DagSchemaRef,
-) -> Result<(crate::dag_sync::DagNode, WorldObjectDescriptor, u64), Vec<WorldDistributionIssue>> {
+) -> Result<(crate::dag_sync::GraphNode, ReplicaObjectDescriptor, u64), Vec<ReplicaMeshIssue>> {
     let encoded_bytes =
-        u64::try_from(commit.canonical_bytes.len()).map_err(|_| vec![WorldDistributionIssue::ByteLimitExceeded])?;
+        u64::try_from(commit.canonical_bytes.len()).map_err(|_| vec![ReplicaMeshIssue::ByteLimitExceeded])?;
     let mut edges = Vec::with_capacity(commit.core.parents.len().saturating_add(commit.core.roots.len()));
     for parent in &commit.core.parents {
-        edges.push(crate::dag_sync::DagEdge {
-            kind: crate::dag_sync::DagEdgeKind::Child,
+        edges.push(crate::dag_sync::GraphEdge {
+            kind: crate::dag_sync::GraphEdgeKind::Child,
             target: node_ref(parent.as_str())?,
         });
     }
     for root in &commit.core.roots {
-        edges.push(crate::dag_sync::DagEdge {
-            kind: crate::dag_sync::DagEdgeKind::Dependency,
+        edges.push(crate::dag_sync::GraphEdge {
+            kind: crate::dag_sync::GraphEdgeKind::Dependency,
             target: node_ref(root.as_str())?,
         });
     }
     edges.sort();
-    let node = crate::dag_sync::DagNode {
+    let node = crate::dag_sync::GraphNode {
         node_ref: node_ref(commit.commit_ref.as_str())?,
         schema_ref: commit_schema.clone(),
         payload_ref: None,
         encoded_bytes,
         edges,
     };
-    let object = WorldObjectDescriptor {
-        object_ref: WorldObjectRef::Commit(commit.commit_ref.clone()),
-        domain: WorldObjectDomain::Commit,
+    let object = ReplicaObjectDescriptor {
+        object_ref: ReplicaObjectRef::Commit(commit.commit_ref.clone()),
+        domain: ReplicaObjectDomain::Commit,
         schema_ref: commit_schema.clone(),
         encoded_bytes,
     };
@@ -148,23 +148,23 @@ fn project_commit_node(
 }
 
 fn project_root_nodes(
-    roots: &alloc::collections::BTreeMap<crate::world_commit::WorldRootRef, &WorldRootObject>,
-) -> Result<ProjectedDagParts, Vec<WorldDistributionIssue>> {
+    roots: &alloc::collections::BTreeMap<crate::world_commit::RevisionRootRef, &ReplicaRootObject>,
+) -> Result<ProjectedDagParts, Vec<ReplicaMeshIssue>> {
     let mut nodes = Vec::with_capacity(roots.len());
     let mut objects = Vec::with_capacity(roots.len());
     let mut total_bytes = 0_u64;
     for root in roots.values() {
         total_bytes = add_bytes(total_bytes, root.encoded_bytes)?;
-        nodes.push(crate::dag_sync::DagNode {
+        nodes.push(crate::dag_sync::GraphNode {
             node_ref: node_ref(root.root.as_str())?,
             schema_ref: root.schema_ref.clone(),
             payload_ref: None,
             encoded_bytes: root.encoded_bytes,
             edges: Vec::new(),
         });
-        objects.push(WorldObjectDescriptor {
-            object_ref: WorldObjectRef::Root(root.root.clone()),
-            domain: WorldObjectDomain::Root(root.root.kind()),
+        objects.push(ReplicaObjectDescriptor {
+            object_ref: ReplicaObjectRef::Root(root.root.clone()),
+            domain: ReplicaObjectDomain::Root(root.root.kind()),
             schema_ref: root.schema_ref.clone(),
             encoded_bytes: root.encoded_bytes,
         });
@@ -176,10 +176,10 @@ fn project_root_nodes(
     })
 }
 
-fn validate_closure_context(
-    projection: &WorldDagProjection,
-    context: &WorldSyncContext,
-) -> Result<(), Vec<WorldDistributionIssue>> {
+fn validate_bundle_context(
+    projection: &ReplicaDagProjection,
+    context: &ReplicaSyncContext,
+) -> Result<(), Vec<ReplicaMeshIssue>> {
     let known = projection
         .objects
         .iter()
@@ -189,13 +189,13 @@ fn validate_closure_context(
         .inventory
         .iter()
         .filter(|object| !known.contains(*object))
-        .map(|object| WorldDistributionIssue::InventoryObjectUnknown(object.as_str().to_string()))
+        .map(|object| ReplicaMeshIssue::InventoryObjectUnknown(object.as_str().to_string()))
         .collect::<Vec<_>>();
     if context.bounds.max_nodes > MAX_WORLD_DISTRIBUTION_OBJECTS
         || context.bounds.max_steps > MAX_WORLD_DISTRIBUTION_OBJECTS
         || context.bounds.max_bytes > MAX_WORLD_DISTRIBUTION_BYTES
     {
-        issues.push(WorldDistributionIssue::InvalidBounds("world-sync-context"));
+        issues.push(ReplicaMeshIssue::InvalidBounds("world-sync-context"));
     }
     if !issues.is_empty() {
         return Err(normalize_issues(issues));
@@ -205,21 +205,21 @@ fn validate_closure_context(
 
 // r[impl molten.world_distribution.closure]
 // r[impl molten.world_distribution.partial]
-pub fn plan_world_closure(
-    projection: &WorldDagProjection,
-    context: &WorldSyncContext,
-) -> Result<WorldClosurePlan, Vec<WorldDistributionIssue>> {
-    validate_closure_context(projection, context)?;
+pub fn plan_replica_bundle(
+    projection: &ReplicaDagProjection,
+    context: &ReplicaSyncContext,
+) -> Result<ReplicaBundlePlan, Vec<ReplicaMeshIssue>> {
+    validate_bundle_context(projection, context)?;
     let available = context
         .inventory
         .iter()
-        .map(world_object_to_dag)
+        .map(replica_object_to_dag)
         .collect::<Result<Vec<_>, _>>()
         .map_err(|issue| vec![issue])?;
-    let request = crate::dag_sync::DagSyncRequest {
+    let request = crate::dag_sync::GraphPullRequest {
         root_refs: vec![root_ref(projection.requested.as_str())?],
         strategy: context.strategy,
-        inventory: crate::dag_sync::DagInventory { available },
+        inventory: crate::dag_sync::GraphInventory { available },
         progress: context.progress.clone(),
         peers: context.peers.clone(),
         epoch_ref: context.epoch_ref.clone(),
@@ -227,13 +227,13 @@ pub fn plan_world_closure(
         policy_ref: context.policy_ref.clone(),
         bounds: context.bounds,
     };
-    let result = crate::dag_sync::plan_dag_sync(&projection.graph, &request);
+    let result = crate::dag_sync::plan_graph_pull(&projection.graph, &request);
     let shared_plan = result.plan.ok_or_else(|| {
         normalize_issues(
             result
                 .issues
                 .into_iter()
-                .map(|issue| WorldDistributionIssue::DagPlanningDenied(format!("{issue:?}")))
+                .map(|issue| ReplicaMeshIssue::DagPlanningDenied(format!("{issue:?}")))
                 .collect(),
         )
     })?;
@@ -241,25 +241,25 @@ pub fn plan_world_closure(
         .missing
         .iter()
         .map(|object| {
-            dag_object_to_world(object, &projection.objects).ok_or_else(|| {
-                WorldDistributionIssue::DagPlanningDenied("missing object has no world descriptor".to_string())
+            dag_object_to_replica(object, &projection.objects).ok_or_else(|| {
+                ReplicaMeshIssue::DagPlanningDenied("missing object has no world descriptor".to_string())
             })
         })
         .collect::<Result<Vec<_>, _>>()
         .map_err(|issue| vec![issue])?;
-    Ok(WorldClosurePlan {
+    Ok(ReplicaBundlePlan {
         projection: projection.clone(),
         request,
         complete: shared_plan.complete,
         shared_plan,
         missing,
         activation_authorized: false,
-        non_claims: distribution_non_claims(),
+        non_claims: mesh_non_claims(),
     })
 }
 
 // r[impl molten.world_distribution.closure]
-pub fn admit_world_activation(facts: &WorldActivationFacts) -> WorldActivationDecision {
+pub fn admit_replica_activation(facts: &ReplicaActivationFacts) -> ReplicaActivationDecision {
     let checks = [
         ("closure-incomplete", facts.closure_complete),
         ("object-domain-unverified", facts.domains_verified),
@@ -273,9 +273,9 @@ pub fn admit_world_activation(facts: &WorldActivationFacts) -> WorldActivationDe
         .filter(|(_diagnostic, admitted)| !admitted)
         .map(|(diagnostic, _admitted)| diagnostic.to_string())
         .collect::<Vec<_>>();
-    WorldActivationDecision {
+    ReplicaActivationDecision {
         admitted: diagnostics.is_empty(),
         diagnostics,
-        non_claims: distribution_non_claims(),
+        non_claims: mesh_non_claims(),
     }
 }

@@ -45,7 +45,7 @@ pub const WORLD_COMMIT_NON_CLAIMS: [WorldCommitNonClaim; WORLD_COMMIT_NON_CLAIM_
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CanonicalWorldCommit {
-    pub core: molten_core::world_commit::WorldCommitCore,
+    pub core: molten_core::world_commit::RevisionBase,
     pub commit_ref: molten_core::world_commit::WorldCommitRef,
     pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
@@ -53,14 +53,14 @@ pub struct CanonicalWorldCommit {
 
 // r[impl molten.world_commit.core]
 pub fn canonical_world_commit(
-    core: &molten_core::world_commit::WorldCommitCore,
-    bounds: &molten_core::world_commit::WorldCommitBounds,
+    core: &molten_core::world_commit::RevisionBase,
+    bounds: &molten_core::world_commit::RevisionBounds,
 ) -> molten_node_host::error::Result<CanonicalWorldCommit> {
     let normalized =
-        molten_core::world_commit::validate_and_normalize_core(core, bounds).map_err(core_validation_error)?;
+        molten_core::world_commit::validate_and_normalize_base(core, bounds).map_err(core_validation_error)?;
     let value = world_commit_value(&normalized);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    let commit_ref = molten_core::world_commit::identify_world_commit(&bytes).map_err(|issue| {
+    let commit_ref = molten_core::world_commit::identify_revision(&bytes).map_err(|issue| {
         molten_node_host::error::Failure::invalid_harness(format!("world commit identity denied: {issue:?}"))
     })?;
     Ok(CanonicalWorldCommit {
@@ -71,7 +71,7 @@ pub fn canonical_world_commit(
     })
 }
 
-pub fn world_commit_value(core: &molten_core::world_commit::WorldCommitCore) -> preserves::IOValue {
+pub fn world_commit_value(core: &molten_core::world_commit::RevisionBase) -> preserves::IOValue {
     molten_preserves_shell::record(WORLD_COMMIT_RECORD, vec![
         molten_preserves_shell::string(molten_core::world_commit::WORLD_COMMIT_SCHEMA),
         molten_preserves_shell::record("version", vec![molten_preserves_shell::string(core.version.as_str())]),
@@ -143,7 +143,7 @@ pub struct CaptureReceipt {
     pub decision: CaptureDecision,
     pub commit_ref: Option<molten_core::world_commit::WorldCommitRef>,
     pub profile_ref: String,
-    pub persisted_roots: Vec<molten_core::world_commit::WorldRootRef>,
+    pub persisted_roots: Vec<molten_core::world_commit::RevisionRootRef>,
     pub revision_fences: Vec<molten_core::world_commit::RevisionFence>,
     pub issues: Vec<String>,
     pub publication: PublicationOutcome,
@@ -174,7 +174,7 @@ pub fn canonical_capture_receipt(receipt: &CaptureReceipt) -> molten_node_host::
 
 pub fn denied_capture_receipt(
     profile_ref: &str,
-    plan: Option<&molten_core::world_commit::CapturePlan>,
+    plan: Option<&molten_core::world_commit::RecordPlan>,
     publication: PublicationOutcome,
     issues: impl IntoIterator<Item = String>,
 ) -> molten_node_host::error::Result<CanonicalCaptureReceipt> {
@@ -270,7 +270,7 @@ fn capture_receipt_value(receipt: &CaptureReceipt) -> preserves::IOValue {
     ])
 }
 
-pub(crate) fn root_value(root: &molten_core::world_commit::WorldRootRef) -> preserves::IOValue {
+pub(crate) fn root_value(root: &molten_core::world_commit::RevisionRootRef) -> preserves::IOValue {
     molten_preserves_shell::record("typed-root", vec![
         molten_preserves_shell::string(root.kind().as_str()),
         molten_preserves_shell::string(root.as_str()),
@@ -286,6 +286,6 @@ pub(crate) fn non_claims_value() -> preserves::IOValue {
     )])
 }
 
-fn core_validation_error(issues: Vec<molten_core::world_commit::CaptureIssue>) -> molten_node_host::error::Failure {
+fn core_validation_error(issues: Vec<molten_core::world_commit::RecordError>) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("world commit core validation denied: {issues:?}"))
 }

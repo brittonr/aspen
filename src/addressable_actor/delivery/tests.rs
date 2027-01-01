@@ -34,16 +34,16 @@ pub(super) fn time_profile() -> crate::fabric_time::AdmittedTimeProfile {
     }
 }
 
-fn policy() -> DeliveryPolicy {
-    DeliveryPolicy {
+fn policy() -> DispatchRule {
+    DispatchRule {
         schema: DELIVERY_POLICY_SCHEMA.to_string(),
         policy_id: "actor-delivery-status".to_string(),
         visibility_timeout_ticks: 10,
         maximum_attempts: 1,
         retry_base_delay_ticks: 1,
         retry_maximum_delay_ticks: 1,
-        retry_backoff: DeliveryBackoff::Fixed,
-        ordering: DeliveryOrdering::StrictFifo,
+        retry_backoff: DispatchBackoff::Fixed,
+        ordering: DispatchOrdering::StrictFifo,
         dead_letter_queue_id: "actor-dead-letter".to_string(),
         dead_letter_retention_ticks: 10,
         ready_capacity: 1,
@@ -59,14 +59,14 @@ fn policy() -> DeliveryPolicy {
         retryable_failure_classes: ["transient".to_string()].into_iter().collect(),
         poison_failure_classes: Default::default(),
         poison_item_handling: PoisonItemHandling::DeadLetter,
-        non_claims: required_delivery_non_claims(),
+        non_claims: required_dispatch_non_claims(),
     }
 }
 
-fn mailbox_state(manifest: &DeliveryManifest) -> DeliveryState {
-    let mut state = DeliveryState::empty("actor-queue", &manifest.policy_ref, 1, 1);
+fn mailbox_state(manifest: &DispatchManifest) -> DispatchLedger {
+    let mut state = DispatchLedger::empty("actor-queue", &manifest.policy_ref, 1, 1);
     state.revision = 1;
-    let item = DeliveryItem {
+    let item = DispatchItem {
         item_ref: reference("request"),
         content_ref: reference("payload"),
         metadata_ref: reference("metadata"),
@@ -74,7 +74,7 @@ fn mailbox_state(manifest: &DeliveryManifest) -> DeliveryState {
         enqueue_sequence: 1,
         policy_ref: manifest.policy_ref.clone(),
     };
-    state.ready.insert(item.item_ref.clone(), ReadyDelivery {
+    state.ready.insert(item.item_ref.clone(), ReadyDispatch {
         item: item.clone(),
         eligible_at_tick: 1,
         cycle: 1,
@@ -84,7 +84,7 @@ fn mailbox_state(manifest: &DeliveryManifest) -> DeliveryState {
     completed_item.item_ref = reference("completed");
     completed_item.enqueue_sequence = 2;
     state.next_sequence = 3;
-    state.completed.insert(reference("completed"), CompletedDelivery {
+    state.completed.insert(reference("completed"), CompletedDispatch {
         item: completed_item,
         delivery_id: reference("terminal-delivery"),
         acknowledged_at_tick: 1,
@@ -93,8 +93,8 @@ fn mailbox_state(manifest: &DeliveryManifest) -> DeliveryState {
     state
 }
 
-fn observed_request(manifest: &DeliveryManifest, operation_id: &str, operation: DeliveryOperation) -> DeliveryRequest {
-    DeliveryRequest {
+fn observed_request(manifest: &DispatchManifest, operation_id: &str, operation: DispatchOperation) -> DispatchCall {
+    DispatchCall {
         schema: DELIVERY_REQUEST_SCHEMA.to_string(),
         queue_id: "actor-queue".to_string(),
         operation_id: reference(operation_id),
@@ -104,7 +104,7 @@ fn observed_request(manifest: &DeliveryManifest, operation_id: &str, operation: 
         engine_epoch: 1,
         time_profile_ref: manifest.time_profile_ref.clone(),
         logical_tick: 2,
-        currentness: DeliveryCurrentness::Linearizable,
+        currentness: DispatchCurrentness::Linearizable,
         authority_refs: vec![reference("authority")],
         policy_refs: vec![manifest.policy_ref.clone()],
         resource_refs: vec![reference("resources")],

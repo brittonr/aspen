@@ -14,9 +14,9 @@ impl HostUnitQuarantinePort for TestQuarantinePort {
         unit_name: &str,
         cgroup_path: &str,
         authority_ref: &str,
-    ) -> Result<HostUnitQuarantineReceipt, HostContainmentError> {
+    ) -> Result<UnitQuarantineReceipt, ContainmentError> {
         self.quarantined.push(unit_name.to_owned());
-        Ok(HostUnitQuarantineReceipt {
+        Ok(UnitQuarantineReceipt {
             unit_name: unit_name.to_owned(),
             cgroup_path: cgroup_path.to_owned(),
             authority_ref: authority_ref.to_owned(),
@@ -36,9 +36,9 @@ impl HostContainmentRevocationPort for TestRevocationPort {
     fn revoke_unit_capabilities(
         &mut self,
         plan: &ContainmentActionPlan,
-    ) -> Result<HostContainmentRevocationReceipt, HostContainmentError> {
+    ) -> Result<ContainmentRevocationReceipt, ContainmentError> {
         self.calls = self.calls.saturating_add(1);
-        Ok(HostContainmentRevocationReceipt {
+        Ok(ContainmentRevocationReceipt {
             plan_ref: plan.plan_ref.clone(),
             revoked_capability_count: plan.revoke_lease_refs.len() as u64,
             fenced_stream_count: plan.fence_stream_refs.len() as u64,
@@ -108,13 +108,14 @@ fn spoofed_user_slice_observation(now_secs: u64) -> EbpfContainmentObservation {
 // r[verify linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[verify linux_ebpf_observability.protected_rescue_allowlist]
 #[test]
-fn host_ebpf_bridge_protects_all_7_rescue_entries_and_quarantines_spoofed_user_slice_unit() {
+fn ebpf_bridge_protects_all_7_rescue_entries_and_quarantines_spoofed_user_slice_unit() {
     let now_secs = 100;
     let stream = super::fixtures::connected_ebpf_stream();
     let witness = super::fixtures::mint_canonical_containment_witness(now_secs);
-    let policy = admit_host_containment_policy_from_witness(&witness, true).expect("admit policy from witness");
+    let policy = admit_containment_policy_from_witness(&witness, MantleStorePrefixPolicy::Allow)
+        .expect("admit policy from witness");
 
-    let mut bridge = HostEbpfContainmentBridge::new(TestQuarantinePort::default(), TestRevocationPort {
+    let mut bridge = EbpfContainmentBridge::new(TestQuarantinePort::default(), TestRevocationPort {
         calls: 0,
         propagation_ms: 14,
     });
@@ -126,7 +127,7 @@ fn host_ebpf_bridge_protects_all_7_rescue_entries_and_quarantines_spoofed_user_s
             .expect("protected rescue evaluates");
         assert!(matches!(
             outcome,
-            HostContainmentOutcome::ProtectedRescueExempt {
+            ContainmentOutcome::ProtectedRescueExempt {
                 rescue_id,
                 quarantine_executed: false,
                 ..
@@ -140,11 +141,11 @@ fn host_ebpf_bridge_protects_all_7_rescue_entries_and_quarantines_spoofed_user_s
     let spoof_outcome = bridge
         .handle_observation(&stream, &policy, Some(&witness), &spoofed_user_unit, now_secs)
         .expect("spoofed user.slice unit must quarantine");
-    assert!(matches!(spoof_outcome, HostContainmentOutcome::QuarantinedAndReadyForReplayCapture(_)));
+    assert!(matches!(spoof_outcome, ContainmentOutcome::QuarantinedAndReadyForReplayCapture(_)));
     assert_eq!(bridge.quarantine_port().quarantined, vec!["serial-getty@x.service"]);
     assert_eq!(bridge.revocation_port().calls, 1);
 
-    let mut bad_bpf_bridge = HostEbpfContainmentBridge::new(
+    let mut bad_bpf_bridge = EbpfContainmentBridge::new(
         TestQuarantinePort {
             quarantined: Vec::new(),
             mutate_bpf: true,
@@ -156,6 +157,6 @@ fn host_ebpf_bridge_protects_all_7_rescue_entries_and_quarantines_spoofed_user_s
     );
     assert_eq!(
         bad_bpf_bridge.handle_observation(&stream, &policy, Some(&witness), &spoofed_user_unit, now_secs),
-        Err(HostContainmentError::BpfLoaderMutationForbidden)
+        Err(ContainmentError::BpfLoaderMutationForbidden)
     );
 }

@@ -1,8 +1,8 @@
 use super::*;
 pub(in crate::addressable_actor::delivery) fn exact_ack_replay(
-    state: &DeliveryState,
-    request: &DeliveryRequest,
-    token: &DeliveryToken,
+    state: &DispatchLedger,
+    request: &DispatchCall,
+    token: &DispatchToken,
 ) -> bool {
     state
         .completed
@@ -10,7 +10,7 @@ pub(in crate::addressable_actor::delivery) fn exact_ack_replay(
         .is_some_and(|completed| completed.delivery_id == token.delivery_id)
         && state.operations.get(&request.operation_id).is_some_and(|operation| {
             operation.operation_kind == "acknowledge"
-                && operation.request_ref == identify_delivery_request(request)
+                && operation.request_ref == identify_dispatch_request(request)
                 && operation.token_ref.as_deref() == Some(token.token_ref.as_str())
         })
 }
@@ -23,7 +23,7 @@ pub(in crate::addressable_actor::delivery) struct ObservedStatus {
 impl crate::coordination_delivery::DeliveryStatusPort for ObservedStatus {
     fn publish_status(
         &mut self,
-        status: &DeliveryStatus,
+        status: &DispatchStatus,
     ) -> crate::coordination_delivery::PortResult<crate::coordination_delivery::StatusObservation> {
         self.observed_ref = Some(crate::coordination_delivery::identify_canonical_status(status).map_err(|error| {
             crate::coordination_delivery::PortError::new("actor-delivery-status", error.to_string(), false)
@@ -68,7 +68,7 @@ pub(in crate::addressable_actor::delivery) fn admit_time_profile(
     Ok(admitted.profile_ref)
 }
 
-pub(in crate::addressable_actor::delivery) fn pending_items(state: &DeliveryState) -> crate::failures::Result<u32> {
+pub(in crate::addressable_actor::delivery) fn pending_items(state: &DispatchLedger) -> crate::failures::Result<u32> {
     let pending = state
         .ready
         .len()

@@ -44,7 +44,10 @@ pub(super) async fn serve(run_directory: &std::path::Path, should_withhold: bool
             crate::codec::string(outcome),
             crate::codec::string(&payload_ref),
             frame.as_ref().map_or_else(|| crate::codec::sequence(Vec::new()), super::fixture::frame_projection),
-            crate::codec::bool_value(!matches!(second, crate::fabric_transport::ListenerPoll::Idle)),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(!matches!(
+                second,
+                crate::fabric_transport::ListenerPoll::Idle
+            ))),
             crate::codec::string(format!("{:?}", cleanup.terminal_class)),
         ]),
     )

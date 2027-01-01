@@ -208,7 +208,7 @@ pub(crate) fn string(value: impl AsRef<str>) -> IoValue {
 }
 
 pub(crate) fn bool_value(value: bool) -> IoValue {
-    molten_preserves_shell::bool_value(value)
+    molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(value))
 }
 
 pub(crate) fn refs_sequence(refs: &[String]) -> IoValue {

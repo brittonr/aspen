@@ -13,7 +13,7 @@ pub struct WorldReplayPorts<'a> {
 
 #[derive(Debug, Clone)]
 pub struct WorldReplayRunOutcome {
-    pub plan: WorldReplayPlan,
+    pub plan: PlaybackBlueprint,
     pub trace_record: CanonicalWorldReplayRecord,
     pub capsule_record: CanonicalWorldReplayRecord,
     pub plan_record: CanonicalWorldReplayRecord,
@@ -22,7 +22,7 @@ pub struct WorldReplayRunOutcome {
     pub executions: Vec<WorldReplayExecutionObservation>,
     pub captures: Vec<WorldReplayCaptureObservation>,
     pub divergence_record: Option<CanonicalWorldReplayRecord>,
-    pub receipt: WorldReplayReceipt,
+    pub receipt: PlaybackReceipt,
     pub receipt_record: CanonicalWorldReplayRecord,
 }
 
@@ -36,7 +36,7 @@ pub struct WorldReplayImportPorts<'a> {
 pub struct WorldReplayImportOutcome {
     pub verifications: Vec<WorldReplayImportVerification>,
     pub staged_refs: Vec<String>,
-    pub receipt: WorldReplayImportReceipt,
+    pub receipt: PlaybackImportReceipt,
     pub receipt_record: CanonicalWorldReplayRecord,
 }
 

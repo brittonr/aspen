@@ -11,7 +11,7 @@ pub enum Input<'a> {
     Submit {
         member: &'a str,
         presentation: &'a crate::system_extension::WorkPresentation,
-        payload: &'a crate::system_extension::NativeCallbackValue,
+        payload: &'a crate::system_extension::GuestCallbackValue,
     },
     Readmit {
         member: &'a str,
@@ -77,7 +77,7 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         &self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         let group = self.member_group(member)?;
         self.available_group(&group, logical_tick)?;
         let actual = self.runtime.instance(member)?;

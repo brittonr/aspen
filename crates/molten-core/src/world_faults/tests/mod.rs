@@ -26,35 +26,35 @@ const TEST_PREREQUISITE_BOUND: u32 = 2;
 const TEST_REVISION: u64 = 4;
 const TEST_GENERATION: u64 = 1;
 
-fn passing_observations(profile: &WorldFaultProfile) -> Vec<WorldOperationObservation> {
+fn passing_observations(profile: &ChaosSpec) -> Vec<ChaosOperationSighting> {
     profile
         .cases
         .iter()
-        .filter(|case| case.mutation != WorldMutationKind::Witness)
+        .filter(|case| case.mutation != ChaosTamperKind::Witness)
         .map(passing_observation)
         .collect()
 }
 
-fn passing_observation(case: &WorldFaultCase) -> WorldOperationObservation {
+fn passing_observation(case: &ChaosCase) -> ChaosOperationSighting {
     let is_complete = case.expected_decision == RecoveryClass::AlreadyComplete;
     let is_before_submit = case.phase == FaultPhase::BeforeSubmit;
-    WorldOperationObservation {
+    ChaosOperationSighting {
         case_id: case.case_id.clone(),
         operation_id: case.operation_id.clone(),
         phase: case.phase,
         submission: if is_before_submit {
-            SubmissionObservation::NotSubmitted
+            SubmissionSighting::NotSubmitted
         } else if is_complete {
-            SubmissionObservation::DurablySubmitted
+            SubmissionSighting::DurablySubmitted
         } else {
-            SubmissionObservation::PossiblySubmitted
+            SubmissionSighting::PossiblySubmitted
         },
         response: if case.phase == FaultPhase::LostResponse {
-            ResponseObservation::Lost
+            ResponseSighting::Lost
         } else if is_complete {
-            ResponseObservation::Received
+            ResponseSighting::Received
         } else {
-            ResponseObservation::NotExpected
+            ResponseSighting::NotExpected
         },
         read_back: DurableReadBack {
             status: if is_complete {
@@ -87,18 +87,18 @@ fn passing_observation(case: &WorldFaultCase) -> WorldOperationObservation {
     }
 }
 
-fn passing_schedules(profile: &WorldFaultProfile) -> Vec<ConcurrentScheduleResult> {
+fn passing_schedules(profile: &ChaosSpec) -> Vec<ConcurrentScheduleResult> {
     profile
         .schedules
         .iter()
         .map(|schedule| {
-            if schedule.mutation == WorldMutationKind::Witness {
-                return evaluate_concurrent_schedule(schedule, Vec::new(), all_schedule_choices(schedule));
+            if schedule.mutation == ChaosTamperKind::Witness {
+                return evaluate_concurrent_timetable(schedule, Vec::new(), all_schedule_choices(schedule));
             }
             let operations = schedule_operations(schedule);
             let release_count =
-                u32::from(matches!(schedule.mutation, WorldMutationKind::Promotion | WorldMutationKind::Outbox));
-            evaluate_concurrent_schedule(
+                u32::from(matches!(schedule.mutation, ChaosTamperKind::Promotion | ChaosTamperKind::Outbox));
+            evaluate_concurrent_timetable(
                 schedule,
                 vec![
                     concurrent_observation(schedule, &operations[0], ConcurrentOutcome::Applied, release_count),
@@ -123,9 +123,9 @@ fn concurrent_observation(
     operation_id: &str,
     outcome: ConcurrentOutcome,
     effect_release_count: u32,
-) -> ConcurrentOperationObservation {
+) -> ConcurrentOperationSighting {
     let step = schedule.steps.iter().find(|step| step.operation_id == operation_id).expect("schedule operation");
-    ConcurrentOperationObservation {
+    ConcurrentOperationSighting {
         operation_id: operation_id.to_string(),
         mutation: schedule.mutation,
         expected_generation: step.expected_generation,
@@ -143,12 +143,12 @@ fn all_schedule_choices(schedule: &ConcurrentSchedule) -> Vec<crate::fabric_simu
         WORLD_FAULT_SCHEDULE_FOURTH_POSITION,
     ]
     .into_iter()
-    .flat_map(|position| eligible_world_fault_choices(schedule, position))
+    .flat_map(|position| eligible_chaos_choices(schedule, position))
     .collect()
 }
 
-fn scheduler_world() -> crate::fabric_simulation::AdmittedSimulatedWorld {
-    let identity = crate::fabric_simulation::ExtensionCoreIdentity {
+fn scheduler_chaos() -> crate::fabric_simulation::AdmittedSimulatedWorld {
+    let identity = crate::fabric_simulation::ExtensionEngineIdentity {
         implementation_ref: reference("implementation"),
         manifest_ref: reference("manifest"),
         callback_dispatcher_ref: reference("dispatcher"),
@@ -166,7 +166,7 @@ fn scheduler_world() -> crate::fabric_simulation::AdmittedSimulatedWorld {
         membership_view_ref: reference(&format!("{node_id}:membership")),
         placement_ref: reference(&format!("{node_id}:placement")),
         consistency_profile_ref: reference(&format!("{node_id}:consistency")),
-        same_core: crate::fabric_simulation::SameCoreWitness {
+        same_core: crate::fabric_simulation::SameEngineWitness {
             simulation: identity.clone(),
             live: identity.clone(),
         },

@@ -5,42 +5,25 @@ use crate::no_std_prelude::*;
 
 // r[verify molten.world_faults.verification]
 #[test]
-fn owner_recovery_fixtures_cover_complete_retry_superseded_conflict_and_manual_review() {
-    let profile = standard_world_fault_profile(TEST_SOURCE_REVISION).expect("fault profile");
-    let template = profile
-        .cases
-        .iter()
-        .find(|case| case.mutation == WorldMutationKind::Head)
-        .expect("head case")
-        .clone();
+fn owner_heal_fixtures_cover_complete_retry_superseded_conflict_and_manual_review() {
+    let profile = standard_chaos_spec(TEST_SOURCE_REVISION).expect("fault profile");
+    let template = profile.cases.iter().find(|case| case.mutation == ChaosTamperKind::Head).expect("head case").clone();
     for (decision, status, submission) in [
-        (
-            RecoveryClass::AlreadyComplete,
-            DurableReadBackStatus::Applied,
-            SubmissionObservation::DurablySubmitted,
-        ),
-        (RecoveryClass::SafeToRetry, DurableReadBackStatus::Prior, SubmissionObservation::NotSubmitted),
-        (RecoveryClass::Superseded, DurableReadBackStatus::Prior, SubmissionObservation::PossiblySubmitted),
-        (
-            RecoveryClass::Conflict,
-            DurableReadBackStatus::Contradictory,
-            SubmissionObservation::PossiblySubmitted,
-        ),
-        (
-            RecoveryClass::ManualReview,
-            DurableReadBackStatus::Missing,
-            SubmissionObservation::PossiblySubmitted,
-        ),
+        (RecoveryClass::AlreadyComplete, DurableReadBackStatus::Applied, SubmissionSighting::DurablySubmitted),
+        (RecoveryClass::SafeToRetry, DurableReadBackStatus::Prior, SubmissionSighting::NotSubmitted),
+        (RecoveryClass::Superseded, DurableReadBackStatus::Prior, SubmissionSighting::PossiblySubmitted),
+        (RecoveryClass::Conflict, DurableReadBackStatus::Contradictory, SubmissionSighting::PossiblySubmitted),
+        (RecoveryClass::ManualReview, DurableReadBackStatus::Missing, SubmissionSighting::PossiblySubmitted),
     ] {
         let mut case = template.clone();
         case.expected_decision = decision;
         let is_complete = decision == RecoveryClass::AlreadyComplete;
-        let observation = WorldOperationObservation {
+        let observation = ChaosOperationSighting {
             case_id: case.case_id.clone(),
             operation_id: case.operation_id.clone(),
             phase: case.phase,
             submission,
-            response: ResponseObservation::NotExpected,
+            response: ResponseSighting::NotExpected,
             read_back: DurableReadBack {
                 status,
                 state_ref: if status == DurableReadBackStatus::Missing {
@@ -64,7 +47,7 @@ fn owner_recovery_fixtures_cover_complete_retry_superseded_conflict_and_manual_r
             whole_store_rollback: false,
             cleanup_authorized: false,
         };
-        let result = compare_world_fault_observation(&case, &observation);
+        let result = compare_chaos_observation(&case, &observation);
         assert_eq!(result.disposition, ConformanceDisposition::Passed, "{decision:?}");
     }
 }
@@ -72,44 +55,44 @@ fn owner_recovery_fixtures_cover_complete_retry_superseded_conflict_and_manual_r
 // r[verify molten.world_faults.verification]
 #[test]
 fn torn_duplicate_stale_missing_corrupt_cleanup_and_contradictory_fixtures_fail_closed() {
-    let profile = standard_world_fault_profile(TEST_SOURCE_REVISION).expect("fault profile");
+    let profile = standard_chaos_spec(TEST_SOURCE_REVISION).expect("fault profile");
     let case = profile
         .cases
         .iter()
-        .find(|case| case.mutation == WorldMutationKind::GarbageCollection && case.phase == FaultPhase::Uninterrupted)
+        .find(|case| case.mutation == ChaosTamperKind::GarbageCollection && case.phase == FaultPhase::Uninterrupted)
         .expect("garbage-collection case")
         .clone();
     let mut torn = passing_observation(&case);
     torn.read_back.record_ref = None;
-    assert_eq!(compare_world_fault_observation(&case, &torn).disposition, ConformanceDisposition::Failed);
+    assert_eq!(compare_chaos_observation(&case, &torn).disposition, ConformanceDisposition::Failed);
 
     let mut duplicate_or_uncertain = passing_observation(&case);
-    duplicate_or_uncertain.submission = SubmissionObservation::PossiblySubmitted;
+    duplicate_or_uncertain.submission = SubmissionSighting::PossiblySubmitted;
     duplicate_or_uncertain.owner_decision = RecoveryClass::SafeToRetry;
     assert_eq!(
-        compare_world_fault_observation(&case, &duplicate_or_uncertain).disposition,
+        compare_chaos_observation(&case, &duplicate_or_uncertain).disposition,
         ConformanceDisposition::Failed
     );
 
     let mut stale = passing_observation(&case);
     stale.owner_decision = RecoveryClass::Superseded;
-    assert_eq!(compare_world_fault_observation(&case, &stale).disposition, ConformanceDisposition::Failed);
+    assert_eq!(compare_chaos_observation(&case, &stale).disposition, ConformanceDisposition::Failed);
 
     let mut missing = passing_observation(&case);
     missing.read_back.status = DurableReadBackStatus::Missing;
-    assert_eq!(compare_world_fault_observation(&case, &missing).disposition, ConformanceDisposition::Failed);
+    assert_eq!(compare_chaos_observation(&case, &missing).disposition, ConformanceDisposition::Failed);
 
     let mut corrupt = passing_observation(&case);
     corrupt.read_back.status = DurableReadBackStatus::Corrupt;
-    assert_eq!(compare_world_fault_observation(&case, &corrupt).disposition, ConformanceDisposition::Failed);
+    assert_eq!(compare_chaos_observation(&case, &corrupt).disposition, ConformanceDisposition::Failed);
 
     let mut cleanup = passing_observation(&case);
     cleanup.cleanup_authorized = true;
-    assert_eq!(compare_world_fault_observation(&case, &cleanup).disposition, ConformanceDisposition::Failed);
+    assert_eq!(compare_chaos_observation(&case, &cleanup).disposition, ConformanceDisposition::Failed);
 
     let mut contradictory = passing_observation(&case);
     contradictory.read_back.status = DurableReadBackStatus::Contradictory;
-    assert_eq!(compare_world_fault_observation(&case, &contradictory).disposition, ConformanceDisposition::Failed);
+    assert_eq!(compare_chaos_observation(&case, &contradictory).disposition, ConformanceDisposition::Failed);
 }
 
 // r[verify molten.world_faults.recovery]

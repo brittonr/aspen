@@ -8,7 +8,7 @@ const TYPED_ROOT_RECORD_ARITY: u64 = 2;
 // r[impl molten.world_commit.verification]
 pub fn parse_canonical_world_commit(
     bytes: &[u8],
-    bounds: &molten_core::world_commit::WorldCommitBounds,
+    bounds: &molten_core::world_commit::RevisionBounds,
 ) -> molten_node_host::error::Result<super::CanonicalWorldCommit> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
     let fields = molten_preserves_shell::simple_record_fields(
@@ -22,7 +22,7 @@ pub fn parse_canonical_world_commit(
             "world commit schema {schema} is not supported"
         )));
     }
-    let core = molten_core::world_commit::WorldCommitCore {
+    let core = molten_core::world_commit::RevisionBase {
         version: parse_version(&fields[1])?,
         profile: parse_profile(&fields[2])?,
         parents: parse_parents(&fields[3], bounds.max_parents)?,
@@ -41,7 +41,7 @@ pub fn parse_canonical_world_commit(
 pub fn parse_canonical_world_commit_with_ref(
     bytes: &[u8],
     expected_ref: &molten_core::world_commit::WorldCommitRef,
-    bounds: &molten_core::world_commit::WorldCommitBounds,
+    bounds: &molten_core::world_commit::RevisionBounds,
 ) -> molten_node_host::error::Result<super::CanonicalWorldCommit> {
     let canonical = parse_canonical_world_commit(bytes, bounds)?;
     if canonical.commit_ref != *expected_ref {
@@ -55,10 +55,10 @@ pub fn parse_canonical_world_commit_with_ref(
 
 fn parse_version(
     value: &preserves::Value<preserves::IOValue>,
-) -> molten_node_host::error::Result<molten_core::world_commit::WorldCommitVersion> {
+) -> molten_node_host::error::Result<molten_core::world_commit::RevisionVersion> {
     let fields = wrapped_fields(value, "version", 1)?;
     let version = molten_preserves_shell::required_string_field(&fields[0], "world commit version")?;
-    molten_core::world_commit::WorldCommitVersion::parse(&version).map_err(|_| {
+    molten_core::world_commit::RevisionVersion::parse(&version).map_err(|_| {
         molten_node_host::error::Failure::invalid_harness(format!("unsupported world commit version {version}"))
     })
 }
@@ -107,21 +107,21 @@ fn parse_parents(
 fn parse_roots(
     value: &preserves::Value<preserves::IOValue>,
     maximum: usize,
-) -> molten_node_host::error::Result<Vec<molten_core::world_commit::WorldRootRef>> {
+) -> molten_node_host::error::Result<Vec<molten_core::world_commit::RevisionRootRef>> {
     let values = wrapped_sequence(value, "roots", maximum)?;
     values.as_slice().iter().map(parse_root).collect()
 }
 
 fn parse_root(
     value: &preserves::Value<preserves::IOValue>,
-) -> molten_node_host::error::Result<molten_core::world_commit::WorldRootRef> {
+) -> molten_node_host::error::Result<molten_core::world_commit::RevisionRootRef> {
     let fields = wrapped_fields(value, "typed-root", TYPED_ROOT_RECORD_ARITY)?;
     let kind_text = molten_preserves_shell::required_string_field(&fields[0], "world root kind")?;
     let kind = molten_core::world_commit::RootKind::parse(&kind_text).map_err(|_| {
         molten_node_host::error::Failure::invalid_harness(format!("unsupported world root kind {kind_text}"))
     })?;
     let reference = molten_preserves_shell::required_content_ref_string(&fields[1], "world root ref")?;
-    molten_core::world_commit::WorldRootRef::parse(kind, reference).map_err(|issue| {
+    molten_core::world_commit::RevisionRootRef::parse(kind, reference).map_err(|issue| {
         molten_node_host::error::Failure::invalid_harness(format!("invalid {} root ref: {issue:?}", kind.as_str()))
     })
 }

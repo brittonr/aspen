@@ -98,7 +98,7 @@ pub fn build_closure_request(commit: &CanonicalContinuityCommit) -> molten_core:
             })
             .collect(),
         parent_graph: Vec::new(),
-        bounds: molten_core::world_commit::WorldCommitBounds::default(),
+        bounds: molten_core::world_commit::RevisionBounds::default(),
     }
 }
 
@@ -127,7 +127,7 @@ fn logical_observations(prolly_root_ref: &str, durable_rev: u64) -> Vec<molten_c
                 molten_core::world_commit::ObservationStability::Immutable
             };
             molten_core::world_commit::RootObservation {
-                root: molten_core::world_commit::WorldRootRef::parse(kind, ref_str).expect("valid world root"),
+                root: molten_core::world_commit::RevisionRootRef::parse(kind, ref_str).expect("valid world root"),
                 source_kind: kind,
                 schema_validated: true,
                 stability,
@@ -159,8 +159,8 @@ pub fn valid_capture_request(kind: ContinuitySnapshotKind, recheck_rev: u64) -> 
             is_bao_verified: true,
         }],
         retention_cohort_ref: b3('e'),
-        capture_request: molten_core::world_commit::CaptureRequest {
-            version: molten_core::world_commit::WorldCommitVersion::V1,
+        capture_request: molten_core::world_commit::RecordRequest {
+            version: molten_core::world_commit::RevisionVersion::V1,
             profile: molten_core::world_commit::SnapshotProfile {
                 kind: molten_core::world_commit::SnapshotProfileKind::Logical,
                 profile_ref: molten_core::world_commit::SnapshotProfileRef::new(b3_id(99)).expect("profile ref"),
@@ -168,7 +168,7 @@ pub fn valid_capture_request(kind: ContinuitySnapshotKind, recheck_rev: u64) -> 
             },
             parents: Vec::new(),
             observations,
-            bounds: molten_core::world_commit::WorldCommitBounds::default(),
+            bounds: molten_core::world_commit::RevisionBounds::default(),
         },
         rechecks: vec![molten_core::world_commit::RevisionRecheck {
             root_kind: molten_core::world_commit::RootKind::DurableState,

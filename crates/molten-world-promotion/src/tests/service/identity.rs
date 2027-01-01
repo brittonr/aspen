@@ -21,9 +21,9 @@ fn stale_current_authority_leaves_head_and_outbox_unchanged() {
     assert_eq!(receipt_port.count, 0);
 }
 
-pub(super) fn promotion_request_for_branch(branch: &str) -> WorldPromotionRequest {
+pub(super) fn promotion_request_for_branch(branch: &str) -> RolloutRequest {
     let mut request = promotion_request();
-    request.branch_id = molten_core::world_head::WorldBranchId::new(branch).expect("branch");
+    request.branch_id = molten_core::world_head::TipBranchId::new(branch).expect("branch");
     request.operation_ref =
         WorldPromotionOperationRef::new(reference(&format!("operation:{branch}"))).expect("operation ref");
     request.expected_head =
@@ -33,7 +33,7 @@ pub(super) fn promotion_request_for_branch(branch: &str) -> WorldPromotionReques
     request
 }
 
-pub(super) fn expected_initial_attempt(reservation: &WorldReleaseReservation) -> WorldReleaseAttemptRef {
+pub(super) fn expected_initial_attempt(reservation: &RolloutReleaseReservation) -> WorldReleaseAttemptRef {
     let mut hasher = blake3::Hasher::new_derive_key("onixresearch.molten.world-promotion.transaction-attempt.v1");
     for field in [reservation.reservation_ref.as_str(), reservation.operation_ref.as_str()] {
         let length = u64::try_from(field.len()).expect("field length");

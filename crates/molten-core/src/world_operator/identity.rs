@@ -7,11 +7,11 @@ const WORLD_WORKFLOW_PLAN_IDENTITY_DOMAIN: &str = "onixresearch.molten.world-wor
 const WORLD_WORKFLOW_RECEIPT_IDENTITY_DOMAIN: &str = "onixresearch.molten.world-workflow.receipt.v1";
 const WORLD_WORKFLOW_SUMMARY_IDENTITY_DOMAIN: &str = "onixresearch.molten.world-workflow.summary.v1";
 
-pub fn identify_world_workflow_plan(
-    request: &WorldWorkflowRequest,
-    operations: &[WorldOperationPlanNode],
-    first_blocker: Option<&WorldWorkflowBlocker>,
-) -> Result<String, WorldWorkflowIssue> {
+pub fn identify_ops_workflow_plan(
+    request: &OpsWorkflowCall,
+    operations: &[OpsOperationBlueprintNode],
+    first_blocker: Option<&OpsWorkflowBlocker>,
+) -> Result<String, OpsWorkflowIssue> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_WORKFLOW_PLAN_IDENTITY_DOMAIN);
     update_text(&mut hasher, WORLD_WORKFLOW_PLAN_SCHEMA)?;
     update_request_facts(&mut hasher, request)?;
@@ -24,7 +24,7 @@ pub fn identify_world_workflow_plan(
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-pub fn identify_world_workflow_receipt(receipt: &WorldWorkflowReceipt) -> Result<String, WorldWorkflowIssue> {
+pub fn identify_ops_workflow_receipt(receipt: &OpsWorkflowVoucher) -> Result<String, OpsWorkflowIssue> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_WORKFLOW_RECEIPT_IDENTITY_DOMAIN);
     update_text(&mut hasher, receipt.schema)?;
     update_text(&mut hasher, &receipt.plan_ref)?;
@@ -38,7 +38,7 @@ pub fn identify_world_workflow_receipt(receipt: &WorldWorkflowReceipt) -> Result
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-pub fn identify_world_workflow_summary(summary: &WorldWorkflowSummary) -> Result<String, WorldWorkflowIssue> {
+pub fn identify_ops_workflow_summary(summary: &OpsWorkflowSummary) -> Result<String, OpsWorkflowIssue> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_WORKFLOW_SUMMARY_IDENTITY_DOMAIN);
     update_text(&mut hasher, summary.schema)?;
     update_text(&mut hasher, &summary.plan_ref)?;
@@ -50,7 +50,7 @@ pub fn identify_world_workflow_summary(summary: &WorldWorkflowSummary) -> Result
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn update_request_facts(hasher: &mut blake3::Hasher, request: &WorldWorkflowRequest) -> Result<(), WorldWorkflowIssue> {
+fn update_request_facts(hasher: &mut blake3::Hasher, request: &OpsWorkflowCall) -> Result<(), OpsWorkflowIssue> {
     update_text(hasher, &request.schema)?;
     update_text(hasher, &request.request_ref)?;
     update_text(hasher, request.world_ref.as_str())?;
@@ -64,7 +64,7 @@ fn update_request_facts(hasher: &mut blake3::Hasher, request: &WorldWorkflowRequ
     update_observations(hasher, &request.observations)
 }
 
-fn update_limits(hasher: &mut blake3::Hasher, limits: &WorldWorkflowLimits) -> Result<(), WorldWorkflowIssue> {
+fn update_limits(hasher: &mut blake3::Hasher, limits: &OpsWorkflowLimits) -> Result<(), OpsWorkflowIssue> {
     update_text(hasher, &limits.limits_ref)?;
     update_usize(hasher, limits.max_operations)?;
     update_usize(hasher, limits.max_dependencies_per_operation)?;
@@ -72,7 +72,7 @@ fn update_limits(hasher: &mut blake3::Hasher, limits: &WorldWorkflowLimits) -> R
     update_usize(hasher, limits.max_canonical_bytes)
 }
 
-fn update_profiles(hasher: &mut blake3::Hasher, profiles: &[WorldProfileCapability]) -> Result<(), WorldWorkflowIssue> {
+fn update_profiles(hasher: &mut blake3::Hasher, profiles: &[OpsProfileCapability]) -> Result<(), OpsWorkflowIssue> {
     let mut profiles = profiles.to_vec();
     profiles.sort_by(|left, right| left.profile_ref.cmp(&right.profile_ref));
     update_usize(hasher, profiles.len())?;
@@ -87,8 +87,8 @@ fn update_profiles(hasher: &mut blake3::Hasher, profiles: &[WorldProfileCapabili
 
 fn update_observations(
     hasher: &mut blake3::Hasher,
-    observations: &[WorldExpectedObservation],
-) -> Result<(), WorldWorkflowIssue> {
+    observations: &[OpsExpectedObservation],
+) -> Result<(), OpsWorkflowIssue> {
     let mut observations = observations.to_vec();
     observations.sort_by(|left, right| {
         (left.kind, left.observation_ref.as_str()).cmp(&(right.kind, right.observation_ref.as_str()))
@@ -105,8 +105,8 @@ fn update_observations(
 
 fn update_plan_operation(
     hasher: &mut blake3::Hasher,
-    operation: &WorldOperationPlanNode,
-) -> Result<(), WorldWorkflowIssue> {
+    operation: &OpsOperationBlueprintNode,
+) -> Result<(), OpsWorkflowIssue> {
     update_text(hasher, &operation.operation_id)?;
     update_text(hasher, operation.kind.as_str())?;
     update_text(hasher, &operation.subject_ref)?;
@@ -116,7 +116,7 @@ fn update_plan_operation(
     update_optional_blocker(hasher, operation.blocker.as_ref())
 }
 
-fn update_receipt_link(hasher: &mut blake3::Hasher, link: &WorldReceiptLink) -> Result<(), WorldWorkflowIssue> {
+fn update_receipt_link(hasher: &mut blake3::Hasher, link: &OpsVoucherLink) -> Result<(), OpsWorkflowIssue> {
     update_text(hasher, &link.operation_id)?;
     update_text(hasher, link.kind.as_str())?;
     update_text(hasher, link.owner.as_str())?;
@@ -131,14 +131,14 @@ fn update_receipt_link(hasher: &mut blake3::Hasher, link: &WorldReceiptLink) -> 
 
 fn update_optional_blocker(
     hasher: &mut blake3::Hasher,
-    blocker: Option<&WorldWorkflowBlocker>,
-) -> Result<(), WorldWorkflowIssue> {
-    match blocker {
-        Some(blocker) => {
+    gate: Option<&OpsWorkflowBlocker>,
+) -> Result<(), OpsWorkflowIssue> {
+    match gate {
+        Some(gate) => {
             update_bool(hasher, true);
-            update_text(hasher, &blocker.operation_id)?;
-            update_text(hasher, blocker.code.as_str())?;
-            update_optional_text(hasher, blocker.evidence_ref.as_deref())
+            update_text(hasher, &gate.operation_id)?;
+            update_text(hasher, gate.code.as_str())?;
+            update_optional_text(hasher, gate.evidence_ref.as_deref())
         }
         None => {
             update_bool(hasher, false);
@@ -147,12 +147,12 @@ fn update_optional_blocker(
     }
 }
 
-fn update_non_claims(hasher: &mut blake3::Hasher) -> Result<(), WorldWorkflowIssue> {
-    let non_claims = world_operator_non_claims();
+fn update_non_claims(hasher: &mut blake3::Hasher) -> Result<(), OpsWorkflowIssue> {
+    let non_claims = workflow_non_claims();
     update_strings(hasher, &non_claims)
 }
 
-fn update_strings(hasher: &mut blake3::Hasher, values: &[String]) -> Result<(), WorldWorkflowIssue> {
+fn update_strings(hasher: &mut blake3::Hasher, values: &[String]) -> Result<(), OpsWorkflowIssue> {
     update_usize(hasher, values.len())?;
     for value in values {
         update_text(hasher, value)?;
@@ -160,7 +160,7 @@ fn update_strings(hasher: &mut blake3::Hasher, values: &[String]) -> Result<(), 
     Ok(())
 }
 
-fn update_optional_text(hasher: &mut blake3::Hasher, value: Option<&str>) -> Result<(), WorldWorkflowIssue> {
+fn update_optional_text(hasher: &mut blake3::Hasher, value: Option<&str>) -> Result<(), OpsWorkflowIssue> {
     match value {
         Some(value) => {
             update_bool(hasher, true);
@@ -173,14 +173,14 @@ fn update_optional_text(hasher: &mut blake3::Hasher, value: Option<&str>) -> Res
     }
 }
 
-fn update_usize(hasher: &mut blake3::Hasher, value: usize) -> Result<(), WorldWorkflowIssue> {
-    let value = u64::try_from(value).map_err(|_| WorldWorkflowIssue::IdentityLengthExceeded)?;
+fn update_usize(hasher: &mut blake3::Hasher, value: usize) -> Result<(), OpsWorkflowIssue> {
+    let value = u64::try_from(value).map_err(|_| OpsWorkflowIssue::IdentityLengthExceeded)?;
     update_number(hasher, value);
     Ok(())
 }
 
-fn update_text(hasher: &mut blake3::Hasher, value: &str) -> Result<(), WorldWorkflowIssue> {
-    let length = u64::try_from(value.len()).map_err(|_| WorldWorkflowIssue::IdentityLengthExceeded)?;
+fn update_text(hasher: &mut blake3::Hasher, value: &str) -> Result<(), OpsWorkflowIssue> {
+    let length = u64::try_from(value.len()).map_err(|_| OpsWorkflowIssue::IdentityLengthExceeded)?;
     update_number(hasher, length);
     hasher.update(value.as_bytes());
     Ok(())

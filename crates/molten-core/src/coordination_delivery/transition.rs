@@ -8,19 +8,19 @@ mod support;
 
 use super::*;
 
-pub struct DeliveryTransitionInput<'a> {
-    pub manifest: &'a DeliveryManifest,
-    pub policy: &'a DeliveryPolicy,
+pub struct DispatchStepInput<'a> {
+    pub manifest: &'a DispatchManifest,
+    pub policy: &'a DispatchRule,
     pub time_profile: &'a crate::fabric_time::AdmittedTimeProfile,
-    pub state: &'a DeliveryState,
-    pub request: &'a DeliveryRequest,
+    pub state: &'a DispatchLedger,
+    pub request: &'a DispatchCall,
 }
 
-pub(super) struct AppliedTransition {
-    pub(super) kind: DeliveryTransitionKind,
+pub(super) struct AppliedStep {
+    pub(super) kind: DispatchTransitionKind,
     pub(super) item_ref: Option<String>,
-    pub(super) token: Option<DeliveryToken>,
-    pub(super) timer_intents: Vec<DeliveryTimerIntent>,
+    pub(super) token: Option<DispatchToken>,
+    pub(super) timer_intents: Vec<DispatchTimerIntent>,
 }
 
 #[derive(Clone, Copy)]
@@ -36,21 +36,21 @@ pub(super) struct EnqueueFields<'a> {
 // r[impl molten.coordination_delivery.retry_dlq_policy]
 // r[impl molten.coordination_delivery.logical_time]
 #[must_use]
-pub fn plan_delivery_transition(input: &DeliveryTransitionInput<'_>) -> DeliveryTransition {
-    let request_ref = identify_delivery_request(input.request);
-    let before_state_ref = identify_delivery_state(input.state);
-    if let Some(issue) = validate_transition_input(input) {
-        return support::denied_transition(input.state, &request_ref, &before_state_ref, issue);
+pub fn plan_dispatch_step(input: &DispatchStepInput<'_>) -> DispatchTransition {
+    let request_ref = identify_dispatch_request(input.request);
+    let before_state_ref = identify_dispatch_state(input.state);
+    if let Some(issue) = validate_step_input(input) {
+        return support::denied_step(input.state, &request_ref, &before_state_ref, issue);
     }
     if let Some(existing) = input.state.operations.get(&input.request.operation_id) {
         if existing.request_ref == request_ref {
-            return support::duplicate_transition(input.state, &request_ref, &before_state_ref, existing);
+            return support::duplicate_step(input.state, &request_ref, &before_state_ref, existing);
         }
-        return support::denied_transition(
+        return support::denied_step(
             input.state,
             &request_ref,
             &before_state_ref,
-            DeliveryIssue::ConflictingDuplicateOperation,
+            DispatchError::ConflictingDuplicateOperation,
         );
     }
 
@@ -58,17 +58,17 @@ pub fn plan_delivery_transition(input: &DeliveryTransitionInput<'_>) -> Delivery
     let applied = match apply_operation(input, &request_ref, &mut next) {
         Ok(applied) => applied,
         Err(issue) => {
-            return support::denied_transition(input.state, &request_ref, &before_state_ref, issue);
+            return support::denied_step(input.state, &request_ref, &before_state_ref, issue);
         }
     };
     next.revision = match next.revision.checked_add(1) {
         Some(revision) => revision,
         None => {
-            return support::denied_transition(
+            return support::denied_step(
                 input.state,
                 &request_ref,
                 &before_state_ref,
-                DeliveryIssue::ArithmeticOverflow,
+                DispatchError::ArithmeticOverflow,
             );
         }
     };
@@ -78,20 +78,20 @@ pub fn plan_delivery_transition(input: &DeliveryTransitionInput<'_>) -> Delivery
         applied.item_ref.as_deref(),
         applied.token.as_ref().map(|token| token.token_ref.as_str()),
     );
-    next.operations.insert(input.request.operation_id.clone(), AppliedDeliveryOperation {
+    next.operations.insert(input.request.operation_id.clone(), AppliedDispatchOperation {
         request_ref: request_ref.clone(),
         operation_ref: operation_ref.clone(),
         operation_kind: input.request.operation.kind().to_string(),
         item_ref: applied.item_ref,
         token_ref: applied.token.as_ref().map(|token| token.token_ref.clone()),
     });
-    if validate_delivery_state(&next, input.manifest, input.policy).is_err() {
-        return support::denied_transition(input.state, &request_ref, &before_state_ref, DeliveryIssue::InvalidState);
+    if validate_dispatch_state(&next, input.manifest, input.policy).is_err() {
+        return support::denied_step(input.state, &request_ref, &before_state_ref, DispatchError::InvalidState);
     }
-    let after_state_ref = identify_delivery_state(&next);
-    DeliveryTransition {
+    let after_state_ref = identify_dispatch_state(&next);
+    DispatchTransition {
         schema: DELIVERY_TRANSITION_SCHEMA.to_string(),
-        decision: DeliveryDecisionKind::Applied,
+        decision: DispatchDecisionKind::Applied,
         kind: applied.kind,
         request_ref,
         operation_ref,
@@ -107,35 +107,35 @@ pub fn plan_delivery_transition(input: &DeliveryTransitionInput<'_>) -> Delivery
     }
 }
 
-fn validate_transition_input(input: &DeliveryTransitionInput<'_>) -> Option<DeliveryIssue> {
-    if validate_delivery_policy(input.policy).is_err() {
-        return Some(DeliveryIssue::InvalidPolicy);
+fn validate_step_input(input: &DispatchStepInput<'_>) -> Option<DispatchError> {
+    if validate_dispatch_rule(input.policy).is_err() {
+        return Some(DispatchError::InvalidPolicy);
     }
-    if validate_delivery_manifest(input.manifest, input.policy).is_err() {
-        return Some(DeliveryIssue::InvalidManifest);
+    if validate_dispatch_manifest(input.manifest, input.policy).is_err() {
+        return Some(DispatchError::InvalidManifest);
     }
-    if validate_delivery_state(input.state, input.manifest, input.policy).is_err() {
-        return Some(DeliveryIssue::InvalidState);
+    if validate_dispatch_state(input.state, input.manifest, input.policy).is_err() {
+        return Some(DispatchError::InvalidState);
     }
-    if let Err(issues) = validate_delivery_request(input.request, input.state, input.manifest, input.policy) {
+    if let Err(issues) = validate_dispatch_request(input.request, input.state, input.manifest, input.policy) {
         return issues.into_iter().next();
     }
     if input.time_profile.profile_ref != input.manifest.time_profile_ref {
-        return Some(DeliveryIssue::LogicalTimeProfileMismatch);
+        return Some(DispatchError::LogicalTimeProfileMismatch);
     }
     if !input.time_profile.supported_domains.contains(&crate::fabric_time::TimeDomain::Logical) {
-        return Some(DeliveryIssue::LogicalTimeRequired);
+        return Some(DispatchError::LogicalTimeRequired);
     }
     None
 }
 
 fn apply_operation(
-    input: &DeliveryTransitionInput<'_>,
+    input: &DispatchStepInput<'_>,
     request_ref: &str,
-    next: &mut DeliveryState,
-) -> Result<AppliedTransition, DeliveryIssue> {
+    next: &mut DispatchLedger,
+) -> Result<AppliedStep, DispatchError> {
     match &input.request.operation {
-        DeliveryOperation::Enqueue {
+        DispatchOperation::Enqueue {
             item_ref,
             content_ref,
             metadata_ref,
@@ -146,15 +146,15 @@ fn apply_operation(
             metadata_ref,
             metadata_bytes: *metadata_bytes,
         }),
-        DeliveryOperation::Claim => queue::claim(input, request_ref, next),
-        DeliveryOperation::Acknowledge { token } => completion::acknowledge(input, next, token),
-        DeliveryOperation::NegativeAcknowledge { token, failure_class } => {
+        DispatchOperation::Claim => queue::claim(input, request_ref, next),
+        DispatchOperation::Acknowledge { token } => completion::acknowledge(input, next, token),
+        DispatchOperation::NegativeAcknowledge { token, failure_class } => {
             completion::negative_acknowledge(input, next, token, failure_class)
         }
-        DeliveryOperation::ExtendLease { token } => completion::extend_lease(input, next, token),
-        DeliveryOperation::ExpireLease { token } => completion::expire_lease(input, next, token),
-        DeliveryOperation::Redrive { item_ref } => retention::redrive(input, next, item_ref),
-        DeliveryOperation::CleanupDeadLetter { through_tick } => {
+        DispatchOperation::ExtendLease { token } => completion::extend_lease(input, next, token),
+        DispatchOperation::ExpireLease { token } => completion::expire_lease(input, next, token),
+        DispatchOperation::Redrive { item_ref } => retention::redrive(input, next, item_ref),
+        DispatchOperation::CleanupDeadLetter { through_tick } => {
             retention::cleanup_dead_letter(input, next, *through_tick)
         }
     }

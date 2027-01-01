@@ -4,9 +4,9 @@ use super::support::*;
 
 // r[impl molten.world_replay.transition_chain]
 pub fn canonical_world_transition_trace(
-    trace: &WorldTransitionTrace,
+    trace: &PlaybackTransitionTrail,
 ) -> molten_node_host::error::Result<super::CanonicalWorldReplayRecord> {
-    core_issues(validate_world_transition_trace(trace, &wire_bounds()))?;
+    core_issues(validate_playback_transition_trail(trace, &wire_bounds()))?;
     canonical(
         "transition-trace",
         super::WORLD_TRANSITION_TRACE_RECORD,
@@ -22,9 +22,9 @@ pub fn canonical_world_transition_trace(
 
 // r[impl molten.world_replay.capsule]
 pub fn canonical_world_replay_capsule(
-    capsule: &WorldReplayCapsule,
+    capsule: &PlaybackPod,
 ) -> molten_node_host::error::Result<super::CanonicalWorldReplayRecord> {
-    core_issues(validate_world_replay_capsule(capsule, &wire_bounds()))?;
+    core_issues(validate_playback_pod(capsule, &wire_bounds()))?;
     canonical(
         "capsule",
         super::WORLD_REPLAY_CAPSULE_RECORD,
@@ -40,9 +40,9 @@ pub fn canonical_world_replay_capsule(
 }
 
 pub fn canonical_world_replay_plan(
-    plan: &WorldReplayPlan,
+    plan: &PlaybackBlueprint,
 ) -> molten_node_host::error::Result<super::CanonicalWorldReplayRecord> {
-    core_issues(validate_world_replay_plan(plan))?;
+    core_issues(validate_playback_plan(plan))?;
     canonical(
         "plan",
         super::WORLD_REPLAY_PLAN_RECORD,
@@ -63,9 +63,9 @@ pub fn canonical_world_replay_plan(
 
 // r[impl molten.world_replay.divergence]
 pub fn canonical_world_replay_divergence(
-    divergence: &WorldReplayDivergence,
+    divergence: &PlaybackDivergence,
 ) -> molten_node_host::error::Result<super::CanonicalWorldReplayRecord> {
-    let identity = identify_world_replay_divergence(divergence).map_err(core_issue)?;
+    let identity = identify_playback_divergence(divergence).map_err(core_issue)?;
     if divergence.schema != WORLD_REPLAY_DIVERGENCE_SCHEMA || divergence.divergence_ref != identity {
         return Err(molten_node_host::error::Failure::invalid_harness("world replay divergence identity is invalid"));
     }
@@ -100,8 +100,8 @@ pub fn canonical_world_replay_divergence(
     )
 }
 
-fn wire_bounds() -> WorldReplayBounds {
-    WorldReplayBounds {
+fn wire_bounds() -> PlaybackBounds {
+    PlaybackBounds {
         max_steps: MAX_WORLD_REPLAY_STEPS,
         max_members: MAX_WORLD_REPLAY_MEMBERS,
         max_member_bytes: MAX_WORLD_REPLAY_MEMBER_BYTES,
@@ -112,7 +112,7 @@ fn wire_bounds() -> WorldReplayBounds {
     }
 }
 
-fn transition_step_value(step: &WorldTransitionStep) -> preserves::IOValue {
+fn transition_step_value(step: &PlaybackTransitionStep) -> preserves::IOValue {
     record("transition-step", vec![
         field("position", number(step.position)),
         field("expected-parent", string(step.expected_parent.as_str())),
@@ -125,7 +125,7 @@ fn transition_step_value(step: &WorldTransitionStep) -> preserves::IOValue {
     ])
 }
 
-pub(super) fn profile_value(profile: &WorldReplayProfile) -> preserves::IOValue {
+pub(super) fn profile_value(profile: &PlaybackProfile) -> preserves::IOValue {
     record("profile", vec![
         field("kind", string(profile.kind.as_str())),
         field("profile-ref", string(profile.profile_ref.as_str())),
@@ -137,12 +137,10 @@ pub(super) fn profile_value(profile: &WorldReplayProfile) -> preserves::IOValue 
     ])
 }
 
-fn capsule_member_value(member: &WorldReplayCapsuleMember) -> preserves::IOValue {
+fn capsule_member_value(member: &PlaybackPodMember) -> preserves::IOValue {
     let protection = match &member.protection {
-        WorldReplayMemberProtection::Public => record("public", Vec::new()),
-        WorldReplayMemberProtection::Ciphertext { descriptor_ref } => {
-            record("ciphertext", vec![string(descriptor_ref)])
-        }
+        PlaybackMemberProtection::Public => record("public", Vec::new()),
+        PlaybackMemberProtection::Ciphertext { descriptor_ref } => record("ciphertext", vec![string(descriptor_ref)]),
     };
     record("capsule-member", vec![
         field("object-ref", string(&member.object_ref)),
@@ -153,7 +151,7 @@ fn capsule_member_value(member: &WorldReplayCapsuleMember) -> preserves::IOValue
     ])
 }
 
-fn operation_value(operation: &WorldReplayOperation) -> preserves::IOValue {
+fn operation_value(operation: &PlaybackOperation) -> preserves::IOValue {
     record("replay-operation", vec![
         field("kind", string(operation.kind.as_str())),
         field(

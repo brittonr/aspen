@@ -5,11 +5,11 @@ impl<C: TimerClockAdapter> Bridge<C> {
         &mut self,
         authority: &mut impl AuthorityPort,
         native: &crate::system_extension::Dispatcher<E>,
-        request: &DeliveryRequest,
+        request: &DispatchCall,
     ) -> crate::failures::Result<crate::coordination_delivery::Outcome> {
         if !matches!(
             request.operation,
-            DeliveryOperation::Enqueue { .. } | DeliveryOperation::Claim | DeliveryOperation::ExpireLease { .. }
+            DispatchOperation::Enqueue { .. } | DispatchOperation::Claim | DispatchOperation::ExpireLease { .. }
         ) {
             return Err(invalid(
                 "actor delivery operation requires native completion or is outside the consumer profile",
@@ -25,10 +25,10 @@ impl<C: TimerClockAdapter> Bridge<C> {
         actor_host: &crate::system_extension::Dispatcher<
             crate::system_extension::Process<P, crate::system_extension::Durable>,
         >,
-        request: &DeliveryRequest,
+        request: &DispatchCall,
         commit: &Commit,
     ) -> crate::failures::Result<Acknowledgement> {
-        let DeliveryOperation::Acknowledge { token } = &request.operation else {
+        let DispatchOperation::Acknowledge { token } = &request.operation else {
             return Err(invalid("native completion requires an acknowledge request"));
         };
         self.binding(delivery_host)?;
@@ -67,11 +67,11 @@ impl<C: TimerClockAdapter> Bridge<C> {
 
     /// Poll actual scheduled fabric timers. The caller handles returned expiry intents
     /// through an independently authorized ExpireLease request; polling grants no authority.
-    pub fn poll_due(&mut self) -> crate::failures::Result<Vec<DeliveryTimerIntent>> {
+    pub fn poll_due(&mut self) -> crate::failures::Result<Vec<DispatchTimerIntent>> {
         self.timers.poll_due()
     }
 
-    pub fn await_next(&mut self) -> crate::failures::Result<Vec<DeliveryTimerIntent>> {
+    pub fn await_next(&mut self) -> crate::failures::Result<Vec<DispatchTimerIntent>> {
         self.timers.await_next()
     }
 
@@ -97,12 +97,12 @@ impl<C: TimerClockAdapter> Bridge<C> {
         &mut self,
         authority: &mut impl AuthorityPort,
         native: &crate::system_extension::Dispatcher<E>,
-        request: &DeliveryRequest,
+        request: &DispatchCall,
         commit: Option<&Commit>,
     ) -> crate::failures::Result<crate::coordination_delivery::Outcome> {
         let binding = self.binding(native)?;
         let observed = self.local.load(&request.queue_id).map_err(problem)?;
-        if let DeliveryOperation::Enqueue { item_ref, .. } = &request.operation
+        if let DispatchOperation::Enqueue { item_ref, .. } = &request.operation
             && let Some(published) = &observed
         {
             let state = &published.state;

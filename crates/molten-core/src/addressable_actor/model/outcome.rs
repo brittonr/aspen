@@ -9,14 +9,14 @@ use crate::no_std_prelude::*;
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 #[octet::sealed_enum]
-pub enum ActorDecision {
+pub enum EntityDecision {
     Applied,
     DuplicateReplay,
     Denied,
     Unknown,
 }
 
-impl ActorDecision {
+impl EntityDecision {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Applied => "applied",
@@ -30,7 +30,7 @@ impl ActorDecision {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 #[octet::sealed_enum]
-pub enum ActorTransitionKind {
+pub enum EntityTransitionKind {
     WakeStart,
     WakeDispatch,
     StartComplete,
@@ -49,7 +49,7 @@ pub enum ActorTransitionKind {
     DuplicatePreserve,
 }
 
-impl ActorTransitionKind {
+impl EntityTransitionKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::WakeStart => "wake-start",
@@ -75,7 +75,7 @@ impl ActorTransitionKind {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 #[octet::sealed_enum]
-pub enum ActorEffectIntentKind {
+pub enum EntityEffectIntentKind {
     RestoreCheckpoint,
     StartRuntime,
     DeliverMessage,
@@ -88,7 +88,7 @@ pub enum ActorEffectIntentKind {
     PublishStatus,
 }
 
-impl ActorEffectIntentKind {
+impl EntityEffectIntentKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::RestoreCheckpoint => "restore-checkpoint",
@@ -107,11 +107,11 @@ impl ActorEffectIntentKind {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ActorEffectIntent {
+pub struct EntityEffectIntent {
     pub schema: String,
     pub effect_ref: String,
     pub request_ref: String,
-    pub kind: ActorEffectIntentKind,
+    pub kind: EntityEffectIntentKind,
     pub actor_key_ref: String,
     pub profile_ref: String,
     pub system_extension_manifest_ref: String,
@@ -125,18 +125,18 @@ pub struct ActorEffectIntent {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ActorTransition {
+pub struct EntityTransition {
     pub schema: String,
-    pub decision: ActorDecision,
-    pub kind: ActorTransitionKind,
+    pub decision: EntityDecision,
+    pub kind: EntityTransitionKind,
     pub request_ref: String,
     pub operation_ref: String,
     pub before_state_ref: String,
     pub after_state_ref: String,
-    pub next_state: ActorState,
-    pub effects: Vec<ActorEffectIntent>,
+    pub next_state: EntityLedger,
+    pub effects: Vec<EntityEffectIntent>,
     pub restored_classes: Vec<SurvivalClass>,
-    pub issue: Option<ActorIssue>,
+    pub issue: Option<EntityError>,
     pub effects_require_fresh_admission: bool,
     pub external_effect_retry_authorized: bool,
     pub receipt_authority: bool,

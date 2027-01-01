@@ -30,20 +30,20 @@ const QUEUE_UNITS: u64 = 1;
 const DEADLINE_TICKS: u64 = 2_000;
 const SUCCESS_EXIT_CODE: i32 = 0;
 
-fn descriptor(kind: ExecutionProfileKind) -> ExecutionProfileDescriptor {
-    ExecutionProfileDescriptor {
+fn descriptor(kind: RunnerSpecKind) -> RunnerSpecDescriptor {
+    RunnerSpecDescriptor {
         schema: EXECUTION_PROFILE_SCHEMA.to_string(),
         profile_id: match kind {
-            ExecutionProfileKind::LiveBoundedProcess => "bounded-process-live-v1",
-            ExecutionProfileKind::DeterministicSimulation => "bounded-process-simulation-v1",
+            RunnerSpecKind::LiveBoundedProcess => "bounded-process-live-v1",
+            RunnerSpecKind::DeterministicSimulation => "bounded-process-simulation-v1",
         }
         .to_string(),
         profile_ref: HASH_A.to_string(),
         kind,
-        platform: ExecutionPlatform::UnixProcessGroup,
+        platform: RunnerPlatform::UnixProcessGroup,
         supported_termination_scopes: vec![
-            ExecutionTerminationScope::DirectChild,
-            ExecutionTerminationScope::ProcessGroup,
+            RunnerTerminationScope::DirectChild,
+            RunnerTerminationScope::ProcessGroup,
         ],
         max_timeout_ms: TIMEOUT_MS,
         max_stdin_bytes: STREAM_BYTES,
@@ -68,8 +68,8 @@ fn descriptor(kind: ExecutionProfileKind) -> ExecutionProfileDescriptor {
     }
 }
 
-fn request() -> ExecutionRequest {
-    ExecutionRequest {
+fn request() -> RunnerJob {
+    RunnerJob {
         schema: EXECUTION_REQUEST_SCHEMA.to_string(),
         operation_ref: HASH_B.to_string(),
         idempotency_ref: HASH_C.to_string(),
@@ -87,13 +87,13 @@ fn request() -> ExecutionRequest {
             value: "bounded".to_string(),
             value_class: EnvironmentValueClass::Public,
         }],
-        environment_mode: ExecutionEnvironmentMode::Clear,
-        invocation_mode: ExecutionInvocationMode::Direct,
+        environment_mode: RunnerEnvironmentMode::Clear,
+        invocation_mode: RunnerInvocationMode::Direct,
         executable_resolution: ExecutableResolutionMode::ExactArtifact,
         workspace_ref: HASH_D.to_string(),
         workspace_mode: WorkspaceMode::CapabilityRoot,
         stdin_ref: Some(HASH_E.to_string()),
-        limits: ExecutionRequestLimits {
+        limits: RunnerJobLimits {
             timeout_ms: TIMEOUT_MS,
             stdin_max_bytes: STREAM_BYTES,
             stdout_max_bytes: STREAM_BYTES,
@@ -103,7 +103,7 @@ fn request() -> ExecutionRequest {
             concurrency_units: CONCURRENCY_UNITS,
             queue_units: QUEUE_UNITS,
         },
-        termination_scope: ExecutionTerminationScope::ProcessGroup,
+        termination_scope: RunnerTerminationScope::ProcessGroup,
         accepted_exit_codes: vec![SUCCESS_EXIT_CODE],
         reject_stdout_truncation: true,
         reject_stderr_truncation: true,
@@ -112,9 +112,9 @@ fn request() -> ExecutionRequest {
     }
 }
 
-fn authority() -> ExecutionAuthorityFacts {
+fn authority() -> RunnerAuthorityFacts {
     let request = request();
-    ExecutionAuthorityFacts {
+    RunnerAuthorityFacts {
         authority_ref: request.authority_ref,
         executable_authority_ref: HASH_A.to_string(),
         provenance_ref: HASH_B.to_string(),
@@ -134,8 +134,8 @@ fn authority() -> ExecutionAuthorityFacts {
     }
 }
 
-const fn resources() -> ExecutionResourceGrant {
-    ExecutionResourceGrant {
+const fn resources() -> RunnerResourceGrant {
+    RunnerResourceGrant {
         memory_bytes: MEMORY_BYTES,
         storage_bytes: STORAGE_BYTES,
         diagnostic_bytes: MEMORY_BYTES,
@@ -150,18 +150,18 @@ const fn resources() -> ExecutionResourceGrant {
 // r[verify molten.fabric_execution.simulation]
 #[test]
 fn reviewed_component_profile_is_admitted_and_mutable_source_is_denied() {
-    let admitted = admit_execution_profile(&descriptor(ExecutionProfileKind::LiveBoundedProcess))
-        .expect("reviewed execution profile");
-    let simulation = admit_execution_profile(&descriptor(ExecutionProfileKind::DeterministicSimulation))
+    let admitted =
+        admit_runner_profile(&descriptor(RunnerSpecKind::LiveBoundedProcess)).expect("reviewed execution profile");
+    let simulation = admit_runner_profile(&descriptor(RunnerSpecKind::DeterministicSimulation))
         .expect("reviewed simulation profile");
     assert_eq!(admitted.descriptor.component_revision, BOUNDED_EXEC_REVISION);
-    assert_eq!(simulation.descriptor.kind, ExecutionProfileKind::DeterministicSimulation);
+    assert_eq!(simulation.descriptor.kind, RunnerSpecKind::DeterministicSimulation);
     assert_eq!(admitted.descriptor.non_claims, REQUIRED_EXECUTION_NON_CLAIMS);
 
-    let mut mutable = descriptor(ExecutionProfileKind::LiveBoundedProcess);
+    let mut mutable = descriptor(RunnerSpecKind::LiveBoundedProcess);
     mutable.component_repository = "../bounded-exec".to_string();
-    let issues = admit_execution_profile(&mutable).expect_err("mutable source must deny");
-    assert!(issues.contains(&ExecutionAdmissionIssue::ComponentSourceMismatch));
+    let issues = admit_runner_profile(&mutable).expect_err("mutable source must deny");
+    assert!(issues.contains(&RunnerIntakeIssue::ComponentSourceMismatch));
 }
 
 // r[verify molten.fabric_execution.request]
@@ -171,11 +171,11 @@ fn reviewed_component_profile_is_admitted_and_mutable_source_is_denied() {
 // r[verify molten.fabric_execution.validation]
 #[test]
 fn complete_equal_requests_produce_equal_capability_rooted_plans() {
-    let profile = admit_execution_profile(&descriptor(ExecutionProfileKind::LiveBoundedProcess))
-        .expect("reviewed execution profile");
-    let first = admit_execution_request(&profile, &request(), &authority(), resources(), GENERATION)
+    let profile =
+        admit_runner_profile(&descriptor(RunnerSpecKind::LiveBoundedProcess)).expect("reviewed execution profile");
+    let first = admit_runner_request(&profile, &request(), &authority(), resources(), GENERATION)
         .expect("first admitted request");
-    let second = admit_execution_request(&profile, &request(), &authority(), resources(), GENERATION)
+    let second = admit_runner_request(&profile, &request(), &authority(), resources(), GENERATION)
         .expect("second admitted request");
     assert_eq!(first, second);
     assert_eq!(first.resolution.workspace_ref, HASH_D);
@@ -185,64 +185,63 @@ fn complete_equal_requests_produce_equal_capability_rooted_plans() {
 // r[verify molten.fabric_execution.authority]
 #[test]
 fn executable_possession_without_complete_authority_denies() {
-    let profile = admit_execution_profile(&descriptor(ExecutionProfileKind::LiveBoundedProcess))
-        .expect("reviewed execution profile");
+    let profile =
+        admit_runner_profile(&descriptor(RunnerSpecKind::LiveBoundedProcess)).expect("reviewed execution profile");
     let mut incomplete = authority();
     incomplete.executable_authority_ref.clear();
     incomplete.provenance_ref.clear();
     incomplete.policy_ref.clear();
-    let issues = admit_execution_request(&profile, &request(), &incomplete, resources(), GENERATION)
+    let issues = admit_runner_request(&profile, &request(), &incomplete, resources(), GENERATION)
         .expect_err("possession alone must deny");
     assert!(
-        issues.iter().any(|issue| matches!(
-            issue,
-            ExecutionAdmissionIssue::MissingAuthorityEvidence("executable-authority-ref")
-        ))
+        issues
+            .iter()
+            .any(|issue| matches!(issue, RunnerIntakeIssue::MissingAuthorityEvidence("executable-authority-ref")))
     );
     assert!(
         issues
             .iter()
-            .any(|issue| matches!(issue, ExecutionAdmissionIssue::MissingAuthorityEvidence("provenance-ref")))
+            .any(|issue| matches!(issue, RunnerIntakeIssue::MissingAuthorityEvidence("provenance-ref")))
     );
     assert!(
         issues
             .iter()
-            .any(|issue| matches!(issue, ExecutionAdmissionIssue::MissingAuthorityEvidence("policy-ref")))
+            .any(|issue| matches!(issue, RunnerIntakeIssue::MissingAuthorityEvidence("policy-ref")))
     );
 }
 
 // r[verify molten.fabric_execution.environment]
 #[test]
 fn inherited_environment_shell_path_search_implicit_workspace_and_secrets_deny() {
-    let profile = admit_execution_profile(&descriptor(ExecutionProfileKind::LiveBoundedProcess))
-        .expect("reviewed execution profile");
+    let profile =
+        admit_runner_profile(&descriptor(RunnerSpecKind::LiveBoundedProcess)).expect("reviewed execution profile");
     let mut invalid = request();
-    invalid.environment_mode = ExecutionEnvironmentMode::InheritRequested;
-    invalid.invocation_mode = ExecutionInvocationMode::ShellExpansion;
+    invalid.environment_mode = RunnerEnvironmentMode::InheritRequested;
+    invalid.invocation_mode = RunnerInvocationMode::ShellExpansion;
     invalid.executable_resolution = ExecutableResolutionMode::PathSearch;
     invalid.workspace_mode = WorkspaceMode::ImplicitCurrentDirectory;
     invalid.environment[0].value_class = EnvironmentValueClass::Secret;
-    let issues = admit_execution_request(&profile, &invalid, &authority(), resources(), GENERATION)
+    let issues = admit_runner_request(&profile, &invalid, &authority(), resources(), GENERATION)
         .expect_err("ambient process state must deny");
-    assert!(issues.contains(&ExecutionAdmissionIssue::InheritedEnvironmentDenied));
-    assert!(issues.contains(&ExecutionAdmissionIssue::ShellExpansionDenied));
-    assert!(issues.contains(&ExecutionAdmissionIssue::PathSearchDenied));
-    assert!(issues.contains(&ExecutionAdmissionIssue::ImplicitCurrentDirectoryDenied));
-    assert!(issues.contains(&ExecutionAdmissionIssue::SecretEnvironmentDenied("FIXTURE".to_string())));
+    assert!(issues.contains(&RunnerIntakeIssue::InheritedEnvironmentDenied));
+    assert!(issues.contains(&RunnerIntakeIssue::ShellExpansionDenied));
+    assert!(issues.contains(&RunnerIntakeIssue::PathSearchDenied));
+    assert!(issues.contains(&RunnerIntakeIssue::ImplicitCurrentDirectoryDenied));
+    assert!(issues.contains(&RunnerIntakeIssue::SecretEnvironmentDenied("FIXTURE".to_string())));
 }
 
 // r[verify molten.fabric_execution.request]
 #[test]
 fn zero_and_overbound_limits_deny_before_spawn() {
-    let profile = admit_execution_profile(&descriptor(ExecutionProfileKind::LiveBoundedProcess))
-        .expect("reviewed execution profile");
+    let profile =
+        admit_runner_profile(&descriptor(RunnerSpecKind::LiveBoundedProcess)).expect("reviewed execution profile");
     let mut invalid = request();
     invalid.limits.timeout_ms = 0;
     invalid.limits.stdout_max_bytes = STREAM_BYTES + 1;
-    let issues = admit_execution_request(&profile, &invalid, &authority(), resources(), GENERATION)
+    let issues = admit_runner_request(&profile, &invalid, &authority(), resources(), GENERATION)
         .expect_err("invalid limits must deny");
-    assert!(issues.contains(&ExecutionAdmissionIssue::ZeroBound("timeout-ms")));
-    assert!(issues.contains(&ExecutionAdmissionIssue::BoundExceeded {
+    assert!(issues.contains(&RunnerIntakeIssue::ZeroBound("timeout-ms")));
+    assert!(issues.contains(&RunnerIntakeIssue::BoundExceeded {
         field: "stdout-max-bytes",
         actual: STREAM_BYTES + 1,
         maximum: STREAM_BYTES,
@@ -252,18 +251,16 @@ fn zero_and_overbound_limits_deny_before_spawn() {
 // r[verify molten.fabric_execution.lifecycle]
 #[test]
 fn lifecycle_accepts_observed_terminals_and_rejects_invalid_transitions() {
-    let queued = plan_execution_lifecycle_transition(ExecutionLifecycleState::Admitted, ExecutionLifecycleEvent::Queue)
-        .expect("queue transition");
-    let started =
-        plan_execution_lifecycle_transition(queued.next, ExecutionLifecycleEvent::Start).expect("start transition");
-    let exited =
-        plan_execution_lifecycle_transition(started.next, ExecutionLifecycleEvent::Exit).expect("exit transition");
-    assert_eq!(exited.next, ExecutionLifecycleState::Exited);
+    let queued =
+        plan_runner_stage_transition(RunnerStageState::Admitted, RunnerStageEvent::Queue).expect("queue transition");
+    let started = plan_runner_stage_transition(queued.next, RunnerStageEvent::Start).expect("start transition");
+    let exited = plan_runner_stage_transition(started.next, RunnerStageEvent::Exit).expect("exit transition");
+    assert_eq!(exited.next, RunnerStageState::Exited);
     assert_eq!(
-        plan_execution_lifecycle_transition(ExecutionLifecycleState::Exited, ExecutionLifecycleEvent::Cancel),
-        Err(ExecutionLifecycleIssue::InvalidTransition {
-            state: ExecutionLifecycleState::Exited,
-            event: ExecutionLifecycleEvent::Cancel,
+        plan_runner_stage_transition(RunnerStageState::Exited, RunnerStageEvent::Cancel),
+        Err(RunnerStageIssue::InvalidTransition {
+            state: RunnerStageState::Exited,
+            event: RunnerStageEvent::Cancel,
         })
     );
 }
@@ -275,11 +272,11 @@ fn stale_or_substituted_completion_denies() {
     let mut observed = expected.clone();
     observed.generation = STALE_GENERATION;
     observed.executable_identity_ref = HASH_F.to_string();
-    let issues = admit_execution_completion(&expected, &observed, ExecutionLifecycleState::Exited, GENERATION)
+    let issues = admit_runner_completion(&expected, &observed, RunnerStageState::Exited, GENERATION)
         .expect_err("stale substituted completion must deny");
-    assert!(issues.contains(&ExecutionCompletionIssue::StaleGeneration {
+    assert!(issues.contains(&RunnerCompletionIssue::StaleGeneration {
         actual: STALE_GENERATION,
         active: GENERATION,
     }));
-    assert!(issues.contains(&ExecutionCompletionIssue::IdentityMismatch("executable-identity-ref")));
+    assert!(issues.contains(&RunnerCompletionIssue::IdentityMismatch("executable-identity-ref")));
 }

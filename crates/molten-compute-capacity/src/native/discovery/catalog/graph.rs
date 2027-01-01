@@ -26,8 +26,8 @@ pub fn compute_topology_digest(
                 molten_preserves_shell::string(&dev.device_path),
                 molten_preserves_shell::u64_value(dev.vram_total_bytes),
                 molten_preserves_shell::u64_value(dev.gtt_total_bytes),
-                molten_preserves_shell::bool_value(dev.is_hotplug),
-                molten_preserves_shell::bool_value(dev.has_kfd),
+                molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(dev.is_hotplug)),
+                molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(dev.has_kfd)),
             ])
         })
         .collect();
@@ -41,7 +41,7 @@ pub fn compute_topology_digest(
                 molten_preserves_shell::string(&link.name),
                 molten_preserves_shell::string(link.kind.as_str()),
                 molten_preserves_shell::u64_value(u64::from(link.mtu)),
-                molten_preserves_shell::bool_value(link.is_up),
+                molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(link.is_up)),
             ])
         })
         .collect();
@@ -55,7 +55,7 @@ pub fn compute_topology_digest(
 
     let value = molten_preserves_shell::record(TOPOLOGY_FINGERPRINT_RECORD, vec![
         molten_preserves_shell::string(&inventory.host_id),
-        molten_preserves_shell::bool_value(inventory.cpu.has_amx),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(inventory.cpu.has_amx)),
         molten_preserves_shell::sequence(accel_records),
         molten_preserves_shell::sequence(link_records),
         molten_preserves_shell::sequence(avd_paths),

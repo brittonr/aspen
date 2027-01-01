@@ -4,8 +4,8 @@ use super::*;
 /// uncertain attempt: claimed, then reservation and attempt `attempting` together, then both
 /// `uncertain` together.
 pub(super) fn promoted_with_uncertain_attempt(
-    request: &WorldPromotionRequest,
-) -> (TestState, WorldReleaseReservation, WorldAttemptRecord) {
+    request: &RolloutRequest,
+) -> (TestState, RolloutReleaseReservation, RolloutAttemptRecord) {
     let mut state = test_state(request);
     promote_world(request, WorldPromotionPorts {
         current: &mut Current { is_admitted: true },
@@ -15,23 +15,23 @@ pub(super) fn promoted_with_uncertain_attempt(
     .expect("promotion");
     let committed = state.store.list_reservations().expect("reservations").pop().expect("reservation");
     let mut reservation = state.store.claim_reservation(&committed.reservation_ref).expect("claim").expect("claimed");
-    let mut attempt = WorldAttemptRecord {
+    let mut attempt = RolloutAttemptRecord {
         reservation_ref: reservation.reservation_ref.clone(),
         attempt_ref: WorldReleaseAttemptRef::new(reference("operator-attempt")).expect("attempt"),
-        state: WorldReleaseState::Attempting,
+        state: RolloutReleaseState::Attempting,
         observation_ref: None,
-        outcome: WorldAttemptOutcome::Unknown,
+        outcome: RolloutAttemptOutcome::Unknown,
         external_completion_proven: false,
     };
-    reservation.state = WorldReleaseState::Attempting;
+    reservation.state = RolloutReleaseState::Attempting;
     state.store.record_attempt_transition(&reservation, &attempt).expect("attempting");
-    reservation.state = WorldReleaseState::Uncertain;
-    attempt.state = WorldReleaseState::Uncertain;
+    reservation.state = RolloutReleaseState::Uncertain;
+    attempt.state = RolloutReleaseState::Uncertain;
     state.store.record_attempt_transition(&reservation, &attempt).expect("uncertain");
     (state, reservation, attempt)
 }
 
-type GrantEdit = fn(&mut WorldPromotionGrant);
+type GrantEdit = fn(&mut RolloutPermit);
 
 /// Edits that each make an otherwise current operator grant fail with exactly the named issue.
 fn denying_grant_edits() -> [(GrantEdit, &'static str); 5] {
@@ -48,7 +48,7 @@ fn denying_grant_edits() -> [(GrantEdit, &'static str); 5] {
         (|grant| grant.expires_at = OBSERVED_UNIX_SECONDS, "AuthorityExpired"),
         (
             |grant| {
-                grant.target = WorldPromotionGrantTarget::Promote {
+                grant.target = RolloutPermitTarget::Promote {
                     candidate_head: promotion_request().candidate_head,
                 };
             },
@@ -57,7 +57,7 @@ fn denying_grant_edits() -> [(GrantEdit, &'static str); 5] {
     ]
 }
 
-fn edited(mut grant: WorldPromotionGrant, edit: GrantEdit) -> WorldPromotionGrant {
+fn edited(mut grant: RolloutPermit, edit: GrantEdit) -> RolloutPermit {
     edit(&mut grant);
     grant
 }
@@ -80,7 +80,7 @@ fn stale_revoked_or_foreign_operator_authority_cannot_deny_retry_or_abandon() {
     // Deny applies to a committed reservation, so its authority is exercised on one.
     let mut committed_state = test_state(&request);
     let committed = super::grants::promote(&mut committed_state, &request).committed_reservations[0].clone();
-    let deny = |store: &mut LocalWorldPromotionStore, operator: &WorldPromotionGrant| {
+    let deny = |store: &mut LocalWorldPromotionStore, operator: &RolloutPermit| {
         deny_reservation(DenyInput {
             store,
             request: &request,
@@ -166,7 +166,7 @@ fn operator_requests_rebuild_only_the_committed_original_plan() {
         );
     }
     let stored_attempt = state.store.read_attempt(&attempt.attempt_ref).expect("read").expect("attempt");
-    assert_eq!(stored_attempt.state, WorldReleaseState::Uncertain);
+    assert_eq!(stored_attempt.state, RolloutReleaseState::Uncertain);
 
     // The document's authority and closure booleans are planning inputs, not authority.
     let mut unadmitted_document = request.clone();
@@ -191,16 +191,16 @@ fn operator_requests_rebuild_only_the_committed_original_plan() {
 #[test]
 fn current_operator_cannot_deny_inflight_or_uncertain_effects() {
     let request = promotion_request();
-    let paths: &[&[WorldReleaseState]] = &[
+    let paths: &[&[RolloutReleaseState]] = &[
         &[],
-        &[WorldReleaseState::Attempting],
-        &[WorldReleaseState::Attempting, WorldReleaseState::Observed],
+        &[RolloutReleaseState::Attempting],
+        &[RolloutReleaseState::Attempting, RolloutReleaseState::Observed],
         &[
-            WorldReleaseState::Attempting,
-            WorldReleaseState::Observed,
-            WorldReleaseState::Acknowledged,
+            RolloutReleaseState::Attempting,
+            RolloutReleaseState::Observed,
+            RolloutReleaseState::Acknowledged,
         ],
-        &[WorldReleaseState::Attempting, WorldReleaseState::Conflict],
+        &[RolloutReleaseState::Attempting, RolloutReleaseState::Conflict],
     ];
     for path in paths {
         let mut state = test_state(&request);
@@ -233,12 +233,12 @@ fn current_operator_cannot_deny_inflight_or_uncertain_effects() {
         assert_eq!(state.store.read_reservation(&existing.reservation_ref).expect("read"), Some(existing));
     }
     for terminal in [
-        WorldReleaseState::Uncertain,
-        WorldReleaseState::Reconciled,
-        WorldReleaseState::Abandoned,
+        RolloutReleaseState::Uncertain,
+        RolloutReleaseState::Reconciled,
+        RolloutReleaseState::Abandoned,
     ] {
         let (mut state, mut reservation, attempt) = promoted_with_uncertain_attempt(&request);
-        if terminal != WorldReleaseState::Uncertain {
+        if terminal != RolloutReleaseState::Uncertain {
             reservation.state = terminal;
             state.store.update_reservation(&reservation).expect("settled reservation");
         }

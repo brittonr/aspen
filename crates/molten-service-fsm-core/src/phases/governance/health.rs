@@ -117,7 +117,7 @@ pub fn evaluate_readiness(probe: &LifecycleProbe, current_generation: u64) -> Re
 pub fn probe_to_value(probe: &LifecycleProbe) -> PackedValue {
     record("lifecycle-probe-v1", vec![
         string(probe.kind.as_str()),
-        bool_value(probe.success),
+        bool_value(BooleanAtom::from(probe.success)),
         u64_value(probe.observed_generation),
         string(&probe.probe_evidence_ref),
         optional_ref_value(probe.status_condition_ref.as_deref()),

@@ -12,7 +12,7 @@ const CURSOR_IDENTITY_CONTEXT: &str = "onixresearch.molten.committed-stream.curs
 ///
 /// The identity binds the service, the epoch, the revision, the ordinal, and
 /// the payload reference, so a replayed event keeps one identity.
-pub fn committed_change_identity(event: &CommittedChangeEvent) -> String {
+pub fn sealed_change_digest(event: &SealedChangeEvent) -> String {
     let mut hasher = blake3::Hasher::new_derive_key(EVENT_IDENTITY_CONTEXT);
     for field in [
         event.service_id.as_str(),
@@ -28,7 +28,7 @@ pub fn committed_change_identity(event: &CommittedChangeEvent) -> String {
 }
 
 /// The identity of a stream cursor.
-pub fn stream_cursor_identity(cursor: &StreamCursor) -> String {
+pub fn journal_cursor_digest(cursor: &JournalCursor) -> String {
     let mut hasher = blake3::Hasher::new_derive_key(CURSOR_IDENTITY_CONTEXT);
     for field in [
         cursor.service_id.as_str(),
@@ -48,7 +48,7 @@ pub fn stream_cursor_identity(cursor: &StreamCursor) -> String {
 /// The first occurrence of an identity wins, so the result keeps the commit
 /// order. Deduplication never authorizes: an event that was already seen is
 /// still an event that a reader must admit.
-pub fn deduplicate_events(events: &[CommittedChangeEvent]) -> DeduplicationOutcome {
+pub fn deduplicate_events(events: &[SealedChangeEvent]) -> DeduplicationOutcome {
     let mut seen = alloc::collections::BTreeSet::<&str>::new();
     let mut unique = Vec::with_capacity(events.len());
     let duplicate_refs = events

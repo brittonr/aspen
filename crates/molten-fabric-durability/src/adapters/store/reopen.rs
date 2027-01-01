@@ -84,10 +84,12 @@ impl RedbDurableStateAdapter {
                     permit_repair: false,
                     permit_quarantine: false,
                 };
-                reconcile_self_consistent(
-                    evaluate_recovery(read_back, &inventory).disposition,
-                    snapshot_payloads_match(&self.root, read_back),
-                )
+                let consistency = if snapshot_payloads_match(&self.root, read_back) {
+                    PayloadConsistency::Consistent
+                } else {
+                    PayloadConsistency::Mismatch
+                };
+                reconcile_self_consistent(evaluate_recovery(read_back, &inventory).disposition, consistency)
             }
             ReconciliationReference::Acknowledged | ReconciliationReference::Supplied(_) => {
                 let acknowledged = match reference {

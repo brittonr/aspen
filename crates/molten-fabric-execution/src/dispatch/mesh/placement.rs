@@ -41,12 +41,12 @@ impl super::super::broker::ClusterActorRouter {
     // r[impl molten.addressable_actor.location_transparent_cluster_mesh]
     pub fn admit_committed_actor_placement(
         &mut self,
-        placement: molten_core::addressable_actor::CommittedActorPlacement,
+        placement: molten_core::addressable_actor::CommittedEntityPlacement,
         initial_state: Vec<u8>,
         now_tick: u64,
     ) -> Result<super::super::types::ActorPlacementLease, super::super::fault::ClusterRouterError> {
         let canonical_uri = placement.actor_uri.canonical_uri();
-        molten_core::addressable_actor::validate_committed_actor_placement(&placement)
+        molten_core::addressable_actor::validate_committed_entity_placement(&placement)
             .map_err(|issue| map_routing_issue(&canonical_uri, issue))?;
         self.verify_owner_active_in_epoch(&placement)?;
         if self.leases.contains_key(&canonical_uri) {
@@ -87,14 +87,15 @@ impl super::super::broker::ClusterActorRouter {
     pub fn resolve_actor_owner(
         &self,
         actor_uri: &str,
-    ) -> Result<&molten_core::addressable_actor::CommittedActorPlacement, super::super::fault::ClusterRouterError> {
+    ) -> Result<&molten_core::addressable_actor::CommittedEntityPlacement, super::super::fault::ClusterRouterError>
+    {
         let uri = parse_uri_or_err(actor_uri)?;
         let canonical = uri.canonical_uri();
         let placement = self
             .actor_placements
             .get(&canonical)
             .ok_or_else(|| super::super::fault::ClusterRouterError::UnknownActor(canonical.clone()))?;
-        molten_core::addressable_actor::validate_committed_actor_placement(placement)
+        molten_core::addressable_actor::validate_committed_entity_placement(placement)
             .map_err(|issue| map_routing_issue(&canonical, issue))?;
         Ok(placement)
     }
@@ -181,7 +182,7 @@ impl super::super::broker::ClusterActorRouter {
 
     pub(super) fn verify_owner_active_in_epoch(
         &self,
-        placement: &molten_core::addressable_actor::CommittedActorPlacement,
+        placement: &molten_core::addressable_actor::CommittedEntityPlacement,
     ) -> Result<(), super::super::fault::ClusterRouterError> {
         let epoch = self.require_committed_epoch()?;
         molten_core::fabric_membership::verify_committed_owner_incarnation(
@@ -222,8 +223,8 @@ impl super::super::broker::ClusterActorRouter {
 
 pub(super) fn parse_uri_or_err(
     raw: &str,
-) -> Result<molten_core::addressable_actor::ActorUri, super::super::fault::ClusterRouterError> {
-    molten_core::addressable_actor::ActorUri::parse(raw).map_err(|issue| {
+) -> Result<molten_core::addressable_actor::EntityLocator, super::super::fault::ClusterRouterError> {
+    molten_core::addressable_actor::EntityLocator::parse(raw).map_err(|issue| {
         super::super::fault::ClusterRouterError::InvalidActorUri {
             uri: raw.to_string(),
             reason: issue.code().to_string(),
@@ -233,10 +234,10 @@ pub(super) fn parse_uri_or_err(
 
 pub(super) fn map_routing_issue(
     actor_uri: &str,
-    issue: molten_core::addressable_actor::ActorMeshIssue,
+    issue: molten_core::addressable_actor::EntityFabricnetIssue,
 ) -> super::super::fault::ClusterRouterError {
     match issue {
-        molten_core::addressable_actor::ActorMeshIssue::UncommittedAdvisoryPlacement => {
+        molten_core::addressable_actor::EntityFabricnetIssue::UncommittedAdvisoryPlacement => {
             super::super::fault::ClusterRouterError::UncommittedAdvisoryPlacement {
                 actor_uri: actor_uri.to_string(),
                 reason: issue.code().to_string(),

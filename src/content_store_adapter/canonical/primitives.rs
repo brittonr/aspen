@@ -114,7 +114,7 @@ pub(super) fn usize_value(value: usize) -> preserves::IOValue {
 }
 
 pub(super) fn bool_value(value: bool) -> preserves::IOValue {
-    crate::codec::bool_value(value)
+    crate::codec::bool_value(crate::codec::BooleanAtom::from(value))
 }
 
 pub(super) fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {

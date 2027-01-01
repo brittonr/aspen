@@ -20,65 +20,65 @@ fn live_doltlite_oracle_covers_normalized_positive_and_negative_cases() {
     let mut oracle = DoltLiteProcessOracle::new(executable, workspace, source, adapter_ref).expect("oracle");
 
     let forward = oracle
-        .execute_case(&request(OracleCaseKind::HistoryIndependentState, "history-forward", vec![0, 1]))
+        .execute_case(&request(ExternalCaseKind::HistoryIndependentState, "history-forward", vec![0, 1]))
         .expect("forward history");
     let reverse = oracle
-        .execute_case(&request(OracleCaseKind::HistoryIndependentState, "history-reverse", vec![1, 0]))
+        .execute_case(&request(ExternalCaseKind::HistoryIndependentState, "history-reverse", vec![1, 0]))
         .expect("reverse history");
     assert_eq!(forward.rows, reverse.rows);
     assert_eq!(forward.backend_root, reverse.backend_root);
     assert_eq!(
-        compare_oracle_observations(&forward, &reverse).expect("comparison").decision,
+        compare_external_observations(&forward, &reverse).expect("comparison").decision,
         ComparisonDecision::Agreement
     );
 
     for (case, id, expected) in [
-        (OracleCaseKind::BranchIsolation, "branch", OracleOutcome::Applied),
-        (OracleCaseKind::ReaderSafeGarbageCollection, "gc", OracleOutcome::Applied),
-        (OracleCaseKind::ExactFormatReopen, "reopen", OracleOutcome::Applied),
-        (OracleCaseKind::DetachedRead, "detached", OracleOutcome::ReadOnly),
-        (OracleCaseKind::RemoteDisabled, "remote", OracleOutcome::Rejected),
-        (OracleCaseKind::RowIdRejected, "rowid", OracleOutcome::Rejected),
-        (OracleCaseKind::CustomCollationRejected, "collation", OracleOutcome::Rejected),
-        (OracleCaseKind::MultiFileWriteUnsupported, "multi-file", OracleOutcome::Rejected),
+        (ExternalCaseKind::BranchIsolation, "branch", ExternalOutcome::Applied),
+        (ExternalCaseKind::ReaderSafeGarbageCollection, "gc", ExternalOutcome::Applied),
+        (ExternalCaseKind::ExactFormatReopen, "reopen", ExternalOutcome::Applied),
+        (ExternalCaseKind::DetachedRead, "detached", ExternalOutcome::ReadOnly),
+        (ExternalCaseKind::RemoteDisabled, "remote", ExternalOutcome::Rejected),
+        (ExternalCaseKind::RowIdRejected, "rowid", ExternalOutcome::Rejected),
+        (ExternalCaseKind::CustomCollationRejected, "collation", ExternalOutcome::Rejected),
+        (ExternalCaseKind::MultiFileWriteUnsupported, "multi-file", ExternalOutcome::Rejected),
     ] {
         let observation = oracle
             .execute_case(&request(case, id, vec![0, 1]))
             .unwrap_or_else(|error| panic!("{}: {error:?}", case.as_str()));
         assert_eq!(observation.outcome, expected, "{}", case.as_str());
         assert!(!observation.backend_root_is_global_identity);
-        assert!(validate_observation(&observation, OracleBounds::standard(), true).is_empty());
+        assert!(validate_observation(&observation, ExternalBounds::standard(), true).is_empty());
     }
 
     for case in [
-        OracleCaseKind::CompareAndAdvance,
-        OracleCaseKind::SerializationRoundTrip,
-        OracleCaseKind::StaleWriterDenied,
-        OracleCaseKind::CompetingWriterClassified,
-        OracleCaseKind::TamperedStorage,
-        OracleCaseKind::WrongFormatRejected,
-        OracleCaseKind::MalformedSerialization,
-        OracleCaseKind::IdentityOverclaimRejected,
+        ExternalCaseKind::CompareAndAdvance,
+        ExternalCaseKind::SerializationRoundTrip,
+        ExternalCaseKind::StaleWriterDenied,
+        ExternalCaseKind::CompetingWriterClassified,
+        ExternalCaseKind::TamperedStorage,
+        ExternalCaseKind::WrongFormatRejected,
+        ExternalCaseKind::MalformedSerialization,
+        ExternalCaseKind::IdentityOverclaimRejected,
     ] {
         let observation = oracle
             .execute_case(&request(case, case.as_str(), vec![0, 1]))
             .unwrap_or_else(|error| panic!("{}: {error:?}", case.as_str()));
-        assert_eq!(observation.outcome, OracleOutcome::Unsupported, "{}", case.as_str());
+        assert_eq!(observation.outcome, ExternalOutcome::Unsupported, "{}", case.as_str());
         assert_eq!(observation.diagnostics, ["case-requires-reviewed-external-evidence"]);
     }
 }
 
-fn request(case: OracleCaseKind, database_id: &str, mutation_order: Vec<usize>) -> OracleCaseRequest {
+fn request(case: ExternalCaseKind, database_id: &str, mutation_order: Vec<usize>) -> OracleCaseRequest {
     OracleCaseRequest {
         case,
         database_id: database_id.to_string(),
         branch: Some("main".to_string()),
         rows: vec![
-            SemanticStateRow {
+            SemanticLedgerRow {
                 key: "alpha".to_string(),
                 value: "one".to_string(),
             },
-            SemanticStateRow {
+            SemanticLedgerRow {
                 key: "beta".to_string(),
                 value: "two".to_string(),
             },

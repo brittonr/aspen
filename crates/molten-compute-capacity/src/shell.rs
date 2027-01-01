@@ -169,8 +169,11 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         match self.backend.activate(allocation) {
             Ok(evidence) => Ok(evidence),
             Err(error) if !error.has_possible_effect => {
-                let aborted =
-                    molten_core::compute_capacity::abort_unstarted_intent(intent_state, &owner_of(allocation), true);
+                let aborted = molten_core::compute_capacity::abort_unstarted_intent(
+                    intent_state,
+                    &owner_of(allocation),
+                    molten_core::compute_capacity::NoEffectProof::ExplicitNoEffect,
+                );
                 if aborted.issue.is_some() {
                     return Err(ReserveOutcome::Uncertain(backend_uncertain(
                         allocation,

@@ -38,7 +38,7 @@ pub(in super::super) const OCTET_REVIEW_MANIFEST_SCHEMA: &str = molten_preserves
 pub(in super::super) const OCTET_WARNING_BASELINE_SCHEMA: &str = molten_preserves_shell::OCTET_WARNING_BASELINE_SCHEMA;
 
 pub(in super::super) fn bool_value(value: bool) -> IoValue {
-    molten_preserves_shell::bool_value(value)
+    molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(value))
 }
 
 pub(in super::super) fn canonical_hash(value: &IoValue) -> Result<String> {

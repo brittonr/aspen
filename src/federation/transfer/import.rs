@@ -69,7 +69,7 @@ fn verified_artifact(
     input: &Input<'_>,
     quarantine: &crate::blocks::CapabilityChunkRoot,
 ) -> crate::failures::Result<preserves::IOValue> {
-    let is_plan_mismatch = input.dag.receipt.decision != molten_core::dag_sync::DagSyncDecision::Complete
+    let is_plan_mismatch = input.dag.receipt.decision != molten_core::dag_sync::GraphPullDecision::Complete
         || input.dag.plan.generation != input.generation
         || input.dag.plan.epoch_ref.as_str() != input.session.session_ref;
     let is_head_unplanned = !input.dag.progress.verified.iter().any(|object| object.as_str() == input.head_ref)

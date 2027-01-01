@@ -5,12 +5,12 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldReplayProfileKind {
+pub enum PlaybackProfileKind {
     Logical,
     Opaque,
 }
 
-impl WorldReplayProfileKind {
+impl PlaybackProfileKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Logical => "logical",
@@ -20,8 +20,8 @@ impl WorldReplayProfileKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayProfile {
-    pub kind: WorldReplayProfileKind,
+pub struct PlaybackProfile {
+    pub kind: PlaybackProfileKind,
     pub profile_ref: crate::world_commit::SnapshotProfileRef,
     pub cohort_ref: Option<crate::world_commit::SnapshotCohortRef>,
     pub snapshot_descriptor_ref: Option<String>,
@@ -29,13 +29,13 @@ pub struct WorldReplayProfile {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldTransitionInputKind {
+pub enum PlaybackTransitionInputKind {
     Command,
     Event,
     RecordedEffect,
 }
 
-impl WorldTransitionInputKind {
+impl PlaybackTransitionInputKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Command => "command",
@@ -46,33 +46,33 @@ impl WorldTransitionInputKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldTransitionInput {
-    pub kind: WorldTransitionInputKind,
+pub struct PlaybackTransitionInput {
+    pub kind: PlaybackTransitionInputKind,
     pub input_ref: String,
     pub schema_ref: String,
     pub byte_length: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldTransitionStep {
+pub struct PlaybackTransitionStep {
     pub position: u64,
     pub expected_parent: crate::world_commit::WorldCommitRef,
-    pub input: WorldTransitionInput,
+    pub input: PlaybackTransitionInput,
     pub profile_ref: crate::world_commit::SnapshotProfileRef,
     pub expected_successor: crate::world_commit::WorldCommitRef,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldTransitionTrace {
+pub struct PlaybackTransitionTrail {
     pub schema: String,
     pub trace_ref: String,
     pub initial_commit: crate::world_commit::WorldCommitRef,
-    pub profile: WorldReplayProfile,
-    pub steps: Vec<WorldTransitionStep>,
+    pub profile: PlaybackProfile,
+    pub steps: Vec<PlaybackTransitionStep>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayBounds {
+pub struct PlaybackBounds {
     pub max_steps: usize,
     pub max_members: usize,
     pub max_member_bytes: u64,
@@ -82,7 +82,7 @@ pub struct WorldReplayBounds {
     pub max_diagnostics: usize,
 }
 
-impl Default for WorldReplayBounds {
+impl Default for PlaybackBounds {
     fn default() -> Self {
         Self {
             max_steps: MAX_WORLD_REPLAY_STEPS,
@@ -96,6 +96,6 @@ impl Default for WorldReplayBounds {
     }
 }
 
-pub fn world_replay_non_claims() -> Vec<String> {
+pub fn playback_non_claims() -> Vec<String> {
     WORLD_REPLAY_NON_CLAIMS.iter().map(ToString::to_string).collect()
 }

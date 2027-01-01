@@ -4,24 +4,24 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum WorldFaultIssue {
+pub enum ChaosError {
     SchemaMismatch(&'static str),
     InventoryVersionMismatch,
     InventoryRowCount {
         actual: usize,
         expected: usize,
     },
-    MissingMutation(WorldMutationKind),
-    DuplicateMutation(WorldMutationKind),
+    MissingMutation(ChaosTamperKind),
+    DuplicateMutation(ChaosTamperKind),
     UnknownProductMutation(String),
     ProductMutationMissing(String),
-    InventoryContractMismatch(WorldMutationKind),
+    InventoryContractMismatch(ChaosTamperKind),
     MissingRequiredPhase {
-        mutation: WorldMutationKind,
+        mutation: ChaosTamperKind,
         phase: FaultPhase,
     },
     MissingRequiredFailureCase {
-        mutation: WorldMutationKind,
+        mutation: ChaosTamperKind,
         case: RequiredFailureCase,
     },
     WitnessSupportOverclaim,
@@ -38,12 +38,12 @@ pub enum WorldFaultIssue {
     },
     IdentityLengthOverflow(&'static str),
     DuplicateAdapter(String),
-    AdapterOwnerMissing(WorldMutationOwner),
+    AdapterOwnerMissing(ChaosTamperOwner),
     DuplicateCase(String),
-    CaseMutationMissing(WorldMutationKind),
+    CaseMutationMissing(ChaosTamperKind),
     CaseAdapterMissing(String),
     CasePhaseNotRequired {
-        mutation: WorldMutationKind,
+        mutation: ChaosTamperKind,
         phase: FaultPhase,
     },
     CaseExpectedDecisionMismatch {
@@ -52,7 +52,7 @@ pub enum WorldFaultIssue {
         actual: RecoveryClass,
     },
     DuplicateSchedule(String),
-    ScheduleMutationMismatch(WorldMutationKind),
+    ScheduleMutationMismatch(ChaosTamperKind),
     SchedulePositionGap {
         schedule_id: String,
         expected: u32,
@@ -94,6 +94,6 @@ pub enum WorldFaultIssue {
         count: u32,
     },
     UnsupportedRowDropped(String),
-    ReceiptNonClaimMissing(WorldFaultNonClaim),
+    ReceiptNonClaimMissing(ChaosNonClaim),
     EvidenceAuthorityOverclaim,
 }

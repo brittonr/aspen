@@ -112,7 +112,7 @@ pub const WORLD_HEAD_NON_CLAIMS: [&str; NON_CLAIM_COUNT] = [
 
 #[derive(Debug, Clone)]
 pub struct CanonicalWorldHeadClaim {
-    pub claim: molten_core::world_head::WorldHeadClaim,
+    pub claim: molten_core::world_head::TipClaim,
     pub claim_ref: molten_core::world_head::WorldHeadClaimRef,
     pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
@@ -135,7 +135,7 @@ pub struct CanonicalWorldHeadConflict {
 #[derive(Debug, Clone)]
 pub struct WorldHeadTransitionReceiptInput<'a> {
     pub decision: &'a str,
-    pub plan: Option<&'a molten_core::world_head::WorldHeadTransitionPlan>,
+    pub plan: Option<&'a molten_core::world_head::TipTransitionPlan>,
     pub claim_ref: &'a molten_core::world_head::WorldHeadClaimRef,
     pub statement_ref: &'a molten_core::world_head::WorldHeadStatementRef,
     pub authentication_decision_ref: &'a str,
@@ -151,7 +151,7 @@ pub struct CanonicalWorldHeadTransitionReceipt {
 }
 
 pub fn canonical_world_head_claim(
-    claim: &molten_core::world_head::WorldHeadClaim,
+    claim: &molten_core::world_head::TipClaim,
 ) -> molten_node_host::error::Result<CanonicalWorldHeadClaim> {
     let value = world_head_claim_value(claim);
     molten_preserves_shell::validate_boundary_schema(&value, &WORLD_HEAD_CLAIM_BOUNDARY_SCHEMA)?;
@@ -180,17 +180,16 @@ pub fn parse_canonical_world_head_claim(bytes: &[u8]) -> molten_node_host::error
     if schema != molten_core::world_head::WORLD_HEAD_CLAIM_SCHEMA {
         return Err(molten_node_host::error::Failure::invalid_harness("unsupported world-head claim schema"));
     }
-    let branch_id = molten_core::world_head::WorldBranchId::new(molten_preserves_shell::required_string_field(
+    let branch_id = molten_core::world_head::TipBranchId::new(molten_preserves_shell::required_string_field(
         &named_field_value(&fields[1], "branch-id")?,
         "world-head branch id",
     )?)
     .map_err(reference_error)?;
-    let branch_class =
-        molten_core::world_head::WorldBranchClass::parse(&molten_preserves_shell::required_string_field(
-            &named_field_value(&fields[2], "branch-class")?,
-            "world-head branch class",
-        )?)
-        .map_err(reference_error)?;
+    let branch_class = molten_core::world_head::TipBranchClass::parse(&molten_preserves_shell::required_string_field(
+        &named_field_value(&fields[2], "branch-class")?,
+        "world-head branch class",
+    )?)
+    .map_err(reference_error)?;
     let expected_head = molten_preserves_shell::optional_content_ref_string(
         &named_field_value(&fields[3], "expected-head")?,
         "expected world head",
@@ -208,7 +207,7 @@ pub fn parse_canonical_world_head_claim(bytes: &[u8]) -> molten_node_host::error
         required_u64(&named_field_value(&fields[5], "expected-generation")?, "expected world-head generation")?;
     let successor_generation =
         required_u64(&named_field_value(&fields[6], "successor-generation")?, "successor world-head generation")?;
-    let purpose = molten_core::world_head::WorldHeadPurpose::parse(&molten_preserves_shell::required_string_field(
+    let purpose = molten_core::world_head::TipPurpose::parse(&molten_preserves_shell::required_string_field(
         &named_field_value(&fields[7], "purpose")?,
         "world-head purpose",
     )?)
@@ -220,7 +219,7 @@ pub fn parse_canonical_world_head_claim(bytes: &[u8]) -> molten_node_host::error
         )?)
         .map_err(reference_error)?;
     let source_heads = parse_source_heads(&named_field_value(&fields[9], "source-heads")?)?;
-    let claim = molten_core::world_head::WorldHeadClaim {
+    let claim = molten_core::world_head::TipClaim {
         branch_id,
         branch_class,
         expected_head,

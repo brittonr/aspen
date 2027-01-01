@@ -46,7 +46,7 @@ impl MarbleArtBlockStore {
 }
 
 impl ProllyBlockStorePort for MarbleArtBlockStore {
-    fn read_block(&self, node_ref: &NodeRef) -> ProllyPortResult<Option<Vec<u8>>> {
+    fn read_block(&self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>> {
         let node_ref = node_ref.clone();
         self.executor.run(move |state: &mut backend::MarbleBackend| state.read_block(&node_ref))?
     }
@@ -84,12 +84,12 @@ impl ProllyBlockStorePort for MarbleArtBlockStore {
 }
 
 impl ProllyRetentionPort for MarbleArtBlockStore {
-    fn pin_blocks(&mut self, node_refs: &[NodeRef]) -> ProllyPortResult<()> {
+    fn pin_blocks(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
         let node_refs = node_refs.to_vec();
         self.executor.run(move |state: &mut backend::MarbleBackend| state.pin_blocks(&node_refs))?
     }
 
-    fn release_pins(&mut self, node_refs: &[NodeRef]) -> ProllyPortResult<()> {
+    fn release_pins(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
         let node_refs = node_refs.to_vec();
         self.executor.run(move |state: &mut backend::MarbleBackend| state.release_pins(&node_refs))?
     }
@@ -101,7 +101,7 @@ impl ProllyRetentionPort for MarbleArtBlockStore {
     fn compare_retention_inventory_and_delete(
         &mut self,
         expected: &ProllyRetentionInventory,
-        candidates: &[NodeRef],
+        candidates: &[PageRef],
     ) -> ProllyPortResult<GcDeletionOutcome> {
         let (expected, candidates) = (expected.clone(), candidates.to_vec());
         self.executor.run(move |state: &mut backend::MarbleBackend| {
@@ -123,7 +123,7 @@ struct MarbleReadSession<'a> {
 }
 
 impl ProllyReadSession for MarbleReadSession<'_> {
-    fn read_block(&mut self, node_ref: &NodeRef) -> ProllyPortResult<Option<Vec<u8>>> {
+    fn read_block(&mut self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>> {
         if self.is_exhausted {
             return Err(super::storesession::read_session_error(
                 "prolly-read-session-exhausted",

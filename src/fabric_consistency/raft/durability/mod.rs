@@ -223,7 +223,7 @@ impl ReplicaDurabilityEffects for RedbReplicaPort {
             crate::codec::record("raft-hard-state-v2", vec![
                 crate::codec::u64_value(term),
                 vote,
-                crate::codec::bool_value(is_recovery_required),
+                crate::codec::bool_value(crate::codec::BooleanAtom::from(is_recovery_required)),
             ]),
             crate::fabric_durability::DurabilityLevel::MachineLoss,
         )

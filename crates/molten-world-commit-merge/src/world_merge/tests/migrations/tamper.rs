@@ -18,7 +18,7 @@ fn exercise_mutated_plan_denial(case: &'static str) {
     .expect("valid conversion plan");
     match case {
         "output" => {
-            let WorldMergeOutput::Generated(generated) = &mut plan.outputs[0].output else {
+            let JoinOutput::Generated(generated) = &mut plan.outputs[0].output else {
                 panic!("converted output is generated data");
             };
             generated.bytes = Some(b"substituted after planning".to_vec());

@@ -151,10 +151,12 @@ impl Acceptor {
                 state.progress.deny_code = Some(deny.code());
                 DirectStreamTerminal::Denied
             })?;
-        validate_direct_peer(&gated, &self.peer, &self.inner.protocol, true).map_err(|issue| {
-            state.progress.deny_code = Some(issue.code());
-            DirectStreamTerminal::Denied
-        })?;
+        validate_direct_peer(&gated, &self.peer, &self.inner.protocol, DirectSessionState::Established).map_err(
+            |issue| {
+                state.progress.deny_code = Some(issue.code());
+                DirectStreamTerminal::Denied
+            },
+        )?;
         Ok(gated)
     }
 

@@ -3,7 +3,7 @@
 use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldMutationEffect {
+pub enum ChaosMutationEffect {
     PublishImmutableCommit,
     CompareAndSwapHead,
     CommitHeadAndReservations,
@@ -15,7 +15,7 @@ pub enum WorldMutationEffect {
     PublishGarbageCollectionPlan,
 }
 
-impl WorldMutationEffect {
+impl ChaosMutationEffect {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::PublishImmutableCommit => "publish-immutable-commit",

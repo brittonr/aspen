@@ -22,7 +22,7 @@ struct SeedStats {
     mid_shard_idx: usize,
     mid_shard_id: String,
     mid_root: PublishedProllyRoot,
-    mid_snapshot: MapSnapshot,
+    mid_snapshot: IndexSnapshot,
     elapsed: std::time::Duration,
 }
 
@@ -33,14 +33,14 @@ fn make_entry(index: usize, fill: u8) -> SemanticEntry {
     }
 }
 
-fn total_block_bytes(snapshot: &MapSnapshot) -> usize {
+fn total_block_bytes(snapshot: &IndexSnapshot) -> usize {
     snapshot.blocks.iter().map(|block| block.bytes.len()).sum()
 }
 
 fn seed_shards(
     clock: &cap_std::time::MonotonicClock,
     store: &mut LocalProllyBlockStore,
-    profile: &ProllyProfile,
+    profile: &MerkleSpec,
     label: &str,
     total_entries: usize,
 ) -> SeedStats {
@@ -52,7 +52,7 @@ fn seed_shards(
     let mut max_height = 0u16;
     let mut mid_shard_id = String::new();
     let mut mid_shard_root: Option<PublishedProllyRoot> = None;
-    let mut mid_shard_snapshot: Option<MapSnapshot> = None;
+    let mut mid_shard_snapshot: Option<IndexSnapshot> = None;
     let mid_global_index = total_entries / 2;
     let mid_shard_idx = mid_global_index.checked_div(shard_cap).expect("non-zero shard_cap");
 
@@ -60,8 +60,8 @@ fn seed_shards(
         let start = shard * shard_cap;
         let end = (start + shard_cap).min(total_entries);
         let entries = (start..end).map(|i| make_entry(i, b'a')).collect::<Vec<_>>();
-        let built = build_map(profile, &entries).expect("build prolly shard");
-        let empty = build_map(profile, &[]).expect("empty map");
+        let built = construct_index(profile, &entries).expect("build prolly shard");
+        let empty = construct_index(profile, &[]).expect("empty map");
         let plan = EditPlan {
             profile_ref: profile.profile_ref.clone(),
             prior_root_ref: empty.snapshot.root.root_ref.clone(),
@@ -70,7 +70,7 @@ fn seed_shards(
             reused_block_count: 0,
             strategy: EditStrategy::FullRebuild,
             leaves_encoded: 0,
-            work: ProllyWorkCounters::default(),
+            work: MerkleWorkCounters::default(),
             next: built,
         };
         let map_id = format!("bench-{label}-s{shard:02}");
@@ -110,8 +110,8 @@ fn seed_shards(
 
 fn measure_point_lookup_us(
     clock: &cap_std::time::MonotonicClock,
-    profile: &ProllyProfile,
-    snapshot: &MapSnapshot,
+    profile: &MerkleSpec,
+    snapshot: &IndexSnapshot,
     seed: &SeedStats,
     total_entries: usize,
 ) -> f64 {
@@ -123,7 +123,7 @@ fn measure_point_lookup_us(
         let offset = (sample * 17).checked_rem(shard_len).expect("non-zero shard_len");
         let idx = shard_start + offset;
         let key = format!("rec:{idx:08}").into_bytes();
-        let found = point_read(profile, snapshot, &key).expect("point read").expect("entry present");
+        let found = point_lookup(profile, snapshot, &key).expect("point read").expect("entry present");
         if idx == seed.mid_global_index {
             assert_eq!(found.value, expected_updated_value);
         }
@@ -134,7 +134,7 @@ fn measure_point_lookup_us(
 fn measure_partitioned(
     clock: &cap_std::time::MonotonicClock,
     store: &mut LocalProllyBlockStore,
-    profile: &ProllyProfile,
+    profile: &MerkleSpec,
     label: &str,
     total_entries: usize,
 ) {
@@ -145,7 +145,7 @@ fn measure_partitioned(
     let target_entry = make_entry(seed.mid_global_index, b'z');
     let edit_plan_start = clock.now();
     let update =
-        plan_edits(profile, &seed.mid_snapshot, &[MapEdit::Update(target_entry)]).expect("plan single-key edit");
+        plan_edits(profile, &seed.mid_snapshot, &[IndexEdit::Update(target_entry)]).expect("plan single-key edit");
     let edit_plan_elapsed = clock.elapsed(edit_plan_start);
 
     let publish_start = clock.now();
@@ -187,13 +187,13 @@ fn measure_partitioned(
 
 #[test]
 fn prolly_map_scale_baseline_1k_4k_10k_100k() {
-    let profile = standard_prolly_profile().expect("standard profile");
+    let profile = standard_merkle_spec().expect("standard profile");
     assert_eq!(profile.limits.max_entries, 4_096);
 
     // Explicitly verify the upstream single-map ceiling at 10k entries.
     let over_cap: Vec<SemanticEntry> = (0..10_000).map(|i| make_entry(i, b'a')).collect();
-    let cap_err = build_map(&profile, &over_cap).expect_err("single map > 4096 must fail");
-    assert!(cap_err.contains(&ProllyIssue::EntryLimitExceeded), "expected EntryLimitExceeded, got {cap_err:?}");
+    let cap_err = construct_index(&profile, &over_cap).expect_err("single map > 4096 must fail");
+    assert!(cap_err.contains(&MerkleError::EntryLimitExceeded), "expected EntryLimitExceeded, got {cap_err:?}");
     eprintln!("PROLLY_NATIVE_MAX_ENTRIES={} (10k_single_map={:?})", profile.limits.max_entries, cap_err);
 
     let clock = cap_std::time::MonotonicClock::new(cap_std::ambient_authority());

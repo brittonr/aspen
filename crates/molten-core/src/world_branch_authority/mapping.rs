@@ -19,28 +19,28 @@ struct PlanIdentityInput<'a> {
     capability_ref: &'a str,
     source_branch_ref: &'a str,
     destination_branch_ref: &'a str,
-    mode: Option<WorldBranchMode>,
-    obligations: &'a [WorldBranchObligation],
+    mode: Option<LineageMode>,
+    obligations: &'a [LineageObligation],
 }
 
 // r[impl molten.world_branch_authority.adoption]
 // r[impl molten.world_branch_authority.derivation]
-pub fn plan_world_branch_authority(
+pub fn plan_lineage_gov(
     policy_json: &str,
-    facts: &WorldBranchAuthorityFacts,
-    current: &CurrentAuthorityFacts,
-) -> WorldBranchAuthorityPlan {
+    facts: &LineageGovFacts,
+    current: &CurrentGovernanceFacts,
+) -> LineageGovPlan {
     if !valid_input(facts, current) {
-        return denied_plan(facts, WorldBranchAuthorityDiagnostic::InvalidInput);
+        return denied_plan(facts, LineageGovDiagnostic::InvalidInput);
     }
     let evaluation = match evaluate_basalt_policy(policy_json, facts, current) {
         Ok(evaluation) => evaluation,
         Err(diagnostic) => return denied_plan(facts, diagnostic),
     };
     let decision = evaluation.decision;
-    let mode = decision.mode().map(world_mode);
-    let obligations = decision.obligations().iter().copied().map(world_obligation).collect::<Vec<_>>();
-    let diagnostic = world_diagnostic(decision.diagnostic());
+    let mode = decision.mode().map(lineage_mode);
+    let obligations = decision.obligations().iter().copied().map(lineage_obligation).collect::<Vec<_>>();
+    let diagnostic = lineage_diagnostic(decision.diagnostic());
     let plan_ref = plan_identity(&PlanIdentityInput {
         decision_ref: evaluation.receipt.decision_ref.as_str(),
         capability_ref: facts.capability_ref.as_str(),
@@ -49,7 +49,7 @@ pub fn plan_world_branch_authority(
         mode,
         obligations: &obligations,
     });
-    WorldBranchAuthorityPlan {
+    LineageGovPlan {
         schema: WORLD_BRANCH_AUTHORITY_PLAN_SCHEMA,
         plan_ref,
         allowed: decision.is_allowed(),
@@ -70,33 +70,33 @@ pub fn plan_world_branch_authority(
 
 fn evaluate_basalt_policy(
     policy_json: &str,
-    facts: &WorldBranchAuthorityFacts,
-    current: &CurrentAuthorityFacts,
-) -> Result<BasaltEvaluation, WorldBranchAuthorityDiagnostic> {
+    facts: &LineageGovFacts,
+    current: &CurrentGovernanceFacts,
+) -> Result<BasaltEvaluation, LineageGovDiagnostic> {
     let policy = basalt::world_branch_authority::parse_branch_authority_policy(policy_json)
-        .map_err(|_| WorldBranchAuthorityDiagnostic::PolicyMalformed)?;
+        .map_err(|_| LineageGovDiagnostic::PolicyMalformed)?;
     let request = basalt_request(facts)?;
     let authority = basalt_currentness(current);
     let decision = basalt::world_branch_authority::evaluate_branch_authority(&policy, &request, &authority);
     let receipt = basalt::world_branch_authority::branch_authority_receipt(&decision)
-        .map_err(|_| WorldBranchAuthorityDiagnostic::PolicyMalformed)?;
+        .map_err(|_| LineageGovDiagnostic::PolicyMalformed)?;
     Ok(BasaltEvaluation { decision, receipt })
 }
 
 fn basalt_scope(
     scope: &NormalizedCapabilityScope,
-) -> Result<basalt::world_branch_authority::CapabilityScope, WorldBranchAuthorityDiagnostic> {
+) -> Result<basalt::world_branch_authority::CapabilityScope, LineageGovDiagnostic> {
     basalt::world_branch_authority::CapabilityScope::new(
         scope.resource().to_string(),
         scope.abilities().iter().cloned(),
         scope.limit(),
     )
-    .map_err(|_| WorldBranchAuthorityDiagnostic::InvalidInput)
+    .map_err(|_| LineageGovDiagnostic::InvalidInput)
 }
 
 fn basalt_request(
-    facts: &WorldBranchAuthorityFacts,
-) -> Result<basalt::world_branch_authority::BranchAuthorityRequest, WorldBranchAuthorityDiagnostic> {
+    facts: &LineageGovFacts,
+) -> Result<basalt::world_branch_authority::BranchAuthorityRequest, LineageGovDiagnostic> {
     basalt::world_branch_authority::BranchAuthorityRequest::new(
         basalt_capability_kind(facts.capability_kind),
         basalt_action(facts.action),
@@ -108,10 +108,10 @@ fn basalt_request(
         facts.policy_generation,
         facts.mapping_lossless,
     )
-    .map_err(|_| WorldBranchAuthorityDiagnostic::InvalidInput)
+    .map_err(|_| LineageGovDiagnostic::InvalidInput)
 }
 
-fn basalt_currentness(current: &CurrentAuthorityFacts) -> basalt::world_branch_authority::AuthorityCurrentness {
+fn basalt_currentness(current: &CurrentGovernanceFacts) -> basalt::world_branch_authority::AuthorityCurrentness {
     basalt::world_branch_authority::AuthorityCurrentness {
         observation_ref: current.observation_ref.clone(),
         policy: current_fact(current.policy_current),
@@ -127,11 +127,8 @@ fn basalt_currentness(current: &CurrentAuthorityFacts) -> basalt::world_branch_a
     }
 }
 
-pub fn deny_world_branch_authority_plan(
-    mut plan: WorldBranchAuthorityPlan,
-    diagnostic: WorldBranchAuthorityDiagnostic,
-) -> WorldBranchAuthorityPlan {
-    let obligations = vec![WorldBranchObligation::DenyActivation];
+pub fn deny_lineage_gov_plan(mut plan: LineageGovPlan, diagnostic: LineageGovDiagnostic) -> LineageGovPlan {
+    let obligations = vec![LineageObligation::DenyActivation];
     plan.plan_ref = plan_identity(&PlanIdentityInput {
         decision_ref: plan.policy_ref.as_str(),
         capability_ref: plan.capability_ref.as_str(),
@@ -146,7 +143,7 @@ pub fn deny_world_branch_authority_plan(
     plan
 }
 
-fn valid_input(facts: &WorldBranchAuthorityFacts, current: &CurrentAuthorityFacts) -> bool {
+fn valid_input(facts: &LineageGovFacts, current: &CurrentGovernanceFacts) -> bool {
     facts.policy_generation > 0
         && facts.source_branch_ref != facts.destination_branch_ref
         && valid_content_ref(&facts.source_branch_ref)
@@ -155,11 +152,8 @@ fn valid_input(facts: &WorldBranchAuthorityFacts, current: &CurrentAuthorityFact
         && valid_content_ref(&current.observation_ref)
 }
 
-fn denied_plan(
-    facts: &WorldBranchAuthorityFacts,
-    diagnostic: WorldBranchAuthorityDiagnostic,
-) -> WorldBranchAuthorityPlan {
-    let obligations = vec![WorldBranchObligation::DenyActivation];
+fn denied_plan(facts: &LineageGovFacts, diagnostic: LineageGovDiagnostic) -> LineageGovPlan {
+    let obligations = vec![LineageObligation::DenyActivation];
     let plan_ref = plan_identity(&PlanIdentityInput {
         decision_ref: facts.capability_ref.as_str(),
         capability_ref: facts.capability_ref.as_str(),
@@ -168,7 +162,7 @@ fn denied_plan(
         mode: None,
         obligations: &obligations,
     });
-    WorldBranchAuthorityPlan {
+    LineageGovPlan {
         schema: WORLD_BRANCH_AUTHORITY_PLAN_SCHEMA,
         plan_ref,
         allowed: false,
@@ -197,7 +191,7 @@ fn plan_identity(input: &PlanIdentityInput<'_>) -> String {
     ] {
         hasher = update_text(hasher, value);
     }
-    hasher = update_text(hasher, input.mode.map_or("none", WorldBranchMode::as_str));
+    hasher = update_text(hasher, input.mode.map_or("none", LineageMode::as_str));
     for obligation in input.obligations {
         hasher = update_text(hasher, obligation.as_str());
     }

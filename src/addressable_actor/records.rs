@@ -62,7 +62,7 @@ pub struct CommitReceipt {
     pub engine_epoch: u64,
     pub effect_observations: Vec<super::EffectObservation>,
     pub status_ref: Option<String>,
-    pub issue: Option<ActorIssue>,
+    pub issue: Option<EntityError>,
     pub authorizes_future_mutation: bool,
     pub authorizes_effects: bool,
     pub authorizes_retry: bool,
@@ -110,7 +110,7 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::failures::Res
         field("engine-epoch", number(receipt.engine_epoch)),
         field("effect-observations", sequence(effect_observations)),
         field("status-ref", optional_text(receipt.status_ref.as_deref())),
-        field("issue", optional_text(receipt.issue.as_ref().map(ActorIssue::code))),
+        field("issue", optional_text(receipt.issue.as_ref().map(EntityError::code))),
         field("authorizes-future-mutation", boolean(receipt.authorizes_future_mutation)),
         field("authorizes-effects", boolean(receipt.authorizes_effects)),
         field("authorizes-retry", boolean(receipt.authorizes_retry)),
@@ -140,13 +140,13 @@ fn is_valid_commit_receipt(receipt: &CommitReceipt) -> bool {
         !receipt.authorizes_future_mutation && !receipt.authorizes_effects && !receipt.authorizes_retry;
     let is_runtime_bounded = !receipt.claims_exactly_once
         && !receipt.claims_runtime_survival
-        && receipt.non_claims == required_addressable_actor_non_claims();
+        && receipt.non_claims == required_entity_non_claims();
     let has_refs = has_identity_refs && has_state_refs;
     let has_bounds = is_authority_bounded && is_runtime_bounded;
     has_refs && has_bounds
 }
 
-pub fn identify_canonical_status(status: &ActorStatus) -> crate::failures::Result<String> {
+pub fn identify_canonical_status(status: &EntitySummary) -> crate::failures::Result<String> {
     if status.payloads_rendered || status.authorizes_mutation {
         return Err(crate::failures::Failure::invalid_harness(
             "addressable actor status exceeds its authority boundary",

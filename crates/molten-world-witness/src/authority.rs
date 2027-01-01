@@ -24,7 +24,7 @@ pub struct Current<C> {
 
 pub struct Admission {
     pub authentication: molten_world_head::WorldHeadAuthenticationResult,
-    pub authority: molten_core::world_head::WorldHeadAuthorityObservation,
+    pub authority: molten_core::world_head::TipAuthorityObservation,
 }
 
 impl Admission {
@@ -104,7 +104,7 @@ impl<C: super::WallClock> Current<C> {
     pub fn observe(
         &mut self,
         claim: &molten_world_head::CanonicalWorldHeadClaim,
-        observed: Option<&molten_core::world_head::WorldHeadState>,
+        observed: Option<&molten_core::world_head::TipState>,
     ) -> molten_node_host::error::Result<Admission> {
         let (trust, now) = self.trust()?;
         let is_policy_match = trust.head_policy_ref == claim.claim.policy_ref.as_str();
@@ -126,7 +126,7 @@ impl<C: super::WallClock> Current<C> {
             ]))?;
         Ok(Admission {
             authentication,
-            authority: molten_core::world_head::WorldHeadAuthorityObservation {
+            authority: molten_core::world_head::TipAuthorityObservation {
                 authority_ref: molten_core::world_head::WorldHeadAuthorityRef::new(authority_ref)
                     .map_err(|_| denied())?,
                 policy_ref: claim.claim.policy_ref.clone(),
@@ -145,7 +145,7 @@ impl<C: super::WallClock> super::FreshAdmission for Current<C> {
     fn recheck(
         &mut self,
         claim: &molten_world_head::CanonicalWorldHeadClaim,
-        observed: Option<&molten_core::world_head::WorldHeadState>,
+        observed: Option<&molten_core::world_head::TipState>,
     ) -> molten_node_host::error::Result<molten_world_head::WorldHeadFreshAdmission> {
         let admission = self.observe(claim, observed)?;
         Ok(molten_world_head::WorldHeadFreshAdmission {
@@ -155,7 +155,7 @@ impl<C: super::WallClock> super::FreshAdmission for Current<C> {
     }
 }
 
-pub fn resource(branch: &molten_core::world_head::WorldBranchId) -> String {
+pub fn resource(branch: &molten_core::world_head::TipBranchId) -> String {
     format!("molten://world-head/{branch}")
 }
 

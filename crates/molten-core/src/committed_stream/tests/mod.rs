@@ -11,8 +11,8 @@ const SERVICE_ID: &str = "service:orchestrator";
 const PAYLOAD_REF: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const STATE_REF: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
-fn stream() -> CommittedChangeStream {
-    new_stream(SERVICE_ID, 1).expect("stream")
+fn journal() -> SealedChangeJournal {
+    new_journal(SERVICE_ID, 1).expect("stream")
 }
 
 fn commit_input(payload_ref: &str) -> CommitInput {

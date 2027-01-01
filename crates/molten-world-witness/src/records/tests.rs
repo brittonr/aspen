@@ -1,7 +1,7 @@
 fn highest() -> molten_core::world_witness::HighestWitnessState {
     molten_core::world_witness::HighestWitnessState {
         subject: molten_core::world_witness::WitnessSubject {
-            branch_id: molten_core::world_head::WorldBranchId::new("main").unwrap(),
+            branch_id: molten_core::world_head::TipBranchId::new("main").unwrap(),
             claim_ref: molten_core::world_head::WorldHeadClaimRef::new(format!("blake3:{}", "1".repeat(64))).unwrap(),
             generation: u64::MAX,
         },

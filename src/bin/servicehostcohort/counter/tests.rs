@@ -75,21 +75,21 @@ fn delivery_policy_is_valid_bounded_and_cannot_mix_retry_and_poison_classes() {
         reference("redrive"),
         reference("retain"),
     );
-    assert!(molten::core_api::coordination_delivery::validate_delivery_policy(&policy).is_ok());
+    assert!(molten::core_api::coordination_delivery::validate_dispatch_rule(&policy).is_ok());
     assert_eq!(policy.ready_capacity, 128);
     policy.poison_failure_classes.insert("transient".to_string());
-    assert!(molten::core_api::coordination_delivery::validate_delivery_policy(&policy).is_err());
+    assert!(molten::core_api::coordination_delivery::validate_dispatch_rule(&policy).is_err());
 }
 
 #[test]
 fn exact_fixture_checkpoint_contains_key_and_completed_original_result() {
-    let key = molten::core_api::addressable_actor::ActorKey {
+    let key = molten::core_api::addressable_actor::EntityKey {
         schema: molten::core_api::addressable_actor::ACTOR_KEY_SCHEMA.to_string(),
         namespace_ref: reference("namespace"),
         actor_type: "counter".to_string(),
         key: "tenant:one".to_string(),
     };
-    let actor_key_ref = molten::core_api::addressable_actor::identify_actor_key(&key);
+    let actor_key_ref = molten::core_api::addressable_actor::identify_entity_key(&key);
     let mut state = molten::addressable_actor::counter::State {
         actor_key_ref: actor_key_ref.clone(),
         value: 0,

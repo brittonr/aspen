@@ -36,13 +36,11 @@ fn require_product_gates(gates: &super::ProductGateFacts) -> Result<(), super::L
 
 // r[impl molten.artifacts.live_binding.cutover]
 // r[impl molten.artifacts.live_binding.non_authority]
-pub fn plan_molten_cutover(
-    input: &super::MoltenCutoverRequest,
-) -> Result<super::MoltenCutoverPlan, super::LiveBindingError> {
+pub fn plan_cutover(input: &super::CutoverRequest) -> Result<super::CutoverPlan, super::LiveBindingError> {
     require_product_gates(&input.gates)?;
     let shared_plan = artifact_binding_core::plan_transition(&input.transition)
         .map_err(|error| super::LiveBindingError::SharedTransition(format!("{error:?}")))?;
-    Ok(super::MoltenCutoverPlan {
+    Ok(super::CutoverPlan {
         shared_plan,
         publication_authorized: false,
         non_claims: super::BINDING_NON_CLAIMS.iter().map(|claim| (*claim).to_string()).collect(),
@@ -156,7 +154,7 @@ fn retirement_limits() -> artifact_binding_core::RetirementLimits {
 // r[impl molten.retirement.gc_boundary]
 pub fn classify_generation(
     input: &super::RootInventoryInput,
-) -> Result<super::MoltenRetirementReport, super::LiveBindingError> {
+) -> Result<super::RetirementReport, super::LiveBindingError> {
     validate_inventory_classes(input)?;
     let request = artifact_binding_core::RetirementRequest {
         generation: input.generation.clone(),
@@ -176,7 +174,7 @@ pub fn classify_generation(
     };
     let decision = artifact_binding_core::classify_retirement(&request, retirement_limits())
         .map_err(|error| super::LiveBindingError::SharedRetirement(format!("{error:?}")))?;
-    Ok(super::MoltenRetirementReport {
+    Ok(super::RetirementReport {
         profile: input.profile.clone(),
         snapshot: input.snapshot.clone(),
         decision,
@@ -244,7 +242,7 @@ fn live_pin_path_diagnostic(path: &artifact_binding_core::PinPath) -> super::Dep
 }
 
 // r[impl molten.retirement.trace_report]
-pub fn diagnose_retirement(report: &super::MoltenRetirementReport) -> Vec<super::DeployDiagnostic> {
+pub fn diagnose_retirement(report: &super::RetirementReport) -> Vec<super::DeployDiagnostic> {
     let mut diagnostics: Vec<super::DeployDiagnostic> = report
         .decision
         .issues
@@ -257,6 +255,6 @@ pub fn diagnose_retirement(report: &super::MoltenRetirementReport) -> Vec<super:
     diagnostics
 }
 
-pub fn retirement_is_complete(report: &super::MoltenRetirementReport) -> bool {
+pub fn retirement_is_complete(report: &super::RetirementReport) -> bool {
     report.decision.classification == artifact_binding_core::RetirementClassification::Retired
 }

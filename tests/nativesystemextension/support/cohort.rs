@@ -120,7 +120,7 @@ impl FabricEffectPort for EffectPort {
         Ok(PortEffectOutput {
             output_schema_ref: effect_output_schema(),
             output_ref: output_ref.clone(),
-            materialized_output: Some(NativeCallbackValue {
+            materialized_output: Some(GuestCallbackValue {
                 value_ref: output_ref,
                 bytes: EFFECT_OUTPUT_BYTES.to_vec(),
             }),
@@ -135,8 +135,8 @@ pub type Service = Supervisor<Port, Journal>;
 /// Lock ordering: `journal` and `values` are acquired independently and never held simultaneously.
 #[derive(Clone)]
 pub struct Cohort {
-    pub native_profile: AdmittedNativeHostProfile,
-    pub executable: AdmittedNativeExecutable,
+    pub native_profile: AdmittedGuestDaemonProfile,
+    pub executable: AdmittedGuestExecutable,
     pub admitted: AdmittedManifest,
     pub execution_profile: Profile,
     pub template: ExecutionTemplate,
@@ -151,14 +151,14 @@ impl Cohort {
         let executable_bytes_ref = molten::codec::content_ref_from_bytes(&executable_bytes);
         let execution_profile = admit_profile(&execution_profile_descriptor()).or_fail("execution profile")?;
         let native_profile =
-            admit_native_host_profile(&native_profile(&execution_profile)).or_fail("native host profile")?;
+            admit_guest_daemon_profile(&native_profile(&execution_profile)).or_fail("native host profile")?;
         let admitted = admitted_manifest()?;
-        let executable = admit_native_executable(
+        let executable = admit_guest_executable(
             &native_profile,
             &executable_evidence(&admitted, &execution_profile, &executable_bytes_ref),
         )
         .or_fail("native executable evidence")?;
-        let instance_id = native_identity_ref(&[
+        let instance_id = guest_identity_ref(&[
             "native-instance-v2",
             &admitted.manifest().extension_id,
             &admitted.manifest().service_id,
@@ -220,7 +220,7 @@ impl Cohort {
             .or_fail("install native service")
     }
 
-    pub fn recovered(&self, instance: NativeInstanceRecord) -> TestResult<Service> {
+    pub fn recovered(&self, instance: GuestInstanceRecord) -> TestResult<Service> {
         let instance = std::sync::Arc::new(std::sync::Mutex::new(instance));
         let port =
             Adapter::new(self.execution_profile.clone(), Publisher::default()).or_fail("live execution adapter")?;
@@ -232,10 +232,10 @@ impl Cohort {
     }
 }
 
-pub fn ingress(generation: u64, manifest_ref: &str) -> TestResult<NativeIngressEnvelope> {
+pub fn ingress(generation: u64, manifest_ref: &str) -> TestResult<GuestIngressEnvelope> {
     let payload = REQUEST_PAYLOAD.to_vec();
     let accounted_bytes = u64::try_from(payload.len()).or_fail("fixture ingress length")?;
-    Ok(NativeIngressEnvelope {
+    Ok(GuestIngressEnvelope {
         schema: NATIVE_INGRESS_SCHEMA.to_string(),
         request_ref: HASH_A.to_string(),
         endpoint_ref: HASH_B.to_string(),
@@ -249,7 +249,7 @@ pub fn ingress(generation: u64, manifest_ref: &str) -> TestResult<NativeIngressE
         transport_profile_ref: HASH_C.to_string(),
         alpn: NATIVE_ALPN.to_string(),
         framing: NATIVE_FRAMING.to_string(),
-        payload: NativeCallbackValue {
+        payload: GuestCallbackValue {
             value_ref: molten::codec::content_ref_from_bytes(&payload),
             bytes: payload,
         },

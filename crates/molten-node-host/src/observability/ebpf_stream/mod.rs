@@ -6,9 +6,9 @@
 //! `Reconnecting` with gap watermarks.
 // r[impl molten.linux_ebpf_observability.continuous_bounded_stream]
 
-/// Maximum retained projections in one bounded [`LinuxHostObservationStream`].
+/// Maximum retained projections in one bounded [`LinuxObservationStream`].
 pub const MAX_EBPF_RETAINED_PROJECTIONS: usize = 1_024;
-/// Maximum retained gap watermarks in one bounded [`LinuxHostObservationStream`].
+/// Maximum retained gap watermarks in one bounded [`LinuxObservationStream`].
 pub const MAX_EBPF_GAP_WATERMARKS: usize = 1_024;
 
 /// Explicit reason recorded on a stream unavailability transition or gap watermark.
@@ -25,7 +25,7 @@ pub enum EbpfStreamGapReason {
     },
 }
 
-/// Truthful operational state of [`LinuxHostObservationStream`].
+/// Truthful operational state of [`LinuxObservationStream`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum EbpfStreamState {
@@ -68,7 +68,7 @@ pub enum EbpfFrameInput {
     },
 }
 
-/// Outcome returned by [`LinuxHostObservationStream::ingest`].
+/// Outcome returned by [`LinuxObservationStream::ingest`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EbpfIngestOutcome {
     Projected {
@@ -86,7 +86,7 @@ pub enum EbpfIngestOutcome {
 /// Continuous bounded Linux eBPF host-observation stream consumer.
 // r[impl molten.linux_ebpf_observability.continuous_bounded_stream]
 #[derive(Debug, Clone)]
-pub struct LinuxHostObservationStream {
+pub struct LinuxObservationStream {
     observation_profile: molten_core::fabric_observability::ObservationProfile,
     ebpf_profile: molten_core::fabric_observability::EbpfProfile,
     max_projections: usize,
@@ -101,7 +101,7 @@ pub struct LinuxHostObservationStream {
     gaps: std::collections::VecDeque<EbpfGapWatermark>,
 }
 
-impl LinuxHostObservationStream {
+impl LinuxObservationStream {
     /// Construct a bounded continuous host-observation stream bound to an independently selected
     /// `observation_profile` and `ebpf_profile`.
     #[must_use]

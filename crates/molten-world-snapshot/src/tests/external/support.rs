@@ -34,7 +34,7 @@ pub(super) fn digest(byte: char) -> String {
     format!("blake3:{}", byte.to_string().repeat(DIGEST_HEX_LENGTH))
 }
 
-pub(super) fn fixture() -> (chaoscontrol_snapshot_descriptor::SnapshotDescriptorEnvelope, SnapshotDescriptor) {
+pub(super) fn fixture() -> (chaoscontrol_snapshot_descriptor::SnapshotDescriptorEnvelope, CheckpointDescriptor) {
     let descriptor: chaoscontrol_snapshot_descriptor::SnapshotDescriptor = serde_json::from_str(include_str!(
         "../../../../../tests/fixtures/world-snapshot/chaoscontrol-snapshot-descriptor.valid.json"
     ))
@@ -65,7 +65,7 @@ pub(super) fn binding() -> ChaosControlSnapshotBinding {
 }
 
 #[cfg(feature = "world-snapshot-vm-cohort")]
-pub(super) fn clone_request(descriptor: &SnapshotDescriptor) -> ClonePlanRequest {
+pub(super) fn clone_request(descriptor: &CheckpointDescriptor) -> ClonePlanRequest {
     ClonePlanRequest {
         parent_ref: descriptor.commit_ref.clone(),
         children: (0..CLONE_COUNT)
@@ -99,11 +99,11 @@ pub(super) fn limits() -> VmCohortLimits {
     }
 }
 
-pub(super) fn machine_descriptor_ref(descriptor: &SnapshotDescriptor) -> String {
+pub(super) fn machine_descriptor_ref(descriptor: &CheckpointDescriptor) -> String {
     descriptor
         .components
         .iter()
-        .find(|component| component.kind == SnapshotComponentKind::MachineDescriptor)
+        .find(|component| component.kind == CheckpointComponentKind::MachineDescriptor)
         .expect("machine descriptor component")
         .identity
         .clone()
@@ -114,7 +114,7 @@ pub(super) struct Materializer;
 impl SnapshotMaterializationPort for Materializer {
     fn observe_component(
         &mut self,
-        component: &SnapshotComponent,
+        component: &CheckpointComponent,
     ) -> molten_node_host::error::Result<SnapshotMaterializationObservation> {
         Ok(SnapshotMaterializationObservation {
             component_identity: component.identity.clone(),
@@ -130,7 +130,7 @@ pub(super) struct ChaosObserver;
 impl ChaosControlSnapshotDescriptorPort for ChaosObserver {
     fn observe_descriptor(
         &mut self,
-        descriptor: &SnapshotDescriptor,
+        descriptor: &CheckpointDescriptor,
     ) -> molten_node_host::error::Result<ChaosControlDescriptorObservation> {
         Ok(ChaosControlDescriptorObservation {
             descriptor_ref: machine_descriptor_ref(descriptor),
@@ -156,9 +156,9 @@ impl Admission {
 impl CurrentSnapshotAdmissionPort for Admission {
     fn observe_current(
         &mut self,
-        descriptor: &SnapshotDescriptor,
+        descriptor: &CheckpointDescriptor,
         descriptor_ref: &str,
-        destination: &SnapshotCohort,
+        destination: &CheckpointCohort,
     ) -> molten_node_host::error::Result<SnapshotAdmissionObservation> {
         Ok(SnapshotAdmissionObservation {
             admission_ref: digest('7'),
@@ -187,11 +187,11 @@ pub(super) struct OpaqueRuntime;
 impl OpaqueSnapshotRestorePort for OpaqueRuntime {
     fn restore_exact(
         &mut self,
-        _descriptor: &SnapshotDescriptor,
-        _destination: &SnapshotCohort,
+        _descriptor: &CheckpointDescriptor,
+        _destination: &CheckpointCohort,
     ) -> molten_node_host::error::Result<Vec<SnapshotStepObservation>> {
         Ok(vec![SnapshotStepObservation {
-            step: SnapshotRestoreStep::RestoreOpaqueMachine,
+            step: CheckpointRestoreStep::RestoreOpaqueMachine,
             observation_ref: digest('9'),
         }])
     }
@@ -216,8 +216,8 @@ impl SnapshotReceiptPort for Receipts {
     }
 }
 
-fn root(kind: molten_core::world_commit::RootKind, byte: char) -> molten_core::world_commit::WorldRootRef {
-    molten_core::world_commit::WorldRootRef::parse(kind, digest(byte)).expect("typed root")
+fn root(kind: molten_core::world_commit::RootKind, byte: char) -> molten_core::world_commit::RevisionRootRef {
+    molten_core::world_commit::RevisionRootRef::parse(kind, digest(byte)).expect("typed root")
 }
 
 #[cfg(feature = "world-snapshot-vm-cohort")]

@@ -5,8 +5,8 @@ use crate::coordination_delivery::DeliveryStatusPort;
 fn observed_status_does_not_claim_publication_durability() {
     let mut status_port = ObservedStatus::default();
     let policy = policy();
-    let state = DeliveryState::empty("actor-queue", identify_delivery_policy(&policy), 1, 1);
-    let status = project_delivery_status(&state, &StatusProjectionInput {
+    let state = DispatchLedger::empty("actor-queue", identify_dispatch_policy(&policy), 1, 1);
+    let status = project_dispatch_phase(&state, &PhaseProjectionInput {
         policy: &policy,
         requested_limit: 1,
         resource_refs: &[reference("resources")],
@@ -21,9 +21,9 @@ fn observed_status_does_not_claim_publication_durability() {
 
 #[test]
 fn pending_count_excludes_quarantined_and_completed() {
-    let mut state = DeliveryState::empty("actor-queue", reference("policy"), 1, 1);
+    let mut state = DispatchLedger::empty("actor-queue", reference("policy"), 1, 1);
     assert_eq!(pending_items(&state).expect("empty mailbox"), 0);
-    let item = DeliveryItem {
+    let item = DispatchItem {
         item_ref: reference("request"),
         content_ref: reference("payload"),
         metadata_ref: reference("metadata"),
@@ -31,14 +31,14 @@ fn pending_count_excludes_quarantined_and_completed() {
         enqueue_sequence: 1,
         policy_ref: state.policy_ref.clone(),
     };
-    state.ready.insert(item.item_ref.clone(), ReadyDelivery {
+    state.ready.insert(item.item_ref.clone(), ReadyDispatch {
         item: item.clone(),
         eligible_at_tick: 1,
         cycle: 1,
         attempts_in_cycle: 0,
     });
     assert_eq!(pending_items(&state).expect("ready mailbox"), 1);
-    state.dead_letter.insert(reference("quarantined"), DeadLetterDelivery {
+    state.dead_letter.insert(reference("quarantined"), DeadLetterDispatch {
         item: item.clone(),
         entered_at_tick: 1,
         cycle: 1,
@@ -46,7 +46,7 @@ fn pending_count_excludes_quarantined_and_completed() {
         total_attempts: 1,
         reason: "poison".to_string(),
     });
-    state.completed.insert(reference("completed"), CompletedDelivery {
+    state.completed.insert(reference("completed"), CompletedDispatch {
         item,
         delivery_id: reference("completed-delivery"),
         acknowledged_at_tick: 1,
@@ -63,19 +63,19 @@ fn observations_read_the_existing_redb_head_across_reopening() {
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let policy = policy();
     let profile = time_profile();
-    let manifest = DeliveryManifest {
+    let manifest = DispatchManifest {
         schema: DELIVERY_MANIFEST_SCHEMA.to_string(),
         extension_id: "actor-delivery".to_string(),
         service_id: "actor-delivery-service".to_string(),
         service_generation: 1,
         implementation_ref: reference("implementation"),
         time_profile_ref: profile.profile_ref.clone(),
-        policy_ref: identify_delivery_policy(&policy),
+        policy_ref: identify_dispatch_policy(&policy),
         port_bindings: REQUIRED_DELIVERY_PORTS.into_iter().map(|port| (port.to_string(), reference(port))).collect(),
-        non_claims: required_delivery_non_claims(),
+        non_claims: required_dispatch_non_claims(),
     };
     let state = mailbox_state(&manifest);
-    let expected_ref = identify_delivery_state(&state);
+    let expected_ref = identify_dispatch_state(&state);
     let mut local = crate::coordination_delivery::Local::open(&storage, 1).expect("actual Redb delivery owner");
     local
         .compare_and_commit(&crate::coordination_delivery::CommitRequest {
@@ -115,16 +115,16 @@ fn fifo_claim_preview_does_not_claim_older_work_for_new_request() {
     let mut policy = policy();
     policy.ready_capacity = 2;
     let profile = time_profile();
-    let manifest = DeliveryManifest {
+    let manifest = DispatchManifest {
         schema: DELIVERY_MANIFEST_SCHEMA.to_string(),
         extension_id: "actor-delivery".to_string(),
         service_id: "actor-delivery-service".to_string(),
         service_generation: 1,
         implementation_ref: reference("implementation"),
         time_profile_ref: profile.profile_ref.clone(),
-        policy_ref: identify_delivery_policy(&policy),
+        policy_ref: identify_dispatch_policy(&policy),
         port_bindings: REQUIRED_DELIVERY_PORTS.into_iter().map(|port| (port.to_string(), reference(port))).collect(),
-        non_claims: required_delivery_non_claims(),
+        non_claims: required_dispatch_non_claims(),
     };
     let mut state = mailbox_state(&manifest);
     let older = reference("request");
@@ -135,7 +135,7 @@ fn fifo_claim_preview_does_not_claim_older_work_for_new_request() {
     ready.item.enqueue_sequence = 3;
     state.next_sequence = 4;
     state.ready.insert(newer.clone(), ready);
-    let before = identify_delivery_state(&state);
+    let before = identify_dispatch_state(&state);
     let mut local = crate::coordination_delivery::Local::open(&storage, 1).expect("delivery owner");
     local
         .compare_and_commit(&crate::coordination_delivery::CommitRequest {
@@ -149,7 +149,7 @@ fn fifo_claim_preview_does_not_claim_older_work_for_new_request() {
         })
         .expect("persist FIFO ready work");
     let clock = crate::fabric_time::VirtualClockAdapter::new(&profile, 0, 0).expect("clock");
-    let claim = observed_request(&manifest, "new-request-claim", DeliveryOperation::Claim);
+    let claim = observed_request(&manifest, "new-request-claim", DispatchOperation::Claim);
     let bridge = Bridge::new(local, manifest, policy, profile, clock).expect("delivery bridge");
     assert_eq!(bridge.claimable_item(&claim).expect("pure claim preview"), Some(older.clone()));
     assert_eq!(bridge.queue_state_ref("actor-queue").expect("read-only queue"), Some(before));

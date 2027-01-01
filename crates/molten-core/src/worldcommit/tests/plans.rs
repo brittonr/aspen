@@ -6,11 +6,11 @@ use crate::no_std_prelude::*;
 #[test]
 fn complete_logical_closure_produces_deterministic_admission_last_restore() {
     // r[verify molten.world_commit.restore]
-    let capture = plan_capture(&logical_request()).expect("capture plan");
-    let commit_ref = identify_world_commit(b"logical-commit").expect("commit ref");
+    let capture = plan_record(&logical_request()).expect("capture plan");
+    let commit_ref = identify_revision(b"logical-commit").expect("commit ref");
     let closure_request = complete_closure(commit_ref.clone(), capture.core.clone());
     let closure = validate_closure(&closure_request);
-    let plan = plan_restore(&commit_ref, &capture.core, &closure).expect("restore plan");
+    let plan = plan_recover(&commit_ref, &capture.core, &closure).expect("restore plan");
 
     assert!(closure.complete);
     assert_eq!(plan.steps.first().map(|step| step.kind), Some(RestoreStepKind::VerifySchema));
@@ -26,14 +26,14 @@ fn complete_logical_closure_produces_deterministic_admission_last_restore() {
 #[test]
 fn opaque_profile_requires_exact_cohort_and_never_claims_logical_replay() {
     // r[verify molten.world_commit.verification]
-    let request = CaptureRequest {
-        version: WorldCommitVersion::V1,
+    let request = RecordRequest {
+        version: RevisionVersion::V1,
         profile: opaque_profile(SnapshotProfileKind::Opaque),
         parents: Vec::new(),
         observations: observations(SnapshotProfileKind::Opaque),
-        bounds: WorldCommitBounds::default(),
+        bounds: RevisionBounds::default(),
     };
-    let capture = plan_capture(&request).expect("opaque capture plan");
+    let capture = plan_record(&request).expect("opaque capture plan");
     let opaque = capture
         .core
         .roots
@@ -47,9 +47,9 @@ fn opaque_profile_requires_exact_cohort_and_never_claims_logical_replay() {
     let mut missing_cohort = request;
     missing_cohort.profile.cohort_ref = None;
     assert!(
-        plan_capture(&missing_cohort)
+        plan_record(&missing_cohort)
             .expect_err("missing cohort must fail")
-            .contains(&CaptureIssue::OpaqueProfileMissingCohort)
+            .contains(&RecordError::OpaqueProfileMissingCohort)
     );
 }
 
@@ -58,16 +58,16 @@ fn bounds_fail_before_unbounded_capture_or_closure_work() {
     // r[verify molten.world_commit.verification]
     let mut request = logical_request();
     request.bounds.max_roots = TINY_BOUND;
-    let issues = plan_capture(&request).expect_err("over-bound capture must fail");
-    assert!(issues.iter().any(|issue| matches!(issue, CaptureIssue::BoundExceeded {
+    let issues = plan_record(&request).expect_err("over-bound capture must fail");
+    assert!(issues.iter().any(|issue| matches!(issue, RecordError::BoundExceeded {
         field: "root-observations",
         ..
     })));
 
     request.bounds.max_roots = MAX_WORLD_COMMIT_ROOTS;
     request.bounds.max_closure_objects = 0;
-    let issues = plan_capture(&request).expect_err("zero closure bound must fail");
-    assert!(issues.contains(&CaptureIssue::ZeroBound("max-closure-objects")));
+    let issues = plan_record(&request).expect_err("zero closure bound must fail");
+    assert!(issues.contains(&RecordError::ZeroBound("max-closure-objects")));
 }
 
 #[test]
@@ -82,11 +82,11 @@ fn evidence_and_authority_observations_do_not_enter_current_admission() {
         durable: true,
         inventory_complete: true,
     });
-    let capture = plan_capture(&request).expect("capture with authority observation");
-    let commit_ref = identify_world_commit(b"authority-observation").expect("commit ref");
+    let capture = plan_record(&request).expect("capture with authority observation");
+    let commit_ref = identify_revision(b"authority-observation").expect("commit ref");
     let closure_request = complete_closure(commit_ref.clone(), capture.core.clone());
     let closure = validate_closure(&closure_request);
-    let restore = plan_restore(&commit_ref, &capture.core, &closure).expect("restore plan");
+    let restore = plan_recover(&commit_ref, &capture.core, &closure).expect("restore plan");
 
     assert!(restore.current_admission_required);
     assert!(restore.replay.contains(&RootReplayClassification {

@@ -61,7 +61,7 @@ pub fn sign_local_admission(input: LocalAdmissionInput<'_>) -> molten_node_host:
 impl super::local::LocalLogicalSnapshot {
     pub(super) fn admitted(
         &self,
-        descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+        descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
         descriptor_ref: &str,
     ) -> molten_node_host::error::Result<super::SnapshotAdmissionObservation> {
         if super::local::destination_identity(&self.root)? != self.destination_ref {
@@ -138,7 +138,7 @@ fn message(grant: &SignedAdmission) -> molten_node_host::error::Result<Vec<u8>> 
         molten_preserves_shell::string(&grant.schema),
         molten_preserves_shell::sequence(references.into_iter().map(molten_preserves_shell::string).collect()),
         molten_preserves_shell::u64_value(current.generation),
-        molten_preserves_shell::bool_value(current.allowed),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(current.allowed)),
         molten_preserves_shell::u64_value(current.expires_unix_seconds),
     ]))
 }

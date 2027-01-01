@@ -7,7 +7,7 @@ use crate::no_std_prelude::*;
 /// explicit logical position. Wall-clock arrival, thread wake order, and
 /// adapter iteration order play no part.
 // r[impl molten.world_replay_boundary.ordering]
-pub fn replay_dispatch_order(observations: &[RecordedReplayObservation]) -> Vec<&RecordedReplayObservation> {
+pub fn playback_dispatch_order(observations: &[RecordedPlaybackSighting]) -> Vec<&RecordedPlaybackSighting> {
     let mut ordered = observations.iter().collect::<Vec<_>>();
     ordered.sort_by_key(|observation| observation.slot.order_key());
     ordered
@@ -32,9 +32,9 @@ pub fn first_order_violation(keys: impl IntoIterator<Item = (u64, u64)>) -> Opti
 /// observation is left to the completeness check.
 // r[impl molten.world_replay_boundary.ordering]
 pub fn first_slot_divergence(
-    slots: &[ReplayObservationSlot],
-    observations: &[RecordedReplayObservation],
-) -> Option<ReplayBoundaryBlocker> {
+    slots: &[PlaybackSightingSlot],
+    observations: &[RecordedPlaybackSighting],
+) -> Option<PlaybackEdgeBlocker> {
     let by_position = observations
         .iter()
         .map(|observation| (observation.slot.order_key(), &observation.slot))
@@ -51,17 +51,17 @@ pub fn first_slot_divergence(
             .iter()
             .any(|other| other.order_key() != slot.order_key() && other.binds_same_request(observed));
         return Some(if is_reordered {
-            ReplayBoundaryBlocker::OrderingDivergence {
+            PlaybackEdgeBlocker::OrderingDivergence {
                 step_position,
                 logical_position,
             }
         } else if slot.source_id != observed.source_id {
-            ReplayBoundaryBlocker::WrongSource {
+            PlaybackEdgeBlocker::WrongSource {
                 step_position,
                 logical_position,
             }
         } else {
-            ReplayBoundaryBlocker::WrongRequest {
+            PlaybackEdgeBlocker::WrongRequest {
                 step_position,
                 logical_position,
             }

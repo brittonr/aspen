@@ -3,20 +3,20 @@ use molten_core::coordination_delivery::*;
 #[derive(Clone, Debug)]
 #[octet::sealed_enum]
 pub enum Action {
-    Request(DeliveryRequest),
+    Request(DispatchCall),
     FaultedRequest {
         fault: molten_core::fabric_simulation::SimulationFaultKind,
-        request: DeliveryRequest,
+        request: DispatchCall,
     },
     CrashRestart,
 }
 
 #[derive(Clone, Debug)]
 pub struct Trace {
-    pub transitions: Vec<DeliveryTransition>,
+    pub transitions: Vec<DispatchTransition>,
     pub state_refs: Vec<String>,
     pub fault_classes: Vec<String>,
-    pub final_state: DeliveryState,
+    pub final_state: DispatchLedger,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -31,15 +31,15 @@ const MAX_FAULT_CLASSES_PER_ACTION: usize = 2;
 
 // r[impl molten.coordination_delivery.final_validation]
 pub fn run(
-    manifest: &DeliveryManifest,
-    policy: &DeliveryPolicy,
+    manifest: &DispatchManifest,
+    policy: &DispatchRule,
     time_profile: &molten_core::fabric_time::AdmittedTimeProfile,
-    initial: DeliveryState,
+    initial: DispatchLedger,
     actions: &[Action],
 ) -> Result<Trace, ModelFailure> {
     let mut state = initial;
     let mut transitions = Vec::new();
-    let mut state_refs = vec![identify_delivery_state(&state)];
+    let mut state_refs = vec![identify_dispatch_state(&state)];
     let mut fault_kinds = Vec::with_capacity(actions.len().saturating_mul(MAX_FAULT_CLASSES_PER_ACTION));
     for action in actions {
         match action {
@@ -55,7 +55,7 @@ pub fn run(
                 match fault {
                     molten_core::fabric_simulation::SimulationFaultKind::Partition
                     | molten_core::fabric_simulation::SimulationFaultKind::ConsistencyQuorumLoss => {
-                        faulted.currentness = DeliveryCurrentness::LocalStale;
+                        faulted.currentness = DispatchCurrentness::LocalStale;
                     }
                     molten_core::fabric_simulation::SimulationFaultKind::AuthorityRevocation => {
                         faulted.authority_refs.clear();
@@ -85,7 +85,7 @@ pub fn run(
             Action::CrashRestart => {
                 let bytes = serde_json::to_vec(&state).map_err(|_| ModelFailure::StateCodec)?;
                 state = serde_json::from_slice(&bytes).map_err(|_| ModelFailure::StateCodec)?;
-                state_refs.push(identify_delivery_state(&state));
+                state_refs.push(identify_dispatch_state(&state));
                 fault_kinds.push(molten_core::fabric_simulation::SimulationFaultKind::Crash);
                 fault_kinds.push(molten_core::fabric_simulation::SimulationFaultKind::Restart);
             }
@@ -101,16 +101,16 @@ pub fn run(
 }
 
 struct RequestProgress<'a> {
-    state: &'a mut DeliveryState,
-    transitions: &'a mut Vec<DeliveryTransition>,
+    state: &'a mut DispatchLedger,
+    transitions: &'a mut Vec<DispatchTransition>,
     state_refs: &'a mut Vec<String>,
 }
 
 fn apply_simulated_request(
-    manifest: &DeliveryManifest,
-    policy: &DeliveryPolicy,
+    manifest: &DispatchManifest,
+    policy: &DispatchRule,
     time_profile: &molten_core::fabric_time::AdmittedTimeProfile,
-    request: &DeliveryRequest,
+    request: &DispatchCall,
     input: RequestProgress<'_>,
 ) {
     let RequestProgress {
@@ -118,7 +118,7 @@ fn apply_simulated_request(
         transitions,
         state_refs,
     } = input;
-    let transition = plan_delivery_transition(&DeliveryTransitionInput {
+    let transition = plan_dispatch_step(&DispatchStepInput {
         manifest,
         policy,
         time_profile,

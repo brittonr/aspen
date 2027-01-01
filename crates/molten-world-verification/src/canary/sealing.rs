@@ -98,7 +98,7 @@ pub(super) fn seal_gate_record(
         world_verification_digest: input.world_verification_digest.to_string(),
         reliability_slo_digest: input.reliability_slo_digest.to_string(),
         receipt_digest: String::new(),
-        canonical_record: molten_preserves_shell::CanonicalPreservesRecord {
+        canonical_record: molten_preserves_shell::CanonicalRecord {
             record_ref: String::new(),
             value: preserves::IOValue::symbol("pending"),
             bytes: Vec::new(),
@@ -129,7 +129,7 @@ fn compute_record_digest(receipt: &super::types::ShadowUpgradeGateReceipt) -> St
 
 fn encode_canonical_record(
     receipt: &super::types::ShadowUpgradeGateReceipt,
-) -> Result<molten_preserves_shell::CanonicalPreservesRecord, super::types::ShadowUpgradeGateError> {
+) -> Result<molten_preserves_shell::CanonicalRecord, super::types::ShadowUpgradeGateError> {
     let value = molten_preserves_shell::record(super::SHADOW_UPGRADE_GATE_RECORD, vec![
         field("schema", molten_preserves_shell::string(&receipt.schema)),
         field("action", molten_preserves_shell::string(&receipt.action)),
@@ -154,7 +154,7 @@ fn encode_canonical_record(
             reason: String::from("shadow upgrade receipt byte limit overflow"),
         }
     })?;
-    molten_preserves_shell::bounded_keyed_canonical_preserves_record(
+    molten_preserves_shell::bounded_keyed_canonical_record(
         SHADOW_UPGRADE_PRESERVES_CONTEXT,
         super::SHADOW_UPGRADE_GATE_RECORD,
         value,

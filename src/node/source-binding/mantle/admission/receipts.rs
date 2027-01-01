@@ -27,11 +27,11 @@ pub(super) fn build_accepted_evidence(
     let binding_ref = crate::codec::content_ref_from_bytes(trust_bytes);
     let bundle_records = encode_bundle_records(verified_ca)?;
     let non_claims_record = crate::codec::record("mantle-source-gate-non-claims-v1", vec![
-        crate::codec::record("nld1_cic_replayed", vec![crate::codec::bool_value(
+        crate::codec::record("nld1_cic_replayed", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(
             verified_ca.non_claims.nld1_cic_replayed,
-        )]),
+        ))]),
         crate::codec::record("lms_signature_verified", vec![crate::codec::bool_value(
-            verified_ca.non_claims.lms_signature_verified,
+            crate::codec::BooleanAtom::from(verified_ca.non_claims.lms_signature_verified),
         )]),
     ]);
     let gate_value = crate::codec::record("node-mantle-source-gate-v2", vec![
@@ -75,17 +75,17 @@ pub(super) fn build_accepted_evidence_v2(
     let binding_ref = crate::codec::content_ref_from_bytes(envelope_bytes);
     let bundle_records = encode_bundle_records(verified_ca)?;
     let non_claims_record = crate::codec::record("mantle-source-gate-non-claims-v2", vec![
-        crate::codec::record("nld1_cic_replayed", vec![crate::codec::bool_value(
+        crate::codec::record("nld1_cic_replayed", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(
             verified_ca.non_claims.nld1_cic_replayed,
-        )]),
+        ))]),
         crate::codec::record("lms_signature_verified", vec![crate::codec::bool_value(
-            verified_ca.non_claims.lms_signature_verified,
+            crate::codec::BooleanAtom::from(verified_ca.non_claims.lms_signature_verified),
         )]),
         crate::codec::record("asymmetric_signature_verified", vec![crate::codec::bool_value(
-            admitted.non_claims.is_asymmetric_signature_verified,
+            crate::codec::BooleanAtom::from(admitted.non_claims.is_asymmetric_signature_verified),
         )]),
         crate::codec::record("legacy_json_fallback_used", vec![crate::codec::bool_value(
-            admitted.non_claims.is_legacy_json_fallback_used,
+            crate::codec::BooleanAtom::from(admitted.non_claims.is_legacy_json_fallback_used),
         )]),
     ]);
     let gate_value = crate::codec::record("node-mantle-source-gate-v2-preserves", vec![

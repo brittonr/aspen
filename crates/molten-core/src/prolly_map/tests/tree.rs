@@ -7,8 +7,8 @@ use crate::no_std_prelude::*;
 #[test]
 fn equal_state_histories_and_compaction_produce_one_root() {
     let profile = profile();
-    let empty = build_map(&profile, &[]).expect("empty map");
-    let forward_edits = entries().into_iter().map(MapEdit::Insert).collect::<Vec<_>>();
+    let empty = construct_index(&profile, &[]).expect("empty map");
+    let forward_edits = entries().into_iter().map(IndexEdit::Insert).collect::<Vec<_>>();
     let mut reverse_edits = forward_edits.clone();
     reverse_edits.reverse();
     let forward = plan_edits(&profile, &empty.snapshot, &forward_edits).expect("forward history");
@@ -17,7 +17,7 @@ fn equal_state_histories_and_compaction_produce_one_root() {
     assert_eq!(forward.next.snapshot.blocks, reverse.next.snapshot.blocks);
 
     let read = validate_snapshot(&profile, &forward.next.snapshot).expect("read built map");
-    let compacted = build_map(&profile, &read.entries).expect("canonical compaction");
+    let compacted = construct_index(&profile, &read.entries).expect("canonical compaction");
     assert_eq!(forward.next.snapshot.root.root_ref, compacted.snapshot.root.root_ref);
 
     let original = entry(0);
@@ -25,8 +25,9 @@ fn equal_state_histories_and_compaction_produce_one_root() {
         key: original.key.clone(),
         value: vec![UPDATED_VALUE_BYTE; VALUE_BYTES],
     };
-    let restored = plan_edits(&profile, &forward.next.snapshot, &[MapEdit::Update(changed), MapEdit::Update(original)])
-        .expect("update and restore");
+    let restored =
+        plan_edits(&profile, &forward.next.snapshot, &[IndexEdit::Update(changed), IndexEdit::Update(original)])
+            .expect("update and restore");
     assert_eq!(restored.next.snapshot.root.root_ref, forward.next.snapshot.root.root_ref);
 }
 
@@ -34,14 +35,14 @@ fn equal_state_histories_and_compaction_produce_one_root() {
 #[test]
 fn bounded_permutation_property_preserves_the_equal_state_root() {
     let profile = profile();
-    let empty = build_map(&profile, &[]).expect("empty map");
+    let empty = construct_index(&profile, &[]).expect("empty map");
     let selected = entries().into_iter().take(PROPERTY_ENTRY_COUNT).collect::<Vec<_>>();
-    let expected = build_map(&profile, &selected).expect("expected map");
+    let expected = construct_index(&profile, &selected).expect("expected map");
     let mut orders = Vec::new();
     let mut working = selected;
     collect_permutations(&mut working, 0, &mut orders);
     for order in orders {
-        let edits = order.into_iter().map(MapEdit::Insert).collect::<Vec<_>>();
+        let edits = order.into_iter().map(IndexEdit::Insert).collect::<Vec<_>>();
         let plan = plan_edits(&profile, &empty.snapshot, &edits).expect("permutation plan");
         assert_eq!(plan.next.snapshot.root.root_ref, expected.snapshot.root.root_ref);
     }
@@ -51,7 +52,7 @@ fn bounded_permutation_property_preserves_the_equal_state_root() {
 #[test]
 fn chosen_key_pressure_never_exceeds_the_forced_bound() {
     let profile = profile();
-    let build = build_map(&profile, &entries()).expect("bounded build");
+    let build = construct_index(&profile, &entries()).expect("bounded build");
     assert!(build.snapshot.blocks.len() > 1);
     assert!(
         build
@@ -72,7 +73,7 @@ fn chosen_key_pressure_never_exceeds_the_forced_bound() {
 fn malformed_duplicate_overlap_missing_and_tampered_nodes_fail() {
     let profile = profile();
     let duplicate = vec![entry(0), entry(0)];
-    assert!(encode_leaf(&profile, &duplicate).expect_err("duplicate key").contains(&ProllyIssue::DuplicateKey));
+    assert!(encode_leaf(&profile, &duplicate).expect_err("duplicate key").contains(&MerkleError::DuplicateKey));
 
     let child = build().snapshot.blocks.first().cloned().expect("block");
     let overlap = vec![
@@ -89,7 +90,7 @@ fn malformed_duplicate_overlap_missing_and_tampered_nodes_fail() {
             encoded_len: u32::try_from(child.bytes.len()).expect("block length"),
         },
     ];
-    assert!(encode_internal(&profile, &overlap).expect_err("overlap").contains(&ProllyIssue::ChildRangeOverlap));
+    assert!(encode_internal(&profile, &overlap).expect_err("overlap").contains(&MerkleError::ChildRangeOverlap));
 
     let mut missing = build();
     let top = missing.snapshot.root.top_node_ref.clone();
@@ -98,11 +99,11 @@ fn malformed_duplicate_overlap_missing_and_tampered_nodes_fail() {
     assert!(
         validate_snapshot(&profile, &missing.snapshot)
             .expect_err("missing child")
-            .contains(&ProllyIssue::MissingBlock(removed.node_ref.as_str().to_string()))
+            .contains(&MerkleError::MissingBlock(removed.node_ref.as_str().to_string()))
     );
 
     let mut extended = build();
-    let extra = build_map(&profile, &[])
+    let extra = construct_index(&profile, &[])
         .expect("empty map")
         .snapshot
         .blocks
@@ -114,7 +115,7 @@ fn malformed_duplicate_overlap_missing_and_tampered_nodes_fail() {
     assert!(
         validate_snapshot(&profile, &extended.snapshot)
             .expect_err("extra block")
-            .contains(&ProllyIssue::UnexpectedBlock(extra_ref))
+            .contains(&MerkleError::UnexpectedBlock(extra_ref))
     );
 
     let mut tampered = build();
@@ -130,7 +131,7 @@ fn malformed_duplicate_overlap_missing_and_tampered_nodes_fail() {
     assert!(
         issues
             .iter()
-            .any(|issue| matches!(issue, ProllyIssue::NodeIdentityMismatch | ProllyIssue::NodeEncodingMalformed(_)))
+            .any(|issue| matches!(issue, MerkleError::NodeIdentityMismatch | MerkleError::NodeEncodingMalformed(_)))
     );
 }
 
@@ -162,28 +163,28 @@ fn point_range_wrong_profile_and_oversized_values_are_denied() {
     let profile = profile();
     let build = build();
     assert_eq!(
-        point_read(&profile, &build.snapshot, &entry(POINT_INDEX).key).expect("point"),
+        point_lookup(&profile, &build.snapshot, &entry(POINT_INDEX).key).expect("point"),
         Some(entry(POINT_INDEX))
     );
     let range =
-        range_read(&profile, &build.snapshot, &entry(POINT_INDEX).key, &entry(RANGE_END_INDEX).key).expect("range");
+        range_lookup(&profile, &build.snapshot, &entry(POINT_INDEX).key, &entry(RANGE_END_INDEX).key).expect("range");
     assert_eq!(range.entries.len(), RANGE_EXPECTED_COUNT);
 
     let mut wrong = profile.clone();
     wrong.boundary_seed_ref = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_string();
-    wrong.profile_ref = derive_profile_ref(&wrong).expect("wrong profile identity");
+    wrong.profile_ref = derive_spec_ref(&wrong).expect("wrong profile identity");
     assert!(
         validate_snapshot(&wrong, &build.snapshot)
             .expect_err("wrong profile")
-            .contains(&ProllyIssue::RootProfileMismatch)
+            .contains(&MerkleError::RootProfileMismatch)
     );
 
     let mut oversized = entry(0);
     oversized.value =
         vec![ORIGINAL_VALUE_BYTE; usize::try_from(profile.limits.max_value_bytes).expect("value bound") + 1];
     assert!(
-        build_map(&profile, &[oversized])
+        construct_index(&profile, &[oversized])
             .expect_err("oversized value")
-            .contains(&ProllyIssue::ValueLimitExceeded)
+            .contains(&MerkleError::ValueLimitExceeded)
     );
 }

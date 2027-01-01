@@ -120,7 +120,7 @@ fn receive(
     ))
 }
 pub(super) fn effect(
-    request: &molten_core::dag_sync::DagSyncRequest,
+    request: &molten_core::dag_sync::GraphPullRequest,
 ) -> crate::failures::Result<crate::system_extension::TypedEffectRequest> {
     let canonical = crate::dag_sync::canonical_dag_request(request)?;
     Ok(crate::system_extension::TypedEffectRequest {

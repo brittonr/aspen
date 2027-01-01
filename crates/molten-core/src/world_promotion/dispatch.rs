@@ -4,56 +4,70 @@ use super::*;
 use crate::no_std_prelude::*;
 
 // r[impl molten.world_promotion.dispatch]
-pub fn plan_world_dispatch(
-    plan: &WorldPromotionPlan,
-    reservation: &WorldReleaseReservation,
-    facts: &WorldDispatchFacts,
+pub fn plan_rollout_send(
+    plan: &RolloutBlueprint,
+    reservation: &RolloutReleaseReservation,
+    facts: &RolloutSendFacts,
     attempt_ref: &WorldReleaseAttemptRef,
-) -> Result<WorldDispatchPlan, Vec<WorldPromotionIssue>> {
-    validate_dispatch(plan, reservation, facts)?;
+) -> Result<RolloutSendPlan, Vec<RolloutIssue>> {
+    validate_send(plan, reservation, facts)?;
     let expected_attempt = super::planning::expected_attempt_ref(reservation)?;
     if &expected_attempt != attempt_ref {
-        return Err(vec![WorldPromotionIssue::AttemptIdentityReused]);
+        return Err(vec![RolloutIssue::AttemptIdentityReused]);
     }
     let shared = shared_release_operation(plan, &reservation.reservation_ref)?;
-    let current = super::planning::transaction::transaction_current_facts(plan)?;
+    let current = super::planning::transaction::tx_current_facts(plan)?;
     transactional_reconciliation_core::admit_dispatch(
         &plan.transaction.shared_plan,
         &current,
         shared.initial_attempt,
         transactional_reconciliation_core::ReservationObservation::Durable(shared.initial_attempt),
     )
-    .map_err(transaction_error)?;
-    Ok(WorldDispatchPlan {
+    .map_err(tx_error)?;
+    Ok(RolloutSendPlan {
         reservation_ref: reservation.reservation_ref.clone(),
         attempt_ref: attempt_ref.clone(),
         operation_ref: reservation.operation_ref.clone(),
         intent_ref: reservation.intent_ref.clone(),
         idempotency_ref: reservation.reservation_ref.clone(),
         dispatch_authorized: true,
-        non_claims: promotion_non_claims(),
+        non_claims: rollout_non_claims(),
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum DuplicateRiskAck {
+    Missing,
+    Accepted,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum UnknownOutcomeAck {
+    Missing,
+    Accepted,
+}
+
 // r[impl molten.world_promotion.dispatch]
-pub fn plan_world_retry(
-    plan: &WorldPromotionPlan,
-    reservation: &WorldReleaseReservation,
-    previous: &WorldAttemptRecord,
+pub fn plan_rollout_retry(
+    plan: &RolloutBlueprint,
+    reservation: &RolloutReleaseReservation,
+    previous: &RolloutAttemptRecord,
     next_attempt_ref: WorldReleaseAttemptRef,
-    is_duplicate_risk_acknowledged: bool,
-) -> Result<WorldRetryPlan, Vec<WorldPromotionIssue>> {
-    if previous.reservation_ref != reservation.reservation_ref || previous.state != WorldReleaseState::Uncertain {
-        return Err(vec![WorldPromotionIssue::ReservationNotCommitted]);
+    duplicate_risk: DuplicateRiskAck,
+) -> Result<RolloutRetryPlan, Vec<RolloutIssue>> {
+    if previous.reservation_ref != reservation.reservation_ref || previous.state != RolloutReleaseState::Uncertain {
+        return Err(vec![RolloutIssue::ReservationNotCommitted]);
     }
     if previous.attempt_ref == next_attempt_ref {
-        return Err(vec![WorldPromotionIssue::AttemptIdentityReused]);
+        return Err(vec![RolloutIssue::AttemptIdentityReused]);
     }
-    if !is_duplicate_risk_acknowledged {
-        return Err(vec![WorldPromotionIssue::RetryAcknowledgementRequired]);
+    if duplicate_risk != DuplicateRiskAck::Accepted {
+        return Err(vec![RolloutIssue::RetryAcknowledgementRequired]);
     }
     let shared = shared_release_operation(plan, &reservation.reservation_ref)?;
-    let current = super::planning::transaction::transaction_current_facts(plan)?;
+    let current = super::planning::transaction::tx_current_facts(plan)?;
     let next_shared = transactional_reconciliation_core::plan_retry(
         &plan.transaction.shared_plan,
         &current,
@@ -61,8 +75,8 @@ pub fn plan_world_retry(
         super::planning::transaction::identity(next_attempt_ref.as_str())?,
         transactional_reconciliation_core::DuplicateRiskAcknowledgement::Accepted,
     )
-    .map_err(transaction_error)?;
-    Ok(WorldRetryPlan {
+    .map_err(tx_error)?;
+    Ok(RolloutRetryPlan {
         reservation_ref: reservation.reservation_ref.clone(),
         previous_attempt_ref: previous.attempt_ref.clone(),
         next_attempt_ref,
@@ -70,30 +84,30 @@ pub fn plan_world_retry(
         duplicate_risk_acknowledged: true,
         same_logical_release: true,
         external_completion_proven: false,
-        non_claims: promotion_non_claims(),
+        non_claims: rollout_non_claims(),
     })
 }
 
 pub fn classify_attempt_observation(
-    dispatch: &WorldDispatchPlan,
-    observation: WorldAttemptObservation,
-) -> WorldAttemptRecord {
+    dispatch: &RolloutSendPlan,
+    observation: RolloutAttemptObservation,
+) -> RolloutAttemptRecord {
     let (state, observation_ref, outcome) = match observation {
-        WorldAttemptObservation::Succeeded(reference) => {
-            (WorldReleaseState::Observed, Some(reference), WorldAttemptOutcome::Succeeded)
+        RolloutAttemptObservation::Succeeded(reference) => {
+            (RolloutReleaseState::Observed, Some(reference), RolloutAttemptOutcome::Succeeded)
         }
-        WorldAttemptObservation::Failed(reference) => {
-            (WorldReleaseState::Observed, Some(reference), WorldAttemptOutcome::Failed)
+        RolloutAttemptObservation::Failed(reference) => {
+            (RolloutReleaseState::Observed, Some(reference), RolloutAttemptOutcome::Failed)
         }
-        WorldAttemptObservation::Unknown => (WorldReleaseState::Uncertain, None, WorldAttemptOutcome::Unknown),
-        WorldAttemptObservation::Duplicate(reference) => {
-            (WorldReleaseState::Uncertain, Some(reference), WorldAttemptOutcome::Unknown)
+        RolloutAttemptObservation::Unknown => (RolloutReleaseState::Uncertain, None, RolloutAttemptOutcome::Unknown),
+        RolloutAttemptObservation::Duplicate(reference) => {
+            (RolloutReleaseState::Uncertain, Some(reference), RolloutAttemptOutcome::Unknown)
         }
-        WorldAttemptObservation::Conflict(reference) => {
-            (WorldReleaseState::Conflict, Some(reference), WorldAttemptOutcome::Unknown)
+        RolloutAttemptObservation::Conflict(reference) => {
+            (RolloutReleaseState::Conflict, Some(reference), RolloutAttemptOutcome::Unknown)
         }
     };
-    WorldAttemptRecord {
+    RolloutAttemptRecord {
         reservation_ref: dispatch.reservation_ref.clone(),
         attempt_ref: dispatch.attempt_ref.clone(),
         state,
@@ -103,15 +117,15 @@ pub fn classify_attempt_observation(
     }
 }
 
-pub fn acknowledge_attempt(record: &WorldAttemptRecord) -> Result<WorldAttemptRecord, WorldPromotionIssue> {
-    if record.state != WorldReleaseState::Observed
+pub fn acknowledge_attempt(record: &RolloutAttemptRecord) -> Result<RolloutAttemptRecord, RolloutIssue> {
+    if record.state != RolloutReleaseState::Observed
         || record.observation_ref.is_none()
-        || record.outcome != WorldAttemptOutcome::Succeeded
+        || record.outcome != RolloutAttemptOutcome::Succeeded
     {
-        return Err(WorldPromotionIssue::ReservationNotCommitted);
+        return Err(RolloutIssue::ReservationNotCommitted);
     }
     let mut acknowledged = record.clone();
-    acknowledged.state = WorldReleaseState::Acknowledged;
+    acknowledged.state = RolloutReleaseState::Acknowledged;
     acknowledged.external_completion_proven = true;
     Ok(acknowledged)
 }
@@ -120,33 +134,32 @@ pub fn acknowledge_attempt(record: &WorldAttemptRecord) -> Result<WorldAttemptRe
 /// leaves `Uncertain` in the same transition as its attempt.
 // r[impl molten.world_commit.promotion_atomic_dispatch_and_readback]
 pub fn abandon_uncertain_attempt(
-    plan: &WorldPromotionPlan,
-    reservation: &WorldReleaseReservation,
-    record: &WorldAttemptRecord,
-    is_unknown_outcome_acknowledged: bool,
-) -> Result<WorldAbandonment, Vec<WorldPromotionIssue>> {
-    if record.state != WorldReleaseState::Uncertain
+    plan: &RolloutBlueprint,
+    reservation: &RolloutReleaseReservation,
+    record: &RolloutAttemptRecord,
+    unknown_outcome: UnknownOutcomeAck,
+) -> Result<RolloutAbandonment, Vec<RolloutIssue>> {
+    if record.state != RolloutReleaseState::Uncertain
         || record.reservation_ref != reservation.reservation_ref
-        || reservation.state != WorldReleaseState::Uncertain
+        || reservation.state != RolloutReleaseState::Uncertain
     {
-        return Err(vec![WorldPromotionIssue::ReservationNotCommitted]);
+        return Err(vec![RolloutIssue::ReservationNotCommitted]);
     }
     let shared = shared_release_operation(plan, &reservation.reservation_ref)?;
     transactional_reconciliation_core::abandon_attempt(
         transactional_reconciliation_core::AttemptState::PendingUnobserved(shared.initial_attempt),
-        if is_unknown_outcome_acknowledged {
-            transactional_reconciliation_core::UnknownOutcomeAcknowledgement::Accepted
-        } else {
-            transactional_reconciliation_core::UnknownOutcomeAcknowledgement::Missing
+        match unknown_outcome {
+            UnknownOutcomeAck::Accepted => transactional_reconciliation_core::UnknownOutcomeAcknowledgement::Accepted,
+            UnknownOutcomeAck::Missing => transactional_reconciliation_core::UnknownOutcomeAcknowledgement::Missing,
         },
     )
-    .map_err(transaction_error)?;
+    .map_err(tx_error)?;
     let mut attempt = record.clone();
-    attempt.state = WorldReleaseState::Abandoned;
+    attempt.state = RolloutReleaseState::Abandoned;
     attempt.external_completion_proven = false;
     let mut abandoned_reservation = reservation.clone();
-    abandoned_reservation.state = WorldReleaseState::Abandoned;
-    Ok(WorldAbandonment {
+    abandoned_reservation.state = RolloutReleaseState::Abandoned;
+    Ok(RolloutAbandonment {
         attempt,
         reservation: abandoned_reservation,
     })
@@ -154,52 +167,52 @@ pub fn abandon_uncertain_attempt(
 
 /// The attempt identity a reservation's first dispatch must use.
 pub fn initial_attempt_ref(
-    reservation: &WorldReleaseReservation,
-) -> Result<WorldReleaseAttemptRef, Vec<WorldPromotionIssue>> {
+    reservation: &RolloutReleaseReservation,
+) -> Result<WorldReleaseAttemptRef, Vec<RolloutIssue>> {
     super::planning::expected_attempt_ref(reservation)
 }
 
-pub fn blocked_reservation(reservation: &WorldReleaseReservation) -> WorldReleaseReservation {
+pub fn blocked_reservation(reservation: &RolloutReleaseReservation) -> RolloutReleaseReservation {
     let mut blocked = reservation.clone();
-    blocked.state = WorldReleaseState::Blocked;
+    blocked.state = RolloutReleaseState::Blocked;
     blocked
 }
 
-pub fn denied_reservation(reservation: &WorldReleaseReservation) -> WorldReleaseReservation {
+pub fn denied_reservation(reservation: &RolloutReleaseReservation) -> RolloutReleaseReservation {
     let mut denied = reservation.clone();
-    denied.state = WorldReleaseState::Denied;
+    denied.state = RolloutReleaseState::Denied;
     denied
 }
 
-fn validate_dispatch(
-    plan: &WorldPromotionPlan,
-    reservation: &WorldReleaseReservation,
-    facts: &WorldDispatchFacts,
-) -> Result<(), Vec<WorldPromotionIssue>> {
+fn validate_send(
+    plan: &RolloutBlueprint,
+    reservation: &RolloutReleaseReservation,
+    facts: &RolloutSendFacts,
+) -> Result<(), Vec<RolloutIssue>> {
     let mut issues = Vec::with_capacity(MAX_WORLD_PROMOTION_DIAGNOSTICS);
     let is_known = plan.reservations.iter().any(|expected| {
         expected.reservation_ref == reservation.reservation_ref && expected.intent_ref == reservation.intent_ref
     });
-    if !is_known || !matches!(reservation.state, WorldReleaseState::Committed | WorldReleaseState::Claimed) {
-        issues.push(WorldPromotionIssue::ReservationNotCommitted);
+    if !is_known || !matches!(reservation.state, RolloutReleaseState::Committed | RolloutReleaseState::Claimed) {
+        issues.push(RolloutIssue::ReservationNotCommitted);
     }
     if facts.observed_generation != reservation.generation {
-        issues.push(WorldPromotionIssue::DispatchGenerationMismatch);
+        issues.push(RolloutIssue::DispatchGenerationMismatch);
     }
     if !facts.authority_admitted {
-        issues.push(WorldPromotionIssue::DispatchAuthorityDenied);
+        issues.push(RolloutIssue::DispatchAuthorityDenied);
     }
     if !facts.policy_admitted {
-        issues.push(WorldPromotionIssue::DispatchPolicyDenied);
+        issues.push(RolloutIssue::DispatchPolicyDenied);
     }
     if !facts.capability_admitted {
-        issues.push(WorldPromotionIssue::DispatchCapabilityDenied);
+        issues.push(RolloutIssue::DispatchCapabilityDenied);
     }
     if !facts.handler_matches {
-        issues.push(WorldPromotionIssue::DispatchHandlerMismatch);
+        issues.push(RolloutIssue::DispatchHandlerMismatch);
     }
     if !facts.adapter_matches {
-        issues.push(WorldPromotionIssue::DispatchAdapterMismatch);
+        issues.push(RolloutIssue::DispatchAdapterMismatch);
     }
     if issues.is_empty() {
         Ok(())
@@ -211,20 +224,20 @@ fn validate_dispatch(
 }
 
 fn shared_release_operation<'a>(
-    plan: &'a WorldPromotionPlan,
+    plan: &'a RolloutBlueprint,
     reservation_ref: &WorldReleaseReservationRef,
-) -> Result<&'a TransactionalReleaseOperation, Vec<WorldPromotionIssue>> {
+) -> Result<&'a TransactionalReleaseOperation, Vec<RolloutIssue>> {
     plan.transaction
         .release_operations
         .iter()
         .find(|operation| &operation.reservation_ref == reservation_ref)
         .ok_or_else(|| {
-            vec![WorldPromotionIssue::TransactionalMapping(
+            vec![RolloutIssue::TransactionalMapping(
                 "release-operation-missing".to_string(),
             )]
         })
 }
 
-fn transaction_error(error: transactional_reconciliation_core::CoreError) -> Vec<WorldPromotionIssue> {
-    vec![WorldPromotionIssue::TransactionalMapping(format!("{error:?}"))]
+fn tx_error(error: transactional_reconciliation_core::CoreError) -> Vec<RolloutIssue> {
+    vec![RolloutIssue::TransactionalMapping(format!("{error:?}"))]
 }

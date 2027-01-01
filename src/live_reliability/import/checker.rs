@@ -256,7 +256,7 @@ fn project_visit<'a>(
     *remaining = (*remaining).saturating_sub(1);
     match value {
         serde_json::Value::Null => out.push(crate::codec::record("null", vec![])),
-        serde_json::Value::Bool(v) => out.push(crate::codec::bool_value(*v)),
+        serde_json::Value::Bool(v) => out.push(crate::codec::bool_value(crate::codec::BooleanAtom::from(*v))),
         serde_json::Value::Number(v) => {
             out.push(crate::codec::record("integer", vec![crate::codec::string(v.to_string())]));
         }

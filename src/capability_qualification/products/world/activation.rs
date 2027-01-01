@@ -35,16 +35,16 @@ fn branch_authority_ref() -> String {
 
 fn facts(
     runtime: &mut state::BranchRuntime,
-) -> crate::failures::Result<molten_core::world_branch_authority::WorldBranchAuthorityFacts> {
+) -> crate::failures::Result<molten_core::world_branch_authority::LineageGovFacts> {
     let scope = molten_core::world_branch_authority::NormalizedCapabilityScope::new(
         SCOPE_RESOURCE,
         ["read".to_string(), "write".to_string()],
         Some(SCOPE_LIMIT),
     )
     .map_err(|diagnostic| super::invalid(format!("branch scope: {diagnostic:?}")))?;
-    Ok(molten_core::world_branch_authority::WorldBranchAuthorityFacts {
+    Ok(molten_core::world_branch_authority::LineageGovFacts {
         capability_kind: molten_core::world_branch_authority::CapabilityKind::PublicArtifact,
-        action: molten_core::world_branch_authority::WorldBranchAction::Create,
+        action: molten_core::world_branch_authority::LineageAction::Create,
         source_branch_ref: source_branch_ref(),
         destination_branch_ref: super::runtime::reference("aspen qualification destination world branch"),
         capability_ref: branch_authority_ref(),
@@ -70,14 +70,14 @@ pub(super) fn current_facts() -> crate::failures::Result<super::super::Evidence>
             && runtime
                 .observations
                 .iter()
-                .all(molten_core::world_branch_authority::CurrentAuthorityFacts::all_current)
+                .all(molten_core::world_branch_authority::CurrentGovernanceFacts::all_current)
             && runtime.observations[0].observation_ref != runtime.observations[1].observation_ref,
     );
     evidence.check(
         "activation-admitted-on-current-facts",
         activation.is_some_and(|decision| {
             decision.allowed
-                && decision.diagnostic == molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::Admitted
+                && decision.diagnostic == molten_core::world_branch_authority::LineageGovDiagnostic::Admitted
         }),
     );
     evidence.check(
@@ -136,8 +136,7 @@ pub(super) fn revoked_denied(revoke: bool) -> crate::failures::Result<super::sup
         "activation-denied-on-current-facts",
         execution.activation.as_ref().is_some_and(|decision| {
             !decision.allowed
-                && decision.diagnostic
-                    == molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::CurrentnessDenied
+                && decision.diagnostic == molten_core::world_branch_authority::LineageGovDiagnostic::CurrentnessDenied
         }),
     );
     evidence.check("no-activation-attempted", runtime.activation_calls == 0 && execution.activation_outcome.is_none());

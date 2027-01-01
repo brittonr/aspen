@@ -4,8 +4,8 @@ pub(super) fn authenticate(
     credential: &super::wire::Credential,
 ) -> molten_node_host::error::Result<molten_world_head::WorldHeadAuthenticationResult> {
     let role = match trust.role.as_str() {
-        "maintainer" => molten_core::world_head::WorldHeadSignerRole::Maintainer,
-        "recovery" => molten_core::world_head::WorldHeadSignerRole::Recovery,
+        "maintainer" => molten_core::world_head::TipSignerRole::Maintainer,
+        "recovery" => molten_core::world_head::TipSignerRole::Recovery,
         _ => return Err(super::denied()),
     };
     let currentness_ref = artifact_auth_core::ArtifactRef {
@@ -58,13 +58,13 @@ pub(super) fn authenticate(
 /// credential has been authorized: the trusted key holds authority solely in its declared role.
 struct OperatorSigner<'a> {
     trust: &'a super::wire::Trust,
-    role: molten_core::world_head::WorldHeadSignerRole,
+    role: molten_core::world_head::TipSignerRole,
 }
 
 impl molten_world_head::WorldHeadSignerAuthorityPort for OperatorSigner<'_> {
     fn signer_authority(
         &mut self,
-        _claim: &molten_core::world_head::WorldHeadClaim,
+        _claim: &molten_core::world_head::TipClaim,
         signer: &molten_world_head::WorldHeadVerifiedSigner<'_>,
     ) -> Result<bool, molten_world_head::WorldHeadPortError> {
         let key_identity = artifact_auth_ed25519::public_key_identity(&self.trust.artifact_public_key);
@@ -83,15 +83,15 @@ mod tests {
         format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
     }
 
-    fn claim() -> molten_core::world_head::WorldHeadClaim {
-        molten_core::world_head::WorldHeadClaim {
-            branch_id: molten_core::world_head::WorldBranchId::new("main").expect("branch"),
-            branch_class: molten_core::world_head::WorldBranchClass::Local,
+    fn claim() -> molten_core::world_head::TipClaim {
+        molten_core::world_head::TipClaim {
+            branch_id: molten_core::world_head::TipBranchId::new("main").expect("branch"),
+            branch_class: molten_core::world_head::TipBranchClass::Local,
             expected_head: None,
             successor_head: molten_core::world_commit::WorldCommitRef::new(reference("root")).expect("commit ref"),
             expected_generation: 0,
             successor_generation: 1,
-            purpose: molten_core::world_head::WorldHeadPurpose::Create,
+            purpose: molten_core::world_head::TipPurpose::Create,
             policy_ref: molten_core::world_head::WorldHeadPolicyRef::new(reference("head-policy")).expect("policy ref"),
             source_heads: Vec::new(),
         }
@@ -149,22 +149,19 @@ mod tests {
         let (canonical, maintainer, _) = molten_world_head::sign_world_head_claim(
             &mut signer,
             &claim,
-            molten_core::world_head::WorldHeadSignerRole::Maintainer,
+            molten_core::world_head::TipSignerRole::Maintainer,
         )
         .expect("maintainer signature");
         let (_, recovery, _) = molten_world_head::sign_world_head_claim(
             &mut signer,
             &claim,
-            molten_core::world_head::WorldHeadSignerRole::Recovery,
+            molten_core::world_head::TipSignerRole::Recovery,
         )
         .expect("recovery signature");
 
         let admitted = super::authenticate(&canonical, &trust(&maintainer, "maintainer"), &credential(&maintainer))
             .expect("maintainer key under maintainer trust");
-        assert_eq!(
-            admitted.observation.signers[0].role,
-            Some(molten_core::world_head::WorldHeadSignerRole::Maintainer)
-        );
+        assert_eq!(admitted.observation.signers[0].role, Some(molten_core::world_head::TipSignerRole::Maintainer));
         assert!(admitted.observation.signers[0].authority_admitted);
 
         // Valid signatures whose trusted key id names a different role than the trust record.

@@ -28,6 +28,7 @@ mod witness;
 use alloc::string::ToString;
 
 pub use auth::*;
+pub use kdf::HandshakeRole;
 pub use kdf::compute_hybrid_pq_transcript_ref;
 pub use kdf::compute_npkg_v3_blake3_ref;
 pub use kdf::derive_directional_hybrid_pq_keys;

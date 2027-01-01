@@ -62,7 +62,7 @@ fn owner_ref_value(owner: &OwnerRef) -> PackedValue {
     record("owner-ref", vec![
         string(&owner.resource_ref),
         string(&owner.resource_type),
-        bool_value(owner.block_delete_on_deletion),
+        bool_value(BooleanAtom::from(owner.block_delete_on_deletion)),
     ])
 }
 

@@ -9,7 +9,7 @@ use crate::no_std_prelude::*;
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 #[octet::sealed_enum]
-pub enum ActorPhase {
+pub enum EntityPhase {
     Dormant,
     Starting,
     Running,
@@ -19,7 +19,7 @@ pub enum ActorPhase {
     Recovering,
 }
 
-impl ActorPhase {
+impl EntityPhase {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Dormant => "dormant",
@@ -35,7 +35,7 @@ impl ActorPhase {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct AppliedActorOperation {
+pub struct AppliedEntityOperation {
     pub request_ref: String,
     pub operation_ref: String,
     pub operation_kind: String,
@@ -43,7 +43,7 @@ pub struct AppliedActorOperation {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ActorState {
+pub struct EntityLedger {
     pub schema: String,
     pub actor_key_ref: String,
     pub profile_ref: String,
@@ -52,7 +52,7 @@ pub struct ActorState {
     pub extension_generation: u64,
     pub lifecycle_sequence: u64,
     pub revision: u64,
-    pub phase: ActorPhase,
+    pub phase: EntityPhase,
     pub checkpoint_ref: Option<String>,
     pub durable_state_ref: Option<String>,
     pub active_wake_ref: Option<String>,
@@ -60,10 +60,10 @@ pub struct ActorState {
     pub mailbox_revision: u64,
     pub last_activity_tick: u64,
     pub completed_event_refs: Vec<String>,
-    pub applied_operations: alloc::collections::BTreeMap<String, AppliedActorOperation>,
+    pub applied_operations: alloc::collections::BTreeMap<String, AppliedEntityOperation>,
 }
 
-impl ActorState {
+impl EntityLedger {
     #[must_use]
     pub fn dormant(
         actor_key_ref: impl Into<String>,
@@ -81,7 +81,7 @@ impl ActorState {
             extension_generation,
             lifecycle_sequence: ADDRESSABLE_ACTOR_INITIAL_SEQUENCE,
             revision: ADDRESSABLE_ACTOR_INITIAL_REVISION,
-            phase: ActorPhase::Dormant,
+            phase: EntityPhase::Dormant,
             checkpoint_ref: None,
             durable_state_ref: None,
             active_wake_ref: None,

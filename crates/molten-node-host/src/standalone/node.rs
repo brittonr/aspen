@@ -1,8 +1,8 @@
 //! Runtime lifecycle, `SO_PEERCRED` session delegation, verification, and cluster handoff for
-//! [`LocalPersonalNode`].
+//! [`LocalPersonalInstance`].
 
 /// Zero-ceremony single-node personal-vault host profile.
-pub struct LocalPersonalNode {
+pub struct LocalPersonalInstance {
     pub(super) node_id: String,
     pub(super) owner_uid: u32,
     pub(super) session_ttl_ticks: u64,
@@ -16,10 +16,10 @@ pub struct LocalPersonalNode {
     startup_metrics: super::ColdStartMetrics,
 }
 
-impl std::fmt::Debug for LocalPersonalNode {
+impl std::fmt::Debug for LocalPersonalInstance {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
-            .debug_struct("LocalPersonalNode")
+            .debug_struct("LocalPersonalInstance")
             .field("node_id", &self.node_id)
             .field("owner_uid", &self.owner_uid)
             .field("trust_root_ref", &self.trust_root_ref)
@@ -30,7 +30,7 @@ impl std::fmt::Debug for LocalPersonalNode {
     }
 }
 
-impl LocalPersonalNode {
+impl LocalPersonalInstance {
     /// Open or bootstrap a single-node personal-vault host profile under `root`.
     ///
     /// Performs zero Raft quorum wait, enforces strict `0600` permissions on the
@@ -38,7 +38,7 @@ impl LocalPersonalNode {
     /// fail-closed, and recovers any persisted logical tick monotonically.
     pub fn open(
         root: &crate::node_state::DirectoryRoot,
-        config: super::LocalPersonalNodeConfig,
+        config: super::LocalPersonalConfig,
     ) -> crate::error::Result<Self> {
         let clock = cap_std::time::MonotonicClock::new(cap_std::ambient_authority());
         Self::open_with_clock(root, config, &clock)
@@ -48,11 +48,11 @@ impl LocalPersonalNode {
     /// monotonic clock capability.
     pub fn open_with_clock(
         root: &crate::node_state::DirectoryRoot,
-        config: super::LocalPersonalNodeConfig,
+        config: super::LocalPersonalConfig,
         clock: &cap_std::time::MonotonicClock,
     ) -> crate::error::Result<Self> {
         let started = clock.now();
-        super::storage::validate_node_id(&config.node_id)?;
+        super::storage::validate_instance_id(&config.node_id)?;
         if config.session_ttl_ticks == 0 {
             return Err(crate::error::Failure::invalid_harness(
                 "local personal node session_ttl_ticks must be positive",

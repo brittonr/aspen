@@ -57,7 +57,7 @@ impl<'a> LocalWorldHeadSigningAdapter<'a> {
 impl WorldHeadSigningPort for LocalWorldHeadSigningAdapter<'_> {
     fn signer_identity(
         &mut self,
-        role: molten_core::world_head::WorldHeadSignerRole,
+        role: molten_core::world_head::TipSignerRole,
         policy_ref: &molten_core::world_head::WorldHeadPolicyRef,
     ) -> Result<super::WorldHeadSignerIdentity, super::WorldHeadPortError> {
         let resolved = self.resolve(policy_ref)?;
@@ -73,7 +73,7 @@ impl WorldHeadSigningPort for LocalWorldHeadSigningAdapter<'_> {
     fn sign_statement(
         &mut self,
         statement: &artifact_auth_core::ArtifactStatement,
-        _role: molten_core::world_head::WorldHeadSignerRole,
+        _role: molten_core::world_head::TipSignerRole,
         policy_ref: &molten_core::world_head::WorldHeadPolicyRef,
     ) -> Result<super::WorldHeadSignatureCarrier, super::WorldHeadPortError> {
         let resolved = self.resolve(policy_ref)?;
@@ -97,14 +97,14 @@ const SIGNER_KEY_ID_PREFIX: &str = "world-head-";
 const SIGNER_KEY_ID_SUFFIX: &str = "-authority-key";
 
 /// The signed Artifact Auth key id naming a world-head signer role.
-pub fn world_head_signer_key_id(role: molten_core::world_head::WorldHeadSignerRole) -> String {
+pub fn world_head_signer_key_id(role: molten_core::world_head::TipSignerRole) -> String {
     format!("{SIGNER_KEY_ID_PREFIX}{}{SIGNER_KEY_ID_SUFFIX}", role.as_str())
 }
 
 /// The role a trusted, signed key id names; `None` when the key id names no world-head role.
-pub fn world_head_signer_role(key_id: &str) -> Option<molten_core::world_head::WorldHeadSignerRole> {
+pub fn world_head_signer_role(key_id: &str) -> Option<molten_core::world_head::TipSignerRole> {
     let role = key_id.strip_prefix(SIGNER_KEY_ID_PREFIX)?.strip_suffix(SIGNER_KEY_ID_SUFFIX)?;
-    molten_core::world_head::WorldHeadSignerRole::parse(role).ok()
+    molten_core::world_head::TipSignerRole::parse(role).ok()
 }
 
 fn signing_error(error: molten_node_host::error::Failure) -> super::WorldHeadPortError {

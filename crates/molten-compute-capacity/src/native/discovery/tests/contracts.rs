@@ -92,7 +92,7 @@ fn fleet_gres_projection_matches_kiln_strict_schema_across_hardware_profiles() {
     assert_eq!(decoded.free_storage_mib, 123_456);
     assert!(decoded.cgroup_v2_delegated);
 
-    let deductions = molten_node_host::compute_agent::HostReservationDeductions {
+    let deductions = molten_node_host::compute_agent::ReservationDeductions {
         reserved_cpu_cores: 2,
         reserved_memory_mib: 1_024,
     };
@@ -115,7 +115,7 @@ fn fleet_gres_projection_matches_kiln_strict_schema_across_hardware_profiles() {
 fn assert_fleet_offer_root_fields(
     parsed: &serde_json::Value,
     inventory: &HostAcceleratorInventory,
-    deductions: molten_node_host::compute_agent::HostReservationDeductions,
+    deductions: molten_node_host::compute_agent::ReservationDeductions,
 ) {
     let root = parsed.as_object().expect("root object");
     let root_keys: std::collections::BTreeSet<&str> = root.keys().map(String::as_str).collect();

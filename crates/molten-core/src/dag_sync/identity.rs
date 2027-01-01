@@ -7,11 +7,11 @@ const PLAN_IDENTITY_CONTEXT: &str = "onixresearch.molten.dag-sync.plan.identity.
 
 // r[impl molten.dag_sync.strategy_profiles]
 pub(super) fn assigned_peer(
-    strategy: DagSyncStrategy,
-    object_ref: &DagObjectRef,
-    peers: &alloc::collections::BTreeSet<DagPeerId>,
-) -> Option<DagPeerId> {
-    if strategy != DagSyncStrategy::PeerPartitioned || peers.is_empty() {
+    strategy: GraphPullStrategy,
+    object_ref: &GraphObjectRef,
+    peers: &alloc::collections::BTreeSet<GraphPeerId>,
+) -> Option<GraphPeerId> {
+    if strategy != GraphPullStrategy::PeerPartitioned || peers.is_empty() {
         return None;
     }
     let digest = blake3::hash(object_ref.as_str().as_bytes());
@@ -25,33 +25,33 @@ pub(super) fn assigned_peer(
 
 pub(super) fn progress_schema_refs(
     root_refs: &[DagRootRef],
-    roots: &alloc::collections::BTreeMap<DagRootRef, &DagRoot>,
+    roots: &alloc::collections::BTreeMap<DagRootRef, &GraphRoot>,
     reachable: &alloc::collections::BTreeSet<DagNodeRef>,
-    nodes: &alloc::collections::BTreeMap<DagNodeRef, &DagNode>,
-) -> Result<Vec<DagSchemaRef>, DagSyncIssue> {
+    nodes: &alloc::collections::BTreeMap<DagNodeRef, &GraphNode>,
+) -> Result<Vec<DagSchemaRef>, GraphPullError> {
     let mut schema_refs = alloc::collections::BTreeSet::new();
     for root_ref in root_refs {
-        let root = roots.get(root_ref).ok_or(DagSyncIssue::UnknownRoot)?;
+        let root = roots.get(root_ref).ok_or(GraphPullError::UnknownRoot)?;
         schema_refs.insert(root.schema_ref.clone());
     }
     for node_ref in reachable {
-        let node = nodes.get(node_ref).ok_or(DagSyncIssue::UnknownEdgeTarget)?;
+        let node = nodes.get(node_ref).ok_or(GraphPullError::UnknownEdgeTarget)?;
         schema_refs.insert(node.schema_ref.clone());
     }
     Ok(schema_refs.into_iter().collect())
 }
 
-pub(super) struct PlanIdentityInput<'a> {
-    pub request: &'a DagSyncRequest,
+pub(super) struct PlanDigestInput<'a> {
+    pub request: &'a GraphPullRequest,
     pub roots: &'a [DagRootRef],
     pub schemas: &'a [DagSchemaRef],
-    pub peers: &'a [DagPeerId],
+    pub peers: &'a [GraphPeerId],
     pub nodes: &'a [DagNodeRef],
-    pub requests: &'a [DagFetchRequest],
+    pub requests: &'a [GraphFetchRequest],
 }
 
 // r[impl molten.dag_sync.strategy_profiles]
-pub(super) fn identify_plan(input: &PlanIdentityInput<'_>) -> Result<DagPlanRef, DagSyncIssue> {
+pub(super) fn identify_plan(input: &PlanDigestInput<'_>) -> Result<DagPlanRef, GraphPullError> {
     let mut hasher = blake3::Hasher::new_derive_key(PLAN_IDENTITY_CONTEXT);
     update(&mut hasher, input.request.epoch_ref.as_str())?;
     update(&mut hasher, &input.request.generation.to_string())?;
@@ -72,11 +72,11 @@ pub(super) fn identify_plan(input: &PlanIdentityInput<'_>) -> Result<DagPlanRef,
     for fetch in input.requests {
         update(&mut hasher, fetch.object_ref.kind())?;
         update(&mut hasher, fetch.object_ref.as_str())?;
-        update(&mut hasher, fetch.assigned_peer.as_ref().map_or("", DagPeerId::as_str))?;
+        update(&mut hasher, fetch.assigned_peer.as_ref().map_or("", GraphPeerId::as_str))?;
     }
     Ok(DagPlanRef::generated(hasher.finalize()))
 }
 
-fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), DagSyncIssue> {
-    crate::shared::hash_be_len_prefixed_text(hasher, value).ok_or(DagSyncIssue::StepBoundExceeded)
+fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), GraphPullError> {
+    crate::shared::hash_be_len_prefixed_text(hasher, value).ok_or(GraphPullError::StepBoundExceeded)
 }

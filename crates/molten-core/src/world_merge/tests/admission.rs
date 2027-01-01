@@ -9,19 +9,19 @@ mod failclosed;
 const EXPECTED_OUTPUT_ROOTS: usize = 2;
 
 struct TestHandler {
-    profile: WorldApplicationHandlerProfile,
+    profile: JoinApplicationHandlerProfile,
     requested_effect: bool,
 }
 
 impl WorldMergeHandler for TestHandler {
-    fn profile(&self) -> &WorldApplicationHandlerProfile {
+    fn profile(&self) -> &JoinApplicationHandlerProfile {
         &self.profile
     }
 
-    fn merge(&self, input: &WorldApplicationMergeInput<'_>) -> Result<WorldApplicationMergeOutput, &'static str> {
+    fn merge(&self, input: &JoinApplicationJoinInput<'_>) -> Result<JoinApplicationJoinOutput, &'static str> {
         let mut output = input.left.to_vec();
         output.extend_from_slice(input.right);
-        Ok(WorldApplicationMergeOutput {
+        Ok(JoinApplicationJoinOutput {
             canonical_bytes: output,
             requested_effect: self.requested_effect,
         })
@@ -32,8 +32,8 @@ impl WorldMergeHandler for TestHandler {
 fn ancestor_replacement_and_stable_plan_identity_preserve_all_sources() {
     // r[verify molten.world_merge.admission]
     let input = request();
-    let first = plan_world_merge(input.clone(), Vec::new(), None).expect("merge plan");
-    let second = plan_world_merge(input, Vec::new(), None).expect("stable merge plan");
+    let first = plan_join(input.clone(), Vec::new(), None).expect("merge plan");
+    let second = plan_join(input, Vec::new(), None).expect("stable merge plan");
 
     assert_eq!(first, second);
     assert_eq!(first.outputs.len(), EXPECTED_OUTPUT_ROOTS);
@@ -47,18 +47,18 @@ fn ancestor_replacement_and_stable_plan_identity_preserve_all_sources() {
         .expect("durable output");
     assert!(matches!(
         &durable.output,
-        WorldMergeOutput::Selected(selected) if selected == &root(crate::world_commit::RootKind::DurableState, "left-state")
+        JoinOutput::Selected(selected) if selected == &root(crate::world_commit::RootKind::DurableState, "left-state")
     ));
 }
 
 #[test]
-fn keyed_values_merge_disjoint_changes_and_preserve_concurrent_conflicts() {
+fn keyed_values_join_disjoint_changes_and_preserve_concurrent_conflicts() {
     // r[verify molten.world_merge.handlers]
     let mut input = request();
     input
         .profile
         .root_modes
-        .insert(crate::world_commit::RootKind::DurableState, WorldMergeMode::KeyedDurableValues);
+        .insert(crate::world_commit::RootKind::DurableState, JoinMode::KeyedDurableValues);
     {
         let durable = input
             .roots
@@ -69,13 +69,13 @@ fn keyed_values_merge_disjoint_changes_and_preserve_concurrent_conflicts() {
         durable.left = keyed("left", &[("a", "left-a"), ("b", "base-b")]);
         durable.right = keyed("right", &[("a", "base-a"), ("b", "right-b")]);
     }
-    let merged = plan_world_merge(input.clone(), Vec::new(), None).expect("disjoint keyed merge");
+    let merged = plan_join(input.clone(), Vec::new(), None).expect("disjoint keyed merge");
     let output = merged
         .outputs
         .iter()
         .find(|output| output.kind == crate::world_commit::RootKind::DurableState)
         .expect("generated durable output");
-    let WorldMergeOutput::Generated(generated) = &output.output else {
+    let JoinOutput::Generated(generated) = &output.output else {
         panic!("keyed durable output is generated data");
     };
     assert_eq!(generated.values["a"], b"left-a");
@@ -87,7 +87,7 @@ fn keyed_values_merge_disjoint_changes_and_preserve_concurrent_conflicts() {
         .find(|root| root.kind == crate::world_commit::RootKind::DurableState)
         .expect("durable input")
         .right = keyed("right", &[("a", "right-a"), ("b", "base-b")]);
-    let conflicted = plan_world_merge(input, Vec::new(), None).expect("conflict plan");
+    let conflicted = plan_join(input, Vec::new(), None).expect("conflict plan");
     assert!(conflicted.conflicts.iter().any(|conflict| conflict.key.as_deref() == Some("a")));
     assert!(!conflicted.outputs.iter().any(|output| output.kind == crate::world_commit::RootKind::DurableState));
 }
@@ -96,7 +96,7 @@ fn keyed_values_merge_disjoint_changes_and_preserve_concurrent_conflicts() {
 fn pure_application_handler_is_exact_and_effect_requests_are_denied() {
     // r[verify molten.world_merge.handlers]
     let mut input = request();
-    let handler_profile = WorldApplicationHandlerProfile {
+    let handler_profile = JoinApplicationHandlerProfile {
         handler_ref: WorldMergeHandlerRef::new(reference("handler")).expect("handler ref"),
         behavior_ref: WorldMergeHandlerRef::new(reference("handler-behavior")).expect("behavior ref"),
         input_schema: schema("schema-schema"),
@@ -105,12 +105,9 @@ fn pure_application_handler_is_exact_and_effect_requests_are_denied() {
         max_output_bytes: input.bounds.max_value_bytes,
         pure: true,
     };
-    input
-        .profile
-        .root_modes
-        .insert(crate::world_commit::RootKind::Schema, WorldMergeMode::ApplicationHandler);
+    input.profile.root_modes.insert(crate::world_commit::RootKind::Schema, JoinMode::ApplicationHandler);
     input.profile.handlers.insert(crate::world_commit::RootKind::Schema, handler_profile.clone());
-    input.roots.push(WorldMergeRootInput {
+    input.roots.push(JoinRootInput {
         kind: crate::world_commit::RootKind::Schema,
         base: value(crate::world_commit::RootKind::Schema, "base"),
         left: value(crate::world_commit::RootKind::Schema, "left"),
@@ -120,10 +117,10 @@ fn pure_application_handler_is_exact_and_effect_requests_are_denied() {
         profile: handler_profile.clone(),
         requested_effect: false,
     };
-    let plan = plan_world_merge(input.clone(), Vec::new(), Some(&handler)).expect("application merge");
+    let plan = plan_join(input.clone(), Vec::new(), Some(&handler)).expect("application merge");
     assert!(plan.outputs.iter().any(|output| {
         output.kind == crate::world_commit::RootKind::Schema
-            && matches!(&output.output, WorldMergeOutput::Generated(generated) if generated.bytes.is_some())
+            && matches!(&output.output, JoinOutput::Generated(generated) if generated.bytes.is_some())
     }));
 
     let effectful = TestHandler {
@@ -131,9 +128,9 @@ fn pure_application_handler_is_exact_and_effect_requests_are_denied() {
         requested_effect: true,
     };
     assert!(
-        plan_world_merge(input, Vec::new(), Some(&effectful))
+        plan_join(input, Vec::new(), Some(&effectful))
             .expect_err("effectful handler denied")
-            .contains(&WorldMergeIssue::HandlerEffectRequested(crate::world_commit::RootKind::Schema))
+            .contains(&JoinIssue::HandlerEffectRequested(crate::world_commit::RootKind::Schema))
     );
 }
 
@@ -152,39 +149,39 @@ fn absent_outputs_are_admitted_only_under_present_root_profiles() {
         artifact.left = absent(Some(schema("artifact-schema")));
         artifact.right = absent(Some(schema("artifact-schema")));
     }
-    let plan = plan_world_merge(absent_request.clone(), Vec::new(), None).expect("absent artifact output");
+    let plan = plan_join(absent_request.clone(), Vec::new(), None).expect("absent artifact output");
     let artifact = plan
         .outputs
         .iter()
         .find(|output| output.kind == crate::world_commit::RootKind::Artifact)
         .expect("artifact output");
-    assert_eq!(artifact.output, WorldMergeOutput::Absent);
+    assert_eq!(artifact.output, JoinOutput::Absent);
 
     let mut incompatible = absent_request.clone();
     incompatible.roots[0].right = absent(None);
     assert!(
-        plan_world_merge(incompatible, Vec::new(), None)
+        plan_join(incompatible, Vec::new(), None)
             .expect_err("incompatible absent metadata denied")
-            .contains(&WorldMergeIssue::IncompatibleSchema(crate::world_commit::RootKind::Artifact))
+            .contains(&JoinIssue::IncompatibleSchema(crate::world_commit::RootKind::Artifact))
     );
 
     let mut content_mode = absent_request.clone();
     content_mode
         .profile
         .root_modes
-        .insert(crate::world_commit::RootKind::Artifact, WorldMergeMode::KeyedDurableValues);
+        .insert(crate::world_commit::RootKind::Artifact, JoinMode::KeyedDurableValues);
     assert!(
-        plan_world_merge(content_mode, Vec::new(), None)
+        plan_join(content_mode, Vec::new(), None)
             .expect_err("content-producing profile requires a present root")
-            .contains(&WorldMergeIssue::UnsupportedAbsence(crate::world_commit::RootKind::Artifact))
+            .contains(&JoinIssue::UnsupportedAbsence(crate::world_commit::RootKind::Artifact))
     );
 
     let mut undeclared = absent_request.clone();
     undeclared.roots[0].kind = crate::world_commit::RootKind::Policy;
     assert!(
-        plan_world_merge(undeclared, Vec::new(), None)
+        plan_join(undeclared, Vec::new(), None)
             .expect_err("undeclared kind cannot be absent")
-            .contains(&WorldMergeIssue::ModeNotDeclared(crate::world_commit::RootKind::Policy))
+            .contains(&JoinIssue::ModeNotDeclared(crate::world_commit::RootKind::Policy))
     );
 
     let mut runtime = absent_request;
@@ -192,11 +189,11 @@ fn absent_outputs_are_admitted_only_under_present_root_profiles() {
     runtime
         .profile
         .root_modes
-        .insert(crate::world_commit::RootKind::Tasks, WorldMergeMode::AncestorReplacement);
+        .insert(crate::world_commit::RootKind::Tasks, JoinMode::AncestorReplacement);
     assert!(
-        plan_world_merge(runtime, Vec::new(), None)
+        plan_join(runtime, Vec::new(), None)
             .expect_err("runtime-sensitive absence denied")
-            .contains(&WorldMergeIssue::RuntimeSensitiveRoot(crate::world_commit::RootKind::Tasks))
+            .contains(&JoinIssue::RuntimeSensitiveRoot(crate::world_commit::RootKind::Tasks))
     );
 }
 
@@ -207,7 +204,7 @@ fn absent_and_generated_empty_outputs_have_distinct_plan_identities() {
     input
         .profile
         .root_modes
-        .insert(crate::world_commit::RootKind::DurableState, WorldMergeMode::KeyedDurableValues);
+        .insert(crate::world_commit::RootKind::DurableState, JoinMode::KeyedDurableValues);
     {
         let durable = input
             .roots
@@ -218,13 +215,13 @@ fn absent_and_generated_empty_outputs_have_distinct_plan_identities() {
         durable.left = keyed("left", &[]);
         durable.right = keyed("right", &[]);
     }
-    let mut generated = plan_world_merge(input, Vec::new(), None).expect("generated empty plan");
+    let mut generated = plan_join(input, Vec::new(), None).expect("generated empty plan");
     let is_empty_generated = generated
         .outputs
         .iter()
         .find(|output| output.kind == crate::world_commit::RootKind::DurableState)
         .is_some_and(|output| {
-            matches!(&output.output, WorldMergeOutput::Generated(output) if output.values.is_empty() && output.bytes.is_none())
+            matches!(&output.output, JoinOutput::Generated(output) if output.values.is_empty() && output.bytes.is_none())
         });
     assert!(is_empty_generated, "keyed empty result is generated data");
     assert!(validate_world_merge_plan(&generated).is_ok());
@@ -234,9 +231,9 @@ fn absent_and_generated_empty_outputs_have_distinct_plan_identities() {
         .iter_mut()
         .find(|output| output.kind == crate::world_commit::RootKind::DurableState)
         .expect("generated output");
-    generated_output.output = WorldMergeOutput::Absent;
+    generated_output.output = JoinOutput::Absent;
     assert_eq!(
         validate_world_merge_plan(&generated).expect_err("absence cannot reuse generated identity"),
-        WorldMergeIssue::PlanIdentityMismatch
+        JoinIssue::PlanIdentityMismatch
     );
 }

@@ -8,7 +8,7 @@ impl crate::fabric_execution::ExecutionOutputPublisher for Publisher {
         _operation_ref: &str,
         stream: &crate::fabric_execution::RetainedStream,
     ) -> Result<crate::fabric_execution::PublishedStream, crate::fabric_execution::OutputPublicationError> {
-        let value = crate::system_extension::NativeCallbackValue {
+        let value = crate::system_extension::GuestCallbackValue {
             value_ref: crate::codec::content_ref_from_bytes(&stream.retained_bytes),
             bytes: stream.retained_bytes.clone(),
         };
@@ -131,9 +131,9 @@ fn prepare(
         return Err(super::invalid("native executable source gate differs from validated startup gate"));
     }
     let admitted = input.admit_manifest()?;
-    let profile = crate::system_extension::admit_native_host_profile(&input.host_profile)
+    let profile = crate::system_extension::admit_guest_daemon_profile(&input.host_profile)
         .map_err(|issues| super::invalid(format!("native profile denied: {issues:?}")))?;
-    let executable = crate::system_extension::admit_native_executable(&profile, &input.executable)
+    let executable = crate::system_extension::admit_guest_executable(&profile, &input.executable)
         .map_err(|issues| super::invalid(format!("native executable denied: {issues:?}")))?;
     let execution_profile = crate::fabric_execution::admit_profile(&input.execution_profile)?;
     let values_scope = root.ledger()?.open_subdir(&crate::node_state::RelativePath::parse(&input.cache_namespace)?)?;

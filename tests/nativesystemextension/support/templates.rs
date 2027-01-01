@@ -5,14 +5,14 @@ use molten::system_extension::*;
 use super::fixture::*;
 use super::ports::*;
 
-pub(super) fn execution_profile_descriptor() -> ExecutionProfileDescriptor {
-    ExecutionProfileDescriptor {
+pub(super) fn execution_profile_descriptor() -> RunnerSpecDescriptor {
+    RunnerSpecDescriptor {
         schema: EXECUTION_PROFILE_SCHEMA.to_string(),
         profile_id: "native-callback-live-v1".to_string(),
         profile_ref: HASH_B.to_string(),
-        kind: ExecutionProfileKind::LiveBoundedProcess,
-        platform: ExecutionPlatform::UnixProcessGroup,
-        supported_termination_scopes: vec![ExecutionTerminationScope::ProcessGroup],
+        kind: RunnerSpecKind::LiveBoundedProcess,
+        platform: RunnerPlatform::UnixProcessGroup,
+        supported_termination_scopes: vec![RunnerTerminationScope::ProcessGroup],
         max_timeout_ms: TIMEOUT_MS,
         max_stdin_bytes: CALLBACK_LIMIT,
         max_stdout_bytes: CALLBACK_LIMIT,
@@ -36,8 +36,8 @@ pub(super) fn execution_profile_descriptor() -> ExecutionProfileDescriptor {
     }
 }
 
-pub(super) fn native_profile(execution: &Profile) -> NativeHostProfile {
-    NativeHostProfile {
+pub(super) fn native_profile(execution: &Profile) -> GuestDaemonProfile {
+    GuestDaemonProfile {
         schema: NATIVE_HOST_PROFILE_SCHEMA.to_string(),
         profile_id: "native-host-local-pilot-v2".to_string(),
         profile_ref: HASH_A.to_string(),
@@ -64,8 +64,8 @@ pub(super) fn executable_evidence(
     admitted: &AdmittedManifest,
     execution: &Profile,
     executable_bytes_ref: &str,
-) -> NativeExecutableEvidence {
-    NativeExecutableEvidence {
+) -> GuestExecutableEvidence {
+    GuestExecutableEvidence {
         schema: NATIVE_EXECUTABLE_EVIDENCE_SCHEMA.to_string(),
         executable_ref: HASH_E.to_string(),
         executable_bytes_ref: executable_bytes_ref.to_string(),
@@ -86,8 +86,8 @@ pub(super) fn executable_evidence(
 }
 
 pub(super) struct ExecutionTemplateInput<'a> {
-    pub(super) native_profile: &'a AdmittedNativeHostProfile,
-    pub(super) executable: &'a AdmittedNativeExecutable,
+    pub(super) native_profile: &'a AdmittedGuestDaemonProfile,
+    pub(super) executable: &'a AdmittedGuestExecutable,
     pub(super) execution: &'a Profile,
     pub(super) executable_path: std::path::PathBuf,
     pub(super) instance_id: String,
@@ -108,7 +108,7 @@ pub(super) fn execution_template(input: ExecutionTemplateInput<'_>) -> Execution
         executable: executable.clone(),
         admitted: admitted.clone(),
         request: execution_request(executable, execution, admitted),
-        authority: ExecutionAuthorityFacts {
+        authority: RunnerAuthorityFacts {
             authority_ref: executable.executable.authority_ref.clone(),
             executable_authority_ref: HASH_A.to_string(),
             provenance_ref: executable.executable.provenance_ref.clone(),
@@ -126,7 +126,7 @@ pub(super) fn execution_template(input: ExecutionTemplateInput<'_>) -> Execution
             generation: GENERATION,
             profile_ref: execution.profile.descriptor.profile_ref.clone(),
         },
-        resources: ExecutionResourceGrant {
+        resources: RunnerResourceGrant {
             memory_bytes: CALLBACK_LIMIT + DIAGNOSTIC_LIMIT,
             storage_bytes: CALLBACK_LIMIT,
             diagnostic_bytes: CALLBACK_LIMIT + DIAGNOSTIC_LIMIT,
@@ -160,11 +160,11 @@ pub(super) fn execution_template(input: ExecutionTemplateInput<'_>) -> Execution
 /// The direct, clear-environment, exact-artifact callback execution request for the admitted
 /// executable.
 fn execution_request(
-    executable: &AdmittedNativeExecutable,
+    executable: &AdmittedGuestExecutable,
     execution: &Profile,
     admitted: &AdmittedManifest,
-) -> ExecutionRequest {
-    ExecutionRequest {
+) -> RunnerJob {
+    RunnerJob {
         schema: EXECUTION_REQUEST_SCHEMA.to_string(),
         operation_ref: HASH_A.to_string(),
         idempotency_ref: HASH_B.to_string(),
@@ -178,13 +178,13 @@ fn execution_request(
         executable_identity_ref: executable.executable.executable_bytes_ref.clone(),
         arguments: Vec::new(),
         environment: Vec::new(),
-        environment_mode: ExecutionEnvironmentMode::Clear,
-        invocation_mode: ExecutionInvocationMode::Direct,
+        environment_mode: RunnerEnvironmentMode::Clear,
+        invocation_mode: RunnerInvocationMode::Direct,
         executable_resolution: ExecutableResolutionMode::ExactArtifact,
         workspace_ref: HASH_D.to_string(),
         workspace_mode: WorkspaceMode::CapabilityRoot,
         stdin_ref: Some(HASH_E.to_string()),
-        limits: ExecutionRequestLimits {
+        limits: RunnerJobLimits {
             timeout_ms: TIMEOUT_MS,
             stdin_max_bytes: CALLBACK_LIMIT,
             stdout_max_bytes: CALLBACK_LIMIT,
@@ -194,7 +194,7 @@ fn execution_request(
             concurrency_units: RESOURCE_UNITS,
             queue_units: RESOURCE_UNITS,
         },
-        termination_scope: ExecutionTerminationScope::ProcessGroup,
+        termination_scope: RunnerTerminationScope::ProcessGroup,
         accepted_exit_codes: vec![SUCCESS_EXIT_CODE],
         reject_stdout_truncation: true,
         reject_stderr_truncation: true,

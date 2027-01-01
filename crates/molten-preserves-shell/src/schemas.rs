@@ -66,7 +66,7 @@ pub fn boundary_schema_ref(spec: &BoundarySchemaSpec) -> Result<ContentRef> {
 pub fn validate_boundary_claimed_schema_ref(spec: &BoundarySchemaSpec, claimed_ref: &str) -> Result<ContentRef> {
     let expected = boundary_schema_ref(spec)?;
     let claimed = ContentRef::parse(claimed_ref).map_err(|error| {
-        MoltenError::invalid_harness(format!(
+        Failure::invalid_harness(format!(
             "{} schema validation deny: claimed schema ref is invalid using current schema {}: {error}",
             spec.family, expected
         ))
@@ -74,7 +74,7 @@ pub fn validate_boundary_claimed_schema_ref(spec: &BoundarySchemaSpec, claimed_r
     if claimed == expected {
         return Ok(expected);
     }
-    Err(MoltenError::invalid_harness(format!(
+    Err(Failure::invalid_harness(format!(
         "{} schema validation deny: stale schema ref {} expected {}",
         spec.family, claimed, expected
     )))
@@ -87,7 +87,7 @@ pub fn validate_boundary_schema(value: &IoValue, spec: &BoundarySchemaSpec) -> R
     let value_ref = canonical_content_ref(value)?;
     let arity = spec.fields.len();
     let fields = value.collect_simple_record(spec.record_label, Some(arity)).ok_or_else(|| {
-        MoltenError::invalid_harness(format!(
+        Failure::invalid_harness(format!(
             "{} schema validation deny: expected <{} ...> with arity {} using schema {}",
             spec.family, spec.record_label, arity, schema_ref
         ))

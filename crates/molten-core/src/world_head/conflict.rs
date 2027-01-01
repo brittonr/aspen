@@ -4,28 +4,23 @@ use crate::no_std_prelude::*;
 
 const WORLD_HEAD_CONFLICT_IDENTITY_DOMAIN: &str = "molten.world-head-conflict.identity.v1";
 
-pub fn classify_world_head_conflict(
-    plans: &[super::WorldHeadTransitionPlan],
+pub fn classify_tip_divergence(
+    plans: &[super::TipTransitionPlan],
     maximum: u32,
-) -> Result<Option<super::WorldHeadConflictSet>, Vec<super::WorldHeadIssue>> {
+) -> Result<Option<super::TipConflictSet>, Vec<super::TipError>> {
     if maximum == 0 {
-        return Err(vec![super::WorldHeadIssue::InvalidBounds(
-            super::WorldHeadBound::MaxConflicts,
-        )]);
+        return Err(vec![super::TipError::InvalidBounds(super::TipBound::MaxConflicts)]);
     }
-    let maximum = usize::try_from(maximum).map_err(|_| {
-        vec![super::WorldHeadIssue::InvalidBounds(
-            super::WorldHeadBound::MaxConflicts,
-        )]
-    })?;
+    let maximum =
+        usize::try_from(maximum).map_err(|_| vec![super::TipError::InvalidBounds(super::TipBound::MaxConflicts)])?;
     if plans.len() < 2 {
         return Ok(None);
     }
     if plans.len() > maximum {
-        return Err(vec![super::WorldHeadIssue::ConflictLimitExceeded]);
+        return Err(vec![super::TipError::ConflictLimitExceeded]);
     }
     let Some(first_before) = plans[0].before.as_ref() else {
-        return Err(vec![super::WorldHeadIssue::ConflictStateMismatch]);
+        return Err(vec![super::TipError::ConflictStateMismatch]);
     };
     if plans.iter().any(|plan| {
         plan.before.as_ref().is_none_or(|before| {
@@ -35,12 +30,12 @@ pub fn classify_world_head_conflict(
                 || before.policy_ref != first_before.policy_ref
         })
     }) {
-        return Err(vec![super::WorldHeadIssue::ConflictStateMismatch]);
+        return Err(vec![super::TipError::ConflictStateMismatch]);
     }
 
     let mut unique = plans
         .iter()
-        .map(|plan| super::WorldHeadConflictMember {
+        .map(|plan| super::TipConflictMember {
             claim_ref: plan.claim_ref.clone(),
             successor_head: plan.after.head.clone(),
         })
@@ -56,8 +51,8 @@ pub fn classify_world_head_conflict(
     if successor_count < 2 {
         return Ok(None);
     }
-    let conflict_ref = conflict_identity(first_before, &unique).map_err(|issue| vec![issue])?;
-    Ok(Some(super::WorldHeadConflictSet {
+    let conflict_ref = divergence_identity(first_before, &unique).map_err(|issue| vec![issue])?;
+    Ok(Some(super::TipConflictSet {
         branch_id: first_before.branch_id.clone(),
         expected_head: first_before.head.clone(),
         expected_generation: first_before.generation,
@@ -66,10 +61,10 @@ pub fn classify_world_head_conflict(
     }))
 }
 
-fn conflict_identity(
-    before: &super::WorldHeadState,
-    members: &[super::WorldHeadConflictMember],
-) -> Result<String, super::WorldHeadIssue> {
+fn divergence_identity(
+    before: &super::TipState,
+    members: &[super::TipConflictMember],
+) -> Result<String, super::TipError> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_HEAD_CONFLICT_IDENTITY_DOMAIN);
     update_bytes(&mut hasher, before.branch_id.as_str().as_bytes())?;
     update_bytes(&mut hasher, before.head.as_str().as_bytes())?;
@@ -83,15 +78,15 @@ fn conflict_identity(
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn update_bytes(hasher: &mut blake3::Hasher, bytes: &[u8]) -> Result<(), super::WorldHeadIssue> {
+fn update_bytes(hasher: &mut blake3::Hasher, bytes: &[u8]) -> Result<(), super::TipError> {
     update_length(hasher, bytes.len())?;
     hasher.update(bytes);
     Ok(())
 }
 
-fn update_length(hasher: &mut blake3::Hasher, length: usize) -> Result<(), super::WorldHeadIssue> {
-    let framed = u64::try_from(length)
-        .map_err(|_| super::WorldHeadIssue::InvalidBounds(super::WorldHeadBound::ConflictIdentityLength))?;
+fn update_length(hasher: &mut blake3::Hasher, length: usize) -> Result<(), super::TipError> {
+    let framed =
+        u64::try_from(length).map_err(|_| super::TipError::InvalidBounds(super::TipBound::ConflictIdentityLength))?;
     hasher.update(&framed.to_le_bytes());
     Ok(())
 }

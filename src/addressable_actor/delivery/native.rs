@@ -20,7 +20,7 @@ pub struct Commit {
     event_ref: String,
     generation: u64,
     sequence: u64,
-    state: crate::system_extension::NativeCallbackValue,
+    state: crate::system_extension::GuestCallbackValue,
     journal_commit_ref: String,
 }
 
@@ -63,9 +63,9 @@ impl Commit {
         let ingress = history.iter().rev().find_map(|record| {
             record.completed_operations.iter().find(|operation| {
                 operation.operation_ref == ingress_request_ref
-                    && operation.kind == crate::system_extension::NativeOperationKind::Ingress
+                    && operation.kind == crate::system_extension::GuestOperationKind::Ingress
                     && operation.generation == host.state().generation
-                    && operation.state == crate::system_extension::NativeOperationState::Terminal
+                    && operation.state == crate::system_extension::GuestOperationState::Terminal
             })
         });
         let Some(ingress) = ingress else {
@@ -113,7 +113,7 @@ impl Commit {
         Err(super::invalid("native actor callback has no exact durable semantic commit record"))
     }
 
-    pub fn state(&self) -> &crate::system_extension::NativeCallbackValue {
+    pub fn state(&self) -> &crate::system_extension::GuestCallbackValue {
         &self.state
     }
     pub fn event_ref(&self) -> &str {
@@ -183,7 +183,7 @@ impl Commit {
 
     fn validate_record(
         &self,
-        record: &crate::system_extension::NativeInstanceRecord,
+        record: &crate::system_extension::GuestInstanceRecord,
         content_ref: &str,
         generation: u64,
     ) -> crate::failures::Result<()> {
@@ -197,7 +197,7 @@ impl Commit {
                 "native actor semantic completion does not match exact instance, generation and state",
             ));
         }
-        let callback_operation_ref = crate::system_extension::native_identity_ref(&[
+        let callback_operation_ref = crate::system_extension::guest_identity_ref(&[
             "native-callback-operation-v2",
             &record.instance_id,
             &record.manifest_ref,
@@ -215,13 +215,13 @@ impl Commit {
             generation,
         );
         let is_ingress_completed = record.completed_operations.iter().any(|operation| {
-            completed(operation, crate::system_extension::NativeOperationKind::Ingress, generation)
+            completed(operation, crate::system_extension::GuestOperationKind::Ingress, generation)
                 && operation.operation_ref == self.ingress_request_ref
                 && operation.parent_ref == content_ref
                 && operation.terminal_ref.as_deref() == Some(self.callback_receipt_ref())
         });
         let is_callback_completed = record.completed_operations.iter().any(|operation| {
-            completed(operation, crate::system_extension::NativeOperationKind::Callback, generation)
+            completed(operation, crate::system_extension::GuestOperationKind::Callback, generation)
                 && operation.operation_ref == callback_operation_ref
                 && operation.parent_ref == self.event_ref
         });

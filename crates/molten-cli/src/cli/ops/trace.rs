@@ -264,7 +264,7 @@ fn sample_cli_flight_recorder() -> molten_node_host::observability::FlightRecord
             "kv-put",
             b"k=1".to_vec(),
             b"ok".to_vec(),
-            false,
+            molten_node_host::observability::EffectExportability::Exportable,
         )],
     });
     recorder

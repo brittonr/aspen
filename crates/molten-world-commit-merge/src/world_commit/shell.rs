@@ -6,11 +6,11 @@ use super::WorldRootObservationPort;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptureShellInput {
-    pub version: molten_core::world_commit::WorldCommitVersion,
+    pub version: molten_core::world_commit::RevisionVersion,
     pub profile: molten_core::world_commit::SnapshotProfile,
     pub parents: Vec<molten_core::world_commit::WorldCommitRef>,
     pub root_kinds: Vec<molten_core::world_commit::RootKind>,
-    pub bounds: molten_core::world_commit::WorldCommitBounds,
+    pub bounds: molten_core::world_commit::RevisionBounds,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,21 +47,21 @@ where
             return denied_execution(profile_ref, None, super::PublicationOutcome::NotAttempted, [port_issue(&error)]);
         }
     };
-    let request = molten_core::world_commit::CaptureRequest {
+    let request = molten_core::world_commit::RecordRequest {
         version: input.version,
         profile: input.profile.clone(),
         parents: input.parents.clone(),
         observations: materials.iter().map(|material| material.observation.clone()).collect(),
         bounds: input.bounds.clone(),
     };
-    let plan = match molten_core::world_commit::plan_capture(&request) {
+    let plan = match molten_core::world_commit::plan_record(&request) {
         Ok(plan) => plan,
         Err(issues) => {
             return denied_execution(
                 profile_ref,
                 None,
                 super::PublicationOutcome::NotAttempted,
-                issues.iter().map(molten_core::world_commit::CaptureIssue::code),
+                issues.iter().map(molten_core::world_commit::RecordError::code),
             );
         }
     };
@@ -89,7 +89,7 @@ where
             profile_ref,
             Some(&plan),
             super::PublicationOutcome::NotAttempted,
-            comparison.issues.iter().map(molten_core::world_commit::CaptureIssue::code),
+            comparison.issues.iter().map(molten_core::world_commit::RecordError::code),
         );
     }
     publish_capture(input, profile_ref, plan, store)
@@ -98,7 +98,7 @@ where
 fn publish_capture<S>(
     input: &CaptureShellInput,
     profile_ref: &str,
-    plan: molten_core::world_commit::CapturePlan,
+    plan: molten_core::world_commit::RecordPlan,
     store: &mut S,
 ) -> molten_node_host::error::Result<CaptureExecution>
 where
@@ -172,7 +172,7 @@ where
 }
 
 fn persist_missing_roots<S: WorldImmutableObjectPort>(
-    plan: &molten_core::world_commit::CapturePlan,
+    plan: &molten_core::world_commit::RecordPlan,
     materials: &[super::ObservedRootMaterial],
     objects: &mut S,
 ) -> std::result::Result<(), super::WorldCommitPortError> {
@@ -191,7 +191,7 @@ fn persist_missing_roots<S: WorldImmutableObjectPort>(
 }
 
 fn verify_root_material(
-    root: &molten_core::world_commit::WorldRootRef,
+    root: &molten_core::world_commit::RevisionRootRef,
     bytes: &[u8],
 ) -> std::result::Result<(), super::WorldCommitPortError> {
     molten_preserves_shell::strict_canonical_decode(bytes)
@@ -207,7 +207,7 @@ fn verify_root_material(
 }
 
 fn verify_durable_roots<S: WorldImmutableObjectPort>(
-    plan: &molten_core::world_commit::CapturePlan,
+    plan: &molten_core::world_commit::RecordPlan,
     objects: &S,
 ) -> std::result::Result<(), super::WorldCommitPortError> {
     for root in &plan.core.roots {
@@ -226,7 +226,7 @@ fn collect_rechecks<R: WorldRevisionRecheckPort>(
 
 fn denied_execution(
     profile_ref: &str,
-    plan: Option<&molten_core::world_commit::CapturePlan>,
+    plan: Option<&molten_core::world_commit::RecordPlan>,
     publication: super::PublicationOutcome,
     issues: impl IntoIterator<Item = String>,
 ) -> molten_node_host::error::Result<CaptureExecution> {

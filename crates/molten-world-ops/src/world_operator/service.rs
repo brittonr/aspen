@@ -6,27 +6,25 @@ const MAX_LINKS_PER_EXECUTED_OPERATION: usize = 2;
 
 #[derive(Debug)]
 pub struct WorldOperatorRun {
-    pub plan: WorldWorkflowPlan,
+    pub plan: OpsWorkflowBlueprint,
     pub request_record: CanonicalWorldOperatorRecord,
     pub plan_record: CanonicalWorldOperatorRecord,
-    pub receipt: WorldWorkflowReceipt,
+    pub receipt: OpsWorkflowVoucher,
     pub receipt_record: CanonicalWorldOperatorRecord,
-    pub summary: WorldWorkflowSummary,
+    pub summary: OpsWorkflowSummary,
     pub summary_record: CanonicalWorldOperatorRecord,
     pub rendered_summary: String,
 }
 
 // r[impl molten.world_operator.plan]
-pub fn plan_world_operator_request(
-    request: &WorldWorkflowRequest,
-) -> molten_node_host::error::Result<WorldOperatorRun> {
+pub fn plan_world_operator_request(request: &OpsWorkflowCall) -> molten_node_host::error::Result<WorldOperatorRun> {
     let plan = core_plan(request)?;
     build_run(request, plan, Vec::new(), None)
 }
 
 // r[impl molten.world_operator.composition]
 pub fn preview_world_operator_with_handlers(
-    request: &WorldWorkflowRequest,
+    request: &OpsWorkflowCall,
     handlers: &mut [&mut dyn WorldOperationHandler],
 ) -> molten_node_host::error::Result<WorldOperatorRun> {
     validate_handler_registry(handlers)?;
@@ -34,7 +32,7 @@ pub fn preview_world_operator_with_handlers(
     let mut links = Vec::with_capacity(plan.operations.len());
     let mut shell_blocker = None;
     for operation in &plan.operations {
-        if operation.state == WorldOperationPlanState::Blocked {
+        if operation.state == OpsOperationBlueprintState::Blocked {
             break;
         }
         let Some(handler) = handler_for(handlers, operation.kind) else {
@@ -42,7 +40,7 @@ pub fn preview_world_operator_with_handlers(
             break;
         };
         let link = handler.preview(&plan, operation)?;
-        let should_stop = link.state != WorldComponentCompletionState::Planned;
+        let should_stop = link.state != OpsComponentCompletionState::Planned;
         links.push(link);
         if should_stop {
             break;
@@ -53,7 +51,7 @@ pub fn preview_world_operator_with_handlers(
 
 // r[impl molten.world_operator.preview_apply]
 pub fn apply_world_operator_with_handlers(
-    request: &WorldWorkflowRequest,
+    request: &OpsWorkflowCall,
     submitted_plan_ref: &str,
     handlers: &mut [&mut dyn WorldOperationHandler],
     current_facts: &mut dyn WorldOperationCurrentFactsPort,
@@ -81,15 +79,15 @@ pub fn publish_world_operator_run(
 }
 
 fn execute_plan(
-    request: &WorldWorkflowRequest,
-    plan: WorldWorkflowPlan,
+    request: &OpsWorkflowCall,
+    plan: OpsWorkflowBlueprint,
     handlers: &mut [&mut dyn WorldOperationHandler],
     current_facts: &mut dyn WorldOperationCurrentFactsPort,
 ) -> molten_node_host::error::Result<WorldOperatorRun> {
     let mut links = Vec::with_capacity(plan.operations.len().saturating_mul(MAX_LINKS_PER_EXECUTED_OPERATION));
     let mut shell_blocker = None;
     for operation in &plan.operations {
-        if operation.state == WorldOperationPlanState::Blocked {
+        if operation.state == OpsOperationBlueprintState::Blocked {
             break;
         }
         let Some(handler) = handler_for(handlers, operation.kind) else {
@@ -99,7 +97,7 @@ fn execute_plan(
         let preview = handler.preview(&plan, operation)?;
         let preview_state = preview.state;
         links.push(preview);
-        if preview_state != WorldComponentCompletionState::Planned {
+        if preview_state != OpsComponentCompletionState::Planned {
             break;
         }
         let admission = if operation.kind.is_mutating() {
@@ -116,7 +114,7 @@ fn execute_plan(
         let outcome = handler.execute(&plan, operation, admission.as_ref())?;
         let outcome_state = outcome.state;
         links.push(outcome);
-        if outcome_state != WorldComponentCompletionState::Complete {
+        if outcome_state != OpsComponentCompletionState::Complete {
             break;
         }
     }
@@ -124,40 +122,40 @@ fn execute_plan(
 }
 
 fn current_admission(
-    plan: &WorldWorkflowPlan,
-    operation: &WorldOperationPlanNode,
+    plan: &OpsWorkflowBlueprint,
+    operation: &OpsOperationBlueprintNode,
     current_facts: &mut dyn WorldOperationCurrentFactsPort,
-) -> molten_node_host::error::Result<std::result::Result<WorldOperationApplyAdmission, WorldWorkflowBlocker>> {
+) -> molten_node_host::error::Result<std::result::Result<OpsOperationApplyAdmission, OpsWorkflowBlocker>> {
     let facts = current_facts.observe_current(plan, operation)?;
-    match admit_world_operation_apply(plan, &facts) {
+    match admit_ops_operation_apply(plan, &facts) {
         Ok(admission) => Ok(Ok(admission)),
-        Err(_) => Ok(Err(WorldWorkflowBlocker {
+        Err(_) => Ok(Err(OpsWorkflowBlocker {
             operation_id: operation.operation_id.clone(),
-            code: WorldWorkflowBlockerCode::MutableObservationDrift,
+            code: OpsWorkflowBlockerCode::MutableObservationDrift,
             evidence_ref: Some(facts.authority_observation_ref),
         })),
     }
 }
 
-fn core_plan(request: &WorldWorkflowRequest) -> molten_node_host::error::Result<WorldWorkflowPlan> {
-    plan_world_workflow(request).map_err(|issues| {
+fn core_plan(request: &OpsWorkflowCall) -> molten_node_host::error::Result<OpsWorkflowBlueprint> {
+    plan_ops_workflow(request).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("world workflow planning denied: {issues:?}"))
     })
 }
 
 fn build_run(
-    request: &WorldWorkflowRequest,
-    plan: WorldWorkflowPlan,
-    links: Vec<WorldReceiptLink>,
-    shell_blocker: Option<WorldWorkflowBlocker>,
+    request: &OpsWorkflowCall,
+    plan: OpsWorkflowBlueprint,
+    links: Vec<OpsVoucherLink>,
+    shell_blocker: Option<OpsWorkflowBlocker>,
 ) -> molten_node_host::error::Result<WorldOperatorRun> {
-    let receipt = build_world_workflow_receipt(&plan, links, shell_blocker).map_err(|issues| {
+    let receipt = build_ops_workflow_voucher(&plan, links, shell_blocker).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("world workflow receipt denied: {issues:?}"))
     })?;
-    let summary = summarize_world_workflow(&plan, &receipt).map_err(|issue| {
+    let summary = summarize_ops_workflow(&plan, &receipt).map_err(|issue| {
         molten_node_host::error::Failure::invalid_harness(format!("world workflow summary denied: {issue:?}"))
     })?;
-    let rendered_summary = render_world_workflow_summary(&summary).map_err(|issue| {
+    let rendered_summary = render_ops_workflow_summary(&summary).map_err(|issue| {
         molten_node_host::error::Failure::invalid_harness(format!("world workflow rendering denied: {issue:?}"))
     })?;
     let request_record = canonical_world_workflow_request(request, &plan)?;
@@ -196,7 +194,7 @@ fn validate_handler_registry(handlers: &[&mut dyn WorldOperationHandler]) -> mol
 
 fn handler_for<'a>(
     handlers: &'a mut [&mut dyn WorldOperationHandler],
-    kind: WorldOperationKind,
+    kind: OpsOperationKind,
 ) -> Option<&'a mut dyn WorldOperationHandler> {
     for handler in handlers {
         if handler.kind() == kind {
@@ -206,22 +204,22 @@ fn handler_for<'a>(
     None
 }
 
-fn handler_unavailable(operation: &WorldOperationPlanNode) -> WorldWorkflowBlocker {
-    WorldWorkflowBlocker {
+fn handler_unavailable(operation: &OpsOperationBlueprintNode) -> OpsWorkflowBlocker {
+    OpsWorkflowBlocker {
         operation_id: operation.operation_id.clone(),
-        code: WorldWorkflowBlockerCode::HandlerUnavailable,
+        code: OpsWorkflowBlockerCode::HandlerUnavailable,
         evidence_ref: None,
     }
 }
 
-fn stale_plan_blocker(plan: &WorldWorkflowPlan, submitted_plan_ref: &str) -> Option<WorldWorkflowBlocker> {
+fn stale_plan_blocker(plan: &OpsWorkflowBlueprint, submitted_plan_ref: &str) -> Option<OpsWorkflowBlocker> {
     plan.operations
         .iter()
         .find(|operation| operation.kind.is_mutating())
         .or_else(|| plan.operations.first())
-        .map(|operation| WorldWorkflowBlocker {
+        .map(|operation| OpsWorkflowBlocker {
             operation_id: operation.operation_id.clone(),
-            code: WorldWorkflowBlockerCode::StalePlan,
+            code: OpsWorkflowBlockerCode::StalePlan,
             evidence_ref: canonical_ref(submitted_plan_ref),
         })
 }

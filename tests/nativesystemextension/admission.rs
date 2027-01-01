@@ -10,7 +10,7 @@ use crate::support::*;
 #[derive(Clone, Default)]
 struct FencingValuePort {
     inner: std::sync::Arc<std::sync::Mutex<InMemoryCallbackValuePort>>,
-    fence: std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<std::sync::Mutex<NativeInstanceRecord>>>>>,
+    fence: std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<std::sync::Mutex<GuestInstanceRecord>>>>>,
 }
 
 impl NativeCallbackValuePort for FencingValuePort {
@@ -18,7 +18,7 @@ impl NativeCallbackValuePort for FencingValuePort {
         &mut self,
         value_ref: &str,
         maximum_bytes: u64,
-    ) -> std::result::Result<NativeCallbackValue, ValuePortFailure> {
+    ) -> std::result::Result<GuestCallbackValue, ValuePortFailure> {
         let unavailable = || {
             ValuePortFailure::new(ValuePortFailureKind::RejectedBeforeAcceptance, "fencing value port is unavailable")
         };
@@ -32,7 +32,7 @@ impl NativeCallbackValuePort for FencingValuePort {
 
     fn publish(
         &mut self,
-        value: &NativeCallbackValue,
+        value: &GuestCallbackValue,
         maximum_bytes: u64,
     ) -> std::result::Result<ValuePublicationReceipt, ValuePortFailure> {
         self.inner
@@ -55,18 +55,18 @@ struct FailingJournal {
 }
 
 impl NativeHostJournal for FailingJournal {
-    fn save_instance(&mut self, record: &NativeInstanceRecord) -> std::result::Result<CanonicalInstanceRecord, Error> {
+    fn save_instance(&mut self, record: &GuestInstanceRecord) -> std::result::Result<CanonicalInstanceRecord, Error> {
         if self.is_failing.load(std::sync::atomic::Ordering::Acquire) {
             return Err(Error::Storage("fixture journal refuses saves after the effect".to_string()));
         }
         self.inner.save_instance(record)
     }
 
-    fn latest_instance(&self, instance_id: &str) -> std::result::Result<Option<NativeInstanceRecord>, Error> {
+    fn latest_instance(&self, instance_id: &str) -> std::result::Result<Option<GuestInstanceRecord>, Error> {
         self.inner.latest_instance(instance_id)
     }
 
-    fn history(&self, instance_id: &str) -> std::result::Result<Vec<NativeInstanceRecord>, Error> {
+    fn history(&self, instance_id: &str) -> std::result::Result<Vec<GuestInstanceRecord>, Error> {
         self.inner.history(instance_id)
     }
 }
@@ -103,7 +103,7 @@ fn callback_denial(result: std::result::Result<IngressResult, Failure>) -> Strin
 
 /// One authority binding field and the edit that makes it differ from the admitted executable
 /// evidence.
-type AuthorityMutation = (&'static str, fn(&mut molten::fabric_execution::ExecutionAuthorityFacts));
+type AuthorityMutation = (&'static str, fn(&mut molten::fabric_execution::RunnerAuthorityFacts));
 
 // r[verify molten.system_extension.independent_authority_and_output_gate]
 #[test]

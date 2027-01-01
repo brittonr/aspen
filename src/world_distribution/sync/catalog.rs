@@ -4,8 +4,8 @@ use crate::world_commit::WorldImmutableObjectPort;
 pub fn load_world_dag_projection<S>(
     store: &S,
     requested: &molten_core::world_commit::WorldCommitRef,
-    bounds: &molten_core::world_commit::WorldCommitBounds,
-) -> crate::failures::Result<molten_core::world_distribution::WorldDagProjection>
+    bounds: &molten_core::world_commit::RevisionBounds,
+) -> crate::failures::Result<molten_core::world_distribution::ReplicaDagProjection>
 where
     S: WorldCommitPublicationPort + WorldImmutableObjectPort,
 {
@@ -37,7 +37,7 @@ where
         pending.extend(canonical.core.parents.iter().cloned());
         crate::bounded::push(
             &mut commits,
-            molten_core::world_distribution::WorldCommitObject {
+            molten_core::world_distribution::ReplicaCommitObject {
                 commit_ref,
                 core: canonical.core,
                 canonical_bytes: bytes,
@@ -46,23 +46,23 @@ where
             "world distribution closure commits",
         )?;
     }
-    let input = molten_core::world_distribution::WorldDagProjectionInput {
+    let input = molten_core::world_distribution::ReplicaDagProjectionInput {
         requested: requested.clone(),
         commits,
         roots: roots.into_values().collect(),
         bounds: bounds.clone(),
     };
-    molten_core::world_distribution::project_world_dag(&input).map_err(|issues| {
+    molten_core::world_distribution::project_replica_dag(&input).map_err(|issues| {
         crate::failures::Failure::invalid_harness(format!("world distribution projection denied: {issues:?}"))
     })
 }
 
 fn collect_commit_roots<S: WorldImmutableObjectPort>(
     store: &S,
-    commit_roots: &[molten_core::world_commit::WorldRootRef],
+    commit_roots: &[molten_core::world_commit::RevisionRootRef],
     roots: &mut std::collections::BTreeMap<
-        molten_core::world_commit::WorldRootRef,
-        molten_core::world_distribution::WorldRootObject,
+        molten_core::world_commit::RevisionRootRef,
+        molten_core::world_distribution::ReplicaRootObject,
     >,
 ) -> crate::failures::Result<()> {
     let schema_root = commit_roots
@@ -78,7 +78,7 @@ fn collect_commit_roots<S: WorldImmutableObjectPort>(
         })?;
         let encoded_bytes = u64::try_from(root_bytes.len())
             .map_err(|_| crate::failures::Failure::invalid_harness("world root size exceeds u64"))?;
-        let descriptor = molten_core::world_distribution::WorldRootObject {
+        let descriptor = molten_core::world_distribution::ReplicaRootObject {
             root: root.clone(),
             schema_ref: schema_ref.clone(),
             encoded_bytes,

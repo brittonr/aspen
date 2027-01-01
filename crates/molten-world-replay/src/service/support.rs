@@ -43,7 +43,7 @@ pub(super) fn validate_ref(reference: &str, field_name: &str) -> molten_node_hos
     molten_preserves_shell::require_content_ref_field(reference, field_name)
 }
 
-pub(super) fn core_issues(issues: Vec<WorldReplayIssue>) -> molten_node_host::error::Failure {
+pub(super) fn core_issues(issues: Vec<PlaybackIssue>) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("world replay denied: {issues:?}"))
 }
 
@@ -55,19 +55,15 @@ pub(super) fn placeholder_ref() -> String {
 /// The boundary facts the receipt states for the admitted observation boundary.
 // r[impl molten.world_replay_boundary.claims]
 pub(super) fn boundary_summary(
-    request: &WorldReplayPlanRequest,
+    request: &PlaybackBlueprintRequest,
     effect_attempts: u32,
-) -> molten_node_host::error::Result<ReplayBoundarySummary> {
-    let admission = admit_replay_observations(&request.boundary, &request.trace).map_err(|blockers| {
+) -> molten_node_host::error::Result<PlaybackEdgeSummary> {
+    let admission = admit_playback_observations(&request.boundary, &request.trace).map_err(|blockers| {
         molten_node_host::error::Failure::invalid_harness(format!(
             "world replay observation boundary is blocked: {blockers:?}"
         ))
     })?;
-    summarize_replay_boundary(&admission, &request.boundary, &request.trace.profile, effect_attempts).map_err(
-        |blocker| {
-            molten_node_host::error::Failure::invalid_harness(format!(
-                "world replay boundary summary failed: {blocker:?}"
-            ))
-        },
-    )
+    summarize_playback_edge(&admission, &request.boundary, &request.trace.profile, effect_attempts).map_err(|blocker| {
+        molten_node_host::error::Failure::invalid_harness(format!("world replay boundary summary failed: {blocker:?}"))
+    })
 }

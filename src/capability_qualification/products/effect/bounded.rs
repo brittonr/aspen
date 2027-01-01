@@ -152,19 +152,19 @@ pub(super) fn failure_value(failure: &crate::fabric_execution::PortFailure) -> p
         crate::codec::string(format!("{:?}", failure.kind)),
         crate::codec::string(failure.diagnostic_code),
         crate::codec::string(&failure.operation_ref),
-        crate::codec::bool_value(failure.process_observation.is_some()),
-        crate::codec::bool_value(failure.receipt.is_some()),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(failure.process_observation.is_some())),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(failure.receipt.is_some())),
     ])
 }
 
-fn descriptor() -> crate::fabric_execution::ExecutionProfileDescriptor {
-    crate::fabric_execution::ExecutionProfileDescriptor {
+fn descriptor() -> crate::fabric_execution::RunnerSpecDescriptor {
+    crate::fabric_execution::RunnerSpecDescriptor {
         schema: crate::fabric_execution::EXECUTION_PROFILE_SCHEMA.to_string(),
         profile_id: "bounded-process-live-v1".to_string(),
         profile_ref: super::reference("qualification effect execution profile declaration"),
-        kind: crate::fabric_execution::ExecutionProfileKind::LiveBoundedProcess,
-        platform: crate::fabric_execution::ExecutionPlatform::UnixProcessGroup,
-        supported_termination_scopes: vec![crate::fabric_execution::ExecutionTerminationScope::DirectChild],
+        kind: crate::fabric_execution::RunnerSpecKind::LiveBoundedProcess,
+        platform: crate::fabric_execution::RunnerPlatform::UnixProcessGroup,
+        supported_termination_scopes: vec![crate::fabric_execution::RunnerTerminationScope::DirectChild],
         max_timeout_ms: super::TIMEOUT_MS,
         max_stdin_bytes: super::STREAM_BYTES,
         max_stdout_bytes: super::STREAM_BYTES,
@@ -188,8 +188,8 @@ fn descriptor() -> crate::fabric_execution::ExecutionProfileDescriptor {
     }
 }
 
-fn execution_request(executable_identity_ref: String) -> crate::fabric_execution::ExecutionRequest {
-    crate::fabric_execution::ExecutionRequest {
+fn execution_request(executable_identity_ref: String) -> crate::fabric_execution::RunnerJob {
+    crate::fabric_execution::RunnerJob {
         schema: crate::fabric_execution::EXECUTION_REQUEST_SCHEMA.to_string(),
         operation_ref: super::reference("qualification effect operation"),
         idempotency_ref: super::reference("qualification effect idempotency"),
@@ -207,13 +207,13 @@ fn execution_request(executable_identity_ref: String) -> crate::fabric_execution
             value: "effect".to_string(),
             value_class: crate::fabric_execution::EnvironmentValueClass::Public,
         }],
-        environment_mode: crate::fabric_execution::ExecutionEnvironmentMode::Clear,
-        invocation_mode: crate::fabric_execution::ExecutionInvocationMode::Direct,
+        environment_mode: crate::fabric_execution::RunnerEnvironmentMode::Clear,
+        invocation_mode: crate::fabric_execution::RunnerInvocationMode::Direct,
         executable_resolution: crate::fabric_execution::ExecutableResolutionMode::ExactArtifact,
         workspace_ref: super::reference("qualification effect workspace"),
         workspace_mode: crate::fabric_execution::WorkspaceMode::CapabilityRoot,
         stdin_ref: None,
-        limits: crate::fabric_execution::ExecutionRequestLimits {
+        limits: crate::fabric_execution::RunnerJobLimits {
             timeout_ms: super::TIMEOUT_MS,
             stdin_max_bytes: super::STREAM_BYTES,
             stdout_max_bytes: super::STREAM_BYTES,
@@ -223,7 +223,7 @@ fn execution_request(executable_identity_ref: String) -> crate::fabric_execution
             concurrency_units: super::UNITS,
             queue_units: super::UNITS,
         },
-        termination_scope: crate::fabric_execution::ExecutionTerminationScope::DirectChild,
+        termination_scope: crate::fabric_execution::RunnerTerminationScope::DirectChild,
         accepted_exit_codes: vec![0],
         reject_stdout_truncation: true,
         reject_stderr_truncation: true,
@@ -232,8 +232,8 @@ fn execution_request(executable_identity_ref: String) -> crate::fabric_execution
     }
 }
 
-fn authority(request: &crate::fabric_execution::ExecutionRequest) -> crate::fabric_execution::ExecutionAuthorityFacts {
-    crate::fabric_execution::ExecutionAuthorityFacts {
+fn authority(request: &crate::fabric_execution::RunnerJob) -> crate::fabric_execution::RunnerAuthorityFacts {
+    crate::fabric_execution::RunnerAuthorityFacts {
         authority_ref: request.authority_ref.clone(),
         executable_authority_ref: super::reference("qualification effect executable authority"),
         provenance_ref: super::reference("qualification effect provenance"),
@@ -253,8 +253,8 @@ fn authority(request: &crate::fabric_execution::ExecutionRequest) -> crate::fabr
     }
 }
 
-const fn resources() -> crate::fabric_execution::ExecutionResourceGrant {
-    crate::fabric_execution::ExecutionResourceGrant {
+const fn resources() -> crate::fabric_execution::RunnerResourceGrant {
+    crate::fabric_execution::RunnerResourceGrant {
         memory_bytes: super::STREAM_BYTES * 4,
         storage_bytes: super::STREAM_BYTES * 4,
         diagnostic_bytes: super::STREAM_BYTES * 4,

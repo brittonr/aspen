@@ -73,7 +73,7 @@ fn admit(
     write: &redb::WriteTransaction,
     input: &super::FinalizeInput<'_>,
     admission: &mut impl super::super::WitnessRecheck,
-    observed: Option<molten_core::world_head::WorldHeadState>,
+    observed: Option<molten_core::world_head::TipState>,
 ) -> molten_node_host::error::Result<molten_core::world_witness::FinalizationPlan> {
     let durable = write.open_table(super::STAGES).map_err(super::failure)?;
     let exact = redb::ReadableTable::get(&durable, input.stage.operation_ref.as_str()).map_err(super::failure)?;

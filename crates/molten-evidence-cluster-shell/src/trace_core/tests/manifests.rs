@@ -22,7 +22,7 @@ fn status(is_passing: bool) -> &'static str {
 }
 
 fn flag(value: bool) -> IoValue {
-    molten_preserves_shell::bool_value(value)
+    molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(value))
 }
 
 pub(super) fn assert_same_bytes(kernel: &IoValue, rail: &IoValue) {

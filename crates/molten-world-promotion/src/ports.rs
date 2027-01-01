@@ -5,17 +5,17 @@ use molten_core::world_promotion::*;
 /// nonce together with the reservation and attempt writes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldOperatorMutation {
-    pub grant: WorldPromotionGrant,
-    pub validated_head: molten_core::world_head::WorldHeadState,
-    pub reservation: Option<WorldReleaseReservation>,
-    pub attempt: Option<WorldAttemptRecord>,
+    pub grant: RolloutPermit,
+    pub validated_head: molten_core::world_head::TipState,
+    pub reservation: Option<RolloutReleaseReservation>,
+    pub attempt: Option<RolloutAttemptRecord>,
 }
 
 /// A stored promotion operation identity. Records written before the identity
 /// table existed expose only their logical operation and plan identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StoredPromotionIdentity {
-    Current(WorldPromotionIdentity),
+    Current(RolloutDigest),
     Legacy {
         operation_ref: WorldPromotionOperationRef,
         plan_ref: WorldPromotionPlanRef,
@@ -25,8 +25,8 @@ pub enum StoredPromotionIdentity {
 pub trait WorldPromotionCurrentPort {
     fn observe_transaction(
         &mut self,
-        plan: &WorldPromotionPlan,
-    ) -> molten_node_host::error::Result<WorldPromotionTransactionFacts>;
+        plan: &RolloutBlueprint,
+    ) -> molten_node_host::error::Result<RolloutTransactionFacts>;
 }
 
 /// The commit half of the promotion transaction port.
@@ -36,16 +36,16 @@ pub trait WorldPromotionCommitPort {
     /// together.
     fn commit_promotion(
         &mut self,
-        plan: &WorldPromotionPlan,
+        plan: &RolloutBlueprint,
         canonical_plan: &super::CanonicalWorldPromotionRecord,
         reservations: &[super::CanonicalWorldPromotionRecord],
-        facts: &WorldPromotionTransactionFacts,
-    ) -> molten_node_host::error::Result<WorldPromotionCommitObservation>;
+        facts: &RolloutTransactionFacts,
+    ) -> molten_node_host::error::Result<RolloutCommitObservation>;
 
     fn read_back_promotion(
         &self,
-        plan: &WorldPromotionPlan,
-    ) -> molten_node_host::error::Result<WorldPromotionReadBackObservation>;
+        plan: &RolloutBlueprint,
+    ) -> molten_node_host::error::Result<RolloutReadBackObservation>;
     fn read_promotion_identity(
         &self,
         operation_ref: &WorldPromotionOperationRef,
@@ -58,28 +58,28 @@ pub trait WorldPromotionBookkeepingPort {
     fn read_reservation(
         &self,
         reservation_ref: &WorldReleaseReservationRef,
-    ) -> molten_node_host::error::Result<Option<WorldReleaseReservation>>;
+    ) -> molten_node_host::error::Result<Option<RolloutReleaseReservation>>;
 
-    fn list_reservations(&self) -> molten_node_host::error::Result<Vec<WorldReleaseReservation>>;
+    fn list_reservations(&self) -> molten_node_host::error::Result<Vec<RolloutReleaseReservation>>;
 
     fn claim_reservation(
         &mut self,
         reservation_ref: &WorldReleaseReservationRef,
-    ) -> molten_node_host::error::Result<Option<WorldReleaseReservation>>;
+    ) -> molten_node_host::error::Result<Option<RolloutReleaseReservation>>;
 
     /// Writes one reservation record after checking that its identity fields are unchanged and
     /// its state transition is allowed.
-    fn update_reservation(&mut self, reservation: &WorldReleaseReservation) -> molten_node_host::error::Result<()>;
+    fn update_reservation(&mut self, reservation: &RolloutReleaseReservation) -> molten_node_host::error::Result<()>;
 
-    fn store_attempt(&mut self, attempt: &WorldAttemptRecord) -> molten_node_host::error::Result<()>;
+    fn store_attempt(&mut self, attempt: &RolloutAttemptRecord) -> molten_node_host::error::Result<()>;
 
     fn read_attempt(
         &self,
         attempt_ref: &WorldReleaseAttemptRef,
-    ) -> molten_node_host::error::Result<Option<WorldAttemptRecord>>;
+    ) -> molten_node_host::error::Result<Option<RolloutAttemptRecord>>;
 
     /// Every stored attempt, in attempt-reference order.
-    fn list_attempts(&self) -> molten_node_host::error::Result<Vec<WorldAttemptRecord>>;
+    fn list_attempts(&self) -> molten_node_host::error::Result<Vec<RolloutAttemptRecord>>;
 }
 
 /// The atomic multi-record transitions of the promotion transaction port and the live facts they
@@ -88,16 +88,16 @@ pub trait WorldPromotionTransitionPort {
     /// Writes a reservation transition and its attempt record in one write transaction.
     fn record_attempt_transition(
         &mut self,
-        reservation: &WorldReleaseReservation,
-        attempt: &WorldAttemptRecord,
+        reservation: &RolloutReleaseReservation,
+        attempt: &RolloutAttemptRecord,
     ) -> molten_node_host::error::Result<()>;
 
     /// The live head of `branch_id` and whether `nonce` is already consumed.
     fn observe_live(
         &self,
-        branch_id: &molten_core::world_head::WorldBranchId,
-        nonce: &WorldPromotionGrantNonce,
-    ) -> molten_node_host::error::Result<WorldPromotionLiveFacts>;
+        branch_id: &molten_core::world_head::TipBranchId,
+        nonce: &RolloutPermitNonce,
+    ) -> molten_node_host::error::Result<RolloutLiveFacts>;
 
     fn apply_operator_mutation(&mut self, mutation: &WorldOperatorMutation) -> molten_node_host::error::Result<()>;
 }
@@ -114,13 +114,13 @@ impl<T> WorldPromotionTransactionPort for T where T: WorldPromotionCommitPort + 
 pub trait WorldEffectAdmissionPort {
     fn observe_dispatch(
         &mut self,
-        plan: &WorldPromotionPlan,
-        reservation: &WorldReleaseReservation,
-    ) -> molten_node_host::error::Result<WorldDispatchFacts>;
+        plan: &RolloutBlueprint,
+        reservation: &RolloutReleaseReservation,
+    ) -> molten_node_host::error::Result<RolloutSendFacts>;
 }
 
 pub trait WorldEffectDispatcherPort {
-    fn dispatch(&mut self, plan: &WorldDispatchPlan) -> molten_node_host::error::Result<WorldAttemptObservation>;
+    fn dispatch(&mut self, plan: &RolloutSendPlan) -> molten_node_host::error::Result<RolloutAttemptObservation>;
 }
 
 pub trait WorldPromotionReceiptPort {

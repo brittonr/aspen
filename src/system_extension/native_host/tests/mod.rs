@@ -21,8 +21,8 @@ const STATE_BYTES: &[u8] = b"native-state-v2";
 const OUTPUT_BYTES: &[u8] = b"native-output-v2";
 const EFFECT_REQUEST_BYTES: &[u8] = b"native-effect-request-v2";
 
-fn value(bytes: &[u8]) -> NativeCallbackValue {
-    NativeCallbackValue {
+fn value(bytes: &[u8]) -> GuestCallbackValue {
+    GuestCallbackValue {
         value_ref: crate::codec::content_ref_from_bytes(bytes),
         bytes: bytes.to_vec(),
     }
@@ -71,8 +71,8 @@ fn effect() -> TypedEffectRequest {
     }
 }
 
-fn instance() -> NativeInstanceRecord {
-    NativeInstanceRecord {
+fn instance() -> GuestInstanceRecord {
+    GuestInstanceRecord {
         schema: NATIVE_INSTANCE_STATE_SCHEMA.to_string(),
         instance_id: "native-fixture".to_string(),
         extension_id: "fixture-extension".to_string(),
@@ -94,23 +94,23 @@ fn instance() -> NativeInstanceRecord {
         event_sequence: GENERATION,
         state_ref: Some(value(STATE_BYTES).value_ref),
         checkpoint_ref: Some(HASH_A.to_string()),
-        unresolved: vec![NativeOperationRecord {
+        unresolved: vec![GuestOperationRecord {
             schema: NATIVE_OPERATION_SCHEMA.to_string(),
             operation_ref: HASH_C.to_string(),
             parent_ref: HASH_D.to_string(),
-            kind: NativeOperationKind::Effect,
+            kind: GuestOperationKind::Effect,
             generation: crate::system_extension::Generation::new(GENERATION),
-            state: NativeOperationState::Unknown,
+            state: GuestOperationState::Unknown,
             terminal_ref: None,
             is_retry_permitted: false,
         }],
-        completed_operations: vec![NativeOperationRecord {
+        completed_operations: vec![GuestOperationRecord {
             schema: NATIVE_OPERATION_SCHEMA.to_string(),
-            operation_ref: native_identity_ref(&["completed-fixture"]),
+            operation_ref: guest_identity_ref(&["completed-fixture"]),
             parent_ref: HASH_B.to_string(),
-            kind: NativeOperationKind::Callback,
+            kind: GuestOperationKind::Callback,
             generation: crate::system_extension::Generation::new(GENERATION),
-            state: NativeOperationState::Terminal,
+            state: GuestOperationState::Terminal,
             terminal_ref: Some(HASH_C.to_string()),
             is_retry_permitted: false,
         }],

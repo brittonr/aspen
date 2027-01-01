@@ -56,7 +56,7 @@ impl RootKind {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, WorldCommitReferenceError> {
+    pub fn parse(value: &str) -> Result<Self, RevisionPointerError> {
         match value {
             "artifact" => Ok(Self::Artifact),
             "schema" => Ok(Self::Schema),
@@ -71,13 +71,13 @@ impl RootKind {
             "policy" => Ok(Self::Policy),
             "authority-observation" => Ok(Self::AuthorityObservation),
             "opaque-machine-snapshot" => Ok(Self::OpaqueMachineSnapshot),
-            _ => Err(WorldCommitReferenceError::UnknownRootKind(value.to_string())),
+            _ => Err(RevisionPointerError::UnknownRootKind(value.to_string())),
         }
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum WorldCommitReferenceError {
+pub enum RevisionPointerError {
     UnsupportedAlgorithm,
     WrongDigestLength { actual: usize, expected: usize },
     InvalidDigestSpelling,
@@ -93,7 +93,7 @@ pub enum WorldCommitReferenceError {
 struct CanonicalDigest(String);
 
 impl CanonicalDigest {
-    fn new(value: impl Into<String>) -> Result<Self, WorldCommitReferenceError> {
+    fn new(value: impl Into<String>) -> Result<Self, RevisionPointerError> {
         let value = value.into();
         validate_digest(&value)?;
         Ok(Self(value))
@@ -110,7 +110,7 @@ macro_rules! digest_reference {
         pub struct $name(CanonicalDigest);
 
         impl $name {
-            pub fn new(value: impl Into<String>) -> Result<Self, WorldCommitReferenceError> {
+            pub fn new(value: impl Into<String>) -> Result<Self, RevisionPointerError> {
                 CanonicalDigest::new(value).map(Self)
             }
 
@@ -146,7 +146,7 @@ digest_reference!(OpaqueMachineSnapshotRootRef);
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[octet::sealed_enum]
-pub enum WorldRootRef {
+pub enum RevisionRootRef {
     Artifact(ArtifactRootRef),
     Schema(SchemaRootRef),
     DurableState(DurableStateRootRef),
@@ -162,7 +162,7 @@ pub enum WorldRootRef {
     OpaqueMachineSnapshot(OpaqueMachineSnapshotRootRef),
 }
 
-impl WorldRootRef {
+impl RevisionRootRef {
     pub const fn kind(&self) -> RootKind {
         match self {
             Self::Artifact(_) => RootKind::Artifact,
@@ -199,7 +199,7 @@ impl WorldRootRef {
         }
     }
 
-    pub fn parse(kind: RootKind, value: impl Into<String>) -> Result<Self, WorldCommitReferenceError> {
+    pub fn parse(kind: RootKind, value: impl Into<String>) -> Result<Self, RevisionPointerError> {
         let value = value.into();
         match kind {
             RootKind::Artifact => ArtifactRootRef::new(value).map(Self::Artifact),
@@ -223,31 +223,31 @@ impl WorldRootRef {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldCommitVersion {
+pub enum RevisionVersion {
     V1,
 }
 
-impl WorldCommitVersion {
+impl RevisionVersion {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::V1 => "v1",
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, WorldCommitReferenceError> {
+    pub fn parse(value: &str) -> Result<Self, RevisionPointerError> {
         match value {
             "v1" => Ok(Self::V1),
-            _ => Err(WorldCommitReferenceError::UnsupportedVersion(value.to_string())),
+            _ => Err(RevisionPointerError::UnsupportedVersion(value.to_string())),
         }
     }
 }
 
-pub(crate) fn validate_source_id(value: &str) -> Result<(), WorldCommitReferenceError> {
+pub(crate) fn validate_source_id(value: &str) -> Result<(), RevisionPointerError> {
     if value.is_empty() {
-        return Err(WorldCommitReferenceError::EmptySourceId);
+        return Err(RevisionPointerError::EmptySourceId);
     }
     if value.len() > MAX_WORLD_COMMIT_SOURCE_ID_BYTES {
-        return Err(WorldCommitReferenceError::SourceIdTooLong {
+        return Err(RevisionPointerError::SourceIdTooLong {
             actual: value.len(),
             maximum: MAX_WORLD_COMMIT_SOURCE_ID_BYTES,
         });
@@ -256,23 +256,23 @@ pub(crate) fn validate_source_id(value: &str) -> Result<(), WorldCommitReference
         .bytes()
         .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':' | b'/'));
     if !is_valid {
-        return Err(WorldCommitReferenceError::InvalidSourceId);
+        return Err(RevisionPointerError::InvalidSourceId);
     }
     Ok(())
 }
 
-fn validate_digest(value: &str) -> Result<(), WorldCommitReferenceError> {
+fn validate_digest(value: &str) -> Result<(), RevisionPointerError> {
     let Some(hex) = value.strip_prefix(BLAKE3_PREFIX) else {
-        return Err(WorldCommitReferenceError::UnsupportedAlgorithm);
+        return Err(RevisionPointerError::UnsupportedAlgorithm);
     };
     if hex.len() != BLAKE3_HEX_LENGTH {
-        return Err(WorldCommitReferenceError::WrongDigestLength {
+        return Err(RevisionPointerError::WrongDigestLength {
             actual: hex.len(),
             expected: BLAKE3_HEX_LENGTH,
         });
     }
     if !hex.bytes().all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f')) {
-        return Err(WorldCommitReferenceError::InvalidDigestSpelling);
+        return Err(RevisionPointerError::InvalidDigestSpelling);
     }
     Ok(())
 }

@@ -3,31 +3,28 @@ use super::super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub fn validate_world_replay_capsule(
-    capsule: &WorldReplayCapsule,
-    bounds: &WorldReplayBounds,
-) -> Vec<WorldReplayIssue> {
+pub fn validate_playback_pod(capsule: &PlaybackPod, bounds: &PlaybackBounds) -> Vec<PlaybackIssue> {
     let mut issues = Vec::with_capacity(bounds.max_diagnostics);
     if capsule.schema != WORLD_REPLAY_CAPSULE_SCHEMA {
-        issues.push(WorldReplayIssue::InvalidSchema("capsule"));
+        issues.push(PlaybackIssue::InvalidSchema("capsule"));
     }
     if !super::valid_reference(&capsule.capsule_ref) {
-        issues.push(WorldReplayIssue::InvalidReference("capsule-ref"));
+        issues.push(PlaybackIssue::InvalidReference("capsule-ref"));
     }
     if !super::valid_reference(&capsule.trace_ref) {
-        issues.push(WorldReplayIssue::InvalidReference("capsule-trace-ref"));
+        issues.push(PlaybackIssue::InvalidReference("capsule-trace-ref"));
     }
-    issues.extend(super::validate_world_replay_profile(&capsule.profile));
-    if capsule.non_claims != world_replay_non_claims() {
-        issues.push(WorldReplayIssue::InvalidText("capsule-non-claims"));
+    issues.extend(super::validate_playback_profile(&capsule.profile));
+    if capsule.non_claims != playback_non_claims() {
+        issues.push(PlaybackIssue::InvalidText("capsule-non-claims"));
     }
     if capsule.members.len() > bounds.max_members {
-        issues.push(WorldReplayIssue::MemberLimitExceeded);
+        issues.push(PlaybackIssue::MemberLimitExceeded);
     }
     issues.extend(validate_members(capsule, bounds));
-    match identify_world_replay_capsule(capsule) {
+    match identify_playback_capsule(capsule) {
         Ok(identity) if identity != capsule.capsule_ref => {
-            issues.push(WorldReplayIssue::CapsuleIdentityMismatch);
+            issues.push(PlaybackIssue::CapsuleIdentityMismatch);
         }
         Err(issue) => issues.push(issue),
         Ok(_) => {}
@@ -35,35 +32,35 @@ pub fn validate_world_replay_capsule(
     super::bounded_sorted_issues(issues, bounds.max_diagnostics)
 }
 
-pub fn validate_world_replay_plan(plan: &WorldReplayPlan) -> Vec<WorldReplayIssue> {
+pub fn validate_playback_plan(plan: &PlaybackBlueprint) -> Vec<PlaybackIssue> {
     let mut issues = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
     if plan.schema != WORLD_REPLAY_PLAN_SCHEMA {
-        issues.push(WorldReplayIssue::InvalidSchema("plan"));
+        issues.push(PlaybackIssue::InvalidSchema("plan"));
     }
     if !super::valid_reference(&plan.plan_ref) {
-        issues.push(WorldReplayIssue::InvalidReference("plan-ref"));
+        issues.push(PlaybackIssue::InvalidReference("plan-ref"));
     }
     if !super::valid_reference(&plan.trace_ref) || !super::valid_reference(&plan.capsule_ref) {
-        issues.push(WorldReplayIssue::InvalidReference("plan-input-ref"));
+        issues.push(PlaybackIssue::InvalidReference("plan-input-ref"));
     }
     if !super::valid_reference(&plan.inventory_ref) || !super::valid_reference(&plan.ledger_ref) {
-        issues.push(WorldReplayIssue::InvalidReference("plan-boundary-ref"));
+        issues.push(PlaybackIssue::InvalidReference("plan-boundary-ref"));
     }
     if !plan.current_admission_required {
-        issues.push(WorldReplayIssue::InvalidText("current-admission-required"));
+        issues.push(PlaybackIssue::InvalidText("current-admission-required"));
     }
-    if plan.non_claims != world_replay_non_claims() {
-        issues.push(WorldReplayIssue::InvalidText("plan-non-claims"));
+    if plan.non_claims != playback_non_claims() {
+        issues.push(PlaybackIssue::InvalidText("plan-non-claims"));
     }
-    match identify_world_replay_plan(plan) {
-        Ok(identity) if identity != plan.plan_ref => issues.push(WorldReplayIssue::PlanIdentityMismatch),
+    match identify_playback_plan(plan) {
+        Ok(identity) if identity != plan.plan_ref => issues.push(PlaybackIssue::PlanIdentityMismatch),
         Err(issue) => issues.push(issue),
         Ok(_) => {}
     }
     super::bounded_sorted_issues(issues, MAX_WORLD_REPLAY_DIAGNOSTICS)
 }
 
-fn validate_members(capsule: &WorldReplayCapsule, bounds: &WorldReplayBounds) -> Vec<WorldReplayIssue> {
+fn validate_members(capsule: &PlaybackPod, bounds: &PlaybackBounds) -> Vec<PlaybackIssue> {
     let mut issues = Vec::with_capacity(bounds.max_diagnostics);
     let mut prior_ref: Option<&str> = None;
     let mut seen = alloc::collections::BTreeSet::new();
@@ -72,67 +69,67 @@ fn validate_members(capsule: &WorldReplayCapsule, bounds: &WorldReplayBounds) ->
         if let Some(prior_ref) = prior_ref
             && prior_ref > member.object_ref.as_str()
         {
-            issues.push(WorldReplayIssue::NonCanonicalMemberOrder);
+            issues.push(PlaybackIssue::NonCanonicalMemberOrder);
         }
         prior_ref = Some(&member.object_ref);
         if !seen.insert(member.object_ref.as_str()) {
-            issues.push(WorldReplayIssue::DuplicateMember(member.object_ref.clone()));
+            issues.push(PlaybackIssue::DuplicateMember(member.object_ref.clone()));
         }
         issues.extend(validate_member(member, bounds));
         total_bytes = match total_bytes.checked_add(member.byte_length) {
             Some(value) => value,
             None => {
-                issues.push(WorldReplayIssue::TotalByteLimitExceeded);
+                issues.push(PlaybackIssue::TotalByteLimitExceeded);
                 bounds.max_total_bytes
             }
         };
     }
     if total_bytes > bounds.max_total_bytes {
-        issues.push(WorldReplayIssue::TotalByteLimitExceeded);
+        issues.push(PlaybackIssue::TotalByteLimitExceeded);
     }
     issues
 }
 
-fn validate_member(member: &WorldReplayCapsuleMember, bounds: &WorldReplayBounds) -> Vec<WorldReplayIssue> {
+fn validate_member(member: &PlaybackPodMember, bounds: &PlaybackBounds) -> Vec<PlaybackIssue> {
     let mut issues = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
     if !super::valid_reference(&member.object_ref) {
-        issues.push(WorldReplayIssue::InvalidReference("capsule-member-ref"));
+        issues.push(PlaybackIssue::InvalidReference("capsule-member-ref"));
     }
     if member.roles.is_empty() {
-        issues.push(WorldReplayIssue::EmptyMemberRoles(member.object_ref.clone()));
+        issues.push(PlaybackIssue::EmptyMemberRoles(member.object_ref.clone()));
     }
     if member.roles.len() > MAX_WORLD_REPLAY_ROLES_PER_MEMBER {
-        issues.push(WorldReplayIssue::TooManyMemberRoles(member.object_ref.clone()));
+        issues.push(PlaybackIssue::TooManyMemberRoles(member.object_ref.clone()));
     }
     let mut canonical_roles = member.roles.clone();
     canonical_roles.sort();
     canonical_roles.dedup();
     if canonical_roles != member.roles {
-        issues.push(WorldReplayIssue::NonCanonicalMemberRoleOrder(member.object_ref.clone()));
+        issues.push(PlaybackIssue::NonCanonicalMemberRoleOrder(member.object_ref.clone()));
     }
     if member.byte_length == 0 || member.byte_length > bounds.max_member_bytes {
-        issues.push(WorldReplayIssue::MemberByteLimitExceeded(member.object_ref.clone()));
+        issues.push(PlaybackIssue::MemberByteLimitExceeded(member.object_ref.clone()));
     }
-    if let WorldReplayMemberProtection::Ciphertext { descriptor_ref } = &member.protection
+    if let PlaybackMemberProtection::Ciphertext { descriptor_ref } = &member.protection
         && !super::valid_reference(descriptor_ref)
     {
-        issues.push(WorldReplayIssue::InvalidMemberProtection(member.object_ref.clone()));
+        issues.push(PlaybackIssue::InvalidMemberProtection(member.object_ref.clone()));
     }
     issues.extend(validate_codec_role(member));
     issues
 }
 
-fn validate_codec_role(member: &WorldReplayCapsuleMember) -> Vec<WorldReplayIssue> {
+fn validate_codec_role(member: &PlaybackPodMember) -> Vec<PlaybackIssue> {
     let mut issues = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
-    if member.codec == WorldReplayMemberCodec::ContentManifestV1
-        && !member.roles.contains(&WorldReplayCapsuleMemberRole::ContentManifest)
+    if member.codec == PlaybackMemberCodec::ContentManifestV1
+        && !member.roles.contains(&PlaybackPodMemberRole::ContentManifest)
     {
-        issues.push(WorldReplayIssue::InvalidText("content-manifest-codec-role"));
+        issues.push(PlaybackIssue::InvalidText("content-manifest-codec-role"));
     }
-    if member.codec == WorldReplayMemberCodec::SealedReproductionBundleV1
-        && !member.roles.contains(&WorldReplayCapsuleMemberRole::SealedReproductionBundle)
+    if member.codec == PlaybackMemberCodec::SealedReproductionBundleV1
+        && !member.roles.contains(&PlaybackPodMemberRole::SealedReproductionBundle)
     {
-        issues.push(WorldReplayIssue::InvalidText("sealed-reproduction-codec-role"));
+        issues.push(PlaybackIssue::InvalidText("sealed-reproduction-codec-role"));
     }
     issues
 }

@@ -36,11 +36,11 @@ pub struct ValuePublicationReceipt {
 }
 
 pub trait NativeCallbackValuePort: Send {
-    fn materialize(&mut self, value_ref: &str, maximum_bytes: u64) -> Result<NativeCallbackValue, ValuePortFailure>;
+    fn materialize(&mut self, value_ref: &str, maximum_bytes: u64) -> Result<GuestCallbackValue, ValuePortFailure>;
 
     fn publish(
         &mut self,
-        value: &NativeCallbackValue,
+        value: &GuestCallbackValue,
         maximum_bytes: u64,
     ) -> Result<ValuePublicationReceipt, ValuePortFailure>;
 }
@@ -81,7 +81,7 @@ impl InMemoryCallbackValuePort {
         port
     }
 
-    pub fn insert_exact(&mut self, value: NativeCallbackValue) -> Result<(), ValuePortFailure> {
+    pub fn insert_exact(&mut self, value: GuestCallbackValue) -> Result<(), ValuePortFailure> {
         admit_callback_value(&value, u64::MAX)?;
         if let Some(existing) = self.values.get(&value.value_ref)
             && existing != &value.bytes
@@ -105,11 +105,11 @@ impl InMemoryCallbackValuePort {
 }
 
 impl NativeCallbackValuePort for InMemoryCallbackValuePort {
-    fn materialize(&mut self, value_ref: &str, maximum_bytes: u64) -> Result<NativeCallbackValue, ValuePortFailure> {
+    fn materialize(&mut self, value_ref: &str, maximum_bytes: u64) -> Result<GuestCallbackValue, ValuePortFailure> {
         let bytes = self.values.get(value_ref).cloned().ok_or_else(|| {
             ValuePortFailure::new(ValuePortFailureKind::Missing, "native callback value is not available")
         })?;
-        let value = NativeCallbackValue {
+        let value = GuestCallbackValue {
             value_ref: value_ref.to_string(),
             bytes,
         };
@@ -119,7 +119,7 @@ impl NativeCallbackValuePort for InMemoryCallbackValuePort {
 
     fn publish(
         &mut self,
-        value: &NativeCallbackValue,
+        value: &GuestCallbackValue,
         maximum_bytes: u64,
     ) -> Result<ValuePublicationReceipt, ValuePortFailure> {
         admit_callback_value(value, maximum_bytes)?;
@@ -143,7 +143,7 @@ impl NativeCallbackValuePort for InMemoryCallbackValuePort {
         })?;
         Ok(ValuePublicationReceipt {
             value_ref: value.value_ref.clone(),
-            publication_ref: native_identity_ref(&[
+            publication_ref: guest_identity_ref(&[
                 "native-value-publication-v2",
                 &value.value_ref,
                 &byte_count.to_string(),
@@ -155,7 +155,7 @@ impl NativeCallbackValuePort for InMemoryCallbackValuePort {
 
 // r[impl molten.system_extension.native_host.value_materialization]
 // r[impl molten.system_extension.native_host.value_publication]
-pub fn admit_callback_value(value: &NativeCallbackValue, maximum_bytes: u64) -> Result<(), ValuePortFailure> {
+pub fn admit_callback_value(value: &GuestCallbackValue, maximum_bytes: u64) -> Result<(), ValuePortFailure> {
     let byte_count = u64::try_from(value.bytes.len()).map_err(|_| {
         ValuePortFailure::new(ValuePortFailureKind::BoundExceeded, "native callback value byte count does not fit u64")
     })?;

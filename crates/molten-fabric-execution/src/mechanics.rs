@@ -88,8 +88,8 @@ pub(super) fn bounded_request(
             teardown_timeout_ms: limits.teardown_timeout_ms,
         },
         termination_scope: match request.plan.request.termination_scope {
-            ExecutionTerminationScope::DirectChild => bounded_exec::TerminationScope::Child,
-            ExecutionTerminationScope::ProcessGroup => bounded_exec::TerminationScope::ProcessGroup,
+            RunnerTerminationScope::DirectChild => bounded_exec::TerminationScope::Child,
+            RunnerTerminationScope::ProcessGroup => bounded_exec::TerminationScope::ProcessGroup,
         },
         outcome_policy,
     })
@@ -97,9 +97,9 @@ pub(super) fn bounded_request(
 
 pub(super) fn process_observation(output: bounded_exec::ExecutionOutput) -> Result<ProcessObservation, String> {
     let lifecycle = match output.completion {
-        bounded_exec::Completion::Exited => ExecutionLifecycleState::Exited,
-        bounded_exec::Completion::TimedOut => ExecutionLifecycleState::TimedOut,
-        bounded_exec::Completion::Cancelled => ExecutionLifecycleState::Cancelled,
+        bounded_exec::Completion::Exited => RunnerStageState::Exited,
+        bounded_exec::Completion::TimedOut => RunnerStageState::TimedOut,
+        bounded_exec::Completion::Cancelled => RunnerStageState::Cancelled,
     };
     let disposition = match output.disposition {
         bounded_exec::Disposition::Succeeded => ObservedDisposition::ExitPolicyAccepted,

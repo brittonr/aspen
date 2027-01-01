@@ -107,7 +107,10 @@ fn field_value(field: &EvidenceField) -> molten_preserves_core::model::PackedVal
     molten_preserves_core::build::record("field", vec![
         tagged("path", molten_preserves_core::build::string(&field.path)),
         tagged("value", molten_preserves_core::build::string(&field.value)),
-        tagged("ref", molten_preserves_core::build::bool_value(field.is_ref)),
+        tagged(
+            "ref",
+            molten_preserves_core::build::bool_value(molten_preserves_core::build::BooleanAtom::from(field.is_ref)),
+        ),
     ])
 }
 

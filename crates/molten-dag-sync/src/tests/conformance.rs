@@ -31,8 +31,8 @@ fn deferral_and_corruption_never_publish_false_completion() {
         receipts: &mut receipts,
     })
     .expect("partial DAG sync");
-    assert_eq!(partial.receipt.decision, DagSyncDecision::Partial);
-    assert_eq!(partial.receipt.issues, vec![DagSyncIssue::TransferDeferred]);
+    assert_eq!(partial.receipt.decision, GraphPullDecision::Partial);
+    assert_eq!(partial.receipt.issues, vec![GraphPullError::TransferDeferred]);
     assert!(!partial.receipt.missing.is_empty());
 
     let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
@@ -219,8 +219,8 @@ fn partitioned_progress_resumes_after_restart_without_repeating_verified_refs() 
         receipts: &mut receipts,
     })
     .expect("partial sync");
-    assert_eq!(first.receipt.decision, DagSyncDecision::Partial);
-    assert_eq!(first.receipt.issues, vec![DagSyncIssue::TransferDeferred]);
+    assert_eq!(first.receipt.decision, GraphPullDecision::Partial);
+    assert_eq!(first.receipt.issues, vec![GraphPullError::TransferDeferred]);
     progress.loaded = progress.stored.last().cloned();
 
     let mut resumed_transport = DagFabricTransportAdapter::open(DagTransportFixtureKind::DeterministicSimulation, None)
@@ -235,7 +235,7 @@ fn partitioned_progress_resumes_after_restart_without_repeating_verified_refs() 
         receipts: &mut receipts,
     })
     .expect("resumed sync");
-    assert_eq!(resumed.receipt.decision, DagSyncDecision::Complete);
+    assert_eq!(resumed.receipt.decision, GraphPullDecision::Complete);
     assert_eq!(resumed.plan.requests.len(), 1);
     assert_eq!(resumed.progress.verified.len(), first.plan.missing.len());
     assert_eq!(receipts.count, 2);

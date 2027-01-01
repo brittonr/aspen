@@ -1,8 +1,8 @@
 pub struct SessionPullInput<'a> {
     pub session_ref: &'a str,
     pub now: u64,
-    pub graph: &'a molten_core::dag_sync::DagGraph,
-    pub request: molten_core::dag_sync::DagSyncRequest,
+    pub graph: &'a molten_core::dag_sync::PullGraph,
+    pub request: molten_core::dag_sync::GraphPullRequest,
     pub effect: crate::system_extension::TypedEffectRequest,
     pub quarantined: &'a std::cell::RefCell<Vec<super::quarantine::QuarantinedObject>>,
 }
@@ -69,7 +69,7 @@ where
         return Err(error);
     }
     let dag = router.outcome.take().ok_or_else(|| invalid("supervised DAG effect produced no outcome"))?;
-    let imports = if dag.receipt.decision == molten_core::dag_sync::DagSyncDecision::Complete {
+    let imports = if dag.receipt.decision == molten_core::dag_sync::GraphPullDecision::Complete {
         let context = ImportContext {
             now: input.now,
             quarantined: input.quarantined,
@@ -221,8 +221,8 @@ fn retain_failure(
 }
 
 struct DagRoute<'a, A, R, T, C, P, O, E> {
-    pub graph: &'a molten_core::dag_sync::DagGraph,
-    pub request: Option<molten_core::dag_sync::DagSyncRequest>,
+    pub graph: &'a molten_core::dag_sync::PullGraph,
+    pub request: Option<molten_core::dag_sync::GraphPullRequest>,
     pub binding_ref: String,
     pub request_ref: String,
     pub ports: Option<crate::dag_sync::DagSyncPorts<'a, A, R, T, C, P, O, E>>,

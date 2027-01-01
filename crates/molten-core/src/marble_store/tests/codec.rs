@@ -19,7 +19,7 @@ fn a_canonical_node_ref_round_trips_through_its_fixed_length_digest() {
         String::new(),
     ] {
         assert_eq!(
-            digest_of_node_ref(&crate::prolly_map::NodeRef::new(invalid)),
+            digest_of_node_ref(&crate::prolly_map::PageRef::new(invalid)),
             Err(MarbleStoreIssue::InvalidNodeRef)
         );
     }

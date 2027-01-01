@@ -17,7 +17,7 @@ const ACTOR_URI_IDENTITY_DOMAIN: &str = "onixresearch.molten.addressable-actor-u
 #[derive(Clone, Debug, serde::Deserialize, Eq, PartialEq, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 #[octet::sealed_enum]
-pub enum ActorMeshIssue {
+pub enum EntityFabricnetIssue {
     SchemaMismatch,
     MalformedActorUri,
     MalformedNamespace,
@@ -38,7 +38,7 @@ pub enum ActorMeshIssue {
     DedupPayloadConflict,
 }
 
-impl ActorMeshIssue {
+impl EntityFabricnetIssue {
     pub const fn code(&self) -> &'static str {
         match self {
             Self::SchemaMismatch => "schema-mismatch",
@@ -65,7 +65,7 @@ impl ActorMeshIssue {
 
 /// Named namespace and key parts for constructing a validated [`ActorUri`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ActorUriParts<'a> {
+pub struct EntityLocatorParts<'a> {
     pub namespace: &'a str,
     pub key: &'a str,
 }
@@ -73,31 +73,31 @@ pub struct ActorUriParts<'a> {
 /// Validated generic `actor://<namespace>/<key>` URI addressing any admitted actor kind.
 #[derive(Clone, Debug, serde::Deserialize, Eq, Ord, PartialEq, PartialOrd, serde::Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ActorUri {
+pub struct EntityLocator {
     namespace: String,
     key: String,
 }
 
-impl ActorUri {
+impl EntityLocator {
     /// Parses and validates a canonical `actor://<namespace>/<key>` URI.
     // r[impl molten.addressable_actor.location_transparent_cluster_mesh]
-    pub fn parse(raw: &str) -> Result<Self, ActorMeshIssue> {
+    pub fn parse(raw: &str) -> Result<Self, EntityFabricnetIssue> {
         let Some(rest) = raw.strip_prefix(ACTOR_URI_SCHEME) else {
-            return Err(ActorMeshIssue::MalformedActorUri);
+            return Err(EntityFabricnetIssue::MalformedActorUri);
         };
         let Some((namespace, key)) = rest.split_once('/') else {
-            return Err(ActorMeshIssue::MalformedActorUri);
+            return Err(EntityFabricnetIssue::MalformedActorUri);
         };
-        Self::from_parts(ActorUriParts { namespace, key })
+        Self::from_parts(EntityLocatorParts { namespace, key })
     }
 
     /// Validates and constructs an [`ActorUri`] from explicit namespace and key parts.
-    pub fn from_parts(parts: ActorUriParts<'_>) -> Result<Self, ActorMeshIssue> {
-        if !valid_actor_namespace(parts.namespace) {
-            return Err(ActorMeshIssue::MalformedNamespace);
+    pub fn from_parts(parts: EntityLocatorParts<'_>) -> Result<Self, EntityFabricnetIssue> {
+        if !valid_entity_namespace(parts.namespace) {
+            return Err(EntityFabricnetIssue::MalformedNamespace);
         }
-        if !valid_actor_uri_key(parts.key) {
-            return Err(ActorMeshIssue::MalformedKey);
+        if !valid_entity_locator_key(parts.key) {
+            return Err(EntityFabricnetIssue::MalformedKey);
         }
         Ok(Self {
             namespace: parts.namespace.to_string(),
@@ -127,11 +127,11 @@ impl ActorUri {
     }
 
     /// Projects this generic URI into an [`ActorKey`] under an admitted `namespace_ref`.
-    pub fn to_actor_key(&self, namespace_ref: &str) -> Result<super::super::ActorKey, ActorMeshIssue> {
+    pub fn to_actor_key(&self, namespace_ref: &str) -> Result<super::super::EntityKey, EntityFabricnetIssue> {
         if !crate::fabric::valid_blake3_ref(namespace_ref) {
-            return Err(ActorMeshIssue::MalformedCommitReceiptRef);
+            return Err(EntityFabricnetIssue::MalformedCommitReceiptRef);
         }
-        Ok(super::super::ActorKey {
+        Ok(super::super::EntityKey {
             schema: super::super::ACTOR_KEY_SCHEMA.to_string(),
             namespace_ref: namespace_ref.to_string(),
             actor_type: self.namespace.clone(),
@@ -140,7 +140,7 @@ impl ActorUri {
     }
 }
 
-fn valid_actor_namespace(namespace: &str) -> bool {
+fn valid_entity_namespace(namespace: &str) -> bool {
     !namespace.is_empty()
         && namespace.len() <= MAX_ACTOR_NAMESPACE_BYTES
         && namespace.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
@@ -150,7 +150,7 @@ fn valid_actor_namespace(namespace: &str) -> bool {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_' | b'.'))
 }
 
-fn valid_actor_uri_key(key: &str) -> bool {
+fn valid_entity_locator_key(key: &str) -> bool {
     if key.is_empty() || key.len() > MAX_ACTOR_URI_KEY_BYTES {
         return false;
     }

@@ -9,17 +9,17 @@ use super::*;
 
 // r[impl molten.world_distribution.retention_roots]
 // r[impl molten.world_distribution.gc_boundary]
-pub fn project_world_retention(
-    request: &WorldRetentionProjectionRequest,
-) -> Result<WorldRetentionReport, Vec<WorldDistributionIssue>> {
-    let capacities = validate_retention_capacities(request)?;
-    let mut validated = validate_retention_observations(request)?;
+pub fn project_replica_keep(
+    request: &ReplicaKeepProjectionRequest,
+) -> Result<ReplicaKeepReport, Vec<ReplicaMeshIssue>> {
+    let capacities = validate_keep_capacities(request)?;
+    let mut validated = validate_keep_observations(request)?;
     let is_reference_index_complete = validated.missing_classes.is_empty()
         && validated.unresolved_remote.is_empty()
         && request.edge_inventory_complete
         && request.attribution_inventory_complete;
-    let mut collected = collect_retention_inputs(request, &validated.by_class, capacities)?;
-    let binding_report = classify_world_retirement(request, collected.graph_roots, is_reference_index_complete)?;
+    let mut collected = collect_keep_inputs(request, &validated.by_class, capacities)?;
+    let binding_report = classify_replica_retirement(request, collected.graph_roots, is_reference_index_complete)?;
     let mut retained_refs = binding_report
         .decision
         .pin_paths
@@ -34,7 +34,7 @@ pub fn project_world_retention(
     collected.evidence_refs.dedup();
     validated.unresolved_remote.sort();
     validated.unresolved_remote.dedup();
-    Ok(WorldRetentionReport {
+    Ok(ReplicaKeepReport {
         snapshot_ref: request.snapshot_ref.clone(),
         generation_ref: request.generation_ref.clone(),
         retained_refs,
@@ -48,56 +48,54 @@ pub fn project_world_retention(
         observation_only: true,
         retention_authorized: false,
         deletion_authorized: false,
-        non_claims: distribution_non_claims(),
+        non_claims: mesh_non_claims(),
     })
 }
 
-struct RetentionCapacities {
+struct KeepCapacities {
     graph_roots: usize,
     evidence: usize,
 }
 
-struct ValidatedRetentionObservations<'a> {
-    by_class: alloc::collections::BTreeMap<WorldRetentionClass, &'a WorldRetentionClassObservation>,
-    missing_classes: Vec<WorldRetentionClass>,
+struct ValidatedKeepObservations<'a> {
+    by_class: alloc::collections::BTreeMap<ReplicaKeepClass, &'a ReplicaKeepClassObservation>,
+    missing_classes: Vec<ReplicaKeepClass>,
     unresolved_remote: Vec<String>,
 }
 
-struct CollectedRetentionInputs {
+struct CollectedKeepInputs {
     graph_roots: Vec<artifact_binding_core::GraphRoot>,
     remote_refs: Vec<String>,
     evidence_refs: Vec<String>,
 }
 
-fn validate_retention_capacities(
-    request: &WorldRetentionProjectionRequest,
-) -> Result<RetentionCapacities, Vec<WorldDistributionIssue>> {
+fn validate_keep_capacities(request: &ReplicaKeepProjectionRequest) -> Result<KeepCapacities, Vec<ReplicaMeshIssue>> {
     if request.classes.len() > MAX_WORLD_RETENTION_CLASSES {
-        return Err(vec![WorldDistributionIssue::RetentionClassLimitExceeded]);
+        return Err(vec![ReplicaMeshIssue::RetentionClassLimitExceeded]);
     }
     let class_root_count = bounded_sum(request.classes.iter().map(|observation| observation.roots.len()))?;
     let lease_root_count = bounded_sum(request.remote_leases.iter().map(|lease| lease.roots.len()))?;
     let graph_roots = class_root_count
         .checked_add(lease_root_count)
-        .ok_or_else(|| vec![WorldDistributionIssue::RetentionRootLimitExceeded("total".to_string())])?;
+        .ok_or_else(|| vec![ReplicaMeshIssue::RetentionRootLimitExceeded("total".to_string())])?;
     if graph_roots > MAX_WORLD_DISTRIBUTION_OBJECTS {
-        return Err(vec![WorldDistributionIssue::RetentionRootLimitExceeded("total".to_string())]);
+        return Err(vec![ReplicaMeshIssue::RetentionRootLimitExceeded("total".to_string())]);
     }
     let class_evidence_count = bounded_sum(request.classes.iter().map(|observation| observation.evidence_refs.len()))?;
     let evidence = class_evidence_count
         .checked_add(request.remote_leases.len())
-        .ok_or_else(|| vec![WorldDistributionIssue::ObjectLimitExceeded])?;
+        .ok_or_else(|| vec![ReplicaMeshIssue::ObjectLimitExceeded])?;
     if evidence > MAX_WORLD_DISTRIBUTION_EVIDENCE_REFS {
-        return Err(vec![WorldDistributionIssue::ObjectLimitExceeded]);
+        return Err(vec![ReplicaMeshIssue::ObjectLimitExceeded]);
     }
     validate_content_ref(&request.snapshot_ref, "snapshot")?;
     validate_content_ref(&request.generation_ref, "generation")?;
-    Ok(RetentionCapacities { graph_roots, evidence })
+    Ok(KeepCapacities { graph_roots, evidence })
 }
 
-fn validate_retention_observations(
-    request: &WorldRetentionProjectionRequest,
-) -> Result<ValidatedRetentionObservations<'_>, Vec<WorldDistributionIssue>> {
+fn validate_keep_observations(
+    request: &ReplicaKeepProjectionRequest,
+) -> Result<ValidatedKeepObservations<'_>, Vec<ReplicaMeshIssue>> {
     let known = request
         .projection
         .objects
@@ -108,18 +106,18 @@ fn validate_retention_observations(
     let mut issues = Vec::with_capacity(MAX_WORLD_DISTRIBUTION_EVIDENCE_REFS);
     for observation in &request.classes {
         if by_class.insert(observation.class, observation).is_some() {
-            issues.push(duplicate_retention_class_issue(observation.class));
+            issues.push(duplicate_keep_class_issue(observation.class));
         }
         validate_class_observation(observation, &known, &mut issues);
     }
-    let missing_classes = WorldRetentionClass::all()
+    let missing_classes = ReplicaKeepClass::all()
         .into_iter()
         .filter(|class| by_class.get(class).is_none_or(|observation| !observation.observed))
         .collect::<Vec<_>>();
     issues.extend(
         missing_classes
             .iter()
-            .map(|class| WorldDistributionIssue::MissingRetentionClass(class.as_str().to_string())),
+            .map(|class| ReplicaMeshIssue::MissingRetentionClass(class.as_str().to_string())),
     );
     let mut unresolved_remote = Vec::with_capacity(request.remote_leases.len());
     for lease in &request.remote_leases {
@@ -128,26 +126,26 @@ fn validate_retention_observations(
             unresolved_remote.push(lease.lease_ref.clone());
         }
     }
-    let has_fatal_issue = issues.iter().any(|issue| !matches!(issue, WorldDistributionIssue::MissingRetentionClass(_)));
+    let has_fatal_issue = issues.iter().any(|issue| !matches!(issue, ReplicaMeshIssue::MissingRetentionClass(_)));
     if has_fatal_issue {
         return Err(normalize_issues(issues));
     }
-    Ok(ValidatedRetentionObservations {
+    Ok(ValidatedKeepObservations {
         by_class,
         missing_classes,
         unresolved_remote,
     })
 }
 
-fn duplicate_retention_class_issue(class: WorldRetentionClass) -> WorldDistributionIssue {
-    WorldDistributionIssue::DuplicateRetentionClass(class.as_str().to_string())
+fn duplicate_keep_class_issue(class: ReplicaKeepClass) -> ReplicaMeshIssue {
+    ReplicaMeshIssue::DuplicateRetentionClass(class.as_str().to_string())
 }
 
-fn collect_retention_inputs(
-    request: &WorldRetentionProjectionRequest,
-    by_class: &alloc::collections::BTreeMap<WorldRetentionClass, &WorldRetentionClassObservation>,
-    capacities: RetentionCapacities,
-) -> Result<CollectedRetentionInputs, Vec<WorldDistributionIssue>> {
+fn collect_keep_inputs(
+    request: &ReplicaKeepProjectionRequest,
+    by_class: &alloc::collections::BTreeMap<ReplicaKeepClass, &ReplicaKeepClassObservation>,
+    capacities: KeepCapacities,
+) -> Result<CollectedKeepInputs, Vec<ReplicaMeshIssue>> {
     let mut graph_roots = Vec::with_capacity(capacities.graph_roots);
     let mut evidence_refs = Vec::with_capacity(capacities.evidence);
     for observation in by_class.values().filter(|observation| observation.observed) {
@@ -162,7 +160,7 @@ fn collect_retention_inputs(
         if lease.state.retains_roots() {
             remote_refs.push(lease.lease_ref.clone());
             for object in &lease.roots {
-                graph_roots.push(binding_root(WorldRetentionClass::RemoteLease, &lease.peer_ref, object)?);
+                graph_roots.push(binding_root(ReplicaKeepClass::RemoteLease, &lease.peer_ref, object)?);
             }
         }
     }
@@ -174,28 +172,24 @@ fn collect_retention_inputs(
             .then_with(|| left.target.as_str().cmp(right.target.as_str()))
     });
     graph_roots.dedup();
-    Ok(CollectedRetentionInputs {
+    Ok(CollectedKeepInputs {
         graph_roots,
         remote_refs,
         evidence_refs,
     })
 }
 
-fn classify_world_retirement(
-    request: &WorldRetentionProjectionRequest,
+fn classify_replica_retirement(
+    request: &ReplicaKeepProjectionRequest,
     graph_roots: Vec<artifact_binding_core::GraphRoot>,
     is_reference_index_complete: bool,
-) -> Result<WorldBindingReachabilityReport, Vec<WorldDistributionIssue>> {
+) -> Result<ReplicaBindingReachabilityReport, Vec<ReplicaMeshIssue>> {
     let snapshot = artifact_binding_core::SnapshotId::try_new(&request.snapshot_ref, WORLD_BINDING_IDENTIFIER_BYTES)
-        .map_err(|error| {
-            vec![WorldDistributionIssue::RetentionBindingDenied(format!(
-                "snapshot:{error:?}"
-            ))]
-        })?;
+        .map_err(|error| vec![ReplicaMeshIssue::RetentionBindingDenied(format!("snapshot:{error:?}"))])?;
     let generation =
         artifact_binding_core::GenerationId::try_new(&request.generation_ref, WORLD_BINDING_IDENTIFIER_BYTES).map_err(
             |error| {
-                vec![WorldDistributionIssue::RetentionBindingDenied(format!(
+                vec![ReplicaMeshIssue::RetentionBindingDenied(format!(
                     "generation:{error:?}"
                 ))]
             },
@@ -212,9 +206,9 @@ fn classify_world_retirement(
                 ownership: artifact_binding_core::GenerationAttribution::Exclusive(generation.clone()),
             })
         })
-        .collect::<Result<Vec<_>, Vec<WorldDistributionIssue>>>()?;
+        .collect::<Result<Vec<_>, Vec<ReplicaMeshIssue>>>()?;
     if attributions.len() > MAX_WORLD_DISTRIBUTION_OBJECTS {
-        return Err(vec![WorldDistributionIssue::ObjectLimitExceeded]);
+        return Err(vec![ReplicaMeshIssue::ObjectLimitExceeded]);
     }
     let class = binding_root_class()?;
     let decision = artifact_binding_core::classify_retirement(
@@ -239,8 +233,8 @@ fn classify_world_retirement(
         },
         binding_limits(),
     )
-    .map_err(|error| vec![WorldDistributionIssue::RetentionBindingDenied(format!("{error:?}"))])?;
-    Ok(WorldBindingReachabilityReport {
+    .map_err(|error| vec![ReplicaMeshIssue::RetentionBindingDenied(format!("{error:?}"))])?;
+    Ok(ReplicaBindingReachabilityReport {
         decision,
         observation_only: true,
         retention_authorized: false,

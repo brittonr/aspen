@@ -3,7 +3,7 @@ use molten_core::addressable_actor::*;
 use crate::fabric_membership::AssignmentLog;
 
 pub(super) struct Observation {
-    pub instance: crate::system_extension::NativeInstanceRecord,
+    pub instance: crate::system_extension::GuestInstanceRecord,
     pub assignment: crate::fabric_membership::CurrentAssignment,
     pub authority_ref: String,
     pub resources_admitted: bool,
@@ -26,7 +26,7 @@ pub(super) fn observe(
         input_ref,
         logical_tick,
     } = input;
-    let actor_key_ref = identify_actor_key(&configuration.actor_key);
+    let actor_key_ref = identify_entity_key(&configuration.actor_key);
     super::prepare(
         signing,
         owner,
@@ -76,12 +76,12 @@ pub(super) fn observe(
 
 impl Observation {
     pub(super) fn host(&self, configuration: &super::Configuration) -> crate::addressable_actor::HostBindingFacts {
-        let profile_ref = identify_addressable_actor_profile(&configuration.profile);
+        let profile_ref = identify_entity_profile(&configuration.profile);
         let native = &self.instance;
         let is_authorized = crate::codec::ContentRef::parse(&self.authority_ref).is_ok();
         crate::addressable_actor::HostBindingFacts {
             schema: ACTOR_HOST_BINDING_SCHEMA.to_string(),
-            actor_key_ref: identify_actor_key(&configuration.actor_key),
+            actor_key_ref: identify_entity_key(&configuration.actor_key),
             profile_ref,
             system_extension_manifest_ref: native.manifest_ref.clone(),
             placement_ref: self.assignment.assignment_ref.clone(),

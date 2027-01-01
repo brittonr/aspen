@@ -80,7 +80,7 @@ fn hidden_refs_stay_hidden_and_redacted_view_is_default() {
     let hidden = call(&registry, None, &request("catalog.search", hidden_args));
     assert_eq!(hidden.decision, "pass");
     assert!(!to_text(&hidden.response_value).contains(&secret.artifact_ref));
-    let payload = record("payload", vec![crate::codec::bool_value(true)]);
+    let payload = record("payload", vec![crate::codec::true_value()]);
     let viewed = call(&registry, None, &request("catalog.view", vec![arg("reference", &secret.artifact_ref), payload]));
     let text = to_text(&viewed.response_value);
     assert!(text.contains("redaction-marker-v1"));

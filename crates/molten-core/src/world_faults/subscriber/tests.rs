@@ -4,7 +4,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 fn case() -> CommittedSubscriberCase {
-    standard_world_fault_profile("subscriber-regression").expect("profile").subscriber
+    standard_chaos_spec("subscriber-regression").expect("profile").subscriber
 }
 
 // r[verify molten.world_faults.interruption]
@@ -16,7 +16,7 @@ fn publication_before_ack_replays_the_prefix_and_completes_every_bounded_page() 
             buffer_bound,
             ..case()
         };
-        let observed = exercise_committed_subscriber_case(&case).expect("real stream exercise");
+        let observed = drill_committed_listener_case(&case).expect("real stream exercise");
         assert_eq!(observed.checkpoint_before, observed.checkpoint_after_restart);
         assert_eq!(observed.checkpoint_before.revision, 1);
         assert_eq!(observed.checkpoint_before.ordinal, 1);
@@ -29,13 +29,13 @@ fn publication_before_ack_replays_the_prefix_and_completes_every_bounded_page() 
             observed.published.iter().map(|event| (event.revision, event.ordinal)).collect::<Vec<_>>(),
             (0..event_count).map(|ordinal| (2, ordinal)).collect::<Vec<_>>()
         );
-        assert_eq!(evaluate_committed_subscriber(&case, Some(observed)).disposition, ConformanceDisposition::Passed);
+        assert_eq!(evaluate_committed_listener(&case, Some(observed)).disposition, ConformanceDisposition::Passed);
     }
 }
 
 // r[verify molten.world_faults.profile]
 #[test]
-fn invalid_subscriber_cases_are_denied_before_the_exercise() {
+fn invalid_listener_cases_are_denied_before_the_exercise() {
     let mutations: [fn(&mut CommittedSubscriberCase); 8] = [
         |case| case.case_id.clear(),
         |case| case.phase = FaultPhase::AfterDurableWrite,
@@ -49,10 +49,10 @@ fn invalid_subscriber_cases_are_denied_before_the_exercise() {
     for mutate in mutations {
         let mut case = case();
         mutate(&mut case);
-        assert!(exercise_committed_subscriber_case(&case).is_err());
-        let result = evaluate_committed_subscriber(&case, None);
+        assert!(drill_committed_listener_case(&case).is_err());
+        let result = evaluate_committed_listener(&case, None);
         assert_eq!(result.disposition, ConformanceDisposition::Failed);
-        assert!(result.diagnostics.iter().any(|issue| matches!(issue, WorldFaultIssue::SubscriberInvalidCase(_))));
+        assert!(result.diagnostics.iter().any(|issue| matches!(issue, ChaosError::SubscriberInvalidCase(_))));
     }
 }
 
@@ -60,10 +60,10 @@ fn invalid_subscriber_cases_are_denied_before_the_exercise() {
 #[test]
 fn missing_delivery_or_acknowledging_before_restart_cannot_pass() {
     let case = case();
-    let missing = evaluate_committed_subscriber(&case, None);
+    let missing = evaluate_committed_listener(&case, None);
     assert_eq!(missing.disposition, ConformanceDisposition::Failed);
-    assert_eq!(missing.diagnostics, vec![WorldFaultIssue::ObservationMissing(case.case_id.clone())]);
-    let mutations: [fn(&mut CommittedSubscriberObservation); 17] = [
+    assert_eq!(missing.diagnostics, vec![ChaosError::ObservationMissing(case.case_id.clone())]);
+    let mutations: [fn(&mut CommittedSubscriberSighting); 17] = [
         |observed| observed.delivered_before_restart.clear(),
         |observed| {
             observed.delivered_after_restart.remove(0);
@@ -71,11 +71,11 @@ fn missing_delivery_or_acknowledging_before_restart_cannot_pass() {
         |observed| observed.delivered_after_restart.swap(0, 1),
         |observed| {
             observed.checkpoint_after_restart =
-                crate::committed_stream::StreamCursor::after(&observed.delivered_before_restart[0])
+                crate::committed_stream::JournalCursor::after(&observed.delivered_before_restart[0])
         },
         |observed| {
             observed.checkpoint_before =
-                crate::committed_stream::StreamCursor::after(&observed.delivered_before_restart[0]);
+                crate::committed_stream::JournalCursor::after(&observed.delivered_before_restart[0]);
             observed.checkpoint_after_restart = observed.checkpoint_before.clone();
         },
         |observed| observed.checkpoint_after_restart.stream_epoch += 1,
@@ -94,16 +94,11 @@ fn missing_delivery_or_acknowledging_before_restart_cannot_pass() {
         |observed| observed.delivered_before_restart.push(observed.published[1].clone()),
     ];
     for mutate in mutations {
-        let mut observed = exercise_committed_subscriber_case(&case).expect("exercise");
+        let mut observed = drill_committed_listener_case(&case).expect("exercise");
         mutate(&mut observed);
-        let result = evaluate_committed_subscriber(&case, Some(observed));
+        let result = evaluate_committed_listener(&case, Some(observed));
         assert_eq!(result.disposition, ConformanceDisposition::Failed);
-        assert!(
-            result
-                .diagnostics
-                .iter()
-                .any(|issue| matches!(issue, WorldFaultIssue::SubscriberObservationMismatch(_)))
-        );
+        assert!(result.diagnostics.iter().any(|issue| matches!(issue, ChaosError::SubscriberObservationMismatch(_))));
     }
 }
 
@@ -111,7 +106,7 @@ fn missing_delivery_or_acknowledging_before_restart_cannot_pass() {
 #[test]
 fn self_consistent_but_foreign_or_forged_publication_is_rejected() {
     let case = case();
-    let mutations: [fn(&mut crate::committed_stream::CommittedChangeEvent); 7] = [
+    let mutations: [fn(&mut crate::committed_stream::SealedChangeEvent); 7] = [
         |event| event.service_id = "service:foreign".to_string(),
         |event| event.stream_epoch += 1,
         |event| event.revision += 1,
@@ -121,22 +116,22 @@ fn self_consistent_but_foreign_or_forged_publication_is_rejected() {
         |event| event.event_ref = reference("forged-identity"),
     ];
     for mutate in mutations {
-        let mut observed = exercise_committed_subscriber_case(&case).expect("exercise");
+        let mut observed = drill_committed_listener_case(&case).expect("exercise");
         mutate(&mut observed.published[0]);
         observed.delivered_before_restart[0] = observed.published[0].clone();
         observed.delivered_after_restart[0] = observed.published[0].clone();
         observed.deduplicated[0] = observed.published[0].clone();
-        let result = evaluate_committed_subscriber(&case, Some(observed));
+        let result = evaluate_committed_listener(&case, Some(observed));
         assert_eq!(result.disposition, ConformanceDisposition::Failed);
-        assert!(result.diagnostics.contains(&WorldFaultIssue::SubscriberObservationMismatch("published-event")));
+        assert!(result.diagnostics.contains(&ChaosError::SubscriberObservationMismatch("published-event")));
     }
 }
 
 // r[verify molten.world_faults.profile]
 #[test]
-fn subscriber_identity_binds_every_configurable_valid_case_field() {
-    let profile = standard_world_fault_profile("subscriber-regression").expect("profile");
-    let original = identify_world_fault_profile(&profile).expect("identity");
+fn listener_identity_binds_every_configurable_valid_case_field() {
+    let profile = standard_chaos_spec("subscriber-regression").expect("profile");
+    let original = identify_chaos_profile(&profile).expect("identity");
     let mutations: [fn(&mut CommittedSubscriberCase); 5] = [
         |case| case.case_id.push_str(":other"),
         |case| case.service_id.push_str(":other"),
@@ -147,11 +142,11 @@ fn subscriber_identity_binds_every_configurable_valid_case_field() {
     for mutate in mutations {
         let mut changed = profile.clone();
         mutate(&mut changed.subscriber);
-        assert_ne!(identify_world_fault_profile(&changed).expect("changed identity"), original);
+        assert_ne!(identify_chaos_profile(&changed).expect("changed identity"), original);
     }
     let mut wrong_phase = profile;
     wrong_phase.subscriber.phase = FaultPhase::ProcessRestart;
-    assert!(identify_world_fault_profile(&wrong_phase).is_err());
+    assert!(identify_chaos_profile(&wrong_phase).is_err());
 }
 
 // r[verify molten.world_faults.receipt]
@@ -164,10 +159,10 @@ fn a_complete_observation_from_another_service_or_epoch_is_not_reusable() {
             stream_epoch,
             ..case.clone()
         };
-        let observed = exercise_committed_subscriber_case(&foreign).expect("foreign real stream exercise");
-        let result = evaluate_committed_subscriber(&case, Some(observed));
+        let observed = drill_committed_listener_case(&foreign).expect("foreign real stream exercise");
+        let result = evaluate_committed_listener(&case, Some(observed));
         assert_eq!(result.disposition, ConformanceDisposition::Failed);
-        assert!(result.diagnostics.contains(&WorldFaultIssue::SubscriberObservationMismatch("checkpoint-binding")));
-        assert!(result.diagnostics.contains(&WorldFaultIssue::SubscriberObservationMismatch("published-event")));
+        assert!(result.diagnostics.contains(&ChaosError::SubscriberObservationMismatch("checkpoint-binding")));
+        assert!(result.diagnostics.contains(&ChaosError::SubscriberObservationMismatch("published-event")));
     }
 }

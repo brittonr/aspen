@@ -171,7 +171,7 @@ fn bridge_envelope(
     callback: crate::system_extension::CallbackKind,
     incarnation: u64,
     sequence: u64,
-    state: Option<crate::system_extension::NativeCallbackValue>,
+    state: Option<crate::system_extension::GuestCallbackValue>,
 ) -> crate::system_extension::DecodedCallbackEnvelope {
     let reference = |label: &str| crate::codec::content_ref_from_bytes(label.as_bytes());
     let invocation = crate::system_extension::CallbackInvocation {
@@ -232,7 +232,7 @@ fn an_absent_generation_is_still_stale() {
         crate::codec::record("none", Vec::new()),
     ]);
     let bytes = crate::codec::canonical_bytes(&value).expect("state bytes");
-    let state = crate::system_extension::NativeCallbackValue {
+    let state = crate::system_extension::GuestCallbackValue {
         value_ref: crate::codec::content_ref_from_bytes(&bytes),
         bytes,
     };

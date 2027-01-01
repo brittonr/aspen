@@ -2,10 +2,10 @@ use molten_core::world_state_oracle::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OracleCaseRequest {
-    pub case: OracleCaseKind,
+    pub case: ExternalCaseKind,
     pub database_id: String,
     pub branch: Option<String>,
-    pub rows: Vec<SemanticStateRow>,
+    pub rows: Vec<SemanticLedgerRow>,
     pub mutation_order: Vec<usize>,
 }
 
@@ -30,5 +30,5 @@ pub type OraclePortResult<T> = std::result::Result<T, OraclePortError>;
 
 // r[impl molten.world_state_oracle.boundary]
 pub trait SemanticStateOracle {
-    fn execute_case(&mut self, request: &OracleCaseRequest) -> OraclePortResult<OracleObservation>;
+    fn execute_case(&mut self, request: &OracleCaseRequest) -> OraclePortResult<ExternalSighting>;
 }

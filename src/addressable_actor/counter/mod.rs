@@ -36,7 +36,7 @@ impl State {
         codec::decode_state(bytes)
     }
 
-    pub fn materialize(&self) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+    pub fn materialize(&self) -> crate::failures::Result<crate::system_extension::GuestCallbackValue> {
         codec::state_value(self)
     }
 
@@ -67,7 +67,7 @@ impl State {
 }
 
 impl Add {
-    pub fn materialize(&self) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+    pub fn materialize(&self) -> crate::failures::Result<crate::system_extension::GuestCallbackValue> {
         codec::add_value(self)
     }
 

@@ -29,7 +29,7 @@ fn effect_log_parity_binds_acknowledged_observation_to_follow_up_commit() {
     let observation_ref =
         WorldReleaseObservationRef::new(reference("effect-log-observation")).expect("observation ref");
     let mut admission = AdmittedDispatch;
-    let mut dispatcher = FixedDispatcher(WorldAttemptObservation::Succeeded(observation_ref.clone()));
+    let mut dispatcher = FixedDispatcher(RolloutAttemptObservation::Succeeded(observation_ref.clone()));
     let mut dispatch_receipts = NoopReceipts;
     let dispatched = molten_world_promotion::dispatch_world_reservation(
         &promoted.plan,
@@ -48,7 +48,7 @@ fn effect_log_parity_binds_acknowledged_observation_to_follow_up_commit() {
 
     assert_effect_log_parity(promoted.plan.plan_ref.as_str(), &reservation, &acknowledged, &observation_ref);
 
-    let follow_up = plan_world_promotion_observation_commit(&WorldPromotionObservationCommitRequest {
+    let follow_up = plan_rollout_sighting_commit(&RolloutSightingCommitRequest {
         reservation,
         attempt: acknowledged,
         successor_commit: molten_core::world_commit::WorldCommitRef::new(reference("observation-successor"))
@@ -67,8 +67,8 @@ fn effect_log_parity_binds_acknowledged_observation_to_follow_up_commit() {
 /// The effect log entry for the acknowledged release attempt validates against the consumed effect.
 fn assert_effect_log_parity(
     plan_ref: &str,
-    reservation: &WorldReleaseReservation,
-    acknowledged: &WorldAttemptRecord,
+    reservation: &RolloutReleaseReservation,
+    acknowledged: &RolloutAttemptRecord,
     observation_ref: &WorldReleaseObservationRef,
 ) {
     let entry = EffectLogEntry {

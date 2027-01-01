@@ -17,7 +17,7 @@ pub use book::ComputeAgentConfig;
 pub use book::ComputeMetricsSnapshot;
 pub use book::ComputeOfferPublishOutcome;
 pub use book::ComputeReservationLedger;
-pub use book::HostReservationDeductions;
+pub use book::ReservationDeductions;
 pub use worker::ComputeAgent;
 
 /// Default periodic compute offer publication cadence (2 seconds).

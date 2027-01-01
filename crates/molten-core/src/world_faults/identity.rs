@@ -9,12 +9,12 @@ const SCHEDULE_IDENTITY_DOMAIN: &str = "molten.world-fault-schedule.identity.v1"
 const BLAKE3_PREFIX: &str = "blake3:";
 const BLAKE3_HEX_LENGTH: usize = 64;
 
-struct IdentityEncoder {
+struct DigestEncoder {
     bytes: Vec<u8>,
-    issue: Option<WorldFaultIssue>,
+    issue: Option<ChaosError>,
 }
 
-impl IdentityEncoder {
+impl DigestEncoder {
     fn new() -> Self {
         Self {
             bytes: Vec::new(),
@@ -43,7 +43,7 @@ impl IdentityEncoder {
         }
     }
 
-    fn finish(self) -> Result<Vec<u8>, Vec<WorldFaultIssue>> {
+    fn finish(self) -> Result<Vec<u8>, Vec<ChaosError>> {
         match self.issue {
             Some(issue) => Err(vec![issue]),
             None => Ok(self.bytes),
@@ -52,18 +52,18 @@ impl IdentityEncoder {
 
     fn record_overflow(&mut self, field: &'static str) {
         if self.issue.is_none() {
-            self.issue = Some(WorldFaultIssue::IdentityLengthOverflow(field));
+            self.issue = Some(ChaosError::IdentityLengthOverflow(field));
         }
     }
 }
 
 // r[impl molten.world_faults.inventory]
-pub fn identify_world_mutation_inventory(inventory: &WorldMutationInventory) -> Result<String, Vec<WorldFaultIssue>> {
-    let issues = validate_world_mutation_inventory(inventory, &registered_world_mutation_names());
+pub fn identify_chaos_mutation_inventory(inventory: &ChaosMutationInventory) -> Result<String, Vec<ChaosError>> {
+    let issues = validate_chaos_mutation_manifest(inventory, &registered_chaos_mutation_names());
     if !issues.is_empty() {
         return Err(issues);
     }
-    let mut encoder = IdentityEncoder::new();
+    let mut encoder = DigestEncoder::new();
     encoder.push_string("identity-domain", INVENTORY_IDENTITY_DOMAIN);
     encoder.push_string("schema", inventory.schema);
     encoder.push_u64(u64::from(inventory.version));
@@ -90,20 +90,20 @@ pub fn identify_world_mutation_inventory(inventory: &WorldMutationInventory) -> 
             encoder.push_string("required-case", case.as_str());
         }
         encoder.push_string("support", match row.support {
-            MutationSupport::Supported => "supported",
-            MutationSupport::UnsupportedIndependentWitness => "unsupported-independent-witness",
+            TamperSupport::Supported => "supported",
+            TamperSupport::UnsupportedIndependentWitness => "unsupported-independent-witness",
         });
     }
     Ok(content_ref(&encoder.finish()?))
 }
 
 // r[impl molten.world_faults.profile]
-pub fn identify_world_fault_profile(profile: &WorldFaultProfile) -> Result<String, Vec<WorldFaultIssue>> {
-    let issues = validate_world_fault_profile(profile);
+pub fn identify_chaos_profile(profile: &ChaosSpec) -> Result<String, Vec<ChaosError>> {
+    let issues = validate_chaos_profile(profile);
     if !issues.is_empty() {
         return Err(issues);
     }
-    let mut encoder = IdentityEncoder::new();
+    let mut encoder = DigestEncoder::new();
     encoder.push_string("identity-domain", PROFILE_IDENTITY_DOMAIN);
     encoder.push_string("schema", profile.schema);
     encoder.push_string("profile-name", &profile.profile_name);
@@ -142,8 +142,8 @@ pub fn identify_world_fault_profile(profile: &WorldFaultProfile) -> Result<Strin
     Ok(content_ref(&encoder.finish()?))
 }
 
-pub fn identify_concurrent_schedule(schedule: &ConcurrentSchedule) -> Result<String, Vec<WorldFaultIssue>> {
-    let mut encoder = IdentityEncoder::new();
+pub fn identify_concurrent_schedule(schedule: &ConcurrentSchedule) -> Result<String, Vec<ChaosError>> {
+    let mut encoder = DigestEncoder::new();
     encoder.push_string("identity-domain", SCHEDULE_IDENTITY_DOMAIN);
     encode_schedule(&mut encoder, schedule);
     Ok(content_ref(&encoder.finish()?))
@@ -164,7 +164,7 @@ fn content_ref(bytes: &[u8]) -> String {
     format!("{BLAKE3_PREFIX}{}", blake3::hash(bytes).to_hex())
 }
 
-fn encode_limits(encoder: &mut IdentityEncoder, limits: WorldFaultLimits) {
+fn encode_limits(encoder: &mut DigestEncoder, limits: ChaosLimits) {
     encoder.push_usize("max-cases", limits.max_cases);
     encoder.push_usize("max-schedules", limits.max_schedules);
     encoder.push_usize("max-schedule-steps", limits.max_schedule_steps);
@@ -174,7 +174,7 @@ fn encode_limits(encoder: &mut IdentityEncoder, limits: WorldFaultLimits) {
     encoder.push_u64(u64::from(limits.max_restarts));
 }
 
-fn encode_schedule(encoder: &mut IdentityEncoder, schedule: &ConcurrentSchedule) {
+fn encode_schedule(encoder: &mut DigestEncoder, schedule: &ConcurrentSchedule) {
     encoder.push_string("schedule-id", &schedule.schedule_id);
     encoder.push_string("schedule-mutation", schedule.mutation.as_str());
     encoder.push_usize("schedule-steps", schedule.steps.len());

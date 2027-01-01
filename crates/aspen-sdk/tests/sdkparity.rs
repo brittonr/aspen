@@ -22,7 +22,7 @@ fn canonical_preserves_wire_codec_matches_host_byte_for_byte() {
         aspen_sdk::build::record("envelope", vec![
             aspen_sdk::build::string("actor:alpha"),
             aspen_sdk::build::u64_value(7),
-            aspen_sdk::build::bool_value(true),
+            aspen_sdk::build::true_value(),
             aspen_sdk::build::sequence(vec![aspen_sdk::build::string("k1"), aspen_sdk::build::string("k2")]),
         ]),
     ];

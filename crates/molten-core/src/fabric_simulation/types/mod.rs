@@ -107,7 +107,7 @@ pub const REQUIRED_SIMULATION_NON_CLAIMS: [SimulationNonClaim; REQUIRED_SIMULATI
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExtensionCoreIdentity {
+pub struct ExtensionEngineIdentity {
     pub implementation_ref: String,
     pub manifest_ref: String,
     pub callback_dispatcher_ref: String,
@@ -118,9 +118,9 @@ pub struct ExtensionCoreIdentity {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SameCoreWitness {
-    pub simulation: ExtensionCoreIdentity,
-    pub live: ExtensionCoreIdentity,
+pub struct SameEngineWitness {
+    pub simulation: ExtensionEngineIdentity,
+    pub live: ExtensionEngineIdentity,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -133,7 +133,7 @@ pub struct SimulatedNode {
     pub membership_view_ref: String,
     pub placement_ref: String,
     pub consistency_profile_ref: String,
-    pub same_core: SameCoreWitness,
+    pub same_core: SameEngineWitness,
     pub required_port_classes: Vec<crate::fabric::FabricPortClass>,
 }
 

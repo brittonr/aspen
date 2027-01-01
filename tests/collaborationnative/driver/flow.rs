@@ -105,7 +105,7 @@ pub fn submit(
     intent: &super::operations::Intent,
     tick: u64,
 ) -> crate::producer::Result<super::operations::Work> {
-    let payload = molten::system_extension::NativeCallbackValue {
+    let payload = molten::system_extension::GuestCallbackValue {
         value_ref: intent.prepared.effect_ref.clone(),
         bytes: intent.prepared.staged_bytes.clone(),
     };

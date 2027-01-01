@@ -76,7 +76,7 @@ pub(super) fn decode(value: &preserves::IOValue) -> crate::failures::Result<supe
             generation: molten_core::system_extension::Generation::new(super::number(&fields[3])?),
             incarnation: molten_core::system_extension::Incarnation::new(super::number(&fields[4])?),
         },
-        payload: crate::system_extension::NativeCallbackValue {
+        payload: crate::system_extension::GuestCallbackValue {
             value_ref: super::reference(&fields[5])?,
             bytes,
         },

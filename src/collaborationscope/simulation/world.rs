@@ -67,7 +67,7 @@ pub(super) fn inputs(
     ))
 }
 fn core_identity()
--> crate::failures::Result<(crate::fabric_simulation::ExtensionCoreIdentity, molten_core::nominal::ArtifactRef)> {
+-> crate::failures::Result<(crate::fabric_simulation::ExtensionEngineIdentity, molten_core::nominal::ArtifactRef)> {
     let implementation = source_ref(
         "collaboration-implementation-source-v1",
         concat!(include_str!("../application/runtime.rs"), include_str!("../application/commit.rs")),
@@ -90,7 +90,7 @@ fn core_identity()
         concat!(include_str!("../simulation.rs"), include_str!("dispatch.rs")),
     )?)
     .map_err(|_| denied(Denial::Domain))?;
-    let identity = crate::fabric_simulation::ExtensionCoreIdentity {
+    let identity = crate::fabric_simulation::ExtensionEngineIdentity {
         implementation_ref: implementation.clone(),
         manifest_ref: source_ref("collaboration-schema-profile-v1", SCHEMA)?,
         callback_dispatcher_ref: implementation,
@@ -105,7 +105,7 @@ fn core_identity()
     Ok((identity, handler))
 }
 fn extension_profile(
-    identity: &crate::fabric_simulation::ExtensionCoreIdentity,
+    identity: &crate::fabric_simulation::ExtensionEngineIdentity,
     handler: &molten_core::nominal::ArtifactRef,
 ) -> crate::failures::Result<crate::fabric_simulation::InstalledExtensionProfile> {
     let mut profile = crate::fabric_simulation::InstalledExtensionProfile {
@@ -130,7 +130,7 @@ fn bind_mechanisms(
     mechanisms: &mut molten_core::fabric_simulation::SimulatedWorldManifest,
     initial: &StateRef,
     seed: u64,
-    identity: &crate::fabric_simulation::ExtensionCoreIdentity,
+    identity: &crate::fabric_simulation::ExtensionEngineIdentity,
     handler: &molten_core::nominal::ArtifactRef,
 ) -> crate::failures::Result<()> {
     mechanisms.runtime_ref = identity.implementation_ref.clone();
@@ -157,7 +157,7 @@ fn bind_mechanisms(
         node.extension_id = EXTENSION_ID.to_string();
         node.service_id = format!("collaboration-service-{index}");
         node.initial_state_ref = initial.as_str().to_string();
-        node.same_core = crate::fabric_simulation::SameCoreWitness {
+        node.same_core = crate::fabric_simulation::SameEngineWitness {
             live: identity.clone(),
             simulation: identity.clone(),
         };

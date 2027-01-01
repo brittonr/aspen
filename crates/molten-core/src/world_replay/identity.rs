@@ -3,7 +3,7 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub fn identify_world_transition_trace(trace: &WorldTransitionTrace) -> Result<String, WorldReplayIssue> {
+pub fn identify_playback_transition_trace(trace: &PlaybackTransitionTrail) -> Result<String, PlaybackIssue> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_TRANSITION_TRACE_IDENTITY_DOMAIN);
     update_text(&mut hasher, &trace.schema)?;
     update_text(&mut hasher, trace.initial_commit.as_str())?;
@@ -22,7 +22,7 @@ pub fn identify_world_transition_trace(trace: &WorldTransitionTrace) -> Result<S
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-pub fn identify_world_replay_capsule(capsule: &WorldReplayCapsule) -> Result<String, WorldReplayIssue> {
+pub fn identify_playback_capsule(capsule: &PlaybackPod) -> Result<String, PlaybackIssue> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_REPLAY_CAPSULE_IDENTITY_DOMAIN);
     update_text(&mut hasher, &capsule.schema)?;
     update_text(&mut hasher, &capsule.trace_ref)?;
@@ -38,8 +38,8 @@ pub fn identify_world_replay_capsule(capsule: &WorldReplayCapsule) -> Result<Str
         update_number(&mut hasher, member.byte_length);
         update_text(&mut hasher, member.protection.as_str())?;
         match &member.protection {
-            WorldReplayMemberProtection::Public => update_bool(&mut hasher, false),
-            WorldReplayMemberProtection::Ciphertext { descriptor_ref } => {
+            PlaybackMemberProtection::Public => update_bool(&mut hasher, false),
+            PlaybackMemberProtection::Ciphertext { descriptor_ref } => {
                 update_bool(&mut hasher, true);
                 update_text(&mut hasher, descriptor_ref)?;
             }
@@ -51,7 +51,7 @@ pub fn identify_world_replay_capsule(capsule: &WorldReplayCapsule) -> Result<Str
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-pub fn identify_world_replay_plan(plan: &WorldReplayPlan) -> Result<String, WorldReplayIssue> {
+pub fn identify_playback_plan(plan: &PlaybackBlueprint) -> Result<String, PlaybackIssue> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_REPLAY_PLAN_IDENTITY_DOMAIN);
     update_text(&mut hasher, &plan.schema)?;
     update_text(&mut hasher, &plan.trace_ref)?;
@@ -72,7 +72,7 @@ pub fn identify_world_replay_plan(plan: &WorldReplayPlan) -> Result<String, Worl
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-pub fn identify_world_replay_divergence(divergence: &WorldReplayDivergence) -> Result<String, WorldReplayIssue> {
+pub fn identify_playback_divergence(divergence: &PlaybackDivergence) -> Result<String, PlaybackIssue> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_REPLAY_DIVERGENCE_IDENTITY_DOMAIN);
     update_text(&mut hasher, &divergence.schema)?;
     update_text(&mut hasher, divergence.kind.as_str())?;
@@ -101,14 +101,14 @@ pub fn identify_world_replay_divergence(divergence: &WorldReplayDivergence) -> R
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn update_profile(hasher: &mut blake3::Hasher, profile: &WorldReplayProfile) -> Result<(), WorldReplayIssue> {
+fn update_profile(hasher: &mut blake3::Hasher, profile: &PlaybackProfile) -> Result<(), PlaybackIssue> {
     update_text(hasher, profile.kind.as_str())?;
     update_text(hasher, profile.profile_ref.as_str())?;
     update_optional_text(hasher, profile.cohort_ref.as_ref().map(crate::world_commit::SnapshotCohortRef::as_str))?;
     update_optional_text(hasher, profile.snapshot_descriptor_ref.as_deref())
 }
 
-pub(crate) fn update_optional_text(hasher: &mut blake3::Hasher, value: Option<&str>) -> Result<(), WorldReplayIssue> {
+pub(crate) fn update_optional_text(hasher: &mut blake3::Hasher, value: Option<&str>) -> Result<(), PlaybackIssue> {
     match value {
         Some(value) => {
             update_bool(hasher, true);
@@ -131,15 +131,15 @@ pub(crate) fn update_optional_number(hasher: &mut blake3::Hasher, value: Option<
     }
 }
 
-pub(crate) fn update_text(hasher: &mut blake3::Hasher, value: &str) -> Result<(), WorldReplayIssue> {
-    let length = u64::try_from(value.len()).map_err(|_| WorldReplayIssue::InvalidText("identity-length"))?;
+pub(crate) fn update_text(hasher: &mut blake3::Hasher, value: &str) -> Result<(), PlaybackIssue> {
+    let length = u64::try_from(value.len()).map_err(|_| PlaybackIssue::InvalidText("identity-length"))?;
     update_number(hasher, length);
     hasher.update(value.as_bytes());
     Ok(())
 }
 
-pub(crate) fn update_usize(hasher: &mut blake3::Hasher, value: usize) -> Result<(), WorldReplayIssue> {
-    let value = u64::try_from(value).map_err(|_| WorldReplayIssue::InvalidText("identity-count"))?;
+pub(crate) fn update_usize(hasher: &mut blake3::Hasher, value: usize) -> Result<(), PlaybackIssue> {
+    let value = u64::try_from(value).map_err(|_| PlaybackIssue::InvalidText("identity-count"))?;
     update_number(hasher, value);
     Ok(())
 }

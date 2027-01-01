@@ -24,8 +24,32 @@ pub fn u64_value(value: u64) -> crate::model::PackedValue {
     crate::model::PackedValue::from(value)
 }
 
-pub fn bool_value(value: bool) -> crate::model::PackedValue {
-    crate::model::PackedValue::Boolean(value)
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[octet::sealed_enum]
+pub enum BooleanAtom {
+    False,
+    True,
+}
+
+impl From<bool> for BooleanAtom {
+    fn from(value: bool) -> Self {
+        if value { Self::True } else { Self::False }
+    }
+}
+
+pub const fn true_value() -> crate::model::PackedValue {
+    crate::model::PackedValue::Boolean(true)
+}
+
+pub const fn false_value() -> crate::model::PackedValue {
+    crate::model::PackedValue::Boolean(false)
+}
+
+pub const fn bool_value(value: BooleanAtom) -> crate::model::PackedValue {
+    match value {
+        BooleanAtom::False => false_value(),
+        BooleanAtom::True => true_value(),
+    }
 }
 
 pub fn sequence(values: alloc::vec::Vec<crate::model::PackedValue>) -> crate::model::PackedValue {

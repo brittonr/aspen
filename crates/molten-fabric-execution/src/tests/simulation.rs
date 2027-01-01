@@ -5,10 +5,10 @@ use super::*;
 #[test]
 fn replays_equal_receipts_and_preserves_unknown_without_retry() {
     let (profile, request) =
-        canonical_request(ExecutionProfileKind::DeterministicSimulation, script_arguments("ignored-by-simulation"));
+        canonical_request(RunnerSpecKind::DeterministicSimulation, script_arguments("ignored-by-simulation"));
     let mut scripts = std::collections::BTreeMap::new();
     scripts.insert(HASH_B.to_string(), ScriptedObservation {
-        process: scripted_process(ExecutionLifecycleState::Exited, EXPECTED_STDOUT),
+        process: scripted_process(RunnerStageState::Exited, EXPECTED_STDOUT),
     });
     let mut first = SimulatedAdapter::new(profile.clone(), MemoryPublisher::default(), scripts.clone())
         .expect("first simulation adapter");
@@ -22,7 +22,7 @@ fn replays_equal_receipts_and_preserves_unknown_without_retry() {
 
     let mut unknown_scripts = std::collections::BTreeMap::new();
     unknown_scripts.insert(HASH_B.to_string(), ScriptedObservation {
-        process: scripted_process(ExecutionLifecycleState::Unknown, &[]),
+        process: scripted_process(RunnerStageState::Unknown, &[]),
     });
     let mut unknown = SimulatedAdapter::new(profile, MemoryPublisher::default(), unknown_scripts)
         .expect("unknown simulation adapter");
@@ -39,7 +39,7 @@ fn unavailable_profile_has_no_hidden_fallback() {
     let failure = unavailable_port_failure(HASH_B);
     assert_eq!(failure.kind, PortFailureKind::ProfileUnavailable);
     assert!(failure.detail.contains("no fallback"));
-    let live_profile = admit_profile(&descriptor(ExecutionProfileKind::LiveBoundedProcess)).expect("live profile");
+    let live_profile = admit_profile(&descriptor(RunnerSpecKind::LiveBoundedProcess)).expect("live profile");
     assert_eq!(
         SimulatedAdapter::new(live_profile, MemoryPublisher::default(), std::collections::BTreeMap::new()).err(),
         Some(SimulatedAdapterBuildError::WrongProfileKind)

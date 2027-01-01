@@ -5,7 +5,7 @@ use super::super::super::*;
 #[test]
 fn exact_chaoscontrol_descriptor_restores_before_activation_and_receipt() {
     let (_chaos, descriptor) = super::support::fixture();
-    assert_eq!(descriptor.class, molten_core::world_snapshot::SnapshotClass::Opaque);
+    assert_eq!(descriptor.class, molten_core::world_snapshot::CheckpointClass::Opaque);
     let destination = descriptor.cohort.clone();
     let mut materialization = super::support::Materializer;
     let mut chaoscontrol = super::support::ChaosObserver;
@@ -27,7 +27,7 @@ fn exact_chaoscontrol_descriptor_restores_before_activation_and_receipt() {
     assert_eq!(receipts.published, 1);
     assert_eq!(
         outcome.observations.last().map(|observation| observation.step),
-        Some(molten_core::world_snapshot::SnapshotRestoreStep::ActivateRuntime)
+        Some(molten_core::world_snapshot::CheckpointRestoreStep::ActivateRuntime)
     );
     assert!(outcome.plan.artifact_ref.starts_with("blake3:"));
     assert!(outcome.receipt.artifact_ref.starts_with("blake3:"));
@@ -71,7 +71,7 @@ struct CrossedChaosObserver;
 impl ChaosControlSnapshotDescriptorPort for CrossedChaosObserver {
     fn observe_descriptor(
         &mut self,
-        descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+        descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
     ) -> molten_node_host::error::Result<ChaosControlDescriptorObservation> {
         Ok(ChaosControlDescriptorObservation {
             descriptor_ref: super::support::digest('b'),
@@ -150,7 +150,7 @@ fn chaoscontrol_fact_and_component_identities_hash_the_explicit_preserves_projec
     let device_state = descriptor
         .components
         .iter()
-        .find(|component| component.kind == molten_core::world_snapshot::SnapshotComponentKind::DeviceState)
+        .find(|component| component.kind == molten_core::world_snapshot::CheckpointComponentKind::DeviceState)
         .expect("device state component");
     assert!(!topology.devices.is_empty(), "fixture must exercise the device projection");
     assert_eq!(

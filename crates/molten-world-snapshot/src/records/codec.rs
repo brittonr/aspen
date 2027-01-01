@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) fn parse_synchronization(
     value: &preserves::Value<preserves::IOValue>,
-) -> molten_node_host::error::Result<Option<SnapshotSynchronization>> {
+) -> molten_node_host::error::Result<Option<CheckpointSynchronization>> {
     let inner = named_field_value(value, "synchronization")?;
     if inner.collect_simple_record("none", Some(0)).is_some() {
         return Ok(None);
@@ -20,7 +20,7 @@ pub(super) fn parse_synchronization(
         molten_node_host::error::Failure::invalid_harness(format!("invalid synchronized commit: {issue:?}"))
     })?;
     let opaque_ref = molten_preserves_shell::required_content_ref_string(&fields[1], "synchronized opaque root")?;
-    let opaque_snapshot_ref = molten_core::world_commit::WorldRootRef::parse(
+    let opaque_snapshot_ref = molten_core::world_commit::RevisionRootRef::parse(
         molten_core::world_commit::RootKind::OpaqueMachineSnapshot,
         opaque_ref,
     )
@@ -29,7 +29,7 @@ pub(super) fn parse_synchronization(
     })?;
     let observation_ref =
         molten_preserves_shell::required_content_ref_string(&fields[2], "snapshot synchronization observation")?;
-    Ok(Some(SnapshotSynchronization {
+    Ok(Some(CheckpointSynchronization {
         logical_commit_ref,
         opaque_snapshot_ref,
         observation_ref,
@@ -91,16 +91,16 @@ pub(super) fn named_field_value(
     Ok(fields[0].clone())
 }
 
-pub(super) fn snapshot_parse_issue(issue: SnapshotIssue) -> molten_node_host::error::Failure {
+pub(super) fn snapshot_parse_issue(issue: CheckpointIssue) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("snapshot descriptor parse denied: {issue:?}"))
 }
 
 pub(super) fn canonical(
-    kind: SnapshotIdentityKind,
+    kind: CheckpointDigestKind,
     value: preserves::IOValue,
 ) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    let artifact_ref = identify_snapshot_artifact(kind, &bytes).map_err(|issue| {
+    let artifact_ref = identify_checkpoint_artifact(kind, &bytes).map_err(|issue| {
         molten_node_host::error::Failure::invalid_harness(format!("snapshot identity denied: {issue:?}"))
     })?;
     Ok(CanonicalSnapshotArtifact {
@@ -110,7 +110,7 @@ pub(super) fn canonical(
     })
 }
 
-pub(super) fn component_value(component: &SnapshotComponent) -> preserves::IOValue {
+pub(super) fn component_value(component: &CheckpointComponent) -> preserves::IOValue {
     record("snapshot-component", vec![
         string(component.kind.as_str()),
         string(&component.identity),
@@ -122,23 +122,23 @@ pub(super) fn component_value(component: &SnapshotComponent) -> preserves::IOVal
     ])
 }
 
-pub(super) fn root_value(root: &molten_core::world_commit::WorldRootRef) -> preserves::IOValue {
+pub(super) fn root_value(root: &molten_core::world_commit::RevisionRootRef) -> preserves::IOValue {
     record("typed-root", vec![string(root.kind().as_str()), string(root.as_str())])
 }
 
-pub(super) fn issue_value(issue: &SnapshotIssue) -> preserves::IOValue {
+pub(super) fn issue_value(issue: &CheckpointIssue) -> preserves::IOValue {
     let (code, detail) = match issue {
-        SnapshotIssue::DuplicateComponent(kind) => ("duplicate-component", Some(kind.as_str())),
-        SnapshotIssue::MissingComponent(kind) => ("missing-component", Some(kind.as_str())),
-        SnapshotIssue::UnexpectedComponent(kind) => ("unexpected-component", Some(kind.as_str())),
-        SnapshotIssue::DuplicateCohortFact(kind) => ("duplicate-cohort-fact", Some(kind.as_str())),
-        SnapshotIssue::MissingCohortFact(kind) => ("missing-cohort-fact", Some(kind.as_str())),
-        SnapshotIssue::UnexpectedCohortFact(kind) => ("unexpected-cohort-fact", Some(kind.as_str())),
-        SnapshotIssue::WrongOwner(kind) => ("wrong-owner", Some(kind.as_str())),
-        SnapshotIssue::MissingRoot(kind) => ("missing-root", Some(kind.as_str())),
-        SnapshotIssue::WrongRootKind(kind) => ("wrong-root-kind", Some(kind.as_str())),
-        SnapshotIssue::UnexpectedRoot(kind) => ("unexpected-root", Some(kind.as_str())),
-        SnapshotIssue::CohortMismatch(kind) => ("cohort-mismatch", Some(kind.as_str())),
+        CheckpointIssue::DuplicateComponent(kind) => ("duplicate-component", Some(kind.as_str())),
+        CheckpointIssue::MissingComponent(kind) => ("missing-component", Some(kind.as_str())),
+        CheckpointIssue::UnexpectedComponent(kind) => ("unexpected-component", Some(kind.as_str())),
+        CheckpointIssue::DuplicateCohortFact(kind) => ("duplicate-cohort-fact", Some(kind.as_str())),
+        CheckpointIssue::MissingCohortFact(kind) => ("missing-cohort-fact", Some(kind.as_str())),
+        CheckpointIssue::UnexpectedCohortFact(kind) => ("unexpected-cohort-fact", Some(kind.as_str())),
+        CheckpointIssue::WrongOwner(kind) => ("wrong-owner", Some(kind.as_str())),
+        CheckpointIssue::MissingRoot(kind) => ("missing-root", Some(kind.as_str())),
+        CheckpointIssue::WrongRootKind(kind) => ("wrong-root-kind", Some(kind.as_str())),
+        CheckpointIssue::UnexpectedRoot(kind) => ("unexpected-root", Some(kind.as_str())),
+        CheckpointIssue::CohortMismatch(kind) => ("cohort-mismatch", Some(kind.as_str())),
         issue => (simple_issue_code(issue), None),
     };
     record("snapshot-issue", vec![
@@ -147,40 +147,40 @@ pub(super) fn issue_value(issue: &SnapshotIssue) -> preserves::IOValue {
     ])
 }
 
-fn simple_issue_code(issue: &SnapshotIssue) -> &'static str {
+fn simple_issue_code(issue: &CheckpointIssue) -> &'static str {
     match issue {
-        SnapshotIssue::UnsupportedProfile => "unsupported-profile",
-        SnapshotIssue::UnsupportedComponentKind => "unsupported-component-kind",
-        SnapshotIssue::UnsupportedCohortFact => "unsupported-cohort-fact",
-        SnapshotIssue::UnsupportedOwner => "unsupported-owner",
-        SnapshotIssue::TooManyComponents => "too-many-components",
-        SnapshotIssue::TooManyCohortFacts => "too-many-cohort-facts",
-        SnapshotIssue::EmptyIdentity => "empty-identity",
-        SnapshotIssue::LiveHandleCaptured => "live-handle-captured",
-        SnapshotIssue::UnexpectedSynchronization => "unexpected-synchronization",
-        SnapshotIssue::InvalidContentIdentity => "invalid-content-identity",
-        SnapshotIssue::InvalidOverlayIdentity => "invalid-overlay-identity",
-        SnapshotIssue::ReceiptBoundExceeded => "receipt-bound-exceeded",
-        SnapshotIssue::ReceiptNonClaimsIncomplete => "receipt-non-claims-incomplete",
-        SnapshotIssue::CohortIdentityMismatch => "cohort-identity-mismatch",
-        SnapshotIssue::OpaqueMergeDenied => "opaque-merge-denied",
-        SnapshotIssue::CurrentAdmissionDenied => "current-admission-denied",
-        SnapshotIssue::EmptyClonePlan => "empty-clone-plan",
-        SnapshotIssue::ChildBoundExceeded => "child-bound-exceeded",
-        SnapshotIssue::ParentMismatch => "parent-mismatch",
-        SnapshotIssue::OverlayCollision => "overlay-collision",
-        SnapshotIssue::PartialOverlaySet => "partial-overlay-set",
-        SnapshotIssue::DuplicateComponent(_)
-        | SnapshotIssue::MissingComponent(_)
-        | SnapshotIssue::UnexpectedComponent(_)
-        | SnapshotIssue::DuplicateCohortFact(_)
-        | SnapshotIssue::MissingCohortFact(_)
-        | SnapshotIssue::UnexpectedCohortFact(_)
-        | SnapshotIssue::WrongOwner(_)
-        | SnapshotIssue::MissingRoot(_)
-        | SnapshotIssue::WrongRootKind(_)
-        | SnapshotIssue::UnexpectedRoot(_)
-        | SnapshotIssue::CohortMismatch(_) => "typed-issue",
+        CheckpointIssue::UnsupportedProfile => "unsupported-profile",
+        CheckpointIssue::UnsupportedComponentKind => "unsupported-component-kind",
+        CheckpointIssue::UnsupportedCohortFact => "unsupported-cohort-fact",
+        CheckpointIssue::UnsupportedOwner => "unsupported-owner",
+        CheckpointIssue::TooManyComponents => "too-many-components",
+        CheckpointIssue::TooManyCohortFacts => "too-many-cohort-facts",
+        CheckpointIssue::EmptyIdentity => "empty-identity",
+        CheckpointIssue::LiveHandleCaptured => "live-handle-captured",
+        CheckpointIssue::UnexpectedSynchronization => "unexpected-synchronization",
+        CheckpointIssue::InvalidContentIdentity => "invalid-content-identity",
+        CheckpointIssue::InvalidOverlayIdentity => "invalid-overlay-identity",
+        CheckpointIssue::ReceiptBoundExceeded => "receipt-bound-exceeded",
+        CheckpointIssue::ReceiptNonClaimsIncomplete => "receipt-non-claims-incomplete",
+        CheckpointIssue::CohortIdentityMismatch => "cohort-identity-mismatch",
+        CheckpointIssue::OpaqueMergeDenied => "opaque-merge-denied",
+        CheckpointIssue::CurrentAdmissionDenied => "current-admission-denied",
+        CheckpointIssue::EmptyClonePlan => "empty-clone-plan",
+        CheckpointIssue::ChildBoundExceeded => "child-bound-exceeded",
+        CheckpointIssue::ParentMismatch => "parent-mismatch",
+        CheckpointIssue::OverlayCollision => "overlay-collision",
+        CheckpointIssue::PartialOverlaySet => "partial-overlay-set",
+        CheckpointIssue::DuplicateComponent(_)
+        | CheckpointIssue::MissingComponent(_)
+        | CheckpointIssue::UnexpectedComponent(_)
+        | CheckpointIssue::DuplicateCohortFact(_)
+        | CheckpointIssue::MissingCohortFact(_)
+        | CheckpointIssue::UnexpectedCohortFact(_)
+        | CheckpointIssue::WrongOwner(_)
+        | CheckpointIssue::MissingRoot(_)
+        | CheckpointIssue::WrongRootKind(_)
+        | CheckpointIssue::UnexpectedRoot(_)
+        | CheckpointIssue::CohortMismatch(_) => "typed-issue",
     }
 }
 

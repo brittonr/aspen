@@ -1,7 +1,7 @@
 pub(super) struct Profiles {
-    pub execution: molten::fabric_execution::ExecutionProfileDescriptor,
-    pub native: molten::system_extension::NativeHostProfile,
-    pub resources: molten::fabric_execution::ExecutionResourceGrant,
+    pub execution: molten::fabric_execution::RunnerSpecDescriptor,
+    pub native: molten::system_extension::GuestDaemonProfile,
+    pub resources: molten::fabric_execution::RunnerResourceGrant,
     pub resource_ref: String,
     pub policy_ref: String,
     pub grant_ref: String,
@@ -33,7 +33,7 @@ pub(super) fn build(source: &super::Source) -> super::Result<Profiles> {
 }
 
 /// The admitted live bounded-process execution profile, retained as its admitted value.
-fn execution_profile(source: &super::Source) -> super::Result<molten::fabric_execution::ExecutionProfileDescriptor> {
+fn execution_profile(source: &super::Source) -> super::Result<molten::fabric_execution::RunnerSpecDescriptor> {
     let profile_ref = super::record(&source.root, "collaboration-native-execution-profile-v1", &[
         "live-bounded-process",
         "unix-process-group",
@@ -44,13 +44,13 @@ fn execution_profile(source: &super::Source) -> super::Result<molten::fabric_exe
         molten::fabric_execution::BOUNDED_EXEC_REVISION,
         &source.validation.selected_output_validation_ref,
     ])?;
-    let execution = molten::fabric_execution::ExecutionProfileDescriptor {
+    let execution = molten::fabric_execution::RunnerSpecDescriptor {
         schema: molten::fabric_execution::EXECUTION_PROFILE_SCHEMA.into(),
         profile_id: "collaboration-native-live".into(),
         profile_ref,
-        kind: molten::fabric_execution::ExecutionProfileKind::LiveBoundedProcess,
-        platform: molten::fabric_execution::ExecutionPlatform::UnixProcessGroup,
-        supported_termination_scopes: vec![molten::fabric_execution::ExecutionTerminationScope::ProcessGroup],
+        kind: molten::fabric_execution::RunnerSpecKind::LiveBoundedProcess,
+        platform: molten::fabric_execution::RunnerPlatform::UnixProcessGroup,
+        supported_termination_scopes: vec![molten::fabric_execution::RunnerTerminationScope::ProcessGroup],
         max_timeout_ms: 60_000,
         max_stdin_bytes: 8_388_608,
         max_stdout_bytes: 8_388_608,
@@ -80,8 +80,8 @@ fn execution_profile(source: &super::Source) -> super::Result<molten::fabric_exe
 /// The native host profile that admits exactly that execution profile and callback transport.
 fn native_profile(
     source: &super::Source,
-    execution: &molten::fabric_execution::ExecutionProfileDescriptor,
-) -> super::Result<molten::system_extension::NativeHostProfile> {
+    execution: &molten::fabric_execution::RunnerSpecDescriptor,
+) -> super::Result<molten::system_extension::GuestDaemonProfile> {
     let transport_ref = super::record(&source.root, "native-local-callback-transport-v1", &[
         molten::system_extension::NATIVE_ALPN,
         molten::system_extension::NATIVE_FRAMING,
@@ -97,7 +97,7 @@ fn native_profile(
         "128",
         "16",
     ])?;
-    Ok(molten::system_extension::NativeHostProfile {
+    Ok(molten::system_extension::GuestDaemonProfile {
         schema: molten::system_extension::NATIVE_HOST_PROFILE_SCHEMA.into(),
         profile_id: "collaboration-native-host".into(),
         profile_ref: native_ref,
@@ -121,8 +121,8 @@ fn native_profile(
 }
 
 /// The bounded execution resource grant and its retained identity.
-fn resource_grant(source: &super::Source) -> super::Result<(molten::fabric_execution::ExecutionResourceGrant, String)> {
-    let resources = molten::fabric_execution::ExecutionResourceGrant {
+fn resource_grant(source: &super::Source) -> super::Result<(molten::fabric_execution::RunnerResourceGrant, String)> {
+    let resources = molten::fabric_execution::RunnerResourceGrant {
         memory_bytes: 268_435_456,
         storage_bytes: 67_108_864,
         diagnostic_bytes: 25_165_824,

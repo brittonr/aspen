@@ -1,4 +1,4 @@
-type MoltenError = crate::error::Failure;
+type Failure = crate::error::Failure;
 type Path = std::path::Path;
 type PathBuf = std::path::PathBuf;
 type Result<T> = crate::error::Result<T>;
@@ -58,7 +58,7 @@ impl Locator {
                     // touching an internal stage or lock before a filesystem effect.
                     // r[impl molten.runtime_spine.admission_and_capability_hardening]
                     if value.to_str().is_some_and(crate::node_state::publication::is_reserved_artifact_name) {
-                        return Err(MoltenError::invalid_harness(format!(
+                        return Err(Failure::invalid_harness(format!(
                             "local store path {input} uses the reserved publication-artifact prefix .stage."
                         )));
                     }
@@ -67,17 +67,17 @@ impl Locator {
                 }
                 std::path::Component::CurDir => {}
                 std::path::Component::ParentDir => {
-                    return Err(MoltenError::invalid_harness(format!(
+                    return Err(Failure::invalid_harness(format!(
                         "local store path {input} cannot contain parent traversal"
                     )));
                 }
                 std::path::Component::RootDir | std::path::Component::Prefix(_) => {
-                    return Err(MoltenError::invalid_harness(format!("local store path {input} must be relative")));
+                    return Err(Failure::invalid_harness(format!("local store path {input} must be relative")));
                 }
             }
         }
         if relative.as_os_str().is_empty() {
-            return Err(MoltenError::invalid_harness("local store path cannot be empty"));
+            return Err(Failure::invalid_harness("local store path cannot be empty"));
         }
         Ok(Self { relative })
     }
@@ -88,9 +88,9 @@ impl Locator {
         let suffix_count = suffix.relative.components().count();
         let component_count = base_count
             .checked_add(suffix_count)
-            .ok_or_else(|| MoltenError::invalid_harness("local store path component count overflow"))?;
+            .ok_or_else(|| Failure::invalid_harness("local store path component count overflow"))?;
         if component_count > MAX_LOCAL_STORE_COMPONENTS {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "local store path component count {component_count} exceeds maximum {MAX_LOCAL_STORE_COMPONENTS}"
             )));
         }
@@ -125,17 +125,17 @@ pub struct Member {
 
 fn validate_locator(input: &str) -> Result<()> {
     if input.is_empty() {
-        return Err(MoltenError::invalid_harness("local store path cannot be empty"));
+        return Err(Failure::invalid_harness("local store path cannot be empty"));
     }
     if has_platform_prefix(input) {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "platform-prefixed local store path {input} is not portable relative authority"
         )));
     }
     let has_scheme = input.contains("://") || input.starts_with("iroh:") || input.starts_with("blake3:");
     let has_http_scheme = input.starts_with("http:") || input.starts_with("https:");
     if has_scheme || has_http_scheme {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "remote or content locator {input} cannot be used as a local filesystem path"
         )));
     }
@@ -151,9 +151,9 @@ fn has_platform_prefix(input: &str) -> bool {
 fn checked_component_count(count: usize) -> Result<usize> {
     let next = count
         .checked_add(1)
-        .ok_or_else(|| MoltenError::invalid_harness("local store path component count overflow"))?;
+        .ok_or_else(|| Failure::invalid_harness("local store path component count overflow"))?;
     if next > MAX_LOCAL_STORE_COMPONENTS {
-        Err(MoltenError::invalid_harness(format!(
+        Err(Failure::invalid_harness(format!(
             "local store path component count {next} exceeds maximum {MAX_LOCAL_STORE_COMPONENTS}"
         )))
     } else {
@@ -175,8 +175,8 @@ pub(super) fn entry_kind(file_type: &cap_std::fs::FileType) -> MemberKind {
 
 /// The error for one entry past the bound. Listing loops deny the next push once the collection
 /// holds `MAX_LOCAL_STORE_ENTRIES`, so the denied count is always one past the maximum.
-pub(super) fn entry_limit_error() -> MoltenError {
-    MoltenError::invalid_harness(format!(
+pub(super) fn entry_limit_error() -> Failure {
+    Failure::invalid_harness(format!(
         "local store entry count {} exceeds maximum {MAX_LOCAL_STORE_ENTRIES}",
         MAX_LOCAL_STORE_ENTRIES + 1
     ))

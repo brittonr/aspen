@@ -175,8 +175,8 @@ pub fn handle_cleanup_receipt_value(
         string(EFFECT_HANDLE_CLEANUP_SCHEMA),
         text_field("handle", handle_ref),
         text_field("action", action),
-        record("live-usable", vec![bool_value(is_live_usable)]),
-        record("preserve-artifact", vec![bool_value(should_preserve_artifact)]),
+        record("live-usable", vec![bool_value(BooleanAtom::from(is_live_usable))]),
+        record("preserve-artifact", vec![bool_value(BooleanAtom::from(should_preserve_artifact))]),
         strings_field("evidence", evidence_refs),
         passing_checks(&[
             "live-usability-cleanup",

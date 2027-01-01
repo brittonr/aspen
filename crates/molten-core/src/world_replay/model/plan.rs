@@ -3,20 +3,20 @@
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayPlanRequest {
-    pub trace: super::trace::WorldTransitionTrace,
-    pub capsule: super::capsule::WorldReplayCapsule,
-    pub commits: Vec<super::capsule::WorldReplayCommitClosure>,
-    pub additional_requirements: Vec<super::capsule::WorldReplayClosureRequirement>,
+pub struct PlaybackBlueprintRequest {
+    pub trace: super::trace::PlaybackTransitionTrail,
+    pub capsule: super::capsule::PlaybackPod,
+    pub commits: Vec<super::capsule::PlaybackCommitClosure>,
+    pub additional_requirements: Vec<super::capsule::PlaybackClosureRequirement>,
     pub supported_profile_refs: Vec<String>,
-    pub bounds: super::trace::WorldReplayBounds,
+    pub bounds: super::trace::PlaybackBounds,
     /// The source inventory, observation ledger, and detached diagnostics.
-    pub boundary: crate::world_replay::WorldReplayObservationBoundary,
+    pub boundary: crate::world_replay::PlaybackSightingEdge,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldReplayOperationKind {
+pub enum PlaybackOperationKind {
     MaterializeMember,
     AdmitObservationBoundary,
     RestoreLogicalProfile,
@@ -28,7 +28,7 @@ pub enum WorldReplayOperationKind {
     PublishReceipt,
 }
 
-impl WorldReplayOperationKind {
+impl PlaybackOperationKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::MaterializeMember => "materialize-member",
@@ -45,23 +45,23 @@ impl WorldReplayOperationKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayOperation {
-    pub kind: WorldReplayOperationKind,
+pub struct PlaybackOperation {
+    pub kind: PlaybackOperationKind,
     pub position: Option<u64>,
     pub subject_ref: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayPlan {
+pub struct PlaybackBlueprint {
     pub schema: String,
     pub plan_ref: String,
     pub trace_ref: String,
     pub capsule_ref: String,
-    pub profile: super::trace::WorldReplayProfile,
+    pub profile: super::trace::PlaybackProfile,
     /// The admitted source inventory and observation ledger.
     pub inventory_ref: String,
     pub ledger_ref: String,
-    pub operations: Vec<WorldReplayOperation>,
+    pub operations: Vec<PlaybackOperation>,
     pub current_admission_required: bool,
     pub non_claims: Vec<String>,
 }

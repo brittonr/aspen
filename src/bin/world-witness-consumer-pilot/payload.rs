@@ -5,26 +5,26 @@ const ALLOW_RECOVERY: bool = false;
 const REQUIRE_INDEPENDENT_RECOVERY: bool = true;
 
 /// Exact head-policy projection; only the policy's self-reference is excluded.
-pub fn policy() -> super::Result<(molten_core::world_head::WorldHeadPolicy, Vec<u8>)> {
-    let classes = std::collections::BTreeSet::from([molten_core::world_head::WorldBranchClass::Local]);
+pub fn policy() -> super::Result<(molten_core::world_head::TipPolicy, Vec<u8>)> {
+    let classes = std::collections::BTreeSet::from([molten_core::world_head::TipBranchClass::Local]);
     let purposes = std::collections::BTreeSet::from([
-        molten_core::world_head::WorldHeadPurpose::Create,
-        molten_core::world_head::WorldHeadPurpose::Advance,
+        molten_core::world_head::TipPurpose::Create,
+        molten_core::world_head::TipPurpose::Advance,
     ]);
-    let roles = std::collections::BTreeSet::from([molten_core::world_head::WorldHeadSignerRole::Maintainer]);
+    let roles = std::collections::BTreeSet::from([molten_core::world_head::TipSignerRole::Maintainer]);
     let bytes = packed(&molten::codec::record("molten-private-witness-head-policy-v1", vec![
         molten::codec::sequence(classes.iter().map(|value| molten::codec::string(value.as_str())).collect()),
         molten::codec::sequence(purposes.iter().map(|value| molten::codec::string(value.as_str())).collect()),
         molten::codec::sequence(roles.iter().map(|value| molten::codec::string(value.as_str())).collect()),
         molten::codec::u64_value(SIGNATURE_THRESHOLD as u64),
         molten::codec::u64_value(molten_core::world_head::MAX_WORLD_HEAD_CONFLICTS as u64),
-        molten::codec::bool_value(ALLOW_RECOVERY),
-        molten::codec::bool_value(REQUIRE_INDEPENDENT_RECOVERY),
+        molten::codec::bool_value(molten::codec::BooleanAtom::from(ALLOW_RECOVERY)),
+        molten::codec::bool_value(molten::codec::BooleanAtom::from(REQUIRE_INDEPENDENT_RECOVERY)),
     ]))?;
     let policy_ref = molten_core::world_head::WorldHeadPolicyRef::new(molten::codec::content_ref_from_bytes(&bytes))
         .map_err(|error| format!("canonical policy digest: {error:?}"))?;
     Ok((
-        molten_core::world_head::WorldHeadPolicy {
+        molten_core::world_head::TipPolicy {
             policy_ref,
             allowed_branch_classes: classes,
             allowed_purposes: purposes,

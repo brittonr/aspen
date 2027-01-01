@@ -15,7 +15,7 @@ pub(super) fn result_value(result: &CommittedSubscriberResult) -> preserves::IOV
     ])
 }
 
-fn observation_value(observation: &CommittedSubscriberObservation) -> preserves::IOValue {
+fn observation_value(observation: &CommittedSubscriberSighting) -> preserves::IOValue {
     record("committed-subscriber-observation", vec![
         field("case-id", string(&observation.case_id)),
         field("phase", string(observation.phase.as_str())),
@@ -29,7 +29,7 @@ fn observation_value(observation: &CommittedSubscriberObservation) -> preserves:
     ])
 }
 
-fn cursor_value(cursor: &molten_core::committed_stream::StreamCursor) -> preserves::IOValue {
+fn cursor_value(cursor: &molten_core::committed_stream::JournalCursor) -> preserves::IOValue {
     record("stream-cursor", vec![
         field("service-id", string(&cursor.service_id)),
         field("stream-epoch", number(cursor.stream_epoch)),
@@ -38,7 +38,7 @@ fn cursor_value(cursor: &molten_core::committed_stream::StreamCursor) -> preserv
     ])
 }
 
-fn events_value(events: &[molten_core::committed_stream::CommittedChangeEvent]) -> preserves::IOValue {
+fn events_value(events: &[molten_core::committed_stream::SealedChangeEvent]) -> preserves::IOValue {
     sequence(
         events
             .iter()

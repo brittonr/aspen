@@ -8,7 +8,7 @@ fn digest(byte: char) -> String {
     format!("blake3:{}", byte.to_string().repeat(DIGEST_HEX_LENGTH))
 }
 
-fn logical_descriptor() -> SnapshotDescriptor {
+fn logical_descriptor() -> CheckpointDescriptor {
     let facts = LOGICAL_COHORT_FACTS
         .iter()
         .map(|kind| CohortFact {
@@ -18,20 +18,20 @@ fn logical_descriptor() -> SnapshotDescriptor {
         .collect();
     let components = LOGICAL_COMPONENTS
         .iter()
-        .map(|kind| SnapshotComponent {
+        .map(|kind| CheckpointComponent {
             kind: *kind,
             identity: digest('d'),
             root: kind.root_kind().map(|root_kind| {
-                molten_core::world_commit::WorldRootRef::parse(root_kind, digest('d')).expect("valid root")
+                molten_core::world_commit::RevisionRootRef::parse(root_kind, digest('d')).expect("valid root")
             }),
             owner: ComponentOwner::Molten,
         })
         .collect();
-    SnapshotDescriptor {
-        class: SnapshotClass::Logical,
+    CheckpointDescriptor {
+        class: CheckpointClass::Logical,
         commit_ref: molten_core::world_commit::WorldCommitRef::new(digest('a')).expect("valid commit"),
         profile_ref: molten_core::world_commit::SnapshotProfileRef::new(digest('b')).expect("valid profile"),
-        cohort: SnapshotCohort {
+        cohort: CheckpointCohort {
             cohort_ref: molten_core::world_commit::SnapshotCohortRef::new(digest('c')).expect("valid cohort"),
             facts,
         },
@@ -55,9 +55,9 @@ fn canonical_snapshot_records_are_stable_and_domain_separated() {
     assert_eq!(parsed_canonical.artifact_ref, first.artifact_ref);
     assert_ne!(first.artifact_ref, inventory.artifact_ref);
 
-    let report = validate_snapshot(&descriptor, &descriptor.cohort);
+    let report = validate_checkpoint(&descriptor, &descriptor.cohort);
     let compatibility = canonical_snapshot_compatibility(&report).expect("compatibility");
-    let plan = plan_restore(&descriptor, &descriptor.cohort, true).expect("restore plan");
+    let plan = plan_recover(&descriptor, &descriptor.cohort, CurrentAdmission::Admitted).expect("restore plan");
     let restore = canonical_snapshot_restore_plan(&plan).expect("canonical restore");
     assert_ne!(compatibility.artifact_ref, restore.artifact_ref);
 }
@@ -76,8 +76,8 @@ fn canonical_descriptor_normalizes_input_order() {
 
 #[test]
 fn denied_receipt_cannot_overclaim_a_restore_plan() {
-    let receipt = SnapshotReceipt {
-        decision: SnapshotReceiptDecision::Denied,
+    let receipt = CheckpointReceipt {
+        decision: CheckpointReceiptDecision::Denied,
         descriptor_ref: digest('1'),
         compatibility_ref: digest('2'),
         restore_plan_ref: Some(digest('3')),
@@ -92,13 +92,13 @@ fn denied_receipt_cannot_overclaim_a_restore_plan() {
 
 #[derive(Default)]
 struct Materializer {
-    unavailable: Option<SnapshotComponentKind>,
+    unavailable: Option<CheckpointComponentKind>,
 }
 
 impl SnapshotMaterializationPort for Materializer {
     fn observe_component(
         &mut self,
-        component: &SnapshotComponent,
+        component: &CheckpointComponent,
     ) -> molten_node_host::error::Result<SnapshotMaterializationObservation> {
         Ok(SnapshotMaterializationObservation {
             component_identity: component.identity.clone(),
@@ -116,9 +116,9 @@ struct Authority {
 impl CurrentSnapshotAdmissionPort for Authority {
     fn observe_current(
         &mut self,
-        _descriptor: &SnapshotDescriptor,
+        _descriptor: &CheckpointDescriptor,
         _descriptor_ref: &str,
-        _destination: &SnapshotCohort,
+        _destination: &CheckpointCohort,
     ) -> molten_node_host::error::Result<SnapshotAdmissionObservation> {
         self.observations
             .pop_front()
@@ -140,15 +140,15 @@ impl SnapshotHostHandlePort for Handles {
 
 #[derive(Default)]
 struct Runtime {
-    restored: Vec<SnapshotRestoreStep>,
+    restored: Vec<CheckpointRestoreStep>,
     activated: bool,
 }
 
 impl LogicalSnapshotRestorePort for Runtime {
     fn restore_component(
         &mut self,
-        step: SnapshotRestoreStep,
-        _component: &SnapshotComponent,
+        step: CheckpointRestoreStep,
+        _component: &CheckpointComponent,
         _materialization: &SnapshotMaterializationObservation,
     ) -> molten_node_host::error::Result<SnapshotStepObservation> {
         self.restored.push(step);
@@ -177,7 +177,7 @@ impl SnapshotReceiptPort for Receipts {
     }
 }
 
-fn admission(descriptor: &SnapshotDescriptor, descriptor_ref: &str, generation: u64) -> SnapshotAdmissionObservation {
+fn admission(descriptor: &CheckpointDescriptor, descriptor_ref: &str, generation: u64) -> SnapshotAdmissionObservation {
     SnapshotAdmissionObservation {
         admission_ref: digest('8'),
         descriptor_ref: descriptor_ref.to_string(),
@@ -248,7 +248,7 @@ fn stale_recheck_and_unavailable_component_never_activate() {
     assert!(receipts.published.is_empty());
 
     let mut unavailable = Materializer {
-        unavailable: Some(SnapshotComponentKind::Tasks),
+        unavailable: Some(CheckpointComponentKind::Tasks),
     };
     let mut authority = Authority {
         observations: std::collections::VecDeque::from([admission(&descriptor, &descriptor_ref, FRESH_GENERATION)]),

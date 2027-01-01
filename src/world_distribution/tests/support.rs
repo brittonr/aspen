@@ -4,39 +4,43 @@ pub(super) fn claim_context() -> WorldClaimAdmissionContext {
     let root = commit_ref("claim-root");
     let successor = commit_ref("claim-successor");
     WorldClaimAdmissionContext {
-        current: Some(WorldHeadState {
+        current: Some(TipState {
             branch_id: branch(),
-            branch_class: WorldBranchClass::Local,
+            branch_class: TipBranchClass::Local,
             head: root.clone(),
             generation: CURRENT_GENERATION,
             policy_ref: claim_policy_ref(),
         }),
         history: vec![
-            WorldCommitHistoryNode {
+            TipCommitHistoryNode {
                 commit: root.clone(),
                 parents: Vec::new(),
             },
-            WorldCommitHistoryNode {
+            TipCommitHistoryNode {
                 commit: successor,
                 parents: vec![root],
             },
         ],
-        policy: WorldHeadPolicy {
+        policy: TipPolicy {
             policy_ref: claim_policy_ref(),
-            allowed_branch_classes: std::collections::BTreeSet::from([WorldBranchClass::Local]),
-            allowed_purposes: std::collections::BTreeSet::from([WorldHeadPurpose::Advance]),
-            allowed_signer_roles: std::collections::BTreeSet::from([WorldHeadSignerRole::Maintainer]),
+            allowed_branch_classes: std::collections::BTreeSet::from([TipBranchClass::Local]),
+            allowed_purposes: std::collections::BTreeSet::from([TipPurpose::Advance]),
+            allowed_signer_roles: std::collections::BTreeSet::from([TipSignerRole::Maintainer]),
             signature_threshold: MINIMUM_REPLICAS,
             max_conflicts: MAX_WORLD_HEAD_CONFLICTS,
             allow_recovery: false,
             require_independent_recovery_currentness: false,
         },
-        bounds: WorldHeadBounds::standard(),
+        bounds: TipBounds::standard(),
         max_claims: MAX_WORLD_DISTRIBUTION_CLAIMS,
     }
 }
 
-pub(super) fn source_inventory(manifest: &Manifest, profile: &WorldReplicationProfile, source_peer: &str) -> Inventory {
+pub(super) fn source_inventory(
+    manifest: &Manifest,
+    profile: &ReplicaReplicationProfile,
+    source_peer: &str,
+) -> Inventory {
     Inventory {
         replicas: manifest
             .contents
@@ -59,7 +63,7 @@ pub(super) fn source_inventory(manifest: &Manifest, profile: &WorldReplicationPr
     }
 }
 
-pub(super) fn target_peer(profile: &WorldReplicationProfile) -> Peer {
+pub(super) fn target_peer(profile: &ReplicaReplicationProfile) -> Peer {
     Peer {
         peer_id: reference("target-peer"),
         fault_domain: "target-domain".to_string(),
@@ -70,8 +74,8 @@ pub(super) fn target_peer(profile: &WorldReplicationProfile) -> Peer {
     }
 }
 
-pub(super) fn replication_profile() -> WorldReplicationProfile {
-    WorldReplicationProfile {
+pub(super) fn replication_profile() -> ReplicaReplicationProfile {
+    ReplicaReplicationProfile {
         service_id: "world-distribution-shell-test".to_string(),
         generation: CURRENT_GENERATION,
         membership_epoch: CURRENT_GENERATION,
@@ -93,16 +97,16 @@ pub(super) fn replication_profile() -> WorldReplicationProfile {
     }
 }
 
-pub(super) fn sync_context() -> WorldSyncContext {
-    WorldSyncContext {
+pub(super) fn sync_context() -> ReplicaSyncContext {
+    ReplicaSyncContext {
         inventory: Vec::new(),
         progress: None,
         peers: Vec::new(),
         epoch_ref: DagEpochRef::new(reference("world-sync-epoch")).expect("epoch ref"),
         generation: CURRENT_GENERATION,
         policy_ref: DagPolicyRef::new(reference("world-sync-policy")).expect("policy ref"),
-        strategy: DagSyncStrategy::Full,
-        bounds: DagBounds {
+        strategy: GraphPullStrategy::Full,
+        bounds: GraphBounds {
             max_nodes: MAX_WORLD_DISTRIBUTION_OBJECTS,
             max_edges: MAX_DAG_EDGES,
             max_roots: MAX_DAG_ROOTS,
@@ -114,10 +118,10 @@ pub(super) fn sync_context() -> WorldSyncContext {
     }
 }
 
-pub(super) fn complete_retention_classes() -> Vec<WorldRetentionClassObservation> {
-    WorldRetentionClass::all()
+pub(super) fn complete_retention_classes() -> Vec<ReplicaKeepClassObservation> {
+    ReplicaKeepClass::all()
         .into_iter()
-        .map(|class| WorldRetentionClassObservation {
+        .map(|class| ReplicaKeepClassObservation {
             class,
             owner_ref: reference(&format!("owner:{}", class.as_str())),
             roots: Vec::new(),
@@ -127,8 +131,8 @@ pub(super) fn complete_retention_classes() -> Vec<WorldRetentionClassObservation
         .collect()
 }
 
-pub(super) fn world_bounds() -> WorldCommitBounds {
-    WorldCommitBounds {
+pub(super) fn world_bounds() -> RevisionBounds {
+    RevisionBounds {
         max_parents: MAX_WORLD_COMMIT_PARENTS,
         max_roots: MAX_WORLD_COMMIT_ROOTS,
         max_revision_fences: MAX_WORLD_COMMIT_REVISION_FENCES,
@@ -136,8 +140,8 @@ pub(super) fn world_bounds() -> WorldCommitBounds {
     }
 }
 
-pub(super) fn branch() -> WorldBranchId {
-    WorldBranchId::new("main").expect("branch")
+pub(super) fn branch() -> TipBranchId {
+    TipBranchId::new("main").expect("branch")
 }
 
 pub(super) fn claim_policy_ref() -> WorldHeadPolicyRef {
@@ -168,17 +172,17 @@ impl WorldClaimAuthenticationPort for ClaimAuthentication {
     fn authenticate_claim(
         &mut self,
         carrier: &WorldClaimCarrier,
-    ) -> crate::failures::Result<WorldHeadAuthenticationObservation> {
-        Ok(WorldHeadAuthenticationObservation {
+    ) -> crate::failures::Result<TipAuthenticationObservation> {
+        Ok(TipAuthenticationObservation {
             statement_ref: WorldHeadStatementRef::new(reference("claim-statement")).expect("statement ref"),
             decision_ref: WorldHeadAuthenticationDecisionRef::new(reference("claim-authentication"))
                 .expect("authentication ref"),
             passed: true,
             purpose_matches: true,
             policy_matches: true,
-            signers: vec![WorldHeadSignerObservation {
+            signers: vec![TipSignerObservation {
                 key_identity_ref: reference("claim-key"),
-                role: Some(WorldHeadSignerRole::Maintainer),
+                role: Some(TipSignerRole::Maintainer),
                 authenticated: true,
                 current: true,
                 revoked: false,
@@ -198,13 +202,13 @@ impl WorldClaimAuthorityPort for ClaimAuthority {
         _carrier: &WorldClaimCarrier,
     ) -> crate::failures::Result<WorldClaimAuthorityFacts> {
         Ok(WorldClaimAuthorityFacts {
-            authority: WorldHeadAuthorityObservation {
+            authority: TipAuthorityObservation {
                 authority_ref: WorldHeadAuthorityRef::new(reference("claim-authority")).expect("authority ref"),
                 policy_ref: claim_policy_ref(),
                 admitted: self.admitted,
                 observed_generation: CURRENT_GENERATION,
             },
-            currentness: WorldHeadCurrentnessObservation {
+            currentness: TipCurrentnessObservation {
                 durable_generation_observed: true,
                 independent_ref: None,
             },
@@ -217,14 +221,14 @@ pub(super) fn claim_carrier() -> WorldClaimCarrier {
     WorldClaimCarrier {
         peer_ref: reference("claim-peer"),
         claim_ref: WorldHeadClaimRef::new(reference("claim-ref")).expect("claim ref"),
-        claim: WorldHeadClaim {
+        claim: TipClaim {
             branch_id: branch(),
-            branch_class: WorldBranchClass::Local,
+            branch_class: TipBranchClass::Local,
             expected_head: Some(commit_ref("claim-root")),
             successor_head: commit_ref("claim-successor"),
             expected_generation: CURRENT_GENERATION,
             successor_generation: NEXT_GENERATION,
-            purpose: WorldHeadPurpose::Advance,
+            purpose: TipPurpose::Advance,
             policy_ref: claim_policy_ref(),
             source_heads: Vec::new(),
         },

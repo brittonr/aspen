@@ -54,11 +54,11 @@ impl ProllyEarlyCutoffReceipt {
 /// Returns [`ProllyServiceError::Domain`] if either snapshot or `profile` fails validation.
 // r[impl aspen.w9.prolly_early_cutoff]
 pub fn plan_prolly_early_cutoff(
-    profile: &ProllyProfile,
-    prior: &MapSnapshot,
-    next: &MapSnapshot,
+    profile: &MerkleSpec,
+    prior: &IndexSnapshot,
+    next: &IndexSnapshot,
 ) -> ProllyServiceResult<ProllyEarlyCutoffReceipt> {
-    let diff = diff_maps(profile, prior, next).map_err(ProllyServiceError::Domain)?;
+    let diff = delta_maps(profile, prior, next).map_err(ProllyServiceError::Domain)?;
     if !diff.complete {
         return Err(ProllyServiceError::Receipt("prolly early cutoff requires a complete structural diff".to_string()));
     }
@@ -195,12 +195,12 @@ mod tests {
     // r[verify aspen.w9.prolly_early_cutoff]
     #[test]
     fn single_key_edit_skips_unchanged_subtrees_and_is_history_independent() {
-        let profile = standard_prolly_profile().expect("standard profile");
+        let profile = standard_merkle_spec().expect("standard profile");
         let entries_v1 = sample_entries(600, "v1");
-        let build_v1 = build_map(&profile, &entries_v1).expect("build v1");
+        let build_v1 = construct_index(&profile, &entries_v1).expect("build v1");
 
         // Modify a single entry via incremental edit plan.
-        let edit = MapEdit::Update(SemanticEntry {
+        let edit = IndexEdit::Update(SemanticEntry {
             key: b"world/state/00300".to_vec(),
             value: b"payload-00300-v2-mutated-0123456789abcdef0123456789abcdef".to_vec(),
         });
@@ -209,7 +209,7 @@ mod tests {
         // Rebuild the same logical state from scratch (different insertion history).
         let mut entries_v2 = entries_v1;
         entries_v2[300].value = b"payload-00300-v2-mutated-0123456789abcdef0123456789abcdef".to_vec();
-        let build_v2_from_scratch = build_map(&profile, &entries_v2).expect("build v2 scratch");
+        let build_v2_from_scratch = construct_index(&profile, &entries_v2).expect("build v2 scratch");
 
         // History independence: incremental root MUST equal scratch-built root.
         assert_eq!(edit_plan.next.snapshot.root.root_ref, build_v2_from_scratch.snapshot.root.root_ref);
@@ -240,9 +240,9 @@ mod tests {
     // r[verify aspen.w9.prolly_early_cutoff]
     #[test]
     fn tampered_cutoff_receipt_fails_closed() {
-        let profile = standard_prolly_profile().expect("standard profile");
+        let profile = standard_merkle_spec().expect("standard profile");
         let entries = sample_entries(64, "v1");
-        let build = build_map(&profile, &entries).expect("build");
+        let build = construct_index(&profile, &entries).expect("build");
         let mut receipt = plan_prolly_early_cutoff(&profile, &build.snapshot, &build.snapshot).expect("receipt");
 
         receipt.shared_unchanged_blocks = receipt.shared_unchanged_blocks.saturating_add(1);

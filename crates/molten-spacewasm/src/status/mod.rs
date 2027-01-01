@@ -77,17 +77,17 @@ pub fn value(report: &super::fixture::Report, diagnostic: Option<&str>) -> prese
         molten_preserves_shell::string(&report.binding.authority),
         molten_preserves_shell::string(&report.binding.resource),
         molten_preserves_shell::string(&report.binding.effects),
-        molten_preserves_shell::bool_value(report.passed),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(report.passed)),
         outcome(&report.outcome),
         molten_preserves_shell::sequence(observation),
         molten_preserves_shell::sequence(events),
         molten_preserves_shell::u64_value(report.host_dispatches as u64),
         molten_preserves_shell::u64_value(report.host_pauses as u64),
-        molten_preserves_shell::bool_value(report.cleanup),
-        molten_preserves_shell::bool_value(report.stale_generation_observed),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(report.cleanup)),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(report.stale_generation_observed)),
         molten_preserves_shell::sequence(blockers),
         molten_preserves_shell::sequence(diagnostic),
-        molten_preserves_shell::bool_value(false),
+        molten_preserves_shell::false_value(),
         molten_preserves_shell::string("experimental-not-release-evidence"),
     ])
 }
@@ -110,10 +110,10 @@ pub fn denial_value(report: &super::fixture::DeniedReport, diagnostic: Option<&s
         molten_preserves_shell::u64_value(report.generation),
         molten_preserves_shell::string(&report.authority),
         molten_preserves_shell::string(&report.resource),
-        molten_preserves_shell::bool_value(report.passed),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(report.passed)),
         molten_preserves_shell::sequence(blockers),
         molten_preserves_shell::sequence(diagnostic),
-        molten_preserves_shell::bool_value(false),
+        molten_preserves_shell::false_value(),
         molten_preserves_shell::string("experimental-not-release-evidence"),
     ])
 }
@@ -123,7 +123,7 @@ pub fn replay_value(replay: &super::fixture::Replay, diagnostic: Option<&str>) -
         value(&replay.segmented, diagnostic),
         value(&replay.uninterrupted, diagnostic),
         molten_preserves_shell::string(&replay.receipt),
-        molten_preserves_shell::bool_value(false),
+        molten_preserves_shell::false_value(),
         molten_preserves_shell::string("experimental-not-release-evidence"),
     ])
 }

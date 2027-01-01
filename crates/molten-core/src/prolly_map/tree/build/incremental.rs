@@ -8,7 +8,7 @@ use crate::no_std_prelude::*;
 
 /// The bounds of the incremental leaf planner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct IncrementalEditBounds {
+pub struct StagedEditBounds {
     /// The most entries the planner may rechunk before it falls back to the
     /// full rebuild.
     pub max_rechunked_entries: u32,
@@ -16,7 +16,7 @@ pub struct IncrementalEditBounds {
 
 /// The prior leaf level the incremental planner reuses.
 #[derive(Debug, Clone, Copy)]
-pub struct IncrementalPrior<'a> {
+pub struct StagedPrior<'a> {
     /// The flattened entries of the validated prior snapshot.
     pub entries: &'a [SemanticEntry],
     /// The prior leaves in key order, as spans of `entries`.
@@ -28,10 +28,10 @@ pub struct IncrementalPrior<'a> {
 /// The outcome of the incremental leaf planner.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum IncrementalBuildOutcome {
+pub enum StagedConstructOutcome {
     /// The planner built the next map.
     Built {
-        build: MapBuild,
+        build: IndexBuild,
         leaves_encoded: u32,
         rechunked_entries: u32,
     },
@@ -51,32 +51,32 @@ pub enum IncrementalBuildOutcome {
 /// internal levels and the root are then built over the complete leaf level
 /// exactly as the full rebuild builds them, so the canonical root is the same.
 // r[impl molten.prolly.incremental]
-pub fn build_map_incremental(
-    profile: &ProllyProfile,
-    prior: IncrementalPrior<'_>,
+pub fn construct_index_staged(
+    profile: &MerkleSpec,
+    prior: StagedPrior<'_>,
     next_entries: &[SemanticEntry],
-    bounds: IncrementalEditBounds,
-) -> Result<IncrementalBuildOutcome, Vec<ProllyIssue>> {
-    validate_incremental(profile, next_entries)?;
+    bounds: StagedEditBounds,
+) -> Result<StagedConstructOutcome, Vec<MerkleError>> {
+    validate_staged(profile, next_entries)?;
     let Some(plan) = RechunkPlan::new(prior, next_entries) else {
-        return Ok(IncrementalBuildOutcome::Fallback);
+        return Ok(StagedConstructOutcome::Fallback);
     };
     let Some(rechunk) = rechunk_leaves(profile, prior, next_entries, bounds, &plan)? else {
-        return Ok(IncrementalBuildOutcome::Fallback);
+        return Ok(StagedConstructOutcome::Fallback);
     };
-    let build = finish_build(profile, next_entries, rechunk.level, rechunk.blocks)?;
-    Ok(IncrementalBuildOutcome::Built {
+    let build = finish_construct(profile, next_entries, rechunk.level, rechunk.blocks)?;
+    Ok(StagedConstructOutcome::Built {
         build,
         leaves_encoded: rechunk.leaves_encoded,
         rechunked_entries: rechunk.rechunked_entries,
     })
 }
 
-fn validate_incremental(profile: &ProllyProfile, next_entries: &[SemanticEntry]) -> Result<(), Vec<ProllyIssue>> {
-    let mut issues = validate_profile(profile);
+fn validate_staged(profile: &MerkleSpec, next_entries: &[SemanticEntry]) -> Result<(), Vec<MerkleError>> {
+    let mut issues = validate_spec(profile);
     issues.extend(validate_entries(profile, next_entries));
     if length_exceeds(next_entries.len(), profile.limits.max_entries) {
-        issues.push(ProllyIssue::EntryLimitExceeded);
+        issues.push(MerkleError::EntryLimitExceeded);
     }
     issues.sort();
     issues.dedup();
@@ -96,7 +96,7 @@ struct RechunkPlan<'a> {
 }
 
 impl<'a> RechunkPlan<'a> {
-    fn new(prior: IncrementalPrior<'a>, next_entries: &[SemanticEntry]) -> Option<Self> {
+    fn new(prior: StagedPrior<'a>, next_entries: &[SemanticEntry]) -> Option<Self> {
         if prior.entries.is_empty() || next_entries.is_empty() || prior.leaf_spans.is_empty() {
             return None;
         }
@@ -136,12 +136,12 @@ struct Rechunk {
 }
 
 fn rechunk_leaves(
-    profile: &ProllyProfile,
-    prior: IncrementalPrior<'_>,
+    profile: &MerkleSpec,
+    prior: StagedPrior<'_>,
     next_entries: &[SemanticEntry],
-    bounds: IncrementalEditBounds,
+    bounds: StagedEditBounds,
     plan: &RechunkPlan<'_>,
-) -> Result<Option<Rechunk>, Vec<ProllyIssue>> {
+) -> Result<Option<Rechunk>, Vec<MerkleError>> {
     let prior_len = prior.entries.len();
     let next_len = next_entries.len();
     let mut level = Vec::with_capacity(prior.leaf_spans.len().saturating_add(1));
@@ -174,7 +174,7 @@ fn rechunk_leaves(
             candidate = vec![entry.clone()];
             let single_size = leaf_encoded_len(profile, &candidate).map_err(|issue| vec![issue])?;
             if single_size > profile.max_node_bytes {
-                return Err(vec![ProllyIssue::NodeSizeLimitExceeded]);
+                return Err(vec![MerkleError::NodeSizeLimitExceeded]);
             }
         }
         current = candidate;
@@ -202,10 +202,10 @@ fn rechunk_leaves(
 }
 
 fn new_leaf_node(
-    profile: &ProllyProfile,
+    profile: &MerkleSpec,
     chunk: Vec<SemanticEntry>,
     blocks: &mut alloc::collections::BTreeMap<String, EncodedBlock>,
-) -> Result<LevelNode, Vec<ProllyIssue>> {
+) -> Result<LevelNode, Vec<MerkleError>> {
     let block = encode_leaf(profile, &chunk)?;
     let range = range_for_entries(&chunk, &block)?;
     blocks.insert(block.node_ref.as_str().to_string(), block.clone());
@@ -213,19 +213,19 @@ fn new_leaf_node(
 }
 
 fn reused_leaf_node(
-    prior: IncrementalPrior<'_>,
+    prior: StagedPrior<'_>,
     block_index: &alloc::collections::BTreeMap<&str, &EncodedBlock>,
     span: &LeafSpan,
     blocks: &mut alloc::collections::BTreeMap<String, EncodedBlock>,
-) -> Result<LevelNode, Vec<ProllyIssue>> {
+) -> Result<LevelNode, Vec<MerkleError>> {
     let block = *block_index
         .get(span.node_ref.as_str())
-        .ok_or_else(|| vec![ProllyIssue::MissingBlock(span.node_ref.as_str().to_string())])?;
-    let end = span.start.checked_add(span.len).ok_or_else(|| vec![ProllyIssue::EntryLimitExceeded])?;
+        .ok_or_else(|| vec![MerkleError::MissingBlock(span.node_ref.as_str().to_string())])?;
+    let end = span.start.checked_add(span.len).ok_or_else(|| vec![MerkleError::EntryLimitExceeded])?;
     let chunk = prior
         .entries
         .get(span.start..end)
-        .ok_or_else(|| vec![ProllyIssue::MissingBlock(span.node_ref.as_str().to_string())])?;
+        .ok_or_else(|| vec![MerkleError::MissingBlock(span.node_ref.as_str().to_string())])?;
     let range = range_for_entries(chunk, block)?;
     blocks.insert(block.node_ref.as_str().to_string(), block.clone());
     Ok(LevelNode {

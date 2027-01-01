@@ -72,7 +72,7 @@ fn compute_agent_publishes_on_2s_cadence_and_reaps_expired_reservations() {
 }
 
 #[test]
-fn compute_agent_rejects_mismatched_offer_host_id() {
+fn compute_agent_rejects_mismatched_offer_machine_id() {
     let mut agent = super::super::ComputeAgent::new(super::super::ComputeAgentConfig::new("aspen1")).expect("agent");
     let sink = crate::observability::BufferedTelemetrySink::new(8);
     let err = agent.tick_publish(1_000, &sink, |now_s| Ok(super::sample_offer("aspen2", 1, now_s)));

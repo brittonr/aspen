@@ -4,7 +4,7 @@ use super::*;
 
 const RECORD_IDENTITY_CONTEXT: &str = "onixresearch.molten.content-replication.record.v1";
 
-pub type CanonicalReplicationRecord = crate::codec::CanonicalPreservesRecord;
+pub type CanonicalReplicationRecord = crate::codec::CanonicalRecord;
 
 // r[impl molten.content_replication.manifest]
 pub fn canonical_manifest(manifest: &Manifest) -> crate::failures::Result<CanonicalReplicationRecord> {
@@ -166,7 +166,7 @@ fn action_value(action: &Action) -> preserves::IOValue {
 }
 
 pub(super) fn canonical(kind: &str, value: preserves::IOValue) -> crate::failures::Result<CanonicalReplicationRecord> {
-    crate::codec::keyed_canonical_preserves_record(RECORD_IDENTITY_CONTEXT, kind, value)
+    crate::codec::keyed_canonical_record(RECORD_IDENTITY_CONTEXT, kind, value)
 }
 
 pub(super) fn non_claims() -> preserves::IOValue {

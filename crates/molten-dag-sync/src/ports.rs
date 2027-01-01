@@ -18,8 +18,8 @@ pub struct DagResourceObservation {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DagTransportEnvelope {
-    pub object_ref: DagObjectRef,
-    pub assigned_peer: Option<DagPeerId>,
+    pub object_ref: GraphObjectRef,
+    pub assigned_peer: Option<GraphPeerId>,
     pub encoded_bytes: u64,
     pub transport_observation_ref: String,
 }
@@ -33,39 +33,39 @@ pub enum DagTransferOutcome {
 }
 
 pub trait DagAuthorityPort {
-    fn observe_authority(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagAuthorityObservation>;
+    fn observe_authority(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagAuthorityObservation>;
 }
 
 pub trait DagResourcePort {
-    fn reserve(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagResourceObservation>;
+    fn reserve(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagResourceObservation>;
 
     /// Re-observes an existing reservation before each object fetch without reserving again; a
     /// released or replaced reservation must report `admitted: false` or a different ref.
     fn confirm(
         &mut self,
-        plan: &DagSyncPlan,
+        plan: &GraphPullPlan,
         reservation_ref: &str,
     ) -> molten_node_host::error::Result<DagResourceObservation>;
 }
 
 pub trait DagTransportPort {
-    fn request(&mut self, request: &DagFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome>;
+    fn request(&mut self, request: &GraphFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome>;
 }
 
 // r[impl molten.dag_sync.content_adapter_boundary]
 pub trait DagContentVerificationPort {
     fn verify(
         &mut self,
-        plan: &DagSyncPlan,
+        plan: &GraphPullPlan,
         envelope: &DagTransportEnvelope,
         authority_ref: &str,
-    ) -> molten_node_host::error::Result<DagResponseObservation>;
+    ) -> molten_node_host::error::Result<GraphResponseObservation>;
 }
 
 // r[impl molten.dag_sync.resume_fencing]
 pub trait DagProgressPort {
-    fn load(&mut self, epoch_ref: &DagEpochRef) -> molten_node_host::error::Result<Option<DagSyncProgress>>;
-    fn store(&mut self, progress: &DagSyncProgress) -> molten_node_host::error::Result<String>;
+    fn load(&mut self, epoch_ref: &DagEpochRef) -> molten_node_host::error::Result<Option<GraphPullProgress>>;
+    fn store(&mut self, progress: &GraphPullProgress) -> molten_node_host::error::Result<String>;
 }
 
 pub trait DagObservationPort {

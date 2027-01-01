@@ -53,7 +53,7 @@ impl LocalIntentMaterial {
     pub fn read(
         &self,
         intent_ref: &molten_core::world_promotion::WorldEffectIntentRef,
-    ) -> molten_node_host::error::Result<Option<molten_core::world_promotion::WorldEffectIntent>> {
+    ) -> molten_node_host::error::Result<Option<molten_core::world_promotion::RolloutEffectIntent>> {
         let path = material_path(intent_ref)?;
         if !self.storage.try_exists(&path)? {
             return Ok(None);
@@ -88,7 +88,7 @@ mod tests {
                 .expect("handler"),
             adapter_ref: molten_core::world_promotion::WorldPromotionAdapterRef::new(reference("adapter"))
                 .expect("adapter"),
-            release_class: molten_core::world_promotion::WorldIntentReleaseClass::Release,
+            release_class: molten_core::world_promotion::RolloutIntentReleaseClass::Release,
         }
     }
 
@@ -111,7 +111,7 @@ mod tests {
         let read = material.read(&intent_ref).expect("read").expect("available");
         assert_eq!(read.intent_ref, intent_ref);
         assert_eq!(read.adapter_ref, intent().adapter_ref);
-        assert_eq!(read.release_class, Some(molten_core::world_promotion::WorldIntentReleaseClass::Release));
+        assert_eq!(read.release_class, Some(molten_core::world_promotion::RolloutIntentReleaseClass::Release));
     }
 
     // r[verify molten.world_promotion.transaction]

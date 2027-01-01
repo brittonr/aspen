@@ -26,10 +26,10 @@ pub struct ClusterInvocationReceipt {
     pub incarnation_id: u64,
     pub seq: u64,
     pub logical_request_id: String,
-    pub dedup_key: molten_core::addressable_actor::ActorInvocationDedupKey,
+    pub dedup_key: molten_core::addressable_actor::EntityInvocationDedupKey,
     pub after_state_ref: String,
     pub output_ref: String,
-    pub outcome: molten_core::addressable_actor::ActorInvocationOutcomeClass,
+    pub outcome: molten_core::addressable_actor::EntityInvocationOutcomeClass,
     pub deduplicated: bool,
 }
 
@@ -41,7 +41,7 @@ pub struct ForwardedActorFrame {
     pub target_owner_node: String,
     pub placement_epoch: u64,
     pub incarnation_id: u64,
-    pub dedup_key: molten_core::addressable_actor::ActorInvocationDedupKey,
+    pub dedup_key: molten_core::addressable_actor::EntityInvocationDedupKey,
     pub payload: Vec<u8>,
     pub now_tick: u64,
 }
@@ -95,7 +95,7 @@ impl ClusterForwardTransport for RecordingForwardTransport {
 pub struct FencedWriteAttempt<'a> {
     pub actor_uri: &'a str,
     pub node_id: &'a str,
-    pub presented_fence: molten_core::addressable_actor::ActorIncarnationFence,
+    pub presented_fence: molten_core::addressable_actor::EntityIncarnationFence,
     pub logical_request_id: &'a str,
     pub payload: &'a [u8],
     pub now_tick: u64,
@@ -142,9 +142,9 @@ pub struct RaftFailoverRequest<'a> {
 pub struct RaftFailoverReceipt {
     pub actor_uri: String,
     pub previous_owner: String,
-    pub previous_fence: molten_core::addressable_actor::ActorIncarnationFence,
+    pub previous_fence: molten_core::addressable_actor::EntityIncarnationFence,
     pub new_owner: String,
-    pub new_fence: molten_core::addressable_actor::ActorIncarnationFence,
+    pub new_fence: molten_core::addressable_actor::EntityIncarnationFence,
     pub membership_epoch: u64,
     pub woke_from_snapshot: bool,
     pub replayed_entries: u64,

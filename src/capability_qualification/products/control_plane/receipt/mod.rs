@@ -125,7 +125,7 @@ impl Replica {
             crate::codec::u64_value(self.process_id),
             crate::codec::string(&self.endpoint_identity),
             crate::codec::string(&self.role),
-            crate::codec::bool_value(self.is_voter),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(self.is_voter)),
             crate::codec::u64_value(self.term),
             crate::codec::u64_value(self.commit_index),
             crate::codec::u64_value(self.last_applied),
@@ -137,13 +137,13 @@ impl Replica {
             crate::codec::u64_value(self.config_epoch),
             strings(&self.voters),
             crate::codec::u64_value(self.durable_record_count),
-            crate::codec::bool_value(self.commit_quorum.is_some()),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(self.commit_quorum.is_some())),
             crate::codec::u64_value(quorum.term),
             crate::codec::u64_value(quorum.index),
             crate::codec::string(&quorum.source_ref),
             crate::codec::string(&quorum.evidence_ref),
             strings(&quorum.members),
-            crate::codec::bool_value(self.recovery.is_some()),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(self.recovery.is_some())),
             crate::codec::record("recovery", vec![
                 crate::codec::string(&recovery.recovery_ref),
                 crate::codec::u64_value(recovery.durable_commit_index),
@@ -218,10 +218,10 @@ impl ProbeOutcome {
         crate::codec::record("qualification-live-raft-stale-probe-v1", vec![
             crate::codec::string(&self.probe),
             crate::codec::string(&self.outcome),
-            crate::codec::bool_value(self.leader_retained),
-            crate::codec::bool_value(self.term_retained),
-            crate::codec::bool_value(self.commit_retained),
-            crate::codec::bool_value(self.log_retained),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(self.leader_retained)),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(self.term_retained)),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(self.commit_retained)),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(self.log_retained)),
         ])
     }
 
@@ -250,8 +250,8 @@ impl Rejection {
     pub(super) fn value(&self) -> preserves::IOValue {
         crate::codec::record("qualification-live-raft-stale-rejection-v1", vec![
             crate::codec::string(&self.probe),
-            crate::codec::bool_value(self.is_rejected),
-            crate::codec::bool_value(self.is_responder_term_newer),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(self.is_rejected)),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(self.is_responder_term_newer)),
         ])
     }
 

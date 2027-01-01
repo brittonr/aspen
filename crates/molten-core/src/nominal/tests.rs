@@ -63,25 +63,56 @@ fn wire_admission_rejects_unknown_roles_and_role_grammar_mismatch() {
 #[test]
 fn valid_reference_possession_does_not_bypass_authority_policy() {
     let supplied = authority_set();
-    assert_eq!(decide_authority(&supplied, &supplied, false, false, false), AuthorityDecision::Deny);
-    assert_eq!(decide_authority(&supplied, &supplied, true, true, false), AuthorityDecision::Deny);
-    assert_eq!(decide_authority(&supplied, &supplied, true, false, true), AuthorityDecision::Deny);
-    assert_eq!(decide_authority(&supplied, &supplied, true, false, false), AuthorityDecision::Allow);
+    let allowed = AuthorityState {
+        is_policy_allowed: true,
+        is_expired: false,
+        is_revoked: false,
+    };
+    assert_eq!(
+        decide_authority(&supplied, &supplied, AuthorityState {
+            is_policy_allowed: false,
+            is_expired: false,
+            is_revoked: false,
+        }),
+        AuthorityDecision::Deny
+    );
+    assert_eq!(
+        decide_authority(&supplied, &supplied, AuthorityState {
+            is_policy_allowed: true,
+            is_expired: true,
+            is_revoked: false,
+        }),
+        AuthorityDecision::Deny
+    );
+    assert_eq!(
+        decide_authority(&supplied, &supplied, AuthorityState {
+            is_policy_allowed: true,
+            is_expired: false,
+            is_revoked: true,
+        }),
+        AuthorityDecision::Deny
+    );
+    assert_eq!(decide_authority(&supplied, &supplied, allowed), AuthorityDecision::Allow);
 }
 
 #[test]
 fn exact_authority_roles_fail_closed_on_holder_session_and_policy_drift() {
     let expected = authority_set();
+    let allowed = AuthorityState {
+        is_policy_allowed: true,
+        is_expired: false,
+        is_revoked: false,
+    };
     let mut supplied = expected.clone();
     supplied.holder = PrincipalRef::new("principal-b").expect("principal");
-    assert_eq!(decide_authority(&supplied, &expected, true, false, false), AuthorityDecision::Deny);
+    assert_eq!(decide_authority(&supplied, &expected, allowed), AuthorityDecision::Deny);
     supplied = expected.clone();
     supplied.session = SessionRef::new("session-b").expect("session");
-    assert_eq!(decide_authority(&supplied, &expected, true, false, false), AuthorityDecision::Deny);
+    assert_eq!(decide_authority(&supplied, &expected, allowed), AuthorityDecision::Deny);
     supplied = expected.clone();
     supplied.policy =
         PolicyRef::new("blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb").expect("policy");
-    assert_eq!(decide_authority(&supplied, &expected, true, false, false), AuthorityDecision::Deny);
+    assert_eq!(decide_authority(&supplied, &expected, allowed), AuthorityDecision::Deny);
 }
 
 // r[verify molten.authority.nominal_references.artifact_core.distinct]

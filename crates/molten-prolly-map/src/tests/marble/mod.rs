@@ -72,7 +72,7 @@ fn marble_store_stages_publishes_restarts_and_executes_revalidated_gc() {
     let second_snapshot =
         load_prolly_snapshot(&reopened, &profile, second.root.clone()).expect("restart snapshot").snapshot;
     assert_eq!(
-        point_read(&profile, &second_snapshot, &entries()[UPDATE_INDEX].key)
+        point_lookup(&profile, &second_snapshot, &entries()[UPDATE_INDEX].key)
             .expect("updated point")
             .expect("entry")
             .value,
@@ -117,7 +117,7 @@ fn absent_and_non_canonical_digests_fail_lookup() {
     store.stage_blocks(&[block("present")]).expect("stage");
     assert_eq!(store.read_block(&block("present").node_ref).expect("present"), Some(b"present".to_vec()));
     assert_eq!(store.read_block(&block("never-stored").node_ref).expect("absent"), None);
-    let non_canonical = NodeRef::new("blake3:NOT-HEX".to_owned());
+    let non_canonical = PageRef::new("blake3:NOT-HEX".to_owned());
     assert_eq!(store.read_block(&non_canonical).expect("non-canonical"), None);
     let mut invalid = block("invalid");
     invalid.node_ref = non_canonical;

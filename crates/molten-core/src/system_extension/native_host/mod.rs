@@ -1,17 +1,3 @@
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "native-host names keep system-extension service facts distinct from generic process facts"
-    )
-)]
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "bounded validators append typed issues to caller-owned diagnostic vectors"
-    )
-)]
 // r[impl molten.system_extension.native_host.neutrality]
 //! Pure native system-extension host admission and recovery decisions.
 

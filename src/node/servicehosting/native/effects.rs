@@ -28,7 +28,7 @@ where
     pub(super) fn deliver_routed(
         &mut self,
         member: &str,
-        ingress: &crate::system_extension::NativeIngressEnvelope,
+        ingress: &crate::system_extension::GuestIngressEnvelope,
         logical_tick: u64,
     ) -> crate::failures::Result<super::super::RuntimeDelivery> {
         let service =

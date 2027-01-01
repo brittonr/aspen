@@ -7,32 +7,32 @@ mod contracts;
 use super::*;
 
 // r[impl molten.world_faults.inventory]
-pub fn standard_world_mutation_inventory() -> WorldMutationInventory {
-    WorldMutationInventory {
+pub fn standard_chaos_mutation_manifest() -> ChaosMutationInventory {
+    ChaosMutationInventory {
         schema: WORLD_MUTATION_INVENTORY_SCHEMA,
         version: WORLD_MUTATION_INVENTORY_VERSION,
-        rows: WorldMutationKind::ALL.into_iter().map(contracts::expected_contract).collect(),
+        rows: ChaosTamperKind::ALL.into_iter().map(contracts::expected_contract).collect(),
     }
 }
 
-pub fn registered_world_mutation_names() -> Vec<String> {
-    WorldMutationKind::ALL.into_iter().map(|mutation| mutation.as_str().to_string()).collect()
+pub fn registered_chaos_mutation_names() -> Vec<String> {
+    ChaosTamperKind::ALL.into_iter().map(|mutation| mutation.as_str().to_string()).collect()
 }
 
 // r[impl molten.world_faults.inventory]
-pub fn validate_world_mutation_inventory(
-    inventory: &WorldMutationInventory,
+pub fn validate_chaos_mutation_manifest(
+    inventory: &ChaosMutationInventory,
     product_mutations: &[String],
-) -> Vec<WorldFaultIssue> {
+) -> Vec<ChaosError> {
     let mut issues = Vec::with_capacity(REQUIRED_WORLD_MUTATION_COUNT);
     if inventory.schema != WORLD_MUTATION_INVENTORY_SCHEMA {
-        issues.push(WorldFaultIssue::SchemaMismatch("world-mutation-inventory"));
+        issues.push(ChaosError::SchemaMismatch("world-mutation-inventory"));
     }
     if inventory.version != WORLD_MUTATION_INVENTORY_VERSION {
-        issues.push(WorldFaultIssue::InventoryVersionMismatch);
+        issues.push(ChaosError::InventoryVersionMismatch);
     }
     if inventory.rows.len() != REQUIRED_WORLD_MUTATION_COUNT {
-        issues.push(WorldFaultIssue::InventoryRowCount {
+        issues.push(ChaosError::InventoryRowCount {
             actual: inventory.rows.len(),
             expected: REQUIRED_WORLD_MUTATION_COUNT,
         });
@@ -41,56 +41,56 @@ pub fn validate_world_mutation_inventory(
     let mut observed = alloc::collections::BTreeSet::new();
     for row in &inventory.rows {
         if !observed.insert(row.mutation) {
-            issues.push(WorldFaultIssue::DuplicateMutation(row.mutation));
+            issues.push(ChaosError::DuplicateMutation(row.mutation));
             continue;
         }
         if row != &contracts::expected_contract(row.mutation) {
-            issues.push(WorldFaultIssue::InventoryContractMismatch(row.mutation));
+            issues.push(ChaosError::InventoryContractMismatch(row.mutation));
         }
         validate_required_contract(row, &mut issues);
     }
-    for mutation in WorldMutationKind::ALL {
+    for mutation in ChaosTamperKind::ALL {
         if !observed.contains(&mutation) {
-            issues.push(WorldFaultIssue::MissingMutation(mutation));
+            issues.push(ChaosError::MissingMutation(mutation));
         }
     }
 
-    let expected_names = registered_world_mutation_names().into_iter().collect::<alloc::collections::BTreeSet<_>>();
+    let expected_names = registered_chaos_mutation_names().into_iter().collect::<alloc::collections::BTreeSet<_>>();
     let product_names = product_mutations.iter().cloned().collect::<alloc::collections::BTreeSet<_>>();
     for mutation in product_names.difference(&expected_names) {
-        issues.push(WorldFaultIssue::UnknownProductMutation(mutation.clone()));
+        issues.push(ChaosError::UnknownProductMutation(mutation.clone()));
     }
     for mutation in expected_names.difference(&product_names) {
-        issues.push(WorldFaultIssue::ProductMutationMissing(mutation.clone()));
+        issues.push(ChaosError::ProductMutationMissing(mutation.clone()));
     }
     issues.sort();
     issues.dedup();
     issues
 }
 
-fn validate_required_contract(row: &WorldMutationContract, issues: &mut Vec<WorldFaultIssue>) {
+fn validate_required_contract(row: &ChaosMutationCovenant, issues: &mut Vec<ChaosError>) {
     for phase in FaultPhase::ALL {
         if !row.required_phases.contains(&phase) {
-            issues.push(WorldFaultIssue::MissingRequiredPhase {
+            issues.push(ChaosError::MissingRequiredPhase {
                 mutation: row.mutation,
                 phase,
             });
         }
     }
-    for required in cases::expected_failure_cases(row.mutation) {
+    for required in cases::expected_failure_scenarios(row.mutation) {
         if !row.required_cases.contains(&required) {
-            issues.push(WorldFaultIssue::MissingRequiredFailureCase {
+            issues.push(ChaosError::MissingRequiredFailureCase {
                 mutation: row.mutation,
                 case: required,
             });
         }
     }
-    let is_witness_support_exact = if row.mutation == WorldMutationKind::Witness {
-        row.support == MutationSupport::UnsupportedIndependentWitness
+    let is_witness_support_exact = if row.mutation == ChaosTamperKind::Witness {
+        row.support == TamperSupport::UnsupportedIndependentWitness
     } else {
-        row.support == MutationSupport::Supported
+        row.support == TamperSupport::Supported
     };
     if !is_witness_support_exact {
-        issues.push(WorldFaultIssue::WitnessSupportOverclaim);
+        issues.push(ChaosError::WitnessSupportOverclaim);
     }
 }

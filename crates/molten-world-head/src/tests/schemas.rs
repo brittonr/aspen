@@ -20,20 +20,20 @@ impl ScriptedStore {
 impl WorldHeadStatePort for ScriptedStore {
     fn read_head(
         &self,
-        _branch_id: &molten_core::world_head::WorldBranchId,
-    ) -> std::result::Result<Option<molten_core::world_head::WorldHeadState>, WorldHeadPortError> {
+        _branch_id: &molten_core::world_head::TipBranchId,
+    ) -> std::result::Result<Option<molten_core::world_head::TipState>, WorldHeadPortError> {
         Ok(None)
     }
 
     fn apply_transition<F>(
         &mut self,
-        _plan: &molten_core::world_head::WorldHeadTransitionPlan,
+        _plan: &molten_core::world_head::TipTransitionPlan,
         receipt: &CanonicalWorldHeadTransitionReceipt,
         recheck: F,
     ) -> std::result::Result<WorldHeadMutationOutcome, WorldHeadPortError>
     where
         F: FnOnce(
-            Option<&molten_core::world_head::WorldHeadState>,
+            Option<&molten_core::world_head::TipState>,
         ) -> std::result::Result<WorldHeadFreshAdmission, WorldHeadPortError>,
     {
         let fresh = recheck(None)?;
@@ -47,7 +47,7 @@ impl WorldHeadStatePort for ScriptedStore {
 impl WorldHeadReconciliationPort for ScriptedStore {
     fn record_uncertain_transition(
         &mut self,
-        _plan: &molten_core::world_head::WorldHeadTransitionPlan,
+        _plan: &molten_core::world_head::TipTransitionPlan,
         receipt: &CanonicalWorldHeadTransitionReceipt,
     ) -> std::result::Result<(), WorldHeadPortError> {
         self.reconciliation_receipt = Some(receipt.clone());
@@ -117,9 +117,11 @@ fn invalid_bounds_denial_receipt_carries_closed_kebab_case_codes() {
     let denied = execute_world_head_transition(&mut store, &mut authority, &request).expect("bounds denial result");
 
     assert_eq!(denied.status, WorldHeadExecutionStatus::Denied);
-    assert!(denied.issues.contains(&molten_core::world_head::WorldHeadIssue::InvalidBounds(
-        molten_core::world_head::WorldHeadBound::MaxSigners
-    )));
+    assert!(
+        denied
+            .issues
+            .contains(&molten_core::world_head::TipError::InvalidBounds(molten_core::world_head::TipBound::MaxSigners))
+    );
     let text = molten_preserves_shell::to_text(&denied.receipt.value).expect("receipt text");
     assert!(text.contains("\"invalid-bounds:max-signers\""), "{text}");
     assert!(text.contains("\"invalid-bounds:signature-threshold\""), "{text}");

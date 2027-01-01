@@ -1,6 +1,6 @@
-fn value(label: &str) -> crate::system_extension::NativeCallbackValue {
+fn value(label: &str) -> crate::system_extension::GuestCallbackValue {
     let bytes = crate::codec::canonical_bytes(&crate::codec::string(label)).expect("canonical value");
-    crate::system_extension::NativeCallbackValue {
+    crate::system_extension::GuestCallbackValue {
         value_ref: crate::codec::content_ref_from_bytes(&bytes),
         bytes,
     }
@@ -64,13 +64,13 @@ impl crate::system_extension::NativeCallbackValuePort for PublicationPort {
         &mut self,
         _: &str,
         _: u64,
-    ) -> Result<crate::system_extension::NativeCallbackValue, crate::system_extension::ValuePortFailure> {
+    ) -> Result<crate::system_extension::GuestCallbackValue, crate::system_extension::ValuePortFailure> {
         unreachable!("publication does not materialize")
     }
 
     fn publish(
         &mut self,
-        value: &crate::system_extension::NativeCallbackValue,
+        value: &crate::system_extension::GuestCallbackValue,
         _: u64,
     ) -> Result<crate::system_extension::ValuePublicationReceipt, crate::system_extension::ValuePortFailure> {
         self.calls += 1;

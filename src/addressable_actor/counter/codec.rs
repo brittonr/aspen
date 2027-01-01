@@ -10,7 +10,7 @@ pub(super) fn validate_add(input: &super::Add) -> crate::failures::Result<()> {
     Ok(())
 }
 
-pub(super) fn add_value(input: &super::Add) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+pub(super) fn add_value(input: &super::Add) -> crate::failures::Result<crate::system_extension::GuestCallbackValue> {
     validate_add(input)?;
     materialize(crate::codec::record("addressable-counter-add-v1", vec![
         crate::codec::string(&input.actor_key_ref),
@@ -33,7 +33,7 @@ pub(super) fn decode_add(bytes: &[u8]) -> crate::failures::Result<super::Add> {
 
 pub(super) fn state_value(
     state: &super::State,
-) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+) -> crate::failures::Result<crate::system_extension::GuestCallbackValue> {
     crate::codec::ContentRef::parse(&state.actor_key_ref)?;
     if state.completed.len() > super::MAX_COMPLETED_REQUESTS {
         return Err(super::invalid("counter state exceeds completed request bound"));
@@ -99,7 +99,7 @@ pub(super) fn decode_state(bytes: &[u8]) -> crate::failures::Result<super::State
 pub(super) fn result_value(
     input: &super::Add,
     value: u64,
-) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+) -> crate::failures::Result<crate::system_extension::GuestCallbackValue> {
     materialize(crate::codec::record("addressable-counter-result-v1", vec![
         crate::codec::string(&input.actor_key_ref),
         crate::codec::string(&input.request_id),
@@ -125,12 +125,12 @@ fn bounded_decode(bytes: &[u8]) -> crate::failures::Result<preserves::IOValue> {
     Ok(crate::codec::strict_canonical_decode(bytes)?.value)
 }
 
-fn materialize(value: preserves::IOValue) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+fn materialize(value: preserves::IOValue) -> crate::failures::Result<crate::system_extension::GuestCallbackValue> {
     let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > MAX_BYTES {
         return Err(super::invalid("counter value exceeds byte bound"));
     }
-    Ok(crate::system_extension::NativeCallbackValue {
+    Ok(crate::system_extension::GuestCallbackValue {
         value_ref: crate::codec::content_ref_from_bytes(&bytes),
         bytes,
     })

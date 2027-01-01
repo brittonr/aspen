@@ -153,7 +153,7 @@ fn build_three_turn_recorder() -> molten_node_host::observability::FlightRecorde
                 "state.put",
                 b"balance".to_vec(),
                 b"ok".to_vec(),
-                false,
+                molten_node_host::observability::EffectExportability::Exportable,
             )],
         });
     }

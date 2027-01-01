@@ -1,5 +1,5 @@
 pub(super) fn project_plan(
-    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
     request: &molten_core::world_snapshot::ClonePlanRequest,
     plan: &vm_cohort_core::CohortPlan,
 ) -> molten_node_host::error::Result<super::cohort::VmCohortPlanProjection> {
@@ -20,7 +20,7 @@ pub(super) fn project_plan(
         plan_ref,
         descriptor_ref: component_ref(
             descriptor,
-            molten_core::world_snapshot::SnapshotComponentKind::MachineDescriptor,
+            molten_core::world_snapshot::CheckpointComponentKind::MachineDescriptor,
         )?
         .to_string(),
         cohort_ref: plan.cohort_ref.as_str().to_string(),
@@ -54,7 +54,7 @@ fn clone_binding(
 }
 
 pub(super) fn validate_mapped_descriptor(
-    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
     envelope: &chaoscontrol_snapshot_descriptor::SnapshotDescriptorEnvelope,
 ) -> molten_node_host::error::Result<()> {
     chaoscontrol_snapshot_descriptor::validate_descriptor(&envelope.descriptor).map_err(|error| {
@@ -64,7 +64,7 @@ pub(super) fn validate_mapped_descriptor(
         molten_node_host::error::Failure::invalid_harness(format!("ChaosControl identity failed: {error:?}"))
     })?;
     if observed != envelope.descriptor_id
-        || component_ref(descriptor, molten_core::world_snapshot::SnapshotComponentKind::MachineDescriptor)?
+        || component_ref(descriptor, molten_core::world_snapshot::CheckpointComponentKind::MachineDescriptor)?
             != tagged_ref(&observed)?
     {
         return Err(molten_node_host::error::Failure::invalid_harness(
@@ -106,8 +106,8 @@ pub(super) fn mechanism_limits(
 }
 
 pub(super) fn component_ref(
-    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
-    kind: molten_core::world_snapshot::SnapshotComponentKind,
+    descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
+    kind: molten_core::world_snapshot::CheckpointComponentKind,
 ) -> molten_node_host::error::Result<&str> {
     descriptor
         .components
@@ -118,7 +118,7 @@ pub(super) fn component_ref(
 }
 
 pub(super) fn fact_ref(
-    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
     kind: molten_core::world_snapshot::CohortFactKind,
 ) -> molten_node_host::error::Result<&str> {
     descriptor
@@ -151,7 +151,7 @@ pub(super) fn guest_image_ref(
 }
 
 pub(super) fn context_ref(
-    descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
+    descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
     request: &molten_core::world_snapshot::ClonePlanRequest,
 ) -> molten_node_host::error::Result<String> {
     let mut hasher = blake3::Hasher::new_derive_key(super::cohort::VM_COHORT_CONTEXT_DOMAIN);
@@ -200,13 +200,13 @@ pub(super) fn vm_resource_ref(value: &str) -> molten_node_host::error::Result<vm
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("VM Cohort resource reference is invalid"))
 }
 
-pub(super) fn vm_profile_ref(value: &str) -> molten_node_host::error::Result<vm_cohort_core::ProfileRef> {
-    vm_cohort_core::ProfileRef::new(value.to_string())
+pub(super) fn vm_profile_ref(value: &str) -> molten_node_host::error::Result<vm_cohort_core::SpecRef> {
+    vm_cohort_core::SpecRef::new(value.to_string())
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("VM Cohort profile reference is invalid"))
 }
 
 pub(super) fn clone_issues(
-    issues: Vec<molten_core::world_snapshot::SnapshotIssue>,
+    issues: Vec<molten_core::world_snapshot::CheckpointIssue>,
 ) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("Molten clone plan denied: {issues:?}"))
 }

@@ -195,8 +195,8 @@ fn executor_conformance_suite_value(allowed_hostcalls: &[String]) -> preserves::
 fn executor_sandbox_value(kind: &super::super::model::ActorKind) -> preserves::IOValue {
     crate::codec::record("executor-sandbox-v1", vec![
         crate::codec::record("kind", vec![crate::codec::string(kind.as_str())]),
-        crate::codec::record("ambient-io", vec![crate::codec::bool_value(false)]),
-        crate::codec::record("hostcalls-only", vec![crate::codec::bool_value(true)]),
+        crate::codec::record("ambient-io", vec![crate::codec::false_value()]),
+        crate::codec::record("hostcalls-only", vec![crate::codec::true_value()]),
     ])
 }
 

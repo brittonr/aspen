@@ -4,7 +4,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[test]
-fn transactional_reference_core_applies_commit_and_preserves_state_on_conflict() {
+fn transactional_reference_engine_applies_commit_and_preserves_state_on_conflict() {
     let state = initial_reference_state(crate::fabric::ReferenceSystemKind::TransactionalKeyValue);
     let commit = ReferenceServiceOperation::TransactionalKeyValue(TransactionalKeyValueOperation::Commit {
         expected_version: initial_transaction_version(),
@@ -28,7 +28,7 @@ fn transactional_reference_core_applies_commit_and_preserves_state_on_conflict()
 }
 
 #[test]
-fn replicated_log_reference_core_enforces_offsets_and_retention_boundary() {
+fn replicated_log_reference_engine_enforces_offsets_and_retention_boundary() {
     let state = initial_reference_state(crate::fabric::ReferenceSystemKind::ReplicatedLog);
     let append = ReferenceServiceOperation::ReplicatedLog(ReplicatedLogOperation::Append {
         payload_ref: content_ref('a'),
@@ -54,7 +54,7 @@ fn replicated_log_reference_core_enforces_offsets_and_retention_boundary() {
 }
 
 #[test]
-fn distributed_scheduler_reference_core_denies_wrong_owner_and_double_completion() {
+fn distributed_scheduler_reference_engine_denies_wrong_owner_and_double_completion() {
     let initial = initial_reference_state(crate::fabric::ReferenceSystemKind::DistributedScheduler);
     let submitted = apply_reference_operation(
         &initial,

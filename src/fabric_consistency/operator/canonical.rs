@@ -4,7 +4,7 @@ pub(super) fn preflight_ref(action: Action, dry_run: bool, plan: &PortPlan) -> c
     crate::codec::validate_content_ref(&plan.plan_ref)?;
     crate::codec::canonical_hash(&crate::codec::record("fabric-consistency-operator-preflight-v1", vec![
         crate::codec::string(action.as_str()),
-        crate::codec::bool_value(dry_run),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(dry_run)),
         crate::codec::string(&plan.plan_ref),
         crate::codec::string(plan.decision.as_str()),
         crate::codec::string(plan.lifecycle_before.as_str()),
@@ -56,8 +56,8 @@ pub(super) fn readback_ref(
         crate::codec::u64_value(replica.commit_index),
         crate::codec::u64_value(replica.last_applied),
         crate::codec::sequence(evidence_refs.iter().map(crate::codec::string).collect()),
-        crate::codec::bool_value(evidence_truncated),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(evidence_truncated)),
         crate::codec::string(&health.evidence_ref),
-        crate::codec::bool_value(health.production_admitted),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(health.production_admitted)),
     ]))
 }

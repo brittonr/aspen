@@ -23,7 +23,7 @@ pub struct MarbleStoreStatistics {
 }
 
 impl MarbleBackend {
-    pub(super) fn pin_blocks(&mut self, node_refs: &[NodeRef]) -> ProllyPortResult<()> {
+    pub(super) fn pin_blocks(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
         self.ensure_serving()?;
         let mut catalog = self.catalog.clone();
         for node_ref in node_refs {
@@ -34,10 +34,10 @@ impl MarbleBackend {
         if catalog == self.catalog {
             return Ok(());
         }
-        self.write_catalog(catalog, ProllyPortPhase::Staging)
+        self.write_catalog(catalog, MerklePortPhase::Staging)
     }
 
-    pub(super) fn release_pins(&mut self, node_refs: &[NodeRef]) -> ProllyPortResult<()> {
+    pub(super) fn release_pins(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
         self.ensure_serving()?;
         let mut catalog = self.catalog.clone();
         for digest in node_refs.iter().filter_map(|node_ref| digest_of_node_ref(node_ref).ok()) {
@@ -46,7 +46,7 @@ impl MarbleBackend {
         if catalog == self.catalog {
             return Ok(());
         }
-        self.write_catalog(catalog, ProllyPortPhase::Publication)
+        self.write_catalog(catalog, MerklePortPhase::Publication)
     }
 
     pub(super) fn retention_inventory(&self) -> ProllyPortResult<ProllyRetentionInventory> {
@@ -68,7 +68,7 @@ impl MarbleBackend {
     pub(super) fn compare_retention_inventory_and_delete(
         &mut self,
         expected: &ProllyRetentionInventory,
-        candidates: Vec<NodeRef>,
+        candidates: Vec<PageRef>,
     ) -> ProllyPortResult<GcDeletionOutcome> {
         let current = self.retention_inventory()?;
         let mismatch = if current.roots != expected.roots {
@@ -94,7 +94,7 @@ impl MarbleBackend {
         if !deletions.is_empty() {
             self.write_objects(
                 deletions.iter().map(|(_, object_id)| (*object_id, None::<&[u8]>)),
-                ProllyPortPhase::Deletion,
+                MerklePortPhase::Deletion,
             )?;
             for (digest, _) in &deletions {
                 self.index.remove(digest);
@@ -111,7 +111,7 @@ impl MarbleBackend {
         self.batches_since_maintenance = 0;
         let rewritten = self.heap.maintenance().map_err(|error| {
             self.is_poisoned = true;
-            heap_error(ProllyPortPhase::Staging, ProllyPortFailureKind::Commit, error)
+            heap_error(MerklePortPhase::Staging, MerklePortFailureKind::Commit, error)
         })?;
         u64::try_from(rewritten)
             .map_err(|_| ProllyPortError::new("prolly-marble-maintenance", "rewritten count overflows", false))

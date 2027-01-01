@@ -10,28 +10,28 @@ fn refused_original_ack_is_not_satisfied_by_separately_authorized_terminal_row()
     let (policy, profile, manifest) = setup();
     let (token, state) = active_claim(&manifest);
     let original =
-        observed_request(&manifest, "refused-original", DeliveryOperation::Acknowledge { token: token.clone() });
+        observed_request(&manifest, "refused-original", DispatchOperation::Acknowledge { token: token.clone() });
     let mut later = original.clone();
     later.operation_id = reference("separately-authorized");
     later.authority_refs.push(policy.completion_authority_ref.clone());
-    let refused = plan_delivery_transition(&DeliveryTransitionInput {
+    let refused = plan_dispatch_step(&DispatchStepInput {
         manifest: &manifest,
         policy: &policy,
         time_profile: &profile,
         state: &state,
         request: &original,
     });
-    assert_eq!(refused.decision, DeliveryDecisionKind::Denied);
-    assert_eq!(refused.issue, Some(DeliveryIssue::WrongOwner));
+    assert_eq!(refused.decision, DispatchDecisionKind::Denied);
+    assert_eq!(refused.issue, Some(DispatchError::WrongOwner));
     assert_eq!(refused.next_state, state, "original refusal must preserve the active claim");
-    let acknowledged = plan_delivery_transition(&DeliveryTransitionInput {
+    let acknowledged = plan_dispatch_step(&DispatchStepInput {
         manifest: &manifest,
         policy: &policy,
         time_profile: &profile,
         state: &state,
         request: &later,
     });
-    assert_eq!(acknowledged.decision, DeliveryDecisionKind::Applied);
+    assert_eq!(acknowledged.decision, DispatchDecisionKind::Applied);
     let mut local = crate::coordination_delivery::Local::open(&storage, 1).expect("delivery owner");
     local
         .compare_and_commit(&crate::coordination_delivery::CommitRequest {
@@ -72,25 +72,25 @@ fn refused_original_ack_is_not_satisfied_by_separately_authorized_terminal_row()
     assert!(actor.completion(&key, &ingress).expect("read-only actor evidence").is_none());
 }
 
-fn setup() -> (DeliveryPolicy, crate::fabric_time::AdmittedTimeProfile, DeliveryManifest) {
+fn setup() -> (DispatchRule, crate::fabric_time::AdmittedTimeProfile, DispatchManifest) {
     let policy = policy();
     let profile = time_profile();
-    let manifest = DeliveryManifest {
+    let manifest = DispatchManifest {
         schema: DELIVERY_MANIFEST_SCHEMA.to_string(),
         extension_id: "actor-delivery".to_string(),
         service_id: "actor-delivery-service".to_string(),
         service_generation: 1,
         implementation_ref: reference("implementation"),
         time_profile_ref: profile.profile_ref.clone(),
-        policy_ref: identify_delivery_policy(&policy),
+        policy_ref: identify_dispatch_policy(&policy),
         port_bindings: REQUIRED_DELIVERY_PORTS.into_iter().map(|port| (port.to_string(), reference(port))).collect(),
-        non_claims: required_delivery_non_claims(),
+        non_claims: required_dispatch_non_claims(),
     };
     (policy, profile, manifest)
 }
 
-fn active_claim(manifest: &DeliveryManifest) -> (DeliveryToken, DeliveryState) {
-    let mut token = DeliveryToken {
+fn active_claim(manifest: &DispatchManifest) -> (DispatchToken, DispatchLedger) {
+    let mut token = DispatchToken {
         token_ref: String::new(),
         delivery_id: reference("delivery"),
         queue_id: "actor-queue".to_string(),
@@ -105,13 +105,13 @@ fn active_claim(manifest: &DeliveryManifest) -> (DeliveryToken, DeliveryState) {
         service_generation: 1,
         policy_ref: manifest.policy_ref.clone(),
     };
-    token.token_ref = identify_delivery_token(&token);
-    let mut state = DeliveryState::empty(&token.queue_id, &token.policy_ref, 1, 1);
+    token.token_ref = identify_dispatch_token(&token);
+    let mut state = DispatchLedger::empty(&token.queue_id, &token.policy_ref, 1, 1);
     state.revision = 1;
     state.next_sequence = 2;
     state.next_fencing_token = 2;
-    state.in_flight.insert(token.item_ref.clone(), ActiveDelivery {
-        item: DeliveryItem {
+    state.in_flight.insert(token.item_ref.clone(), ActiveDispatch {
+        item: DispatchItem {
             item_ref: token.item_ref.clone(),
             content_ref: token.item_ref.clone(),
             metadata_ref: token.item_ref.clone(),

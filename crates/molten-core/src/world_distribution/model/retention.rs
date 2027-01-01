@@ -4,7 +4,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldRetentionClass {
+pub enum ReplicaKeepClass {
     CurrentHead,
     CompetingHead,
     ActiveExecution,
@@ -23,7 +23,7 @@ pub enum WorldRetentionClass {
     IncompleteTransfer,
 }
 
-impl WorldRetentionClass {
+impl ReplicaKeepClass {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::CurrentHead => "current-head",
@@ -68,10 +68,10 @@ impl WorldRetentionClass {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldRetentionClassObservation {
-    pub class: WorldRetentionClass,
+pub struct ReplicaKeepClassObservation {
+    pub class: ReplicaKeepClass,
     pub owner_ref: String,
-    pub roots: Vec<super::super::WorldObjectRef>,
+    pub roots: Vec<super::super::ReplicaObjectRef>,
     pub observed: bool,
     pub evidence_refs: Vec<String>,
 }
@@ -107,29 +107,29 @@ impl RemoteLeaseState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldRemoteLeaseObservation {
+pub struct ReplicaRemoteLeaseObservation {
     pub lease_ref: String,
     pub peer_ref: String,
     pub generation: u64,
     pub validity_basis_ref: String,
-    pub roots: Vec<super::super::WorldObjectRef>,
+    pub roots: Vec<super::super::ReplicaObjectRef>,
     pub state: RemoteLeaseState,
     pub evidence_ref: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldRetentionProjectionRequest {
+pub struct ReplicaKeepProjectionRequest {
     pub snapshot_ref: String,
     pub generation_ref: String,
-    pub projection: super::closure::WorldDagProjection,
-    pub classes: Vec<WorldRetentionClassObservation>,
-    pub remote_leases: Vec<WorldRemoteLeaseObservation>,
+    pub projection: super::closure::ReplicaDagProjection,
+    pub classes: Vec<ReplicaKeepClassObservation>,
+    pub remote_leases: Vec<ReplicaRemoteLeaseObservation>,
     pub edge_inventory_complete: bool,
     pub attribution_inventory_complete: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBindingReachabilityReport {
+pub struct ReplicaBindingReachabilityReport {
     pub decision: artifact_binding_core::RetirementDecision,
     pub observation_only: bool,
     pub retention_authorized: bool,
@@ -137,17 +137,17 @@ pub struct WorldBindingReachabilityReport {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldRetentionReport {
+pub struct ReplicaKeepReport {
     pub snapshot_ref: String,
     pub generation_ref: String,
     pub retained_refs: Vec<String>,
     pub remote_refs: Vec<String>,
     pub evidence_refs: Vec<String>,
-    pub missing_classes: Vec<WorldRetentionClass>,
+    pub missing_classes: Vec<ReplicaKeepClass>,
     pub unresolved_remote: Vec<String>,
     pub reference_index_complete: bool,
     pub shared_classification: artifact_binding_core::RetirementClassification,
-    pub binding_report: WorldBindingReachabilityReport,
+    pub binding_report: ReplicaBindingReachabilityReport,
     pub observation_only: bool,
     pub retention_authorized: bool,
     pub deletion_authorized: bool,

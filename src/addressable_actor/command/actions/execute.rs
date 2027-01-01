@@ -23,7 +23,7 @@ pub(in crate::addressable_actor::command) fn execute(
         },
         "native" => native(session, required(input)?),
         "delivery" => {
-            let request: DeliveryRequest =
+            let request: DispatchCall =
                 serde_json::from_value(required(input)?.clone()).map_err(super::super::problem)?;
             if request.logical_tick != session.tick || request.engine_epoch != session.engine_epoch {
                 return Err(super::super::invalid("delivery request tick/engine differs from command"));
@@ -164,14 +164,14 @@ fn apply_input(
     session: &mut super::super::Session,
     input: &serde_json::Value,
 ) -> crate::failures::Result<serde_json::Value> {
-    let operation: ActorOperation = serde_json::from_value(
+    let operation: EntityOperation = serde_json::from_value(
         input
             .get("operation")
             .cloned()
             .ok_or_else(|| super::super::invalid("apply requires exact operation"))?,
     )
     .map_err(super::super::problem)?;
-    let is_completion = matches!(&operation, ActorOperation::CompleteDelivery { .. });
+    let is_completion = matches!(&operation, EntityOperation::CompleteDelivery { .. });
     let operation_id = text(input, "operation_id")?;
     let work = input
         .get("work")
@@ -195,7 +195,7 @@ fn apply_input(
         .transpose()?;
     let acknowledgement = input
         .get("acknowledgement")
-        .map(|value| serde_json::from_value::<DeliveryRequest>(value.clone()).map_err(super::super::problem))
+        .map(|value| serde_json::from_value::<DispatchCall>(value.clone()).map_err(super::super::problem))
         .transpose()?;
     let tick = session.tick;
     let mut consumer = session.consumer()?;
@@ -208,7 +208,7 @@ fn apply_input(
         work: work.as_ref(),
         acknowledgement: acknowledgement.as_ref(),
     })?;
-    if is_completion && outcome.transition.decision == ActorDecision::DuplicateReplay {
+    if is_completion && outcome.transition.decision == EntityDecision::DuplicateReplay {
         let work =
             work.as_ref().ok_or_else(|| super::super::invalid("completion replay lacks original native work"))?;
         let logical_request = crate::addressable_actor::counter::Add::decode(&work.ingress.payload.bytes)?;
@@ -234,7 +234,7 @@ fn sleep(session: &mut super::super::Session, operation_id: &str) -> crate::fail
     let outcome = consumer.apply(crate::addressable_actor::native::Apply {
         fence: &fence,
         operation_id,
-        operation: ActorOperation::IdleSleep {
+        operation: EntityOperation::IdleSleep {
             checkpoint_ref,
             pending_mailbox_items: 0,
             unresolved_effects: 0,

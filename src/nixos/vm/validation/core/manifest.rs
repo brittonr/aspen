@@ -225,7 +225,9 @@ pub(in super::super) fn manifest_entry_values(entries: &[VmEvidenceManifestEntry
             record("path", vec![string(&entry.path)]),
             record("kind", vec![string(&entry.kind)]),
             record("ref", vec![string(&entry.content_ref)]),
-            record("diagnostic-only", vec![crate::codec::bool_value(entry.diagnostic_only)]),
+            record("diagnostic-only", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(
+                entry.diagnostic_only,
+            ))]),
         ]));
     }
     Ok(values)

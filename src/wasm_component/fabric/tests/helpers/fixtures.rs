@@ -25,7 +25,7 @@ impl LiveVerificationReceipt {
             molten_preserves_core::build::string(&initial_state),
             molten_preserves_core::build::string(planted_fault),
             molten_preserves_core::build::string(pass_predicate),
-            molten_preserves_core::build::bool_value(is_passed),
+            molten_preserves_core::build::bool_value(molten_preserves_core::build::BooleanAtom::from(is_passed)),
         ]);
         let retained_receipt_ref = molten_preserves_core::identity::ContentRef::of_value(&canonical).into_string();
         Self {

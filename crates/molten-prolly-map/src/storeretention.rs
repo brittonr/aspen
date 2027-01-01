@@ -13,59 +13,59 @@ use super::store::*;
 use super::*;
 
 impl ProllyRetentionPort for LocalProllyBlockStore {
-    fn pin_blocks(&mut self, node_refs: &[NodeRef]) -> ProllyPortResult<()> {
+    fn pin_blocks(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
         let write = self
             .database
             .begin_write()
-            .map_err(|error| redb_error(ProllyPortPhase::Staging, ProllyPortFailureKind::Write, error))?;
+            .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Write, error))?;
         {
             let mut pins = write
                 .open_table(PROLLY_PINS_TABLE)
-                .map_err(|error| redb_error(ProllyPortPhase::Staging, ProllyPortFailureKind::Write, error))?;
+                .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Write, error))?;
             for node_ref in node_refs {
                 pins.insert(node_ref.as_str(), b"".as_slice())
-                    .map_err(|error| redb_error(ProllyPortPhase::Staging, ProllyPortFailureKind::Write, error))?;
+                    .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Write, error))?;
             }
         }
         write
             .commit()
-            .map_err(|error| redb_error(ProllyPortPhase::Staging, ProllyPortFailureKind::Commit, error))
+            .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Commit, error))
     }
 
-    fn release_pins(&mut self, node_refs: &[NodeRef]) -> ProllyPortResult<()> {
+    fn release_pins(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
         let write = self
             .database
             .begin_write()
-            .map_err(|error| redb_error(ProllyPortPhase::Publication, ProllyPortFailureKind::Write, error))?;
+            .map_err(|error| redb_error(MerklePortPhase::Publication, MerklePortFailureKind::Write, error))?;
         {
             let mut pins = write
                 .open_table(PROLLY_PINS_TABLE)
-                .map_err(|error| redb_error(ProllyPortPhase::Publication, ProllyPortFailureKind::Write, error))?;
+                .map_err(|error| redb_error(MerklePortPhase::Publication, MerklePortFailureKind::Write, error))?;
             for node_ref in node_refs {
                 pins.remove(node_ref.as_str())
-                    .map_err(|error| redb_error(ProllyPortPhase::Publication, ProllyPortFailureKind::Write, error))?;
+                    .map_err(|error| redb_error(MerklePortPhase::Publication, MerklePortFailureKind::Write, error))?;
             }
         }
         write
             .commit()
-            .map_err(|error| redb_error(ProllyPortPhase::Publication, ProllyPortFailureKind::Commit, error))
+            .map_err(|error| redb_error(MerklePortPhase::Publication, MerklePortFailureKind::Commit, error))
     }
 
     fn retention_inventory(&self) -> ProllyPortResult<ProllyRetentionInventory> {
         let read = self
             .database
             .begin_read()
-            .map_err(|error| redb_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?;
+            .map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?;
         let heads = read
             .open_table(PROLLY_HEADS_TABLE)
-            .map_err(|error| redb_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?;
+            .map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?;
         let mut roots = Vec::with_capacity(MAX_HEADS);
         for head in heads
             .iter()
-            .map_err(|error| redb_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?
+            .map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?
         {
             let (_key, value) =
-                head.map_err(|error| redb_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?;
+                head.map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?;
             let head =
                 decode_head(value.value()).map_err(|error| ProllyPortError::new(error.code, error.detail, false))?;
             roots.push(head.root.top_node_ref);
@@ -74,24 +74,24 @@ impl ProllyRetentionPort for LocalProllyBlockStore {
         roots.dedup();
         let pins = read
             .open_table(PROLLY_PINS_TABLE)
-            .map_err(|error| redb_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?;
+            .map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?;
         let mut pinned = Vec::with_capacity(MAX_PINS);
         for pin in pins
             .iter()
-            .map_err(|error| redb_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?
+            .map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?
         {
             let (key, _value) =
-                pin.map_err(|error| redb_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?;
+                pin.map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?;
             pinned.push(node_ref_from_key(key.value()));
         }
         pinned.sort();
         pinned.dedup();
         let meta = read
             .open_table(PROLLY_META_TABLE)
-            .map_err(|error| redb_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?;
+            .map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?;
         let retention_generation = meta
             .get(PROLLY_RETENTION_GENERATION_KEY)
-            .map_err(|error| redb_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?
+            .map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?
             .map(|value| value.value())
             .unwrap_or(0);
         Ok(ProllyRetentionInventory {
@@ -104,28 +104,28 @@ impl ProllyRetentionPort for LocalProllyBlockStore {
     fn compare_retention_inventory_and_delete(
         &mut self,
         expected: &ProllyRetentionInventory,
-        candidates: &[NodeRef],
+        candidates: &[PageRef],
     ) -> ProllyPortResult<GcDeletionOutcome> {
         let write = self
             .database
             .begin_write()
-            .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Write, error))?;
+            .map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Write, error))?;
         if let Some(mismatch) = verify_write_retention_inventory(&write, expected, candidates)? {
             return Ok(mismatch);
         }
         {
             let mut blocks = write
                 .open_table(PROLLY_BLOCKS_TABLE)
-                .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Write, error))?;
+                .map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Write, error))?;
             for node_ref in candidates {
                 blocks
                     .remove(node_ref.as_str())
-                    .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Write, error))?;
+                    .map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Write, error))?;
             }
         }
         write
             .commit()
-            .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Commit, error))?;
+            .map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Commit, error))?;
         Ok(GcDeletionOutcome::Deleted {
             deleted: candidates.to_vec(),
         })
@@ -135,18 +135,18 @@ impl ProllyRetentionPort for LocalProllyBlockStore {
 fn verify_write_retention_inventory(
     write: &redb::WriteTransaction,
     expected: &ProllyRetentionInventory,
-    candidates: &[NodeRef],
+    candidates: &[PageRef],
 ) -> ProllyPortResult<Option<GcDeletionOutcome>> {
     let heads = write
         .open_table(PROLLY_HEADS_TABLE)
-        .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
+        .map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Read, error))?;
     let mut roots = Vec::with_capacity(MAX_HEADS);
     for head in heads
         .iter()
-        .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?
+        .map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Read, error))?
     {
         let (_key, value) =
-            head.map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
+            head.map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Read, error))?;
         let head = decode_head(value.value()).map_err(|error| ProllyPortError::new(error.code, error.detail, false))?;
         roots.push(head.root.top_node_ref);
     }
@@ -159,10 +159,10 @@ fn verify_write_retention_inventory(
     }
     let meta = write
         .open_table(PROLLY_META_TABLE)
-        .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
+        .map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Read, error))?;
     let retention_generation = meta
         .get(PROLLY_RETENTION_GENERATION_KEY)
-        .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?
+        .map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Read, error))?
         .map(|value| value.value())
         .unwrap_or(0);
     if retention_generation != expected.retention_generation {
@@ -172,14 +172,14 @@ fn verify_write_retention_inventory(
     }
     let pins = write
         .open_table(PROLLY_PINS_TABLE)
-        .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
+        .map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Read, error))?;
     let mut pinned = Vec::with_capacity(MAX_PINS);
     for pin in pins
         .iter()
-        .map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?
+        .map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Read, error))?
     {
         let (key, _value) =
-            pin.map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
+            pin.map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Read, error))?;
         pinned.push(node_ref_from_key(key.value()));
     }
     pinned.sort();
@@ -197,6 +197,6 @@ fn verify_write_retention_inventory(
     Ok(None)
 }
 
-fn node_ref_from_key(key: &str) -> NodeRef {
-    NodeRef::new(key.to_string())
+fn node_ref_from_key(key: &str) -> PageRef {
+    PageRef::new(key.to_string())
 }

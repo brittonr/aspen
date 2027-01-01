@@ -7,14 +7,6 @@
 //!
 //! r[impl molten.addressable_actor.profile]
 
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "public actor vocabulary stays explicit at the composition boundary"
-    )
-)]
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;

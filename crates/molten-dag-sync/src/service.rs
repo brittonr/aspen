@@ -14,9 +14,9 @@ pub struct DagSyncPorts<'a, A, R, T, C, P, O, E> {
 
 #[derive(Debug, Clone)]
 pub struct DagSyncOutcome {
-    pub plan: DagSyncPlan,
-    pub progress: DagSyncProgress,
-    pub receipt: DagSyncReceipt,
+    pub plan: GraphPullPlan,
+    pub progress: GraphPullProgress,
+    pub receipt: GraphPullReceipt,
     pub authority_ref: String,
     pub resource_ref: String,
     pub evidence_refs: Vec<String>,
@@ -27,8 +27,8 @@ pub struct DagSyncOutcome {
 // r[impl molten.dag_sync.content_adapter_boundary]
 // r[impl molten.dag_sync.resume_fencing]
 pub fn run_dag_sync<A, R, T, C, P, O, E>(
-    graph: &DagGraph,
-    mut request: DagSyncRequest,
+    graph: &PullGraph,
+    mut request: GraphPullRequest,
     mut ports: DagSyncPorts<'_, A, R, T, C, P, O, E>,
 ) -> molten_node_host::error::Result<DagSyncOutcome>
 where
@@ -49,7 +49,7 @@ where
     if request.progress.is_none() {
         request.progress = loaded;
     }
-    let result = plan_dag_sync(graph, &request);
+    let result = plan_graph_pull(graph, &request);
     let plan = result.plan.ok_or_else(|| {
         molten_node_host::error::Failure::invalid_harness(format!("DAG-sync planning denied: {:?}", result.issues))
     })?;
@@ -100,16 +100,16 @@ where
 }
 
 struct DagFetchContext<'a> {
-    plan: &'a DagSyncPlan,
-    fetch: &'a DagFetchRequest,
+    plan: &'a GraphPullPlan,
+    fetch: &'a GraphFetchRequest,
     reservation_ref: &'a str,
-    progress: &'a DagSyncProgress,
+    progress: &'a GraphPullProgress,
 }
 
 #[octet::sealed_enum]
 enum DagFetchStepOutcome {
-    Verified(DagSyncProgress),
-    Stopped(DagSyncIssue),
+    Verified(GraphPullProgress),
+    Stopped(GraphPullError),
 }
 
 fn execute_dag_fetch_step<A, R, T, C, P, O, E>(
@@ -146,7 +146,7 @@ where
     validate_envelope(&envelope, ctx.fetch)?;
     step_evidence.push(envelope.transport_observation_ref.clone());
     let response = ports.content.verify(ctx.plan, &envelope, &current_authority.authority_ref)?;
-    let next = admit_dag_response(ctx.plan, ctx.progress, &response).map_err(|issue| {
+    let next = admit_graph_response(ctx.plan, ctx.progress, &response).map_err(|issue| {
         molten_node_host::error::Failure::invalid_harness(format!("DAG response denied: {issue:?}"))
     })?;
     let canonical_response = canonical_dag_response(&response)?;
@@ -161,8 +161,8 @@ where
     Ok((DagFetchStepOutcome::Verified(next), step_evidence))
 }
 
-fn initial_progress(plan: &DagSyncPlan, policy_ref: &DagPolicyRef) -> DagSyncProgress {
-    DagSyncProgress {
+fn initial_progress(plan: &GraphPullPlan, policy_ref: &DagPolicyRef) -> GraphPullProgress {
+    GraphPullProgress {
         epoch_ref: plan.epoch_ref.clone(),
         generation: plan.generation,
         strategy: plan.strategy,
@@ -178,26 +178,26 @@ fn initial_progress(plan: &DagSyncPlan, policy_ref: &DagPolicyRef) -> DagSyncPro
 /// The received envelope, or the terminal issue for a validated deferral or cancellation.
 fn received_envelope(
     outcome: DagTransferOutcome,
-) -> molten_node_host::error::Result<std::result::Result<DagTransportEnvelope, DagSyncIssue>> {
+) -> molten_node_host::error::Result<std::result::Result<DagTransportEnvelope, GraphPullError>> {
     match outcome {
         DagTransferOutcome::Received(envelope) => Ok(Ok(envelope)),
         DagTransferOutcome::Deferred(observation_ref) => {
             validate_ref(&observation_ref, "DAG transfer deferral")?;
-            Ok(Err(DagSyncIssue::TransferDeferred))
+            Ok(Err(GraphPullError::TransferDeferred))
         }
         DagTransferOutcome::Cancelled(observation_ref) => {
             validate_ref(&observation_ref, "DAG transfer cancellation")?;
-            Ok(Err(DagSyncIssue::TransferCancelled))
+            Ok(Err(GraphPullError::TransferCancelled))
         }
     }
 }
 
 /// A complete receipt when every missing object was verified, and a partial one otherwise.
 fn sync_receipt(
-    plan: &DagSyncPlan,
-    progress: &DagSyncProgress,
-    terminal_issue: Option<DagSyncIssue>,
-) -> DagSyncReceipt {
+    plan: &GraphPullPlan,
+    progress: &GraphPullProgress,
+    terminal_issue: Option<GraphPullError>,
+) -> GraphPullReceipt {
     let missing = plan
         .missing
         .iter()
@@ -205,11 +205,11 @@ fn sync_receipt(
         .cloned()
         .collect::<Vec<_>>();
     let decision = if missing.is_empty() {
-        DagSyncDecision::Complete
+        GraphPullDecision::Complete
     } else {
-        DagSyncDecision::Partial
+        GraphPullDecision::Partial
     };
-    DagSyncReceipt {
+    GraphPullReceipt {
         decision,
         plan_ref: Some(plan.plan_ref.clone()),
         epoch_ref: plan.epoch_ref.clone(),
@@ -225,7 +225,7 @@ fn sync_receipt(
 
 fn validate_authority(
     observation: &DagAuthorityObservation,
-    plan: &DagSyncPlan,
+    plan: &GraphPullPlan,
 ) -> molten_node_host::error::Result<()> {
     validate_ref(&observation.authority_ref, "DAG authority observation")?;
     let is_plan_matched = observation.plan_ref == plan.plan_ref
@@ -237,7 +237,10 @@ fn validate_authority(
     Ok(())
 }
 
-fn validate_resources(observation: &DagResourceObservation, plan: &DagSyncPlan) -> molten_node_host::error::Result<()> {
+fn validate_resources(
+    observation: &DagResourceObservation,
+    plan: &GraphPullPlan,
+) -> molten_node_host::error::Result<()> {
     validate_ref(&observation.reservation_ref, "DAG resource reservation")?;
     if !observation.admitted || observation.plan_ref != plan.plan_ref {
         return Err(molten_node_host::error::Failure::invalid_harness("DAG resource reservation denied or drifted"));
@@ -248,7 +251,7 @@ fn validate_resources(observation: &DagResourceObservation, plan: &DagSyncPlan) 
 // r[impl molten.dag_sync.receiver_driven]
 fn validate_envelope(
     envelope: &DagTransportEnvelope,
-    request: &DagFetchRequest,
+    request: &GraphFetchRequest,
 ) -> molten_node_host::error::Result<()> {
     validate_ref(&envelope.transport_observation_ref, "DAG transport observation")?;
     let is_request_matched =

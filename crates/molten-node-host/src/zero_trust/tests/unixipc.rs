@@ -8,7 +8,7 @@ struct VerifiedLiveProcfsPidfdPort;
 
 #[cfg(unix)]
 impl PeerPidfdVerifierPort for VerifiedLiveProcfsPidfdPort {
-    fn resolve_provenance(&self, uid: u32, gid: u32, pid: u32) -> Result<PeerCgroupProvenance, LocalUnixHostError> {
+    fn resolve_provenance(&self, uid: u32, gid: u32, pid: u32) -> Result<PeerCgroupProvenance, LocalUnixError> {
         let (cgroup_class_ref, systemd_unit_ref) = inspect_linux_procfs_peer_provenance(uid, gid, pid)?;
         Ok(PeerCgroupProvenance {
             cgroup_class_ref,
@@ -24,7 +24,7 @@ fn expect_unix_peercred_denial(
     sock_path: &std::path::Path,
     admit: impl FnOnce() -> Result<
         (std::os::unix::net::UnixStream, molten_core::fabric_transport::LocalPeerAdmissionReceipt),
-        LocalUnixHostError,
+        LocalUnixError,
     >,
     expected_issue: molten_core::fabric_transport::LocalPeerCredIssue,
 ) {
@@ -32,7 +32,7 @@ fn expect_unix_peercred_denial(
     let client_thread = std::thread::spawn(move || std::os::unix::net::UnixStream::connect(client_path));
     let err = admit().expect_err("expected AF_UNIX peercred denial");
     let _client_stream = client_thread.join().expect("join client").expect("client connect");
-    assert_eq!(err, LocalUnixHostError::Policy(expected_issue));
+    assert_eq!(err, LocalUnixError::Policy(expected_issue));
 }
 
 #[cfg(unix)]
@@ -61,7 +61,7 @@ fn self_peer_policy() -> (u32, String, molten_core::fabric_transport::LocalPeerA
 // r[verify molten.fabric_transport.local_unix_peercred_transport]
 #[cfg(unix)]
 #[test]
-fn host_af_unix_listener_admits_real_peercred_and_rejects_loopback_and_unverified_pidfd() {
+fn af_unix_listener_admits_real_peercred_and_rejects_loopback_and_unverified_pidfd() {
     let temp = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("tempdir");
     let (self_uid, unit, policy) = self_peer_policy();
     let sock_dir = std::env::temp_dir().join(format!(
@@ -83,7 +83,7 @@ fn host_af_unix_listener_admits_real_peercred_and_rejects_loopback_and_unverifie
     .expect_err("loopback HTTP forbidden in Enforce");
     assert_eq!(
         loopback_err,
-        LocalUnixHostError::Policy(molten_core::fabric_transport::LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce)
+        LocalUnixError::Policy(molten_core::fabric_transport::LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce)
     );
 
     let listener = LocalUnixPeerCredListener::bind(

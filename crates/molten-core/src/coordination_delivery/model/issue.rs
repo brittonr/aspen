@@ -8,7 +8,7 @@ use crate::no_std_prelude::*;
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 #[octet::sealed_enum]
-pub enum DeliveryIssue {
+pub enum DispatchError {
     SchemaMismatch,
     InvalidManifest,
     InvalidPolicy,
@@ -53,7 +53,7 @@ pub enum DeliveryIssue {
     WorkerAdmissionIncomplete,
 }
 
-impl DeliveryIssue {
+impl DispatchError {
     pub const fn code(&self) -> &'static str {
         match self {
             Self::SchemaMismatch => "delivery-schema-mismatch",

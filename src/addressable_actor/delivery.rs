@@ -24,8 +24,8 @@ pub const MAX_REQUESTS: usize = 128;
 
 pub struct Bridge<C: TimerClockAdapter> {
     local: crate::coordination_delivery::Local,
-    manifest: DeliveryManifest,
-    policy: DeliveryPolicy,
+    manifest: DispatchManifest,
+    policy: DispatchRule,
     time_profile: crate::fabric_time::AdmittedTimeProfile,
     time_admission_ref: String,
     timers: timers::Scheduler<C>,

@@ -28,22 +28,22 @@ pub struct CallbackContext {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CallbackInputs {
-    pub payload: Option<NativeCallbackValue>,
-    pub state: Option<NativeCallbackValue>,
+    pub payload: Option<GuestCallbackValue>,
+    pub state: Option<GuestCallbackValue>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MaterializedEffectRequest {
     pub effect: TypedEffectRequest,
-    pub request: NativeCallbackValue,
+    pub request: GuestCallbackValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MaterializedCallbackOutcome {
-    pub outputs: Vec<NativeCallbackValue>,
+    pub outputs: Vec<GuestCallbackValue>,
     pub effects: Vec<MaterializedEffectRequest>,
-    pub state: Option<NativeCallbackValue>,
-    pub checkpoint: Option<NativeCallbackValue>,
+    pub state: Option<GuestCallbackValue>,
+    pub checkpoint: Option<GuestCallbackValue>,
     pub health: HealthState,
 }
 
@@ -58,7 +58,7 @@ impl MaterializedCallbackOutcome {
         }
     }
 
-    pub fn values(&self) -> impl Iterator<Item = &NativeCallbackValue> {
+    pub fn values(&self) -> impl Iterator<Item = &GuestCallbackValue> {
         self.outputs
             .iter()
             .chain(self.effects.iter().map(|effect| &effect.request))

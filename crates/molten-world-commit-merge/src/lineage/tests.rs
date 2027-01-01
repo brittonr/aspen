@@ -29,7 +29,7 @@ fn make_commit(
             ]);
             let bytes = molten_preserves_shell::canonical_bytes(&value).expect("bytes");
             molten_core::world_commit::RootObservation {
-                root: molten_core::world_commit::WorldRootRef::parse(
+                root: molten_core::world_commit::RevisionRootRef::parse(
                     *kind,
                     molten_preserves_shell::content_ref_from_bytes(&bytes),
                 )
@@ -45,20 +45,20 @@ fn make_commit(
             }
         })
         .collect();
-    let bounds = molten_core::world_commit::WorldCommitBounds {
+    let bounds = molten_core::world_commit::RevisionBounds {
         max_parents: molten_core::world_commit::MAX_WORLD_COMMIT_PARENTS,
         max_roots: molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS,
         max_revision_fences: molten_core::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
         max_closure_objects: molten_core::world_commit::MAX_WORLD_COMMIT_CLOSURE_OBJECTS,
     };
-    let request = molten_core::world_commit::CaptureRequest {
-        version: molten_core::world_commit::WorldCommitVersion::V1,
+    let request = molten_core::world_commit::RecordRequest {
+        version: molten_core::world_commit::RevisionVersion::V1,
         profile,
         parents,
         observations,
         bounds: bounds.clone(),
     };
-    let plan = molten_core::world_commit::plan_capture(&request).expect("plan capture");
+    let plan = molten_core::world_commit::plan_record(&request).expect("plan capture");
     crate::world_commit::canonical_world_commit(&plan.core, &bounds).expect("canonical world commit")
 }
 

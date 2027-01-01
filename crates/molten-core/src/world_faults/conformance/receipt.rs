@@ -3,33 +3,30 @@ use super::super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub fn validate_world_fault_receipt(
-    receipt: &WorldFaultConformanceReceipt,
-    profile: &WorldFaultProfile,
-) -> Vec<WorldFaultIssue> {
+pub fn validate_chaos_voucher(receipt: &ChaosConformanceReceipt, profile: &ChaosSpec) -> Vec<ChaosError> {
     let mut issues = Vec::with_capacity(profile.limits.max_unsupported_rows);
     if receipt.schema != WORLD_FAULT_RECEIPT_SCHEMA {
-        issues.push(WorldFaultIssue::SchemaMismatch("world-fault-receipt"));
+        issues.push(ChaosError::SchemaMismatch("world-fault-receipt"));
     }
     if receipt.source_revision != profile.source_revision || receipt.inventory_ref != profile.inventory_ref {
-        issues.push(WorldFaultIssue::MalformedReference {
+        issues.push(ChaosError::MalformedReference {
             field: "receipt-profile-binding",
             value: receipt.profile_ref.clone(),
         });
     }
-    if identify_world_fault_profile(profile).ok().as_ref() != Some(&receipt.profile_ref) {
-        issues.push(WorldFaultIssue::MalformedReference {
+    if identify_chaos_profile(profile).ok().as_ref() != Some(&receipt.profile_ref) {
+        issues.push(ChaosError::MalformedReference {
             field: "receipt-profile-ref",
             value: receipt.profile_ref.clone(),
         });
     }
     validate_subscriber_result(receipt, profile, &mut issues);
     if receipt.mutation_authorized_by_evidence || receipt.cleanup_authorized_by_evidence {
-        issues.push(WorldFaultIssue::EvidenceAuthorityOverclaim);
+        issues.push(ChaosError::EvidenceAuthorityOverclaim);
     }
     for non_claim in REQUIRED_WORLD_FAULT_NON_CLAIMS {
         if !receipt.non_claims.contains(&non_claim) {
-            issues.push(WorldFaultIssue::ReceiptNonClaimMissing(non_claim));
+            issues.push(ChaosError::ReceiptNonClaimMissing(non_claim));
         }
     }
     let unsupported_cases = receipt
@@ -37,36 +34,32 @@ pub fn validate_world_fault_receipt(
         .iter()
         .map(|row| row.case_id.as_str())
         .collect::<alloc::collections::BTreeSet<_>>();
-    for case in profile.cases.iter().filter(|case| case.mutation == WorldMutationKind::Witness) {
+    for case in profile.cases.iter().filter(|case| case.mutation == ChaosTamperKind::Witness) {
         if !unsupported_cases.contains(case.case_id.as_str()) {
-            issues.push(WorldFaultIssue::UnsupportedRowDropped(case.case_id.clone()));
+            issues.push(ChaosError::UnsupportedRowDropped(case.case_id.clone()));
         }
     }
     if !unsupported_cases.contains(super::PHYSICAL_FAILURE_PROFILE_CASE) {
-        issues.push(WorldFaultIssue::UnsupportedRowDropped(super::PHYSICAL_FAILURE_PROFILE_CASE.to_string()));
+        issues.push(ChaosError::UnsupportedRowDropped(super::PHYSICAL_FAILURE_PROFILE_CASE.to_string()));
     }
     issues.sort();
     issues.dedup();
     issues
 }
 
-fn validate_subscriber_result(
-    receipt: &WorldFaultConformanceReceipt,
-    profile: &WorldFaultProfile,
-    issues: &mut Vec<WorldFaultIssue>,
-) {
+fn validate_subscriber_result(receipt: &ChaosConformanceReceipt, profile: &ChaosSpec, issues: &mut Vec<ChaosError>) {
     let diagnostics =
-        super::super::subscriber::subscriber_diagnostics(&profile.subscriber, receipt.subscriber.observation.as_ref());
+        super::super::subscriber::listener_diagnostics(&profile.subscriber, receipt.subscriber.observation.as_ref());
     let expected = if diagnostics.is_empty() {
         ConformanceDisposition::Passed
     } else {
         ConformanceDisposition::Failed
     };
     if receipt.subscriber.disposition != expected {
-        issues.push(WorldFaultIssue::SubscriberObservationMismatch("result-disposition"));
+        issues.push(ChaosError::SubscriberObservationMismatch("result-disposition"));
     }
     if receipt.subscriber.diagnostics != diagnostics {
-        issues.push(WorldFaultIssue::SubscriberObservationMismatch("result-diagnostics"));
+        issues.push(ChaosError::SubscriberObservationMismatch("result-diagnostics"));
     }
     let is_failed = expected == ConformanceDisposition::Failed
         || receipt.results.iter().any(|result| result.disposition == ConformanceDisposition::Failed)
@@ -77,6 +70,6 @@ fn validate_subscriber_result(
         ConformanceDisposition::Passed
     };
     if receipt.decision != aggregate {
-        issues.push(WorldFaultIssue::SubscriberObservationMismatch("aggregate-disposition"));
+        issues.push(ChaosError::SubscriberObservationMismatch("aggregate-disposition"));
     }
 }

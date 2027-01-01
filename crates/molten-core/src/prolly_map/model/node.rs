@@ -7,9 +7,9 @@ pub const PROLLY_INTERNAL_SCHEMA: &str = "molten.prolly-internal-node.v1";
 pub const PROLLY_ROOT_SCHEMA: &str = "molten.prolly-root.v1";
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct NodeRef(String);
+pub struct PageRef(String);
 
-impl NodeRef {
+impl PageRef {
     pub fn new(value: String) -> Self {
         Self(value)
     }
@@ -39,40 +39,40 @@ pub struct SemanticEntry {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LeafNode {
+pub struct LeafPage {
     pub schema: String,
-    pub profile_ref: super::ProfileRef,
+    pub profile_ref: super::SpecRef,
     pub entries: Vec<SemanticEntry>,
     pub encoded_len: u32,
-    pub node_ref: NodeRef,
+    pub node_ref: PageRef,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChildRange {
     pub min_key: Vec<u8>,
     pub max_key: Vec<u8>,
-    pub node_ref: NodeRef,
+    pub node_ref: PageRef,
     pub encoded_len: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InternalNode {
+pub struct InternalPage {
     pub schema: String,
-    pub profile_ref: super::ProfileRef,
+    pub profile_ref: super::SpecRef,
     pub children: Vec<ChildRange>,
     pub encoded_len: u32,
-    pub node_ref: NodeRef,
+    pub node_ref: PageRef,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ProllyNode {
-    Leaf(LeafNode),
-    Internal(InternalNode),
+pub enum MerklePage {
+    Leaf(LeafPage),
+    Internal(InternalPage),
 }
 
-impl ProllyNode {
-    pub fn node_ref(&self) -> &NodeRef {
+impl MerklePage {
+    pub fn node_ref(&self) -> &PageRef {
         match self {
             Self::Leaf(node) => &node.node_ref,
             Self::Internal(node) => &node.node_ref,
@@ -89,29 +89,29 @@ impl ProllyNode {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EncodedBlock {
-    pub node_ref: NodeRef,
+    pub node_ref: PageRef,
     pub bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProllyRoot {
+pub struct MerkleRoot {
     pub schema: String,
-    pub profile_ref: super::ProfileRef,
-    pub top_node_ref: NodeRef,
+    pub profile_ref: super::SpecRef,
+    pub top_node_ref: PageRef,
     pub height: u16,
     pub entry_count: u32,
     pub root_ref: RootRef,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MapSnapshot {
-    pub root: ProllyRoot,
+pub struct IndexSnapshot {
+    pub root: MerkleRoot,
     pub blocks: Vec<EncodedBlock>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MapBuild {
-    pub snapshot: MapSnapshot,
+pub struct IndexBuild {
+    pub snapshot: IndexSnapshot,
     pub logical_bytes: u64,
     pub block_bytes: u64,
 }

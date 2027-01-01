@@ -34,8 +34,8 @@ impl CurrentBranchPolicyPort for super::state::BranchRuntime {
 impl CurrentBranchAuthorityPort for super::state::BranchRuntime {
     fn observe_authority(
         &mut self,
-        facts: &molten_core::world_branch_authority::WorldBranchAuthorityFacts,
-    ) -> crate::failures::Result<molten_core::world_branch_authority::CurrentAuthorityFacts> {
+        facts: &molten_core::world_branch_authority::LineageGovFacts,
+    ) -> crate::failures::Result<molten_core::world_branch_authority::CurrentGovernanceFacts> {
         self.tick = self.tick.checked_add(1).ok_or_else(|| super::super::invalid("authority tick overflowed"))?;
         let at_tick = self.tick;
         let revoked = self.revoked_at(at_tick)?;
@@ -65,7 +65,7 @@ impl CurrentBranchAuthorityPort for super::state::BranchRuntime {
             caveat_context: Vec::new(),
         };
         let admission = crate::capabilities_core::admit_capability(&proofset, &request)?;
-        let current = molten_core::world_branch_authority::CurrentAuthorityFacts {
+        let current = molten_core::world_branch_authority::CurrentGovernanceFacts {
             observation_ref: crate::codec::canonical_hash(&crate::codec::record(
                 "aspen-qualification-branch-current-authority-v1",
                 vec![
@@ -94,8 +94,8 @@ impl DestinationGrantPort for super::state::BranchRuntime {
     /// Mint and durably record an independent signed destination grant.
     fn realize_destination_grant(
         &mut self,
-        plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
-    ) -> crate::failures::Result<molten_core::world_branch_authority::WorldBranchRealizationObservation> {
+        plan: &molten_core::world_branch_authority::LineageGovPlan,
+    ) -> crate::failures::Result<molten_core::world_branch_authority::LineageRealizationObservation> {
         let grant = crate::capabilities_core::CapabilityToken {
             token_kind: "world-branch-destination-grant".to_string(),
             context_ref: plan.destination_branch_ref.clone(),
@@ -121,9 +121,7 @@ impl DestinationGrantPort for super::state::BranchRuntime {
         let evidence_refs = plan
             .obligations
             .iter()
-            .filter(|obligation| {
-                **obligation != molten_core::world_branch_authority::WorldBranchObligation::DenyActivation
-            })
+            .filter(|obligation| **obligation != molten_core::world_branch_authority::LineageObligation::DenyActivation)
             .map(|obligation| {
                 crate::codec::canonical_hash(&crate::codec::record("aspen-branch-obligation-evidence-v1", vec![
                     crate::codec::string(obligation.as_str()),
@@ -132,7 +130,7 @@ impl DestinationGrantPort for super::state::BranchRuntime {
             })
             .collect::<crate::failures::Result<Vec<_>>>()?;
         self.realized.insert(plan.plan_ref.clone(), plan.destination_branch_ref.clone());
-        Ok(molten_core::world_branch_authority::WorldBranchRealizationObservation {
+        Ok(molten_core::world_branch_authority::LineageRealizationObservation {
             plan_ref: plan.plan_ref.clone(),
             policy_ref: plan.policy_ref.clone(),
             capability_ref: plan.capability_ref.clone(),
@@ -158,14 +156,14 @@ impl DestinationGrantPort for super::state::BranchRuntime {
 impl LinearAuthorityTransferPort for super::state::BranchRuntime {
     fn observe_ownership(
         &mut self,
-        _plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+        _plan: &molten_core::world_branch_authority::LineageGovPlan,
     ) -> crate::failures::Result<crate::world_branch_authority::LinearOwnershipObservation> {
         Err(super::super::invalid("qualification branch node holds no linear ownership"))
     }
 
     fn transfer(
         &mut self,
-        _plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+        _plan: &molten_core::world_branch_authority::LineageGovPlan,
         _expected_generation: u64,
         _operation_ref: &str,
     ) -> crate::failures::Result<crate::world_branch_authority::LinearTransferOutcome> {
@@ -174,9 +172,9 @@ impl LinearAuthorityTransferPort for super::state::BranchRuntime {
 
     fn reconcile_transfer(
         &mut self,
-        _plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
+        _plan: &molten_core::world_branch_authority::LineageGovPlan,
         _operation_ref: &str,
-    ) -> crate::failures::Result<Option<molten_core::world_branch_authority::WorldBranchRealizationObservation>> {
+    ) -> crate::failures::Result<Option<molten_core::world_branch_authority::LineageRealizationObservation>> {
         Ok(None)
     }
 }
@@ -184,8 +182,8 @@ impl LinearAuthorityTransferPort for super::state::BranchRuntime {
 impl SimulationAuthorityPort for super::state::BranchRuntime {
     fn bind_simulation(
         &mut self,
-        _plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
-    ) -> crate::failures::Result<molten_core::world_branch_authority::WorldBranchRealizationObservation> {
+        _plan: &molten_core::world_branch_authority::LineageGovPlan,
+    ) -> crate::failures::Result<molten_core::world_branch_authority::LineageRealizationObservation> {
         Err(super::super::invalid("qualification branch node has no deterministic simulation adapter"))
     }
 }
@@ -193,8 +191,8 @@ impl SimulationAuthorityPort for super::state::BranchRuntime {
 impl PromotionReservationPort for super::state::BranchRuntime {
     fn admit_promotion_reservation(
         &mut self,
-        _plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
-    ) -> crate::failures::Result<molten_core::world_branch_authority::WorldBranchPromotionReservationAdmission> {
+        _plan: &molten_core::world_branch_authority::LineageGovPlan,
+    ) -> crate::failures::Result<molten_core::world_branch_authority::LineageRolloutReservationAdmission> {
         Err(super::super::invalid("qualification branch node holds no committed release reservation"))
     }
 }
@@ -202,7 +200,7 @@ impl PromotionReservationPort for super::state::BranchRuntime {
 impl BranchActivationPort for super::state::BranchRuntime {
     fn activate(
         &mut self,
-        decision: &molten_core::world_branch_authority::WorldBranchActivationDecision,
+        decision: &molten_core::world_branch_authority::LineageActivationDecision,
     ) -> crate::failures::Result<crate::world_branch_authority::ActivationOutcome> {
         self.activation_calls = self
             .activation_calls
@@ -228,7 +226,7 @@ impl BranchActivationPort for super::state::BranchRuntime {
 
     fn reconcile_activation(
         &mut self,
-        decision: &molten_core::world_branch_authority::WorldBranchActivationDecision,
+        decision: &molten_core::world_branch_authority::LineageActivationDecision,
     ) -> crate::failures::Result<crate::world_branch_authority::ActivationOutcome> {
         let destination = self
             .realized

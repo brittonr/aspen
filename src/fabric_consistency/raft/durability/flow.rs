@@ -26,7 +26,7 @@ pub(in super::super) fn persist_snapshot_through(
     port.append_value(
         crate::codec::record("raft-snapshot-suffix-v1", vec![
             crate::codec::string(&snapshot.snapshot_ref),
-            crate::codec::bool_value(is_suffix_retained),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(is_suffix_retained)),
         ]),
         crate::fabric_durability::DurabilityLevel::MachineLoss,
     )?;

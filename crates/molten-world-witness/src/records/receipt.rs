@@ -100,7 +100,7 @@ pub fn canonical(receipt: &super::Receipt) -> molten_node_host::error::Result<Ve
             Some(highest) => molten_preserves_shell::record("some", vec![super::highest_value(highest)]),
             None => molten_preserves_shell::record("none", vec![]),
         },
-        molten_preserves_shell::bool_value(receipt.witness_grants_authority),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(receipt.witness_grants_authority)),
         molten_preserves_shell::sequence(receipt.non_claims.iter().map(molten_preserves_shell::string).collect()),
     ]))
 }

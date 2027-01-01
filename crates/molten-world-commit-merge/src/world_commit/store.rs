@@ -33,13 +33,13 @@ pub trait WorldRootObservationPort {
 
 // r[impl molten.world_commit.capture]
 pub trait WorldImmutableObjectPort {
-    fn contains_root(&self, root: &molten_core::world_commit::WorldRootRef) -> Result<bool, WorldCommitPortError>;
+    fn contains_root(&self, root: &molten_core::world_commit::RevisionRootRef) -> Result<bool, WorldCommitPortError>;
     fn persist_root(
         &mut self,
-        root: &molten_core::world_commit::WorldRootRef,
+        root: &molten_core::world_commit::RevisionRootRef,
         canonical_bytes: &[u8],
     ) -> Result<(), WorldCommitPortError>;
-    fn read_root(&self, root: &molten_core::world_commit::WorldRootRef) -> Result<Vec<u8>, WorldCommitPortError>;
+    fn read_root(&self, root: &molten_core::world_commit::RevisionRootRef) -> Result<Vec<u8>, WorldCommitPortError>;
 }
 
 // r[impl molten.world_commit.capture]
@@ -114,7 +114,7 @@ impl LocalWorldCommitStore {
 }
 
 impl WorldImmutableObjectPort for LocalWorldCommitStore {
-    fn contains_root(&self, root: &molten_core::world_commit::WorldRootRef) -> Result<bool, WorldCommitPortError> {
+    fn contains_root(&self, root: &molten_core::world_commit::RevisionRootRef) -> Result<bool, WorldCommitPortError> {
         let path = root_path(root)?;
         self.objects
             .try_exists(&path)
@@ -123,7 +123,7 @@ impl WorldImmutableObjectPort for LocalWorldCommitStore {
 
     fn persist_root(
         &mut self,
-        root: &molten_core::world_commit::WorldRootRef,
+        root: &molten_core::world_commit::RevisionRootRef,
         canonical_bytes: &[u8],
     ) -> Result<(), WorldCommitPortError> {
         molten_preserves_shell::strict_canonical_decode(canonical_bytes)
@@ -139,7 +139,7 @@ impl WorldImmutableObjectPort for LocalWorldCommitStore {
         sync_write_exact(&self.objects, &path, canonical_bytes)
     }
 
-    fn read_root(&self, root: &molten_core::world_commit::WorldRootRef) -> Result<Vec<u8>, WorldCommitPortError> {
+    fn read_root(&self, root: &molten_core::world_commit::RevisionRootRef) -> Result<Vec<u8>, WorldCommitPortError> {
         let path = root_path(root)?;
         let bytes = self
             .objects
@@ -202,7 +202,7 @@ impl WorldCommitPublicationPort for LocalWorldCommitStore {
 }
 
 fn root_path(
-    root: &molten_core::world_commit::WorldRootRef,
+    root: &molten_core::world_commit::RevisionRootRef,
 ) -> Result<molten_node_host::node_state::RelativePath, WorldCommitPortError> {
     let digest = molten_preserves_shell::content_ref_hex(root.as_str())
         .map_err(|error| WorldCommitPortError::new("root-path", error.to_string()))?;
@@ -264,13 +264,8 @@ fn sync_write_exact(
     Ok(())
 }
 
-fn store_bounds() -> molten_core::world_commit::WorldCommitBounds {
-    molten_core::world_commit::WorldCommitBounds {
-        max_parents: molten_core::world_commit::MAX_WORLD_COMMIT_PARENTS,
-        max_roots: molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS,
-        max_revision_fences: molten_core::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
-        max_closure_objects: molten_core::world_commit::MAX_WORLD_COMMIT_CLOSURE_OBJECTS,
-    }
+fn store_bounds() -> molten_core::world_commit::RevisionBounds {
+    molten_core::world_commit::RevisionBounds::default()
 }
 
 fn port_to_molten(error: WorldCommitPortError) -> molten_node_host::error::Failure {

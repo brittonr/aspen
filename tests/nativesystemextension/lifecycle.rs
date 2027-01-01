@@ -139,16 +139,16 @@ fn assert_restart_recovers_and_removes(cohort: &Cohort, service: Service) -> Tes
     Ok(())
 }
 
-fn callback_intent_precedes_publication(history: &[NativeInstanceRecord]) -> bool {
+fn callback_intent_precedes_publication(history: &[GuestInstanceRecord]) -> bool {
     let callback_intent = history.iter().position(|record| {
         record.unresolved.iter().any(|operation| {
-            operation.kind == NativeOperationKind::Callback && operation.state == NativeOperationState::IntentCommitted
+            operation.kind == GuestOperationKind::Callback && operation.state == GuestOperationState::IntentCommitted
         })
     });
     let publication_intent = history.iter().position(|record| {
         record.unresolved.iter().any(|operation| {
-            operation.kind == NativeOperationKind::ValuePublication
-                && operation.state == NativeOperationState::IntentCommitted
+            operation.kind == GuestOperationKind::ValuePublication
+                && operation.state == GuestOperationState::IntentCommitted
         })
     });
     matches!((callback_intent, publication_intent), (Some(callback), Some(publication)) if callback < publication)
@@ -205,10 +205,10 @@ fn uncertain_ingress_publication_blocks_callback_and_retry() -> TestResult<()> {
     assert_eq!(service.host().executor().observations().len(), observations);
     let instance = service.instance().or_fail("uncertain ingress instance")?;
     assert!(instance.unresolved.iter().any(|operation| {
-        operation.kind == NativeOperationKind::ValuePublication && operation.state == NativeOperationState::Unknown
+        operation.kind == GuestOperationKind::ValuePublication && operation.state == GuestOperationState::Unknown
     }));
     assert!(instance.unresolved.iter().any(|operation| {
-        operation.kind == NativeOperationKind::Ingress && operation.state == NativeOperationState::Unknown
+        operation.kind == GuestOperationKind::Ingress && operation.state == GuestOperationState::Unknown
     }));
     Ok(())
 }
@@ -233,7 +233,7 @@ fn uncertain_callback_publication_blocks_state_and_provider_effects() -> TestRes
     let instance = service.instance().or_fail("failed callback instance")?;
     assert_eq!(instance.state_ref, prior_state_ref);
     assert!(instance.unresolved.iter().any(|operation| {
-        operation.kind == NativeOperationKind::ValuePublication && operation.state == NativeOperationState::Unknown
+        operation.kind == GuestOperationKind::ValuePublication && operation.state == GuestOperationState::Unknown
     }));
     Ok(())
 }
@@ -256,7 +256,7 @@ fn restart_with_missing_state_bytes_fails_before_process_start() -> TestResult<(
     assert!(recovered.restart(RESTART_TICK).is_err());
     let observations = recovered.host().executor().observations();
     assert_eq!(observations.len(), 1);
-    assert_eq!(observations[0].lifecycle, molten::fabric_execution::ExecutionLifecycleState::FailedBeforeStart,);
+    assert_eq!(observations[0].lifecycle, molten::fabric_execution::RunnerStageState::FailedBeforeStart,);
     assert_eq!(recovered.instance().or_fail("failed recovery instance")?.state_ref, expected_state_ref);
     Ok(())
 }

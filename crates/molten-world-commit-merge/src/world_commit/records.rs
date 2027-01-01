@@ -60,7 +60,7 @@ pub fn canonical_closure_report(
         )]),
         // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
         molten_preserves_shell::record("issues", vec![strings(
-            report.issues.iter().map(molten_core::world_commit::ClosureIssue::code),
+            report.issues.iter().map(molten_core::world_commit::ClosureError::code),
         )]),
         super::non_claims_value(),
     ]);
@@ -88,7 +88,7 @@ pub fn canonical_restore_plan(
                     molten_preserves_shell::record("restore-step", vec![
                         molten_preserves_shell::string(step.kind.as_str()),
                         molten_preserves_shell::optional_ref_value(
-                            step.root.as_ref().map(molten_core::world_commit::WorldRootRef::as_str),
+                            step.root.as_ref().map(molten_core::world_commit::RevisionRootRef::as_str),
                         ),
                     ])
                 })
@@ -106,7 +106,7 @@ pub fn canonical_restore_plan(
                 .collect(),
         )]),
         molten_preserves_shell::record("current-admission-required", vec![molten_preserves_shell::bool_value(
-            plan.current_admission_required,
+            molten_preserves_shell::BooleanAtom::from(plan.current_admission_required),
         )]),
         super::non_claims_value(),
     ]);
@@ -188,7 +188,7 @@ fn artifact_ref(profile: &str, reference: &str) -> molten_node_host::error::Resu
 pub(crate) fn preflight_shell(input: &super::CaptureShellInput) -> Vec<String> {
     let mut issues = molten_core::world_commit::validate_bounds(&input.bounds)
         .iter()
-        .map(molten_core::world_commit::CaptureIssue::code)
+        .map(molten_core::world_commit::RecordError::code)
         .collect::<Vec<_>>();
     if !issues.is_empty() {
         return issues;

@@ -169,9 +169,9 @@ struct PlanInput {
 }
 
 fn plan(input: PlanInput) -> molten::failures::Result<()> {
-    let claim = molten_core::world_head::WorldHeadClaim {
-        branch_id: molten_core::world_head::WorldBranchId::new(input.branch).map_err(head_reference_error)?,
-        branch_class: molten_core::world_head::WorldBranchClass::parse(&input.branch_class)
+    let claim = molten_core::world_head::TipClaim {
+        branch_id: molten_core::world_head::TipBranchId::new(input.branch).map_err(head_reference_error)?,
+        branch_class: molten_core::world_head::TipBranchClass::parse(&input.branch_class)
             .map_err(head_reference_error)?,
         expected_head: input
             .expected_head
@@ -182,7 +182,7 @@ fn plan(input: PlanInput) -> molten::failures::Result<()> {
             .map_err(commit_reference_error)?,
         expected_generation: input.expected_generation,
         successor_generation: input.successor_generation,
-        purpose: molten_core::world_head::WorldHeadPurpose::parse(&input.purpose).map_err(head_reference_error)?,
+        purpose: molten_core::world_head::TipPurpose::parse(&input.purpose).map_err(head_reference_error)?,
         policy_ref: molten_core::world_head::WorldHeadPolicyRef::new(input.policy_ref).map_err(head_reference_error)?,
         source_heads: input
             .source_heads
@@ -214,7 +214,7 @@ struct SignInput {
 fn sign(input: SignInput) -> molten::failures::Result<()> {
     let claim_bytes = std::fs::read(&input.claim)?;
     let claim = molten::world_head::parse_canonical_world_head_claim(&claim_bytes)?;
-    let role = molten_core::world_head::WorldHeadSignerRole::parse(&input.role).map_err(head_reference_error)?;
+    let role = molten_core::world_head::TipSignerRole::parse(&input.role).map_err(head_reference_error)?;
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(&input.state_root)?;
     let secrets = root.namespace(molten_node_host::node_state::NamespaceKind::Secrets)?;
     let mut signer =
@@ -247,7 +247,7 @@ fn sign(input: SignInput) -> molten::failures::Result<()> {
 }
 
 pub(super) fn inspect(state_root: &std::path::Path, branch: &str) -> molten::failures::Result<()> {
-    let branch = molten_core::world_head::WorldBranchId::new(branch).map_err(head_reference_error)?;
+    let branch = molten_core::world_head::TipBranchId::new(branch).map_err(head_reference_error)?;
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
     let store = molten::world_head::LocalWorldHeadStore::open(&storage)?;

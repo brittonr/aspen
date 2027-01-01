@@ -18,14 +18,21 @@ pub(crate) const SEND: &str = "effect:transport-send";
 pub(crate) const REGISTRY: &str = "read:registry";
 pub(crate) const BLOB_PUT: &str = "hostcall:blob-put";
 
-fn source(
-    source_id: &str,
-    kind: ReplaySourceKind,
-    handling: ReplaySourceHandling,
+#[derive(Clone, Copy)]
+struct SourceFlags {
     is_external_mutation: bool,
     is_sensitive: bool,
-) -> ReplaySource {
-    ReplaySource {
+}
+
+fn source(
+    source_id: &str,
+    kind: PlaybackSourceKind,
+    handling: PlaybackSourceHandling,
+    flags: SourceFlags,
+) -> PlaybackSource {
+    let is_external_mutation = flags.is_external_mutation;
+    let is_sensitive = flags.is_sensitive;
+    PlaybackSource {
         source_id: source_id.to_string(),
         kind,
         handling,
@@ -34,18 +41,49 @@ fn source(
     }
 }
 
-pub(crate) fn sealed_inventory(trace: &WorldTransitionTrace) -> ReplaySourceInventory {
+pub(crate) fn frozen_inventory(trace: &PlaybackTransitionTrail) -> PlaybackSourceManifest {
     let mut sources = vec![
-        source(CLOCK, ReplaySourceKind::Clock, ReplaySourceHandling::Simulated, false, false),
-        source(ENTROPY, ReplaySourceKind::Entropy, ReplaySourceHandling::Simulated, false, false),
-        source(SCHEDULER, ReplaySourceKind::SchedulerDecision, ReplaySourceHandling::Deterministic, false, false),
-        source(DELIVERY, ReplaySourceKind::AsyncEvent, ReplaySourceHandling::RecordedObservation, false, false),
-        source(SEND, ReplaySourceKind::EffectPort, ReplaySourceHandling::RecordedObservation, true, false),
-        source(REGISTRY, ReplaySourceKind::ExternalRead, ReplaySourceHandling::RecordedObservation, false, true),
-        source(BLOB_PUT, ReplaySourceKind::Hostcall, ReplaySourceHandling::Unsupported, true, false),
+        source(CLOCK, PlaybackSourceKind::Clock, PlaybackSourceHandling::Simulated, SourceFlags {
+            is_external_mutation: false,
+            is_sensitive: false,
+        }),
+        source(ENTROPY, PlaybackSourceKind::Entropy, PlaybackSourceHandling::Simulated, SourceFlags {
+            is_external_mutation: false,
+            is_sensitive: false,
+        }),
+        source(
+            SCHEDULER,
+            PlaybackSourceKind::SchedulerDecision,
+            PlaybackSourceHandling::Deterministic,
+            SourceFlags {
+                is_external_mutation: false,
+                is_sensitive: false,
+            },
+        ),
+        source(DELIVERY, PlaybackSourceKind::AsyncEvent, PlaybackSourceHandling::RecordedObservation, SourceFlags {
+            is_external_mutation: false,
+            is_sensitive: false,
+        }),
+        source(SEND, PlaybackSourceKind::EffectPort, PlaybackSourceHandling::RecordedObservation, SourceFlags {
+            is_external_mutation: true,
+            is_sensitive: false,
+        }),
+        source(
+            REGISTRY,
+            PlaybackSourceKind::ExternalRead,
+            PlaybackSourceHandling::RecordedObservation,
+            SourceFlags {
+                is_external_mutation: false,
+                is_sensitive: true,
+            },
+        ),
+        source(BLOB_PUT, PlaybackSourceKind::Hostcall, PlaybackSourceHandling::Unsupported, SourceFlags {
+            is_external_mutation: true,
+            is_sensitive: false,
+        }),
     ];
     sources.sort_by(|left, right| left.source_id.cmp(&right.source_id));
-    reidentify_inventory(ReplaySourceInventory {
+    reidentify_inventory(PlaybackSourceManifest {
         schema: REPLAY_SOURCE_INVENTORY_SCHEMA.to_string(),
         inventory_ref: String::new(),
         profile_ref: trace.profile.profile_ref.as_str().to_string(),
@@ -56,8 +94,8 @@ pub(crate) fn sealed_inventory(trace: &WorldTransitionTrace) -> ReplaySourceInve
     })
 }
 
-pub(crate) fn reidentify_inventory(mut inventory: ReplaySourceInventory) -> ReplaySourceInventory {
-    inventory.inventory_ref = identify_replay_source_inventory(&inventory).expect("inventory identity");
+pub(crate) fn reidentify_inventory(mut inventory: PlaybackSourceManifest) -> PlaybackSourceManifest {
+    inventory.inventory_ref = identify_playback_source_manifest(&inventory).expect("inventory identity");
     inventory
 }
 
@@ -66,8 +104,8 @@ pub(crate) fn slot(
     logical_position: u64,
     source_id: &str,
     operation: &str,
-) -> ReplayObservationSlot {
-    ReplayObservationSlot {
+) -> PlaybackSightingSlot {
+    PlaybackSightingSlot {
         step_position,
         logical_position,
         source_id: source_id.to_string(),
@@ -77,21 +115,21 @@ pub(crate) fn slot(
 }
 
 pub(crate) fn record(
-    inventory: &ReplaySourceInventory,
-    slot: ReplayObservationSlot,
+    inventory: &PlaybackSourceManifest,
+    slot: PlaybackSightingSlot,
     arrival_observation: Option<u64>,
-) -> RecordedReplayObservation {
+) -> RecordedPlaybackSighting {
     let is_sensitive = inventory.source(&slot.source_id).is_some_and(|source| source.is_sensitive);
     let protection = if is_sensitive {
-        WorldReplayMemberProtection::Ciphertext {
+        PlaybackMemberProtection::Ciphertext {
             descriptor_ref: super::fixture::digest("observation-encryption"),
         }
     } else {
-        WorldReplayMemberProtection::Public
+        PlaybackMemberProtection::Public
     };
-    reidentify_observation(RecordedReplayObservation {
+    reidentify_observation(RecordedPlaybackSighting {
         observation_ref: String::new(),
-        outcome: ReplayObservationOutcome::Result {
+        outcome: PlaybackSightingOutcome::Result {
             result_ref: super::fixture::digest(&format!("{}-result", slot.operation_id)),
             byte_length: 32,
         },
@@ -103,18 +141,18 @@ pub(crate) fn record(
     })
 }
 
-pub(crate) fn reidentify_observation(mut observation: RecordedReplayObservation) -> RecordedReplayObservation {
-    observation.observation_ref = identify_recorded_replay_observation(&observation).expect("observation identity");
+pub(crate) fn reidentify_observation(mut observation: RecordedPlaybackSighting) -> RecordedPlaybackSighting {
+    observation.observation_ref = identify_recorded_playback_sighting(&observation).expect("observation identity");
     observation
 }
 
-pub(crate) fn reidentify_ledger(mut ledger: ReplayObservationLedger) -> ReplayObservationLedger {
-    ledger.ledger_ref = identify_replay_observation_ledger(&ledger).expect("ledger identity");
+pub(crate) fn reidentify_ledger(mut ledger: PlaybackSightingLedger) -> PlaybackSightingLedger {
+    ledger.ledger_ref = identify_playback_sighting_ledger(&ledger).expect("ledger identity");
     ledger
 }
 
-pub(crate) fn sealed_boundary(trace: &WorldTransitionTrace) -> WorldReplayObservationBoundary {
-    let inventory = sealed_inventory(trace);
+pub(crate) fn frozen_boundary(trace: &PlaybackTransitionTrail) -> PlaybackSightingEdge {
+    let inventory = frozen_inventory(trace);
     let first = trace.steps[0].position;
     let second = trace.steps[1].position;
     let slots = vec![
@@ -135,7 +173,7 @@ pub(crate) fn sealed_boundary(trace: &WorldTransitionTrace) -> WorldReplayObserv
         .map(ToString::to_string)
         .collect::<Vec<_>>();
     reached_sources.sort();
-    let ledger = reidentify_ledger(ReplayObservationLedger {
+    let ledger = reidentify_ledger(PlaybackSightingLedger {
         schema: REPLAY_OBSERVATION_LEDGER_SCHEMA.to_string(),
         ledger_ref: String::new(),
         inventory_ref: inventory.inventory_ref.clone(),
@@ -144,7 +182,7 @@ pub(crate) fn sealed_boundary(trace: &WorldTransitionTrace) -> WorldReplayObserv
         slots,
         observations,
     });
-    WorldReplayObservationBoundary {
+    PlaybackSightingEdge {
         inventory,
         ledger,
         opaque_diagnostics: Vec::new(),
@@ -153,10 +191,10 @@ pub(crate) fn sealed_boundary(trace: &WorldTransitionTrace) -> WorldReplayObserv
 
 /// The capsule members a boundary adds to the fixture closure.
 pub(crate) fn with_boundary_closure(
-    additional: &[WorldReplayClosureRequirement],
-    boundary: &WorldReplayObservationBoundary,
-) -> Vec<WorldReplayClosureRequirement> {
+    additional: &[PlaybackClosureRequirement],
+    boundary: &PlaybackSightingEdge,
+) -> Vec<PlaybackClosureRequirement> {
     let mut requirements = additional.to_vec();
-    requirements.extend(required_world_replay_boundary_closure(boundary));
+    requirements.extend(required_playback_boundary_bundle(boundary));
     requirements
 }

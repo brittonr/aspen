@@ -6,20 +6,20 @@ use crate::no_std_prelude::*;
 const EXPECTED_GENERATION: u64 = 7;
 pub(super) const STALE_GENERATION: u64 = EXPECTED_GENERATION + 1;
 
-pub(super) fn assert_receipt_issue(plan: &WorldWorkflowPlan, link: WorldReceiptLink, expected: WorldWorkflowIssue) {
-    let issues = build_world_workflow_receipt(plan, vec![link], None).expect_err("receipt overclaim denied");
+pub(super) fn assert_receipt_issue(plan: &OpsWorkflowBlueprint, link: OpsVoucherLink, expected: OpsWorkflowIssue) {
+    let issues = build_ops_workflow_voucher(plan, vec![link], None).expect_err("receipt overclaim denied");
     assert!(issues.contains(&expected), "issues={issues:?}");
 }
 
-pub(super) fn logical_request() -> WorldWorkflowRequest {
+pub(super) fn logical_request() -> OpsWorkflowCall {
     let world_ref = reference("logical-world");
     let profile_ref = reference("logical-profile");
-    let mut request = request_base(&world_ref, &profile_ref, WorldProfileKind::Logical);
+    let mut request = request_base(&world_ref, &profile_ref, OpsProfileKind::Logical);
     let mut prior = None;
-    for kind in WorldOperationKind::all_for_tests() {
+    for kind in OpsOperationKind::all_for_tests() {
         let operation_id = reference(&format!("operation:{}", kind.as_str()));
         let dependencies = prior.into_iter().collect();
-        request.operations.push(WorldOperationRequest {
+        request.operations.push(OpsOperationCall {
             operation_id: operation_id.clone(),
             kind,
             subject_ref: world_ref.clone(),
@@ -32,14 +32,11 @@ pub(super) fn logical_request() -> WorldWorkflowRequest {
     request
 }
 
-pub(super) fn single_operation_request(
-    kind: WorldOperationKind,
-    profile_kind: WorldProfileKind,
-) -> WorldWorkflowRequest {
+pub(super) fn single_operation_request(kind: OpsOperationKind, profile_kind: OpsProfileKind) -> OpsWorkflowCall {
     let world_ref = reference("single-world");
     let profile_ref = reference(&format!("single-profile:{}", profile_kind.as_str()));
     let mut request = request_base(&world_ref, &profile_ref, profile_kind);
-    request.operations.push(WorldOperationRequest {
+    request.operations.push(OpsOperationCall {
         operation_id: reference(&format!("single-operation:{}", kind.as_str())),
         kind,
         subject_ref: world_ref.clone(),
@@ -51,44 +48,44 @@ pub(super) fn single_operation_request(
     request
 }
 
-fn add_kind_observations(request: &mut WorldWorkflowRequest, kind: WorldOperationKind, world_ref: &str) {
+fn add_kind_observations(request: &mut OpsWorkflowCall, kind: OpsOperationKind, world_ref: &str) {
     match kind {
-        WorldOperationKind::Promote => {
-            add_observation(request, WorldExpectedObservationKind::Conflict, world_ref, true);
-            add_observation(request, WorldExpectedObservationKind::Effect, world_ref, true);
+        OpsOperationKind::Promote => {
+            add_observation(request, OpsExpectedObservationKind::Conflict, world_ref, true);
+            add_observation(request, OpsExpectedObservationKind::Effect, world_ref, true);
         }
-        WorldOperationKind::Replay | WorldOperationKind::Export | WorldOperationKind::Import => {
-            add_observation(request, WorldExpectedObservationKind::CapsuleClosure, world_ref, true);
+        OpsOperationKind::Replay | OpsOperationKind::Export | OpsOperationKind::Import => {
+            add_observation(request, OpsExpectedObservationKind::CapsuleClosure, world_ref, true);
         }
-        WorldOperationKind::GarbageCollectionPlan => {
-            add_observation(request, WorldExpectedObservationKind::Retention, world_ref, true);
+        OpsOperationKind::GarbageCollectionPlan => {
+            add_observation(request, OpsExpectedObservationKind::Retention, world_ref, true);
         }
-        WorldOperationKind::Inspect
-        | WorldOperationKind::Checkpoint
-        | WorldOperationKind::Branch
-        | WorldOperationKind::Run
-        | WorldOperationKind::Diff
-        | WorldOperationKind::Conflicts
-        | WorldOperationKind::Simulate
-        | WorldOperationKind::Verify => {}
+        OpsOperationKind::Inspect
+        | OpsOperationKind::Checkpoint
+        | OpsOperationKind::Branch
+        | OpsOperationKind::Run
+        | OpsOperationKind::Diff
+        | OpsOperationKind::Conflicts
+        | OpsOperationKind::Simulate
+        | OpsOperationKind::Verify => {}
     }
 }
 
-fn request_base(world_ref: &str, profile_ref: &str, profile_kind: WorldProfileKind) -> WorldWorkflowRequest {
-    WorldWorkflowRequest {
+fn request_base(world_ref: &str, profile_ref: &str, profile_kind: OpsProfileKind) -> OpsWorkflowCall {
+    OpsWorkflowCall {
         schema: WORLD_WORKFLOW_REQUEST_SCHEMA.to_string(),
         request_ref: reference("workflow-request"),
         world_ref: crate::world_commit::WorldCommitRef::new(world_ref.to_string()).expect("world ref"),
-        branch_id: crate::world_head::WorldBranchId::new("world/operator-candidate".to_string()).expect("branch id"),
+        branch_id: crate::world_head::TipBranchId::new("world/operator-candidate".to_string()).expect("branch id"),
         expected_head: crate::world_commit::WorldCommitRef::new(world_ref.to_string()).expect("expected head"),
         expected_generation: EXPECTED_GENERATION,
         policy_ref: crate::world_head::WorldHeadPolicyRef::new(reference("world-policy")).expect("policy ref"),
         authority_observation_ref: reference("authority-observation"),
-        limits: WorldWorkflowLimits::standard(reference("workflow-limits")),
-        profiles: vec![WorldProfileCapability {
+        limits: OpsWorkflowLimits::standard(reference("workflow-limits")),
+        profiles: vec![OpsProfileCapability {
             profile_ref: profile_ref.to_string(),
             kind: profile_kind,
-            status: WorldProfileStatus::Admitted,
+            status: OpsProfileStatus::Admitted,
             status_ref: reference("profile-status"),
         }],
         observations: Vec::new(),
@@ -96,21 +93,21 @@ fn request_base(world_ref: &str, profile_ref: &str, profile_kind: WorldProfileKi
     }
 }
 
-fn add_standard_observations(request: &mut WorldWorkflowRequest, world_ref: &str, profile_ref: &str) {
-    add_observation(request, WorldExpectedObservationKind::Profile, profile_ref, true);
-    add_observation(request, WorldExpectedObservationKind::Head, world_ref, true);
+fn add_standard_observations(request: &mut OpsWorkflowCall, world_ref: &str, profile_ref: &str) {
+    add_observation(request, OpsExpectedObservationKind::Profile, profile_ref, true);
+    add_observation(request, OpsExpectedObservationKind::Head, world_ref, true);
     let policy_ref = request.policy_ref.as_str().to_string();
-    add_observation(request, WorldExpectedObservationKind::Policy, &policy_ref, true);
-    add_observation(request, WorldExpectedObservationKind::Authority, world_ref, true);
-    add_observation(request, WorldExpectedObservationKind::Conflict, world_ref, true);
-    add_observation(request, WorldExpectedObservationKind::Effect, world_ref, true);
-    add_observation(request, WorldExpectedObservationKind::CapsuleClosure, world_ref, true);
-    add_observation(request, WorldExpectedObservationKind::Retention, world_ref, true);
+    add_observation(request, OpsExpectedObservationKind::Policy, &policy_ref, true);
+    add_observation(request, OpsExpectedObservationKind::Authority, world_ref, true);
+    add_observation(request, OpsExpectedObservationKind::Conflict, world_ref, true);
+    add_observation(request, OpsExpectedObservationKind::Effect, world_ref, true);
+    add_observation(request, OpsExpectedObservationKind::CapsuleClosure, world_ref, true);
+    add_observation(request, OpsExpectedObservationKind::Retention, world_ref, true);
 }
 
 pub(super) fn add_observation(
-    request: &mut WorldWorkflowRequest,
-    kind: WorldExpectedObservationKind,
+    request: &mut OpsWorkflowCall,
+    kind: OpsExpectedObservationKind,
     subject_ref: &str,
     admitted: bool,
 ) {
@@ -121,12 +118,12 @@ pub(super) fn add_observation(
     {
         return;
     }
-    let observation_ref = if kind == WorldExpectedObservationKind::Authority {
+    let observation_ref = if kind == OpsExpectedObservationKind::Authority {
         request.authority_observation_ref.clone()
     } else {
         reference(&format!("observation:{}:{subject_ref}", kind.as_str()))
     };
-    request.observations.push(WorldExpectedObservation {
+    request.observations.push(OpsExpectedObservation {
         kind,
         observation_ref,
         subject_ref: subject_ref.to_string(),
@@ -135,10 +132,10 @@ pub(super) fn add_observation(
 }
 
 pub(super) fn current_facts(
-    plan: &WorldWorkflowPlan,
-    operation: &WorldOperationPlanNode,
-) -> WorldOperationCurrentFacts {
-    WorldOperationCurrentFacts {
+    plan: &OpsWorkflowBlueprint,
+    operation: &OpsOperationBlueprintNode,
+) -> OpsOperationCurrentFacts {
+    OpsOperationCurrentFacts {
         plan_ref: plan.plan_ref.clone(),
         operation_id: operation.operation_id.clone(),
         observed_head: plan.expected_head.clone(),
@@ -146,18 +143,18 @@ pub(super) fn current_facts(
         policy_ref: plan.policy_ref.clone(),
         authority_observation_ref: plan.authority_observation_ref.clone(),
         profile_ref: operation.profile_ref.clone(),
-        profile_status: WorldProfileStatus::Admitted,
+        profile_status: OpsProfileStatus::Admitted,
     }
 }
 
-pub(super) fn completed_link(operation: &WorldOperationPlanNode, role: WorldReceiptRole) -> WorldReceiptLink {
-    WorldReceiptLink {
+pub(super) fn completed_link(operation: &OpsOperationBlueprintNode, role: OpsVoucherRole) -> OpsVoucherLink {
+    OpsVoucherLink {
         operation_id: operation.operation_id.clone(),
         kind: operation.kind,
         owner: operation.kind.owner(),
         role,
         component_ref: reference(&format!("component:{}:{}", operation.kind.as_str(), role.as_str())),
-        state: WorldComponentCompletionState::Complete,
+        state: OpsComponentCompletionState::Complete,
         sensitive_material_present: false,
         claims_authority: false,
         claims_deletion_authority: false,
@@ -168,7 +165,7 @@ pub(super) fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-impl WorldOperationKind {
+impl OpsOperationKind {
     pub(super) fn all_for_tests() -> Vec<Self> {
         vec![
             Self::Inspect,

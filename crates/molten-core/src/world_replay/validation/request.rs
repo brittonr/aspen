@@ -3,43 +3,43 @@ use super::super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub fn validate_world_replay_plan_request(request: &WorldReplayPlanRequest) -> Vec<WorldReplayIssue> {
+pub fn validate_playback_plan_call(request: &PlaybackBlueprintRequest) -> Vec<PlaybackIssue> {
     let mut issues = Vec::with_capacity(request.bounds.max_diagnostics);
-    issues.extend(super::validate_world_replay_bounds(&request.bounds));
-    issues.extend(validate_world_transition_trace(&request.trace, &request.bounds));
-    issues.extend(validate_world_replay_capsule(&request.capsule, &request.bounds));
+    issues.extend(super::validate_playback_bounds(&request.bounds));
+    issues.extend(validate_playback_transition_trail(&request.trace, &request.bounds));
+    issues.extend(validate_playback_pod(&request.capsule, &request.bounds));
     if request.capsule.trace_ref != request.trace.trace_ref {
-        issues.push(WorldReplayIssue::InvalidReference("capsule-trace-ref"));
+        issues.push(PlaybackIssue::InvalidReference("capsule-trace-ref"));
     }
     if request.capsule.profile != request.trace.profile {
-        issues.push(WorldReplayIssue::UnsupportedProfile);
+        issues.push(PlaybackIssue::UnsupportedProfile);
     }
     if request.supported_profile_refs.len() > MAX_WORLD_REPLAY_DEPENDENCY_REFS {
-        issues.push(WorldReplayIssue::DependencyLimitExceeded);
+        issues.push(PlaybackIssue::DependencyLimitExceeded);
     }
     if !request
         .supported_profile_refs
         .iter()
         .any(|reference| reference == request.trace.profile.profile_ref.as_str())
     {
-        issues.push(WorldReplayIssue::UnsupportedProfile);
+        issues.push(PlaybackIssue::UnsupportedProfile);
     }
     for reference in &request.supported_profile_refs {
         if !super::valid_reference(reference) {
-            issues.push(WorldReplayIssue::InvalidReference("supported-profile-ref"));
+            issues.push(PlaybackIssue::InvalidReference("supported-profile-ref"));
         }
     }
-    issues.extend(super::validate_commit_closure(&request.trace, &request.commits));
-    if let Err(blockers) = admit_replay_observations(&request.boundary, &request.trace) {
-        issues.extend(blockers.into_iter().map(WorldReplayIssue::ObservationBoundary));
+    issues.extend(super::validate_commit_bundle(&request.trace, &request.commits));
+    if let Err(blockers) = admit_playback_observations(&request.boundary, &request.trace) {
+        issues.extend(blockers.into_iter().map(PlaybackIssue::ObservationBoundary));
     }
     if issues.is_empty() {
         let mut requirements =
-            required_world_replay_closure(&request.trace, &request.commits, &request.additional_requirements);
-        requirements.extend(required_world_replay_boundary_closure(&request.boundary));
+            required_playback_bundle(&request.trace, &request.commits, &request.additional_requirements);
+        requirements.extend(required_playback_boundary_bundle(&request.boundary));
         requirements.sort();
         requirements.dedup();
-        issues.extend(super::validate_capsule_closure(&request.capsule, &requirements, request.bounds.max_diagnostics));
+        issues.extend(super::validate_capsule_bundle(&request.capsule, &requirements, request.bounds.max_diagnostics));
     }
     super::bounded_sorted_issues(issues, request.bounds.max_diagnostics)
 }

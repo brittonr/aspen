@@ -21,14 +21,14 @@ pub type PortResult<T> = std::result::Result<T, PortError>;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PublishedState {
-    pub state: DeliveryState,
+    pub state: DispatchLedger,
     pub state_ref: String,
     pub revision: u64,
 }
 
 impl PublishedState {
-    pub fn from_state(state: DeliveryState) -> Self {
-        let state_ref = identify_delivery_state(&state);
+    pub fn from_state(state: DispatchLedger) -> Self {
+        let state_ref = identify_dispatch_state(&state);
         let revision = state.revision;
         Self {
             state,
@@ -82,7 +82,7 @@ impl DurabilityOutcome {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CommitObservation {
     pub disposition: CommitDisposition,
-    pub currentness: DeliveryCurrentness,
+    pub currentness: DispatchCurrentness,
     pub durability: DurabilityOutcome,
     pub engine_epoch: u64,
     pub observed_state_ref: Option<String>,
@@ -118,9 +118,9 @@ pub trait DeliveryCommitPort {
 }
 
 pub trait DeliveryTimerPort {
-    fn apply_timer_intents(&mut self, intents: &[DeliveryTimerIntent]) -> PortResult<TimerObservation>;
+    fn apply_timer_intents(&mut self, intents: &[DispatchTimerIntent]) -> PortResult<TimerObservation>;
 }
 
 pub trait DeliveryStatusPort {
-    fn publish_status(&mut self, status: &DeliveryStatus) -> PortResult<StatusObservation>;
+    fn publish_status(&mut self, status: &DispatchStatus) -> PortResult<StatusObservation>;
 }

@@ -11,7 +11,7 @@ pub(in crate::world_merge) fn bytes_ref(bytes: &[u8]) -> String {
 pub(in crate::world_merge) fn canonical_ref<T: Serialize>(
     value: &T,
     label: &'static str,
-) -> Result<String, super::super::WorldMergeIssue> {
+) -> Result<String, super::super::JoinIssue> {
     let artifact = kamacite_core::encode_typed_preserves(
         value,
         kamacite_core::PreservesSchema {
@@ -27,13 +27,13 @@ pub(in crate::world_merge) fn canonical_ref<T: Serialize>(
             max_depth: 64,
         },
     )
-    .map_err(|_| super::super::WorldMergeIssue::InvalidBounds("migration_identity"))?;
+    .map_err(|_| super::super::JoinIssue::InvalidBounds("migration_identity"))?;
     Ok(bytes_ref(&artifact.packed_bytes))
 }
 
 #[derive(Serialize)]
 #[serde(rename = "world-merge-migration-payload-v1")]
-struct PayloadIdentity<'a> {
+struct PayloadDigest<'a> {
     bytes: String,
     keys: Vec<(&'a str, String)>,
 }
@@ -41,9 +41,9 @@ struct PayloadIdentity<'a> {
 pub(in crate::world_merge) fn payload_ref(
     bytes: &[u8],
     keyed: &alloc::collections::BTreeMap<String, Vec<u8>>,
-) -> Result<String, super::super::WorldMergeIssue> {
+) -> Result<String, super::super::JoinIssue> {
     canonical_ref(
-        &PayloadIdentity {
+        &PayloadDigest {
             bytes: bytes_ref(bytes),
             keys: keyed.iter().map(|(key, bytes)| (key.as_str(), bytes_ref(bytes))).collect(),
         },
@@ -53,7 +53,7 @@ pub(in crate::world_merge) fn payload_ref(
 
 #[derive(Serialize)]
 #[serde(rename = "world-merge-original-value-v1")]
-struct ValueIdentity<'a> {
+struct ValueDigest<'a> {
     root: Option<&'a str>,
     schema: Option<&'a str>,
     available: bool,
@@ -61,9 +61,9 @@ struct ValueIdentity<'a> {
     keys: Vec<(&'a str, String)>,
 }
 
-fn value_ref(value: &super::super::WorldMergeValue) -> Result<String, super::super::WorldMergeIssue> {
+fn value_ref(value: &super::super::JoinValue) -> Result<String, super::super::JoinIssue> {
     canonical_ref(
-        &ValueIdentity {
+        &ValueDigest {
             root: value.root.as_ref().map(|root| root.as_str()),
             schema: value.schema_ref.as_ref().map(|schema| schema.as_str()),
             available: value.available,
@@ -74,11 +74,11 @@ fn value_ref(value: &super::super::WorldMergeValue) -> Result<String, super::sup
     )
 }
 
-type HandlerIdentity<'a> = (&'a str, &'a str, &'a str, &'a str, &'a str, &'a str, u64, bool);
+type HandlerDigest<'a> = (&'a str, &'a str, &'a str, &'a str, &'a str, &'a str, u64, bool);
 
 #[derive(Serialize)]
 #[serde(rename = "world-merge-original-request-v1")]
-struct RequestIdentity<'a> {
+struct RequestDigest<'a> {
     base: &'a str,
     sources: Vec<&'a str>,
     ancestor_verified: bool,
@@ -89,22 +89,22 @@ struct RequestIdentity<'a> {
     roots: Vec<(&'a str, String, String, String)>,
     modes: Vec<(&'a str, &'a str)>,
     migrations: Vec<(&'a str, &'a str, &'a str, &'a str, &'a str, bool)>,
-    handlers: Vec<HandlerIdentity<'a>>,
+    handlers: Vec<HandlerDigest<'a>>,
 }
 
 pub(in crate::world_merge) fn request_ref(
-    request: &super::super::WorldMergeRequest,
-) -> Result<String, super::super::WorldMergeIssue> {
+    request: &super::super::JoinRequest,
+) -> Result<String, super::super::JoinIssue> {
     let mut sources = request.source_heads.iter().map(|source| source.as_str()).collect::<Vec<_>>();
     sources.sort();
     let mut roots = request
         .roots
         .iter()
         .map(|root| Ok((root.kind.as_str(), value_ref(&root.base)?, value_ref(&root.left)?, value_ref(&root.right)?)))
-        .collect::<Result<Vec<_>, super::super::WorldMergeIssue>>()?;
+        .collect::<Result<Vec<_>, super::super::JoinIssue>>()?;
     roots.sort_by_key(|root| root.0);
     canonical_ref(
-        &RequestIdentity {
+        &RequestDigest {
             base: request.base_head.as_str(),
             sources,
             ancestor_verified: request.common_ancestor_verified,
@@ -158,7 +158,7 @@ pub(in crate::world_merge) fn request_ref(
 
 #[derive(Serialize)]
 #[serde(rename = "world-merge-admitted-conversion-v1")]
-struct ConversionIdentity<'a> {
+struct ConversionDigest<'a> {
     request: &'a str,
     kind: &'a str,
     side: &'a str,
@@ -174,10 +174,10 @@ struct ConversionIdentity<'a> {
 
 pub(super) fn conversion_ref(
     context: &str,
-    conversion: &super::AdmittedWorldMigration,
-) -> Result<String, super::super::WorldMergeIssue> {
+    conversion: &super::AdmittedJoinEvolution,
+) -> Result<String, super::super::JoinIssue> {
     canonical_ref(
-        &ConversionIdentity {
+        &ConversionDigest {
             request: context,
             kind: conversion.kind.as_str(),
             side: conversion.side.as_str(),

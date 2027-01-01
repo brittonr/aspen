@@ -7,8 +7,8 @@ use super::*;
 impl PromotionReservationPort for Runtime {
     fn admit_promotion_reservation(
         &mut self,
-        plan: &WorldBranchAuthorityPlan,
-    ) -> molten_node_host::error::Result<WorldBranchPromotionReservationAdmission> {
+        plan: &LineageGovPlan,
+    ) -> molten_node_host::error::Result<LineageRolloutReservationAdmission> {
         self.promotion_calls += 1;
         let (promotion, committed, selected_ref) = promotion_material(plan);
         let mut admission = bind_world_branch_promotion_reservation(plan, &promotion, &committed, &selected_ref)?;
@@ -25,7 +25,7 @@ impl PromotionReservationPort for Runtime {
 impl BranchActivationPort for Runtime {
     fn activate(
         &mut self,
-        _decision: &WorldBranchActivationDecision,
+        _decision: &LineageActivationDecision,
     ) -> molten_node_host::error::Result<ActivationOutcome> {
         self.activation_calls += 1;
         if self.activation_unknown {
@@ -37,7 +37,7 @@ impl BranchActivationPort for Runtime {
 
     fn reconcile_activation(
         &mut self,
-        _decision: &WorldBranchActivationDecision,
+        _decision: &LineageActivationDecision,
     ) -> molten_node_host::error::Result<ActivationOutcome> {
         self.activation_reconcile_calls += 1;
         Ok(self.activation_reconcile_outcome)
@@ -56,7 +56,7 @@ impl BranchAuthorityReceiptPort for Runtime {
 fn copyable_and_simulation_paths_use_only_their_admitted_ports() {
     let mut copy_runtime = Runtime::new();
     let copy = execute_world_branch_authority(
-        &facts(CapabilityKind::PublicArtifact, WorldBranchAction::Create),
+        &facts(CapabilityKind::PublicArtifact, LineageAction::Create),
         &mut copy_runtime,
     )
     .expect("copyable execution");
@@ -67,7 +67,7 @@ fn copyable_and_simulation_paths_use_only_their_admitted_ports() {
 
     let mut simulation_runtime = Runtime::new();
     let simulation = execute_world_branch_authority(
-        &facts(CapabilityKind::ExternalEffect, WorldBranchAction::Simulate),
+        &facts(CapabilityKind::ExternalEffect, LineageAction::Simulate),
         &mut simulation_runtime,
     )
     .expect("simulation execution");
@@ -78,13 +78,13 @@ fn copyable_and_simulation_paths_use_only_their_admitted_ports() {
     let mut fallback_runtime = Runtime::new();
     fallback_runtime.simulation_deterministic = false;
     let fallback = execute_world_branch_authority(
-        &facts(CapabilityKind::ExternalEffect, WorldBranchAction::Simulate),
+        &facts(CapabilityKind::ExternalEffect, LineageAction::Simulate),
         &mut fallback_runtime,
     )
     .expect("live fallback returns a denial decision");
     assert_eq!(
         fallback.activation.expect("fallback decision").diagnostic,
-        WorldBranchAuthorityDiagnostic::SimulationLiveFallback
+        LineageGovDiagnostic::SimulationLiveFallback
     );
     assert_eq!(fallback_runtime.activation_calls, 0);
 }
@@ -93,11 +93,9 @@ fn copyable_and_simulation_paths_use_only_their_admitted_ports() {
 fn linear_unknown_outcome_reconciles_without_blind_retry() {
     let mut runtime = Runtime::new();
     runtime.transfer_unknown = true;
-    let execution = execute_world_branch_authority(
-        &facts(CapabilityKind::ExclusiveLease, WorldBranchAction::Transfer),
-        &mut runtime,
-    )
-    .expect("reconciled transfer");
+    let execution =
+        execute_world_branch_authority(&facts(CapabilityKind::ExclusiveLease, LineageAction::Transfer), &mut runtime)
+            .expect("reconciled transfer");
     assert_eq!(execution.activation_outcome, Some(ActivationOutcome::Activated));
     assert_eq!(runtime.transfer_calls, 1);
     assert_eq!(runtime.ownership_calls, 2);
@@ -106,7 +104,7 @@ fn linear_unknown_outcome_reconciles_without_blind_retry() {
     unresolved.transfer_unknown = true;
     unresolved.reconcile_available = false;
     let error = execute_world_branch_authority(
-        &facts(CapabilityKind::ExclusiveLease, WorldBranchAction::Transfer),
+        &facts(CapabilityKind::ExclusiveLease, LineageAction::Transfer),
         &mut unresolved,
     )
     .expect_err("unknown transfer denied");
@@ -116,27 +114,25 @@ fn linear_unknown_outcome_reconciles_without_blind_retry() {
 
     let mut ambiguous = Runtime::new();
     ambiguous.post_transfer_source_active = true;
-    let execution = execute_world_branch_authority(
-        &facts(CapabilityKind::ExclusiveLease, WorldBranchAction::Transfer),
-        &mut ambiguous,
-    )
-    .expect("fresh ownership ambiguity emits a denial decision");
+    let execution =
+        execute_world_branch_authority(&facts(CapabilityKind::ExclusiveLease, LineageAction::Transfer), &mut ambiguous)
+            .expect("fresh ownership ambiguity emits a denial decision");
     assert_eq!(
         execution.activation.expect("linear denial").diagnostic,
-        WorldBranchAuthorityDiagnostic::LinearOwnershipAmbiguous
+        LineageGovDiagnostic::LinearOwnershipAmbiguous
     );
     assert_eq!(ambiguous.activation_calls, 0);
 
     let mut stale_generation = Runtime::new();
     stale_generation.post_transfer_generation = SOURCE_GENERATION;
     let execution = execute_world_branch_authority(
-        &facts(CapabilityKind::ExclusiveLease, WorldBranchAction::Transfer),
+        &facts(CapabilityKind::ExclusiveLease, LineageAction::Transfer),
         &mut stale_generation,
     )
     .expect("stale ownership generation emits a denial decision");
     assert_eq!(
         execution.activation.expect("stale generation denial").diagnostic,
-        WorldBranchAuthorityDiagnostic::LinearOwnershipAmbiguous
+        LineageGovDiagnostic::LinearOwnershipAmbiguous
     );
     assert_eq!(stale_generation.activation_calls, 0);
 }
@@ -146,24 +142,19 @@ fn activation_rechecks_policy_and_reconciles_unknown_outcomes() {
     let mut stale_policy = Runtime::new();
     stale_policy.activation_policy_current = false;
     let stale = execute_world_branch_authority(
-        &facts(CapabilityKind::PublicArtifact, WorldBranchAction::Create),
+        &facts(CapabilityKind::PublicArtifact, LineageAction::Create),
         &mut stale_policy,
     )
     .expect("stale activation policy emits a denial decision");
-    assert_eq!(
-        stale.activation.expect("stale policy decision").diagnostic,
-        WorldBranchAuthorityDiagnostic::PolicyStale
-    );
+    assert_eq!(stale.activation.expect("stale policy decision").diagnostic, LineageGovDiagnostic::PolicyStale);
     assert_eq!(stale_policy.policy_calls, 2);
     assert_eq!(stale_policy.activation_calls, 0);
 
     let mut reconciled = Runtime::new();
     reconciled.activation_unknown = true;
-    let activation = execute_world_branch_authority(
-        &facts(CapabilityKind::PublicArtifact, WorldBranchAction::Create),
-        &mut reconciled,
-    )
-    .expect("unknown activation is observed before completion");
+    let activation =
+        execute_world_branch_authority(&facts(CapabilityKind::PublicArtifact, LineageAction::Create), &mut reconciled)
+            .expect("unknown activation is observed before completion");
     assert_eq!(activation.activation_outcome, Some(ActivationOutcome::Activated));
     assert_eq!(reconciled.activation_calls, 1);
     assert_eq!(reconciled.activation_reconcile_calls, 1);
@@ -171,11 +162,9 @@ fn activation_rechecks_policy_and_reconciles_unknown_outcomes() {
     let mut unresolved = Runtime::new();
     unresolved.activation_unknown = true;
     unresolved.activation_reconcile_outcome = ActivationOutcome::Unknown;
-    let activation = execute_world_branch_authority(
-        &facts(CapabilityKind::PublicArtifact, WorldBranchAction::Create),
-        &mut unresolved,
-    )
-    .expect("unresolved activation remains explicit");
+    let activation =
+        execute_world_branch_authority(&facts(CapabilityKind::PublicArtifact, LineageAction::Create), &mut unresolved)
+            .expect("unresolved activation remains explicit");
     assert_eq!(activation.activation_outcome, Some(ActivationOutcome::Unknown));
     assert_eq!(unresolved.activation_calls, 1);
     assert_eq!(unresolved.activation_reconcile_calls, 1);
@@ -189,9 +178,9 @@ fn activation_rechecks_policy_and_reconciles_unknown_outcomes() {
 // r[verify molten.world_branch_authority.activation]
 #[test]
 fn promotion_adapter_requires_complete_committed_exact_reservations() {
-    let authority = plan_world_branch_authority(
+    let authority = plan_lineage_gov(
         basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
-        &facts(CapabilityKind::DeferredEffect, WorldBranchAction::Promote),
+        &facts(CapabilityKind::DeferredEffect, LineageAction::Promote),
         &current("promotion-current"),
     );
     let (promotion, committed, selected_ref) = promotion_material(&authority);
@@ -204,7 +193,7 @@ fn promotion_adapter_requires_complete_committed_exact_reservations() {
     assert!(bind_world_branch_promotion_reservation(&authority, &promotion, &[], &selected_ref).is_err());
 
     let mut uncommitted = committed.clone();
-    uncommitted[0].state = WorldReleaseState::Planned;
+    uncommitted[0].state = RolloutReleaseState::Planned;
     assert!(bind_world_branch_promotion_reservation(&authority, &promotion, &uncommitted, &selected_ref,).is_err());
 
     let mut crossed = committed;
@@ -217,7 +206,7 @@ fn promotion_adapter_requires_complete_committed_exact_reservations() {
 fn bearer_denies_and_promotion_requires_committed_non_dispatching_reservation() {
     let mut bearer_runtime = Runtime::new();
     let bearer = execute_world_branch_authority(
-        &facts(CapabilityKind::BearerCredential, WorldBranchAction::Create),
+        &facts(CapabilityKind::BearerCredential, LineageAction::Create),
         &mut bearer_runtime,
     )
     .expect("metadata-only denial");
@@ -227,7 +216,7 @@ fn bearer_denies_and_promotion_requires_committed_non_dispatching_reservation() 
 
     let mut promotion_runtime = Runtime::new();
     let promotion = execute_world_branch_authority(
-        &facts(CapabilityKind::DeferredEffect, WorldBranchAction::Promote),
+        &facts(CapabilityKind::DeferredEffect, LineageAction::Promote),
         &mut promotion_runtime,
     )
     .expect("promotion reservation admission");
@@ -249,26 +238,26 @@ fn bearer_denies_and_promotion_requires_committed_non_dispatching_reservation() 
     let mut dispatch_overclaim = Runtime::new();
     dispatch_overclaim.promotion_dispatch_overclaim = true;
     let denied = execute_world_branch_authority(
-        &facts(CapabilityKind::DeferredEffect, WorldBranchAction::Promote),
+        &facts(CapabilityKind::DeferredEffect, LineageAction::Promote),
         &mut dispatch_overclaim,
     )
     .expect("dispatch overclaim emits denial receipt");
     assert_eq!(
         denied.activation.expect("activation denial").diagnostic,
-        WorldBranchAuthorityDiagnostic::PromotionDispatchOverclaim
+        LineageGovDiagnostic::PromotionDispatchOverclaim
     );
     assert_eq!(dispatch_overclaim.activation_calls, 0);
 
     let mut uncommitted = Runtime::new();
     uncommitted.promotion_uncommitted = true;
     let denied = execute_world_branch_authority(
-        &facts(CapabilityKind::DeferredEffect, WorldBranchAction::Promote),
+        &facts(CapabilityKind::DeferredEffect, LineageAction::Promote),
         &mut uncommitted,
     )
     .expect("uncommitted reservation emits denial receipt");
     assert_eq!(
         denied.activation.expect("activation denial").diagnostic,
-        WorldBranchAuthorityDiagnostic::PromotionReservationMissing
+        LineageGovDiagnostic::PromotionReservationMissing
     );
     assert_eq!(uncommitted.activation_calls, 0);
     assert!(promotion_runtime.receipt_bytes.iter().all(|bytes| {

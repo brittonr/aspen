@@ -4,12 +4,9 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub(super) fn validate_profile_shape(
-    descriptor: &ExecutionProfileDescriptor,
-    issues: &mut Vec<ExecutionAdmissionIssue>,
-) {
+pub(super) fn validate_spec_shape(descriptor: &RunnerSpecDescriptor, issues: &mut Vec<RunnerIntakeIssue>) {
     if descriptor.schema != EXECUTION_PROFILE_SCHEMA {
-        issues.push(ExecutionAdmissionIssue::SchemaMismatch {
+        issues.push(RunnerIntakeIssue::SchemaMismatch {
             field: "profile-schema",
             actual: descriptor.schema.clone(),
             expected: EXECUTION_PROFILE_SCHEMA,
@@ -19,41 +16,35 @@ pub(super) fn validate_profile_shape(
     validate_ref("profile-ref", &descriptor.profile_ref, issues);
     validate_refs("conformance-ref", &descriptor.conformance_refs, issues);
     if descriptor.conformance_refs.is_empty() {
-        issues.push(ExecutionAdmissionIssue::EmptyField("conformance-refs"));
+        issues.push(RunnerIntakeIssue::EmptyField("conformance-refs"));
     }
     if crate::shared::has_duplicates(&descriptor.conformance_refs) {
-        issues.push(ExecutionAdmissionIssue::DuplicateValue("conformance-refs"));
+        issues.push(RunnerIntakeIssue::DuplicateValue("conformance-refs"));
     }
     if descriptor.supported_termination_scopes.is_empty() {
-        issues.push(ExecutionAdmissionIssue::EmptyField("supported-termination-scopes"));
+        issues.push(RunnerIntakeIssue::EmptyField("supported-termination-scopes"));
     }
     if crate::shared::has_duplicates(&descriptor.supported_termination_scopes) {
-        issues.push(ExecutionAdmissionIssue::DuplicateValue("supported-termination-scopes"));
+        issues.push(RunnerIntakeIssue::DuplicateValue("supported-termination-scopes"));
     }
-    if descriptor.platform == ExecutionPlatform::DirectChildOnly
-        && descriptor.supported_termination_scopes.contains(&ExecutionTerminationScope::ProcessGroup)
+    if descriptor.platform == RunnerPlatform::DirectChildOnly
+        && descriptor.supported_termination_scopes.contains(&RunnerTerminationScope::ProcessGroup)
     {
-        issues.push(ExecutionAdmissionIssue::PlatformTerminationMismatch);
+        issues.push(RunnerIntakeIssue::PlatformTerminationMismatch);
     }
 }
 
-pub(super) fn validate_component_pin(
-    descriptor: &ExecutionProfileDescriptor,
-    issues: &mut Vec<ExecutionAdmissionIssue>,
-) {
+pub(super) fn validate_component_pin(descriptor: &RunnerSpecDescriptor, issues: &mut Vec<RunnerIntakeIssue>) {
     let is_exact_pin = descriptor.component_repository == BOUNDED_EXEC_REPOSITORY
         && descriptor.component_revision == BOUNDED_EXEC_REVISION
         && descriptor.component_license == BOUNDED_EXEC_LICENSE
         && descriptor.component_package == BOUNDED_EXEC_PACKAGE;
     if !is_exact_pin {
-        issues.push(ExecutionAdmissionIssue::ComponentSourceMismatch);
+        issues.push(RunnerIntakeIssue::ComponentSourceMismatch);
     }
 }
 
-pub(super) fn validate_profile_bounds(
-    descriptor: &ExecutionProfileDescriptor,
-    issues: &mut Vec<ExecutionAdmissionIssue>,
-) {
+pub(super) fn validate_spec_bounds(descriptor: &RunnerSpecDescriptor, issues: &mut Vec<RunnerIntakeIssue>) {
     for (field, bound) in [
         ("max-timeout-ms", descriptor.max_timeout_ms),
         ("max-stdin-bytes", descriptor.max_stdin_bytes),
@@ -65,7 +56,7 @@ pub(super) fn validate_profile_bounds(
         ("max-queue-units", descriptor.max_queue_units),
     ] {
         if bound == 0 {
-            issues.push(ExecutionAdmissionIssue::ZeroBound(field));
+            issues.push(RunnerIntakeIssue::ZeroBound(field));
         }
     }
     for (field, bound) in [
@@ -76,32 +67,29 @@ pub(super) fn validate_profile_bounds(
         ("max-environment-value-bytes", descriptor.max_environment_value_bytes),
     ] {
         if bound == 0 {
-            issues.push(ExecutionAdmissionIssue::ZeroBound(field));
+            issues.push(RunnerIntakeIssue::ZeroBound(field));
         }
     }
     if descriptor.max_poll_interval_ms > descriptor.max_timeout_ms {
-        issues.push(ExecutionAdmissionIssue::PollIntervalExceedsTimeout);
+        issues.push(RunnerIntakeIssue::PollIntervalExceedsTimeout);
     }
 }
 
-pub(super) fn validate_profile_non_claims(
-    descriptor: &ExecutionProfileDescriptor,
-    issues: &mut Vec<ExecutionAdmissionIssue>,
-) {
+pub(super) fn validate_spec_non_claims(descriptor: &RunnerSpecDescriptor, issues: &mut Vec<RunnerIntakeIssue>) {
     if crate::shared::has_duplicates(&descriptor.non_claims) {
-        issues.push(ExecutionAdmissionIssue::DuplicateValue("execution-non-claims"));
+        issues.push(RunnerIntakeIssue::DuplicateValue("execution-non-claims"));
     }
     for required in REQUIRED_EXECUTION_NON_CLAIMS {
         if !descriptor.non_claims.contains(&required) {
-            issues.push(ExecutionAdmissionIssue::MissingNonClaim(required));
+            issues.push(RunnerIntakeIssue::MissingNonClaim(required));
         }
     }
     if crate::shared::has_duplicates(&descriptor.fabric_non_claims) {
-        issues.push(ExecutionAdmissionIssue::DuplicateValue("fabric-non-claims"));
+        issues.push(RunnerIntakeIssue::DuplicateValue("fabric-non-claims"));
     }
     for required in crate::fabric::REQUIRED_FABRIC_NON_CLAIMS {
         if !descriptor.fabric_non_claims.contains(&required) {
-            issues.push(ExecutionAdmissionIssue::MissingFabricNonClaim(required));
+            issues.push(RunnerIntakeIssue::MissingFabricNonClaim(required));
         }
     }
 }

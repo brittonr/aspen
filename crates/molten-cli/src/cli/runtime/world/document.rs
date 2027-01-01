@@ -56,7 +56,7 @@ struct OperationDocument {
     dependencies: Vec<String>,
 }
 
-pub(super) fn read_world_workflow_request(path: &std::path::Path) -> molten::failures::Result<WorldWorkflowRequest> {
+pub(super) fn read_world_workflow_request(path: &std::path::Path) -> molten::failures::Result<OpsWorkflowCall> {
     let document: WorkflowDocument = serde_json::from_slice(&std::fs::read(path)?).map_err(|error| {
         molten::failures::Failure::invalid_harness(format!("parse world workflow request: {error}"))
     })?;
@@ -64,13 +64,13 @@ pub(super) fn read_world_workflow_request(path: &std::path::Path) -> molten::fai
 }
 
 impl WorkflowDocument {
-    pub(super) fn into_request(self) -> molten::failures::Result<WorldWorkflowRequest> {
-        Ok(WorldWorkflowRequest {
+    pub(super) fn into_request(self) -> molten::failures::Result<OpsWorkflowCall> {
+        Ok(OpsWorkflowCall {
             schema: self.schema,
             request_ref: self.request_ref,
             world_ref: molten_core::world_commit::WorldCommitRef::new(self.world_ref)
                 .map_err(commit_reference_error)?,
-            branch_id: molten_core::world_head::WorldBranchId::new(self.branch_id).map_err(head_reference_error)?,
+            branch_id: molten_core::world_head::TipBranchId::new(self.branch_id).map_err(head_reference_error)?,
             expected_head: molten_core::world_commit::WorldCommitRef::new(self.expected_head)
                 .map_err(commit_reference_error)?,
             expected_generation: self.expected_generation,
@@ -98,8 +98,8 @@ impl WorkflowDocument {
 }
 
 impl LimitsDocument {
-    fn into_limits(self) -> WorldWorkflowLimits {
-        WorldWorkflowLimits {
+    fn into_limits(self) -> OpsWorkflowLimits {
+        OpsWorkflowLimits {
             limits_ref: self.limits_ref,
             max_operations: self.max_operations,
             max_dependencies_per_operation: self.max_dependencies_per_operation,
@@ -110,8 +110,8 @@ impl LimitsDocument {
 }
 
 impl ProfileDocument {
-    fn into_profile(self) -> molten::failures::Result<WorldProfileCapability> {
-        Ok(WorldProfileCapability {
+    fn into_profile(self) -> molten::failures::Result<OpsProfileCapability> {
+        Ok(OpsProfileCapability {
             profile_ref: self.profile_ref,
             kind: parse_profile_kind(&self.kind)?,
             status: parse_profile_status(&self.status)?,
@@ -121,8 +121,8 @@ impl ProfileDocument {
 }
 
 impl ObservationDocument {
-    fn into_observation(self) -> molten::failures::Result<WorldExpectedObservation> {
-        Ok(WorldExpectedObservation {
+    fn into_observation(self) -> molten::failures::Result<OpsExpectedObservation> {
+        Ok(OpsExpectedObservation {
             kind: parse_observation_kind(&self.kind)?,
             observation_ref: self.observation_ref,
             subject_ref: self.subject_ref,
@@ -132,8 +132,8 @@ impl ObservationDocument {
 }
 
 impl OperationDocument {
-    fn into_operation(self) -> molten::failures::Result<WorldOperationRequest> {
-        Ok(WorldOperationRequest {
+    fn into_operation(self) -> molten::failures::Result<OpsOperationCall> {
+        Ok(OpsOperationCall {
             operation_id: self.operation_id,
             kind: parse_operation_kind(&self.kind)?,
             subject_ref: self.subject_ref,
@@ -143,65 +143,65 @@ impl OperationDocument {
     }
 }
 
-fn parse_operation_kind(value: &str) -> molten::failures::Result<WorldOperationKind> {
+fn parse_operation_kind(value: &str) -> molten::failures::Result<OpsOperationKind> {
     match value {
-        "inspect" => Ok(WorldOperationKind::Inspect),
-        "checkpoint" => Ok(WorldOperationKind::Checkpoint),
-        "branch" => Ok(WorldOperationKind::Branch),
-        "run" => Ok(WorldOperationKind::Run),
-        "diff" => Ok(WorldOperationKind::Diff),
-        "conflicts" => Ok(WorldOperationKind::Conflicts),
-        "replay" => Ok(WorldOperationKind::Replay),
-        "simulate" => Ok(WorldOperationKind::Simulate),
-        "verify" => Ok(WorldOperationKind::Verify),
-        "promote" => Ok(WorldOperationKind::Promote),
-        "export" => Ok(WorldOperationKind::Export),
-        "import" => Ok(WorldOperationKind::Import),
-        "gc-plan" => Ok(WorldOperationKind::GarbageCollectionPlan),
+        "inspect" => Ok(OpsOperationKind::Inspect),
+        "checkpoint" => Ok(OpsOperationKind::Checkpoint),
+        "branch" => Ok(OpsOperationKind::Branch),
+        "run" => Ok(OpsOperationKind::Run),
+        "diff" => Ok(OpsOperationKind::Diff),
+        "conflicts" => Ok(OpsOperationKind::Conflicts),
+        "replay" => Ok(OpsOperationKind::Replay),
+        "simulate" => Ok(OpsOperationKind::Simulate),
+        "verify" => Ok(OpsOperationKind::Verify),
+        "promote" => Ok(OpsOperationKind::Promote),
+        "export" => Ok(OpsOperationKind::Export),
+        "import" => Ok(OpsOperationKind::Import),
+        "gc-plan" => Ok(OpsOperationKind::GarbageCollectionPlan),
         _ => Err(molten::failures::Failure::invalid_harness("unsupported world workflow operation")),
     }
 }
 
-fn parse_profile_kind(value: &str) -> molten::failures::Result<WorldProfileKind> {
+fn parse_profile_kind(value: &str) -> molten::failures::Result<OpsProfileKind> {
     match value {
-        "logical" => Ok(WorldProfileKind::Logical),
-        "opaque" => Ok(WorldProfileKind::Opaque),
-        "witnessed-head" => Ok(WorldProfileKind::WitnessedHead),
-        "executable-extent" => Ok(WorldProfileKind::ExecutableExtent),
+        "logical" => Ok(OpsProfileKind::Logical),
+        "opaque" => Ok(OpsProfileKind::Opaque),
+        "witnessed-head" => Ok(OpsProfileKind::WitnessedHead),
+        "executable-extent" => Ok(OpsProfileKind::ExecutableExtent),
         _ => Err(molten::failures::Failure::invalid_harness("unsupported world workflow profile kind")),
     }
 }
 
-fn parse_profile_status(value: &str) -> molten::failures::Result<WorldProfileStatus> {
+fn parse_profile_status(value: &str) -> molten::failures::Result<OpsProfileStatus> {
     match value {
-        "admitted" => Ok(WorldProfileStatus::Admitted),
-        "blocked" => Ok(WorldProfileStatus::Blocked),
-        "unsupported" => Ok(WorldProfileStatus::Unsupported),
-        "unavailable" => Ok(WorldProfileStatus::Unavailable),
+        "admitted" => Ok(OpsProfileStatus::Admitted),
+        "blocked" => Ok(OpsProfileStatus::Blocked),
+        "unsupported" => Ok(OpsProfileStatus::Unsupported),
+        "unavailable" => Ok(OpsProfileStatus::Unavailable),
         _ => Err(molten::failures::Failure::invalid_harness("unsupported world workflow profile status")),
     }
 }
 
-fn parse_observation_kind(value: &str) -> molten::failures::Result<WorldExpectedObservationKind> {
+fn parse_observation_kind(value: &str) -> molten::failures::Result<OpsExpectedObservationKind> {
     match value {
-        "head" => Ok(WorldExpectedObservationKind::Head),
-        "policy" => Ok(WorldExpectedObservationKind::Policy),
-        "authority" => Ok(WorldExpectedObservationKind::Authority),
-        "profile" => Ok(WorldExpectedObservationKind::Profile),
-        "conflict" => Ok(WorldExpectedObservationKind::Conflict),
-        "effect" => Ok(WorldExpectedObservationKind::Effect),
-        "capsule-closure" => Ok(WorldExpectedObservationKind::CapsuleClosure),
-        "retention" => Ok(WorldExpectedObservationKind::Retention),
-        "witness" => Ok(WorldExpectedObservationKind::Witness),
-        "executable-extent" => Ok(WorldExpectedObservationKind::ExecutableExtent),
+        "head" => Ok(OpsExpectedObservationKind::Head),
+        "policy" => Ok(OpsExpectedObservationKind::Policy),
+        "authority" => Ok(OpsExpectedObservationKind::Authority),
+        "profile" => Ok(OpsExpectedObservationKind::Profile),
+        "conflict" => Ok(OpsExpectedObservationKind::Conflict),
+        "effect" => Ok(OpsExpectedObservationKind::Effect),
+        "capsule-closure" => Ok(OpsExpectedObservationKind::CapsuleClosure),
+        "retention" => Ok(OpsExpectedObservationKind::Retention),
+        "witness" => Ok(OpsExpectedObservationKind::Witness),
+        "executable-extent" => Ok(OpsExpectedObservationKind::ExecutableExtent),
         _ => Err(molten::failures::Failure::invalid_harness("unsupported world workflow observation kind")),
     }
 }
 
-fn head_reference_error(error: molten_core::world_head::WorldHeadReferenceError) -> molten::failures::Failure {
+fn head_reference_error(error: molten_core::world_head::TipPointerError) -> molten::failures::Failure {
     molten::failures::Failure::invalid_harness(format!("invalid world head reference: {error}"))
 }
 
-fn commit_reference_error(error: molten_core::world_commit::WorldCommitReferenceError) -> molten::failures::Failure {
+fn commit_reference_error(error: molten_core::world_commit::RevisionPointerError) -> molten::failures::Failure {
     molten::failures::Failure::invalid_harness(format!("invalid world commit reference: {error:?}"))
 }

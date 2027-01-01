@@ -2,10 +2,10 @@
 /// is refused.
 use super::*;
 
-pub(super) fn assert_currentness_enforced(statement: &MoltenArtifactAuthStatementInput<'_>, signed: &SignedStatement) {
+pub(super) fn assert_currentness_enforced(statement: &ArtifactAuthStatementInput<'_>, signed: &SignedStatement) {
     let mut revoked_request = statement.request.clone();
     revoked_request.signer_currentness = KeyCurrentness::Revoked;
-    let revoked_input = MoltenArtifactAuthStatementInput {
+    let revoked_input = ArtifactAuthStatementInput {
         request: &revoked_request,
         ..*statement
     };
@@ -15,7 +15,7 @@ pub(super) fn assert_currentness_enforced(statement: &MoltenArtifactAuthStatemen
     assert!(revoked.dual_run.compatibility.case_explained);
     assert!(revoked.dual_run.compatibility.standalone_failure_causes.contains(&"currentness".to_string()));
 
-    let unknown_currentness = MoltenArtifactAuthStatementInput {
+    let unknown_currentness = ArtifactAuthStatementInput {
         currentness_ref: "unknown-currentness",
         ..*statement
     };
@@ -50,7 +50,7 @@ fn artifact_auth_operational_receipt_survives_restart_and_rejects_rotation() {
     let reopened_key = reopened_adapter
         .resolve_or_generate(KeyPurpose::EvidenceSigning, &signing_policy_ref, false)
         .expect("reopen current key");
-    let statement = MoltenArtifactAuthStatementInput {
+    let statement = ArtifactAuthStatementInput {
         profile: &reopened_adapter.profile().profile,
         request: &request,
         producer_id: "molten",
@@ -107,7 +107,7 @@ fn artifact_auth_operational_receipt_rejects_namespace_revocation_and_tamper() {
         write_receipt(&secrets, &receipt).expect_err("secrets namespace cannot store public operational receipts");
     assert!(wrong_namespace.to_string().contains("require receipts namespace"));
     let path = write_receipt(&receipts, &receipt).expect("write receipt");
-    let statement = MoltenArtifactAuthStatementInput {
+    let statement = ArtifactAuthStatementInput {
         profile: &adapter.profile().profile,
         request: &request,
         producer_id: "molten",
@@ -151,7 +151,7 @@ fn operational_receipt_fixture(
         policy_ref: test_ref("verify-policy"),
     };
     let signing_policy_ref = test_ref("artifact-auth-sign-policy");
-    let statement = MoltenArtifactAuthStatementInput {
+    let statement = ArtifactAuthStatementInput {
         profile: &adapter.profile().profile,
         request: &request,
         producer_id: "molten",

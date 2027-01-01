@@ -31,14 +31,14 @@ impl super::twin::Live {
         class: molten::system_extension::WorkClass,
         tick: u64,
         label: &str,
-    ) -> TestResult<(molten::system_extension::WorkPresentation, molten::system_extension::NativeCallbackValue)> {
+    ) -> TestResult<(molten::system_extension::WorkPresentation, molten::system_extension::GuestCallbackValue)> {
         let snapshot = self.status(tick)?;
         let active = snapshot.members.get(member).or_fail("active work member")?;
         let bytes = molten::codec::canonical_bytes(&molten::codec::record("public-node-twin-payload-v1", vec![
             molten::codec::string(member),
             molten::codec::string(label),
         ]))?;
-        let payload = molten::system_extension::NativeCallbackValue {
+        let payload = molten::system_extension::GuestCallbackValue {
             value_ref: molten::codec::content_ref_from_bytes(&bytes),
             bytes,
         };
@@ -79,7 +79,7 @@ impl super::twin::Live {
     pub(super) fn deliver_work(
         &mut self,
         work: &molten::system_extension::WorkPresentation,
-        payload: &molten::system_extension::NativeCallbackValue,
+        payload: &molten::system_extension::GuestCallbackValue,
         claim: Option<&str>,
         tick: u64,
     ) -> TestResult<bool> {
@@ -165,7 +165,7 @@ impl super::twin::Live {
                 super::wire::operation("supervise", vec![
                     molten::codec::string(group),
                     molten::codec::string(member),
-                    molten::codec::bool_value(false),
+                    molten::codec::false_value(),
                     molten::codec::string("retryable"),
                 ]),
                 tick,

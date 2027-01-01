@@ -20,14 +20,14 @@ pub const SNAPSHOT_RECEIPT_SCHEMA: &str = "molten.world-snapshot.receipt.v1";
 // r[impl molten.world_snapshot.profiles]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum SnapshotClass {
+pub enum CheckpointClass {
     Logical,
     Opaque,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum SnapshotComponentKind {
+pub enum CheckpointComponentKind {
     Artifact,
     Schema,
     DurableState,
@@ -47,7 +47,7 @@ pub enum SnapshotComponentKind {
     BackendState,
 }
 
-impl SnapshotComponentKind {
+impl CheckpointComponentKind {
     pub const fn root_kind(self) -> Option<crate::world_commit::RootKind> {
         match self {
             Self::Artifact => Some(crate::world_commit::RootKind::Artifact),
@@ -68,31 +68,31 @@ impl SnapshotComponentKind {
 }
 
 // r[impl molten.world_snapshot.logical]
-pub const LOGICAL_COMPONENTS: &[SnapshotComponentKind] = &[
-    SnapshotComponentKind::Artifact,
-    SnapshotComponentKind::Schema,
-    SnapshotComponentKind::DurableState,
-    SnapshotComponentKind::Tasks,
-    SnapshotComponentKind::History,
-    SnapshotComponentKind::Effects,
-    SnapshotComponentKind::Scheduler,
-    SnapshotComponentKind::Time,
-    SnapshotComponentKind::Entropy,
-    SnapshotComponentKind::RuntimeProfile,
-    SnapshotComponentKind::Policy,
+pub const LOGICAL_COMPONENTS: &[CheckpointComponentKind] = &[
+    CheckpointComponentKind::Artifact,
+    CheckpointComponentKind::Schema,
+    CheckpointComponentKind::DurableState,
+    CheckpointComponentKind::Tasks,
+    CheckpointComponentKind::History,
+    CheckpointComponentKind::Effects,
+    CheckpointComponentKind::Scheduler,
+    CheckpointComponentKind::Time,
+    CheckpointComponentKind::Entropy,
+    CheckpointComponentKind::RuntimeProfile,
+    CheckpointComponentKind::Policy,
 ];
 
-pub const OPAQUE_COMPONENTS: &[SnapshotComponentKind] = &[
-    SnapshotComponentKind::Artifact,
-    SnapshotComponentKind::Schema,
-    SnapshotComponentKind::RuntimeProfile,
-    SnapshotComponentKind::Policy,
-    SnapshotComponentKind::MachineDescriptor,
-    SnapshotComponentKind::CpuState,
-    SnapshotComponentKind::Memory,
-    SnapshotComponentKind::DeviceState,
-    SnapshotComponentKind::DiskState,
-    SnapshotComponentKind::BackendState,
+pub const OPAQUE_COMPONENTS: &[CheckpointComponentKind] = &[
+    CheckpointComponentKind::Artifact,
+    CheckpointComponentKind::Schema,
+    CheckpointComponentKind::RuntimeProfile,
+    CheckpointComponentKind::Policy,
+    CheckpointComponentKind::MachineDescriptor,
+    CheckpointComponentKind::CpuState,
+    CheckpointComponentKind::Memory,
+    CheckpointComponentKind::DeviceState,
+    CheckpointComponentKind::DiskState,
+    CheckpointComponentKind::BackendState,
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -149,7 +149,7 @@ pub struct CohortFact {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SnapshotCohort {
+pub struct CheckpointCohort {
     pub cohort_ref: crate::world_commit::SnapshotCohortRef,
     pub facts: Vec<CohortFact>,
 }
@@ -162,41 +162,41 @@ pub enum ComponentOwner {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SnapshotComponent {
-    pub kind: SnapshotComponentKind,
+pub struct CheckpointComponent {
+    pub kind: CheckpointComponentKind,
     pub identity: String,
-    pub root: Option<crate::world_commit::WorldRootRef>,
+    pub root: Option<crate::world_commit::RevisionRootRef>,
     pub owner: ComponentOwner,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SnapshotDescriptor {
-    pub class: SnapshotClass,
+pub struct CheckpointDescriptor {
+    pub class: CheckpointClass,
     pub commit_ref: crate::world_commit::WorldCommitRef,
     pub profile_ref: crate::world_commit::SnapshotProfileRef,
-    pub cohort: SnapshotCohort,
-    pub components: Vec<SnapshotComponent>,
+    pub cohort: CheckpointCohort,
+    pub components: Vec<CheckpointComponent>,
     pub contains_live_handle: bool,
-    pub synchronization: Option<SnapshotSynchronization>,
+    pub synchronization: Option<CheckpointSynchronization>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SnapshotSynchronization {
+pub struct CheckpointSynchronization {
     pub logical_commit_ref: crate::world_commit::WorldCommitRef,
-    pub opaque_snapshot_ref: crate::world_commit::WorldRootRef,
+    pub opaque_snapshot_ref: crate::world_commit::RevisionRootRef,
     pub observation_ref: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SnapshotInventory {
-    pub class: SnapshotClass,
-    pub required: Vec<SnapshotComponentKind>,
-    pub observed: Vec<SnapshotComponent>,
+pub struct CheckpointInventory {
+    pub class: CheckpointClass,
+    pub required: Vec<CheckpointComponentKind>,
+    pub observed: Vec<CheckpointComponent>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SnapshotOwnership {
-    pub component: SnapshotComponentKind,
+pub struct CheckpointOwnership {
+    pub component: CheckpointComponentKind,
     pub owner: ComponentOwner,
 }
 
@@ -210,24 +210,24 @@ pub enum CompatibilityVerdict {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum SnapshotIssue {
+pub enum CheckpointIssue {
     UnsupportedProfile,
     UnsupportedComponentKind,
     UnsupportedCohortFact,
     UnsupportedOwner,
     TooManyComponents,
     TooManyCohortFacts,
-    DuplicateComponent(SnapshotComponentKind),
-    MissingComponent(SnapshotComponentKind),
-    UnexpectedComponent(SnapshotComponentKind),
+    DuplicateComponent(CheckpointComponentKind),
+    MissingComponent(CheckpointComponentKind),
+    UnexpectedComponent(CheckpointComponentKind),
     DuplicateCohortFact(CohortFactKind),
     MissingCohortFact(CohortFactKind),
     UnexpectedCohortFact(CohortFactKind),
     EmptyIdentity,
-    WrongOwner(SnapshotComponentKind),
-    MissingRoot(SnapshotComponentKind),
-    WrongRootKind(SnapshotComponentKind),
-    UnexpectedRoot(SnapshotComponentKind),
+    WrongOwner(CheckpointComponentKind),
+    MissingRoot(CheckpointComponentKind),
+    WrongRootKind(CheckpointComponentKind),
+    UnexpectedRoot(CheckpointComponentKind),
     LiveHandleCaptured,
     UnexpectedSynchronization,
     InvalidContentIdentity,
@@ -248,12 +248,12 @@ pub enum SnapshotIssue {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompatibilityReport {
     pub verdict: CompatibilityVerdict,
-    pub issues: Vec<SnapshotIssue>,
+    pub issues: Vec<CheckpointIssue>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SnapshotDiagnostic {
-    pub issue: SnapshotIssue,
-    pub component: Option<SnapshotComponentKind>,
+pub struct CheckpointDiagnostic {
+    pub issue: CheckpointIssue,
+    pub component: Option<CheckpointComponentKind>,
     pub cohort_fact: Option<CohortFactKind>,
 }

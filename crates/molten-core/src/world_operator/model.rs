@@ -35,6 +35,6 @@ pub const WORLD_OPERATOR_NON_CLAIMS: &[&str] = &[
     "dogfood evidence does not prove whole-stack correctness or release eligibility",
 ];
 
-pub fn world_operator_non_claims() -> Vec<String> {
+pub fn workflow_non_claims() -> Vec<String> {
     WORLD_OPERATOR_NON_CLAIMS.iter().map(|value| (*value).to_string()).collect()
 }

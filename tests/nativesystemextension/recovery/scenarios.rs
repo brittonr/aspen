@@ -183,7 +183,7 @@ fn migrate_and_deliver(
     twin: &mut super::twin::Live,
     member: &str,
     source: &molten::system_extension::WorkPresentation,
-    source_payload: &molten::system_extension::NativeCallbackValue,
+    source_payload: &molten::system_extension::GuestCallbackValue,
     migration_ref: &str,
 ) -> TestResult<bool> {
     let bytes = molten::codec::canonical_bytes(&molten::codec::record("explicit-migrated-work-v1", vec![
@@ -191,7 +191,7 @@ fn migrate_and_deliver(
         molten::codec::string(&source_payload.value_ref),
         molten::codec::string(migration_ref),
     ]))?;
-    let payload = molten::system_extension::NativeCallbackValue {
+    let payload = molten::system_extension::GuestCallbackValue {
         value_ref: molten::codec::content_ref_from_bytes(&bytes),
         bytes,
     };

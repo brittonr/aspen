@@ -6,7 +6,7 @@ const ECHO_SCRIPT: &str = "IFS= read -r value; printf '%s:%s' \"$FIXTURE\" \"$va
 // r[verify molten.bounded_execution.live_adapter_binding_and_no_replay]
 #[test]
 fn live_adapter_denies_stdin_bytes_that_do_not_hash_to_the_admitted_reference() {
-    let (profile, request) = canonical_request(ExecutionProfileKind::LiveBoundedProcess, script_arguments(ECHO_SCRIPT));
+    let (profile, request) = canonical_request(RunnerSpecKind::LiveBoundedProcess, script_arguments(ECHO_SCRIPT));
     let mut adapter = Adapter::new(profile, MemoryPublisher::default()).expect("live adapter");
     let mut tampered = resolved(Some(INPUT_BYTES.to_vec()));
     tampered.stdin_bytes = Some(TAMPERED_INPUT_BYTES.to_vec());
@@ -27,7 +27,7 @@ fn live_adapter_denies_stdin_bytes_that_do_not_hash_to_the_admitted_reference() 
 // r[verify molten.bounded_execution.live_adapter_binding_and_no_replay]
 #[test]
 fn live_adapter_measures_the_opened_executable_before_spawning() {
-    let (profile, request) = canonical_request(ExecutionProfileKind::LiveBoundedProcess, script_arguments(ECHO_SCRIPT));
+    let (profile, request) = canonical_request(RunnerSpecKind::LiveBoundedProcess, script_arguments(ECHO_SCRIPT));
     let mut adapter = Adapter::new(profile, MemoryPublisher::default()).expect("live adapter");
     let mut substitute = tempfile::NamedTempFile::new().expect("substitute executable");
     std::io::Write::write_all(&mut substitute, b"#!/bin/sh\nexit 0\n").expect("write substitute executable");
@@ -48,7 +48,7 @@ fn live_adapter_measures_the_opened_executable_before_spawning() {
 // r[verify molten.bounded_execution.live_adapter_binding_and_no_replay]
 #[test]
 fn live_adapter_refuses_terminal_retries_but_retries_definite_prestart_failures() {
-    let (profile, request) = canonical_request(ExecutionProfileKind::LiveBoundedProcess, script_arguments(ECHO_SCRIPT));
+    let (profile, request) = canonical_request(RunnerSpecKind::LiveBoundedProcess, script_arguments(ECHO_SCRIPT));
     let mut adapter = Adapter::new(profile, MemoryPublisher::default()).expect("live adapter");
 
     let mut missing = resolved(Some(INPUT_BYTES.to_vec()));
@@ -78,7 +78,7 @@ fn live_adapter_refuses_terminal_retries_but_retries_definite_prestart_failures(
 // r[verify molten.bounded_execution.live_adapter_binding_and_no_replay]
 #[test]
 fn live_adapter_rejects_a_fifo_executable_without_blocking() {
-    let (profile, request) = canonical_request(ExecutionProfileKind::LiveBoundedProcess, script_arguments(ECHO_SCRIPT));
+    let (profile, request) = canonical_request(RunnerSpecKind::LiveBoundedProcess, script_arguments(ECHO_SCRIPT));
     let mut adapter = Adapter::new(profile, MemoryPublisher::default()).expect("live adapter");
     let directory = tempfile::tempdir().expect("fixture directory");
     let fifo = directory.path().join("executable-fifo");
@@ -105,7 +105,7 @@ fn live_adapter_remeasures_an_executable_changed_after_a_cached_measurement() {
         let mut bounded = request(script_arguments(ECHO_SCRIPT));
         bounded.operation_ref = operation_ref.to_string();
         bounded.executable_identity_ref.clone_from(&identity);
-        canonicalize_request(ExecutionProfileKind::LiveBoundedProcess, bounded)
+        canonicalize_request(RunnerSpecKind::LiveBoundedProcess, bounded)
     };
     let mut context = resolved(Some(INPUT_BYTES.to_vec()));
     context.executable_path.clone_from(&executable);
@@ -135,7 +135,7 @@ fn live_adapter_remeasures_an_executable_changed_after_a_cached_measurement() {
 #[test]
 fn live_adapter_child_observes_the_measured_handle_path_as_argv_zero() {
     let (profile, request) = stdin::canonical_request_without_input(
-        ExecutionProfileKind::LiveBoundedProcess,
+        RunnerSpecKind::LiveBoundedProcess,
         script_arguments("printf '%s' \"$0\""),
     );
     let mut adapter = Adapter::new(profile, MemoryPublisher::default()).expect("live adapter");
@@ -160,7 +160,7 @@ fn live_adapter_runs_an_interpreter_script_through_the_measured_handle() {
     let identity = molten_preserves_shell::content_ref_from_bytes(&bytes);
     let mut bounded = request(Vec::new());
     bounded.executable_identity_ref.clone_from(&identity);
-    let (profile, admitted) = canonicalize_request(ExecutionProfileKind::LiveBoundedProcess, bounded);
+    let (profile, admitted) = canonicalize_request(RunnerSpecKind::LiveBoundedProcess, bounded);
     let mut context = resolved(Some(INPUT_BYTES.to_vec()));
     context.executable_path = script;
     context.executable_identity_ref = identity;

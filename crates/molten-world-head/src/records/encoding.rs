@@ -23,7 +23,7 @@ pub fn world_head_artifact_statement(
 }
 
 pub fn canonical_world_head_state(
-    state: &molten_core::world_head::WorldHeadState,
+    state: &molten_core::world_head::TipState,
 ) -> molten_node_host::error::Result<(String, Vec<u8>)> {
     let value = world_head_state_value(state);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
@@ -33,7 +33,7 @@ pub fn canonical_world_head_state(
 
 pub fn parse_canonical_world_head_state(
     bytes: &[u8],
-) -> molten_node_host::error::Result<molten_core::world_head::WorldHeadState> {
+) -> molten_node_host::error::Result<molten_core::world_head::TipState> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
     let fields = molten_preserves_shell::simple_record_fields(
         &decoded.value,
@@ -44,13 +44,13 @@ pub fn parse_canonical_world_head_state(
     if schema != molten_core::world_head::WORLD_HEAD_TRANSITION_SCHEMA {
         return Err(molten_node_host::error::Failure::invalid_harness("unsupported world-head state schema"));
     }
-    let state = molten_core::world_head::WorldHeadState {
-        branch_id: molten_core::world_head::WorldBranchId::new(molten_preserves_shell::required_string_field(
+    let state = molten_core::world_head::TipState {
+        branch_id: molten_core::world_head::TipBranchId::new(molten_preserves_shell::required_string_field(
             &named_field_value(&fields[1], "branch-id")?,
             "world-head state branch",
         )?)
         .map_err(reference_error)?,
-        branch_class: molten_core::world_head::WorldBranchClass::parse(&molten_preserves_shell::required_string_field(
+        branch_class: molten_core::world_head::TipBranchClass::parse(&molten_preserves_shell::required_string_field(
             &named_field_value(&fields[2], "branch-class")?,
             "world-head state class",
         )?)
@@ -77,7 +77,7 @@ pub fn parse_canonical_world_head_state(
 }
 
 pub fn canonical_world_head_conflict(
-    conflict: &molten_core::world_head::WorldHeadConflictSet,
+    conflict: &molten_core::world_head::TipConflictSet,
 ) -> molten_node_host::error::Result<CanonicalWorldHeadConflict> {
     let members = conflict
         .members
@@ -123,13 +123,7 @@ pub fn canonical_world_head_transition_receipt(
         return Err(molten_node_host::error::Failure::invalid_harness("unknown world-head receipt decision"));
     }
     let (before_head, before_generation, after_head, after_generation, currentness) = input.plan.map_or(
-        (
-            None,
-            None,
-            None,
-            None,
-            molten_core::world_head::WorldHeadCurrentnessClass::WholeStoreRollbackUnproven,
-        ),
+        (None, None, None, None, molten_core::world_head::TipCurrentnessClass::WholeStoreRollbackUnproven),
         |plan| {
             (
                 plan.before.as_ref().map(|state| state.head.as_str()),
@@ -167,7 +161,7 @@ pub fn canonical_world_head_transition_receipt(
     })
 }
 
-pub(super) fn world_head_claim_value(claim: &molten_core::world_head::WorldHeadClaim) -> preserves::IOValue {
+pub(super) fn world_head_claim_value(claim: &molten_core::world_head::TipClaim) -> preserves::IOValue {
     let mut source_heads =
         claim.source_heads.iter().map(molten_core::world_commit::WorldCommitRef::as_str).collect::<Vec<_>>();
     source_heads.sort_unstable();
@@ -193,7 +187,7 @@ pub(super) fn world_head_claim_value(claim: &molten_core::world_head::WorldHeadC
     ])
 }
 
-fn world_head_state_value(state: &molten_core::world_head::WorldHeadState) -> preserves::IOValue {
+fn world_head_state_value(state: &molten_core::world_head::TipState) -> preserves::IOValue {
     molten_preserves_shell::record(WORLD_HEAD_STATE_RECORD, vec![
         molten_preserves_shell::string(molten_core::world_head::WORLD_HEAD_TRANSITION_SCHEMA),
         named_field("branch-id", molten_preserves_shell::string(state.branch_id.as_str())),
@@ -254,14 +248,12 @@ pub(super) fn non_claims_value() -> preserves::IOValue {
     )])
 }
 
-pub(super) fn reference_error(
-    error: molten_core::world_head::WorldHeadReferenceError,
-) -> molten_node_host::error::Failure {
+pub(super) fn reference_error(error: molten_core::world_head::TipPointerError) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("invalid world-head reference: {error}"))
 }
 
 pub(super) fn world_commit_reference_error(
-    error: molten_core::world_commit::WorldCommitReferenceError,
+    error: molten_core::world_commit::RevisionPointerError,
 ) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("invalid world commit reference: {error:?}"))
 }

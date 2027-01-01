@@ -32,8 +32,8 @@ fn cancellation_corruption_and_authority_denial_fail_before_false_completion() {
         receipts: &mut receipts,
     })
     .expect("cancelled sync");
-    assert_eq!(cancelled.receipt.decision, DagSyncDecision::Partial);
-    assert_eq!(cancelled.receipt.issues, vec![DagSyncIssue::TransferCancelled]);
+    assert_eq!(cancelled.receipt.decision, GraphPullDecision::Partial);
+    assert_eq!(cancelled.receipt.issues, vec![GraphPullError::TransferCancelled]);
 
     let mut corrupt_transport = DagFabricTransportAdapter::open(DagTransportFixtureKind::DeterministicSimulation, None)
         .expect("corrupt transport");
@@ -68,7 +68,7 @@ fn cancellation_corruption_and_authority_denial_fail_before_false_completion() {
 struct DeniedAuthority;
 
 impl DagAuthorityPort for DeniedAuthority {
-    fn observe_authority(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagAuthorityObservation> {
+    fn observe_authority(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagAuthorityObservation> {
         Ok(DagAuthorityObservation {
             authority_ref: digest('7'),
             plan_ref: plan.plan_ref.clone(),
@@ -84,10 +84,10 @@ impl DagAuthorityPort for DeniedAuthority {
 #[test]
 fn peer_reassignment_requires_a_new_epoch_and_discards_old_progress() {
     let mut peer_request = request();
-    peer_request.strategy = DagSyncStrategy::PeerPartitioned;
+    peer_request.strategy = GraphPullStrategy::PeerPartitioned;
     peer_request.peers = vec![
-        DagPeerId::new("peer-a").expect("peer"),
-        DagPeerId::new("peer-b").expect("peer"),
+        GraphPeerId::new("peer-a").expect("peer"),
+        GraphPeerId::new("peer-b").expect("peer"),
     ];
     let mut authority = Authority;
     let mut resources = Resources;
@@ -112,7 +112,7 @@ fn peer_reassignment_requires_a_new_epoch_and_discards_old_progress() {
     .expect("partial peer sync");
     progress.loaded = progress.stored.last().cloned();
 
-    peer_request.peers = vec![DagPeerId::new("peer-c").expect("peer")];
+    peer_request.peers = vec![GraphPeerId::new("peer-c").expect("peer")];
     let mut reassigned_transport =
         DagFabricTransportAdapter::open(DagTransportFixtureKind::DeterministicSimulation, None)
             .expect("reassigned transport");
@@ -140,7 +140,7 @@ fn peer_reassignment_requires_a_new_epoch_and_discards_old_progress() {
         receipts: &mut new_receipts,
     })
     .expect("new epoch sync");
-    assert_eq!(restarted.receipt.decision, DagSyncDecision::Complete);
+    assert_eq!(restarted.receipt.decision, GraphPullDecision::Complete);
 }
 
 /// Fresh progress, observation, and receipt ports that record into one shared event log.

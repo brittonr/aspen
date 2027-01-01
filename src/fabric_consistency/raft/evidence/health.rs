@@ -43,10 +43,10 @@ pub(super) fn aggregate(
                 crate::failures::Failure::invalid_harness("live Raft evidence record count exceeds u64")
             })?),
             crate::codec::u64_value(ledger.suppressed_heartbeat_count),
-            crate::codec::bool_value(ledger.saturated),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(ledger.saturated)),
             diagnostic_value,
             selected_refs,
-            crate::codec::bool_value(production_admitted),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(production_admitted)),
         ]))?;
     Ok(ReplicaAggregateHealth {
         status: status.to_string(),

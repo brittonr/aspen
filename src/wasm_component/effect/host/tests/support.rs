@@ -89,7 +89,7 @@ impl Fixture {
         let bytes = crate::codec::canonical_bytes(&self.output).expect("blob bytes");
         values
             .publish(
-                &crate::system_extension::NativeCallbackValue {
+                &crate::system_extension::GuestCallbackValue {
                     value_ref: crate::codec::content_ref_from_bytes(&bytes),
                     bytes,
                 },

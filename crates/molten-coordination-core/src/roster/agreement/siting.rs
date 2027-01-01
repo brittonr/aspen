@@ -111,7 +111,7 @@ fn consensus_placement_report_value(
             &input.placement_policy_refs,
         )]),
         molten_preserves_core::build::record("majority-reachable", vec![molten_preserves_core::build::bool_value(
-            input.majority_reachable,
+            molten_preserves_core::build::BooleanAtom::from(input.majority_reachable),
         )]),
         molten_preserves_core::build::record("diagnostics", vec![molten_preserves_core::build::refs_sequence(
             diagnostics,

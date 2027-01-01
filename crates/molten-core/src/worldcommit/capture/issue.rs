@@ -4,7 +4,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum CaptureIssue {
+pub enum RecordError {
     ZeroBound(&'static str),
     BoundAboveHardLimit {
         field: &'static str,
@@ -46,7 +46,7 @@ pub enum CaptureIssue {
     RecheckInventoryIncomplete(String),
 }
 
-impl CaptureIssue {
+impl RecordError {
     /// The stable receipt code for this issue: a closed kebab-case tag followed by `:`-separated
     /// typed fields.
     ///

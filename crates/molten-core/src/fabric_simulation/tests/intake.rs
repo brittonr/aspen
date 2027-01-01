@@ -101,7 +101,7 @@ fn every_named_fault_admits_only_through_a_declared_port_boundary() {
 }
 
 #[test]
-fn world_denies_same_core_drift_duplicate_node_unbounded_run_and_stale_generation() {
+fn world_denies_same_engine_drift_duplicate_node_unbounded_run_and_stale_generation() {
     let mut world = valid_world();
     world.nodes[0].same_core.live.protocol_core_ref = content_ref('0');
     world.nodes.push(world.nodes[0].clone());

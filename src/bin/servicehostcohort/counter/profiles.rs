@@ -1,7 +1,7 @@
 pub(super) struct Selected {
     pub time: molten::fabric_time::Profile,
     pub membership: molten::fabric_membership::Profile,
-    pub policy: molten::core_api::coordination_delivery::DeliveryPolicy,
+    pub policy: molten::core_api::coordination_delivery::DispatchRule,
     pub descriptors: Vec<molten::fabric::FabricPortDescriptor>,
 }
 
@@ -42,7 +42,7 @@ pub(super) fn build(
         )
     };
     let policy = delivery_policy(grant("complete")?, grant("expire")?, grant("redrive")?, grant("retain")?);
-    molten::core_api::coordination_delivery::validate_delivery_policy(&policy)
+    molten::core_api::coordination_delivery::validate_dispatch_rule(&policy)
         .map_err(|issues| super::super::invalid(format!("counter delivery policy denied: {issues:?}")))?;
     let mut descriptors = delivery_descriptors(context);
     descriptors.extend(
@@ -94,16 +94,16 @@ pub(super) fn delivery_policy(
     expire: String,
     redrive: String,
     retain: String,
-) -> molten::core_api::coordination_delivery::DeliveryPolicy {
-    molten::core_api::coordination_delivery::DeliveryPolicy {
+) -> molten::core_api::coordination_delivery::DispatchRule {
+    molten::core_api::coordination_delivery::DispatchRule {
         schema: molten::core_api::coordination_delivery::DELIVERY_POLICY_SCHEMA.to_string(),
         policy_id: "counter-durable-delivery-v1".to_string(),
         visibility_timeout_ticks: 100,
         maximum_attempts: 2,
         retry_base_delay_ticks: 5,
         retry_maximum_delay_ticks: 5,
-        retry_backoff: molten::core_api::coordination_delivery::DeliveryBackoff::Fixed,
-        ordering: molten::core_api::coordination_delivery::DeliveryOrdering::StrictFifo,
+        retry_backoff: molten::core_api::coordination_delivery::DispatchBackoff::Fixed,
+        ordering: molten::core_api::coordination_delivery::DispatchOrdering::StrictFifo,
         dead_letter_queue_id: "counter-dead-letter".to_string(),
         dead_letter_retention_ticks: 100,
         ready_capacity: 128,
@@ -119,7 +119,7 @@ pub(super) fn delivery_policy(
         retryable_failure_classes: ["transient".to_string()].into_iter().collect(),
         poison_failure_classes: ["poison".to_string()].into_iter().collect(),
         poison_item_handling: molten::core_api::coordination_delivery::PoisonItemHandling::DeadLetter,
-        non_claims: molten::core_api::coordination_delivery::required_delivery_non_claims(),
+        non_claims: molten::core_api::coordination_delivery::required_dispatch_non_claims(),
     }
 }
 

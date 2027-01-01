@@ -3,7 +3,7 @@
 use crate::no_std_prelude::*;
 mod issue;
 
-pub use issue::ClosureIssue;
+pub use issue::ClosureError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
@@ -22,12 +22,12 @@ impl SnapshotProfileKind {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, super::WorldCommitReferenceError> {
+    pub fn parse(value: &str) -> Result<Self, super::RevisionPointerError> {
         match value {
             "logical" => Ok(Self::Logical),
             "opaque" => Ok(Self::Opaque),
             "mixed" => Ok(Self::Mixed),
-            _ => Err(super::WorldCommitReferenceError::UnsupportedProfileKind(value.to_string())),
+            _ => Err(super::RevisionPointerError::UnsupportedProfileKind(value.to_string())),
         }
     }
 
@@ -100,23 +100,23 @@ impl CompletenessClaim {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldCommitCore {
-    pub version: super::WorldCommitVersion,
+pub struct RevisionBase {
+    pub version: super::RevisionVersion,
     pub profile: SnapshotProfile,
     pub parents: Vec<super::WorldCommitRef>,
-    pub roots: Vec<super::WorldRootRef>,
+    pub roots: Vec<super::RevisionRootRef>,
     pub completeness: CompletenessClaim,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldCommitBounds {
+pub struct RevisionBounds {
     pub max_parents: usize,
     pub max_roots: usize,
     pub max_revision_fences: usize,
     pub max_closure_objects: usize,
 }
 
-impl Default for WorldCommitBounds {
+impl Default for RevisionBounds {
     fn default() -> Self {
         Self {
             max_parents: super::MAX_WORLD_COMMIT_PARENTS,
@@ -129,7 +129,7 @@ impl Default for WorldCommitBounds {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RootClosureObservation {
-    pub root: super::WorldRootRef,
+    pub root: super::RevisionRootRef,
     pub object_present: bool,
     pub identity_matches: bool,
     pub schema_matches: bool,
@@ -145,10 +145,10 @@ pub struct ParentClosureObservation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClosureRequest {
     pub commit_ref: super::WorldCommitRef,
-    pub core: WorldCommitCore,
+    pub core: RevisionBase,
     pub roots: Vec<RootClosureObservation>,
     pub parent_graph: Vec<ParentClosureObservation>,
-    pub bounds: WorldCommitBounds,
+    pub bounds: RevisionBounds,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -156,7 +156,7 @@ pub struct ClosureReport {
     pub commit_ref: super::WorldCommitRef,
     pub complete: bool,
     pub first_missing_root: Option<super::RootKind>,
-    pub issues: Vec<ClosureIssue>,
+    pub issues: Vec<ClosureError>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -224,7 +224,7 @@ impl RestoreStepKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestoreStep {
     pub kind: RestoreStepKind,
-    pub root: Option<super::WorldRootRef>,
+    pub root: Option<super::RevisionRootRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -243,7 +243,7 @@ pub struct RestorePlan {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RestoreIssue {
-    IncompleteClosure(Vec<ClosureIssue>),
+    IncompleteClosure(Vec<ClosureError>),
     ClosureCommitMismatch,
     InvalidCore,
     RootUnavailable(super::RootKind),

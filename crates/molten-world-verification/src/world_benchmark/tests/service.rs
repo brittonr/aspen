@@ -26,7 +26,7 @@ fn nickel_projection_is_revalidated_by_rust_before_execution() {
         SOURCE_REVISION,
     )
     .expect("checked opaque projection");
-    assert_eq!(opaque.class, WorldBenchmarkClass::OpaqueExactSnapshot);
+    assert_eq!(opaque.class, PerfClass::OpaqueExactSnapshot);
 }
 
 // r[verify molten.world_bench.verification]
@@ -43,10 +43,10 @@ fn deterministic_fixture_repeats_exact_counts_and_publishes_receipt_last() {
         .receipt
         .results
         .iter()
-        .find(|result| result.operation == WorldBenchmarkOperation::RootBranch)
+        .find(|result| result.operation == PerfOperation::RootBranch)
         .expect("root branch result");
-    assert_eq!(branch.metric(WorldBenchmarkMetricKind::ReusedObjects), Some(OBJECT_COUNT));
-    assert_eq!(branch.metric(WorldBenchmarkMetricKind::PhysicalBytesWritten), Some(ROOT_REFERENCE_BYTES));
+    assert_eq!(branch.metric(PerfMetricKind::ReusedObjects), Some(OBJECT_COUNT));
+    assert_eq!(branch.metric(PerfMetricKind::PhysicalBytesWritten), Some(ROOT_REFERENCE_BYTES));
 }
 
 // r[verify molten.world_bench.retention]
@@ -86,7 +86,7 @@ fn hidden_prepopulation_and_protected_deletion_candidates_fail_closed() {
         protected_deletion_candidates: 1,
         physical_measurement_independent: true,
     };
-    assert!(instrument_world_benchmark_facts(WorldBenchmarkOperation::RetentionPlan, &facts).is_err());
+    assert!(instrument_world_benchmark_facts(PerfOperation::RetentionPlan, &facts).is_err());
 }
 
 // r[verify molten.world_bench.snapshot_profiles]
@@ -110,19 +110,15 @@ fn published_chaoscontrol_descriptor_binds_one_exact_opaque_cohort() {
     assert_eq!(observed.binding.completeness_profile, CHAOSCONTROL_SNAPSHOT_PROFILE);
     assert_eq!(observed.binding.memory_bytes, descriptor.topology.memory_bytes);
     assert_eq!(
-        observed
-            .operation
-            .metrics
-            .iter()
-            .find(|metric| metric.kind == WorldBenchmarkMetricKind::CopiedPages),
-        Some(&WorldBenchmarkMetric {
-            kind: WorldBenchmarkMetricKind::CopiedPages,
+        observed.operation.metrics.iter().find(|metric| metric.kind == PerfMetricKind::CopiedPages),
+        Some(&PerfMetric {
+            kind: PerfMetricKind::CopiedPages,
             value: SNAPSHOT_COPIED_PAGES,
         })
     );
 }
 
-fn run(profile: &WorldBenchmarkProfile) -> molten_node_host::error::Result<WorldBenchmarkRunOutcome> {
+fn run(profile: &PerfSpec) -> molten_node_host::error::Result<WorldBenchmarkRunOutcome> {
     let mut dataset_port = fixture(profile);
     let mut operation_port = fixture(profile);
     let mut resource_port = fixture(profile);

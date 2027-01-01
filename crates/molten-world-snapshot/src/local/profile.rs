@@ -21,10 +21,10 @@ pub fn local_logical_profile_ref() -> molten_node_host::error::Result<String> {
 }
 
 /// Observe the executing process, not an operator-supplied descriptor.
-pub fn observe_local_logical_cohort() -> molten_node_host::error::Result<SnapshotCohort> {
+pub fn observe_local_logical_cohort() -> molten_node_host::error::Result<CheckpointCohort> {
     // The executing image and declared ABI facts cannot change within this process.
     // Root configuration and current admission are deliberately not cached here.
-    static COHORT: std::sync::Mutex<Option<SnapshotCohort>> = std::sync::Mutex::new(None);
+    static COHORT: std::sync::Mutex<Option<CheckpointCohort>> = std::sync::Mutex::new(None);
     let mut cached = COHORT.lock().map_err(|_| invalid("runtime cohort measurement lock poisoned"))?;
     if let Some(cohort) = cached.as_ref() {
         return Ok(cohort.clone());
@@ -103,19 +103,19 @@ impl LogicalRuntimeImage {
 
     pub(super) fn projections(
         &self,
-        cohort: &SnapshotCohort,
-    ) -> molten_node_host::error::Result<std::collections::BTreeMap<SnapshotComponentKind, Vec<u8>>> {
+        cohort: &CheckpointCohort,
+    ) -> molten_node_host::error::Result<std::collections::BTreeMap<CheckpointComponentKind, Vec<u8>>> {
         let mut projections = std::collections::BTreeMap::new();
         for kind in LOGICAL_COMPONENTS {
             if projections.len() >= LOGICAL_COMPONENTS.len() {
                 return Err(invalid("runtime component inventory exceeds profile bound"));
             }
             let value = match kind {
-                SnapshotComponentKind::DurableState => {
+                CheckpointComponentKind::DurableState => {
                     projections.insert(*kind, self.canonical_bytes()?);
                     continue;
                 }
-                SnapshotComponentKind::Artifact => molten_preserves_core::build::sequence(
+                CheckpointComponentKind::Artifact => molten_preserves_core::build::sequence(
                     cohort
                         .facts
                         .iter()
@@ -123,33 +123,33 @@ impl LogicalRuntimeImage {
                         .map(|fact| molten_preserves_core::build::string(&fact.identity))
                         .collect(),
                 ),
-                SnapshotComponentKind::Schema => {
+                CheckpointComponentKind::Schema => {
                     molten_preserves_core::build::string("runtime-snapshot-v1/runtime-spine-image-v1")
                 }
-                SnapshotComponentKind::Tasks => molten_preserves_core::build::sequence(
+                CheckpointComponentKind::Tasks => molten_preserves_core::build::sequence(
                     self.snapshot.facets.values().map(|facet| facet.to_value()).collect(),
                 ),
-                SnapshotComponentKind::History => molten_preserves_core::build::sequence(self.history.clone()),
-                SnapshotComponentKind::Effects => molten_preserves_core::build::record("effects", vec![
+                CheckpointComponentKind::History => molten_preserves_core::build::sequence(self.history.clone()),
+                CheckpointComponentKind::Effects => molten_preserves_core::build::record("effects", vec![
                     molten_preserves_core::build::u64_value(self.snapshot.effect_sequence),
                     effects(&self.unresolved_effects),
                 ]),
-                SnapshotComponentKind::Scheduler => molten_preserves_core::build::sequence(
+                CheckpointComponentKind::Scheduler => molten_preserves_core::build::sequence(
                     self.snapshot.messages.iter().map(|message| message.to_value()).collect(),
                 ),
-                SnapshotComponentKind::Time => molten_preserves_core::build::u64_value(self.snapshot.logical_time),
-                SnapshotComponentKind::Entropy => molten_preserves_core::build::u64_value(self.snapshot.rng_state),
-                SnapshotComponentKind::RuntimeProfile => molten_preserves_core::build::record("profile", vec![
+                CheckpointComponentKind::Time => molten_preserves_core::build::u64_value(self.snapshot.logical_time),
+                CheckpointComponentKind::Entropy => molten_preserves_core::build::u64_value(self.snapshot.rng_state),
+                CheckpointComponentKind::RuntimeProfile => molten_preserves_core::build::record("profile", vec![
                     molten_preserves_core::build::string(local_logical_profile_ref()?),
                     molten_preserves_core::build::string(cohort.cohort_ref.as_str()),
                 ]),
-                SnapshotComponentKind::Policy => molten_preserves_core::build::string(&self.policy_ref),
-                SnapshotComponentKind::MachineDescriptor
-                | SnapshotComponentKind::CpuState
-                | SnapshotComponentKind::Memory
-                | SnapshotComponentKind::DeviceState
-                | SnapshotComponentKind::DiskState
-                | SnapshotComponentKind::BackendState => return Err(invalid("unsupported runtime image component")),
+                CheckpointComponentKind::Policy => molten_preserves_core::build::string(&self.policy_ref),
+                CheckpointComponentKind::MachineDescriptor
+                | CheckpointComponentKind::CpuState
+                | CheckpointComponentKind::Memory
+                | CheckpointComponentKind::DeviceState
+                | CheckpointComponentKind::DiskState
+                | CheckpointComponentKind::BackendState => return Err(invalid("unsupported runtime image component")),
             };
             projections.insert(
                 *kind,
@@ -165,9 +165,9 @@ impl LogicalRuntimeImage {
 
 pub(super) fn image_descriptor(
     image: &LogicalRuntimeImage,
-    cohort: SnapshotCohort,
+    cohort: CheckpointCohort,
     commit: molten_core::world_commit::WorldCommitRef,
-) -> molten_node_host::error::Result<SnapshotDescriptor> {
+) -> molten_node_host::error::Result<CheckpointDescriptor> {
     let components = image
         .projections(&cohort)?
         .into_iter()
@@ -175,10 +175,10 @@ pub(super) fn image_descriptor(
             let identity = molten_preserves_shell::content_ref_from_bytes(&bytes);
             let root = kind
                 .root_kind()
-                .map(|root| molten_core::world_commit::WorldRootRef::parse(root, identity.clone()))
+                .map(|root| molten_core::world_commit::RevisionRootRef::parse(root, identity.clone()))
                 .transpose()
                 .map_err(|error| invalid(format!("component root: {error:?}")))?;
-            Ok(SnapshotComponent {
+            Ok(CheckpointComponent {
                 kind,
                 identity,
                 root,
@@ -186,8 +186,8 @@ pub(super) fn image_descriptor(
             })
         })
         .collect::<molten_node_host::error::Result<Vec<_>>>()?;
-    Ok(SnapshotDescriptor {
-        class: SnapshotClass::Logical,
+    Ok(CheckpointDescriptor {
+        class: CheckpointClass::Logical,
         commit_ref: commit,
         profile_ref: molten_core::world_commit::SnapshotProfileRef::new(local_logical_profile_ref()?)
             .map_err(|error| invalid(format!("profile: {error:?}")))?,

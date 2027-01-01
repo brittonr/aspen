@@ -194,7 +194,7 @@ fn execute_and_abort_pre_effect(
 fn validated_effect_port(
     session: &super::Session,
     current: &CurrentAssignment,
-    native: &crate::system_extension::NativeInstanceRecord,
+    native: &crate::system_extension::GuestInstanceRecord,
 ) -> crate::failures::Result<String> {
     let manifest = session.owner.actor_manifest(&session.member())?;
     let binding = manifest

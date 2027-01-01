@@ -21,7 +21,7 @@ pub fn upgrade_task_value(task: &UpgradeTaskInput) -> Result<PackedValue> {
         record("to", vec![optional_ref_value(task.to_ref.as_deref())]),
         record("preconditions", vec![refs_sequence(&task.precondition_refs)]),
         record("postconditions", vec![refs_sequence(&task.postcondition_refs)]),
-        record("reversible", vec![bool_value(task.reversible)]),
+        record("reversible", vec![bool_value(BooleanAtom::from(task.reversible))]),
     ]))
 }
 

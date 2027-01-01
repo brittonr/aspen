@@ -15,13 +15,13 @@ pub(super) const fn basalt_capability_kind(kind: CapabilityKind) -> basalt::worl
     }
 }
 
-pub(super) const fn basalt_action(action: WorldBranchAction) -> basalt::world_branch_authority::BranchAction {
+pub(super) const fn basalt_action(action: LineageAction) -> basalt::world_branch_authority::BranchAction {
     match action {
-        WorldBranchAction::Create => basalt::world_branch_authority::BranchAction::Create,
-        WorldBranchAction::Activate => basalt::world_branch_authority::BranchAction::Activate,
-        WorldBranchAction::Promote => basalt::world_branch_authority::BranchAction::Promote,
-        WorldBranchAction::Simulate => basalt::world_branch_authority::BranchAction::Simulate,
-        WorldBranchAction::Transfer => basalt::world_branch_authority::BranchAction::Transfer,
+        LineageAction::Create => basalt::world_branch_authority::BranchAction::Create,
+        LineageAction::Activate => basalt::world_branch_authority::BranchAction::Activate,
+        LineageAction::Promote => basalt::world_branch_authority::BranchAction::Promote,
+        LineageAction::Simulate => basalt::world_branch_authority::BranchAction::Simulate,
+        LineageAction::Transfer => basalt::world_branch_authority::BranchAction::Transfer,
     }
 }
 
@@ -33,81 +33,67 @@ pub(super) const fn current_fact(current: bool) -> basalt::world_branch_authorit
     }
 }
 
-pub(super) const fn world_mode(mode: basalt::world_branch_authority::BranchMode) -> WorldBranchMode {
+pub(super) const fn lineage_mode(mode: basalt::world_branch_authority::BranchMode) -> LineageMode {
     match mode {
-        basalt::world_branch_authority::BranchMode::Copyable => WorldBranchMode::Copyable,
-        basalt::world_branch_authority::BranchMode::Attenuated => WorldBranchMode::Attenuated,
-        basalt::world_branch_authority::BranchMode::Linear => WorldBranchMode::Linear,
-        basalt::world_branch_authority::BranchMode::SimulationOnly => WorldBranchMode::SimulationOnly,
-        basalt::world_branch_authority::BranchMode::PromotionGated => WorldBranchMode::PromotionGated,
-        basalt::world_branch_authority::BranchMode::ReplaceBeforeActivation => WorldBranchMode::ReplaceBeforeActivation,
-        basalt::world_branch_authority::BranchMode::NonBranchable => WorldBranchMode::NonBranchable,
+        basalt::world_branch_authority::BranchMode::Copyable => LineageMode::Copyable,
+        basalt::world_branch_authority::BranchMode::Attenuated => LineageMode::Attenuated,
+        basalt::world_branch_authority::BranchMode::Linear => LineageMode::Linear,
+        basalt::world_branch_authority::BranchMode::SimulationOnly => LineageMode::SimulationOnly,
+        basalt::world_branch_authority::BranchMode::PromotionGated => LineageMode::PromotionGated,
+        basalt::world_branch_authority::BranchMode::ReplaceBeforeActivation => LineageMode::ReplaceBeforeActivation,
+        basalt::world_branch_authority::BranchMode::NonBranchable => LineageMode::NonBranchable,
     }
 }
 
-pub(super) const fn world_obligation(
+pub(super) const fn lineage_obligation(
     obligation: basalt::world_branch_authority::BranchObligation,
-) -> WorldBranchObligation {
+) -> LineageObligation {
     match obligation {
         basalt::world_branch_authority::BranchObligation::IndependentDestinationGrant => {
-            WorldBranchObligation::IndependentDestinationGrant
+            LineageObligation::IndependentDestinationGrant
         }
-        basalt::world_branch_authority::BranchObligation::NarrowerDerivation => {
-            WorldBranchObligation::NarrowerDerivation
-        }
+        basalt::world_branch_authority::BranchObligation::NarrowerDerivation => LineageObligation::NarrowerDerivation,
         basalt::world_branch_authority::BranchObligation::GenerationFencedTransfer => {
-            WorldBranchObligation::GenerationFencedTransfer
+            LineageObligation::GenerationFencedTransfer
         }
-        basalt::world_branch_authority::BranchObligation::SourceDeactivation => {
-            WorldBranchObligation::SourceDeactivation
-        }
+        basalt::world_branch_authority::BranchObligation::SourceDeactivation => LineageObligation::SourceDeactivation,
         basalt::world_branch_authority::BranchObligation::ExactSimulationAdapter => {
-            WorldBranchObligation::ExactSimulationAdapter
+            LineageObligation::ExactSimulationAdapter
         }
-        basalt::world_branch_authority::BranchObligation::PromotionRecheck => WorldBranchObligation::PromotionRecheck,
-        basalt::world_branch_authority::BranchObligation::ReleaseReservation => {
-            WorldBranchObligation::ReleaseReservation
-        }
+        basalt::world_branch_authority::BranchObligation::PromotionRecheck => LineageObligation::PromotionRecheck,
+        basalt::world_branch_authority::BranchObligation::ReleaseReservation => LineageObligation::ReleaseReservation,
         basalt::world_branch_authority::BranchObligation::FreshDestinationGrant => {
-            WorldBranchObligation::FreshDestinationGrant
+            LineageObligation::FreshDestinationGrant
         }
-        basalt::world_branch_authority::BranchObligation::DenyActivation => WorldBranchObligation::DenyActivation,
+        basalt::world_branch_authority::BranchObligation::DenyActivation => LineageObligation::DenyActivation,
     }
 }
 
-pub(super) const fn world_diagnostic(
+pub(super) const fn lineage_diagnostic(
     diagnostic: basalt::world_branch_authority::BranchAuthorityDiagnostic,
-) -> WorldBranchAuthorityDiagnostic {
+) -> LineageGovDiagnostic {
     match diagnostic {
-        basalt::world_branch_authority::BranchAuthorityDiagnostic::Admitted => WorldBranchAuthorityDiagnostic::Admitted,
+        basalt::world_branch_authority::BranchAuthorityDiagnostic::Admitted => LineageGovDiagnostic::Admitted,
         basalt::world_branch_authority::BranchAuthorityDiagnostic::PolicyMalformed
         | basalt::world_branch_authority::BranchAuthorityDiagnostic::UnknownCapabilityClass
         | basalt::world_branch_authority::BranchAuthorityDiagnostic::AmbiguousRules => {
-            WorldBranchAuthorityDiagnostic::PolicyMalformed
+            LineageGovDiagnostic::PolicyMalformed
         }
-        basalt::world_branch_authority::BranchAuthorityDiagnostic::PolicyStale => {
-            WorldBranchAuthorityDiagnostic::PolicyStale
-        }
-        basalt::world_branch_authority::BranchAuthorityDiagnostic::MappingLossy => {
-            WorldBranchAuthorityDiagnostic::MappingLossy
-        }
+        basalt::world_branch_authority::BranchAuthorityDiagnostic::PolicyStale => LineageGovDiagnostic::PolicyStale,
+        basalt::world_branch_authority::BranchAuthorityDiagnostic::MappingLossy => LineageGovDiagnostic::MappingLossy,
         basalt::world_branch_authority::BranchAuthorityDiagnostic::CurrentnessDenied => {
-            WorldBranchAuthorityDiagnostic::CurrentnessDenied
+            LineageGovDiagnostic::CurrentnessDenied
         }
         basalt::world_branch_authority::BranchAuthorityDiagnostic::UcanCompositionMissing => {
-            WorldBranchAuthorityDiagnostic::UcanCompositionMissing
+            LineageGovDiagnostic::UcanCompositionMissing
         }
-        basalt::world_branch_authority::BranchAuthorityDiagnostic::ScopeWidened => {
-            WorldBranchAuthorityDiagnostic::ScopeWidened
-        }
+        basalt::world_branch_authority::BranchAuthorityDiagnostic::ScopeWidened => LineageGovDiagnostic::ScopeWidened,
         basalt::world_branch_authority::BranchAuthorityDiagnostic::AttenuationNotNarrower => {
-            WorldBranchAuthorityDiagnostic::AttenuationNotNarrower
+            LineageGovDiagnostic::AttenuationNotNarrower
         }
         basalt::world_branch_authority::BranchAuthorityDiagnostic::ActionModeMismatch => {
-            WorldBranchAuthorityDiagnostic::ActionModeMismatch
+            LineageGovDiagnostic::ActionModeMismatch
         }
-        basalt::world_branch_authority::BranchAuthorityDiagnostic::NonBranchable => {
-            WorldBranchAuthorityDiagnostic::NonBranchable
-        }
+        basalt::world_branch_authority::BranchAuthorityDiagnostic::NonBranchable => LineageGovDiagnostic::NonBranchable,
     }
 }

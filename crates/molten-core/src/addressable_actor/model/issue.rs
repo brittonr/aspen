@@ -9,7 +9,7 @@ use crate::no_std_prelude::*;
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 #[octet::sealed_enum]
-pub enum ActorIssue {
+pub enum EntityError {
     SchemaMismatch,
     UnsupportedProfileVersion,
     ReferenceSourceMismatch,
@@ -30,7 +30,7 @@ pub enum ActorIssue {
     StaleLifecycleSequence,
     AdmissionDenied,
     UnknownExternalOutcome,
-    IllegalPhase { phase: ActorPhase, operation: String },
+    IllegalPhase { phase: EntityPhase, operation: String },
     ActiveWake,
     WakeMismatch,
     PendingMailboxItems,
@@ -49,7 +49,7 @@ pub enum ActorIssue {
     SystemExtensionCheckpointMismatch,
 }
 
-impl ActorIssue {
+impl EntityError {
     pub const fn code(&self) -> &'static str {
         match self {
             Self::SchemaMismatch => "schema-mismatch",

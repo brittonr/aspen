@@ -162,7 +162,7 @@ pub(super) async fn dial<S: ProtectedSocketService>(
             progress.deny_code = Some(deny.code());
             DirectStreamTerminal::Denied
         })?;
-    validate_direct_peer(&gated, peer, &protocol, true).map_err(|issue| {
+    validate_direct_peer(&gated, peer, &protocol, DirectSessionState::Established).map_err(|issue| {
         progress.deny_code = Some(issue.code());
         DirectStreamTerminal::Denied
     })?;

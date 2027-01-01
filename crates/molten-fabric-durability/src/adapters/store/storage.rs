@@ -227,7 +227,7 @@ impl RedbDurableStateAdapter {
         &self,
         snapshot_ref: &str,
         target_generation: u64,
-    ) -> molten_node_host::error::Result<SnapshotRestorePlan> {
+    ) -> molten_node_host::error::Result<CheckpointRestorePlan> {
         Ok(self.load_snapshot_bytes(snapshot_ref, target_generation)?.0)
     }
 
@@ -235,7 +235,7 @@ impl RedbDurableStateAdapter {
         &self,
         snapshot_ref: &str,
         target_generation: u64,
-    ) -> molten_node_host::error::Result<(SnapshotRestorePlan, Vec<u8>)> {
+    ) -> molten_node_host::error::Result<(CheckpointRestorePlan, Vec<u8>)> {
         self.admit(AdapterOperation::Read)?;
         let snapshot = self
             .state

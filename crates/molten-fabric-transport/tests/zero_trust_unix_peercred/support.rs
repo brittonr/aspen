@@ -41,7 +41,7 @@ impl PeerPidfdVerifierPort for VerifiedTestPidfdPort {
         pid: u32,
     ) -> Result<
         molten_node_host::zero_trust::unix_peercred::PeerCgroupProvenance,
-        molten_node_host::zero_trust::unix_peercred::LocalUnixHostError,
+        molten_node_host::zero_trust::unix_peercred::LocalUnixError,
     > {
         let (cgroup_class_ref, systemd_unit_ref) =
             molten_node_host::zero_trust::unix_peercred::inspect_linux_procfs_peer_provenance(uid, gid, pid)?;
@@ -64,9 +64,9 @@ impl PeerPidfdVerifierPort for PidRaceDetectingPort {
         pid: u32,
     ) -> Result<
         molten_node_host::zero_trust::unix_peercred::PeerCgroupProvenance,
-        molten_node_host::zero_trust::unix_peercred::LocalUnixHostError,
+        molten_node_host::zero_trust::unix_peercred::LocalUnixError,
     > {
-        Err(molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::PidReuseRaceDetected {
+        Err(molten_node_host::zero_trust::unix_peercred::LocalUnixError::PidReuseRaceDetected {
             pid,
             detail: "simulated pidfd mismatch (PID reused before accept inspection)",
         })

@@ -33,9 +33,9 @@ impl Fixture {
         let mut head_store = self.open();
         let _ = crate::Database::new(&mut head_store).unwrap();
         let highest = highest(claim, revision);
-        let head = molten_core::world_head::WorldHeadState {
+        let head = molten_core::world_head::TipState {
             branch_id: highest.subject.branch_id.clone(),
-            branch_class: molten_core::world_head::WorldBranchClass::Local,
+            branch_class: molten_core::world_head::TipBranchClass::Local,
             head: molten_core::world_commit::WorldCommitRef::new(format!(
                 "blake3:{}",
                 blake3::hash(&claim.digest).to_hex()
@@ -69,8 +69,8 @@ impl Fixture {
     }
 }
 
-pub(super) fn branch() -> molten_core::world_head::WorldBranchId {
-    molten_core::world_head::WorldBranchId::new("main").unwrap()
+pub(super) fn branch() -> molten_core::world_head::TipBranchId {
+    molten_core::world_head::TipBranchId::new("main").unwrap()
 }
 
 fn highest(

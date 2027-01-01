@@ -20,7 +20,7 @@ impl<A: super::super::AuthorityPort, R: super::super::RuntimePort> super::super:
 
     fn member_status(
         &self,
-        persisted: &crate::system_extension::NativeInstanceRecord,
+        persisted: &crate::system_extension::GuestInstanceRecord,
     ) -> crate::failures::Result<preserves::IOValue> {
         let observed = self.runtime.instance(&persisted.service_id)?;
         let group_id = self.member_group(&persisted.service_id)?;
@@ -34,7 +34,7 @@ impl<A: super::super::AuthorityPort, R: super::super::RuntimePort> super::super:
             crate::codec::u64_value(observed.lifecycle.generation.get()),
             crate::codec::u64_value(observed.lifecycle.incarnation.get()),
             crate::codec::string(observed.lifecycle.phase.as_str()),
-            crate::codec::bool_value(is_accepting),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(is_accepting)),
             super::super::codec::optional(observed.state_ref.as_deref()),
             super::super::codec::optional(observed.checkpoint_ref.as_deref()),
             crate::codec::u64_value(observed.callback_sequence),
@@ -83,7 +83,7 @@ fn group_status(group: &super::super::Group) -> preserves::IOValue {
         crate::codec::u64_value(group.last_tick),
         crate::codec::u64_value(group.history.len() as u64),
         crate::codec::u64_value(group.pending.len() as u64),
-        crate::codec::bool_value(group.is_terminal),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(group.is_terminal)),
         crate::codec::string(&group.declaration.elapsed_source_ref),
         crate::codec::string(&group.admission_ref),
         crate::codec::sequence(
@@ -101,22 +101,22 @@ fn group_status(group: &super::super::Group) -> preserves::IOValue {
     ])
 }
 
-fn native_inventory(member: &crate::system_extension::NativeInstanceRecord) -> preserves::IOValue {
+fn native_inventory(member: &crate::system_extension::GuestInstanceRecord) -> preserves::IOValue {
     crate::codec::sequence(
-        crate::system_extension::classify_native_recovery(member)
+        crate::system_extension::classify_guest_restore(member)
             .iter()
             .map(|entry| {
                 crate::codec::record("host-native-recovery-v1", vec![
                     crate::codec::string(&entry.operation_ref),
                     crate::codec::string(entry.kind.as_str()),
                     crate::codec::string(match entry.class {
-                        crate::system_extension::NativeRecoveryClass::NotStarted => "not-started",
-                        crate::system_extension::NativeRecoveryClass::RunningObserved => "running-observed",
-                        crate::system_extension::NativeRecoveryClass::Terminal => "terminal",
-                        crate::system_extension::NativeRecoveryClass::Unknown => "unknown",
-                        crate::system_extension::NativeRecoveryClass::Stale => "stale",
+                        crate::system_extension::GuestRestoreClass::NotStarted => "not-started",
+                        crate::system_extension::GuestRestoreClass::RunningObserved => "running-observed",
+                        crate::system_extension::GuestRestoreClass::Terminal => "terminal",
+                        crate::system_extension::GuestRestoreClass::Unknown => "unknown",
+                        crate::system_extension::GuestRestoreClass::Stale => "stale",
                     }),
-                    crate::codec::bool_value(entry.is_retry_permitted),
+                    crate::codec::bool_value(crate::codec::BooleanAtom::from(entry.is_retry_permitted)),
                 ])
             })
             .collect(),

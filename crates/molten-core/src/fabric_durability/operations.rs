@@ -134,7 +134,7 @@ pub struct LogScanPage {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SnapshotRestorePlan {
+pub struct CheckpointRestorePlan {
     pub snapshot: SnapshotRecord,
     pub target_generation: u64,
     pub restored_state_ref: String,

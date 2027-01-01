@@ -3,7 +3,7 @@ pub(super) struct Status;
 impl crate::addressable_actor::ActorStatusPort for Status {
     fn publish_status(
         &mut self,
-        status: &ActorStatus,
+        status: &EntitySummary,
     ) -> crate::addressable_actor::PortResult<crate::addressable_actor::StatusObservation> {
         Ok(crate::addressable_actor::StatusObservation {
             status_ref: Some(
@@ -22,7 +22,7 @@ pub(super) fn problem(error: impl std::fmt::Debug) -> crate::failures::Failure {
 pub(super) fn operation_input(
     fence: &super::super::Fence,
     operation_id: &str,
-    operation: &ActorOperation,
+    operation: &EntityOperation,
 ) -> crate::failures::Result<String> {
     let input_ref = crate::codec::canonical_hash(&crate::codec::record("native-actor-operation-v1", vec![
         crate::codec::string(operation_id),
@@ -32,7 +32,7 @@ pub(super) fn operation_input(
         crate::codec::u64_value(fence.generation),
         crate::codec::u64_value(fence.lifecycle_sequence),
     ]))?;
-    let input_ref = identify_actor_operation(&input_ref, operation);
+    let input_ref = identify_entity_operation(&input_ref, operation);
     Ok(input_ref)
 }
 
@@ -41,8 +41,8 @@ pub(super) fn admission(
     host: &crate::addressable_actor::HostBindingFacts,
     fence: &super::super::Fence,
     observed: super::super::binding::Observation,
-) -> ActorAdmissionFacts {
-    ActorAdmissionFacts {
+) -> EntityAdmissionFacts {
+    EntityAdmissionFacts {
         profile_ref: host.profile_ref.clone(),
         system_extension_manifest_ref: host.system_extension_manifest_ref.clone(),
         authority_ref: observed.authority_ref,

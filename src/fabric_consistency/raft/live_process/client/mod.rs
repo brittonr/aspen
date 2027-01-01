@@ -156,7 +156,7 @@ fn persist_check(
             crate::codec::string(property),
             crate::codec::string(participant),
             crate::codec::string(history.deployed_control.as_str()),
-            crate::codec::bool_value(history.is_control_reached),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(history.is_control_reached)),
             crate::codec::string(crate::fabric_simulation::bounded_client::APPLY_ONCE_PROPERTY),
             crate::codec::sequence(
                 check

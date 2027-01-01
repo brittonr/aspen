@@ -228,7 +228,9 @@ fn string_record(label: &str, value: &str) -> molten_preserves_core::model::Pack
 }
 
 fn bool_record(label: &str, is_true: bool) -> molten_preserves_core::model::PackedValue {
-    molten_preserves_core::build::record(label, vec![molten_preserves_core::build::bool_value(is_true)])
+    molten_preserves_core::build::record(label, vec![molten_preserves_core::build::bool_value(
+        molten_preserves_core::build::BooleanAtom::from(is_true),
+    )])
 }
 
 fn u64_record(label: &str, value: u64) -> molten_preserves_core::model::PackedValue {

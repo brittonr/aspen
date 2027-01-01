@@ -5,7 +5,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum MapEdit {
+pub enum IndexEdit {
     Insert(SemanticEntry),
     Update(SemanticEntry),
     Delete(Vec<u8>),
@@ -18,7 +18,7 @@ pub enum MapEdit {
 /// and block bytes copied. They are behavioral facts, distinct from structural
 /// sharing such as the count of node identities two snapshots share.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct ProllyWorkCounters {
+pub struct MerkleWorkCounters {
     pub nodes_read: u32,
     pub nodes_decoded: u32,
     pub subtrees_not_traversed: u32,
@@ -26,7 +26,7 @@ pub struct ProllyWorkCounters {
     pub bytes_copied: u64,
 }
 
-impl ProllyWorkCounters {
+impl MerkleWorkCounters {
     /// The counters of two operations combined.
     pub const fn combined(self, other: Self) -> Self {
         Self {
@@ -65,9 +65,9 @@ impl EditStrategy {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditPlan {
-    pub profile_ref: ProfileRef,
+    pub profile_ref: SpecRef,
     pub prior_root_ref: RootRef,
-    pub next: MapBuild,
+    pub next: IndexBuild,
     pub staged_blocks: Vec<EncodedBlock>,
     pub reused_block_count: u32,
     pub edit_count: u32,
@@ -76,7 +76,7 @@ pub struct EditPlan {
     /// The leaf blocks the plan encoded for the next map.
     pub leaves_encoded: u32,
     /// The work the plan performed, including the prior snapshot validation.
-    pub work: ProllyWorkCounters,
+    pub work: MerkleWorkCounters,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,7 +106,7 @@ pub struct DiffRecord {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MapDiff {
+pub struct IndexDiff {
     pub left_root_ref: RootRef,
     pub right_root_ref: RootRef,
     pub records: Vec<DiffRecord>,
@@ -114,48 +114,48 @@ pub struct MapDiff {
     /// it says nothing about the work the comparison avoided.
     pub shared_node_count: u32,
     /// The work of validating both snapshots under the existing contracts.
-    pub validation: ProllyWorkCounters,
+    pub validation: MerkleWorkCounters,
     /// The work of the comparison after validation.
-    pub comparison: ProllyWorkCounters,
+    pub comparison: MerkleWorkCounters,
     pub complete: bool,
     pub selects_merge_winner: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MapReadResult {
+pub struct IndexReadResult {
     pub root_ref: RootRef,
     pub entries: Vec<SemanticEntry>,
-    pub closure: Vec<NodeRef>,
+    pub closure: Vec<PageRef>,
     pub graph_facts: Vec<GraphFact>,
     pub visited_nodes: u32,
     /// The leaves of the snapshot in key order, as spans of `entries`.
     pub leaf_spans: Vec<LeafSpan>,
     /// The work the read performed.
-    pub work: ProllyWorkCounters,
+    pub work: MerkleWorkCounters,
 }
 
 /// One leaf of a validated snapshot, as a span of its flattened entries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LeafSpan {
-    pub node_ref: NodeRef,
+    pub node_ref: PageRef,
     pub start: usize,
     pub len: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraphFact {
-    pub node_ref: NodeRef,
-    pub children: Vec<NodeRef>,
+    pub node_ref: PageRef,
+    pub children: Vec<PageRef>,
     pub complete: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GcPlan {
-    pub profile_ref: ProfileRef,
-    pub roots: Vec<NodeRef>,
-    pub pins: Vec<NodeRef>,
-    pub reachable: Vec<NodeRef>,
-    pub candidate_unreachable: Vec<NodeRef>,
+    pub profile_ref: SpecRef,
+    pub roots: Vec<PageRef>,
+    pub pins: Vec<PageRef>,
+    pub reachable: Vec<PageRef>,
+    pub candidate_unreachable: Vec<PageRef>,
     pub complete: bool,
     pub deletion_authorized: bool,
     pub diagnostics: Vec<String>,
@@ -169,7 +169,7 @@ pub enum DifferentialDecision {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProllyDifferentialEvidence {
+pub struct MerkleDifferentialEvidence {
     pub map_root_ref: RootRef,
     pub oracle_observation_ref: String,
     pub decision: DifferentialDecision,
@@ -179,8 +179,8 @@ pub struct ProllyDifferentialEvidence {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProllyBenchmarkResult {
-    pub profile_ref: ProfileRef,
+pub struct MerkleBenchmarkResult {
+    pub profile_ref: SpecRef,
     pub entry_count: u32,
     pub logical_bytes: u64,
     pub block_count: u32,

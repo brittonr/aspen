@@ -11,8 +11,8 @@ pub use observation::CounterResult;
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Configuration {
-    pub actor_key: molten_core::addressable_actor::ActorKey,
-    pub profile: molten_core::addressable_actor::AddressableActorProfile,
+    pub actor_key: molten_core::addressable_actor::EntityKey,
+    pub profile: molten_core::addressable_actor::EntitySpec,
     pub node_id: String,
     pub assignment_id: String,
     pub role_id: String,
@@ -46,10 +46,10 @@ pub struct Open<'a, 'storage, C: crate::fabric_time::TimerClockAdapter> {
 pub struct Apply<'a> {
     pub fence: &'a Fence,
     pub operation_id: &'a str,
-    pub operation: molten_core::addressable_actor::ActorOperation,
+    pub operation: molten_core::addressable_actor::EntityOperation,
     pub logical_tick: u64,
     pub work: Option<&'a crate::node_service_hosting::DeliveryInput>,
-    pub acknowledgement: Option<&'a molten_core::coordination_delivery::DeliveryRequest>,
+    pub acknowledgement: Option<&'a molten_core::coordination_delivery::DispatchCall>,
 }
 
 /// Retains the actual public native host, assignment backend and coordination-delivery owner.

@@ -8,14 +8,14 @@ const GRANT_NONCE_HEX_LENGTH: usize = 64;
 /// The one purpose a signed promotion grant authorizes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldPromotionGrantAction {
+pub enum RolloutPermitAction {
     Promote,
     DenyReservation,
     PlanRetry,
     AbandonUncertain,
 }
 
-impl WorldPromotionGrantAction {
+impl RolloutPermitAction {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Promote => "promote",
@@ -40,7 +40,7 @@ impl WorldPromotionGrantAction {
 /// name one action with another action's target.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum WorldPromotionGrantTarget {
+pub enum RolloutPermitTarget {
     Promote {
         candidate_head: crate::world_commit::WorldCommitRef,
     },
@@ -57,29 +57,29 @@ pub enum WorldPromotionGrantTarget {
     },
 }
 
-impl WorldPromotionGrantTarget {
-    pub const fn action(&self) -> WorldPromotionGrantAction {
+impl RolloutPermitTarget {
+    pub const fn action(&self) -> RolloutPermitAction {
         match self {
-            Self::Promote { .. } => WorldPromotionGrantAction::Promote,
-            Self::DenyReservation { .. } => WorldPromotionGrantAction::DenyReservation,
-            Self::PlanRetry { .. } => WorldPromotionGrantAction::PlanRetry,
-            Self::AbandonUncertain { .. } => WorldPromotionGrantAction::AbandonUncertain,
+            Self::Promote { .. } => RolloutPermitAction::Promote,
+            Self::DenyReservation { .. } => RolloutPermitAction::DenyReservation,
+            Self::PlanRetry { .. } => RolloutPermitAction::PlanRetry,
+            Self::AbandonUncertain { .. } => RolloutPermitAction::AbandonUncertain,
         }
     }
 }
 
 /// A single-use grant nonce: 32 bytes spelled as 64 lowercase hex digits.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct WorldPromotionGrantNonce(String);
+pub struct RolloutPermitNonce(String);
 
-impl WorldPromotionGrantNonce {
-    pub fn new(value: impl Into<String>) -> Result<Self, WorldPromotionReferenceError> {
+impl RolloutPermitNonce {
+    pub fn new(value: impl Into<String>) -> Result<Self, RolloutPointerError> {
         let value = value.into();
         if value.len() != GRANT_NONCE_HEX_LENGTH {
-            return Err(WorldPromotionReferenceError::WrongDigestLength);
+            return Err(RolloutPointerError::WrongDigestLength);
         }
         if !value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)) {
-            return Err(WorldPromotionReferenceError::InvalidDigestSpelling);
+            return Err(RolloutPointerError::InvalidDigestSpelling);
         }
         Ok(Self(value))
     }
@@ -91,21 +91,21 @@ impl WorldPromotionGrantNonce {
 
 /// One verified promotion or operator grant. Every field is covered by the signature.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldPromotionGrant {
-    pub branch_id: crate::world_head::WorldBranchId,
+pub struct RolloutPermit {
+    pub branch_id: crate::world_head::TipBranchId,
     pub authority_ref: WorldPromotionAuthorityRef,
     pub policy_ref: crate::world_head::WorldHeadPolicyRef,
     pub generation: u64,
     pub admitted: bool,
-    pub target: WorldPromotionGrantTarget,
-    pub nonce: WorldPromotionGrantNonce,
+    pub target: RolloutPermitTarget,
+    pub nonce: RolloutPermitNonce,
     /// Exclusive expiry in Unix seconds: the grant is denied once the observed time reaches it.
     pub expires_at: u64,
 }
 
 /// Facts the shell reads inside the write transaction that applies a grant.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldPromotionLiveFacts {
-    pub head: Option<crate::world_head::WorldHeadState>,
+pub struct RolloutLiveFacts {
+    pub head: Option<crate::world_head::TipState>,
     pub grant_nonce_consumed: bool,
 }

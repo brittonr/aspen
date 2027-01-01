@@ -120,7 +120,7 @@ fn replay_compatibility_is_directional_and_never_authorizes_live_use() {
 }
 
 #[test]
-fn compatibility_requires_molten_policy_capability_and_provenance() {
+fn compatibility_requires_policy_capability_and_provenance() {
     let source = operation(b"source-operation");
     let target = operation(b"target-operation");
     let artifact = compatibility(&source, &target, vec![kamacite_core::CompatibilityContext::LiveHostExecution]);

@@ -9,7 +9,7 @@ pub enum Failure {
     Journal(Error),
     Executor(CallbackFailure),
     StatePoisoned,
-    Admission(Vec<NativeHostIssue>),
+    Admission(Vec<GuestDaemonIssue>),
     MissingCheckpoint,
 }
 
@@ -21,7 +21,7 @@ impl From<crate::failures::Failure> for Failure {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IngressResult {
-    pub admission: NativeIngressAdmission,
+    pub admission: GuestIngressAdmission,
     pub dispatch: DispatchResult,
 }
 
@@ -30,8 +30,8 @@ pub struct CanonicalStatus {
     pub status_ref: String,
     pub claim_level: String,
     pub operator: OperatorStatusRecord,
-    pub recovery: Vec<NativeRecoveryInventory>,
-    pub non_claims: Vec<NativeHostNonClaim>,
+    pub recovery: Vec<GuestRestoreInventory>,
+    pub non_claims: Vec<GuestDaemonNonClaim>,
 }
 
 pub trait NativeServiceIngressPort {
@@ -39,7 +39,7 @@ pub trait NativeServiceIngressPort {
 
     fn submit(
         &mut self,
-        ingress: &NativeIngressEnvelope,
+        ingress: &GuestIngressEnvelope,
         logical_tick: u64,
     ) -> std::result::Result<IngressResult, Self::Error>;
 }
@@ -55,7 +55,7 @@ impl<'a, T: NativeServiceIngressPort> Client<'a, T> {
 
     pub fn submit(
         &mut self,
-        ingress: &NativeIngressEnvelope,
+        ingress: &GuestIngressEnvelope,
         logical_tick: u64,
     ) -> std::result::Result<IngressResult, T::Error> {
         self.port.submit(ingress, logical_tick)
@@ -68,17 +68,17 @@ where
     P: crate::fabric_execution::ExecutionFabricPort,
     J: NativeHostJournal,
 {
-    pub(super) profile: AdmittedNativeHostProfile,
-    pub(super) executable: AdmittedNativeExecutable,
+    pub(super) profile: AdmittedGuestDaemonProfile,
+    pub(super) executable: AdmittedGuestExecutable,
     pub(super) journal: std::sync::Arc<std::sync::Mutex<J>>,
-    pub(super) instance: std::sync::Arc<std::sync::Mutex<NativeInstanceRecord>>,
+    pub(super) instance: std::sync::Arc<std::sync::Mutex<GuestInstanceRecord>>,
     pub(super) host: Dispatcher<Process<P, J>>,
 }
 
 /// The admitted native host profile, executable evidence, and manifest a native service is built
 /// from.
 pub struct AdmissionSet {
-    pub profile: AdmittedNativeHostProfile,
-    pub executable: AdmittedNativeExecutable,
+    pub profile: AdmittedGuestDaemonProfile,
+    pub executable: AdmittedGuestExecutable,
     pub admitted: AdmittedManifest,
 }

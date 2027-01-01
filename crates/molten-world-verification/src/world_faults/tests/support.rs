@@ -14,23 +14,23 @@ pub(super) struct DeterministicFaultControl {
 }
 
 impl WorldFaultControlPort for DeterministicFaultControl {
-    fn interrupt(&mut self, case: &WorldFaultCase) -> molten_node_host::error::Result<WorldFaultInterruption> {
+    fn interrupt(&mut self, case: &ChaosCase) -> molten_node_host::error::Result<WorldFaultInterruption> {
         self.events.borrow_mut().push(format!("interrupt:{}", case.case_id));
         let is_complete = case.expected_decision == RecoveryClass::AlreadyComplete;
         Ok(WorldFaultInterruption {
             submission: if case.phase == FaultPhase::BeforeSubmit {
-                SubmissionObservation::NotSubmitted
+                SubmissionSighting::NotSubmitted
             } else if is_complete {
-                SubmissionObservation::DurablySubmitted
+                SubmissionSighting::DurablySubmitted
             } else {
-                SubmissionObservation::PossiblySubmitted
+                SubmissionSighting::PossiblySubmitted
             },
             response: if case.phase == FaultPhase::LostResponse {
-                ResponseObservation::Lost
+                ResponseSighting::Lost
             } else if is_complete {
-                ResponseObservation::Received
+                ResponseSighting::Received
             } else {
-                ResponseObservation::NotExpected
+                ResponseSighting::NotExpected
             },
             whole_store_rollback: false,
             cleanup_authorized: false,
@@ -45,7 +45,7 @@ pub(super) struct LocalRestartPort {
 }
 
 impl WorldFaultRestartPort for LocalRestartPort {
-    fn restart(&mut self, case: &WorldFaultCase) -> molten_node_host::error::Result<()> {
+    fn restart(&mut self, case: &ChaosCase) -> molten_node_host::error::Result<()> {
         let root = molten_node_host::node_state::DirectoryRoot::open_existing(&self.root)?;
         let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
         storage
@@ -62,7 +62,7 @@ pub(super) struct LocalDurableObservationPort {
 }
 
 impl WorldFaultDurableObservationPort for LocalDurableObservationPort {
-    fn read_back(&mut self, case: &WorldFaultCase) -> molten_node_host::error::Result<DurableReadBack> {
+    fn read_back(&mut self, case: &ChaosCase) -> molten_node_host::error::Result<DurableReadBack> {
         if matches!(case.phase, FaultPhase::ProcessRestart | FaultPhase::RecoveryReadBack) {
             let reopened = molten_node_host::node_state::DirectoryRoot::open_existing(&self.root)?;
             let storage = reopened.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
@@ -90,7 +90,7 @@ pub(super) struct ExpectedOwnerCore {
 impl WorldFaultOwnerDecisionPort for ExpectedOwnerCore {
     fn decide(
         &mut self,
-        case: &WorldFaultCase,
+        case: &ChaosCase,
         _interruption: WorldFaultInterruption,
         _read_back: &DurableReadBack,
     ) -> molten_node_host::error::Result<RecoveryClass> {
@@ -125,7 +125,7 @@ impl WorldConcurrentSchedulePort for DeterministicSchedulePort {
             ));
         }
         let release_count =
-            u32::from(matches!(schedule.mutation, WorldMutationKind::Promotion | WorldMutationKind::Outbox));
+            u32::from(matches!(schedule.mutation, ChaosTamperKind::Promotion | ChaosTamperKind::Outbox));
         let observations = vec![
             schedule_observation(schedule, &operations[0], ConcurrentOutcome::Applied, release_count),
             schedule_observation(schedule, &operations[1], ConcurrentOutcome::Stale, 0),
@@ -156,7 +156,7 @@ impl WorldFaultReceiptPort for RecordingReceiptPort {
     }
 }
 
-fn read_back_for_case(case: &WorldFaultCase) -> DurableReadBack {
+fn read_back_for_case(case: &ChaosCase) -> DurableReadBack {
     let is_complete = case.expected_decision == RecoveryClass::AlreadyComplete;
     let is_prior = case.expected_decision == RecoveryClass::SafeToRetry;
     DurableReadBack {
@@ -191,9 +191,9 @@ fn schedule_observation(
     operation_id: &str,
     outcome: ConcurrentOutcome,
     effect_release_count: u32,
-) -> ConcurrentOperationObservation {
+) -> ConcurrentOperationSighting {
     let step = schedule.steps.iter().find(|step| step.operation_id == operation_id).expect("schedule operation");
-    ConcurrentOperationObservation {
+    ConcurrentOperationSighting {
         operation_id: operation_id.to_string(),
         mutation: schedule.mutation,
         expected_generation: step.expected_generation,

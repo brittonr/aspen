@@ -51,7 +51,7 @@ pub fn delivery_log_with_idempotency_receipts(
     let idempotency_status = if idempotency_receipts.is_empty() { "n/a" } else { "pass" };
     let value = record("remote-dataspace-delivery-log-v1", vec![
         string(DELIVERY_LOG_SCHEMA),
-        record("replayable", vec![crate::codec::bool_value(replayable)]),
+        record("replayable", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(replayable))]),
         record("entries", vec![sequence(entries)]),
         record("checks", vec![sequence(vec![
             record("check", vec![string("recorded-canonical-envelopes"), string("pass")]),

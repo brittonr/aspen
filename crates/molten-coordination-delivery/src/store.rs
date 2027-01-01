@@ -214,7 +214,7 @@ impl CommitAdapter for Adapter {
     }
 
     fn validate_published(published: &PublishedState) -> PortResult<()> {
-        if published.state_ref != identify_delivery_state(&published.state)
+        if published.state_ref != identify_dispatch_state(&published.state)
             || published.revision != published.state.revision
         {
             return Err(Self::error(
@@ -234,7 +234,7 @@ impl CommitAdapter for Adapter {
     }
 
     fn decode_state(bytes: &[u8]) -> PortResult<PublishedState> {
-        let state = serde_json::from_slice::<DeliveryState>(bytes)
+        let state = serde_json::from_slice::<DispatchLedger>(bytes)
             .map_err(|err| Self::error("delivery-state-codec", err.to_string()))?;
         Ok(PublishedState::from_state(state))
     }
@@ -247,7 +247,7 @@ impl CommitAdapter for Adapter {
         };
         CommitObservation {
             disposition,
-            currentness: DeliveryCurrentness::Linearizable,
+            currentness: DispatchCurrentness::Linearizable,
             durability: DurabilityOutcome::Durable,
             engine_epoch,
             observed_state_ref,

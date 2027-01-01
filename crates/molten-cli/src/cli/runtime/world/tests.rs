@@ -26,7 +26,7 @@ fn document_parses_only_closed_typed_operation_and_profile_vocabularies() {
     let document: super::document::WorkflowDocument = serde_json::from_str(&valid_document()).expect("valid document");
     let request = document.into_request().expect("typed request");
     assert_eq!(request.operations.len(), 1);
-    assert_eq!(request.operations[0].kind, WorldOperationKind::Inspect);
+    assert_eq!(request.operations[0].kind, OpsOperationKind::Inspect);
 
     let unknown_operation = valid_document().replace("\"kind\":\"inspect\"", "\"kind\":\"shell\"");
     let document: super::document::WorkflowDocument = serde_json::from_str(&unknown_operation).expect("document shape");

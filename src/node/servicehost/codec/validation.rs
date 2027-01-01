@@ -16,7 +16,7 @@ pub(super) fn bundle(bundle: &super::Bundle) -> crate::failures::Result<()> {
             return Err(super::wire::error("distinct services must not alias storage or cache namespaces"));
         }
         extension(input)?;
-        let instance_id = crate::system_extension::native_identity_ref(&[
+        let instance_id = crate::system_extension::guest_identity_ref(&[
             "native-instance-v2",
             &input.manifest.extension_id,
             &input.manifest.service_id,
@@ -92,7 +92,7 @@ fn replacement_chains(bundle: &super::Bundle) -> crate::failures::Result<()> {
 }
 
 fn profile_capacity<'a>(
-    inputs: impl Iterator<Item = (&'a crate::system_extension::NativeHostProfile, &'a str)>,
+    inputs: impl Iterator<Item = (&'a crate::system_extension::GuestDaemonProfile, &'a str)>,
 ) -> crate::failures::Result<()> {
     let mut profiles = std::collections::BTreeMap::new();
     for (profile, member) in inputs {
@@ -197,9 +197,9 @@ mod capacity_tests {
     fn reference_count_bounds_encode_as_numbers() {
         // `max_policy_refs` bounds a reference collection; the count itself is not a reference.
         let profile = profile();
-        let encoded = <crate::system_extension::NativeHostProfile as super::super::wire::Wire>::encode(&profile)
+        let encoded = <crate::system_extension::GuestDaemonProfile as super::super::wire::Wire>::encode(&profile)
             .expect("numeric reference bounds encode");
-        let decoded = <crate::system_extension::NativeHostProfile as super::super::wire::Wire>::decode(&encoded)
+        let decoded = <crate::system_extension::GuestDaemonProfile as super::super::wire::Wire>::decode(&encoded)
             .expect("numeric reference bounds decode");
         assert_eq!(decoded.max_policy_refs, profile.max_policy_refs);
         assert!(super::super::wire::field(&crate::codec::u64_value(16), "max_policy_refs").is_ok());
@@ -229,9 +229,9 @@ mod capacity_tests {
         assert!(super::profile_capacity([(&profile, "member-a"), (&conflicting, "member-b")].into_iter()).is_err());
     }
 
-    fn profile() -> crate::system_extension::NativeHostProfile {
+    fn profile() -> crate::system_extension::GuestDaemonProfile {
         let reference = crate::codec::content_ref_from_bytes(b"bounded-capacity-test-profile");
-        crate::system_extension::NativeHostProfile {
+        crate::system_extension::GuestDaemonProfile {
             schema: crate::system_extension::NATIVE_HOST_PROFILE_SCHEMA.to_string(),
             profile_id: "capacity-test".to_string(),
             profile_ref: reference.clone(),

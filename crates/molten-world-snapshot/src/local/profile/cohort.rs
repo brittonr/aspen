@@ -2,7 +2,7 @@ use std::io::Read;
 
 use molten_core::world_snapshot::*;
 
-pub(super) fn measure_local_logical_cohort() -> molten_node_host::error::Result<SnapshotCohort> {
+pub(super) fn measure_local_logical_cohort() -> molten_node_host::error::Result<CheckpointCohort> {
     let mut executable = std::fs::File::open("/proc/self/exe").map_err(molten_node_host::error::Failure::from)?;
     if executable.metadata().map_err(molten_node_host::error::Failure::from)?.len() > 2_147_483_648 {
         return Err(super::invalid("runtime executable exceeds measurement bound"));
@@ -50,7 +50,7 @@ pub(super) fn measure_local_logical_cohort() -> molten_node_host::error::Result<
         ]))?;
     let cohort_ref = molten_core::world_commit::SnapshotCohortRef::new(cohort_ref)
         .map_err(|e| super::invalid(format!("cohort: {e:?}")))?;
-    Ok(SnapshotCohort { cohort_ref, facts })
+    Ok(CheckpointCohort { cohort_ref, facts })
 }
 
 fn cohort_fact_meaning<'a>(kind: CohortFactKind, build: &'a str) -> molten_node_host::error::Result<&'a str> {

@@ -8,19 +8,19 @@ mod digest;
 mod order;
 
 // r[impl molten.world_operator.plan]
-pub fn plan_world_workflow(request: &WorldWorkflowRequest) -> Result<WorldWorkflowPlan, Vec<WorldWorkflowIssue>> {
-    let mut issues = validate_world_workflow_request(request);
+pub fn plan_ops_workflow(request: &OpsWorkflowCall) -> Result<OpsWorkflowBlueprint, Vec<OpsWorkflowIssue>> {
+    let mut issues = validate_ops_workflow_request(request);
     if !issues.is_empty() {
         issues.sort();
         issues.dedup();
         return Err(issues);
     }
-    let ordered = order::order_operations(request)?;
+    let ordered = order::sequence_operations(request)?;
     let operations = blocker::plan_operations(request, ordered);
     let first_blocker = operations.iter().find_map(|operation| operation.blocker.clone());
     let plan_ref =
-        identify_world_workflow_plan(request, &operations, first_blocker.as_ref()).map_err(|issue| vec![issue])?;
-    Ok(WorldWorkflowPlan {
+        identify_ops_workflow_plan(request, &operations, first_blocker.as_ref()).map_err(|issue| vec![issue])?;
+    Ok(OpsWorkflowBlueprint {
         schema: WORLD_WORKFLOW_PLAN_SCHEMA,
         plan_ref,
         request_ref: request.request_ref.clone(),
@@ -33,11 +33,11 @@ pub fn plan_world_workflow(request: &WorldWorkflowRequest) -> Result<WorldWorkfl
         limits_ref: request.limits.limits_ref.clone(),
         operations,
         first_blocker,
-        non_claims: world_operator_non_claims(),
+        non_claims: workflow_non_claims(),
     })
 }
 
-pub fn validate_world_workflow_request(request: &WorldWorkflowRequest) -> Vec<WorldWorkflowIssue> {
+pub fn validate_ops_workflow_request(request: &OpsWorkflowCall) -> Vec<OpsWorkflowIssue> {
     let mut issues = Vec::with_capacity(MAX_WORLD_OPERATOR_DIAGNOSTICS);
     validate_request_shape(request, &mut issues);
     validate_limits(request, &mut issues);
@@ -50,24 +50,24 @@ pub fn validate_world_workflow_request(request: &WorldWorkflowRequest) -> Vec<Wo
 }
 
 // r[impl molten.world_operator.preview_apply]
-pub fn admit_world_operation_apply(
-    plan: &WorldWorkflowPlan,
-    facts: &WorldOperationCurrentFacts,
-) -> Result<WorldOperationApplyAdmission, Vec<WorldWorkflowIssue>> {
+pub fn admit_ops_operation_apply(
+    plan: &OpsWorkflowBlueprint,
+    facts: &OpsOperationCurrentFacts,
+) -> Result<OpsOperationApplyAdmission, Vec<OpsWorkflowIssue>> {
     let mut issues = Vec::with_capacity(MAX_WORLD_OPERATOR_DIAGNOSTICS);
     let operation = plan.operations.iter().find(|operation| operation.operation_id == facts.operation_id);
     let Some(operation) = operation else {
-        return Err(vec![WorldWorkflowIssue::ApplyOperationMissing]);
+        return Err(vec![OpsWorkflowIssue::ApplyOperationMissing]);
     };
     if !operation.kind.is_mutating() {
-        issues.push(WorldWorkflowIssue::ApplyReadOnlyOperation);
+        issues.push(OpsWorkflowIssue::ApplyReadOnlyOperation);
     }
-    if operation.state != WorldOperationPlanState::Ready {
-        issues.push(WorldWorkflowIssue::ApplyProfileDenied);
+    if operation.state != OpsOperationBlueprintState::Ready {
+        issues.push(OpsWorkflowIssue::ApplyProfileDenied);
     }
     compare_apply_facts(plan, operation, facts, &mut issues);
     if issues.is_empty() {
-        Ok(WorldOperationApplyAdmission {
+        Ok(OpsOperationApplyAdmission {
             plan_ref: plan.plan_ref.clone(),
             operation_id: operation.operation_id.clone(),
             admitted: true,
@@ -79,66 +79,45 @@ pub fn admit_world_operation_apply(
     }
 }
 
-#[cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
-)]
 fn compare_apply_facts(
-    plan: &WorldWorkflowPlan,
-    operation: &WorldOperationPlanNode,
-    facts: &WorldOperationCurrentFacts,
-    issues: &mut Vec<WorldWorkflowIssue>,
+    plan: &OpsWorkflowBlueprint,
+    operation: &OpsOperationBlueprintNode,
+    facts: &OpsOperationCurrentFacts,
+    issues: &mut Vec<OpsWorkflowIssue>,
 ) {
     if facts.plan_ref != plan.plan_ref {
-        issues.push(WorldWorkflowIssue::ApplyPlanMismatch);
+        issues.push(OpsWorkflowIssue::ApplyPlanMismatch);
     }
     if facts.observed_head != plan.expected_head {
-        issues.push(WorldWorkflowIssue::ApplyHeadMismatch);
+        issues.push(OpsWorkflowIssue::ApplyHeadMismatch);
     }
     if facts.observed_generation != plan.expected_generation {
-        issues.push(WorldWorkflowIssue::ApplyGenerationMismatch);
+        issues.push(OpsWorkflowIssue::ApplyGenerationMismatch);
     }
     if facts.policy_ref != plan.policy_ref {
-        issues.push(WorldWorkflowIssue::ApplyPolicyMismatch);
+        issues.push(OpsWorkflowIssue::ApplyPolicyMismatch);
     }
     if facts.authority_observation_ref != plan.authority_observation_ref {
-        issues.push(WorldWorkflowIssue::ApplyAuthorityMismatch);
+        issues.push(OpsWorkflowIssue::ApplyAuthorityMismatch);
     }
     if facts.profile_ref != operation.profile_ref {
-        issues.push(WorldWorkflowIssue::ApplyProfileMismatch);
+        issues.push(OpsWorkflowIssue::ApplyProfileMismatch);
     }
-    if facts.profile_status != WorldProfileStatus::Admitted {
-        issues.push(WorldWorkflowIssue::ApplyProfileDenied);
+    if facts.profile_status != OpsProfileStatus::Admitted {
+        issues.push(OpsWorkflowIssue::ApplyProfileDenied);
     }
 }
 
-#[cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
-)]
-fn validate_request_shape(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflowIssue>) {
+fn validate_request_shape(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssue>) {
     if request.schema != WORLD_WORKFLOW_REQUEST_SCHEMA {
-        issues.push(WorldWorkflowIssue::InvalidSchema);
+        issues.push(OpsWorkflowIssue::InvalidSchema);
     }
     digest::validate_ref(&request.request_ref, "request", issues);
     digest::validate_ref(&request.authority_observation_ref, "authority-observation", issues);
     digest::validate_ref(&request.limits.limits_ref, "limits", issues);
 }
 
-#[cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
-)]
-fn validate_limits(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflowIssue>) {
+fn validate_limits(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssue>) {
     let limits = &request.limits;
     let is_limits_valid = limits.max_operations > 0
         && limits.max_operations <= MAX_WORLD_OPERATOR_OPERATIONS
@@ -149,66 +128,45 @@ fn validate_limits(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflo
         && limits.max_canonical_bytes > 0
         && limits.max_canonical_bytes <= MAX_WORLD_OPERATOR_CANONICAL_BYTES;
     if !is_limits_valid {
-        issues.push(WorldWorkflowIssue::InvalidLimits);
+        issues.push(OpsWorkflowIssue::InvalidLimits);
     }
     if request.operations.len() > limits.max_operations {
-        issues.push(WorldWorkflowIssue::OperationLimitExceeded);
+        issues.push(OpsWorkflowIssue::OperationLimitExceeded);
     }
     if request.profiles.len() > MAX_WORLD_OPERATOR_PROFILES {
-        issues.push(WorldWorkflowIssue::ProfileLimitExceeded);
+        issues.push(OpsWorkflowIssue::ProfileLimitExceeded);
     }
     if request.observations.len() > MAX_WORLD_OPERATOR_OBSERVATIONS {
-        issues.push(WorldWorkflowIssue::ObservationLimitExceeded);
+        issues.push(OpsWorkflowIssue::ObservationLimitExceeded);
     }
 }
 
-#[cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
-)]
-fn validate_profiles(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflowIssue>) {
+fn validate_profiles(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssue>) {
     let mut profile_refs = alloc::collections::BTreeSet::new();
     for profile in &request.profiles {
         digest::validate_ref(&profile.profile_ref, "profile", issues);
         digest::validate_ref(&profile.status_ref, "profile-status", issues);
         if !profile_refs.insert(profile.profile_ref.clone()) {
-            issues.push(WorldWorkflowIssue::DuplicateProfile(profile.profile_ref.clone()));
+            issues.push(OpsWorkflowIssue::DuplicateProfile(profile.profile_ref.clone()));
         }
     }
 }
 
-#[cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
-)]
-fn validate_observations(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflowIssue>) {
+fn validate_observations(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssue>) {
     let mut observation_keys = alloc::collections::BTreeSet::new();
     for observation in &request.observations {
         digest::validate_ref(&observation.observation_ref, "observation", issues);
         digest::validate_ref(&observation.subject_ref, "observation-subject", issues);
         let key = (observation.kind, observation.subject_ref.clone());
         if !observation_keys.insert(key) {
-            issues.push(WorldWorkflowIssue::DuplicateObservation(observation.observation_ref.clone()));
+            issues.push(OpsWorkflowIssue::DuplicateObservation(observation.observation_ref.clone()));
         }
     }
 }
 
-#[cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
-)]
-fn validate_operations(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflowIssue>) {
+fn validate_operations(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssue>) {
     if request.operations.is_empty() {
-        issues.push(WorldWorkflowIssue::EmptyOperations);
+        issues.push(OpsWorkflowIssue::EmptyOperations);
         return;
     }
     let operation_ids = request
@@ -222,17 +180,10 @@ fn validate_operations(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWor
     }
 }
 
-#[cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
-)]
 fn validate_duplicate_operations(
-    request: &WorldWorkflowRequest,
+    request: &OpsWorkflowCall,
     operation_ids: &alloc::collections::BTreeSet<String>,
-    issues: &mut Vec<WorldWorkflowIssue>,
+    issues: &mut Vec<OpsWorkflowIssue>,
 ) {
     if operation_ids.len() == request.operations.len() {
         return;
@@ -240,38 +191,31 @@ fn validate_duplicate_operations(
     let mut seen = alloc::collections::BTreeSet::new();
     for operation in &request.operations {
         if !seen.insert(operation.operation_id.clone()) {
-            issues.push(WorldWorkflowIssue::DuplicateOperation(operation.operation_id.clone()));
+            issues.push(OpsWorkflowIssue::DuplicateOperation(operation.operation_id.clone()));
         }
     }
 }
 
-#[cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
-)]
 fn validate_operation(
-    request: &WorldWorkflowRequest,
-    operation: &WorldOperationRequest,
+    request: &OpsWorkflowCall,
+    operation: &OpsOperationCall,
     operation_ids: &alloc::collections::BTreeSet<String>,
-    issues: &mut Vec<WorldWorkflowIssue>,
+    issues: &mut Vec<OpsWorkflowIssue>,
 ) {
     digest::validate_ref(&operation.operation_id, "operation", issues);
     digest::validate_ref(&operation.subject_ref, "operation-subject", issues);
     digest::validate_ref(&operation.profile_ref, "operation-profile", issues);
     if operation.dependencies.len() > request.limits.max_dependencies_per_operation {
-        issues.push(WorldWorkflowIssue::OperationLimitExceeded);
+        issues.push(OpsWorkflowIssue::OperationLimitExceeded);
     }
     let mut dependencies = alloc::collections::BTreeSet::new();
     for dependency in &operation.dependencies {
         digest::validate_ref(dependency, "operation-dependency", issues);
         if !dependencies.insert(dependency.clone()) {
-            issues.push(WorldWorkflowIssue::DuplicateDependency(dependency.clone()));
+            issues.push(OpsWorkflowIssue::DuplicateDependency(dependency.clone()));
         }
         if !operation_ids.contains(dependency) {
-            issues.push(WorldWorkflowIssue::MissingDependency(dependency.clone()));
+            issues.push(OpsWorkflowIssue::MissingDependency(dependency.clone()));
         }
     }
 }

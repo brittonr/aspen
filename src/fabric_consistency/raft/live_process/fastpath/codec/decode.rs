@@ -228,7 +228,7 @@ fn fastpath_live_commands_round_trip_and_unknown_commands_are_refused() {
     }
     let unknown = crate::codec::record("set", vec![
         crate::codec::string("unscripted"),
-        crate::codec::bool_value(true),
+        crate::codec::true_value(),
     ]);
     assert!(super::script::command_of(&unknown).is_err(), "an unknown switch is refused");
     let foreign = crate::codec::record("drop-table", Vec::new());

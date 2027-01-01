@@ -3,14 +3,14 @@
 use crate::no_std_prelude::*;
 mod exercise;
 
-pub use exercise::exercise_committed_subscriber_case;
+pub use exercise::drill_committed_listener_case;
 
 use super::*;
 
 pub(super) const SUBSCRIBER_PUBLISHED_REVISION: u64 = 2;
 pub(super) const SUBSCRIBER_PUBLISHED_TICK: u64 = 2;
 
-pub fn validate_committed_subscriber_case(case: &CommittedSubscriberCase) -> Vec<WorldFaultIssue> {
+pub fn validate_committed_listener_case(case: &CommittedSubscriberCase) -> Vec<ChaosError> {
     let mut issues = Vec::with_capacity(6);
     for (field, is_invalid) in [
         ("case-id", case.case_id.is_empty()),
@@ -21,17 +21,17 @@ pub fn validate_committed_subscriber_case(case: &CommittedSubscriberCase) -> Vec
         ("buffer-bound", case.buffer_bound == 0 || case.buffer_bound >= case.event_count),
     ] {
         if is_invalid {
-            issues.push(WorldFaultIssue::SubscriberInvalidCase(field));
+            issues.push(ChaosError::SubscriberInvalidCase(field));
         }
     }
     issues
 }
 
-pub fn evaluate_committed_subscriber(
+pub fn evaluate_committed_listener(
     case: &CommittedSubscriberCase,
-    observation: Option<CommittedSubscriberObservation>,
+    observation: Option<CommittedSubscriberSighting>,
 ) -> CommittedSubscriberResult {
-    let diagnostics = subscriber_diagnostics(case, observation.as_ref());
+    let diagnostics = listener_diagnostics(case, observation.as_ref());
     CommittedSubscriberResult {
         observation,
         disposition: if diagnostics.is_empty() {
@@ -44,24 +44,24 @@ pub fn evaluate_committed_subscriber(
 }
 
 // Borrowed revalidation keeps oversized untrusted evidence from being cloned by receipt validation.
-pub(super) fn subscriber_diagnostics(
+pub(super) fn listener_diagnostics(
     case: &CommittedSubscriberCase,
-    observation: Option<&CommittedSubscriberObservation>,
-) -> Vec<WorldFaultIssue> {
-    let mut issues = validate_committed_subscriber_case(case);
+    observation: Option<&CommittedSubscriberSighting>,
+) -> Vec<ChaosError> {
+    let mut issues = validate_committed_listener_case(case);
     if !issues.is_empty() {
         return issues;
     }
     let Some(observation) = observation else {
-        issues.push(WorldFaultIssue::ObservationMissing(case.case_id.clone()));
+        issues.push(ChaosError::ObservationMissing(case.case_id.clone()));
         return issues;
     };
     let Ok(event_count) = usize::try_from(case.event_count) else {
-        issues.push(WorldFaultIssue::SubscriberInvalidCase("event-count"));
+        issues.push(ChaosError::SubscriberInvalidCase("event-count"));
         return issues;
     };
     let Ok(buffer_bound) = usize::try_from(case.buffer_bound) else {
-        issues.push(WorldFaultIssue::SubscriberInvalidCase("buffer-bound"));
+        issues.push(ChaosError::SubscriberInvalidCase("buffer-bound"));
         return issues;
     };
     for (field, is_invalid) in [
@@ -71,7 +71,7 @@ pub(super) fn subscriber_diagnostics(
         ("deduplicated-bound", observation.deduplicated.len() != event_count),
     ] {
         if is_invalid {
-            issues.push(WorldFaultIssue::SubscriberObservationMismatch(field));
+            issues.push(ChaosError::SubscriberObservationMismatch(field));
         }
     }
     if !issues.is_empty() {
@@ -80,45 +80,45 @@ pub(super) fn subscriber_diagnostics(
     validate_bindings(case, observation, &mut issues);
     validate_published(case, observation, &mut issues);
     if observation.delivered_before_restart != observation.published[..buffer_bound] {
-        issues.push(WorldFaultIssue::SubscriberObservationMismatch("pre-restart-prefix"));
+        issues.push(ChaosError::SubscriberObservationMismatch("pre-restart-prefix"));
     }
     if observation.delivered_after_restart != observation.published {
-        issues.push(WorldFaultIssue::SubscriberObservationMismatch("post-restart-sequence"));
+        issues.push(ChaosError::SubscriberObservationMismatch("post-restart-sequence"));
     }
     // With an exact replayed prefix and complete resumed sequence, the unique sequence must be
     // published.
     if observation.deduplicated != observation.published {
-        issues.push(WorldFaultIssue::SubscriberObservationMismatch("deduplicated-sequence"));
+        issues.push(ChaosError::SubscriberObservationMismatch("deduplicated-sequence"));
     }
     issues
 }
 
 fn validate_bindings(
     case: &CommittedSubscriberCase,
-    observation: &CommittedSubscriberObservation,
-    issues: &mut Vec<WorldFaultIssue>,
+    observation: &CommittedSubscriberSighting,
+    issues: &mut Vec<ChaosError>,
 ) {
     if observation.case_id != case.case_id || observation.phase != case.phase {
-        issues.push(WorldFaultIssue::SubscriberObservationMismatch("case-binding"));
+        issues.push(ChaosError::SubscriberObservationMismatch("case-binding"));
     }
     if observation.restart_count != 1 {
-        issues.push(WorldFaultIssue::SubscriberObservationMismatch("restart-count"));
+        issues.push(ChaosError::SubscriberObservationMismatch("restart-count"));
     }
     let checkpoint = &observation.checkpoint_before;
     let is_checkpoint_bound = checkpoint.service_id == case.service_id && checkpoint.stream_epoch == case.stream_epoch;
     let is_checkpoint_initial = checkpoint.revision == 1 && checkpoint.ordinal == 1;
     if !is_checkpoint_bound || !is_checkpoint_initial {
-        issues.push(WorldFaultIssue::SubscriberObservationMismatch("checkpoint-binding"));
+        issues.push(ChaosError::SubscriberObservationMismatch("checkpoint-binding"));
     }
     if observation.checkpoint_after_restart != observation.checkpoint_before {
-        issues.push(WorldFaultIssue::SubscriberObservationMismatch("acknowledged-checkpoint"));
+        issues.push(ChaosError::SubscriberObservationMismatch("acknowledged-checkpoint"));
     }
 }
 
 fn validate_published(
     case: &CommittedSubscriberCase,
-    observation: &CommittedSubscriberObservation,
-    issues: &mut Vec<WorldFaultIssue>,
+    observation: &CommittedSubscriberSighting,
+    issues: &mut Vec<ChaosError>,
 ) {
     let payload_ref = reference("committed-subscriber:published-payload");
     for (event, ordinal) in observation.published.iter().zip(0..case.event_count) {
@@ -130,9 +130,9 @@ fn validate_published(
             && event.committed_at_tick == SUBSCRIBER_PUBLISHED_TICK;
         if !is_stream_match
             || !is_payload_match
-            || event.event_ref != crate::committed_stream::committed_change_identity(event)
+            || event.event_ref != crate::committed_stream::sealed_change_digest(event)
         {
-            issues.push(WorldFaultIssue::SubscriberObservationMismatch("published-event"));
+            issues.push(ChaosError::SubscriberObservationMismatch("published-event"));
             break;
         }
     }

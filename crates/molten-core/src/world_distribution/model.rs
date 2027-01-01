@@ -38,12 +38,12 @@ pub const MAX_WORLD_BINDING_ISSUES: usize = MAX_WORLD_DISTRIBUTION_DIAGNOSTICS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldObjectDomain {
+pub enum ReplicaObjectDomain {
     Commit,
     Root(crate::world_commit::RootKind),
 }
 
-impl WorldObjectDomain {
+impl ReplicaObjectDomain {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Commit => "world-commit",
@@ -54,12 +54,12 @@ impl WorldObjectDomain {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[octet::sealed_enum]
-pub enum WorldObjectRef {
+pub enum ReplicaObjectRef {
     Commit(crate::world_commit::WorldCommitRef),
-    Root(crate::world_commit::WorldRootRef),
+    Root(crate::world_commit::RevisionRootRef),
 }
 
-impl WorldObjectRef {
+impl ReplicaObjectRef {
     pub fn as_str(&self) -> &str {
         match self {
             Self::Commit(reference) => reference.as_str(),
@@ -67,16 +67,16 @@ impl WorldObjectRef {
         }
     }
 
-    pub const fn domain(&self) -> WorldObjectDomain {
+    pub const fn domain(&self) -> ReplicaObjectDomain {
         match self {
-            Self::Commit(_) => WorldObjectDomain::Commit,
-            Self::Root(reference) => WorldObjectDomain::Root(reference.kind()),
+            Self::Commit(_) => ReplicaObjectDomain::Commit,
+            Self::Root(reference) => ReplicaObjectDomain::Root(reference.kind()),
         }
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum WorldDistributionIssue {
+pub enum ReplicaMeshIssue {
     InvalidBounds(&'static str),
     ObjectLimitExceeded,
     ByteLimitExceeded,
@@ -109,7 +109,7 @@ pub enum WorldDistributionIssue {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldActivationFacts {
+pub struct ReplicaActivationFacts {
     pub closure_complete: bool,
     pub domains_verified: bool,
     pub schemas_admitted: bool,
@@ -119,20 +119,20 @@ pub struct WorldActivationFacts {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldActivationDecision {
+pub struct ReplicaActivationDecision {
     pub admitted: bool,
     pub diagnostics: Vec<String>,
     pub non_claims: Vec<String>,
 }
 
-pub fn distribution_non_claims() -> Vec<String> {
+pub fn mesh_non_claims() -> Vec<String> {
     WORLD_DISTRIBUTION_NON_CLAIMS.iter().map(ToString::to_string).collect()
 }
 
-pub fn dag_object_to_world(
-    object: &crate::dag_sync::DagObjectRef,
-    descriptors: &[WorldObjectDescriptor],
-) -> Option<WorldObjectRef> {
+pub fn dag_object_to_replica(
+    object: &crate::dag_sync::GraphObjectRef,
+    descriptors: &[ReplicaObjectDescriptor],
+) -> Option<ReplicaObjectRef> {
     descriptors
         .iter()
         .find(|descriptor| descriptor.object_ref.as_str() == object.as_str())

@@ -41,7 +41,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         self.host.actor_instance(member, logical_tick)
     }
 
@@ -50,7 +50,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         self.host.actor_checkpoint(member, logical_tick)
     }
 
@@ -60,7 +60,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         self.host.actor_sleep(member, logical_tick)
     }
 
@@ -69,7 +69,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         self.host.actor_drain(member, logical_tick)
     }
 
@@ -79,7 +79,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         self.host.actor_rewake(member, logical_tick)
     }
 
@@ -89,7 +89,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+    ) -> crate::failures::Result<crate::system_extension::GuestCallbackValue> {
         self.host.actor_state(member, logical_tick)
     }
 
@@ -98,7 +98,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+    ) -> crate::failures::Result<crate::system_extension::GuestCallbackValue> {
         self.host.actor_checkpoint_value(member, logical_tick)
     }
 
@@ -107,7 +107,7 @@ impl super::Owner {
         &self,
         member: &str,
         presentation: &crate::system_extension::WorkPresentation,
-        payload: &crate::system_extension::NativeCallbackValue,
+        payload: &crate::system_extension::GuestCallbackValue,
         logical_tick: u64,
     ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         self.host.actor_submit_dormant_preview(member, presentation, payload, logical_tick)
@@ -120,7 +120,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         presentation: crate::system_extension::WorkPresentation,
-        payload: crate::system_extension::NativeCallbackValue,
+        payload: crate::system_extension::GuestCallbackValue,
         logical_tick: u64,
     ) -> crate::failures::Result<()> {
         self.host.actor_submit_dormant(member, presentation, payload, logical_tick)
@@ -159,7 +159,7 @@ impl super::Owner {
         &self,
         member: &str,
         bridge: &crate::addressable_actor::delivery::Bridge<C>,
-        request: &molten_core::coordination_delivery::DeliveryRequest,
+        request: &molten_core::coordination_delivery::DispatchCall,
         commit: Option<&crate::addressable_actor::delivery::Commit>,
     ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         self.host.actor_delivery_preview(member, bridge, request, commit)
@@ -171,7 +171,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         bridge: &mut crate::addressable_actor::delivery::Bridge<C>,
-        request: &molten_core::coordination_delivery::DeliveryRequest,
+        request: &molten_core::coordination_delivery::DispatchCall,
     ) -> crate::failures::Result<crate::coordination_delivery::Outcome> {
         self.host.actor_delivery_apply(member, bridge, request)
     }
@@ -182,7 +182,7 @@ impl super::Owner {
         delivery_member: &str,
         actor_member: &str,
         bridge: &mut crate::addressable_actor::delivery::Bridge<C>,
-        request: &molten_core::coordination_delivery::DeliveryRequest,
+        request: &molten_core::coordination_delivery::DispatchCall,
         commit: &crate::addressable_actor::delivery::Commit,
     ) -> crate::failures::Result<crate::addressable_actor::delivery::Acknowledgement> {
         self.host.actor_delivery_acknowledge(delivery_member, actor_member, bridge, request, commit)

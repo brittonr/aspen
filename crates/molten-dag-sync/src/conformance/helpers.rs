@@ -14,7 +14,7 @@ pub(super) fn scoped_id(opaque_ref: &str) -> ScopedTransportId {
 pub(super) fn send_command(
     session_id: &ScopedTransportId,
     stream_id: &ScopedTransportId,
-    request: &DagFetchRequest,
+    request: &GraphFetchRequest,
     payload: &[u8],
 ) -> molten_node_host::error::Result<TransportCommand> {
     let payload_bytes = u64::try_from(payload.len())
@@ -35,12 +35,12 @@ pub(super) fn observed_tick(sequence: usize) -> molten_node_host::error::Result<
     Ok(DAG_TRANSPORT_INITIAL_TICK.saturating_add(sequence))
 }
 
-pub(super) fn dag_request_payload(request: &DagFetchRequest) -> Vec<u8> {
+pub(super) fn dag_request_payload(request: &GraphFetchRequest) -> Vec<u8> {
     format!(
         "{}:{}:{}:{}",
         request.object_ref.kind(),
         request.object_ref.as_str(),
-        request.assigned_peer.as_ref().map_or("unassigned", DagPeerId::as_str),
+        request.assigned_peer.as_ref().map_or("unassigned", GraphPeerId::as_str),
         request.sequence
     )
     .into_bytes()

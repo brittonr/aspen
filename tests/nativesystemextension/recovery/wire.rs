@@ -13,7 +13,7 @@ pub(super) fn work(value: &molten::system_extension::WorkPresentation) -> preser
     ])
 }
 
-pub(super) fn payload(value: &molten::system_extension::NativeCallbackValue) -> preserves::IOValue {
+pub(super) fn payload(value: &molten::system_extension::GuestCallbackValue) -> preserves::IOValue {
     molten::codec::record("node-service-host-value-v1", vec![
         molten::codec::string(&value.value_ref),
         molten::codec::sequence(value.bytes.iter().map(|byte| molten::codec::u64_value(u64::from(*byte))).collect()),

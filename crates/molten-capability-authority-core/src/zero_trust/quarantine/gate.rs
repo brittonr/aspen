@@ -190,7 +190,7 @@ fn build_admission_value(
             molten_preserves_core::build::string(attestation_digest_ref)
         ]),
         molten_preserves_core::build::record("forbids-bpf-loader-mutation", alloc::vec![
-            molten_preserves_core::build::bool_value(true)
+            molten_preserves_core::build::true_value()
         ]),
         molten_preserves_core::build::record("revocation-slo-ms", alloc::vec![
             molten_preserves_core::build::u64_value(request.revocation_slo_ms)

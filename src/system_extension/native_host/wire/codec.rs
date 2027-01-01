@@ -34,7 +34,7 @@ pub(super) fn parse_effect(
     })
 }
 
-pub(super) fn optional_value(value: Option<&NativeCallbackValue>) -> preserves::IOValue {
+pub(super) fn optional_value(value: Option<&GuestCallbackValue>) -> preserves::IOValue {
     value.map_or_else(
         || crate::codec::record(NONE_RECORD, Vec::new()),
         |value| crate::codec::record(SOME_RECORD, vec![value_value(value)]),
@@ -45,7 +45,7 @@ pub(super) fn parse_optional_value(
     value: &preserves::Value<preserves::IOValue>,
     field: &str,
     maximum_value_bytes: u64,
-) -> crate::failures::Result<Option<NativeCallbackValue>> {
+) -> crate::failures::Result<Option<GuestCallbackValue>> {
     let value = crate::codec::value_to_iovalue(value);
     if value.collect_simple_record(NONE_RECORD, Some(0)).is_some() {
         return Ok(None);
@@ -54,7 +54,7 @@ pub(super) fn parse_optional_value(
     parse_value(&fields[0], field, maximum_value_bytes).map(Some)
 }
 
-pub(super) fn value_value(value: &NativeCallbackValue) -> preserves::IOValue {
+pub(super) fn value_value(value: &GuestCallbackValue) -> preserves::IOValue {
     crate::codec::record(VALUE_RECORD, vec![crate::codec::string(&value.value_ref), bytes_value(&value.bytes)])
 }
 
@@ -62,10 +62,10 @@ pub(super) fn parse_value(
     value: &preserves::Value<preserves::IOValue>,
     field: &str,
     maximum_bytes: u64,
-) -> crate::failures::Result<NativeCallbackValue> {
+) -> crate::failures::Result<GuestCallbackValue> {
     let value = crate::codec::value_to_iovalue(value);
     let fields = crate::codec::simple_record_fields(&value, VALUE_RECORD, VALUE_FIELD_COUNT)?;
-    let value = NativeCallbackValue {
+    let value = GuestCallbackValue {
         value_ref: crate::codec::required_content_ref_string(&fields[0], field)?,
         bytes: parse_bytes(&fields[1], field, maximum_bytes)?,
     };

@@ -51,13 +51,23 @@ pub fn compute_hybrid_pq_transcript_ref(
     Ok(alloc::format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum HandshakeRole {
+    Responder,
+    Initiator,
+}
+
 /// Derive directional `(tx_key, rx_key)` traffic keys from the master hybrid session key.
 // r[impl molten.fabric_transport.hybrid_pq_mesh_key_exchange]
 #[must_use]
-pub fn derive_directional_hybrid_pq_keys(master_key: &[u8; 32], is_initiator: bool) -> ([u8; 32], [u8; 32]) {
+pub fn derive_directional_hybrid_pq_keys(master_key: &[u8; 32], role: HandshakeRole) -> ([u8; 32], [u8; 32]) {
     let i2r = blake3::derive_key(HYBRID_PQ_INITIATOR_TX_CONTEXT, master_key);
     let r2i = blake3::derive_key(HYBRID_PQ_RESPONDER_TX_CONTEXT, master_key);
-    if is_initiator { (i2r, r2i) } else { (r2i, i2r) }
+    match role {
+        HandshakeRole::Initiator => (i2r, r2i),
+        HandshakeRole::Responder => (r2i, i2r),
+    }
 }
 
 /// Derive a 32-byte hybrid session key from externally computed `X25519` and `ML-KEM-1024`

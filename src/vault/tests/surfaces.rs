@@ -30,7 +30,7 @@ fn catalog_and_mcp_render_redaction_markers_without_plaintext() {
     assert!(!rendered.contains("do-not-render"));
     let request = crate::inventory_api::mcp_request_value("catalog.view", vec![
         crate::codec::record("reference", vec![crate::codec::string(&artifact.artifact_ref)]),
-        crate::codec::record("payload", vec![crate::codec::bool_value(true)]),
+        crate::codec::record("payload", vec![crate::codec::true_value()]),
     ])
     .expect("mcp request");
     let response = crate::inventory_api::call(&registry, None, &request).expect("mcp call");

@@ -55,7 +55,7 @@ pub struct SignedIntentClosure {
 }
 
 pub struct ObservedPromotionCurrent {
-    pub grant: WorldPromotionGrant,
+    pub grant: RolloutPermit,
     pub observed_unix_seconds: u64,
     pub closure: SignedIntentClosure,
     material: super::LocalIntentMaterial,
@@ -66,7 +66,7 @@ impl ObservedPromotionCurrent {
     /// application time, and requires it to match the plan exactly.
     fn is_intent_material_available(
         &self,
-        plan: &molten_core::world_promotion::WorldPromotionPlan,
+        plan: &molten_core::world_promotion::RolloutBlueprint,
     ) -> molten_node_host::error::Result<bool> {
         let mut material = Vec::with_capacity(plan.intents.len());
         for intent in &plan.intents {
@@ -83,8 +83,8 @@ impl WorldPromotionCurrentPort for ObservedPromotionCurrent {
     // r[impl molten.world_promotion.transaction]
     fn observe_transaction(
         &mut self,
-        plan: &molten_core::world_promotion::WorldPromotionPlan,
-    ) -> molten_node_host::error::Result<molten_core::world_promotion::WorldPromotionTransactionFacts> {
+        plan: &molten_core::world_promotion::RolloutBlueprint,
+    ) -> molten_node_host::error::Result<molten_core::world_promotion::RolloutTransactionFacts> {
         let expected_intents = plan
             .intents
             .iter()
@@ -100,7 +100,7 @@ impl WorldPromotionCurrentPort for ObservedPromotionCurrent {
             && self.closure.candidate_head == plan.after.head.as_str()
             && self.closure.expected_generation == plan.before.generation
             && expected_intents == closure_intents;
-        Ok(molten_core::world_promotion::WorldPromotionTransactionFacts {
+        Ok(molten_core::world_promotion::RolloutTransactionFacts {
             grant: self.grant.clone(),
             observed_unix_seconds: self.observed_unix_seconds,
             intent_closure_complete: is_closure_complete,
@@ -147,7 +147,7 @@ pub fn read_observed_current(
 pub fn read_promotion_grant(
     path: &std::path::Path,
     trusted_signer: &str,
-) -> molten_node_host::error::Result<WorldPromotionGrant> {
+) -> molten_node_host::error::Result<RolloutPermit> {
     let authority: SignedPromotionAuthority = read_json(path)?;
     verify_promotion_grant(&authority, trusted_signer)
 }
@@ -156,7 +156,7 @@ pub fn read_promotion_grant(
 pub fn verify_promotion_grant(
     authority: &SignedPromotionAuthority,
     trusted_signer: &str,
-) -> molten_node_host::error::Result<WorldPromotionGrant> {
+) -> molten_node_host::error::Result<RolloutPermit> {
     if authority.schema != super::WORLD_PROMOTION_GRANT_SCHEMA {
         return Err(molten_node_host::error::Failure::invalid_harness("promotion authority schema is unsupported"));
     }

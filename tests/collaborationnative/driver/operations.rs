@@ -10,7 +10,7 @@ pub struct Member {
 
 pub struct Work {
     pub presentation: molten::system_extension::WorkPresentation,
-    pub payload: molten::system_extension::NativeCallbackValue,
+    pub payload: molten::system_extension::GuestCallbackValue,
     pub actor: usize,
     pub submit_tick: u64,
 }
@@ -101,7 +101,7 @@ pub mod wire {
         ])
     }
 
-    pub fn payload(value: &molten::system_extension::NativeCallbackValue) -> preserves::IOValue {
+    pub fn payload(value: &molten::system_extension::GuestCallbackValue) -> preserves::IOValue {
         molten::codec::record("node-service-host-value-v1", vec![
             molten::codec::string(&value.value_ref),
             molten::codec::sequence(

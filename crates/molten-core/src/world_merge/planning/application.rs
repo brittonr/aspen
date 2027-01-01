@@ -9,31 +9,31 @@ use crate::no_std_prelude::*;
 /// present base, left, and right root; a handler never interprets bytes of another schema.
 // r[impl molten.world_commit.merge_conservative_precedence_and_full_graph_closure]
 pub(in crate::world_merge) fn admitted_handler_profile<'a>(
-    request: &'a super::super::WorldMergeRequest,
-    root: &super::super::WorldMergeRootInput,
-) -> Result<&'a super::super::WorldApplicationHandlerProfile, super::super::WorldMergeIssue> {
+    request: &'a super::super::JoinRequest,
+    root: &super::super::JoinRootInput,
+) -> Result<&'a super::super::JoinApplicationHandlerProfile, super::super::JoinIssue> {
     let Some(profile) = request.profile.handlers.get(&root.kind) else {
-        return Err(super::super::WorldMergeIssue::HandlerMissing(root.kind));
+        return Err(super::super::JoinIssue::HandlerMissing(root.kind));
     };
     if !profile.pure || profile.policy_ref != request.profile.policy_ref {
-        return Err(super::super::WorldMergeIssue::HandlerEffectRequested(root.kind));
+        return Err(super::super::JoinIssue::HandlerEffectRequested(root.kind));
     }
     let is_input_schema_admitted = [&root.base, &root.left, &root.right]
         .into_iter()
         .filter(|value| value.root.is_some())
         .all(|value| value.schema_ref.as_ref() == Some(&profile.input_schema));
     if !is_input_schema_admitted {
-        return Err(super::super::WorldMergeIssue::HandlerInputSchemaMismatch(root.kind));
+        return Err(super::super::JoinIssue::HandlerInputSchemaMismatch(root.kind));
     }
     Ok(profile)
 }
 
-pub(in crate::world_merge) fn add_application_handler(
-    request: &super::super::WorldMergeRequest,
-    root: &super::super::WorldMergeRootInput,
+pub(in crate::world_merge) fn add_apply_handler(
+    request: &super::super::JoinRequest,
+    root: &super::super::JoinRootInput,
     handler: Option<&dyn WorldMergeHandler>,
-    outputs: &mut Vec<super::super::WorldMergedRoot>,
-    issues: &mut Vec<super::super::WorldMergeIssue>,
+    outputs: &mut Vec<super::super::JoinMergedRoot>,
+    issues: &mut Vec<super::super::JoinIssue>,
 ) {
     let profile = match admitted_handler_profile(request, root) {
         Ok(profile) => profile,
@@ -43,11 +43,11 @@ pub(in crate::world_merge) fn add_application_handler(
         }
     };
     let Some(handler) = handler else {
-        issues.push(super::super::WorldMergeIssue::HandlerMissing(root.kind));
+        issues.push(super::super::JoinIssue::HandlerMissing(root.kind));
         return;
     };
     if handler.profile() != profile {
-        issues.push(super::super::WorldMergeIssue::HandlerMismatch(root.kind));
+        issues.push(super::super::JoinIssue::HandlerMismatch(root.kind));
         return;
     }
     let (Some(base), Some(left), Some(right)) = (
@@ -55,34 +55,34 @@ pub(in crate::world_merge) fn add_application_handler(
         root.left.canonical_bytes.as_deref(),
         root.right.canonical_bytes.as_deref(),
     ) else {
-        issues.push(super::super::WorldMergeIssue::UnavailableRoot(root.kind));
+        issues.push(super::super::JoinIssue::UnavailableRoot(root.kind));
         return;
     };
-    let input = super::super::WorldApplicationMergeInput {
+    let input = super::super::JoinApplicationJoinInput {
         kind: root.kind,
         base,
         left,
         right,
     };
     let Ok(output) = handler.merge(&input) else {
-        issues.push(super::super::WorldMergeIssue::HandlerFailed(root.kind));
+        issues.push(super::super::JoinIssue::HandlerFailed(root.kind));
         return;
     };
     if output.requested_effect {
-        issues.push(super::super::WorldMergeIssue::HandlerEffectRequested(root.kind));
+        issues.push(super::super::JoinIssue::HandlerEffectRequested(root.kind));
         return;
     }
     let Ok(output_bytes) = u64::try_from(output.canonical_bytes.len()) else {
-        issues.push(super::super::WorldMergeIssue::ValueLimitExceeded);
+        issues.push(super::super::JoinIssue::ValueLimitExceeded);
         return;
     };
     if output_bytes > profile.max_output_bytes || output_bytes > request.bounds.max_value_bytes {
-        issues.push(super::super::WorldMergeIssue::ValueLimitExceeded);
+        issues.push(super::super::JoinIssue::ValueLimitExceeded);
         return;
     }
-    outputs.push(super::super::WorldMergedRoot {
+    outputs.push(super::super::JoinMergedRoot {
         kind: root.kind,
-        output: super::super::WorldMergeOutput::Generated(super::super::WorldMergeGenerated {
+        output: super::super::JoinOutput::Generated(super::super::JoinGenerated {
             schema: profile.output_schema.clone(),
             values: alloc::collections::BTreeMap::new(),
             bytes: Some(output.canonical_bytes),

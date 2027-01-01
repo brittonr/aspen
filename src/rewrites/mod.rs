@@ -47,7 +47,7 @@ pub use self::dryrun::preview;
 pub use self::migrate::apply_with_upgrade_plan;
 
 fn bool_value(value: bool) -> IoValue {
-    crate::codec::bool_value(value)
+    crate::codec::bool_value(crate::codec::BooleanAtom::from(value))
 }
 
 fn canonical_hash(value: &IoValue) -> Result<String> {

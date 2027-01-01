@@ -102,7 +102,7 @@ fn obstruct_state(
 fn require_post_effect_failure(
     fixture: &crate::producer::Node,
     intent: &crate::driver::operations::Intent,
-    native: &molten::system_extension::NativeInstanceRecord,
+    native: &molten::system_extension::GuestInstanceRecord,
     state: &molten::collaboration_scope::State,
     future: &str,
 ) -> crate::producer::Result<(preserves::IOValue, preserves::IOValue, preserves::IOValue)> {
@@ -110,9 +110,9 @@ fn require_post_effect_failure(
         .completed_operations
         .iter()
         .filter(|entry| {
-            entry.kind == molten::system_extension::NativeOperationKind::Effect
+            entry.kind == molten::system_extension::GuestOperationKind::Effect
                 && entry.parent_ref == intent.prepared.effect_ref
-                && entry.state == molten::system_extension::NativeOperationState::Terminal
+                && entry.state == molten::system_extension::GuestOperationState::Terminal
         })
         .collect();
     let [effect] = effects.as_slice() else {
@@ -154,14 +154,14 @@ fn require_post_effect_failure(
     Ok((committed, completion, proposal))
 }
 
-fn has_failed_publication(native: &molten::system_extension::NativeInstanceRecord, future: &str) -> bool {
+fn has_failed_publication(native: &molten::system_extension::GuestInstanceRecord, future: &str) -> bool {
     native.completed_operations.iter().any(|entry| {
-        if entry.kind != molten::system_extension::NativeOperationKind::ValuePublication
-            || entry.state != molten::system_extension::NativeOperationState::Terminal
+        if entry.kind != molten::system_extension::GuestOperationKind::ValuePublication
+            || entry.state != molten::system_extension::GuestOperationState::Terminal
         {
             return false;
         }
-        let operation = molten_core::system_extension::native_identity_ref(&[
+        let operation = molten_core::system_extension::guest_identity_ref(&[
             "native-value-publication-operation-v2",
             &entry.parent_ref,
             "state",
@@ -169,13 +169,13 @@ fn has_failed_publication(native: &molten::system_extension::NativeInstanceRecor
             &native.lifecycle.generation.to_string(),
         ]);
         let rejection =
-            molten_core::system_extension::native_identity_ref(&["native-value-publication-rejection-v2", &operation]);
+            molten_core::system_extension::guest_identity_ref(&["native-value-publication-rejection-v2", &operation]);
         entry.operation_ref == operation
             && entry.terminal_ref.as_deref() == Some(rejection.as_str())
             && native.completed_operations.iter().any(|callback| {
-                callback.kind == molten::system_extension::NativeOperationKind::Callback
+                callback.kind == molten::system_extension::GuestOperationKind::Callback
                     && callback.operation_ref == entry.parent_ref
-                    && callback.state == molten::system_extension::NativeOperationState::Terminal
+                    && callback.state == molten::system_extension::GuestOperationState::Terminal
             })
     })
 }

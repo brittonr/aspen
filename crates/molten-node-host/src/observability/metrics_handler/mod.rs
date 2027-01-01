@@ -209,14 +209,14 @@ impl MetricsScrapeHandler {
         })
     }
 
-    /// Render a [`NodeMetricsSnapshot`] plus extra samples (e.g., Iroh registries) through the
+    /// Render a [`MetricsSnapshot`] plus extra samples (e.g., Iroh registries) through the
     /// authenticated handler.
     ///
     /// # Errors
     /// Returns [`MetricsHandlerError`] fail-closed if authorization or validation fails.
     pub fn handle_node_snapshot_scrape(
         &mut self,
-        snapshot: &super::NodeMetricsSnapshot,
+        snapshot: &super::MetricsSnapshot,
         extra_samples: &[OpenMetricsSample],
         capability: Option<&super::ScrapeCapability>,
         now_ms: u64,

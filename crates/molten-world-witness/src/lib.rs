@@ -30,7 +30,7 @@ pub trait FreshAdmission {
     fn recheck(
         &mut self,
         claim: &molten_world_head::CanonicalWorldHeadClaim,
-        observed: Option<&molten_core::world_head::WorldHeadState>,
+        observed: Option<&molten_core::world_head::TipState>,
     ) -> molten_node_host::error::Result<molten_world_head::WorldHeadFreshAdmission>;
 }
 
@@ -38,7 +38,7 @@ pub trait WitnessRecheck {
     fn recheck(
         &mut self,
         claim: &molten_world_head::CanonicalWorldHeadClaim,
-        observed: Option<&molten_core::world_head::WorldHeadState>,
+        observed: Option<&molten_core::world_head::TipState>,
         retained: molten_core::world_witness::RetainedWitnessState,
     ) -> molten_node_host::error::Result<(
         molten_world_head::WorldHeadFreshAdmission,
@@ -53,7 +53,7 @@ pub trait WallClock {
 
 pub struct Transition<'a> {
     pub claim: &'a molten_world_head::CanonicalWorldHeadClaim,
-    pub plan: &'a molten_core::world_head::WorldHeadTransitionPlan,
+    pub plan: &'a molten_core::world_head::TipTransitionPlan,
     pub authentication_ref: &'a str,
     pub authority_ref: &'a str,
     pub currentness: molten_core::world_witness::CurrentnessInput,

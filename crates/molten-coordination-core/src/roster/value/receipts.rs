@@ -136,7 +136,7 @@ pub(crate) fn registry_receipt_value(
         )]),
         molten_preserves_core::build::record("sequence", vec![molten_preserves_core::build::u64_value(input.sequence)]),
         molten_preserves_core::build::record("duplicate", vec![molten_preserves_core::build::bool_value(
-            input.duplicate,
+            molten_preserves_core::build::BooleanAtom::from(input.duplicate),
         )]),
         molten_preserves_core::build::record("authority", vec![molten_preserves_core::build::refs_sequence(
             input.authority_refs,

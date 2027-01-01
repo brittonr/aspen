@@ -20,7 +20,7 @@ fn values_interoperate_at_integer_and_hash_boundaries() {
                 [0, 1, 127, 128, 255][index % 5]
             });
         }
-        let value = crate::system_extension::NativeCallbackValue {
+        let value = crate::system_extension::GuestCallbackValue {
             value_ref: crate::codec::content_ref_from_bytes(&bytes),
             bytes: bytes.clone(),
         };
@@ -108,7 +108,7 @@ fn distinct_output_and_state_keep_their_own_identity() {
 }
 
 fn callback_envelope(callback: crate::system_extension::CallbackKind) -> Vec<u8> {
-    let materialize = |bytes: &[u8]| crate::system_extension::NativeCallbackValue {
+    let materialize = |bytes: &[u8]| crate::system_extension::GuestCallbackValue {
         value_ref: crate::codec::content_ref_from_bytes(bytes),
         bytes: bytes.to_vec(),
     };

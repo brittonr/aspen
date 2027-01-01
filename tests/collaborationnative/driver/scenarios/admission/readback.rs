@@ -66,7 +66,7 @@ pub fn require_unknown(receipt: &preserves::IOValue, reference: &str) -> crate::
 
 pub fn native(
     fixture: &crate::producer::Node,
-) -> crate::producer::Result<molten::system_extension::NativeInstanceRecord> {
+) -> crate::producer::Result<molten::system_extension::GuestInstanceRecord> {
     let service = fixture.bundle.services.first().ok_or("native service")?;
     let root = molten::local_store::DurableStoreRoot::from_ledger(
         &fixture.root.ledger_store()?,
@@ -84,8 +84,8 @@ pub fn native(
 }
 
 pub fn unchanged(
-    before: &molten::system_extension::NativeInstanceRecord,
-    after: &molten::system_extension::NativeInstanceRecord,
+    before: &molten::system_extension::GuestInstanceRecord,
+    after: &molten::system_extension::GuestInstanceRecord,
 ) -> crate::producer::Result<()> {
     let has_same_ops = before.unresolved == after.unresolved
         && before.completed_operations == after.completed_operations

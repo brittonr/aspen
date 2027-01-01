@@ -27,10 +27,10 @@ impl LocalReadSession {
     pub(super) fn open(database: &redb::Database, bounds: ReadSessionBounds) -> ProllyPortResult<Self> {
         let transaction = database
             .begin_read()
-            .map_err(|error| redb_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?;
+            .map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?;
         let table = transaction
             .open_table(PROLLY_BLOCKS_TABLE)
-            .map_err(|error| redb_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?;
+            .map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?;
         Ok(Self {
             transaction: Some(transaction),
             table: Some(table),
@@ -43,7 +43,7 @@ impl LocalReadSession {
 }
 
 impl ProllyReadSession for LocalReadSession {
-    fn read_block(&mut self, node_ref: &NodeRef) -> ProllyPortResult<Option<Vec<u8>>> {
+    fn read_block(&mut self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>> {
         if self.exhausted {
             return Err(read_session_error("prolly-read-session-exhausted", "the read session bounds are exhausted"));
         }
@@ -59,7 +59,7 @@ impl ProllyReadSession for LocalReadSession {
         }
         let bytes = table
             .get(node_ref.as_str())
-            .map_err(|error| redb_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?
+            .map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?
             .map(|guard| guard.value().to_vec());
         let length = match bytes.as_ref() {
             Some(bytes) => u64::try_from(bytes.len()).ok(),

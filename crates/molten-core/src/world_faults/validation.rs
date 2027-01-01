@@ -7,21 +7,21 @@ const REQUIRED_SCHEDULE_POSITION_COUNT: u32 = 4;
 const REQUIRED_CONTENDER_COUNT: usize = 2;
 
 // r[impl molten.world_faults.profile]
-pub fn validate_world_fault_profile(profile: &WorldFaultProfile) -> Vec<WorldFaultIssue> {
+pub fn validate_chaos_profile(profile: &ChaosSpec) -> Vec<ChaosError> {
     let mut issues = Vec::new();
     if profile.schema != WORLD_FAULT_PROFILE_SCHEMA {
-        issues.push(WorldFaultIssue::SchemaMismatch("world-fault-profile"));
+        issues.push(ChaosError::SchemaMismatch("world-fault-profile"));
     }
     validate_non_empty("profile-name", &profile.profile_name, &mut issues);
     validate_non_empty("source-revision", &profile.source_revision, &mut issues);
     validate_ref("inventory-ref", &profile.inventory_ref, &mut issues);
     validate_limits(profile.limits, &mut issues);
-    issues.extend(validate_committed_subscriber_case(&profile.subscriber));
+    issues.extend(validate_committed_listener_case(&profile.subscriber));
     check_bound("adapters", profile.adapters.len(), profile.limits.max_adapters, &mut issues);
     check_bound("cases", profile.cases.len(), profile.limits.max_cases, &mut issues);
     check_bound("schedules", profile.schedules.len(), profile.limits.max_schedules, &mut issues);
 
-    let inventory = standard_world_mutation_inventory();
+    let inventory = standard_chaos_mutation_manifest();
     let owner_by_mutation = inventory
         .rows
         .iter()
@@ -41,7 +41,7 @@ pub fn validate_world_fault_profile(profile: &WorldFaultProfile) -> Vec<WorldFau
     issues
 }
 
-fn validate_limits(limits: WorldFaultLimits, issues: &mut Vec<WorldFaultIssue>) {
+fn validate_limits(limits: ChaosLimits, issues: &mut Vec<ChaosError>) {
     for (field, value, maximum) in [
         ("max-cases", limits.max_cases, MAX_WORLD_FAULT_CASES),
         ("max-schedules", limits.max_schedules, MAX_WORLD_FAULT_SCHEDULES),
@@ -51,18 +51,18 @@ fn validate_limits(limits: WorldFaultLimits, issues: &mut Vec<WorldFaultIssue>) 
         ("max-unsupported-rows", limits.max_unsupported_rows, MAX_WORLD_FAULT_UNSUPPORTED_ROWS),
     ] {
         if value == 0 || value > maximum {
-            issues.push(WorldFaultIssue::InvalidLimit(field));
+            issues.push(ChaosError::InvalidLimit(field));
         }
     }
     if limits.max_restarts == 0 || limits.max_restarts > MAX_WORLD_FAULT_RESTARTS {
-        issues.push(WorldFaultIssue::InvalidLimit("max-restarts"));
+        issues.push(ChaosError::InvalidLimit("max-restarts"));
     }
 }
 
 fn validate_adapters(
-    adapter_list: &[WorldFaultAdapterBinding],
-    issues: &mut Vec<WorldFaultIssue>,
-) -> alloc::collections::BTreeMap<String, WorldMutationOwner> {
+    adapter_list: &[ChaosAdapterBinding],
+    issues: &mut Vec<ChaosError>,
+) -> alloc::collections::BTreeMap<String, ChaosTamperOwner> {
     let mut adapters = alloc::collections::BTreeMap::new();
     let mut owners = alloc::collections::BTreeSet::new();
     for adapter in adapter_list {
@@ -71,55 +71,54 @@ fn validate_adapters(
         validate_ref("adapter-implementation-ref", &adapter.implementation_ref, issues);
         validate_ref("semantic-phase-map-ref", &adapter.semantic_phase_map_ref, issues);
         if adapters.insert(adapter.adapter_id.clone(), adapter.owner).is_some() {
-            issues.push(WorldFaultIssue::DuplicateAdapter(adapter.adapter_id.clone()));
+            issues.push(ChaosError::DuplicateAdapter(adapter.adapter_id.clone()));
         }
         owners.insert(adapter.owner);
     }
-    for owner in WorldMutationKind::ALL.into_iter().map(expected_owner).collect::<alloc::collections::BTreeSet<_>>() {
+    for owner in ChaosTamperKind::ALL.into_iter().map(expected_owner).collect::<alloc::collections::BTreeSet<_>>() {
         if !owners.contains(&owner) {
-            issues.push(WorldFaultIssue::AdapterOwnerMissing(owner));
+            issues.push(ChaosError::AdapterOwnerMissing(owner));
         }
     }
     adapters
 }
 
 fn validate_cases(
-    profile: &WorldFaultProfile,
-    owner_by_mutation: &alloc::collections::BTreeMap<WorldMutationKind, WorldMutationOwner>,
-    required_phases: &alloc::collections::BTreeMap<WorldMutationKind, alloc::collections::BTreeSet<FaultPhase>>,
-    adapters: &alloc::collections::BTreeMap<String, WorldMutationOwner>,
-    issues: &mut Vec<WorldFaultIssue>,
+    profile: &ChaosSpec,
+    owner_by_mutation: &alloc::collections::BTreeMap<ChaosTamperKind, ChaosTamperOwner>,
+    required_phases: &alloc::collections::BTreeMap<ChaosTamperKind, alloc::collections::BTreeSet<FaultPhase>>,
+    adapters: &alloc::collections::BTreeMap<String, ChaosTamperOwner>,
+    issues: &mut Vec<ChaosError>,
 ) {
     let mut case_ids = alloc::collections::BTreeSet::new();
-    let mut covered =
-        alloc::collections::BTreeMap::<WorldMutationKind, alloc::collections::BTreeSet<FaultPhase>>::new();
+    let mut covered = alloc::collections::BTreeMap::<ChaosTamperKind, alloc::collections::BTreeSet<FaultPhase>>::new();
     for case in &profile.cases {
         validate_non_empty("case-id", &case.case_id, issues);
         validate_ref("operation-id", &case.operation_id, issues);
         validate_ref("pre-state-ref", &case.pre_state_ref, issues);
         if !case_ids.insert(case.case_id.clone()) {
-            issues.push(WorldFaultIssue::DuplicateCase(case.case_id.clone()));
+            issues.push(ChaosError::DuplicateCase(case.case_id.clone()));
         }
         let Some(owner) = owner_by_mutation.get(&case.mutation) else {
-            issues.push(WorldFaultIssue::CaseMutationMissing(case.mutation));
+            issues.push(ChaosError::CaseMutationMissing(case.mutation));
             continue;
         };
         if adapters.get(&case.adapter_id) != Some(owner) {
-            issues.push(WorldFaultIssue::CaseAdapterMissing(case.adapter_id.clone()));
+            issues.push(ChaosError::CaseAdapterMissing(case.adapter_id.clone()));
         }
         if !required_phases.get(&case.mutation).is_some_and(|phases| phases.contains(&case.phase)) {
-            issues.push(WorldFaultIssue::CasePhaseNotRequired {
+            issues.push(ChaosError::CasePhaseNotRequired {
                 mutation: case.mutation,
                 phase: case.phase,
             });
         }
-        let expected_decision = if case.mutation == WorldMutationKind::Witness {
+        let expected_decision = if case.mutation == ChaosTamperKind::Witness {
             RecoveryClass::ManualReview
         } else {
             expected_recovery_for_phase(case.phase)
         };
         if case.expected_decision != expected_decision {
-            issues.push(WorldFaultIssue::CaseExpectedDecisionMismatch {
+            issues.push(ChaosError::CaseExpectedDecisionMismatch {
                 case_id: case.case_id.clone(),
                 expected: expected_decision,
                 actual: case.expected_decision,
@@ -130,7 +129,7 @@ fn validate_cases(
     for (mutation, phases) in required_phases {
         for phase in phases {
             if !covered.get(mutation).is_some_and(|observed| observed.contains(phase)) {
-                issues.push(WorldFaultIssue::MissingRequiredPhase {
+                issues.push(ChaosError::MissingRequiredPhase {
                     mutation: *mutation,
                     phase: *phase,
                 });
@@ -139,14 +138,14 @@ fn validate_cases(
     }
 }
 
-fn validate_schedules(profile: &WorldFaultProfile, issues: &mut Vec<WorldFaultIssue>) {
+fn validate_schedules(profile: &ChaosSpec, issues: &mut Vec<ChaosError>) {
     let mut schedule_ids = alloc::collections::BTreeSet::new();
     let mut mutations = alloc::collections::BTreeSet::new();
     let mut total_steps = 0_usize;
     for schedule in &profile.schedules {
         validate_non_empty("schedule-id", &schedule.schedule_id, issues);
         if !schedule_ids.insert(schedule.schedule_id.clone()) {
-            issues.push(WorldFaultIssue::DuplicateSchedule(schedule.schedule_id.clone()));
+            issues.push(ChaosError::DuplicateSchedule(schedule.schedule_id.clone()));
         }
         if !mutations.insert(schedule.mutation) {
             issues.push(duplicate_mutation_issue(schedule.mutation));
@@ -155,36 +154,36 @@ fn validate_schedules(profile: &WorldFaultProfile, issues: &mut Vec<WorldFaultIs
         validate_schedule(schedule, issues);
     }
     if total_steps > profile.limits.max_schedule_steps {
-        issues.push(WorldFaultIssue::ScheduleStepBoundExceeded {
+        issues.push(ChaosError::ScheduleStepBoundExceeded {
             actual: total_steps,
             maximum: profile.limits.max_schedule_steps,
         });
     }
-    for mutation in WorldMutationKind::CONCURRENT {
+    for mutation in ChaosTamperKind::CONCURRENT {
         if !mutations.contains(&mutation) {
-            issues.push(WorldFaultIssue::ScheduleMutationMismatch(mutation));
+            issues.push(ChaosError::ScheduleMutationMismatch(mutation));
         }
     }
 }
 
-fn duplicate_mutation_issue(mutation: WorldMutationKind) -> WorldFaultIssue {
-    WorldFaultIssue::DuplicateSchedule(mutation.as_str().to_string())
+fn duplicate_mutation_issue(mutation: ChaosTamperKind) -> ChaosError {
+    ChaosError::DuplicateSchedule(mutation.as_str().to_string())
 }
 
-fn validate_schedule(schedule: &ConcurrentSchedule, issues: &mut Vec<WorldFaultIssue>) {
+fn validate_schedule(schedule: &ConcurrentSchedule, issues: &mut Vec<ChaosError>) {
     let mut positions = alloc::collections::BTreeSet::new();
     let mut operations = alloc::collections::BTreeSet::new();
     let mut expected_generation = None;
     let mut expected_pre_state = None;
     for step in &schedule.steps {
         if step.mutation != schedule.mutation {
-            issues.push(WorldFaultIssue::ScheduleMutationMismatch(step.mutation));
+            issues.push(ChaosError::ScheduleMutationMismatch(step.mutation));
         }
         validate_ref("schedule-operation-id", &step.operation_id, issues);
         validate_ref("schedule-pre-state-ref", &step.pre_state_ref, issues);
         validate_non_empty("schedule-node-id", &step.node_id, issues);
         if step.node_generation == 0 {
-            issues.push(WorldFaultIssue::ScheduleNodeGenerationZero(step.node_id.clone()));
+            issues.push(ChaosError::ScheduleNodeGenerationZero(step.node_id.clone()));
         }
         positions.insert(step.position);
         operations.insert(step.operation_id.clone());
@@ -192,21 +191,21 @@ fn validate_schedule(schedule: &ConcurrentSchedule, issues: &mut Vec<WorldFaultI
             .replace(step.expected_generation)
             .is_some_and(|prior| prior != step.expected_generation)
         {
-            issues.push(WorldFaultIssue::ConcurrentBindingMismatch(step.operation_id.clone()));
+            issues.push(ChaosError::ConcurrentBindingMismatch(step.operation_id.clone()));
         }
         if expected_pre_state
             .replace(step.pre_state_ref.as_str())
             .is_some_and(|prior| prior != step.pre_state_ref)
         {
-            issues.push(WorldFaultIssue::ConcurrentBindingMismatch(step.operation_id.clone()));
+            issues.push(ChaosError::ConcurrentBindingMismatch(step.operation_id.clone()));
         }
     }
     if operations.len() != REQUIRED_CONTENDER_COUNT {
-        issues.push(WorldFaultIssue::ScheduleOperationMissing(schedule.schedule_id.clone()));
+        issues.push(ChaosError::ScheduleOperationMissing(schedule.schedule_id.clone()));
     }
     for expected in 0..REQUIRED_SCHEDULE_POSITION_COUNT {
         if !positions.contains(&expected) {
-            issues.push(WorldFaultIssue::SchedulePositionGap {
+            issues.push(ChaosError::SchedulePositionGap {
                 schedule_id: schedule.schedule_id.clone(),
                 expected,
                 actual: positions.iter().next_back().copied().unwrap_or_default(),
@@ -215,32 +214,32 @@ fn validate_schedule(schedule: &ConcurrentSchedule, issues: &mut Vec<WorldFaultI
     }
 }
 
-fn expected_owner(mutation: WorldMutationKind) -> WorldMutationOwner {
-    standard_world_mutation_inventory()
+fn expected_owner(mutation: ChaosTamperKind) -> ChaosTamperOwner {
+    standard_chaos_mutation_manifest()
         .rows
         .into_iter()
         .find(|row| row.mutation == mutation)
         .map(|row| row.owner)
-        .unwrap_or(WorldMutationOwner::WorldCommit)
+        .unwrap_or(ChaosTamperOwner::WorldCommit)
 }
 
-fn validate_non_empty(field: &'static str, value: &str, issues: &mut Vec<WorldFaultIssue>) {
+fn validate_non_empty(field: &'static str, value: &str, issues: &mut Vec<ChaosError>) {
     if value.is_empty() {
-        issues.push(WorldFaultIssue::EmptyIdentifier(field));
+        issues.push(ChaosError::EmptyIdentifier(field));
     }
 }
 
-fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<WorldFaultIssue>) {
+fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<ChaosError>) {
     if !is_blake3_ref(value) {
-        issues.push(WorldFaultIssue::MalformedReference {
+        issues.push(ChaosError::MalformedReference {
             field,
             value: value.to_string(),
         });
     }
 }
 
-fn check_bound(field: &'static str, actual: usize, maximum: usize, issues: &mut Vec<WorldFaultIssue>) {
+fn check_bound(field: &'static str, actual: usize, maximum: usize, issues: &mut Vec<ChaosError>) {
     if actual == 0 || actual > maximum {
-        issues.push(WorldFaultIssue::BoundExceeded { field, actual, maximum });
+        issues.push(ChaosError::BoundExceeded { field, actual, maximum });
     }
 }

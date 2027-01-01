@@ -1,6 +1,6 @@
 use super::*;
 
-type MoltenError = crate::error::Failure;
+type Failure = crate::error::Failure;
 type Result<T> = crate::error::Result<T>;
 
 const EXPECTED: &[u8] = b"canonical member bytes";
@@ -19,7 +19,7 @@ fn deny_foreign(existing: &[u8]) -> Result<()> {
     if existing == EXPECTED {
         return Ok(());
     }
-    Err(MoltenError::invalid_harness("foreign member bytes"))
+    Err(Failure::invalid_harness("foreign member bytes"))
 }
 
 fn entry_names(root: &StorageRoot) -> Vec<String> {

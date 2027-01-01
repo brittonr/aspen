@@ -88,7 +88,9 @@ impl LeaseRequestAssertion {
                 caveats
             )]),
             molten_preserves_core::build::record("ambient-transport-claim", alloc::vec![
-                molten_preserves_core::build::bool_value(self.is_ambient_transport_identity_claim)
+                molten_preserves_core::build::bool_value(molten_preserves_core::build::BooleanAtom::from(
+                    self.is_ambient_transport_identity_claim
+                ))
             ]),
         ]);
         molten_preserves_core::build::canonical_hash(&value)

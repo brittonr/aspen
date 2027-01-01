@@ -30,7 +30,11 @@ impl preserves::Writer for KernelWriter {
     }
 
     fn write_bool(&mut self, value: bool) -> std::io::Result<()> {
-        self.0.boolean(value);
+        if value {
+            self.0.write_true();
+        } else {
+            self.0.write_false();
+        }
         Ok(())
     }
 
@@ -129,9 +133,9 @@ pub(crate) fn write_iovalue(value: &super::IoValue) -> super::Result<Vec<u8>> {
     let mut writer = KernelWriter(molten_preserves_core::incremental::CanonicalWriter::new());
     value
         .write(&mut writer, &mut preserves::IOValueDomainEncode)
-        .map_err(|error| super::MoltenError::Preserves(error.to_string()))?;
+        .map_err(|error| super::Failure::Preserves(error.to_string()))?;
     writer
         .0
         .finish()
-        .ok_or_else(|| super::MoltenError::invalid_harness("canonical writer left a compound open"))
+        .ok_or_else(|| super::Failure::invalid_harness("canonical writer left a compound open"))
 }

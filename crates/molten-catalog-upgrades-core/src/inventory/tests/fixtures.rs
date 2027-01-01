@@ -89,7 +89,7 @@ pub fn search_args() -> Vec<PackedValue> {
     values.push(arg("hidden-ref", &test_ref("hidden")));
     values.push(arg("redaction-profile-ref", &test_ref("redaction")));
     values.push(arg("root", &test_ref("root")));
-    values.push(record("include-dependencies", vec![molten_preserves_core::build::bool_value(false)]));
+    values.push(record("include-dependencies", vec![molten_preserves_core::build::false_value()]));
     values
 }
 

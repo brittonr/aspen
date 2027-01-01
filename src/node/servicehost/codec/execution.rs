@@ -1,5 +1,5 @@
 wire_struct!(
-    crate::fabric_execution::ExecutionProfileDescriptor,
+    crate::fabric_execution::RunnerSpecDescriptor,
     "host-execution-profile-v1",
     schema,
     profile_id,
@@ -29,7 +29,7 @@ wire_struct!(
     non_claims
 );
 wire_struct!(
-    crate::fabric_execution::ExecutionRequest,
+    crate::fabric_execution::RunnerJob,
     "host-execution-request-v1",
     schema,
     operation_ref,
@@ -59,7 +59,7 @@ wire_struct!(
     resource_grant_ref
 );
 wire_struct!(
-    crate::fabric_execution::ExecutionAuthorityFacts,
+    crate::fabric_execution::RunnerAuthorityFacts,
     "host-execution-facts-v1",
     authority_ref,
     executable_authority_ref,
@@ -79,7 +79,7 @@ wire_struct!(
     profile_ref
 );
 wire_struct!(
-    crate::fabric_execution::ExecutionResourceGrant,
+    crate::fabric_execution::RunnerResourceGrant,
     "host-execution-resources-v1",
     memory_bytes,
     storage_bytes,
@@ -89,7 +89,7 @@ wire_struct!(
     queue_units
 );
 wire_struct!(
-    crate::fabric_execution::ExecutionRequestLimits,
+    crate::fabric_execution::RunnerJobLimits,
     "host-execution-limits-v1",
     timeout_ms,
     stdin_max_bytes,
@@ -112,16 +112,16 @@ wire_struct!(
     stdin_ref,
     stdin_bytes
 );
-wire_enum!(crate::fabric_execution::ExecutionProfileKind, LiveBoundedProcess, DeterministicSimulation);
-wire_enum!(crate::fabric_execution::ExecutionPlatform, UnixProcessGroup, DirectChildOnly);
-wire_enum!(crate::fabric_execution::ExecutionTerminationScope, DirectChild, ProcessGroup);
-wire_enum!(crate::fabric_execution::ExecutionEnvironmentMode, Clear, InheritRequested);
-wire_enum!(crate::fabric_execution::ExecutionInvocationMode, Direct, ShellExpansion);
+wire_enum!(crate::fabric_execution::RunnerSpecKind, LiveBoundedProcess, DeterministicSimulation);
+wire_enum!(crate::fabric_execution::RunnerPlatform, UnixProcessGroup, DirectChildOnly);
+wire_enum!(crate::fabric_execution::RunnerTerminationScope, DirectChild, ProcessGroup);
+wire_enum!(crate::fabric_execution::RunnerEnvironmentMode, Clear, InheritRequested);
+wire_enum!(crate::fabric_execution::RunnerInvocationMode, Direct, ShellExpansion);
 wire_enum!(crate::fabric_execution::ExecutableResolutionMode, ExactArtifact, PathSearch);
 wire_enum!(crate::fabric_execution::WorkspaceMode, CapabilityRoot, ImplicitCurrentDirectory);
 wire_enum!(crate::fabric_execution::EnvironmentValueClass, Public, Secret);
 wire_enum!(
-    crate::fabric_execution::ExecutionNonClaim,
+    crate::fabric_execution::RunnerNonClaim,
     Sandboxing,
     Hermeticity,
     ExecutableTrust,

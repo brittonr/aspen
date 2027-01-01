@@ -4,7 +4,7 @@
 const EXAMPLE_TEXT: &str = "<example \"a\" [1 2 3]>";
 const EXAMPLE_PACKED: &[u8] = b"\xb4\xb3\x07example\xb1\x01a\xb5\xb0\x01\x01\xb0\x01\x02\xb0\x01\x03\x84\x84";
 
-fn strict_error(bytes: &[u8]) -> super::MoltenError {
+fn strict_error(bytes: &[u8]) -> super::Failure {
     super::strict_canonical_decode(bytes).expect_err("strict decode denies")
 }
 
@@ -29,13 +29,13 @@ fn non_canonical_bytes_are_denied_as_noncanonical() {
         b"\x80\x80",
     ] {
         let error = strict_error(bytes);
-        assert!(matches!(error, super::MoltenError::InvalidHarness(_)), "input {bytes:02x?}: {error}");
+        assert!(matches!(error, super::Failure::InvalidHarness(_)), "input {bytes:02x?}: {error}");
         assert!(error.to_string().contains("strict canonical Preserves decode failed"));
     }
 }
 
 #[test]
-fn malformed_bytes_keep_the_preserves_failure_class() {
+fn malformed_bytes_keep_wire_failure_class() {
     for bytes in [
         &b"\x82"[..],
         b"\xb1\x05a",
@@ -44,7 +44,7 @@ fn malformed_bytes_keep_the_preserves_failure_class() {
         b"\xb4\x84",
         b"\x87\x04\x3f\x80\x00\x00",
     ] {
-        assert!(matches!(strict_error(bytes), super::MoltenError::Preserves(_)), "input {bytes:02x?}");
+        assert!(matches!(strict_error(bytes), super::Failure::Preserves(_)), "input {bytes:02x?}");
     }
 }
 
@@ -52,7 +52,7 @@ fn malformed_bytes_keep_the_preserves_failure_class() {
 #[test]
 fn overflowing_lengths_and_nesting_fail_closed() {
     let huge_length = b"\xb2\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01";
-    assert!(matches!(strict_error(huge_length), super::MoltenError::Preserves(_)));
+    assert!(matches!(strict_error(huge_length), super::Failure::Preserves(_)));
     assert!(super::packed_bounds::preflight(huge_length, super::packed_bounds::MAX_VALUE_TOKENS).is_err());
 
     let depth = usize::try_from(molten_preserves_core::reader::IN_MEMORY_MAX_DEPTH).expect("depth fits") + 1;
@@ -87,7 +87,7 @@ fn embedded_payloads_decoded_from_bytes_cannot_bypass_scans() {
 }
 
 #[test]
-fn shell_scan_defaults_match_the_kernel() {
+fn scan_defaults_match_the_kernel() {
     assert_eq!(
         u64::try_from(super::DEFAULT_STRUCTURAL_SCAN_MAX_NODES).ok(),
         Some(molten_preserves_core::inspect::DEFAULT_MAX_NODES)

@@ -9,14 +9,14 @@ fn raw_bytes(bytes: &[u8]) -> preserves::IOValue {
     crate::codec::sequence(bytes.iter().map(|byte| crate::codec::u64_value(u64::from(*byte))).collect())
 }
 
-fn raw_value(value: &NativeCallbackValue) -> preserves::IOValue {
+fn raw_value(value: &GuestCallbackValue) -> preserves::IOValue {
     crate::codec::record("native-callback-value-v2", vec![
         crate::codec::string(&value.value_ref),
         raw_bytes(&value.bytes),
     ])
 }
 
-fn raw_optional(value: Option<&NativeCallbackValue>) -> preserves::IOValue {
+fn raw_optional(value: Option<&GuestCallbackValue>) -> preserves::IOValue {
     value.map_or_else(
         || crate::codec::record("none", vec![]),
         |value| crate::codec::record("some", vec![raw_value(value)]),
@@ -34,7 +34,7 @@ fn raw_refs(values: &[String]) -> preserves::IOValue {
     crate::codec::sequence(values.iter().map(crate::codec::string).collect())
 }
 
-fn raw_operation(operation: &NativeOperationRecord) -> preserves::IOValue {
+fn raw_operation(operation: &GuestOperationRecord) -> preserves::IOValue {
     let string = |value: &str| crate::codec::string(value);
     crate::codec::record("native-instance-operation-v2", vec![
         string(&operation.schema),
@@ -44,7 +44,7 @@ fn raw_operation(operation: &NativeOperationRecord) -> preserves::IOValue {
         crate::codec::u64_value(1),
         string(operation.state.as_str()),
         raw_ref_optional(operation.terminal_ref.as_deref()),
-        crate::codec::bool_value(operation.is_retry_permitted),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(operation.is_retry_permitted)),
     ])
 }
 
@@ -137,7 +137,7 @@ fn full_width_durable_state_keeps_raw_u64_bytes_and_ref() {
         crate::codec::sequence(high_instance.completed_operations.iter().map(raw_operation).collect()),
         raw_refs(&high_instance.completed_operation_refs),
         raw_refs(&high_instance.evidence_refs),
-        crate::codec::bool_value(true),
+        crate::codec::true_value(),
     ]);
     assert_eq!(canonical.bytes, crate::codec::canonical_bytes(&raw_state).unwrap());
     assert_eq!(canonical.record_ref, crate::codec::canonical_hash(&raw_state).unwrap());

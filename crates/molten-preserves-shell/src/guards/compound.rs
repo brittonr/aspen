@@ -79,7 +79,7 @@ pub(crate) fn validate_hostcall_descriptors_boundary_record(
     for descriptor in descriptors.iter() {
         let identity = validate_hostcall_descriptor_boundary_record(descriptor, spec, schema_ref)?;
         if !seen.insert(identity.clone()) {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "{} schema validation deny: duplicate hostcall descriptor {identity} using schema {}",
                 spec.family, schema_ref
             )));
@@ -100,8 +100,8 @@ pub(crate) fn validate_hostcall_descriptor_boundary_record(
     let operation_record =
         boundary_record(&fields[HOSTCALL_DESCRIPTOR_OPERATION_INDEX], "operation", FIELD_ARITY_ONE, spec, schema_ref)?;
     let operation = ensure_string(&operation_record[0], "operation", spec, schema_ref)?;
-    OperationId::parse(operation.as_ref()).map_err(MoltenError::from).map_err(|error| {
-        MoltenError::invalid_harness(format!(
+    OperationId::parse(operation.as_ref()).map_err(Failure::from).map_err(|error| {
+        Failure::invalid_harness(format!(
             "{} schema validation deny: hostcall operation expected operation id using schema {}: {error}",
             spec.family, schema_ref
         ))
@@ -126,8 +126,8 @@ pub(crate) fn validate_hostcall_descriptor_boundary_record(
     let replay_record =
         boundary_record(&fields[HOSTCALL_DESCRIPTOR_REPLAY_INDEX], "replay", FIELD_ARITY_ONE, spec, schema_ref)?;
     let replay = ensure_string(&replay_record[0], "replay", spec, schema_ref)?;
-    ReplayClass::parse(replay.as_ref()).map_err(MoltenError::from).map_err(|error| {
-        MoltenError::invalid_harness(format!(
+    ReplayClass::parse(replay.as_ref()).map_err(Failure::from).map_err(|error| {
+        Failure::invalid_harness(format!(
             "{} schema validation deny: hostcall replay class unsupported using schema {}: {error}",
             spec.family, schema_ref
         ))
@@ -191,7 +191,7 @@ pub(crate) fn ensure_content_ref_string(
         .as_string()
         .ok_or_else(|| boundary_field_error(spec, label, "canonical content ref string", schema_ref))?;
     ContentRef::parse(reference.as_ref()).map(|_| reference.to_string()).map_err(|error| {
-        MoltenError::invalid_harness(format!(
+        Failure::invalid_harness(format!(
             "{} schema validation deny: field {label} expected canonical content ref string using schema {}: {error}",
             spec.family, schema_ref
         ))
@@ -218,8 +218,8 @@ pub(crate) fn boundary_field_error(
     label: &str,
     expected: &str,
     schema_ref: &ContentRef,
-) -> MoltenError {
-    MoltenError::invalid_harness(format!(
+) -> Failure {
+    Failure::invalid_harness(format!(
         "{} schema validation deny: field {label} expected {expected} using schema {}",
         spec.family, schema_ref
     ))

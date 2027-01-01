@@ -24,7 +24,7 @@ pub struct Session {
 
 pub struct Outcome {
     pub response_bytes: Vec<u8>,
-    pub record: crate::system_extension::NativeCallbackValue,
+    pub record: crate::system_extension::GuestCallbackValue,
     pub entry: crate::playback::EffectLogEntry,
 }
 
@@ -127,7 +127,7 @@ impl Session {
             output: output.as_ref(),
         })?;
         let response_ref = crate::codec::content_ref_from_bytes(&response_bytes);
-        let response = crate::system_extension::NativeCallbackValue {
+        let response = crate::system_extension::GuestCallbackValue {
             value_ref: response_ref.clone(),
             bytes: response_bytes,
         };
@@ -167,10 +167,10 @@ fn materialize_blob(
 fn publish_value(
     values: &mut dyn crate::system_extension::NativeCallbackValuePort,
     value: &preserves::IOValue,
-) -> Result<crate::system_extension::NativeCallbackValue> {
+) -> Result<crate::system_extension::GuestCallbackValue> {
     let bytes = crate::codec::canonical_bytes(value).map_err(super::convert)?;
     let value_ref = crate::codec::content_ref_from_bytes(&bytes);
-    let value = crate::system_extension::NativeCallbackValue { value_ref, bytes };
+    let value = crate::system_extension::GuestCallbackValue { value_ref, bytes };
     publish(values, &value)?;
     Ok(value)
 }
@@ -180,7 +180,7 @@ fn publish_bytes(
     value_ref: &str,
     bytes: &[u8],
 ) -> Result<()> {
-    publish(values, &crate::system_extension::NativeCallbackValue {
+    publish(values, &crate::system_extension::GuestCallbackValue {
         value_ref: value_ref.to_string(),
         bytes: bytes.to_vec(),
     })
@@ -188,7 +188,7 @@ fn publish_bytes(
 
 fn publish(
     values: &mut dyn crate::system_extension::NativeCallbackValuePort,
-    value: &crate::system_extension::NativeCallbackValue,
+    value: &crate::system_extension::GuestCallbackValue,
 ) -> Result<()> {
     super::bounded(&value.bytes)?;
     let published = values

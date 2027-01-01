@@ -85,7 +85,7 @@ impl<A: super::super::AuthorityPort, R: super::super::RuntimePort> super::super:
 
 fn require_postcondition(
     action: &super::super::Action,
-    observed: &crate::system_extension::NativeInstanceRecord,
+    observed: &crate::system_extension::GuestInstanceRecord,
 ) -> crate::failures::Result<()> {
     let before = &action.before;
     if observed.instance_id != before.instance_id
@@ -154,8 +154,8 @@ fn require_postcondition(
 }
 
 fn is_upgrade_completed(
-    before: &crate::system_extension::NativeInstanceRecord,
-    observed: &crate::system_extension::NativeInstanceRecord,
+    before: &crate::system_extension::GuestInstanceRecord,
+    observed: &crate::system_extension::GuestInstanceRecord,
     admission_ref: &str,
 ) -> crate::failures::Result<bool> {
     let observed_ref = crate::codec::canonical_hash(&crate::codec::record("host-native-replacement-v1", vec![

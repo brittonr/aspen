@@ -12,7 +12,7 @@ fn service_commits_before_each_freshly_admitted_wake_effect() {
     let profile = profile();
     let actor_key = key();
     let initial = initial_state(&profile, &actor_key);
-    let request = request(&initial, "wake-message", INITIAL_TICK, ActorOperation::Wake { reason: message_wake() });
+    let request = request(&initial, "wake-message", INITIAL_TICK, EntityOperation::Wake { reason: message_wake() });
     let host = host_binding(&profile, &initial);
     let mut commit = MemoryCommitPort::new(CommitMode::Apply);
     let mut effects = MemoryEffectPort::succeeding(WAKE_EFFECT_COUNT);
@@ -28,7 +28,7 @@ fn service_commits_before_each_freshly_admitted_wake_effect() {
     .expect("wake actor");
 
     assert_eq!(outcome.receipt.status, ServiceStatus::Applied);
-    assert_eq!(outcome.final_state.state.phase, ActorPhase::Starting);
+    assert_eq!(outcome.final_state.state.phase, EntityPhase::Starting);
     assert_eq!(effects.admission_calls, WAKE_EFFECT_COUNT);
     assert_eq!(effects.execution_calls, WAKE_EFFECT_COUNT);
     assert_eq!(outcome.effect_observations.len(), WAKE_EFFECT_COUNT);
@@ -47,7 +47,7 @@ fn stale_host_generation_denies_before_storage_or_effects() {
     let profile = profile();
     let actor_key = key();
     let initial = initial_state(&profile, &actor_key);
-    let request = request(&initial, "wake-message", INITIAL_TICK, ActorOperation::Wake { reason: message_wake() });
+    let request = request(&initial, "wake-message", INITIAL_TICK, EntityOperation::Wake { reason: message_wake() });
     let mut host = host_binding(&profile, &initial);
     host.system_extension_generation = host.system_extension_generation.saturating_add(1);
     let mut commit = MemoryCommitPort::new(CommitMode::Apply);
@@ -63,7 +63,7 @@ fn stale_host_generation_denies_before_storage_or_effects() {
     })
     .expect_err("stale host generation");
 
-    assert_eq!(error, Error::Host(ActorIssue::SystemExtensionGenerationMismatch));
+    assert_eq!(error, Error::Host(EntityError::SystemExtensionGenerationMismatch));
     assert_eq!(commit.compare_calls, 0);
     assert_eq!(effects.execution_calls, 0);
 }
@@ -79,7 +79,7 @@ fn capability_rooted_store_reopens_exact_state() {
     let actor_key = key();
     let initial = initial_state(&profile, &actor_key);
     let actor_key_ref = initial.actor_key_ref.clone();
-    let request = request(&initial, "wake-message", INITIAL_TICK, ActorOperation::Wake { reason: message_wake() });
+    let request = request(&initial, "wake-message", INITIAL_TICK, EntityOperation::Wake { reason: message_wake() });
     let mut effects = MemoryEffectPort::succeeding(WAKE_EFFECT_COUNT);
     let mut statuses = MemoryStatusPort::default();
     let expected_state_ref = {
@@ -98,5 +98,5 @@ fn capability_rooted_store_reopens_exact_state() {
     let reopened = Local::open(&storage, ENGINE_EPOCH).expect("reopened actor store");
     let observed = reopened.load(&actor_key_ref).expect("read actor state").expect("published actor state");
     assert_eq!(observed.state_ref, expected_state_ref);
-    assert_eq!(observed.state.phase, ActorPhase::Starting);
+    assert_eq!(observed.state.phase, EntityPhase::Starting);
 }

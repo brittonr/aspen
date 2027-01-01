@@ -10,28 +10,28 @@ fn reservation_and_attempt_transition_commits_together_or_not_at_all() {
     let mut claimed = state.store.claim_reservation(&reservation_ref).expect("claim").expect("claimed");
     let attempt_ref = super::identity::expected_initial_attempt(&claimed);
     // A durable attempt row that the `attempting` attempt write cannot legally replace.
-    let settled = WorldAttemptRecord {
+    let settled = RolloutAttemptRecord {
         reservation_ref: reservation_ref.clone(),
         attempt_ref: attempt_ref.clone(),
-        state: WorldReleaseState::Acknowledged,
+        state: RolloutReleaseState::Acknowledged,
         observation_ref: Some(WorldReleaseObservationRef::new(reference("settled")).expect("observation")),
-        outcome: WorldAttemptOutcome::Succeeded,
+        outcome: RolloutAttemptOutcome::Succeeded,
         external_completion_proven: true,
     };
     state.store.store_attempt(&settled).expect("settled attempt");
-    claimed.state = WorldReleaseState::Attempting;
-    let attempting = WorldAttemptRecord {
+    claimed.state = RolloutReleaseState::Attempting;
+    let attempting = RolloutAttemptRecord {
         reservation_ref: reservation_ref.clone(),
         attempt_ref: attempt_ref.clone(),
-        state: WorldReleaseState::Attempting,
+        state: RolloutReleaseState::Attempting,
         observation_ref: None,
-        outcome: WorldAttemptOutcome::Unknown,
+        outcome: RolloutAttemptOutcome::Unknown,
         external_completion_proven: false,
     };
     assert!(state.store.record_attempt_transition(&claimed, &attempting).is_err());
     // The reservation write staged before the failing attempt write was rolled back with it.
     let stored = state.store.read_reservation(&reservation_ref).expect("read").expect("reservation");
-    assert_eq!(stored.state, WorldReleaseState::Claimed);
+    assert_eq!(stored.state, RolloutReleaseState::Claimed);
     assert_eq!(state.store.read_attempt(&attempt_ref).expect("read"), Some(settled));
 }
 
@@ -45,7 +45,7 @@ fn legacy_crash_between_reservation_and_attempt_writes_is_recoverable() {
     let outcome = super::grants::promote(&mut state, &request);
     let reservation_ref = outcome.committed_reservations[0].reservation_ref.clone();
     let mut reservation = state.store.claim_reservation(&reservation_ref).expect("claim").expect("claimed");
-    reservation.state = WorldReleaseState::Attempting;
+    reservation.state = RolloutReleaseState::Attempting;
     state.store.update_reservation(&reservation).expect("attempting reservation only");
     let attempt_ref = super::identity::expected_initial_attempt(&reservation);
     assert_eq!(state.store.read_attempt(&attempt_ref).expect("read"), None);
@@ -53,10 +53,10 @@ fn legacy_crash_between_reservation_and_attempt_writes_is_recoverable() {
     let recovered = recover_interrupted_attempts(&mut state.store, &mut recovery_receipts).expect("recovery");
     assert_eq!(recovered.len(), 1);
     assert_eq!(recovered[0].attempt_ref, attempt_ref);
-    assert_eq!(recovered[0].state, WorldReleaseState::Uncertain);
+    assert_eq!(recovered[0].state, RolloutReleaseState::Uncertain);
     assert_eq!(recovery_receipts.count, 1);
     let stored = state.store.read_reservation(&reservation_ref).expect("read").expect("reservation");
-    assert_eq!(stored.state, WorldReleaseState::Uncertain);
+    assert_eq!(stored.state, RolloutReleaseState::Uncertain);
     assert!(recover_interrupted_attempts(&mut state.store, &mut receipts()).expect("idle").is_empty());
     let abandoned = abandon_uncertain_for_attempt(AbandonInput {
         store: &mut state.store,
@@ -67,7 +67,7 @@ fn legacy_crash_between_reservation_and_attempt_writes_is_recoverable() {
         observed_unix_seconds: OBSERVED_UNIX_SECONDS,
     })
     .expect("abandon");
-    assert_eq!(abandoned.reservation.state, WorldReleaseState::Abandoned);
+    assert_eq!(abandoned.reservation.state, RolloutReleaseState::Abandoned);
 
     // The attempt's observed result was stored but the reservation stayed `attempting`.
     let mut state = test_state(&request);
@@ -78,24 +78,24 @@ fn legacy_crash_between_reservation_and_attempt_writes_is_recoverable() {
         .expect("claim")
         .expect("claimed");
     let attempt_ref = super::identity::expected_initial_attempt(&reservation);
-    reservation.state = WorldReleaseState::Attempting;
-    let mut attempt = WorldAttemptRecord {
+    reservation.state = RolloutReleaseState::Attempting;
+    let mut attempt = RolloutAttemptRecord {
         reservation_ref: reservation.reservation_ref.clone(),
         attempt_ref: attempt_ref.clone(),
-        state: WorldReleaseState::Attempting,
+        state: RolloutReleaseState::Attempting,
         observation_ref: None,
-        outcome: WorldAttemptOutcome::Unknown,
+        outcome: RolloutAttemptOutcome::Unknown,
         external_completion_proven: false,
     };
     state.store.record_attempt_transition(&reservation, &attempt).expect("attempting");
-    attempt.state = WorldReleaseState::Observed;
-    attempt.outcome = WorldAttemptOutcome::Succeeded;
+    attempt.state = RolloutReleaseState::Observed;
+    attempt.outcome = RolloutAttemptOutcome::Succeeded;
     attempt.observation_ref = Some(WorldReleaseObservationRef::new(reference("legacy-observed")).expect("observation"));
     state.store.store_attempt(&attempt).expect("observed attempt only");
     let recovered = recover_interrupted_attempts(&mut state.store, &mut receipts()).expect("recovery");
     assert_eq!(recovered, vec![attempt]);
     let stored = state.store.read_reservation(&reservation.reservation_ref).expect("read").expect("reservation");
-    assert_eq!(stored.state, WorldReleaseState::Observed);
+    assert_eq!(stored.state, RolloutReleaseState::Observed);
 }
 
 // r[verify molten.world_commit.promotion_atomic_dispatch_and_readback]
@@ -108,7 +108,7 @@ fn update_reservation_rejects_immutable_field_changes() {
     fn other(label: &str) -> String {
         reference(&format!("mutated:{label}"))
     }
-    let mutations: [fn(&mut WorldReleaseReservation); 8] = [
+    let mutations: [fn(&mut RolloutReleaseReservation); 8] = [
         |reservation| reservation.promotion_ref = WorldPromotionPlanRef::new(other("plan")).expect("plan"),
         |reservation| {
             reservation.operation_ref = WorldPromotionOperationRef::new(other("operation")).expect("operation");
@@ -125,13 +125,13 @@ fn update_reservation_rejects_immutable_field_changes() {
     ];
     for mutate in &mutations {
         let mut changed = committed.clone();
-        changed.state = WorldReleaseState::Claimed;
+        changed.state = RolloutReleaseState::Claimed;
         mutate(&mut changed);
         assert!(state.store.update_reservation(&changed).is_err());
         assert_eq!(state.store.read_reservation(&committed.reservation_ref).expect("read"), Some(committed.clone()));
     }
     let mut claimed = committed.clone();
-    claimed.state = WorldReleaseState::Claimed;
+    claimed.state = RolloutReleaseState::Claimed;
     state.store.update_reservation(&claimed).expect("state-only transition");
 }
 
@@ -147,12 +147,12 @@ fn partial_promotion_persistence_reads_back_as_corrupt() {
     let outcome = super::grants::promote(&mut state, &request);
     assert_eq!(
         state.store.read_back_promotion(&outcome.plan).expect("read back"),
-        WorldPromotionReadBackObservation::Reservation
+        RolloutReadBackObservation::Reservation
     );
     super::grants::remove_row(&state.store, reservations_table, outcome.plan.reservations[0].reservation_ref.as_str());
     assert_eq!(
         state.store.read_back_promotion(&outcome.plan).expect("read back"),
-        WorldPromotionReadBackObservation::Corrupt
+        RolloutReadBackObservation::Corrupt
     );
 
     // The successor head and reservations without the promotion record.
@@ -161,7 +161,7 @@ fn partial_promotion_persistence_reads_back_as_corrupt() {
     super::grants::remove_row(&state.store, promotions_table, outcome.plan.plan_ref.as_str());
     assert_eq!(
         state.store.read_back_promotion(&outcome.plan).expect("read back"),
-        WorldPromotionReadBackObservation::Corrupt
+        RolloutReadBackObservation::Corrupt
     );
 
     // Reservations and record without the successor head.
@@ -170,19 +170,16 @@ fn partial_promotion_persistence_reads_back_as_corrupt() {
     super::grants::force_head(&state.store, &outcome.plan.before);
     assert_eq!(
         state.store.read_back_promotion(&outcome.plan).expect("read back"),
-        WorldPromotionReadBackObservation::Corrupt
+        RolloutReadBackObservation::Corrupt
     );
 
     // Nothing written: the prior head is reported.
     let state = test_state(&request);
-    let plan = plan_world_promotion(&request).expect("plan");
-    assert_eq!(
-        state.store.read_back_promotion(&plan).expect("read back"),
-        WorldPromotionReadBackObservation::Prior {
-            head: plan.before.head.clone(),
-            generation: plan.before.generation,
-        }
-    );
+    let plan = plan_rollout(&request).expect("plan");
+    assert_eq!(state.store.read_back_promotion(&plan).expect("read back"), RolloutReadBackObservation::Prior {
+        head: plan.before.head.clone(),
+        generation: plan.before.generation,
+    });
 }
 
 // r[verify molten.world_commit.promotion_atomic_dispatch_and_readback]
@@ -191,12 +188,9 @@ fn partial_promotion_persistence_reads_back_as_corrupt() {
 fn idempotent_replay_survives_reservations_leaving_their_initial_state() {
     let request = promotion_request();
     let (mut state, reservation, _attempt) = super::authority::promoted_with_uncertain_attempt(&request);
-    assert_eq!(reservation.state, WorldReleaseState::Uncertain);
-    let plan = plan_world_promotion(&request).expect("plan");
-    assert_eq!(
-        state.store.read_back_promotion(&plan).expect("read back"),
-        WorldPromotionReadBackObservation::Reservation
-    );
+    assert_eq!(reservation.state, RolloutReleaseState::Uncertain);
+    let plan = plan_rollout(&request).expect("plan");
+    assert_eq!(state.store.read_back_promotion(&plan).expect("read back"), RolloutReadBackObservation::Reservation);
     let replay = super::grants::promote(&mut state, &request);
     assert!(replay.replayed);
     assert!(replay.persistence.shared.quarantine() == transactional_reconciliation_core::QuarantineStatus::Clear);
@@ -207,10 +201,7 @@ fn idempotent_replay_survives_reservations_leaving_their_initial_state() {
     advanced.generation += 1;
     advanced.head = molten_core::world_commit::WorldCommitRef::new(reference("superseding-head")).expect("head");
     super::grants::force_head(&state.store, &advanced);
-    assert_eq!(
-        state.store.read_back_promotion(&plan).expect("read back"),
-        WorldPromotionReadBackObservation::Reservation
-    );
+    assert_eq!(state.store.read_back_promotion(&plan).expect("read back"), RolloutReadBackObservation::Reservation);
     let replay = super::grants::promote(&mut state, &request);
     assert!(replay.replayed);
     assert!(replay.persistence.shared.quarantine() == transactional_reconciliation_core::QuarantineStatus::Clear);
@@ -223,14 +214,14 @@ fn legacy_abandoned_attempts_settle_their_reservations_on_recovery() {
 
     // A pre-change abandon stored the abandoned attempt and left its reservation `uncertain`.
     let (mut state, reservation, mut attempt) = super::authority::promoted_with_uncertain_attempt(&request);
-    attempt.state = WorldReleaseState::Abandoned;
+    attempt.state = RolloutReleaseState::Abandoned;
     state.store.store_attempt(&attempt).expect("abandoned attempt only");
     let mut recovery_receipts = receipts();
     let recovered = recover_interrupted_attempts(&mut state.store, &mut recovery_receipts).expect("recovery");
     assert_eq!(recovered, vec![attempt.clone()]);
     assert_eq!(recovery_receipts.count, 1);
     let stored = state.store.read_reservation(&reservation.reservation_ref).expect("read").expect("reservation");
-    assert_eq!(stored.state, WorldReleaseState::Abandoned);
+    assert_eq!(stored.state, RolloutReleaseState::Abandoned);
     assert!(recover_interrupted_attempts(&mut state.store, &mut receipts()).expect("idle").is_empty());
 
     // A pre-change store left the reservation `attempting` while its initial attempt was abandoned.
@@ -241,20 +232,20 @@ fn legacy_abandoned_attempts_settle_their_reservations_on_recovery() {
         .claim_reservation(&outcome.committed_reservations[0].reservation_ref)
         .expect("claim")
         .expect("claimed");
-    reservation.state = WorldReleaseState::Attempting;
+    reservation.state = RolloutReleaseState::Attempting;
     state.store.update_reservation(&reservation).expect("attempting reservation");
-    let abandoned = WorldAttemptRecord {
+    let abandoned = RolloutAttemptRecord {
         reservation_ref: reservation.reservation_ref.clone(),
         attempt_ref: super::identity::expected_initial_attempt(&reservation),
-        state: WorldReleaseState::Abandoned,
+        state: RolloutReleaseState::Abandoned,
         observation_ref: None,
-        outcome: WorldAttemptOutcome::Unknown,
+        outcome: RolloutAttemptOutcome::Unknown,
         external_completion_proven: false,
     };
     state.store.store_attempt(&abandoned).expect("abandoned attempt row");
     let recovered = recover_interrupted_attempts(&mut state.store, &mut receipts()).expect("recovery");
     assert_eq!(recovered, vec![abandoned.clone()]);
     let stored = state.store.read_reservation(&reservation.reservation_ref).expect("read").expect("reservation");
-    assert_eq!(stored.state, WorldReleaseState::Abandoned);
+    assert_eq!(stored.state, RolloutReleaseState::Abandoned);
     assert_eq!(state.store.read_attempt(&abandoned.attempt_ref).expect("read"), Some(abandoned));
 }

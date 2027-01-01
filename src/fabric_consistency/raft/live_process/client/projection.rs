@@ -46,7 +46,7 @@ pub(super) fn sample(
         crate::codec::u64_value(count as u64),
         crate::codec::string(owner_ref),
         crate::codec::string(health_name(health)),
-        crate::codec::bool_value(state.completed_requests.contains_key(&request)),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(state.completed_requests.contains_key(&request))),
         crate::codec::u64_value(state.current_term),
         // Local restore provenance is observed before peer ingress. Voting
         // admission is a separate recovery protocol, not the source of bytes.
@@ -163,7 +163,7 @@ impl RecoveryHorizon {
                 crate::codec::u64_value(step),
                 crate::codec::u64_value(first_term),
                 crate::codec::u64_value(term),
-                crate::codec::bool_value(true),
+                crate::codec::true_value(),
             ]),
         )?;
         self.is_complete = true;

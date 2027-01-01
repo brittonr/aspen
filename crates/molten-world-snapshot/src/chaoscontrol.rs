@@ -14,10 +14,10 @@ const FACT_IDENTITY_DOMAIN: &str = "onixresearch.molten.world-snapshot.chaoscont
 pub struct ChaosControlSnapshotBinding {
     pub commit_ref: molten_core::world_commit::WorldCommitRef,
     pub profile_ref: molten_core::world_commit::SnapshotProfileRef,
-    pub artifact_root: molten_core::world_commit::WorldRootRef,
-    pub schema_root: molten_core::world_commit::WorldRootRef,
-    pub runtime_profile_root: molten_core::world_commit::WorldRootRef,
-    pub policy_root: molten_core::world_commit::WorldRootRef,
+    pub artifact_root: molten_core::world_commit::RevisionRootRef,
+    pub schema_root: molten_core::world_commit::RevisionRootRef,
+    pub runtime_profile_root: molten_core::world_commit::RevisionRootRef,
+    pub policy_root: molten_core::world_commit::RevisionRootRef,
     pub runtime_abi_ref: String,
     pub memory_format_ref: String,
     pub disk_format_ref: String,
@@ -34,7 +34,7 @@ pub struct ChaosControlSnapshotBinding {
 pub fn map_chaoscontrol_snapshot(
     envelope: &chaoscontrol_snapshot_descriptor::SnapshotDescriptorEnvelope,
     binding: ChaosControlSnapshotBinding,
-) -> molten_node_host::error::Result<molten_core::world_snapshot::SnapshotDescriptor> {
+) -> molten_node_host::error::Result<molten_core::world_snapshot::CheckpointDescriptor> {
     chaoscontrol_snapshot_descriptor::validate_descriptor(&envelope.descriptor)
         .map_err(|error| invalid(format!("ChaosControl descriptor denied: {error:?}")))?;
     let observed_id = chaoscontrol_snapshot_descriptor::descriptor_identity(&envelope.descriptor)
@@ -47,11 +47,11 @@ pub fn map_chaoscontrol_snapshot(
     let facts = cohort_facts(&envelope.descriptor, &binding)?;
     let cohort_ref = identify_cohort(&facts)?;
     let components = descriptor_components(&envelope.descriptor, &binding, &descriptor_ref)?;
-    Ok(molten_core::world_snapshot::SnapshotDescriptor {
-        class: molten_core::world_snapshot::SnapshotClass::Opaque,
+    Ok(molten_core::world_snapshot::CheckpointDescriptor {
+        class: molten_core::world_snapshot::CheckpointClass::Opaque,
         commit_ref: binding.commit_ref,
         profile_ref: binding.profile_ref,
-        cohort: molten_core::world_snapshot::SnapshotCohort { cohort_ref, facts },
+        cohort: molten_core::world_snapshot::CheckpointCohort { cohort_ref, facts },
         components,
         contains_live_handle: false,
         synchronization: None,
@@ -117,47 +117,47 @@ fn descriptor_components(
     descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor,
     binding: &ChaosControlSnapshotBinding,
     descriptor_ref: &str,
-) -> molten_node_host::error::Result<Vec<molten_core::world_snapshot::SnapshotComponent>> {
+) -> molten_node_host::error::Result<Vec<molten_core::world_snapshot::CheckpointComponent>> {
     Ok(vec![
         rooted(
-            molten_core::world_snapshot::SnapshotComponentKind::Artifact,
+            molten_core::world_snapshot::CheckpointComponentKind::Artifact,
             &binding.artifact_root,
             molten_core::world_snapshot::ComponentOwner::Molten,
         ),
         rooted(
-            molten_core::world_snapshot::SnapshotComponentKind::Schema,
+            molten_core::world_snapshot::CheckpointComponentKind::Schema,
             &binding.schema_root,
             molten_core::world_snapshot::ComponentOwner::Molten,
         ),
         rooted(
-            molten_core::world_snapshot::SnapshotComponentKind::RuntimeProfile,
+            molten_core::world_snapshot::CheckpointComponentKind::RuntimeProfile,
             &binding.runtime_profile_root,
             molten_core::world_snapshot::ComponentOwner::Molten,
         ),
         rooted(
-            molten_core::world_snapshot::SnapshotComponentKind::Policy,
+            molten_core::world_snapshot::CheckpointComponentKind::Policy,
             &binding.policy_root,
             molten_core::world_snapshot::ComponentOwner::Molten,
         ),
         opaque_machine_component(descriptor_ref)?,
         opaque_component(
-            molten_core::world_snapshot::SnapshotComponentKind::CpuState,
+            molten_core::world_snapshot::CheckpointComponentKind::CpuState,
             component_ref("cpu-state", &self::projection::msr_indices_value(&descriptor.topology.msr_indices))?,
         ),
         opaque_component(
-            molten_core::world_snapshot::SnapshotComponentKind::Memory,
+            molten_core::world_snapshot::CheckpointComponentKind::Memory,
             component_ref("memory", &self::projection::payload_closure_value(&descriptor.payload))?,
         ),
         opaque_component(
-            molten_core::world_snapshot::SnapshotComponentKind::DeviceState,
+            molten_core::world_snapshot::CheckpointComponentKind::DeviceState,
             component_ref("device-state", &self::projection::devices_value(&descriptor.topology.devices))?,
         ),
         opaque_component(
-            molten_core::world_snapshot::SnapshotComponentKind::DiskState,
+            molten_core::world_snapshot::CheckpointComponentKind::DiskState,
             component_ref("disk-state", &self::projection::guest_artifacts_value(&descriptor.guest_artifacts))?,
         ),
         opaque_component(
-            molten_core::world_snapshot::SnapshotComponentKind::BackendState,
+            molten_core::world_snapshot::CheckpointComponentKind::BackendState,
             component_ref(
                 "backend-state",
                 &molten_preserves_shell::record("backend-state", vec![
@@ -174,11 +174,11 @@ fn descriptor_components(
 }
 
 fn rooted(
-    kind: molten_core::world_snapshot::SnapshotComponentKind,
-    root: &molten_core::world_commit::WorldRootRef,
+    kind: molten_core::world_snapshot::CheckpointComponentKind,
+    root: &molten_core::world_commit::RevisionRootRef,
     owner: molten_core::world_snapshot::ComponentOwner,
-) -> molten_core::world_snapshot::SnapshotComponent {
-    molten_core::world_snapshot::SnapshotComponent {
+) -> molten_core::world_snapshot::CheckpointComponent {
+    molten_core::world_snapshot::CheckpointComponent {
         kind,
         identity: root.as_str().to_string(),
         root: Some(root.clone()),
@@ -188,14 +188,14 @@ fn rooted(
 
 fn opaque_machine_component(
     identity: &str,
-) -> molten_node_host::error::Result<molten_core::world_snapshot::SnapshotComponent> {
-    let root = molten_core::world_commit::WorldRootRef::parse(
+) -> molten_node_host::error::Result<molten_core::world_snapshot::CheckpointComponent> {
+    let root = molten_core::world_commit::RevisionRootRef::parse(
         molten_core::world_commit::RootKind::OpaqueMachineSnapshot,
         identity.to_string(),
     )
     .map_err(|issue| invalid(format!("ChaosControl machine root denied: {issue:?}")))?;
-    Ok(molten_core::world_snapshot::SnapshotComponent {
-        kind: molten_core::world_snapshot::SnapshotComponentKind::MachineDescriptor,
+    Ok(molten_core::world_snapshot::CheckpointComponent {
+        kind: molten_core::world_snapshot::CheckpointComponentKind::MachineDescriptor,
         identity: identity.to_string(),
         root: Some(root),
         owner: molten_core::world_snapshot::ComponentOwner::ChaosControl,
@@ -203,10 +203,10 @@ fn opaque_machine_component(
 }
 
 fn opaque_component(
-    kind: molten_core::world_snapshot::SnapshotComponentKind,
+    kind: molten_core::world_snapshot::CheckpointComponentKind,
     identity: String,
-) -> molten_core::world_snapshot::SnapshotComponent {
-    molten_core::world_snapshot::SnapshotComponent {
+) -> molten_core::world_snapshot::CheckpointComponent {
+    molten_core::world_snapshot::CheckpointComponent {
         kind,
         identity,
         root: None,

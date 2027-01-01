@@ -212,7 +212,7 @@ pub(super) fn transport_value(
             molten_preserves_core::build::string(callee_endpoint_id),
             molten_preserves_core::build::string(session_ref),
             molten_preserves_core::build::u64_value(*generation),
-            molten_preserves_core::build::bool_value(*is_zero_rtt),
+            molten_preserves_core::build::bool_value(molten_preserves_core::build::BooleanAtom::from(*is_zero_rtt)),
         ]),
         super::model::TransportProvenance::LocalInProcess {
             caller_instance_id,

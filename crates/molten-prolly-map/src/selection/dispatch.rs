@@ -15,7 +15,7 @@ macro_rules! dispatch {
 }
 
 impl ProllyBlockStorePort for super::SelectedProllyStore {
-    fn read_block(&self, node_ref: &NodeRef) -> ProllyPortResult<Option<Vec<u8>>> {
+    fn read_block(&self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>> {
         dispatch!(self, store => store.read_block(node_ref))
     }
 
@@ -42,11 +42,11 @@ impl ProllyBlockStorePort for super::SelectedProllyStore {
 }
 
 impl ProllyRetentionPort for super::SelectedProllyStore {
-    fn pin_blocks(&mut self, node_refs: &[NodeRef]) -> ProllyPortResult<()> {
+    fn pin_blocks(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
         dispatch!(self, store => store.pin_blocks(node_refs))
     }
 
-    fn release_pins(&mut self, node_refs: &[NodeRef]) -> ProllyPortResult<()> {
+    fn release_pins(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
         dispatch!(self, store => store.release_pins(node_refs))
     }
 
@@ -57,7 +57,7 @@ impl ProllyRetentionPort for super::SelectedProllyStore {
     fn compare_retention_inventory_and_delete(
         &mut self,
         expected: &ProllyRetentionInventory,
-        candidates: &[NodeRef],
+        candidates: &[PageRef],
     ) -> ProllyPortResult<GcDeletionOutcome> {
         dispatch!(self, store => store.compare_retention_inventory_and_delete(expected, candidates))
     }

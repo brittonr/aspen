@@ -7,7 +7,7 @@ pub(super) fn reference(label: &str) -> String {
 
 pub(super) fn input() -> super::super::domain::CurrentnessInput {
     let subject = super::super::domain::WitnessSubject {
-        branch_id: crate::world_head::WorldBranchId::new("main").unwrap(),
+        branch_id: crate::world_head::TipBranchId::new("main").unwrap(),
         claim_ref: crate::world_head::WorldHeadClaimRef::new(reference("claim")).unwrap(),
         generation: 2,
     };
@@ -94,9 +94,9 @@ pub(super) fn observation(
 pub(super) fn finalization() -> super::super::planning::FinalizationInput {
     let input = input();
     let policy = crate::world_head::WorldHeadPolicyRef::new(reference("policy")).unwrap();
-    let before = crate::world_head::WorldHeadState {
+    let before = crate::world_head::TipState {
         branch_id: input.subject.branch_id.clone(),
-        branch_class: crate::world_head::WorldBranchClass::Local,
+        branch_class: crate::world_head::TipBranchClass::Local,
         head: crate::world_commit::WorldCommitRef::new(reference("before")).unwrap(),
         generation: 1,
         policy_ref: policy.clone(),
@@ -105,24 +105,24 @@ pub(super) fn finalization() -> super::super::planning::FinalizationInput {
         operation_id: input.operation_id.clone(),
         selected_profile: input.selected_profile,
         retained: input.retained.clone(),
-        transition: crate::world_head::WorldHeadTransitionPlan {
+        transition: crate::world_head::TipTransitionPlan {
             claim_ref: input.subject.claim_ref.clone(),
             before: Some(before.clone()),
-            after: crate::world_head::WorldHeadState {
+            after: crate::world_head::TipState {
                 head: crate::world_commit::WorldCommitRef::new(reference("after")).unwrap(),
                 generation: 2,
                 ..before.clone()
             },
             choregraph_before_identity: Some(reference("before")),
             choregraph_after_identity: reference("after"),
-            currentness: crate::world_head::WorldHeadCurrentnessClass::RelativeToObservedStore,
+            currentness: crate::world_head::TipCurrentnessClass::RelativeToObservedStore,
         },
     };
     super::super::planning::FinalizationInput {
         durable_stage: Some(staged.clone()),
         staged,
         current_head: Some(before),
-        authority: crate::world_head::WorldHeadAuthorityObservation {
+        authority: crate::world_head::TipAuthorityObservation {
             authority_ref: crate::world_head::WorldHeadAuthorityRef::new(reference("authority")).unwrap(),
             policy_ref: policy,
             admitted: true,

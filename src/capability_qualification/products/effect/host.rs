@@ -42,7 +42,7 @@ pub(super) fn delivery_input(claim_ref: Option<String>) -> crate::node_service_h
         member: super::SERVICE_ID.to_string(),
         presentation: presentation(),
         claim_ref,
-        ingress: crate::system_extension::NativeIngressEnvelope {
+        ingress: crate::system_extension::GuestIngressEnvelope {
             schema: crate::system_extension::NATIVE_INGRESS_SCHEMA.to_string(),
             request_ref: super::reference("qualification effect ingress request"),
             endpoint_ref: super::reference("qualification effect endpoint"),
@@ -72,8 +72,8 @@ fn presentation() -> crate::system_extension::WorkPresentation {
     }
 }
 
-fn payload() -> crate::system_extension::NativeCallbackValue {
-    crate::system_extension::NativeCallbackValue {
+fn payload() -> crate::system_extension::GuestCallbackValue {
+    crate::system_extension::GuestCallbackValue {
         value_ref: crate::codec::content_ref_from_bytes(super::WORK_PAYLOAD),
         bytes: super::WORK_PAYLOAD.to_vec(),
     }
@@ -125,7 +125,7 @@ impl crate::node_service_hosting::AuthorityPort for Authority {
 /// Runtime port whose native work delivery performs one real child-process
 /// effect through the live bounded execution adapter.
 pub(super) struct ProcessRuntime {
-    instance: crate::system_extension::NativeInstanceRecord,
+    instance: crate::system_extension::GuestInstanceRecord,
     pub(super) effect: super::bounded::LiveEffect,
     attempts: std::rc::Rc<std::cell::Cell<u64>>,
 }
@@ -136,7 +136,7 @@ impl ProcessRuntime {
         shell: &std::path::Path,
     ) -> crate::failures::Result<Self> {
         Ok(Self {
-            instance: crate::system_extension::NativeInstanceRecord {
+            instance: crate::system_extension::GuestInstanceRecord {
                 schema: crate::system_extension::NATIVE_INSTANCE_STATE_SCHEMA.to_string(),
                 instance_id: super::reference("qualification effect instance"),
                 extension_id: super::EXTENSION_ID.to_string(),
@@ -171,7 +171,7 @@ impl ProcessRuntime {
 }
 
 impl crate::node_service_hosting::RuntimePort for ProcessRuntime {
-    fn instance(&self, member: &str) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    fn instance(&self, member: &str) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         if member != super::SERVICE_ID {
             return Err(super::super::super::invalid("unknown qualification effect member"));
         }
@@ -183,7 +183,7 @@ impl crate::node_service_hosting::RuntimePort for ProcessRuntime {
         member: &str,
         action: &crate::node_service_hosting::RuntimeAction,
         _logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         if member != super::SERVICE_ID {
             return Err(super::super::super::invalid("unknown qualification effect member"));
         }
@@ -211,7 +211,7 @@ impl crate::node_service_hosting::RuntimePort for ProcessRuntime {
     fn deliver(
         &mut self,
         member: &str,
-        _ingress: &crate::system_extension::NativeIngressEnvelope,
+        _ingress: &crate::system_extension::GuestIngressEnvelope,
         _logical_tick: u64,
     ) -> crate::failures::Result<crate::node_service_hosting::RuntimeDelivery> {
         if member != super::SERVICE_ID {

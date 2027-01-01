@@ -98,7 +98,7 @@ fn signed_authority_and_closure_verify_with_the_trusted_signer() {
     let closure = read_closure(&closure_path, &signer).expect("closure");
     assert!(grant.admitted);
     assert_eq!(grant.expires_at, EXPIRES_AT);
-    assert!(matches!(grant.target, molten_core::world_promotion::WorldPromotionGrantTarget::Promote { .. }));
+    assert!(matches!(grant.target, molten_core::world_promotion::RolloutPermitTarget::Promote { .. }));
     assert!(closure.complete);
 }
 

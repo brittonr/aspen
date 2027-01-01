@@ -14,7 +14,7 @@ const EFFECT_IDENTITY_DOMAIN: &str = "onixresearch.molten.addressable-actor-effe
 const WAKE_IDENTITY_DOMAIN: &str = "onixresearch.molten.addressable-actor-wake.v1";
 
 #[must_use]
-pub fn identify_actor_key(key: &ActorKey) -> String {
+pub fn identify_entity_key(key: &EntityKey) -> String {
     let mut framed = crate::shared::FramedHasher::new(KEY_IDENTITY_DOMAIN);
     framed.text("schema", &key.schema);
     framed.text("namespace-ref", &key.namespace_ref);
@@ -24,7 +24,7 @@ pub fn identify_actor_key(key: &ActorKey) -> String {
 }
 
 #[must_use]
-pub fn identify_addressable_actor_profile(profile: &AddressableActorProfile) -> String {
+pub fn identify_entity_profile(profile: &EntitySpec) -> String {
     let mut framed = crate::shared::FramedHasher::new(PROFILE_IDENTITY_DOMAIN);
     framed.text("schema", &profile.schema);
     framed.text("profile-id", &profile.profile_id);
@@ -54,7 +54,7 @@ pub fn identify_addressable_actor_profile(profile: &AddressableActorProfile) -> 
 }
 
 #[must_use]
-pub fn identify_actor_state(state: &ActorState) -> String {
+pub fn identify_entity_state(state: &EntityLedger) -> String {
     let mut framed = crate::shared::FramedHasher::new(STATE_IDENTITY_DOMAIN);
     framed.text("schema", &state.schema);
     framed.text("actor-key-ref", &state.actor_key_ref);
@@ -84,7 +84,7 @@ pub fn identify_actor_state(state: &ActorState) -> String {
 }
 
 #[must_use]
-pub fn identify_actor_request(request: &ActorRequest) -> String {
+pub fn identify_entity_request(request: &EntityCall) -> String {
     let mut framed = crate::shared::FramedHasher::new(REQUEST_IDENTITY_DOMAIN);
     framed.text("schema", &request.schema);
     framed.text("operation-id", &request.operation_id);
@@ -99,23 +99,23 @@ pub fn identify_actor_request(request: &ActorRequest) -> String {
 }
 
 #[must_use]
-pub fn identify_actor_wake(reason: &WakeReason) -> String {
+pub fn identify_entity_wake(reason: &WakeReason) -> String {
     let framed = crate::shared::FramedHasher::new(WAKE_IDENTITY_DOMAIN);
     hash_wake(framed, reason).finish()
 }
 
 #[must_use]
-pub fn identify_actor_operation(request_ref: &str, operation: &ActorOperation) -> String {
+pub fn identify_entity_operation(request_ref: &str, operation: &EntityOperation) -> String {
     let mut framed = crate::shared::FramedHasher::new(OPERATION_IDENTITY_DOMAIN);
     framed.text("request-ref", request_ref);
     hash_operation(framed, operation).finish()
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct ActorEffectIdentityInput<'a> {
+pub struct EntityEffectDigestInput<'a> {
     pub request_ref: &'a str,
     pub ordinal: u64,
-    pub kind: ActorEffectIntentKind,
+    pub kind: EntityEffectIntentKind,
     pub actor_key_ref: &'a str,
     pub profile_ref: &'a str,
     pub system_extension_manifest_ref: &'a str,
@@ -127,7 +127,7 @@ pub struct ActorEffectIdentityInput<'a> {
 }
 
 #[must_use]
-pub fn identify_actor_effect(input: ActorEffectIdentityInput<'_>) -> String {
+pub fn identify_entity_effect(input: EntityEffectDigestInput<'_>) -> String {
     let mut framed = crate::shared::FramedHasher::new(EFFECT_IDENTITY_DOMAIN);
     framed.text("request-ref", input.request_ref);
     framed.number("ordinal", input.ordinal);
@@ -145,7 +145,7 @@ pub fn identify_actor_effect(input: ActorEffectIdentityInput<'_>) -> String {
 
 fn hash_survival_matrix(
     mut framed: crate::shared::FramedHasher,
-    matrix: &ActorSurvivalMatrix,
+    matrix: &EntitySurvivalMatrix,
 ) -> crate::shared::FramedHasher {
     framed.text("survival-schema", &matrix.schema);
     framed.number("survival-version", u64::from(matrix.profile_version));
@@ -158,7 +158,7 @@ fn hash_survival_matrix(
 
 fn hash_admission(
     mut framed: crate::shared::FramedHasher,
-    admission: &ActorAdmissionFacts,
+    admission: &EntityAdmissionFacts,
 ) -> crate::shared::FramedHasher {
     framed.text("admission-profile-ref", &admission.profile_ref);
     framed.text("admission-system-extension-manifest-ref", &admission.system_extension_manifest_ref);
@@ -174,12 +174,12 @@ fn hash_admission(
     framed
 }
 
-fn hash_operation(mut framed: crate::shared::FramedHasher, operation: &ActorOperation) -> crate::shared::FramedHasher {
+fn hash_operation(mut framed: crate::shared::FramedHasher, operation: &EntityOperation) -> crate::shared::FramedHasher {
     framed.text("operation-kind", operation.kind());
     match operation {
-        ActorOperation::Wake { reason } => return hash_wake(framed, reason),
-        ActorOperation::StartSucceeded { wake_ref } => framed.text("wake-ref", wake_ref),
-        ActorOperation::IdleSleep {
+        EntityOperation::Wake { reason } => return hash_wake(framed, reason),
+        EntityOperation::StartSucceeded { wake_ref } => framed.text("wake-ref", wake_ref),
+        EntityOperation::IdleSleep {
             checkpoint_ref,
             pending_mailbox_items,
             unresolved_effects,
@@ -188,19 +188,19 @@ fn hash_operation(mut framed: crate::shared::FramedHasher, operation: &ActorOper
             framed.number("pending-mailbox-items", u64::from(*pending_mailbox_items));
             framed.number("unresolved-effects", u64::from(*unresolved_effects));
         }
-        ActorOperation::BeginDrain | ActorOperation::Stop => {}
-        ActorOperation::DrainSucceeded {
+        EntityOperation::BeginDrain | EntityOperation::Stop => {}
+        EntityOperation::DrainSucceeded {
             checkpoint_ref,
             remaining_items,
         } => {
             framed.text("checkpoint-ref", checkpoint_ref);
             framed.number("remaining-items", u64::from(*remaining_items));
         }
-        ActorOperation::Degrade { failure_ref } | ActorOperation::RecoveryFailed { failure_ref } => {
+        EntityOperation::Degrade { failure_ref } | EntityOperation::RecoveryFailed { failure_ref } => {
             framed.text("failure-ref", failure_ref);
         }
-        ActorOperation::BeginRecovery { checkpoint_ref } => framed.text("checkpoint-ref", checkpoint_ref),
-        ActorOperation::RecoverySucceeded {
+        EntityOperation::BeginRecovery { checkpoint_ref } => framed.text("checkpoint-ref", checkpoint_ref),
+        EntityOperation::RecoverySucceeded {
             checkpoint_ref,
             restored_classes,
             durable_state_ref,
@@ -211,7 +211,7 @@ fn hash_operation(mut framed: crate::shared::FramedHasher, operation: &ActorOper
             }
             framed.text("durable-state-ref", durable_state_ref);
         }
-        ActorOperation::CompleteDelivery {
+        EntityOperation::CompleteDelivery {
             delivery_item_ref,
             delivery_token_ref,
             semantic_event_ref,
@@ -222,8 +222,8 @@ fn hash_operation(mut framed: crate::shared::FramedHasher, operation: &ActorOper
             framed.text("semantic-event-ref", semantic_event_ref);
             framed.text("semantic-commit-ref", semantic_commit_ref);
         }
-        ActorOperation::RecordUnknownEffect { effect_ref } => framed.text("effect-ref", effect_ref),
-        ActorOperation::ResolveUnknownEffect {
+        EntityOperation::RecordUnknownEffect { effect_ref } => framed.text("effect-ref", effect_ref),
+        EntityOperation::ResolveUnknownEffect {
             effect_ref,
             resolution_ref,
             checkpoint_ref,

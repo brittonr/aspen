@@ -9,18 +9,18 @@ const SOURCE_CAPACITY: u64 = MAX_WORLD_DISTRIBUTION_BYTES;
 // r[verify molten.world_distribution.closure]
 // r[verify molten.world_distribution.partial]
 #[test]
-fn world_projection_and_resume_are_deterministic_and_non_authoritative() {
+fn replica_projection_and_resume_are_deterministic_and_non_authoritative() {
     let projection = fixture_projection();
     let partial =
-        plan_world_closure(&projection, &sync_context(Vec::new(), crate::dag_sync::DagSyncStrategy::Resumable))
+        plan_replica_bundle(&projection, &sync_context(Vec::new(), crate::dag_sync::GraphPullStrategy::Resumable))
             .expect("partial world closure plan");
     assert!(!partial.complete);
     assert_eq!(partial.missing.len(), projection.objects.len());
     assert!(!partial.activation_authorized);
 
     let first_verified = partial.shared_plan.missing.first().expect("missing object").clone();
-    let mut resume_context = sync_context(Vec::new(), crate::dag_sync::DagSyncStrategy::Resumable);
-    resume_context.progress = Some(crate::dag_sync::DagSyncProgress {
+    let mut resume_context = sync_context(Vec::new(), crate::dag_sync::GraphPullStrategy::Resumable);
+    resume_context.progress = Some(crate::dag_sync::GraphPullProgress {
         epoch_ref: partial.shared_plan.epoch_ref.clone(),
         generation: partial.shared_plan.generation,
         strategy: partial.shared_plan.strategy,
@@ -31,20 +31,22 @@ fn world_projection_and_resume_are_deterministic_and_non_authoritative() {
         verified: vec![first_verified.clone()],
         steps_completed: 1,
     });
-    let resumed = plan_world_closure(&projection, &resume_context).expect("resumed world closure plan");
+    let resumed = plan_replica_bundle(&projection, &resume_context).expect("resumed world closure plan");
     assert!(!resumed.shared_plan.missing.contains(&first_verified));
     assert_eq!(resumed.shared_plan.missing.len() + 1, partial.shared_plan.missing.len());
 
     let inventory = projection.objects.iter().map(|object| object.object_ref.clone()).collect();
     let complete =
-        plan_world_closure(&projection, &sync_context(inventory, crate::dag_sync::DagSyncStrategy::Resumable))
+        plan_replica_bundle(&projection, &sync_context(inventory, crate::dag_sync::GraphPullStrategy::Resumable))
             .expect("complete world closure plan");
     assert!(complete.complete);
     assert!(complete.missing.is_empty());
     let repeated_inventory = projection.objects.iter().map(|object| object.object_ref.clone()).collect();
-    let repeated =
-        plan_world_closure(&projection, &sync_context(repeated_inventory, crate::dag_sync::DagSyncStrategy::Resumable))
-            .expect("repeated world closure plan");
+    let repeated = plan_replica_bundle(
+        &projection,
+        &sync_context(repeated_inventory, crate::dag_sync::GraphPullStrategy::Resumable),
+    )
+    .expect("repeated world closure plan");
     assert_eq!(complete.shared_plan.plan_ref, repeated.shared_plan.plan_ref);
 }
 
@@ -57,24 +59,24 @@ fn projection_rejects_identity_substitution_missing_roots_and_cycles() {
     substituted.requested = wrong.clone();
     substituted.commits[1].commit_ref = wrong;
     assert!(matches!(
-        project_world_dag(&substituted),
-        Err(issues) if issues.iter().any(|issue| matches!(issue, WorldDistributionIssue::CommitIdentityMismatch(_)))
+        project_replica_dag(&substituted),
+        Err(issues) if issues.iter().any(|issue| matches!(issue, ReplicaMeshIssue::CommitIdentityMismatch(_)))
     ));
 
     let mut missing = input.clone();
     let removed = missing.roots.pop().expect("root fixture");
     assert!(matches!(
-        project_world_dag(&missing),
-        Err(issues) if issues.contains(&WorldDistributionIssue::MissingRoot(removed.root.as_str().to_string()))
+        project_replica_dag(&missing),
+        Err(issues) if issues.contains(&ReplicaMeshIssue::MissingRoot(removed.root.as_str().to_string()))
     ));
 
     let mut cyclic = input;
     let child = cyclic.commits[1].commit_ref.clone();
     cyclic.commits[0].core.parents = vec![child];
-    let projection = project_world_dag(&cyclic).expect("cycle remains a graph planning concern");
+    let projection = project_replica_dag(&cyclic).expect("cycle remains a graph planning concern");
     assert!(matches!(
-        plan_world_closure(&projection, &sync_context(Vec::new(), crate::dag_sync::DagSyncStrategy::Full)),
-        Err(issues) if issues.iter().any(|issue| matches!(issue, WorldDistributionIssue::DagPlanningDenied(message) if message.contains("Cycle")))
+        plan_replica_bundle(&projection, &sync_context(Vec::new(), crate::dag_sync::GraphPullStrategy::Full)),
+        Err(issues) if issues.iter().any(|issue| matches!(issue, ReplicaMeshIssue::DagPlanningDenied(message) if message.contains("Cycle")))
     ));
 }
 
@@ -83,7 +85,7 @@ fn projection_rejects_identity_substitution_missing_roots_and_cycles() {
 fn replication_plan_reuses_generic_policy_and_rejects_unsolicited_objects() {
     let projection = fixture_projection();
     let profile = replication_profile();
-    let manifest = world_replication_manifest(&projection, &profile).expect("world replication manifest");
+    let manifest = replica_mirroring_manifest(&projection, &profile).expect("world replication manifest");
     let source_peer = reference("source-peer");
     let inventory = crate::content_replication::Inventory {
         replicas: manifest
@@ -105,7 +107,7 @@ fn replication_plan_reuses_generic_policy_and_rejects_unsolicited_objects() {
             })
             .collect(),
     };
-    let request = WorldReplicationPlanRequest {
+    let request = ReplicaReplicationPlanRequest {
         profile: profile.clone(),
         inventory: inventory.clone(),
         peers: vec![crate::content_replication::Peer {
@@ -119,7 +121,7 @@ fn replication_plan_reuses_generic_policy_and_rejects_unsolicited_objects() {
         history: Vec::new(),
         observed_tick: CURRENT_GENERATION,
     };
-    let plan = plan_world_replication(&projection, &request).expect("world replication plan");
+    let plan = plan_replica_mirroring(&projection, &request).expect("world replication plan");
     assert!(!plan.activation_authorized);
     assert!(plan.shared_plan.actions.iter().all(|action| action.preserve_protected_form));
     assert!(plan.shared_plan.actions.iter().all(|action| action.cleanup_authority_ref.is_none()));
@@ -140,14 +142,14 @@ fn replication_plan_reuses_generic_policy_and_rejects_unsolicited_objects() {
         cleanup_clearance_ref: None,
     });
     assert!(matches!(
-        plan_world_replication(&projection, &unsolicited),
-        Err(issues) if issues.iter().any(|issue| matches!(issue, WorldDistributionIssue::ReplicationObjectUnsolicited(_)))
+        plan_replica_mirroring(&projection, &unsolicited),
+        Err(issues) if issues.iter().any(|issue| matches!(issue, ReplicaMeshIssue::ReplicationObjectUnsolicited(_)))
     ));
 }
 
 #[test]
 fn activation_requires_complete_typed_current_admission() {
-    let admitted = admit_world_activation(&WorldActivationFacts {
+    let admitted = admit_replica_activation(&ReplicaActivationFacts {
         closure_complete: true,
         domains_verified: true,
         schemas_admitted: true,
@@ -157,7 +159,7 @@ fn activation_requires_complete_typed_current_admission() {
     });
     assert!(admitted.admitted);
 
-    let denied = admit_world_activation(&WorldActivationFacts {
+    let denied = admit_replica_activation(&ReplicaActivationFacts {
         closure_complete: false,
         domains_verified: true,
         schemas_admitted: true,

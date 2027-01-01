@@ -16,19 +16,19 @@ impl Queue {
         let mut policy = policy();
         policy.ready_capacity = 2;
         let profile = time_profile();
-        let manifest = DeliveryManifest {
+        let manifest = DispatchManifest {
             schema: DELIVERY_MANIFEST_SCHEMA.to_string(),
             extension_id: "actor-delivery".to_string(),
             service_id: "actor-delivery-service".to_string(),
             service_generation: 1,
             implementation_ref: reference("implementation"),
             time_profile_ref: profile.profile_ref.clone(),
-            policy_ref: identify_delivery_policy(&policy),
+            policy_ref: identify_dispatch_policy(&policy),
             port_bindings: REQUIRED_DELIVERY_PORTS
                 .into_iter()
                 .map(|port| (port.to_string(), reference(port)))
                 .collect(),
-            non_claims: required_delivery_non_claims(),
+            non_claims: required_dispatch_non_claims(),
         };
         let local = crate::coordination_delivery::Local::open(&storage, 1).expect("actual delivery owner");
         let clock = crate::fabric_time::VirtualClockAdapter::new(&profile, 0, 0).expect("clock");
@@ -38,7 +38,7 @@ impl Queue {
             storage,
             bridge,
         };
-        queue.persist(DeliveryState::empty("actor-queue", &queue.bridge.manifest.policy_ref, 1, 1));
+        queue.persist(DispatchLedger::empty("actor-queue", &queue.bridge.manifest.policy_ref, 1, 1));
         queue
     }
 
@@ -66,9 +66,9 @@ impl Queue {
         }
     }
 
-    fn enqueue(&self, label: &str) -> DeliveryRequest {
+    fn enqueue(&self, label: &str) -> DispatchCall {
         let item_ref = reference(label);
-        observed_request(&self.bridge.manifest, &format!("{label}-enqueue"), DeliveryOperation::Enqueue {
+        observed_request(&self.bridge.manifest, &format!("{label}-enqueue"), DispatchOperation::Enqueue {
             item_ref: item_ref.clone(),
             content_ref: item_ref.clone(),
             metadata_ref: item_ref,
@@ -80,7 +80,7 @@ impl Queue {
         self.bridge.local.load("actor-queue").expect("actual owner read").expect("retained queue")
     }
 
-    fn persist(&mut self, state: DeliveryState) {
+    fn persist(&mut self, state: DispatchLedger) {
         let prior = self.bridge.local.load("actor-queue").expect("current owner head");
         let observation = self
             .bridge
@@ -98,16 +98,16 @@ impl Queue {
         assert_eq!(observation.disposition, crate::coordination_delivery::CommitDisposition::Applied);
     }
 
-    fn apply(&mut self, request: &DeliveryRequest) -> Option<DeliveryToken> {
+    fn apply(&mut self, request: &DispatchCall) -> Option<DispatchToken> {
         let prior = self.state();
-        let transition = plan_delivery_transition(&DeliveryTransitionInput {
+        let transition = plan_dispatch_step(&DispatchStepInput {
             manifest: &self.bridge.manifest,
             policy: &self.bridge.policy,
             time_profile: &self.bridge.time_profile,
             state: &prior.state,
             request,
         });
-        assert_eq!(transition.decision, DeliveryDecisionKind::Applied, "{:?}", transition.issue);
+        assert_eq!(transition.decision, DispatchDecisionKind::Applied, "{:?}", transition.issue);
         self.persist(transition.next_state);
         transition.token
     }
@@ -124,7 +124,7 @@ fn request_resumes_after_fifo_predecessor_at_same_and_later_ticks() {
         queue.apply(&newer);
         let older_ref = reference("older");
         let newer_ref = reference("newer");
-        let mut claim = observed_request(&queue.bridge.manifest, "newer-claim", DeliveryOperation::Claim);
+        let mut claim = observed_request(&queue.bridge.manifest, "newer-claim", DispatchOperation::Claim);
         let queued = queue.state();
         assert!(queue.bridge.retained_enqueue(&newer).expect("exact retained enqueue"));
         assert_eq!(queue.bridge.claimable_item(&claim).expect("current FIFO preview"), Some(older_ref.clone()));
@@ -132,11 +132,11 @@ fn request_resumes_after_fifo_predecessor_at_same_and_later_ticks() {
         assert!(queue.bridge.active_token("actor-queue", &older_ref).expect("X token").is_none());
         assert!(queue.bridge.active_token("actor-queue", &newer_ref).expect("Y token").is_none());
 
-        let claim_older = observed_request(&queue.bridge.manifest, "older-claim", DeliveryOperation::Claim);
+        let claim_older = observed_request(&queue.bridge.manifest, "older-claim", DispatchOperation::Claim);
         let token = queue.apply(&claim_older).expect("X claimed by its own request");
         assert_eq!(token.item_ref, older_ref);
         let mut acknowledge =
-            observed_request(&queue.bridge.manifest, "older-ack", DeliveryOperation::Acknowledge { token });
+            observed_request(&queue.bridge.manifest, "older-ack", DispatchOperation::Acknowledge { token });
         acknowledge.authority_refs.push(queue.bridge.policy.completion_authority_ref.clone());
         queue.apply(&acknowledge);
 
@@ -147,7 +147,7 @@ fn request_resumes_after_fifo_predecessor_at_same_and_later_ticks() {
         queue = queue.reopen();
         claim.logical_tick = resume_tick;
         let before_resume = queue.state();
-        let repeated_enqueue = plan_delivery_transition(&DeliveryTransitionInput {
+        let repeated_enqueue = plan_dispatch_step(&DispatchStepInput {
             manifest: &queue.bridge.manifest,
             policy: &queue.bridge.policy,
             time_profile: &queue.bridge.time_profile,
@@ -155,10 +155,10 @@ fn request_resumes_after_fifo_predecessor_at_same_and_later_ticks() {
             request: &newer,
         });
         if resume_tick == 2 {
-            assert_eq!(repeated_enqueue.decision, DeliveryDecisionKind::DuplicateReplay);
+            assert_eq!(repeated_enqueue.decision, DispatchDecisionKind::DuplicateReplay);
         } else {
-            assert_eq!(repeated_enqueue.decision, DeliveryDecisionKind::Denied);
-            assert_eq!(repeated_enqueue.issue, Some(DeliveryIssue::ItemAlreadyExists));
+            assert_eq!(repeated_enqueue.decision, DispatchDecisionKind::Denied);
+            assert_eq!(repeated_enqueue.issue, Some(DispatchError::ItemAlreadyExists));
         }
         assert_eq!(repeated_enqueue.next_state, before_resume.state);
         assert!(queue.bridge.retained_enqueue(&newer).expect("same Y survives retry tick"));
@@ -212,11 +212,11 @@ fn active_terminal_and_ambiguous_rows_cannot_resume_as_ready_work() {
         let enqueue = queue.enqueue("newer");
         queue.apply(&enqueue);
         let ready = queue.state().state.ready[&reference("newer")].clone();
-        let claim = observed_request(&queue.bridge.manifest, "newer-claim", DeliveryOperation::Claim);
+        let claim = observed_request(&queue.bridge.manifest, "newer-claim", DispatchOperation::Claim);
         let token = queue.apply(&claim).expect("claimed Y");
         if location == "completed" {
             let mut ack =
-                observed_request(&queue.bridge.manifest, "newer-ack", DeliveryOperation::Acknowledge { token });
+                observed_request(&queue.bridge.manifest, "newer-ack", DispatchOperation::Acknowledge { token });
             ack.authority_refs.push(queue.bridge.policy.completion_authority_ref.clone());
             queue.apply(&ack);
         } else if location != "active" {
@@ -226,7 +226,7 @@ fn active_terminal_and_ambiguous_rows_cannot_resume_as_ready_work() {
                 state.ready.insert(reference("newer"), ready);
             } else {
                 state.in_flight.clear();
-                state.dead_letter.insert(reference("newer"), DeadLetterDelivery {
+                state.dead_letter.insert(reference("newer"), DeadLetterDispatch {
                     item: ready.item,
                     entered_at_tick: 2,
                     cycle: ready.cycle,

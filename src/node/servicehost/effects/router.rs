@@ -36,7 +36,7 @@ impl crate::node_service_hosting::NativeEffectRouter for Scope {
         let has_unresolved_effect = instance
             .unresolved
             .iter()
-            .any(|operation| operation.kind == crate::system_extension::NativeOperationKind::Effect);
+            .any(|operation| operation.kind == crate::system_extension::GuestOperationKind::Effect);
         let is_running_instance = instance.lifecycle.generation.get() == self.configuration.generation
             && instance.lifecycle.phase == crate::system_extension::LifecyclePhase::Running
             && !has_unresolved_effect;

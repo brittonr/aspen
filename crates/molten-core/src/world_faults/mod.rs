@@ -5,21 +5,6 @@
 //! meaning. Shell adapters own interruption, restart, durable observation, and
 //! receipt persistence. Subsystem cores retain operation and recovery policy.
 
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "public world-fault names preserve the protocol domain when consumers import them"
-    )
-)]
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "bounded encoders and validators mutate preallocated byte and diagnostic vectors"
-    )
-)]
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;

@@ -30,9 +30,9 @@ pub const MAX_DIFF_RECORDS: u32 = 8_192;
 pub const MAX_GRAPH_FACTS: u32 = 16_384;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ProfileRef(String);
+pub struct SpecRef(String);
 
-impl ProfileRef {
+impl SpecRef {
     pub fn new(value: String) -> Self {
         Self(value)
     }
@@ -43,7 +43,7 @@ impl ProfileRef {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ProllyLimits {
+pub struct MerkleLimits {
     pub max_key_bytes: u32,
     pub max_value_bytes: u32,
     pub max_entries: u32,
@@ -53,7 +53,7 @@ pub struct ProllyLimits {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProllyProfile {
+pub struct MerkleSpec {
     pub schema: String,
     pub format: String,
     pub format_version: u32,
@@ -74,6 +74,6 @@ pub struct ProllyProfile {
     pub leaf_domain: String,
     pub internal_domain: String,
     pub root_domain: String,
-    pub limits: ProllyLimits,
-    pub profile_ref: ProfileRef,
+    pub limits: MerkleLimits,
+    pub profile_ref: SpecRef,
 }

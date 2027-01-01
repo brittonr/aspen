@@ -12,16 +12,16 @@ pub struct LocalLogicalSnapshot {
     pub(super) root: molten_node_host::node_state::DirectoryRoot,
     pub(super) trusted_signer: ed25519_dalek::VerifyingKey,
     pub(super) destination_ref: String,
-    pub(super) cohort: SnapshotCohort,
+    pub(super) cohort: CheckpointCohort,
     pub(super) state: std::rc::Rc<std::cell::RefCell<RestoreState>>,
 }
 
 #[derive(Default)]
 pub(super) struct RestoreState {
-    pub descriptor: Option<SnapshotDescriptor>,
+    pub descriptor: Option<CheckpointDescriptor>,
     pub descriptor_ref: String,
-    pub verified: std::collections::BTreeMap<SnapshotComponentKind, Vec<u8>>,
-    pub restored: std::collections::BTreeSet<SnapshotComponentKind>,
+    pub verified: std::collections::BTreeMap<CheckpointComponentKind, Vec<u8>>,
+    pub restored: std::collections::BTreeSet<CheckpointComponentKind>,
     pub store: Option<super::localruntime::RuntimeStore>,
     pub admission_ref: Option<String>,
     pub activation_attempted: bool,
@@ -55,7 +55,7 @@ impl LocalLogicalSnapshot {
     pub fn destination_ref(&self) -> &str {
         &self.destination_ref
     }
-    pub fn observed_cohort(&self) -> &SnapshotCohort {
+    pub fn observed_cohort(&self) -> &CheckpointCohort {
         &self.cohort
     }
 
@@ -64,7 +64,7 @@ impl LocalLogicalSnapshot {
         &self,
         image: &super::localprofile::LogicalRuntimeImage,
         commit: molten_core::world_commit::WorldCommitRef,
-    ) -> molten_node_host::error::Result<SnapshotDescriptor> {
+    ) -> molten_node_host::error::Result<CheckpointDescriptor> {
         let descriptor = super::localprofile::image_descriptor(image, self.cohort.clone(), commit)?;
         for (kind, bytes) in image.projections(&self.cohort)? {
             let directory = molten_node_host::node_state::RelativePath::parse(&format!(
@@ -77,11 +77,11 @@ impl LocalLogicalSnapshot {
         Ok(descriptor)
     }
 
-    pub fn component_identity(&self, kind: SnapshotComponentKind) -> molten_node_host::error::Result<String> {
+    pub fn component_identity(&self, kind: CheckpointComponentKind) -> molten_node_host::error::Result<String> {
         Ok(molten_preserves_shell::content_ref_from_bytes(&self.component_payload(kind)?))
     }
 
-    fn component_payload(&self, kind: SnapshotComponentKind) -> molten_node_host::error::Result<Vec<u8>> {
+    fn component_payload(&self, kind: CheckpointComponentKind) -> molten_node_host::error::Result<Vec<u8>> {
         let storage = self.root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
         let tree = storage
             .existing_subdir(&molten_node_host::node_state::RelativePath::parse(&format!(
@@ -110,7 +110,7 @@ impl LocalLogicalSnapshot {
         let state = self.state.borrow();
         let bytes = state
             .verified
-            .get(&SnapshotComponentKind::DurableState)
+            .get(&CheckpointComponentKind::DurableState)
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("runtime image missing"))?;
         let image = super::localprofile::LogicalRuntimeImage::from_bytes(bytes)?;
         if image.projections(&self.cohort)? != state.verified || image.policy_ref != self.current_policy_ref()? {
@@ -135,10 +135,10 @@ pub struct LocalLogicalRestoreOutcome {
 // r[impl molten.world_snapshot.runtime_spine_activation]
 pub fn restore_local_logical_snapshot(
     adapter: LocalLogicalSnapshot,
-    descriptor: &SnapshotDescriptor,
-    expected_destination: &SnapshotCohort,
+    descriptor: &CheckpointDescriptor,
+    expected_destination: &CheckpointCohort,
 ) -> molten_node_host::error::Result<LocalLogicalRestoreOutcome> {
-    if descriptor.class != SnapshotClass::Logical
+    if descriptor.class != CheckpointClass::Logical
         || descriptor.profile_ref.as_str() != local_logical_profile_ref()?
         || expected_destination != &adapter.cohort
     {
@@ -187,7 +187,7 @@ pub fn restore_local_logical_snapshot(
 impl SnapshotMaterializationPort for LocalLogicalSnapshot {
     fn observe_component(
         &mut self,
-        component: &SnapshotComponent,
+        component: &CheckpointComponent,
     ) -> molten_node_host::error::Result<SnapshotMaterializationObservation> {
         let bytes = self.component_payload(component.kind)?;
         let identity = molten_preserves_shell::content_ref_from_bytes(&bytes);
@@ -208,9 +208,9 @@ impl SnapshotMaterializationPort for LocalLogicalSnapshot {
 impl CurrentSnapshotAdmissionPort for LocalLogicalSnapshot {
     fn observe_current(
         &mut self,
-        descriptor: &SnapshotDescriptor,
+        descriptor: &CheckpointDescriptor,
         descriptor_ref: &str,
-        destination: &SnapshotCohort,
+        destination: &CheckpointCohort,
     ) -> molten_node_host::error::Result<SnapshotAdmissionObservation> {
         if destination != &self.cohort {
             return Err(molten_node_host::error::Failure::invalid_harness("destination cohort is not observed"));

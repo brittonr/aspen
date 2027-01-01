@@ -48,7 +48,9 @@ fn metadata_oracle(metadata: &ResourceMetadata) -> IoValue {
         io_record("owner-ref", vec![
             io_string(&owner.resource_ref),
             io_string(&owner.resource_type),
-            molten_preserves_shell::bool_value(owner.block_delete_on_deletion),
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
+                owner.block_delete_on_deletion,
+            )),
         ])
     });
     io_record("resource-metadata-v1", vec![
@@ -203,7 +205,7 @@ fn admission_receipt_and_commit_plan_match_the_iovalue_oracle() {
     });
     let receipt_oracle = io_record("resource-admission-receipt-v1", vec![
         io_symbol(result.operation.as_str()),
-        molten_preserves_shell::bool_value(result.pass),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(result.pass)),
         io_record("phases", vec![io_sequence(phases.collect())]),
         io_optional_ref(Some(&plan_ref)),
         diagnostics(&result.diagnostics),

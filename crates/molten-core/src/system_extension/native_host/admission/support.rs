@@ -2,7 +2,7 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub(super) fn executable_refs(evidence: &super::super::NativeExecutableEvidence) -> [(&'static str, &str); 14] {
+pub(super) fn executable_refs(evidence: &super::super::GuestExecutableEvidence) -> [(&'static str, &str); 14] {
     [
         ("executable-ref", &evidence.executable_ref),
         ("executable-bytes-ref", &evidence.executable_bytes_ref),
@@ -21,7 +21,7 @@ pub(super) fn executable_refs(evidence: &super::super::NativeExecutableEvidence)
     ]
 }
 
-pub(super) fn ingress_refs(ingress: &super::super::NativeIngressEnvelope) -> [(&'static str, &str); 8] {
+pub(super) fn ingress_refs(ingress: &super::super::GuestIngressEnvelope) -> [(&'static str, &str); 8] {
     [
         ("request-ref", &ingress.request_ref),
         ("endpoint-ref", &ingress.endpoint_ref),
@@ -34,29 +34,29 @@ pub(super) fn ingress_refs(ingress: &super::super::NativeIngressEnvelope) -> [(&
     ]
 }
 
-pub(super) fn validate_token(field: &'static str, value: &str, issues: &mut Vec<super::NativeHostIssue>) {
+pub(super) fn validate_token(field: &'static str, value: &str, issues: &mut Vec<super::GuestDaemonIssue>) {
     if value.is_empty() {
-        issues.push(super::NativeHostIssue::EmptyField(field));
+        issues.push(super::GuestDaemonIssue::EmptyField(field));
     } else if !super::super::super::valid_token(value) {
-        issues.push(super::NativeHostIssue::MalformedToken {
+        issues.push(super::GuestDaemonIssue::MalformedToken {
             field,
             value: value.to_string(),
         });
     }
 }
 
-pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<super::NativeHostIssue>) {
+pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<super::GuestDaemonIssue>) {
     if value.is_empty() {
-        issues.push(super::NativeHostIssue::EmptyField(field));
+        issues.push(super::GuestDaemonIssue::EmptyField(field));
     } else if !super::super::super::valid_ref(value) {
-        issues.push(super::NativeHostIssue::MalformedRef {
+        issues.push(super::GuestDaemonIssue::MalformedRef {
             field,
             value: value.to_string(),
         });
     }
 }
 
-pub fn native_identity_ref(parts: &[&str]) -> String {
+pub fn guest_identity_ref(parts: &[&str]) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"molten-native-host-v2\0");
     for part in parts {

@@ -29,7 +29,7 @@ pub fn collect_live_host_snapshot_with_work_root(
         std::path::Path::new("/proc/device-tree/compatible"),
         4_096,
     );
-    let has_kfd = molten_node_host::compute_agent::host_fs::is_device_node_present(std::path::Path::new("/dev/kfd"));
+    let has_kfd = molten_node_host::compute_agent::host_fs::is_device_path_present(std::path::Path::new("/dev/kfd"));
     let cpu_entries = collect_cpu_entries();
     let (drm_cards, drm_connectors) = collect_drm_entries();
     let free_storage_mib = collect_free_storage_mib(work_root);

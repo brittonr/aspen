@@ -51,7 +51,7 @@ pub struct RevokedCapabilityRecord {
 /// Host-side priority revocation enforcement summary returned after fencing the grant fence and
 /// retracting bound Continuity dataspace assertions.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HostRevocationEnforcementOutcome {
+pub struct RevocationEnforcementOutcome {
     pub revocation_id: String,
     pub capability_id: String,
     pub new_observe_generation: u64,
@@ -126,7 +126,7 @@ impl ObservePriorityRevocationLane {
 }
 
 /// Host enforcement context passed to [`ObservePriorityRevocationLane::apply_revocation`].
-pub struct HostEnforcementInput<'a> {
+pub struct EnforcementInput<'a> {
     pub authenticated_sender: &'a str,
     pub replica: Option<&'a mut molten_dataspace_core::continuity::ContinuityDataspaceReplica>,
     pub now_tick: u64,
@@ -148,9 +148,9 @@ impl ObservePriorityRevocationLane {
     pub fn apply_revocation(
         &mut self,
         directive: &PriorityRevocationDirective,
-        input: HostEnforcementInput<'_>,
-    ) -> Result<HostRevocationEnforcementOutcome, PriorityRevocationLaneError> {
-        let HostEnforcementInput {
+        input: EnforcementInput<'_>,
+    ) -> Result<RevocationEnforcementOutcome, PriorityRevocationLaneError> {
+        let EnforcementInput {
             authenticated_sender,
             replica,
             now_tick,
@@ -199,7 +199,7 @@ impl ObservePriorityRevocationLane {
             });
         }
 
-        Ok(HostRevocationEnforcementOutcome {
+        Ok(RevocationEnforcementOutcome {
             revocation_id: directive.revocation_id.clone(),
             capability_id: directive.capability_id.clone(),
             new_observe_generation,

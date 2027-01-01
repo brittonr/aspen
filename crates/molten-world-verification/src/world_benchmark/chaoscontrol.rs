@@ -12,7 +12,7 @@ pub struct ChaosControlSnapshotSharingObservation {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChaosControlSnapshotBenchmarkObservation {
-    pub binding: WorldBenchmarkSnapshotBinding,
+    pub binding: PerfSnapshotBinding,
     pub operation: super::WorldBenchmarkOperationObservation,
     pub observation_ref: String,
 }
@@ -21,7 +21,7 @@ pub struct ChaosControlSnapshotBenchmarkObservation {
 pub fn bind_chaoscontrol_snapshot(
     descriptor_ref: String,
     descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor,
-) -> molten_node_host::error::Result<WorldBenchmarkSnapshotBinding> {
+) -> molten_node_host::error::Result<PerfSnapshotBinding> {
     chaoscontrol_snapshot_descriptor::validate_descriptor(descriptor).map_err(|error| {
         molten_node_host::error::Failure::invalid_harness(format!("ChaosControl snapshot descriptor denied: {error:?}"))
     })?;
@@ -33,7 +33,7 @@ pub fn bind_chaoscontrol_snapshot(
     let closure_members = u64::try_from(descriptor.payload.members.len()).map_err(|_| {
         molten_node_host::error::Failure::invalid_harness("ChaosControl snapshot closure member count overflow")
     })?;
-    Ok(WorldBenchmarkSnapshotBinding {
+    Ok(PerfSnapshotBinding {
         descriptor_ref,
         source_revision: CHAOSCONTROL_SNAPSHOT_REVISION.to_string(),
         completeness_profile: descriptor.completeness_profile.clone(),
@@ -74,9 +74,8 @@ pub fn instrument_chaoscontrol_snapshot(
         ));
     }
     let binding = bind_chaoscontrol_snapshot(descriptor_ref, descriptor)?;
-    let operation = super::instrument_world_benchmark_facts(
-        WorldBenchmarkOperation::SnapshotShare,
-        &super::WorldBenchmarkOperationFacts {
+    let operation =
+        super::instrument_world_benchmark_facts(PerfOperation::SnapshotShare, &super::WorldBenchmarkOperationFacts {
             adapter_ref: observation.adapter_ref.clone(),
             logical_bytes: descriptor.topology.memory_bytes,
             physical_bytes_written: observation.physical_bytes_written,
@@ -92,8 +91,7 @@ pub fn instrument_chaoscontrol_snapshot(
             planned_deletions: 0,
             protected_deletion_candidates: 0,
             physical_measurement_independent: true,
-        },
-    )?;
+        })?;
     Ok(ChaosControlSnapshotBenchmarkObservation {
         binding,
         operation,

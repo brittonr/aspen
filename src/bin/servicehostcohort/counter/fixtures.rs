@@ -2,7 +2,7 @@ pub(super) struct Inputs<'a> {
     pub configuration: &'a molten::addressable_actor::native::Configuration,
     pub placement: &'a molten::addressable_actor::command::placement::Selection,
     pub selected: &'a super::profiles::Selected,
-    pub delivery: &'a molten::core_api::coordination_delivery::DeliveryManifest,
+    pub delivery: &'a molten::core_api::coordination_delivery::DispatchManifest,
     pub bundle_ref: &'a str,
 }
 
@@ -29,7 +29,7 @@ pub(super) fn publish(source: &super::super::source::Prepared, inputs: Inputs<'_
         "membership-profile.json",
         &molten::addressable_actor::command::configuration::MembershipSelection::from_profile(&selected.membership),
     )?;
-    let key = molten::core_api::addressable_actor::identify_actor_key(&configuration.actor_key);
+    let key = molten::core_api::addressable_actor::identify_entity_key(&configuration.actor_key);
     let mut state = molten::addressable_actor::counter::State {
         actor_key_ref: key.clone(),
         value: 0,
@@ -119,7 +119,7 @@ fn record_checkpoint(
 fn value(
     root: &molten::node_state::DirectoryRoot,
     path: &str,
-    value: &molten::system_extension::NativeCallbackValue,
+    value: &molten::system_extension::GuestCallbackValue,
 ) -> molten::failures::Result<()> {
     molten::system_extension::admit_callback_value(value, 262_144)
         .map_err(|error| super::super::invalid(format!("counter fixture value denied: {error:?}")))?;

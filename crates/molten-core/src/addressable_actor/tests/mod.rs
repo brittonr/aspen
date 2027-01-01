@@ -17,12 +17,12 @@ fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-fn profile() -> AddressableActorProfile {
-    AddressableActorProfile {
+fn profile() -> EntitySpec {
+    EntitySpec {
         schema: ACTOR_PROFILE_SCHEMA.to_string(),
         profile_id: "addressable-actor-v1".to_string(),
         profile_version: ADDRESSABLE_ACTOR_PROFILE_VERSION,
-        reference_source: ActorReferenceSource {
+        reference_source: EntityReferenceSource {
             repository: RIVET_ACTORS_REPOSITORY.to_string(),
             revision: RIVET_ACTORS_REVISION.to_string(),
             license: RIVET_ACTORS_LICENSE.to_string(),
@@ -45,23 +45,23 @@ fn profile() -> AddressableActorProfile {
         evidence_profile_ref: reference("evidence-profile"),
         idle_after_ticks: IDLE_AFTER_TICKS,
         maximum_drain_items: MAXIMUM_DRAIN_ITEMS,
-        survival: standard_actor_survival_matrix(),
-        non_claims: required_addressable_actor_non_claims(),
+        survival: standard_entity_survival_matrix(),
+        non_claims: required_entity_non_claims(),
     }
 }
 
-fn state(profile: &AddressableActorProfile) -> ActorState {
-    ActorState::dormant(
+fn state(profile: &EntitySpec) -> EntityLedger {
+    EntityLedger::dormant(
         reference("actor-key"),
-        identify_addressable_actor_profile(profile),
+        identify_entity_profile(profile),
         reference("system-extension-manifest"),
         reference("placement"),
         ADDRESSABLE_ACTOR_INITIAL_GENERATION,
     )
 }
 
-fn admission(state: &ActorState) -> ActorAdmissionFacts {
-    ActorAdmissionFacts {
+fn admission(state: &EntityLedger) -> EntityAdmissionFacts {
+    EntityAdmissionFacts {
         profile_ref: state.profile_ref.clone(),
         system_extension_manifest_ref: state.system_extension_manifest_ref.clone(),
         authority_ref: reference("authority"),
@@ -76,8 +76,8 @@ fn admission(state: &ActorState) -> ActorAdmissionFacts {
     }
 }
 
-fn request(state: &ActorState, operation_id: &str, logical_tick: u64, operation: ActorOperation) -> ActorRequest {
-    ActorRequest {
+fn request(state: &EntityLedger, operation_id: &str, logical_tick: u64, operation: EntityOperation) -> EntityCall {
+    EntityCall {
         schema: ACTOR_REQUEST_SCHEMA.to_string(),
         operation_id: operation_id.to_string(),
         actor_key_ref: state.actor_key_ref.clone(),

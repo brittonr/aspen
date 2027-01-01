@@ -30,13 +30,13 @@ pub const MAX_HOST_SHADOW_AUDIT_RECEIPTS: usize = 1_024;
 /// Local Recovery drill witnesses.
 // r[impl molten.authority.two_phase_audit_to_enforce_rollout]
 #[derive(Debug, Clone)]
-pub struct HostZeroTrustRolloutController {
+pub struct ZeroTrustRolloutController {
     machine: ZeroTrustRolloutMachine,
     shadow_receipts: Vec<LegacyMigrationAuditReceipt>,
     last_transition: Option<RolloutTransitionReceipt>,
 }
 
-impl HostZeroTrustRolloutController {
+impl ZeroTrustRolloutController {
     /// Initialize a new host rollout controller starting strictly in [`RolloutPhase::Audit`].
     ///
     /// # Errors

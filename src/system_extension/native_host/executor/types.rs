@@ -9,12 +9,12 @@ pub(super) const CALLBACK_LOCK_CODE: &str = "native-callback-state-poisoned";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExecutionTemplate {
-    pub host_profile: AdmittedNativeHostProfile,
-    pub executable: AdmittedNativeExecutable,
+    pub host_profile: AdmittedGuestDaemonProfile,
+    pub executable: AdmittedGuestExecutable,
     pub admitted: AdmittedManifest,
-    pub request: ExecutionRequest,
-    pub authority: ExecutionAuthorityFacts,
-    pub resources: ExecutionResourceGrant,
+    pub request: RunnerJob,
+    pub authority: RunnerAuthorityFacts,
+    pub resources: RunnerResourceGrant,
     pub resolved: ResolvedContext,
     pub context: CallbackContext,
 }
@@ -24,7 +24,7 @@ pub struct InvocationObservation {
     pub envelope_ref: String,
     pub operation_ref: String,
     pub execution_receipt_ref: Option<String>,
-    pub lifecycle: ExecutionLifecycleState,
+    pub lifecycle: RunnerStageState,
     pub diagnostic_code: Option<&'static str>,
 }
 
@@ -77,7 +77,7 @@ where
     pub(super) port: P,
     pub(super) journal: std::sync::Arc<std::sync::Mutex<J>>,
     pub(super) values: SharedCallbackValuePort,
-    pub(super) instance: std::sync::Arc<std::sync::Mutex<NativeInstanceRecord>>,
+    pub(super) instance: std::sync::Arc<std::sync::Mutex<GuestInstanceRecord>>,
     pub(super) template: ExecutionTemplate,
     pub(super) cancellation: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub(super) observations: Vec<InvocationObservation>,
@@ -87,15 +87,15 @@ pub(super) struct CallbackCompletionInput<'a> {
     pub(super) operation_ref: &'a str,
     pub(super) envelope_ref: &'a str,
     pub(super) invocation: &'a CallbackInvocation,
-    pub(super) state: NativeOperationState,
+    pub(super) state: GuestOperationState,
     pub(super) terminal_ref: Option<String>,
     pub(super) execution_receipt_ref: Option<String>,
-    pub(super) lifecycle: ExecutionLifecycleState,
+    pub(super) lifecycle: RunnerStageState,
     pub(super) diagnostic_code: Option<&'static str>,
 }
 
 pub(super) fn callback_operation_ref(context: &CallbackContext, invocation: &CallbackInvocation) -> String {
-    native_identity_ref(&[
+    guest_identity_ref(&[
         "native-callback-operation-v2",
         &context.instance_id,
         &context.manifest_ref,
@@ -107,9 +107,9 @@ pub(super) fn callback_operation_ref(context: &CallbackContext, invocation: &Cal
 }
 
 pub(super) fn insert_publication_value<'a>(
-    values: &mut std::collections::BTreeMap<String, (String, &'a NativeCallbackValue)>,
+    values: &mut std::collections::BTreeMap<String, (String, &'a GuestCallbackValue)>,
     role: String,
-    value: &'a NativeCallbackValue,
+    value: &'a GuestCallbackValue,
 ) -> Result<(), CallbackFailure> {
     if let Some((_existing_role, existing)) = values.get(&value.value_ref) {
         if existing.bytes != value.bytes {

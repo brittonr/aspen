@@ -21,7 +21,7 @@ impl NativeCallbackValuePort for Observed {
         &mut self,
         value_ref: &str,
         maximum: u64,
-    ) -> std::result::Result<crate::system_extension::NativeCallbackValue, crate::system_extension::ValuePortFailure>
+    ) -> std::result::Result<crate::system_extension::GuestCallbackValue, crate::system_extension::ValuePortFailure>
     {
         self.reads += 1;
         self.inner.materialize(value_ref, maximum)
@@ -29,7 +29,7 @@ impl NativeCallbackValuePort for Observed {
 
     fn publish(
         &mut self,
-        value: &crate::system_extension::NativeCallbackValue,
+        value: &crate::system_extension::GuestCallbackValue,
         maximum: u64,
     ) -> std::result::Result<crate::system_extension::ValuePublicationReceipt, crate::system_extension::ValuePortFailure>
     {
@@ -96,7 +96,7 @@ fn capability_value_port_checks_byte_bounds_identity_and_no_follow() {
     let mut values = fixture.values();
     let reference = crate::codec::canonical_hash(&fixture.output).expect("object ref");
     assert!(values.materialize(&reference, 1).is_err());
-    let wrong = crate::system_extension::NativeCallbackValue {
+    let wrong = crate::system_extension::GuestCallbackValue {
         value_ref: reference.clone(),
         bytes: b"wrong".to_vec(),
     };

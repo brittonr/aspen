@@ -18,7 +18,7 @@ pub(super) fn publish(
     write(root, "supervise.preserves", "supervise", vec![
         molten::codec::string(&main.group_id),
         molten::codec::string(&main.members[0].member_id),
-        molten::codec::bool_value(false),
+        molten::codec::false_value(),
         molten::codec::string("retryable"),
     ])?;
     let replacement = bundle

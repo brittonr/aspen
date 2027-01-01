@@ -4,7 +4,7 @@ use super::*;
 
 #[derive(Debug, Clone)]
 pub struct WorldFaultHarnessOutcome {
-    pub receipt: WorldFaultConformanceReceipt,
+    pub receipt: ChaosConformanceReceipt,
     pub record: CanonicalWorldFaultReceipt,
     pub persisted_receipt_ref: String,
 }
@@ -14,15 +14,15 @@ pub struct WorldFaultHarnessOutcome {
 // r[impl molten.world_faults.receipt]
 // r[impl molten.observations.stream]
 pub fn run_world_fault_conformance(
-    inventory: &WorldMutationInventory,
-    profile: &WorldFaultProfile,
+    inventory: &ChaosMutationInventory,
+    profile: &ChaosSpec,
     ports: WorldFaultHarnessPorts<'_>,
 ) -> molten_node_host::error::Result<WorldFaultHarnessOutcome> {
     core_issues(
-        validate_world_mutation_inventory(inventory, &registered_world_mutation_names()),
+        validate_chaos_mutation_manifest(inventory, &registered_chaos_mutation_names()),
         "world mutation inventory",
     )?;
-    core_issues(validate_world_fault_profile(profile), "world fault profile")?;
+    core_issues(validate_chaos_profile(profile), "world fault profile")?;
 
     let support = inventory
         .rows
@@ -32,7 +32,7 @@ pub fn run_world_fault_conformance(
     let mut observations = Vec::with_capacity(profile.limits.max_observations);
     let mut restart_count = 0_u32;
     for case in &profile.cases {
-        if support.get(&case.mutation) == Some(&MutationSupport::UnsupportedIndependentWitness) {
+        if support.get(&case.mutation) == Some(&TamperSupport::UnsupportedIndependentWitness) {
             continue;
         }
         let interruption = ports.fault_control.interrupt(case)?;
@@ -45,7 +45,7 @@ pub fn run_world_fault_conformance(
         }
         let read_back = ports.durable_observation.read_back(case)?;
         let owner_decision = ports.owner_decision.decide(case, interruption, &read_back)?;
-        observations.push(WorldOperationObservation {
+        observations.push(ChaosOperationSighting {
             case_id: case.case_id.clone(),
             operation_id: case.operation_id.clone(),
             phase: case.phase,
@@ -63,9 +63,9 @@ pub fn run_world_fault_conformance(
     if restart_count >= profile.limits.max_restarts {
         return Err(molten_node_host::error::Failure::invalid_harness("world fault subscriber restart bound exceeded"));
     }
-    let subscriber = exercise_committed_subscriber_case(&profile.subscriber)
+    let subscriber = drill_committed_listener_case(&profile.subscriber)
         .map_err(|issues| core_error("committed subscriber fault case", issues))?;
-    let receipt = build_world_fault_conformance_receipt(inventory, profile, &observations, schedules, Some(subscriber))
+    let receipt = build_chaos_compliance_receipt(inventory, profile, &observations, schedules, Some(subscriber))
         .map_err(|issues| core_error("world fault conformance", issues))?;
     let record = canonical_world_fault_receipt(&receipt, profile)?;
     let persisted_receipt_ref = ports.receipts.publish_receipt(&record)?;
@@ -82,27 +82,25 @@ pub fn run_world_fault_conformance(
 }
 
 fn run_schedules(
-    profile: &WorldFaultProfile,
+    profile: &ChaosSpec,
     concurrent_schedule: &mut dyn WorldConcurrentSchedulePort,
 ) -> molten_node_host::error::Result<Vec<ConcurrentScheduleResult>> {
     let mut schedules = Vec::with_capacity(profile.schedules.len());
     for schedule in &profile.schedules {
-        if schedule.mutation == WorldMutationKind::Witness {
-            schedules.push(evaluate_concurrent_schedule(schedule, Vec::new(), Vec::new()));
+        if schedule.mutation == ChaosTamperKind::Witness {
+            schedules.push(evaluate_concurrent_timetable(schedule, Vec::new(), Vec::new()));
             continue;
         }
         let positions = schedule.steps.iter().map(|step| step.position).collect::<std::collections::BTreeSet<_>>();
-        let eligible = positions
-            .into_iter()
-            .map(|position| eligible_world_fault_choices(schedule, position))
-            .collect::<Vec<_>>();
+        let eligible =
+            positions.into_iter().map(|position| eligible_chaos_choices(schedule, position)).collect::<Vec<_>>();
         let execution = concurrent_schedule.execute_schedule(schedule, &eligible)?;
-        schedules.push(evaluate_concurrent_schedule(schedule, execution.observations, execution.scheduler_choices));
+        schedules.push(evaluate_concurrent_timetable(schedule, execution.observations, execution.scheduler_choices));
     }
     Ok(schedules)
 }
 
-fn core_issues(issues: Vec<WorldFaultIssue>, context: &str) -> molten_node_host::error::Result<()> {
+fn core_issues(issues: Vec<ChaosError>, context: &str) -> molten_node_host::error::Result<()> {
     if issues.is_empty() {
         Ok(())
     } else {
@@ -110,6 +108,6 @@ fn core_issues(issues: Vec<WorldFaultIssue>, context: &str) -> molten_node_host:
     }
 }
 
-fn core_error(context: &str, issues: Vec<WorldFaultIssue>) -> molten_node_host::error::Failure {
+fn core_error(context: &str, issues: Vec<ChaosError>) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("{context} denied: {issues:?}"))
 }

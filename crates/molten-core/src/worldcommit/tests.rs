@@ -15,8 +15,8 @@ fn content_ref(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-fn root(kind: RootKind, label: &str) -> WorldRootRef {
-    WorldRootRef::parse(kind, content_ref(label)).expect("valid root reference")
+fn root(kind: RootKind, label: &str) -> RevisionRootRef {
+    RevisionRootRef::parse(kind, content_ref(label)).expect("valid root reference")
 }
 
 fn logical_profile() -> SnapshotProfile {
@@ -58,17 +58,17 @@ fn observations(profile: SnapshotProfileKind) -> Vec<RootObservation> {
         .collect()
 }
 
-fn logical_request() -> CaptureRequest {
-    CaptureRequest {
-        version: WorldCommitVersion::V1,
+fn logical_request() -> RecordRequest {
+    RecordRequest {
+        version: RevisionVersion::V1,
         profile: logical_profile(),
         parents: Vec::new(),
         observations: observations(SnapshotProfileKind::Logical),
-        bounds: WorldCommitBounds::default(),
+        bounds: RevisionBounds::default(),
     }
 }
 
-fn complete_closure(commit_ref: WorldCommitRef, core: WorldCommitCore) -> ClosureRequest {
+fn complete_closure(commit_ref: WorldCommitRef, core: RevisionBase) -> ClosureRequest {
     let roots = core
         .roots
         .iter()
@@ -85,19 +85,19 @@ fn complete_closure(commit_ref: WorldCommitRef, core: WorldCommitCore) -> Closur
         core,
         roots,
         parent_graph: Vec::new(),
-        bounds: WorldCommitBounds::default(),
+        bounds: RevisionBounds::default(),
     }
 }
 
 #[test]
-fn equivalent_capture_input_orders_normalize_to_one_core() {
+fn equivalent_capture_input_orders_normalize_to_one_base() {
     // r[verify molten.world_commit.core]
     let first = logical_request();
     let mut second = first.clone();
     second.observations.reverse();
 
-    let first_plan = plan_capture(&first).expect("first capture plan");
-    let second_plan = plan_capture(&second).expect("second capture plan");
+    let first_plan = plan_record(&first).expect("first capture plan");
+    let second_plan = plan_record(&second).expect("second capture plan");
 
     assert_eq!(first_plan.core, second_plan.core);
     assert_eq!(first_plan.roots_to_persist, second_plan.roots_to_persist);
@@ -105,11 +105,11 @@ fn equivalent_capture_input_orders_normalize_to_one_core() {
 }
 
 #[test]
-fn world_commit_identity_is_domain_separated_and_input_sensitive() {
+fn revision_identity_is_domain_separated_and_input_sensitive() {
     // r[verify molten.world_commit.core]
-    let first = identify_world_commit(b"canonical-preserves-world-a").expect("first identity");
-    let repeated = identify_world_commit(b"canonical-preserves-world-a").expect("repeated identity");
-    let changed = identify_world_commit(b"canonical-preserves-world-b").expect("changed identity");
+    let first = identify_revision(b"canonical-preserves-world-a").expect("first identity");
+    let repeated = identify_revision(b"canonical-preserves-world-a").expect("repeated identity");
+    let changed = identify_revision(b"canonical-preserves-world-b").expect("changed identity");
     let raw = format!("blake3:{}", blake3::hash(b"canonical-preserves-world-a").to_hex());
 
     assert_eq!(first, repeated);
@@ -129,22 +129,22 @@ fn capture_rejects_domain_confusion_incomplete_inventory_and_duplicates() {
     request.observations[2].schema_validated = false;
     request.observations.push(request.observations[3].clone());
 
-    let issues = plan_capture(&request).expect_err("invalid capture must fail");
+    let issues = plan_record(&request).expect_err("invalid capture must fail");
 
-    assert!(issues.contains(&CaptureIssue::DuplicateParent(parent.as_str().to_string())));
-    assert!(issues.contains(&CaptureIssue::RootDomainMismatch {
+    assert!(issues.contains(&RecordError::DuplicateParent(parent.as_str().to_string())));
+    assert!(issues.contains(&RecordError::RootDomainMismatch {
         expected: RootKind::Artifact,
         actual: RootKind::Tasks,
     }));
-    assert!(issues.contains(&CaptureIssue::IncompleteInventory(RootKind::Schema)));
-    assert!(issues.contains(&CaptureIssue::RootSchemaNotValidated(RootKind::DurableState)));
-    assert!(issues.contains(&CaptureIssue::DuplicateRootKind(RootKind::Tasks)));
+    assert!(issues.contains(&RecordError::IncompleteInventory(RootKind::Schema)));
+    assert!(issues.contains(&RecordError::RootSchemaNotValidated(RootKind::DurableState)));
+    assert!(issues.contains(&RecordError::DuplicateRootKind(RootKind::Tasks)));
 }
 
 #[test]
 fn capture_recheck_detects_revision_drift_and_missing_inventory() {
     // r[verify molten.world_commit.capture]
-    let plan = plan_capture(&logical_request()).expect("capture plan");
+    let plan = plan_record(&logical_request()).expect("capture plan");
     let mut rechecks = plan
         .revision_fences
         .iter()
@@ -163,8 +163,8 @@ fn capture_recheck_detects_revision_drift_and_missing_inventory() {
     let drifted = compare_revision_rechecks(&plan, &rechecks);
 
     assert!(!drifted.current);
-    assert!(drifted.issues.iter().any(|issue| matches!(issue, CaptureIssue::RevisionDrift { .. })));
-    assert!(drifted.issues.iter().any(|issue| matches!(issue, CaptureIssue::RecheckInventoryIncomplete(_))));
+    assert!(drifted.issues.iter().any(|issue| matches!(issue, RecordError::RevisionDrift { .. })));
+    assert!(drifted.issues.iter().any(|issue| matches!(issue, RecordError::RecheckInventoryIncomplete(_))));
 }
 
 #[test]
@@ -172,21 +172,19 @@ fn closure_and_capture_issue_codes_are_closed_typed_tags() {
     // r[verify molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
     let mut request = logical_request();
     request.bounds.max_closure_objects = 0;
-    let capture = plan_capture(&logical_request()).expect("capture");
-    let commit_ref = identify_world_commit(b"issue-code-closure").expect("commit ref");
+    let capture = plan_record(&logical_request()).expect("capture");
+    let commit_ref = identify_revision(b"issue-code-closure").expect("commit ref");
     let mut closure_request = complete_closure(commit_ref, capture.core);
     closure_request.bounds = request.bounds;
     let closure = validate_closure(&closure_request);
-    assert_eq!(closure.issues, vec![ClosureIssue::InvalidCore(CaptureIssue::ZeroBound(
-        "max-closure-objects"
-    ))]);
-    assert_eq!(closure.issues.iter().map(ClosureIssue::code).collect::<Vec<_>>(), vec![
+    assert_eq!(closure.issues, vec![ClosureError::InvalidCore(RecordError::ZeroBound("max-closure-objects"))]);
+    assert_eq!(closure.issues.iter().map(ClosureError::code).collect::<Vec<_>>(), vec![
         "invalid-core:zero-bound:max-closure-objects".to_string()
     ]);
 
     let golden = [
         (
-            CaptureIssue::BoundExceeded {
+            RecordError::BoundExceeded {
                 field: "root-observations",
                 actual: 3,
                 maximum: 2,
@@ -194,9 +192,9 @@ fn closure_and_capture_issue_codes_are_closed_typed_tags() {
             .code(),
             "bound-exceeded:root-observations:3:2",
         ),
-        (CaptureIssue::MissingRequiredRoot(RootKind::Schema).code(), "missing-required-root-kind:schema"),
+        (RecordError::MissingRequiredRoot(RootKind::Schema).code(), "missing-required-root-kind:schema"),
         (
-            CaptureIssue::RevisionDrift {
+            RecordError::RevisionDrift {
                 source_id: "store:a".to_string(),
                 expected: 4,
                 actual: 5,
@@ -204,27 +202,27 @@ fn closure_and_capture_issue_codes_are_closed_typed_tags() {
             .code(),
             "revision-drift:4:5:store:a",
         ),
-        (ClosureIssue::MissingRootObject(RootKind::Policy).code(), "missing-root-object:policy"),
+        (ClosureError::MissingRootObject(RootKind::Policy).code(), "missing-root-object:policy"),
     ];
     for (code, expected) in golden {
         assert_eq!(code, expected);
     }
 
-    let split_left = ClosureIssue::DuplicateParentEdge {
+    let split_left = ClosureError::DuplicateParentEdge {
         commit_ref: "a:b".to_string(),
         parent_ref: "c".to_string(),
     };
-    let split_right = ClosureIssue::DuplicateParentEdge {
+    let split_right = ClosureError::DuplicateParentEdge {
         commit_ref: "a".to_string(),
         parent_ref: "b:c".to_string(),
     };
     assert_ne!(split_left.code(), split_right.code());
-    let drift_left = CaptureIssue::RevisionDrift {
+    let drift_left = RecordError::RevisionDrift {
         source_id: "1:2".to_string(),
         expected: 3,
         actual: 4,
     };
-    let drift_right = CaptureIssue::RevisionDrift {
+    let drift_right = RecordError::RevisionDrift {
         source_id: "2".to_string(),
         expected: 3,
         actual: 4,

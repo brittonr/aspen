@@ -4,7 +4,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldBenchmarkMetricKind {
+pub enum PerfMetricKind {
     LogicalBytes,
     PhysicalBytesWritten,
     NewObjects,
@@ -19,7 +19,7 @@ pub enum WorldBenchmarkMetricKind {
     PlannedDeletions,
 }
 
-impl WorldBenchmarkMetricKind {
+impl PerfMetricKind {
     pub const ALL: [Self; super::WORLD_BENCHMARK_METRIC_COUNT] = [
         Self::LogicalBytes,
         Self::PhysicalBytesWritten,
@@ -54,13 +54,13 @@ impl WorldBenchmarkMetricKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct WorldBenchmarkMetric {
-    pub kind: WorldBenchmarkMetricKind,
+pub struct PerfMetric {
+    pub kind: PerfMetricKind,
     pub value: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkSnapshotBinding {
+pub struct PerfSnapshotBinding {
     pub descriptor_ref: String,
     pub source_revision: String,
     pub completeness_profile: String,
@@ -69,67 +69,67 @@ pub struct WorldBenchmarkSnapshotBinding {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkResult {
-    pub operation: super::WorldBenchmarkOperation,
+pub struct PerfOutcome {
+    pub operation: super::PerfOperation,
     pub repetition: u32,
     pub adapter_ref: String,
-    pub metrics: Vec<WorldBenchmarkMetric>,
+    pub metrics: Vec<PerfMetric>,
     pub duration_nanoseconds: Option<u64>,
     pub peak_memory_bytes: Option<u64>,
-    pub snapshot: Option<WorldBenchmarkSnapshotBinding>,
+    pub snapshot: Option<PerfSnapshotBinding>,
     pub physical_measurement_independent: bool,
 }
 
-impl WorldBenchmarkResult {
-    pub fn metric(&self, kind: WorldBenchmarkMetricKind) -> Option<u64> {
+impl PerfOutcome {
+    pub fn metric(&self, kind: PerfMetricKind) -> Option<u64> {
         self.metrics.iter().find(|metric| metric.kind == kind).map(|metric| metric.value)
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkPreparationObservation {
+pub struct PerfPreparationObservation {
     pub dataset_ref: String,
     pub source_revision: String,
-    pub preparation: super::WorldBenchmarkPreparation,
+    pub preparation: super::PerfPreparation,
     pub prior_objects_available: bool,
     pub preparation_ref: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkPlan {
+pub struct PerfPlan {
     pub schema: String,
     pub plan_ref: String,
     pub profile_ref: String,
     pub source_revision: String,
     pub dataset_ref: String,
-    pub class: super::WorldBenchmarkClass,
-    pub preparation: super::WorldBenchmarkPreparation,
-    pub operations: Vec<super::WorldBenchmarkOperation>,
+    pub class: super::PerfClass,
+    pub preparation: super::PerfPreparation,
+    pub operations: Vec<super::PerfOperation>,
     pub repetitions: u32,
     pub adapters: Vec<String>,
     pub hardware_cohort: String,
-    pub bounds: super::WorldBenchmarkBounds,
-    pub thresholds: Vec<super::WorldBenchmarkThreshold>,
+    pub bounds: super::PerfBounds,
+    pub thresholds: Vec<super::PerfThreshold>,
     pub non_claims: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkThresholdResult {
+pub struct PerfThresholdOutcome {
     pub name: String,
-    pub metric: WorldBenchmarkMetricKind,
+    pub metric: PerfMetricKind,
     pub observed_maximum: u64,
     pub admitted_maximum: u64,
     pub passed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkUnsupportedRow {
-    pub operation: super::WorldBenchmarkOperation,
+pub struct PerfUnsupportedRow {
+    pub operation: super::PerfOperation,
     pub reason: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkReceipt {
+pub struct PerfReceipt {
     pub schema: String,
     pub receipt_ref: String,
     pub plan_ref: String,
@@ -137,20 +137,20 @@ pub struct WorldBenchmarkReceipt {
     pub profile_ref: String,
     pub source_revision: String,
     pub dataset_ref: String,
-    pub preparation: super::WorldBenchmarkPreparation,
-    pub class: super::WorldBenchmarkClass,
+    pub preparation: super::PerfPreparation,
+    pub class: super::PerfClass,
     pub adapters: Vec<String>,
     pub hardware_cohort: String,
-    pub bounds: super::WorldBenchmarkBounds,
-    pub results: Vec<WorldBenchmarkResult>,
-    pub threshold_results: Vec<WorldBenchmarkThresholdResult>,
-    pub unsupported_rows: Vec<WorldBenchmarkUnsupportedRow>,
+    pub bounds: super::PerfBounds,
+    pub results: Vec<PerfOutcome>,
+    pub threshold_results: Vec<PerfThresholdOutcome>,
+    pub unsupported_rows: Vec<PerfUnsupportedRow>,
     pub accepted: bool,
     pub non_claims: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkComparison {
+pub struct PerfComparison {
     pub schema: String,
     pub left_receipt_ref: String,
     pub right_receipt_ref: String,

@@ -115,7 +115,7 @@ fn build_selected(
         molten::system_extension::ExecutionProfile::NativeProcess,
     ])?;
     super::source::retain(&context.source.root, admitted.value())?;
-    let executable = molten::system_extension::NativeExecutableEvidence {
+    let executable = molten::system_extension::GuestExecutableEvidence {
         schema: molten::system_extension::NATIVE_EXECUTABLE_EVIDENCE_SCHEMA.to_string(),
         executable_ref: context.source.artifact_ref.clone(),
         executable_bytes_ref: context.source.callback_ref.clone(),
@@ -137,9 +137,9 @@ fn build_selected(
         },
         port_binding_refs: admitted.all_binding_refs().map(str::to_string).collect(),
     };
-    let profile = molten::system_extension::admit_native_host_profile(&context.profiles.native)
+    let profile = molten::system_extension::admit_guest_daemon_profile(&context.profiles.native)
         .map_err(|issues| super::invalid(format!("authored native profile denied: {issues:?}")))?;
-    molten::system_extension::admit_native_executable(&profile, &executable)
+    molten::system_extension::admit_guest_executable(&profile, &executable)
         .map_err(|issues| super::invalid(format!("authored native executable denied: {issues:?}")))?;
     let cache_namespace = format!("callback-values/{member}");
     let execution = execution::build(context, &admitted, &executable, &cache_namespace)?;

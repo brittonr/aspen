@@ -19,8 +19,8 @@ pub(super) const PROCESS_SUPERVISION_UNIT_BOUND: u64 = 1;
 #[derive(Debug)]
 pub struct LiveClockAdapter {
     profile_ref: String,
-    clock: molten_node_host::host_clock::HostClock,
-    monotonic_origin: molten_node_host::host_clock::HostInstant,
+    clock: molten_node_host::host_clock::TimeSource,
+    monotonic_origin: molten_node_host::host_clock::MonotonicInstant,
     wall_uncertainty_nanos: u64,
     observation_sequence: u64,
     last_monotonic_ticks: u64,
@@ -42,7 +42,7 @@ impl LiveClockAdapter {
                 profile.max_uncertainty_ticks
             )));
         }
-        let clock = molten_node_host::host_clock::HostClock::open_ambient();
+        let clock = molten_node_host::host_clock::TimeSource::open_ambient();
         let monotonic_origin = clock.now_monotonic();
         Ok(Self {
             profile_ref: profile.profile_ref.clone(),
@@ -85,13 +85,13 @@ impl LiveClockAdapter {
     }
 
     /// Returns the host monotonic anchor captured when this adapter was opened.
-    pub fn monotonic_origin(&self) -> molten_node_host::host_clock::HostInstant {
+    pub fn monotonic_origin(&self) -> molten_node_host::host_clock::MonotonicInstant {
         self.monotonic_origin
     }
 
     /// Reads one host monotonic instant anchored from this adapter's origin, suitable for
     /// translating a single monotonic reading across multiple live clock bases.
-    pub fn observe_monotonic_instant(&self) -> Option<molten_node_host::host_clock::HostInstant> {
+    pub fn observe_monotonic_instant(&self) -> Option<molten_node_host::host_clock::MonotonicInstant> {
         self.monotonic_origin.checked_add(self.clock.elapsed_since(self.monotonic_origin))
     }
 }

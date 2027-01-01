@@ -1,17 +1,3 @@
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "execution-qualified public names keep process observations distinct from application outcomes"
-    )
-)]
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "bounded validators append typed issues to caller-owned diagnostic vectors"
-    )
-)]
 //! Pure bounded-execution fabric contracts.
 //!
 //! This module owns deterministic profile, request, authority, resource,

@@ -6,132 +6,124 @@ use crate::no_std_prelude::*;
 const ISSUES_PER_METRIC: usize = 3;
 const MAX_METRIC_ISSUES: usize = WORLD_BENCHMARK_METRIC_COUNT * ISSUES_PER_METRIC;
 
-pub fn complete_world_benchmark_metrics(values: &[(WorldBenchmarkMetricKind, u64)]) -> Vec<WorldBenchmarkMetric> {
+pub fn complete_perf_metrics(values: &[(PerfMetricKind, u64)]) -> Vec<PerfMetric> {
     let supplied = values.iter().copied().collect::<alloc::collections::BTreeMap<_, _>>();
-    WorldBenchmarkMetricKind::ALL
+    PerfMetricKind::ALL
         .into_iter()
-        .map(|kind| WorldBenchmarkMetric {
+        .map(|kind| PerfMetric {
             kind,
             value: supplied.get(&kind).copied().unwrap_or_default(),
         })
         .collect()
 }
 
-pub fn validate_world_benchmark_preparation(
-    plan: &WorldBenchmarkPlan,
-    observation: &WorldBenchmarkPreparationObservation,
-) -> Vec<WorldBenchmarkIssue> {
+pub fn validate_perf_preparation(plan: &PerfPlan, observation: &PerfPreparationObservation) -> Vec<PerfIssue> {
     let mut issues = Vec::new();
     if observation.dataset_ref != plan.dataset_ref || observation.source_revision != plan.source_revision {
-        issues.push(WorldBenchmarkIssue::DatasetMismatch);
+        issues.push(PerfIssue::DatasetMismatch);
     }
-    if observation.preparation == WorldBenchmarkPreparation::Unknown {
-        issues.push(WorldBenchmarkIssue::UnknownPreparation);
+    if observation.preparation == PerfPreparation::Unknown {
+        issues.push(PerfIssue::UnknownPreparation);
     } else if observation.preparation != plan.preparation {
-        issues.push(WorldBenchmarkIssue::PreparationDrift);
+        issues.push(PerfIssue::PreparationDrift);
     }
-    if plan.preparation == WorldBenchmarkPreparation::Cold && observation.prior_objects_available {
-        issues.push(WorldBenchmarkIssue::HiddenPrepopulation);
+    if plan.preparation == PerfPreparation::Cold && observation.prior_objects_available {
+        issues.push(PerfIssue::HiddenPrepopulation);
     }
     if !super::valid_reference(&observation.preparation_ref) {
-        issues.push(WorldBenchmarkIssue::InvalidReference("preparation_ref"));
+        issues.push(PerfIssue::InvalidReference("preparation_ref"));
     }
     super::sorted_issues(issues)
 }
 
-pub fn validate_world_benchmark_result(
-    plan: &WorldBenchmarkPlan,
-    result: &WorldBenchmarkResult,
-) -> Vec<WorldBenchmarkIssue> {
+pub fn validate_perf_outcome(plan: &PerfPlan, result: &PerfOutcome) -> Vec<PerfIssue> {
     let mut issues = Vec::new();
     if !plan.operations.contains(&result.operation) {
-        issues.push(WorldBenchmarkIssue::UnexpectedOperation(result.operation.as_str()));
+        issues.push(PerfIssue::UnexpectedOperation(result.operation.as_str()));
     }
     if result.repetition >= plan.repetitions {
-        issues.push(WorldBenchmarkIssue::InvalidRepetition);
+        issues.push(PerfIssue::InvalidRepetition);
     }
     if !plan.adapters.contains(&result.adapter_ref) {
-        issues.push(WorldBenchmarkIssue::InvalidAdapter(result.adapter_ref.clone()));
+        issues.push(PerfIssue::InvalidAdapter(result.adapter_ref.clone()));
     }
     issues.extend(validate_metrics(&plan.bounds, result));
     if !result.physical_measurement_independent {
-        issues.push(WorldBenchmarkIssue::PhysicalMeasurementCollapsed);
+        issues.push(PerfIssue::PhysicalMeasurementCollapsed);
     }
     issues.extend(validate_resources(&plan.bounds, result));
     issues.extend(validate_snapshot(plan, result));
     super::sorted_issues(issues)
 }
 
-fn validate_metrics(bounds: &WorldBenchmarkBounds, result: &WorldBenchmarkResult) -> Vec<WorldBenchmarkIssue> {
+fn validate_metrics(bounds: &PerfBounds, result: &PerfOutcome) -> Vec<PerfIssue> {
     if result.metrics.len() > WORLD_BENCHMARK_METRIC_COUNT {
-        return vec![WorldBenchmarkIssue::ResultLimitExceeded];
+        return vec![PerfIssue::ResultLimitExceeded];
     }
     let mut issues = Vec::with_capacity(MAX_METRIC_ISSUES);
     let mut present = alloc::collections::BTreeSet::new();
     for metric in &result.metrics {
         if !present.insert(metric.kind) {
-            issues.push(WorldBenchmarkIssue::DuplicateMetric(super::metric_name(metric.kind)));
+            issues.push(PerfIssue::DuplicateMetric(super::metric_name(metric.kind)));
         }
         let maximum = metric_bound(bounds, metric.kind);
         if metric.value > maximum {
-            issues.push(WorldBenchmarkIssue::MetricBoundExceeded(super::metric_name(metric.kind)));
+            issues.push(PerfIssue::MetricBoundExceeded(super::metric_name(metric.kind)));
         }
     }
-    for kind in WorldBenchmarkMetricKind::ALL {
+    for kind in PerfMetricKind::ALL {
         if !present.contains(&kind) {
-            issues.push(WorldBenchmarkIssue::MissingMetric(super::metric_name(kind)));
+            issues.push(PerfIssue::MissingMetric(super::metric_name(kind)));
         }
     }
     issues
 }
 
-const fn metric_bound(bounds: &WorldBenchmarkBounds, kind: WorldBenchmarkMetricKind) -> u64 {
+const fn metric_bound(bounds: &PerfBounds, kind: PerfMetricKind) -> u64 {
     match kind {
-        WorldBenchmarkMetricKind::LogicalBytes => bounds.max_logical_bytes,
-        WorldBenchmarkMetricKind::PhysicalBytesWritten | WorldBenchmarkMetricKind::TransferredBytes => {
-            bounds.max_physical_bytes
-        }
-        WorldBenchmarkMetricKind::NewObjects
-        | WorldBenchmarkMetricKind::ReusedObjects
-        | WorldBenchmarkMetricKind::RetainedObjects
-        | WorldBenchmarkMetricKind::PlannedDeletions => bounds.max_objects,
-        WorldBenchmarkMetricKind::CopiedPages | WorldBenchmarkMetricKind::MappedPages => bounds.max_pages,
-        WorldBenchmarkMetricKind::TraversedReferences => bounds.max_references,
-        WorldBenchmarkMetricKind::ComparedKeys => bounds.max_keys,
-        WorldBenchmarkMetricKind::EmittedConflicts => bounds.max_conflicts,
+        PerfMetricKind::LogicalBytes => bounds.max_logical_bytes,
+        PerfMetricKind::PhysicalBytesWritten | PerfMetricKind::TransferredBytes => bounds.max_physical_bytes,
+        PerfMetricKind::NewObjects
+        | PerfMetricKind::ReusedObjects
+        | PerfMetricKind::RetainedObjects
+        | PerfMetricKind::PlannedDeletions => bounds.max_objects,
+        PerfMetricKind::CopiedPages | PerfMetricKind::MappedPages => bounds.max_pages,
+        PerfMetricKind::TraversedReferences => bounds.max_references,
+        PerfMetricKind::ComparedKeys => bounds.max_keys,
+        PerfMetricKind::EmittedConflicts => bounds.max_conflicts,
     }
 }
 
-fn validate_resources(bounds: &WorldBenchmarkBounds, result: &WorldBenchmarkResult) -> Vec<WorldBenchmarkIssue> {
+fn validate_resources(bounds: &PerfBounds, result: &PerfOutcome) -> Vec<PerfIssue> {
     let mut issues = Vec::new();
     if result.duration_nanoseconds.is_some_and(|value| value > bounds.max_duration_nanoseconds) {
-        issues.push(WorldBenchmarkIssue::MetricBoundExceeded("duration_nanoseconds"));
+        issues.push(PerfIssue::MetricBoundExceeded("duration_nanoseconds"));
     }
     if result.peak_memory_bytes.is_some_and(|value| value > bounds.max_peak_memory_bytes) {
-        issues.push(WorldBenchmarkIssue::MetricBoundExceeded("peak_memory_bytes"));
+        issues.push(PerfIssue::MetricBoundExceeded("peak_memory_bytes"));
     }
     issues
 }
 
-fn validate_snapshot(plan: &WorldBenchmarkPlan, result: &WorldBenchmarkResult) -> Vec<WorldBenchmarkIssue> {
+fn validate_snapshot(plan: &PerfPlan, result: &PerfOutcome) -> Vec<PerfIssue> {
     let mut issues = Vec::new();
     match plan.class {
-        WorldBenchmarkClass::Logical => {
+        PerfClass::Logical => {
             if result.snapshot.is_some() {
-                issues.push(WorldBenchmarkIssue::SnapshotBindingUnexpected);
+                issues.push(PerfIssue::SnapshotBindingUnexpected);
             }
         }
-        WorldBenchmarkClass::OpaqueExactSnapshot => match result.snapshot.as_ref() {
-            None => issues.push(WorldBenchmarkIssue::SnapshotBindingMissing),
+        PerfClass::OpaqueExactSnapshot => match result.snapshot.as_ref() {
+            None => issues.push(PerfIssue::SnapshotBindingMissing),
             Some(snapshot) => {
                 if snapshot.source_revision != CHAOSCONTROL_SNAPSHOT_REVISION {
-                    issues.push(WorldBenchmarkIssue::SnapshotRevisionMismatch);
+                    issues.push(PerfIssue::SnapshotRevisionMismatch);
                 }
                 if snapshot.completeness_profile != CHAOSCONTROL_SNAPSHOT_PROFILE {
-                    issues.push(WorldBenchmarkIssue::SnapshotProfileMismatch);
+                    issues.push(PerfIssue::SnapshotProfileMismatch);
                 }
                 if !super::valid_reference(&snapshot.descriptor_ref) {
-                    issues.push(WorldBenchmarkIssue::SnapshotDescriptorInvalid);
+                    issues.push(PerfIssue::SnapshotDescriptorInvalid);
                 }
             }
         },

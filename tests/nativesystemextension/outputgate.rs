@@ -29,7 +29,7 @@ impl FabricEffectPort for InvalidEffectPort {
             InvalidEffectOutput::Missing => (HASH_E.to_string(), None),
             InvalidEffectOutput::IdentityMismatch => (
                 HASH_E.to_string(),
-                Some(NativeCallbackValue {
+                Some(GuestCallbackValue {
                     value_ref: HASH_E.to_string(),
                     bytes: b"identity-mismatch".to_vec(),
                 }),
@@ -37,7 +37,7 @@ impl FabricEffectPort for InvalidEffectPort {
             InvalidEffectOutput::Oversized => {
                 let bytes = vec![0; OVERSIZED_VALUE_BYTES];
                 let value_ref = molten::codec::content_ref_from_bytes(&bytes);
-                (value_ref.clone(), Some(NativeCallbackValue { value_ref, bytes }))
+                (value_ref.clone(), Some(GuestCallbackValue { value_ref, bytes }))
             }
         };
         Ok(PortEffectOutput {
@@ -76,10 +76,10 @@ fn materializing_native_host_rejects_missing_mismatched_and_oversized_effect_val
         assert_eq!(effects.routed, 1);
         assert_eq!(service.host().executor().observations().len(), callback_observations);
         let instance = service.instance().or_fail("invalid effect instance")?;
-        assert!(!instance.completed_operations.iter().any(|operation| operation.kind == NativeOperationKind::Effect));
+        assert!(!instance.completed_operations.iter().any(|operation| operation.kind == GuestOperationKind::Effect));
         assert!(instance.unresolved.iter().any(|operation| {
-            operation.kind == NativeOperationKind::Effect
-                && operation.state == NativeOperationState::Unknown
+            operation.kind == GuestOperationKind::Effect
+                && operation.state == GuestOperationState::Unknown
                 && operation.terminal_ref.is_none()
                 && !operation.is_retry_permitted
         }));
@@ -110,7 +110,7 @@ impl NativeCallbackValuePort for ControlledValuePort {
         &mut self,
         value_ref: &str,
         maximum_bytes: u64,
-    ) -> std::result::Result<NativeCallbackValue, ValuePortFailure> {
+    ) -> std::result::Result<GuestCallbackValue, ValuePortFailure> {
         self.inner
             .lock()
             .map_err(|_| {
@@ -124,7 +124,7 @@ impl NativeCallbackValuePort for ControlledValuePort {
 
     fn publish(
         &mut self,
-        value: &NativeCallbackValue,
+        value: &GuestCallbackValue,
         maximum_bytes: u64,
     ) -> std::result::Result<ValuePublicationReceipt, ValuePortFailure> {
         let failure = {
@@ -197,7 +197,7 @@ fn native_executor_fails_closed_for_malformed_nonzero_timeout_flood_spawn_and_ca
     assert!(cancelled_service.start(START_TICK).is_err());
     assert_eq!(
         cancelled_service.host().executor().observations()[0].lifecycle,
-        molten::fabric_execution::ExecutionLifecycleState::Cancelled
+        molten::fabric_execution::RunnerStageState::Cancelled
     );
     Ok(())
 }

@@ -119,7 +119,7 @@ impl OperatorGrants {
     }
 }
 
-fn attempt_state(interrupted: &InterruptedPromotion) -> TestResult<molten_core::world_promotion::WorldReleaseState> {
+fn attempt_state(interrupted: &InterruptedPromotion) -> TestResult<molten_core::world_promotion::RolloutReleaseState> {
     let attempt = interrupted
         .promoted
         .store()?
@@ -151,7 +151,7 @@ fn assert_retry_planning(interrupted: &InterruptedPromotion) -> TestResult {
     let replayed = interrupted.retry(Some(grants.current.as_path()), true)?;
     assert!(!replayed.status.success());
     assert!(String::from_utf8_lossy(&replayed.stderr).contains("AuthorityNonceConsumed"));
-    assert_eq!(attempt_state(interrupted)?, molten_core::world_promotion::WorldReleaseState::Uncertain);
+    assert_eq!(attempt_state(interrupted)?, molten_core::world_promotion::RolloutReleaseState::Uncertain);
     Ok(())
 }
 
@@ -167,7 +167,7 @@ fn assert_abandon(interrupted: &InterruptedPromotion) -> TestResult {
         assert!(!interrupted.abandon(Some(authority), is_acknowledged)?.status.success());
     }
     assert!(!interrupted.abandon(None, true)?.status.success());
-    assert_eq!(attempt_state(interrupted)?, molten_core::world_promotion::WorldReleaseState::Uncertain);
+    assert_eq!(attempt_state(interrupted)?, molten_core::world_promotion::RolloutReleaseState::Uncertain);
     let abandoned = interrupted.abandon(Some(grants.current.as_path()), true)?;
     assert!(abandoned.status.success(), "stderr={}", String::from_utf8_lossy(&abandoned.stderr));
     let abandoned = String::from_utf8(abandoned.stdout).map_err(|err| fail("utf-8 stdout", err))?;
@@ -179,11 +179,11 @@ fn assert_abandon(interrupted: &InterruptedPromotion) -> TestResult {
         .read_attempt(&interrupted.attempt_ref)
         .map_err(|err| fail("read", err))?
         .ok_or_else(|| "missing attempt".to_string())?;
-    assert_eq!(attempt_record.state, molten_core::world_promotion::WorldReleaseState::Abandoned);
-    assert_eq!(attempt_record.outcome, molten_core::world_promotion::WorldAttemptOutcome::Unknown);
+    assert_eq!(attempt_record.state, molten_core::world_promotion::RolloutReleaseState::Abandoned);
+    assert_eq!(attempt_record.outcome, molten_core::world_promotion::RolloutAttemptOutcome::Unknown);
     // The reservation left `uncertain` with its attempt, so reconcile reports nothing unresolved.
     let reservations = store.list_reservations().map_err(|err| fail("reservations", err))?;
-    assert_eq!(reservations[0].state, molten_core::world_promotion::WorldReleaseState::Abandoned);
+    assert_eq!(reservations[0].state, molten_core::world_promotion::RolloutReleaseState::Abandoned);
     drop(store);
     let reconciled = run_reconcile(interrupted.promoted.temporary.path())?;
     assert!(reconciled.contains("unresolved_count=0\n"), "stdout={reconciled}");
@@ -243,14 +243,14 @@ fn deny_command_requires_current_operator_authority() -> TestResult {
     for authority in &refused {
         assert!(!deny(authority)?.status.success());
         let reservations = promoted.store()?.list_reservations().map_err(|err| fail("reservations", err))?;
-        assert_eq!(reservations[0].state, molten_core::world_promotion::WorldReleaseState::Committed);
+        assert_eq!(reservations[0].state, molten_core::world_promotion::RolloutReleaseState::Committed);
     }
     let current = grant("deny-current.json", "deny-reservation", 2, true)?;
     let denied = deny(&current)?;
     assert!(denied.status.success(), "stderr={}", String::from_utf8_lossy(&denied.stderr));
     assert!(String::from_utf8_lossy(&denied.stdout).contains("decision=denied\n"));
     let reservations = promoted.store()?.list_reservations().map_err(|err| fail("reservations", err))?;
-    assert_eq!(reservations[0].state, molten_core::world_promotion::WorldReleaseState::Denied);
+    assert_eq!(reservations[0].state, molten_core::world_promotion::RolloutReleaseState::Denied);
     let replayed = deny(&current)?;
     assert!(!replayed.status.success());
     assert!(String::from_utf8_lossy(&replayed.stderr).contains("AuthorityNonceConsumed"));

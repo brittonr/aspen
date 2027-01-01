@@ -4,15 +4,15 @@ use super::operation::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub fn validate_snapshot(descriptor: &SnapshotDescriptor, destination: &SnapshotCohort) -> CompatibilityReport {
+pub fn validate_checkpoint(descriptor: &CheckpointDescriptor, destination: &CheckpointCohort) -> CompatibilityReport {
     let mut issues = Vec::new();
     validate_components(descriptor, &mut issues);
     validate_cohort(descriptor, destination, &mut issues);
     if descriptor.contains_live_handle {
-        issues.push(SnapshotIssue::LiveHandleCaptured);
+        issues.push(CheckpointIssue::LiveHandleCaptured);
     }
     if descriptor.synchronization.is_some() {
-        issues.push(SnapshotIssue::UnexpectedSynchronization);
+        issues.push(CheckpointIssue::UnexpectedSynchronization);
     }
     issues.sort();
     issues.dedup();
@@ -22,14 +22,14 @@ pub fn validate_snapshot(descriptor: &SnapshotDescriptor, destination: &Snapshot
     }
 }
 
-pub fn plan_restore(
-    descriptor: &SnapshotDescriptor,
-    destination: &SnapshotCohort,
-    current_admission: bool,
-) -> Result<SnapshotRestorePlan, CompatibilityReport> {
-    let mut report = validate_snapshot(descriptor, destination);
-    if !current_admission {
-        report.issues.push(SnapshotIssue::CurrentAdmissionDenied);
+pub fn plan_recover(
+    descriptor: &CheckpointDescriptor,
+    destination: &CheckpointCohort,
+    current_admission: super::CurrentAdmission,
+) -> Result<CheckpointRestorePlan, CompatibilityReport> {
+    let mut report = validate_checkpoint(descriptor, destination);
+    if current_admission != super::CurrentAdmission::Admitted {
+        report.issues.push(CheckpointIssue::CurrentAdmissionDenied);
         report.verdict = CompatibilityVerdict::Unsafe;
         return Err(report);
     }
@@ -37,32 +37,32 @@ pub fn plan_restore(
         return Err(report);
     }
     let steps = match descriptor.class {
-        SnapshotClass::Logical => vec![
-            SnapshotRestoreStep::VerifyClosure,
-            SnapshotRestoreStep::VerifyCohort,
-            SnapshotRestoreStep::MaterializeArtifacts,
-            SnapshotRestoreStep::RestoreDurableState,
-            SnapshotRestoreStep::RestoreHistory,
-            SnapshotRestoreStep::RestoreTasks,
-            SnapshotRestoreStep::RestoreScheduler,
-            SnapshotRestoreStep::RestoreTime,
-            SnapshotRestoreStep::RestoreEntropy,
-            SnapshotRestoreStep::RestoreEffects,
-            SnapshotRestoreStep::RecreateHostHandles,
-            SnapshotRestoreStep::RecheckCurrentAdmission,
-            SnapshotRestoreStep::ActivateRuntime,
+        CheckpointClass::Logical => vec![
+            CheckpointRestoreStep::VerifyClosure,
+            CheckpointRestoreStep::VerifyCohort,
+            CheckpointRestoreStep::MaterializeArtifacts,
+            CheckpointRestoreStep::RestoreDurableState,
+            CheckpointRestoreStep::RestoreHistory,
+            CheckpointRestoreStep::RestoreTasks,
+            CheckpointRestoreStep::RestoreScheduler,
+            CheckpointRestoreStep::RestoreTime,
+            CheckpointRestoreStep::RestoreEntropy,
+            CheckpointRestoreStep::RestoreEffects,
+            CheckpointRestoreStep::RecreateHostHandles,
+            CheckpointRestoreStep::RecheckCurrentAdmission,
+            CheckpointRestoreStep::ActivateRuntime,
         ],
-        SnapshotClass::Opaque => vec![
-            SnapshotRestoreStep::VerifyClosure,
-            SnapshotRestoreStep::VerifyCohort,
-            SnapshotRestoreStep::MaterializeArtifacts,
-            SnapshotRestoreStep::RestoreOpaqueMachine,
-            SnapshotRestoreStep::RecreateHostHandles,
-            SnapshotRestoreStep::RecheckCurrentAdmission,
-            SnapshotRestoreStep::ActivateRuntime,
+        CheckpointClass::Opaque => vec![
+            CheckpointRestoreStep::VerifyClosure,
+            CheckpointRestoreStep::VerifyCohort,
+            CheckpointRestoreStep::MaterializeArtifacts,
+            CheckpointRestoreStep::RestoreOpaqueMachine,
+            CheckpointRestoreStep::RecreateHostHandles,
+            CheckpointRestoreStep::RecheckCurrentAdmission,
+            CheckpointRestoreStep::ActivateRuntime,
         ],
     };
-    Ok(SnapshotRestorePlan {
+    Ok(CheckpointRestorePlan {
         commit_ref: descriptor.commit_ref.clone(),
         class: descriptor.class,
         steps,
@@ -70,20 +70,20 @@ pub fn plan_restore(
     })
 }
 
-pub fn admit_semantic_merge(class: SnapshotClass, roots_equal: bool) -> Result<(), SnapshotIssue> {
-    if class == SnapshotClass::Opaque && !roots_equal {
-        return Err(SnapshotIssue::OpaqueMergeDenied);
+pub fn admit_semantic_merge(class: CheckpointClass, root_equality: super::RootEquality) -> Result<(), CheckpointIssue> {
+    if class == CheckpointClass::Opaque && root_equality != super::RootEquality::Equal {
+        return Err(CheckpointIssue::OpaqueMergeDenied);
     }
     Ok(())
 }
 
-pub fn validate_clone_plan(request: &ClonePlanRequest) -> Result<(), Vec<SnapshotIssue>> {
+pub fn validate_clone_plan(request: &ClonePlanRequest) -> Result<(), Vec<CheckpointIssue>> {
     let mut issues = Vec::with_capacity(6);
     if request.children.is_empty() {
-        issues.push(SnapshotIssue::EmptyClonePlan);
+        issues.push(CheckpointIssue::EmptyClonePlan);
     }
     if request.children.len() > MAX_CLONE_CHILDREN {
-        issues.push(SnapshotIssue::ChildBoundExceeded);
+        issues.push(CheckpointIssue::ChildBoundExceeded);
     }
     let mut overlays = alloc::collections::BTreeSet::new();
     let mut record = |issue| {
@@ -93,7 +93,7 @@ pub fn validate_clone_plan(request: &ClonePlanRequest) -> Result<(), Vec<Snapsho
     };
     for child in &request.children {
         if child.parent_ref != request.parent_ref {
-            record(SnapshotIssue::ParentMismatch);
+            record(CheckpointIssue::ParentMismatch);
         }
         let child_overlays = [
             &child.memory_overlay,
@@ -102,16 +102,16 @@ pub fn validate_clone_plan(request: &ClonePlanRequest) -> Result<(), Vec<Snapsho
             &child.endpoint_overlay,
         ];
         if child_overlays.iter().any(|id| id.0.is_empty()) {
-            record(SnapshotIssue::PartialOverlaySet);
+            record(CheckpointIssue::PartialOverlaySet);
         }
         if child_overlays
             .iter()
             .any(|id| id.0.len() > MAX_OVERLAY_IDENTITY_BYTES || id.0.chars().any(char::is_control))
         {
-            record(SnapshotIssue::InvalidOverlayIdentity);
+            record(CheckpointIssue::InvalidOverlayIdentity);
         }
         if child_overlays.into_iter().any(|id| !overlays.insert(id.clone())) {
-            record(SnapshotIssue::OverlayCollision);
+            record(CheckpointIssue::OverlayCollision);
         }
     }
     issues.sort();
@@ -119,76 +119,80 @@ pub fn validate_clone_plan(request: &ClonePlanRequest) -> Result<(), Vec<Snapsho
 }
 
 // r[impl molten.world_snapshot.logical]
-fn validate_components(descriptor: &SnapshotDescriptor, issues: &mut Vec<SnapshotIssue>) {
+fn validate_components(descriptor: &CheckpointDescriptor, issues: &mut Vec<CheckpointIssue>) {
     if descriptor.components.len() > MAX_SNAPSHOT_COMPONENTS {
-        issues.push(SnapshotIssue::TooManyComponents);
+        issues.push(CheckpointIssue::TooManyComponents);
     }
     let required = match descriptor.class {
-        SnapshotClass::Logical => LOGICAL_COMPONENTS,
-        SnapshotClass::Opaque => OPAQUE_COMPONENTS,
+        CheckpointClass::Logical => LOGICAL_COMPONENTS,
+        CheckpointClass::Opaque => OPAQUE_COMPONENTS,
     };
     let mut observed = alloc::collections::BTreeSet::new();
     for component in &descriptor.components {
         if !observed.insert(component.kind) {
-            issues.push(SnapshotIssue::DuplicateComponent(component.kind));
+            issues.push(CheckpointIssue::DuplicateComponent(component.kind));
         }
         if !required.contains(&component.kind) {
-            issues.push(SnapshotIssue::UnexpectedComponent(component.kind));
+            issues.push(CheckpointIssue::UnexpectedComponent(component.kind));
         }
         if component.identity.is_empty() {
-            issues.push(SnapshotIssue::EmptyIdentity);
+            issues.push(CheckpointIssue::EmptyIdentity);
         } else if !crate::shared::is_canonical_blake3_ref(&component.identity) {
-            issues.push(SnapshotIssue::InvalidContentIdentity);
+            issues.push(CheckpointIssue::InvalidContentIdentity);
         }
         let expected_owner = match (descriptor.class, component.kind) {
-            (SnapshotClass::Opaque, SnapshotComponentKind::MachineDescriptor)
-            | (SnapshotClass::Opaque, SnapshotComponentKind::CpuState)
-            | (SnapshotClass::Opaque, SnapshotComponentKind::Memory)
-            | (SnapshotClass::Opaque, SnapshotComponentKind::DeviceState)
-            | (SnapshotClass::Opaque, SnapshotComponentKind::DiskState)
-            | (SnapshotClass::Opaque, SnapshotComponentKind::BackendState) => ComponentOwner::ChaosControl,
+            (CheckpointClass::Opaque, CheckpointComponentKind::MachineDescriptor)
+            | (CheckpointClass::Opaque, CheckpointComponentKind::CpuState)
+            | (CheckpointClass::Opaque, CheckpointComponentKind::Memory)
+            | (CheckpointClass::Opaque, CheckpointComponentKind::DeviceState)
+            | (CheckpointClass::Opaque, CheckpointComponentKind::DiskState)
+            | (CheckpointClass::Opaque, CheckpointComponentKind::BackendState) => ComponentOwner::ChaosControl,
             _ => ComponentOwner::Molten,
         };
         if component.owner != expected_owner {
-            issues.push(SnapshotIssue::WrongOwner(component.kind));
+            issues.push(CheckpointIssue::WrongOwner(component.kind));
         }
         match (component.kind.root_kind(), &component.root) {
             (Some(expected), Some(root)) if root.kind() != expected => {
-                issues.push(SnapshotIssue::WrongRootKind(component.kind));
+                issues.push(CheckpointIssue::WrongRootKind(component.kind));
             }
-            (Some(_), None) => issues.push(SnapshotIssue::MissingRoot(component.kind)),
-            (None, Some(_)) => issues.push(SnapshotIssue::UnexpectedRoot(component.kind)),
+            (Some(_), None) => issues.push(CheckpointIssue::MissingRoot(component.kind)),
+            (None, Some(_)) => issues.push(CheckpointIssue::UnexpectedRoot(component.kind)),
             _ => {}
         }
     }
     for kind in required {
         if !observed.contains(kind) {
-            issues.push(SnapshotIssue::MissingComponent(*kind));
+            issues.push(CheckpointIssue::MissingComponent(*kind));
         }
     }
 }
 
 // r[impl molten.world_snapshot.cohort]
-fn validate_cohort(descriptor: &SnapshotDescriptor, destination: &SnapshotCohort, issues: &mut Vec<SnapshotIssue>) {
+fn validate_cohort(
+    descriptor: &CheckpointDescriptor,
+    destination: &CheckpointCohort,
+    issues: &mut Vec<CheckpointIssue>,
+) {
     if descriptor.cohort.cohort_ref != destination.cohort_ref {
-        issues.push(SnapshotIssue::CohortIdentityMismatch);
+        issues.push(CheckpointIssue::CohortIdentityMismatch);
     }
     if descriptor.cohort.facts.len() > MAX_COHORT_FACTS || destination.facts.len() > MAX_COHORT_FACTS {
-        issues.push(SnapshotIssue::TooManyCohortFacts);
+        issues.push(CheckpointIssue::TooManyCohortFacts);
     }
     let required = match descriptor.class {
-        SnapshotClass::Logical => LOGICAL_COHORT_FACTS,
-        SnapshotClass::Opaque => OPAQUE_COHORT_FACTS,
+        CheckpointClass::Logical => LOGICAL_COHORT_FACTS,
+        CheckpointClass::Opaque => OPAQUE_COHORT_FACTS,
     };
     let source = cohort_map(&descriptor.cohort.facts, required, issues);
     let target = cohort_map(&destination.facts, required, issues);
     for kind in required {
         match (source.get(kind), target.get(kind)) {
             (Some(left), Some(right)) if left != right => {
-                issues.push(SnapshotIssue::CohortMismatch(*kind));
+                issues.push(CheckpointIssue::CohortMismatch(*kind));
             }
             (Some(_), Some(_)) => {}
-            _ => issues.push(SnapshotIssue::MissingCohortFact(*kind)),
+            _ => issues.push(CheckpointIssue::MissingCohortFact(*kind)),
         }
     }
 }
@@ -196,41 +200,41 @@ fn validate_cohort(descriptor: &SnapshotDescriptor, destination: &SnapshotCohort
 fn cohort_map<'a>(
     facts: &'a [CohortFact],
     required: &[CohortFactKind],
-    issues: &mut Vec<SnapshotIssue>,
+    issues: &mut Vec<CheckpointIssue>,
 ) -> alloc::collections::BTreeMap<CohortFactKind, &'a str> {
     let mut values = alloc::collections::BTreeMap::new();
     for fact in facts {
         if fact.identity.is_empty() {
-            issues.push(SnapshotIssue::EmptyIdentity);
+            issues.push(CheckpointIssue::EmptyIdentity);
         } else if !crate::shared::is_canonical_blake3_ref(&fact.identity) {
-            issues.push(SnapshotIssue::InvalidContentIdentity);
+            issues.push(CheckpointIssue::InvalidContentIdentity);
         }
         if !required.contains(&fact.kind) {
-            issues.push(SnapshotIssue::UnexpectedCohortFact(fact.kind));
+            issues.push(CheckpointIssue::UnexpectedCohortFact(fact.kind));
         }
         if values.insert(fact.kind, fact.identity.as_str()).is_some() {
-            issues.push(SnapshotIssue::DuplicateCohortFact(fact.kind));
+            issues.push(CheckpointIssue::DuplicateCohortFact(fact.kind));
         }
     }
     values
 }
 
-pub fn inventory_for(descriptor: &SnapshotDescriptor) -> SnapshotInventory {
-    SnapshotInventory {
+pub fn inventory_for(descriptor: &CheckpointDescriptor) -> CheckpointInventory {
+    CheckpointInventory {
         class: descriptor.class,
         required: match descriptor.class {
-            SnapshotClass::Logical => LOGICAL_COMPONENTS.to_vec(),
-            SnapshotClass::Opaque => OPAQUE_COMPONENTS.to_vec(),
+            CheckpointClass::Logical => LOGICAL_COMPONENTS.to_vec(),
+            CheckpointClass::Opaque => OPAQUE_COMPONENTS.to_vec(),
         },
         observed: descriptor.components.clone(),
     }
 }
 
-pub fn ownership_for(descriptor: &SnapshotDescriptor) -> Vec<SnapshotOwnership> {
+pub fn ownership_for(descriptor: &CheckpointDescriptor) -> Vec<CheckpointOwnership> {
     let mut ownership = descriptor
         .components
         .iter()
-        .map(|component| SnapshotOwnership {
+        .map(|component| CheckpointOwnership {
             component: component.kind,
             owner: component.owner,
         })
@@ -240,7 +244,7 @@ pub fn ownership_for(descriptor: &SnapshotDescriptor) -> Vec<SnapshotOwnership> 
     ownership
 }
 
-pub fn validate_snapshot_receipt(receipt: &SnapshotReceipt) -> Result<(), Vec<SnapshotIssue>> {
+pub fn validate_checkpoint_receipt(receipt: &CheckpointReceipt) -> Result<(), Vec<CheckpointIssue>> {
     let mut issues = Vec::new();
     let refs = [
         Some(receipt.descriptor_ref.as_str()),
@@ -250,7 +254,7 @@ pub fn validate_snapshot_receipt(receipt: &SnapshotReceipt) -> Result<(), Vec<Sn
         receipt.current_admission_ref.as_deref(),
     ];
     if refs.into_iter().flatten().any(|reference| !crate::shared::is_canonical_blake3_ref(reference)) {
-        issues.push(SnapshotIssue::InvalidContentIdentity);
+        issues.push(CheckpointIssue::InvalidContentIdentity);
     }
     if receipt.issues.len() > MAX_SNAPSHOT_RECEIPT_ISSUES
         || receipt
@@ -258,33 +262,33 @@ pub fn validate_snapshot_receipt(receipt: &SnapshotReceipt) -> Result<(), Vec<Sn
             .iter()
             .any(|issue| issue.len() > MAX_SNAPSHOT_ISSUE_BYTES || issue.chars().any(char::is_control))
     {
-        issues.push(SnapshotIssue::ReceiptBoundExceeded);
+        issues.push(CheckpointIssue::ReceiptBoundExceeded);
     }
     let expected_non_claims = SNAPSHOT_NON_CLAIMS.iter().map(ToString::to_string).collect::<Vec<_>>();
     if receipt.non_claims != expected_non_claims {
-        issues.push(SnapshotIssue::ReceiptNonClaimsIncomplete);
+        issues.push(CheckpointIssue::ReceiptNonClaimsIncomplete);
     }
-    if receipt.decision == SnapshotReceiptDecision::Denied && receipt.issues.is_empty() {
-        issues.push(SnapshotIssue::ReceiptBoundExceeded);
+    if receipt.decision == CheckpointReceiptDecision::Denied && receipt.issues.is_empty() {
+        issues.push(CheckpointIssue::ReceiptBoundExceeded);
     }
-    if receipt.decision != SnapshotReceiptDecision::Denied && !receipt.issues.is_empty() {
-        issues.push(SnapshotIssue::ReceiptBoundExceeded);
+    if receipt.decision != CheckpointReceiptDecision::Denied && !receipt.issues.is_empty() {
+        issues.push(CheckpointIssue::ReceiptBoundExceeded);
     }
     issues.sort();
     issues.dedup();
     if issues.is_empty() { Ok(()) } else { Err(issues) }
 }
 
-fn verdict(issues: &[SnapshotIssue]) -> CompatibilityVerdict {
+fn verdict(issues: &[CheckpointIssue]) -> CompatibilityVerdict {
     if issues.is_empty() {
         return CompatibilityVerdict::Compatible;
     }
-    if issues.iter().any(|issue| matches!(issue, SnapshotIssue::LiveHandleCaptured)) {
+    if issues.iter().any(|issue| matches!(issue, CheckpointIssue::LiveHandleCaptured)) {
         return CompatibilityVerdict::Unsafe;
     }
     if issues
         .iter()
-        .any(|issue| matches!(issue, SnapshotIssue::MissingComponent(_) | SnapshotIssue::MissingCohortFact(_)))
+        .any(|issue| matches!(issue, CheckpointIssue::MissingComponent(_) | CheckpointIssue::MissingCohortFact(_)))
     {
         return CompatibilityVerdict::Incomplete;
     }

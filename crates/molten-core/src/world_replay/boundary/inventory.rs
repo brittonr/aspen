@@ -7,7 +7,7 @@ use crate::no_std_prelude::*;
 /// The kind of a nondeterministic source at the semantic host boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum ReplaySourceKind {
+pub enum PlaybackSourceKind {
     Hostcall,
     EffectPort,
     SchedulerDecision,
@@ -18,7 +18,7 @@ pub enum ReplaySourceKind {
     RuntimeObservation,
 }
 
-impl ReplaySourceKind {
+impl PlaybackSourceKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Hostcall => "hostcall",
@@ -36,7 +36,7 @@ impl ReplaySourceKind {
 /// How replay treats a source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum ReplaySourceHandling {
+pub enum PlaybackSourceHandling {
     /// The source is a pure function of replayed state.
     Deterministic,
     /// A seeded or virtual model reproduces the source, such as virtual time.
@@ -47,7 +47,7 @@ pub enum ReplaySourceHandling {
     Unsupported,
 }
 
-impl ReplaySourceHandling {
+impl PlaybackSourceHandling {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Deterministic => "deterministic",
@@ -60,10 +60,10 @@ impl ReplaySourceHandling {
 
 /// One inventory row.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReplaySource {
+pub struct PlaybackSource {
     pub source_id: String,
-    pub kind: ReplaySourceKind,
-    pub handling: ReplaySourceHandling,
+    pub kind: PlaybackSourceKind,
+    pub handling: PlaybackSourceHandling,
     /// The source writes, sends, publishes, releases, or calls outside the
     /// world. Replay never repeats it.
     pub is_external_mutation: bool,
@@ -73,7 +73,7 @@ pub struct ReplaySource {
 
 /// The closed source inventory of one replay profile.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReplaySourceInventory {
+pub struct PlaybackSourceManifest {
     pub schema: String,
     pub inventory_ref: String,
     /// The replay profile the inventory belongs to.
@@ -85,11 +85,11 @@ pub struct ReplaySourceInventory {
     /// The one opaque-diagnostic cohort the profile admits, if any.
     pub opaque_diagnostic_cohort_ref: Option<String>,
     /// The sources in canonical identifier order.
-    pub sources: Vec<ReplaySource>,
+    pub sources: Vec<PlaybackSource>,
 }
 
-impl ReplaySourceInventory {
-    pub fn source(&self, source_id: &str) -> Option<&ReplaySource> {
+impl PlaybackSourceManifest {
+    pub fn source(&self, source_id: &str) -> Option<&PlaybackSource> {
         self.sources
             .binary_search_by(|source| source.source_id.as_str().cmp(source_id))
             .ok()
@@ -98,7 +98,7 @@ impl ReplaySourceInventory {
 }
 
 // r[impl molten.world_replay_boundary.inventory]
-pub fn identify_replay_source_inventory(inventory: &ReplaySourceInventory) -> Result<String, WorldReplayIssue> {
+pub fn identify_playback_source_manifest(inventory: &PlaybackSourceManifest) -> Result<String, PlaybackIssue> {
     let mut hasher = blake3::Hasher::new_derive_key(REPLAY_SOURCE_INVENTORY_IDENTITY_DOMAIN);
     update_text(&mut hasher, &inventory.schema)?;
     update_text(&mut hasher, &inventory.profile_ref)?;
@@ -118,10 +118,10 @@ pub fn identify_replay_source_inventory(inventory: &ReplaySourceInventory) -> Re
 
 /// Validate that the inventory is closed, canonical, and self-identified.
 // r[impl molten.world_replay_boundary.inventory]
-pub fn validate_replay_source_inventory(inventory: &ReplaySourceInventory) -> Vec<ReplayBoundaryBlocker> {
+pub fn validate_playback_source_manifest(inventory: &PlaybackSourceManifest) -> Vec<PlaybackEdgeBlocker> {
     let mut blockers = Vec::with_capacity(MAX_REPLAY_BOUNDARY_BLOCKERS);
     if inventory.schema != REPLAY_SOURCE_INVENTORY_SCHEMA {
-        blockers.push(ReplayBoundaryBlocker::InvalidRecord("inventory-schema"));
+        blockers.push(PlaybackEdgeBlocker::InvalidRecord("inventory-schema"));
     }
     let references = [
         (&inventory.profile_ref, "inventory-profile-ref"),
@@ -130,7 +130,7 @@ pub fn validate_replay_source_inventory(inventory: &ReplaySourceInventory) -> Ve
     ];
     for (reference, label) in references {
         if !valid_reference(reference) {
-            blockers.push(ReplayBoundaryBlocker::InvalidRecord(label));
+            blockers.push(PlaybackEdgeBlocker::InvalidRecord(label));
         }
     }
     if inventory
@@ -138,45 +138,47 @@ pub fn validate_replay_source_inventory(inventory: &ReplaySourceInventory) -> Ve
         .as_deref()
         .is_some_and(|reference| !valid_reference(reference))
     {
-        blockers.push(ReplayBoundaryBlocker::InvalidRecord("inventory-opaque-cohort-ref"));
+        blockers.push(PlaybackEdgeBlocker::InvalidRecord("inventory-opaque-cohort-ref"));
     }
     if inventory.sources.is_empty() || inventory.sources.len() > MAX_REPLAY_SOURCES {
-        blockers.push(ReplayBoundaryBlocker::InvalidRecord("inventory-source-count"));
+        blockers.push(PlaybackEdgeBlocker::InvalidRecord("inventory-source-count"));
     }
     blockers.extend(source_blockers(&inventory.sources));
-    match identify_replay_source_inventory(inventory) {
+    match identify_playback_source_manifest(inventory) {
         Ok(identity) if identity == inventory.inventory_ref => {}
-        Ok(_) | Err(_) => blockers.push(ReplayBoundaryBlocker::InventoryIdentityMismatch),
+        Ok(_) | Err(_) => blockers.push(PlaybackEdgeBlocker::InventoryIdentityMismatch),
     }
     blockers
 }
 
-fn source_blockers(sources: &[ReplaySource]) -> Vec<ReplayBoundaryBlocker> {
+fn source_blockers(sources: &[PlaybackSource]) -> Vec<PlaybackEdgeBlocker> {
     let mut blockers = Vec::with_capacity(MAX_REPLAY_BOUNDARY_BLOCKERS);
     for pair in sources.windows(2) {
         match pair[0].source_id.cmp(&pair[1].source_id) {
             core::cmp::Ordering::Less => {}
             core::cmp::Ordering::Equal => {
-                blockers.push(ReplayBoundaryBlocker::DuplicateSource(pair[1].source_id.clone()))
+                blockers.push(PlaybackEdgeBlocker::DuplicateSource(pair[1].source_id.clone()))
             }
-            core::cmp::Ordering::Greater => blockers.push(ReplayBoundaryBlocker::NonCanonicalSourceOrder),
+            core::cmp::Ordering::Greater => blockers.push(PlaybackEdgeBlocker::NonCanonicalSourceOrder),
         }
     }
     for source in sources {
-        if !valid_boundary_text(&source.source_id) {
-            blockers.push(ReplayBoundaryBlocker::InvalidRecord("source-id"));
+        if !valid_edge_text(&source.source_id) {
+            blockers.push(PlaybackEdgeBlocker::InvalidRecord("source-id"));
         }
-        let is_sealed =
-            matches!(source.handling, ReplaySourceHandling::RecordedObservation | ReplaySourceHandling::Unsupported);
+        let is_sealed = matches!(
+            source.handling,
+            PlaybackSourceHandling::RecordedObservation | PlaybackSourceHandling::Unsupported
+        );
         if source.is_external_mutation && !is_sealed {
-            blockers.push(ReplayBoundaryBlocker::MutationNotSealed(source.source_id.clone()));
+            blockers.push(PlaybackEdgeBlocker::MutationNotSealed(source.source_id.clone()));
         }
     }
     blockers
 }
 
 /// Bounded identifier text: lowercase ASCII letters, digits, and `:._-`.
-pub(crate) fn valid_boundary_text(value: &str) -> bool {
+pub(crate) fn valid_edge_text(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= MAX_REPLAY_TEXT_BYTES
         && value

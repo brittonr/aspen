@@ -155,8 +155,16 @@ pub fn durable_transition(
         field("outcome", molten_preserves_shell::string(transition.outcome.as_str())),
         field("affected-items", molten_preserves_shell::u64_value(transition.affected_items)),
         field("affected-bytes", molten_preserves_shell::u64_value(transition.affected_bytes)),
-        field("retry-safe", molten_preserves_shell::bool_value(transition.retry_safe)),
-        field("reconciliation-required", molten_preserves_shell::bool_value(transition.reconciliation_required)),
+        field(
+            "retry-safe",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(transition.retry_safe)),
+        ),
+        field(
+            "reconciliation-required",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
+                transition.reconciliation_required,
+            )),
+        ),
         field("non-claims", strings_value(profile.profile.non_claims.iter().map(|claim| claim.as_str()))),
         checks(&[
             "pure-transition-admitted",

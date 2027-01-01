@@ -6,12 +6,12 @@ use super::*;
 fn adapter_clears_environment_round_trips_input_and_publishes_bounded_output() {
     let script =
         "if [ \"${HOME+x}\" = x ]; then exit 9; fi; IFS= read -r value; printf '%s:%s' \"$FIXTURE\" \"$value\"";
-    let (profile, request) = canonical_request(ExecutionProfileKind::LiveBoundedProcess, script_arguments(script));
+    let (profile, request) = canonical_request(RunnerSpecKind::LiveBoundedProcess, script_arguments(script));
     let mut adapter = Adapter::new(profile, MemoryPublisher::default()).expect("live adapter");
     let receipt = adapter
         .execute(&request, &resolved(Some(INPUT_BYTES.to_vec())), None)
         .expect("bounded live execution");
-    assert_eq!(receipt.process.lifecycle, ExecutionLifecycleState::Exited);
+    assert_eq!(receipt.process.lifecycle, RunnerStageState::Exited);
     assert_eq!(receipt.process.disposition, ObservedDisposition::ExitPolicyAccepted);
     assert_eq!(receipt.process.stdout.retained_bytes, EXPECTED_STDOUT);
     assert_eq!(adapter.publisher().published.len(), 2);
@@ -25,7 +25,7 @@ fn adapter_clears_environment_round_trips_input_and_publishes_bounded_output() {
 fn adapter_bounds_output_and_preserves_publication_failure_receipt() {
     let mut bounded_request = stdin::request_without_input(script_arguments(&format!("printf '{FLOOD_OUTPUT}'")));
     bounded_request.limits.stdout_max_bytes = SMALL_STREAM_BYTES;
-    let (profile, request) = canonicalize_request(ExecutionProfileKind::LiveBoundedProcess, bounded_request);
+    let (profile, request) = canonicalize_request(RunnerSpecKind::LiveBoundedProcess, bounded_request);
     let mut adapter = Adapter::new(profile, MemoryPublisher {
         fail: true,
         published: Vec::new(),
@@ -44,10 +44,8 @@ fn adapter_bounds_output_and_preserves_publication_failure_receipt() {
 #[test]
 fn adapter_preserves_rejected_exit_and_descendant_teardown() {
     let rejected_script = format!("exit {REJECTED_EXIT_CODE}");
-    let (rejected_profile, rejected_request) = stdin::canonical_request_without_input(
-        ExecutionProfileKind::LiveBoundedProcess,
-        script_arguments(&rejected_script),
-    );
+    let (rejected_profile, rejected_request) =
+        stdin::canonical_request_without_input(RunnerSpecKind::LiveBoundedProcess, script_arguments(&rejected_script));
     let mut rejected_adapter =
         Adapter::new(rejected_profile, MemoryPublisher::default()).expect("rejected exit adapter");
     let rejected = rejected_adapter
@@ -58,7 +56,7 @@ fn adapter_preserves_rejected_exit_and_descendant_teardown() {
 
     let descendant_script = format!("({NON_TERMINATING_SCRIPT}) & printf 'bounded'");
     let (teardown_profile, teardown_request) = stdin::canonical_request_without_input(
-        ExecutionProfileKind::LiveBoundedProcess,
+        RunnerSpecKind::LiveBoundedProcess,
         script_arguments(&descendant_script),
     );
     let mut teardown_adapter = Adapter::new(teardown_profile, MemoryPublisher::default()).expect("teardown adapter");
@@ -75,14 +73,14 @@ fn adapter_reports_timeout_cancellation_and_definite_spawn_failure() {
     let mut bounded_timeout_request = stdin::request_without_input(script_arguments(NON_TERMINATING_SCRIPT));
     bounded_timeout_request.limits.timeout_ms = SHORT_TIMEOUT_MS;
     let (timeout_profile, timeout_request) =
-        canonicalize_request(ExecutionProfileKind::LiveBoundedProcess, bounded_timeout_request);
+        canonicalize_request(RunnerSpecKind::LiveBoundedProcess, bounded_timeout_request);
     let mut timeout_adapter = Adapter::new(timeout_profile, MemoryPublisher::default()).expect("timeout adapter");
     let timed_out =
         timeout_adapter.execute(&timeout_request, &resolved(None), None).expect("timeout is an observation");
-    assert_eq!(timed_out.process.lifecycle, ExecutionLifecycleState::TimedOut);
+    assert_eq!(timed_out.process.lifecycle, RunnerStageState::TimedOut);
 
     let (cancel_profile, cancel_request) = stdin::canonical_request_without_input(
-        ExecutionProfileKind::LiveBoundedProcess,
+        RunnerSpecKind::LiveBoundedProcess,
         script_arguments(NON_TERMINATING_SCRIPT),
     );
     let mut cancel_adapter = Adapter::new(cancel_profile, MemoryPublisher::default()).expect("cancel adapter");
@@ -90,10 +88,10 @@ fn adapter_reports_timeout_cancellation_and_definite_spawn_failure() {
     let cancelled = cancel_adapter
         .execute(&cancel_request, &resolved(None), Some(&cancellation))
         .expect("cancellation is an observation");
-    assert_eq!(cancelled.process.lifecycle, ExecutionLifecycleState::Cancelled);
+    assert_eq!(cancelled.process.lifecycle, RunnerStageState::Cancelled);
 
     let (missing_profile, missing_request) =
-        canonical_request(ExecutionProfileKind::LiveBoundedProcess, script_arguments("exit 0"));
+        canonical_request(RunnerSpecKind::LiveBoundedProcess, script_arguments("exit 0"));
     let mut missing_adapter = Adapter::new(missing_profile, MemoryPublisher::default()).expect("missing adapter");
     let mut missing = resolved(Some(INPUT_BYTES.to_vec()));
     missing.executable_path = std::path::PathBuf::from("/definitely/not/an/executable");

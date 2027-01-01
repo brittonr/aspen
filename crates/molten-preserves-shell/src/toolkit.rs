@@ -9,7 +9,7 @@ pub fn required_sequence_field<'a>(
     field: &str,
 ) -> Result<std::borrow::Cow<'a, Vec<Value<IoValue>>>> {
     value.collect_sequence().ok_or_else(|| {
-        MoltenError::from(ViewError::ExpectedSequence {
+        Failure::from(ViewError::ExpectedSequence {
             field: field.to_owned(),
         })
     })
@@ -131,7 +131,7 @@ pub fn parse_pass_checks(value: &Value<IoValue>, label: &str, context: &str) -> 
     let mut names = Vec::with_capacity(pairs.len());
     for (name, status) in pairs {
         if status != "pass" {
-            return Err(MoltenError::invalid_harness(format!("{context} check {name} status is {status}")));
+            return Err(Failure::invalid_harness(format!("{context} check {name} status is {status}")));
         }
         names.push(name);
     }
@@ -148,7 +148,7 @@ pub fn parse_status_checks(
     let mut names = Vec::with_capacity(pairs.len());
     for (name, status) in pairs {
         if !allowed_statuses.contains(&status.as_str()) {
-            return Err(MoltenError::invalid_harness(format!("{context} check {name} has status {status}")));
+            return Err(Failure::invalid_harness(format!("{context} check {name} has status {status}")));
         }
         names.push(name);
     }
@@ -159,7 +159,7 @@ pub fn require_check_name(checks: &[String], expected: &str, context: &str) -> R
     if checks.iter().any(|check| check == expected) {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("{context} missing {expected} check")))
+        Err(Failure::invalid_harness(format!("{context} missing {expected} check")))
     }
 }
 
@@ -167,7 +167,7 @@ pub fn require_passing_check(checks: &[(String, String)], expected: &str, contex
     if checks.iter().any(|(name, status)| name == expected && status == "pass") {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("{context} missing passing {expected} check")))
+        Err(Failure::invalid_harness(format!("{context} missing passing {expected} check")))
     }
 }
 
@@ -190,7 +190,7 @@ pub fn parse_checks_record(value: &Value<IoValue>, maximum: u64, context: &str) 
     for item in values.iter() {
         let check = parse_check(item, context)?;
         if !seen.insert(check.name.clone()) {
-            return Err(MoltenError::from(ViewError::DuplicateCheck {
+            return Err(Failure::from(ViewError::DuplicateCheck {
                 context: context.to_owned(),
                 name: check.name,
             }));
@@ -206,7 +206,7 @@ pub(super) fn parse_check(item: &Value<IoValue>, context: &str) -> Result<Parsed
     let name = required_string_field(&check[0], "check name")?;
     let status = required_string_field(&check[1], "check status")?;
     if !molten_preserves_core::view::ADMITTED_CHECK_STATUSES.contains(&status.as_str()) {
-        return Err(MoltenError::from(ViewError::UnsupportedContextCheckStatus {
+        return Err(Failure::from(ViewError::UnsupportedContextCheckStatus {
             context: context.to_owned(),
             status,
         }));

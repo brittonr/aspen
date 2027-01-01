@@ -13,7 +13,7 @@ pub(super) struct BranchRuntime {
     pub(super) token: crate::capabilities_core::CapabilityToken,
     pub(super) signature: ed25519_dalek::Signature,
     pub(super) tick: u64,
-    pub(super) observations: Vec<molten_core::world_branch_authority::CurrentAuthorityFacts>,
+    pub(super) observations: Vec<molten_core::world_branch_authority::CurrentGovernanceFacts>,
     pub(super) admissions: Vec<preserves::IOValue>,
     pub(super) realized: std::collections::BTreeMap<String, String>,
     pub(super) activation_calls: usize,

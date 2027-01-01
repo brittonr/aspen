@@ -124,16 +124,16 @@ pub(crate) fn committed_placement(
     owner: &str,
     epoch: u64,
     inc: u64,
-) -> TestResult<molten_core::addressable_actor::CommittedActorPlacement> {
-    Ok(molten_core::addressable_actor::CommittedActorPlacement {
+) -> TestResult<molten_core::addressable_actor::CommittedEntityPlacement> {
+    Ok(molten_core::addressable_actor::CommittedEntityPlacement {
         schema: molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_owned(),
-        actor_uri: molten_core::addressable_actor::ActorUri::parse(uri).map_err(|e| format!("{e:?}"))?,
+        actor_uri: molten_core::addressable_actor::EntityLocator::parse(uri).map_err(|e| format!("{e:?}"))?,
         owner_node: owner.to_owned(),
-        fence: molten_core::addressable_actor::ActorIncarnationFence {
+        fence: molten_core::addressable_actor::EntityIncarnationFence {
             placement_epoch: epoch,
             incarnation_id: inc,
         },
-        authority: molten_core::addressable_actor::ActorPlacementAuthority::CommittedRaft {
+        authority: molten_core::addressable_actor::EntityPlacementAuthority::CommittedRaft {
             membership_epoch: epoch,
             raft_term: 5,
             raft_log_index: epoch.saturating_mul(100),

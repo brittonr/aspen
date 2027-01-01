@@ -5,17 +5,17 @@ use crate::no_std_prelude::*;
 
 pub(super) fn wake_effect(reason: &WakeReason, wake_ref: &str) -> super::super::EffectDraft {
     let kind = match reason {
-        WakeReason::Message { .. } => ActorEffectIntentKind::DeliverMessage,
-        WakeReason::Timer { .. } => ActorEffectIntentKind::InvokeTimer,
-        WakeReason::Connection { .. } => ActorEffectIntentKind::AcceptConnection,
-        WakeReason::Operator { .. } => ActorEffectIntentKind::NotifyOperator,
+        WakeReason::Message { .. } => EntityEffectIntentKind::DeliverMessage,
+        WakeReason::Timer { .. } => EntityEffectIntentKind::InvokeTimer,
+        WakeReason::Connection { .. } => EntityEffectIntentKind::AcceptConnection,
+        WakeReason::Operator { .. } => EntityEffectIntentKind::NotifyOperator,
     };
     draft(kind, Some(wake_ref.to_string()), Some(reason.subject_ref().to_string()))
 }
 
 pub(super) fn change(
-    kind: ActorTransitionKind,
-    next: ActorState,
+    kind: EntityTransitionKind,
+    next: EntityLedger,
     effects: Vec<super::super::EffectDraft>,
 ) -> super::super::PlannedChange {
     super::super::PlannedChange {
@@ -27,7 +27,7 @@ pub(super) fn change(
 }
 
 pub(super) fn draft(
-    kind: ActorEffectIntentKind,
+    kind: EntityEffectIntentKind,
     wake_ref: Option<String>,
     subject_ref: Option<String>,
 ) -> super::super::EffectDraft {
@@ -38,8 +38,8 @@ pub(super) fn draft(
     }
 }
 
-pub(super) fn illegal(phase: ActorPhase, operation: &str) -> ActorIssue {
-    ActorIssue::IllegalPhase {
+pub(super) fn illegal(phase: EntityPhase, operation: &str) -> EntityError {
+    EntityError::IllegalPhase {
         phase,
         operation: operation.to_string(),
     }

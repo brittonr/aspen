@@ -35,7 +35,7 @@ fn unresolved_conflicts_publish_only_detached_conflict_artifacts() {
     // r[verify molten.world_merge.conflicts]
     let mut request = publication_request();
     request.roots[1].right.keyed_values.insert("a".to_string(), b"right-a".to_vec());
-    let plan = plan_world_merge(request, Vec::new(), None).expect("actual concurrent conflict plan");
+    let plan = plan_join(request, Vec::new(), None).expect("actual concurrent conflict plan");
     let policy = WorldMergePolicyRef::new(reference("policy")).expect("policy ref");
     let mut objects = TestObjects::default();
     let mut conflicts = TestConflicts::default();
@@ -68,12 +68,12 @@ fn canonical_diff_plan_conflict_and_result_records_are_stable() {
     let plan = plan_with_generated_output();
     let canonical_plan = canonical_world_merge_plan(&plan).expect("canonical plan");
     assert_eq!(canonical_plan.plan_ref, molten_preserves_shell::content_ref_from_bytes(&canonical_plan.bytes));
-    let diff = WorldDiffReport {
+    let diff = JoinDiffReport {
         base_head: plan.base_head.clone(),
         source_heads: plan.source_heads.clone(),
-        roots: vec![WorldRootDiff {
+        roots: vec![JoinRootDiff {
             kind: molten_core::world_commit::RootKind::Artifact,
-            class: WorldRootDiffClass::Equal,
+            class: JoinRootDiffClass::Equal,
         }],
     };
     let first = canonical_world_diff(&diff).expect("canonical diff");

@@ -17,18 +17,18 @@ pub(crate) trait HistoryGraphPort {
     ) -> Result<choregraph_history::dag::Graph, choregraph_history::model::Error>;
 }
 
-pub(crate) struct ChoregraphWorldHistory {
+pub(crate) struct HistoryTipHistory {
     pub graph: choregraph_history::dag::Graph,
     pub events:
         alloc::collections::BTreeMap<crate::world_commit::WorldCommitRef, choregraph_history::identity::EventId>,
 }
 
-pub(crate) fn build_choregraph_history(
-    nodes: &[super::WorldCommitHistoryNode],
+pub(crate) fn build_history(
+    nodes: &[super::TipCommitHistoryNode],
     policy_ref: &super::WorldHeadPolicyRef,
-    bounds: &super::WorldHeadBounds,
+    bounds: &super::TipBounds,
     graph_port: &impl HistoryGraphPort,
-) -> Result<ChoregraphWorldHistory, Vec<super::WorldHeadIssue>> {
+) -> Result<HistoryTipHistory, Vec<super::TipError>> {
     let mut issues = validate_history_shape(nodes, bounds);
     if !issues.is_empty() {
         issues.sort();
@@ -37,11 +37,9 @@ pub(crate) fn build_choregraph_history(
     }
 
     let limits = history_limits(bounds).map_err(|issue| vec![issue])?;
-    let mut graph = graph_port.new_graph(limits).map_err(|_| {
-        vec![super::WorldHeadIssue::InvalidBounds(
-            super::WorldHeadBound::ChoregraphLimits,
-        )]
-    })?;
+    let mut graph = graph_port
+        .new_graph(limits)
+        .map_err(|_| vec![super::TipError::InvalidBounds(super::TipBound::ChoregraphLimits)])?;
     let mut events = alloc::collections::BTreeMap::new();
     debug_assert!(events.len() <= bounds.max_history_nodes);
     let mut pending = nodes.to_vec();
@@ -60,29 +58,29 @@ pub(crate) fn build_choregraph_history(
             }
             let draft =
                 build_event_draft(&node, &events, schema_identity, policy_identity).map_err(|issue| vec![issue])?;
-            let admission = graph.admit(draft).map_err(|_| vec![super::WorldHeadIssue::ChoregraphDenied])?;
+            let admission = graph.admit(draft).map_err(|_| vec![super::TipError::ChoregraphDenied])?;
             if events.len() >= bounds.max_history_nodes {
-                return Err(vec![super::WorldHeadIssue::HistoryLimitExceeded]);
+                return Err(vec![super::TipError::HistoryLimitExceeded]);
             }
             events.insert(node.commit, admission.event);
             graph = admission.graph;
             admitted_count = admitted_count.saturating_add(1);
         }
         if admitted_count == 0 {
-            return Err(vec![super::WorldHeadIssue::HistoryCycle]);
+            return Err(vec![super::TipError::HistoryCycle]);
         }
         core::mem::swap(&mut pending, &mut next_pending);
     }
 
-    Ok(ChoregraphWorldHistory { graph, events })
+    Ok(HistoryTipHistory { graph, events })
 }
 
 fn build_event_draft(
-    node: &super::WorldCommitHistoryNode,
+    node: &super::TipCommitHistoryNode,
     events: &alloc::collections::BTreeMap<crate::world_commit::WorldCommitRef, choregraph_history::identity::EventId>,
     schema_identity: choregraph_history::identity::Digest,
     policy_identity: choregraph_history::identity::Digest,
-) -> Result<choregraph_history::model::EventDraft, super::WorldHeadIssue> {
+) -> Result<choregraph_history::model::EventDraft, super::TipError> {
     let payload_identity = digest_from_reference(node.commit.as_str())?;
     let mut parents = node
         .parents
@@ -109,50 +107,47 @@ fn build_event_draft(
     })
 }
 
-fn validate_history_shape(
-    nodes: &[super::WorldCommitHistoryNode],
-    bounds: &super::WorldHeadBounds,
-) -> Vec<super::WorldHeadIssue> {
+fn validate_history_shape(nodes: &[super::TipCommitHistoryNode], bounds: &super::TipBounds) -> Vec<super::TipError> {
     let issue_capacity = nodes.len().saturating_mul(ISSUES_PER_HISTORY_NODE);
     let mut issues = Vec::with_capacity(issue_capacity);
     if nodes.is_empty() {
-        issues.push(super::WorldHeadIssue::HistoryEmpty);
+        issues.push(super::TipError::HistoryEmpty);
         return issues;
     }
     if nodes.len() > bounds.max_history_nodes {
-        issues.push(super::WorldHeadIssue::HistoryLimitExceeded);
+        issues.push(super::TipError::HistoryLimitExceeded);
     }
     let known = nodes.iter().map(|node| node.commit.clone()).collect::<alloc::collections::BTreeSet<_>>();
     if known.len() != nodes.len() {
-        issues.push(super::WorldHeadIssue::DuplicateHistoryNode);
+        issues.push(super::TipError::DuplicateHistoryNode);
     }
     for node in nodes {
         if node.parents.len() > bounds.max_parents_per_commit {
-            issues.push(super::WorldHeadIssue::ParentLimitExceeded);
+            issues.push(super::TipError::ParentLimitExceeded);
         }
         let unique = node.parents.iter().collect::<alloc::collections::BTreeSet<_>>();
         if unique.len() != node.parents.len() {
-            issues.push(super::WorldHeadIssue::DuplicateHistoryNode);
+            issues.push(super::TipError::DuplicateHistoryNode);
         }
         if node.parents.iter().any(|parent| !known.contains(parent)) {
-            issues.push(super::WorldHeadIssue::MissingHistoryParent);
+            issues.push(super::TipError::MissingHistoryParent);
         }
         if node.parents.contains(&node.commit) {
-            issues.push(super::WorldHeadIssue::HistoryCycle);
+            issues.push(super::TipError::HistoryCycle);
         }
     }
     issues
 }
 
-fn history_limits(bounds: &super::WorldHeadBounds) -> Result<choregraph_history::model::Limits, super::WorldHeadIssue> {
+fn history_limits(bounds: &super::TipBounds) -> Result<choregraph_history::model::Limits, super::TipError> {
     let max_events = u32::try_from(bounds.max_history_nodes)
-        .map_err(|_| super::WorldHeadIssue::InvalidBounds(super::WorldHeadBound::MaxHistoryNodes))?;
+        .map_err(|_| super::TipError::InvalidBounds(super::TipBound::MaxHistoryNodes))?;
     let max_parents = u32::try_from(bounds.max_parents_per_commit)
-        .map_err(|_| super::WorldHeadIssue::InvalidBounds(super::WorldHeadBound::MaxParentsPerCommit))?;
+        .map_err(|_| super::TipError::InvalidBounds(super::TipBound::MaxParentsPerCommit))?;
     let max_metadata = u32::try_from(super::MAX_WORLD_HEAD_METADATA_ENTRIES)
-        .map_err(|_| super::WorldHeadIssue::InvalidBounds(super::WorldHeadBound::MaxMetadataEntries))?;
+        .map_err(|_| super::TipError::InvalidBounds(super::TipBound::MaxMetadataEntries))?;
     let max_label_bytes = u32::try_from(super::MAX_WORLD_HEAD_LABEL_BYTES)
-        .map_err(|_| super::WorldHeadIssue::InvalidBounds(super::WorldHeadBound::MaxLabelBytes))?;
+        .map_err(|_| super::TipError::InvalidBounds(super::TipBound::MaxLabelBytes))?;
     Ok(choregraph_history::model::Limits {
         max_events,
         max_parents,
@@ -162,21 +157,19 @@ fn history_limits(bounds: &super::WorldHeadBounds) -> Result<choregraph_history:
     })
 }
 
-pub(crate) fn digest_from_reference(
-    reference: &str,
-) -> Result<choregraph_history::identity::Digest, super::WorldHeadIssue> {
-    let digest = reference.strip_prefix(BLAKE3_PREFIX).ok_or(super::WorldHeadIssue::ChoregraphDenied)?;
+pub(crate) fn digest_from_reference(reference: &str) -> Result<choregraph_history::identity::Digest, super::TipError> {
+    let digest = reference.strip_prefix(BLAKE3_PREFIX).ok_or(super::TipError::ChoregraphDenied)?;
     if digest.len() != BLAKE3_DIGEST_BYTES.saturating_mul(HEX_PAIR_WIDTH)
         || !digest.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
     {
-        return Err(super::WorldHeadIssue::ChoregraphDenied);
+        return Err(super::TipError::ChoregraphDenied);
     }
     let mut bytes = [0_u8; BLAKE3_DIGEST_BYTES];
     for (index, output) in bytes.iter_mut().enumerate() {
         let start = index.saturating_mul(HEX_PAIR_WIDTH);
         let end = start.saturating_add(HEX_PAIR_WIDTH);
-        let pair = digest.get(start..end).ok_or(super::WorldHeadIssue::ChoregraphDenied)?;
-        *output = u8::from_str_radix(pair, 16).map_err(|_| super::WorldHeadIssue::ChoregraphDenied)?;
+        let pair = digest.get(start..end).ok_or(super::TipError::ChoregraphDenied)?;
+        *output = u8::from_str_radix(pair, 16).map_err(|_| super::TipError::ChoregraphDenied)?;
     }
     Ok(choregraph_history::identity::Digest::from_bytes(bytes))
 }

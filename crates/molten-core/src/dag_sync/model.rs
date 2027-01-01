@@ -15,13 +15,13 @@ pub const MAX_DAG_DOMAIN_BYTES: usize = 128;
 // r[impl molten.dag_sync.model]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum DagEdgeKind {
+pub enum GraphEdgeKind {
     Child,
     Dependency,
     Reference,
 }
 
-impl DagEdgeKind {
+impl GraphEdgeKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Child => "child",
@@ -32,48 +32,48 @@ impl DagEdgeKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct DagEdge {
-    pub kind: DagEdgeKind,
+pub struct GraphEdge {
+    pub kind: GraphEdgeKind,
     pub target: DagNodeRef,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagNode {
+pub struct GraphNode {
     pub node_ref: DagNodeRef,
     pub schema_ref: DagSchemaRef,
     pub payload_ref: Option<DagContentRef>,
     pub encoded_bytes: u64,
-    pub edges: Vec<DagEdge>,
+    pub edges: Vec<GraphEdge>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagRoot {
+pub struct GraphRoot {
     pub root_ref: DagRootRef,
     pub domain: String,
     pub node_ref: DagNodeRef,
     pub schema_ref: DagSchemaRef,
 }
 
-impl DagRoot {
-    pub fn validate_domain(&self) -> Result<(), DagReferenceError> {
+impl GraphRoot {
+    pub fn validate_domain(&self) -> Result<(), GraphPointerError> {
         if self.domain.is_empty()
             || self.domain.len() > MAX_DAG_DOMAIN_BYTES
             || self.domain.chars().any(char::is_control)
         {
-            return Err(DagReferenceError::InvalidDomain);
+            return Err(GraphPointerError::InvalidDomain);
         }
         Ok(())
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagGraph {
-    pub roots: Vec<DagRoot>,
-    pub nodes: Vec<DagNode>,
+pub struct PullGraph {
+    pub roots: Vec<GraphRoot>,
+    pub nodes: Vec<GraphNode>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct DagBounds {
+pub struct GraphBounds {
     pub max_nodes: usize,
     pub max_edges: usize,
     pub max_roots: usize,
@@ -83,7 +83,7 @@ pub struct DagBounds {
     pub max_peers: usize,
 }
 
-impl Default for DagBounds {
+impl Default for GraphBounds {
     fn default() -> Self {
         Self {
             max_nodes: MAX_DAG_NODES,
@@ -100,7 +100,7 @@ impl Default for DagBounds {
 // r[impl molten.dag_sync.strategy_profiles]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum DagSyncStrategy {
+pub enum GraphPullStrategy {
     Full,
     StemFirst,
     LeafOnly,
@@ -108,7 +108,7 @@ pub enum DagSyncStrategy {
     PeerPartitioned,
 }
 
-impl DagSyncStrategy {
+impl GraphPullStrategy {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Full => "full",
@@ -123,12 +123,12 @@ impl DagSyncStrategy {
 // r[impl molten.dag_sync.content_adapter_boundary]
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum DagObjectRef {
+pub enum GraphObjectRef {
     Node(DagNodeRef),
     Content(DagContentRef),
 }
 
-impl DagObjectRef {
+impl GraphObjectRef {
     pub fn as_str(&self) -> &str {
         match self {
             Self::Node(reference) => reference.as_str(),
@@ -145,64 +145,64 @@ impl DagObjectRef {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct DagInventory {
-    pub available: Vec<DagObjectRef>,
+pub struct GraphInventory {
+    pub available: Vec<GraphObjectRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagSyncProgress {
+pub struct GraphPullProgress {
     pub epoch_ref: DagEpochRef,
     pub generation: u64,
-    pub strategy: DagSyncStrategy,
+    pub strategy: GraphPullStrategy,
     pub policy_ref: DagPolicyRef,
     pub root_refs: Vec<DagRootRef>,
     pub schema_refs: Vec<DagSchemaRef>,
-    pub peers: Vec<DagPeerId>,
-    pub verified: Vec<DagObjectRef>,
+    pub peers: Vec<GraphPeerId>,
+    pub verified: Vec<GraphObjectRef>,
     pub steps_completed: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagSyncRequest {
+pub struct GraphPullRequest {
     pub root_refs: Vec<DagRootRef>,
-    pub strategy: DagSyncStrategy,
-    pub inventory: DagInventory,
-    pub progress: Option<DagSyncProgress>,
-    pub peers: Vec<DagPeerId>,
+    pub strategy: GraphPullStrategy,
+    pub inventory: GraphInventory,
+    pub progress: Option<GraphPullProgress>,
+    pub peers: Vec<GraphPeerId>,
     pub epoch_ref: DagEpochRef,
     pub generation: u64,
     pub policy_ref: DagPolicyRef,
-    pub bounds: DagBounds,
+    pub bounds: GraphBounds,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagFetchRequest {
-    pub object_ref: DagObjectRef,
-    pub assigned_peer: Option<DagPeerId>,
+pub struct GraphFetchRequest {
+    pub object_ref: GraphObjectRef,
+    pub assigned_peer: Option<GraphPeerId>,
     pub sequence: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagSyncPlan {
+pub struct GraphPullPlan {
     pub plan_ref: DagPlanRef,
     pub epoch_ref: DagEpochRef,
     pub generation: u64,
-    pub strategy: DagSyncStrategy,
+    pub strategy: GraphPullStrategy,
     pub roots: Vec<DagRootRef>,
     pub schema_refs: Vec<DagSchemaRef>,
-    pub peers: Vec<DagPeerId>,
+    pub peers: Vec<GraphPeerId>,
     pub topological_nodes: Vec<DagNodeRef>,
-    pub missing: Vec<DagObjectRef>,
-    pub requests: Vec<DagFetchRequest>,
+    pub missing: Vec<GraphObjectRef>,
+    pub requests: Vec<GraphFetchRequest>,
     pub complete: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagResponseObservation {
+pub struct GraphResponseObservation {
     pub epoch_ref: DagEpochRef,
     pub generation: u64,
-    pub object_ref: DagObjectRef,
-    pub assigned_peer: Option<DagPeerId>,
+    pub object_ref: GraphObjectRef,
+    pub assigned_peer: Option<GraphPeerId>,
     pub identity_verified: bool,
     pub authorization_admitted: bool,
     pub encoded_bytes: u64,
@@ -210,13 +210,13 @@ pub struct DagResponseObservation {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum DagSyncDecision {
+pub enum GraphPullDecision {
     Complete,
     Partial,
     Denied,
 }
 
-impl DagSyncDecision {
+impl GraphPullDecision {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Complete => "complete",
@@ -227,16 +227,16 @@ impl DagSyncDecision {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagSyncReceipt {
-    pub decision: DagSyncDecision,
+pub struct GraphPullReceipt {
+    pub decision: GraphPullDecision,
     pub plan_ref: Option<DagPlanRef>,
     pub epoch_ref: DagEpochRef,
     pub generation: u64,
-    pub strategy: DagSyncStrategy,
+    pub strategy: GraphPullStrategy,
     pub requested: usize,
     pub verified: usize,
-    pub missing: Vec<DagObjectRef>,
-    pub issues: Vec<DagSyncIssue>,
+    pub missing: Vec<GraphObjectRef>,
+    pub issues: Vec<GraphPullError>,
     pub non_claims: Vec<String>,
 }
 

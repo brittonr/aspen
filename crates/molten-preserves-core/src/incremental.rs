@@ -40,8 +40,12 @@ impl CanonicalWriter {
         crate::writer::write_atom(self.current(), tag, payload);
     }
 
-    pub fn boolean(&mut self, value: bool) {
-        self.current().push(if value { crate::tags::TRUE } else { crate::tags::FALSE });
+    pub fn write_true(&mut self) {
+        self.current().push(crate::tags::TRUE);
+    }
+
+    pub fn write_false(&mut self) {
+        self.current().push(crate::tags::FALSE);
     }
 
     /// An IEEE 754 binary64 value by its exact bit pattern.

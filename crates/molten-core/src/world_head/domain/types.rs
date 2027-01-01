@@ -4,13 +4,13 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldBranchClass {
+pub enum TipBranchClass {
     Local,
     Candidate,
     Release,
 }
 
-impl WorldBranchClass {
+impl TipBranchClass {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Local => "local",
@@ -19,26 +19,26 @@ impl WorldBranchClass {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, super::WorldHeadReferenceError> {
+    pub fn parse(value: &str) -> Result<Self, super::TipPointerError> {
         match value {
             "local" => Ok(Self::Local),
             "candidate" => Ok(Self::Candidate),
             "release" => Ok(Self::Release),
-            _ => Err(super::WorldHeadReferenceError::InvalidCharacter),
+            _ => Err(super::TipPointerError::InvalidCharacter),
         }
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldHeadPurpose {
+pub enum TipPurpose {
     Create,
     Advance,
     Merge,
     Recovery,
 }
 
-impl WorldHeadPurpose {
+impl TipPurpose {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Create => "create",
@@ -48,26 +48,26 @@ impl WorldHeadPurpose {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, super::WorldHeadReferenceError> {
+    pub fn parse(value: &str) -> Result<Self, super::TipPointerError> {
         match value {
             "create" => Ok(Self::Create),
             "advance" => Ok(Self::Advance),
             "merge" => Ok(Self::Merge),
             "recovery" => Ok(Self::Recovery),
-            _ => Err(super::WorldHeadReferenceError::InvalidCharacter),
+            _ => Err(super::TipPointerError::InvalidCharacter),
         }
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldHeadSignerRole {
+pub enum TipSignerRole {
     Maintainer,
     Release,
     Recovery,
 }
 
-impl WorldHeadSignerRole {
+impl TipSignerRole {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Maintainer => "maintainer",
@@ -76,25 +76,25 @@ impl WorldHeadSignerRole {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, super::WorldHeadReferenceError> {
+    pub fn parse(value: &str) -> Result<Self, super::TipPointerError> {
         match value {
             "maintainer" => Ok(Self::Maintainer),
             "release" => Ok(Self::Release),
             "recovery" => Ok(Self::Recovery),
-            _ => Err(super::WorldHeadReferenceError::InvalidCharacter),
+            _ => Err(super::TipPointerError::InvalidCharacter),
         }
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum WorldHeadCurrentnessClass {
+pub enum TipCurrentnessClass {
     RelativeToObservedStore,
     IndependentObservation,
     WholeStoreRollbackUnproven,
 }
 
-impl WorldHeadCurrentnessClass {
+impl TipCurrentnessClass {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::RelativeToObservedStore => "relative-to-observed-store",

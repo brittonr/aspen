@@ -5,15 +5,15 @@ use molten_core::world_promotion::*;
 impl super::SignedPromotionAuthority {
     /// The typed grant this document names. The action must be known and exactly its target
     /// fields must be present.
-    pub fn grant(&self) -> molten_node_host::error::Result<WorldPromotionGrant> {
+    pub fn grant(&self) -> molten_node_host::error::Result<RolloutPermit> {
         if self.generation == 0 {
             return Err(molten_node_host::error::Failure::invalid_harness("promotion authority is incomplete"));
         }
-        let action = WorldPromotionGrantAction::parse(&self.action).ok_or_else(|| {
+        let action = RolloutPermitAction::parse(&self.action).ok_or_else(|| {
             molten_node_host::error::Failure::invalid_harness("promotion authority action is unsupported")
         })?;
-        Ok(WorldPromotionGrant {
-            branch_id: molten_core::world_head::WorldBranchId::new(self.branch_id.clone()).map_err(|error| {
+        Ok(RolloutPermit {
+            branch_id: molten_core::world_head::TipBranchId::new(self.branch_id.clone()).map_err(|error| {
                 molten_node_host::error::Failure::invalid_harness(format!("invalid branch id: {error}"))
             })?,
             authority_ref: WorldPromotionAuthorityRef::new(self.authority_ref.clone()).map_err(reference_error)?,
@@ -23,37 +23,34 @@ impl super::SignedPromotionAuthority {
             generation: self.generation,
             admitted: self.admitted,
             target: self.target(action)?,
-            nonce: WorldPromotionGrantNonce::new(self.nonce.clone()).map_err(reference_error)?,
+            nonce: RolloutPermitNonce::new(self.nonce.clone()).map_err(reference_error)?,
             expires_at: self.expires_at,
         })
     }
 
-    fn target(&self, action: WorldPromotionGrantAction) -> molten_node_host::error::Result<WorldPromotionGrantTarget> {
+    fn target(&self, action: RolloutPermitAction) -> molten_node_host::error::Result<RolloutPermitTarget> {
         let fields = (self.candidate_head.as_deref(), self.reservation_ref.as_deref(), self.attempt_ref.as_deref());
         let target = match (action, fields) {
-            (WorldPromotionGrantAction::Promote, (Some(candidate_head), None, None)) => {
-                WorldPromotionGrantTarget::Promote {
-                    candidate_head: molten_core::world_commit::WorldCommitRef::new(candidate_head.to_string())
-                        .map_err(|error| {
-                            molten_node_host::error::Failure::invalid_harness(format!(
-                                "invalid candidate head: {error:?}"
-                            ))
-                        })?,
-                }
-            }
-            (WorldPromotionGrantAction::DenyReservation, (None, Some(reservation_ref), None)) => {
-                WorldPromotionGrantTarget::DenyReservation {
+            (RolloutPermitAction::Promote, (Some(candidate_head), None, None)) => RolloutPermitTarget::Promote {
+                candidate_head: molten_core::world_commit::WorldCommitRef::new(candidate_head.to_string()).map_err(
+                    |error| {
+                        molten_node_host::error::Failure::invalid_harness(format!("invalid candidate head: {error:?}"))
+                    },
+                )?,
+            },
+            (RolloutPermitAction::DenyReservation, (None, Some(reservation_ref), None)) => {
+                RolloutPermitTarget::DenyReservation {
                     reservation_ref: reservation(reservation_ref)?,
                 }
             }
-            (WorldPromotionGrantAction::PlanRetry, (None, Some(reservation_ref), Some(attempt_ref))) => {
-                WorldPromotionGrantTarget::PlanRetry {
+            (RolloutPermitAction::PlanRetry, (None, Some(reservation_ref), Some(attempt_ref))) => {
+                RolloutPermitTarget::PlanRetry {
                     reservation_ref: reservation(reservation_ref)?,
                     attempt_ref: attempt(attempt_ref)?,
                 }
             }
-            (WorldPromotionGrantAction::AbandonUncertain, (None, Some(reservation_ref), Some(attempt_ref))) => {
-                WorldPromotionGrantTarget::AbandonUncertain {
+            (RolloutPermitAction::AbandonUncertain, (None, Some(reservation_ref), Some(attempt_ref))) => {
+                RolloutPermitTarget::AbandonUncertain {
                     reservation_ref: reservation(reservation_ref)?,
                     attempt_ref: attempt(attempt_ref)?,
                 }
@@ -76,6 +73,6 @@ fn attempt(value: &str) -> molten_node_host::error::Result<WorldReleaseAttemptRe
     WorldReleaseAttemptRef::new(value.to_string()).map_err(reference_error)
 }
 
-fn reference_error(error: WorldPromotionReferenceError) -> molten_node_host::error::Failure {
+fn reference_error(error: RolloutPointerError) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("invalid promotion authority reference: {error:?}"))
 }

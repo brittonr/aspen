@@ -131,7 +131,7 @@ impl DagFabricTransportAdapter {
         Ok(DagTransferOutcome::Cancelled(transition.transition_ref))
     }
 
-    fn partition(&mut self, request: &DagFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome> {
+    fn partition(&mut self, request: &GraphFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome> {
         let command = self.send_command(request)?;
         let DagTransportMechanism::Deterministic(adapter) = &mut self.mechanism else {
             return Err(molten_node_host::error::Failure::invalid_harness(
@@ -142,7 +142,7 @@ impl DagFabricTransportAdapter {
         Ok(DagTransferOutcome::Deferred(transition.transition_ref))
     }
 
-    fn transfer(&mut self, request: &DagFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome> {
+    fn transfer(&mut self, request: &GraphFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome> {
         let payload = dag_request_payload(request);
         let encoded_bytes = u64::try_from(payload.len()).map_err(|_| {
             molten_node_host::error::Failure::invalid_harness("DAG transport payload length exceeds u64")
@@ -187,13 +187,13 @@ impl DagFabricTransportAdapter {
         }))
     }
 
-    fn send_command(&self, request: &DagFetchRequest) -> molten_node_host::error::Result<TransportCommand> {
+    fn send_command(&self, request: &GraphFetchRequest) -> molten_node_host::error::Result<TransportCommand> {
         send_command(&self.session_id, &self.stream_id, request, &dag_request_payload(request))
     }
 }
 
 impl DagTransportPort for DagFabricTransportAdapter {
-    fn request(&mut self, request: &DagFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome> {
+    fn request(&mut self, request: &GraphFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome> {
         self.request_count = self
             .request_count
             .checked_add(1)

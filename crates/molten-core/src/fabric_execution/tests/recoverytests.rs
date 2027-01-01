@@ -7,7 +7,7 @@ use crate::no_std_prelude::*;
 #[test]
 fn recovery_distinguishes_prestart_terminal_unknown_and_stale() {
     let identity = request().identity();
-    let base = ExecutionRecoveryFacts {
+    let base = RunnerRecoveryFacts {
         identity: identity.clone(),
         active_generation: GENERATION,
         intent_committed: true,
@@ -15,31 +15,31 @@ fn recovery_distinguishes_prestart_terminal_unknown_and_stale() {
         terminal_observed: false,
         teardown_observed: false,
     };
-    assert_eq!(classify_execution_recovery(&base), ExecutionRecoveryDecision::DefiniteNotStarted);
+    assert_eq!(classify_runner_recovery(&base), RunnerRecoveryDecision::DefiniteNotStarted);
     assert_eq!(
-        classify_execution_recovery(&ExecutionRecoveryFacts {
+        classify_runner_recovery(&RunnerRecoveryFacts {
             start_observed: true,
             ..base.clone()
         }),
-        ExecutionRecoveryDecision::UnknownRequiresReconciliation
+        RunnerRecoveryDecision::UnknownRequiresReconciliation
     );
     assert_eq!(
-        classify_execution_recovery(&ExecutionRecoveryFacts {
+        classify_runner_recovery(&RunnerRecoveryFacts {
             start_observed: true,
             terminal_observed: true,
             teardown_observed: true,
             ..base.clone()
         }),
-        ExecutionRecoveryDecision::Terminal
+        RunnerRecoveryDecision::Terminal
     );
     assert_eq!(
-        classify_execution_recovery(&ExecutionRecoveryFacts {
-            identity: ExecutionIdentity {
+        classify_runner_recovery(&RunnerRecoveryFacts {
+            identity: RunnerIdentity {
                 generation: STALE_GENERATION,
                 ..identity
             },
             ..base
         }),
-        ExecutionRecoveryDecision::Stale
+        RunnerRecoveryDecision::Stale
     );
 }

@@ -7,9 +7,9 @@ const OBSERVATION_TRANSITION_POSITION: u64 = 0;
 const PLACEHOLDER_DIGEST: &str = "blake3:0000000000000000000000000000000000000000000000000000000000000000";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldPromotionObservationCommitRequest {
-    pub reservation: WorldReleaseReservation,
-    pub attempt: WorldAttemptRecord,
+pub struct RolloutSightingCommitRequest {
+    pub reservation: RolloutReleaseReservation,
+    pub attempt: RolloutAttemptRecord,
     pub successor_commit: crate::world_commit::WorldCommitRef,
     pub logical_profile_ref: crate::world_commit::SnapshotProfileRef,
     pub observation_schema_ref: String,
@@ -17,11 +17,11 @@ pub struct WorldPromotionObservationCommitRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldPromotionObservationCommitPlan {
+pub struct RolloutSightingCommitPlan {
     pub parent_commit: crate::world_commit::WorldCommitRef,
     pub successor_commit: crate::world_commit::WorldCommitRef,
     pub observation_ref: WorldReleaseObservationRef,
-    pub trace: crate::world_replay::WorldTransitionTrace,
+    pub trace: crate::world_replay::PlaybackTransitionTrail,
     pub mutates_promoted_commit: bool,
     pub grants_dispatch_authority: bool,
     pub external_completion_proven: bool,
@@ -29,12 +29,12 @@ pub struct WorldPromotionObservationCommitPlan {
 }
 
 // r[impl molten.world_promotion.observation_commit]
-pub fn plan_world_promotion_observation_commit(
-    request: &WorldPromotionObservationCommitRequest,
-) -> Result<WorldPromotionObservationCommitPlan, Vec<WorldPromotionIssue>> {
-    let observation_ref = validate_observation_request(request)?;
-    let trace = build_observation_trace(request, &observation_ref)?;
-    Ok(WorldPromotionObservationCommitPlan {
+pub fn plan_rollout_sighting_commit(
+    request: &RolloutSightingCommitRequest,
+) -> Result<RolloutSightingCommitPlan, Vec<RolloutIssue>> {
+    let observation_ref = validate_sighting_request(request)?;
+    let trace = build_sighting_trace(request, &observation_ref)?;
+    Ok(RolloutSightingCommitPlan {
         parent_commit: request.reservation.candidate_head.clone(),
         successor_commit: request.successor_commit.clone(),
         observation_ref,
@@ -42,90 +42,90 @@ pub fn plan_world_promotion_observation_commit(
         mutates_promoted_commit: false,
         grants_dispatch_authority: false,
         external_completion_proven: true,
-        non_claims: observation_non_claims(),
+        non_claims: sighting_non_claims(),
     })
 }
 
-fn validate_observation_request(
-    request: &WorldPromotionObservationCommitRequest,
-) -> Result<WorldReleaseObservationRef, Vec<WorldPromotionIssue>> {
+fn validate_sighting_request(
+    request: &RolloutSightingCommitRequest,
+) -> Result<WorldReleaseObservationRef, Vec<RolloutIssue>> {
     let mut issues = Vec::with_capacity(MAX_WORLD_PROMOTION_DIAGNOSTICS);
     if request.attempt.reservation_ref != request.reservation.reservation_ref {
-        issues.push(WorldPromotionIssue::ObservationReservationMismatch);
+        issues.push(RolloutIssue::ObservationReservationMismatch);
     }
-    if !reservation_can_record_observation(request.reservation.state) {
-        issues.push(WorldPromotionIssue::ReservationNotCommitted);
+    if !reservation_can_record_sighting(request.reservation.state) {
+        issues.push(RolloutIssue::ReservationNotCommitted);
     }
-    if request.attempt.state != WorldReleaseState::Acknowledged
+    if request.attempt.state != RolloutReleaseState::Acknowledged
         || !request.attempt.external_completion_proven
-        || request.attempt.outcome != WorldAttemptOutcome::Succeeded
+        || request.attempt.outcome != RolloutAttemptOutcome::Succeeded
     {
-        issues.push(WorldPromotionIssue::ObservationNotAcknowledged);
+        issues.push(RolloutIssue::ObservationNotAcknowledged);
     }
     let observation_ref = request.attempt.observation_ref.clone();
     if observation_ref.is_none() {
-        issues.push(WorldPromotionIssue::ObservationReferenceMissing);
+        issues.push(RolloutIssue::ObservationReferenceMissing);
     }
     if request.successor_commit == request.reservation.candidate_head {
-        issues.push(WorldPromotionIssue::ObservationSuccessorUnchanged);
+        issues.push(RolloutIssue::ObservationSuccessorUnchanged);
     }
     if !issues.is_empty() {
         issues.sort();
         issues.dedup();
         return Err(issues);
     }
-    observation_ref.ok_or_else(|| vec![WorldPromotionIssue::ObservationReferenceMissing])
+    observation_ref.ok_or_else(|| vec![RolloutIssue::ObservationReferenceMissing])
 }
 
-const fn reservation_can_record_observation(state: WorldReleaseState) -> bool {
+const fn reservation_can_record_sighting(state: RolloutReleaseState) -> bool {
     matches!(
         state,
-        WorldReleaseState::Committed
-            | WorldReleaseState::Claimed
-            | WorldReleaseState::Attempting
-            | WorldReleaseState::Observed
-            | WorldReleaseState::Acknowledged
-            | WorldReleaseState::Reconciled
+        RolloutReleaseState::Committed
+            | RolloutReleaseState::Claimed
+            | RolloutReleaseState::Attempting
+            | RolloutReleaseState::Observed
+            | RolloutReleaseState::Acknowledged
+            | RolloutReleaseState::Reconciled
     )
 }
 
-fn build_observation_trace(
-    request: &WorldPromotionObservationCommitRequest,
+fn build_sighting_trace(
+    request: &RolloutSightingCommitRequest,
     observation_ref: &WorldReleaseObservationRef,
-) -> Result<crate::world_replay::WorldTransitionTrace, Vec<WorldPromotionIssue>> {
-    let profile = crate::world_replay::WorldReplayProfile {
-        kind: crate::world_replay::WorldReplayProfileKind::Logical,
+) -> Result<crate::world_replay::PlaybackTransitionTrail, Vec<RolloutIssue>> {
+    let profile = crate::world_replay::PlaybackProfile {
+        kind: crate::world_replay::PlaybackProfileKind::Logical,
         profile_ref: request.logical_profile_ref.clone(),
         cohort_ref: None,
         snapshot_descriptor_ref: None,
     };
-    let mut trace = crate::world_replay::WorldTransitionTrace {
+    let mut trace = crate::world_replay::PlaybackTransitionTrail {
         schema: crate::world_replay::WORLD_TRANSITION_TRACE_SCHEMA.to_string(),
         trace_ref: PLACEHOLDER_DIGEST.to_string(),
         initial_commit: request.reservation.candidate_head.clone(),
         profile: profile.clone(),
-        steps: vec![observation_step(request, observation_ref, profile.profile_ref)],
+        steps: vec![sighting_step(request, observation_ref, profile.profile_ref)],
     };
-    trace.trace_ref = crate::world_replay::identify_world_transition_trace(&trace)
-        .map_err(|_| vec![WorldPromotionIssue::ObservationTraceInvalid])?;
-    if !crate::world_replay::validate_world_transition_trace(&trace, &crate::world_replay::WorldReplayBounds::default())
+    trace.trace_ref = crate::world_replay::identify_playback_transition_trace(&trace)
+        .map_err(|_| vec![RolloutIssue::ObservationTraceInvalid])?;
+    if !crate::world_replay::validate_playback_transition_trail(&trace, &crate::world_replay::PlaybackBounds::default())
         .is_empty()
     {
-        return Err(vec![WorldPromotionIssue::ObservationTraceInvalid]);
+        return Err(vec![RolloutIssue::ObservationTraceInvalid]);
     }
     Ok(trace)
 }
 
-fn observation_step(
-    request: &WorldPromotionObservationCommitRequest,
+fn sighting_step(
+    request: &RolloutSightingCommitRequest,
     observation_ref: &WorldReleaseObservationRef,
     profile_ref: crate::world_commit::SnapshotProfileRef,
-) -> crate::world_replay::WorldTransitionStep {
-    crate::world_replay::WorldTransitionStep {
+) -> crate::world_replay::PlaybackTransitionStep {
+    crate::world_replay::PlaybackTransitionStep {
         position: OBSERVATION_TRANSITION_POSITION,
         expected_parent: request.reservation.candidate_head.clone(),
-        input: crate::world_replay::WorldTransitionInput {
-            kind: crate::world_replay::WorldTransitionInputKind::RecordedEffect,
+        input: crate::world_replay::PlaybackTransitionInput {
+            kind: crate::world_replay::PlaybackTransitionInputKind::RecordedEffect,
             input_ref: observation_ref.as_str().to_string(),
             schema_ref: request.observation_schema_ref.clone(),
             byte_length: request.observation_byte_length,
@@ -135,8 +135,8 @@ fn observation_step(
     }
 }
 
-fn observation_non_claims() -> Vec<String> {
-    let mut non_claims = promotion_non_claims();
+fn sighting_non_claims() -> Vec<String> {
+    let mut non_claims = rollout_non_claims();
     non_claims.push("an observation successor does not rewrite the promoted commit".to_string());
     non_claims.push("an observation successor does not grant dispatch authority".to_string());
     non_claims.push("a logical observation successor does not establish opaque replay equivalence".to_string());

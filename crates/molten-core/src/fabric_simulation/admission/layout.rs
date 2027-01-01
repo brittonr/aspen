@@ -106,9 +106,9 @@ pub(super) fn validate_nodes(manifest: &SimulatedWorldManifest, issues: &mut imp
         ] {
             validate_ref(field, value, issues);
         }
-        validate_core_identity(&node.same_core.simulation, issues);
-        validate_core_identity(&node.same_core.live, issues);
-        validate_same_core(node, issues);
+        validate_engine_identity(&node.same_core.simulation, issues);
+        validate_engine_identity(&node.same_core.live, issues);
+        validate_same_engine(node, issues);
         if node.generation == 0 {
             issues.push_item(WorldIssue::ZeroGeneration(node.node_id.clone()));
         }
@@ -166,7 +166,7 @@ pub(super) fn validate_ports(manifest: &SimulatedWorldManifest, issues: &mut imp
     }
 }
 
-fn validate_same_core(node: &SimulatedNode, issues: &mut impl VecSink<WorldIssue>) {
+fn validate_same_engine(node: &SimulatedNode, issues: &mut impl VecSink<WorldIssue>) {
     let simulation = &node.same_core.simulation;
     let live = &node.same_core.live;
     for (field, matches) in [
@@ -187,7 +187,7 @@ fn validate_same_core(node: &SimulatedNode, issues: &mut impl VecSink<WorldIssue
     }
 }
 
-fn validate_core_identity(identity: &ExtensionCoreIdentity, issues: &mut impl VecSink<WorldIssue>) {
+fn validate_engine_identity(identity: &ExtensionEngineIdentity, issues: &mut impl VecSink<WorldIssue>) {
     for (field, value) in [
         ("implementation-ref", identity.implementation_ref.as_str()),
         ("manifest-ref", identity.manifest_ref.as_str()),

@@ -136,7 +136,9 @@ fn consensus_engine_descriptor_value(
         molten_preserves_core::build::record("implementation", vec![molten_preserves_core::build::string(
             input.implementation_id,
         )]),
-        molten_preserves_core::build::record("enabled", vec![molten_preserves_core::build::bool_value(input.enabled)]),
+        molten_preserves_core::build::record("enabled", vec![molten_preserves_core::build::bool_value(
+            molten_preserves_core::build::BooleanAtom::from(input.enabled),
+        )]),
         molten_preserves_core::build::record("read-consistency", vec![molten_preserves_core::build::refs_sequence(
             input.supported_read_consistency_modes,
         )]),

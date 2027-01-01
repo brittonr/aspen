@@ -1,13 +1,18 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AuthorityState {
+    pub is_policy_allowed: bool,
+    pub is_expired: bool,
+    pub is_revoked: bool,
+}
+
 pub fn decide_authority(
     supplied: &super::AuthorityReferenceSet,
     expected: &super::AuthorityReferenceSet,
-    policy_allows: bool,
-    is_expired: bool,
-    is_revoked: bool,
+    state: AuthorityState,
 ) -> super::AuthorityDecision {
     let is_exact_roles_match = supplied == expected;
-    let is_active = !is_expired && !is_revoked;
-    if is_exact_roles_match && policy_allows && is_active {
+    let is_active = !state.is_expired && !state.is_revoked;
+    if is_exact_roles_match && state.is_policy_allowed && is_active {
         super::AuthorityDecision::Allow
     } else {
         super::AuthorityDecision::Deny

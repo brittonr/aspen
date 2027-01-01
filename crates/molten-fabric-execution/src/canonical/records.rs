@@ -6,7 +6,7 @@ const EXECUTION_RECEIPT_RECORD: &str = "fabric-execution-receipt-v1";
 const EXECUTION_STREAM_RECORD: &str = "fabric-execution-stream-v1";
 const NO_VALUE: &str = "none";
 
-pub(super) fn profile_value(profile: &AdmittedExecutionProfile) -> preserves::IOValue {
+pub(super) fn profile_value(profile: &AdmittedRunnerSpec) -> preserves::IOValue {
     let descriptor = &profile.descriptor;
     molten_preserves_shell::record(EXECUTION_PROFILE_RECORD, vec![
         field("schema", molten_preserves_shell::string(&descriptor.schema)),
@@ -49,7 +49,7 @@ pub(super) fn profile_value(profile: &AdmittedExecutionProfile) -> preserves::IO
     ])
 }
 
-pub(super) fn request_value(plan: &AdmittedExecutionPlan, profile_admission_ref: &str) -> preserves::IOValue {
+pub(super) fn request_value(plan: &AdmittedRunnerPlan, profile_admission_ref: &str) -> preserves::IOValue {
     let request = &plan.request;
     molten_preserves_shell::record(EXECUTION_REQUEST_RECORD, vec![
         field("schema", molten_preserves_shell::string(&request.schema)),
@@ -107,8 +107,18 @@ pub(super) fn request_value(plan: &AdmittedExecutionPlan, profile_admission_ref:
                     .collect(),
             ),
         ),
-        field("reject-stdout-truncation", molten_preserves_shell::bool_value(request.reject_stdout_truncation)),
-        field("reject-stderr-truncation", molten_preserves_shell::bool_value(request.reject_stderr_truncation)),
+        field(
+            "reject-stdout-truncation",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
+                request.reject_stdout_truncation,
+            )),
+        ),
+        field(
+            "reject-stderr-truncation",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
+                request.reject_stderr_truncation,
+            )),
+        ),
         field("authority-ref", molten_preserves_shell::string(&request.authority_ref)),
         field("resource-grant-ref", molten_preserves_shell::string(&request.resource_grant_ref)),
         field("executable-authority-ref", molten_preserves_shell::string(&plan.authority.executable_authority_ref)),
@@ -134,9 +144,18 @@ pub(super) fn receipt_value(
         field("operation-ref", molten_preserves_shell::string(&request.plan.request.operation_ref)),
         field("generation", molten_preserves_shell::u64_value(request.plan.request.generation)),
         field("lifecycle", molten_preserves_shell::string(process.lifecycle.as_str())),
-        field("start-observed", molten_preserves_shell::bool_value(process.start_observed)),
-        field("terminal-observed", molten_preserves_shell::bool_value(process.terminal_observed)),
-        field("teardown-observed", molten_preserves_shell::bool_value(process.teardown_observed)),
+        field(
+            "start-observed",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(process.start_observed)),
+        ),
+        field(
+            "terminal-observed",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(process.terminal_observed)),
+        ),
+        field(
+            "teardown-observed",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(process.teardown_observed)),
+        ),
         field(
             "exit-code",
             molten_preserves_shell::string(
@@ -175,7 +194,10 @@ fn stream_value(stream: &RetainedStream, publication: &StreamPublication) -> pre
         field("role", molten_preserves_shell::string(&stream.role)),
         field("observed-bytes", molten_preserves_shell::u64_value(stream.observed_bytes)),
         field("retained-bytes", molten_preserves_shell::u64_value(stream.retained_byte_count)),
-        field("truncated", molten_preserves_shell::bool_value(stream.truncated)),
+        field(
+            "truncated",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(stream.truncated)),
+        ),
         field("publication", molten_preserves_shell::string(publication_state)),
         field("content-ref", molten_preserves_shell::string(content_ref)),
         field("publication-receipt-ref", molten_preserves_shell::string(publication_receipt_ref)),

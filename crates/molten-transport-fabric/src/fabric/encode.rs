@@ -58,7 +58,10 @@ pub(super) fn port_descriptor_value(descriptor: &FabricPortDescriptor) -> preser
         field("implementation-profile", molten_preserves_shell::string(&descriptor.implementation_profile)),
         field("conformance-refs", strings_value(descriptor.conformance_refs.iter().map(String::as_str))),
         field("non-claims", strings_value(descriptor.non_claims.iter().map(|non_claim| non_claim.as_str()))),
-        field("enabled", molten_preserves_shell::bool_value(descriptor.enabled)),
+        field(
+            "enabled",
+            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(descriptor.enabled)),
+        ),
         checks_value(&[
             "canonical-port-key",
             "profile-explicit",

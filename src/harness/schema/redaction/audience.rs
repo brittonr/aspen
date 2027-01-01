@@ -116,8 +116,12 @@ pub(in super::super) fn repro_export_profile_value(
         crate::codec::string(crate::codec::HARNESS_REDACTION_PROFILE_SCHEMA),
         crate::codec::record("name", vec![crate::codec::string(profile.as_str())]),
         crate::codec::record("loss-classification", vec![crate::codec::string(profile.loss_classification())]),
-        crate::codec::record("gate-preserving", vec![crate::codec::bool_value(profile.is_gate_preserving())]),
-        crate::codec::record("requires-reveal", vec![crate::codec::bool_value(profile.requires_reveal())]),
+        crate::codec::record("gate-preserving", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(
+            profile.is_gate_preserving(),
+        ))]),
+        crate::codec::record("requires-reveal", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(
+            profile.requires_reveal(),
+        ))]),
         super::super::filters::ledgering::checks_value_for_names(&[
             "explicit-export-profile",
             "loss-classification-bound",

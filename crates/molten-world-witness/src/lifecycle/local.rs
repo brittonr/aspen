@@ -72,7 +72,7 @@ impl<A: crate::FreshAdmission> crate::WitnessRecheck for Recheck<'_, A> {
     fn recheck(
         &mut self,
         claim: &molten_world_head::CanonicalWorldHeadClaim,
-        observed: Option<&molten_core::world_head::WorldHeadState>,
+        observed: Option<&molten_core::world_head::TipState>,
         retained: molten_core::world_witness::RetainedWitnessState,
     ) -> molten_node_host::error::Result<(
         molten_world_head::WorldHeadFreshAdmission,

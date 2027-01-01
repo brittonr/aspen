@@ -6,7 +6,7 @@ fn reference(label: &str) -> String {
 
 fn receipt(
     decision: crate::system_extension::CallbackExecutionDecision,
-) -> crate::system_extension::NativeCallbackValue {
+) -> crate::system_extension::GuestCallbackValue {
     let invocation = crate::system_extension::CallbackInvocation {
         callback: crate::system_extension::CallbackKind::Request,
         generation: crate::system_extension::Generation::new(1),
@@ -37,7 +37,7 @@ fn receipt(
         },
     )
     .expect("original canonical callback receipt");
-    crate::system_extension::NativeCallbackValue {
+    crate::system_extension::GuestCallbackValue {
         value_ref: receipt.receipt_ref,
         bytes: crate::codec::canonical_bytes(&receipt.value).expect("canonical receipt bytes"),
     }
@@ -56,7 +56,7 @@ fn original_callback_receipt_is_strictly_decoded_not_reconstructed() {
     assert!(read_receipt(&tampered).is_err());
 }
 
-fn proof_record() -> (Commit, crate::system_extension::NativeInstanceRecord, String) {
+fn proof_record() -> (Commit, crate::system_extension::GuestInstanceRecord, String) {
     let content_ref = reference("counter-request");
     let proof = Commit {
         instance_id: "counter-instance".to_string(),
@@ -66,7 +66,7 @@ fn proof_record() -> (Commit, crate::system_extension::NativeInstanceRecord, Str
         event_ref: reference("counter-event"),
         generation: 1,
         sequence: 2,
-        state: crate::system_extension::NativeCallbackValue {
+        state: crate::system_extension::GuestCallbackValue {
             value_ref: reference("counter-state"),
             bytes: b"counter-state".to_vec(),
         },
@@ -96,16 +96,16 @@ fn semantic_commit_requires_exact_payload_and_all_original_terminal_operations()
 #[test]
 fn unknown_or_unrelated_callback_cannot_complete_work() {
     let (proof, mut record, content_ref) = proof_record();
-    record.completed_operations[1].state = crate::system_extension::NativeOperationState::Unknown;
+    record.completed_operations[1].state = crate::system_extension::GuestOperationState::Unknown;
     assert!(proof.validate_record(&record, &content_ref, 1).is_err());
-    record.completed_operations[1].state = crate::system_extension::NativeOperationState::Terminal;
+    record.completed_operations[1].state = crate::system_extension::GuestOperationState::Terminal;
     record.completed_operations[1].parent_ref = reference("unrelated-event");
     assert!(proof.validate_record(&record, &content_ref, 1).is_err());
 }
 
-fn completed_operations(proof: &Commit) -> Vec<crate::system_extension::NativeOperationRecord> {
+fn completed_operations(proof: &Commit) -> Vec<crate::system_extension::GuestOperationRecord> {
     let manifest_ref = reference("manifest");
-    let callback_ref = crate::system_extension::native_identity_ref(&[
+    let callback_ref = crate::system_extension::guest_identity_ref(&[
         "native-callback-operation-v2",
         &proof.instance_id,
         &manifest_ref,
@@ -115,13 +115,13 @@ fn completed_operations(proof: &Commit) -> Vec<crate::system_extension::NativeOp
         &proof.event_ref,
     ]);
     let operation = |operation_ref: String, parent_ref: String, kind, terminal_ref: String| {
-        crate::system_extension::NativeOperationRecord {
+        crate::system_extension::GuestOperationRecord {
             schema: crate::system_extension::NATIVE_OPERATION_SCHEMA.to_string(),
             operation_ref,
             parent_ref,
             kind,
             generation: crate::system_extension::Generation::new(1),
-            state: crate::system_extension::NativeOperationState::Terminal,
+            state: crate::system_extension::GuestOperationState::Terminal,
             terminal_ref: Some(terminal_ref),
             is_retry_permitted: false,
         }
@@ -130,32 +130,32 @@ fn completed_operations(proof: &Commit) -> Vec<crate::system_extension::NativeOp
         operation(
             proof.ingress_request_ref.clone(),
             proof.content_ref.clone(),
-            crate::system_extension::NativeOperationKind::Ingress,
+            crate::system_extension::GuestOperationKind::Ingress,
             proof.callback_receipt_ref.clone(),
         ),
         operation(
             callback_ref.clone(),
             proof.event_ref.clone(),
-            crate::system_extension::NativeOperationKind::Callback,
+            crate::system_extension::GuestOperationKind::Callback,
             reference("execution-receipt"),
         ),
         operation(
             publication_ref(&callback_ref, "state", &proof.state.value_ref, 1),
             callback_ref,
-            crate::system_extension::NativeOperationKind::ValuePublication,
+            crate::system_extension::GuestOperationKind::ValuePublication,
             reference("state-publication"),
         ),
         operation(
             publication_ref(&proof.ingress_request_ref, "ingress-callback-receipt", &proof.callback_receipt_ref, 1),
             proof.ingress_request_ref.clone(),
-            crate::system_extension::NativeOperationKind::ValuePublication,
+            crate::system_extension::GuestOperationKind::ValuePublication,
             reference("receipt-publication"),
         ),
     ]
 }
 
-fn instance_record(proof: &Commit) -> crate::system_extension::NativeInstanceRecord {
-    crate::system_extension::NativeInstanceRecord {
+fn instance_record(proof: &Commit) -> crate::system_extension::GuestInstanceRecord {
+    crate::system_extension::GuestInstanceRecord {
         schema: crate::system_extension::NATIVE_INSTANCE_STATE_SCHEMA.to_string(),
         instance_id: proof.instance_id.clone(),
         extension_id: "counter".to_string(),

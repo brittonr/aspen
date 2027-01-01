@@ -33,9 +33,9 @@ pub fn canonical_ebpf_window_ref(window: &EbpfWindow) -> crate::failures::Result
         crate::codec::u64_value(window.end),
         crate::codec::sequence(records),
         accounting_value(window.accounting.as_ref())?,
-        crate::codec::bool_value(window.final_close_succeeded),
-        crate::codec::bool_value(window.cancelled),
-        crate::codec::bool_value(window.cross_stream_total_order_claimed),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(window.final_close_succeeded)),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(window.cancelled)),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(window.cross_stream_total_order_claimed)),
     ]))
 }
 

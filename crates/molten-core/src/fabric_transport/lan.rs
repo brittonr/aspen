@@ -127,14 +127,21 @@ const fn validate_direct_stream_timeout_bounds(bounds: &DirectStreamBounds) -> R
     Ok(())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum DirectSessionState {
+    EarlyData,
+    Established,
+}
+
 // r[impl molten.fabric_transport.direct_lan]
 pub fn validate_direct_peer(
     inbound: &GatedInbound,
     expected: &DirectPeerBinding,
     protocol: &ProtocolDescriptor,
-    established: bool,
+    session_state: DirectSessionState,
 ) -> Result<(), DirectStreamIssue> {
-    if !established {
+    if session_state != DirectSessionState::Established {
         return Err(DirectStreamIssue::EarlyData);
     }
     let observed = inbound.observation();

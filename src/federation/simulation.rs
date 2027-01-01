@@ -138,7 +138,7 @@ fn input_value(input: &Input) -> preserves::IOValue {
         Input::Inventory { record, now, requested } => crate::codec::record("inventory-input", vec![
             crate::codec::string(&record.verification().outcome_ref),
             crate::codec::u64_value(*now),
-            crate::codec::bool_value(*requested),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(*requested)),
         ]),
         Input::Resume => crate::codec::record("resume-input", Vec::new()),
         Input::Transition { event, generation, now } => crate::codec::record("transition-input", vec![

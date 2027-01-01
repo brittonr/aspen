@@ -5,22 +5,22 @@ use super::*;
 pub fn seed(root: &DirectoryRoot, policy_ref: &WorldHeadPolicyRef) -> TestResult {
     let storage = root.namespace(NamespaceKind::Storage).map_err(|err| fail("storage", err))?;
     let mut heads = molten::world_head::LocalWorldHeadStore::open(&storage).map_err(|err| fail("head store", err))?;
-    let state = molten_core::world_head::WorldHeadState {
-        branch_id: WorldBranchId::new("release").map_err(|err| fail("branch", err))?,
-        branch_class: molten_core::world_head::WorldBranchClass::Candidate,
+    let state = molten_core::world_head::TipState {
+        branch_id: TipBranchId::new("release").map_err(|err| fail("branch", err))?,
+        branch_class: molten_core::world_head::TipBranchClass::Candidate,
         head: molten_core::world_commit::WorldCommitRef::new(reference("active")).map_err(|err| fail("head", err))?,
         generation: 1,
         policy_ref: policy_ref.clone(),
     };
     let claim_ref =
         molten_core::world_head::WorldHeadClaimRef::new(reference("seed-claim")).map_err(|err| fail("claim", err))?;
-    let plan = molten_core::world_head::WorldHeadTransitionPlan {
+    let plan = molten_core::world_head::TipTransitionPlan {
         claim_ref: claim_ref.clone(),
         before: None,
         after: state,
         choregraph_before_identity: None,
         choregraph_after_identity: reference("seed-choregraph"),
-        currentness: molten_core::world_head::WorldHeadCurrentnessClass::RelativeToObservedStore,
+        currentness: molten_core::world_head::TipCurrentnessClass::RelativeToObservedStore,
     };
     let statement_ref = molten_core::world_head::WorldHeadStatementRef::new(reference("seed-statement"))
         .map_err(|err| fail("statement", err))?;
@@ -42,7 +42,7 @@ pub fn seed(root: &DirectoryRoot, policy_ref: &WorldHeadPolicyRef) -> TestResult
         .apply_transition(&plan, &receipt, |_observed| {
             Ok(molten::world_head::WorldHeadFreshAdmission {
                 authentication_passed: true,
-                authority: molten_core::world_head::WorldHeadAuthorityObservation {
+                authority: molten_core::world_head::TipAuthorityObservation {
                     authority_ref: seed_authority.clone(),
                     policy_ref: policy_ref.clone(),
                     admitted: true,
@@ -58,7 +58,7 @@ pub fn assert_unchanged(root: &DirectoryRoot) -> TestResult {
     let storage = root.namespace(NamespaceKind::Storage).map_err(|err| fail("storage", err))?;
     let store = LocalWorldPromotionStore::open(&storage).map_err(|err| fail("store", err))?;
     assert!(store.list_reservations().map_err(|err| fail("reservations", err))?.is_empty());
-    let branch = WorldBranchId::new("release").map_err(|err| fail("branch", err))?;
+    let branch = TipBranchId::new("release").map_err(|err| fail("branch", err))?;
     let head = store
         .read_head(&branch)
         .map_err(|err| fail("head", err))?

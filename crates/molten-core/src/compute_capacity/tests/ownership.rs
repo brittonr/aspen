@@ -227,15 +227,18 @@ fn compute_capacity_released_records_have_bounded_retirement_horizon() {
 #[test]
 fn compute_capacity_abort_requires_definitive_no_effect_on_intent() {
     let state = reserved(&two_hosts(), &input("host-a", "op", "device-memory", 80));
-    let uncertain = abort_unstarted_intent(&state, &owner("op"), false);
+    let uncertain = abort_unstarted_intent(&state, &owner("op"), NoEffectProof::Unproven);
     assert_eq!(uncertain.issue, Some(CapacityIssue::UncertainRelease));
     assert_eq!(uncertain.state, state);
     let mut wrong = owner("op");
     wrong.consumer_id = "wrong".into();
-    assert_eq!(abort_unstarted_intent(&state, &wrong, true).issue, Some(CapacityIssue::WrongOwner));
+    assert_eq!(
+        abort_unstarted_intent(&state, &wrong, NoEffectProof::ExplicitNoEffect).issue,
+        Some(CapacityIssue::WrongOwner)
+    );
     let quarantined = lifecycle(&state, &owner("op"), LifecycleEvent::Timeout).state;
     assert_eq!(
-        abort_unstarted_intent(&quarantined, &owner("op"), true).issue,
+        abort_unstarted_intent(&quarantined, &owner("op"), NoEffectProof::ExplicitNoEffect).issue,
         Some(CapacityIssue::UncertainRelease)
     );
     let active = acknowledge_activation(&state, &owner("op"), &ActivationEvidence {
@@ -246,13 +249,16 @@ fn compute_capacity_abort_requires_definitive_no_effect_on_intent() {
         enforcement: EnforcementStrength::BackendAcknowledged,
     })
     .state;
-    assert_eq!(abort_unstarted_intent(&active, &owner("op"), true).issue, Some(CapacityIssue::UncertainRelease));
-    let aborted = abort_unstarted_intent(&state, &owner("op"), true);
+    assert_eq!(
+        abort_unstarted_intent(&active, &owner("op"), NoEffectProof::ExplicitNoEffect).issue,
+        Some(CapacityIssue::UncertainRelease)
+    );
+    let aborted = abort_unstarted_intent(&state, &owner("op"), NoEffectProof::ExplicitNoEffect);
     assert_eq!(aborted.issue, None);
     assert_eq!(aborted.effects, vec![EffectIntent::PersistRelease("op".into())]);
     assert_eq!(charged(&aborted.state, "host-a", "device-memory"), Some(0));
     assert!(aborted.state.allocations.is_empty());
-    assert_eq!(abort_unstarted_intent(&aborted.state, &owner("op"), true).issue, None);
+    assert_eq!(abort_unstarted_intent(&aborted.state, &owner("op"), NoEffectProof::ExplicitNoEffect).issue, None);
     assert_eq!(
         reserve(&aborted.state, &input("host-a", "op", "device-memory", 80)).decision,
         ReservationOutcome::Rejected(CapacityIssue::WrongOwner)

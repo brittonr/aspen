@@ -109,7 +109,9 @@ pub fn operator_step_value(input: &OperatorStepInput<'_>) -> Result<IoValue> {
         crate::codec::record("receipt", vec![optional_ref_value(input.receipt_ref)]),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("replay", vec![crate::codec::string(input.replay_status)]),
-        crate::codec::record("mandatory", vec![crate::codec::bool_value(input.mandatory)]),
+        crate::codec::record("mandatory", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(
+            input.mandatory,
+        ))]),
         crate::codec::record("artifacts", vec![refs_sequence(input.artifact_refs)]),
         crate::codec::record("diagnostics", vec![strings_sequence(input.diagnostics)]),
         checks_value_from_pairs(&[

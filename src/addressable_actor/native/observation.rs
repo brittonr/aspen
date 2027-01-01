@@ -33,9 +33,9 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
         input: &crate::addressable_actor::counter::Add,
         original_ingress_ref: &str,
         logical_tick: u64,
-        original_acknowledgement: Option<&molten_core::coordination_delivery::DeliveryRequest>,
+        original_acknowledgement: Option<&molten_core::coordination_delivery::DispatchCall>,
     ) -> crate::failures::Result<Option<CounterResult>> {
-        let key = molten_core::addressable_actor::identify_actor_key(&self.configuration.actor_key);
+        let key = molten_core::addressable_actor::identify_entity_key(&self.configuration.actor_key);
         if input.actor_key_ref != key {
             return Err(super::invalid("counter result targets another actor key"));
         }
@@ -103,7 +103,7 @@ fn verify_completion_binding(
     proof: &crate::addressable_actor::delivery::Commit,
     completion: &crate::addressable_actor::store::completion::Evidence,
 ) -> crate::failures::Result<()> {
-    let molten_core::addressable_actor::ActorOperation::CompleteDelivery {
+    let molten_core::addressable_actor::EntityOperation::CompleteDelivery {
         delivery_item_ref,
         semantic_event_ref,
         semantic_commit_ref,
@@ -135,7 +135,7 @@ pub(crate) struct OriginalCompletion<'a> {
     pub ingress_ref: &'a str,
     pub queue_id: &'a str,
     pub item_ref: &'a str,
-    pub acknowledgement: Option<&'a molten_core::coordination_delivery::DeliveryRequest>,
+    pub acknowledgement: Option<&'a molten_core::coordination_delivery::DispatchCall>,
 }
 
 /// Shared read-only result boundary: terminal payload rows alone never establish an original
@@ -189,7 +189,7 @@ impl CounterResult {
             crate::codec::string(&evidence.proof.state().value_ref),
             crate::codec::string(&evidence.actor.state_ref),
             crate::codec::string(&evidence.delivery_state_ref),
-            crate::codec::string(molten_core::coordination_delivery::identify_delivery_request(
+            crate::codec::string(molten_core::coordination_delivery::identify_dispatch_request(
                 &evidence.completion.acknowledgement,
             )),
             crate::codec::string(&evidence.completion.receipt_ref),
@@ -203,7 +203,7 @@ impl CounterResult {
             semantic_state_ref: evidence.proof.state().value_ref.clone(),
             actor_state_ref: evidence.actor.state_ref,
             delivery_state_ref: evidence.delivery_state_ref,
-            acknowledgement_ref: molten_core::coordination_delivery::identify_delivery_request(
+            acknowledgement_ref: molten_core::coordination_delivery::identify_dispatch_request(
                 &evidence.completion.acknowledgement,
             ),
             actor_completion_receipt_ref: evidence.completion.receipt_ref.clone(),

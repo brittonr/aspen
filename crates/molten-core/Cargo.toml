@@ -18,7 +18,7 @@ required-features = ["std"]
 # Without `std` the crate builds as `#![no_std]` + `alloc`. `kamacite-core` is linked `#![no_std]`
 # by default; `std` enables `kamacite-core/std` (for `live_binding` and `world_merge`) and pulls in
 # `basalt` (which still requires the standard library). `nightly-lints` gates nightly-only
-# `#![feature(register_tool)]` / `tigerstyle::*` lint attributes so stable Rust consumers using
+# `#![feature(register_tool)]` lint attributes so stable Rust consumers using
 # `default-features = false` (such as `kiln2`) build cleanly without `RUSTC_BOOTSTRAP`.
 default = ["std", "nightly-lints"]
 std = ["dep:basalt", "kamacite-core/std", "blake3/std", "serde/std"]

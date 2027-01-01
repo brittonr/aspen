@@ -233,7 +233,7 @@ pub(super) fn preflight_ref(
     };
     crate::codec::canonical_hash(&crate::codec::record("fabric-consistency-fastpath-operator-preflight-v1", vec![
         crate::codec::string(subject.action().as_str()),
-        crate::codec::bool_value(dry_run),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(dry_run)),
         optional(denial.map(|denial| crate::codec::string(denial.as_str()))),
         subject_value,
     ]))

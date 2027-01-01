@@ -7,18 +7,18 @@ pub enum NativeNodeRegistryIssue {
     ProfileMismatch,
     StaleGeneration { actual: u64, active: u64 },
     StaleIncarnation { actual: u64, active: u64 },
-    Removal(Vec<crate::system_extension::NativeHostIssue>),
+    Removal(Vec<crate::system_extension::GuestDaemonIssue>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NativeNodeServiceRegistry {
     profile_ref: String,
     max_instances: usize,
-    instances: std::collections::BTreeMap<String, crate::system_extension::NativeInstanceRecord>,
+    instances: std::collections::BTreeMap<String, crate::system_extension::GuestInstanceRecord>,
 }
 
 impl NativeNodeServiceRegistry {
-    pub fn new(profile: &crate::system_extension::AdmittedNativeHostProfile) -> Self {
+    pub fn new(profile: &crate::system_extension::AdmittedGuestDaemonProfile) -> Self {
         Self {
             profile_ref: profile.profile.profile_ref.clone(),
             max_instances: profile.profile.max_instances,
@@ -30,7 +30,7 @@ impl NativeNodeServiceRegistry {
     // r[impl molten.system_extension.native_host.neutrality]
     pub fn install(
         &mut self,
-        instance: crate::system_extension::NativeInstanceRecord,
+        instance: crate::system_extension::GuestInstanceRecord,
     ) -> Result<(), NativeNodeRegistryIssue> {
         if instance.schema != crate::system_extension::NATIVE_INSTANCE_STATE_SCHEMA {
             return Err(NativeNodeRegistryIssue::SchemaMismatch);
@@ -57,7 +57,7 @@ impl NativeNodeServiceRegistry {
 
     pub fn replace_recovered(
         &mut self,
-        instance: crate::system_extension::NativeInstanceRecord,
+        instance: crate::system_extension::GuestInstanceRecord,
     ) -> Result<(), NativeNodeRegistryIssue> {
         let Some(current) = self.instances.get(&instance.instance_id) else {
             return Err(NativeNodeRegistryIssue::UnknownInstance(instance.instance_id));
@@ -81,23 +81,23 @@ impl NativeNodeServiceRegistry {
         Ok(())
     }
 
-    pub fn get(&self, instance_id: &str) -> Option<&crate::system_extension::NativeInstanceRecord> {
+    pub fn get(&self, instance_id: &str) -> Option<&crate::system_extension::GuestInstanceRecord> {
         self.instances.get(instance_id)
     }
 
-    pub fn inventory(&self) -> Vec<&crate::system_extension::NativeInstanceRecord> {
+    pub fn inventory(&self) -> Vec<&crate::system_extension::GuestInstanceRecord> {
         self.instances.values().collect()
     }
 
     pub fn remove(
         &mut self,
         instance_id: &str,
-    ) -> Result<crate::system_extension::NativeInstanceRecord, NativeNodeRegistryIssue> {
+    ) -> Result<crate::system_extension::GuestInstanceRecord, NativeNodeRegistryIssue> {
         let instance = self
             .instances
             .get(instance_id)
             .ok_or_else(|| NativeNodeRegistryIssue::UnknownInstance(instance_id.to_string()))?;
-        crate::system_extension::admit_native_removal(instance).map_err(NativeNodeRegistryIssue::Removal)?;
+        crate::system_extension::admit_guest_removal(instance).map_err(NativeNodeRegistryIssue::Removal)?;
         self.instances
             .remove(instance_id)
             .ok_or_else(|| NativeNodeRegistryIssue::UnknownInstance(instance_id.to_string()))
@@ -113,8 +113,8 @@ mod tests {
     const GENERATION: u64 = 1;
     const MAX_INSTANCES: usize = 1;
 
-    fn profile() -> crate::system_extension::AdmittedNativeHostProfile {
-        admit_native_host_profile(&NativeHostProfile {
+    fn profile() -> crate::system_extension::AdmittedGuestDaemonProfile {
+        admit_guest_daemon_profile(&GuestDaemonProfile {
             schema: NATIVE_HOST_PROFILE_SCHEMA.to_string(),
             profile_id: "node-native-host".to_string(),
             profile_ref: HASH.to_string(),
@@ -138,8 +138,8 @@ mod tests {
         .expect("node native profile")
     }
 
-    fn stopped(id: &str) -> crate::system_extension::NativeInstanceRecord {
-        crate::system_extension::NativeInstanceRecord {
+    fn stopped(id: &str) -> crate::system_extension::GuestInstanceRecord {
+        crate::system_extension::GuestInstanceRecord {
             schema: crate::system_extension::NATIVE_INSTANCE_STATE_SCHEMA.to_string(),
             instance_id: id.to_string(),
             extension_id: "extension".to_string(),

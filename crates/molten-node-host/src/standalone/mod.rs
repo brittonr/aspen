@@ -1,4 +1,4 @@
-//! Zero-ceremony single-node personal-vault host profile (`LocalPersonalNode`).
+//! Zero-ceremony single-node personal-vault host profile (`LocalPersonalInstance`).
 //!
 //! Provides local-first personal hosts with:
 //! 1. Auto-bootstrapped `0600` user-owned local UCAN trust root persisted atomically in the
@@ -18,8 +18,8 @@ mod session;
 mod storage;
 mod types;
 
-pub use host::LocalPersonalNode;
+pub use host::LocalPersonalInstance;
 pub use types::ClusterUpgradeHandoff;
 pub use types::ColdStartMetrics;
-pub use types::LocalPersonalNodeConfig;
+pub use types::LocalPersonalConfig;
 pub use types::SessionUcanDelegation;

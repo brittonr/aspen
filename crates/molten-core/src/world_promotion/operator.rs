@@ -11,13 +11,13 @@ use crate::no_std_prelude::*;
 
 /// One requested operator mutation and the facts it is decided against.
 #[derive(Debug, Clone, Copy)]
-pub struct WorldOperatorAuthorityInput<'a> {
-    pub grant: &'a WorldPromotionGrant,
+pub struct RolloutAdminAuthorityInput<'a> {
+    pub grant: &'a RolloutPermit,
     /// The exact action and object the operator is asking to change.
-    pub requested: &'a WorldPromotionGrantTarget,
-    pub reservation: &'a WorldReleaseReservation,
-    pub plan: &'a WorldPromotionPlan,
-    pub live: &'a WorldPromotionLiveFacts,
+    pub requested: &'a RolloutPermitTarget,
+    pub reservation: &'a RolloutReleaseReservation,
+    pub plan: &'a RolloutBlueprint,
+    pub live: &'a RolloutLiveFacts,
     pub observed_unix_seconds: u64,
 }
 
@@ -29,71 +29,64 @@ pub struct WorldOperatorAuthorityInput<'a> {
 /// plan.
 // r[impl molten.world_promotion.reconciliation]
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
-pub fn validate_operator_authority(input: WorldOperatorAuthorityInput<'_>) -> Result<(), Vec<WorldPromotionIssue>> {
+pub fn validate_admin_authority(input: RolloutAdminAuthorityInput<'_>) -> Result<(), Vec<RolloutIssue>> {
     let mut issues = Vec::with_capacity(MAX_WORLD_PROMOTION_DIAGNOSTICS);
     push_grant_issues(input.grant, input.requested, input.live, input.observed_unix_seconds, &mut issues);
     match &input.live.head {
         Some(head) if head.branch_id == input.plan.after.branch_id => {
             if input.grant.generation != head.generation {
-                issues.push(WorldPromotionIssue::AuthorityGenerationMismatch);
+                issues.push(RolloutIssue::AuthorityGenerationMismatch);
             }
             if input.grant.policy_ref != head.policy_ref {
-                issues.push(WorldPromotionIssue::AuthorityPolicyMismatch);
+                issues.push(RolloutIssue::AuthorityPolicyMismatch);
             }
             if input.reservation.generation > head.generation {
-                issues.push(WorldPromotionIssue::AuthorityHeadStale);
+                issues.push(RolloutIssue::AuthorityHeadStale);
             }
         }
-        Some(_) | None => issues.push(WorldPromotionIssue::AuthorityHeadStale),
+        Some(_) | None => issues.push(RolloutIssue::AuthorityHeadStale),
     }
     let plan = input.plan;
     let reservation = input.reservation;
     let is_planned = plan.reservations.iter().any(|planned| planned.reservation_ref == reservation.reservation_ref);
     if !is_planned || reservation.promotion_ref != plan.plan_ref || reservation.operation_ref != plan.operation_ref {
-        issues.push(WorldPromotionIssue::ReservationSetMismatch);
+        issues.push(RolloutIssue::ReservationSetMismatch);
     }
     if input.grant.branch_id != plan.after.branch_id || input.grant.authority_ref != plan.authority_ref {
-        issues.push(WorldPromotionIssue::AuthorityDenied);
+        issues.push(RolloutIssue::AuthorityDenied);
     }
     if input.grant.policy_ref != plan.after.policy_ref {
-        issues.push(WorldPromotionIssue::AuthorityPolicyMismatch);
+        issues.push(RolloutIssue::AuthorityPolicyMismatch);
     }
     finish(issues)
 }
 
 /// Checks shared by every grant use: admitted, unexpired, unconsumed, and naming exactly the
 /// expected action and target.
-#[cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
-)]
 pub(super) fn push_grant_issues(
-    grant: &WorldPromotionGrant,
-    expected: &WorldPromotionGrantTarget,
-    live: &WorldPromotionLiveFacts,
+    grant: &RolloutPermit,
+    expected: &RolloutPermitTarget,
+    live: &RolloutLiveFacts,
     observed_unix_seconds: u64,
-    issues: &mut Vec<WorldPromotionIssue>,
+    issues: &mut Vec<RolloutIssue>,
 ) {
     if !grant.admitted {
-        issues.push(WorldPromotionIssue::AuthorityDenied);
+        issues.push(RolloutIssue::AuthorityDenied);
     }
     if observed_unix_seconds >= grant.expires_at {
-        issues.push(WorldPromotionIssue::AuthorityExpired);
+        issues.push(RolloutIssue::AuthorityExpired);
     }
     if live.grant_nonce_consumed {
-        issues.push(WorldPromotionIssue::AuthorityNonceConsumed);
+        issues.push(RolloutIssue::AuthorityNonceConsumed);
     }
     if grant.target.action() != expected.action() {
-        issues.push(WorldPromotionIssue::AuthorityActionMismatch);
+        issues.push(RolloutIssue::AuthorityActionMismatch);
     } else if grant.target != *expected {
-        issues.push(WorldPromotionIssue::AuthorityTargetMismatch);
+        issues.push(RolloutIssue::AuthorityTargetMismatch);
     }
 }
 
-fn finish(mut issues: Vec<WorldPromotionIssue>) -> Result<(), Vec<WorldPromotionIssue>> {
+fn finish(mut issues: Vec<RolloutIssue>) -> Result<(), Vec<RolloutIssue>> {
     if issues.is_empty() {
         Ok(())
     } else {
@@ -107,6 +100,6 @@ fn finish(mut issues: Vec<WorldPromotionIssue>) -> Result<(), Vec<WorldPromotion
 /// one material per intent, each equal in identity, semantic, handler, adapter,
 /// and release classification.
 // r[impl molten.world_promotion.transaction]
-pub fn intent_material_matches(plan: &WorldPromotionPlan, material: &[WorldEffectIntent]) -> bool {
+pub fn intent_material_matches(plan: &RolloutBlueprint, material: &[RolloutEffectIntent]) -> bool {
     plan.intents.len() == material.len() && plan.intents.iter().all(|intent| material.contains(intent))
 }

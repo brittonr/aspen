@@ -45,9 +45,7 @@ pub struct WorldBranchAuthorityReceipt {
 }
 
 // r[impl molten.world_branch_authority.evidence]
-pub fn plan_receipt(
-    plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
-) -> WorldBranchAuthorityReceipt {
+pub fn plan_receipt(plan: &molten_core::world_branch_authority::LineageGovPlan) -> WorldBranchAuthorityReceipt {
     WorldBranchAuthorityReceipt {
         schema: RECEIPT_SCHEMA,
         kind: BranchAuthorityReceiptKind::Plan,
@@ -69,9 +67,9 @@ pub fn plan_receipt(
 }
 
 pub fn activation_receipt(
-    plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
-    observation: &molten_core::world_branch_authority::WorldBranchRealizationObservation,
-    decision: &molten_core::world_branch_authority::WorldBranchActivationDecision,
+    plan: &molten_core::world_branch_authority::LineageGovPlan,
+    observation: &molten_core::world_branch_authority::LineageRealizationObservation,
+    decision: &molten_core::world_branch_authority::LineageActivationDecision,
 ) -> WorldBranchAuthorityReceipt {
     WorldBranchAuthorityReceipt {
         schema: RECEIPT_SCHEMA,
@@ -97,18 +95,18 @@ pub fn activation_receipt(
 }
 
 pub fn activation_outcome_receipt(
-    plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
-    observation: &molten_core::world_branch_authority::WorldBranchRealizationObservation,
-    decision: &molten_core::world_branch_authority::WorldBranchActivationDecision,
+    plan: &molten_core::world_branch_authority::LineageGovPlan,
+    observation: &molten_core::world_branch_authority::LineageRealizationObservation,
+    decision: &molten_core::world_branch_authority::LineageActivationDecision,
     outcome: super::ports::ActivationOutcome,
 ) -> WorldBranchAuthorityReceipt {
     let diagnostic = match outcome {
         super::ports::ActivationOutcome::Activated => decision.diagnostic,
         super::ports::ActivationOutcome::Denied => {
-            molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActivationDenied
+            molten_core::world_branch_authority::LineageGovDiagnostic::ActivationDenied
         }
         super::ports::ActivationOutcome::Unknown => {
-            molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActivationOutcomeUnknown
+            molten_core::world_branch_authority::LineageGovDiagnostic::ActivationOutcomeUnknown
         }
     };
     WorldBranchAuthorityReceipt {

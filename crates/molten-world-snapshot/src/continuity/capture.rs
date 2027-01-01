@@ -25,7 +25,7 @@ pub fn capture_continuity_world_commit(
     verify_prolly_closure(&request.prolly_nodes)?;
     let mantle_blob_refs = verify_mantle_cas_closure(&request.mantle_blobs)?;
 
-    let plan = molten_core::world_commit::plan_capture(&request.capture_request).map_err(|issues| {
+    let plan = molten_core::world_commit::plan_record(&request.capture_request).map_err(|issues| {
         Box::new(build_snapshot_denial(
             ContinuitySnapshotDenialKind::WorldCommitCoreDenied,
             &format!("world-commit capture plan denied: {issues:?}"),
@@ -45,7 +45,7 @@ pub fn capture_continuity_world_commit(
 
 fn publish_canonical_commit(
     request: &ContinuitySnapshotCaptureRequest,
-    core: molten_core::world_commit::WorldCommitCore,
+    core: molten_core::world_commit::RevisionBase,
     prolly_root: molten_preserves_core::identity::ContentRef,
     cohort_ref: molten_preserves_core::identity::ContentRef,
     mantle_blob_refs: Vec<String>,
@@ -144,7 +144,7 @@ pub(super) fn verify_mantle_cas_closure(
 }
 
 fn verify_prolly_root_bound_in_core(
-    plan: &molten_core::world_commit::CapturePlan,
+    plan: &molten_core::world_commit::RecordPlan,
     prolly_root_ref: &str,
 ) -> Result<(), Box<ContinuitySnapshotDenial>> {
     let durable = plan.core.roots.iter().find(|r| r.kind() == molten_core::world_commit::RootKind::DurableState);
@@ -173,7 +173,7 @@ fn parse_blake3_ref(
     })
 }
 
-fn canonical_world_commit_core_value(core: &molten_core::world_commit::WorldCommitCore) -> preserves::IOValue {
+fn canonical_world_commit_core_value(core: &molten_core::world_commit::RevisionBase) -> preserves::IOValue {
     let parents = core.parents.iter().map(|p| molten_preserves_shell::string(p.as_str())).collect();
     let roots = core
         .roots

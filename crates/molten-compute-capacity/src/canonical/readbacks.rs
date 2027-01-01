@@ -9,7 +9,7 @@ fn allocation_readback_value(row: &molten_core::compute_capacity::AllocationRead
         molten_preserves_shell::u64_value(row.owner_generation),
         molten_preserves_shell::string(granularity_name(row.granularity)),
         molten_preserves_shell::string(status_name(row.status)),
-        molten_preserves_shell::bool_value(row.is_logically_fenced),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(row.is_logically_fenced)),
         molten_preserves_shell::string(enforcement_name(row.enforcement)),
     ])
 }
@@ -54,7 +54,7 @@ pub fn readback(readback: &molten_core::compute_capacity::CapacityReadback) -> R
     materialize(molten_preserves_shell::record(READBACK_RECORD, vec![
         molten_preserves_shell::string(&readback.host_id),
         molten_preserves_shell::u64_value(readback.revision),
-        molten_preserves_shell::bool_value(readback.is_fresh),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(readback.is_fresh)),
         molten_preserves_shell::string(health_name(readback.health)),
         strings(&readback.qualification_refs),
         molten_preserves_shell::sequence(readback.allocations.iter().map(allocation_readback_value).collect()),

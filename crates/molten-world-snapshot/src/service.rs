@@ -47,8 +47,8 @@ pub struct OpaqueSnapshotRestoreOutcome {
 }
 
 pub fn restore_logical_snapshot<M, A, H, R, P>(
-    descriptor: &SnapshotDescriptor,
-    destination: &SnapshotCohort,
+    descriptor: &CheckpointDescriptor,
+    destination: &CheckpointCohort,
     ports: LogicalSnapshotPorts<'_, M, A, H, R, P>,
 ) -> molten_node_host::error::Result<LogicalSnapshotRestoreOutcome>
 where
@@ -58,18 +58,18 @@ where
     R: LogicalSnapshotRestorePort,
     P: SnapshotReceiptPort,
 {
-    if descriptor.class != SnapshotClass::Logical {
+    if descriptor.class != CheckpointClass::Logical {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "logical snapshot restore rejects non-logical profiles",
         ));
     }
     let canonical_descriptor = super::canonical_snapshot_descriptor(descriptor)?;
-    let compatibility_report = validate_snapshot(descriptor, destination);
+    let compatibility_report = validate_checkpoint(descriptor, destination);
     let canonical_compatibility = super::canonical_snapshot_compatibility(&compatibility_report)?;
     let initial_admission =
         ports.admission.observe_current(descriptor, &canonical_descriptor.artifact_ref, destination)?;
     validate_admission(&initial_admission, descriptor, destination, &canonical_descriptor.artifact_ref, None)?;
-    let restore_plan = plan_restore(descriptor, destination, true).map_err(|report| {
+    let restore_plan = plan_recover(descriptor, destination, CurrentAdmission::Admitted).map_err(|report| {
         molten_node_host::error::Failure::invalid_harness(format!("snapshot restore denied: {:?}", report.issues))
     })?;
     let canonical_plan = super::canonical_snapshot_restore_plan(&restore_plan)?;
@@ -79,18 +79,18 @@ where
     let descriptor_ref = &canonical_descriptor.artifact_ref;
     for step in &restore_plan.steps {
         let observation = match step {
-            SnapshotRestoreStep::VerifyClosure => observed(*step, descriptor_ref.clone()),
-            SnapshotRestoreStep::VerifyCohort => observed(*step, canonical_compatibility.artifact_ref.clone()),
-            SnapshotRestoreStep::MaterializeArtifacts => {
-                let observation = materialization_for(&materializations, SnapshotComponentKind::Artifact)?;
+            CheckpointRestoreStep::VerifyClosure => observed(*step, descriptor_ref.clone()),
+            CheckpointRestoreStep::VerifyCohort => observed(*step, canonical_compatibility.artifact_ref.clone()),
+            CheckpointRestoreStep::MaterializeArtifacts => {
+                let observation = materialization_for(&materializations, CheckpointComponentKind::Artifact)?;
                 observed(*step, observation.observation_ref.clone())
             }
-            SnapshotRestoreStep::RecreateHostHandles => {
+            CheckpointRestoreStep::RecreateHostHandles => {
                 let observation_ref = ports.handles.recreate_handles(descriptor_ref)?;
                 validate_ref(&observation_ref, "host-handle recreation observation")?;
                 observed(*step, observation_ref)
             }
-            SnapshotRestoreStep::RecheckCurrentAdmission => {
+            CheckpointRestoreStep::RecheckCurrentAdmission => {
                 let admission = ports.admission.observe_current(descriptor, descriptor_ref, destination)?;
                 let prior_generation = Some(final_admission.generation);
                 validate_admission(&admission, descriptor, destination, descriptor_ref, prior_generation)?;
@@ -98,12 +98,12 @@ where
                 final_admission = admission;
                 observation
             }
-            SnapshotRestoreStep::ActivateRuntime => {
+            CheckpointRestoreStep::ActivateRuntime => {
                 let observation_ref = ports.runtime.activate(descriptor_ref)?;
                 validate_ref(&observation_ref, "snapshot activation observation")?;
                 observed(*step, observation_ref)
             }
-            SnapshotRestoreStep::RestoreOpaqueMachine => {
+            CheckpointRestoreStep::RestoreOpaqueMachine => {
                 return Err(molten_node_host::error::Failure::invalid_harness(
                     "logical snapshot plan contains an opaque restore step",
                 ));
@@ -139,8 +139,8 @@ where
 // r[impl molten.world_snapshot.opaque]
 // r[impl molten.world_snapshot.restore]
 pub fn restore_opaque_snapshot<M, C, A, H, R, P>(
-    descriptor: &SnapshotDescriptor,
-    destination: &SnapshotCohort,
+    descriptor: &CheckpointDescriptor,
+    destination: &CheckpointCohort,
     ports: OpaqueSnapshotPorts<'_, M, C, A, H, R, P>,
 ) -> molten_node_host::error::Result<OpaqueSnapshotRestoreOutcome>
 where
@@ -151,13 +151,13 @@ where
     R: OpaqueSnapshotRestorePort,
     P: SnapshotReceiptPort,
 {
-    if descriptor.class != SnapshotClass::Opaque {
+    if descriptor.class != CheckpointClass::Opaque {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "opaque snapshot restore rejects non-opaque profiles",
         ));
     }
     let canonical_descriptor = super::canonical_snapshot_descriptor(descriptor)?;
-    let compatibility_report = validate_snapshot(descriptor, destination);
+    let compatibility_report = validate_checkpoint(descriptor, destination);
     let canonical_compatibility = super::canonical_snapshot_compatibility(&compatibility_report)?;
     if compatibility_report.verdict != CompatibilityVerdict::Compatible {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
@@ -170,7 +170,7 @@ where
     let initial_admission =
         ports.admission.observe_current(descriptor, &canonical_descriptor.artifact_ref, destination)?;
     validate_admission(&initial_admission, descriptor, destination, &canonical_descriptor.artifact_ref, None)?;
-    let restore_plan = plan_restore(descriptor, destination, true).map_err(|report| {
+    let restore_plan = plan_recover(descriptor, destination, CurrentAdmission::Admitted).map_err(|report| {
         molten_node_host::error::Failure::invalid_harness(format!(
             "opaque snapshot restore denied: {:?}",
             report.issues
@@ -178,18 +178,19 @@ where
     })?;
     let canonical_plan = super::canonical_snapshot_restore_plan(&restore_plan)?;
     let materializations = materialize_complete_inventory(descriptor, ports.materialization)?;
-    let artifact_ref = materialization_for(&materializations, SnapshotComponentKind::Artifact)?.observation_ref.clone();
+    let artifact_ref =
+        materialization_for(&materializations, CheckpointComponentKind::Artifact)?.observation_ref.clone();
     let mut observations = vec![
-        observed(SnapshotRestoreStep::VerifyClosure, canonical_descriptor.artifact_ref.clone()),
-        observed(SnapshotRestoreStep::VerifyCohort, canonical_compatibility.artifact_ref.clone()),
-        observed(SnapshotRestoreStep::MaterializeArtifacts, artifact_ref),
+        observed(CheckpointRestoreStep::VerifyClosure, canonical_descriptor.artifact_ref.clone()),
+        observed(CheckpointRestoreStep::VerifyCohort, canonical_compatibility.artifact_ref.clone()),
+        observed(CheckpointRestoreStep::MaterializeArtifacts, artifact_ref),
     ];
     let restored = ports.runtime.restore_exact(descriptor, destination)?;
     validate_opaque_restore(&restored)?;
     observations.extend(restored);
     let handle_ref = ports.handles.recreate_handles(&canonical_descriptor.artifact_ref)?;
     validate_ref(&handle_ref, "opaque host-handle recreation observation")?;
-    observations.push(observed(SnapshotRestoreStep::RecreateHostHandles, handle_ref));
+    observations.push(observed(CheckpointRestoreStep::RecreateHostHandles, handle_ref));
     let final_admission =
         ports.admission.observe_current(descriptor, &canonical_descriptor.artifact_ref, destination)?;
     validate_admission(
@@ -199,10 +200,10 @@ where
         &canonical_descriptor.artifact_ref,
         Some(initial_admission.generation),
     )?;
-    observations.push(observed(SnapshotRestoreStep::RecheckCurrentAdmission, final_admission.admission_ref.clone()));
+    observations.push(observed(CheckpointRestoreStep::RecheckCurrentAdmission, final_admission.admission_ref.clone()));
     let activation_ref = ports.runtime.activate(&canonical_descriptor.artifact_ref)?;
     validate_ref(&activation_ref, "opaque snapshot activation observation")?;
-    observations.push(observed(SnapshotRestoreStep::ActivateRuntime, activation_ref));
+    observations.push(observed(CheckpointRestoreStep::ActivateRuntime, activation_ref));
     let receipt_input = restored_receipt(
         &canonical_descriptor.artifact_ref,
         &canonical_compatibility.artifact_ref,
@@ -220,7 +221,7 @@ where
     })
 }
 
-const fn observed(step: SnapshotRestoreStep, observation_ref: String) -> super::SnapshotStepObservation {
+const fn observed(step: CheckpointRestoreStep, observation_ref: String) -> super::SnapshotStepObservation {
     super::SnapshotStepObservation { step, observation_ref }
 }
 
@@ -229,9 +230,9 @@ fn restored_receipt(
     compatibility_ref: &str,
     restore_plan_ref: &str,
     current_admission_ref: String,
-) -> SnapshotReceipt {
-    SnapshotReceipt {
-        decision: SnapshotReceiptDecision::Restored,
+) -> CheckpointReceipt {
+    CheckpointReceipt {
+        decision: CheckpointReceiptDecision::Restored,
         descriptor_ref: descriptor_ref.to_string(),
         compatibility_ref: compatibility_ref.to_string(),
         restore_plan_ref: Some(restore_plan_ref.to_string()),
@@ -246,9 +247,9 @@ fn restored_receipt(
 /// that step.
 fn restore_state_component<R: LogicalSnapshotRestorePort>(
     runtime: &mut R,
-    descriptor: &SnapshotDescriptor,
-    materializations: &std::collections::BTreeMap<SnapshotComponentKind, super::SnapshotMaterializationObservation>,
-    state_step: SnapshotRestoreStep,
+    descriptor: &CheckpointDescriptor,
+    materializations: &std::collections::BTreeMap<CheckpointComponentKind, super::SnapshotMaterializationObservation>,
+    state_step: CheckpointRestoreStep,
 ) -> molten_node_host::error::Result<super::SnapshotStepObservation> {
     let kind = component_for_step(state_step).ok_or_else(|| {
         molten_node_host::error::Failure::invalid_harness("logical snapshot plan contains an unmapped restore step")

@@ -22,7 +22,7 @@ fn public_promote_command_commits_head_reservations_and_receipt() -> TestResult 
     let storage = root.namespace(NamespaceKind::Storage).map_err(|err| fail("storage", err))?;
     let store = LocalWorldPromotionStore::open(&storage).map_err(|err| fail("promotion store", err))?;
     assert_eq!(store.list_reservations().map_err(|err| fail("reservations", err))?.len(), 1);
-    let branch = WorldBranchId::new("release").map_err(|err| fail("branch", err))?;
+    let branch = TipBranchId::new("release").map_err(|err| fail("branch", err))?;
     let head = store
         .read_head(&branch)
         .map_err(|err| fail("head", err))?
@@ -61,11 +61,11 @@ fn reconcile_command_classifies_an_interrupted_attempt_once() -> TestResult {
         .read_attempt(&attempt_ref)
         .map_err(|err| fail("attempt read", err))?
         .ok_or_else(|| "missing attempt".to_string())?;
-    assert_eq!(attempt.state, molten_core::world_promotion::WorldReleaseState::Uncertain);
-    assert_eq!(attempt.outcome, molten_core::world_promotion::WorldAttemptOutcome::Unknown);
+    assert_eq!(attempt.state, molten_core::world_promotion::RolloutReleaseState::Uncertain);
+    assert_eq!(attempt.outcome, molten_core::world_promotion::RolloutAttemptOutcome::Unknown);
     assert_eq!(
         store.list_reservations().map_err(|err| fail("reservations", err))?[0].state,
-        molten_core::world_promotion::WorldReleaseState::Uncertain
+        molten_core::world_promotion::RolloutReleaseState::Uncertain
     );
     let receipts_path = RelativePath::parse("world-promotion/receipts").map_err(|err| fail("path", err))?;
     let receipts = storage
@@ -95,7 +95,7 @@ fn resubmitted_promotion_after_a_lost_result_replays_without_a_second_publicatio
     {
         let store = promoted.store()?;
         assert_eq!(store.list_reservations().map_err(|err| fail("reservations", err))?, before);
-        let branch = WorldBranchId::new("release").map_err(|err| fail("branch", err))?;
+        let branch = TipBranchId::new("release").map_err(|err| fail("branch", err))?;
         let head = store
             .read_head(&branch)
             .map_err(|err| fail("head", err))?

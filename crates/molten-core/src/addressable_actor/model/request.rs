@@ -8,7 +8,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ActorAdmissionFacts {
+pub struct EntityAdmissionFacts {
     pub profile_ref: String,
     pub system_extension_manifest_ref: String,
     pub authority_ref: String,
@@ -22,7 +22,7 @@ pub struct ActorAdmissionFacts {
     pub adapter_admitted: bool,
 }
 
-impl ActorAdmissionFacts {
+impl EntityAdmissionFacts {
     pub const fn all_current(&self) -> bool {
         self.policy_current
             && self.capability_current
@@ -75,7 +75,7 @@ impl WakeReason {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 #[octet::sealed_enum]
-pub enum ActorOperation {
+pub enum EntityOperation {
     Wake {
         reason: WakeReason,
     },
@@ -123,7 +123,7 @@ pub enum ActorOperation {
     },
 }
 
-impl ActorOperation {
+impl EntityOperation {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Wake { .. } => "wake",
@@ -162,7 +162,7 @@ impl ActorOperation {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ActorRequest {
+pub struct EntityCall {
     pub schema: String,
     pub operation_id: String,
     pub actor_key_ref: String,
@@ -170,6 +170,6 @@ pub struct ActorRequest {
     pub extension_generation: u64,
     pub expected_lifecycle_sequence: u64,
     pub logical_tick: u64,
-    pub admission: ActorAdmissionFacts,
-    pub operation: ActorOperation,
+    pub admission: EntityAdmissionFacts,
+    pub operation: EntityOperation,
 }

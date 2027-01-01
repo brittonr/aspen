@@ -4,7 +4,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldWorkflowBlockerCode {
+pub enum OpsWorkflowBlockerCode {
     ProfileBlocked,
     ProfileUnsupported,
     ProfileUnavailable,
@@ -27,7 +27,7 @@ pub enum WorldWorkflowBlockerCode {
     ComponentOutcomeUnknown,
 }
 
-impl WorldWorkflowBlockerCode {
+impl OpsWorkflowBlockerCode {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ProfileBlocked => "profile-blocked",
@@ -55,20 +55,20 @@ impl WorldWorkflowBlockerCode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldWorkflowBlocker {
+pub struct OpsWorkflowBlocker {
     pub operation_id: String,
-    pub code: WorldWorkflowBlockerCode,
+    pub code: OpsWorkflowBlockerCode,
     pub evidence_ref: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum WorldOperationPlanState {
+pub enum OpsOperationBlueprintState {
     Ready,
     Blocked,
 }
 
-impl WorldOperationPlanState {
+impl OpsOperationBlueprintState {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Ready => "ready",
@@ -78,35 +78,35 @@ impl WorldOperationPlanState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldOperationPlanNode {
+pub struct OpsOperationBlueprintNode {
     pub operation_id: String,
-    pub kind: super::WorldOperationKind,
+    pub kind: super::OpsOperationKind,
     pub subject_ref: String,
     pub profile_ref: String,
     pub dependencies: Vec<String>,
-    pub state: WorldOperationPlanState,
-    pub blocker: Option<WorldWorkflowBlocker>,
+    pub state: OpsOperationBlueprintState,
+    pub blocker: Option<OpsWorkflowBlocker>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldWorkflowPlan {
+pub struct OpsWorkflowBlueprint {
     pub schema: &'static str,
     pub plan_ref: String,
     pub request_ref: String,
     pub world_ref: crate::world_commit::WorldCommitRef,
-    pub branch_id: crate::world_head::WorldBranchId,
+    pub branch_id: crate::world_head::TipBranchId,
     pub expected_head: crate::world_commit::WorldCommitRef,
     pub expected_generation: u64,
     pub policy_ref: crate::world_head::WorldHeadPolicyRef,
     pub authority_observation_ref: String,
     pub limits_ref: String,
-    pub operations: Vec<WorldOperationPlanNode>,
-    pub first_blocker: Option<WorldWorkflowBlocker>,
+    pub operations: Vec<OpsOperationBlueprintNode>,
+    pub first_blocker: Option<OpsWorkflowBlocker>,
     pub non_claims: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum WorldWorkflowIssue {
+pub enum OpsWorkflowIssue {
     InvalidSchema,
     InvalidLimits,
     OperationLimitExceeded,
@@ -142,7 +142,7 @@ pub enum WorldWorkflowIssue {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldOperationCurrentFacts {
+pub struct OpsOperationCurrentFacts {
     pub plan_ref: String,
     pub operation_id: String,
     pub observed_head: crate::world_commit::WorldCommitRef,
@@ -150,11 +150,11 @@ pub struct WorldOperationCurrentFacts {
     pub policy_ref: crate::world_head::WorldHeadPolicyRef,
     pub authority_observation_ref: String,
     pub profile_ref: String,
-    pub profile_status: super::WorldProfileStatus,
+    pub profile_status: super::OpsProfileStatus,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldOperationApplyAdmission {
+pub struct OpsOperationApplyAdmission {
     pub plan_ref: String,
     pub operation_id: String,
     pub admitted: bool,

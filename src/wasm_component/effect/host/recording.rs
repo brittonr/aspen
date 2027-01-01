@@ -7,7 +7,7 @@ pub struct Replay {
 pub struct ReplayInput<'a> {
     pub request_bytes: &'a [u8],
     pub expected_record_ref: &'a str,
-    pub record: &'a crate::system_extension::NativeCallbackValue,
+    pub record: &'a crate::system_extension::GuestCallbackValue,
     pub response_bytes: &'a [u8],
 }
 

@@ -108,7 +108,7 @@ pub fn run_world_authority_command(command: WorldAuthorityCommand) -> molten::fa
             receipt_out: &receipt_out,
             expected_mode: None,
             missing_runtime_diagnostic:
-                molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::MissingObligationEvidence,
+                molten_core::world_branch_authority::LineageGovDiagnostic::MissingObligationEvidence,
             operation: "activation",
         }),
         WorldAuthorityCommand::Transfer {
@@ -119,9 +119,9 @@ pub fn run_world_authority_command(command: WorldAuthorityCommand) -> molten::fa
             request_path: &request,
             policy_path: &policy,
             receipt_out: &receipt_out,
-            expected_mode: Some(molten_core::world_branch_authority::WorldBranchMode::Linear),
+            expected_mode: Some(molten_core::world_branch_authority::LineageMode::Linear),
             missing_runtime_diagnostic:
-                molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::LinearOwnershipAmbiguous,
+                molten_core::world_branch_authority::LineageGovDiagnostic::LinearOwnershipAmbiguous,
             operation: "transfer",
         }),
         WorldAuthorityCommand::Simulate {
@@ -132,9 +132,9 @@ pub fn run_world_authority_command(command: WorldAuthorityCommand) -> molten::fa
             request_path: &request,
             policy_path: &policy,
             receipt_out: &receipt_out,
-            expected_mode: Some(molten_core::world_branch_authority::WorldBranchMode::SimulationOnly),
+            expected_mode: Some(molten_core::world_branch_authority::LineageMode::SimulationOnly),
             missing_runtime_diagnostic:
-                molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::SimulationAdapterMissing,
+                molten_core::world_branch_authority::LineageGovDiagnostic::SimulationAdapterMissing,
             operation: "simulation",
         }),
         WorldAuthorityCommand::Recover {
@@ -147,7 +147,7 @@ pub fn run_world_authority_command(command: WorldAuthorityCommand) -> molten::fa
             receipt_out: &receipt_out,
             expected_mode: None,
             missing_runtime_diagnostic:
-                molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActivationOutcomeUnknown,
+                molten_core::world_branch_authority::LineageGovDiagnostic::ActivationOutcomeUnknown,
             operation: "recovery",
         }),
     }
@@ -175,7 +175,7 @@ fn inspect_authority(request_path: &std::path::Path, policy_path: &std::path::Pa
     println!("plan_ref={}", plan.plan_ref);
     println!("policy_ref={}", plan.policy_ref);
     println!("capability_ref={}", plan.capability_ref);
-    println!("mode={}", plan.mode.map_or("none", molten_core::world_branch_authority::WorldBranchMode::as_str));
+    println!("mode={}", plan.mode.map_or("none", molten_core::world_branch_authority::LineageMode::as_str));
     println!("allowed={}", plan.allowed);
     println!("diagnostic={}", receipt.diagnostic);
     println!("obligation_count={}", plan.obligations.len());
@@ -187,8 +187,8 @@ struct DeniedCommandInput<'a> {
     request_path: &'a std::path::Path,
     policy_path: &'a std::path::Path,
     receipt_out: &'a std::path::Path,
-    expected_mode: Option<molten_core::world_branch_authority::WorldBranchMode>,
-    missing_runtime_diagnostic: molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic,
+    expected_mode: Option<molten_core::world_branch_authority::LineageMode>,
+    missing_runtime_diagnostic: molten_core::world_branch_authority::LineageGovDiagnostic,
     operation: &'a str,
 }
 
@@ -203,14 +203,14 @@ fn denied_runtime_command(input: DeniedCommandInput<'_>) -> molten::failures::Re
     } = input;
     let planned = load_plan(request_path, policy_path)?;
     let diagnostic = if planned.allowed && expected_mode.is_some_and(|expected| planned.mode != Some(expected)) {
-        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActionModeMismatch
+        molten_core::world_branch_authority::LineageGovDiagnostic::ActionModeMismatch
     } else if planned.allowed {
         missing_runtime_diagnostic
     } else {
         planned.diagnostic
     };
     let denied = if planned.allowed {
-        molten_core::world_branch_authority::deny_world_branch_authority_plan(planned, diagnostic)
+        molten_core::world_branch_authority::deny_lineage_gov_plan(planned, diagnostic)
     } else {
         planned
     };
@@ -228,14 +228,14 @@ fn denied_runtime_command(input: DeniedCommandInput<'_>) -> molten::failures::Re
 fn load_plan(
     request_path: &std::path::Path,
     policy_path: &std::path::Path,
-) -> molten::failures::Result<molten_core::world_branch_authority::WorldBranchAuthorityPlan> {
+) -> molten::failures::Result<molten_core::world_branch_authority::LineageGovPlan> {
     let request_bytes = read_bounded(request_path, MAXIMUM_OPERATOR_REQUEST_BYTES, "world branch authority request")?;
     let policy_bytes = read_bounded(policy_path, MAXIMUM_POLICY_BYTES, "world branch policy")?;
     let request = parse_request(&request_bytes)?;
     let policy = std::str::from_utf8(&policy_bytes)
         .map_err(|_| molten::failures::Failure::invalid_harness("world branch policy is not UTF-8"))?;
     let (facts, current) = request.into_facts()?;
-    Ok(molten_core::world_branch_authority::plan_world_branch_authority(policy, &facts, &current))
+    Ok(molten_core::world_branch_authority::plan_lineage_gov(policy, &facts, &current))
 }
 
 pub(super) fn parse_request(bytes: &[u8]) -> molten::failures::Result<OperatorRequest> {
@@ -252,10 +252,10 @@ impl OperatorRequest {
     pub(super) fn into_facts(
         self,
     ) -> molten::failures::Result<(
-        molten_core::world_branch_authority::WorldBranchAuthorityFacts,
-        molten_core::world_branch_authority::CurrentAuthorityFacts,
+        molten_core::world_branch_authority::LineageGovFacts,
+        molten_core::world_branch_authority::CurrentGovernanceFacts,
     )> {
-        let facts = molten_core::world_branch_authority::WorldBranchAuthorityFacts {
+        let facts = molten_core::world_branch_authority::LineageGovFacts {
             capability_kind: parse_capability_kind(&self.capability_kind)?,
             action: parse_action(&self.action)?,
             source_branch_ref: self.source_branch_ref,
@@ -266,7 +266,7 @@ impl OperatorRequest {
             policy_generation: self.policy_generation,
             mapping_lossless: self.mapping_lossless,
         };
-        let current = molten_core::world_branch_authority::CurrentAuthorityFacts {
+        let current = molten_core::world_branch_authority::CurrentGovernanceFacts {
             observation_ref: self.current.observation_ref,
             policy_current: self.current.policy,
             capability_current: self.current.capability,

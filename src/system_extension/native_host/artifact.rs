@@ -50,7 +50,7 @@ pub struct CanonicalIndex {
     pub index_ref: String,
     pub manifest_ref: String,
     pub members: Vec<Member>,
-    pub non_claims: Vec<NativeHostNonClaim>,
+    pub non_claims: Vec<GuestDaemonNonClaim>,
     pub value: preserves::IOValue,
 }
 
@@ -62,12 +62,12 @@ pub enum IndexIssue {
     MissingRole(Role),
     ParentNotIndexed { artifact_ref: String, parent_ref: String },
     IndexIdentityMismatch,
-    MissingNonClaim(NativeHostNonClaim),
+    MissingNonClaim(GuestDaemonNonClaim),
 }
 
 // r[impl molten.system_extension.native_host.validation]
 pub fn build_index(
-    instance: &NativeInstanceRecord,
+    instance: &GuestInstanceRecord,
     observations: &[InvocationObservation],
     callback_receipts: &[CallbackReceipt],
     effect_completions: &[EffectCompletion],
@@ -97,9 +97,9 @@ pub fn build_index(
     }
     for operation in &instance.unresolved {
         let role = match operation.kind {
-            NativeOperationKind::Effect => Some(Role::Effect),
-            NativeOperationKind::ValuePublication => Some(Role::ValuePublication),
-            NativeOperationKind::Callback | NativeOperationKind::Ingress => None,
+            GuestOperationKind::Effect => Some(Role::Effect),
+            GuestOperationKind::ValuePublication => Some(Role::ValuePublication),
+            GuestOperationKind::Callback | GuestOperationKind::Ingress => None,
         };
         if let Some(role) = role {
             members.push(Member {
@@ -110,7 +110,7 @@ pub fn build_index(
         }
     }
     for operation in &instance.completed_operations {
-        if operation.kind == NativeOperationKind::ValuePublication
+        if operation.kind == GuestOperationKind::ValuePublication
             && let Some(terminal_ref) = &operation.terminal_ref
         {
             members.push(member(Role::ValuePublication, terminal_ref, &state.record_ref));
@@ -150,7 +150,7 @@ fn member(role: Role, artifact_ref: &str, parent_ref: &str) -> Member {
 /// An upper bound on index members: two per invocation, one per receipt, completion, operation, and
 /// evidence ref, and four for the executable, instance state, semantic state, and checkpoint.
 fn estimated_member_count(
-    instance: &NativeInstanceRecord,
+    instance: &GuestInstanceRecord,
     observations: &[InvocationObservation],
     callback_receipts: &[CallbackReceipt],
     effect_completions: &[EffectCompletion],
@@ -219,7 +219,7 @@ pub fn verify_index(index: &CanonicalIndex) -> std::result::Result<(), Vec<Index
     if issues.is_empty() { Ok(()) } else { Err(issues) }
 }
 
-fn index_value(manifest_ref: &str, members: &[Member], non_claims: &[NativeHostNonClaim]) -> preserves::IOValue {
+fn index_value(manifest_ref: &str, members: &[Member], non_claims: &[GuestDaemonNonClaim]) -> preserves::IOValue {
     crate::codec::record(ARTIFACT_INDEX_RECORD, vec![
         crate::codec::string(ARTIFACT_INDEX_SCHEMA),
         crate::codec::string(manifest_ref),

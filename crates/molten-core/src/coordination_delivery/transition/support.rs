@@ -3,41 +3,51 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+#[derive(Clone, Copy)]
+#[octet::sealed_enum]
+pub(super) enum ActiveLeaseCheck {
+    StrictOwnerAndUnexpired,
+    AnyActive,
+}
+
 pub(super) fn current_active(
-    input: &DeliveryTransitionInput<'_>,
-    next: &DeliveryState,
-    token: &DeliveryToken,
-    require_owner: bool,
-    require_unexpired: bool,
-) -> Result<ActiveDelivery, DeliveryIssue> {
-    let active = next.in_flight.get(&token.item_ref).ok_or(DeliveryIssue::ItemNotFound)?;
+    input: &DispatchStepInput<'_>,
+    next: &DispatchLedger,
+    token: &DispatchToken,
+    check: ActiveLeaseCheck,
+) -> Result<ActiveDispatch, DispatchError> {
+    let active = next.in_flight.get(&token.item_ref).ok_or(DispatchError::ItemNotFound)?;
     if active.token != *token {
-        return Err(DeliveryIssue::TokenMismatch);
+        return Err(DispatchError::TokenMismatch);
     }
-    if require_owner
+    let is_strict = match check {
+        ActiveLeaseCheck::StrictOwnerAndUnexpired => true,
+        ActiveLeaseCheck::AnyActive => false,
+    };
+    if is_strict
         && input.request.actor_id != token.consumer_id
         && !input.request.authority_refs.contains(&input.policy.completion_authority_ref)
     {
-        return Err(DeliveryIssue::WrongOwner);
+        return Err(DispatchError::WrongOwner);
     }
-    if require_unexpired && input.request.logical_tick >= token.visibility_deadline_tick {
-        return Err(DeliveryIssue::LeaseExpired);
+    if is_strict && input.request.logical_tick >= token.visibility_deadline_tick {
+        return Err(DispatchError::LeaseExpired);
     }
     Ok(active.clone())
 }
 
 pub(super) fn dead_letter(
-    input: &DeliveryTransitionInput<'_>,
-    next: &mut DeliveryState,
-    item: DeliveryItem,
-    token: &DeliveryToken,
+    input: &DispatchStepInput<'_>,
+    next: &mut DispatchLedger,
+    item: DispatchItem,
+    token: &DispatchToken,
     reason: &str,
-) -> Result<u64, DeliveryIssue> {
+) -> Result<u64, DispatchError> {
     if collection_at_capacity(next.dead_letter.len(), input.policy.dead_letter_capacity) {
-        return Err(DeliveryIssue::DeadLetterCapacityExceeded);
+        return Err(DispatchError::DeadLetterCapacityExceeded);
     }
     let total_attempts = attempt_count(next, &token.item_ref)?;
-    next.dead_letter.insert(token.item_ref.clone(), DeadLetterDelivery {
+    next.dead_letter.insert(token.item_ref.clone(), DeadLetterDispatch {
         item,
         entered_at_tick: input.request.logical_tick,
         cycle: token.cycle,
@@ -49,20 +59,20 @@ pub(super) fn dead_letter(
         .request
         .logical_tick
         .checked_add(input.policy.dead_letter_retention_ticks)
-        .ok_or(DeliveryIssue::ArithmeticOverflow)
+        .ok_or(DispatchError::ArithmeticOverflow)
 }
 
 pub(super) fn append_attempt(
-    next: &mut DeliveryState,
-    token: &DeliveryToken,
-    request: &DeliveryRequest,
+    next: &mut DispatchLedger,
+    token: &DispatchToken,
+    request: &DispatchCall,
     outcome: &str,
-) -> Result<(), DeliveryIssue> {
+) -> Result<(), DispatchError> {
     let attempts = next.attempts.entry(token.item_ref.clone()).or_default();
     if collection_at_capacity(attempts.len(), MAX_DELIVERY_COLLECTION_ITEMS) {
-        return Err(DeliveryIssue::AttemptLimitExceeded);
+        return Err(DispatchError::AttemptLimitExceeded);
     }
-    attempts.push(DeliveryAttempt {
+    attempts.push(DispatchAttempt {
         delivery_id: token.delivery_id.clone(),
         item_ref: token.item_ref.clone(),
         consumer_id: token.consumer_id.clone(),
@@ -75,35 +85,35 @@ pub(super) fn append_attempt(
     Ok(())
 }
 
-pub(super) fn attempt_count(state: &DeliveryState, item_ref: &str) -> Result<u64, DeliveryIssue> {
+pub(super) fn attempt_count(state: &DispatchLedger, item_ref: &str) -> Result<u64, DispatchError> {
     let count = state.attempts.get(item_ref).map_or(0, Vec::len);
-    u64::try_from(count).map_err(|_| DeliveryIssue::ArithmeticOverflow)
+    u64::try_from(count).map_err(|_| DispatchError::ArithmeticOverflow)
 }
 
 pub(super) fn select_ready_item(
-    state: &DeliveryState,
-    ordering: DeliveryOrdering,
+    state: &DispatchLedger,
+    ordering: DispatchOrdering,
     logical_tick: u64,
-) -> Result<String, DeliveryIssue> {
+) -> Result<String, DispatchError> {
     if state.ready.is_empty() {
-        return Err(DeliveryIssue::QueueEmpty);
+        return Err(DispatchError::QueueEmpty);
     }
     let mut ready = state.ready.values().collect::<Vec<_>>();
     ready.sort_by(|left, right| {
         (left.item.enqueue_sequence, &left.item.item_ref).cmp(&(right.item.enqueue_sequence, &right.item.item_ref))
     });
     let selected = match ordering {
-        DeliveryOrdering::StrictFifo => ready.first().copied().filter(|entry| entry.eligible_at_tick <= logical_tick),
-        DeliveryOrdering::RetryInterleaving => ready.into_iter().find(|entry| entry.eligible_at_tick <= logical_tick),
+        DispatchOrdering::StrictFifo => ready.first().copied().filter(|entry| entry.eligible_at_tick <= logical_tick),
+        DispatchOrdering::RetryInterleaving => ready.into_iter().find(|entry| entry.eligible_at_tick <= logical_tick),
     };
-    selected.map(|entry| entry.item.item_ref.clone()).ok_or(DeliveryIssue::NoEligibleItem)
+    selected.map(|entry| entry.item.item_ref.clone()).ok_or(DispatchError::NoEligibleItem)
 }
 
-pub(super) fn visibility_deadline(input: &DeliveryTransitionInput<'_>) -> Result<u64, DeliveryIssue> {
+pub(super) fn visibility_deadline(input: &DispatchStepInput<'_>) -> Result<u64, DispatchError> {
     add_logical_duration(input, input.request.logical_tick, input.policy.visibility_timeout_ticks)
 }
 
-pub(super) fn retry_deadline(input: &DeliveryTransitionInput<'_>, token: &DeliveryToken) -> Result<u64, DeliveryIssue> {
+pub(super) fn retry_deadline(input: &DispatchStepInput<'_>, token: &DispatchToken) -> Result<u64, DispatchError> {
     let now = logical_time(input);
     let retry_index = token.attempt.saturating_sub(1);
     let plan = crate::fabric_time::plan_retry(input.time_profile, crate::fabric_time::RetryInput {
@@ -117,18 +127,18 @@ pub(super) fn retry_deadline(input: &DeliveryTransitionInput<'_>, token: &Delive
             base_delay_ticks: input.policy.retry_base_delay_ticks,
             maximum_delay_ticks: input.policy.retry_maximum_delay_ticks,
             backoff: match input.policy.retry_backoff {
-                DeliveryBackoff::Fixed => crate::fabric_time::RetryBackoff::Fixed,
-                DeliveryBackoff::Exponential => crate::fabric_time::RetryBackoff::Exponential,
+                DispatchBackoff::Fixed => crate::fabric_time::RetryBackoff::Fixed,
+                DispatchBackoff::Exponential => crate::fabric_time::RetryBackoff::Exponential,
             },
             jitter: crate::fabric_time::RetryJitter::None,
         },
         entropy_jitter_ticks: None,
     })
-    .map_err(|_| DeliveryIssue::ArithmeticOverflow)?;
+    .map_err(|_| DispatchError::ArithmeticOverflow)?;
     Ok(plan.deadline.target.ticks())
 }
 
-fn add_logical_duration(input: &DeliveryTransitionInput<'_>, start: u64, ticks: u64) -> Result<u64, DeliveryIssue> {
+fn add_logical_duration(input: &DispatchStepInput<'_>, start: u64, ticks: u64) -> Result<u64, DispatchError> {
     let start = crate::fabric_time::TimeValue::Logical(crate::fabric_time::LogicalEventTime {
         profile_ref: input.request.time_profile_ref.clone(),
         position: start,
@@ -140,10 +150,10 @@ fn add_logical_duration(input: &DeliveryTransitionInput<'_>, start: u64, ticks: 
     };
     crate::fabric_time::checked_add_duration(input.time_profile, &start, &duration)
         .map(|value| value.ticks())
-        .map_err(|_| DeliveryIssue::ArithmeticOverflow)
+        .map_err(|_| DispatchError::ArithmeticOverflow)
 }
 
-fn logical_time(input: &DeliveryTransitionInput<'_>) -> crate::fabric_time::TimeValue {
+fn logical_time(input: &DispatchStepInput<'_>) -> crate::fabric_time::TimeValue {
     crate::fabric_time::TimeValue::Logical(crate::fabric_time::LogicalEventTime {
         profile_ref: input.request.time_profile_ref.clone(),
         position: input.request.logical_tick,
@@ -151,15 +161,15 @@ fn logical_time(input: &DeliveryTransitionInput<'_>) -> crate::fabric_time::Time
 }
 
 pub(super) fn timer_intent(
-    kind: DeliveryTimerIntentKind,
+    kind: DispatchTimerIntentKind,
     item_ref: &str,
     delivery_id: Option<&str>,
     deadline_tick: u64,
-    request: &DeliveryRequest,
-) -> DeliveryTimerIntent {
-    DeliveryTimerIntent {
+    request: &DispatchCall,
+) -> DispatchTimerIntent {
+    DispatchTimerIntent {
         kind,
-        timer_id: identify_delivery_timer(TimerIdentityInput {
+        timer_id: identify_dispatch_timer(TimerDigestInput {
             kind,
             item_ref,
             delivery_id,
@@ -175,7 +185,7 @@ pub(super) fn timer_intent(
     }
 }
 
-pub(super) fn contains_item(state: &DeliveryState, item_ref: &str) -> bool {
+pub(super) fn contains_item(state: &DispatchLedger, item_ref: &str) -> bool {
     state.ready.contains_key(item_ref)
         || state.in_flight.contains_key(item_ref)
         || state.dead_letter.contains_key(item_ref)
@@ -188,16 +198,16 @@ pub(super) fn collection_at_capacity(length: usize, capacity: u32) -> bool {
 
 // r[impl molten.audit_f08.original_binding]
 // r[impl molten.audit_f08.unavailable_result]
-pub(super) fn duplicate_transition(
-    state: &DeliveryState,
+pub(super) fn duplicate_step(
+    state: &DispatchLedger,
     request_ref: &str,
     state_ref: &str,
-    existing: &AppliedDeliveryOperation,
-) -> DeliveryTransition {
-    DeliveryTransition {
+    existing: &AppliedDispatchOperation,
+) -> DispatchTransition {
+    DispatchTransition {
         schema: DELIVERY_TRANSITION_SCHEMA.to_string(),
-        decision: DeliveryDecisionKind::DuplicateReplay,
-        kind: DeliveryTransitionKind::DuplicateReplay,
+        decision: DispatchDecisionKind::DuplicateReplay,
+        kind: DispatchTransitionKind::DuplicateReplay,
         request_ref: request_ref.to_string(),
         operation_ref: existing.operation_ref.clone(),
         before_state_ref: state_ref.to_string(),
@@ -217,16 +227,16 @@ pub(super) fn duplicate_transition(
     }
 }
 
-pub(super) fn denied_transition(
-    state: &DeliveryState,
+pub(super) fn denied_step(
+    state: &DispatchLedger,
     request_ref: &str,
     state_ref: &str,
-    issue: DeliveryIssue,
-) -> DeliveryTransition {
-    DeliveryTransition {
+    issue: DispatchError,
+) -> DispatchTransition {
+    DispatchTransition {
         schema: DELIVERY_TRANSITION_SCHEMA.to_string(),
-        decision: DeliveryDecisionKind::Denied,
-        kind: DeliveryTransitionKind::DeniedPreserve,
+        decision: DispatchDecisionKind::Denied,
+        kind: DispatchTransitionKind::DeniedPreserve,
         request_ref: request_ref.to_string(),
         operation_ref: identify_applied_operation(request_ref, "denied", None, None),
         before_state_ref: state_ref.to_string(),

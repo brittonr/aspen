@@ -53,20 +53,20 @@ impl LocalWorldHeadStore {
 impl WorldHeadStatePort for LocalWorldHeadStore {
     fn read_head(
         &self,
-        branch_id: &molten_core::world_head::WorldBranchId,
-    ) -> std::result::Result<Option<molten_core::world_head::WorldHeadState>, super::WorldHeadPortError> {
+        branch_id: &molten_core::world_head::TipBranchId,
+    ) -> std::result::Result<Option<molten_core::world_head::TipState>, super::WorldHeadPortError> {
         read_head(&self.database, branch_id)
     }
 
     fn apply_transition<F>(
         &mut self,
-        plan: &molten_core::world_head::WorldHeadTransitionPlan,
+        plan: &molten_core::world_head::TipTransitionPlan,
         receipt: &super::CanonicalWorldHeadTransitionReceipt,
         recheck: F,
     ) -> std::result::Result<super::WorldHeadMutationOutcome, super::WorldHeadPortError>
     where
         F: FnOnce(
-            Option<&molten_core::world_head::WorldHeadState>,
+            Option<&molten_core::world_head::TipState>,
         ) -> std::result::Result<super::WorldHeadFreshAdmission, super::WorldHeadPortError>,
     {
         let write = self.database.begin_write().map_err(port_store_error)?;
@@ -126,7 +126,7 @@ impl WorldHeadStatePort for LocalWorldHeadStore {
 impl WorldHeadConflictPort for LocalWorldHeadStore {
     fn record_conflict(
         &mut self,
-        conflict: &molten_core::world_head::WorldHeadConflictSet,
+        conflict: &molten_core::world_head::TipConflictSet,
         canonical: &super::CanonicalWorldHeadConflict,
     ) -> std::result::Result<(), super::WorldHeadPortError> {
         let key = conflict_key(&conflict.branch_id, &canonical.conflict_ref);
@@ -149,7 +149,7 @@ impl WorldHeadConflictPort for LocalWorldHeadStore {
 
     fn read_conflicts(
         &self,
-        branch_id: &molten_core::world_head::WorldBranchId,
+        branch_id: &molten_core::world_head::TipBranchId,
     ) -> std::result::Result<Vec<Vec<u8>>, super::WorldHeadPortError> {
         let prefix = format!("{}{CONFLICT_KEY_SEPARATOR}", branch_id.as_str());
         let read = self.database.begin_read().map_err(port_store_error)?;
@@ -174,7 +174,7 @@ impl WorldHeadConflictPort for LocalWorldHeadStore {
 impl WorldHeadReconciliationPort for LocalWorldHeadStore {
     fn record_uncertain_transition(
         &mut self,
-        plan: &molten_core::world_head::WorldHeadTransitionPlan,
+        plan: &molten_core::world_head::TipTransitionPlan,
         receipt: &super::CanonicalWorldHeadTransitionReceipt,
     ) -> std::result::Result<(), super::WorldHeadPortError> {
         let write = self.database.begin_write().map_err(port_store_error)?;
@@ -201,8 +201,8 @@ fn initialize_tables(database: &redb::Database) -> molten_node_host::error::Resu
 
 fn read_head(
     database: &redb::Database,
-    branch_id: &molten_core::world_head::WorldBranchId,
-) -> std::result::Result<Option<molten_core::world_head::WorldHeadState>, super::WorldHeadPortError> {
+    branch_id: &molten_core::world_head::TipBranchId,
+) -> std::result::Result<Option<molten_core::world_head::TipState>, super::WorldHeadPortError> {
     let read = database.begin_read().map_err(port_store_error)?;
     let table = read.open_table(WORLD_HEADS_TABLE).map_err(port_store_error)?;
     table
@@ -213,13 +213,13 @@ fn read_head(
 }
 
 fn before_matches(
-    expected: Option<&molten_core::world_head::WorldHeadState>,
-    observed: Option<&molten_core::world_head::WorldHeadState>,
+    expected: Option<&molten_core::world_head::TipState>,
+    observed: Option<&molten_core::world_head::TipState>,
 ) -> bool {
     expected == observed
 }
 
-fn conflict_key(branch_id: &molten_core::world_head::WorldBranchId, conflict_ref: &str) -> String {
+fn conflict_key(branch_id: &molten_core::world_head::TipBranchId, conflict_ref: &str) -> String {
     format!("{}{CONFLICT_KEY_SEPARATOR}{conflict_ref}", branch_id.as_str())
 }
 

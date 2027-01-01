@@ -8,22 +8,21 @@ pub fn advance(root: &std::path::Path, generation: u64) -> super::Result<()> {
     let observed = store.current(&super::domain::branch()?)?;
     let mut authority = super::authority::open(&root.join("operator"))?;
     let admission = authority.observe(&canonical, observed.as_ref())?;
-    let decision =
-        molten_core::world_head::plan_world_head_transition(&molten_core::world_head::WorldHeadPlanRequest {
-            claim_ref: canonical.claim_ref.clone(),
-            claim: canonical.claim.clone(),
-            current: observed.clone(),
-            history: super::domain::history()?,
-            policy: super::domain::policy()?,
-            authentication: admission.authentication.observation.clone(),
-            authority: admission.authority.clone(),
-            currentness: molten_core::world_head::WorldHeadCurrentnessObservation {
-                durable_generation_observed: true,
-                independent_ref: None,
-            },
-            bounds: molten_core::world_head::WorldHeadBounds::standard(),
-        });
-    let molten_core::world_head::WorldHeadDecision::Admitted(plan) = decision else {
+    let decision = molten_core::world_head::plan_tip_transition(&molten_core::world_head::TipPlanRequest {
+        claim_ref: canonical.claim_ref.clone(),
+        claim: canonical.claim.clone(),
+        current: observed.clone(),
+        history: super::domain::history()?,
+        policy: super::domain::policy()?,
+        authentication: admission.authentication.observation.clone(),
+        authority: admission.authority.clone(),
+        currentness: molten_core::world_head::TipCurrentnessObservation {
+            durable_generation_observed: true,
+            independent_ref: None,
+        },
+        bounds: molten_core::world_head::TipBounds::standard(),
+    });
+    let molten_core::world_head::TipDecision::Admitted(plan) = decision else {
         return Err(format!("actual authenticated and authorized pilot planning denied: {decision:?}").into());
     };
     let input = currentness(root, &canonical, generation.saturating_sub(1))?;
@@ -129,7 +128,7 @@ const RESERVATION_FILE: &str = "abandoned-reservation.json";
 
 fn local(
     store: &molten::world_witness::Database<'_>,
-) -> super::Result<(molten_core::world_head::WorldHeadState, molten_core::world_witness::HighestWitnessState)> {
+) -> super::Result<(molten_core::world_head::TipState, molten_core::world_witness::HighestWitnessState)> {
     let branch = super::domain::branch()?;
     let head = store.current(&branch)?.ok_or("pilot head absent")?;
     let molten_core::world_witness::RetainedWitnessState::Present(highest) = store.retained(&branch)? else {

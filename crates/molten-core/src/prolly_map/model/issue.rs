@@ -2,7 +2,7 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum ProllyIssue {
+pub enum MerkleError {
     ProfileSchemaMismatch,
     ProfileFieldMismatch(&'static str),
     ProfileBoundInvalid(&'static str),

@@ -164,7 +164,9 @@ fn build_admission_receipt_value(
             molten_preserves_core::build::u64_value(replay_elapsed_us)
         ]),
         molten_preserves_core::build::record("within-target-budget", alloc::vec![
-            molten_preserves_core::build::bool_value(is_within_target_budget)
+            molten_preserves_core::build::bool_value(molten_preserves_core::build::BooleanAtom::from(
+                is_within_target_budget
+            ))
         ]),
         molten_preserves_core::build::record("non-claims", alloc::vec![molten_preserves_core::build::sequence(
             non_claim_vals

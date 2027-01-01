@@ -207,7 +207,7 @@ pub struct FleetGresOfferEpoch {
 pub fn project_fleet_gres_offer(
     inventory: &crate::live_probe::HostAcceleratorInventory,
     views: &[molten_core::compute_capacity::View],
-    deductions: molten_node_host::compute_agent::HostReservationDeductions,
+    deductions: molten_node_host::compute_agent::ReservationDeductions,
     epoch: FleetGresOfferEpoch,
 ) -> super::FleetComputeOfferV1 {
     let host_id = super::classify::sanitize_public_token(&inventory.host_id, "unknown-host");
@@ -250,7 +250,7 @@ pub fn project_fleet_gres_offer(
 pub fn to_fleet_gres_offer_json(
     inventory: &crate::live_probe::HostAcceleratorInventory,
     views: &[molten_core::compute_capacity::View],
-    deductions: molten_node_host::compute_agent::HostReservationDeductions,
+    deductions: molten_node_host::compute_agent::ReservationDeductions,
     epoch: FleetGresOfferEpoch,
 ) -> molten_node_host::error::Result<String> {
     let offer = project_fleet_gres_offer(inventory, views, deductions, epoch);

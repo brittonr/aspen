@@ -102,7 +102,10 @@ pub fn plugin_capability_grant_value(input: &PluginCapabilityGrantInput<'_>) -> 
         tagged_text("issuer", input.issuer_ref),
         tagged("proofs", refs_sequence(input.proof_refs)),
         attenuation_value(&input.attenuation),
-        record("revocation", vec![refs_sequence(input.revocation_refs), bool_value(input.revoked)]),
+        record("revocation", vec![
+            refs_sequence(input.revocation_refs),
+            bool_value(BooleanAtom::from(input.revoked)),
+        ]),
         tagged_text("replay", input.replay_class),
         checks_value(&GRANT_CHECKS),
     ]))

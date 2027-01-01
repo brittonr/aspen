@@ -30,7 +30,7 @@ pub(super) fn assert_sleep_admission(
     host: &mut ActorHost,
     member: &str,
     gate: &Gate,
-) -> TestResult<molten::system_extension::NativeInstanceRecord> {
+) -> TestResult<molten::system_extension::GuestInstanceRecord> {
     let before = host.actor_instance(member, 2)?;
     let preview = host.actor_preview(molten::node_service_hosting::native::actor::Input::Sleep(member), 3)?;
     gate.denied.set(true);
@@ -52,7 +52,7 @@ pub(super) fn assert_sleep_admission(
 pub(super) fn stage_durable_work(
     host: &mut ActorHost,
     member: &str,
-    dormant: &molten::system_extension::NativeInstanceRecord,
+    dormant: &molten::system_extension::GuestInstanceRecord,
     gate: &Gate,
 ) -> TestResult<molten::node_service_hosting::DeliveryInput> {
     let retained_ingress = ingress(dormant.lifecycle.generation.get(), &dormant.manifest_ref)?;
@@ -103,7 +103,7 @@ pub(super) fn stage_durable_work(
 
 pub(super) struct RewakeInput<'a> {
     pub(super) member: &'a str,
-    pub(super) dormant: &'a molten::system_extension::NativeInstanceRecord,
+    pub(super) dormant: &'a molten::system_extension::GuestInstanceRecord,
     pub(super) delivery: molten::node_service_hosting::DeliveryInput,
 }
 

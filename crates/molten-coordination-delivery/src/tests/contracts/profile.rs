@@ -7,8 +7,8 @@ const GENERATED_PROFILE: &[u8] = include_bytes!("../../../../../config/coordinat
 #[derive(Debug, serde::Deserialize)]
 struct Projection {
     schema: String,
-    policy: DeliveryPolicy,
-    manifest: DeliveryManifest,
+    policy: DispatchRule,
+    manifest: DispatchManifest,
     time_domain: String,
     jitter: String,
     base_fifo_unchanged: bool,
@@ -26,7 +26,7 @@ fn nickel_matches_the_rust_policy_and_manifest_projection() {
     assert_eq!(projection.schema, "molten.coordination-delivery-profile.v1");
     assert_eq!(projection.policy, policy());
     assert_eq!(projection.manifest, manifest(&projection.policy));
-    assert_eq!(identify_delivery_policy(&projection.policy), projection.manifest.policy_ref);
+    assert_eq!(identify_dispatch_policy(&projection.policy), projection.manifest.policy_ref);
     assert_eq!(projection.time_domain, "logical");
     assert_eq!(projection.jitter, "none");
     assert!(projection.base_fifo_unchanged);

@@ -84,7 +84,7 @@ fn a_completed_task_stops_without_consuming_restart_budget() {
     let turn = lower_facade_turn(&extension_manifest(), &facade, &state, &model_turn).expect("a completed task lowers");
     assert!(turn.completed);
     assert_eq!(turn.next_phase, TASK_COMPLETED_PHASE);
-    assert_eq!(task_completion_decision(&facade, true), Some(TASK_COMPLETED_PHASE));
+    assert_eq!(task_completion_decision(&facade, TurnCompletion::Completed), Some(TASK_COMPLETED_PHASE));
 
     let completed_state = FacadeRuntimeState {
         completed: true,

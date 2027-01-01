@@ -22,7 +22,7 @@ pub use self::framing::LocalUnixPeerCredClient;
 #[octet::sealed_enum]
 pub enum LocalUnixTransportError {
     PolicyDenied(Box<molten_transport_fabric::unix_peercred::CanonicalLocalPeerDenial>),
-    Host(molten_node_host::zero_trust::unix_peercred::LocalUnixHostError),
+    Host(molten_node_host::zero_trust::unix_peercred::LocalUnixError),
     Io(String),
     FrameTooLarge { len: usize, max: usize },
     UnexpectedStatusByte(u8),
@@ -31,7 +31,7 @@ pub enum LocalUnixTransportError {
 impl LocalUnixTransportError {
     #[must_use]
     pub fn policy_issue(&self) -> Option<molten_core::fabric_transport::LocalPeerCredIssue> {
-        type HostError = molten_node_host::zero_trust::unix_peercred::LocalUnixHostError;
+        type HostError = molten_node_host::zero_trust::unix_peercred::LocalUnixError;
         match self {
             Self::PolicyDenied(denial) => Some(denial.issue),
             Self::Host(HostError::Policy(issue)) => Some(*issue),
@@ -220,7 +220,7 @@ async fn verify_peer_observation(
         provenance_port,
     ) {
         Ok(obs) => obs,
-        Err(molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::Policy(issue)) => {
+        Err(molten_node_host::zero_trust::unix_peercred::LocalUnixError::Policy(issue)) => {
             let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(issue, issue.code()));
             framing::send_denial_reply_best_effort(stream, &denial).await;
             return Err(LocalUnixTransportError::PolicyDenied(denial));
@@ -239,7 +239,7 @@ async fn verify_peer_observation(
         || cred_after.gid() != cred_before.gid()
         || cred_after.pid() != cred_before.pid()
     {
-        let err = molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::PidReuseRaceDetected {
+        let err = molten_node_host::zero_trust::unix_peercred::LocalUnixError::PidReuseRaceDetected {
             pid: observation.pid,
             detail: "tokio UnixStream SO_PEERCRED changed during provenance extraction",
         };
@@ -257,7 +257,7 @@ async fn verify_peer_observation(
 fn read_peer_cred(stream: &tokio::net::UnixStream) -> Result<tokio::net::unix::UCred, LocalUnixTransportError> {
     stream.peer_cred().map_err(|err| {
         LocalUnixTransportError::Host(
-            molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::PeerCredLookupFailed(err.to_string()),
+            molten_node_host::zero_trust::unix_peercred::LocalUnixError::PeerCredLookupFailed(err.to_string()),
         )
     })
 }

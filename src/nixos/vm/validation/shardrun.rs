@@ -162,7 +162,9 @@ pub(super) fn shard_run_value(input: &NixosVmShardRunInput<'_>, facts: &ShardFac
         record("transport", vec![sequence(facts.transport_refs.iter().map(string).collect())]),
         record("children", vec![sequence(facts.child_refs.iter().map(string).collect())]),
         record("diagnostic-logs", vec![sequence(input.diagnostic_log_refs.iter().map(string).collect())]),
-        record("unavailable", vec![crate::codec::bool_value(input.unavailable)]),
+        record("unavailable", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(
+            input.unavailable,
+        ))]),
         record("diagnostics", vec![sequence(facts.diagnostics.iter().map(string).collect())]),
         record("caveats", vec![sequence(input.caveats.iter().map(string).collect())]),
     ];

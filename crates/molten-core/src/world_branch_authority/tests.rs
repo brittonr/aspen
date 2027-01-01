@@ -21,14 +21,14 @@ fn scope(resource: &str, abilities: &[&str], limit: Option<u64>) -> NormalizedCa
         .expect("valid normalized test scope")
 }
 
-fn facts(kind: CapabilityKind, action: WorldBranchAction) -> WorldBranchAuthorityFacts {
+fn facts(kind: CapabilityKind, action: LineageAction) -> LineageGovFacts {
     let source_scope = scope("service/root", &["read", "write"], Some(SOURCE_LIMIT));
     let destination_scope = if kind == CapabilityKind::ScopedService {
         scope("service/root/child", &["read"], Some(DESTINATION_LIMIT))
     } else {
         source_scope.clone()
     };
-    WorldBranchAuthorityFacts {
+    LineageGovFacts {
         capability_kind: kind,
         action,
         source_branch_ref: content_ref("source-branch"),
@@ -41,8 +41,8 @@ fn facts(kind: CapabilityKind, action: WorldBranchAction) -> WorldBranchAuthorit
     }
 }
 
-fn current() -> CurrentAuthorityFacts {
-    CurrentAuthorityFacts {
+fn current() -> CurrentGovernanceFacts {
+    CurrentGovernanceFacts {
         observation_ref: content_ref("current-authority"),
         policy_current: true,
         capability_current: true,
@@ -53,21 +53,21 @@ fn current() -> CurrentAuthorityFacts {
     }
 }
 
-fn plan(kind: CapabilityKind, action: WorldBranchAction) -> WorldBranchAuthorityPlan {
-    plan_world_branch_authority(
+fn plan(kind: CapabilityKind, action: LineageAction) -> LineageGovPlan {
+    plan_lineage_gov(
         basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
         &facts(kind, action),
         &current(),
     )
 }
 
-fn observation(plan: &WorldBranchAuthorityPlan) -> WorldBranchRealizationObservation {
-    let promotion_admission = (plan.mode == Some(WorldBranchMode::PromotionGated)).then(|| promotion::admission(plan));
+fn observation(plan: &LineageGovPlan) -> LineageRealizationObservation {
+    let promotion_admission = (plan.mode == Some(LineageMode::PromotionGated)).then(|| promotion::admission(plan));
     let mut evidence_refs = plan
         .obligations
         .iter()
         .enumerate()
-        .filter(|(_, obligation)| **obligation != WorldBranchObligation::DenyActivation)
+        .filter(|(_, obligation)| **obligation != LineageObligation::DenyActivation)
         .map(|(index, _)| content_ref(&format!("evidence-{index}")))
         .collect::<Vec<_>>();
     if let Some(admission) = &promotion_admission {
@@ -77,7 +77,7 @@ fn observation(plan: &WorldBranchAuthorityPlan) -> WorldBranchRealizationObserva
             admission.admission_ref.clone(),
         ];
     }
-    WorldBranchRealizationObservation {
+    LineageRealizationObservation {
         plan_ref: plan.plan_ref.clone(),
         policy_ref: plan.policy_ref.clone(),
         capability_ref: plan.capability_ref.clone(),
@@ -87,12 +87,12 @@ fn observation(plan: &WorldBranchAuthorityPlan) -> WorldBranchRealizationObserva
         evidence_refs,
         destination_scope: plan.destination_scope.clone(),
         destination_grant_current: true,
-        source_active: plan.mode != Some(WorldBranchMode::Linear),
+        source_active: plan.mode != Some(LineageMode::Linear),
         destination_active: false,
-        transfer_generation: (plan.mode == Some(WorldBranchMode::Linear)).then_some(TRANSFER_GENERATION),
-        simulation_adapter_ref: (plan.mode == Some(WorldBranchMode::SimulationOnly))
+        transfer_generation: (plan.mode == Some(LineageMode::Linear)).then_some(TRANSFER_GENERATION),
+        simulation_adapter_ref: (plan.mode == Some(LineageMode::SimulationOnly))
             .then(|| content_ref("simulation-adapter")),
-        simulation_adapter_deterministic: plan.mode == Some(WorldBranchMode::SimulationOnly),
+        simulation_adapter_deterministic: plan.mode == Some(LineageMode::SimulationOnly),
         release_reservation_ref: promotion_admission.as_ref().map(|admission| admission.reservation_ref.clone()),
         promotion_admission,
         bearer_material_present: false,
@@ -102,14 +102,14 @@ fn observation(plan: &WorldBranchAuthorityPlan) -> WorldBranchRealizationObserva
 
 // r[verify molten.world_branch_authority.verification]
 #[test]
-fn maps_every_closed_basalt_mode_without_minting_authority() {
+fn maps_every_closed_basalt_mode_without_minting_governance() {
     let cases = [
-        (CapabilityKind::PublicArtifact, WorldBranchAction::Create, WorldBranchMode::Copyable),
-        (CapabilityKind::ScopedService, WorldBranchAction::Create, WorldBranchMode::Attenuated),
-        (CapabilityKind::ExclusiveLease, WorldBranchAction::Transfer, WorldBranchMode::Linear),
-        (CapabilityKind::ExternalEffect, WorldBranchAction::Simulate, WorldBranchMode::SimulationOnly),
-        (CapabilityKind::DeferredEffect, WorldBranchAction::Promote, WorldBranchMode::PromotionGated),
-        (CapabilityKind::HostSecret, WorldBranchAction::Activate, WorldBranchMode::ReplaceBeforeActivation),
+        (CapabilityKind::PublicArtifact, LineageAction::Create, LineageMode::Copyable),
+        (CapabilityKind::ScopedService, LineageAction::Create, LineageMode::Attenuated),
+        (CapabilityKind::ExclusiveLease, LineageAction::Transfer, LineageMode::Linear),
+        (CapabilityKind::ExternalEffect, LineageAction::Simulate, LineageMode::SimulationOnly),
+        (CapabilityKind::DeferredEffect, LineageAction::Promote, LineageMode::PromotionGated),
+        (CapabilityKind::HostSecret, LineageAction::Activate, LineageMode::ReplaceBeforeActivation),
     ];
     for (kind, action, expected_mode) in cases {
         let plan = plan(kind, action);
@@ -118,98 +118,95 @@ fn maps_every_closed_basalt_mode_without_minting_authority() {
         assert!(!plan.obligations.is_empty());
         assert_eq!(plan.non_claims.len(), WORLD_BRANCH_AUTHORITY_NON_CLAIMS.len());
     }
-    let denied = plan(CapabilityKind::BearerCredential, WorldBranchAction::Create);
+    let denied = plan(CapabilityKind::BearerCredential, LineageAction::Create);
     assert!(!denied.allowed);
-    assert_eq!(denied.mode, Some(WorldBranchMode::NonBranchable));
-    assert_eq!(denied.diagnostic, WorldBranchAuthorityDiagnostic::ActionModeMismatch);
+    assert_eq!(denied.mode, Some(LineageMode::NonBranchable));
+    assert_eq!(denied.diagnostic, LineageGovDiagnostic::ActionModeMismatch);
 }
 
 #[test]
 fn mapping_widening_attenuation_and_currentness_fail_closed() {
-    let mut lossy = facts(CapabilityKind::PublicArtifact, WorldBranchAction::Create);
+    let mut lossy = facts(CapabilityKind::PublicArtifact, LineageAction::Create);
     lossy.mapping_lossless = false;
-    let denied = plan_world_branch_authority(
+    let denied = plan_lineage_gov(
         basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
         &lossy,
         &current(),
     );
-    assert_eq!(denied.diagnostic, WorldBranchAuthorityDiagnostic::MappingLossy);
+    assert_eq!(denied.diagnostic, LineageGovDiagnostic::MappingLossy);
 
-    let mut widened = facts(CapabilityKind::ScopedService, WorldBranchAction::Create);
+    let mut widened = facts(CapabilityKind::ScopedService, LineageAction::Create);
     widened.destination_scope = scope("service", &["read", "write"], None);
-    let denied = plan_world_branch_authority(
+    let denied = plan_lineage_gov(
         basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
         &widened,
         &current(),
     );
-    assert_eq!(denied.diagnostic, WorldBranchAuthorityDiagnostic::ScopeWidened);
+    assert_eq!(denied.diagnostic, LineageGovDiagnostic::ScopeWidened);
 
-    let mut not_narrower = facts(CapabilityKind::ScopedService, WorldBranchAction::Create);
+    let mut not_narrower = facts(CapabilityKind::ScopedService, LineageAction::Create);
     not_narrower.destination_scope = not_narrower.source_scope.clone();
-    let denied = plan_world_branch_authority(
+    let denied = plan_lineage_gov(
         basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
         &not_narrower,
         &current(),
     );
-    assert_eq!(denied.diagnostic, WorldBranchAuthorityDiagnostic::AttenuationNotNarrower);
+    assert_eq!(denied.diagnostic, LineageGovDiagnostic::AttenuationNotNarrower);
 
     let mut stale = current();
     stale.revocation_current = false;
-    let denied = plan_world_branch_authority(
+    let denied = plan_lineage_gov(
         basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
-        &facts(CapabilityKind::PublicArtifact, WorldBranchAction::Create),
+        &facts(CapabilityKind::PublicArtifact, LineageAction::Create),
         &stale,
     );
-    assert_eq!(denied.diagnostic, WorldBranchAuthorityDiagnostic::CurrentnessDenied);
+    assert_eq!(denied.diagnostic, LineageGovDiagnostic::CurrentnessDenied);
 
     let malformed_policy = basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON
         .replace("\"copyable\"", "\"future-copy\"");
-    let denied = plan_world_branch_authority(
-        &malformed_policy,
-        &facts(CapabilityKind::PublicArtifact, WorldBranchAction::Create),
-        &current(),
-    );
-    assert_eq!(denied.diagnostic, WorldBranchAuthorityDiagnostic::PolicyMalformed);
+    let denied =
+        plan_lineage_gov(&malformed_policy, &facts(CapabilityKind::PublicArtifact, LineageAction::Create), &current());
+    assert_eq!(denied.diagnostic, LineageGovDiagnostic::PolicyMalformed);
 
     let mut missing_ucan = current();
     missing_ucan.ucan_verified = false;
-    let denied = plan_world_branch_authority(
+    let denied = plan_lineage_gov(
         basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
-        &facts(CapabilityKind::PublicArtifact, WorldBranchAction::Create),
+        &facts(CapabilityKind::PublicArtifact, LineageAction::Create),
         &missing_ucan,
     );
-    assert_eq!(denied.diagnostic, WorldBranchAuthorityDiagnostic::UcanCompositionMissing);
+    assert_eq!(denied.diagnostic, LineageGovDiagnostic::UcanCompositionMissing);
 
     let mut replayed = current();
     replayed.replay_current = false;
-    let denied = plan_world_branch_authority(
+    let denied = plan_lineage_gov(
         basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
-        &facts(CapabilityKind::PublicArtifact, WorldBranchAction::Create),
+        &facts(CapabilityKind::PublicArtifact, LineageAction::Create),
         &replayed,
     );
-    assert_eq!(denied.diagnostic, WorldBranchAuthorityDiagnostic::CurrentnessDenied);
+    assert_eq!(denied.diagnostic, LineageGovDiagnostic::CurrentnessDenied);
 
-    let denied = plan_world_branch_authority(
+    let denied = plan_lineage_gov(
         basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
-        &facts(CapabilityKind::ExclusiveLease, WorldBranchAction::Create),
+        &facts(CapabilityKind::ExclusiveLease, LineageAction::Create),
         &current(),
     );
-    assert_eq!(denied.diagnostic, WorldBranchAuthorityDiagnostic::ActionModeMismatch);
+    assert_eq!(denied.diagnostic, LineageGovDiagnostic::ActionModeMismatch);
 }
 
 #[test]
 fn complete_realizations_admit_each_supported_mode() {
     let cases = [
-        (CapabilityKind::PublicArtifact, WorldBranchAction::Create),
-        (CapabilityKind::ScopedService, WorldBranchAction::Create),
-        (CapabilityKind::ExclusiveLease, WorldBranchAction::Transfer),
-        (CapabilityKind::ExternalEffect, WorldBranchAction::Simulate),
-        (CapabilityKind::DeferredEffect, WorldBranchAction::Promote),
-        (CapabilityKind::HostSecret, WorldBranchAction::Activate),
+        (CapabilityKind::PublicArtifact, LineageAction::Create),
+        (CapabilityKind::ScopedService, LineageAction::Create),
+        (CapabilityKind::ExclusiveLease, LineageAction::Transfer),
+        (CapabilityKind::ExternalEffect, LineageAction::Simulate),
+        (CapabilityKind::DeferredEffect, LineageAction::Promote),
+        (CapabilityKind::HostSecret, LineageAction::Activate),
     ];
     for (kind, action) in cases {
         let plan = plan(kind, action);
-        let decision = decide_world_branch_activation(&plan, &observation(&plan), &current());
+        let decision = decide_lineage_enablement(&plan, &observation(&plan), &current());
         assert!(decision.allowed, "mode {:?} denied: {:?}", plan.mode, decision.diagnostic);
         assert_eq!(decision.non_claims.len(), WORLD_BRANCH_AUTHORITY_NON_CLAIMS.len());
     }
@@ -217,62 +214,62 @@ fn complete_realizations_admit_each_supported_mode() {
 
 #[test]
 fn incomplete_uncertain_and_overclaiming_realizations_deny() {
-    let linear = plan(CapabilityKind::ExclusiveLease, WorldBranchAction::Transfer);
+    let linear = plan(CapabilityKind::ExclusiveLease, LineageAction::Transfer);
     let mut still_active = observation(&linear);
     still_active.source_active = true;
     assert_eq!(
-        decide_world_branch_activation(&linear, &still_active, &current()).diagnostic,
-        WorldBranchAuthorityDiagnostic::LinearOwnershipAmbiguous
+        decide_lineage_enablement(&linear, &still_active, &current()).diagnostic,
+        LineageGovDiagnostic::LinearOwnershipAmbiguous
     );
 
-    let simulation = plan(CapabilityKind::ExternalEffect, WorldBranchAction::Simulate);
+    let simulation = plan(CapabilityKind::ExternalEffect, LineageAction::Simulate);
     let mut missing_adapter = observation(&simulation);
     missing_adapter.simulation_adapter_ref = None;
     assert_eq!(
-        decide_world_branch_activation(&simulation, &missing_adapter, &current()).diagnostic,
-        WorldBranchAuthorityDiagnostic::SimulationAdapterMissing
+        decide_lineage_enablement(&simulation, &missing_adapter, &current()).diagnostic,
+        LineageGovDiagnostic::SimulationAdapterMissing
     );
 
     let mut live_fallback = observation(&simulation);
     live_fallback.simulation_adapter_deterministic = false;
     assert_eq!(
-        decide_world_branch_activation(&simulation, &live_fallback, &current()).diagnostic,
-        WorldBranchAuthorityDiagnostic::SimulationLiveFallback
+        decide_lineage_enablement(&simulation, &live_fallback, &current()).diagnostic,
+        LineageGovDiagnostic::SimulationLiveFallback
     );
 
-    let copyable = plan(CapabilityKind::PublicArtifact, WorldBranchAction::Create);
+    let copyable = plan(CapabilityKind::PublicArtifact, LineageAction::Create);
     let mut stale_policy = current();
     stale_policy.policy_current = false;
     assert_eq!(
-        decide_world_branch_activation(&copyable, &observation(&copyable), &stale_policy).diagnostic,
-        WorldBranchAuthorityDiagnostic::PolicyStale
+        decide_lineage_enablement(&copyable, &observation(&copyable), &stale_policy).diagnostic,
+        LineageGovDiagnostic::PolicyStale
     );
 
     let mut missing_evidence = observation(&copyable);
     missing_evidence.evidence_refs.clear();
     assert_eq!(
-        decide_world_branch_activation(&copyable, &missing_evidence, &current()).diagnostic,
-        WorldBranchAuthorityDiagnostic::MissingObligationEvidence
+        decide_lineage_enablement(&copyable, &missing_evidence, &current()).diagnostic,
+        LineageGovDiagnostic::MissingObligationEvidence
     );
 
     let mut already_active = observation(&copyable);
     already_active.destination_active = true;
     assert_eq!(
-        decide_world_branch_activation(&copyable, &already_active, &current()).diagnostic,
-        WorldBranchAuthorityDiagnostic::ObservationMismatch
+        decide_lineage_enablement(&copyable, &already_active, &current()).diagnostic,
+        LineageGovDiagnostic::ObservationMismatch
     );
 
     let mut bearer = observation(&copyable);
     bearer.bearer_material_present = true;
     assert_eq!(
-        decide_world_branch_activation(&copyable, &bearer, &current()).diagnostic,
-        WorldBranchAuthorityDiagnostic::BearerMaterialPresent
+        decide_lineage_enablement(&copyable, &bearer, &current()).diagnostic,
+        LineageGovDiagnostic::BearerMaterialPresent
     );
 
     let mut overclaim = observation(&copyable);
     overclaim.receipt_claims_authority = true;
     assert_eq!(
-        decide_world_branch_activation(&copyable, &overclaim, &current()).diagnostic,
-        WorldBranchAuthorityDiagnostic::ReceiptAuthorityOverclaim
+        decide_lineage_enablement(&copyable, &overclaim, &current()).diagnostic,
+        LineageGovDiagnostic::ReceiptAuthorityOverclaim
     );
 }

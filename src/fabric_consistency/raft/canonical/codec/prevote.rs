@@ -44,7 +44,7 @@ pub(super) fn pre_vote_message_value(message: &Message) -> crate::failures::Resu
             crate::codec::u64_value(*term),
             crate::codec::string(voter_id),
             crate::codec::string(round_ref),
-            crate::codec::bool_value(*granted),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(*granted)),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
         ]));

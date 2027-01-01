@@ -101,7 +101,7 @@ fn profile_body_value(profile: &InstalledExtensionProfile) -> preserves::IOValue
         crate::codec::u64_value(profile.max_steps),
     ])
 }
-fn core_value(core: &ExtensionCoreIdentity) -> preserves::IOValue {
+fn core_value(core: &ExtensionEngineIdentity) -> preserves::IOValue {
     crate::codec::record(
         "installed-extension-core-v1",
         [

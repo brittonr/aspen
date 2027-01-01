@@ -24,7 +24,7 @@ mod tests {
         let source = molten_preserves_shell::record("demo", vec![
             molten_preserves_shell::string("text"),
             molten_preserves_shell::u64_value(7),
-            molten_preserves_shell::sequence(vec![molten_preserves_shell::bool_value(true)]),
+            molten_preserves_shell::sequence(vec![molten_preserves_shell::true_value()]),
         ]);
         let value = super::runtime_value(&source).expect("runtime value");
         let rail_bytes = molten_preserves_shell::canonical_bytes(&source).expect("rail bytes");

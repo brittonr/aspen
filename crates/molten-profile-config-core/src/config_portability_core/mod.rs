@@ -204,7 +204,7 @@ fn string_values(values: &[String]) -> Result<Vec<IoValue>> {
 }
 
 fn bool_value(value: bool) -> IoValue {
-    molten_preserves_shell::bool_value(value)
+    molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(value))
 }
 
 fn validate_text(label: &str, value: &str) -> Result<()> {

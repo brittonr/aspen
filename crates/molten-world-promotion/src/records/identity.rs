@@ -6,7 +6,7 @@ const IDENTITY_FIELD_COUNT: u64 = 6;
 
 // r[impl molten.promotion_identity.roles]
 pub fn canonical_promotion_identity(
-    identity: &WorldPromotionIdentity,
+    identity: &RolloutDigest,
 ) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
     canonical(molten_preserves_shell::record(IDENTITY_RECORD, vec![
         molten_preserves_shell::string(WORLD_PROMOTION_IDENTITY_SCHEMA),
@@ -18,7 +18,7 @@ pub fn canonical_promotion_identity(
     ]))
 }
 
-pub fn parse_promotion_identity(bytes: &[u8]) -> molten_node_host::error::Result<WorldPromotionIdentity> {
+pub fn parse_promotion_identity(bytes: &[u8]) -> molten_node_host::error::Result<RolloutDigest> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
     let fields = molten_preserves_shell::simple_record_fields(&decoded.value, IDENTITY_RECORD, IDENTITY_FIELD_COUNT)?;
     require_schema(&fields[0], WORLD_PROMOTION_IDENTITY_SCHEMA)?;
@@ -30,7 +30,7 @@ pub fn parse_promotion_identity(bytes: &[u8]) -> molten_node_host::error::Result
         .map(|value| molten_preserves_shell::required_string_field(value, "world promotion non-claim"))
         .collect::<molten_node_host::error::Result<Vec<_>>>()?;
     require_non_claims(&parsed_non_claims)?;
-    let identity = WorldPromotionIdentity {
+    let identity = RolloutDigest {
         operation_ref: WorldPromotionOperationRef::new(content_ref(&fields[1], "operation-ref")?)
             .map_err(reference_error)?,
         canonical_request_ref: WorldPromotionRequestRef::new(content_ref(&fields[2], "request-ref")?)

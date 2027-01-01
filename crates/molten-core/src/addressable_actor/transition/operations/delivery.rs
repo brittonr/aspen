@@ -10,19 +10,19 @@ pub(super) struct CompletionInput<'a> {
     pub semantic_commit_ref: &'a str,
 }
 
-pub(super) fn complete_delivery(
-    state: &ActorState,
-    request: &ActorRequest,
+pub(super) fn complete_dispatch(
+    state: &EntityLedger,
+    request: &EntityCall,
     input: CompletionInput<'_>,
-) -> Result<super::super::PlannedChange, ActorIssue> {
-    if state.phase != ActorPhase::Running {
+) -> Result<super::super::PlannedChange, EntityError> {
+    if state.phase != EntityPhase::Running {
         return Err(super::common::illegal(state.phase, "complete-delivery"));
     }
     if input.semantic_commit_ref.is_empty() {
-        return Err(ActorIssue::DeliveryCommitRequired);
+        return Err(EntityError::DeliveryCommitRequired);
     }
     if state.completed_event_refs.len() >= MAX_ACTOR_COMPLETED_EVENTS {
-        return Err(ActorIssue::CompletedEventCapacityExceeded);
+        return Err(EntityError::CompletedEventCapacityExceeded);
     }
     let mut next = state.clone();
     next.completed_event_refs.push(input.semantic_event_ref.to_string());
@@ -31,47 +31,47 @@ pub(super) fn complete_delivery(
     next.mailbox_revision = next
         .mailbox_revision
         .checked_add(ADDRESSABLE_ACTOR_REVISION_INCREMENT)
-        .ok_or(ActorIssue::CounterOverflow)?;
+        .ok_or(EntityError::CounterOverflow)?;
     next.last_activity_tick = request.logical_tick;
     let effects = vec![super::common::draft(
-        ActorEffectIntentKind::AcknowledgeDelivery,
+        EntityEffectIntentKind::AcknowledgeDelivery,
         None,
         Some(input.delivery_token_ref.to_string()),
     )];
     let _ = input.delivery_item_ref;
-    Ok(super::common::change(ActorTransitionKind::DeliveryComplete, next, effects))
+    Ok(super::common::change(EntityTransitionKind::DeliveryComplete, next, effects))
 }
 
 pub(super) fn record_unknown_effect(
-    state: &ActorState,
+    state: &EntityLedger,
     effect_ref: &str,
-) -> Result<super::super::PlannedChange, ActorIssue> {
-    if state.phase == ActorPhase::Stopped {
+) -> Result<super::super::PlannedChange, EntityError> {
+    if state.phase == EntityPhase::Stopped {
         return Err(super::common::illegal(state.phase, "record-unknown-effect"));
     }
     let mut next = state.clone();
-    next.phase = ActorPhase::Degraded;
+    next.phase = EntityPhase::Degraded;
     next.active_wake_ref = None;
     next.unknown_effect_ref = Some(effect_ref.to_string());
-    Ok(super::common::change(ActorTransitionKind::UnknownEffect, next, Vec::new()))
+    Ok(super::common::change(EntityTransitionKind::UnknownEffect, next, Vec::new()))
 }
 
 pub(super) fn resolve_unknown_effect(
-    state: &ActorState,
+    state: &EntityLedger,
     effect_ref: &str,
     resolution_ref: &str,
     checkpoint_ref: &str,
-) -> Result<super::super::PlannedChange, ActorIssue> {
-    if state.phase != ActorPhase::Degraded || state.unknown_effect_ref.as_deref() != Some(effect_ref) {
-        return Err(ActorIssue::UnknownEffectMismatch);
+) -> Result<super::super::PlannedChange, EntityError> {
+    if state.phase != EntityPhase::Degraded || state.unknown_effect_ref.as_deref() != Some(effect_ref) {
+        return Err(EntityError::UnknownEffectMismatch);
     }
     let mut next = state.clone();
-    next.phase = ActorPhase::Recovering;
+    next.phase = EntityPhase::Recovering;
     next.unknown_effect_ref = None;
     next.checkpoint_ref = Some(checkpoint_ref.to_string());
     let effects = vec![
-        super::common::draft(ActorEffectIntentKind::NotifyOperator, None, Some(resolution_ref.to_string())),
-        super::common::draft(ActorEffectIntentKind::RestoreCheckpoint, None, Some(checkpoint_ref.to_string())),
+        super::common::draft(EntityEffectIntentKind::NotifyOperator, None, Some(resolution_ref.to_string())),
+        super::common::draft(EntityEffectIntentKind::RestoreCheckpoint, None, Some(checkpoint_ref.to_string())),
     ];
-    Ok(super::common::change(ActorTransitionKind::UnknownEffectResolved, next, effects))
+    Ok(super::common::change(EntityTransitionKind::UnknownEffectResolved, next, effects))
 }

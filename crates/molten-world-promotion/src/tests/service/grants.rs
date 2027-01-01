@@ -1,7 +1,7 @@
 use super::*;
 
 /// Writes `state` as the live head of its branch, as another committed transition would.
-pub(super) fn force_head(store: &LocalWorldPromotionStore, state: &molten_core::world_head::WorldHeadState) {
+pub(super) fn force_head(store: &LocalWorldPromotionStore, state: &molten_core::world_head::TipState) {
     let (_, bytes) = molten_world_head::canonical_world_head_state(state).expect("canonical head");
     let write = store.database().begin_write().expect("write");
     {
@@ -20,7 +20,7 @@ pub(super) fn remove_row(store: &LocalWorldPromotionStore, table: redb::TableDef
     write.commit().expect("commit removal");
 }
 
-pub(super) fn promote(state: &mut TestState, request: &WorldPromotionRequest) -> WorldPromotionOutcome {
+pub(super) fn promote(state: &mut TestState, request: &RolloutRequest) -> WorldPromotionOutcome {
     promote_world(request, WorldPromotionPorts {
         current: &mut Current { is_admitted: true },
         transaction: &mut state.store,
@@ -31,8 +31,8 @@ pub(super) fn promote(state: &mut TestState, request: &WorldPromotionRequest) ->
 
 fn promote_with(
     state: &mut TestState,
-    request: &WorldPromotionRequest,
-    grant: WorldPromotionGrant,
+    request: &RolloutRequest,
+    grant: RolloutPermit,
     observed_unix_seconds: u64,
 ) -> molten_node_host::error::Result<WorldPromotionOutcome> {
     promote_world(request, WorldPromotionPorts {
@@ -45,11 +45,11 @@ fn promote_with(
     })
 }
 
-fn assert_unpromoted(state: &mut TestState, request: &WorldPromotionRequest) {
+fn assert_unpromoted(state: &mut TestState, request: &RolloutRequest) {
     let head = state.store.read_head(&request.branch_id).expect("head").expect("head");
     assert_eq!(head.head, request.expected_head);
     assert_eq!(head.generation, request.expected_generation);
-    let plan = plan_world_promotion(request).expect("plan");
+    let plan = plan_rollout(request).expect("plan");
     for reservation in &plan.reservations {
         assert_eq!(state.store.read_reservation(&reservation.reservation_ref).expect("read"), None);
     }
@@ -59,18 +59,18 @@ fn assert_unpromoted(state: &mut TestState, request: &WorldPromotionRequest) {
 #[test]
 fn deny_retry_or_abandon_grant_cannot_authorize_promotion() {
     let request = promotion_request();
-    let plan = plan_world_promotion(&request).expect("plan");
+    let plan = plan_rollout(&request).expect("plan");
     let reservation_ref = plan.reservations[0].reservation_ref.clone();
     let attempt_ref = WorldReleaseAttemptRef::new(reference("grant-attempt")).expect("attempt");
     for target in [
-        WorldPromotionGrantTarget::DenyReservation {
+        RolloutPermitTarget::DenyReservation {
             reservation_ref: reservation_ref.clone(),
         },
-        WorldPromotionGrantTarget::PlanRetry {
+        RolloutPermitTarget::PlanRetry {
             reservation_ref: reservation_ref.clone(),
             attempt_ref: attempt_ref.clone(),
         },
-        WorldPromotionGrantTarget::AbandonUncertain {
+        RolloutPermitTarget::AbandonUncertain {
             reservation_ref: reservation_ref.clone(),
             attempt_ref: attempt_ref.clone(),
         },
@@ -85,7 +85,7 @@ fn deny_retry_or_abandon_grant_cannot_authorize_promotion() {
     }
     let mut state = test_state(&request);
     let mut other_candidate = promote_grant(&plan, true);
-    other_candidate.target = WorldPromotionGrantTarget::Promote {
+    other_candidate.target = RolloutPermitTarget::Promote {
         candidate_head: molten_core::world_commit::WorldCommitRef::new(reference("other-candidate"))
             .expect("candidate"),
     };
@@ -98,7 +98,7 @@ fn deny_retry_or_abandon_grant_cannot_authorize_promotion() {
 #[test]
 fn expired_or_consumed_promotion_grant_is_denied() {
     let request = promotion_request();
-    let plan = plan_world_promotion(&request).expect("plan");
+    let plan = plan_rollout(&request).expect("plan");
     let mut state = test_state(&request);
     let error = promote_with(&mut state, &request, promote_grant(&plan, true), GRANT_EXPIRES_AT).expect_err("expired");
     assert!(error.to_string().contains("AuthorityExpired"), "{error}");
@@ -106,9 +106,9 @@ fn expired_or_consumed_promotion_grant_is_denied() {
 
     // A second branch in the same store, promoted under a grant reusing the first grant's nonce.
     let second = super::identity::promotion_request_for_branch("release-two");
-    force_head(&state.store, &plan_world_promotion(&second).expect("second plan").before);
+    force_head(&state.store, &plan_rollout(&second).expect("second plan").before);
     promote(&mut state, &request);
-    let second_plan = plan_world_promotion(&second).expect("second plan");
+    let second_plan = plan_rollout(&second).expect("second plan");
     let mut reused = promote_grant(&second_plan, true);
     reused.nonce = promote_grant(&plan, true).nonce;
     let error = promote_with(&mut state, &second, reused, OBSERVED_UNIX_SECONDS).expect_err("consumed");

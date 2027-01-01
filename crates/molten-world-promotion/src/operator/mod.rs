@@ -10,8 +10,8 @@ use super::*;
 
 pub struct DenyInput<'a, S> {
     pub store: &'a mut S,
-    pub request: &'a WorldPromotionRequest,
-    pub operator: &'a WorldPromotionGrant,
+    pub request: &'a RolloutRequest,
+    pub operator: &'a RolloutPermit,
     pub reservation_ref: &'a WorldReleaseReservationRef,
     pub observed_unix_seconds: u64,
 }
@@ -21,13 +21,13 @@ pub struct DenyInput<'a, S> {
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
 pub fn deny_reservation<S: WorldPromotionTransactionPort>(
     input: DenyInput<'_, S>,
-) -> molten_node_host::error::Result<WorldReleaseReservation> {
+) -> molten_node_host::error::Result<RolloutReleaseReservation> {
     let plan = rebuild_committed_plan(input.store, input.request)?;
     let reservation = input
         .store
         .read_reservation(input.reservation_ref)?
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("world deny reservation is missing"))?;
-    let requested = WorldPromotionGrantTarget::DenyReservation {
+    let requested = RolloutPermitTarget::DenyReservation {
         reservation_ref: input.reservation_ref.clone(),
     };
     let validated_head = authorize(&*input.store, "deny", OperatorRequest {
@@ -39,7 +39,7 @@ pub fn deny_reservation<S: WorldPromotionTransactionPort>(
     })?;
     if !matches!(
         reservation.state,
-        WorldReleaseState::Committed | WorldReleaseState::Blocked | WorldReleaseState::Denied
+        RolloutReleaseState::Committed | RolloutReleaseState::Blocked | RolloutReleaseState::Denied
     ) {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world deny cannot replace an attempted release; reconcile or acknowledge abandon",
@@ -57,8 +57,8 @@ pub fn deny_reservation<S: WorldPromotionTransactionPort>(
 
 pub struct RetryPlanInput<'a, S> {
     pub store: &'a mut S,
-    pub request: &'a WorldPromotionRequest,
-    pub operator: &'a WorldPromotionGrant,
+    pub request: &'a RolloutRequest,
+    pub operator: &'a RolloutPermit,
     pub reservation_ref: &'a WorldReleaseReservationRef,
     pub attempt_ref: &'a WorldReleaseAttemptRef,
     pub next_attempt_ref: WorldReleaseAttemptRef,
@@ -73,13 +73,13 @@ pub struct RetryPlanInput<'a, S> {
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
 pub fn plan_retry_for_reservation<S: WorldPromotionTransactionPort>(
     input: RetryPlanInput<'_, S>,
-) -> molten_node_host::error::Result<WorldRetryPlan> {
+) -> molten_node_host::error::Result<RolloutRetryPlan> {
     let plan = rebuild_committed_plan(input.store, input.request)?;
     let reservation = input
         .store
         .read_reservation(input.reservation_ref)?
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("world retry reservation is missing"))?;
-    let requested = WorldPromotionGrantTarget::PlanRetry {
+    let requested = RolloutPermitTarget::PlanRetry {
         reservation_ref: input.reservation_ref.clone(),
         attempt_ref: input.attempt_ref.clone(),
     };
@@ -94,11 +94,14 @@ pub fn plan_retry_for_reservation<S: WorldPromotionTransactionPort>(
         .store
         .read_attempt(input.attempt_ref)?
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("world retry attempt is missing"))?;
-    let retry =
-        plan_world_retry(&plan, &reservation, &attempt, input.next_attempt_ref, input.is_duplicate_risk_acknowledged)
-            .map_err(|issues| {
-            molten_node_host::error::Failure::invalid_harness(format!("world retry denied: {issues:?}"))
-        })?;
+    let duplicate_risk = if input.is_duplicate_risk_acknowledged {
+        DuplicateRiskAck::Accepted
+    } else {
+        DuplicateRiskAck::Missing
+    };
+    let retry = plan_rollout_retry(&plan, &reservation, &attempt, input.next_attempt_ref, duplicate_risk).map_err(
+        |issues| molten_node_host::error::Failure::invalid_harness(format!("world retry denied: {issues:?}")),
+    )?;
     input.store.apply_operator_mutation(&WorldOperatorMutation {
         grant: input.operator.clone(),
         validated_head,
@@ -110,8 +113,8 @@ pub fn plan_retry_for_reservation<S: WorldPromotionTransactionPort>(
 
 pub struct AbandonInput<'a, S> {
     pub store: &'a mut S,
-    pub request: &'a WorldPromotionRequest,
-    pub operator: &'a WorldPromotionGrant,
+    pub request: &'a RolloutRequest,
+    pub operator: &'a RolloutPermit,
     pub attempt_ref: &'a WorldReleaseAttemptRef,
     pub is_unknown_outcome_acknowledged: bool,
     pub observed_unix_seconds: u64,
@@ -124,7 +127,7 @@ pub struct AbandonInput<'a, S> {
 // r[impl molten.world_commit.promotion_atomic_dispatch_and_readback]
 pub fn abandon_uncertain_for_attempt<S: WorldPromotionTransactionPort>(
     input: AbandonInput<'_, S>,
-) -> molten_node_host::error::Result<WorldAbandonment> {
+) -> molten_node_host::error::Result<RolloutAbandonment> {
     let plan = rebuild_committed_plan(input.store, input.request)?;
     let attempt = input
         .store
@@ -134,7 +137,7 @@ pub fn abandon_uncertain_for_attempt<S: WorldPromotionTransactionPort>(
         .store
         .read_reservation(&attempt.reservation_ref)?
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("world abandon reservation is missing"))?;
-    let requested = WorldPromotionGrantTarget::AbandonUncertain {
+    let requested = RolloutPermitTarget::AbandonUncertain {
         reservation_ref: attempt.reservation_ref.clone(),
         attempt_ref: input.attempt_ref.clone(),
     };
@@ -145,8 +148,12 @@ pub fn abandon_uncertain_for_attempt<S: WorldPromotionTransactionPort>(
         plan: &plan,
         observed_unix_seconds: input.observed_unix_seconds,
     })?;
-    let abandonment = abandon_uncertain_attempt(&plan, &reservation, &attempt, input.is_unknown_outcome_acknowledged)
-        .map_err(|issues| {
+    let unknown_outcome = if input.is_unknown_outcome_acknowledged {
+        UnknownOutcomeAck::Accepted
+    } else {
+        UnknownOutcomeAck::Missing
+    };
+    let abandonment = abandon_uncertain_attempt(&plan, &reservation, &attempt, unknown_outcome).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("world abandon denied: {issues:?}"))
     })?;
     input.store.apply_operator_mutation(&WorldOperatorMutation {
@@ -159,10 +166,10 @@ pub fn abandon_uncertain_for_attempt<S: WorldPromotionTransactionPort>(
 }
 
 struct OperatorRequest<'a> {
-    grant: &'a WorldPromotionGrant,
-    requested: &'a WorldPromotionGrantTarget,
-    reservation: &'a WorldReleaseReservation,
-    plan: &'a WorldPromotionPlan,
+    grant: &'a RolloutPermit,
+    requested: &'a RolloutPermitTarget,
+    reservation: &'a RolloutReleaseReservation,
+    plan: &'a RolloutBlueprint,
     observed_unix_seconds: u64,
 }
 
@@ -172,9 +179,9 @@ fn authorize<S: WorldPromotionTransitionPort>(
     store: &S,
     label: &str,
     request: OperatorRequest<'_>,
-) -> molten_node_host::error::Result<molten_core::world_head::WorldHeadState> {
+) -> molten_node_host::error::Result<molten_core::world_head::TipState> {
     let live = store.observe_live(&request.plan.after.branch_id, &request.grant.nonce)?;
-    validate_operator_authority(WorldOperatorAuthorityInput {
+    validate_admin_authority(RolloutAdminAuthorityInput {
         grant: request.grant,
         requested: request.requested,
         reservation: request.reservation,
@@ -201,13 +208,13 @@ fn authorize<S: WorldPromotionTransitionPort>(
 /// in any identity field cannot name a different plan.
 fn rebuild_committed_plan<S: WorldPromotionCommitPort>(
     store: &S,
-    request: &WorldPromotionRequest,
-) -> molten_node_host::error::Result<WorldPromotionPlan> {
+    request: &RolloutRequest,
+) -> molten_node_host::error::Result<RolloutBlueprint> {
     let mut original = request.clone();
     original.authority.admitted = true;
     original.authority.observed_generation = original.expected_generation;
     original.intent_closure_complete = true;
-    let plan = plan_world_promotion(&original).map_err(|issues| {
+    let plan = plan_rollout(&original).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("world original plan cannot be rebuilt: {issues:?}"))
     })?;
     let is_committed = match store.read_promotion_identity(&plan.operation_ref)? {

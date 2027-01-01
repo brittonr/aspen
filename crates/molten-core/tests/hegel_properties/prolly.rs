@@ -32,10 +32,10 @@ fn entries(state: &State) -> Vec<molten_core::prolly_map::SemanticEntry> {
 }
 
 fn snapshot(
-    profile: &molten_core::prolly_map::ProllyProfile,
+    profile: &molten_core::prolly_map::MerkleSpec,
     state: &State,
-) -> Option<molten_core::prolly_map::MapSnapshot> {
-    molten_core::prolly_map::build_map(profile, &entries(state)).ok().map(|build| build.snapshot)
+) -> Option<molten_core::prolly_map::IndexSnapshot> {
+    molten_core::prolly_map::construct_index(profile, &entries(state)).ok().map(|build| build.snapshot)
 }
 
 fn shuffle<T>(tc: &hegel::TestCase, items: &mut [T]) {
@@ -46,17 +46,17 @@ fn shuffle<T>(tc: &hegel::TestCase, items: &mut [T]) {
 }
 
 /// The edits that turn `from` into `to`, in an arbitrary drawn order.
-fn transition_edits(tc: &hegel::TestCase, from: &State, to: &State) -> Vec<molten_core::prolly_map::MapEdit> {
+fn transition_edits(tc: &hegel::TestCase, from: &State, to: &State) -> Vec<molten_core::prolly_map::IndexEdit> {
     let upserts = to.iter().filter_map(|(key, value)| match from.get(key) {
-        None => Some(molten_core::prolly_map::MapEdit::Insert(entry(key, value))),
-        Some(previous) if previous != value => Some(molten_core::prolly_map::MapEdit::Update(entry(key, value))),
+        None => Some(molten_core::prolly_map::IndexEdit::Insert(entry(key, value))),
+        Some(previous) if previous != value => Some(molten_core::prolly_map::IndexEdit::Update(entry(key, value))),
         Some(_) => None,
     });
     let deletes = from
         .keys()
         .filter(|key| !to.contains_key(*key))
         .cloned()
-        .map(molten_core::prolly_map::MapEdit::Delete);
+        .map(molten_core::prolly_map::IndexEdit::Delete);
     let mut edits = upserts.chain(deletes).collect::<Vec<_>>();
     shuffle(tc, &mut edits);
     edits
@@ -67,7 +67,7 @@ fn transition_edits(tc: &hegel::TestCase, from: &State, to: &State) -> Vec<molte
 // reference planner.
 #[hegel::test(test_cases = 60, derandomize = true, database = None)]
 fn hegel_prolly_root_is_history_independent_and_matches_the_reference(tc: hegel::TestCase) {
-    let profile = molten_core::prolly_map::standard_prolly_profile();
+    let profile = molten_core::prolly_map::standard_merkle_spec();
     assert!(profile.is_ok(), "the standard profile must validate");
     let Ok(profile) = profile else { return };
     let start = draw_state(&tc);
@@ -97,7 +97,7 @@ fn hegel_prolly_root_is_history_independent_and_matches_the_reference(tc: hegel:
 // Every encoded node respects the profile bound, and readback returns exactly the sorted state.
 #[hegel::test(test_cases = 60, derandomize = true, database = None)]
 fn hegel_prolly_nodes_are_bounded_and_read_back_exactly(tc: hegel::TestCase) {
-    let profile = molten_core::prolly_map::standard_prolly_profile();
+    let profile = molten_core::prolly_map::standard_merkle_spec();
     assert!(profile.is_ok(), "the standard profile must validate");
     let Ok(profile) = profile else { return };
     let state = draw_state(&tc);
@@ -118,7 +118,7 @@ fn hegel_prolly_nodes_are_bounded_and_read_back_exactly(tc: hegel::TestCase) {
 // Mutating any single stored block is detected: readback of a tampered snapshot never succeeds.
 #[hegel::test(test_cases = 40, derandomize = true, database = None)]
 fn hegel_prolly_tampered_blocks_never_validate(tc: hegel::TestCase) {
-    let profile = molten_core::prolly_map::standard_prolly_profile();
+    let profile = molten_core::prolly_map::standard_merkle_spec();
     assert!(profile.is_ok(), "the standard profile must validate");
     let Ok(profile) = profile else { return };
     let mut state = draw_state(&tc);

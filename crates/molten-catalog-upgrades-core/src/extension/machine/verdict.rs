@@ -56,7 +56,7 @@ fn decision_value(input: &DecisionRecord<'_>) -> Result<PackedValue> {
         tagged_text("manifest", input.manifest_ref),
         tagged("guards", refs_sequence(input.guard_refs)),
         tagged_text("side-effect", input.side_effect_class),
-        tagged("authority-closed", bool_value(input.is_authority_closed)),
+        tagged("authority-closed", bool_value(BooleanAtom::from(input.is_authority_closed))),
         tagged("diagnostics", texts(input.diagnostics)),
         checks_value(&DECISION_CHECKS),
     ]))

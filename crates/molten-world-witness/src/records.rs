@@ -50,7 +50,9 @@ fn highest_value(state: &molten_core::world_witness::HighestWitnessState) -> pre
         molten_preserves_shell::string(&state.checkpoint.provider_id),
         molten_preserves_shell::string(&state.checkpoint.checkpoint_id),
         molten_preserves_shell::u64_value(state.checkpoint.revision),
-        molten_preserves_shell::bool_value(state.checkpoint.signature_verified),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
+            state.checkpoint.signature_verified,
+        )),
         molten_preserves_shell::u64_value(state.checkpoint.observed_at),
         wire::optional_text(state.consistency_predecessor.as_deref()),
         molten_preserves_shell::sequence(state.quorum.iter().map(molten_preserves_shell::string).collect()),
@@ -61,7 +63,7 @@ fn parse_highest_value(
     value: &preserves::Value<preserves::IOValue>,
 ) -> molten_node_host::error::Result<molten_core::world_witness::HighestWitnessState> {
     let fields = wire::fields(value, HIGHEST_RECORD, 10)?;
-    let branch_id = molten_core::world_head::WorldBranchId::new(wire::text(&fields[0])?)
+    let branch_id = molten_core::world_head::TipBranchId::new(wire::text(&fields[0])?)
         .map_err(|issue| wire::invalid(issue.to_string()))?;
     let claim_ref = molten_core::world_head::WorldHeadClaimRef::new(wire::text(&fields[1])?)
         .map_err(|issue| wire::invalid(issue.to_string()))?;

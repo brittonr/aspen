@@ -143,11 +143,26 @@ pub fn observation(observation: SimulationObservation) -> crate::failures::Resul
         field("state-ref", crate::codec::string(&observation.state_ref)),
         field("history-ref", crate::codec::string(&observation.history_ref)),
         field("port-event-ref", crate::codec::string(&observation.port_event_ref)),
-        field("ambient-effect", crate::codec::bool_value(observation.ambient_effect)),
-        field("stale-generation-mutation", crate::codec::bool_value(observation.stale_generation_mutation)),
-        field("resource-bound-bypass", crate::codec::bool_value(observation.resource_bound_bypass)),
-        field("port-state-machine-violation", crate::codec::bool_value(observation.port_state_machine_violation)),
-        field("terminal-cleanup-complete", crate::codec::bool_value(observation.terminal_cleanup_complete)),
+        field(
+            "ambient-effect",
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(observation.ambient_effect)),
+        ),
+        field(
+            "stale-generation-mutation",
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(observation.stale_generation_mutation)),
+        ),
+        field(
+            "resource-bound-bypass",
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(observation.resource_bound_bypass)),
+        ),
+        field(
+            "port-state-machine-violation",
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(observation.port_state_machine_violation)),
+        ),
+        field(
+            "terminal-cleanup-complete",
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(observation.terminal_cleanup_complete)),
+        ),
         field("projection-ref", crate::codec::string(&observation.projection_ref)),
         checks(&[
             "redacted-canonical-observation",

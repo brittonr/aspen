@@ -4,14 +4,14 @@ use super::*;
 use crate::no_std_prelude::*;
 
 // r[impl molten.world_state_oracle.observations]
-pub fn compare_oracle_observations(
-    expected: &OracleObservation,
-    observed: &OracleObservation,
-) -> Result<OracleComparison, Vec<OracleIssue>> {
-    let mut issues = validate_observation(expected, OracleBounds::standard(), true);
-    issues.extend(validate_observation(observed, OracleBounds::standard(), true));
+pub fn compare_external_observations(
+    expected: &ExternalSighting,
+    observed: &ExternalSighting,
+) -> Result<ExternalComparison, Vec<ExternalError>> {
+    let mut issues = validate_observation(expected, ExternalBounds::standard(), RefCheck::Required);
+    issues.extend(validate_observation(observed, ExternalBounds::standard(), RefCheck::Required));
     if expected.case != observed.case {
-        issues.push(OracleIssue::ComparisonCaseMismatch);
+        issues.push(ExternalError::ComparisonCaseMismatch);
     }
     issues.sort();
     issues.dedup();
@@ -19,8 +19,8 @@ pub fn compare_oracle_observations(
         return Err(issues);
     }
 
-    let is_unsupported = matches!(expected.outcome, OracleOutcome::Unsupported)
-        || matches!(observed.outcome, OracleOutcome::Unsupported);
+    let is_unsupported = matches!(expected.outcome, ExternalOutcome::Unsupported)
+        || matches!(observed.outcome, ExternalOutcome::Unsupported);
     let first_divergence = if expected.branch != observed.branch {
         Some("branch".to_string())
     } else if expected.rows != observed.rows {
@@ -37,7 +37,7 @@ pub fn compare_oracle_observations(
     } else {
         ComparisonDecision::Agreement
     };
-    let mut comparison = OracleComparison {
+    let mut comparison = ExternalComparison {
         schema: ORACLE_COMPARISON_SCHEMA.to_string(),
         comparison_ref: String::new(),
         expected_ref: expected.observation_ref.clone(),
@@ -51,28 +51,28 @@ pub fn compare_oracle_observations(
     Ok(comparison)
 }
 
-pub fn validate_oracle_comparison(comparison: &OracleComparison) -> Vec<OracleIssue> {
+pub fn validate_external_parity(comparison: &ExternalComparison) -> Vec<ExternalError> {
     let mut issues = Vec::with_capacity(5);
     if comparison.schema != ORACLE_COMPARISON_SCHEMA {
-        issues.push(OracleIssue::SchemaMismatch);
+        issues.push(ExternalError::SchemaMismatch);
     }
     for reference in [&comparison.expected_ref, &comparison.observed_ref] {
         if !is_blake3_ref(reference) {
-            issues.push(OracleIssue::MalformedReference(reference.clone()));
+            issues.push(ExternalError::MalformedReference(reference.clone()));
         }
     }
     if comparison.backend_roots_compared_as_global || comparison.non_claims != REQUIRED_ORACLE_NON_CLAIMS {
-        issues.push(OracleIssue::ComparisonOverclaim);
+        issues.push(ExternalError::ComparisonOverclaim);
     }
     if comparison.comparison_ref != identify_comparison(comparison) {
-        issues.push(OracleIssue::ComparisonIdentityMismatch);
+        issues.push(ExternalError::ComparisonIdentityMismatch);
     }
     issues.sort();
     issues.dedup();
     issues
 }
 
-fn first_row_divergence(expected: &[SemanticStateRow], observed: &[SemanticStateRow]) -> Option<String> {
+pub(crate) fn first_row_divergence(expected: &[SemanticLedgerRow], observed: &[SemanticLedgerRow]) -> Option<String> {
     let common = expected.len().min(observed.len());
     for index in 0..common {
         if expected[index] != observed[index] {

@@ -150,7 +150,7 @@ pub(super) fn recovery_barrier_rejects_zero_term_on_encode_and_decode() {
             crate::codec::string(&envelope.from),
             crate::codec::string(&round_ref),
             crate::codec::u64_value(1),
-            crate::codec::bool_value(true),
+            crate::codec::true_value(),
             crate::codec::u64_value(1),
             crate::codec::u64_value(1),
         ]),

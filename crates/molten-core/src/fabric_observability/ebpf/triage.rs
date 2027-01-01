@@ -23,19 +23,34 @@ pub enum EbpfLifecycleFact {
     Unsupported,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum WindowCompleteness {
+    Partial,
+    Complete,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum ReadinessRequirement {
+    Optional,
+    Required,
+}
+
 impl EbpfLifecycleFact {
     /// Classify a validated window without confusing a provider's final close with the read
     /// capability.
     // r[impl linux_ebpf_observability.failure]
-    pub fn from_validated_window(window: &super::EbpfWindow, complete: bool) -> Self {
+    pub fn from_validated_window(window: &super::EbpfWindow, completeness: WindowCompleteness) -> Self {
         if !window.final_close_succeeded {
             Self::FinalCloseFailed
         } else if window.cancelled {
             Self::Cancelled
-        } else if complete {
-            Self::Complete
         } else {
-            Self::Partial
+            match completeness {
+                WindowCompleteness::Complete => Self::Complete,
+                WindowCompleteness::Partial => Self::Partial,
+            }
         }
     }
 }
@@ -49,7 +64,7 @@ pub struct EbpfServiceDecision {
 
 // r[impl linux_ebpf_observability.failure]
 // r[impl linux_ebpf_observability.confidentiality]
-pub fn decide_ebpf_service(required: bool, fact: EbpfLifecycleFact) -> EbpfServiceDecision {
+pub fn decide_ebpf_service(requirement: ReadinessRequirement, fact: EbpfLifecycleFact) -> EbpfServiceDecision {
     let kind = match fact {
         EbpfLifecycleFact::Complete => AdapterOutcomeKind::Exported,
         EbpfLifecycleFact::Partial | EbpfLifecycleFact::Sequence | EbpfLifecycleFact::Accounting => {
@@ -66,6 +81,10 @@ pub fn decide_ebpf_service(required: bool, fact: EbpfLifecycleFact) -> EbpfServi
         EbpfLifecycleFact::Unsupported => AdapterOutcomeKind::Unsupported,
     };
     let is_complete = fact == EbpfLifecycleFact::Complete;
+    let is_required = match requirement {
+        ReadinessRequirement::Optional => false,
+        ReadinessRequirement::Required => true,
+    };
     EbpfServiceDecision {
         kind,
         health: if is_complete {
@@ -73,7 +92,7 @@ pub fn decide_ebpf_service(required: bool, fact: EbpfLifecycleFact) -> EbpfServi
         } else {
             HealthState::Unavailable
         },
-        deny_required_readiness: required && !is_complete,
+        deny_required_readiness: is_required && !is_complete,
     }
 }
 
@@ -100,11 +119,14 @@ mod tests {
             EbpfLifecycleFact::FinalCloseFailed,
             EbpfLifecycleFact::Unsupported,
         ] {
-            let decision = decide_ebpf_service(true, fact);
+            let decision = decide_ebpf_service(ReadinessRequirement::Required, fact);
             assert!(decision.deny_required_readiness);
             assert_eq!(decision.health, HealthState::Unavailable);
-            assert!(!decide_ebpf_service(false, fact).deny_required_readiness);
+            assert!(!decide_ebpf_service(ReadinessRequirement::Optional, fact).deny_required_readiness);
         }
-        assert_eq!(decide_ebpf_service(true, EbpfLifecycleFact::Complete).health, HealthState::Healthy);
+        assert_eq!(
+            decide_ebpf_service(ReadinessRequirement::Required, EbpfLifecycleFact::Complete).health,
+            HealthState::Healthy
+        );
     }
 }

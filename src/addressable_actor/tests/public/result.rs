@@ -7,7 +7,7 @@ fn wake() -> Outcome {
     let profile = profile();
     let key = key();
     let initial = initial_state(&profile, &key);
-    let request = request(&initial, "wake", INITIAL_TICK, ActorOperation::Wake { reason: message_wake() });
+    let request = request(&initial, "wake", INITIAL_TICK, EntityOperation::Wake { reason: message_wake() });
     apply_request(
         &mut MemoryCommitPort::new(CommitMode::Apply),
         &mut MemoryEffectPort::succeeding(2),
@@ -28,9 +28,9 @@ fn completion() -> Outcome {
     let profile = profile();
     let key = key();
     let mut running = initial_state(&profile, &key);
-    running.phase = ActorPhase::Running;
+    running.phase = EntityPhase::Running;
     let published = PublishedState::from_state(running.clone());
-    let request = request(&running, "complete", INITIAL_TICK, ActorOperation::CompleteDelivery {
+    let request = request(&running, "complete", INITIAL_TICK, EntityOperation::CompleteDelivery {
         delivery_item_ref: reference("item"),
         delivery_token_ref: reference("token"),
         semantic_event_ref: reference("event"),
@@ -79,10 +79,10 @@ fn actual_running_postcondition_completes_start_without_restarting_runtime() {
     let profile = profile();
     let key = key();
     let mut starting = initial_state(&profile, &key);
-    starting.phase = ActorPhase::Starting;
-    starting.active_wake_ref = Some(identify_actor_wake(&message_wake()));
+    starting.phase = EntityPhase::Starting;
+    starting.active_wake_ref = Some(identify_entity_wake(&message_wake()));
     let published = PublishedState::from_state(starting.clone());
-    let request = request(&starting, "complete-start", INITIAL_TICK, ActorOperation::StartSucceeded {
+    let request = request(&starting, "complete-start", INITIAL_TICK, EntityOperation::StartSucceeded {
         wake_ref: starting.active_wake_ref.clone().expect("wake"),
     });
     let mut host = host_binding(&profile, &starting);
@@ -99,7 +99,7 @@ fn actual_running_postcondition_completes_start_without_restarting_runtime() {
         requested_engine_epoch: ENGINE_EPOCH,
     })
     .expect("observed running completion");
-    assert_eq!(outcome.final_state.state.phase, ActorPhase::Running);
+    assert_eq!(outcome.final_state.state.phase, EntityPhase::Running);
     assert_eq!(effects.execution_calls, 0);
     assert_eq!(public_outcome(&outcome), PublicOutcome::Progress);
 }
@@ -109,9 +109,9 @@ fn refused_acknowledgement_cannot_become_semantic_success_on_metadata_replay() {
     let profile = profile();
     let key = key();
     let mut running = initial_state(&profile, &key);
-    running.phase = ActorPhase::Running;
+    running.phase = EntityPhase::Running;
     let published = PublishedState::from_state(running.clone());
-    let operation = ActorOperation::CompleteDelivery {
+    let operation = EntityOperation::CompleteDelivery {
         delivery_item_ref: reference("item"),
         delivery_token_ref: reference("token"),
         semantic_event_ref: reference("event"),
@@ -144,7 +144,7 @@ fn refused_acknowledgement_cannot_become_semantic_success_on_metadata_replay() {
         requested_engine_epoch: ENGINE_EPOCH,
     })
     .expect("metadata replay");
-    assert_eq!(observed.transition.decision, ActorDecision::DuplicateReplay);
+    assert_eq!(observed.transition.decision, EntityDecision::DuplicateReplay);
     assert_eq!(effects.execution_calls, 0);
     assert_eq!(public_outcome(&observed), PublicOutcome::Unknown);
 }
@@ -155,8 +155,8 @@ fn completion_with_acknowledgement(refused: bool) -> (Outcome, crate::addressabl
     let profile = profile();
     let key = key();
     let mut running = initial_state(&profile, &key);
-    running.phase = ActorPhase::Running;
-    let mut token = DeliveryToken {
+    running.phase = EntityPhase::Running;
+    let mut token = DispatchToken {
         token_ref: String::new(),
         delivery_id: reference("delivery"),
         queue_id: "actor-queue".to_string(),
@@ -171,14 +171,14 @@ fn completion_with_acknowledgement(refused: bool) -> (Outcome, crate::addressabl
         service_generation: 1,
         policy_ref: reference("delivery-policy"),
     };
-    token.token_ref = identify_delivery_token(&token);
-    let operation = ActorOperation::CompleteDelivery {
+    token.token_ref = identify_dispatch_token(&token);
+    let operation = EntityOperation::CompleteDelivery {
         delivery_item_ref: token.item_ref.clone(),
         delivery_token_ref: token.token_ref.clone(),
         semantic_event_ref: reference("event"),
         semantic_commit_ref: reference("commit"),
     };
-    let acknowledgement = DeliveryRequest {
+    let acknowledgement = DispatchCall {
         schema: DELIVERY_REQUEST_SCHEMA.to_string(),
         queue_id: token.queue_id.clone(),
         operation_id: "original-acknowledgement".to_string(),
@@ -188,12 +188,12 @@ fn completion_with_acknowledgement(refused: bool) -> (Outcome, crate::addressabl
         engine_epoch: ENGINE_EPOCH,
         time_profile_ref: reference("time"),
         logical_tick: INITIAL_TICK,
-        currentness: DeliveryCurrentness::Linearizable,
+        currentness: DispatchCurrentness::Linearizable,
         authority_refs: vec![reference("authority")],
         policy_refs: vec![token.policy_ref.clone()],
         resource_refs: vec![reference("resource")],
         evidence_refs: vec![reference("event"), reference("commit"), reference("semantic-state")],
-        operation: DeliveryOperation::Acknowledge { token },
+        operation: DispatchOperation::Acknowledge { token },
     };
     let published = PublishedState::from_state(running.clone());
     let mut commits = MemoryCommitPort::new(CommitMode::Apply);

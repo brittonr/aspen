@@ -233,10 +233,17 @@ pub fn release(state: &CapacityState, input: &ReleaseInput) -> LifecycleOutcome 
     retire(state, existing, owner, evidence.enforcement)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum NoEffectProof {
+    Unproven,
+    ExplicitNoEffect,
+}
+
 /// A definitive backend refusal before any effect frees an intent without fabricating release
 /// evidence.
 // r[impl molten.compute_capacity.uncertainty_release]
-pub fn abort_unstarted_intent(state: &CapacityState, owner: &OwnerInput, explicit_no_effect: bool) -> LifecycleOutcome {
+pub fn abort_unstarted_intent(state: &CapacityState, owner: &OwnerInput, proof: NoEffectProof) -> LifecycleOutcome {
     let Some(existing) = state.allocations.get(&owner.allocation_id) else {
         return retired_owner_outcome(state, owner);
     };
@@ -247,7 +254,11 @@ pub fn abort_unstarted_intent(state: &CapacityState, owner: &OwnerInput, explici
             issue: Some(CapacityIssue::WrongOwner),
         };
     }
-    if !explicit_no_effect
+    let has_explicit_no_effect = match proof {
+        NoEffectProof::Unproven => false,
+        NoEffectProof::ExplicitNoEffect => true,
+    };
+    if !has_explicit_no_effect
         || existing.status != ReservationStatus::Intent
         || (existing.kind == AllocationKind::ServingDeployment
             && state.allocations.values().any(|a| a.serving_allocation_id.as_deref() == Some(&existing.id)))

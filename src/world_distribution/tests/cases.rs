@@ -21,14 +21,14 @@ fn local_catalog_binds_canonical_commit_and_root_bytes() {
 fn local_catalog_admits_the_closure_object_bound_and_denies_one_past() {
     let (store, commit) = fixture_store();
     let object_count = SnapshotProfileKind::Logical.required_roots().len() + 1;
-    let exact = WorldCommitBounds {
+    let exact = RevisionBounds {
         max_closure_objects: object_count,
         ..world_bounds()
     };
     let projection = load_world_dag_projection(&store, &commit.commit_ref, &exact).expect("exact closure bound");
     assert_eq!(projection.objects.len(), object_count);
 
-    let one_short = WorldCommitBounds {
+    let one_short = RevisionBounds {
         max_closure_objects: object_count - 1,
         ..world_bounds()
     };
@@ -42,16 +42,16 @@ fn content_replication_bridge_completes_sync_and_publishes_domain_receipt_last()
     let (store, commit) = fixture_store();
     let projection = load_world_dag_projection(&store, &commit.commit_ref, &world_bounds()).expect("projection");
     let profile = replication_profile();
-    let manifest = world_replication_manifest(&projection, &profile).expect("replication manifest");
+    let manifest = replica_mirroring_manifest(&projection, &profile).expect("replication manifest");
     let source_peer = reference("source-peer");
-    let request = WorldReplicationPlanRequest {
+    let request = ReplicaReplicationPlanRequest {
         profile: profile.clone(),
         inventory: source_inventory(&manifest, &profile, &source_peer),
         peers: vec![target_peer(&profile)],
         history: Vec::new(),
         observed_tick: CURRENT_GENERATION,
     };
-    let replication = plan_world_replication(&projection, &request).expect("replication plan");
+    let replication = plan_replica_mirroring(&projection, &request).expect("replication plan");
     let bridge = WorldReplicationBridge::new(&replication).expect("replication bridge");
     let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut transfer = ReplicationTransport { corrupt: false };
@@ -102,15 +102,15 @@ fn corruption_fails_before_progress_or_world_receipt() {
     let (store, commit) = fixture_store();
     let projection = load_world_dag_projection(&store, &commit.commit_ref, &world_bounds()).expect("projection");
     let profile = replication_profile();
-    let manifest = world_replication_manifest(&projection, &profile).expect("replication manifest");
-    let request = WorldReplicationPlanRequest {
+    let manifest = replica_mirroring_manifest(&projection, &profile).expect("replication manifest");
+    let request = ReplicaReplicationPlanRequest {
         profile: profile.clone(),
         inventory: source_inventory(&manifest, &profile, &reference("source-peer")),
         peers: vec![target_peer(&profile)],
         history: Vec::new(),
         observed_tick: CURRENT_GENERATION,
     };
-    let replication = plan_world_replication(&projection, &request).expect("replication plan");
+    let replication = plan_replica_mirroring(&projection, &request).expect("replication plan");
     let bridge = WorldReplicationBridge::new(&replication).expect("bridge");
     let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut transfer = ReplicationTransport { corrupt: false };
@@ -195,11 +195,11 @@ fn retention_handoff_preserves_existing_destructive_gates() {
     let mut classes = complete_retention_classes();
     classes
         .iter_mut()
-        .find(|observation| observation.class == WorldRetentionClass::LegalHold)
+        .find(|observation| observation.class == ReplicaKeepClass::LegalHold)
         .expect("legal hold")
         .roots
-        .push(WorldObjectRef::Commit(commit.commit_ref.clone()));
-    let report = project_world_retention(&WorldRetentionProjectionRequest {
+        .push(ReplicaObjectRef::Commit(commit.commit_ref.clone()));
+    let report = project_replica_keep(&ReplicaKeepProjectionRequest {
         snapshot_ref: reference("retention-snapshot"),
         generation_ref: reference("retention-generation"),
         projection,

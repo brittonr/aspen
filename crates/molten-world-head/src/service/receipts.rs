@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) struct SignerObservationInput<'a> {
     pub(super) policy: &'a artifact_auth_core::AuthenticationPolicy,
-    pub(super) claim: &'a molten_core::world_head::WorldHeadClaim,
+    pub(super) claim: &'a molten_core::world_head::TipClaim,
     pub(super) statement: &'a artifact_auth_core::ArtifactStatement,
     pub(super) carrier: &'a super::super::WorldHeadSignatureCarrier,
 }
@@ -16,7 +16,7 @@ pub(super) struct SignerObservationInput<'a> {
 pub(super) fn signer_observation<P: WorldHeadSignerAuthorityPort + ?Sized>(
     input: SignerObservationInput<'_>,
     signer_authority: &mut P,
-) -> molten_node_host::error::Result<molten_core::world_head::WorldHeadSignerObservation> {
+) -> molten_node_host::error::Result<molten_core::world_head::TipSignerObservation> {
     let SignerObservationInput {
         policy,
         claim,
@@ -49,7 +49,7 @@ pub(super) fn signer_observation<P: WorldHeadSignerAuthorityPort + ?Sized>(
             .map_err(port_error)?,
         _ => false,
     };
-    Ok(molten_core::world_head::WorldHeadSignerObservation {
+    Ok(molten_core::world_head::TipSignerObservation {
         key_identity_ref,
         role,
         authenticated: cryptographic.verified,
@@ -81,11 +81,11 @@ pub(super) fn statement_set_ref(
 
 pub(super) struct TransitionReceiptInput<'a> {
     pub(super) decision: &'a str,
-    pub(super) plan: Option<&'a molten_core::world_head::WorldHeadTransitionPlan>,
+    pub(super) plan: Option<&'a molten_core::world_head::TipTransitionPlan>,
     pub(super) claim: &'a super::super::CanonicalWorldHeadClaim,
     pub(super) authentication: &'a WorldHeadAuthenticationResult,
     pub(super) authority_ref: &'a str,
-    pub(super) issues: &'a [molten_core::world_head::WorldHeadIssue],
+    pub(super) issues: &'a [molten_core::world_head::TipError],
 }
 
 pub(super) fn transition_receipt(
@@ -100,7 +100,7 @@ pub(super) fn transition_receipt(
         issues,
     } = input;
     // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
-    let issue_codes = issues.iter().map(molten_core::world_head::WorldHeadIssue::code).collect::<Vec<_>>();
+    let issue_codes = issues.iter().map(molten_core::world_head::TipError::code).collect::<Vec<_>>();
     super::super::canonical_world_head_transition_receipt(&super::super::WorldHeadTransitionReceiptInput {
         decision,
         plan,
@@ -113,14 +113,14 @@ pub(super) fn transition_receipt(
 }
 
 pub(super) fn decision_issues(
-    decision: molten_core::world_head::WorldHeadDecision,
-) -> Vec<molten_core::world_head::WorldHeadIssue> {
+    decision: molten_core::world_head::TipDecision,
+) -> Vec<molten_core::world_head::TipError> {
     match decision {
-        molten_core::world_head::WorldHeadDecision::Denied(issues) => issues,
-        molten_core::world_head::WorldHeadDecision::Conflict(_) => {
-            vec![molten_core::world_head::WorldHeadIssue::ConflictStateMismatch]
+        molten_core::world_head::TipDecision::Denied(issues) => issues,
+        molten_core::world_head::TipDecision::Conflict(_) => {
+            vec![molten_core::world_head::TipError::ConflictStateMismatch]
         }
-        molten_core::world_head::WorldHeadDecision::Admitted(_) => Vec::new(),
+        molten_core::world_head::TipDecision::Admitted(_) => Vec::new(),
     }
 }
 
@@ -132,7 +132,7 @@ pub fn conflict_receipt(
     claim: &super::super::CanonicalWorldHeadClaim,
     authentication: &WorldHeadAuthenticationResult,
     authority_ref: &str,
-    conflict: &molten_core::world_head::WorldHeadConflictSet,
+    conflict: &molten_core::world_head::TipConflictSet,
 ) -> molten_node_host::error::Result<super::super::CanonicalWorldHeadTransitionReceipt> {
     let issue_codes = vec![format!("conflict:{}", conflict.conflict_ref)];
     super::super::canonical_world_head_transition_receipt(&super::super::WorldHeadTransitionReceiptInput {

@@ -6,7 +6,7 @@ use super::ports::*;
 
 #[test]
 fn export_uses_exact_declared_members_without_transport_identity_claims() {
-    let fixture = fixture(WorldReplayProfileKind::Logical);
+    let fixture = fixture(PlaybackProfileKind::Logical);
     let payloads = payloads(&fixture.request.capsule);
     let mut exchange = Exchange::default();
     let outcome = export_world_replay_capsule(&fixture.request, &payloads, &mut exchange).expect("capsule export");
@@ -52,8 +52,8 @@ fn sealed_reproduction_member_with_enforces_report_kind_protection_and_identity(
         world_replay_sealed_reproduction_member_with(&bundle_value, &public_parser).expect("public bundle");
     assert_eq!(member.object_ref, bundle_ref);
     assert_eq!(member.object_ref, payload.object_ref);
-    assert_eq!(member.codec, WorldReplayMemberCodec::SealedReproductionBundleV1);
-    assert_eq!(member.protection, WorldReplayMemberProtection::Public);
+    assert_eq!(member.codec, PlaybackMemberCodec::SealedReproductionBundleV1);
+    assert_eq!(member.protection, PlaybackMemberProtection::Public);
 
     let descriptor_ref = digest("private-bundle-profile");
     let ciphertext_parser = StaticParser(ParsedSealedReproBundle {
@@ -64,7 +64,7 @@ fn sealed_reproduction_member_with_enforces_report_kind_protection_and_identity(
     });
     let (ciphertext_member, _) =
         world_replay_sealed_reproduction_member_with(&bundle_value, &ciphertext_parser).expect("ciphertext bundle");
-    assert_eq!(ciphertext_member.protection, WorldReplayMemberProtection::Ciphertext { descriptor_ref });
+    assert_eq!(ciphertext_member.protection, PlaybackMemberProtection::Ciphertext { descriptor_ref });
 
     let failure_parser = StaticParser(ParsedSealedReproBundle {
         kind: SealedReproBundleKind::Failure,
@@ -97,17 +97,17 @@ fn sealed_reproduction_member_with_enforces_report_kind_protection_and_identity(
 #[test]
 fn the_trace_member_binds_the_trace_to_its_exact_record_bytes() {
     // r[verify molten.world_commit.replay_sealed_observation_and_full_comparison]
-    let fixture = fixture(WorldReplayProfileKind::Logical);
+    let fixture = fixture(PlaybackProfileKind::Logical);
     let trace = &fixture.request.trace;
     let record = canonical_world_transition_trace(trace).expect("trace record");
     let (member, payload) = world_replay_trace_member(trace, &record).expect("bound trace member");
     assert_eq!(member.object_ref, trace.trace_ref);
-    assert_eq!(member.roles, vec![WorldReplayCapsuleMemberRole::Trace]);
+    assert_eq!(member.roles, vec![PlaybackPodMemberRole::Trace]);
     assert_eq!(payload.bytes, record.bytes);
 
     let mut other = trace.clone();
     other.steps[0].input.input_ref = digest("another-transition-input");
-    other.trace_ref = identify_world_transition_trace(&other).expect("other trace identity");
+    other.trace_ref = identify_playback_transition_trace(&other).expect("other trace identity");
     let other_record = canonical_world_transition_trace(&other).expect("other trace record");
     let error = world_replay_trace_member(trace, &other_record).expect_err("another trace's record is denied");
     assert!(error.to_string().contains("do not encode the trace"), "{error}");

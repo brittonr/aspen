@@ -8,7 +8,7 @@ use crate::kamacite_v2::*;
 #[test]
 fn iovalue_vein_envelope_matches_core_bytes_and_carries_exact_json_projection_digest() {
     let io_payload =
-        record("rising-tide-receipt", vec![string("aspen.rising-tide.receipt.v1"), u64_value(42), bool_value(true)]);
+        record("rising-tide-receipt", vec![string("aspen.rising-tide.receipt.v1"), u64_value(42), true_value()]);
     let sealed = seal_iovalue_vein_envelope("aspen.rising-tide.receipt.v1", "aspen.world.v2", &io_payload)
         .expect("seal IOValue envelope");
 
@@ -44,7 +44,7 @@ fn iovalue_vein_envelope_matches_core_bytes_and_carries_exact_json_projection_di
 }
 
 #[test]
-fn shell_vein_envelope_denies_trailing_bytes_double_b3_and_tampered_bytes() {
+fn vein_envelope_denies_trailing_bytes_double_b3_and_tampered_bytes() {
     let io_payload = record("sample", vec![string("hello")]);
     let sealed = seal_iovalue_vein_envelope("aspen.sample.v1", "aspen.domain.v2", &io_payload).expect("seal");
 

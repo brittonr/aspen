@@ -29,9 +29,9 @@ pub(super) fn record_unknown_effect_state(
     commit_port: &mut impl ActorCommitPort,
     service: &Request<'_>,
     current: &PublishedState,
-    effect: &ActorEffectIntent,
+    effect: &EntityEffectIntent,
 ) -> Result<PublishedState> {
-    let internal_request = ActorRequest {
+    let internal_request = EntityCall {
         schema: ACTOR_REQUEST_SCHEMA.to_string(),
         operation_id: format!("{UNKNOWN_EFFECT_OPERATION_PREFIX}{}", effect.effect_ref),
         actor_key_ref: current.state.actor_key_ref.clone(),
@@ -40,12 +40,12 @@ pub(super) fn record_unknown_effect_state(
         expected_lifecycle_sequence: current.state.lifecycle_sequence,
         logical_tick: service.request.logical_tick,
         admission: service.request.admission.clone(),
-        operation: ActorOperation::RecordUnknownEffect {
+        operation: EntityOperation::RecordUnknownEffect {
             effect_ref: effect.effect_ref.clone(),
         },
     };
-    let transition = plan_actor_transition(service.profile, &current.state, &internal_request);
-    if transition.decision != ActorDecision::Applied {
+    let transition = plan_entity_step(service.profile, &current.state, &internal_request);
+    if transition.decision != EntityDecision::Applied {
         return Ok(current.clone());
     }
     let next = PublishedState::from_state(transition.next_state);
@@ -90,7 +90,7 @@ pub(super) fn publish_status(
         .iter()
         .filter_map(|observation| observation.outcome_ref.clone())
         .collect::<Vec<_>>();
-    let status = project_actor_status(&state.state, ActorStatusProjectionInput {
+    let status = project_entity_phase(&state.state, EntityPhaseProjectionInput {
         maximum_events: MAX_ACTOR_STATUS_EVENTS,
         evidence_refs: &evidence_refs,
     })
@@ -105,7 +105,7 @@ pub(super) fn publish_status(
 }
 
 pub(super) fn no_commit_outcome(
-    transition: ActorTransition,
+    transition: EntityTransition,
     status: ServiceStatus,
     service: &Request<'_>,
     status_port: &mut impl ActorStatusPort,
@@ -139,7 +139,7 @@ pub(super) fn no_commit_outcome(
 }
 
 pub(super) struct ReceiptInput<'a> {
-    pub(super) transition: &'a ActorTransition,
+    pub(super) transition: &'a EntityTransition,
     pub(super) final_state: &'a PublishedState,
     pub(super) status: ServiceStatus,
     pub(super) commit: &'a CommitObservation,
@@ -176,19 +176,19 @@ pub(super) fn build_receipt(input: ReceiptInput<'_>) -> Result<CanonicalCommitRe
         authorizes_retry: false,
         claims_exactly_once: false,
         claims_runtime_survival: false,
-        non_claims: required_addressable_actor_non_claims(),
+        non_claims: required_entity_non_claims(),
     })
     .map_err(|error| Error::Receipt(error.to_string()))
 }
 
-pub(super) fn stale_transition(state: &ActorState, request: &ActorRequest) -> ActorTransition {
-    let request_ref = identify_actor_request(request);
-    let operation_ref = identify_actor_operation(&request_ref, &request.operation);
-    let state_ref = identify_actor_state(state);
-    ActorTransition {
+pub(super) fn stale_transition(state: &EntityLedger, request: &EntityCall) -> EntityTransition {
+    let request_ref = identify_entity_request(request);
+    let operation_ref = identify_entity_operation(&request_ref, &request.operation);
+    let state_ref = identify_entity_state(state);
+    EntityTransition {
         schema: ACTOR_TRANSITION_SCHEMA.to_string(),
-        decision: ActorDecision::Denied,
-        kind: ActorTransitionKind::DeniedPreserve,
+        decision: EntityDecision::Denied,
+        kind: EntityTransitionKind::DeniedPreserve,
         request_ref,
         operation_ref,
         before_state_ref: state_ref.clone(),
@@ -196,7 +196,7 @@ pub(super) fn stale_transition(state: &ActorState, request: &ActorRequest) -> Ac
         next_state: state.clone(),
         effects: Vec::new(),
         restored_classes: Vec::new(),
-        issue: Some(ActorIssue::StaleLifecycleSequence),
+        issue: Some(EntityError::StaleLifecycleSequence),
         effects_require_fresh_admission: true,
         external_effect_retry_authorized: false,
         receipt_authority: false,
@@ -204,7 +204,7 @@ pub(super) fn stale_transition(state: &ActorState, request: &ActorRequest) -> Ac
 }
 
 pub(super) fn synthetic_effect_observation(
-    effect: &ActorEffectIntent,
+    effect: &EntityEffectIntent,
     disposition: EffectDisposition,
     label: &str,
 ) -> EffectObservation {

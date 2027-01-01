@@ -4,8 +4,8 @@ pub const WORLD_PROMOTION_RECONCILIATION_SCHEMA: &str = "molten.world-promotion-
 const RECONCILIATION_RECORD: &str = "world-promotion-reconciliation";
 
 pub fn canonical_persistence(
-    plan: &WorldPromotionPlan,
-    persistence: &WorldPromotionPersistence,
+    plan: &RolloutBlueprint,
+    persistence: &RolloutPersistence,
 ) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
     require_non_claims(&persistence.non_claims)?;
     canonical(molten_preserves_shell::record(RECONCILIATION_RECORD, vec![

@@ -72,7 +72,7 @@ pub fn commitment_replay_receipt_value(input: &CommitmentReplayInput) -> Result<
         record("expected", vec![string(&input.expected_commitment_ref)]),
         record("actual", vec![string(&input.actual_commitment_ref)]),
         record("reveal-receipt", vec![optional_ref_value(input.reveal_receipt_ref.as_deref())]),
-        record("plaintext-required", vec![bool_value(input.is_plaintext_required)]),
+        record("plaintext-required", vec![bool_value(BooleanAtom::from(input.is_plaintext_required))]),
         diagnostics_value(&diagnostics),
         checks_value(&checks.map(|name| (name, "pass"))),
     ]))

@@ -27,7 +27,7 @@ impl NativeCallbackValuePort for SharedValuePort {
         &mut self,
         reference: &str,
         maximum: u64,
-    ) -> std::result::Result<crate::system_extension::NativeCallbackValue, crate::system_extension::ValuePortFailure>
+    ) -> std::result::Result<crate::system_extension::GuestCallbackValue, crate::system_extension::ValuePortFailure>
     {
         self.0
             .lock()
@@ -42,7 +42,7 @@ impl NativeCallbackValuePort for SharedValuePort {
 
     fn publish(
         &mut self,
-        value: &crate::system_extension::NativeCallbackValue,
+        value: &crate::system_extension::GuestCallbackValue,
         maximum: u64,
     ) -> std::result::Result<crate::system_extension::ValuePublicationReceipt, crate::system_extension::ValuePortFailure>
     {

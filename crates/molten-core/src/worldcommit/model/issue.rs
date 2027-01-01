@@ -4,8 +4,8 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum ClosureIssue {
-    InvalidCore(super::super::CaptureIssue),
+pub enum ClosureError {
+    InvalidCore(super::super::RecordError),
     BoundExceeded {
         field: &'static str,
         actual: usize,
@@ -32,7 +32,7 @@ pub enum ClosureIssue {
     ParentCycle(String),
 }
 
-impl ClosureIssue {
+impl ClosureError {
     /// The stable receipt code for this issue, following [`CaptureIssue::code`]: a closed
     /// kebab-case tag, then `:`-separated typed fields with at most one trailing free-form
     /// string. The edge variant carries two free-form refs, so its first ref is length-prefixed

@@ -34,8 +34,8 @@ impl LocalWorldPromotionStore {
 
     pub fn read_head(
         &self,
-        branch_id: &molten_core::world_head::WorldBranchId,
-    ) -> molten_node_host::error::Result<Option<molten_core::world_head::WorldHeadState>> {
+        branch_id: &molten_core::world_head::TipBranchId,
+    ) -> molten_node_host::error::Result<Option<molten_core::world_head::TipState>> {
         self.heads.read_head(branch_id).map_err(|error| {
             molten_node_host::error::Failure::invalid_harness(format!("world head read failed: {error}"))
         })

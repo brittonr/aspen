@@ -43,7 +43,7 @@ fn string_and_sequence_fields_require_their_class() {
         message(super::required_string_field(&crate::build::symbol("x"), "name")),
         "expected string for name"
     );
-    let items = alloc::vec![crate::build::bool_value(true)];
+    let items = alloc::vec![crate::build::true_value()];
     let sequence = crate::build::sequence(items.clone());
     assert_eq!(super::required_sequence_field(&sequence, "items"), Ok(items.as_slice()));
     assert_eq!(message(super::required_sequence_field(&text("x"), "items")), "expected sequence for items");

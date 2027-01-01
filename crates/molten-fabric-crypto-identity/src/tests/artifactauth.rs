@@ -118,7 +118,7 @@ fn artifact_auth_shell_signs_and_verifies_exact_statement_without_admitting_auth
         signer_generation: key.handle.handle.generation,
         policy_ref: test_ref("verify-policy"),
     };
-    let statement = MoltenArtifactAuthStatementInput {
+    let statement = ArtifactAuthStatementInput {
         profile: &adapter.profile().profile,
         request: &request,
         producer_id: "molten",
@@ -181,7 +181,7 @@ fn artifact_auth_shell_rejects_tamper_wrong_preimage_key_currentness_and_false_p
         signer_generation: key.handle.handle.generation,
         policy_ref: test_ref("verify-policy"),
     };
-    let statement = MoltenArtifactAuthStatementInput {
+    let statement = ArtifactAuthStatementInput {
         profile: &adapter.profile().profile,
         request: &request,
         producer_id: "molten",
@@ -197,7 +197,7 @@ fn artifact_auth_shell_rejects_tamper_wrong_preimage_key_currentness_and_false_p
 
     let mut denied_signing_request = request.clone();
     denied_signing_request.observed.payload_ref = test_ref("denied-legacy-payload");
-    let denied_signing_statement = MoltenArtifactAuthStatementInput {
+    let denied_signing_statement = ArtifactAuthStatementInput {
         request: &denied_signing_request,
         ..statement
     };
@@ -214,7 +214,7 @@ fn artifact_auth_shell_rejects_tamper_wrong_preimage_key_currentness_and_false_p
 
     let mut unrelated_request = request.clone();
     unrelated_request.observed.payload_ref = test_ref("legacy-unrelated-payload");
-    let unrelated_input = MoltenArtifactAuthStatementInput {
+    let unrelated_input = ArtifactAuthStatementInput {
         request: &unrelated_request,
         ..statement
     };
@@ -230,7 +230,7 @@ fn artifact_auth_shell_rejects_tamper_wrong_preimage_key_currentness_and_false_p
 /// A tampered, wrong-preimage, wrong-key, malformed, or identity-drifted carrier fails standalone
 /// verification. Returns the wrong-key carrier for the false-parity check.
 fn assert_carrier_tampering_denied(
-    statement: &MoltenArtifactAuthStatementInput<'_>,
+    statement: &ArtifactAuthStatementInput<'_>,
     signed: &SignedStatement,
 ) -> SignedStatement {
     const SIGNATURE_TAMPER_MASK: u8 = 1;
@@ -249,7 +249,7 @@ fn assert_carrier_tampering_denied(
     let mut wrong_preimage_request = statement.request.clone();
     wrong_preimage_request.expected_domain.payload_ref = test_ref("different-receipt");
     wrong_preimage_request.observed.payload_ref = wrong_preimage_request.expected_domain.payload_ref.clone();
-    let wrong_preimage_input = MoltenArtifactAuthStatementInput {
+    let wrong_preimage_input = ArtifactAuthStatementInput {
         request: &wrong_preimage_request,
         ..*statement
     };

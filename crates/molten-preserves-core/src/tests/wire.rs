@@ -149,7 +149,7 @@ fn incremental_writer_matches_the_tree_encoder() {
     writer.close_sorted();
     writer.open_dictionary();
     writer.symbol("b");
-    writer.boolean(true);
+    writer.write_true();
     writer.next_item();
     writer.symbol("a");
     writer.double(1.0_f64.to_bits());

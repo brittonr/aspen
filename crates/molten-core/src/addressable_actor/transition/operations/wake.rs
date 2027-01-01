@@ -9,37 +9,37 @@ pub(super) struct SleepInput<'a> {
     pub unresolved_effects: u32,
 }
 
-pub(super) fn wake(
-    state: &ActorState,
-    request: &ActorRequest,
+pub(super) fn notify(
+    state: &EntityLedger,
+    request: &EntityCall,
     reason: &WakeReason,
-) -> Result<super::super::PlannedChange, ActorIssue> {
-    let wake_ref = identify_actor_wake(reason);
+) -> Result<super::super::PlannedChange, EntityError> {
+    let wake_ref = identify_entity_wake(reason);
     let mut next = state.clone();
     next.last_activity_tick = request.logical_tick;
     let mut effects = Vec::with_capacity(MAX_ACTOR_EFFECTS_PER_TRANSITION);
     let kind = match state.phase {
-        ActorPhase::Dormant => {
-            next.phase = ActorPhase::Starting;
+        EntityPhase::Dormant => {
+            next.phase = EntityPhase::Starting;
             next.active_wake_ref = Some(wake_ref.clone());
             if let Some(checkpoint_ref) = &state.checkpoint_ref {
                 effects.push(super::common::draft(
-                    ActorEffectIntentKind::RestoreCheckpoint,
+                    EntityEffectIntentKind::RestoreCheckpoint,
                     Some(wake_ref.clone()),
                     Some(checkpoint_ref.clone()),
                 ));
             }
-            effects.push(super::common::draft(ActorEffectIntentKind::StartRuntime, Some(wake_ref.clone()), None));
+            effects.push(super::common::draft(EntityEffectIntentKind::StartRuntime, Some(wake_ref.clone()), None));
             effects.push(super::common::wake_effect(reason, &wake_ref));
-            ActorTransitionKind::WakeStart
+            EntityTransitionKind::WakeStart
         }
-        ActorPhase::Running => {
+        EntityPhase::Running => {
             next.active_wake_ref = None;
             effects.push(super::common::wake_effect(reason, &wake_ref));
-            ActorTransitionKind::WakeDispatch
+            EntityTransitionKind::WakeDispatch
         }
-        ActorPhase::Starting if state.active_wake_ref.as_deref() == Some(wake_ref.as_str()) => {
-            return Err(ActorIssue::ActiveWake);
+        EntityPhase::Starting if state.active_wake_ref.as_deref() == Some(wake_ref.as_str()) => {
+            return Err(EntityError::ActiveWake);
         }
         phase => return Err(super::common::illegal(phase, "wake")),
     };
@@ -47,50 +47,50 @@ pub(super) fn wake(
 }
 
 pub(super) fn start_succeeded(
-    state: &ActorState,
-    request: &ActorRequest,
+    state: &EntityLedger,
+    request: &EntityCall,
     wake_ref: &str,
-) -> Result<super::super::PlannedChange, ActorIssue> {
-    if state.phase != ActorPhase::Starting {
+) -> Result<super::super::PlannedChange, EntityError> {
+    if state.phase != EntityPhase::Starting {
         return Err(super::common::illegal(state.phase, "start-succeeded"));
     }
     if state.active_wake_ref.as_deref() != Some(wake_ref) {
-        return Err(ActorIssue::WakeMismatch);
+        return Err(EntityError::WakeMismatch);
     }
     let mut next = state.clone();
-    next.phase = ActorPhase::Running;
+    next.phase = EntityPhase::Running;
     next.active_wake_ref = None;
     next.last_activity_tick = request.logical_tick;
-    Ok(super::common::change(ActorTransitionKind::StartComplete, next, Vec::new()))
+    Ok(super::common::change(EntityTransitionKind::StartComplete, next, Vec::new()))
 }
 
 pub(super) fn idle_sleep(
-    profile: &AddressableActorProfile,
-    state: &ActorState,
-    request: &ActorRequest,
+    profile: &EntitySpec,
+    state: &EntityLedger,
+    request: &EntityCall,
     input: SleepInput<'_>,
-) -> Result<super::super::PlannedChange, ActorIssue> {
-    if state.phase != ActorPhase::Running {
+) -> Result<super::super::PlannedChange, EntityError> {
+    if state.phase != EntityPhase::Running {
         return Err(super::common::illegal(state.phase, "idle-sleep"));
     }
     if input.pending_mailbox_items != 0 {
-        return Err(ActorIssue::PendingMailboxItems);
+        return Err(EntityError::PendingMailboxItems);
     }
     if input.unresolved_effects != 0 {
-        return Err(ActorIssue::UnresolvedEffects);
+        return Err(EntityError::UnresolvedEffects);
     }
     let idle_deadline =
-        state.last_activity_tick.checked_add(profile.idle_after_ticks).ok_or(ActorIssue::CounterOverflow)?;
+        state.last_activity_tick.checked_add(profile.idle_after_ticks).ok_or(EntityError::CounterOverflow)?;
     if request.logical_tick < idle_deadline {
-        return Err(ActorIssue::IdleThresholdNotReached);
+        return Err(EntityError::IdleThresholdNotReached);
     }
     let mut next = state.clone();
-    next.phase = ActorPhase::Dormant;
+    next.phase = EntityPhase::Dormant;
     next.checkpoint_ref = Some(input.checkpoint_ref.to_string());
     next.active_wake_ref = None;
     let effects = vec![
-        super::common::draft(ActorEffectIntentKind::PersistCheckpoint, None, Some(input.checkpoint_ref.to_string())),
-        super::common::draft(ActorEffectIntentKind::StopRuntime, None, None),
+        super::common::draft(EntityEffectIntentKind::PersistCheckpoint, None, Some(input.checkpoint_ref.to_string())),
+        super::common::draft(EntityEffectIntentKind::StopRuntime, None, None),
     ];
-    Ok(super::common::change(ActorTransitionKind::Sleep, next, effects))
+    Ok(super::common::change(EntityTransitionKind::Sleep, next, effects))
 }

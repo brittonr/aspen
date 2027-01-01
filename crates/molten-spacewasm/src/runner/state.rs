@@ -25,7 +25,7 @@ pub(super) fn identity(store: &mut ::spacewasm::Store) -> Result<String, super::
             };
             molten_preserves_shell::record("global", vec![
                 molten_preserves_shell::string(kind),
-                molten_preserves_shell::bool_value(global.type_.mutable),
+                molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(global.type_.mutable)),
                 molten_preserves_shell::u64_value(bits),
             ])
         })

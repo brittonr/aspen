@@ -16,7 +16,7 @@ pub(super) fn encode(group: &super::super::Group) -> crate::failures::Result<pre
         crate::codec::u64_value(group.last_tick),
         crate::codec::string(&group.admission_ref),
         crate::codec::sequence(actions),
-        crate::codec::bool_value(group.is_terminal),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(group.is_terminal)),
     ]);
     Ok(crate::codec::record("host-group-v1", fields))
 }
@@ -124,7 +124,7 @@ fn encode_action(action: &super::super::Action) -> crate::failures::Result<prese
         crate::codec::string(kind),
         super::optional(reference),
         crate::system_extension::canonical_instance_record(&action.before)?.value,
-        crate::codec::bool_value(action.is_attempted),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(action.is_attempted)),
     ]))
 }
 

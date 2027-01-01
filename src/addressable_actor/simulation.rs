@@ -8,7 +8,7 @@ const SIMULATION_ENGINE_EPOCH: u64 = 1;
 pub struct Step {
     pub operation_id: String,
     pub logical_tick: u64,
-    pub operation: ActorOperation,
+    pub operation: EntityOperation,
 }
 
 #[derive(Clone, Debug)]
@@ -22,8 +22,8 @@ pub struct Report {
 }
 
 pub struct SequenceRunInput<'a> {
-    pub profile: &'a AddressableActorProfile,
-    pub actor_key: &'a ActorKey,
+    pub profile: &'a EntitySpec,
+    pub actor_key: &'a EntityKey,
     pub system_extension_manifest_ref: &'a str,
     pub placement_ref: &'a str,
     pub steps: &'a [Step],
@@ -40,9 +40,9 @@ pub fn simulate_sequence(input: SequenceRunInput<'_>) -> Result<Report> {
         steps,
         scripted_effects,
     } = input;
-    let initial = ActorState::dormant(
-        identify_actor_key(actor_key),
-        identify_addressable_actor_profile(profile),
+    let initial = EntityLedger::dormant(
+        identify_entity_key(actor_key),
+        identify_entity_profile(profile),
         system_extension_manifest_ref.to_string(),
         placement_ref.to_string(),
         ADDRESSABLE_ACTOR_INITIAL_GENERATION,
@@ -106,8 +106,8 @@ fn expected_state(published: Option<&PublishedState>) -> ExpectedState {
 }
 
 /// The step's request against the current actor state, with every admission fact current.
-fn simulated_request(current: &ActorState, step: &Step) -> ActorRequest {
-    let admission = ActorAdmissionFacts {
+fn simulated_request(current: &EntityLedger, step: &Step) -> EntityCall {
+    let admission = EntityAdmissionFacts {
         profile_ref: current.profile_ref.clone(),
         system_extension_manifest_ref: current.system_extension_manifest_ref.clone(),
         authority_ref: r#ref("authority"),
@@ -120,7 +120,7 @@ fn simulated_request(current: &ActorState, step: &Step) -> ActorRequest {
         resources_admitted: true,
         adapter_admitted: true,
     };
-    ActorRequest {
+    EntityCall {
         schema: ACTOR_REQUEST_SCHEMA.to_string(),
         operation_id: step.operation_id.clone(),
         actor_key_ref: current.actor_key_ref.clone(),
@@ -135,7 +135,7 @@ fn simulated_request(current: &ActorState, step: &Step) -> ActorRequest {
 
 /// Host binding facts for the current actor state under the profile's delivery profile, all
 /// admitted.
-fn simulated_host_binding(current: &ActorState, profile: &AddressableActorProfile) -> HostBindingFacts {
+fn simulated_host_binding(current: &EntityLedger, profile: &EntitySpec) -> HostBindingFacts {
     HostBindingFacts {
         schema: ACTOR_HOST_BINDING_SCHEMA.to_string(),
         actor_key_ref: current.actor_key_ref.clone(),
@@ -203,7 +203,7 @@ struct EffectPort {
 }
 
 impl ActorEffectPort for EffectPort {
-    fn observe_admission(&mut self, effect: &ActorEffectIntent) -> PortResult<EffectAdmissionObservation> {
+    fn observe_admission(&mut self, effect: &EntityEffectIntent) -> PortResult<EffectAdmissionObservation> {
         Ok(EffectAdmissionObservation {
             admission_ref: r#ref(&effect.effect_ref),
             actor_key_ref: effect.actor_key_ref.clone(),
@@ -222,7 +222,7 @@ impl ActorEffectPort for EffectPort {
 
     fn execute(
         &mut self,
-        effect: &ActorEffectIntent,
+        effect: &EntityEffectIntent,
         admission: &EffectAdmissionObservation,
     ) -> PortResult<EffectObservation> {
         let disposition = self
@@ -245,7 +245,7 @@ struct StatusPort {
 }
 
 impl ActorStatusPort for StatusPort {
-    fn publish_status(&mut self, status: &ActorStatus) -> PortResult<StatusObservation> {
+    fn publish_status(&mut self, status: &EntitySummary) -> PortResult<StatusObservation> {
         let status_ref = identify_canonical_status(status)
             .map_err(|error| PortError::new("actor-simulation-status", error.to_string(), false))?;
         self.refs.push(status_ref.clone());
@@ -256,15 +256,15 @@ impl ActorStatusPort for StatusPort {
     }
 }
 
-fn extension_phase(phase: ActorPhase) -> molten_core::system_extension::LifecyclePhase {
+fn extension_phase(phase: EntityPhase) -> molten_core::system_extension::LifecyclePhase {
     match phase {
-        ActorPhase::Dormant => molten_core::system_extension::LifecyclePhase::Drained,
-        ActorPhase::Starting => molten_core::system_extension::LifecyclePhase::Starting,
-        ActorPhase::Running => molten_core::system_extension::LifecyclePhase::Running,
-        ActorPhase::Draining => molten_core::system_extension::LifecyclePhase::Draining,
-        ActorPhase::Stopped => molten_core::system_extension::LifecyclePhase::Stopped,
-        ActorPhase::Degraded => molten_core::system_extension::LifecyclePhase::Failed,
-        ActorPhase::Recovering => molten_core::system_extension::LifecyclePhase::Recovering,
+        EntityPhase::Dormant => molten_core::system_extension::LifecyclePhase::Drained,
+        EntityPhase::Starting => molten_core::system_extension::LifecyclePhase::Starting,
+        EntityPhase::Running => molten_core::system_extension::LifecyclePhase::Running,
+        EntityPhase::Draining => molten_core::system_extension::LifecyclePhase::Draining,
+        EntityPhase::Stopped => molten_core::system_extension::LifecyclePhase::Stopped,
+        EntityPhase::Degraded => molten_core::system_extension::LifecyclePhase::Failed,
+        EntityPhase::Recovering => molten_core::system_extension::LifecyclePhase::Recovering,
     }
 }
 

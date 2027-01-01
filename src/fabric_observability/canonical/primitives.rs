@@ -127,7 +127,7 @@ pub(super) fn i64_value(value: i64) -> preserves::IOValue {
 }
 
 pub(super) fn bool_value(value: bool) -> preserves::IOValue {
-    crate::codec::bool_value(value)
+    crate::codec::bool_value(crate::codec::BooleanAtom::from(value))
 }
 
 fn hash(value: &preserves::IOValue) -> crate::failures::Result<String> {

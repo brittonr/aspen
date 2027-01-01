@@ -30,7 +30,7 @@ fn canonical_receipt_is_deterministic_and_authority_neutral() {
         authorizes_retry: false,
         claims_exactly_once: false,
         claims_runtime_survival: false,
-        non_claims: required_addressable_actor_non_claims(),
+        non_claims: required_entity_non_claims(),
     };
     let first = canonical_commit_receipt(&receipt).expect("first receipt");
     let second = canonical_commit_receipt(&receipt).expect("second receipt");
@@ -47,7 +47,7 @@ fn status_identity_rejects_mutation_authority() {
     let profile = profile();
     let actor_key = key();
     let state = initial_state(&profile, &actor_key);
-    let mut status = project_actor_status(&state, ActorStatusProjectionInput {
+    let mut status = project_entity_phase(&state, EntityPhaseProjectionInput {
         maximum_events: 1,
         evidence_refs: &[reference("evidence")],
     })

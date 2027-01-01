@@ -8,7 +8,7 @@ pub fn reference_for_adapter(adapter: &str) -> super::TestResult<String> {
                 .map_err(|err| super::fail("handler", err))?,
             adapter_ref: molten_core::world_promotion::WorldPromotionAdapterRef::new(super::reference(adapter))
                 .map_err(|err| super::fail("adapter", err))?,
-            release_class: molten_core::world_promotion::WorldIntentReleaseClass::Release,
+            release_class: molten_core::world_promotion::RolloutIntentReleaseClass::Release,
         })
         .map_err(|err| super::fail("intent material", err))?;
     Ok(material.record_ref)

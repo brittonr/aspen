@@ -4,7 +4,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[octet::sealed_enum]
-pub enum WorldMutationKind {
+pub enum ChaosTamperKind {
     Capture,
     Head,
     Promotion,
@@ -16,7 +16,7 @@ pub enum WorldMutationKind {
     GarbageCollection,
 }
 
-impl WorldMutationKind {
+impl ChaosTamperKind {
     pub const ALL: [Self; super::REQUIRED_WORLD_MUTATION_COUNT] = [
         Self::Capture,
         Self::Head,
@@ -57,7 +57,7 @@ impl WorldMutationKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldMutationOwner {
+pub enum ChaosTamperOwner {
     WorldCommit,
     WorldHead,
     WorldPromotion,
@@ -69,7 +69,7 @@ pub enum WorldMutationOwner {
     WorldGarbageCollection,
 }
 
-impl WorldMutationOwner {
+impl ChaosTamperOwner {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::WorldCommit => "world-commit",
@@ -117,7 +117,7 @@ impl OperationIdentityDomain {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum MutationSupport {
+pub enum TamperSupport {
     Supported,
     UnsupportedIndependentWitness,
 }

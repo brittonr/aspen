@@ -4,14 +4,14 @@ use redb::ReadableTable;
 use super::*;
 
 const TABLE: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("logical_runtime_restore_v1");
-const STATE_STEPS: &[molten_core::world_snapshot::SnapshotComponentKind] = &[
-    molten_core::world_snapshot::SnapshotComponentKind::DurableState,
-    molten_core::world_snapshot::SnapshotComponentKind::Tasks,
-    molten_core::world_snapshot::SnapshotComponentKind::History,
-    molten_core::world_snapshot::SnapshotComponentKind::Effects,
-    molten_core::world_snapshot::SnapshotComponentKind::Scheduler,
-    molten_core::world_snapshot::SnapshotComponentKind::Time,
-    molten_core::world_snapshot::SnapshotComponentKind::Entropy,
+const STATE_STEPS: &[molten_core::world_snapshot::CheckpointComponentKind] = &[
+    molten_core::world_snapshot::CheckpointComponentKind::DurableState,
+    molten_core::world_snapshot::CheckpointComponentKind::Tasks,
+    molten_core::world_snapshot::CheckpointComponentKind::History,
+    molten_core::world_snapshot::CheckpointComponentKind::Effects,
+    molten_core::world_snapshot::CheckpointComponentKind::Scheduler,
+    molten_core::world_snapshot::CheckpointComponentKind::Time,
+    molten_core::world_snapshot::CheckpointComponentKind::Entropy,
 ];
 
 struct Activation<'a> {
@@ -93,7 +93,7 @@ impl RuntimeStore {
     fn stage(
         &self,
         descriptor: &str,
-        component: &molten_core::world_snapshot::SnapshotComponent,
+        component: &molten_core::world_snapshot::CheckpointComponent,
         bytes: &[u8],
     ) -> molten_node_host::error::Result<()> {
         let key = format!("staged/{descriptor}/{}", component.kind.as_str());
@@ -170,8 +170,8 @@ impl RuntimeStore {
 impl LogicalSnapshotRestorePort for super::local::LocalLogicalSnapshot {
     fn restore_component(
         &mut self,
-        step: molten_core::world_snapshot::SnapshotRestoreStep,
-        component: &molten_core::world_snapshot::SnapshotComponent,
+        step: molten_core::world_snapshot::CheckpointRestoreStep,
+        component: &molten_core::world_snapshot::CheckpointComponent,
         materialization: &SnapshotMaterializationObservation,
     ) -> molten_node_host::error::Result<SnapshotStepObservation> {
         if self.state.borrow().store.is_none() {

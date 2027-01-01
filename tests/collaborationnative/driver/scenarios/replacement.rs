@@ -59,14 +59,14 @@ pub(super) fn observe(
 /// predecessor effect — either unresolved Unknown or produced but unconsumed — and consume no
 /// completion for it, while staying in the same generation/incarnation fence.
 fn predecessor_preserved(
-    before: &molten::system_extension::NativeInstanceRecord,
-    after: &molten::system_extension::NativeInstanceRecord,
+    before: &molten::system_extension::GuestInstanceRecord,
+    after: &molten::system_extension::GuestInstanceRecord,
 ) -> crate::producer::Result<()> {
     let predecessors: Vec<_> = before
         .unresolved
         .iter()
         .chain(before.completed_operations.iter())
-        .filter(|operation| operation.kind == molten::system_extension::NativeOperationKind::Effect)
+        .filter(|operation| operation.kind == molten::system_extension::GuestOperationKind::Effect)
         .collect();
     let [predecessor] = predecessors.as_slice() else {
         return Err("replacement requires exactly one predecessor effect".into());
@@ -78,7 +78,7 @@ fn predecessor_preserved(
             && operation.terminal_ref == predecessor.terminal_ref
     });
     let has_extra_effect = after.completed_operations.iter().any(|operation| {
-        operation.kind == molten::system_extension::NativeOperationKind::Effect
+        operation.kind == molten::system_extension::GuestOperationKind::Effect
             && operation.parent_ref == predecessor.parent_ref
             && operation.operation_ref != predecessor.operation_ref
     });

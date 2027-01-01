@@ -16,8 +16,8 @@ pub(super) fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-pub(super) fn intent(label: &str, class: WorldIntentReleaseClass) -> WorldEffectIntent {
-    WorldEffectIntent {
+pub(super) fn intent(label: &str, class: RolloutIntentReleaseClass) -> RolloutEffectIntent {
+    RolloutEffectIntent {
         intent_ref: WorldEffectIntentRef::new(reference(&format!("intent:{label}"))).expect("intent ref"),
         semantic_ref: WorldSemanticIntentRef::new(reference(&format!("semantic:{label}"))).expect("semantic ref"),
         handler_ref: WorldPromotionHandlerRef::new(reference(&format!("handler:{label}"))).expect("handler ref"),
@@ -26,18 +26,18 @@ pub(super) fn intent(label: &str, class: WorldIntentReleaseClass) -> WorldEffect
     }
 }
 
-pub(super) fn promotion_request() -> WorldPromotionRequest {
+pub(super) fn promotion_request() -> RolloutRequest {
     let policy_ref = WorldHeadPolicyRef::new(reference("promotion-policy")).expect("policy ref");
-    WorldPromotionRequest {
+    RolloutRequest {
         operation_ref: WorldPromotionOperationRef::new(reference("promotion-operation")).expect("operation ref"),
-        branch_id: WorldBranchId::new("release").expect("branch"),
-        branch_class: WorldBranchClass::Candidate,
+        branch_id: TipBranchId::new("release").expect("branch"),
+        branch_class: TipBranchClass::Candidate,
         expected_head: molten_core::world_commit::WorldCommitRef::new(reference("active")).expect("active commit"),
         candidate_head: molten_core::world_commit::WorldCommitRef::new(reference("candidate"))
             .expect("candidate commit"),
         expected_generation: CURRENT_GENERATION,
         policy_ref: policy_ref.clone(),
-        authority: WorldPromotionAuthorityObservation {
+        authority: RolloutAuthorityObservation {
             authority_ref: WorldPromotionAuthorityRef::new(reference("promotion-authority")).expect("authority ref"),
             policy_ref,
             observed_generation: CURRENT_GENERATION,
@@ -46,16 +46,16 @@ pub(super) fn promotion_request() -> WorldPromotionRequest {
         intent_closure_complete: true,
         simulation_only: false,
         intents: vec![
-            intent("release", WorldIntentReleaseClass::Release),
-            intent("retain", WorldIntentReleaseClass::Retain),
+            intent("release", RolloutIntentReleaseClass::Release),
+            intent("retain", RolloutIntentReleaseClass::Retain),
         ],
-        bounds: WorldPromotionBounds::standard(),
+        bounds: RolloutBounds::standard(),
     }
 }
 
-pub(super) fn seed_head(storage: &molten_node_host::node_state::Scope, request: &WorldPromotionRequest) {
+pub(super) fn seed_head(storage: &molten_node_host::node_state::Scope, request: &RolloutRequest) {
     let mut head_store = molten_world_head::LocalWorldHeadStore::open(storage).expect("head store");
-    let state = WorldHeadState {
+    let state = TipState {
         branch_id: request.branch_id.clone(),
         branch_class: request.branch_class,
         head: request.expected_head.clone(),
@@ -63,13 +63,13 @@ pub(super) fn seed_head(storage: &molten_node_host::node_state::Scope, request: 
         policy_ref: request.policy_ref.clone(),
     };
     let claim_ref = WorldHeadClaimRef::new(reference("seed-claim")).expect("claim ref");
-    let plan = WorldHeadTransitionPlan {
+    let plan = TipTransitionPlan {
         claim_ref: claim_ref.clone(),
         before: None,
         after: state,
         choregraph_before_identity: None,
         choregraph_after_identity: reference("seed-choregraph"),
-        currentness: WorldHeadCurrentnessClass::RelativeToObservedStore,
+        currentness: TipCurrentnessClass::RelativeToObservedStore,
     };
     let statement_ref = WorldHeadStatementRef::new(reference("seed-statement")).expect("statement ref");
     let receipt = molten_world_head::canonical_world_head_transition_receipt(
@@ -88,7 +88,7 @@ pub(super) fn seed_head(storage: &molten_node_host::node_state::Scope, request: 
         .apply_transition(&plan, &receipt, |_observed| {
             Ok(molten_world_head::WorldHeadFreshAdmission {
                 authentication_passed: true,
-                authority: WorldHeadAuthorityObservation {
+                authority: TipAuthorityObservation {
                     authority_ref: WorldHeadAuthorityRef::new(reference("seed-authority")).expect("authority ref"),
                     policy_ref: request.policy_ref.clone(),
                     admitted: true,
@@ -100,7 +100,7 @@ pub(super) fn seed_head(storage: &molten_node_host::node_state::Scope, request: 
     assert_eq!(outcome, molten_world_head::WorldHeadMutationOutcome::Applied);
 }
 
-pub(super) fn expected_initial_attempt(reservation: &WorldReleaseReservation) -> WorldReleaseAttemptRef {
+pub(super) fn expected_initial_attempt(reservation: &RolloutReleaseReservation) -> WorldReleaseAttemptRef {
     let mut hasher = blake3::Hasher::new_derive_key("onixresearch.molten.world-promotion.transaction-attempt.v1");
     for field in [reservation.reservation_ref.as_str(), reservation.operation_ref.as_str()] {
         let length = u64::try_from(field.len()).expect("field length");
@@ -115,19 +115,19 @@ pub(super) struct AdmittedCurrent;
 impl WorldPromotionCurrentPort for AdmittedCurrent {
     fn observe_transaction(
         &mut self,
-        plan: &WorldPromotionPlan,
-    ) -> molten_node_host::error::Result<WorldPromotionTransactionFacts> {
-        Ok(WorldPromotionTransactionFacts {
-            grant: WorldPromotionGrant {
+        plan: &RolloutBlueprint,
+    ) -> molten_node_host::error::Result<RolloutTransactionFacts> {
+        Ok(RolloutTransactionFacts {
+            grant: RolloutPermit {
                 branch_id: plan.before.branch_id.clone(),
                 authority_ref: plan.authority_ref.clone(),
                 policy_ref: plan.after.policy_ref.clone(),
                 generation: plan.before.generation,
                 admitted: true,
-                target: WorldPromotionGrantTarget::Promote {
+                target: RolloutPermitTarget::Promote {
                     candidate_head: plan.after.head.clone(),
                 },
-                nonce: WorldPromotionGrantNonce::new(
+                nonce: RolloutPermitNonce::new(
                     blake3::hash(plan.operation_ref.as_str().as_bytes()).to_hex().to_string(),
                 )
                 .expect("grant nonce"),
@@ -146,10 +146,10 @@ pub(super) struct AdmittedDispatch;
 impl WorldEffectAdmissionPort for AdmittedDispatch {
     fn observe_dispatch(
         &mut self,
-        _plan: &WorldPromotionPlan,
-        _reservation: &WorldReleaseReservation,
-    ) -> molten_node_host::error::Result<WorldDispatchFacts> {
-        Ok(WorldDispatchFacts {
+        _plan: &RolloutBlueprint,
+        _reservation: &RolloutReleaseReservation,
+    ) -> molten_node_host::error::Result<RolloutSendFacts> {
+        Ok(RolloutSendFacts {
             observed_generation: CURRENT_GENERATION + 1,
             authority_admitted: true,
             policy_admitted: true,
@@ -160,10 +160,10 @@ impl WorldEffectAdmissionPort for AdmittedDispatch {
     }
 }
 
-pub(super) struct FixedDispatcher(pub(super) WorldAttemptObservation);
+pub(super) struct FixedDispatcher(pub(super) RolloutAttemptObservation);
 
 impl WorldEffectDispatcherPort for FixedDispatcher {
-    fn dispatch(&mut self, _plan: &WorldDispatchPlan) -> molten_node_host::error::Result<WorldAttemptObservation> {
+    fn dispatch(&mut self, _plan: &RolloutSendPlan) -> molten_node_host::error::Result<RolloutAttemptObservation> {
         Ok(self.0.clone())
     }
 }

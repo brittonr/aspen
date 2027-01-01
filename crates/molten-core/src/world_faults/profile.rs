@@ -11,23 +11,23 @@ const PROFILE_NAME: &str = "local-deterministic-process-restart-v2";
 const ADAPTER_PROFILE: &str = "deterministic-semantic-phase-v1";
 
 // r[impl molten.world_faults.profile]
-pub fn standard_world_fault_profile(source_revision: &str) -> Result<WorldFaultProfile, Vec<WorldFaultIssue>> {
-    let inventory = standard_world_mutation_inventory();
-    let inventory_ref = identify_world_mutation_inventory(&inventory)?;
+pub fn standard_chaos_spec(source_revision: &str) -> Result<ChaosSpec, Vec<ChaosError>> {
+    let inventory = standard_chaos_mutation_manifest();
+    let inventory_ref = identify_chaos_mutation_inventory(&inventory)?;
     let adapters = inventory.rows.iter().map(adapter_binding).collect::<Vec<_>>();
     let cases = inventory
         .rows
         .iter()
         .flat_map(|row| row.required_phases.iter().map(|phase| fault_case(row, *phase)))
         .collect::<Vec<_>>();
-    let schedules = WorldMutationKind::CONCURRENT.into_iter().map(concurrent_schedule).collect::<Vec<_>>();
-    let profile = WorldFaultProfile {
+    let schedules = ChaosTamperKind::CONCURRENT.into_iter().map(concurrent_schedule).collect::<Vec<_>>();
+    let profile = ChaosSpec {
         schema: WORLD_FAULT_PROFILE_SCHEMA,
         profile_name: PROFILE_NAME.to_string(),
         source_revision: source_revision.to_string(),
         inventory_ref,
         adapters,
-        limits: WorldFaultLimits::standard(),
+        limits: ChaosLimits::standard(),
         cases,
         schedules,
         subscriber: CommittedSubscriberCase {
@@ -39,7 +39,7 @@ pub fn standard_world_fault_profile(source_revision: &str) -> Result<WorldFaultP
             buffer_bound: 1,
         },
     };
-    let issues = validate_world_fault_profile(&profile);
+    let issues = validate_chaos_profile(&profile);
     if issues.is_empty() { Ok(profile) } else { Err(issues) }
 }
 
@@ -56,12 +56,12 @@ pub const fn expected_recovery_for_phase(phase: FaultPhase) -> RecoveryClass {
     }
 }
 
-fn adapter_binding(row: &WorldMutationContract) -> WorldFaultAdapterBinding {
+fn adapter_binding(row: &ChaosMutationCovenant) -> ChaosAdapterBinding {
     let owner = row.owner;
-    WorldFaultAdapterBinding {
+    ChaosAdapterBinding {
         adapter_id: format!("{}-fault-adapter", owner.as_str()),
         owner,
-        profile: if row.support == MutationSupport::Supported {
+        profile: if row.support == TamperSupport::Supported {
             ADAPTER_PROFILE.to_string()
         } else {
             "unsupported-independent-witness".to_string()
@@ -71,14 +71,14 @@ fn adapter_binding(row: &WorldMutationContract) -> WorldFaultAdapterBinding {
     }
 }
 
-fn fault_case(row: &WorldMutationContract, phase: FaultPhase) -> WorldFaultCase {
+fn fault_case(row: &ChaosMutationCovenant, phase: FaultPhase) -> ChaosCase {
     let mutation = row.mutation;
-    let expected_decision = if row.support == MutationSupport::UnsupportedIndependentWitness {
+    let expected_decision = if row.support == TamperSupport::UnsupportedIndependentWitness {
         RecoveryClass::ManualReview
     } else {
         expected_recovery_for_phase(phase)
     };
-    WorldFaultCase {
+    ChaosCase {
         case_id: format!("{}:{}", mutation.as_str(), phase.as_str()),
         mutation,
         operation_id: reference(&format!("{}:operation", mutation.as_str())),
@@ -91,7 +91,7 @@ fn fault_case(row: &WorldMutationContract, phase: FaultPhase) -> WorldFaultCase 
 }
 
 struct ScheduleContenders<'a> {
-    mutation: WorldMutationKind,
+    mutation: ChaosTamperKind,
     first_operation: &'a str,
     second_operation: &'a str,
     pre_state_ref: &'a str,
@@ -118,7 +118,7 @@ impl ScheduleContenders<'_> {
     }
 }
 
-fn concurrent_schedule(mutation: WorldMutationKind) -> ConcurrentSchedule {
+fn concurrent_schedule(mutation: ChaosTamperKind) -> ConcurrentSchedule {
     let first_operation = reference(&format!("{}:{FIRST_CONTENDER_SUFFIX}", mutation.as_str()));
     let second_operation = reference(&format!("{}:{SECOND_CONTENDER_SUFFIX}", mutation.as_str()));
     let pre_state_ref = reference(&format!("{}:concurrent-pre-state", mutation.as_str()));

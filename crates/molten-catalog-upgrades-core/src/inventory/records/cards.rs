@@ -83,7 +83,7 @@ pub fn view_value(summary: &Summary, content: &PackedValue, include_payload: boo
         record("summary", vec![summary.value.clone()]),
         record("content", vec![content.clone()]),
         record("render", vec![
-            bool_value(include_payload),
+            bool_value(BooleanAtom::from(include_payload)),
             string(if redacted { "redacted" } else { "raw" }),
         ]),
         record("classifications", vec![strings_value(&summary.classifications)]),

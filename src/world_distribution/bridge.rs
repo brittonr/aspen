@@ -15,7 +15,7 @@ pub struct WorldReplicationBridge {
 }
 
 impl WorldReplicationBridge {
-    pub fn new(plan: &molten_core::world_distribution::WorldReplicationPlan) -> crate::failures::Result<Self> {
+    pub fn new(plan: &molten_core::world_distribution::ReplicaReplicationPlan) -> crate::failures::Result<Self> {
         let mut actions = std::collections::BTreeMap::<String, Vec<molten_core::content_replication::Action>>::new();
         for action in transferable_actions(&plan.shared_plan) {
             actions.entry(action.content_ref.clone()).or_default().push(action.clone());
@@ -65,7 +65,7 @@ where T: TransportPort
 {
     fn request(
         &mut self,
-        request: &molten_core::dag_sync::DagFetchRequest,
+        request: &molten_core::dag_sync::GraphFetchRequest,
     ) -> crate::failures::Result<crate::dag_sync::DagTransferOutcome> {
         let action = select_action(&self.state.borrow(), request)?.clone();
         match self.inner.fetch(&action)? {
@@ -103,10 +103,10 @@ where C: ContentPort
 {
     fn verify(
         &mut self,
-        plan: &molten_core::dag_sync::DagSyncPlan,
+        plan: &molten_core::dag_sync::GraphPullPlan,
         envelope: &crate::dag_sync::DagTransportEnvelope,
         _authority_ref: &str,
-    ) -> crate::failures::Result<molten_core::dag_sync::DagResponseObservation> {
+    ) -> crate::failures::Result<molten_core::dag_sync::GraphResponseObservation> {
         let transfer = self.state.borrow_mut().envelopes.remove(envelope.object_ref.as_str()).ok_or_else(|| {
             crate::failures::Failure::invalid_harness("world replication bridge has no matching transfer envelope")
         })?;
@@ -120,7 +120,7 @@ where C: ContentPort
                 "world replication verification observation drifted from the transfer action",
             ));
         }
-        Ok(molten_core::dag_sync::DagResponseObservation {
+        Ok(molten_core::dag_sync::GraphResponseObservation {
             epoch_ref: plan.epoch_ref.clone(),
             generation: plan.generation,
             object_ref: envelope.object_ref.clone(),
@@ -147,7 +147,7 @@ fn transferable_actions(
 
 fn select_action<'a>(
     state: &'a BridgeState,
-    request: &molten_core::dag_sync::DagFetchRequest,
+    request: &molten_core::dag_sync::GraphFetchRequest,
 ) -> crate::failures::Result<&'a molten_core::content_replication::Action> {
     let candidates = state.actions.get(request.object_ref.as_str()).ok_or_else(|| {
         crate::failures::Failure::invalid_harness("DAG requested an object outside the world replication plan")

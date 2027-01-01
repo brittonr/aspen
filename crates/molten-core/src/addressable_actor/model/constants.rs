@@ -40,6 +40,6 @@ pub const REQUIRED_ADDRESSABLE_ACTOR_NON_CLAIMS: [&str; REQUIRED_NON_CLAIM_COUNT
 ];
 
 #[must_use]
-pub fn required_addressable_actor_non_claims() -> Vec<String> {
+pub fn required_entity_non_claims() -> Vec<String> {
     REQUIRED_ADDRESSABLE_ACTOR_NON_CLAIMS.iter().map(|value| (*value).to_string()).collect()
 }

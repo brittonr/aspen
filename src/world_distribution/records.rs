@@ -8,10 +8,10 @@ const RETENTION_REPORT_RECORD: &str = "molten-world-retention-roots-v1";
 const SYNC_RECEIPT_RECORD: &str = "molten-world-closure-report-v1";
 const REACHABILITY_RECEIPT_RECORD: &str = "molten-world-reachability-receipt-v1";
 
-pub type CanonicalWorldDistributionRecord = crate::codec::CanonicalPreservesRecord;
+pub type CanonicalWorldDistributionRecord = crate::codec::CanonicalRecord;
 
 pub fn canonical_world_sync_request(
-    plan: &WorldClosurePlan,
+    plan: &ReplicaBundlePlan,
 ) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
     require_non_claims(&plan.non_claims)?;
     canonical(
@@ -41,7 +41,7 @@ pub fn canonical_world_sync_request(
 }
 
 pub fn canonical_world_closure_plan(
-    plan: &WorldClosurePlan,
+    plan: &ReplicaBundlePlan,
 ) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
     require_non_claims(&plan.non_claims)?;
     canonical(
@@ -68,7 +68,7 @@ pub fn canonical_world_closure_plan(
 }
 
 pub fn canonical_world_claim_admission(
-    admission: &WorldClaimAdmission,
+    admission: &ReplicaClaimAdmission,
 ) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
     require_non_claims(&admission.non_claims)?;
     let conflict = admission.conflict.as_ref().map_or_else(
@@ -128,7 +128,7 @@ pub fn canonical_world_claim_admission(
 }
 
 pub fn canonical_world_retention_report(
-    report: &WorldRetentionReport,
+    report: &ReplicaKeepReport,
 ) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
     require_non_claims(&report.non_claims)?;
     canonical(
@@ -155,7 +155,7 @@ pub fn canonical_world_retention_report(
 }
 
 pub fn canonical_world_reachability_receipt(
-    report: &WorldRetentionReport,
+    report: &ReplicaKeepReport,
 ) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
     let roots = canonical_world_retention_report(report)?;
     canonical(
@@ -174,7 +174,7 @@ pub fn canonical_world_reachability_receipt(
 }
 
 pub fn canonical_world_sync_receipt(
-    plan: &WorldClosurePlan,
+    plan: &ReplicaBundlePlan,
     dag_receipt_ref: &str,
     complete: bool,
     verified: u64,
@@ -197,7 +197,7 @@ pub fn canonical_world_sync_receipt(
 }
 
 fn require_non_claims(non_claims: &[String]) -> crate::failures::Result<()> {
-    let expected = distribution_non_claims();
+    let expected = mesh_non_claims();
     if non_claims != expected {
         return Err(crate::failures::Failure::invalid_harness("world distribution non-claims are incomplete"));
     }
@@ -214,7 +214,7 @@ fn classification(value: artifact_binding_core::RetirementClassification) -> &'s
 }
 
 fn canonical(kind: &str, value: preserves::IOValue) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
-    crate::codec::keyed_canonical_preserves_record(WORLD_DISTRIBUTION_RECORD_CONTEXT, kind, value)
+    crate::codec::keyed_canonical_record(WORLD_DISTRIBUTION_RECORD_CONTEXT, kind, value)
 }
 
 fn non_claims() -> preserves::IOValue {

@@ -9,7 +9,7 @@ const ART_CHECKSUM: &str = "41e7ba0ded1ee3730fe4445fbdf4754756b2edd86617f19507c8
 const MARBLE_CHECKSUM: &str = "c00d04008994fed635a52323bbe1dd8c0947292183585ddf8f1090615fafc3c6";
 const DRIFT_CHECKSUM: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
-fn registry_row(name: &str, version: &str, checksum: &str) -> RegistryDependencyExpectation {
+fn catalog_row(name: &str, version: &str, checksum: &str) -> RegistryDependencyExpectation {
     RegistryDependencyExpectation {
         manifest_dependency: name.to_owned(),
         package_name: name.to_owned(),
@@ -23,7 +23,7 @@ fn registry_row(name: &str, version: &str, checksum: &str) -> RegistryDependency
     }
 }
 
-fn registry_observation(expectation: &RegistryDependencyExpectation) -> RegistryDependencyObservation {
+fn catalog_observation(expectation: &RegistryDependencyExpectation) -> RegistryDependencyObservation {
     RegistryDependencyObservation {
         manifest_dependency: expectation.manifest_dependency.clone(),
         manifest_table: Some(plane_manifest_table(expectation.plane)),
@@ -37,10 +37,10 @@ fn registry_observation(expectation: &RegistryDependencyExpectation) -> Registry
 
 /// Valid input with the reviewed art and marble pins at indices 0 and 1.
 fn marble_input() -> ReleaseDependencyInput {
-    let art = registry_row("art", "1.0.0", ART_CHECKSUM);
-    let marble = registry_row("marble", "16.0.2", MARBLE_CHECKSUM);
+    let art = catalog_row("art", "1.0.0", ART_CHECKSUM);
+    let marble = catalog_row("marble", "16.0.2", MARBLE_CHECKSUM);
     let mut input = crate::provenance::tests::valid_input();
-    input.registry_observations = vec![registry_observation(&marble), registry_observation(&art)];
+    input.registry_observations = vec![catalog_observation(&marble), catalog_observation(&art)];
     input.registry_dependencies = vec![art, marble];
     input
 }
@@ -72,7 +72,7 @@ fn development_plane_pin_on_dev_dependencies_passes() {
     let mut input = marble_input();
     input.registry_dependencies[0].plane = DependencyPlane::Development;
     input.registry_dependencies[0].disposition = ReleaseDisposition::Development;
-    input.registry_observations[1] = registry_observation(&input.registry_dependencies[0]);
+    input.registry_observations[1] = catalog_observation(&input.registry_dependencies[0]);
 
     let report = validate_release_dependencies(&input);
     assert_eq!(report.diagnostics, Vec::new());
@@ -138,7 +138,7 @@ fn lock_version_source_and_checksum_drift_fail_closed() {
 }
 
 #[test]
-fn missing_registry_observation_fails_closed() {
+fn missing_catalog_observation_fails_closed() {
     let mut input = marble_input();
     input.registry_observations.remove(0);
     let report = validate_release_dependencies(&input);
@@ -179,7 +179,7 @@ fn non_crates_io_source_or_plane_disposition_mismatch_fails_closed() {
 }
 
 #[test]
-fn duplicate_registry_rows_observations_and_git_collisions_fail_closed() {
+fn duplicate_catalog_rows_observations_and_git_collisions_fail_closed() {
     let mut row = marble_input();
     row.registry_dependencies.push(row.registry_dependencies[1].clone());
     assert!(has_code(&row, DiagnosticCode::DuplicateDependency));
@@ -202,7 +202,7 @@ fn duplicate_registry_rows_observations_and_git_collisions_fail_closed() {
 }
 
 #[test]
-fn registry_row_count_is_bounded() {
+fn catalog_row_count_is_bounded() {
     let mut input = marble_input();
     let template = input.registry_dependencies[0].clone();
     input.registry_dependencies = (0..=MAX_REGISTRY_ROWS)

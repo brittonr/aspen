@@ -228,7 +228,7 @@ async fn verify_pidfd_and_race_denials(
     assert!(matches!(
         err4,
         molten_fabric_transport::unix_peercred::LocalUnixTransportError::Host(
-            molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::PidReuseRaceDetected { .. }
+            molten_node_host::zero_trust::unix_peercred::LocalUnixError::PidReuseRaceDetected { .. }
         )
     ));
     Ok(())

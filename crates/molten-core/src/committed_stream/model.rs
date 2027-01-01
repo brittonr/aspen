@@ -15,18 +15,18 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-pub type StreamServiceId = String;
+pub type JournalServiceId = String;
 
 /// The stable identity of a committed change event.
-pub type CommittedChangeRef = String;
+pub type SealedChangeRef = String;
 
 /// One committed service transition.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct CommittedChangeEvent {
+pub struct SealedChangeEvent {
     /// The stable identity of the event. It deduplicates a replayed event.
-    pub event_ref: CommittedChangeRef,
+    pub event_ref: SealedChangeRef,
     /// The service whose transition the event records.
-    pub service_id: StreamServiceId,
+    pub service_id: JournalServiceId,
     /// The stream epoch the event belongs to.
     pub stream_epoch: u64,
     /// The revision the event belongs to.
@@ -42,15 +42,15 @@ pub struct CommittedChangeEvent {
 
 /// A position in the stream.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct StreamCursor {
-    pub service_id: StreamServiceId,
+pub struct JournalCursor {
+    pub service_id: JournalServiceId,
     pub stream_epoch: u64,
     pub revision: u64,
     /// The inclusive lower bound for the next event within this revision.
     pub ordinal: u32,
 }
 
-impl StreamCursor {
+impl JournalCursor {
     /// The cursor that precedes every event of the stream.
     pub fn start(service_id: &str, stream_epoch: u64) -> Self {
         Self {
@@ -62,7 +62,7 @@ impl StreamCursor {
     }
 
     /// The cursor that follows the given event.
-    pub fn after(event: &CommittedChangeEvent) -> Self {
+    pub fn after(event: &SealedChangeEvent) -> Self {
         Self {
             service_id: event.service_id.clone(),
             stream_epoch: event.stream_epoch,
@@ -74,12 +74,12 @@ impl StreamCursor {
 
 /// The retained events and the position of a stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CommittedChangeStream {
-    pub service_id: StreamServiceId,
+pub struct SealedChangeJournal {
+    pub service_id: JournalServiceId,
     pub stream_epoch: u64,
     pub revision: u64,
     /// The retained events, in commit order.
-    pub events: Vec<CommittedChangeEvent>,
+    pub events: Vec<SealedChangeEvent>,
     /// The oldest revision the stream still retains.
     pub first_retained_revision: u64,
     /// The state reference the single owner advanced with the last commit.
@@ -105,16 +105,16 @@ pub struct CommitInput {
 pub enum SubscriptionOutcome {
     /// The events after the cursor, up to the buffer bound.
     Events {
-        events: Vec<CommittedChangeEvent>,
-        next_cursor: StreamCursor,
+        events: Vec<SealedChangeEvent>,
+        next_cursor: JournalCursor,
     },
     /// The cursor is behind the retained window, so the subscriber must take a
     /// fresh snapshot.
-    RetentionGap { resnapshot_from: StreamCursor },
+    RetentionGap { resnapshot_from: JournalCursor },
     /// The cursor belongs to a prior stream epoch.
     StaleEpoch { current_epoch: u64 },
     /// The cursor names another service.
-    ForeignService { service_id: StreamServiceId },
+    ForeignService { service_id: JournalServiceId },
 }
 
 /// A snapshot and the watermark that starts the stream from it.
@@ -124,7 +124,7 @@ pub struct SnapshotWithWatermark {
     pub state_ref: Option<String>,
     /// The position the subscriber starts from. Every change committed after
     /// the snapshot follows it.
-    pub watermark: StreamCursor,
+    pub watermark: JournalCursor,
     /// The revision the snapshot observed.
     pub revision: u64,
 }
@@ -133,7 +133,7 @@ pub struct SnapshotWithWatermark {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeduplicationOutcome {
     /// The events in commit order, without the repeated identities.
-    pub events: Vec<CommittedChangeEvent>,
+    pub events: Vec<SealedChangeEvent>,
     /// The identities that were dropped as repeats.
-    pub duplicate_refs: Vec<CommittedChangeRef>,
+    pub duplicate_refs: Vec<SealedChangeRef>,
 }

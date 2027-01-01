@@ -23,7 +23,9 @@ pub(super) fn field_sequence(
 }
 
 pub(super) fn field_bool(label: &str, value: bool) -> molten_preserves_core::model::PackedValue {
-    molten_preserves_core::build::record(label, vec![molten_preserves_core::build::bool_value(value)])
+    molten_preserves_core::build::record(label, vec![molten_preserves_core::build::bool_value(
+        molten_preserves_core::build::BooleanAtom::from(value),
+    )])
 }
 
 /// Bounded, non-empty strings as string values.

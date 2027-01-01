@@ -108,7 +108,7 @@ pub(super) fn vote_message_value(message: &Message) -> crate::failures::Result<p
         return Ok(crate::codec::record("vote-response", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(voter_id),
-            crate::codec::bool_value(*granted),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(*granted)),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
         ]));
@@ -153,7 +153,7 @@ pub(super) fn append_message_value(message: &Message) -> crate::failures::Result
         return Ok(crate::codec::record("append-response", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(follower_id),
-            crate::codec::bool_value(*success),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(*success)),
             crate::codec::u64_value(*request_prev_log_index),
             crate::codec::u64_value(*match_index),
             crate::codec::u64_value(*conflict_index),
@@ -232,7 +232,7 @@ pub(super) fn snapshot_message_value(message: &Message) -> crate::failures::Resu
             crate::codec::u64_value(*term),
             crate::codec::string(follower_id),
             crate::codec::u64_value(*snapshot_index),
-            crate::codec::bool_value(*accepted),
+            crate::codec::bool_value(crate::codec::BooleanAtom::from(*accepted)),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
         ]));

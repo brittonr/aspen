@@ -14,29 +14,29 @@ fn node_ref() -> DagNodeRef {
     DagNodeRef::new(digest('1')).expect("node")
 }
 
-pub(super) fn request() -> DagSyncRequest {
-    DagSyncRequest {
+pub(super) fn request() -> GraphPullRequest {
+    GraphPullRequest {
         root_refs: vec![DagRootRef::new(digest('2')).expect("root")],
-        strategy: DagSyncStrategy::Full,
-        inventory: DagInventory::default(),
+        strategy: GraphPullStrategy::Full,
+        inventory: GraphInventory::default(),
         progress: None,
         peers: Vec::new(),
         epoch_ref: DagEpochRef::new(digest('3')).expect("epoch"),
         generation: GENERATION,
         policy_ref: DagPolicyRef::new(digest('4')).expect("policy"),
-        bounds: DagBounds::default(),
+        bounds: GraphBounds::default(),
     }
 }
 
-pub(super) fn graph() -> DagGraph {
-    DagGraph {
-        roots: vec![DagRoot {
+pub(super) fn graph() -> PullGraph {
+    PullGraph {
+        roots: vec![GraphRoot {
             root_ref: DagRootRef::new(digest('2')).expect("root"),
             domain: "fixture".to_string(),
             node_ref: node_ref(),
             schema_ref: DagSchemaRef::new(digest('5')).expect("schema"),
         }],
-        nodes: vec![DagNode {
+        nodes: vec![GraphNode {
             node_ref: node_ref(),
             schema_ref: DagSchemaRef::new(digest('5')).expect("schema"),
             payload_ref: Some(DagContentRef::new(digest('6')).expect("content")),
@@ -65,15 +65,15 @@ fn canonical_records_are_stable_and_domain_separated() {
 // r[verify molten.dag_sync.domain_boundary]
 #[test]
 fn receipt_requires_complete_non_claims() {
-    let mut receipt = DagSyncReceipt {
-        decision: DagSyncDecision::Partial,
+    let mut receipt = GraphPullReceipt {
+        decision: GraphPullDecision::Partial,
         plan_ref: None,
         epoch_ref: DagEpochRef::new(digest('3')).expect("epoch"),
         generation: GENERATION,
-        strategy: DagSyncStrategy::Full,
+        strategy: GraphPullStrategy::Full,
         requested: 1,
         verified: 0,
-        missing: vec![DagObjectRef::Node(node_ref())],
+        missing: vec![GraphObjectRef::Node(node_ref())],
         issues: Vec::new(),
         non_claims: DAG_SYNC_NON_CLAIMS.iter().map(ToString::to_string).collect(),
     };
@@ -85,7 +85,7 @@ fn receipt_requires_complete_non_claims() {
 pub(super) struct Authority;
 
 impl DagAuthorityPort for Authority {
-    fn observe_authority(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagAuthorityObservation> {
+    fn observe_authority(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagAuthorityObservation> {
         Ok(DagAuthorityObservation {
             authority_ref: digest('7'),
             plan_ref: plan.plan_ref.clone(),
@@ -99,7 +99,7 @@ impl DagAuthorityPort for Authority {
 pub(super) struct Resources;
 
 impl DagResourcePort for Resources {
-    fn reserve(&mut self, plan: &DagSyncPlan) -> molten_node_host::error::Result<DagResourceObservation> {
+    fn reserve(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagResourceObservation> {
         Ok(DagResourceObservation {
             reservation_ref: digest('8'),
             plan_ref: plan.plan_ref.clone(),
@@ -109,7 +109,7 @@ impl DagResourcePort for Resources {
 
     fn confirm(
         &mut self,
-        plan: &DagSyncPlan,
+        plan: &GraphPullPlan,
         _reservation_ref: &str,
     ) -> molten_node_host::error::Result<DagResourceObservation> {
         self.reserve(plan)
@@ -122,7 +122,7 @@ pub(super) struct Transport {
 }
 
 impl DagTransportPort for Transport {
-    fn request(&mut self, request: &DagFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome> {
+    fn request(&mut self, request: &GraphFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome> {
         if self.defer_after == Some(self.calls) {
             return Ok(DagTransferOutcome::Deferred(digest('a')));
         }
@@ -143,11 +143,11 @@ pub(super) struct Content {
 impl DagContentVerificationPort for Content {
     fn verify(
         &mut self,
-        plan: &DagSyncPlan,
+        plan: &GraphPullPlan,
         envelope: &DagTransportEnvelope,
         _authority_ref: &str,
-    ) -> molten_node_host::error::Result<DagResponseObservation> {
-        Ok(DagResponseObservation {
+    ) -> molten_node_host::error::Result<GraphResponseObservation> {
+        Ok(GraphResponseObservation {
             epoch_ref: plan.epoch_ref.clone(),
             generation: plan.generation,
             object_ref: envelope.object_ref.clone(),
@@ -160,17 +160,17 @@ impl DagContentVerificationPort for Content {
 }
 
 pub(super) struct Progress {
-    pub(super) loaded: Option<DagSyncProgress>,
-    pub(super) stored: Vec<DagSyncProgress>,
+    pub(super) loaded: Option<GraphPullProgress>,
+    pub(super) stored: Vec<GraphPullProgress>,
     pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<&'static str>>>,
 }
 
 impl DagProgressPort for Progress {
-    fn load(&mut self, _epoch_ref: &DagEpochRef) -> molten_node_host::error::Result<Option<DagSyncProgress>> {
+    fn load(&mut self, _epoch_ref: &DagEpochRef) -> molten_node_host::error::Result<Option<GraphPullProgress>> {
         Ok(self.loaded.clone())
     }
 
-    fn store(&mut self, progress: &DagSyncProgress) -> molten_node_host::error::Result<String> {
+    fn store(&mut self, progress: &GraphPullProgress) -> molten_node_host::error::Result<String> {
         self.events.borrow_mut().push("store-progress");
         self.stored.push(progress.clone());
         Ok(digest('c'))
@@ -237,7 +237,7 @@ fn receiver_driven_shell_persists_each_verified_object_and_receipt_last() {
         receipts: &mut receipts,
     })
     .expect("complete DAG sync");
-    assert_eq!(outcome.receipt.decision, DagSyncDecision::Complete);
+    assert_eq!(outcome.receipt.decision, GraphPullDecision::Complete);
     assert!(outcome.receipt.missing.is_empty());
     assert_eq!(progress.stored.len(), outcome.plan.requests.len());
     assert_eq!(receipts.count, 1);

@@ -23,16 +23,29 @@ pub const fn facade_postpones(profile: super::FacadeProfile) -> bool {
     matches!(profile, super::FacadeProfile::StateMachine)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum TurnCompletion {
+    InProgress,
+    Completed,
+}
+
 /// The task completion decision for one admitted turn.
 ///
 /// A successful completion moves the task to the stopped phase without
 /// consuming the restart budget, and any further event is rejected because the
 /// task is already complete.
-pub fn task_completion_decision(facade: &super::AdmittedFacadeManifest, completed: bool) -> Option<&'static str> {
+pub fn task_completion_decision(
+    facade: &super::AdmittedFacadeManifest,
+    completion: TurnCompletion,
+) -> Option<&'static str> {
     if facade.profile != super::FacadeProfile::Task {
         return None;
     }
-    if completed { Some(TASK_COMPLETED_PHASE) } else { None }
+    match completion {
+        TurnCompletion::Completed => Some(TASK_COMPLETED_PHASE),
+        TurnCompletion::InProgress => None,
+    }
 }
 
 /// The lifecycle events that stop a completed task.

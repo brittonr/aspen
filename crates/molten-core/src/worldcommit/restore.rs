@@ -19,11 +19,11 @@ pub fn validate_closure(request: &super::ClosureRequest) -> super::ClosureReport
             issues,
         };
     }
-    let core = match super::validate_and_normalize_core(&request.core, &request.bounds) {
+    let core = match super::validate_and_normalize_base(&request.core, &request.bounds) {
         Ok(core) => core,
         Err(core_issues) => {
             // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
-            issues.extend(core_issues.into_iter().map(super::ClosureIssue::InvalidCore));
+            issues.extend(core_issues.into_iter().map(super::ClosureError::InvalidCore));
             request.core.clone()
         }
     };
@@ -41,9 +41,9 @@ pub fn validate_closure(request: &super::ClosureRequest) -> super::ClosureReport
 }
 
 // r[impl molten.world_commit.restore]
-pub fn plan_restore(
+pub fn plan_recover(
     commit_ref: &super::WorldCommitRef,
-    core: &super::WorldCommitCore,
+    core: &super::RevisionBase,
     closure: &super::ClosureReport,
 ) -> Result<super::RestorePlan, super::RestoreIssue> {
     if closure.commit_ref != *commit_ref {
@@ -52,7 +52,7 @@ pub fn plan_restore(
     if !closure.complete {
         return Err(super::RestoreIssue::IncompleteClosure(closure.issues.clone()));
     }
-    let core = super::validate_and_normalize_core(core, &super::protocol_bounds())
+    let core = super::validate_and_normalize_base(core, &super::protocol_bounds())
         .map_err(|_| super::RestoreIssue::InvalidCore)?;
     let mut steps = Vec::with_capacity(core.roots.len().saturating_add(TERMINAL_RESTORE_STEP_COUNT));
     for (kind, step) in [
@@ -102,14 +102,14 @@ pub fn plan_restore(
     })
 }
 
-fn validate_closure_bound(request: &super::ClosureRequest) -> Vec<super::ClosureIssue> {
+fn validate_closure_bound(request: &super::ClosureRequest) -> Vec<super::ClosureError> {
     let bound_issues = super::validate_bounds(&request.bounds);
     if !bound_issues.is_empty() {
-        return bound_issues.into_iter().map(super::ClosureIssue::InvalidCore).collect();
+        return bound_issues.into_iter().map(super::ClosureError::InvalidCore).collect();
     }
     let direct_objects = request.roots.len().saturating_add(request.parent_graph.len());
     if direct_objects > request.bounds.max_closure_objects {
-        return vec![super::ClosureIssue::BoundExceeded {
+        return vec![super::ClosureError::BoundExceeded {
             field: "closure-objects",
             actual: direct_objects,
             maximum: request.bounds.max_closure_objects,
@@ -123,7 +123,7 @@ fn validate_closure_bound(request: &super::ClosureRequest) -> Vec<super::Closure
         .max()
         .unwrap_or(0);
     if actual_parent_max > request.bounds.max_parents {
-        return vec![super::ClosureIssue::BoundExceeded {
+        return vec![super::ClosureError::BoundExceeded {
             field: "parent-edges-per-commit",
             actual: actual_parent_max,
             maximum: request.bounds.max_parents,
@@ -136,7 +136,7 @@ fn validate_closure_bound(request: &super::ClosureRequest) -> Vec<super::Closure
         .fold(request.core.parents.len(), usize::saturating_add);
     let observed = direct_objects.saturating_add(parent_edges);
     if observed > request.bounds.max_closure_objects {
-        return vec![super::ClosureIssue::BoundExceeded {
+        return vec![super::ClosureError::BoundExceeded {
             field: "closure-objects-and-edges",
             actual: observed,
             maximum: request.bounds.max_closure_objects,
@@ -147,42 +147,42 @@ fn validate_closure_bound(request: &super::ClosureRequest) -> Vec<super::Closure
 
 fn validate_root_objects(
     request: &super::ClosureRequest,
-    core: &super::WorldCommitCore,
-) -> (Option<super::RootKind>, Vec<super::ClosureIssue>) {
+    core: &super::RevisionBase,
+) -> (Option<super::RootKind>, Vec<super::ClosureError>) {
     let mut issues = Vec::with_capacity(request.roots.len().saturating_add(core.roots.len()));
     let mut observations = alloc::collections::BTreeMap::new();
     for observation in &request.roots {
         let kind = observation.root.kind();
         if observations.insert(kind, observation).is_some() {
-            issues.push(super::ClosureIssue::DuplicateRootObservation(kind));
+            issues.push(super::ClosureError::DuplicateRootObservation(kind));
         }
         if super::root_for_kind(&core.roots, kind).is_none() {
-            issues.push(super::ClosureIssue::UnexpectedRootObservation(kind));
+            issues.push(super::ClosureError::UnexpectedRootObservation(kind));
         }
     }
     let mut first_missing = None;
     for root in &core.roots {
         let kind = root.kind();
         let Some(observation) = observations.get(&kind) else {
-            issues.push(super::ClosureIssue::MissingRootObject(kind));
+            issues.push(super::ClosureError::MissingRootObject(kind));
             first_missing.get_or_insert(kind);
             continue;
         };
         if !observation.object_present {
-            issues.push(super::ClosureIssue::MissingRootObject(kind));
+            issues.push(super::ClosureError::MissingRootObject(kind));
             first_missing.get_or_insert(kind);
         }
         if observation.root != *root || !observation.identity_matches {
-            issues.push(super::ClosureIssue::RootIdentityMismatch(kind));
+            issues.push(super::ClosureError::RootIdentityMismatch(kind));
         }
         if !observation.schema_matches {
-            issues.push(super::ClosureIssue::RootSchemaMismatch(kind));
+            issues.push(super::ClosureError::RootSchemaMismatch(kind));
         }
     }
     (first_missing, issues)
 }
 
-fn validate_parent_graph(request: &super::ClosureRequest, core: &super::WorldCommitCore) -> Vec<super::ClosureIssue> {
+fn validate_parent_graph(request: &super::ClosureRequest, core: &super::RevisionBase) -> Vec<super::ClosureError> {
     let mut issues = Vec::with_capacity(request.parent_graph.len().saturating_add(core.parents.len()));
     let mut graph = alloc::collections::BTreeMap::<super::WorldCommitRef, Vec<super::WorldCommitRef>>::new();
     graph.insert(request.commit_ref.clone(), core.parents.clone());
@@ -199,7 +199,7 @@ fn validate_parent_graph(request: &super::ClosureRequest, core: &super::WorldCom
     for (commit_ref, parents) in &graph {
         for parent in parents {
             if !graph.contains_key(parent) {
-                issues.push(super::ClosureIssue::MissingParentObservation(format!(
+                issues.push(super::ClosureError::MissingParentObservation(format!(
                     "{} -> {}",
                     commit_ref.as_str(),
                     parent.as_str()
@@ -212,24 +212,24 @@ fn validate_parent_graph(request: &super::ClosureRequest, core: &super::WorldCom
     issues.extend(
         graph::unreachable_observations(&request.commit_ref, &graph)
             .into_iter()
-            .map(|unreachable| super::ClosureIssue::UnreachableParentObservation(unreachable.as_str().to_string())),
+            .map(|unreachable| super::ClosureError::UnreachableParentObservation(unreachable.as_str().to_string())),
     );
     if let Some(cycle) = graph::first_cycle(&request.commit_ref, &graph) {
-        issues.push(super::ClosureIssue::ParentCycle(cycle.as_str().to_string()));
+        issues.push(super::ClosureError::ParentCycle(cycle.as_str().to_string()));
     }
     issues
 }
 
-fn duplicate_parent_observation_issue(commit_ref: &super::WorldCommitRef) -> super::ClosureIssue {
-    super::ClosureIssue::DuplicateParentObservation(commit_ref.as_str().to_string())
+fn duplicate_parent_observation_issue(commit_ref: &super::WorldCommitRef) -> super::ClosureError {
+    super::ClosureError::DuplicateParentObservation(commit_ref.as_str().to_string())
 }
 
-fn missing_parent_object_issue(commit_ref: &super::WorldCommitRef) -> super::ClosureIssue {
-    super::ClosureIssue::MissingParentObject(commit_ref.as_str().to_string())
+fn missing_parent_object_issue(commit_ref: &super::WorldCommitRef) -> super::ClosureError {
+    super::ClosureError::MissingParentObject(commit_ref.as_str().to_string())
 }
 
 fn build_root_step(
-    core: &super::WorldCommitCore,
+    core: &super::RevisionBase,
     kind: super::RootKind,
     step: super::RestoreStepKind,
 ) -> Result<super::RestoreStep, super::RestoreIssue> {
@@ -241,7 +241,7 @@ fn build_root_step(
 }
 
 fn build_optional_root_step(
-    core: &super::WorldCommitCore,
+    core: &super::RevisionBase,
     kind: super::RootKind,
     step: super::RestoreStepKind,
 ) -> Option<super::RestoreStep> {

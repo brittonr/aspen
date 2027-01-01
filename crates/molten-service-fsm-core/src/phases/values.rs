@@ -93,7 +93,7 @@ pub(crate) fn receipt_trailer(decision: &str, diagnostics: &[String], logical_st
 /// The lifecycle check set every lifecycle record carries.
 pub(crate) fn lifecycle_checks() -> PackedValue {
     record("checks", vec![
-        bool_value(true),
+        true_value(),
         sequence(vec![
             string("molten-lifecycle-local-semantics"),
             string("no-otp-compatibility-claim"),

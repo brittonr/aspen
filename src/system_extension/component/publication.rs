@@ -17,7 +17,7 @@ pub(super) fn publish_outcome_values(
 
 fn publish_single_outcome_value(
     values: &mut dyn crate::system_extension::NativeCallbackValuePort,
-    value: &crate::system_extension::NativeCallbackValue,
+    value: &crate::system_extension::GuestCallbackValue,
     maximum: u64,
     observation: &mut super::HostedObservation,
 ) -> Result<(), String> {

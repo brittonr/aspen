@@ -128,7 +128,7 @@ fn inspect(path: &std::path::Path) -> molten::failures::Result<()> {
 fn compatibility(source: &std::path::Path, destination: &std::path::Path) -> molten::failures::Result<()> {
     let (descriptor, _) = ops::load_descriptor(source)?;
     let (target, _) = ops::load_descriptor(destination)?;
-    let report = molten_core::world_snapshot::validate_snapshot(&descriptor, &target.cohort);
+    let report = molten_core::world_snapshot::validate_checkpoint(&descriptor, &target.cohort);
     let canonical = molten::world_snapshot::canonical_snapshot_compatibility(&report)?;
     println!("compatibility_ref={}", canonical.artifact_ref);
     println!("verdict={}", report.verdict.as_str());
@@ -149,14 +149,17 @@ fn restore_plan(
 ) -> molten::failures::Result<()> {
     let (descriptor, _) = ops::load_descriptor(source)?;
     let (target, _) = ops::load_descriptor(destination)?;
-    let plan = molten_core::world_snapshot::plan_restore(&descriptor, &target.cohort, current_admission).map_err(
-        |report| {
-            molten::failures::Failure::invalid_harness(format!(
-                "world snapshot restore planning denied: {:?}",
-                report.issues
-            ))
-        },
-    )?;
+    let admission = if current_admission {
+        molten_core::world_snapshot::CurrentAdmission::Admitted
+    } else {
+        molten_core::world_snapshot::CurrentAdmission::Denied
+    };
+    let plan = molten_core::world_snapshot::plan_recover(&descriptor, &target.cohort, admission).map_err(|report| {
+        molten::failures::Failure::invalid_harness(format!(
+            "world snapshot restore planning denied: {:?}",
+            report.issues
+        ))
+    })?;
     let canonical = molten::world_snapshot::canonical_snapshot_restore_plan(&plan)?;
     ops::write_optional(out, &canonical.bytes)?;
     println!("restore_plan_ref={}", canonical.artifact_ref);

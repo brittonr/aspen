@@ -2,10 +2,10 @@ use super::*;
 
 #[derive(Default)]
 pub(super) struct Memory {
-    pub(super) objects: std::collections::BTreeMap<molten_core::world_commit::WorldRootRef, Vec<u8>>,
+    pub(super) objects: std::collections::BTreeMap<molten_core::world_commit::RevisionRootRef, Vec<u8>>,
     pub(super) commits: std::collections::BTreeMap<
         molten_core::world_commit::WorldCommitRef,
-        Vec<molten_core::world_commit::WorldRootRef>,
+        Vec<molten_core::world_commit::RevisionRootRef>,
     >,
     pub(super) heads: Vec<molten_core::world_commit::WorldCommitRef>,
     pub(super) parents: Vec<molten_core::world_commit::WorldCommitRef>,
@@ -24,14 +24,14 @@ pub(super) fn schema_ref(label: &str) -> WorldMergeSchemaRef {
 pub(super) fn head(label: &str) -> molten_core::world_commit::WorldCommitRef {
     molten_core::world_commit::WorldCommitRef::new(identity(label.as_bytes())).expect("head")
 }
-pub(super) fn stored_value(memory: &mut Memory, schema: &str, bytes: &[u8]) -> WorldMergeValue {
-    let root = molten_core::world_commit::WorldRootRef::parse(
+pub(super) fn stored_value(memory: &mut Memory, schema: &str, bytes: &[u8]) -> JoinValue {
+    let root = molten_core::world_commit::RevisionRootRef::parse(
         molten_core::world_commit::RootKind::DurableState,
         identity(bytes),
     )
     .expect("root");
     memory.objects.insert(root.clone(), bytes.to_vec());
-    WorldMergeValue {
+    JoinValue {
         root: Some(root),
         schema_ref: Some(schema_ref(schema)),
         available: true,
@@ -40,32 +40,32 @@ pub(super) fn stored_value(memory: &mut Memory, schema: &str, bytes: &[u8]) -> W
     }
 }
 
-pub(super) fn fixture() -> (WorldMergeRequest, std::rc::Rc<std::cell::RefCell<Memory>>) {
+pub(super) fn fixture() -> (JoinRequest, std::rc::Rc<std::cell::RefCell<Memory>>) {
     let mut memory = Memory::default();
     let target = stored_value(&mut memory, "v2", b"modern-base");
     let source = stored_value(&mut memory, "v1", b"legacy-left");
     memory.heads = vec![head("left"), head("right")];
-    let request = WorldMergeRequest {
+    let request = JoinRequest {
         base_head: head("base"),
         source_heads: memory.heads.clone(),
         common_ancestor_verified: true,
         common_ancestor_ambiguous: false,
-        roots: vec![WorldMergeRootInput {
+        roots: vec![JoinRootInput {
             kind: molten_core::world_commit::RootKind::DurableState,
             base: target.clone(),
             left: source,
             right: target,
         }],
-        profile: WorldMergeProfile {
+        profile: JoinProfile {
             profile_ref: WorldMergeProfileRef::new(identity(b"profile")).expect("profile"),
             policy_ref: WorldMergePolicyRef::new(identity(b"policy")).expect("policy"),
             root_modes: std::collections::BTreeMap::from([(
                 molten_core::world_commit::RootKind::DurableState,
-                WorldMergeMode::AncestorReplacement,
+                JoinMode::AncestorReplacement,
             )]),
             migrations: std::collections::BTreeMap::from([(
                 molten_core::world_commit::RootKind::DurableState,
-                WorldMigrationBinding {
+                JoinMigrationBinding {
                     plan_ref: WorldMigrationPlanRef::new(identity(b"migration")).expect("migration"),
                     profile_id: "v1-to-v2".to_string(),
                     source_schema: schema_ref("v1"),
@@ -75,7 +75,7 @@ pub(super) fn fixture() -> (WorldMergeRequest, std::rc::Rc<std::cell::RefCell<Me
             )]),
             handlers: std::collections::BTreeMap::new(),
         },
-        bounds: WorldMergeBounds::standard(),
+        bounds: JoinBounds::standard(),
     };
     (request, std::rc::Rc::new(std::cell::RefCell::new(memory)))
 }
@@ -83,7 +83,7 @@ pub(super) fn fixture() -> (WorldMergeRequest, std::rc::Rc<std::cell::RefCell<Me
 impl WorldMergeObjectPort for MemoryPort {
     fn load_root(
         &mut self,
-        root: &molten_core::world_commit::WorldRootRef,
+        root: &molten_core::world_commit::RevisionRootRef,
         _: u64,
     ) -> Result<Vec<u8>, WorldMergePortError> {
         self.0
@@ -98,8 +98,9 @@ impl WorldMergeObjectPort for MemoryPort {
         kind: molten_core::world_commit::RootKind,
         _: &WorldMergeSchemaRef,
         bytes: &[u8],
-    ) -> Result<molten_core::world_commit::WorldRootRef, WorldMergePortError> {
-        let root = molten_core::world_commit::WorldRootRef::parse(kind, identity(bytes)).expect("persisted identity");
+    ) -> Result<molten_core::world_commit::RevisionRootRef, WorldMergePortError> {
+        let root =
+            molten_core::world_commit::RevisionRootRef::parse(kind, identity(bytes)).expect("persisted identity");
         let mut memory = self.0.borrow_mut();
         memory.objects.insert(root.clone(), bytes.to_vec());
         memory.events.push("persist");
@@ -111,7 +112,7 @@ impl WorldMergeCommitPort for MemoryPort {
         &mut self,
         base: &molten_core::world_commit::WorldCommitRef,
         sources: &[molten_core::world_commit::WorldCommitRef],
-        roots: &[molten_core::world_commit::WorldRootRef],
+        roots: &[molten_core::world_commit::RevisionRootRef],
     ) -> Result<molten_core::world_commit::WorldCommitRef, WorldMergePortError> {
         let mut memory = self.0.borrow_mut();
         for root in roots {
@@ -143,7 +144,7 @@ impl WorldMergeAuthorityPort for MemoryPort {
 impl WorldMergeHandlerPort for MemoryPort {
     fn load_handler(
         &mut self,
-        _: &WorldApplicationHandlerProfile,
+        _: &JoinApplicationHandlerProfile,
     ) -> Result<Box<dyn WorldMergeHandler>, WorldMergePortError> {
         self.0.borrow_mut().handler_calls += 1;
         Err(WorldMergePortError::new("handler", "unexpected handler execution"))
@@ -157,16 +158,16 @@ pub(super) struct MigrationAdapter {
 impl WorldMergeMigrationPort for MigrationAdapter {
     fn materialize_migration(
         &mut self,
-        conversion: &AdmittedWorldMigration,
+        conversion: &AdmittedJoinEvolution,
         source: &[u8],
-    ) -> Result<WorldMigrationResult, WorldMergePortError> {
+    ) -> Result<JoinEvolutionResult, WorldMergePortError> {
         self.calls += 1;
         assert_eq!(source, b"legacy-left", "adapter must receive original source bytes");
         if self.case == "adapter-failure" {
             return Err(WorldMergePortError::new("adapter", "injected failure"));
         }
         let mut result =
-            WorldMigrationResult::new(conversion, b"modern-left".to_vec(), std::collections::BTreeMap::new())
+            JoinEvolutionResult::new(conversion, b"modern-left".to_vec(), std::collections::BTreeMap::new())
                 .map_err(|issue| WorldMergePortError::new("result", format!("{issue:?}")))?;
         match self.case {
             "empty" => result.canonical_bytes.clear(),
@@ -187,7 +188,7 @@ impl WorldMergeMigrationPort for MigrationAdapter {
 }
 
 pub(super) fn prepare_and_publish(
-    request: &WorldMergeRequest,
+    request: &JoinRequest,
     memory: &std::rc::Rc<std::cell::RefCell<Memory>>,
     adapter: &mut MigrationAdapter,
 ) -> bool {
@@ -211,8 +212,8 @@ pub(super) fn prepare_and_publish(
     }
 }
 
-pub(super) fn attach_schema_app_handler(request: &mut WorldMergeRequest) {
-    let application = WorldApplicationHandlerProfile {
+pub(super) fn attach_schema_app_handler(request: &mut JoinRequest) {
+    let application = JoinApplicationHandlerProfile {
         handler_ref: WorldMergeHandlerRef::new(identity(b"app-handler")).expect("handler"),
         behavior_ref: WorldMergeHandlerRef::new(identity(b"app-behavior")).expect("behavior"),
         input_schema: schema_ref("app"),
@@ -224,19 +225,22 @@ pub(super) fn attach_schema_app_handler(request: &mut WorldMergeRequest) {
     request
         .profile
         .root_modes
-        .insert(molten_core::world_commit::RootKind::Schema, WorldMergeMode::ApplicationHandler);
+        .insert(molten_core::world_commit::RootKind::Schema, JoinMode::ApplicationHandler);
     request.profile.handlers.insert(molten_core::world_commit::RootKind::Schema, application);
-    let app_value = WorldMergeValue {
+    let app_value = JoinValue {
         root: Some(
-            molten_core::world_commit::WorldRootRef::parse(molten_core::world_commit::RootKind::Schema, identity(b"a"))
-                .expect("app root"),
+            molten_core::world_commit::RevisionRootRef::parse(
+                molten_core::world_commit::RootKind::Schema,
+                identity(b"a"),
+            )
+            .expect("app root"),
         ),
         schema_ref: Some(schema_ref("app")),
         available: true,
         canonical_bytes: Some(b"a".to_vec()),
         keyed_values: std::collections::BTreeMap::new(),
     };
-    request.roots.push(WorldMergeRootInput {
+    request.roots.push(JoinRootInput {
         kind: molten_core::world_commit::RootKind::Schema,
         base: app_value.clone(),
         left: app_value.clone(),

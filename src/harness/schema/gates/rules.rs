@@ -140,17 +140,17 @@ fn deny_rule_value(rule: &crate::engine::AdmissionDenyRule) -> crate::failures::
 }
 
 pub(in super::super) fn optional_policy_string(value: Option<&str>) -> preserves::IOValue {
-    value.map_or_else(|| crate::codec::bool_value(false), crate::codec::string)
+    value.map_or_else(|| crate::codec::false_value(), crate::codec::string)
 }
 
 pub(in super::super) fn optional_policy_action(value: Option<&crate::engine::AdmissionAction>) -> preserves::IOValue {
-    value.map_or_else(|| crate::codec::bool_value(false), |action| crate::codec::string(action.as_str()))
+    value.map_or_else(|| crate::codec::false_value(), |action| crate::codec::string(action.as_str()))
 }
 
 pub(in super::super) fn optional_policy_runtime_value(
     value: Option<&crate::testbed::nucleus::RuntimeValue>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    value.map_or_else(|| Ok(crate::codec::bool_value(false)), crate::engine::runtime_value_iovalue)
+    value.map_or_else(|| Ok(crate::codec::false_value()), crate::engine::runtime_value_iovalue)
 }
 
 fn policy_gate_checks_value() -> preserves::IOValue {

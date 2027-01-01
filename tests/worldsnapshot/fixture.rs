@@ -25,7 +25,7 @@ struct Fixture {
     signer: ed25519_dalek::SigningKey,
     key: String,
     image: molten::world_snapshot::LogicalRuntimeImage,
-    descriptor: molten_core::world_snapshot::SnapshotDescriptor,
+    descriptor: molten_core::world_snapshot::CheckpointDescriptor,
     destination_ref: String,
     current: molten::world_snapshot::LocalCurrentAdmission,
 }

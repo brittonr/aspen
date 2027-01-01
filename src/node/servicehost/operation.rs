@@ -11,7 +11,7 @@ pub enum Invocation {
     Submit {
         member: String,
         work: crate::system_extension::WorkPresentation,
-        payload: crate::system_extension::NativeCallbackValue,
+        payload: crate::system_extension::GuestCallbackValue,
     },
     Readmit {
         member: String,
@@ -139,7 +139,7 @@ fn work(value: &Field) -> crate::failures::Result<crate::system_extension::WorkP
     })
 }
 
-fn payload(value: &Field) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+fn payload(value: &Field) -> crate::failures::Result<crate::system_extension::GuestCallbackValue> {
     let value = crate::codec::value_to_iovalue(value);
     let fields = crate::codec::simple_record_fields(&value, "node-service-host-value-v1", 2)?;
     let values = crate::codec::required_sequence_field(&fields[1], "materialized payload")?;
@@ -150,7 +150,7 @@ fn payload(value: &Field) -> crate::failures::Result<crate::system_extension::Na
         .iter()
         .map(|field| u8::try_from(number(field)?).map_err(|_| super::invalid("payload value is outside byte range")))
         .collect::<crate::failures::Result<Vec<_>>>()?;
-    let payload = crate::system_extension::NativeCallbackValue {
+    let payload = crate::system_extension::GuestCallbackValue {
         value_ref: reference(&fields[0])?,
         bytes,
     };
@@ -159,10 +159,10 @@ fn payload(value: &Field) -> crate::failures::Result<crate::system_extension::Na
     Ok(payload)
 }
 
-fn ingress(value: &Field) -> crate::failures::Result<crate::system_extension::NativeIngressEnvelope> {
+fn ingress(value: &Field) -> crate::failures::Result<crate::system_extension::GuestIngressEnvelope> {
     let value = crate::codec::value_to_iovalue(value);
     let fields = crate::codec::simple_record_fields(&value, "node-service-host-ingress-v1", 13)?;
-    Ok(crate::system_extension::NativeIngressEnvelope {
+    Ok(crate::system_extension::GuestIngressEnvelope {
         schema: crate::system_extension::NATIVE_INGRESS_SCHEMA.to_string(),
         request_ref: reference(&fields[0])?,
         endpoint_ref: reference(&fields[1])?,

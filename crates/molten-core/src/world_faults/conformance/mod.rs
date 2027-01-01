@@ -4,8 +4,8 @@ use crate::no_std_prelude::*;
 mod comparison;
 mod receipt;
 
-pub use comparison::compare_world_fault_observation;
-pub use receipt::validate_world_fault_receipt;
+pub use comparison::compare_chaos_observation;
+pub use receipt::validate_chaos_voucher;
 
 use super::*;
 
@@ -63,18 +63,18 @@ pub fn classify_transactional_recovery(
 }
 
 // r[impl molten.world_faults.receipt]
-pub fn build_world_fault_conformance_receipt(
-    inventory: &WorldMutationInventory,
-    profile: &WorldFaultProfile,
-    observations: &[WorldOperationObservation],
+pub fn build_chaos_compliance_receipt(
+    inventory: &ChaosMutationInventory,
+    profile: &ChaosSpec,
+    observations: &[ChaosOperationSighting],
     schedule_results: Vec<ConcurrentScheduleResult>,
-    subscriber_observation: Option<CommittedSubscriberObservation>,
-) -> Result<WorldFaultConformanceReceipt, Vec<WorldFaultIssue>> {
+    subscriber_observation: Option<CommittedSubscriberSighting>,
+) -> Result<ChaosConformanceReceipt, Vec<ChaosError>> {
     let inventory_ref = validate_receipt_inputs(inventory, profile, observations)?;
-    let profile_ref = identify_world_fault_profile(profile)?;
+    let profile_ref = identify_chaos_profile(profile)?;
     let (results, unsupported_rows) = evaluate_profile_cases(inventory, profile, observations)?;
     let normalized_schedule_results = normalize_schedule_results(profile, schedule_results);
-    let subscriber = evaluate_committed_subscriber(&profile.subscriber, subscriber_observation);
+    let subscriber = evaluate_committed_listener(&profile.subscriber, subscriber_observation);
     let is_failed = results.iter().any(|result| result.disposition == ConformanceDisposition::Failed)
         || normalized_schedule_results
             .iter()
@@ -84,8 +84,8 @@ pub fn build_world_fault_conformance_receipt(
         .schedules
         .iter()
         .map(identify_concurrent_schedule)
-        .collect::<Result<Vec<_>, Vec<WorldFaultIssue>>>()?;
-    let receipt = WorldFaultConformanceReceipt {
+        .collect::<Result<Vec<_>, Vec<ChaosError>>>()?;
+    let receipt = ChaosConformanceReceipt {
         schema: WORLD_FAULT_RECEIPT_SCHEMA,
         source_revision: profile.source_revision.clone(),
         inventory_ref,
@@ -106,19 +106,19 @@ pub fn build_world_fault_conformance_receipt(
         cleanup_authorized_by_evidence: false,
         non_claims: REQUIRED_WORLD_FAULT_NON_CLAIMS.to_vec(),
     };
-    let issues = validate_world_fault_receipt(&receipt, profile);
+    let issues = validate_chaos_voucher(&receipt, profile);
     if issues.is_empty() { Ok(receipt) } else { Err(issues) }
 }
 
 fn validate_receipt_inputs(
-    inventory: &WorldMutationInventory,
-    profile: &WorldFaultProfile,
-    observations: &[WorldOperationObservation],
-) -> Result<String, Vec<WorldFaultIssue>> {
-    let mut structural = validate_world_mutation_inventory(inventory, &registered_world_mutation_names());
-    structural.extend(validate_world_fault_profile(profile));
+    inventory: &ChaosMutationInventory,
+    profile: &ChaosSpec,
+    observations: &[ChaosOperationSighting],
+) -> Result<String, Vec<ChaosError>> {
+    let mut structural = validate_chaos_mutation_manifest(inventory, &registered_chaos_mutation_names());
+    structural.extend(validate_chaos_profile(profile));
     if observations.len() > profile.limits.max_observations {
-        structural.push(WorldFaultIssue::BoundExceeded {
+        structural.push(ChaosError::BoundExceeded {
             field: "observations",
             actual: observations.len(),
             maximum: profile.limits.max_observations,
@@ -127,12 +127,12 @@ fn validate_receipt_inputs(
     let mut observed_case_ids = alloc::collections::BTreeSet::new();
     for observation in observations {
         if !observed_case_ids.insert(observation.case_id.as_str()) {
-            structural.push(WorldFaultIssue::DuplicateObservation(observation.case_id.clone()));
+            structural.push(ChaosError::DuplicateObservation(observation.case_id.clone()));
         }
     }
-    let inventory_ref = identify_world_mutation_inventory(inventory)?;
+    let inventory_ref = identify_chaos_mutation_inventory(inventory)?;
     if inventory_ref != profile.inventory_ref {
-        structural.push(WorldFaultIssue::MalformedReference {
+        structural.push(ChaosError::MalformedReference {
             field: "profile-inventory-ref",
             value: profile.inventory_ref.clone(),
         });
@@ -146,19 +146,19 @@ fn validate_receipt_inputs(
 }
 
 fn evaluate_profile_cases(
-    inventory: &WorldMutationInventory,
-    profile: &WorldFaultProfile,
-    observations: &[WorldOperationObservation],
-) -> Result<(Vec<WorldFaultConformanceResult>, Vec<UnsupportedConformanceRow>), Vec<WorldFaultIssue>> {
+    inventory: &ChaosMutationInventory,
+    profile: &ChaosSpec,
+    observations: &[ChaosOperationSighting],
+) -> Result<(Vec<ChaosConformanceResult>, Vec<UnsupportedConformanceRow>), Vec<ChaosError>> {
     let observations = comparison::observations_by_case(observations);
     let rows = inventory.rows.iter().map(|row| (row.mutation, row)).collect::<alloc::collections::BTreeMap<_, _>>();
     let mut results = Vec::with_capacity(profile.cases.len());
     let mut unsupported_rows = Vec::with_capacity(profile.limits.max_unsupported_rows);
     for case in &profile.cases {
         let Some(row) = rows.get(&case.mutation) else {
-            return Err(vec![WorldFaultIssue::MissingMutation(case.mutation)]);
+            return Err(vec![ChaosError::MissingMutation(case.mutation)]);
         };
-        if row.support == MutationSupport::UnsupportedIndependentWitness {
+        if row.support == TamperSupport::UnsupportedIndependentWitness {
             unsupported_rows.push(UnsupportedConformanceRow {
                 mutation: case.mutation,
                 case_id: case.case_id.clone(),
@@ -169,7 +169,7 @@ fn evaluate_profile_cases(
         results.push(comparison::compare_case(case, observations.get(&case.case_id).copied()));
     }
     unsupported_rows.push(UnsupportedConformanceRow {
-        mutation: WorldMutationKind::Capture,
+        mutation: ChaosTamperKind::Capture,
         case_id: PHYSICAL_FAILURE_PROFILE_CASE.to_string(),
         reason: UnsupportedReason::PhysicalFailureProfileNotExercised,
     });
@@ -177,7 +177,7 @@ fn evaluate_profile_cases(
 }
 
 fn normalize_schedule_results(
-    profile: &WorldFaultProfile,
+    profile: &ChaosSpec,
     mut schedule_results: Vec<ConcurrentScheduleResult>,
 ) -> Vec<ConcurrentScheduleResult> {
     let expected_schedules = profile
@@ -200,8 +200,8 @@ fn normalize_schedule_results(
     schedule_results
 }
 
-fn missing_schedule_result(schedule_id: &str, mutation: WorldMutationKind) -> ConcurrentScheduleResult {
-    let is_witness = mutation == WorldMutationKind::Witness;
+fn missing_schedule_result(schedule_id: &str, mutation: ChaosTamperKind) -> ConcurrentScheduleResult {
+    let is_witness = mutation == ChaosTamperKind::Witness;
     ConcurrentScheduleResult {
         schedule_id: schedule_id.to_string(),
         observations: Vec::new(),
@@ -214,7 +214,7 @@ fn missing_schedule_result(schedule_id: &str, mutation: WorldMutationKind) -> Co
         diagnostics: if is_witness {
             Vec::new()
         } else {
-            vec![WorldFaultIssue::ConcurrentObservationMissing(schedule_id.to_string())]
+            vec![ChaosError::ConcurrentObservationMissing(schedule_id.to_string())]
         },
     }
 }

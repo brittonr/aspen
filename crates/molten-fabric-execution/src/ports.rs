@@ -42,7 +42,7 @@ pub struct RetainedStream {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcessObservation {
-    pub lifecycle: super::ExecutionLifecycleState,
+    pub lifecycle: super::RunnerStageState,
     pub start_observed: bool,
     pub terminal_observed: bool,
     pub teardown_observed: bool,
@@ -103,7 +103,7 @@ pub struct PortFailure {
     pub detail: String,
     pub process_observation: Option<ProcessObservation>,
     pub receipt: Option<super::Receipt>,
-    pub non_claims: Vec<super::ExecutionNonClaim>,
+    pub non_claims: Vec<super::RunnerNonClaim>,
 }
 
 pub type PortResult<T> = Result<T, Box<PortFailure>>;

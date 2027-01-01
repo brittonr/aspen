@@ -30,7 +30,7 @@ pub(super) fn conflicts(
     branch: &str,
     out_dir: Option<&std::path::Path>,
 ) -> molten::failures::Result<()> {
-    let branch = molten_core::world_head::WorldBranchId::new(branch).map_err(head_reference_error)?;
+    let branch = molten_core::world_head::TipBranchId::new(branch).map_err(head_reference_error)?;
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
     let store = molten::world_head::LocalWorldHeadStore::open(&storage)?;
@@ -83,14 +83,12 @@ pub(super) fn bytes_from_hex(value: &str) -> molten::failures::Result<Vec<u8>> {
         .collect()
 }
 
-pub(super) fn head_reference_error(
-    error: molten_core::world_head::WorldHeadReferenceError,
-) -> molten::failures::Failure {
+pub(super) fn head_reference_error(error: molten_core::world_head::TipPointerError) -> molten::failures::Failure {
     molten::failures::Failure::invalid_harness(format!("invalid world-head reference: {error}"))
 }
 
 pub(super) fn commit_reference_error(
-    error: molten_core::world_commit::WorldCommitReferenceError,
+    error: molten_core::world_commit::RevisionPointerError,
 ) -> molten::failures::Failure {
     molten::failures::Failure::invalid_harness(format!("invalid world commit reference: {error:?}"))
 }

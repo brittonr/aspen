@@ -3,7 +3,13 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-fn adapter_profile(required: bool, drop_on_backpressure: bool) -> ObservationAdapterProfile {
+#[derive(Clone, Copy)]
+struct ProfileFlags {
+    is_required: bool,
+    should_drop_on_backpressure: bool,
+}
+
+fn adapter_profile(flags: ProfileFlags) -> ObservationAdapterProfile {
     ObservationAdapterProfile {
         schema: OBSERVATION_ADAPTER_PROFILE_SCHEMA.to_string(),
         adapter_id: "prometheus-export".to_string(),
@@ -12,8 +18,8 @@ fn adapter_profile(required: bool, drop_on_backpressure: bool) -> ObservationAda
         class: ObservationAdapterClass::Prometheus,
         max_queued_bytes: MAX_QUEUED_BYTES,
         timeout_ticks: ADAPTER_TIMEOUT_TICKS,
-        drop_on_backpressure,
-        required,
+        drop_on_backpressure: flags.should_drop_on_backpressure,
+        required: flags.is_required,
         evidence_refs: vec![test_ref("adapter-evidence")],
         non_claims: REQUIRED_OBSERVABILITY_NON_CLAIMS.to_vec(),
     }
@@ -46,7 +52,10 @@ fn runtime_observation() -> AdapterRuntimeObservation {
 #[test]
 fn adapter_terminal_failures_are_explicit_bounded_and_policy_visible() {
     let profile = profile();
-    let adapter = adapter_profile(true, false);
+    let adapter = adapter_profile(ProfileFlags {
+        is_required: true,
+        should_drop_on_backpressure: false,
+    });
     let request = delivery_request();
     let exported = evaluate_adapter_delivery(&profile, &adapter, &request, &runtime_observation(), None);
     assert_eq!(exported.kind, AdapterOutcomeKind::Exported);
@@ -68,7 +77,10 @@ fn adapter_terminal_failures_are_explicit_bounded_and_policy_visible() {
     let pressure = evaluate_adapter_delivery(&profile, &adapter, &request, &pressure_runtime, None);
     assert_eq!(pressure.kind, AdapterOutcomeKind::Backpressure);
 
-    let dropping_adapter = adapter_profile(false, true);
+    let dropping_adapter = adapter_profile(ProfileFlags {
+        is_required: false,
+        should_drop_on_backpressure: true,
+    });
     let dropped = evaluate_adapter_delivery(&profile, &dropping_adapter, &request, &pressure_runtime, None);
     assert_eq!(dropped.kind, AdapterOutcomeKind::Dropped);
     assert!(!dropped.service_policy_signal);
@@ -164,7 +176,10 @@ fn adapter_outcome_issues_keep_validation_then_classification_order() {
     pressure_runtime.queued_bytes = QUEUED_NEAR_LIMIT;
     let dropped = evaluate_adapter_delivery(
         &profile,
-        &adapter_profile(false, true),
+        &adapter_profile(ProfileFlags {
+            is_required: false,
+            should_drop_on_backpressure: true,
+        }),
         &delivery_request(),
         &pressure_runtime,
         None,
@@ -179,23 +194,48 @@ fn adapter_outcome_issues_keep_validation_then_classification_order() {
     malformed.operation_ref = "not-a-ref".to_string();
     let mut unavailable_runtime = runtime_observation();
     unavailable_runtime.available = false;
-    let unavailable =
-        evaluate_adapter_delivery(&profile, &adapter_profile(true, false), &malformed, &unavailable_runtime, None);
+    let unavailable = evaluate_adapter_delivery(
+        &profile,
+        &adapter_profile(ProfileFlags {
+            is_required: true,
+            should_drop_on_backpressure: false,
+        }),
+        &malformed,
+        &unavailable_runtime,
+        None,
+    );
     assert_eq!(unavailable.kind, AdapterOutcomeKind::Unavailable);
     assert_eq!(unavailable.issues, vec![
         ObservabilityIssue::MalformedRef("adapter-operation-ref"),
         ObservabilityIssue::ExporterUnavailable
     ]);
 
-    let failed =
-        evaluate_adapter_delivery(&profile, &adapter_profile(true, false), &malformed, &runtime_observation(), None);
+    let failed = evaluate_adapter_delivery(
+        &profile,
+        &adapter_profile(ProfileFlags {
+            is_required: true,
+            should_drop_on_backpressure: false,
+        }),
+        &malformed,
+        &runtime_observation(),
+        None,
+    );
     assert_eq!(failed.kind, AdapterOutcomeKind::Failed);
     assert_eq!(failed.issues, vec![ObservabilityIssue::MalformedRef("adapter-operation-ref")]);
 
     let mut timeout_runtime = runtime_observation();
     timeout_runtime.completed_tick = OBSERVED_TICK + ADAPTER_TIMEOUT_TICKS + 1;
     timeout_runtime.failure = Some(AdapterFailureClass::PermissionDenied);
-    let denied = evaluate_adapter_delivery(&profile, &adapter_profile(true, false), &malformed, &timeout_runtime, None);
+    let denied = evaluate_adapter_delivery(
+        &profile,
+        &adapter_profile(ProfileFlags {
+            is_required: true,
+            should_drop_on_backpressure: false,
+        }),
+        &malformed,
+        &timeout_runtime,
+        None,
+    );
     assert_eq!(denied.kind, AdapterOutcomeKind::PermissionDenied);
     assert_eq!(denied.issues, vec![
         ObservabilityIssue::MalformedRef("adapter-operation-ref"),

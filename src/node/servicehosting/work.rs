@@ -5,7 +5,7 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         &mut self,
         member: &str,
         presentation: crate::system_extension::WorkPresentation,
-        payload: crate::system_extension::NativeCallbackValue,
+        payload: crate::system_extension::GuestCallbackValue,
         logical_tick: u64,
     ) -> crate::failures::Result<()> {
         let group_id = self.member_group(member)?;
@@ -183,7 +183,7 @@ pub(super) fn claim_for(
 
 pub(super) fn submission_ref(
     presentation: &crate::system_extension::WorkPresentation,
-    payload: &crate::system_extension::NativeCallbackValue,
+    payload: &crate::system_extension::GuestCallbackValue,
 ) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::record("host-work-submit-v1", vec![
         crate::codec::string(&presentation.work_ref),

@@ -5,7 +5,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldReleaseState {
+pub enum RolloutReleaseState {
     Planned,
     Committed,
     Claimed,
@@ -20,7 +20,7 @@ pub enum WorldReleaseState {
     Abandoned,
 }
 
-impl WorldReleaseState {
+impl RolloutReleaseState {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Planned => "planned",
@@ -60,9 +60,9 @@ impl WorldReleaseState {
 /// Facts the current-facts adapter observes for one promotion. The live branch head and grant
 /// consumption are read by the store inside its write transaction, not here.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldPromotionTransactionFacts {
+pub struct RolloutTransactionFacts {
     /// The verified signed grant presented for this promotion.
-    pub grant: super::grant::WorldPromotionGrant,
+    pub grant: super::grant::RolloutPermit,
     /// Wall-clock Unix seconds observed by the shell for grant expiry.
     pub observed_unix_seconds: u64,
     pub intent_closure_complete: bool,
@@ -73,7 +73,7 @@ pub struct WorldPromotionTransactionFacts {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldDispatchFacts {
+pub struct RolloutSendFacts {
     pub observed_generation: u64,
     pub authority_admitted: bool,
     pub policy_admitted: bool,
@@ -83,7 +83,7 @@ pub struct WorldDispatchFacts {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldDispatchPlan {
+pub struct RolloutSendPlan {
     pub reservation_ref: WorldReleaseReservationRef,
     pub attempt_ref: WorldReleaseAttemptRef,
     pub operation_ref: WorldPromotionOperationRef,
@@ -95,7 +95,7 @@ pub struct WorldDispatchPlan {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum WorldAttemptObservation {
+pub enum RolloutAttemptObservation {
     Succeeded(WorldReleaseObservationRef),
     Failed(WorldReleaseObservationRef),
     Unknown,
@@ -105,13 +105,13 @@ pub enum WorldAttemptObservation {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldAttemptOutcome {
+pub enum RolloutAttemptOutcome {
     Unknown,
     Succeeded,
     Failed,
 }
 
-impl WorldAttemptOutcome {
+impl RolloutAttemptOutcome {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -131,17 +131,17 @@ impl WorldAttemptOutcome {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldAttemptRecord {
+pub struct RolloutAttemptRecord {
     pub reservation_ref: WorldReleaseReservationRef,
     pub attempt_ref: WorldReleaseAttemptRef,
-    pub state: WorldReleaseState,
+    pub state: RolloutReleaseState,
     pub observation_ref: Option<WorldReleaseObservationRef>,
-    pub outcome: WorldAttemptOutcome,
+    pub outcome: RolloutAttemptOutcome,
     pub external_completion_proven: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WorldRetryPlan {
+pub struct RolloutRetryPlan {
     pub reservation_ref: WorldReleaseReservationRef,
     pub previous_attempt_ref: WorldReleaseAttemptRef,
     pub next_attempt_ref: WorldReleaseAttemptRef,
@@ -154,7 +154,7 @@ pub struct WorldRetryPlan {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum WorldPromotionCommitObservation {
+pub enum RolloutCommitObservation {
     Applied,
     NotApplied {
         current_head: crate::world_commit::WorldCommitRef,
@@ -168,7 +168,7 @@ pub enum WorldPromotionCommitObservation {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum WorldPromotionReadBackObservation {
+pub enum RolloutReadBackObservation {
     Prior {
         head: crate::world_commit::WorldCommitRef,
         generation: u64,
@@ -179,7 +179,7 @@ pub enum WorldPromotionReadBackObservation {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WorldPromotionPersistence {
+pub struct RolloutPersistence {
     pub shared: transactional_reconciliation_core::PersistenceDecision,
     pub dispatch_eligible: bool,
     pub mutation_authorized_by_evidence: bool,
@@ -188,7 +188,7 @@ pub struct WorldPromotionPersistence {
 
 /// One abandonment: the uncertain attempt and its reservation, both moved to `Abandoned`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldAbandonment {
-    pub attempt: WorldAttemptRecord,
-    pub reservation: super::plan::WorldReleaseReservation,
+pub struct RolloutAbandonment {
+    pub attempt: RolloutAttemptRecord,
+    pub reservation: super::plan::RolloutReleaseReservation,
 }

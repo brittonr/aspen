@@ -9,13 +9,13 @@ fn digest(byte: char) -> String {
     format!("blake3:{}", byte.to_string().repeat(DIGEST_HEX_LENGTH))
 }
 
-fn root(kind: SnapshotComponentKind, byte: char) -> Option<crate::world_commit::WorldRootRef> {
+fn root(kind: CheckpointComponentKind, byte: char) -> Option<crate::world_commit::RevisionRootRef> {
     kind.root_kind()
-        .map(|root_kind| crate::world_commit::WorldRootRef::parse(root_kind, digest(byte)).expect("valid root"))
+        .map(|root_kind| crate::world_commit::RevisionRootRef::parse(root_kind, digest(byte)).expect("valid root"))
 }
 
-fn component(kind: SnapshotComponentKind, owner: ComponentOwner, byte: char) -> SnapshotComponent {
-    SnapshotComponent {
+fn component(kind: CheckpointComponentKind, owner: ComponentOwner, byte: char) -> CheckpointComponent {
+    CheckpointComponent {
         kind,
         identity: digest(byte),
         root: root(kind, byte),
@@ -23,12 +23,12 @@ fn component(kind: SnapshotComponentKind, owner: ComponentOwner, byte: char) -> 
     }
 }
 
-fn cohort(class: SnapshotClass, byte: char) -> SnapshotCohort {
+fn cohort(class: CheckpointClass, byte: char) -> CheckpointCohort {
     let required = match class {
-        SnapshotClass::Logical => LOGICAL_COHORT_FACTS,
-        SnapshotClass::Opaque => OPAQUE_COHORT_FACTS,
+        CheckpointClass::Logical => LOGICAL_COHORT_FACTS,
+        CheckpointClass::Opaque => OPAQUE_COHORT_FACTS,
     };
-    SnapshotCohort {
+    CheckpointCohort {
         cohort_ref: crate::world_commit::SnapshotCohortRef::new(digest(byte)).expect("valid cohort"),
         facts: required
             .iter()
@@ -40,12 +40,12 @@ fn cohort(class: SnapshotClass, byte: char) -> SnapshotCohort {
     }
 }
 
-fn descriptor(class: SnapshotClass) -> SnapshotDescriptor {
+fn descriptor(class: CheckpointClass) -> CheckpointDescriptor {
     let required = match class {
-        SnapshotClass::Logical => LOGICAL_COMPONENTS,
-        SnapshotClass::Opaque => OPAQUE_COMPONENTS,
+        CheckpointClass::Logical => LOGICAL_COMPONENTS,
+        CheckpointClass::Opaque => OPAQUE_COMPONENTS,
     };
-    SnapshotDescriptor {
+    CheckpointDescriptor {
         class,
         commit_ref: crate::world_commit::WorldCommitRef::new(digest('a')).expect("valid commit"),
         profile_ref: crate::world_commit::SnapshotProfileRef::new(digest('b')).expect("valid profile"),
@@ -53,15 +53,15 @@ fn descriptor(class: SnapshotClass) -> SnapshotDescriptor {
         components: required
             .iter()
             .map(|kind| {
-                let owner = if class == SnapshotClass::Opaque
+                let owner = if class == CheckpointClass::Opaque
                     && matches!(
                         kind,
-                        SnapshotComponentKind::MachineDescriptor
-                            | SnapshotComponentKind::CpuState
-                            | SnapshotComponentKind::Memory
-                            | SnapshotComponentKind::DeviceState
-                            | SnapshotComponentKind::DiskState
-                            | SnapshotComponentKind::BackendState
+                        CheckpointComponentKind::MachineDescriptor
+                            | CheckpointComponentKind::CpuState
+                            | CheckpointComponentKind::Memory
+                            | CheckpointComponentKind::DeviceState
+                            | CheckpointComponentKind::DiskState
+                            | CheckpointComponentKind::BackendState
                     ) {
                     ComponentOwner::ChaosControl
                 } else {
@@ -77,35 +77,35 @@ fn descriptor(class: SnapshotClass) -> SnapshotDescriptor {
 
 // r[verify molten.world_snapshot.profiles]
 #[test]
-fn complete_logical_snapshot_has_closed_restore_order() {
-    assert_eq!(SnapshotClass::parse("logical"), Ok(SnapshotClass::Logical));
-    assert_eq!(SnapshotClass::parse("mixed"), Err(SnapshotIssue::UnsupportedProfile));
-    let snapshot = descriptor(SnapshotClass::Logical);
-    let plan = plan_restore(&snapshot, &snapshot.cohort, true).expect("logical restore plan");
-    assert_eq!(plan.class, SnapshotClass::Logical);
-    assert_eq!(plan.steps.first(), Some(&SnapshotRestoreStep::VerifyClosure));
-    assert_eq!(plan.steps.last(), Some(&SnapshotRestoreStep::ActivateRuntime));
+fn complete_logical_checkpoint_has_closed_restore_order() {
+    assert_eq!(CheckpointClass::parse("logical"), Ok(CheckpointClass::Logical));
+    assert_eq!(CheckpointClass::parse("mixed"), Err(CheckpointIssue::UnsupportedProfile));
+    let snapshot = descriptor(CheckpointClass::Logical);
+    let plan = plan_recover(&snapshot, &snapshot.cohort, CurrentAdmission::Admitted).expect("logical restore plan");
+    assert_eq!(plan.class, CheckpointClass::Logical);
+    assert_eq!(plan.steps.first(), Some(&CheckpointRestoreStep::VerifyClosure));
+    assert_eq!(plan.steps.last(), Some(&CheckpointRestoreStep::ActivateRuntime));
     assert!(plan.activation_permitted);
 }
 
 // r[verify molten.world_snapshot.logical]
 #[test]
 fn missing_task_and_current_authority_fail_closed() {
-    let mut snapshot = descriptor(SnapshotClass::Logical);
-    snapshot.components.retain(|component| component.kind != SnapshotComponentKind::Tasks);
-    let report = validate_snapshot(&snapshot, &snapshot.cohort);
+    let mut snapshot = descriptor(CheckpointClass::Logical);
+    snapshot.components.retain(|component| component.kind != CheckpointComponentKind::Tasks);
+    let report = validate_checkpoint(&snapshot, &snapshot.cohort);
     assert_eq!(report.verdict, CompatibilityVerdict::Incomplete);
-    assert!(report.issues.contains(&SnapshotIssue::MissingComponent(SnapshotComponentKind::Tasks)));
+    assert!(report.issues.contains(&CheckpointIssue::MissingComponent(CheckpointComponentKind::Tasks)));
 
-    let complete = descriptor(SnapshotClass::Logical);
-    let denial = plan_restore(&complete, &complete.cohort, false).expect_err("authority denial");
-    assert!(denial.issues.contains(&SnapshotIssue::CurrentAdmissionDenied));
+    let complete = descriptor(CheckpointClass::Logical);
+    let denial = plan_recover(&complete, &complete.cohort, CurrentAdmission::Denied).expect_err("authority denial");
+    assert!(denial.issues.contains(&CheckpointIssue::CurrentAdmissionDenied));
 }
 
 // r[verify molten.world_snapshot.cohort]
 #[test]
-fn opaque_snapshot_requires_exact_cohort_and_rejects_live_handles() {
-    let mut snapshot = descriptor(SnapshotClass::Opaque);
+fn opaque_checkpoint_requires_exact_cohort_and_rejects_live_handles() {
+    let mut snapshot = descriptor(CheckpointClass::Opaque);
     let mut target = snapshot.cohort.clone();
     let architecture = target
         .facts
@@ -113,36 +113,39 @@ fn opaque_snapshot_requires_exact_cohort_and_rejects_live_handles() {
         .find(|fact| fact.kind == CohortFactKind::Architecture)
         .expect("architecture fact");
     architecture.identity = digest('e');
-    let report = validate_snapshot(&snapshot, &target);
+    let report = validate_checkpoint(&snapshot, &target);
     assert_eq!(report.verdict, CompatibilityVerdict::Incompatible);
-    assert!(report.issues.contains(&SnapshotIssue::CohortMismatch(CohortFactKind::Architecture)));
+    assert!(report.issues.contains(&CheckpointIssue::CohortMismatch(CohortFactKind::Architecture)));
 
     snapshot.contains_live_handle = true;
-    let unsafe_report = validate_snapshot(&snapshot, &snapshot.cohort);
+    let unsafe_report = validate_checkpoint(&snapshot, &snapshot.cohort);
     assert_eq!(unsafe_report.verdict, CompatibilityVerdict::Unsafe);
 }
 
 #[test]
 fn divergent_opaque_roots_never_enter_semantic_merge() {
-    assert_eq!(admit_semantic_merge(SnapshotClass::Opaque, false), Err(SnapshotIssue::OpaqueMergeDenied));
-    assert_eq!(admit_semantic_merge(SnapshotClass::Opaque, true), Ok(()));
-    assert_eq!(admit_semantic_merge(SnapshotClass::Logical, false), Ok(()));
+    assert_eq!(
+        admit_semantic_merge(CheckpointClass::Opaque, RootEquality::Different),
+        Err(CheckpointIssue::OpaqueMergeDenied)
+    );
+    assert_eq!(admit_semantic_merge(CheckpointClass::Opaque, RootEquality::Equal), Ok(()));
+    assert_eq!(admit_semantic_merge(CheckpointClass::Logical, RootEquality::Different), Ok(()));
 }
 
 #[test]
 fn identities_are_domain_separated_and_receipts_require_non_claims() {
     let bytes = b"canonical-preserves-snapshot";
     let descriptor_ref =
-        identify_snapshot_artifact(SnapshotIdentityKind::Descriptor, bytes).expect("descriptor identity");
-    let receipt_ref = identify_snapshot_artifact(SnapshotIdentityKind::Receipt, bytes).expect("receipt identity");
+        identify_checkpoint_artifact(CheckpointDigestKind::Descriptor, bytes).expect("descriptor identity");
+    let receipt_ref = identify_checkpoint_artifact(CheckpointDigestKind::Receipt, bytes).expect("receipt identity");
     assert_ne!(descriptor_ref, receipt_ref);
     assert_eq!(
         descriptor_ref,
-        identify_snapshot_artifact(SnapshotIdentityKind::Descriptor, bytes).expect("stable descriptor identity")
+        identify_checkpoint_artifact(CheckpointDigestKind::Descriptor, bytes).expect("stable descriptor identity")
     );
 
-    let receipt = SnapshotReceipt {
-        decision: SnapshotReceiptDecision::Planned,
+    let receipt = CheckpointReceipt {
+        decision: CheckpointReceiptDecision::Planned,
         descriptor_ref: digest('1'),
         compatibility_ref: digest('2'),
         restore_plan_ref: Some(digest('3')),
@@ -151,13 +154,13 @@ fn identities_are_domain_separated_and_receipts_require_non_claims() {
         issues: Vec::new(),
         non_claims: SNAPSHOT_NON_CLAIMS.iter().map(ToString::to_string).collect(),
     };
-    assert_eq!(validate_snapshot_receipt(&receipt), Ok(()));
+    assert_eq!(validate_checkpoint_receipt(&receipt), Ok(()));
     let mut incomplete = receipt;
     incomplete.non_claims.pop();
     assert!(
-        validate_snapshot_receipt(&incomplete)
+        validate_checkpoint_receipt(&incomplete)
             .expect_err("missing non-claim")
-            .contains(&SnapshotIssue::ReceiptNonClaimsIncomplete)
+            .contains(&CheckpointIssue::ReceiptNonClaimsIncomplete)
     );
 }
 
@@ -184,6 +187,6 @@ fn clone_plans_bind_parent_and_isolate_every_overlay() {
     assert!(
         validate_clone_plan(&conflicting)
             .expect_err("overlay collision")
-            .contains(&SnapshotIssue::OverlayCollision)
+            .contains(&CheckpointIssue::OverlayCollision)
     );
 }

@@ -47,7 +47,7 @@ fn local_store_stages_publishes_restarts_and_executes_revalidated_gc() {
     let second_snapshot =
         load_prolly_snapshot(&reopened, &profile, second.root.clone()).expect("restart snapshot").snapshot;
     assert_eq!(
-        point_read(&profile, &second_snapshot, &entries()[UPDATE_INDEX].key)
+        point_lookup(&profile, &second_snapshot, &entries()[UPDATE_INDEX].key)
             .expect("updated point")
             .expect("entry")
             .value,
@@ -81,9 +81,9 @@ fn local_store_stages_publishes_restarts_and_executes_revalidated_gc() {
 }
 
 /// Publishing against the initial generation after the first publication is stale.
-fn assert_unexpected_generation_is_stale(store: &mut LocalProllyBlockStore, profile: &ProllyProfile) {
-    let empty = build_map(profile, &[]).expect("empty map");
-    let alternative = plan_edits(profile, &empty.snapshot, &[MapEdit::Insert(SemanticEntry {
+fn assert_unexpected_generation_is_stale(store: &mut LocalProllyBlockStore, profile: &MerkleSpec) {
+    let empty = construct_index(profile, &[]).expect("empty map");
+    let alternative = plan_edits(profile, &empty.snapshot, &[IndexEdit::Insert(SemanticEntry {
         key: b"alternative".to_vec(),
         value: b"state".to_vec(),
     })])
@@ -114,14 +114,14 @@ fn prolly_snapshot_validates_profile_before_block_read() {
 
     let mut over_limit = profile.clone();
     over_limit.limits.max_graph_facts = MAX_GRAPH_FACTS + 1;
-    over_limit.profile_ref = derive_profile_ref(&over_limit).expect("forged profile identity");
+    over_limit.profile_ref = derive_spec_ref(&over_limit).expect("forged profile identity");
     let plan = initial_plan();
     let error = load_prolly_snapshot(&store, &over_limit, plan.next.snapshot.root.clone())
         .expect_err("invalid profile must deny before reading missing blocks");
     assert!(matches!(
         &error,
         ProllyServiceError::Domain(issues)
-            if issues.contains(&ProllyIssue::ProfileBoundInvalid("max-graph-facts"))
+            if issues.contains(&MerkleError::ProfileBoundInvalid("max-graph-facts"))
     ));
 
     store.stage_blocks(&plan.staged_blocks).expect("stage real encoded blocks");
@@ -135,7 +135,7 @@ fn prolly_snapshot_validates_profile_before_block_read() {
 #[test]
 fn gc_denies_incomplete_stale_unpinned_and_unauthorized_admission() {
     let profile = profile();
-    let build = build_map(&profile, &entries()).expect("build");
+    let build = construct_index(&profile, &entries()).expect("build");
     let all_nodes = build.snapshot.blocks.iter().map(|block| block.node_ref.clone()).collect::<Vec<_>>();
     let facts = facts_from_snapshot(&profile, &build.snapshot).expect("facts");
     let plan = plan_gc(&profile, &all_nodes, core::slice::from_ref(&build.snapshot.root.top_node_ref), &[], &facts)
@@ -166,7 +166,7 @@ fn gc_denies_incomplete_stale_unpinned_and_unauthorized_admission() {
     assert_eq!(crossed, Err(ProllyServiceError::GcAdmissionDenied));
 }
 
-pub(super) fn merged_facts(profile: &ProllyProfile, snapshots: &[&MapSnapshot]) -> Vec<GraphFact> {
+pub(super) fn merged_facts(profile: &MerkleSpec, snapshots: &[&IndexSnapshot]) -> Vec<GraphFact> {
     snapshots
         .iter()
         .flat_map(|snapshot| facts_from_snapshot(profile, snapshot).expect("facts"))

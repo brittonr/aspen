@@ -151,17 +151,17 @@ fn reconciliation_resolves_an_unknown_outcome_only_from_a_matching_read_back() {
 // r[verify molten.fabric_durability.adapter_quarantine]
 #[test]
 fn self_consistency_reconciles_only_an_admitted_store_with_matching_payloads() {
-    assert_eq!(reconcile_self_consistent(RecoveryDisposition::Admit, true), Ok(ReconciledState::SelfConsistent));
-    for (disposition, is_payload_consistent) in [
-        (RecoveryDisposition::Admit, false),
-        (RecoveryDisposition::RepairRequired, true),
-        (RecoveryDisposition::QuarantineRequired, true),
-        (RecoveryDisposition::Deny, true),
+    assert_eq!(
+        reconcile_self_consistent(RecoveryDisposition::Admit, PayloadConsistency::Consistent),
+        Ok(ReconciledState::SelfConsistent)
+    );
+    for (disposition, consistency) in [
+        (RecoveryDisposition::Admit, PayloadConsistency::Mismatch),
+        (RecoveryDisposition::RepairRequired, PayloadConsistency::Consistent),
+        (RecoveryDisposition::QuarantineRequired, PayloadConsistency::Consistent),
+        (RecoveryDisposition::Deny, PayloadConsistency::Consistent),
     ] {
-        assert_eq!(
-            reconcile_self_consistent(disposition, is_payload_consistent),
-            Err(QuarantineReason::ReconciliationMismatch)
-        );
+        assert_eq!(reconcile_self_consistent(disposition, consistency), Err(QuarantineReason::ReconciliationMismatch));
     }
 }
 

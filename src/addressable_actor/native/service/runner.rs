@@ -10,8 +10,8 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
             delivery,
             signing,
         } = input;
-        if !validate_actor_key(&configuration.actor_key).is_empty()
-            || !validate_addressable_actor_profile(&configuration.profile).is_empty()
+        if !validate_entity_key(&configuration.actor_key).is_empty()
+            || !validate_entity_profile(&configuration.profile).is_empty()
         {
             return Err(super::super::invalid("native actor configuration is invalid"));
         }
@@ -38,13 +38,13 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
         &mut self,
         logical_tick: u64,
     ) -> crate::failures::Result<crate::addressable_actor::PublishedState> {
-        let key = identify_actor_key(&self.configuration.actor_key);
+        let key = identify_entity_key(&self.configuration.actor_key);
         if self.store.load(&key).map_err(problem)?.is_some() {
             return Err(super::super::invalid("actor is already initialized"));
         }
         let input_ref = crate::codec::canonical_hash(&crate::codec::record("native-actor-initialize-v1", vec![
             crate::codec::string(&key),
-            crate::codec::string(identify_addressable_actor_profile(&self.configuration.profile)),
+            crate::codec::string(identify_entity_profile(&self.configuration.profile)),
         ]))?;
         let observed =
             super::super::binding::observe(self.owner, self.signing, self.placement, super::super::binding::Input {
@@ -70,9 +70,9 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
         {
             return Err(super::super::invalid("native checkpoint does not bind the selected actor key"));
         }
-        let mut state = ActorState::dormant(
+        let mut state = EntityLedger::dormant(
             &key,
-            identify_addressable_actor_profile(&self.configuration.profile),
+            identify_entity_profile(&self.configuration.profile),
             &observed.instance.manifest_ref,
             &observed.assignment.assignment_ref,
             observed.instance.lifecycle.generation.get(),
@@ -102,7 +102,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
     }
 
     pub fn fence(&mut self, logical_tick: u64) -> crate::failures::Result<super::super::Fence> {
-        let key = identify_actor_key(&self.configuration.actor_key);
+        let key = identify_entity_key(&self.configuration.actor_key);
         let current = self
             .store
             .load(&key)
@@ -153,7 +153,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
         let host = observed.host(self.configuration);
         self.validate_survival(&operation, logical_tick)?;
         let proof = self.validate_operation(&operation, work, acknowledgement)?;
-        let request = ActorRequest {
+        let request = EntityCall {
             schema: ACTOR_REQUEST_SCHEMA.to_string(),
             operation_id: operation_id.to_string(),
             actor_key_ref: fence.actor_key_ref.clone(),
@@ -199,10 +199,10 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
 
     fn populate_idle_sleep(
         &self,
-        operation: &mut ActorOperation,
+        operation: &mut EntityOperation,
         unresolved_count: usize,
     ) -> crate::failures::Result<()> {
-        if let ActorOperation::IdleSleep {
+        if let EntityOperation::IdleSleep {
             pending_mailbox_items,
             unresolved_effects,
             ..
@@ -217,10 +217,10 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
 
     fn retain_applied_completion(
         &mut self,
-        request: ActorRequest,
+        request: EntityCall,
         outcome: &crate::addressable_actor::Outcome,
         ingress_ref: Option<&str>,
-        acknowledgement: Option<&molten_core::coordination_delivery::DeliveryRequest>,
+        acknowledgement: Option<&molten_core::coordination_delivery::DispatchCall>,
     ) -> crate::failures::Result<()> {
         let ingress_ref =
             ingress_ref.ok_or_else(|| super::super::invalid("successful completion lost original native ingress"))?;

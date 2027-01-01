@@ -230,7 +230,7 @@ pub fn domain_blake3_hex(domain: &str, payload: &[u8]) -> CanonicalBlake3Hex {
 
 /// Computes a domain-separated canonical lowercase 64-hex BLAKE3 digest over the canonical packed
 /// Preserves bytes of `value`.
-pub fn domain_preserves_digest(domain: &str, value: &crate::model::PackedValue) -> CanonicalBlake3Hex {
+pub fn domain_value_digest(domain: &str, value: &crate::model::PackedValue) -> CanonicalBlake3Hex {
     let bytes = crate::writer::encode_canonical(value);
     domain_blake3_hex(domain, &bytes)
 }

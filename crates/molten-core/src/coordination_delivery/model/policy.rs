@@ -8,12 +8,12 @@ use crate::no_std_prelude::*;
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 #[octet::sealed_enum]
-pub enum DeliveryOrdering {
+pub enum DispatchOrdering {
     StrictFifo,
     RetryInterleaving,
 }
 
-impl DeliveryOrdering {
+impl DispatchOrdering {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::StrictFifo => "strict-fifo",
@@ -25,12 +25,12 @@ impl DeliveryOrdering {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 #[octet::sealed_enum]
-pub enum DeliveryBackoff {
+pub enum DispatchBackoff {
     Fixed,
     Exponential,
 }
 
-impl DeliveryBackoff {
+impl DispatchBackoff {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Fixed => "fixed",
@@ -58,15 +58,15 @@ impl PoisonItemHandling {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeliveryPolicy {
+pub struct DispatchRule {
     pub schema: String,
     pub policy_id: String,
     pub visibility_timeout_ticks: u64,
     pub maximum_attempts: u64,
     pub retry_base_delay_ticks: u64,
     pub retry_maximum_delay_ticks: u64,
-    pub retry_backoff: DeliveryBackoff,
-    pub ordering: DeliveryOrdering,
+    pub retry_backoff: DispatchBackoff,
+    pub ordering: DispatchOrdering,
     pub dead_letter_queue_id: String,
     pub dead_letter_retention_ticks: u64,
     pub ready_capacity: u32,
@@ -87,7 +87,7 @@ pub struct DeliveryPolicy {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeliveryManifest {
+pub struct DispatchManifest {
     pub schema: String,
     pub extension_id: String,
     pub service_id: String,
@@ -102,14 +102,14 @@ pub struct DeliveryManifest {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 #[octet::sealed_enum]
-pub enum DeliveryCurrentness {
+pub enum DispatchCurrentness {
     Linearizable,
     EquivalentFenced,
     LocalStale,
     Unknown,
 }
 
-impl DeliveryCurrentness {
+impl DispatchCurrentness {
     pub const fn is_current(self) -> bool {
         matches!(self, Self::Linearizable | Self::EquivalentFenced)
     }

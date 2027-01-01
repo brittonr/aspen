@@ -180,7 +180,9 @@ pub(super) fn endpoint_binding_value(
                 .collect(),
         ),
         strings_value(bindings.disclosure.explicit_handoff_classes.iter().map(|class| class.as_str())),
-        molten_preserves_shell::bool_value(bindings.disclosure.default_readback_redacted),
+        molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
+            bindings.disclosure.default_readback_redacted,
+        )),
         molten_preserves_shell::string(&protocol.framing.profile_ref),
         molten_preserves_shell::record(RESOURCES_RECORD, vec![
             molten_preserves_shell::u64_value(bindings.resources.max_sessions),

@@ -22,10 +22,10 @@ pub(super) struct BalancedGroups {
     pub(super) groups: Vec<Vec<ChildRange>>,
 }
 
-pub(super) fn rebalance_last_group(
-    profile: &ProllyProfile,
+pub(super) fn compact_last_group(
+    profile: &MerkleSpec,
     mut groups: Vec<Vec<ChildRange>>,
-) -> Result<BalancedGroups, ProllyIssue> {
+) -> Result<BalancedGroups, MerkleError> {
     if groups.len() < 2 {
         return Ok(BalancedGroups { groups });
     }
@@ -34,7 +34,7 @@ pub(super) fn rebalance_last_group(
     let last_index = groups.len().saturating_sub(1);
     let mut candidate = Vec::with_capacity(minimum);
     while groups[last_index].len() < minimum && groups[last_index.saturating_sub(1)].len() > minimum {
-        let moved = groups[last_index.saturating_sub(1)].last().ok_or(ProllyIssue::InternalFanoutExceeded)?;
+        let moved = groups[last_index.saturating_sub(1)].last().ok_or(MerkleError::InternalFanoutExceeded)?;
         candidate.clear();
         candidate.push(moved.clone());
         candidate.extend(groups[last_index].iter().cloned());
@@ -49,7 +49,7 @@ pub(super) fn rebalance_last_group(
         let combined = groups[last_index.saturating_sub(1)]
             .len()
             .checked_add(groups[last_index].len())
-            .ok_or(ProllyIssue::InternalFanoutExceeded)?;
+            .ok_or(MerkleError::InternalFanoutExceeded)?;
         if combined > maximum {
             return Ok(BalancedGroups { groups });
         }

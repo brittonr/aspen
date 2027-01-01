@@ -3,28 +3,28 @@
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayFieldDifference {
+pub struct PlaybackFieldDifference {
     pub root_kind: crate::world_commit::RootKind,
     pub field_path: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayObservedCommit {
+pub struct PlaybackObservedCommit {
     pub commit_ref: crate::world_commit::WorldCommitRef,
-    pub roots: Vec<crate::world_commit::WorldRootRef>,
+    pub roots: Vec<crate::world_commit::RevisionRootRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayTransitionObservation {
+pub struct PlaybackTransitionObservation {
     pub position: u64,
     pub observed_parent: crate::world_commit::WorldCommitRef,
-    pub actual: WorldReplayObservedCommit,
-    pub field_differences: Vec<WorldReplayFieldDifference>,
+    pub actual: PlaybackObservedCommit,
+    pub field_differences: Vec<PlaybackFieldDifference>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldReplayDivergenceKind {
+pub enum PlaybackDivergenceKind {
     MissingObservation,
     ParentMismatch,
     CommitMismatch,
@@ -32,7 +32,7 @@ pub enum WorldReplayDivergenceKind {
     UnexpectedObservation,
 }
 
-impl WorldReplayDivergenceKind {
+impl PlaybackDivergenceKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::MissingObservation => "missing-observation",
@@ -45,10 +45,10 @@ impl WorldReplayDivergenceKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayDivergence {
+pub struct PlaybackDivergence {
     pub schema: String,
     pub divergence_ref: String,
-    pub kind: WorldReplayDivergenceKind,
+    pub kind: PlaybackDivergenceKind,
     pub position: u64,
     pub expected_parent: crate::world_commit::WorldCommitRef,
     pub observed_parent: Option<crate::world_commit::WorldCommitRef>,
@@ -59,21 +59,21 @@ pub struct WorldReplayDivergence {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayComparison {
+pub struct PlaybackComparison {
     pub complete: bool,
     pub matched_steps: usize,
-    pub divergence: Option<WorldReplayDivergence>,
+    pub divergence: Option<PlaybackDivergence>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldReplayReceiptDecision {
+pub enum PlaybackReceiptDecision {
     Replayed,
     Diverged,
     Denied,
 }
 
-impl WorldReplayReceiptDecision {
+impl PlaybackReceiptDecision {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Replayed => "replayed",
@@ -84,10 +84,10 @@ impl WorldReplayReceiptDecision {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayReceipt {
+pub struct PlaybackReceipt {
     pub schema: String,
     pub receipt_ref: String,
-    pub decision: WorldReplayReceiptDecision,
+    pub decision: PlaybackReceiptDecision,
     pub trace_ref: String,
     pub capsule_ref: String,
     pub profile_ref: String,
@@ -98,18 +98,18 @@ pub struct WorldReplayReceipt {
     pub dependency_refs: Vec<String>,
     pub diagnostics: Vec<String>,
     /// The observation boundary the replay ran under.
-    pub boundary: crate::world_replay::ReplayBoundarySummary,
+    pub boundary: crate::world_replay::PlaybackEdgeSummary,
     pub non_claims: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldReplayImportDecision {
+pub enum PlaybackImportDecision {
     Available,
     Denied,
 }
 
-impl WorldReplayImportDecision {
+impl PlaybackImportDecision {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Available => "available",
@@ -119,10 +119,10 @@ impl WorldReplayImportDecision {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayImportReceipt {
+pub struct PlaybackImportReceipt {
     pub schema: String,
     pub receipt_ref: String,
-    pub decision: WorldReplayImportDecision,
+    pub decision: PlaybackImportDecision,
     pub capsule_ref: String,
     pub verified_members: usize,
     pub availability_ref: Option<String>,
@@ -134,7 +134,7 @@ pub struct WorldReplayImportReceipt {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum WorldReplayIssue {
+pub enum PlaybackIssue {
     InvalidBounds(&'static str),
     InvalidSchema(&'static str),
     InvalidReference(&'static str),
@@ -194,5 +194,5 @@ pub enum WorldReplayIssue {
         actual: u64,
     },
     /// The observation boundary blocks replay.
-    ObservationBoundary(crate::world_replay::ReplayBoundaryBlocker),
+    ObservationBoundary(crate::world_replay::PlaybackEdgeBlocker),
 }

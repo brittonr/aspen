@@ -7,18 +7,18 @@ pub(super) mod identity;
 pub(super) mod preparation;
 mod result;
 
-pub use admission::admit_world_migrations;
-pub use result::validate_world_migration_result;
+pub use admission::admit_join_migrations;
+pub use result::validate_join_evolution_outcome;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldMergeInputSide {
+pub enum JoinInputSide {
     Base,
     Left,
     Right,
 }
 
-impl WorldMergeInputSide {
+impl JoinInputSide {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Base => "base",
@@ -27,7 +27,7 @@ impl WorldMergeInputSide {
         }
     }
 
-    pub fn value(self, root: &super::WorldMergeRootInput) -> &super::WorldMergeValue {
+    pub fn value(self, root: &super::JoinRootInput) -> &super::JoinValue {
         match self {
             Self::Base => &root.base,
             Self::Left => &root.left,
@@ -35,7 +35,7 @@ impl WorldMergeInputSide {
         }
     }
 
-    fn value_mut(self, root: &mut super::WorldMergeRootInput) -> &mut super::WorldMergeValue {
+    fn value_mut(self, root: &mut super::JoinRootInput) -> &mut super::JoinValue {
         match self {
             Self::Base => &mut root.base,
             Self::Left => &mut root.left,
@@ -46,28 +46,28 @@ impl WorldMergeInputSide {
 
 /// Constructed only by admission over the original, bounded request.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AdmittedWorldMigration {
+pub struct AdmittedJoinEvolution {
     kind: crate::world_commit::RootKind,
-    side: WorldMergeInputSide,
-    binding: super::WorldMigrationBinding,
-    original_root: crate::world_commit::WorldRootRef,
+    side: JoinInputSide,
+    binding: super::JoinMigrationBinding,
+    original_root: crate::world_commit::RevisionRootRef,
     source_ref: String,
     conversion_ref: String,
     max_output_bytes: u64,
     max_keys: u32,
 }
 
-impl AdmittedWorldMigration {
+impl AdmittedJoinEvolution {
     pub const fn kind(&self) -> crate::world_commit::RootKind {
         self.kind
     }
-    pub const fn side(&self) -> WorldMergeInputSide {
+    pub const fn side(&self) -> JoinInputSide {
         self.side
     }
-    pub fn binding(&self) -> &super::WorldMigrationBinding {
+    pub fn binding(&self) -> &super::JoinMigrationBinding {
         &self.binding
     }
-    pub fn original_root(&self) -> &crate::world_commit::WorldRootRef {
+    pub fn original_root(&self) -> &crate::world_commit::RevisionRootRef {
         &self.original_root
     }
     pub fn source_ref(&self) -> &str {
@@ -83,7 +83,7 @@ impl AdmittedWorldMigration {
 
 /// Adapter observation, not admission evidence. All fields are checked by the core.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMigrationResult {
+pub struct JoinEvolutionResult {
     pub conversion_ref: String,
     pub target_schema: super::WorldMergeSchemaRef,
     pub result_ref: String,
@@ -91,12 +91,12 @@ pub struct WorldMigrationResult {
     pub keyed_values: alloc::collections::BTreeMap<String, Vec<u8>>,
 }
 
-impl WorldMigrationResult {
+impl JoinEvolutionResult {
     pub fn new(
-        conversion: &AdmittedWorldMigration,
+        conversion: &AdmittedJoinEvolution,
         canonical_bytes: Vec<u8>,
         keyed_values: alloc::collections::BTreeMap<String, Vec<u8>>,
-    ) -> Result<Self, super::WorldMergeIssue> {
+    ) -> Result<Self, super::JoinIssue> {
         result::validate_payload(conversion, &canonical_bytes, &keyed_values)?;
         let result_ref = identity::payload_ref(&canonical_bytes, &keyed_values)?;
         Ok(Self {
@@ -111,14 +111,14 @@ impl WorldMigrationResult {
 
 /// Validated bytes cannot be substituted independently of their conversion evidence.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MaterializedWorldMigration {
-    evidence: WorldMigrationEvidence,
+pub struct MaterializedJoinEvolution {
+    evidence: JoinEvolutionEvidence,
     canonical_bytes: Vec<u8>,
     keyed_values: alloc::collections::BTreeMap<String, Vec<u8>>,
 }
 
-impl MaterializedWorldMigration {
-    pub fn conversion(&self) -> &AdmittedWorldMigration {
+impl MaterializedJoinEvolution {
+    pub fn conversion(&self) -> &AdmittedJoinEvolution {
         &self.evidence.conversion
     }
     pub fn result_ref(&self) -> &str {
@@ -133,13 +133,13 @@ impl MaterializedWorldMigration {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldMigrationEvidence {
-    conversion: AdmittedWorldMigration,
+pub struct JoinEvolutionEvidence {
+    conversion: AdmittedJoinEvolution,
     result_ref: String,
 }
 
-impl WorldMigrationEvidence {
-    pub fn conversion(&self) -> &AdmittedWorldMigration {
+impl JoinEvolutionEvidence {
+    pub fn conversion(&self) -> &AdmittedJoinEvolution {
         &self.conversion
     }
     pub fn result_ref(&self) -> &str {

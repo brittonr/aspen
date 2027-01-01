@@ -8,7 +8,7 @@ pub(super) struct Fixture {
     pub(super) _workspace: tempfile::TempDir,
     pub(super) root: molten_node_host::node_state::DirectoryRoot,
     pub(super) signer: ed25519_dalek::SigningKey,
-    pub(super) descriptor: SnapshotDescriptor,
+    pub(super) descriptor: CheckpointDescriptor,
     pub(super) destination_ref: String,
     pub(super) current: LocalCurrentAdmission,
     pub(super) image: LogicalRuntimeImage,

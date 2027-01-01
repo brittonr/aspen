@@ -24,14 +24,14 @@ fn scope(resource: &str, abilities: &[&str], limit: u64) -> NormalizedCapability
         .expect("valid test scope")
 }
 
-pub(super) fn facts(kind: CapabilityKind, action: WorldBranchAction) -> WorldBranchAuthorityFacts {
+pub(super) fn facts(kind: CapabilityKind, action: LineageAction) -> LineageGovFacts {
     let source_scope = scope("service/root", &["read", "write"], SOURCE_LIMIT);
     let destination_scope = if kind == CapabilityKind::ScopedService {
         scope("service/root/child", &["read"], DESTINATION_LIMIT)
     } else {
         source_scope.clone()
     };
-    WorldBranchAuthorityFacts {
+    LineageGovFacts {
         capability_kind: kind,
         action,
         source_branch_ref: content_ref("source"),
@@ -44,8 +44,8 @@ pub(super) fn facts(kind: CapabilityKind, action: WorldBranchAction) -> WorldBra
     }
 }
 
-pub(super) fn current(label: &str) -> CurrentAuthorityFacts {
-    CurrentAuthorityFacts {
+pub(super) fn current(label: &str) -> CurrentGovernanceFacts {
+    CurrentGovernanceFacts {
         observation_ref: content_ref(label),
         policy_current: true,
         capability_current: true,
@@ -57,7 +57,7 @@ pub(super) fn current(label: &str) -> CurrentAuthorityFacts {
 }
 
 pub(super) struct Runtime {
-    pub(super) current: std::collections::VecDeque<CurrentAuthorityFacts>,
+    pub(super) current: std::collections::VecDeque<CurrentGovernanceFacts>,
     pub(super) transfer_unknown: bool,
     pub(super) reconcile_available: bool,
     pub(super) simulation_deterministic: bool,
@@ -106,12 +106,12 @@ impl Runtime {
     }
 
     fn realization(
-        plan: &WorldBranchAuthorityPlan,
+        plan: &LineageGovPlan,
         operation_ref: String,
         source_active: bool,
         transfer_generation: Option<u64>,
-    ) -> WorldBranchRealizationObservation {
-        WorldBranchRealizationObservation {
+    ) -> LineageRealizationObservation {
+        LineageRealizationObservation {
             plan_ref: plan.plan_ref.clone(),
             policy_ref: plan.policy_ref.clone(),
             capability_ref: plan.capability_ref.clone(),
@@ -120,7 +120,7 @@ impl Runtime {
                 .obligations
                 .iter()
                 .enumerate()
-                .filter(|(_, obligation)| **obligation != WorldBranchObligation::DenyActivation)
+                .filter(|(_, obligation)| **obligation != LineageObligation::DenyActivation)
                 .map(|(index, _)| content_ref(&format!("evidence-{index}")))
                 .collect(),
             destination_scope: plan.destination_scope.clone(),
@@ -128,9 +128,9 @@ impl Runtime {
             source_active,
             destination_active: false,
             transfer_generation,
-            simulation_adapter_ref: (plan.mode == Some(WorldBranchMode::SimulationOnly))
+            simulation_adapter_ref: (plan.mode == Some(LineageMode::SimulationOnly))
                 .then(|| content_ref("simulation-adapter")),
-            simulation_adapter_deterministic: plan.mode == Some(WorldBranchMode::SimulationOnly),
+            simulation_adapter_deterministic: plan.mode == Some(LineageMode::SimulationOnly),
             release_reservation_ref: None,
             promotion_admission: None,
             bearer_material_present: false,
@@ -140,21 +140,21 @@ impl Runtime {
 }
 
 pub(super) fn promotion_material(
-    plan: &WorldBranchAuthorityPlan,
-) -> (WorldPromotionPlan, Vec<WorldReleaseReservation>, WorldReleaseReservationRef) {
+    plan: &LineageGovPlan,
+) -> (RolloutBlueprint, Vec<RolloutReleaseReservation>, WorldReleaseReservationRef) {
     let policy_ref =
         molten_core::world_head::WorldHeadPolicyRef::new(content_ref("promotion-policy")).expect("policy ref");
-    let request = WorldPromotionRequest {
+    let request = RolloutRequest {
         operation_ref: WorldPromotionOperationRef::new(content_ref("promotion-operation")).expect("operation ref"),
-        branch_id: molten_core::world_head::WorldBranchId::new("release").expect("branch id"),
-        branch_class: molten_core::world_head::WorldBranchClass::Candidate,
+        branch_id: molten_core::world_head::TipBranchId::new("release").expect("branch id"),
+        branch_class: molten_core::world_head::TipBranchClass::Candidate,
         expected_head: molten_core::world_commit::WorldCommitRef::new(content_ref("promotion-active"))
             .expect("active head"),
         candidate_head: molten_core::world_commit::WorldCommitRef::new(content_ref("promotion-candidate"))
             .expect("candidate head"),
         expected_generation: POLICY_GENERATION,
         policy_ref: policy_ref.clone(),
-        authority: WorldPromotionAuthorityObservation {
+        authority: RolloutAuthorityObservation {
             authority_ref: WorldPromotionAuthorityRef::new(content_ref("promotion-authority")).expect("authority ref"),
             policy_ref,
             observed_generation: POLICY_GENERATION,
@@ -162,22 +162,22 @@ pub(super) fn promotion_material(
         },
         intent_closure_complete: true,
         simulation_only: false,
-        intents: vec![WorldEffectIntent {
+        intents: vec![RolloutEffectIntent {
             intent_ref: WorldEffectIntentRef::new(content_ref("promotion-intent")).expect("intent ref"),
             semantic_ref: WorldSemanticIntentRef::new(content_ref("promotion-semantic")).expect("semantic ref"),
             handler_ref: WorldPromotionHandlerRef::new(content_ref("promotion-handler")).expect("handler ref"),
             adapter_ref: WorldPromotionAdapterRef::new(content_ref("promotion-adapter")).expect("adapter ref"),
-            release_class: Some(WorldIntentReleaseClass::Release),
+            release_class: Some(RolloutIntentReleaseClass::Release),
         }],
-        bounds: WorldPromotionBounds::standard(),
+        bounds: RolloutBounds::standard(),
     };
-    let promotion = plan_world_promotion(&request).expect("promotion plan");
+    let promotion = plan_rollout(&request).expect("promotion plan");
     let mut committed = promotion.reservations.clone();
     for reservation in &mut committed {
-        reservation.state = WorldReleaseState::Committed;
+        reservation.state = RolloutReleaseState::Committed;
     }
     let selected_ref = committed[0].reservation_ref.clone();
-    assert_eq!(plan.mode, Some(WorldBranchMode::PromotionGated));
+    assert_eq!(plan.mode, Some(LineageMode::PromotionGated));
     (promotion, committed, selected_ref)
 }
 
@@ -200,8 +200,8 @@ impl CurrentBranchPolicyPort for Runtime {
 impl CurrentBranchAuthorityPort for Runtime {
     fn observe_authority(
         &mut self,
-        _facts: &WorldBranchAuthorityFacts,
-    ) -> molten_node_host::error::Result<CurrentAuthorityFacts> {
+        _facts: &LineageGovFacts,
+    ) -> molten_node_host::error::Result<CurrentGovernanceFacts> {
         Ok(self.current.pop_front().expect("bounded authority observation"))
     }
 }
@@ -209,8 +209,8 @@ impl CurrentBranchAuthorityPort for Runtime {
 impl DestinationGrantPort for Runtime {
     fn realize_destination_grant(
         &mut self,
-        plan: &WorldBranchAuthorityPlan,
-    ) -> molten_node_host::error::Result<WorldBranchRealizationObservation> {
+        plan: &LineageGovPlan,
+    ) -> molten_node_host::error::Result<LineageRealizationObservation> {
         self.grant_calls += 1;
         Ok(Self::realization(plan, content_ref("grant-operation"), true, None))
     }
@@ -219,7 +219,7 @@ impl DestinationGrantPort for Runtime {
 impl LinearAuthorityTransferPort for Runtime {
     fn observe_ownership(
         &mut self,
-        plan: &WorldBranchAuthorityPlan,
+        plan: &LineageGovPlan,
     ) -> molten_node_host::error::Result<LinearOwnershipObservation> {
         self.ownership_calls += 1;
         let is_initial = self.ownership_calls == 1;
@@ -242,7 +242,7 @@ impl LinearAuthorityTransferPort for Runtime {
 
     fn transfer(
         &mut self,
-        plan: &WorldBranchAuthorityPlan,
+        plan: &LineageGovPlan,
         expected_generation: u64,
         operation_ref: &str,
     ) -> molten_node_host::error::Result<LinearTransferOutcome> {
@@ -261,9 +261,9 @@ impl LinearAuthorityTransferPort for Runtime {
 
     fn reconcile_transfer(
         &mut self,
-        plan: &WorldBranchAuthorityPlan,
+        plan: &LineageGovPlan,
         operation_ref: &str,
-    ) -> molten_node_host::error::Result<Option<WorldBranchRealizationObservation>> {
+    ) -> molten_node_host::error::Result<Option<LineageRealizationObservation>> {
         Ok(self
             .reconcile_available
             .then(|| Self::realization(plan, operation_ref.to_string(), false, Some(DESTINATION_GENERATION))))
@@ -273,8 +273,8 @@ impl LinearAuthorityTransferPort for Runtime {
 impl SimulationAuthorityPort for Runtime {
     fn bind_simulation(
         &mut self,
-        plan: &WorldBranchAuthorityPlan,
-    ) -> molten_node_host::error::Result<WorldBranchRealizationObservation> {
+        plan: &LineageGovPlan,
+    ) -> molten_node_host::error::Result<LineageRealizationObservation> {
         self.simulation_calls += 1;
         let mut observation = Self::realization(plan, content_ref("simulation-operation"), true, None);
         observation.simulation_adapter_deterministic = self.simulation_deterministic;

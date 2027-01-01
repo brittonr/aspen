@@ -50,7 +50,7 @@ fn redacted_view_and_chunk_store_calls_match_capture() {
     let registry = root.join("registry");
     let payload = crate::inventory::tests::support::parse_text("<doc <secret \"do-not-render\">>");
     let secret = crate::inventory::tests::support::install_fixture(&registry, "doc", payload, &[], &[]);
-    let include_payload = record("payload", vec![crate::codec::bool_value(true)]);
+    let include_payload = record("payload", vec![crate::codec::true_value()]);
     let view = request("catalog.view", vec![arg("reference", &secret.artifact_ref), include_payload]);
     let viewed = super::support::call(&registry, None, &view);
     assert_eq!(

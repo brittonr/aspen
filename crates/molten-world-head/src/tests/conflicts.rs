@@ -18,12 +18,12 @@ fn signer_role_and_authority_come_from_trusted_policy_and_authority_port() {
     signer_denied.signer_admitted = false;
     let denied = execute_world_head_transition(&mut store, &mut signer_denied, &create).expect("signer denial");
     assert_eq!(denied.status, WorldHeadExecutionStatus::Denied);
-    assert!(denied.issues.contains(&molten_core::world_head::WorldHeadIssue::SignerAuthorityDenied));
+    assert!(denied.issues.contains(&molten_core::world_head::TipError::SignerAuthorityDenied));
     assert_eq!(receipt_decision(&denied.receipt), "denied");
 
     // A recovery key's signature carries its trusted recovery role, which this policy excludes.
     let (_, recovery, _) =
-        sign_world_head_claim(&mut signer, &create.claim, molten_core::world_head::WorldHeadSignerRole::Recovery)
+        sign_world_head_claim(&mut signer, &create.claim, molten_core::world_head::TipSignerRole::Recovery)
             .expect("recovery signature");
     let mut recovery_request = create.clone();
     recovery_request.authentication_policy = authentication_policy(&recovery);
@@ -32,13 +32,13 @@ fn signer_role_and_authority_come_from_trusted_policy_and_authority_port() {
     let wrong_role =
         execute_world_head_transition(&mut store, &mut authority, &recovery_request).expect("wrong role result");
     assert_eq!(wrong_role.status, WorldHeadExecutionStatus::Denied);
-    assert!(wrong_role.issues.contains(&molten_core::world_head::WorldHeadIssue::UnknownSignerRole));
-    assert_eq!(authority.signer_roles, vec![molten_core::world_head::WorldHeadSignerRole::Recovery]);
+    assert!(wrong_role.issues.contains(&molten_core::world_head::TipError::UnknownSignerRole));
+    assert_eq!(authority.signer_roles, vec![molten_core::world_head::TipSignerRole::Recovery]);
 
     // Relabeling the carrier's key id as the maintainer key breaks the signed statement, even when
     // the policy trusts the same key identity under the maintainer key id.
     let mut relabeled = recovery.clone();
-    relabeled.key_id = world_head_signer_key_id(molten_core::world_head::WorldHeadSignerRole::Maintainer);
+    relabeled.key_id = world_head_signer_key_id(molten_core::world_head::TipSignerRole::Maintainer);
     let mut forged_request = recovery_request;
     forged_request
         .authentication_policy
@@ -48,13 +48,10 @@ fn signer_role_and_authority_come_from_trusted_policy_and_authority_port() {
     let forged = execute_world_head_transition(&mut store, &mut TestAuthority::new(true), &forged_request)
         .expect("forged role result");
     assert_eq!(forged.status, WorldHeadExecutionStatus::Denied);
-    assert!(forged.issues.contains(&molten_core::world_head::WorldHeadIssue::AuthenticationDenied));
+    assert!(forged.issues.contains(&molten_core::world_head::TipError::AuthenticationDenied));
     assert!(store.read_head(&branch()).unwrap().is_none());
 
-    assert_eq!(
-        world_head_signer_role(&recovery.key_id),
-        Some(molten_core::world_head::WorldHeadSignerRole::Recovery)
-    );
+    assert_eq!(world_head_signer_role(&recovery.key_id), Some(molten_core::world_head::TipSignerRole::Recovery));
     assert_eq!(world_head_signer_role("operator-key"), None);
 }
 
@@ -123,21 +120,21 @@ fn conflict_reads_accept_the_record_limit_and_deny_one_past() {
     );
 }
 
-fn admitted_plan(successor: &str, claim_label: &str) -> molten_core::world_head::WorldHeadTransitionPlan {
+fn admitted_plan(successor: &str, claim_label: &str) -> molten_core::world_head::TipTransitionPlan {
     let claim = advance_claim(successor);
-    let request = molten_core::world_head::WorldHeadPlanRequest {
+    let request = molten_core::world_head::TipPlanRequest {
         claim_ref: molten_core::world_head::WorldHeadClaimRef::new(reference(claim_label)).expect("claim ref"),
         claim,
-        current: Some(molten_core::world_head::WorldHeadState {
+        current: Some(molten_core::world_head::TipState {
             branch_id: branch(),
-            branch_class: molten_core::world_head::WorldBranchClass::Local,
+            branch_class: molten_core::world_head::TipBranchClass::Local,
             head: commit("root"),
             generation: INITIAL_GENERATION,
             policy_ref: policy_ref(),
         }),
         history: history(),
         policy: world_policy(),
-        authentication: molten_core::world_head::WorldHeadAuthenticationObservation {
+        authentication: molten_core::world_head::TipAuthenticationObservation {
             statement_ref: molten_core::world_head::WorldHeadStatementRef::new(reference("statement"))
                 .expect("statement ref"),
             decision_ref: molten_core::world_head::WorldHeadAuthenticationDecisionRef::new(reference("decision"))
@@ -145,30 +142,30 @@ fn admitted_plan(successor: &str, claim_label: &str) -> molten_core::world_head:
             passed: true,
             purpose_matches: true,
             policy_matches: true,
-            signers: vec![molten_core::world_head::WorldHeadSignerObservation {
+            signers: vec![molten_core::world_head::TipSignerObservation {
                 key_identity_ref: reference("key"),
-                role: Some(molten_core::world_head::WorldHeadSignerRole::Maintainer),
+                role: Some(molten_core::world_head::TipSignerRole::Maintainer),
                 authenticated: true,
                 current: true,
                 revoked: false,
                 authority_admitted: true,
             }],
         },
-        authority: molten_core::world_head::WorldHeadAuthorityObservation {
+        authority: molten_core::world_head::TipAuthorityObservation {
             authority_ref: molten_core::world_head::WorldHeadAuthorityRef::new(reference("authority"))
                 .expect("authority ref"),
             policy_ref: policy_ref(),
             admitted: true,
             observed_generation: INITIAL_GENERATION,
         },
-        currentness: molten_core::world_head::WorldHeadCurrentnessObservation {
+        currentness: molten_core::world_head::TipCurrentnessObservation {
             durable_generation_observed: true,
             independent_ref: None,
         },
-        bounds: molten_core::world_head::WorldHeadBounds::standard(),
+        bounds: molten_core::world_head::TipBounds::standard(),
     };
-    match molten_core::world_head::plan_world_head_transition(&request) {
-        molten_core::world_head::WorldHeadDecision::Admitted(plan) => plan,
+    match molten_core::world_head::plan_tip_transition(&request) {
+        molten_core::world_head::TipDecision::Admitted(plan) => plan,
         decision => panic!("expected plan, got {decision:?}"),
     }
 }

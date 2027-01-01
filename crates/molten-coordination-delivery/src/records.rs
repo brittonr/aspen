@@ -50,13 +50,13 @@ pub struct CommitReceipt {
     pub after_state_ref: String,
     pub revision: u64,
     pub status: ServiceStatus,
-    pub currentness: DeliveryCurrentness,
+    pub currentness: DispatchCurrentness,
     pub durability: super::DurabilityOutcome,
     pub engine_epoch: u64,
     pub timer_refs: Vec<String>,
     pub failed_timer_refs: Vec<String>,
     pub status_ref: Option<String>,
-    pub issue: Option<DeliveryIssue>,
+    pub issue: Option<DispatchError>,
     pub authorizes_future_mutation: bool,
     pub authorizes_worker_effects: bool,
     pub claims_exactly_once: bool,
@@ -83,7 +83,7 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> molten_node_host::er
     .any(|value| value.is_empty());
     let has_forbidden_claim =
         receipt.authorizes_future_mutation || receipt.authorizes_worker_effects || receipt.claims_exactly_once;
-    let has_non_claims_mismatch = receipt.non_claims != required_delivery_non_claims();
+    let has_non_claims_mismatch = receipt.non_claims != required_dispatch_non_claims();
     if has_empty_ref || has_forbidden_claim || has_non_claims_mismatch {
         return Err(molten_node_host::error::Failure::invalid_harness("coordination delivery receipt is invalid"));
     }
@@ -102,7 +102,7 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> molten_node_host::er
         field("timer-refs", sequence(receipt.timer_refs.iter().map(string).collect())),
         field("failed-timer-refs", sequence(receipt.failed_timer_refs.iter().map(string).collect())),
         field("status-ref", optional_text(receipt.status_ref.as_deref())),
-        field("issue", optional_text(receipt.issue.as_ref().map(DeliveryIssue::code))),
+        field("issue", optional_text(receipt.issue.as_ref().map(DispatchError::code))),
         field("authorizes-future-mutation", boolean(receipt.authorizes_future_mutation)),
         field("authorizes-worker-effects", boolean(receipt.authorizes_worker_effects)),
         field("claims-exactly-once", boolean(receipt.claims_exactly_once)),
@@ -122,7 +122,7 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> molten_node_host::er
     })
 }
 
-pub fn identify_canonical_status(status: &DeliveryStatus) -> molten_node_host::error::Result<String> {
+pub fn identify_canonical_status(status: &DispatchStatus) -> molten_node_host::error::Result<String> {
     let active = status
         .active_claims
         .iter()

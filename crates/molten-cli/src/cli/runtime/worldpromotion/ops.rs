@@ -1,6 +1,6 @@
 pub(super) fn plan(request_path: &std::path::Path, out: &std::path::Path) -> molten::failures::Result<()> {
     let request = super::read_request(request_path)?;
-    let plan = molten_core::world_promotion::plan_world_promotion(&request).map_err(|issues| {
+    let plan = molten_core::world_promotion::plan_rollout(&request).map_err(|issues| {
         molten::failures::Failure::invalid_harness(format!("world promotion planning denied: {issues:?}"))
     })?;
     let canonical = molten::world_promotion::canonical_promotion_plan(&plan)?;
@@ -35,9 +35,9 @@ pub(super) fn reconcile(state_root: &std::path::Path) -> molten::failures::Resul
         .filter(|reservation| {
             matches!(
                 reservation.state,
-                molten_core::world_promotion::WorldReleaseState::Uncertain
-                    | molten_core::world_promotion::WorldReleaseState::Conflict
-                    | molten_core::world_promotion::WorldReleaseState::Attempting
+                molten_core::world_promotion::RolloutReleaseState::Uncertain
+                    | molten_core::world_promotion::RolloutReleaseState::Conflict
+                    | molten_core::world_promotion::RolloutReleaseState::Attempting
             )
         })
         .count();

@@ -71,12 +71,22 @@ pub fn observe_linux_ebpf(input: EbpfServiceInput<'_>) -> crate::failures::Resul
                 .checked_add(accounting.consumer_dropped)
                 .and_then(|count| count.checked_add(accounting.pending))
                 .ok_or_else(|| invalid("Linux loss overflow"))?;
-            let fact = EbpfLifecycleFact::from_validated_window(&readback.window, artifacts.complete);
+            let completeness = if artifacts.complete {
+                WindowCompleteness::Complete
+            } else {
+                WindowCompleteness::Partial
+            };
+            let fact = EbpfLifecycleFact::from_validated_window(&readback.window, completeness);
             (Some(artifacts), fact, dropped, readback.window.accounting)
         }
         Err(fact) => (None, fact, 0, None),
     };
-    let decision = decide_ebpf_service(input.adapter.required, fact);
+    let requirement = if input.adapter.required {
+        ReadinessRequirement::Required
+    } else {
+        ReadinessRequirement::Optional
+    };
+    let decision = decide_ebpf_service(requirement, fact);
     compose(input.profile, input.adapter, context, artifacts, (decision, dropped, accounting))
 }
 

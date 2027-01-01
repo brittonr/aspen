@@ -51,7 +51,7 @@ fn unknown_after_apply_reconciles_then_schedules_exact_timer_once() {
     .expect("enqueue");
     let published = commit.head.clone().expect("published enqueue");
     commit.mode = CommitMode::UnknownAfter;
-    let claim = request(&manifest, '2', INITIAL_TICK, DeliveryOperation::Claim);
+    let claim = request(&manifest, '2', INITIAL_TICK, DispatchOperation::Claim);
     let outcome = apply_request(&mut commit, &mut timers, &mut statuses, &Request {
         manifest: &manifest,
         policy: &policy,
@@ -87,7 +87,7 @@ fn timer_failure_does_not_rewrite_a_durable_commit() {
     .expect("enqueue");
     let published = commit.head.clone().expect("published enqueue");
     timers.fail = true;
-    let claim = request(&manifest, '2', INITIAL_TICK, DeliveryOperation::Claim);
+    let claim = request(&manifest, '2', INITIAL_TICK, DispatchOperation::Claim);
     let outcome = apply_request(&mut commit, &mut timers, &mut statuses, &Request {
         manifest: &manifest,
         policy: &policy,

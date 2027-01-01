@@ -8,7 +8,7 @@ use super::ports::*;
 fn logical_replay_uses_ports_and_emits_bounded_receipts() {
     // r[verify molten.world_replay.transition_chain]
     // r[verify molten.world_replay.receipts]
-    let fixture = fixture(WorldReplayProfileKind::Logical);
+    let fixture = fixture(PlaybackProfileKind::Logical);
     let mut materialization = Materialization::default();
     let mut restore = Restore::default();
     let mut admission = Admission { allowed: true };
@@ -26,7 +26,7 @@ fn logical_replay_uses_ports_and_emits_bounded_receipts() {
     )
     .expect("logical replay");
 
-    assert_eq!(outcome.receipt.decision, WorldReplayReceiptDecision::Replayed);
+    assert_eq!(outcome.receipt.decision, PlaybackReceiptDecision::Replayed);
     assert_eq!(outcome.receipt.horizon, EXPECTED_TRANSITIONS);
     assert_eq!(transitions.positions, vec![0, 1]);
     assert_eq!(restore.logical_calls, 1);
@@ -50,7 +50,7 @@ fn logical_replay_uses_ports_and_emits_bounded_receipts() {
 #[test]
 fn current_authority_denial_emits_receipt_before_transition_execution() {
     // r[verify molten.world_replay.execution_boundary]
-    let fixture = fixture(WorldReplayProfileKind::Logical);
+    let fixture = fixture(PlaybackProfileKind::Logical);
     let mut materialization = Materialization::default();
     let mut restore = Restore::default();
     let mut admission = Admission { allowed: false };
@@ -68,7 +68,7 @@ fn current_authority_denial_emits_receipt_before_transition_execution() {
     )
     .expect("bounded denial outcome");
 
-    assert_eq!(outcome.receipt.decision, WorldReplayReceiptDecision::Denied);
+    assert_eq!(outcome.receipt.decision, PlaybackReceiptDecision::Denied);
     assert!(outcome.executions.is_empty());
     assert!(transitions.positions.is_empty());
     assert_eq!(outcome.receipt.diagnostics, vec!["current replay admission denied"]);
@@ -77,7 +77,7 @@ fn current_authority_denial_emits_receipt_before_transition_execution() {
 #[test]
 fn replay_stops_before_later_steps_after_first_divergence() {
     // r[verify molten.world_replay.divergence]
-    let fixture = fixture(WorldReplayProfileKind::Logical);
+    let fixture = fixture(PlaybackProfileKind::Logical);
     let mut materialization = Materialization::default();
     let mut restore = Restore::default();
     let mut admission = Admission { allowed: true };
@@ -96,7 +96,7 @@ fn replay_stops_before_later_steps_after_first_divergence() {
     )
     .expect("divergence outcome");
 
-    assert_eq!(outcome.receipt.decision, WorldReplayReceiptDecision::Diverged);
+    assert_eq!(outcome.receipt.decision, PlaybackReceiptDecision::Diverged);
     assert_eq!(transitions.positions, vec![0]);
     assert!(outcome.divergence_record.is_some());
     assert!(outcome.receipt.divergence_ref.is_some());
@@ -105,7 +105,7 @@ fn replay_stops_before_later_steps_after_first_divergence() {
 #[test]
 fn exact_opaque_replay_runs_without_logical_fallback() {
     // r[verify molten.world_replay.execution_boundary]
-    let fixture = fixture(WorldReplayProfileKind::Opaque);
+    let fixture = fixture(PlaybackProfileKind::Opaque);
     let mut materialization = Materialization::default();
     let mut restore = Restore::default();
     let mut admission = Admission { allowed: true };
@@ -123,7 +123,7 @@ fn exact_opaque_replay_runs_without_logical_fallback() {
     )
     .expect("exact opaque replay");
 
-    assert_eq!(outcome.receipt.decision, WorldReplayReceiptDecision::Replayed);
+    assert_eq!(outcome.receipt.decision, PlaybackReceiptDecision::Replayed);
     assert_eq!(restore.logical_calls, 0);
     assert_eq!(restore.opaque_calls, 1);
 }
@@ -131,7 +131,7 @@ fn exact_opaque_replay_runs_without_logical_fallback() {
 #[test]
 fn opaque_replay_uses_only_the_exact_adapter_and_rejects_fallback() {
     // r[verify molten.world_replay.execution_boundary]
-    let fixture = fixture(WorldReplayProfileKind::Opaque);
+    let fixture = fixture(PlaybackProfileKind::Opaque);
     let mut materialization = Materialization::default();
     let mut restore = Restore {
         logical_fallback: true,
