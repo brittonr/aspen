@@ -39,17 +39,7 @@ impl MappedBundle {
     pub fn complete(self) -> Result<crate::ConsumerReceipt, super::ConsumeError> {
         let mut observations = Vec::with_capacity(self.mappings.len());
         for owned in self.mappings {
-            let unmap = owned.mapping.unmap().map_err(super::ConsumeError::Linux)?;
-            if unmap.final_state != executable_extent_core::PermissionState::Unmapped {
-                return Err(super::ConsumeError::Invariant);
-            }
-            observations.push(crate::ConsumerMappingObservation {
-                ordinal: owned.ordinal,
-                extent_identity_blake3: crate::producer::encode_digest(&owned.extent_identity),
-                mapping_identity_blake3: crate::producer::encode_digest(&owned.mapping_identity),
-                mapped_state: state_name(owned.mapped_state).to_string(),
-                final_state: state_name(unmap.final_state).to_string(),
-            });
+            observations.push(unmap_observation(owned)?);
         }
         crate::record::build(crate::record::ReceiptInput {
             bundle: &self.bundle,
@@ -61,6 +51,20 @@ impl MappedBundle {
         })
         .map_err(|_error| super::ConsumeError::Record)
     }
+}
+
+fn unmap_observation(owned: Live) -> Result<crate::ConsumerMappingObservation, super::ConsumeError> {
+    let unmap = owned.mapping.unmap().map_err(super::ConsumeError::Linux)?;
+    if unmap.final_state != executable_extent_core::PermissionState::Unmapped {
+        return Err(super::ConsumeError::Invariant);
+    }
+    Ok(crate::ConsumerMappingObservation {
+        ordinal: owned.ordinal,
+        extent_identity_blake3: crate::producer::encode_digest(&owned.extent_identity),
+        mapping_identity_blake3: crate::producer::encode_digest(&owned.mapping_identity),
+        mapped_state: state_name(owned.mapped_state).to_string(),
+        final_state: state_name(unmap.final_state).to_string(),
+    })
 }
 
 pub(super) fn prepare(

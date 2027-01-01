@@ -112,9 +112,10 @@ pub fn reserve<T>(value: &T) -> Result<(), BudgetError> {
     if STATE.with(|state| state.get().reserved.is_some()) {
         return Err(BudgetError::ReservationOutstanding);
     }
-    let pointer = allocate(layout).map_err(|error| match error {
-        ::spacewasm::AllocError::OutOfMemory => BudgetError::OutOfMemory,
-        _ => BudgetError::AllocationFailed,
+    let pointer = allocate(layout).map_err(|e| {
+        matches!(e, ::spacewasm::AllocError::OutOfMemory)
+            .then_some(BudgetError::OutOfMemory)
+            .unwrap_or(BudgetError::AllocationFailed)
     })?;
     STATE.with(|state| {
         let mut current = state.get();
@@ -171,11 +172,11 @@ fn allocate(layout: std::alloc::Layout) -> Result<std::ptr::NonNull<u8>, ::space
             state.set(current);
             return Ok(pointer);
         }
-        if !current.active
-            || current.usage.accounting_faults != 0
-            || layout.size() > current.usage.limit.saturating_sub(current.usage.allocated)
-            || (is_ir(layout) && layout.size() > current.usage.ir_limit.saturating_sub(current.usage.ir_allocated))
-        {
+        let is_denied = !current.active || current.usage.accounting_faults != 0;
+        let is_over_total = layout.size() > current.usage.limit.saturating_sub(current.usage.allocated);
+        let is_over_ir =
+            is_ir(layout) && layout.size() > current.usage.ir_limit.saturating_sub(current.usage.ir_allocated);
+        if is_denied || is_over_total || is_over_ir {
             current.usage.denied = current.usage.denied.saturating_add(1);
             state.set(current);
             return Err(::spacewasm::AllocError::OutOfMemory);

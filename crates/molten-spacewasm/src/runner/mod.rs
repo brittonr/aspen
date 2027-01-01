@@ -54,16 +54,17 @@ fn validate_start_binding(bytes: &[u8], start: &Start) -> Result<String, super::
         .map_err(|_| super::continuation::Failure::InvalidOutput)?;
     let input_ref = molten_preserves_shell::canonical_hash(&input)
         .map_err(|e| super::continuation::Failure::Harness(e.to_string()))?;
-    if start.binding.artifact != start.plan.artifact_ref
-        || start.binding.profile != start.plan.profile_ref
-        || start.binding.authority != start.plan.authority_ref
-        || start.binding.resource != start.plan.resource_ref
-        || start.binding.actor != start.plan.actor
-        || start.binding.generation != start.plan.generation
-        || input_ref != start.plan.input_ref()
-        || start.binding.input != input_ref
-        || start.current.current().map_err(super::continuation::Failure::Denied)? != start.binding
-    {
+    let is_plan_refs_match = start.binding.artifact == start.plan.artifact_ref
+        && start.binding.profile == start.plan.profile_ref
+        && start.binding.authority == start.plan.authority_ref;
+    let is_plan_actor_match = start.binding.resource == start.plan.resource_ref
+        && start.binding.actor == start.plan.actor
+        && start.binding.generation == start.plan.generation;
+    let is_input_match = input_ref == start.plan.input_ref() && start.binding.input == input_ref;
+    if !is_plan_refs_match || !is_plan_actor_match || !is_input_match {
+        return Err(super::continuation::Failure::Denied("execution binding mismatch".into()));
+    }
+    if start.current.current().map_err(super::continuation::Failure::Denied)? != start.binding {
         return Err(super::continuation::Failure::Denied("execution binding mismatch".into()));
     }
     super::inspection::inspect(bytes, &start.plan.profile).map_err(super::continuation::Failure::Denied)?;
@@ -221,11 +222,14 @@ impl Engine {
     // r[impl molten.spacewasm_core.resume]
     pub(super) fn admit_turn(&mut self, context: &super::continuation::ResumeContext) -> bool {
         let turn = context.logical_turn;
-        if turn < self.last_turn
-            || turn.saturating_sub(self.created) > self.plan.profile.limits.retention_turns
-            || context.current.current().as_ref() != Ok(&self.binding)
-            || self.shared.current.current().as_ref() != Ok(&self.binding)
-        {
+        let is_out_of_window =
+            turn < self.last_turn || turn.saturating_sub(self.created) > self.plan.profile.limits.retention_turns;
+        if is_out_of_window {
+            return false;
+        }
+        let is_bindings_match = context.current.current().as_ref() == Ok(&self.binding)
+            && self.shared.current.current().as_ref() == Ok(&self.binding);
+        if !is_bindings_match {
             return false;
         }
         self.last_turn = turn;

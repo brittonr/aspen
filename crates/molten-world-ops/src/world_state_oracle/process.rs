@@ -70,7 +70,15 @@ impl DoltLiteProcessOracle {
             | OracleCaseKind::RowIdRejected
             | OracleCaseKind::CustomCollationRejected
             | OracleCaseKind::MultiFileWriteUnsupported => self.run_expected_denial(&database, request),
-            _ => Ok(ParsedOracleOutput {
+            OracleCaseKind::CompareAndAdvance
+            | OracleCaseKind::SerializationRoundTrip
+            | OracleCaseKind::StaleWriterDenied
+            | OracleCaseKind::CompetingWriterClassified
+            | OracleCaseKind::MissingSourcePin
+            | OracleCaseKind::TamperedStorage
+            | OracleCaseKind::WrongFormatRejected
+            | OracleCaseKind::MalformedSerialization
+            | OracleCaseKind::IdentityOverclaimRejected => Ok(ParsedOracleOutput {
                 branch: request.branch.clone(),
                 rows: Vec::new(),
                 outcome: OracleOutcome::Unsupported,
@@ -237,30 +245,38 @@ fn remove_if_present(path: &std::path::Path) -> OraclePortResult<()> {
 fn parse_output(bytes: &[u8]) -> OraclePortResult<ParsedOracleOutput> {
     let text = std::str::from_utf8(bytes)
         .map_err(|error| OraclePortError::new("oracle-output-utf8", error.to_string(), false))?;
-    let mut parsed = ParsedOracleOutput {
-        branch: None,
-        rows: Vec::new(),
-        outcome: OracleOutcome::Applied,
-        backend_root: None,
-        diagnostics: Vec::new(),
-        commit_ref: None,
-    };
+    let mut branch = None;
+    let mut rows = Vec::with_capacity(64);
+    let mut outcome = OracleOutcome::Applied;
+    let mut backend_root = None;
+    let mut commit_ref = None;
     for line in text.lines() {
-        let fields = line.split('\t').collect::<Vec<_>>();
-        match fields.as_slice() {
-            ["ROW", key, value] => parsed.rows.push(SemanticStateRow {
-                key: (*key).to_string(),
-                value: (*value).to_string(),
-            }),
-            ["ROOT", root] => parsed.backend_root = Some((*root).to_string()),
-            ["BRANCH", branch] => parsed.branch = Some((*branch).to_string()),
-            ["COMMIT", commit] => parsed.commit_ref = Some((*commit).to_string()),
-            ["OUTCOME", outcome] => parsed.outcome = parse_outcome(outcome)?,
+        let mut fields = line.split('\t');
+        match (fields.next(), fields.next(), fields.next(), fields.next()) {
+            (Some("ROW"), Some(key), Some(value), None) => rows.push((key, value)),
+            (Some("ROOT"), Some(root), None, None) => backend_root = Some(root),
+            (Some("BRANCH"), Some(name), None, None) => branch = Some(name),
+            (Some("COMMIT"), Some(commit), None, None) => commit_ref = Some(commit),
+            (Some("OUTCOME"), Some(raw_outcome), None, None) => outcome = parse_outcome(raw_outcome)?,
             _ => {}
         }
     }
-    parsed.rows.sort();
-    Ok(parsed)
+    let mut rows: Vec<SemanticStateRow> = rows
+        .into_iter()
+        .map(|(key, value)| SemanticStateRow {
+            key: key.to_string(),
+            value: value.to_string(),
+        })
+        .collect();
+    rows.sort();
+    Ok(ParsedOracleOutput {
+        branch: branch.map(str::to_string),
+        rows,
+        outcome,
+        backend_root: backend_root.map(str::to_string),
+        diagnostics: Vec::new(),
+        commit_ref: commit_ref.map(str::to_string),
+    })
 }
 
 fn parse_outcome(value: &str) -> OraclePortResult<OracleOutcome> {

@@ -184,9 +184,10 @@ fn publish_staged(
     };
     if let Err(error) = committed {
         // A leaf another writer linked after the check above is refused like one found there.
-        let failure = match error.kind() {
-            std::io::ErrorKind::AlreadyExists if replacement == Replacement::NoReplace => already_exists(path),
-            _ => reported(error),
+        let failure = if error.kind() == std::io::ErrorKind::AlreadyExists && replacement == Replacement::NoReplace {
+            already_exists(path)
+        } else {
+            reported(error)
         };
         return Err(discard_stage(&parent, &stage, failure));
     }

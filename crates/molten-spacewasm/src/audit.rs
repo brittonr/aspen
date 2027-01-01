@@ -84,7 +84,9 @@ fn observe(payload: wasmparser::Payload<'_>, surface: &mut Surface) -> Result<()
                 }
             }
         }
-        _ => {}
+        other => {
+            let _ = other;
+        }
     }
     Ok(())
 }
@@ -113,12 +115,11 @@ fn validate_surface(surface: &Surface, profile: &super::profile::Profile) -> Res
         return Err("exactly one memory and no table required".into());
     }
     let memory = surface.memories[0];
-    if memory.maximum.is_none_or(|maximum| {
+    let has_invalid_bounds = memory.maximum.is_none_or(|maximum| {
         maximum > u64::from(profile.limits.memory_pages) || memory.initial == 0 || memory.initial > maximum
-    }) || memory.memory64
-        || memory.shared
-        || memory.page_size_log2.is_some()
-    {
+    });
+    let has_non_mvp_flags = memory.memory64 || memory.shared || memory.page_size_log2.is_some();
+    if has_invalid_bounds || has_non_mvp_flags {
         return Err("explicit bounded MVP memory maximum required".into());
     }
     if surface.exports.len() != 4 {

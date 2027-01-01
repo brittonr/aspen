@@ -134,6 +134,39 @@ fn project_peer_links(
     peer_links
 }
 
+fn project_single_view(
+    idx: usize,
+    view: &molten_core::compute_capacity::View,
+    seen_view_ids: &mut std::collections::BTreeSet<String>,
+) -> Option<super::FleetComputeViewSummary> {
+    let fallback_id = format!("view-{idx}");
+    let id = super::classify::sanitize_public_token(&view.id, &fallback_id);
+    if !seen_view_ids.insert(id.clone()) {
+        return None;
+    }
+    let mut backing_pools = Vec::with_capacity(view.backing_pools.len().min(super::MAX_FLEET_ACCELERATORS));
+    let mut seen_pools = std::collections::BTreeSet::new();
+    for (pidx, pool_id) in view.backing_pools.iter().enumerate() {
+        if backing_pools.len() >= super::MAX_FLEET_ACCELERATORS {
+            break;
+        }
+        let fallback_pool = format!("pool-{pidx}");
+        let sanitized_pool = super::classify::sanitize_public_token(pool_id, &fallback_pool);
+        if seen_pools.insert(sanitized_pool.clone()) {
+            backing_pools.push(sanitized_pool);
+        }
+    }
+    if backing_pools.is_empty() {
+        return None;
+    }
+    Some(super::FleetComputeViewSummary {
+        id,
+        granularity: String::from(granularity_wire_str(view.granularity)),
+        backing_pools,
+        is_grouping_enforced: view.is_grouping_enforced,
+    })
+}
+
 fn project_views(views: &[molten_core::compute_capacity::View]) -> Vec<super::FleetComputeViewSummary> {
     let mut projected = Vec::with_capacity(views.len().min(super::MAX_FLEET_ACCELERATORS));
     let mut seen_view_ids = std::collections::BTreeSet::new();
@@ -141,32 +174,9 @@ fn project_views(views: &[molten_core::compute_capacity::View]) -> Vec<super::Fl
         if projected.len() >= super::MAX_FLEET_ACCELERATORS {
             break;
         }
-        let fallback_id = format!("view-{idx}");
-        let id = super::classify::sanitize_public_token(&view.id, &fallback_id);
-        if !seen_view_ids.insert(id.clone()) {
-            continue;
+        if let Some(summary) = project_single_view(idx, view, &mut seen_view_ids) {
+            projected.push(summary);
         }
-        let mut backing_pools = Vec::with_capacity(view.backing_pools.len().min(super::MAX_FLEET_ACCELERATORS));
-        let mut seen_pools = std::collections::BTreeSet::new();
-        for (pidx, pool_id) in view.backing_pools.iter().enumerate() {
-            if backing_pools.len() >= super::MAX_FLEET_ACCELERATORS {
-                break;
-            }
-            let fallback_pool = format!("pool-{pidx}");
-            let sanitized_pool = super::classify::sanitize_public_token(pool_id, &fallback_pool);
-            if seen_pools.insert(sanitized_pool.clone()) {
-                backing_pools.push(sanitized_pool);
-            }
-        }
-        if backing_pools.is_empty() {
-            continue;
-        }
-        projected.push(super::FleetComputeViewSummary {
-            id,
-            granularity: String::from(granularity_wire_str(view.granularity)),
-            backing_pools,
-            is_grouping_enforced: view.is_grouping_enforced,
-        });
     }
     projected
 }

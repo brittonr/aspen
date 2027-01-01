@@ -72,21 +72,13 @@ fn parse_arguments(arguments: impl Iterator<Item = std::ffi::OsString>) -> Resul
     let mut evidence_sources = std::collections::BTreeMap::new();
     let mut arguments = arguments;
     while let Some(argument) = arguments.next() {
-        let argument = argument.into_string().map_err(|_| "arguments must be valid UTF-8".to_owned())?;
+        let argument = decode_utf8_arg(argument)?;
         match argument.as_str() {
             "--root" => root = next_path(&mut arguments, "--root")?,
             "--profile" => profile = next_path(&mut arguments, "--profile")?,
             "--evidence-source" => {
                 let value = next_string(&mut arguments, "--evidence-source")?;
-                let (id, path) = value
-                    .split_once(EVIDENCE_SOURCE_SEPARATOR)
-                    .ok_or_else(|| "--evidence-source must use ID=PATH".to_owned())?;
-                if id.is_empty() || path.is_empty() {
-                    return Err("--evidence-source ID and PATH must not be empty".to_owned());
-                }
-                if evidence_sources.insert(id.to_owned(), std::path::PathBuf::from(path)).is_some() {
-                    return Err(format!("duplicate --evidence-source id: {id}"));
-                }
+                insert_evidence_source(&mut evidence_sources, &value)?;
             }
             "--help" | "-h" => {
                 return Err(
@@ -102,6 +94,26 @@ fn parse_arguments(arguments: impl Iterator<Item = std::ffi::OsString>) -> Resul
         profile,
         evidence_sources,
     })
+}
+
+fn decode_utf8_arg(argument: std::ffi::OsString) -> Result<String, String> {
+    argument.into_string().map_err(|_| "arguments must be valid UTF-8".to_owned())
+}
+
+fn insert_evidence_source(
+    evidence_sources: &mut std::collections::BTreeMap<String, std::path::PathBuf>,
+    value: &str,
+) -> Result<(), String> {
+    let (id, path) = value
+        .split_once(EVIDENCE_SOURCE_SEPARATOR)
+        .ok_or_else(|| "--evidence-source must use ID=PATH".to_owned())?;
+    if id.is_empty() || path.is_empty() {
+        return Err("--evidence-source ID and PATH must not be empty".to_owned());
+    }
+    if evidence_sources.insert(id.to_owned(), std::path::PathBuf::from(path)).is_some() {
+        return Err(format!("duplicate --evidence-source id: {id}"));
+    }
+    Ok(())
 }
 
 fn next_path(

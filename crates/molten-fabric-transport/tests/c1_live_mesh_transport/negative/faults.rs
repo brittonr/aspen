@@ -3,6 +3,34 @@
 use super::super::support::*;
 use super::super::worker::*;
 
+async fn verify_single_ack_anomaly(
+    dir: &std::path::Path,
+    case: (u8, u8, &str, ChildFaultSpec, molten_fabric_transport::AckAnomaly),
+) -> TestResult<()> {
+    let (srv_seed, cli_seed, tag, fault, expected) = case;
+    let mut cfg = default_child_cfg(dir, srv_seed, tag, vec![cli_seed], fault);
+    cfg.io_timeout_ms = 250;
+    let srv = spawn_child_server(dir, cfg).await?;
+    let cli = bind_client_mesh(cli_seed, tag, direct_lan_config(65_536, 4, 8, 1, 250)?).await?;
+    cli.admit_peer(admit_entry(srv.endpoint_id, tag)).map_err(|e| e.to_string())?;
+    let rcpt = cli
+        .send_request(
+            &srv.target(),
+            molten_fabric_transport::MeshFrameSequence::new(1),
+            b"planted-ack-fault",
+            molten_fabric_transport::MeshTickMs::new(10),
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    assert_eq!(rcpt.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Uncertain);
+    assert_eq!(rcpt.verdict.retry, molten_fabric_transport::RetryDisposition::UnsafeWithoutReconciliation);
+    assert_eq!(rcpt.verdict.boundary, None);
+    assert_eq!(rcpt.verdict.anomaly, Some(expected));
+    cli.close().await;
+    let _ = srv.stop_and_collect_stats().await?;
+    Ok(())
+}
+
 async fn verify_ack_anomaly_cases(dir: &std::path::Path) -> TestResult<()> {
     let anomaly_cases = [
         (
@@ -27,27 +55,8 @@ async fn verify_ack_anomaly_cases(dir: &std::path::Path) -> TestResult<()> {
             molten_fabric_transport::AckAnomaly::DigestMismatch,
         ),
     ];
-    for (srv_seed, cli_seed, tag, fault, expected) in anomaly_cases {
-        let mut cfg = default_child_cfg(dir, srv_seed, tag, vec![cli_seed], fault);
-        cfg.io_timeout_ms = 250;
-        let srv = spawn_child_server(dir, cfg).await?;
-        let cli = bind_client_mesh(cli_seed, tag, direct_lan_config(65_536, 4, 8, 1, 250)?).await?;
-        cli.admit_peer(admit_entry(srv.endpoint_id, tag)).map_err(|e| e.to_string())?;
-        let rcpt = cli
-            .send_request(
-                &srv.target(),
-                molten_fabric_transport::MeshFrameSequence::new(1),
-                b"planted-ack-fault",
-                molten_fabric_transport::MeshTickMs::new(10),
-            )
-            .await
-            .map_err(|e| e.to_string())?;
-        assert_eq!(rcpt.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Uncertain);
-        assert_eq!(rcpt.verdict.retry, molten_fabric_transport::RetryDisposition::UnsafeWithoutReconciliation);
-        assert_eq!(rcpt.verdict.boundary, None);
-        assert_eq!(rcpt.verdict.anomaly, Some(expected));
-        cli.close().await;
-        let _ = srv.stop_and_collect_stats().await?;
+    for case in anomaly_cases {
+        verify_single_ack_anomaly(dir, case).await?;
     }
     Ok(())
 }

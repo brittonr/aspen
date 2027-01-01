@@ -27,7 +27,7 @@ fn parse_cpuinfo(
 ) -> (u32, String, std::collections::BTreeSet<String>, std::collections::BTreeMap<u32, String>, bool) {
     let mut processors = 0_u32;
     let mut current_proc: Option<u32> = None;
-    let mut model = String::new();
+    let mut model_slice: Option<&str> = None;
     let mut flags = std::collections::BTreeSet::new();
     let mut part_entries = Vec::with_capacity(MAX_CPUINFO_PROCESSORS.min(text.lines().count()));
     let mut is_apple_impl = false;
@@ -43,8 +43,8 @@ fn parse_cpuinfo(
                 processors = processors.saturating_add(1);
                 current_proc = val.parse::<u32>().ok();
             }
-            "model name" | "Model" | "Hardware" if model.is_empty() && !val.is_empty() => {
-                model = val.to_string();
+            "model name" | "Model" | "Hardware" if model_slice.is_none() && !val.is_empty() => {
+                model_slice = Some(val);
             }
             "flags" | "Features" => {
                 for tok in val.split_whitespace() {
@@ -64,6 +64,7 @@ fn parse_cpuinfo(
             _ => {}
         }
     }
+    let model = model_slice.map(str::to_string).unwrap_or_default();
     let parts = part_entries.into_iter().collect::<std::collections::BTreeMap<_, _>>();
     (processors, model, flags, parts, is_apple_impl)
 }
@@ -99,7 +100,8 @@ fn resolve_cpu_model(cpuinfo_model: &str, dt_compat: &str, arch: &str) -> String
 }
 
 fn detect_amx(arch: &str, flags: &std::collections::BTreeSet<String>, is_apple_silicon: bool) -> bool {
-    if flags.contains("amx_tile") || flags.contains("amx_bf16") || flags.contains("amx_int8") || flags.contains("amx") {
+    const AMX_FLAGS: [&str; 4] = ["amx_tile", "amx_bf16", "amx_int8", "amx"];
+    if AMX_FLAGS.iter().any(|flag| flags.contains(*flag)) {
         return true;
     }
     arch.starts_with("aarch64") && is_apple_silicon

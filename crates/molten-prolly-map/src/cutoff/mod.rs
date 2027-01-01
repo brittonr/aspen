@@ -69,14 +69,14 @@ pub fn plan_prolly_early_cutoff(
     for block in &next.blocks {
         let node_ref = block.node_ref.as_str();
         if prior_refs.contains(node_ref) {
-            reused_set.insert(node_ref.to_string());
+            reused_set.insert(node_ref);
         } else {
-            delta_set.insert(node_ref.to_string());
+            delta_set.insert(node_ref);
         }
     }
 
-    let reused_node_refs: Vec<String> = reused_set.into_iter().collect();
-    let delta_node_refs: Vec<String> = delta_set.into_iter().collect();
+    let reused_node_refs: Vec<String> = reused_set.into_iter().map(str::to_string).collect();
+    let delta_node_refs: Vec<String> = delta_set.into_iter().map(str::to_string).collect();
     let total_next_blocks = u64::try_from(reused_node_refs.len().saturating_add(delta_node_refs.len()))
         .map_err(|_| ProllyServiceError::Receipt("block count overflow".to_string()))?;
     let shared_unchanged_blocks = u64::try_from(reused_node_refs.len())

@@ -191,6 +191,22 @@ fn validate_pins(trust: &Trust) -> Result<(), String> {
     Ok(())
 }
 
+fn hash_bounded_file(file: std::fs::File) -> std::io::Result<(u64, blake3::Hash)> {
+    let mut hasher = blake3::Hasher::new();
+    let mut reader = std::io::Read::take(file, 134_217_729);
+    let mut bytes = [0_u8; 8192];
+    let mut count = 0_u64;
+    loop {
+        let size = std::io::Read::read(&mut reader, &mut bytes)?;
+        if size == 0 {
+            break;
+        }
+        count = count.saturating_add(size as u64);
+        hasher.update(&bytes[..size]);
+    }
+    Ok((count, hasher.finalize()))
+}
+
 fn run(tool: &Tool, args: &[&std::ffi::OsStr]) -> Result<(), String> {
     if !tool.path.is_absolute() {
         return Err("verifier must reside in immutable store (/mantle/store or /nix/store)".into());
@@ -201,19 +217,8 @@ fn run(tool: &Tool, args: &[&std::ffi::OsStr]) -> Result<(), String> {
         return Err("verifier must reside in immutable store (/mantle/store or /nix/store)".into());
     }
     let file = std::fs::File::open(&resolved).map_err(|error| error.to_string())?;
-    let mut hasher = blake3::Hasher::new();
-    let mut reader = std::io::Read::take(file, 134_217_729);
-    let mut bytes = [0_u8; 8192];
-    let mut count = 0_u64;
-    loop {
-        let size = std::io::Read::read(&mut reader, &mut bytes).map_err(|error| error.to_string())?;
-        if size == 0 {
-            break;
-        }
-        count = count.saturating_add(size as u64);
-        hasher.update(&bytes[..size]);
-    }
-    if count > 134_217_728 || hasher.finalize().to_hex().as_str() != tool.blake3 {
+    let (count, digest) = hash_bounded_file(file).map_err(|error| error.to_string())?;
+    if count > 134_217_728 || digest.to_hex().as_str() != tool.blake3 {
         return Err("external verifier executable differs from bounded authority pin".into());
     }
     let mut command = std::process::Command::new(&resolved);

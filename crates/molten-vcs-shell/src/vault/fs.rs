@@ -76,6 +76,21 @@ pub fn reject_if_symlink(path: &std::path::Path) -> Result<(), super::fault::Vcs
     }
 }
 
+pub(crate) fn read_non_symlink_metadata(
+    path: &std::path::Path,
+) -> Result<std::fs::Metadata, super::fault::VcsStoreError> {
+    let meta = std::fs::symlink_metadata(path).map_err(|err| super::fault::VcsStoreError::Io {
+        context: format!("symlink_metadata {}", path.display()),
+        message: err.to_string(),
+    })?;
+    if meta.file_type().is_symlink() {
+        return Err(super::fault::VcsStoreError::SymlinkRejected {
+            path: path.display().to_string(),
+        });
+    }
+    Ok(meta)
+}
+
 /// Creates directory `dir` (and parents) while verifying `dir` itself is not a symlink.
 pub fn ensure_dir_no_symlink(dir: &std::path::Path) -> Result<(), super::fault::VcsStoreError> {
     if let Ok(meta) = std::fs::symlink_metadata(dir) {

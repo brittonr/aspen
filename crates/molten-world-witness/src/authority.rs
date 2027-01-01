@@ -107,13 +107,12 @@ impl<C: super::WallClock> Current<C> {
         observed: Option<&molten_core::world_head::WorldHeadState>,
     ) -> molten_node_host::error::Result<Admission> {
         let (trust, now) = self.trust()?;
-        if trust.head_policy_ref != claim.claim.policy_ref.as_str()
-            || observed.map_or(0, |state| state.generation) != claim.claim.expected_generation
-            || observed.map(|state| &state.head) != claim.claim.expected_head.as_ref()
-            || observed.is_some_and(|state| {
-                state.branch_id != claim.claim.branch_id || state.policy_ref != claim.claim.policy_ref
-            })
-        {
+        let is_policy_match = trust.head_policy_ref == claim.claim.policy_ref.as_str();
+        let is_expected_head_match = observed.map_or(0, |state| state.generation) == claim.claim.expected_generation
+            && observed.map(|state| &state.head) == claim.claim.expected_head.as_ref();
+        let is_observed_scope_match = observed
+            .is_none_or(|state| state.branch_id == claim.claim.branch_id && state.policy_ref == claim.claim.policy_ref);
+        if !is_policy_match || !is_expected_head_match || !is_observed_scope_match {
             return Err(denied());
         }
         let credential: wire::Credential = wire::load(&self.root, &wire::credential_path(claim.claim_ref.as_str())?)?;

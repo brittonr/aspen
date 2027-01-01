@@ -102,28 +102,35 @@ pub(in super::super) fn parse_summary_findings(
         if !is_parsing_index || trimmed.is_empty() {
             continue;
         }
-        let parts = trimmed.split_whitespace().collect::<Vec<_>>();
-        if parts.len() < 4 || !parts[0].starts_with('F') {
+        let mut parts = trimmed.split_whitespace();
+        let (Some(id), Some(lint), Some(crate_name), Some(location)) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        if !id.starts_with('F') {
             continue;
         }
         parsed_count = parsed_count.saturating_add(1);
-        let lint = parts[1].to_string();
-        let crate_name = parts[2].to_string();
-        let location = parts[3].to_string();
-        let key =
-            finding_key(&lint, &crate_name, &location, &status.metadata.config_hash, &status.metadata.tool_version);
-        findings
-            .entry(key.clone())
-            .and_modify(|entry: &mut FindingEntry| entry.count = entry.count.saturating_add(1))
-            .or_insert(FindingEntry {
-                key,
-                lint,
-                crate_name,
-                location,
-                count: 1,
-            });
+        record_summary_finding(&mut findings, [lint, crate_name, location], status);
     }
     (findings, parsed_count)
+}
+
+fn record_summary_finding(findings: &mut OrderedMap<String, FindingEntry>, fields: [&str; 3], status: &StatusArtifact) {
+    let [lint, crate_name, location] = fields;
+    let key = finding_key(lint, crate_name, location, &status.metadata.config_hash, &status.metadata.tool_version);
+    if let Some(entry) = findings.get_mut(&key) {
+        entry.count = entry.count.saturating_add(1);
+        return;
+    }
+    findings.insert(key.clone(), FindingEntry {
+        key,
+        lint: lint.to_string(),
+        crate_name: crate_name.to_string(),
+        location: location.to_string(),
+        count: 1,
+    });
 }
 
 pub(in super::super) fn finding_key(
@@ -153,27 +160,17 @@ pub(in super::super) fn finding_count_delta(
     baseline: &OrderedMap<String, FindingEntry>,
     kind: DeltaKind,
 ) -> Vec<FindingEntry> {
-    let mut delta = Vec::new();
-    match kind {
-        DeltaKind::NewOrIncreased => {
-            for (key, current_entry) in current {
-                let baseline_count = baseline.get(key).map(|entry| entry.count).unwrap_or(0);
-                if current_entry.count > baseline_count {
-                    let mut entry = current_entry.clone();
-                    entry.count = entry.count.saturating_sub(baseline_count);
-                    delta.push(entry);
-                }
-            }
-        }
-        DeltaKind::Removed => {
-            for (key, baseline_entry) in baseline {
-                let current_count = current.get(key).map(|entry| entry.count).unwrap_or(0);
-                if baseline_entry.count > current_count {
-                    let mut entry = baseline_entry.clone();
-                    entry.count = entry.count.saturating_sub(current_count);
-                    delta.push(entry);
-                }
-            }
+    let (primary, secondary) = match kind {
+        DeltaKind::NewOrIncreased => (current, baseline),
+        DeltaKind::Removed => (baseline, current),
+    };
+    let mut delta = Vec::with_capacity(primary.len());
+    for (key, primary_entry) in primary {
+        let secondary_count = secondary.get(key).map_or(0, |entry| entry.count);
+        if primary_entry.count > secondary_count {
+            let mut entry = primary_entry.clone();
+            entry.count = entry.count.saturating_sub(secondary_count);
+            delta.push(entry);
         }
     }
     delta
@@ -280,11 +277,7 @@ pub(in super::super) fn record_string_sequence(value: &Value<IoValue>, label: &s
         .collect_sequence()
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected {label} sequence")))?;
     ensure_count_at_most(items.len(), MAX_OCTET_STRING_SEQUENCE, label)?;
-    let mut strings = Vec::with_capacity(items.len());
-    for item in items.iter() {
-        strings.push(required_string(item, label)?);
-    }
-    Ok(strings)
+    items.iter().map(|item| required_string(item, label)).collect()
 }
 
 pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, label: &str) -> Result<()> {

@@ -6,6 +6,8 @@
 //! Raft voter promotion excluded from cluster join admission.
 // r[impl molten.peer_bootstrap.single_step_cluster_join]
 
+mod codec;
+
 pub use molten_capability_authority_core::onboarding::BOUND_JOIN_TOKEN_DOMAIN;
 pub use molten_capability_authority_core::onboarding::BootstrapJoinRole;
 pub use molten_capability_authority_core::onboarding::BoundJoinTokenIssueInput;
@@ -28,8 +30,6 @@ pub const DURABLE_NONCE_LEDGER_HEADER: &str = "aspen.durable-nonce-ledger.v1";
 pub const DEFAULT_NONCE_LEDGER_FILE: &str = "join-token-nonces.v1";
 /// Owner-only permissions for persisted durable nonce state.
 const NONCE_LEDGER_UNIX_MODE: u32 = 0o600;
-/// Maximum number of durable nonce records decoded from a single ledger file.
-const MAX_DURABLE_NONCE_LEDGER_RECORDS: usize = 16_384;
 
 /// Typed error returned by [`DurableNonceStore`].
 #[derive(Debug)]
@@ -94,7 +94,7 @@ impl DurableNonceStore {
         let _lock = scope.lock_update(&ledger_path)?;
         if scope.try_exists(&ledger_path)? {
             let text = scope.read_to_string(&ledger_path, molten_node_host::node_state::MAX_NODE_SECRET_BYTES)?;
-            for record in decode_ledger_records(&text)? {
+            for record in codec::decode_ledger_records(&text)? {
                 ledger.rehydrate_persisted_record(record)?;
             }
         }
@@ -122,7 +122,7 @@ impl DurableNonceStore {
         let _file_lock = self.scope.lock_update(&self.ledger_path)?;
         let snapshot_before = guard.clone();
         let (reservation, _record) = guard.reserve_nonce(token, request)?;
-        let encoded = encode_ledger_records(&guard.records());
+        let encoded = codec::encode_ledger_records(&guard.records());
         if let Err(error) = self.scope.write_restricted(&self.ledger_path, encoded.as_bytes(), NONCE_LEDGER_UNIX_MODE) {
             *guard = snapshot_before;
             return Err(NonceStoreError::Storage(error));
@@ -145,7 +145,7 @@ impl DurableNonceStore {
         let _file_lock = self.scope.lock_update(&self.ledger_path)?;
         let snapshot_before = guard.clone();
         let (receipt, _record) = guard.commit_reserved_nonce(reservation, committed_at_epoch)?;
-        let encoded = encode_ledger_records(&guard.records());
+        let encoded = codec::encode_ledger_records(&guard.records());
         if let Err(error) = self.scope.write_restricted(&self.ledger_path, encoded.as_bytes(), NONCE_LEDGER_UNIX_MODE) {
             *guard = snapshot_before;
             return Err(NonceStoreError::Storage(error));
@@ -187,112 +187,4 @@ impl DurableNonceStore {
         let guard = self.ledger.lock().map_err(|_| NonceStoreError::LockPoisoned)?;
         Ok(guard.nonce_disposition(nonce_blake3))
     }
-}
-
-fn encode_ledger_records(records: &[DurableNonceRecord]) -> String {
-    let mut out = String::with_capacity(usize::saturating_add(64, records.len().saturating_mul(192)));
-    out.push_str(DURABLE_NONCE_LEDGER_HEADER);
-    out.push('\n');
-    for record in records {
-        let disposition = match record.disposition {
-            NonceDisposition::Reserved => "reserved",
-            NonceDisposition::Consumed => "consumed",
-        };
-        let consumed = record.consumed_at_epoch.map_or_else(|| String::from("-"), |epoch| epoch.to_string());
-        out.push_str(&format!(
-            "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}\n",
-            record.nonce_blake3,
-            record.token_id,
-            record.audience,
-            record.node_id,
-            record.role.as_str(),
-            record.config_epoch,
-            record.reserved_at_epoch,
-            consumed,
-            record.token_digest_blake3,
-            disposition
-        ));
-    }
-    out
-}
-
-fn decode_ledger_records(raw: &str) -> Result<Vec<DurableNonceRecord>, NonceStoreError> {
-    let mut lines = raw.lines();
-    let header = lines.next().ok_or_else(|| NonceStoreError::CorruptLedger(String::from("missing ledger header")))?;
-    if header != DURABLE_NONCE_LEDGER_HEADER {
-        return Err(NonceStoreError::CorruptLedger(format!("unexpected ledger header `{header}`")));
-    }
-    let remaining_lines: Vec<&str> = lines.filter(|line| !line.is_empty()).collect();
-    if remaining_lines.len() > MAX_DURABLE_NONCE_LEDGER_RECORDS {
-        return Err(NonceStoreError::CorruptLedger(format!(
-            "ledger record count {} exceeds bound {MAX_DURABLE_NONCE_LEDGER_RECORDS}",
-            remaining_lines.len()
-        )));
-    }
-    let mut records = Vec::with_capacity(remaining_lines.len());
-    for (idx, line) in remaining_lines.into_iter().enumerate() {
-        let mut parts = line.split('|');
-        let nonce_blake3 = next_field(&mut parts, idx, "nonce_blake3")?;
-        let token_id = next_field(&mut parts, idx, "token_id")?;
-        let audience = next_field(&mut parts, idx, "audience")?;
-        let node_id = next_field(&mut parts, idx, "node_id")?;
-        let role_raw = next_field(&mut parts, idx, "role")?;
-        let config_epoch_raw = next_field(&mut parts, idx, "config_epoch")?;
-        let reserved_raw = next_field(&mut parts, idx, "reserved_at_epoch")?;
-        let consumed_raw = next_field(&mut parts, idx, "consumed_at_epoch")?;
-        let token_digest_blake3 = next_field(&mut parts, idx, "token_digest_blake3")?;
-        let disposition_raw = next_field(&mut parts, idx, "disposition")?;
-        if parts.next().is_some() {
-            return Err(NonceStoreError::CorruptLedger(format!("line {} has trailing fields", idx.saturating_add(2))));
-        }
-
-        let role = BootstrapJoinRole::parse(role_raw)
-            .map_err(|_| NonceStoreError::CorruptLedger(format!("line {} has invalid role", idx.saturating_add(2))))?;
-        let config_epoch = config_epoch_raw.parse::<u64>().map_err(|_| {
-            NonceStoreError::CorruptLedger(format!("line {} has invalid config_epoch", idx.saturating_add(2)))
-        })?;
-        let reserved_at_epoch = reserved_raw.parse::<u64>().map_err(|_| {
-            NonceStoreError::CorruptLedger(format!("line {} has invalid reserved_at_epoch", idx.saturating_add(2)))
-        })?;
-        let consumed_at_epoch = if consumed_raw == "-" {
-            None
-        } else {
-            Some(consumed_raw.parse::<u64>().map_err(|_| {
-                NonceStoreError::CorruptLedger(format!("line {} has invalid consumed_at_epoch", idx.saturating_add(2)))
-            })?)
-        };
-        let disposition = match disposition_raw {
-            "reserved" => NonceDisposition::Reserved,
-            "consumed" => NonceDisposition::Consumed,
-            _ => {
-                return Err(NonceStoreError::CorruptLedger(format!(
-                    "line {} has invalid disposition",
-                    idx.saturating_add(2)
-                )));
-            }
-        };
-        records.push(DurableNonceRecord {
-            nonce_blake3: String::from(nonce_blake3),
-            token_id: String::from(token_id),
-            audience: String::from(audience),
-            node_id: String::from(node_id),
-            role,
-            config_epoch,
-            reserved_at_epoch,
-            consumed_at_epoch,
-            token_digest_blake3: String::from(token_digest_blake3),
-            disposition,
-        });
-    }
-    Ok(records)
-}
-
-fn next_field<'a>(
-    parts: &mut core::str::Split<'a, char>,
-    idx: usize,
-    field: &'static str,
-) -> Result<&'a str, NonceStoreError> {
-    parts
-        .next()
-        .ok_or_else(|| NonceStoreError::CorruptLedger(format!("line {} missing {field}", idx.saturating_add(2))))
 }

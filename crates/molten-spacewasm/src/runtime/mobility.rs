@@ -147,34 +147,39 @@ impl<B: EffectBackend + 'static> super::WasmtimeEffectHost<B> {
         }
 
         for entry in &snapshot.globals_canonical {
-            let Some(global) = self.instance.get_global(&mut self.store, &entry.name) else {
-                return Err(super::WasmtimeHostError::GlobalRestoreFailed {
+            self.restore_single_global(entry)?;
+        }
+        Ok(())
+    }
+
+    fn restore_single_global(&mut self, entry: &super::CanonicalGlobalEntry) -> Result<(), super::WasmtimeHostError> {
+        let Some(global) = self.instance.get_global(&mut self.store, &entry.name) else {
+            return Err(super::WasmtimeHostError::GlobalRestoreFailed {
+                name: entry.name.clone(),
+                detail: "missing exported global in target module".into(),
+            });
+        };
+        let is_target_mutable = matches!(global.ty(&self.store).mutability(), wasmtime::Mutability::Var);
+        if is_target_mutable != entry.mutable {
+            return Err(super::WasmtimeHostError::GlobalRestoreFailed {
+                name: entry.name.clone(),
+                detail: "mutability mismatch between snapshot and target module".into(),
+            });
+        }
+        if entry.mutable {
+            global.set(&mut self.store, entry.value.to_wasmtime_val()).map_err(|e| {
+                super::WasmtimeHostError::GlobalRestoreFailed {
                     name: entry.name.clone(),
-                    detail: "missing exported global in target module".into(),
-                });
-            };
-            let is_target_mutable = matches!(global.ty(&self.store).mutability(), wasmtime::Mutability::Var);
-            if is_target_mutable != entry.mutable {
-                return Err(super::WasmtimeHostError::GlobalRestoreFailed {
-                    name: entry.name.clone(),
-                    detail: "mutability mismatch between snapshot and target module".into(),
-                });
-            }
-            if entry.mutable {
-                global.set(&mut self.store, entry.value.to_wasmtime_val()).map_err(|e| {
-                    super::WasmtimeHostError::GlobalRestoreFailed {
-                        name: entry.name.clone(),
-                        detail: e.to_string(),
-                    }
-                })?;
-            } else {
-                let current_val = super::CanonicalGlobalValue::from_wasmtime_val(global.get(&mut self.store))?;
-                if current_val != entry.value {
-                    return Err(super::WasmtimeHostError::GlobalRestoreFailed {
-                        name: entry.name.clone(),
-                        detail: "immutable global value mismatch".into(),
-                    });
+                    detail: e.to_string(),
                 }
+            })?;
+        } else {
+            let current_val = super::CanonicalGlobalValue::from_wasmtime_val(global.get(&mut self.store))?;
+            if current_val != entry.value {
+                return Err(super::WasmtimeHostError::GlobalRestoreFailed {
+                    name: entry.name.clone(),
+                    detail: "immutable global value mismatch".into(),
+                });
             }
         }
         Ok(())

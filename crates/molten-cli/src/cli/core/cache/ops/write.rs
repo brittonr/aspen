@@ -160,11 +160,10 @@ fn extend_denial_assumptions(mut assumption_refs: Vec<String>, status: &str, ref
         return assumption_refs;
     }
     for evidence_ref in refs.evidence {
-        if !assumption_refs.contains(evidence_ref)
-            && !refs.policy.contains(evidence_ref)
-            && !refs.capability.contains(evidence_ref)
-            && !refs.revocation.contains(evidence_ref)
-        {
+        let is_assumed_or_policy = assumption_refs.contains(evidence_ref) || refs.policy.contains(evidence_ref);
+        let is_capability_or_revocation =
+            refs.capability.contains(evidence_ref) || refs.revocation.contains(evidence_ref);
+        if !is_assumed_or_policy && !is_capability_or_revocation {
             assumption_refs.push(evidence_ref.clone());
         }
     }

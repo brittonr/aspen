@@ -29,12 +29,12 @@ pub fn project_binding(
 ) -> Result<BindingFacts, DeliveryIssue> {
     let system = admitted.manifest();
     let admitted_binding_refs = admitted.required_port_binding_refs();
-    if system.extension_id != delivery.extension_id
-        || system.service_id != delivery.service_id
-        || system.implementation_ref != delivery.implementation_ref
-        || !system.policy_refs.contains(&delivery.policy_ref)
-        || !delivery.port_bindings.values().all(|reference| admitted_binding_refs.contains(reference.as_str()))
-    {
+    let is_identity_matched = system.extension_id == delivery.extension_id
+        && system.service_id == delivery.service_id
+        && system.implementation_ref == delivery.implementation_ref;
+    let is_policy_and_ports_matched = system.policy_refs.contains(&delivery.policy_ref)
+        && delivery.port_bindings.values().all(|reference| admitted_binding_refs.contains(reference.as_str()));
+    if !is_identity_matched || !is_policy_and_ports_matched {
         return Err(DeliveryIssue::HostBindingMismatch);
     }
     let facts = BindingFacts {
@@ -51,13 +51,13 @@ pub fn project_binding(
 }
 
 pub fn validate_binding(facts: &BindingFacts, delivery: &DeliveryManifest) -> Result<(), DeliveryIssue> {
-    if facts.schema != DELIVERY_HOST_BINDING_SCHEMA
-        || facts.system_extension_manifest_ref.is_empty()
-        || facts.extension_id != delivery.extension_id
-        || facts.service_id != delivery.service_id
-        || facts.service_generation != delivery.service_generation
-        || facts.port_bindings != delivery.port_bindings
-    {
+    let is_header_valid =
+        facts.schema == DELIVERY_HOST_BINDING_SCHEMA && !facts.system_extension_manifest_ref.is_empty();
+    let is_identity_matched = facts.extension_id == delivery.extension_id
+        && facts.service_id == delivery.service_id
+        && facts.service_generation == delivery.service_generation;
+    let is_bindings_matched = facts.port_bindings == delivery.port_bindings;
+    if !is_header_valid || !is_identity_matched || !is_bindings_matched {
         return Err(DeliveryIssue::HostBindingMismatch);
     }
     if !facts.lifecycle_running {

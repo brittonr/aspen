@@ -190,20 +190,7 @@ impl<'a> ServeLoopController<'a> {
             let next_tick = ticks_executed.saturating_add(1);
             let outcome = match on_tick(next_tick) {
                 Ok(outcome) => outcome,
-                Err(error) => {
-                    if let Err(emit_err) = self.sink.emit(
-                        &crate::observability::TelemetryEvent::new(
-                            next_tick,
-                            crate::observability::TelemetryLevel::Error,
-                            "serve-loop",
-                            "tick_failed",
-                        )
-                        .with_field("error", error.to_string()),
-                    ) {
-                        return Err(attach_telemetry_error(error, &emit_err));
-                    }
-                    return Err(error);
-                }
+                Err(error) => return Err(self.emit_tick_failed(next_tick, error)),
             };
             ticks_executed = next_tick;
             match outcome {
@@ -224,6 +211,21 @@ impl<'a> ServeLoopController<'a> {
             }
         };
         Ok((ticks_executed, total_processed, exit_reason))
+    }
+
+    fn emit_tick_failed(&self, tick: u64, error: crate::error::Failure) -> crate::error::Failure {
+        if let Err(emit_err) = self.sink.emit(
+            &crate::observability::TelemetryEvent::new(
+                tick,
+                crate::observability::TelemetryLevel::Error,
+                "serve-loop",
+                "tick_failed",
+            )
+            .with_field("error", error.to_string()),
+        ) {
+            return attach_telemetry_error(error, &emit_err);
+        }
+        error
     }
 
     /// Run the serve loop while driving a periodic [`crate::compute_agent::ComputeAgent`] offer

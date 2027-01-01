@@ -228,11 +228,10 @@ fn validate_authority(
     plan: &DagSyncPlan,
 ) -> molten_node_host::error::Result<()> {
     validate_ref(&observation.authority_ref, "DAG authority observation")?;
-    if !observation.admitted
-        || observation.plan_ref != plan.plan_ref
-        || observation.epoch_ref != plan.epoch_ref
-        || observation.generation != plan.generation
-    {
+    let is_plan_matched = observation.plan_ref == plan.plan_ref
+        && observation.epoch_ref == plan.epoch_ref
+        && observation.generation == plan.generation;
+    if !observation.admitted || !is_plan_matched {
         return Err(molten_node_host::error::Failure::invalid_harness("DAG authority observation denied or drifted"));
     }
     Ok(())
@@ -252,11 +251,10 @@ fn validate_envelope(
     request: &DagFetchRequest,
 ) -> molten_node_host::error::Result<()> {
     validate_ref(&envelope.transport_observation_ref, "DAG transport observation")?;
-    if envelope.object_ref != request.object_ref
-        || envelope.assigned_peer != request.assigned_peer
-        || envelope.encoded_bytes == 0
-        || envelope.encoded_bytes > MAX_DAG_BYTES
-    {
+    let is_request_matched =
+        envelope.object_ref == request.object_ref && envelope.assigned_peer == request.assigned_peer;
+    let is_size_in_bounds = envelope.encoded_bytes > 0 && envelope.encoded_bytes <= MAX_DAG_BYTES;
+    if !is_request_matched || !is_size_in_bounds {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "DAG transport envelope was unsolicited, misassigned, or over-bound",
         ));

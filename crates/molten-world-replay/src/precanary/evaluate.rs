@@ -129,7 +129,7 @@ fn aggregate_node_observations(
     slo: &super::ClusterSloThresholds,
 ) -> Result<ReplayAggregate, super::ClusterPreCanaryError> {
     let mut agg = ReplayAggregate {
-        node_ids: Vec::with_capacity(trace_map.len()),
+        node_ids: trace_map.keys().map(|node_id| (*node_id).to_string()).collect(),
         total_events_replayed: 0,
         worst_p99_latency_us: 0,
         worst_error_rate_ppm: 0,
@@ -143,7 +143,6 @@ fn aggregate_node_observations(
             });
         };
         verify_node_observation(node_id, trace, obs, slo)?;
-        agg.node_ids.push(node_id.to_string());
         agg.total_events_replayed = agg.total_events_replayed.saturating_add(obs.replayed_events);
         agg.worst_p99_latency_us = agg.worst_p99_latency_us.max(obs.p99_latency_us);
         agg.worst_error_rate_ppm = agg.worst_error_rate_ppm.max(obs.error_rate_ppm);

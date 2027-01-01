@@ -127,19 +127,16 @@ pub(super) fn publish_compute_offer_atomic_with_seq(
     let Some(file_name) = offer_path.file_name().and_then(std::ffi::OsStr::to_str) else {
         return Err(crate::error::Failure::invalid_harness("compute offer path must end with a valid UTF-8 filename"));
     };
-    if file_name.is_empty()
-        || file_name == "."
-        || file_name == ".."
-        || file_name.contains('/')
-        || file_name.contains('\\')
-        || file_name.bytes().any(|b| b.is_ascii_control())
-    {
+    let is_dot_name = file_name.is_empty() || file_name == "." || file_name == "..";
+    let has_bad_chars =
+        file_name.contains('/') || file_name.contains('\\') || file_name.bytes().any(|b| b.is_ascii_control());
+    if is_dot_name || has_bad_chars {
         return Err(crate::error::Failure::invalid_harness(format!("invalid compute offer filename: {file_name}")));
     }
-    let parent = match offer_path.parent() {
-        Some(dir) if !dir.as_os_str().is_empty() => dir,
-        _ => std::path::Path::new("."),
-    };
+    let parent = offer_path
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
 
     ensure_no_symlink_parent_dirs(parent)?;
     let parent_dir = cap_std::fs::Dir::open_ambient_dir(parent, cap_std::ambient_authority())

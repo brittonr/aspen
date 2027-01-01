@@ -200,13 +200,7 @@ pub fn status_readback(
         if !issues.is_empty() {
             return Err(validation_error("assignment readback", &issues));
         }
-        match assignment.state {
-            AssignmentState::Active => active_assignments = checked_increment(active_assignments)?,
-            AssignmentState::Draining | AssignmentState::Replacing => {
-                draining_assignments = checked_increment(draining_assignments)?;
-            }
-            _ => {}
-        }
+        count_assignment_state(assignment.state, &mut active_assignments, &mut draining_assignments)?;
         if assignment.uncertain_old_owner {
             uncertain_assignments = checked_increment(uncertain_assignments)?;
         }
@@ -247,6 +241,27 @@ pub fn status_readback(
         non_claims: view.admitted.profile.non_claims.clone(),
         value,
     })
+}
+
+fn count_assignment_state(
+    state: AssignmentState,
+    active_assignments: &mut u64,
+    draining_assignments: &mut u64,
+) -> molten_node_host::error::Result<()> {
+    match state {
+        AssignmentState::Active => *active_assignments = checked_increment(*active_assignments)?,
+        AssignmentState::Draining | AssignmentState::Replacing => {
+            *draining_assignments = checked_increment(*draining_assignments)?;
+        }
+        AssignmentState::Proposed
+        | AssignmentState::Reserved
+        | AssignmentState::Assigned
+        | AssignmentState::Acknowledged
+        | AssignmentState::Released
+        | AssignmentState::Failed
+        | AssignmentState::Quarantined => {}
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

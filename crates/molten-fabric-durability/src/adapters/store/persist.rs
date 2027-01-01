@@ -34,10 +34,7 @@ pub(in crate::adapters) fn load_state(
         let table = read.open_table(ORDERED_TABLE).map_err(adapter_error)?;
         for item in table.iter().map_err(adapter_error)? {
             let (key, bytes) = item.map_err(adapter_error)?;
-            let value = decode_versioned_value(bytes.value())?;
-            state.durable_bytes = checked_adapter_add(state.durable_bytes, byte_count(key.value().len())?)?;
-            state.durable_bytes = checked_adapter_add(state.durable_bytes, byte_count(value.value.len())?)?;
-            state.ordered.insert(key.value().to_vec(), value);
+            insert_ordered_entry(&mut state, key.value(), bytes.value())?;
         }
     }
     {
@@ -57,6 +54,14 @@ pub(in crate::adapters) fn load_state(
         }
     }
     Ok(state)
+}
+
+fn insert_ordered_entry(state: &mut DurableState, key: &[u8], bytes: &[u8]) -> molten_node_host::error::Result<()> {
+    let value = decode_versioned_value(bytes)?;
+    state.durable_bytes = checked_adapter_add(state.durable_bytes, byte_count(key.len())?)?;
+    state.durable_bytes = checked_adapter_add(state.durable_bytes, byte_count(value.value.len())?)?;
+    state.ordered.insert(key.to_vec(), value);
+    Ok(())
 }
 
 pub(in crate::adapters) fn persist_log(database: &redb::Database, records: &[LogRecord]) -> PersistenceAttempt {

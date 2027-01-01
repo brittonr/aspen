@@ -64,11 +64,11 @@ pub fn build_artifact_auth_operational_receipt(
             "artifact-auth operational receipt requires passing explained standalone evidence",
         ));
     }
-    if report.statement_ref != signed.statement_ref
-        || report.public_key_ref != signed.public_key_ref
-        || report.signature_ref != signed.signature_ref
-        || report.signature_hex != signed.signature_hex
-    {
+    let is_carrier_ref_match =
+        report.statement_ref == signed.statement_ref && report.public_key_ref == signed.public_key_ref;
+    let is_signature_match =
+        report.signature_ref == signed.signature_ref && report.signature_hex == signed.signature_hex;
+    if !is_carrier_ref_match || !is_signature_match {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "artifact-auth operational receipt shell carrier drift",
         ));
@@ -151,13 +151,12 @@ pub fn validate_artifact_auth_operational_receipt(
         &receipt.signed.signature_hex,
         &bytes_to_lower_hex(&receipt.signed.signature_bytes),
     )?;
-    if !receipt.standalone_passed
-        || !receipt.compatibility_case_explained
-        || !receipt.legacy_authoritative
-        || receipt.standalone_authority_admitted
-        || !receipt.rollback_available
-        || receipt.non_claim != OPERATIONAL_RECEIPT_NON_CLAIM
-    {
+    let has_valid_authority =
+        receipt.standalone_passed && receipt.compatibility_case_explained && receipt.legacy_authoritative;
+    let has_valid_boundary = !receipt.standalone_authority_admitted
+        && receipt.rollback_available
+        && receipt.non_claim == OPERATIONAL_RECEIPT_NON_CLAIM;
+    if !has_valid_authority || !has_valid_boundary {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "artifact-auth operational receipt authority boundary drifted",
         ));
@@ -236,12 +235,11 @@ pub fn replay_artifact_auth_operational_receipt(
 ) -> molten_node_host::error::Result<ShellReport> {
     let receipt = read_receipt(namespace, path)?;
     let current = adapter.resolve_or_generate(input.handle.purpose, input.signing_policy_ref, false)?;
-    if current.handle.handle.handle_ref != receipt.key_handle_ref
-        || current.handle.handle.generation != receipt.key_generation
-        || current.handle.handle.currentness_evidence_ref != receipt.currentness_ref
-        || current.handle.handle != *input.handle
-        || receipt.signing_policy_ref != input.signing_policy_ref
-    {
+    let handle = &current.handle.handle;
+    let is_receipt_handle_match = handle.handle_ref == receipt.key_handle_ref
+        && handle.generation == receipt.key_generation
+        && handle.currentness_evidence_ref == receipt.currentness_ref;
+    if !is_receipt_handle_match || handle != input.handle || receipt.signing_policy_ref != input.signing_policy_ref {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "artifact-auth operational receipt current key state drifted",
         ));

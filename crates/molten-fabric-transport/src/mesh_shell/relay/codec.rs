@@ -189,7 +189,9 @@ pub(super) fn extract_admitted_hint_addrs(
                 allowlist.admit_relay(&parsed).map_err(FrameError::Relay)?;
                 out.push(HintAddress::AllowlistedRelay(parsed));
             }
-            _ => {}
+            other => {
+                let _ = other;
+            }
         }
     }
     if out.is_empty() {

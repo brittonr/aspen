@@ -15,11 +15,9 @@ pub const MAX_STORE_ENTRY_BYTES: usize = 256;
 /// bytes, relative paths, and non-store prefixes.
 #[must_use]
 pub fn is_canonical_store_subpath(path: &str) -> bool {
-    if path.is_empty()
-        || !path.starts_with('/')
-        || path.ends_with('/')
-        || path.bytes().any(|byte| byte < 0x20 || byte == 0x7f)
-    {
+    let has_valid_delimiters = !path.is_empty() && path.starts_with('/') && !path.ends_with('/');
+    let has_control_byte = path.bytes().any(|byte| byte < 0x20 || byte == 0x7f);
+    if !has_valid_delimiters || has_control_byte {
         return false;
     }
     for segment in path.split('/').skip(1) {

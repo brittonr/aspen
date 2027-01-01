@@ -35,16 +35,16 @@ pub struct Trust {
 
 impl Trust {
     fn validate(&self) -> Result<(), Error> {
-        if self.contract.provider_id != identity(&self.key)
-            || self.contract.contract_id != "release-channel-index-v1"
-            || self.contract.license != "MIT"
-            || self.contract.source_revision.len() != 40
-            || !self
+        let is_contract_match = self.contract.provider_id == identity(&self.key)
+            && self.contract.contract_id == "release-channel-index-v1"
+            && self.contract.license == "MIT";
+        let has_valid_revision = self.contract.source_revision.len() == 40
+            && self
                 .contract
                 .source_revision
                 .bytes()
-                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-        {
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
+        if !is_contract_match || !has_valid_revision {
             return Err(Error::invalid("unsupported independently installed provider contract"));
         }
         Ok(())

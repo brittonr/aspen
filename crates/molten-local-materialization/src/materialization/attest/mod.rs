@@ -46,12 +46,12 @@ pub fn validate_receipt(receipt: &Receipt) -> molten_node_host::error::Result<()
         .iter()
         .map(|member| (member.logical_path.as_str().to_string(), member.expected_content_ref.clone()))
         .collect::<Vec<_>>();
-    if receipt.profile != embedded_plan.profile
-        || receipt.replacement != embedded_plan.replacement
-        || receipt.member_refs != embedded_member_refs
-        || receipt.member_count != embedded_plan.members.len()
-        || receipt.total_bytes != embedded_plan.total_bytes
-    {
+    let is_policy_matched =
+        receipt.profile == embedded_plan.profile && receipt.replacement == embedded_plan.replacement;
+    let is_totals_matched = receipt.member_refs == embedded_member_refs
+        && receipt.member_count == embedded_plan.members.len()
+        && receipt.total_bytes == embedded_plan.total_bytes;
+    if !is_policy_matched || !is_totals_matched {
         return Err(invalid("materialization receipt does not match its embedded plan"));
     }
     if receipt.member_count != receipt.member_refs.len() {

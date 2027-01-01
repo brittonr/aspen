@@ -1,3 +1,5 @@
+use std::fmt::Write;
+
 use super::*;
 
 pub(super) fn render_openmetrics(
@@ -29,7 +31,9 @@ pub(super) fn render_openmetrics(
             output.push('}');
         }
         output.push(' ');
-        output.push_str(&sample.value.to_string());
+        write!(output, "{}", sample.value).map_err(|error| {
+            molten_node_host::error::Failure::invalid_harness(format!("format openmetrics sample failed: {error}"))
+        })?;
         output.push('\n');
     }
     if names.is_empty() {

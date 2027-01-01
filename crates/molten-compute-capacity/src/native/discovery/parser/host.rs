@@ -85,6 +85,37 @@ pub(super) fn collect_video_encoders(
     encoders
 }
 
+fn build_net_interconnect(link: &super::super::snapshot::NetLinkSnapshot) -> super::super::InterconnectLink {
+    let kind = classify_interconnect(&link.name);
+    let operstate = link.operstate.clone().unwrap_or_else(|| String::from("unknown"));
+    let is_up = operstate.eq_ignore_ascii_case("up");
+    super::super::InterconnectLink {
+        name: link.name.clone(),
+        kind,
+        mtu: link.mtu.unwrap_or(1500),
+        operstate,
+        is_up,
+    }
+}
+
+fn build_infiniband_interconnect(
+    ib: &super::super::snapshot::InfinibandDeviceSnapshot,
+) -> super::super::InterconnectLink {
+    let (operstate, is_up) = match ib.state.as_deref() {
+        Some(raw) if raw.to_ascii_uppercase().contains("ACTIVE") => (String::from("up"), true),
+        Some(raw) if raw.to_ascii_uppercase().contains("DOWN") => (String::from("down"), false),
+        Some(raw) if !raw.trim().is_empty() => (raw.trim().to_ascii_lowercase(), false),
+        Some(_) | None => (String::from("unknown"), false),
+    };
+    super::super::InterconnectLink {
+        name: ib.name.clone(),
+        kind: super::super::InterconnectKind::Rdma,
+        mtu: ib.mtu.unwrap_or(0),
+        operstate,
+        is_up,
+    }
+}
+
 pub(super) fn parse_interconnects(
     snapshot: &super::super::snapshot::HostSysfsSnapshot,
 ) -> Vec<super::super::InterconnectLink> {
@@ -94,33 +125,12 @@ pub(super) fn parse_interconnects(
         if link.name == "lo" {
             continue;
         }
-        let kind = classify_interconnect(&link.name);
-        let operstate = link.operstate.clone().unwrap_or_else(|| String::from("unknown"));
-        let is_up = operstate.eq_ignore_ascii_case("up");
         seen.insert(link.name.clone());
-        links.push(super::super::InterconnectLink {
-            name: link.name.clone(),
-            kind,
-            mtu: link.mtu.unwrap_or(1500),
-            operstate,
-            is_up,
-        });
+        links.push(build_net_interconnect(link));
     }
     for ib in &snapshot.infiniband_devices {
         if seen.insert(ib.name.clone()) {
-            let (operstate, is_up) = match ib.state.as_deref() {
-                Some(raw) if raw.to_ascii_uppercase().contains("ACTIVE") => (String::from("up"), true),
-                Some(raw) if raw.to_ascii_uppercase().contains("DOWN") => (String::from("down"), false),
-                Some(raw) if !raw.trim().is_empty() => (raw.trim().to_ascii_lowercase(), false),
-                _ => (String::from("unknown"), false),
-            };
-            links.push(super::super::InterconnectLink {
-                name: ib.name.clone(),
-                kind: super::super::InterconnectKind::Rdma,
-                mtu: ib.mtu.unwrap_or(0),
-                operstate,
-                is_up,
-            });
+            links.push(build_infiniband_interconnect(ib));
         }
     }
     links.sort_by(|a, b| a.name.cmp(&b.name));
@@ -128,17 +138,13 @@ pub(super) fn parse_interconnects(
 }
 
 fn classify_interconnect(name: &str) -> super::super::InterconnectKind {
+    const ETHERNET_PREFIXES: [&str; 5] = ["enp", "end", "eno", "ens", "eth"];
     let lower = name.to_ascii_lowercase();
     if lower == "br-tbt" || lower.starts_with("tbt") || lower.contains("thunderbolt") {
         super::super::InterconnectKind::Thunderbolt
     } else if lower.starts_with("rdma") || lower.starts_with("ib") || lower.starts_with("roce") {
         super::super::InterconnectKind::Rdma
-    } else if lower.starts_with("enp")
-        || lower.starts_with("end")
-        || lower.starts_with("eno")
-        || lower.starts_with("ens")
-        || lower.starts_with("eth")
-    {
+    } else if ETHERNET_PREFIXES.iter().any(|prefix| lower.starts_with(prefix)) {
         super::super::InterconnectKind::Ethernet
     } else {
         super::super::InterconnectKind::Other

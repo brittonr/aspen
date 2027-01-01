@@ -26,10 +26,9 @@ pub fn execute_world_branch_authority<R: WorldBranchAuthorityRuntime>(
         facts,
         &initial_current,
     );
-    if !policy_observation.current
-        || policy_observation.generation != facts.policy_generation
-        || !molten_core::world_branch_authority::valid_content_ref(&policy_observation.policy_ref)
-        || (plan.allowed && policy_observation.policy_ref != plan.policy_ref)
+    let is_policy_ref_current = molten_core::world_branch_authority::valid_content_ref(&policy_observation.policy_ref)
+        && (!plan.allowed || policy_observation.policy_ref == plan.policy_ref);
+    if !policy_observation.current || policy_observation.generation != facts.policy_generation || !is_policy_ref_current
     {
         plan = molten_core::world_branch_authority::deny_world_branch_authority_plan(
             plan,
@@ -142,12 +141,11 @@ fn realize_linear<R: WorldBranchAuthorityRuntime>(
     runtime: &mut R,
 ) -> molten_node_host::error::Result<molten_core::world_branch_authority::WorldBranchRealizationObservation> {
     let ownership = runtime.observe_ownership(plan)?;
-    if ownership.capability_ref != plan.capability_ref
-        || ownership.generation == 0
-        || !ownership.source_active
-        || ownership.destination_active
-        || !molten_core::world_branch_authority::valid_content_ref(&ownership.observation_ref)
-    {
+    let has_expected_owner = ownership.capability_ref == plan.capability_ref
+        && ownership.generation != 0
+        && molten_core::world_branch_authority::valid_content_ref(&ownership.observation_ref);
+    let is_source_only = ownership.source_active && !ownership.destination_active;
+    if !has_expected_owner || !is_source_only {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "linear branch-authority ownership is stale or ambiguous",
         ));
@@ -169,11 +167,10 @@ fn realize_linear<R: WorldBranchAuthorityRuntime>(
             })?
         }
     };
-    if observation.operation_ref != operation_ref
-        || observation.transfer_generation != Some(successor_generation)
-        || observation.source_active
-        || observation.destination_active
-    {
+    let is_transfer_match =
+        observation.operation_ref == operation_ref && observation.transfer_generation == Some(successor_generation);
+    let has_active_side = observation.source_active || observation.destination_active;
+    if !is_transfer_match || has_active_side {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "linear branch-authority transfer observation is crossed or ambiguous",
         ));

@@ -157,6 +157,18 @@ fn load_receipts(
     Ok((receipts, tampered))
 }
 
+fn parse_single_kv_pair(item: &str, flag_name: &str) -> molten::failures::Result<(String, String)> {
+    let Some((key, value)) = item.split_once('=') else {
+        return Err(crate::app::shared::safefs::invalid(format!("invalid --{flag_name} `{item}`: expected KEY=VALUE")));
+    };
+    if key.trim().is_empty() || value.trim().is_empty() {
+        return Err(crate::app::shared::safefs::invalid(format!(
+            "invalid --{flag_name} `{item}`: key and value must not be empty"
+        )));
+    }
+    Ok((key.to_owned(), value.to_owned()))
+}
+
 fn parse_kv_pairs(
     raw_items: &[String],
     flag_name: &str,
@@ -164,22 +176,13 @@ fn parse_kv_pairs(
     const MAX_CLI_KV_PAIRS: usize = 256;
     let mut map = std::collections::BTreeMap::new();
     for item in raw_items {
-        let Some((key, value)) = item.split_once('=') else {
-            return Err(crate::app::shared::safefs::invalid(format!(
-                "invalid --{flag_name} `{item}`: expected KEY=VALUE"
-            )));
-        };
-        if key.trim().is_empty() || value.trim().is_empty() {
-            return Err(crate::app::shared::safefs::invalid(format!(
-                "invalid --{flag_name} `{item}`: key and value must not be empty"
-            )));
-        }
         if map.len() >= MAX_CLI_KV_PAIRS {
             return Err(crate::app::shared::safefs::invalid(format!(
                 "--{flag_name} exceeds {MAX_CLI_KV_PAIRS} pair bound"
             )));
         }
-        map.insert(key.to_owned(), value.to_owned());
+        let (key, value) = parse_single_kv_pair(item, flag_name)?;
+        map.insert(key, value);
     }
     Ok(map)
 }

@@ -225,12 +225,10 @@ fn expect_string(
 }
 
 fn validate_slug(field: &str, value: &str) -> molten::failures::Result<()> {
-    if value.is_empty()
-        || value.len() > 128
-        || value.starts_with('.')
-        || value.contains("..")
-        || !value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
-    {
+    let has_valid_length = !value.is_empty() && value.len() <= 128;
+    let has_path_hazard = value.starts_with('.') || value.contains("..");
+    let has_valid_chars = value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));
+    if !has_valid_length || has_path_hazard || !has_valid_chars {
         return Err(molten::failures::Failure::invalid_harness(format!("invalid topology {field} `{value}`")));
     }
     Ok(())

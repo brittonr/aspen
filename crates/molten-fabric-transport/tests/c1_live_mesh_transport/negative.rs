@@ -22,9 +22,10 @@ async fn distinct_process_peer_mismatch_and_unauthorized_alpn_fail_closed() -> T
         rogue_ep.connect(server.endpoint_addr(), molten_fabric_transport::MESH_POOL_V2_ALPN.as_bytes()),
     )
     .await;
-    let is_rogue_closed = match rogue_dial {
-        Ok(Ok(conn)) => tokio::time::timeout(std::time::Duration::from_secs(2), conn.closed()).await.is_ok(),
-        _ => true,
+    let is_rogue_closed = if let Ok(Ok(conn)) = rogue_dial {
+        tokio::time::timeout(std::time::Duration::from_secs(2), conn.closed()).await.is_ok()
+    } else {
+        true
     };
     assert!(is_rogue_closed, "unadmitted peer identity must be closed fail-closed");
 

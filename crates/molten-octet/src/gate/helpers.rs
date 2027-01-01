@@ -70,9 +70,9 @@ pub(super) fn push_finding_bounded(
     true
 }
 
-pub(super) fn push_token_bounded(
-    values: &mut impl molten_preserves_core::bounded::VecSink<String>,
-    value: String,
+pub(super) fn push_token_bounded<T>(
+    values: &mut impl molten_preserves_core::bounded::VecSink<T>,
+    value: T,
 ) -> std::result::Result<(), String> {
     if values.item_count() >= MAX_OCTET_COMMAND_TOKENS {
         return Err("octet command scope argument count exceeds command token bound".to_string());

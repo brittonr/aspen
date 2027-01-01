@@ -141,16 +141,14 @@ fn collect_dag_root_refs(
     artifact_map: &std::collections::BTreeMap<&str, &super::ReplicatedWorldArtifact>,
 ) -> Result<Vec<String>, super::WorldMeshError> {
     let dag_graph = projection::build_dag_graph(artifact_map)?;
-    let mut dag_root_refs = Vec::new();
-    for root in &dag_graph.roots {
-        if dag_root_refs.len() >= super::MAX_MESH_ARTIFACTS {
-            return Err(super::WorldMeshError::ArtifactCountExceeded {
-                count: dag_root_refs.len().saturating_add(1),
-                max: super::MAX_MESH_ARTIFACTS,
-            });
-        }
-        dag_root_refs.push(root.root_ref.as_str().to_string());
+    if dag_graph.roots.len() > super::MAX_MESH_ARTIFACTS {
+        return Err(super::WorldMeshError::ArtifactCountExceeded {
+            count: super::MAX_MESH_ARTIFACTS.saturating_add(1),
+            max: super::MAX_MESH_ARTIFACTS,
+        });
     }
+    let mut dag_root_refs: Vec<String> =
+        dag_graph.roots.iter().map(|root| root.root_ref.as_str().to_string()).collect();
     dag_root_refs.sort();
     Ok(dag_root_refs)
 }

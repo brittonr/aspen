@@ -59,9 +59,10 @@ pub fn admit_ip_hint(address: &std::net::SocketAddr) -> Result<(), IpHintIssue> 
 /// Producers export only admitted hints: a local address outside the domain is not a usable
 /// cross-host hint, so it is omitted rather than published in a lossy or host-local form.
 pub fn is_exportable_hint(address: &iroh::TransportAddr) -> bool {
-    match address {
-        iroh::TransportAddr::Ip(address) => admit_ip_hint(address).is_ok(),
-        _ => true,
+    if let iroh::TransportAddr::Ip(address) = address {
+        admit_ip_hint(address).is_ok()
+    } else {
+        true
     }
 }
 

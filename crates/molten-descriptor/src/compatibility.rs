@@ -148,11 +148,14 @@ pub(super) fn compatibility_decision(input: &CompatibilityInput) -> Result<Strin
     if input.expected.schema_ref == input.actual.schema_ref {
         return Ok(DECISION_EXACT_ARTIFACT_MATCH.to_string());
     }
-    if let Some(alias) = input.alias.as_ref()
-        && alias.from_schema_ref == input.actual.schema_ref
-        && alias.to_schema_ref == input.expected.schema_ref
-        && matches!(alias.scope.as_str(), "storage" | "effect" | "protocol" | "policy" | "global-local-fixture")
-    {
+    let is_alias_admitted = input.alias.as_ref().is_some_and(|alias| {
+        let is_refs_matched =
+            alias.from_schema_ref == input.actual.schema_ref && alias.to_schema_ref == input.expected.schema_ref;
+        let is_scope_allowed =
+            matches!(alias.scope.as_str(), "storage" | "effect" | "protocol" | "policy" | "global-local-fixture");
+        is_refs_matched && is_scope_allowed
+    });
+    if is_alias_admitted {
         return Ok(DECISION_ADMITTED_ALIAS.to_string());
     }
     if input.expected.mode == MODE_STRUCTURAL
@@ -161,11 +164,11 @@ pub(super) fn compatibility_decision(input: &CompatibilityInput) -> Result<Strin
     {
         return Ok(DECISION_STRUCTURAL_MATCH.to_string());
     }
-    if input.expected.mode == MODE_BRANDED_STRUCTURAL
-        && input.actual.mode == MODE_BRANDED_STRUCTURAL
-        && input.expected.brand_ref == input.actual.brand_ref
-        && input.expected.structural_fingerprint == input.actual.structural_fingerprint
-    {
+    let is_both_branded =
+        input.expected.mode == MODE_BRANDED_STRUCTURAL && input.actual.mode == MODE_BRANDED_STRUCTURAL;
+    let is_brand_and_shape_matched = input.expected.brand_ref == input.actual.brand_ref
+        && input.expected.structural_fingerprint == input.actual.structural_fingerprint;
+    if is_both_branded && is_brand_and_shape_matched {
         return Ok(DECISION_BRAND_MATCH.to_string());
     }
     if input.migration_ref.is_some() {

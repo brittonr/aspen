@@ -145,16 +145,11 @@ pub(super) fn validate_redacted_field(
     if raw.is_empty() {
         return Err(super::types::ForensicCapsuleError::EmptyField(field));
     }
+    const FORBIDDEN_SECRET_MARKERS: &[&str] = &["begin private key", "password=", "secret=", "token=", "bearer "];
     let lower = raw.to_ascii_lowercase();
-    if lower.contains("begin private key")
-        || lower.contains("password=")
-        || lower.contains("secret=")
-        || lower.contains("token=")
-        || lower.contains("bearer ")
-        || raw.contains(' ')
-        || raw.contains('\n')
-        || raw.contains('\r')
-    {
+    let has_secret_marker = FORBIDDEN_SECRET_MARKERS.iter().any(|marker| lower.contains(marker));
+    let has_whitespace_break = raw.contains([' ', '\n', '\r']);
+    if has_secret_marker || has_whitespace_break {
         return Err(super::types::ForensicCapsuleError::SecretLeakDetected(field));
     }
     if !raw

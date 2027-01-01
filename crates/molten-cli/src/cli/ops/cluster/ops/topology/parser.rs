@@ -178,7 +178,9 @@ impl<'a> BoundedNclParser<'a> {
             match self.peek() {
                 Some(b',') => self.pos = self.pos.saturating_add(1),
                 Some(b'}') => {}
-                _ => return Err(molten::failures::Failure::invalid_harness("expected `,` or `}` in Nickel record")),
+                Some(_) | None => {
+                    return Err(molten::failures::Failure::invalid_harness("expected `,` or `}` in Nickel record"));
+                }
             }
         }
     }
@@ -200,7 +202,9 @@ impl<'a> BoundedNclParser<'a> {
             match self.peek() {
                 Some(b',') => self.pos = self.pos.saturating_add(1),
                 Some(b']') => {}
-                _ => return Err(molten::failures::Failure::invalid_harness("expected `,` or `]` in Nickel list")),
+                Some(_) | None => {
+                    return Err(molten::failures::Failure::invalid_harness("expected `,` or `]` in Nickel list"));
+                }
             }
         }
     }

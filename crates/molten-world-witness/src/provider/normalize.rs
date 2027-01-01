@@ -163,8 +163,11 @@ pub fn claim_digest(reference: &molten_core::world_head::WorldHeadClaimRef) -> R
         return Err(super::types::Error::invalid("invalid world claim digest"));
     }
     for (index, byte) in digest.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&text[index.saturating_mul(2)..index.saturating_mul(2).saturating_add(2)], 16)
-            .map_err(|error| super::types::Error::invalid(error.to_string()))?;
+        *byte = parse_hex_byte(&text[index.saturating_mul(2)..index.saturating_mul(2).saturating_add(2)])?;
     }
     Ok(digest)
+}
+
+fn parse_hex_byte(pair: &str) -> Result<u8, super::types::Error> {
+    u8::from_str_radix(pair, 16).map_err(|error| super::types::Error::invalid(error.to_string()))
 }

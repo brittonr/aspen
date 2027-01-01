@@ -167,6 +167,13 @@ fn semantic_identity_text(identity: &kamacite_core::WireIdentity) -> String {
     format!("{}:{}:{}", identity.domain, identity.algorithm, identity.hex.as_str())
 }
 
+fn surface_field(name: &str, identity: &kamacite_core::WireIdentity) -> CanonicalField {
+    CanonicalField {
+        name: name.to_string(),
+        value: semantic_identity_text(identity),
+    }
+}
+
 // r[impl molten.effects.semantic_operation_identity]
 // r[impl molten.effects.semantic_handler_matching]
 pub fn build_strict_semantic_operation(
@@ -179,15 +186,9 @@ pub fn build_strict_semantic_operation(
         ))
     })?;
     let mut fields = Vec::with_capacity(molten_core::live_binding::SEMANTIC_SURFACE_COUNT + 1);
-    fields.push(CanonicalField {
-        name: "declared-operation".to_string(),
-        value: semantic_identity_text(declared_operation),
-    });
+    fields.push(surface_field("declared-operation", declared_operation));
     for (name, identity) in SEMANTIC_SURFACE_NAMES.iter().zip(surfaces.identities()) {
-        fields.push(CanonicalField {
-            name: (*name).to_string(),
-            value: semantic_identity_text(identity),
-        });
+        fields.push(surface_field(name, identity));
     }
     build_artifact(
         ArtifactKind::SemanticOperationBinding,

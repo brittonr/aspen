@@ -25,6 +25,14 @@ pub(crate) fn fixture_bundle() -> std::io::Result<std::path::PathBuf> {
     Ok(repo_root()?.join("tests/fixtures/wasm-component-runtime/producer-tree-handoff/materialization-bundle.json"))
 }
 
+fn child_subcommand_path(prefix: &str, name: &str) -> String {
+    if prefix.is_empty() {
+        String::from(name)
+    } else {
+        format!("{prefix} {name}")
+    }
+}
+
 fn collect_subcommand_paths(command: &clap::Command) -> Vec<String> {
     const MAX_SUBCOMMAND_PATHS: usize = 512;
     let mut out = Vec::with_capacity(64);
@@ -36,12 +44,7 @@ fn collect_subcommand_paths(command: &clap::Command) -> Vec<String> {
         }
         let children: Vec<&clap::Command> = current.get_subcommands().filter(|sub| sub.get_name() != "help").collect();
         for sub in children.into_iter().rev() {
-            let name = sub.get_name();
-            let path = if prefix.is_empty() {
-                String::from(name)
-            } else {
-                format!("{prefix} {name}")
-            };
+            let path = child_subcommand_path(&prefix, sub.get_name());
             stack.push((sub, path));
         }
     }

@@ -14,15 +14,12 @@ pub fn replay(segmented: Request<'_>, uninterrupted: Request<'_>) -> Result<Repl
 
 pub fn compare_replay(segmented: Report, uninterrupted: Report) -> Result<Replay, String> {
     let (left, right) = (&segmented.binding, &uninterrupted.binding);
-    if segmented.name != uninterrupted.name
-        || left.actor != right.actor
-        || left.generation != right.generation
-        || left.artifact != right.artifact
-        || left.input != right.input
-        || left.authority != right.authority
-        || left.resource != right.resource
-        || left.effects != right.effects
-    {
+    let is_same_identity =
+        segmented.name == uninterrupted.name && left.actor == right.actor && left.generation == right.generation;
+    let is_same_inputs = left.artifact == right.artifact && left.input == right.input;
+    let is_same_grants =
+        left.authority == right.authority && left.resource == right.resource && left.effects == right.effects;
+    if !is_same_identity || !is_same_inputs || !is_same_grants {
         return Err("replay binding differs beyond independently admitted profile".into());
     }
     if !segmented.passed || !uninterrupted.passed {

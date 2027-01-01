@@ -124,7 +124,7 @@ pub(super) fn parse_count_section(text: &str, header: &str) -> Result<Map<String
 }
 
 pub(super) fn parse_index_findings(text: &str) -> Result<Vec<FindingIndexEntry>> {
-    let mut by_key: Map<(String, String, String, String), u64> = Map::new();
+    let mut by_key: Map<(&str, &str, &str), u64> = Map::new();
     let mut is_parsing_index = false;
     let mut parsed_rows = 0usize;
     for (line_index, line) in text.lines().enumerate() {
@@ -147,21 +147,16 @@ pub(super) fn parse_index_findings(text: &str) -> Result<Vec<FindingIndexEntry>>
         if parsed_rows > MAX_INDEX_FINDINGS {
             return Err(MoltenError::invalid_harness("octet finding index exceeds row bound"));
         }
-        let lint = parts[1].to_string();
-        let crate_name = parts[2].to_string();
-        let location = parts[3].to_string();
-        let file = location_file(&location);
-        let key = (lint, crate_name, location, file);
-        let entry = by_key.entry(key).or_insert(0);
+        let entry = by_key.entry((parts[1], parts[2], parts[3])).or_insert(0);
         *entry = entry.saturating_add(1);
     }
     let mut findings = by_key
         .into_iter()
-        .map(|((lint, crate_name, location, file), count)| FindingIndexEntry {
-            lint,
-            crate_name,
-            location,
-            file,
+        .map(|((lint, crate_name, location), count)| FindingIndexEntry {
+            lint: lint.to_string(),
+            crate_name: crate_name.to_string(),
+            file: location_file(location),
+            location: location.to_string(),
             count,
         })
         .collect::<Vec<_>>();

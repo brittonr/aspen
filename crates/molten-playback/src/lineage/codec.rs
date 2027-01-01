@@ -118,12 +118,17 @@ fn decode_parent_tree_ids(
     }
     let mut parents = Vec::with_capacity(items.len());
     for item in items.iter() {
-        let digest = item.as_string().map(|s| s.into_owned()).ok_or_else(|| {
-            super::fault::TraceDerivationError::InvalidPreservesEncoding {
-                message: "parent-tree-id entry must be a string".to_string(),
-            }
-        })?;
-        parents.push(digest);
+        parents.push(decode_parent_tree_id(item)?);
     }
     Ok(parents)
+}
+
+fn decode_parent_tree_id(
+    item: &preserves::Value<super::super::IoValue>,
+) -> Result<String, super::fault::TraceDerivationError> {
+    item.as_string().map(|s| s.into_owned()).ok_or_else(|| {
+        super::fault::TraceDerivationError::InvalidPreservesEncoding {
+            message: "parent-tree-id entry must be a string".to_string(),
+        }
+    })
 }

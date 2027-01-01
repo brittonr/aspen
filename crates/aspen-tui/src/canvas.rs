@@ -202,11 +202,12 @@ impl ScreenBuffer {
     #[must_use]
     pub fn render_plain_text(&self) -> String {
         let mut out = String::with_capacity(self.cells.len().saturating_add(usize::from(self.height)));
+        let mut line = String::with_capacity(usize::from(self.width));
         for row in 0..self.height {
             let start = usize::from(row).saturating_mul(usize::from(self.width));
             let end = start.saturating_add(usize::from(self.width));
             if let Some(slice) = self.cells.get(start..end) {
-                let mut line = String::with_capacity(slice.len());
+                line.clear();
                 for cell in slice {
                     line.push(cell.ch);
                 }

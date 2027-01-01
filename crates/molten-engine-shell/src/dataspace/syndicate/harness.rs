@@ -202,19 +202,18 @@ impl ReferenceHarness {
     }
 
     fn apply_observe(&mut self, actor: &str, pattern: &Value) -> Result<Vec<Event>> {
+        let observer = actor.to_string();
         let mut events = vec![Event::ObserveRegistered {
-            actor: actor.to_string(),
+            actor: observer.clone(),
             pattern: pattern.clone(),
         }];
-        for assertion in self.matching_assertions(pattern)? {
-            events.push(Event::AssertionObserved {
-                observer: actor.to_string(),
-                owner: assertion.actor.clone(),
-                value: assertion.value.clone(),
-            });
-        }
+        events.extend(self.matching_assertions(pattern)?.into_iter().map(|assertion| Event::AssertionObserved {
+            observer: observer.clone(),
+            owner: assertion.actor,
+            value: assertion.value,
+        }));
         self.observers.insert(Observer {
-            actor: actor.to_string(),
+            actor: observer,
             pattern: pattern.clone(),
             facet: None,
         });

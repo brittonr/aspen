@@ -72,16 +72,6 @@ pub fn durable_profile(profile: &DurableStateProfile) -> molten_node_host::error
 pub fn fabric_durability_port_descriptors(
     profile: &DurableProfile,
 ) -> Vec<molten_transport_fabric::fabric::FabricPortDescriptor> {
-    let (determinism, replay) = match profile.profile.adapter_kind {
-        DurableAdapterKind::LiveRedb => (
-            molten_transport_fabric::fabric::DeterminismClass::ExternalEffect,
-            molten_transport_fabric::fabric::ReplayClass::RecordedEffectRequired,
-        ),
-        DurableAdapterKind::DeterministicSimulation => (
-            molten_transport_fabric::fabric::DeterminismClass::DeterministicWithRecordedInputs,
-            molten_transport_fabric::fabric::ReplayClass::Recompute,
-        ),
-    };
     let definitions = [
         (
             FABRIC_DURABLE_LOG_PORT_ID,
@@ -105,28 +95,46 @@ pub fn fabric_durability_port_descriptors(
     ];
     let mut descriptors = Vec::with_capacity(DURABILITY_PORT_COUNT);
     for (port_id, operations) in definitions {
-        descriptors.push(molten_transport_fabric::fabric::FabricPortDescriptor {
-            schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
-            port_id: port_id.to_string(),
-            version: FABRIC_DURABILITY_PORT_VERSION.to_string(),
-            class: molten_transport_fabric::fabric::FabricPortClass::DurableState,
-            operation_classes: operations.iter().map(|operation| (*operation).to_string()).collect(),
-            input_schema_refs: vec![DURABLE_STATE_OPERATION_SCHEMA.to_string()],
-            output_schema_refs: vec![DURABLE_STATE_OUTCOME_SCHEMA.to_string()],
-            authority_requirements: vec![molten_transport_fabric::fabric::FabricAuthority::DurableState],
-            resource_requirements: vec![
-                molten_transport_fabric::fabric::FabricResource::StorageBytes,
-                molten_transport_fabric::fabric::FabricResource::QueueDepth,
-            ],
-            determinism,
-            replay,
-            implementation_profile: profile.profile.profile_id.clone(),
-            conformance_refs: vec![profile.profile_ref.clone()],
-            non_claims: molten_transport_fabric::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
-            enabled: true,
-        });
+        descriptors.push(build_durability_port_descriptor(profile, port_id, operations));
     }
     descriptors
+}
+
+fn build_durability_port_descriptor(
+    profile: &DurableProfile,
+    port_id: &str,
+    operations: &[&str],
+) -> molten_transport_fabric::fabric::FabricPortDescriptor {
+    let (determinism, replay) = match profile.profile.adapter_kind {
+        DurableAdapterKind::LiveRedb => (
+            molten_transport_fabric::fabric::DeterminismClass::ExternalEffect,
+            molten_transport_fabric::fabric::ReplayClass::RecordedEffectRequired,
+        ),
+        DurableAdapterKind::DeterministicSimulation => (
+            molten_transport_fabric::fabric::DeterminismClass::DeterministicWithRecordedInputs,
+            molten_transport_fabric::fabric::ReplayClass::Recompute,
+        ),
+    };
+    molten_transport_fabric::fabric::FabricPortDescriptor {
+        schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
+        port_id: port_id.to_string(),
+        version: FABRIC_DURABILITY_PORT_VERSION.to_string(),
+        class: molten_transport_fabric::fabric::FabricPortClass::DurableState,
+        operation_classes: operations.iter().map(|operation| (*operation).to_string()).collect(),
+        input_schema_refs: vec![DURABLE_STATE_OPERATION_SCHEMA.to_string()],
+        output_schema_refs: vec![DURABLE_STATE_OUTCOME_SCHEMA.to_string()],
+        authority_requirements: vec![molten_transport_fabric::fabric::FabricAuthority::DurableState],
+        resource_requirements: vec![
+            molten_transport_fabric::fabric::FabricResource::StorageBytes,
+            molten_transport_fabric::fabric::FabricResource::QueueDepth,
+        ],
+        determinism,
+        replay,
+        implementation_profile: profile.profile.profile_id.clone(),
+        conformance_refs: vec![profile.profile_ref.clone()],
+        non_claims: molten_transport_fabric::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
+        enabled: true,
+    }
 }
 
 // r[impl molten.modularity.fabric_boundary.compatibility]

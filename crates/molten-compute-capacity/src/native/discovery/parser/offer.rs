@@ -107,6 +107,35 @@ fn build_nvidia_pools_and_view(
     (pools, view)
 }
 
+fn build_unified_gpu_pool_and_view(
+    dev: &super::super::AcceleratorDevice,
+    authority_id: &str,
+) -> (molten_core::compute_capacity::Pool, molten_core::compute_capacity::View) {
+    let total = dev.vram_total_bytes.saturating_add(dev.gtt_total_bytes).max(1);
+    let used = dev.vram_used_bytes.saturating_add(dev.gtt_used_bytes).min(total);
+    let free = total.saturating_sub(used);
+    let pool_id = format!("pool:{}-memory", dev.id);
+    let pool = molten_core::compute_capacity::Pool {
+        id: pool_id.clone(),
+        kind: molten_core::compute_capacity::PoolKind::UnifiedMemoryBytes,
+        authority_id: authority_id.to_owned(),
+        total,
+        allocatable: total,
+        observed_used: Some(used),
+        observed_free: Some(free),
+        is_observation_debited: false,
+    };
+    let view = molten_core::compute_capacity::View {
+        id: format!("view:{}", dev.id),
+        device_id: dev.id.clone(),
+        partition_id: None,
+        granularity: molten_core::compute_capacity::Granularity::Partition,
+        backing_pools: vec![pool_id],
+        is_grouping_enforced: true,
+    };
+    (pool, view)
+}
+
 fn build_accelerator_pools_and_views(
     accelerators: &[super::super::AcceleratorDevice],
     authority_id: &str,
@@ -128,28 +157,9 @@ fn build_accelerator_pools_and_views(
                 views.push(view);
             }
             super::super::AcceleratorKind::AmdRocmVulkanGpu | super::super::AcceleratorKind::AppleG14dGpu => {
-                let total = dev.vram_total_bytes.saturating_add(dev.gtt_total_bytes).max(1);
-                let used = dev.vram_used_bytes.saturating_add(dev.gtt_used_bytes).min(total);
-                let free = total.saturating_sub(used);
-                let pool_id = format!("pool:{}-memory", dev.id);
-                pools.push(molten_core::compute_capacity::Pool {
-                    id: pool_id.clone(),
-                    kind: molten_core::compute_capacity::PoolKind::UnifiedMemoryBytes,
-                    authority_id: authority_id.to_owned(),
-                    total,
-                    allocatable: total,
-                    observed_used: Some(used),
-                    observed_free: Some(free),
-                    is_observation_debited: false,
-                });
-                views.push(molten_core::compute_capacity::View {
-                    id: format!("view:{}", dev.id),
-                    device_id: dev.id.clone(),
-                    partition_id: None,
-                    granularity: molten_core::compute_capacity::Granularity::Partition,
-                    backing_pools: vec![pool_id],
-                    is_grouping_enforced: true,
-                });
+                let (pool, view) = build_unified_gpu_pool_and_view(dev, authority_id);
+                pools.push(pool);
+                views.push(view);
             }
             super::super::AcceleratorKind::NvidiaEgpu => {
                 let (nv_pools, nv_view) = build_nvidia_pools_and_view(dev, authority_id);

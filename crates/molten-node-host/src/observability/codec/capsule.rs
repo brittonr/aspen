@@ -37,17 +37,19 @@ pub fn encode_capsule_text(capsule: &molten_core::fabric_observability::FlightCa
     for (k, v) in &capsule.closure.starting_state_entries {
         out.push_line(&["START_STATE", &encode_hex(k.as_bytes()), &encode_hex(v)]);
     }
+    let mut idx_buf = String::with_capacity(24);
+    let mut gen_buf = String::with_capacity(24);
     for turn in &capsule.turns {
         let inc = turn.actor_incarnation_id.as_deref().unwrap_or("-");
-        let actor_gen = turn.actor_generation.map_or_else(|| String::from("-"), |g| g.to_string());
+        let actor_gen = turn.actor_generation.map_or("-", |g| write_u64(&mut gen_buf, g));
         let parent = turn.causal_parent_ref.as_deref().unwrap_or("-");
         out.push_line(&[
             "TURN",
-            &turn.turn_index.to_string(),
+            write_u64(&mut idx_buf, turn.turn_index),
             &turn.turn_ref,
             &encode_hex(turn.actor.as_bytes()),
             inc,
-            &actor_gen,
+            actor_gen,
             &encode_hex(turn.cause_kind.as_bytes()),
             parent,
             &turn.before_state_root,
@@ -59,7 +61,7 @@ pub fn encode_capsule_text(capsule: &molten_core::fabric_observability::FlightCa
         for eff in &turn.effects {
             out.push_line(&[
                 "EFFECT",
-                &eff.sequence.to_string(),
+                write_u64(&mut idx_buf, eff.sequence),
                 &encode_hex(eff.effect_kind.as_bytes()),
                 &encode_hex(&eff.input_bytes),
                 &encode_hex(&eff.output_bytes),
@@ -69,6 +71,18 @@ pub fn encode_capsule_text(capsule: &molten_core::fabric_observability::FlightCa
         }
     }
     out.0
+}
+
+fn write_u64(buf: &mut String, val: u64) -> &str {
+    buf.clear();
+    if core::fmt::Write::write_fmt(buf, format_args!("{val}")).is_err() {
+        buf.push('0');
+    }
+    buf.as_str()
+}
+
+fn codec_err(msg: &str) -> super::FlightRecorderError {
+    super::FlightRecorderError::Codec(String::from(msg))
 }
 
 struct RecordBuffer(String);
@@ -97,50 +111,47 @@ pub fn decode_capsule_text(
     raw: &str,
 ) -> Result<molten_core::fabric_observability::FlightCapsule, super::FlightRecorderError> {
     let mut lines = raw.lines();
-    let header = lines
-        .next()
-        .ok_or_else(|| super::FlightRecorderError::Codec(String::from("missing codec header")))?;
+    let header = lines.next().ok_or_else(|| codec_err("missing codec header"))?;
     if header != CAPSULE_CODEC_HEADER {
         return Err(super::FlightRecorderError::Codec(format!("unexpected capsule header `{header}`")));
     }
-    let meta = lines.next().ok_or_else(|| super::FlightRecorderError::Codec(String::from("missing META record")))?;
+    let meta = lines.next().ok_or_else(|| codec_err("missing META record"))?;
     let mut capsule = parse_meta_line(meta)?;
 
-    for line in lines {
-        if line.is_empty() {
-            continue;
-        }
-        let mut parts = line.split('|');
-        let tag = parts.next().unwrap_or("");
-        match tag {
-            "CLOSURE_ARTIFACT" => capsule.closure.artifact_refs.push(req_field(&mut parts, "artifact")?.to_string()),
-            "CLOSURE_SCHEMA" => capsule.closure.schema_refs.push(req_field(&mut parts, "schema")?.to_string()),
-            "CLOSURE_POLICY" => capsule.closure.policy_refs.push(req_field(&mut parts, "policy")?.to_string()),
-            "START_STATE" => {
-                let (k, v) = parse_state_kv(&mut parts)?;
-                capsule.closure.starting_state_entries.insert(k, v);
-            }
-            "TURN" => capsule.turns.push(parse_turn_line(&mut parts)?),
-            "TURN_STATE" => {
-                let (k, v) = parse_state_kv(&mut parts)?;
-                let turn = capsule
-                    .turns
-                    .last_mut()
-                    .ok_or_else(|| super::FlightRecorderError::Codec(String::from("TURN_STATE before TURN")))?;
-                turn.state_entries_after.insert(k, v);
-            }
-            "EFFECT" => {
-                let eff = parse_effect_line(&mut parts)?;
-                let turn = capsule
-                    .turns
-                    .last_mut()
-                    .ok_or_else(|| super::FlightRecorderError::Codec(String::from("EFFECT before TURN")))?;
-                turn.effects.push(eff);
-            }
-            other => return Err(super::FlightRecorderError::Codec(format!("unknown capsule record tag `{other}`"))),
-        }
+    for line in lines.filter(|line| !line.is_empty()) {
+        decode_capsule_line(&mut capsule, line)?;
     }
     Ok(capsule)
+}
+
+fn decode_capsule_line(
+    capsule: &mut molten_core::fabric_observability::FlightCapsule,
+    line: &str,
+) -> Result<(), super::FlightRecorderError> {
+    let mut parts = line.split('|');
+    let tag = parts.next().unwrap_or("");
+    match tag {
+        "CLOSURE_ARTIFACT" => capsule.closure.artifact_refs.push(req_field(&mut parts, "artifact")?.to_string()),
+        "CLOSURE_SCHEMA" => capsule.closure.schema_refs.push(req_field(&mut parts, "schema")?.to_string()),
+        "CLOSURE_POLICY" => capsule.closure.policy_refs.push(req_field(&mut parts, "policy")?.to_string()),
+        "START_STATE" => {
+            let (k, v) = parse_state_kv(&mut parts)?;
+            capsule.closure.starting_state_entries.insert(k, v);
+        }
+        "TURN" => capsule.turns.push(parse_turn_line(&mut parts)?),
+        "TURN_STATE" => {
+            let (k, v) = parse_state_kv(&mut parts)?;
+            let turn = capsule.turns.last_mut().ok_or_else(|| codec_err("TURN_STATE before TURN"))?;
+            turn.state_entries_after.insert(k, v);
+        }
+        "EFFECT" => {
+            let eff = parse_effect_line(&mut parts)?;
+            let turn = capsule.turns.last_mut().ok_or_else(|| codec_err("EFFECT before TURN"))?;
+            turn.effects.push(eff);
+        }
+        other => return Err(super::FlightRecorderError::Codec(format!("unknown capsule record tag `{other}`"))),
+    }
+    Ok(())
 }
 
 fn parse_meta_line(line: &str) -> Result<molten_core::fabric_observability::FlightCapsule, super::FlightRecorderError> {
@@ -188,24 +199,12 @@ fn parse_turn_line(
     let turn_ref = req_field(parts, "turn_ref")?.to_string();
     let actor = decode_hex_utf8(req_field(parts, "actor")?)?;
     let inc_raw = req_field(parts, "actor_incarnation_id")?;
-    let actor_incarnation_id = if inc_raw == "-" {
-        None
-    } else {
-        Some(inc_raw.to_string())
-    };
+    let actor_incarnation_id = (inc_raw != "-").then(|| inc_raw.to_string());
     let gen_raw = req_field(parts, "actor_generation")?;
-    let actor_generation = if gen_raw == "-" {
-        None
-    } else {
-        Some(parse_u64(gen_raw)?)
-    };
+    let actor_generation = (gen_raw != "-").then(|| parse_u64(gen_raw)).transpose()?;
     let cause_kind = decode_hex_utf8(req_field(parts, "cause_kind")?)?;
     let parent_raw = req_field(parts, "causal_parent_ref")?;
-    let causal_parent_ref = if parent_raw == "-" {
-        None
-    } else {
-        Some(parent_raw.to_string())
-    };
+    let causal_parent_ref = (parent_raw != "-").then(|| parent_raw.to_string());
     let before_state_root = req_field(parts, "before_state_root")?.to_string();
     let after_state_root = req_field(parts, "after_state_root")?.to_string();
     Ok(molten_core::fabric_observability::CapsuleTurnRecord {

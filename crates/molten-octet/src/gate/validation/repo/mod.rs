@@ -12,35 +12,35 @@ pub(in crate::verdict) fn parse_effective_command(
         if tokens.len() >= MAX_OCTET_COMMAND_TOKENS {
             return Err(format!("octet command token count exceeds bound {MAX_OCTET_COMMAND_TOKENS}: {command}"));
         }
-        tokens.push(token.to_string());
+        tokens.push(token);
     }
-    if tokens.len() < 3 || tokens[0] != "cargo" || tokens[1] != "octet" || tokens[2] != "check" {
+    if tokens.get(..3) != Some(&["cargo", "octet", "check"]) {
         return Err(format!("cannot derive octet metadata from noncanonical command: {command}"));
     }
-    let mut scope_args = Vec::new();
-    let mut cargo_check_args = None;
-    let mut output_format = "human".to_string();
+    let mut scope_tokens: Vec<&str> = Vec::new();
+    let mut cargo_check_slice: Option<&[&str]> = None;
+    let mut output_format = "human";
     let mut index = 3;
     while index < tokens.len() {
-        let token = &tokens[index];
+        let token = tokens[index];
         if token == "--" {
             let args_len = tokens.len().saturating_sub(index.saturating_add(1));
             if args_len > MAX_OCTET_COMMAND_TOKENS {
                 return Err("octet cargo-check argument count exceeds command token bound".to_string());
             }
-            cargo_check_args = Some(tokens[index.saturating_add(1)..].to_vec());
+            cargo_check_slice = Some(&tokens[index.saturating_add(1)..]);
             break;
         }
         if token == "--output-format" {
             let Some(value) = tokens.get(index.saturating_add(1)) else {
                 return Err("missing value after --output-format in octet command".to_string());
             };
-            output_format = value.clone();
+            output_format = value;
             index = index.saturating_add(2);
             continue;
         }
         if let Some(value) = token.strip_prefix("--output-format=") {
-            output_format = value.to_string();
+            output_format = value;
             index = index.saturating_add(1);
             continue;
         }
@@ -55,19 +55,21 @@ pub(in crate::verdict) fn parse_effective_command(
             index = index.saturating_add(1);
             continue;
         }
-        push_token_bounded(&mut scope_args, token.clone())?;
+        push_token_bounded(&mut scope_tokens, token)?;
         index = index.saturating_add(1);
     }
-    let scope_args = if scope_args.is_empty() {
+    let scope_args = if scope_tokens.is_empty() {
         workspace_config.default_scope.clone()
     } else {
-        scope_args
+        scope_tokens.into_iter().map(str::to_string).collect()
     };
-    let cargo_check_args = cargo_check_args.unwrap_or_else(|| workspace_config.cargo_check_args.clone());
+    let cargo_check_args = cargo_check_slice
+        .map(|slice| slice.iter().map(|arg| (*arg).to_string()).collect())
+        .unwrap_or_else(|| workspace_config.cargo_check_args.clone());
     Ok(EffectiveOctetCommand {
         scope_args,
         cargo_check_args,
-        output_format,
+        output_format: output_format.to_string(),
     })
 }
 

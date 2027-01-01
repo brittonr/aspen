@@ -86,11 +86,9 @@ impl VaultUnixServer {
         if let Err(join_err) = self.task.await {
             debug_assert!(!join_err.is_panic(), "vault AF_UNIX accept task panicked: {join_err}");
         }
-        if let Ok(meta) = std::fs::symlink_metadata(&self.socket_path)
-            && !meta.file_type().is_symlink()
-            && meta.file_type().is_socket()
-            && std::fs::remove_file(&self.socket_path).is_err()
-        {
+        let is_regular_socket = std::fs::symlink_metadata(&self.socket_path)
+            .is_ok_and(|meta| !meta.file_type().is_symlink() && meta.file_type().is_socket());
+        if is_regular_socket && std::fs::remove_file(&self.socket_path).is_err() {
             // Socket file was already unlinked concurrently during shutdown.
         }
     }

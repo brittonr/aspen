@@ -19,14 +19,14 @@ pub(super) fn ensure_shared_conformance(
     live: &AdapterConformanceObservation,
     simulation: &AdapterConformanceObservation,
 ) -> molten_node_host::error::Result<()> {
-    if live.timer_action != simulation.timer_action
-        || live.delivery_count != simulation.delivery_count
-        || live.stale_generation_discarded != simulation.stale_generation_discarded
-        || live.cancellation_prevented_delivery != simulation.cancellation_prevented_delivery
-        || live.scheduler_selected != simulation.scheduler_selected
-        || live.scheduler_cancellation_recorded != simulation.scheduler_cancellation_recorded
-        || live.entropy_bound_rejected != simulation.entropy_bound_rejected
-    {
+    let is_timer_matched = live.timer_action == simulation.timer_action
+        && live.delivery_count == simulation.delivery_count
+        && live.stale_generation_discarded == simulation.stale_generation_discarded;
+    let is_cancellation_matched = live.cancellation_prevented_delivery == simulation.cancellation_prevented_delivery
+        && live.scheduler_selected == simulation.scheduler_selected
+        && live.scheduler_cancellation_recorded == simulation.scheduler_cancellation_recorded;
+    let is_entropy_matched = live.entropy_bound_rejected == simulation.entropy_bound_rejected;
+    if !is_timer_matched || !is_cancellation_matched || !is_entropy_matched {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "live and simulation adapters diverged: live={live:?} simulation={simulation:?}"
         )));

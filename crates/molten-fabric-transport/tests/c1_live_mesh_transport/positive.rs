@@ -7,35 +7,53 @@
 use super::support::*;
 use super::worker::*;
 
+async fn send_mux_frame(
+    cli: std::sync::Arc<molten_fabric_transport::mesh_shell::IrohPeerMesh>,
+    tgt: molten_fabric_transport::mesh_shell::PeerTargetAddr,
+    seq: u64,
+) -> TestResult<bool> {
+    let body = format!("distinct-proc-mux-frame-{seq}").into_bytes();
+    let rcpt = cli
+        .send_request(
+            &tgt,
+            molten_fabric_transport::MeshFrameSequence::new(seq),
+            &body,
+            molten_fabric_transport::MeshTickMs::new(u64::saturating_add(10, seq)),
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    assert_eq!(rcpt.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);
+    assert_eq!(rcpt.verdict.boundary, Some(molten_fabric_transport::AckBoundaryClaim::TransportWriteOnly));
+    assert_eq!(rcpt.verdict.anomaly, None);
+    Ok(rcpt.is_connection_reused)
+}
+
 async fn run_concurrent_multiplexed_streams(
     client: &std::sync::Arc<molten_fabric_transport::mesh_shell::IrohPeerMesh>,
     target: &molten_fabric_transport::mesh_shell::PeerTargetAddr,
 ) -> TestResult<u64> {
     let mut tasks = tokio::task::JoinSet::new();
     for seq in 1..=16u64 {
-        let cli = std::sync::Arc::clone(client);
-        let tgt = target.clone();
-        tasks.spawn(async move {
-            let body = format!("distinct-proc-mux-frame-{seq}").into_bytes();
-            cli.send_request(
-                &tgt,
-                molten_fabric_transport::MeshFrameSequence::new(seq),
-                &body,
-                molten_fabric_transport::MeshTickMs::new(u64::saturating_add(10, seq)),
-            )
-            .await
-            .map_err(|e| e.to_string())
-        });
+        tasks.spawn(send_mux_frame(std::sync::Arc::clone(client), target.clone(), seq));
     }
     let mut reused_count = 0u64;
+    let mut join_err = None;
     while let Some(res) = tasks.join_next().await {
-        let rcpt = res.map_err(|e| e.to_string())??;
-        assert_eq!(rcpt.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);
-        assert_eq!(rcpt.verdict.boundary, Some(molten_fabric_transport::AckBoundaryClaim::TransportWriteOnly));
-        assert_eq!(rcpt.verdict.anomaly, None);
-        if rcpt.is_connection_reused {
-            reused_count = reused_count.saturating_add(1);
+        match res {
+            Ok(Ok(is_reused)) => {
+                if is_reused {
+                    reused_count = reused_count.saturating_add(1);
+                }
+            }
+            Ok(Err(err)) => return Err(err),
+            Err(err) => {
+                join_err = Some(err);
+                break;
+            }
         }
+    }
+    if let Some(err) = join_err {
+        return Err(err.to_string());
     }
     Ok(reused_count)
 }

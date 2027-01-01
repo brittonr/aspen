@@ -22,7 +22,7 @@ fn render_cpu_and_memory(out: &mut JsonBuffer, inv: &super::super::HostAccelerat
             if cidx > 0 {
                 out.push(',');
             }
-            out.push_str(&cid.to_string());
+            out.push_u64(u64::from(cid));
         }
         out.push_str("]}");
     }
@@ -142,6 +142,12 @@ impl JsonBuffer {
 
     pub(crate) fn push_str(&mut self, s: &str) {
         self.inner.push_str(s);
+    }
+
+    pub(crate) fn push_u64(&mut self, value: u64) {
+        match std::fmt::Write::write_fmt(&mut self.inner, format_args!("{value}")) {
+            Ok(()) | Err(std::fmt::Error) => {}
+        }
     }
 
     pub(crate) fn into_string(self) -> String {

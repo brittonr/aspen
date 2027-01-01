@@ -164,7 +164,7 @@ impl WorldHeadConflictPort for LocalWorldHeadStore {
                         "branch conflict records exceed the read bound",
                     ));
                 }
-                records.push(value.value().to_vec());
+                records.push(copy_conflict_bytes(value.value()));
             }
         }
         Ok(records)
@@ -221,6 +221,10 @@ fn before_matches(
 
 fn conflict_key(branch_id: &molten_core::world_head::WorldBranchId, conflict_ref: &str) -> String {
     format!("{}{CONFLICT_KEY_SEPARATOR}{conflict_ref}", branch_id.as_str())
+}
+
+fn copy_conflict_bytes(bytes: &[u8]) -> Vec<u8> {
+    bytes.to_vec()
 }
 
 fn store_error(error: impl std::fmt::Display) -> molten_node_host::error::Failure {

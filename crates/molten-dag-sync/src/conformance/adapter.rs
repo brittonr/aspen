@@ -203,7 +203,9 @@ impl DagTransportPort for DagFabricTransportAdapter {
             Some(DagTransportFixtureFault::PartitionAt { sequence }) if sequence == request.sequence => {
                 self.partition(request)
             }
-            _ => self.transfer(request),
+            Some(DagTransportFixtureFault::CancelAt { .. } | DagTransportFixtureFault::PartitionAt { .. }) | None => {
+                self.transfer(request)
+            }
         }
     }
 }

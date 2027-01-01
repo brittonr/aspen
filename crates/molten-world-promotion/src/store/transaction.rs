@@ -109,14 +109,10 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
         let reservations = read.open_table(RESERVATIONS_TABLE).map_err(store_error)?;
         let mut present = 0_usize;
         for expected in &plan.reservations {
-            let Some(bytes) = reservations
-                .get(expected.reservation_ref.as_str())
-                .map_err(store_error)?
-                .map(|guard| guard.value().to_vec())
-            else {
+            let Some(guard) = reservations.get(expected.reservation_ref.as_str()).map_err(store_error)? else {
                 continue;
             };
-            let Ok(observed) = crate::parse_reservation(&bytes) else {
+            let Ok(observed) = crate::parse_reservation(guard.value()) else {
                 return Ok(WorldPromotionReadBackObservation::Corrupt);
             };
             if !super::outbox::is_same_reservation_identity(&observed, expected)
@@ -178,7 +174,7 @@ fn classify_read_back(
             generation: head.generation,
         },
         None if is_absent => WorldPromotionReadBackObservation::Missing,
-        _ => WorldPromotionReadBackObservation::Corrupt,
+        Some(_) | None => WorldPromotionReadBackObservation::Corrupt,
     }
 }
 
@@ -274,14 +270,10 @@ fn reservations_match(
 ) -> molten_node_host::error::Result<bool> {
     let table = write.open_table(RESERVATIONS_TABLE).map_err(store_error)?;
     for reservation in expected {
-        let Some(bytes) = table
-            .get(reservation.reservation_ref.as_str())
-            .map_err(store_error)?
-            .map(|guard| guard.value().to_vec())
-        else {
+        let Some(guard) = table.get(reservation.reservation_ref.as_str()).map_err(store_error)? else {
             return Ok(false);
         };
-        if !super::outbox::is_same_reservation_identity(&crate::parse_reservation(&bytes)?, reservation) {
+        if !super::outbox::is_same_reservation_identity(&crate::parse_reservation(guard.value())?, reservation) {
             return Ok(false);
         }
     }

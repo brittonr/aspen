@@ -65,12 +65,10 @@ pub fn prolly_receipt_non_claims() -> Vec<String> {
 pub fn canonical_prolly_publication_receipt(
     receipt: &ProllyPublicationReceipt,
 ) -> molten_node_host::error::Result<CanonicalProllyPublicationReceipt> {
-    if receipt.schema != PROLLY_PUBLICATION_RECEIPT_SCHEMA
-        || receipt.map_id.is_empty()
-        || receipt.authorizes_future_mutation
-        || receipt.deletion_authorized
-        || receipt.non_claims != prolly_receipt_non_claims()
-    {
+    let is_header_valid = receipt.schema == PROLLY_PUBLICATION_RECEIPT_SCHEMA && !receipt.map_id.is_empty();
+    let is_grants_absent = !receipt.authorizes_future_mutation && !receipt.deletion_authorized;
+    let is_claims_matched = receipt.non_claims == prolly_receipt_non_claims();
+    if !is_header_valid || !is_grants_absent || !is_claims_matched {
         return Err(molten_node_host::error::Failure::invalid_harness("Prolly publication receipt is invalid"));
     }
     let value = record(PROLLY_PUBLICATION_RECEIPT_RECORD, vec![

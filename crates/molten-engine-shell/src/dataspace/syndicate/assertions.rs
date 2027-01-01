@@ -25,13 +25,11 @@ impl ReferenceHarness {
             value: value.clone(),
         }];
         if is_newly_visible {
-            for observer in self.matching_observers(value)? {
-                events.push(Event::AssertionObserved {
-                    observer: observer.actor,
-                    owner: actor.to_string(),
-                    value: value.clone(),
-                });
-            }
+            events.extend(self.matching_observers(value)?.into_iter().map(|observer| Event::AssertionObserved {
+                observer: observer.actor,
+                owner: assertion.actor.clone(),
+                value: value.clone(),
+            }));
         }
         if !self.holds_assertion(actor, value) {
             self.assertions.change(assertion, super::spec::SYNDICATE_BAG_INSERT_DELTA);
@@ -57,13 +55,13 @@ impl ReferenceHarness {
             value: value.clone(),
         }];
         if is_last_owner {
-            for observer in self.matching_observers(value)? {
-                events.push(Event::AssertionRetractionObserved {
+            events.extend(self.matching_observers(value)?.into_iter().map(|observer| {
+                Event::AssertionRetractionObserved {
                     observer: observer.actor,
-                    owner: actor.to_string(),
+                    owner: assertion.actor.clone(),
                     value: value.clone(),
-                });
-            }
+                }
+            }));
         }
         self.assertions.change_clamped(assertion, super::spec::SYNDICATE_BAG_RETRACT_DELTA);
         Ok(events)

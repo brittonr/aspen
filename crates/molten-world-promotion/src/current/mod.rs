@@ -184,11 +184,10 @@ pub(super) fn verify_closure(
             "promotion intent-closure schema is unsupported",
         ));
     }
-    if closure.operation_ref.trim().is_empty()
+    let has_empty_ref = closure.operation_ref.trim().is_empty()
         || closure.branch_id.trim().is_empty()
-        || closure.candidate_head.trim().is_empty()
-        || closure.expected_generation == 0
-    {
+        || closure.candidate_head.trim().is_empty();
+    if has_empty_ref || closure.expected_generation == 0 {
         return Err(molten_node_host::error::Failure::invalid_harness("promotion intent closure is incomplete"));
     }
     if closure.intent_refs.len() > molten_core::world_promotion::MAX_WORLD_PROMOTION_INTENTS {

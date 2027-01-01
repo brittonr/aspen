@@ -12,13 +12,9 @@ pub(super) fn validate_path(value: &str, max_path_bytes: usize) -> molten_node_h
     if value.len() > max_path_bytes {
         return Err(invalid("materialization member path exceeds configured byte bound"));
     }
-    if value.starts_with('/')
-        || value.ends_with('/')
-        || value.contains("//")
-        || value.contains('\\')
-        || value.contains('\0')
-        || value.contains("://")
-    {
+    let has_edge_slash = value.starts_with('/') || value.ends_with('/');
+    let has_ambiguous_separator = ["//", "\\", "\0", "://"].iter().any(|token| value.contains(token));
+    if has_edge_slash || has_ambiguous_separator {
         return Err(invalid("materialization member path is absolute or separator-ambiguous"));
     }
     let bytes = value.as_bytes();

@@ -2,6 +2,28 @@
 
 use super::super::*;
 
+fn translate_endpoint_locator(address: &iroh::TransportAddr) -> molten_node_host::error::Result<EndpointLocator> {
+    let class = match address {
+        iroh::TransportAddr::Ip(_) => EndpointLocatorClass::Ip,
+        iroh::TransportAddr::Relay(_) => EndpointLocatorClass::Relay,
+        iroh::TransportAddr::Custom(_) => {
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "custom Iroh transport addresses are outside the admitted profile",
+            ));
+        }
+        other => {
+            let _ = other;
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "unknown Iroh transport address is outside the admitted profile",
+            ));
+        }
+    };
+    Ok(EndpointLocator {
+        class,
+        value: address.to_string(),
+    })
+}
+
 pub(in crate::cross_process::quic) fn endpoint_locators(
     endpoint_addr: &iroh::EndpointAddr,
 ) -> molten_node_host::error::Result<Vec<EndpointLocator>> {
@@ -10,27 +32,10 @@ pub(in crate::cross_process::quic) fn endpoint_locators(
         if !crate::is_exportable_hint(address) {
             continue;
         }
-        let class = match address {
-            iroh::TransportAddr::Ip(_) => EndpointLocatorClass::Ip,
-            iroh::TransportAddr::Relay(_) => EndpointLocatorClass::Relay,
-            iroh::TransportAddr::Custom(_) => {
-                return Err(molten_node_host::error::Failure::invalid_harness(
-                    "custom Iroh transport addresses are outside the admitted profile",
-                ));
-            }
-            _ => {
-                return Err(molten_node_host::error::Failure::invalid_harness(
-                    "unknown Iroh transport address is outside the admitted profile",
-                ));
-            }
-        };
         if locators.len() >= MAX_ENDPOINT_LOCATORS {
             return Err(molten_node_host::error::Failure::invalid_harness("Iroh endpoint locator count exceeds bound"));
         }
-        locators.push(EndpointLocator {
-            class,
-            value: address.to_string(),
-        });
+        locators.push(translate_endpoint_locator(address)?);
     }
     Ok(locators)
 }

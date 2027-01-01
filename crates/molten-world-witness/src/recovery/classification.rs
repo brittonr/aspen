@@ -107,12 +107,12 @@ fn observed_authority(
     if current == Some(&request.stage.staged.transition.after) {
         let receipt = historical.ok_or_else(|| crate::store::failure("completed operation lacks durable receipt"))?;
         crate::records::receipt::validate(receipt)?;
-        if receipt.operation_id != request.stage.operation_ref
-            || receipt.claim_ref != request.claim.claim_ref
-            || receipt.authentication_ref.as_str() != request.stage.authentication_ref
-            || receipt.authority_ref.as_str() != request.stage.authority_ref
-            || receipt.local_persistence != crate::records::PersistenceDecision::Committed
-        {
+        let is_operation_match = receipt.operation_id == request.stage.operation_ref
+            && receipt.claim_ref == request.claim.claim_ref
+            && receipt.local_persistence == crate::records::PersistenceDecision::Committed;
+        let is_decisions_match = receipt.authentication_ref.as_str() == request.stage.authentication_ref
+            && receipt.authority_ref.as_str() == request.stage.authority_ref;
+        if !is_operation_match || !is_decisions_match {
             return Err(crate::store::failure("historical completion receipt substitutes operation or decision roles"));
         }
         return Ok(molten_core::world_head::WorldHeadAuthorityObservation {

@@ -115,12 +115,9 @@ fn validate(value: &str) -> crate::error::Result<()> {
     if has_platform_prefix(value) {
         return Err(super::invalid(format!("platform-prefixed node state path {value} is not relative authority")));
     }
-    if value.contains("://")
-        || value.starts_with("iroh:")
-        || value.starts_with("http:")
-        || value.starts_with("https:")
-        || value.starts_with("blake3:")
-    {
+    let has_scheme = value.contains("://") || value.starts_with("iroh:") || value.starts_with("blake3:");
+    let has_http_scheme = value.starts_with("http:") || value.starts_with("https:");
+    if has_scheme || has_http_scheme {
         return Err(super::invalid(format!("remote or content locator {value} cannot become node state authority")));
     }
     Ok(())

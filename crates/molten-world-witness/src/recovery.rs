@@ -22,12 +22,13 @@ pub fn recover<T: super::provider::Transport, P: super::provider::Ports>(
             molten_core::world_witness::WitnessIssue::InvalidStage,
         ));
     }
-    if store.reconciliation(&request.stage.operation_ref)?.as_deref() != Some(binding::canonical(&binding)?.as_slice())
-        || store.stage_bytes(&request.stage.operation_ref)?.as_deref() != Some(request.stage.bytes.as_slice())
-        || request.claim.claim_ref != request.stage.staged.transition.claim_ref
-        || request.claim.bytes != request.stage.claim_bytes
-        || request.template.policy != request.stage.witness_policy
-    {
+    let is_stored_stage_match = store.reconciliation(&request.stage.operation_ref)?.as_deref()
+        == Some(binding::canonical(&binding)?.as_slice())
+        && store.stage_bytes(&request.stage.operation_ref)?.as_deref() == Some(request.stage.bytes.as_slice());
+    let is_claim_and_policy_match = request.claim.claim_ref == request.stage.staged.transition.claim_ref
+        && request.claim.bytes == request.stage.claim_bytes
+        && request.template.policy == request.stage.witness_policy;
+    if !is_stored_stage_match || !is_claim_and_policy_match {
         return Ok(molten_core::world_witness::ReconciliationDecision::ManualReview);
     }
     let current = store.current(&request.stage.staged.transition.after.branch_id)?;

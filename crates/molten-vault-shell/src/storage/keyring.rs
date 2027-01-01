@@ -172,15 +172,7 @@ pub fn write_shares_dir_with(
 
     let mut share_files = Vec::with_capacity(shares.len());
     for share in &shares {
-        let path = out_dir.join(format!("share-{}.json", share.index));
-        let mut encoded =
-            serde_json::to_vec_pretty(share).map_err(|err| format!("cannot serialize share-{}: {err}", share.index))?;
-        encoded.push(b'\n');
-
-        let write_res = write_owner_only_new_file(&path, &encoded);
-        zeroize::Zeroize::zeroize(&mut encoded);
-        write_res?;
-        share_files.push(path.display().to_string());
+        share_files.push(write_single_share(out_dir, share)?);
     }
     drop(shares);
 
@@ -191,6 +183,21 @@ pub fn write_shares_dir_with(
         commitment_blake3: commitment_hex,
         share_files,
     })
+}
+
+fn write_single_share(
+    out_dir: &std::path::Path,
+    share: &molten_vault_core::KekShare,
+) -> core::result::Result<String, String> {
+    let path = out_dir.join(format!("share-{}.json", share.index));
+    let mut encoded =
+        serde_json::to_vec_pretty(share).map_err(|err| format!("cannot serialize share-{}: {err}", share.index))?;
+    encoded.push(b'\n');
+
+    let write_res = write_owner_only_new_file(&path, &encoded);
+    zeroize::Zeroize::zeroize(&mut encoded);
+    write_res?;
+    Ok(path.display().to_string())
 }
 
 fn write_owner_only_new_file(path: &std::path::Path, bytes: &[u8]) -> core::result::Result<(), String> {

@@ -75,6 +75,33 @@ pub(super) async fn verify_quorum_loss_refusals(
     (is_write_refused, is_read_refused)
 }
 
+async fn start_coord_member(
+    name: &str,
+    addr: std::net::SocketAddr,
+    dir: &tempfile::TempDir,
+    peers: &std::collections::BTreeMap<String, std::net::SocketAddr>,
+    key: &molten_raft_runtime::ClusterKey,
+) -> TestResult<molten_raft_runtime::ReplicatedCoordinationBackend> {
+    molten_raft_runtime::ReplicatedCoordinationBackend::start(molten_raft_runtime::RaftNodeConfig {
+        group_name: "c3-leader-failover".to_owned(),
+        command_schema: "aspen.coordination.v1".to_owned(),
+        node_id: name.to_owned(),
+        listen_addr: addr,
+        peers: peers.clone(),
+        key: key.clone(),
+        state_dir: Some(dir.path().to_path_buf()),
+        tick: std::time::Duration::from_millis(30),
+        commit_timeout: std::time::Duration::from_secs(5),
+        snapshot_threshold: 64,
+        preferred_leader: None,
+        bootstrap_mode: molten_raft_runtime::BootstrapMode::Immediate,
+        rebuild_on_empty: false,
+        relay_policy: molten_raft_runtime::MeshRelayPolicy::Disabled,
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 async fn start_in_process_coord_group(
     dirs: &[tempfile::TempDir; 3],
 ) -> TestResult<Vec<Option<molten_raft_runtime::ReplicatedCoordinationBackend>>> {
@@ -85,25 +112,7 @@ async fn start_in_process_coord_group(
         names.iter().zip(addrs.iter()).map(|(name, addr)| ((*name).to_owned(), *addr)).collect();
     let mut cluster = Vec::with_capacity(names.len());
     for ((name, addr), dir) in names.iter().zip(addrs.iter()).zip(dirs.iter()) {
-        let backend = molten_raft_runtime::ReplicatedCoordinationBackend::start(molten_raft_runtime::RaftNodeConfig {
-            group_name: "c3-leader-failover".to_owned(),
-            command_schema: "aspen.coordination.v1".to_owned(),
-            node_id: (*name).to_owned(),
-            listen_addr: *addr,
-            peers: peers.clone(),
-            key: key.clone(),
-            state_dir: Some(dir.path().to_path_buf()),
-            tick: std::time::Duration::from_millis(30),
-            commit_timeout: std::time::Duration::from_secs(5),
-            snapshot_threshold: 64,
-            preferred_leader: None,
-            bootstrap_mode: molten_raft_runtime::BootstrapMode::Immediate,
-            rebuild_on_empty: false,
-            relay_policy: molten_raft_runtime::MeshRelayPolicy::Disabled,
-        })
-        .await
-        .map_err(|e| e.to_string())?;
-        cluster.push(Some(backend));
+        cluster.push(Some(start_coord_member(name, *addr, dir, &peers, &key).await?));
     }
     Ok(cluster)
 }

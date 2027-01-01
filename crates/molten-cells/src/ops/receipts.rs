@@ -25,6 +25,10 @@ pub(super) fn sorted_unique_strings(mut values: Vec<String>) -> Vec<String> {
     values
 }
 
+fn push_receipt_ref(refs: &mut Vec<String>, key: &str) -> Result<()> {
+    push_bounded(refs, key.to_string(), MAX_TYPED_STORAGE_RECEIPTS, "typed storage receipt refs")
+}
+
 pub fn list_receipt_refs(root: &Path) -> Result<Vec<String>> {
     ensure_dirs(root)?;
     let db = ensure_index_tables(root)?;
@@ -33,7 +37,7 @@ pub fn list_receipt_refs(root: &Path) -> Result<Vec<String>> {
     let mut refs = Vec::new();
     for item in table.iter().map_err(index_error)? {
         let (key, _value) = item.map_err(index_error)?;
-        push_bounded(&mut refs, key.value().to_string(), MAX_TYPED_STORAGE_RECEIPTS, "typed storage receipt refs")?;
+        push_receipt_ref(&mut refs, key.value())?;
     }
     refs.sort();
     Ok(refs)

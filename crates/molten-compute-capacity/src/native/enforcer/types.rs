@@ -71,7 +71,7 @@ impl ReservationIsolationPlan {
             if idx > 0 {
                 out.push(',');
             }
-            out.push_str(&cpu.to_string());
+            out.push_u64(u64::from(cpu));
         }
         out.push(']');
 

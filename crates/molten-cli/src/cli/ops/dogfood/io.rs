@@ -49,16 +49,16 @@ pub(super) fn cairn_spec_inventory(root: &cap_std::fs::Dir) -> molten::failures:
                 pending.push(relative.join(entry.file_name()));
             }
         } else if relative.file_name() == Some(std::ffi::OsStr::new("spec.md")) {
-            let text = relative.to_str().ok_or_else(|| {
+            let text = relative.into_os_string().into_string().map_err(|os| {
                 molten::failures::Failure::invalid_harness(format!(
                     "Cairn spec path {} is not UTF-8",
-                    relative.display()
+                    std::path::Path::new(&os).display()
                 ))
             })?;
             if paths.len() >= MAX_SPEC_INVENTORY_ENTRIES {
                 return Err(molten::failures::Failure::invalid_harness("Cairn spec inventory exceeds its entry bound"));
             }
-            paths.extend([text.to_string()]);
+            paths.push(text);
         }
     }
     paths.sort();

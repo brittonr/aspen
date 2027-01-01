@@ -72,16 +72,19 @@ pub struct CanonicalCommitReceipt {
 }
 
 pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> molten_node_host::error::Result<CanonicalCommitReceipt> {
-    if receipt.queue_id.is_empty()
-        || receipt.request_ref.is_empty()
-        || receipt.operation_ref.is_empty()
-        || receipt.before_state_ref.is_empty()
-        || receipt.after_state_ref.is_empty()
-        || receipt.authorizes_future_mutation
-        || receipt.authorizes_worker_effects
-        || receipt.claims_exactly_once
-        || receipt.non_claims != required_delivery_non_claims()
-    {
+    let has_empty_ref = [
+        receipt.queue_id.as_str(),
+        receipt.request_ref.as_str(),
+        receipt.operation_ref.as_str(),
+        receipt.before_state_ref.as_str(),
+        receipt.after_state_ref.as_str(),
+    ]
+    .iter()
+    .any(|value| value.is_empty());
+    let has_forbidden_claim =
+        receipt.authorizes_future_mutation || receipt.authorizes_worker_effects || receipt.claims_exactly_once;
+    let has_non_claims_mismatch = receipt.non_claims != required_delivery_non_claims();
+    if has_empty_ref || has_forbidden_claim || has_non_claims_mismatch {
         return Err(molten_node_host::error::Failure::invalid_harness("coordination delivery receipt is invalid"));
     }
     let value = record(DELIVERY_COMMIT_RECEIPT_RECORD, vec![

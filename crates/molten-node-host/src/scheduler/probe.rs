@@ -125,10 +125,10 @@ pub fn list_dir_names_with_prefix_sorted(path: &std::path::Path, prefix: &str, m
         if scanned >= MAX_DIR_SCAN_ENTRIES || names.len() >= MAX_DIR_SCAN_ENTRIES {
             break;
         }
-        if let Some(name) = entry.file_name().to_str()
+        if let Ok(name) = entry.file_name().into_string()
             && name.starts_with(prefix)
         {
-            names.push(name.to_string());
+            names.push(name);
         }
     }
     names.sort();

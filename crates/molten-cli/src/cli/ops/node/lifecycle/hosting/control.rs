@@ -30,7 +30,7 @@ impl Request {
         let mode = match fields[0].as_string().as_deref() {
             Some("preview") => "preview",
             Some("execute") => "execute",
-            _ => return Err("unknown control mode"),
+            Some(_) | None => return Err("unknown control mode"),
         };
         let command = match fields[1].as_string().as_deref() {
             Some("install") => "install",
@@ -42,7 +42,7 @@ impl Request {
             Some("reconcile") => "reconcile",
             Some("deliver") => "deliver",
             Some("scope-observe") => "scope-observe",
-            _ => return Err("unknown service host command"),
+            Some(_) | None => return Err("unknown service host command"),
         };
         let tick = fields[2]
             .as_u64()
@@ -107,7 +107,14 @@ pub(super) fn failure_detail(error: &molten::failures::Failure) -> &'static str 
             _ => scope_failure_detail(message)
                 .unwrap_or("operation failed; outcome may be uncertain; inspect durable state before retry"),
         },
-        _ => "operation failed; outcome may be uncertain; inspect durable state before retry",
+        molten::failures::Failure::Io(_)
+        | molten::failures::Failure::NodeStateWriteOpenDenied { .. }
+        | molten::failures::Failure::NodeStatusHealthOpenDenied { .. }
+        | molten::failures::Failure::Preserves(_)
+        | molten::failures::Failure::HarnessDivergence(_)
+        | molten::failures::Failure::Classified { .. } => {
+            "operation failed; outcome may be uncertain; inspect durable state before retry"
+        }
     }
 }
 

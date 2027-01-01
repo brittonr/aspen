@@ -70,17 +70,31 @@ pub(super) fn persist_state_and_indices(
     Ok(())
 }
 
+fn encode_index_json_into<T: serde::Serialize>(
+    context: &str,
+    value: &T,
+    buf: &mut Vec<u8>,
+) -> Result<(), super::fault::VcsStoreError> {
+    buf.clear();
+    serde_json::to_writer(buf, value).map_err(|err| super::fault::VcsStoreError::InvalidData {
+        context: context.to_string(),
+        message: err.to_string(),
+    })
+}
+
 fn persist_ref_index(
     tx: &redb::WriteTransaction,
     state: &molten_vcs_core::VcsStateMachine,
 ) -> Result<(), super::fault::VcsStoreError> {
     let mut ref_tbl = tx.open_table(REF_INDEX_TABLE).map_err(|err| db_err("open REF_INDEX_TABLE", err))?;
+    let mut key = String::new();
+    let mut val = Vec::new();
     for ((repo, ref_name), rec) in &state.refs {
-        let key = format!("{repo}\0{ref_name}");
-        let val = serde_json::to_vec(rec).map_err(|err| super::fault::VcsStoreError::InvalidData {
-            context: "encode RefRecord".to_string(),
-            message: err.to_string(),
-        })?;
+        key.clear();
+        key.push_str(repo);
+        key.push('\0');
+        key.push_str(ref_name);
+        encode_index_json_into("encode RefRecord", rec, &mut val)?;
         ref_tbl.insert(key.as_str(), val.as_slice()).map_err(|err| db_err("insert REF_INDEX_TABLE", err))?;
     }
     Ok(())
@@ -91,13 +105,15 @@ fn persist_jj_op_index(
     state: &molten_vcs_core::VcsStateMachine,
 ) -> Result<(), super::fault::VcsStoreError> {
     let mut jj_tbl = tx.open_table(JJ_OP_TABLE).map_err(|err| db_err("open JJ_OP_TABLE", err))?;
+    let mut key = String::new();
+    let mut val = Vec::new();
     for (repo, log_state) in &state.jj_ops {
         for (op_id, op) in &log_state.operations {
-            let key = format!("{repo}\0{}", op_id.as_str());
-            let val = serde_json::to_vec(op).map_err(|err| super::fault::VcsStoreError::InvalidData {
-                context: "encode JjOperation".to_string(),
-                message: err.to_string(),
-            })?;
+            key.clear();
+            key.push_str(repo);
+            key.push('\0');
+            key.push_str(op_id.as_str());
+            encode_index_json_into("encode JjOperation", op, &mut val)?;
             jj_tbl.insert(key.as_str(), val.as_slice()).map_err(|err| db_err("insert JJ_OP_TABLE", err))?;
         }
     }
@@ -109,12 +125,16 @@ fn persist_cob_index(
     state: &molten_vcs_core::VcsStateMachine,
 ) -> Result<(), super::fault::VcsStoreError> {
     let mut cob_tbl = tx.open_table(COB_INDEX_TABLE).map_err(|err| db_err("open COB_INDEX_TABLE", err))?;
+    let mut key = String::new();
+    let mut val = Vec::new();
     for ((repo, cob_type, object_id), cob) in &state.cobs {
-        let key = format!("{repo}\0{cob_type}\0{object_id}");
-        let val = serde_json::to_vec(cob).map_err(|err| super::fault::VcsStoreError::InvalidData {
-            context: "encode CobRecord".to_string(),
-            message: err.to_string(),
-        })?;
+        key.clear();
+        key.push_str(repo);
+        key.push('\0');
+        key.push_str(cob_type);
+        key.push('\0');
+        key.push_str(object_id);
+        encode_index_json_into("encode CobRecord", cob, &mut val)?;
         cob_tbl.insert(key.as_str(), val.as_slice()).map_err(|err| db_err("insert COB_INDEX_TABLE", err))?;
     }
     Ok(())

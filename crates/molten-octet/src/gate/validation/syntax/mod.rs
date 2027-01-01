@@ -30,7 +30,7 @@ pub(super) fn collect_deserializable_types(tokens: &[super::scanner::Token]) -> 
             if is_deserialize_pending
                 && let Some(name) = tokens.get(idx.saturating_add(1)).and_then(super::scanner::Token::as_ident)
             {
-                types.insert(name.to_owned());
+                types.insert(name);
             }
             is_deserialize_pending = false;
         } else if tokens[idx].is_ident("fn") || tokens[idx].is_ident("impl") || tokens[idx].is_ident("mod") {
@@ -43,7 +43,7 @@ pub(super) fn collect_deserializable_types(tokens: &[super::scanner::Token]) -> 
         }
         idx = idx.saturating_add(1);
     }
-    types
+    types.into_iter().map(str::to_owned).collect()
 }
 
 pub(super) const MAX_PARSED_FUNCTIONS: usize = 8_192;
@@ -153,12 +153,12 @@ pub(super) fn extract_bound_identifiers(pat: &[super::scanner::Token]) -> Result
         if is_after_type_colon {
             continue;
         }
+        let is_path_or_struct_prefix = pat
+            .get(idx.saturating_add(1))
+            .is_some_and(|next| next.is_punct('{') || matches!(next.kind, super::scanner::TokenKind::ColonColon));
         if let Some(ident) = tok.as_ident()
-            && ident != "mut"
-            && ident != "ref"
-            && !pat
-                .get(idx.saturating_add(1))
-                .is_some_and(|next| next.is_punct('{') || matches!(next.kind, super::scanner::TokenKind::ColonColon))
+            && !matches!(ident, "mut" | "ref")
+            && !is_path_or_struct_prefix
         {
             if out.len() >= MAX_BOUND_IDENTIFIERS {
                 return Err(ParserBoundExceeded {
@@ -167,10 +167,10 @@ pub(super) fn extract_bound_identifiers(pat: &[super::scanner::Token]) -> Result
                     limit: MAX_BOUND_IDENTIFIERS,
                 });
             }
-            out.push(ident.to_owned());
+            out.push(ident);
         }
     }
-    Ok(out)
+    Ok(out.into_iter().map(str::to_owned).collect())
 }
 
 pub(super) fn find_top_level_punct(tokens: &[super::scanner::Token], target: char) -> Option<usize> {

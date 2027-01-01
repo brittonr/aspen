@@ -53,11 +53,12 @@ impl WorldBenchmarkSnapshotPort for DeterministicWorldBenchmarkFixture {
         operation: WorldBenchmarkOperation,
         _repetition: u32,
     ) -> molten_node_host::error::Result<Option<WorldBenchmarkSnapshotBinding>> {
-        match operation {
-            WorldBenchmarkOperation::SnapshotShare => self.snapshot.clone().map(Some).ok_or_else(|| {
+        if matches!(operation, WorldBenchmarkOperation::SnapshotShare) {
+            self.snapshot.clone().map(Some).ok_or_else(|| {
                 molten_node_host::error::Failure::invalid_harness("opaque fixture is missing an exact snapshot binding")
-            }),
-            _ => Ok(None),
+            })
+        } else {
+            Ok(None)
         }
     }
 }

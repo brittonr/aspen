@@ -98,13 +98,10 @@ pub fn build_local_peer_observation(
     socket_generation: u64,
     provenance_port: &dyn PeerPidfdVerifierPort,
 ) -> Result<molten_core::fabric_transport::LocalPeerCredentialObservation, LocalUnixHostError> {
-    let resolved_pid = match pid {
-        Some(value) if value > 0 => value,
-        _ => {
-            return Err(LocalUnixHostError::Policy(
-                molten_core::fabric_transport::LocalPeerCredIssue::InvalidObservationPid,
-            ));
-        }
+    let Some(resolved_pid) = pid.filter(|&value| value > 0) else {
+        return Err(LocalUnixHostError::Policy(
+            molten_core::fabric_transport::LocalPeerCredIssue::InvalidObservationPid,
+        ));
     };
     if socket_generation == 0 {
         return Err(LocalUnixHostError::Policy(

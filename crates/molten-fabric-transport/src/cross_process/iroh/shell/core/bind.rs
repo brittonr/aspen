@@ -146,11 +146,14 @@ impl EndpointCapability {
     /// The evidence of binding `address` with this capability.
     pub fn bind_evidence(&self, address: std::net::SocketAddr) -> BindEvidence {
         let unicast = self.unicast_bind.as_ref().filter(|bind| bind.ip == address.ip());
-        let class = match unicast {
-            _ if address.ip().is_loopback() => BindClass::Loopback,
-            None => BindClass::UnadmittedUnicast,
-            Some(bind) if bind.admission_ref.is_some() => BindClass::AdmittedUnicast,
-            Some(_) => BindClass::GuestUnicast,
+        let class = if address.ip().is_loopback() {
+            BindClass::Loopback
+        } else {
+            match unicast {
+                None => BindClass::UnadmittedUnicast,
+                Some(bind) if bind.admission_ref.is_some() => BindClass::AdmittedUnicast,
+                Some(_) => BindClass::GuestUnicast,
+            }
         };
         BindEvidence {
             address,

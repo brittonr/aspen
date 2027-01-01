@@ -40,7 +40,7 @@ pub fn run(
     let mut state = initial;
     let mut transitions = Vec::new();
     let mut state_refs = vec![identify_delivery_state(&state)];
-    let mut fault_classes = Vec::with_capacity(actions.len().saturating_mul(MAX_FAULT_CLASSES_PER_ACTION));
+    let mut fault_kinds = Vec::with_capacity(actions.len().saturating_mul(MAX_FAULT_CLASSES_PER_ACTION));
     for action in actions {
         match action {
             Action::Request(request) => {
@@ -80,17 +80,18 @@ pub fn run(
                         state_refs: &mut state_refs,
                     });
                 }
-                fault_classes.push(fault.as_str().to_string());
+                fault_kinds.push(*fault);
             }
             Action::CrashRestart => {
                 let bytes = serde_json::to_vec(&state).map_err(|_| ModelFailure::StateCodec)?;
                 state = serde_json::from_slice(&bytes).map_err(|_| ModelFailure::StateCodec)?;
                 state_refs.push(identify_delivery_state(&state));
-                fault_classes.push(molten_core::fabric_simulation::SimulationFaultKind::Crash.as_str().to_string());
-                fault_classes.push(molten_core::fabric_simulation::SimulationFaultKind::Restart.as_str().to_string());
+                fault_kinds.push(molten_core::fabric_simulation::SimulationFaultKind::Crash);
+                fault_kinds.push(molten_core::fabric_simulation::SimulationFaultKind::Restart);
             }
         }
     }
+    let fault_classes = fault_kinds.into_iter().map(|kind| kind.as_str().to_string()).collect();
     Ok(Trace {
         transitions,
         state_refs,

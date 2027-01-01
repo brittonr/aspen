@@ -19,35 +19,16 @@ fn validate_bundle(bundle: &super::model::Bundle) -> Result<(), super::Error> {
     if bundle.schema != super::model::BUNDLE_SCHEMA {
         return Err(super::Error::Schema);
     }
-    if bundle.profile_id != super::model::CLOSED_PROFILE_ID
-        || bundle.format != super::model::CLOSED_FORMAT
-        || bundle.architecture != super::model::CLOSED_ARCHITECTURE
-        || bundle.abi != super::model::CLOSED_ABI
-        || bundle.endianness != super::model::CLOSED_ENDIANNESS
-        || bundle.relocation_model != super::model::CLOSED_RELOCATION_MODEL
-    {
+    if !bundle_profile_matches(bundle) {
         return Err(super::Error::Profile);
     }
-    if bundle.source_length_bytes != super::model::CLOSED_PAGE_BYTES
-        || bundle.page_size_bytes != super::model::CLOSED_PAGE_BYTES
-        || bundle.maximum_virtual_bytes != super::model::CLOSED_PAGE_BYTES
-        || bundle.extents.len() != super::model::CLOSED_MEMBER_COUNT
-        || !exact_claims(&bundle.non_claims, &super::model::BUNDLE_NON_CLAIMS)
-        || bundle.parser_id.is_empty()
-        || bundle.toolchain_id.is_empty()
-    {
+    if !bundle_shape_valid(bundle) {
         return Err(super::Error::Shape);
     }
     let Some(member) = bundle.extents.first() else {
         return Err(super::Error::Shape);
     };
-    if member.ordinal != 0
-        || member.source_offset_bytes != 0
-        || member.virtual_offset_bytes != 0
-        || member.length_bytes != super::model::CLOSED_PAGE_BYTES
-        || member.permission != super::model::CLOSED_PERMISSION
-        || !valid_leaf(&member.member_leaf)
-    {
+    if !bundle_member_valid(member) {
         return Err(super::Error::Shape);
     }
     for digest in [
@@ -84,25 +65,42 @@ fn validate_bundle(bundle: &super::model::Bundle) -> Result<(), super::Error> {
     require_identity(super::model::BUNDLE_IDENTITY_DOMAIN, &material, &bundle.bundle_identity_blake3)
 }
 
+fn bundle_profile_matches(bundle: &super::model::Bundle) -> bool {
+    let is_target_matched = bundle.profile_id == super::model::CLOSED_PROFILE_ID
+        && bundle.format == super::model::CLOSED_FORMAT
+        && bundle.architecture == super::model::CLOSED_ARCHITECTURE;
+    let is_abi_matched = bundle.abi == super::model::CLOSED_ABI
+        && bundle.endianness == super::model::CLOSED_ENDIANNESS
+        && bundle.relocation_model == super::model::CLOSED_RELOCATION_MODEL;
+    is_target_matched && is_abi_matched
+}
+
+fn bundle_shape_valid(bundle: &super::model::Bundle) -> bool {
+    let is_size_matched = bundle.source_length_bytes == super::model::CLOSED_PAGE_BYTES
+        && bundle.page_size_bytes == super::model::CLOSED_PAGE_BYTES
+        && bundle.maximum_virtual_bytes == super::model::CLOSED_PAGE_BYTES;
+    let is_metadata_valid = bundle.extents.len() == super::model::CLOSED_MEMBER_COUNT
+        && exact_claims(&bundle.non_claims, &super::model::BUNDLE_NON_CLAIMS);
+    let has_ids = !bundle.parser_id.is_empty() && !bundle.toolchain_id.is_empty();
+    is_size_matched && is_metadata_valid && has_ids
+}
+
+fn bundle_member_valid(member: &super::model::Member) -> bool {
+    let is_offset_zero = member.ordinal == 0 && member.source_offset_bytes == 0 && member.virtual_offset_bytes == 0;
+    let is_body_valid = member.length_bytes == super::model::CLOSED_PAGE_BYTES
+        && member.permission == super::model::CLOSED_PERMISSION
+        && valid_leaf(&member.member_leaf);
+    is_offset_zero && is_body_valid
+}
+
 fn validate_receipt(receipt: &super::model::Receipt, bundle: &super::model::Bundle) -> Result<(), super::Error> {
     if receipt.schema != super::model::RECEIPT_SCHEMA {
         return Err(super::Error::Schema);
     }
-    if receipt.bundle_identity_blake3 != bundle.bundle_identity_blake3
-        || receipt.source_artifact_blake3 != bundle.source_artifact_blake3
-        || receipt.layout_identity_blake3 != bundle.layout_identity_blake3
-        || receipt.plan_identity_blake3 != bundle.plan_identity_blake3
-        || receipt.bundle_manifest_leaf.is_empty()
-    {
+    if !receipt_linkage_matches(receipt, bundle) {
         return Err(super::Error::Linkage);
     }
-    if receipt.publication_disposition != super::model::PUBLISHED_DISPOSITION
-        || !receipt.source_remeasured
-        || !receipt.extents_remeasured
-        || !receipt.manifest_published
-        || !exact_claims(&receipt.non_claims, &super::model::RECEIPT_NON_CLAIMS)
-        || receipt.producer_implementation_id.is_empty()
-    {
+    if !receipt_publication_valid(receipt) {
         return Err(super::Error::Publication);
     }
     for digest in [
@@ -134,6 +132,24 @@ fn validate_receipt(receipt: &super::model::Receipt, bundle: &super::model::Bund
     };
     require_identity(super::model::RECEIPT_IDENTITY_DOMAIN, &material, &receipt.receipt_identity_blake3)?;
     super::conformance::validate(receipt)
+}
+
+fn receipt_linkage_matches(receipt: &super::model::Receipt, bundle: &super::model::Bundle) -> bool {
+    let is_artifact_linked = receipt.bundle_identity_blake3 == bundle.bundle_identity_blake3
+        && receipt.source_artifact_blake3 == bundle.source_artifact_blake3;
+    let is_plan_linked = receipt.layout_identity_blake3 == bundle.layout_identity_blake3
+        && receipt.plan_identity_blake3 == bundle.plan_identity_blake3;
+    is_artifact_linked && is_plan_linked && !receipt.bundle_manifest_leaf.is_empty()
+}
+
+fn receipt_publication_valid(receipt: &super::model::Receipt) -> bool {
+    let is_flags_ready = receipt.publication_disposition == super::model::PUBLISHED_DISPOSITION
+        && receipt.source_remeasured
+        && receipt.extents_remeasured;
+    let is_claims_ready = receipt.manifest_published
+        && exact_claims(&receipt.non_claims, &super::model::RECEIPT_NON_CLAIMS)
+        && !receipt.producer_implementation_id.is_empty();
+    is_flags_ready && is_claims_ready
 }
 
 pub(crate) fn decode_digest(text: &str) -> Result<[u8; blake3::OUT_LEN], super::Error> {

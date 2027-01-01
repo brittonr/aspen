@@ -117,6 +117,11 @@ async fn open_protected_socket<S: ProtectedSocketService>(
             }
             molten_transport_fabric::fabric::FabricPortError::Timeout { .. } => DirectStreamTerminal::Timeout,
             molten_transport_fabric::fabric::FabricPortError::Cancelled { .. } => DirectStreamTerminal::Cancelled,
-            _ => DirectStreamTerminal::Disconnected,
+            molten_transport_fabric::fabric::FabricPortError::MalformedObservation { .. }
+            | molten_transport_fabric::fabric::FabricPortError::StorageFailure { .. }
+            | molten_transport_fabric::fabric::FabricPortError::TransportFailure { .. }
+            | molten_transport_fabric::fabric::FabricPortError::UncertainExternalOutcome { .. } => {
+                DirectStreamTerminal::Disconnected
+            }
         })
 }

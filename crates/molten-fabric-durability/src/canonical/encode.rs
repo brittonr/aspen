@@ -15,18 +15,8 @@ impl ExtensionContext {
     ) -> molten_node_host::error::Result<Self> {
         let mut bound_ports = Vec::with_capacity(super::model::DURABILITY_PORT_COUNT);
         for port_id in port_ids() {
-            let key = molten_transport_fabric::fabric::FabricPortKey {
-                port_id: port_id.to_string(),
-                version: FABRIC_DURABILITY_PORT_VERSION.to_string(),
-            };
-            if let Some(bound_profile) = host.bound_port_profile(&key) {
-                if bound_profile != profile.profile.profile_id {
-                    return Err(molten_node_host::error::Failure::invalid_harness(format!(
-                        "system-extension durability profile {} does not match {}",
-                        bound_profile, profile.profile.profile_id
-                    )));
-                }
-                bound_ports.push(port_id.to_string());
+            if let Some(bound_port) = check_bound_port(host, profile, port_id)? {
+                bound_ports.push(bound_port);
             }
         }
         if bound_ports.is_empty() {
@@ -91,6 +81,27 @@ impl ExtensionContext {
         }
         Ok(())
     }
+}
+
+fn check_bound_port<H: DurabilityHostDescriptor>(
+    host: &H,
+    profile: &DurableProfile,
+    port_id: &str,
+) -> molten_node_host::error::Result<Option<String>> {
+    let key = molten_transport_fabric::fabric::FabricPortKey {
+        port_id: port_id.to_string(),
+        version: FABRIC_DURABILITY_PORT_VERSION.to_string(),
+    };
+    let Some(bound_profile) = host.bound_port_profile(&key) else {
+        return Ok(None);
+    };
+    if bound_profile != profile.profile.profile_id {
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "system-extension durability profile {} does not match {}",
+            bound_profile, profile.profile.profile_id
+        )));
+    }
+    Ok(Some(port_id.to_string()))
 }
 
 pub(super) fn durable_profile_value(profile: &DurableStateProfile) -> preserves::IOValue {

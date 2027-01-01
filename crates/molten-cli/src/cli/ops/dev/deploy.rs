@@ -91,12 +91,10 @@ pub(crate) fn deploy_bundle_to_dev_cluster(
 }
 
 fn validate_actor_slug(slug: &str) -> molten::failures::Result<()> {
-    if slug.is_empty()
-        || slug.len() > 128
-        || slug.starts_with('.')
-        || slug.contains("..")
-        || !slug.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
-    {
+    let has_valid_length = !slug.is_empty() && slug.len() <= 128;
+    let has_path_hazard = slug.starts_with('.') || slug.contains("..");
+    let has_valid_chars = slug.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'));
+    if !has_valid_length || has_path_hazard || !has_valid_chars {
         return Err(molten::failures::Failure::invalid_harness(format!("invalid dev deploy actor slug `{slug}`")));
     }
     Ok(())

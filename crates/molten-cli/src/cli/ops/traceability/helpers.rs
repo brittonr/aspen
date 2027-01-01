@@ -1,5 +1,15 @@
 use super::*;
 
+fn load_spec_source(path: &std::path::Path, changed: bool) -> Outcome<molten::trace_core::SpecSource> {
+    let markdown = std::fs::read_to_string(path).map_err(molten::failures::Failure::from)?;
+    Ok(molten::trace_core::SpecSource {
+        source: path.display().to_string(),
+        markdown,
+        changed,
+        default_kind: "evidence".to_string(),
+    })
+}
+
 pub(super) fn collect_specs_under(
     path: &std::path::Path,
     changed: bool,
@@ -12,13 +22,7 @@ pub(super) fn collect_specs_under(
         }
         if next.is_file() {
             if next.file_name().is_some_and(|name| name == std::ffi::OsStr::new("spec.md")) {
-                let markdown = std::fs::read_to_string(&next).map_err(molten::failures::Failure::from)?;
-                sources.extend([molten::trace_core::SpecSource {
-                    source: next.display().to_string(),
-                    markdown,
-                    changed,
-                    default_kind: "evidence".to_string(),
-                }]);
+                sources.extend([load_spec_source(&next, changed)?]);
             }
             continue;
         }

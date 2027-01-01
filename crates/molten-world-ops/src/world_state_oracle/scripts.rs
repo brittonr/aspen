@@ -91,7 +91,20 @@ pub(super) fn denial_script(case: OracleCaseKind, request: &OracleCaseRequest) -
             "CREATE TABLE main_state(key TEXT PRIMARY KEY,value TEXT); ATTACH DATABASE '{}-other.db' AS other; CREATE TABLE other.other_state(key TEXT PRIMARY KEY,value TEXT); BEGIN; INSERT INTO main_state VALUES('a','1'); INSERT INTO other.other_state VALUES('b','2'); COMMIT;\n",
             sql_text(&request.database_id)
         ),
-        _ => String::new(),
+        OracleCaseKind::HistoryIndependentState
+        | OracleCaseKind::DetachedRead
+        | OracleCaseKind::BranchIsolation
+        | OracleCaseKind::CompareAndAdvance
+        | OracleCaseKind::ReaderSafeGarbageCollection
+        | OracleCaseKind::ExactFormatReopen
+        | OracleCaseKind::SerializationRoundTrip
+        | OracleCaseKind::StaleWriterDenied
+        | OracleCaseKind::CompetingWriterClassified
+        | OracleCaseKind::MissingSourcePin
+        | OracleCaseKind::TamperedStorage
+        | OracleCaseKind::WrongFormatRejected
+        | OracleCaseKind::MalformedSerialization
+        | OracleCaseKind::IdentityOverclaimRejected => String::new(),
     }
 }
 
@@ -103,7 +116,20 @@ pub(super) fn expected_denial_needle(case: OracleCaseKind) -> &'static str {
         OracleCaseKind::MultiFileWriteUnsupported => {
             "atomic commit across multiple file-backed databases is not supported"
         }
-        _ => "unsupported oracle denial case",
+        OracleCaseKind::HistoryIndependentState
+        | OracleCaseKind::DetachedRead
+        | OracleCaseKind::BranchIsolation
+        | OracleCaseKind::CompareAndAdvance
+        | OracleCaseKind::ReaderSafeGarbageCollection
+        | OracleCaseKind::ExactFormatReopen
+        | OracleCaseKind::SerializationRoundTrip
+        | OracleCaseKind::StaleWriterDenied
+        | OracleCaseKind::CompetingWriterClassified
+        | OracleCaseKind::MissingSourcePin
+        | OracleCaseKind::TamperedStorage
+        | OracleCaseKind::WrongFormatRejected
+        | OracleCaseKind::MalformedSerialization
+        | OracleCaseKind::IdentityOverclaimRejected => "unsupported oracle denial case",
     }
 }
 
@@ -113,7 +139,20 @@ pub(super) fn denial_code(case: OracleCaseKind) -> &'static str {
         OracleCaseKind::RowIdRejected => "rowid-rejected",
         OracleCaseKind::CustomCollationRejected => "custom-collation-rejected",
         OracleCaseKind::MultiFileWriteUnsupported => "multi-file-write-unsupported",
-        _ => "unsupported-denial",
+        OracleCaseKind::HistoryIndependentState
+        | OracleCaseKind::DetachedRead
+        | OracleCaseKind::BranchIsolation
+        | OracleCaseKind::CompareAndAdvance
+        | OracleCaseKind::ReaderSafeGarbageCollection
+        | OracleCaseKind::ExactFormatReopen
+        | OracleCaseKind::SerializationRoundTrip
+        | OracleCaseKind::StaleWriterDenied
+        | OracleCaseKind::CompetingWriterClassified
+        | OracleCaseKind::MissingSourcePin
+        | OracleCaseKind::TamperedStorage
+        | OracleCaseKind::WrongFormatRejected
+        | OracleCaseKind::MalformedSerialization
+        | OracleCaseKind::IdentityOverclaimRejected => "unsupported-denial",
     }
 }
 

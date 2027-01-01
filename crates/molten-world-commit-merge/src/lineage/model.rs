@@ -213,12 +213,10 @@ pub(super) fn validate_hex_64(field: &str, value: &str) -> molten_node_host::err
 }
 
 fn validate_branch_id(branch_id: &str) -> molten_node_host::error::Result<()> {
-    if branch_id.is_empty()
-        || branch_id.len() > MAX_BRANCH_ID_BYTES
-        || !branch_id.is_ascii()
-        || branch_id.trim() != branch_id
-        || branch_id.bytes().any(|b| b.is_ascii_control())
-    {
+    let has_invalid_len = branch_id.is_empty() || branch_id.len() > MAX_BRANCH_ID_BYTES;
+    let is_trimmed_ascii = branch_id.is_ascii() && branch_id.trim() == branch_id;
+    let has_control = branch_id.bytes().any(|b| b.is_ascii_control());
+    if has_invalid_len || !is_trimmed_ascii || has_control {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "FreshAdmission branch_id must be bounded non-empty ASCII",
         ));

@@ -12,7 +12,7 @@
 
 mod cas;
 mod fault;
-mod fs;
+pub(crate) mod fs;
 mod index;
 mod objects;
 mod schema;

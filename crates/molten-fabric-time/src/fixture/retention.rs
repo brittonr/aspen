@@ -137,11 +137,11 @@ pub(in super::super) fn scheduler_retention_events(profile: &Profile) -> molten_
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("missing initial retention wake"))?;
     let current = current_token
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("missing current retention wake"))?;
-    if current.occurrence != token.occurrence
-        || owner.resolve_wake(current).is_none()
-        || owner.resolve_wake(token).is_some()
-        || owner.effects_mut().drain_next().is_some()
-    {
+    let is_occurrence_matched = current.occurrence == token.occurrence;
+    let is_wake_state_valid = owner.resolve_wake(current).is_some()
+        && owner.resolve_wake(token).is_none()
+        && owner.effects_mut().drain_next().is_none();
+    if !is_occurrence_matched || !is_wake_state_valid {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "reclaimed token resolved or stale callback delivered a wake",
         ));

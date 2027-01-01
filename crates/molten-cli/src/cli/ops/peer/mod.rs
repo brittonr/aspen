@@ -99,7 +99,9 @@ fn event_for_target(target: molten::peering::StateKind) -> molten::peering::Even
         molten::peering::StateKind::Revoked => molten::peering::EventKind::Revoke,
         molten::peering::StateKind::Expired => molten::peering::EventKind::Expire,
         molten::peering::StateKind::Quarantined => molten::peering::EventKind::Quarantine,
-        _ => molten::peering::EventKind::Recover,
+        molten::peering::StateKind::Discovered
+        | molten::peering::StateKind::Handshaking
+        | molten::peering::StateKind::Negotiated => molten::peering::EventKind::Recover,
     }
 }
 

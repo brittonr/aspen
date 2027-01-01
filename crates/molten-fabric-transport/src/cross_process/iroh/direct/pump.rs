@@ -213,16 +213,14 @@ impl Transfer {
         context: &mut Context<'_, S>,
     ) -> Result<(), DirectStreamTerminal> {
         let argument = u64::from_be_bytes(self.header[1..].try_into().map_err(|_| DirectStreamTerminal::Malformed)?);
-        if self.is_remote_eof
-            || argument == 0
-            || argument > context.bounds.max_frame_bytes
-            || context.progress.received_frames >= context.bounds.max_frames
+        let is_frame_out_of_bounds = self.is_remote_eof || argument == 0 || argument > context.bounds.max_frame_bytes;
+        let is_total_out_of_bounds = context.progress.received_frames >= context.bounds.max_frames
             || context
                 .progress
                 .received_bytes
                 .checked_add(argument)
-                .is_none_or(|n| n > context.bounds.max_total_bytes)
-        {
+                .is_none_or(|n| n > context.bounds.max_total_bytes);
+        if is_frame_out_of_bounds || is_total_out_of_bounds {
             return Err(DirectStreamTerminal::OverBound);
         }
         let count = usize::try_from(argument).map_err(|_| DirectStreamTerminal::OverBound)?;

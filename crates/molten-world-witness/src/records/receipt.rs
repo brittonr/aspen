@@ -45,15 +45,13 @@ pub fn validate(receipt: &super::Receipt) -> molten_node_host::error::Result<()>
     let claim = receipt.claim_ref.as_str();
     let authentication = receipt.authentication_ref.as_str();
     let authority = receipt.authority_ref.as_str();
-    if receipt.operation_id.is_empty()
-        || claim == authentication
-        || claim == authority
-        || authentication == authority
-        || receipt.witness_grants_authority
-        || receipt.non_claims != required_non_claims()
-        || receipt.authentication == RoleDecision::Reserved
-        || receipt.branch_authorization == RoleDecision::Reserved
-    {
+    let has_distinct_refs = claim != authentication && claim != authority && authentication != authority;
+    let has_valid_claims = !receipt.operation_id.is_empty()
+        && !receipt.witness_grants_authority
+        && receipt.non_claims == required_non_claims();
+    let has_valid_roles =
+        receipt.authentication != RoleDecision::Reserved && receipt.branch_authorization != RoleDecision::Reserved;
+    if !has_distinct_refs || !has_valid_claims || !has_valid_roles {
         return Err(super::wire::invalid("witness receipt authority overclaim or invalid role binding"));
     }
     if receipt.local_persistence == PersistenceDecision::Committed

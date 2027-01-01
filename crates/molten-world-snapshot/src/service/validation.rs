@@ -12,11 +12,10 @@ pub(super) fn verify_chaos_descriptor(
         .iter()
         .find(|component| component.kind == SnapshotComponentKind::MachineDescriptor)
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("opaque machine descriptor is missing"))?;
-    if chaos_observation.descriptor_ref != machine_descriptor.identity
-        || chaos_observation.cohort_ref != destination.cohort_ref.as_str()
-        || !chaos_observation.available
-        || !chaos_observation.identity_verified
-    {
+    let is_target_match = chaos_observation.descriptor_ref == machine_descriptor.identity
+        && chaos_observation.cohort_ref == destination.cohort_ref.as_str();
+    let is_ready = chaos_observation.available && chaos_observation.identity_verified;
+    if !is_target_match || !is_ready {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "ChaosControl descriptor observation is unavailable or drifted",
         ));
@@ -88,12 +87,10 @@ pub(super) fn validate_admission(
 ) -> molten_node_host::error::Result<()> {
     validate_ref(&observation.admission_ref, "snapshot current-admission observation")?;
     let is_stale = minimum_generation.is_some_and(|minimum| observation.generation < minimum);
-    if !observation.allowed
-        || observation.descriptor_ref != descriptor_ref
-        || observation.profile_ref != descriptor.profile_ref.as_str()
-        || observation.cohort_ref != destination.cohort_ref.as_str()
-        || is_stale
-    {
+    let is_descriptor_match = observation.descriptor_ref == descriptor_ref
+        && observation.profile_ref == descriptor.profile_ref.as_str()
+        && observation.cohort_ref == destination.cohort_ref.as_str();
+    if !observation.allowed || !is_descriptor_match || is_stale {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "snapshot current admission denied, drifted, or became stale",
         ));

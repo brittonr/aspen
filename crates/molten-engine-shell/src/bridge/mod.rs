@@ -73,10 +73,7 @@ pub fn admit_remote_envelope(
             format!("envelope ref mismatch declared={declared_envelope_ref} actual={actual_ref}"),
         ));
     }
-    let mut admitted_blob_refs = Vec::with_capacity(envelope.blob_refs.len());
-    for reference in &envelope.blob_refs {
-        admitted_blob_refs.push(reference.as_str().to_string());
-    }
+    let admitted_blob_refs = envelope.blob_refs.iter().map(|reference| reference.as_str().to_string()).collect();
     Ok(RemoteEnvelopeAdmission {
         envelope_ref: actual_ref,
         admitted_blob_refs,
@@ -84,10 +81,7 @@ pub fn admit_remote_envelope(
 }
 
 fn bridge_record_from_boundary(topic: String, boundary: &super::EnvelopeBoundary) -> IrohEnvelopeBridgeRecord {
-    let mut blob_refs = Vec::with_capacity(boundary.blob_refs.len());
-    for reference in &boundary.blob_refs {
-        blob_refs.push(reference.as_str().to_string());
-    }
+    let blob_refs = boundary.blob_refs.iter().map(|reference| reference.as_str().to_string()).collect();
     IrohEnvelopeBridgeRecord {
         topic,
         envelope_ref: boundary.envelope_ref.clone(),

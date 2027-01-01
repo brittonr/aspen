@@ -135,14 +135,21 @@ fn build_initial_epoch(
     })
 }
 
+fn register_test_peer(
+    registry: &mut molten_fabric_membership::live_mesh::PeerProbeAuthRegistry,
+    node: &str,
+) -> TestResult<()> {
+    registry
+        .register_peer(node, b3_ref(&format!("cred-{node}"))?, format!("secret-for-{node}"))
+        .map_err(|e| e.to_string())
+}
+
 pub(super) fn build_provider() -> TestResult<molten_fabric_membership::live_mesh::MeshMembershipProvider> {
     let profile = build_profile()?;
     let initial_epoch = build_initial_epoch(&profile.profile_ref)?;
     let mut registry = molten_fabric_membership::live_mesh::PeerProbeAuthRegistry::new("cluster-c3");
     for node in ["node-a", "node-b", "node-c"] {
-        registry
-            .register_peer(node, b3_ref(&format!("cred-{node}"))?, format!("secret-for-{node}"))
-            .map_err(|e| e.to_string())?;
+        register_test_peer(&mut registry, node)?;
     }
     let liveness = molten_fabric_membership::live_mesh::LivenessWindowConfig {
         suspect_after_ticks: 20,

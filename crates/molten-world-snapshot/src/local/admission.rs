@@ -81,16 +81,13 @@ impl super::local::LocalLogicalSnapshot {
         )
         .map_err(admission_error)?;
         let now = molten_world_witness::WallClock::unix_seconds(&mut molten_world_witness::live_clock()?)?;
-        if grant.schema != ADMISSION_SCHEMA
-            || grant.destination_ref != self.destination_ref
-            || grant.descriptor_ref != descriptor_ref
-            || grant.profile_ref != descriptor.profile_ref.as_str()
-            || grant.cohort_ref != descriptor.cohort.cohort_ref.as_str()
-            || grant.current != current
-            || !current.allowed
-            || current.generation == 0
-            || current.expires_unix_seconds <= now
-        {
+        let is_destination_match = grant.schema == ADMISSION_SCHEMA && grant.destination_ref == self.destination_ref;
+        let is_descriptor_match = grant.descriptor_ref == descriptor_ref
+            && grant.profile_ref == descriptor.profile_ref.as_str()
+            && grant.cohort_ref == descriptor.cohort.cohort_ref.as_str();
+        let is_grant_match = is_destination_match && is_descriptor_match && grant.current == current;
+        let is_live = current.allowed && current.generation > 0 && current.expires_unix_seconds > now;
+        if !is_grant_match || !is_live {
             return Err(molten_node_host::error::Failure::invalid_harness(
                 "snapshot current policy/capability/revocation/resource/generation/adapter admission denied or drifted",
             ));

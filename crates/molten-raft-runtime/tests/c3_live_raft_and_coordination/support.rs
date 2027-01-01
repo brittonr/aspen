@@ -115,6 +115,19 @@ pub fn build_dynamic_cluster(
         .collect()
 }
 
+fn deliver_one_frame(
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
+    frame: molten_raft_runtime::ScopedWireFrame,
+    queue: &mut std::collections::VecDeque<molten_raft_runtime::ScopedWireFrame>,
+) -> TestResult<()> {
+    let target = frame.envelope.to.clone();
+    if let Some(host) = hosts.get_mut(&target) {
+        let report = host.deliver_scoped_frame(frame).map_err(|e| e.to_string())?;
+        queue.extend(report.outbound_frames);
+    }
+    Ok(())
+}
+
 pub fn deliver_all(
     hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
     initial: Vec<molten_raft_runtime::ScopedWireFrame>,
@@ -126,13 +139,7 @@ pub fn deliver_all(
         if steps > 2_000 {
             return Err("exceeded message delivery bound".to_owned());
         }
-        let target = frame.envelope.to.clone();
-        if let Some(host) = hosts.get_mut(&target) {
-            let report = host.deliver_scoped_frame(frame).map_err(|e| e.to_string())?;
-            for outbound in report.outbound_frames {
-                queue.push_back(outbound);
-            }
-        }
+        deliver_one_frame(hosts, frame, &mut queue)?;
     }
     Ok(())
 }
@@ -172,13 +179,7 @@ pub fn elect_leader(
             ) {
                 continue;
             }
-            let target = frame.envelope.to.clone();
-            if let Some(host) = hosts.get_mut(&target) {
-                let report = host.deliver_scoped_frame(frame).map_err(|e| e.to_string())?;
-                for outbound in report.outbound_frames {
-                    queue.push_back(outbound);
-                }
-            }
+            deliver_one_frame(hosts, frame, &mut queue)?;
         }
     }
     let role = hosts

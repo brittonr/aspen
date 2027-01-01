@@ -28,9 +28,10 @@ pub(super) fn scan_and_stage_workspace_changes(
         upserts: Vec::with_capacity(64),
     };
     let mut stack = vec![(dir.to_path_buf(), 0usize)];
+    let mut subdirs = Vec::with_capacity(64);
     while let Some((current_dir, depth)) = stack.pop() {
         let entries = read_sorted_non_symlink_dir(&current_dir, depth)?;
-        let mut subdirs = Vec::with_capacity(entries.len());
+        subdirs.clear();
         for entry in entries {
             let name_os = entry.file_name();
             let name = name_os.to_string_lossy();
@@ -38,24 +39,14 @@ pub(super) fn scan_and_stage_workspace_changes(
                 continue;
             }
             let path = entry.path();
-            let meta = std::fs::symlink_metadata(&path).map_err(|err| crate::store::VcsStoreError::Io {
-                context: format!("symlink_metadata {}", path.display()),
-                message: err.to_string(),
-            })?;
-            if meta.file_type().is_symlink() {
-                return Err(crate::store::VcsStoreError::SymlinkRejected {
-                    path: path.display().to_string(),
-                });
-            }
+            let meta = crate::vault::fs::read_non_symlink_metadata(&path)?;
             if meta.file_type().is_dir() {
                 subdirs.push((path, depth.saturating_add(1)));
             } else if meta.file_type().is_file() {
                 stage_workspace_file(&path, &mut ctx)?;
             }
         }
-        for sub in subdirs.into_iter().rev() {
-            stack.push(sub);
-        }
+        stack.extend(subdirs.drain(..).rev());
     }
     let upserts: std::collections::BTreeMap<String, molten_vcs_core::VcsTreeEntry> = ctx.upserts.into_iter().collect();
     Ok((ctx.seen_paths, upserts))

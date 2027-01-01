@@ -99,13 +99,10 @@ impl Default for EffectBudget {
 
 impl EffectBudget {
     pub fn validate(&self) -> Result<(), EffectDispatchError> {
-        if self.max_fuel == 0
-            || self.fuel_per_effect == 0
-            || self.fuel_per_effect > self.max_fuel
-            || self.max_payload_bytes == 0
-            || self.max_effects_per_turn == 0
-            || self.max_memory_bytes == 0
-        {
+        let is_fuel_valid = self.max_fuel != 0 && self.fuel_per_effect != 0 && self.fuel_per_effect <= self.max_fuel;
+        let is_limits_valid =
+            self.max_payload_bytes != 0 && self.max_effects_per_turn != 0 && self.max_memory_bytes != 0;
+        if !is_fuel_valid || !is_limits_valid {
             return Err(EffectDispatchError::InvalidBudget);
         }
         Ok(())

@@ -3,6 +3,10 @@ const MAX_CONTRACT_ARGS: usize = 256;
 const MAX_CONTRACT_COMMAND_DEPTH: usize = 32;
 const MAX_CONTRACT_TOTAL_COMMANDS: usize = 4_096;
 
+fn introspect_named_subcommand(sub: &clap::Command) -> molten::failures::Result<(String, super::CommandSpec)> {
+    Ok((String::from(sub.get_name()), introspect_command(sub)?))
+}
+
 pub(super) fn introspect_binary(
     binary: &str,
     command: &clap::Command,
@@ -19,7 +23,8 @@ pub(super) fn introspect_binary(
                 "binary `{binary}` exceeds {MAX_CONTRACT_SUBCOMMANDS} top-level subcommands bound"
             )));
         }
-        subcommands.insert(String::from(name), introspect_command(sub)?);
+        let (sub_name, spec) = introspect_named_subcommand(sub)?;
+        subcommands.insert(sub_name, spec);
     }
     Ok(super::BinaryContract {
         binary: String::from(binary),
@@ -41,6 +46,40 @@ enum IntrospectFrame<'a> {
     },
 }
 
+fn introspect_single_arg(arg: &clap::Arg) -> molten::failures::Result<(String, super::ArgSpec)> {
+    let id = arg.get_id().as_str();
+    let key = if let Some(long) = arg.get_long() {
+        format!("--{long}")
+    } else if let Some(short) = arg.get_short() {
+        format!("-{short}")
+    } else {
+        format!("<{id}>")
+    };
+    let mut aliases: Vec<String> = arg.get_visible_aliases().into_iter().flatten().map(String::from).collect();
+    aliases.sort();
+    aliases.dedup();
+    let default_values: Vec<String> =
+        arg.get_default_values().iter().map(|value| value.to_string_lossy().into_owned()).collect();
+    let possible_values: Vec<String> = arg
+        .get_possible_values()
+        .into_iter()
+        .filter(|value| !value.is_hide_set())
+        .map(|value| String::from(value.get_name()))
+        .collect();
+    let action = String::from(arg_action_name(arg.get_action())?);
+    Ok((key, super::ArgSpec {
+        id: String::from(id),
+        long: arg.get_long().map(String::from),
+        short: arg.get_short().map(|ch| ch.to_string()),
+        aliases,
+        is_positional: arg.is_positional(),
+        is_required: arg.is_required_set(),
+        action,
+        default_values,
+        possible_values,
+    }))
+}
+
 fn introspect_command_args(
     command: &clap::Command,
 ) -> molten::failures::Result<std::collections::BTreeMap<String, super::ArgSpec>> {
@@ -56,36 +95,8 @@ fn introspect_command_args(
                 command.get_name()
             )));
         }
-        let key = if let Some(long) = arg.get_long() {
-            format!("--{long}")
-        } else if let Some(short) = arg.get_short() {
-            format!("-{short}")
-        } else {
-            format!("<{id}>")
-        };
-        let mut aliases: Vec<String> = arg.get_visible_aliases().into_iter().flatten().map(String::from).collect();
-        aliases.sort();
-        aliases.dedup();
-        let default_values: Vec<String> =
-            arg.get_default_values().iter().map(|value| value.to_string_lossy().into_owned()).collect();
-        let possible_values: Vec<String> = arg
-            .get_possible_values()
-            .into_iter()
-            .filter(|value| !value.is_hide_set())
-            .map(|value| String::from(value.get_name()))
-            .collect();
-        let action = String::from(arg_action_name(arg.get_action())?);
-        args.insert(key, super::ArgSpec {
-            id: String::from(id),
-            long: arg.get_long().map(String::from),
-            short: arg.get_short().map(|ch| ch.to_string()),
-            aliases,
-            is_positional: arg.is_positional(),
-            is_required: arg.is_required_set(),
-            action,
-            default_values,
-            possible_values,
-        });
+        let (key, spec) = introspect_single_arg(arg)?;
+        args.insert(key, spec);
     }
     Ok(args)
 }

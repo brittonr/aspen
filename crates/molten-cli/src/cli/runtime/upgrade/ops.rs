@@ -156,7 +156,7 @@ fn status(store: FilePath, plan_ref: String) -> Outcome<()> {
             task.task_id,
             task.kind,
             if task.done { "done" } else { "todo" },
-            task.receipt_ref.unwrap_or_else(|| "-".to_string())
+            task.receipt_ref.as_deref().unwrap_or("-")
         );
     }
     Ok(())

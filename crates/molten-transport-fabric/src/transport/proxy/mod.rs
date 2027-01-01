@@ -140,7 +140,8 @@ pub fn validate_self_hosted_relay_url(raw: &str) -> molten_node_host::error::Res
     }
     let canonical_authority = validate_and_canonicalize_authority(authority)?;
     let lower_path = path.to_ascii_lowercase();
-    if path.contains("..") || lower_path.contains("%2e") || lower_path.contains("%2f") || lower_path.contains("%5c") {
+    const FORBIDDEN_PATH_TOKENS: [&str; 4] = ["..", "%2e", "%2f", "%5c"];
+    if FORBIDDEN_PATH_TOKENS.iter().any(|token| lower_path.contains(token)) {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "mesh relay URL path must not contain traversal or encoded path separators",
         ));

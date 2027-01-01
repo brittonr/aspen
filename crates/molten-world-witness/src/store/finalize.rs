@@ -40,17 +40,17 @@ fn repeated(
     };
     let receipt = super::super::records::receipt::parse(bytes.value())?;
     let transition = &input.stage.staged.transition;
-    if receipt.operation_id != input.stage.operation_ref
-        || receipt.claim_ref != input.claim.claim_ref
-        || receipt.profile != input.stage.staged.selected_profile
-        || receipt.authentication_ref.as_str() != input.stage.authentication_ref
-        || receipt.authority_ref.as_str() != input.stage.authority_ref
-        || receipt.local_persistence != super::super::records::PersistenceDecision::Committed
-        || receipt.highest.as_ref().is_some_and(|highest| {
-            highest.subject.branch_id != transition.after.branch_id
-                || highest.subject.generation != transition.after.generation
-        })
-    {
+    let is_stage_match = receipt.operation_id == input.stage.operation_ref
+        && receipt.claim_ref == input.claim.claim_ref
+        && receipt.profile == input.stage.staged.selected_profile;
+    let is_decisions_match = receipt.authentication_ref.as_str() == input.stage.authentication_ref
+        && receipt.authority_ref.as_str() == input.stage.authority_ref
+        && receipt.local_persistence == super::super::records::PersistenceDecision::Committed;
+    let is_highest_match = receipt.highest.as_ref().is_none_or(|highest| {
+        highest.subject.branch_id == transition.after.branch_id
+            && highest.subject.generation == transition.after.generation
+    });
+    if !is_stage_match || !is_decisions_match || !is_highest_match {
         return Ok(molten_world_head::WorldHeadMutationOutcome::Stale);
     }
     let receipt_ref = molten_preserves_shell::content_ref_from_bytes(bytes.value());

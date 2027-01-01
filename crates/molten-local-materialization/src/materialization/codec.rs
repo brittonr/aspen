@@ -261,17 +261,17 @@ pub(super) fn validate_bounds(
     max_total_bytes: u64,
     max_path_bytes: usize,
 ) -> molten_node_host::error::Result<()> {
-    if max_members == 0 || max_member_bytes == 0 || max_total_bytes == 0 || max_path_bytes == 0 {
+    if [max_members, max_path_bytes].contains(&0) || [max_member_bytes, max_total_bytes].contains(&0) {
         return Err(invalid("materialization bounds must be non-zero"));
     }
     if max_total_bytes < max_member_bytes {
         return Err(invalid("materialization total-byte bound cannot be smaller than member-byte bound"));
     }
-    if max_members > HARD_MAX_MATERIALIZATION_MEMBERS
-        || max_member_bytes > HARD_MAX_MATERIALIZATION_MEMBER_BYTES
-        || max_total_bytes > HARD_MAX_MATERIALIZATION_TOTAL_BYTES
-        || max_path_bytes > HARD_MAX_MATERIALIZATION_PATH_BYTES
-    {
+    let has_excess_count =
+        max_members > HARD_MAX_MATERIALIZATION_MEMBERS || max_path_bytes > HARD_MAX_MATERIALIZATION_PATH_BYTES;
+    let has_excess_bytes = max_member_bytes > HARD_MAX_MATERIALIZATION_MEMBER_BYTES
+        || max_total_bytes > HARD_MAX_MATERIALIZATION_TOTAL_BYTES;
+    if has_excess_count || has_excess_bytes {
         return Err(invalid("materialization bounds exceed hard safety ceilings"));
     }
     Ok(())
@@ -291,7 +291,7 @@ pub(super) fn validate_profile(profile: &str) -> molten_node_host::error::Result
 }
 
 fn validate_reserved_name(name: &str) -> molten_node_host::error::Result<()> {
-    if name.is_empty() || name.contains('/') || name.contains('\\') || name == "." || name == ".." {
+    if matches!(name, "" | "." | "..") || name.contains(['/', '\\']) {
         return Err(invalid("materialization reserved name must be one logical component"));
     }
     Ok(())

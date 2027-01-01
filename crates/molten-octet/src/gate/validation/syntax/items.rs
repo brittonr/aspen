@@ -3,10 +3,7 @@ pub(super) fn attribute_derives_deserialize(attr_tokens: &[super::super::scanner
     has_derive && attr_tokens.iter().any(|tok| tok.is_ident("Deserialize"))
 }
 
-pub(super) fn parse_impl_deserialize_target(
-    tokens: &[super::super::scanner::Token],
-    impl_idx: usize,
-) -> Option<String> {
+pub(super) fn parse_impl_deserialize_target(tokens: &[super::super::scanner::Token], impl_idx: usize) -> Option<&str> {
     let mut cursor = impl_idx.saturating_add(1);
     let mut has_deserialize = false;
     while cursor < tokens.len() && !tokens[cursor].is_punct('{') {
@@ -14,10 +11,7 @@ pub(super) fn parse_impl_deserialize_target(
             has_deserialize = true;
         }
         if has_deserialize && tokens[cursor].is_ident("for") {
-            return tokens
-                .get(cursor.saturating_add(1))
-                .and_then(super::super::scanner::Token::as_ident)
-                .map(ToOwned::to_owned);
+            return tokens.get(cursor.saturating_add(1)).and_then(super::super::scanner::Token::as_ident);
         }
         cursor = cursor.saturating_add(1);
     }
@@ -29,7 +23,7 @@ pub(super) fn parse_impl_block(
     impl_idx: usize,
 ) -> Option<(String, usize, usize)> {
     let mut cursor = impl_idx.saturating_add(1);
-    let mut last_type_ident: Option<String> = None;
+    let mut last_type_ident: Option<&str> = None;
     let mut angle_depth = 0_usize;
     while cursor < tokens.len() && !tokens[cursor].is_punct('{') {
         let token = &tokens[cursor];
@@ -48,11 +42,9 @@ pub(super) fn parse_impl_block(
         }
         if angle_depth == 0
             && let Some(ident) = token.as_ident()
-            && ident != "for"
-            && ident != "unsafe"
-            && ident != "const"
+            && !matches!(ident, "for" | "unsafe" | "const")
         {
-            last_type_ident = Some(ident.to_owned());
+            last_type_ident = Some(ident);
         }
         cursor = cursor.saturating_add(1);
     }
@@ -60,7 +52,7 @@ pub(super) fn parse_impl_block(
         cursor = cursor.saturating_add(1);
     }
     let close_brace = super::super::scanner::find_matching_delim(tokens, cursor, '{', '}')?;
-    Some((last_type_ident.unwrap_or_else(|| "Impl".to_owned()), cursor, close_brace))
+    Some((last_type_ident.map_or_else(|| "Impl".to_owned(), str::to_owned), cursor, close_brace))
 }
 
 pub(super) fn parse_fn_item<'a>(
@@ -113,18 +105,21 @@ fn parse_params(
     let segments = super::split_top_level(tokens, ',')?;
     let mut params = Vec::with_capacity(segments.len());
     for segment in segments {
-        if segment.is_empty() {
-            continue;
-        }
-        if segment.iter().any(|tok| tok.is_ident("self")) && !segment.iter().any(|tok| tok.is_punct(':')) {
-            params.push(("self".to_owned(), segment));
-            continue;
-        }
-        if let Some(colon_pos) = segment.iter().position(|tok| tok.is_punct(':'))
-            && let Some(name) = segment[..colon_pos].iter().rev().find_map(super::super::scanner::Token::as_ident)
-        {
-            params.push((name.to_owned(), &segment[colon_pos.saturating_add(1)..]));
+        if let Some(param) = parse_param_segment(segment) {
+            params.push(param);
         }
     }
     Ok(params)
+}
+
+fn parse_param_segment(segment: &[super::super::scanner::Token]) -> Option<(String, &[super::super::scanner::Token])> {
+    if segment.is_empty() {
+        return None;
+    }
+    if segment.iter().any(|tok| tok.is_ident("self")) && !segment.iter().any(|tok| tok.is_punct(':')) {
+        return Some(("self".to_owned(), segment));
+    }
+    let colon_pos = segment.iter().position(|tok| tok.is_punct(':'))?;
+    let name = segment[..colon_pos].iter().rev().find_map(super::super::scanner::Token::as_ident)?;
+    Some((name.to_owned(), &segment[colon_pos.saturating_add(1)..]))
 }

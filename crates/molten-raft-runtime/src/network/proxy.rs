@@ -150,7 +150,8 @@ pub fn validate_self_hosted_relay_url(raw: &str) -> Result<String, crate::member
     }
     let canonical_authority = validate_and_canonicalize_relay_authority(authority)?;
     let lower_path = path.to_ascii_lowercase();
-    if path.contains("..") || lower_path.contains("%2e") || lower_path.contains("%2f") || lower_path.contains("%5c") {
+    let has_encoded_sep = lower_path.contains("%2e") || lower_path.contains("%2f") || lower_path.contains("%5c");
+    if path.contains("..") || has_encoded_sep {
         return Err(crate::member::RuntimeError::Config(
             "mesh relay URL path must not contain traversal or encoded path separators".to_owned(),
         ));

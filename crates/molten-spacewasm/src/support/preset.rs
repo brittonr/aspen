@@ -175,19 +175,19 @@ impl Profile {
             (l.continuation_bytes, MAX_CHECKED_INTEGER),
             (l.retention_turns, MAX_CHECKED_INTEGER),
         ];
-        if bounds
+        let has_out_of_range_bound = bounds
             .iter()
-            .any(|&(value, limit)| !(1..=limit).contains(&value) || usize::try_from(value).is_err())
-            || l.memory_pages == 0
-            || l.memory_pages > 256
-            || l.table_elements != 0
-            || !(1..=MAX_CONTINUATIONS).contains(&l.continuation_count)
-            || l.segment_fuel > l.total_fuel
-            || l.ir_bytes > l.allocation_bytes
-            || l.stack_bytes > l.allocation_bytes
-            || l.hostcall_bytes > u64::from(l.memory_pages).saturating_mul(65536)
-            || !l.stack_bytes.is_multiple_of(4)
-        {
+            .any(|&(value, limit)| !(1..=limit).contains(&value) || usize::try_from(value).is_err());
+        let has_invalid_tables_or_mem = l.memory_pages == 0 || l.memory_pages > 256 || l.table_elements != 0;
+        let has_invalid_counts =
+            !(1..=MAX_CONTINUATIONS).contains(&l.continuation_count) || l.segment_fuel > l.total_fuel;
+        let has_invalid_alloc_ratios =
+            l.ir_bytes > l.allocation_bytes || l.stack_bytes > l.allocation_bytes || !l.stack_bytes.is_multiple_of(4);
+        let is_hostcall_over_memory = l.hostcall_bytes > u64::from(l.memory_pages).saturating_mul(65536);
+        if has_out_of_range_bound || has_invalid_tables_or_mem || has_invalid_counts {
+            return Err("invalid independent resource envelope".into());
+        }
+        if has_invalid_alloc_ratios || is_hostcall_over_memory {
             return Err("invalid independent resource envelope".into());
         }
         Ok(())

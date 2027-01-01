@@ -1,12 +1,9 @@
 pub(super) fn validate_keys(trust: &super::wire::Trust) -> molten_node_host::error::Result<()> {
     let issuer = basalt::ucan::Ed25519PublicKey::from_bytes(trust.issuer_key).issuer().map_err(|_| super::denied())?;
     let holder = basalt::ucan::Ed25519PublicKey::from_bytes(trust.holder_key).issuer().map_err(|_| super::denied())?;
-    if issuer.as_str() != trust.issuer
-        || holder.as_str() != trust.holder
-        || trust.key_generation == 0
-        || trust.revoked.len() > 4096
-        || trust.not_before >= trust.expires
-    {
+    let is_identity_match = issuer.as_str() == trust.issuer && holder.as_str() == trust.holder;
+    let has_valid_bounds = trust.key_generation != 0 && trust.revoked.len() <= 4096 && trust.not_before < trust.expires;
+    if !is_identity_match || !has_valid_bounds {
         return Err(super::denied());
     }
     Ok(())

@@ -17,23 +17,31 @@ fn parse_claim(value: &Field) -> Result<molten_core::compute_capacity::Claim> {
     })
 }
 
+fn has_valid_allocation_envelope(allocation: &molten_core::compute_capacity::Allocation) -> bool {
+    let has_valid_schema = allocation.schema == molten_core::compute_capacity::RESERVATION_SCHEMA
+        && allocation.id == allocation.operation_id;
+    let has_valid_epochs =
+        allocation.offer_revision != 0 && allocation.topology_generation != 0 && allocation.charge_cursor != 0;
+    let has_valid_lease = allocation.owner_generation != 0 && allocation.valid_until != 0;
+    let has_valid_claims =
+        !allocation.claims.is_empty() && allocation.claims.len() <= molten_core::compute_capacity::MAX_ITEMS;
+    let has_invalid_active = allocation.status == molten_core::compute_capacity::ReservationStatus::Active
+        && allocation.activation_backend_ref.is_none();
+    let has_invalid_intent = allocation.status == molten_core::compute_capacity::ReservationStatus::Intent
+        && allocation.activation_backend_ref.is_some();
+    let has_invalid_serving = allocation.kind == molten_core::compute_capacity::AllocationKind::ServingDeployment
+        && allocation.serving_allocation_id.is_some();
+    if !has_valid_schema || !has_valid_epochs || !has_valid_lease {
+        return false;
+    }
+    if !has_valid_claims || has_invalid_active || has_invalid_intent {
+        return false;
+    }
+    !has_invalid_serving
+}
+
 fn validate_allocation(allocation: &molten_core::compute_capacity::Allocation) -> Result<()> {
-    if allocation.schema != molten_core::compute_capacity::RESERVATION_SCHEMA
-        || allocation.offer_revision == 0
-        || allocation.topology_generation == 0
-        || allocation.charge_cursor == 0
-        || (allocation.status == molten_core::compute_capacity::ReservationStatus::Active
-            && allocation.activation_backend_ref.is_none())
-        || (allocation.status == molten_core::compute_capacity::ReservationStatus::Intent
-            && allocation.activation_backend_ref.is_some())
-        || allocation.owner_generation == 0
-        || allocation.valid_until == 0
-        || allocation.id != allocation.operation_id
-        || allocation.claims.is_empty()
-        || allocation.claims.len() > molten_core::compute_capacity::MAX_ITEMS
-        || (allocation.kind == molten_core::compute_capacity::AllocationKind::ServingDeployment
-            && allocation.serving_allocation_id.is_some())
-    {
+    if !has_valid_allocation_envelope(allocation) {
         return Err(invalid("invalid compute allocation schema, generation or claim bound"));
     }
     for (value, name) in [

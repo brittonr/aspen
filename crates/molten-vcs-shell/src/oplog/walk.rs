@@ -61,9 +61,10 @@ fn collect_regular_files(
 ) -> Result<Vec<std::path::PathBuf>, crate::store::VcsStoreError> {
     let mut files = Vec::with_capacity(64);
     let mut stack = vec![(dir.to_path_buf(), 0usize)];
+    let mut subdirs = Vec::with_capacity(64);
     while let Some((current_dir, depth)) = stack.pop() {
         let entries = read_sorted_dir(&current_dir, depth, depth_kind)?;
-        let mut subdirs = Vec::with_capacity(entries.len());
+        subdirs.clear();
         for entry in entries {
             if skip_vcs_metadata {
                 let file_name = entry.file_name();
@@ -73,24 +74,14 @@ fn collect_regular_files(
                 }
             }
             let path = entry.path();
-            let meta = std::fs::symlink_metadata(&path).map_err(|err| crate::store::VcsStoreError::Io {
-                context: format!("symlink_metadata {}", path.display()),
-                message: err.to_string(),
-            })?;
-            if meta.file_type().is_symlink() {
-                return Err(crate::store::VcsStoreError::SymlinkRejected {
-                    path: path.display().to_string(),
-                });
-            }
+            let meta = crate::vault::fs::read_non_symlink_metadata(&path)?;
             if meta.file_type().is_dir() {
                 subdirs.push((path, depth.saturating_add(1)));
             } else if meta.file_type().is_file() {
                 files.push(path);
             }
         }
-        for sub in subdirs.into_iter().rev() {
-            stack.push(sub);
-        }
+        stack.extend(subdirs.drain(..).rev());
     }
     Ok(files)
 }

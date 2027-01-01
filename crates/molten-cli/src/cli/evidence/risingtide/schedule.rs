@@ -262,13 +262,11 @@ fn acquire_schedule_lock(sched_dir: &std::path::Path) -> molten::failures::Resul
 }
 
 fn validate_schedule_id_filename(schedule_id: &str) -> molten::failures::Result<()> {
-    if schedule_id.is_empty()
-        || schedule_id == "."
-        || schedule_id == ".."
-        || schedule_id.starts_with('.')
-        || schedule_id.contains("..")
-        || !schedule_id.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
-    {
+    let has_path_hazard = schedule_id == "." || schedule_id == ".." || schedule_id.starts_with('.');
+    let has_valid_chars = !schedule_id.is_empty()
+        && !schedule_id.contains("..")
+        && schedule_id.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'));
+    if has_path_hazard || !has_valid_chars {
         return Err(crate::app::shared::safefs::invalid(format!(
             "invalid schedule_id `{schedule_id}`: must contain only [A-Za-z0-9._-] without leading dot or path traversal"
         )));

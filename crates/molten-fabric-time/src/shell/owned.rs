@@ -63,12 +63,11 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
 
     pub fn resolve_wake(&self, token: SchedulerWakeToken) -> Option<&RunnableState> {
         let capacity = self.capacity_state();
-        if capacity.is_released
-            || capacity.generation != self.state().generation
-            || capacity.profile_ref != self.state().profile_ref
-            || capacity.runnable_usage == 0
-            || capacity.queue_usage == 0
-        {
+        let is_scope_matched = !capacity.is_released
+            && capacity.generation == self.state().generation
+            && capacity.profile_ref == self.state().profile_ref;
+        let has_queued_runnable = capacity.runnable_usage > 0 && capacity.queue_usage > 0;
+        if !is_scope_matched || !has_queued_runnable {
             return None;
         }
         token.resolve(self.state())
@@ -218,17 +217,17 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
                 RunnablePhase::Completed | RunnablePhase::Cancelled => retained = retained.saturating_add(1),
             }
         }
-        if u64::try_from(active).ok() != Some(self.capacity_state().runnable_usage)
-            || u64::try_from(ready).ok() != Some(self.capacity_state().queue_usage)
-            || ready != self.capacity.ready.len()
-            || u64::try_from(retained)
-                .ok()
-                .is_none_or(|count| count > self.capacity.plan().terminal_retention_slots)
-            || u64::try_from(self.state().runnables.len())
-                .ok()
-                .is_none_or(|count| count > self.capacity.plan().physical_runnable_slots)
-            || self.state().terminal_retention_limit != self.capacity.plan().terminal_retention_slots
-        {
+        let is_active_matched = u64::try_from(active).ok() == Some(self.capacity_state().runnable_usage)
+            && u64::try_from(ready).ok() == Some(self.capacity_state().queue_usage)
+            && ready == self.capacity.ready.len();
+        let is_retained_within_limit = u64::try_from(retained)
+            .ok()
+            .is_some_and(|count| count <= self.capacity.plan().terminal_retention_slots);
+        let is_backing_within_limit = u64::try_from(self.state().runnables.len())
+            .ok()
+            .is_some_and(|count| count <= self.capacity.plan().physical_runnable_slots)
+            && self.state().terminal_retention_limit == self.capacity.plan().terminal_retention_slots;
+        if !is_active_matched || !is_retained_within_limit || !is_backing_within_limit {
             return Err(SchedulerRuntimeError::Admission(molten_node_host::error::Failure::invalid_harness(
                 "scheduler capacity disagrees with phases",
             )));

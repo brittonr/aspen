@@ -28,12 +28,14 @@ pub fn pin_forensic_capsule_in_ledger(
     let boundary_blob =
         molten_retention_core::continuity_holds::MantleCasBlobRef::parse(&capsule.replay_boundary_ref, None, 0)
             .map_err(|err| super::types::ForensicCapsuleError::RetentionHoldPinFailed(err.to_string()))?;
-    let mut parsed_policies = Vec::with_capacity(policy_refs.len());
-    for raw in &policy_refs {
-        let parsed = molten_retention_core::continuity_holds::MantleCasBlobRef::parse(raw, None, 0)
-            .map_err(|err| super::types::ForensicCapsuleError::RetentionHoldPinFailed(err.to_string()))?;
-        parsed_policies.push(parsed.blob_ref);
-    }
+    let parsed_policies = policy_refs
+        .iter()
+        .map(|raw| {
+            molten_retention_core::continuity_holds::MantleCasBlobRef::parse(raw, None, 0)
+                .map(|parsed| parsed.blob_ref)
+                .map_err(|err| super::types::ForensicCapsuleError::RetentionHoldPinFailed(err.to_string()))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
 
     let owner_ref = authority_witness.actor_ref().clone();
     let evidence_refs = authority_witness.evidence_refs().to_vec();

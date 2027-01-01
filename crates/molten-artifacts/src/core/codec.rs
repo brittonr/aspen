@@ -4,13 +4,17 @@ pub(in super::super) fn release_channel_admission_diagnostics(
     input: &ReleaseChannelAdmissionInput,
 ) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
-    if input.release_evidence_refs.is_empty()
-        || input.policy_refs.is_empty()
-        || input.provenance_refs.is_empty()
-        || input.source_gate_refs.is_empty()
-        || input.authority_refs.is_empty()
-        || input.resource_refs.is_empty()
-    {
+    let has_missing_evidence = [
+        input.release_evidence_refs.as_slice(),
+        input.policy_refs.as_slice(),
+        input.provenance_refs.as_slice(),
+        input.source_gate_refs.as_slice(),
+        input.authority_refs.as_slice(),
+        input.resource_refs.as_slice(),
+    ]
+    .iter()
+    .any(|refs| refs.is_empty());
+    if has_missing_evidence {
         push_bounded(
             &mut diagnostics,
             "release channel names are non-authority; bind release, policy, provenance, source-gate, authority, and resource evidence".to_string(),

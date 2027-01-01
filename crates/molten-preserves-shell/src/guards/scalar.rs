@@ -207,7 +207,7 @@ pub(crate) fn validate_unique_string_sequence_record(
     let mut seen = std::collections::BTreeSet::new();
     for item in sequence.iter() {
         let text = ensure_string(item, label, spec, schema_ref)?;
-        if !seen.insert(text.to_string()) {
+        if !insert_unique_text(&mut seen, text.as_ref()) {
             return Err(MoltenError::invalid_harness(format!(
                 "{} schema validation deny: field {label} duplicate string {text} using schema {}",
                 spec.family, schema_ref
@@ -215,6 +215,10 @@ pub(crate) fn validate_unique_string_sequence_record(
         }
     }
     Ok(())
+}
+
+fn insert_unique_text(seen: &mut std::collections::BTreeSet<String>, text: &str) -> bool {
+    seen.insert(text.to_string())
 }
 
 pub(crate) fn validate_any_sequence_record(

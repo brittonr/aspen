@@ -98,39 +98,55 @@ pub(super) fn parse_expected_child_receipts(
     Ok(receipts)
 }
 
+fn parse_single_required_artifact(item: &str) -> Outcome<molten::machine::VmEvidenceManifestRequiredArtifact> {
+    let Some((kind, content_ref)) = item.split_once('=') else {
+        return Err(molten::failures::Failure::invalid_harness("required artifact must use kind=ref syntax"));
+    };
+    if kind.trim().is_empty() || content_ref.trim().is_empty() {
+        return Err(molten::failures::Failure::invalid_harness("required artifact kind and ref must not be empty"));
+    }
+    Ok(molten::machine::VmEvidenceManifestRequiredArtifact {
+        kind: kind.to_string(),
+        content_ref: content_ref.to_string(),
+    })
+}
+
 pub(super) fn parse_required_artifacts(
     items: &[String],
 ) -> Outcome<Vec<molten::machine::VmEvidenceManifestRequiredArtifact>> {
     let mut artifacts = Vec::with_capacity(items.len());
     for item in items {
-        let Some((kind, content_ref)) = item.split_once('=') else {
-            return Err(molten::failures::Failure::invalid_harness("required artifact must use kind=ref syntax"));
-        };
-        if kind.trim().is_empty() || content_ref.trim().is_empty() {
-            return Err(molten::failures::Failure::invalid_harness("required artifact kind and ref must not be empty"));
-        }
-        artifacts.push(molten::machine::VmEvidenceManifestRequiredArtifact {
-            kind: kind.to_string(),
-            content_ref: content_ref.to_string(),
-        });
+        artifacts.push(parse_single_required_artifact(item)?);
     }
     Ok(artifacts)
 }
 
+fn parse_single_kv_field(pair: &str, label: &str) -> Outcome<(String, String)> {
+    let Some((key, value)) = pair.split_once('=') else {
+        return Err(molten::failures::Failure::invalid_harness(format!(
+            "{label} must use comma-separated key=value fields"
+        )));
+    };
+    if key.trim().is_empty() || value.trim().is_empty() {
+        return Err(molten::failures::Failure::invalid_harness(format!("{label} key and value must not be empty")));
+    }
+    Ok((key.to_string(), value.to_string()))
+}
+
 fn parse_key_value_fields(item: &str, label: &str) -> Outcome<std::collections::BTreeMap<String, String>> {
+    const MAX_KV_FIELDS: usize = 64;
     let mut fields = std::collections::BTreeMap::new();
     for pair in item.split(',') {
-        let Some((key, value)) = pair.split_once('=') else {
+        if fields.len() >= MAX_KV_FIELDS {
             return Err(molten::failures::Failure::invalid_harness(format!(
-                "{label} must use comma-separated key=value fields"
+                "{label} exceeds {MAX_KV_FIELDS} fields bound"
             )));
-        };
-        if key.trim().is_empty() || value.trim().is_empty() {
-            return Err(molten::failures::Failure::invalid_harness(format!("{label} key and value must not be empty")));
         }
-        if fields.insert(key.to_string(), value.to_string()).is_some() {
+        let (key, value) = parse_single_kv_field(pair, label)?;
+        if fields.contains_key(&key) {
             return Err(molten::failures::Failure::invalid_harness(format!("{label} duplicate key {key}")));
         }
+        fields.insert(key, value);
     }
     Ok(fields)
 }

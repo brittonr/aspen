@@ -196,8 +196,8 @@ fn scan_calls_in_tokens(
 ) {
     let mut idx = 0_usize;
     while idx < tokens.len() {
-        if tokens[idx].is_punct('(')
-            && idx > 0
+        let is_call_open = idx > 0 && tokens[idx].is_punct('(');
+        if is_call_open
             && let Some(close_paren) = super::super::scanner::find_matching_delim(tokens, idx, '(', ')')
             && let Some(callee) = tokens[idx.saturating_sub(1)].as_ident()
         {
@@ -254,20 +254,18 @@ fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Findi
             return;
         }
     };
-    for arg in args {
-        if is_pinned_root_expression(arg, state) {
-            continue;
-        }
-        if expression_carries_tainted_pubkey(arg, state) {
-            findings.push(SelfReferentialPubkeyFinding {
-                rule: SELF_REFERENTIAL_PUBKEY_VERIFY_RULE,
-                file: site.file_label.to_owned(),
-                line,
-                symbol: site.symbol.to_owned(),
-                offending_expression: format!("{}({})", site.callee, super::super::syntax::render_tokens(arg)),
-                remediation: SELF_REFERENTIAL_PUBKEY_REMEDIATION,
-            });
-            return;
-        }
-    }
+    let Some(arg) = args
+        .into_iter()
+        .find(|arg| !is_pinned_root_expression(arg, state) && expression_carries_tainted_pubkey(arg, state))
+    else {
+        return;
+    };
+    findings.push(SelfReferentialPubkeyFinding {
+        rule: SELF_REFERENTIAL_PUBKEY_VERIFY_RULE,
+        file: site.file_label.to_owned(),
+        line,
+        symbol: site.symbol.to_owned(),
+        offending_expression: format!("{}({})", site.callee, super::super::syntax::render_tokens(arg)),
+        remediation: SELF_REFERENTIAL_PUBKEY_REMEDIATION,
+    });
 }

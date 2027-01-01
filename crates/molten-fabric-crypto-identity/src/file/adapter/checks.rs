@@ -110,11 +110,10 @@ pub(super) fn require_canonical_signature(supplied: &SignatureOutcome) -> molten
     let signature_ref = molten_preserves_shell::content_ref_from_bytes(&supplied.signature);
     let value = signature_value(&supplied.metadata, &supplied.signature);
     let outcome_ref = molten_preserves_shell::canonical_hash(&value)?;
-    if supplied.metadata.signature_bytes != signature_bytes
-        || supplied.metadata.signature_ref != signature_ref
-        || supplied.value != value
-        || supplied.outcome_ref != outcome_ref
-    {
+    let is_metadata_match =
+        supplied.metadata.signature_bytes == signature_bytes && supplied.metadata.signature_ref == signature_ref;
+    let is_envelope_match = supplied.value == value && supplied.outcome_ref == outcome_ref;
+    if !is_metadata_match || !is_envelope_match {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "signature outcome does not match its canonical Preserves identity",
         ));

@@ -257,12 +257,10 @@ pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), Cl
 }
 
 pub(super) fn validate_node_id(node_id: &str) -> Result<(), ClusterPreCanaryError> {
-    if node_id.is_empty()
-        || node_id.len() > super::MAX_NODE_ID_BYTES
-        || !node_id.is_ascii()
-        || node_id.trim() != node_id
-        || node_id.bytes().any(|b| b.is_ascii_control())
-    {
+    let has_invalid_len = node_id.is_empty() || node_id.len() > super::MAX_NODE_ID_BYTES;
+    let is_trimmed_ascii = node_id.is_ascii() && node_id.trim() == node_id;
+    let has_control = node_id.bytes().any(|b| b.is_ascii_control());
+    if has_invalid_len || !is_trimmed_ascii || has_control {
         return Err(ClusterPreCanaryError::InvalidNodeId {
             node_id: node_id.to_string(),
         });

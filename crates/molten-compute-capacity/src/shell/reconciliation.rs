@@ -15,7 +15,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
                 Some(row) if row.consumer_id == owner.consumer_id && row.owner_generation == owner.owner_generation => {
                     ReleaseOutcome::AlreadyReleased(row.clone())
                 }
-                _ => ReleaseOutcome::Denied(molten_core::compute_capacity::CapacityIssue::WrongOwner),
+                Some(_) | None => ReleaseOutcome::Denied(molten_core::compute_capacity::CapacityIssue::WrongOwner),
             });
         };
         if allocation.consumer_id != owner.consumer_id || allocation.owner_generation != owner.owner_generation {
@@ -84,7 +84,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
                 Some(row) if row.consumer_id == owner.consumer_id && row.owner_generation == owner.owner_generation => {
                     ReleaseOutcome::AlreadyReleased(row.clone())
                 }
-                _ => ReleaseOutcome::Denied(molten_core::compute_capacity::CapacityIssue::WrongOwner),
+                Some(_) | None => ReleaseOutcome::Denied(molten_core::compute_capacity::CapacityIssue::WrongOwner),
             });
         };
         if allocation.consumer_id != owner.consumer_id || allocation.owner_generation != owner.owner_generation {

@@ -8,12 +8,16 @@ pub(super) fn is_pinned_root_expression(
     //    `<pinned_var>.find_matching_root(...)`. The argument is the untrusted key hint being checked
     //    against the pinned set, and the return value is the pinned root itself.
     for (idx, tok) in tokens.iter().enumerate() {
-        if tok.is_punct('.')
-            && let Some(method) = tokens.get(idx.saturating_add(1)).and_then(super::super::scanner::Token::as_ident)
-            && SAFE_PINNED_LOOKUP_METHODS.contains(&method)
-            && idx > 0
-            && tokens[idx.saturating_sub(1)].as_ident().is_some_and(|recv| state.pinned_root_vars.contains(recv))
-        {
+        if !tok.is_punct('.') || idx == 0 {
+            continue;
+        }
+        let is_safe_lookup = tokens
+            .get(idx.saturating_add(1))
+            .and_then(super::super::scanner::Token::as_ident)
+            .is_some_and(|method| SAFE_PINNED_LOOKUP_METHODS.contains(&method));
+        let is_pinned_receiver =
+            tokens[idx.saturating_sub(1)].as_ident().is_some_and(|recv| state.pinned_root_vars.contains(recv));
+        if is_safe_lookup && is_pinned_receiver {
             return true;
         }
     }
@@ -58,10 +62,10 @@ pub(super) fn expression_carries_tainted_pubkey(
                 return true;
             }
         }
-        if tok.is_punct('.')
+        let is_dot = idx > 0 && tok.is_punct('.');
+        if is_dot
             && let Some(field) = tokens.get(idx.saturating_add(1)).and_then(super::super::scanner::Token::as_ident)
             && PUBKEY_FIELD_NAMES.contains(&field)
-            && idx > 0
         {
             if tokens[idx.saturating_sub(1)].as_ident().is_some_and(|id| state.untrusted_payload_vars.contains(id)) {
                 return true;

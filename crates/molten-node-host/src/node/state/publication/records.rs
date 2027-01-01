@@ -51,13 +51,13 @@ fn options(replacement: super::Replacement) -> super::PublishOptions {
 /// record keeps its typed contract (`node status` maps it to `NodeStatusHealthOpenDenied`).
 // r[impl molten.testing.nixos_vm_fault_injection.storage_state_faults]
 fn typed_open_failure(path: &std::path::Path, error: std::io::Error) -> crate::error::Failure {
-    match error.raw_os_error() {
-        Some(errno) if error.kind() == std::io::ErrorKind::PermissionDenied => {
-            crate::error::Failure::NodeStateWriteOpenDenied {
-                path: path.display().to_string(),
-                errno,
-            }
-        }
-        _ => crate::error::Failure::from(error),
+    if let Some(errno) = error.raw_os_error()
+        && error.kind() == std::io::ErrorKind::PermissionDenied
+    {
+        return crate::error::Failure::NodeStateWriteOpenDenied {
+            path: path.display().to_string(),
+            errno,
+        };
     }
+    crate::error::Failure::from(error)
 }

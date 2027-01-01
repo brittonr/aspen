@@ -207,13 +207,9 @@ pub fn build_redacted_forensic_capsule(
 }
 
 fn sanitize_identifier(raw: &str) -> Result<String, String> {
+    const FORBIDDEN_SECRET_MARKERS: [&str; 5] = ["begin private key", "password=", "secret=", "token=", "bearer "];
     let lower = raw.to_ascii_lowercase();
-    if lower.contains("begin private key")
-        || lower.contains("password=")
-        || lower.contains("secret=")
-        || lower.contains("token=")
-        || lower.contains("bearer ")
-    {
+    if FORBIDDEN_SECRET_MARKERS.iter().any(|marker| lower.contains(marker)) {
         return Err(String::from("refusing to include secret-like payload inside forensic capsule"));
     }
     let clean: String = raw

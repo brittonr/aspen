@@ -74,10 +74,7 @@ pub(crate) fn persist_catalog_atomic(
     if (encoded.len() as u64) > super::MAX_VAULT_CATALOG_BYTES {
         return Err(format!("vault catalog exceeds {}-byte bound", super::MAX_VAULT_CATALOG_BYTES));
     }
-    let parent = match path.parent() {
-        Some(dir) if !dir.as_os_str().is_empty() => dir,
-        _ => std::path::Path::new("."),
-    };
+    let parent = path.parent().filter(|dir| !dir.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
     std::fs::create_dir_all(parent)
         .map_err(|err| format!("cannot create vault catalog parent {}: {err}", parent.display()))?;
     let leaf = path
@@ -150,10 +147,7 @@ pub(crate) fn persist_state_machine_atomic(
     if (encoded.len() as u64) > super::MAX_VAULT_CATALOG_BYTES {
         return Err(format!("vault state snapshot exceeds {}-byte bound", super::MAX_VAULT_CATALOG_BYTES));
     }
-    let parent = match path.parent() {
-        Some(dir) if !dir.as_os_str().is_empty() => dir,
-        _ => std::path::Path::new("."),
-    };
+    let parent = path.parent().filter(|dir| !dir.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
     std::fs::create_dir_all(parent)
         .map_err(|err| format!("cannot create vault state parent {}: {err}", parent.display()))?;
     let leaf = path

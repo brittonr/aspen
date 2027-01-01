@@ -156,11 +156,11 @@ impl ComputeBackendPort for super::LiveComputeActuator {
                     allocation.id, existing.allocation.valid_until, self.config.current_epoch
                 )));
             }
-            if existing.allocation.host_id != allocation.host_id
-                || existing.allocation.view_id != allocation.view_id
-                || existing.allocation.valid_until != allocation.valid_until
-                || existing.allocation.claims != allocation.claims
-            {
+            let is_target_match =
+                existing.allocation.host_id == allocation.host_id && existing.allocation.view_id == allocation.view_id;
+            let is_terms_match = existing.allocation.valid_until == allocation.valid_until
+                && existing.allocation.claims == allocation.claims;
+            if !is_target_match || !is_terms_match {
                 return Err(super::refused(format!(
                     "idempotent re-activation for {} does not match existing reservation",
                     allocation.id

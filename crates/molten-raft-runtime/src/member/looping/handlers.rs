@@ -115,23 +115,8 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
             if !self.try_install_genesis_seed(&frame) {
                 return;
             }
-            if !self.seeded {
-                match &frame.envelope.message {
-                    molten_raft_core::model::Message::PreVote { .. }
-                    | molten_raft_core::model::Message::RequestVote { .. }
-                        if !frame.sender_seeded && !frame.bootstrap_seed =>
-                    {
-                        // Refuse voting for unseeded candidates before genesis bootstrap completes.
-                        return;
-                    }
-                    molten_raft_core::model::Message::AppendEntries { entries, .. }
-                        if entries.iter().any(|entry| !entry.is_leader_noop()) =>
-                    {
-                        // Never accept or apply client commands onto an unseeded state machine.
-                        return;
-                    }
-                    _ => {}
-                }
+            if !self.seeded && is_blocked_while_unseeded(&frame) {
+                return;
             }
         }
 
@@ -148,11 +133,9 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
             envelope: frame.envelope,
         });
         self.pending_snapshot_bytes = None;
-        if is_timeout_now
-            && before_role == molten_raft_core::model::ReplicaRole::Follower
-            && self.replica.role == molten_raft_core::model::ReplicaRole::Candidate
-            && self.replica.current_term > before_term
-        {
+        let is_transitioned_to_candidate = before_role == molten_raft_core::model::ReplicaRole::Follower
+            && self.replica.role == molten_raft_core::model::ReplicaRole::Candidate;
+        if is_timeout_now && is_transitioned_to_candidate && self.replica.current_term > before_term {
             self.transfers_accepted = self.transfers_accepted.saturating_add(1);
         }
     }
@@ -198,5 +181,29 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
         self.snapshots_installed = self.snapshots_installed.saturating_add(1);
         self.has_genesis_seed = true;
         true
+    }
+}
+
+fn is_blocked_while_unseeded(frame: &crate::protocol::RuntimeFrame) -> bool {
+    match &frame.envelope.message {
+        molten_raft_core::model::Message::PreVote { .. } | molten_raft_core::model::Message::RequestVote { .. } => {
+            // Refuse voting for unseeded candidates before genesis bootstrap completes.
+            !frame.sender_seeded && !frame.bootstrap_seed
+        }
+        molten_raft_core::model::Message::AppendEntries { entries, .. } => {
+            // Never accept or apply client commands onto an unseeded state machine.
+            entries.iter().any(|entry| !entry.is_leader_noop())
+        }
+        molten_raft_core::model::Message::InstallSnapshot { .. }
+        | molten_raft_core::model::Message::RecoveryQuery { .. }
+        | molten_raft_core::model::Message::RecoveryReport { .. }
+        | molten_raft_core::model::Message::VoteResponse { .. }
+        | molten_raft_core::model::Message::PreVoteResponse { .. }
+        | molten_raft_core::model::Message::AppendResponse { .. }
+        | molten_raft_core::model::Message::ReadProbe { .. }
+        | molten_raft_core::model::Message::ReadAcknowledgement { .. }
+        | molten_raft_core::model::Message::SnapshotResponse { .. }
+        | molten_raft_core::model::Message::RebuildRequired { .. }
+        | molten_raft_core::model::Message::TimeoutNow { .. } => false,
     }
 }

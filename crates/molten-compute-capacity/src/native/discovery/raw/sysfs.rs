@@ -161,8 +161,7 @@ fn collect_drm_entries() -> (Vec<super::DrmCardSnapshot>, Vec<(String, String)>)
                     kfd_gfx_target,
                 });
             } else if rest.contains('-') {
-                let status =
-                    read_trimmed(&drm_root.join(&name).join("status")).unwrap_or_else(|| String::from("unknown"));
+                let status = read_connector_status(drm_root, &name);
                 connectors.push((name, status));
             }
         }
@@ -212,6 +211,10 @@ pub(super) fn parse_uevent_driver(path: &std::path::Path) -> Option<String> {
         }
     }
     None
+}
+
+fn read_connector_status(drm_root: &std::path::Path, name: &str) -> String {
+    read_trimmed(&drm_root.join(name).join("status")).unwrap_or_else(|| String::from("unknown"))
 }
 
 pub(super) fn read_trimmed(path: &std::path::Path) -> Option<String> {

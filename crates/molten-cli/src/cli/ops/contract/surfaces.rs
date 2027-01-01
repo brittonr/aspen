@@ -50,6 +50,18 @@ fn kamacite_v2_env_schema<T: serde::Serialize>(
     })
 }
 
+fn extract_preserves_field_name(entry: &preserves::Value<preserves::IOValue>) -> Option<String> {
+    if !(entry.is_record() && entry.label().as_symbol().as_deref() == Some("field") && entry.len() >= 1) {
+        return None;
+    }
+    let name = entry.index(0);
+    if let Some(symbol) = name.as_symbol() {
+        Some(symbol.as_ref().to_owned())
+    } else {
+        name.as_string().map(|text| text.as_ref().to_owned())
+    }
+}
+
 fn preserves_record_schema(
     value: &preserves::IOValue,
     trust_boundary: &str,
@@ -64,13 +76,8 @@ fn preserves_record_schema(
     })?;
     let mut fields = std::collections::BTreeSet::new();
     for entry in value.iter() {
-        if entry.is_record() && entry.label().as_symbol().as_deref() == Some("field") && entry.len() >= 1 {
-            let name = entry.index(0);
-            if let Some(symbol) = name.as_symbol() {
-                fields.insert(symbol.as_ref().to_owned());
-            } else if let Some(text) = name.as_string() {
-                fields.insert(text.as_ref().to_owned());
-            }
+        if let Some(field_name) = extract_preserves_field_name(&entry) {
+            fields.insert(field_name);
         }
     }
     Ok(super::model::EnvelopeSchemaSpec {

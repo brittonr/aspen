@@ -224,7 +224,9 @@ fn join_u32s(values: &std::collections::BTreeSet<u32>) -> String {
         if idx > 0 {
             out.push(',');
         }
-        out.push_str(&val.to_string());
+        match std::fmt::Write::write_fmt(&mut out, format_args!("{val}")) {
+            Ok(()) | Err(std::fmt::Error) => {}
+        }
     }
     out
 }

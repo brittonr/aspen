@@ -32,12 +32,11 @@ pub(super) struct Input<'a> {
 /// uncertain like consumption, submission or a protected write.
 fn classify_delivery(terminal: DirectStreamTerminal, progress: &Progress) -> DeliveryOutcome {
     if terminal == DirectStreamTerminal::Clean {
-        DeliveryOutcome::Delivered
-    } else if progress.is_open_started
-        || progress.submitted
-        || progress.local_consumed_bytes != 0
-        || progress.received_bytes != 0
-    {
+        return DeliveryOutcome::Delivered;
+    }
+    let has_outbound_effect = progress.is_open_started || progress.submitted;
+    let has_byte_progress = progress.local_consumed_bytes != 0 || progress.received_bytes != 0;
+    if has_outbound_effect || has_byte_progress {
         DeliveryOutcome::Uncertain
     } else {
         DeliveryOutcome::NotDelivered

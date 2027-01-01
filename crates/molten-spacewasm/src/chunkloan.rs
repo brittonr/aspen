@@ -73,11 +73,9 @@ impl ::spacewasm::WasmStream for BorrowedStream<'_> {
         if chunk.capacity == 0 && chunk.len == 0 {
             return;
         }
-        if !self.loaned
-            || chunk.ptr != self.pointer.as_ptr()
-            || chunk.capacity != self.capacity
-            || chunk.len > chunk.capacity
-        {
+        let has_invalid_chunk =
+            chunk.ptr != self.pointer.as_ptr() || chunk.capacity != self.capacity || chunk.len > chunk.capacity;
+        if !self.loaned || has_invalid_chunk {
             self.poisoned = true;
             return;
         }

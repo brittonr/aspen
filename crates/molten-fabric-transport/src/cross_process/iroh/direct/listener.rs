@@ -120,13 +120,11 @@ impl Acceptor {
             return Err(DirectStreamTerminal::Denied);
         }
         let incoming = self.inner.endpoint.accept().await.ok_or(DirectStreamTerminal::Disconnected)?;
-        let source = match incoming.remote_addr() {
-            iroh::endpoint::IncomingAddr::Ip(address) => ReceiveSource::from(address.ip()),
-            _ => {
-                incoming.refuse();
-                return Err(DirectStreamTerminal::Denied);
-            }
+        let iroh::endpoint::IncomingAddr::Ip(address) = incoming.remote_addr() else {
+            incoming.refuse();
+            return Err(DirectStreamTerminal::Denied);
         };
+        let source = ReceiveSource::from(address.ip());
         self.inner.state =
             apply_cross_process_listener_command(&self.inner.state, &CrossProcessListenerCommand::AcceptSession {
                 callback_generation: self.inner.protocol.generation,

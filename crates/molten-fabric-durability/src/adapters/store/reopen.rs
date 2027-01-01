@@ -57,14 +57,15 @@ impl RedbDurableStateAdapter {
             return Ok(reopened);
         }
         let attempt = rewrite_durable_state(&reopened.database, &read_back);
-        match classify_persistence(DurabilityLevel::MachineLoss, attempt.observation) {
-            PersistenceClassification::Acknowledged(_) => {
-                reopened.health = AdapterHealth::Serving;
-                reopened.state = read_back;
-                reopened.pending = None;
-                reopened.is_reference_trusted = true;
-            }
-            _ => reopened.health = AdapterHealth::Quarantined(QuarantineReason::OutcomeUnknown),
+        if let PersistenceClassification::Acknowledged(_) =
+            classify_persistence(DurabilityLevel::MachineLoss, attempt.observation)
+        {
+            reopened.health = AdapterHealth::Serving;
+            reopened.state = read_back;
+            reopened.pending = None;
+            reopened.is_reference_trusted = true;
+        } else {
+            reopened.health = AdapterHealth::Quarantined(QuarantineReason::OutcomeUnknown);
         }
         Ok(reopened)
     }

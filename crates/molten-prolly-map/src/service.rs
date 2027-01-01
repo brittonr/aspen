@@ -85,15 +85,16 @@ fn discover_blocks(
     let mut blocks = Vec::new();
     let mut decodes = 0_u32;
     while let Some(node_ref) = pending.pop() {
-        if !seen.insert(node_ref.as_str().to_string()) {
+        if !seen.insert(node_ref.clone()) {
             continue;
         }
         if blocks.len() >= max_blocks {
             return Err(ProllyServiceError::Domain(vec![ProllyIssue::GraphLimitExceeded]));
         }
-        let bytes = session.read_block(&node_ref).map_err(ProllyServiceError::Port)?.ok_or_else(|| {
-            ProllyServiceError::Domain(vec![ProllyIssue::MissingBlock(node_ref.as_str().to_string())])
-        })?;
+        let bytes = session
+            .read_block(&node_ref)
+            .map_err(ProllyServiceError::Port)?
+            .ok_or_else(|| missing_block_error(&node_ref))?;
         let block = EncodedBlock {
             node_ref: node_ref.clone(),
             bytes,
@@ -108,6 +109,10 @@ fn discover_blocks(
         blocks.push(block);
     }
     Ok((blocks, decodes))
+}
+
+fn missing_block_error(node_ref: &NodeRef) -> ProllyServiceError {
+    ProllyServiceError::Domain(vec![ProllyIssue::MissingBlock(node_ref.as_str().to_string())])
 }
 
 pub fn publish_prolly_edit(
@@ -182,15 +187,11 @@ pub fn execute_prolly_gc(
     let mut candidates = admission.candidate_unreachable.clone();
     candidates.sort();
     candidates.dedup();
-    if !plan.complete
-        || plan.deletion_authorized
-        || roots != plan.roots
-        || pins != plan.pins
-        || candidates != plan.candidate_unreachable
-        || !admission.generation_current
-        || !admission.retention_policy_allows
-        || !admission.deletion_authority_present
-    {
+    let is_plan_ready = plan.complete && !plan.deletion_authorized;
+    let is_inventory_matched = roots == plan.roots && pins == plan.pins && candidates == plan.candidate_unreachable;
+    let is_admission_valid =
+        admission.generation_current && admission.retention_policy_allows && admission.deletion_authority_present;
+    if !is_plan_ready || !is_inventory_matched || !is_admission_valid {
         return Err(ProllyServiceError::GcAdmissionDenied);
     }
     let expected = ProllyRetentionInventory {
@@ -208,11 +209,11 @@ pub fn execute_prolly_gc(
 }
 
 fn validate_snapshot_from_plan(plan: &EditPlan) -> ProllyServiceResult<()> {
-    if plan.next.snapshot.root.profile_ref != plan.profile_ref
-        || plan.next.snapshot.root.root_ref == plan.prior_root_ref
-            && plan.edit_count > 0
-            && !plan.staged_blocks.is_empty()
-    {
+    let is_profile_mismatch = plan.next.snapshot.root.profile_ref != plan.profile_ref;
+    let is_unchanged_root_with_edits = plan.next.snapshot.root.root_ref == plan.prior_root_ref
+        && plan.edit_count > 0
+        && !plan.staged_blocks.is_empty();
+    if is_profile_mismatch || is_unchanged_root_with_edits {
         return Err(ProllyServiceError::Domain(vec![ProllyIssue::RootProfileMismatch]));
     }
     Ok(())

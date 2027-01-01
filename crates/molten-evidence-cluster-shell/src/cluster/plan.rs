@@ -101,13 +101,17 @@ pub fn parse_manifest(source: &str) -> molten_node_host::error::Result<Vec<Strin
     let mut nodes = Vec::new();
     for line in lines {
         if !line.is_empty() {
-            crate::bounded::push(&mut nodes, line.to_string(), MAX_CLUSTER_MANIFEST_NODES, "cluster manifest node")?;
+            push_manifest_node(&mut nodes, line)?;
         }
     }
     if nodes.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness("cluster manifest has no nodes"));
     }
     Ok(nodes)
+}
+
+fn push_manifest_node(nodes: &mut Vec<String>, line: &str) -> molten_node_host::error::Result<()> {
+    crate::bounded::push(nodes, line.to_string(), MAX_CLUSTER_MANIFEST_NODES, "cluster manifest node")
 }
 
 fn validate_state_root(state_root: &std::path::Path) -> molten_node_host::error::Result<()> {

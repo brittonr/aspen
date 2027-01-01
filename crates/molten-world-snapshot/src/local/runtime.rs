@@ -144,12 +144,11 @@ impl RuntimeStore {
                         molten_node_host::error::Failure::invalid_harness("retained activation generation missing")
                     })?
                     .map_err(store_error)?;
-                if molten_preserves_shell::required_string_field(&fields[0], "retained activation descriptor")?
-                    != descriptor_ref
-                    || previous_generation == 0
-                    || generation < previous_generation
-                    || (generation == previous_generation && previous.value() != activation)
-                {
+                let retained_descriptor =
+                    molten_preserves_shell::required_string_field(&fields[0], "retained activation descriptor")?;
+                let is_generation_valid = previous_generation != 0 && generation >= previous_generation;
+                let is_in_place_change = generation == previous_generation && previous.value() != activation;
+                if retained_descriptor != descriptor_ref || !is_generation_valid || is_in_place_change {
                     return Err(molten_node_host::error::Failure::invalid_harness(
                         "retained activation admission/generation cannot regress or change in place",
                     ));

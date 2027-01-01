@@ -5,6 +5,8 @@
 
 #![forbid(unsafe_code)]
 
+mod cold;
+
 const BENCH_SCHEMA: &str = "molten-mesh-pool-v2-benchmark-receipt-v1";
 const BENCH_FRAMES: usize = 64;
 const WARM_CONCURRENCY: usize = 4;
@@ -115,81 +117,6 @@ fn metrics(samples: &[u64], total_us: u64, handshakes: u64, pool_hits: u64) -> B
     })
 }
 
-async fn bind_legacy(seed: u8, alpns: Vec<Vec<u8>>) -> BenchResult<iroh::Endpoint> {
-    let addr = std::net::SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), 0);
-    let key = iroh::SecretKey::from_bytes(&[seed; molten_fabric_transport::IROH_SECRET_KEY_BYTES]);
-    iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
-        .relay_mode(iroh::RelayMode::Disabled)
-        .dns_resolver(molten_fabric_transport::mesh_shell::build_hardened_dns_resolver())
-        .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
-        .clear_ip_transports()
-        .bind_addr(addr)
-        .map_err(|x| x.to_string())?
-        .secret_key(key)
-        .alpns(alpns)
-        .bind()
-        .await
-        .map_err(|x| x.to_string())
-}
-
-async fn send_bytes(send: &mut iroh::endpoint::SendStream, data: &[u8]) -> BenchResult<()> {
-    send.write_all(&u32::try_from(data.len()).map_err(|x| x.to_string())?.to_le_bytes())
-        .await
-        .map_err(|x| x.to_string())?;
-    send.write_all(data).await.map_err(|x| x.to_string())?;
-    send.finish().map_err(|x| x.to_string())
-}
-
-async fn echo_frame(
-    send: &mut iroh::endpoint::SendStream,
-    recv: &mut iroh::endpoint::RecvStream,
-    out: Option<&[u8]>,
-) -> BenchResult<Vec<u8>> {
-    if let Some(data) = out {
-        send_bytes(send, data).await?;
-    }
-    let mut lb = [0u8; 4];
-    recv.read_exact(&mut lb).await.map_err(|x| x.to_string())?;
-    let mut buf = vec![0u8; usize::try_from(u32::from_le_bytes(lb)).map_err(|x| x.to_string())?];
-    recv.read_exact(&mut buf).await.map_err(|x| x.to_string())?;
-    if out.is_none() {
-        send_bytes(send, &buf).await?;
-    }
-    Ok(buf)
-}
-
-async fn run_cold_echo(payload: &[u8], frames: usize, clock: ClockFn) -> BenchResult<ModeMetrics> {
-    let alpn = molten_fabric_transport::LEGACY_ECHO_ALPN.as_bytes();
-    let (server, client) = (bind_legacy(0xA1, vec![alpn.to_vec()]).await?, bind_legacy(0xA2, Vec::new()).await?);
-    let sock = server.bound_sockets().into_iter().next().ok_or_else(|| "no socket".to_owned())?;
-    let saddr = iroh::EndpointAddr::from_parts(server.id(), [iroh::TransportAddr::Ip(sock)]);
-    let srv_ep = server.clone();
-    let srv_task = tokio::spawn(async move {
-        for _ in 0..frames {
-            let conn = srv_ep.accept().await.ok_or_else(|| "eof".to_owned())?.await.map_err(|x| x.to_string())?;
-            let (mut s, mut r) = conn.accept_bi().await.map_err(|x| x.to_string())?;
-            let _ = echo_frame(&mut s, &mut r, None).await?;
-            conn.closed().await;
-        }
-        Ok::<(), String>(())
-    });
-    let mut samples = Vec::with_capacity(frames);
-    let t0 = clock();
-    for _ in 0..frames {
-        let s0 = clock();
-        let conn = client.connect(saddr.clone(), alpn).await.map_err(|x| x.to_string())?;
-        let (mut s, mut r) = conn.open_bi().await.map_err(|x| x.to_string())?;
-        assert_eq!(echo_frame(&mut s, &mut r, Some(payload)).await?, payload, "echo mismatch");
-        conn.close(iroh::endpoint::VarInt::from_u32(0), b"done");
-        samples.push(us(clock().saturating_duration_since(s0))?);
-    }
-    let total_us = us(clock().saturating_duration_since(t0))?;
-    srv_task.await.map_err(|x| x.to_string())??;
-    client.close().await;
-    server.close().await;
-    metrics(&samples, total_us, u64::try_from(frames).map_err(|x| x.to_string())?, 0)
-}
-
 async fn bind_mesh(seed: u8, tag: &str) -> BenchResult<Mesh> {
     let addr = std::net::SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), 0);
     let key = [seed; molten_fabric_transport::IROH_SECRET_KEY_BYTES];
@@ -211,59 +138,96 @@ async fn send_warm(cli: &Mesh, tgt: &PeerTarget, seq: u64, body: &[u8], clock: C
     Ok(elapsed)
 }
 
-async fn run_warm_pooled(payload: &[u8], frames: usize, clock: ClockFn) -> BenchResult<(ModeMetrics, ModeMetrics)> {
-    let (server, client) = (bind_mesh(0xB1, "srv").await?, bind_mesh(0xB2, "cli").await?);
-    server.admit_peer(admit_entry(client.local_endpoint_id(), "cli")).map_err(|x| x.to_string())?;
-    client.admit_peer(admit_entry(server.local_endpoint_id(), "srv")).map_err(|x| x.to_string())?;
-    let target = server.explicit_target();
-    let ingress = server.spawn_bounded_ingress(molten_fabric_transport::mesh_shell::FaultMode::Normal);
-    let fseq0 = molten_fabric_transport::MeshFrameSequence::new(0);
-    let t0 = molten_fabric_transport::MeshTickMs::new(1);
-    let warm0 = client.send_request(&target, fseq0, payload, t0).await.map_err(|x| x.to_string())?;
-    assert_eq!(warm0.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);
-    assert!(!warm0.is_connection_reused);
-    let mut seq_samples = Vec::with_capacity(frames);
-    let seq_t0 = clock();
-    for idx in 1..=frames {
-        let seq = u64::try_from(idx).map_err(|x| x.to_string())?;
-        seq_samples.push(send_warm(&client, &target, seq, payload, clock).await?);
-    }
-    let seq_us = us(clock().saturating_duration_since(seq_t0))?;
-    let client = std::sync::Arc::new(client);
+async fn run_warm_multiplexed(
+    client: &std::sync::Arc<Mesh>,
+    target: &PeerTarget,
+    payload: &[u8],
+    frames: usize,
+    clock: ClockFn,
+) -> BenchResult<(Vec<u64>, u64)> {
+    let frames_u64 = u64::try_from(frames).map_err(|x| x.to_string())?;
     let body: std::sync::Arc<[u8]> = std::sync::Arc::from(payload);
     let gate = std::sync::Arc::new(tokio::sync::Semaphore::new(WARM_CONCURRENCY));
     let mut tasks = tokio::task::JoinSet::new();
     let mux_t0 = clock();
-    for idx in 1..=frames {
-        let permit = std::sync::Arc::clone(&gate).acquire_owned().await.map_err(|x| x.to_string())?;
-        let (cli, tgt, fb) = (std::sync::Arc::clone(&client), target.clone(), std::sync::Arc::clone(&body));
-        let seq = u64::try_from(frames.saturating_add(idx)).map_err(|x| x.to_string())?;
+    let mut acq_err = None;
+    for idx in 1..=frames_u64 {
+        let permit = match std::sync::Arc::clone(&gate).acquire_owned().await {
+            Ok(p) => p,
+            Err(err) => {
+                acq_err = Some(err);
+                break;
+            }
+        };
+        let (cli, tgt, fb) = (std::sync::Arc::clone(client), target.clone(), std::sync::Arc::clone(&body));
+        let seq = frames_u64.saturating_add(idx);
         tasks.spawn(async move {
             let _p = permit;
             send_warm(&cli, &tgt, seq, &fb, clock).await
         });
     }
-    let mut mux_samples = Vec::with_capacity(frames);
-    while let Some(res) = tasks.join_next().await {
-        mux_samples.push(res.map_err(|x| x.to_string())??);
+    if let Some(err) = acq_err {
+        return Err(err.to_string());
     }
-    let mux_us = us(clock().saturating_duration_since(mux_t0))?;
+    let mut mux_samples = Vec::with_capacity(frames);
+    let mut join_err = None;
+    while let Some(res) = tasks.join_next().await {
+        match res {
+            Ok(Ok(sample)) => mux_samples.push(sample),
+            Ok(Err(msg)) => return Err(msg),
+            Err(err) => {
+                join_err = Some(err);
+                break;
+            }
+        }
+    }
+    if let Some(err) = join_err {
+        return Err(err.to_string());
+    }
+    Ok((mux_samples, us(clock().saturating_duration_since(mux_t0))?))
+}
+
+async fn run_warm_pooled(payload: &[u8], frames: usize, clock: ClockFn) -> BenchResult<(ModeMetrics, ModeMetrics)> {
+    let frames_u64 = u64::try_from(frames).map_err(|x| x.to_string())?;
+    let (server, client) = (bind_mesh(0xB1, "srv").await?, bind_mesh(0xB2, "cli").await?);
+    server.admit_peer(admit_entry(client.local_endpoint_id(), "cli")).map_err(|x| x.to_string())?;
+    client.admit_peer(admit_entry(server.local_endpoint_id(), "srv")).map_err(|x| x.to_string())?;
+    let target = server.explicit_target();
+    let ingress = server.spawn_bounded_ingress(molten_fabric_transport::mesh_shell::FaultMode::Normal);
+    let warm0 = client
+        .send_request(
+            &target,
+            molten_fabric_transport::MeshFrameSequence::new(0),
+            payload,
+            molten_fabric_transport::MeshTickMs::new(1),
+        )
+        .await
+        .map_err(|x| x.to_string())?;
+    assert_eq!(warm0.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);
+    assert!(!warm0.is_connection_reused);
+    let mut seq_samples = Vec::with_capacity(frames);
+    let seq_t0 = clock();
+    for seq in 1..=frames_u64 {
+        seq_samples.push(send_warm(&client, &target, seq, payload, clock).await?);
+    }
+    let seq_us = us(clock().saturating_duration_since(seq_t0))?;
+    let client = std::sync::Arc::new(client);
+    let (mux_samples, mux_us) = run_warm_multiplexed(&client, &target, payload, frames, clock).await?;
     let snap = client.snapshot().await.map_err(|x| x.to_string())?;
-    let hits = u64::try_from(frames).map_err(|x| x.to_string())?;
     assert_eq!(snap.handshakes_completed, 1);
-    assert_eq!(snap.pool_hits, hits.saturating_mul(2));
+    assert_eq!(snap.pool_hits, frames_u64.saturating_mul(2));
     assert_eq!(snap.pending_ack_streams, 0);
     ingress.shutdown().await;
     std::sync::Arc::try_unwrap(client).map_err(|_| "shared".to_owned())?.close().await;
     server.close().await;
-    Ok((metrics(&seq_samples, seq_us, 1, hits)?, metrics(&mux_samples, mux_us, 1, hits)?))
+    Ok((metrics(&seq_samples, seq_us, 1, frames_u64)?, metrics(&mux_samples, mux_us, 1, frames_u64)?))
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn paired_cold_vs_warm_loopback_benchmark_emits_canonical_receipt() -> BenchResult<()> {
     let clock: ClockFn = std::time::Instant::now;
     let payload = vec![0xA5u8; PAYLOAD_BYTES];
-    let cold = run_cold_echo(&payload, BENCH_FRAMES, clock).await?;
+    let cold = cold::run_echo(&payload, BENCH_FRAMES, clock).await?;
     let (warm_seq, warm_mux) = run_warm_pooled(&payload, BENCH_FRAMES, clock).await?;
     let frames_u64 = u64::try_from(BENCH_FRAMES).map_err(|x| x.to_string())?;
     let body = BenchmarkReceiptBody {

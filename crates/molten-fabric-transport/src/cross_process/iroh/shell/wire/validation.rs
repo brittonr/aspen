@@ -81,12 +81,11 @@ pub(in crate::cross_process::quic) fn validate_listener_input(
             "cross-process Iroh listener requires an explicit loopback bind or its admitted unicast bind",
         ));
     }
-    if !input.admission.registration_active
-        || !input.admission.transport_capability_active
-        || !input.admission.protocol_capability_active
-        || !input.admission.profile_active
-        || !input.admission.listener_ready
-    {
+    let has_core_caps = input.admission.registration_active
+        && input.admission.transport_capability_active
+        && input.admission.protocol_capability_active;
+    let is_profile_ready = input.admission.profile_active && input.admission.listener_ready;
+    if !has_core_caps || !is_profile_ready {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "cross-process listener capability admission is not fully active",
         ));

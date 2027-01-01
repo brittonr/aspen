@@ -82,7 +82,7 @@ impl ProllyRetentionPort for LocalProllyBlockStore {
         {
             let (key, _value) =
                 pin.map_err(|error| redb_error(ProllyPortPhase::Readback, ProllyPortFailureKind::Read, error))?;
-            pinned.push(NodeRef::new(key.value().to_string()));
+            pinned.push(node_ref_from_key(key.value()));
         }
         pinned.sort();
         pinned.dedup();
@@ -180,7 +180,7 @@ fn verify_write_retention_inventory(
     {
         let (key, _value) =
             pin.map_err(|error| redb_error(ProllyPortPhase::Deletion, ProllyPortFailureKind::Read, error))?;
-        pinned.push(NodeRef::new(key.value().to_string()));
+        pinned.push(node_ref_from_key(key.value()));
     }
     pinned.sort();
     pinned.dedup();
@@ -195,4 +195,8 @@ fn verify_write_retention_inventory(
         }));
     }
     Ok(None)
+}
+
+fn node_ref_from_key(key: &str) -> NodeRef {
+    NodeRef::new(key.to_string())
 }

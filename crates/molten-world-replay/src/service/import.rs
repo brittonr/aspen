@@ -64,11 +64,10 @@ fn inspect_verification(
 ) -> molten_node_host::error::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
     validate_ref(&verification.observation_ref, "world replay import verification")?;
-    if verification.object_ref != member.object_ref
-        || verification.byte_length != member.byte_length
-        || !verification.canonical
-        || !verification.identity_verified
-    {
+    let is_member_match =
+        verification.object_ref == member.object_ref && verification.byte_length == member.byte_length;
+    let is_verified = verification.canonical && verification.identity_verified;
+    if !is_member_match || !is_verified {
         diagnostics.push(format!("member-verification-failed:{}", member.object_ref));
     }
     if verification.sensitive_plaintext_found {

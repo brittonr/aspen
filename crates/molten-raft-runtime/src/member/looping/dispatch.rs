@@ -145,11 +145,9 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
             return Ok(());
         }
         let collected = self.collect_persistence_batch(next_replica, effects);
-        if collected.truncate_from.is_none()
-            && collected.entries.is_empty()
-            && collected.snapshot_effect.is_none()
-            && collected.hard_state.is_none()
-        {
+        let has_log_writes = collected.truncate_from.is_some() || !collected.entries.is_empty();
+        let has_state_writes = collected.snapshot_effect.is_some() || collected.hard_state.is_some();
+        if !has_log_writes && !has_state_writes {
             return Ok(());
         }
 

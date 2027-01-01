@@ -46,13 +46,14 @@ pub(super) fn observe_path(connection: &iroh::endpoint::Connection) -> Result<Di
             if !path.is_selected() {
                 return None;
             }
-            match path.remote_addr() {
-                iroh::TransportAddr::Ip(address) => Some(Ok(if address.ip().is_loopback() {
+            if let iroh::TransportAddr::Ip(address) = path.remote_addr() {
+                Some(Ok(if address.ip().is_loopback() {
                     DirectStreamPath::DirectLoopback
                 } else {
                     DirectStreamPath::DirectIp
-                })),
-                _ => Some(Err(DirectStreamTerminal::Denied)),
+                }))
+            } else {
+                Some(Err(DirectStreamTerminal::Denied))
             }
         })
         .unwrap_or(Err(DirectStreamTerminal::Denied))
@@ -109,7 +110,11 @@ pub(super) fn finish_session(
             class: match terminal {
                 DirectStreamTerminal::Cancelled => SessionTerminalClass::Cancelled,
                 DirectStreamTerminal::Timeout => SessionTerminalClass::Timeout,
-                _ => SessionTerminalClass::AdapterFailure,
+                DirectStreamTerminal::Clean
+                | DirectStreamTerminal::Denied
+                | DirectStreamTerminal::Disconnected
+                | DirectStreamTerminal::Malformed
+                | DirectStreamTerminal::OverBound => SessionTerminalClass::AdapterFailure,
             },
             delivery_definitive: false,
         }

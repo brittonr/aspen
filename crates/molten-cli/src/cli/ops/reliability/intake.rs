@@ -86,6 +86,23 @@ fn subdirectory(
     listed(&directory, "", MAX_FILE_BYTES, u64::MAX)
 }
 
+fn read_listed_entry(
+    directory: &cap_std::fs::Dir,
+    entry: &cap_std::fs::DirEntry,
+    prefix: &str,
+    limit: u64,
+) -> molten::failures::Result<Option<(String, Vec<u8>)>> {
+    let name = entry.file_name();
+    let name = name
+        .to_str()
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("campaign file name is not UTF-8"))?;
+    let Some(key) = name.strip_prefix(prefix).and_then(|rest| rest.strip_suffix(".json")) else {
+        return Ok(None);
+    };
+    let bytes = member(directory, name, limit)?;
+    Ok(Some((key.to_owned(), bytes)))
+}
+
 /// `<prefix><key>.json` regular files of one directory keyed by `<key>`, each at most `limit` bytes
 /// and together at most `total`.
 fn listed(
@@ -97,19 +114,16 @@ fn listed(
     let mut files = std::collections::BTreeMap::new();
     let mut kept = 0_u64;
     for entry in directory.entries().map_err(molten::failures::Failure::from)? {
-        let name = entry.map_err(molten::failures::Failure::from)?.file_name();
-        let name = name
-            .to_str()
-            .ok_or_else(|| molten::failures::Failure::invalid_harness("campaign file name is not UTF-8"))?;
-        let Some(key) = name.strip_prefix(prefix).and_then(|rest| rest.strip_suffix(".json")) else {
+        let entry = entry.map_err(molten::failures::Failure::from)?;
+        let Some((key, bytes)) = read_listed_entry(directory, &entry, prefix, limit.min(total.saturating_sub(kept)))?
+        else {
             continue;
         };
         if files.len() >= MAX_LISTED_FILES {
             return Err(molten::failures::Failure::invalid_harness("campaign directory exceeds its file bound"));
         }
-        let bytes = member(directory, name, limit.min(total.saturating_sub(kept)))?;
         kept = kept.saturating_add(bytes.len() as u64);
-        files.insert(key.to_owned(), bytes);
+        files.insert(key, bytes);
     }
     Ok(files)
 }

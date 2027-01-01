@@ -91,23 +91,8 @@ impl Observation {
             return Err("malformed-output terminal must retain the actual rejected bytes".into());
         }
         for (index, call) in self.hostcalls.iter().enumerate() {
-            if !matches!(call.name.as_str(), "assert" | "send") {
-                return Err("unknown terminal hostcall".into());
-            }
-            molten_preserves_shell::validate_content_ref(&call.request).map_err(|e| e.to_string())?;
-            molten_preserves_shell::validate_content_ref(&call.authority).map_err(|e| e.to_string())?;
-            match &call.response {
-                Response::Returned(reference) => {
-                    molten_preserves_shell::validate_content_ref(reference).map_err(|e| e.to_string())?;
-                }
-                Response::Failed(error) => {
-                    if index.saturating_add(1) != self.hostcalls.len()
-                        || self.terminal != Terminal::Failed(error.clone())
-                    {
-                        return Err("failed dispatch must be the exact terminal cause and last call".into());
-                    }
-                }
-            }
+            let is_last = index.saturating_add(1) == self.hostcalls.len();
+            validate_hostcall(call, is_last, &self.terminal)?;
         }
         match &self.output {
             Output::Absent => {}
@@ -122,6 +107,25 @@ impl Observation {
         }
         Ok(())
     }
+}
+
+fn validate_hostcall(call: &Hostcall, is_last: bool, terminal: &Terminal) -> Result<(), String> {
+    if !matches!(call.name.as_str(), "assert" | "send") {
+        return Err("unknown terminal hostcall".into());
+    }
+    molten_preserves_shell::validate_content_ref(&call.request).map_err(|e| e.to_string())?;
+    molten_preserves_shell::validate_content_ref(&call.authority).map_err(|e| e.to_string())?;
+    match &call.response {
+        Response::Returned(reference) => {
+            molten_preserves_shell::validate_content_ref(reference).map_err(|e| e.to_string())?;
+        }
+        Response::Failed(error) => {
+            if !is_last || *terminal != Terminal::Failed(error.clone()) {
+                return Err("failed dispatch must be the exact terminal cause and last call".into());
+            }
+        }
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug)]

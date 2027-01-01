@@ -255,16 +255,18 @@ fn run_migrate_fleet(
     specs: Vec<String>,
 ) -> Result<serde_json::Value, crate::store::VcsStoreError> {
     let mut store = crate::store::AspenVcsStore::open(store_dir)?;
-    let mut parsed = Vec::with_capacity(specs.len());
-    for spec in specs {
-        let Some((repo_name, path_str)) = spec.split_once('=') else {
-            return Err(crate::store::VcsStoreError::InvalidData {
-                context: "migrate-fleet --spec".to_string(),
-                message: format!("expected `<repo_name>=<git_dir>`, got `{spec}`"),
-            });
-        };
-        parsed.push((repo_name.to_string(), std::path::PathBuf::from(path_str)));
-    }
+    let parsed = specs
+        .iter()
+        .map(|spec| {
+            let Some((repo_name, path_str)) = spec.split_once('=') else {
+                return Err(crate::store::VcsStoreError::InvalidData {
+                    context: "migrate-fleet --spec".to_string(),
+                    message: format!("expected `<repo_name>=<git_dir>`, got `{spec}`"),
+                });
+            };
+            Ok((repo_name.to_string(), std::path::PathBuf::from(path_str)))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     super::spec::to_json_value(&crate::git_bridge::migrate_fleet(&parsed, &mut store)?)
 }
 

@@ -119,7 +119,7 @@ fn inspect_plaintext(
                     );
                 }
             }
-            _ => {} // Only fixture-owned Unix sockets may be non-regular.
+            molten_node_host::node_state::EntryKind::Symlink | molten_node_host::node_state::EntryKind::Other => {} /* Only fixture-owned Unix sockets may be non-regular. */
         }
     }
     inspected

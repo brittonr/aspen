@@ -50,15 +50,15 @@ pub fn read_local_logical_runtime(
         .as_u64()
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("activation generation missing"))?
         .map_err(store_error)?;
-    if molten_preserves_shell::required_string_field(&fields[0], "activation descriptor")? != canonical.artifact_ref
-        || molten_preserves_shell::required_string_field(&fields[1], "activation destination")?
-            != super::super::local::destination_identity(root)?
-        || molten_preserves_shell::required_string_field(&fields[2], "activation runtime state")?
-            != image.snapshot.snapshot_ref()
-        || molten_preserves_shell::required_string_field(&fields[5], "activation effects")?
-            != "unresolved-effects-not-dispatched"
-        || generation == 0
-    {
+    let is_identity_match = molten_preserves_shell::required_string_field(&fields[0], "activation descriptor")?
+        == canonical.artifact_ref
+        && molten_preserves_shell::required_string_field(&fields[1], "activation destination")?
+            == super::super::local::destination_identity(root)?;
+    let is_runtime_match = molten_preserves_shell::required_string_field(&fields[2], "activation runtime state")?
+        == image.snapshot.snapshot_ref()
+        && molten_preserves_shell::required_string_field(&fields[5], "activation effects")?
+            == "unresolved-effects-not-dispatched";
+    if !is_identity_match || !is_runtime_match || generation == 0 {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "activation readback binding differs from reconstructed runtime",
         ));

@@ -99,7 +99,7 @@ impl DirectoryRoot {
                 super::invalid("node state root must not be a symlink")
             }
             Ok(metadata) if !metadata.is_dir() => super::invalid("node state root must be a directory"),
-            _ => crate::error::Failure::from(error),
+            Ok(_) | Err(_) => crate::error::Failure::from(error),
         })?;
         Ok(Self::from_dir(dir))
     }

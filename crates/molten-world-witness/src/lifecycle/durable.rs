@@ -14,15 +14,16 @@ pub struct Stage {
 
 impl Stage {
     pub fn prepare(input: &crate::Transition<'_>) -> molten_node_host::error::Result<Self> {
-        if input.claim.claim_ref != input.plan.claim_ref
-            || input.claim.claim.branch_id != input.plan.after.branch_id
-            || input.claim.claim.successor_generation != input.plan.after.generation
-            || input.claim.claim.successor_head != input.plan.after.head
-            || input.claim.claim.policy_ref != input.plan.after.policy_ref
-            || input.claim.claim.branch_class != input.plan.after.branch_class
-            || input.claim.claim.expected_generation != input.plan.before.as_ref().map_or(0, |state| state.generation)
-            || input.claim.claim.expected_head.as_ref() != input.plan.before.as_ref().map(|state| &state.head)
-        {
+        let is_target_match = input.claim.claim_ref == input.plan.claim_ref
+            && input.claim.claim.branch_id == input.plan.after.branch_id
+            && input.claim.claim.successor_generation == input.plan.after.generation;
+        let is_policy_match = input.claim.claim.successor_head == input.plan.after.head
+            && input.claim.claim.policy_ref == input.plan.after.policy_ref
+            && input.claim.claim.branch_class == input.plan.after.branch_class;
+        let is_before_match = input.claim.claim.expected_generation
+            == input.plan.before.as_ref().map_or(0, |state| state.generation)
+            && input.claim.claim.expected_head.as_ref() == input.plan.before.as_ref().map(|state| &state.head);
+        if !is_target_match || !is_policy_match || !is_before_match {
             return Err(molten_node_host::error::Failure::invalid_harness(
                 "witness transition substitutes claim facts",
             ));

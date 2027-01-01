@@ -45,45 +45,50 @@ pub fn status(input: &AdapterDiagnosticInput) -> molten_node_host::error::Result
     })
 }
 
-pub fn fabric_crypto_port_descriptors(profile: &Profile) -> Vec<molten_transport_fabric::fabric::FabricPortDescriptor> {
-    let definitions = [
-        (
-            FABRIC_CRYPTO_KEY_PORT_ID,
-            vec!["generate", "resolve", "public-key", "rotate", "revoke", "status"],
-            vec![
-                molten_transport_fabric::fabric::FabricAuthority::DurableState,
-                molten_transport_fabric::fabric::FabricAuthority::Time,
-                molten_transport_fabric::fabric::FabricAuthority::Policy,
-            ],
-        ),
-        (FABRIC_CRYPTO_SIGNATURE_PORT_ID, vec!["sign", "verify"], vec![
-            molten_transport_fabric::fabric::FabricAuthority::Evidence,
-            molten_transport_fabric::fabric::FabricAuthority::Policy,
-        ]),
-    ];
-    let mut descriptors = Vec::with_capacity(FABRIC_CRYPTO_PORT_COUNT);
-    for (port_id, operations, authorities) in definitions {
-        descriptors.push(molten_transport_fabric::fabric::FabricPortDescriptor {
-            schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
-            port_id: port_id.to_string(),
-            version: FABRIC_CRYPTO_PORT_VERSION.to_string(),
-            class: molten_transport_fabric::fabric::FabricPortClass::Authority,
-            operation_classes: operations.into_iter().map(str::to_string).collect(),
-            input_schema_refs: vec![CRYPTO_OPERATION_SCHEMA.to_string()],
-            output_schema_refs: vec![CRYPTO_OUTCOME_SCHEMA.to_string()],
-            authority_requirements: authorities,
-            resource_requirements: vec![
-                molten_transport_fabric::fabric::FabricResource::StorageBytes,
-                molten_transport_fabric::fabric::FabricResource::Memory,
-            ],
-            determinism: molten_transport_fabric::fabric::DeterminismClass::ExternalEffect,
-            replay: molten_transport_fabric::fabric::ReplayClass::RecordedEffectRequired,
-            implementation_profile: profile.profile.profile_id.clone(),
-            conformance_refs: vec![profile.admission_ref.clone(), profile.profile.profile_ref.clone()],
-            non_claims: molten_transport_fabric::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
-            enabled: true,
-        });
+fn build_port_descriptor(
+    profile: &Profile,
+    port_id: &str,
+    operations: &[&str],
+    authorities: Vec<molten_transport_fabric::fabric::FabricAuthority>,
+) -> molten_transport_fabric::fabric::FabricPortDescriptor {
+    molten_transport_fabric::fabric::FabricPortDescriptor {
+        schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
+        port_id: port_id.to_string(),
+        version: FABRIC_CRYPTO_PORT_VERSION.to_string(),
+        class: molten_transport_fabric::fabric::FabricPortClass::Authority,
+        operation_classes: operations.iter().map(|operation| (*operation).to_string()).collect(),
+        input_schema_refs: vec![CRYPTO_OPERATION_SCHEMA.to_string()],
+        output_schema_refs: vec![CRYPTO_OUTCOME_SCHEMA.to_string()],
+        authority_requirements: authorities,
+        resource_requirements: vec![
+            molten_transport_fabric::fabric::FabricResource::StorageBytes,
+            molten_transport_fabric::fabric::FabricResource::Memory,
+        ],
+        determinism: molten_transport_fabric::fabric::DeterminismClass::ExternalEffect,
+        replay: molten_transport_fabric::fabric::ReplayClass::RecordedEffectRequired,
+        implementation_profile: profile.profile.profile_id.clone(),
+        conformance_refs: vec![profile.admission_ref.clone(), profile.profile.profile_ref.clone()],
+        non_claims: molten_transport_fabric::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
+        enabled: true,
     }
+}
+
+pub fn fabric_crypto_port_descriptors(profile: &Profile) -> Vec<molten_transport_fabric::fabric::FabricPortDescriptor> {
+    let mut descriptors = Vec::with_capacity(FABRIC_CRYPTO_PORT_COUNT);
+    descriptors.push(build_port_descriptor(
+        profile,
+        FABRIC_CRYPTO_KEY_PORT_ID,
+        &["generate", "resolve", "public-key", "rotate", "revoke", "status"],
+        vec![
+            molten_transport_fabric::fabric::FabricAuthority::DurableState,
+            molten_transport_fabric::fabric::FabricAuthority::Time,
+            molten_transport_fabric::fabric::FabricAuthority::Policy,
+        ],
+    ));
+    descriptors.push(build_port_descriptor(profile, FABRIC_CRYPTO_SIGNATURE_PORT_ID, &["sign", "verify"], vec![
+        molten_transport_fabric::fabric::FabricAuthority::Evidence,
+        molten_transport_fabric::fabric::FabricAuthority::Policy,
+    ]));
     descriptors
 }
 
@@ -98,7 +103,32 @@ pub(super) fn issue_label(issue: &CryptoIdentityIssue) -> &'static str {
         CryptoIdentityIssue::HandleGenerationStale { .. } => "handle-generation-stale",
         CryptoIdentityIssue::SignatureTooLarge { .. } => "signature-size-invalid",
         CryptoIdentityIssue::SignatureMalformed => "signature-malformed",
-        _ => "crypto-admission-issue",
+        CryptoIdentityIssue::SchemaMismatch(_)
+        | CryptoIdentityIssue::EmptyField(_)
+        | CryptoIdentityIssue::MalformedToken(_)
+        | CryptoIdentityIssue::MalformedRef(_)
+        | CryptoIdentityIssue::CollectionLimitExceeded(_)
+        | CryptoIdentityIssue::DuplicateValue(_)
+        | CryptoIdentityIssue::MissingNonClaim(_)
+        | CryptoIdentityIssue::UnsupportedProductionAlgorithm
+        | CryptoIdentityIssue::FixtureProfileDeniedInProduction
+        | CryptoIdentityIssue::FixtureBackendDeniedInProduction
+        | CryptoIdentityIssue::MissingEntropyProfile
+        | CryptoIdentityIssue::KeySharingPolicyRequired
+        | CryptoIdentityIssue::UnsupportedPurpose(_)
+        | CryptoIdentityIssue::UnsupportedBackend(_)
+        | CryptoIdentityIssue::ZeroGeneration
+        | CryptoIdentityIssue::GenerationNotAdvanced
+        | CryptoIdentityIssue::ProfileMismatch
+        | CryptoIdentityIssue::DomainVersionMismatch
+        | CryptoIdentityIssue::PayloadSchemaMismatch
+        | CryptoIdentityIssue::HandleRefStale
+        | CryptoIdentityIssue::SecretMaterialExposed
+        | CryptoIdentityIssue::BackendUnavailable
+        | CryptoIdentityIssue::UnsafePermissions
+        | CryptoIdentityIssue::RotationPolicyMismatch
+        | CryptoIdentityIssue::RevocationEvidenceRequired
+        | CryptoIdentityIssue::DiagnosticSecretLeak => "crypto-admission-issue",
     }
 }
 

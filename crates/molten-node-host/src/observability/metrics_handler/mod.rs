@@ -158,8 +158,10 @@ impl MetricsScrapeHandler {
         let mut overflow_buckets: std::collections::BTreeMap<Vec<(String, String)>, u64> =
             std::collections::BTreeMap::new();
 
+        let mut scrubbed_labels = Vec::new();
         for sample in samples {
-            let mut scrubbed_labels = Vec::with_capacity(sample.labels.len());
+            scrubbed_labels.clear();
+            scrubbed_labels.reserve(sample.labels.len());
             for (name, value) in &sample.labels {
                 let scrubbed = self.redaction.redact_field(name, value);
                 if scrubbed.is_redacted {

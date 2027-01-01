@@ -72,40 +72,35 @@ impl Parse for ComponentArgs {
 
         while !input.is_empty() {
             let key: syn::Ident = input.parse()?;
-            match key.to_string().as_str() {
-                "name" => {
-                    let _eq: syn::Token![=] = input.parse()?;
-                    let value: syn::LitStr = input.parse()?;
-                    if value.value().trim().is_empty() {
-                        return Err(syn::Error::new(value.span(), "component name must be non-empty"));
+            if key == "name" {
+                let _eq: syn::Token![=] = input.parse()?;
+                let value: syn::LitStr = input.parse()?;
+                if value.value().trim().is_empty() {
+                    return Err(syn::Error::new(value.span(), "component name must be non-empty"));
+                }
+                name = Some(value.value());
+            } else if key == "interfaces" {
+                let content;
+                let _parens = syn::parenthesized!(content in input);
+                let idents = content.parse_terminated(syn::Ident::parse, syn::Token![,])?;
+                for ident in idents {
+                    let spec = InterfaceSpec::from_ident(&ident)?;
+                    if interfaces.contains(&spec) {
+                        return Err(syn::Error::new(ident.span(), "duplicate interface in interfaces(...)"));
                     }
-                    name = Some(value.value());
-                }
-                "interfaces" => {
-                    let content;
-                    let _parens = syn::parenthesized!(content in input);
-                    let idents = content.parse_terminated(syn::Ident::parse, syn::Token![,])?;
-                    for ident in idents {
-                        let spec = InterfaceSpec::from_ident(&ident)?;
-                        if interfaces.contains(&spec) {
-                            return Err(syn::Error::new(ident.span(), "duplicate interface in interfaces(...)"));
-                        }
-                        if interfaces.len() >= MAX_INTERFACES {
-                            return Err(syn::Error::new(ident.span(), "too many interfaces declared"));
-                        }
-                        interfaces.push(spec);
+                    if interfaces.len() >= MAX_INTERFACES {
+                        return Err(syn::Error::new(ident.span(), "too many interfaces declared"));
                     }
+                    interfaces.push(spec);
                 }
-                "sdk" => {
-                    let _eq: syn::Token![=] = input.parse()?;
-                    sdk_path = Some(input.parse()?);
-                }
-                other => {
-                    return Err(syn::Error::new(
-                        key.span(),
-                        format!("unknown attribute option `{other}`; expected `name`, `interfaces(...)`, or `sdk`"),
-                    ));
-                }
+            } else if key == "sdk" {
+                let _eq: syn::Token![=] = input.parse()?;
+                sdk_path = Some(input.parse()?);
+            } else {
+                return Err(syn::Error::new(
+                    key.span(),
+                    format!("unknown attribute option `{key}`; expected `name`, `interfaces(...)`, or `sdk`"),
+                ));
             }
             if input.peek(syn::Token![,]) {
                 let _comma: syn::Token![,] = input.parse()?;

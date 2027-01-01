@@ -67,9 +67,11 @@ fn cleanup_new_leaf(root: &cap_std::fs::Dir, leaf_name: &str) -> Option<String> 
     let mut notes = Vec::new();
     if let Ok(leaf_dir) = root.open_dir_nofollow(leaf_name) {
         for control in ["cpu.max", "memory.max"] {
-            if let Ok(meta) = leaf_dir.symlink_metadata(control)
-                && !meta.file_type().is_symlink()
-                && meta.is_file()
+            let Ok(meta) = leaf_dir.symlink_metadata(control) else {
+                continue;
+            };
+            let is_regular = !meta.file_type().is_symlink() && meta.is_file();
+            if is_regular
                 && let Err(err) = leaf_dir.remove_file(control)
                 && err.kind() != std::io::ErrorKind::NotFound
             {

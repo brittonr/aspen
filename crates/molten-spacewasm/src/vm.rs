@@ -96,6 +96,9 @@ pub(crate) fn decode_failure(error: ::spacewasm::ParseError) -> super::continuat
         ::spacewasm::ValidationError::StackTooLarge | ::spacewasm::ValidationError::ControlFlowTooDeep => {
             super::continuation::Failure::Stack
         }
-        _ => super::continuation::Failure::Denied("module-decode-rejected".into()),
+        other => {
+            let _ = other;
+            super::continuation::Failure::Denied("module-decode-rejected".into())
+        }
     }
 }

@@ -201,15 +201,19 @@ impl VaultPeerMap {
         };
         let mut map = Self::new();
         for (raw_id, raw_machine) in table {
-            let endpoint_id = raw_id
-                .parse::<::iroh::EndpointId>()
-                .map_err(|err| format!("invalid Iroh endpoint id `{raw_id}` in peer map: {err}"))?;
-            let machine = raw_machine
-                .as_str()
-                .ok_or_else(|| format!("peer map entry for `{raw_id}` must be a string machine name"))?;
-            map.insert(endpoint_id, machine.to_owned())?;
+            map.insert_json_entry(raw_id, raw_machine)?;
         }
         Ok(map)
+    }
+
+    fn insert_json_entry(&mut self, raw_id: &str, raw_machine: &serde_json::Value) -> core::result::Result<(), String> {
+        let endpoint_id = raw_id
+            .parse::<::iroh::EndpointId>()
+            .map_err(|err| format!("invalid Iroh endpoint id `{raw_id}` in peer map: {err}"))?;
+        let machine = raw_machine
+            .as_str()
+            .ok_or_else(|| format!("peer map entry for `{raw_id}` must be a string machine name"))?;
+        self.insert(endpoint_id, machine.to_owned())
     }
 }
 

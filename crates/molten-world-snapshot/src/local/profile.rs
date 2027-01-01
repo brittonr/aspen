@@ -1,4 +1,5 @@
-use std::io::Read;
+#[path = "profile/cohort.rs"]
+mod cohort;
 
 use molten_core::world_snapshot::*;
 use preserves::ValueImpl;
@@ -28,71 +29,9 @@ pub fn observe_local_logical_cohort() -> molten_node_host::error::Result<Snapsho
     if let Some(cohort) = cached.as_ref() {
         return Ok(cohort.clone());
     }
-    let cohort = measure_local_logical_cohort()?;
+    let cohort = cohort::measure_local_logical_cohort()?;
     *cached = Some(cohort.clone());
     Ok(cohort)
-}
-
-fn measure_local_logical_cohort() -> molten_node_host::error::Result<SnapshotCohort> {
-    let mut executable = std::fs::File::open("/proc/self/exe").map_err(molten_node_host::error::Failure::from)?;
-    if executable.metadata().map_err(molten_node_host::error::Failure::from)?.len() > 2_147_483_648 {
-        return Err(invalid("runtime executable exceeds measurement bound"));
-    }
-    let mut hasher = blake3::Hasher::new();
-    let mut buffer = [0_u8; 65_536];
-    let mut measured = 0_u64;
-    loop {
-        let count = executable.read(&mut buffer).map_err(molten_node_host::error::Failure::from)?;
-        if count == 0 {
-            break;
-        }
-        measured = measured
-            .checked_add(count as u64)
-            .ok_or_else(|| invalid("runtime executable measurement overflow"))?;
-        if measured > 2_147_483_648 {
-            return Err(invalid("runtime executable grew beyond measurement bound"));
-        }
-        hasher.update(&buffer[..count]);
-    }
-    let build = format!("blake3:{}", hasher.finalize().to_hex());
-    let mut facts = Vec::with_capacity(LOGICAL_COHORT_FACTS.len());
-    for kind in LOGICAL_COHORT_FACTS {
-        let meaning = match kind {
-            CohortFactKind::RuntimeBuild => build.as_str(),
-            CohortFactKind::RuntimeAbi => "runtime-snapshot-v1",
-            CohortFactKind::SchemaSet => "runtime-spine-image-v1/closed-component-projections-v1",
-            CohortFactKind::HandlerSet => "molten-runtime-state/committed-turn",
-            CohortFactKind::TaskModel => "runtime-facets/committed-no-inflight-turn",
-            CohortFactKind::SchedulerProfile => "runtime-state/ordered-pending-message-set",
-            CohortFactKind::TimeProfile => "runtime-state/logical-u64",
-            CohortFactKind::EntropyProfile => "runtime-state/xorshift64-star/noncryptographic",
-            CohortFactKind::EffectProfile => "runtime-state/effect-sequence/unresolved-no-dispatch",
-            _ => return Err(invalid("unsupported local runtime cohort fact")),
-        };
-        let identity =
-            molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("runtime-cohort-fact-v1", vec![
-                molten_preserves_shell::string(kind.as_str()),
-                molten_preserves_shell::string(meaning),
-            ]))?;
-        facts.push(CohortFact { kind: *kind, identity });
-    }
-    let cohort_ref =
-        molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("runtime-cohort-v1", vec![
-            molten_preserves_shell::sequence(
-                facts
-                    .iter()
-                    .map(|f| {
-                        molten_preserves_shell::record("fact", vec![
-                            molten_preserves_shell::string(f.kind.as_str()),
-                            molten_preserves_shell::string(&f.identity),
-                        ])
-                    })
-                    .collect(),
-            ),
-        ]))?;
-    let cohort_ref =
-        molten_core::world_commit::SnapshotCohortRef::new(cohort_ref).map_err(|e| invalid(format!("cohort: {e:?}")))?;
-    Ok(SnapshotCohort { cohort_ref, facts })
 }
 
 impl LogicalRuntimeImage {
@@ -205,7 +144,12 @@ impl LogicalRuntimeImage {
                     molten_preserves_core::build::string(cohort.cohort_ref.as_str()),
                 ]),
                 SnapshotComponentKind::Policy => molten_preserves_core::build::string(&self.policy_ref),
-                _ => return Err(invalid("unsupported runtime image component")),
+                SnapshotComponentKind::MachineDescriptor
+                | SnapshotComponentKind::CpuState
+                | SnapshotComponentKind::Memory
+                | SnapshotComponentKind::DeviceState
+                | SnapshotComponentKind::DiskState
+                | SnapshotComponentKind::BackendState => return Err(invalid("unsupported runtime image component")),
             };
             projections.insert(
                 *kind,

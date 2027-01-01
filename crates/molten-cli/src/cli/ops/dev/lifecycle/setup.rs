@@ -90,6 +90,46 @@ pub(super) fn mint_dev_anchor_and_session(
     })
 }
 
+fn provision_single_dev_node(
+    state_dir: &std::path::Path,
+    idx: usize,
+    node_id: &str,
+    listener_addr: &str,
+    anchor: &molten::delegation::isolation::DevTrustAnchor,
+) -> molten::failures::Result<super::super::receipts::DevNodeStartupRecord> {
+    let node_root = state_dir.join("nodes").join(node_id);
+    let receipts_dir = node_root.join("receipts");
+    std::fs::create_dir_all(&receipts_dir).map_err(molten::failures::Failure::from)?;
+    let node_listener = if idx == 0 {
+        listener_addr.to_owned()
+    } else {
+        pick_ephemeral_loopback_listener()?
+    };
+    let record = super::super::receipts::DevNodeStartupRecord {
+        node_id: node_id.to_owned(),
+        state_root: node_root.display().to_string(),
+        listener_addr: node_listener,
+        trust: String::from(molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL),
+        status: String::from("running"),
+    };
+    let node_receipt_json = serde_json::to_vec_pretty(&serde_json::json!({
+        "schema": molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA,
+        "trust": molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL,
+        "wire_domain": molten::delegation::isolation::DEV_TRUST_WIRE_DOMAIN,
+        "cluster_id": anchor.cluster_id(),
+        "anchor_ref": anchor.anchor_ref(),
+        "node_id": record.node_id,
+        "listener_addr": record.listener_addr,
+        "status": record.status,
+    }))
+    .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
+    super::super::receipts::write_atomic_restricted(
+        &receipts_dir.join(super::super::receipts::DEV_STARTUP_RECEIPT_FILE),
+        &node_receipt_json,
+    )?;
+    Ok(record)
+}
+
 pub(super) fn provision_dev_nodes(
     state_dir: &std::path::Path,
     node_ids: &[String],
@@ -98,37 +138,7 @@ pub(super) fn provision_dev_nodes(
 ) -> molten::failures::Result<Vec<super::super::receipts::DevNodeStartupRecord>> {
     let mut nodes = Vec::with_capacity(node_ids.len());
     for (idx, node_id) in node_ids.iter().enumerate() {
-        let node_root = state_dir.join("nodes").join(node_id);
-        let receipts_dir = node_root.join("receipts");
-        std::fs::create_dir_all(&receipts_dir).map_err(molten::failures::Failure::from)?;
-        let node_listener = if idx == 0 {
-            listener_addr.to_owned()
-        } else {
-            pick_ephemeral_loopback_listener()?
-        };
-        let record = super::super::receipts::DevNodeStartupRecord {
-            node_id: node_id.clone(),
-            state_root: node_root.display().to_string(),
-            listener_addr: node_listener,
-            trust: String::from(molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL),
-            status: String::from("running"),
-        };
-        let node_receipt_json = serde_json::to_vec_pretty(&serde_json::json!({
-            "schema": molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA,
-            "trust": molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL,
-            "wire_domain": molten::delegation::isolation::DEV_TRUST_WIRE_DOMAIN,
-            "cluster_id": anchor.cluster_id(),
-            "anchor_ref": anchor.anchor_ref(),
-            "node_id": record.node_id,
-            "listener_addr": record.listener_addr,
-            "status": record.status,
-        }))
-        .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
-        super::super::receipts::write_atomic_restricted(
-            &receipts_dir.join(super::super::receipts::DEV_STARTUP_RECEIPT_FILE),
-            &node_receipt_json,
-        )?;
-        nodes.push(record);
+        nodes.push(provision_single_dev_node(state_dir, idx, node_id, listener_addr, anchor)?);
     }
     Ok(nodes)
 }
@@ -168,12 +178,10 @@ pub(super) fn resolve_dev_node_ids(
 }
 
 fn validate_node_slug(slug: &str) -> molten::failures::Result<()> {
-    if slug.is_empty()
-        || slug.len() > 64
-        || slug.starts_with('.')
-        || slug.contains("..")
-        || !slug.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
-    {
+    let has_valid_length = !slug.is_empty() && slug.len() <= 64;
+    let has_path_hazard = slug.starts_with('.') || slug.contains("..");
+    let has_valid_chars = slug.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'));
+    if !has_valid_length || has_path_hazard || !has_valid_chars {
         return Err(molten::failures::Failure::invalid_harness(format!("invalid dev node slug `{slug}`")));
     }
     Ok(())

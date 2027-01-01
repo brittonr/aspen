@@ -237,6 +237,31 @@ pub(in super::super) fn run_reserve(args: &super::super::input::ComputeReserveAr
     print_reserve_output(&evidence, &plan, allocation.valid_until, args.json)
 }
 
+fn parse_single_pool_spec(spec: &str) -> molten::failures::Result<(&str, u64)> {
+    let Some((pool_id, qty_str)) = spec.split_once('=') else {
+        return Err(molten::failures::Failure::invalid_harness(format!(
+            "invalid --pool specification '{spec}'; expected POOL_ID=QUANTITY"
+        )));
+    };
+    let qty = qty_str.parse::<u64>().map_err(|_| {
+        molten::failures::Failure::invalid_harness(format!("invalid quantity in --pool specification '{spec}'"))
+    })?;
+    if pool_id.is_empty() || qty == 0 {
+        return Err(molten::failures::Failure::invalid_harness(format!(
+            "invalid empty pool id or zero quantity in '{spec}'"
+        )));
+    }
+    super::super::input::validate_cli_id(pool_id, "pool_id")?;
+    Ok((pool_id, qty))
+}
+
+fn build_pool_claim(pool_id: &str, quantity: u64) -> molten::compute_capacity::Claim {
+    molten::compute_capacity::Claim {
+        pool_id: pool_id.to_string(),
+        quantity,
+    }
+}
+
 pub(in super::super) fn parse_pool_claims(
     raw_specs: &[String],
 ) -> molten::failures::Result<Vec<molten::compute_capacity::Claim>> {
@@ -249,27 +274,11 @@ pub(in super::super) fn parse_pool_claims(
     let mut claims = Vec::with_capacity(raw_specs.len());
     let mut seen = std::collections::BTreeSet::new();
     for spec in raw_specs {
-        let Some((pool_id, qty_str)) = spec.split_once('=') else {
-            return Err(molten::failures::Failure::invalid_harness(format!(
-                "invalid --pool specification '{spec}'; expected POOL_ID=QUANTITY"
-            )));
-        };
-        let qty = qty_str.parse::<u64>().map_err(|_| {
-            molten::failures::Failure::invalid_harness(format!("invalid quantity in --pool specification '{spec}'"))
-        })?;
-        if pool_id.is_empty() || qty == 0 {
-            return Err(molten::failures::Failure::invalid_harness(format!(
-                "invalid empty pool id or zero quantity in '{spec}'"
-            )));
-        }
-        super::super::input::validate_cli_id(pool_id, "pool_id")?;
-        if !seen.insert(pool_id.to_string()) {
+        let (pool_id, qty) = parse_single_pool_spec(spec)?;
+        if !seen.insert(pool_id) {
             return Err(molten::failures::Failure::invalid_harness(format!("duplicate --pool claim for {pool_id}")));
         }
-        claims.push(molten::compute_capacity::Claim {
-            pool_id: pool_id.to_string(),
-            quantity: qty,
-        });
+        claims.push(build_pool_claim(pool_id, qty));
     }
     Ok(claims)
 }

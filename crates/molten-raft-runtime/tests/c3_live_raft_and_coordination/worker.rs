@@ -53,6 +53,20 @@ impl Drop for SpawnedRaftChild {
     }
 }
 
+fn poll_child_ready_once(
+    ready_file: &std::path::Path,
+    child: &mut std::process::Child,
+) -> super::support::TestResult<Option<ChildRaftReady>> {
+    if ready_file.exists() {
+        let raw = std::fs::read(ready_file).map_err(|e| e.to_string())?;
+        return serde_json::from_slice::<ChildRaftReady>(&raw).map(Some).map_err(|e| e.to_string());
+    }
+    if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+        return Err(format!("raft child exited before ready: {status}"));
+    }
+    Ok(None)
+}
+
 pub async fn spawn_raft_child(
     dir: &std::path::Path,
     cfg: ChildRaftConfig,
@@ -75,12 +89,8 @@ pub async fn spawn_raft_child(
     const MAX_READY_POLLS: usize = 664;
     let ready_result = tokio::time::timeout(std::time::Duration::from_secs(READY_TIMEOUT_SECS), async {
         for _ in 0..MAX_READY_POLLS {
-            if ready_file.exists() {
-                let raw = std::fs::read(&ready_file).map_err(|e| e.to_string())?;
-                return serde_json::from_slice::<ChildRaftReady>(&raw).map(Some).map_err(|e| e.to_string());
-            }
-            if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-                return Err(format!("raft child exited before ready: {status}"));
+            if let Some(ready) = poll_child_ready_once(&ready_file, &mut child)? {
+                return Ok(Some(ready));
             }
             tokio::time::sleep(std::time::Duration::from_millis(READY_POLL_MS)).await;
         }

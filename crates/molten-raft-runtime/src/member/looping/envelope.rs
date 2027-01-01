@@ -23,11 +23,10 @@ pub(super) fn send_message<S: RaftStorageBackend, T: RaftTransportBackend>(
     } else {
         None
     };
-    let genesis_seed = if matches!(driver.config.bootstrap_mode, crate::member::BootstrapMode::GenesisSeed { .. })
-        && driver.seeded
-        && matches!(envelope.message, molten_raft_core::model::Message::AppendEntries { .. })
-        && !driver.peers_known_seeded.contains(&envelope.to)
-    {
+    let is_genesis_mode = matches!(driver.config.bootstrap_mode, crate::member::BootstrapMode::GenesisSeed { .. });
+    let is_append_to_unseeded = matches!(envelope.message, molten_raft_core::model::Message::AppendEntries { .. })
+        && !driver.peers_known_seeded.contains(&envelope.to);
+    let genesis_seed = if is_genesis_mode && driver.seeded && is_append_to_unseeded {
         let persisted_seed = if driver.has_genesis_seed {
             driver.store.load_genesis_seed().ok().flatten()
         } else {

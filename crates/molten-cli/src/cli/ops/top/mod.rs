@@ -217,15 +217,24 @@ pub fn render_aspen_top(snapshot: &AspenTopSnapshot) -> String {
         witnesses,
     ));
     for member in &snapshot.members {
-        let rtt = member.rtt_ms.map_or_else(|| String::from("-"), |ms| format!("{ms}ms"));
-        out.push_str(&format!(
-            "  - {:<16} role={:<8} health={:<9} match_index={:<6} rtt={}\n",
-            member.node_id,
-            member.role.as_str(),
-            if member.healthy { "healthy" } else { "unhealthy" },
-            member.match_index,
-            rtt,
-        ));
+        match std::fmt::Write::write_fmt(
+            &mut out,
+            format_args!(
+                "  - {:<16} role={:<8} health={:<9} match_index={:<6} rtt=",
+                member.node_id,
+                member.role.as_str(),
+                if member.healthy { "healthy" } else { "unhealthy" },
+                member.match_index,
+            ),
+        ) {
+            Ok(()) | Err(std::fmt::Error) => {}
+        }
+        match member.rtt_ms {
+            Some(ms) => match std::fmt::Write::write_fmt(&mut out, format_args!("{ms}ms\n")) {
+                Ok(()) | Err(std::fmt::Error) => {}
+            },
+            None => out.push_str("-\n"),
+        }
     }
     out.push_str(&format!(
         "WORKLOADS | actors={} | schedules={} | leases={}\n",

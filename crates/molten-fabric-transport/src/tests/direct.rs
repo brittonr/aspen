@@ -111,7 +111,10 @@ pub(super) fn direct_peer_binding_denies_early_data_and_every_authenticated_bind
             DirectStreamIssue::WrongAlpn => changed.alpn = "other/alpn".to_owned(),
             DirectStreamIssue::StaleGeneration => changed.generation += 1,
             DirectStreamIssue::WrongRole => changed.role = EndpointParticipantRole::Listener,
-            _ => unreachable!("closed test case inventory"),
+            DirectStreamIssue::InvalidProfile
+            | DirectStreamIssue::InvalidBounds
+            | DirectStreamIssue::InvalidPeer
+            | DirectStreamIssue::EarlyData => unreachable!("closed test case inventory"),
         }
         let admitted = gate.admit_inbound(source, changed, 0).expect("cheap gate admits bounded observation");
         assert_eq!(validate_direct_peer(&admitted, &expected, &protocol, true), Err(issue));

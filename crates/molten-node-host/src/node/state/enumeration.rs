@@ -25,11 +25,10 @@ pub(super) fn list_entries(
                 super::MAX_NODE_STATE_ENTRIES
             )));
         }
-        let file_name = entry.file_name();
-        let name = file_name
-            .to_str()
-            .ok_or_else(|| super::invalid("node state entry name must be valid UTF-8"))?
-            .to_string();
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| super::invalid("node state entry name must be valid UTF-8"))?;
         // Publication stages and locks are internal artifacts, never namespace entries.
         if super::publication::is_stage(&name) {
             continue;

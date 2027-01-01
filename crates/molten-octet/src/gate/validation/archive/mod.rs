@@ -63,6 +63,7 @@ pub(in crate::verdict) fn parse_summary_lints(
     };
     let mut lints = OrderedMap::new();
     let mut is_parsing_lints = false;
+    let mut is_bound_exceeded = false;
     for line in summary.text.lines() {
         let trimmed = line.trim();
         if trimmed == "By lint:" {
@@ -79,17 +80,23 @@ pub(in crate::verdict) fn parse_summary_lints(
         let Some(name) = parts.next() else { continue };
         let Some(count) = parts.next() else { continue };
         let Ok(count) = count.parse::<u64>() else { continue };
-        if insert_bounded(&mut lints, name.to_string(), count, MAX_OCTET_SUMMARY_LINTS, "summary lint counts").is_err()
-        {
-            push_diagnostic(diagnostics, "summary lint count exceeds configured bound".to_string());
+        if !insert_summary_lint(&mut lints, name, count) {
+            is_bound_exceeded = true;
             break;
         }
+    }
+    if is_bound_exceeded {
+        push_diagnostic(diagnostics, "summary lint count exceeds configured bound".to_string());
     }
     push_check(checks, "summary-lints-parse", true);
     if lints.is_empty() && summary.text.contains("Findings:") && !summary.text.contains("Findings: 0") {
         push_diagnostic(diagnostics, "summary contains findings but no parseable lint counts".to_string());
     }
     lints
+}
+
+fn insert_summary_lint(lints: &mut OrderedMap<String, u64>, name: &str, count: u64) -> bool {
+    insert_bounded(lints, name.to_string(), count, MAX_OCTET_SUMMARY_LINTS, "summary lint counts").is_ok()
 }
 
 fn push_failed_object_corpus_checks(checks: &mut impl molten_preserves_core::bounded::VecSink<Check>) {
@@ -162,12 +169,9 @@ fn evaluate_object_corpus_receipt(
             "object corpus receipt does not cover required source-gate scope paths".to_string(),
         );
     }
-    if has_supported_schema
-        && has_objects
-        && has_object_set_fingerprint
-        && has_required_source_paths
-        && has_source_scope_paths
-    {
+    let has_valid_header = has_supported_schema && has_objects && has_object_set_fingerprint;
+    let has_valid_coverage = has_required_source_paths && has_source_scope_paths;
+    if has_valid_header && has_valid_coverage {
         Some(receipt)
     } else {
         None
@@ -214,9 +218,12 @@ pub(in crate::verdict) fn octet_fingerprint_evidence_value(
 pub(in crate::verdict) fn object_corpus_coverage_paths(receipt: &ObjectCorpusReceipt) -> Option<Vec<String>> {
     let mut paths = receipt.source_paths.clone()?;
     if let Some(command) = receipt.replay.as_ref().and_then(|replay| replay.command.as_deref()) {
-        for token in command.split_whitespace().filter(|token| token.ends_with(RUST_SOURCE_EXTENSION)) {
-            paths.push(token.to_string());
-        }
+        paths.extend(
+            command
+                .split_whitespace()
+                .filter(|token| token.ends_with(RUST_SOURCE_EXTENSION))
+                .map(str::to_string),
+        );
     }
     paths.sort();
     paths.dedup();

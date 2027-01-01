@@ -172,12 +172,11 @@ pub fn admit(request: Request<'_>) -> Result<Plan, Vec<Blocker>> {
 
 fn check_current(request: &Request<'_>) -> Vec<Blocker> {
     let mut blockers = Vec::new();
-    if !is_nominal_actor(request.actor)
-        || request.actor != request.current.actor
-        || request.generation != request.current.generation
-        || !is_ref(request.authority_ref)
-        || request.authority_ref != request.current.authority_ref
-    {
+    let is_actor_matching = is_nominal_actor(request.actor)
+        && request.actor == request.current.actor
+        && request.generation == request.current.generation;
+    let is_authority_matching = is_ref(request.authority_ref) && request.authority_ref == request.current.authority_ref;
+    if !is_actor_matching || !is_authority_matching {
         blockers.push(Blocker::StaleAuthority);
     }
     if !is_ref(request.resource_ref) || request.resource_ref != request.current.resource_ref {

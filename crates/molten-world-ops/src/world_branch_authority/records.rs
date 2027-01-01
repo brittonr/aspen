@@ -196,13 +196,13 @@ fn validate_receipt(receipt: &WorldBranchAuthorityReceipt) -> molten_node_host::
             "world branch authority receipt evidence is invalid",
         ));
     }
-    if receipt.obligations.is_empty()
-        || receipt.obligations.len() > molten_core::world_branch_authority::MAXIMUM_REALIZATION_EVIDENCE
-        || receipt.obligations.iter().any(|obligation| !valid_obligation(obligation))
-        || !receipt.mode.as_deref().is_none_or(valid_mode)
-        || !valid_diagnostic(&receipt.diagnostic)
-        || !receipt.activation_outcome.as_deref().is_none_or(valid_activation_outcome)
-    {
+    let has_valid_obligations = !receipt.obligations.is_empty()
+        && receipt.obligations.len() <= molten_core::world_branch_authority::MAXIMUM_REALIZATION_EVIDENCE
+        && receipt.obligations.iter().all(|obligation| valid_obligation(obligation));
+    let has_valid_vocab = receipt.mode.as_deref().is_none_or(valid_mode)
+        && valid_diagnostic(&receipt.diagnostic)
+        && receipt.activation_outcome.as_deref().is_none_or(valid_activation_outcome);
+    if !has_valid_obligations || !has_valid_vocab {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world branch authority receipt contains non-closed vocabulary",
         ));

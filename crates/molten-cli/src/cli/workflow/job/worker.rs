@@ -158,9 +158,9 @@ fn evidence_refs(
     for reference in &input.evidence_refs {
         refs.push_unique(reference.clone())?;
     }
-    for reference in [sync_ref, admission_ref, execution_request_ref] {
-        refs.push_unique(reference.to_string())?;
-    }
+    refs.push_unique(sync_ref.to_string())?;
+    refs.push_unique(admission_ref.to_string())?;
+    refs.push_unique(execution_request_ref.to_string())?;
     for reference in &input.peer_bootstrap_refs {
         refs.push_unique(reference.clone())?;
     }

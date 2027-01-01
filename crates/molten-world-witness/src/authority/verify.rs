@@ -46,11 +46,9 @@ pub(super) fn authenticate(
                 && !signer.revoked
                 && signer.authority_admitted
         });
-    if !result.observation.passed
-        || !result.observation.purpose_matches
-        || !result.observation.policy_matches
-        || !is_signer_admitted
-    {
+    let has_valid_observation =
+        result.observation.passed && result.observation.purpose_matches && result.observation.policy_matches;
+    if !has_valid_observation || !is_signer_admitted {
         return Err(super::denied());
     }
     Ok(result)

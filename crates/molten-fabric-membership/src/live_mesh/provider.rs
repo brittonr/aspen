@@ -181,6 +181,7 @@ impl MeshMembershipProvider {
             });
         }
         let mut proposals = Vec::with_capacity(member_count);
+        let detector_reporter = "local-liveness-detector".to_owned();
         let member_ids: Vec<String> = self.authoritative_epoch.view.members.iter().map(|m| m.node_id.clone()).collect();
         for node_id in member_ids {
             let last_seen = self.last_heartbeat_ticks.get(&node_id).copied().unwrap_or(0);
@@ -196,7 +197,7 @@ impl MeshMembershipProvider {
             };
             let obs = super::types::AdvisoryProbeObservation {
                 subject_node_id: node_id.clone(),
-                reporter_node_id: "local-liveness-detector".to_owned(),
+                reporter_node_id: detector_reporter.clone(),
                 class,
                 observed_at_ticks: now_ticks,
                 valid_until_ticks: now_ticks.saturating_add(self.liveness.observation_ttl_ticks),
@@ -205,7 +206,6 @@ impl MeshMembershipProvider {
                 committed_in_raft: false,
             };
             self.advisory_observations.insert(node_id.clone(), obs);
-
             if class == crate::FailureObservationClass::Unavailable && !self.is_already_committed_unavailable(&node_id)
             {
                 if proposals.len() >= MAX_LIVE_MESH_MEMBERS {

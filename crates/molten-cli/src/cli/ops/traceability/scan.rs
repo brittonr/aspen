@@ -188,9 +188,9 @@ fn nextest_profile_field<'a>(
     profile_id: &str,
     field: &str,
 ) -> Outcome<Option<&'a toml::Value>> {
-    let mut current_profile = profile_id.to_string();
+    let mut current_profile = profile_id;
     for _depth in 0..MAX_NEXTEST_PROFILE_INHERITANCE_DEPTH {
-        let Some(table) = nextest_profile_table(config, &current_profile) else {
+        let Some(table) = nextest_profile_table(config, current_profile) else {
             return Ok(None);
         };
         if let Some(value) = table.get(field) {
@@ -199,7 +199,7 @@ fn nextest_profile_field<'a>(
         let Some(parent) = table.get(NEXTEST_INHERITS_FIELD).and_then(|value| value.as_str()) else {
             return Ok(None);
         };
-        current_profile = parent.to_string();
+        current_profile = parent;
     }
     Err(molten::failures::Failure::invalid_harness(format!(
         "profile {profile_id} inheritance exceeds bound"
@@ -212,9 +212,9 @@ fn nextest_profile_nested_field<'a>(
     table_field: &str,
     field: &str,
 ) -> Outcome<Option<&'a toml::Value>> {
-    let mut current_profile = profile_id.to_string();
+    let mut current_profile = profile_id;
     for _depth in 0..MAX_NEXTEST_PROFILE_INHERITANCE_DEPTH {
-        let Some(table) = nextest_profile_table(config, &current_profile) else {
+        let Some(table) = nextest_profile_table(config, current_profile) else {
             return Ok(None);
         };
         if let Some(value) =
@@ -225,7 +225,7 @@ fn nextest_profile_nested_field<'a>(
         let Some(parent) = table.get(NEXTEST_INHERITS_FIELD).and_then(|value| value.as_str()) else {
             return Ok(None);
         };
-        current_profile = parent.to_string();
+        current_profile = parent;
     }
     Err(molten::failures::Failure::invalid_harness(format!(
         "profile {profile_id} inheritance exceeds bound"
@@ -273,16 +273,23 @@ pub(super) fn run_config_lint(input: ConfigLintCommandInput) -> Outcome<()> {
     }
 }
 
+fn read_single_config_lint_file(
+    root: &std::path::Path,
+    relative_path: &str,
+    release_scoped: bool,
+) -> Outcome<molten::config_portability_core::FileRecord> {
+    let contents = std::fs::read_to_string(root.join(relative_path)).map_err(molten::failures::Failure::from)?;
+    Ok(molten::config_portability_core::FileRecord {
+        path: relative_path.to_string(),
+        contents,
+        release_scoped,
+    })
+}
+
 fn read_config_lint_files(root: &std::path::Path) -> Outcome<Vec<molten::config_portability_core::FileRecord>> {
     let mut records = Vec::with_capacity(CONFIG_LINT_FILES.len());
-    for (relative_path, release_scoped) in CONFIG_LINT_FILES {
-        let path = root.join(relative_path);
-        let contents = std::fs::read_to_string(&path).map_err(molten::failures::Failure::from)?;
-        records.push(molten::config_portability_core::FileRecord {
-            path: (*relative_path).to_string(),
-            contents,
-            release_scoped: *release_scoped,
-        });
+    for &(relative_path, release_scoped) in CONFIG_LINT_FILES {
+        records.push(read_single_config_lint_file(root, relative_path, release_scoped)?);
     }
     Ok(records)
 }

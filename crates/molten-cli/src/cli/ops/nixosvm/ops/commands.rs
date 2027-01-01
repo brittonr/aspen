@@ -129,25 +129,39 @@ fn run_validate(input: super::super::def::ValidateInput) -> Outcome<()> {
     }
 }
 
+fn build_artifact_manifest_entry(
+    root: Option<&FilePath>,
+    artifact: &FilePath,
+) -> Outcome<molten::machine::VmEvidenceManifestEntry> {
+    let value = crate::app::shared::io::read_preserves_file(artifact)?;
+    let rendered = molten::codec::to_text(&value)?;
+    Ok(molten::machine::VmEvidenceManifestEntry {
+        path: manifest_path(root, artifact),
+        kind: super::super::io::kind(&rendered).to_string(),
+        content_ref: molten::codec::canonical_hash(&value)?,
+        diagnostic_only: false,
+    })
+}
+
+fn build_log_manifest_entry(
+    root: Option<&FilePath>,
+    log: &FilePath,
+) -> Outcome<molten::machine::VmEvidenceManifestEntry> {
+    Ok(molten::machine::VmEvidenceManifestEntry {
+        path: manifest_path(root, log),
+        kind: "log".to_string(),
+        content_ref: crate::app::shared::io::raw_file_ref(log)?,
+        diagnostic_only: true,
+    })
+}
+
 fn run_manifest(input: super::super::def::ManifestInput) -> Outcome<()> {
     let mut entries = Vec::with_capacity(input.artifacts.len().saturating_add(input.logs.len()));
     for artifact in &input.artifacts {
-        let value = crate::app::shared::io::read_preserves_file(artifact)?;
-        let rendered = molten::codec::to_text(&value)?;
-        entries.push(molten::machine::VmEvidenceManifestEntry {
-            path: manifest_path(input.root.as_ref(), artifact),
-            kind: super::super::io::kind(&rendered).to_string(),
-            content_ref: molten::codec::canonical_hash(&value)?,
-            diagnostic_only: false,
-        });
+        entries.push(build_artifact_manifest_entry(input.root.as_ref(), artifact)?);
     }
     for log in &input.logs {
-        entries.push(molten::machine::VmEvidenceManifestEntry {
-            path: manifest_path(input.root.as_ref(), log),
-            kind: "log".to_string(),
-            content_ref: crate::app::shared::io::raw_file_ref(log)?,
-            diagnostic_only: true,
-        });
+        entries.push(build_log_manifest_entry(input.root.as_ref(), log)?);
     }
     let required_artifacts = parse_required_artifacts(&input.required_artifacts)?;
     let manifest = molten::machine::build_vm_evidence_manifest(&molten::machine::VmEvidenceManifestInput {

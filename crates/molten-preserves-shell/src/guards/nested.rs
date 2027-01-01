@@ -44,7 +44,7 @@ pub(crate) fn validate_checks_boundary_record(
             .ok_or_else(|| boundary_field_error(spec, field_spec.label, "<check string string>", schema_ref))?;
         let name = ensure_string(&check[0], "check name", spec, schema_ref)?;
         let status = ensure_string(&check[1], "check status", spec, schema_ref)?;
-        if !seen.insert(name.to_string()) {
+        if !insert_unique_name(&mut seen, name.as_ref()) {
             return Err(MoltenError::invalid_harness(format!(
                 "{} schema validation deny: duplicate check {name} using schema {}",
                 spec.family, schema_ref
@@ -58,6 +58,10 @@ pub(crate) fn validate_checks_boundary_record(
         })?;
     }
     Ok(())
+}
+
+fn insert_unique_name(seen: &mut std::collections::BTreeSet<String>, name: &str) -> bool {
+    seen.insert(name.to_string())
 }
 
 pub(crate) fn validate_chain_boundary_record(

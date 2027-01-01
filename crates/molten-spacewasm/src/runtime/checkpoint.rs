@@ -118,10 +118,11 @@ impl PortableActorSnapshotV1 {
         hasher.update(&self.linear_memory_pages.to_le_bytes());
         hash_len_prefixed(&mut hasher, self.linear_memory_blake3.as_bytes());
         hasher.update(&(self.globals_canonical.len() as u64).to_le_bytes());
+        let mut val_buf = Vec::with_capacity(9);
         for global in &self.globals_canonical {
             hash_len_prefixed(&mut hasher, global.name.as_bytes());
             hasher.update(&[u8::from(global.mutable)]);
-            let mut val_buf = Vec::with_capacity(9);
+            val_buf.clear();
             global.value.encode_le(&mut val_buf);
             hasher.update(&val_buf);
         }

@@ -212,25 +212,25 @@ pub(super) fn compute_touched_paths(
         new_tree.entries.iter().map(|entry| (entry.path.as_str(), entry)).collect();
 
     let mut touched = std::collections::BTreeSet::new();
-    for (path, old_entry) in &old_by_path {
+    for (&path, old_entry) in &old_by_path {
         match new_by_path.get(path) {
             None => {
-                touched.insert((*path).to_string());
+                touched.insert(path);
             }
             Some(new_entry)
                 if new_entry.blob_digest != old_entry.blob_digest
                     || new_entry.mode != old_entry.mode
                     || new_entry.size_bytes != old_entry.size_bytes =>
             {
-                touched.insert((*path).to_string());
+                touched.insert(path);
             }
             Some(_) => {}
         }
     }
-    for path in new_by_path.keys() {
+    for &path in new_by_path.keys() {
         if !old_by_path.contains_key(path) {
-            touched.insert((*path).to_string());
+            touched.insert(path);
         }
     }
-    Ok(touched.into_iter().collect())
+    Ok(touched.into_iter().map(str::to_string).collect())
 }

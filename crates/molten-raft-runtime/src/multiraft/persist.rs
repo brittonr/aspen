@@ -68,7 +68,15 @@ fn collect_persistence_effects(effects: &[molten_raft_core::model::ReplicaEffect
             | molten_raft_core::model::ReplicaEffect::PersistCommit { .. } => {
                 needs_hard_state = true;
             }
-            _ => {}
+            molten_raft_core::model::ReplicaEffect::FlushLog { .. }
+            | molten_raft_core::model::ReplicaEffect::Send { .. }
+            | molten_raft_core::model::ReplicaEffect::ArmElectionTimer { .. }
+            | molten_raft_core::model::ReplicaEffect::ArmHeartbeatTimer
+            | molten_raft_core::model::ReplicaEffect::RestoreApplicationSnapshot { .. }
+            | molten_raft_core::model::ReplicaEffect::ApplyCommitted { .. }
+            | molten_raft_core::model::ReplicaEffect::ProposalOutcome { .. }
+            | molten_raft_core::model::ReplicaEffect::ReadOutcome { .. }
+            | molten_raft_core::model::ReplicaEffect::LifecycleChanged { .. } => {}
         }
     }
     CollectedEffects {
@@ -88,11 +96,9 @@ pub(super) fn persist_step_effects(
     transient_snapshot_bytes: Option<&[u8]>,
 ) -> Result<(), super::types::MultiRaftRuntimeError> {
     let collected = collect_persistence_effects(effects);
-    if collected.truncate_from.is_none()
-        && collected.entries.is_empty()
-        && collected.snapshot_effect.is_none()
-        && !collected.needs_hard_state
-    {
+    let has_log_writes = collected.truncate_from.is_some() || !collected.entries.is_empty();
+    let has_state_writes = collected.snapshot_effect.is_some() || collected.needs_hard_state;
+    if !has_log_writes && !has_state_writes {
         return Ok(());
     }
 
@@ -177,7 +183,17 @@ pub(super) fn collect_outbound_frames(
                 }
                 snapshot_bytes = ctx.snapshot_bytes.clone();
             }
-            _ => {}
+            molten_raft_core::model::Message::RecoveryQuery { .. }
+            | molten_raft_core::model::Message::RequestVote { .. }
+            | molten_raft_core::model::Message::VoteResponse { .. }
+            | molten_raft_core::model::Message::PreVote { .. }
+            | molten_raft_core::model::Message::PreVoteResponse { .. }
+            | molten_raft_core::model::Message::AppendResponse { .. }
+            | molten_raft_core::model::Message::ReadProbe { .. }
+            | molten_raft_core::model::Message::ReadAcknowledgement { .. }
+            | molten_raft_core::model::Message::SnapshotResponse { .. }
+            | molten_raft_core::model::Message::RebuildRequired { .. }
+            | molten_raft_core::model::Message::TimeoutNow { .. } => {}
         }
 
         frames.push(super::types::ScopedWireFrame {

@@ -14,19 +14,14 @@ impl ExtensionPlacementContext {
         profile: &Profile,
     ) -> molten_node_host::error::Result<Self> {
         let mut bound_ports = Vec::with_capacity(MEMBERSHIP_PORT_COUNT);
-        for port_id in port_ids() {
-            let key = molten_transport_fabric::fabric::FabricPortKey {
-                port_id: port_id.to_string(),
-                version: FABRIC_MEMBERSHIP_PORT_VERSION.to_string(),
-            };
-            if let Some(implementation_profile) = host.bound_port_profile(&key) {
-                if implementation_profile != profile.profile.profile_id {
-                    return Err(molten_node_host::error::Failure::invalid_harness(format!(
-                        "system-extension membership profile {} does not match {}",
-                        implementation_profile, profile.profile.profile_id
-                    )));
-                }
-                bound_ports.push(port_id.to_string());
+        for port_id in [
+            FABRIC_MEMBERSHIP_PORT_ID,
+            FABRIC_FAILURE_OBSERVATION_PORT_ID,
+            FABRIC_PLACEMENT_PORT_ID,
+            FABRIC_ASSIGNMENT_PORT_ID,
+        ] {
+            if let Some(bound_port) = check_bound_port(host, profile, port_id)? {
+                bound_ports.push(bound_port);
             }
         }
         if bound_ports.is_empty() {
@@ -115,56 +110,73 @@ impl ExtensionPlacementContext {
     }
 }
 
+fn check_bound_port<H: MembershipHostDescriptor>(
+    host: &H,
+    profile: &Profile,
+    port_id: &str,
+) -> molten_node_host::error::Result<Option<String>> {
+    let key = molten_transport_fabric::fabric::FabricPortKey {
+        port_id: port_id.to_string(),
+        version: FABRIC_MEMBERSHIP_PORT_VERSION.to_string(),
+    };
+    let Some(implementation_profile) = host.bound_port_profile(&key) else {
+        return Ok(None);
+    };
+    if implementation_profile != profile.profile.profile_id {
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "system-extension membership profile {} does not match {}",
+            implementation_profile, profile.profile.profile_id
+        )));
+    }
+    Ok(Some(port_id.to_string()))
+}
+
 // r[impl molten.fabric_membership.live_sim_parity]
 pub fn port_descriptors(profile: &Profile) -> Vec<molten_transport_fabric::fabric::FabricPortDescriptor> {
     let (provider_determinism, provider_replay) = provider_replay_classes(profile.profile.provider_kind);
-    let definitions = membership_port_definitions(provider_determinism, provider_replay);
-    let mut descriptors = Vec::with_capacity(MEMBERSHIP_PORT_COUNT);
-    for (port_id, class, operations, output_schema, determinism, replay, authorities) in definitions {
-        descriptors.push(molten_transport_fabric::fabric::FabricPortDescriptor {
-            schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
-            port_id: port_id.to_string(),
-            version: FABRIC_MEMBERSHIP_PORT_VERSION.to_string(),
-            class,
-            operation_classes: operations.into_iter().map(str::to_string).collect(),
-            input_schema_refs: vec![MEMBERSHIP_SOURCE_PROFILE_SCHEMA.to_string()],
-            output_schema_refs: vec![output_schema.to_string()],
-            authority_requirements: authorities,
-            resource_requirements: vec![
-                molten_transport_fabric::fabric::FabricResource::Memory,
-                molten_transport_fabric::fabric::FabricResource::LogicalTime,
-            ],
-            determinism,
-            replay,
-            implementation_profile: profile.profile.profile_id.clone(),
-            conformance_refs: vec![profile.admission_ref.clone(), profile.profile.profile_ref.clone()],
-            non_claims: molten_transport_fabric::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
-            enabled: true,
-        });
-    }
-    descriptors
+    membership_port_definitions(provider_determinism, provider_replay)
+        .into_iter()
+        .map(|(port_id, class, operations, output_schema, determinism, replay, authorities)| {
+            molten_transport_fabric::fabric::FabricPortDescriptor {
+                schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
+                port_id: port_id.to_string(),
+                version: FABRIC_MEMBERSHIP_PORT_VERSION.to_string(),
+                class,
+                operation_classes: operations.iter().copied().map(str::to_string).collect(),
+                input_schema_refs: vec![MEMBERSHIP_SOURCE_PROFILE_SCHEMA.to_string()],
+                output_schema_refs: vec![output_schema.to_string()],
+                authority_requirements: authorities,
+                resource_requirements: vec![
+                    molten_transport_fabric::fabric::FabricResource::Memory,
+                    molten_transport_fabric::fabric::FabricResource::LogicalTime,
+                ],
+                determinism,
+                replay,
+                implementation_profile: profile.profile.profile_id.clone(),
+                conformance_refs: vec![profile.admission_ref.clone(), profile.profile.profile_ref.clone()],
+                non_claims: molten_transport_fabric::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
+                enabled: true,
+            }
+        })
+        .collect()
 }
 
 /// A membership port's id, class, operations, output schema, determinism, replay, and authorities.
 type PortDefinition = (
     &'static str,
     molten_transport_fabric::fabric::FabricPortClass,
-    Vec<&'static str>,
+    &'static [&'static str],
     &'static str,
     molten_transport_fabric::fabric::DeterminismClass,
     molten_transport_fabric::fabric::ReplayClass,
     Vec<molten_transport_fabric::fabric::FabricAuthority>,
 );
 
-fn provider_replay_classes(
+const fn provider_replay_classes(
     provider_kind: MembershipProviderKind,
 ) -> (molten_transport_fabric::fabric::DeterminismClass, molten_transport_fabric::fabric::ReplayClass) {
     match provider_kind {
-        MembershipProviderKind::DeterministicSimulation => (
-            molten_transport_fabric::fabric::DeterminismClass::DeterministicWithRecordedInputs,
-            molten_transport_fabric::fabric::ReplayClass::Recompute,
-        ),
-        MembershipProviderKind::Static => (
+        MembershipProviderKind::DeterministicSimulation | MembershipProviderKind::Static => (
             molten_transport_fabric::fabric::DeterminismClass::DeterministicWithRecordedInputs,
             molten_transport_fabric::fabric::ReplayClass::Recompute,
         ),
@@ -183,7 +195,7 @@ fn membership_port_definitions(
         (
             FABRIC_MEMBERSHIP_PORT_ID,
             molten_transport_fabric::fabric::FabricPortClass::Membership,
-            vec!["snapshot", "eligible-members", "readback"],
+            &["snapshot", "eligible-members", "readback"],
             MEMBERSHIP_VIEW_SCHEMA,
             provider_determinism,
             provider_replay,
@@ -195,7 +207,7 @@ fn membership_port_definitions(
         (
             FABRIC_FAILURE_OBSERVATION_PORT_ID,
             molten_transport_fabric::fabric::FabricPortClass::Membership,
-            vec!["observe", "reduce", "readback"],
+            &["observe", "reduce", "readback"],
             FAILURE_OBSERVATION_SCHEMA,
             provider_determinism,
             provider_replay,
@@ -207,7 +219,7 @@ fn membership_port_definitions(
         (
             FABRIC_PLACEMENT_PORT_ID,
             molten_transport_fabric::fabric::FabricPortClass::Placement,
-            vec!["plan", "explain", "compare"],
+            &["plan", "explain", "compare"],
             PLACEMENT_PLAN_SCHEMA,
             molten_transport_fabric::fabric::DeterminismClass::Pure,
             molten_transport_fabric::fabric::ReplayClass::Recompute,
@@ -220,7 +232,7 @@ fn membership_port_definitions(
         (
             FABRIC_ASSIGNMENT_PORT_ID,
             molten_transport_fabric::fabric::FabricPortClass::Placement,
-            vec![
+            &[
                 "propose",
                 "reserve",
                 "assign",
@@ -239,15 +251,6 @@ fn membership_port_definitions(
                 molten_transport_fabric::fabric::FabricAuthority::DurableState,
             ],
         ),
-    ]
-}
-
-fn port_ids() -> [&'static str; MEMBERSHIP_PORT_COUNT] {
-    [
-        FABRIC_MEMBERSHIP_PORT_ID,
-        FABRIC_FAILURE_OBSERVATION_PORT_ID,
-        FABRIC_PLACEMENT_PORT_ID,
-        FABRIC_ASSIGNMENT_PORT_ID,
     ]
 }
 
