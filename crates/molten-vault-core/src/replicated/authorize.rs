@@ -21,95 +21,70 @@ impl super::VaultStateMachine {
         if let Some(min_index) = input.min_log_index
             && self.last_applied_index < min_index
         {
-            self.catalog.record_external_fetch_denial(
-                Some(input.id.clone()),
-                input.machine,
-                Some(input.unit),
+            return self.deny_reveal(
+                input,
                 "stale_vault_state_index",
-                input.now_ms,
+                crate::identity::SecretError::Unauthorized(alloc::format!(
+                    "vault replica is stale (last_applied_index={} < required={min_index})",
+                    self.last_applied_index
+                )),
             );
-            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
-                "vault replica is stale (last_applied_index={} < required={min_index})",
-                self.last_applied_index
-            )));
         }
-
         if let Some(expected_epoch) = input.expected_kek_epoch
             && self.kek_epoch != expected_epoch
         {
-            self.catalog.record_external_fetch_denial(
-                Some(input.id.clone()),
-                input.machine,
-                Some(input.unit),
+            return self.deny_reveal(
+                input,
                 "stale_kek_epoch",
-                input.now_ms,
+                crate::identity::SecretError::Unauthorized(alloc::format!(
+                    "vault KEK epoch {} does not match required epoch {expected_epoch}",
+                    self.kek_epoch
+                )),
             );
-            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
-                "vault KEK epoch {} does not match required epoch {expected_epoch}",
-                self.kek_epoch
-            )));
         }
+        self.check_reveal_revocations(input)?;
 
-        if self.catalog.is_machine_revoked(input.machine) {
-            self.catalog.record_external_fetch_denial(
-                Some(input.id.clone()),
-                input.machine,
-                Some(input.unit),
+        self.catalog.authorize_fetch_with_capability(&crate::ledger::FetchAuthorizationInput {
+            id: input.id,
+            machine: input.machine,
+            unit: input.unit,
+            capability_token: input.capability_token,
+            capability_key: input.capability_key,
+            now_ms: input.now_ms,
+        })
+    }
+
+    fn check_reveal_revocations(
+        &mut self,
+        input: &super::RevealAuthorizationInput<'_>,
+    ) -> core::result::Result<(), crate::identity::SecretError> {
+        if self.catalog.is_machine_revoked(input.machine) || self.is_principal_revoked(input.machine) {
+            return self.deny_reveal(
+                input,
                 "machine_revoked",
-                input.now_ms,
+                crate::identity::SecretError::MachineRevoked(alloc::format!("machine `{}` is revoked", input.machine)),
             );
-            return Err(crate::identity::SecretError::MachineRevoked(alloc::format!(
-                "machine `{}` is revoked",
-                input.machine
-            )));
         }
-
         if self.is_principal_revoked(input.principal) {
-            self.catalog.record_external_fetch_denial(
-                Some(input.id.clone()),
-                input.machine,
-                Some(input.unit),
+            return self.deny_reveal(
+                input,
                 "principal_revoked",
-                input.now_ms,
+                crate::identity::SecretError::Unauthorized(alloc::format!(
+                    "principal `{}` is revoked",
+                    input.principal
+                )),
             );
-            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
-                "principal `{}` is revoked",
-                input.principal
-            )));
         }
-
-        if self.is_principal_revoked(input.machine) {
-            self.catalog.record_external_fetch_denial(
-                Some(input.id.clone()),
-                input.machine,
-                Some(input.unit),
-                "machine_revoked",
-                input.now_ms,
-            );
-            return Err(crate::identity::SecretError::MachineRevoked(alloc::format!(
-                "machine `{}` is revoked",
-                input.machine
-            )));
-        }
-
         if let Some(grant_id) = input.grant_id {
             super::validate_principal_label(grant_id)?;
             if self.is_grant_revoked(grant_id) {
-                self.catalog.record_external_fetch_denial(
-                    Some(input.id.clone()),
-                    input.machine,
-                    Some(input.unit),
+                return self.deny_reveal(
+                    input,
                     "grant_revoked",
-                    input.now_ms,
+                    crate::identity::SecretError::Unauthorized(alloc::format!("grant `{grant_id}` is revoked")),
                 );
-                return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
-                    "grant `{grant_id}` is revoked"
-                )));
             }
         }
-
-        // Verify capability token grant revocation BEFORE mutating catalog audit state so a
-        // revoked capability attempt never leaves a spurious `Allowed` audit event.
         if let (Some(token), Some(key)) = (input.capability_token, input.capability_key)
             && let Ok(verified) = crate::tokens::verify_capability_token(&crate::tokens::VerifyCapabilityInput {
                 key,
@@ -121,26 +96,31 @@ impl super::VaultStateMachine {
             })
             && self.is_grant_revoked(&verified.claims.token_id)
         {
-            self.catalog.record_external_fetch_denial(
-                Some(input.id.clone()),
-                input.machine,
-                Some(input.unit),
+            return self.deny_reveal(
+                input,
                 "capability_grant_revoked",
-                input.now_ms,
+                crate::identity::SecretError::Unauthorized(alloc::format!(
+                    "capability grant `{}` is revoked",
+                    verified.claims.token_id
+                )),
             );
-            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
-                "capability grant `{}` is revoked",
-                verified.claims.token_id
-            )));
         }
+        Ok(())
+    }
 
-        self.catalog.authorize_fetch_with_capability(&crate::ledger::FetchAuthorizationInput {
-            id: input.id,
-            machine: input.machine,
-            unit: input.unit,
-            capability_token: input.capability_token,
-            capability_key: input.capability_key,
-            now_ms: input.now_ms,
-        })
+    fn deny_reveal<T>(
+        &mut self,
+        input: &super::RevealAuthorizationInput<'_>,
+        reason: &str,
+        error: crate::identity::SecretError,
+    ) -> core::result::Result<T, crate::identity::SecretError> {
+        self.catalog.record_external_fetch_denial(
+            Some(input.id.clone()),
+            input.machine,
+            Some(input.unit),
+            reason,
+            input.now_ms,
+        );
+        Err(error)
     }
 }

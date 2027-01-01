@@ -2,6 +2,16 @@
 
 impl super::runner::CrossIsaChaosSim {
     pub(super) fn run_all_phases(&mut self) -> (bool, bool) {
+        self.run_phase1_x86_and_sigkill();
+        if !self.run_phase2_migrate_to_arm() {
+            return (false, false);
+        }
+        let is_disk_loss_recovered = self.run_phase3_disk_loss_recovery();
+        let is_x86_to_arm_to_x86 = self.run_phase4_migrate_back_to_x86();
+        (is_disk_loss_recovered, is_x86_to_arm_to_x86)
+    }
+
+    fn run_phase1_x86_and_sigkill(&mut self) {
         // Phase 1: aspen1 (x86_64-linux, idx 1) owns actor at epoch 1 under asymmetric partition + SIGKILL.
         self.record_trace("place-actor-x86", 1, 1, 0, 0);
         self.network.block_link(1, 0, &mut self.stats);
@@ -23,13 +33,15 @@ impl super::runner::CrossIsaChaosSim {
             }
         }
         self.network.clear_links_for(1);
+    }
 
+    fn run_phase2_migrate_to_arm(&mut self) -> bool {
         // Phase 2: Live Cross-ISA Migration x86_64-linux (aspen1) -> aarch64-linux (britton-mac-pro, idx
         // 4).
         let is_corrupt = self.config.probe == super::super::types::ChaosFaultProbe::InjectSnapshotCorruption;
         if let Err(violation) = self.migrate_portable(1, 4, is_corrupt) {
             self.snapshot_corruption = Some(violation);
-            return (false, false);
+            return false;
         }
         if self.config.probe == super::super::types::ChaosFaultProbe::InjectSplitBrain {
             self.record_ownership(1, 1);
@@ -50,7 +62,10 @@ impl super::runner::CrossIsaChaosSim {
             let delta = (self.rng.next_range(23) as i64) + 1;
             let _ = self.commit_on_owner(4, 2, format!("arm-e2-cmd-{i}"), delta, false);
         }
+        true
+    }
 
+    fn run_phase3_disk_loss_recovery(&mut self) -> bool {
         // Phase 3: SIGKILL + single-member-disk-loss on an x86_64 voter while aarch64-linux leads.
         let victim_idx = if self.rng.next_range(2) == 0 { 2 } else { 3 }; // aspen2 or aspen3
         self.nodes[victim_idx].sigkill();
@@ -76,12 +91,15 @@ impl super::runner::CrossIsaChaosSim {
             self.stats.disk_loss_recoveries = self.stats.disk_loss_recoveries.saturating_add(1);
         }
         self.record_trace("disk-loss-rebuilt", victim_idx, 2, self.next_seq, rebuilt_val);
+        is_disk_loss_recovered
+    }
 
+    fn run_phase4_migrate_back_to_x86(&mut self) -> bool {
         // Phase 4: Live Cross-ISA Migration back aarch64-linux (britton-mac-pro, idx 4) -> x86_64-linux
         // (aspen2, idx 2).
         if let Err(violation) = self.migrate_portable(4, 2, false) {
             self.snapshot_corruption = Some(violation);
-            return (is_disk_loss_recovered, false);
+            return false;
         }
 
         // SIGKILL + restart britton-mac-pro; stale epoch 2 write is rejected.
@@ -121,14 +139,13 @@ impl super::runner::CrossIsaChaosSim {
             self.record_trace("unauthorized-effect-denied", 2, 3, self.next_seq, 0);
         }
 
-        let is_x86_to_arm_to_x86 = self.migrations.len() == 2
+        self.migrations.len() == 2
             && self.migrations[0].from_arch == super::super::types::SimNodeArch::X86_64Linux
             && self.migrations[0].to_arch == super::super::types::SimNodeArch::Aarch64Linux
             && self.migrations[1].from_arch == super::super::types::SimNodeArch::Aarch64Linux
             && self.migrations[1].to_arch == super::super::types::SimNodeArch::X86_64Linux
             && self.lease.owner == 2
-            && self.lease.epoch == 3;
-        (is_disk_loss_recovered, is_x86_to_arm_to_x86)
+            && self.lease.epoch == 3
     }
 
     pub(super) fn verify_invariants(

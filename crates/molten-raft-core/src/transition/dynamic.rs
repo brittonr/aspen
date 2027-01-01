@@ -37,15 +37,14 @@ pub fn has_committed_in_current_term(state: &ReplicaState) -> bool {
 }
 
 /// Propose a single-server Raft §4.1 membership change on a `live-raft-dynamic-v1` leader.
-pub(super) fn handle_propose_config_change(
+fn validate_config_change_preconditions(
     state: &ReplicaState,
-    request_ref: String,
-    change: crate::reconfig::ConfigChange,
-    config_ref: String,
-) -> crate::denial::Result<ReplicaTransition> {
+    request_ref: &str,
+    config_ref: &str,
+) -> crate::denial::Result<()> {
     validation::ensure_running(state)?;
-    validation::validate_content_ref(&request_ref, "Raft config proposal request ref")?;
-    validation::validate_content_ref(&config_ref, "Raft dynamic config ref")?;
+    validation::validate_content_ref(request_ref, "Raft config proposal request ref")?;
+    validation::validate_content_ref(config_ref, "Raft dynamic config ref")?;
     if !state.engine_profile.is_dynamic() {
         return Err(crate::denial::ReplicaError::Denied(
             "static live Raft profile forbids dynamic membership reconfiguration",
@@ -61,12 +60,22 @@ pub(super) fn handle_propose_config_change(
             "dynamic Raft leader must commit an entry in its current term before proposing a membership change",
         ));
     }
-    if uses_reserved_noop_ref(&request_ref, &config_ref, &config_ref) {
+    if uses_reserved_noop_ref(request_ref, config_ref, config_ref) {
         return Err(crate::denial::ReplicaError::Denied("dynamic Raft config proposal uses a reserved ref"));
     }
     if state.log.len() >= state.profile.max_log_entries {
         return Err(crate::denial::ReplicaError::Denied("dynamic Raft log bound reached"));
     }
+    Ok(())
+}
+
+pub(super) fn handle_propose_config_change(
+    state: &ReplicaState,
+    request_ref: String,
+    change: crate::reconfig::ConfigChange,
+    config_ref: String,
+) -> crate::denial::Result<ReplicaTransition> {
+    validate_config_change_preconditions(state, &request_ref, &config_ref)?;
 
     let mut next = state.clone();
     let index = support::last_log_index(&next)

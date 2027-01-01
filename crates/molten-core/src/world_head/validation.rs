@@ -57,6 +57,16 @@ pub fn plan_world_head_transition(request: &WorldHeadPlanRequest) -> WorldHeadDe
         });
     }
 
+    plan_advance_transition(request, &history, successor_event, after, currentness)
+}
+
+fn plan_advance_transition(
+    request: &WorldHeadPlanRequest,
+    history: &super::choregraph::ChoregraphWorldHistory,
+    successor_event: choregraph_history::identity::EventId,
+    after: super::WorldHeadState,
+    currentness: super::WorldHeadCurrentnessClass,
+) -> WorldHeadDecision {
     let Some(current) = request.current.as_ref() else {
         return WorldHeadDecision::Denied(vec![WorldHeadIssue::CurrentHeadRequired]);
     };
@@ -68,15 +78,14 @@ pub fn plan_world_head_transition(request: &WorldHeadPlanRequest) -> WorldHeadDe
         head: current_event,
         generation: current.generation,
     };
-    let mutation =
-        plan_branch_advance(&history.graph, &branch, request.claim.expected_generation, current_event, successor_event);
-    let Ok(mutation) = mutation else {
+    let Ok(mutation) =
+        plan_branch_advance(&history.graph, &branch, request.claim.expected_generation, current_event, successor_event)
+    else {
         return WorldHeadDecision::Denied(vec![WorldHeadIssue::ChoregraphDenied]);
     };
     if mutation.after.generation != request.claim.successor_generation {
         return WorldHeadDecision::Denied(vec![WorldHeadIssue::SkippedGeneration]);
     }
-
     WorldHeadDecision::Admitted(WorldHeadTransitionPlan {
         claim_ref: request.claim_ref.clone(),
         before: Some(current.clone()),

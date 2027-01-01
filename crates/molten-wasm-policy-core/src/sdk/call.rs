@@ -189,18 +189,20 @@ fn decode_request_variant(
                 value: super::reply::expect_u64(&args[1], "telemetry.emit.value")?,
             })
         }
-        other => {
-            let payload = args
-                .first()
-                .and_then(|v| match v {
-                    molten_preserves_core::model::PackedValue::ByteString(b) => Some(b.clone()),
-                    _ => None,
-                })
-                .unwrap_or_default();
-            Ok(EffectRequest::Unknown {
-                effect_id: other.to_string(),
-                payload,
-            })
-        }
+        other => Ok(decode_unknown_request(other, args)),
+    }
+}
+
+fn decode_unknown_request(effect_id: &str, args: &[molten_preserves_core::model::PackedValue]) -> EffectRequest {
+    let payload = args
+        .first()
+        .and_then(|v| match v {
+            molten_preserves_core::model::PackedValue::ByteString(b) => Some(b.clone()),
+            _ => None,
+        })
+        .unwrap_or_default();
+    EffectRequest::Unknown {
+        effect_id: effect_id.to_string(),
+        payload,
     }
 }

@@ -116,57 +116,7 @@ impl FederatedDataspaceState {
         &mut self,
         assertion: FederatedAssertion,
     ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
-        check_token("origin_node", &assertion.origin_node)?;
-        check_token("facet_id", &assertion.facet_id)?;
-        if let Some(cap) = assertion.capability_id.as_deref() {
-            check_token("capability_id", cap)?;
-        }
-        if assertion.lease_expires_tick <= self.logical_tick {
-            return Err(FederatedDataspaceError::LeaseAlreadyExpired {
-                now_tick: self.logical_tick,
-                lease_expires_tick: assertion.lease_expires_tick,
-            });
-        }
-        if let Some(retracted_through) = self.peer_retracted_through_epoch(&assertion.origin_node)
-            && assertion.lease_epoch <= retracted_through
-        {
-            return Err(FederatedDataspaceError::StaleLeaseEpoch {
-                origin_node: assertion.origin_node,
-                min_epoch: retracted_through.saturating_add(1),
-                presented_epoch: assertion.lease_epoch,
-            });
-        }
-        if let Some(fence) = self.facet_session_fence(&assertion.origin_node, &assertion.facet_id)
-            && fence.is_stale(assertion.lease_epoch)
-        {
-            return Err(FederatedDataspaceError::StaleLeaseEpoch {
-                origin_node: assertion.origin_node,
-                min_epoch: fence.min_admitted_generation(),
-                presented_epoch: assertion.lease_epoch,
-            });
-        }
-        self.check_tombstones(&assertion)?;
-
-        let key = assertion.key();
-        if let Some(existing) = self.assertions.get(&key)
-            && assertion.lease_epoch < existing.lease_epoch
-        {
-            return Err(FederatedDataspaceError::StaleLeaseEpoch {
-                origin_node: assertion.origin_node,
-                min_epoch: existing.lease_epoch,
-                presented_epoch: assertion.lease_epoch,
-            });
-        }
-        let is_new_key = !self.assertions.contains_key(&key);
-        if is_new_key && self.assertions.len() >= MAX_FEDERATED_ASSERTIONS {
-            return Err(FederatedDataspaceError::CapacityExceeded("assertions"));
-        }
-        if is_new_key {
-            let peer_count = self.assertions.keys().filter(|k| k.origin_node == assertion.origin_node).count();
-            if peer_count >= self.interest_policy.max_assertions_per_peer {
-                return Err(FederatedDataspaceError::CapacityExceeded("peer-assertions"));
-            }
-        }
+        let key = self.validate_assert_admission(&assertion)?;
 
         let was_visible = self.is_value_visible(&assertion.value);
         let origin_node = assertion.origin_node.clone();
@@ -183,21 +133,87 @@ impl FederatedDataspaceState {
             });
         }
 
-        let mut notifications = Vec::new();
-        if !was_visible {
-            for observer in &self.observers {
-                if crate::dataspace::staging::observe_value_matches(&observer.pattern, &value) {
-                    notifications.push(FederatedNotification::Asserted {
-                        observer_node: observer.observer_node.clone(),
-                        observer_facet: observer.facet_id.clone(),
-                        origin_node: origin_node.clone(),
-                        origin_facet: origin_facet.clone(),
-                        value: value.clone(),
-                    });
-                }
+        if was_visible {
+            Ok(Vec::new())
+        } else {
+            Ok(self.notify_newly_visible(&origin_node, &origin_facet, &value))
+        }
+    }
+
+    fn validate_assert_admission(
+        &self,
+        assertion: &FederatedAssertion,
+    ) -> Result<FederatedAssertionKey, FederatedDataspaceError> {
+        check_token("origin_node", &assertion.origin_node)?;
+        check_token("facet_id", &assertion.facet_id)?;
+        if let Some(cap) = assertion.capability_id.as_deref() {
+            check_token("capability_id", cap)?;
+        }
+        if assertion.lease_expires_tick <= self.logical_tick {
+            return Err(FederatedDataspaceError::LeaseAlreadyExpired {
+                now_tick: self.logical_tick,
+                lease_expires_tick: assertion.lease_expires_tick,
+            });
+        }
+        if let Some(retracted_through) = self.peer_retracted_through_epoch(&assertion.origin_node)
+            && assertion.lease_epoch <= retracted_through
+        {
+            return Err(FederatedDataspaceError::StaleLeaseEpoch {
+                origin_node: assertion.origin_node.clone(),
+                min_epoch: retracted_through.saturating_add(1),
+                presented_epoch: assertion.lease_epoch,
+            });
+        }
+        if let Some(fence) = self.facet_session_fence(&assertion.origin_node, &assertion.facet_id)
+            && fence.is_stale(assertion.lease_epoch)
+        {
+            return Err(FederatedDataspaceError::StaleLeaseEpoch {
+                origin_node: assertion.origin_node.clone(),
+                min_epoch: fence.min_admitted_generation(),
+                presented_epoch: assertion.lease_epoch,
+            });
+        }
+        self.check_tombstones(assertion)?;
+
+        let key = assertion.key();
+        if let Some(existing) = self.assertions.get(&key)
+            && assertion.lease_epoch < existing.lease_epoch
+        {
+            return Err(FederatedDataspaceError::StaleLeaseEpoch {
+                origin_node: assertion.origin_node.clone(),
+                min_epoch: existing.lease_epoch,
+                presented_epoch: assertion.lease_epoch,
+            });
+        }
+        if !self.assertions.contains_key(&key) {
+            if self.assertions.len() >= MAX_FEDERATED_ASSERTIONS {
+                return Err(FederatedDataspaceError::CapacityExceeded("assertions"));
+            }
+            let peer_count = self.assertions.keys().filter(|k| k.origin_node == assertion.origin_node).count();
+            if peer_count >= self.interest_policy.max_assertions_per_peer {
+                return Err(FederatedDataspaceError::CapacityExceeded("peer-assertions"));
             }
         }
-        Ok(notifications)
+        Ok(key)
+    }
+
+    fn notify_newly_visible(
+        &self,
+        origin_node: &str,
+        origin_facet: &str,
+        value: &RuntimeValue,
+    ) -> Vec<FederatedNotification> {
+        self.observers
+            .iter()
+            .filter(|observer| crate::dataspace::staging::observe_value_matches(&observer.pattern, value))
+            .map(|observer| FederatedNotification::Asserted {
+                observer_node: observer.observer_node.clone(),
+                observer_facet: observer.facet_id.clone(),
+                origin_node: origin_node.to_owned(),
+                origin_facet: origin_facet.to_owned(),
+                value: value.clone(),
+            })
+            .collect()
     }
 
     /// Explicitly retract one peer's facet-scoped assertion and notify matching observers if no

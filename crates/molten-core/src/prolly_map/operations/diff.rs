@@ -84,13 +84,31 @@ pub fn diff_maps_reference(
             selects_merge_winner: false,
         });
     }
-    let max_records = left_read.entries.len().saturating_add(right_read.entries.len());
-    let capacity = usize::try_from(profile.limits.max_diff_records).map_or(max_records, |limit| limit.min(max_records));
+    let records = merge_sorted_entries(&left_read.entries, &right_read.entries, profile.limits.max_diff_records)?;
+    Ok(MapDiff {
+        left_root_ref: left.root.root_ref.clone(),
+        right_root_ref: right.root.root_ref.clone(),
+        records,
+        shared_node_count,
+        validation,
+        comparison,
+        complete: true,
+        selects_merge_winner: false,
+    })
+}
+
+fn merge_sorted_entries(
+    left_entries: &[SemanticEntry],
+    right_entries: &[SemanticEntry],
+    max_diff_records: u32,
+) -> Result<Vec<DiffRecord>, Vec<ProllyIssue>> {
+    let max_records = left_entries.len().saturating_add(right_entries.len());
+    let capacity = usize::try_from(max_diff_records).map_or(max_records, |limit| limit.min(max_records));
     let mut records = Vec::with_capacity(capacity);
     let mut left_index = 0_usize;
     let mut right_index = 0_usize;
-    while left_index < left_read.entries.len() || right_index < right_read.entries.len() {
-        match (left_read.entries.get(left_index), right_read.entries.get(right_index)) {
+    while left_index < left_entries.len() || right_index < right_entries.len() {
+        match (left_entries.get(left_index), right_entries.get(right_index)) {
             (Some(left_entry), Some(right_entry)) => match left_entry.key.cmp(&right_entry.key) {
                 core::cmp::Ordering::Less => {
                     records.push(removed(left_entry));
@@ -118,20 +136,11 @@ pub fn diff_maps_reference(
             }
             (None, None) => break,
         }
-        if length_exceeds(records.len(), profile.limits.max_diff_records) {
+        if length_exceeds(records.len(), max_diff_records) {
             return Err(vec![ProllyIssue::DiffLimitExceeded]);
         }
     }
-    Ok(MapDiff {
-        left_root_ref: left.root.root_ref.clone(),
-        right_root_ref: right.root.root_ref.clone(),
-        records,
-        shared_node_count,
-        validation,
-        comparison,
-        complete: true,
-        selects_merge_winner: false,
-    })
+    Ok(records)
 }
 
 fn shared_nodes(left: &MapReadResult, right: &MapReadResult) -> Result<u32, Vec<ProllyIssue>> {
@@ -199,32 +208,8 @@ impl DiffComparison<'_, '_> {
                 }
                 (Some(DiffItem::Node { .. }), _) => self.expand(Side::Left, &mut left_items)?,
                 (_, Some(DiffItem::Node { .. })) => self.expand(Side::Right, &mut right_items)?,
-                (Some(DiffItem::Entry(left_entry)), Some(DiffItem::Entry(right_entry))) => {
-                    match left_entry.key.cmp(&right_entry.key) {
-                        core::cmp::Ordering::Less => {
-                            self.records.push(removed(left_entry));
-                            left_items.pop_front();
-                        }
-                        core::cmp::Ordering::Greater => {
-                            self.records.push(added(right_entry));
-                            right_items.pop_front();
-                        }
-                        core::cmp::Ordering::Equal => {
-                            if left_entry.value != right_entry.value {
-                                self.records.push(modified(left_entry, right_entry));
-                            }
-                            left_items.pop_front();
-                            right_items.pop_front();
-                        }
-                    }
-                }
-                (Some(DiffItem::Entry(left_entry)), None) => {
-                    self.records.push(removed(left_entry));
-                    left_items.pop_front();
-                }
-                (None, Some(DiffItem::Entry(right_entry))) => {
-                    self.records.push(added(right_entry));
-                    right_items.pop_front();
+                (Some(DiffItem::Entry(_)), _) | (_, Some(DiffItem::Entry(_))) => {
+                    self.consume_front_entries(&mut left_items, &mut right_items);
                 }
             }
             if length_exceeds(self.records.len(), self.profile.limits.max_diff_records) {
@@ -232,6 +217,39 @@ impl DiffComparison<'_, '_> {
             }
         }
         Ok(())
+    }
+
+    fn consume_front_entries(&mut self, left_items: &mut VecDeque<DiffItem>, right_items: &mut VecDeque<DiffItem>) {
+        match (left_items.front(), right_items.front()) {
+            (Some(DiffItem::Entry(left_entry)), Some(DiffItem::Entry(right_entry))) => {
+                match left_entry.key.cmp(&right_entry.key) {
+                    core::cmp::Ordering::Less => {
+                        self.records.push(removed(left_entry));
+                        left_items.pop_front();
+                    }
+                    core::cmp::Ordering::Greater => {
+                        self.records.push(added(right_entry));
+                        right_items.pop_front();
+                    }
+                    core::cmp::Ordering::Equal => {
+                        if left_entry.value != right_entry.value {
+                            self.records.push(modified(left_entry, right_entry));
+                        }
+                        left_items.pop_front();
+                        right_items.pop_front();
+                    }
+                }
+            }
+            (Some(DiffItem::Entry(left_entry)), None) => {
+                self.records.push(removed(left_entry));
+                left_items.pop_front();
+            }
+            (None, Some(DiffItem::Entry(right_entry))) => {
+                self.records.push(added(right_entry));
+                right_items.pop_front();
+            }
+            _ => {}
+        }
     }
 
     fn expand(&mut self, side: Side, items: &mut VecDeque<DiffItem>) -> Result<(), Vec<ProllyIssue>> {

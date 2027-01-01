@@ -35,8 +35,22 @@ impl super::types::RaftFenceToken {
 impl super::ReplicatedCoordinationState {
     /// Encode this state into a canonical deterministic [`PackedValue`] snapshot.
     pub fn to_packed_value(&self) -> molten_preserves_core::model::PackedValue {
-        let locks = self
-            .locks
+        molten_preserves_core::build::record(REPLICATED_SNAPSHOT_RECORD_LABEL, vec![
+            molten_preserves_core::build::string(REPLICATED_COORDINATION_SNAPSHOT_SCHEMA),
+            molten_preserves_core::build::u64_value(self.last_applied_index),
+            molten_preserves_core::build::u64_value(self.last_applied_term),
+            molten_preserves_core::build::u64_value(self.next_fence_sequence),
+            molten_preserves_core::build::u64_value(self.logical_tick),
+            molten_preserves_core::build::sequence(self.encode_locks()),
+            molten_preserves_core::build::sequence(self.encode_semaphores()),
+            molten_preserves_core::build::sequence(self.encode_counters()),
+            molten_preserves_core::build::sequence(self.encode_elections()),
+            molten_preserves_core::build::sequence(self.encode_fences()),
+        ])
+    }
+
+    fn encode_locks(&self) -> Vec<molten_preserves_core::model::PackedValue> {
+        self.locks
             .iter()
             .map(|(key, entry)| {
                 molten_preserves_core::build::record("lock-entry", vec![
@@ -46,10 +60,11 @@ impl super::ReplicatedCoordinationState {
                     molten_preserves_core::build::u64_value(entry.lease_expires_tick),
                 ])
             })
-            .collect();
+            .collect()
+    }
 
-        let semaphores = self
-            .semaphores
+    fn encode_semaphores(&self) -> Vec<molten_preserves_core::model::PackedValue> {
+        self.semaphores
             .iter()
             .map(|(key, sem)| {
                 let holders = sem
@@ -70,10 +85,11 @@ impl super::ReplicatedCoordinationState {
                     molten_preserves_core::build::sequence(holders),
                 ])
             })
-            .collect();
+            .collect()
+    }
 
-        let counters = self
-            .counters
+    fn encode_counters(&self) -> Vec<molten_preserves_core::model::PackedValue> {
+        self.counters
             .iter()
             .map(|(key, value)| {
                 molten_preserves_core::build::record("counter-entry", vec![
@@ -81,10 +97,11 @@ impl super::ReplicatedCoordinationState {
                     molten_preserves_core::model::PackedValue::from(*value),
                 ])
             })
-            .collect();
+            .collect()
+    }
 
-        let elections = self
-            .elections
+    fn encode_elections(&self) -> Vec<molten_preserves_core::model::PackedValue> {
+        self.elections
             .iter()
             .map(|(group, entry)| {
                 molten_preserves_core::build::record("election-entry", vec![
@@ -94,10 +111,11 @@ impl super::ReplicatedCoordinationState {
                     molten_preserves_core::build::u64_value(entry.lease_expires_tick),
                 ])
             })
-            .collect();
+            .collect()
+    }
 
-        let fences = self
-            .highest_fence_by_resource
+    fn encode_fences(&self) -> Vec<molten_preserves_core::model::PackedValue> {
+        self.highest_fence_by_resource
             .iter()
             .map(|(resource, fence)| {
                 molten_preserves_core::build::record("fence-hwm", vec![
@@ -105,20 +123,7 @@ impl super::ReplicatedCoordinationState {
                     fence.to_packed_value(),
                 ])
             })
-            .collect();
-
-        molten_preserves_core::build::record(REPLICATED_SNAPSHOT_RECORD_LABEL, vec![
-            molten_preserves_core::build::string(REPLICATED_COORDINATION_SNAPSHOT_SCHEMA),
-            molten_preserves_core::build::u64_value(self.last_applied_index),
-            molten_preserves_core::build::u64_value(self.last_applied_term),
-            molten_preserves_core::build::u64_value(self.next_fence_sequence),
-            molten_preserves_core::build::u64_value(self.logical_tick),
-            molten_preserves_core::build::sequence(locks),
-            molten_preserves_core::build::sequence(semaphores),
-            molten_preserves_core::build::sequence(counters),
-            molten_preserves_core::build::sequence(elections),
-            molten_preserves_core::build::sequence(fences),
-        ])
+            .collect()
     }
 
     /// Encode this state into canonical packed Preserves bytes for Raft snapshot persistence.

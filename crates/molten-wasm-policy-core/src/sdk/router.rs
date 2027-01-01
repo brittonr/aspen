@@ -75,37 +75,7 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
             request_ref: crate::refs::content_ref(&encoded_request),
             payload_bytes: super::usize_to_u64(encoded_request.len()),
         };
-        let Some(capability) = ctx.capability else {
-            let effect_id = ctx.effect_id.clone();
-            return self.deny(
-                ctx,
-                0,
-                super::EffectAuditOutcome::DeniedUndeclared,
-                super::EffectDispatchError::UndeclaredEffect { effect_id },
-            );
-        };
-        if !self.allowlist.allows(capability) {
-            let actor_id = self.actor_id.clone();
-            return self.deny(
-                ctx,
-                0,
-                super::EffectAuditOutcome::DeniedCapability,
-                super::EffectDispatchError::CapabilityDenied { actor_id, capability },
-            );
-        }
-        if ctx.payload_bytes > self.budget.max_payload_bytes {
-            let observed = ctx.payload_bytes;
-            return self.deny(
-                ctx,
-                0,
-                super::EffectAuditOutcome::DeniedPayloadLimit,
-                super::EffectDispatchError::PayloadLimitExceeded {
-                    observed,
-                    limit: self.budget.max_payload_bytes,
-                },
-            );
-        }
-        let (next_effects, fuel_cost, next_fuel_spent) = match self.check_turn_limits(ctx.payload_bytes) {
+        let (next_effects, fuel_cost, next_fuel_spent) = match self.authorize_request(&ctx) {
             Ok(plan) => plan,
             Err((outcome, error)) => return self.deny(ctx, 0, outcome, error),
         };
@@ -141,6 +111,33 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                 )
             }
         }
+    }
+
+    fn authorize_request(
+        &self,
+        ctx: &DispatchContext,
+    ) -> Result<(u32, u64, u64), (super::EffectAuditOutcome, super::EffectDispatchError)> {
+        let Some(capability) = ctx.capability else {
+            return Err((super::EffectAuditOutcome::DeniedUndeclared, super::EffectDispatchError::UndeclaredEffect {
+                effect_id: ctx.effect_id.clone(),
+            }));
+        };
+        if !self.allowlist.allows(capability) {
+            return Err((super::EffectAuditOutcome::DeniedCapability, super::EffectDispatchError::CapabilityDenied {
+                actor_id: self.actor_id.clone(),
+                capability,
+            }));
+        }
+        if ctx.payload_bytes > self.budget.max_payload_bytes {
+            return Err((
+                super::EffectAuditOutcome::DeniedPayloadLimit,
+                super::EffectDispatchError::PayloadLimitExceeded {
+                    observed: ctx.payload_bytes,
+                    limit: self.budget.max_payload_bytes,
+                },
+            ));
+        }
+        self.check_turn_limits(ctx.payload_bytes)
     }
 
     fn check_turn_limits(

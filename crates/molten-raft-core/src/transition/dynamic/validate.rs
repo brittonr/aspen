@@ -71,50 +71,10 @@ pub(super) fn validate_dynamic_message_payload(
 ) -> crate::denial::Result<()> {
     match message {
         Message::AppendEntries { entries, .. } => {
-            if snapshot_config.is_some() {
-                return Err(crate::denial::ReplicaError::Denied(
-                    "AppendEntries dynamic message cannot carry a snapshot config boundary",
-                ));
-            }
-            let expected_count = entries.iter().filter(|entry| entry.is_config_change()).count();
-            if config_entries.len() != expected_count {
-                return Err(crate::denial::ReplicaError::Denied(
-                    "dynamic AppendEntries config payload count does not match log config entries",
-                ));
-            }
-            for entry in entries.iter().filter(|entry| entry.is_config_change()) {
-                let is_matched = config_entries.iter().any(|cfg| {
-                    cfg.log_index == entry.index && cfg.term == entry.term && cfg.config.config_ref == entry.command_ref
-                });
-                if !is_matched {
-                    return Err(crate::denial::ReplicaError::Denied(
-                        "dynamic AppendEntries config payload does not match log entry",
-                    ));
-                }
-            }
-            Ok(())
+            validate_append_entries_config_payload(entries, config_entries, snapshot_config)
         }
         Message::InstallSnapshot { snapshot, .. } => {
-            if !config_entries.is_empty() {
-                return Err(crate::denial::ReplicaError::Denied(
-                    "InstallSnapshot dynamic message cannot carry log config entries",
-                ));
-            }
-            let Some(boundary) = snapshot_config else {
-                return Err(crate::denial::ReplicaError::Denied(
-                    "InstallSnapshot dynamic message requires a SnapshotConfigBoundary",
-                ));
-            };
-            if boundary.last_included_index != snapshot.last_included_index
-                || boundary.last_included_term != snapshot.last_included_term
-                || boundary.config.config_epoch != snapshot.config_epoch
-                || boundary.config.config_ref != snapshot.membership_ref
-            {
-                return Err(crate::denial::ReplicaError::Denied(
-                    "InstallSnapshot SnapshotConfigBoundary disagrees with snapshot header",
-                ));
-            }
-            Ok(())
+            validate_install_snapshot_config_payload(snapshot, config_entries, snapshot_config)
         }
         Message::RecoveryQuery { .. }
         | Message::RecoveryReport { .. }
@@ -136,4 +96,60 @@ pub(super) fn validate_dynamic_message_payload(
             Ok(())
         }
     }
+}
+
+fn validate_append_entries_config_payload(
+    entries: &[ReplicatedEntry],
+    config_entries: &[crate::reconfig::ConfigLogEntry],
+    snapshot_config: Option<&crate::reconfig::SnapshotConfigBoundary>,
+) -> crate::denial::Result<()> {
+    if snapshot_config.is_some() {
+        return Err(crate::denial::ReplicaError::Denied(
+            "AppendEntries dynamic message cannot carry a snapshot config boundary",
+        ));
+    }
+    let expected_count = entries.iter().filter(|entry| entry.is_config_change()).count();
+    if config_entries.len() != expected_count {
+        return Err(crate::denial::ReplicaError::Denied(
+            "dynamic AppendEntries config payload count does not match log config entries",
+        ));
+    }
+    for entry in entries.iter().filter(|entry| entry.is_config_change()) {
+        let is_matched = config_entries.iter().any(|cfg| {
+            cfg.log_index == entry.index && cfg.term == entry.term && cfg.config.config_ref == entry.command_ref
+        });
+        if !is_matched {
+            return Err(crate::denial::ReplicaError::Denied(
+                "dynamic AppendEntries config payload does not match log entry",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_install_snapshot_config_payload(
+    snapshot: &ReplicaSnapshot,
+    config_entries: &[crate::reconfig::ConfigLogEntry],
+    snapshot_config: Option<&crate::reconfig::SnapshotConfigBoundary>,
+) -> crate::denial::Result<()> {
+    if !config_entries.is_empty() {
+        return Err(crate::denial::ReplicaError::Denied(
+            "InstallSnapshot dynamic message cannot carry log config entries",
+        ));
+    }
+    let Some(boundary) = snapshot_config else {
+        return Err(crate::denial::ReplicaError::Denied(
+            "InstallSnapshot dynamic message requires a SnapshotConfigBoundary",
+        ));
+    };
+    if boundary.last_included_index != snapshot.last_included_index
+        || boundary.last_included_term != snapshot.last_included_term
+        || boundary.config.config_epoch != snapshot.config_epoch
+        || boundary.config.config_ref != snapshot.membership_ref
+    {
+        return Err(crate::denial::ReplicaError::Denied(
+            "InstallSnapshot SnapshotConfigBoundary disagrees with snapshot header",
+        ));
+    }
+    Ok(())
 }

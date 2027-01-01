@@ -167,18 +167,26 @@ pub(super) fn report(
     Ok(())
 }
 
-fn receive(transition: &mut MessagePlan<'_>, from: String, message: Message) -> crate::denial::Result<()> {
-    // Typed simulation ingress must pass the same validation as live wire ingress.
+fn validate_recovery_report_envelope(
+    transition: &MessagePlan<'_>,
+    from: &str,
+    message: &Message,
+) -> crate::denial::Result<()> {
     crate::transition::wire::validate_envelope(
         &ReplicaMessageEnvelope {
             group_binding_ref: transition.next.profile.group_binding_ref.clone(),
             service_generation: transition.next.profile.service_generation,
-            from: from.clone(),
+            from: from.to_owned(),
             to: transition.next.node_id.clone(),
             message: message.clone(),
         },
         transition.identity,
-    )?;
+    )
+}
+
+fn receive(transition: &mut MessagePlan<'_>, from: String, message: Message) -> crate::denial::Result<()> {
+    // Typed simulation ingress must pass the same validation as live wire ingress.
+    validate_recovery_report_envelope(transition, &from, &message)?;
     let Message::RecoveryReport {
         term,
         round_ref,

@@ -217,10 +217,33 @@ pub fn admit_native_ingress(
             active: instance.lifecycle.generation.get(),
         });
     }
-    let payload_bytes = u64::try_from(ingress.payload.bytes.len());
+    issues.extend(validate_ingress_payload(profile, ingress));
+    if !instance.is_accepting_ingress {
+        issues.push(NativeHostIssue::IngressStopped);
+    }
+    if !issues.is_empty() {
+        return Err(issues);
+    }
+    Ok(NativeIngressAdmission {
+        request_ref: ingress.request_ref.clone(),
+        generation: ingress.generation,
+        acknowledgement_ref: native_identity_ref(&[
+            "ingress-ack-v2",
+            &ingress.request_ref,
+            &ingress.service_id,
+            &ingress.generation.to_string(),
+        ]),
+    })
+}
+
+fn validate_ingress_payload(
+    profile: &AdmittedNativeHostProfile,
+    ingress: &NativeIngressEnvelope,
+) -> Vec<NativeHostIssue> {
+    let mut issues = Vec::new();
     let maximum_payload_bytes =
         profile.profile.max_callback_input_bytes.min(profile.profile.max_materialized_value_bytes);
-    match payload_bytes {
+    match u64::try_from(ingress.payload.bytes.len()) {
         Ok(payload_bytes) => {
             if payload_bytes > maximum_payload_bytes {
                 issues.push(NativeHostIssue::CallbackBytesExceeded {
@@ -241,22 +264,7 @@ pub fn admit_native_ingress(
     if observed_payload_ref != ingress.payload.value_ref {
         issues.push(NativeHostIssue::ValueIdentityMismatch("payload"));
     }
-    if !instance.is_accepting_ingress {
-        issues.push(NativeHostIssue::IngressStopped);
-    }
-    if !issues.is_empty() {
-        return Err(issues);
-    }
-    Ok(NativeIngressAdmission {
-        request_ref: ingress.request_ref.clone(),
-        generation: ingress.generation,
-        acknowledgement_ref: native_identity_ref(&[
-            "ingress-ack-v2",
-            &ingress.request_ref,
-            &ingress.service_id,
-            &ingress.generation.to_string(),
-        ]),
-    })
+    issues
 }
 
 // r[impl molten.system_extension.native_host.effect_completion_value]

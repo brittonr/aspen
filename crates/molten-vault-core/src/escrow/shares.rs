@@ -51,6 +51,44 @@ pub fn reconstruct_root_kek_two_of_four(
         )));
     }
 
+    let (raw_shares, participating_slots, participating_indices) = validate_primary_domain_shares(shares)?;
+
+    let kek = crate::threshold::combine_cluster_kek(&raw_shares).map_err(|err| {
+        crate::identity::SecretError::Crypto(alloc::format!("2-of-4 KEK reconstruction failed: {err}"))
+    })?;
+    drop(raw_shares);
+
+    let actual_commitment = crate::threshold::compute_kek_commitment(kek.as_bytes());
+    if !crate::identity::encoding::ct_eq_bytes(&actual_commitment, &expected_commitment) {
+        return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+            "reconstructed Cluster KEK does not match expected root commitment",
+        )));
+    }
+
+    let kek_commitment_blake3 = crate::identity::encoding::encode_lower_hex(&actual_commitment);
+    let receipt_ref =
+        compute_domain_kek_receipt_ref(&participating_slots, &participating_indices, &kek_commitment_blake3, now_ms);
+    let receipt = super::DomainThresholdKekReceipt {
+        schema: alloc::string::String::from(super::DOMAIN_THRESHOLD_KEK_RECEIPT_SCHEMA),
+        participating_slots,
+        participating_indices,
+        kek_commitment_blake3,
+        reconstructed_at_ms: now_ms,
+        receipt_ref,
+    };
+    Ok((kek, receipt))
+}
+
+fn validate_primary_domain_shares(
+    shares: &[super::DomainAssignedKekShare],
+) -> core::result::Result<
+    (
+        alloc::vec::Vec<crate::threshold::KekShare>,
+        alloc::vec::Vec<super::CustodyDomainSlot>,
+        alloc::vec::Vec<u8>,
+    ),
+    crate::identity::SecretError,
+> {
     let mut seen_slots = alloc::collections::BTreeSet::new();
     let mut raw_shares = alloc::vec::Vec::with_capacity(shares.len());
     let mut participating_slots = alloc::vec::Vec::with_capacity(shares.len());
@@ -83,31 +121,7 @@ pub fn reconstruct_root_kek_two_of_four(
         participating_slots.push(item.domain_slot);
         participating_indices.push(item.share.index);
     }
-
-    let kek = crate::threshold::combine_cluster_kek(&raw_shares).map_err(|err| {
-        crate::identity::SecretError::Crypto(alloc::format!("2-of-4 KEK reconstruction failed: {err}"))
-    })?;
-    drop(raw_shares);
-
-    let actual_commitment = crate::threshold::compute_kek_commitment(kek.as_bytes());
-    if !crate::identity::encoding::ct_eq_bytes(&actual_commitment, &expected_commitment) {
-        return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
-            "reconstructed Cluster KEK does not match expected root commitment",
-        )));
-    }
-
-    let kek_commitment_blake3 = crate::identity::encoding::encode_lower_hex(&actual_commitment);
-    let receipt_ref =
-        compute_domain_kek_receipt_ref(&participating_slots, &participating_indices, &kek_commitment_blake3, now_ms);
-    let receipt = super::DomainThresholdKekReceipt {
-        schema: alloc::string::String::from(super::DOMAIN_THRESHOLD_KEK_RECEIPT_SCHEMA),
-        participating_slots,
-        participating_indices,
-        kek_commitment_blake3,
-        reconstructed_at_ms: now_ms,
-        receipt_ref,
-    };
-    Ok((kek, receipt))
+    Ok((raw_shares, participating_slots, participating_indices))
 }
 
 fn compute_domain_kek_receipt_ref(

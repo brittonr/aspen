@@ -112,15 +112,43 @@ impl VcsStateMachine {
         }
 
         let outcome = match cmd {
-            VcsCommand::RegisterCommit { commit } => self.apply_register_commit(commit)?,
-            VcsCommand::RegisterObjects { digests } => self.apply_register_objects(digests),
+            VcsCommand::AcquireWorkspaceLease { .. }
+            | VcsCommand::FlushWorkspaceOverlay { .. }
+            | VcsCommand::ReleaseWorkspaceLease { .. }
+            | VcsCommand::ExpireWorkspaceLeases { .. } => self.apply_workspace_command(log_index, term, cmd)?,
+            VcsCommand::AppendJjOp { .. } | VcsCommand::UpsertCob { .. } => {
+                self.apply_collab_command(log_index, term, cmd)?
+            }
+            other => self.apply_ref_or_policy_command(log_index, term, other)?,
+        };
+
+        self.last_applied_index = log_index;
+        self.last_applied_term = term;
+        let state_digest = self.state_digest();
+        Ok(VcsApplyReceipt {
+            log_index,
+            term,
+            state_digest,
+            outcome,
+        })
+    }
+
+    fn apply_ref_or_policy_command(
+        &mut self,
+        log_index: u64,
+        term: u64,
+        cmd: VcsCommand,
+    ) -> Result<VcsApplyOutcome, VcsStateError> {
+        match cmd {
+            VcsCommand::RegisterCommit { commit } => self.apply_register_commit(commit),
+            VcsCommand::RegisterObjects { digests } => Ok(self.apply_register_objects(digests)),
             VcsCommand::SetPolicy { policy } => {
                 self.policy = policy;
-                VcsApplyOutcome::PolicyUpdated
+                Ok(VcsApplyOutcome::PolicyUpdated)
             }
             VcsCommand::RevokeUcanGrant { grant_digest } => {
                 self.policy.revoked_ucan_grants.insert(grant_digest.clone());
-                VcsApplyOutcome::UcanGrantRevoked { grant_digest }
+                Ok(VcsApplyOutcome::UcanGrantRevoked { grant_digest })
             }
             VcsCommand::BootstrapImportRef {
                 repo,
@@ -132,7 +160,7 @@ impl VcsStateMachine {
                 ref_name,
                 commit_digest,
                 git_oid,
-            })?,
+            }),
             VcsCommand::AdvanceRef {
                 repo,
                 ref_name,
@@ -149,7 +177,18 @@ impl VcsStateMachine {
                 proof_bundle,
                 is_force_allowed: allow_force,
                 touched_paths,
-            })?,
+            }),
+            other => self.apply_collab_command(log_index, term, other),
+        }
+    }
+
+    fn apply_collab_command(
+        &mut self,
+        log_index: u64,
+        term: u64,
+        cmd: VcsCommand,
+    ) -> Result<VcsApplyOutcome, VcsStateError> {
+        match cmd {
             VcsCommand::AppendJjOp {
                 repo,
                 op_id,
@@ -164,7 +203,7 @@ impl VcsStateMachine {
                 view_digest,
                 working_copy_commit,
                 origin_node,
-            })?,
+            }),
             VcsCommand::UpsertCob {
                 repo,
                 cob_type,
@@ -181,7 +220,18 @@ impl VcsStateMachine {
                 expected_epoch,
                 payload_digest,
                 payload_json,
-            })?,
+            }),
+            other => self.apply_workspace_command(log_index, term, other),
+        }
+    }
+
+    fn apply_workspace_command(
+        &mut self,
+        log_index: u64,
+        term: u64,
+        cmd: VcsCommand,
+    ) -> Result<VcsApplyOutcome, VcsStateError> {
+        match cmd {
             VcsCommand::AcquireWorkspaceLease {
                 workspace_id,
                 repo,
@@ -198,7 +248,7 @@ impl VcsStateMachine {
                 agent_id,
                 now_tick,
                 lease_ttl_ticks,
-            })?,
+            }),
             VcsCommand::FlushWorkspaceOverlay {
                 workspace_id,
                 agent_id,
@@ -213,23 +263,14 @@ impl VcsStateMachine {
                 now_tick,
                 delta,
                 new_commit,
-            })?,
+            }),
             VcsCommand::ReleaseWorkspaceLease {
                 workspace_id,
                 agent_id,
                 fence_token,
-            } => self.apply_release_workspace_lease(workspace_id, agent_id, fence_token)?,
-            VcsCommand::ExpireWorkspaceLeases { now_tick } => self.apply_expire_workspace_leases(now_tick),
-        };
-
-        self.last_applied_index = log_index;
-        self.last_applied_term = term;
-        let state_digest = self.state_digest();
-        Ok(VcsApplyReceipt {
-            log_index,
-            term,
-            state_digest,
-            outcome,
-        })
+            } => self.apply_release_workspace_lease(workspace_id, agent_id, fence_token),
+            VcsCommand::ExpireWorkspaceLeases { now_tick } => Ok(self.apply_expire_workspace_leases(now_tick)),
+            other => self.apply_ref_or_policy_command(log_index, term, other),
+        }
     }
 }

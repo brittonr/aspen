@@ -38,38 +38,7 @@ impl super::SecretCatalog {
         crate::identity::validate_unit_name(input.unit)?;
 
         let verified_capability = self.verify_optional_capability(input)?;
-        if self.revoked_machines.contains_key(input.machine) {
-            self.record_fetch_denial(input.id, input.machine, input.unit, "machine_revoked", input.now_ms);
-            return Err(crate::identity::SecretError::MachineRevoked(alloc::format!(
-                "machine `{}` is revoked",
-                input.machine
-            )));
-        }
-
-        let key = input.id.canonical_string();
-        let Some(record) = self.entries.get(&key).cloned() else {
-            self.record_fetch_denial(input.id, input.machine, input.unit, "secret_not_found", input.now_ms);
-            return Err(crate::identity::SecretError::NotFound(alloc::format!("secret `{key}` not found")));
-        };
-
-        let is_machine_allowed = match &input.id.scope {
-            crate::identity::SecretScope::Machine(owner) => owner == input.machine,
-            crate::identity::SecretScope::Shared => record.acl.allowed_machines.contains(input.machine),
-        };
-        if !is_machine_allowed {
-            self.record_fetch_denial(input.id, input.machine, input.unit, "machine_not_authorized", input.now_ms);
-            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
-                "machine `{}` is not authorized for `{key}`",
-                input.machine
-            )));
-        }
-        if !record.acl.allowed_units.contains(input.unit) {
-            self.record_fetch_denial(input.id, input.machine, input.unit, "unit_not_authorized", input.now_ms);
-            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
-                "unit `{}` is not authorized for `{key}`",
-                input.unit
-            )));
-        }
+        let record = self.resolve_authorized_record(input)?;
 
         let encrypted_ref = crate::attest::build_encrypted_ref(input.id, &record.envelope);
         let claim_ref = verified_capability.as_ref().map(|v| v.claim_ref.clone());
@@ -153,6 +122,43 @@ impl super::SecretCatalog {
             unit: unit.map(alloc::string::String::from),
             actor: None,
         });
+    }
+
+    fn resolve_authorized_record(
+        &mut self,
+        input: &super::FetchAuthorizationInput<'_>,
+    ) -> core::result::Result<crate::policy::SecretRecord, crate::identity::SecretError> {
+        if self.revoked_machines.contains_key(input.machine) {
+            self.record_fetch_denial(input.id, input.machine, input.unit, "machine_revoked", input.now_ms);
+            return Err(crate::identity::SecretError::MachineRevoked(alloc::format!(
+                "machine `{}` is revoked",
+                input.machine
+            )));
+        }
+        let key = input.id.canonical_string();
+        let Some(record) = self.entries.get(&key).cloned() else {
+            self.record_fetch_denial(input.id, input.machine, input.unit, "secret_not_found", input.now_ms);
+            return Err(crate::identity::SecretError::NotFound(alloc::format!("secret `{key}` not found")));
+        };
+        let is_machine_allowed = match &input.id.scope {
+            crate::identity::SecretScope::Machine(owner) => owner == input.machine,
+            crate::identity::SecretScope::Shared => record.acl.allowed_machines.contains(input.machine),
+        };
+        if !is_machine_allowed {
+            self.record_fetch_denial(input.id, input.machine, input.unit, "machine_not_authorized", input.now_ms);
+            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
+                "machine `{}` is not authorized for `{key}`",
+                input.machine
+            )));
+        }
+        if !record.acl.allowed_units.contains(input.unit) {
+            self.record_fetch_denial(input.id, input.machine, input.unit, "unit_not_authorized", input.now_ms);
+            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
+                "unit `{}` is not authorized for `{key}`",
+                input.unit
+            )));
+        }
+        Ok(record)
     }
 
     fn verify_optional_capability(

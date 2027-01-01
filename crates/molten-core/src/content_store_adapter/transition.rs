@@ -57,17 +57,17 @@ pub fn begin_partial_state(
 
 // r[impl molten.content_store_adapter.verify_before_available]
 // r[impl molten.content_store_adapter.partial_state]
-pub fn apply_chunk_observation(
+fn validate_chunk_observation(
     profile: &ContentAdapterProfile,
     manifest: &ContentManifestDescriptor,
     state: &ContentPartialState,
     observation: &ContentChunkObservation,
-) -> Result<ContentPartialState, Vec<ContentIssue>> {
+) -> Vec<ContentIssue> {
     let mut issues = validate_partial_state(profile, manifest, state);
-    if state.terminal.is_terminal() {
-        issues.push(ContentIssue::PartialStateMismatch);
-    }
-    if observation.operation_ref != state.operation_ref || observation.manifest_ref != manifest.manifest_ref {
+    if state.terminal.is_terminal()
+        || observation.operation_ref != state.operation_ref
+        || observation.manifest_ref != manifest.manifest_ref
+    {
         issues.push(ContentIssue::PartialStateMismatch);
     }
     let expected_sequence = match state.last_sequence {
@@ -85,14 +85,14 @@ pub fn apply_chunk_observation(
     }
     let Some(expected_ref) = state.missing_chunk_refs.first() else {
         issues.push(ContentIssue::UnexpectedChunk(observation.chunk_ref.clone()));
-        return Err(issues);
+        return issues;
     };
     if &observation.chunk_ref != expected_ref {
         issues.push(ContentIssue::ReorderedChunk(observation.chunk_ref.clone()));
     }
     let Some(descriptor) = manifest.chunks.get(observation.position) else {
         issues.push(ContentIssue::UnexpectedChunk(observation.chunk_ref.clone()));
-        return Err(issues);
+        return issues;
     };
     if descriptor.position != observation.position || descriptor.chunk_ref != observation.chunk_ref {
         issues.push(ContentIssue::ReorderedChunk(observation.chunk_ref.clone()));
@@ -106,6 +106,16 @@ pub fn apply_chunk_observation(
     if state.event_count >= profile.bounds.max_events {
         issues.push(ContentIssue::EventLimitExceeded);
     }
+    issues
+}
+
+pub fn apply_chunk_observation(
+    profile: &ContentAdapterProfile,
+    manifest: &ContentManifestDescriptor,
+    state: &ContentPartialState,
+    observation: &ContentChunkObservation,
+) -> Result<ContentPartialState, Vec<ContentIssue>> {
+    let issues = validate_chunk_observation(profile, manifest, state, observation);
     if !issues.is_empty() {
         return Err(issues);
     }

@@ -55,26 +55,32 @@ pub fn classify_world_benchmark_extraction(
     } else {
         WorldBenchmarkExtractionDisposition::RetainCurrent
     };
-    let diagnostics = match disposition {
-        WorldBenchmarkExtractionDisposition::RetainCurrent => vec!["accepted-requirements-pass".to_string()],
-        WorldBenchmarkExtractionDisposition::OptimizeInPlace => {
-            vec!["bounded-owned-or-single-consumer-limit".to_string()]
-        }
-        WorldBenchmarkExtractionDisposition::EvaluateSharedComponent => {
-            vec!["repeated-product-neutral-limit-across-credible-consumers".to_string()]
-        }
-    };
-    let mut accepted_receipt_refs = accepted.iter().map(|item| item.receipt.receipt_ref.clone()).collect::<Vec<_>>();
-    accepted_receipt_refs.sort();
-    accepted_receipt_refs.dedup();
     Ok(WorldBenchmarkExtractionDecision {
         schema: WORLD_BENCHMARK_EXTRACTION_SCHEMA.to_string(),
         disposition,
-        accepted_receipt_refs,
+        accepted_receipt_refs: sorted_unique_receipt_refs(&accepted),
         credible_consumers: credible.into_iter().collect(),
-        diagnostics,
+        diagnostics: extraction_diagnostics(disposition),
         creates_repository: false,
         approves_dependency: false,
         non_claims: world_benchmark_non_claims(),
     })
+}
+
+fn extraction_diagnostics(disposition: WorldBenchmarkExtractionDisposition) -> Vec<String> {
+    let label = match disposition {
+        WorldBenchmarkExtractionDisposition::RetainCurrent => "accepted-requirements-pass",
+        WorldBenchmarkExtractionDisposition::OptimizeInPlace => "bounded-owned-or-single-consumer-limit",
+        WorldBenchmarkExtractionDisposition::EvaluateSharedComponent => {
+            "repeated-product-neutral-limit-across-credible-consumers"
+        }
+    };
+    vec![label.to_string()]
+}
+
+fn sorted_unique_receipt_refs(accepted: &[&WorldBenchmarkExtractionEvidence]) -> Vec<String> {
+    let mut refs = accepted.iter().map(|item| item.receipt.receipt_ref.clone()).collect::<Vec<_>>();
+    refs.sort();
+    refs.dedup();
+    refs
 }

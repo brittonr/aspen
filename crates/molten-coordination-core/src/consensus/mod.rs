@@ -80,21 +80,42 @@ impl ReplicatedCoordinationState {
         }
 
         let outcome = match cmd {
+            ReplicatedCoordinationCommand::AcquireLock { .. }
+            | ReplicatedCoordinationCommand::RenewLock { .. }
+            | ReplicatedCoordinationCommand::ReleaseLock { .. } => self.apply_lock_command(log_index, term, cmd)?,
+            ReplicatedCoordinationCommand::CampaignLeader { .. }
+            | ReplicatedCoordinationCommand::RenewLeader { .. }
+            | ReplicatedCoordinationCommand::StepDownLeader { .. } => {
+                self.apply_election_command(log_index, term, cmd)?
+            }
+            other => self.apply_resource_command(log_index, term, other)?,
+        };
+
+        self.last_applied_index = log_index;
+        self.last_applied_term = term;
+        Ok(outcome)
+    }
+
+    fn apply_lock_command(
+        &mut self,
+        log_index: u64,
+        term: u64,
+        cmd: ReplicatedCoordinationCommand,
+    ) -> Result<ReplicatedCoordinationOutcome, ReplicatedCoordinationError> {
+        match cmd {
             ReplicatedCoordinationCommand::AcquireLock {
                 key,
                 owner,
                 lease_ticks,
                 now_tick,
-            } => {
-                self.apply_acquire_exclusive_lease(tenure::ExclusiveLeaseKind::Lock, tenure::ExclusiveLeaseAcquire {
-                    log_index,
-                    term,
-                    key,
-                    holder: owner,
-                    lease_ticks,
-                    now_tick,
-                })?
-            }
+            } => self.apply_acquire_exclusive_lease(tenure::ExclusiveLeaseKind::Lock, tenure::ExclusiveLeaseAcquire {
+                log_index,
+                term,
+                key,
+                holder: owner,
+                lease_ticks,
+                now_tick,
+            }),
             ReplicatedCoordinationCommand::RenewLock {
                 key,
                 owner,
@@ -107,43 +128,21 @@ impl ReplicatedCoordinationState {
                 fence,
                 lease_ticks,
                 now_tick,
-            })?,
+            }),
             ReplicatedCoordinationCommand::ReleaseLock { key, owner, fence } => {
-                self.apply_release_exclusive_lease(tenure::ExclusiveLeaseKind::Lock, key, owner, fence)?
+                self.apply_release_exclusive_lease(tenure::ExclusiveLeaseKind::Lock, key, owner, fence)
             }
-            ReplicatedCoordinationCommand::ExpireTick { now_tick } => {
-                self.advance_tick(now_tick)?;
-                ReplicatedCoordinationOutcome::TickExpired(self.reap_expired(now_tick))
-            }
-            ReplicatedCoordinationCommand::CreateSemaphore { key, capacity } => {
-                self.apply_create_semaphore(key, capacity)?
-            }
-            ReplicatedCoordinationCommand::AcquireSemaphore {
-                key,
-                holder,
-                permits,
-                lease_ticks,
-                now_tick,
-            } => self.apply_acquire_semaphore(types::SemaphoreAcquireParams {
-                log_index,
-                term,
-                key,
-                holder,
-                permits,
-                lease_ticks,
-                now_tick,
-            })?,
-            ReplicatedCoordinationCommand::ReleaseSemaphore { key, holder, fence } => {
-                self.apply_release_semaphore(key, holder, fence)?
-            }
-            ReplicatedCoordinationCommand::CounterAdd {
-                key,
-                delta,
-                fence_resource,
-            } => self.apply_counter_add(key, delta, fence_resource)?,
-            ReplicatedCoordinationCommand::CounterCompareAndSwap { key, expected, next } => {
-                self.apply_counter_cas(key, expected, next)?
-            }
+            other => self.apply_resource_command(log_index, term, other),
+        }
+    }
+
+    fn apply_election_command(
+        &mut self,
+        log_index: u64,
+        term: u64,
+        cmd: ReplicatedCoordinationCommand,
+    ) -> Result<ReplicatedCoordinationOutcome, ReplicatedCoordinationError> {
+        match cmd {
             ReplicatedCoordinationCommand::CampaignLeader {
                 group,
                 candidate,
@@ -159,29 +158,68 @@ impl ReplicatedCoordinationState {
                     lease_ticks,
                     now_tick,
                 },
-            )?,
+            ),
             ReplicatedCoordinationCommand::RenewLeader {
                 group,
                 leader,
                 fence,
                 lease_ticks,
                 now_tick,
-            } => {
-                self.apply_renew_exclusive_lease(tenure::ExclusiveLeaseKind::Election, tenure::ExclusiveLeaseRenew {
-                    key: group,
-                    holder: leader,
-                    fence,
-                    lease_ticks,
-                    now_tick,
-                })?
-            }
+            } => self.apply_renew_exclusive_lease(tenure::ExclusiveLeaseKind::Election, tenure::ExclusiveLeaseRenew {
+                key: group,
+                holder: leader,
+                fence,
+                lease_ticks,
+                now_tick,
+            }),
             ReplicatedCoordinationCommand::StepDownLeader { group, leader, fence } => {
-                self.apply_release_exclusive_lease(tenure::ExclusiveLeaseKind::Election, group, leader, fence)?
+                self.apply_release_exclusive_lease(tenure::ExclusiveLeaseKind::Election, group, leader, fence)
             }
-        };
+            other => self.apply_resource_command(log_index, term, other),
+        }
+    }
 
-        self.last_applied_index = log_index;
-        self.last_applied_term = term;
-        Ok(outcome)
+    fn apply_resource_command(
+        &mut self,
+        log_index: u64,
+        term: u64,
+        cmd: ReplicatedCoordinationCommand,
+    ) -> Result<ReplicatedCoordinationOutcome, ReplicatedCoordinationError> {
+        match cmd {
+            ReplicatedCoordinationCommand::ExpireTick { now_tick } => {
+                self.advance_tick(now_tick)?;
+                Ok(ReplicatedCoordinationOutcome::TickExpired(self.reap_expired(now_tick)))
+            }
+            ReplicatedCoordinationCommand::CreateSemaphore { key, capacity } => {
+                self.apply_create_semaphore(key, capacity)
+            }
+            ReplicatedCoordinationCommand::AcquireSemaphore {
+                key,
+                holder,
+                permits,
+                lease_ticks,
+                now_tick,
+            } => self.apply_acquire_semaphore(types::SemaphoreAcquireParams {
+                log_index,
+                term,
+                key,
+                holder,
+                permits,
+                lease_ticks,
+                now_tick,
+            }),
+            ReplicatedCoordinationCommand::ReleaseSemaphore { key, holder, fence } => {
+                self.apply_release_semaphore(key, holder, fence)
+            }
+            ReplicatedCoordinationCommand::CounterAdd {
+                key,
+                delta,
+                fence_resource,
+            } => self.apply_counter_add(key, delta, fence_resource),
+            ReplicatedCoordinationCommand::CounterCompareAndSwap { key, expected, next } => {
+                self.apply_counter_cas(key, expected, next)
+            }
+            other => self.apply_lock_command(log_index, term, other),
+        }
     }
 }

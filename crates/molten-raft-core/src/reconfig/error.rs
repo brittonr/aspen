@@ -85,8 +85,72 @@ pub enum ReconfigError {
     EpochOverflow,
 }
 
+impl ReconfigError {
+    fn fmt_membership_or_proof(&self, formatter: &mut core::fmt::Formatter<'_>) -> Option<core::fmt::Result> {
+        Some(match self {
+            Self::AlreadyMember { node_id, role } => {
+                write!(formatter, "node `{node_id}` is already a member with role {}", role.as_str())
+            }
+            Self::UnknownMember(node_id) => write!(formatter, "node `{node_id}` is not a member of the group"),
+            Self::NotLearner { node_id, role } => {
+                write!(formatter, "cannot promote `{node_id}`: current role is {}, expected learner", role.as_str())
+            }
+            Self::NotVoter { node_id, role } => {
+                write!(formatter, "cannot demote or remove voter `{node_id}`: current role is {}", role.as_str())
+            }
+            Self::LearnerNotCaughtUp(node_id) => {
+                write!(formatter, "learner `{node_id}` is not caught up for voter promotion")
+            }
+            Self::QuorumWouldDropBelowMinimum {
+                current_voters,
+                min_voters,
+            } => write!(
+                formatter,
+                "refusing membership shrink: voting count {current_voters} cannot drop below minimum safe count {min_voters}"
+            ),
+            Self::NoEligibleLeaderWouldRemain => {
+                formatter.write_str("refusing membership change: at least one full voter eligible to lead must remain")
+            }
+            Self::VoterLimitExceeded { max_voters } => {
+                write!(formatter, "voting member count would exceed maximum bound {max_voters}")
+            }
+            Self::LearnerLimitExceeded { max_learners } => {
+                write!(formatter, "learner count would exceed maximum bound {max_learners}")
+            }
+            Self::CommitIndexBeforePending {
+                commit_index,
+                pending_index,
+            } => {
+                write!(formatter, "commit index {commit_index} has not reached pending config index {pending_index}")
+            }
+            Self::ConfigPayloadMismatch { log_index } => {
+                write!(formatter, "config log entry at index {log_index} does not match expected MembershipConfig")
+            }
+            Self::SnapshotBoundaryMismatch { detail } => {
+                write!(formatter, "dynamic Raft snapshot boundary mismatch: {detail}")
+            }
+            Self::UnprovenCommittedRemoval {
+                removed_voter,
+                required_quorum,
+                attestations,
+            } => write!(
+                formatter,
+                "cannot advance C_auth past removed voter `{removed_voter}` without quorum proof: got {attestations}/{required_quorum}"
+            ),
+            Self::RemovedVoterStillPresent { removed_voter } => {
+                write!(formatter, "committed removal proof still lists `{removed_voter}` as a voter")
+            }
+            Self::EpochOverflow => formatter.write_str("dynamic membership config_epoch overflow"),
+            _ => return None,
+        })
+    }
+}
+
 impl core::fmt::Display for ReconfigError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(result) = self.fmt_membership_or_proof(formatter) {
+            return result;
+        }
         match self {
             Self::InvalidNodeId { node_id, detail } => {
                 write!(formatter, "invalid Raft member id `{node_id}`: {detail}")
@@ -126,57 +190,7 @@ impl core::fmt::Display for ReconfigError {
             Self::NonMonotonicConfigEpoch { expected, actual } => {
                 write!(formatter, "expected config_epoch {expected}, got {actual}")
             }
-            Self::AlreadyMember { node_id, role } => {
-                write!(formatter, "node `{node_id}` is already a member with role {}", role.as_str())
-            }
-            Self::UnknownMember(node_id) => write!(formatter, "node `{node_id}` is not a member of the group"),
-            Self::NotLearner { node_id, role } => {
-                write!(formatter, "cannot promote `{node_id}`: current role is {}, expected learner", role.as_str())
-            }
-            Self::NotVoter { node_id, role } => {
-                write!(formatter, "cannot demote or remove voter `{node_id}`: current role is {}", role.as_str())
-            }
-            Self::LearnerNotCaughtUp(node_id) => {
-                write!(formatter, "learner `{node_id}` is not caught up for voter promotion")
-            }
-            Self::QuorumWouldDropBelowMinimum {
-                current_voters,
-                min_voters,
-            } => write!(
-                formatter,
-                "refusing membership shrink: voting count {current_voters} cannot drop below minimum safe count {min_voters}"
-            ),
-            Self::NoEligibleLeaderWouldRemain => {
-                formatter.write_str("refusing membership change: at least one full voter eligible to lead must remain")
-            }
-            Self::VoterLimitExceeded { max_voters } => {
-                write!(formatter, "voting member count would exceed maximum bound {max_voters}")
-            }
-            Self::LearnerLimitExceeded { max_learners } => {
-                write!(formatter, "learner count would exceed maximum bound {max_learners}")
-            }
-            Self::CommitIndexBeforePending {
-                commit_index,
-                pending_index,
-            } => write!(formatter, "commit index {commit_index} has not reached pending config index {pending_index}"),
-            Self::ConfigPayloadMismatch { log_index } => {
-                write!(formatter, "config log entry at index {log_index} does not match expected MembershipConfig")
-            }
-            Self::SnapshotBoundaryMismatch { detail } => {
-                write!(formatter, "dynamic Raft snapshot boundary mismatch: {detail}")
-            }
-            Self::UnprovenCommittedRemoval {
-                removed_voter,
-                required_quorum,
-                attestations,
-            } => write!(
-                formatter,
-                "cannot advance C_auth past removed voter `{removed_voter}` without quorum proof: got {attestations}/{required_quorum}"
-            ),
-            Self::RemovedVoterStillPresent { removed_voter } => {
-                write!(formatter, "committed removal proof still lists `{removed_voter}` as a voter")
-            }
-            Self::EpochOverflow => formatter.write_str("dynamic membership config_epoch overflow"),
+            _ => Ok(()),
         }
     }
 }

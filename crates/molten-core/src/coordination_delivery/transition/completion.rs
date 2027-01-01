@@ -78,6 +78,16 @@ pub(super) fn negative_acknowledge(
             timer_intents,
         });
     }
+    schedule_retry_delivery(input, next, active.item, token, timer_intents)
+}
+
+fn schedule_retry_delivery(
+    input: &DeliveryTransitionInput<'_>,
+    next: &mut DeliveryState,
+    item: DeliveryItem,
+    token: &DeliveryToken,
+    mut timer_intents: Vec<DeliveryTimerIntent>,
+) -> Result<AppliedTransition, DeliveryIssue> {
     let retry_deadline = retry_deadline(input, token)?;
     let retry_count = next.ready.values().filter(|ready| ready.attempts_in_cycle > 0).count();
     if collection_at_capacity(next.ready.len(), input.policy.ready_capacity)
@@ -86,7 +96,7 @@ pub(super) fn negative_acknowledge(
         return Err(DeliveryIssue::ReadyCapacityExceeded);
     }
     next.ready.insert(token.item_ref.clone(), ReadyDelivery {
-        item: active.item,
+        item,
         eligible_at_tick: retry_deadline,
         cycle: token.cycle,
         attempts_in_cycle: token.attempt,

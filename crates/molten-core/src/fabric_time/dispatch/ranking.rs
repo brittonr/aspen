@@ -88,21 +88,7 @@ pub fn preview_runnable_choice(
         _ => deterministic_index,
     };
     if let Some(maximum) = profile.fairness_bound_turns {
-        // Match the sorted canonical ready order, including the tie chosen by max_by_key.
-        let overdue = ready().filter(|(_, runnable)| runnable.wait_turns >= maximum).max_by(|(_, left), (_, right)| {
-            left.wait_turns
-                .cmp(&right.wait_turns)
-                .then_with(|| compare_ready(left, right, policy.ordering, profile.fairness_bound_turns))
-        });
-        if let Some((_, overdue)) = overdue
-            && state.runnables[index].as_ref().is_some_and(|runnable| runnable.wait_turns < overdue.wait_turns)
-        {
-            return Err(super::SchedulerError::FairnessBoundExceeded {
-                key: overdue.key.clone(),
-                wait_turns: overdue.wait_turns,
-                maximum,
-            });
-        }
+        check_fairness_bound(maximum, policy.ordering, profile.fairness_bound_turns, state, index, ready())?;
     }
     ensure_wait_turns_advance(state, index)?;
     Ok(SchedulerChoiceDecision {
@@ -110,6 +96,31 @@ pub fn preview_runnable_choice(
         choice_sequence: state.choice_sequence.checked_add(1).ok_or(super::SchedulerError::Overflow)?,
         eligible_count: u64::try_from(ready().count()).map_err(|_| super::SchedulerError::Overflow)?,
     })
+}
+
+fn check_fairness_bound<'a>(
+    maximum: u64,
+    ordering: super::SchedulerOrdering,
+    fairness_bound: Option<u64>,
+    state: &super::SchedulerState,
+    chosen: usize,
+    ready: impl Iterator<Item = (usize, &'a super::RunnableState)>,
+) -> Result<(), super::SchedulerError> {
+    let overdue = ready.filter(|(_, runnable)| runnable.wait_turns >= maximum).max_by(|(_, left), (_, right)| {
+        left.wait_turns
+            .cmp(&right.wait_turns)
+            .then_with(|| compare_ready(left, right, ordering, fairness_bound))
+    });
+    if let Some((_, overdue)) = overdue
+        && state.runnables[chosen].as_ref().is_some_and(|runnable| runnable.wait_turns < overdue.wait_turns)
+    {
+        return Err(super::SchedulerError::FairnessBoundExceeded {
+            key: overdue.key.clone(),
+            wait_turns: overdue.wait_turns,
+            maximum,
+        });
+    }
+    Ok(())
 }
 
 /// Every Ready runnable other than the chosen one waits one more turn; none may overflow.

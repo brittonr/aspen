@@ -249,29 +249,48 @@ fn resolve_field(
             };
             (&row.manifest_dependency, value.as_deref())
         }
+        FactRelation::ArchiveExpectation | FactRelation::ArchiveObservation => {
+            return resolve_archive_field(snapshot, relation, occurrence, field, missing, shape);
+        }
+    };
+    Ok(ResolvedField { key, value })
+}
+
+fn resolve_archive_field(
+    snapshot: &ReleaseDependencyInput,
+    relation: FactRelation,
+    occurrence: usize,
+    field: ExplainedField,
+    missing: ReferenceIssue,
+    shape: ReferenceIssue,
+) -> Result<ResolvedField<'_>, ReferenceIssue> {
+    match relation {
         FactRelation::ArchiveExpectation => {
             let row = snapshot.archive_receipts.get(occurrence).ok_or(missing)?;
             if field != ExplainedField::ArchivePath {
                 return Err(shape);
             }
-            (&row.id, Some(row.archive_path.as_str()))
+            Ok(ResolvedField {
+                key: &row.id,
+                value: Some(row.archive_path.as_str()),
+            })
         }
         FactRelation::ArchiveObservation => {
             let row = snapshot.archive_observations.get(occurrence).ok_or(missing)?;
             if field != ExplainedField::ArchivePresent {
                 return Err(shape);
             }
-            (
-                &row.id,
-                Some(if row.archive_present {
+            Ok(ResolvedField {
+                key: &row.id,
+                value: Some(if row.archive_present {
                     TRUE_VALUE
                 } else {
                     REPORTED_ABSENT_VALUE
                 }),
-            )
+            })
         }
-    };
-    Ok(ResolvedField { key, value })
+        _ => Err(shape),
+    }
 }
 
 /// For observation relations, the occurrence the validator reads for `key`: the last row with that

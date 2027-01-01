@@ -159,17 +159,7 @@ pub(super) fn eligible_candidates(
         if request.requirements.avoid_suspected && is_failure_avoided && !request.requirements.allow_degraded {
             continue;
         }
-        let preference_score = request
-            .requirements
-            .preferred_labels
-            .iter()
-            .filter(|preference| {
-                descriptor.label(&preference.key).is_some_and(|label| {
-                    label.value == preference.value && label.authority >= preference.minimum_authority
-                })
-            })
-            .map(|preference| u64::from(preference.weight))
-            .sum();
+        let preference_score = score_preferred_labels(descriptor, &request.requirements.preferred_labels);
         let mut reasons = vec![
             "membership-and-descriptor-admitted".to_string(),
             "capacity-available".to_string(),
@@ -197,4 +187,16 @@ pub(super) fn eligible_candidates(
             .then_with(|| left.node_id.cmp(&right.node_id))
     });
     candidates
+}
+
+fn score_preferred_labels(descriptor: &NodeDescriptor, preferred_labels: &[PreferredLabel]) -> u64 {
+    preferred_labels
+        .iter()
+        .filter(|preference| {
+            descriptor
+                .label(&preference.key)
+                .is_some_and(|label| label.value == preference.value && label.authority >= preference.minimum_authority)
+        })
+        .map(|preference| u64::from(preference.weight))
+        .sum()
 }

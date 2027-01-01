@@ -150,30 +150,7 @@ fn transition_effect(
         return Err(vec![DurabilityIssue::EffectTerminal(current.phase)]);
     }
 
-    let next_phase = match action {
-        EffectAction::Commit if current.phase == EffectTransactionPhase::Reserved => EffectTransactionPhase::Committed,
-        EffectAction::Abort if current.phase == EffectTransactionPhase::Reserved => EffectTransactionPhase::Aborted,
-        EffectAction::Expire if current.phase == EffectTransactionPhase::Reserved => {
-            let Some(expires_at) = current.expires_at_tick else {
-                return Err(vec![DurabilityIssue::EffectNotExpired]);
-            };
-            if observed_tick.is_none_or(|tick| tick < expires_at) {
-                return Err(vec![DurabilityIssue::EffectNotExpired]);
-            }
-            EffectTransactionPhase::Expired
-        }
-        EffectAction::MarkUncertain if current.phase == EffectTransactionPhase::Reserved => {
-            EffectTransactionPhase::Uncertain
-        }
-        EffectAction::Reconcile(committed) if current.phase == EffectTransactionPhase::Uncertain => {
-            if committed {
-                EffectTransactionPhase::ReconciledCommitted
-            } else {
-                EffectTransactionPhase::ReconciledAborted
-            }
-        }
-        _ => return Err(vec![DurabilityIssue::EffectReconciliationRequired]),
-    };
+    let next_phase = resolve_next_effect_phase(current, action, observed_tick)?;
     let mut next = state.clone();
     let effect = next.effects.get_mut(transaction_id).ok_or_else(|| vec![DurabilityIssue::EffectNotFound])?;
     effect.phase = next_phase;
@@ -194,6 +171,37 @@ fn transition_effect(
         },
         is_uncertain,
     ))
+}
+
+fn resolve_next_effect_phase(
+    current: &EffectTransactionState,
+    action: EffectAction,
+    observed_tick: Option<u64>,
+) -> Result<EffectTransactionPhase, Vec<DurabilityIssue>> {
+    match action {
+        EffectAction::Commit if current.phase == EffectTransactionPhase::Reserved => {
+            Ok(EffectTransactionPhase::Committed)
+        }
+        EffectAction::Abort if current.phase == EffectTransactionPhase::Reserved => Ok(EffectTransactionPhase::Aborted),
+        EffectAction::Expire if current.phase == EffectTransactionPhase::Reserved => {
+            let Some(expires_at) = current.expires_at_tick else {
+                return Err(vec![DurabilityIssue::EffectNotExpired]);
+            };
+            if observed_tick.is_none_or(|tick| tick < expires_at) {
+                return Err(vec![DurabilityIssue::EffectNotExpired]);
+            }
+            Ok(EffectTransactionPhase::Expired)
+        }
+        EffectAction::MarkUncertain if current.phase == EffectTransactionPhase::Reserved => {
+            Ok(EffectTransactionPhase::Uncertain)
+        }
+        EffectAction::Reconcile(committed) if current.phase == EffectTransactionPhase::Uncertain => Ok(if committed {
+            EffectTransactionPhase::ReconciledCommitted
+        } else {
+            EffectTransactionPhase::ReconciledAborted
+        }),
+        _ => Err(vec![DurabilityIssue::EffectReconciliationRequired]),
+    }
 }
 
 fn effect_transition(

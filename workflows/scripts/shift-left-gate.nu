@@ -281,7 +281,18 @@ def "main pure-core-guard" [] {
     let parsed = ($stdout | from json)
     let error_count = ($parsed.error_count? | default 0)
     let finding_count = ($parsed.finding_count? | default 0)
-    let ok = ($res.exit_code == 0) and ($error_count == 0)
+    let function_length_count = (
+        $parsed.files?
+        | default []
+        | each {|entry|
+            $entry.findings?
+            | default []
+            | where {|f| (($f.rule? | default ($f.rule_id? | default "")) == "octet.guard.function_length") }
+            | length
+        }
+        | math sum
+    )
+    let ok = ($res.exit_code == 0) and ($error_count == 0) and ($function_length_count == 0)
     {
         arm: "pure_core_guard"
         passed: $ok
@@ -290,6 +301,7 @@ def "main pure-core-guard" [] {
         elapsed_ms: ($parsed.elapsed_ms? | default 0)
         finding_count: $finding_count
         error_count: $error_count
+        function_length_count: $function_length_count
     } | to json -r | print
     if not $ok {
         exit 1

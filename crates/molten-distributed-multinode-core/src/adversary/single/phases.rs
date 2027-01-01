@@ -2,19 +2,24 @@
 
 impl super::runner::ChaosSim {
     pub(super) fn run_all_phases(&mut self) -> (bool, bool) {
+        self.run_phase1_initial_partition();
+        self.run_phase2_failover_b_to_c();
+        let is_disk_loss_recovered = self.run_phase3_disk_loss_recovery();
+        let is_b_to_c_to_b_completed = self.run_phase4_failback_and_probes();
+        (is_disk_loss_recovered, is_b_to_c_to_b_completed)
+    }
+
+    fn run_phase1_initial_partition(&mut self) {
         // Phase 1: Node B owns actor at epoch 1 under asymmetric partition + packet chaos.
         self.record_trace("place-actor", 1, 1, 0, 0);
         let initial_writes = 3 + self.rng.next_range(3);
-        // Inject an asymmetric partition from current owner (node-b) to one follower (node-a)
-        // so active replication packets hit the asymmetric link drop while remaining peers keep quorum.
         let asym_from = 1;
         let asym_to = 0;
         self.network.block_link(asym_from, asym_to, &mut self.stats);
 
         for i in 0..initial_writes {
             let delta = (self.rng.next_range(17) as i64) + 1;
-            let cmd = format!("b1-cmd-{i}");
-            let _ = self.commit_on_owner(1, 1, cmd, delta);
+            let _ = self.commit_on_owner(1, 1, format!("b1-cmd-{i}"), delta);
         }
 
         // SIGKILL + dirty restart a non-owner voter (node-a) mid-flight.
@@ -25,15 +30,15 @@ impl super::runner::ChaosSim {
         self.nodes[0].restart(true);
         self.record_trace("dirty-restart", 0, 1, self.next_seq, self.nodes[0].durable.current_value(Self::actor_id()));
 
-        // Compact durable snapshot on surviving peers so disk-loss recovery exercises snapshot + trailing
-        // log.
         for idx in 0..self.nodes.len() {
             if self.nodes[idx].alive {
                 self.nodes[idx].durable.compact_snapshot(Self::actor_id());
             }
         }
         self.network.clear_links_for(asym_from);
+    }
 
+    fn run_phase2_failover_b_to_c(&mut self) {
         // Phase 2: Crash + isolate Node B, wait for lease expiry, failover B -> C (epoch 2).
         self.network.block_link(1, 2, &mut self.stats);
         self.nodes[1].sigkill();
@@ -53,7 +58,6 @@ impl super::runner::ChaosSim {
         self.record_ownership(2, 2);
         self.record_trace("failover-b-to-c", 2, 2, self.next_seq, c_val);
 
-        // Negative probe: inject split-brain if explicitly requested by oracle test.
         if self.config.probe == super::super::types::ChaosFaultProbe::InjectSplitBrain {
             self.record_ownership(1, 1);
         }
@@ -61,35 +65,31 @@ impl super::runner::ChaosSim {
         let failover_writes = 3 + self.rng.next_range(3);
         for i in 0..failover_writes {
             let delta = (self.rng.next_range(23) as i64) + 1;
-            let cmd = format!("c2-cmd-{i}");
-            let _ = self.commit_on_owner(2, 2, cmd, delta);
+            let _ = self.commit_on_owner(2, 2, format!("c2-cmd-{i}"), delta);
         }
+    }
 
-        // Phase 3: Bring Node B back cleanly (stale epoch 1 still rejected), then wipe 1 voter's
-        // disk completely mid-flight (single-member-disk-loss) while N-1 healthy voters keep quorum.
+    fn run_phase3_disk_loss_recovery(&mut self) -> bool {
+        // Phase 3: Bring Node B back cleanly, then wipe 1 voter's disk mid-flight while N-1 keep quorum.
         self.network.clear_links_for(1);
         self.nodes[1].restart(false);
         self.catch_up_node_from_quorum(1);
-        let is_stale_ok = self.commit_on_owner(1, 1, "stale-b-cmd".into(), 999);
-        let _ = is_stale_ok;
+        let _ = self.commit_on_owner(1, 1, "stale-b-cmd".into(), 999);
 
         let victim_idx = if self.nodes.len() == 5 {
-            if self.rng.next_range(2) == 0 { 3 } else { 4 } // node-d or node-e
+            if self.rng.next_range(2) == 0 { 3 } else { 4 }
         } else {
-            0 // node-a
+            0
         };
         self.nodes[victim_idx].sigkill();
         self.nodes[victim_idx].durable.wipe();
         self.record_trace("disk-loss-wiped", victim_idx, 2, self.next_seq, 0);
 
-        // Commit 2 writes while victim is offline with a completely wiped disk (N-1 >= quorum).
         for i in 0..2 {
             let delta = (self.rng.next_range(11) as i64) + 1;
-            let cmd = format!("post-wipe-cmd-{i}");
-            let _ = self.commit_on_owner(2, 2, cmd, delta);
+            let _ = self.commit_on_owner(2, 2, format!("post-wipe-cmd-{i}"), delta);
         }
 
-        // Victim rejoins with empty disk and rebuilds strictly from leader's snapshot + trailing log.
         self.network.clear_links_for(victim_idx);
         self.nodes[victim_idx].restart(false);
         let donor = self.nodes[2].durable.clone();
@@ -102,7 +102,10 @@ impl super::runner::ChaosSim {
             self.stats.disk_loss_recoveries = self.stats.disk_loss_recoveries.saturating_add(1);
         }
         self.record_trace("disk-loss-rebuilt", victim_idx, 2, self.next_seq, rebuilt_val);
+        is_disk_loss_recovered
+    }
 
+    fn run_phase4_failback_and_probes(&mut self) -> bool {
         // Phase 4: Graceful drain/failback C -> B (epoch 3), with zero duplicate side effects.
         self.catch_up_node_from_quorum(1);
 
@@ -116,24 +119,20 @@ impl super::runner::ChaosSim {
         self.record_ownership(1, 3);
         self.record_trace("failback-c-to-b", 1, 3, self.next_seq, b_val);
 
-        // Resend an already-committed command to verify zero duplicate side effects after failback.
         let _ = self.commit_on_owner(1, 3, "c2-cmd-0".into(), 100);
 
         let failback_writes = 2 + self.rng.next_range(3);
         for i in 0..failback_writes {
             let delta = (self.rng.next_range(19) as i64) + 1;
-            let cmd = format!("b3-cmd-{i}");
-            let _ = self.commit_on_owner(1, 3, cmd, delta);
+            let _ = self.commit_on_owner(1, 3, format!("b3-cmd-{i}"), delta);
         }
 
-        // Synchronize all healthy peers so every voter reflects final durable state.
         for idx in 0..self.nodes.len() {
             if idx != 1 && self.nodes[idx].alive {
                 self.catch_up_node_from_quorum(idx);
             }
         }
 
-        // Negative probe: inject lost committed write if requested.
         if self.config.probe == super::super::types::ChaosFaultProbe::InjectLostCommittedWrite
             && let Some(last) = self.nodes[1].durable.log.pop()
         {
@@ -150,8 +149,7 @@ impl super::runner::ChaosSim {
             self.record_trace("unauthorized-effect-denied", 1, 3, self.next_seq, 0);
         }
 
-        let is_b_to_c_to_b_completed = self.lease.owner == 1 && self.lease.epoch == 3;
-        (is_disk_loss_recovered, is_b_to_c_to_b_completed)
+        self.lease.owner == 1 && self.lease.epoch == 3
     }
 }
 

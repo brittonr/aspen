@@ -106,26 +106,7 @@ impl crate::engine::VcsStateMachine {
         crate::model::validate_identifier("object_id", &object_id)?;
         crate::model::validate_identifier("actor_id", &actor_id)?;
 
-        if payload_json.len() > crate::engine::MAX_COB_PAYLOAD_BYTES {
-            return Err(crate::engine::VcsStateError::Model(crate::model::VcsModelError::PayloadTooLarge {
-                kind: "cob_payload_json".to_string(),
-                actual: payload_json.len(),
-                max: crate::engine::MAX_COB_PAYLOAD_BYTES,
-            }));
-        }
-        let actual_digest = crate::model::VcsDigest::of_bytes(payload_json.as_bytes());
-        if actual_digest != payload_digest {
-            return Err(crate::engine::VcsStateError::CobPayloadDigestMismatch {
-                expected: payload_digest,
-                actual: actual_digest,
-            });
-        }
-        // Validate that payload_json is well-formed JSON.
-        let _: serde_json::Value = serde_json::from_str(&payload_json).map_err(|err| {
-            crate::engine::VcsStateError::Model(crate::model::VcsModelError::Serialization {
-                message: alloc::format!("invalid COB JSON payload: {err}"),
-            })
-        })?;
+        validate_cob_payload(&payload_json, &payload_digest)?;
 
         let key = (repo.clone(), cob_type.clone(), object_id.clone());
         let current_epoch = self.cobs.get(&key).map_or(0, |rec| rec.epoch);
@@ -162,4 +143,30 @@ impl crate::engine::VcsStateMachine {
             new_epoch,
         })
     }
+}
+
+fn validate_cob_payload(
+    payload_json: &str,
+    payload_digest: &crate::model::VcsDigest,
+) -> Result<(), crate::engine::VcsStateError> {
+    if payload_json.len() > crate::engine::MAX_COB_PAYLOAD_BYTES {
+        return Err(crate::engine::VcsStateError::Model(crate::model::VcsModelError::PayloadTooLarge {
+            kind: "cob_payload_json".to_string(),
+            actual: payload_json.len(),
+            max: crate::engine::MAX_COB_PAYLOAD_BYTES,
+        }));
+    }
+    let actual_digest = crate::model::VcsDigest::of_bytes(payload_json.as_bytes());
+    if &actual_digest != payload_digest {
+        return Err(crate::engine::VcsStateError::CobPayloadDigestMismatch {
+            expected: payload_digest.clone(),
+            actual: actual_digest,
+        });
+    }
+    let _: serde_json::Value = serde_json::from_str(payload_json).map_err(|err| {
+        crate::engine::VcsStateError::Model(crate::model::VcsModelError::Serialization {
+            message: alloc::format!("invalid COB JSON payload: {err}"),
+        })
+    })?;
+    Ok(())
 }

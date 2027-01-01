@@ -140,20 +140,8 @@ fn verify_quorum_removal(
         });
     }
 
-    let mut distinct_attesters = alloc::collections::BTreeSet::new();
-    for attestation in attestations {
-        if auth_voters.contains(&attestation.voter_id)
-            && attestation.commit_index >= removal_entry.log_index
-            && attestation.reported_term >= removal_entry.term
-            && removal_entry.log_index > crate::model::INITIAL_COMMIT_INDEX
-            && removal_entry.term > crate::model::INITIAL_TERM
-        {
-            distinct_attesters.insert(attestation.voter_id.as_str());
-        }
-    }
-
     let required_quorum = current_c_auth.quorum_count();
-    let attestation_count = crate::model::count_u32(&distinct_attesters);
+    let attestation_count = count_valid_removal_attesters(&auth_voters, removal_entry, attestations);
     if attestation_count < required_quorum {
         return Err(super::fault::ReconfigError::UnprovenCommittedRemoval {
             removed_voter: removed_voter.to_owned(),
@@ -162,6 +150,27 @@ fn verify_quorum_removal(
         });
     }
     Ok(removal_entry.config.clone())
+}
+
+fn count_valid_removal_attesters(
+    auth_voters: &alloc::collections::BTreeSet<super::types::NodeId>,
+    removal_entry: &super::types::ConfigLogEntry,
+    attestations: &[CommittedRemovalAttestation],
+) -> u32 {
+    if removal_entry.log_index <= crate::model::INITIAL_COMMIT_INDEX || removal_entry.term <= crate::model::INITIAL_TERM
+    {
+        return 0;
+    }
+    let distinct_attesters: alloc::collections::BTreeSet<&str> = attestations
+        .iter()
+        .filter(|attestation| {
+            auth_voters.contains(&attestation.voter_id)
+                && attestation.commit_index >= removal_entry.log_index
+                && attestation.reported_term >= removal_entry.term
+        })
+        .map(|attestation| attestation.voter_id.as_str())
+        .collect();
+    crate::model::count_u32(&distinct_attesters)
 }
 
 fn verify_snapshot_removal(
