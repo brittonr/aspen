@@ -40,16 +40,16 @@ impl Capture {
         self.run(name, &run_suite_value(suite).expect("run"));
     }
 
-    fn denial(&mut self, label: &str, error: crate::denial::ServiceFsmError) {
+    fn denial(&mut self, label: &str, error: crate::denial::KernelError) {
         self.row(label, error.shell_display());
     }
 }
 
-fn capture_two_service(capture: &mut Capture) -> (PackedValue, Run) {
+fn capture_two_unit(capture: &mut Capture) -> (PackedValue, Run) {
     capture.row("test_ref(authority)", test_ref("authority"));
     capture.row("synthetic_ref(service-authority)", super::super::fixture::synthetic_ref("service-authority"));
-    let two = two_service_suite_value().expect("two");
-    capture.row("two_service_suite_value", canonical_hash(&two));
+    let two = two_unit_suite_value().expect("two");
+    capture.row("two_unit_suite_value", canonical_hash(&two));
     let run = run_suite_value(&two).expect("run");
     capture.run("two_service", &run);
     capture.row("two_service.replay", format!("{:?}", replay_report(&run.value).expect("replay")));
@@ -76,7 +76,7 @@ fn capture_admission_denials(capture: &mut Capture) {
 }
 
 fn capture_dependencies(capture: &mut Capture) {
-    capture.suite("unmet_dependency", &single_service_suite("svc:frontend", vec!["svc:backend".to_string()]));
+    capture.suite("unmet_dependency", &single_unit_suite("svc:frontend", vec!["svc:backend".to_string()]));
     capture.suite("dependency_cycle", &cycle_suite());
 }
 
@@ -97,7 +97,7 @@ fn capture_denials(capture: &mut Capture, two: &PackedValue, run: &Run) {
         evidence: bad_evidence,
     };
     capture.denial("bad_ref.error", suite_value(&bad_ref).expect_err("bad ref"));
-    let tampered = tampered_two_service_report(run);
+    let tampered = tampered_two_unit_report(run);
     assert_eq!(&run.suite_value, two);
     capture.row("tampered.value", canonical_hash(&tampered));
     capture.denial("tampered.error", replay_report(&tampered).expect_err("diverge"));
@@ -112,7 +112,7 @@ fn capture_prestarted_and_generated(capture: &mut Capture, run: &Run) {
     );
     for count in 0..4_usize {
         let dependencies = (0..count).map(|index| format!("svc:dep-{index}")).collect();
-        capture.suite(&format!("generated_{count}"), &single_service_suite("svc:generated", dependencies));
+        capture.suite(&format!("generated_{count}"), &single_unit_suite("svc:generated", dependencies));
     }
 }
 
@@ -120,7 +120,7 @@ fn capture_prestarted_and_generated(capture: &mut Capture, run: &Run) {
 #[test]
 fn every_scenario_keeps_the_shell_refs_and_denials() {
     let mut capture = Capture { rows: Vec::new() };
-    let (two, run) = capture_two_service(&mut capture);
+    let (two, run) = capture_two_unit(&mut capture);
     capture_admission_denials(&mut capture);
     capture_dependencies(&mut capture);
     capture_denials(&mut capture, &two, &run);

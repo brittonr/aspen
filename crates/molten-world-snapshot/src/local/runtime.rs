@@ -167,13 +167,13 @@ impl RuntimeStore {
     }
 }
 
-impl LogicalSnapshotRestorePort for super::local::LocalLogicalSnapshot {
+impl LogicalSnapshotRestorePort for super::local::EmbeddedLogicalCheckpoint {
     fn restore_component(
         &mut self,
         step: molten_core::world_snapshot::CheckpointRestoreStep,
         component: &molten_core::world_snapshot::CheckpointComponent,
-        materialization: &SnapshotMaterializationObservation,
-    ) -> molten_node_host::error::Result<SnapshotStepObservation> {
+        materialization: &CheckpointMaterializationObservation,
+    ) -> molten_node_host::error::Result<CheckpointStepObservation> {
         if self.state.borrow().store.is_none() {
             self.verified_image()?;
             let store = RuntimeStore::open(&self.root)?;
@@ -197,7 +197,7 @@ impl LogicalSnapshotRestorePort for super::local::LocalLogicalSnapshot {
             .stage(&state.descriptor_ref, component, bytes)?;
         drop(state);
         self.state.borrow_mut().restored.insert(component.kind);
-        Ok(SnapshotStepObservation {
+        Ok(CheckpointStepObservation {
             step,
             observation_ref: identity,
         })
@@ -216,7 +216,7 @@ impl LogicalSnapshotRestorePort for super::local::LocalLogicalSnapshot {
             .descriptor
             .as_ref()
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("restore descriptor missing"))?;
-        let descriptor_bytes = canonical_snapshot_descriptor(descriptor)?.bytes;
+        let descriptor_bytes = canonical_checkpoint_descriptor(descriptor)?.bytes;
         let store = state
             .store
             .as_ref()
@@ -282,7 +282,7 @@ impl LogicalSnapshotRestorePort for super::local::LocalLogicalSnapshot {
 #[path = "runtime/readback.rs"]
 mod readback;
 
-pub use self::readback::LocalRuntimeReadback;
+pub use self::readback::EmbeddedExecutionAudit;
 pub use self::readback::read_local_logical_runtime;
 
 fn store_error(error: impl std::fmt::Display) -> molten_node_host::error::Failure {

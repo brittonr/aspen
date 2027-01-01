@@ -52,7 +52,7 @@ pub fn verify_signed_receipt_with_policy(
     if let Some(expected_subject_ref) = policy.expected_subject_ref
         && subject.subject_ref != expected_subject_ref
     {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "signed receipt subject ref {} does not match required subject ref {expected_subject_ref}",
             subject.subject_ref
         )));
@@ -61,7 +61,7 @@ pub fn verify_signed_receipt_with_policy(
     require_signer(&signer, policy)?;
     let algorithm = required_record_string(&signed[3], "algorithm", "signed receipt algorithm")?;
     if algorithm != super::SIGNATURE_ALGORITHM {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "unsupported signed receipt algorithm {algorithm}; expected {}",
             super::SIGNATURE_ALGORITHM
         )));
@@ -75,7 +75,7 @@ pub fn verify_signed_receipt_with_policy(
         policy.key,
     );
     if signature != expected_signature {
-        return Err(EvidenceError::invalid("signed receipt signature verification failed"));
+        return Err(KernelError::invalid("signed receipt signature verification failed"));
     }
     let parents = parent_refs(&signed[5])?;
     let checks = parse_signed_checks(&signed[6])?;
@@ -102,19 +102,19 @@ fn require_signer(signer: &SignerParts, policy: &VerifySignedReceiptPolicy<'_>) 
     if let Some(expected_signer) = policy.expected_signer
         && signer.signer != expected_signer
     {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "signed receipt signer {} does not match required signer {expected_signer}",
             signer.signer
         )));
     }
     if signer.purpose != policy.required_purpose {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "signed receipt purpose {} does not satisfy required purpose {}",
             signer.purpose, policy.required_purpose
         )));
     }
     if signer.trust_root != policy.trust_root {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "signed receipt trust root {} does not match required trust root {}",
             signer.trust_root, policy.trust_root
         )));
@@ -178,7 +178,7 @@ fn subject_parts(value: &molten_preserves_core::model::PackedValue) -> Result<Su
     let receipt_value = &subject_record[1];
     let actual_ref = molten_preserves_core::build::canonical_hash(receipt_value);
     if actual_ref != subject_ref {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "signed receipt subject ref mismatch: got {subject_ref}, expected {actual_ref}"
         )));
     }

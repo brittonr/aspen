@@ -6,6 +6,16 @@
 #![register_tool(octet)]
 #![forbid(unsafe_code)]
 
+pub(crate) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> molten_node_host::error::Result<()> {
+    if count <= maximum {
+        Ok(())
+    } else {
+        Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "{label} count {count} exceeds bound {maximum}"
+        )))
+    }
+}
+
 mod adversary;
 pub mod chaos_harness {
     pub use crate::adversary::*;

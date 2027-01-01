@@ -38,7 +38,7 @@ fn binding<'a>(
 
 // r[verify molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 #[test]
-fn exact_reveal_decrypt_binding_core_denies_mismatches() {
+fn exact_reveal_decrypt_binding_denies_mismatches() {
     let run = fixture_run();
     let exact = binding(&run, &run.encrypted, &run.reveal_pass);
     assert_eq!((exact.decision.as_str(), exact.plaintext_authorized), ("pass", true));
@@ -66,7 +66,7 @@ fn exact_reveal_decrypt_binding_core_denies_mismatches() {
 
 // r[verify molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 #[test]
-fn redaction_gate_core_rejects_diagnostic_profiles() {
+fn redaction_gate_rejects_diagnostic_profiles() {
     let run = fixture_run();
     let gate = evaluate_secret_redaction_gate(SecretRedactionGateInput {
         transform: &run.transform,
@@ -102,7 +102,7 @@ fn redaction_gate_core_rejects_diagnostic_profiles() {
 
 // r[verify molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 #[test]
-fn cleanup_admission_core_requires_bound_retention_evidence() {
+fn cleanup_admission_requires_bound_retention_evidence() {
     let fixture = secrets_fixture().expect("fixture");
     let (receipt, tombstone) = retention(&fixture);
     let admitted_input = SecretCleanupInput {

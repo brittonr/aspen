@@ -14,8 +14,8 @@ pub const MAX_DURABLE_STEP_BYTES: u64 = 16 * 1024 * 1024;
 /// Validates a [`DurableStepBatch`] fail-closed before opening any Redb write transaction.
 pub fn validate_durable_step_batch(batch: &DurableStepBatch) -> molten_node_host::error::Result<()> {
     match batch.round_durability {
-        ConsensusRoundDurability::DurableStep => {}
-        ConsensusRoundDurability::VolatilePreVote => {
+        ConsensusRoundPersistence::DurableStep => {}
+        ConsensusRoundPersistence::VolatilePreVote => {
             return Err(molten_node_host::error::Failure::invalid_harness(
                 "volatile pre-vote rounds must never be persisted in a durable step batch",
             ));

@@ -9,7 +9,11 @@ fn verify_preserves_mismatched_signer_metadata_and_denies() {
             .expect("secrets namespace");
     let adapter = adapter(&namespace);
     let key = adapter
-        .resolve_or_generate(KeyPurpose::FederationOrigin, &test_ref("generation-policy"), true)
+        .resolve_or_generate(
+            KeyPurpose::FederationOrigin,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Allowed,
+        )
         .expect("federation key");
     let signed_domain =
         domain(adapter.profile(), KeyPurpose::FederationOrigin, &key.handle.handle.public_key_ref, "inventory");
@@ -52,14 +56,22 @@ fn signing_never_pairs_a_handle_with_a_concurrently_rotated_secret() {
             .expect("secrets namespace");
     let adapter = adapter(&namespace);
     let key = adapter
-        .resolve_or_generate(KeyPurpose::EvidenceSigning, &test_ref("generation-policy"), true)
+        .resolve_or_generate(
+            KeyPurpose::EvidenceSigning,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Allowed,
+        )
         .expect("first key");
     let signed_domain =
         domain(adapter.profile(), KeyPurpose::EvidenceSigning, &key.handle.handle.public_key_ref, "receipt");
     // Rotate exactly between the admitted observation and the signature.
     file_adapter::seam::set("sign-after-observe", |adapter| {
         let current = adapter
-            .resolve_or_generate(KeyPurpose::EvidenceSigning, &test_ref("generation-policy"), false)
+            .resolve_or_generate(
+                KeyPurpose::EvidenceSigning,
+                &test_ref("generation-policy"),
+                FirstBootKeyGeneration::Disabled,
+            )
             .expect("current key");
         adapter
             .rotate(&rotation_request(adapter, &current.handle.handle, KeyPurpose::EvidenceSigning))
@@ -69,7 +81,11 @@ fn signing_never_pairs_a_handle_with_a_concurrently_rotated_secret() {
         .sign(&key.handle.handle, &signed_domain, &test_ref("sign-policy"))
         .expect("signature under the admitted handle");
     let rotated = adapter
-        .resolve_or_generate(KeyPurpose::EvidenceSigning, &test_ref("generation-policy"), false)
+        .resolve_or_generate(
+            KeyPurpose::EvidenceSigning,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Disabled,
+        )
         .expect("rotated key");
     assert_ne!(rotated.public_key, key.public_key, "the seam must have rotated the key");
     let verified = adapter
@@ -98,7 +114,11 @@ fn concurrent_revocations_serialize_and_keep_every_record() {
             .expect("identity namespace");
     let adapter = adapter(&namespace);
     let first = adapter
-        .resolve_or_generate(KeyPurpose::TransportEndpoint, &test_ref("generation-policy"), true)
+        .resolve_or_generate(
+            KeyPurpose::TransportEndpoint,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Allowed,
+        )
         .expect("key A");
     // Each of `go` and `done` carries exactly one message.
     let (go_tx, go_rx) = std::sync::mpsc::sync_channel::<()>(1);
@@ -135,7 +155,11 @@ fn concurrent_revocations_serialize_and_keep_every_record() {
             // Rotate to B while A's revocation is paused between its read and its publication, then
             // revoke B.
             let current = adapter_ref
-                .resolve_or_generate(KeyPurpose::TransportEndpoint, &test_ref("generation-policy"), false)
+                .resolve_or_generate(
+                    KeyPurpose::TransportEndpoint,
+                    &test_ref("generation-policy"),
+                    FirstBootKeyGeneration::Disabled,
+                )
                 .expect("A is still current");
             let rotated = adapter_ref
                 .rotate(&rotation_request(adapter_ref, &current.handle.handle, KeyPurpose::TransportEndpoint))
@@ -183,7 +207,11 @@ fn a_full_revocation_set_denies_further_revocation_without_breaking_resolution()
             .expect("secrets namespace");
     let adapter = adapter(&namespace);
     let key = adapter
-        .resolve_or_generate(KeyPurpose::EvidenceSigning, &test_ref("generation-policy"), true)
+        .resolve_or_generate(
+            KeyPurpose::EvidenceSigning,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Allowed,
+        )
         .expect("evidence key");
     let historical = (0..file_adapter::MAX_KEY_REVOCATIONS)
         .map(|index| file_adapter::KeyRevocation {
@@ -199,7 +227,11 @@ fn a_full_revocation_set_denies_further_revocation_without_breaking_resolution()
         .expect("marker bytes");
     namespace.write_restricted(&marker_path, &marker, OWNER_ONLY_SECRET_FILE_MODE).expect("full set");
     adapter
-        .resolve_or_generate(KeyPurpose::EvidenceSigning, &test_ref("generation-policy"), false)
+        .resolve_or_generate(
+            KeyPurpose::EvidenceSigning,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Disabled,
+        )
         .expect("a full set still resolves the current key");
 
     let denied = adapter
@@ -211,7 +243,11 @@ fn a_full_revocation_set_denies_further_revocation_without_breaking_resolution()
         file_adapter::MAX_KEY_REVOCATIONS
     );
     adapter
-        .resolve_or_generate(KeyPurpose::EvidenceSigning, &test_ref("generation-policy"), false)
+        .resolve_or_generate(
+            KeyPurpose::EvidenceSigning,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Disabled,
+        )
         .expect("resolution still works after the denied revocation");
 }
 

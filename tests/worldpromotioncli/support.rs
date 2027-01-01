@@ -11,7 +11,7 @@ pub(super) fn interrupt_attempt(
 ) -> TestResult<(String, molten_core::world_promotion::WorldReleaseAttemptRef)> {
     let attempt_ref = molten_core::world_promotion::WorldReleaseAttemptRef::new(reference("interrupted-attempt"))
         .map_err(|err| fail("attempt ref", err))?;
-    let mut store = LocalWorldPromotionStore::open(storage).map_err(|err| fail("promotion store", err))?;
+    let mut store = LocalRolloutLedger::open(storage).map_err(|err| fail("promotion store", err))?;
     let reservations = store.list_reservations().map_err(|err| fail("reservations", err))?;
     let reservation_ref =
         reservations.first().ok_or_else(|| "missing reservation".to_string())?.reservation_ref.clone();
@@ -77,8 +77,8 @@ impl Promoted {
         Ok(path)
     }
 
-    pub(super) fn store(&self) -> TestResult<LocalWorldPromotionStore> {
+    pub(super) fn store(&self) -> TestResult<LocalRolloutLedger> {
         let storage = self.root.namespace(NamespaceKind::Storage).map_err(|err| fail("storage", err))?;
-        LocalWorldPromotionStore::open(&storage).map_err(|err| fail("store", err))
+        LocalRolloutLedger::open(&storage).map_err(|err| fail("store", err))
     }
 }

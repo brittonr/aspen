@@ -2,8 +2,8 @@
 //! isolation tests over shared Redb namespaces.
 
 fn spoofed_dynamic_vote_frame(
-    host: &super::super::MultiRaftNodeHost,
-    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    host: &super::super::GroupClusterManager,
+    group_id: molten_raft_core::multiraft::ConsensusGroupId,
 ) -> Result<super::super::ScopedWireFrame, String> {
     let binding_ref = host
         .group_state(group_id)
@@ -11,12 +11,9 @@ fn spoofed_dynamic_vote_frame(
         .profile
         .group_binding_ref
         .clone();
-    let routing_key = molten_raft_core::multiraft::MultiRaftRoutingKey::new(
-        group_id,
-        molten_raft_core::model::RaftEngineProfile::Dynamic,
-        1,
-    )
-    .map_err(|err| err.to_string())?;
+    let routing_key =
+        molten_raft_core::multiraft::GroupRoutingKey::new(group_id, molten_raft_core::model::EngineProfile::Dynamic, 1)
+            .map_err(|err| err.to_string())?;
     Ok(super::super::ScopedWireFrame {
         routing_key,
         envelope: molten_raft_core::model::ReplicaMessageEnvelope {
@@ -44,18 +41,18 @@ fn spoofed_dynamic_vote_frame(
 // r[verify molten.consensus.dynamic_membership_and_multiraft]
 #[test]
 fn mixed_static_and_dynamic_profile_frames_and_reconfigs_deny_fail_closed() -> Result<(), String> {
-    let store = crate::storage::MultiRaftRedbStore::in_memory().map_err(|err| err.to_string())?;
-    let mut host = super::super::MultiRaftNodeHost::new(store);
+    let store = crate::storage::GroupRedbStore::in_memory().map_err(|err| err.to_string())?;
+    let mut host = super::super::GroupClusterManager::new(store);
 
     let static3_cfg = super::static_config(
-        molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane,
-        molten_raft_core::model::RaftEngineProfile::Static(molten_raft_core::model::StaticVoterCount::Three),
+        molten_raft_core::multiraft::ConsensusGroupId::ControlPlane,
+        molten_raft_core::model::EngineProfile::Static(molten_raft_core::model::StaticVoterCount::Three),
         super::NODE_A,
         &[super::NODE_A, super::NODE_B, super::NODE_C],
     )?;
     let static5_cfg = super::static_config(
-        molten_raft_core::multiraft::MultiRaftGroupId::Schedules,
-        molten_raft_core::model::RaftEngineProfile::Static(molten_raft_core::model::StaticVoterCount::Five),
+        molten_raft_core::multiraft::ConsensusGroupId::Schedules,
+        molten_raft_core::model::EngineProfile::Static(molten_raft_core::model::StaticVoterCount::Five),
         super::NODE_A,
         &[
             super::NODE_A,
@@ -66,7 +63,7 @@ fn mixed_static_and_dynamic_profile_frames_and_reconfigs_deny_fail_closed() -> R
         ],
     )?;
     let dynamic_cfg = super::dynamic_config(
-        molten_raft_core::multiraft::MultiRaftGroupId::Dataspace,
+        molten_raft_core::multiraft::ConsensusGroupId::Dataspace,
         super::NODE_A,
         &[super::NODE_A, super::NODE_B, super::NODE_C],
         &[],
@@ -78,37 +75,33 @@ fn mixed_static_and_dynamic_profile_frames_and_reconfigs_deny_fail_closed() -> R
 
     // Static groups MUST forbid dynamic reconfiguration fail-closed.
     let reconfig_static = host.propose_reconfig(
-        molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane,
+        molten_raft_core::multiraft::ConsensusGroupId::ControlPlane,
         crate::naming::labeled_ref("req", "static-reconfig"),
         molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
-        &super::auth_for(molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane),
+        &super::auth_for(molten_raft_core::multiraft::ConsensusGroupId::ControlPlane),
     );
     assert!(matches!(
         reconfig_static,
-        Err(super::super::MultiRaftRuntimeError::StaticProfileForbidsDynamicOp {
-            group_id: molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane,
-            profile: molten_raft_core::model::RaftEngineProfile::Static(
-                molten_raft_core::model::StaticVoterCount::Three
-            ),
+        Err(super::super::GroupHostError::StaticProfileForbidsDynamicOp {
+            group_id: molten_raft_core::multiraft::ConsensusGroupId::ControlPlane,
+            profile: molten_raft_core::model::EngineProfile::Static(molten_raft_core::model::StaticVoterCount::Three),
         })
     ));
 
     // Dynamic-profile frames delivered to Static-3 and Static-5 groups MUST deny fail-closed.
-    let spoofed_3 = spoofed_dynamic_vote_frame(&host, molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane)?;
+    let spoofed_3 = spoofed_dynamic_vote_frame(&host, molten_raft_core::multiraft::ConsensusGroupId::ControlPlane)?;
     assert!(matches!(
         host.deliver_scoped_frame(spoofed_3),
-        Err(super::super::MultiRaftRuntimeError::MixedProfileDenied {
-            group_id: molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane,
-            expected: molten_raft_core::model::RaftEngineProfile::Static(
-                molten_raft_core::model::StaticVoterCount::Three
-            ),
-            actual: molten_raft_core::model::RaftEngineProfile::Dynamic,
+        Err(super::super::GroupHostError::MixedProfileDenied {
+            group_id: molten_raft_core::multiraft::ConsensusGroupId::ControlPlane,
+            expected: molten_raft_core::model::EngineProfile::Static(molten_raft_core::model::StaticVoterCount::Three),
+            actual: molten_raft_core::model::EngineProfile::Dynamic,
         })
     ));
-    let spoofed_5 = spoofed_dynamic_vote_frame(&host, molten_raft_core::multiraft::MultiRaftGroupId::Schedules)?;
+    let spoofed_5 = spoofed_dynamic_vote_frame(&host, molten_raft_core::multiraft::ConsensusGroupId::Schedules)?;
     assert!(matches!(
         host.deliver_scoped_frame(spoofed_5),
-        Err(super::super::MultiRaftRuntimeError::MixedProfileDenied { .. })
+        Err(super::super::GroupHostError::MixedProfileDenied { .. })
     ));
     Ok(())
 }
@@ -117,11 +110,11 @@ fn mixed_static_and_dynamic_profile_frames_and_reconfigs_deny_fail_closed() -> R
 #[test]
 fn multiraft_groups_isolate_redb_namespaces_state_and_generation_fences() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|err| err.to_string())?;
-    let store = crate::storage::MultiRaftRedbStore::open(dir.path()).map_err(|err| err.to_string())?;
-    let mut host = super::super::MultiRaftNodeHost::new(store);
+    let store = crate::storage::GroupRedbStore::open(dir.path()).map_err(|err| err.to_string())?;
+    let mut host = super::super::GroupClusterManager::new(store);
 
-    let g1 = molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane;
-    let g2 = molten_raft_core::multiraft::MultiRaftGroupId::Vault;
+    let g1 = molten_raft_core::multiraft::ConsensusGroupId::ControlPlane;
+    let g2 = molten_raft_core::multiraft::ConsensusGroupId::Vault;
     let _ = host
         .register_group(super::dynamic_config(g1, super::NODE_A, &[super::NODE_A, super::NODE_B, super::NODE_C], &[])?)
         .map_err(|err| err.to_string())?;
@@ -146,32 +139,26 @@ fn multiraft_groups_isolate_redb_namespaces_state_and_generation_fences() -> Res
 
     // Re-targeting g1's outbound frame onto g2 MUST deny as cross-group frame!
     let mut misdirected = report.outbound_frames.first().ok_or("expected outbound frame")?.clone();
-    misdirected.routing_key = molten_raft_core::multiraft::MultiRaftRoutingKey::new(
-        g2,
-        molten_raft_core::model::RaftEngineProfile::Dynamic,
-        1,
-    )
-    .map_err(|err| err.to_string())?;
+    misdirected.routing_key =
+        molten_raft_core::multiraft::GroupRoutingKey::new(g2, molten_raft_core::model::EngineProfile::Dynamic, 1)
+            .map_err(|err| err.to_string())?;
     assert!(matches!(
         host.deliver_scoped_frame(misdirected),
-        Err(super::super::MultiRaftRuntimeError::CrossGroupFrameDenied {
-            expected_group: molten_raft_core::multiraft::MultiRaftGroupId::Vault,
+        Err(super::super::GroupHostError::CrossGroupFrameDenied {
+            expected_group: molten_raft_core::multiraft::ConsensusGroupId::Vault,
             ..
         })
     ));
 
     // Stale generation MUST deny fail-closed.
     let mut wrong_gen = report.outbound_frames.first().ok_or("expected outbound frame")?.clone();
-    wrong_gen.routing_key = molten_raft_core::multiraft::MultiRaftRoutingKey::new(
-        g1,
-        molten_raft_core::model::RaftEngineProfile::Dynamic,
-        2,
-    )
-    .map_err(|err| err.to_string())?;
+    wrong_gen.routing_key =
+        molten_raft_core::multiraft::GroupRoutingKey::new(g1, molten_raft_core::model::EngineProfile::Dynamic, 2)
+            .map_err(|err| err.to_string())?;
     assert!(matches!(
         host.deliver_scoped_frame(wrong_gen),
-        Err(super::super::MultiRaftRuntimeError::CrossGenerationDenied {
-            group_id: molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane,
+        Err(super::super::GroupHostError::CrossGenerationDenied {
+            group_id: molten_raft_core::multiraft::ConsensusGroupId::ControlPlane,
             expected: 1,
             actual: 2,
         })

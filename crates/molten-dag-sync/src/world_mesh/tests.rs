@@ -2,14 +2,14 @@
 
 mod helpers;
 
-fn run_sync(
+fn run_bundle_transfer(
     claimed_anchor: &super::LinearizableHeadAnchor,
-    artifacts: &[super::ReplicatedWorldArtifact],
+    artifacts: &[super::ReplicatedArtifact],
     local_inventory_digests: &[String],
-    ports: super::SyncPorts<'_, helpers::MockHeadPort, helpers::MockEvidencePort, helpers::MockDedupePort>,
-) -> Result<super::WorldMeshReplicationReceipt, super::WorldMeshError> {
-    super::replicate_world_mesh(
-        super::SyncBatchInput {
+    ports: super::TransferPorts<'_, helpers::MockHeadPort, helpers::MockEvidencePort, helpers::MockDedupePort>,
+) -> Result<super::ReplicationReceipt, super::ReplicationFailure> {
+    super::execute_bundle_transfer(
+        super::TransferBatchInput {
             claimed_anchor,
             artifacts,
             local_inventory_digests,
@@ -20,16 +20,17 @@ fn run_sync(
 
 #[test]
 // r[verify aspen.w9.dag_sync_raft_mesh]
-fn replicates_deterministically_with_early_cutoff_dedupe_and_verified_receipt() -> Result<(), super::WorldMeshError> {
+fn replicates_deterministically_with_early_cutoff_dedupe_and_verified_receipt() -> Result<(), super::ReplicationFailure>
+{
     let anchor = helpers::fixture_anchor()?;
     let artifacts = helpers::fixture_artifacts();
-    let reversed: Vec<super::ReplicatedWorldArtifact> = artifacts.iter().rev().cloned().collect();
+    let reversed: Vec<super::ReplicatedArtifact> = artifacts.iter().rev().cloned().collect();
     let local_inventory = vec![helpers::hex_digest("prolly-leaf-unchanged")];
 
     let mut head_a = helpers::MockHeadPort { anchor: anchor.clone() };
     let mut ev_a = helpers::MockEvidencePort { reject_digest: None };
     let mut dedupe_a = helpers::MockDedupePort::default();
-    let receipt_a = run_sync(&anchor, &artifacts, &local_inventory, super::SyncPorts {
+    let receipt_a = run_bundle_transfer(&anchor, &artifacts, &local_inventory, super::TransferPorts {
         head: &mut head_a,
         evidence: &mut ev_a,
         dedupe: &mut dedupe_a,
@@ -38,7 +39,7 @@ fn replicates_deterministically_with_early_cutoff_dedupe_and_verified_receipt() 
     let mut head_b = helpers::MockHeadPort { anchor: anchor.clone() };
     let mut ev_b = helpers::MockEvidencePort { reject_digest: None };
     let mut dedupe_b = helpers::MockDedupePort::default();
-    let receipt_b = run_sync(&anchor, &reversed, &local_inventory, super::SyncPorts {
+    let receipt_b = run_bundle_transfer(&anchor, &reversed, &local_inventory, super::TransferPorts {
         head: &mut head_b,
         evidence: &mut ev_b,
         dedupe: &mut dedupe_b,
@@ -50,18 +51,18 @@ fn replicates_deterministically_with_early_cutoff_dedupe_and_verified_receipt() 
     assert_eq!(receipt_a.replicated_digests.len(), 4);
     assert!(receipt_a.deduplicated_digests.is_empty());
     assert_eq!(receipt_a.verified_evidence_proof_digests, vec![helpers::hex_digest("derive-world-proof-42")]);
-    assert_eq!(super::verify_world_mesh_receipt(&receipt_a), Ok(()));
+    assert_eq!(super::verify_bundle_receipt(&receipt_a), Ok(()));
 
-    let retry_receipt = run_sync(&anchor, &artifacts, &local_inventory, super::SyncPorts {
+    let retry_receipt = run_bundle_transfer(&anchor, &artifacts, &local_inventory, super::TransferPorts {
         head: &mut head_a,
         evidence: &mut ev_a,
         dedupe: &mut dedupe_a,
     })?;
     assert!(retry_receipt.replicated_digests.is_empty());
     assert_eq!(retry_receipt.deduplicated_digests.len(), 4);
-    assert_eq!(super::verify_world_mesh_receipt(&retry_receipt), Ok(()));
+    assert_eq!(super::verify_bundle_receipt(&retry_receipt), Ok(()));
 
-    let _dag = super::project_world_mesh_dag(&anchor, &artifacts, &local_inventory)?;
+    let _dag = super::project_bundle_graph(&anchor, &artifacts, &local_inventory)?;
     Ok(())
 }
 
@@ -69,7 +70,7 @@ fn sealed_anchor(
     raft_term: u64,
     raft_commit_index: u64,
     quorum: &[&str],
-) -> Result<super::LinearizableHeadAnchor, super::WorldMeshError> {
+) -> Result<super::LinearizableHeadAnchor, super::ReplicationFailure> {
     super::LinearizableHeadAnchor::new_sealed(super::LinearizableHeadAnchorInput {
         world_id: "world-prod-1".into(),
         branch_id: "main".into(),
@@ -84,10 +85,10 @@ fn sealed_anchor(
 
 #[test]
 // r[verify aspen.w9.dag_sync_raft_mesh]
-fn rejects_stale_raft_term_index_tampered_head_and_insufficient_quorum() -> Result<(), super::WorldMeshError> {
+fn rejects_stale_raft_term_index_tampered_head_and_insufficient_quorum() -> Result<(), super::ReplicationFailure> {
     assert_eq!(
         sealed_anchor(7, 42, &["node-a", "node-b"]),
-        Err(super::WorldMeshError::InsufficientQuorum {
+        Err(super::ReplicationFailure::InsufficientQuorum {
             required: 3,
             observed: 2
         })
@@ -103,12 +104,12 @@ fn rejects_stale_raft_term_index_tampered_head_and_insufficient_quorum() -> Resu
     let mut dedupe = helpers::MockDedupePort::default();
 
     assert_eq!(
-        run_sync(&stale_term, &artifacts, &[], super::SyncPorts {
+        run_bundle_transfer(&stale_term, &artifacts, &[], super::TransferPorts {
             head: &mut head,
             evidence: &mut ev,
             dedupe: &mut dedupe,
         }),
-        Err(super::WorldMeshError::StaleRaftTerm {
+        Err(super::ReplicationFailure::StaleRaftTerm {
             claimed_term: 6,
             linearizable_term: 7
         })
@@ -116,12 +117,12 @@ fn rejects_stale_raft_term_index_tampered_head_and_insufficient_quorum() -> Resu
 
     let stale_index = sealed_anchor(7, 41, &["node-a", "node-b", "node-c"])?;
     assert_eq!(
-        run_sync(&stale_index, &artifacts, &[], super::SyncPorts {
+        run_bundle_transfer(&stale_index, &artifacts, &[], super::TransferPorts {
             head: &mut head,
             evidence: &mut ev,
             dedupe: &mut dedupe,
         }),
-        Err(super::WorldMeshError::StaleRaftCommitIndex {
+        Err(super::ReplicationFailure::StaleRaftCommitIndex {
             claimed_index: 41,
             linearizable_index: 42
         })
@@ -130,48 +131,45 @@ fn rejects_stale_raft_term_index_tampered_head_and_insufficient_quorum() -> Resu
     let mut tampered = observed;
     tampered.head_commit_digest = helpers::hex_digest("forged-commit");
     assert!(matches!(
-        run_sync(&tampered, &artifacts, &[], super::SyncPorts {
+        run_bundle_transfer(&tampered, &artifacts, &[], super::TransferPorts {
             head: &mut head,
             evidence: &mut ev,
             dedupe: &mut dedupe,
         }),
-        Err(super::WorldMeshError::HeadClaimDigestMismatch { .. })
+        Err(super::ReplicationFailure::HeadClaimDigestMismatch { .. })
     ));
     Ok(())
 }
 
-fn assert_evidence_and_dedupe_denials(
-    anchor: &super::LinearizableHeadAnchor,
-    artifacts: &[super::ReplicatedWorldArtifact],
-) {
+fn assert_evidence_and_dedupe_denials(anchor: &super::LinearizableHeadAnchor, artifacts: &[super::ReplicatedArtifact]) {
     let mut head = helpers::MockHeadPort { anchor: anchor.clone() };
     let mut dedupe = helpers::MockDedupePort::default();
     let mut ev_ok = helpers::MockEvidencePort { reject_digest: None };
 
     let without_proof: Vec<_> = artifacts
         .iter()
-        .filter(|a| a.kind != super::WorldArtifactKind::DeriveWorldEvidenceProof)
+        .filter(|a| a.kind != super::ReplicatedArtifactKind::DeriveWorldEvidenceProof)
         .cloned()
         .collect();
     assert_eq!(
-        run_sync(anchor, &without_proof, &[], super::SyncPorts {
+        run_bundle_transfer(anchor, &without_proof, &[], super::TransferPorts {
             head: &mut head,
             evidence: &mut ev_ok,
             dedupe: &mut dedupe,
         }),
-        Err(super::WorldMeshError::MissingEvidenceProof)
+        Err(super::ReplicationFailure::MissingEvidenceProof)
     );
 
     let mut ev_deny = helpers::MockEvidencePort {
         reject_digest: Some(helpers::hex_digest("derive-world-proof-42")),
     };
     assert_eq!(
-        run_sync(anchor, artifacts, &[], super::SyncPorts {
+        run_bundle_transfer(anchor, artifacts, &[], super::TransferPorts {
             head: &mut head,
             evidence: &mut ev_deny,
             dedupe: &mut dedupe,
         }),
-        Err(super::WorldMeshError::EvidenceProofRejected {
+        Err(super::ReplicationFailure::EvidenceProofRejected {
             proof_digest: helpers::hex_digest("derive-world-proof-42"),
             reason: "signature invalid".to_string(),
         })
@@ -180,12 +178,12 @@ fn assert_evidence_and_dedupe_denials(
     let mut dangling = artifacts.to_vec();
     dangling[1].parent_digests.push(helpers::hex_digest("missing-parent"));
     assert_eq!(
-        run_sync(anchor, &dangling, &[], super::SyncPorts {
+        run_bundle_transfer(anchor, &dangling, &[], super::TransferPorts {
             head: &mut head,
             evidence: &mut ev_ok,
             dedupe: &mut dedupe,
         }),
-        Err(super::WorldMeshError::DanglingParentRef {
+        Err(super::ReplicationFailure::DanglingParentRef {
             artifact_digest: helpers::hex_digest("prolly-leaf-changed"),
             parent_digest: helpers::hex_digest("missing-parent"),
         })
@@ -196,12 +194,12 @@ fn assert_evidence_and_dedupe_denials(
         conflict_digest: Some(helpers::hex_digest("world-commit-42")),
     };
     assert_eq!(
-        run_sync(anchor, artifacts, &[], super::SyncPorts {
+        run_bundle_transfer(anchor, artifacts, &[], super::TransferPorts {
             head: &mut head,
             evidence: &mut ev_ok,
             dedupe: &mut dedupe_conflict,
         }),
-        Err(super::WorldMeshError::DedupeConflict {
+        Err(super::ReplicationFailure::DedupeConflict {
             artifact_digest: helpers::hex_digest("world-commit-42"),
             reason: "payload conflict on reused sequence".to_string(),
         })
@@ -210,15 +208,15 @@ fn assert_evidence_and_dedupe_denials(
 
 fn assert_bound_and_receipt_denials(
     anchor: &super::LinearizableHeadAnchor,
-    artifacts: &[super::ReplicatedWorldArtifact],
-) -> Result<(), super::WorldMeshError> {
+    artifacts: &[super::ReplicatedArtifact],
+) -> Result<(), super::ReplicationFailure> {
     let mut too_many_parents = artifacts[0].clone();
     for idx in 0..=super::MAX_ARTIFACT_PARENTS {
         too_many_parents.parent_digests.push(helpers::hex_digest(&format!("parent-{idx}")));
     }
     assert_eq!(
         too_many_parents.validate(),
-        Err(super::WorldMeshError::ParentCountExceeded {
+        Err(super::ReplicationFailure::ParentCountExceeded {
             artifact_digest: too_many_parents.digest.clone(),
             count: super::MAX_ARTIFACT_PARENTS + 1,
             max: super::MAX_ARTIFACT_PARENTS,
@@ -226,8 +224,8 @@ fn assert_bound_and_receipt_denials(
     );
 
     let oversized: Vec<_> = (0..=super::MAX_MESH_ARTIFACTS)
-        .map(|idx| super::ReplicatedWorldArtifact {
-            kind: super::WorldArtifactKind::ProllySubtree,
+        .map(|idx| super::ReplicatedArtifact {
+            kind: super::ReplicatedArtifactKind::ProllySubtree,
             digest: helpers::hex_digest(&format!("subtree-{idx}")),
             parent_digests: Vec::new(),
             schema_id: "aspen.prolly-subtree.v1".into(),
@@ -235,8 +233,8 @@ fn assert_bound_and_receipt_denials(
         })
         .collect();
     assert_eq!(
-        super::project_world_mesh_dag(anchor, &oversized, &[]),
-        Err(super::WorldMeshError::ArtifactCountExceeded {
+        super::project_bundle_graph(anchor, &oversized, &[]),
+        Err(super::ReplicationFailure::ArtifactCountExceeded {
             count: super::MAX_MESH_ARTIFACTS + 1,
             max: super::MAX_MESH_ARTIFACTS,
         })
@@ -245,15 +243,15 @@ fn assert_bound_and_receipt_denials(
     let mut head = helpers::MockHeadPort { anchor: anchor.clone() };
     let mut ev_ok = helpers::MockEvidencePort { reject_digest: None };
     let mut dedupe = helpers::MockDedupePort::default();
-    let mut receipt = run_sync(anchor, artifacts, &[], super::SyncPorts {
+    let mut receipt = run_bundle_transfer(anchor, artifacts, &[], super::TransferPorts {
         head: &mut head,
         evidence: &mut ev_ok,
         dedupe: &mut dedupe,
     })?;
     receipt.raft_term += 1;
     assert!(matches!(
-        super::verify_world_mesh_receipt(&receipt),
-        Err(super::WorldMeshError::ReceiptDigestMismatch { .. })
+        super::verify_bundle_receipt(&receipt),
+        Err(super::ReplicationFailure::ReceiptDigestMismatch { .. })
     ));
     Ok(())
 }
@@ -261,7 +259,7 @@ fn assert_bound_and_receipt_denials(
 #[test]
 // r[verify aspen.w9.dag_sync_raft_mesh]
 fn rejects_missing_or_invalid_evidence_proof_dangling_parent_dedupe_conflict_and_bounds()
--> Result<(), super::WorldMeshError> {
+-> Result<(), super::ReplicationFailure> {
     let anchor = helpers::fixture_anchor()?;
     let artifacts = helpers::fixture_artifacts();
     assert_evidence_and_dedupe_denials(&anchor, &artifacts);

@@ -1,6 +1,6 @@
 use super::*;
 
-fn verify_rogue_retraction_denied(replica: &mut ContinuityDataspaceReplica) {
+fn verify_rogue_retraction_denied(replica: &mut ContinuityReplica) {
     let rogue_disc = ContinuityReplicationEvent::OwnerDisconnect(ContinuityDisconnectInput {
         namespace_id: NS_PERSONAL.to_string(),
         origin_node: "rats-terminal".to_string(),
@@ -33,7 +33,7 @@ fn verify_rogue_retraction_denied(replica: &mut ContinuityDataspaceReplica) {
     );
 }
 
-fn verify_fence_jump_bounds(replica: &mut ContinuityDataspaceReplica, before_hash: &str) {
+fn verify_fence_jump_bounds(replica: &mut ContinuityReplica, before_hash: &str) {
     let max_epoch_attack = ContinuityReplicationEvent::AuthorityLoss(ContinuityAuthorityLossInput {
         namespace_id: NS_PERSONAL.to_string(),
         origin_node: "rats-terminal".to_string(),
@@ -69,14 +69,11 @@ fn verify_fence_jump_bounds(replica: &mut ContinuityDataspaceReplica, before_has
     assert_eq!(replica.active_assertion_count(NS_PERSONAL), 1);
 }
 
-fn verify_perpetual_and_overflow_grants(replica: &mut ContinuityDataspaceReplica) {
+fn verify_perpetual_and_overflow_grants(replica: &mut ContinuityReplica) {
     let perpetual = ContinuityPeerGrant::standard("evil-node", "sess-evil", NS_PERSONAL, "cap-evil", u64::MAX);
-    assert!(matches!(
-        replica.admit_peer_grant(perpetual, 20),
-        Err(ContinuityDataspaceError::InvalidGrantTtl { .. })
-    ));
+    assert!(matches!(replica.admit_peer_grant(perpetual, 20), Err(ContinuityError::InvalidGrantTtl { .. })));
 
-    let mut cap_replica = ContinuityDataspaceReplica::new();
+    let mut cap_replica = ContinuityReplica::new();
     cap_replica
         .admit_namespace(ContinuityNamespaceDescriptor::standard(NS_PERSONAL, "onix-mesh-ext", 1, "cap.scope", 600))
         .expect("admit ns");
@@ -95,10 +92,7 @@ fn verify_perpetual_and_overflow_grants(replica: &mut ContinuityDataspaceReplica
             .expect("grant within ceiling");
     }
     let overflow = ContinuityPeerGrant::standard("peer-overflow", "sess-overflow", NS_PERSONAL, "cap-overflow", 500);
-    assert_eq!(
-        cap_replica.admit_peer_grant(overflow, 10),
-        Err(ContinuityDataspaceError::CapacityExceeded("grants"))
-    );
+    assert_eq!(cap_replica.admit_peer_grant(overflow, 10), Err(ContinuityError::CapacityExceeded("grants")));
 }
 
 // r[verify molten.remote_dataspace.continuity_namespaces]

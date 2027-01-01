@@ -10,11 +10,11 @@ impl CellChunkStore for InlineOnlyChunkStore {
         _bytes: &[u8],
         _chunk_size: u64,
     ) -> Result<CellChunkPut> {
-        Err(MoltenError::invalid_harness("chunk store not expected for inline test payload"))
+        Err(Failure::invalid_harness("chunk store not expected for inline test payload"))
     }
 
     fn read_object(&self, _chunk_root: &Path, _manifest_ref: &str) -> Result<CellChunkRead> {
-        Err(MoltenError::invalid_harness("chunk store not expected for inline test payload"))
+        Err(Failure::invalid_harness("chunk store not expected for inline test payload"))
     }
 }
 

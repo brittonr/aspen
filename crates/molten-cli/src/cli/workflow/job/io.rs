@@ -47,7 +47,7 @@ pub(crate) fn write_optional_output(out: Option<&FsPathBuf>, contents: &str) -> 
     Ok(())
 }
 
-pub(crate) fn content_arg(value: &str, label: &str) -> Result<molten::workload::JobContentRef, CliError> {
+pub(crate) fn content_arg(value: &str, label: &str) -> Result<molten::workload::ArtifactContentRef, CliError> {
     let parts = value.split('@').collect::<Vec<_>>();
     if parts.len() < 3 || parts.len() > 4 {
         return Err(CliError::invalid_harness(format!(
@@ -62,7 +62,7 @@ pub(crate) fn content_arg(value: &str, label: &str) -> Result<molten::workload::
     } else {
         None
     };
-    Ok(molten::workload::JobContentRef {
+    Ok(molten::workload::ArtifactContentRef {
         content_ref: parts[0].to_string(),
         size,
         format: parts[2].to_string(),

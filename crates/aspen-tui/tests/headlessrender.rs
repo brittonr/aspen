@@ -236,7 +236,7 @@ fn trace_debug_view_steps_diffs_and_highlights_first_divergence() {
     assert!(turn0_screen.contains("~ counter: \"0\" -> \"1\""));
 
     let _ = debugger.apply_command(aspen_tui::DebugCommand::StepForward);
-    let mut app = aspen_tui::TuiApp::new();
+    let mut app = aspen_tui::TerminalApp::new();
     app.attach_trace_debugger(debugger);
     assert_eq!(app.active_view(), aspen_tui::ActiveView::TraceDebug);
     app.handle_key_event(crossterm::event::KeyEvent::new(

@@ -1,8 +1,8 @@
 pub(super) fn authenticate(
-    claim: &molten_world_head::CanonicalWorldHeadClaim,
+    claim: &molten_world_head::CanonicalTipClaim,
     trust: &super::wire::Trust,
     credential: &super::wire::Credential,
-) -> molten_node_host::error::Result<molten_world_head::WorldHeadAuthenticationResult> {
+) -> molten_node_host::error::Result<molten_world_head::TipAuthenticationResult> {
     let role = match trust.role.as_str() {
         "maintainer" => molten_core::world_head::TipSignerRole::Maintainer,
         "recovery" => molten_core::world_head::TipSignerRole::Recovery,
@@ -27,7 +27,7 @@ pub(super) fn authenticate(
             currentness_ref,
         }],
     };
-    let carrier = molten_world_head::WorldHeadSignatureCarrier {
+    let carrier = molten_world_head::TipSignatureCarrier {
         producer_id: trust.producer_id.clone(),
         key_id: trust.key_id.clone(),
         public_key_bytes: trust.artifact_public_key.to_vec(),
@@ -35,7 +35,7 @@ pub(super) fn authenticate(
         key_generation: trust.key_generation,
     };
     let mut operator = OperatorSigner { trust, role };
-    let result = molten_world_head::evaluate_world_head_authentication(claim, &policy, &[carrier], &mut operator)?;
+    let result = molten_world_head::evaluate_tip_authentication(claim, &policy, &[carrier], &mut operator)?;
     // The signer must hold the trust record's role with port-admitted authority; a valid signature
     // by a key whose trusted key id names another role (or none) is not operator authority.
     let is_signer_admitted = result.observation.signers.len() == 1
@@ -65,8 +65,8 @@ impl molten_world_head::WorldHeadSignerAuthorityPort for OperatorSigner<'_> {
     fn signer_authority(
         &mut self,
         _claim: &molten_core::world_head::TipClaim,
-        signer: &molten_world_head::WorldHeadVerifiedSigner<'_>,
-    ) -> Result<bool, molten_world_head::WorldHeadPortError> {
+        signer: &molten_world_head::TipVerifiedSigner<'_>,
+    ) -> Result<bool, molten_world_head::TipPortError> {
         let key_identity = artifact_auth_ed25519::public_key_identity(&self.trust.artifact_public_key);
         Ok(signer.role == self.role
             && signer.producer_id == self.trust.producer_id
@@ -97,7 +97,7 @@ mod tests {
         }
     }
 
-    fn trust(carrier: &molten_world_head::WorldHeadSignatureCarrier, role: &str) -> super::super::wire::Trust {
+    fn trust(carrier: &molten_world_head::TipSignatureCarrier, role: &str) -> super::super::wire::Trust {
         super::super::wire::Trust {
             issuer: "did:key:issuer".into(),
             issuer_key: [1; KEY_WIDTH],
@@ -118,7 +118,7 @@ mod tests {
         }
     }
 
-    fn credential(carrier: &molten_world_head::WorldHeadSignatureCarrier) -> super::super::wire::Credential {
+    fn credential(carrier: &molten_world_head::TipSignatureCarrier) -> super::super::wire::Credential {
         super::super::wire::Credential {
             token: String::new(),
             nonce: [0; KEY_WIDTH],
@@ -136,28 +136,21 @@ mod tests {
             molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
         root.create_layout().expect("node state layout");
         let secrets = root.secrets().expect("secrets namespace");
-        let mut signer =
-            molten_world_head::LocalWorldHeadSigningAdapter::new(&secrets, molten_world_head::SignerIdentity {
-                profile_ref: reference("crypto-profile"),
-                entropy_profile_ref: reference("entropy-profile"),
-                backend_ref: reference("crypto-backend"),
-                producer_id: "molten".to_string(),
-                allow_generation: true,
-            })
-            .expect("signing adapter");
+        let mut signer = molten_world_head::LocalTipSignerAdapter::new(&secrets, molten_world_head::SignerIdentity {
+            profile_ref: reference("crypto-profile"),
+            entropy_profile_ref: reference("entropy-profile"),
+            backend_ref: reference("crypto-backend"),
+            producer_id: "molten".to_string(),
+            allow_generation: true,
+        })
+        .expect("signing adapter");
         let claim = claim();
-        let (canonical, maintainer, _) = molten_world_head::sign_world_head_claim(
-            &mut signer,
-            &claim,
-            molten_core::world_head::TipSignerRole::Maintainer,
-        )
-        .expect("maintainer signature");
-        let (_, recovery, _) = molten_world_head::sign_world_head_claim(
-            &mut signer,
-            &claim,
-            molten_core::world_head::TipSignerRole::Recovery,
-        )
-        .expect("recovery signature");
+        let (canonical, maintainer, _) =
+            molten_world_head::sign_tip_claim(&mut signer, &claim, molten_core::world_head::TipSignerRole::Maintainer)
+                .expect("maintainer signature");
+        let (_, recovery, _) =
+            molten_world_head::sign_tip_claim(&mut signer, &claim, molten_core::world_head::TipSignerRole::Recovery)
+                .expect("recovery signature");
 
         let admitted = super::authenticate(&canonical, &trust(&maintainer, "maintainer"), &credential(&maintainer))
             .expect("maintainer key under maintainer trust");

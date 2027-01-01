@@ -27,7 +27,7 @@ use crate::intake::*;
 use crate::limits::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobReceipt<V = PackedValue> {
+pub struct WorkflowReceipt<V = PackedValue> {
     pub receipt_ref: String,
     pub operation: String,
     pub decision: String,
@@ -42,14 +42,14 @@ pub struct JobReceipt<V = PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobAdmissionStageVerdict {
+pub struct AdmissionStageVerdict {
     pub stage_id: String,
     pub decision: String,
     pub diagnostics: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobAdmissionReceipt<V = PackedValue> {
+pub struct AdmissionReceipt<V = PackedValue> {
     pub receipt_ref: String,
     pub operation: String,
     pub decision: String,
@@ -69,17 +69,17 @@ pub struct JobAdmissionReceipt<V = PackedValue> {
     pub value: V,
 }
 
-revalue!(JobReceipt {
+revalue!(WorkflowReceipt {
     receipt_ref, operation, decision, job_ref, request_ref, stage_id, input_refs, output_refs, cache_ref, checks
 } values { value });
-revalue!(JobAdmissionReceipt {
+revalue!(AdmissionReceipt {
     receipt_ref, operation, decision, job_ref, request_ref, plan_ref, sync_ref, target_peer, closure_refs, stage_order,
     authority_receipt_refs, source_gate_validation_refs, resource_verdict, diagnostics, refs, checks
 } values { value });
 
 /// The fields of a `job-dag-receipt-v1`; `canonical-receipt` is appended to `checks`.
 #[derive(Debug, Clone, Copy)]
-pub struct JobReceiptInput<'a> {
+pub struct WorkflowReceiptInput<'a> {
     pub operation: &'a str,
     pub decision: &'a str,
     pub job_ref: Option<&'a str>,
@@ -97,10 +97,10 @@ pub struct JobReceiptInput<'a> {
 
 /// The fields of a `job-admission-receipt-v1` over an admission request carrying `V` values.
 #[derive(Debug)]
-pub struct JobAdmissionReceiptValueInput<'a, V = PackedValue> {
+pub struct AdmissionReceiptValueInput<'a, V = PackedValue> {
     pub operation: &'a str,
     pub decision: &'a str,
-    pub request: &'a JobAdmissionRequest<V>,
+    pub request: &'a AdmissionRequest<V>,
     pub plan_ref: &'a str,
     pub closure_refs: &'a [String],
     pub stage_order: &'a [String],
@@ -114,10 +114,10 @@ pub struct JobAdmissionReceiptValueInput<'a, V = PackedValue> {
 /// The fields of a `job-admission-plan-v1` over an admission request carrying `V` values.
 #[derive(Debug)]
 pub struct AdmissionPlanRecordInput<'a, V = PackedValue> {
-    pub request: &'a JobAdmissionRequest<V>,
+    pub request: &'a AdmissionRequest<V>,
     pub closure_refs: &'a [String],
     pub stage_order: &'a [String],
-    pub stage_verdicts: &'a [JobAdmissionStageVerdict],
+    pub stage_verdicts: &'a [AdmissionStageVerdict],
     pub authority_receipt_refs: &'a [String],
     pub resource_verdict: &'a str,
     pub decision: &'a str,
@@ -129,8 +129,8 @@ pub struct AdmissionPlanRecordInput<'a, V = PackedValue> {
 #[derive(Debug)]
 pub struct ExecutionReceiptValueInput<'a, V = PackedValue> {
     pub decision: &'a str,
-    pub request: &'a JobExecutionRequest<V>,
-    pub admission: &'a JobAdmissionReceipt<V>,
+    pub request: &'a ExecutionRequest<V>,
+    pub admission: &'a AdmissionReceipt<V>,
     pub stage_receipt_refs: &'a [String],
     pub output_refs: &'a [String],
     pub run_receipt_refs: &'a [String],
@@ -142,7 +142,7 @@ pub struct ExecutionReceiptValueInput<'a, V = PackedValue> {
 #[derive(Debug)]
 pub struct BlobRefReceiptValueInput<'a, V = PackedValue> {
     pub decision: &'a str,
-    pub submission: &'a BlobRefJobSubmission<V>,
+    pub submission: &'a BlobRefSubmission<V>,
     pub status_refs: &'a [String],
     pub verify_refs: &'a [String],
     pub fetch_refs: &'a [String],
@@ -168,7 +168,7 @@ pub struct Preflight {
 /// roots, closure, and the closure refs the target lacks.
 #[derive(Debug)]
 pub struct SyncPlanValueInput<'a, V = PackedValue> {
-    pub request: &'a JobSyncRequest<V>,
+    pub request: &'a SyncRequest<V>,
     pub root_refs: &'a [String],
     pub closure_refs: &'a [String],
     pub missing_refs: &'a [String],
@@ -177,7 +177,7 @@ pub struct SyncPlanValueInput<'a, V = PackedValue> {
 /// The fields of a loopback `job-sync-receipt-v1` for the plan `plan_ref` over `request`.
 #[derive(Debug)]
 pub struct SyncReceiptValueInput<'a, V = PackedValue> {
-    pub request: &'a JobSyncRequest<V>,
+    pub request: &'a SyncRequest<V>,
     pub plan_ref: &'a str,
     pub closure_refs: &'a [String],
     pub decision: &'a str,
@@ -204,7 +204,7 @@ macro_rules! borrowed_copy {
 }
 
 borrowed_copy!(
-    JobAdmissionReceiptValueInput,
+    AdmissionReceiptValueInput,
     AdmissionPlanRecordInput,
     ExecutionReceiptValueInput,
     BlobRefReceiptValueInput,

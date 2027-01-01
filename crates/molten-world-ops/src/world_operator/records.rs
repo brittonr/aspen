@@ -8,7 +8,7 @@ pub const WORLD_WORKFLOW_SUMMARY_RECORD: &str = "molten-world-workflow-summary-v
 const WORLD_OPERATOR_RECORD_CONTEXT: &str = "onixresearch.molten.world-workflow.record.v1";
 
 #[derive(Debug, Clone)]
-pub struct CanonicalWorldOperatorRecord {
+pub struct CanonicalWorkflowRecord {
     pub kind: &'static str,
     pub record_ref: String,
     pub value: preserves::IOValue,
@@ -16,10 +16,10 @@ pub struct CanonicalWorldOperatorRecord {
 }
 
 // r[impl molten.world_operator.receipt]
-pub fn canonical_world_workflow_request(
+pub fn canonical_workflow_request(
     request: &OpsWorkflowCall,
     plan: &OpsWorkflowBlueprint,
-) -> molten_node_host::error::Result<CanonicalWorldOperatorRecord> {
+) -> molten_node_host::error::Result<CanonicalWorkflowRecord> {
     core_issues(validate_ops_workflow_request(request), "request")?;
     let mut profiles = request.profiles.clone();
     profiles.sort_by(|left, right| left.profile_ref.cmp(&right.profile_ref));
@@ -47,9 +47,9 @@ pub fn canonical_world_workflow_request(
     )
 }
 
-pub fn canonical_world_workflow_plan(
+pub fn canonical_workflow_plan(
     plan: &OpsWorkflowBlueprint,
-) -> molten_node_host::error::Result<CanonicalWorldOperatorRecord> {
+) -> molten_node_host::error::Result<CanonicalWorkflowRecord> {
     if plan.schema != WORLD_WORKFLOW_PLAN_SCHEMA || plan.non_claims != workflow_non_claims() {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world workflow plan schema or non-claims are invalid",
@@ -76,9 +76,9 @@ pub fn canonical_world_workflow_plan(
     )
 }
 
-pub fn canonical_world_workflow_receipt(
+pub fn canonical_workflow_receipt(
     receipt: &OpsWorkflowVoucher,
-) -> molten_node_host::error::Result<CanonicalWorldOperatorRecord> {
+) -> molten_node_host::error::Result<CanonicalWorkflowRecord> {
     let identity = identify_ops_workflow_receipt(receipt).map_err(core_issue)?;
     if receipt.schema != WORLD_WORKFLOW_RECEIPT_SCHEMA
         || receipt.receipt_ref != identity
@@ -103,9 +103,9 @@ pub fn canonical_world_workflow_receipt(
     )
 }
 
-pub fn canonical_world_workflow_summary(
+pub fn canonical_workflow_summary(
     summary: &OpsWorkflowSummary,
-) -> molten_node_host::error::Result<CanonicalWorldOperatorRecord> {
+) -> molten_node_host::error::Result<CanonicalWorkflowRecord> {
     let identity = identify_ops_workflow_summary(summary).map_err(core_issue)?;
     if summary.schema != WORLD_WORKFLOW_SUMMARY_SCHEMA
         || summary.summary_ref != identity
@@ -202,7 +202,7 @@ fn canonical(
     identity_kind: &str,
     record_kind: &'static str,
     value: preserves::IOValue,
-) -> molten_node_host::error::Result<CanonicalWorldOperatorRecord> {
+) -> molten_node_host::error::Result<CanonicalWorkflowRecord> {
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     if bytes.len() > MAX_WORLD_OPERATOR_CANONICAL_BYTES {
         return Err(molten_node_host::error::Failure::invalid_harness(
@@ -212,7 +212,7 @@ fn canonical(
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_OPERATOR_RECORD_CONTEXT);
     molten_preserves_shell::hash_length_prefixed_be_str(&mut hasher, identity_kind, "world workflow identity field")?;
     molten_preserves_shell::hash_length_prefixed_be_bytes(&mut hasher, &bytes, "world workflow canonical length")?;
-    Ok(CanonicalWorldOperatorRecord {
+    Ok(CanonicalWorkflowRecord {
         kind: record_kind,
         record_ref: format!("blake3:{}", hasher.finalize().to_hex()),
         value,

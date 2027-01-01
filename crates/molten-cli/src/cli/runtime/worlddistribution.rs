@@ -192,7 +192,7 @@ fn claims_inspect(state_root: &std::path::Path, branch: &str) -> molten::failure
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("invalid world branch: {error}")))?;
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
-    let store = molten::world_head::LocalWorldHeadStore::open(&storage)?;
+    let store = molten::world_head::LocalTipLedger::open(&storage)?;
     let conflicts = store
         .read_conflicts(&branch)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("read world claim conflicts: {error}")))?;
@@ -240,7 +240,7 @@ fn local_projection(
 ) -> molten::failures::Result<molten_core::world_distribution::ReplicaDagProjection> {
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
-    let store = molten::world_commit::LocalWorldCommitStore::open(&storage)?;
+    let store = molten::world_commit::LocalRevisionArchive::open(&storage)?;
     molten::world_distribution::load_world_dag_projection(&store, commit, &world_bounds())
 }
 

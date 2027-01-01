@@ -163,12 +163,14 @@ pub fn run_chaos_seed(
     }
     let repro_token = super::super::types::format_repro_token(config.seed);
     let mut sim = super::runner::ChaosSim::new(config);
-    let (disk_loss_recovered, b_to_c_to_b_completed) = sim.run_all_phases();
-    sim.verify_invariants(disk_loss_recovered, b_to_c_to_b_completed).map_err(|violation| {
-        super::super::fault::ChaosHarnessError::InvariantFailed {
-            repro_token: repro_token.clone(),
-            violation: Box::new(violation),
-        }
+    let (has_disk_loss_recovered, has_b_to_c_to_b_completed) = sim.run_all_phases();
+    sim.verify_invariants(super::runner::ChaosMilestones {
+        has_disk_loss_recovered,
+        has_b_to_c_to_b_completed,
+    })
+    .map_err(|violation| super::super::fault::ChaosHarnessError::InvariantFailed {
+        repro_token: repro_token.clone(),
+        violation: Box::new(violation),
     })?;
     let trace_digest = sim.compute_trace_digest();
     let final_actor_state = sim.nodes[sim.lease.owner].durable.current_value(super::runner::ChaosSim::actor_id());
@@ -180,8 +182,8 @@ pub fn run_chaos_seed(
         final_actor_state,
         final_owner: sim.nodes[sim.lease.owner].name.clone(),
         final_epoch: sim.lease.epoch,
-        single_member_disk_loss_recovered: disk_loss_recovered,
-        b_to_c_to_b_completed,
+        single_member_disk_loss_recovered: has_disk_loss_recovered,
+        b_to_c_to_b_completed: has_b_to_c_to_b_completed,
         stats: sim.stats,
         trace_digest,
         event_count: sim.trace.len(),

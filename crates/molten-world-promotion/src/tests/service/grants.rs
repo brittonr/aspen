@@ -1,8 +1,8 @@
 use super::*;
 
 /// Writes `state` as the live head of its branch, as another committed transition would.
-pub(super) fn force_head(store: &LocalWorldPromotionStore, state: &molten_core::world_head::TipState) {
-    let (_, bytes) = molten_world_head::canonical_world_head_state(state).expect("canonical head");
+pub(super) fn force_head(store: &LocalRolloutLedger, state: &molten_core::world_head::TipState) {
+    let (_, bytes) = molten_world_head::canonical_tip_state(state).expect("canonical head");
     let write = store.database().begin_write().expect("write");
     {
         let mut heads = write.open_table(crate::store::WORLD_HEADS_TABLE).expect("heads");
@@ -11,7 +11,7 @@ pub(super) fn force_head(store: &LocalWorldPromotionStore, state: &molten_core::
     write.commit().expect("commit head");
 }
 
-pub(super) fn remove_row(store: &LocalWorldPromotionStore, table: redb::TableDefinition<&str, &[u8]>, key: &str) {
+pub(super) fn remove_row(store: &LocalRolloutLedger, table: redb::TableDefinition<&str, &[u8]>, key: &str) {
     let write = store.database().begin_write().expect("write");
     {
         let mut rows = write.open_table(table).expect("table");
@@ -20,8 +20,8 @@ pub(super) fn remove_row(store: &LocalWorldPromotionStore, table: redb::TableDef
     write.commit().expect("commit removal");
 }
 
-pub(super) fn promote(state: &mut TestState, request: &RolloutRequest) -> WorldPromotionOutcome {
-    promote_world(request, WorldPromotionPorts {
+pub(super) fn promote(state: &mut TestState, request: &RolloutRequest) -> RolloutOutcome {
+    execute_rollout(request, RolloutPorts {
         current: &mut Current { is_admitted: true },
         transaction: &mut state.store,
         receipts: &mut receipts(),
@@ -34,8 +34,8 @@ fn promote_with(
     request: &RolloutRequest,
     grant: RolloutPermit,
     observed_unix_seconds: u64,
-) -> molten_node_host::error::Result<WorldPromotionOutcome> {
-    promote_world(request, WorldPromotionPorts {
+) -> molten_node_host::error::Result<RolloutOutcome> {
+    execute_rollout(request, RolloutPorts {
         current: &mut PresentedGrant {
             grant,
             observed_unix_seconds,
@@ -57,8 +57,8 @@ fn assert_unpromoted(state: &mut TestState, request: &RolloutRequest) {
 
 // r[verify molten.world_commit.promotion_authority_action_and_canonical_binding]
 #[test]
-fn deny_retry_or_abandon_grant_cannot_authorize_promotion() {
-    let request = promotion_request();
+fn deny_retry_or_abandon_grant_cannot_authorize_rollout() {
+    let request = rollout_request();
     let plan = plan_rollout(&request).expect("plan");
     let reservation_ref = plan.reservations[0].reservation_ref.clone();
     let attempt_ref = WorldReleaseAttemptRef::new(reference("grant-attempt")).expect("attempt");
@@ -96,8 +96,8 @@ fn deny_retry_or_abandon_grant_cannot_authorize_promotion() {
 
 // r[verify molten.world_commit.promotion_authority_action_and_canonical_binding]
 #[test]
-fn expired_or_consumed_promotion_grant_is_denied() {
-    let request = promotion_request();
+fn expired_or_consumed_rollout_grant_is_denied() {
+    let request = rollout_request();
     let plan = plan_rollout(&request).expect("plan");
     let mut state = test_state(&request);
     let error = promote_with(&mut state, &request, promote_grant(&plan, true), GRANT_EXPIRES_AT).expect_err("expired");
@@ -105,7 +105,7 @@ fn expired_or_consumed_promotion_grant_is_denied() {
     assert_unpromoted(&mut state, &request);
 
     // A second branch in the same store, promoted under a grant reusing the first grant's nonce.
-    let second = super::identity::promotion_request_for_branch("release-two");
+    let second = super::identity::rollout_request_for_branch("release-two");
     force_head(&state.store, &plan_rollout(&second).expect("second plan").before);
     promote(&mut state, &request);
     let second_plan = plan_rollout(&second).expect("second plan");
@@ -121,7 +121,7 @@ fn expired_or_consumed_promotion_grant_is_denied() {
 // r[verify molten.world_commit.promotion_authority_action_and_canonical_binding]
 #[test]
 fn operator_grant_is_single_use_and_bound_to_the_live_branch_head() {
-    let request = promotion_request();
+    let request = rollout_request();
     let mut state = test_state(&request);
     let outcome = promote(&mut state, &request);
     let reservation = outcome.committed_reservations[0].clone();
@@ -169,13 +169,13 @@ fn operator_grant_is_single_use_and_bound_to_the_live_branch_head() {
 // r[verify molten.world_commit.promotion_atomic_dispatch_and_readback]
 #[test]
 fn operator_mutation_rechecks_the_validated_head_inside_its_write_transaction() {
-    let request = promotion_request();
+    let request = rollout_request();
     let mut state = test_state(&request);
     let outcome = promote(&mut state, &request);
     let reservation = outcome.committed_reservations[0].clone();
     let grant = deny_grant(&request, &reservation.reservation_ref, "raced-deny");
     // The grant was decided against the predecessor head, which is no longer live.
-    let raced = WorldOperatorMutation {
+    let raced = OperatorMutation {
         grant: grant.clone(),
         validated_head: outcome.plan.before.clone(),
         reservation: Some(denied_reservation(&reservation)),

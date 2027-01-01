@@ -1,4 +1,4 @@
-//! Canonical VCS model error enum and validated lowercase 64-hex BLAKE3 [`VcsDigest`].
+//! Canonical VCS model error enum and validated lowercase 64-hex BLAKE3 [`ContentDigest`].
 
 use alloc::string::ToString;
 
@@ -13,7 +13,7 @@ use serde::Serializer;
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
 #[octet::sealed_enum]
-pub enum VcsModelError {
+pub enum ModelError {
     InvalidDigest {
         value: alloc::string::String,
     },
@@ -32,16 +32,16 @@ pub enum VcsModelError {
         value: alloc::string::String,
     },
     BlobDigestMismatch {
-        expected: VcsDigest,
-        actual: VcsDigest,
+        expected: ContentDigest,
+        actual: ContentDigest,
     },
     CommitDigestMismatch {
-        expected: VcsDigest,
-        actual: VcsDigest,
+        expected: ContentDigest,
+        actual: ContentDigest,
     },
     TreeDigestMismatch {
-        expected: VcsDigest,
-        actual: VcsDigest,
+        expected: ContentDigest,
+        actual: ContentDigest,
     },
     PayloadTooLarge {
         kind: alloc::string::String,
@@ -53,7 +53,7 @@ pub enum VcsModelError {
     },
 }
 
-impl core::fmt::Display for VcsModelError {
+impl core::fmt::Display for ModelError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::InvalidDigest { value } => {
@@ -88,7 +88,7 @@ impl core::fmt::Display for VcsModelError {
     }
 }
 
-impl core::error::Error for VcsModelError {}
+impl core::error::Error for ModelError {}
 
 /// Validated lowercase 64-hex BLAKE3 digest newtype.
 #[derive(Clone)]
@@ -98,17 +98,17 @@ impl core::error::Error for VcsModelError {}
 #[derive(Ord)]
 #[derive(PartialEq)]
 #[derive(PartialOrd)]
-pub struct VcsDigest(alloc::string::String);
+pub struct ContentDigest(alloc::string::String);
 
-impl VcsDigest {
+impl ContentDigest {
     pub(super) const fn from_validated_hex(raw: alloc::string::String) -> Self {
         Self(raw)
     }
 
     /// Parses and validates a lowercase 64-character hexadecimal BLAKE3 digest.
-    pub fn parse(raw: &str) -> Result<Self, VcsModelError> {
+    pub fn parse(raw: &str) -> Result<Self, ModelError> {
         if raw.len() != 64 || !raw.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
-            return Err(VcsModelError::InvalidDigest { value: raw.to_string() });
+            return Err(ModelError::InvalidDigest { value: raw.to_string() });
         }
         Ok(Self(raw.to_string()))
     }
@@ -146,19 +146,19 @@ impl VcsDigest {
     }
 }
 
-impl core::fmt::Display for VcsDigest {
+impl core::fmt::Display for ContentDigest {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(&self.0)
     }
 }
 
-impl serde::Serialize for VcsDigest {
+impl serde::Serialize for ContentDigest {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(&self.0)
     }
 }
 
-impl<'de> serde::Deserialize<'de> for VcsDigest {
+impl<'de> serde::Deserialize<'de> for ContentDigest {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let raw = alloc::string::String::deserialize(deserializer)?;
         Self::parse(&raw).map_err(serde::de::Error::custom)

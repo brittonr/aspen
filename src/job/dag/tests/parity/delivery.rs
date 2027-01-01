@@ -20,7 +20,7 @@ fn admission(job_ref: &str, stage_order: &[String]) -> JobAdmissionReceipt {
     })
     .expect("admission request value");
     let request = parse_job_admission_request_value(&request).expect("admission request");
-    let input = molten_job_dag_core::outcomes::JobAdmissionReceiptValueInput {
+    let input = molten_job_dag_core::outcomes::AdmissionReceiptValueInput {
         operation: "admit-loopback",
         decision: "pass",
         request: &request,
@@ -33,7 +33,7 @@ fn admission(job_ref: &str, stage_order: &[String]) -> JobAdmissionReceipt {
         diagnostics: &[],
         checks: &[("loopback-admission", "pass"), ("no-execution", "pass")],
     };
-    let receipt = molten_job_dag_core::outcomes::job_admission_receipt_value(input).expect("admission receipt value");
+    let receipt = molten_job_dag_core::outcomes::admission_receipt_value(input).expect("admission receipt value");
     let receipt = crate::workload::tree::bridge::convert::shell(receipt).expect("admission receipt shell value");
     parse_job_admission_receipt_value(&receipt).expect("admission receipt")
 }
@@ -61,7 +61,7 @@ fn worker_request_value() -> IoValue {
     let job_ref = v1_dag().job_ref;
     let stage_order = ids(&["source", "map", "filter", "out"]);
     let admission = admission(&job_ref, &stage_order);
-    job_worker_request_value(JobWorkerRequestValueInput {
+    job_worker_request_value(WorkerRequestValueInput {
         job_ref: &job_ref,
         target_peer: "peer:parity",
         stage_ids: &ids(&["source", "map"]),

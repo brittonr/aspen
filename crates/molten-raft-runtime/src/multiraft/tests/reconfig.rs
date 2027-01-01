@@ -2,7 +2,7 @@
 //! catch-up, and snapshot+suffix recovery tests.
 
 struct LearnerOnboardSpec<'a> {
-    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    group_id: molten_raft_core::multiraft::ConsensusGroupId,
     learner_id: &'a str,
     voters: &'a [&'a str],
     snapshot_bytes: &'a [u8],
@@ -10,8 +10,8 @@ struct LearnerOnboardSpec<'a> {
 }
 
 fn send_leader_heartbeat(
-    hosts: &mut std::collections::BTreeMap<String, super::super::MultiRaftNodeHost>,
-    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, super::super::GroupClusterManager>,
+    group_id: molten_raft_core::multiraft::ConsensusGroupId,
 ) -> Result<(), String> {
     let hb = hosts
         .get_mut(super::NODE_A)
@@ -22,11 +22,11 @@ fn send_leader_heartbeat(
 }
 
 fn commit_reconfig(
-    hosts: &mut std::collections::BTreeMap<String, super::super::MultiRaftNodeHost>,
-    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, super::super::GroupClusterManager>,
+    group_id: molten_raft_core::multiraft::ConsensusGroupId,
     req_label: &str,
     change: molten_raft_core::reconfig::ConfigChange,
-) -> Result<super::super::MultiRaftReconfigReceipt, String> {
+) -> Result<super::super::GroupReconfigReceipt, String> {
     let auth = super::auth_for(group_id);
     let (receipt, step) = hosts
         .get_mut(super::NODE_A)
@@ -39,9 +39,9 @@ fn commit_reconfig(
 }
 
 fn onboard_learner_with_snapshot(
-    hosts: &mut std::collections::BTreeMap<String, super::super::MultiRaftNodeHost>,
+    hosts: &mut std::collections::BTreeMap<String, super::super::GroupClusterManager>,
     spec: &LearnerOnboardSpec<'_>,
-    mut learner_host: super::super::MultiRaftNodeHost,
+    mut learner_host: super::super::GroupClusterManager,
 ) -> Result<(), String> {
     let _snap_step = hosts
         .get_mut(super::NODE_A)
@@ -64,7 +64,7 @@ fn onboard_learner_with_snapshot(
         corrupted.bytes = b"tampered-snapshot".to_vec();
         assert!(matches!(
             super::super::verify_learner_snapshot_bundle(spec.learner_id, &corrupted),
-            Err(super::super::MultiRaftRuntimeError::LearnerSnapshotDigestMismatch { .. })
+            Err(super::super::GroupHostError::LearnerSnapshotDigestMismatch { .. })
         ));
     }
 
@@ -81,8 +81,8 @@ fn onboard_learner_with_snapshot(
 }
 
 fn scale_up_node_d(
-    hosts: &mut std::collections::BTreeMap<String, super::super::MultiRaftNodeHost>,
-    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, super::super::GroupClusterManager>,
+    group_id: molten_raft_core::multiraft::ConsensusGroupId,
     dir_d: &tempfile::TempDir,
 ) -> Result<(String, String), String> {
     let auth = super::auth_for(group_id);
@@ -99,10 +99,10 @@ fn scale_up_node_d(
         &auth,
     );
     assert!(
-        matches!(early_promote, Err(super::super::MultiRaftRuntimeError::LearnerNotCaughtUp { .. })),
+        matches!(early_promote, Err(super::super::GroupHostError::LearnerNotCaughtUp { .. })),
         "expected LearnerNotCaughtUp, got {early_promote:?}"
     );
-    let store_d = crate::storage::MultiRaftRedbStore::open(dir_d.path()).map_err(|err| err.to_string())?;
+    let store_d = crate::storage::GroupRedbStore::open(dir_d.path()).map_err(|err| err.to_string())?;
     onboard_learner_with_snapshot(
         hosts,
         &LearnerOnboardSpec {
@@ -112,7 +112,7 @@ fn scale_up_node_d(
             snapshot_bytes: b"snapshot-state-v1",
             check_tamper: true,
         },
-        super::super::MultiRaftNodeHost::new(store_d),
+        super::super::GroupClusterManager::new(store_d),
     )?;
     let r_prom_d = commit_reconfig(
         hosts,
@@ -125,8 +125,8 @@ fn scale_up_node_d(
 }
 
 fn scale_up_node_e(
-    hosts: &mut std::collections::BTreeMap<String, super::super::MultiRaftNodeHost>,
-    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, super::super::GroupClusterManager>,
+    group_id: molten_raft_core::multiraft::ConsensusGroupId,
 ) -> Result<(String, String), String> {
     let r_add_e = commit_reconfig(
         hosts,
@@ -134,7 +134,7 @@ fn scale_up_node_e(
         "add-e",
         molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_E.to_owned()),
     )?;
-    let host_e = super::super::MultiRaftNodeHost::in_memory().map_err(|err| err.to_string())?;
+    let host_e = super::super::GroupClusterManager::in_memory().map_err(|err| err.to_string())?;
     onboard_learner_with_snapshot(
         hosts,
         &LearnerOnboardSpec {
@@ -157,8 +157,8 @@ fn scale_up_node_e(
 }
 
 fn verify_node_d_redb_recovery_and_lease_denial(
-    hosts: &mut std::collections::BTreeMap<String, super::super::MultiRaftNodeHost>,
-    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, super::super::GroupClusterManager>,
+    group_id: molten_raft_core::multiraft::ConsensusGroupId,
     dir_d: &tempfile::TempDir,
 ) -> Result<(), String> {
     let expected_d_epoch = hosts
@@ -168,8 +168,8 @@ fn verify_node_d_redb_recovery_and_lease_denial(
         .membership
         .config_epoch;
     let _ = hosts.remove(super::NODE_D);
-    let reopened_store_d = crate::storage::MultiRaftRedbStore::open(dir_d.path()).map_err(|err| err.to_string())?;
-    let mut recovered_d = super::super::MultiRaftNodeHost::new(reopened_store_d);
+    let reopened_store_d = crate::storage::GroupRedbStore::open(dir_d.path()).map_err(|err| err.to_string())?;
+    let mut recovered_d = super::super::GroupClusterManager::new(reopened_store_d);
     let summary_d = recovered_d
         .register_group(super::dynamic_config(
             group_id,
@@ -188,7 +188,7 @@ fn verify_node_d_redb_recovery_and_lease_denial(
     );
     assert!(matches!(
         lease_err,
-        Err(super::super::MultiRaftRuntimeError::UnsupportedReadMode {
+        Err(super::super::GroupHostError::UnsupportedReadMode {
             mode: molten_raft_core::model::ReadMode::Lease,
             ..
         })
@@ -199,7 +199,7 @@ fn verify_node_d_redb_recovery_and_lease_denial(
 // r[verify molten.consensus.dynamic_membership_and_multiraft]
 #[test]
 fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery() -> Result<(), String> {
-    let group_id = molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane;
+    let group_id = molten_raft_core::multiraft::ConsensusGroupId::ControlPlane;
     let mut hosts = super::build_dynamic_cluster(group_id, &[super::NODE_A, super::NODE_B, super::NODE_C])?;
     super::elect_leader(&mut hosts, group_id, super::NODE_A, true)?;
 

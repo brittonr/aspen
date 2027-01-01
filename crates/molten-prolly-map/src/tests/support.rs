@@ -83,7 +83,7 @@ pub(super) enum UnknownMode {
 
 pub(super) struct MemoryPort {
     pub(super) blocks: std::collections::BTreeMap<String, Vec<u8>>,
-    pub(super) head: Option<PublishedProllyRoot>,
+    pub(super) head: Option<PublishedTreeRoot>,
     pub(super) unknown_mode: UnknownMode,
     pub(super) compare_calls: u32,
     pub(super) pins: std::collections::BTreeSet<String>,
@@ -104,7 +104,7 @@ impl MemoryPort {
         }
     }
 
-    fn current_inventory(&self) -> ProllyRetentionInventory {
+    fn current_inventory(&self) -> RetentionInventory {
         let mut roots = Vec::new();
         if let Some(head) = &self.head {
             roots.push(head.root.top_node_ref.clone());
@@ -112,7 +112,7 @@ impl MemoryPort {
         roots.sort();
         roots.dedup();
         let pins = self.pins.iter().map(|pin| PageRef::new(pin.clone())).collect();
-        ProllyRetentionInventory {
+        RetentionInventory {
             roots,
             pins,
             retention_generation: self.retention_generation,
@@ -121,11 +121,11 @@ impl MemoryPort {
 }
 
 impl ProllyBlockStorePort for MemoryPort {
-    fn read_block(&self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>> {
+    fn read_block(&self, node_ref: &PageRef) -> StorageBoundaryResult<Option<Vec<u8>>> {
         Ok(self.blocks.get(node_ref.as_str()).cloned())
     }
 
-    fn open_read_session(&self, bounds: ReadSessionBounds) -> ProllyPortResult<Box<dyn ProllyReadSession + '_>> {
+    fn open_read_session(&self, bounds: ReadSessionBounds) -> StorageBoundaryResult<Box<dyn ProllyReadSession + '_>> {
         Ok(Box::new(MemorySession {
             blocks: &self.blocks,
             bounds,
@@ -135,13 +135,13 @@ impl ProllyBlockStorePort for MemoryPort {
         }))
     }
 
-    fn stage_blocks(&mut self, blocks: &[EncodedBlock]) -> ProllyPortResult<()> {
+    fn stage_blocks(&mut self, blocks: &[EncodedBlock]) -> StorageBoundaryResult<()> {
         if self.unknown_mode == UnknownMode::StagingCommitUnknown && !self.staging_attempted {
             self.staging_attempted = true;
-            return Err(ProllyPortError::new(
+            return Err(StorageBoundaryError::new(
                 "scripted-unknown",
                 "staging commit failed after possible durability",
-                true,
+                crate::OutcomeCertainty::Unknown,
             ));
         }
         for block in blocks {
@@ -150,9 +150,13 @@ impl ProllyBlockStorePort for MemoryPort {
         Ok(())
     }
 
-    fn read_root(&self, _map_id: &str) -> ProllyPortResult<Option<PublishedProllyRoot>> {
+    fn read_root(&self, _map_id: &str) -> StorageBoundaryResult<Option<PublishedTreeRoot>> {
         if self.unknown_mode == UnknownMode::CorruptReadback {
-            return Err(ProllyPortError::new("prolly-head-shape", "stored head has the wrong field count", false));
+            return Err(StorageBoundaryError::new(
+                "prolly-head-shape",
+                "stored head has the wrong field count",
+                crate::OutcomeCertainty::Definite,
+            ));
         }
         Ok(self.head.clone())
     }
@@ -160,53 +164,57 @@ impl ProllyBlockStorePort for MemoryPort {
     fn compare_and_advance(
         &mut self,
         _map_id: &str,
-        _expected: &ExpectedProllyRoot,
-        next: &PublishedProllyRoot,
-    ) -> ProllyPortResult<ProllyPublicationObservation> {
+        _expected: &ExpectedTreeRoot,
+        next: &PublishedTreeRoot,
+    ) -> StorageBoundaryResult<PublicationObservation> {
         self.compare_calls += 1;
         match self.unknown_mode {
-            UnknownMode::BeforeApply => Err(ProllyPortError::new("scripted-unknown", "before apply", true)),
+            UnknownMode::BeforeApply => {
+                Err(StorageBoundaryError::new("scripted-unknown", "before apply", crate::OutcomeCertainty::Unknown))
+            }
             UnknownMode::AfterApply => {
                 self.head = Some(next.clone());
-                Err(ProllyPortError::new("scripted-unknown", "after apply", true))
+                Err(StorageBoundaryError::new("scripted-unknown", "after apply", crate::OutcomeCertainty::Unknown))
             }
             UnknownMode::None => {
                 self.head = Some(next.clone());
-                Ok(ProllyPublicationObservation::Applied)
+                Ok(PublicationObservation::Applied)
             }
             UnknownMode::StagingCommitUnknown => {
                 self.head = Some(next.clone());
-                Ok(ProllyPublicationObservation::Applied)
+                Ok(PublicationObservation::Applied)
             }
-            UnknownMode::CorruptReadback => Err(ProllyPortError::new("scripted-unknown", "corrupt readback", true)),
+            UnknownMode::CorruptReadback => {
+                Err(StorageBoundaryError::new("scripted-unknown", "corrupt readback", crate::OutcomeCertainty::Unknown))
+            }
         }
     }
 }
 
 impl ProllyRetentionPort for MemoryPort {
-    fn pin_blocks(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
+    fn pin_blocks(&mut self, node_refs: &[PageRef]) -> StorageBoundaryResult<()> {
         for node_ref in node_refs {
             self.pins.insert(node_ref.as_str().to_string());
         }
         Ok(())
     }
 
-    fn release_pins(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
+    fn release_pins(&mut self, node_refs: &[PageRef]) -> StorageBoundaryResult<()> {
         for node_ref in node_refs {
             self.pins.remove(node_ref.as_str());
         }
         Ok(())
     }
 
-    fn retention_inventory(&self) -> ProllyPortResult<ProllyRetentionInventory> {
+    fn retention_inventory(&self) -> StorageBoundaryResult<RetentionInventory> {
         Ok(self.current_inventory())
     }
 
     fn compare_retention_inventory_and_delete(
         &mut self,
-        expected: &ProllyRetentionInventory,
+        expected: &RetentionInventory,
         candidates: &[PageRef],
-    ) -> ProllyPortResult<GcDeletionOutcome> {
+    ) -> StorageBoundaryResult<GcDeletionOutcome> {
         let current = self.current_inventory();
         if current.roots != expected.roots {
             return Ok(GcDeletionOutcome::InventoryMismatch {
@@ -246,15 +254,19 @@ pub(super) struct MemorySession<'a> {
 }
 
 impl ProllyReadSession for MemorySession<'_> {
-    fn read_block(&mut self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>> {
+    fn read_block(&mut self, node_ref: &PageRef) -> StorageBoundaryResult<Option<Vec<u8>>> {
         if self.is_closed {
-            return Err(ProllyPortError::new("prolly-read-session-closed", "the read session is closed", false));
+            return Err(StorageBoundaryError::new(
+                "prolly-read-session-closed",
+                "the read session is closed",
+                crate::OutcomeCertainty::Definite,
+            ));
         }
         if self.blocks_read >= self.bounds.max_blocks {
-            return Err(ProllyPortError::new(
+            return Err(StorageBoundaryError::new(
                 "prolly-read-session-block-bound",
                 "the read session block bound is reached",
-                false,
+                crate::OutcomeCertainty::Definite,
             ));
         }
         let bytes = self.blocks.get(node_ref.as_str()).cloned();

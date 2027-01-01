@@ -10,7 +10,7 @@ trait ArtifactSource {
 
 impl ArtifactSource for super::super::FilePath {
     fn job_artifacts(&self) -> super::super::Result<Vec<crate::objects::ArtifactRecord>> {
-        crate::objects::list_artifacts(self, Some(super::super::JOB_ARTIFACT_KIND))
+        crate::objects::list_entries(self, Some(super::super::JOB_ARTIFACT_KIND))
     }
 
     fn payload(&self, artifact_ref: &str) -> super::super::Result<super::super::IoValue> {
@@ -20,7 +20,7 @@ impl ArtifactSource for super::super::FilePath {
 
 impl ArtifactSource for crate::objects::CapabilityArtifactRoot {
     fn job_artifacts(&self) -> super::super::Result<Vec<crate::objects::ArtifactRecord>> {
-        crate::objects::list_artifacts_with_root(self, Some(super::super::JOB_ARTIFACT_KIND))
+        crate::objects::list_entries_with_root(self, Some(super::super::JOB_ARTIFACT_KIND))
     }
 
     fn payload(&self, artifact_ref: &str) -> super::super::Result<super::super::IoValue> {

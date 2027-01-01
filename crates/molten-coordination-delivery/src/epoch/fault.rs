@@ -1,7 +1,7 @@
-/// Refusal reasons emitted by [`super::DeliveryFenceGuard`].
+/// Refusal reasons emitted by [`super::FenceGuard`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum DeliveryFenceError {
+pub enum FenceError {
     EmptyField(&'static str),
     TickRegression {
         current_tick: u64,
@@ -10,8 +10,8 @@ pub enum DeliveryFenceError {
     StaleFence {
         queue_id: String,
         item_ref: String,
-        high_water: super::DeliveryFenceToken,
-        presented: super::DeliveryFenceToken,
+        high_water: super::FenceToken,
+        presented: super::FenceToken,
     },
     ClaimHeld {
         queue_id: String,
@@ -35,7 +35,7 @@ pub enum DeliveryFenceError {
     },
 }
 
-impl std::fmt::Display for DeliveryFenceError {
+impl std::fmt::Display for FenceError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::EmptyField(field) => write!(formatter, "delivery fence field `{field}` must not be empty"),
@@ -80,4 +80,4 @@ impl std::fmt::Display for DeliveryFenceError {
     }
 }
 
-impl std::error::Error for DeliveryFenceError {}
+impl std::error::Error for FenceError {}

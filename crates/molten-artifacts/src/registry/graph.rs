@@ -10,7 +10,7 @@ pub fn reference_diagnostics_with_root(root: &CapabilityArtifactRoot, target_ref
     let mut diagnostics = Vec::new();
     let mut push_diag =
         |msg| push_bounded(&mut diagnostics, msg, MAX_ARTIFACT_DIAGNOSTICS, "artifact reference diagnostics");
-    if let Ok(impact) = impact_refs_with_root(root, &[target_ref.to_string()])
+    if let Ok(impact) = affected_refs_with_root(root, &[target_ref.to_string()])
         && impact.iter().any(|reference| reference != target_ref)
     {
         push_diag(format!("registry reverse dependencies retain {target_ref}"))?;
@@ -33,7 +33,7 @@ pub fn rebuild_index(root: &Path) -> Result<ArtifactIndexRebuild> {
 
 pub fn rebuild_index_with_root(root: &CapabilityArtifactRoot) -> Result<ArtifactIndexRebuild> {
     ensure_dirs(root)?;
-    let artifacts = list_artifacts_with_root(root, None)?;
+    let artifacts = list_entries_with_root(root, None)?;
     let names = all_name_pointers(root)?;
     let db = ensure_index_tables(root)?;
     let write_txn = db.begin_write().map_err(index_error)?;
@@ -136,7 +136,7 @@ pub fn list_dependency_edges(root: &Path) -> Result<Vec<ArtifactDependencyEdge>>
 
 pub fn list_dependency_edges_with_root(root: &CapabilityArtifactRoot) -> Result<Vec<ArtifactDependencyEdge>> {
     let mut edges = Vec::new();
-    for artifact in list_artifacts_with_root(root, None)? {
+    for artifact in list_entries_with_root(root, None)? {
         extend_bounded(
             &mut edges,
             dependency_edges_for_artifact(&artifact)?,

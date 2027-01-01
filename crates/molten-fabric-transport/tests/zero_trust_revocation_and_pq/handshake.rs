@@ -164,7 +164,11 @@ fn verify_pq_planted_negatives(
 ) -> Result<(), String> {
     let mut downgrade = sample_wire_exchange(initiator, 2)?;
     downgrade.offered_suite_id = String::from("molten.transport.hybrid-pq.x25519-mlkem768.v1");
-    let dg_err = match initiator.establish_mesh_session(good_crypto, &downgrade, true) {
+    let dg_err = match initiator.establish_mesh_session(
+        good_crypto,
+        &downgrade,
+        molten_transport_fabric::hybrid_pq_mesh::PeerHandshakeRole::Initiator,
+    ) {
         Ok(_) => return Err(String::from("PQ downgrade must deny")),
         Err(err) => err,
     };
@@ -172,20 +176,32 @@ fn verify_pq_planted_negatives(
 
     let bad_mldsa = TestStubPqCryptoPort(TestPqSigBehavior::RejectMlDsa87);
     let ex2 = sample_wire_exchange(initiator, 2)?;
-    let mldsa_err = match initiator.establish_mesh_session(&bad_mldsa, &ex2, true) {
+    let mldsa_err = match initiator.establish_mesh_session(
+        &bad_mldsa,
+        &ex2,
+        molten_transport_fabric::hybrid_pq_mesh::PeerHandshakeRole::Initiator,
+    ) {
         Ok(_) => return Err(String::from("failed ML-DSA-87 verification must deny")),
         Err(err) => err,
     };
     assert_eq!(mldsa_err.issue, molten_core::fabric_transport::HybridPqIssue::MlDsa87VerificationFailed);
 
     let bad_lms = TestStubPqCryptoPort(TestPqSigBehavior::RejectLmsHss);
-    let lms_err = match initiator.establish_mesh_session(&bad_lms, &ex2, true) {
+    let lms_err = match initiator.establish_mesh_session(
+        &bad_lms,
+        &ex2,
+        molten_transport_fabric::hybrid_pq_mesh::PeerHandshakeRole::Initiator,
+    ) {
         Ok(_) => return Err(String::from("failed LMS/HSS verification must deny")),
         Err(err) => err,
     };
     assert_eq!(lms_err.issue, molten_core::fabric_transport::HybridPqIssue::LmsHssVerificationFailed);
 
-    let rollback_err = match initiator.establish_mesh_session(good_crypto, replayed_ex1, true) {
+    let rollback_err = match initiator.establish_mesh_session(
+        good_crypto,
+        replayed_ex1,
+        molten_transport_fabric::hybrid_pq_mesh::PeerHandshakeRole::Initiator,
+    ) {
         Ok(_) => return Err(String::from("LMS leaf rollback must deny")),
         Err(err) => err,
     };
@@ -231,10 +247,18 @@ fn hybrid_pq_mesh_gate_admits_npkg_v3_and_denies_unpkg_downgrade_mldsa87_and_lms
     let good_crypto = TestStubPqCryptoPort(TestPqSigBehavior::AcceptBoth);
     let ex1 = sample_wire_exchange(&initiator, 1).expect("wire exchange 1");
     let init_sess = initiator
-        .establish_mesh_session(&good_crypto, &ex1, true)
+        .establish_mesh_session(
+            &good_crypto,
+            &ex1,
+            molten_transport_fabric::hybrid_pq_mesh::PeerHandshakeRole::Initiator,
+        )
         .expect("initiator hybrid PQ session succeeds");
     let resp_sess = responder
-        .establish_mesh_session(&good_crypto, &ex1, false)
+        .establish_mesh_session(
+            &good_crypto,
+            &ex1,
+            molten_transport_fabric::hybrid_pq_mesh::PeerHandshakeRole::Responder,
+        )
         .expect("responder hybrid PQ session succeeds");
     assert!(init_sess.replay_within_target_1500us);
     assert_eq!(init_sess.tx_key, resp_sess.rx_key);

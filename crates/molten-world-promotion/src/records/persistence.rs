@@ -3,15 +3,15 @@ use super::*;
 pub const WORLD_PROMOTION_RECONCILIATION_SCHEMA: &str = "molten.world-promotion-reconciliation.v1";
 const RECONCILIATION_RECORD: &str = "world-promotion-reconciliation";
 
-pub fn canonical_persistence(
+pub fn canonical_persisted_state(
     plan: &RolloutBlueprint,
     persistence: &RolloutPersistence,
-) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
+) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
     require_non_claims(&persistence.non_claims)?;
     canonical(molten_preserves_shell::record(RECONCILIATION_RECORD, vec![
         molten_preserves_shell::string(WORLD_PROMOTION_RECONCILIATION_SCHEMA),
         named("plan-ref", string(plan.plan_ref.as_str())),
-        named("state", string(persistence_state(persistence.shared.state()))),
+        named("state", string(persisted_state_label(persistence.shared.state()))),
         named("quarantine", string(quarantine(persistence.shared.quarantine()))),
         named("dispatch-eligible", boolean(persistence.dispatch_eligible)),
         named("mutation-authorized-by-evidence", boolean(persistence.mutation_authorized_by_evidence)),
@@ -19,7 +19,7 @@ pub fn canonical_persistence(
     ]))
 }
 
-fn persistence_state(state: transactional_reconciliation_core::PersistenceState) -> &'static str {
+fn persisted_state_label(state: transactional_reconciliation_core::PersistenceState) -> &'static str {
     match state {
         transactional_reconciliation_core::PersistenceState::NotPublished => "not-published",
         transactional_reconciliation_core::PersistenceState::Published => "published",

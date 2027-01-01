@@ -52,7 +52,7 @@ pub fn parse_ucan_verification_receipt_value(value: &PackedValue) -> Result<Ucan
     require_supported_schema(&receipt[0], UCAN_VERIFICATION_RECEIPT_SCHEMA, "UCAN verification schema")?;
     let decision = labelled_string(&receipt[1], "decision")?;
     if !matches!(decision.as_str(), DECISION_PASS | DECISION_DENY) {
-        return Err(AuthorityError::Unsupported {
+        return Err(KernelError::Unsupported {
             vocabulary: Vocabulary::UcanVerificationDecision,
             value: decision,
         });
@@ -140,7 +140,7 @@ fn validate_checks(value: &PackedValue, decision: &str) -> Result<()> {
         }
     }
     if !is_decision_bound {
-        return Err(AuthorityError::Denied("UCAN verification receipt missing decision-bound check"));
+        return Err(KernelError::Denied("UCAN verification receipt missing decision-bound check"));
     }
     Ok(())
 }

@@ -4,7 +4,7 @@ use alloc::string::ToString;
 
 use super::*;
 
-fn sample_containment_request(now_secs: u64) -> AutoContainmentPolicyAuthorityRequest {
+fn sample_containment_request(now_secs: u64) -> AutoContainmentPolicyRequest {
     let pins: alloc::vec::Vec<PinnedRescueDigestBinding> = PROTECTED_RESCUE_ALLOWLIST
         .iter()
         .map(|entry| PinnedRescueDigestBinding {
@@ -17,10 +17,9 @@ fn sample_containment_request(now_secs: u64) -> AutoContainmentPolicyAuthorityRe
             binary_digest_ref: b3('4'),
         })
         .collect();
-    let (proofset, cap_req) =
-        sample_capability_pair(CONTAINMENT_POLICY_AUTHORITY_ABILITY, &b3('a'), &b3('b'), now_secs);
+    let (proofset, cap_req) = sample_grant_pair(CONTAINMENT_POLICY_AUTHORITY_ABILITY, &b3('a'), &b3('b'), now_secs);
 
-    AutoContainmentPolicyAuthorityRequest {
+    AutoContainmentPolicyRequest {
         policy_ref: b3('9'),
         is_enabled: true,
         forbids_bpf_loader_mutation: true,
@@ -38,7 +37,7 @@ fn sample_containment_request(now_secs: u64) -> AutoContainmentPolicyAuthorityRe
 // r[verify linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[verify linux_ebpf_observability.protected_rescue_allowlist]
 #[test]
-fn t10_auto_containment_policy_authority_witness_enforces_capability_attestation_and_rescue_allowlist() {
+fn t10_auto_containment_policy_witness_enforces_grant_attestation_and_rescue_allowlist() {
     let now_secs = 1_700_000_000;
     let oracle = TestHwAttestationOracle {
         is_hardware_backed: true,
@@ -50,7 +49,7 @@ fn t10_auto_containment_policy_authority_witness_enforces_capability_attestation
 
     // Positive: Valid capability proofset + hardware attestation + complete rescue pins mints witness.
     let (witness, receipt) =
-        admit_auto_containment_policy_authority(&req, Some(&hw_witness), now_secs).expect("valid policy admits");
+        admit_auto_containment_policy(&req, Some(&hw_witness), now_secs).expect("valid policy admits");
     assert_eq!(witness.policy_ref(), b3('9'));
     assert!(witness.forbids_bpf_loader_mutation());
     assert!(witness.is_valid_at(now_secs));
@@ -61,30 +60,30 @@ fn t10_auto_containment_policy_authority_witness_enforces_capability_attestation
     let mut strip_rescue = req.clone();
     strip_rescue.requested_allowlist_removals = alloc::vec!["onixos-rescue-iroh".to_string()];
     assert_eq!(
-        admit_auto_containment_policy_authority(&strip_rescue, Some(&hw_witness), now_secs),
-        Err(ContainmentAuthorityWitnessError::ProtectedRescueInvariantViolation)
+        admit_auto_containment_policy(&strip_rescue, Some(&hw_witness), now_secs),
+        Err(ContainmentWitnessError::ProtectedRescueInvariantViolation)
     );
 
     // Negative 2: Attempting to disable `forbids_bpf_loader_mutation` denies!
     let mut mutate_bpf = req.clone();
     mutate_bpf.forbids_bpf_loader_mutation = false;
     assert_eq!(
-        admit_auto_containment_policy_authority(&mutate_bpf, Some(&hw_witness), now_secs),
-        Err(ContainmentAuthorityWitnessError::BpfLoaderMutationForbidden)
+        admit_auto_containment_policy(&mutate_bpf, Some(&hw_witness), now_secs),
+        Err(ContainmentWitnessError::BpfLoaderMutationForbidden)
     );
 
     // Negative 3: Missing hardware attestation witness denies fail-closed!
     assert_eq!(
-        admit_auto_containment_policy_authority(&req, None, now_secs),
-        Err(ContainmentAuthorityWitnessError::MissingHardwareAttestationWitness)
+        admit_auto_containment_policy(&req, None, now_secs),
+        Err(ContainmentWitnessError::MissingHardwareAttestationWitness)
     );
 
     // Negative 4: Missing a required protected rescue pinned digest denies fail-closed!
     let mut missing_pin = req.clone();
     missing_pin.pinned_rescue_digests.pop();
     assert_eq!(
-        admit_auto_containment_policy_authority(&missing_pin, Some(&hw_witness), now_secs),
-        Err(ContainmentAuthorityWitnessError::MissingPinnedRescueEntry("aspen-console-hardware-recovery"))
+        admit_auto_containment_policy(&missing_pin, Some(&hw_witness), now_secs),
+        Err(ContainmentWitnessError::MissingPinnedRescueEntry("aspen-console-hardware-recovery"))
     );
 
     // Negative 5: Path traversal in `/nix/store/...` rescue pin denies fail-closed!
@@ -92,7 +91,7 @@ fn t10_auto_containment_policy_authority_witness_enforces_capability_attestation
     traversal_pin.pinned_rescue_digests[0].immutable_store_path =
         "/nix/store/abc/../tmp/bin/onixos-rescue-iroh".to_string();
     assert_eq!(
-        admit_auto_containment_policy_authority(&traversal_pin, Some(&hw_witness), now_secs),
-        Err(ContainmentAuthorityWitnessError::ProtectedRescueInvariantViolation)
+        admit_auto_containment_policy(&traversal_pin, Some(&hw_witness), now_secs),
+        Err(ContainmentWitnessError::ProtectedRescueInvariantViolation)
     );
 }

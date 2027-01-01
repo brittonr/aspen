@@ -9,7 +9,7 @@ const OPERATIONAL_RECEIPT_NON_CLAIM: &str = "persisted replay proves exact stand
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct MoltenArtifactAuthOperationalReceipt {
+pub struct DetachedSigningAttestation {
     pub schema: String,
     pub consumer: String,
     pub statement_ref: String,
@@ -31,7 +31,7 @@ pub struct MoltenArtifactAuthOperationalReceipt {
 }
 
 #[derive(serde::Serialize)]
-struct MoltenArtifactAuthReceiptMaterial<'a> {
+struct DetachedSigningMaterial<'a> {
     schema: &'a str,
     consumer: &'a str,
     statement_ref: &'a str,
@@ -52,11 +52,11 @@ struct MoltenArtifactAuthReceiptMaterial<'a> {
 }
 
 // r[impl molten.artifact_auth_operational_receipt.identity]
-pub fn build_artifact_auth_operational_receipt(
+pub fn build_detached_signing_attestation(
     input: &ShellInput<'_>,
     signed: &SignedStatement,
     report: &ShellReport,
-) -> molten_node_host::error::Result<MoltenArtifactAuthOperationalReceipt> {
+) -> molten_node_host::error::Result<DetachedSigningAttestation> {
     let is_standalone_passed = report.dual_run.standalone.as_ref().is_some_and(|decision| decision.passed);
     let compatibility = &report.dual_run.compatibility;
     if report.cryptographic_failure_code.is_some() || !is_standalone_passed || !compatibility.case_explained {
@@ -73,7 +73,7 @@ pub fn build_artifact_auth_operational_receipt(
             "artifact-auth operational receipt shell carrier drift",
         ));
     }
-    let mut receipt = MoltenArtifactAuthOperationalReceipt {
+    let mut receipt = DetachedSigningAttestation {
         schema: OPERATIONAL_RECEIPT_SCHEMA.to_string(),
         consumer: OPERATIONAL_RECEIPT_CONSUMER.to_string(),
         statement_ref: signed.statement_ref.clone(),
@@ -93,16 +93,16 @@ pub fn build_artifact_auth_operational_receipt(
         non_claim: OPERATIONAL_RECEIPT_NON_CLAIM.to_string(),
         receipt_blake3: String::new(),
     };
-    receipt.receipt_blake3 = operational_receipt_identity(&receipt)?;
-    validate_artifact_auth_operational_receipt(&receipt)?;
+    receipt.receipt_blake3 = compute_attestation_digest(&receipt)?;
+    validate_detached_signing_attestation(&receipt)?;
     debug_assert!(receipt.legacy_authoritative);
     debug_assert!(!receipt.standalone_authority_admitted);
     Ok(receipt)
 }
 
 // r[impl molten.artifact_auth_operational_receipt.identity]
-pub fn validate_artifact_auth_operational_receipt(
-    receipt: &MoltenArtifactAuthOperationalReceipt,
+pub fn validate_detached_signing_attestation(
+    receipt: &DetachedSigningAttestation,
 ) -> molten_node_host::error::Result<()> {
     if receipt.schema != OPERATIONAL_RECEIPT_SCHEMA || receipt.consumer != OPERATIONAL_RECEIPT_CONSUMER {
         return Err(molten_node_host::error::Failure::invalid_harness(
@@ -161,7 +161,7 @@ pub fn validate_artifact_auth_operational_receipt(
             "artifact-auth operational receipt authority boundary drifted",
         ));
     }
-    require_carrier("receipt", &receipt.receipt_blake3, &operational_receipt_identity(receipt)?)?;
+    require_carrier("receipt", &receipt.receipt_blake3, &compute_attestation_digest(receipt)?)?;
     Ok(())
 }
 
@@ -181,10 +181,10 @@ pub fn receipt_path(
 // r[impl molten.artifact_auth_operational_receipt.persistence]
 pub fn write_receipt(
     namespace: &molten_node_host::node_state::Scope,
-    receipt: &MoltenArtifactAuthOperationalReceipt,
+    receipt: &DetachedSigningAttestation,
 ) -> molten_node_host::error::Result<molten_node_host::node_state::RelativePath> {
     require_receipts_namespace(namespace)?;
-    validate_artifact_auth_operational_receipt(receipt)?;
+    validate_detached_signing_attestation(receipt)?;
     let directory = molten_node_host::node_state::RelativePath::parse(OPERATIONAL_RECEIPT_DIR)?;
     let path = receipt_path(&receipt.statement_ref)?;
     namespace.create_dir_all(&directory)?;
@@ -216,25 +216,29 @@ pub fn write_receipt(
 pub fn read_receipt(
     namespace: &molten_node_host::node_state::Scope,
     path: &molten_node_host::node_state::RelativePath,
-) -> molten_node_host::error::Result<MoltenArtifactAuthOperationalReceipt> {
+) -> molten_node_host::error::Result<DetachedSigningAttestation> {
     require_receipts_namespace(namespace)?;
     let bytes = namespace.read(path, molten_node_host::node_state::MAX_NODE_STATE_FILE_BYTES)?;
-    let receipt = serde_json::from_slice::<MoltenArtifactAuthOperationalReceipt>(&bytes).map_err(|error| {
+    let receipt = serde_json::from_slice::<DetachedSigningAttestation>(&bytes).map_err(|error| {
         molten_node_host::error::Failure::invalid_harness(format!("artifact-auth receipt parsing failed: {error}"))
     })?;
-    validate_artifact_auth_operational_receipt(&receipt)?;
+    validate_detached_signing_attestation(&receipt)?;
     Ok(receipt)
 }
 
 // r[impl molten.artifact_auth_operational_receipt.replay]
-pub fn replay_artifact_auth_operational_receipt(
+pub fn replay_detached_signing_attestation(
     adapter: &crate::IrohEd25519<'_>,
     namespace: &molten_node_host::node_state::Scope,
     path: &molten_node_host::node_state::RelativePath,
     input: &ShellInput<'_>,
 ) -> molten_node_host::error::Result<ShellReport> {
     let receipt = read_receipt(namespace, path)?;
-    let current = adapter.resolve_or_generate(input.handle.purpose, input.signing_policy_ref, false)?;
+    let current = adapter.resolve_or_generate(
+        input.handle.purpose,
+        input.signing_policy_ref,
+        crate::FirstBootKeyGeneration::Disabled,
+    )?;
     let handle = &current.handle.handle;
     let is_receipt_handle_match = handle.handle_ref == receipt.key_handle_ref
         && handle.generation == receipt.key_generation
@@ -244,8 +248,8 @@ pub fn replay_artifact_auth_operational_receipt(
             "artifact-auth operational receipt current key state drifted",
         ));
     }
-    let report = evaluate_artifact_auth_shell_dual_run(&input.statement, &receipt.signed)?;
-    let expected = build_artifact_auth_operational_receipt(input, &receipt.signed, &report)?;
+    let report = evaluate_detached_shell_dual_run(&input.statement, &receipt.signed)?;
+    let expected = build_detached_signing_attestation(input, &receipt.signed, &report)?;
     if expected != receipt {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "artifact-auth operational receipt replay drifted",
@@ -256,10 +260,8 @@ pub fn replay_artifact_auth_operational_receipt(
     Ok(report)
 }
 
-fn operational_receipt_identity(
-    receipt: &MoltenArtifactAuthOperationalReceipt,
-) -> molten_node_host::error::Result<String> {
-    let material = MoltenArtifactAuthReceiptMaterial {
+fn compute_attestation_digest(receipt: &DetachedSigningAttestation) -> molten_node_host::error::Result<String> {
+    let material = DetachedSigningMaterial {
         schema: &receipt.schema,
         consumer: &receipt.consumer,
         statement_ref: &receipt.statement_ref,

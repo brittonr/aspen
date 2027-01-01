@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn get_value_inner(input: GetValueInnerInput<'_>) -> Result<Get> {
+pub(super) fn fetch_value_inner(input: GetValueInnerInput<'_>) -> Result<Get> {
     ensure_dirs(input.root)?;
     validate_namespace_key(input.namespace, input.key)?;
     validate_admission(input.admission)?;
@@ -35,7 +35,7 @@ pub(super) fn get_value_inner(input: GetValueInnerInput<'_>) -> Result<Get> {
             ("content-integrity", "pass"),
             ("receipt-validation", "pass"),
         ],
-        details: get_details(&input, typed_ref.revision)?,
+        details: fetch_details(&input, typed_ref.revision)?,
     });
     store_receipt(input.root, &receipt_value)?;
     Ok(Get {
@@ -66,7 +66,7 @@ pub(super) fn stored_binding(input: &GetValueInnerInput<'_>, storage_key: &str) 
             details: Vec::new(),
         });
         store_receipt(input.root, &receipt_value)?;
-        return Err(MoltenError::invalid_harness("typed storage get rejected: record not found"));
+        return Err(Failure::invalid_harness("typed storage get rejected: record not found"));
     };
     parse_canonical_bytes(bytes.value())
 }
@@ -93,7 +93,7 @@ pub(super) fn require_binding(input: &GetValueInnerInput<'_>, typed_ref: &EntryR
         details: Vec::new(),
     });
     store_receipt(input.root, &receipt_value)?;
-    Err(MoltenError::invalid_harness(
+    Err(Failure::invalid_harness(
         "typed storage get rejected: expected schema ref does not match stored schema ref",
     ))
 }
@@ -108,19 +108,14 @@ pub(super) fn is_binding_admitted(input: &GetValueInnerInput<'_>, typed_ref: &En
     let Some(schema_compatibility_value) = input.schema_compatibility_value else {
         return Ok(false);
     };
-    let is_admits = molten_descriptor::compatibility_admits_storage(
-        schema_compatibility_value,
-        expected_schema_ref,
-        &typed_ref.schema_ref,
-    )?;
+    let is_admits =
+        molten_descriptor::admits_storage(schema_compatibility_value, expected_schema_ref, &typed_ref.schema_ref)?;
     if !is_admits {
         return Ok(false);
     }
-    let receipt_value = molten_descriptor::compatibility_receipt_value(
-        STORAGE_READ_COMPATIBILITY_OPERATION,
-        schema_compatibility_value,
-    )?;
-    let receipt = molten_descriptor::parse_compatibility_receipt(&receipt_value)?;
+    let receipt_value =
+        molten_descriptor::admission_receipt_value(STORAGE_READ_COMPATIBILITY_OPERATION, schema_compatibility_value)?;
+    let receipt = molten_descriptor::parse_admission_receipt(&receipt_value)?;
     Ok(receipt.decision == "pass")
 }
 
@@ -143,17 +138,17 @@ pub(super) fn checked_value(input: &GetValueInnerInput<'_>, typed_ref: &EntryRef
         details: Vec::new(),
     });
     store_receipt(input.root, &receipt_value)?;
-    Err(MoltenError::invalid_harness("typed storage content integrity check failed"))
+    Err(Failure::invalid_harness("typed storage content integrity check failed"))
 }
 
-pub(super) fn get_details(input: &GetValueInnerInput<'_>, revision: u64) -> Result<Vec<IoValue>> {
+pub(super) fn fetch_details(input: &GetValueInnerInput<'_>, revision: u64) -> Result<Vec<IoValue>> {
     let mut details = vec![record("revision", vec![u64_value(revision)])];
     if let Some(migration_receipt_value) = input.migration_receipt_value {
         details.push(record("migration-receipt", vec![string(canonical_hash(migration_receipt_value)?)]));
         details.push(record("migration-mode", vec![string("lazy-on-read")]));
     }
     if let Some(schema_compatibility_value) = input.schema_compatibility_value {
-        let receipt_value = molten_descriptor::compatibility_receipt_value(
+        let receipt_value = molten_descriptor::admission_receipt_value(
             STORAGE_READ_COMPATIBILITY_OPERATION,
             schema_compatibility_value,
         )?;
@@ -234,7 +229,7 @@ pub(super) fn schema_mismatch(
         details: Vec::new(),
     });
     store_receipt(root, &receipt_value)?;
-    Err(MoltenError::invalid_harness(
+    Err(Failure::invalid_harness(
         "typed storage verify rejected: expected schema ref does not match stored schema ref",
     ))
 }
@@ -252,5 +247,5 @@ pub(super) fn content_mismatch(root: &Path, storage_ref: &str, typed_ref: &Entry
         details: Vec::new(),
     });
     store_receipt(root, &receipt_value)?;
-    Err(MoltenError::invalid_harness("typed storage verify content integrity check failed"))
+    Err(Failure::invalid_harness("typed storage verify content integrity check failed"))
 }

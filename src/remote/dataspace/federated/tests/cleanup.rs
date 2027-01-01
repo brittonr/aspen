@@ -83,7 +83,7 @@ fn assert_stale_fenced_and_reconnect_handoff(mesh: &mut FederatedMeshHarness, no
         .expect_err("old-session frame must be fenced");
     assert!(matches!(
         err,
-        FederatedShellError::Core(molten_dataspace_core::federated::FederatedDataspaceError::StaleLeaseEpoch {
+        FederatedShellError::Core(molten_dataspace_core::federated::FederatedError::StaleLeaseEpoch {
             min_epoch: 2,
             presented_epoch: 1,
             ..
@@ -154,7 +154,7 @@ fn unauthorized_namespace_or_over_bound_pattern_denied_fail_closed_with_zero_mut
         .expect_err("unauthorized namespace must be denied");
     assert!(matches!(
         err,
-        FederatedShellError::Core(molten_dataspace_core::federated::FederatedDataspaceError::UnauthorizedOperation {
+        FederatedShellError::Core(molten_dataspace_core::federated::FederatedError::UnauthorizedOperation {
             action: "assert",
             ..
         })
@@ -181,9 +181,7 @@ fn unauthorized_namespace_or_over_bound_pattern_denied_fail_closed_with_zero_mut
         .expect_err("over-depth pattern must be denied");
     assert!(matches!(
         err,
-        FederatedShellError::Core(
-            molten_dataspace_core::federated::FederatedDataspaceError::InvalidInterestPattern { .. }
-        )
+        FederatedShellError::Core(molten_dataspace_core::federated::FederatedError::InvalidInterestPattern { .. })
     ));
 
     let leak_err = mesh.nodes["node-a"]

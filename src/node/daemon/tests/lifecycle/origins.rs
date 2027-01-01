@@ -45,7 +45,7 @@ fn request_value(payload_ref: &str, refs: &CaseRefs, evidence_refs: &[String]) -
 
 fn assert_registry_empty(root: &std::path::Path) {
     assert!(
-        crate::objects::list_artifacts(&root.join("registry"), Some("node-control-artifact"))
+        crate::objects::list_entries(&root.join("registry"), Some("node-control-artifact"))
             .expect("list registry")
             .is_empty()
     );

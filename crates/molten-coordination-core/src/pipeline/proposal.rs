@@ -15,7 +15,7 @@ const COORDINATION_COMMIT_INTENT_SCHEMA: &str = "molten.coordination.commit-inte
 pub(super) struct CommitIntent {
     pub(super) intent_ref: String,
     pub(super) value: molten_preserves_core::model::PackedValue,
-    pub(super) unbound_snapshot: crate::capture::CoordinationStateSnapshot,
+    pub(super) unbound_snapshot: crate::capture::ControlStateSnapshot,
 }
 
 /// The fields a commit intent binds.
@@ -24,8 +24,8 @@ pub struct CommitIntentValueInput<'a> {
     pub request_ref: &'a str,
     pub before_state_ref: &'a str,
     pub unbound_after_state_ref: &'a str,
-    pub token_claim: Option<&'a crate::committed::CoordinationTokenClaim>,
-    pub time_sample: &'a crate::chronology::CoordinationTimeSample,
+    pub token_claim: Option<&'a crate::committed::ControlTokenClaim>,
+    pub time_sample: &'a crate::chronology::ControlTimeSample,
 }
 
 // r[impl molten.coordination.truthful_tokens_assertions_and_expiry]
@@ -33,7 +33,7 @@ pub struct CommitIntentValueInput<'a> {
 /// tokens bind the commit receipt of this intent, so the committed state is derived from the intent
 /// and that receipt. It records the clock sample the mutation was evaluated at, so replay is
 /// deterministic.
-pub fn coordination_commit_intent_value(
+pub fn control_commit_intent_value(
     input: CommitIntentValueInput<'_>,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     crate::refcheck::validate_ref(input.request_ref, "coordination commit intent request ref")?;
@@ -64,7 +64,7 @@ pub fn coordination_commit_intent_value(
     ]))
 }
 
-fn token_claim_value(claim: &crate::committed::CoordinationTokenClaim) -> molten_preserves_core::model::PackedValue {
+fn token_claim_value(claim: &crate::committed::ControlTokenClaim) -> molten_preserves_core::model::PackedValue {
     molten_preserves_core::build::record("token-claim", vec![
         molten_preserves_core::build::string(&claim.service),
         molten_preserves_core::build::string(&claim.key),
@@ -76,16 +76,16 @@ fn token_claim_value(claim: &crate::committed::CoordinationTokenClaim) -> molten
 }
 
 pub(super) fn commit_intent_for(
-    request: &crate::petition::CoordinationRequest,
-    before_snapshot: &crate::capture::CoordinationStateSnapshot,
+    request: &crate::petition::ControlRequest,
+    before_snapshot: &crate::capture::ControlStateSnapshot,
     transition: &crate::mechanics::PrimitiveTransitionResult,
 ) -> crate::denial::Result<CommitIntent> {
     let time_sample = transition
         .time_sample
         .as_ref()
-        .ok_or(crate::denial::CoordinationError::Denied("passing coordination transition carries no clock sample"))?;
+        .ok_or(crate::denial::ControlError::Denied("passing coordination transition carries no clock sample"))?;
     let unbound_snapshot = crate::capture::snapshot_from_state(&transition.after_state)?;
-    let value = coordination_commit_intent_value(CommitIntentValueInput {
+    let value = control_commit_intent_value(CommitIntentValueInput {
         request_ref: &request.request_ref,
         before_state_ref: &before_snapshot.state_ref,
         unbound_after_state_ref: &unbound_snapshot.state_ref,
@@ -102,14 +102,14 @@ pub(super) fn commit_intent_for(
 /// Proposes `set-coordination-state` for the request's key, targeting the intent, through the
 /// registry.
 pub(super) fn propose_change<C>(
-    runtime: &mut crate::machine::CoordinationRuntime<C>,
-    request: &crate::petition::CoordinationRequest,
+    runtime: &mut crate::machine::ControlRuntime<C>,
+    request: &crate::petition::ControlRequest,
     intent: &CommitIntent,
     screen: &dyn CommandScreen,
 ) -> crate::denial::Result<crate::roster::ControlRegistryProposal> {
     let command = crate::roster::control_registry_command_value(&crate::roster::ControlRegistryCommandInput {
         operation: "set-coordination-state".to_owned(),
-        namespace: crate::gatekeeping::coordination_namespace(&request.service),
+        namespace: crate::gatekeeping::control_namespace(&request.service),
         name: request.key.clone(),
         target_ref: Some(intent.intent_ref.clone()),
     })?;

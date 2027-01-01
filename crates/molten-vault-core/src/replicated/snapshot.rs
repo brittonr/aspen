@@ -1,22 +1,22 @@
-//! Snapshot creation, restoration, and invariant validation for [`VaultStateMachine`].
+//! Snapshot creation, restoration, and invariant validation for [`CatalogStateMachine`].
 
-impl super::VaultStateMachine {
-    /// Create a canonical integrity-protected [`VaultSnapshot`] of this state machine.
+impl super::CatalogStateMachine {
+    /// Create a canonical integrity-protected [`CatalogSnapshot`] of this state machine.
     #[must_use]
-    pub fn snapshot(&self) -> super::VaultSnapshot {
-        super::VaultSnapshot {
+    pub fn snapshot(&self) -> super::CatalogSnapshot {
+        super::CatalogSnapshot {
             schema: alloc::string::String::from(super::VAULT_STATE_SNAPSHOT_SCHEMA),
             state_digest_blake3: self.canonical_digest_hex(),
             state: self.clone(),
         }
     }
 
-    /// Verify and restore a [`VaultStateMachine`] from a [`VaultSnapshot`], failing closed on any
-    /// schema mismatch, invariant violation, or digest tampering.
+    /// Verify and restore a [`CatalogStateMachine`] from a [`CatalogSnapshot`], failing closed on
+    /// any schema mismatch, invariant violation, or digest tampering.
     ///
     /// # Errors
     /// Returns [`crate::identity::SecretError`] on any validation or integrity failure.
-    pub fn restore(snapshot: super::VaultSnapshot) -> core::result::Result<Self, crate::identity::SecretError> {
+    pub fn restore(snapshot: super::CatalogSnapshot) -> core::result::Result<Self, crate::identity::SecretError> {
         if snapshot.schema != super::VAULT_STATE_SNAPSHOT_SCHEMA {
             return Err(crate::identity::SecretError::validation(alloc::format!(
                 "unsupported vault snapshot schema `{}` (expected `{}`)",

@@ -15,7 +15,7 @@ pub struct ChainIndex {
     pub heads_by_chain: alloc::collections::BTreeMap<ChainScope, alloc::collections::BTreeSet<String>>,
     pub predicate_receipts_by_ref: alloc::collections::BTreeMap<String, ChainPredicateReceipt>,
     pub predicate_receipts_by_predicate: alloc::collections::BTreeMap<String, alloc::collections::BTreeSet<String>>,
-    pub fork_evidence_by_ref: alloc::collections::BTreeMap<String, ChainForkEvidence>,
+    pub fork_evidence_by_ref: alloc::collections::BTreeMap<String, ChainForkRecord>,
     pub fork_evidence_by_chain: alloc::collections::BTreeMap<ChainScope, alloc::collections::BTreeSet<String>>,
     pub fork_evidence_by_parent: alloc::collections::BTreeMap<String, alloc::collections::BTreeSet<String>>,
     pub anchors_by_ref: alloc::collections::BTreeMap<String, ChainAnchor>,
@@ -104,7 +104,7 @@ impl ChainIndex {
     }
 
     /// Indexes parsed fork evidence stored under `entry_ref`.
-    pub fn insert_fork_evidence(&mut self, entry_ref: &str, fork: ChainForkEvidence) -> Result<()> {
+    pub fn insert_fork_evidence(&mut self, entry_ref: &str, fork: ChainForkRecord) -> Result<()> {
         ensure_entry_ref("chain-fork-evidence", entry_ref, &fork.evidence_ref)?;
         self.fork_evidence_by_chain.entry(fork.chain.clone()).or_default().insert(fork.evidence_ref.clone());
         if let Some(parent_ref) = &fork.parent_ref {
@@ -147,7 +147,7 @@ impl ChainIndex {
             let mut heads = links.clone();
             for link_ref in links {
                 let Some(link) = self.links_by_ref.get(link_ref) else {
-                    return Err(EvidenceError::invalid(format!("chain index missing link {link_ref}")));
+                    return Err(KernelError::invalid(format!("chain index missing link {link_ref}")));
                 };
                 if let Some(parent_ref) = &link.previous_link_ref {
                     heads.remove(parent_ref);
@@ -163,7 +163,7 @@ fn ensure_entry_ref(kind: &str, entry_ref: &str, parsed_ref: &str) -> Result<()>
     if parsed_ref == entry_ref {
         return Ok(());
     }
-    Err(EvidenceError::invalid(format!(
+    Err(KernelError::invalid(format!(
         "ledger {kind} ref mismatch: index entry {entry_ref} parsed as {parsed_ref}"
     )))
 }

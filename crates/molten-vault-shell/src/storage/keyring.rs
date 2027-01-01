@@ -27,7 +27,7 @@ pub struct SplitKekSummary {
 /// Returns [`molten_vault_core::SecretError::Crypto`] if OS randomness fails.
 pub fn generate_envelope_entropy()
 -> core::result::Result<molten_vault_core::EnvelopeEntropy, molten_vault_core::SecretError> {
-    generate_envelope_entropy_with(&super::entropy::OsVaultRng)
+    generate_envelope_entropy_with(&super::entropy::OsSecretRng)
 }
 
 /// Generate [`molten_vault_core::EnvelopeEntropy`] from an injected [`crate::VaultRng`] port.
@@ -120,7 +120,7 @@ pub fn write_kek_shares_dir(
     total_n: u8,
     out_dir: &std::path::Path,
 ) -> core::result::Result<SplitKekSummary, String> {
-    write_shares_dir_with(kek, threshold_k, total_n, out_dir, &super::entropy::OsVaultRng)
+    write_shares_dir_with(kek, threshold_k, total_n, out_dir, &super::entropy::OsSecretRng)
 }
 
 /// Split `kek` into `total_n` Shamir GF(256) shares using an injected [`crate::VaultRng`] port

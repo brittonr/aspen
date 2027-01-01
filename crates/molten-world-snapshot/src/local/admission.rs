@@ -58,12 +58,12 @@ pub fn sign_local_admission(input: LocalAdmissionInput<'_>) -> molten_node_host:
     serde_json::to_vec(&grant).map_err(admission_error)
 }
 
-impl super::local::LocalLogicalSnapshot {
+impl super::local::EmbeddedLogicalCheckpoint {
     pub(super) fn admitted(
         &self,
         descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
         descriptor_ref: &str,
-    ) -> molten_node_host::error::Result<super::SnapshotAdmissionObservation> {
+    ) -> molten_node_host::error::Result<super::CheckpointAdmissionObservation> {
         if super::local::destination_identity(&self.root)? != self.destination_ref {
             return Err(molten_node_host::error::Failure::invalid_harness(
                 "destination node identity/configuration changed",
@@ -97,7 +97,7 @@ impl super::local::LocalLogicalSnapshot {
         let signature = ed25519_dalek::Signature::from_slice(&signature).map_err(admission_error)?;
         self.trusted_signer.verify(&message, &signature).map_err(admission_error)?;
         let admission_ref = molten_preserves_shell::content_ref_from_bytes(&message);
-        Ok(super::SnapshotAdmissionObservation {
+        Ok(super::CheckpointAdmissionObservation {
             admission_ref,
             descriptor_ref: grant.descriptor_ref,
             profile_ref: grant.profile_ref,

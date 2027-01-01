@@ -68,7 +68,7 @@ impl molten_fabric_time::CryptographicEntropySource for LivePorts {
         molten_fabric_time::CryptographicEntropySource::source_id(&self.entropy)
     }
 
-    fn fill_secret(&mut self, output: &mut [u8]) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+    fn fill_secret(&mut self, output: &mut [u8]) -> molten_transport_fabric::fabric::BoundaryResult<()> {
         molten_fabric_time::CryptographicEntropySource::fill_secret(&mut self.entropy, output)
     }
 }

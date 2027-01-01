@@ -196,7 +196,7 @@ impl super::broker::ClusterActorRouter {
         let source_node_owned = source_node.to_string();
         for cmd_id in &snapshot.idempotency_keys {
             self.applied_commands.entry((actor_id_owned.clone(), cmd_id.clone())).or_insert_with(|| {
-                super::types::ActorExecutionReceipt {
+                super::types::ActorInvocationReceipt {
                     actor_id: actor_id_owned.clone(),
                     node_id: source_node_owned.clone(),
                     placement_epoch: previous_epoch,

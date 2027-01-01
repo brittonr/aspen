@@ -14,7 +14,7 @@ pub fn apply_with_upgrade_plan(
     validate_ref(upgrade.initiator_ref, "rewrite upgrade initiator ref")?;
     require_refs(upgrade.capability_refs, "rewrite upgrade capability ref")?;
     require_refs(upgrade.policy_refs, "rewrite upgrade policy ref")?;
-    let validation = crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
+    let validation = crate::quality::verify_tree_lint_check(&crate::quality::SourceCheckValidationInput {
         consumer: "upgrade-plan".to_string(),
         subject_ref: upgrade.source_gate.binding_ref().to_string(),
         receipt_value: Some(upgrade.source_gate.gate_value().clone()),

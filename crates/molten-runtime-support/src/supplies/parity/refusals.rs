@@ -97,7 +97,7 @@ fn stage_and_limit_denials_keep_their_text() {
     assert_eq!(plan_job_stages(&[("a", 1), ("b", 1)], 1).expect("plan"), ["place:a:1", "defer:b:1"]);
     let mut profile = default_runtime_limit_profile();
     profile.profile_source_ref = Some("x".to_string());
-    let error = admit_runtime_limits(RuntimeLimitAdmissionInput {
+    let error = admit_limit_profile(RuntimeLimitAdmissionInput {
         profile: &profile,
         hard_caps: &default_runtime_limit_hard_caps(),
         overrides: &RuntimeLimitOverrides::default(),

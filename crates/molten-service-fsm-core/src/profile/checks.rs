@@ -99,6 +99,6 @@ fn validate_text(label: &str, value: &str) -> Result<()> {
     }
 }
 
-fn invalid(message: String) -> ServiceFsmError {
-    ServiceFsmError::NodeProfile(message)
+fn invalid(message: String) -> KernelError {
+    KernelError::NodeProfile(message)
 }

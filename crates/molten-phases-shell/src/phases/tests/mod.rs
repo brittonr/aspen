@@ -175,7 +175,7 @@ fn trace_event_binds_transition_cause_and_policy() {
 #[test]
 fn service_lifecycle_states_are_dataspace_assertions() {
     let evidence_ref = content_ref_from_bytes(b"readiness-evidence");
-    let assertion = service_lifecycle_assertion("service:frontend", ServiceAssertionKind::Ready, None, &[evidence_ref])
+    let assertion = lifecycle_assertion("service:frontend", AssertionKind::Ready, None, &[evidence_ref])
         .expect("service assertion");
     let mut state = molten_engine_shell::RuntimeState::new(1);
     state.apply_step(&molten_engine_shell::RuntimeStep::Assert {

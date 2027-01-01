@@ -7,7 +7,7 @@ use super::*;
 
 /// Configuration for a shared-runtime [`IrohPeerMesh`] instance (`molten/mesh-pool/2`).
 #[derive(Debug, Clone)]
-pub struct PeerPoolConfig {
+pub struct PeerHubConfig {
     pub bounds: MeshPoolBounds,
     pub initial_generation: MeshGeneration,
     pub profile_mode: ProfileMode,
@@ -56,7 +56,7 @@ pub struct HeartbeatReceipt {
 
 /// Snapshot of pool counters and pure-core state bounds for observability and verification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PoolSnapshot {
+pub struct HubSnapshot {
     pub active_generation: MeshGeneration,
     pub pooled_connections: u32,
     pub pending_ack_streams: u32,

@@ -13,7 +13,7 @@ pub const WORLD_REPLAY_RECEIPT_RECORD: &str = "molten-world-replay-receipt-v1";
 pub const WORLD_REPLAY_IMPORT_RECEIPT_RECORD: &str = "molten-world-replay-import-receipt-v1";
 
 #[derive(Debug, Clone)]
-pub struct CanonicalWorldReplayRecord {
+pub struct CanonicalPlaybackEntry {
     pub kind: &'static str,
     pub record_ref: String,
     pub value: preserves::IOValue,

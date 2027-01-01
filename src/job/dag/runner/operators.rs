@@ -117,7 +117,7 @@ fn execute_in<S: NodeState>(
         "stage"
     };
     let receipt_value =
-        super::super::facade::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
+        super::super::facade::outcomes::job_receipt_value(molten_job_dag_core::outcomes::WorkflowReceiptInput {
             operation,
             decision: "pass",
             job_ref: Some(&dag.job_ref),

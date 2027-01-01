@@ -140,9 +140,9 @@ fn mailbox_receipt_and_scheduler_bytes_match_the_iovalue_oracle() {
 }
 
 #[test]
-fn runtime_limit_admission_bytes_and_profile_identity_match_the_iovalue_oracle() {
+fn limit_profile_admission_bytes_and_profile_identity_match_the_iovalue_oracle() {
     let profile = default_runtime_limit_profile();
-    let admission = admit_runtime_limits(RuntimeLimitAdmissionInput {
+    let admission = admit_limit_profile(RuntimeLimitAdmissionInput {
         profile: &profile,
         hard_caps: &default_runtime_limit_hard_caps(),
         overrides: &RuntimeLimitOverrides::default(),

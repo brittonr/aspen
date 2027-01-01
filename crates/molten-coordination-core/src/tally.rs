@@ -5,7 +5,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CoordinationApplyReport {
+pub struct ControlApplyReport {
     pub report_ref: String,
     pub decision: String,
     pub manifest_ref: String,
@@ -26,7 +26,7 @@ pub struct ApplyReportValueInput<'a> {
     pub evidence_refs: &'a [String],
 }
 
-pub fn coordination_apply_report_value(
+pub fn control_apply_report_value(
     input: ApplyReportValueInput<'_>,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     crate::checks::validate_decision(input.decision)?;
@@ -55,9 +55,9 @@ pub fn coordination_apply_report_value(
     ]))
 }
 
-pub fn parse_coordination_apply_report(
+pub fn parse_control_apply_report(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::denial::Result<CoordinationApplyReport> {
+) -> crate::denial::Result<ControlApplyReport> {
     let fields = crate::values::simple_record(value, "coordination-apply-report-v1", 8)?;
     crate::values::require_schema(
         &fields[0],
@@ -76,7 +76,7 @@ pub fn parse_coordination_apply_report(
         "control-plane-apply-batch",
         "coordination apply report",
     )?;
-    Ok(CoordinationApplyReport {
+    Ok(ControlApplyReport {
         report_ref: crate::values::canonical_hash(value),
         decision,
         manifest_ref,

@@ -11,22 +11,22 @@ fn local_ref(label: &str) -> String {
     molten_preserves_core::identity::ContentRef::of_bytes(label.as_bytes()).into_string()
 }
 
-fn field(path: &str, value: &str, is_ref: bool) -> EvidenceField {
-    EvidenceField {
+fn field(path: &str, value: &str, is_ref: bool) -> ReceiptField {
+    ReceiptField {
         path: path.to_owned(),
         value: value.to_owned(),
         is_ref,
     }
 }
 
-fn summary(fields: Vec<EvidenceField>) -> EvidenceSummary {
-    EvidenceSummary {
+fn summary(fields: Vec<ReceiptField>) -> ReceiptSummary {
+    ReceiptSummary {
         workflow: WORKFLOW.to_owned(),
         fields,
     }
 }
 
-fn input(left: Vec<EvidenceField>, right: Vec<EvidenceField>, variances: &[(&str, &str)]) -> ComparisonInput {
+fn input(left: Vec<ReceiptField>, right: Vec<ReceiptField>, variances: &[(&str, &str)]) -> ComparisonInput {
     ComparisonInput {
         left: summary(left),
         right: summary(right),
@@ -42,7 +42,7 @@ fn input(left: Vec<EvidenceField>, right: Vec<EvidenceField>, variances: &[(&str
 
 fn refusal(input: &ComparisonInput) -> String {
     match assess(input) {
-        Err(EvidenceError::Invalid(message)) => message,
+        Err(KernelError::Invalid(message)) => message,
         other => panic!("expected an invalid-artifact refusal, got {other:?}"),
     }
 }
@@ -126,10 +126,10 @@ fn comparison_parts_are_validated_before_encoding() {
     assert!(validate_comparison_parts(WORKFLOW, "pass", &[], &fields).is_ok());
     assert_eq!(
         validate_comparison_parts(WORKFLOW, "maybe", &[], &fields),
-        Err(EvidenceError::invalid("unsupported drift decision maybe; expected pass or deny"))
+        Err(KernelError::invalid("unsupported drift decision maybe; expected pass or deny"))
     );
     assert_eq!(
         validate_comparison_parts(" ", "pass", &[], &fields),
-        Err(EvidenceError::invalid("drift workflow must not be empty"))
+        Err(KernelError::invalid("drift workflow must not be empty"))
     );
 }

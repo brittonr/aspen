@@ -10,7 +10,7 @@ use molten_core::world_replay::*;
 
 /// A transition's demand for one recorded observation.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReplayObservationDemand {
+pub struct PlaybackObservationDemand {
     pub step_position: u64,
     pub logical_position: u64,
     pub source_id: String,
@@ -20,14 +20,14 @@ pub struct ReplayObservationDemand {
 
 /// The admitted observations of one replay, consumed in logical order.
 #[derive(Debug)]
-pub struct SealedReplayObservations {
+pub struct CapturedPlaybackObservations {
     inventory: PlaybackSourceManifest,
     pending: std::collections::BTreeMap<(u64, u64), RecordedPlaybackSighting>,
     effect_attempts: u32,
     demand_violations: u32,
 }
 
-impl SealedReplayObservations {
+impl CapturedPlaybackObservations {
     /// Seal the observations of an admitted boundary.
     pub fn new(
         boundary: &PlaybackSightingEdge,
@@ -63,7 +63,7 @@ impl SealedReplayObservations {
     // r[impl molten.world_commit.replay_sealed_observation_and_full_comparison]
     pub fn observe(
         &mut self,
-        demand: &ReplayObservationDemand,
+        demand: &PlaybackObservationDemand,
     ) -> molten_node_host::error::Result<RecordedPlaybackSighting> {
         let key = match self.admitted_demand_key(demand) {
             Ok(key) => key,
@@ -76,7 +76,7 @@ impl SealedReplayObservations {
     }
 
     /// The pending slot key a demand binds exactly, or the denial reason.
-    fn admitted_demand_key(&self, demand: &ReplayObservationDemand) -> std::result::Result<(u64, u64), &'static str> {
+    fn admitted_demand_key(&self, demand: &PlaybackObservationDemand) -> std::result::Result<(u64, u64), &'static str> {
         match self.inventory.source(&demand.source_id).map(|source| source.handling) {
             None => return Err("unknown source"),
             Some(PlaybackSourceHandling::RecordedObservation) => {}
@@ -138,7 +138,7 @@ impl SealedReplayObservations {
     }
 }
 
-fn denial(reason: &str, demand: &ReplayObservationDemand) -> molten_node_host::error::Failure {
+fn denial(reason: &str, demand: &PlaybackObservationDemand) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!(
         "world replay denied observation {} at step {} position {}: {reason}",
         demand.source_id, demand.step_position, demand.logical_position

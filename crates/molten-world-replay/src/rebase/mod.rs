@@ -3,11 +3,11 @@
 //!
 //! When a global policy update swaps `policy_v1 -> policy_v2`, each vat's
 //! policy-relevant capability slice is canonically hashed into a
-//! [`VatCapabilitySurfaceDigest`]. Vats whose capability surface digest is
-//! unchanged across the policy update hit [`VatRebaseDecision::SkipEarlyCutoff`]
+//! [`VatCapabilityFootprintDigest`]. Vats whose capability surface digest is
+//! unchanged across the policy update hit [`VatRecutDecision::SkipEarlyCutoff`]
 //! and reuse their verified prior `final_state_hash` without replaying their
 //! effect log; vats whose capability surface changed (or that lack a verified
-//! baseline) are scheduled for [`VatRebaseDecision::ReplayRequired`].
+//! baseline) are scheduled for [`VatRecutDecision::ReplayRequired`].
 
 mod digest;
 mod error;
@@ -17,13 +17,13 @@ mod surface;
 mod tests;
 
 pub use self::digest::is_canonical_blake3_hex;
-pub use self::error::PolicyRebaseError;
-pub use self::plan::PolicyRebasePlan;
+pub use self::error::RuleRecutFailure;
+pub use self::plan::RuleRecutSchedule;
 pub use self::surface::VatBaselineState;
+pub use self::surface::VatCapabilityFootprintDigest;
 pub use self::surface::VatCapabilitySliceEntry;
-pub use self::surface::VatCapabilitySurfaceDigest;
-pub use self::surface::VatRebaseDecision;
-pub use self::surface::VatReplayReason;
+pub use self::surface::VatPlaybackReason;
+pub use self::surface::VatRecutDecision;
 
 /// Domain-separation tag for per-vat capability-surface digests.
 pub const VAT_CAPABILITY_SURFACE_DOMAIN_V1: &str = "aspen.vat-capability-surface.v1";

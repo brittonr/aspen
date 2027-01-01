@@ -1,12 +1,12 @@
 //! World replay, runtime-spine restore and branch-activation producers.
 //!
 //! Every scenario drives the production shell of its requirement: the world
-//! replay service (`run_world_replay`), the runtime-spine logical snapshot
+//! replay service (`execute_playback`), the runtime-spine logical snapshot
 //! restore (`restore_local_logical_snapshot`) and the branch-authority shell
-//! (`execute_world_branch_authority`). The shells own their decisions and
+//! (`execute_lineage_gov`). The shells own their decisions and
 //! receipts; this module supplies only the caller-owned ports those shells
 //! require, each backed by a real store or check: the world-commit capture shell
-//! over `LocalWorldCommitStore`, the committed `RuntimeState`, capability
+//! over `LocalRevisionArchive`, the committed `RuntimeState`, capability
 //! admission (`admit_capability`) over Ed25519-signed tokens, and durable files
 //! under one scratch node root.
 //!

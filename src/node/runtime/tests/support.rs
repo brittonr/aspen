@@ -5,7 +5,7 @@ pub(super) fn test_ref(label: &str) -> String {
 }
 
 pub(super) fn clean_source_gate() -> (String, IoValue) {
-    let value = crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("clean octet gate fixture");
+    let value = crate::quality::synthetic_clean_lint_receipt_for_tests().expect("clean octet gate fixture");
     let reference = canonical_hash(&value).expect("octet gate ref");
     (reference, value)
 }

@@ -69,7 +69,7 @@ pub fn durable_profile(profile: &DurableStateProfile) -> molten_node_host::error
 }
 
 // r[impl molten.fabric_durability.port_contracts]
-pub fn fabric_durability_port_descriptors(
+pub fn persistence_port_descriptors(
     profile: &DurableProfile,
 ) -> Vec<molten_transport_fabric::fabric::FabricPortDescriptor> {
     let definitions = [
@@ -95,12 +95,12 @@ pub fn fabric_durability_port_descriptors(
     ];
     let mut descriptors = Vec::with_capacity(DURABILITY_PORT_COUNT);
     for (port_id, operations) in definitions {
-        descriptors.push(build_durability_port_descriptor(profile, port_id, operations));
+        descriptors.push(build_persistence_port_descriptor(profile, port_id, operations));
     }
     descriptors
 }
 
-fn build_durability_port_descriptor(
+fn build_persistence_port_descriptor(
     profile: &DurableProfile,
     port_id: &str,
     operations: &[&str],

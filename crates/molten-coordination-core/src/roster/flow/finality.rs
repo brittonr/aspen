@@ -103,7 +103,7 @@ fn pass_commit(
     )?)
 }
 
-pub(crate) fn apply_admitted_command_core(
+pub(crate) fn apply_admitted_command_kernel(
     state_before: &super::types::ControlRegistryState,
     envelope: &super::types::RaftCommandEnvelope,
     command: &super::types::ControlRegistryCommand,

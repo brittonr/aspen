@@ -45,7 +45,11 @@ fn adapter_status_binds_the_resolved_handle_ref_without_key_material() {
             .expect("identity namespace");
     let adapter = adapter(&namespace);
     let key = adapter
-        .resolve_or_generate(KeyPurpose::TransportEndpoint, &test_ref("generation-policy"), true)
+        .resolve_or_generate(
+            KeyPurpose::TransportEndpoint,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Allowed,
+        )
         .expect("transport key");
     let status = adapter.redacted_status(KeyPurpose::TransportEndpoint, Vec::new()).expect("status");
     assert_eq!(status.status.handle_ref.as_deref(), Some(key.handle.handle.handle_ref.as_str()));

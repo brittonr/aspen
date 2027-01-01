@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "public world-commit names remain explicit because the crate contains other commit and evidence domains"
-)]
-
 mod codec;
 mod records;
 mod shell;

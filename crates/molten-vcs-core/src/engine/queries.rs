@@ -1,12 +1,16 @@
 //! Read-only ancestry, ref, op-head, COB, and set-reconciliation queries for
-//! [`super::VcsStateMachine`].
+//! [`super::RepositoryStateMachine`].
 
 use alloc::string::ToString;
 
-impl super::VcsStateMachine {
+impl super::RepositoryStateMachine {
     /// Returns `true` if `ancestor` is reachable from `descendant` via `commit_parents`.
     #[must_use]
-    pub fn is_ancestor(&self, ancestor: &crate::model::VcsDigest, descendant: &crate::model::VcsDigest) -> bool {
+    pub fn is_ancestor(
+        &self,
+        ancestor: &crate::model::ContentDigest,
+        descendant: &crate::model::ContentDigest,
+    ) -> bool {
         if ancestor == descendant {
             return true;
         }
@@ -43,7 +47,7 @@ impl super::VcsStateMachine {
 
     /// Returns the conflict-free `jj` op heads set for `repo`.
     #[must_use]
-    pub fn jj_op_heads(&self, repo: &str) -> alloc::collections::BTreeSet<crate::model::VcsDigest> {
+    pub fn jj_op_heads(&self, repo: &str) -> alloc::collections::BTreeSet<crate::model::ContentDigest> {
         self.jj_ops.get(repo).map(|state| state.op_heads.clone()).unwrap_or_default()
     }
 
@@ -64,7 +68,7 @@ impl super::VcsStateMachine {
 
     /// Returns all known content-addressed object digests referenced by this state machine.
     #[must_use]
-    pub fn known_object_digests(&self) -> alloc::collections::BTreeSet<crate::model::VcsDigest> {
+    pub fn known_object_digests(&self) -> alloc::collections::BTreeSet<crate::model::ContentDigest> {
         let mut all = self.known_objects.clone();
         for rec in self.refs.values() {
             all.insert(rec.commit_digest.clone());
@@ -89,7 +93,7 @@ impl super::VcsStateMachine {
     #[must_use]
     pub fn compute_missing_objects(
         &self,
-        remote_digests: &alloc::collections::BTreeSet<crate::model::VcsDigest>,
+        remote_digests: &alloc::collections::BTreeSet<crate::model::ContentDigest>,
     ) -> super::MissingObjectsDelta {
         let local = self.known_object_digests();
         let missing_locally = remote_digests.difference(&local).cloned().collect();

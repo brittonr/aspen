@@ -19,7 +19,7 @@ fn parses_serve_required_and_optional_iroh_flags() {
     .expect("parse minimal serve args");
 
     match minimal.command {
-        super::VaultSubcommand::Serve {
+        super::AuthoritySubcommand::Serve {
             listen,
             kek_file,
             kek_shares,
@@ -64,7 +64,7 @@ fn parses_serve_required_and_optional_iroh_flags() {
     .expect("parse full serve args");
 
     match full.command {
-        super::VaultSubcommand::Serve {
+        super::AuthoritySubcommand::Serve {
             iroh_key_file,
             peer_map,
             iroh_listen,
@@ -102,7 +102,7 @@ fn parses_put_and_rotate_subcommands() {
     .expect("parse put args");
 
     match put.command {
-        super::VaultSubcommand::Put {
+        super::AuthoritySubcommand::Put {
             id,
             file,
             machines,
@@ -133,7 +133,7 @@ fn parses_put_and_rotate_subcommands() {
     .expect("parse rotate args");
 
     match rotate.command {
-        super::VaultSubcommand::Rotate { id, file, server } => {
+        super::AuthoritySubcommand::Rotate { id, file, server } => {
             assert_eq!(id, "shared/postgres/password");
             assert_eq!(file, std::path::PathBuf::from("/tmp/new.secret"));
             assert_eq!(server, crate::DEFAULT_VAULT_SERVER_URL);
@@ -146,7 +146,7 @@ fn parses_put_and_rotate_subcommands() {
 fn parses_list_revoke_restore_and_audit_subcommands() {
     let list = parse_args(["aspen-vault", "list", "--json"]).expect("parse list args");
     match list.command {
-        super::VaultSubcommand::List { server, json } => {
+        super::AuthoritySubcommand::List { server, json } => {
             assert_eq!(server, crate::DEFAULT_VAULT_SERVER_URL);
             assert!(json);
         }
@@ -163,7 +163,7 @@ fn parses_list_revoke_restore_and_audit_subcommands() {
     ])
     .expect("parse revoke-machine args");
     match revoke.command {
-        super::VaultSubcommand::RevokeMachine {
+        super::AuthoritySubcommand::RevokeMachine {
             machine,
             reason,
             server,
@@ -185,7 +185,7 @@ fn parses_list_revoke_restore_and_audit_subcommands() {
     ])
     .expect("parse restore-machine args");
     match restore.command {
-        super::VaultSubcommand::RestoreMachine { machine, server } => {
+        super::AuthoritySubcommand::RestoreMachine { machine, server } => {
             assert_eq!(machine, "aspen2");
             assert_eq!(server, "http://127.0.0.1:9443");
         }
@@ -194,7 +194,7 @@ fn parses_list_revoke_restore_and_audit_subcommands() {
 
     let audit = parse_args(["aspen-vault", "audit", "--limit", "25", "--json"]).expect("parse audit args");
     match audit.command {
-        super::VaultSubcommand::Audit { limit, server, json } => {
+        super::AuthoritySubcommand::Audit { limit, server, json } => {
             assert_eq!(limit, Some(25));
             assert_eq!(server, crate::DEFAULT_VAULT_SERVER_URL);
             assert!(json);
@@ -250,7 +250,7 @@ fn parses_split_kek_and_serve_threshold_uki_flags() {
     .expect("parse split-kek args");
 
     match split.command {
-        super::VaultSubcommand::SplitKek {
+        super::AuthoritySubcommand::SplitKek {
             kek_file,
             threshold,
             shares,
@@ -279,7 +279,7 @@ fn parses_split_kek_and_serve_threshold_uki_flags() {
     .expect("parse serve with --kek-shares and --uki-policy");
 
     match serve_threshold.command {
-        super::VaultSubcommand::Serve {
+        super::AuthoritySubcommand::Serve {
             kek_file,
             kek_shares,
             uki_policy,

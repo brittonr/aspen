@@ -23,7 +23,7 @@ pub(super) fn validate_replica_state(
     }
     match state.engine_profile {
         // r[impl molten.consensus.live_raft_static_voter_counts]
-        RaftEngineProfile::Static(_) => {
+        EngineProfile::Static(_) => {
             if state.dynamic_membership.is_some()
                 || state.membership.voter_count().is_none()
                 || !state.membership.voters.contains(&state.node_id)
@@ -32,7 +32,7 @@ pub(super) fn validate_replica_state(
             }
         }
         // r[impl molten.consensus.dynamic_membership_and_multiraft]
-        RaftEngineProfile::Dynamic => {
+        EngineProfile::Dynamic => {
             elastic::checks::validate_dynamic_state(state)?;
         }
     }
@@ -53,10 +53,10 @@ pub(super) fn validate_replica_state(
     election::poll::validate(state)?;
     validate_election_timer(state, identity)?;
     let is_valid_vote_target = match state.engine_profile {
-        RaftEngineProfile::Static(_) => {
+        EngineProfile::Static(_) => {
             state.voted_for.as_ref().is_none_or(|voter| state.membership.voters.contains(voter))
         }
-        RaftEngineProfile::Dynamic => state.voted_for.as_ref().is_none_or(|voter| {
+        EngineProfile::Dynamic => state.voted_for.as_ref().is_none_or(|voter| {
             state.dynamic_membership.as_ref().is_some_and(|dynamic| dynamic.known_members().contains(voter))
         }),
     };
@@ -137,11 +137,11 @@ fn validate_snapshot(
         validate_content_ref(reference, label)?;
     }
     let is_membership_bound = match state.engine_profile {
-        RaftEngineProfile::Static(_) => {
+        EngineProfile::Static(_) => {
             snapshot.membership_ref == state.membership.membership_ref
                 && snapshot.config_epoch == state.membership.config_epoch
         }
-        RaftEngineProfile::Dynamic => true,
+        EngineProfile::Dynamic => true,
     };
     let has_binding_mismatch = snapshot.group_binding_ref != state.profile.group_binding_ref
         || !is_membership_bound

@@ -105,7 +105,7 @@ pub struct RecordedEffectEntry {
 
 /// Pure policy engine for one `molten.wasm.component.fabric.v1` guest session.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Policy {
+pub struct Engine {
     active_fence: Fence,
     next_expected_sequence: u64,
     state: State,
@@ -113,7 +113,7 @@ pub struct Policy {
     capabilities: super::capabilities::Matrix,
 }
 
-impl Policy {
+impl Engine {
     pub fn new(active_fence: Fence, budget: super::budget::Ledger, capabilities: super::capabilities::Matrix) -> Self {
         Self {
             active_fence,

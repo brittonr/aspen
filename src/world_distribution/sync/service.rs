@@ -16,14 +16,14 @@ pub trait WorldDistributionReceiptPort {
 }
 
 pub struct WorldSyncPorts<'a, A, R, T, C, P, O, E, W> {
-    pub dag: crate::dag_sync::DagSyncPorts<'a, A, R, T, C, P, O, E>,
+    pub dag: crate::dag_sync::GraphTransferPorts<'a, A, R, T, C, P, O, E>,
     pub receipts: &'a mut W,
 }
 
 #[derive(Debug, Clone)]
 pub struct WorldSyncOutcome {
     pub initial_plan: ReplicaBundlePlan,
-    pub dag: crate::dag_sync::DagSyncOutcome,
+    pub dag: crate::dag_sync::GraphTransferOutcome,
     pub complete: bool,
     pub missing: Vec<ReplicaObjectRef>,
     pub activation_authorized: bool,
@@ -50,7 +50,7 @@ where
     let initial_plan = plan_replica_bundle(projection, context).map_err(|issues| {
         crate::failures::Failure::invalid_harness(format!("world closure planning denied: {issues:?}"))
     })?;
-    let dag = crate::dag_sync::run_dag_sync(&projection.graph, initial_plan.request.clone(), ports.dag)?;
+    let dag = crate::dag_sync::run_graph_transfer(&projection.graph, initial_plan.request.clone(), ports.dag)?;
     if dag.plan.plan_ref != initial_plan.shared_plan.plan_ref {
         return Err(crate::failures::Failure::invalid_harness("world closure plan drifted before DAG synchronization"));
     }

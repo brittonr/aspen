@@ -1,7 +1,7 @@
 //! `IOValue` faces of the kernel's remote-execution closure descriptors, requests, receiver-side
 //! closure plans, and admission receipts.
 
-fn denied(error: molten_job_dag_core::denial::JobDagError) -> super::super::MoltenError {
+fn denied(error: molten_job_dag_core::denial::WorkflowError) -> super::super::MoltenError {
     super::super::bridge::convert::denied(error)
 }
 

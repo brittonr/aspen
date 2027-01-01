@@ -6,18 +6,18 @@ pub fn read_receipt_with_root(root: &CapabilityArtifactRoot, receipt_ref: &str) 
     let read_txn = db.begin_read().map_err(index_error)?;
     let receipts = read_txn.open_table(INDEX_RECEIPTS).map_err(index_error)?;
     let Some(bytes) = receipts.get(receipt_ref).map_err(index_error)? else {
-        return Err(MoltenError::invalid_harness(format!("artifact receipt {receipt_ref} not found")));
+        return Err(Failure::invalid_harness(format!("artifact receipt {receipt_ref} not found")));
     };
     let value = parse_canonical_bytes(bytes.value())?;
     parse_artifact_receipt(&value)
 }
 
-pub fn list_receipts(root: &Path) -> Result<Vec<ArtifactReceipt>> {
+pub fn list_attestations(root: &Path) -> Result<Vec<ArtifactReceipt>> {
     let root = open_capability_artifact_root(root)?;
-    list_receipts_with_root(&root)
+    list_attestations_with_root(&root)
 }
 
-pub fn list_receipts_with_root(root: &CapabilityArtifactRoot) -> Result<Vec<ArtifactReceipt>> {
+pub fn list_attestations_with_root(root: &CapabilityArtifactRoot) -> Result<Vec<ArtifactReceipt>> {
     let mut receipts = Vec::new();
     for value in receipt_values(root)? {
         push_bounded(
@@ -34,11 +34,11 @@ pub fn list_receipts_with_root(root: &CapabilityArtifactRoot) -> Result<Vec<Arti
 pub fn parse_artifact_receipt(value: &IoValue) -> Result<ArtifactReceipt> {
     let fields = value
         .collect_simple_record("artifact-receipt-v1", Some(8))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-receipt-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <artifact-receipt-v1 ...>"))?;
     require_schema(&fields[0], molten_preserves_shell::ARTIFACT_RECEIPT_SCHEMA, "artifact receipt")?;
     let checks = parse_checks(&fields[7])?;
     if checks.is_empty() {
-        return Err(MoltenError::invalid_harness("artifact receipt missing checks"));
+        return Err(Failure::invalid_harness("artifact receipt missing checks"));
     }
     Ok(ArtifactReceipt {
         receipt_ref: canonical_hash(value)?,
@@ -212,7 +212,7 @@ pub(in super::super) struct NamePointerValueInput<'a> {
 pub(in super::super) fn artifact_receipt_value(input: &ArtifactReceiptValueInput<'_>) -> Result<IoValue> {
     validate_non_empty(input.operation, "artifact receipt operation")?;
     if !matches!(input.decision, "pass" | "deny") {
-        return Err(MoltenError::invalid_harness(format!("unsupported artifact receipt decision {}", input.decision)));
+        return Err(Failure::invalid_harness(format!("unsupported artifact receipt decision {}", input.decision)));
     }
     validate_ref(input.subject_ref, "artifact receipt subject ref")?;
     validate_refs(input.refs, "artifact receipt ref")?;

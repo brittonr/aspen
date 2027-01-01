@@ -143,9 +143,9 @@ pub struct CatalogEntry {
 pub enum GroupSelection<'a> {
     Absent,
     /// The group manifest names this descriptor.
-    Explicit(&'a super::blueprint::AccelerationDescriptor),
+    Explicit(&'a super::blueprint::ProfileDescriptor),
     /// A registry or inherited default supplied the descriptor; acceleration is opt-in only.
-    Defaulted(&'a super::blueprint::AccelerationDescriptor),
+    Defaulted(&'a super::blueprint::ProfileDescriptor),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -167,7 +167,7 @@ pub struct AdmittedComposite {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum AccelerationDecision {
+pub enum SelectionDecision {
     /// No acceleration selected: the base engine runs unwrapped.
     BaseOnly,
     Admitted(AdmittedComposite),
@@ -176,7 +176,7 @@ pub enum AccelerationDecision {
     Denied(alloc::vec::Vec<CompatibilityIssue>),
 }
 
-impl AccelerationDecision {
+impl SelectionDecision {
     pub fn emits_fast_path_traffic(&self) -> bool {
         matches!(self, Self::Admitted(_))
     }
@@ -196,9 +196,9 @@ impl AccelerationDecision {
 pub fn admit_acceleration<P: super::warrant::BaseProductionAdmissionPort>(
     input: &AdmissionInput<'_>,
     production: &P,
-) -> AccelerationDecision {
+) -> SelectionDecision {
     let (descriptor, is_explicit) = match input.selection {
-        GroupSelection::Absent => return AccelerationDecision::BaseOnly,
+        GroupSelection::Absent => return SelectionDecision::BaseOnly,
         GroupSelection::Explicit(descriptor) => (descriptor, true),
         GroupSelection::Defaulted(descriptor) => (descriptor, false),
     };
@@ -215,13 +215,13 @@ pub fn admit_acceleration<P: super::warrant::BaseProductionAdmissionPort>(
 }
 
 fn decide(
-    descriptor: &super::blueprint::AccelerationDescriptor,
+    descriptor: &super::blueprint::ProfileDescriptor,
     group: &GroupObservation,
     issues: alloc::vec::Vec<CompatibilityIssue>,
-) -> AccelerationDecision {
+) -> SelectionDecision {
     let quorums = u32::try_from(group.membership.len()).ok().and_then(crate::envelope::derive_quorums);
     if let (true, Some(quorums)) = (issues.is_empty(), quorums) {
-        return AccelerationDecision::Admitted(AdmittedComposite {
+        return SelectionDecision::Admitted(AdmittedComposite {
             acceleration: descriptor.identity.clone(),
             base: descriptor.base.clone(),
             selection: descriptor.environment.selection,
@@ -232,9 +232,9 @@ fn decide(
     let is_fallback_policy = matches!(descriptor.fallback, super::blueprint::FallbackPolicy::OriginalPath { .. });
     let is_unavailable_only = !issues.is_empty() && issues.iter().all(|issue| issue.permits_fallback());
     if is_fallback_policy && is_unavailable_only {
-        AccelerationDecision::FallbackToBase(issues)
+        SelectionDecision::FallbackToBase(issues)
     } else {
-        AccelerationDecision::Denied(issues)
+        SelectionDecision::Denied(issues)
     }
 }
 

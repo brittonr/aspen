@@ -1,5 +1,5 @@
 //! Crash-safety, persistence-ordering, and fail-closed halt unit tests for
-//! [`crate::member::looping::RuntimeDriver`].
+//! [`crate::member::looping::NodeDriver`].
 
 #[test]
 fn persist_hard_state_failure_emits_zero_send_envelopes_and_halts_replica() -> Result<(), String> {

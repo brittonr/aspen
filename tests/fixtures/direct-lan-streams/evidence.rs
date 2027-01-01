@@ -1,7 +1,7 @@
-fn reference(label: &str) -> molten::fabric::FabricPortResult<String> {
+fn reference(label: &str) -> molten::fabric::BoundaryResult<String> {
     molten::codec::canonical_hash(&molten::codec::record("direct-stream-test-input-v1", vec![
         molten::codec::string(label),
-    ])).map_err(molten::fabric::FabricPortError::from)
+    ])).map_err(molten::fabric::BoundaryError::from)
 }
 
 fn canonical_output(path: &std::path::Path, evidence: &molten::fabric_transport::direct::Evidence) -> TestResult {

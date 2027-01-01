@@ -19,9 +19,9 @@ fn to_text(value: &IoValue) -> Result<String> {
 }
 
 #[test]
-fn service_manifest_roundtrips_with_stable_ref() {
-    let value = service_manifest_value(&manifest_input()).expect("manifest value");
-    let parsed = parse_service_manifest(&value).expect("parse manifest");
+fn unit_manifest_roundtrips_with_stable_ref() {
+    let value = unit_manifest_value(&manifest_input()).expect("manifest value");
+    let parsed = parse_unit_manifest(&value).expect("parse manifest");
     let rendered = to_text(&value).expect("render manifest");
     let reparsed = parse_text(&rendered).expect("parse rendered manifest");
     assert_eq!(parsed.service_id, "svc:web");
@@ -31,10 +31,10 @@ fn service_manifest_roundtrips_with_stable_ref() {
 
 #[test]
 // r[verify molten.sam_service_records_ledger.spec.explicit_boundaries]
-fn service_manifest_requires_explicit_boundaries() {
+fn unit_manifest_requires_explicit_boundaries() {
     let mut input = manifest_input();
     input.policy_refs.clear();
-    let error = service_manifest_value(&input).expect_err("missing policy denied");
+    let error = unit_manifest_value(&input).expect_err("missing policy denied");
     assert!(error.to_string().contains("service policy refs"));
 
     let malformed = parse_text(
@@ -44,7 +44,7 @@ fn service_manifest_requires_explicit_boundaries() {
          <checks [<check \"explicit-authority\" \"pass\"> <check \"policy-resource-effect-declared\" \"pass\">]>>",
     )
     .expect("parse malformed manifest");
-    assert!(parse_service_manifest(&malformed).is_err());
+    assert!(parse_unit_manifest(&malformed).is_err());
 
     let short_ref = parse_text(
         "<service-manifest-v1 \"molten.service.manifest.v1\" <service-id \"svc:web\"> \
@@ -54,13 +54,13 @@ fn service_manifest_requires_explicit_boundaries() {
          <checks [<check \"explicit-authority\" \"pass\"> <check \"policy-resource-effect-declared\" \"pass\">]>>",
     )
     .expect("parse short-ref manifest");
-    let error = parse_service_manifest(&short_ref).expect_err("short refs fail closed");
+    let error = parse_unit_manifest(&short_ref).expect_err("short refs fail closed");
     assert!(error.to_string().contains("canonical content ref"));
 }
 
 #[test]
 // r[verify molten.sam_service_records_ledger.spec.catalog_redaction]
-fn service_summary_redacts_secret_markers_and_is_not_parseable_evidence() {
+fn unit_summary_redacts_secret_markers_and_is_not_parseable_evidence() {
     let lifecycle = parse_text(
         "<service-lifecycle-receipt-v1 \"molten.service.lifecycle-receipt.v1\" \
          <operation \"fail\"> <decision \"diagnostic\"> <service-id \"svc:web\"> \
@@ -70,9 +70,9 @@ fn service_summary_redacts_secret_markers_and_is_not_parseable_evidence() {
          <check \"text-not-evidence\" \"pass\">]>>",
     )
     .expect("parse secret lifecycle");
-    let summary = service_summary(&lifecycle).expect("service summary");
+    let summary = unit_summary(&lifecycle).expect("service summary");
     assert!(summary.contains("redacted=true"));
     assert!(!summary.contains("do-not-render"));
     let summary_value = parse_text(&format!("\"{summary}\"")).expect("parse summary string");
-    assert!(parse_service_record(&summary_value).is_err());
+    assert!(parse_unit_record(&summary_value).is_err());
 }

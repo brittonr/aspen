@@ -90,7 +90,7 @@ fn validate_serve_args(args: &ComputeServeArgs) -> molten::failures::Result<()> 
 }
 
 struct ServeRuntime {
-    probe: molten::compute_capacity::LiveHostComputeProbe,
+    probe: molten::compute_capacity::LiveHostHardwareProbe,
     agent: molten_node_host::compute_agent::ComputeAgent,
     sink: molten_node_host::observability::BufferedTelemetrySink,
     interval_ms: u64,
@@ -117,7 +117,7 @@ impl ServeRuntime {
             molten_node_host::compute_agent::DEFAULT_OFFER_TTL_SECS.max(args.interval_secs.saturating_mul(3));
         let mut probe_config = molten::compute_capacity::ProbeConfig::new(resolved_authority);
         probe_config.offer_ttl_ticks = offer_ttl_secs;
-        let mut probe = molten::compute_capacity::LiveHostComputeProbe::new(probe_config, Some(resolved_host.clone()));
+        let mut probe = molten::compute_capacity::LiveHostHardwareProbe::new(probe_config, Some(resolved_host.clone()));
         if let Some(state_root) = args.state_root.as_ref() {
             probe = probe.with_work_root(state_root.clone());
         }
@@ -142,7 +142,7 @@ impl ServeRuntime {
         let agent_now_ms = self
             .last_agent_ms
             .map_or(observed_at_ms, |prev| observed_at_ms.max(prev.saturating_add(self.interval_ms)));
-        let mut probed_slot: Option<molten::compute_capacity::ProbedHostCapacity> = None;
+        let mut probed_slot: Option<molten::compute_capacity::ProbedHostResources> = None;
         let _outcome = self.agent.tick_publish(agent_now_ms, &self.sink, |_now_secs| {
             let probed =
                 self.probe.probe_now().map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;

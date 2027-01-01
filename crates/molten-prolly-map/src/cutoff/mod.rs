@@ -19,7 +19,7 @@ const PROLLY_EARLY_CUTOFF_DOMAIN_V1: &str = "molten.prolly-early-cutoff-receipt.
 /// Deterministic BLAKE3 early-cutoff plan & receipt over two validated Prolly [`MapSnapshot`]s.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ProllyEarlyCutoffReceipt {
+pub struct ShortCircuitReceipt {
     pub schema: String,
     pub prior_root_ref: String,
     pub next_root_ref: String,
@@ -35,7 +35,7 @@ pub struct ProllyEarlyCutoffReceipt {
     pub receipt_digest: String,
 }
 
-impl ProllyEarlyCutoffReceipt {
+impl ShortCircuitReceipt {
     /// Returns `true` iff at least one unchanged subtree or block was cut off without re-syncing.
     #[must_use]
     pub const fn achieved_early_cutoff(&self) -> bool {
@@ -51,16 +51,16 @@ impl ProllyEarlyCutoffReceipt {
 /// `NodeRef` identities are recorded in `reused_node_refs` and skipped from `delta_node_refs`.
 ///
 /// # Errors
-/// Returns [`ProllyServiceError::Domain`] if either snapshot or `profile` fails validation.
+/// Returns [`TreeEngineError::Domain`] if either snapshot or `profile` fails validation.
 // r[impl aspen.w9.prolly_early_cutoff]
-pub fn plan_prolly_early_cutoff(
+pub fn plan_short_circuit(
     profile: &MerkleSpec,
     prior: &IndexSnapshot,
     next: &IndexSnapshot,
-) -> ProllyServiceResult<ProllyEarlyCutoffReceipt> {
-    let diff = delta_maps(profile, prior, next).map_err(ProllyServiceError::Domain)?;
+) -> TreeEngineResult<ShortCircuitReceipt> {
+    let diff = delta_maps(profile, prior, next).map_err(TreeEngineError::Domain)?;
     if !diff.complete {
-        return Err(ProllyServiceError::Receipt("prolly early cutoff requires a complete structural diff".to_string()));
+        return Err(TreeEngineError::Receipt("prolly early cutoff requires a complete structural diff".to_string()));
     }
 
     let prior_refs: std::collections::BTreeSet<&str> = prior.blocks.iter().map(|b| b.node_ref.as_str()).collect();
@@ -78,13 +78,13 @@ pub fn plan_prolly_early_cutoff(
     let reused_node_refs: Vec<String> = reused_set.into_iter().map(str::to_string).collect();
     let delta_node_refs: Vec<String> = delta_set.into_iter().map(str::to_string).collect();
     let total_next_blocks = u64::try_from(reused_node_refs.len().saturating_add(delta_node_refs.len()))
-        .map_err(|_| ProllyServiceError::Receipt("block count overflow".to_string()))?;
+        .map_err(|_| TreeEngineError::Receipt("block count overflow".to_string()))?;
     let shared_unchanged_blocks = u64::try_from(reused_node_refs.len())
-        .map_err(|_| ProllyServiceError::Receipt("shared block count overflow".to_string()))?;
+        .map_err(|_| TreeEngineError::Receipt("shared block count overflow".to_string()))?;
     let changed_blocks_to_sync = u64::try_from(delta_node_refs.len())
-        .map_err(|_| ProllyServiceError::Receipt("delta block count overflow".to_string()))?;
+        .map_err(|_| TreeEngineError::Receipt("delta block count overflow".to_string()))?;
 
-    let mut receipt = ProllyEarlyCutoffReceipt {
+    let mut receipt = ShortCircuitReceipt {
         schema: PROLLY_EARLY_CUTOFF_RECEIPT_SCHEMA_V1.to_string(),
         prior_root_ref: prior.root.root_ref.as_str().to_string(),
         next_root_ref: next.root.root_ref.as_str().to_string(),
@@ -94,55 +94,55 @@ pub fn plan_prolly_early_cutoff(
         subtrees_skipped: u64::from(diff.comparison.subtrees_not_traversed),
         diff_nodes_decoded: u64::from(diff.comparison.nodes_decoded),
         changed_entry_count: u64::try_from(diff.records.len())
-            .map_err(|_| ProllyServiceError::Receipt("diff record count overflow".to_string()))?,
+            .map_err(|_| TreeEngineError::Receipt("diff record count overflow".to_string()))?,
         history_independent_verified: true,
         reused_node_refs,
         delta_node_refs,
         receipt_digest: String::new(),
     };
-    receipt.receipt_digest = compute_cutoff_receipt_digest(&receipt);
+    receipt.receipt_digest = compute_receipt_digest(&receipt);
     Ok(receipt)
 }
 
-/// Verify structural and BLAKE3 integrity of a [`ProllyEarlyCutoffReceipt`] fail-closed.
+/// Verify structural and BLAKE3 integrity of a [`ShortCircuitReceipt`] fail-closed.
 ///
 /// # Errors
-/// Returns [`ProllyServiceError::Receipt`] on schema mismatch, inconsistent partition counts,
+/// Returns [`TreeEngineError::Receipt`] on schema mismatch, inconsistent partition counts,
 /// overlapping reused/delta sets, or tampered `receipt_digest`.
-pub fn verify_prolly_early_cutoff_receipt(receipt: &ProllyEarlyCutoffReceipt) -> ProllyServiceResult<()> {
+pub fn verify_short_circuit_receipt(receipt: &ShortCircuitReceipt) -> TreeEngineResult<()> {
     if receipt.schema != PROLLY_EARLY_CUTOFF_RECEIPT_SCHEMA_V1 {
-        return Err(ProllyServiceError::Receipt(format!(
+        return Err(TreeEngineError::Receipt(format!(
             "unsupported prolly early cutoff receipt schema `{}`",
             receipt.schema
         )));
     }
     if !receipt.history_independent_verified {
-        return Err(ProllyServiceError::Receipt(
+        return Err(TreeEngineError::Receipt(
             "prolly early cutoff receipt must attest history_independent_verified=true".to_string(),
         ));
     }
     if receipt.shared_unchanged_blocks.saturating_add(receipt.changed_blocks_to_sync) != receipt.total_next_blocks {
-        return Err(ProllyServiceError::Receipt(
+        return Err(TreeEngineError::Receipt(
             "shared_unchanged_blocks + changed_blocks_to_sync must equal total_next_blocks".to_string(),
         ));
     }
     if receipt.reused_node_refs.len() as u64 != receipt.shared_unchanged_blocks
         || receipt.delta_node_refs.len() as u64 != receipt.changed_blocks_to_sync
     {
-        return Err(ProllyServiceError::Receipt("node_ref list lengths disagree with block counters".to_string()));
+        return Err(TreeEngineError::Receipt("node_ref list lengths disagree with block counters".to_string()));
     }
     let reused: std::collections::BTreeSet<&str> = receipt.reused_node_refs.iter().map(String::as_str).collect();
     if receipt.delta_node_refs.iter().any(|node| reused.contains(node.as_str())) {
-        return Err(ProllyServiceError::Receipt("reused_node_refs and delta_node_refs must be disjoint".to_string()));
+        return Err(TreeEngineError::Receipt("reused_node_refs and delta_node_refs must be disjoint".to_string()));
     }
-    let expected = compute_cutoff_receipt_digest(receipt);
+    let expected = compute_receipt_digest(receipt);
     if receipt.receipt_digest != expected {
-        return Err(ProllyServiceError::Receipt("prolly early cutoff receipt_digest verification failed".to_string()));
+        return Err(TreeEngineError::Receipt("prolly early cutoff receipt_digest verification failed".to_string()));
     }
     Ok(())
 }
 
-fn compute_cutoff_receipt_digest(receipt: &ProllyEarlyCutoffReceipt) -> String {
+fn compute_receipt_digest(receipt: &ShortCircuitReceipt) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(PROLLY_EARLY_CUTOFF_DOMAIN_V1.as_bytes());
     update_text(&mut hasher, "schema", &receipt.schema);
@@ -214,9 +214,9 @@ mod tests {
         // History independence: incremental root MUST equal scratch-built root.
         assert_eq!(edit_plan.next.snapshot.root.root_ref, build_v2_from_scratch.snapshot.root.root_ref);
 
-        let receipt = plan_prolly_early_cutoff(&profile, &build_v1.snapshot, &edit_plan.next.snapshot)
-            .expect("early cutoff receipt");
-        verify_prolly_early_cutoff_receipt(&receipt).expect("receipt verifies");
+        let receipt =
+            plan_short_circuit(&profile, &build_v1.snapshot, &edit_plan.next.snapshot).expect("early cutoff receipt");
+        verify_short_circuit_receipt(&receipt).expect("receipt verifies");
 
         assert!(receipt.achieved_early_cutoff());
         assert_eq!(receipt.changed_entry_count, 1);
@@ -229,9 +229,8 @@ mod tests {
         assert!(receipt.subtrees_skipped > 0, "expected unchanged subtrees to be skipped");
 
         // Identical snapshots yield 0 delta blocks and 0 changed entries.
-        let noop_receipt =
-            plan_prolly_early_cutoff(&profile, &build_v1.snapshot, &build_v1.snapshot).expect("noop receipt");
-        verify_prolly_early_cutoff_receipt(&noop_receipt).expect("noop receipt verifies");
+        let noop_receipt = plan_short_circuit(&profile, &build_v1.snapshot, &build_v1.snapshot).expect("noop receipt");
+        verify_short_circuit_receipt(&noop_receipt).expect("noop receipt verifies");
         assert_eq!(noop_receipt.changed_blocks_to_sync, 0);
         assert_eq!(noop_receipt.changed_entry_count, 0);
         assert_eq!(noop_receipt.shared_unchanged_blocks, noop_receipt.total_next_blocks);
@@ -239,13 +238,13 @@ mod tests {
 
     // r[verify aspen.w9.prolly_early_cutoff]
     #[test]
-    fn tampered_cutoff_receipt_fails_closed() {
+    fn tampered_receipt_fails_closed() {
         let profile = standard_merkle_spec().expect("standard profile");
         let entries = sample_entries(64, "v1");
         let build = construct_index(&profile, &entries).expect("build");
-        let mut receipt = plan_prolly_early_cutoff(&profile, &build.snapshot, &build.snapshot).expect("receipt");
+        let mut receipt = plan_short_circuit(&profile, &build.snapshot, &build.snapshot).expect("receipt");
 
         receipt.shared_unchanged_blocks = receipt.shared_unchanged_blocks.saturating_add(1);
-        assert!(verify_prolly_early_cutoff_receipt(&receipt).is_err());
+        assert!(verify_short_circuit_receipt(&receipt).is_err());
     }
 }

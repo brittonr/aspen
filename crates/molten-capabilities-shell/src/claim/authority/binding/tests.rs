@@ -25,7 +25,7 @@ fn selector() -> SubjectSelector {
 }
 
 fn capability_admission(selector_ref: &str, claim_kind: &str) -> crate::CapabilityAdmissionReceipt {
-    let token = crate::CapabilityToken {
+    let token = crate::GrantToken {
         token_kind: molten_capability_authority_core::credential::claim::CLAIM_TOKEN_KIND.to_string(),
         issuer_ref: local_ref("issuer"),
         holder_ref: local_ref("holder"),
@@ -43,7 +43,7 @@ fn capability_admission(selector_ref: &str, claim_kind: &str) -> crate::Capabili
         delegation_refs: refs("delegation"),
         evidence_refs: refs("token-evidence"),
     };
-    let proofset = crate::CapabilityProofset {
+    let proofset = crate::GrantProofset {
         holder_ref: local_ref("holder"),
         session_ref: local_ref("session"),
         context_ref: local_ref("context"),

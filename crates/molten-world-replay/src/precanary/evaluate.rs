@@ -1,6 +1,6 @@
 //! Pure evaluation, canonical digesting, and verification for whole-cluster pre-canary replay.
 
-struct ReplayAggregate {
+struct PlaybackAggregate {
     node_ids: Vec<String>,
     total_events_replayed: u64,
     worst_p99_latency_us: u64,
@@ -18,25 +18,25 @@ struct ReplayAggregate {
 /// threshold was breached.
 ///
 /// # Errors
-/// Returns [`ClusterPreCanaryError`] on any validation, runtime, divergence, or SLO failure.
+/// Returns [`ShadowCohortError`] on any validation, runtime, divergence, or SLO failure.
 // r[impl aspen.w9.cluster_time_travel]
-pub fn evaluate_cluster_pre_canary_replay(
+pub fn assess_shadow_cohort_playback(
     target_world_commit_digest: &str,
     shadow_runtime: &super::ShadowRuntimeSpec,
-    slo: &super::ClusterSloThresholds,
+    slo: &super::CohortSloThresholds,
     traces: &[super::RecordedNodeTrace],
-    observations: &[super::ShadowNodeReplayObservation],
-) -> Result<super::ClusterPreCanaryReplayReport, super::ClusterPreCanaryError> {
+    observations: &[super::ShadowNodePlaybackObservation],
+) -> Result<super::ShadowCohortPlaybackReport, super::ShadowCohortError> {
     super::model::validate_hex_64("target_world_commit_digest", target_world_commit_digest)?;
     shadow_runtime.validate()?;
-    validate_cluster_bounds(traces.len(), observations.len())?;
+    validate_cohort_bounds(traces.len(), observations.len())?;
 
     let trace_map = index_traces(traces)?;
     let obs_map = index_observations(observations, &trace_map)?;
     let agg = aggregate_node_observations(&trace_map, &obs_map, slo)?;
 
     let node_count = agg.node_ids.len();
-    let mut report = super::ClusterPreCanaryReplayReport {
+    let mut report = super::ShadowCohortPlaybackReport {
         schema_version: super::CLUSTER_PRE_CANARY_SCHEMA_V1.to_string(),
         target_world_commit_digest: target_world_commit_digest.to_string(),
         shadow_runtime: shadow_runtime.clone(),
@@ -50,25 +50,25 @@ pub fn evaluate_cluster_pre_canary_replay(
         canary_rollout_admitted: true,
         report_digest: String::new(),
     };
-    report.report_digest = super::digest::compute_report_digest(&report)?;
+    report.report_digest = super::digest::compute_report_hash(&report)?;
     Ok(report)
 }
 
-fn validate_cluster_bounds(trace_count: usize, observation_count: usize) -> Result<(), super::ClusterPreCanaryError> {
+fn validate_cohort_bounds(trace_count: usize, observation_count: usize) -> Result<(), super::ShadowCohortError> {
     if trace_count < super::MIN_CANARY_CLUSTER_NODES {
-        return Err(super::ClusterPreCanaryError::InsufficientClusterNodes {
+        return Err(super::ShadowCohortError::InsufficientClusterNodes {
             required: super::MIN_CANARY_CLUSTER_NODES,
             observed: trace_count,
         });
     }
     if trace_count > super::MAX_CLUSTER_NODES {
-        return Err(super::ClusterPreCanaryError::ClusterLimitExceeded {
+        return Err(super::ShadowCohortError::ClusterLimitExceeded {
             count: trace_count,
             max: super::MAX_CLUSTER_NODES,
         });
     }
     if observation_count > super::MAX_CLUSTER_NODES {
-        return Err(super::ClusterPreCanaryError::ClusterLimitExceeded {
+        return Err(super::ShadowCohortError::ClusterLimitExceeded {
             count: observation_count,
             max: super::MAX_CLUSTER_NODES,
         });
@@ -78,21 +78,21 @@ fn validate_cluster_bounds(trace_count: usize, observation_count: usize) -> Resu
 
 fn index_traces(
     traces: &[super::RecordedNodeTrace],
-) -> Result<std::collections::BTreeMap<&str, &super::RecordedNodeTrace>, super::ClusterPreCanaryError> {
+) -> Result<std::collections::BTreeMap<&str, &super::RecordedNodeTrace>, super::ShadowCohortError> {
     let mut trace_map: std::collections::BTreeMap<&str, &super::RecordedNodeTrace> = std::collections::BTreeMap::new();
     for trace in traces {
         super::model::validate_node_id(&trace.node_id)?;
         super::model::validate_hex_64("trace_digest", &trace.trace_digest)?;
         super::model::validate_hex_64("expected_shadow_state_hash", &trace.expected_shadow_state_hash)?;
         if trace.end_tick < trace.start_tick {
-            return Err(super::ClusterPreCanaryError::NonMonotonicFabricTick {
+            return Err(super::ShadowCohortError::NonMonotonicFabricTick {
                 node_id: trace.node_id.clone(),
                 start_tick: trace.start_tick,
                 end_tick: trace.end_tick,
             });
         }
         if trace_map.insert(trace.node_id.as_str(), trace).is_some() {
-            return Err(super::ClusterPreCanaryError::DuplicateNodeId {
+            return Err(super::ShadowCohortError::DuplicateNodeId {
                 node_id: trace.node_id.clone(),
             });
         }
@@ -101,21 +101,21 @@ fn index_traces(
 }
 
 fn index_observations<'a>(
-    observations: &'a [super::ShadowNodeReplayObservation],
+    observations: &'a [super::ShadowNodePlaybackObservation],
     trace_map: &std::collections::BTreeMap<&str, &super::RecordedNodeTrace>,
-) -> Result<std::collections::BTreeMap<&'a str, &'a super::ShadowNodeReplayObservation>, super::ClusterPreCanaryError> {
-    let mut obs_map: std::collections::BTreeMap<&str, &super::ShadowNodeReplayObservation> =
+) -> Result<std::collections::BTreeMap<&'a str, &'a super::ShadowNodePlaybackObservation>, super::ShadowCohortError> {
+    let mut obs_map: std::collections::BTreeMap<&str, &super::ShadowNodePlaybackObservation> =
         std::collections::BTreeMap::new();
     for obs in observations {
         super::model::validate_node_id(&obs.node_id)?;
         super::model::validate_hex_64("observed_shadow_state_hash", &obs.observed_shadow_state_hash)?;
         if obs_map.insert(obs.node_id.as_str(), obs).is_some() {
-            return Err(super::ClusterPreCanaryError::DuplicateNodeId {
+            return Err(super::ShadowCohortError::DuplicateNodeId {
                 node_id: obs.node_id.clone(),
             });
         }
         if !trace_map.contains_key(obs.node_id.as_str()) {
-            return Err(super::ClusterPreCanaryError::UnexpectedNodeObservation {
+            return Err(super::ShadowCohortError::UnexpectedNodeObservation {
                 node_id: obs.node_id.clone(),
             });
         }
@@ -125,10 +125,10 @@ fn index_observations<'a>(
 
 fn aggregate_node_observations(
     trace_map: &std::collections::BTreeMap<&str, &super::RecordedNodeTrace>,
-    obs_map: &std::collections::BTreeMap<&str, &super::ShadowNodeReplayObservation>,
-    slo: &super::ClusterSloThresholds,
-) -> Result<ReplayAggregate, super::ClusterPreCanaryError> {
-    let mut agg = ReplayAggregate {
+    obs_map: &std::collections::BTreeMap<&str, &super::ShadowNodePlaybackObservation>,
+    slo: &super::CohortSloThresholds,
+) -> Result<PlaybackAggregate, super::ShadowCohortError> {
+    let mut agg = PlaybackAggregate {
         node_ids: trace_map.keys().map(|node_id| (*node_id).to_string()).collect(),
         total_events_replayed: 0,
         worst_p99_latency_us: 0,
@@ -138,7 +138,7 @@ fn aggregate_node_observations(
     };
     for (&node_id, &trace) in trace_map {
         let Some(&obs) = obs_map.get(node_id) else {
-            return Err(super::ClusterPreCanaryError::MissingNodeObservation {
+            return Err(super::ShadowCohortError::MissingNodeObservation {
                 node_id: node_id.to_string(),
             });
         };
@@ -156,30 +156,30 @@ fn aggregate_node_observations(
 fn verify_node_observation(
     node_id: &str,
     trace: &super::RecordedNodeTrace,
-    obs: &super::ShadowNodeReplayObservation,
-    slo: &super::ClusterSloThresholds,
-) -> Result<(), super::ClusterPreCanaryError> {
+    obs: &super::ShadowNodePlaybackObservation,
+    slo: &super::CohortSloThresholds,
+) -> Result<(), super::ShadowCohortError> {
     if !obs.executable_extent_verified {
-        return Err(super::ClusterPreCanaryError::ShadowRuntimeUnverified {
+        return Err(super::ShadowCohortError::ShadowRuntimeUnverified {
             node_id: node_id.to_string(),
             runtime: "molten-executable-extent",
         });
     }
     if !obs.spacewasm_verified {
-        return Err(super::ClusterPreCanaryError::ShadowRuntimeUnverified {
+        return Err(super::ShadowCohortError::ShadowRuntimeUnverified {
             node_id: node_id.to_string(),
             runtime: "molten-spacewasm",
         });
     }
     if obs.replayed_events != trace.event_count {
-        return Err(super::ClusterPreCanaryError::EventCountMismatch {
+        return Err(super::ShadowCohortError::EventCountMismatch {
             node_id: node_id.to_string(),
             recorded: trace.event_count,
             replayed: obs.replayed_events,
         });
     }
     if obs.observed_shadow_state_hash != trace.expected_shadow_state_hash {
-        return Err(super::ClusterPreCanaryError::NodeReplayDivergence {
+        return Err(super::ShadowCohortError::NodeReplayDivergence {
             node_id: node_id.to_string(),
             expected_state_hash: trace.expected_shadow_state_hash.clone(),
             observed_state_hash: obs.observed_shadow_state_hash.clone(),
@@ -190,11 +190,11 @@ fn verify_node_observation(
 
 fn verify_node_slo(
     node_id: &str,
-    obs: &super::ShadowNodeReplayObservation,
-    slo: &super::ClusterSloThresholds,
-) -> Result<(), super::ClusterPreCanaryError> {
+    obs: &super::ShadowNodePlaybackObservation,
+    slo: &super::CohortSloThresholds,
+) -> Result<(), super::ShadowCohortError> {
     if obs.p99_latency_us > slo.max_p99_latency_us {
-        return Err(super::ClusterPreCanaryError::SloViolation {
+        return Err(super::ShadowCohortError::SloViolation {
             node_id: node_id.to_string(),
             metric: "p99_latency_us",
             observed: obs.p99_latency_us,
@@ -202,7 +202,7 @@ fn verify_node_slo(
         });
     }
     if obs.error_rate_ppm > slo.max_error_rate_ppm {
-        return Err(super::ClusterPreCanaryError::SloViolation {
+        return Err(super::ShadowCohortError::SloViolation {
             node_id: node_id.to_string(),
             metric: "error_rate_ppm",
             observed: obs.error_rate_ppm,
@@ -210,7 +210,7 @@ fn verify_node_slo(
         });
     }
     if obs.availability_ppm < slo.min_availability_ppm {
-        return Err(super::ClusterPreCanaryError::SloViolation {
+        return Err(super::ShadowCohortError::SloViolation {
             node_id: node_id.to_string(),
             metric: "availability_ppm",
             observed: obs.availability_ppm,
@@ -218,7 +218,7 @@ fn verify_node_slo(
         });
     }
     if obs.linearizability_violations > slo.max_linearizability_violations {
-        return Err(super::ClusterPreCanaryError::SloViolation {
+        return Err(super::ShadowCohortError::SloViolation {
             node_id: node_id.to_string(),
             metric: "linearizability_violations",
             observed: obs.linearizability_violations,
@@ -228,15 +228,13 @@ fn verify_node_slo(
     Ok(())
 }
 
-/// Fail-closed verification of a [`ClusterPreCanaryReplayReport`].
+/// Fail-closed verification of a [`ShadowCohortPlaybackReport`].
 ///
 /// # Errors
-/// Returns [`ClusterPreCanaryError`] on schema drift, insufficient nodes, or digest tampering.
-pub fn verify_cluster_pre_canary_report(
-    report: &super::ClusterPreCanaryReplayReport,
-) -> Result<(), super::ClusterPreCanaryError> {
+/// Returns [`ShadowCohortError`] on schema drift, insufficient nodes, or digest tampering.
+pub fn verify_shadow_cohort_report(report: &super::ShadowCohortPlaybackReport) -> Result<(), super::ShadowCohortError> {
     if report.schema_version != super::CLUSTER_PRE_CANARY_SCHEMA_V1 {
-        return Err(super::ClusterPreCanaryError::UnsupportedSchema {
+        return Err(super::ShadowCohortError::UnsupportedSchema {
             schema_version: report.schema_version.clone(),
         });
     }
@@ -244,14 +242,14 @@ pub fn verify_cluster_pre_canary_report(
     report.shadow_runtime.validate()?;
     super::model::validate_hex_64("report_digest", &report.report_digest)?;
     if report.node_count < super::MIN_CANARY_CLUSTER_NODES || report.node_ids.len() != report.node_count {
-        return Err(super::ClusterPreCanaryError::InsufficientClusterNodes {
+        return Err(super::ShadowCohortError::InsufficientClusterNodes {
             required: super::MIN_CANARY_CLUSTER_NODES,
             observed: report.node_ids.len(),
         });
     }
-    let recomputed = super::digest::compute_report_digest(report)?;
+    let recomputed = super::digest::compute_report_hash(report)?;
     if report.report_digest != recomputed {
-        return Err(super::ClusterPreCanaryError::ReportDigestMismatch {
+        return Err(super::ShadowCohortError::ReportDigestMismatch {
             expected: report.report_digest.clone(),
             actual: recomputed,
         });

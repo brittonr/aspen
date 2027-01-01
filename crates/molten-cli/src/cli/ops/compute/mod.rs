@@ -45,7 +45,7 @@ pub(crate) fn run(command: input::ComputeCommand) -> molten::failures::Result<()
 pub fn probe_live_host_readonly(
     host_id: Option<&str>,
     authority_id: Option<&str>,
-) -> molten::failures::Result<molten::compute_capacity::ProbedHostCapacity> {
+) -> molten::failures::Result<molten::compute_capacity::ProbedHostResources> {
     let resolved_host = host_id
         .filter(|id| !id.is_empty())
         .map(String::from)
@@ -54,7 +54,7 @@ pub fn probe_live_host_readonly(
         .filter(|id| !id.is_empty())
         .map(String::from)
         .unwrap_or_else(|| format!("authority:{resolved_host}"));
-    let mut probe = molten::compute_capacity::LiveHostComputeProbe::new(
+    let mut probe = molten::compute_capacity::LiveHostHardwareProbe::new(
         molten::compute_capacity::ProbeConfig::new(resolved_authority),
         Some(resolved_host),
     );

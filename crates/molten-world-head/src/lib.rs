@@ -1,13 +1,8 @@
 //! World branch-head claims, detached Artifact Auth verification, and atomic local Redb storage.
 
+#![feature(register_tool)]
 #![register_tool(octet)]
 #![forbid(unsafe_code)]
-#![feature(register_tool)]
-#![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world-head protocol names remain explicit at the product boundary"
-)]
 
 mod ports;
 mod records;

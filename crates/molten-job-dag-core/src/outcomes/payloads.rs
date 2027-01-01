@@ -15,7 +15,7 @@ const BLOB_REF_RECEIPT_ARITY: u64 = 18;
 /// handler profile.
 // r[impl molten.blob_ref_jobs.provenance_policy]
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn blob_ref_job_preflight<V>(submission: &BlobRefJobSubmission<V>) -> Result<(Preflight, Vec<String>)> {
+pub fn blob_ref_preflight<V>(submission: &BlobRefSubmission<V>) -> Result<(Preflight, Vec<String>)> {
     let preflight = Preflight {
         has_policy: !submission.policy_refs.is_empty(),
         has_provenance: !submission.provenance_refs.is_empty(),
@@ -45,34 +45,38 @@ pub fn blob_ref_job_preflight<V>(submission: &BlobRefJobSubmission<V>) -> Result
     Ok((preflight, diagnostics))
 }
 
+/// Verification and lifecycle facts recorded in a finished blob-ref receipt's check table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BlobRefFinalChecksInput {
+    pub preflight: Preflight,
+    pub is_content_verified: bool,
+    pub has_output: bool,
+    pub has_pins: bool,
+    pub has_cleanup: bool,
+}
+
 /// The checks a finished blob-ref job receipt records, from the preflight decision and what the run
 /// verified, produced, pinned, and cleaned up.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn blob_ref_job_final_checks(
-    preflight: Preflight,
-    is_content_verified: bool,
-    has_output: bool,
-    has_pins: bool,
-    has_cleanup: bool,
-) -> [(&'static str, &'static str); 10] {
+pub fn blob_ref_final_checks(input: BlobRefFinalChecksInput) -> [(&'static str, &'static str); 10] {
     [
         ("content-refs-only", "pass"),
         ("no-inline-large-bytes", "pass"),
-        ("content-verification-before-run", status(is_content_verified)),
-        ("provenance-policy", status(preflight.has_policy && preflight.has_provenance)),
-        ("effect-admission-policy", status(preflight.has_effect_manifest)),
-        ("local-worker-handler", status(preflight.has_supported_handler)),
-        ("output-content-ref", status(has_output)),
-        ("retention-pins", status(has_pins)),
-        ("cleanup-receipts", status(has_cleanup)),
+        ("content-verification-before-run", status(input.is_content_verified)),
+        ("provenance-policy", status(input.preflight.has_policy && input.preflight.has_provenance)),
+        ("effect-admission-policy", status(input.preflight.has_effect_manifest)),
+        ("local-worker-handler", status(input.preflight.has_supported_handler)),
+        ("output-content-ref", status(input.has_output)),
+        ("retention-pins", status(input.has_pins)),
+        ("cleanup-receipts", status(input.has_cleanup)),
         ("job-dag-ref-integration", "pass"),
     ]
 }
 
 /// The canonical status of `submission` in `state`; `canonical-status` is appended to `checks`.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn blob_ref_job_status_value<V>(
-    submission: &BlobRefJobSubmission<V>,
+pub fn blob_ref_status_value<V>(
+    submission: &BlobRefSubmission<V>,
     state: &str,
     output_refs: &[String],
     checks: &[(&str, &str)],
@@ -134,7 +138,7 @@ fn blob_ref_bound_refs<V>(input: &BlobRefReceiptValueInput<'_, V>) -> Result<Vec
 /// The canonical blob-ref job receipt; refuses an unknown worker decision or a malformed ref.
 // r[impl molten.blob_ref_jobs.receipts]
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn blob_ref_job_receipt_value<V>(input: BlobRefReceiptValueInput<'_, V>) -> Result<PackedValue> {
+pub fn blob_ref_receipt_value<V>(input: BlobRefReceiptValueInput<'_, V>) -> Result<PackedValue> {
     validate_worker_decision(input.decision)?;
     validate_refs(input.status_refs, "job ref receipt status ref")?;
     validate_refs(input.verify_refs, "job ref receipt verify ref")?;
@@ -170,16 +174,16 @@ pub fn blob_ref_job_receipt_value<V>(input: BlobRefReceiptValueInput<'_, V>) -> 
     ]))
 }
 
-/// A blob-ref job receipt read as a [`JobReceipt`]: the submission is the request, the job id the
-/// job, the output manifest the only output, and the output put the cache entry.
+/// A blob-ref job receipt read as a [`WorkflowReceipt`]: the submission is the request, the job id
+/// the job, the output manifest the only output, and the output put the cache entry.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn parse_blob_ref_job_receipt_value(value: &PackedValue) -> Result<JobReceipt> {
+pub fn parse_blob_ref_receipt_value(value: &PackedValue) -> Result<WorkflowReceipt> {
     let fields = top_record(value, "job-ref-receipt-v1", BLOB_REF_RECEIPT_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_REF_RECEIPT_SCHEMA, "job ref receipt")?;
     let checks = parse_checks(&fields[17])?;
     require_check(&checks, "content-refs-only", "job ref receipt")?;
     require_check(&checks, "no-inline-large-bytes", "job ref receipt")?;
-    Ok(JobReceipt {
+    Ok(WorkflowReceipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,
         decision: record_string(&fields[2], "decision")?,

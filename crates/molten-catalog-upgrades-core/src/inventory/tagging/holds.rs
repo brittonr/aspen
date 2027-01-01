@@ -40,7 +40,7 @@ impl Stage<'_> {
 
 /// Retention class profiles, pins, and reference indexes.
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
-pub fn retention_core_labels(value: &PackedValue) -> Labels {
+pub fn retention_artifact_labels(value: &PackedValue) -> Labels {
     if let Ok(profile) = parse_class_profile(value) {
         return Ok(Some(vec![
             "retention:class".to_string(),

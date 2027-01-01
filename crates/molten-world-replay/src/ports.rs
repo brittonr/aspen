@@ -1,13 +1,13 @@
 use molten_core::world_replay::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayMemberPayload {
+pub struct PlaybackMemberPayload {
     pub object_ref: String,
     pub bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayMaterializationObservation {
+pub struct PlaybackMaterializationObservation {
     pub object_ref: String,
     pub observation_ref: String,
     pub available: bool,
@@ -15,7 +15,7 @@ pub struct WorldReplayMaterializationObservation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayRestoreObservation {
+pub struct PlaybackRestoreObservation {
     pub observation_ref: String,
     pub profile_ref: String,
     pub cohort_ref: Option<String>,
@@ -23,7 +23,7 @@ pub struct WorldReplayRestoreObservation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayAdmissionObservation {
+pub struct PlaybackAdmissionObservation {
     pub observation_ref: String,
     pub trace_ref: String,
     pub capsule_ref: String,
@@ -37,7 +37,7 @@ pub struct WorldReplayAdmissionObservation {
     pub effect_admitted: bool,
 }
 
-impl WorldReplayAdmissionObservation {
+impl PlaybackAdmissionObservation {
     pub const fn admitted(&self) -> bool {
         self.authority_admitted
             && self.artifact_admitted
@@ -49,20 +49,20 @@ impl WorldReplayAdmissionObservation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayExecutionObservation {
+pub struct PlaybackExecutionObservation {
     pub observation_ref: String,
     pub position: u64,
     pub input_ref: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayCaptureObservation {
+pub struct PlaybackCaptureObservation {
     pub observation_ref: String,
     pub transition: PlaybackTransitionObservation,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayImportVerification {
+pub struct PlaybackImportVerification {
     pub object_ref: String,
     pub observation_ref: String,
     pub byte_length: u64,
@@ -74,7 +74,7 @@ pub struct WorldReplayImportVerification {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldReplayExchangeObservation {
+pub struct PlaybackExchangeObservation {
     pub object_ref: String,
     pub observation_ref: String,
     pub locator_hint: String,
@@ -84,21 +84,21 @@ pub trait WorldReplayMaterializationPort {
     fn materialize(
         &mut self,
         member: &PlaybackPodMember,
-    ) -> molten_node_host::error::Result<WorldReplayMaterializationObservation>;
+    ) -> molten_node_host::error::Result<PlaybackMaterializationObservation>;
 }
 
 pub trait WorldReplayRestorePort {
     fn restore_logical(
         &mut self,
         profile: &PlaybackProfile,
-        initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
-    ) -> molten_node_host::error::Result<WorldReplayRestoreObservation>;
+        initial_commit: &molten_world_commit_merge::world_commit::CanonicalRevision,
+    ) -> molten_node_host::error::Result<PlaybackRestoreObservation>;
 
     fn restore_opaque_exact(
         &mut self,
         profile: &PlaybackProfile,
-        initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
-    ) -> molten_node_host::error::Result<WorldReplayRestoreObservation>;
+        initial_commit: &molten_world_commit_merge::world_commit::CanonicalRevision,
+    ) -> molten_node_host::error::Result<PlaybackRestoreObservation>;
 }
 
 pub trait WorldReplayAdmissionPort {
@@ -106,7 +106,7 @@ pub trait WorldReplayAdmissionPort {
         &mut self,
         trace: &PlaybackTransitionTrail,
         capsule: &PlaybackPod,
-    ) -> molten_node_host::error::Result<WorldReplayAdmissionObservation>;
+    ) -> molten_node_host::error::Result<PlaybackAdmissionObservation>;
 }
 
 pub trait WorldReplayTransitionPort {
@@ -115,32 +115,32 @@ pub trait WorldReplayTransitionPort {
     fn execute_transition(
         &mut self,
         step: &PlaybackTransitionStep,
-        observations: &mut super::SealedReplayObservations,
-    ) -> molten_node_host::error::Result<WorldReplayExecutionObservation>;
+        observations: &mut super::CapturedPlaybackObservations,
+    ) -> molten_node_host::error::Result<PlaybackExecutionObservation>;
 }
 
 pub trait WorldReplayCapturePort {
     fn capture_successor(
         &mut self,
         step: &PlaybackTransitionStep,
-        execution: &WorldReplayExecutionObservation,
-    ) -> molten_node_host::error::Result<WorldReplayCaptureObservation>;
+        execution: &PlaybackExecutionObservation,
+    ) -> molten_node_host::error::Result<PlaybackCaptureObservation>;
 }
 
 pub trait WorldReplayImportValidationPort {
     fn verify_member(
         &mut self,
         member: &PlaybackPodMember,
-        payload: &WorldReplayMemberPayload,
-    ) -> molten_node_host::error::Result<WorldReplayImportVerification>;
+        payload: &PlaybackMemberPayload,
+    ) -> molten_node_host::error::Result<PlaybackImportVerification>;
 }
 
 pub trait WorldReplayImportPublicationPort {
     fn stage_member(
         &mut self,
         member: &PlaybackPodMember,
-        payload: &WorldReplayMemberPayload,
-        verification: &WorldReplayImportVerification,
+        payload: &PlaybackMemberPayload,
+        verification: &PlaybackImportVerification,
     ) -> molten_node_host::error::Result<String>;
 
     fn publish_available(
@@ -154,16 +154,16 @@ pub trait WorldReplayExchangePort {
     fn export_member(
         &mut self,
         member: &PlaybackPodMember,
-        payload: &WorldReplayMemberPayload,
-    ) -> molten_node_host::error::Result<WorldReplayExchangeObservation>;
+        payload: &PlaybackMemberPayload,
+    ) -> molten_node_host::error::Result<PlaybackExchangeObservation>;
 
     fn import_member(
         &mut self,
         member: &PlaybackPodMember,
         locator_hint: &str,
-    ) -> molten_node_host::error::Result<WorldReplayMemberPayload>;
+    ) -> molten_node_host::error::Result<PlaybackMemberPayload>;
 }
 
 pub trait WorldReplayReceiptPort {
-    fn publish(&mut self, record: &super::CanonicalWorldReplayRecord) -> molten_node_host::error::Result<String>;
+    fn publish(&mut self, record: &super::CanonicalPlaybackEntry) -> molten_node_host::error::Result<String>;
 }

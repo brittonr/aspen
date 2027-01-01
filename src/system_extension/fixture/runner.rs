@@ -112,17 +112,17 @@ impl FabricEffectPort for TransportPort {
         &mut self,
         binding: &crate::fabric::CanonicalPortBinding,
         effect: &super::TypedEffectRequest,
-    ) -> crate::fabric::FabricPortResult<super::PortEffectOutput> {
+    ) -> crate::fabric::BoundaryResult<super::PortEffectOutput> {
         if binding.binding.key.port_id != PORT_ID
             || binding.binding.key.version != PORT_VERSION
             || effect.operation != PORT_OPERATION
         {
-            return Err(crate::fabric::FabricPortError::malformed("fixture received an unexpected fabric binding"));
+            return Err(crate::fabric::BoundaryError::malformed("fixture received an unexpected fabric binding"));
         }
         self.routed = self
             .routed
             .checked_add(1)
-            .ok_or_else(|| crate::fabric::FabricPortError::malformed("fixture route counter overflow"))?;
+            .ok_or_else(|| crate::fabric::BoundaryError::malformed("fixture route counter overflow"))?;
         Ok(super::PortEffectOutput {
             output_schema_ref: OUTPUT_SCHEMA.to_string(),
             output_ref: HASH_C.to_string(),

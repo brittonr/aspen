@@ -151,7 +151,7 @@ pub(super) fn connected_ebpf_stream() -> crate::observability::LinuxObservationS
 
 fn sample_containment_request(
     now_secs: u64,
-) -> molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityRequest {
+) -> molten_capability_authority_core::zero_trust::AutoContainmentPolicyRequest {
     let pins = molten_capability_authority_core::zero_trust::PROTECTED_RESCUE_ALLOWLIST
         .iter()
         .map(|entry| molten_capability_authority_core::zero_trust::PinnedRescueDigestBinding {
@@ -163,7 +163,7 @@ fn sample_containment_request(
             binary_digest_ref: super::REF_D.to_owned(),
         })
         .collect();
-    let token = molten_capability_authority_core::credential::tokens::CapabilityToken {
+    let token = molten_capability_authority_core::credential::tokens::GrantToken {
         token_kind: String::from("authority-token"),
         issuer_ref: super::REF_A.to_owned(),
         holder_ref: super::REF_B.to_owned(),
@@ -181,7 +181,7 @@ fn sample_containment_request(
         delegation_refs: vec![super::REF_F.to_owned()],
         evidence_refs: vec![super::REF_C.to_owned()],
     };
-    let proofset = molten_capability_authority_core::credential::tokens::CapabilityProofset {
+    let proofset = molten_capability_authority_core::credential::tokens::GrantProofset {
         holder_ref: super::REF_B.to_owned(),
         session_ref: super::REF_C.to_owned(),
         context_ref: super::REF_D.to_owned(),
@@ -191,7 +191,7 @@ fn sample_containment_request(
         revocation_refs: Vec::new(),
         evidence_refs: vec![super::REF_C.to_owned()],
     };
-    molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityRequest {
+    molten_capability_authority_core::zero_trust::AutoContainmentPolicyRequest {
         policy_ref: super::REF_A.to_owned(),
         is_enabled: true,
         forbids_bpf_loader_mutation: true,
@@ -202,7 +202,7 @@ fn sample_containment_request(
         granted_at_secs: now_secs,
         expires_at_secs: now_secs + 600,
         authority_proofset: proofset,
-        authority_request: molten_capability_authority_core::credential::tokens::CapabilityRequest {
+        authority_request: molten_capability_authority_core::credential::tokens::GrantRequest {
             holder_ref: super::REF_B.to_owned(),
             session_ref: super::REF_C.to_owned(),
             context_ref: super::REF_D.to_owned(),
@@ -220,7 +220,7 @@ fn sample_containment_request(
 
 pub(super) fn mint_canonical_containment_witness(
     now_secs: u64,
-) -> molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness {
+) -> molten_capability_authority_core::zero_trust::AutoContainmentPolicyWitness {
     let request = sample_containment_request(now_secs);
     let digest = request.canonical_policy_update_digest_ref();
     let evidence = molten_capability_authority_core::zero_trust::UntrustedHardwareAttestationEvidence {
@@ -237,7 +237,7 @@ pub(super) fn mint_canonical_containment_witness(
         now_secs,
     )
     .expect("hardware attestation witness");
-    let (witness, _receipt) = molten_capability_authority_core::zero_trust::admit_auto_containment_policy_authority(
+    let (witness, _receipt) = molten_capability_authority_core::zero_trust::admit_auto_containment_policy(
         &request,
         Some(&hw_witness),
         now_secs,

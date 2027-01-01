@@ -2,13 +2,13 @@ use super::*;
 
 /// A creation-only store that reports a scripted CAS outcome and records what it was offered.
 pub(super) struct ScriptedStore {
-    outcome: WorldHeadMutationOutcome,
-    pub(super) offered_receipt: Option<CanonicalWorldHeadTransitionReceipt>,
-    pub(super) reconciliation_receipt: Option<CanonicalWorldHeadTransitionReceipt>,
+    outcome: TipMutationOutcome,
+    pub(super) offered_receipt: Option<CanonicalTipTransitionReceipt>,
+    pub(super) reconciliation_receipt: Option<CanonicalTipTransitionReceipt>,
 }
 
 impl ScriptedStore {
-    pub(super) const fn new(outcome: WorldHeadMutationOutcome) -> Self {
+    pub(super) const fn new(outcome: TipMutationOutcome) -> Self {
         Self {
             outcome,
             offered_receipt: None,
@@ -21,20 +21,18 @@ impl WorldHeadStatePort for ScriptedStore {
     fn read_head(
         &self,
         _branch_id: &molten_core::world_head::TipBranchId,
-    ) -> std::result::Result<Option<molten_core::world_head::TipState>, WorldHeadPortError> {
+    ) -> std::result::Result<Option<molten_core::world_head::TipState>, TipPortError> {
         Ok(None)
     }
 
     fn apply_transition<F>(
         &mut self,
         _plan: &molten_core::world_head::TipTransitionPlan,
-        receipt: &CanonicalWorldHeadTransitionReceipt,
+        receipt: &CanonicalTipTransitionReceipt,
         recheck: F,
-    ) -> std::result::Result<WorldHeadMutationOutcome, WorldHeadPortError>
+    ) -> std::result::Result<TipMutationOutcome, TipPortError>
     where
-        F: FnOnce(
-            Option<&molten_core::world_head::TipState>,
-        ) -> std::result::Result<WorldHeadFreshAdmission, WorldHeadPortError>,
+        F: FnOnce(Option<&molten_core::world_head::TipState>) -> std::result::Result<TipFreshAdmission, TipPortError>,
     {
         let fresh = recheck(None)?;
         assert!(fresh.authentication_passed);
@@ -48,14 +46,14 @@ impl WorldHeadReconciliationPort for ScriptedStore {
     fn record_uncertain_transition(
         &mut self,
         _plan: &molten_core::world_head::TipTransitionPlan,
-        receipt: &CanonicalWorldHeadTransitionReceipt,
-    ) -> std::result::Result<(), WorldHeadPortError> {
+        receipt: &CanonicalTipTransitionReceipt,
+    ) -> std::result::Result<(), TipPortError> {
         self.reconciliation_receipt = Some(receipt.clone());
         Ok(())
     }
 }
 
-pub(super) fn receipt_decision(receipt: &CanonicalWorldHeadTransitionReceipt) -> String {
+pub(super) fn receipt_decision(receipt: &CanonicalTipTransitionReceipt) -> String {
     let fields = molten_preserves_shell::simple_record_fields(
         &receipt.value,
         WORLD_HEAD_TRANSITION_RECEIPT_RECORD,
@@ -67,7 +65,7 @@ pub(super) fn receipt_decision(receipt: &CanonicalWorldHeadTransitionReceipt) ->
 }
 
 #[test]
-fn checked_schema_artifacts_match_world_head_boundary_specs() {
+fn checked_schema_artifacts_match_tip_boundary_specs() {
     // r[verify molten.world_heads.authentication]
     for (source, spec) in WORLD_HEAD_SCHEMA_ARTIFACTS.iter().zip(WORLD_HEAD_BOUNDARY_SCHEMAS) {
         let value = molten_preserves_shell::parse_text(source).expect("schema artifact");
@@ -109,14 +107,14 @@ fn invalid_bounds_denial_receipt_carries_closed_kebab_case_codes() {
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let secrets = root.secrets().expect("secrets namespace");
     let mut signer = signing_adapter(&secrets);
-    let mut store = LocalWorldHeadStore::open(&storage).expect("world-head store");
+    let mut store = LocalTipLedger::open(&storage).expect("world-head store");
     let mut request = signed_request(&mut signer, create_claim());
     request.bounds.max_signers = 0;
     let mut authority = TestAuthority::new(true);
 
-    let denied = execute_world_head_transition(&mut store, &mut authority, &request).expect("bounds denial result");
+    let denied = apply_tip_transition(&mut store, &mut authority, &request).expect("bounds denial result");
 
-    assert_eq!(denied.status, WorldHeadExecutionStatus::Denied);
+    assert_eq!(denied.status, TipExecutionStatus::Denied);
     assert!(
         denied
             .issues

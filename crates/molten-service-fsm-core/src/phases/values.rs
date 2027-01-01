@@ -17,8 +17,8 @@ const _: () = assert!(MAX_REFS <= 100_000);
 const _: () = assert!(MAX_DIAGNOSTICS <= 100_000);
 
 /// The shell's invalid-harness lifecycle denial.
-pub(crate) fn denial(message: impl Into<String>) -> ServiceFsmError {
-    ServiceFsmError::Lifecycle(message.into())
+pub(crate) fn denial(message: impl Into<String>) -> KernelError {
+    KernelError::Lifecycle(message.into())
 }
 
 pub(crate) fn require_ref(reference: &str, field: &str) -> Result<()> {

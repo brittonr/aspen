@@ -138,7 +138,7 @@ fn scope_cleanup_is_idempotent_and_receipt_backed() {
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
-fn service_scope_cleanup_is_idempotent_and_ownership_bound() {
+fn scope_cleanup_is_idempotent_and_ownership_bound() {
     let mut state = RuntimeState::new(1);
     state.apply_step(&assert_step("service:frontend", "service.ready"));
     let before_first = state.snapshot();

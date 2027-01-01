@@ -22,8 +22,22 @@ pub struct RequirementInput {
     pub changed: bool,
 }
 
+/// Whether a coverage artifact's referenced verification target exists on disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum TargetPresence {
+    Present,
+    Missing,
+}
+
+impl TargetPresence {
+    pub const fn is_present(self) -> bool {
+        matches!(self, Self::Present)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VerificationEvidence {
+pub struct VerificationArtifact {
     pub target: String,
     pub command: String,
     pub artifact_ref: String,
@@ -41,8 +55,8 @@ pub struct VerificationEvidence {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoverageInput {
     pub requirement_id: String,
-    pub positive: Vec<VerificationEvidence>,
-    pub negative: Vec<VerificationEvidence>,
+    pub positive: Vec<VerificationArtifact>,
+    pub negative: Vec<VerificationArtifact>,
     pub exemption: Option<CoverageExemption>,
 }
 
@@ -67,8 +81,8 @@ pub struct TraceabilityEntry {
     pub changed: bool,
     pub status: String,
     pub diagnostics: Vec<String>,
-    pub positive: Vec<VerificationEvidence>,
-    pub negative: Vec<VerificationEvidence>,
+    pub positive: Vec<VerificationArtifact>,
+    pub negative: Vec<VerificationArtifact>,
     pub exemption: Option<CoverageExemption>,
 }
 

@@ -2,7 +2,7 @@
 
 use base64::Engine;
 
-async fn put_single_secret(client: &crate::VaultHttpClient, id: &str, unit: &str, plaintext: &[u8]) {
+async fn put_single_secret(client: &crate::AuthorityHttpClient, id: &str, unit: &str, plaintext: &[u8]) {
     let put = client
         .post_json(
             "/v1/secrets/put",
@@ -22,7 +22,12 @@ async fn put_single_secret(client: &crate::VaultHttpClient, id: &str, unit: &str
     assert_eq!(put.status, 200);
 }
 
-async fn fetch_with_cap(client: &crate::VaultHttpClient, id: &str, unit: &str, token: &str) -> crate::VaultClientReply {
+async fn fetch_with_cap(
+    client: &crate::AuthorityHttpClient,
+    id: &str,
+    unit: &str,
+    token: &str,
+) -> crate::AuthorityClientReply {
     client
         .post_json(
             "/v1/secrets/fetch",
@@ -45,11 +50,11 @@ async fn http_capability_token_and_deny_unknown_fields() {
     let kek = molten_vault_core::ClusterKek::from_bytes([0x7a; 32]);
     std::fs::write(&kek_file, kek.to_hex()).expect("write kek");
 
-    let (server, client, store) = super::super::spawn_http_vault(&state_dir, &kek_file).await;
+    let (server, client, store) = super::super::spawn_http_authority(&state_dir, &kek_file).await;
     put_single_secret(&client, "shared/redis/auth", "redis.service", b"redis-pass").await;
 
     let secret_id = molten_vault_core::SecretId::parse("shared/redis/auth").expect("id");
-    let live_now_ms = <crate::SystemVaultClock as crate::VaultClock>::now_ms(&crate::SystemVaultClock);
+    let live_now_ms = <crate::SystemAuthorityClock as crate::VaultClock>::now_ms(&crate::SystemAuthorityClock);
     let token =
         molten_vault_core::issue_capability_token(store.capability_key(), &molten_vault_core::CapabilityClaims {
             token_id: String::from("cap-live-1"),
@@ -106,13 +111,13 @@ async fn http_expired_capability_token_denied_fail_closed_with_injected_clock() 
     let dir = tempfile::tempdir().expect("tempdir");
     let state_dir = dir.path().join("state");
     let kek = molten_vault_core::ClusterKek::from_bytes([0x5c; 32]);
-    let store = std::sync::Arc::new(crate::VaultStore::open_with_kek(&state_dir, kek).expect("store"));
-    let clock = std::sync::Arc::new(crate::MonotonicVaultClock::new(10_000));
-    let service = crate::VaultAuthorityService::new(std::sync::Arc::clone(&store)).with_clock(clock);
+    let store = std::sync::Arc::new(crate::SecretStore::open_with_kek(&state_dir, kek).expect("store"));
+    let clock = std::sync::Arc::new(crate::MonotonicAuthorityClock::new(10_000));
+    let service = crate::SecretAuthorityService::new(std::sync::Arc::clone(&store)).with_clock(clock);
 
     let bind_addr: std::net::SocketAddr = "127.0.0.1:0".parse().expect("loopback");
-    let server = crate::VaultHttpServer::bind(bind_addr, service).await.expect("bind");
-    let client = crate::VaultHttpClient::new(&format!("http://{}", server.local_addr())).expect("client");
+    let server = crate::AuthorityHttpServer::bind(bind_addr, service).await.expect("bind");
+    let client = crate::AuthorityHttpClient::new(&format!("http://{}", server.local_addr())).expect("client");
 
     // Request 1 advances clock from 10_000 -> 10_001.
     put_single_secret(&client, "shared/clock/token", "clock.service", b"clock-secret").await;

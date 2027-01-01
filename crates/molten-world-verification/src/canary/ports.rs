@@ -30,7 +30,7 @@ pub trait SpaceWasmShadowPort {
     /// Fails closed with `ShadowUpgradeGateError::ShadowRebaseFailed`.
     fn rebase_in_shadow(
         &mut self,
-        active: &super::types::ActiveWorldSnapshot,
+        active: &super::types::ActiveStateSnapshot,
         candidate: &super::types::ShadowUpgradeCandidate,
     ) -> Result<super::types::ShadowRebaseOutcome, super::types::ShadowUpgradeGateError>;
 }
@@ -43,7 +43,7 @@ pub trait WorldParityVerificationPort {
     /// Fails closed with `ShadowUpgradeGateError::WorldVerificationDenied`.
     fn verify_shadow_world(
         &mut self,
-        active: &super::types::ActiveWorldSnapshot,
+        active: &super::types::ActiveStateSnapshot,
         candidate: &super::types::ShadowUpgradeCandidate,
         rebased: &super::types::ShadowRebaseOutcome,
     ) -> Result<String, super::types::ShadowUpgradeGateError>;

@@ -13,7 +13,7 @@ const ADMISSION_RECEIPT_ARITY: u64 = 15;
 /// Every ref an admission receipt binds, unsorted: the request's job, sync, and request refs, the
 /// plan, the closure, authority and source-gate validation receipts, then the request's policy,
 /// capability, evidence, and resource refs.
-fn admission_bound_refs<V>(input: &JobAdmissionReceiptValueInput<'_, V>) -> Vec<String> {
+fn admission_bound_refs<V>(input: &AdmissionReceiptValueInput<'_, V>) -> Vec<String> {
     let mut refs = vec![
         input.request.job_ref.clone(),
         input.request.sync_ref.clone(),
@@ -33,7 +33,7 @@ fn admission_bound_refs<V>(input: &JobAdmissionReceiptValueInput<'_, V>) -> Vec<
 /// The canonical admission receipt; refuses an empty operation, an unknown decision or resource
 /// verdict, a malformed ref, or an invalid stage id.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn job_admission_receipt_value<V>(input: JobAdmissionReceiptValueInput<'_, V>) -> Result<PackedValue> {
+pub fn admission_receipt_value<V>(input: AdmissionReceiptValueInput<'_, V>) -> Result<PackedValue> {
     validate_non_empty(input.operation, "job admission receipt operation")?;
     validate_decision(input.decision)?;
     validate_ref(input.plan_ref, "job admission receipt plan ref")?;
@@ -65,12 +65,12 @@ pub fn job_admission_receipt_value<V>(input: JobAdmissionReceiptValueInput<'_, V
 }
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn parse_job_admission_receipt_value(value: &PackedValue) -> Result<JobAdmissionReceipt> {
+pub fn parse_admission_receipt_value(value: &PackedValue) -> Result<AdmissionReceipt> {
     let fields = top_record(value, "job-admission-receipt-v1", ADMISSION_RECEIPT_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_ADMISSION_RECEIPT_SCHEMA, "job admission receipt")?;
     let checks = parse_checks(&fields[14])?;
     require_check(&checks, "canonical-receipt", "job admission receipt")?;
-    Ok(JobAdmissionReceipt {
+    Ok(AdmissionReceipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,
         decision: record_string(&fields[2], "decision")?,
@@ -94,7 +94,7 @@ pub fn parse_job_admission_receipt_value(value: &PackedValue) -> Result<JobAdmis
 /// The canonical admission plan: the request, its closure and Trellis stage order, each selected
 /// stage's verdict, the authority receipts, and the resource and overall decisions.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn job_admission_plan_value<V>(input: AdmissionPlanRecordInput<'_, V>) -> PackedValue {
+pub fn admission_plan_value<V>(input: AdmissionPlanRecordInput<'_, V>) -> PackedValue {
     record("job-admission-plan-v1", vec![
         string(molten_preserves_core::schema::JOB_ADMISSION_PLAN_SCHEMA),
         record("request", vec![string(&input.request.request_ref)]),
@@ -114,7 +114,7 @@ pub fn job_admission_plan_value<V>(input: AdmissionPlanRecordInput<'_, V>) -> Pa
 }
 
 /// `<stage id decision <diagnostics [...]>>` for each verdict, in order.
-pub fn stage_verdict_values(stage_verdicts: &[JobAdmissionStageVerdict]) -> Vec<PackedValue> {
+pub fn stage_verdict_values(stage_verdicts: &[AdmissionStageVerdict]) -> Vec<PackedValue> {
     stage_verdicts
         .iter()
         .map(|verdict| {

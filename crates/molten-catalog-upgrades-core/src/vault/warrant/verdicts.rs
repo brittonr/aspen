@@ -36,7 +36,7 @@ pub fn evaluate_secret_access_binding(input: SecretAccessBindingInput<'_>) -> Re
     }
     let Some(reveal) = input.reveal else {
         let diagnostics = bounded_diagnostics(vec![SECRET_ACCESS_REVEAL_MISSING.to_string()], ACCESS_LABEL)?;
-        return Ok(settle(diagnostics, false, false, false));
+        return Ok(settle(diagnostics, SettlementGrants::default()));
     };
     let mut diagnostics = reveal_binding_diagnostics(input, reveal);
     if let Some(decrypt) = input.decrypt {
@@ -52,7 +52,10 @@ pub fn evaluate_secret_access_binding(input: SecretAccessBindingInput<'_>) -> Re
         }
     }
     let diagnostics = bounded_diagnostics(diagnostics, ACCESS_LABEL)?;
-    Ok(settle(diagnostics, true, false, false))
+    Ok(settle(diagnostics, SettlementGrants {
+        is_plaintext_requested: true,
+        ..SettlementGrants::default()
+    }))
 }
 
 fn reveal_binding_diagnostics(input: SecretAccessBindingInput<'_>, reveal: &RevealReceipt) -> Vec<String> {
@@ -115,5 +118,8 @@ pub fn evaluate_secret_redaction_gate(input: SecretRedactionGateInput<'_>) -> Re
         diagnostics.push(SECRET_REDACTION_PROFILE_DIAGNOSTIC_ONLY.to_string());
     }
     let diagnostics = bounded_diagnostics(diagnostics, REDACTION_LABEL)?;
-    Ok(settle(diagnostics, false, is_gate_preserving, false))
+    Ok(settle(diagnostics, SettlementGrants {
+        is_gate_preserving,
+        ..SettlementGrants::default()
+    }))
 }

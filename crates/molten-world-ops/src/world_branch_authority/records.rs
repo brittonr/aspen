@@ -8,13 +8,13 @@ const RECEIPT_IDENTITY_DOMAIN: &str = "onixresearch.molten.world-branch-authorit
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum BranchAuthorityReceiptKind {
+pub enum LineageGovReceiptKind {
     Plan,
     Activation,
     ActivationOutcome,
 }
 
-impl BranchAuthorityReceiptKind {
+impl LineageGovReceiptKind {
     const fn as_str(self) -> &'static str {
         match self {
             Self::Plan => "plan",
@@ -25,9 +25,9 @@ impl BranchAuthorityReceiptKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBranchAuthorityReceipt {
+pub struct LineageGovReceipt {
     pub schema: &'static str,
-    pub kind: BranchAuthorityReceiptKind,
+    pub kind: LineageGovReceiptKind,
     pub plan_ref: String,
     pub decision_ref: Option<String>,
     pub allowed: bool,
@@ -45,10 +45,10 @@ pub struct WorldBranchAuthorityReceipt {
 }
 
 // r[impl molten.world_branch_authority.evidence]
-pub fn plan_receipt(plan: &molten_core::world_branch_authority::LineageGovPlan) -> WorldBranchAuthorityReceipt {
-    WorldBranchAuthorityReceipt {
+pub fn plan_receipt(plan: &molten_core::world_branch_authority::LineageGovPlan) -> LineageGovReceipt {
+    LineageGovReceipt {
         schema: RECEIPT_SCHEMA,
-        kind: BranchAuthorityReceiptKind::Plan,
+        kind: LineageGovReceiptKind::Plan,
         plan_ref: plan.plan_ref.clone(),
         decision_ref: None,
         allowed: plan.allowed,
@@ -70,10 +70,10 @@ pub fn activation_receipt(
     plan: &molten_core::world_branch_authority::LineageGovPlan,
     observation: &molten_core::world_branch_authority::LineageRealizationObservation,
     decision: &molten_core::world_branch_authority::LineageActivationDecision,
-) -> WorldBranchAuthorityReceipt {
-    WorldBranchAuthorityReceipt {
+) -> LineageGovReceipt {
+    LineageGovReceipt {
         schema: RECEIPT_SCHEMA,
-        kind: BranchAuthorityReceiptKind::Activation,
+        kind: LineageGovReceiptKind::Activation,
         plan_ref: plan.plan_ref.clone(),
         decision_ref: Some(decision.decision_ref.clone()),
         allowed: decision.allowed,
@@ -99,7 +99,7 @@ pub fn activation_outcome_receipt(
     observation: &molten_core::world_branch_authority::LineageRealizationObservation,
     decision: &molten_core::world_branch_authority::LineageActivationDecision,
     outcome: super::ports::ActivationOutcome,
-) -> WorldBranchAuthorityReceipt {
+) -> LineageGovReceipt {
     let diagnostic = match outcome {
         super::ports::ActivationOutcome::Activated => decision.diagnostic,
         super::ports::ActivationOutcome::Denied => {
@@ -109,9 +109,9 @@ pub fn activation_outcome_receipt(
             molten_core::world_branch_authority::LineageGovDiagnostic::ActivationOutcomeUnknown
         }
     };
-    WorldBranchAuthorityReceipt {
+    LineageGovReceipt {
         schema: RECEIPT_SCHEMA,
-        kind: BranchAuthorityReceiptKind::ActivationOutcome,
+        kind: LineageGovReceiptKind::ActivationOutcome,
         plan_ref: plan.plan_ref.clone(),
         decision_ref: Some(decision.decision_ref.clone()),
         allowed: outcome == super::ports::ActivationOutcome::Activated,
@@ -132,7 +132,7 @@ pub fn activation_outcome_receipt(
     }
 }
 
-pub fn encode_receipt(receipt: &WorldBranchAuthorityReceipt) -> molten_node_host::error::Result<(String, Vec<u8>)> {
+pub fn encode_receipt(receipt: &LineageGovReceipt) -> molten_node_host::error::Result<(String, Vec<u8>)> {
     validate_receipt(receipt)?;
     let value = molten_preserves_shell::record(RECEIPT_RECORD, vec![
         string(receipt.schema),
@@ -161,7 +161,7 @@ pub fn encode_receipt(receipt: &WorldBranchAuthorityReceipt) -> molten_node_host
     Ok((format!("blake3:{}", hasher.finalize().to_hex()), bytes))
 }
 
-fn validate_receipt(receipt: &WorldBranchAuthorityReceipt) -> molten_node_host::error::Result<()> {
+fn validate_receipt(receipt: &LineageGovReceipt) -> molten_node_host::error::Result<()> {
     if receipt.schema != RECEIPT_SCHEMA || !molten_core::world_branch_authority::valid_content_ref(&receipt.plan_ref) {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world branch authority receipt schema or plan ref is invalid",

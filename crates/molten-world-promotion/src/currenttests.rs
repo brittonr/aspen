@@ -19,9 +19,9 @@ fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-fn sign_authority(key: &ed25519_dalek::SigningKey, authority: &mut SignedPromotionAuthority) {
+fn sign_authority(key: &ed25519_dalek::SigningKey, authority: &mut SignedRolloutAuthority) {
     let grant = authority.grant().expect("typed grant");
-    let canonical = canonical_promotion_grant(&grant).expect("canonical grant");
+    let canonical = canonical_rollout_permit(&grant).expect("canonical grant");
     authority.signature = hex(&key.sign(&canonical.bytes).to_bytes());
 }
 
@@ -30,8 +30,8 @@ fn sign_closure(key: &ed25519_dalek::SigningKey, closure: &mut SignedIntentClosu
     closure.signature = hex(&key.sign(&canonical.bytes).to_bytes());
 }
 
-fn unsigned_authority(key: &ed25519_dalek::SigningKey) -> SignedPromotionAuthority {
-    SignedPromotionAuthority {
+fn unsigned_authority(key: &ed25519_dalek::SigningKey) -> SignedRolloutAuthority {
+    SignedRolloutAuthority {
         schema: WORLD_PROMOTION_GRANT_SCHEMA.to_string(),
         action: "promote".to_string(),
         branch_id: "release".to_string(),
@@ -49,7 +49,7 @@ fn unsigned_authority(key: &ed25519_dalek::SigningKey) -> SignedPromotionAuthori
     }
 }
 
-fn authority(key: &ed25519_dalek::SigningKey) -> SignedPromotionAuthority {
+fn authority(key: &ed25519_dalek::SigningKey) -> SignedRolloutAuthority {
     let mut authority = unsigned_authority(key);
     sign_authority(key, &mut authority);
     authority
@@ -94,7 +94,7 @@ fn signed_authority_and_closure_verify_with_the_trusted_signer() {
     let authority_path = write(directory.path(), "authority.json", &authority(&key));
     let closure_path = write(directory.path(), "closure.json", &closure(&key));
 
-    let grant = read_promotion_grant(&authority_path, &signer).expect("authority");
+    let grant = read_rollout_grant(&authority_path, &signer).expect("authority");
     let closure = read_closure(&closure_path, &signer).expect("closure");
     assert!(grant.admitted);
     assert_eq!(grant.expires_at, EXPIRES_AT);
@@ -108,9 +108,9 @@ fn tampered_action_target_nonce_or_expiry_or_wrong_trusted_signer_is_denied() {
     let key = key();
     let signer = hex(key.verifying_key().as_bytes());
     let signed = authority(&key);
-    assert!(verify_promotion_grant(&signed, &signer).is_ok());
-    assert!(verify_promotion_grant(&signed, &hex(&[9_u8; 32])).is_err());
-    let tampers: [fn(&mut SignedPromotionAuthority); 6] = [
+    assert!(verify_rollout_grant(&signed, &signer).is_ok());
+    assert!(verify_rollout_grant(&signed, &hex(&[9_u8; 32])).is_err());
+    let tampers: [fn(&mut SignedRolloutAuthority); 6] = [
         |authority| authority.generation = 2,
         |authority| authority.candidate_head = Some(reference("other-candidate")),
         |authority| authority.nonce = blake3::hash(b"other-nonce").to_hex().to_string(),
@@ -125,7 +125,7 @@ fn tampered_action_target_nonce_or_expiry_or_wrong_trusted_signer_is_denied() {
     for tamper in tampers {
         let mut tampered = signed.clone();
         tamper(&mut tampered);
-        assert!(verify_promotion_grant(&tampered, &signer).is_err(), "tampered grant {tampered:?} verified");
+        assert!(verify_rollout_grant(&tampered, &signer).is_err(), "tampered grant {tampered:?} verified");
     }
 }
 
@@ -158,8 +158,8 @@ fn grant_target_fields_must_be_exactly_those_of_its_action() {
     sign_authority(&key, &mut retry);
     let mut abandon = retry.clone();
     abandon.action = "abandon-uncertain".to_string();
-    assert!(verify_promotion_grant(&retry, &signer).is_ok());
-    assert!(verify_promotion_grant(&abandon, &signer).is_err());
+    assert!(verify_rollout_grant(&retry, &signer).is_ok());
+    assert!(verify_rollout_grant(&abandon, &signer).is_err());
 }
 
 // r[verify molten.world_commit.promotion_authority_action_and_canonical_binding]
@@ -191,12 +191,12 @@ fn malformed_hex_and_unsupported_schema_are_denied() {
     let mut bad = authority(&key);
     bad.signer = "zz".to_string();
     let path = write(directory.path(), "bad-signer.json", &bad);
-    assert!(read_promotion_grant(&path, &signer).is_err());
+    assert!(read_rollout_grant(&path, &signer).is_err());
 
     let mut old_schema = authority(&key);
     old_schema.schema = "molten.world-promotion.authority-grant.v1".to_string();
     let path = write(directory.path(), "old-authority.json", &old_schema);
-    assert!(read_promotion_grant(&path, &signer).is_err());
+    assert!(read_rollout_grant(&path, &signer).is_err());
 
     let mut schema = closure(&key);
     schema.schema = "unknown".to_string();

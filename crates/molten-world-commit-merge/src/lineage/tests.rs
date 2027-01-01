@@ -8,10 +8,10 @@ fn content_ref(label: &str) -> String {
     format!("blake3:{}", hex_hash(label))
 }
 
-fn make_commit(
+fn make_revision(
     label: &str,
     parents: Vec<molten_core::world_commit::WorldCommitRef>,
-) -> crate::world_commit::CanonicalWorldCommit {
+) -> crate::world_commit::CanonicalRevision {
     let profile = molten_core::world_commit::SnapshotProfile {
         kind: molten_core::world_commit::SnapshotProfileKind::Logical,
         profile_ref: molten_core::world_commit::SnapshotProfileRef::new(content_ref("wave9-profile"))
@@ -59,7 +59,7 @@ fn make_commit(
         bounds: bounds.clone(),
     };
     let plan = molten_core::world_commit::plan_record(&request).expect("plan capture");
-    crate::world_commit::canonical_world_commit(&plan.core, &bounds).expect("canonical world commit")
+    crate::world_commit::canonical_revision(&plan.core, &bounds).expect("canonical world commit")
 }
 
 struct LiveTestWitness {
@@ -70,7 +70,7 @@ struct LiveTestWitness {
 impl FreshAdmissionPort for LiveTestWitness {
     fn recheck_fresh_admission(
         &mut self,
-        _commit: &crate::world_commit::CanonicalWorldCommit,
+        _commit: &crate::world_commit::CanonicalRevision,
         _derivation: &MantleCodePolicyDerivation,
     ) -> molten_node_host::error::Result<FreshAdmissionWitness> {
         Ok(FreshAdmissionWitness {
@@ -87,9 +87,9 @@ impl FreshAdmissionPort for LiveTestWitness {
 
 // r[verify aspen.w9.witnessed_world_commits]
 #[test]
-fn witnessed_functional_world_commit_binds_mantle_derivation_and_fresh_admission() {
-    let parent_commit = make_commit("gen-1", Vec::new());
-    let next_commit = make_commit("gen-2", vec![parent_commit.commit_ref.clone()]);
+fn witnessed_functional_revision_binds_mantle_derivation_and_fresh_admission() {
+    let parent_commit = make_revision("gen-1", Vec::new());
+    let next_commit = make_revision("gen-2", vec![parent_commit.commit_ref.clone()]);
 
     let derivation = MantleCodePolicyDerivation::seal(
         hex_hash("mantle-code-tree-v2"),
@@ -117,7 +117,7 @@ fn witnessed_functional_world_commit_binds_mantle_derivation_and_fresh_admission
     assert_eq!(promoted.commit_ref, next_commit.commit_ref);
     assert_eq!(promoted.derivation_id, derivation.derivation_id);
     assert_eq!(promoted.branch_id, "prod/aspen-world-main");
-    verify_witnessed_functional_world_commit(&promoted, &next_commit).expect("verify promotion");
+    verify_witnessed_functional_revision(&promoted, &next_commit).expect("verify promotion");
 }
 
 // r[verify aspen.w9.witnessed_world_commits]
@@ -142,8 +142,8 @@ fn unattested_uki_unverified_witness_and_missing_causal_parent_fail_closed() {
     )
     .expect("derivation");
 
-    let parent_commit = make_commit("gen-1", Vec::new());
-    let unanchored_commit = make_commit("gen-2-unanchored", Vec::new());
+    let parent_commit = make_revision("gen-1", Vec::new());
+    let unanchored_commit = make_revision("gen-2-unanchored", Vec::new());
 
     // 2. Witness without independent recheck fails closed.
     let mut unverified_witness = LiveTestWitness {

@@ -1,4 +1,4 @@
-//! Canonical Preserves snapshot encoding and decoding for [`super::ReplicatedCoordinationState`].
+//! Canonical Preserves snapshot encoding and decoding for [`super::ReplicatedControlState`].
 
 mod parse;
 
@@ -20,9 +20,9 @@ impl super::types::RaftFenceToken {
 
     pub fn from_packed_value(
         value: &molten_preserves_core::model::PackedValue,
-    ) -> Result<Self, super::fault::ReplicatedCoordinationError> {
+    ) -> Result<Self, super::fault::ReplicatedControlError> {
         let fields = value.symbol_record_fields("raft-fence-token-v1", 3).ok_or_else(|| {
-            super::fault::ReplicatedCoordinationError::SnapshotDecode("expected <raft-fence-token-v1 ...>".into())
+            super::fault::ReplicatedControlError::SnapshotDecode("expected <raft-fence-token-v1 ...>".into())
         })?;
         Ok(Self {
             term: parse::read_u64(&fields[0], "fence.term")?,
@@ -32,7 +32,7 @@ impl super::types::RaftFenceToken {
     }
 }
 
-impl super::ReplicatedCoordinationState {
+impl super::ReplicatedControlState {
     /// Encode this state into a canonical deterministic [`PackedValue`] snapshot.
     pub fn to_packed_value(&self) -> molten_preserves_core::model::PackedValue {
         molten_preserves_core::build::record(REPLICATED_SNAPSHOT_RECORD_LABEL, vec![
@@ -137,28 +137,28 @@ impl super::ReplicatedCoordinationState {
     }
 
     /// Strictly decode canonical snapshot bytes back into an identical
-    /// [`ReplicatedCoordinationState`].
-    pub fn decode_canonical(bytes: &[u8]) -> Result<Self, super::fault::ReplicatedCoordinationError> {
+    /// [`ReplicatedControlState`].
+    pub fn decode_canonical(bytes: &[u8]) -> Result<Self, super::fault::ReplicatedControlError> {
         let value = molten_preserves_core::reader::decode_canonical(
             bytes,
             &molten_preserves_core::reader::DecodeLimits::IN_MEMORY,
         )
-        .map_err(|err| super::fault::ReplicatedCoordinationError::SnapshotDecode(format!("{err}")))?;
+        .map_err(|err| super::fault::ReplicatedControlError::SnapshotDecode(format!("{err}")))?;
         Self::from_packed_value(&value)
     }
 
-    /// Strictly decode a [`PackedValue`] snapshot into a [`ReplicatedCoordinationState`].
+    /// Strictly decode a [`PackedValue`] snapshot into a [`ReplicatedControlState`].
     pub fn from_packed_value(
         value: &molten_preserves_core::model::PackedValue,
-    ) -> Result<Self, super::fault::ReplicatedCoordinationError> {
+    ) -> Result<Self, super::fault::ReplicatedControlError> {
         let fields = value.symbol_record_fields(REPLICATED_SNAPSHOT_RECORD_LABEL, 10).ok_or_else(|| {
-            super::fault::ReplicatedCoordinationError::SnapshotDecode(format!(
+            super::fault::ReplicatedControlError::SnapshotDecode(format!(
                 "expected <{REPLICATED_SNAPSHOT_RECORD_LABEL} ...>"
             ))
         })?;
         let schema = parse::read_str(&fields[0], "schema")?;
         if schema != REPLICATED_COORDINATION_SNAPSHOT_SCHEMA {
-            return Err(super::fault::ReplicatedCoordinationError::SnapshotDecode(format!(
+            return Err(super::fault::ReplicatedControlError::SnapshotDecode(format!(
                 "unsupported snapshot schema `{schema}`"
             )));
         }

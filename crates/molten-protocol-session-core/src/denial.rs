@@ -4,24 +4,24 @@
 //! `molten` shell reported before the kernel existed, and
 //! [`molten_preserves_core::fault::Classified`] names its shell failure class, so the shell maps a
 //! refusal back with `Failure::from_kernel`. Diagnostics that embed a refusal render it as the
-//! shell rendered its failure, through [`ProtocolError::rendered`], so the receipts that carry them
+//! shell rendered its failure, through [`KernelError::rendered`], so the receipts that carry them
 //! keep their canonical bytes.
 
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-pub type Result<T, E = ProtocolError> = core::result::Result<T, E>;
+pub type Result<T, E = KernelError> = core::result::Result<T, E>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ProtocolError {
+pub enum KernelError {
     /// A protocol artifact, input, projection, or bound breaks an admitted rule.
     Artifact(String),
     /// A shared count bound denied a collection.
     Bound(molten_preserves_core::bounded::BoundError),
 }
 
-impl ProtocolError {
+impl KernelError {
     pub fn artifact(message: impl Into<String>) -> Self {
         Self::Artifact(message.into())
     }
@@ -32,7 +32,7 @@ impl ProtocolError {
     }
 }
 
-impl core::fmt::Display for ProtocolError {
+impl core::fmt::Display for KernelError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Artifact(message) => formatter.write_str(message),
@@ -41,7 +41,7 @@ impl core::fmt::Display for ProtocolError {
     }
 }
 
-impl core::error::Error for ProtocolError {
+impl core::error::Error for KernelError {
     fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
         match self {
             Self::Artifact(_) => None,
@@ -50,7 +50,7 @@ impl core::error::Error for ProtocolError {
     }
 }
 
-impl molten_preserves_core::fault::Classified for ProtocolError {
+impl molten_preserves_core::fault::Classified for KernelError {
     fn failure_kind(&self) -> molten_preserves_core::fault::FailureKind {
         match self {
             Self::Artifact(_) => molten_preserves_core::fault::FailureKind::InvalidHarness,
@@ -59,7 +59,7 @@ impl molten_preserves_core::fault::Classified for ProtocolError {
     }
 }
 
-impl From<molten_preserves_core::bounded::BoundError> for ProtocolError {
+impl From<molten_preserves_core::bounded::BoundError> for KernelError {
     fn from(error: molten_preserves_core::bounded::BoundError) -> Self {
         Self::Bound(error)
     }

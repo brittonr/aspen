@@ -17,8 +17,8 @@ pub struct AuthorizedFetch {
     pub envelope: crate::policy::EnvelopeCiphertext,
     pub lease_secs: u64,
     pub allow_offline_cache: bool,
-    pub encrypted_ref: crate::attest::VaultEncryptedRef,
-    pub reveal_receipt: crate::attest::VaultRevealReceipt,
+    pub encrypted_ref: crate::attest::SealedSecretRef,
+    pub reveal_receipt: crate::attest::RevealReceipt,
     pub capability: Option<crate::tokens::VerifiedCapabilityClaims>,
 }
 

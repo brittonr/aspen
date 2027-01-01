@@ -8,7 +8,7 @@ mod read;
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 use molten_preserves_core::schema::*;
-pub use read::bound_authority_ref;
+pub use read::bound_principal_ref;
 use read::*;
 
 use super::*;
@@ -56,13 +56,13 @@ pub fn parse_identity(value: &PackedValue) -> Result<Identity> {
 
 pub fn context_value(input: ContextValueInput<'_>) -> Result<PackedValue> {
     require_ref(input.subject_ref, "authority context subject ref")?;
-    input.capabilities.iter().try_for_each(validate_capability)?;
+    input.capabilities.iter().try_for_each(validate_grant)?;
     validate_refs(input.delegation_refs, "authority context delegation ref")?;
     validate_refs(input.revocation_refs, "authority context revocation ref")?;
     validate_refs(input.key_refs, "authority context key ref")?;
     validate_refs(input.policy_refs, "authority context policy ref")?;
     validate_refs(input.evidence_refs, "authority context evidence ref")?;
-    let capabilities = input.capabilities.iter().map(capability_value).collect();
+    let capabilities = input.capabilities.iter().map(grant_value).collect();
     Ok(record("authority-context-v1", vec![
         string(AUTHORITY_CONTEXT_SCHEMA),
         text_field("subject", input.subject_ref),
@@ -92,7 +92,7 @@ pub fn parse_context(value: &PackedValue) -> Result<Context> {
     Ok(Context {
         context_ref: canonical_hash(value),
         subject_ref: record_string(&fields[1], "subject")?,
-        capabilities: capability_sequence(&fields[2])?,
+        capabilities: grant_sequence(&fields[2])?,
         delegation_refs: ref_sequence(&fields[3], "delegations")?,
         not_before: optional_u64(&validity[0])?,
         expires_at: optional_u64(&validity[1])?,
@@ -166,7 +166,7 @@ pub fn receipt_value(input: ReceiptValueInput<'_>) -> PackedValue {
     ])
 }
 
-pub fn capability_value(capability: &Capability) -> PackedValue {
+pub fn grant_value(capability: &Grant) -> PackedValue {
     record("capability", vec![
         text_field("name", &capability.capability),
         text_field("scope", &capability.scope),
@@ -175,21 +175,21 @@ pub fn capability_value(capability: &Capability) -> PackedValue {
 }
 
 /// The canonical reference a revocation names to revoke one capability of `subject_ref`.
-pub fn capability_ref(subject_ref: &str, capability: &Capability) -> String {
-    canonical_hash(&record("authority-capability-ref", vec![string(subject_ref), capability_value(capability)]))
+pub fn grant_ref(subject_ref: &str, capability: &Grant) -> String {
+    canonical_hash(&record("authority-capability-ref", vec![string(subject_ref), grant_value(capability)]))
 }
 
-fn parse_capability(value: &PackedValue) -> Result<Capability> {
+fn parse_grant(value: &PackedValue) -> Result<Grant> {
     let fields = fields_or(value, "capability", 3, "expected authority capability")?;
-    let capability = Capability {
+    let capability = Grant {
         capability: record_string(&fields[0], "name")?,
         scope: record_string(&fields[1], "scope")?,
         attenuation: record_string(&fields[2], "attenuation")?,
     };
-    validate_capability(&capability)?;
+    validate_grant(&capability)?;
     Ok(capability)
 }
 
-fn capability_sequence(value: &PackedValue) -> Result<Vec<Capability>> {
-    field_sequence(value, "capabilities")?.iter().map(parse_capability).collect()
+fn grant_sequence(value: &PackedValue) -> Result<Vec<Grant>> {
+    field_sequence(value, "capabilities")?.iter().map(parse_grant).collect()
 }

@@ -107,8 +107,7 @@ fn transient_clock_failure_is_unrecorded_and_a_retry_with_the_same_operation_id_
     // r[verify molten.coordination.truthful_tokens_assertions_and_expiry]
     let mut runtime = runtime();
     runtime.install_clock_for_test(
-        CoordinationClock::new(coordination_fixture_time_basis_ref(), Box::new(FailingClockAdapter))
-            .expect("failing clock"),
+        CoordinationClock::new(control_fixture_time_basis_ref(), Box::new(FailingClockAdapter)).expect("failing clock"),
     );
     let acquire = request(SERVICE_LOCK, OP_ACQUIRE, "resource:retry", "holder", 1, None);
     let operation_id = parse_coordination_request(&acquire).expect("request").operation_id_ref;
@@ -170,11 +169,10 @@ fn clock_transition_translates_through_one_shared_reading_and_never_extends_leas
     let restarted = fixture_ref("restarted-node-monotonic-clock");
     let restarted_clock =
         |ticks| CoordinationClock::fixture_on_basis(restarted.clone(), ticks).expect("restarted clock");
-    let reading_spy =
-        |_: &CoordinationClock, _: &CoordinationState, _: &CoordinationClock| -> Result<SharedClockReading> {
-            read.set(true);
-            Ok(shared_reading(146, 0, 140))
-        };
+    let reading_spy = |_: &CoordinationClock, _: &ControlState, _: &CoordinationClock| -> Result<SharedClockReading> {
+        read.set(true);
+        Ok(shared_reading(146, 0, 140))
+    };
     assert!(commit_clock_transition(&mut runtime, CoordinationClock::fixture(146), &auth, reading_spy).is_err());
     assert!(commit_clock_transition(&mut runtime, restarted_clock(6), &[], reading_spy).is_err());
     assert!(!read.get());
@@ -188,11 +186,11 @@ fn clock_transition_translates_through_one_shared_reading_and_never_extends_leas
     let transition =
         commit_clock_transition(&mut runtime, restarted_clock(5), &auth, |_, _, _| Ok(shared_reading(155, 0, 150)))
             .expect("clock transition");
-    assert_eq!(transition.from, CoordinationTimeSample {
-        time_basis_ref: coordination_fixture_time_basis_ref(),
+    assert_eq!(transition.from, ControlTimeSample {
+        time_basis_ref: control_fixture_time_basis_ref(),
         ticks: 155
     });
-    assert_eq!(transition.to, CoordinationTimeSample {
+    assert_eq!(transition.to, ControlTimeSample {
         time_basis_ref: restarted.clone(),
         ticks: 5
     });

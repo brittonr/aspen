@@ -5,17 +5,17 @@ use super::fixture::*;
 use super::ports::*;
 
 #[test]
-fn logical_replay_uses_ports_and_emits_bounded_receipts() {
+fn logical_playback_uses_ports_and_emits_bounded_receipts() {
     // r[verify molten.world_replay.transition_chain]
     // r[verify molten.world_replay.receipts]
-    let fixture = fixture(PlaybackProfileKind::Logical);
+    let fixture = harness(PlaybackProfileKind::Logical);
     let mut materialization = Materialization::default();
     let mut restore = Restore::default();
     let mut admission = Admission { allowed: true };
     let mut transitions = Transitions::for_fixture(&fixture);
     let mut capture = Capture::from_fixture(&fixture);
     let mut receipts = Receipts::default();
-    let outcome = run(
+    let outcome = execute_harness(
         &fixture,
         &mut materialization,
         &mut restore,
@@ -50,14 +50,14 @@ fn logical_replay_uses_ports_and_emits_bounded_receipts() {
 #[test]
 fn current_authority_denial_emits_receipt_before_transition_execution() {
     // r[verify molten.world_replay.execution_boundary]
-    let fixture = fixture(PlaybackProfileKind::Logical);
+    let fixture = harness(PlaybackProfileKind::Logical);
     let mut materialization = Materialization::default();
     let mut restore = Restore::default();
     let mut admission = Admission { allowed: false };
     let mut transitions = Transitions::for_fixture(&fixture);
     let mut capture = Capture::from_fixture(&fixture);
     let mut receipts = Receipts::default();
-    let outcome = run(
+    let outcome = execute_harness(
         &fixture,
         &mut materialization,
         &mut restore,
@@ -75,9 +75,9 @@ fn current_authority_denial_emits_receipt_before_transition_execution() {
 }
 
 #[test]
-fn replay_stops_before_later_steps_after_first_divergence() {
+fn playback_stops_before_later_steps_after_first_divergence() {
     // r[verify molten.world_replay.divergence]
-    let fixture = fixture(PlaybackProfileKind::Logical);
+    let fixture = harness(PlaybackProfileKind::Logical);
     let mut materialization = Materialization::default();
     let mut restore = Restore::default();
     let mut admission = Admission { allowed: true };
@@ -85,7 +85,7 @@ fn replay_stops_before_later_steps_after_first_divergence() {
     let mut capture = Capture::from_fixture(&fixture);
     capture.diverge_at = Some(0);
     let mut receipts = Receipts::default();
-    let outcome = run(
+    let outcome = execute_harness(
         &fixture,
         &mut materialization,
         &mut restore,
@@ -103,16 +103,16 @@ fn replay_stops_before_later_steps_after_first_divergence() {
 }
 
 #[test]
-fn exact_opaque_replay_runs_without_logical_fallback() {
+fn exact_opaque_playback_executes_without_logical_fallback() {
     // r[verify molten.world_replay.execution_boundary]
-    let fixture = fixture(PlaybackProfileKind::Opaque);
+    let fixture = harness(PlaybackProfileKind::Opaque);
     let mut materialization = Materialization::default();
     let mut restore = Restore::default();
     let mut admission = Admission { allowed: true };
     let mut transitions = Transitions::for_fixture(&fixture);
     let mut capture = Capture::from_fixture(&fixture);
     let mut receipts = Receipts::default();
-    let outcome = run(
+    let outcome = execute_harness(
         &fixture,
         &mut materialization,
         &mut restore,
@@ -129,9 +129,9 @@ fn exact_opaque_replay_runs_without_logical_fallback() {
 }
 
 #[test]
-fn opaque_replay_uses_only_the_exact_adapter_and_rejects_fallback() {
+fn opaque_playback_uses_only_the_exact_adapter_and_rejects_fallback() {
     // r[verify molten.world_replay.execution_boundary]
-    let fixture = fixture(PlaybackProfileKind::Opaque);
+    let fixture = harness(PlaybackProfileKind::Opaque);
     let mut materialization = Materialization::default();
     let mut restore = Restore {
         logical_fallback: true,
@@ -141,7 +141,7 @@ fn opaque_replay_uses_only_the_exact_adapter_and_rejects_fallback() {
     let mut transitions = Transitions::for_fixture(&fixture);
     let mut capture = Capture::from_fixture(&fixture);
     let mut receipts = Receipts::default();
-    let error = run(
+    let error = execute_harness(
         &fixture,
         &mut materialization,
         &mut restore,
@@ -158,16 +158,16 @@ fn opaque_replay_uses_only_the_exact_adapter_and_rejects_fallback() {
     assert!(transitions.positions.is_empty());
 }
 
-pub(super) fn run_with_transitions(
-    fixture: &Fixture,
+pub(super) fn execute_with_transitions(
+    fixture: &Harness,
     transitions: &mut Transitions,
-) -> molten_node_host::error::Result<WorldReplayRunOutcome> {
+) -> molten_node_host::error::Result<PlaybackRunOutcome> {
     let mut materialization = Materialization::default();
     let mut restore = Restore::default();
     let mut admission = Admission { allowed: true };
     let mut capture = Capture::from_fixture(fixture);
     let mut receipts = Receipts::default();
-    run(
+    execute_harness(
         fixture,
         &mut materialization,
         &mut restore,
@@ -178,16 +178,16 @@ pub(super) fn run_with_transitions(
     )
 }
 
-fn run(
-    fixture: &Fixture,
+fn execute_harness(
+    fixture: &Harness,
     materialization: &mut Materialization,
     restore: &mut Restore,
     admission: &mut Admission,
     transitions: &mut Transitions,
     capture: &mut Capture,
     receipts: &mut Receipts,
-) -> molten_node_host::error::Result<WorldReplayRunOutcome> {
-    run_world_replay(&fixture.request, &fixture.commits[0], &dependency_refs(), WorldReplayPorts {
+) -> molten_node_host::error::Result<PlaybackRunOutcome> {
+    execute_playback(&fixture.request, &fixture.commits[0], &dependency_refs(), PlaybackPorts {
         materialization,
         restore,
         admission,

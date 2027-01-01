@@ -40,7 +40,7 @@ pub struct BoundaryCoverageGateInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EvidenceMatrixEntryInput {
+pub struct MatrixEntryInput {
     pub requirement_id: String,
     pub coverage_kind: String,
     pub evidence_scope: String,
@@ -52,7 +52,7 @@ pub struct EvidenceMatrixEntryInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EvidenceMatrixExemptionInput {
+pub struct MatrixExemptionInput {
     pub requirement_id: String,
     pub reason: String,
     pub evidence_ref: String,
@@ -61,10 +61,10 @@ pub struct EvidenceMatrixExemptionInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EvidenceMatrixInput {
+pub struct MatrixInput {
     pub requirements: Vec<crate::conformance::RequirementInput>,
-    pub entries: Vec<EvidenceMatrixEntryInput>,
-    pub exemptions: Vec<EvidenceMatrixExemptionInput>,
+    pub entries: Vec<MatrixEntryInput>,
+    pub exemptions: Vec<MatrixExemptionInput>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -202,7 +202,7 @@ pub struct BoundaryCoverageGate<V = molten_preserves_core::model::PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EvidenceMatrixManifest<V = molten_preserves_core::model::PackedValue> {
+pub struct MatrixManifest<V = molten_preserves_core::model::PackedValue> {
     pub decision: String,
     pub diagnostics: Vec<String>,
     pub missing_positive: Vec<String>,

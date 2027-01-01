@@ -50,13 +50,13 @@ pub struct ExecutionPlan {
 /// Plan `nodes` and `edges`: sorted index mapping, oracle order checked by the oracle, and the
 /// dependency indices of every node.
 pub fn execution_plan<V>(
-    nodes: &[JobNode<V>],
-    edges: &[JobEdge],
+    nodes: &[StageNode<V>],
+    edges: &[StageEdge],
     oracle: &impl DependencyOracle,
 ) -> Result<ExecutionPlan> {
     let mapping = index_graph(nodes, edges)?;
     if mapping.node_ids.len().checked_add(mapping.edges.len()).is_none() {
-        return Err(JobDagError::rejected("job dag trellis mapping exceeds topo-sort size precondition"));
+        return Err(WorkflowError::rejected("job dag trellis mapping exceeds topo-sort size precondition"));
     }
     let order_ids = ordered_ids(&mapping, oracle)?;
     let dependency_indices = dependency_index_map(&mapping)?;
@@ -69,15 +69,15 @@ pub fn execution_plan<V>(
 
 /// The oracle's execution order of a graph.
 pub fn execution_order<V>(
-    nodes: &[JobNode<V>],
-    edges: &[JobEdge],
+    nodes: &[StageNode<V>],
+    edges: &[StageEdge],
     oracle: &impl DependencyOracle,
 ) -> Result<Vec<String>> {
     Ok(execution_plan(nodes, edges, oracle)?.order_ids)
 }
 
 /// Refuse a graph that cannot be planned.
-pub fn validate_topology<V>(nodes: &[JobNode<V>], edges: &[JobEdge], oracle: &impl DependencyOracle) -> Result<()> {
+pub fn validate_topology<V>(nodes: &[StageNode<V>], edges: &[StageEdge], oracle: &impl DependencyOracle) -> Result<()> {
     execution_plan(nodes, edges, oracle).map(|_| ())
 }
 

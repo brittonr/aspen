@@ -24,17 +24,17 @@ fn setup_shares_and_assert_bad_quorums(dir: &std::path::Path, state_dir: &std::p
             assert_eq!(mode, 0o600, "share file must be 0600");
         }
     }
-    assert!(crate::VaultStore::open_with_kek_shares(state_dir, std::slice::from_ref(&paths[0])).is_err());
+    assert!(crate::SecretStore::open_with_kek_shares(state_dir, std::slice::from_ref(&paths[0])).is_err());
 
     let tampered_path = dir.join("tampered-share.json");
     let mut tampered_share = crate::load_kek_share_file(&paths[1]).expect("load share 2");
     tampered_share.payload[0] ^= 0x01;
     std::fs::write(&tampered_path, serde_json::to_vec(&tampered_share).expect("json")).expect("write tampered");
-    assert!(crate::VaultStore::open_with_kek_shares(state_dir, &[paths[0].clone(), tampered_path]).is_err());
+    assert!(crate::SecretStore::open_with_kek_shares(state_dir, &[paths[0].clone(), tampered_path]).is_err());
     paths
 }
 
-async fn assert_uki_denials_and_audit(client: &crate::VaultHttpClient, body_without_uki: &[u8]) {
+async fn assert_uki_denials_and_audit(client: &crate::AuthorityHttpClient, body_without_uki: &[u8]) {
     let missing = client
         .request_json(hyper::Method::POST, "/v1/secrets/fetch", Some(body_without_uki.to_vec()))
         .await
@@ -57,7 +57,7 @@ async fn assert_uki_denials_and_audit(client: &crate::VaultHttpClient, body_with
         assert!(resp.body.get("plaintext_b64").is_none());
     }
 
-    let conflict_body = serde_json::to_vec(&crate::VaultFetchRequest {
+    let conflict_body = serde_json::to_vec(&crate::SecretFetchRequest {
         id: String::from("shared/vault/threshold-test"),
         unit: String::from("aspen-agent.service"),
         machine: Some(String::from("aspen2")),
@@ -94,8 +94,8 @@ async fn assert_uki_denials_and_audit(client: &crate::VaultHttpClient, body_with
     }
 }
 
-async fn assert_approved_uki_fetches(client: &crate::VaultHttpClient, secret_payload: &[u8]) -> Vec<u8> {
-    let body_without_uki = serde_json::to_vec(&crate::VaultFetchRequest {
+async fn assert_approved_uki_fetches(client: &crate::AuthorityHttpClient, secret_payload: &[u8]) -> Vec<u8> {
+    let body_without_uki = serde_json::to_vec(&crate::SecretFetchRequest {
         id: String::from("shared/vault/threshold-test"),
         unit: String::from("aspen-agent.service"),
         machine: Some(String::from("aspen2")),
@@ -131,7 +131,7 @@ async fn assert_approved_uki_fetches(client: &crate::VaultHttpClient, secret_pay
 }
 
 #[tokio::test]
-async fn http_vault_2_of_3_kek_shares_and_uki_attestation_e2e() {
+async fn http_authority_2_of_3_kek_shares_and_uki_attestation_e2e() {
     let dir = tempfile::tempdir().expect("tempdir");
     let state_dir = dir.path().join("state");
     let uki_policy_path = dir.path().join("uki-policy.json");
@@ -149,13 +149,13 @@ async fn http_vault_2_of_3_kek_shares_and_uki_attestation_e2e() {
     let uki_policy = crate::load_uki_policy_file(&uki_policy_path).expect("load uki policy");
 
     let store = std::sync::Arc::new(
-        crate::VaultStore::open_with_kek_shares(&state_dir, &[share_1, share_3.clone()])
+        crate::SecretStore::open_with_kek_shares(&state_dir, &[share_1, share_3.clone()])
             .expect("open store with shares 1+3"),
     );
-    let service = crate::VaultAuthorityService::new(store).with_uki_policy(uki_policy.clone());
+    let service = crate::SecretAuthorityService::new(store).with_uki_policy(uki_policy.clone());
     let addr: std::net::SocketAddr = "127.0.0.1:0".parse().expect("loopback");
-    let server = crate::VaultHttpServer::bind(addr, service).await.expect("bind http");
-    let client = crate::VaultHttpClient::new(&format!("http://{}", server.local_addr())).expect("client");
+    let server = crate::AuthorityHttpServer::bind(addr, service).await.expect("bind http");
+    let client = crate::AuthorityHttpClient::new(&format!("http://{}", server.local_addr())).expect("client");
 
     let secret_payload = b"THRESHOLD_UKI_PROTECTED_SECRET_V1";
     let put = client
@@ -181,13 +181,13 @@ async fn http_vault_2_of_3_kek_shares_and_uki_attestation_e2e() {
     server.shutdown().await;
 
     let store2 = std::sync::Arc::new(
-        crate::VaultStore::open_with_kek_shares(&state_dir, &[share_2, share_3]).expect("open store with shares 2+3"),
+        crate::SecretStore::open_with_kek_shares(&state_dir, &[share_2, share_3]).expect("open store with shares 2+3"),
     );
     let server2 =
-        crate::VaultHttpServer::bind(addr, crate::VaultAuthorityService::new(store2).with_uki_policy(uki_policy))
+        crate::AuthorityHttpServer::bind(addr, crate::SecretAuthorityService::new(store2).with_uki_policy(uki_policy))
             .await
             .expect("bind http 2");
-    let client2 = crate::VaultHttpClient::new(&format!("http://{}", server2.local_addr())).expect("client 2");
+    let client2 = crate::AuthorityHttpClient::new(&format!("http://{}", server2.local_addr())).expect("client 2");
     let restarted = client2
         .post_json(
             "/v1/secrets/fetch",

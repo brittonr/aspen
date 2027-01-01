@@ -8,7 +8,7 @@ use super::*;
 
 /// The allocation effect the shell executes for a committed reservation.
 pub trait EffectPort {
-    fn allocate(&mut self, reservation: &ReservationRecord) -> molten_transport_fabric::fabric::FabricPortResult<()>;
+    fn allocate(&mut self, reservation: &ReservationRecord) -> molten_transport_fabric::fabric::BoundaryResult<()>;
 }
 
 /// One admitted reservation decision, including the decided effect.
@@ -153,7 +153,7 @@ impl<P: EffectPort> Owner<P> {
 /// text.
 fn allocation_failure(
     job_id: &str,
-    error: &molten_transport_fabric::fabric::FabricPortError,
+    error: &molten_transport_fabric::fabric::BoundaryError,
 ) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::classified(
         error.class(),

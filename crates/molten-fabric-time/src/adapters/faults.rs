@@ -45,16 +45,16 @@ impl CryptographicEntropySource for OperatingSystemEntropySource {
         "unix-dev-urandom"
     }
 
-    fn fill_secret(&mut self, output: &mut [u8]) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+    fn fill_secret(&mut self, output: &mut [u8]) -> molten_transport_fabric::fabric::BoundaryResult<()> {
         #[cfg(unix)]
         {
             let mut source = std::fs::File::open(OS_ENTROPY_PATH).map_err(|error| {
-                molten_transport_fabric::fabric::FabricPortError::capability(format!(
+                molten_transport_fabric::fabric::BoundaryError::capability(format!(
                     "open production entropy source: {error}"
                 ))
             })?;
             source.read_exact(output).map_err(|error| {
-                molten_transport_fabric::fabric::FabricPortError::capability(format!(
+                molten_transport_fabric::fabric::BoundaryError::capability(format!(
                     "read production entropy source: {error}"
                 ))
             })
@@ -62,7 +62,7 @@ impl CryptographicEntropySource for OperatingSystemEntropySource {
         #[cfg(not(unix))]
         {
             let _ = output;
-            Err(molten_transport_fabric::fabric::FabricPortError::capability(
+            Err(molten_transport_fabric::fabric::BoundaryError::capability(
                 "production entropy adapter has no admitted source on this platform",
             ))
         }

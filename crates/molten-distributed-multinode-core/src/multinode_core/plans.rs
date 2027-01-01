@@ -103,7 +103,7 @@ pub fn export_vm_failure_repro(input: &VmFailureReproExportInput) -> Result<VmFa
     })
 }
 
-pub fn run_generated_distributed_case(case: &GeneratedDistributedCase) -> Result<GeneratedDistributedRepro> {
+pub fn run_generated_cluster_case(case: &GeneratedClusterCase) -> Result<GeneratedClusterRepro> {
     let case_value = generated_case_value(case)?;
     let case_ref = canonical_hash(&case_value)?;
     let first = crate::distributed_core::run_simulation(&case.simulation)?;
@@ -126,7 +126,7 @@ pub fn run_generated_distributed_case(case: &GeneratedDistributedCase) -> Result
         diagnostics: &diagnostics,
     })?;
     let repro_ref = canonical_hash(&value)?;
-    Ok(GeneratedDistributedRepro {
+    Ok(GeneratedClusterRepro {
         decision,
         diagnostics,
         case_ref,
@@ -173,17 +173,17 @@ pub fn verify_failure_repro_bundle(input: &FailureReproBundleInput) -> Result<Fa
 
 pub fn gate_failure_repro_as_pass(
     verification: &FailureReproVerification,
-    diagnostic_only: bool,
+    bundle_role: ReproBundleRole,
 ) -> Result<FailureReproPassGate> {
     let mut diagnostics = Vec::new();
     if verification.decision != PASS_DECISION {
         push_diagnostic(&mut diagnostics, "repro-verification-not-pass".to_string())?;
     }
-    if diagnostic_only {
+    if bundle_role.is_diagnostic_only() {
         push_diagnostic(&mut diagnostics, "diagnostic-bundle-cannot-satisfy-pass".to_string())?;
     }
     let decision = decision_from_diagnostics(&diagnostics).to_string();
-    let value = failure_repro_pass_gate_value(verification, diagnostic_only, &decision, &diagnostics)?;
+    let value = failure_repro_pass_gate_value(verification, bundle_role.is_diagnostic_only(), &decision, &diagnostics)?;
     let gate_ref = canonical_hash(&value)?;
     Ok(FailureReproPassGate {
         decision,
@@ -229,7 +229,7 @@ pub fn evaluate_live_transport_vm_gate(input: &LiveTransportVmEvidenceInput) -> 
 // r[impl molten.testing.executable_vm_fault_expansion.unavailable_policy]
 pub fn build_vm_fault_support_matrix(cases: &[VmFaultSupportCase]) -> Result<VmFaultSupportMatrix> {
     let mut diagnostics = Vec::new();
-    ensure_count_at_most(cases.len(), MAX_MULTINODE_ITEMS, "VM fault support cases")?;
+    crate::ensure_count_at_most(cases.len(), MAX_MULTINODE_ITEMS, "VM fault support cases")?;
     push_if(&mut diagnostics, cases.is_empty(), "vm-fault-support-matrix-empty")?;
     for case in cases {
         collect_vm_fault_support_diagnostics(case, &mut diagnostics)?;

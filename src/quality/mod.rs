@@ -13,7 +13,7 @@ impl molten_octet::OctetArtifactLedger for JournalArtifactLedger {
 }
 
 pub fn import_octet_artifacts_to_ledger(
-    input: &molten_octet::OctetArtifactLedgerInput,
-) -> crate::failures::Result<molten_octet::OctetArtifactLedgerImport> {
-    molten_octet::import_octet_artifacts_to_ledger_with(input, &JournalArtifactLedger)
+    input: &molten_octet::ArtifactLedgerInput,
+) -> crate::failures::Result<molten_octet::ArtifactLedgerImport> {
+    molten_octet::import_lint_artifacts_to_ledger_with(input, &JournalArtifactLedger)
 }

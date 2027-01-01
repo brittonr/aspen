@@ -10,6 +10,8 @@ mod outcome;
 mod readout;
 pub(crate) mod stock;
 
+pub use cards::PayloadVisibility;
+pub use cards::RedactionMode;
 pub use cards::SummaryValueInput;
 pub use cards::summary_value;
 pub use cards::view_value;

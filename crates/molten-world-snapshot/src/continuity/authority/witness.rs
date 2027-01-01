@@ -5,15 +5,15 @@ use super::RestoreSchemaVerifierPort;
 /// admission for a specific `WorldCommit` and bounded logical-time window.
 ///
 /// ```compile_fail
-/// use molten_world_snapshot::continuity::VerifiedRestoreAuthorityWitness;
+/// use molten_world_snapshot::continuity::VerifiedRestoreGrantProof;
 ///
 /// fn try_de<T: serde::de::DeserializeOwned>(raw: &str) -> Result<T, serde_json::Error> {
 ///     serde_json::from_str(raw)
 /// }
-/// let _ = try_de::<VerifiedRestoreAuthorityWitness>("{}");
+/// let _ = try_de::<VerifiedRestoreGrantProof>("{}");
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VerifiedRestoreAuthorityWitness {
+pub struct VerifiedRestoreGrantProof {
     commit_ref: String,
     namespace_id: String,
     requester_ref: String,
@@ -23,7 +23,7 @@ pub struct VerifiedRestoreAuthorityWitness {
     witness_ref: String,
 }
 
-impl VerifiedRestoreAuthorityWitness {
+impl VerifiedRestoreGrantProof {
     #[must_use]
     pub fn commit_ref(&self) -> &str {
         &self.commit_ref
@@ -69,15 +69,15 @@ impl VerifiedRestoreAuthorityWitness {
 /// specific `WorldCommit` and `SnapshotProfileRef`.
 ///
 /// ```compile_fail
-/// use molten_world_snapshot::continuity::VerifiedRestoreSchemaWitness;
+/// use molten_world_snapshot::continuity::VerifiedRestoreSchemaProof;
 ///
 /// fn try_de<T: serde::de::DeserializeOwned>(raw: &str) -> Result<T, serde_json::Error> {
 ///     serde_json::from_str(raw)
 /// }
-/// let _ = try_de::<VerifiedRestoreSchemaWitness>("{}");
+/// let _ = try_de::<VerifiedRestoreSchemaProof>("{}");
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VerifiedRestoreSchemaWitness {
+pub struct VerifiedRestoreSchemaProof {
     commit_ref: String,
     profile_ref: String,
     schema_id: String,
@@ -85,7 +85,7 @@ pub struct VerifiedRestoreSchemaWitness {
     witness_ref: String,
 }
 
-impl VerifiedRestoreSchemaWitness {
+impl VerifiedRestoreSchemaProof {
     #[must_use]
     pub fn commit_ref(&self) -> &str {
         &self.commit_ref
@@ -112,14 +112,14 @@ impl VerifiedRestoreSchemaWitness {
     }
 }
 
-/// Validates a [`ContinuityRestoreAuthorityClaim`] through `verifier` at injected `now_tick` and
-/// mints a non-constructible [`VerifiedRestoreAuthorityWitness`].
+/// Validates a [`RestoreGrantClaim`] through `verifier` at injected `now_tick` and
+/// mints a non-constructible [`VerifiedRestoreGrantProof`].
 // r[impl molten.world_commit.continuity_snapshot_retention]
-pub fn admit_continuity_restore_authority(
-    claim: &super::ContinuityRestoreAuthorityClaim,
+pub fn admit_restore_grant(
+    claim: &super::RestoreGrantClaim,
     verifier: &dyn RestoreAuthorityVerifierPort,
     now_tick: u64,
-) -> Result<VerifiedRestoreAuthorityWitness, super::RestoreAdmissionError> {
+) -> Result<VerifiedRestoreGrantProof, super::RestoreAdmissionError> {
     if !verifier.is_authority_verifier_wired() {
         return Err(super::RestoreAdmissionError::UnwiredAuthorityVerifier);
     }
@@ -156,7 +156,7 @@ pub fn admit_continuity_restore_authority(
     )
     .into_string();
 
-    Ok(VerifiedRestoreAuthorityWitness {
+    Ok(VerifiedRestoreGrantProof {
         commit_ref: claim.commit_ref.clone(),
         namespace_id: claim.namespace_id.clone(),
         requester_ref: claim.requester_ref.clone(),
@@ -167,13 +167,13 @@ pub fn admit_continuity_restore_authority(
     })
 }
 
-/// Validates a [`ContinuityRestoreSchemaClaim`] through `verifier` and mints a non-constructible
-/// [`VerifiedRestoreSchemaWitness`].
+/// Validates a [`RestoreSchemaClaim`] through `verifier` and mints a non-constructible
+/// [`VerifiedRestoreSchemaProof`].
 // r[impl molten.world_commit.continuity_snapshot_retention]
-pub fn admit_continuity_restore_schema(
-    claim: &super::ContinuityRestoreSchemaClaim,
+pub fn admit_restore_schema(
+    claim: &super::RestoreSchemaClaim,
     verifier: &dyn RestoreSchemaVerifierPort,
-) -> Result<VerifiedRestoreSchemaWitness, super::RestoreAdmissionError> {
+) -> Result<VerifiedRestoreSchemaProof, super::RestoreAdmissionError> {
     if !verifier.is_schema_verifier_wired() {
         return Err(super::RestoreAdmissionError::UnwiredSchemaVerifier);
     }
@@ -194,7 +194,7 @@ pub fn admit_continuity_restore_schema(
     )
     .into_string();
 
-    Ok(VerifiedRestoreSchemaWitness {
+    Ok(VerifiedRestoreSchemaProof {
         commit_ref: claim.commit_ref.clone(),
         profile_ref: claim.profile_ref.clone(),
         schema_id: claim.schema_id.clone(),

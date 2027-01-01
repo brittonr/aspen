@@ -194,8 +194,8 @@ pub(super) fn descriptors(
     let transport = mechanisms.transport.clone().into_profile()?;
     let durable = mechanisms.durable.clone().into_profile()?;
     let time = mechanisms.time.clone().into_descriptor()?;
-    let mut ports = vec![molten::fabric_transport::fabric_transport_port_descriptor(&transport)];
-    ports.extend(molten::fabric_durability::fabric_durability_port_descriptors(&durable).into_iter().filter(|port| {
+    let mut ports = vec![molten::fabric_transport::channel_port_descriptor(&transport)];
+    ports.extend(molten::fabric_durability::persistence_port_descriptors(&durable).into_iter().filter(|port| {
         [
             molten::fabric_durability::FABRIC_DURABLE_LOG_PORT_ID,
             molten::fabric_durability::FABRIC_SNAPSHOT_PORT_ID,

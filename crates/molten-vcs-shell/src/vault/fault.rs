@@ -1,11 +1,11 @@
-//! Error and status types for [`super::AspenVcsStore`].
+//! Error and status types for [`super::AspenRepositoryStore`].
 
-/// Typed fail-closed errors returned by [`super::AspenVcsStore`] and bridge operations.
+/// Typed fail-closed errors returned by [`super::AspenRepositoryStore`] and bridge operations.
 #[derive(Debug)]
 #[octet::sealed_enum]
-pub enum VcsStoreError {
-    Model(molten_vcs_core::VcsModelError),
-    State(molten_vcs_core::VcsStateError),
+pub enum RepositoryStoreError {
+    Model(molten_vcs_core::ModelError),
+    State(molten_vcs_core::StateError),
     Io {
         context: String,
         message: String,
@@ -16,8 +16,8 @@ pub enum VcsStoreError {
     },
     IntegrityMismatch {
         object_kind: &'static str,
-        expected: molten_vcs_core::VcsDigest,
-        actual: molten_vcs_core::VcsDigest,
+        expected: molten_vcs_core::ContentDigest,
+        actual: molten_vcs_core::ContentDigest,
     },
     SymlinkRejected {
         path: String,
@@ -46,19 +46,19 @@ pub enum VcsStoreError {
     },
 }
 
-impl From<molten_vcs_core::VcsModelError> for VcsStoreError {
-    fn from(err: molten_vcs_core::VcsModelError) -> Self {
+impl From<molten_vcs_core::ModelError> for RepositoryStoreError {
+    fn from(err: molten_vcs_core::ModelError) -> Self {
         Self::Model(err)
     }
 }
 
-impl From<molten_vcs_core::VcsStateError> for VcsStoreError {
-    fn from(err: molten_vcs_core::VcsStateError) -> Self {
+impl From<molten_vcs_core::StateError> for RepositoryStoreError {
+    fn from(err: molten_vcs_core::StateError) -> Self {
         Self::State(err)
     }
 }
 
-impl std::fmt::Display for VcsStoreError {
+impl std::fmt::Display for RepositoryStoreError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Model(err) => write!(f, "{err}"),
@@ -95,16 +95,16 @@ impl std::fmt::Display for VcsStoreError {
     }
 }
 
-impl std::error::Error for VcsStoreError {}
+impl std::error::Error for RepositoryStoreError {}
 
 /// Read-only status summary emitted by `aspen-vcs status`.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct VcsStoreStatus {
+pub struct RepositoryStoreStatus {
     pub schema: String,
     pub store_dir: String,
     pub last_applied_index: u64,
     pub last_applied_term: u64,
-    pub state_digest: molten_vcs_core::VcsDigest,
+    pub state_digest: molten_vcs_core::ContentDigest,
     pub refs_count: usize,
     pub commits_count: usize,
     pub jj_repos_count: usize,

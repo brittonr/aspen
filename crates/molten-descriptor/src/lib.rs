@@ -4,7 +4,7 @@
 #![forbid(unsafe_code)]
 
 type IoValue = preserves::IOValue;
-type MoltenError = molten_node_host::error::Failure;
+type Failure = molten_node_host::error::Failure;
 type Record<T> = preserves::Record<T>;
 type Result<T> = molten_node_host::error::Result<T>;
 type Value<T> = preserves::Value<T>;
@@ -18,13 +18,13 @@ mod compatibility;
 mod tests;
 
 pub use self::artifacts::*;
-pub use self::compatibility::compatibility_admits_effect_schema;
-pub use self::compatibility::compatibility_admits_policy_contract_schema;
-pub use self::compatibility::compatibility_admits_protocol_payload;
-pub use self::compatibility::compatibility_admits_storage;
-pub use self::compatibility::compatibility_receipt_value;
-pub use self::compatibility::parse_compatibility;
-pub use self::compatibility::parse_compatibility_receipt;
+pub use self::compatibility::admission_receipt_value;
+pub use self::compatibility::admits_effect_schema;
+pub use self::compatibility::admits_policy_contract_schema;
+pub use self::compatibility::admits_protocol_payload;
+pub use self::compatibility::admits_storage;
+pub use self::compatibility::parse_admission;
+pub use self::compatibility::parse_admission_receipt;
 pub use self::compatibility::search_registry_by_fingerprint_with_chunk_store;
 
 fn canonical_hash(value: &IoValue) -> Result<String> {

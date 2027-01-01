@@ -97,7 +97,23 @@ fn transform_input(is_gate_preserving: bool, diagnostics: Vec<String>) -> Redact
     }
 }
 
-fn reveal_input(encrypted_ref: Option<String>, has_authority: bool, is_revoked: bool) -> RevealReceiptInput {
+#[octet::sealed_enum]
+#[derive(Clone, Copy)]
+enum RevealAuthorityState {
+    Authorized,
+    Unauthorized,
+    Revoked,
+}
+
+fn reveal_input(encrypted_ref: Option<String>, authority: RevealAuthorityState) -> RevealReceiptInput {
+    let authority_refs = match authority {
+        RevealAuthorityState::Authorized | RevealAuthorityState::Revoked => vec![r("authority")],
+        RevealAuthorityState::Unauthorized => Vec::new(),
+    };
+    let revocation_refs = match authority {
+        RevealAuthorityState::Revoked => vec![r("revocation")],
+        RevealAuthorityState::Authorized | RevealAuthorityState::Unauthorized => Vec::new(),
+    };
     RevealReceiptInput {
         secret_ref: r("secret"),
         encrypted_ref,
@@ -105,15 +121,11 @@ fn reveal_input(encrypted_ref: Option<String>, has_authority: bool, is_revoked: 
         purpose: "replay".to_string(),
         plaintext_ref: Some(r("plaintext")),
         commitment_ref: r("commitment"),
-        authority_refs: if has_authority {
-            vec![r("authority")]
-        } else {
-            Vec::new()
-        },
+        authority_refs,
         policy_refs: vec![r("policy")],
         resource_refs: vec![r("resource")],
         effect_handle_refs: vec![r("effect")],
-        revocation_refs: if is_revoked { vec![r("revocation")] } else { Vec::new() },
+        revocation_refs,
     }
 }
 

@@ -194,7 +194,7 @@ impl ComputeAdmissionPort for TestAdmission {
         &self,
         _input: &ReservationInput,
         _current: &CapacityState,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<AdmittedReservationFacts> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<AdmittedReservationFacts> {
         Ok(AdmittedReservationFacts {
             grant: self.grant.clone(),
             minimum_label_authority: self.minimum_label_authority,
@@ -205,7 +205,7 @@ impl ComputeAdmissionPort for TestAdmission {
 struct TestClock(u64);
 
 impl ComputeTimePort for TestClock {
-    fn now_ticks(&self) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
+    fn now_ticks(&self) -> molten_transport_fabric::fabric::BoundaryResult<u64> {
         Ok(self.0)
     }
 }

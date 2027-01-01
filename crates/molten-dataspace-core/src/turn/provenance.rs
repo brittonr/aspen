@@ -150,12 +150,12 @@ impl CausalParentRef {
     }
 
     /// Format a W3C `traceparent` header (`00-<16-byte-trace-id>-<8-byte-parent-id>-<flags>`).
-    pub fn to_w3c_traceparent(&self, is_sampled: bool) -> Result<String, RuntimeCauseIssue> {
+    pub fn to_w3c_traceparent(&self, sampling: super::TraceSampling) -> Result<String, RuntimeCauseIssue> {
         let (trace_bytes, parent_bytes) = (&self.0[0..16], &self.0[16..24]);
         if trace_bytes.iter().all(|byte| *byte == 0) || parent_bytes.iter().all(|byte| *byte == 0) {
             return Err(RuntimeCauseIssue::InvalidW3cTraceParent);
         }
-        let flags = if is_sampled { "01" } else { "00" };
+        let flags = sampling.flags_str();
         Ok(format!("00-{}-{}-{flags}", encode_lower_hex(trace_bytes), encode_lower_hex(parent_bytes)))
     }
 

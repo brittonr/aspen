@@ -26,7 +26,7 @@ impl CryptographicEntropySource for FixedEntropySource {
         "fixed-live-raft-test-source"
     }
 
-    fn fill_secret(&mut self, output: &mut [u8]) -> crate::fabric::FabricPortResult<()> {
+    fn fill_secret(&mut self, output: &mut [u8]) -> crate::fabric::BoundaryResult<()> {
         output.fill(0);
         Ok(())
     }

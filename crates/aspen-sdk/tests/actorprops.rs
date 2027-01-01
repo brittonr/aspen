@@ -11,7 +11,7 @@ struct LedgerActor;
 
 #[aspen_sdk::actor(name = "property-ledger", interfaces(dataspace, actor, state, blob, time, telemetry))]
 impl LedgerActor {
-    fn handle(&mut self, ctx: &mut aspen_sdk::ActorContext<'_>, delta: u64) -> Result<u64, aspen_sdk::SdkError> {
+    fn handle(&mut self, ctx: &mut aspen_sdk::ActorContext<'_>, delta: u64) -> Result<u64, aspen_sdk::ClientError> {
         let self_id = ctx.actor().self_id()?;
         let now_ms = ctx.clock().logical_now()?;
         let next = ctx.state().get::<u64>("balance")?.unwrap_or(0).saturating_add(delta);
@@ -69,7 +69,7 @@ fn six_interface_actor_replay_determinism_and_error_taxonomy_property() {
         assert_eq!(aspen_sdk::HostErrorClass::parse_str("unknown-class"), None);
         host_a.inject_next_fault(aspen_sdk::HostError::new(class, "prop-fault", "injected"));
         let typed_outcome = actor_a.handle(&mut aspen_sdk::ActorContext::new(&mut host_a), 1);
-        assert!(matches!(typed_outcome, Err(aspen_sdk::SdkError::Host(err)) if err.class == class));
+        assert!(matches!(typed_outcome, Err(aspen_sdk::ClientError::Host(err)) if err.class == class));
 
         host_a.inject_next_fault(aspen_sdk::HostError::new(class, "prop-fault", "injected"));
         let canon_outcome =

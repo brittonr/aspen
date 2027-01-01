@@ -5,7 +5,7 @@
 //! rescue allowlists, zero caller-asserted authority booleans):
 //! - `molten_service_fsm_core::auto_containment::{PROTECTED_RESCUE_ALLOWLIST,
 //!   AdmittedAutoContainmentPolicy, evaluate_ebpf_containment, match_verified_protected_rescue}`
-//! - `molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness`
+//! - `molten_capability_authority_core::zero_trust::AutoContainmentPolicyWitness`
 //!
 //! Preserves Aspen's read-only eBPF observation boundary (`linux_ebpf_observability.boundary`):
 //! OnixOS remains sole owner of BPF program loading and lifecycle; this bridge exposes ZERO BPF
@@ -45,7 +45,7 @@ pub enum MantleStorePrefixPolicy {
 }
 
 /// Materialize an [`AdmittedAutoContainmentPolicy`] strictly from a non-constructible
-/// `molten-capability-authority-core` [`AutoContainmentPolicyAuthorityWitness`] (validating all 7
+/// `molten-capability-authority-core` [`AutoContainmentPolicyWitness`] (validating all 7
 /// compile-time [`PROTECTED_RESCUE_ALLOWLIST`] entries through
 /// `molten_service_fsm_core::auto_containment::validate_auto_containment_policy_update`).
 ///
@@ -54,7 +54,7 @@ pub enum MantleStorePrefixPolicy {
 // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[impl linux_ebpf_observability.protected_rescue_allowlist]
 pub fn admit_containment_policy_from_witness(
-    witness: &molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness,
+    witness: &molten_capability_authority_core::zero_trust::AutoContainmentPolicyWitness,
     mantle_store_prefix: MantleStorePrefixPolicy,
 ) -> Result<AdmittedAutoContainmentPolicy, ContainmentError> {
     let is_mantle_store_prefix_allowed = match mantle_store_prefix {
@@ -119,7 +119,7 @@ where
 
     /// Evaluate a read-only eBPF observation through the canonical `#![no_std]` evaluator
     /// [`evaluate_ebpf_containment`] using a non-constructible
-    /// [`AutoContainmentPolicyAuthorityWitness`] (never caller-asserted booleans).
+    /// [`AutoContainmentPolicyWitness`] (never caller-asserted booleans).
     ///
     /// - All 7 compile-time [`PROTECTED_RESCUE_ALLOWLIST`] entries verified via immutable
     ///   `/nix/store/...` path + pinned BLAKE3 digest + exact unit & boundary-checked cgroup prefix
@@ -140,7 +140,7 @@ where
         &mut self,
         stream: &crate::observability::LinuxObservationStream,
         policy: &AdmittedAutoContainmentPolicy,
-        authority_witness: Option<&molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness>,
+        authority_witness: Option<&molten_capability_authority_core::zero_trust::AutoContainmentPolicyWitness>,
         observation: &EbpfContainmentObservation,
         now_secs: u64,
     ) -> Result<ContainmentOutcome, ContainmentError> {

@@ -14,7 +14,7 @@ use super::backend::*;
 
 /// Observed sizes of one marble store, for measurement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MarbleStoreStatistics {
+pub struct HeapStoreStatistics {
     pub heap_bytes: u64,
     pub live_objects: u64,
     pub stored_objects: u64,
@@ -22,8 +22,8 @@ pub struct MarbleStoreStatistics {
     pub is_poisoned: bool,
 }
 
-impl MarbleBackend {
-    pub(super) fn pin_blocks(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
+impl HeapStorage {
+    pub(super) fn pin_blocks(&mut self, node_refs: &[PageRef]) -> StorageBoundaryResult<()> {
         self.ensure_serving()?;
         let mut catalog = self.catalog.clone();
         for node_ref in node_refs {
@@ -37,7 +37,7 @@ impl MarbleBackend {
         self.write_catalog(catalog, MerklePortPhase::Staging)
     }
 
-    pub(super) fn release_pins(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
+    pub(super) fn release_pins(&mut self, node_refs: &[PageRef]) -> StorageBoundaryResult<()> {
         self.ensure_serving()?;
         let mut catalog = self.catalog.clone();
         for digest in node_refs.iter().filter_map(|node_ref| digest_of_node_ref(node_ref).ok()) {
@@ -49,7 +49,7 @@ impl MarbleBackend {
         self.write_catalog(catalog, MerklePortPhase::Publication)
     }
 
-    pub(super) fn retention_inventory(&self) -> ProllyPortResult<ProllyRetentionInventory> {
+    pub(super) fn retention_inventory(&self) -> StorageBoundaryResult<RetentionInventory> {
         self.ensure_serving()?;
         let mut roots = Vec::with_capacity(self.catalog.heads.len());
         for head in self.catalog.heads.values() {
@@ -57,7 +57,7 @@ impl MarbleBackend {
         }
         roots.sort();
         roots.dedup();
-        Ok(ProllyRetentionInventory {
+        Ok(RetentionInventory {
             roots,
             pins: self.catalog.pins.iter().map(node_ref_of_digest).collect(),
             retention_generation: self.catalog.retention_generation,
@@ -67,9 +67,9 @@ impl MarbleBackend {
     /// Compare the current inventory with the admission's, then delete.
     pub(super) fn compare_retention_inventory_and_delete(
         &mut self,
-        expected: &ProllyRetentionInventory,
+        expected: &RetentionInventory,
         candidates: Vec<PageRef>,
-    ) -> ProllyPortResult<GcDeletionOutcome> {
+    ) -> StorageBoundaryResult<GcDeletionOutcome> {
         let current = self.retention_inventory()?;
         let mismatch = if current.roots != expected.roots {
             Some("published-roots-changed")
@@ -106,22 +106,32 @@ impl MarbleBackend {
     }
 
     /// Defragment the heap now; returns the rewritten object count.
-    pub(super) fn maintain(&mut self) -> ProllyPortResult<u64> {
+    pub(super) fn maintain(&mut self) -> StorageBoundaryResult<u64> {
         self.ensure_serving()?;
         self.batches_since_maintenance = 0;
         let rewritten = self.heap.maintenance().map_err(|error| {
             self.is_poisoned = true;
             heap_error(MerklePortPhase::Staging, MerklePortFailureKind::Commit, error)
         })?;
-        u64::try_from(rewritten)
-            .map_err(|_| ProllyPortError::new("prolly-marble-maintenance", "rewritten count overflows", false))
+        u64::try_from(rewritten).map_err(|_| {
+            StorageBoundaryError::new(
+                "prolly-marble-maintenance",
+                "rewritten count overflows",
+                crate::OutcomeCertainty::Definite,
+            )
+        })
     }
 
-    pub(super) fn statistics(&self) -> ProllyPortResult<MarbleStoreStatistics> {
+    pub(super) fn statistics(&self) -> StorageBoundaryResult<HeapStoreStatistics> {
         let stats = self.heap.stats();
-        let indexed_blocks = u64::try_from(self.index.len())
-            .map_err(|_| ProllyPortError::new("prolly-marble-statistics", "index size overflows", false))?;
-        Ok(MarbleStoreStatistics {
+        let indexed_blocks = u64::try_from(self.index.len()).map_err(|_| {
+            StorageBoundaryError::new(
+                "prolly-marble-statistics",
+                "index size overflows",
+                crate::OutcomeCertainty::Definite,
+            )
+        })?;
+        Ok(HeapStoreStatistics {
             heap_bytes: stats.total_file_size,
             live_objects: stats.live_objects,
             stored_objects: stats.stored_objects,

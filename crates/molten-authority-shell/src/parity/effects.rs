@@ -153,7 +153,13 @@ fn auxiliary() -> Vec<(&'static str, IoValue)> {
         resource_refs: rs(&["resource"]),
         evidence_refs: Vec::new(),
     });
-    let cleanup = molten_actions::handle_cleanup_receipt_value(&r("handle"), "revoke", false, true, &rs(&["cleanup"]));
+    let cleanup = molten_actions::handle_cleanup_receipt_value(
+        &r("handle"),
+        "revoke",
+        molten_actions::LiveUsability::Revoked,
+        molten_actions::ArtifactRetention::Preserve,
+        &rs(&["cleanup"]),
+    );
     let response = molten_actions::effect_response_value(&EffectResponseInput {
         request_ref: r("request"),
         decision: "deny".to_string(),

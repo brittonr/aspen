@@ -77,7 +77,7 @@ pub use standing::parse_control_registry_state;
 pub use standing::session_record_value;
 pub use submission::CommandScreen;
 pub use submission::propose_control_registry_command;
-pub use submission::propose_control_registry_transition_core;
+pub use submission::propose_control_registry_transition_kernel;
 pub use tuning::ClusterConsensusConfig;
 pub use tuning::ConsensusAlgorithmProfileInput;
 pub use tuning::consensus_algorithm_profile_from_cluster_config;

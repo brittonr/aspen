@@ -57,7 +57,7 @@ fn validate_name(name: &str, known: &[&str], kind: &str) -> Result<()> {
     if known.contains(&name) {
         Ok(())
     } else {
-        Err(ServiceFsmError::NodeFsm(format!("unsupported service FSM {kind} {name}")))
+        Err(KernelError::NodeFsm(format!("unsupported service FSM {kind} {name}")))
     }
 }
 
@@ -72,5 +72,5 @@ fn validate_optional_ref(reference: &Option<String>, label: &str) -> Result<()> 
 
 fn validate_ref(reference: &str, label: &str) -> Result<()> {
     validate_content_ref(reference)
-        .map_err(|error| ServiceFsmError::NodeFsm(format!("invalid {label} {reference}: {}", error.shell_display())))
+        .map_err(|error| KernelError::NodeFsm(format!("invalid {label} {reference}: {}", error.shell_display())))
 }

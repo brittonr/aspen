@@ -6,7 +6,7 @@ fn resource_denial_fails_before_any_transfer() {
     let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut authority = Authority;
     let mut resources = DeniedResources;
-    let mut transport = DagFabricTransportAdapter::open(DagTransportFixtureKind::DeterministicSimulation, None)
+    let mut transport = FabricTransportBridge::open(TransportFixtureKind::DeterministicSimulation, None)
         .expect("resource-denied transport");
     let mut content = Content { corrupt: false };
     let mut progress = Progress {
@@ -16,7 +16,7 @@ fn resource_denial_fails_before_any_transfer() {
     };
     let mut observations = Observations { events: events.clone() };
     let mut receipts = Receipts { events, count: 0 };
-    let denied = run_dag_sync(&graph(), request(), DagSyncPorts {
+    let denied = run_graph_transfer(&graph(), request(), GraphTransferPorts {
         authority: &mut authority,
         resources: &mut resources,
         transport: &mut transport,
@@ -33,8 +33,8 @@ fn resource_denial_fails_before_any_transfer() {
 struct DeniedResources;
 
 impl DagResourcePort for DeniedResources {
-    fn reserve(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagResourceObservation> {
-        Ok(DagResourceObservation {
+    fn reserve(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<ResourceObservation> {
+        Ok(ResourceObservation {
             reservation_ref: digest('8'),
             plan_ref: plan.plan_ref.clone(),
             admitted: false,
@@ -45,7 +45,7 @@ impl DagResourcePort for DeniedResources {
         &mut self,
         plan: &GraphPullPlan,
         _reservation_ref: &str,
-    ) -> molten_node_host::error::Result<DagResourceObservation> {
+    ) -> molten_node_host::error::Result<ResourceObservation> {
         self.reserve(plan)
     }
 }

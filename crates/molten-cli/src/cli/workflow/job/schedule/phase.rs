@@ -18,7 +18,7 @@ pub(super) struct LeaseInput<'a> {
 
 pub(super) fn dequeue_once(
     input: ApplyInput<'_>,
-) -> molten::failures::Result<Option<molten::orchestration::CoordinationApplyResult>> {
+) -> molten::failures::Result<Option<molten::orchestration::ControlApplyResult>> {
     let request = coordination_request(RequestInput {
         service: molten::orchestration::SERVICE_QUEUE,
         operation: molten::orchestration::OP_DEQUEUE,
@@ -39,7 +39,7 @@ pub(super) fn dequeue_once(
 
 pub(super) fn lease_once(
     input: LeaseInput<'_>,
-) -> molten::failures::Result<Option<molten::orchestration::CoordinationApplyResult>> {
+) -> molten::failures::Result<Option<molten::orchestration::ControlApplyResult>> {
     let request = coordination_request(RequestInput {
         service: molten::orchestration::SERVICE_LOCK,
         operation: molten::orchestration::OP_ACQUIRE,
@@ -64,12 +64,12 @@ pub(super) struct WorkerInput<'a> {
     pub(super) refs: &'a CoordinationRefs,
     pub(super) request_ref: &'a str,
     pub(super) lease_key: &'a str,
-    pub(super) lease: Option<&'a molten::orchestration::CoordinationApplyResult>,
+    pub(super) lease: Option<&'a molten::orchestration::ControlApplyResult>,
     pub(super) evidence_values: &'a mut super::super::core::Items<Packed>,
     pub(super) receipt_refs: &'a mut super::super::core::Items<String>,
     pub(super) assertion_refs: &'a mut super::super::core::Items<String>,
     pub(super) diagnostics: &'a mut Vec<String>,
-    pub(super) release: &'a mut Option<molten::orchestration::CoordinationApplyResult>,
+    pub(super) release: &'a mut Option<molten::orchestration::ControlApplyResult>,
     pub(super) worker: &'a mut Option<molten::workload::JobWorkerExecution>,
 }
 
@@ -128,7 +128,7 @@ struct ReleaseInput<'a> {
     token: u64,
 }
 
-fn release_once(input: ReleaseInput<'_>) -> molten::failures::Result<molten::orchestration::CoordinationApplyResult> {
+fn release_once(input: ReleaseInput<'_>) -> molten::failures::Result<molten::orchestration::ControlApplyResult> {
     let request = coordination_request(RequestInput {
         service: molten::orchestration::SERVICE_LOCK,
         operation: molten::orchestration::OP_RELEASE,

@@ -60,7 +60,7 @@ impl molten_job_dag_core::ordering::DependencyOracle for Trellis {
 /// The shell registry binding of [`molten_job_dag_core::graph::SequenceAdmission`].
 pub(in super::super) struct SelectedRegistry;
 
-fn shell_node(node: &molten_job_dag_core::graph::JobNode) -> super::super::Result<super::super::JobNode> {
+fn shell_node(node: &molten_job_dag_core::graph::StageNode) -> super::super::Result<super::super::JobNode> {
     node.clone().map_values(&mut |config| super::super::bridge::convert::shell(config))
 }
 

@@ -5,7 +5,7 @@ pub(super) fn validate_kind(kind: &str) -> Result<()> {
     if kind.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_') {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!(
+        Err(Failure::invalid_harness(format!(
             "artifact kind {kind} must use lowercase ascii, digits, '-' or '_'"
         )))
     }
@@ -38,16 +38,14 @@ pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
 
 pub(super) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()> {
     if count > maximum {
-        Err(MoltenError::invalid_harness(format!("{label} count {count} exceeds maximum {maximum}")))
+        Err(Failure::invalid_harness(format!("{label} count {count} exceeds maximum {maximum}")))
     } else {
         Ok(())
     }
 }
 
 pub(super) fn checked_count_sum(left: usize, right: usize, maximum: usize, label: &str) -> Result<usize> {
-    let total = left
-        .checked_add(right)
-        .ok_or_else(|| MoltenError::invalid_harness(format!("{label} count overflow")))?;
+    let total = left.checked_add(right).ok_or_else(|| Failure::invalid_harness(format!("{label} count overflow")))?;
     ensure_count_at_most(total, maximum, label)?;
     Ok(total)
 }
@@ -87,6 +85,6 @@ pub(super) fn extend_bounded<T>(
     Ok(())
 }
 
-pub(super) fn index_error(error: impl std::fmt::Display) -> MoltenError {
-    MoltenError::invalid_harness(format!("artifact registry redb index error: {error}"))
+pub(super) fn index_error(error: impl std::fmt::Display) -> Failure {
+    Failure::invalid_harness(format!("artifact registry redb index error: {error}"))
 }

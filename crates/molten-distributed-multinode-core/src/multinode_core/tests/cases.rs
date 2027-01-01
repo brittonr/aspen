@@ -206,7 +206,7 @@ fn vm_failure_repro_export_denies_private_without_reveal_and_pass_condition_abse
     assert!(export.diagnostics.iter().any(|item| item == "vm-failure-repro-missing-failure-condition"));
 }
 
-fn distributed_topology() -> crate::distributed_core::Topology {
+fn cluster_topology() -> crate::distributed_core::Topology {
     crate::distributed_core::Topology {
         peers: vec![
             crate::distributed_core::Peer {
@@ -249,12 +249,12 @@ pub(super) fn generated_case_with_fault(
     invariant: &str,
     fault_kind: &str,
     operation_id: &str,
-) -> GeneratedDistributedCase {
-    GeneratedDistributedCase {
+) -> GeneratedClusterCase {
+    GeneratedClusterCase {
         case_id: case_id.to_string(),
         invariant_name: invariant.to_string(),
         simulation: crate::distributed_core::SimulationInput {
-            topology: distributed_topology(),
+            topology: cluster_topology(),
             scheduler: crate::distributed_core::SchedulerProfile {
                 id: "generated-round-robin".to_string(),
                 policy: "deterministic-virtual-clock".to_string(),

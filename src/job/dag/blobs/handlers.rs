@@ -55,15 +55,14 @@ impl Progress {
         output_refs: &[String],
         checks: &[(&str, &str)],
     ) -> super::super::Result<()> {
-        let value =
-            molten_job_dag_core::outcomes::blob_ref_job_status_value(&self.submission, state, output_refs, checks)
-                .map_err(super::super::bridge::convert::denied)?;
+        let value = molten_job_dag_core::outcomes::blob_ref_status_value(&self.submission, state, output_refs, checks)
+            .map_err(super::super::bridge::convert::denied)?;
         push_ref(&mut self.status_values, super::super::bridge::convert::shell(value)?, STATUS_VALUES_LABEL)
     }
 }
 
 struct FetchOutcome {
-    content_refs: Vec<super::super::JobContentRef>,
+    content_refs: Vec<super::super::ArtifactContentRef>,
     input_bytes: Vec<Vec<u8>>,
     diagnostics: Vec<String>,
     is_content_verified: bool,
@@ -89,7 +88,7 @@ pub(super) struct FinishInput<'a> {
 // r[impl molten.blob_ref_jobs.property_tests]
 pub fn execute_blob_ref_job(input: BlobRefJobExecuteInput<'_>) -> super::super::Result<BlobRefJobExecution> {
     let submission = super::super::parse_job_ref_submission_value(input.submission_value)?;
-    let (preflight, diagnostics) = molten_job_dag_core::outcomes::blob_ref_job_preflight(&submission)
+    let (preflight, diagnostics) = molten_job_dag_core::outcomes::blob_ref_preflight(&submission)
         .map_err(super::super::bridge::convert::denied)?;
     let mut progress = Progress {
         submission,
@@ -173,7 +172,7 @@ fn push_error_diagnostic(
 // r[impl molten.blob_ref_jobs.content_verification]
 fn fetch_verified(
     chunk_root: &super::super::FilePath,
-    content: &super::super::JobContentRef,
+    content: &super::super::ArtifactContentRef,
     receipts: &mut ContentReceipts,
 ) -> super::super::Result<Vec<u8>> {
     let manifest = crate::blocks::read_manifest(chunk_root, &content.content_ref)?;
@@ -239,7 +238,7 @@ fn run_profile(
 
 fn cleanup_content(
     chunk_root: &super::super::FilePath,
-    content_refs: &[super::super::JobContentRef],
+    content_refs: &[super::super::ArtifactContentRef],
 ) -> super::super::Result<Vec<String>> {
     let mut cleanup_refs = Vec::with_capacity(content_refs.len());
     for content in content_refs {

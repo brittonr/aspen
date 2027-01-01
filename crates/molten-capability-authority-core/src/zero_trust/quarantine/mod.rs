@@ -9,10 +9,10 @@ mod fault;
 mod gate;
 mod rules;
 
-pub use fault::ContainmentAuthorityWitnessError;
+pub use fault::ContainmentWitnessError;
 pub use gate::AutoContainmentPolicyAdmissionReceipt;
-pub use gate::AutoContainmentPolicyAuthorityWitness;
-pub use gate::admit_auto_containment_policy_authority;
+pub use gate::AutoContainmentPolicyWitness;
+pub use gate::admit_auto_containment_policy;
 
 /// Canonical schema tag for [`AutoContainmentPolicyAdmissionReceipt`].
 pub const AUTO_CONTAINMENT_POLICY_RECEIPT_SCHEMA: &str = "molten.authority.ebpf-auto-containment-policy-witness.v1";
@@ -110,7 +110,7 @@ pub struct PinnedRescueDigestBinding {
 
 /// Authority-gated request to admit an eBPF auto-containment policy update.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AutoContainmentPolicyAuthorityRequest {
+pub struct AutoContainmentPolicyRequest {
     pub policy_ref: alloc::string::String,
     pub is_enabled: bool,
     pub forbids_bpf_loader_mutation: bool,
@@ -120,11 +120,11 @@ pub struct AutoContainmentPolicyAuthorityRequest {
     pub revocation_slo_ms: u64,
     pub granted_at_secs: u64,
     pub expires_at_secs: u64,
-    pub authority_proofset: crate::credential::tokens::CapabilityProofset,
-    pub authority_request: crate::credential::tokens::CapabilityRequest,
+    pub authority_proofset: crate::credential::tokens::GrantProofset,
+    pub authority_request: crate::credential::tokens::GrantRequest,
 }
 
-impl AutoContainmentPolicyAuthorityRequest {
+impl AutoContainmentPolicyRequest {
     /// Deterministic canonical `blake3:` digest of the policy update payload bound by hardware
     /// attestation.
     #[must_use]

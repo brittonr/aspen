@@ -39,9 +39,7 @@ struct DecisionReceiptInput<'a> {
 
 // r[impl molten.authority.independent_currentness_and_revocation_bounds]
 // r[impl molten.authority.no_std_capability_authority_kernel]
-pub fn authority_grant_currentness<V>(
-    input: AuthorityGrantCurrentnessInput<'_, V>,
-) -> Result<AuthorityGrantCurrentness> {
+pub fn grant_currentness<V>(input: GrantCurrentnessInput<'_, V>) -> Result<GrantCurrentness> {
     validate_non_empty(input.requested_principal_ref, "authority requested principal ref")?;
     validate_non_empty(input.requested_capability, "authority requested capability")?;
     validate_non_empty(input.requested_operation, "authority requested operation")?;
@@ -69,7 +67,7 @@ pub fn authority_grant_currentness<V>(
         logical_time: input.logical_time,
         revocations: input.revocations,
     }));
-    Ok(AuthorityGrantCurrentness {
+    Ok(GrantCurrentness {
         decision: String::from(pass_or_fail(diagnostics.is_empty())),
         diagnostics,
     })
@@ -78,10 +76,10 @@ pub fn authority_grant_currentness<V>(
 /// Admits a context against caller-supplied, context-independent facts: the expected principal,
 /// minimum grant epoch and current key set never come from the context being judged.
 // r[impl molten.authority.independent_currentness_and_revocation_bounds]
-pub fn admit_authority(input: AuthorityAdmissionInput<'_>) -> Result<Admission> {
+pub fn admit_context(input: ContextAdmissionInput<'_>) -> Result<Admission> {
     let context = parse_context(input.context_value)?;
     let revocations = parse_revocations(input.revocation_values)?;
-    let currentness = authority_grant_currentness(AuthorityGrantCurrentnessInput {
+    let currentness = grant_currentness(GrantCurrentnessInput {
         context: &context,
         requested_principal_ref: input.expected_principal_ref,
         requested_capability: input.requested_capability,
@@ -105,12 +103,12 @@ pub fn admit_authority(input: AuthorityAdmissionInput<'_>) -> Result<Admission> 
     }))
 }
 
-/// Capability-scope admission for callers with no independent principal or key source (job DAG
+/// Grant-scope admission for callers with no independent principal or key source (job DAG
 /// admission). It checks capability, scope, attenuation, validity window and revocation only. Its
 /// receipt always records `principal-and-key-currentness-not-claimed`, so a pass is never evidence
 /// of caller identity or key currentness.
 // r[impl molten.authority.independent_currentness_and_revocation_bounds]
-pub fn admit_capability_scope(
+pub fn admit_grant_scope(
     context_value: &PackedValue,
     requested_capability: &str,
     requested_scope: &str,
@@ -147,7 +145,7 @@ pub fn admit_capability_scope(
 pub fn replay_verify_receipt<V>(receipt: &Receipt<V>, context_value: &PackedValue) -> Result<()> {
     let context = parse_context(context_value)?;
     if receipt.context_ref.as_deref() != Some(context.context_ref.as_str()) {
-        return Err(AuthorityError::Denied("replay authority receipt does not bind recorded context"));
+        return Err(KernelError::Denied("replay authority receipt does not bind recorded context"));
     }
     Ok(())
 }
@@ -160,18 +158,15 @@ pub fn revocation_hits_context<V, W>(revocation: &Revocation<V>, context: &Conte
         || target == context.subject_ref
         || context.delegation_refs.iter().any(|delegation| delegation == target)
         || context.key_refs.iter().any(|key| key == target)
-        || context
-            .capabilities
-            .iter()
-            .any(|capability| capability_ref(&context.subject_ref, capability) == target);
+        || context.capabilities.iter().any(|capability| grant_ref(&context.subject_ref, capability) == target);
     revocation.effective_at <= logical_time && is_named
 }
 
-/// Capability, scope, validity-window and revocation diagnostics shared by every admission path,
+/// Grant, scope, validity-window and revocation diagnostics shared by every admission path,
 /// in check order.
 fn scope_diagnostics<V>(check: &ScopeCheck<'_, V>) -> impl Iterator<Item = String> {
     let is_capability_denied = !check.context.capabilities.iter().any(|capability| {
-        capability_allows_current_action(
+        grant_allows_current_action(
             capability,
             check.requested_capability,
             check.requested_operation,

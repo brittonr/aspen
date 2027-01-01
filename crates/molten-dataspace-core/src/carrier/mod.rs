@@ -125,24 +125,24 @@ pub fn validate_version(version: u16) -> Result<()> {
     if version == ENVELOPE_VERSION {
         return Ok(());
     }
-    Err(DataspaceError::Envelope(format!(
+    Err(KernelError::Envelope(format!(
         "unsupported envelope version {version}, expected {ENVELOPE_VERSION}"
     )))
 }
 
 fn validate_nonempty_token(label: &str, value: &str, max_bytes: usize) -> Result<()> {
     if value.is_empty() {
-        return Err(DataspaceError::Envelope(format!("{label} must not be empty")));
+        return Err(KernelError::Envelope(format!("{label} must not be empty")));
     }
     if value.len() > max_bytes {
-        return Err(DataspaceError::Envelope(format!("{label} exceeds {max_bytes} bytes")));
+        return Err(KernelError::Envelope(format!("{label} exceeds {max_bytes} bytes")));
     }
     Ok(())
 }
 
 fn validate_ref_list_len(label: &str, len: usize) -> Result<()> {
     if len > MAX_REF_LIST_ITEMS {
-        return Err(DataspaceError::Envelope(format!("{label} exceeds {MAX_REF_LIST_ITEMS} items")));
+        return Err(KernelError::Envelope(format!("{label} exceeds {MAX_REF_LIST_ITEMS} items")));
     }
     Ok(())
 }

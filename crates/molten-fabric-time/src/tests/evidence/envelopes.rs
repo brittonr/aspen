@@ -58,7 +58,7 @@ fn verify_profile_event_and_run_envelopes(valid_ref: &str) {
 }
 
 #[test]
-fn fabric_time_profile_event_run_and_schedule_round_trip_in_canonical_v2_envelopes() {
+fn profile_event_run_and_schedule_round_trip_in_canonical_v2_entries() {
     let valid_ref = molten_preserves_shell::content_ref_from_bytes(b"trace-placeholder");
     verify_profile_event_and_run_envelopes(&valid_ref);
 
@@ -94,7 +94,7 @@ fn fabric_time_profile_event_run_and_schedule_round_trip_in_canonical_v2_envelop
 }
 
 #[test]
-fn fabric_time_envelopes_fail_closed_on_tampered_bytes_trailing_bytes_and_schema_mismatch() {
+fn entries_fail_closed_on_tampered_bytes_trailing_bytes_and_schema_mismatch() {
     let schedule = crate::DurableScheduleV1::new_interval(crate::IntervalSpec {
         schedule_id: "rising-tide-nightly".to_owned(),
         target_job: "rising-tide.verify".to_owned(),

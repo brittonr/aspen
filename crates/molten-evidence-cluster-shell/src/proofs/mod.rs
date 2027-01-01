@@ -32,9 +32,9 @@ pub fn unpacked(value: &molten_preserves_core::model::PackedValue) -> Result<IoV
 /// Converts a kernel refusal into the shell's `Failure`, keeping its class and text: invalid
 /// artifacts stay `InvalidHarness` (through `Failure::from_kernel`) and divergences stay
 /// `HarnessDivergence`.
-pub fn evidence_failure(error: molten_evidence_proof_core::denial::EvidenceError) -> molten_node_host::error::Failure {
+pub fn kernel_failure(error: molten_evidence_proof_core::denial::KernelError) -> molten_node_host::error::Failure {
     match error {
-        molten_evidence_proof_core::denial::EvidenceError::Divergence(divergence) => {
+        molten_evidence_proof_core::denial::KernelError::Divergence(divergence) => {
             molten_node_host::error::Failure::harness_divergence(molten_node_host::error::HarnessDivergence::new(
                 divergence.kind,
                 divergence.step,
@@ -59,26 +59,26 @@ pub fn sign_receipt(input: &SignReceiptInput<'_>) -> Result<IoValue> {
             parents: input.parents,
         },
     )
-    .map_err(evidence_failure)?;
+    .map_err(kernel_failure)?;
     unpacked(&signed)
 }
 
 pub fn signed_receipt_key_value(input: &SignedReceiptKeyInput<'_>) -> Result<IoValue> {
-    unpacked(&molten_evidence_proof_core::attestation::signed_receipt_key_value(input).map_err(evidence_failure)?)
+    unpacked(&molten_evidence_proof_core::attestation::signed_receipt_key_value(input).map_err(kernel_failure)?)
 }
 
 pub fn signed_receipt_key_revocation_value(input: &SignedReceiptKeyRevocationInput<'_>) -> Result<IoValue> {
     let value = molten_evidence_proof_core::attestation::signed_receipt_key_revocation_value(input);
-    unpacked(&value.map_err(evidence_failure)?)
+    unpacked(&value.map_err(kernel_failure)?)
 }
 
 pub fn parse_signed_receipt_key(value: &IoValue) -> Result<SignedReceiptKey> {
-    molten_evidence_proof_core::attestation::parse_signed_receipt_key(&packed(value)?).map_err(evidence_failure)
+    molten_evidence_proof_core::attestation::parse_signed_receipt_key(&packed(value)?).map_err(kernel_failure)
 }
 
 pub fn parse_signed_receipt_key_revocation(value: &IoValue) -> Result<SignedReceiptKeyRevocation> {
     molten_evidence_proof_core::attestation::parse_signed_receipt_key_revocation(&packed(value)?)
-        .map_err(evidence_failure)
+        .map_err(kernel_failure)
 }
 
 pub fn verify_signed_receipt(
@@ -88,7 +88,7 @@ pub fn verify_signed_receipt(
     key: &str,
 ) -> Result<SignedReceipt> {
     molten_evidence_proof_core::attestation::verify_signed_receipt(&packed(value)?, required_purpose, trust_root, key)
-        .map_err(evidence_failure)
+        .map_err(kernel_failure)
 }
 
 pub fn verify_signed_receipt_with_policy(
@@ -96,7 +96,7 @@ pub fn verify_signed_receipt_with_policy(
     policy: &VerifySignedReceiptPolicy<'_>,
 ) -> Result<SignedReceipt> {
     molten_evidence_proof_core::attestation::verify_signed_receipt_with_policy(&packed(value)?, policy)
-        .map_err(evidence_failure)
+        .map_err(kernel_failure)
 }
 
 pub fn verify_signed_receipt_with_keyring_policy(
@@ -104,11 +104,11 @@ pub fn verify_signed_receipt_with_keyring_policy(
     policy: &VerifySignedReceiptKeyringPolicy<'_>,
 ) -> Result<SignedReceiptWithKey> {
     molten_evidence_proof_core::attestation::verify_signed_receipt_with_keyring_policy(&packed(value)?, policy)
-        .map_err(evidence_failure)
+        .map_err(kernel_failure)
 }
 
 pub fn signed_receipt_summary(value: &IoValue) -> Result<String> {
-    molten_evidence_proof_core::attestation::signed_receipt_summary(&packed(value)?).map_err(evidence_failure)
+    molten_evidence_proof_core::attestation::signed_receipt_summary(&packed(value)?).map_err(kernel_failure)
 }
 
 #[cfg(test)]

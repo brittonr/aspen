@@ -45,7 +45,7 @@ fn run_fixture(out: std::path::PathBuf) -> Outcome<()> {
 
 fn run_membership_preflight(out: std::path::PathBuf, peer: &str) -> Outcome<()> {
     let evidence_ref = cli_synthetic_ref("membership-evidence")?;
-    let request = molten::raft_membership_core::RaftMembershipRequest {
+    let request = molten::raft_membership_core::ChangeRequest {
         group_ref: cli_synthetic_ref("raft-group")?,
         target_peer_ref: cli_synthetic_ref(peer)?,
         target_session_ref: cli_synthetic_ref(&format!("session:{peer}"))?,
@@ -63,7 +63,7 @@ fn run_membership_preflight(out: std::path::PathBuf, peer: &str) -> Outcome<()> 
         quorum_safety_refs: vec![evidence_ref.clone()],
         operator_evidence_refs: vec![evidence_ref],
     };
-    let receipt = molten::raft_membership_core::preflight_raft_membership(&request)?;
+    let receipt = molten::raft_membership_core::preflight(&request)?;
     std::fs::write(&out, molten::codec::to_text(&receipt.value)?)?;
     println!(
         "raft membership preflight peer={} decision={} receipt={} out={}",

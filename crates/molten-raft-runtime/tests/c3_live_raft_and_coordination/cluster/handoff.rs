@@ -49,9 +49,9 @@ pub(super) async fn verify_quorum_loss_refusals(
     let is_write_refused = matches!(
         write_no_quorum,
         Err(molten_raft_runtime::CoordinationBackendError::Runtime(
-            molten_raft_runtime::RuntimeError::Timeout(_)
-                | molten_raft_runtime::RuntimeError::QuorumUnavailable { .. }
-                | molten_raft_runtime::RuntimeError::LeadershipLost { .. }
+            molten_raft_runtime::NodeError::Timeout(_)
+                | molten_raft_runtime::NodeError::QuorumUnavailable { .. }
+                | molten_raft_runtime::NodeError::LeadershipLost { .. }
         ))
     );
     assert!(is_write_refused, "expected quorum-loss write refusal, got {write_no_quorum:?}");
@@ -66,9 +66,9 @@ pub(super) async fn verify_quorum_loss_refusals(
     let is_read_refused = matches!(
         read_no_quorum,
         Err(molten_raft_runtime::CoordinationBackendError::Runtime(
-            molten_raft_runtime::RuntimeError::Timeout(_)
-                | molten_raft_runtime::RuntimeError::QuorumUnavailable { .. }
-                | molten_raft_runtime::RuntimeError::LeadershipLost { .. }
+            molten_raft_runtime::NodeError::Timeout(_)
+                | molten_raft_runtime::NodeError::QuorumUnavailable { .. }
+                | molten_raft_runtime::NodeError::LeadershipLost { .. }
         ))
     );
     assert!(is_read_refused, "expected quorum-loss linearizable read refusal, got {read_no_quorum:?}");
@@ -82,7 +82,7 @@ async fn start_coord_member(
     peers: &std::collections::BTreeMap<String, std::net::SocketAddr>,
     key: &molten_raft_runtime::ClusterKey,
 ) -> TestResult<molten_raft_runtime::ReplicatedCoordinationBackend> {
-    molten_raft_runtime::ReplicatedCoordinationBackend::start(molten_raft_runtime::RaftNodeConfig {
+    molten_raft_runtime::ReplicatedCoordinationBackend::start(molten_raft_runtime::ConsensusNodeConfig {
         group_name: "c3-leader-failover".to_owned(),
         command_schema: "aspen.coordination.v1".to_owned(),
         node_id: name.to_owned(),

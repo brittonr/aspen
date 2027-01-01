@@ -29,7 +29,7 @@ pub(super) fn op_arg(name: &str, argument: &str) -> Packed {
 }
 
 fn plain_node(id: &str, kind: &str, input_ports: &[String], config: Packed) -> Packed {
-    job_node_value(
+    stage_node_value(
         NodeValueInput {
             id,
             kind,
@@ -47,7 +47,7 @@ fn plain_node(id: &str, kind: &str, input_ports: &[String], config: Packed) -> P
 }
 
 pub(super) fn stream(from_node: &str, to_node: &str) -> Packed {
-    job_edge_value(EdgeValueInput {
+    stage_edge_value(EdgeValueInput {
         from_node,
         from_port: "out",
         to_node,
@@ -80,8 +80,8 @@ pub(super) fn nodes() -> Nodes {
 
 /// `source -> map(wrap tagged) -> filter(match-record wrapped) -> out(materialize inline)` with
 /// graph-level schema, policy and evidence refs.
-pub(super) fn dag_v1_value(nodes: &Nodes) -> Packed {
-    job_dag_value(DagValueInput {
+pub(super) fn workflow_v1_value(nodes: &Nodes) -> Packed {
+    workflow_value(WorkflowValueInput {
         nodes: vec![
             nodes.source.clone(),
             nodes.map.clone(),
@@ -103,8 +103,8 @@ pub(super) fn dag_v1_value(nodes: &Nodes) -> Packed {
 }
 
 /// `source -> sum(reduce sum-u64) -> out(materialize inline)`, no refs.
-pub(super) fn dag_sum_value(nodes: &Nodes) -> Packed {
-    job_dag_value(DagValueInput {
+pub(super) fn workflow_sum_value(nodes: &Nodes) -> Packed {
+    workflow_value(WorkflowValueInput {
         nodes: vec![nodes.source.clone(), nodes.reduce.clone(), nodes.materialize.clone()],
         edges: vec![stream("source", "sum"), stream("sum", "out")],
         output_roots: &ids(&["out"]),
@@ -116,23 +116,23 @@ pub(super) fn dag_sum_value(nodes: &Nodes) -> Packed {
     .expect("sum dag value")
 }
 
-pub(super) fn parsed(value: &Packed) -> JobDag {
-    parse_job_dag_value(value, &KahnOracle, &LegacyOnly, &CanonicalOrder).expect("parse job dag")
+pub(super) fn parsed(value: &Packed) -> WorkflowTopology {
+    parse_workflow_value(value, &KahnOracle, &LegacyOnly, &CanonicalOrder).expect("parse job dag")
 }
 
 /// The capture's sync, admission and execution request chain over the v1 graph.
 pub(super) struct Flow {
-    pub(super) dag: JobDag,
+    pub(super) dag: WorkflowTopology,
     pub(super) sync_value: Packed,
-    pub(super) admission_request: JobAdmissionRequest,
-    pub(super) admission: JobAdmissionReceipt,
+    pub(super) admission_request: AdmissionRequest,
+    pub(super) admission: AdmissionReceipt,
     pub(super) execution_value: Packed,
-    pub(super) execution: JobExecutionRequest,
+    pub(super) execution: ExecutionRequest,
     pub(super) stage_order: Vec<String>,
 }
 
-fn admission_request(job_ref: &str) -> JobAdmissionRequest {
-    let value = job_admission_request_value(AdmissionRequestValueInput {
+fn admission_request(job_ref: &str) -> AdmissionRequest {
+    let value = admission_request_value(AdmissionRequestValueInput {
         job_ref,
         sync_ref: &r("parity-sync-receipt"),
         stage_ids: &[],
@@ -143,11 +143,11 @@ fn admission_request(job_ref: &str) -> JobAdmissionRequest {
         resource_refs: &[r("parity-resource-a"), r("parity-resource-b")],
     })
     .expect("admission request value");
-    parse_job_admission_request_value(&value).expect("admission request")
+    parse_admission_request_value(&value).expect("admission request")
 }
 
-fn admission_receipt(request: &JobAdmissionRequest, stage_order: &[String]) -> JobAdmissionReceipt {
-    let value = job_admission_receipt_value(JobAdmissionReceiptValueInput {
+fn admission_receipt(request: &AdmissionRequest, stage_order: &[String]) -> AdmissionReceipt {
+    let value = admission_receipt_value(AdmissionReceiptValueInput {
         operation: "admit-loopback",
         decision: "pass",
         request,
@@ -161,12 +161,12 @@ fn admission_receipt(request: &JobAdmissionRequest, stage_order: &[String]) -> J
         checks: &[("loopback-admission", "pass"), ("no-execution", "pass")],
     })
     .expect("admission receipt value");
-    parse_job_admission_receipt_value(&value).expect("admission receipt")
+    parse_admission_receipt_value(&value).expect("admission receipt")
 }
 
 pub(super) fn flow() -> Flow {
-    let dag = parsed(&dag_v1_value(&nodes()));
-    let sync_value = job_sync_request_value(SyncRequestValueInput {
+    let dag = parsed(&workflow_v1_value(&nodes()));
+    let sync_value = sync_request_value(SyncRequestValueInput {
         job_ref: &dag.job_ref,
         stage_ids: &ids(&["source", "map"]),
         target_peer: "peer:parity",
@@ -178,7 +178,7 @@ pub(super) fn flow() -> Flow {
     let admission_request = admission_request(&dag.job_ref);
     let stage_order = ids(&["source", "map", "filter", "out"]);
     let admission = admission_receipt(&admission_request, &stage_order);
-    let execution_value = job_execution_request_value(ExecutionRequestValueInput {
+    let execution_value = execution_request_value(ExecutionRequestValueInput {
         job_ref: &dag.job_ref,
         admission_ref: &admission.receipt_ref,
         stage_ids: &stage_order,
@@ -191,7 +191,7 @@ pub(super) fn flow() -> Flow {
         resource_refs: &[r("parity-resource-a"), r("parity-resource-b")],
     })
     .expect("execution request value");
-    let execution = parse_job_execution_request_value(&execution_value).expect("execution request");
+    let execution = parse_execution_request_value(&execution_value).expect("execution request");
     Flow {
         dag,
         sync_value,
@@ -203,8 +203,8 @@ pub(super) fn flow() -> Flow {
     }
 }
 
-pub(super) fn executable() -> JobContentRef {
-    JobContentRef {
+pub(super) fn executable() -> ArtifactContentRef {
+    ArtifactContentRef {
         content_ref: r("parity-executable"),
         size: 4,
         format: "elf-executable".to_string(),
@@ -212,8 +212,8 @@ pub(super) fn executable() -> JobContentRef {
     }
 }
 
-pub(super) fn input_content() -> JobContentRef {
-    JobContentRef {
+pub(super) fn input_content() -> ArtifactContentRef {
+    ArtifactContentRef {
         content_ref: r("parity-input"),
         size: 5,
         format: "bytes".to_string(),
@@ -222,8 +222,8 @@ pub(super) fn input_content() -> JobContentRef {
 }
 
 /// The capture's blob-ref job submission value and its parse.
-pub(super) fn submission() -> (Packed, BlobRefJobSubmission) {
-    let value = job_ref_submission_value(BlobRefJobSubmissionValueInput {
+pub(super) fn submission() -> (Packed, BlobRefSubmission) {
+    let value = blob_ref_submission_value(BlobRefSubmissionValueInput {
         job_id: "parity-job",
         operation_id: &r("parity-operation"),
         executable: executable(),
@@ -239,6 +239,6 @@ pub(super) fn submission() -> (Packed, BlobRefJobSubmission) {
         evidence_refs: &[r("parity-evidence")],
     })
     .expect("submission value");
-    let parsed = parse_job_ref_submission_value(&value).expect("submission");
+    let parsed = parse_blob_ref_submission_value(&value).expect("submission");
     (value, parsed)
 }

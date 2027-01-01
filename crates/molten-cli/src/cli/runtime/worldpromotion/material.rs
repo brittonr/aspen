@@ -47,7 +47,7 @@ pub(super) fn publish_intent(
 ) -> molten::failures::Result<()> {
     let document: IntentMaterialDocument = serde_json::from_slice(&std::fs::read(intent_path)?)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("parse intent material: {error}")))?;
-    let intent = molten::world_promotion::WorldEffectIntentMaterial {
+    let intent = molten::world_promotion::EffectIntentPayload {
         semantic_ref: molten_core::world_promotion::WorldSemanticIntentRef::new(document.semantic_ref)
             .map_err(super::reference_error)?,
         handler_ref: molten_core::world_promotion::WorldPromotionHandlerRef::new(document.handler_ref)
@@ -57,7 +57,7 @@ pub(super) fn publish_intent(
         release_class: parse_release_class(&document.release_class)?,
     };
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
-    let mut material = molten::world_promotion::LocalIntentMaterial::from_storage(
+    let mut material = molten::world_promotion::LocalIntentArchive::from_storage(
         root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?,
     );
     let intent_ref = material.publish(&intent)?;

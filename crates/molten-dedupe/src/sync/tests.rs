@@ -6,8 +6,8 @@ fn ref_of(label: &str) -> String {
 
 #[test]
 // r[verify aspen.w9.dag_sync_raft_mesh]
-fn world_mesh_dedupe_suppresses_duplicates_and_rejects_conflicts_and_gaps()
--> std::result::Result<(), Box<dyn std::error::Error>> {
+fn world_mesh_suppression_rejects_duplicates_conflicts_and_gaps() -> std::result::Result<(), Box<dyn std::error::Error>>
+{
     let workspace = crate::test_support::process_workspace("w9-world-mesh-dedupe")?;
     let policy_refs = vec![ref_of("policy-v1")];
     let artifact_1 = ref_of("world-commit-1");

@@ -1,18 +1,13 @@
 //! Pure source-shape audit for maintained fabric boundaries.
 
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the bounded architecture auditor reports source-path categories and established Rust file names"
-)]
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FabricSource<'a> {
+pub struct BoundarySource<'a> {
     pub path: &'a str,
     pub text: &'a str,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FabricBoundaryIssue {
+pub enum BoundaryIssue {
     AdapterOwnsPort { path: String },
     RawPortError { path: String },
     HostEffectInCore { path: String, token: String },
@@ -43,32 +38,31 @@ const CONCRETE_ADAPTER_TOKENS: &[&str] = &[
 // r[impl molten.modularity.fabric_boundary.enforcement.adapter_trait]
 // r[impl molten.modularity.fabric_boundary.enforcement.raw_error]
 // r[impl molten.modularity.fabric_boundary.enforcement.construction]
-pub fn audit_fabric_boundaries(files: &[FabricSource<'_>]) -> Vec<FabricBoundaryIssue> {
-    files.iter().flat_map(audit_file_boundaries).collect()
+pub fn inspect_module_boundaries(files: &[BoundarySource<'_>]) -> Vec<BoundaryIssue> {
+    files.iter().flat_map(inspect_file_boundaries).collect()
 }
 
-fn audit_file_boundaries<'a>(file: &'a FabricSource<'a>) -> impl Iterator<Item = FabricBoundaryIssue> + 'a {
+fn inspect_file_boundaries<'a>(file: &'a BoundarySource<'a>) -> impl Iterator<Item = BoundaryIssue> + 'a {
     let normalized = file.path.replace('\\', "/");
     let is_adapter = normalized.ends_with("/adapters.rs");
     let is_port = normalized.ends_with("/ports.rs");
     let is_pure_core = normalized.contains("crates/molten-core/") || normalized.contains("/core/");
 
-    let adapter_owns_port =
-        (is_adapter && file.text.contains("pub trait ")).then(|| FabricBoundaryIssue::AdapterOwnsPort {
-            path: normalized.clone(),
-        });
-    let raw_port_error = (is_port && has_raw_string_result(file.text)).then(|| FabricBoundaryIssue::RawPortError {
+    let adapter_owns_port = (is_adapter && file.text.contains("pub trait ")).then(|| BoundaryIssue::AdapterOwnsPort {
+        path: normalized.clone(),
+    });
+    let raw_port_error = (is_port && has_raw_string_result(file.text)).then(|| BoundaryIssue::RawPortError {
         path: normalized.clone(),
     });
     let policy_duplicated = (is_adapter && file.text.contains("fn adapter_policy_decision")).then(|| {
-        FabricBoundaryIssue::PolicyDuplicatedInAdapter {
+        BoundaryIssue::PolicyDuplicatedInAdapter {
             path: normalized.clone(),
         }
     });
     let host_effects = is_pure_core.then(|| {
         let path = normalized.clone();
         HOST_EFFECT_TOKENS.iter().filter(move |token| file.text.contains(**token)).map(move |token| {
-            FabricBoundaryIssue::HostEffectInCore {
+            BoundaryIssue::HostEffectInCore {
                 path: path.clone(),
                 token: (*token).to_string(),
             }
@@ -76,7 +70,7 @@ fn audit_file_boundaries<'a>(file: &'a FabricSource<'a>) -> impl Iterator<Item =
     });
     let concrete_adapters = is_pure_core.then(move || {
         CONCRETE_ADAPTER_TOKENS.iter().filter(move |token| file.text.contains(**token)).map(move |token| {
-            FabricBoundaryIssue::ConcreteAdapterInCore {
+            BoundaryIssue::ConcreteAdapterInCore {
                 path: normalized.clone(),
                 token: (*token).to_string(),
             }
@@ -106,21 +100,21 @@ mod tests {
     #[test]
     fn compliant_positive_fixtures_pass() {
         let files = [
-            FabricSource {
+            BoundarySource {
                 path: "src/fabric_time/adapters.rs",
                 text: "pub struct ClockMechanism; impl ClockPort for ClockMechanism {}",
             },
-            FabricSource {
+            BoundarySource {
                 path: "src/fabric_time/ports.rs",
-                text: "pub trait ClockPort { fn observe(&mut self) -> FabricPortResult<Tick>; }",
+                text: "pub trait ClockPort { fn observe(&mut self) -> BoundaryResult<Tick>; }",
             },
-            FabricSource {
+            BoundarySource {
                 path: "crates/molten-core/src/fabric_time/core.rs",
                 text: "pub fn decide(observation: Tick) -> Plan { Plan::from(observation) }",
             },
         ];
 
-        assert_eq!(audit_fabric_boundaries(&files), Vec::new());
+        assert_eq!(inspect_module_boundaries(&files), Vec::new());
     }
 
     // r[verify molten.modularity.fabric_boundary.enforcement.adapter_trait]
@@ -130,26 +124,26 @@ mod tests {
     #[test]
     fn negative_fixtures_report_each_forbidden_boundary() {
         let files = [
-            FabricSource {
+            BoundarySource {
                 path: "src/fabric_time/adapters.rs",
                 text: "pub trait ClockPort {}\nfn adapter_policy_decision() {}",
             },
-            FabricSource {
+            BoundarySource {
                 path: "src/fabric_transport/ports.rs",
                 text: "fn send() -> Result<Receipt, String>;",
             },
-            FabricSource {
+            BoundarySource {
                 path: "crates/molten-core/src/fabric_time/core.rs",
                 text: "let _ = std::fs::read(path); let _ = LiveClockAdapter::new(profile, 0);",
             },
         ];
 
-        let issues = audit_fabric_boundaries(&files);
+        let issues = inspect_module_boundaries(&files);
 
-        assert!(issues.iter().any(|issue| matches!(issue, FabricBoundaryIssue::AdapterOwnsPort { .. })));
-        assert!(issues.iter().any(|issue| matches!(issue, FabricBoundaryIssue::RawPortError { .. })));
-        assert!(issues.iter().any(|issue| matches!(issue, FabricBoundaryIssue::HostEffectInCore { .. })));
-        assert!(issues.iter().any(|issue| matches!(issue, FabricBoundaryIssue::PolicyDuplicatedInAdapter { .. })));
-        assert!(issues.iter().any(|issue| matches!(issue, FabricBoundaryIssue::ConcreteAdapterInCore { .. })));
+        assert!(issues.iter().any(|issue| matches!(issue, BoundaryIssue::AdapterOwnsPort { .. })));
+        assert!(issues.iter().any(|issue| matches!(issue, BoundaryIssue::RawPortError { .. })));
+        assert!(issues.iter().any(|issue| matches!(issue, BoundaryIssue::HostEffectInCore { .. })));
+        assert!(issues.iter().any(|issue| matches!(issue, BoundaryIssue::PolicyDuplicatedInAdapter { .. })));
+        assert!(issues.iter().any(|issue| matches!(issue, BoundaryIssue::ConcreteAdapterInCore { .. })));
     }
 }

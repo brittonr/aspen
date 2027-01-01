@@ -1,4 +1,4 @@
-//! Committed entry application and periodic/genesis snapshot creation for [`super::RuntimeDriver`].
+//! Committed entry application and periodic/genesis snapshot creation for [`super::NodeDriver`].
 
 use molten_raft_core::identity::ReplicaIdentity as _;
 
@@ -6,9 +6,9 @@ use crate::member::backend::RaftStorageBackend;
 use crate::member::backend::RaftTransportBackend;
 
 pub(in crate::member) fn committed_entries<S: RaftStorageBackend, T: RaftTransportBackend>(
-    driver: &mut super::RuntimeDriver<S, T>,
+    driver: &mut super::NodeDriver<S, T>,
     entries: &[molten_raft_core::model::ReplicatedEntry],
-) -> Result<(), crate::member::RuntimeError> {
+) -> Result<(), crate::member::NodeError> {
     for entry in entries {
         if let Some(err) = driver.halted_error() {
             return Err(err);
@@ -23,9 +23,9 @@ pub(in crate::member) fn committed_entries<S: RaftStorageBackend, T: RaftTranspo
 }
 
 fn leader_noop<S: RaftStorageBackend, T: RaftTransportBackend>(
-    driver: &mut super::RuntimeDriver<S, T>,
+    driver: &mut super::NodeDriver<S, T>,
     entry: &molten_raft_core::model::ReplicatedEntry,
-) -> Result<(), crate::member::RuntimeError> {
+) -> Result<(), crate::member::NodeError> {
     if let Ok(token) = crate::member::compute_fencing_token(entry.term, entry.index)
         && let Ok(entry_ref) = driver.identity.entry_ref(entry)
     {
@@ -58,9 +58,9 @@ fn leader_noop<S: RaftStorageBackend, T: RaftTransportBackend>(
 }
 
 fn resolve_entry_fence<S: RaftStorageBackend, T: RaftTransportBackend>(
-    driver: &mut super::RuntimeDriver<S, T>,
+    driver: &mut super::NodeDriver<S, T>,
     entry: &molten_raft_core::model::ReplicatedEntry,
-) -> Result<(u64, String), crate::member::RuntimeError> {
+) -> Result<(u64, String), crate::member::NodeError> {
     if let Some(active) = driver.term_fence.as_ref().filter(|f| f.term == entry.term) {
         return Ok((active.token, active.commit_receipt_ref.clone()));
     }
@@ -83,9 +83,9 @@ fn resolve_entry_fence<S: RaftStorageBackend, T: RaftTransportBackend>(
 }
 
 fn command_entry<S: RaftStorageBackend, T: RaftTransportBackend>(
-    driver: &mut super::RuntimeDriver<S, T>,
+    driver: &mut super::NodeDriver<S, T>,
     entry: &molten_raft_core::model::ReplicatedEntry,
-) -> Result<(), crate::member::RuntimeError> {
+) -> Result<(), crate::member::NodeError> {
     let (fence, commit_receipt_ref) = resolve_entry_fence(driver, entry)?;
     let Some(payload) = driver.payloads.get(&entry.command_ref).cloned() else {
         let msg = format!("missing command payload for committed entry {} ({})", entry.index, entry.command_ref);
@@ -146,7 +146,7 @@ fn command_entry<S: RaftStorageBackend, T: RaftTransportBackend>(
 }
 
 pub(super) fn maybe_create_snapshot<S: RaftStorageBackend, T: RaftTransportBackend>(
-    driver: &mut super::RuntimeDriver<S, T>,
+    driver: &mut super::NodeDriver<S, T>,
 ) {
     let is_genesis_due = driver.needs_genesis_snapshot
         && driver.replica.role == molten_raft_core::model::ReplicaRole::Leader

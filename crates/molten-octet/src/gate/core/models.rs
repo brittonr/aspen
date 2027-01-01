@@ -169,7 +169,7 @@ pub(in super::super) struct FindingEntry {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in super::super) struct CurrentOctetRun {
+pub(in super::super) struct CurrentLintRun {
     pub(in super::super) status_ref: String,
     pub(in super::super) summary_ref: String,
     pub(in super::super) object_corpus_ref: String,
@@ -201,9 +201,9 @@ pub(in super::super) struct BaselineFacts {
 }
 
 pub(in super::super) struct DiagnosticInput<'a> {
-    pub(in super::super) input: &'a OctetBaselineCheckInput,
+    pub(in super::super) input: &'a BaselineCheckInput,
     pub(in super::super) baseline: &'a ParsedWarningBaseline,
-    pub(in super::super) run: &'a CurrentOctetRun,
+    pub(in super::super) run: &'a CurrentLintRun,
     pub(in super::super) facts: &'a BaselineFacts,
     pub(in super::super) new_findings: &'a [FindingEntry],
     pub(in super::super) critical_unreviewed: &'a [FindingEntry],
@@ -255,13 +255,13 @@ pub(in super::super) struct Metadata {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in super::super) struct WorkspaceOctetConfig {
+pub(in super::super) struct WorkspaceLintConfig {
     pub(in super::super) default_scope: Vec<String>,
     pub(in super::super) cargo_check_args: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in super::super) struct EffectiveOctetCommand {
+pub(in super::super) struct EffectiveLintCommand {
     pub(in super::super) scope_args: Vec<String>,
     pub(in super::super) cargo_check_args: Vec<String>,
     pub(in super::super) output_format: String,

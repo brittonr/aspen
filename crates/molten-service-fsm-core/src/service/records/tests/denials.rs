@@ -19,9 +19,7 @@ fn with_field(value: &PackedValue, index: usize, field: PackedValue) -> PackedVa
 }
 
 fn status_denial(index: usize, field: PackedValue) -> String {
-    parse_service_status(&with_field(&base().status, index, field))
-        .expect_err("status denied")
-        .to_string()
+    parse_unit_status(&with_field(&base().status, index, field)).expect_err("status denied").to_string()
 }
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
@@ -62,7 +60,7 @@ fn optional_refs_accept_none_some_and_the_bare_string() {
         (string(&reference), Some(reference.clone())),
     ] {
         let status = with_field(&base().status, 3, record("manifest", vec![field]));
-        assert_eq!(parse_service_status(&status).expect("optional manifest").manifest_ref, expected);
+        assert_eq!(parse_unit_status(&status).expect("optional manifest").manifest_ref, expected);
     }
     let short = status_denial(3, record("manifest", vec![record("some", vec![string("blake3:short")])]));
     assert!(short.starts_with("expected canonical content ref for optional service ref, got blake3:short: "));
@@ -71,27 +69,27 @@ fn optional_refs_accept_none_some_and_the_bare_string() {
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
 fn builders_deny_unsupported_vocabulary_and_empty_fields() {
-    let mut policy = ServiceRestartPolicyInput {
+    let mut policy = UnitRestartPolicyInput {
         policy_id: "restart:web".to_string(),
         max_attempts: 2,
         window_steps: 0,
         backoff_steps: 1,
         resource_refs: vec![test_ref("resource")],
     };
-    let error = service_restart_policy_value(&policy).expect_err("zero window");
+    let error = unit_restart_policy_value(&policy).expect_err("zero window");
     assert_eq!(error.to_string(), "service restart policy window must be positive");
     policy.window_steps = 1;
-    assert!(service_restart_policy_value(&policy).is_ok());
-    let link = ServiceLinkInput {
+    assert!(unit_restart_policy_value(&policy).is_ok());
+    let link = UnitLinkInput {
         supervisor_id: "supervisor:web".to_string(),
         parent_service_id: "web".to_string(),
         child_service_id: "svc:web".to_string(),
         propagation: "explode".to_string(),
         policy_refs: Vec::new(),
     };
-    let error = service_link_value(&link).expect_err("bare service id");
+    let error = unit_link_value(&link).expect_err("bare service id");
     assert_eq!(error.to_string(), "expected svc: service id for service link parent service id, got web");
-    let error = service_link_value(&ServiceLinkInput {
+    let error = unit_link_value(&UnitLinkInput {
         parent_service_id: "svc:web".to_string(),
         ..link
     })
@@ -102,7 +100,7 @@ fn builders_deny_unsupported_vocabulary_and_empty_fields() {
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
 fn receipts_deny_unsupported_operations_decisions_and_blank_diagnostics() {
-    let receipt = ServiceLifecycleReceiptInput {
+    let receipt = UnitLifecycleReceiptInput {
         operation: "explode".to_string(),
         decision: "pass".to_string(),
         service_id: "svc:web".to_string(),
@@ -114,24 +112,24 @@ fn receipts_deny_unsupported_operations_decisions_and_blank_diagnostics() {
         supervision_refs: Vec::new(),
         diagnostics: vec![" ".to_string()],
     };
-    let error = service_lifecycle_receipt_value(&receipt).expect_err("operation");
+    let error = unit_lifecycle_receipt_value(&receipt).expect_err("operation");
     assert_eq!(error.to_string(), "unsupported service lifecycle operation explode");
-    let receipt = ServiceLifecycleReceiptInput {
+    let receipt = UnitLifecycleReceiptInput {
         operation: "stop".to_string(),
         decision: "maybe".to_string(),
         ..receipt
     };
-    let error = service_lifecycle_receipt_value(&receipt).expect_err("decision");
+    let error = unit_lifecycle_receipt_value(&receipt).expect_err("decision");
     assert_eq!(error.to_string(), "unsupported service decision maybe");
-    let receipt = ServiceLifecycleReceiptInput {
+    let receipt = UnitLifecycleReceiptInput {
         decision: "backoff".to_string(),
         ..receipt
     };
-    let error = service_lifecycle_receipt_value(&receipt).expect_err("blank diagnostic");
+    let error = unit_lifecycle_receipt_value(&receipt).expect_err("blank diagnostic");
     assert_eq!(error.to_string(), "service diagnostic must not be empty");
-    let receipt = ServiceLifecycleReceiptInput {
+    let receipt = UnitLifecycleReceiptInput {
         diagnostics: vec!["dependency waiting".to_string()],
         ..receipt
     };
-    assert!(service_lifecycle_receipt_value(&receipt).is_ok());
+    assert!(unit_lifecycle_receipt_value(&receipt).is_ok());
 }

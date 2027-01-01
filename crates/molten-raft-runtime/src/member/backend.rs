@@ -6,16 +6,16 @@ pub(super) enum DriverCommand {
         expected_fence: Option<(u64, u64)>,
         request_ref: String,
         payload: Vec<u8>,
-        reply: tokio::sync::oneshot::Sender<Result<super::CommitOutcome, super::RuntimeError>>,
+        reply: tokio::sync::oneshot::Sender<Result<super::CommitOutcome, super::NodeError>>,
     },
     ReadIndex {
         request_ref: String,
         mode: molten_raft_core::model::ReadMode,
-        reply: tokio::sync::oneshot::Sender<Result<super::ReadBarrierOutcome, super::RuntimeError>>,
+        reply: tokio::sync::oneshot::Sender<Result<super::ReadBarrierOutcome, super::NodeError>>,
     },
     TransferLeadership {
         target_id: String,
-        reply: tokio::sync::oneshot::Sender<Result<(), super::RuntimeError>>,
+        reply: tokio::sync::oneshot::Sender<Result<(), super::NodeError>>,
     },
     Shutdown {
         ack: tokio::sync::oneshot::Sender<()>,
@@ -23,30 +23,30 @@ pub(super) enum DriverCommand {
 }
 
 pub(super) struct SharedTelemetry {
-    pub(super) snapshot: std::sync::Mutex<super::RaftTelemetry>,
+    pub(super) snapshot: std::sync::Mutex<super::NodeTelemetry>,
 }
 
 pub(super) struct PendingProposal {
     pub(super) term: u64,
     pub(super) log_index: u64,
-    pub(super) reply: tokio::sync::oneshot::Sender<Result<super::CommitOutcome, super::RuntimeError>>,
+    pub(super) reply: tokio::sync::oneshot::Sender<Result<super::CommitOutcome, super::NodeError>>,
 }
 
 pub(super) struct PendingRead {
     pub(super) term: u64,
-    pub(super) reply: tokio::sync::oneshot::Sender<Result<super::ReadBarrierOutcome, super::RuntimeError>>,
+    pub(super) reply: tokio::sync::oneshot::Sender<Result<super::ReadBarrierOutcome, super::NodeError>>,
 }
 
 pub(super) trait RaftStorageBackend {
-    fn save_hard_state(&self, hard_state: &crate::storage::PersistedHardState) -> Result<(), super::RuntimeError>;
-    fn persist_step_atomic(&self, batch: &crate::storage::RaftStepBatch<'_>) -> Result<(), super::RuntimeError>;
-    fn load_snapshot_bytes(&self) -> Result<Option<Vec<u8>>, super::RuntimeError>;
-    fn load_genesis_seed(&self) -> Result<Option<crate::protocol::GenesisSeedPayload>, super::RuntimeError>;
+    fn save_hard_state(&self, hard_state: &crate::storage::PersistedHardState) -> Result<(), super::NodeError>;
+    fn persist_step_atomic(&self, batch: &crate::storage::LogStepBatch<'_>) -> Result<(), super::NodeError>;
+    fn load_snapshot_bytes(&self) -> Result<Option<Vec<u8>>, super::NodeError>;
+    fn load_genesis_seed(&self) -> Result<Option<crate::protocol::GenesisSeedPayload>, super::NodeError>;
     fn save_genesis_seed(
         &self,
         seed: &crate::protocol::GenesisSeedPayload,
         hard_state: &crate::storage::PersistedHardState,
-    ) -> Result<(), super::RuntimeError>;
+    ) -> Result<(), super::NodeError>;
     fn save_genesis_seed_parts(
         &self,
         snapshot_index: u64,
@@ -54,24 +54,24 @@ pub(super) trait RaftStorageBackend {
         application_state_ref: &str,
         bytes: &[u8],
         hard_state: &crate::storage::PersistedHardState,
-    ) -> Result<(), super::RuntimeError>;
+    ) -> Result<(), super::NodeError>;
 }
 
-impl RaftStorageBackend for crate::storage::RedbRaftStore {
-    fn save_hard_state(&self, hard_state: &crate::storage::PersistedHardState) -> Result<(), super::RuntimeError> {
+impl RaftStorageBackend for crate::storage::RedbLogStore {
+    fn save_hard_state(&self, hard_state: &crate::storage::PersistedHardState) -> Result<(), super::NodeError> {
         Self::save_hard_state(self, hard_state)
     }
 
-    fn persist_step_atomic(&self, batch: &crate::storage::RaftStepBatch<'_>) -> Result<(), super::RuntimeError> {
+    fn persist_step_atomic(&self, batch: &crate::storage::LogStepBatch<'_>) -> Result<(), super::NodeError> {
         let _commits = Self::persist_step_atomic(self, batch)?;
         Ok(())
     }
 
-    fn load_snapshot_bytes(&self) -> Result<Option<Vec<u8>>, super::RuntimeError> {
+    fn load_snapshot_bytes(&self) -> Result<Option<Vec<u8>>, super::NodeError> {
         Self::load_snapshot_bytes(self)
     }
 
-    fn load_genesis_seed(&self) -> Result<Option<crate::protocol::GenesisSeedPayload>, super::RuntimeError> {
+    fn load_genesis_seed(&self) -> Result<Option<crate::protocol::GenesisSeedPayload>, super::NodeError> {
         Self::load_genesis_seed(self)
     }
 
@@ -79,7 +79,7 @@ impl RaftStorageBackend for crate::storage::RedbRaftStore {
         &self,
         seed: &crate::protocol::GenesisSeedPayload,
         hard_state: &crate::storage::PersistedHardState,
-    ) -> Result<(), super::RuntimeError> {
+    ) -> Result<(), super::NodeError> {
         Self::save_genesis_seed(self, seed, hard_state)
     }
 
@@ -90,17 +90,17 @@ impl RaftStorageBackend for crate::storage::RedbRaftStore {
         application_state_ref: &str,
         bytes: &[u8],
         hard_state: &crate::storage::PersistedHardState,
-    ) -> Result<(), super::RuntimeError> {
+    ) -> Result<(), super::NodeError> {
         Self::save_genesis_seed_parts(self, snapshot_index, snapshot_term, application_state_ref, bytes, hard_state)
     }
 }
 
 pub(super) trait RaftTransportBackend {
-    fn send(&self, frame: &crate::protocol::RuntimeFrame);
+    fn send(&self, frame: &crate::protocol::WireFrame);
 }
 
-impl RaftTransportBackend for crate::network::IrohRaftTransport {
-    fn send(&self, frame: &crate::protocol::RuntimeFrame) {
+impl RaftTransportBackend for crate::network::IrohPeerTransport {
+    fn send(&self, frame: &crate::protocol::WireFrame) {
         Self::send(self, frame);
     }
 }
@@ -124,18 +124,18 @@ pub(super) fn deterministic_election_ticks(voters: &[String], salt: u64, deprior
 }
 
 pub(super) struct DriverBuildInput {
-    pub(super) config: super::RaftNodeConfig,
+    pub(super) config: super::ConsensusNodeConfig,
     pub(super) recovered: super::recovery::boot::RecoveredStartupState,
-    pub(super) transport: crate::network::IrohRaftTransport,
+    pub(super) transport: crate::network::IrohPeerTransport,
     pub(super) state_machine: std::sync::Arc<dyn super::RaftStateMachine>,
     pub(super) isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub(super) shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 fn build_initial_telemetry(
-    config: &super::RaftNodeConfig,
+    config: &super::ConsensusNodeConfig,
     recovered: &super::recovery::boot::RecoveredStartupState,
-    transport: &crate::network::IrohRaftTransport,
+    transport: &crate::network::IrohPeerTransport,
     tick_ms: u64,
     isolated: &std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> std::sync::Arc<SharedTelemetry> {
@@ -163,8 +163,7 @@ fn build_initial_telemetry(
 
 pub(super) fn build_driver(
     input: DriverBuildInput,
-) -> Result<(super::looping::RuntimeDriver, std::sync::Arc<SharedTelemetry>, std::net::SocketAddr), super::RuntimeError>
-{
+) -> Result<(super::looping::NodeDriver, std::sync::Arc<SharedTelemetry>, std::net::SocketAddr), super::NodeError> {
     let DriverBuildInput {
         config,
         recovered,
@@ -179,10 +178,10 @@ pub(super) fn build_driver(
     let initial_election_ticks =
         deterministic_election_ticks(&recovered.voter_list, cmd_tx_seed(local_addr), is_deprioritized);
     let tick_ms = u64::try_from(config.tick.as_millis())
-        .map_err(|_| super::RuntimeError::Config("raft tick duration exceeds u64 milliseconds".to_owned()))?;
+        .map_err(|_| super::NodeError::Config("raft tick duration exceeds u64 milliseconds".to_owned()))?;
     let telemetry = build_initial_telemetry(&config, &recovered, &transport, tick_ms, &isolated);
     let verified_last_applied = recovered.replica.last_applied;
-    let driver = super::looping::RuntimeDriver {
+    let driver = super::looping::NodeDriver {
         config,
         local_addr,
         tick_ms,

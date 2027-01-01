@@ -1,7 +1,7 @@
 //! Three-node election, replication, leadership transfer, and snapshot catch-up tests.
 
 async fn verify_replication_and_transfer(
-    nodes: &[crate::RaftNode],
+    nodes: &[crate::ConsensusNode],
     sms: &[std::sync::Arc<super::KvStateMachine>; 3],
     leader_idx: usize,
 ) -> Result<(), String> {
@@ -83,7 +83,7 @@ async fn three_node_iroh_redb_cluster_elects_replicates_and_transfers_leadership
         });
         let sm_dyn: std::sync::Arc<dyn crate::RaftStateMachine> =
             std::sync::Arc::clone(sm) as std::sync::Arc<dyn crate::RaftStateMachine>;
-        nodes.push(crate::RaftNode::start(cfg, sm_dyn).await.map_err(|e| e.to_string())?);
+        nodes.push(crate::ConsensusNode::start(cfg, sm_dyn).await.map_err(|e| e.to_string())?);
     }
 
     let leader_idx = super::wait_for_ready_leader(&nodes, Some("voter-a"), 160, 50).await?;
@@ -95,12 +95,12 @@ async fn three_node_iroh_redb_cluster_elects_replicates_and_transfers_leadership
 }
 
 async fn verify_lagging_follower_catchup_and_restart(
-    cfg_c: crate::RaftNodeConfig,
+    cfg_c: crate::ConsensusNodeConfig,
     sm_c: &std::sync::Arc<super::KvStateMachine>,
 ) -> Result<(), String> {
     let sm_c_dyn: std::sync::Arc<dyn crate::RaftStateMachine> =
         std::sync::Arc::clone(sm_c) as std::sync::Arc<dyn crate::RaftStateMachine>;
-    let node_c = crate::RaftNode::start(cfg_c.clone(), sm_c_dyn).await.map_err(|e| e.to_string())?;
+    let node_c = crate::ConsensusNode::start(cfg_c.clone(), sm_c_dyn).await.map_err(|e| e.to_string())?;
 
     let mut is_caught_up = false;
     for _ in 0..160 {
@@ -118,7 +118,7 @@ async fn verify_lagging_follower_catchup_and_restart(
     let sm_c_restarted = std::sync::Arc::new(super::KvStateMachine::default());
     let sm_c_restarted_dyn: std::sync::Arc<dyn crate::RaftStateMachine> =
         std::sync::Arc::clone(&sm_c_restarted) as std::sync::Arc<dyn crate::RaftStateMachine>;
-    let node_c_restarted = crate::RaftNode::start(cfg_c, sm_c_restarted_dyn).await.map_err(|e| e.to_string())?;
+    let node_c_restarted = crate::ConsensusNode::start(cfg_c, sm_c_restarted_dyn).await.map_err(|e| e.to_string())?;
 
     assert_eq!(
         sm_c_restarted.get("k0").as_deref(),
@@ -172,7 +172,7 @@ async fn lagging_follower_catches_up_via_iroh_snapshot_and_survives_redb_restart
         });
         let sm_dyn: std::sync::Arc<dyn crate::RaftStateMachine> =
             std::sync::Arc::clone(sms.get(i).ok_or("sm")?) as std::sync::Arc<dyn crate::RaftStateMachine>;
-        nodes.push(crate::RaftNode::start(cfg, sm_dyn).await.map_err(|e| e.to_string())?);
+        nodes.push(crate::ConsensusNode::start(cfg, sm_dyn).await.map_err(|e| e.to_string())?);
     }
 
     let leader_idx = super::wait_for_ready_leader(&nodes, None, 120, 40).await?;

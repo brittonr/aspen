@@ -144,7 +144,7 @@ pub fn receipt(
 }
 
 // r[impl molten.fabric_execution.port_contract]
-pub fn fabric_execution_port_descriptor(profile: &Profile) -> molten_transport_fabric::fabric::FabricPortDescriptor {
+pub fn runner_port_descriptor(profile: &Profile) -> molten_transport_fabric::fabric::FabricPortDescriptor {
     let (determinism, replay) = match profile.profile.descriptor.kind {
         RunnerSpecKind::LiveBoundedProcess => (
             molten_transport_fabric::fabric::DeterminismClass::ExternalEffect,

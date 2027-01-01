@@ -5,13 +5,13 @@ pub(super) const EXPECTED_OCTET_PROFILE_PAYLOAD: &str = "{\"cargo_check_args\":[
 
 // r[verify molten.octet_fail_closed_ci.metadata_hash_parity]
 #[test]
-pub(super) fn octet_metadata_payloads_match_pinned_canonical_field_order() {
+pub(super) fn metadata_payloads_match_pinned_canonical_field_order() {
     let files = [
-        OctetFileHashEntry {
+        LintFileHashEntry {
             hash: Some("b3:cargo".to_string()),
             path: "Cargo.toml".to_string(),
         },
-        OctetFileHashEntry {
+        LintFileHashEntry {
             hash: Some("b3:dylint".to_string()),
             path: "dylint.toml".to_string(),
         },
@@ -20,28 +20,27 @@ pub(super) fn octet_metadata_payloads_match_pinned_canonical_field_order() {
     let cargo_check_args = ["--all-targets".to_string()];
 
     assert_eq!(
-        octet_config_hash_payload(&files, &scope_args, &cargo_check_args).expect("Octet config payload"),
+        lint_config_hash_payload(&files, &scope_args, &cargo_check_args).expect("Octet config payload"),
         EXPECTED_OCTET_CONFIG_PAYLOAD
     );
     assert_eq!(
-        octet_profile_hash_payload(&scope_args, &cargo_check_args, "human", "b3:config")
-            .expect("Octet profile payload"),
+        lint_profile_hash_payload(&scope_args, &cargo_check_args, "human", "b3:config").expect("Octet profile payload"),
         EXPECTED_OCTET_PROFILE_PAYLOAD
     );
 }
 
 // r[verify molten.octet_fail_closed_ci.metadata_hash_parity]
 #[test]
-pub(super) fn octet_metadata_hash_changes_when_effective_input_changes() {
-    let files = [OctetFileHashEntry {
+pub(super) fn metadata_hash_changes_when_effective_input_changes() {
+    let files = [LintFileHashEntry {
         hash: Some("b3:cargo".to_string()),
         path: "Cargo.toml".to_string(),
     }];
     let scope_args = ["-p".to_string(), "molten".to_string()];
     let all_targets = ["--all-targets".to_string()];
     let library_only = ["--lib".to_string()];
-    let original = octet_config_hash_payload(&files, &scope_args, &all_targets).expect("original payload");
-    let changed = octet_config_hash_payload(&files, &scope_args, &library_only).expect("changed payload");
+    let original = lint_config_hash_payload(&files, &scope_args, &all_targets).expect("original payload");
+    let changed = lint_config_hash_payload(&files, &scope_args, &library_only).expect("changed payload");
 
     assert_ne!(b3_full_hash(&original), b3_full_hash(&changed));
 }
@@ -55,7 +54,7 @@ pub(super) fn strict_profile_denies_warning_only_status() {
     let _workspace = pin_built_workspace();
     let dir = temp_dir("warning-only");
     write_artifacts(&dir, warning_status_json(), warning_summary(), object_corpus_json());
-    let evaluation = evaluate_octet_gate(&input(&dir)).expect("evaluate octet gate");
+    let evaluation = run_lint_check(&input(&dir)).expect("evaluate octet gate");
 
     assert_eq!(evaluation.decision, "deny");
     assert!(evaluation.diagnostics.iter().any(|diagnostic| diagnostic.contains("warning-only")));
@@ -67,7 +66,7 @@ pub(super) fn strict_profile_passes_clean_status_with_required_artifacts() {
     let _workspace = pin_built_workspace();
     let dir = temp_dir("clean");
     write_artifacts(&dir, clean_status_json(), clean_summary(), object_corpus_json());
-    let evaluation = evaluate_octet_gate(&input(&dir)).expect("evaluate octet gate");
+    let evaluation = run_lint_check(&input(&dir)).expect("evaluate octet gate");
 
     assert_eq!(evaluation.decision, "pass");
     assert!(evaluation.diagnostics.is_empty());
@@ -79,7 +78,7 @@ pub(super) fn strict_profile_accepts_replay_inventory_for_shell_critical_paths()
     let _workspace = pin_built_workspace();
     let dir = temp_dir("clean-replay-critical-paths");
     write_artifacts(&dir, clean_status_json(), clean_summary(), object_corpus_with_replay_inventory_json());
-    let evaluation = evaluate_octet_gate(&input(&dir)).expect("evaluate octet gate");
+    let evaluation = run_lint_check(&input(&dir)).expect("evaluate octet gate");
 
     assert_eq!(evaluation.decision, "pass");
     assert!(evaluation.diagnostics.is_empty());
@@ -91,7 +90,7 @@ pub(super) fn strict_profile_denies_missing_replay_inventory_critical_paths() {
     let _workspace = pin_built_workspace();
     let dir = temp_dir("missing-replay-critical-paths");
     write_artifacts(&dir, clean_status_json(), clean_summary(), object_corpus_without_critical_inventory_json());
-    let evaluation = evaluate_octet_gate(&input(&dir)).expect("evaluate octet gate");
+    let evaluation = run_lint_check(&input(&dir)).expect("evaluate octet gate");
 
     assert_eq!(evaluation.decision, "deny");
     assert!(evaluation.diagnostics.iter().any(|diagnostic| diagnostic.contains("required critical paths")));
@@ -100,8 +99,8 @@ pub(super) fn strict_profile_denies_missing_replay_inventory_critical_paths() {
 #[test]
 pub(super) fn source_gate_validation_accepts_clean_strict_receipt() {
     let _workspace = pin_built_workspace();
-    let gate = synthetic_clean_octet_gate_receipt_for_tests().expect("clean gate fixture");
-    let validation = validate_octet_source_gate(&OctetSourceGateValidationInput {
+    let gate = synthetic_clean_lint_receipt_for_tests().expect("clean gate fixture");
+    let validation = verify_tree_lint_check(&SourceCheckValidationInput {
         consumer: "node-startup".to_string(),
         subject_ref: test_ref("node-config"),
         receipt_value: Some(gate),
@@ -119,7 +118,7 @@ pub(super) fn source_gate_validation_accepts_clean_strict_receipt() {
 pub(super) fn unqualified_fixture_gate_is_denied_by_every_source_gate_consumer() {
     let fixture = UnqualifiedFixtureGate::new("dogfood:local-node").expect("fixture gate");
     for consumer in SOURCE_GATE_CONSUMERS {
-        let validation = validate_octet_source_gate(&OctetSourceGateValidationInput {
+        let validation = verify_tree_lint_check(&SourceCheckValidationInput {
             consumer: (*consumer).to_string(),
             subject_ref: test_ref("subject"),
             receipt_value: Some(fixture.value().clone()),
@@ -129,12 +128,9 @@ pub(super) fn unqualified_fixture_gate_is_denied_by_every_source_gate_consumer()
         assert_eq!(validation.decision, "deny", "{consumer}");
         assert_eq!(validation.gate_receipt_ref, None, "{consumer}: fixture is not an Octet gate receipt");
     }
-    validate_produced_octet_gate_receipt(fixture.value()).expect_err("produced-gate validation rejects fixture");
-    let clean = synthetic_clean_octet_gate_receipt_for_tests().expect("clean gate fixture");
-    assert_eq!(
-        validate_produced_octet_gate_receipt(&clean).expect("strict receipt"),
-        canonical_hash(&clean).expect("ref")
-    );
+    verify_produced_lint_receipt(fixture.value()).expect_err("produced-gate validation rejects fixture");
+    let clean = synthetic_clean_lint_receipt_for_tests().expect("clean gate fixture");
+    assert_eq!(verify_produced_lint_receipt(&clean).expect("strict receipt"), canonical_hash(&clean).expect("ref"));
     assert_ne!(fixture.gate_ref(), canonical_hash(&clean).expect("ref"));
 }
 
@@ -147,7 +143,7 @@ pub(super) fn source_gate_validation_denies_receipt_without_source_scope_coverag
         .cloned()
         .collect::<Vec<_>>();
     let gate = clean_gate_receipt_with_checks(&legacy_checks);
-    let validation = validate_octet_source_gate(&OctetSourceGateValidationInput {
+    let validation = verify_tree_lint_check(&SourceCheckValidationInput {
         consumer: "node-startup".to_string(),
         subject_ref: test_ref("node-config"),
         receipt_value: Some(gate),
@@ -161,8 +157,8 @@ pub(super) fn source_gate_validation_denies_receipt_without_source_scope_coverag
 
 #[test]
 pub(super) fn source_gate_validation_denies_unsupported_custom_source_scope() {
-    let gate = synthetic_clean_octet_gate_receipt_for_tests().expect("clean gate fixture");
-    let validation = validate_octet_source_gate(&OctetSourceGateValidationInput {
+    let gate = synthetic_clean_lint_receipt_for_tests().expect("clean gate fixture");
+    let validation = verify_tree_lint_check(&SourceCheckValidationInput {
         consumer: "node-startup".to_string(),
         subject_ref: test_ref("node-config"),
         receipt_value: Some(gate),
@@ -183,7 +179,7 @@ pub(super) fn source_gate_validation_denies_unsupported_custom_source_scope() {
 pub(super) fn source_gate_validation_denies_noncanonical_artifact_ref() {
     let _workspace = pin_built_workspace();
     let gate = clean_gate_receipt_with_fingerprint_ref("blake3:test-fingerprint", PASS_CHECKS);
-    let validation = validate_octet_source_gate(&OctetSourceGateValidationInput {
+    let validation = verify_tree_lint_check(&SourceCheckValidationInput {
         consumer: "node-startup".to_string(),
         subject_ref: test_ref("node-config"),
         receipt_value: Some(gate),
@@ -205,8 +201,8 @@ pub(super) fn source_gate_validation_denies_warning_or_missing_receipts() {
     let _workspace = pin_built_workspace();
     let dir = temp_dir("source-gate-warning");
     write_artifacts(&dir, warning_status_json(), warning_summary(), object_corpus_json());
-    let gate = evaluate_octet_gate(&input(&dir)).expect("warning gate");
-    let denied = validate_octet_source_gate(&OctetSourceGateValidationInput {
+    let gate = run_lint_check(&input(&dir)).expect("warning gate");
+    let denied = verify_tree_lint_check(&SourceCheckValidationInput {
         consumer: "job-remote-admission".to_string(),
         subject_ref: test_ref("job"),
         receipt_value: Some(gate.receipt_value),
@@ -216,7 +212,7 @@ pub(super) fn source_gate_validation_denies_warning_or_missing_receipts() {
     assert_eq!(denied.decision, "deny");
     assert!(denied.diagnostics.iter().any(|diagnostic| diagnostic.contains("decision is deny")));
 
-    let missing = validate_octet_source_gate(&OctetSourceGateValidationInput {
+    let missing = verify_tree_lint_check(&SourceCheckValidationInput {
         consumer: "upgrade-plan".to_string(),
         subject_ref: test_ref("plan"),
         receipt_value: None,
@@ -229,7 +225,7 @@ pub(super) fn source_gate_validation_denies_warning_or_missing_receipts() {
 #[test]
 pub(super) fn source_gate_validation_denies_stale_or_tampered_receipt() {
     let _workspace = pin_built_workspace();
-    let stale = octet_gate_receipt_value(OctetGateReceiptInput {
+    let stale = lint_attestation_value(LintAttestationInput {
         decision: "pass",
         policy_ref: &test_ref("policy"),
         command_ref: Some("blake3:test-command"),
@@ -270,7 +266,7 @@ pub(super) fn source_gate_validation_denies_stale_or_tampered_receipt() {
             },
         ],
     });
-    let stale_validation = validate_octet_source_gate(&OctetSourceGateValidationInput {
+    let stale_validation = verify_tree_lint_check(&SourceCheckValidationInput {
         consumer: "node-startup".to_string(),
         subject_ref: test_ref("node"),
         receipt_value: Some(stale),
@@ -281,7 +277,7 @@ pub(super) fn source_gate_validation_denies_stale_or_tampered_receipt() {
     assert!(stale_validation.diagnostics.iter().any(|diagnostic| diagnostic.contains("config hash")));
 
     let tampered = clean_gate_receipt_with_fingerprint_ref("not-a-ref", PASS_CHECKS);
-    let tampered_validation = validate_octet_source_gate(&OctetSourceGateValidationInput {
+    let tampered_validation = verify_tree_lint_check(&SourceCheckValidationInput {
         consumer: "node-startup".to_string(),
         subject_ref: test_ref("node"),
         receipt_value: Some(tampered),

@@ -55,7 +55,7 @@ fn public_logical_restore_denies_corrupt_missing_and_revoked_state_before_activa
                 }
                 std::fs::write(
                     fixture.workspace.join("descriptor.preserves"),
-                    molten::world_snapshot::canonical_snapshot_descriptor(&descriptor)?.bytes,
+                    molten::world_snapshot::canonical_checkpoint_descriptor(&descriptor)?.bytes,
                 )?;
             }
         }
@@ -101,7 +101,7 @@ fn public_opaque_machine_restore_remains_denied_without_an_admitted_adapter() ->
         .map(|kind| opaque_component(*kind)).collect::<FixtureResult<Vec<_>>>()?;
     std::fs::write(
         fixture.workspace.join("descriptor.preserves"),
-        molten::world_snapshot::canonical_snapshot_descriptor(&descriptor)?.bytes,
+        molten::world_snapshot::canonical_checkpoint_descriptor(&descriptor)?.bytes,
     )?;
     let output = fixture.restore(&fixture.workspace.join("opaque-receipt.preserves"))?;
     assert!(!output.status.success());

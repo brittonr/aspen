@@ -3,7 +3,7 @@ impl super::Database<'_> {
         &mut self,
         input: super::FinalizeInput<'_>,
         admission: &mut impl super::super::WitnessRecheck,
-    ) -> molten_node_host::error::Result<molten_world_head::WorldHeadMutationOutcome> {
+    ) -> molten_node_host::error::Result<molten_world_head::TipMutationOutcome> {
         input.stage.validate()?;
         if input.claim.claim_ref != input.stage.staged.transition.claim_ref
             || input.claim.bytes != input.stage.claim_bytes
@@ -17,13 +17,13 @@ impl super::Database<'_> {
             return repeated(&write, &input);
         }
         if observed != input.stage.staged.transition.before {
-            return Ok(molten_world_head::WorldHeadMutationOutcome::Stale);
+            return Ok(molten_world_head::TipMutationOutcome::Stale);
         }
         let plan = admit(&write, &input, admission, observed)?;
         persist(&write, &input, plan)?;
         Ok(match write.commit() {
-            Ok(()) => molten_world_head::WorldHeadMutationOutcome::Applied,
-            Err(_) => molten_world_head::WorldHeadMutationOutcome::Uncertain,
+            Ok(()) => molten_world_head::TipMutationOutcome::Applied,
+            Err(_) => molten_world_head::TipMutationOutcome::Uncertain,
         })
     }
 }
@@ -31,12 +31,12 @@ impl super::Database<'_> {
 fn repeated(
     write: &redb::WriteTransaction,
     input: &super::FinalizeInput<'_>,
-) -> molten_node_host::error::Result<molten_world_head::WorldHeadMutationOutcome> {
+) -> molten_node_host::error::Result<molten_world_head::TipMutationOutcome> {
     let receipts = write.open_table(super::WORLD_WITNESS_RECEIPTS).map_err(super::failure)?;
     let Some(bytes) =
         redb::ReadableTable::get(&receipts, input.stage.operation_ref.as_str()).map_err(super::failure)?
     else {
-        return Ok(molten_world_head::WorldHeadMutationOutcome::Stale);
+        return Ok(molten_world_head::TipMutationOutcome::Stale);
     };
     let receipt = super::super::records::receipt::parse(bytes.value())?;
     let transition = &input.stage.staged.transition;
@@ -51,7 +51,7 @@ fn repeated(
             && highest.subject.generation == transition.after.generation
     });
     if !is_stage_match || !is_decisions_match || !is_highest_match {
-        return Ok(molten_world_head::WorldHeadMutationOutcome::Stale);
+        return Ok(molten_world_head::TipMutationOutcome::Stale);
     }
     let receipt_ref = molten_preserves_shell::content_ref_from_bytes(bytes.value());
     let transitions = write.open_table(super::TRANSITIONS).map_err(super::failure)?;
@@ -62,9 +62,9 @@ fn repeated(
             .map(|stored| stored.value())
             == Some(bytes.value())
         {
-            molten_world_head::WorldHeadMutationOutcome::AlreadyApplied
+            molten_world_head::TipMutationOutcome::AlreadyApplied
         } else {
-            molten_world_head::WorldHeadMutationOutcome::Stale
+            molten_world_head::TipMutationOutcome::Stale
         },
     )
 }
@@ -127,7 +127,7 @@ fn persist(
     plan: molten_core::world_witness::FinalizationPlan,
 ) -> molten_node_host::error::Result<()> {
     let highest_bytes = plan.currentness.highest.as_ref().map(super::super::records::canonical_highest).transpose()?;
-    let (_, after) = molten_world_head::canonical_world_head_state(&plan.transition.after)?;
+    let (_, after) = molten_world_head::canonical_tip_state(&plan.transition.after)?;
     let role = if plan.currentness.profile == molten_core::world_witness::AssuranceProfile::IndependentWitnessV1 {
         super::super::records::RoleDecision::Reserved
     } else {

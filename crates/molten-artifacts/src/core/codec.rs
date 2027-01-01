@@ -135,7 +135,7 @@ pub(in super::super) fn parse_checks(value: &RailValue) -> Result<Vec<String>> {
     let mut names = Vec::with_capacity(parsed.len());
     for check in parsed {
         if check.status != "pass" && check.status != "fail" {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "artifact registry check {} has status {}",
                 check.name, check.status
             )));

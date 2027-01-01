@@ -3,9 +3,7 @@
 //! `Failure::from_kernel`; clock-port failures keep their own `Failure` and class.
 
 /// A kernel refusal as the `Failure` the pre-extraction shell produced.
-pub(super) fn coordination_failure(
-    error: molten_coordination_core::denial::CoordinationError,
-) -> crate::failures::Failure {
+pub(super) fn coordination_failure(error: molten_coordination_core::denial::ControlError) -> crate::failures::Failure {
     crate::failures::Failure::from_kernel(error)
 }
 
@@ -26,27 +24,27 @@ pub(super) fn validate_coordination_ref(value: &str, label: &str) -> crate::fail
 }
 
 pub fn coordination_service_manifest_value(
-    input: &molten_coordination_core::charter::CoordinationServiceManifestInput,
+    input: &molten_coordination_core::charter::ControlServiceManifestInput,
 ) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
-    molten_coordination_core::charter::coordination_service_manifest_value(input).map_err(coordination_failure)
+    molten_coordination_core::charter::control_service_manifest_value(input).map_err(coordination_failure)
 }
 
 pub fn parse_coordination_service_manifest(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::failures::Result<molten_coordination_core::charter::CoordinationServiceManifest> {
-    molten_coordination_core::charter::parse_coordination_service_manifest(value).map_err(coordination_failure)
+) -> crate::failures::Result<molten_coordination_core::charter::ControlServiceManifest> {
+    molten_coordination_core::charter::parse_control_service_manifest(value).map_err(coordination_failure)
 }
 
 pub fn coordination_request_value(
-    input: &molten_coordination_core::petition::CoordinationRequestInput,
+    input: &molten_coordination_core::petition::ControlRequestInput,
 ) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
-    molten_coordination_core::petition::coordination_request_value(input).map_err(coordination_failure)
+    molten_coordination_core::petition::control_request_value(input).map_err(coordination_failure)
 }
 
 pub fn parse_coordination_request(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::failures::Result<molten_coordination_core::petition::CoordinationRequest> {
-    molten_coordination_core::petition::parse_coordination_request(value).map_err(coordination_failure)
+) -> crate::failures::Result<molten_coordination_core::petition::ControlRequest> {
+    molten_coordination_core::petition::parse_control_request(value).map_err(coordination_failure)
 }
 
 pub fn fencing_token_value(
@@ -67,64 +65,64 @@ pub fn parse_fencing_token(
 }
 
 pub fn coordination_state_snapshot_value(
-    state: &molten_coordination_core::committed::CoordinationState,
+    state: &molten_coordination_core::committed::ControlState,
 ) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
-    molten_coordination_core::capture::coordination_state_snapshot_value(state).map_err(coordination_failure)
+    molten_coordination_core::capture::control_state_snapshot_value(state).map_err(coordination_failure)
 }
 
 pub fn parse_coordination_state_snapshot(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::failures::Result<molten_coordination_core::capture::CoordinationStateSnapshot> {
-    molten_coordination_core::capture::parse_coordination_state_snapshot(value).map_err(coordination_failure)
+) -> crate::failures::Result<molten_coordination_core::capture::ControlStateSnapshot> {
+    molten_coordination_core::capture::parse_control_state_snapshot(value).map_err(coordination_failure)
 }
 
 pub fn coordination_status_assertion_value(
     input: molten_coordination_core::projection::StatusAssertionInput<'_>,
 ) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
-    molten_coordination_core::projection::coordination_status_assertion_value(input).map_err(coordination_failure)
+    molten_coordination_core::projection::control_status_assertion_value(input).map_err(coordination_failure)
 }
 
 pub fn parse_coordination_status_assertion(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::failures::Result<molten_coordination_core::projection::CoordinationStatusAssertion> {
-    molten_coordination_core::projection::parse_coordination_status_assertion(value).map_err(coordination_failure)
+) -> crate::failures::Result<molten_coordination_core::projection::ControlStatusAssertion> {
+    molten_coordination_core::projection::parse_control_status_assertion(value).map_err(coordination_failure)
 }
 
 pub fn coordination_receipt_value(
     input: molten_coordination_core::voucher::ReceiptValueInput<'_>,
 ) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
-    molten_coordination_core::voucher::coordination_receipt_value(input).map_err(coordination_failure)
+    molten_coordination_core::voucher::control_receipt_value(input).map_err(coordination_failure)
 }
 
 pub fn parse_coordination_receipt(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::failures::Result<molten_coordination_core::voucher::CoordinationReceipt> {
-    molten_coordination_core::voucher::parse_coordination_receipt(value).map_err(coordination_failure)
+) -> crate::failures::Result<molten_coordination_core::voucher::ControlReceipt> {
+    molten_coordination_core::voucher::parse_control_receipt(value).map_err(coordination_failure)
 }
 
 pub fn coordination_apply_report_value(
     input: molten_coordination_core::tally::ApplyReportValueInput<'_>,
 ) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
-    molten_coordination_core::tally::coordination_apply_report_value(input).map_err(coordination_failure)
+    molten_coordination_core::tally::control_apply_report_value(input).map_err(coordination_failure)
 }
 
 pub fn parse_coordination_apply_report(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::failures::Result<molten_coordination_core::tally::CoordinationApplyReport> {
-    molten_coordination_core::tally::parse_coordination_apply_report(value).map_err(coordination_failure)
+) -> crate::failures::Result<molten_coordination_core::tally::ControlApplyReport> {
+    molten_coordination_core::tally::parse_control_apply_report(value).map_err(coordination_failure)
 }
 
 // r[impl molten.coordination.batched_control_plane_operations]
 pub fn coordination_batch_envelope_value(
-    input: &molten_coordination_core::grouped::CoordinationBatchEnvelopeInput,
+    input: &molten_coordination_core::grouped::ControlBatchEnvelopeInput,
 ) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
-    molten_coordination_core::grouped::coordination_batch_envelope_value(input).map_err(coordination_failure)
+    molten_coordination_core::grouped::control_batch_envelope_value(input).map_err(coordination_failure)
 }
 
 pub fn parse_coordination_batch_envelope(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::failures::Result<molten_coordination_core::grouped::CoordinationBatchEnvelope> {
-    molten_coordination_core::grouped::parse_coordination_batch_envelope(value).map_err(coordination_failure)
+) -> crate::failures::Result<molten_coordination_core::grouped::ControlBatchEnvelope> {
+    molten_coordination_core::grouped::parse_control_batch_envelope(value).map_err(coordination_failure)
 }
 
 pub fn coordination_supported_services() -> Vec<String> {
@@ -132,11 +130,11 @@ pub fn coordination_supported_services() -> Vec<String> {
 }
 
 pub fn coordination_summary(value: &molten_preserves_core::model::PackedValue) -> crate::failures::Result<String> {
-    molten_coordination_core::digest::coordination_summary(value).map_err(coordination_failure)
+    molten_coordination_core::digest::control_summary(value).map_err(coordination_failure)
 }
 
 pub fn coordination_fixture_manifest_value() -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
-    molten_coordination_core::scripted::coordination_fixture_manifest_value().map_err(coordination_failure)
+    molten_coordination_core::scripted::control_fixture_manifest_value().map_err(coordination_failure)
 }
 
 // r[impl molten.coordination.engine_switchover_gates]
@@ -150,26 +148,18 @@ pub fn coordination_engine_epoch_admission(
 pub fn apply_coordination_request(
     runtime: &mut super::CoordinationRuntime,
     request_value: &molten_preserves_core::model::PackedValue,
-) -> crate::failures::Result<molten_coordination_core::machine::CoordinationApplyResult> {
-    molten_coordination_core::pipeline::apply_coordination_request(
-        runtime,
-        request_value,
-        &crate::quorum::TextCommandScreen,
-    )
-    .map_err(runtime_failure)
+) -> crate::failures::Result<molten_coordination_core::machine::ControlApplyResult> {
+    molten_coordination_core::pipeline::apply_control_request(runtime, request_value, &crate::quorum::TextCommandScreen)
+        .map_err(runtime_failure)
 }
 
 // r[impl molten.coordination.batched_control_plane_operations]
 pub fn apply_coordination_batch(
     runtime: &mut super::CoordinationRuntime,
     envelope_value: &molten_preserves_core::model::PackedValue,
-) -> crate::failures::Result<molten_coordination_core::grouped::CoordinationBatchApplyResult> {
-    molten_coordination_core::grouped::apply_coordination_batch(
-        runtime,
-        envelope_value,
-        &crate::quorum::TextCommandScreen,
-    )
-    .map_err(runtime_failure)
+) -> crate::failures::Result<molten_coordination_core::grouped::ControlBatchApplyResult> {
+    molten_coordination_core::grouped::apply_control_batch(runtime, envelope_value, &crate::quorum::TextCommandScreen)
+        .map_err(runtime_failure)
 }
 
 /// Builds a live coordination runtime on the built-in single-process control-registry group,
@@ -223,12 +213,11 @@ pub fn new_coordination_simulation_runtime(
 }
 
 /// Runs the deterministic coordination fixture on a simulation runtime frozen at tick zero.
-pub fn run_coordination_fixture() -> crate::failures::Result<molten_coordination_core::machine::CoordinationFixtureRun>
-{
+pub fn run_coordination_fixture() -> crate::failures::Result<molten_coordination_core::machine::ControlFixtureRun> {
     let manifest_value = coordination_fixture_manifest_value()?;
     let mut runtime =
         new_coordination_simulation_runtime(&manifest_value, super::pacing::CoordinationClock::simulation_fixture())?;
-    molten_coordination_core::scripted::run_coordination_fixture(
+    molten_coordination_core::scripted::run_control_fixture(
         &mut runtime,
         &manifest_value,
         &crate::quorum::TextCommandScreen,

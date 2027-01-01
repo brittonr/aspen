@@ -15,7 +15,7 @@ mod allowlist;
 
 use std::os::unix::fs::FileTypeExt;
 
-pub use accept::VaultUnixServer;
+pub use accept::AuthorityUnixServer;
 pub use allowlist::PeerCredential;
 pub use allowlist::PeerCredentialPolicy;
 use http_body_util::BodyExt;
@@ -67,7 +67,7 @@ pub fn validate_symlink_safe_socket_path(socket_path: &std::path::Path) -> core:
     Ok(())
 }
 
-/// Send one JSON HTTP/1.1 request over an `AF_UNIX` socket to [`VaultUnixServer`].
+/// Send one JSON HTTP/1.1 request over an `AF_UNIX` socket to [`AuthorityUnixServer`].
 ///
 /// # Errors
 /// Returns a diagnostic if connecting, sending, or decoding the JSON response fails.
@@ -76,7 +76,7 @@ pub async fn send_unix_http_request(
     method: hyper::Method,
     path: &str,
     body: Option<&serde_json::Value>,
-) -> core::result::Result<crate::VaultClientReply, String> {
+) -> core::result::Result<crate::AuthorityClientReply, String> {
     let stream = tokio::net::UnixStream::connect(socket_path)
         .await
         .map_err(|err| format!("cannot connect to vault AF_UNIX socket {}: {err}", socket_path.display()))?;
@@ -109,5 +109,5 @@ pub async fn send_unix_http_request(
     conn_task.abort();
     let parsed: serde_json::Value =
         serde_json::from_slice(&bytes).map_err(|err| format!("vault AF_UNIX response is not valid JSON: {err}"))?;
-    Ok(crate::VaultClientReply { status, body: parsed })
+    Ok(crate::AuthorityClientReply { status, body: parsed })
 }

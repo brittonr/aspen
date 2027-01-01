@@ -11,7 +11,7 @@ pub(super) fn validate_keys(trust: &super::wire::Trust) -> molten_node_host::err
 
 pub(super) fn authorize<C>(
     authority: &super::Current<C>,
-    claim: &molten_world_head::CanonicalWorldHeadClaim,
+    claim: &molten_world_head::CanonicalTipClaim,
     trust: &super::wire::Trust,
     credential: &super::wire::Credential,
     now: u64,
@@ -69,7 +69,7 @@ struct Context<'a> {
 
 fn verify_holder<C>(
     authority: &super::Current<C>,
-    claim: &molten_world_head::CanonicalWorldHeadClaim,
+    claim: &molten_world_head::CanonicalTipClaim,
     credential: &super::wire::Credential,
     context: Context<'_>,
 ) -> molten_node_host::error::Result<String> {

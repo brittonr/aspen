@@ -6,7 +6,7 @@ mod mux;
 use super::*;
 
 #[test]
-fn raft_4_1_rejects_overlapping_uncommitted_config_changes_and_supports_rollback() {
+fn reconfig_4_1_rejects_overlapping_uncommitted_config_changes_and_supports_rollback() {
     let mut mem = crate::reconfig::DynamicMembershipState::new_ha(
         ["aspen1".to_string(), "aspen3".to_string(), "aspen4".to_string()],
         [],
@@ -57,7 +57,7 @@ fn raft_4_1_rejects_overlapping_uncommitted_config_changes_and_supports_rollback
 }
 
 #[test]
-fn raft_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
+fn reconfig_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
     let mut mem = crate::reconfig::DynamicMembershipState::new_ha(
         ["aspen1".to_string(), "aspen3".to_string(), "aspen4".to_string()],
         [],
@@ -129,7 +129,7 @@ fn raft_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
 }
 
 #[test]
-fn raft_4_1_zero_downtime_voter_handoff_aspen3_to_aspen2_preserves_quorum_at_every_step() {
+fn reconfig_4_1_zero_downtime_voter_handoff_aspen3_to_aspen2_preserves_quorum_at_every_step() {
     let mut mem = crate::reconfig::DynamicMembershipState::new_ha(
         ["aspen1".to_string(), "aspen3".to_string(), "aspen4".to_string()],
         [],

@@ -14,7 +14,7 @@ mod tests;
 
 pub use durable::ControlRegistryStoreStatus;
 pub use durable::control_registry_store_status;
-pub use durable::persist_control_registry_runtime;
+pub use durable::persist_control_registry;
 pub use molten_coordination_core::roster::*;
 pub use molten_coordination_core::vocab::READ_CONSISTENCY_LINEARIZABLE;
 pub use molten_coordination_core::vocab::READ_CONSISTENCY_LOCAL_COMMITTED;
@@ -140,11 +140,11 @@ pub fn propose_control_registry_command(
 }
 
 // r[impl molten.consensus_engine_traits.pure_transition_core]
-pub fn propose_control_registry_transition_core(
+pub fn propose_control_registry_transition_kernel(
     runtime: &ControlRegistryRuntime,
     envelope_value: &PackedValue,
 ) -> Result<ControlRegistryTransition> {
-    molten_coordination_core::roster::propose_control_registry_transition_core(
+    molten_coordination_core::roster::propose_control_registry_transition_kernel(
         runtime,
         envelope_value,
         &TextCommandScreen,

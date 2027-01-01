@@ -34,8 +34,8 @@ fn receipt_backed_policy_denies_raw_compatibility_tuples() {
         requirements: vec![requirement(REQUIREMENT_ID, "evidence", true)],
         coverage: vec![CoverageInput {
             requirement_id: REQUIREMENT_ID.to_string(),
-            positive: vec![evidence("positive")],
-            negative: vec![evidence("negative")],
+            positive: vec![artifact("positive")],
+            negative: vec![artifact("negative")],
             exemption: None,
         }],
         require_receipt_backed: true,
@@ -122,7 +122,7 @@ fn a_receipt_with_a_dropped_run_diagnostic_is_rejected() {
 #[test]
 fn aggregate_proof_requires_all_children_and_subjects() {
     let subject = local_ref("subject");
-    let manifest = build_aggregate_proof_manifest(&AggregateProofInput {
+    let manifest = build_aggregate_manifest(&AggregateInput {
         manifest_id: "proof:complete".to_string(),
         subject_ref: subject.clone(),
         required_obligation_ids: vec!["validation".to_string(), "negative".to_string()],
@@ -133,7 +133,7 @@ fn aggregate_proof_requires_all_children_and_subjects() {
     })
     .expect("aggregate proof");
     assert_eq!(manifest.decision, "pass");
-    let stale = build_aggregate_proof_manifest(&AggregateProofInput {
+    let stale = build_aggregate_manifest(&AggregateInput {
         manifest_id: "proof:stale".to_string(),
         subject_ref: subject,
         required_obligation_ids: vec!["validation".to_string(), "negative".to_string(), "replay".to_string()],
@@ -147,7 +147,7 @@ fn aggregate_proof_requires_all_children_and_subjects() {
 #[test]
 fn layered_proof_denies_cycles_and_readback_pass_promotion() {
     let subject = local_ref("layered-subject");
-    let pass = build_layered_proof_manifest(&LayeredProofInput {
+    let pass = build_layered_manifest(&LayeredInput {
         subject_ref: subject.clone(),
         layers: vec![
             proof_layer("core", "pure-core", &subject, Vec::new()),
@@ -160,7 +160,7 @@ fn layered_proof_denies_cycles_and_readback_pass_promotion() {
     assert_eq!(pass.decision, "pass");
     let mut readback = proof_layer("readback", "operator-readback", &subject, vec!["release".to_string()]);
     readback.decision = "pass".to_string();
-    let deny = build_layered_proof_manifest(&LayeredProofInput {
+    let deny = build_layered_manifest(&LayeredInput {
         subject_ref: subject,
         layers: vec![readback],
     })

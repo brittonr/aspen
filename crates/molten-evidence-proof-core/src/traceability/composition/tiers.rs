@@ -12,21 +12,21 @@ use crate::prelude::*;
 const LAYERED_DIAGNOSTICS: &str = "layered proof diagnostics";
 
 /// Proof layers keyed by id.
-pub type LayersById<'a> = alloc::collections::BTreeMap<String, &'a ProofLayerInput>;
+pub type LayersById<'a> = alloc::collections::BTreeMap<String, &'a LayerInput>;
 
 /// Composes proof layers over one subject; a stale, misdirected, unsupported, denied-child or
 /// cyclic link denies the manifest.
 // r[impl molten.evidence_gates.layered_proof_sound_composition]
-pub fn build_layered_proof_manifest(input: &LayeredProofInput) -> Result<LayeredProofManifest> {
+pub fn build_layered_manifest(input: &LayeredInput) -> Result<LayeredManifest> {
     validate_ref(&input.subject_ref, "layered proof subject")?;
     ensure_count_at_most(input.layers.len(), MAX_PROOF_LAYERS, "proof layers")?;
-    let mut diagnostics = layered_proof_diagnostics(input)?;
+    let mut diagnostics = layered_diagnostics(input)?;
     diagnostics.sort();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let mut layers = input.layers.clone();
     layers.sort_by(|left, right| left.id.cmp(&right.id));
-    let value = layered_proof_value(&input.subject_ref, &layers, decision, &diagnostics)?;
-    Ok(LayeredProofManifest {
+    let value = layered_manifest_value(&input.subject_ref, &layers, decision, &diagnostics)?;
+    Ok(LayeredManifest {
         decision: decision.to_owned(),
         subject_ref: input.subject_ref.clone(),
         layers,
@@ -36,7 +36,7 @@ pub fn build_layered_proof_manifest(input: &LayeredProofInput) -> Result<Layered
     })
 }
 
-fn layered_proof_diagnostics(input: &LayeredProofInput) -> Result<Vec<String>> {
+fn layered_diagnostics(input: &LayeredInput) -> Result<Vec<String>> {
     let max_diagnostics = diagnostic_bound(&input.layers)?;
     let mut diagnostics = Vec::with_capacity(input.layers.len().saturating_add(1));
     let mut sink = Sink::new(&mut diagnostics, max_diagnostics, LAYERED_DIAGNOSTICS);
@@ -68,7 +68,7 @@ fn layered_proof_diagnostics(input: &LayeredProofInput) -> Result<Vec<String>> {
     Ok(diagnostics)
 }
 
-fn diagnostic_bound(layers: &[ProofLayerInput]) -> Result<usize> {
+fn diagnostic_bound(layers: &[LayerInput]) -> Result<usize> {
     let layer_diagnostics =
         checked_mul_count(layers.len(), MAX_LAYER_DIRECT_DIAGNOSTICS_PER_LAYER, LAYERED_DIAGNOSTICS)?;
     let child_count = layers
@@ -83,7 +83,7 @@ fn diagnostic_bound(layers: &[ProofLayerInput]) -> Result<usize> {
 /// Stale, wrong-subject, unsupported-role, and denied-child diagnostics for one layer's child
 /// links.
 fn child_link_diagnostics(
-    layer: &ProofLayerInput,
+    layer: &LayerInput,
     by_id: &LayersById<'_>,
     denied: &alloc::collections::BTreeSet<String>,
     sink: &mut Sink<'_>,
@@ -106,7 +106,7 @@ fn child_link_diagnostics(
     Ok(())
 }
 
-fn validate_layer(layer: &ProofLayerInput) -> Result<()> {
+fn validate_layer(layer: &LayerInput) -> Result<()> {
     validate_text("proof layer id", &layer.id)?;
     validate_layer_role(&layer.role)?;
     validate_ref(&layer.subject_ref, "proof layer subject")?;
@@ -148,7 +148,7 @@ pub fn layer_cycles(by_id: &LayersById<'_>) -> Result<Vec<String>> {
     let mut cycles = alloc::collections::BTreeSet::new();
     let mut finished = alloc::collections::BTreeSet::new();
     let mut active = alloc::collections::BTreeSet::new();
-    let mut path: Vec<(&String, &ProofLayerInput, usize)> = Vec::with_capacity(by_id.len());
+    let mut path: Vec<(&String, &LayerInput, usize)> = Vec::with_capacity(by_id.len());
     for (root_id, root_layer) in by_id {
         if finished.contains(root_id) {
             continue;
@@ -203,9 +203,9 @@ fn role_can_bind(parent: &str, child: &str) -> bool {
     }
 }
 
-fn layered_proof_value(
+fn layered_manifest_value(
     subject_ref: &str,
-    layers: &[ProofLayerInput],
+    layers: &[LayerInput],
     decision: &str,
     diagnostics: &[String],
 ) -> Result<molten_preserves_core::model::PackedValue> {
@@ -225,7 +225,7 @@ fn layered_proof_value(
     ]))
 }
 
-fn layer_value(layer: &ProofLayerInput) -> Result<molten_preserves_core::model::PackedValue> {
+fn layer_value(layer: &LayerInput) -> Result<molten_preserves_core::model::PackedValue> {
     Ok(molten_preserves_core::build::record("layer", vec![
         molten_preserves_core::build::record("id", vec![molten_preserves_core::build::string(&layer.id)]),
         molten_preserves_core::build::record("role", vec![molten_preserves_core::build::string(&layer.role)]),

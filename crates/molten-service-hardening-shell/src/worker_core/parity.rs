@@ -12,7 +12,7 @@ use goldens::*;
 
 use super::*;
 
-type ServiceLifecycleReceipt = crate::registry::ServiceLifecycleReceipt;
+type UnitLifecycleReceipt = crate::registry::UnitLifecycleReceipt;
 
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
     molten_preserves_shell::record(label, fields)
@@ -52,7 +52,7 @@ fn evidence() -> EvidenceInput {
 
 fn manifest(service_id: &str, dependencies: Vec<String>) -> IoValue {
     let evidence = evidence();
-    crate::registry::service_manifest_value(&crate::registry::ServiceManifestInput {
+    crate::registry::unit_manifest_value(&crate::registry::UnitManifestInput {
         service_id: service_id.to_string(),
         owner_authority_ref: evidence.authority_refs[0].clone(),
         target_ref: test_ref(&format!("target-{service_id}")),
@@ -67,7 +67,7 @@ fn manifest(service_id: &str, dependencies: Vec<String>) -> IoValue {
 }
 
 fn demand(service_id: &str, manifest_value: &IoValue) -> IoValue {
-    crate::registry::service_demand_value(&crate::registry::ServiceDemandInput {
+    crate::registry::unit_demand_value(&crate::registry::UnitDemandInput {
         demand_id: format!("demand:{service_id}"),
         service_id: service_id.to_string(),
         requester_ref: test_ref("requester"),
@@ -87,7 +87,7 @@ fn suite_of(manifests: Vec<IoValue>, demands: Vec<IoValue>, statuses: Vec<IoValu
     .expect("suite")
 }
 
-fn single_service_suite(service_id: &str, dependencies: Vec<String>) -> IoValue {
+fn single_unit_suite(service_id: &str, dependencies: Vec<String>) -> IoValue {
     let service = manifest(service_id, dependencies);
     let service_demand = demand(service_id, &service);
     suite_of(vec![service], vec![service_demand], Vec::new())
@@ -135,8 +135,8 @@ fn run_with_missing_evidence(update: impl FnOnce(&mut EvidenceInput)) -> Run {
     run_suite_value(&suite).expect("missing evidence emits deny report")
 }
 
-fn receipt(value: &IoValue) -> ServiceLifecycleReceipt {
-    crate::registry::parse_service_lifecycle_receipt(value).expect("lifecycle receipt")
+fn receipt(value: &IoValue) -> UnitLifecycleReceipt {
+    crate::registry::parse_unit_lifecycle_receipt(value).expect("lifecycle receipt")
 }
 
 #[derive(Default)]
@@ -172,11 +172,11 @@ impl Capture {
     }
 }
 
-fn capture_two_service(capture: &mut Capture) -> (IoValue, Run) {
+fn capture_two_unit(capture: &mut Capture) -> (IoValue, Run) {
     capture.row("test_ref(authority)", test_ref("authority"));
     capture.row("synthetic_ref(service-authority)", labelled_ref("service-runtime-fixture-ref", "service-authority"));
-    let two = two_service_suite_value().expect("two");
-    capture.row("two_service_suite_value", hash(&two));
+    let two = two_unit_suite_value().expect("two");
+    capture.row("two_unit_suite_value", hash(&two));
     let run = run_suite_value(&two).expect("run");
     capture.run("two_service", &run);
     capture.row("two_service.replay", format!("{:?}", replay_report(&run.value).expect("replay")));
@@ -200,7 +200,7 @@ fn capture_admission_denials(capture: &mut Capture) {
     });
     capture.run("missing_all", &all_missing);
     capture.row("missing_all.diagnostics", format!("{:?}", receipt(&all_missing.lifecycle_receipts[0]).diagnostics));
-    capture.suite("unmet_dependency", &single_service_suite("svc:frontend", vec!["svc:backend".to_string()]));
+    capture.suite("unmet_dependency", &single_unit_suite("svc:frontend", vec!["svc:backend".to_string()]));
     capture.suite("dependency_cycle", &cycle_suite());
 }
 
@@ -260,15 +260,15 @@ fn capture_prestarted_and_generated(capture: &mut Capture, run: &Run) {
     );
     for count in 0..4_usize {
         let dependencies = (0..count).map(|index| format!("svc:dep-{index}")).collect();
-        capture.suite(&format!("generated_{count}"), &single_service_suite("svc:generated", dependencies));
+        capture.suite(&format!("generated_{count}"), &single_unit_suite("svc:generated", dependencies));
     }
 }
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
-fn every_scenario_keeps_the_shell_refs_and_denials_through_the_facade() {
+fn every_scenario_keeps_the_expected_refs_and_denials_through_the_facade() {
     let mut capture = Capture::default();
-    let (two, run) = capture_two_service(&mut capture);
+    let (two, run) = capture_two_unit(&mut capture);
     capture_admission_denials(&mut capture);
     capture_denials(&mut capture, &two, &run);
     capture_prestarted_and_generated(&mut capture, &run);

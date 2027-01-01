@@ -4,11 +4,11 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-type Result<T, E = crate::denial::ProtocolError> = crate::denial::Result<T, E>;
+type Result<T, E = crate::denial::KernelError> = crate::denial::Result<T, E>;
 type GateEvidence = super::GateEvidence;
-type ProtocolMessage = super::ProtocolMessage;
-type ProtocolOperationReceipt = super::ProtocolOperationReceipt;
-type ProtocolSessionState = super::ProtocolSessionState;
+type ExchangeMessage = super::ExchangeMessage;
+type OperationReceipt = super::OperationReceipt;
+type DialogState = super::DialogState;
 
 pub(super) fn gate_diagnostics(
     parsed: &GateEvidence,
@@ -18,7 +18,7 @@ pub(super) fn gate_diagnostics(
     if parsed.install.decision != "pass" {
         diagnostics.push("protocol session gate requires a passing install receipt".to_string());
     }
-    match super::super::admit::install_protocol_manifest(&parsed.install.manifest, projector) {
+    match super::super::admit::install_exchange_manifest(&parsed.install.manifest, projector) {
         Ok(recomputed) => {
             if recomputed.receipt_ref != parsed.install.receipt_ref {
                 diagnostics.push("protocol install receipt does not replay from manifest".to_string());
@@ -47,7 +47,7 @@ pub(super) fn gate_diagnostics(
     Ok(diagnostics)
 }
 
-fn initial_state_diagnostics(parsed: &GateEvidence, state: &ProtocolSessionState) -> Vec<String> {
+fn initial_state_diagnostics(parsed: &GateEvidence, state: &DialogState) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(4);
     if state.protocol_ref != parsed.install.manifest.manifest_ref {
         diagnostics.push(format!("initial state {} protocol does not match install", state.state_ref));
@@ -64,7 +64,7 @@ fn initial_state_diagnostics(parsed: &GateEvidence, state: &ProtocolSessionState
     diagnostics
 }
 
-fn message_diagnostics(parsed: &GateEvidence, message: &ProtocolMessage) -> Vec<String> {
+fn message_diagnostics(parsed: &GateEvidence, message: &ExchangeMessage) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(4);
     let manifest = &parsed.install.manifest;
     if message.protocol_ref != manifest.manifest_ref {
@@ -82,7 +82,7 @@ fn message_diagnostics(parsed: &GateEvidence, message: &ProtocolMessage) -> Vec<
     diagnostics
 }
 
-fn operation_diagnostics(parsed: &GateEvidence, receipt: &ProtocolOperationReceipt) -> Result<Vec<String>> {
+fn operation_diagnostics(parsed: &GateEvidence, receipt: &OperationReceipt) -> Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(8);
     let reference = &receipt.receipt_ref;
     if !matches!(receipt.decision.as_str(), "pass" | "deny") {
@@ -120,7 +120,7 @@ fn operation_diagnostics(parsed: &GateEvidence, receipt: &ProtocolOperationRecei
     Ok(diagnostics)
 }
 
-fn prior_diagnostics(receipt: &ProtocolOperationReceipt, prior: &ProtocolSessionState) -> Vec<String> {
+fn prior_diagnostics(receipt: &OperationReceipt, prior: &DialogState) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(3);
     let reference = &receipt.receipt_ref;
     if receipt.session_id != prior.session_id {
@@ -136,9 +136,9 @@ fn prior_diagnostics(receipt: &ProtocolOperationReceipt, prior: &ProtocolSession
 }
 
 fn message_binding_diagnostics(
-    receipt: &ProtocolOperationReceipt,
-    prior: &ProtocolSessionState,
-    message: &ProtocolMessage,
+    receipt: &OperationReceipt,
+    prior: &DialogState,
+    message: &ExchangeMessage,
 ) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(3);
     let reference = &receipt.receipt_ref;
@@ -154,7 +154,7 @@ fn message_binding_diagnostics(
     diagnostics
 }
 
-fn deny_diagnostics(receipt: &ProtocolOperationReceipt) -> Vec<String> {
+fn deny_diagnostics(receipt: &OperationReceipt) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(2);
     if receipt.next_state_ref.is_some() {
         diagnostics.push(format!("protocol operation {} deny unexpectedly has next state", receipt.receipt_ref));

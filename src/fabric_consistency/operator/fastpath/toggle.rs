@@ -48,7 +48,7 @@ pub struct AccelerationPosture {
 }
 
 impl AccelerationPosture {
-    pub fn of(descriptor: &molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor) -> Self {
+    pub fn of(descriptor: &molten_fastpath_core::acceleration::blueprint::ProfileDescriptor) -> Self {
         Self {
             enablement: descriptor.enablement,
             rollback_posture_ref: descriptor.rollback_posture_ref.clone(),

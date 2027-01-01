@@ -15,12 +15,12 @@ use crate::denial::*;
 use crate::prelude::*;
 use crate::wire::*;
 
-pub fn parse_service_restart_policy(value: &PackedValue) -> Result<ServiceRestartPolicy> {
+pub fn parse_unit_restart_policy(value: &PackedValue) -> Result<UnitRestartPolicy> {
     let fields = labelled_fields(value, "service-restart-policy-v1", 7)?;
     require_schema(&fields[0], SERVICE_RESTART_POLICY_SCHEMA, "service restart policy schema")?;
     let checks = parse_checks(&fields[6])?;
     require_check(&checks, "bounded-restart", "service restart policy")?;
-    let policy = ServiceRestartPolicy {
+    let policy = UnitRestartPolicy {
         policy_ref: canonical_hash(value),
         policy_id: record_string(&fields[1], "policy-id")?,
         max_attempts: record_u64(&fields[2], "max-attempts")?,
@@ -33,12 +33,12 @@ pub fn parse_service_restart_policy(value: &PackedValue) -> Result<ServiceRestar
     Ok(policy)
 }
 
-pub fn parse_service_restart_decision(value: &PackedValue) -> Result<ServiceRestartDecision> {
+pub fn parse_unit_restart_decision(value: &PackedValue) -> Result<UnitRestartDecision> {
     let fields = labelled_fields(value, "service-restart-decision-v1", 14)?;
     require_schema(&fields[0], SERVICE_RESTART_DECISION_SCHEMA, "service restart decision schema")?;
     let checks = parse_checks(&fields[13])?;
     require_check(&checks, "bounded-restart", "service restart decision")?;
-    let decision = ServiceRestartDecision {
+    let decision = UnitRestartDecision {
         decision_ref: canonical_hash(value),
         decision: record_string(&fields[1], "decision")?,
         service_id: record_string(&fields[2], "service-id")?,
@@ -58,12 +58,12 @@ pub fn parse_service_restart_decision(value: &PackedValue) -> Result<ServiceRest
     Ok(decision)
 }
 
-pub fn parse_service_lifecycle_receipt(value: &PackedValue) -> Result<ServiceLifecycleReceipt> {
+pub fn parse_unit_lifecycle_receipt(value: &PackedValue) -> Result<UnitLifecycleReceipt> {
     let fields = labelled_fields(value, "service-lifecycle-receipt-v1", 12)?;
     require_schema(&fields[0], SERVICE_LIFECYCLE_RECEIPT_SCHEMA, "service lifecycle receipt schema")?;
     let checks = parse_checks(&fields[11])?;
     require_check(&checks, "canonical-receipt", "service lifecycle receipt")?;
-    let receipt = ServiceLifecycleReceipt {
+    let receipt = UnitLifecycleReceipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,
         decision: record_string(&fields[2], "decision")?,
@@ -81,12 +81,12 @@ pub fn parse_service_lifecycle_receipt(value: &PackedValue) -> Result<ServiceLif
     Ok(receipt)
 }
 
-pub fn parse_service_cleanup_receipt(value: &PackedValue) -> Result<ServiceCleanupReceipt> {
+pub fn parse_unit_cleanup_receipt(value: &PackedValue) -> Result<UnitCleanupReceipt> {
     let fields = labelled_fields(value, "service-cleanup-receipt-v1", 15)?;
     require_schema(&fields[0], SERVICE_CLEANUP_RECEIPT_SCHEMA, "service cleanup receipt schema")?;
     let checks = parse_checks(&fields[14])?;
     require_check(&checks, "owned-state-only", "service cleanup receipt")?;
-    let receipt = ServiceCleanupReceipt {
+    let receipt = UnitCleanupReceipt {
         receipt_ref: canonical_hash(value),
         decision: record_string(&fields[1], "decision")?,
         service_id: record_string(&fields[2], "service-id")?,
@@ -107,35 +107,35 @@ pub fn parse_service_cleanup_receipt(value: &PackedValue) -> Result<ServiceClean
     Ok(receipt)
 }
 
-/// A record reader that classifies its result as a [`ServiceRecord`].
-type RecordReader = fn(&PackedValue) -> Result<ServiceRecord>;
+/// A record reader that classifies its result as a [`UnitRecord`].
+type RecordReader = fn(&PackedValue) -> Result<UnitRecord>;
 
 /// Every service record's label and arity, in the order the shell tried them.
 const RECORD_READERS: [(&str, u64, RecordReader); 10] = [
-    ("service-manifest-v1", 11, |value| parse_service_manifest(value).map(ServiceRecord::Manifest)),
-    ("service-demand-v1", 7, |value| parse_service_demand(value).map(ServiceRecord::Demand)),
-    ("service-status-v1", 12, |value| parse_service_status(value).map(ServiceRecord::Status)),
-    ("service-supervisor-v1", 7, |value| parse_service_supervisor(value).map(ServiceRecord::Supervisor)),
-    ("service-link-v1", 7, |value| parse_service_link(value).map(ServiceRecord::Link)),
-    ("service-monitor-v1", 7, |value| parse_service_monitor(value).map(ServiceRecord::Monitor)),
+    ("service-manifest-v1", 11, |value| parse_unit_manifest(value).map(UnitRecord::Manifest)),
+    ("service-demand-v1", 7, |value| parse_unit_demand(value).map(UnitRecord::Demand)),
+    ("service-status-v1", 12, |value| parse_unit_status(value).map(UnitRecord::Status)),
+    ("service-supervisor-v1", 7, |value| parse_unit_supervisor(value).map(UnitRecord::Supervisor)),
+    ("service-link-v1", 7, |value| parse_unit_link(value).map(UnitRecord::Link)),
+    ("service-monitor-v1", 7, |value| parse_unit_monitor(value).map(UnitRecord::Monitor)),
     ("service-restart-policy-v1", 7, |value| {
-        parse_service_restart_policy(value).map(ServiceRecord::RestartPolicy)
+        parse_unit_restart_policy(value).map(UnitRecord::RestartPolicy)
     }),
     ("service-restart-decision-v1", 14, |value| {
-        parse_service_restart_decision(value).map(ServiceRecord::RestartDecision)
+        parse_unit_restart_decision(value).map(UnitRecord::RestartDecision)
     }),
     ("service-lifecycle-receipt-v1", 12, |value| {
-        parse_service_lifecycle_receipt(value).map(ServiceRecord::LifecycleReceipt)
+        parse_unit_lifecycle_receipt(value).map(UnitRecord::LifecycleReceipt)
     }),
     ("service-cleanup-receipt-v1", 15, |value| {
-        parse_service_cleanup_receipt(value).map(ServiceRecord::CleanupReceipt)
+        parse_unit_cleanup_receipt(value).map(UnitRecord::CleanupReceipt)
     }),
 ];
 
 /// Classifies `value` by its record label and arity and parses it with that record's reader.
 // r[impl molten.sam_service_records_ledger.spec.canonical_records]
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn parse_service_record(value: &PackedValue) -> Result<ServiceRecord> {
+pub fn parse_unit_record(value: &PackedValue) -> Result<UnitRecord> {
     let (_, _, reader) = RECORD_READERS
         .iter()
         .find(|(label, arity, _)| is_symbol_record(value, label, *arity))

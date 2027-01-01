@@ -20,7 +20,7 @@ fn public_promote_command_commits_head_reservations_and_receipt() -> TestResult 
     assert!(stdout.contains("persistence="), "stdout={stdout}");
 
     let storage = root.namespace(NamespaceKind::Storage).map_err(|err| fail("storage", err))?;
-    let store = LocalWorldPromotionStore::open(&storage).map_err(|err| fail("promotion store", err))?;
+    let store = LocalRolloutLedger::open(&storage).map_err(|err| fail("promotion store", err))?;
     assert_eq!(store.list_reservations().map_err(|err| fail("reservations", err))?.len(), 1);
     let branch = TipBranchId::new("release").map_err(|err| fail("branch", err))?;
     let head = store
@@ -56,7 +56,7 @@ fn reconcile_command_classifies_an_interrupted_attempt_once() -> TestResult {
     let second = run_reconcile(temporary.path())?;
     assert!(second.contains("recovered_interrupted_attempts=0\n"), "stdout={second}");
 
-    let store = LocalWorldPromotionStore::open(&storage).map_err(|err| fail("promotion store", err))?;
+    let store = LocalRolloutLedger::open(&storage).map_err(|err| fail("promotion store", err))?;
     let attempt = store
         .read_attempt(&attempt_ref)
         .map_err(|err| fail("attempt read", err))?

@@ -7,8 +7,8 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 type Value = molten_preserves_core::model::PackedValue;
-type ProtocolError = crate::denial::ProtocolError;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
+type KernelError = crate::denial::KernelError;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
 
 const MAX_PROTOCOL_ITEMS: usize = crate::rules::MAX_PROTOCOL_ITEMS;
 
@@ -53,7 +53,7 @@ pub(crate) fn optional_ref_value(reference: Option<&str>) -> Value {
 
 /// The fields of `<label ...>` with exactly `arity` fields, or `expected` as the refusal.
 pub(crate) fn simple_record<'a>(value: &'a Value, label: &str, arity: u64, expected: &str) -> Result<&'a [Value]> {
-    value.symbol_record_fields(label, arity).ok_or_else(|| ProtocolError::artifact(expected))
+    value.symbol_record_fields(label, arity).ok_or_else(|| KernelError::artifact(expected))
 }
 
 pub(crate) fn is_record(value: &Value, label: &str, arity: u64) -> bool {
@@ -80,7 +80,7 @@ pub(crate) fn as_sequence(value: &Value) -> Option<&[Value]> {
 pub(crate) fn field_sequence<'a>(value: &'a Value, label: &str) -> Result<&'a [Value]> {
     let fields = simple_record(value, label, 1, &format!("expected <{label} [...]>"))?;
     let values =
-        as_sequence(&fields[0]).ok_or_else(|| ProtocolError::artifact(format!("expected sequence for {label}")))?;
+        as_sequence(&fields[0]).ok_or_else(|| KernelError::artifact(format!("expected sequence for {label}")))?;
     crate::rules::ensure_count_at_most(values.len(), MAX_PROTOCOL_ITEMS, label)?;
     Ok(values)
 }
@@ -107,7 +107,7 @@ pub(crate) fn require_check(checks: &[(String, String)], name: &str, label: &str
     if checks.iter().any(|(check, status)| check == name && status == "pass") {
         return Ok(());
     }
-    Err(ProtocolError::artifact(format!("missing passing check {name} for {label}")))
+    Err(KernelError::artifact(format!("missing passing check {name} for {label}")))
 }
 
 /// The single field of `<label VALUE>`.
@@ -145,16 +145,16 @@ pub(crate) fn required_string(value: &Value, label: &str) -> Result<String> {
     value
         .as_str()
         .map(ToString::to_string)
-        .ok_or_else(|| ProtocolError::artifact(format!("expected string for {label}")))
+        .ok_or_else(|| KernelError::artifact(format!("expected string for {label}")))
 }
 
 /// A `u64` integer; an integer outside `u64` refuses with the shell's out-of-range diagnostic.
 pub(crate) fn required_u64(value: &Value, label: &str) -> Result<u64> {
     let Value::SignedInteger(integer) = value else {
-        return Err(ProtocolError::artifact(format!("expected u64 for {label}")));
+        return Err(KernelError::artifact(format!("expected u64 for {label}")));
     };
     integer.to_u64().ok_or_else(|| {
-        ProtocolError::artifact(format!("u64 out of range for {label}: The value {} is out of range", decimal(integer)))
+        KernelError::artifact(format!("u64 out of range for {label}: The value {} is out of range", decimal(integer)))
     })
 }
 
@@ -221,5 +221,5 @@ pub(crate) fn require_schema(value: &Value, expected: &str, label: &str) -> Resu
     if actual == expected {
         return Ok(());
     }
-    Err(ProtocolError::artifact(format!("expected {expected} for {label}, got {actual}")))
+    Err(KernelError::artifact(format!("expected {expected} for {label}, got {actual}")))
 }

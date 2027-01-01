@@ -18,7 +18,7 @@ pub const PROLLY_STORE_SELECTION_SCHEMA: &str = "molten.prolly-store-selection.v
 /// The physical backend behind the Prolly ports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ProllyStoreBackend {
+pub enum StoreBackend {
     /// The current Redb store: the default.
     Redb,
     /// The marble-plus-art spike.
@@ -27,13 +27,13 @@ pub enum ProllyStoreBackend {
 
 /// One reviewed store selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ProllyStoreSelection {
-    pub backend: ProllyStoreBackend,
+pub struct StoreChoice {
+    pub backend: StoreBackend,
     pub marble: MarbleStoreProfile,
 }
 
 /// Where each backend keeps its state.
-pub struct ProllyStoreRoots<'a> {
+pub struct StoreRoots<'a> {
     /// The node-state storage namespace of the Redb store.
     pub storage: &'a molten_node_host::node_state::Scope,
     /// The heap directory of the marble store; marble opens it by path.
@@ -42,7 +42,7 @@ pub struct ProllyStoreRoots<'a> {
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SelectionDocument {
+struct ChoiceDocument {
     schema: String,
     backend: String,
     marble: MarbleDocument,
@@ -69,19 +69,20 @@ struct RangeDocument {
 
 /// Parse the generated store selection JSON and validate its marble profile.
 // r[impl aspen.marble_store.spike]
-pub fn parse_prolly_store_selection(json: &str) -> ProllyPortResult<ProllyStoreSelection> {
-    let document: SelectionDocument = serde_json::from_str(json)
-        .map_err(|error| ProllyPortError::new("prolly-store-selection", error.to_string(), false))?;
+pub fn parse_store_choice(json: &str) -> StorageBoundaryResult<StoreChoice> {
+    let document: ChoiceDocument = serde_json::from_str(json).map_err(|error| {
+        StorageBoundaryError::new("prolly-store-selection", error.to_string(), crate::OutcomeCertainty::Definite)
+    })?;
     if document.schema != PROLLY_STORE_SELECTION_SCHEMA {
-        return Err(selection_error("the store selection schema is not supported"));
+        return Err(choice_error("the store selection schema is not supported"));
     }
     if document.non_claims.is_empty() {
-        return Err(selection_error("the store selection states no non-claims"));
+        return Err(choice_error("the store selection states no non-claims"));
     }
     let backend = match document.backend.as_str() {
-        "redb" => ProllyStoreBackend::Redb,
-        "marble-art" => ProllyStoreBackend::MarbleArt,
-        _ => return Err(selection_error("the store backend is not recognized")),
+        "redb" => StoreBackend::Redb,
+        "marble-art" => StoreBackend::MarbleArt,
+        _ => return Err(choice_error("the store backend is not recognized")),
     };
     let marble = MarbleStoreProfile {
         layout: ObjectIdLayout {
@@ -102,50 +103,41 @@ pub fn parse_prolly_store_selection(json: &str) -> ProllyPortResult<ProllyStoreS
         max_object_bytes: document.marble.max_object_bytes,
     };
     if !validate_store_profile(&marble).is_empty() {
-        return Err(selection_error("the marble store profile is out of bounds"));
+        return Err(choice_error("the marble store profile is out of bounds"));
     }
-    Ok(ProllyStoreSelection { backend, marble })
+    Ok(StoreChoice { backend, marble })
 }
 
 /// The store a selection opened.
-pub enum SelectedProllyStore {
-    Redb(LocalProllyBlockStore),
+pub enum ChosenStore {
+    Redb(LocalTreeBlockBackend),
     #[cfg(feature = "marble-object-store")]
-    MarbleArt(super::marble::MarbleArtBlockStore),
+    MarbleArt(super::marble::HeapArtBlockStore),
 }
 
 /// Open the selected backend.
-pub fn open_prolly_store(
-    roots: &ProllyStoreRoots<'_>,
-    selection: &ProllyStoreSelection,
-) -> ProllyPortResult<SelectedProllyStore> {
+pub fn open_store(roots: &StoreRoots<'_>, selection: &StoreChoice) -> StorageBoundaryResult<ChosenStore> {
     match selection.backend {
-        ProllyStoreBackend::Redb => LocalProllyBlockStore::open(roots.storage).map(SelectedProllyStore::Redb),
-        ProllyStoreBackend::MarbleArt => open_marble(roots, selection),
+        StoreBackend::Redb => LocalTreeBlockBackend::open(roots.storage).map(ChosenStore::Redb),
+        StoreBackend::MarbleArt => open_marble(roots, selection),
     }
 }
 
 #[cfg(feature = "marble-object-store")]
-fn open_marble(
-    roots: &ProllyStoreRoots<'_>,
-    selection: &ProllyStoreSelection,
-) -> ProllyPortResult<SelectedProllyStore> {
-    let heap = roots.marble_heap.ok_or_else(|| selection_error("the marble store needs a heap directory"))?;
-    super::marble::MarbleArtBlockStore::open(heap, &selection.marble).map(SelectedProllyStore::MarbleArt)
+fn open_marble(roots: &StoreRoots<'_>, selection: &StoreChoice) -> StorageBoundaryResult<ChosenStore> {
+    let heap = roots.marble_heap.ok_or_else(|| choice_error("the marble store needs a heap directory"))?;
+    super::marble::HeapArtBlockStore::open(heap, &selection.marble).map(ChosenStore::MarbleArt)
 }
 
 #[cfg(not(feature = "marble-object-store"))]
-fn open_marble(
-    _roots: &ProllyStoreRoots<'_>,
-    _selection: &ProllyStoreSelection,
-) -> ProllyPortResult<SelectedProllyStore> {
-    Err(ProllyPortError::new(
+fn open_marble(_roots: &StoreRoots<'_>, _selection: &StoreChoice) -> StorageBoundaryResult<ChosenStore> {
+    Err(StorageBoundaryError::new(
         "prolly-store-backend-unavailable",
         "the marble-object-store feature is not compiled",
-        false,
+        crate::OutcomeCertainty::Definite,
     ))
 }
 
-fn selection_error(detail: &'static str) -> ProllyPortError {
-    ProllyPortError::new("prolly-store-selection", detail, false)
+fn choice_error(detail: &'static str) -> StorageBoundaryError {
+    StorageBoundaryError::new("prolly-store-selection", detail, crate::OutcomeCertainty::Definite)
 }

@@ -51,7 +51,7 @@ pub(super) fn history() -> Vec<molten_core::world_head::TipCommitHistoryNode> {
     ]
 }
 
-pub(super) fn world_policy() -> molten_core::world_head::TipPolicy {
+pub(super) fn tip_policy() -> molten_core::world_head::TipPolicy {
     molten_core::world_head::TipPolicy {
         policy_ref: policy_ref(),
         allowed_branch_classes: std::collections::BTreeSet::from([molten_core::world_head::TipBranchClass::Local]),
@@ -95,7 +95,7 @@ pub(super) fn advance_claim(successor: &str) -> molten_core::world_head::TipClai
     }
 }
 
-pub(super) fn authentication_policy(carrier: &WorldHeadSignatureCarrier) -> artifact_auth_core::AuthenticationPolicy {
+pub(super) fn authentication_policy(carrier: &TipSignatureCarrier) -> artifact_auth_core::AuthenticationPolicy {
     let key_identity = artifact_auth_ed25519::public_key_identity(&carrier.public_key_bytes);
     artifact_auth_core::AuthenticationPolicy {
         schema: artifact_auth_core::POLICY_SCHEMA_V1.to_string(),
@@ -121,10 +121,8 @@ fn artifact_ref(profile: &str, label: &str) -> artifact_auth_core::ArtifactRef {
     }
 }
 
-pub(super) fn signing_adapter<'a>(
-    secrets: &'a molten_node_host::node_state::Scope,
-) -> LocalWorldHeadSigningAdapter<'a> {
-    LocalWorldHeadSigningAdapter::new(secrets, SignerIdentity {
+pub(super) fn signing_adapter<'a>(secrets: &'a molten_node_host::node_state::Scope) -> LocalTipSignerAdapter<'a> {
+    LocalTipSignerAdapter::new(secrets, SignerIdentity {
         profile_ref: reference("crypto-profile"),
         entropy_profile_ref: reference("entropy-profile"),
         backend_ref: reference("crypto-backend"),
@@ -135,16 +133,16 @@ pub(super) fn signing_adapter<'a>(
 }
 
 pub(super) fn signed_request(
-    signer: &mut LocalWorldHeadSigningAdapter<'_>,
+    signer: &mut LocalTipSignerAdapter<'_>,
     claim: molten_core::world_head::TipClaim,
-) -> WorldHeadExecutionRequest {
-    let (_, carrier, _) = sign_world_head_claim(signer, &claim, molten_core::world_head::TipSignerRole::Maintainer)
+) -> TipExecutionRequest {
+    let (_, carrier, _) = sign_tip_claim(signer, &claim, molten_core::world_head::TipSignerRole::Maintainer)
         .expect("signed world-head claim");
     let policy = authentication_policy(&carrier);
-    WorldHeadExecutionRequest {
+    TipExecutionRequest {
         claim,
         history: history(),
-        policy: world_policy(),
+        policy: tip_policy(),
         authentication_policy: policy,
         signatures: vec![carrier],
         currentness: molten_core::world_head::TipCurrentnessObservation {
@@ -181,8 +179,8 @@ impl WorldHeadSignerAuthorityPort for TestAuthority {
     fn signer_authority(
         &mut self,
         _claim: &molten_core::world_head::TipClaim,
-        signer: &WorldHeadVerifiedSigner<'_>,
-    ) -> std::result::Result<bool, WorldHeadPortError> {
+        signer: &TipVerifiedSigner<'_>,
+    ) -> std::result::Result<bool, TipPortError> {
         self.signer_roles.push(signer.role);
         // Signer authority withdrawn after planning: every evaluation past the first denies.
         let is_withdrawn = self.withdraw_signer_on_recheck && self.signer_roles.len() > 1;
@@ -196,7 +194,7 @@ impl WorldHeadAuthorityPort for TestAuthority {
         _branch_id: &molten_core::world_head::TipBranchId,
         policy_ref: &molten_core::world_head::WorldHeadPolicyRef,
         expected_generation: u64,
-    ) -> std::result::Result<molten_core::world_head::TipAuthorityObservation, WorldHeadPortError> {
+    ) -> std::result::Result<molten_core::world_head::TipAuthorityObservation, TipPortError> {
         self.calls = self.calls.saturating_add(1);
         // A recheck that observes a concurrent generation makes the local CAS report `Stale`.
         let is_recheck = self.calls > 1;

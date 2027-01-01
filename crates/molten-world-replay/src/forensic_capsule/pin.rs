@@ -1,39 +1,39 @@
-/// Direct `molten-retention-core` pinner registering a [`SealedForensicCapsule`] into
-/// [`ContinuityRetentionLedger`] using a canonical `VerifiedRetentionAuthorityWitness` (zero
+/// Direct `molten-retention-core` pinner registering a [`SealedEvidenceBundle`] into
+/// [`ContinuityHoldLedger`] using a canonical `VerifiedRetentionAuthorityWitness` (zero
 /// inverted dependency on `molten-node-host`).
 ///
 /// # Errors
-/// Returns [`ForensicCapsuleError::RetentionHoldPinFailed`] if digest parsing or ledger hold
+/// Returns [`EvidenceBundleError::RetentionHoldPinFailed`] if digest parsing or ledger hold
 /// admission fails.
 // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[impl molten.world_commit.mantle_cas_gc_root_coordination]
-pub fn pin_forensic_capsule_in_ledger(
-    ledger: &mut molten_retention_core::continuity_holds::ContinuityRetentionLedger,
-    capsule: &super::types::SealedForensicCapsule,
-    input: super::types::ForensicCapsulePinInput,
-) -> Result<super::types::ForensicCapsuleRetentionPin, super::types::ForensicCapsuleError> {
-    let super::types::ForensicCapsulePinInput {
+pub fn retain_evidence_bundle_in_ledger(
+    ledger: &mut molten_retention_core::continuity_holds::ContinuityHoldLedger,
+    capsule: &super::types::SealedEvidenceBundle,
+    input: super::types::EvidenceBundlePinInput,
+) -> Result<super::types::EvidenceBundleRetentionPin, super::types::EvidenceBundleError> {
+    let super::types::EvidenceBundlePinInput {
         authority_witness,
         policy_refs,
         now_tick,
         hold_ttl_ticks,
     } = input;
-    let hold_name = super::types::forensic_capsule_hold_name(&capsule.capsule_ref);
+    let hold_name = super::types::evidence_bundle_hold_name(&capsule.capsule_ref);
     let byte_len = u64::try_from(capsule.canonical_bytes.len()).map_err(|err| {
-        super::types::ForensicCapsuleError::RetentionHoldPinFailed(format!("capsule byte length overflow: {err}"))
+        super::types::EvidenceBundleError::RetentionHoldPinFailed(format!("capsule byte length overflow: {err}"))
     })?;
     let capsule_blob =
         molten_retention_core::continuity_holds::MantleCasBlobRef::parse(&capsule.capsule_ref, None, byte_len)
-            .map_err(|err| super::types::ForensicCapsuleError::RetentionHoldPinFailed(err.to_string()))?;
+            .map_err(|err| super::types::EvidenceBundleError::RetentionHoldPinFailed(err.to_string()))?;
     let boundary_blob =
         molten_retention_core::continuity_holds::MantleCasBlobRef::parse(&capsule.replay_boundary_ref, None, 0)
-            .map_err(|err| super::types::ForensicCapsuleError::RetentionHoldPinFailed(err.to_string()))?;
+            .map_err(|err| super::types::EvidenceBundleError::RetentionHoldPinFailed(err.to_string()))?;
     let parsed_policies = policy_refs
         .iter()
         .map(|raw| {
             molten_retention_core::continuity_holds::MantleCasBlobRef::parse(raw, None, 0)
                 .map(|parsed| parsed.blob_ref)
-                .map_err(|err| super::types::ForensicCapsuleError::RetentionHoldPinFailed(err.to_string()))
+                .map_err(|err| super::types::EvidenceBundleError::RetentionHoldPinFailed(err.to_string()))
         })
         .collect::<Result<Vec<_>, _>>()?;
 
@@ -58,9 +58,9 @@ pub fn pin_forensic_capsule_in_ledger(
             },
             now_tick,
         )
-        .map_err(|err| super::types::ForensicCapsuleError::RetentionHoldPinFailed(err.to_string()))?;
+        .map_err(|err| super::types::EvidenceBundleError::RetentionHoldPinFailed(err.to_string()))?;
 
-    Ok(super::types::ForensicCapsuleRetentionPin {
+    Ok(super::types::EvidenceBundleRetentionPin {
         hold_name,
         hold_ref: reg.hold_ref.into_string(),
         manifest_ref: reg.manifest_ref.into_string(),

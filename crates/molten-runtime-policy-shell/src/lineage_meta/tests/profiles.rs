@@ -77,7 +77,7 @@ fn provenance_receipts_do_not_replace_node_job_or_remote_gates() {
     let retention_ref = synthetic_ref("retention", "boundary").expect("retention ref");
     let execution_ref = synthetic_ref("execution", "boundary").expect("execution ref");
 
-    let node = evaluate_evidence_only_boundary(&EvidenceOnlyBoundaryInput {
+    let node = evaluate_advisory_boundary(&AdvisoryBoundaryInput {
         operation: "node-install",
         provenance_receipt_refs: std::slice::from_ref(&provenance_ref),
         authority_refs: &[],
@@ -93,7 +93,7 @@ fn provenance_receipts_do_not_replace_node_job_or_remote_gates() {
     assert!(node.diagnostics.iter().any(|diagnostic| diagnostic.contains("authority trust")));
     assert!(node.diagnostics.iter().any(|diagnostic| diagnostic.contains("source-gate trust")));
 
-    let job = evaluate_evidence_only_boundary(&EvidenceOnlyBoundaryInput {
+    let job = evaluate_advisory_boundary(&AdvisoryBoundaryInput {
         operation: "job-execute",
         provenance_receipt_refs: std::slice::from_ref(&provenance_ref),
         authority_refs: std::slice::from_ref(&authority_ref),
@@ -108,7 +108,7 @@ fn provenance_receipts_do_not_replace_node_job_or_remote_gates() {
     assert_eq!(job.decision, "deny");
     assert!(job.diagnostics.iter().any(|diagnostic| diagnostic.contains("execution trust")));
 
-    let remote = evaluate_evidence_only_boundary(&EvidenceOnlyBoundaryInput {
+    let remote = evaluate_advisory_boundary(&AdvisoryBoundaryInput {
         operation: molten_evidence_proof_core::origin::OPERATION_REMOTE_SYNC_EXECUTE,
         provenance_receipt_refs: std::slice::from_ref(&provenance_ref),
         authority_refs: &[],
@@ -123,7 +123,7 @@ fn provenance_receipts_do_not_replace_node_job_or_remote_gates() {
     assert_eq!(remote.decision, "deny");
     assert!(remote.diagnostics.iter().any(|diagnostic| diagnostic.contains("authority trust")));
 
-    let full = evaluate_evidence_only_boundary(&EvidenceOnlyBoundaryInput {
+    let full = evaluate_advisory_boundary(&AdvisoryBoundaryInput {
         operation: "fully-gated",
         provenance_receipt_refs: std::slice::from_ref(&provenance_ref),
         authority_refs: std::slice::from_ref(&authority_ref),

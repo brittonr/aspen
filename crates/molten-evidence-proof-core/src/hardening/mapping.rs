@@ -19,10 +19,10 @@ impl<V> BoundaryCoverageGate<V> {
     }
 }
 
-impl<V> EvidenceMatrixManifest<V> {
+impl<V> MatrixManifest<V> {
     /// The same manifest with its canonical value converted by `map`.
-    pub fn try_map_value<W, E>(self, map: impl FnOnce(V) -> Result<W, E>) -> Result<EvidenceMatrixManifest<W>, E> {
-        Ok(EvidenceMatrixManifest {
+    pub fn try_map_value<W, E>(self, map: impl FnOnce(V) -> Result<W, E>) -> Result<MatrixManifest<W>, E> {
+        Ok(MatrixManifest {
             decision: self.decision,
             diagnostics: self.diagnostics,
             missing_positive: self.missing_positive,

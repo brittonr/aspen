@@ -12,7 +12,7 @@ const SCHEDULE_REFS_LABEL: &str = "job worker schedule refs";
 const OPTIONAL_REF_COUNT: usize = 8;
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn job_worker_schedule_receipt_value(input: JobWorkerScheduleReceiptValueInput<'_>) -> Result<PackedValue> {
+pub fn worker_schedule_receipt_value(input: WorkerScheduleReceiptValueInput<'_>) -> Result<PackedValue> {
     validate_non_empty(input.operation, "job worker schedule operation")?;
     validate_decision(input.decision)?;
     validate_ref(input.job_ref, "job worker schedule job ref")?;
@@ -52,7 +52,7 @@ pub fn job_worker_schedule_receipt_value(input: JobWorkerScheduleReceiptValueInp
 
 /// The optional coordination and worker refs, each with the name its refusal reports.
 fn optional_refs<'a>(
-    input: &JobWorkerScheduleReceiptValueInput<'a>,
+    input: &WorkerScheduleReceiptValueInput<'a>,
 ) -> [(&'static str, Option<&'a str>); OPTIONAL_REF_COUNT] {
     [
         ("enqueue receipt", input.enqueue_receipt_ref),
@@ -75,7 +75,7 @@ fn validate_present_refs(pairs: &[(&str, Option<&str>)]) -> Result<()> {
 
 /// Every ref the receipt binds, before sorting: job, request, coordination report, the present
 /// optional refs, then the caller's refs.
-fn collected_refs(input: &JobWorkerScheduleReceiptValueInput<'_>) -> Result<Vec<String>> {
+fn collected_refs(input: &WorkerScheduleReceiptValueInput<'_>) -> Result<Vec<String>> {
     let mut refs = vec![
         input.job_ref.to_string(),
         input.request_ref.to_string(),
@@ -90,7 +90,7 @@ fn collected_refs(input: &JobWorkerScheduleReceiptValueInput<'_>) -> Result<Vec<
 }
 
 /// The caller's checks, then the receipt's own; `coordination-lease-bound` fails without a token.
-fn checked_pairs<'a>(input: &JobWorkerScheduleReceiptValueInput<'a>) -> Vec<(&'a str, &'a str)> {
+fn checked_pairs<'a>(input: &WorkerScheduleReceiptValueInput<'a>) -> Vec<(&'a str, &'a str)> {
     let mut checks = input.checks.to_vec();
     checks.push(("coordination-queue-bound", "pass"));
     checks.push(("coordination-lease-bound", status(input.token_ref.is_some())));

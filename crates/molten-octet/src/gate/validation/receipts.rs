@@ -1,6 +1,6 @@
 use super::super::*;
 
-pub fn octet_gate_policy_value(input: &OctetGateInput) -> IoValue {
+pub fn lint_policy_value(input: &LintCheckInput) -> IoValue {
     record("octet-gate-policy-v1", vec![
         string(molten_preserves_shell::OCTET_GATE_POLICY_SCHEMA),
         record("profile", vec![string(&input.profile)]),
@@ -44,7 +44,7 @@ pub fn octet_gate_policy_value(input: &OctetGateInput) -> IoValue {
     ])
 }
 
-pub(in super::super) struct OctetGateReceiptInput<'a> {
+pub(in super::super) struct LintAttestationInput<'a> {
     pub(in super::super) decision: &'a str,
     pub(in super::super) policy_ref: &'a str,
     pub(in super::super) command_ref: Option<&'a str>,
@@ -61,7 +61,7 @@ pub(in super::super) struct OctetGateReceiptInput<'a> {
     pub(in super::super) checks: &'a [Check],
 }
 
-pub(in super::super) struct OctetSourceGateValidationValueInput<'a> {
+pub(in super::super) struct SourceCheckOutcomeValueInput<'a> {
     pub(in super::super) decision: &'a str,
     pub(in super::super) requirement_ref: &'a str,
     pub(in super::super) gate_receipt_ref: Option<&'a str>,
@@ -76,7 +76,7 @@ pub(in super::super) struct OctetSourceGateValidationValueInput<'a> {
     pub(in super::super) checks: &'a [Check],
 }
 
-pub(in super::super) fn octet_source_gate_validation_value(input: OctetSourceGateValidationValueInput<'_>) -> IoValue {
+pub(in super::super) fn source_check_outcome_value(input: SourceCheckOutcomeValueInput<'_>) -> IoValue {
     record("octet-source-gate-validation-v1", vec![
         string(molten_preserves_shell::OCTET_SOURCE_GATE_VALIDATION_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -94,16 +94,16 @@ pub(in super::super) fn octet_source_gate_validation_value(input: OctetSourceGat
     ])
 }
 
-pub(in super::super) fn parse_octet_gate_receipt(value: &IoValue) -> Result<ParsedOctetGateReceipt> {
+pub(in super::super) fn parse_lint_attestation(value: &IoValue) -> Result<ParsedLintReceipt> {
     let fields = value
         .collect_simple_record("octet-gate-receipt-v1", Some(15))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <octet-gate-receipt-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <octet-gate-receipt-v1 ...>"))?;
     require_schema(&fields[0], OCTET_GATE_RECEIPT_SCHEMA, "octet gate receipt")?;
     let metadata = value_to_iovalue(&fields[11]);
     let metadata_fields = metadata
         .collect_simple_record("metadata", Some(3))
-        .ok_or_else(|| MoltenError::invalid_harness("expected octet gate metadata record"))?;
-    Ok(ParsedOctetGateReceipt {
+        .ok_or_else(|| Failure::invalid_harness("expected octet gate metadata record"))?;
+    Ok(ParsedLintReceipt {
         receipt_ref: canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
         policy_ref: record_string(&fields[2], "policy")?,
@@ -122,7 +122,7 @@ pub(in super::super) fn parse_octet_gate_receipt(value: &IoValue) -> Result<Pars
     })
 }
 
-pub(in super::super) fn parsed_check_pass(parsed: &ParsedOctetGateReceipt, name: &str) -> bool {
+pub(in super::super) fn parsed_check_pass(parsed: &ParsedLintReceipt, name: &str) -> bool {
     parsed.checks.iter().any(|(check_name, status)| check_name == name && status == "pass")
 }
 
@@ -130,7 +130,7 @@ pub(in super::super) fn parse_counts(value: &Value<IoValue>) -> Result<FindingCo
     let value = value_to_iovalue(value);
     let fields = value
         .collect_simple_record("counts", Some(6))
-        .ok_or_else(|| MoltenError::invalid_harness("expected counts record"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected counts record"))?;
     Ok(FindingCounts {
         total: record_u64(&fields[0], "findings")?,
         warnings: record_u64(&fields[1], "warnings")?,
@@ -145,17 +145,15 @@ pub(in super::super) fn parse_check_pairs(value: &Value<IoValue>) -> Result<Vec<
     let value = value_to_iovalue(value);
     let fields = value
         .collect_simple_record("checks", Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness("expected checks record"))?;
-    let items = fields[0]
-        .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness("expected checks sequence"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected checks record"))?;
+    let items = fields[0].collect_sequence().ok_or_else(|| Failure::invalid_harness("expected checks sequence"))?;
     items
         .iter()
         .map(|item| {
             let item = value_to_iovalue(item);
             let fields = item
                 .collect_simple_record("check", Some(2))
-                .ok_or_else(|| MoltenError::invalid_harness("expected check record"))?;
+                .ok_or_else(|| Failure::invalid_harness("expected check record"))?;
             Ok((required_string(&fields[0], "check name")?, required_string(&fields[1], "check status")?))
         })
         .collect()
@@ -165,7 +163,7 @@ pub(in super::super) fn record_optional_string(value: &Value<IoValue>, label: &s
     let value = value_to_iovalue(value);
     let fields = value
         .collect_simple_record(label, Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected {label} record")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected {label} record")))?;
     optional_string(&fields[0], label)
 }
 
@@ -176,7 +174,7 @@ pub(in super::super) fn optional_string(value: &Value<IoValue>, label: &str) -> 
     }
     let fields = value
         .collect_simple_record("some", Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected optional {label}")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected optional {label}")))?;
     Ok(Some(required_string(&fields[0], label)?))
 }
 
@@ -192,7 +190,7 @@ pub(in super::super) fn is_lowercase_blake3_hex(value: &str) -> bool {
     value.len() == BLAKE3_HEX_LENGTH && value.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-pub(in super::super) fn octet_raw_artifact_value(
+pub(in super::super) fn raw_lint_artifact_value(
     label: &'static str,
     schema: &str,
     name: &str,
@@ -216,7 +214,7 @@ pub(in super::super) fn octet_raw_artifact_value(
     ])
 }
 
-pub(in super::super) fn octet_artifact_ledger_receipt_value(
+pub(in super::super) fn artifact_ledger_entry_value(
     decision: &str,
     artifacts_dir: &str,
     imported_refs: &[String],
@@ -233,7 +231,7 @@ pub(in super::super) fn octet_artifact_ledger_receipt_value(
     ])
 }
 
-pub(in super::super) fn octet_gate_receipt_value(input: OctetGateReceiptInput<'_>) -> IoValue {
+pub(in super::super) fn lint_attestation_value(input: LintAttestationInput<'_>) -> IoValue {
     record("octet-gate-receipt-v1", vec![
         string(OCTET_GATE_RECEIPT_SCHEMA),
         record("decision", vec![string(input.decision)]),

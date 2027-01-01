@@ -30,7 +30,7 @@ pub struct FixtureReportInput<'a> {
 /// The summary of the secret artifact `value`, whose ledger artifact kind is `kind`.
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn secrets_summary(kind: &str, value: &PackedValue) -> Result<String> {
-    if let Some(line) = summary_core(kind, value)? {
+    if let Some(line) = summary_base(kind, value)? {
         return Ok(line);
     }
     if let Some(line) = summary_receipts(kind, value)? {
@@ -42,7 +42,7 @@ pub fn secrets_summary(kind: &str, value: &PackedValue) -> Result<String> {
     Err(KernelError::invalid_harness("not a secrets artifact"))
 }
 
-fn summary_core(kind: &str, value: &PackedValue) -> Result<Option<String>> {
+fn summary_base(kind: &str, value: &PackedValue) -> Result<Option<String>> {
     Ok(Some(match kind {
         "secret-ref" => {
             let secret = parse_secret_ref(value)?;

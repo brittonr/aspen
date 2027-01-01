@@ -19,16 +19,13 @@ pub(super) fn write_service_runtime_run(
 pub(super) fn write_service_supervision_run(
     out: &std::path::Path,
     suite_value: &preserves::IOValue,
-    run: &molten::watchdog::ServiceSupervisionRun,
+    run: &molten::watchdog::SupervisionRun,
 ) -> Outcome<()> {
     std::fs::create_dir_all(out).map_err(molten::failures::Failure::from)?;
     crate::app::shared::io::write_file(&out.join("suite.preserves"), &molten::codec::to_text(suite_value)?)?;
     let report = molten::codec::iovalue_from_packed(&run.value)?;
     crate::app::shared::io::write_file(&out.join("report.preserves"), &molten::codec::to_text(&report)?)?;
-    crate::app::shared::io::write_file(
-        &out.join("summary.txt"),
-        &molten::watchdog::service_supervision_summary(&report)?,
-    )?;
+    crate::app::shared::io::write_file(&out.join("summary.txt"), &molten::watchdog::supervision_summary(&report)?)?;
     crate::app::shared::io::write_indexed_packed_values(out, "failure", &run.failure_markers)?;
     crate::app::shared::io::write_indexed_packed_values(out, "status", &run.statuses)?;
     crate::app::shared::io::write_indexed_packed_values(out, "lifecycle", &run.lifecycle_receipts)?;

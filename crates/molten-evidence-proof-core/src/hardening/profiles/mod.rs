@@ -56,12 +56,12 @@ pub(super) fn validate_semantic_profile_id(profile_id: &str) -> Result<()> {
         | "ci"
         | "deterministic"
         | "exploratory" => Ok(()),
-        other => Err(EvidenceError::invalid(format!("unsupported semantic profile {other}"))),
+        other => Err(KernelError::invalid(format!("unsupported semantic profile {other}"))),
     }
 }
 
 /// `unsupported-evidence-scope:{scope}` for a scope outside the reviewed vocabulary.
-pub(super) fn evidence_scope_issue(scope: &str) -> Option<String> {
+pub(super) fn scope_issue(scope: &str) -> Option<String> {
     let is_known = matches!(scope, "unit" | "property" | "cli" | "integration" | "vm" | "dogfood" | "exemption");
     (!is_known).then(|| format!("unsupported-evidence-scope:{scope}"))
 }
@@ -106,7 +106,7 @@ fn policy_diagnostics(profile: &SemanticProfileInput) -> Vec<String> {
     let retry = &profile.retry_policy;
     let cost = &profile.cost_class;
     let findings = [
-        evidence_scope_issue(&profile.evidence_scope),
+        scope_issue(&profile.evidence_scope),
         (!matches!(retry.as_str(), "zero-retry" | "retry-diagnostic" | "retry-pass"))
             .then(|| format!("unsupported-retry-policy:{retry}")),
         junit_path_diagnostic(profile),

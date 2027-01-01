@@ -21,7 +21,7 @@ const BLAKE3_HEX_LEN: usize = 64;
 /// Exact typed fail-closed errors for shadow executable-extent staging.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[octet::sealed_enum]
-pub enum ShadowExtentError {
+pub enum ShadowStageError {
     UnsupportedSchema { schema: String },
     InvalidIdentifier { field: &'static str, value: String },
     InvalidDigest { field: &'static str, value: String },
@@ -33,7 +33,7 @@ pub enum ShadowExtentError {
     ReceiptDigestMismatch { expected: String, actual: String },
 }
 
-impl std::fmt::Display for ShadowExtentError {
+impl std::fmt::Display for ShadowStageError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::UnsupportedSchema { schema } => write!(f, "unsupported shadow extent schema '{schema}'"),
@@ -58,26 +58,26 @@ impl std::fmt::Display for ShadowExtentError {
     }
 }
 
-impl std::error::Error for ShadowExtentError {}
+impl std::error::Error for ShadowStageError {}
 
 /// Explicit independent port verifying W^X mapping policy and Mantle producer admission.
 pub trait ShadowExtentPolicyPort {
     /// Verify Linux W^X enforcement and Mantle producer admission for the remeasured extent digest.
     ///
     /// # Errors
-    /// Fails closed with [`ShadowExtentError::WxEnforcementRequired`] or
-    /// [`ShadowExtentError::ProducerAdmissionDenied`].
+    /// Fails closed with [`ShadowStageError::WxEnforcementRequired`] or
+    /// [`ShadowStageError::ProducerAdmissionDenied`].
     fn verify_wx_and_producer(
         &mut self,
         service_id: &str,
         semantic_code_ref: &str,
         remeasured_extent_digest: &str,
-    ) -> Result<(), ShadowExtentError>;
+    ) -> Result<(), ShadowStageError>;
 }
 
 /// Candidate executable-extent bundle presented for isolated shadow-world staging.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ShadowExtentStageRequest<'a> {
+pub struct ShadowStageRequest<'a> {
     pub service_id: &'a str,
     pub semantic_code_ref: &'a str,
     pub declared_extent_digest: &'a str,
@@ -86,7 +86,7 @@ pub struct ShadowExtentStageRequest<'a> {
 
 /// Deterministic receipt proving an executable extent was independently remeasured for shadow use.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ShadowExtentStageReceipt {
+pub struct ShadowStageReceipt {
     pub schema: String,
     pub service_id: String,
     pub semantic_code_ref: String,
@@ -103,18 +103,18 @@ pub struct ShadowExtentStageReceipt {
 /// Fails closed on empty/oversized payload, BLAKE3 remeasurement mismatch, or denied W^X / Mantle
 /// producer admission from `policy_port`.
 // r[impl aspen.w9.shadow_live_upgrade]
-pub fn stage_shadow_executable_extent<P: ShadowExtentPolicyPort>(
-    request: &ShadowExtentStageRequest<'_>,
+pub fn stage_shadow_payload<P: ShadowExtentPolicyPort>(
+    request: &ShadowStageRequest<'_>,
     policy_port: &mut P,
-) -> Result<ShadowExtentStageReceipt, ShadowExtentError> {
+) -> Result<ShadowStageReceipt, ShadowStageError> {
     validate_id("service_id", request.service_id)?;
     validate_id("semantic_code_ref", request.semantic_code_ref)?;
     validate_hex_64("declared_extent_digest", request.declared_extent_digest)?;
     if request.extent_bytes.is_empty() {
-        return Err(ShadowExtentError::EmptyExtentPayload);
+        return Err(ShadowStageError::EmptyExtentPayload);
     }
     if request.extent_bytes.len() > MAX_SHADOW_EXTENT_BYTES {
-        return Err(ShadowExtentError::ExtentPayloadTooLarge {
+        return Err(ShadowStageError::ExtentPayloadTooLarge {
             observed_bytes: request.extent_bytes.len(),
             max_bytes: MAX_SHADOW_EXTENT_BYTES,
         });
@@ -122,7 +122,7 @@ pub fn stage_shadow_executable_extent<P: ShadowExtentPolicyPort>(
 
     let remeasured = blake3::hash(request.extent_bytes).to_hex().to_string();
     if remeasured != request.declared_extent_digest {
-        return Err(ShadowExtentError::RemeasurementDigestMismatch {
+        return Err(ShadowStageError::RemeasurementDigestMismatch {
             declared: request.declared_extent_digest.to_string(),
             remeasured,
         });
@@ -130,7 +130,7 @@ pub fn stage_shadow_executable_extent<P: ShadowExtentPolicyPort>(
 
     policy_port.verify_wx_and_producer(request.service_id, request.semantic_code_ref, &remeasured)?;
 
-    let mut receipt = ShadowExtentStageReceipt {
+    let mut receipt = ShadowStageReceipt {
         schema: SHADOW_EXTENT_STAGE_SCHEMA_V1.to_string(),
         service_id: request.service_id.to_string(),
         semantic_code_ref: request.semantic_code_ref.to_string(),
@@ -144,13 +144,13 @@ pub fn stage_shadow_executable_extent<P: ShadowExtentPolicyPort>(
     Ok(receipt)
 }
 
-/// Fail-closed verification of a [`ShadowExtentStageReceipt`].
+/// Fail-closed verification of a [`ShadowStageReceipt`].
 ///
 /// # Errors
-/// Returns [`ShadowExtentError`] on schema drift, missing W^X flag, or tampered receipt digest.
-pub fn verify_shadow_extent_stage_receipt(receipt: &ShadowExtentStageReceipt) -> Result<(), ShadowExtentError> {
+/// Returns [`ShadowStageError`] on schema drift, missing W^X flag, or tampered receipt digest.
+pub fn verify_shadow_stage_receipt(receipt: &ShadowStageReceipt) -> Result<(), ShadowStageError> {
     if receipt.schema != SHADOW_EXTENT_STAGE_SCHEMA_V1 {
-        return Err(ShadowExtentError::UnsupportedSchema {
+        return Err(ShadowStageError::UnsupportedSchema {
             schema: receipt.schema.clone(),
         });
     }
@@ -159,11 +159,11 @@ pub fn verify_shadow_extent_stage_receipt(receipt: &ShadowExtentStageReceipt) ->
     validate_hex_64("remeasured_extent_digest", &receipt.remeasured_extent_digest)?;
     validate_hex_64("receipt_digest", &receipt.receipt_digest)?;
     if !receipt.wx_enforced {
-        return Err(ShadowExtentError::WxEnforcementRequired);
+        return Err(ShadowStageError::WxEnforcementRequired);
     }
     let expected = compute_receipt_digest(receipt);
     if receipt.receipt_digest != expected {
-        return Err(ShadowExtentError::ReceiptDigestMismatch {
+        return Err(ShadowStageError::ReceiptDigestMismatch {
             expected,
             actual: receipt.receipt_digest.clone(),
         });
@@ -171,7 +171,7 @@ pub fn verify_shadow_extent_stage_receipt(receipt: &ShadowExtentStageReceipt) ->
     Ok(())
 }
 
-fn compute_receipt_digest(receipt: &ShadowExtentStageReceipt) -> String {
+fn compute_receipt_digest(receipt: &ShadowStageReceipt) -> String {
     let mut hasher = blake3::Hasher::new_derive_key(SHADOW_EXTENT_STAGE_DOMAIN_V1);
     update_field(&mut hasher, receipt.schema.as_bytes());
     update_field(&mut hasher, receipt.service_id.as_bytes());
@@ -187,11 +187,11 @@ fn update_field(hasher: &mut blake3::Hasher, bytes: &[u8]) {
     hasher.update(bytes);
 }
 
-fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowExtentError> {
+fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowStageError> {
     let is_valid =
         value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     if !is_valid {
-        return Err(ShadowExtentError::InvalidDigest {
+        return Err(ShadowStageError::InvalidDigest {
             field,
             value: value.to_string(),
         });
@@ -199,12 +199,12 @@ fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowExtentE
     Ok(())
 }
 
-fn validate_id(field: &'static str, value: &str) -> Result<(), ShadowExtentError> {
+fn validate_id(field: &'static str, value: &str) -> Result<(), ShadowStageError> {
     let is_valid = !value.is_empty()
         && value.len() <= MAX_ID_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
     if !is_valid {
-        return Err(ShadowExtentError::InvalidIdentifier {
+        return Err(ShadowStageError::InvalidIdentifier {
             field,
             value: value.to_string(),
         });

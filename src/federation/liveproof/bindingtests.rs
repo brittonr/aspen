@@ -12,8 +12,11 @@ fn receiver_manifest_input(
     let secrets = root.secrets()?;
     let adapter = super::setup::profiles::crypto(&secrets)?;
     let policy = super::setup::transport::reference("federation-live-signature-policy");
-    let key =
-        adapter.resolve_or_generate(crate::fabric_crypto_identity::KeyPurpose::FederationOrigin, &policy, true)?;
+    let key = adapter.resolve_or_generate(
+        crate::fabric_crypto_identity::KeyPurpose::FederationOrigin,
+        &policy,
+        crate::fabric_crypto_identity::FirstBootKeyGeneration::Allowed,
+    )?;
     let signer = key.handle.handle.public_key_ref.clone();
     let artifact_ref = crate::codec::canonical_hash(&super::setup::profiles::artifact())?;
     let local_policy = super::setup::profiles::local_policy(&artifact_ref, &signer)?;
@@ -64,7 +67,7 @@ fn supervised_dag_effect_denies_stale_generation_and_foreign_request() {
     let (_, request) =
         super::setup::dagports::request(&head, &session, schema.as_str(), 64).expect("receiver DAG request");
     let effect = super::receiver::effect(&request).expect("supervised effect");
-    let exact = crate::dag_sync::canonical_dag_request(&request).expect("canonical request").record_ref;
+    let exact = crate::dag_sync::canonical_graph_request(&request).expect("canonical request").record_ref;
     crate::mesh::transfer::execution::require_supervised_effect(&effect, &exact, effect.generation.get())
         .expect("exact request at the session generation dispatches");
     assert!(
@@ -74,7 +77,7 @@ fn supervised_dag_effect_denies_stale_generation_and_foreign_request() {
     );
     let other = super::setup::transport::reference("binding-denial-other-session");
     let (_, foreign) = super::setup::dagports::request(&head, &other, schema.as_str(), 64).expect("foreign request");
-    let foreign = crate::dag_sync::canonical_dag_request(&foreign).expect("canonical foreign request").record_ref;
+    let foreign = crate::dag_sync::canonical_graph_request(&foreign).expect("canonical foreign request").record_ref;
     assert_ne!(foreign, exact);
     assert!(
         crate::mesh::transfer::execution::require_supervised_effect(&effect, &foreign, effect.generation.get())

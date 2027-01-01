@@ -7,7 +7,7 @@ pub(super) fn promoted_with_uncertain_attempt(
     request: &RolloutRequest,
 ) -> (TestState, RolloutReleaseReservation, RolloutAttemptRecord) {
     let mut state = test_state(request);
-    promote_world(request, WorldPromotionPorts {
+    execute_rollout(request, RolloutPorts {
         current: &mut Current { is_admitted: true },
         transaction: &mut state.store,
         receipts: &mut receipts(),
@@ -49,7 +49,7 @@ fn denying_grant_edits() -> [(GrantEdit, &'static str); 5] {
         (
             |grant| {
                 grant.target = RolloutPermitTarget::Promote {
-                    candidate_head: promotion_request().candidate_head,
+                    candidate_head: rollout_request().candidate_head,
                 };
             },
             "AuthorityActionMismatch",
@@ -62,11 +62,7 @@ fn edited(mut grant: RolloutPermit, edit: GrantEdit) -> RolloutPermit {
     grant
 }
 
-fn assert_authority_denied<T: std::fmt::Debug>(
-    result: molten_node_host::error::Result<T>,
-    operation: &str,
-    issue: &str,
-) {
+fn assert_permit_denied<T: std::fmt::Debug>(result: molten_node_host::error::Result<T>, operation: &str, issue: &str) {
     let error = result.expect_err("operator authority denied");
     assert!(error.to_string().contains(&format!("{operation} authority denied: [{issue}]")), "{error}");
 }
@@ -74,13 +70,13 @@ fn assert_authority_denied<T: std::fmt::Debug>(
 // r[verify molten.world_promotion.reconciliation]
 // r[verify molten.world_commit.promotion_authority_action_and_canonical_binding]
 #[test]
-fn stale_revoked_or_foreign_operator_authority_cannot_deny_retry_or_abandon() {
-    let request = promotion_request();
+fn stale_revoked_or_foreign_operator_permit_cannot_deny_retry_or_abandon() {
+    let request = rollout_request();
     let (mut state, reservation, attempt) = promoted_with_uncertain_attempt(&request);
     // Deny applies to a committed reservation, so its authority is exercised on one.
     let mut committed_state = test_state(&request);
     let committed = super::grants::promote(&mut committed_state, &request).committed_reservations[0].clone();
-    let deny = |store: &mut LocalWorldPromotionStore, operator: &RolloutPermit| {
+    let deny = |store: &mut LocalRolloutLedger, operator: &RolloutPermit| {
         deny_reservation(DenyInput {
             store,
             request: &request,
@@ -100,7 +96,7 @@ fn stale_revoked_or_foreign_operator_authority_cannot_deny_retry_or_abandon() {
             is_duplicate_risk_acknowledged: true,
             observed_unix_seconds: OBSERVED_UNIX_SECONDS,
         });
-        assert_authority_denied(retry, "retry", issue);
+        assert_permit_denied(retry, "retry", issue);
         let abandon = abandon_uncertain_for_attempt(AbandonInput {
             store: &mut state.store,
             request: &request,
@@ -109,10 +105,10 @@ fn stale_revoked_or_foreign_operator_authority_cannot_deny_retry_or_abandon() {
             is_unknown_outcome_acknowledged: true,
             observed_unix_seconds: OBSERVED_UNIX_SECONDS,
         });
-        assert_authority_denied(abandon, "abandon", issue);
+        assert_permit_denied(abandon, "abandon", issue);
         let denied =
             deny(&mut committed_state.store, &edited(deny_grant(&request, &committed.reservation_ref, "deny"), edit));
-        assert_authority_denied(denied, "deny", issue);
+        assert_permit_denied(denied, "deny", issue);
     }
     assert_eq!(state.store.read_attempt(&attempt.attempt_ref).expect("read"), Some(attempt));
     assert_eq!(state.store.read_reservation(&reservation.reservation_ref).expect("read"), Some(reservation));
@@ -129,7 +125,7 @@ fn stale_revoked_or_foreign_operator_authority_cannot_deny_retry_or_abandon() {
 // r[verify molten.promotion_identity.restart_binding]
 #[test]
 fn operator_requests_rebuild_only_the_committed_original_plan() {
-    let request = promotion_request();
+    let request = rollout_request();
     let (mut state, reservation, attempt) = promoted_with_uncertain_attempt(&request);
 
     // A request naming another candidate or operation is not the committed plan.
@@ -190,7 +186,7 @@ fn operator_requests_rebuild_only_the_committed_original_plan() {
 // r[verify molten.world_promotion.reconciliation]
 #[test]
 fn current_operator_cannot_deny_inflight_or_uncertain_effects() {
-    let request = promotion_request();
+    let request = rollout_request();
     let paths: &[&[RolloutReleaseState]] = &[
         &[],
         &[RolloutReleaseState::Attempting],
@@ -204,7 +200,7 @@ fn current_operator_cannot_deny_inflight_or_uncertain_effects() {
     ];
     for path in paths {
         let mut state = test_state(&request);
-        promote_world(&request, WorldPromotionPorts {
+        execute_rollout(&request, RolloutPorts {
             current: &mut Current { is_admitted: true },
             transaction: &mut state.store,
             receipts: &mut receipts(),

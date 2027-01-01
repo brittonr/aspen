@@ -3,7 +3,7 @@ use super::*;
 // r[verify molten.world_promotion.dispatch]
 #[test]
 fn retry_plan_rebuilds_the_original_plan_and_requires_duplicate_risk_acknowledgement() {
-    let request = promotion_request();
+    let request = rollout_request();
     let (mut state, reservation, attempt) = super::authority::promoted_with_uncertain_attempt(&request);
     let grant = retry_grant(&request, &attempt, "retry-one");
     // A refused plan (no acknowledgement) does not consume the grant.
@@ -55,9 +55,9 @@ fn retry_plan_rebuilds_the_original_plan_and_requires_duplicate_risk_acknowledge
 // r[verify molten.world_commit.promotion_atomic_dispatch_and_readback]
 #[test]
 fn deny_transitions_a_committed_reservation_and_abandon_moves_attempt_and_reservation() {
-    let request = promotion_request();
+    let request = rollout_request();
     let mut state = test_state(&request);
-    promote_world(&request, WorldPromotionPorts {
+    execute_rollout(&request, RolloutPorts {
         current: &mut Current { is_admitted: true },
         transaction: &mut state.store,
         receipts: &mut receipts(),
@@ -110,11 +110,11 @@ fn deny_transitions_a_committed_reservation_and_abandon_moves_attempt_and_reserv
 // r[verify molten.world_promotion.dispatch]
 #[test]
 fn dispatcher_error_records_uncertain_attempt_and_reservation() {
-    let request = promotion_request();
+    let request = rollout_request();
     let mut state = test_state(&request);
     let mut current = Current { is_admitted: true };
     let mut promotion_receipts = receipts();
-    let promoted = promote_world(&request, WorldPromotionPorts {
+    let promoted = execute_rollout(&request, RolloutPorts {
         current: &mut current,
         transaction: &mut state.store,
         receipts: &mut promotion_receipts,
@@ -127,13 +127,12 @@ fn dispatcher_error_records_uncertain_attempt_and_reservation() {
     };
     let mut dispatcher = super::fakes::FailingDispatcher;
     let mut dispatch_receipts = receipts();
-    let result =
-        dispatch_world_reservation(&promoted.plan, &reservation.reservation_ref, &attempt_ref, WorldDispatchPorts {
-            transaction: &mut state.store,
-            admission: &mut admission,
-            dispatcher: &mut dispatcher,
-            receipts: &mut dispatch_receipts,
-        });
+    let result = dispatch_reservation(&promoted.plan, &reservation.reservation_ref, &attempt_ref, DispatchPorts {
+        transaction: &mut state.store,
+        admission: &mut admission,
+        dispatcher: &mut dispatcher,
+        receipts: &mut dispatch_receipts,
+    });
     assert!(result.is_err());
     let stored_attempt = state.store.read_attempt(&attempt_ref).expect("attempt read").expect("attempt");
     assert_eq!(stored_attempt.state, RolloutReleaseState::Uncertain);
@@ -174,11 +173,11 @@ fn dispatcher_error_records_uncertain_attempt_and_reservation() {
 
 #[test]
 fn dispatcher_error_with_recording_failure_surfaces_both_errors() {
-    let request = promotion_request();
+    let request = rollout_request();
     let mut state = test_state(&request);
     let mut current = Current { is_admitted: true };
     let mut promotion_receipts = receipts();
-    let promoted = promote_world(&request, WorldPromotionPorts {
+    let promoted = execute_rollout(&request, RolloutPorts {
         current: &mut current,
         transaction: &mut state.store,
         receipts: &mut promotion_receipts,
@@ -193,13 +192,12 @@ fn dispatcher_error_with_recording_failure_surfaces_both_errors() {
     };
     let mut dispatcher = super::fakes::FailingDispatcher;
     let mut dispatch_receipts = receipts();
-    let result =
-        dispatch_world_reservation(&promoted.plan, &reservation.reservation_ref, &attempt_ref, WorldDispatchPorts {
-            transaction: &mut failing_store,
-            admission: &mut admission,
-            dispatcher: &mut dispatcher,
-            receipts: &mut dispatch_receipts,
-        });
+    let result = dispatch_reservation(&promoted.plan, &reservation.reservation_ref, &attempt_ref, DispatchPorts {
+        transaction: &mut failing_store,
+        admission: &mut admission,
+        dispatcher: &mut dispatcher,
+        receipts: &mut dispatch_receipts,
+    });
     let err = result.expect_err("expected error");
     let message = format!("{err}");
     assert!(message.contains("dispatcher boom"));
@@ -215,11 +213,11 @@ fn dispatcher_error_with_recording_failure_surfaces_both_errors() {
 // r[verify molten.world_promotion.reconciliation]
 #[test]
 fn recovery_classifies_attempts_interrupted_before_their_result_was_recorded() {
-    let request = promotion_request();
+    let request = rollout_request();
     let mut state = test_state(&request);
     let mut current = Current { is_admitted: true };
     let mut promotion_receipts = receipts();
-    let promoted = promote_world(&request, WorldPromotionPorts {
+    let promoted = execute_rollout(&request, RolloutPorts {
         current: &mut current,
         transaction: &mut state.store,
         receipts: &mut promotion_receipts,

@@ -2,7 +2,7 @@
 pub const MAX_COMPUTE_TOP_RENDER_BYTES: usize = 65_536;
 
 /// Render `molten compute offers --json` output deterministically.
-pub fn render_offers_json(probed: &molten::compute_capacity::ProbedHostCapacity) -> molten::failures::Result<String> {
+pub fn render_offers_json(probed: &molten::compute_capacity::ProbedHostResources) -> molten::failures::Result<String> {
     let inv_json: serde_json::Value = serde_json::from_str(&probed.inventory.to_json_string())
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
     let pools: Vec<serde_json::Value> = probed
@@ -56,7 +56,7 @@ pub fn render_offers_json(probed: &molten::compute_capacity::ProbedHostCapacity)
 
 /// Render human-readable `molten compute offers` output.
 #[must_use]
-pub fn render_offers_text(probed: &molten::compute_capacity::ProbedHostCapacity) -> String {
+pub fn render_offers_text(probed: &molten::compute_capacity::ProbedHostResources) -> String {
     let inv = &probed.inventory;
     let mut out = String::with_capacity(1_024);
     out.push_str(&format!(
@@ -104,7 +104,7 @@ pub fn render_offers_text(probed: &molten::compute_capacity::ProbedHostCapacity)
 /// Render a crisp, bounded, strictly read-only `molten compute top` dashboard.
 #[must_use]
 pub fn render_compute_top(
-    probed: &molten::compute_capacity::ProbedHostCapacity,
+    probed: &molten::compute_capacity::ProbedHostResources,
     has_store_db: bool,
     active_reservations: &[super::book::PersistedReservation],
 ) -> String {

@@ -3,8 +3,8 @@ mod objects;
 mod refs;
 mod workspaces;
 
-pub(super) fn digest(label: &str) -> crate::model::VcsDigest {
-    crate::model::VcsDigest::of_bytes(label.as_bytes())
+pub(super) fn digest(label: &str) -> crate::model::ContentDigest {
+    crate::model::ContentDigest::of_bytes(label.as_bytes())
 }
 
 pub(super) fn valid_bundle() -> crate::state_machine::ProofCarryingMergeBundle {

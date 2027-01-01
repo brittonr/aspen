@@ -138,7 +138,7 @@ pub(super) fn scheduler_owner(
     profile: &Profile,
 ) -> molten_node_host::error::Result<SchedulerRuntime<SimulationSchedulerWakeAdapter>> {
     let context =
-        ExtensionTimeContext::for_application(FIXTURE_SERVICE_ID.to_string(), FIXTURE_GENERATION, &profile.profile);
+        ExtensionClockContext::for_application(FIXTURE_SERVICE_ID.to_string(), FIXTURE_GENERATION, &profile.profile);
     Ok(SchedulerRuntime::activate(
         context,
         profile.profile.clone(),

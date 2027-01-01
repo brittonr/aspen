@@ -4,14 +4,19 @@ mod caps;
 
 use base64::Engine;
 
-async fn post_fetch(client: &crate::VaultHttpClient, id: &str, unit: &str, machine: &str) -> crate::VaultClientReply {
+async fn post_fetch(
+    client: &crate::AuthorityHttpClient,
+    id: &str,
+    unit: &str,
+    machine: &str,
+) -> crate::AuthorityClientReply {
     client
         .post_json("/v1/secrets/fetch", &serde_json::json!({ "id": id, "unit": unit, "machine": machine }))
         .await
         .expect("fetch")
 }
 
-async fn assert_rotate_revoke_and_restore(client: &crate::VaultHttpClient, secret_v2: &[u8]) {
+async fn assert_rotate_revoke_and_restore(client: &crate::AuthorityHttpClient, secret_v2: &[u8]) {
     let rot_reply = client
         .post_json(
             "/v1/secrets/rotate",
@@ -52,7 +57,7 @@ async fn assert_rotate_revoke_and_restore(client: &crate::VaultHttpClient, secre
     assert_eq!(super::decode_b64(&restored_fetch.body, "plaintext_b64"), secret_v2);
 }
 
-async fn assert_audit_events_present(client: &crate::VaultHttpClient) {
+async fn assert_audit_events_present(client: &crate::AuthorityHttpClient) {
     let audit = client.get_json("/v1/secrets/audit?limit=100").await.expect("audit");
     assert_eq!(audit.status, 200);
     let events = audit.body["events"].as_array().expect("events array");
@@ -67,7 +72,7 @@ async fn assert_audit_events_present(client: &crate::VaultHttpClient) {
 }
 
 #[tokio::test]
-async fn http_vault_lifecycle_restart_zero_plaintext_and_audit() {
+async fn http_authority_lifecycle_restart_zero_plaintext_and_audit() {
     let dir = tempfile::tempdir().expect("tempdir");
     let state_dir = dir.path().join("state");
     let kek_file = dir.path().join("cluster.kek");
@@ -76,7 +81,7 @@ async fn http_vault_lifecycle_restart_zero_plaintext_and_audit() {
 
     let secret_v1 = b"ASPEN_ULTRA_SECRET_PG_PASS_V1_998877";
     let secret_v2 = b"ASPEN_ULTRA_SECRET_PG_PASS_V2_665544";
-    let (server, client, _store) = super::spawn_http_vault(&state_dir, &kek_file).await;
+    let (server, client, _store) = super::spawn_http_authority(&state_dir, &kek_file).await;
 
     let health = client.get_json("/v1/secrets/health").await.expect("health");
     assert_eq!((health.status, health.body["status"].as_str()), (200, Some("ok")));
@@ -125,7 +130,7 @@ async fn http_vault_lifecycle_restart_zero_plaintext_and_audit() {
     assert!(!super::scan_dir_for_substring(&state_dir, secret_v2));
     assert!(!super::scan_dir_for_substring(&state_dir, kek.as_bytes()));
 
-    let (server2, client2, _store2) = super::spawn_http_vault(&state_dir, &kek_file).await;
+    let (server2, client2, _store2) = super::spawn_http_authority(&state_dir, &kek_file).await;
     let reloaded = post_fetch(&client2, "shared/postgres/password", "postgres.service", "aspen2").await;
     assert_eq!((reloaded.status, reloaded.body["version"].as_u64()), (200, Some(2)));
     assert_eq!(super::decode_b64(&reloaded.body, "plaintext_b64"), secret_v2);

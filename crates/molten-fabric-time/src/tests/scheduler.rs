@@ -9,7 +9,7 @@ pub(super) fn extension_context_resumes_a_blocked_occurrence_at_the_active_limit
     limited.profile.max_scheduler_queue_depth = 1;
     let profile = &limited.profile;
     let context =
-        ExtensionTimeContext::from_test_snapshot("test-service", GENERATION, profile, vec![HASH_B.to_string()]);
+        ExtensionClockContext::from_test_snapshot("test-service", GENERATION, profile, vec![HASH_B.to_string()]);
     let policy = SchedulerPolicy {
         ordering: SchedulerOrdering::Fifo,
         replay: SchedulerReplayPolicy::Deterministic,
@@ -62,7 +62,7 @@ pub(super) fn extension_context_reports_overload_for_yield_at_the_ready_bound() 
     limited.profile.max_scheduler_queue_depth = 1;
     let profile = &limited.profile;
     let context =
-        ExtensionTimeContext::from_test_snapshot("test-service", GENERATION, profile, vec![HASH_B.to_string()]);
+        ExtensionClockContext::from_test_snapshot("test-service", GENERATION, profile, vec![HASH_B.to_string()]);
     let policy = SchedulerPolicy {
         ordering: SchedulerOrdering::Fifo,
         replay: SchedulerReplayPolicy::Deterministic,
@@ -123,7 +123,7 @@ pub(super) fn corrected_yield_admission_diverges_from_an_over_capacity_history()
     limited.profile.max_scheduler_queue_depth = 1;
     let profile = &limited.profile;
     let context =
-        ExtensionTimeContext::from_test_snapshot("test-service", GENERATION, profile, vec![HASH_B.to_string()]);
+        ExtensionClockContext::from_test_snapshot("test-service", GENERATION, profile, vec![HASH_B.to_string()]);
     let policy = profile.scheduler_policy;
     let running_key = RunnableKey {
         service_id: "test-service".to_string(),

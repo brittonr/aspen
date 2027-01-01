@@ -17,10 +17,10 @@ fn decode(value: &PackedValue) -> PackedValue {
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
-fn service_manifest_roundtrips_with_stable_ref() {
-    let value = service_manifest_value(&manifest_input()).expect("manifest value");
-    let parsed = parse_service_manifest(&value).expect("parse manifest");
-    let reparsed = parse_service_manifest(&decode(&value)).expect("parse decoded manifest");
+fn unit_manifest_roundtrips_with_stable_ref() {
+    let value = unit_manifest_value(&manifest_input()).expect("manifest value");
+    let parsed = parse_unit_manifest(&value).expect("parse manifest");
+    let reparsed = parse_unit_manifest(&decode(&value)).expect("parse decoded manifest");
     assert_eq!(parsed.service_id, "svc:web");
     assert_eq!(parsed.dependencies, vec!["svc:db".to_string()]);
     assert_eq!(parsed.manifest_ref, canonical_hash(&decode(&value)));
@@ -51,23 +51,23 @@ fn manifest_with_refs(scalar: &str, refs: &[&str]) -> PackedValue {
 // r[verify molten.sam_service_records_ledger.spec.explicit_boundaries]
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
-fn service_manifest_requires_explicit_boundaries() {
+fn unit_manifest_requires_explicit_boundaries() {
     let mut input = manifest_input();
     input.policy_refs.clear();
-    let error = service_manifest_value(&input).expect_err("missing policy denied");
+    let error = unit_manifest_value(&input).expect_err("missing policy denied");
     assert!(error.to_string().contains("service policy refs"));
 
-    assert!(parse_service_manifest(&manifest_with_refs("not-a-ref", &[])).is_err());
+    assert!(parse_unit_manifest(&manifest_with_refs("not-a-ref", &[])).is_err());
 
     let short_ref = manifest_with_refs("blake3:short", &["blake3:short"]);
-    let error = parse_service_manifest(&short_ref).expect_err("short refs fail closed");
+    let error = parse_unit_manifest(&short_ref).expect_err("short refs fail closed");
     assert!(error.to_string().contains("canonical content ref"));
 }
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
 fn reference_denials_nest_the_shell_failure_text() {
-    let error = parse_service_manifest(&manifest_with_refs("blake3:short", &["blake3:short"])).expect_err("short");
+    let error = parse_unit_manifest(&manifest_with_refs("blake3:short", &["blake3:short"])).expect_err("short");
     assert_eq!(
         error.to_string(),
         "expected canonical content ref for owner, got blake3:short: invalid harness artifact: content ref must be \
@@ -76,25 +76,25 @@ fn reference_denials_nest_the_shell_failure_text() {
     assert!(error.shell_display().starts_with("invalid harness artifact: expected canonical content ref"));
 }
 
-fn kind(record: &ServiceRecord) -> &'static str {
+fn kind(record: &UnitRecord) -> &'static str {
     match record {
-        ServiceRecord::Manifest(_) => "manifest",
-        ServiceRecord::Demand(_) => "demand",
-        ServiceRecord::Status(_) => "status",
-        ServiceRecord::Supervisor(_) => "supervisor",
-        ServiceRecord::Link(_) => "link",
-        ServiceRecord::Monitor(_) => "monitor",
-        ServiceRecord::RestartPolicy(_) => "restart-policy",
-        ServiceRecord::RestartDecision(_) => "restart-decision",
-        ServiceRecord::LifecycleReceipt(_) => "lifecycle",
-        ServiceRecord::CleanupReceipt(_) => "cleanup",
+        UnitRecord::Manifest(_) => "manifest",
+        UnitRecord::Demand(_) => "demand",
+        UnitRecord::Status(_) => "status",
+        UnitRecord::Supervisor(_) => "supervisor",
+        UnitRecord::Link(_) => "link",
+        UnitRecord::Monitor(_) => "monitor",
+        UnitRecord::RestartPolicy(_) => "restart-policy",
+        UnitRecord::RestartDecision(_) => "restart-decision",
+        UnitRecord::LifecycleReceipt(_) => "lifecycle",
+        UnitRecord::CleanupReceipt(_) => "cleanup",
     }
 }
 
 // r[verify molten.sam_service_records_ledger.spec.canonical_records]
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
-fn service_record_variants_roundtrip() {
+fn unit_record_variants_roundtrip() {
     let expected = [
         "manifest",
         "demand",
@@ -109,7 +109,7 @@ fn service_record_variants_roundtrip() {
     ];
     let kinds: Vec<&str> = case()
         .iter()
-        .map(|value| kind(&parse_service_record(&decode(value)).expect("service record")))
+        .map(|value| kind(&parse_unit_record(&decode(value)).expect("service record")))
         .collect();
     assert_eq!(kinds, expected);
 }
@@ -117,14 +117,14 @@ fn service_record_variants_roundtrip() {
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
 fn unknown_and_misshapen_values_are_denied_with_the_shell_messages() {
-    let unknown = parse_service_record(&string("service manifest id=svc:web")).expect_err("summary text");
+    let unknown = parse_unit_record(&string("service manifest id=svc:web")).expect_err("summary text");
     assert_eq!(unknown.to_string(), "unknown service record schema");
     let short = record("service-demand-v1", vec![string("molten.service.demand.v1")]);
-    let error = parse_service_demand(&short).expect_err("short demand");
+    let error = parse_unit_demand(&short).expect_err("short demand");
     assert_eq!(error.to_string(), "expected <service-demand-v1 ...>");
     let mut fields = vec![string("molten.service.other.v1")];
     fields.extend((0..6).map(|_| record("none", Vec::new())));
-    let error = parse_service_demand(&record("service-demand-v1", fields)).expect_err("other schema");
+    let error = parse_unit_demand(&record("service-demand-v1", fields)).expect_err("other schema");
     assert_eq!(
         error.to_string(),
         "expected service demand schema molten.service.demand.v1, got molten.service.other.v1"
@@ -133,11 +133,11 @@ fn unknown_and_misshapen_values_are_denied_with_the_shell_messages() {
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
-fn service_summary_text_names_the_record_and_marks_redaction() {
+fn unit_summary_text_names_the_record_and_marks_redaction() {
     let core = base();
-    let plain = service_summary_text(&core.status, false).expect("status summary");
+    let plain = unit_summary_text(&core.status, SummaryRedaction::Clear).expect("status summary");
     assert_eq!(plain, format!("service status service=svc:web state=ready readiness=1 ref={}", core.status_ref));
-    let redacted = service_summary_text(&core.status, true).expect("redacted summary");
+    let redacted = unit_summary_text(&core.status, SummaryRedaction::Redacted).expect("redacted summary");
     assert_eq!(redacted, format!("{plain} redacted=true"));
-    assert!(service_summary_text(&string(&plain), false).is_err());
+    assert!(unit_summary_text(&string(&plain), SummaryRedaction::Clear).is_err());
 }

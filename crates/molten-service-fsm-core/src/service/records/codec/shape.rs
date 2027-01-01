@@ -17,14 +17,14 @@ pub(super) fn labelled_fields<'a>(value: &'a PackedValue, label: &str, arity: u6
     value.symbol_record_fields(label, arity).ok_or_else(|| denied(format!("expected <{label} ...>")))
 }
 
-pub(super) fn parse_service_id_sequence(value: &PackedValue, label: &str) -> Result<Vec<String>> {
+pub(super) fn parse_unit_id_sequence(value: &PackedValue, label: &str) -> Result<Vec<String>> {
     let values = field_sequence(value, label)?;
     ensure_count_at_most(values.len(), MAX_SERVICE_IDS, label)?;
     values
         .iter()
         .map(|value| {
             let service_id = required_string(value, label)?;
-            validate_service_id(&service_id, label)?;
+            validate_unit_id(&service_id, label)?;
             Ok(service_id)
         })
         .collect()

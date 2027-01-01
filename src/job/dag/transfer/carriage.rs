@@ -74,7 +74,7 @@ pub fn sync_plan_value(
         )));
     }
     let missing_refs = target_missing_refs(target_registry, &closure.closure_refs)?;
-    let value = super::super::bridge::convert::shell(molten_job_dag_core::outcomes::job_sync_plan_value(
+    let value = super::super::bridge::convert::shell(molten_job_dag_core::outcomes::sync_plan_value(
         molten_job_dag_core::outcomes::SyncPlanValueInput {
             request: &request,
             root_refs: &roots,

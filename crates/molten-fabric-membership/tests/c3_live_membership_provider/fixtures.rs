@@ -72,9 +72,7 @@ fn build_profile() -> TestResult<molten_fabric_membership::MembershipSourceProfi
     })
 }
 
-fn build_initial_epoch(
-    profile_ref: &str,
-) -> TestResult<molten_fabric_membership::live_mesh::AuthoritativeMembershipEpoch> {
+fn build_initial_epoch(profile_ref: &str) -> TestResult<molten_fabric_membership::live_mesh::AuthoritativeRosterEpoch> {
     let descriptors = vec![
         descriptor("node-a", "zone-a")?,
         descriptor("node-b", "zone-b")?,
@@ -110,7 +108,7 @@ fn build_initial_epoch(
         },
     )
     .map_err(|e| e.to_string())?;
-    Ok(molten_fabric_membership::live_mesh::AuthoritativeMembershipEpoch {
+    Ok(molten_fabric_membership::live_mesh::AuthoritativeRosterEpoch {
         membership_epoch: 1,
         placement_epoch: 1,
         commit_proof,
@@ -144,7 +142,7 @@ fn register_test_peer(
         .map_err(|e| e.to_string())
 }
 
-pub(super) fn build_provider() -> TestResult<molten_fabric_membership::live_mesh::MeshMembershipProvider> {
+pub(super) fn build_provider() -> TestResult<molten_fabric_membership::live_mesh::LiveRosterSource> {
     let profile = build_profile()?;
     let initial_epoch = build_initial_epoch(&profile.profile_ref)?;
     let mut registry = molten_fabric_membership::live_mesh::PeerProbeAuthRegistry::new("cluster-c3");
@@ -163,7 +161,7 @@ pub(super) fn build_provider() -> TestResult<molten_fabric_membership::live_mesh
             non_claims: molten_fabric_membership::REQUIRED_FAILURE_NON_CLAIMS.to_vec(),
         },
     };
-    molten_fabric_membership::live_mesh::MeshMembershipProvider::new(
+    molten_fabric_membership::live_mesh::LiveRosterSource::new(
         profile,
         b3_ref("compat-v1")?,
         registry,

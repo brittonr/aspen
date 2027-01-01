@@ -33,9 +33,9 @@ pub struct SuiteInput<V = PackedValue> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Suite {
     pub suite_ref: String,
-    pub manifests: Vec<ServiceManifest>,
-    pub demands: Vec<ServiceDemand>,
-    pub statuses: Vec<ServiceStatus>,
+    pub manifests: Vec<UnitManifest>,
+    pub demands: Vec<UnitDemand>,
+    pub statuses: Vec<UnitStatus>,
     pub evidence: EvidenceInput,
     pub value: PackedValue,
 }

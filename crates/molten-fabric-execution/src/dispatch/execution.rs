@@ -12,9 +12,9 @@ impl super::broker::ClusterActorRouter {
     ///   divergence.
     pub fn execute_on_node<H: ClusterActorHandler>(
         &mut self,
-        req: &super::types::ActorExecutionRequest<'_>,
+        req: &super::types::ActorInvocationRequest<'_>,
         handler: &mut H,
-    ) -> Result<super::types::ActorExecutionReceipt, super::fault::ClusterRouterError> {
+    ) -> Result<super::types::ActorInvocationReceipt, super::fault::ClusterRouterError> {
         let actor_id = req.actor_id;
         let node_id = req.node_id;
         let command_id = req.command_id;
@@ -55,11 +55,11 @@ impl super::broker::ClusterActorRouter {
 
     fn record_applied_step(
         &mut self,
-        req: &super::types::ActorExecutionRequest<'_>,
+        req: &super::types::ActorInvocationRequest<'_>,
         placement_epoch: u64,
         next_seq: u64,
         step: super::types::ActorStepResult,
-    ) -> super::types::ActorExecutionReceipt {
+    ) -> super::types::ActorInvocationReceipt {
         let after_state_ref = super::digest::blake3_ref(&step.new_state);
         let entry = super::types::ActorLogEntry {
             actor_id: req.actor_id.to_string(),
@@ -90,7 +90,7 @@ impl super::broker::ClusterActorRouter {
                 state_bytes: step.new_state,
             },
         );
-        let receipt = super::types::ActorExecutionReceipt {
+        let receipt = super::types::ActorInvocationReceipt {
             actor_id: req.actor_id.to_string(),
             node_id: req.node_id.to_string(),
             placement_epoch,
@@ -107,7 +107,7 @@ impl super::broker::ClusterActorRouter {
 
     fn record_execution_quarantine(
         &mut self,
-        req: &super::types::ActorExecutionRequest<'_>,
+        req: &super::types::ActorInvocationRequest<'_>,
         current: &super::types::ActorPlacementLease,
         next_seq: u64,
         snapshot_state_ref: &str,

@@ -14,8 +14,8 @@ const REPLAY_DIAGNOSTICS_LABEL: &str = "job worker replay diagnostics";
 /// report's decision is `deny`; malformed expectations are refused outright.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
 pub fn validate_worker_schedule_replay<V>(
-    input: JobWorkerScheduleReplayInput<'_, V>,
-) -> Result<JobWorkerScheduleReplayReport> {
+    input: WorkerScheduleReplayInput<'_, V>,
+) -> Result<WorkerScheduleReplayReport> {
     validate_refs(input.expected_output_refs, "job worker replay expected output ref")?;
     ensure_count_at_most(input.expected_stage_order.len(), MAX_JOB_NODES, "job worker replay stage order")?;
     ensure_count_at_most(input.expected_diagnostics.len(), MAX_JOB_REFS, REPLAY_DIAGNOSTICS_LABEL)?;
@@ -65,7 +65,7 @@ pub fn validate_worker_schedule_replay<V>(
     };
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let value = replay_value(&input, decision, &completed_indices, &diagnostics);
-    Ok(JobWorkerScheduleReplayReport {
+    Ok(WorkerScheduleReplayReport {
         replay_ref: canonical_hash(&value),
         decision: decision.to_string(),
         completed_indices,
@@ -77,8 +77,8 @@ pub fn validate_worker_schedule_replay<V>(
 /// The completed stage indices and mismatch diagnostics of `result` against the schedule and the
 /// replay expectation.
 fn result_completion<V>(
-    input: &JobWorkerScheduleReplayInput<'_, V>,
-    result: &JobWorkerResult<V>,
+    input: &WorkerScheduleReplayInput<'_, V>,
+    result: &WorkerResult<V>,
 ) -> Result<(Vec<u64>, Vec<String>)> {
     let mut diagnostics = Vec::new();
     if input.schedule.result_ref.as_deref() != Some(result.result_ref.as_str()) {
@@ -119,7 +119,7 @@ fn result_completion<V>(
 }
 
 fn replay_value<V>(
-    input: &JobWorkerScheduleReplayInput<'_, V>,
+    input: &WorkerScheduleReplayInput<'_, V>,
     decision: &str,
     completed_indices: &[u64],
     diagnostics: &[String],

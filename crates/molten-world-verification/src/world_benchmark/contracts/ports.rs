@@ -1,13 +1,13 @@
 use molten_core::world_benchmark::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkResourceObservation {
+pub struct ResourceObservation {
     pub duration_nanoseconds: Option<u64>,
     pub peak_memory_bytes: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkOperationObservation {
+pub struct OperationObservation {
     pub adapter_ref: String,
     pub metrics: Vec<PerfMetric>,
     pub physical_measurement_independent: bool,
@@ -27,7 +27,7 @@ pub trait WorldBenchmarkOperationPort {
         dataset: &PerfDataset,
         operation: PerfOperation,
         repetition: u32,
-    ) -> molten_node_host::error::Result<WorldBenchmarkOperationObservation>;
+    ) -> molten_node_host::error::Result<OperationObservation>;
 }
 
 pub trait WorldBenchmarkResourcePort {
@@ -35,7 +35,7 @@ pub trait WorldBenchmarkResourcePort {
         &mut self,
         operation: PerfOperation,
         repetition: u32,
-    ) -> molten_node_host::error::Result<WorldBenchmarkResourceObservation>;
+    ) -> molten_node_host::error::Result<ResourceObservation>;
 }
 
 pub trait WorldBenchmarkSnapshotPort {
@@ -47,5 +47,5 @@ pub trait WorldBenchmarkSnapshotPort {
 }
 
 pub trait WorldBenchmarkReceiptPort {
-    fn publish(&mut self, record: &super::CanonicalWorldBenchmarkRecord) -> molten_node_host::error::Result<String>;
+    fn publish(&mut self, record: &super::CanonicalSuiteRecord) -> molten_node_host::error::Result<String>;
 }

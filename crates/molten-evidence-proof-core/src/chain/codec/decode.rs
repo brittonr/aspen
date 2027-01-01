@@ -47,14 +47,14 @@ pub fn parse_chain_predicate_receipt(
     Ok(parsed)
 }
 
-pub fn parse_chain_fork_evidence(value: &molten_preserves_core::model::PackedValue) -> Result<ChainForkEvidence> {
+pub fn parse_chain_fork_record(value: &molten_preserves_core::model::PackedValue) -> Result<ChainForkRecord> {
     let fork = record(value, "chain-fork-evidence-v1", 8, "expected <chain-fork-evidence-v1 ...>")?;
     require_schema(
         &fork[0],
         molten_preserves_core::schema::EVIDENCE_CHAIN_FORK_EVIDENCE_SCHEMA,
         "chain fork evidence schema",
     )?;
-    let parsed = ChainForkEvidence {
+    let parsed = ChainForkRecord {
         evidence_ref: molten_preserves_core::build::canonical_hash(value),
         chain: parse_chain(&fork[1])?,
         parent_ref: record_optional_ref(&fork[2], "parent")?,
@@ -64,7 +64,7 @@ pub fn parse_chain_fork_evidence(value: &molten_preserves_core::model::PackedVal
         decision: record_string(&fork[6], "decision", "fork policy decision")?,
         checks: parse_checks(&fork[7])?,
     };
-    admission::rules::validate_chain_fork_evidence_shape(&parsed)?;
+    admission::rules::validate_chain_fork_record_shape(&parsed)?;
     Ok(parsed)
 }
 
@@ -117,13 +117,13 @@ fn parse_control_plane(value: &molten_preserves_core::model::PackedValue) -> Res
     let control = record(value, "control-plane", 2, "chain checkpoint missing control-plane record")?;
     let mode = record_string(&control[0], "mode", "checkpoint control-plane mode")?;
     if mode != CHECKPOINT_CONTROL_PLANE_MODE {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "unsupported checkpoint control-plane mode {mode}; expected {CHECKPOINT_CONTROL_PLANE_MODE}"
         )));
     }
     let command = record_string(&control[1], "command", "checkpoint control-plane command")?;
     if command != "accept-chain-head" {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "unsupported checkpoint control-plane command {command}; expected accept-chain-head"
         )));
     }
@@ -156,7 +156,7 @@ fn parse_payload(value: &molten_preserves_core::model::PackedValue) -> Result<Ch
 fn parse_context_refs(value: &molten_preserves_core::model::PackedValue) -> Result<Vec<ChainContextRef>> {
     let context = record(value, "context", 1, "chain link missing context record")?;
     let items = crate::packed::items(&context[0])
-        .ok_or_else(|| EvidenceError::invalid("chain link context must be a sequence"))?;
+        .ok_or_else(|| KernelError::invalid("chain link context must be a sequence"))?;
     items
         .iter()
         .map(|item| {
@@ -177,9 +177,9 @@ fn parse_producer(value: &molten_preserves_core::model::PackedValue) -> Result<C
     })
 }
 
-fn parse_trellis(value: &molten_preserves_core::model::PackedValue) -> Result<ChainTrellisEvidence> {
+fn parse_trellis(value: &molten_preserves_core::model::PackedValue) -> Result<ChainTrellisRecord> {
     let trellis = record(value, "trellis", 3, "chain link missing trellis record")?;
-    Ok(ChainTrellisEvidence {
+    Ok(ChainTrellisRecord {
         predicate: record_string(&trellis[0], "predicate", "trellis predicate")?,
         input_ref: record_string(&trellis[1], "input", "trellis predicate input ref")?,
         decision: record_string(&trellis[2], "decision", "trellis decision")?,
@@ -188,8 +188,8 @@ fn parse_trellis(value: &molten_preserves_core::model::PackedValue) -> Result<Ch
 
 fn parse_checks(value: &molten_preserves_core::model::PackedValue) -> Result<Vec<ChainCheck>> {
     let checks = record(value, "checks", 1, "chain link missing checks record")?;
-    let items = crate::packed::items(&checks[0])
-        .ok_or_else(|| EvidenceError::invalid("chain link checks must be a sequence"))?;
+    let items =
+        crate::packed::items(&checks[0]).ok_or_else(|| KernelError::invalid("chain link checks must be a sequence"))?;
     items
         .iter()
         .map(|item| {

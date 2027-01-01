@@ -56,9 +56,9 @@ fn operation_receipt_value(input: &OperationReceiptValueInput<'_>) -> Result<Val
         .map_err(crate::failures::Failure::from_kernel)
 }
 
-fn gate_input(lifecycle: &RequestResponseLifecycle) -> ProtocolSessionGateInput {
+fn gate_input(lifecycle: &RequestResponseLifecycle) -> LifecycleGateInput {
     let operations = &lifecycle.operations;
-    ProtocolSessionGateInput {
+    LifecycleGateInput {
         install_receipt: lifecycle.install.value.clone(),
         initial_states: lifecycle.initial_states.iter().map(|state| state.value.clone()).collect(),
         operation_receipts: operations.iter().map(|operation| operation.receipt.value.clone()).collect(),

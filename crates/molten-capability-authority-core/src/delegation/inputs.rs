@@ -20,7 +20,7 @@ pub struct IdentityValueInput<'a> {
 #[derive(Debug, Clone, Copy)]
 pub struct ContextValueInput<'a> {
     pub subject_ref: &'a str,
-    pub capabilities: &'a [Capability],
+    pub capabilities: &'a [Grant],
     pub delegation_refs: &'a [String],
     pub not_before: Option<u64>,
     pub expires_at: Option<u64>,
@@ -52,7 +52,7 @@ pub struct ReceiptValueInput<'a> {
 }
 
 #[derive(Debug)]
-pub struct AuthorityGrantCurrentnessInput<'a, V = PackedValue> {
+pub struct GrantCurrentnessInput<'a, V = PackedValue> {
     pub context: &'a Context<V>,
     pub requested_principal_ref: &'a str,
     pub requested_capability: &'a str,
@@ -66,19 +66,19 @@ pub struct AuthorityGrantCurrentnessInput<'a, V = PackedValue> {
     pub revocations: &'a [Revocation<V>],
 }
 
-impl<V> Clone for AuthorityGrantCurrentnessInput<'_, V> {
+impl<V> Clone for GrantCurrentnessInput<'_, V> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<V> Copy for AuthorityGrantCurrentnessInput<'_, V> {}
+impl<V> Copy for GrantCurrentnessInput<'_, V> {}
 
 /// Caller-independent facts for admission and gatekeeper resolution. The expected principal,
 /// minimum epoch and current key set must come from the caller's own authenticated view, never from
 /// the context being admitted.
 #[derive(Debug)]
-pub struct AuthorityAdmissionInput<'a, V = PackedValue> {
+pub struct ContextAdmissionInput<'a, V = PackedValue> {
     pub context_value: &'a V,
     pub expected_principal_ref: &'a str,
     pub requested_capability: &'a str,
@@ -89,10 +89,10 @@ pub struct AuthorityAdmissionInput<'a, V = PackedValue> {
     pub revocation_values: &'a [V],
 }
 
-impl<V> Clone for AuthorityAdmissionInput<'_, V> {
+impl<V> Clone for ContextAdmissionInput<'_, V> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<V> Copy for AuthorityAdmissionInput<'_, V> {}
+impl<V> Copy for ContextAdmissionInput<'_, V> {}

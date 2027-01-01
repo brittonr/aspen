@@ -60,7 +60,7 @@ pub struct VerifiedHybridPqSecrets {
 pub trait HybridPqCryptoPort {
     fn decapsulate_and_verify(
         &self,
-        bundle: &super::intake::AdmittedNpkgV3CryptoBundle,
+        bundle: &super::intake::AdmittedNpkgV3KeyBundle,
         exchange: &HybridPqPeerWireExchange,
         computed_transcript_ref: &str,
     ) -> Result<VerifiedHybridPqSecrets, molten_core::fabric_transport::HybridPqIssue>;

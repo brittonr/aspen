@@ -23,7 +23,7 @@ pub struct ControlRegistryStoreStatus {
     pub receipt_count: u64,
 }
 
-pub fn persist_control_registry_runtime(
+pub fn persist_control_registry(
     root: &Path,
     runtime: &molten_coordination_core::roster::ControlRegistryRuntime,
     snapshot: &molten_coordination_core::roster::RaftSnapshot,

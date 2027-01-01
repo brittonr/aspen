@@ -4,11 +4,6 @@
 #![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
-#![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world-snapshot protocol names stay explicit at the product boundary"
-)]
 
 mod chaoscontrol;
 mod continuity;

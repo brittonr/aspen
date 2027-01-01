@@ -16,34 +16,23 @@ impl<E: crate::system_extension::SystemExtensionExecutor> molten_fabric_transpor
     }
 }
 
-impl<A: molten_fabric_transport::TransportCommandShell> crate::system_extension::FabricEffectPort
-    for molten_fabric_transport::RegisteredTransportEffectPort<A>
-{
-    fn route(
-        &mut self,
-        binding: &crate::fabric::CanonicalPortBinding,
-        effect: &crate::system_extension::TypedEffectRequest,
-    ) -> crate::fabric::FabricPortResult<crate::system_extension::PortEffectOutput> {
-        let output = self.route_effect(binding, effect)?;
-        Ok(crate::system_extension::PortEffectOutput {
-            output_schema_ref: output.output_schema_ref,
-            output_ref: output.output_ref,
-            materialized_output: None,
-        })
-    }
+macro_rules! impl_transport_effect_port {
+    ([$($generics:tt)*], $ty:ty) => {
+        impl<$($generics)*> crate::system_extension::FabricEffectPort for $ty {
+            fn route(
+                &mut self,
+                binding: &crate::fabric::CanonicalPortBinding,
+                effect: &crate::system_extension::TypedEffectRequest,
+            ) -> crate::fabric::BoundaryResult<crate::system_extension::PortEffectOutput> {
+                let output = self.route_effect(binding, effect)?;
+                Ok(crate::fabric_durability::unmaterialized_port_output(
+                    output.output_schema_ref,
+                    output.output_ref,
+                ))
+            }
+        }
+    };
 }
 
-impl crate::system_extension::FabricEffectPort for molten_fabric_transport::Registered {
-    fn route(
-        &mut self,
-        binding: &crate::fabric::CanonicalPortBinding,
-        effect: &crate::system_extension::TypedEffectRequest,
-    ) -> crate::fabric::FabricPortResult<crate::system_extension::PortEffectOutput> {
-        let output = self.route_effect(binding, effect)?;
-        Ok(crate::system_extension::PortEffectOutput {
-            output_schema_ref: output.output_schema_ref,
-            output_ref: output.output_ref,
-            materialized_output: None,
-        })
-    }
-}
+impl_transport_effect_port!([A: molten_fabric_transport::TransportCommandShell], molten_fabric_transport::RegisteredChannelEffectPort<A>);
+impl_transport_effect_port!([], molten_fabric_transport::Registered);

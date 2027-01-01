@@ -19,7 +19,7 @@ pub(super) fn first_decision(
     let next_sequence = operation
         .sequence
         .checked_add(1)
-        .ok_or_else(|| MoltenError::invalid_harness("delivery sequence overflow"))?;
+        .ok_or_else(|| Failure::invalid_harness("delivery sequence overflow"))?;
     let updated_window = parse_window(&window_value(
         input.scope_profile,
         input.scope_ref,

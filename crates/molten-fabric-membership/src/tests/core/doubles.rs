@@ -111,10 +111,10 @@ impl FencingAuthorityPort for ObservedFence {
     fn observe_fence(
         &mut self,
         _successor: &RoleAssignment,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<FenceObservation> {
-        self.0.clone().ok_or_else(|| {
-            molten_transport_fabric::fabric::FabricPortError::capability("fencing authority unavailable")
-        })
+    ) -> molten_transport_fabric::fabric::BoundaryResult<FenceObservation> {
+        self.0
+            .clone()
+            .ok_or_else(|| molten_transport_fabric::fabric::BoundaryError::capability("fencing authority unavailable"))
     }
 }
 
@@ -144,10 +144,10 @@ impl QuarantineAuthorityPort for RecordingQuarantineAuthority {
     fn authorize_quarantine(
         &mut self,
         request: &QuarantineAuthorizationRequest,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<QuarantineAuthorization> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<QuarantineAuthorization> {
         self.requests.push(request.clone());
         if self.deny {
-            return Err(molten_transport_fabric::fabric::FabricPortError::capability(
+            return Err(molten_transport_fabric::fabric::BoundaryError::capability(
                 "quarantine recovery not authorized",
             ));
         }

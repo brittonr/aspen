@@ -23,12 +23,12 @@ impl crate::fabric_time::TimerClockAdapter for FailingClockAdapter {
         crate::fabric_time::TimeDomain::Monotonic
     }
 
-    fn now_ticks(&mut self) -> crate::fabric::FabricPortResult<u64> {
-        Err(crate::fabric::FabricPortError::capability("coordination test clock unavailable"))
+    fn now_ticks(&mut self) -> crate::fabric::BoundaryResult<u64> {
+        Err(crate::fabric::BoundaryError::capability("coordination test clock unavailable"))
     }
 
-    fn await_ticks(&mut self, _target_ticks: u64) -> crate::fabric::FabricPortResult<u64> {
-        Err(crate::fabric::FabricPortError::capability("coordination test clock unavailable"))
+    fn await_ticks(&mut self, _target_ticks: u64) -> crate::fabric::BoundaryResult<u64> {
+        Err(crate::fabric::BoundaryError::capability("coordination test clock unavailable"))
     }
 }
 
@@ -51,7 +51,7 @@ pub(in super::super) fn token_payload(token: u64) -> PackedValue {
     record("token", vec![u64_value(token)])
 }
 
-pub(in super::super) fn commit_intent(result: &CoordinationApplyResult) -> &PackedValue {
+pub(in super::super) fn commit_intent(result: &ControlApplyResult) -> &PackedValue {
     result
         .evidence_values
         .iter()
@@ -64,7 +64,7 @@ pub(in super::super) fn registry_target_ref(runtime: &CoordinationRuntime, servi
     crate::quorum::read_control_registry(&crate::quorum::ControlRegistryReadInput {
         runtime: &runtime.raft,
         read_consistency_mode: READ_CONSISTENCY_LOCAL_COMMITTED.to_string(),
-        namespace: coordination_namespace(service),
+        namespace: control_namespace(service),
         name: key.to_string(),
         authority_refs: auth,
         resource_refs: resources,

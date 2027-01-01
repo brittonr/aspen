@@ -10,7 +10,7 @@ use ed25519_dalek::Verifier;
 pub(super) struct BranchRuntime {
     pub(super) root: crate::node_state::DirectoryRoot,
     pub(super) issuer: ed25519_dalek::SigningKey,
-    pub(super) token: crate::capabilities_core::CapabilityToken,
+    pub(super) token: crate::capabilities_core::GrantToken,
     pub(super) signature: ed25519_dalek::Signature,
     pub(super) tick: u64,
     pub(super) observations: Vec<molten_core::world_branch_authority::CurrentGovernanceFacts>,
@@ -36,7 +36,7 @@ impl BranchRuntime {
             basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON.as_bytes(),
         )?;
         let issuer = super::super::runtime::fixture_key("world branch capability authority");
-        let token = crate::capabilities_core::CapabilityToken {
+        let token = crate::capabilities_core::GrantToken {
             token_kind: super::TOKEN_KIND.to_string(),
             issuer_ref: super::super::runtime::key_ref(&issuer.verifying_key()),
             holder_ref: super::super::runtime::reference("aspen qualification branch operator"),
@@ -111,7 +111,7 @@ impl BranchRuntime {
 
     pub(super) fn signature_verified(
         &self,
-        token: &crate::capabilities_core::CapabilityToken,
+        token: &crate::capabilities_core::GrantToken,
         signature: &ed25519_dalek::Signature,
     ) -> crate::failures::Result<bool> {
         let bytes = crate::codec::canonical_bytes(&crate::capabilities_core::capability_token_value(token)?)?;

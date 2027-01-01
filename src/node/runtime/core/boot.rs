@@ -93,7 +93,7 @@ pub(in super::super) fn scan_gates(config_ref: &str, input: &NodeRuntimeStartInp
     let consumer = "node-startup".to_string();
     let subject_ref = config_ref.to_string();
     for (index, value) in input.source_gate_receipt_values.iter().enumerate() {
-        let validation = crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
+        let validation = crate::quality::verify_tree_lint_check(&crate::quality::SourceCheckValidationInput {
             consumer: consumer.clone(),
             subject_ref: subject_ref.clone(),
             receipt_value: Some(value.clone()),

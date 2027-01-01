@@ -5,7 +5,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CoordinationRequestInput {
+pub struct ControlRequestInput {
     pub service: String,
     pub operation: String,
     pub key: String,
@@ -19,7 +19,7 @@ pub struct CoordinationRequestInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CoordinationRequest {
+pub struct ControlRequest {
     pub request_ref: String,
     pub service: String,
     pub operation: String,
@@ -35,8 +35,8 @@ pub struct CoordinationRequest {
 }
 
 // r[impl molten.coordination.read_consistency_modes]
-pub fn coordination_request_value(
-    input: &CoordinationRequestInput,
+pub fn control_request_value(
+    input: &ControlRequestInput,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     crate::checks::validate_request_fields(input)?;
     Ok(molten_preserves_core::build::record("coordination-request-v1", vec![
@@ -66,16 +66,16 @@ pub fn coordination_request_value(
     ]))
 }
 
-pub fn parse_coordination_request(
+pub fn parse_control_request(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::denial::Result<CoordinationRequest> {
+) -> crate::denial::Result<ControlRequest> {
     let fields = crate::values::simple_record(value, "coordination-request-v1", 12)?;
     crate::values::require_schema(
         &fields[0],
         molten_preserves_core::schema::COORDINATION_REQUEST_SCHEMA,
         "coordination request schema",
     )?;
-    let input = CoordinationRequestInput {
+    let input = ControlRequestInput {
         service: crate::values::record_string(&fields[1], "service")?,
         operation: crate::values::record_string(&fields[2], "operation")?,
         key: crate::values::record_string(&fields[3], "key")?,
@@ -93,7 +93,7 @@ pub fn parse_coordination_request(
         "control-plane-command",
         "coordination request",
     )?;
-    Ok(CoordinationRequest {
+    Ok(ControlRequest {
         request_ref: crate::values::canonical_hash(value),
         service: input.service,
         operation: input.operation,

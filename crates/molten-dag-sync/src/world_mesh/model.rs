@@ -4,7 +4,7 @@
 mod error;
 mod ports;
 
-pub use error::WorldMeshError;
+pub use error::ReplicationFailure;
 pub use ports::DedupeDeliveryOutcome;
 pub use ports::DedupeLedgerPort;
 pub use ports::EvidenceProofPort;
@@ -15,13 +15,13 @@ const BLAKE3_HEX_LEN: usize = 64;
 /// Artifact classes replicated across the Wave 9 linearizable world DAG mesh.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 #[octet::sealed_enum]
-pub enum WorldArtifactKind {
+pub enum ReplicatedArtifactKind {
     WorldCommit,
     ProllySubtree,
     DeriveWorldEvidenceProof,
 }
 
-impl WorldArtifactKind {
+impl ReplicatedArtifactKind {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -32,7 +32,7 @@ impl WorldArtifactKind {
     }
 }
 
-/// Raft-linearized `CanonicalWorldHeadClaim` head descriptor anchoring DAG replication.
+/// Raft-linearized `CanonicalTipClaim` head descriptor anchoring DAG replication.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LinearizableHeadAnchor {
     pub schema: String,
@@ -66,7 +66,7 @@ impl LinearizableHeadAnchor {
     /// # Errors
     /// Fails closed on malformed identifiers, invalid BLAKE3 digests, invalid Raft coordinates,
     /// insufficient quorum, or duplicate quorum nodes.
-    pub fn new_sealed(input: LinearizableHeadAnchorInput) -> Result<Self, WorldMeshError> {
+    pub fn new_sealed(input: LinearizableHeadAnchorInput) -> Result<Self, ReplicationFailure> {
         let mut anchor = Self {
             schema: super::WORLD_MESH_HEAD_CLAIM_SCHEMA_V1.to_string(),
             world_id: input.world_id,
@@ -89,7 +89,7 @@ impl LinearizableHeadAnchor {
     ///
     /// # Errors
     /// Fails closed if any field is malformed.
-    pub fn compute_claim_digest(&self) -> Result<String, WorldMeshError> {
+    pub fn compute_claim_digest(&self) -> Result<String, ReplicationFailure> {
         let sorted_quorum = self.validate_fields()?;
         let mut hasher = blake3::Hasher::new_derive_key(super::WORLD_MESH_HEAD_DOMAIN_V1);
         update_field(&mut hasher, self.schema.as_bytes());
@@ -110,12 +110,12 @@ impl LinearizableHeadAnchor {
     /// Validate all fields and verify `claim_digest` fail-closed.
     ///
     /// # Errors
-    /// Returns [`WorldMeshError`] on any schema, quorum, coordinate, or digest violation.
-    pub fn validate(&self) -> Result<(), WorldMeshError> {
+    /// Returns [`ReplicationFailure`] on any schema, quorum, coordinate, or digest violation.
+    pub fn validate(&self) -> Result<(), ReplicationFailure> {
         let expected = self.compute_claim_digest()?;
         validate_hex_64("claim_digest", &self.claim_digest)?;
         if self.claim_digest != expected {
-            return Err(WorldMeshError::HeadClaimDigestMismatch {
+            return Err(ReplicationFailure::HeadClaimDigestMismatch {
                 expected,
                 actual: self.claim_digest.clone(),
             });
@@ -123,9 +123,9 @@ impl LinearizableHeadAnchor {
         Ok(())
     }
 
-    fn validate_fields(&self) -> Result<Vec<String>, WorldMeshError> {
+    fn validate_fields(&self) -> Result<Vec<String>, ReplicationFailure> {
         if self.schema != super::WORLD_MESH_HEAD_CLAIM_SCHEMA_V1 {
-            return Err(WorldMeshError::UnsupportedSchema {
+            return Err(ReplicationFailure::UnsupportedSchema {
                 field: "head_anchor",
                 schema: self.schema.clone(),
             });
@@ -133,19 +133,19 @@ impl LinearizableHeadAnchor {
         validate_identifier("world_id", &self.world_id)?;
         validate_identifier("branch_id", &self.branch_id)?;
         if self.raft_term == 0 || self.raft_commit_index == 0 {
-            return Err(WorldMeshError::InvalidRaftCoordinates {
+            return Err(ReplicationFailure::InvalidRaftCoordinates {
                 term: self.raft_term,
                 commit_index: self.raft_commit_index,
             });
         }
         if self.quorum_node_ids.len() < super::MIN_RAFT_QUORUM_NODES {
-            return Err(WorldMeshError::InsufficientQuorum {
+            return Err(ReplicationFailure::InsufficientQuorum {
                 required: super::MIN_RAFT_QUORUM_NODES,
                 observed: self.quorum_node_ids.len(),
             });
         }
         if self.quorum_node_ids.len() > super::MAX_QUORUM_NODES {
-            return Err(WorldMeshError::QuorumLimitExceeded {
+            return Err(ReplicationFailure::QuorumLimitExceeded {
                 count: self.quorum_node_ids.len(),
                 max: super::MAX_QUORUM_NODES,
             });
@@ -154,7 +154,7 @@ impl LinearizableHeadAnchor {
         for node_id in &self.quorum_node_ids {
             validate_identifier("quorum_node_id", node_id)?;
             if !seen.insert(node_id.clone()) {
-                return Err(WorldMeshError::DuplicateQuorumNode {
+                return Err(ReplicationFailure::DuplicateQuorumNode {
                     node_id: node_id.clone(),
                 });
             }
@@ -168,24 +168,25 @@ impl LinearizableHeadAnchor {
 
 /// One content-addressed artifact replicated over the world DAG mesh.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ReplicatedWorldArtifact {
-    pub kind: WorldArtifactKind,
+pub struct ReplicatedArtifact {
+    pub kind: ReplicatedArtifactKind,
     pub digest: String,
     pub parent_digests: Vec<String>,
     pub schema_id: String,
     pub encoded_bytes: u64,
 }
 
-impl ReplicatedWorldArtifact {
+impl ReplicatedArtifact {
     /// Validate artifact digest, schema identifier, and bounded parent links fail-closed.
     ///
     /// # Errors
-    /// Returns [`WorldMeshError`] on malformed digests, invalid schema, or parent bound overflow.
-    pub fn validate(&self) -> Result<(), WorldMeshError> {
+    /// Returns [`ReplicationFailure`] on malformed digests, invalid schema, or parent bound
+    /// overflow.
+    pub fn validate(&self) -> Result<(), ReplicationFailure> {
         validate_hex_64("artifact.digest", &self.digest)?;
         validate_identifier("artifact.schema_id", &self.schema_id)?;
         if self.parent_digests.len() > super::MAX_ARTIFACT_PARENTS {
-            return Err(WorldMeshError::ParentCountExceeded {
+            return Err(ReplicationFailure::ParentCountExceeded {
                 artifact_digest: self.digest.clone(),
                 count: self.parent_digests.len(),
                 max: super::MAX_ARTIFACT_PARENTS,
@@ -200,7 +201,7 @@ impl ReplicatedWorldArtifact {
 
 /// Deterministic, canonical Preserves receipt emitted upon linearizable world-mesh replication.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WorldMeshReplicationReceipt {
+pub struct ReplicationReceipt {
     pub schema: String,
     pub world_id: String,
     pub branch_id: String,
@@ -215,14 +216,14 @@ pub struct WorldMeshReplicationReceipt {
     pub deduplicated_digests: Vec<String>,
     pub verified_evidence_proof_digests: Vec<String>,
     pub receipt_digest: String,
-    pub canonical_record: crate::CanonicalDagRecord,
+    pub canonical_record: crate::CanonicalGraphEntry,
 }
 
-pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), WorldMeshError> {
+pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ReplicationFailure> {
     let is_valid =
         value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     if !is_valid {
-        return Err(WorldMeshError::InvalidDigest {
+        return Err(ReplicationFailure::InvalidDigest {
             field,
             value: value.to_string(),
         });
@@ -230,12 +231,12 @@ pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), Wo
     Ok(())
 }
 
-pub(super) fn validate_identifier(field: &'static str, value: &str) -> Result<(), WorldMeshError> {
+pub(super) fn validate_identifier(field: &'static str, value: &str) -> Result<(), ReplicationFailure> {
     let is_valid = !value.is_empty()
         && value.len() <= super::MAX_IDENTIFIER_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
     if !is_valid {
-        return Err(WorldMeshError::InvalidIdentifier {
+        return Err(ReplicationFailure::InvalidIdentifier {
             field,
             value: value.to_string(),
         });

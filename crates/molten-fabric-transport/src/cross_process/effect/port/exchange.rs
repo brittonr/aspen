@@ -69,8 +69,8 @@ pub(super) fn fail_canonical_session(
 pub(super) fn output(
     effect: &molten_core::system_extension::TypedEffectRequest,
     output_ref: String,
-) -> TransportEffectOutput {
-    TransportEffectOutput {
+) -> ChannelEffectOutput {
+    ChannelEffectOutput {
         output_schema_ref: effect.output_schema_ref.clone(),
         output_ref,
     }

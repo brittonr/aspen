@@ -9,7 +9,7 @@ const ROOT_FILE_SUFFIX: &str = ".root.preserves";
 const COMMIT_FILE_SUFFIX: &str = ".commit.preserves";
 const RECEIPT_FILE_SUFFIX: &str = ".receipt.preserves";
 
-pub type WorldCommitPortError = crate::PortError;
+pub type RevisionPortError = crate::PortError;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObservedRootMaterial {
@@ -28,18 +28,18 @@ pub trait WorldRootObservationPort {
     fn observe_root(
         &mut self,
         kind: molten_core::world_commit::RootKind,
-    ) -> Result<ObservedRootMaterial, WorldCommitPortError>;
+    ) -> Result<ObservedRootMaterial, RevisionPortError>;
 }
 
 // r[impl molten.world_commit.capture]
 pub trait WorldImmutableObjectPort {
-    fn contains_root(&self, root: &molten_core::world_commit::RevisionRootRef) -> Result<bool, WorldCommitPortError>;
+    fn contains_root(&self, root: &molten_core::world_commit::RevisionRootRef) -> Result<bool, RevisionPortError>;
     fn persist_root(
         &mut self,
         root: &molten_core::world_commit::RevisionRootRef,
         canonical_bytes: &[u8],
-    ) -> Result<(), WorldCommitPortError>;
-    fn read_root(&self, root: &molten_core::world_commit::RevisionRootRef) -> Result<Vec<u8>, WorldCommitPortError>;
+    ) -> Result<(), RevisionPortError>;
+    fn read_root(&self, root: &molten_core::world_commit::RevisionRootRef) -> Result<Vec<u8>, RevisionPortError>;
 }
 
 // r[impl molten.world_commit.capture]
@@ -47,7 +47,7 @@ pub trait WorldRevisionRecheckPort {
     fn recheck_revision(
         &mut self,
         fence: &molten_core::world_commit::RevisionFence,
-    ) -> Result<molten_core::world_commit::RevisionRecheck, WorldCommitPortError>;
+    ) -> Result<molten_core::world_commit::RevisionRecheck, RevisionPortError>;
 }
 
 // r[impl molten.world_commit.capture]
@@ -56,11 +56,9 @@ pub trait WorldCommitPublicationPort {
         &mut self,
         commit_ref: &molten_core::world_commit::WorldCommitRef,
         canonical_bytes: &[u8],
-    ) -> Result<super::PublicationOutcome, WorldCommitPortError>;
-    fn read_commit(
-        &self,
-        commit_ref: &molten_core::world_commit::WorldCommitRef,
-    ) -> Result<Vec<u8>, WorldCommitPortError>;
+    ) -> Result<super::PublicationOutcome, RevisionPortError>;
+    fn read_commit(&self, commit_ref: &molten_core::world_commit::WorldCommitRef)
+    -> Result<Vec<u8>, RevisionPortError>;
 }
 
 // r[impl molten.world_commit.restore]
@@ -68,17 +66,17 @@ pub trait WorldRestorePort {
     fn execute_restore_step(
         &mut self,
         step: &molten_core::world_commit::RestoreStep,
-    ) -> Result<RestoreStepOutcome, WorldCommitPortError>;
+    ) -> Result<RestoreStepOutcome, RevisionPortError>;
 }
 
 #[derive(Debug)]
-pub struct LocalWorldCommitStore {
+pub struct LocalRevisionArchive {
     objects: molten_node_host::node_state::Scope,
     commits: molten_node_host::node_state::Scope,
     receipts: molten_node_host::node_state::Scope,
 }
 
-impl LocalWorldCommitStore {
+impl LocalRevisionArchive {
     pub fn open(storage: &molten_node_host::node_state::Scope) -> molten_node_host::error::Result<Self> {
         if storage.kind() != molten_node_host::node_state::NamespaceKind::Storage {
             return Err(molten_node_host::error::Failure::invalid_harness(
@@ -104,7 +102,7 @@ impl LocalWorldCommitStore {
         receipt: &super::CanonicalCaptureReceipt,
     ) -> molten_node_host::error::Result<()> {
         let path = digest_path(&receipt.receipt_ref, RECEIPT_FILE_SUFFIX)?;
-        sync_write_exact(&self.receipts, &path, &receipt.bytes).map_err(port_to_molten)
+        sync_write_exact(&self.receipts, &path, &receipt.bytes).map_err(port_to_failure)
     }
 
     pub fn read_capture_receipt(&self, receipt_ref: &str) -> molten_node_host::error::Result<Vec<u8>> {
@@ -113,24 +111,24 @@ impl LocalWorldCommitStore {
     }
 }
 
-impl WorldImmutableObjectPort for LocalWorldCommitStore {
-    fn contains_root(&self, root: &molten_core::world_commit::RevisionRootRef) -> Result<bool, WorldCommitPortError> {
+impl WorldImmutableObjectPort for LocalRevisionArchive {
+    fn contains_root(&self, root: &molten_core::world_commit::RevisionRootRef) -> Result<bool, RevisionPortError> {
         let path = root_path(root)?;
         self.objects
             .try_exists(&path)
-            .map_err(|error| WorldCommitPortError::new("root-existence", error.to_string()))
+            .map_err(|error| RevisionPortError::new("root-existence", error.to_string()))
     }
 
     fn persist_root(
         &mut self,
         root: &molten_core::world_commit::RevisionRootRef,
         canonical_bytes: &[u8],
-    ) -> Result<(), WorldCommitPortError> {
+    ) -> Result<(), RevisionPortError> {
         molten_preserves_shell::strict_canonical_decode(canonical_bytes)
-            .map_err(|error| WorldCommitPortError::new("root-noncanonical", error.to_string()))?;
+            .map_err(|error| RevisionPortError::new("root-noncanonical", error.to_string()))?;
         let observed = molten_preserves_shell::content_ref_from_bytes(canonical_bytes);
         if observed != root.as_str() {
-            return Err(WorldCommitPortError::new(
+            return Err(RevisionPortError::new(
                 "root-identity-mismatch",
                 format!("expected {}, got {observed}", root.as_str()),
             ));
@@ -139,48 +137,48 @@ impl WorldImmutableObjectPort for LocalWorldCommitStore {
         sync_write_exact(&self.objects, &path, canonical_bytes)
     }
 
-    fn read_root(&self, root: &molten_core::world_commit::RevisionRootRef) -> Result<Vec<u8>, WorldCommitPortError> {
+    fn read_root(&self, root: &molten_core::world_commit::RevisionRootRef) -> Result<Vec<u8>, RevisionPortError> {
         let path = root_path(root)?;
         let bytes = self
             .objects
             .read(&path, molten_node_host::node_state::MAX_NODE_STATE_FILE_BYTES)
-            .map_err(|error| WorldCommitPortError::new("root-read", error.to_string()))?;
+            .map_err(|error| RevisionPortError::new("root-read", error.to_string()))?;
         let observed = molten_preserves_shell::content_ref_from_bytes(&bytes);
         if observed != root.as_str() {
-            return Err(WorldCommitPortError::new(
+            return Err(RevisionPortError::new(
                 "root-readback-mismatch",
                 format!("expected {}, got {observed}", root.as_str()),
             ));
         }
         molten_preserves_shell::strict_canonical_decode(&bytes)
-            .map_err(|error| WorldCommitPortError::new("root-readback-noncanonical", error.to_string()))?;
+            .map_err(|error| RevisionPortError::new("root-readback-noncanonical", error.to_string()))?;
         Ok(bytes)
     }
 }
 
-impl WorldCommitPublicationPort for LocalWorldCommitStore {
+impl WorldCommitPublicationPort for LocalRevisionArchive {
     fn publish_commit(
         &mut self,
         commit_ref: &molten_core::world_commit::WorldCommitRef,
         canonical_bytes: &[u8],
-    ) -> Result<super::PublicationOutcome, WorldCommitPortError> {
-        super::parse_canonical_world_commit_with_ref(canonical_bytes, commit_ref, &store_bounds())
-            .map_err(|error| WorldCommitPortError::new("commit-validation", error.to_string()))?;
+    ) -> Result<super::PublicationOutcome, RevisionPortError> {
+        super::parse_canonical_revision_with_ref(canonical_bytes, commit_ref, &revision_bounds())
+            .map_err(|error| RevisionPortError::new("commit-validation", error.to_string()))?;
         let path = digest_path(commit_ref.as_str(), COMMIT_FILE_SUFFIX)
-            .map_err(|error| WorldCommitPortError::new("commit-path", error.to_string()))?;
+            .map_err(|error| RevisionPortError::new("commit-path", error.to_string()))?;
         if self
             .commits
             .try_exists(&path)
-            .map_err(|error| WorldCommitPortError::new("commit-existence", error.to_string()))?
+            .map_err(|error| RevisionPortError::new("commit-existence", error.to_string()))?
         {
             let existing = self
                 .commits
                 .read(&path, molten_node_host::node_state::MAX_NODE_STATE_FILE_BYTES)
-                .map_err(|error| WorldCommitPortError::new("commit-read", error.to_string()))?;
+                .map_err(|error| RevisionPortError::new("commit-read", error.to_string()))?;
             if existing == canonical_bytes {
                 return Ok(super::PublicationOutcome::AlreadyPresent);
             }
-            return Err(WorldCommitPortError::new(
+            return Err(RevisionPortError::new(
                 "commit-conflict",
                 "existing commit bytes differ for the same identity",
             ));
@@ -192,22 +190,22 @@ impl WorldCommitPublicationPort for LocalWorldCommitStore {
     fn read_commit(
         &self,
         commit_ref: &molten_core::world_commit::WorldCommitRef,
-    ) -> Result<Vec<u8>, WorldCommitPortError> {
+    ) -> Result<Vec<u8>, RevisionPortError> {
         let path = digest_path(commit_ref.as_str(), COMMIT_FILE_SUFFIX)
-            .map_err(|error| WorldCommitPortError::new("commit-path", error.to_string()))?;
+            .map_err(|error| RevisionPortError::new("commit-path", error.to_string()))?;
         self.commits
             .read(&path, molten_node_host::node_state::MAX_NODE_STATE_FILE_BYTES)
-            .map_err(|error| WorldCommitPortError::new("commit-read", error.to_string()))
+            .map_err(|error| RevisionPortError::new("commit-read", error.to_string()))
     }
 }
 
 fn root_path(
     root: &molten_core::world_commit::RevisionRootRef,
-) -> Result<molten_node_host::node_state::RelativePath, WorldCommitPortError> {
+) -> Result<molten_node_host::node_state::RelativePath, RevisionPortError> {
     let digest = molten_preserves_shell::content_ref_hex(root.as_str())
-        .map_err(|error| WorldCommitPortError::new("root-path", error.to_string()))?;
+        .map_err(|error| RevisionPortError::new("root-path", error.to_string()))?;
     molten_node_host::node_state::RelativePath::parse(&format!("{}-{digest}{ROOT_FILE_SUFFIX}", root.kind().as_str()))
-        .map_err(|error| WorldCommitPortError::new("root-path", error.to_string()))
+        .map_err(|error| RevisionPortError::new("root-path", error.to_string()))
 }
 
 fn digest_path(
@@ -222,41 +220,41 @@ fn sync_write_exact(
     namespace: &molten_node_host::node_state::Scope,
     path: &molten_node_host::node_state::RelativePath,
     bytes: &[u8],
-) -> Result<(), WorldCommitPortError> {
+) -> Result<(), RevisionPortError> {
     let max_bytes = molten_node_host::node_state::MAX_NODE_STATE_FILE_BYTES;
     let byte_count = u64::try_from(bytes.len())
-        .map_err(|_| WorldCommitPortError::new("durable-write-size", "byte count conversion overflow"))?;
+        .map_err(|_| RevisionPortError::new("durable-write-size", "byte count conversion overflow"))?;
     if byte_count > max_bytes {
-        return Err(WorldCommitPortError::new(
+        return Err(RevisionPortError::new(
             "durable-write-size",
             format!("byte count {byte_count} exceeds {max_bytes}"),
         ));
     }
     if namespace
         .try_exists(path)
-        .map_err(|e| WorldCommitPortError::new("durable-write-existence", e.to_string()))?
+        .map_err(|e| RevisionPortError::new("durable-write-existence", e.to_string()))?
     {
         let existing = namespace
             .read(path, max_bytes)
-            .map_err(|e| WorldCommitPortError::new("durable-write-readback", e.to_string()))?;
+            .map_err(|e| RevisionPortError::new("durable-write-readback", e.to_string()))?;
         if existing == bytes {
             return Ok(());
         }
-        return Err(WorldCommitPortError::new("durable-write-conflict", "existing immutable object bytes differ"));
+        return Err(RevisionPortError::new("durable-write-conflict", "existing immutable object bytes differ"));
     }
     let mut file = namespace
         .open_database_file(path)
-        .map_err(|e| WorldCommitPortError::new("durable-write-open", e.to_string()))?;
-    file.set_len(0).map_err(|e| WorldCommitPortError::new("durable-write-truncate", e.to_string()))?;
+        .map_err(|e| RevisionPortError::new("durable-write-open", e.to_string()))?;
+    file.set_len(0).map_err(|e| RevisionPortError::new("durable-write-truncate", e.to_string()))?;
     file.seek(std::io::SeekFrom::Start(0))
-        .map_err(|e| WorldCommitPortError::new("durable-write-seek", e.to_string()))?;
-    file.write_all(bytes).map_err(|e| WorldCommitPortError::new("durable-write-bytes", e.to_string()))?;
-    file.sync_all().map_err(|e| WorldCommitPortError::new("durable-write-sync", e.to_string()))?;
+        .map_err(|e| RevisionPortError::new("durable-write-seek", e.to_string()))?;
+    file.write_all(bytes).map_err(|e| RevisionPortError::new("durable-write-bytes", e.to_string()))?;
+    file.sync_all().map_err(|e| RevisionPortError::new("durable-write-sync", e.to_string()))?;
     let readback = namespace
         .read(path, max_bytes)
-        .map_err(|e| WorldCommitPortError::new("durable-write-readback", e.to_string()))?;
+        .map_err(|e| RevisionPortError::new("durable-write-readback", e.to_string()))?;
     if readback != bytes {
-        return Err(WorldCommitPortError::new(
+        return Err(RevisionPortError::new(
             "durable-write-readback-mismatch",
             "readback bytes differ from supplied immutable object",
         ));
@@ -264,10 +262,15 @@ fn sync_write_exact(
     Ok(())
 }
 
-fn store_bounds() -> molten_core::world_commit::RevisionBounds {
-    molten_core::world_commit::RevisionBounds::default()
+fn revision_bounds() -> molten_core::world_commit::RevisionBounds {
+    molten_core::world_commit::RevisionBounds {
+        max_parents: molten_core::world_commit::MAX_WORLD_COMMIT_PARENTS,
+        max_roots: molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS,
+        max_revision_fences: molten_core::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
+        max_closure_objects: molten_core::world_commit::MAX_WORLD_COMMIT_CLOSURE_OBJECTS,
+    }
 }
 
-fn port_to_molten(error: WorldCommitPortError) -> molten_node_host::error::Failure {
+fn port_to_failure(error: RevisionPortError) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("local world commit store failed: {error}"))
 }

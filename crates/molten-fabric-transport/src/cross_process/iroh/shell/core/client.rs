@@ -32,6 +32,13 @@ impl std::fmt::Debug for ClientEndpoint {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum ExchangeDisposition {
+    Completed,
+    Aborted,
+}
+
 impl ClientEndpoint {
     /// An unbound client endpoint for one capability and explicit loopback client address. The
     /// first exchange binds it.
@@ -129,11 +136,11 @@ impl ClientEndpoint {
     /// bounds it by its probe timeout, and cancelling it midway would leak its tasks). A failed
     /// exchange has nothing worth draining: dropping an endpoint that never started closing aborts
     /// its tasks, and the next bind of the same address retries until they let go of it.
-    pub async fn release(self, is_exchanged: bool, budget: std::time::Duration) {
+    pub async fn release(self, disposition: ExchangeDisposition, budget: std::time::Duration) {
         let Some(endpoint) = self.endpoint.lock().await.take() else {
             return;
         };
-        if is_exchanged {
+        if matches!(disposition, ExchangeDisposition::Completed) {
             let closing = tokio::spawn(async move { endpoint.close().await });
             let _closed_in_budget = tokio::time::timeout(budget, closing).await;
         }

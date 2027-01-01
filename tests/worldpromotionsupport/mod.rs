@@ -11,7 +11,7 @@ pub use command::run_success;
 pub use head::seed;
 pub use material::publish_intent;
 pub use material::reference_for_adapter;
-pub use molten::world_promotion::LocalWorldPromotionStore;
+pub use molten::world_promotion::LocalRolloutLedger;
 pub use molten::world_promotion::WorldPromotionBookkeepingPort;
 pub use molten_core::world_head::TipBranchId;
 pub use molten_core::world_head::WorldHeadPolicyRef;

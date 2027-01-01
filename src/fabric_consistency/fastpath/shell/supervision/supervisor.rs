@@ -64,7 +64,7 @@ where
     /// Validate `policy` and start the service beside `replica` over the ports `factory` binds;
     /// each restart binds fresh ports from the same factory.
     pub fn start<P: super::super::BaseReplica>(
-        decision: &molten_fastpath_core::acceleration::compose::AccelerationDecision,
+        decision: &molten_fastpath_core::acceleration::compose::SelectionDecision,
         replica: &P,
         policy: super::super::SupervisionPolicy,
         mut factory: F,

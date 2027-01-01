@@ -23,7 +23,7 @@ pub struct UncertainOutcome {
     pub phase: Phase,
     pub message: String,
     pub has_possible_effect: bool,
-    pub port_error: Option<molten_transport_fabric::fabric::FabricPortError>,
+    pub port_error: Option<molten_transport_fabric::fabric::BoundaryError>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,7 +31,7 @@ pub enum ReserveOutcome {
     Reserved(molten_core::compute_capacity::Allocation),
     Existing(molten_core::compute_capacity::Allocation),
     Denied(molten_core::compute_capacity::CapacityIssue),
-    PortDenied(molten_transport_fabric::fabric::FabricPortError),
+    PortDenied(molten_transport_fabric::fabric::BoundaryError),
     Uncertain(UncertainOutcome),
 }
 
@@ -40,7 +40,7 @@ pub enum ReleaseOutcome {
     Released(molten_core::compute_capacity::Allocation),
     AlreadyReleased(molten_core::compute_capacity::Allocation),
     Denied(molten_core::compute_capacity::CapacityIssue),
-    PortDenied(molten_transport_fabric::fabric::FabricPortError),
+    PortDenied(molten_transport_fabric::fabric::BoundaryError),
     Uncertain(UncertainOutcome),
 }
 
@@ -74,15 +74,13 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     // r[impl molten.compute_capacity.offers]
     pub fn observe(
         &mut self,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<molten_core::compute_capacity::Offer>> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Option<molten_core::compute_capacity::Offer>> {
         let Some(offer) = self.provider.next_offer()? else {
             return Ok(None);
         };
         let current = self.store.load()?;
         let next = molten_core::compute_capacity::observe(&current, offer.clone()).map_err(|issue| {
-            molten_transport_fabric::fabric::FabricPortError::malformed(format!(
-                "compute observation denied: {issue:?}"
-            ))
+            molten_transport_fabric::fabric::BoundaryError::malformed(format!("compute observation denied: {issue:?}"))
         })?;
         self.store.compare_and_store(&current, &next)?;
         Ok(Some(offer))
@@ -93,8 +91,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         &self,
         host_id: &str,
         now: u64,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<molten_core::compute_capacity::CapacityReadback>>
-    {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Option<molten_core::compute_capacity::CapacityReadback>> {
         Ok(molten_core::compute_capacity::inspect(&self.store.load()?, host_id, now))
     }
 
@@ -104,10 +101,10 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         &self,
         host_id: &str,
         now: u64,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<super::canonical::Record>> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Option<super::canonical::Record>> {
         self.inspect(host_id, now)?
             .map(|readback| {
-                super::canonical::readback(&readback).map_err(molten_transport_fabric::fabric::FabricPortError::from)
+                super::canonical::readback(&readback).map_err(molten_transport_fabric::fabric::BoundaryError::from)
             })
             .transpose()
     }
@@ -117,7 +114,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         &self,
         current: &molten_core::compute_capacity::CapacityState,
         input: &molten_core::compute_capacity::ReservationInput,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<molten_core::compute_capacity::ReservationInput> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<molten_core::compute_capacity::ReservationInput> {
         let mut admitted = input.clone();
         let facts = self.admission.reservation_facts(input, current)?;
         admitted.grant = facts.grant;
@@ -130,7 +127,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     pub fn reserve(
         &mut self,
         input: &molten_core::compute_capacity::ReservationInput,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<ReserveOutcome> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<ReserveOutcome> {
         let current = self.store.load()?;
         let admitted = match self.admitted_input(&current, input) {
             Ok(input) => input,
@@ -147,7 +144,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
             molten_core::compute_capacity::ReservationOutcome::Reserved { allocation, .. } => allocation,
         };
         if allocation.authority_ids.iter().any(|authority| authority != self.store.selected_authority_id()) {
-            return Ok(ReserveOutcome::PortDenied(molten_transport_fabric::fabric::FabricPortError::capability(
+            return Ok(ReserveOutcome::PortDenied(molten_transport_fabric::fabric::BoundaryError::capability(
                 "selected compute owner does not control every claimed pool",
             )));
         }
@@ -190,7 +187,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
                         port_error: Some(persist_error),
                     }));
                 }
-                Err(ReserveOutcome::PortDenied(molten_transport_fabric::fabric::FabricPortError::capability(
+                Err(ReserveOutcome::PortDenied(molten_transport_fabric::fabric::BoundaryError::capability(
                     error.message,
                 )))
             }
@@ -244,8 +241,8 @@ fn existing_reserve_outcome(allocation: molten_core::compute_capacity::Allocatio
     }
 }
 
-fn intent_persistence_outcome(error: molten_transport_fabric::fabric::FabricPortError) -> ReserveOutcome {
-    if matches!(error, molten_transport_fabric::fabric::FabricPortError::UncertainExternalOutcome { .. }) {
+fn intent_persistence_outcome(error: molten_transport_fabric::fabric::BoundaryError) -> ReserveOutcome {
+    if matches!(error, molten_transport_fabric::fabric::BoundaryError::UncertainExternalOutcome { .. }) {
         ReserveOutcome::Uncertain(UncertainOutcome {
             allocation: None,
             phase: Phase::IntentPersistence,

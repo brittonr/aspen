@@ -115,7 +115,7 @@ fn malformed_values_are_refused_with_shell_diagnostics() {
     });
     assert_eq!(
         bad_ref,
-        Err(EvidenceError::invalid(
+        Err(KernelError::invalid(
             "invalid provenance artifact ref: expected canonical content ref: invalid harness artifact: content ref must start with blake3:, got sha256:nope"
         ))
     );
@@ -127,15 +127,15 @@ fn malformed_values_are_refused_with_shell_diagnostics() {
     );
     assert_eq!(
         summary(&molten_preserves_core::model::PackedValue::string("x")),
-        Err(EvidenceError::invalid("unsupported provenance artifact"))
+        Err(KernelError::invalid("unsupported provenance artifact"))
     );
 }
 
 #[test]
-fn evidence_only_boundary_requires_every_gate() {
+fn advisory_boundary_requires_every_gate() {
     let receipt = vec![artifact("receipt")];
     let gate = vec![artifact("gate")];
-    let all = EvidenceOnlyBoundaryInput {
+    let all = AdvisoryBoundaryInput {
         operation: "run",
         provenance_receipt_refs: &receipt,
         authority_refs: &gate,
@@ -146,12 +146,12 @@ fn evidence_only_boundary_requires_every_gate() {
         retention_refs: &gate,
         execution_refs: &gate,
     };
-    assert_eq!(evaluate_evidence_only_boundary(&all).expect("boundary").decision, "pass");
-    let no_authority = EvidenceOnlyBoundaryInput {
+    assert_eq!(evaluate_advisory_boundary(&all).expect("boundary").decision, "pass");
+    let no_authority = AdvisoryBoundaryInput {
         authority_refs: &[],
         ..all
     };
-    let denied = evaluate_evidence_only_boundary(&no_authority).expect("boundary");
+    let denied = evaluate_advisory_boundary(&no_authority).expect("boundary");
     assert_eq!(denied.decision, "deny");
     assert!(denied.diagnostics[0].ends_with("do not grant authority trust"));
 }

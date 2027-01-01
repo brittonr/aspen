@@ -2,7 +2,7 @@
 //!
 //! Every refusal keeps the class the `molten` shell reports: an invalid artifact is the shell's
 //! `InvalidHarness` failure (through [`Classified`]) and a divergence is its `HarnessDivergence`.
-//! `Display` renders the shell failure's message; [`EvidenceError::nested`] renders the shell
+//! `Display` renders the shell failure's message; [`KernelError::nested`] renders the shell
 //! failure's full `Display`, for diagnostics that embed one refusal inside another exactly as the
 //! shell did before the kernel was extracted.
 
@@ -15,7 +15,7 @@ use crate::prelude::*;
 /// A refusal of the evidence and proof kernels.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum EvidenceError {
+pub enum KernelError {
     /// A malformed, unbound or policy-violating evidence artifact.
     Invalid(String),
     /// A typed divergence between the expected and the observed decision.
@@ -32,7 +32,7 @@ pub struct Divergence {
     pub detail: String,
 }
 
-impl EvidenceError {
+impl KernelError {
     pub fn invalid(message: impl Into<String>) -> Self {
         Self::Invalid(message.into())
     }
@@ -48,7 +48,7 @@ impl EvidenceError {
     }
 }
 
-impl core::fmt::Display for EvidenceError {
+impl core::fmt::Display for KernelError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Invalid(message) => formatter.write_str(message),
@@ -68,27 +68,27 @@ impl core::fmt::Display for EvidenceError {
     }
 }
 
-impl core::error::Error for EvidenceError {}
+impl core::error::Error for KernelError {}
 
 /// Invalid artifacts are `InvalidHarness`. A divergence has no `FailureKind`; the shell converts it
 /// to `HarnessDivergence` before this class is consulted, and reports it as invalid otherwise.
-impl Classified for EvidenceError {
+impl Classified for KernelError {
     fn failure_kind(&self) -> molten_preserves_core::fault::FailureKind {
         molten_preserves_core::fault::FailureKind::InvalidHarness
     }
 }
 
-impl From<molten_preserves_core::view::ViewError> for EvidenceError {
+impl From<molten_preserves_core::view::ViewError> for KernelError {
     fn from(error: molten_preserves_core::view::ViewError) -> Self {
         Self::Invalid(error.to_string())
     }
 }
 
-impl From<molten_preserves_core::bounded::BoundError> for EvidenceError {
+impl From<molten_preserves_core::bounded::BoundError> for KernelError {
     fn from(error: molten_preserves_core::bounded::BoundError) -> Self {
         Self::Invalid(error.to_string())
     }
 }
 
 /// The kernel result.
-pub type Result<T, E = EvidenceError> = core::result::Result<T, E>;
+pub type Result<T, E = KernelError> = core::result::Result<T, E>;

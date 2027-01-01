@@ -20,8 +20,8 @@ pub(in crate::transition) fn validate_message_envelope(
         return Err(crate::denial::ReplicaError::Denied("Raft message endpoint identity is invalid"));
     }
     let is_known_endpoint = |node_id: &str| match state.engine_profile {
-        RaftEngineProfile::Static(_) => state.membership.voters.iter().any(|voter| voter == node_id),
-        RaftEngineProfile::Dynamic => {
+        EngineProfile::Static(_) => state.membership.voters.iter().any(|voter| voter == node_id),
+        EngineProfile::Dynamic => {
             state.dynamic_membership.as_ref().is_some_and(|dynamic| dynamic.known_members().contains(node_id))
         }
     };
@@ -34,8 +34,8 @@ pub(in crate::transition) fn validate_message_envelope(
         return Err(crate::denial::ReplicaError::Denied("Raft protocol message cannot use term zero"));
     }
     let is_config_epoch_mismatch = match state.engine_profile {
-        RaftEngineProfile::Static(_) => envelope.message.config_epoch() != state.membership.config_epoch,
-        RaftEngineProfile::Dynamic => envelope.message.config_epoch() == 0,
+        EngineProfile::Static(_) => envelope.message.config_epoch() != state.membership.config_epoch,
+        EngineProfile::Dynamic => envelope.message.config_epoch() == 0,
     };
     if is_config_epoch_mismatch || envelope.message.fencing_epoch() != state.profile.fencing_epoch {
         return Err(crate::denial::ReplicaError::Denied("Raft message uses a stale configuration or fencing epoch"));

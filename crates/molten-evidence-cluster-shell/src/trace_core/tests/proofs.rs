@@ -10,8 +10,8 @@ fn caveats(lines: [&str; 2]) -> IoValue {
     record("caveats", vec![sequence(lines.map(string).to_vec())])
 }
 
-fn rail_aggregate(manifest: &AggregateProofManifest, required: &[String]) -> IoValue {
-    let obligation = |obligation: &ProofObligationInput| {
+fn rail_aggregate(manifest: &AggregateManifest, required: &[String]) -> IoValue {
+    let obligation = |obligation: &ObligationInput| {
         record("obligation", vec![
             record("id", vec![string(&obligation.id)]),
             record("class", vec![string(&obligation.class)]),
@@ -49,7 +49,7 @@ fn aggregate_proof_manifest_bytes_match_the_rail_encoding() {
     for required in [vec!["validation".to_string(), "negative".to_string()], vec![
         "replay".to_string(),
     ]] {
-        let manifest = build_aggregate_proof_manifest(&AggregateProofInput {
+        let manifest = build_aggregate_manifest(&AggregateInput {
             manifest_id: "proof:parity".to_string(),
             subject_ref: subject.clone(),
             required_obligation_ids: required.clone(),
@@ -62,8 +62,8 @@ fn aggregate_proof_manifest_bytes_match_the_rail_encoding() {
     }
 }
 
-fn rail_layered(manifest: &LayeredProofManifest) -> IoValue {
-    let layer = |layer: &ProofLayerInput| {
+fn rail_layered(manifest: &LayeredManifest) -> IoValue {
+    let layer = |layer: &LayerInput| {
         record("layer", vec![
             record("id", vec![string(&layer.id)]),
             record("role", vec![string(&layer.role)]),
@@ -98,7 +98,7 @@ fn layered_proof_manifest_bytes_match_the_rail_encoding() {
         proof_layer("core", "pure-core", &subject, Vec::new()),
     ];
     for layers in [passing, vec![readback]] {
-        let manifest = build_layered_proof_manifest(&LayeredProofInput {
+        let manifest = build_layered_manifest(&LayeredInput {
             subject_ref: subject.clone(),
             layers,
         })

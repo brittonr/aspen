@@ -15,7 +15,7 @@ use crate::limits::*;
 pub(crate) fn top_record<'a>(value: &'a PackedValue, label: &str, arity: u64) -> Result<&'a [PackedValue]> {
     value
         .symbol_record_fields(label, arity)
-        .ok_or_else(|| JobDagError::rejected(format!("expected <{label} ...>")))
+        .ok_or_else(|| WorkflowError::rejected(format!("expected <{label} ...>")))
 }
 
 pub(crate) fn required_sequence<'a>(value: &'a PackedValue, field: &str) -> Result<&'a [PackedValue]> {
@@ -30,7 +30,7 @@ pub(crate) fn required_sequence<'a>(value: &'a PackedValue, field: &str) -> Resu
         | PackedValue::Record(_)
         | PackedValue::Set(_)
         | PackedValue::Dictionary(_)
-        | PackedValue::Embedded(_) => Err(JobDagError::rejected(format!("expected sequence for {field}"))),
+        | PackedValue::Embedded(_) => Err(WorkflowError::rejected(format!("expected sequence for {field}"))),
     }
 }
 
@@ -38,7 +38,7 @@ pub(crate) fn required_string(value: &PackedValue, field: &str) -> Result<String
     value
         .as_str()
         .map(str::to_owned)
-        .ok_or_else(|| JobDagError::rejected(format!("expected string for {field}")))
+        .ok_or_else(|| WorkflowError::rejected(format!("expected string for {field}")))
 }
 
 pub(crate) fn required_ref(value: &PackedValue, field: &str) -> Result<String> {
@@ -163,7 +163,7 @@ pub(crate) fn parse_checks(value: &PackedValue) -> Result<Vec<String>> {
         let name = required_string(&check[0], "check name")?;
         let status = required_string(&check[1], "check status")?;
         if status != "pass" && status != "fail" {
-            return Err(JobDagError::rejected(format!("job check {name} has status {status}")));
+            return Err(WorkflowError::rejected(format!("job check {name} has status {status}")));
         }
         parsed.push(name);
     }
@@ -175,7 +175,7 @@ pub(crate) fn require_schema(value: &PackedValue, expected: &str, context: &str)
     if actual == expected {
         return Ok(());
     }
-    Err(JobDagError::rejected(format!("unsupported {context} schema {actual}; expected {expected}")))
+    Err(WorkflowError::rejected(format!("unsupported {context} schema {actual}; expected {expected}")))
 }
 
 /// The `(stage, receipt)` pairs of `<label [<stage id "blake3:..."> ...]>`.

@@ -1,4 +1,4 @@
-//! Distributed semaphore and atomic counter transitions for [`super::ReplicatedCoordinationState`].
+//! Distributed semaphore and atomic counter transitions for [`super::ReplicatedControlState`].
 
 #[cfg(not(test))]
 #[allow(unused_imports)]
@@ -9,18 +9,18 @@ pub fn semaphore_resource_key(key: &str, holder: &str) -> String {
     format!("sem:{key}:{holder}")
 }
 
-impl super::ReplicatedCoordinationState {
+impl super::ReplicatedControlState {
     pub(super) fn apply_create_semaphore(
         &mut self,
         key: String,
         capacity: u64,
-    ) -> Result<super::types::ReplicatedCoordinationOutcome, super::fault::ReplicatedCoordinationError> {
+    ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
         super::fencing::require_non_empty(&key, "semaphore.key")?;
         if capacity == 0 {
-            return Err(super::fault::ReplicatedCoordinationError::InvalidField("semaphore.capacity"));
+            return Err(super::fault::ReplicatedControlError::InvalidField("semaphore.capacity"));
         }
         if !self.semaphores.contains_key(&key) && self.semaphores.len() >= super::MAX_REPLICATED_RESOURCES {
-            return Err(super::fault::ReplicatedCoordinationError::CapacityExceeded("semaphores"));
+            return Err(super::fault::ReplicatedControlError::CapacityExceeded("semaphores"));
         }
         self.semaphores.entry(key.clone()).and_modify(|sem| sem.capacity = capacity).or_insert_with(|| {
             super::types::ReplicatedSemaphoreState {
@@ -28,13 +28,13 @@ impl super::ReplicatedCoordinationState {
                 holders: alloc::collections::BTreeMap::new(),
             }
         });
-        Ok(super::types::ReplicatedCoordinationOutcome::SemaphoreConfigured { key, capacity })
+        Ok(super::types::ReplicatedControlOutcome::SemaphoreConfigured { key, capacity })
     }
 
     pub(super) fn apply_acquire_semaphore(
         &mut self,
         params: super::types::SemaphoreAcquireParams,
-    ) -> Result<super::types::ReplicatedCoordinationOutcome, super::fault::ReplicatedCoordinationError> {
+    ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
         let super::types::SemaphoreAcquireParams {
             log_index,
             term,
@@ -47,30 +47,30 @@ impl super::ReplicatedCoordinationState {
         super::fencing::require_non_empty(&key, "semaphore.key")?;
         super::fencing::require_non_empty(&holder, "semaphore.holder")?;
         if permits == 0 {
-            return Err(super::fault::ReplicatedCoordinationError::InvalidField("semaphore.permits"));
+            return Err(super::fault::ReplicatedControlError::InvalidField("semaphore.permits"));
         }
         if lease_ticks == 0 {
-            return Err(super::fault::ReplicatedCoordinationError::InvalidField("semaphore.lease_ticks"));
+            return Err(super::fault::ReplicatedControlError::InvalidField("semaphore.lease_ticks"));
         }
         self.check_tick_monotonic(now_tick)?;
         let lease_expires_tick = now_tick
             .checked_add(lease_ticks)
-            .ok_or(super::fault::ReplicatedCoordinationError::InvalidField("semaphore.lease_ticks"))?;
+            .ok_or(super::fault::ReplicatedControlError::InvalidField("semaphore.lease_ticks"))?;
 
         let available = self
             .semaphores
             .get(&key)
-            .ok_or_else(|| super::fault::ReplicatedCoordinationError::SemaphoreNotFound(key.clone()))?
+            .ok_or_else(|| super::fault::ReplicatedControlError::SemaphoreNotFound(key.clone()))?
             .available_at(now_tick);
         if permits > available {
-            return Err(super::fault::ReplicatedCoordinationError::InsufficientPermits {
+            return Err(super::fault::ReplicatedControlError::InsufficientPermits {
                 key,
                 requested: permits,
                 available,
             });
         }
         let next_seq = self.next_fence_sequence.max(1);
-        next_seq.checked_add(1).ok_or(super::fault::ReplicatedCoordinationError::SequenceOverflow)?;
+        next_seq.checked_add(1).ok_or(super::fault::ReplicatedControlError::SequenceOverflow)?;
 
         self.logical_tick = now_tick;
         self.reap_expired(now_tick);
@@ -85,7 +85,7 @@ impl super::ReplicatedCoordinationState {
                 lease_expires_tick,
             });
         }
-        Ok(super::types::ReplicatedCoordinationOutcome::SemaphoreGranted {
+        Ok(super::types::ReplicatedControlOutcome::SemaphoreGranted {
             key,
             holder,
             permits,
@@ -99,7 +99,7 @@ impl super::ReplicatedCoordinationState {
         key: String,
         holder: String,
         fence: super::types::RaftFenceToken,
-    ) -> Result<super::types::ReplicatedCoordinationOutcome, super::fault::ReplicatedCoordinationError> {
+    ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
         super::fencing::require_non_empty(&key, "semaphore.key")?;
         super::fencing::require_non_empty(&holder, "semaphore.holder")?;
         let resource = semaphore_resource_key(&key, &holder);
@@ -108,25 +108,26 @@ impl super::ReplicatedCoordinationState {
         let sem = self
             .semaphores
             .get_mut(&key)
-            .ok_or_else(|| super::fault::ReplicatedCoordinationError::SemaphoreNotFound(key.clone()))?;
-        let grant = sem.holders.get(&holder).ok_or_else(|| {
-            super::fault::ReplicatedCoordinationError::SemaphoreGrantNotFound {
-                key: key.clone(),
-                holder: holder.clone(),
-            }
-        })?;
+            .ok_or_else(|| super::fault::ReplicatedControlError::SemaphoreNotFound(key.clone()))?;
+        let grant =
+            sem.holders
+                .get(&holder)
+                .ok_or_else(|| super::fault::ReplicatedControlError::SemaphoreGrantNotFound {
+                    key: key.clone(),
+                    holder: holder.clone(),
+                })?;
         if grant.lease_expires_tick <= self.logical_tick {
-            return Err(super::fault::ReplicatedCoordinationError::SemaphoreGrantNotFound { key, holder });
+            return Err(super::fault::ReplicatedControlError::SemaphoreGrantNotFound { key, holder });
         }
         if grant.fence != fence {
-            return Err(super::fault::ReplicatedCoordinationError::StaleFenceToken {
+            return Err(super::fault::ReplicatedControlError::StaleFenceToken {
                 resource,
                 expected: grant.fence,
                 presented: fence,
             });
         }
         sem.holders.remove(&holder);
-        Ok(super::types::ReplicatedCoordinationOutcome::SemaphoreReleased { key, holder, fence })
+        Ok(super::types::ReplicatedControlOutcome::SemaphoreReleased { key, holder, fence })
     }
 
     pub(super) fn apply_counter_add(
@@ -134,20 +135,20 @@ impl super::ReplicatedCoordinationState {
         key: String,
         delta: i64,
         fence_resource: Option<(String, super::types::RaftFenceToken)>,
-    ) -> Result<super::types::ReplicatedCoordinationOutcome, super::fault::ReplicatedCoordinationError> {
+    ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
         super::fencing::require_non_empty(&key, "counter.key")?;
         if let Some((resource, presented)) = fence_resource {
             self.validate_fence(&resource, presented)?;
         }
         if !self.counters.contains_key(&key) && self.counters.len() >= super::MAX_REPLICATED_RESOURCES {
-            return Err(super::fault::ReplicatedCoordinationError::CapacityExceeded("counters"));
+            return Err(super::fault::ReplicatedControlError::CapacityExceeded("counters"));
         }
         let current = self.counters.get(&key).copied().unwrap_or(0);
         let next = current
             .checked_add(delta)
-            .ok_or_else(|| super::fault::ReplicatedCoordinationError::CounterOverflow(key.clone()))?;
+            .ok_or_else(|| super::fault::ReplicatedControlError::CounterOverflow(key.clone()))?;
         self.counters.insert(key.clone(), next);
-        Ok(super::types::ReplicatedCoordinationOutcome::CounterUpdated { key, value: next })
+        Ok(super::types::ReplicatedControlOutcome::CounterUpdated { key, value: next })
     }
 
     pub(super) fn apply_counter_cas(
@@ -155,16 +156,16 @@ impl super::ReplicatedCoordinationState {
         key: String,
         expected: i64,
         next: i64,
-    ) -> Result<super::types::ReplicatedCoordinationOutcome, super::fault::ReplicatedCoordinationError> {
+    ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
         super::fencing::require_non_empty(&key, "counter.key")?;
         if !self.counters.contains_key(&key) && self.counters.len() >= super::MAX_REPLICATED_RESOURCES {
-            return Err(super::fault::ReplicatedCoordinationError::CapacityExceeded("counters"));
+            return Err(super::fault::ReplicatedControlError::CapacityExceeded("counters"));
         }
         let actual = self.counters.get(&key).copied().unwrap_or(0);
         if actual != expected {
-            return Err(super::fault::ReplicatedCoordinationError::CompareAndSwapMismatch { key, expected, actual });
+            return Err(super::fault::ReplicatedControlError::CompareAndSwapMismatch { key, expected, actual });
         }
         self.counters.insert(key.clone(), next);
-        Ok(super::types::ReplicatedCoordinationOutcome::CounterUpdated { key, value: next })
+        Ok(super::types::ReplicatedControlOutcome::CounterUpdated { key, value: next })
     }
 }

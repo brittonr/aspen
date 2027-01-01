@@ -28,7 +28,7 @@ pub const POLICY_GATED_DENIED_PRODUCTION_STATUS: &str = "policy-gated-denied-pro
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[octet::sealed_enum]
-pub enum RaftEngineProfile {
+pub enum EngineProfile {
     /// A static live Raft profile whose voter set is fixed to three or five voters.
     Static(super::StaticVoterCount),
     /// The separate default-denied dynamic single-server (§4.1) Raft profile
@@ -36,7 +36,7 @@ pub enum RaftEngineProfile {
     Dynamic,
 }
 
-impl RaftEngineProfile {
+impl EngineProfile {
     /// Every registered live Raft engine profile.
     pub const ALL: [Self; 3] = [
         Self::Static(super::StaticVoterCount::Three),
@@ -134,7 +134,7 @@ impl RaftEngineProfile {
     }
 }
 
-impl core::fmt::Display for RaftEngineProfile {
+impl core::fmt::Display for EngineProfile {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         formatter.write_str(self.as_str())
     }

@@ -115,12 +115,12 @@ pub(crate) fn parse_entity_kind(value: &str) -> Result<EntityKind> {
         "session" => Ok(EntityKind::Session),
         "handler" => Ok(EntityKind::Handler),
         "job" => Ok(EntityKind::Job),
-        _ => Err(ServiceFsmError::Lifecycle(format!("unknown lifecycle entity kind {value}"))),
+        _ => Err(KernelError::Lifecycle(format!("unknown lifecycle entity kind {value}"))),
     }
 }
 
 pub(crate) fn parse_state(value: &str) -> Result<State> {
-    State::from_as_str(value).ok_or_else(|| ServiceFsmError::Lifecycle(format!("unknown lifecycle state {value}")))
+    State::from_as_str(value).ok_or_else(|| KernelError::Lifecycle(format!("unknown lifecycle state {value}")))
 }
 
 pub(crate) fn parse_action(value: &str) -> Result<Action> {
@@ -134,7 +134,7 @@ pub(crate) fn parse_action(value: &str) -> Result<Action> {
         "stop" => Ok(Action::Stop),
         "cleanup" => Ok(Action::Cleanup),
         "supervisor-decision" => Ok(Action::SupervisorDecision),
-        _ => Err(ServiceFsmError::Lifecycle(format!("unknown lifecycle action {value}"))),
+        _ => Err(KernelError::Lifecycle(format!("unknown lifecycle action {value}"))),
     }
 }
 
@@ -176,7 +176,7 @@ impl RestartStrategy {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ServiceAssertionKind {
+pub enum AssertionKind {
     Demand,
     Ready,
     Failure,
@@ -186,7 +186,7 @@ pub enum ServiceAssertionKind {
     Stop,
 }
 
-impl ServiceAssertionKind {
+impl AssertionKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Demand => "demand",

@@ -247,10 +247,10 @@ pub(super) fn collect_vm_fault_support_diagnostics(
 }
 
 pub(super) fn scenario_fixture_value(fixture: &ScenarioFixture) -> Result<IoValue> {
-    ensure_count_at_most(fixture.expected_artifact_kinds.len(), MAX_MULTINODE_ITEMS, "fixture artifacts")?;
-    ensure_count_at_most(fixture.receipt_refs.len(), MAX_MULTINODE_ITEMS, "fixture receipts")?;
-    ensure_count_at_most(fixture.variance_refs.len(), MAX_MULTINODE_ITEMS, "fixture variance")?;
-    ensure_count_at_most(fixture.diagnostic_log_refs.len(), MAX_MULTINODE_ITEMS, "fixture logs")?;
+    crate::ensure_count_at_most(fixture.expected_artifact_kinds.len(), MAX_MULTINODE_ITEMS, "fixture artifacts")?;
+    crate::ensure_count_at_most(fixture.receipt_refs.len(), MAX_MULTINODE_ITEMS, "fixture receipts")?;
+    crate::ensure_count_at_most(fixture.variance_refs.len(), MAX_MULTINODE_ITEMS, "fixture variance")?;
+    crate::ensure_count_at_most(fixture.diagnostic_log_refs.len(), MAX_MULTINODE_ITEMS, "fixture logs")?;
     Ok(record("multinode-scenario-fixture-v1", vec![
         string(MULTINODE_SCENARIO_FIXTURE_SCHEMA),
         record("id", vec![string(&fixture.scenario_id)]),

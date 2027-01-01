@@ -197,9 +197,9 @@ pub(super) fn build_lifecycle_artifacts(
         unavailable.sort();
         unavailable.dedup();
         let lifecycle = unavailable_lifecycle_value(fixture_ref, node_ids, &unavailable, caveats)?;
-        let summary = crate::drift_core::EvidenceSummary {
+        let summary = crate::drift_core::ReceiptSummary {
             workflow: WORKFLOW_ID.to_string(),
-            fields: vec![crate::drift_core::EvidenceField {
+            fields: vec![crate::drift_core::ReceiptField {
                 path: "lifecycle-status".to_string(),
                 value: molten_core::cluster_harness::RUN_DIRECTORY_DENY.to_string(),
                 is_ref: false,

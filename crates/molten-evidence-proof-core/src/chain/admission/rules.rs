@@ -10,10 +10,10 @@ use crate::refs::*;
 pub fn validate_genesis(link: &ChainLink) -> Result<()> {
     validate_chain_link_shape(link)?;
     if link.sequence != 0 {
-        return Err(EvidenceError::invalid(format!("genesis chain link sequence must be 0, got {}", link.sequence)));
+        return Err(KernelError::invalid(format!("genesis chain link sequence must be 0, got {}", link.sequence)));
     }
     if link.previous_link_ref.is_some() {
-        return Err(EvidenceError::invalid("genesis chain link must not name a previous link"));
+        return Err(KernelError::invalid("genesis chain link must not name a previous link"));
     }
     require_trellis_pass(link, GENESIS_VALID_PREDICATE)?;
     for name in [
@@ -32,16 +32,16 @@ pub fn validate_append(previous: &ChainLink, link: &ChainLink) -> Result<()> {
     validate_chain_link_shape(previous)?;
     validate_chain_link_shape(link)?;
     if previous.chain != link.chain {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "append link must stay in the same chain scope/id/epoch: previous={:?} next={:?}",
             previous.chain, link.chain
         )));
     }
     let Some(previous_link_ref) = &link.previous_link_ref else {
-        return Err(EvidenceError::invalid("append chain link must name a previous link"));
+        return Err(KernelError::invalid("append chain link must name a previous link"));
     };
     if previous_link_ref != &previous.link_ref {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "append previous link ref mismatch: got {previous_link_ref}, expected {}",
             previous.link_ref
         )));
@@ -49,9 +49,9 @@ pub fn validate_append(previous: &ChainLink, link: &ChainLink) -> Result<()> {
     let expected_sequence = previous
         .sequence
         .checked_add(1)
-        .ok_or_else(|| EvidenceError::invalid(format!("cannot append after max sequence {}", previous.sequence)))?;
+        .ok_or_else(|| KernelError::invalid(format!("cannot append after max sequence {}", previous.sequence)))?;
     if link.sequence != expected_sequence {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "append sequence must be previous + 1: got {}, expected {expected_sequence}",
             link.sequence
         )));
@@ -104,7 +104,7 @@ pub fn validate_chain_predicate_receipt_shape(receipt: &ChainPredicateReceipt) -
     require_ref(&receipt.receipt_ref, "chain predicate receipt ref")?;
     require_non_empty(&receipt.predicate, "chain predicate name")?;
     if !matches!(receipt.decision.as_str(), "pass" | "fail" | "retained") {
-        return Err(EvidenceError::invalid(format!("unsupported chain predicate decision {}", receipt.decision)));
+        return Err(KernelError::invalid(format!("unsupported chain predicate decision {}", receipt.decision)));
     }
     require_refs(&receipt.subject_refs, "chain predicate subject ref")?;
     require_refs(&receipt.input_refs, "chain predicate input ref")?;
@@ -116,24 +116,24 @@ pub fn validate_chain_predicate_receipt_shape(receipt: &ChainPredicateReceipt) -
         .or_else(|_| require_pass_check_in(&receipt.checks, "checkpoint-range-coverage"))
 }
 
-pub fn validate_chain_fork_evidence_shape(fork: &ChainForkEvidence) -> Result<()> {
+pub fn validate_chain_fork_record_shape(fork: &ChainForkRecord) -> Result<()> {
     require_ref(&fork.evidence_ref, "chain fork evidence ref")?;
     validate_chain_scope(&fork.chain)?;
     if let Some(parent_ref) = &fork.parent_ref {
         require_ref(parent_ref, "fork parent ref")?;
     }
     if fork.child_refs.len() < 2 {
-        return Err(EvidenceError::invalid("fork evidence must name at least two child/head refs"));
+        return Err(KernelError::invalid("fork evidence must name at least two child/head refs"));
     }
     require_refs(&fork.child_refs, "fork child ref")?;
     if let Some(selected_head) = &fork.selected_head {
         require_ref(selected_head, "fork selected head ref")?;
     }
     if !matches!(fork.profile.as_str(), "reject-unexpected-forks" | "retain-fork-evidence") {
-        return Err(EvidenceError::invalid(format!("unsupported fork policy profile {}", fork.profile)));
+        return Err(KernelError::invalid(format!("unsupported fork policy profile {}", fork.profile)));
     }
     if !matches!(fork.decision.as_str(), "reject" | "retain") {
-        return Err(EvidenceError::invalid(format!("unsupported fork decision {}", fork.decision)));
+        return Err(KernelError::invalid(format!("unsupported fork decision {}", fork.decision)));
     }
     require_pass_check_in(&fork.checks, "fork-detected")?;
     require_pass_check_in(&fork.checks, "fork-policy-profile")?;
@@ -185,20 +185,20 @@ pub fn validate_checkpoint_input_claims(input: &ChainCheckpointInput) -> Result<
     require_named_checks(&input.checks, "checkpoint check name", "checkpoint check decision")?;
     for name in ["raft-control-plane-command", "verified-range", "checkpoint-freshness"] {
         require_pass_check_in(&input.checks, name)
-            .map_err(|_| EvidenceError::invalid(format!("chain checkpoint missing pass check {name}")))?;
+            .map_err(|_| KernelError::invalid(format!("chain checkpoint missing pass check {name}")))?;
     }
     Ok(())
 }
 
 fn require_trellis_pass(link: &ChainLink, expected_predicate: &str) -> Result<()> {
     if link.trellis.predicate != expected_predicate {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "chain link trellis predicate {} does not match expected {expected_predicate}",
             link.trellis.predicate
         )));
     }
     if link.trellis.decision != "pass" {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "chain link trellis decision must be pass, got {}",
             link.trellis.decision
         )));
@@ -208,14 +208,14 @@ fn require_trellis_pass(link: &ChainLink, expected_predicate: &str) -> Result<()
 
 fn require_pass_check(link: &ChainLink, name: &str) -> Result<()> {
     require_pass_check_in(&link.checks, name)
-        .map_err(|_| EvidenceError::invalid(format!("chain link missing pass check {name}")))
+        .map_err(|_| KernelError::invalid(format!("chain link missing pass check {name}")))
 }
 
 fn require_pass_check_in(checks: &[ChainCheck], name: &str) -> Result<()> {
     if checks.iter().any(|check| check.name == name && check.decision == "pass") {
         Ok(())
     } else {
-        Err(EvidenceError::invalid(format!("missing pass check {name}")))
+        Err(KernelError::invalid(format!("missing pass check {name}")))
     }
 }
 
@@ -235,9 +235,6 @@ fn require_refs(values: &[String], field: &str) -> Result<()> {
 pub fn require_ref(value: &str, field: &str) -> Result<()> {
     require_non_empty(value, field)?;
     crate::refs::validate_content_ref(value).map_err(|error| {
-        EvidenceError::invalid(format!(
-            "unsupported {field} {value}; expected canonical content ref: {}",
-            error.nested()
-        ))
+        KernelError::invalid(format!("unsupported {field} {value}; expected canonical content ref: {}", error.nested()))
     })
 }

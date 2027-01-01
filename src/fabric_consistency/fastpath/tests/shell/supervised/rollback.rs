@@ -5,7 +5,7 @@
 //! measured, and a helm-routed leader attempts the fast path only once its measured telemetry is
 //! fresh.
 
-type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
+type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Payload = molten_fastpath_core::acceleration::ledger::EvidencePayload;
 type Posture = molten_fastpath_core::acceleration::blueprint::EnablementPosture;
@@ -112,7 +112,7 @@ async fn a_refused_rollback_record_still_rolls_back_to_the_original_path() {
 }
 
 molten_fastpath_core::with_loopback_harness! {
-    fn loopback() -> (molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor, Decision) {
+    fn loopback() -> (molten_fastpath_core::acceleration::blueprint::ProfileDescriptor, Decision) {
         let environment = molten_fastpath_core::acceleration::verdict::LOOPBACK_EXPERIMENTAL_ENVIRONMENT;
         let descriptor = super::rig::descriptor(super::rig::Size::Three, Mode::ExperimentalLoopbackHarness, environment);
         let decision = super::rig::admit_descriptor(&descriptor, &super::rig::Size::Three.state());

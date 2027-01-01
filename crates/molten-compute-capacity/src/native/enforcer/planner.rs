@@ -1,4 +1,4 @@
-//! Pure fail-closed isolation planning for [`super::LiveComputeActuator`].
+//! Pure fail-closed isolation planning for [`super::LiveHostActuator`].
 
 #[derive(Default)]
 struct IsolationAccumulator {
@@ -32,7 +32,7 @@ impl IsolationAccumulator {
     }
 }
 
-impl super::LiveComputeActuator {
+impl super::LiveHostActuator {
     /// Deterministically compute a fail-closed [`ReservationIsolationPlan`] for `allocation`
     /// without mutating actuator state or touching the OS filesystem.
     pub fn plan_isolation(

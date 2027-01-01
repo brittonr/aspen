@@ -16,6 +16,6 @@ pub use self::model::TransitionEnvelope;
 pub use self::model::durable_profile;
 pub use self::model::durable_status_readback;
 pub use self::model::durable_transition;
-pub use self::model::fabric_durability_port_descriptors;
+pub use self::model::persistence_port_descriptors;
 pub use self::model::recovery_decision;
 use super::*;

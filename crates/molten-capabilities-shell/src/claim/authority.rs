@@ -16,23 +16,23 @@ fn kernel<T>(result: molten_capability_authority_core::denial::Result<T>) -> Res
     result.map_err(molten_actions::authority_kernel_failure)
 }
 
-fn shell_value(value: &molten_preserves_core::model::PackedValue) -> Result<IoValue> {
+fn to_iovalue(value: &molten_preserves_core::model::PackedValue) -> Result<IoValue> {
     molten_preserves_shell::iovalue_from_packed(value)
 }
 
 // r[impl molten.claim_authority.capability_profile]
-pub fn capability_request(input: RequestInput<'_>) -> Result<crate::CapabilityRequest> {
-    kernel(molten_capability_authority_core::credential::claim::capability_request(input))
+pub fn capability_request(input: RequestInput<'_>) -> Result<crate::GrantRequest> {
+    kernel(molten_capability_authority_core::credential::claim::grant_request(input))
 }
 
 // r[impl molten.claim_authority.subject_selectors]
 pub fn subject_selector_value(selector: &SubjectSelector) -> Result<IoValue> {
-    shell_value(&kernel(molten_capability_authority_core::credential::claim::subject_selector_value(selector))?)
+    to_iovalue(&kernel(molten_capability_authority_core::credential::claim::subject_selector_value(selector))?)
 }
 
 // r[impl molten.claim_authority.claim_records]
 pub fn value(claim: &Statement) -> Result<IoValue> {
-    shell_value(&kernel(molten_capability_authority_core::credential::claim::value(claim))?)
+    to_iovalue(&kernel(molten_capability_authority_core::credential::claim::value(claim))?)
 }
 
 // r[impl molten.claim_authority.claim_records]
@@ -40,7 +40,7 @@ pub fn value(claim: &Statement) -> Result<IoValue> {
 // r[impl molten.claim_authority.peer_session_context]
 pub fn admit(input: &AdmissionInput) -> Result<Admission> {
     let admission = kernel(molten_capability_authority_core::credential::claim::admit(input))?;
-    admission.try_map_value(|value| shell_value(&value))
+    admission.try_map_value(|value| to_iovalue(&value))
 }
 
 /// Downstream use binds the admitted claim kind structurally: the required kind must equal the
@@ -60,14 +60,14 @@ pub fn decide_use(input: &UseInput) -> Result<UseDecision> {
         freshness_ref: input.freshness_ref.clone(),
     };
     let decision = kernel(molten_capability_authority_core::credential::claim::decide_use(&input))?;
-    decision.try_map_value(|value| shell_value(&value))
+    decision.try_map_value(|value| to_iovalue(&value))
 }
 
 // r[impl molten.claim_authority.peer_diagnostics]
 // r[impl molten.claim_authority.peer_session_context]
 pub fn peer_diagnostic(input: &PeerDiagnosticInput) -> Result<PeerDiagnostic> {
     let diagnostic = kernel(molten_capability_authority_core::credential::claim::peer_diagnostic(input))?;
-    diagnostic.try_map_value(|value| shell_value(&value))
+    diagnostic.try_map_value(|value| to_iovalue(&value))
 }
 
 // r[impl molten.claim_authority.registry_readback]

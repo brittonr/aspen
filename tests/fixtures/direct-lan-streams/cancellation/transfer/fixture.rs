@@ -23,14 +23,14 @@ impl molten::fabric_transport::ProtectedSocketService for Service {
         &mut self,
         inbound: molten::fabric_transport::GatedInbound,
         request: &molten::fabric_transport::DirectStreamRequest,
-    ) -> molten::fabric::FabricPortResult<String> {
+    ) -> molten::fabric::BoundaryResult<String> {
         self.authority.authorize(inbound, request)
     }
 
     fn check_current(
         &mut self,
         admitted: &molten::fabric_transport::direct::AdmittedOperation,
-    ) -> molten::fabric::FabricPortResult<()> {
+    ) -> molten::fabric::BoundaryResult<()> {
         self.authority.check_current(admitted)?;
         self.notify(Event::Checked)
     }
@@ -38,12 +38,12 @@ impl molten::fabric_transport::ProtectedSocketService for Service {
     async fn open(
         &mut self,
         admitted: &molten::fabric_transport::direct::AdmittedOperation,
-    ) -> molten::fabric::FabricPortResult<tokio::net::UnixStream> {
+    ) -> molten::fabric::BoundaryResult<tokio::net::UnixStream> {
         self.check_current(admitted)?;
         let socket = self
             .socket
             .take()
-            .ok_or_else(|| molten::fabric::FabricPortError::malformed("duplicate protected open"))?;
+            .ok_or_else(|| molten::fabric::BoundaryError::malformed("duplicate protected open"))?;
         self.authority.opens = self.authority.opens.saturating_add(1);
         self.notify(Event::Opened)?;
         Ok(socket)
@@ -52,11 +52,11 @@ impl molten::fabric_transport::ProtectedSocketService for Service {
 
 impl Service {
     /// A full observer buffer fails the operation instead of dropping a barrier.
-    fn notify(&self, event: Event) -> molten::fabric::FabricPortResult<()> {
+    fn notify(&self, event: Event) -> molten::fabric::BoundaryResult<()> {
         match self.events.try_send(event) {
             Ok(()) | Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => Ok(()),
             Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {
-                Err(molten::fabric::FabricPortError::malformed("fixture event observer is full"))
+                Err(molten::fabric::BoundaryError::malformed("fixture event observer is full"))
             }
         }
     }

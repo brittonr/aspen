@@ -9,7 +9,7 @@ const MAX_CAPTURE_RECEIPT_ISSUE_BYTES: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum WorldCommitNonClaim {
+pub enum RevisionNonClaim {
     IntegrityIsNotAuthority,
     CoherentCutIsNotCrossStoreAtomicity,
     ClosureIsNotRestorability,
@@ -19,7 +19,7 @@ pub enum WorldCommitNonClaim {
     ExternalRealmCompatibilityIsNotClaimed,
 }
 
-impl WorldCommitNonClaim {
+impl RevisionNonClaim {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::IntegrityIsNotAuthority => "world-commit-integrity-is-not-authority",
@@ -33,18 +33,18 @@ impl WorldCommitNonClaim {
     }
 }
 
-pub const WORLD_COMMIT_NON_CLAIMS: [WorldCommitNonClaim; WORLD_COMMIT_NON_CLAIM_COUNT] = [
-    WorldCommitNonClaim::IntegrityIsNotAuthority,
-    WorldCommitNonClaim::CoherentCutIsNotCrossStoreAtomicity,
-    WorldCommitNonClaim::ClosureIsNotRestorability,
-    WorldCommitNonClaim::RestorePlanIsNotAdmission,
-    WorldCommitNonClaim::HistoricalAuthorityIsNotCurrent,
-    WorldCommitNonClaim::OpaqueStateIsNotSemanticMerge,
-    WorldCommitNonClaim::ExternalRealmCompatibilityIsNotClaimed,
+pub const WORLD_COMMIT_NON_CLAIMS: [RevisionNonClaim; WORLD_COMMIT_NON_CLAIM_COUNT] = [
+    RevisionNonClaim::IntegrityIsNotAuthority,
+    RevisionNonClaim::CoherentCutIsNotCrossStoreAtomicity,
+    RevisionNonClaim::ClosureIsNotRestorability,
+    RevisionNonClaim::RestorePlanIsNotAdmission,
+    RevisionNonClaim::HistoricalAuthorityIsNotCurrent,
+    RevisionNonClaim::OpaqueStateIsNotSemanticMerge,
+    RevisionNonClaim::ExternalRealmCompatibilityIsNotClaimed,
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CanonicalWorldCommit {
+pub struct CanonicalRevision {
     pub core: molten_core::world_commit::RevisionBase,
     pub commit_ref: molten_core::world_commit::WorldCommitRef,
     pub value: preserves::IOValue,
@@ -52,18 +52,18 @@ pub struct CanonicalWorldCommit {
 }
 
 // r[impl molten.world_commit.core]
-pub fn canonical_world_commit(
+pub fn canonical_revision(
     core: &molten_core::world_commit::RevisionBase,
     bounds: &molten_core::world_commit::RevisionBounds,
-) -> molten_node_host::error::Result<CanonicalWorldCommit> {
+) -> molten_node_host::error::Result<CanonicalRevision> {
     let normalized =
         molten_core::world_commit::validate_and_normalize_base(core, bounds).map_err(core_validation_error)?;
-    let value = world_commit_value(&normalized);
+    let value = revision_value(&normalized);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     let commit_ref = molten_core::world_commit::identify_revision(&bytes).map_err(|issue| {
         molten_node_host::error::Failure::invalid_harness(format!("world commit identity denied: {issue:?}"))
     })?;
-    Ok(CanonicalWorldCommit {
+    Ok(CanonicalRevision {
         core: normalized,
         commit_ref,
         value,
@@ -71,7 +71,7 @@ pub fn canonical_world_commit(
     })
 }
 
-pub fn world_commit_value(core: &molten_core::world_commit::RevisionBase) -> preserves::IOValue {
+pub fn revision_value(core: &molten_core::world_commit::RevisionBase) -> preserves::IOValue {
     molten_preserves_shell::record(WORLD_COMMIT_RECORD, vec![
         molten_preserves_shell::string(molten_core::world_commit::WORLD_COMMIT_SCHEMA),
         molten_preserves_shell::record("version", vec![molten_preserves_shell::string(core.version.as_str())]),
@@ -147,7 +147,7 @@ pub struct CaptureReceipt {
     pub revision_fences: Vec<molten_core::world_commit::RevisionFence>,
     pub issues: Vec<String>,
     pub publication: PublicationOutcome,
-    pub non_claims: Vec<WorldCommitNonClaim>,
+    pub non_claims: Vec<RevisionNonClaim>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

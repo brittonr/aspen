@@ -11,7 +11,7 @@ pub const FORENSIC_CAPSULE_RETENTION_CLASS: &str = "replay-snapshot";
 /// verification.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[octet::sealed_enum]
-pub enum ForensicCapsuleError {
+pub enum EvidenceBundleError {
     ProtectedRescueTargetForbidden { rescue_id: &'static str },
     SecretLeakDetected(&'static str),
     IncompleteObservationWindow,
@@ -25,7 +25,7 @@ pub enum ForensicCapsuleError {
     UnsupportedSchema(String),
 }
 
-impl core::fmt::Display for ForensicCapsuleError {
+impl core::fmt::Display for EvidenceBundleError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::ProtectedRescueTargetForbidden { rescue_id } => {
@@ -57,12 +57,12 @@ impl core::fmt::Display for ForensicCapsuleError {
     }
 }
 
-impl std::error::Error for ForensicCapsuleError {}
+impl std::error::Error for EvidenceBundleError {}
 
 /// Inputs for sealing a redacted `ReplayComplete` forensic capsule from a verified
 /// [`ContainmentActionPlan`] and [`EbpfContainmentObservation`].
 #[derive(Clone, Debug)]
-pub struct ForensicCapsuleSealInput<'a> {
+pub struct EvidenceBundleSealInput<'a> {
     pub policy: &'a molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy,
     pub observation: &'a molten_service_fsm_core::auto_containment::EbpfContainmentObservation,
     pub plan: &'a molten_service_fsm_core::auto_containment::ContainmentActionPlan,
@@ -71,10 +71,10 @@ pub struct ForensicCapsuleSealInput<'a> {
     pub mutated_bpf_loader_state: bool,
 }
 
-/// Receipt returned when a [`SealedForensicCapsule`] is pinned under a forensic retention hold
+/// Receipt returned when a [`SealedEvidenceBundle`] is pinned under a forensic retention hold
 /// (`molten-retention-core`).
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ForensicCapsuleRetentionPin {
+pub struct EvidenceBundleRetentionPin {
     pub hold_name: String,
     pub hold_ref: String,
     pub manifest_ref: String,
@@ -88,15 +88,15 @@ pub struct ForensicCapsuleRetentionPin {
 pub trait ForensicRetentionPinPort {
     fn pin_forensic_capsule(
         &mut self,
-        capsule: &SealedForensicCapsule,
+        capsule: &SealedEvidenceBundle,
         now_tick: u64,
         hold_ttl_ticks: u64,
-    ) -> Result<ForensicCapsuleRetentionPin, ForensicCapsuleError>;
+    ) -> Result<EvidenceBundleRetentionPin, EvidenceBundleError>;
 }
 
 /// Sealed, redacted `ReplayComplete` forensic capsule record (before retention pinning).
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct SealedForensicCapsule {
+pub struct SealedEvidenceBundle {
     pub schema: String,
     pub capsule_ref: String,
     pub replay_boundary_ref: String,
@@ -117,24 +117,24 @@ pub struct SealedForensicCapsule {
 /// Sealed `ReplayComplete` forensic capsule paired with its active `molten-retention-core`
 /// GC-root hold pin.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct PinnedReplayCompleteForensicCapsule {
-    pub capsule: SealedForensicCapsule,
-    pub retention_pin: ForensicCapsuleRetentionPin,
+pub struct PinnedPlaybackCompleteEvidenceBundle {
+    pub capsule: SealedEvidenceBundle,
+    pub retention_pin: EvidenceBundleRetentionPin,
 }
 
-/// Hold-name helper matching [`super::pin_forensic_capsule_in_ledger`] so callers can mint a
+/// Hold-name helper matching [`super::retain_evidence_bundle_in_ledger`] so callers can mint a
 /// `RegisterHold` [`VerifiedRetentionAuthorityWitness`] scoped to the exact sealed capsule hold
 /// name.
 #[must_use]
-pub fn forensic_capsule_hold_name(capsule_ref: &str) -> String {
+pub fn evidence_bundle_hold_name(capsule_ref: &str) -> String {
     let short_suffix = capsule_ref.strip_prefix("blake3:").unwrap_or(capsule_ref);
     let prefix_len = short_suffix.len().min(16);
     format!("forensic-capsule-{}", &short_suffix[..prefix_len])
 }
 
-/// Authority and lease parameters for [`super::pin_forensic_capsule_in_ledger`].
+/// Authority and lease parameters for [`super::retain_evidence_bundle_in_ledger`].
 #[derive(Debug, Clone)]
-pub struct ForensicCapsulePinInput {
+pub struct EvidenceBundlePinInput {
     pub authority_witness: molten_retention_core::continuity_holds::VerifiedRetentionAuthorityWitness,
     pub policy_refs: Vec<String>,
     pub now_tick: u64,

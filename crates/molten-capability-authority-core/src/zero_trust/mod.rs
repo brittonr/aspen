@@ -11,8 +11,8 @@
 //!   offline Break-Glass drill prerequisites and emergency rollback (`t8`).
 //! - [`npkg_gate`]: `.npkg v3` decision-gate bundle admission parity model with `NLD1` replay port
 //!   and explicit `noble-lang` non-claims (`t9`).
-//! - [`containment_witness`]: non-constructible [`AutoContainmentPolicyAuthorityWitness`]
-//!   cross-checked against compile-time [`PROTECTED_RESCUE_ALLOWLIST`] (`t10`).
+//! - [`containment_witness`]: non-constructible [`AutoContainmentPolicyWitness`] cross-checked
+//!   against compile-time [`PROTECTED_RESCUE_ALLOWLIST`] (`t10`).
 
 #[path = "attestation.rs"]
 mod hw;

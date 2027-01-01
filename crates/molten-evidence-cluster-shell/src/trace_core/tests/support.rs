@@ -18,8 +18,13 @@ pub(super) fn requirement(id: &str, kind: &str, changed: bool) -> RequirementInp
     }
 }
 
-pub(super) fn evidence(label: &str) -> VerificationEvidence {
-    compatibility_evidence(format!("tests/{label}.rs"), format!("cargo test {label}"), local_ref(label), true)
+pub(super) fn artifact(label: &str) -> VerificationArtifact {
+    compatibility_artifact(
+        format!("tests/{label}.rs"),
+        format!("cargo test {label}"),
+        local_ref(label),
+        TargetPresence::Present,
+    )
 }
 
 pub(super) fn receipt_input(
@@ -42,8 +47,8 @@ pub(super) fn receipt_input(
     }
 }
 
-pub(super) fn proof_obligation(id: &str, class: &str, subject_ref: &str, decision: &str) -> ProofObligationInput {
-    ProofObligationInput {
+pub(super) fn proof_obligation(id: &str, class: &str, subject_ref: &str, decision: &str) -> ObligationInput {
+    ObligationInput {
         id: id.to_string(),
         class: class.to_string(),
         subject_ref: subject_ref.to_string(),
@@ -56,8 +61,8 @@ pub(super) fn proof_obligation(id: &str, class: &str, subject_ref: &str, decisio
     }
 }
 
-pub(super) fn proof_layer(id: &str, role: &str, subject_ref: &str, child_ids: Vec<String>) -> ProofLayerInput {
-    ProofLayerInput {
+pub(super) fn proof_layer(id: &str, role: &str, subject_ref: &str, child_ids: Vec<String>) -> LayerInput {
+    LayerInput {
         id: id.to_string(),
         role: role.to_string(),
         subject_ref: subject_ref.to_string(),
@@ -86,8 +91,8 @@ fn complete_positive_and_negative_coverage_passes() {
         requirements: vec![requirement(REQUIREMENT_ID, "evidence", true)],
         coverage: vec![CoverageInput {
             requirement_id: REQUIREMENT_ID.to_string(),
-            positive: vec![evidence("positive")],
-            negative: vec![evidence("negative")],
+            positive: vec![artifact("positive")],
+            negative: vec![artifact("negative")],
             exemption: None,
         }],
         require_receipt_backed: false,
@@ -110,7 +115,7 @@ fn missing_negative_coverage_denies_changed_requirement() {
         requirements: vec![requirement(NEGATIVE_ID, "evidence", true)],
         coverage: vec![CoverageInput {
             requirement_id: NEGATIVE_ID.to_string(),
-            positive: vec![evidence("positive-only")],
+            positive: vec![artifact("positive-only")],
             negative: Vec::new(),
             exemption: None,
         }],
@@ -127,8 +132,8 @@ fn stale_requirement_id_is_reported() {
         requirements: vec![requirement(REQUIREMENT_ID, "evidence", true)],
         coverage: vec![CoverageInput {
             requirement_id: "molten.testing.trace.deleted".to_string(),
-            positive: vec![evidence("stale-positive")],
-            negative: vec![evidence("stale-negative")],
+            positive: vec![artifact("stale-positive")],
+            negative: vec![artifact("stale-negative")],
             exemption: None,
         }],
         require_receipt_backed: false,
@@ -140,13 +145,13 @@ fn stale_requirement_id_is_reported() {
 
 #[test]
 fn missing_artifact_ref_is_stale() {
-    let mut bad = evidence("missing-artifact");
+    let mut bad = artifact("missing-artifact");
     bad.artifact_present = false;
     let manifest = build_traceability_manifest(&TraceabilityInput {
         requirements: vec![requirement(REQUIREMENT_ID, "evidence", true)],
         coverage: vec![CoverageInput {
             requirement_id: REQUIREMENT_ID.to_string(),
-            positive: vec![evidence("positive")],
+            positive: vec![artifact("positive")],
             negative: vec![bad],
             exemption: None,
         }],

@@ -50,6 +50,6 @@ pub fn plan_job_stages(stages: &[(&str, u64)], available_slots: u64) -> Result<V
     molten_resources_core::grants::plan_job_stages(stages, available_slots).map_err(Failure::from_kernel)
 }
 
-pub fn admit_runtime_limits(input: RuntimeLimitAdmissionInput<'_>) -> Result<RuntimeLimitAdmission> {
+pub fn admit_limit_profile(input: RuntimeLimitAdmissionInput<'_>) -> Result<RuntimeLimitAdmission> {
     molten_resources_core::budgets::admit_runtime_limits(input).map_err(Failure::from_kernel)
 }

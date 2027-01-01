@@ -4,119 +4,112 @@
 
 type Value = molten_preserves_core::model::PackedValue;
 type Result<T> = crate::failures::Result<T>;
-type Kernel = molten_protocol_session_core::denial::ProtocolError;
+type Kernel = molten_protocol_session_core::denial::KernelError;
 
 fn failure(error: Kernel) -> crate::failures::Failure {
     crate::failures::Failure::from_kernel(error)
 }
 
-pub fn protocol_comm_value(input: &super::ProtocolCommInput) -> Result<Value> {
-    molten_protocol_session_core::conversation::protocol_comm_value(input).map_err(failure)
+pub fn protocol_comm_value(input: &super::CommInput) -> Result<Value> {
+    molten_protocol_session_core::conversation::comm_step_value(input).map_err(failure)
 }
 
-pub fn protocol_global_script_value(steps: &[super::ProtocolCommInput]) -> Result<Value> {
-    molten_protocol_session_core::conversation::protocol_global_script_value(steps).map_err(failure)
+pub fn protocol_global_script_value(steps: &[super::CommInput]) -> Result<Value> {
+    molten_protocol_session_core::conversation::choreography_script_value(steps).map_err(failure)
 }
 
-pub fn protocol_global_choice_value(input: &super::ProtocolChoiceInput) -> Result<Value> {
-    molten_protocol_session_core::conversation::protocol_global_choice_value(input).map_err(failure)
+pub fn protocol_global_choice_value(input: &super::ChoiceInput) -> Result<Value> {
+    molten_protocol_session_core::conversation::choreography_choice_value(input).map_err(failure)
 }
 
-pub fn protocol_manifest_value(input: &super::ProtocolManifestInput) -> Result<Value> {
-    molten_protocol_session_core::conversation::protocol_manifest_value(input).map_err(failure)
+pub fn protocol_manifest_value(input: &super::ExchangeManifestInput) -> Result<Value> {
+    molten_protocol_session_core::conversation::exchange_manifest_value(input).map_err(failure)
 }
 
-pub fn parse_protocol_manifest(value: &Value) -> Result<super::ProtocolManifest> {
-    molten_protocol_session_core::conversation::parse_protocol_manifest(value).map_err(failure)
+pub fn parse_protocol_manifest(value: &Value) -> Result<super::ExchangeManifest> {
+    molten_protocol_session_core::conversation::parse_exchange_manifest(value).map_err(failure)
 }
 
 /// Installs a manifest value through Trellis's verified projection.
-pub fn install_protocol_manifest_value(value: &Value) -> Result<super::ProtocolInstallReceipt> {
-    molten_protocol_session_core::conversation::install_protocol_manifest_value(value, &super::projection::Trellis)
+pub fn install_protocol_manifest_value(value: &Value) -> Result<super::InstallReceipt> {
+    molten_protocol_session_core::conversation::install_exchange_manifest_value(value, &super::projection::Trellis)
         .map_err(failure)
 }
 
 /// Installs a parsed manifest through Trellis's verified projection.
-pub fn install_protocol_manifest(manifest: &super::ProtocolManifest) -> Result<super::ProtocolInstallReceipt> {
-    molten_protocol_session_core::conversation::install_protocol_manifest(manifest, &super::projection::Trellis)
+pub fn install_protocol_manifest(manifest: &super::ExchangeManifest) -> Result<super::InstallReceipt> {
+    molten_protocol_session_core::conversation::install_exchange_manifest(manifest, &super::projection::Trellis)
         .map_err(failure)
 }
 
-pub fn protocol_session_state_value(input: &super::ProtocolSessionStateInput) -> Result<Value> {
-    molten_protocol_session_core::conversation::protocol_session_state_value(input).map_err(failure)
+pub fn protocol_session_state_value(input: &super::DialogStateInput) -> Result<Value> {
+    molten_protocol_session_core::conversation::dialog_state_value(input).map_err(failure)
 }
 
-pub fn parse_protocol_session_state(value: &Value) -> Result<super::ProtocolSessionState> {
-    molten_protocol_session_core::conversation::parse_protocol_session_state(value).map_err(failure)
+pub fn parse_protocol_session_state(value: &Value) -> Result<super::DialogState> {
+    molten_protocol_session_core::conversation::parse_dialog_state(value).map_err(failure)
 }
 
 pub fn start_protocol_session(
-    install: &super::ProtocolInstallReceipt,
+    install: &super::InstallReceipt,
     role: &str,
     session_id: &str,
     authority_refs: Vec<String>,
     resource_refs: Vec<String>,
-) -> Result<super::ProtocolSessionState> {
-    molten_protocol_session_core::conversation::start_protocol_session(
-        install,
-        role,
-        session_id,
-        authority_refs,
-        resource_refs,
-    )
-    .map_err(failure)
+) -> Result<super::DialogState> {
+    molten_protocol_session_core::conversation::start_dialog(install, role, session_id, authority_refs, resource_refs)
+        .map_err(failure)
 }
 
-pub fn protocol_message_value(input: &super::ProtocolMessageInput) -> Result<Value> {
-    molten_protocol_session_core::conversation::protocol_message_value(input).map_err(failure)
+pub fn protocol_message_value(input: &super::ExchangeMessageInput) -> Result<Value> {
+    molten_protocol_session_core::conversation::exchange_message_value(input).map_err(failure)
 }
 
-pub fn parse_protocol_message(value: &Value) -> Result<super::ProtocolMessage> {
-    molten_protocol_session_core::conversation::parse_protocol_message(value).map_err(failure)
+pub fn parse_protocol_message(value: &Value) -> Result<super::ExchangeMessage> {
+    molten_protocol_session_core::conversation::parse_exchange_message(value).map_err(failure)
 }
 
-pub fn send_protocol_message(input: super::ProtocolSendInput) -> Result<super::ProtocolOperationRun> {
-    molten_protocol_session_core::conversation::send_protocol_message(input).map_err(failure)
+pub fn send_protocol_message(input: super::SendStepInput) -> Result<super::OperationRun> {
+    molten_protocol_session_core::conversation::send_exchange_message(input).map_err(failure)
 }
 
-pub fn receive_protocol_message(input: super::ProtocolReceiveInput) -> Result<super::ProtocolOperationRun> {
-    molten_protocol_session_core::conversation::receive_protocol_message(input).map_err(failure)
+pub fn receive_protocol_message(input: super::ReceiveStepInput) -> Result<super::OperationRun> {
+    molten_protocol_session_core::conversation::receive_exchange_message(input).map_err(failure)
 }
 
-pub fn choose_protocol_branch(input: super::ProtocolBranchOperationInput) -> Result<super::ProtocolOperationRun> {
-    molten_protocol_session_core::conversation::choose_protocol_branch(input).map_err(failure)
+pub fn choose_protocol_branch(input: super::BranchOperationInput) -> Result<super::OperationRun> {
+    molten_protocol_session_core::conversation::choose_branch(input).map_err(failure)
 }
 
-pub fn offer_protocol_branch(input: super::ProtocolBranchOperationInput) -> Result<super::ProtocolOperationRun> {
-    molten_protocol_session_core::conversation::offer_protocol_branch(input).map_err(failure)
+pub fn offer_protocol_branch(input: super::BranchOperationInput) -> Result<super::OperationRun> {
+    molten_protocol_session_core::conversation::offer_branch(input).map_err(failure)
 }
 
 pub fn evaluate_protocol_endpoint_transition(
-    input: super::ProtocolEndpointTransitionInput<'_>,
-) -> Result<super::ProtocolEndpointTransitionDecision> {
-    molten_protocol_session_core::conversation::evaluate_protocol_endpoint_transition(input).map_err(failure)
+    input: super::EndpointTransitionInput<'_>,
+) -> Result<super::EndpointTransitionDecision> {
+    molten_protocol_session_core::conversation::evaluate_endpoint_transition(input).map_err(failure)
 }
 
-pub fn parse_protocol_install_receipt(value: &Value) -> Result<super::ProtocolInstallReceipt> {
-    molten_protocol_session_core::conversation::parse_protocol_install_receipt(value).map_err(failure)
+pub fn parse_protocol_install_receipt(value: &Value) -> Result<super::InstallReceipt> {
+    molten_protocol_session_core::conversation::parse_install_receipt(value).map_err(failure)
 }
 
-pub fn parse_protocol_operation_receipt(value: &Value) -> Result<super::ProtocolOperationReceipt> {
-    molten_protocol_session_core::conversation::parse_protocol_operation_receipt(value).map_err(failure)
+pub fn parse_protocol_operation_receipt(value: &Value) -> Result<super::OperationReceipt> {
+    molten_protocol_session_core::conversation::parse_operation_receipt(value).map_err(failure)
 }
 
 /// Gates a session lifecycle, replaying its install through Trellis's verified projection.
-pub fn gate_protocol_session_lifecycle(input: super::ProtocolSessionGateInput) -> Result<super::ProtocolSessionGate> {
-    molten_protocol_session_core::conversation::gate_protocol_session_lifecycle(input, &super::projection::Trellis)
-        .map_err(failure)
+pub fn gate_protocol_session_lifecycle(input: super::LifecycleGateInput) -> Result<super::LifecycleGate> {
+    molten_protocol_session_core::conversation::gate_lifecycle(input, &super::projection::Trellis).map_err(failure)
 }
 
 /// Gates a session lifecycle with the caller's extra diagnostics.
 pub fn gate_protocol_session_lifecycle_with_diagnostics(
-    input: super::ProtocolSessionGateInput,
+    input: super::LifecycleGateInput,
     extra_diagnostics: Vec<String>,
-) -> Result<super::ProtocolSessionGate> {
-    molten_protocol_session_core::conversation::gate_protocol_session_lifecycle_with_diagnostics(
+) -> Result<super::LifecycleGate> {
+    molten_protocol_session_core::conversation::gate_lifecycle_with_diagnostics(
         input,
         extra_diagnostics,
         &super::projection::Trellis,
@@ -124,12 +117,12 @@ pub fn gate_protocol_session_lifecycle_with_diagnostics(
     .map_err(failure)
 }
 
-pub fn parse_protocol_session_gate_receipt(value: &Value) -> Result<super::ProtocolSessionGateReceipt> {
-    molten_protocol_session_core::conversation::parse_protocol_session_gate_receipt(value).map_err(failure)
+pub fn parse_protocol_session_gate_receipt(value: &Value) -> Result<super::LifecycleGateReceipt> {
+    molten_protocol_session_core::conversation::parse_lifecycle_gate_receipt(value).map_err(failure)
 }
 
 pub fn protocol_summary(value: &Value) -> Result<String> {
-    molten_protocol_session_core::conversation::protocol_summary(value).map_err(failure)
+    molten_protocol_session_core::conversation::exchange_summary(value).map_err(failure)
 }
 
 pub fn request_response_manifest_value() -> Result<Value> {
@@ -141,24 +134,20 @@ pub fn request_response_lifecycle() -> Result<super::RequestResponseLifecycle> {
     molten_protocol_session_core::conversation::request_response_lifecycle(&super::projection::Trellis).map_err(failure)
 }
 
-pub fn generate_protocol_facade_receipt(
-    input: super::ProtocolFacadeGenerationInput,
-) -> Result<super::ProtocolFacadeGenerationReceipt> {
-    molten_protocol_session_core::conversation::generate_protocol_facade_receipt(input).map_err(failure)
+pub fn generate_protocol_facade_receipt(input: super::FacadeGenerationInput) -> Result<super::FacadeGenerationReceipt> {
+    molten_protocol_session_core::conversation::generate_facade_receipt(input).map_err(failure)
 }
 
-pub fn parse_protocol_facade_generation_receipt(value: &Value) -> Result<super::ProtocolFacadeGenerationReceipt> {
-    molten_protocol_session_core::conversation::parse_protocol_facade_generation_receipt(value).map_err(failure)
+pub fn parse_protocol_facade_generation_receipt(value: &Value) -> Result<super::FacadeGenerationReceipt> {
+    molten_protocol_session_core::conversation::parse_facade_generation_receipt(value).map_err(failure)
 }
 
-pub fn evaluate_protocol_facade_transition(
-    input: super::ProtocolFacadeTransitionInput,
-) -> Result<super::ProtocolFacadeTransition> {
-    molten_protocol_session_core::conversation::evaluate_protocol_facade_transition(input).map_err(failure)
+pub fn evaluate_protocol_facade_transition(input: super::FacadeStepInput) -> Result<super::FacadeStep> {
+    molten_protocol_session_core::conversation::evaluate_facade_step(input).map_err(failure)
 }
 
 pub fn evaluate_protocol_facade_payload_access(
-    input: super::ProtocolFacadePayloadAccessInput<'_>,
-) -> Result<super::ProtocolFacadePayloadAccessDecision> {
-    molten_protocol_session_core::conversation::evaluate_protocol_facade_payload_access(input).map_err(failure)
+    input: super::FacadePayloadAccessInput<'_>,
+) -> Result<super::FacadePayloadAccessDecision> {
+    molten_protocol_session_core::conversation::evaluate_facade_payload_access(input).map_err(failure)
 }

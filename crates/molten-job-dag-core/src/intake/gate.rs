@@ -9,7 +9,7 @@ use crate::prelude::*;
 
 const ADMISSION_REQUEST_ARITY: u64 = 10;
 
-pub fn job_admission_request_value(input: AdmissionRequestValueInput<'_>) -> Result<PackedValue> {
+pub fn admission_request_value(input: AdmissionRequestValueInput<'_>) -> Result<PackedValue> {
     validate_ref(input.job_ref, "job admission request job ref")?;
     validate_ref(input.sync_ref, "job admission request sync ref")?;
     validate_node_ids(input.stage_ids)?;
@@ -32,12 +32,12 @@ pub fn job_admission_request_value(input: AdmissionRequestValueInput<'_>) -> Res
     ]))
 }
 
-pub fn parse_job_admission_request_value(value: &PackedValue) -> Result<JobAdmissionRequest> {
+pub fn parse_admission_request_value(value: &PackedValue) -> Result<AdmissionRequest> {
     let fields = top_record(value, "job-admission-request-v1", ADMISSION_REQUEST_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_ADMISSION_REQUEST_SCHEMA, "job admission request")?;
     let checks = parse_checks(&fields[9])?;
     require_check(&checks, "no-execution", "job admission request")?;
-    Ok(JobAdmissionRequest {
+    Ok(AdmissionRequest {
         request_ref: canonical_hash(value),
         job_ref: record_ref(&fields[1], "job")?,
         sync_ref: record_ref(&fields[2], "sync")?,

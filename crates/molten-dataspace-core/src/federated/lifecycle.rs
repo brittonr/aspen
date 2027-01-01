@@ -9,7 +9,7 @@ use crate::datum::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-impl FederatedDataspaceState {
+impl FederatedState {
     /// Renew lease expiry for every live assertion belonging to `(origin_node, facet_id)` at
     /// `lease_epoch`.
     pub fn renew_facet_lease(
@@ -18,9 +18,9 @@ impl FederatedDataspaceState {
         facet_id: &str,
         lease_epoch: u64,
         new_expires_tick: u64,
-    ) -> Result<u64, FederatedDataspaceError> {
+    ) -> Result<u64, FederatedError> {
         if new_expires_tick <= self.logical_tick {
-            return Err(FederatedDataspaceError::LeaseAlreadyExpired {
+            return Err(FederatedError::LeaseAlreadyExpired {
                 now_tick: self.logical_tick,
                 lease_expires_tick: new_expires_tick,
             });
@@ -28,7 +28,7 @@ impl FederatedDataspaceState {
         if let Some(retracted_through) = self.peer_retracted_through_epoch(origin_node)
             && lease_epoch <= retracted_through
         {
-            return Err(FederatedDataspaceError::StaleLeaseEpoch {
+            return Err(FederatedError::StaleLeaseEpoch {
                 origin_node: origin_node.to_owned(),
                 min_epoch: retracted_through.saturating_add(1),
                 presented_epoch: lease_epoch,
@@ -37,7 +37,7 @@ impl FederatedDataspaceState {
         if let Some(fence) = self.facet_session_fence(origin_node, facet_id)
             && fence.is_stale(lease_epoch)
         {
-            return Err(FederatedDataspaceError::StaleLeaseEpoch {
+            return Err(FederatedError::StaleLeaseEpoch {
                 origin_node: origin_node.to_owned(),
                 min_epoch: fence.min_admitted_generation(),
                 presented_epoch: lease_epoch,
@@ -84,9 +84,9 @@ impl FederatedDataspaceState {
     /// Advance logical fabric time to `now_tick` and atomically retract every assertion whose
     /// `lease_expires_tick <= now_tick`, notifying matching observers deterministically whenever
     /// a value's visible owner count reaches zero.
-    pub fn expire_leases(&mut self, now_tick: u64) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
+    pub fn expire_leases(&mut self, now_tick: u64) -> Result<Vec<FederatedNotification>, FederatedError> {
         if now_tick < self.logical_tick {
-            return Err(FederatedDataspaceError::TickRegression {
+            return Err(FederatedError::TickRegression {
                 current_tick: self.logical_tick,
                 presented_tick: now_tick,
             });
@@ -113,19 +113,19 @@ impl FederatedDataspaceState {
     pub fn apply_revocation(
         &mut self,
         tombstone: RevocationTombstone,
-    ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
+    ) -> Result<Vec<FederatedNotification>, FederatedError> {
         check_token("revoked_by_node", &tombstone.revoked_by_node)?;
         if let Some(existing) = self.tombstones.get(&tombstone.subject)
             && tombstone.revocation_epoch < existing.revocation_epoch
         {
-            return Err(FederatedDataspaceError::StaleRevocationEpoch {
+            return Err(FederatedError::StaleRevocationEpoch {
                 subject: tombstone.subject,
                 current_epoch: existing.revocation_epoch,
                 presented_epoch: tombstone.revocation_epoch,
             });
         }
         if !self.tombstones.contains_key(&tombstone.subject) && self.tombstones.len() >= MAX_REVOCATION_TOMBSTONES {
-            return Err(FederatedDataspaceError::CapacityExceeded("tombstones"));
+            return Err(FederatedError::CapacityExceeded("tombstones"));
         }
 
         let blocked_keys: Vec<FederatedAssertionKey> = self
@@ -159,13 +159,13 @@ impl FederatedDataspaceState {
     ///
     /// Tombstones are always applied first so stale gossip replays arriving in the same or later
     /// batches can never resurrect revoked capabilities or assertions. Any non-stale tombstone
-    /// failure (such as [`FederatedDataspaceError::CapacityExceeded`]) fails the batch closed
+    /// failure (such as [`FederatedError::CapacityExceeded`]) fails the batch closed
     /// without admitting any assertions.
     pub fn merge_gossip(
         &mut self,
         tombstones: Vec<RevocationTombstone>,
         assertions: Vec<FederatedAssertion>,
-    ) -> Result<GossipMergeReport, FederatedDataspaceError> {
+    ) -> Result<GossipMergeReport, FederatedError> {
         let mut report = GossipMergeReport::default();
 
         for tombstone in tombstones {
@@ -174,7 +174,7 @@ impl FederatedDataspaceState {
                     report.tombstones_applied = report.tombstones_applied.saturating_add(1);
                     report.notifications.append(&mut notes);
                 }
-                Err(FederatedDataspaceError::StaleRevocationEpoch { .. }) => {
+                Err(FederatedError::StaleRevocationEpoch { .. }) => {
                     report.stale_tombstones_ignored = report.stale_tombstones_ignored.saturating_add(1);
                 }
                 Err(fatal) => {
@@ -251,7 +251,7 @@ impl FederatedDataspaceState {
         facet_id: &str,
         new_generation: u64,
         replacement_assertions: Vec<FederatedAssertion>,
-    ) -> Result<FacetHandoffReport, FederatedDataspaceError> {
+    ) -> Result<FacetHandoffReport, FederatedError> {
         super::transfer::execute_facet_handoff(self, origin_node, facet_id, new_generation, replacement_assertions)
     }
 }

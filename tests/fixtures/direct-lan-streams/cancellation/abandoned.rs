@@ -92,12 +92,12 @@ async fn dropped_outer_open_quarantines_capacity_and_rejects_stale_generation() 
         .accept_proxy(crate::config::request(2)?, &mut service, stale_cancel)
         .await
         .expect_err("new-generation request entered an abandoned old listener");
-    assert!(matches!(stale, molten::fabric::FabricPortError::MalformedObservation { .. }));
+    assert!(matches!(stale, molten::fabric::BoundaryError::MalformedObservation { .. }));
     let cleanup = listener
         .drain_and_close(molten::fabric_transport::ListenerDrainReason::OperatorRequest)
         .await
         .expect_err("an abandoned reservation was reported as cleanly closed");
-    assert!(matches!(cleanup, molten::fabric::FabricPortError::MalformedObservation { .. }));
+    assert!(matches!(cleanup, molten::fabric::BoundaryError::MalformedObservation { .. }));
     println!(
         "direct-stream-cancellation-observation {}",
         serde_json::json!({

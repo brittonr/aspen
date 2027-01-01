@@ -74,7 +74,7 @@ fn hegel_all_7_verified_protected_rescue_units_are_never_quarantined_or_captured
     };
     assert_eq!(
         crate::helpers::seal_default(&policy, &obs, &forged_plan, 5),
-        Err(molten_world_replay::forensic_capsule::ForensicCapsuleError::ProtectedRescueTargetForbidden {
+        Err(molten_world_replay::forensic_capsule::EvidenceBundleError::ProtectedRescueTargetForbidden {
             rescue_id: entry.rescue_id,
         })
     );
@@ -132,6 +132,6 @@ fn hegel_sealed_forensic_capsules_never_leak_secrets_and_roundtrip_deterministic
 
     let parsed = molten_preserves_shell::parse_canonical_bytes(&sealed_a.canonical_bytes).expect("parse bytes");
     let verified =
-        molten_world_replay::forensic_capsule::verify_forensic_capsule_value(&parsed).expect("verify parsed capsule");
+        molten_world_replay::forensic_capsule::check_evidence_bundle_value(&parsed).expect("verify parsed capsule");
     assert_eq!(verified.capsule_ref, sealed_a.capsule_ref);
 }

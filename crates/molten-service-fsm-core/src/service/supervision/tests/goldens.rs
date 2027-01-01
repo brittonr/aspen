@@ -35,7 +35,7 @@ pub(super) fn check_error<T: core::fmt::Debug>(label: &str, result: crate::denia
 
 /// Asserts the gate decision, counts, diagnostics and receipt identity of `report`.
 pub(super) fn check_gate(label: &str, report: &PackedValue) {
-    let gate = gate_service_supervision_report(report).expect("gate");
+    let gate = gate_supervision_report(report).expect("gate");
     let rendered = format!(
         "{} {} {:?} {} {} {} {:?}",
         gate.receipt_ref,
@@ -47,6 +47,6 @@ pub(super) fn check_gate(label: &str, report: &PackedValue) {
         gate.diagnostics
     );
     check(&format!("{label}.gate"), &rendered);
-    let receipt = parse_service_supervision_gate_receipt(&gate.value).expect("receipt");
+    let receipt = parse_supervision_gate_receipt(&gate.value).expect("receipt");
     check(&format!("{label}.gate.receipt"), &receipt.receipt_ref);
 }

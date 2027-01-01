@@ -1,10 +1,5 @@
 //! Imperative crash, restart, durable-read-back, schedule, and receipt shell.
 
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "public world-fault names preserve their protocol domain for embedding consumers"
-)]
-
 mod ports;
 mod records;
 mod service;

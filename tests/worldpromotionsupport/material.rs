@@ -1,16 +1,15 @@
 /// The content reference of the release intent's material when its adapter is `adapter`.
 pub fn reference_for_adapter(adapter: &str) -> super::TestResult<String> {
-    let material =
-        molten::world_promotion::canonical_intent_material(&molten::world_promotion::WorldEffectIntentMaterial {
-            semantic_ref: molten_core::world_promotion::WorldSemanticIntentRef::new(super::reference("semantic"))
-                .map_err(|err| super::fail("semantic", err))?,
-            handler_ref: molten_core::world_promotion::WorldPromotionHandlerRef::new(super::reference("handler"))
-                .map_err(|err| super::fail("handler", err))?,
-            adapter_ref: molten_core::world_promotion::WorldPromotionAdapterRef::new(super::reference(adapter))
-                .map_err(|err| super::fail("adapter", err))?,
-            release_class: molten_core::world_promotion::RolloutIntentReleaseClass::Release,
-        })
-        .map_err(|err| super::fail("intent material", err))?;
+    let material = molten::world_promotion::canonical_intent_payload(&molten::world_promotion::EffectIntentPayload {
+        semantic_ref: molten_core::world_promotion::WorldSemanticIntentRef::new(super::reference("semantic"))
+            .map_err(|err| super::fail("semantic", err))?,
+        handler_ref: molten_core::world_promotion::WorldPromotionHandlerRef::new(super::reference("handler"))
+            .map_err(|err| super::fail("handler", err))?,
+        adapter_ref: molten_core::world_promotion::WorldPromotionAdapterRef::new(super::reference(adapter))
+            .map_err(|err| super::fail("adapter", err))?,
+        release_class: molten_core::world_promotion::RolloutIntentReleaseClass::Release,
+    })
+    .map_err(|err| super::fail("intent material", err))?;
     Ok(material.record_ref)
 }
 

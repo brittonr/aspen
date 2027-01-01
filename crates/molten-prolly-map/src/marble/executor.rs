@@ -10,22 +10,22 @@ use super::super::*;
 
 type Job<T> = Box<dyn FnOnce(&mut T) + Send>;
 
-pub(super) struct StoreExecutor<T> {
+pub(super) struct StoreWorker<T> {
     sender: Option<std::sync::mpsc::SyncSender<Job<T>>>,
     worker: Option<std::thread::JoinHandle<()>>,
 }
 
-impl<T: 'static> StoreExecutor<T> {
+impl<T: 'static> StoreWorker<T> {
     /// Start the worker, open the state on it, and wait for the open result.
     // r[impl aspen.marble_store.spike]
     pub(super) fn start(
         queue_depth: u32,
-        open: impl FnOnce() -> ProllyPortResult<T> + Send + 'static,
-    ) -> ProllyPortResult<Self> {
+        open: impl FnOnce() -> StorageBoundaryResult<T> + Send + 'static,
+    ) -> StorageBoundaryResult<Self> {
         let depth = usize::try_from(queue_depth)
-            .map_err(|_| executor_error("prolly-marble-executor-bound", "queue depth is out of range", false))?;
+            .map_err(|_| worker_error("prolly-marble-executor-bound", "queue depth is out of range", false))?;
         let (sender, receiver) = std::sync::mpsc::sync_channel::<Job<T>>(depth);
-        let (opened_sender, opened) = std::sync::mpsc::sync_channel::<ProllyPortResult<()>>(1);
+        let (opened_sender, opened) = std::sync::mpsc::sync_channel::<StorageBoundaryResult<()>>(1);
         let worker = std::thread::Builder::new()
             .name("molten-marble-store".to_owned())
             .spawn(move || match open() {
@@ -41,9 +41,9 @@ impl<T: 'static> StoreExecutor<T> {
                     debug_assert!(is_delivered, "the opener waits for the open result");
                 }
             })
-            .map_err(|error| executor_error("prolly-marble-executor-spawn", error.to_string(), false))?;
+            .map_err(|error| worker_error("prolly-marble-executor-spawn", error.to_string(), false))?;
         let open_result = opened.recv().unwrap_or_else(|_| {
-            Err(executor_error("prolly-marble-executor-stopped", "the worker stopped while opening", false))
+            Err(worker_error("prolly-marble-executor-stopped", "the worker stopped while opening", false))
         });
         let executor = Self {
             sender: Some(sender),
@@ -56,9 +56,12 @@ impl<T: 'static> StoreExecutor<T> {
     ///
     /// A full queue refuses the job before it runs. A worker that stops after
     /// accepting a job leaves its outcome unknown.
-    pub(super) fn run<R: Send + 'static>(&self, job: impl FnOnce(&mut T) -> R + Send + 'static) -> ProllyPortResult<R> {
+    pub(super) fn run<R: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut T) -> R + Send + 'static,
+    ) -> StorageBoundaryResult<R> {
         let Some(sender) = self.sender.as_ref() else {
-            return Err(executor_error("prolly-marble-executor-stopped", "the executor is stopped", false));
+            return Err(worker_error("prolly-marble-executor-stopped", "the executor is stopped", false));
         };
         let (reply_sender, reply) = std::sync::mpsc::sync_channel::<R>(1);
         let reply_job = move |state: &mut T| {
@@ -67,19 +70,19 @@ impl<T: 'static> StoreExecutor<T> {
         };
         sender.try_send(Box::new(reply_job)).map_err(|error| match error {
             std::sync::mpsc::TrySendError::Full(_) => {
-                executor_error("prolly-marble-executor-saturated", "the executor queue is full", false)
+                worker_error("prolly-marble-executor-saturated", "the executor queue is full", false)
             }
             std::sync::mpsc::TrySendError::Disconnected(_) => {
-                executor_error("prolly-marble-executor-stopped", "the worker is stopped", false)
+                worker_error("prolly-marble-executor-stopped", "the worker is stopped", false)
             }
         })?;
         reply.recv().map_err(|_| {
-            executor_error("prolly-marble-executor-stopped", "the worker stopped during the operation", true)
+            worker_error("prolly-marble-executor-stopped", "the worker stopped during the operation", true)
         })
     }
 }
 
-impl<T> Drop for StoreExecutor<T> {
+impl<T> Drop for StoreWorker<T> {
     fn drop(&mut self) {
         self.sender = None;
         if let Some(worker) = self.worker.take() {
@@ -89,6 +92,14 @@ impl<T> Drop for StoreExecutor<T> {
     }
 }
 
-fn executor_error(code: &'static str, detail: impl Into<String>, is_outcome_unknown: bool) -> ProllyPortError {
-    ProllyPortError::new(code, detail, is_outcome_unknown)
+fn worker_error(code: &'static str, detail: impl Into<String>, is_outcome_unknown: bool) -> StorageBoundaryError {
+    StorageBoundaryError::new(
+        code,
+        detail,
+        if is_outcome_unknown {
+            crate::OutcomeCertainty::Unknown
+        } else {
+            crate::OutcomeCertainty::Definite
+        },
+    )
 }

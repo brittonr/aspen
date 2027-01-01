@@ -12,13 +12,13 @@ mod model;
 #[cfg(test)]
 mod tests;
 
-pub use evaluate::evaluate_cluster_pre_canary_replay;
-pub use evaluate::verify_cluster_pre_canary_report;
-pub use model::ClusterPreCanaryError;
-pub use model::ClusterPreCanaryReplayReport;
-pub use model::ClusterSloThresholds;
+pub use evaluate::assess_shadow_cohort_playback;
+pub use evaluate::verify_shadow_cohort_report;
+pub use model::CohortSloThresholds;
 pub use model::RecordedNodeTrace;
-pub use model::ShadowNodeReplayObservation;
+pub use model::ShadowCohortError;
+pub use model::ShadowCohortPlaybackReport;
+pub use model::ShadowNodePlaybackObservation;
 pub use model::ShadowRuntimeSpec;
 
 /// Canonical schema version for whole-cluster pre-canary replay reports.

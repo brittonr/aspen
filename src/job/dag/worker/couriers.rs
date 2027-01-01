@@ -58,7 +58,7 @@ struct Verdict<'a> {
 pub fn execute_worker_delivery(input: JobWorkerExecuteInput<'_>) -> super::super::Result<JobWorkerExecution> {
     let request = super::super::parse_job_worker_request_value(&input.delivery.envelope.payload)?;
     let assignment_value = super::super::bridge::convert::shell(
-        molten_job_dag_core::delegation::job_worker_assignment_value(&request, binding(input.delivery)),
+        molten_job_dag_core::delegation::worker_assignment_value(&request, binding(input.delivery)),
     )?;
     let assignment_ref = crate::codec::canonical_hash(&assignment_value)?;
     let delivery = super::super::agent::inspection::collect_delivery_checks(&input, &request)?;
@@ -90,8 +90,8 @@ fn binding(delivery: &crate::meshspace::Delivery) -> DeliveryBinding<'_> {
 }
 
 fn status_value(input: WorkerStatusInput<'_>) -> super::super::Result<super::super::IoValue> {
-    let value = molten_job_dag_core::delegation::job_worker_status_value(input)
-        .map_err(super::super::bridge::convert::denied)?;
+    let value =
+        molten_job_dag_core::delegation::worker_status_value(input).map_err(super::super::bridge::convert::denied)?;
     super::super::bridge::convert::shell(value)
 }
 
@@ -219,8 +219,8 @@ fn worker_result(
     input: &FinishDeliveryInput<'_>,
     verdict: &Verdict<'_>,
 ) -> super::super::Result<super::super::JobWorkerResult> {
-    let value = molten_job_dag_core::delegation::job_worker_result_value(
-        molten_job_dag_core::delegation::WorkerResultValueInput {
+    let value =
+        molten_job_dag_core::delegation::worker_result_value(molten_job_dag_core::delegation::WorkerResultValueInput {
             decision: verdict.decision,
             request: &input.request,
             execution_receipt_ref: verdict.outputs.execution_receipt_ref.as_deref(),
@@ -230,9 +230,8 @@ fn worker_result(
             delivery_log_ref: input.delivery.delivery_log_ref.as_deref(),
             diagnostics: verdict.diagnostics,
             checks: verdict.checks,
-        },
-    )
-    .map_err(super::super::bridge::convert::denied)?;
+        })
+        .map_err(super::super::bridge::convert::denied)?;
     super::super::parse_job_worker_result_value(&super::super::bridge::convert::shell(value)?)
 }
 
@@ -253,7 +252,7 @@ fn worker_receipt(
         ("worker-result-bound", "pass"),
         ("transport-is-not-authority", "pass"),
     ]);
-    let value = molten_job_dag_core::delegation::job_worker_receipt_value(
+    let value = molten_job_dag_core::delegation::worker_receipt_value(
         molten_job_dag_core::delegation::WorkerReceiptValueInput {
             decision: verdict.decision,
             request: Some(&input.request),

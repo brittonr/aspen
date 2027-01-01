@@ -106,8 +106,37 @@ pub fn is_destructive_action(action: &str) -> bool {
     matches!(action, ACTION_DELETE | ACTION_TOMBSTONE | ACTION_REDACT | ACTION_COMPACT)
 }
 
-pub fn pass_or_deny(is_pass: bool) -> &'static str {
-    if is_pass { "pass" } else { "deny" }
+/// Binary gate outcome serialized as `"pass"` or `"deny"`.
+#[octet::sealed_enum]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GateVerdict {
+    Pass,
+    Deny,
+}
+
+impl GateVerdict {
+    /// Canonical lowercase wire token for this gate verdict.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pass => "pass",
+            Self::Deny => "deny",
+        }
+    }
+
+    /// Derive a gate verdict from a collected diagnostics slice (empty passes, non-empty denies).
+    #[must_use]
+    pub const fn from_diagnostics<T>(diagnostics: &[T]) -> Self {
+        if diagnostics.is_empty() { Self::Pass } else { Self::Deny }
+    }
+}
+
+pub(crate) fn pass_or_deny(is_pass: bool) -> &'static str {
+    if is_pass {
+        GateVerdict::Pass.as_str()
+    } else {
+        GateVerdict::Deny.as_str()
+    }
 }
 
 fn require_member(value: &str, members: &[&str], vocabulary: &str) -> crate::failure::Result<()> {

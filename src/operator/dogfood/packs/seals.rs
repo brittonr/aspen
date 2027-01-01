@@ -9,7 +9,7 @@ pub(in super::super) fn install_job_execute_authority_context(
     let subject_ref = dogfood_ref("target-peer-subject")?;
     let context_value = crate::delegation::context_value(crate::delegation::ContextValueInput {
         subject_ref: &subject_ref,
-        capabilities: &[crate::delegation::Capability {
+        capabilities: &[crate::delegation::Grant {
             capability: "job:execute".to_string(),
             scope: job_ref.to_string(),
             attenuation: "scoped".to_string(),
@@ -118,7 +118,7 @@ pub(in super::super) fn import_dogfood_evidence(input: DogfoodEvidenceImportInpu
 }
 
 pub(in super::super) fn service_lifecycle_pass(value: &IoValue) -> bool {
-    crate::registry::parse_service_lifecycle_receipt(value).is_ok_and(|receipt| receipt.decision == "pass")
+    crate::registry::parse_unit_lifecycle_receipt(value).is_ok_and(|receipt| receipt.decision == "pass")
 }
 
 pub(in super::super) fn dirty_state_reason(path: &Path) -> Result<Option<String>> {

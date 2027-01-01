@@ -159,7 +159,7 @@ fn assert_install_passes(root: &std::path::Path, case: &BuildCase) {
     assert_eq!(receipt.decision, "pass");
     assert!(receipt.diagnostics.is_empty());
     assert!(
-        !crate::objects::list_artifacts(&root.join("registry"), Some("node-control-artifact"))
+        !crate::objects::list_entries(&root.join("registry"), Some("node-control-artifact"))
             .expect("list registry")
             .is_empty()
     );

@@ -42,8 +42,8 @@ fn check_pairs(value: &PackedValue) -> Vec<(String, String)> {
     items.iter().map(pair).collect()
 }
 
-fn admission_request() -> JobAdmissionRequest {
-    let value = job_admission_request_value(AdmissionRequestValueInput {
+fn admission_request() -> AdmissionRequest {
+    let value = admission_request_value(AdmissionRequestValueInput {
         job_ref: &content_ref("job"),
         sync_ref: &content_ref("sync"),
         stage_ids: &ids(&["a", "b", "c"]),
@@ -54,15 +54,11 @@ fn admission_request() -> JobAdmissionRequest {
         resource_refs: &refs(&["resource"]),
     })
     .expect("admission request");
-    parse_job_admission_request_value(&value).expect("parsed admission request")
+    parse_admission_request_value(&value).expect("parsed admission request")
 }
 
-fn admission_receipt(
-    request: &JobAdmissionRequest,
-    resource_verdict: &str,
-    checks: &[(&str, &str)],
-) -> JobAdmissionReceipt {
-    let value = job_admission_receipt_value(JobAdmissionReceiptValueInput {
+fn admission_receipt(request: &AdmissionRequest, resource_verdict: &str, checks: &[(&str, &str)]) -> AdmissionReceipt {
+    let value = admission_receipt_value(AdmissionReceiptValueInput {
         operation: "admit-loopback",
         decision: "pass",
         request,
@@ -76,11 +72,11 @@ fn admission_receipt(
         checks,
     })
     .expect("admission receipt");
-    parse_job_admission_receipt_value(&value).expect("parsed admission receipt")
+    parse_admission_receipt_value(&value).expect("parsed admission receipt")
 }
 
-fn execution_request(admission_ref: &str, target_peer: &str) -> JobExecutionRequest {
-    let value = job_execution_request_value(ExecutionRequestValueInput {
+fn execution_request(admission_ref: &str, target_peer: &str) -> ExecutionRequest {
+    let value = execution_request_value(ExecutionRequestValueInput {
         job_ref: &content_ref("job"),
         admission_ref,
         stage_ids: &ids(&["a", "b", "c"]),
@@ -93,17 +89,17 @@ fn execution_request(admission_ref: &str, target_peer: &str) -> JobExecutionRequ
         resource_refs: &refs(&["resource"]),
     })
     .expect("execution request");
-    parse_job_execution_request_value(&value).expect("parsed execution request")
+    parse_execution_request_value(&value).expect("parsed execution request")
 }
 
-fn submission() -> BlobRefJobSubmission {
-    let content = |label: &str, size| JobContentRef {
+fn submission() -> BlobRefSubmission {
+    let content = |label: &str, size| ArtifactContentRef {
         content_ref: content_ref(label),
         size,
         format: "raw".to_string(),
         schema_ref: None,
     };
-    let value = job_ref_submission_value(BlobRefJobSubmissionValueInput {
+    let value = blob_ref_submission_value(BlobRefSubmissionValueInput {
         job_id: "job-1",
         operation_id: &content_ref("operation"),
         executable: content("executable", 10),
@@ -119,11 +115,11 @@ fn submission() -> BlobRefJobSubmission {
         evidence_refs: &[],
     })
     .expect("submission");
-    parse_job_ref_submission_value(&value).expect("parsed submission")
+    parse_blob_ref_submission_value(&value).expect("parsed submission")
 }
 
-fn job_receipt_input<'a>(input_refs: &'a [String], checks: &'a [(&'a str, &'a str)]) -> JobReceiptInput<'a> {
-    JobReceiptInput {
+fn workflow_receipt_input<'a>(input_refs: &'a [String], checks: &'a [(&'a str, &'a str)]) -> WorkflowReceiptInput<'a> {
+    WorkflowReceiptInput {
         operation: "stage",
         decision: "pass",
         job_ref: None,
@@ -142,15 +138,15 @@ fn job_receipt_input<'a>(input_refs: &'a [String], checks: &'a [(&'a str, &'a st
 
 // r[verify molten.job_dag.no_std_job_dag_kernel]
 #[test]
-fn job_receipt_parses_back_with_sorted_unique_refs() {
+fn workflow_receipt_parses_back_with_sorted_unique_refs() {
     let input_refs = refs(&["b", "a", "b"]);
     let job_ref = content_ref("job");
-    let input = JobReceiptInput {
+    let input = WorkflowReceiptInput {
         job_ref: Some(&job_ref),
-        ..job_receipt_input(&input_refs, &[("ran", "pass")])
+        ..workflow_receipt_input(&input_refs, &[("ran", "pass")])
     };
-    let value = job_receipt_value(input).expect("receipt");
-    let receipt = parse_job_receipt(&value).expect("parsed");
+    let value = workflow_receipt_value(input).expect("receipt");
+    let receipt = parse_workflow_receipt(&value).expect("parsed");
     assert_eq!(receipt.receipt_ref, canonical_hash(&value));
     assert_eq!(receipt.job_ref.as_deref(), Some(job_ref.as_str()));
     assert_eq!(receipt.stage_id.as_deref(), Some("a"));
@@ -161,29 +157,29 @@ fn job_receipt_parses_back_with_sorted_unique_refs() {
 
 // r[verify molten.job_dag.no_std_job_dag_kernel]
 #[test]
-fn job_receipt_refuses_operation_decision_stage_and_ref() {
-    let base = job_receipt_input(&[], &[]);
-    let operation = refusal(job_receipt_value(JobReceiptInput {
+fn workflow_receipt_refuses_operation_decision_stage_and_ref() {
+    let base = workflow_receipt_input(&[], &[]);
+    let operation = refusal(workflow_receipt_value(WorkflowReceiptInput {
         operation: "launch",
         ..base
     }));
     assert_eq!(operation, "unsupported job receipt operation launch");
-    let decision = refusal(job_receipt_value(JobReceiptInput {
+    let decision = refusal(workflow_receipt_value(WorkflowReceiptInput {
         decision: "maybe",
         ..base
     }));
     assert_eq!(decision, "unsupported job receipt decision maybe");
-    let stage = refusal(job_receipt_value(JobReceiptInput {
+    let stage = refusal(workflow_receipt_value(WorkflowReceiptInput {
         stage_id: Some("bad id"),
         ..base
     }));
     assert_eq!(stage, "job node id bad id must use ascii alphanumeric, '-', '_' or '.'");
-    let job_ref = refusal(job_receipt_value(JobReceiptInput {
+    let job_ref = refusal(workflow_receipt_value(WorkflowReceiptInput {
         job_ref: Some("not-a-ref"),
         ..base
     }));
     assert!(job_ref.starts_with("job receipt job ref must be a canonical blake3 content ref"), "{job_ref}");
-    let bad_label = refusal(parse_job_receipt(&record("job-dag-receipt-v2", Vec::new())));
+    let bad_label = refusal(parse_workflow_receipt(&record("job-dag-receipt-v2", Vec::new())));
     assert_eq!(bad_label, "expected <job-dag-receipt-v1 ...>");
 }
 
@@ -203,7 +199,7 @@ fn admission_receipt_parses_back_and_refuses_bad_resource_verdict() {
     assert!(receipt.refs.windows(2).all(|pair| pair[0] < pair[1]));
     assert_eq!(receipt.checks, ids(&["no-execution", "canonical-receipt"]));
     let plan_ref = content_ref("plan");
-    let input = JobAdmissionReceiptValueInput {
+    let input = AdmissionReceiptValueInput {
         operation: "admit-plan",
         decision: "deny",
         request: &request,
@@ -216,9 +212,9 @@ fn admission_receipt_parses_back_and_refuses_bad_resource_verdict() {
         diagnostics: &[],
         checks: &[],
     };
-    let verdict = refusal(job_admission_receipt_value(input));
+    let verdict = refusal(admission_receipt_value(input));
     assert_eq!(verdict, "unsupported job receipt decision unknown");
-    let operation = refusal(job_admission_receipt_value(JobAdmissionReceiptValueInput { operation: "", ..input }));
+    let operation = refusal(admission_receipt_value(AdmissionReceiptValueInput { operation: "", ..input }));
     assert_eq!(operation, "job admission receipt operation cannot be empty");
 }
 
@@ -227,18 +223,18 @@ fn admission_receipt_parses_back_and_refuses_bad_resource_verdict() {
 fn admission_plan_records_stage_verdicts_in_order() {
     let request = admission_request();
     let verdicts = [
-        JobAdmissionStageVerdict {
+        AdmissionStageVerdict {
             stage_id: "a".into(),
             decision: "pass".into(),
             diagnostics: Vec::new(),
         },
-        JobAdmissionStageVerdict {
+        AdmissionStageVerdict {
             stage_id: "b".into(),
             decision: "deny".into(),
             diagnostics: ids(&["no artifact"]),
         },
     ];
-    let value = job_admission_plan_value(AdmissionPlanRecordInput {
+    let value = admission_plan_value(AdmissionPlanRecordInput {
         request: &request,
         closure_refs: &refs(&["closure"]),
         stage_order: &ids(&["a", "b"]),

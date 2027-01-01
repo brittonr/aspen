@@ -13,7 +13,7 @@ const INFLIGHT_BOUND: u32 = 4;
 const RECOVERY_SET_BOUND: u32 = 16;
 const FANOUT_BOUND: u32 = 5;
 
-type Blueprint = crate::acceleration::blueprint::AccelerationDescriptor;
+type Blueprint = crate::acceleration::blueprint::ProfileDescriptor;
 type Group = crate::acceleration::compose::GroupObservation;
 type Command = crate::acceleration::charter::BoundCommand;
 
@@ -186,7 +186,7 @@ pub(super) fn admit_selected<P: crate::acceleration::warrant::BaseProductionAdmi
     selection: crate::acceleration::compose::GroupSelection<'_>,
     group: &Group,
     production: &P,
-) -> crate::acceleration::compose::AccelerationDecision {
+) -> crate::acceleration::compose::SelectionDecision {
     let catalog = catalog();
     let input = crate::acceleration::compose::AdmissionInput {
         selection,
@@ -197,7 +197,7 @@ pub(super) fn admit_selected<P: crate::acceleration::warrant::BaseProductionAdmi
 }
 
 /// Admit an explicitly selected descriptor against a group, with no production receipt.
-pub(super) fn admit(descriptor: &Blueprint, group: &Group) -> crate::acceleration::compose::AccelerationDecision {
+pub(super) fn admit(descriptor: &Blueprint, group: &Group) -> crate::acceleration::compose::SelectionDecision {
     admit_selected(
         crate::acceleration::compose::GroupSelection::Explicit(descriptor),
         group,

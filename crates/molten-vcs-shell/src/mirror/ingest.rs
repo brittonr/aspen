@@ -11,17 +11,18 @@ struct ImportAcc<'a> {
     git_dir: &'a std::path::Path,
     proof_bundle: Option<molten_vcs_core::ProofCarryingMergeBundle>,
     counts: super::receipts::MigrationCounts,
-    seen_blobs: std::collections::BTreeSet<molten_vcs_core::VcsDigest>,
-    seen_trees: std::collections::BTreeSet<molten_vcs_core::VcsDigest>,
+    seen_blobs: std::collections::BTreeSet<molten_vcs_core::ContentDigest>,
+    seen_trees: std::collections::BTreeSet<molten_vcs_core::ContentDigest>,
 }
 
 /// Imports refs (`refs/heads/*`, `refs/tags/*`), reachable commits, trees, blobs, and Radicle COB
-/// refs (`refs/namespaces/*/refs/cobs/*`) from a Git repository into Aspen CAS + `VcsStateMachine`.
+/// refs (`refs/namespaces/*/refs/cobs/*`) from a Git repository into Aspen CAS +
+/// `RepositoryStateMachine`.
 pub fn import_git_repo(
     repo_name: &str,
     git_dir: &std::path::Path,
-    store: &mut crate::store::AspenVcsStore,
-) -> Result<super::receipts::MigrationReceiptV1, crate::store::VcsStoreError> {
+    store: &mut crate::store::AspenRepositoryStore,
+) -> Result<super::receipts::MigrationReceiptV1, crate::store::RepositoryStoreError> {
     import_git_repo_with_proof(repo_name, git_dir, None, store)
 }
 
@@ -31,8 +32,8 @@ pub fn import_git_repo_with_proof(
     repo_name: &str,
     git_dir: &std::path::Path,
     proof_bundle: Option<molten_vcs_core::ProofCarryingMergeBundle>,
-    store: &mut crate::store::AspenVcsStore,
-) -> Result<super::receipts::MigrationReceiptV1, crate::store::VcsStoreError> {
+    store: &mut crate::store::AspenRepositoryStore,
+) -> Result<super::receipts::MigrationReceiptV1, crate::store::RepositoryStoreError> {
     molten_vcs_core::validate_repo_name(repo_name)?;
     let resolved_git_dir = super::process::resolve_git_dir(git_dir)?;
     let (standard_refs, cob_refs) = collect_git_refs(&resolved_git_dir)?;
@@ -65,7 +66,7 @@ pub fn import_git_repo_with_proof(
 
 fn collect_git_refs(
     resolved_git_dir: &std::path::Path,
-) -> Result<(Vec<GitRefEntry>, Vec<GitRefEntry>), crate::store::VcsStoreError> {
+) -> Result<(Vec<GitRefEntry>, Vec<GitRefEntry>), crate::store::RepositoryStoreError> {
     let refs_raw = super::process::run_git(
         resolved_git_dir,
         &[
@@ -81,7 +82,7 @@ fn collect_git_refs(
 
     let ref_line_count = refs_raw.split(|b| *b == b'\n').filter(|l| !l.is_empty()).count();
     if ref_line_count > MAX_IMPORT_REFS {
-        return Err(crate::store::VcsStoreError::Model(molten_vcs_core::VcsModelError::PayloadTooLarge {
+        return Err(crate::store::RepositoryStoreError::Model(molten_vcs_core::ModelError::PayloadTooLarge {
             kind: "git_import_refs".to_string(),
             actual: ref_line_count,
             max: MAX_IMPORT_REFS,
@@ -93,7 +94,7 @@ fn collect_git_refs(
     for line in refs_raw.split(|b| *b == b'\n').filter(|l| !l.is_empty()) {
         let mut parts = line.split(|b| *b == 0);
         let (Some(ref_b), Some(type_b), Some(oid_b)) = (parts.next(), parts.next(), parts.next()) else {
-            return Err(crate::store::VcsStoreError::InvalidData {
+            return Err(crate::store::RepositoryStoreError::InvalidData {
                 context: "git for-each-ref".to_string(),
                 message: "malformed for-each-ref record".to_string(),
             });
@@ -117,8 +118,8 @@ fn collect_git_refs(
     Ok((standard_refs, cob_refs))
 }
 
-fn utf8_field(bytes: &[u8], context: &str) -> Result<String, crate::store::VcsStoreError> {
-    String::from_utf8(bytes.to_vec()).map_err(|err| crate::store::VcsStoreError::InvalidData {
+fn utf8_field(bytes: &[u8], context: &str) -> Result<String, crate::store::RepositoryStoreError> {
+    String::from_utf8(bytes.to_vec()).map_err(|err| crate::store::RepositoryStoreError::InvalidData {
         context: context.to_string(),
         message: err.to_string(),
     })
@@ -127,8 +128,8 @@ fn utf8_field(bytes: &[u8], context: &str) -> Result<String, crate::store::VcsSt
 fn import_standard_ref(
     entry: &GitRefEntry,
     acc: &mut ImportAcc<'_>,
-    store: &mut crate::store::AspenVcsStore,
-) -> Result<(), crate::store::VcsStoreError> {
+    store: &mut crate::store::AspenRepositoryStore,
+) -> Result<(), crate::store::RepositoryStoreError> {
     let target_commit_oid = if entry.obj_type == "commit" {
         entry.git_oid.clone()
     } else if entry.obj_type == "tag" {
@@ -161,7 +162,7 @@ fn import_standard_ref(
     }
 
     let Some(head_digest) = store.lookup_aspen_by_git(acc.repo_name, &target_commit_oid)? else {
-        return Err(crate::store::VcsStoreError::InvalidData {
+        return Err(crate::store::RepositoryStoreError::InvalidData {
             context: "resolve imported head commit".to_string(),
             message: format!("commit {target_commit_oid} missing after import"),
         });
@@ -169,7 +170,7 @@ fn import_standard_ref(
     let existing = store.state().get_ref(acc.repo_name, &entry.ref_name).map(|r| r.commit_digest.clone());
     match existing {
         None => {
-            store.apply_command(molten_vcs_core::VcsCommand::BootstrapImportRef {
+            store.apply_command(molten_vcs_core::RepositoryCommand::BootstrapImportRef {
                 repo: acc.repo_name.to_string(),
                 ref_name: entry.ref_name.clone(),
                 commit_digest: head_digest,
@@ -180,7 +181,7 @@ fn import_standard_ref(
         Some(old) if old == head_digest => {}
         Some(old) => {
             let touched_paths = super::rev::compute_touched_paths(store, &old, &head_digest)?;
-            store.apply_command(molten_vcs_core::VcsCommand::AdvanceRef {
+            store.apply_command(molten_vcs_core::RepositoryCommand::AdvanceRef {
                 repo: acc.repo_name.to_string(),
                 ref_name: entry.ref_name.clone(),
                 expected_old: Some(old),
@@ -198,8 +199,8 @@ fn import_standard_ref(
 fn import_cob_ref(
     entry: &GitRefEntry,
     acc: &mut ImportAcc<'_>,
-    store: &mut crate::store::AspenVcsStore,
-) -> Result<(), crate::store::VcsStoreError> {
+    store: &mut crate::store::AspenRepositoryStore,
+) -> Result<(), crate::store::RepositoryStoreError> {
     let Some((actor_id, cob_type, object_id)) = super::collab::parse_radicle_cob_ref(&entry.ref_name) else {
         return Ok(());
     };
@@ -214,7 +215,7 @@ fn import_cob_ref(
         &mut acc.counts.blobs_imported,
         store,
     )?;
-    let payload_digest = molten_vcs_core::VcsDigest::of_bytes(payload_json.as_bytes());
+    let payload_digest = molten_vcs_core::ContentDigest::of_bytes(payload_json.as_bytes());
     let current = store.state().get_cob(acc.repo_name, &cob_type, &object_id);
     if let Some(existing) = current
         && existing.payload_digest == payload_digest
@@ -222,7 +223,7 @@ fn import_cob_ref(
         return Ok(());
     }
     let expected_epoch = current.map_or(0, |c| c.epoch);
-    store.apply_command(molten_vcs_core::VcsCommand::UpsertCob {
+    store.apply_command(molten_vcs_core::RepositoryCommand::UpsertCob {
         repo: acc.repo_name.to_string(),
         cob_type,
         object_id,
@@ -239,8 +240,8 @@ fn import_cob_ref(
 /// [`super::receipts::FleetMigrationReceiptV1`].
 pub fn migrate_fleet(
     repos: &[(String, std::path::PathBuf)],
-    store: &mut crate::store::AspenVcsStore,
-) -> Result<super::receipts::FleetMigrationReceiptV1, crate::store::VcsStoreError> {
+    store: &mut crate::store::AspenRepositoryStore,
+) -> Result<super::receipts::FleetMigrationReceiptV1, crate::store::RepositoryStoreError> {
     let mut receipts = Vec::with_capacity(repos.len());
     let mut total_commits = 0u64;
     let mut total_blobs = 0u64;
@@ -264,7 +265,7 @@ pub fn migrate_fleet(
         hasher.update(receipt.receipt_digest.as_str().as_bytes());
     }
     hasher.update(final_state_digest.as_str().as_bytes());
-    let receipt_digest = molten_vcs_core::VcsDigest::parse(hasher.finalize().to_hex().as_str())?;
+    let receipt_digest = molten_vcs_core::ContentDigest::parse(hasher.finalize().to_hex().as_str())?;
 
     Ok(super::receipts::FleetMigrationReceiptV1 {
         schema: "aspen.vcs.fleet-migration-receipt.v1".to_string(),

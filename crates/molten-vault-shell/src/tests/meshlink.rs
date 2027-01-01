@@ -1,6 +1,6 @@
 use base64::Engine;
 
-fn seed_iroh_test_secret(service: &crate::VaultAuthorityService, secret_bytes: &[u8]) {
+fn seed_iroh_test_secret(service: &crate::SecretAuthorityService, secret_bytes: &[u8]) {
     let put = service.handle_put(
         &serde_json::to_vec(&serde_json::json!({
             "id": "shared/db/pass",
@@ -14,7 +14,7 @@ fn seed_iroh_test_secret(service: &crate::VaultAuthorityService, secret_bytes: &
         }))
         .expect("json"),
         Some("operator"),
-        false,
+        crate::SecretWriteMode::Upsert,
         service.now_ms(),
     );
     assert_eq!(put.status, 200);
@@ -25,8 +25,8 @@ async fn iroh_direct_lan_alpn_authenticates_peer_and_blocks_spoofing() {
     let dir = tempfile::tempdir().expect("tempdir");
     let state_dir = dir.path().join("state");
     let kek = molten_vault_core::ClusterKek::from_bytes([0x3b; 32]);
-    let store = std::sync::Arc::new(crate::VaultStore::open_with_kek(&state_dir, kek).expect("store"));
-    let service = crate::VaultAuthorityService::new(std::sync::Arc::clone(&store));
+    let store = std::sync::Arc::new(crate::SecretStore::open_with_kek(&state_dir, kek).expect("store"));
+    let service = crate::SecretAuthorityService::new(std::sync::Arc::clone(&store));
 
     let secret_bytes = b"IROH_LAN_SECRET_PAYLOAD";
     seed_iroh_test_secret(&service, secret_bytes);
@@ -35,15 +35,16 @@ async fn iroh_direct_lan_alpn_authenticates_peer_and_blocks_spoofing() {
     let aspen3_key = ::iroh::SecretKey::from_bytes(&[0x30; 32]);
     let rogue_key = ::iroh::SecretKey::from_bytes(&[0x90; 32]);
 
-    let mut peers = crate::VaultPeerMap::new();
+    let mut peers = crate::AuthorityPeerMap::new();
     peers.insert(aspen3_key.public(), String::from("aspen3")).expect("insert peer");
     let bind_addr: std::net::SocketAddr = "127.0.0.1:0".parse().expect("loopback");
-    let server = crate::VaultIrohServer::bind(Some(bind_addr), server_key, std::sync::Arc::new(peers), service.clone())
-        .await
-        .expect("bind iroh server");
+    let server =
+        crate::AuthorityIrohServer::bind(Some(bind_addr), server_key, std::sync::Arc::new(peers), service.clone())
+            .await
+            .expect("bind iroh server");
     let target = server.endpoint_addr();
 
-    let aspen3_client = crate::VaultIrohClient::bind(aspen3_key).await.expect("bind aspen3 client");
+    let aspen3_client = crate::AuthorityIrohClient::bind(aspen3_key).await.expect("bind aspen3 client");
     let fetch_req = serde_json::json!({ "id": "shared/db/pass", "unit": "db.service" });
     let ok_resp = aspen3_client.fetch_secret_json(target.clone(), &fetch_req).await.expect("iroh fetch ok");
     assert_eq!(ok_resp["status"], 200);
@@ -56,7 +57,7 @@ async fn iroh_direct_lan_alpn_authenticates_peer_and_blocks_spoofing() {
         (Some(403), Some("secret_machine_spoof"))
     );
 
-    let rogue_client = crate::VaultIrohClient::bind(rogue_key).await.expect("bind rogue client");
+    let rogue_client = crate::AuthorityIrohClient::bind(rogue_key).await.expect("bind rogue client");
     assert!(rogue_client.fetch_secret_json(target.clone(), &fetch_req).await.is_err());
 
     let revoke = service.handle_revoke_machine(

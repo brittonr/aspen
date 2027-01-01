@@ -19,7 +19,7 @@ pub fn build_replay_smoke_gate(input: &ReplaySmokeInput) -> Result<ReplaySmokeGa
         input.eligibility.as_str(),
         "deterministic" | "exploratory" | "live-only" | "vm-unavailable" | "diagnostic-only"
     ) {
-        return Err(EvidenceError::invalid(format!("unsupported replay eligibility {}", input.eligibility)));
+        return Err(KernelError::invalid(format!("unsupported replay eligibility {}", input.eligibility)));
     }
     ensure_bound(input.runs.len(), "replay smoke runs")?;
     for variance in &input.variance {
@@ -27,7 +27,7 @@ pub fn build_replay_smoke_gate(input: &ReplaySmokeInput) -> Result<ReplaySmokeGa
             variance.as_str(),
             "temporary-root" | "runtime-path" | "store-path" | "diagnostic-log" | "rendered-output" | "trace-ref"
         ) {
-            return Err(EvidenceError::invalid(format!("unsupported replay variance {variance}")));
+            return Err(KernelError::invalid(format!("unsupported replay variance {variance}")));
         }
     }
     for caveat in &input.diagnostic_caveats {
@@ -103,7 +103,7 @@ fn run_divergences(
 
 fn validate_replay_run(run: &ReplaySmokeRunInput) -> Result<()> {
     if !REPLAY_ROLES.contains(&run.role.as_str()) {
-        return Err(EvidenceError::invalid(format!("unsupported replay smoke role {}", run.role)));
+        return Err(KernelError::invalid(format!("unsupported replay smoke role {}", run.role)));
     }
     validate_ref(&run.report_ref, "replay report")?;
     validate_ref(&run.final_state_ref, "replay final state")?;

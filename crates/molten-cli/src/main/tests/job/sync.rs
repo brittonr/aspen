@@ -38,7 +38,7 @@ pub(super) fn exercise_job_planning(setup: &JobSetup) {
 pub(super) fn exercise_job_sync(setup: &JobSetup) -> JobSync {
     let sync_plan_out = setup.dir.join("job-sync-plan.preserves");
     let sync_loopback_receipt = setup.dir.join("job-sync-loopback-receipt.preserves");
-    let source_artifacts = molten::objects::list_artifacts(&setup.registry, None).expect("list source artifacts");
+    let source_artifacts = molten::objects::list_entries(&setup.registry, None).expect("list source artifacts");
     let mut provenance_paths = Vec::with_capacity(source_artifacts.len());
     for artifact in source_artifacts {
         let provenance_path = setup.dir.join(format!("job-provenance-{}.preserves", provenance_paths.len()));
@@ -71,7 +71,7 @@ pub(super) fn exercise_job_sync(setup: &JobSetup) -> JobSync {
     .expect("job sync loopback");
     assert!(fs::read_to_string(&sync_plan_out).expect("read sync plan").contains("job-sync-plan-v1"));
     assert!(
-        !molten::objects::list_artifacts(&setup.target_registry, Some(molten::workload::JOB_ARTIFACT_KIND))
+        !molten::objects::list_entries(&setup.target_registry, Some(molten::workload::JOB_ARTIFACT_KIND))
             .expect("target jobs")
             .is_empty()
     );

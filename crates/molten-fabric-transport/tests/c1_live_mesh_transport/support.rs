@@ -100,7 +100,7 @@ pub fn direct_lan_config(
     max_per_peer_ops: u32,
     generation: u64,
     io_timeout_ms: u64,
-) -> TestResult<molten_fabric_transport::mesh_shell::PeerPoolConfig> {
+) -> TestResult<molten_fabric_transport::mesh_shell::PeerHubConfig> {
     let pe = |issue: molten_fabric_transport::MeshPoolIssue| issue.code().to_owned();
     let bounds = molten_fabric_transport::MeshPoolBounds {
         capacity: molten_fabric_transport::PeerPoolCapacity::new(8).map_err(pe)?,
@@ -113,7 +113,7 @@ pub fn direct_lan_config(
         idle_timeout_ms: molten_fabric_transport::MeshDurationMs::new(15_000).map_err(pe)?,
         total_timeout_ms: molten_fabric_transport::MeshDurationMs::new(30_000).map_err(pe)?,
     };
-    Ok(molten_fabric_transport::mesh_shell::PeerPoolConfig {
+    Ok(molten_fabric_transport::mesh_shell::PeerHubConfig {
         bounds,
         initial_generation: molten_fabric_transport::MeshGeneration::new(generation).map_err(pe)?,
         profile_mode: molten_fabric_transport::mesh_shell::ProfileMode::DirectLanStrict,
@@ -128,7 +128,7 @@ pub fn direct_lan_config(
 pub async fn bind_client_mesh(
     seed: u8,
     tag: &str,
-    cfg: molten_fabric_transport::mesh_shell::PeerPoolConfig,
+    cfg: molten_fabric_transport::mesh_shell::PeerHubConfig,
 ) -> TestResult<molten_fabric_transport::mesh_shell::IrohPeerMesh> {
     molten_fabric_transport::mesh_shell::IrohPeerMesh::bind(loopback_zero(), make_capability(seed, tag)?, cfg, None)
         .await

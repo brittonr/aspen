@@ -16,7 +16,7 @@
 //!
 //! It links no Redb, filesystem, clock, entropy, Tokio or `preserves` code. The live node monotonic
 //! clock and the Redb persistence adapter stay in the `molten` shell (`src/coordination/`,
-//! `src/quorum/`), which converts the typed [`denial::CoordinationError`] into its `Failure`.
+//! `src/quorum/`), which converts the typed [`denial::ControlError`] into its `Failure`.
 // r[impl molten.coordination.no_std_coordination_and_registry_kernel]
 
 extern crate alloc;
@@ -40,11 +40,11 @@ pub(crate) mod prelude {
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-/// Builds a [`denial::CoordinationError::Invalid`] from `format!` arguments. Defined before every
+/// Builds a [`denial::ControlError::Invalid`] from `format!` arguments. Defined before every
 /// module so textual macro scoping makes it visible crate-wide without a re-export.
 macro_rules! invalid {
     ($($argument:tt)*) => {
-        $crate::denial::CoordinationError::Invalid(alloc::format!($($argument)*))
+        $crate::denial::ControlError::Invalid(alloc::format!($($argument)*))
     };
 }
 

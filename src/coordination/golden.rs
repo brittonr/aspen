@@ -30,7 +30,7 @@ fn fixture_ref(label: &str) -> String {
     molten_coordination_core::scripted::fixture_ref(label)
 }
 
-fn snapshot_from_state(state: &CoordinationState) -> crate::failures::Result<CoordinationStateSnapshot> {
+fn snapshot_from_state(state: &ControlState) -> crate::failures::Result<ControlStateSnapshot> {
     molten_coordination_core::capture::snapshot_from_state(state).map_err(crate::failures::Failure::from_kernel)
 }
 
@@ -59,7 +59,7 @@ impl Scenario {
         let auth = vec![fixture_ref("golden-authority")];
         let resources = vec![fixture_ref("golden-resource")];
         let policies = vec![fixture_ref("golden-policy")];
-        let refs = molten_coordination_core::scripted::CoordinationRefSlices {
+        let refs = molten_coordination_core::scripted::ControlRefSlices {
             authority_refs: &auth,
             resource_refs: &resources,
             policy_refs: &policies,
@@ -78,7 +78,7 @@ impl Scenario {
         .expect("golden request")
     }
 
-    fn apply(&mut self, request: &Packed) -> CoordinationApplyResult {
+    fn apply(&mut self, request: &Packed) -> ControlApplyResult {
         let result = apply_coordination_request(&mut self.runtime, request).expect("golden apply");
         self.refs.push(result.receipt.receipt_ref.clone());
         for value in &result.evidence_values {
@@ -94,7 +94,7 @@ impl Scenario {
         key: &str,
         session: &str,
         payload: Option<Packed>,
-    ) -> CoordinationApplyResult {
+    ) -> ControlApplyResult {
         let request = self.request(service, operation, key, session, payload);
         self.apply(&request)
     }
@@ -131,7 +131,7 @@ fn primitive_steps(scenario: &mut Scenario) {
         let request = scenario.request(SERVICE_REGISTRY, OP_READ, "svc:golden", "reader", None);
         let mut parsed = parse_coordination_request(&request).expect("read request");
         parsed.read_consistency_mode = read_mode.to_string();
-        let request = coordination_request_value(&CoordinationRequestInput {
+        let request = coordination_request_value(&ControlRequestInput {
             service: parsed.service,
             operation: parsed.operation,
             key: parsed.key,
@@ -170,7 +170,7 @@ fn batch_steps(scenario: &mut Scenario) {
     let second = scenario.request(SERVICE_LOCK, OP_ACQUIRE, "resource:batch", "a", None);
     let state_ref = snapshot_from_state(&scenario.runtime.state).expect("snapshot").state_ref;
     for compare_state_ref in [Some(state_ref), Some(fixture_ref("stale-golden-state")), None] {
-        let envelope = coordination_batch_envelope_value(&CoordinationBatchEnvelopeInput {
+        let envelope = coordination_batch_envelope_value(&ControlBatchEnvelopeInput {
             batch_id_ref: fixture_ref("golden-batch"),
             compare_state_ref,
             requests: vec![first.clone(), second.clone()],

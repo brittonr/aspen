@@ -11,7 +11,7 @@ mod store;
 pub use self::codec::PublicationIoFactory;
 pub use self::codec::PublicationSource;
 use self::codec::*;
-pub use self::store::ConsensusRoundDurability;
+pub use self::store::ConsensusRoundPersistence;
 pub use self::store::DatabaseSource;
 pub use self::store::DurableHardState;
 pub use self::store::DurableStepBatch;

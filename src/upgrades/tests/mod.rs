@@ -19,7 +19,7 @@ fn test_ref(label: &str) -> String {
 }
 
 fn source_gate_values() -> Vec<IoValue> {
-    vec![crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("source gate fixture")]
+    vec![crate::quality::synthetic_clean_lint_receipt_for_tests().expect("source gate fixture")]
 }
 
 fn temp_dir(name: &str) -> PathBuf {

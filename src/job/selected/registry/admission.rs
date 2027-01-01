@@ -1,7 +1,11 @@
 // r[impl molten.job_dag.selected_sequence]
 use super::*;
 
-pub(in super::super) fn validate_selected_graph(nodes: &[JobNode], edges: &[JobEdge], roots: &[String]) -> Result<()> {
+pub(in super::super) fn validate_selected_graph(
+    nodes: &[JobNode],
+    edges: &[StageEdge],
+    roots: &[String],
+) -> Result<()> {
     let mut operations = Vec::with_capacity(nodes.len());
     for node in nodes {
         ensure_count_at_most(node.id.len(), 128, "selected instance identifier bytes")?;

@@ -13,7 +13,7 @@ const TOPOLOGY_LINK_RECORD: &str = "compute-topology-link-v1";
 ///
 /// # Errors
 /// Returns [`molten_node_host::error::Failure`] if canonical Preserves hashing fails.
-pub fn compute_topology_digest(
+pub fn derive_topology_digest(
     inventory: &crate::live_probe::HostAcceleratorInventory,
 ) -> molten_node_host::error::Result<String> {
     let accel_records: Vec<preserves::IOValue> = inventory

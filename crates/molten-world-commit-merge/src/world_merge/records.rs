@@ -16,35 +16,35 @@ pub const WORLD_MERGE_NON_CLAIMS: [&str; WORLD_MERGE_NON_CLAIM_COUNT] = [
 ];
 
 #[derive(Debug, Clone)]
-pub struct CanonicalWorldDiff {
+pub struct CanonicalJoinDiff {
     pub report_ref: String,
     pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
-pub struct CanonicalWorldMergePlan {
+pub struct CanonicalJoinPlan {
     pub plan_ref: String,
     pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
-pub struct CanonicalWorldMergeConflict {
+pub struct CanonicalJoinConflict {
     pub conflict_ref: String,
     pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
-pub struct CanonicalWorldMergeResult {
+pub struct CanonicalJoinResult {
     pub result_ref: String,
     pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
-pub struct WorldMergeResultInput<'a> {
+pub struct JoinResultInput<'a> {
     pub plan: &'a molten_core::world_merge::JoinPlan,
     pub result_commit: Option<&'a molten_core::world_commit::WorldCommitRef>,
     pub output_roots: &'a [molten_core::world_commit::RevisionRootRef],
@@ -53,9 +53,9 @@ pub struct WorldMergeResultInput<'a> {
     pub issues: &'a [String],
 }
 
-pub fn canonical_world_diff(
+pub fn canonical_join_diff(
     report: &molten_core::world_merge::JoinDiffReport,
-) -> molten_node_host::error::Result<CanonicalWorldDiff> {
+) -> molten_node_host::error::Result<CanonicalJoinDiff> {
     let roots = report
         .roots
         .iter()
@@ -79,9 +79,9 @@ pub fn canonical_world_diff(
     canonical_diff(value)
 }
 
-pub fn canonical_world_merge_plan(
+pub fn canonical_join_plan(
     plan: &molten_core::world_merge::JoinPlan,
-) -> molten_node_host::error::Result<CanonicalWorldMergePlan> {
+) -> molten_node_host::error::Result<CanonicalJoinPlan> {
     let outputs = plan.outputs.iter().map(output_value).collect();
     let conflicts = plan.conflicts.iter().map(conflict_value).collect();
     let migrations = plan.migrations.iter().map(migration_value).collect();
@@ -99,17 +99,17 @@ pub fn canonical_world_merge_plan(
         non_claims(),
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    Ok(CanonicalWorldMergePlan {
+    Ok(CanonicalJoinPlan {
         plan_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
         value,
         bytes,
     })
 }
 
-pub fn canonical_world_merge_conflict(
+pub fn canonical_join_conflict(
     plan: &molten_core::world_merge::JoinPlan,
     conflict: &molten_core::world_merge::JoinConflict,
-) -> molten_node_host::error::Result<CanonicalWorldMergeConflict> {
+) -> molten_node_host::error::Result<CanonicalJoinConflict> {
     let value = molten_preserves_shell::record(WORLD_MERGE_CONFLICT_RECORD, vec![
         molten_preserves_shell::string(molten_core::world_merge::WORLD_MERGE_CONFLICT_SCHEMA),
         field("plan-ref", molten_preserves_shell::string(plan.plan_ref.as_str())),
@@ -125,14 +125,14 @@ pub fn canonical_world_merge_conflict(
         non_claims(),
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    Ok(CanonicalWorldMergeConflict {
+    Ok(CanonicalJoinConflict {
         conflict_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
         value,
         bytes,
     })
 }
 
-pub fn canonical_generated_world_root(
+pub fn canonical_generated_root(
     output: &molten_core::world_merge::JoinMergedRoot,
 ) -> molten_node_host::error::Result<(molten_core::world_commit::RevisionRootRef, Vec<u8>)> {
     let molten_core::world_merge::JoinOutput::Generated(generated) = &output.output else {
@@ -170,9 +170,7 @@ pub fn canonical_generated_world_root(
     Ok((root, bytes))
 }
 
-pub fn canonical_world_merge_result(
-    input: &WorldMergeResultInput<'_>,
-) -> molten_node_host::error::Result<CanonicalWorldMergeResult> {
+pub fn canonical_join_result(input: &JoinResultInput<'_>) -> molten_node_host::error::Result<CanonicalJoinResult> {
     let value = molten_preserves_shell::record(WORLD_MERGE_RESULT_RECORD, vec![
         molten_preserves_shell::string(molten_core::world_merge::WORLD_MERGE_RESULT_SCHEMA),
         field("decision", molten_preserves_shell::string(input.decision)),
@@ -195,16 +193,16 @@ pub fn canonical_world_merge_result(
         non_claims(),
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    Ok(CanonicalWorldMergeResult {
+    Ok(CanonicalJoinResult {
         result_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
         value,
         bytes,
     })
 }
 
-fn canonical_diff(value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalWorldDiff> {
+fn canonical_diff(value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalJoinDiff> {
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    Ok(CanonicalWorldDiff {
+    Ok(CanonicalJoinDiff {
         report_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
         value,
         bytes,

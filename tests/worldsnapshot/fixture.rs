@@ -53,7 +53,7 @@ impl Fixture {
         let destination_ref = stdout.lines()
             .find_map(|line| line.strip_prefix("destination_ref="))
             .ok_or("capture omitted observed destination")?.to_string();
-        let (descriptor, _) = molten::world_snapshot::parse_canonical_snapshot_descriptor(&std::fs::read(descriptor_path)?)?;
+        let (descriptor, _) = molten::world_snapshot::parse_canonical_checkpoint_descriptor(&std::fs::read(descriptor_path)?)?;
         let current = molten::world_snapshot::LocalCurrentAdmission {
             policy_ref: image.policy_ref.clone(),
             capability_ref: reference("capability"),
@@ -70,7 +70,7 @@ impl Fixture {
     }
 
     fn admit(&self, current: &molten::world_snapshot::LocalCurrentAdmission) -> FixtureResult<()> {
-        let descriptor_ref = molten::world_snapshot::canonical_snapshot_descriptor(&self.descriptor)?.artifact_ref;
+        let descriptor_ref = molten::world_snapshot::canonical_checkpoint_descriptor(&self.descriptor)?.artifact_ref;
         let grant = molten::world_snapshot::sign_local_admission(molten::world_snapshot::LocalAdmissionInput {
             signer: &self.signer,
             descriptor_ref: &descriptor_ref,

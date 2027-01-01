@@ -1,7 +1,7 @@
 use molten_core::world_faults::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WorldFaultInterruption {
+pub struct FaultInterruption {
     pub submission: SubmissionSighting,
     pub response: ResponseSighting,
     pub whole_store_rollback: bool,
@@ -9,14 +9,14 @@ pub struct WorldFaultInterruption {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldConcurrentExecution {
+pub struct ConcurrentExecution {
     pub observations: Vec<ConcurrentOperationSighting>,
     pub scheduler_choices: Vec<molten_core::fabric_simulation::EligibleChoice>,
 }
 
 // r[impl molten.world_faults.shell_boundary]
 pub trait WorldFaultControlPort {
-    fn interrupt(&mut self, case: &ChaosCase) -> molten_node_host::error::Result<WorldFaultInterruption>;
+    fn interrupt(&mut self, case: &ChaosCase) -> molten_node_host::error::Result<FaultInterruption>;
 }
 
 // r[impl molten.world_faults.shell_boundary]
@@ -34,7 +34,7 @@ pub trait WorldFaultOwnerDecisionPort {
     fn decide(
         &mut self,
         case: &ChaosCase,
-        interruption: WorldFaultInterruption,
+        interruption: FaultInterruption,
         read_back: &DurableReadBack,
     ) -> molten_node_host::error::Result<RecoveryClass>;
 }
@@ -45,18 +45,15 @@ pub trait WorldConcurrentSchedulePort {
         &mut self,
         schedule: &ConcurrentSchedule,
         eligible_by_position: &[Vec<molten_core::fabric_simulation::EligibleChoice>],
-    ) -> molten_node_host::error::Result<WorldConcurrentExecution>;
+    ) -> molten_node_host::error::Result<ConcurrentExecution>;
 }
 
 // r[impl molten.world_faults.receipt]
 pub trait WorldFaultReceiptPort {
-    fn publish_receipt(
-        &mut self,
-        record: &super::CanonicalWorldFaultReceipt,
-    ) -> molten_node_host::error::Result<String>;
+    fn publish_receipt(&mut self, record: &super::CanonicalFaultReceipt) -> molten_node_host::error::Result<String>;
 }
 
-pub struct WorldFaultHarnessPorts<'a> {
+pub struct FaultHarnessAdapters<'a> {
     pub fault_control: &'a mut dyn WorldFaultControlPort,
     pub restart: &'a mut dyn WorldFaultRestartPort,
     pub durable_observation: &'a mut dyn WorldFaultDurableObservationPort,

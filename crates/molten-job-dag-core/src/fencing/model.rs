@@ -9,13 +9,13 @@
 #[derive(PartialOrd)]
 #[derive(Ord)]
 #[derive(Hash)]
-pub struct JobFenceToken {
+pub struct ClaimFenceToken {
     pub term: u64,
     pub log_index: u64,
     pub sequence: u64,
 }
 
-impl JobFenceToken {
+impl ClaimFenceToken {
     pub const ZERO: Self = Self {
         term: 0,
         log_index: 0,
@@ -41,7 +41,7 @@ impl JobFenceToken {
 #[derive(Ord)]
 #[derive(Hash)]
 #[octet::sealed_enum]
-pub enum JobOwnershipPhase {
+pub enum OwnershipPhase {
     Queued,
     Claimed,
     Running,
@@ -50,7 +50,7 @@ pub enum JobOwnershipPhase {
     Cancelled,
 }
 
-impl JobOwnershipPhase {
+impl OwnershipPhase {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Queued => "queued",
@@ -72,19 +72,19 @@ impl JobOwnershipPhase {
 #[derive(Clone)]
 #[derive(PartialEq)]
 #[derive(Eq)]
-pub struct FencedJobClaim {
+pub struct FencedClaim {
     pub job_ref: alloc::string::String,
     pub owner_node: Option<alloc::string::String>,
     pub worker_session: Option<alloc::string::String>,
-    pub fence: JobFenceToken,
+    pub fence: ClaimFenceToken,
     pub lease_until_tick: u64,
-    pub phase: JobOwnershipPhase,
+    pub phase: OwnershipPhase,
     pub attempt: u64,
     pub last_receipt_ref: Option<alloc::string::String>,
     pub last_diagnostic: Option<alloc::string::String>,
 }
 
-impl FencedJobClaim {
+impl FencedClaim {
     /// Canonical packed Preserves representation for evidence and receipt binding.
     pub fn to_packed_value(&self) -> molten_preserves_core::model::PackedValue {
         molten_preserves_core::build::record("job-fenced-claim-v1", alloc::vec![
@@ -121,13 +121,13 @@ impl FencedJobClaim {
 #[derive(PartialEq)]
 #[derive(Eq)]
 #[octet::sealed_enum]
-pub enum JobFenceError {
+pub enum ClaimFenceError {
     EmptyField(&'static str),
     JobAlreadyRegistered(alloc::string::String),
     JobNotFound(alloc::string::String),
     JobTerminal {
         job_ref: alloc::string::String,
-        phase: JobOwnershipPhase,
+        phase: OwnershipPhase,
     },
     TickRegression {
         current_tick: u64,
@@ -135,8 +135,8 @@ pub enum JobFenceError {
     },
     StaleFenceToken {
         job_ref: alloc::string::String,
-        high_water: JobFenceToken,
-        presented: JobFenceToken,
+        high_water: ClaimFenceToken,
+        presented: ClaimFenceToken,
     },
     AlreadyHeld {
         job_ref: alloc::string::String,
@@ -156,12 +156,12 @@ pub enum JobFenceError {
     },
     InvalidPhaseTransition {
         job_ref: alloc::string::String,
-        from: JobOwnershipPhase,
-        to: JobOwnershipPhase,
+        from: OwnershipPhase,
+        to: OwnershipPhase,
     },
 }
 
-impl core::fmt::Display for JobFenceError {
+impl core::fmt::Display for ClaimFenceError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::EmptyField(field) => write!(formatter, "job fence field `{field}` must not be empty"),
@@ -205,15 +205,15 @@ impl core::fmt::Display for JobFenceError {
     }
 }
 
-/// Parameters for claiming a job via [`super::FencedJobOwnershipRegistry::claim_job`].
+/// Parameters for claiming a job via [`super::FencedOwnershipTable::claim_job`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct JobClaimRequest<'a> {
+pub struct ClaimRequest<'a> {
     pub job_ref: &'a str,
     pub owner_node: &'a str,
     pub worker_session: &'a str,
-    pub fence: JobFenceToken,
+    pub fence: ClaimFenceToken,
     pub lease_ticks: u64,
     pub now_tick: u64,
 }
 
-impl core::error::Error for JobFenceError {}
+impl core::error::Error for ClaimFenceError {}

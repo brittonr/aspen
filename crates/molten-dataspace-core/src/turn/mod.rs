@@ -27,6 +27,23 @@ pub use records::RuntimeFacet;
 pub use records::RuntimeMessage;
 pub use records::RuntimeObserver;
 
+/// Sampling flag for W3C `traceparent` header rendering.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum TraceSampling {
+    Sampled,
+    Unsampled,
+}
+
+impl TraceSampling {
+    pub const fn flags_str(self) -> &'static str {
+        match self {
+            Self::Sampled => "01",
+            Self::Unsampled => "00",
+        }
+    }
+}
+
 /// The lifecycle state of a facet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]

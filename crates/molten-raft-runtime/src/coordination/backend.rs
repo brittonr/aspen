@@ -1,5 +1,5 @@
-//! Live [`ReplicatedCoordinationBackend`] over replicated [`crate::member::RaftNode`] and clearly
-//! separated single-process [`LocalOnlyCoordinationBackend`].
+//! Live [`ReplicatedCoordinationBackend`] over replicated [`crate::member::ConsensusNode`] and
+//! clearly separated single-process [`LocalOnlyCoordinationBackend`].
 // r[impl molten.coordination.replicated_raft_backend]
 
 /// Live replicated Raft coordination backend supporting `ReadMode::Linearizable` (via leader
@@ -7,7 +7,7 @@
 /// `ReadMode::Lease` fail-closed.
 // r[impl molten.coordination.replicated_raft_backend]
 pub struct ReplicatedCoordinationBackend {
-    node: crate::member::RaftNode,
+    node: crate::member::ConsensusNode,
     state_machine: std::sync::Arc<super::engine::ReplicatedCoordinationStateMachine>,
 }
 
@@ -23,10 +23,10 @@ impl std::fmt::Debug for ReplicatedCoordinationBackend {
 impl ReplicatedCoordinationBackend {
     /// Start a live replicated Raft coordination replica backed by Iroh QUIC and Redb.
     pub async fn start(
-        config: crate::member::RaftNodeConfig,
+        config: crate::member::ConsensusNodeConfig,
     ) -> Result<Self, super::outcomes::CoordinationBackendError> {
         let state_machine = std::sync::Arc::new(super::engine::ReplicatedCoordinationStateMachine::new());
-        let node = crate::member::RaftNode::start(
+        let node = crate::member::ConsensusNode::start(
             config,
             std::sync::Arc::clone(&state_machine) as std::sync::Arc<dyn crate::RaftStateMachine>,
         )
@@ -34,11 +34,12 @@ impl ReplicatedCoordinationBackend {
         Ok(Self { node, state_machine })
     }
 
-    /// Attach a [`ReplicatedCoordinationBackend`] to an already-started [`crate::member::RaftNode`]
+    /// Attach a [`ReplicatedCoordinationBackend`] to an already-started
+    /// [`crate::member::ConsensusNode`]
     /// + state machine.
     #[must_use]
     pub fn from_parts(
-        node: crate::member::RaftNode,
+        node: crate::member::ConsensusNode,
         state_machine: std::sync::Arc<super::engine::ReplicatedCoordinationStateMachine>,
     ) -> Self {
         Self { node, state_machine }
@@ -50,12 +51,12 @@ impl ReplicatedCoordinationBackend {
     }
 
     #[must_use]
-    pub fn telemetry(&self) -> crate::member::RaftTelemetry {
+    pub fn telemetry(&self) -> crate::member::NodeTelemetry {
         self.node.telemetry()
     }
 
     #[must_use]
-    pub const fn node(&self) -> &crate::member::RaftNode {
+    pub const fn node(&self) -> &crate::member::ConsensusNode {
         &self.node
     }
 

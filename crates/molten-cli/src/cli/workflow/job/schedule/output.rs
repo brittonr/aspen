@@ -62,7 +62,7 @@ fn receipt_value(
     let worker_receipt_ref = input.worker.map(|worker| worker.receipt_ref.as_str());
     let result_ref = input.worker.map(|worker| worker.result.result_ref.as_str());
     let token_ref = input.lease.and_then(|lease| lease.token.as_ref()).map(|token| token.token_ref.as_str());
-    molten::workload::job_worker_schedule_receipt_value(molten::workload::JobWorkerScheduleReceiptValueInput {
+    molten::workload::job_worker_schedule_receipt_value(molten::workload::WorkerScheduleReceiptValueInput {
         operation: "worker-schedule-local",
         decision,
         job_ref: &input.request.job_ref,

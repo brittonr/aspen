@@ -24,12 +24,12 @@ pub struct FacetHandoffReport {
 }
 
 pub(super) fn execute_facet_handoff(
-    state: &mut FederatedDataspaceState,
+    state: &mut FederatedState,
     origin_node: &str,
     facet_id: &str,
     new_generation: u64,
     replacement_assertions: Vec<FederatedAssertion>,
-) -> Result<FacetHandoffReport, FederatedDataspaceError> {
+) -> Result<FacetHandoffReport, FederatedError> {
     let existing_fence =
         validate_handoff_request(state, origin_node, facet_id, new_generation, &replacement_assertions)?;
     let facet_key = (origin_node.to_owned(), facet_id.to_owned());
@@ -69,19 +69,19 @@ pub(super) fn execute_facet_handoff(
 }
 
 fn validate_handoff_request(
-    state: &FederatedDataspaceState,
+    state: &FederatedState,
     origin_node: &str,
     facet_id: &str,
     new_generation: u64,
     replacement_assertions: &[FederatedAssertion],
-) -> Result<FacetSessionFence, FederatedDataspaceError> {
+) -> Result<FacetSessionFence, FederatedError> {
     check_token("origin_node", origin_node)?;
     check_token("facet_id", facet_id)?;
     let facet_key = (origin_node.to_owned(), facet_id.to_owned());
     let existing_fence = state.facet_sessions.get(&facet_key).copied().unwrap_or_default();
     let min_required = existing_fence.active_generation.max(existing_fence.fenced_through_generation.unwrap_or(0));
     if new_generation <= min_required {
-        return Err(FederatedDataspaceError::InvalidSessionHandoff {
+        return Err(FederatedError::InvalidSessionHandoff {
             origin_node: origin_node.to_owned(),
             facet_id: facet_id.to_owned(),
             current_generation: min_required,
@@ -91,7 +91,7 @@ fn validate_handoff_request(
     if let Some(retracted_through) = state.peer_retracted_through_epoch(origin_node)
         && new_generation <= retracted_through
     {
-        return Err(FederatedDataspaceError::StaleLeaseEpoch {
+        return Err(FederatedError::StaleLeaseEpoch {
             origin_node: origin_node.to_owned(),
             min_epoch: retracted_through.saturating_add(1),
             presented_epoch: new_generation,
@@ -102,7 +102,7 @@ fn validate_handoff_request(
             || candidate.facet_id != facet_id
             || candidate.lease_epoch != new_generation
         {
-            return Err(FederatedDataspaceError::InvalidSessionHandoff {
+            return Err(FederatedError::InvalidSessionHandoff {
                 origin_node: origin_node.to_owned(),
                 facet_id: facet_id.to_owned(),
                 current_generation: new_generation,
@@ -110,7 +110,7 @@ fn validate_handoff_request(
             });
         }
         if candidate.lease_expires_tick <= state.logical_tick {
-            return Err(FederatedDataspaceError::LeaseAlreadyExpired {
+            return Err(FederatedError::LeaseAlreadyExpired {
                 now_tick: state.logical_tick,
                 lease_expires_tick: candidate.lease_expires_tick,
             });
@@ -121,7 +121,7 @@ fn validate_handoff_request(
 }
 
 fn collect_stale_handoff_keys(
-    state: &FederatedDataspaceState,
+    state: &FederatedState,
     origin_node: &str,
     facet_id: &str,
     replacement_assertions: &[FederatedAssertion],

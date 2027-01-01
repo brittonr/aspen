@@ -12,6 +12,13 @@ struct Medium {
     is_sync_failing: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum SyncFailureMode {
+    Normal,
+    Failing,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct FaultDisk(std::sync::Arc<std::sync::Mutex<Medium>>);
 
@@ -25,8 +32,8 @@ impl FaultDisk {
         self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    pub fn fail_syncs(&self, is_failing: bool) {
-        self.medium().is_sync_failing = is_failing;
+    pub fn fail_syncs(&self, mode: SyncFailureMode) {
+        self.medium().is_sync_failing = matches!(mode, SyncFailureMode::Failing);
     }
 
     /// Lose everything not synchronized, in place.
@@ -147,7 +154,7 @@ fn a_failed_synchronization_quarantines_and_a_successful_retry_does_not_clear_it
     let disk = FaultDisk::default();
     let mut adapter = fault_adapter(&root, &disk);
     adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE)).expect("first append");
-    disk.fail_syncs(true);
+    disk.fail_syncs(crate::tests::SyncFailureMode::Failing);
     adapter
         .append(&sequenced_append(super::live::FIRST_SEQUENCE + 1))
         .expect_err("a failed synchronization is not success");
@@ -156,7 +163,7 @@ fn a_failed_synchronization_quarantines_and_a_successful_retry_does_not_clear_it
     assert!(adapter.read_log(super::live::FIRST_SEQUENCE).is_err(), "a quarantined adapter refuses reads");
     assert!(adapter.scan_log(super::live::FIRST_SEQUENCE, 1).is_err());
     assert!(adapter.status().is_ok(), "status stays readable");
-    disk.fail_syncs(false);
+    disk.fail_syncs(crate::tests::SyncFailureMode::Normal);
     adapter
         .append(&sequenced_append(super::live::FIRST_SEQUENCE + 1))
         .expect_err("a retry cannot clear quarantine");
@@ -170,9 +177,9 @@ fn reopen_reconciles_an_unknown_outcome_and_makes_the_result_durable() {
     let disk = FaultDisk::default();
     let mut adapter = fault_adapter(&root, &disk);
     adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE)).expect("first append");
-    disk.fail_syncs(true);
+    disk.fail_syncs(crate::tests::SyncFailureMode::Failing);
     adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE + 1)).expect_err("uncertain append");
-    disk.fail_syncs(false);
+    disk.fail_syncs(crate::tests::SyncFailureMode::Normal);
     let reconciled = adapter.reopen_and_reconcile(ReconciliationReference::Acknowledged).expect("reopen and reconcile");
     assert_eq!(reconciled.health(), AdapterHealth::Serving);
     let length = reconciled.state().durable_log.len();
@@ -190,9 +197,9 @@ fn a_write_the_medium_lost_reconciles_to_the_acknowledged_state() {
     let mut adapter = fault_adapter(&root, &disk);
     adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE)).expect("first append");
     let acknowledged = adapter.state().durable_log.clone();
-    disk.fail_syncs(true);
+    disk.fail_syncs(crate::tests::SyncFailureMode::Failing);
     adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE + 1)).expect_err("uncertain append");
-    disk.fail_syncs(false);
+    disk.fail_syncs(crate::tests::SyncFailureMode::Normal);
     disk.lose_unsynchronized();
     let mut reconciled =
         adapter.reopen_and_reconcile(ReconciliationReference::Acknowledged).expect("reopen and reconcile");
@@ -253,7 +260,7 @@ fn a_reopen_while_synchronization_still_fails_never_serves() {
     let disk = FaultDisk::default();
     let mut adapter = fault_adapter(&root, &disk);
     adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE)).expect("first append");
-    disk.fail_syncs(true);
+    disk.fail_syncs(crate::tests::SyncFailureMode::Failing);
     adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE + 1)).expect_err("uncertain append");
     let failure = adapter
         .reopen_and_reconcile(ReconciliationReference::Acknowledged)

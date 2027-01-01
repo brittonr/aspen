@@ -45,7 +45,7 @@ pub fn verify_candidate_bundle_with_root(
     molten_retention_core::review::attest::file_ref_notes(&bundle, &file_refs, &mut diagnostics)?;
     diagnostics.sort();
     diagnostics.dedup();
-    let decision = molten_retention_core::vocab::pass_or_deny(diagnostics.is_empty());
+    let decision = molten_retention_core::vocab::GateVerdict::from_diagnostics(&diagnostics).as_str();
     Ok(molten_retention_core::review::attest::candidate_bundle_verify(
         &bundle,
         decision,

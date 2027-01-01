@@ -226,7 +226,7 @@ mod tests {
 
     // r[verify molten.preserves.steel_rust_nickel_blake3_parity]
     #[test]
-    fn engine_shell_kamacite_v2_bridge_matches_core_bytes_and_fails_closed_on_tamper() {
+    fn kamacite_v2_bridge_matches_core_bytes_and_fails_closed_on_tamper() {
         let envelope = envelope_with_caps(vec![
             super::hostcall_capability(super::RuntimeHostcall::Subscribe).expect("hostcall cap"),
         ]);

@@ -74,7 +74,7 @@ fn admit_entry(id: iroh::EndpointId, tag: &str) -> molten_fabric_transport::mesh
     }
 }
 
-fn make_pool_config() -> BenchResult<molten_fabric_transport::mesh_shell::PeerPoolConfig> {
+fn make_pool_config() -> BenchResult<molten_fabric_transport::mesh_shell::PeerHubConfig> {
     let pe = |issue: molten_fabric_transport::MeshPoolIssue| issue.code().to_owned();
     let cap = molten_fabric_transport::PeerPoolCapacity::new(8).map_err(pe)?;
     let inf = molten_fabric_transport::InflightFrameLimit::new(64).map_err(pe)?;
@@ -89,7 +89,7 @@ fn make_pool_config() -> BenchResult<molten_fabric_transport::mesh_shell::PeerPo
         idle_timeout_ms: molten_fabric_transport::MeshDurationMs::new(15_000).map_err(pe)?,
         total_timeout_ms: molten_fabric_transport::MeshDurationMs::new(30_000).map_err(pe)?,
     };
-    Ok(molten_fabric_transport::mesh_shell::PeerPoolConfig {
+    Ok(molten_fabric_transport::mesh_shell::PeerHubConfig {
         bounds,
         initial_generation: molten_fabric_transport::MeshGeneration::new(1).map_err(pe)?,
         profile_mode: molten_fabric_transport::mesh_shell::ProfileMode::DirectLanStrict,

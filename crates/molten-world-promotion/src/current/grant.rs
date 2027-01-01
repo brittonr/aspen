@@ -2,7 +2,7 @@
 
 use molten_core::world_promotion::*;
 
-impl super::SignedPromotionAuthority {
+impl super::SignedRolloutAuthority {
     /// The typed grant this document names. The action must be known and exactly its target
     /// fields must be present.
     pub fn grant(&self) -> molten_node_host::error::Result<RolloutPermit> {

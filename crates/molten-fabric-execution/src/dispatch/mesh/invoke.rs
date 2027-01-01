@@ -70,7 +70,7 @@ impl super::super::broker::ClusterActorRouter {
         }
 
         let exec = self.execute_on_node(
-            &super::super::types::ActorExecutionRequest {
+            &super::super::types::ActorInvocationRequest {
                 actor_id: &canonical,
                 node_id: &placement.owner_node,
                 presented_epoch: placement.fence.placement_epoch,

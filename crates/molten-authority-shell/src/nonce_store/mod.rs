@@ -1,4 +1,4 @@
-//! Capability-rooted durable single-use [`JoinToken`] nonce persistence.
+//! Grant-rooted durable single-use [`JoinToken`] nonce persistence.
 //!
 //! Persists every two-phase nonce reservation (`Reserved` -> `Consumed`) atomically under an
 //! exclusive leaf update lock inside a capability-rooted [`DirectoryRoot`] BEFORE credentials are
@@ -66,7 +66,7 @@ impl From<molten_node_host::error::Failure> for NonceStoreError {
     }
 }
 
-/// Capability-rooted, crash-safe durable store for single-use [`JoinToken`] nonces.
+/// Grant-rooted, crash-safe durable store for single-use [`JoinToken`] nonces.
 // r[impl molten.peer_bootstrap.single_step_cluster_join]
 #[derive(Debug)]
 pub struct DurableNonceStore {

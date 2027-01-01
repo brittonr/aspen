@@ -68,7 +68,7 @@ pub(super) fn execute(
             effect,
             quarantined: &cells.completed,
         },
-        crate::dag_sync::DagSyncPorts {
+        crate::dag_sync::GraphTransferPorts {
             authority: &mut ports.authority,
             resources: &mut ports.resources,
             transport: &mut ports.transport,

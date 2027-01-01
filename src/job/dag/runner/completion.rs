@@ -121,7 +121,7 @@ fn run_finish_receipt_value(
     final_refs: &[String],
     evidence_refs: &[String],
 ) -> super::super::Result<super::super::IoValue> {
-    super::super::facade::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
+    super::super::facade::outcomes::job_receipt_value(molten_job_dag_core::outcomes::WorkflowReceiptInput {
         operation: "run",
         decision: "pass",
         job_ref: Some(&input.dag.job_ref),

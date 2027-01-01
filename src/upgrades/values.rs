@@ -56,7 +56,7 @@ impl SourceGatePort<IoValue> for OctetSourceGates {
     type Error = Failure;
 
     fn validate_source_gate(&mut self, subject_ref: &str, receipt: &IoValue) -> Result<SourceGateVerdict> {
-        let validation = crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
+        let validation = crate::quality::verify_tree_lint_check(&crate::quality::SourceCheckValidationInput {
             consumer: "upgrade-plan".to_string(),
             subject_ref: subject_ref.to_string(),
             receipt_value: Some(receipt.clone()),

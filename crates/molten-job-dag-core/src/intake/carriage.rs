@@ -9,7 +9,7 @@ use crate::prelude::*;
 
 const SYNC_REQUEST_ARITY: u64 = 8;
 
-pub fn job_sync_request_value(input: SyncRequestValueInput<'_>) -> Result<PackedValue> {
+pub fn sync_request_value(input: SyncRequestValueInput<'_>) -> Result<PackedValue> {
     validate_ref(input.job_ref, "job sync request job ref")?;
     validate_node_ids(input.stage_ids)?;
     validate_non_empty(input.target_peer, "job sync target peer")?;
@@ -28,12 +28,12 @@ pub fn job_sync_request_value(input: SyncRequestValueInput<'_>) -> Result<Packed
     ]))
 }
 
-pub fn parse_job_sync_request_value(value: &PackedValue) -> Result<JobSyncRequest> {
+pub fn parse_sync_request_value(value: &PackedValue) -> Result<SyncRequest> {
     let fields = top_record(value, "job-sync-request-v1", SYNC_REQUEST_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_SYNC_REQUEST_SCHEMA, "job sync request")?;
     let checks = parse_checks(&fields[7])?;
     require_check(&checks, "no-execution", "job sync request")?;
-    Ok(JobSyncRequest {
+    Ok(SyncRequest {
         request_ref: canonical_hash(value),
         job_ref: record_ref(&fields[1], "job")?,
         stage_ids: record_node_id_sequence(&fields[2], "stages")?,

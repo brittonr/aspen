@@ -3,7 +3,7 @@ use crate::ports::ComputeBackendPort;
 #[test]
 fn actuator_rejects_exclusive_chip_double_claim_and_sets_device_env_vars() {
     let probed = super::probed_hybrid_host();
-    let mut actuator = super::super::LiveComputeActuator::from_probed(&probed, None, 100);
+    let mut actuator = super::super::LiveHostActuator::from_probed(&probed, None, 100);
 
     let a1 = super::sample_allocation(
         "alloc-tt-1",
@@ -63,7 +63,7 @@ fn actuator_rejects_exclusive_chip_double_claim_and_sets_device_env_vars() {
 #[test]
 fn actuator_rejects_duplicate_pool_claims_and_exclusive_device_bypass() {
     let probed = super::probed_hybrid_host();
-    let mut actuator = super::super::LiveComputeActuator::from_probed(&probed, None, 100);
+    let mut actuator = super::super::LiveHostActuator::from_probed(&probed, None, 100);
     let gib = 1024 * 1024 * 1024_u64;
 
     // B1: Duplicate pool_id claims in a single allocation MUST fail closed.
@@ -116,7 +116,7 @@ fn actuator_rejects_duplicate_pool_claims_and_exclusive_device_bypass() {
 #[test]
 fn actuator_rejects_vram_oversubscription_stale_leases_and_mismatched_re_activation() {
     let probed = super::probed_hybrid_host();
-    let mut actuator = super::super::LiveComputeActuator::from_probed(&probed, None, 100);
+    let mut actuator = super::super::LiveHostActuator::from_probed(&probed, None, 100);
 
     let gib = 1024 * 1024 * 1024_u64;
     let a1 = super::sample_allocation(

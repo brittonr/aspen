@@ -2,7 +2,7 @@
 //! kernel refusals to the shell's `Failure`.
 
 type PackedValue = molten_preserves_core::model::PackedValue;
-type JobDagError = molten_job_dag_core::denial::JobDagError;
+type JobDagError = molten_job_dag_core::denial::WorkflowError;
 
 /// The packed value of a shell value; annotations are dropped, as canonical bytes drop them.
 pub(in super::super) fn packed(value: &super::super::IoValue) -> super::super::Result<PackedValue> {

@@ -40,7 +40,7 @@ pub struct AdmissionInput<V = PackedValue> {
     pub selector: SubjectSelector,
     pub claim: Statement,
     pub at_tick: u64,
-    pub capability_admission: Option<CapabilityAdmissionReceipt<V>>,
+    pub capability_admission: Option<GrantAdmissionReceipt<V>>,
     pub ucan_verification_refs: Vec<String>,
     pub basalt_enforcement_refs: Vec<String>,
     pub local_policy_refs: Vec<String>,

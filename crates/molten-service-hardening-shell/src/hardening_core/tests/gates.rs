@@ -112,8 +112,8 @@ fn boundary_coverage_gate_bytes_match_the_rail_encoding() {
     assert_parity(&gate.value, &gate.gate_ref, &rail_boundary_gate(&input, &gate));
 }
 
-fn rail_evidence_matrix(input: &EvidenceMatrixInput, manifest: &EvidenceMatrixManifest) -> IoValue {
-    let entry = |item: &EvidenceMatrixEntryInput| {
+fn rail_evidence_matrix(input: &MatrixInput, manifest: &MatrixManifest) -> IoValue {
+    let entry = |item: &MatrixEntryInput| {
         rail_record("entry", vec![
             text("requirement", &item.requirement_id),
             text("coverage-kind", &item.coverage_kind),
@@ -125,7 +125,7 @@ fn rail_evidence_matrix(input: &EvidenceMatrixInput, manifest: &EvidenceMatrixMa
             texts("caveats", &item.caveats),
         ])
     };
-    let exemption = |item: &EvidenceMatrixExemptionInput| {
+    let exemption = |item: &MatrixExemptionInput| {
         rail_record("exemption", vec![
             text("requirement", &item.requirement_id),
             text("reason", &item.reason),
@@ -150,7 +150,7 @@ fn rail_evidence_matrix(input: &EvidenceMatrixInput, manifest: &EvidenceMatrixMa
 fn evidence_matrix_manifest_bytes_match_the_rail_encoding() {
     let mut unreceipted = matrix_entry(SECOND_REQUIREMENT_ID, "positive");
     unreceipted.receipt_ref = None;
-    let input = EvidenceMatrixInput {
+    let input = MatrixInput {
         requirements: vec![
             requirement(REQUIREMENT_ID, true),
             requirement(SECOND_REQUIREMENT_ID, true),
@@ -160,7 +160,7 @@ fn evidence_matrix_manifest_bytes_match_the_rail_encoding() {
             matrix_entry(REQUIREMENT_ID, "negative"),
             unreceipted,
         ],
-        exemptions: vec![EvidenceMatrixExemptionInput {
+        exemptions: vec![MatrixExemptionInput {
             requirement_id: SECOND_REQUIREMENT_ID.to_string(),
             reason: "documentation-only".to_string(),
             evidence_ref: local_ref("exemption"),
@@ -168,7 +168,7 @@ fn evidence_matrix_manifest_bytes_match_the_rail_encoding() {
             review_note: "reviewed".to_string(),
         }],
     };
-    let manifest = build_evidence_matrix_manifest(&input).expect("evidence matrix");
+    let manifest = build_matrix_manifest(&input).expect("evidence matrix");
     assert_parity(&manifest.value, &manifest.manifest_ref, &rail_evidence_matrix(&input, &manifest));
 }
 

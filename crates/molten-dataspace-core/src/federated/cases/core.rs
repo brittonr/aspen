@@ -17,7 +17,7 @@ fn wildcard_pattern() -> RuntimeValue {
     RuntimeValue::new(RuntimePattern::wildcard("any").to_value())
 }
 
-fn assert_service(ds: &mut FederatedDataspaceState, peer: (&str, &str), expires: u64, value: RuntimeValue) -> usize {
+fn assert_service(ds: &mut FederatedState, peer: (&str, &str), expires: u64, value: RuntimeValue) -> usize {
     ds.apply_assert(FederatedAssertion {
         origin_node: peer.0.into(),
         facet_id: peer.1.into(),
@@ -31,8 +31,8 @@ fn assert_service(ds: &mut FederatedDataspaceState, peer: (&str, &str), expires:
 }
 
 #[test]
-fn federated_dataspace_retracts_all_facets_atomically_on_peer_disconnect_and_lease_expiry() {
-    let mut ds = FederatedDataspaceState::new();
+fn federated_state_retracts_all_facets_atomically_on_peer_disconnect_and_lease_expiry() {
+    let mut ds = FederatedState::new();
     let initial_obs = ds
         .apply_observe(FederatedObserver {
             observer_node: "aspen1".into(),
@@ -72,7 +72,7 @@ fn federated_dataspace_retracts_all_facets_atomically_on_peer_disconnect_and_lea
             capability_id: None,
             value: v_a,
         }),
-        Err(FederatedDataspaceError::StaleLeaseEpoch {
+        Err(FederatedError::StaleLeaseEpoch {
             min_epoch: 2,
             presented_epoch: 1,
             ..
@@ -95,8 +95,8 @@ fn federated_dataspace_retracts_all_facets_atomically_on_peer_disconnect_and_lea
 }
 
 #[test]
-fn federated_dataspace_revocation_tombstones_block_stale_gossip_resurrection() {
-    let mut ds = FederatedDataspaceState::new();
+fn federated_state_revocation_tombstones_block_stale_gossip_resurrection() {
+    let mut ds = FederatedState::new();
     ds.apply_observe(FederatedObserver {
         observer_node: "aspen1".into(),
         facet_id: "security-watch".into(),
@@ -142,7 +142,7 @@ fn federated_dataspace_revocation_tombstones_block_stale_gossip_resurrection() {
             revoked_at_tick: 15,
             reason: "stale".into(),
         }),
-        Err(FederatedDataspaceError::StaleRevocationEpoch {
+        Err(FederatedError::StaleRevocationEpoch {
             current_epoch: 5,
             presented_epoch: 4,
             ..
@@ -158,14 +158,14 @@ fn federated_dataspace_revocation_tombstones_block_stale_gossip_resurrection() {
         report
             .assertions_rejected
             .iter()
-            .all(|(_, err)| matches!(err, FederatedDataspaceError::RevokedByTombstone { .. }))
+            .all(|(_, err)| matches!(err, FederatedError::RevokedByTombstone { .. }))
     );
     assert!(ds.assertions().is_empty());
 }
 
 #[test]
-fn federated_dataspace_blocks_u64_max_replay_after_disconnect_and_fails_closed_on_tombstone_overflow() {
-    let mut ds = FederatedDataspaceState::new();
+fn federated_state_blocks_u64_max_replay_after_disconnect_and_fails_closed_on_tombstone_overflow() {
+    let mut ds = FederatedState::new();
     let max_epoch_assertion = FederatedAssertion {
         origin_node: "aspen3".into(),
         facet_id: "facet-max".into(),
@@ -181,7 +181,7 @@ fn federated_dataspace_blocks_u64_max_replay_after_disconnect_and_fails_closed_o
 
     assert!(matches!(
         ds.apply_assert(max_epoch_assertion),
-        Err(FederatedDataspaceError::StaleLeaseEpoch {
+        Err(FederatedError::StaleLeaseEpoch {
             presented_epoch: u64::MAX,
             ..
         })
@@ -217,6 +217,6 @@ fn federated_dataspace_blocks_u64_max_replay_after_disconnect_and_fails_closed_o
     let err = ds
         .merge_gossip(vec![overflow_tombstone], vec![revoked_assertion])
         .expect_err("tombstone overflow must fail batch closed");
-    assert_eq!(err, FederatedDataspaceError::CapacityExceeded("tombstones"));
+    assert_eq!(err, FederatedError::CapacityExceeded("tombstones"));
     assert!(ds.assertions().is_empty(), "batch assertion must NOT be admitted on tombstone overflow");
 }

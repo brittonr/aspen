@@ -15,13 +15,13 @@ impl AmbientTokenOrder for Named {
     fn first_ambient_token(&self, _: &PackedValue) -> crate::denial::Result<Option<String>> {
         match self.0 {
             Some(token) => Ok(Some(token.to_string())),
-            None => Err(JobDagError::rejected("value-order port consulted")),
+            None => Err(WorkflowError::rejected("value-order port consulted")),
         }
     }
 }
 
 fn node_with(config: PackedValue, order: &impl AmbientTokenOrder) -> crate::denial::Result<PackedValue> {
-    job_node_value(
+    stage_node_value(
         NodeValueInput {
             id: "a",
             kind: "map",

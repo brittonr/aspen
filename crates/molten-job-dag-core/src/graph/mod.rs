@@ -24,11 +24,11 @@ use crate::denial::*;
 use crate::limits::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobDag<V = PackedValue> {
+pub struct WorkflowTopology<V = PackedValue> {
     pub job_ref: String,
     pub version: String,
-    pub nodes: Vec<JobNode<V>>,
-    pub edges: Vec<JobEdge>,
+    pub nodes: Vec<StageNode<V>>,
+    pub edges: Vec<StageEdge>,
     pub output_roots: Vec<String>,
     pub schema_refs: Vec<String>,
     pub effect_manifest_refs: Vec<String>,
@@ -38,7 +38,7 @@ pub struct JobDag<V = PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobNode<V = PackedValue> {
+pub struct StageNode<V = PackedValue> {
     pub id: String,
     pub kind: String,
     pub stage_artifact_ref: Option<String>,
@@ -52,7 +52,7 @@ pub struct JobNode<V = PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobEdge {
+pub struct StageEdge {
     pub from_node: String,
     pub from_port: String,
     pub to_node: String,
@@ -87,7 +87,7 @@ pub struct EdgeValueInput<'a> {
 }
 
 #[derive(Debug, Clone)]
-pub struct DagValueInput<'a, V = PackedValue> {
+pub struct WorkflowValueInput<'a, V = PackedValue> {
     pub nodes: Vec<V>,
     pub edges: Vec<V>,
     pub output_roots: &'a [String],
@@ -97,21 +97,21 @@ pub struct DagValueInput<'a, V = PackedValue> {
     pub evidence_refs: &'a [String],
 }
 
-revalue!(JobNode {
+revalue!(StageNode {
     id, kind, stage_artifact_ref, input_ports, output_ports, effect_manifest_refs, policy_refs, evidence_refs, checks
 } values { config });
 
-impl<V> JobDag<V> {
+impl<V> WorkflowTopology<V> {
     /// The same graph carrying every value converted by `convert`.
     pub fn map_values<W, E>(
         self,
         convert: &mut impl FnMut(V) -> core::result::Result<W, E>,
-    ) -> core::result::Result<JobDag<W>, E> {
+    ) -> core::result::Result<WorkflowTopology<W>, E> {
         let mut nodes = Vec::with_capacity(self.nodes.len());
         for node in self.nodes {
             nodes.push(node.map_values(convert)?);
         }
-        Ok(JobDag {
+        Ok(WorkflowTopology {
             job_ref: self.job_ref,
             version: self.version,
             nodes,
@@ -146,12 +146,12 @@ impl<'a, V> NodeValueInput<'a, V> {
     }
 }
 
-impl<'a, V> DagValueInput<'a, V> {
+impl<'a, V> WorkflowValueInput<'a, V> {
     /// The same input carrying its node and edge values converted by `convert`.
     pub fn map_values<W, E>(
         self,
         convert: &mut impl FnMut(V) -> core::result::Result<W, E>,
-    ) -> core::result::Result<DagValueInput<'a, W>, E> {
+    ) -> core::result::Result<WorkflowValueInput<'a, W>, E> {
         let mut nodes = Vec::with_capacity(self.nodes.len());
         for node in self.nodes {
             nodes.push(convert(node)?);
@@ -160,7 +160,7 @@ impl<'a, V> DagValueInput<'a, V> {
         for edge in self.edges {
             edges.push(convert(edge)?);
         }
-        Ok(DagValueInput {
+        Ok(WorkflowValueInput {
             nodes,
             edges,
             output_roots: self.output_roots,

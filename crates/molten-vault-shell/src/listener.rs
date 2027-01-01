@@ -13,20 +13,20 @@ pub const MEASURED_UKI_HEADER: &str = "x-aspen-measured-uki";
 
 /// Running native Aspen Vault Authority HTTP server handle.
 #[derive(Debug)]
-pub struct VaultHttpServer {
+pub struct AuthorityHttpServer {
     local_addr: std::net::SocketAddr,
     shutdown_tx: tokio::sync::watch::Sender<bool>,
     task: tokio::task::JoinHandle<()>,
 }
 
-impl VaultHttpServer {
+impl AuthorityHttpServer {
     /// Bind `listen_addr` and start serving `/v1/secrets/*` over HTTP/1.1.
     ///
     /// # Errors
     /// Returns a diagnostic if binding the TCP listener fails.
     pub async fn bind(
         listen_addr: std::net::SocketAddr,
-        service: crate::VaultAuthorityService,
+        service: crate::SecretAuthorityService,
     ) -> core::result::Result<Self, String> {
         let listener = tokio::net::TcpListener::bind(listen_addr)
             .await
@@ -104,7 +104,7 @@ impl VaultHttpServer {
 }
 
 async fn dispatch_http_request(
-    service: crate::VaultAuthorityService,
+    service: crate::SecretAuthorityService,
     req: hyper::Request<hyper::body::Incoming>,
 ) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
     let method = req.method().clone();
@@ -118,7 +118,7 @@ async fn dispatch_http_request(
     let collected = match http_body_util::Limited::new(req.into_body(), max_bytes).collect().await {
         Ok(collected) => collected.to_bytes(),
         Err(_) => {
-            return into_hyper_response(crate::VaultResponse::error(
+            return into_hyper_response(crate::AuthorityResponse::error(
                 413,
                 "secret_payload_too_large",
                 format!("request body exceeds {MAX_HTTP_REQUEST_BYTES}-byte limit"),
@@ -128,8 +128,12 @@ async fn dispatch_http_request(
 
     let now_ms = service.now_ms();
     let reply = match (method, path.as_str()) {
-        (hyper::Method::POST, "/v1/secrets/put") => service.handle_put(&collected, actor.as_deref(), false, now_ms),
-        (hyper::Method::POST, "/v1/secrets/rotate") => service.handle_put(&collected, actor.as_deref(), true, now_ms),
+        (hyper::Method::POST, "/v1/secrets/put") => {
+            service.handle_put(&collected, actor.as_deref(), crate::SecretWriteMode::Upsert, now_ms)
+        }
+        (hyper::Method::POST, "/v1/secrets/rotate") => {
+            service.handle_put(&collected, actor.as_deref(), crate::SecretWriteMode::RotateOnly, now_ms)
+        }
         (hyper::Method::POST, "/v1/secrets/fetch") => {
             service.handle_fetch_with_uki(&collected, verified_machine.as_deref(), measured_uki.as_deref(), now_ms)
         }
@@ -153,8 +157,8 @@ async fn dispatch_http_request(
             | "/v1/secrets/restore-machine"
             | "/v1/secrets/audit"
             | "/v1/secrets/health",
-        ) => crate::VaultResponse::error(405, "vault_method_not_allowed", "method not allowed on this route"),
-        _ => crate::VaultResponse::error(404, "vault_not_found", "unknown vault endpoint"),
+        ) => crate::AuthorityResponse::error(405, "vault_method_not_allowed", "method not allowed on this route"),
+        _ => crate::AuthorityResponse::error(404, "vault_not_found", "unknown vault endpoint"),
     };
 
     into_hyper_response(reply)
@@ -169,7 +173,7 @@ async fn dispatch_http_request(
 /// are completely ignored.
 #[cfg(unix)]
 pub(crate) async fn dispatch_unix_peer_request(
-    service: crate::VaultAuthorityService,
+    service: crate::SecretAuthorityService,
     req: hyper::Request<hyper::body::Incoming>,
     verified_principal: &str,
 ) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
@@ -181,7 +185,7 @@ pub(crate) async fn dispatch_unix_peer_request(
     let collected = match http_body_util::Limited::new(req.into_body(), max_bytes).collect().await {
         Ok(collected) => collected.to_bytes(),
         Err(_) => {
-            return into_hyper_response(crate::VaultResponse::error(
+            return into_hyper_response(crate::AuthorityResponse::error(
                 413,
                 "secret_payload_too_large",
                 format!("request body exceeds {MAX_HTTP_REQUEST_BYTES}-byte limit"),
@@ -212,16 +216,16 @@ pub(crate) async fn dispatch_unix_peer_request(
                 "unix_admin_route_forbidden",
                 now_ms,
             );
-            crate::VaultResponse::error(
+            crate::AuthorityResponse::error(
                 403,
                 "vault_unix_route_forbidden",
                 "AF_UNIX SO_PEERCRED listener allows only POST /v1/secrets/fetch and GET /v1/secrets/health",
             )
         }
         (_, "/v1/secrets/fetch" | "/v1/secrets/health") => {
-            crate::VaultResponse::error(405, "vault_method_not_allowed", "method not allowed on this route")
+            crate::AuthorityResponse::error(405, "vault_method_not_allowed", "method not allowed on this route")
         }
-        _ => crate::VaultResponse::error(404, "vault_not_found", "unknown vault endpoint"),
+        _ => crate::AuthorityResponse::error(404, "vault_not_found", "unknown vault endpoint"),
     };
 
     into_hyper_response(reply)
@@ -236,7 +240,9 @@ fn header_string(req: &hyper::Request<hyper::body::Incoming>, name: &str) -> Opt
         .map(ToOwned::to_owned)
 }
 
-pub(crate) fn into_hyper_response(reply: crate::VaultResponse) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
+pub(crate) fn into_hyper_response(
+    reply: crate::AuthorityResponse,
+) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
     let status = hyper::StatusCode::from_u16(reply.status).unwrap_or(hyper::StatusCode::INTERNAL_SERVER_ERROR);
     let body_bytes = serde_json::to_vec(&reply.body).unwrap_or_else(|_| b"{}".to_vec());
     hyper::Response::builder()

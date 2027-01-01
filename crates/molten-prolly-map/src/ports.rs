@@ -1,20 +1,20 @@
 use molten_core::prolly_map::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PublishedProllyRoot {
+pub struct PublishedTreeRoot {
     pub root: MerkleRoot,
     pub generation: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExpectedProllyRoot {
+pub struct ExpectedTreeRoot {
     pub root_ref: Option<RootRef>,
     pub generation: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ProllyPublicationObservation {
+pub enum PublicationObservation {
     Applied,
     AlreadyApplied,
     Stale,
@@ -22,23 +22,30 @@ pub enum ProllyPublicationObservation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProllyPortError {
+pub struct StorageBoundaryError {
     pub code: &'static str,
     pub detail: String,
     pub outcome_unknown: bool,
 }
 
-impl ProllyPortError {
-    pub fn new(code: &'static str, detail: impl Into<String>, outcome_unknown: bool) -> Self {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum OutcomeCertainty {
+    Definite,
+    Unknown,
+}
+
+impl StorageBoundaryError {
+    pub fn new(code: &'static str, detail: impl Into<String>, certainty: OutcomeCertainty) -> Self {
         Self {
             code,
             detail: detail.into(),
-            outcome_unknown,
+            outcome_unknown: matches!(certainty, OutcomeCertainty::Unknown),
         }
     }
 }
 
-pub type ProllyPortResult<T> = std::result::Result<T, ProllyPortError>;
+pub type StorageBoundaryResult<T> = std::result::Result<T, StorageBoundaryError>;
 
 /// The retention inventory a deletion admission was built against.
 ///
@@ -46,7 +53,7 @@ pub type ProllyPortResult<T> = std::result::Result<T, ProllyPortError>;
 /// roots, the pinned blocks, and the retention generation. A deletion that
 /// finds a different inventory is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProllyRetentionInventory {
+pub struct RetentionInventory {
     pub roots: Vec<PageRef>,
     pub pins: Vec<PageRef>,
     pub retention_generation: u64,
@@ -76,7 +83,7 @@ impl GcDeletionOutcome {
 // r[impl molten.prolly.readsession]
 pub trait ProllyReadSession {
     /// Read one block inside the session bounds.
-    fn read_block(&mut self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>>;
+    fn read_block(&mut self, node_ref: &PageRef) -> StorageBoundaryResult<Option<Vec<u8>>>;
 
     /// Close the session and release its transaction.
     fn close(&mut self) -> ReadSessionObservation;
@@ -85,39 +92,39 @@ pub trait ProllyReadSession {
 // r[impl molten.prolly_map.storage_boundary]
 // r[impl molten.prolly.gc.currentness]
 pub trait ProllyBlockStorePort {
-    fn read_block(&self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>>;
+    fn read_block(&self, node_ref: &PageRef) -> StorageBoundaryResult<Option<Vec<u8>>>;
 
     /// Open a bounded read session.
-    fn open_read_session(&self, bounds: ReadSessionBounds) -> ProllyPortResult<Box<dyn ProllyReadSession + '_>>;
+    fn open_read_session(&self, bounds: ReadSessionBounds) -> StorageBoundaryResult<Box<dyn ProllyReadSession + '_>>;
 
-    fn stage_blocks(&mut self, blocks: &[EncodedBlock]) -> ProllyPortResult<()>;
+    fn stage_blocks(&mut self, blocks: &[EncodedBlock]) -> StorageBoundaryResult<()>;
 
-    fn read_root(&self, map_id: &str) -> ProllyPortResult<Option<PublishedProllyRoot>>;
+    fn read_root(&self, map_id: &str) -> StorageBoundaryResult<Option<PublishedTreeRoot>>;
 
     fn compare_and_advance(
         &mut self,
         map_id: &str,
-        expected: &ExpectedProllyRoot,
-        next: &PublishedProllyRoot,
-    ) -> ProllyPortResult<ProllyPublicationObservation>;
+        expected: &ExpectedTreeRoot,
+        next: &PublishedTreeRoot,
+    ) -> StorageBoundaryResult<PublicationObservation>;
 }
 
 // r[impl molten.prolly.gc.currentness]
 pub trait ProllyRetentionPort {
     /// Pin blocks so a garbage collection cannot delete them.
-    fn pin_blocks(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()>;
+    fn pin_blocks(&mut self, node_refs: &[PageRef]) -> StorageBoundaryResult<()>;
 
     /// Release pins the caller no longer needs.
-    fn release_pins(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()>;
+    fn release_pins(&mut self, node_refs: &[PageRef]) -> StorageBoundaryResult<()>;
 
     /// The current retention inventory of the store.
-    fn retention_inventory(&self) -> ProllyPortResult<ProllyRetentionInventory>;
+    fn retention_inventory(&self) -> StorageBoundaryResult<RetentionInventory>;
 
     /// Compare the current retention inventory with the admission inventory
     /// and delete the candidates in one indivisible step.
     fn compare_retention_inventory_and_delete(
         &mut self,
-        expected: &ProllyRetentionInventory,
+        expected: &RetentionInventory,
         candidates: &[PageRef],
-    ) -> ProllyPortResult<GcDeletionOutcome>;
+    ) -> StorageBoundaryResult<GcDeletionOutcome>;
 }

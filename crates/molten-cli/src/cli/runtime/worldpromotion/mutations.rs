@@ -9,7 +9,7 @@ pub(super) struct DenyArguments<'a> {
 }
 
 pub(super) fn deny(arguments: DenyArguments<'_>) -> molten::failures::Result<()> {
-    let operator = molten::world_promotion::read_promotion_grant(arguments.authority, arguments.trusted_signer)?;
+    let operator = molten::world_promotion::read_rollout_grant(arguments.authority, arguments.trusted_signer)?;
     let mut store = super::open_store(arguments.state_root)?;
     let request = super::read_request(arguments.request_path)?;
     let reservation_ref =
@@ -23,7 +23,7 @@ pub(super) fn deny(arguments: DenyArguments<'_>) -> molten::failures::Result<()>
         observed_unix_seconds: super::observed_unix_seconds()?,
     })?;
     let canonical = molten::world_promotion::canonical_reservation(&denied)?;
-    let mut receipts = molten::world_promotion::LocalPromotionReceipts::open(arguments.state_root)?;
+    let mut receipts = molten::world_promotion::LocalRolloutReceiptLog::open(arguments.state_root)?;
     receipts.publish_promotion_receipt(&canonical)?;
     println!("reservation_ref={}", denied.reservation_ref);
     println!("reservation_state={}", denied.state.as_str());
@@ -42,7 +42,7 @@ pub(super) struct AbandonArguments<'a> {
 }
 
 pub(super) fn abandon(arguments: AbandonArguments<'_>) -> molten::failures::Result<()> {
-    let operator = molten::world_promotion::read_promotion_grant(arguments.authority, arguments.trusted_signer)?;
+    let operator = molten::world_promotion::read_rollout_grant(arguments.authority, arguments.trusted_signer)?;
     let mut store = super::open_store(arguments.state_root)?;
     let request = super::read_request(arguments.request_path)?;
     let attempt_ref = molten_core::world_promotion::WorldReleaseAttemptRef::new(arguments.attempt_ref.to_string())
@@ -56,7 +56,7 @@ pub(super) fn abandon(arguments: AbandonArguments<'_>) -> molten::failures::Resu
         observed_unix_seconds: super::observed_unix_seconds()?,
     })?;
     let canonical = molten::world_promotion::canonical_observation(&abandoned.attempt)?;
-    let mut receipts = molten::world_promotion::LocalPromotionReceipts::open(arguments.state_root)?;
+    let mut receipts = molten::world_promotion::LocalRolloutReceiptLog::open(arguments.state_root)?;
     receipts.publish_promotion_receipt(&canonical)?;
     println!("reservation_ref={}", abandoned.reservation.reservation_ref);
     println!("reservation_state={}", abandoned.reservation.state.as_str());

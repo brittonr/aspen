@@ -1,7 +1,7 @@
 //! Live integration tests for:
 //! 1. `<100 ms` priority revocation lane on `molten/observe/1` wired into live `IrohPeerMesh`
-//!    (`molten/mesh-pool/2`) stream owners AND `ContinuityDataspaceReplica` (mid-stream halt,
-//!    Continuity assertion retraction, post-revocation reconnect refusal before original expiry).
+//!    (`molten/mesh-pool/2`) stream owners AND `ContinuityReplica` (mid-stream halt, Continuity
+//!    assertion retraction, post-revocation reconnect refusal before original expiry).
 //! 2. Hybrid PQ `.npkg v3` session gate (`X25519 + ML-KEM-1024 + ML-DSA-87 + LMS/HSS`) planted
 //!    negatives.
 #![feature(register_tool)]
@@ -101,7 +101,7 @@ fn assert_reconnect_and_reassert_denied(
     server: &molten_fabric_transport::mesh_shell::IrohPeerMesh,
     client_id: iroh::EndpointId,
     replica_and_env: (
-        &mut molten_node_host::continuity_dataspace::ContinuityDataspaceReplica,
+        &mut molten_node_host::continuity_dataspace::ContinuityReplica,
         molten_node_host::continuity_dataspace::ContinuityAssertionEnvelope,
     ),
 ) -> Result<(), String> {

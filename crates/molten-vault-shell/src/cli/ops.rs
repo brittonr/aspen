@@ -46,7 +46,7 @@ pub(super) async fn put_secret(args: PutArgs) -> core::result::Result<(), String
     });
     zeroize::Zeroize::zeroize(&mut plaintext_b64);
 
-    let client = crate::VaultHttpClient::new(&args.server)?;
+    let client = crate::AuthorityHttpClient::new(&args.server)?;
     let reply = client.post_json("/v1/secrets/put", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
@@ -66,7 +66,7 @@ pub(super) async fn rotate_secret(
     });
     zeroize::Zeroize::zeroize(&mut plaintext_b64);
 
-    let client = crate::VaultHttpClient::new(server)?;
+    let client = crate::AuthorityHttpClient::new(server)?;
     let reply = client.post_json("/v1/secrets/rotate", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
@@ -74,7 +74,7 @@ pub(super) async fn rotate_secret(
 }
 
 pub(super) async fn list_secrets(server: &str, is_json: bool) -> core::result::Result<(), String> {
-    let client = crate::VaultHttpClient::new(server)?;
+    let client = crate::AuthorityHttpClient::new(server)?;
     let reply = client.get_json("/v1/secrets/list").await?;
     ensure_ok(&reply)?;
     if is_json {
@@ -102,7 +102,7 @@ pub(super) async fn revoke_machine(
         "machine": machine,
         "reason": reason.unwrap_or("operator revoked"),
     });
-    let client = crate::VaultHttpClient::new(server)?;
+    let client = crate::AuthorityHttpClient::new(server)?;
     let reply = client.post_json("/v1/secrets/revoke-machine", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
@@ -111,7 +111,7 @@ pub(super) async fn revoke_machine(
 
 pub(super) async fn restore_machine(machine: &str, server: &str) -> core::result::Result<(), String> {
     let body = serde_json::json!({ "machine": machine });
-    let client = crate::VaultHttpClient::new(server)?;
+    let client = crate::AuthorityHttpClient::new(server)?;
     let reply = client.post_json("/v1/secrets/restore-machine", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
@@ -128,7 +128,7 @@ pub(super) async fn audit_log(limit: Option<u64>, server: &str, is_json: bool) -
         }
         None => String::from("/v1/secrets/audit"),
     };
-    let client = crate::VaultHttpClient::new(server)?;
+    let client = crate::AuthorityHttpClient::new(server)?;
     let reply = client.get_json(&path).await?;
     ensure_ok(&reply)?;
     if is_json {
@@ -166,7 +166,7 @@ fn read_secret_file_b64(path: &std::path::Path) -> core::result::Result<String, 
     Ok(encoded)
 }
 
-fn ensure_ok(reply: &crate::VaultClientReply) -> core::result::Result<(), String> {
+fn ensure_ok(reply: &crate::AuthorityClientReply) -> core::result::Result<(), String> {
     if (200..300).contains(&reply.status) {
         return Ok(());
     }

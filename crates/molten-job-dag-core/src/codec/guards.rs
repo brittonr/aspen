@@ -83,7 +83,7 @@ pub fn validate_node_id(id: &str) -> Result<()> {
     if id.chars().all(is_node_id_character) {
         return Ok(());
     }
-    Err(JobDagError::rejected(format!("job node id {id} must use ascii alphanumeric, '-', '_' or '.'")))
+    Err(WorkflowError::rejected(format!("job node id {id} must use ascii alphanumeric, '-', '_' or '.'")))
 }
 
 pub(crate) fn validate_node_ids(ids: &[String]) -> Result<()> {
@@ -95,7 +95,7 @@ fn require_member(value: &str, admitted: &[&str], subject: &str) -> Result<()> {
     if admitted.contains(&value) {
         return Ok(());
     }
-    Err(JobDagError::rejected(format!("unsupported {subject} {value}")))
+    Err(WorkflowError::rejected(format!("unsupported {subject} {value}")))
 }
 
 pub(crate) fn validate_stage_kind(kind: &str) -> Result<()> {

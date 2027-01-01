@@ -155,7 +155,7 @@ pub(crate) fn ports_sequence(ports: &[String]) -> IoValue {
 }
 
 /// The Trellis execution order of a graph.
-pub(crate) fn execution_order(nodes: &[JobNode], edges: &[JobEdge]) -> Result<Vec<String>> {
+pub(crate) fn execution_order(nodes: &[JobNode], edges: &[StageEdge]) -> Result<Vec<String>> {
     Ok(trellis_execution_plan(nodes, edges)?.kernel.order_ids)
 }
 
@@ -163,7 +163,7 @@ pub(crate) fn execution_order(nodes: &[JobNode], edges: &[JobEdge]) -> Result<Ve
 pub(crate) fn parse_job_node_value(value: &IoValue) -> Result<JobNode> {
     let packed = crate::workload::tree::bridge::convert::packed(value)?;
     let order = crate::workload::tree::bridge::ports::ValueOrder;
-    let node = molten_job_dag_core::graph::parse_job_node_value(&packed, &order)
+    let node = molten_job_dag_core::graph::parse_stage_node_value(&packed, &order)
         .map_err(crate::workload::tree::bridge::convert::denied)?;
     node.map_values(&mut crate::workload::tree::bridge::convert::shell)
 }

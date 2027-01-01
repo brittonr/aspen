@@ -11,14 +11,14 @@ pub struct ChaosControlSnapshotSharingObservation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChaosControlSnapshotBenchmarkObservation {
+pub struct ChaosControlSnapshotObservation {
     pub binding: PerfSnapshotBinding,
-    pub operation: super::WorldBenchmarkOperationObservation,
+    pub operation: super::OperationObservation,
     pub observation_ref: String,
 }
 
 // r[impl molten.world_bench.snapshot_profiles]
-pub fn bind_chaoscontrol_snapshot(
+pub fn bind_chaos_control_snapshot(
     descriptor_ref: String,
     descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor,
 ) -> molten_node_host::error::Result<PerfSnapshotBinding> {
@@ -42,11 +42,11 @@ pub fn bind_chaoscontrol_snapshot(
     })
 }
 
-pub fn instrument_chaoscontrol_snapshot(
+pub fn instrument_chaos_control_snapshot(
     descriptor_ref: String,
     descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor,
     observation: &ChaosControlSnapshotSharingObservation,
-) -> molten_node_host::error::Result<ChaosControlSnapshotBenchmarkObservation> {
+) -> molten_node_host::error::Result<ChaosControlSnapshotObservation> {
     molten_preserves_shell::validate_content_ref(&observation.observation_ref).map_err(|_| {
         molten_node_host::error::Failure::invalid_harness("ChaosControl sharing observation ref is invalid")
     })?;
@@ -73,26 +73,25 @@ pub fn instrument_chaoscontrol_snapshot(
             "ChaosControl sharing observation is incomplete or internally inconsistent",
         ));
     }
-    let binding = bind_chaoscontrol_snapshot(descriptor_ref, descriptor)?;
-    let operation =
-        super::instrument_world_benchmark_facts(PerfOperation::SnapshotShare, &super::WorldBenchmarkOperationFacts {
-            adapter_ref: observation.adapter_ref.clone(),
-            logical_bytes: descriptor.topology.memory_bytes,
-            physical_bytes_written: observation.physical_bytes_written,
-            new_objects: 0,
-            reused_objects: 0,
-            copied_pages: observation.copied_pages,
-            mapped_pages: observation.mapped_pages,
-            traversed_references: binding.closure_members,
-            compared_keys: 0,
-            emitted_conflicts: 0,
-            transferred_bytes: 0,
-            retained_objects: 0,
-            planned_deletions: 0,
-            protected_deletion_candidates: 0,
-            physical_measurement_independent: true,
-        })?;
-    Ok(ChaosControlSnapshotBenchmarkObservation {
+    let binding = bind_chaos_control_snapshot(descriptor_ref, descriptor)?;
+    let operation = super::instrument_suite_facts(PerfOperation::SnapshotShare, &super::SuiteOperationFacts {
+        adapter_ref: observation.adapter_ref.clone(),
+        logical_bytes: descriptor.topology.memory_bytes,
+        physical_bytes_written: observation.physical_bytes_written,
+        new_objects: 0,
+        reused_objects: 0,
+        copied_pages: observation.copied_pages,
+        mapped_pages: observation.mapped_pages,
+        traversed_references: binding.closure_members,
+        compared_keys: 0,
+        emitted_conflicts: 0,
+        transferred_bytes: 0,
+        retained_objects: 0,
+        planned_deletions: 0,
+        protected_deletion_candidates: 0,
+        physical_measurement_independent: true,
+    })?;
+    Ok(ChaosControlSnapshotObservation {
         binding,
         operation,
         observation_ref: observation.observation_ref.clone(),

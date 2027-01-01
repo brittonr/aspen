@@ -54,7 +54,7 @@ pub(super) fn promotion_request() -> RolloutRequest {
 }
 
 pub(super) fn seed_head(storage: &molten_node_host::node_state::Scope, request: &RolloutRequest) {
-    let mut head_store = molten_world_head::LocalWorldHeadStore::open(storage).expect("head store");
+    let mut head_store = molten_world_head::LocalTipLedger::open(storage).expect("head store");
     let state = TipState {
         branch_id: request.branch_id.clone(),
         branch_class: request.branch_class,
@@ -72,21 +72,19 @@ pub(super) fn seed_head(storage: &molten_node_host::node_state::Scope, request: 
         currentness: TipCurrentnessClass::RelativeToObservedStore,
     };
     let statement_ref = WorldHeadStatementRef::new(reference("seed-statement")).expect("statement ref");
-    let receipt = molten_world_head::canonical_world_head_transition_receipt(
-        &molten_world_head::WorldHeadTransitionReceiptInput {
-            decision: "admitted",
-            plan: Some(&plan),
-            claim_ref: &claim_ref,
-            statement_ref: &statement_ref,
-            authentication_decision_ref: &reference("seed-authentication"),
-            authority_ref: &reference("seed-authority"),
-            issue_codes: &[],
-        },
-    )
+    let receipt = molten_world_head::canonical_tip_transition_receipt(&molten_world_head::TipTransitionReceiptInput {
+        decision: "admitted",
+        plan: Some(&plan),
+        claim_ref: &claim_ref,
+        statement_ref: &statement_ref,
+        authentication_decision_ref: &reference("seed-authentication"),
+        authority_ref: &reference("seed-authority"),
+        issue_codes: &[],
+    })
     .expect("seed receipt");
     let outcome = head_store
         .apply_transition(&plan, &receipt, |_observed| {
-            Ok(molten_world_head::WorldHeadFreshAdmission {
+            Ok(molten_world_head::TipFreshAdmission {
                 authentication_passed: true,
                 authority: TipAuthorityObservation {
                     authority_ref: WorldHeadAuthorityRef::new(reference("seed-authority")).expect("authority ref"),
@@ -97,7 +95,7 @@ pub(super) fn seed_head(storage: &molten_node_host::node_state::Scope, request: 
             })
         })
         .expect("seed head");
-    assert_eq!(outcome, molten_world_head::WorldHeadMutationOutcome::Applied);
+    assert_eq!(outcome, molten_world_head::TipMutationOutcome::Applied);
 }
 
 pub(super) fn expected_initial_attempt(reservation: &RolloutReleaseReservation) -> WorldReleaseAttemptRef {
@@ -173,7 +171,7 @@ pub(super) struct NoopReceipts;
 impl WorldPromotionReceiptPort for NoopReceipts {
     fn publish_promotion_receipt(
         &mut self,
-        _receipt: &molten_world_promotion::CanonicalWorldPromotionRecord,
+        _receipt: &molten_world_promotion::CanonicalRolloutRecord,
     ) -> molten_node_host::error::Result<()> {
         Ok(())
     }

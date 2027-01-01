@@ -143,7 +143,7 @@ fn rival_append_is_refused_and_a_retained_fork_is_recorded() {
     );
     let refused = append_chain_link(&mut store, &chain_link_value(&rival)).expect_err("fork append denied");
     assert!(
-        matches!(&refused, ChainError::Evidence(EvidenceError::Invalid(message)) if message.starts_with("unexpected fork for parent"))
+        matches!(&refused, ChainError::Evidence(KernelError::Invalid(message)) if message.starts_with("unexpected fork for parent"))
     );
 
     let rival_value = chain_link_value(&rival);
@@ -231,7 +231,7 @@ fn checkpoint_freshness_read_failure_reaches_the_caller_as_a_store_failure() {
 }
 
 #[test]
-fn unavailable_payload_fails_closed_as_missing_evidence() {
+fn unavailable_payload_fails_closed_as_missing_record() {
     let mut store = MemoryStore::default();
     let genesis = append(&mut store, None, "a");
     store.artifacts.remove(&genesis.payload.artifact_ref);

@@ -1,5 +1,5 @@
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = molten_node_host::error::Failure;
+pub(super) type Failure = molten_node_host::error::Failure;
 pub(super) type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 pub(super) type OrderedSet<T> = std::collections::BTreeSet<T>;
 pub(super) type Result<T> = molten_node_host::error::Result<T>;

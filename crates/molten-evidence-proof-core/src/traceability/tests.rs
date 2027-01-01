@@ -36,8 +36,8 @@ fn run(id: &str, kind: &str, exit_status: i64) -> VerificationRunReceipt {
     .expect("verification receipt")
 }
 
-fn layer(id: &str, role: &str, decision: &str, children: &[&str]) -> ProofLayerInput {
-    ProofLayerInput {
+fn layer(id: &str, role: &str, decision: &str, children: &[&str]) -> LayerInput {
+    LayerInput {
         id: id.to_owned(),
         role: role.to_owned(),
         subject_ref: local_ref("subject"),
@@ -70,7 +70,8 @@ fn receipt_backed_positive_and_negative_runs_cover_a_requirement() {
     assert_eq!(manifest.decision, "pass");
     assert_eq!(manifest.summary.covered, vec!["molten.req".to_owned()]);
     assert_eq!(manifest.manifest_ref, molten_preserves_core::build::canonical_hash(&manifest.value));
-    let readback = render_proof_readback(&build_proof_readback(&manifest).expect("readback")).expect("render");
+    let readback =
+        render_verification_readback(&build_verification_readback(&manifest).expect("readback")).expect("render");
     assert!(readback.starts_with("proof-readback decision=pass\n"));
     assert!(traceability_gate_value(&manifest).is_ok());
 }
@@ -110,7 +111,7 @@ fn a_receipt_that_drops_its_run_diagnostic_is_refused() {
     .expect("forged value");
     assert_eq!(
         parse_verification_run_receipt(&forged),
-        Err(EvidenceError::invalid(
+        Err(KernelError::invalid(
             "verification receipt diagnostics do not match its coverage kind, exit status and artifacts"
         ))
     );
@@ -119,7 +120,7 @@ fn a_receipt_that_drops_its_run_diagnostic_is_refused() {
 
 #[test]
 fn layered_proofs_deny_cycles_and_denied_children() {
-    let sound = build_layered_proof_manifest(&LayeredProofInput {
+    let sound = build_layered_manifest(&LayeredInput {
         subject_ref: local_ref("subject"),
         layers: vec![
             layer("core", "pure-core", "pass", &[]),
@@ -129,7 +130,7 @@ fn layered_proofs_deny_cycles_and_denied_children() {
     .expect("sound manifest");
     assert_eq!(sound.decision, "pass");
 
-    let cyclic = build_layered_proof_manifest(&LayeredProofInput {
+    let cyclic = build_layered_manifest(&LayeredInput {
         subject_ref: local_ref("subject"),
         layers: vec![
             layer("release", "release", "pass", &["replay"]),
@@ -140,7 +141,7 @@ fn layered_proofs_deny_cycles_and_denied_children() {
     assert!(cyclic.diagnostics.contains(&"cycle:release".to_owned()));
     assert!(cyclic.diagnostics.contains(&"cycle:replay".to_owned()));
 
-    let denied_child = build_layered_proof_manifest(&LayeredProofInput {
+    let denied_child = build_layered_manifest(&LayeredInput {
         subject_ref: local_ref("subject"),
         layers: vec![
             layer("core", "pure-core", "deny", &[]),
@@ -152,8 +153,8 @@ fn layered_proofs_deny_cycles_and_denied_children() {
 }
 
 #[test]
-fn denied_aggregate_proof_is_a_divergence_not_coverage() {
-    let manifest = build_aggregate_proof_manifest(&AggregateProofInput {
+fn denied_aggregate_manifest_is_a_divergence_not_coverage() {
+    let manifest = build_aggregate_manifest(&AggregateInput {
         manifest_id: "release".to_owned(),
         subject_ref: local_ref("subject"),
         required_obligation_ids: vec!["missing".to_owned()],
@@ -161,8 +162,8 @@ fn denied_aggregate_proof_is_a_divergence_not_coverage() {
     })
     .expect("aggregate manifest");
     assert_eq!(manifest.decision, "deny");
-    match coverage_from_aggregate_proof(&manifest, true) {
-        Err(EvidenceError::Divergence(divergence)) => {
+    match coverage_from_aggregate_manifest(&manifest, TargetPresence::Present) {
+        Err(KernelError::Divergence(divergence)) => {
             assert_eq!(divergence.kind, "aggregate-proof-denied");
             assert_eq!(divergence.actual, "deny");
         }
@@ -207,6 +208,6 @@ fn requirement_markers_are_extracted_and_validated() {
     }];
     assert_eq!(
         requirements_from_sources(&unterminated),
-        Err(EvidenceError::invalid("unterminated requirement marker r[...]"))
+        Err(KernelError::invalid("unterminated requirement marker r[...]"))
     );
 }

@@ -120,8 +120,8 @@ fn check_cleanup(child: &IoValue) {
     let cleanup = handle_cleanup_receipt_value(
         &molten_preserves_shell::canonical_hash(child).expect("child ref"),
         "revoke-live-cache",
-        false,
-        true,
+        LiveUsability::Revoked,
+        ArtifactRetention::Preserve,
         &[fake_ref("cleanup-evidence")],
     )
     .expect("cleanup receipt");

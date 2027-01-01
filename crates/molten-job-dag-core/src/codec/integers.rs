@@ -10,10 +10,10 @@ use crate::denial::*;
 /// value {n} is out of range` for an integer outside `0..=u64::MAX`, as the shell rendered it.
 pub(crate) fn required_u64_value(value: &PackedValue, field: &str) -> Result<u64> {
     let PackedValue::SignedInteger(integer) = value else {
-        return Err(JobDagError::rejected(format!("expected u64 for {field}")));
+        return Err(WorkflowError::rejected(format!("expected u64 for {field}")));
     };
     integer.to_u64().ok_or_else(|| {
-        JobDagError::rejected(format!(
+        WorkflowError::rejected(format!(
             "u64 out of range for {field}: The value {} is out of range",
             integer.to_decimal_string()
         ))

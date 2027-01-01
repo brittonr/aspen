@@ -83,10 +83,20 @@ fn reveal_and_decrypt_receipts_keep_their_identities() {
     let secret = r("secret");
     let encrypted = r("encrypted");
     let reveals = [
-        (reveal_input(Some(encrypted.clone()), true, false), REVEAL_PASS, "pass", encrypted.as_str()),
-        (reveal_input(None, true, false), REVEAL_BARE, "pass", "none"),
-        (reveal_input(Some(encrypted.clone()), false, false), REVEAL_DENY, "deny", encrypted.as_str()),
-        (reveal_input(None, true, true), REVEAL_REVOKED, "deny", "none"),
+        (
+            reveal_input(Some(encrypted.clone()), RevealAuthorityState::Authorized),
+            REVEAL_PASS,
+            "pass",
+            encrypted.as_str(),
+        ),
+        (reveal_input(None, RevealAuthorityState::Authorized), REVEAL_BARE, "pass", "none"),
+        (
+            reveal_input(Some(encrypted.clone()), RevealAuthorityState::Unauthorized),
+            REVEAL_DENY,
+            "deny",
+            encrypted.as_str(),
+        ),
+        (reveal_input(None, RevealAuthorityState::Revoked), REVEAL_REVOKED, "deny", "none"),
     ];
     for (input, expected_ref, decision, bound) in reveals {
         let value = reveal_receipt_value(&input).expect("reveal");

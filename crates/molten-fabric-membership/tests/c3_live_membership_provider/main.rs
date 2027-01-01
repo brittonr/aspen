@@ -1,5 +1,5 @@
 //! C3 (`unify-live-fabric-control-and-data-plane`) Phase 5 positive and planted-negative
-//! integration tests for live `MeshMembershipProvider` crash detection, Raft-committed epoch
+//! integration tests for live `LiveRosterSource` crash detection, Raft-committed epoch
 //! placement reassignment, and fail-closed refusal of unauthenticated probes, revoked peers,
 //! uncommitted advisory observations, and invalid commit proofs.
 
@@ -82,7 +82,7 @@ fn live_membership_crash_detection_commits_raft_epoch_and_reassigns_workloads() 
 }
 
 fn verify_probe_authentication_denials(
-    provider: &mut molten_fabric_membership::live_mesh::MeshMembershipProvider,
+    provider: &mut molten_fabric_membership::live_mesh::LiveRosterSource,
 ) -> fixtures::TestResult<bool> {
     let mut forged =
         fixtures::signed_probe("node-a", 110, molten_fabric_membership::live_mesh::PeerProbeKind::SuspectPeer {
@@ -126,7 +126,7 @@ fn verify_probe_authentication_denials(
 }
 
 fn verify_advisory_and_proof_denials(
-    provider: &mut molten_fabric_membership::live_mesh::MeshMembershipProvider,
+    provider: &mut molten_fabric_membership::live_mesh::LiveRosterSource,
     req: &molten_fabric_membership::PlacementRequest,
 ) -> fixtures::TestResult<bool> {
     let (advisory, _) = provider

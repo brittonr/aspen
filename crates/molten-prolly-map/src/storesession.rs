@@ -24,7 +24,7 @@ pub(super) struct LocalReadSession {
 }
 
 impl LocalReadSession {
-    pub(super) fn open(database: &redb::Database, bounds: ReadSessionBounds) -> ProllyPortResult<Self> {
+    pub(super) fn open(database: &redb::Database, bounds: ReadSessionBounds) -> StorageBoundaryResult<Self> {
         let transaction = database
             .begin_read()
             .map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?;
@@ -43,7 +43,7 @@ impl LocalReadSession {
 }
 
 impl ProllyReadSession for LocalReadSession {
-    fn read_block(&mut self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>> {
+    fn read_block(&mut self, node_ref: &PageRef) -> StorageBoundaryResult<Option<Vec<u8>>> {
         if self.exhausted {
             return Err(read_session_error("prolly-read-session-exhausted", "the read session bounds are exhausted"));
         }
@@ -91,6 +91,29 @@ impl ProllyReadSession for LocalReadSession {
     }
 }
 
-pub(super) fn read_session_error(code: &'static str, detail: &'static str) -> ProllyPortError {
-    ProllyPortError::new(code, detail, false)
+pub(super) fn read_session_error(code: &'static str, detail: &'static str) -> StorageBoundaryError {
+    StorageBoundaryError::new(code, detail, crate::OutcomeCertainty::Definite)
+}
+
+/// Classify a storage failure over the phase and kind of the operation.
+///
+/// The adapter does not hand-assign the unknown flag: the pure classifier
+/// decides, so a commit failure reports an unknown outcome and a read, codec,
+/// or validation failure does not.
+pub(crate) fn classified_port_error(
+    code: &'static str,
+    phase: MerklePortPhase,
+    kind: MerklePortFailureKind,
+    error: impl std::fmt::Display,
+) -> StorageBoundaryError {
+    let outcome = classify_port_failure(phase, kind);
+    StorageBoundaryError::new(
+        code,
+        error.to_string(),
+        if outcome.is_unknown() {
+            crate::OutcomeCertainty::Unknown
+        } else {
+            crate::OutcomeCertainty::Definite
+        },
+    )
 }

@@ -116,24 +116,23 @@ pub(crate) const fn usize_to_u64(value: usize) -> u64 {
 pub fn validate_interest_pattern(
     pattern_value: &RuntimeValue,
     max_pattern_bytes: u64,
-) -> Result<RuntimePattern, FederatedDataspaceError> {
+) -> Result<RuntimePattern, FederatedError> {
     let actual_bytes = pattern_value.canonical_bytes().len();
     let effective_limit = match usize::try_from(max_pattern_bytes) {
         Ok(limit) => limit.min(MAX_INTEREST_PATTERN_BYTES),
         Err(_) => MAX_INTEREST_PATTERN_BYTES,
     };
     if actual_bytes > effective_limit {
-        return Err(FederatedDataspaceError::PatternExceededBounds {
+        return Err(FederatedError::PatternExceededBounds {
             actual_bytes,
             max_bytes: effective_limit,
         });
     }
-    let parsed = RuntimePattern::from_observe_value(pattern_value).map_err(|err| {
-        FederatedDataspaceError::InvalidInterestPattern {
+    let parsed =
+        RuntimePattern::from_observe_value(pattern_value).map_err(|err| FederatedError::InvalidInterestPattern {
             detail: format!("{err}"),
-        }
-    })?;
-    parsed.validate().map_err(|err| FederatedDataspaceError::InvalidInterestPattern {
+        })?;
+    parsed.validate().map_err(|err| FederatedError::InvalidInterestPattern {
         detail: format!("{err}"),
     })?;
     Ok(parsed)
@@ -142,19 +141,19 @@ pub fn validate_interest_pattern(
 /// Extracts the top-level symbol record label of a [`RuntimeValue`], if it is a symbol-labelled
 /// Preserves record.
 pub fn value_record_label(value: &RuntimeValue) -> Option<&str> {
-    type PackedValue = molten_preserves_core::model::PackedValue;
+    type Packed = molten_preserves_core::model::PackedValue;
     match value.as_packed() {
-        PackedValue::Record(record) => record.label.as_symbol(),
-        PackedValue::Boolean(_)
-        | PackedValue::Double(_)
-        | PackedValue::SignedInteger(_)
-        | PackedValue::String(_)
-        | PackedValue::ByteString(_)
-        | PackedValue::Symbol(_)
-        | PackedValue::Sequence(_)
-        | PackedValue::Set(_)
-        | PackedValue::Dictionary(_)
-        | PackedValue::Embedded(_) => None,
+        Packed::Record(record) => record.label.as_symbol(),
+        Packed::Boolean(_)
+        | Packed::Double(_)
+        | Packed::SignedInteger(_)
+        | Packed::String(_)
+        | Packed::ByteString(_)
+        | Packed::Symbol(_)
+        | Packed::Sequence(_)
+        | Packed::Set(_)
+        | Packed::Dictionary(_)
+        | Packed::Embedded(_) => None,
     }
 }
 
@@ -163,23 +162,23 @@ pub fn admit_assertion_against_grant(
     grant: &FederatedNamespaceGrant,
     assertion: &FederatedAssertion,
     now_tick: u64,
-) -> Result<(), FederatedDataspaceError> {
+) -> Result<(), FederatedError> {
     if grant.peer_node != assertion.origin_node {
-        return Err(FederatedDataspaceError::UnauthorizedOperation {
+        return Err(FederatedError::UnauthorizedOperation {
             peer_node: assertion.origin_node.clone(),
             action: "assert",
             detail: format!("grant belongs to peer `{}`", grant.peer_node),
         });
     }
     if !grant.can_assert {
-        return Err(FederatedDataspaceError::UnauthorizedOperation {
+        return Err(FederatedError::UnauthorizedOperation {
             peer_node: assertion.origin_node.clone(),
             action: "assert",
             detail: "grant does not permit Assert".into(),
         });
     }
     if grant.is_expired_at(now_tick) {
-        return Err(FederatedDataspaceError::UnauthorizedOperation {
+        return Err(FederatedError::UnauthorizedOperation {
             peer_node: assertion.origin_node.clone(),
             action: "assert",
             detail: format!("grant expired at tick {} (now={now_tick})", grant.expires_tick),
@@ -188,21 +187,21 @@ pub fn admit_assertion_against_grant(
     if let Some(cap) = assertion.capability_id.as_deref()
         && cap != grant.capability_id
     {
-        return Err(FederatedDataspaceError::UnauthorizedOperation {
+        return Err(FederatedError::UnauthorizedOperation {
             peer_node: assertion.origin_node.clone(),
             action: "assert",
             detail: format!("capability_id `{cap}` does not match grant `{}`", grant.capability_id),
         });
     }
     let Some(label) = value_record_label(&assertion.value) else {
-        return Err(FederatedDataspaceError::UnauthorizedOperation {
+        return Err(FederatedError::UnauthorizedOperation {
             peer_node: assertion.origin_node.clone(),
             action: "assert",
             detail: "assertion value must be a symbol-labelled Preserves record".into(),
         });
     };
     if !grant.allowed_record_labels.contains(label) {
-        return Err(FederatedDataspaceError::UnauthorizedOperation {
+        return Err(FederatedError::UnauthorizedOperation {
             peer_node: assertion.origin_node.clone(),
             action: "assert",
             detail: format!("record namespace `{label}` is outside grant scope"),
@@ -217,23 +216,23 @@ pub fn admit_observer_against_grant(
     observer: &FederatedObserver,
     pattern: &RuntimePattern,
     now_tick: u64,
-) -> Result<(), FederatedDataspaceError> {
+) -> Result<(), FederatedError> {
     if grant.peer_node != observer.observer_node {
-        return Err(FederatedDataspaceError::UnauthorizedOperation {
+        return Err(FederatedError::UnauthorizedOperation {
             peer_node: observer.observer_node.clone(),
             action: "observe",
             detail: format!("grant belongs to peer `{}`", grant.peer_node),
         });
     }
     if !grant.can_observe {
-        return Err(FederatedDataspaceError::UnauthorizedOperation {
+        return Err(FederatedError::UnauthorizedOperation {
             peer_node: observer.observer_node.clone(),
             action: "observe",
             detail: "grant does not permit Observe".into(),
         });
     }
     if grant.is_expired_at(now_tick) {
-        return Err(FederatedDataspaceError::UnauthorizedOperation {
+        return Err(FederatedError::UnauthorizedOperation {
             peer_node: observer.observer_node.clone(),
             action: "observe",
             detail: format!("grant expired at tick {} (now={now_tick})", grant.expires_tick),
@@ -242,7 +241,7 @@ pub fn admit_observer_against_grant(
     match pattern {
         RuntimePattern::Record { label, .. } => {
             if !grant.allowed_record_labels.contains(label) {
-                return Err(FederatedDataspaceError::UnauthorizedOperation {
+                return Err(FederatedError::UnauthorizedOperation {
                     peer_node: observer.observer_node.clone(),
                     action: "observe",
                     detail: format!("record pattern namespace `{label}` is outside grant scope"),
@@ -252,14 +251,14 @@ pub fn admit_observer_against_grant(
         }
         RuntimePattern::Exact(value) => {
             let Some(label) = value_record_label(value) else {
-                return Err(FederatedDataspaceError::UnauthorizedOperation {
+                return Err(FederatedError::UnauthorizedOperation {
                     peer_node: observer.observer_node.clone(),
                     action: "observe",
                     detail: "exact observe pattern must be a symbol-labelled Preserves record".into(),
                 });
             };
             if !grant.allowed_record_labels.contains(label) {
-                return Err(FederatedDataspaceError::UnauthorizedOperation {
+                return Err(FederatedError::UnauthorizedOperation {
                     peer_node: observer.observer_node.clone(),
                     action: "observe",
                     detail: format!("exact pattern namespace `{label}` is outside grant scope"),
@@ -269,7 +268,7 @@ pub fn admit_observer_against_grant(
         }
         RuntimePattern::Wildcard { .. } => {
             if !grant.allow_wildcard_observe {
-                return Err(FederatedDataspaceError::UnauthorizedOperation {
+                return Err(FederatedError::UnauthorizedOperation {
                     peer_node: observer.observer_node.clone(),
                     action: "observe",
                     detail: "wildcard observe is denied for namespace-scoped grant".into(),

@@ -81,7 +81,7 @@ pub fn declared_effect_for_request<'a, V>(
 }
 
 /// One diagnostic per capability the declared effect requires and the request does not carry.
-pub fn missing_capability_diagnostics<V>(effect: &DeclaredEffect, request: &EffectRequest<V>) -> Vec<String> {
+pub fn missing_grant_diagnostics<V>(effect: &DeclaredEffect, request: &EffectRequest<V>) -> Vec<String> {
     effect
         .capability_refs
         .iter()

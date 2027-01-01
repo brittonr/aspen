@@ -3,8 +3,8 @@ use molten_core::world_replay::*;
 use super::super::*;
 
 pub(super) fn payload_map(
-    payloads: &[WorldReplayMemberPayload],
-) -> molten_node_host::error::Result<std::collections::BTreeMap<&str, &WorldReplayMemberPayload>> {
+    payloads: &[PlaybackMemberPayload],
+) -> molten_node_host::error::Result<std::collections::BTreeMap<&str, &PlaybackMemberPayload>> {
     let mut map = std::collections::BTreeMap::new();
     for payload in payloads {
         if map.insert(payload.object_ref.as_str(), payload).is_some() {
@@ -28,7 +28,7 @@ pub(super) fn validate_dependency_refs(dependency_refs: &[String]) -> molten_nod
 
 pub(super) fn publish_exact(
     port: &mut dyn WorldReplayReceiptPort,
-    record: &CanonicalWorldReplayRecord,
+    record: &CanonicalPlaybackEntry,
 ) -> molten_node_host::error::Result<()> {
     let published_ref = port.publish(record)?;
     if published_ref != record.record_ref {

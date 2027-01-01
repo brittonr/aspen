@@ -49,7 +49,7 @@ pub(super) fn coordination_live_time_profile() -> crate::fabric_time::TimeProfil
 pub fn recreate_coordination_live_clock(
     runtime: &mut super::CoordinationRuntime,
     authority_refs: &[String],
-) -> crate::failures::Result<molten_coordination_core::regime::CoordinationClockTransition> {
+) -> crate::failures::Result<molten_coordination_core::regime::ControlClockTransition> {
     transition_coordination_clock(runtime, super::pacing::CoordinationClock::live()?, authority_refs)
 }
 
@@ -60,7 +60,7 @@ pub(super) fn transition_coordination_clock(
     runtime: &mut super::CoordinationRuntime,
     clock: super::pacing::CoordinationClock,
     authority_refs: &[String],
-) -> crate::failures::Result<molten_coordination_core::regime::CoordinationClockTransition> {
+) -> crate::failures::Result<molten_coordination_core::regime::ControlClockTransition> {
     clock.verify_live_provenance()?;
     if !runtime.clock().is_live() {
         return Err(crate::failures::Failure::invalid_harness(
@@ -76,7 +76,7 @@ pub(super) fn transition_coordination_clock(
 /// that sample and the restart, but it never expires a lease early.
 pub(super) fn live_shared_reading(
     retiring: &super::pacing::CoordinationClock,
-    state: &molten_coordination_core::committed::CoordinationState,
+    state: &molten_coordination_core::committed::ControlState,
     next: &super::pacing::CoordinationClock,
 ) -> crate::failures::Result<molten_coordination_core::chronology::SharedClockReading> {
     let super::pacing::ClockSource::Live(next_live) = &next.source else {
@@ -107,10 +107,10 @@ pub(super) fn commit_clock_transition(
     authority_refs: &[String],
     read_shared: impl FnOnce(
         &super::pacing::CoordinationClock,
-        &molten_coordination_core::committed::CoordinationState,
+        &molten_coordination_core::committed::ControlState,
         &super::pacing::CoordinationClock,
     ) -> crate::failures::Result<molten_coordination_core::chronology::SharedClockReading>,
-) -> crate::failures::Result<molten_coordination_core::regime::CoordinationClockTransition> {
+) -> crate::failures::Result<molten_coordination_core::regime::ControlClockTransition> {
     let screen = crate::quorum::TextCommandScreen;
     let next = molten_coordination_core::regime::AdmittedClock {
         clock,

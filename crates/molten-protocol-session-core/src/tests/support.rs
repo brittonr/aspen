@@ -85,8 +85,8 @@ pub fn names(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_string()).collect()
 }
 
-pub fn comm(from_role: &str, to_role: &str, label: &str, payload_tag: &str) -> ProtocolCommInput {
-    ProtocolCommInput {
+pub fn comm(from_role: &str, to_role: &str, label: &str, payload_tag: &str) -> CommInput {
+    CommInput {
         from_role: from_role.to_string(),
         to_role: to_role.to_string(),
         label: label.to_string(),
@@ -100,11 +100,11 @@ pub fn content_ref(byte: char) -> String {
 
 /// Registries for roles `client` and `server`, labels `request`, `response`, `ok`, and `retry`,
 /// and payloads `request` and `response`.
-pub fn registries() -> ProtocolRegistries {
+pub fn registries() -> SymbolRegistries {
     let payloads = ["request", "response"]
         .iter()
         .enumerate()
-        .map(|(index, tag)| ProtocolPayload {
+        .map(|(index, tag)| PayloadSpec {
             tag: (*tag).to_string(),
             schema_ref: content_ref('a'),
             payload_id: u32::try_from(index).expect("fixture payload id"),

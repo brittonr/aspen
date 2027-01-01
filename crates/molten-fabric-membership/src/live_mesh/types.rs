@@ -116,10 +116,10 @@ pub struct RaftEpochCommitProof {
 
 /// Raft-committed authoritative membership and placement epoch.
 /// Only this state confers membership or placement authority inside
-/// [`super::MeshMembershipProvider`].
+/// [`super::LiveRosterSource`].
 // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AuthoritativeMembershipEpoch {
+pub struct AuthoritativeRosterEpoch {
     pub membership_epoch: u64,
     pub placement_epoch: u64,
     pub commit_proof: RaftEpochCommitProof,
@@ -142,7 +142,7 @@ pub struct LivenessWindowConfig {
 }
 
 /// Placement authority decision bound strictly to a Raft-committed
-/// [`AuthoritativeMembershipEpoch`].
+/// [`AuthoritativeRosterEpoch`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlacementAuthorityDecision {
     pub membership_epoch: u64,
@@ -153,7 +153,7 @@ pub struct PlacementAuthorityDecision {
     pub outcome: crate::PlacementOutcome,
 }
 
-/// Typed fail-closed errors returned by [`super::MeshMembershipProvider`].
+/// Typed fail-closed errors returned by [`super::LiveRosterSource`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum LiveMeshError {
@@ -226,7 +226,7 @@ impl std::fmt::Display for LiveMeshError {
 
 impl std::error::Error for LiveMeshError {}
 
-impl From<LiveMeshError> for molten_transport_fabric::fabric::FabricPortError {
+impl From<LiveMeshError> for molten_transport_fabric::fabric::BoundaryError {
     fn from(err: LiveMeshError) -> Self {
         Self::malformed(err.to_string())
     }

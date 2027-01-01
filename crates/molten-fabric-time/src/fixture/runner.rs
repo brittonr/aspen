@@ -235,7 +235,7 @@ pub(super) fn run_report(
 
 pub(super) fn run_live_scheduler_scenario(profile: &Profile) -> molten_node_host::error::Result<Event> {
     let context =
-        ExtensionTimeContext::for_application(FIXTURE_SERVICE_ID.to_string(), FIXTURE_GENERATION, &profile.profile);
+        ExtensionClockContext::for_application(FIXTURE_SERVICE_ID.to_string(), FIXTURE_GENERATION, &profile.profile);
     let mut owner =
         SchedulerRuntime::activate(context, profile.profile.clone(), ThreadSchedulerWakeAdapter::default())?;
     let key = runnable_key("live-wakeup", owner.next_occurrence_sequence()?);

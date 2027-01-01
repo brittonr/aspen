@@ -19,7 +19,7 @@ fn execution_receipt_pairs_stages_past_the_last_stage_receipt_with_none() {
         diagnostics: &[],
         checks: &[],
     };
-    let value = job_execution_receipt_value(input).expect("execution receipt");
+    let value = execution_receipt_value(input).expect("execution receipt");
     let receipt = fields(&value, "job-execution-receipt-v1", 16);
     let stages = record_sequence_values(&receipt[10], "stages").expect("stages");
     assert_eq!(stages[0], record("stage", vec![string("a"), optional_ref_value(Some(&stage_receipts[0]))]));
@@ -28,7 +28,7 @@ fn execution_receipt_pairs_stages_past_the_last_stage_receipt_with_none() {
     let bound = record_ref_sequence(&receipt[14], "refs").expect("refs");
     assert!(bound.contains(&admission.plan_ref));
     assert!(bound.contains(&content_ref("run")));
-    let decision = refusal(job_execution_receipt_value(ExecutionReceiptValueInput {
+    let decision = refusal(execution_receipt_value(ExecutionReceiptValueInput {
         decision: "maybe",
         ..input
     }));
@@ -65,7 +65,7 @@ fn receipt_bindings_report_each_mismatch() {
     assert!(diagnostics.is_empty());
     assert!(checks.iter().all(|(_, status)| *status == "pass"));
     assert_eq!(checks.len(), 4);
-    let denied = JobAdmissionReceipt {
+    let denied = AdmissionReceipt {
         decision: "deny".into(),
         job_ref: content_ref("other"),
         ..admission
@@ -104,7 +104,7 @@ fn admission_readiness_reports_each_missing_condition() {
     check_admission_readiness(&ready, &mut diagnostics, &mut checks);
     assert!(diagnostics.is_empty());
     assert!(checks.iter().all(|(_, status)| *status == "pass"));
-    let unready = JobAdmissionReceipt {
+    let unready = AdmissionReceipt {
         authority_receipt_refs: Vec::new(),
         ..admission_receipt(&request, "deny", &[])
     };

@@ -8,7 +8,7 @@ pub(super) struct PeerHandle {
 }
 
 /// Live Iroh QUIC transport for one Raft voter.
-pub struct IrohRaftTransport {
+pub struct IrohPeerTransport {
     pub(super) endpoint: super::driver::QuicEndpoint,
     pub(super) local_addr: std::net::SocketAddr,
     pub(super) key: crate::protocol::ClusterKey,
@@ -21,9 +21,9 @@ pub struct IrohRaftTransport {
     pub(super) tasks: Vec<tokio::task::JoinHandle<()>>,
 }
 
-impl std::fmt::Debug for IrohRaftTransport {
+impl std::fmt::Debug for IrohPeerTransport {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("IrohRaftTransport")
+        f.debug_struct("IrohPeerTransport")
             .field("local_addr", &self.local_addr)
             .field("relay_policy", &self.relay_policy)
             .field("peer_count", &self.peers.len())
@@ -31,7 +31,7 @@ impl std::fmt::Debug for IrohRaftTransport {
     }
 }
 
-impl IrohRaftTransport {
+impl IrohPeerTransport {
     /// Actual bound UDP socket address (useful when `bind_addr` used port `0`).
     #[must_use]
     pub const fn local_addr(&self) -> std::net::SocketAddr {
@@ -57,7 +57,7 @@ impl IrohRaftTransport {
     }
 
     /// Enqueue an outbound frame to `frame.envelope.to` without blocking the Raft step loop.
-    pub fn send(&self, frame: &crate::protocol::RuntimeFrame) {
+    pub fn send(&self, frame: &crate::protocol::WireFrame) {
         if self.isolated.load(std::sync::atomic::Ordering::Acquire)
             || self.shutdown.load(std::sync::atomic::Ordering::Acquire)
         {
@@ -82,17 +82,17 @@ impl IrohRaftTransport {
     /// payload). Automatically evicts and reconnects once if a cached connection broke.
     pub async fn send_frame_with_digest_ack(
         &self,
-        frame: &crate::protocol::RuntimeFrame,
+        frame: &crate::protocol::WireFrame,
         timeout: std::time::Duration,
-    ) -> Result<[u8; super::COMPACT_DIGEST_ACK_BYTES], crate::member::RuntimeError> {
+    ) -> Result<[u8; super::COMPACT_DIGEST_ACK_BYTES], crate::member::NodeError> {
         if self.isolated.load(std::sync::atomic::Ordering::Acquire) {
-            return Err(crate::member::RuntimeError::Transport("transport is isolated".to_owned()));
+            return Err(crate::member::NodeError::Transport("transport is isolated".to_owned()));
         }
         if self.shutdown.load(std::sync::atomic::Ordering::Acquire) {
-            return Err(crate::member::RuntimeError::ShuttingDown);
+            return Err(crate::member::NodeError::ShuttingDown);
         }
         let Some(peer) = self.peers.get(&frame.envelope.to) else {
-            return Err(crate::member::RuntimeError::Transport(format!("unknown peer '{}'", frame.envelope.to)));
+            return Err(crate::member::NodeError::Transport(format!("unknown peer '{}'", frame.envelope.to)));
         };
         let encoded = crate::protocol::encode_frame(&self.key, frame)?;
         let (conn, was_reused) = self

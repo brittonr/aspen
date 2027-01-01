@@ -6,7 +6,7 @@ pub(in super::super) struct WasmExecutionEvidenceInput<'a> {
     pub(in super::super) suite: &'a super::super::model::Suite,
     pub(in super::super) step: &'a crate::testbed::nucleus::CoreStep,
     pub(in super::super) position: usize,
-    pub(in super::super) decision: &'a crate::engine::AdmissionDecision,
+    pub(in super::super) decision: &'a crate::engine::GateDecision,
     pub(in super::super) actor_input: &'a preserves::IOValue,
     pub(in super::super) runtime_events: &'a [preserves::IOValue],
 }
@@ -106,7 +106,7 @@ fn validate_wasm_receipt_operation(
     position: usize,
     receipt: &preserves::Record<preserves::Value<preserves::IOValue>>,
 ) -> crate::failures::Result<()> {
-    let operation = crate::testbed::nucleus::AdmissionRequest::from_step(step).action.as_str().to_string();
+    let operation = crate::testbed::nucleus::GateRequest::from_step(step).action.as_str().to_string();
     let expected_export = super::super::executors::introspect::wasm_executor_export_name(&operation);
     let export = super::super::model::fields::required_record_string(&receipt[3], "export", "Wasm execution export")?;
     if export != expected_export {

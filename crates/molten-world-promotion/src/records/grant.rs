@@ -9,9 +9,7 @@ const CLOSURE_RECORD: &str = "world-promotion-intent-closure";
 /// field is length-delimited by the encoding, and the target record's label is the grant's
 /// action, so distinct grants never share signing bytes.
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
-pub fn canonical_promotion_grant(
-    grant: &RolloutPermit,
-) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
+pub fn canonical_rollout_permit(grant: &RolloutPermit) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
     canonical(molten_preserves_shell::record(GRANT_RECORD, vec![
         molten_preserves_shell::string(WORLD_PROMOTION_GRANT_SCHEMA),
         named("branch-id", string(grant.branch_id.as_str())),
@@ -19,7 +17,7 @@ pub fn canonical_promotion_grant(
         named("policy-ref", string(grant.policy_ref.as_str())),
         named("generation", number(grant.generation)),
         named("admitted", boolean(grant.admitted)),
-        named("target", grant_target(&grant.target)),
+        named("target", permit_target(&grant.target)),
         named("nonce", string(grant.nonce.as_str())),
         named("expires-at", number(grant.expires_at)),
     ]))
@@ -29,7 +27,7 @@ pub fn canonical_promotion_grant(
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
 pub fn canonical_intent_closure(
     closure: &crate::SignedIntentClosure,
-) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
+) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
     canonical(molten_preserves_shell::record(CLOSURE_RECORD, vec![
         molten_preserves_shell::string(WORLD_PROMOTION_INTENT_CLOSURE_SCHEMA),
         named("operation-ref", string(&closure.operation_ref)),
@@ -41,7 +39,7 @@ pub fn canonical_intent_closure(
     ]))
 }
 
-fn grant_target(target: &RolloutPermitTarget) -> preserves::IOValue {
+fn permit_target(target: &RolloutPermitTarget) -> preserves::IOValue {
     let fields = match target {
         RolloutPermitTarget::Promote { candidate_head } => {
             vec![named("candidate-head", string(candidate_head.as_str()))]

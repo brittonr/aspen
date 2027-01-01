@@ -81,18 +81,20 @@ fn informer_snapshot_with_wrong_final_cursor_is_not_current() {
 #[test]
 fn cross_scope_selector_denied_without_authority() {
     assert_eq!(
-        validate_selector_authority(&selector(true, &[]), false, &[]),
+        validate_selector_authority(&selector(true, &[]), CrossScopeAuthority::Denied, &[]),
         Err(ResourceError::Denied(Denial::CrossScopeSelector))
     );
-    validate_selector_authority(&selector(true, &[]), true, &[]).expect("cross-scope authority");
+    validate_selector_authority(&selector(true, &[]), CrossScopeAuthority::Allowed, &[])
+        .expect("cross-scope authority");
 }
 
 #[test]
 fn label_selectors_require_label_authority() {
     let authority = ["app".to_string()];
-    validate_selector_authority(&selector(false, &["app"]), false, &authority).expect("authorized label");
+    validate_selector_authority(&selector(false, &["app"]), CrossScopeAuthority::Denied, &authority)
+        .expect("authorized label");
     assert_eq!(
-        validate_selector_authority(&selector(false, &["app", "tier"]), false, &authority),
+        validate_selector_authority(&selector(false, &["app", "tier"]), CrossScopeAuthority::Denied, &authority),
         Err(ResourceError::Denied(Denial::UnauthorizedLabelSelector {
             key: "tier".to_string()
         }))

@@ -7,9 +7,9 @@ struct RevokingAuthority {
 }
 
 impl DagAuthorityPort for RevokingAuthority {
-    fn observe_authority(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagAuthorityObservation> {
+    fn observe_authority(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<AuthorityObservation> {
         self.observations += 1;
-        Ok(DagAuthorityObservation {
+        Ok(AuthorityObservation {
             authority_ref: digest('7'),
             plan_ref: plan.plan_ref.clone(),
             epoch_ref: plan.epoch_ref.clone(),
@@ -27,8 +27,8 @@ struct ReleasingResources {
 }
 
 impl DagResourcePort for ReleasingResources {
-    fn reserve(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagResourceObservation> {
-        Ok(DagResourceObservation {
+    fn reserve(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<ResourceObservation> {
+        Ok(ResourceObservation {
             reservation_ref: digest('8'),
             plan_ref: plan.plan_ref.clone(),
             admitted: true,
@@ -39,9 +39,9 @@ impl DagResourcePort for ReleasingResources {
         &mut self,
         plan: &GraphPullPlan,
         reservation_ref: &str,
-    ) -> molten_node_host::error::Result<DagResourceObservation> {
+    ) -> molten_node_host::error::Result<ResourceObservation> {
         self.confirmations += 1;
-        Ok(DagResourceObservation {
+        Ok(ResourceObservation {
             reservation_ref: reservation_ref.to_string(),
             plan_ref: plan.plan_ref.clone(),
             admitted: self.confirmations <= self.held_confirmations,
@@ -53,7 +53,7 @@ fn run_with<A: DagAuthorityPort, R: DagResourcePort>(
     authority: &mut A,
     resources: &mut R,
     transport: &mut Transport,
-) -> molten_node_host::error::Result<DagSyncOutcome> {
+) -> molten_node_host::error::Result<GraphTransferOutcome> {
     let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut content = Content { corrupt: false };
     let mut progress = Progress {
@@ -63,7 +63,7 @@ fn run_with<A: DagAuthorityPort, R: DagResourcePort>(
     };
     let mut observations = Observations { events: events.clone() };
     let mut receipts = Receipts { events, count: 0 };
-    run_dag_sync(&graph(), request(), DagSyncPorts {
+    run_graph_transfer(&graph(), request(), GraphTransferPorts {
         authority,
         resources,
         transport,

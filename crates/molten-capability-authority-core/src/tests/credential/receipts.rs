@@ -76,10 +76,10 @@ fn ucan_receipt_parser_denies_failing_checks_and_an_unbound_decision() {
 // r[verify molten.authority.no_std_capability_authority_kernel]
 #[test]
 fn imported_tokens_deny_and_reject_a_non_canonical_ref() {
-    let denial = imported_token_authority_denial(&test_ref("token"), "node-control").expect("denial");
+    let denial = imported_token_denial(&test_ref("token"), "node-control").expect("denial");
     assert_eq!(denial.decision, "deny");
     assert_eq!(denial.receipt_ref, canonical_hash(&denial.value));
-    assert!(imported_token_authority_denial("blake3:short", "node-control").is_err());
+    assert!(imported_token_denial("blake3:short", "node-control").is_err());
 }
 
 // r[verify molten.claim_authority.subject_selectors]

@@ -6,7 +6,7 @@ use super::*;
 fn facade_generation_receipts_bind_admitted_manifest_and_non_claims() {
     let manifest_value = request_response_manifest_value().expect("manifest");
     let install = install_protocol_manifest_value(&manifest_value).expect("install");
-    let receipt = generate_protocol_facade_receipt(ProtocolFacadeGenerationInput {
+    let receipt = generate_protocol_facade_receipt(FacadeGenerationInput {
         install_receipt: install.value.clone(),
         generator_ref: test_ref("facade-generator"),
         artifact_ref: test_ref("facade-artifact"),
@@ -25,18 +25,18 @@ fn facade_generation_receipts_bind_admitted_manifest_and_non_claims() {
 
 #[test]
 fn facade_generation_denies_non_projectable_install_without_endpoints() {
-    let global = protocol_global_script_value(&[ProtocolCommInput {
+    let global = protocol_global_script_value(&[CommInput {
         from_role: "client".to_string(),
         to_role: "client".to_string(),
         label: "loop".to_string(),
         payload_tag: "loop".to_string(),
     }])
     .expect("global");
-    let manifest_value = protocol_manifest_value(&ProtocolManifestInput {
+    let manifest_value = protocol_manifest_value(&ExchangeManifestInput {
         protocol_id: "proto:facade-bad".to_string(),
         roles: vec!["client".to_string()],
         labels: vec!["loop".to_string()],
-        payloads: vec![ProtocolPayloadInput {
+        payloads: vec![PayloadInput {
             tag: "loop".to_string(),
             schema_ref: test_ref("loop-schema"),
         }],
@@ -48,7 +48,7 @@ fn facade_generation_denies_non_projectable_install_without_endpoints() {
     .expect("manifest");
     let install = install_protocol_manifest_value(&manifest_value).expect("install");
     assert_eq!(install.decision, "deny");
-    let receipt = generate_protocol_facade_receipt(ProtocolFacadeGenerationInput {
+    let receipt = generate_protocol_facade_receipt(FacadeGenerationInput {
         install_receipt: install.value,
         generator_ref: test_ref("facade-generator"),
         artifact_ref: test_ref("facade-artifact"),
@@ -65,7 +65,7 @@ fn facade_sans_io_send_matches_projected_runtime_without_shell_effects() {
     let lifecycle = request_response_lifecycle().expect("lifecycle");
     let expected_send = &lifecycle.operations[0];
     let client0 = &lifecycle.initial_states[0];
-    let facade = evaluate_protocol_facade_transition(ProtocolFacadeTransitionInput {
+    let facade = evaluate_protocol_facade_transition(FacadeStepInput {
         operation: "send".to_string(),
         state: client0.value.clone(),
         peer: Some("server".to_string()),
@@ -94,7 +94,7 @@ fn facade_sans_io_send_matches_projected_runtime_without_shell_effects() {
 fn facade_transition_denies_wrong_label_missing_evidence_and_replay() {
     let lifecycle = request_response_lifecycle().expect("lifecycle");
     let client0 = &lifecycle.initial_states[0];
-    let wrong_label = evaluate_protocol_facade_transition(ProtocolFacadeTransitionInput {
+    let wrong_label = evaluate_protocol_facade_transition(FacadeStepInput {
         operation: "send".to_string(),
         state: client0.value.clone(),
         peer: Some("server".to_string()),
@@ -117,7 +117,7 @@ fn facade_transition_denies_wrong_label_missing_evidence_and_replay() {
             .any(|diagnostic| diagnostic.contains(PROTOCOL_TRANSITION_SEND_MISMATCH))
     );
 
-    let missing_evidence = evaluate_protocol_facade_transition(ProtocolFacadeTransitionInput {
+    let missing_evidence = evaluate_protocol_facade_transition(FacadeStepInput {
         operation: "send".to_string(),
         state: client0.value.clone(),
         peer: Some("server".to_string()),
@@ -136,7 +136,7 @@ fn facade_transition_denies_wrong_label_missing_evidence_and_replay() {
 
     let server_after_receive = lifecycle.operations[1].next_state.as_ref().expect("server next");
     let request_message = lifecycle.operations[0].message.as_ref().expect("request message");
-    let replay = evaluate_protocol_facade_transition(ProtocolFacadeTransitionInput {
+    let replay = evaluate_protocol_facade_transition(FacadeStepInput {
         operation: "receive".to_string(),
         state: server_after_receive.value.clone(),
         peer: None,
@@ -156,13 +156,13 @@ fn facade_transition_denies_wrong_label_missing_evidence_and_replay() {
 
 #[test]
 fn facade_payload_access_is_role_scoped_and_evidence_bound() {
-    let payload = ProtocolLocatedPayload {
+    let payload = LocatedPayload {
         owner_role: "client".to_string(),
         payload_tag: "request".to_string(),
         payload_ref: test_ref("payload"),
     };
     let evidence = vec![test_ref("payload-evidence")];
-    let allowed = evaluate_protocol_facade_payload_access(ProtocolFacadePayloadAccessInput {
+    let allowed = evaluate_protocol_facade_payload_access(FacadePayloadAccessInput {
         payload: &payload,
         local_role: "client",
         expected_payload_tag: "request",
@@ -172,7 +172,7 @@ fn facade_payload_access_is_role_scoped_and_evidence_bound() {
     assert_eq!(allowed.decision, "pass");
     assert_eq!(allowed.payload_ref.as_deref(), Some(payload.payload_ref.as_str()));
 
-    let wrong_role = evaluate_protocol_facade_payload_access(ProtocolFacadePayloadAccessInput {
+    let wrong_role = evaluate_protocol_facade_payload_access(FacadePayloadAccessInput {
         payload: &payload,
         local_role: "server",
         expected_payload_tag: "request",
@@ -183,7 +183,7 @@ fn facade_payload_access_is_role_scoped_and_evidence_bound() {
     assert!(wrong_role.payload_ref.is_none());
     assert!(wrong_role.diagnostics.iter().any(|diagnostic| diagnostic.contains("owner role mismatch")));
 
-    let missing_evidence = evaluate_protocol_facade_payload_access(ProtocolFacadePayloadAccessInput {
+    let missing_evidence = evaluate_protocol_facade_payload_access(FacadePayloadAccessInput {
         payload: &payload,
         local_role: "client",
         expected_payload_tag: "request",
@@ -199,11 +199,11 @@ fn facade_dependency_boundary_rejects_chorus_import_drift() {
     // r[verify molten.choreography.chorus_design_reference]
     let cargo_lock =
         std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.lock")).expect("read Cargo.lock");
-    let clean = protocol_facade_dependency_boundary_diagnostics(
+    let clean = facade_dependency_boundary_diagnostics(
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")),
         &cargo_lock,
     );
     assert!(clean.is_empty());
-    let drift = protocol_facade_dependency_boundary_diagnostics("chorus_lib = \"0.1\"", "");
+    let drift = facade_dependency_boundary_diagnostics("chorus_lib = \"0.1\"", "");
     assert!(drift.iter().any(|diagnostic| diagnostic.contains("chorus_lib")));
 }

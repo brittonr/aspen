@@ -89,7 +89,8 @@ fn parsers_deny_malformed_shapes_with_the_shell_messages() {
 // r[verify molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 #[test]
 fn parsers_deny_malformed_fields_with_the_shell_messages() {
-    let reveal = reveal_receipt_value(&reveal_input(Some(r("encrypted")), true, false)).expect("reveal");
+    let reveal =
+        reveal_receipt_value(&reveal_input(Some(r("encrypted")), RevealAuthorityState::Authorized)).expect("reveal");
     let bare = with_field(&reveal, 6, record("plaintext-ref", vec![string("bare")]));
     let expected = "reveal plaintext ref must be <none> or <some \"blake3:...\">";
     assert_eq!(denial(parse_reveal_receipt(&bare)), expected);

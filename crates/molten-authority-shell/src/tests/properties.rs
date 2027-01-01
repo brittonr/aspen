@@ -35,7 +35,7 @@ fn hegel_attenuation_monotonicity_identity_no_authority_and_cleanup(tc: hegel::T
     let scope = format!("scope:{salt}");
     let context_value = context_value(ContextValueInput {
         subject_ref: &subject,
-        capabilities: &[Capability {
+        capabilities: &[Grant {
             capability: "read".to_string(),
             scope: scope.clone(),
             attenuation: "scoped".to_string(),

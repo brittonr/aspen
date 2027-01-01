@@ -9,9 +9,9 @@ pub fn compute_compact_digest_ack(payload: &[u8]) -> [u8; super::COMPACT_DIGEST_
 }
 
 /// Verify a compact 32-byte BLAKE3 digest acknowledgement in constant time.
-pub fn verify_compact_digest_ack(payload: &[u8], ack: &[u8]) -> Result<(), crate::member::RuntimeError> {
+pub fn verify_compact_digest_ack(payload: &[u8], ack: &[u8]) -> Result<(), crate::member::NodeError> {
     let ack_bytes: [u8; super::COMPACT_DIGEST_ACK_BYTES] = ack.try_into().map_err(|_| {
-        crate::member::RuntimeError::Transport(format!(
+        crate::member::NodeError::Transport(format!(
             "compact digest ACK length mismatch: expected {}, got {}",
             super::COMPACT_DIGEST_ACK_BYTES,
             ack.len()
@@ -19,7 +19,7 @@ pub fn verify_compact_digest_ack(payload: &[u8], ack: &[u8]) -> Result<(), crate
     })?;
     let expected = blake3::hash(payload);
     if expected != blake3::Hash::from_bytes(ack_bytes) {
-        return Err(crate::member::RuntimeError::Transport("compact digest ACK mismatch".to_owned()));
+        return Err(crate::member::NodeError::Transport("compact digest ACK mismatch".to_owned()));
     }
     Ok(())
 }
@@ -38,24 +38,24 @@ pub(super) async fn send_bi_with_digest_ack(
     bytes: &[u8],
     timeout: std::time::Duration,
     counters: &super::TransportCounters,
-) -> Result<[u8; super::COMPACT_DIGEST_ACK_BYTES], crate::member::RuntimeError> {
+) -> Result<[u8; super::COMPACT_DIGEST_ACK_BYTES], crate::member::NodeError> {
     let (mut send, mut recv) = tokio::time::timeout(timeout, conn.open_bi())
         .await
-        .map_err(|_| crate::member::RuntimeError::Timeout("timed out opening pooled bidirectional stream".to_owned()))?
-        .map_err(|err| crate::member::RuntimeError::Transport(format!("open pooled bi stream: {err}")))?;
+        .map_err(|_| crate::member::NodeError::Timeout("timed out opening pooled bidirectional stream".to_owned()))?
+        .map_err(|err| crate::member::NodeError::Transport(format!("open pooled bi stream: {err}")))?;
     write_framed(&mut send, bytes, timeout)
         .await
-        .map_err(|()| crate::member::RuntimeError::Transport("failed writing pooled frame".to_owned()))?;
+        .map_err(|()| crate::member::NodeError::Transport("failed writing pooled frame".to_owned()))?;
     let ack = read_framed_bounded(&mut recv, super::COMPACT_DIGEST_ACK_BYTES, timeout)
         .await
-        .map_err(|()| crate::member::RuntimeError::Transport("failed reading compact digest ACK".to_owned()))?;
+        .map_err(|()| crate::member::NodeError::Transport("failed reading compact digest ACK".to_owned()))?;
     if let Err(err) = verify_compact_digest_ack(bytes, &ack) {
         counters.digest_acks_rejected.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         return Err(err);
     }
     let digest: [u8; super::COMPACT_DIGEST_ACK_BYTES] = ack
         .try_into()
-        .map_err(|_| crate::member::RuntimeError::Transport("compact digest ACK length mismatch".to_owned()))?;
+        .map_err(|_| crate::member::NodeError::Transport("compact digest ACK length mismatch".to_owned()))?;
     counters.digest_acks_verified.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     Ok(digest)
 }

@@ -10,7 +10,7 @@ pub(super) const EXPECTED_RESERVATIONS: usize = 1;
 pub(super) struct TestState {
     pub _temporary: cap_tempfile::TempDir,
     pub storage: molten_node_host::node_state::Scope,
-    pub store: LocalWorldPromotionStore,
+    pub store: LocalRolloutLedger,
 }
 
 pub(super) fn test_state(request: &RolloutRequest) -> TestState {
@@ -19,7 +19,7 @@ pub(super) fn test_state(request: &RolloutRequest) -> TestState {
         molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
     root.create_layout().expect("state layout");
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
-    let mut store = LocalWorldPromotionStore::open(&storage).expect("promotion store");
+    let mut store = LocalRolloutLedger::open(&storage).expect("promotion store");
     seed_head(&mut store, request);
     TestState {
         _temporary: temporary,
@@ -28,7 +28,7 @@ pub(super) fn test_state(request: &RolloutRequest) -> TestState {
     }
 }
 
-pub(super) fn promotion_request() -> RolloutRequest {
+pub(super) fn rollout_request() -> RolloutRequest {
     let policy_ref = WorldHeadPolicyRef::new(reference("promotion-policy")).expect("policy ref");
     RolloutRequest {
         operation_ref: WorldPromotionOperationRef::new(reference("promotion-operation")).expect("operation ref"),
@@ -97,10 +97,7 @@ pub(super) struct Receipts {
 }
 
 impl WorldPromotionReceiptPort for Receipts {
-    fn publish_promotion_receipt(
-        &mut self,
-        _receipt: &CanonicalWorldPromotionRecord,
-    ) -> molten_node_host::error::Result<()> {
+    fn publish_promotion_receipt(&mut self, _receipt: &CanonicalRolloutRecord) -> molten_node_host::error::Result<()> {
         self.events.borrow_mut().push("receipt");
         self.count = self.count.saturating_add(1);
         Ok(())
@@ -122,8 +119,8 @@ impl WorldPromotionCommitPort for UnknownTransaction {
     fn commit_promotion(
         &mut self,
         _plan: &RolloutBlueprint,
-        _canonical_plan: &CanonicalWorldPromotionRecord,
-        _reservations: &[CanonicalWorldPromotionRecord],
+        _canonical_plan: &CanonicalRolloutRecord,
+        _reservations: &[CanonicalRolloutRecord],
         _facts: &RolloutTransactionFacts,
     ) -> molten_node_host::error::Result<RolloutCommitObservation> {
         Ok(RolloutCommitObservation::OutcomeUnknown)
@@ -139,7 +136,7 @@ impl WorldPromotionCommitPort for UnknownTransaction {
     fn read_promotion_identity(
         &self,
         _operation_ref: &WorldPromotionOperationRef,
-    ) -> molten_node_host::error::Result<Option<StoredPromotionIdentity>> {
+    ) -> molten_node_host::error::Result<Option<StoredRolloutIdentity>> {
         Ok(None)
     }
 }
@@ -203,7 +200,7 @@ impl WorldPromotionTransitionPort for UnknownTransaction {
         })
     }
 
-    fn apply_operator_mutation(&mut self, _mutation: &WorldOperatorMutation) -> molten_node_host::error::Result<()> {
+    fn apply_operator_mutation(&mut self, _mutation: &OperatorMutation) -> molten_node_host::error::Result<()> {
         Ok(())
     }
 }
@@ -212,7 +209,7 @@ pub(super) fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-fn seed_head(store: &mut LocalWorldPromotionStore, request: &RolloutRequest) {
+fn seed_head(store: &mut LocalRolloutLedger, request: &RolloutRequest) {
     let state = TipState {
         branch_id: request.branch_id.clone(),
         branch_class: request.branch_class,
@@ -230,22 +227,20 @@ fn seed_head(store: &mut LocalWorldPromotionStore, request: &RolloutRequest) {
         currentness: TipCurrentnessClass::RelativeToObservedStore,
     };
     let statement_ref = WorldHeadStatementRef::new(reference("seed-statement")).expect("statement ref");
-    let receipt = molten_world_head::canonical_world_head_transition_receipt(
-        &molten_world_head::WorldHeadTransitionReceiptInput {
-            decision: "admitted",
-            plan: Some(&plan),
-            claim_ref: &claim_ref,
-            statement_ref: &statement_ref,
-            authentication_decision_ref: &reference("seed-authentication"),
-            authority_ref: &reference("seed-authority"),
-            issue_codes: &[],
-        },
-    )
+    let receipt = molten_world_head::canonical_tip_transition_receipt(&molten_world_head::TipTransitionReceiptInput {
+        decision: "admitted",
+        plan: Some(&plan),
+        claim_ref: &claim_ref,
+        statement_ref: &statement_ref,
+        authentication_decision_ref: &reference("seed-authentication"),
+        authority_ref: &reference("seed-authority"),
+        issue_codes: &[],
+    })
     .expect("seed receipt");
     let outcome = store
         .head_store_mut()
         .apply_transition(&plan, &receipt, |_observed| {
-            Ok(molten_world_head::WorldHeadFreshAdmission {
+            Ok(molten_world_head::TipFreshAdmission {
                 authentication_passed: true,
                 authority: TipAuthorityObservation {
                     authority_ref: WorldHeadAuthorityRef::new(reference("seed-authority")).expect("authority ref"),
@@ -256,7 +251,7 @@ fn seed_head(store: &mut LocalWorldPromotionStore, request: &RolloutRequest) {
             })
         })
         .expect("seed head");
-    assert_eq!(outcome, molten_world_head::WorldHeadMutationOutcome::Applied);
+    assert_eq!(outcome, molten_world_head::TipMutationOutcome::Applied);
 }
 
 fn intent(label: &str, class: RolloutIntentReleaseClass) -> RolloutEffectIntent {

@@ -8,11 +8,11 @@ const MAX_INTENT_MATERIAL_BYTES: u64 = 1 << 16;
 const BLAKE3_PREFIX: &str = "blake3:";
 
 /// Intent material addressed by the BLAKE3 of its canonical Preserves bytes.
-pub struct LocalIntentMaterial {
+pub struct LocalIntentArchive {
     storage: molten_node_host::node_state::Scope,
 }
 
-impl LocalIntentMaterial {
+impl LocalIntentArchive {
     pub const fn from_storage(storage: molten_node_host::node_state::Scope) -> Self {
         Self { storage }
     }
@@ -22,16 +22,16 @@ impl LocalIntentMaterial {
     /// differ from its address is reported, never overwritten.
     pub fn publish(
         &mut self,
-        material: &super::WorldEffectIntentMaterial,
+        material: &super::EffectIntentPayload,
     ) -> molten_node_host::error::Result<molten_core::world_promotion::WorldEffectIntentRef> {
-        let canonical = super::canonical_intent_material(material)?;
+        let canonical = super::canonical_intent_payload(material)?;
         let intent_ref = molten_core::world_promotion::WorldEffectIntentRef::new(canonical.record_ref.clone())
             .map_err(|error| {
                 molten_node_host::error::Failure::invalid_harness(format!(
                     "invalid intent material reference: {error:?}"
                 ))
             })?;
-        let path = material_path(&intent_ref)?;
+        let path = archive_path(&intent_ref)?;
         if self.storage.try_exists(&path)? {
             return if self.storage.read(&path, MAX_INTENT_MATERIAL_BYTES)? == canonical.bytes {
                 Ok(intent_ref)
@@ -54,16 +54,16 @@ impl LocalIntentMaterial {
         &self,
         intent_ref: &molten_core::world_promotion::WorldEffectIntentRef,
     ) -> molten_node_host::error::Result<Option<molten_core::world_promotion::RolloutEffectIntent>> {
-        let path = material_path(intent_ref)?;
+        let path = archive_path(intent_ref)?;
         if !self.storage.try_exists(&path)? {
             return Ok(None);
         }
         let bytes = self.storage.read(&path, MAX_INTENT_MATERIAL_BYTES)?;
-        Ok(super::parse_intent_material(&bytes).ok().filter(|intent| intent.intent_ref == *intent_ref))
+        Ok(super::parse_intent_payload(&bytes).ok().filter(|intent| intent.intent_ref == *intent_ref))
     }
 }
 
-fn material_path(
+fn archive_path(
     intent_ref: &molten_core::world_promotion::WorldEffectIntentRef,
 ) -> molten_node_host::error::Result<molten_node_host::node_state::RelativePath> {
     let digest = intent_ref.as_str().strip_prefix(BLAKE3_PREFIX).ok_or_else(|| {
@@ -80,8 +80,8 @@ mod tests {
         format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
     }
 
-    fn intent() -> super::super::WorldEffectIntentMaterial {
-        super::super::WorldEffectIntentMaterial {
+    fn intent() -> super::super::EffectIntentPayload {
+        super::super::EffectIntentPayload {
             semantic_ref: molten_core::world_promotion::WorldSemanticIntentRef::new(reference("semantic"))
                 .expect("semantic"),
             handler_ref: molten_core::world_promotion::WorldPromotionHandlerRef::new(reference("handler"))
@@ -92,11 +92,11 @@ mod tests {
         }
     }
 
-    fn store() -> (cap_tempfile::TempDir, LocalIntentMaterial) {
+    fn store() -> (cap_tempfile::TempDir, LocalIntentArchive) {
         let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
         let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
         root.create_layout().expect("state layout");
-        let material = LocalIntentMaterial::from_storage(
+        let material = LocalIntentArchive::from_storage(
             root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage"),
         );
         (temporary, material)
@@ -104,7 +104,7 @@ mod tests {
 
     // r[verify molten.world_promotion.transaction]
     #[test]
-    fn published_material_reads_back_under_its_content_address() {
+    fn published_archive_reads_back_under_its_content_address() {
         let (_temporary, mut material) = store();
         let intent_ref = material.publish(&intent()).expect("publish");
         assert_eq!(material.publish(&intent()).expect("idempotent publish"), intent_ref);
@@ -116,7 +116,7 @@ mod tests {
 
     // r[verify molten.world_promotion.transaction]
     #[test]
-    fn missing_tampered_or_readdressed_material_is_unavailable() {
+    fn missing_tampered_or_readdressed_archive_is_unavailable() {
         let (_temporary, mut material) = store();
         let intent_ref = material.publish(&intent()).expect("publish");
         let absent = molten_core::world_promotion::WorldEffectIntentRef::new(reference("absent")).expect("absent ref");
@@ -125,12 +125,12 @@ mod tests {
         let mut other = intent();
         other.adapter_ref =
             molten_core::world_promotion::WorldPromotionAdapterRef::new(reference("other-adapter")).expect("adapter");
-        let other_bytes = super::super::canonical_intent_material(&other).expect("other material").bytes;
-        material.storage.write(&material_path(&intent_ref).expect("path"), &other_bytes).expect("readdress");
+        let other_bytes = super::super::canonical_intent_payload(&other).expect("other material").bytes;
+        material.storage.write(&archive_path(&intent_ref).expect("path"), &other_bytes).expect("readdress");
         assert!(material.read(&intent_ref).expect("read readdressed").is_none());
         assert!(material.publish(&intent()).is_err());
 
-        material.storage.write(&material_path(&intent_ref).expect("path"), b"tampered").expect("tamper");
+        material.storage.write(&archive_path(&intent_ref).expect("path"), b"tampered").expect("tamper");
         assert!(material.read(&intent_ref).expect("read tampered").is_none());
     }
 }

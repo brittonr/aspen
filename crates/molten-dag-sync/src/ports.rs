@@ -1,7 +1,7 @@
 use molten_core::dag_sync::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagAuthorityObservation {
+pub struct AuthorityObservation {
     pub authority_ref: String,
     pub plan_ref: DagPlanRef,
     pub epoch_ref: DagEpochRef,
@@ -10,14 +10,14 @@ pub struct DagAuthorityObservation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagResourceObservation {
+pub struct ResourceObservation {
     pub reservation_ref: String,
     pub plan_ref: DagPlanRef,
     pub admitted: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagTransportEnvelope {
+pub struct TransportEnvelope {
     pub object_ref: GraphObjectRef,
     pub assigned_peer: Option<GraphPeerId>,
     pub encoded_bytes: u64,
@@ -26,18 +26,18 @@ pub struct DagTransportEnvelope {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum DagTransferOutcome {
-    Received(DagTransportEnvelope),
+pub enum TransferOutcome {
+    Received(TransportEnvelope),
     Deferred(String),
     Cancelled(String),
 }
 
 pub trait DagAuthorityPort {
-    fn observe_authority(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagAuthorityObservation>;
+    fn observe_authority(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<AuthorityObservation>;
 }
 
 pub trait DagResourcePort {
-    fn reserve(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagResourceObservation>;
+    fn reserve(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<ResourceObservation>;
 
     /// Re-observes an existing reservation before each object fetch without reserving again; a
     /// released or replaced reservation must report `admitted: false` or a different ref.
@@ -45,11 +45,11 @@ pub trait DagResourcePort {
         &mut self,
         plan: &GraphPullPlan,
         reservation_ref: &str,
-    ) -> molten_node_host::error::Result<DagResourceObservation>;
+    ) -> molten_node_host::error::Result<ResourceObservation>;
 }
 
 pub trait DagTransportPort {
-    fn request(&mut self, request: &GraphFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome>;
+    fn request(&mut self, request: &GraphFetchRequest) -> molten_node_host::error::Result<TransferOutcome>;
 }
 
 // r[impl molten.dag_sync.content_adapter_boundary]
@@ -57,7 +57,7 @@ pub trait DagContentVerificationPort {
     fn verify(
         &mut self,
         plan: &GraphPullPlan,
-        envelope: &DagTransportEnvelope,
+        envelope: &TransportEnvelope,
         authority_ref: &str,
     ) -> molten_node_host::error::Result<GraphResponseObservation>;
 }
@@ -69,12 +69,12 @@ pub trait DagProgressPort {
 }
 
 pub trait DagObservationPort {
-    fn publish_response(&mut self, response: &super::CanonicalDagRecord) -> molten_node_host::error::Result<()>;
-    fn publish_progress(&mut self, progress: &super::CanonicalDagRecord) -> molten_node_host::error::Result<()>;
+    fn publish_response(&mut self, response: &super::CanonicalGraphEntry) -> molten_node_host::error::Result<()>;
+    fn publish_progress(&mut self, progress: &super::CanonicalGraphEntry) -> molten_node_host::error::Result<()>;
 }
 
 pub trait DagReceiptPort {
-    fn publish_receipt(&mut self, receipt: &super::CanonicalDagRecord) -> molten_node_host::error::Result<()>;
+    fn publish_receipt(&mut self, receipt: &super::CanonicalGraphEntry) -> molten_node_host::error::Result<()>;
 }
 
 pub const DAG_SYNC_PORT_ID: &str = "molten.extension.dag-sync";
@@ -82,7 +82,7 @@ pub const DAG_SYNC_PORT_VERSION: &str = "v1";
 pub const DAG_SYNC_OPERATION: &str = "sync";
 
 // r[impl molten.dag_sync.fabric_admission]
-pub fn dag_sync_port_descriptor(
+pub fn transfer_descriptor(
     profile_ref: &str,
     conformance_refs: &[String],
 ) -> molten_node_host::error::Result<molten_transport_fabric::fabric::FabricPortDescriptor> {
@@ -105,8 +105,8 @@ pub fn dag_sync_port_descriptor(
         version: DAG_SYNC_PORT_VERSION.to_string(),
         class: molten_transport_fabric::fabric::FabricPortClass::Transport,
         operation_classes: vec![DAG_SYNC_OPERATION.to_string()],
-        input_schema_refs: vec![dag_sync_request_schema_ref()?],
-        output_schema_refs: vec![dag_sync_receipt_schema_ref()?],
+        input_schema_refs: vec![transfer_request_schema_ref()?],
+        output_schema_refs: vec![transfer_receipt_schema_ref()?],
         authority_requirements: vec![
             molten_transport_fabric::fabric::FabricAuthority::Transport,
             molten_transport_fabric::fabric::FabricAuthority::Policy,
@@ -130,7 +130,7 @@ pub fn dag_sync_port_descriptor(
     })
 }
 
-pub fn dag_sync_request_schema_ref() -> molten_node_host::error::Result<String> {
+pub fn transfer_request_schema_ref() -> molten_node_host::error::Result<String> {
     schema_ref("molten-dag-sync-request-v1", &[
         "roots",
         "strategy",
@@ -143,7 +143,7 @@ pub fn dag_sync_request_schema_ref() -> molten_node_host::error::Result<String> 
         "bounds",
     ])
 }
-pub fn dag_sync_receipt_schema_ref() -> molten_node_host::error::Result<String> {
+pub fn transfer_receipt_schema_ref() -> molten_node_host::error::Result<String> {
     schema_ref("molten-dag-sync-receipt-v1", &[
         "decision",
         "plan",

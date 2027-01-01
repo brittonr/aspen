@@ -135,7 +135,7 @@ pub struct FleetAcceleratorGresDescriptor {
 #[derive(Clone)]
 #[derive(PartialEq)]
 #[derive(Eq)]
-pub struct FleetComputeViewSummary {
+pub struct FleetResourceViewSummary {
     pub id: String,
     pub granularity: String,
     pub backing_pools: Vec<String>,
@@ -147,7 +147,7 @@ pub struct FleetComputeViewSummary {
 #[derive(Clone)]
 #[derive(PartialEq)]
 #[derive(Eq)]
-pub struct FleetComputeOfferV1 {
+pub struct FleetResourceOfferV1 {
     pub schema: String,
     pub host_id: String,
     pub revision: u64,
@@ -162,5 +162,5 @@ pub struct FleetComputeOfferV1 {
     pub warm_model_digests: std::collections::BTreeSet<String>,
     pub kv_cache_prefixes: std::collections::BTreeSet<String>,
     pub peer_links: Vec<FleetInterconnectLink>,
-    pub views: Vec<FleetComputeViewSummary>,
+    pub views: Vec<FleetResourceViewSummary>,
 }

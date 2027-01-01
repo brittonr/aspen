@@ -66,8 +66,8 @@ impl RequestParts {
         }
     }
 
-    fn input(&self) -> JobWorkerRequestValueInput<'_> {
-        JobWorkerRequestValueInput {
+    fn input(&self) -> WorkerRequestValueInput<'_> {
+        WorkerRequestValueInput {
             job_ref: &self.refs[0],
             target_peer: "peer:target",
             stage_ids: &self.stage_ids,
@@ -83,53 +83,53 @@ impl RequestParts {
     }
 }
 
-fn worker_request() -> JobWorkerRequest {
-    let value = job_worker_request_value(RequestParts::new().input()).expect("request value");
-    parse_job_worker_request_value(&value, &CanonicalOrder).expect("request")
+fn worker_request() -> WorkerRequest {
+    let value = worker_request_value(RequestParts::new().input()).expect("request value");
+    parse_worker_request_value(&value, &CanonicalOrder).expect("request")
 }
 
 #[test]
 fn request_round_trips_and_refuses_bad_fields() {
     let parts = RequestParts::new();
-    let value = job_worker_request_value(parts.input()).expect("request value");
-    let request = parse_job_worker_request_value(&value, &CanonicalOrder).expect("request");
+    let value = worker_request_value(parts.input()).expect("request value");
+    let request = parse_worker_request_value(&value, &CanonicalOrder).expect("request");
     assert_eq!(request.request_ref, canonical_hash(&value));
     assert_eq!(request.stage_ids, parts.stage_ids);
     let mut authority = vec![test_ref("authority-a"), test_ref("authority-b")];
     authority.sort();
     assert_eq!(request.authority_refs, authority);
     assert_eq!(request.clone().map_values(&mut |value| Ok::<_, ()>(value)), Ok(request.clone()));
-    assert_eq!(parse_job_worker_request_value(&request.value, &CanonicalOrder), Ok(request));
+    assert_eq!(parse_worker_request_value(&request.value, &CanonicalOrder), Ok(request));
     let bad_stages = vec!["bad stage".to_string()];
-    let bad_input = JobWorkerRequestValueInput {
+    let bad_input = WorkerRequestValueInput {
         stage_ids: &bad_stages,
         ..parts.input()
     };
     let expected = "job node id bad stage must use ascii alphanumeric, '-', '_' or '.'";
-    assert_eq!(refusal(job_worker_request_value(bad_input)), expected);
-    let empty_peer = JobWorkerRequestValueInput {
+    assert_eq!(refusal(worker_request_value(bad_input)), expected);
+    let empty_peer = WorkerRequestValueInput {
         target_peer: "",
         ..parts.input()
     };
-    assert_eq!(refusal(job_worker_request_value(empty_peer)), "job worker target peer cannot be empty");
+    assert_eq!(refusal(worker_request_value(empty_peer)), "job worker target peer cannot be empty");
 }
 
 #[test]
 fn request_parser_refuses_ambient_tokens_schema_and_missing_checks() {
-    let value = job_worker_request_value(RequestParts::new().input()).expect("request value");
+    let value = worker_request_value(RequestParts::new().input()).expect("request value");
     let peer = record("target-peer", vec![symbol("host-path")]);
     let ambient = with_field(&value, "job-worker-request-v1", REQUEST_ARITY, 2, peer);
     let expected = "job worker request contains mobile/ambient token host-path";
-    assert_eq!(refusal(parse_job_worker_request_value(&ambient, &CanonicalOrder)), expected);
+    assert_eq!(refusal(parse_worker_request_value(&ambient, &CanonicalOrder)), expected);
     let short = record("job-worker-request-v1", vec![symbol("command")]);
     let expected = "job worker request contains mobile/ambient token command";
-    assert_eq!(refusal(parse_job_worker_request_value(&short, &CanonicalOrder)), expected);
+    assert_eq!(refusal(parse_worker_request_value(&short, &CanonicalOrder)), expected);
     let wrong_label = record("job-worker-result-v1", Vec::new());
-    let wrong_label = refusal(parse_job_worker_request_value(&wrong_label, &CanonicalOrder));
+    let wrong_label = refusal(parse_worker_request_value(&wrong_label, &CanonicalOrder));
     assert_eq!(wrong_label, "expected <job-worker-request-v1 ...>");
     let schema = with_field(&value, "job-worker-request-v1", REQUEST_ARITY, 0, string("other"));
     let expected = "unsupported job worker request schema other; expected molten.job-dag.worker-request.v1";
-    assert_eq!(refusal(parse_job_worker_request_value(&schema, &CanonicalOrder)), expected);
+    assert_eq!(refusal(parse_worker_request_value(&schema, &CanonicalOrder)), expected);
     let partial = passing_checks(&[
         "target-admission-required",
         "loopback-execution-required",
@@ -137,7 +137,7 @@ fn request_parser_refuses_ambient_tokens_schema_and_missing_checks() {
     ]);
     let missing = with_field(&value, "job-worker-request-v1", REQUEST_ARITY, REQUEST_CHECKS, partial);
     let expected = "job worker request missing remote-dataspace-carrier check";
-    assert_eq!(refusal(parse_job_worker_request_value(&missing, &CanonicalOrder)), expected);
+    assert_eq!(refusal(parse_worker_request_value(&missing, &CanonicalOrder)), expected);
 }
 
 #[test]
@@ -149,14 +149,14 @@ fn assignment_and_status_bind_the_delivery() {
         envelope_ref: &envelope_ref,
         operation_ref: &operation_ref,
     };
-    let assignment = job_worker_assignment_value(&request, binding);
+    let assignment = worker_assignment_value(&request, binding);
     let from_peer = record("from-peer", vec![string("peer:coordinator")]);
     assert_eq!(field(&assignment, "job-worker-assignment-v1", ASSIGNMENT_ARITY, 5), from_peer);
     let moved = DeliveryBinding {
         operation_ref: &envelope_ref,
         ..binding
     };
-    assert_ne!(canonical_hash(&assignment), canonical_hash(&job_worker_assignment_value(&request, moved)));
+    assert_ne!(canonical_hash(&assignment), canonical_hash(&worker_assignment_value(&request, moved)));
     let status = WorkerStatusValueInput {
         request: &request,
         delivery: binding,
@@ -165,7 +165,7 @@ fn assignment_and_status_bind_the_delivery() {
         diagnostics: &[],
         checks: &[("worker-admitted", "pass")],
     };
-    let value = job_worker_status_value(status).expect("status");
+    let value = worker_status_value(status).expect("status");
     let mut refs = vec![request.request_ref.clone(), envelope_ref.clone(), operation_ref.clone()];
     refs.sort();
     let bound = record("refs", vec![refs_sequence(&refs)]);
@@ -179,15 +179,15 @@ fn assignment_and_status_bind_the_delivery() {
         diagnostics: &[],
         checks: &[("worker-admitted", "pass")],
     };
-    assert_eq!(job_worker_status_value(unit_status), Ok(value));
+    assert_eq!(worker_status_value(unit_status), Ok(value));
     let unknown = WorkerStatusValueInput {
         state: "paused",
         ..status
     };
-    assert_eq!(refusal(job_worker_status_value(unknown)), "unsupported job worker state paused");
+    assert_eq!(refusal(worker_status_value(unknown)), "unsupported job worker state paused");
 }
 
-fn result_for(request: &JobWorkerRequest, outputs: &[String]) -> JobWorkerResult {
+fn result_for(request: &WorkerRequest, outputs: &[String]) -> WorkerResult {
     let receipts = worker_stage_receipts(&request.stage_ids, &[test_ref("s1"), test_ref("s2"), test_ref("s3")]);
     let stage_receipts = receipts.expect("stage receipts");
     let delivery_log_ref = test_ref("delivery-log");
@@ -202,7 +202,7 @@ fn result_for(request: &JobWorkerRequest, outputs: &[String]) -> JobWorkerResult
         diagnostics: &[],
         checks: &[("worker-ran", "pass")],
     };
-    parse_job_worker_result_value(&job_worker_result_value(input).expect("result value")).expect("result")
+    parse_worker_result_value(&worker_result_value(input).expect("result value")).expect("result")
 }
 
 #[test]
@@ -233,21 +233,21 @@ fn result_round_trips_and_refuses_bad_decision_and_refs() {
         diagnostics: &[],
         checks: &[],
     };
-    assert_eq!(refusal(job_worker_result_value(input)), "unsupported job worker decision maybe");
+    assert_eq!(refusal(worker_result_value(input)), "unsupported job worker decision maybe");
     let malformed = vec!["output".to_string()];
     let malformed_input = WorkerResultValueInput {
         decision: "pass",
         output_refs: &malformed,
         ..input
     };
-    let bad_output = refusal(job_worker_result_value(malformed_input));
+    let bad_output = refusal(worker_result_value(malformed_input));
     assert!(
         bad_output.starts_with("job worker output ref must be a canonical blake3 content ref"),
         "{bad_output}"
     );
     let unchecked = with_field(&result.value, "job-worker-result-v1", RESULT_ARITY, RESULT_CHECKS, passing_checks(&[]));
     let expected = "job worker result missing canonical-result check";
-    assert_eq!(refusal(parse_job_worker_result_value(&unchecked)), expected);
+    assert_eq!(refusal(parse_worker_result_value(&unchecked)), expected);
 }
 
 #[test]
@@ -265,16 +265,16 @@ fn receipt_round_trips_and_refuses_bad_decision_operation_and_refs() {
         diagnostics: &[],
         checks: &[],
     };
-    let receipt = parse_job_worker_receipt_value(&job_worker_receipt_value(input).expect("receipt")).expect("parse");
+    let receipt = parse_worker_receipt_value(&worker_receipt_value(input).expect("receipt")).expect("parse");
     assert_eq!(receipt.request_ref.as_deref(), Some(request.request_ref.as_str()));
-    let anonymous = job_worker_receipt_value(WorkerReceiptValueInput { request: None, ..input }).expect("receipt");
-    assert_eq!(parse_job_worker_receipt_value(&anonymous).expect("parse").job_ref, None);
+    let anonymous = worker_receipt_value(WorkerReceiptValueInput { request: None, ..input }).expect("receipt");
+    assert_eq!(parse_worker_receipt_value(&anonymous).expect("parse").job_ref, None);
     let bad_decision = WorkerReceiptValueInput {
         decision: "accept",
         ..input
     };
-    assert_eq!(refusal(job_worker_receipt_value(bad_decision)), "unsupported job worker decision accept");
-    let bad_assignment = refusal(job_worker_receipt_value(WorkerReceiptValueInput {
+    assert_eq!(refusal(worker_receipt_value(bad_decision)), "unsupported job worker decision accept");
+    let bad_assignment = refusal(worker_receipt_value(WorkerReceiptValueInput {
         assignment_ref: "x",
         ..input
     }));
@@ -285,5 +285,5 @@ fn receipt_round_trips_and_refuses_bad_decision_operation_and_refs() {
     let plan = record("operation", vec![string("plan")]);
     let operation = with_field(&receipt.value, "job-worker-receipt-v1", RECEIPT_ARITY, 1, plan);
     let expected = "unsupported job worker receipt operation plan";
-    assert_eq!(refusal(parse_job_worker_receipt_value(&operation)), expected);
+    assert_eq!(refusal(parse_worker_receipt_value(&operation)), expected);
 }

@@ -13,7 +13,7 @@ fn shadow_runtime() -> ShadowRuntimeSpec {
     }
 }
 
-fn five_node_cluster() -> (Vec<RecordedNodeTrace>, Vec<ShadowNodeReplayObservation>) {
+fn five_node_cohort() -> (Vec<RecordedNodeTrace>, Vec<ShadowNodePlaybackObservation>) {
     let nodes = ["aspen1", "aspen2", "aspen3", "aspen4", "aspen5"];
     let traces = nodes
         .iter()
@@ -32,7 +32,7 @@ fn five_node_cluster() -> (Vec<RecordedNodeTrace>, Vec<ShadowNodeReplayObservati
     let observations = nodes
         .iter()
         .enumerate()
-        .map(|(i, node)| ShadowNodeReplayObservation {
+        .map(|(i, node)| ShadowNodePlaybackObservation {
             node_id: (*node).to_string(),
             observed_shadow_state_hash: hex_hash(&format!("shadow-state-{node}")),
             replayed_events: 1_000 + (i as u64) * 50,
@@ -50,15 +50,15 @@ fn five_node_cluster() -> (Vec<RecordedNodeTrace>, Vec<ShadowNodeReplayObservati
 
 // r[verify aspen.w9.cluster_time_travel]
 #[test]
-fn five_node_cluster_pre_canary_replay_passes_and_is_order_independent() {
+fn five_node_shadow_cohort_playback_passes_and_is_order_independent() {
     let commit_digest = hex_hash("world-commit-wave9-v2");
     let runtime = shadow_runtime();
-    let slo = ClusterSloThresholds::default();
-    let (traces, observations) = five_node_cluster();
+    let slo = CohortSloThresholds::default();
+    let (traces, observations) = five_node_cohort();
 
-    let report_a = evaluate_cluster_pre_canary_replay(&commit_digest, &runtime, &slo, &traces, &observations)
+    let report_a = assess_shadow_cohort_playback(&commit_digest, &runtime, &slo, &traces, &observations)
         .expect("5-node pre-canary replay must pass");
-    verify_cluster_pre_canary_report(&report_a).expect("report verifies");
+    verify_shadow_cohort_report(&report_a).expect("report verifies");
 
     assert!(report_a.canary_rollout_admitted);
     assert_eq!(report_a.node_count, 5);
@@ -70,23 +70,23 @@ fn five_node_cluster_pre_canary_replay_passes_and_is_order_independent() {
     let mut obs_rev = observations;
     traces_rev.reverse();
     obs_rev.reverse();
-    let report_b = evaluate_cluster_pre_canary_replay(&commit_digest, &runtime, &slo, &traces_rev, &obs_rev)
+    let report_b = assess_shadow_cohort_playback(&commit_digest, &runtime, &slo, &traces_rev, &obs_rev)
         .expect("reversed replay must pass");
     assert_eq!(report_a, report_b);
 }
 
 // r[verify aspen.w9.cluster_time_travel]
 #[test]
-fn pre_canary_gate_fails_closed_on_under_5_nodes_divergence_unverified_runtime_or_slo_breach() {
+fn shadow_gate_fails_closed_on_under_5_nodes_divergence_unverified_runtime_or_slo_breach() {
     let commit_digest = hex_hash("world-commit-wave9-v2");
     let runtime = shadow_runtime();
-    let slo = ClusterSloThresholds::default();
-    let (traces, observations) = five_node_cluster();
+    let slo = CohortSloThresholds::default();
+    let (traces, observations) = five_node_cohort();
 
     // 1. Fewer than 5 nodes fails closed.
     assert!(matches!(
-        evaluate_cluster_pre_canary_replay(&commit_digest, &runtime, &slo, &traces[..4], &observations[..4]),
-        Err(ClusterPreCanaryError::InsufficientClusterNodes {
+        assess_shadow_cohort_playback(&commit_digest, &runtime, &slo, &traces[..4], &observations[..4]),
+        Err(ShadowCohortError::InsufficientClusterNodes {
             required: 5,
             observed: 4
         })
@@ -96,16 +96,16 @@ fn pre_canary_gate_fails_closed_on_under_5_nodes_divergence_unverified_runtime_o
     let mut diverged = observations.clone();
     diverged[1].observed_shadow_state_hash = hex_hash("diverged-aspen2-state");
     assert!(matches!(
-        evaluate_cluster_pre_canary_replay(&commit_digest, &runtime, &slo, &traces, &diverged),
-        Err(ClusterPreCanaryError::NodeReplayDivergence { .. })
+        assess_shadow_cohort_playback(&commit_digest, &runtime, &slo, &traces, &diverged),
+        Err(ShadowCohortError::NodeReplayDivergence { .. })
     ));
 
     // 3. Unverified executable-extent or spacewasm fails closed.
     let mut unverified_wasm = observations.clone();
     unverified_wasm[2].spacewasm_verified = false;
     assert!(matches!(
-        evaluate_cluster_pre_canary_replay(&commit_digest, &runtime, &slo, &traces, &unverified_wasm),
-        Err(ClusterPreCanaryError::ShadowRuntimeUnverified {
+        assess_shadow_cohort_playback(&commit_digest, &runtime, &slo, &traces, &unverified_wasm),
+        Err(ShadowCohortError::ShadowRuntimeUnverified {
             runtime: "molten-spacewasm",
             ..
         })
@@ -115,8 +115,8 @@ fn pre_canary_gate_fails_closed_on_under_5_nodes_divergence_unverified_runtime_o
     let mut slo_breach = observations;
     slo_breach[3].linearizability_violations = 1;
     assert!(matches!(
-        evaluate_cluster_pre_canary_replay(&commit_digest, &runtime, &slo, &traces, &slo_breach),
-        Err(ClusterPreCanaryError::SloViolation {
+        assess_shadow_cohort_playback(&commit_digest, &runtime, &slo, &traces, &slo_breach),
+        Err(ShadowCohortError::SloViolation {
             metric: "linearizability_violations",
             ..
         })

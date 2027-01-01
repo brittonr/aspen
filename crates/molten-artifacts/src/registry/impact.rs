@@ -1,6 +1,6 @@
 use super::super::*;
 
-pub fn impact_refs_with_root(root: &CapabilityArtifactRoot, seeds: &[String]) -> Result<Vec<String>> {
+pub fn affected_refs_with_root(root: &CapabilityArtifactRoot, seeds: &[String]) -> Result<Vec<String>> {
     validate_refs(seeds, "artifact impact seed ref")?;
     let db = ensure_index_tables(root)?;
     let mut impacted: std::collections::BTreeSet<String> = seeds.iter().cloned().collect();

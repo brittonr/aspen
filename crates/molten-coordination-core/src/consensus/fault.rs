@@ -4,10 +4,10 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-/// Typed errors returned by [`super::ReplicatedCoordinationState`].
+/// Typed errors returned by [`super::ReplicatedControlState`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ReplicatedCoordinationError {
+pub enum ReplicatedControlError {
     NonMonotonicLogIndex {
         last_applied_index: u64,
         presented_index: u64,
@@ -63,7 +63,7 @@ pub enum ReplicatedCoordinationError {
     SnapshotDecode(String),
 }
 
-impl core::fmt::Display for ReplicatedCoordinationError {
+impl core::fmt::Display for ReplicatedControlError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::NonMonotonicLogIndex {
@@ -127,4 +127,4 @@ impl core::fmt::Display for ReplicatedCoordinationError {
     }
 }
 
-impl core::error::Error for ReplicatedCoordinationError {}
+impl core::error::Error for ReplicatedControlError {}

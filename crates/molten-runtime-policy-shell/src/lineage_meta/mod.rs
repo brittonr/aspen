@@ -3,11 +3,11 @@
 //! Records, build verification and trust admission live in `molten-evidence-proof-core`; this
 //! shell keeps the `preserves::IOValue` signatures and value-carrying types its callers use.
 
+pub use molten_evidence_proof_core::origin::AdvisoryBoundaryDecision;
+pub use molten_evidence_proof_core::origin::AdvisoryBoundaryInput;
 pub use molten_evidence_proof_core::origin::BuildParam;
 pub use molten_evidence_proof_core::origin::BuildRecordInput;
 pub use molten_evidence_proof_core::origin::BuildVerificationBinding;
-pub use molten_evidence_proof_core::origin::EvidenceOnlyBoundaryDecision;
-pub use molten_evidence_proof_core::origin::EvidenceOnlyBoundaryInput;
 pub use molten_evidence_proof_core::origin::ProvenanceProfileThreshold;
 pub use molten_evidence_proof_core::origin::RecordInput;
 pub use molten_evidence_proof_core::origin::TRUST_STATE_POLICY_TRUSTED;
@@ -33,7 +33,7 @@ fn unpack(value: molten_preserves_core::model::PackedValue) -> Result<IoValue> {
 }
 
 fn kernel<T>(result: molten_evidence_proof_core::denial::Result<T>) -> Result<T> {
-    result.map_err(molten_evidence_cluster_shell::proofs::evidence_failure)
+    result.map_err(molten_evidence_cluster_shell::proofs::kernel_failure)
 }
 
 pub fn record_value(input: &RecordInput<'_>) -> Result<IoValue> {
@@ -105,8 +105,8 @@ pub fn summary(value: &IoValue) -> Result<String> {
     kernel(molten_evidence_proof_core::origin::summary(&molten_evidence_cluster_shell::proofs::packed(value)?))
 }
 
-pub fn evaluate_evidence_only_boundary(input: &EvidenceOnlyBoundaryInput<'_>) -> Result<EvidenceOnlyBoundaryDecision> {
-    kernel(molten_evidence_proof_core::origin::evaluate_evidence_only_boundary(input))
+pub fn evaluate_advisory_boundary(input: &AdvisoryBoundaryInput<'_>) -> Result<AdvisoryBoundaryDecision> {
+    kernel(molten_evidence_proof_core::origin::evaluate_advisory_boundary(input))
 }
 
 #[cfg(test)]

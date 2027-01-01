@@ -10,10 +10,10 @@ use crate::prelude::*;
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
 pub fn sign_receipt(input: &SignReceiptInput<'_>) -> Result<molten_preserves_core::model::PackedValue> {
     if input.signer.trim().is_empty() {
-        return Err(EvidenceError::invalid("signer id must not be empty"));
+        return Err(KernelError::invalid("signer id must not be empty"));
     }
     if input.trust_root.trim().is_empty() {
-        return Err(EvidenceError::invalid("signed receipt trust root must not be empty"));
+        return Err(KernelError::invalid("signed receipt trust root must not be empty"));
     }
     let subject_ref = molten_preserves_core::build::canonical_hash(input.receipt);
     let signature = signature_for(input.receipt, input.signer, input.purpose, input.trust_root, input.key);

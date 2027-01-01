@@ -91,19 +91,19 @@ pub(super) fn named_field_value(
     Ok(fields[0].clone())
 }
 
-pub(super) fn snapshot_parse_issue(issue: CheckpointIssue) -> molten_node_host::error::Failure {
+pub(super) fn checkpoint_parse_issue(issue: CheckpointIssue) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("snapshot descriptor parse denied: {issue:?}"))
 }
 
 pub(super) fn canonical(
     kind: CheckpointDigestKind,
     value: preserves::IOValue,
-) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
+) -> molten_node_host::error::Result<CanonicalCheckpointArtifact> {
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     let artifact_ref = identify_checkpoint_artifact(kind, &bytes).map_err(|issue| {
         molten_node_host::error::Failure::invalid_harness(format!("snapshot identity denied: {issue:?}"))
     })?;
-    Ok(CanonicalSnapshotArtifact {
+    Ok(CanonicalCheckpointArtifact {
         artifact_ref,
         value,
         bytes,

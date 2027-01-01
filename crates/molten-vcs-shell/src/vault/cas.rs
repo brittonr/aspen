@@ -1,4 +1,4 @@
-//! [`AspenVcsStore`] lifecycle, BLAKE3 CAS blob storage, and status reporting.
+//! [`AspenRepositoryStore`] lifecycle, BLAKE3 CAS blob storage, and status reporting.
 
 use std::io::Write;
 
@@ -10,17 +10,17 @@ pub const MAX_TRAVERSAL_DEPTH: usize = 64;
 static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Persistent BLAKE3 CAS + Redb-backed VCS store.
-pub struct AspenVcsStore {
+pub struct AspenRepositoryStore {
     pub(super) root_dir: std::path::PathBuf,
     pub(super) blobs_dir: std::path::PathBuf,
     pub(super) tmp_dir: std::path::PathBuf,
     pub(super) db: redb::Database,
-    pub(super) state: molten_vcs_core::VcsStateMachine,
+    pub(super) state: molten_vcs_core::RepositoryStateMachine,
 }
 
-impl AspenVcsStore {
-    /// Opens or initializes an [`AspenVcsStore`] at `root_dir`.
-    pub fn open(root_dir: impl AsRef<std::path::Path>) -> Result<Self, super::fault::VcsStoreError> {
+impl AspenRepositoryStore {
+    /// Opens or initializes an [`AspenRepositoryStore`] at `root_dir`.
+    pub fn open(root_dir: impl AsRef<std::path::Path>) -> Result<Self, super::fault::RepositoryStoreError> {
         let root_dir = root_dir.as_ref().to_path_buf();
         super::fs::ensure_dir_no_symlink(&root_dir)?;
         let blobs_dir = root_dir.join("blobs");
@@ -30,7 +30,7 @@ impl AspenVcsStore {
 
         let db_path = root_dir.join("vcs.redb");
         super::fs::reject_if_symlink(&db_path)?;
-        let db = redb::Database::create(&db_path).map_err(|err| super::fault::VcsStoreError::Database {
+        let db = redb::Database::create(&db_path).map_err(|err| super::fault::RepositoryStoreError::Database {
             context: format!("open {}", db_path.display()),
             message: err.to_string(),
         })?;
@@ -47,16 +47,16 @@ impl AspenVcsStore {
         })
     }
 
-    /// Opens an existing [`AspenVcsStore`] strictly read-only without creating directories,
+    /// Opens an existing [`AspenRepositoryStore`] strictly read-only without creating directories,
     /// creating `vcs.redb`, or starting any write transaction.
-    pub fn open_read_only(root_dir: impl AsRef<std::path::Path>) -> Result<Self, super::fault::VcsStoreError> {
+    pub fn open_read_only(root_dir: impl AsRef<std::path::Path>) -> Result<Self, super::fault::RepositoryStoreError> {
         let root_dir = root_dir.as_ref().to_path_buf();
-        let root_meta = std::fs::symlink_metadata(&root_dir).map_err(|err| super::fault::VcsStoreError::Io {
+        let root_meta = std::fs::symlink_metadata(&root_dir).map_err(|err| super::fault::RepositoryStoreError::Io {
             context: format!("stat store dir {}", root_dir.display()),
             message: err.to_string(),
         })?;
         if root_meta.file_type().is_symlink() || !root_meta.file_type().is_dir() {
-            return Err(super::fault::VcsStoreError::SymlinkRejected {
+            return Err(super::fault::RepositoryStoreError::SymlinkRejected {
                 path: root_dir.display().to_string(),
             });
         }
@@ -67,17 +67,17 @@ impl AspenVcsStore {
         super::fs::reject_if_symlink(&tmp_dir)?;
 
         let db_path = root_dir.join("vcs.redb");
-        let db_meta = std::fs::symlink_metadata(&db_path).map_err(|err| super::fault::VcsStoreError::Io {
+        let db_meta = std::fs::symlink_metadata(&db_path).map_err(|err| super::fault::RepositoryStoreError::Io {
             context: format!("stat store database {}", db_path.display()),
             message: err.to_string(),
         })?;
         if db_meta.file_type().is_symlink() || !db_meta.file_type().is_file() {
-            return Err(super::fault::VcsStoreError::SymlinkRejected {
+            return Err(super::fault::RepositoryStoreError::SymlinkRejected {
                 path: db_path.display().to_string(),
             });
         }
 
-        let db = redb::Database::open(&db_path).map_err(|err| super::fault::VcsStoreError::Database {
+        let db = redb::Database::open(&db_path).map_err(|err| super::fault::RepositoryStoreError::Database {
             context: format!("open read-only {}", db_path.display()),
             message: err.to_string(),
         })?;
@@ -98,29 +98,29 @@ impl AspenVcsStore {
         &self.root_dir
     }
 
-    /// Returns an immutable reference to the in-memory [`molten_vcs_core::VcsStateMachine`].
+    /// Returns an immutable reference to the in-memory [`molten_vcs_core::RepositoryStateMachine`].
     #[must_use]
-    pub const fn state(&self) -> &molten_vcs_core::VcsStateMachine {
+    pub const fn state(&self) -> &molten_vcs_core::RepositoryStateMachine {
         &self.state
     }
 
     /// Returns the path of a CAS blob file `blobs/<2-hex>/<64-hex>`.
     #[must_use]
-    pub fn blob_path(&self, digest: &molten_vcs_core::VcsDigest) -> std::path::PathBuf {
+    pub fn blob_path(&self, digest: &molten_vcs_core::ContentDigest) -> std::path::PathBuf {
         self.blobs_dir.join(digest.shard_prefix()).join(digest.as_str())
     }
 
     /// Stores `bytes` into the BLAKE3 CAS with atomic temp-file + rename and integrity
     /// verification.
-    pub fn put_blob(&self, bytes: &[u8]) -> Result<molten_vcs_core::VcsDigest, super::fault::VcsStoreError> {
+    pub fn put_blob(&self, bytes: &[u8]) -> Result<molten_vcs_core::ContentDigest, super::fault::RepositoryStoreError> {
         if bytes.len() > MAX_BLOB_BYTES {
-            return Err(super::fault::VcsStoreError::Model(molten_vcs_core::VcsModelError::PayloadTooLarge {
+            return Err(super::fault::RepositoryStoreError::Model(molten_vcs_core::ModelError::PayloadTooLarge {
                 kind: "blob".to_string(),
                 actual: bytes.len(),
                 max: MAX_BLOB_BYTES,
             }));
         }
-        let digest = molten_vcs_core::VcsDigest::of_bytes(bytes);
+        let digest = molten_vcs_core::ContentDigest::of_bytes(bytes);
         let shard_dir = self.blobs_dir.join(digest.shard_prefix());
         super::fs::ensure_dir_no_symlink(&shard_dir)?;
 
@@ -129,9 +129,9 @@ impl AspenVcsStore {
         if std::fs::symlink_metadata(&final_path).is_ok() {
             // Verify existing on-disk blob integrity with bounded read before accepting dedup.
             let existing = super::fs::read_regular_file_bounded(&final_path, max_blob_bytes, "blob")?;
-            let actual = molten_vcs_core::VcsDigest::of_bytes(&existing);
+            let actual = molten_vcs_core::ContentDigest::of_bytes(&existing);
             if actual != digest {
-                return Err(super::fault::VcsStoreError::IntegrityMismatch {
+                return Err(super::fault::RepositoryStoreError::IntegrityMismatch {
                     object_kind: "blob",
                     expected: digest,
                     actual,
@@ -151,7 +151,7 @@ impl AspenVcsStore {
             if let Err(cleanup_err) = std::fs::remove_file(&tmp_path)
                 && cleanup_err.kind() != std::io::ErrorKind::NotFound
             {
-                return Err(super::fault::VcsStoreError::Io {
+                return Err(super::fault::RepositoryStoreError::Io {
                     context: format!("{err}; failed to remove temp blob {}", tmp_path.display()),
                     message: cleanup_err.to_string(),
                 });
@@ -163,26 +163,29 @@ impl AspenVcsStore {
 
     /// Reads and BLAKE3-verifies a blob from the CAS. Fails closed on symlinks, oversized files,
     /// or corruption.
-    pub fn get_blob(&self, digest: &molten_vcs_core::VcsDigest) -> Result<Vec<u8>, super::fault::VcsStoreError> {
+    pub fn get_blob(
+        &self,
+        digest: &molten_vcs_core::ContentDigest,
+    ) -> Result<Vec<u8>, super::fault::RepositoryStoreError> {
         let shard_dir = self.blobs_dir.join(digest.shard_prefix());
         super::fs::reject_if_symlink(&shard_dir)?;
         let path = shard_dir.join(digest.as_str());
         if let Err(err) = std::fs::symlink_metadata(&path) {
             if err.kind() == std::io::ErrorKind::NotFound {
-                return Err(super::fault::VcsStoreError::ObjectNotFound {
+                return Err(super::fault::RepositoryStoreError::ObjectNotFound {
                     object_kind: "blob",
                     digest: digest.to_string(),
                 });
             }
-            return Err(super::fault::VcsStoreError::Io {
+            return Err(super::fault::RepositoryStoreError::Io {
                 context: format!("stat CAS blob {}", path.display()),
                 message: err.to_string(),
             });
         }
         let bytes = super::fs::read_regular_file_bounded(&path, MAX_BLOB_BYTES as u64, "blob")?;
-        let actual = molten_vcs_core::VcsDigest::of_bytes(&bytes);
+        let actual = molten_vcs_core::ContentDigest::of_bytes(&bytes);
         if actual != *digest {
-            return Err(super::fault::VcsStoreError::IntegrityMismatch {
+            return Err(super::fault::RepositoryStoreError::IntegrityMismatch {
                 object_kind: "blob",
                 expected: digest.clone(),
                 actual,
@@ -191,11 +194,11 @@ impl AspenVcsStore {
         Ok(bytes)
     }
 
-    /// Returns a read-only [`super::fault::VcsStoreStatus`] summary.
+    /// Returns a read-only [`super::fault::RepositoryStoreStatus`] summary.
     #[must_use]
-    pub fn status(&self) -> super::fault::VcsStoreStatus {
+    pub fn status(&self) -> super::fault::RepositoryStoreStatus {
         let active_workspaces_count = self.state.workspaces.values().filter(|ws| ws.active).count();
-        super::fault::VcsStoreStatus {
+        super::fault::RepositoryStoreStatus {
             schema: "aspen.vcs.status.v1".to_string(),
             store_dir: self.root_dir.display().to_string(),
             last_applied_index: self.state.last_applied_index,
@@ -215,20 +218,20 @@ fn write_and_publish_temp_blob(
     tmp_path: &std::path::Path,
     final_path: &std::path::Path,
     bytes: &[u8],
-    digest: &molten_vcs_core::VcsDigest,
+    digest: &molten_vcs_core::ContentDigest,
     max_blob_bytes: u64,
-) -> Result<(), super::fault::VcsStoreError> {
+) -> Result<(), super::fault::RepositoryStoreError> {
     let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(tmp_path).map_err(|err| {
-        super::fault::VcsStoreError::Io {
+        super::fault::RepositoryStoreError::Io {
             context: format!("create temp blob {}", tmp_path.display()),
             message: err.to_string(),
         }
     })?;
-    file.write_all(bytes).map_err(|err| super::fault::VcsStoreError::Io {
+    file.write_all(bytes).map_err(|err| super::fault::RepositoryStoreError::Io {
         context: format!("write temp blob {}", tmp_path.display()),
         message: err.to_string(),
     })?;
-    file.sync_all().map_err(|err| super::fault::VcsStoreError::Io {
+    file.sync_all().map_err(|err| super::fault::RepositoryStoreError::Io {
         context: format!("sync temp blob {}", tmp_path.display()),
         message: err.to_string(),
     })?;
@@ -236,16 +239,16 @@ fn write_and_publish_temp_blob(
 
     // Re-read & verify temp file BLAKE3 with bounded read before publishing.
     let written = super::fs::read_regular_file_bounded(tmp_path, max_blob_bytes, "blob")?;
-    let actual = molten_vcs_core::VcsDigest::of_bytes(&written);
+    let actual = molten_vcs_core::ContentDigest::of_bytes(&written);
     if &actual != digest {
-        return Err(super::fault::VcsStoreError::IntegrityMismatch {
+        return Err(super::fault::RepositoryStoreError::IntegrityMismatch {
             object_kind: "blob",
             expected: digest.clone(),
             actual,
         });
     }
 
-    std::fs::rename(tmp_path, final_path).map_err(|err| super::fault::VcsStoreError::Io {
+    std::fs::rename(tmp_path, final_path).map_err(|err| super::fault::RepositoryStoreError::Io {
         context: format!("publish CAS blob {}", final_path.display()),
         message: err.to_string(),
     })

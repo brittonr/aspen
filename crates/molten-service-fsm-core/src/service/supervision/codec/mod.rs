@@ -18,8 +18,8 @@ pub(super) const MAX_SUPERVISION_ITEMS: usize = 4096;
 const _: () = assert!(MAX_SUPERVISION_ITEMS <= 100_000);
 
 /// A supervision denial carrying the shell's message.
-pub(super) fn denied(message: impl Into<String>) -> ServiceFsmError {
-    ServiceFsmError::Supervision(message.into())
+pub(super) fn denied(message: impl Into<String>) -> KernelError {
+    KernelError::Supervision(message.into())
 }
 
 /// The fields of `<label ...>` with exactly `arity` fields, or a denial with `message`.
@@ -171,7 +171,7 @@ pub(super) fn validate_optional_ref(reference: Option<&str>, label: &str) -> Res
     reference.map_or(Ok(()), |reference| require_ref(reference, label))
 }
 
-pub(super) fn validate_service_id(value: &str, label: &str) -> Result<()> {
+pub(super) fn validate_unit_id(value: &str, label: &str) -> Result<()> {
     if value.starts_with("svc:") {
         Ok(())
     } else {

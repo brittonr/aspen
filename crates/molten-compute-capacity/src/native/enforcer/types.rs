@@ -1,6 +1,6 @@
-//! Configuration, quota, and isolation plan types for [`super::LiveComputeActuator`].
+//! Configuration, quota, and isolation plan types for [`super::LiveHostActuator`].
 
-/// Authoritative pool capacity and device mapping tracked by [`super::LiveComputeActuator`].
+/// Authoritative pool capacity and device mapping tracked by [`super::LiveHostActuator`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PoolQuota {
     pub pool_id: String,
@@ -12,7 +12,7 @@ pub struct PoolQuota {
     pub device_index: Option<u32>,
 }
 
-/// Configuration for [`super::LiveComputeActuator`].
+/// Configuration for [`super::LiveHostActuator`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActuatorConfig {
     pub cgroup_root: Option<std::path::PathBuf>,

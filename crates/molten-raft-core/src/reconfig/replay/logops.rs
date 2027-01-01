@@ -6,6 +6,14 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+/// Whether configuration log entries after a snapshot boundary are kept or dropped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum SnapshotSuffixPolicy {
+    RetainSuffix,
+    DropSuffix,
+}
+
 impl super::machine::DynamicMembershipState {
     /// Append a replicated [`super::types::ConfigLogEntry`] from a leader, deterministically
     /// reconstructing effective membership from `snapshot_boundary + retained_suffix` and
@@ -51,24 +59,25 @@ impl super::machine::DynamicMembershipState {
         Ok(cancelled)
     }
 
-    /// Install a snapshot configuration boundary. When `is_suffix_retained` is true, any suffix
-    /// configuration entries above `boundary.last_included_index` are preserved and folded on top
-    /// of `boundary.config`. Cancels stale quorum rounds if active configuration changed.
+    /// Install a snapshot configuration boundary. When `suffix_policy` is
+    /// [`SnapshotSuffixPolicy::RetainSuffix`], any suffix configuration entries above
+    /// `boundary.last_included_index` are preserved and folded on top of `boundary.config`.
+    /// Cancels stale quorum rounds if active configuration changed.
     pub fn install_snapshot(
         &mut self,
         boundary: super::types::SnapshotConfigBoundary,
         commit_index: u64,
-        is_suffix_retained: bool,
+        suffix_policy: SnapshotSuffixPolicy,
     ) -> Result<Vec<super::rounds::QuorumRound>, super::fault::ReconfigError> {
         super::checks::validate_membership_config(&boundary.config, self.min_safe_voters)?;
-        let retained: Vec<super::types::ConfigLogEntry> = if is_suffix_retained {
-            self.config_log
+        let retained: Vec<super::types::ConfigLogEntry> = match suffix_policy {
+            SnapshotSuffixPolicy::RetainSuffix => self
+                .config_log
                 .values()
                 .filter(|entry| entry.log_index > boundary.last_included_index)
                 .cloned()
-                .collect()
-        } else {
-            Vec::new()
+                .collect(),
+            SnapshotSuffixPolicy::DropSuffix => Vec::new(),
         };
         let reconstructed = super::replay::reconstruct_from_snapshot_and_suffix(
             &boundary,

@@ -5,7 +5,7 @@ use super::support::*;
 
 #[test]
 fn reservation_and_attempt_records_roundtrip_with_complete_nonclaims() {
-    let plan = plan_rollout(&promotion_request()).expect("promotion plan");
+    let plan = plan_rollout(&rollout_request()).expect("promotion plan");
     let mut reservation = plan.reservations[0].clone();
     reservation.state = RolloutReleaseState::Committed;
     let canonical = canonical_reservation(&reservation).expect("reservation record");
@@ -29,12 +29,12 @@ fn malformed_records_and_incomplete_nonclaims_fail_closed() {
     assert!(parse_reservation(b"not-preserves").is_err());
     assert!(parse_attempt(b"not-preserves").is_err());
 
-    let plan = plan_rollout(&promotion_request()).expect("promotion plan");
+    let plan = plan_rollout(&rollout_request()).expect("promotion plan");
     let persistence = classify_rollout_commit(&plan, &RolloutCommitObservation::OutcomeUnknown).expect("persistence");
-    assert!(canonical_persistence(&plan, &persistence).is_ok());
+    assert!(canonical_persisted_state(&plan, &persistence).is_ok());
     let mut weakened = persistence;
     weakened.non_claims.pop();
-    assert!(canonical_persistence(&plan, &weakened).is_err());
+    assert!(canonical_persisted_state(&plan, &weakened).is_err());
 }
 
 fn expected_initial_attempt(
@@ -70,7 +70,7 @@ fn attempt_record_rejects_unsupported_outcome_and_v1_layout() {
 }
 
 fn observed_attempt(outcome: RolloutAttemptOutcome) -> RolloutAttemptRecord {
-    let plan = plan_rollout(&promotion_request()).expect("promotion plan");
+    let plan = plan_rollout(&rollout_request()).expect("promotion plan");
     let reservation = plan.reservations[0].clone();
     RolloutAttemptRecord {
         attempt_ref: expected_initial_attempt(&reservation.operation_ref, &reservation.promotion_ref),

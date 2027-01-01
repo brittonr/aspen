@@ -4,7 +4,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CoordinationStatusAssertion {
+pub struct ControlStatusAssertion {
     pub assertion_ref: String,
     pub service: String,
     pub key: String,
@@ -32,7 +32,7 @@ pub struct StatusAssertionInput<'a> {
 /// coordination receipt, so the coordination receipt can list this assertion's exact ref; v2
 /// receipts listed a discarded placeholder assertion. `committed-state-bound` passes for
 /// `local-committed` assertions.
-pub fn coordination_status_assertion_value(
+pub fn control_status_assertion_value(
     input: StatusAssertionInput<'_>,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     crate::checks::validate_service(input.service)?;
@@ -65,9 +65,9 @@ pub fn coordination_status_assertion_value(
     ]))
 }
 
-pub fn parse_coordination_status_assertion(
+pub fn parse_control_status_assertion(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::denial::Result<CoordinationStatusAssertion> {
+) -> crate::denial::Result<ControlStatusAssertion> {
     let fields = crate::values::simple_record(value, "coordination-status-assertion-v3", 8)?;
     crate::values::require_schema(
         &fields[0],
@@ -85,7 +85,7 @@ pub fn parse_coordination_status_assertion(
         "dataspace-observation-only",
         "coordination assertion",
     )?;
-    Ok(CoordinationStatusAssertion {
+    Ok(ControlStatusAssertion {
         assertion_ref: crate::values::canonical_hash(value),
         service,
         key,

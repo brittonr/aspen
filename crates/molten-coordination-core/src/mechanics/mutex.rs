@@ -8,7 +8,7 @@
 use crate::prelude::*;
 pub(super) fn prepare_lock_acquire(
     committed: super::Committed<'_>,
-    request: &crate::petition::CoordinationRequest,
+    request: &crate::petition::ControlRequest,
     now: u64,
 ) -> crate::denial::Result<super::PreparedMutation> {
     if let Some(lock) = committed.state.locks.get(&request.key) {
@@ -48,15 +48,15 @@ struct ExpiredLease {
 }
 
 fn take_lease(
-    mut state: crate::committed::CoordinationState,
-    request: &crate::petition::CoordinationRequest,
-) -> crate::denial::Result<(crate::committed::CoordinationState, ExpiredLease)> {
+    mut state: crate::committed::ControlState,
+    request: &crate::petition::ControlRequest,
+) -> crate::denial::Result<(crate::committed::ControlState, ExpiredLease)> {
     match request.service.as_str() {
         crate::vocab::SERVICE_LOCK => {
             let lock = state
                 .locks
                 .remove(&request.key)
-                .ok_or(crate::denial::CoordinationError::Denied("coordination lock is not held"))?;
+                .ok_or(crate::denial::ControlError::Denied("coordination lock is not held"))?;
             Ok((state, ExpiredLease {
                 holder: lock.owner,
                 token: lock.token,
@@ -68,7 +68,7 @@ fn take_lease(
             let election = state
                 .elections
                 .remove(&request.key)
-                .ok_or(crate::denial::CoordinationError::Denied("coordination election has no leader"))?;
+                .ok_or(crate::denial::ControlError::Denied("coordination election has no leader"))?;
             Ok((state, ExpiredLease {
                 holder: election.leader,
                 token: election.token,
@@ -87,11 +87,11 @@ fn take_lease(
 /// token is never reissued.
 pub(super) fn prepare_lease_expiry(
     committed: super::Committed<'_>,
-    request: &crate::petition::CoordinationRequest,
+    request: &crate::petition::ControlRequest,
     now: u64,
 ) -> crate::denial::Result<super::PreparedMutation> {
     if request.payload.is_some() {
-        return Err(crate::denial::CoordinationError::Denied(
+        return Err(crate::denial::ControlError::Denied(
             "coordination expire takes no payload; time comes only from the coordination clock",
         ));
     }
@@ -119,19 +119,19 @@ pub(super) fn prepare_lease_expiry(
 
 pub(super) fn prepare_lock_release(
     committed: super::Committed<'_>,
-    request: &crate::petition::CoordinationRequest,
+    request: &crate::petition::ControlRequest,
 ) -> crate::denial::Result<super::PreparedMutation> {
     let token = super::body::payload_token(request)?;
     let lock = committed
         .state
         .locks
         .get(&request.key)
-        .ok_or(crate::denial::CoordinationError::Denied("coordination lock is not held"))?;
+        .ok_or(crate::denial::ControlError::Denied("coordination lock is not held"))?;
     if token != lock.token {
         return Err(invalid!("stale fencing token {token}; current token is {}", lock.token));
     }
     if request.client_session != lock.owner {
-        return Err(crate::denial::CoordinationError::Denied("coordination lock release owner mismatch"));
+        return Err(crate::denial::ControlError::Denied("coordination lock release owner mismatch"));
     }
     let mut state = committed.state.clone();
     state.locks.remove(&request.key);

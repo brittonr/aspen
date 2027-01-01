@@ -5,7 +5,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct CoordinationState {
+pub struct ControlState {
     pub locks: alloc::collections::BTreeMap<String, LockState>,
     pub queues: alloc::collections::BTreeMap<String, Vec<String>>,
     pub semaphores: alloc::collections::BTreeMap<String, alloc::collections::BTreeSet<String>>,
@@ -63,7 +63,7 @@ pub struct RegistryEntry {
 /// election entry carrying its `token_ref`, exist only after the control plane commits the
 /// transition, because the token binds that commit receipt.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CoordinationTokenClaim {
+pub struct ControlTokenClaim {
     pub service: String,
     pub key: String,
     pub owner: String,

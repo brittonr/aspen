@@ -1,11 +1,11 @@
-//! Post-persistence effect execution for [`super::RuntimeDriver`].
+//! Post-persistence effect execution for [`super::NodeDriver`].
 
 use crate::member::backend::RaftStorageBackend;
 use crate::member::backend::RaftTransportBackend;
 
 type Effect = molten_raft_core::model::ReplicaEffect;
 
-impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> {
+impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
     pub(super) fn execute_post_persist_effect(&mut self, effect: Effect) {
         match effect {
             Effect::Send { envelope } => {
@@ -98,12 +98,12 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
             && let Some(pending) = self.pending_proposals.remove(request_ref)
         {
             let err = match disposition {
-                molten_raft_core::model::ProposalDisposition::Retryable => crate::member::RuntimeError::NotLeader {
+                molten_raft_core::model::ProposalDisposition::Retryable => crate::member::NodeError::NotLeader {
                     node_id: self.replica.node_id.clone(),
                     term: self.replica.current_term,
                     leader_hint: self.replica.leader_id.clone(),
                 },
-                other => crate::member::RuntimeError::Apply(format!("proposal rejected: {other:?}")),
+                other => crate::member::NodeError::Apply(format!("proposal rejected: {other:?}")),
             };
             self.send_reply(pending.reply, Err(err));
         }
@@ -125,7 +125,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
                 if mode == molten_raft_core::model::ReadMode::Linearizable
                     && self.verified_last_applied < observed_index =>
             {
-                Err(crate::member::RuntimeError::LeaderNotReady {
+                Err(crate::member::NodeError::LeaderNotReady {
                     term: self.replica.current_term,
                 })
             }
@@ -136,22 +136,22 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
                 observed_index,
             }),
             Disp::Retryable if mode == molten_raft_core::model::ReadMode::Lease => {
-                Err(crate::member::RuntimeError::UnsupportedReadMode {
+                Err(crate::member::NodeError::UnsupportedReadMode {
                     mode,
                     reason: "ReadMode::Lease is denied fail-closed".to_owned(),
                 })
             }
             Disp::Retryable if self.replica.role != molten_raft_core::model::ReplicaRole::Leader => {
-                Err(crate::member::RuntimeError::NotLeader {
+                Err(crate::member::NodeError::NotLeader {
                     node_id: self.replica.node_id.clone(),
                     term: self.replica.current_term,
                     leader_hint: self.replica.leader_id.clone(),
                 })
             }
-            Disp::Retryable => Err(crate::member::RuntimeError::QuorumUnavailable {
+            Disp::Retryable => Err(crate::member::NodeError::QuorumUnavailable {
                 term: self.replica.current_term,
             }),
-            Disp::Denied => Err(crate::member::RuntimeError::Apply("raft read denied".to_owned())),
+            Disp::Denied => Err(crate::member::NodeError::Apply("raft read denied".to_owned())),
         };
         self.send_reply(pending.reply, result);
     }

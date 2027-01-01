@@ -36,7 +36,7 @@ pub fn validate_revocation_target(target_kind: &str) -> Result<()> {
     require_member(target_kind, REVOCATION_TARGETS, Vocabulary::AuthorityRevocationTarget)
 }
 
-pub fn validate_capability(capability: &Capability) -> Result<()> {
+pub fn validate_grant(capability: &Grant) -> Result<()> {
     validate_non_empty(&capability.capability, "authority capability")?;
     validate_non_empty(&capability.scope, "authority capability scope")?;
     validate_non_empty(&capability.attenuation, "authority capability attenuation")
@@ -45,7 +45,7 @@ pub fn validate_capability(capability: &Capability) -> Result<()> {
 /// Denies a value that is empty or only whitespace.
 pub fn validate_non_empty(value: &str, field: &'static str) -> Result<()> {
     if value.trim().is_empty() {
-        return Err(AuthorityError::Empty { field });
+        return Err(KernelError::Empty { field });
     }
     Ok(())
 }
@@ -58,20 +58,20 @@ pub fn require_ref(reference: &str, field: &'static str) -> Result<()> {
 pub use crate::denial::expected::validate_refs;
 
 /// Whether `capability` admits the requested capability and operation on the requested scope.
-pub fn capability_allows_current_action(
-    capability: &Capability,
+pub fn grant_allows_current_action(
+    capability: &Grant,
     requested_capability: &str,
     requested_operation: &str,
     requested_scope: &str,
 ) -> bool {
-    capability_name_matches(&capability.capability, requested_capability, requested_operation)
+    grant_name_matches(&capability.capability, requested_capability, requested_operation)
         && (capability.scope == requested_scope || capability.scope == WILDCARD)
         && attenuation_allows(&capability.attenuation)
 }
 
 /// A capability name matches the wildcard, the requested capability or operation, or the exact
 /// `{capability}:{operation}` pair.
-pub fn capability_name_matches(capability: &str, requested_capability: &str, requested_operation: &str) -> bool {
+pub fn grant_name_matches(capability: &str, requested_capability: &str, requested_operation: &str) -> bool {
     let is_operation_pair = capability
         .strip_prefix(requested_capability)
         .and_then(|rest| rest.strip_prefix(':'))

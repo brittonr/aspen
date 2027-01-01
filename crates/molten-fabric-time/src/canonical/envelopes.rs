@@ -47,7 +47,7 @@ pub fn decode_profile_envelope(
 }
 
 /// Encodes a canonical [`Value`] into a `kamacite-preserves-packed-canonical-v2` `vein_envelope`.
-pub fn encode_time_value_envelope(
+pub fn encode_clock_value_envelope(
     value: &Value,
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
     molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
@@ -57,21 +57,30 @@ pub fn encode_time_value_envelope(
     )
 }
 
-/// Strictly decodes a canonical [`Value`] `vein_envelope`.
-pub fn decode_time_value_envelope(
+fn decode_named_envelope(
     bytes: &[u8],
+    schema: &str,
+    record_label: &str,
+    description: &str,
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
     let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
         bytes,
-        FABRIC_TIME_VALUE_ENVELOPE_SCHEMA,
+        schema,
         FABRIC_TIME_ENVELOPE_DOMAIN,
     )?;
-    if envelope.payload.collect_simple_record("fabric-time-value-v1", None).is_none() {
-        return Err(molten_node_host::error::Failure::invalid_harness(
-            "expected canonical fabric-time value record inside vein_envelope",
-        ));
+    if envelope.payload.collect_simple_record(record_label, None).is_none() {
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "expected canonical fabric-time {description} record inside vein_envelope"
+        )));
     }
     Ok(envelope)
+}
+
+/// Strictly decodes a canonical [`Value`] `vein_envelope`.
+pub fn decode_clock_value_envelope(
+    bytes: &[u8],
+) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
+    decode_named_envelope(bytes, FABRIC_TIME_VALUE_ENVELOPE_SCHEMA, "fabric-time-value-v1", "value")
 }
 
 /// Encodes a canonical [`Duration`] into a `kamacite-preserves-packed-canonical-v2`
@@ -90,17 +99,7 @@ pub fn encode_duration_envelope(
 pub fn decode_duration_envelope(
     bytes: &[u8],
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
-    let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
-        bytes,
-        FABRIC_TIME_DURATION_ENVELOPE_SCHEMA,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
-    )?;
-    if envelope.payload.collect_simple_record("fabric-time-duration-v1", None).is_none() {
-        return Err(molten_node_host::error::Failure::invalid_harness(
-            "expected canonical fabric-time duration record inside vein_envelope",
-        ));
-    }
-    Ok(envelope)
+    decode_named_envelope(bytes, FABRIC_TIME_DURATION_ENVELOPE_SCHEMA, "fabric-time-duration-v1", "duration")
 }
 
 /// Encodes a canonical [`Event`] into a `kamacite-preserves-packed-canonical-v2` `vein_envelope`.

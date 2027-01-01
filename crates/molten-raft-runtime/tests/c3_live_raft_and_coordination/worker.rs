@@ -120,7 +120,7 @@ pub async fn run_child_raft_node(cfg_path: &std::path::Path) -> super::support::
     let raw = std::fs::read(cfg_path).map_err(|e| e.to_string())?;
     let cfg: ChildRaftConfig = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
     let key = molten_raft_runtime::ClusterKey::from_secret(&[cfg.secret_seed; 32]).map_err(|e| e.to_string())?;
-    let node_cfg = molten_raft_runtime::RaftNodeConfig {
+    let node_cfg = molten_raft_runtime::ConsensusNodeConfig {
         group_name: cfg.group_name,
         command_schema: "aspen.coordination.v1".to_owned(),
         node_id: cfg.node_id.clone(),

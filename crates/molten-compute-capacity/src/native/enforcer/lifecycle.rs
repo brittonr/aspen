@@ -1,9 +1,9 @@
 //! Reservation activation, release, observation, and lease-expiry reaping for
-//! [`super::LiveComputeActuator`].
+//! [`super::LiveHostActuator`].
 
 use crate::ports::ComputeBackendPort;
 
-impl super::LiveComputeActuator {
+impl super::LiveHostActuator {
     /// Configure the optional cgroup v2 root used during subsequent activation or release calls.
     pub fn set_cgroup_root(&mut self, cgroup_root: Option<std::path::PathBuf>) {
         self.config.cgroup_root = cgroup_root;
@@ -138,7 +138,7 @@ impl super::LiveComputeActuator {
     }
 }
 
-impl ComputeBackendPort for super::LiveComputeActuator {
+impl ComputeBackendPort for super::LiveHostActuator {
     fn activate(
         &mut self,
         allocation: &molten_core::compute_capacity::Allocation,

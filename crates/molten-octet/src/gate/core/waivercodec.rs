@@ -1,6 +1,6 @@
 use super::super::*;
 
-pub(in super::super) fn octet_warning_baseline_value(input: &OctetWarningBaselineValueInput<'_>) -> IoValue {
+pub(in super::super) fn warning_baseline_value(input: &WarningBaselineValueInput<'_>) -> IoValue {
     let critical_keys = critical_keys(&input.run.findings);
     record("octet-warning-baseline-v1", vec![
         string(OCTET_WARNING_BASELINE_SCHEMA),
@@ -24,7 +24,7 @@ pub(in super::super) fn octet_warning_baseline_value(input: &OctetWarningBaselin
     ])
 }
 
-pub(in super::super) fn octet_baseline_receipt_value(input: OctetBaselineReceiptInput<'_>) -> IoValue {
+pub(in super::super) fn baseline_receipt_value(input: BaselineReceiptInput<'_>) -> IoValue {
     record("octet-baseline-receipt-v1", vec![
         string(molten_preserves_shell::OCTET_BASELINE_RECEIPT_SCHEMA),
         record("decision", vec![string(input.decision)]),

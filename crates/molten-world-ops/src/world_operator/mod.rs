@@ -4,11 +4,6 @@
 //! The workflow shell orders those handlers and links their records. It does
 //! not reimplement component domain decisions.
 
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world operator protocol names remain explicit at the product boundary"
-)]
-
 mod ports;
 mod records;
 mod service;

@@ -14,13 +14,13 @@ pub use self::spec::ReferenceRun;
 pub use self::spec::ResourceBudget;
 pub use self::spec::TraceEvidence;
 
-type AdmissionRequest = crate::AdmissionRequest;
+type GateRequest = crate::GateRequest;
 type Assertion = crate::RuntimeAssertion;
 type CapabilityContext = crate::CapabilityContext;
 type Event = crate::RuntimeEvent;
 type IoValue = preserves::IOValue;
 type Message = crate::RuntimeMessage;
-type MoltenError = molten_node_host::error::Failure;
+type Failure = molten_node_host::error::Failure;
 type Observer = crate::RuntimeObserver;
 type OrderedSet<Value> = std::collections::BTreeSet<Value>;
 type Result<T> = molten_node_host::error::Result<T>;

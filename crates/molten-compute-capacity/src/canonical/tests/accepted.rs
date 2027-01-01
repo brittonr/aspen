@@ -4,7 +4,7 @@
 use super::*;
 
 #[test]
-fn offer_round_trip_and_canonical_packed_ref() {
+fn offer_round_trip_and_packed_ref() {
     let input = sample_offer();
     let canonical = offer(&input).expect("canonical offer");
     assert_eq!(canonical.reference, molten_preserves_shell::canonical_hash(&canonical.value).unwrap());

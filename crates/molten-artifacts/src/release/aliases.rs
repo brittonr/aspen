@@ -24,7 +24,7 @@ pub(in super::super) fn name_pointer_value(input: &NamePointerValueInput<'_>) ->
 pub(in super::super) fn parse_name_pointer_value(value: &IoValue) -> Result<ArtifactNamePointer> {
     let fields = value
         .collect_simple_record("artifact-name-pointer-v1", Some(8))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-name-pointer-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <artifact-name-pointer-v1 ...>"))?;
     require_schema(&fields[0], molten_preserves_shell::ARTIFACT_NAME_POINTER_SCHEMA, "artifact name pointer")?;
     let checks = parse_checks(&fields[7])?;
     require_check(&checks, "names-are-metadata", "artifact name pointer")?;

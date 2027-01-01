@@ -179,8 +179,13 @@ pub(in crate::transition) fn on_snapshot_installed(
     let previous_epoch = transition.next.membership.config_epoch;
     let commit_index = transition.next.commit_index;
     if let Some(dynamic) = transition.next.dynamic_membership.as_mut() {
+        let suffix_policy = if is_suffix_retained {
+            crate::reconfig::SnapshotSuffixPolicy::RetainSuffix
+        } else {
+            crate::reconfig::SnapshotSuffixPolicy::DropSuffix
+        };
         dynamic
-            .install_snapshot(boundary, commit_index, is_suffix_retained)
+            .install_snapshot(boundary, commit_index, suffix_policy)
             .map_err(super::reconfig_to_replica_error)?;
     }
     sync_state_from_dynamic(&mut transition.next);

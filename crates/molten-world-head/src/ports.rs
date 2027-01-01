@@ -1,10 +1,10 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadPortError {
+pub struct TipPortError {
     pub class: &'static str,
     pub message: String,
 }
 
-impl WorldHeadPortError {
+impl TipPortError {
     pub fn new(class: &'static str, message: impl Into<String>) -> Self {
         Self {
             class,
@@ -13,16 +13,16 @@ impl WorldHeadPortError {
     }
 }
 
-impl std::fmt::Display for WorldHeadPortError {
+impl std::fmt::Display for TipPortError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(formatter, "{}: {}", self.class, self.message)
     }
 }
 
-impl std::error::Error for WorldHeadPortError {}
+impl std::error::Error for TipPortError {}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadSignerIdentity {
+pub struct TipSignerIdentity {
     pub producer_id: String,
     pub key_id: String,
     pub key_identity: artifact_auth_core::ArtifactRef,
@@ -33,7 +33,7 @@ pub struct WorldHeadSignerIdentity {
 /// The carrier holds no role or authority: those are derived from the verified signed statement,
 /// the authentication policy's trusted keys, and [`WorldHeadSignerAuthorityPort`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadSignatureCarrier {
+pub struct TipSignatureCarrier {
     pub producer_id: String,
     pub key_id: String,
     pub public_key_bytes: Vec<u8>,
@@ -44,7 +44,7 @@ pub struct WorldHeadSignatureCarrier {
 /// A signer whose statement verified against a trusted policy key, with the role that key's
 /// policy-bound identity declares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WorldHeadVerifiedSigner<'a> {
+pub struct TipVerifiedSigner<'a> {
     pub key_identity_ref: &'a str,
     pub producer_id: &'a str,
     pub key_id: &'a str,
@@ -52,21 +52,21 @@ pub struct WorldHeadVerifiedSigner<'a> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldHeadFreshAdmission {
+pub struct TipFreshAdmission {
     pub authentication_passed: bool,
     pub authority: molten_core::world_head::TipAuthorityObservation,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum WorldHeadMutationOutcome {
+pub enum TipMutationOutcome {
     Applied,
     AlreadyApplied,
     Stale,
     Uncertain,
 }
 
-impl WorldHeadMutationOutcome {
+impl TipMutationOutcome {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Applied => "applied",
@@ -82,14 +82,14 @@ pub trait WorldHeadSigningPort {
         &mut self,
         role: molten_core::world_head::TipSignerRole,
         policy_ref: &molten_core::world_head::WorldHeadPolicyRef,
-    ) -> Result<WorldHeadSignerIdentity, WorldHeadPortError>;
+    ) -> Result<TipSignerIdentity, TipPortError>;
 
     fn sign_statement(
         &mut self,
         statement: &artifact_auth_core::ArtifactStatement,
         role: molten_core::world_head::TipSignerRole,
         policy_ref: &molten_core::world_head::WorldHeadPolicyRef,
-    ) -> Result<WorldHeadSignatureCarrier, WorldHeadPortError>;
+    ) -> Result<TipSignatureCarrier, TipPortError>;
 }
 
 /// Decides whether a verified signer currently holds mutation authority for a claim.
@@ -97,8 +97,8 @@ pub trait WorldHeadSignerAuthorityPort {
     fn signer_authority(
         &mut self,
         claim: &molten_core::world_head::TipClaim,
-        signer: &WorldHeadVerifiedSigner<'_>,
-    ) -> Result<bool, WorldHeadPortError>;
+        signer: &TipVerifiedSigner<'_>,
+    ) -> Result<bool, TipPortError>;
 }
 
 pub trait WorldHeadAuthorityPort: WorldHeadSignerAuthorityPort {
@@ -107,42 +107,39 @@ pub trait WorldHeadAuthorityPort: WorldHeadSignerAuthorityPort {
         branch_id: &molten_core::world_head::TipBranchId,
         policy_ref: &molten_core::world_head::WorldHeadPolicyRef,
         expected_generation: u64,
-    ) -> Result<molten_core::world_head::TipAuthorityObservation, WorldHeadPortError>;
+    ) -> Result<molten_core::world_head::TipAuthorityObservation, TipPortError>;
 }
 
 pub trait WorldHeadStatePort {
     fn read_head(
         &self,
         branch_id: &molten_core::world_head::TipBranchId,
-    ) -> Result<Option<molten_core::world_head::TipState>, WorldHeadPortError>;
+    ) -> Result<Option<molten_core::world_head::TipState>, TipPortError>;
 
     fn apply_transition<F>(
         &mut self,
         plan: &molten_core::world_head::TipTransitionPlan,
-        receipt: &super::CanonicalWorldHeadTransitionReceipt,
+        receipt: &super::CanonicalTipTransitionReceipt,
         recheck: F,
-    ) -> Result<WorldHeadMutationOutcome, WorldHeadPortError>
+    ) -> Result<TipMutationOutcome, TipPortError>
     where
-        F: FnOnce(Option<&molten_core::world_head::TipState>) -> Result<WorldHeadFreshAdmission, WorldHeadPortError>;
+        F: FnOnce(Option<&molten_core::world_head::TipState>) -> Result<TipFreshAdmission, TipPortError>;
 }
 
 pub trait WorldHeadConflictPort {
     fn record_conflict(
         &mut self,
         conflict: &molten_core::world_head::TipConflictSet,
-        canonical: &super::CanonicalWorldHeadConflict,
-    ) -> Result<(), WorldHeadPortError>;
+        canonical: &super::CanonicalTipConflict,
+    ) -> Result<(), TipPortError>;
 
-    fn read_conflicts(
-        &self,
-        branch_id: &molten_core::world_head::TipBranchId,
-    ) -> Result<Vec<Vec<u8>>, WorldHeadPortError>;
+    fn read_conflicts(&self, branch_id: &molten_core::world_head::TipBranchId) -> Result<Vec<Vec<u8>>, TipPortError>;
 }
 
 pub trait WorldHeadReconciliationPort {
     fn record_uncertain_transition(
         &mut self,
         plan: &molten_core::world_head::TipTransitionPlan,
-        receipt: &super::CanonicalWorldHeadTransitionReceipt,
-    ) -> Result<(), WorldHeadPortError>;
+        receipt: &super::CanonicalTipTransitionReceipt,
+    ) -> Result<(), TipPortError>;
 }

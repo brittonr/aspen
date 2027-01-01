@@ -1,5 +1,5 @@
 pub(in super::super) fn nickel_policy_source(
-    policy: &crate::engine::AdmissionPolicy,
+    policy: &crate::engine::GatePolicy,
     policy_ref: &str,
 ) -> crate::failures::Result<String> {
     let mut source = String::from("{\n");
@@ -15,7 +15,7 @@ pub(in super::super) fn nickel_policy_source(
         source.push_str(&format!("      actor = {},\n", nickel_optional_string(rule.actor.as_deref())));
         source.push_str(&format!(
             "      action = {},\n",
-            nickel_optional_string(rule.action.as_ref().map(crate::engine::AdmissionAction::as_str))
+            nickel_optional_string(rule.action.as_ref().map(crate::engine::GateAction::as_str))
         ));
         source.push_str(&format!("      target = {},\n", nickel_optional_string(rule.target.as_deref())));
         source.push_str(&format!("      value = {},\n", nickel_optional_runtime_value(rule.value.as_ref())?));

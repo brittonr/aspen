@@ -65,7 +65,7 @@ pub(super) fn canonical(
     identity_kind: &str,
     record_kind: &'static str,
     value: preserves::IOValue,
-) -> molten_node_host::error::Result<super::CanonicalWorldReplayRecord> {
+) -> molten_node_host::error::Result<super::CanonicalPlaybackEntry> {
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     if bytes.len() > MAX_WORLD_REPLAY_CANONICAL_BYTES {
         return Err(molten_node_host::error::Failure::invalid_harness(
@@ -73,7 +73,7 @@ pub(super) fn canonical(
         ));
     }
     let record_ref = domain_identity_with_context(WORLD_REPLAY_RECORD_CONTEXT, identity_kind, &bytes)?;
-    Ok(super::CanonicalWorldReplayRecord {
+    Ok(super::CanonicalPlaybackEntry {
         kind: record_kind,
         record_ref,
         value,

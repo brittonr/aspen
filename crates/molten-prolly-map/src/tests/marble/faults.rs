@@ -32,18 +32,18 @@ fn heap_files(root: &std::path::Path) -> Vec<std::path::PathBuf> {
 fn an_interrupted_batch_leaves_no_mapping_after_recovery() {
     let target = temp_workspace("marble_interrupted");
     let scratch = temp_workspace("marble_interrupted_scratch");
-    let profile = super::marble_profile(64);
-    let mut store = MarbleArtBlockStore::open(&target, &profile).expect("target store");
+    let profile = super::heap_profile(64);
+    let mut store = HeapArtBlockStore::open(&target, &profile).expect("target store");
     store.stage_blocks(&[block("committed")]).expect("committed batch");
     drop(store);
-    let mut other = MarbleArtBlockStore::open(&scratch, &profile).expect("scratch store");
+    let mut other = HeapArtBlockStore::open(&scratch, &profile).expect("scratch store");
     other.stage_blocks(&[block("interrupted-1"), block("interrupted-2")]).expect("scratch batch");
     drop(other);
     let written = heap_files(&scratch).pop().expect("scratch batch file");
     let unrenamed = target.join(HEAP_DIRECTORY).join("900-tmp");
     std::fs::copy(&written, &unrenamed).expect("plant the unrenamed batch");
 
-    let recovered = MarbleArtBlockStore::open(&target, &profile).expect("recovered store");
+    let recovered = HeapArtBlockStore::open(&target, &profile).expect("recovered store");
     assert_eq!(recovered.read_block(&block("committed").node_ref).expect("committed"), Some(b"committed".to_vec()));
     assert_eq!(recovered.read_block(&block("interrupted-1").node_ref).expect("interrupted"), None);
     assert_eq!(recovered.read_block(&block("interrupted-2").node_ref).expect("interrupted"), None);
@@ -56,8 +56,8 @@ fn an_interrupted_batch_leaves_no_mapping_after_recovery() {
 #[test]
 fn a_torn_batch_trailer_refuses_the_open() {
     let workspace = temp_workspace("marble_torn");
-    let profile = super::marble_profile(64);
-    let mut store = MarbleArtBlockStore::open(&workspace, &profile).expect("store");
+    let profile = super::heap_profile(64);
+    let mut store = HeapArtBlockStore::open(&workspace, &profile).expect("store");
     store.stage_blocks(&[block("a"), block("b")]).expect("batch");
     drop(store);
     let file = heap_files(&workspace).pop().expect("batch file");
@@ -65,7 +65,7 @@ fn a_torn_batch_trailer_refuses_the_open() {
     let last = bytes.len() - 1;
     bytes[last] ^= 0xff;
     std::fs::write(&file, bytes).expect("tear trailer");
-    assert!(MarbleArtBlockStore::open(&workspace, &profile).is_err(), "a torn trailer never opens");
+    assert!(HeapArtBlockStore::open(&workspace, &profile).is_err(), "a torn trailer never opens");
 }
 
 /// A failed write batch poisons the instance; reopening recovers exactly the
@@ -74,8 +74,8 @@ fn a_torn_batch_trailer_refuses_the_open() {
 #[test]
 fn a_failed_write_batch_poisons_the_store_until_reopen() {
     let workspace = temp_workspace("marble_poison");
-    let profile = super::marble_profile(64);
-    let mut store = MarbleArtBlockStore::open(&workspace, &profile).expect("store");
+    let profile = super::heap_profile(64);
+    let mut store = HeapArtBlockStore::open(&workspace, &profile).expect("store");
     store.stage_blocks(&[block("before")]).expect("first batch");
     let heap = workspace.join(HEAP_DIRECTORY);
     std::fs::set_permissions(&heap, std::fs::Permissions::from_mode(0o555)).expect("read-only heap");
@@ -93,7 +93,7 @@ fn a_failed_write_batch_poisons_the_store_until_reopen() {
     assert_eq!(store.stage_blocks(&[block("after")]).expect_err("still poisoned").code, "prolly-marble-poisoned");
     drop(store);
 
-    let reopened = MarbleArtBlockStore::open(&workspace, &profile).expect("reopened");
+    let reopened = HeapArtBlockStore::open(&workspace, &profile).expect("reopened");
     assert_eq!(reopened.read_block(&block("before").node_ref).expect("before"), Some(b"before".to_vec()));
     assert_eq!(reopened.read_block(&block("after").node_ref).expect("after"), None);
 }
@@ -101,7 +101,7 @@ fn a_failed_write_batch_poisons_the_store_until_reopen() {
 #[test]
 fn the_backend_runs_scheduled_and_explicit_maintenance() {
     let workspace = temp_workspace("marble_maintenance");
-    let mut store = MarbleArtBlockStore::open(&workspace, &super::marble_profile(64)).expect("store");
+    let mut store = HeapArtBlockStore::open(&workspace, &super::heap_profile(64)).expect("store");
     for index in 0..9 {
         store.stage_blocks(&[block(&format!("block-{index}"))]).expect("batch");
     }

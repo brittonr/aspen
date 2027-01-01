@@ -86,14 +86,14 @@ impl ExclusiveLeaseKind {
         key: String,
         holder: String,
         lease_expires_tick: u64,
-    ) -> super::fault::ReplicatedCoordinationError {
+    ) -> super::fault::ReplicatedControlError {
         match self {
-            Self::Lock => super::fault::ReplicatedCoordinationError::LockHeldByOther {
+            Self::Lock => super::fault::ReplicatedControlError::LockHeldByOther {
                 key,
                 holder,
                 lease_expires_tick,
             },
-            Self::Election => super::fault::ReplicatedCoordinationError::LeaderHeldByOther {
+            Self::Election => super::fault::ReplicatedControlError::LeaderHeldByOther {
                 group: key,
                 leader: holder,
                 lease_expires_tick,
@@ -101,10 +101,10 @@ impl ExclusiveLeaseKind {
         }
     }
 
-    fn not_held(self, key: String) -> super::fault::ReplicatedCoordinationError {
+    fn not_held(self, key: String) -> super::fault::ReplicatedControlError {
         match self {
-            Self::Lock => super::fault::ReplicatedCoordinationError::LockNotHeld(key),
-            Self::Election => super::fault::ReplicatedCoordinationError::LeaderNotHeld(key),
+            Self::Lock => super::fault::ReplicatedControlError::LockNotHeld(key),
+            Self::Election => super::fault::ReplicatedControlError::LeaderNotHeld(key),
         }
     }
 
@@ -114,15 +114,15 @@ impl ExclusiveLeaseKind {
         holder: String,
         fence: super::types::RaftFenceToken,
         lease_expires_tick: u64,
-    ) -> super::types::ReplicatedCoordinationOutcome {
+    ) -> super::types::ReplicatedControlOutcome {
         match self {
-            Self::Lock => super::types::ReplicatedCoordinationOutcome::LockGranted {
+            Self::Lock => super::types::ReplicatedControlOutcome::LockGranted {
                 key,
                 owner: holder,
                 fence,
                 lease_expires_tick,
             },
-            Self::Election => super::types::ReplicatedCoordinationOutcome::LeaderElected {
+            Self::Election => super::types::ReplicatedControlOutcome::LeaderElected {
                 group: key,
                 leader: holder,
                 fence,
@@ -136,14 +136,14 @@ impl ExclusiveLeaseKind {
         key: String,
         holder: String,
         fence: super::types::RaftFenceToken,
-    ) -> super::types::ReplicatedCoordinationOutcome {
+    ) -> super::types::ReplicatedControlOutcome {
         match self {
-            Self::Lock => super::types::ReplicatedCoordinationOutcome::LockReleased {
+            Self::Lock => super::types::ReplicatedControlOutcome::LockReleased {
                 key,
                 owner: holder,
                 fence,
             },
-            Self::Election => super::types::ReplicatedCoordinationOutcome::LeaderSteppedDown {
+            Self::Election => super::types::ReplicatedControlOutcome::LeaderSteppedDown {
                 group: key,
                 leader: holder,
                 fence,

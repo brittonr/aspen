@@ -72,12 +72,14 @@ fn assert_follower_suffix_retention(
         )
         .expect("follower cfg3");
     follower_mem
-        .install_snapshot(boundary.clone(), 5, true)
+        .install_snapshot(boundary.clone(), 5, crate::reconfig::SnapshotSuffixPolicy::RetainSuffix)
         .expect("retain suffix on matching snapshot");
     assert_eq!(follower_mem.active_config(), cfg3, "retained suffix config MUST survive snapshot install");
     assert_eq!(follower_mem.committed_config(), cfg2);
 
-    follower_mem.install_snapshot(boundary, 4, false).expect("drop conflicting suffix");
+    follower_mem
+        .install_snapshot(boundary, 4, crate::reconfig::SnapshotSuffixPolicy::DropSuffix)
+        .expect("drop conflicting suffix");
     assert_eq!(follower_mem.active_config(), cfg2, "non-matching snapshot drops conflicting suffix");
 }
 

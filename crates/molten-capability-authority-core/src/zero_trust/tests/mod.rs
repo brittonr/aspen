@@ -144,13 +144,13 @@ impl LoweredDecisionGatePort for DivergentLoweredEvaluator {
     }
 }
 
-pub(super) fn sample_capability_pair(
+pub(super) fn sample_grant_pair(
     ability: &str,
     holder_ref: &str,
     policy_ref: &str,
     at_tick: u64,
-) -> (crate::credential::tokens::CapabilityProofset, crate::credential::tokens::CapabilityRequest) {
-    let token = crate::credential::tokens::CapabilityToken {
+) -> (crate::credential::tokens::GrantProofset, crate::credential::tokens::GrantRequest) {
+    let token = crate::credential::tokens::GrantToken {
         token_kind: "authority-token".to_string(),
         issuer_ref: b3('1'),
         holder_ref: holder_ref.to_string(),
@@ -168,7 +168,7 @@ pub(super) fn sample_capability_pair(
         delegation_refs: alloc::vec![b3('5')],
         evidence_refs: alloc::vec![b3('6')],
     };
-    let proofset = crate::credential::tokens::CapabilityProofset {
+    let proofset = crate::credential::tokens::GrantProofset {
         holder_ref: holder_ref.to_string(),
         session_ref: b3('2'),
         context_ref: b3('3'),
@@ -178,7 +178,7 @@ pub(super) fn sample_capability_pair(
         revocation_refs: alloc::vec::Vec::new(),
         evidence_refs: alloc::vec![b3('6')],
     };
-    let req = crate::credential::tokens::CapabilityRequest {
+    let req = crate::credential::tokens::GrantRequest {
         holder_ref: holder_ref.to_string(),
         session_ref: b3('2'),
         context_ref: b3('3'),

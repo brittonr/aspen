@@ -14,7 +14,7 @@ fn exact_chaoscontrol_descriptor_restores_before_activation_and_receipt() {
     let mut runtime = super::support::OpaqueRuntime;
     let mut receipts = super::support::Receipts::default();
 
-    let outcome = restore_opaque_snapshot(&descriptor, &destination, OpaqueSnapshotPorts {
+    let outcome = restore_opaque_checkpoint(&descriptor, &destination, OpaqueCheckpointPorts {
         materialization: &mut materialization,
         chaoscontrol: &mut chaoscontrol,
         admission: &mut admission,
@@ -35,16 +35,16 @@ fn exact_chaoscontrol_descriptor_restores_before_activation_and_receipt() {
 
 // r[verify molten.world_snapshot.verification]
 #[test]
-fn descriptor_identity_drift_is_rejected_before_molten_mapping() {
+fn descriptor_identity_drift_is_rejected_before_mapping() {
     let (mut envelope, _descriptor) = super::support::fixture();
     envelope.descriptor.architecture = "aarch64".to_string();
-    let result = map_chaoscontrol_snapshot(&envelope, super::support::binding());
+    let result = map_external_checkpoint(&envelope, super::support::binding());
     assert!(result.is_err());
 }
 
 // r[verify molten.world_snapshot.verification]
 #[test]
-fn opaque_restore_denies_a_crossed_chaoscontrol_observation() {
+fn opaque_resume_denies_a_crossed_chaoscontrol_observation() {
     let (_chaos, descriptor) = super::support::fixture();
     let destination = descriptor.cohort.clone();
     let mut materialization = super::support::Materializer;
@@ -54,7 +54,7 @@ fn opaque_restore_denies_a_crossed_chaoscontrol_observation() {
     let mut runtime = super::support::OpaqueRuntime;
     let mut receipts = super::support::Receipts::default();
 
-    let result = restore_opaque_snapshot(&descriptor, &destination, OpaqueSnapshotPorts {
+    let result = restore_opaque_checkpoint(&descriptor, &destination, OpaqueCheckpointPorts {
         materialization: &mut materialization,
         chaoscontrol: &mut chaoscontrol,
         admission: &mut admission,

@@ -35,8 +35,8 @@ pub enum RuntimePattern {
     },
 }
 
-pub(crate) fn pattern_error(message: String) -> DataspaceError {
-    DataspaceError::Pattern(message)
+pub(crate) fn pattern_error(message: String) -> KernelError {
+    KernelError::Pattern(message)
 }
 
 impl RuntimePattern {

@@ -1,4 +1,4 @@
-/// Typed errors returned by [`super::DurableScheduleRegistry`].
+/// Typed errors returned by [`super::DurableScheduleLedger`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum DurableScheduleError {

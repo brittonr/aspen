@@ -42,36 +42,36 @@ impl molten::fabric_transport::ProtectedSocketService for Service {
         &mut self,
         inbound: molten::fabric_transport::GatedInbound,
         request: &molten::fabric_transport::DirectStreamRequest,
-    ) -> molten::fabric::FabricPortResult<String> {
+    ) -> molten::fabric::BoundaryResult<String> {
         self.authority.authorize(inbound, request)
     }
 
     fn check_current(
         &mut self,
         admitted: &molten::fabric_transport::direct::AdmittedOperation,
-    ) -> molten::fabric::FabricPortResult<()> {
+    ) -> molten::fabric::BoundaryResult<()> {
         self.authority.check_current(admitted)
     }
 
     async fn open(
         &mut self,
         admitted: &molten::fabric_transport::direct::AdmittedOperation,
-    ) -> molten::fabric::FabricPortResult<tokio::net::UnixStream> {
+    ) -> molten::fabric::BoundaryResult<tokio::net::UnixStream> {
         self.check_current(admitted)?;
         let mut socket = self
             .socket
             .take()
-            .ok_or_else(|| molten::fabric::FabricPortError::malformed("test service opened twice"))?;
+            .ok_or_else(|| molten::fabric::BoundaryError::malformed("test service opened twice"))?;
         if self.action != OpenAction::Ready {
             // The independent protected peer observes a real write before the
             // open future can return. Cancellation cannot undo that effect.
             socket
                 .write_all(&[OPEN_EFFECT])
                 .await
-                .map_err(|error| molten::fabric::FabricPortError::transport(error.to_string()))?;
+                .map_err(|error| molten::fabric::BoundaryError::transport(error.to_string()))?;
             self.release.notified().await;
             if self.action == OpenAction::FailAfterEffect {
-                return Err(molten::fabric::FabricPortError::transport("injected failure after protected write"));
+                return Err(molten::fabric::BoundaryError::transport("injected failure after protected write"));
             }
         }
         Ok(socket)

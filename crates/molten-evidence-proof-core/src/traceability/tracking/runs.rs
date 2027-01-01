@@ -51,7 +51,7 @@ pub fn parse_verification_run_receipt(
     value: &molten_preserves_core::model::PackedValue,
 ) -> Result<VerificationRunReceipt> {
     let fields = crate::packed::fields(value, "verification-run-receipt-v1", VERIFICATION_RUN_RECEIPT_ARITY)
-        .ok_or_else(|| EvidenceError::invalid("expected <verification-run-receipt-v1 ...>"))?;
+        .ok_or_else(|| KernelError::invalid("expected <verification-run-receipt-v1 ...>"))?;
     require_schema(&fields[0], VERIFICATION_RUN_RECEIPT_SCHEMA, "verification run receipt")?;
     let decision = record_string(&fields[1], "decision")?;
     validate_decision(&decision)?;
@@ -89,14 +89,14 @@ pub fn coverage_from_verification_receipts(sources: &[ReceiptCoverageSource]) ->
     let mut coverage = alloc::collections::BTreeMap::<String, CoverageInput>::new();
     for source in sources {
         let receipt = parse_verification_run_receipt(&source.value)?;
-        let evidence = evidence_from_receipt(&receipt, source.target_exists);
+        let evidence = artifact_from_receipt(&receipt, source.target_exists);
         let entry = coverage
             .entry(receipt.requirement_id.clone())
             .or_insert_with(|| empty_coverage(&receipt.requirement_id));
         match receipt.coverage_kind.as_str() {
             "positive" => entry.positive.push(evidence),
             "negative" => entry.negative.push(evidence),
-            other => return Err(EvidenceError::invalid(format!("unsupported coverage kind {other}"))),
+            other => return Err(KernelError::invalid(format!("unsupported coverage kind {other}"))),
         }
     }
     Ok(coverage.into_values().collect())
@@ -120,18 +120,18 @@ pub fn merge_coverage_inputs(inputs: Vec<CoverageInput>) -> Result<Vec<CoverageI
 }
 
 /// Raw coverage evidence for a target with no verification-run receipt.
-pub fn compatibility_evidence(
+pub fn compatibility_artifact(
     target: String,
     command: String,
     artifact_ref: String,
-    target_exists: bool,
-) -> VerificationEvidence {
-    VerificationEvidence {
+    target_presence: TargetPresence,
+) -> VerificationArtifact {
+    VerificationArtifact {
         artifact_refs: vec![artifact_ref.clone()],
         target,
         command,
         artifact_ref,
-        target_exists,
+        target_exists: target_presence.is_present(),
         artifact_present: true,
         source: "compatibility".to_owned(),
         receipt_ref: None,
@@ -148,7 +148,7 @@ fn run_diagnostics(coverage_kind: &str, exit_status: i64, artifact_refs: &[Strin
         "positive" if !is_success => diagnostics.push("positive-run-exited-nonzero".to_owned()),
         "negative" if is_success => diagnostics.push("negative-run-did-not-deny".to_owned()),
         "positive" | "negative" => {}
-        other => return Err(EvidenceError::invalid(format!("unsupported coverage kind {other}"))),
+        other => return Err(KernelError::invalid(format!("unsupported coverage kind {other}"))),
     }
     if artifact_refs.is_empty() {
         diagnostics.push("missing-produced-artifact-ref".to_owned());
@@ -160,7 +160,7 @@ fn run_diagnostics(coverage_kind: &str, exit_status: i64, artifact_refs: &[Strin
 fn validate_receipt_decision(receipt: &VerificationRunReceipt) -> Result<()> {
     // Diagnostics are derived from the receipt's own facts, so a receipt cannot drop one to look valid.
     if receipt.diagnostics != run_diagnostics(&receipt.coverage_kind, receipt.exit_status, &receipt.artifact_refs)? {
-        return Err(EvidenceError::invalid(
+        return Err(KernelError::invalid(
             "verification receipt diagnostics do not match its coverage kind, exit status and artifacts",
         ));
     }
@@ -172,16 +172,16 @@ fn validate_receipt_decision(receipt: &VerificationRunReceipt) -> Result<()> {
     if receipt.decision == expected {
         Ok(())
     } else {
-        Err(EvidenceError::invalid(format!(
+        Err(KernelError::invalid(format!(
             "verification receipt decision {} does not match expected {expected}",
             receipt.decision
         )))
     }
 }
 
-fn evidence_from_receipt<V>(receipt: &VerificationRunReceipt<V>, target_exists: bool) -> VerificationEvidence {
+fn artifact_from_receipt<V>(receipt: &VerificationRunReceipt<V>, target_exists: bool) -> VerificationArtifact {
     // The receipt's own hash is not a produced artifact, and an empty artifact list proves no presence.
-    VerificationEvidence {
+    VerificationArtifact {
         target: receipt.target.clone(),
         command: receipt.argv.join(" "),
         artifact_ref: receipt.artifact_refs.first().cloned().unwrap_or_default(),

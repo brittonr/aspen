@@ -22,17 +22,17 @@ fn group_state(group_tag: &str) -> crate::denial::Result<ReplicaState> {
     )
 }
 
-fn assert_schedules_kiln_and_isolation(router: &mut crate::multiraft::MultiRaftRouter) {
+fn assert_schedules_kiln_and_isolation(router: &mut crate::multiraft::GroupRouter) {
     // Advance Schedules independently to term 7 via RequestVote.
     let sched_binding = router
-        .group_state(crate::multiraft::MultiRaftGroupId::Schedules)
+        .group_state(crate::multiraft::ConsensusGroupId::Schedules)
         .expect("schedules state")
         .profile
         .group_binding_ref
         .clone();
     let sched_step = router
         .route_event(
-            crate::multiraft::MultiRaftGroupId::Schedules,
+            crate::multiraft::ConsensusGroupId::Schedules,
             ReplicaEvent::Message {
                 envelope: ReplicaMessageEnvelope {
                     group_binding_ref: sched_binding,
@@ -57,43 +57,43 @@ fn assert_schedules_kiln_and_isolation(router: &mut crate::multiraft::MultiRaftR
     // Reconfigure KilnFleet membership independently without affecting any other group.
     router
         .propose_config_change(
-            crate::multiraft::MultiRaftGroupId::KilnFleet,
+            crate::multiraft::ConsensusGroupId::KilnFleet,
             1,
             1,
             crate::reconfig::ConfigChange::AddLearner("node-d".into()),
         )
         .expect("kiln-fleet add learner");
     router
-        .commit_config_change(crate::multiraft::MultiRaftGroupId::KilnFleet, 1)
+        .commit_config_change(crate::multiraft::ConsensusGroupId::KilnFleet, 1)
         .expect("kiln-fleet commit");
 
     // Verify complete isolation across all 6 groups.
     let summaries = router.summaries();
-    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::ControlPlane].current_term, 0);
-    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::ControlPlane].commit_index, 0);
-    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::ControlPlane].config_epoch, 1);
+    assert_eq!(summaries[&crate::multiraft::ConsensusGroupId::ControlPlane].current_term, 0);
+    assert_eq!(summaries[&crate::multiraft::ConsensusGroupId::ControlPlane].commit_index, 0);
+    assert_eq!(summaries[&crate::multiraft::ConsensusGroupId::ControlPlane].config_epoch, 1);
 
-    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Vault].current_term, 3);
-    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Vault].commit_index, 1);
-    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Vault].last_log_index, 1);
+    assert_eq!(summaries[&crate::multiraft::ConsensusGroupId::Vault].current_term, 3);
+    assert_eq!(summaries[&crate::multiraft::ConsensusGroupId::Vault].commit_index, 1);
+    assert_eq!(summaries[&crate::multiraft::ConsensusGroupId::Vault].last_log_index, 1);
 
-    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Schedules].current_term, 7);
-    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Schedules].commit_index, 0);
+    assert_eq!(summaries[&crate::multiraft::ConsensusGroupId::Schedules].current_term, 7);
+    assert_eq!(summaries[&crate::multiraft::ConsensusGroupId::Schedules].commit_index, 0);
 
-    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Dataspace].current_term, 0);
-    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::KilnFleet].config_epoch, 2);
-    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Custom(42)].current_term, 0);
+    assert_eq!(summaries[&crate::multiraft::ConsensusGroupId::Dataspace].current_term, 0);
+    assert_eq!(summaries[&crate::multiraft::ConsensusGroupId::KilnFleet].config_epoch, 2);
+    assert_eq!(summaries[&crate::multiraft::ConsensusGroupId::Custom(42)].current_term, 0);
 }
 
-fn register_six_groups() -> crate::multiraft::MultiRaftRouter {
-    let mut router = crate::multiraft::MultiRaftRouter::new();
+fn register_six_groups() -> crate::multiraft::GroupRouter {
+    let mut router = crate::multiraft::GroupRouter::new();
     let groups = [
-        (crate::multiraft::MultiRaftGroupId::ControlPlane, "control-plane"),
-        (crate::multiraft::MultiRaftGroupId::Vault, "vault"),
-        (crate::multiraft::MultiRaftGroupId::Schedules, "schedules"),
-        (crate::multiraft::MultiRaftGroupId::Dataspace, "dataspace"),
-        (crate::multiraft::MultiRaftGroupId::KilnFleet, "kiln-fleet"),
-        (crate::multiraft::MultiRaftGroupId::Custom(42), "custom-42"),
+        (crate::multiraft::ConsensusGroupId::ControlPlane, "control-plane"),
+        (crate::multiraft::ConsensusGroupId::Vault, "vault"),
+        (crate::multiraft::ConsensusGroupId::Schedules, "schedules"),
+        (crate::multiraft::ConsensusGroupId::Dataspace, "dataspace"),
+        (crate::multiraft::ConsensusGroupId::KilnFleet, "kiln-fleet"),
+        (crate::multiraft::ConsensusGroupId::Custom(42), "custom-42"),
     ];
     for (group_id, tag) in groups {
         let dyn_mem = crate::reconfig::DynamicMembershipState::new_ha(
@@ -113,29 +113,29 @@ fn register_six_groups() -> crate::multiraft::MultiRaftRouter {
 fn multiraft_router_isolates_terms_logs_envelopes_and_reconfig_across_groups() {
     let mut router = register_six_groups();
     assert_eq!(router.group_count(), 6);
-    assert_eq!(crate::multiraft::MultiRaftGroupId::Custom(42).as_label(), "custom:42");
+    assert_eq!(crate::multiraft::ConsensusGroupId::Custom(42).as_label(), "custom:42");
 
     // Duplicate group registration or duplicate binding_ref MUST fail.
     assert_eq!(
         router.register_group(
-            crate::multiraft::MultiRaftGroupId::Vault,
+            crate::multiraft::ConsensusGroupId::Vault,
             group_state("vault-dup").expect("vault-dup state"),
             None,
         ),
-        Err(crate::multiraft::MultiRaftError::DuplicateGroup(crate::multiraft::MultiRaftGroupId::Vault))
+        Err(crate::multiraft::GroupRouterError::DuplicateGroup(crate::multiraft::ConsensusGroupId::Vault))
     );
     assert!(matches!(
         router.register_group(
-            crate::multiraft::MultiRaftGroupId::Custom(99),
+            crate::multiraft::ConsensusGroupId::Custom(99),
             group_state("vault").expect("vault state"),
             None,
         ),
-        Err(crate::multiraft::MultiRaftError::DuplicateGroupBindingRef { .. })
+        Err(crate::multiraft::GroupRouterError::DuplicateGroupBindingRef { .. })
     ));
 
     // Advance Vault to term 3 and commit log entry 1 via AppendEntries routed through route_envelope.
     let vault_binding = router
-        .group_state(crate::multiraft::MultiRaftGroupId::Vault)
+        .group_state(crate::multiraft::ConsensusGroupId::Vault)
         .expect("vault state")
         .profile
         .group_binding_ref
@@ -167,21 +167,21 @@ fn multiraft_router_isolates_terms_logs_envelopes_and_reconfig_across_groups() {
     // Routing Vault's envelope explicitly to ControlPlane MUST be rejected (zero cross-group bleed).
     let mismatch = router
         .route_event(
-            crate::multiraft::MultiRaftGroupId::ControlPlane,
+            crate::multiraft::ConsensusGroupId::ControlPlane,
             ReplicaEvent::Message {
                 envelope: vault_envelope.clone(),
             },
             &TestIdentity,
         )
         .expect_err("cross-group envelope must be rejected");
-    assert!(matches!(mismatch, crate::multiraft::MultiRaftError::GroupBindingMismatch {
-        group_id: crate::multiraft::MultiRaftGroupId::ControlPlane,
+    assert!(matches!(mismatch, crate::multiraft::GroupRouterError::GroupBindingMismatch {
+        group_id: crate::multiraft::ConsensusGroupId::ControlPlane,
         ..
     }));
 
     // Auto-routing delivers the envelope strictly to Vault.
     let step = router.route_envelope(vault_envelope, &TestIdentity).expect("vault envelope routed");
-    assert_eq!(step.group_id, crate::multiraft::MultiRaftGroupId::Vault);
+    assert_eq!(step.group_id, crate::multiraft::ConsensusGroupId::Vault);
     assert_eq!(step.summary.current_term, 3);
     assert_eq!(step.summary.commit_index, 1);
     assert_eq!(step.summary.last_log_index, 1);

@@ -6,9 +6,9 @@ fn cancellation_corruption_and_authority_denial_fail_before_false_completion() {
     let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut authority = Authority;
     let mut resources = Resources;
-    let mut cancelled_transport = DagFabricTransportAdapter::open(
-        DagTransportFixtureKind::DeterministicSimulation,
-        Some(DagTransportFixtureFault::CancelAt { sequence: 0 }),
+    let mut cancelled_transport = FabricTransportBridge::open(
+        TransportFixtureKind::DeterministicSimulation,
+        Some(TransportFixtureFault::CancelAt { sequence: 0 }),
     )
     .expect("cancel transport");
     let mut content = Content { corrupt: false };
@@ -22,7 +22,7 @@ fn cancellation_corruption_and_authority_denial_fail_before_false_completion() {
         events: events.clone(),
         count: 0,
     };
-    let cancelled = run_dag_sync(&graph(), request(), DagSyncPorts {
+    let cancelled = run_graph_transfer(&graph(), request(), GraphTransferPorts {
         authority: &mut authority,
         resources: &mut resources,
         transport: &mut cancelled_transport,
@@ -35,10 +35,10 @@ fn cancellation_corruption_and_authority_denial_fail_before_false_completion() {
     assert_eq!(cancelled.receipt.decision, GraphPullDecision::Partial);
     assert_eq!(cancelled.receipt.issues, vec![GraphPullError::TransferCancelled]);
 
-    let mut corrupt_transport = DagFabricTransportAdapter::open(DagTransportFixtureKind::DeterministicSimulation, None)
-        .expect("corrupt transport");
+    let mut corrupt_transport =
+        FabricTransportBridge::open(TransportFixtureKind::DeterministicSimulation, None).expect("corrupt transport");
     let mut corrupt_content = Content { corrupt: true };
-    let corrupt = run_dag_sync(&graph(), request(), DagSyncPorts {
+    let corrupt = run_graph_transfer(&graph(), request(), GraphTransferPorts {
         authority: &mut authority,
         resources: &mut resources,
         transport: &mut corrupt_transport,
@@ -50,9 +50,9 @@ fn cancellation_corruption_and_authority_denial_fail_before_false_completion() {
     assert!(corrupt.is_err());
 
     let mut denied_authority = DeniedAuthority;
-    let mut denied_transport = DagFabricTransportAdapter::open(DagTransportFixtureKind::DeterministicSimulation, None)
-        .expect("denied transport");
-    let denied = run_dag_sync(&graph(), request(), DagSyncPorts {
+    let mut denied_transport =
+        FabricTransportBridge::open(TransportFixtureKind::DeterministicSimulation, None).expect("denied transport");
+    let denied = run_graph_transfer(&graph(), request(), GraphTransferPorts {
         authority: &mut denied_authority,
         resources: &mut resources,
         transport: &mut denied_transport,
@@ -68,8 +68,8 @@ fn cancellation_corruption_and_authority_denial_fail_before_false_completion() {
 struct DeniedAuthority;
 
 impl DagAuthorityPort for DeniedAuthority {
-    fn observe_authority(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagAuthorityObservation> {
-        Ok(DagAuthorityObservation {
+    fn observe_authority(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<AuthorityObservation> {
+        Ok(AuthorityObservation {
             authority_ref: digest('7'),
             plan_ref: plan.plan_ref.clone(),
             epoch_ref: plan.epoch_ref.clone(),
@@ -91,16 +91,16 @@ fn peer_reassignment_requires_a_new_epoch_and_discards_old_progress() {
     ];
     let mut authority = Authority;
     let mut resources = Resources;
-    let mut transport = DagFabricTransportAdapter::open(
-        DagTransportFixtureKind::DeterministicSimulation,
-        Some(DagTransportFixtureFault::PartitionAt {
+    let mut transport = FabricTransportBridge::open(
+        TransportFixtureKind::DeterministicSimulation,
+        Some(TransportFixtureFault::PartitionAt {
             sequence: DEFER_AFTER_FIRST_RESPONSE,
         }),
     )
     .expect("partitioned transport");
     let mut content = Content { corrupt: false };
     let (mut progress, mut observations, mut receipts) = shared_event_ports();
-    let _partial = run_dag_sync(&graph(), peer_request.clone(), DagSyncPorts {
+    let _partial = run_graph_transfer(&graph(), peer_request.clone(), GraphTransferPorts {
         authority: &mut authority,
         resources: &mut resources,
         transport: &mut transport,
@@ -114,9 +114,8 @@ fn peer_reassignment_requires_a_new_epoch_and_discards_old_progress() {
 
     peer_request.peers = vec![GraphPeerId::new("peer-c").expect("peer")];
     let mut reassigned_transport =
-        DagFabricTransportAdapter::open(DagTransportFixtureKind::DeterministicSimulation, None)
-            .expect("reassigned transport");
-    let rejected = run_dag_sync(&graph(), peer_request.clone(), DagSyncPorts {
+        FabricTransportBridge::open(TransportFixtureKind::DeterministicSimulation, None).expect("reassigned transport");
+    let rejected = run_graph_transfer(&graph(), peer_request.clone(), GraphTransferPorts {
         authority: &mut authority,
         resources: &mut resources,
         transport: &mut reassigned_transport,
@@ -130,7 +129,7 @@ fn peer_reassignment_requires_a_new_epoch_and_discards_old_progress() {
 
     peer_request.epoch_ref = DagEpochRef::new(digest('9')).expect("new epoch");
     let (mut new_progress, mut new_observations, mut new_receipts) = shared_event_ports();
-    let restarted = run_dag_sync(&graph(), peer_request, DagSyncPorts {
+    let restarted = run_graph_transfer(&graph(), peer_request, GraphTransferPorts {
         authority: &mut authority,
         resources: &mut resources,
         transport: &mut reassigned_transport,
@@ -157,7 +156,7 @@ fn shared_event_ports() -> (Progress, Observations, Receipts) {
 
 // r[verify molten.dag_sync.final_validation]
 #[test]
-fn dag_conformance_uses_fabric_ports_without_backend_imports() {
+fn graph_conformance_uses_fabric_ports_without_backend_imports() {
     let source = concat!(
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/conformance/adapter.rs")),
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/conformance/helpers.rs")),

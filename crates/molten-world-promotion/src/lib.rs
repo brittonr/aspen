@@ -2,12 +2,6 @@
 //! effect-release dispatch.
 
 #![forbid(unsafe_code)]
-#![feature(register_tool)]
-#![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world promotion protocol names remain explicit at the product boundary"
-)]
 
 mod current;
 mod material;

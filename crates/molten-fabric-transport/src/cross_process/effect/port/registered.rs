@@ -13,7 +13,7 @@ pub struct IrohClientConfig {
 }
 
 pub struct Registered {
-    pub(in super::super) control: RegisteredTransportEffectPort<IrohAdapter>,
+    pub(in super::super) control: RegisteredChannelEffectPort<IrohAdapter>,
     pub(in super::super) profile: Profile,
     pub(in super::super) protocol: ProtocolDescriptor,
     pub(in super::super) client: IrohClientConfig,
@@ -34,7 +34,7 @@ impl Registered {
     ) -> molten_node_host::error::Result<Self> {
         validate_client_config(&profile, &protocol, &client)?;
         let adapter = IrohAdapter::new(profile.clone())?;
-        let control = RegisteredTransportEffectPort::new(adapter, context, profile.clone())?;
+        let control = RegisteredChannelEffectPort::new(adapter, context, profile.clone())?;
         Ok(Self {
             control,
             profile,
@@ -101,9 +101,9 @@ impl Registered {
         &mut self,
         binding: &molten_transport_fabric::fabric::CanonicalPortBinding,
         effect: &molten_core::system_extension::TypedEffectRequest,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<TransportEffectOutput> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<ChannelEffectOutput> {
         if self.routed_requests.contains(&effect.request_ref) {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "cross-process transport effect request replay denied",
             ));
         }
@@ -112,7 +112,7 @@ impl Registered {
         if self.profile.profile.profile_id == DIRECT_LAN_STREAM_PROFILE
             && matches!(self.control.registered_command(&effect.request_ref)?, TransportCommand::OpenStream { .. })
         {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "direct stream effect requires proxy_stream",
             ));
         }
@@ -151,7 +151,7 @@ impl Registered {
                     &session_id,
                     TransportFailureClass::AdapterFailure,
                 )
-                .map_err(molten_transport_fabric::fabric::FabricPortError::transport)?;
+                .map_err(molten_transport_fabric::fabric::BoundaryError::transport)?;
                 return Ok(output(effect, failed.transition_ref));
             }
         };
@@ -163,7 +163,7 @@ impl Registered {
                 &session_id,
                 TransportFailureClass::MalformedInput,
             )
-            .map_err(molten_transport_fabric::fabric::FabricPortError::transport)?;
+            .map_err(molten_transport_fabric::fabric::BoundaryError::transport)?;
             return Ok(output(effect, failed.transition_ref));
         }
         let acknowledged = self.control.adapter_mut().execute_command(&TransportCommand::AcknowledgeFrame {
@@ -175,17 +175,17 @@ impl Registered {
         Ok(output(effect, acknowledged.transition_ref))
     }
 
-    fn remove_payload(&mut self, request_ref: &str) -> molten_transport_fabric::fabric::FabricPortResult<Vec<u8>> {
+    fn remove_payload(&mut self, request_ref: &str) -> molten_transport_fabric::fabric::BoundaryResult<Vec<u8>> {
         let payload = self.payloads.remove(request_ref).ok_or_else(|| {
-            molten_transport_fabric::fabric::FabricPortError::malformed(
+            molten_transport_fabric::fabric::BoundaryError::malformed(
                 "cross-process transport effect payload is not registered",
             )
         })?;
         let payload_bytes = u64::try_from(payload.len()).map_err(|_| {
-            molten_transport_fabric::fabric::FabricPortError::malformed("queued payload size does not fit u64")
+            molten_transport_fabric::fabric::BoundaryError::malformed("queued payload size does not fit u64")
         })?;
         self.queued_payload_bytes = self.queued_payload_bytes.checked_sub(payload_bytes).ok_or_else(|| {
-            molten_transport_fabric::fabric::FabricPortError::malformed("queued payload accounting underflow")
+            molten_transport_fabric::fabric::BoundaryError::malformed("queued payload accounting underflow")
         })?;
         Ok(payload)
     }

@@ -67,8 +67,8 @@ pub enum RuntimeEvent {
         value: u64,
     },
     AdmissionDecision {
-        request: AdmissionRequest,
-        decision: AdmissionDecision,
+        request: GateRequest,
+        decision: GateDecision,
     },
     TurnRolledBack {
         actor: String,
@@ -255,7 +255,7 @@ fn effect_value(input: EffectRecord<'_>) -> PackedValue {
     record(input.name, fields)
 }
 
-fn admission_request_ref_value(request: &AdmissionRequest) -> PackedValue {
+fn admission_request_ref_value(request: &GateRequest) -> PackedValue {
     let mut fields = vec![string(&request.actor), string(request.action.as_str())];
     if let Some(target) = request.target.as_ref() {
         fields.push(record("target", vec![string(target)]));

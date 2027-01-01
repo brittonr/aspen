@@ -95,7 +95,7 @@ impl LocalBreakGlassRunner {
     }
 
     /// Issue a single-use, expiring console challenge backed by OS CSPRNG entropy
-    /// ([`crate::OsVaultRng`]).
+    /// ([`crate::OsSecretRng`]).
     ///
     /// # Errors
     /// Returns a diagnostic if anchor loading, OS randomness, or challenge validation fails.
@@ -107,7 +107,7 @@ impl LocalBreakGlassRunner {
         now_ms: u64,
         ttl_ms: u64,
     ) -> Result<molten_vault_core::ConsoleRecoveryChallenge, String> {
-        self.issue_console_challenge_with(key_id, local_console_tty, now_ms, ttl_ms, &crate::OsVaultRng)
+        self.issue_console_challenge_with(key_id, local_console_tty, now_ms, ttl_ms, &crate::OsSecretRng)
     }
 
     /// Issue a single-use, expiring console challenge using an injected [`crate::VaultRng`] port.

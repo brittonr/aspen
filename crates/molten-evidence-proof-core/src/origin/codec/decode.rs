@@ -14,7 +14,7 @@ pub fn parse_record(value: &molten_preserves_core::model::PackedValue) -> Result
         Some(fields) => (fields, Some(&fields[11])),
         None => {
             let fields = crate::packed::fields(value, "provenance-record-v1", 11)
-                .ok_or_else(|| EvidenceError::invalid("expected <provenance-record-v1 ...>"))?;
+                .ok_or_else(|| KernelError::invalid("expected <provenance-record-v1 ...>"))?;
             (fields, None)
         }
     };
@@ -43,7 +43,7 @@ pub fn parse_record(value: &molten_preserves_core::model::PackedValue) -> Result
 
 pub fn parse_build_record(value: &molten_preserves_core::model::PackedValue) -> Result<BuildRecord> {
     let fields = crate::packed::fields(value, "provenance-build-record-v1", 10)
-        .ok_or_else(|| EvidenceError::invalid("expected <provenance-build-record-v1 ...>"))?;
+        .ok_or_else(|| KernelError::invalid("expected <provenance-build-record-v1 ...>"))?;
     require_schema(
         &fields[0],
         molten_preserves_core::schema::PROVENANCE_BUILD_RECORD_SCHEMA,
@@ -69,7 +69,7 @@ pub fn parse_build_verification_receipt(
     value: &molten_preserves_core::model::PackedValue,
 ) -> Result<BuildVerificationReceipt> {
     let fields = crate::packed::fields(value, "provenance-build-verify-receipt-v1", 8)
-        .ok_or_else(|| EvidenceError::invalid("expected <provenance-build-verify-receipt-v1 ...>"))?;
+        .ok_or_else(|| KernelError::invalid("expected <provenance-build-verify-receipt-v1 ...>"))?;
     require_schema(
         &fields[0],
         molten_preserves_core::schema::PROVENANCE_BUILD_VERIFY_RECEIPT_SCHEMA,
@@ -77,7 +77,7 @@ pub fn parse_build_verification_receipt(
     )?;
     let decision = record_string(&fields[1], "decision")?;
     if !matches!(decision.as_str(), "pass" | "deny") {
-        return Err(EvidenceError::invalid(format!("invalid provenance build verification decision `{decision}`")));
+        return Err(KernelError::invalid(format!("invalid provenance build verification decision `{decision}`")));
     }
     Ok(BuildVerificationReceipt {
         decision,
@@ -135,7 +135,7 @@ pub fn summary(value: &molten_preserves_core::model::PackedValue) -> Result<Stri
             record_ref(&fields[3], "actual-artifact")?
         ));
     }
-    Err(EvidenceError::invalid("unsupported provenance artifact"))
+    Err(KernelError::invalid("unsupported provenance artifact"))
 }
 
 fn tagged<'a>(
@@ -145,7 +145,7 @@ fn tagged<'a>(
 ) -> Result<&'a molten_preserves_core::model::PackedValue> {
     crate::packed::fields(value, tag, 1)
         .map(|fields| &fields[0])
-        .ok_or_else(|| EvidenceError::invalid(format!("expected <{tag} {shape}>")))
+        .ok_or_else(|| KernelError::invalid(format!("expected <{tag} {shape}>")))
 }
 
 fn record_string(value: &molten_preserves_core::model::PackedValue, tag: &str) -> Result<String> {
@@ -153,7 +153,7 @@ fn record_string(value: &molten_preserves_core::model::PackedValue, tag: &str) -
     field
         .as_str()
         .map(str::to_owned)
-        .ok_or_else(|| EvidenceError::invalid(format!("{tag} must contain a string")))
+        .ok_or_else(|| KernelError::invalid(format!("{tag} must contain a string")))
 }
 
 fn record_ref(value: &molten_preserves_core::model::PackedValue, tag: &str) -> Result<String> {
@@ -169,7 +169,7 @@ fn tagged_items<'a>(
 ) -> Result<&'a [molten_preserves_core::model::PackedValue]> {
     let field = tagged(value, tag, "sequence")?;
     let items =
-        crate::packed::items(field).ok_or_else(|| EvidenceError::invalid(format!("{tag} must contain a sequence")))?;
+        crate::packed::items(field).ok_or_else(|| KernelError::invalid(format!("{tag} must contain a sequence")))?;
     ensure_ref_bound(items.len(), max, tag)?;
     Ok(items)
 }
@@ -178,8 +178,7 @@ fn record_ref_sequence(value: &molten_preserves_core::model::PackedValue, tag: &
     tagged_items(value, tag, crate::origin::MAX_PROVENANCE_REFS)?
         .iter()
         .map(|item| {
-            let reference =
-                item.as_str().ok_or_else(|| EvidenceError::invalid(format!("{tag} ref must be a string")))?;
+            let reference = item.as_str().ok_or_else(|| KernelError::invalid(format!("{tag} ref must be a string")))?;
             validate_ref(reference, tag)?;
             Ok(reference.to_owned())
         })
@@ -192,7 +191,7 @@ fn record_string_sequence(value: &molten_preserves_core::model::PackedValue, tag
         .map(|item| {
             item.as_str()
                 .map(str::to_owned)
-                .ok_or_else(|| EvidenceError::invalid(format!("{tag} item must be a string")))
+                .ok_or_else(|| KernelError::invalid(format!("{tag} item must be a string")))
         })
         .collect()
 }
@@ -205,13 +204,13 @@ fn record_build_params_sequence(
         .iter()
         .map(|item| {
             let fields = crate::packed::fields(item, "build-param", 2)
-                .ok_or_else(|| EvidenceError::invalid(format!("{tag} item must be <build-param key value>")))?;
+                .ok_or_else(|| KernelError::invalid(format!("{tag} item must be <build-param key value>")))?;
             let key = fields[0]
                 .as_str()
-                .ok_or_else(|| EvidenceError::invalid(format!("{tag} build param key must be a string")))?;
+                .ok_or_else(|| KernelError::invalid(format!("{tag} build param key must be a string")))?;
             let value = fields[1]
                 .as_str()
-                .ok_or_else(|| EvidenceError::invalid(format!("{tag} build param value must be a string")))?;
+                .ok_or_else(|| KernelError::invalid(format!("{tag} build param value must be a string")))?;
             Ok(BuildParam {
                 key: key.to_owned(),
                 value: value.to_owned(),
@@ -223,10 +222,10 @@ fn record_build_params_sequence(
 }
 
 fn require_schema(value: &molten_preserves_core::model::PackedValue, expected: &str, context: &str) -> Result<()> {
-    let actual = value.as_str().ok_or_else(|| EvidenceError::invalid(format!("{context} schema must be a string")))?;
+    let actual = value.as_str().ok_or_else(|| KernelError::invalid(format!("{context} schema must be a string")))?;
     if actual == expected {
         Ok(())
     } else {
-        Err(EvidenceError::invalid(format!("{context} schema mismatch: expected {expected}, got {actual}")))
+        Err(KernelError::invalid(format!("{context} schema mismatch: expected {expected}, got {actual}")))
     }
 }

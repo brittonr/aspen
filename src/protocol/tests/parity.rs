@@ -5,29 +5,29 @@
 use super::*;
 
 fn choice_manifest() -> Value {
-    let left = ProtocolBranchInput {
+    let left = BranchInput {
         label: "left".to_string(),
-        steps: vec![ProtocolCommInput {
+        steps: vec![CommInput {
             from_role: "client".to_string(),
             to_role: "server".to_string(),
             label: "left".to_string(),
             payload_tag: "left".to_string(),
         }],
     };
-    let right = ProtocolBranchInput {
+    let right = BranchInput {
         label: "right".to_string(),
         steps: Vec::new(),
     };
-    let global = protocol_global_choice_value(&ProtocolChoiceInput {
+    let global = protocol_global_choice_value(&ChoiceInput {
         decider: "client".to_string(),
         branches: vec![left, right],
     })
     .expect("choice");
-    protocol_manifest_value(&ProtocolManifestInput {
+    protocol_manifest_value(&ExchangeManifestInput {
         protocol_id: "proto:baseline-choice".to_string(),
         roles: vec!["client".to_string(), "server".to_string()],
         labels: vec!["left".to_string(), "right".to_string()],
-        payloads: vec![ProtocolPayloadInput {
+        payloads: vec![PayloadInput {
             tag: "left".to_string(),
             schema_ref: test_ref("left-schema"),
         }],
@@ -40,17 +40,17 @@ fn choice_manifest() -> Value {
 }
 
 fn loop_manifest() -> Value {
-    let step = ProtocolCommInput {
+    let step = CommInput {
         from_role: "client".to_string(),
         to_role: "client".to_string(),
         label: "loop".to_string(),
         payload_tag: "loop".to_string(),
     };
-    protocol_manifest_value(&ProtocolManifestInput {
+    protocol_manifest_value(&ExchangeManifestInput {
         protocol_id: "proto:baseline-loop".to_string(),
         roles: vec!["client".to_string()],
         labels: vec!["loop".to_string()],
-        payloads: vec![ProtocolPayloadInput {
+        payloads: vec![PayloadInput {
             tag: "loop".to_string(),
             schema_ref: test_ref("loop-schema"),
         }],
@@ -102,14 +102,14 @@ fn denied_installs_and_facade_records_match_the_pre_extraction_shell() {
     assert_eq!(looping.decision, "deny");
     assert_eq!(looping.receipt_ref, "blake3:a56e184a2abaf8e84c005b62d81bca90879b8120ed7ad92667ca6132181ff94f");
     let lifecycle = request_response_lifecycle().expect("lifecycle");
-    let facade = generate_protocol_facade_receipt(ProtocolFacadeGenerationInput {
+    let facade = generate_protocol_facade_receipt(FacadeGenerationInput {
         install_receipt: lifecycle.install.value.clone(),
         generator_ref: test_ref("facade-generator"),
         artifact_ref: test_ref("facade-artifact"),
     })
     .expect("facade");
     assert_eq!(facade.receipt_ref, "blake3:a6358863395ddc383f6a4914d1cb0af5aa96b9efa308f392caac4d1d258a3b24");
-    let transition = evaluate_protocol_facade_transition(ProtocolFacadeTransitionInput {
+    let transition = evaluate_protocol_facade_transition(FacadeStepInput {
         operation: "send".to_string(),
         state: lifecycle.initial_states[0].value.clone(),
         peer: Some("server".to_string()),

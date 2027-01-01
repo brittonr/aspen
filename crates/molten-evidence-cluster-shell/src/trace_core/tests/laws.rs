@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn proof_readback_groups_requirement_evidence_and_caveats() {
+fn verification_readback_groups_requirement_artifacts_and_caveats() {
     let positive = build_verification_run_receipt(&receipt_input(REQUIREMENT_ID, "positive", "positive", 0))
         .expect("positive receipt");
     let negative = build_verification_run_receipt(&receipt_input(REQUIREMENT_ID, "negative", "negative", 1))
@@ -23,8 +23,8 @@ fn proof_readback_groups_requirement_evidence_and_caveats() {
         require_receipt_backed: true,
     })
     .expect("manifest");
-    let readback = build_proof_readback(&manifest).expect("readback");
-    let rendered = render_proof_readback(&readback).expect("rendered readback");
+    let readback = build_verification_readback(&manifest).expect("readback");
+    let rendered = render_verification_readback(&readback).expect("rendered readback");
     assert!(rendered.contains("readback is non-normative"));
     assert!(rendered.contains(REQUIREMENT_ID));
 }
@@ -59,8 +59,8 @@ fn hegel_traceability_decision_law_and_deny_monotonicity(tc: hegel::TestCase) {
     let mut stale_coverage = coverage;
     stale_coverage.push(CoverageInput {
         requirement_id: format!("molten.testing.trace.generated.stale.{salt}"),
-        positive: vec![evidence("stale-positive")],
-        negative: vec![evidence("stale-negative")],
+        positive: vec![artifact("stale-positive")],
+        negative: vec![artifact("stale-negative")],
         exemption: None,
     });
     let denied = build_traceability_manifest(&TraceabilityInput {
@@ -96,7 +96,7 @@ fn hegel_layer_ordering_and_wrong_scope_denial(tc: hegel::TestCase) {
     if tc.draw(hegel::generators::booleans()) {
         core.subject_ref = other_subject;
     }
-    let manifest = build_layered_proof_manifest(&LayeredProofInput {
+    let manifest = build_layered_manifest(&LayeredInput {
         subject_ref: subject.clone(),
         layers: vec![proof_layer("gate", "gate", &subject, vec!["core".to_string()]), core],
     })
@@ -104,7 +104,7 @@ fn hegel_layer_ordering_and_wrong_scope_denial(tc: hegel::TestCase) {
     if manifest.layers.iter().any(|layer| layer.subject_ref != subject) {
         assert_eq!(manifest.decision, "deny");
     }
-    let rerender = build_layered_proof_manifest(&LayeredProofInput {
+    let rerender = build_layered_manifest(&LayeredInput {
         subject_ref: subject.clone(),
         layers: manifest.layers.clone(),
     })

@@ -20,11 +20,19 @@ pub trait AdmittedManifestRef {
     fn required_port_binding_refs(&self) -> std::collections::BTreeSet<&str>;
 }
 
+/// Whether the hosting system-extension lifecycle is currently running.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
+pub enum ExtensionLifecycle {
+    Running,
+    Inactive,
+}
+
 // r[impl molten.coordination_delivery.consistency_durability]
 pub fn project_binding(
     admitted: &impl AdmittedManifestRef,
     active_generation: u64,
-    lifecycle_running: bool,
+    lifecycle: ExtensionLifecycle,
     delivery: &DispatchManifest,
 ) -> Result<BindingFacts, DispatchError> {
     let system = admitted.manifest();
@@ -43,7 +51,7 @@ pub fn project_binding(
         extension_id: system.extension_id.clone(),
         service_id: system.service_id.clone(),
         service_generation: active_generation,
-        lifecycle_running,
+        lifecycle_running: matches!(lifecycle, ExtensionLifecycle::Running),
         port_bindings: delivery.port_bindings.clone(),
     };
     validate_binding(&facts, delivery)?;

@@ -133,7 +133,7 @@ fn parse_ucan_verification_receipts(
 
 pub fn admission_authority_evidence(
     capabilities: &crate::engine::CapabilityContext,
-    request: &crate::testbed::nucleus::AdmissionRequest,
+    request: &crate::testbed::nucleus::GateRequest,
 ) -> crate::failures::Result<super::super::model::observed::AdmissionAuthorityEvidence> {
     let authorization = capabilities.authorize(request);
     let grant_ref = authorization

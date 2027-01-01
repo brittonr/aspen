@@ -44,14 +44,14 @@ impl JoinRole {
     /// Parse a canonical role string (`voter`, `learner`, `witness`, `worker`).
     ///
     /// # Errors
-    /// Returns [`crate::denial::AuthorityError::Denied`] for any unknown role.
+    /// Returns [`crate::denial::KernelError::Denied`] for any unknown role.
     pub fn parse(raw: &str) -> crate::denial::Result<Self> {
         match raw {
             "voter" => Ok(Self::Voter),
             "learner" => Ok(Self::Learner),
             "witness" => Ok(Self::Witness),
             "worker" => Ok(Self::Worker),
-            _ => Err(crate::denial::AuthorityError::Denied("unsupported cluster join role")),
+            _ => Err(crate::denial::KernelError::Denied("unsupported cluster join role")),
         }
     }
 }
@@ -84,13 +84,13 @@ impl ClusterJoinToken {
     /// Construct a validated, integrity-bound [`ClusterJoinToken`].
     ///
     /// # Errors
-    /// Returns [`crate::denial::AuthorityError`] if any identifier, ref, or expiry bound is
+    /// Returns [`crate::denial::KernelError`] if any identifier, ref, or expiry bound is
     /// invalid.
     pub fn issue(input: &JoinTokenIssueInput<'_>) -> crate::denial::Result<Self> {
         validate_join_slug("token_id", input.token_id)?;
         validate_join_slug("cluster_id", input.cluster_id)?;
         if input.expires_at_epoch == 0 {
-            return Err(crate::denial::AuthorityError::Denied("join token expires_at_epoch must be > 0"));
+            return Err(crate::denial::KernelError::Denied("join token expires_at_epoch must be > 0"));
         }
         check_canonical_ref(input.nonce_blake3, "nonce_blake3")?;
         check_canonical_ref(input.issuer_ref, "issuer_ref")?;
@@ -111,13 +111,13 @@ impl ClusterJoinToken {
     /// Recompute and constant-time-verify [`Self::digest_blake3`] against `cluster_secret_ref`.
     ///
     /// # Errors
-    /// Returns [`crate::denial::AuthorityError`] on malformed fields or digest mismatch
+    /// Returns [`crate::denial::KernelError`] on malformed fields or digest mismatch
     /// (tampering).
     pub fn verify_integrity(&self, cluster_secret_ref: &str) -> crate::denial::Result<()> {
         validate_join_slug("token_id", &self.token_id)?;
         validate_join_slug("cluster_id", &self.cluster_id)?;
         if self.expires_at_epoch == 0 {
-            return Err(crate::denial::AuthorityError::Denied("join token expires_at_epoch must be > 0"));
+            return Err(crate::denial::KernelError::Denied("join token expires_at_epoch must be > 0"));
         }
         check_canonical_ref(&self.nonce_blake3, "nonce_blake3")?;
         check_canonical_ref(&self.issuer_ref, "issuer_ref")?;
@@ -134,7 +134,7 @@ impl ClusterJoinToken {
             cluster_secret_ref,
         });
         if !ct_eq_str(&self.digest_blake3, &expected) {
-            return Err(crate::denial::AuthorityError::Denied("cluster join token digest verification failed"));
+            return Err(crate::denial::KernelError::Denied("cluster join token digest verification failed"));
         }
         Ok(())
     }
@@ -142,22 +142,22 @@ impl ClusterJoinToken {
 
 pub(super) fn validate_join_slug(field: &'static str, value: &str) -> crate::denial::Result<()> {
     if value.is_empty() {
-        return Err(crate::denial::AuthorityError::Empty { field });
+        return Err(crate::denial::KernelError::Empty { field });
     }
     if value.len() > MAX_JOIN_IDENTIFIER_BYTES {
-        return Err(crate::denial::AuthorityError::Denied("cluster join identifier exceeds length bound"));
+        return Err(crate::denial::KernelError::Denied("cluster join identifier exceeds length bound"));
     }
     if value.starts_with('.') || value.contains("..") {
-        return Err(crate::denial::AuthorityError::Denied("cluster join identifier contains invalid dot segment"));
+        return Err(crate::denial::KernelError::Denied("cluster join identifier contains invalid dot segment"));
     }
     if !value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b':')) {
-        return Err(crate::denial::AuthorityError::Denied("cluster join identifier contains forbidden characters"));
+        return Err(crate::denial::KernelError::Denied("cluster join identifier contains forbidden characters"));
     }
     Ok(())
 }
 
 pub(super) fn check_canonical_ref(value: &str, field: &'static str) -> crate::denial::Result<()> {
-    molten_preserves_core::identity::validate_ref(value).map_err(|error| crate::denial::AuthorityError::ContentRef {
+    molten_preserves_core::identity::validate_ref(value).map_err(|error| crate::denial::KernelError::ContentRef {
         context: crate::denial::RefContext::Expected(field),
         value: alloc::string::String::from(value),
         error,

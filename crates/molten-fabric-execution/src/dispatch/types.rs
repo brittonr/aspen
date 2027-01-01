@@ -127,7 +127,7 @@ pub struct ActorLogEntry {
 
 /// Parameter bundle for executing a fenced command on a cluster node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ActorExecutionRequest<'a> {
+pub struct ActorInvocationRequest<'a> {
     pub actor_id: &'a str,
     pub node_id: &'a str,
     pub presented_epoch: u64,
@@ -255,7 +255,7 @@ pub trait ClusterActorHandler {
 
 /// Receipt returned when an actor command commits or is deduplicated cleanly.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ActorExecutionReceipt {
+pub struct ActorInvocationReceipt {
     pub actor_id: String,
     pub node_id: String,
     pub placement_epoch: u64,

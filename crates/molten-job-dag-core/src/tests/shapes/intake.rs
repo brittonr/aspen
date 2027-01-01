@@ -23,9 +23,9 @@ fn output_requests_bind_their_graph_and_roots() {
     assert_eq!(default.roots, ["out"]);
     assert_eq!(default.policy_refs, dag.policy_refs);
     assert_eq!(requested_roots(&dag, &default).expect("roots"), ["out"]);
-    let value = job_output_request_value(output_input(&dag.job_ref, &["map".into()])).expect("request");
+    let value = output_request_value(output_input(&dag.job_ref, &["map".into()])).expect("request");
     let other = test_ref("other-dag");
-    let refused = parse_job_output_request_value(&value, &other).expect_err("wrong dag");
+    let refused = parse_output_request_value(&value, &other).expect_err("wrong dag");
     assert!(refused.to_string().starts_with("job output request dag ref"));
     assert!(validate_root_nodes(&dag, &["ghost".into()]).is_err());
     let bad = OutputRequestValueInput {
@@ -33,7 +33,7 @@ fn output_requests_bind_their_graph_and_roots() {
         ..output_input(&dag.job_ref, &[])
     };
     assert_eq!(
-        job_output_request_value(bad).expect_err("refused").to_string(),
+        output_request_value(bad).expect_err("refused").to_string(),
         "unsupported job output materialization teleport"
     );
 }
@@ -43,7 +43,7 @@ fn sync_admission_and_execution_requests_round_trip() {
     let job = test_ref("job");
     let stages = ["a".to_string()];
     let policy = [test_ref("policy")];
-    let sync = job_sync_request_value(SyncRequestValueInput {
+    let sync = sync_request_value(SyncRequestValueInput {
         job_ref: &job,
         stage_ids: &stages,
         target_peer: "peer",
@@ -52,7 +52,7 @@ fn sync_admission_and_execution_requests_round_trip() {
         evidence_refs: &[],
     })
     .expect("sync");
-    let parsed = parse_job_sync_request_value(&sync).expect("parsed");
+    let parsed = parse_sync_request_value(&sync).expect("parsed");
     assert_eq!(parsed.request_ref, canonical_hash(&sync));
     assert_eq!(parsed.stage_ids, stages);
     let admission = AdmissionRequestValueInput {
@@ -66,20 +66,20 @@ fn sync_admission_and_execution_requests_round_trip() {
         resource_refs: &[],
     };
     assert_eq!(
-        job_admission_request_value(admission).expect_err("peer").to_string(),
+        admission_request_value(admission).expect_err("peer").to_string(),
         "job admission target peer cannot be empty"
     );
-    let admitted = job_admission_request_value(AdmissionRequestValueInput {
+    let admitted = admission_request_value(AdmissionRequestValueInput {
         target_peer: "peer",
         ..admission
     })
     .expect("ok");
-    assert_eq!(parse_job_admission_request_value(&admitted).expect("parsed").sync_ref, parsed.request_ref);
-    assert!(parse_job_execution_request_value(&admitted).is_err(), "wrong record kind");
+    assert_eq!(parse_admission_request_value(&admitted).expect("parsed").sync_ref, parsed.request_ref);
+    assert!(parse_execution_request_value(&admitted).is_err(), "wrong record kind");
 }
 
-fn content(label: &str) -> JobContentRef {
-    JobContentRef {
+fn content(label: &str) -> ArtifactContentRef {
+    ArtifactContentRef {
         content_ref: test_ref(label),
         size: 5,
         format: "bytes".into(),
@@ -87,8 +87,8 @@ fn content(label: &str) -> JobContentRef {
     }
 }
 
-fn submission(executable: JobContentRef) -> BlobRefJobSubmissionValueInput<'static> {
-    BlobRefJobSubmissionValueInput {
+fn submission(executable: ArtifactContentRef) -> BlobRefSubmissionValueInput<'static> {
+    BlobRefSubmissionValueInput {
         job_id: "job",
         operation_id: "blake3:0000000000000000000000000000000000000000000000000000000000000000",
         executable,
@@ -107,24 +107,23 @@ fn submission(executable: JobContentRef) -> BlobRefJobSubmissionValueInput<'stat
 
 #[test]
 fn submissions_carry_content_refs_and_refuse_inline_payloads() {
-    let value = job_ref_submission_value(submission(content("exe"))).expect("submission");
-    let parsed = parse_job_ref_submission_value(&value).expect("parsed");
+    let value = blob_ref_submission_value(submission(content("exe"))).expect("submission");
+    let parsed = parse_blob_ref_submission_value(&value).expect("parsed");
     assert_eq!(parsed.submission_ref, canonical_hash(&value));
     assert_eq!(parsed.inputs, [content("input")]);
-    let malformed = JobContentRef {
+    let malformed = ArtifactContentRef {
         content_ref: "not-a-ref".into(),
         ..content("exe")
     };
-    assert!(job_ref_submission_value(submission(malformed)).is_err());
+    assert!(blob_ref_submission_value(submission(malformed)).is_err());
     let inline = record("inline-bytes", vec![string("payload")]);
     let Packed::Record(fields) = &value else {
         panic!("record")
     };
     let mut tampered = fields.clone();
     tampered.fields[1] = record("job-id", vec![inline]);
-    let refused = parse_job_ref_submission_value(&Packed::Record(tampered)).expect_err("inline");
+    let refused = parse_blob_ref_submission_value(&Packed::Record(tampered)).expect_err("inline");
     assert_eq!(refused.to_string(), "job ref submission must use content refs, found inline token inline-bytes");
-    let roundtrip =
-        parse_job_content_ref_value(&job_content_ref_value(&content("exe")).expect("value")).expect("parse");
+    let roundtrip = parse_content_ref_value(&content_ref_value(&content("exe")).expect("value")).expect("parse");
     assert_eq!(roundtrip, content("exe"));
 }

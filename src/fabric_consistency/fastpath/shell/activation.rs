@@ -4,9 +4,9 @@
 //! selection exists only under `molten-fastpath-core/test-fixtures` (operator decision D1), so in
 //! every other build this check refuses every decision and no fast-path state or traffic can exist.
 
-type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
+type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 type Composite = molten_fastpath_core::acceleration::compose::AdmittedComposite;
-type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
+type Descriptor = molten_fastpath_core::acceleration::blueprint::ProfileDescriptor;
 type State = crate::fabric_consistency::raft::ReplicaState;
 
 /// Why a started service runs no fast path.

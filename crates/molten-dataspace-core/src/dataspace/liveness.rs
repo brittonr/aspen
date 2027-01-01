@@ -67,8 +67,8 @@ pub struct ServiceDemandAssertion {
     pub operation_identity: String,
 }
 
-fn demand_error(message: String) -> DataspaceError {
-    DataspaceError::Demand(message)
+fn demand_error(message: String) -> KernelError {
+    KernelError::Demand(message)
 }
 
 /// The string field at `index`, denied with `the {subject} is unreadable: {reason}`.

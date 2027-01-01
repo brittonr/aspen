@@ -32,7 +32,7 @@ pub(crate) fn vm_failure_repro_export_value(
     ]))
 }
 
-pub(crate) fn generated_case_value(case: &GeneratedDistributedCase) -> Result<IoValue> {
+pub(crate) fn generated_case_value(case: &GeneratedClusterCase) -> Result<IoValue> {
     let topology_ref = canonical_hash(&crate::distributed_core::topology_value(&case.simulation.topology)?)?;
     let scheduler_ref = canonical_hash(&crate::distributed_core::scheduler_profile_value(&case.simulation.scheduler)?)?;
     let seed_ref = canonical_hash(&crate::distributed_core::seed_value(&case.simulation.seed)?)?;
@@ -56,7 +56,7 @@ pub(crate) fn generated_case_value(case: &GeneratedDistributedCase) -> Result<Io
 }
 
 pub(crate) struct GeneratedReproValueInput<'a> {
-    pub(crate) case: &'a GeneratedDistributedCase,
+    pub(crate) case: &'a GeneratedClusterCase,
     pub(crate) case_ref: &'a str,
     pub(crate) first: &'a crate::distributed_core::SimulationRun,
     pub(crate) replay: &'a crate::distributed_core::SimulationRun,

@@ -23,7 +23,7 @@ pub enum FederatedShellAction {
 pub struct FederatedDataspaceShell {
     pub(super) local_node_id: String,
     pub(super) signing_key: iroh::SecretKey,
-    pub(super) state: molten_dataspace_core::federated::FederatedDataspaceState,
+    pub(super) state: molten_dataspace_core::federated::FederatedState,
     pub(super) gossip: AspenGossipDriver,
     pub(super) grants: std::collections::BTreeMap<String, molten_dataspace_core::federated::FederatedNamespaceGrant>,
     pub(super) peer_keys: std::collections::BTreeMap<String, iroh::PublicKey>,
@@ -52,7 +52,7 @@ impl FederatedDataspaceShell {
         Self {
             local_node_id,
             signing_key,
-            state: molten_dataspace_core::federated::FederatedDataspaceState::with_interest_policy(interest_policy),
+            state: molten_dataspace_core::federated::FederatedState::with_interest_policy(interest_policy),
             gossip: AspenGossipDriver::new(peer_key),
             grants: std::collections::BTreeMap::new(),
             peer_keys,
@@ -68,7 +68,7 @@ impl FederatedDataspaceShell {
         self.signing_key.public()
     }
 
-    pub fn state(&self) -> &molten_dataspace_core::federated::FederatedDataspaceState {
+    pub fn state(&self) -> &molten_dataspace_core::federated::FederatedState {
         &self.state
     }
 

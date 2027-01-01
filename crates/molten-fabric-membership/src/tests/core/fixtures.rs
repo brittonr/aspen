@@ -61,7 +61,7 @@ fn descriptor(node_id: &str, zone: &str, descriptor_label: &str) -> NodeDescript
     }
 }
 
-pub(in super::super) fn provider_snapshot(kind: MembershipProviderKind) -> MembershipProviderSnapshot {
+pub(in super::super) fn provider_snapshot(kind: MembershipProviderKind) -> RosterProviderSnapshot {
     let profile = source_profile(kind);
     let descriptors = vec![
         descriptor("node-a", "zone-a", "descriptor-node-a"),
@@ -75,7 +75,7 @@ pub(in super::super) fn provider_snapshot(kind: MembershipProviderKind) -> Membe
             eligibility_ref: test_ref(&format!("eligibility-{}", descriptor.node_id)),
         })
         .collect();
-    MembershipProviderSnapshot {
+    RosterProviderSnapshot {
         profile: profile.clone(),
         view: MembershipView {
             schema: MEMBERSHIP_VIEW_SCHEMA.to_string(),

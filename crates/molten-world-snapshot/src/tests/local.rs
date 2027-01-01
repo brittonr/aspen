@@ -6,9 +6,9 @@ mod fixture;
 use self::fixture::*;
 
 #[test]
-fn local_logical_runtime_restores_owner_state_and_continues_deterministically() {
+fn embedded_logical_runtime_restores_owner_state_and_continues_deterministically() {
     // r[verify molten.world_snapshot.runtime_spine_restore]
-    let fixture = Fixture::new("logical-runtime-state");
+    let fixture = Harness::new("logical-runtime-state");
     let restored = fixture.restore().expect("restore");
     assert!(!restored.restore.observations.is_empty());
     let mut readback = read_local_logical_runtime(&fixture.root).expect("read back recreated runtime");
@@ -37,9 +37,9 @@ fn local_logical_runtime_restores_owner_state_and_continues_deterministically() 
 }
 
 #[test]
-fn local_logical_runtime_denies_untrusted_revoked_expired_and_corrupt_inputs() {
+fn embedded_logical_runtime_denies_untrusted_revoked_expired_and_corrupt_inputs() {
     // r[verify molten.world_snapshot.runtime_spine_activation]
-    let fixture = Fixture::new("logical-runtime-denials");
+    let fixture = Harness::new("logical-runtime-denials");
     let mut changed = fixture.current.clone();
     changed.allowed = false;
     fixture.admit(&changed, &fixture.signer);
@@ -64,8 +64,8 @@ fn local_logical_runtime_denies_untrusted_revoked_expired_and_corrupt_inputs() {
 }
 
 #[test]
-fn local_logical_runtime_does_not_accept_supplied_destination_or_unknown_profile() {
-    let fixture = Fixture::new("logical-runtime-cohort");
+fn embedded_logical_runtime_does_not_accept_supplied_destination_or_unknown_profile() {
+    let fixture = Harness::new("logical-runtime-cohort");
     let mut supplied = fixture.descriptor.cohort.clone();
     supplied.facts[0].identity = reference("caller-made-runtime-build");
     assert!(restore_local_logical_snapshot(fixture.adapter(), &fixture.descriptor, &supplied).is_err());
@@ -76,8 +76,8 @@ fn local_logical_runtime_does_not_accept_supplied_destination_or_unknown_profile
 }
 
 struct ChangingAdmission<'a> {
-    fixture: &'a Fixture,
-    inner: LocalLogicalSnapshot,
+    fixture: &'a Harness,
+    inner: EmbeddedLogicalCheckpoint,
     calls: usize,
     revoke: bool,
 }
@@ -87,7 +87,7 @@ impl CurrentSnapshotAdmissionPort for ChangingAdmission<'_> {
         descriptor: &CheckpointDescriptor,
         descriptor_ref: &str,
         destination: &CheckpointCohort,
-    ) -> molten_node_host::error::Result<SnapshotAdmissionObservation> {
+    ) -> molten_node_host::error::Result<CheckpointAdmissionObservation> {
         self.calls += 1;
         if self.calls == 2 {
             let mut current = self.fixture.current.clone();
@@ -103,15 +103,16 @@ impl CurrentSnapshotAdmissionPort for ChangingAdmission<'_> {
 }
 
 #[test]
-fn local_logical_runtime_fences_generation_and_revocation_during_reconstruction() {
+fn embedded_logical_runtime_fences_generation_and_revocation_during_reconstruction() {
     // r[verify molten.world_snapshot.runtime_spine_activation]
     for revoke in [false, true] {
-        let fixture = Fixture::new("logical-runtime-currentness-fence");
+        let fixture = Harness::new("logical-runtime-currentness-fence");
         let adapter = fixture.adapter();
         {
             let mut state = adapter.state.borrow_mut();
             state.descriptor = Some(fixture.descriptor.clone());
-            state.descriptor_ref = canonical_snapshot_descriptor(&fixture.descriptor).expect("descriptor").artifact_ref;
+            state.descriptor_ref =
+                canonical_checkpoint_descriptor(&fixture.descriptor).expect("descriptor").artifact_ref;
         }
         let mut materialization = adapter.clone();
         let mut admission = ChangingAdmission {
@@ -123,7 +124,7 @@ fn local_logical_runtime_fences_generation_and_revocation_during_reconstruction(
         let mut handles = adapter.clone();
         let mut runtime = adapter.clone();
         let mut receipts = adapter.clone();
-        restore_logical_snapshot(&fixture.descriptor, &fixture.descriptor.cohort, LogicalSnapshotPorts {
+        restore_logical_checkpoint(&fixture.descriptor, &fixture.descriptor.cohort, LogicalCheckpointPorts {
             materialization: &mut materialization,
             admission: &mut admission,
             handles: &mut handles,
@@ -140,9 +141,9 @@ fn local_logical_runtime_fences_generation_and_revocation_during_reconstruction(
 }
 
 #[test]
-fn local_logical_runtime_retains_completed_activation_when_receipt_storage_fails() {
+fn embedded_logical_runtime_retains_completed_activation_when_receipt_storage_fails() {
     // r[verify molten.world_snapshot.runtime_spine_activation]
-    let fixture = Fixture::new("logical-runtime-receipt-failure");
+    let fixture = Harness::new("logical-runtime-receipt-failure");
     fixture.write("storage/world-snapshot/receipts", b"non-directory blocks receipt publication");
     let error = fixture.restore().expect_err("receipt failure").to_string();
     assert!(error.contains("activation=completed receipt-publication=failed"), "{error}");
@@ -151,11 +152,11 @@ fn local_logical_runtime_retains_completed_activation_when_receipt_storage_fails
 }
 
 #[test]
-fn runtime_snapshot_owner_rejects_zero_rng_crossed_scopes_and_malformed_value_refs() {
+fn runtime_checkpoint_owner_rejects_zero_rng_crossed_scopes_and_malformed_value_refs() {
     let mut invalid = molten_engine_shell::RuntimeState::new(7).snapshot();
     invalid.rng_state = 0;
     assert!(molten_engine_shell::RuntimeState::from_snapshot(invalid).is_err());
-    let fixture = Fixture::new("logical-runtime-owner-invariants");
+    let fixture = Harness::new("logical-runtime-owner-invariants");
     let mut invalid = fixture.image.snapshot.clone();
     invalid.facets.get_mut("facet:root").expect("facet").actor = "other-owner".into();
     assert!(molten_engine_shell::RuntimeState::from_snapshot(invalid).is_err());
@@ -176,8 +177,8 @@ fn runtime_snapshot_owner_rejects_zero_rng_crossed_scopes_and_malformed_value_re
 }
 
 #[test]
-fn local_logical_runtime_denies_hash_verified_but_semantically_crossed_components() {
-    let mut fixture = Fixture::new("logical-runtime-semantic-inventory");
+fn embedded_logical_runtime_denies_hash_verified_but_semantically_crossed_components() {
+    let mut fixture = Harness::new("logical-runtime-semantic-inventory");
     let bytes =
         molten_preserves_shell::canonical_bytes(&molten_preserves_shell::record("runtime-spine-component-v1", vec![
             molten_preserves_shell::string("time"),
@@ -213,8 +214,8 @@ fn local_logical_runtime_denies_hash_verified_but_semantically_crossed_component
 }
 
 #[test]
-fn local_logical_runtime_refuses_replacing_a_different_active_world() {
-    let mut fixture = Fixture::new("logical-runtime-active-world-refusal");
+fn embedded_logical_runtime_refuses_replacing_a_different_active_domain() {
+    let mut fixture = Harness::new("logical-runtime-active-world-refusal");
     fixture.restore().expect("first active world");
     let original = read_local_logical_runtime(&fixture.root).expect("active runtime").descriptor_ref;
     fixture.descriptor.commit_ref =
@@ -227,9 +228,9 @@ fn local_logical_runtime_refuses_replacing_a_different_active_world() {
 }
 
 #[test]
-fn local_logical_runtime_rejects_retained_admission_generation_rollback() {
+fn embedded_logical_runtime_rejects_retained_admission_generation_rollback() {
     // r[verify molten.world_snapshot.runtime_spine_activation]
-    let fixture = Fixture::new("logical-runtime-generation-rollback");
+    let fixture = Harness::new("logical-runtime-generation-rollback");
     fixture.restore().expect("initial activation");
     let mut advanced = fixture.current.clone();
     advanced.generation += 1;
@@ -255,7 +256,7 @@ fn local_logical_runtime_rejects_retained_admission_generation_rollback() {
 }
 
 #[test]
-fn runtime_snapshot_owner_denies_exhausted_resume_counters() {
+fn runtime_checkpoint_owner_denies_exhausted_resume_counters() {
     for exhausted_time in [true, false] {
         let mut snapshot = molten_engine_shell::RuntimeState::new(7).snapshot();
         if exhausted_time {

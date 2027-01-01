@@ -8,7 +8,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     pub fn release(
         &mut self,
         owner: &molten_core::compute_capacity::OwnerInput,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<ReleaseOutcome> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<ReleaseOutcome> {
         let current = self.store.load()?;
         let Some(allocation) = current.allocations.get(&owner.allocation_id) else {
             return Ok(match current.retired_allocations.iter().find(|row| row.id == owner.allocation_id) {
@@ -50,7 +50,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         }
         if let Err(error) = self.store.compare_and_store(&current, &pending.state) {
             return Ok(
-                if matches!(error, molten_transport_fabric::fabric::FabricPortError::UncertainExternalOutcome { .. }) {
+                if matches!(error, molten_transport_fabric::fabric::BoundaryError::UncertainExternalOutcome { .. }) {
                     ReleaseOutcome::Uncertain(UncertainOutcome {
                         allocation: Some(allocation),
                         phase: Phase::ReleasePersistence,
@@ -77,7 +77,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     pub fn reconcile_release(
         &mut self,
         owner: &molten_core::compute_capacity::OwnerInput,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<ReleaseOutcome> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<ReleaseOutcome> {
         let state = self.store.load()?;
         let Some(allocation) = state.allocations.get(&owner.allocation_id) else {
             return Ok(match state.retired_allocations.iter().find(|row| row.id == owner.allocation_id) {
@@ -107,7 +107,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         state: &molten_core::compute_capacity::CapacityState,
         owner: &molten_core::compute_capacity::OwnerInput,
         evidence: &molten_core::compute_capacity::BackendReleaseEvidence,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<ReleaseOutcome> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<ReleaseOutcome> {
         let outcome = molten_core::compute_capacity::release(state, &molten_core::compute_capacity::ReleaseInput {
             owner: owner.clone(),
             backend_evidence: Some(evidence.clone()),
@@ -164,7 +164,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     pub fn reconcile_activation(
         &mut self,
         owner: &molten_core::compute_capacity::OwnerInput,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<ReserveOutcome> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<ReserveOutcome> {
         let state = self.store.load()?;
         let Some(allocation) = state.allocations.get(&owner.allocation_id) else {
             return Ok(ReserveOutcome::Denied(molten_core::compute_capacity::CapacityIssue::WrongOwner));
@@ -207,7 +207,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         &mut self,
         owner: &molten_core::compute_capacity::OwnerInput,
         event: molten_core::compute_capacity::LifecycleEvent,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<
+    ) -> molten_transport_fabric::fabric::BoundaryResult<
         Result<EventOutcome, molten_core::compute_capacity::CapacityIssue>,
     > {
         let current = self.store.load()?;
@@ -240,7 +240,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     pub fn eligibility(
         &self,
         input: &molten_core::compute_capacity::ReservationInput,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<molten_core::compute_capacity::Eligibility> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<molten_core::compute_capacity::Eligibility> {
         let current = self.store.load()?;
         let admitted = self.admitted_input(&current, input)?;
         let outcome = molten_core::compute_capacity::eligibility(&current, &admitted);

@@ -15,7 +15,7 @@ use crate::prelude::*;
 
 // r[impl molten.authority.nominal_references.octet.validation]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AuthorityWireDto {
+pub struct ContextWireDto {
     pub holder: String,
     pub session: String,
     pub context: String,
@@ -64,7 +64,7 @@ macro_rules! admit_role {
 
 // r[impl molten.authority.nominal_references.wire_boundary.valid]
 // r[impl molten.authority.nominal_references.wire_boundary.invalid]
-pub fn admit_authority_wire(wire: &AuthorityWireDto) -> Result<AuthorityReferenceSet, ReferenceError> {
+pub fn admit_context_wire(wire: &ContextWireDto) -> Result<AuthorityReferenceSet, ReferenceError> {
     Ok(AuthorityReferenceSet {
         holder: admit_role!(Principal, &wire.holder)?,
         session: admit_role!(Session, &wire.session)?,
@@ -108,8 +108,8 @@ pub fn admit_historical_wire(wire: &HistoricalWireDto) -> Result<HistoricalRefer
     })
 }
 
-pub fn project_authority_wire(core: &AuthorityReferenceSet) -> AuthorityWireDto {
-    AuthorityWireDto {
+pub fn project_context_wire(core: &AuthorityReferenceSet) -> ContextWireDto {
+    ContextWireDto {
         holder: core.holder.as_str().to_string(),
         session: core.session.as_str().to_string(),
         context: core.context.as_str().to_string(),
@@ -189,6 +189,6 @@ where F: Fn(&str) -> Result<CanonicalRef<D>, ReferenceError> {
     values.iter().map(|value| constructor(value).map_err(reference_error)).collect()
 }
 
-fn reference_error(error: ReferenceError) -> crate::denial::AuthorityError {
-    crate::denial::AuthorityError::NominalReference(error)
+fn reference_error(error: ReferenceError) -> crate::denial::KernelError {
+    crate::denial::KernelError::NominalReference(error)
 }

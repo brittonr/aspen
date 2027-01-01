@@ -1,7 +1,7 @@
 /// Exact typed fail-closed errors for linearizable world-mesh replication.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[octet::sealed_enum]
-pub enum WorldMeshError {
+pub enum ReplicationFailure {
     UnsupportedSchema {
         field: &'static str,
         schema: String,
@@ -94,7 +94,7 @@ pub enum WorldMeshError {
     },
 }
 
-impl std::fmt::Display for WorldMeshError {
+impl std::fmt::Display for ReplicationFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::UnsupportedSchema { field, schema } => write!(f, "unsupported {field} schema '{schema}'"),
@@ -178,4 +178,4 @@ fn fmt_missing_anchor(f: &mut std::fmt::Formatter<'_>, label: &str, digest: &str
     write!(f, "anchored {label} {digest} missing from replicated DAG and local inventory")
 }
 
-impl std::error::Error for WorldMeshError {}
+impl std::error::Error for ReplicationFailure {}

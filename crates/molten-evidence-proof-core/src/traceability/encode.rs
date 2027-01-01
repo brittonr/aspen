@@ -89,10 +89,10 @@ fn entry_value(entry: &TraceabilityEntry) -> Result<molten_preserves_core::model
         )]),
         molten_preserves_core::build::record("status", vec![molten_preserves_core::build::string(&entry.status)]),
         molten_preserves_core::build::record("positive", vec![molten_preserves_core::build::sequence(
-            evidence_values(&entry.positive)?,
+            artifact_values(&entry.positive)?,
         )]),
         molten_preserves_core::build::record("negative", vec![molten_preserves_core::build::sequence(
-            evidence_values(&entry.negative)?,
+            artifact_values(&entry.negative)?,
         )]),
         molten_preserves_core::build::record("exemption", vec![exemption_value(entry.exemption.as_ref())]),
         molten_preserves_core::build::record("diagnostics", vec![molten_preserves_core::build::sequence(
@@ -101,16 +101,16 @@ fn entry_value(entry: &TraceabilityEntry) -> Result<molten_preserves_core::model
     ]))
 }
 
-fn evidence_values(evidence: &[VerificationEvidence]) -> Result<Vec<molten_preserves_core::model::PackedValue>> {
+fn artifact_values(evidence: &[VerificationArtifact]) -> Result<Vec<molten_preserves_core::model::PackedValue>> {
     let mut values = Vec::with_capacity(evidence.len());
     for item in evidence {
         validate_text("evidence target", &item.target)?;
-        values.push(evidence_value(item)?);
+        values.push(artifact_value(item)?);
     }
     Ok(values)
 }
 
-fn evidence_value(item: &VerificationEvidence) -> Result<molten_preserves_core::model::PackedValue> {
+fn artifact_value(item: &VerificationArtifact) -> Result<molten_preserves_core::model::PackedValue> {
     Ok(molten_preserves_core::build::record("evidence", vec![
         molten_preserves_core::build::record("target", vec![molten_preserves_core::build::string(&item.target)]),
         molten_preserves_core::build::record("command", vec![molten_preserves_core::build::string(&item.command)]),

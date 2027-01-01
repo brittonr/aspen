@@ -9,7 +9,7 @@ pub struct SlotLeaseRequest<'a> {
     pub now_tick: u64,
 }
 
-impl super::DurableScheduleRegistry {
+impl super::DurableScheduleLedger {
     /// Claim `(schedule_id, slot_epoch)` with monotonic Raft fence `(fence_term, fence_index)`.
     ///
     /// - Rejects duplicate execution if `(schedule_id, slot_epoch)` already completed.

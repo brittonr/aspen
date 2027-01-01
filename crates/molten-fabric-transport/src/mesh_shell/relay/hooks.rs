@@ -95,12 +95,19 @@ pub struct AdmissionPolicy {
     inner: std::sync::Arc<std::sync::RwLock<AdmissionTable>>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum PeerTopologyMode {
+    DirectLan,
+    RelayedMesh,
+}
+
 impl AdmissionPolicy {
-    pub fn new(initial_generation: MeshGeneration, is_direct_lan: bool) -> Self {
+    pub fn new(initial_generation: MeshGeneration, topology: PeerTopologyMode) -> Self {
         Self {
             inner: std::sync::Arc::new(std::sync::RwLock::new(AdmissionTable {
                 active_generation: initial_generation,
-                is_direct_lan,
+                is_direct_lan: matches!(topology, PeerTopologyMode::DirectLan),
                 admitted: std::collections::BTreeMap::new(),
                 revoked: std::collections::BTreeSet::new(),
             })),

@@ -18,7 +18,7 @@
 //! BLAKE3 over their canonical bytes. Record types that carry their canonical value are generic
 //! over the value representation (`V`, defaulting to `PackedValue`), so the `molten` shell keeps
 //! its `IOValue` facade types as aliases and converts with `try_map_value`. Errors are the typed
-//! [`denial::AuthorityError`].
+//! [`denial::KernelError`].
 // r[impl molten.authority.no_std_capability_authority_kernel]
 
 extern crate alloc;

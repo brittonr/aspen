@@ -15,7 +15,7 @@ pub(super) struct TestClock {
 impl TestClock {
     pub(super) fn at(ticks: u64) -> Self {
         Self {
-            time_basis_ref: crate::scripted::coordination_fixture_time_basis_ref(),
+            time_basis_ref: crate::scripted::control_fixture_time_basis_ref(),
             ticks,
             fails: false,
         }
@@ -30,11 +30,11 @@ impl CoordinationClockPort for TestClock {
         &self.time_basis_ref
     }
 
-    fn sample(&mut self) -> Result<crate::chronology::CoordinationTimeSample, Self::Error> {
+    fn sample(&mut self) -> Result<crate::chronology::ControlTimeSample, Self::Error> {
         if self.fails {
             return Err("test clock unavailable");
         }
-        Ok(crate::chronology::CoordinationTimeSample {
+        Ok(crate::chronology::ControlTimeSample {
             time_basis_ref: self.time_basis_ref.clone(),
             ticks: self.ticks,
         })
@@ -50,12 +50,12 @@ impl CommandScreen for NoPayloadScreen {
     }
 }
 
-pub(super) type TestRuntime = crate::machine::CoordinationRuntime<TestClock>;
+pub(super) type TestRuntime = crate::machine::ControlRuntime<TestClock>;
 
 pub(super) fn runtime_at(ticks: u64) -> TestRuntime {
-    let manifest = crate::scripted::coordination_fixture_manifest_value().expect("manifest");
+    let manifest = crate::scripted::control_fixture_manifest_value().expect("manifest");
     let group = crate::roster::control_registry_fixture_manifest_value().expect("group");
-    crate::machine::CoordinationRuntime::build(&manifest, &group, TestClock::at(ticks), ()).expect("runtime")
+    crate::machine::ControlRuntime::build(&manifest, &group, TestClock::at(ticks), ()).expect("runtime")
 }
 
 pub(super) fn request(
@@ -69,7 +69,7 @@ pub(super) fn request(
     let auth = vec![crate::scripted::fixture_ref("kernel-authority")];
     let resources = vec![crate::scripted::fixture_ref("kernel-resource")];
     let policies = vec![crate::scripted::fixture_ref("kernel-policy")];
-    let refs = crate::scripted::CoordinationRefSlices {
+    let refs = crate::scripted::ControlRefSlices {
         authority_refs: &auth,
         resource_refs: &resources,
         policy_refs: &policies,
@@ -97,13 +97,13 @@ pub(super) fn lease_payload(ttl: u64) -> Option<molten_preserves_core::model::Pa
 pub(super) fn apply(
     runtime: &mut TestRuntime,
     request: &molten_preserves_core::model::PackedValue,
-) -> Result<crate::machine::CoordinationApplyResult, crate::machine::RuntimeError<&'static str>> {
-    crate::pipeline::apply_coordination_request(runtime, request, &NoPayloadScreen)
+) -> Result<crate::machine::ControlApplyResult, crate::machine::RuntimeError<&'static str>> {
+    crate::pipeline::apply_control_request(runtime, request, &NoPayloadScreen)
 }
 
 pub(super) fn applied(
     runtime: &mut TestRuntime,
     request: &molten_preserves_core::model::PackedValue,
-) -> crate::machine::CoordinationApplyResult {
+) -> crate::machine::ControlApplyResult {
     apply(runtime, request).expect("applied")
 }

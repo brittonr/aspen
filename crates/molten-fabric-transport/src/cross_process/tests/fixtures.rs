@@ -163,7 +163,7 @@ pub(super) fn expected(endpoint: &Endpoint) -> ExpectedEndpointBinding {
 
 #[cfg(test)]
 pub(super) fn effect_binding(profile: &Profile) -> molten_transport_fabric::fabric::CanonicalPortBinding {
-    let descriptor = fabric_transport_port_descriptor(profile);
+    let descriptor = channel_port_descriptor(profile);
     molten_transport_fabric::fabric::resolve_canonical_port_binding(
         std::slice::from_ref(&descriptor),
         &molten_transport_fabric::fabric::FabricPortRequirement {

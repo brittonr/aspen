@@ -7,7 +7,7 @@ pub(super) fn promote(
 ) -> molten::failures::Result<()> {
     let request = super::read_request(request_path)?;
     let branch_id = request.branch_id.as_str().to_string();
-    let mut current = molten::world_promotion::read_observed_current(molten::world_promotion::ObservedCurrentInput {
+    let mut current = molten::world_promotion::read_observed_state(molten::world_promotion::ObservedStateInput {
         state_root,
         authority_path,
         closure_path,
@@ -29,8 +29,8 @@ pub(super) fn promote(
     request.policy_ref = grant.policy_ref.clone();
     request.intent_closure_complete = current.closure.complete;
     let mut store = super::open_store(state_root)?;
-    let mut receipts = molten::world_promotion::LocalPromotionReceipts::open(state_root)?;
-    let outcome = molten::world_promotion::promote_world(&request, molten::world_promotion::WorldPromotionPorts {
+    let mut receipts = molten::world_promotion::LocalRolloutReceiptLog::open(state_root)?;
+    let outcome = molten::world_promotion::execute_rollout(&request, molten::world_promotion::RolloutPorts {
         current: &mut current,
         transaction: &mut store,
         receipts: &mut receipts,

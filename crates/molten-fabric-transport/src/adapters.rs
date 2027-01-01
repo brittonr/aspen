@@ -10,6 +10,6 @@ use super::*;
 
 fn map_port_result(
     result: molten_node_host::error::Result<Transition>,
-) -> molten_transport_fabric::fabric::FabricPortResult<Transition> {
-    result.map_err(|error| molten_transport_fabric::fabric::FabricPortError::transport(error.to_string()))
+) -> molten_transport_fabric::fabric::BoundaryResult<Transition> {
+    result.map_err(|error| molten_transport_fabric::fabric::BoundaryError::transport(error.to_string()))
 }

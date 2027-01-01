@@ -5,8 +5,8 @@
 //! the fast-path wire, create no fast-acceptance table, commit every submission on the original
 //! path, and leave the base replica's state and evidence byte-identical to the run without it.
 
-type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
-type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
+type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
+type Descriptor = molten_fastpath_core::acceleration::blueprint::ProfileDescriptor;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Operation = crate::fabric_consistency::fastpath::shell::FastPathOperation;
 type Reason = crate::fabric_consistency::fastpath::shell::InactiveReason;

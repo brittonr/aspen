@@ -3,7 +3,7 @@ use molten_core::prolly_map::*;
 use super::*;
 
 #[test]
-fn nickel_profile_and_benchmark_match_the_rust_projection() {
+fn nickel_spec_and_benchmark_match_the_rust_projection() {
     let profile_json =
         serde_json::from_str::<serde_json::Value>(include_str!("../../../../config/prolly-map/generated/profile.json"))
             .expect("generated profile");

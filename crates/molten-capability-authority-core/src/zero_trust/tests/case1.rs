@@ -6,21 +6,21 @@ use super::*;
 
 struct LocalPeerFixture {
     holder_ref: alloc::string::String,
-    policy: LocalPeerAuthorityPolicy,
+    policy: LocalPeerPolicy,
     obs: molten_core::fabric_transport::local_unix_peercred::LocalPeerCredentialObservation,
     binding: molten_core::fabric_transport::local_unix_peercred::LocalPeerCapabilityBinding,
-    proofset: crate::credential::tokens::CapabilityProofset,
-    cap_req: crate::credential::tokens::CapabilityRequest,
+    proofset: crate::credential::tokens::GrantProofset,
+    cap_req: crate::credential::tokens::GrantRequest,
 }
 
 fn sample_local_peer_fixture() -> LocalPeerFixture {
     let holder_ref = b3('a');
     let policy_ref = b3('b');
-    let (proofset, cap_req) = sample_capability_pair("fabric-control", &holder_ref, &policy_ref, 100);
+    let (proofset, cap_req) = sample_grant_pair("fabric-control", &holder_ref, &policy_ref, 100);
     let proofset_ref = molten_preserves_core::build::canonical_hash(
-        &crate::credential::tokens::capability_proofset_value(&proofset).expect("encode proofset"),
+        &crate::credential::tokens::grant_proofset_value(&proofset).expect("encode proofset"),
     );
-    let policy = LocalPeerAuthorityPolicy {
+    let policy = LocalPeerPolicy {
         transport_policy: molten_core::fabric_transport::local_unix_peercred::LocalPeerAdmissionPolicy {
             profile_id: molten_core::fabric_transport::local_unix_peercred::LOCAL_UNIX_PEERCRED_PROFILE.to_string(),
             allowed_uids: alloc::vec![1000],
@@ -70,26 +70,26 @@ fn sample_local_peer_fixture() -> LocalPeerFixture {
 fn assert_local_peer_denials(fixture: LocalPeerFixture) {
     // Negative 2: OS peer credentials alone (no capability proofset) NEVER grant ambient authority.
     assert_eq!(
-        admit_local_unix_peer_authority(&fixture.policy, &LocalPeerAuthorityRequest {
+        admit_local_unix_peer(&fixture.policy, &LocalPeerRequest {
             observation: fixture.obs.clone(),
             capability_binding: fixture.binding.clone(),
             proofset: None,
-            capability_request: None,
+            grant_request: None,
         }),
-        Err(LocalPeerAuthorityError::AmbientOsIdentityForbidden)
+        Err(LocalPeerError::AmbientOsIdentityForbidden)
     );
 
     // Negative 3: GID mismatch denies fail-closed.
     let mut bad_gid = fixture.obs.clone();
     bad_gid.gid = 2000;
     assert_eq!(
-        admit_local_unix_peer_authority(&fixture.policy, &LocalPeerAuthorityRequest {
+        admit_local_unix_peer(&fixture.policy, &LocalPeerRequest {
             observation: bad_gid,
             capability_binding: fixture.binding.clone(),
             proofset: Some(fixture.proofset.clone()),
-            capability_request: Some(fixture.cap_req.clone()),
+            grant_request: Some(fixture.cap_req.clone()),
         }),
-        Err(LocalPeerAuthorityError::GidNotAdmitted {
+        Err(LocalPeerError::GidNotAdmitted {
             expected: 1000,
             actual: 2000
         })
@@ -99,41 +99,41 @@ fn assert_local_peer_denials(fixture: LocalPeerFixture) {
     let mut stale_gen = fixture.obs.clone();
     stale_gen.socket_generation = 6;
     assert_eq!(
-        admit_local_unix_peer_authority(&fixture.policy, &LocalPeerAuthorityRequest {
+        admit_local_unix_peer(&fixture.policy, &LocalPeerRequest {
             observation: stale_gen,
             capability_binding: fixture.binding.clone(),
             proofset: Some(fixture.proofset.clone()),
-            capability_request: Some(fixture.cap_req.clone()),
+            grant_request: Some(fixture.cap_req.clone()),
         }),
-        Err(LocalPeerAuthorityError::TransportPolicyDenied(
+        Err(LocalPeerError::TransportPolicyDenied(
             molten_core::fabric_transport::local_unix_peercred::LocalPeerCredIssue::StaleSocketGeneration
         ))
     );
 
     // Negative 5: Proofset holder_ref mismatch denies fail-closed.
-    let (other_proofset, other_req) = sample_capability_pair("fabric-control", &b3('e'), &b3('b'), 100);
+    let (other_proofset, other_req) = sample_grant_pair("fabric-control", &b3('e'), &b3('b'), 100);
     assert_eq!(
-        admit_local_unix_peer_authority(&fixture.policy, &LocalPeerAuthorityRequest {
+        admit_local_unix_peer(&fixture.policy, &LocalPeerRequest {
             observation: fixture.obs,
             capability_binding: fixture.binding,
             proofset: Some(other_proofset),
-            capability_request: Some(other_req),
+            grant_request: Some(other_req),
         }),
-        Err(LocalPeerAuthorityError::HolderRefMismatch)
+        Err(LocalPeerError::HolderRefMismatch)
     );
 }
 
 // r[verify molten.fabric_transport.local_unix_peercred_transport]
 #[test]
-fn t1_local_unix_peercred_binds_provenance_to_capability_and_forbids_ambient_os_identity() {
+fn t1_local_unix_peercred_binds_provenance_to_grant_and_forbids_ambient_os_identity() {
     let fixture = sample_local_peer_fixture();
 
     // Positive: kernel provenance + admitted capability proofset mints witness + receipt.
-    let (witness, receipt) = admit_local_unix_peer_authority(&fixture.policy, &LocalPeerAuthorityRequest {
+    let (witness, receipt) = admit_local_unix_peer(&fixture.policy, &LocalPeerRequest {
         observation: fixture.obs.clone(),
         capability_binding: fixture.binding.clone(),
         proofset: Some(fixture.proofset.clone()),
-        capability_request: Some(fixture.cap_req.clone()),
+        grant_request: Some(fixture.cap_req.clone()),
     })
     .expect("valid local peer authority admits");
     assert_eq!(witness.verified_uid(), 1000);
@@ -147,7 +147,7 @@ fn t1_local_unix_peercred_binds_provenance_to_capability_and_forbids_ambient_os_
             molten_core::fabric_transport::local_unix_peercred::LocalListenerBindingKind::LoopbackHttpLegacy,
             molten_core::fabric_transport::local_unix_peercred::LocalTransportEnforcementMode::Enforce
         ),
-        Err(LocalPeerAuthorityError::TransportPolicyDenied(
+        Err(LocalPeerError::TransportPolicyDenied(
             molten_core::fabric_transport::local_unix_peercred::LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce
         ))
     );

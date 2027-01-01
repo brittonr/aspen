@@ -5,9 +5,7 @@ const IDENTITY_RECORD: &str = "world-promotion-identity";
 const IDENTITY_FIELD_COUNT: u64 = 6;
 
 // r[impl molten.promotion_identity.roles]
-pub fn canonical_promotion_identity(
-    identity: &RolloutDigest,
-) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
+pub fn canonical_rollout_digest(identity: &RolloutDigest) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
     canonical(molten_preserves_shell::record(IDENTITY_RECORD, vec![
         molten_preserves_shell::string(WORLD_PROMOTION_IDENTITY_SCHEMA),
         named("operation-ref", string(identity.operation_ref.as_str())),
@@ -18,7 +16,7 @@ pub fn canonical_promotion_identity(
     ]))
 }
 
-pub fn parse_promotion_identity(bytes: &[u8]) -> molten_node_host::error::Result<RolloutDigest> {
+pub fn parse_rollout_digest(bytes: &[u8]) -> molten_node_host::error::Result<RolloutDigest> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
     let fields = molten_preserves_shell::simple_record_fields(&decoded.value, IDENTITY_RECORD, IDENTITY_FIELD_COUNT)?;
     require_schema(&fields[0], WORLD_PROMOTION_IDENTITY_SCHEMA)?;
@@ -38,7 +36,7 @@ pub fn parse_promotion_identity(bytes: &[u8]) -> molten_node_host::error::Result
         attempt_ref: WorldReleaseAttemptRef::new(content_ref(&fields[3], "attempt-ref")?).map_err(reference_error)?,
         generation: u64_field(&fields[4], "generation")?,
     };
-    let canonical = canonical_promotion_identity(&identity)?;
+    let canonical = canonical_rollout_digest(&identity)?;
     if canonical.bytes != decoded.canonical_bytes {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world promotion identity bytes are not canonical",
@@ -49,7 +47,7 @@ pub fn parse_promotion_identity(bytes: &[u8]) -> molten_node_host::error::Result
 
 /// Reads only the operation and plan identities from a stored promotion plan.
 /// Used for records written before the identity role table existed.
-pub fn parse_promotion_operation(
+pub fn parse_rollout_operation(
     bytes: &[u8],
 ) -> molten_node_host::error::Result<(WorldPromotionOperationRef, WorldPromotionPlanRef)> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;

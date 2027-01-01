@@ -8,7 +8,7 @@ fn ephemeral_lease_policy_enforces_hardware_verifier_port_and_denies_unwired_or_
         is_hardware_backed: true,
         device_secret: [0x55; 32],
     };
-    let valid = crate::EphemeralVaultLeaseRequest {
+    let valid = crate::EphemeralLeaseRequest {
         principal: alloc::string::String::from("aspen-agent"),
         requested_ttl_secs: crate::MAX_EPHEMERAL_LEASE_TTL_SECS,
         is_standing_credential: false,
@@ -21,7 +21,7 @@ fn ephemeral_lease_policy_enforces_hardware_verifier_port_and_denies_unwired_or_
         now_ms,
     };
 
-    let unwired_err = crate::validate_ephemeral_vault_lease_request(&valid, &crate::UnwiredHardwareAttestationVerifier)
+    let unwired_err = crate::validate_ephemeral_lease_request(&valid, &crate::UnwiredHardwareAttestationVerifier)
         .expect_err("unwired verifier must deny fail-closed");
     assert!(matches!(unwired_err, crate::SecretError::Unauthorized(ref m) if m.contains("not hardware-backed")));
 
@@ -31,19 +31,17 @@ fn ephemeral_lease_policy_enforces_hardware_verifier_port_and_denies_unwired_or_
     );
     assert!(serde_json::from_str::<crate::HardwareAttestationEvidence>(&raw_forged_json).is_err());
 
-    let witness =
-        crate::validate_ephemeral_vault_lease_request(&valid, &oracle).expect("valid hardware attestation admits");
+    let witness = crate::validate_ephemeral_lease_request(&valid, &oracle).expect("valid hardware attestation admits");
     assert_eq!(witness.root_kind(), crate::HardwareAttestationRootKind::IphoneSecureEnclaveFaceId);
 
     let mut standing = valid.clone();
     standing.is_standing_credential = true;
-    let err =
-        crate::validate_ephemeral_vault_lease_request(&standing, &oracle).expect_err("standing credential must deny");
+    let err = crate::validate_ephemeral_lease_request(&standing, &oracle).expect_err("standing credential must deny");
     assert!(matches!(err, crate::SecretError::Unauthorized(ref m) if m.contains("standing credentials")));
 
     let mut over_ttl = valid.clone();
     over_ttl.requested_ttl_secs = 901;
-    let err = crate::validate_ephemeral_vault_lease_request(&over_ttl, &oracle).expect_err("over-15m TTL must deny");
+    let err = crate::validate_ephemeral_lease_request(&over_ttl, &oracle).expect_err("over-15m TTL must deny");
     assert!(matches!(err, crate::SecretError::Unauthorized(ref m) if m.contains("900s")));
 
     let mut forged_payload = valid;
@@ -54,8 +52,7 @@ fn ephemeral_lease_policy_enforces_hardware_verifier_port_and_denies_unwired_or_
         attestation_payload_bytes: alloc::vec![0xFF; 32],
         attested_at_ms: now_ms.saturating_sub(5_000),
     });
-    let err =
-        crate::validate_ephemeral_vault_lease_request(&forged_payload, &oracle).expect_err("forged payload must deny");
+    let err = crate::validate_ephemeral_lease_request(&forged_payload, &oracle).expect_err("forged payload must deny");
     assert!(matches!(err, crate::SecretError::Unauthorized(ref m) if m.contains("cryptographic verification failed")));
 }
 

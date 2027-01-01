@@ -1,10 +1,10 @@
 //! Tick, leadership-transfer, inbound frame, and client proposal handlers for
-//! [`super::RuntimeDriver`].
+//! [`super::NodeDriver`].
 
 use crate::member::backend::RaftStorageBackend;
 use crate::member::backend::RaftTransportBackend;
 
-impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> {
+impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
     pub(in crate::member) fn on_tick(&mut self) {
         if self.is_halted() {
             return;
@@ -62,15 +62,12 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
         }
     }
 
-    pub(in crate::member) fn on_transfer_request(
-        &mut self,
-        target_id: String,
-    ) -> Result<(), crate::member::RuntimeError> {
+    pub(in crate::member) fn on_transfer_request(&mut self, target_id: String) -> Result<(), crate::member::NodeError> {
         if let Some(err) = self.halted_error() {
             return Err(err);
         }
         if self.replica.role != molten_raft_core::model::ReplicaRole::Leader {
-            return Err(crate::member::RuntimeError::NotLeader {
+            return Err(crate::member::NodeError::NotLeader {
                 node_id: self.replica.node_id.clone(),
                 term: self.replica.current_term,
                 leader_hint: self.replica.leader_id.clone(),
@@ -81,7 +78,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
             molten_raft_core::model::ReplicaEvent::TransferLeadership { target_id },
             &self.identity,
         )
-        .map_err(|err| crate::member::RuntimeError::Config(format!("transfer leadership denied: {err:?}")))?;
+        .map_err(|err| crate::member::NodeError::Config(format!("transfer leadership denied: {err:?}")))?;
         let (persistence_effects, post_persist_effects) = super::dispatch::partition_effects(transition.effects);
         if let Err(err) = self.execute_persistence_batch(&transition.next, persistence_effects) {
             self.halt_on_storage_error(&err);
@@ -103,7 +100,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
         Ok(())
     }
 
-    pub(in crate::member) fn on_frame(&mut self, frame: crate::protocol::RuntimeFrame) {
+    pub(in crate::member) fn on_frame(&mut self, frame: crate::protocol::WireFrame) {
         if self.is_halted() {
             return;
         }
@@ -140,7 +137,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
         }
     }
 
-    fn try_install_genesis_seed(&mut self, frame: &crate::protocol::RuntimeFrame) -> bool {
+    fn try_install_genesis_seed(&mut self, frame: &crate::protocol::WireFrame) -> bool {
         let Some(seed) = &frame.genesis_seed else {
             return true;
         };
@@ -184,7 +181,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
     }
 }
 
-fn is_blocked_while_unseeded(frame: &crate::protocol::RuntimeFrame) -> bool {
+fn is_blocked_while_unseeded(frame: &crate::protocol::WireFrame) -> bool {
     match &frame.envelope.message {
         molten_raft_core::model::Message::PreVote { .. } | molten_raft_core::model::Message::RequestVote { .. } => {
             // Refuse voting for unseeded candidates before genesis bootstrap completes.

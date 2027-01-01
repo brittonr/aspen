@@ -7,7 +7,8 @@ impl<'a> IrohEd25519<'a> {
                 "capability-file crypto adapter supports no-overlap rotation only",
             ));
         }
-        let current = self.resolve_or_generate(request.purpose, &request.policy_ref, false)?;
+        let current =
+            self.resolve_or_generate(request.purpose, &request.policy_ref, FirstBootKeyGeneration::Disabled)?;
         let plan = plan_key_rotation(&self.profile.profile, &current.handle.handle, request)
             .map_err(|issues| validation_error("production key rotation", &issues))?;
         let next_record = KeyRecord {

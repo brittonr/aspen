@@ -26,9 +26,10 @@ pub(super) fn capture(input: CaptureInput<'_>) -> molten::failures::Result<()> {
     let image = molten::world_snapshot::LogicalRuntimeImage::from_bytes(&bytes)?;
     let commit = molten_core::world_commit::WorldCommitRef::new(input.commit_ref.to_string())
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("snapshot commit: {error:?}")))?;
-    let adapter = molten::world_snapshot::LocalLogicalSnapshot::open(input.state_root, parse_signer(input.signer)?)?;
+    let adapter =
+        molten::world_snapshot::EmbeddedLogicalCheckpoint::open(input.state_root, parse_signer(input.signer)?)?;
     let descriptor = adapter.prepare_bundle(&image, commit)?;
-    let canonical = molten::world_snapshot::canonical_snapshot_descriptor(&descriptor)?;
+    let canonical = molten::world_snapshot::canonical_checkpoint_descriptor(&descriptor)?;
     std::fs::write(input.out, &canonical.bytes).map_err(molten::failures::Failure::from)?;
     println!("profile={}", molten::world_snapshot::LOCAL_LOGICAL_RUNTIME_PROFILE);
     println!("descriptor_ref={}", canonical.artifact_ref);
@@ -51,10 +52,10 @@ pub(super) fn load_descriptor(
     path: &std::path::Path,
 ) -> molten::failures::Result<(
     molten_core::world_snapshot::CheckpointDescriptor,
-    molten::world_snapshot::CanonicalSnapshotArtifact,
+    molten::world_snapshot::CanonicalCheckpointArtifact,
 )> {
     let bytes = read_bounded(path, molten_core::world_snapshot::MAX_SNAPSHOT_CANONICAL_BYTES as u64)?;
-    molten::world_snapshot::parse_canonical_snapshot_descriptor(&bytes)
+    molten::world_snapshot::parse_canonical_checkpoint_descriptor(&bytes)
 }
 
 fn read_bounded(path: &std::path::Path, maximum: u64) -> molten::failures::Result<Vec<u8>> {

@@ -1,5 +1,5 @@
 //! Persistence-before-send effect partitioning and atomic batch execution for
-//! [`super::RuntimeDriver`].
+//! [`super::NodeDriver`].
 
 use crate::member::backend::RaftStorageBackend;
 use crate::member::backend::RaftTransportBackend;
@@ -58,7 +58,7 @@ fn persisted_entry_count(effect: &Effect) -> usize {
     }
 }
 
-impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> {
+impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
     fn collect_persistence_batch(
         &self,
         next_replica: &molten_raft_core::model::ReplicaState,
@@ -140,7 +140,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
         &mut self,
         next_replica: &molten_raft_core::model::ReplicaState,
         effects: Vec<Effect>,
-    ) -> Result<(), crate::member::RuntimeError> {
+    ) -> Result<(), crate::member::NodeError> {
         if effects.is_empty() {
             return Ok(());
         }
@@ -160,7 +160,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
         let snapshot_write = match &collected.snapshot_effect {
             Some((snapshot, retain_suffix)) => {
                 let Some(bytes) = self.pending_snapshot_bytes.as_deref().or(loaded_snapshot_bytes.as_deref()) else {
-                    return Err(crate::member::RuntimeError::Storage(format!(
+                    return Err(crate::member::NodeError::Storage(format!(
                         "cannot persist snapshot at index {}: snapshot bytes unavailable",
                         snapshot.last_included_index
                     )));
@@ -174,7 +174,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
             None => None,
         };
 
-        let batch = crate::storage::RaftStepBatch {
+        let batch = crate::storage::LogStepBatch {
             truncate_from: collected.truncate_from,
             entries: &collected.entries,
             payloads: &self.payloads,

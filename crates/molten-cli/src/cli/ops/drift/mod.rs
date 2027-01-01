@@ -126,11 +126,11 @@ fn run_compare(workflow: String, left: FilePath, right: FilePath, out: Option<Fi
 
 fn run_compare_summary(input: CompareSummaryInput) -> Outcome<()> {
     let comparison = molten::drift_core::compare(&molten::drift_core::ComparisonInput {
-        left: molten::drift_core::EvidenceSummary {
+        left: molten::drift_core::ReceiptSummary {
             workflow: input.workflow.clone(),
             fields: parse_fields(input.left_refs, input.left_fields)?,
         },
-        right: molten::drift_core::EvidenceSummary {
+        right: molten::drift_core::ReceiptSummary {
             workflow: input.workflow,
             fields: parse_fields(input.right_refs, input.right_fields)?,
         },
@@ -203,11 +203,11 @@ fn run_workflow(command: &str, args: &[String], root: &std::path::Path, label: &
     }
 }
 
-fn parse_fields(refs: Vec<String>, fields: Vec<String>) -> Outcome<Vec<molten::drift_core::EvidenceField>> {
+fn parse_fields(refs: Vec<String>, fields: Vec<String>) -> Outcome<Vec<molten::drift_core::ReceiptField>> {
     let mut output = Vec::with_capacity(refs.len().saturating_add(fields.len()));
     for pair in refs {
         let (path, value) = split_pair(&pair, "left/right ref")?;
-        output.push(molten::drift_core::EvidenceField {
+        output.push(molten::drift_core::ReceiptField {
             path,
             value,
             is_ref: true,
@@ -215,7 +215,7 @@ fn parse_fields(refs: Vec<String>, fields: Vec<String>) -> Outcome<Vec<molten::d
     }
     for pair in fields {
         let (path, value) = split_pair(&pair, "left/right field")?;
-        output.push(molten::drift_core::EvidenceField {
+        output.push(molten::drift_core::ReceiptField {
             path,
             value,
             is_ref: false,

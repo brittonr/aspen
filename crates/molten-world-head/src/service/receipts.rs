@@ -4,7 +4,7 @@ pub(super) struct SignerObservationInput<'a> {
     pub(super) policy: &'a artifact_auth_core::AuthenticationPolicy,
     pub(super) claim: &'a molten_core::world_head::TipClaim,
     pub(super) statement: &'a artifact_auth_core::ArtifactStatement,
-    pub(super) carrier: &'a super::super::WorldHeadSignatureCarrier,
+    pub(super) carrier: &'a super::super::TipSignatureCarrier,
 }
 
 /// Observes one signer without trusting unsigned carrier metadata.
@@ -36,11 +36,11 @@ pub(super) fn signer_observation<P: WorldHeadSignerAuthorityPort + ?Sized>(
         Some(artifact_auth_core::KeyCurrentness::Current | artifact_auth_core::KeyCurrentness::VerificationOverlap)
     );
     let is_revoked = matches!(currentness, Some(artifact_auth_core::KeyCurrentness::Revoked));
-    let role = trusted.and_then(|trusted| super::super::world_head_signer_role(&trusted.key_id));
+    let role = trusted.and_then(|trusted| super::super::tip_signer_role(&trusted.key_id));
     let key_identity_ref = format!("blake3:{}", statement.key_identity.digest_hex);
     let is_authority_admitted = match (trusted, role) {
         (Some(trusted), Some(role)) if cryptographic.verified && is_current && !is_revoked => signer_authority
-            .signer_authority(claim, &super::super::WorldHeadVerifiedSigner {
+            .signer_authority(claim, &super::super::TipVerifiedSigner {
                 key_identity_ref: &key_identity_ref,
                 producer_id: &trusted.producer_id,
                 key_id: &trusted.key_id,
@@ -82,15 +82,15 @@ pub(super) fn statement_set_ref(
 pub(super) struct TransitionReceiptInput<'a> {
     pub(super) decision: &'a str,
     pub(super) plan: Option<&'a molten_core::world_head::TipTransitionPlan>,
-    pub(super) claim: &'a super::super::CanonicalWorldHeadClaim,
-    pub(super) authentication: &'a WorldHeadAuthenticationResult,
+    pub(super) claim: &'a super::super::CanonicalTipClaim,
+    pub(super) authentication: &'a TipAuthenticationResult,
     pub(super) authority_ref: &'a str,
     pub(super) issues: &'a [molten_core::world_head::TipError],
 }
 
 pub(super) fn transition_receipt(
     input: TransitionReceiptInput<'_>,
-) -> molten_node_host::error::Result<super::super::CanonicalWorldHeadTransitionReceipt> {
+) -> molten_node_host::error::Result<super::super::CanonicalTipTransitionReceipt> {
     let TransitionReceiptInput {
         decision,
         plan,
@@ -101,7 +101,7 @@ pub(super) fn transition_receipt(
     } = input;
     // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
     let issue_codes = issues.iter().map(molten_core::world_head::TipError::code).collect::<Vec<_>>();
-    super::super::canonical_world_head_transition_receipt(&super::super::WorldHeadTransitionReceiptInput {
+    super::super::canonical_tip_transition_receipt(&super::super::TipTransitionReceiptInput {
         decision,
         plan,
         claim_ref: &claim.claim_ref,
@@ -124,18 +124,18 @@ pub(super) fn decision_issues(
     }
 }
 
-pub(super) fn port_error(error: super::super::WorldHeadPortError) -> molten_node_host::error::Failure {
+pub(super) fn port_error(error: super::super::TipPortError) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("world-head port failed: {error}"))
 }
 
 pub fn conflict_receipt(
-    claim: &super::super::CanonicalWorldHeadClaim,
-    authentication: &WorldHeadAuthenticationResult,
+    claim: &super::super::CanonicalTipClaim,
+    authentication: &TipAuthenticationResult,
     authority_ref: &str,
     conflict: &molten_core::world_head::TipConflictSet,
-) -> molten_node_host::error::Result<super::super::CanonicalWorldHeadTransitionReceipt> {
+) -> molten_node_host::error::Result<super::super::CanonicalTipTransitionReceipt> {
     let issue_codes = vec![format!("conflict:{}", conflict.conflict_ref)];
-    super::super::canonical_world_head_transition_receipt(&super::super::WorldHeadTransitionReceiptInput {
+    super::super::canonical_tip_transition_receipt(&super::super::TipTransitionReceiptInput {
         decision: DECISION_CONFLICT,
         plan: None,
         claim_ref: &claim.claim_ref,

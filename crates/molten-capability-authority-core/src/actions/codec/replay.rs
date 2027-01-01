@@ -15,9 +15,7 @@ const EFFECT_PROFILE_REPLAY_BINDING_SCHEMA: &str = "molten.effects.profile-repla
 const EFFECT_PROFILE_REPLAY_BINDING_FIELD_COUNT: u64 = 11;
 
 // r[impl molten.authority.no_std_capability_authority_kernel]
-pub fn bind_effect_profile_replay_evidence(
-    input: EffectProfileReplayBindingInput,
-) -> Result<EffectProfileReplayBinding> {
+pub fn bind_effect_profile_evidence(input: EffectProfileReplayBindingInput) -> Result<EffectProfileReplayBinding> {
     validate_effect_profile_integration_kind(&input.integration_kind)?;
     require_ref(&input.subject_ref, "effect profile binding subject ref")?;
     require_ref(&input.effect_manifest_ref, "effect profile binding manifest ref")?;
@@ -45,13 +43,13 @@ pub fn bind_effect_profile_replay_evidence(
         checks: Vec::from(EFFECT_PROFILE_REPLAY_BINDING_CHECKS.map(String::from)),
         value: (),
     };
-    let value = effect_profile_replay_binding_value(&binding)?;
-    let mut binding = binding.try_map_value(|()| Ok::<_, AuthorityError>(value))?;
+    let value = effect_profile_binding_value(&binding)?;
+    let mut binding = binding.try_map_value(|()| Ok::<_, KernelError>(value))?;
     binding.binding_ref = canonical_hash(&binding.value);
     Ok(binding)
 }
 
-pub fn parse_effect_profile_replay_binding(value: &PackedValue) -> Result<EffectProfileReplayBinding> {
+pub fn parse_effect_profile_binding(value: &PackedValue) -> Result<EffectProfileReplayBinding> {
     let fields = fields(value, "effect-profile-replay-binding-v1", EFFECT_PROFILE_REPLAY_BINDING_FIELD_COUNT)?;
     let schema_field = "effect profile replay binding schema";
     require_supported_schema(&fields[0], EFFECT_PROFILE_REPLAY_BINDING_SCHEMA, schema_field)?;
@@ -76,7 +74,7 @@ pub fn parse_effect_profile_replay_binding(value: &PackedValue) -> Result<Effect
 }
 
 /// The binding record of `binding`, its `value` and `binding_ref` aside.
-fn effect_profile_replay_binding_value<V>(binding: &EffectProfileReplayBinding<V>) -> Result<PackedValue> {
+fn effect_profile_binding_value<V>(binding: &EffectProfileReplayBinding<V>) -> Result<PackedValue> {
     validate_decision(&binding.decision)?;
     validate_effect_profile_integration_kind(&binding.integration_kind)?;
     require_ref(&binding.subject_ref, "effect profile replay subject ref")?;

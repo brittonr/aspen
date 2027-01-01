@@ -43,18 +43,18 @@ pub fn free_udp_addr() -> TestResult<std::net::SocketAddr> {
 }
 
 pub fn dynamic_config(
-    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
     node_id: &str,
     voters: &[&str],
     learners: &[&str],
-) -> TestResult<molten_raft_runtime::MultiRaftGroupConfig> {
-    let routing_key = molten_raft_runtime::molten_raft_core::multiraft::MultiRaftRoutingKey::new(
+) -> TestResult<molten_raft_runtime::GroupConfig> {
+    let routing_key = molten_raft_runtime::molten_raft_core::multiraft::GroupRoutingKey::new(
         group_id,
-        molten_raft_runtime::molten_raft_core::model::RaftEngineProfile::Dynamic,
+        molten_raft_runtime::molten_raft_core::model::EngineProfile::Dynamic,
         1,
     )
     .map_err(|e| e.to_string())?;
-    Ok(molten_raft_runtime::MultiRaftGroupConfig {
+    Ok(molten_raft_runtime::GroupConfig {
         routing_key,
         node_id: node_id.to_owned(),
         group_name: format!("dyn-{}", group_id.as_label()),
@@ -68,14 +68,14 @@ pub fn dynamic_config(
 }
 
 pub fn static_config(
-    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
-    profile: molten_raft_runtime::molten_raft_core::model::RaftEngineProfile,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
+    profile: molten_raft_runtime::molten_raft_core::model::EngineProfile,
     node_id: &str,
     voters: &[&str],
-) -> TestResult<molten_raft_runtime::MultiRaftGroupConfig> {
-    let routing_key = molten_raft_runtime::molten_raft_core::multiraft::MultiRaftRoutingKey::new(group_id, profile, 1)
+) -> TestResult<molten_raft_runtime::GroupConfig> {
+    let routing_key = molten_raft_runtime::molten_raft_core::multiraft::GroupRoutingKey::new(group_id, profile, 1)
         .map_err(|e| e.to_string())?;
-    Ok(molten_raft_runtime::MultiRaftGroupConfig {
+    Ok(molten_raft_runtime::GroupConfig {
         routing_key,
         node_id: node_id.to_owned(),
         group_name: format!("static-{}", group_id.as_label()),
@@ -89,7 +89,7 @@ pub fn static_config(
 }
 
 pub fn auth_for(
-    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
 ) -> molten_raft_runtime::ReconfigAuthorization {
     molten_raft_runtime::ReconfigAuthorization {
         actor_id: "operator-c3".to_owned(),
@@ -99,14 +99,14 @@ pub fn auth_for(
 }
 
 pub fn build_dynamic_cluster(
-    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
     voters: &[&str],
-) -> TestResult<std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>> {
+) -> TestResult<std::collections::BTreeMap<String, molten_raft_runtime::GroupClusterManager>> {
     voters
         .iter()
         .map(|&node| {
-            let mut host = molten_raft_runtime::MultiRaftNodeHost::new(
-                molten_raft_runtime::MultiRaftRedbStore::in_memory().map_err(|e| e.to_string())?,
+            let mut host = molten_raft_runtime::GroupClusterManager::new(
+                molten_raft_runtime::GroupRedbStore::in_memory().map_err(|e| e.to_string())?,
             );
             let cfg = dynamic_config(group_id, node, voters, &[])?;
             let _ = host.register_group(cfg).map_err(|e| e.to_string())?;
@@ -116,7 +116,7 @@ pub fn build_dynamic_cluster(
 }
 
 fn deliver_one_frame(
-    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::GroupClusterManager>,
     frame: molten_raft_runtime::ScopedWireFrame,
     queue: &mut std::collections::VecDeque<molten_raft_runtime::ScopedWireFrame>,
 ) -> TestResult<()> {
@@ -129,7 +129,7 @@ fn deliver_one_frame(
 }
 
 pub fn deliver_all(
-    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::GroupClusterManager>,
     initial: Vec<molten_raft_runtime::ScopedWireFrame>,
 ) -> TestResult<()> {
     let mut queue: std::collections::VecDeque<molten_raft_runtime::ScopedWireFrame> = initial.into_iter().collect();
@@ -145,8 +145,8 @@ pub fn deliver_all(
 }
 
 pub fn elect_leader(
-    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
-    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::GroupClusterManager>,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
     leader_id: &str,
     commit_noop: bool,
 ) -> TestResult<()> {

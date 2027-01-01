@@ -8,7 +8,7 @@ mod proofs;
 mod receipts;
 mod records;
 
-pub use admission::capability_taxonomy;
+pub use admission::grant_taxonomy;
 pub use admission::proofset_boundary_diagnostics;
 pub use admission::token_diagnostics;
 pub use admission::validate_request_refs;
@@ -23,10 +23,10 @@ pub use proofs::ucan_verification_diagnostics;
 pub use proofs::validate_ucan_verification_input;
 pub use receipts::parse_ucan_verification_receipt_value;
 pub use receipts::ucan_verification_receipt;
-pub use records::admit_capability;
-pub use records::capability_proofset_value;
-pub use records::capability_token_value;
-pub use records::imported_token_authority_denial;
+pub use records::admit_grant;
+pub use records::grant_proofset_value;
+pub use records::grant_token_value;
+pub use records::imported_token_denial;
 
 pub const CAPABILITY_TOKEN_SCHEMA: &str = "molten.capability-token.v1";
 pub const CAPABILITY_PROOFSET_SCHEMA: &str = "molten.capability-proofset.v1";
@@ -39,7 +39,7 @@ pub const DECISION_PASS: &str = "pass";
 pub const DECISION_DENY: &str = "deny";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CapabilityToken {
+pub struct GrantToken {
     pub token_kind: String,
     pub issuer_ref: String,
     pub holder_ref: String,
@@ -59,11 +59,11 @@ pub struct CapabilityToken {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CapabilityProofset {
+pub struct GrantProofset {
     pub holder_ref: String,
     pub session_ref: String,
     pub context_ref: String,
-    pub tokens: Vec<CapabilityToken>,
+    pub tokens: Vec<GrantToken>,
     pub policy_refs: Vec<String>,
     pub resource_refs: Vec<String>,
     pub revocation_refs: Vec<String>,
@@ -71,7 +71,7 @@ pub struct CapabilityProofset {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CapabilityRequest {
+pub struct GrantRequest {
     pub holder_ref: String,
     pub session_ref: String,
     pub context_ref: String,
@@ -86,7 +86,7 @@ pub struct CapabilityRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CapabilityAdmissionReceipt<V = PackedValue> {
+pub struct GrantAdmissionReceipt<V = PackedValue> {
     pub decision: String,
     pub diagnostics: Vec<String>,
     pub admitted_token_refs: Vec<String>,
@@ -94,7 +94,7 @@ pub struct CapabilityAdmissionReceipt<V = PackedValue> {
     pub receipt_ref: String,
 }
 
-value_carrier!(CapabilityAdmissionReceipt {
+value_carrier!(GrantAdmissionReceipt {
     decision,
     diagnostics,
     admitted_token_refs,

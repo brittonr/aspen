@@ -1,7 +1,7 @@
 use molten_core::dag_sync::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DagSyncStatusView {
+pub struct GraphTransferOverview {
     pub plan_ref: String,
     pub epoch_ref: String,
     pub generation: u64,
@@ -17,12 +17,12 @@ pub struct DagSyncStatusView {
     pub non_claims: Vec<String>,
 }
 
-pub fn dag_sync_status(outcome: &super::DagSyncOutcome) -> DagSyncStatusView {
+pub fn graph_transfer_overview(outcome: &super::GraphTransferOutcome) -> GraphTransferOverview {
     let plan = &outcome.plan;
     let progress = &outcome.progress;
     let receipt = &outcome.receipt;
     let peers = plan.peers.iter().map(GraphPeerId::as_str).map(ToString::to_string).collect();
-    DagSyncStatusView {
+    GraphTransferOverview {
         plan_ref: plan.plan_ref.as_str().to_string(),
         epoch_ref: plan.epoch_ref.as_str().to_string(),
         generation: plan.generation,

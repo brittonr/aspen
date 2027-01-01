@@ -67,15 +67,15 @@ pub struct AdmissionEvidence {
 impl AdmissionEvidence {
     /// Record an admission decision for the replica binding it was made against.
     pub fn observe(
-        decision: &crate::acceleration::compose::AccelerationDecision,
+        decision: &crate::acceleration::compose::SelectionDecision,
         selection: crate::envelope::SelectionMode,
         replica: &crate::acceleration::compose::berth::ReplicaBinding,
     ) -> Self {
         let outcome = match decision {
-            crate::acceleration::compose::AccelerationDecision::BaseOnly => AdmissionOutcome::BaseOnly,
-            crate::acceleration::compose::AccelerationDecision::Admitted(_) => AdmissionOutcome::Admitted,
-            crate::acceleration::compose::AccelerationDecision::FallbackToBase(_) => AdmissionOutcome::FallbackToBase,
-            crate::acceleration::compose::AccelerationDecision::Denied(_) => AdmissionOutcome::Denied,
+            crate::acceleration::compose::SelectionDecision::BaseOnly => AdmissionOutcome::BaseOnly,
+            crate::acceleration::compose::SelectionDecision::Admitted(_) => AdmissionOutcome::Admitted,
+            crate::acceleration::compose::SelectionDecision::FallbackToBase(_) => AdmissionOutcome::FallbackToBase,
+            crate::acceleration::compose::SelectionDecision::Denied(_) => AdmissionOutcome::Denied,
         };
         Self {
             selection,

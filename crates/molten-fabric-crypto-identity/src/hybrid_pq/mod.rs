@@ -25,12 +25,13 @@ mod testsupport;
 mod types;
 
 pub use handshake::HybridPqSessionNegotiator;
-pub use intake::AdmittedNpkgV3CryptoBundle;
+pub use handshake::PeerRole;
+pub use intake::AdmittedNpkgV3KeyBundle;
 pub use intake::NoStdLeanKernelPort;
 pub use intake::NpkgV3BundleEnvelope;
 pub use intake::RedactedSessionKey32;
 pub use intake::VerifiedNpkgV3Bundle;
-pub use intake::admit_npkg_v3_crypto_bundle;
+pub use intake::admit_npkg_v3_key_bundle;
 pub use types::HybridPqCryptoPort;
 pub use types::HybridPqEstablishedSession;
 pub use types::HybridPqPeerWireExchange;

@@ -2,7 +2,7 @@ use std::io::Read;
 
 use molten_core::world_snapshot::*;
 
-pub(super) fn measure_local_logical_cohort() -> molten_node_host::error::Result<CheckpointCohort> {
+pub(super) fn measure_embedded_logical_group() -> molten_node_host::error::Result<CheckpointCohort> {
     let mut executable = std::fs::File::open("/proc/self/exe").map_err(molten_node_host::error::Failure::from)?;
     if executable.metadata().map_err(molten_node_host::error::Failure::from)?.len() > 2_147_483_648 {
         return Err(super::invalid("runtime executable exceeds measurement bound"));
@@ -26,7 +26,7 @@ pub(super) fn measure_local_logical_cohort() -> molten_node_host::error::Result<
     let build = format!("blake3:{}", hasher.finalize().to_hex());
     let mut facts = Vec::with_capacity(LOGICAL_COHORT_FACTS.len());
     for kind in LOGICAL_COHORT_FACTS {
-        let meaning = cohort_fact_meaning(*kind, build.as_str())?;
+        let meaning = fact_meaning(*kind, build.as_str())?;
         let identity =
             molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("runtime-cohort-fact-v1", vec![
                 molten_preserves_shell::string(kind.as_str()),
@@ -53,7 +53,7 @@ pub(super) fn measure_local_logical_cohort() -> molten_node_host::error::Result<
     Ok(CheckpointCohort { cohort_ref, facts })
 }
 
-fn cohort_fact_meaning<'a>(kind: CohortFactKind, build: &'a str) -> molten_node_host::error::Result<&'a str> {
+fn fact_meaning<'a>(kind: CohortFactKind, build: &'a str) -> molten_node_host::error::Result<&'a str> {
     match kind {
         CohortFactKind::RuntimeBuild => Ok(build),
         CohortFactKind::RuntimeAbi => Ok("runtime-snapshot-v1"),

@@ -49,7 +49,7 @@ pub fn read_receipt(root: &Path, receipt_ref: &str) -> Result<Receipt> {
     let read_txn = db.begin_read().map_err(index_error)?;
     let table = read_txn.open_table(INDEX_RECEIPTS).map_err(index_error)?;
     let Some(bytes) = table.get(receipt_ref).map_err(index_error)? else {
-        return Err(MoltenError::invalid_harness(format!("unknown typed storage receipt {receipt_ref}")));
+        return Err(Failure::invalid_harness(format!("unknown typed storage receipt {receipt_ref}")));
     };
     let value = parse_canonical_bytes(bytes.value())?;
     parse_receipt_value(&value, Some(receipt_ref))

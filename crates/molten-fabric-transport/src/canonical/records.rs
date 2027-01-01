@@ -79,7 +79,7 @@ pub(crate) fn fixture_profile(profile: TransportProfile) -> Profile {
 }
 
 // r[impl molten.fabric_transport.port_contract]
-pub fn fabric_transport_port_descriptor(profile: &Profile) -> molten_transport_fabric::fabric::FabricPortDescriptor {
+pub fn channel_port_descriptor(profile: &Profile) -> molten_transport_fabric::fabric::FabricPortDescriptor {
     let (determinism, replay) = match profile.profile.adapter_kind {
         TransportAdapterKind::IrohLive => (
             molten_transport_fabric::fabric::DeterminismClass::ExternalEffect,

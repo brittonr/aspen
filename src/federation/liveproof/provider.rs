@@ -9,8 +9,11 @@ pub fn run(
     let adapter = super::setup::profiles::crypto(&secrets)?;
     let policy = super::setup::transport::reference("federation-live-signature-policy");
     let context = super::setup::transport::reference("federation-live-signature-context");
-    let key =
-        adapter.resolve_or_generate(crate::fabric_crypto_identity::KeyPurpose::FederationOrigin, &policy, true)?;
+    let key = adapter.resolve_or_generate(
+        crate::fabric_crypto_identity::KeyPurpose::FederationOrigin,
+        &policy,
+        crate::fabric_crypto_identity::FirstBootKeyGeneration::Allowed,
+    )?;
     let runtime = tokio::runtime::Runtime::new().map_err(crate::failures::Failure::from)?;
     let mut listener =
         runtime.block_on(super::setup::transport::listen("federation-live-provider-listener", &adapter))?;

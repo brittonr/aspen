@@ -2,7 +2,7 @@ use super::*;
 
 // Layer-graph composition and fail-closed aggregate coverage tests.
 
-fn layer_map(layers: &[ProofLayerInput]) -> OrderedMap<String, &ProofLayerInput> {
+fn layer_map(layers: &[LayerInput]) -> OrderedMap<String, &LayerInput> {
     layers.iter().map(|layer| (layer.id.clone(), layer)).collect()
 }
 
@@ -17,7 +17,7 @@ fn layered_proof_accepts_acyclic_diamond_with_shared_descendants() {
         proof_layer("release", "release", &subject, vec!["replay".to_string(), "gate".to_string(), "core".to_string()]),
     ];
     assert!(layer_cycles(&layer_map(&layers)).expect("cycle scan").is_empty());
-    let manifest = build_layered_proof_manifest(&LayeredProofInput {
+    let manifest = build_layered_manifest(&LayeredInput {
         subject_ref: subject,
         layers,
     })
@@ -42,7 +42,7 @@ fn layered_proof_reports_only_layers_on_a_true_cycle() {
         "gate-b".to_string(),
         "loop".to_string(),
     ]);
-    let manifest = build_layered_proof_manifest(&LayeredProofInput {
+    let manifest = build_layered_manifest(&LayeredInput {
         subject_ref: subject,
         layers,
     })
@@ -60,7 +60,7 @@ fn passing_layers_binding_a_denied_child_are_denied_transitively() {
     let subject = local_ref("denied-child-subject");
     let mut core = proof_layer("core", "pure-core", &subject, Vec::new());
     core.decision = "deny".to_string();
-    let manifest = build_layered_proof_manifest(&LayeredProofInput {
+    let manifest = build_layered_manifest(&LayeredInput {
         subject_ref: subject.clone(),
         layers: vec![
             core.clone(),
@@ -79,7 +79,7 @@ fn passing_layers_binding_a_denied_child_are_denied_transitively() {
 
     let mut denying_gate = proof_layer("gate", "gate", &subject, vec!["core".to_string()]);
     denying_gate.decision = "deny".to_string();
-    let honest = build_layered_proof_manifest(&LayeredProofInput {
+    let honest = build_layered_manifest(&LayeredInput {
         subject_ref: subject,
         layers: vec![core, denying_gate],
     })
@@ -95,19 +95,20 @@ fn aggregate_coverage_extraction_fails_closed_on_denied_manifests() {
         proof_obligation("validation", "input-validation", &subject, "pass"),
         proof_obligation("negative", "fail-closed-negative", &subject, "deny"),
     ];
-    let passing = build_aggregate_proof_manifest(&AggregateProofInput {
+    let passing = build_aggregate_manifest(&AggregateInput {
         manifest_id: "proof:coverage".to_string(),
         subject_ref: subject.clone(),
         required_obligation_ids: vec!["validation".to_string(), "negative".to_string()],
         obligations: obligations.clone(),
     })
     .expect("passing aggregate proof");
-    let coverage = coverage_from_aggregate_proof(&passing, true).expect("coverage from passing manifest");
+    let coverage =
+        coverage_from_aggregate_manifest(&passing, TargetPresence::Present).expect("coverage from passing manifest");
     assert_eq!(coverage.len(), 1);
     assert_eq!(coverage[0].requirement_id, REQUIREMENT_ID);
     assert_eq!((coverage[0].positive.len(), coverage[0].negative.len()), (1, 1));
 
-    let denied = build_aggregate_proof_manifest(&AggregateProofInput {
+    let denied = build_aggregate_manifest(&AggregateInput {
         manifest_id: "proof:denied".to_string(),
         subject_ref: subject,
         required_obligation_ids: vec!["validation".to_string(), "negative".to_string(), "replay".to_string()],
@@ -118,8 +119,8 @@ fn aggregate_coverage_extraction_fails_closed_on_denied_manifests() {
     let mut forged = denied.clone();
     forged.decision = "pass".to_string();
     for manifest in [&denied, &forged] {
-        match coverage_from_aggregate_proof(manifest, true) {
-            Err(MoltenError::HarnessDivergence(divergence)) => {
+        match coverage_from_aggregate_manifest(manifest, TargetPresence::Present) {
+            Err(Failure::HarnessDivergence(divergence)) => {
                 assert_eq!(divergence.kind, "aggregate-proof-denied");
                 assert!(divergence.detail.contains("missing-child:replay"), "{}", divergence.detail);
             }

@@ -32,7 +32,7 @@ pub(super) fn effect_evidence(input: EffectEvidenceInput<'_>) -> Result<EffectEv
         revoked_refs: &[],
     })?;
     if validation.handler_binding_ref != handler_binding_ref || validation.handle_ref != handle_ref {
-        return Err(MoltenError::invalid_harness("typed storage handle validation ref mismatch"));
+        return Err(Failure::invalid_harness("typed storage handle validation ref mismatch"));
     }
     Ok(EffectEvidence {
         manifest_ref: parts.manifest,

@@ -48,8 +48,8 @@ pub(super) fn boundary_gate_value(
     ]))
 }
 
-pub(super) fn evidence_matrix_value(
-    input: &EvidenceMatrixInput,
+pub(super) fn matrix_value(
+    input: &MatrixInput,
     decision: &str,
     missing_positive: &[String],
     missing_negative: &[String],

@@ -43,7 +43,7 @@ impl super::SecretCatalog {
         let encrypted_ref = crate::attest::build_encrypted_ref(input.id, &record.envelope);
         let claim_ref = verified_capability.as_ref().map(|v| v.claim_ref.clone());
         let reveal_receipt = crate::attest::build_reveal_receipt(&crate::attest::RevealReceiptInput {
-            decision: crate::attest::VaultRevealDecision::Pass,
+            decision: crate::attest::RevealDecision::Pass,
             secret_id: input.id,
             envelope: Some(&record.envelope),
             requester_machine: input.machine,

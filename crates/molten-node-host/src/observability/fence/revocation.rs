@@ -18,7 +18,7 @@ pub enum PriorityRevocationLaneError {
         observed_ms: u64,
         limit_ms: u64,
     },
-    DataspaceRetractionDenied(molten_dataspace_core::continuity::ContinuityDataspaceError),
+    DataspaceRetractionDenied(molten_dataspace_core::continuity::ContinuityError),
 }
 
 impl core::fmt::Display for PriorityRevocationLaneError {

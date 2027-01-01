@@ -12,7 +12,7 @@ fn compatibility_value(value: &molten_core::compute_capacity::Compatibility) -> 
     ])
 }
 
-fn parse_compatibility(value: &Field) -> Result<molten_core::compute_capacity::Compatibility> {
+fn parse_admission(value: &Field) -> Result<molten_core::compute_capacity::Compatibility> {
     let f = fields(value, "compute-compatibility-v1", 5)?;
     Ok(molten_core::compute_capacity::Compatibility {
         backend: optional(&f[0], |v| text(v, "backend"))?,
@@ -124,7 +124,7 @@ pub fn parse_offer(value: &preserves::IOValue) -> Result<molten_core::compute_ca
         expires_at: number(&f[10], "expiration tick")?,
         health: health(&f[11])?,
         label_authority: label_authority(&f[12])?,
-        compatibility: parse_compatibility(&f[13])?,
+        compatibility: parse_admission(&f[13])?,
         pools: records(&f[14], "pools", parse_pool)?,
         views: records(&f[15], "views", parse_view)?,
     };

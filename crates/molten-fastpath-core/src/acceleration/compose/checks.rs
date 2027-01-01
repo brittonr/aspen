@@ -5,7 +5,7 @@ const FIVE_REPLICAS: usize = 5;
 
 /// Issues the descriptor carries on its own, before it meets a group.
 pub(super) fn descriptor_issues(
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
 ) -> alloc::vec::Vec<super::CompatibilityIssue> {
     let mut issues: alloc::vec::Vec<super::CompatibilityIssue> = empty_fields(descriptor).collect();
     issues.extend(policy_issues(descriptor).into_iter().flatten());
@@ -24,14 +24,14 @@ pub(super) fn descriptor_issues(
 /// descriptor over the three-voter base, or the reverse, is a wrong base.
 // r[impl molten.consensus.fast_path_acceleration.compatibility]
 fn base_voter_issue(
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
 ) -> Option<super::CompatibilityIssue> {
     let expected = crate::acceleration::blueprint::live_raft_implementation_profile(&descriptor.topology.replicas)?;
     (descriptor.base.implementation_profile != expected).then_some(super::CompatibilityIssue::WrongBase)
 }
 
 fn empty_fields(
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
 ) -> impl Iterator<Item = super::CompatibilityIssue> + '_ {
     [
         ("acceleration id", descriptor.identity.acceleration_id.as_str()),
@@ -50,7 +50,7 @@ fn empty_fields(
 }
 
 fn policy_issues(
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
 ) -> [Option<super::CompatibilityIssue>; 7] {
     let recovery = descriptor.quorum_recovery;
     let is_recovery_complete = recovery.same_view_superquorum
@@ -115,7 +115,7 @@ fn capability_issues(
 }
 
 fn evidence_issues(
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
 ) -> impl Iterator<Item = super::CompatibilityIssue> {
     let evidence = &descriptor.evidence;
     let expected_model = match descriptor.topology.replicas.len() {
@@ -139,7 +139,7 @@ fn evidence_issues(
 /// An identity outside the catalog, or a generation ahead of it, is unknown; one behind it is
 /// stale.
 pub(super) fn catalog_issue(
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
     catalog: &[super::CatalogEntry],
 ) -> Option<super::CompatibilityIssue> {
     let Some(known) = catalog.iter().find(|known| known.identity == descriptor.identity) else {
@@ -154,7 +154,7 @@ pub(super) fn catalog_issue(
 
 // r[impl molten.consensus.fast_path_acceleration.base_prerequisites]
 pub(super) fn group_issues(
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
     group: &super::GroupObservation,
 ) -> alloc::vec::Vec<super::CompatibilityIssue> {
     let contract = &descriptor.conflict_contract;
@@ -189,7 +189,7 @@ pub(super) fn group_issues(
 /// admits on the loopback experimental environment and nowhere else.
 // r[impl molten.consensus.fast_path_acceleration.production_admission]
 pub(super) fn selection_issues<P: crate::acceleration::warrant::BaseProductionAdmissionPort>(
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
     production: &P,
 ) -> alloc::vec::Vec<super::CompatibilityIssue> {
     let mode_issues = match descriptor.environment.selection {
@@ -209,7 +209,7 @@ pub(super) fn selection_issues<P: crate::acceleration::warrant::BaseProductionAd
 }
 
 fn base_admission<P: crate::acceleration::warrant::BaseProductionAdmissionPort>(
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
     production: &P,
 ) -> crate::acceleration::warrant::BaseProductionAdmission {
     production.decide(&crate::acceleration::warrant::BaseProductionAdmissionRequest {
@@ -232,7 +232,7 @@ fn compatibility_issue(issue: crate::acceleration::verdict::ProductionIssue) -> 
 }
 
 fn live_issues<P: crate::acceleration::warrant::BaseProductionAdmissionPort>(
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
     production: &P,
 ) -> alloc::vec::Vec<super::CompatibilityIssue> {
     let base = crate::acceleration::verdict::base_receipt_issue(descriptor, &base_admission(descriptor, production));
@@ -242,7 +242,7 @@ fn live_issues<P: crate::acceleration::warrant::BaseProductionAdmissionPort>(
 }
 
 fn production_issues<P: crate::acceleration::warrant::BaseProductionAdmissionPort>(
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
     production: &P,
 ) -> alloc::vec::Vec<super::CompatibilityIssue> {
     let base = base_admission(descriptor, production);
@@ -268,7 +268,7 @@ fn production_issues<P: crate::acceleration::warrant::BaseProductionAdmissionPor
 
 #[cfg(feature = "test-fixtures")]
 fn harness_issues(
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
 ) -> alloc::vec::Vec<super::CompatibilityIssue> {
     let is_loopback =
         descriptor.environment.environment_ref == crate::acceleration::verdict::LOOPBACK_EXPERIMENTAL_ENVIRONMENT;

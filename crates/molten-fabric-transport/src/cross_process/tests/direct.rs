@@ -70,7 +70,7 @@ pub(super) fn registered_direct_stream_ordinary_route_cannot_report_socket_compl
         .expect_err("ordinary routing cannot complete a protected stream without a service");
     assert_eq!(
         error,
-        molten_transport_fabric::fabric::FabricPortError::malformed("direct stream effect requires proxy_stream")
+        molten_transport_fabric::fabric::BoundaryError::malformed("direct stream effect requires proxy_stream")
     );
     assert_eq!(port.adapter().state(), &before, "denial must precede the OpenStream transition");
     assert!(port.latest_frame_evidence().is_none());
@@ -83,21 +83,21 @@ impl ProtectedSocketService for UnreachableProtectedService {
         &mut self,
         _: GatedInbound,
         _: &DirectStreamRequest,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<String> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<String> {
         panic!("crossed operation reached authority dispatch");
     }
 
     fn check_current(
         &mut self,
         _: &crate::direct::AdmittedOperation,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<()> {
         panic!("crossed operation reached current-authority dispatch");
     }
 
     async fn open(
         &mut self,
         _: &crate::direct::AdmittedOperation,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<tokio::net::UnixStream> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<tokio::net::UnixStream> {
         panic!("crossed operation opened a protected socket");
     }
 }
@@ -127,10 +127,7 @@ pub(super) async fn registered_direct_stream_crossed_operation_denies_before_con
         )
         .await
         .expect_err("crossed operation must deny before opening the control stream");
-    assert_eq!(
-        error,
-        molten_transport_fabric::fabric::FabricPortError::malformed("direct stream operation mismatch")
-    );
+    assert_eq!(error, molten_transport_fabric::fabric::BoundaryError::malformed("direct stream operation mismatch"));
     assert_eq!(port.adapter().state(), &before, "crossed operation must not apply any transport transition");
 }
 
@@ -172,7 +169,7 @@ pub(super) async fn dropped_registered_direct_stream_request_cannot_dispatch_aga
         .proxy_stream(&binding, &effect, request, &mut service, cancellation)
         .await
         .expect_err("lost terminal result allowed duplicate registered dispatch");
-    assert!(matches!(error, molten_transport_fabric::fabric::FabricPortError::MalformedObservation { .. }));
+    assert!(matches!(error, molten_transport_fabric::fabric::BoundaryError::MalformedObservation { .. }));
     assert_eq!(port.adapter().state(), &quarantined, "replay mutated an already consumed stream");
     println!(
         "direct-stream-cancellation-observation {}",

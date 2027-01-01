@@ -46,35 +46,35 @@ impl<A: DurableCommandShell> RegisteredDurableEffectPort<A> {
         &mut self,
         binding: &molten_transport_fabric::fabric::CanonicalPortBinding,
         effect: &molten_core::system_extension::TypedEffectRequest,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<DurableEffectOutput> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<DurableEffectOutput> {
         if binding.binding.implementation_profile != self.adapter.profile_id() {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "durable effect profile substitution denied",
             ));
         }
         match &effect.target {
             molten_core::system_extension::EffectTarget::FabricPort(key) if key == &binding.binding.key => {}
             molten_core::system_extension::EffectTarget::FabricPort(_) => {
-                return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+                return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                     "durable effect target does not match its bound port",
                 ));
             }
             molten_core::system_extension::EffectTarget::Ambient(_) => {
-                return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+                return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                     "ambient effect cannot route through a durable port",
                 ));
             }
         }
         let command = self.requests.get(&effect.request_ref).cloned().ok_or_else(|| {
-            molten_transport_fabric::fabric::FabricPortError::malformed("durable effect request is not registered")
+            molten_transport_fabric::fabric::BoundaryError::malformed("durable effect request is not registered")
         })?;
         if binding.binding.key.port_id != command.port_id() {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "durable effect command does not match its bound port",
             ));
         }
         if effect.generation.get() != command.generation() {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "durable effect generation does not match its registered command",
             ));
         }

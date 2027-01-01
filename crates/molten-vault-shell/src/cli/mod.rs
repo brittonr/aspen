@@ -8,5 +8,5 @@ mod tests;
 
 pub use runner::run_command;
 pub use runner::run_entrypoint;
+pub use spec::AuthoritySubcommand;
 pub use spec::RootArgs;
-pub use spec::VaultSubcommand;

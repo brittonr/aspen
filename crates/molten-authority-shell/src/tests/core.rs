@@ -36,7 +36,7 @@ fn context_admits_scoped_capability_and_denies_attenuation_mismatch() {
     let subject = ref_for("principal");
     let context_value = context_value(ContextValueInput {
         subject_ref: &subject,
-        capabilities: &[Capability {
+        capabilities: &[Grant {
             capability: "read".to_string(),
             scope: "catalog:public".to_string(),
             attenuation: "scoped".to_string(),
@@ -61,7 +61,7 @@ fn revocation_retracts_dependent_assertions_and_denies_future_effects() {
     let subject = ref_for("principal");
     let context_value = context_value(ContextValueInput {
         subject_ref: &subject,
-        capabilities: &[Capability {
+        capabilities: &[Grant {
             capability: "effect:clock".to_string(),
             scope: "actor:a".to_string(),
             attenuation: "scoped".to_string(),
@@ -110,7 +110,7 @@ fn expiry_and_gatekeeper_live_refs_are_enforced() {
     let subject = ref_for("principal");
     let context_value = context_value(ContextValueInput {
         subject_ref: &subject,
-        capabilities: &[Capability {
+        capabilities: &[Grant {
             capability: "resolve".to_string(),
             scope: "service:db".to_string(),
             attenuation: "scoped".to_string(),
@@ -127,7 +127,7 @@ fn expiry_and_gatekeeper_live_refs_are_enforced() {
     let early = admit_with_key(&context_value, &subject, "resolve", "service:db", 1, &[]).expect("early");
     assert_eq!(early.decision, "fail");
     let key_refs = [ref_for("key")];
-    let live = gatekeeper_resolve_live_ref(AuthorityAdmissionInput {
+    let live = gatekeeper_resolve_live_ref(ContextAdmissionInput {
         context_value: &context_value,
         expected_principal_ref: &subject,
         requested_capability: "resolve",
@@ -144,13 +144,13 @@ fn expiry_and_gatekeeper_live_refs_are_enforced() {
 }
 
 #[test]
-fn key_rotation_preserves_historical_replay_but_not_current_authority() {
+fn key_rotation_preserves_historical_replay_but_not_current_delegation() {
     let subject = ref_for("principal");
     let old_key = ref_for("old-key");
     let new_key = ref_for("new-key");
     let context_value = context_value(ContextValueInput {
         subject_ref: &subject,
-        capabilities: &[Capability {
+        capabilities: &[Grant {
             capability: "sign".to_string(),
             scope: "receipt".to_string(),
             attenuation: "scoped".to_string(),
@@ -191,17 +191,17 @@ fn storage_remote_catalog_contexts_share_admission_path() {
     let context_value = context_value(ContextValueInput {
         subject_ref: &subject,
         capabilities: &[
-            Capability {
+            Grant {
                 capability: "storage:read".to_string(),
                 scope: "store:typed".to_string(),
                 attenuation: "scoped".to_string(),
             },
-            Capability {
+            Grant {
                 capability: "remote-sync:pull".to_string(),
                 scope: "catalog:public".to_string(),
                 attenuation: "scoped".to_string(),
             },
-            Capability {
+            Grant {
                 capability: "catalog:visible".to_string(),
                 scope: "catalog:public".to_string(),
                 attenuation: "scoped".to_string(),

@@ -27,8 +27,8 @@ fn facet_turn(actor: &str) -> PendingTurn {
     PendingTurn::with_cause(actor.to_string(), RuntimeTurnCause::external("runtime-turn"))
 }
 
-fn facet_error(message: String) -> DataspaceError {
-    DataspaceError::Facet(message)
+fn facet_error(message: String) -> KernelError {
+    KernelError::Facet(message)
 }
 
 pub(crate) fn validate_facet_token(label: &str, value: &str) -> Result<()> {

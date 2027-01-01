@@ -112,15 +112,15 @@ async fn open_protected_socket<S: ProtectedSocketService>(
         .await
         .map_err(|_| DirectStreamTerminal::Timeout)?
         .map_err(|error| match error {
-            molten_transport_fabric::fabric::FabricPortError::CapabilityUnavailable { .. } => {
+            molten_transport_fabric::fabric::BoundaryError::CapabilityUnavailable { .. } => {
                 DirectStreamTerminal::Denied
             }
-            molten_transport_fabric::fabric::FabricPortError::Timeout { .. } => DirectStreamTerminal::Timeout,
-            molten_transport_fabric::fabric::FabricPortError::Cancelled { .. } => DirectStreamTerminal::Cancelled,
-            molten_transport_fabric::fabric::FabricPortError::MalformedObservation { .. }
-            | molten_transport_fabric::fabric::FabricPortError::StorageFailure { .. }
-            | molten_transport_fabric::fabric::FabricPortError::TransportFailure { .. }
-            | molten_transport_fabric::fabric::FabricPortError::UncertainExternalOutcome { .. } => {
+            molten_transport_fabric::fabric::BoundaryError::Timeout { .. } => DirectStreamTerminal::Timeout,
+            molten_transport_fabric::fabric::BoundaryError::Cancelled { .. } => DirectStreamTerminal::Cancelled,
+            molten_transport_fabric::fabric::BoundaryError::MalformedObservation { .. }
+            | molten_transport_fabric::fabric::BoundaryError::StorageFailure { .. }
+            | molten_transport_fabric::fabric::BoundaryError::TransportFailure { .. }
+            | molten_transport_fabric::fabric::BoundaryError::UncertainExternalOutcome { .. } => {
                 DirectStreamTerminal::Disconnected
             }
         })

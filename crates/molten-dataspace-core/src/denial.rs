@@ -16,7 +16,7 @@ pub const NESTED_PRESERVES_PREFIX: &str = "preserves error: ";
 /// Why the dataspace kernel denied an input.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum DataspaceError {
+pub enum KernelError {
     /// A record reader denial.
     View(molten_preserves_core::view::ViewError),
     /// A collection or count bound denial.
@@ -47,7 +47,7 @@ pub enum DataspaceError {
     Predicate(String),
 }
 
-impl DataspaceError {
+impl KernelError {
     /// The message the shell's `Failure` renders, prefix included. Some texts the shell hashed into
     /// canonical values embedded that rendering, so the kernel reproduces it byte for byte.
     pub fn shell_display(&self) -> String {
@@ -61,13 +61,13 @@ impl DataspaceError {
 
 /// Validates a canonical `blake3:` content reference, denying with the shell's message.
 pub fn validate_content_ref(value: &str) -> Result<()> {
-    molten_preserves_core::identity::validate_ref(value).map_err(|error| DataspaceError::ContentRef {
+    molten_preserves_core::identity::validate_ref(value).map_err(|error| KernelError::ContentRef {
         value: value.to_string(),
         error,
     })
 }
 
-impl core::fmt::Display for DataspaceError {
+impl core::fmt::Display for KernelError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::View(error) => core::fmt::Display::fmt(error, formatter),
@@ -86,9 +86,9 @@ impl core::fmt::Display for DataspaceError {
     }
 }
 
-impl core::error::Error for DataspaceError {}
+impl core::error::Error for KernelError {}
 
-impl Classified for DataspaceError {
+impl Classified for KernelError {
     fn failure_kind(&self) -> FailureKind {
         match self {
             Self::View(error) => error.failure_kind(),
@@ -107,19 +107,19 @@ impl Classified for DataspaceError {
     }
 }
 
-impl From<molten_preserves_core::view::ViewError> for DataspaceError {
+impl From<molten_preserves_core::view::ViewError> for KernelError {
     fn from(error: molten_preserves_core::view::ViewError) -> Self {
         Self::View(error)
     }
 }
 
-impl From<molten_preserves_core::bounded::BoundError> for DataspaceError {
+impl From<molten_preserves_core::bounded::BoundError> for KernelError {
     fn from(error: molten_preserves_core::bounded::BoundError) -> Self {
         Self::Bound(error)
     }
 }
 
-pub type Result<T, E = DataspaceError> = core::result::Result<T, E>;
+pub type Result<T, E = KernelError> = core::result::Result<T, E>;
 
 #[cfg(test)]
 mod tests {
@@ -128,9 +128,9 @@ mod tests {
     // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
     #[test]
     fn shell_display_renders_the_shell_failure_prefix_for_each_class() {
-        let invalid = DataspaceError::Facet("runtime facet bound exceeded".into());
+        let invalid = KernelError::Facet("runtime facet bound exceeded".into());
         let truncated = molten_preserves_core::reader::failure::DecodeError::Truncated;
-        let malformed = DataspaceError::Decode(truncated.into());
+        let malformed = KernelError::Decode(truncated.into());
         assert_eq!(invalid.shell_display(), "invalid harness artifact: runtime facet bound exceeded");
         assert_eq!(
             malformed.shell_display(),

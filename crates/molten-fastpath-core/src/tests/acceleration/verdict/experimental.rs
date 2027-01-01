@@ -2,7 +2,7 @@
 //! under `test-fixtures`, admits only on the loopback experimental environment, and is absent from
 //! every build without that feature, where every live-capable selection still denies.
 
-type Decision = crate::acceleration::compose::AccelerationDecision;
+type Decision = crate::acceleration::compose::SelectionDecision;
 type Mode = crate::envelope::SelectionMode;
 
 const THREE: usize = crate::tests::support::THREE_NODES;
@@ -12,10 +12,7 @@ const LOOPBACK: &str = crate::acceleration::verdict::LOOPBACK_EXPERIMENTAL_ENVIR
 fn selected(
     mode: Mode,
     environment: &str,
-) -> (
-    crate::acceleration::blueprint::AccelerationDescriptor,
-    crate::acceleration::compose::GroupObservation,
-) {
+) -> (crate::acceleration::blueprint::ProfileDescriptor, crate::acceleration::compose::GroupObservation) {
     let mut descriptor = super::super::fixtures::descriptor(THREE);
     descriptor.environment.selection = mode;
     descriptor.environment.environment_ref = environment.to_owned();

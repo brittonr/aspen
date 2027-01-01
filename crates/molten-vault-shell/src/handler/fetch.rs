@@ -1,11 +1,11 @@
-//! Secret fetch and measured-UKI verification handlers for [`super::VaultAuthorityService`].
+//! Secret fetch and measured-UKI verification handlers for [`super::SecretAuthorityService`].
 
 use base64::Engine;
 
-impl super::VaultAuthorityService {
+impl super::SecretAuthorityService {
     /// Handle `POST /v1/secrets/fetch` (HTTP) and direct-LAN Iroh ALPN `/onix/secrets/1`.
     #[must_use]
-    pub fn handle_fetch(&self, body: &[u8], verified_machine: Option<&str>, now_ms: u64) -> crate::VaultResponse {
+    pub fn handle_fetch(&self, body: &[u8], verified_machine: Option<&str>, now_ms: u64) -> crate::AuthorityResponse {
         self.handle_fetch_with_uki(body, verified_machine, None, now_ms)
     }
 
@@ -18,11 +18,11 @@ impl super::VaultAuthorityService {
         verified_machine: Option<&str>,
         header_measured_uki: Option<&str>,
         now_ms: u64,
-    ) -> crate::VaultResponse {
+    ) -> crate::AuthorityResponse {
         let parsed: super::payload::FetchSecretBody = match serde_json::from_slice(body) {
             Ok(parsed) => parsed,
             Err(err) => {
-                return crate::VaultResponse::error(
+                return crate::AuthorityResponse::error(
                     400,
                     "secret_bad_request",
                     format!("invalid secret fetch body: {err}"),
@@ -31,7 +31,7 @@ impl super::VaultAuthorityService {
         };
         let id = match parsed.id.into_secret_id() {
             Ok(id) => id,
-            Err(err) => return crate::VaultResponse::from_secret_error(&err),
+            Err(err) => return crate::AuthorityResponse::from_secret_error(&err),
         };
 
         let effective_machine =
@@ -57,7 +57,7 @@ impl super::VaultAuthorityService {
             now_ms,
         ) {
             Ok((authorized, plaintext)) => encode_authorized_response(&authorized, plaintext),
-            Err(err) => crate::VaultResponse::from_secret_error(&err),
+            Err(err) => crate::AuthorityResponse::from_secret_error(&err),
         }
     }
 
@@ -68,7 +68,7 @@ impl super::VaultAuthorityService {
         verified_machine: Option<&'a str>,
         requested_machine: Option<&'a str>,
         now_ms: u64,
-    ) -> Result<&'a str, crate::VaultResponse> {
+    ) -> Result<&'a str, crate::AuthorityResponse> {
         match (verified_machine, requested_machine) {
             (Some(verified), Some(requested)) if verified != requested => {
                 self.store.record_external_fetch_denial(
@@ -78,7 +78,7 @@ impl super::VaultAuthorityService {
                     "machine_identity_mismatch",
                     now_ms,
                 );
-                Err(crate::VaultResponse::error(
+                Err(crate::AuthorityResponse::error(
                     403,
                     "secret_machine_spoof",
                     format!("authenticated peer `{verified}` cannot fetch secrets for `{requested}`"),
@@ -86,11 +86,13 @@ impl super::VaultAuthorityService {
             }
             (Some(verified), _) => Ok(verified),
             (None, Some(requested)) => Ok(requested),
-            (None, None) => Err(crate::VaultResponse::error(400, "secret_validation", "field `machine` is required")),
+            (None, None) => {
+                Err(crate::AuthorityResponse::error(400, "secret_validation", "field `machine` is required"))
+            }
         }
     }
 
-    fn verify_fetch_uki(&self, input: &UkiCheckInput<'_>) -> Result<(), crate::VaultResponse> {
+    fn verify_fetch_uki(&self, input: &UkiCheckInput<'_>) -> Result<(), crate::AuthorityResponse> {
         let effective_uki = super::payload::reconcile_measured_uki(input.header_measured_uki, input.body_measured_uki)
             .map_err(|()| {
                 let denial = molten_vault_core::UkiAttestationDenial::MeasurementConflict {
@@ -103,7 +105,7 @@ impl super::VaultAuthorityService {
                     denial.reason_code(),
                     input.now_ms,
                 );
-                crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string())
+                crate::AuthorityResponse::error(403, "secret_uki_attestation_denied", denial.to_string())
             })?;
         if let Err(denial) = self.uki_policy.verify(input.effective_machine, effective_uki) {
             self.store.record_uki_attestation_denial(
@@ -113,7 +115,7 @@ impl super::VaultAuthorityService {
                 denial.reason_code(),
                 input.now_ms,
             );
-            return Err(crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string()));
+            return Err(crate::AuthorityResponse::error(403, "secret_uki_attestation_denied", denial.to_string()));
         }
         Ok(())
     }
@@ -131,10 +133,10 @@ struct UkiCheckInput<'a> {
 fn encode_authorized_response(
     authorized: &molten_vault_core::AuthorizedFetch,
     plaintext: molten_vault_core::SecretPlaintext,
-) -> crate::VaultResponse {
+) -> crate::AuthorityResponse {
     let mut plaintext_b64 = base64::engine::general_purpose::STANDARD.encode(plaintext.as_bytes());
     drop(plaintext);
-    let resp = crate::VaultResponse::ok(serde_json::json!({
+    let resp = crate::AuthorityResponse::ok(serde_json::json!({
         "id": authorized.id,
         "id_canonical": authorized.id.canonical_string(),
         "version": authorized.envelope.version,

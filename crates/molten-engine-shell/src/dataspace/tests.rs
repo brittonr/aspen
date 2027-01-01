@@ -125,7 +125,7 @@ fn local_state_routes_pattern_observe_for_current_future_and_retractions() {
 }
 
 #[test]
-fn syndicate_reference_harness_matches_molten_observe_lifecycle() {
+fn syndicate_reference_harness_matches_kernel_observe_lifecycle() {
     // r[verify molten.syndicate_dataspace.reference_harness]
     // r[verify molten.syndicate_dataspace.parity_receipts]
     // r[verify molten.syndicate_dataspace.fixture_parity]
@@ -161,7 +161,7 @@ fn syndicate_reference_harness_matches_molten_observe_lifecycle() {
 }
 
 #[test]
-fn syndicate_reference_harness_denies_missing_molten_authority() {
+fn syndicate_reference_harness_denies_missing_kernel_authority() {
     // r[verify molten.syndicate_dataspace.cap_attenuation]
     // r[verify molten.syndicate_dataspace.fixture_parity]
     let privileged = Value::string("service.privileged");

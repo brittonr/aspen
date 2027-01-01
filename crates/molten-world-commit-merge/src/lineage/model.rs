@@ -134,14 +134,14 @@ pub trait FreshAdmissionPort {
     /// Returns [`Failure`] if live branch authority denies admission.
     fn recheck_fresh_admission(
         &mut self,
-        commit: &crate::world_commit::CanonicalWorldCommit,
+        commit: &crate::world_commit::CanonicalRevision,
         derivation: &MantleCodePolicyDerivation,
     ) -> molten_node_host::error::Result<FreshAdmissionWitness>;
 }
 
-/// Input bundle for building a [`WitnessedFunctionalWorldCommit`].
-pub struct WitnessedWorldPromotionInput<'a> {
-    pub commit: &'a crate::world_commit::CanonicalWorldCommit,
+/// Input bundle for building a [`WitnessedFunctionalRevision`].
+pub struct WitnessedPromotionInput<'a> {
+    pub commit: &'a crate::world_commit::CanonicalRevision,
     pub derivation: &'a MantleCodePolicyDerivation,
     pub witness: &'a FreshAdmissionWitness,
     pub prolly_cutoff_digest: &'a str,
@@ -154,7 +154,7 @@ pub struct WitnessedWorldPromotionInput<'a> {
 #[derive(Clone)]
 #[derive(PartialEq)]
 #[derive(Eq)]
-pub struct WitnessedFunctionalWorldCommit {
+pub struct WitnessedFunctionalRevision {
     pub schema: String,
     pub commit_ref: molten_core::world_commit::WorldCommitRef,
     pub parent_commits: Vec<molten_core::world_commit::WorldCommitRef>,

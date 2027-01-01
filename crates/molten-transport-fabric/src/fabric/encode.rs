@@ -86,7 +86,7 @@ pub(super) fn port_registry_value(
     ]))
 }
 
-pub(super) fn fabric_port_binding_value(
+pub(super) fn port_binding_value(
     binding: &FabricPortBinding,
     descriptor_ref: &str,
     registry_ref: &str,

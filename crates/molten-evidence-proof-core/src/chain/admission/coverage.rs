@@ -112,6 +112,6 @@ fn require_range_matches(
     Ok(())
 }
 
-fn invalid(message: impl Into<String>) -> EvidenceError {
-    EvidenceError::invalid(message)
+fn invalid(message: impl Into<String>) -> KernelError {
+    KernelError::invalid(message)
 }

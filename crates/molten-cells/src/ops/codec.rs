@@ -8,7 +8,7 @@ pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
 
 pub(super) fn require_non_empty_refs(refs: &[String], field: &str) -> Result<()> {
     if refs.is_empty() {
-        return Err(MoltenError::invalid_harness(format!("{field} must not be empty")));
+        return Err(Failure::invalid_harness(format!("{field} must not be empty")));
     }
     validate_refs(refs, field)
 }
@@ -138,7 +138,7 @@ pub(super) fn validate_schema_identity_mode(mode: &str) -> Result<()> {
     if mode == SCHEMA_IDENTITY_MODE_INFERRED_PRESERVES_CLASS {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!(
+        Err(Failure::invalid_harness(format!(
             "unsupported typed storage schema identity mode {mode}; mutable names are not storage identity"
         )))
     }
@@ -148,7 +148,7 @@ pub(super) fn validate_no_executable_authority(value: &IoValue, context: &str) -
     let text = molten_preserves_shell::to_text(value)?;
     for marker in FORBIDDEN_EXECUTABLE_AUTHORITY_MARKERS {
         if text.contains(marker) {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "{context} rejects serialized function, closure, mutable name, or raw decoder authority marker {marker}"
             )));
         }

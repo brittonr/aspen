@@ -6,10 +6,10 @@ use super::ports::*;
 
 #[test]
 fn export_uses_exact_declared_members_without_transport_identity_claims() {
-    let fixture = fixture(PlaybackProfileKind::Logical);
+    let fixture = harness(PlaybackProfileKind::Logical);
     let payloads = payloads(&fixture.request.capsule);
     let mut exchange = Exchange::default();
-    let outcome = export_world_replay_capsule(&fixture.request, &payloads, &mut exchange).expect("capsule export");
+    let outcome = publish_playback_capsule(&fixture.request, &payloads, &mut exchange).expect("capsule export");
 
     assert_eq!(outcome.observations.len(), fixture.request.capsule.members.len());
     assert_eq!(exchange.exported, fixture.request.capsule.members.len());
@@ -19,7 +19,7 @@ fn export_uses_exact_declared_members_without_transport_identity_claims() {
         .iter()
         .map(|item| (item.object_ref.clone(), item.locator_hint.clone()))
         .collect::<std::collections::BTreeMap<_, _>>();
-    let fetched = fetch_world_replay_capsule(&fixture.request, &locators, &mut exchange).expect("capsule fetch");
+    let fetched = fetch_playback_capsule(&fixture.request, &locators, &mut exchange).expect("capsule fetch");
     assert_eq!(fetched.len(), fixture.request.capsule.members.len());
 }
 
@@ -49,7 +49,7 @@ fn sealed_reproduction_member_with_enforces_report_kind_protection_and_identity(
         private_bundle_profile_ref: None,
     });
     let (member, payload) =
-        world_replay_sealed_reproduction_member_with(&bundle_value, &public_parser).expect("public bundle");
+        playback_sealed_reproduction_member_with(&bundle_value, &public_parser).expect("public bundle");
     assert_eq!(member.object_ref, bundle_ref);
     assert_eq!(member.object_ref, payload.object_ref);
     assert_eq!(member.codec, PlaybackMemberCodec::SealedReproductionBundleV1);
@@ -63,7 +63,7 @@ fn sealed_reproduction_member_with_enforces_report_kind_protection_and_identity(
         private_bundle_profile_ref: Some(descriptor_ref.clone()),
     });
     let (ciphertext_member, _) =
-        world_replay_sealed_reproduction_member_with(&bundle_value, &ciphertext_parser).expect("ciphertext bundle");
+        playback_sealed_reproduction_member_with(&bundle_value, &ciphertext_parser).expect("ciphertext bundle");
     assert_eq!(ciphertext_member.protection, PlaybackMemberProtection::Ciphertext { descriptor_ref });
 
     let failure_parser = StaticParser(ParsedSealedReproBundle {
@@ -72,7 +72,7 @@ fn sealed_reproduction_member_with_enforces_report_kind_protection_and_identity(
         loss_classification: None,
         private_bundle_profile_ref: None,
     });
-    world_replay_sealed_reproduction_member_with(&bundle_value, &failure_parser)
+    playback_sealed_reproduction_member_with(&bundle_value, &failure_parser)
         .expect_err("failure reproduction bundles are denied");
 
     let diagnostic_parser = StaticParser(ParsedSealedReproBundle {
@@ -81,7 +81,7 @@ fn sealed_reproduction_member_with_enforces_report_kind_protection_and_identity(
         loss_classification: Some("diagnostic-only".to_string()),
         private_bundle_profile_ref: None,
     });
-    world_replay_sealed_reproduction_member_with(&bundle_value, &diagnostic_parser)
+    playback_sealed_reproduction_member_with(&bundle_value, &diagnostic_parser)
         .expect_err("diagnostic-only reproduction bundles are denied");
 
     let mismatched_parser = StaticParser(ParsedSealedReproBundle {
@@ -90,17 +90,17 @@ fn sealed_reproduction_member_with_enforces_report_kind_protection_and_identity(
         loss_classification: None,
         private_bundle_profile_ref: None,
     });
-    world_replay_sealed_reproduction_member_with(&bundle_value, &mismatched_parser)
+    playback_sealed_reproduction_member_with(&bundle_value, &mismatched_parser)
         .expect_err("mismatched bundle ref is denied");
 }
 
 #[test]
 fn the_trace_member_binds_the_trace_to_its_exact_record_bytes() {
     // r[verify molten.world_commit.replay_sealed_observation_and_full_comparison]
-    let fixture = fixture(PlaybackProfileKind::Logical);
+    let fixture = harness(PlaybackProfileKind::Logical);
     let trace = &fixture.request.trace;
-    let record = canonical_world_transition_trace(trace).expect("trace record");
-    let (member, payload) = world_replay_trace_member(trace, &record).expect("bound trace member");
+    let record = canonical_transition_trace(trace).expect("trace record");
+    let (member, payload) = playback_trace_member(trace, &record).expect("bound trace member");
     assert_eq!(member.object_ref, trace.trace_ref);
     assert_eq!(member.roles, vec![PlaybackPodMemberRole::Trace]);
     assert_eq!(payload.bytes, record.bytes);
@@ -108,16 +108,16 @@ fn the_trace_member_binds_the_trace_to_its_exact_record_bytes() {
     let mut other = trace.clone();
     other.steps[0].input.input_ref = digest("another-transition-input");
     other.trace_ref = identify_playback_transition_trace(&other).expect("other trace identity");
-    let other_record = canonical_world_transition_trace(&other).expect("other trace record");
-    let error = world_replay_trace_member(trace, &other_record).expect_err("another trace's record is denied");
+    let other_record = canonical_transition_trace(&other).expect("other trace record");
+    let error = playback_trace_member(trace, &other_record).expect_err("another trace's record is denied");
     assert!(error.to_string().contains("do not encode the trace"), "{error}");
 
     let mut spliced = record.clone();
     spliced.bytes = other_record.bytes.clone();
-    let error = world_replay_trace_member(trace, &spliced).expect_err("spliced bytes are denied");
+    let error = playback_trace_member(trace, &spliced).expect_err("spliced bytes are denied");
     assert!(error.to_string().contains("do not encode the trace"), "{error}");
 
     let mut stale = other.clone();
     stale.trace_ref = trace.trace_ref.clone();
-    world_replay_trace_member(&stale, &record).expect_err("a trace whose ref names another trace is denied");
+    playback_trace_member(&stale, &record).expect_err("a trace whose ref names another trace is denied");
 }

@@ -11,13 +11,13 @@ pub(in super::super) fn require_exact_closure_refs(
 ) -> Result<Vec<String>> {
     let (closure_refs, missing_refs) = compute_closure_refs(root, artifact_refs)?;
     if !missing_refs.is_empty() {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "release snapshot cannot bind missing closure refs: {}",
             missing_refs.join(", ")
         )));
     }
     if closure_refs != artifact_refs {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "release snapshot artifact refs must equal dependency closure: expected {}, got {}",
             closure_refs.join(", "),
             artifact_refs.join(", ")
@@ -80,7 +80,7 @@ pub fn release_snapshot_value(input: &ReleaseSnapshotValueInput) -> Result<IoVal
 pub fn parse_release_snapshot_value(value: &IoValue) -> Result<ReleaseSnapshot> {
     let fields = value
         .collect_simple_record("artifact-release-snapshot-v1", Some(RELEASE_SNAPSHOT_RECORD_ARITY))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-release-snapshot-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <artifact-release-snapshot-v1 ...>"))?;
     require_schema(&fields[0], molten_preserves_shell::ARTIFACT_RELEASE_SNAPSHOT_SCHEMA, "release snapshot")?;
     let checks = parse_checks(&fields[15])?;
     require_check(&checks, "immutable-snapshot-artifact", "release snapshot")?;
@@ -142,7 +142,7 @@ pub fn install_release_snapshot_with_root_and_chunk_store(
 ) -> Result<ReleaseSnapshotInstall> {
     validate_ref(&input.installer_ref, "release snapshot installer ref")?;
     if input.capability_refs.is_empty() {
-        return Err(MoltenError::invalid_harness("release snapshot install requires at least one capability ref"));
+        return Err(Failure::invalid_harness("release snapshot install requires at least one capability ref"));
     }
     validate_refs(&input.capability_refs, "release snapshot capability ref")?;
     let snapshot_input = release_snapshot_value_input_with_root(root, &input.snapshot)?;

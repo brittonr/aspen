@@ -5,7 +5,7 @@ use super::machine::*;
 use super::model::*;
 use super::tenure::*;
 
-impl FederatedDataspaceState {
+impl FederatedState {
     /// Returns the per-facet session fence for `(origin_node, facet_id)` if tracked.
     pub fn facet_session_fence(&self, origin_node: &str, facet_id: &str) -> Option<FacetSessionFence> {
         self.facet_sessions.get(&(origin_node.to_owned(), facet_id.to_owned())).copied()
@@ -14,10 +14,7 @@ impl FederatedDataspaceState {
     /// Executes an atomic per-facet cleanup turn (`Disconnect`, `LeaseExpired`, or
     /// `AuthorityRevoked`) attributed strictly to [`RuntimeTurnCause::Cleanup`], retracting every
     /// assertion owned by `(origin_node, facet_id)` while leaving sibling facets intact.
-    pub fn apply_facet_cleanup(
-        &mut self,
-        input: FacetCleanupInput,
-    ) -> Result<FacetCleanupReport, FederatedDataspaceError> {
+    pub fn apply_facet_cleanup(&mut self, input: FacetCleanupInput) -> Result<FacetCleanupReport, FederatedError> {
         match input {
             FacetCleanupInput::Disconnect {
                 origin_node,
@@ -54,7 +51,7 @@ impl FederatedDataspaceState {
         origin_node: alloc::string::String,
         facet_id: alloc::string::String,
         session_generation: u64,
-    ) -> Result<FacetCleanupReport, FederatedDataspaceError> {
+    ) -> Result<FacetCleanupReport, FederatedError> {
         check_token("origin_node", &origin_node)?;
         check_token("facet_id", &facet_id)?;
         let keys: alloc::vec::Vec<FederatedAssertionKey> = self
@@ -98,11 +95,11 @@ impl FederatedDataspaceState {
         origin_node: alloc::string::String,
         facet_id: alloc::string::String,
         now_tick: u64,
-    ) -> Result<FacetCleanupReport, FederatedDataspaceError> {
+    ) -> Result<FacetCleanupReport, FederatedError> {
         check_token("origin_node", &origin_node)?;
         check_token("facet_id", &facet_id)?;
         if now_tick < self.logical_tick {
-            return Err(FederatedDataspaceError::TickRegression {
+            return Err(FederatedError::TickRegression {
                 current_tick: self.logical_tick,
                 presented_tick: now_tick,
             });
@@ -146,10 +143,7 @@ impl FederatedDataspaceState {
         })
     }
 
-    fn cleanup_facet_revoked(
-        &mut self,
-        cleanup: FacetRevocationCleanup,
-    ) -> Result<FacetCleanupReport, FederatedDataspaceError> {
+    fn cleanup_facet_revoked(&mut self, cleanup: FacetRevocationCleanup) -> Result<FacetCleanupReport, FederatedError> {
         let FacetRevocationCleanup {
             origin_node,
             facet_id,
@@ -223,7 +217,7 @@ impl FederatedDataspaceState {
         facet_fences: alloc::vec::Vec<((alloc::string::String, alloc::string::String), FacetSessionFence)>,
         peer_retracted_epochs: alloc::vec::Vec<(alloc::string::String, u64)>,
         assertions: alloc::vec::Vec<FederatedAssertion>,
-    ) -> Result<super::AntiEntropyApplyReport, FederatedDataspaceError> {
+    ) -> Result<super::AntiEntropyApplyReport, FederatedError> {
         super::checksum::apply_anti_entropy_delta(self, tombstones, facet_fences, peer_retracted_epochs, assertions)
     }
 }

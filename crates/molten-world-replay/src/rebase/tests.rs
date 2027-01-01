@@ -10,17 +10,18 @@ fn slice_entry(action: &str, scope: &str, rule: &str, rev: &str) -> VatCapabilit
 
 // r[verify derive.aspen.early_cutoff]
 #[test]
-fn capability_surface_digest_is_order_independent_and_policy_hash_decoupled() {
+fn capability_footprint_digest_is_order_independent_and_rule_hash_decoupled() {
     let e1 = slice_entry("document/read", "did:key:z6Mk/docs/", "rule-read-v1", "rev-0");
     let e2 = slice_entry("document/write", "did:key:z6Mk/docs/", "rule-write-v1", "rev-0");
 
-    let surface_v1 = VatCapabilitySurfaceDigest::compute("vat-alpha", hash_of("policy-v1"), &[e1.clone(), e2.clone()])
-        .expect("surface v1");
+    let surface_v1 =
+        VatCapabilityFootprintDigest::compute("vat-alpha", hash_of("policy-v1"), &[e1.clone(), e2.clone()])
+            .expect("surface v1");
 
     // Reordered + duplicated entry under a different global policy_tree_hash:
     // surface_digest MUST remain identical so early cutoff triggers!
     let surface_v2 =
-        VatCapabilitySurfaceDigest::compute("vat-alpha", hash_of("policy-v2"), &[e2.clone(), e1.clone(), e2])
+        VatCapabilityFootprintDigest::compute("vat-alpha", hash_of("policy-v2"), &[e2.clone(), e1.clone(), e2])
             .expect("surface v2");
 
     assert_eq!(surface_v1.surface_digest, surface_v2.surface_digest);
@@ -38,7 +39,7 @@ fn capability_surface_digest_is_order_independent_and_policy_hash_decoupled() {
 
 // r[verify derive.aspen.early_cutoff]
 #[test]
-fn policy_rebase_hits_early_cutoff_for_invariant_vats_and_selectively_replays_changed_vat() {
+fn rule_recut_hits_early_cutoff_for_invariant_vats_and_selectively_reruns_changed_vat() {
     let policy_v1 = hash_of("policy-tree-v1");
     let policy_v2 = hash_of("policy-tree-v2");
 
@@ -54,17 +55,17 @@ fn policy_rebase_hits_early_cutoff_for_invariant_vats_and_selectively_replays_ch
 
     let baselines = vec![
         VatBaselineState::new(
-            VatCapabilitySurfaceDigest::compute("vat-alpha", &policy_v1, &alpha_entries).expect("alpha v1"),
+            VatCapabilityFootprintDigest::compute("vat-alpha", &policy_v1, &alpha_entries).expect("alpha v1"),
             hash_of("alpha-final-v1"),
         )
         .expect("baseline alpha"),
         VatBaselineState::new(
-            VatCapabilitySurfaceDigest::compute("vat-beta", &policy_v1, &beta_entries_v1).expect("beta v1"),
+            VatCapabilityFootprintDigest::compute("vat-beta", &policy_v1, &beta_entries_v1).expect("beta v1"),
             hash_of("beta-final-v1"),
         )
         .expect("baseline beta"),
         VatBaselineState::new(
-            VatCapabilitySurfaceDigest::compute("vat-gamma", &policy_v1, &gamma_entries).expect("gamma v1"),
+            VatCapabilityFootprintDigest::compute("vat-gamma", &policy_v1, &gamma_entries).expect("gamma v1"),
             hash_of("gamma-final-v1"),
         )
         .expect("baseline gamma"),
@@ -72,12 +73,12 @@ fn policy_rebase_hits_early_cutoff_for_invariant_vats_and_selectively_replays_ch
 
     // Pass target surfaces in unsorted order to verify deterministic output ordering.
     let targets = vec![
-        VatCapabilitySurfaceDigest::compute("vat-gamma", &policy_v2, &gamma_entries).expect("gamma v2"),
-        VatCapabilitySurfaceDigest::compute("vat-beta", &policy_v2, &beta_entries_v2).expect("beta v2"),
-        VatCapabilitySurfaceDigest::compute("vat-alpha", &policy_v2, &alpha_entries).expect("alpha v2"),
+        VatCapabilityFootprintDigest::compute("vat-gamma", &policy_v2, &gamma_entries).expect("gamma v2"),
+        VatCapabilityFootprintDigest::compute("vat-beta", &policy_v2, &beta_entries_v2).expect("beta v2"),
+        VatCapabilityFootprintDigest::compute("vat-alpha", &policy_v2, &alpha_entries).expect("alpha v2"),
     ];
 
-    let plan = PolicyRebasePlan::plan(&policy_v1, &policy_v2, &baselines, &targets).expect("policy rebase plan");
+    let plan = RuleRecutSchedule::plan(&policy_v1, &policy_v2, &baselines, &targets).expect("policy rebase plan");
     assert!(plan.verify().is_ok());
     assert_eq!(plan.early_cutoff_count, 2);
     assert_eq!(plan.replay_required_count, 1);
@@ -86,7 +87,7 @@ fn policy_rebase_hits_early_cutoff_for_invariant_vats_and_selectively_replays_ch
 
     assert_eq!(
         plan.decision_for_vat("vat-alpha"),
-        Some(&VatRebaseDecision::SkipEarlyCutoff {
+        Some(&VatRecutDecision::SkipEarlyCutoff {
             vat_id: "vat-alpha".to_string(),
             surface_digest: baselines[0].surface.surface_digest.clone(),
             reused_final_state_hash: hash_of("alpha-final-v1"),
@@ -94,55 +95,55 @@ fn policy_rebase_hits_early_cutoff_for_invariant_vats_and_selectively_replays_ch
     );
     assert_eq!(
         plan.decision_for_vat("vat-beta"),
-        Some(&VatRebaseDecision::ReplayRequired {
+        Some(&VatRecutDecision::ReplayRequired {
             vat_id: "vat-beta".to_string(),
             old_surface_digest: Some(baselines[1].surface.surface_digest.clone()),
             new_surface_digest: targets[1].surface_digest.clone(),
-            reason: VatReplayReason::CapabilitySurfaceChanged,
+            reason: VatPlaybackReason::CapabilitySurfaceChanged,
         })
     );
 }
 
 // r[verify derive.aspen.early_cutoff]
 #[test]
-fn new_vat_without_baseline_requires_replay_and_tampering_fails_closed() {
+fn new_vat_without_baseline_requires_playback_and_tampering_fails_closed() {
     let policy_v1 = hash_of("policy-v1");
     let policy_v2 = hash_of("policy-v2");
     let delta_entries = vec![slice_entry("vat/spawn", "vat://delta", "rule-delta", "rev-0")];
-    let target = VatCapabilitySurfaceDigest::compute("vat-delta", &policy_v2, &delta_entries).expect("delta v2");
+    let target = VatCapabilityFootprintDigest::compute("vat-delta", &policy_v2, &delta_entries).expect("delta v2");
 
     let plan =
-        PolicyRebasePlan::plan(&policy_v1, &policy_v2, &[], std::slice::from_ref(&target)).expect("plan with new vat");
+        RuleRecutSchedule::plan(&policy_v1, &policy_v2, &[], std::slice::from_ref(&target)).expect("plan with new vat");
     assert_eq!(plan.early_cutoff_count, 0);
     assert_eq!(plan.replay_required_count, 1);
     assert_eq!(
         plan.decision_for_vat("vat-delta"),
-        Some(&VatRebaseDecision::ReplayRequired {
+        Some(&VatRecutDecision::ReplayRequired {
             vat_id: "vat-delta".to_string(),
             old_surface_digest: None,
             new_surface_digest: target.surface_digest,
-            reason: VatReplayReason::NewVatWithoutBaseline,
+            reason: VatPlaybackReason::NewVatWithoutBaseline,
         })
     );
 
     // Tamper with plan_digest -> fails closed.
     let mut tampered_plan = plan.clone();
     tampered_plan.plan_digest = hash_of("tampered");
-    assert!(matches!(tampered_plan.verify(), Err(PolicyRebaseError::PlanDigestMismatch { .. })));
+    assert!(matches!(tampered_plan.verify(), Err(RuleRecutFailure::PlanDigestMismatch { .. })));
 
     // Wrong policy_tree_hash on target surface -> fails closed.
-    let mismatched_target = VatCapabilitySurfaceDigest::compute("vat-delta", hash_of("wrong-policy"), &delta_entries)
+    let mismatched_target = VatCapabilityFootprintDigest::compute("vat-delta", hash_of("wrong-policy"), &delta_entries)
         .expect("mismatched target");
     assert!(matches!(
-        PolicyRebasePlan::plan(&policy_v1, &policy_v2, &[], &[mismatched_target]),
-        Err(PolicyRebaseError::VatPolicyHashMismatch { .. })
+        RuleRecutSchedule::plan(&policy_v1, &policy_v2, &[], &[mismatched_target]),
+        Err(RuleRecutFailure::VatPolicyHashMismatch { .. })
     ));
 
     // Duplicate vat_id -> fails closed.
-    let dup_a = VatCapabilitySurfaceDigest::compute("vat-dup", &policy_v2, &delta_entries).expect("dup a");
-    let dup_b = VatCapabilitySurfaceDigest::compute("vat-dup", &policy_v2, &delta_entries).expect("dup b");
+    let dup_a = VatCapabilityFootprintDigest::compute("vat-dup", &policy_v2, &delta_entries).expect("dup a");
+    let dup_b = VatCapabilityFootprintDigest::compute("vat-dup", &policy_v2, &delta_entries).expect("dup b");
     assert!(matches!(
-        PolicyRebasePlan::plan(&policy_v1, &policy_v2, &[], &[dup_a, dup_b]),
-        Err(PolicyRebaseError::DuplicateVatId { .. })
+        RuleRecutSchedule::plan(&policy_v1, &policy_v2, &[], &[dup_a, dup_b]),
+        Err(RuleRecutFailure::DuplicateVatId { .. })
     ));
 }

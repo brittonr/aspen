@@ -7,8 +7,8 @@ fn free_udp_addr() -> Result<std::net::SocketAddr, String> {
     sock.local_addr().map_err(|e| e.to_string())
 }
 
-fn sample_frame(from: &str, to: &str, term: u64) -> crate::protocol::RuntimeFrame {
-    crate::protocol::RuntimeFrame {
+fn sample_frame(from: &str, to: &str, term: u64) -> crate::protocol::WireFrame {
+    crate::protocol::WireFrame {
         envelope: molten_raft_core::model::ReplicaMessageEnvelope {
             group_binding_ref: crate::naming::labeled_ref("group", "pool-test"),
             service_generation: 1,
@@ -140,8 +140,8 @@ async fn bind_test_transport(
     bind_addr: std::net::SocketAddr,
     peer_addrs: &std::collections::BTreeMap<String, std::net::SocketAddr>,
     key: crate::protocol::ClusterKey,
-) -> Result<(IrohRaftTransport, tokio::sync::mpsc::Receiver<crate::protocol::RuntimeFrame>), String> {
-    IrohRaftTransport::bind_with_relay_policy(RaftTransportBindConfig {
+) -> Result<(IrohPeerTransport, tokio::sync::mpsc::Receiver<crate::protocol::WireFrame>), String> {
+    IrohPeerTransport::bind_with_relay_policy(PeerTransportBindConfig {
         node_id,
         bind_addr,
         peer_addrs,
@@ -156,7 +156,7 @@ async fn bind_test_transport(
 }
 
 #[tokio::test]
-async fn pooled_raft_transport_reuses_connections_evicts_broken_and_verifies_digest_ack() -> Result<(), String> {
+async fn pooled_peer_transport_reuses_connections_evicts_broken_and_verifies_digest_ack() -> Result<(), String> {
     let key = crate::protocol::ClusterKey::from_secret(&[0x55_u8; 32]).map_err(|e| e.to_string())?;
     let addr_a = free_udp_addr()?;
     let addr_b = free_udp_addr()?;
@@ -167,7 +167,7 @@ async fn pooled_raft_transport_reuses_connections_evicts_broken_and_verifies_dig
         ..PeerPoolLimits::default()
     };
     assert!(
-        IrohRaftTransport::bind_with_relay_policy(RaftTransportBindConfig {
+        IrohPeerTransport::bind_with_relay_policy(PeerTransportBindConfig {
             node_id: "node-a",
             bind_addr: addr_a,
             peer_addrs: &peers,
@@ -230,7 +230,7 @@ async fn no_reqwest_fails_closed_on_self_hosted_relay_and_rejects_unauthorized_p
     // 1. SelfHosted relay policy MUST fail closed when built without `iroh-relay`.
     let relay_policy =
         MeshRelayPolicy::self_hosted(vec!["https://relay.aspen.internal".to_owned()]).map_err(|e| e.to_string())?;
-    let relay_err = IrohRaftTransport::bind_with_relay_policy(RaftTransportBindConfig {
+    let relay_err = IrohPeerTransport::bind_with_relay_policy(PeerTransportBindConfig {
         node_id: "node-a",
         bind_addr: addr_a,
         peer_addrs: &peers,
@@ -242,7 +242,7 @@ async fn no_reqwest_fails_closed_on_self_hosted_relay_and_rejects_unauthorized_p
     })
     .await;
     assert!(
-        matches!(relay_err, Err(crate::member::RuntimeError::Config(ref msg)) if msg.contains("iroh-relay")),
+        matches!(relay_err, Err(crate::member::NodeError::Config(ref msg)) if msg.contains("iroh-relay")),
         "expected fail-closed Config error for relay policy under no-reqwest, got: {relay_err:?}"
     );
 

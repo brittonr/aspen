@@ -1,7 +1,7 @@
 use super::core::*;
 use super::*;
 
-pub(super) fn publication_request() -> JoinRequest {
+pub(super) fn publish_request() -> JoinRequest {
     let artifact = JoinValue {
         root: Some(root(molten_core::world_commit::RootKind::Artifact, "artifact")),
         schema_ref: Some(schema()),
@@ -17,8 +17,8 @@ pub(super) fn publication_request() -> JoinRequest {
         keyed_values: entries.iter().map(|(key, value)| ((*key).to_string(), value.as_bytes().to_vec())).collect(),
     };
     JoinRequest {
-        base_head: commit("base"),
-        source_heads: vec![commit("left"), commit("right")],
+        base_head: revision_ref("base"),
+        source_heads: vec![revision_ref("left"), revision_ref("right")],
         common_ancestor_verified: true,
         common_ancestor_ambiguous: false,
         roots: vec![
@@ -50,7 +50,7 @@ pub(super) fn publication_request() -> JoinRequest {
 }
 
 pub(super) fn plan_with_generated_output() -> JoinPlan {
-    plan_join(publication_request(), Vec::new(), None).expect("admitted generated-output plan")
+    plan_join(publish_request(), Vec::new(), None).expect("admitted generated-output plan")
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn absent_outputs_publish_without_generated_roots() {
     // r[verify molten.audit_f13.absence]
     // r[verify molten.audit_f13.validation]
     for with_schema in [false, true] {
-        let mut request = publication_request();
+        let mut request = publish_request();
         request.roots.truncate(1);
         let artifact_schema = with_schema.then(schema);
         let artifact = &mut request.roots[0];
@@ -82,17 +82,12 @@ fn absent_outputs_publish_without_generated_roots() {
         let mut conflicts = TestConflicts::default();
         let mut authority = TestAuthority { calls: 0 };
         let mut commits = TestCommits::default();
-        let result = publish_world_merge(
-            &mut objects,
-            &mut conflicts,
-            &mut authority,
-            &mut commits,
-            &WorldMergePublicationRequest {
+        let result =
+            publish_join(&mut objects, &mut conflicts, &mut authority, &mut commits, &JoinPublicationRequest {
                 plan: &plan,
                 policy_ref: &request.profile.policy_ref,
-            },
-        )
-        .expect("publish absent artifact inventory");
+            })
+            .expect("publish absent artifact inventory");
         assert!(objects.persisted.is_empty(), "absence must not request generated content");
         assert_eq!(commits.calls, 1);
         assert!(commits.observed_roots.is_empty(), "absent roots are omitted from the inventory");
@@ -103,7 +98,7 @@ fn absent_outputs_publish_without_generated_roots() {
 }
 
 #[test]
-fn generated_persistence_failure_prevents_commit() {
+fn generated_persistence_failure_prevents_revision() {
     // r[verify molten.audit_f13.validation]
     let plan = plan_with_generated_output();
     let policy = WorldMergePolicyRef::new(reference("policy")).expect("policy");
@@ -114,16 +109,10 @@ fn generated_persistence_failure_prevents_commit() {
     let mut conflicts = TestConflicts::default();
     let mut authority = TestAuthority { calls: 0 };
     let mut commits = TestCommits::default();
-    let result = publish_world_merge(
-        &mut objects,
-        &mut conflicts,
-        &mut authority,
-        &mut commits,
-        &WorldMergePublicationRequest {
-            plan: &plan,
-            policy_ref: &policy,
-        },
-    );
+    let result = publish_join(&mut objects, &mut conflicts, &mut authority, &mut commits, &JoinPublicationRequest {
+        plan: &plan,
+        policy_ref: &policy,
+    });
     assert!(result.is_err(), "failed generated persistence must deny publication");
     assert!(objects.persisted.is_empty());
     assert_eq!(commits.calls, 0);
@@ -135,7 +124,7 @@ fn generated_persistence_failure_prevents_commit() {
 fn mixed_absent_and_generated_outputs_publish_the_exact_inventory() {
     // r[verify molten.audit_f13.absence]
     // r[verify molten.audit_f13.validation]
-    let mut request = publication_request();
+    let mut request = publish_request();
     let artifact = &mut request.roots[0];
     for value in [&mut artifact.base, &mut artifact.left, &mut artifact.right] {
         *value = JoinValue {
@@ -160,16 +149,10 @@ fn mixed_absent_and_generated_outputs_publish_the_exact_inventory() {
     let mut conflicts = TestConflicts::default();
     let mut authority = TestAuthority { calls: 0 };
     let mut commits = TestCommits::default();
-    let result = publish_world_merge(
-        &mut objects,
-        &mut conflicts,
-        &mut authority,
-        &mut commits,
-        &WorldMergePublicationRequest {
-            plan: &plan,
-            policy_ref: &request.profile.policy_ref,
-        },
-    )
+    let result = publish_join(&mut objects, &mut conflicts, &mut authority, &mut commits, &JoinPublicationRequest {
+        plan: &plan,
+        policy_ref: &request.profile.policy_ref,
+    })
     .expect("publish mixed inventory");
     assert_eq!(objects.persisted.len(), 1, "only the generated durable root is written");
     assert_eq!(commits.observed_roots, result.output_roots);
@@ -179,7 +162,7 @@ fn mixed_absent_and_generated_outputs_publish_the_exact_inventory() {
 }
 
 #[test]
-fn changed_plan_output_denies_before_any_publication_effect() {
+fn changed_plan_output_denies_before_any_publish_effect() {
     let mut plan = plan_with_generated_output();
     let durable = plan
         .outputs
@@ -196,16 +179,10 @@ fn changed_plan_output_denies_before_any_publication_effect() {
     let mut conflicts = TestConflicts::default();
     let mut authority = TestAuthority { calls: 0 };
     let mut commits = TestCommits::default();
-    let result = publish_world_merge(
-        &mut objects,
-        &mut conflicts,
-        &mut authority,
-        &mut commits,
-        &WorldMergePublicationRequest {
-            plan: &plan,
-            policy_ref: &policy,
-        },
-    );
+    let result = publish_join(&mut objects, &mut conflicts, &mut authority, &mut commits, &JoinPublicationRequest {
+        plan: &plan,
+        policy_ref: &policy,
+    });
     assert!(result.is_err());
     assert!(objects.persisted.is_empty());
     assert!(conflicts.records.is_empty());
@@ -215,7 +192,7 @@ fn changed_plan_output_denies_before_any_publication_effect() {
 }
 
 #[test]
-fn generated_payload_presence_tampering_denies_before_publication() {
+fn generated_payload_presence_tampering_denies_before_publish() {
     // r[verify molten.audit_f06.publication]
     // r[verify molten.audit_f06.validation]
     let mut plan = plan_with_generated_output();
@@ -224,7 +201,7 @@ fn generated_payload_presence_tampering_denies_before_publication() {
         .iter_mut()
         .find(|output| output.kind == molten_core::world_commit::RootKind::DurableState)
         .expect("generated durable output");
-    let original_root = canonical_generated_world_root(output).expect("original root").0;
+    let original_root = canonical_generated_root(output).expect("original root").0;
     {
         let JoinOutput::Generated(generated) = &mut output.output else {
             panic!("generated durable output");
@@ -232,7 +209,7 @@ fn generated_payload_presence_tampering_denies_before_publication() {
         assert_eq!(generated.bytes, None);
         generated.bytes = Some(Vec::new());
     }
-    let changed_root = canonical_generated_world_root(output).expect("changed root").0;
+    let changed_root = canonical_generated_root(output).expect("changed root").0;
     assert_ne!(original_root, changed_root, "payload presence changes the persisted root identity");
 
     let policy = WorldMergePolicyRef::new(reference("policy")).expect("policy");
@@ -240,16 +217,10 @@ fn generated_payload_presence_tampering_denies_before_publication() {
     let mut conflicts = TestConflicts::default();
     let mut authority = TestAuthority { calls: 0 };
     let mut commits = TestCommits::default();
-    let result = publish_world_merge(
-        &mut objects,
-        &mut conflicts,
-        &mut authority,
-        &mut commits,
-        &WorldMergePublicationRequest {
-            plan: &plan,
-            policy_ref: &policy,
-        },
-    );
+    let result = publish_join(&mut objects, &mut conflicts, &mut authority, &mut commits, &JoinPublicationRequest {
+        plan: &plan,
+        policy_ref: &policy,
+    });
     assert!(result.is_err(), "unsealed payload presence must not reach publication");
     assert!(objects.persisted.is_empty());
     assert!(conflicts.records.is_empty());

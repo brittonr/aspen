@@ -19,12 +19,12 @@ pub(crate) struct SegmentPredicates<'a> {
 }
 
 /// Stores fork evidence for `input` and returns its ref.
-pub(crate) fn store_chain_fork_evidence<S: ChainArtifactStore>(
+pub(crate) fn store_chain_fork_record<S: ChainArtifactStore>(
     store: &mut S,
-    input: &ChainForkEvidenceValueInput<'_>,
+    input: &ChainForkRecordValueInput<'_>,
 ) -> ChainResult<String, S> {
-    let value = chain_fork_evidence_value(input);
-    let parsed = parse_chain_fork_evidence(&value)?;
+    let value = chain_fork_record_value(input);
+    let parsed = parse_chain_fork_record(&value)?;
     import_expecting(store, &value, &parsed.evidence_ref, "fork evidence")?;
     Ok(parsed.evidence_ref)
 }

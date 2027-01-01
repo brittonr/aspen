@@ -22,8 +22,8 @@ pub(super) fn record_pattern(label: &str) -> Vec<u8> {
     molten_preserves_core::writer::encode_canonical(&pattern.to_value())
 }
 
-pub(super) fn setup_replica() -> ContinuityDataspaceReplica {
-    let mut replica = ContinuityDataspaceReplica::new();
+pub(super) fn setup_replica() -> ContinuityReplica {
+    let mut replica = ContinuityReplica::new();
     replica
         .admit_namespace(
             ContinuityNamespaceDescriptor::standard(NS_PERSONAL, "onix-mesh-ext", 1, "cap.continuity.personal", 600)

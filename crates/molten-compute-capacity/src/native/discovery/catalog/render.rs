@@ -1,4 +1,4 @@
-//! Pure projection from [`HostAcceleratorInventory`] to [`FleetComputeOfferV1`].
+//! Pure projection from [`HostAcceleratorInventory`] to [`FleetResourceOfferV1`].
 
 const BYTES_PER_MIB: u64 = 1_024 * 1_024;
 
@@ -138,7 +138,7 @@ fn project_single_view(
     idx: usize,
     view: &molten_core::compute_capacity::View,
     seen_view_ids: &mut std::collections::BTreeSet<String>,
-) -> Option<super::FleetComputeViewSummary> {
+) -> Option<super::FleetResourceViewSummary> {
     let fallback_id = format!("view-{idx}");
     let id = super::classify::sanitize_public_token(&view.id, &fallback_id);
     if !seen_view_ids.insert(id.clone()) {
@@ -159,7 +159,7 @@ fn project_single_view(
     if backing_pools.is_empty() {
         return None;
     }
-    Some(super::FleetComputeViewSummary {
+    Some(super::FleetResourceViewSummary {
         id,
         granularity: String::from(granularity_wire_str(view.granularity)),
         backing_pools,
@@ -167,7 +167,7 @@ fn project_single_view(
     })
 }
 
-fn project_views(views: &[molten_core::compute_capacity::View]) -> Vec<super::FleetComputeViewSummary> {
+fn project_views(views: &[molten_core::compute_capacity::View]) -> Vec<super::FleetResourceViewSummary> {
     let mut projected = Vec::with_capacity(views.len().min(super::MAX_FLEET_ACCELERATORS));
     let mut seen_view_ids = std::collections::BTreeSet::new();
     for (idx, view) in views.iter().enumerate() {
@@ -193,7 +193,7 @@ const fn granularity_wire_str(granularity: molten_core::compute_capacity::Granul
 }
 
 /// Monotonic revision, topology generation, and observation timestamp metadata for projecting a
-/// [`super::FleetComputeOfferV1`].
+/// [`super::FleetResourceOfferV1`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FleetGresOfferEpoch {
     pub revision: u64,
@@ -202,14 +202,14 @@ pub struct FleetGresOfferEpoch {
 }
 
 /// Purely project a probed [`HostAcceleratorInventory`], advertised views, and active reservation
-/// deductions into a Kiln-compatible [`FleetComputeOfferV1`].
+/// deductions into a Kiln-compatible [`FleetResourceOfferV1`].
 #[must_use]
 pub fn project_fleet_gres_offer(
     inventory: &crate::live_probe::HostAcceleratorInventory,
     views: &[molten_core::compute_capacity::View],
     deductions: molten_node_host::compute_agent::ReservationDeductions,
     epoch: FleetGresOfferEpoch,
-) -> super::FleetComputeOfferV1 {
+) -> super::FleetResourceOfferV1 {
     let host_id = super::classify::sanitize_public_token(&inventory.host_id, "unknown-host");
     let effective_revision = epoch.revision.max(1);
     let effective_generation = epoch.topology_generation.max(1);
@@ -222,7 +222,7 @@ pub fn project_fleet_gres_offer(
     let free_cpu_cores = inventory.cpu.logical_cores.saturating_sub(deductions.reserved_cpu_cores);
     let free_storage_mib = inventory.free_storage_mib.min(super::MAX_FLEET_VRAM_MIB);
 
-    super::FleetComputeOfferV1 {
+    super::FleetResourceOfferV1 {
         schema: String::from(super::FLEET_COMPUTE_OFFER_V1_SCHEMA),
         host_id,
         revision: effective_revision,

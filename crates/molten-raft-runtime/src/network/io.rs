@@ -1,5 +1,5 @@
 //! Asynchronous ingress and per-peer control/snapshot egress loops for
-//! [`super::IrohRaftTransport`].
+//! [`super::IrohPeerTransport`].
 
 /// Latest-wins slot for outbound `InstallSnapshot` frames to one peer.
 #[derive(Default)]
@@ -134,7 +134,7 @@ pub(super) struct IngressLoopConfig {
     pub(super) local_node_id: String,
     pub(super) key: crate::protocol::ClusterKey,
     pub(super) allowed_senders: std::sync::Arc<std::collections::BTreeMap<iroh_base::PublicKey, String>>,
-    pub(super) ingress_tx: tokio::sync::mpsc::Sender<crate::protocol::RuntimeFrame>,
+    pub(super) ingress_tx: tokio::sync::mpsc::Sender<crate::protocol::WireFrame>,
     pub(super) counters: std::sync::Arc<super::TransportCounters>,
     pub(super) isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub(super) shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -146,7 +146,7 @@ struct PeerConnectionContext {
     local_node_id: String,
     key: crate::protocol::ClusterKey,
     allowed_senders: std::sync::Arc<std::collections::BTreeMap<iroh_base::PublicKey, String>>,
-    ingress_tx: tokio::sync::mpsc::Sender<crate::protocol::RuntimeFrame>,
+    ingress_tx: tokio::sync::mpsc::Sender<crate::protocol::WireFrame>,
     counters: std::sync::Arc<super::TransportCounters>,
     isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
     shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -267,7 +267,7 @@ struct InboundFrameContext<'a> {
     key: &'a crate::protocol::ClusterKey,
     expected_peer_id: &'a str,
     local_node_id: &'a str,
-    ingress_tx: &'a tokio::sync::mpsc::Sender<crate::protocol::RuntimeFrame>,
+    ingress_tx: &'a tokio::sync::mpsc::Sender<crate::protocol::WireFrame>,
     counters: &'a super::TransportCounters,
 }
 
@@ -285,7 +285,7 @@ fn handle_inbound_raw_frame(ctx: &InboundFrameContext<'_>, raw: &[u8]) -> bool {
             }
             true
         }
-        Err(crate::member::RuntimeError::Unauthenticated(_)) => {
+        Err(crate::member::NodeError::Unauthenticated(_)) => {
             ctx.counters.frames_unauthenticated.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             false
         }

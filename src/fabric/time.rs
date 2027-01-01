@@ -11,9 +11,9 @@ impl<E: crate::system_extension::SystemExtensionExecutor> molten_fabric_time::Ti
         self.state().generation.get()
     }
 
-    fn limits(&self) -> molten_fabric_time::TimeHostLimits {
+    fn limits(&self) -> molten_fabric_time::SchedulerHostLimits {
         let resources = &self.manifest().manifest().resources;
-        molten_fabric_time::TimeHostLimits {
+        molten_fabric_time::SchedulerHostLimits {
             max_timers: resources.max_timers,
             max_runnables: resources.max_queued_events,
             max_concurrency: resources.max_concurrent_callbacks,

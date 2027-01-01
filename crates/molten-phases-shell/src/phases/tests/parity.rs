@@ -43,14 +43,14 @@ pub(crate) fn backoff_ref(profile: &BackoffProfile) -> String {
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
-fn every_lifecycle_record_keeps_the_shell_ref_through_the_facade() {
+fn every_lifecycle_record_keeps_the_expected_ref_through_the_facade() {
     let mut refs = Vec::with_capacity(LIFECYCLE_REFS.len());
     transitions::transition_refs(&mut refs);
     transitions::turn_failure_refs(&mut refs);
     records::cleanup_refs(&mut refs);
     records::monitor_refs(&mut refs);
     records::supervisor_refs(&mut refs);
-    records::service_assertion_refs(&mut refs);
+    records::assertion_refs(&mut refs);
     records::probe_refs(&mut refs);
     assert_eq!(refs.len(), LIFECYCLE_REFS.len());
     for (fixture, reference) in &refs {
@@ -119,7 +119,7 @@ fn spawn_values() -> (IoValue, IoValue) {
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
-fn malformed_iovalue_transitions_deny_with_the_shell_messages() {
+fn malformed_iovalue_transitions_deny_with_the_expected_messages() {
     let (transition, receipt) = spawn_values();
     assert_denial("transition.label", &molten_preserves_shell::record("other", Vec::new()), &receipt, None);
     for (case, index, field) in transition_cases() {
@@ -129,7 +129,7 @@ fn malformed_iovalue_transitions_deny_with_the_shell_messages() {
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
-fn malformed_iovalue_receipts_deny_with_the_shell_messages() {
+fn malformed_iovalue_receipts_deny_with_the_expected_messages() {
     use molten_preserves_shell::*;
     let (transition, receipt) = spawn_values();
     let label = "lifecycle-transition-receipt-v1";

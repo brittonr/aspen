@@ -90,13 +90,13 @@ fn dogfood_binds_only_labelled_fixture_gate_that_real_consumers_deny() {
     ];
     assert!(registries.iter().all(|registry| registry.exists()));
     for registry in &registries {
-        let gates = crate::objects::list_artifacts(registry, Some("octet-gate-receipt")).expect("list gates");
+        let gates = crate::objects::list_entries(registry, Some("octet-gate-receipt")).expect("list gates");
         assert!(gates.is_empty(), "dogfood installs no Octet gate receipt into {}", registry.display());
     }
 
     let fixture = dogfood_fixture_gate().expect("dogfood fixture gate");
     for consumer in ["node-startup", "job-remote-admission", "upgrade-plan"] {
-        let validation = crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
+        let validation = crate::quality::verify_tree_lint_check(&crate::quality::SourceCheckValidationInput {
             consumer: consumer.to_string(),
             subject_ref: dogfood_ref("fixture-subject").expect("subject"),
             receipt_value: Some(fixture.value().clone()),
@@ -105,7 +105,7 @@ fn dogfood_binds_only_labelled_fixture_gate_that_real_consumers_deny() {
         .expect("validate fixture");
         assert_eq!(validation.decision, "deny", "{consumer}");
     }
-    crate::quality::validate_produced_octet_gate_receipt(fixture.value())
+    crate::quality::verify_produced_lint_receipt(fixture.value())
         .expect_err("produced-gate validation rejects the dogfood fixture");
 }
 

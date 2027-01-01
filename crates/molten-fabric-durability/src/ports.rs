@@ -76,5 +76,5 @@ pub trait DurableCommandShell {
     fn execute_command(
         &mut self,
         command: &DurablePortCommand,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<TransitionEnvelope>;
+    ) -> molten_transport_fabric::fabric::BoundaryResult<TransitionEnvelope>;
 }

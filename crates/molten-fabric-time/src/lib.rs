@@ -4,7 +4,6 @@
 #![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
-#![register_tool(tigerstyle)]
 
 pub mod capacity;
 pub mod durable_schedule {

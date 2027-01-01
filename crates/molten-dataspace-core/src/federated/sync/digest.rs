@@ -67,17 +67,17 @@ pub struct SignedAntiEntropyDigest {
 impl SignedAntiEntropyDigest {
     /// Verifies `self` against an external cryptographic verifier closure
     /// `(signer_key_id, canonical_signing_bytes, signature) -> bool`.
-    pub fn verify_with<F>(&self, verifier: F) -> Result<(), FederatedDataspaceError>
+    pub fn verify_with<F>(&self, verifier: F) -> Result<(), FederatedError>
     where F: FnOnce(&str, &[u8], &[u8]) -> bool {
         if self.signer_key_id.is_empty() || self.signature.is_empty() {
-            return Err(FederatedDataspaceError::InvalidAntiEntropySignature {
+            return Err(FederatedError::InvalidAntiEntropySignature {
                 origin_node: self.digest.origin_node.clone(),
                 signer_key_id: self.signer_key_id.clone(),
             });
         }
         let payload = self.digest.canonical_signing_bytes();
         if !verifier(&self.signer_key_id, &payload, &self.signature) {
-            return Err(FederatedDataspaceError::InvalidAntiEntropySignature {
+            return Err(FederatedError::InvalidAntiEntropySignature {
                 origin_node: self.digest.origin_node.clone(),
                 signer_key_id: self.signer_key_id.clone(),
             });
@@ -111,10 +111,7 @@ pub struct AntiEntropyApplyReport {
     pub stale_assertions_pruned: usize,
 }
 
-pub(super) fn build_anti_entropy_digest(
-    state: &FederatedDataspaceState,
-    origin_node: impl Into<String>,
-) -> AntiEntropyDigest {
+pub(super) fn build_anti_entropy_digest(state: &FederatedState, origin_node: impl Into<String>) -> AntiEntropyDigest {
     let full_range = state.range_summary(&RangeBounds::full());
     AntiEntropyDigest {
         origin_node: origin_node.into(),
@@ -128,12 +125,12 @@ pub(super) fn build_anti_entropy_digest(
 }
 
 pub(super) fn apply_anti_entropy_delta(
-    state: &mut FederatedDataspaceState,
+    state: &mut FederatedState,
     tombstones: Vec<RevocationTombstone>,
     facet_fences: Vec<((String, String), FacetSessionFence)>,
     peer_retracted_epochs: Vec<(String, u64)>,
     assertions: Vec<FederatedAssertion>,
-) -> Result<AntiEntropyApplyReport, FederatedDataspaceError> {
+) -> Result<AntiEntropyApplyReport, FederatedError> {
     let mut report = AntiEntropyApplyReport::default();
     for (peer, retracted_through) in peer_retracted_epochs {
         let existing = state.peer_retracted_through_epoch.get(&peer).copied();
@@ -171,11 +168,7 @@ pub(super) fn apply_anti_entropy_delta(
     Ok(report)
 }
 
-fn is_assertion_fenced(
-    state: &FederatedDataspaceState,
-    key: &FederatedAssertionKey,
-    assertion: &FederatedAssertion,
-) -> bool {
+fn is_assertion_fenced(state: &FederatedState, key: &FederatedAssertionKey, assertion: &FederatedAssertion) -> bool {
     if let Some(retracted_through) = state.peer_retracted_through_epoch(&key.origin_node)
         && assertion.lease_epoch <= retracted_through
     {
@@ -189,7 +182,7 @@ fn is_assertion_fenced(
     false
 }
 
-fn tombstones_fingerprint(state: &FederatedDataspaceState) -> String {
+fn tombstones_fingerprint(state: &FederatedState) -> String {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(&(state.tombstones.len() as u64).to_le_bytes());
     for tombstone in state.tombstones.values() {
@@ -213,7 +206,7 @@ fn tombstones_fingerprint(state: &FederatedDataspaceState) -> String {
     molten_preserves_core::identity::domain_ref(TOMBSTONE_FINGERPRINT_DOMAIN, &bytes).into_string()
 }
 
-fn fences_fingerprint(state: &FederatedDataspaceState) -> String {
+fn fences_fingerprint(state: &FederatedState) -> String {
     let peer_bytes: usize = state
         .peer_retracted_through_epoch
         .keys()

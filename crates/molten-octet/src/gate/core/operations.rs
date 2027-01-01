@@ -1,11 +1,11 @@
 use super::super::*;
 
-pub fn build_octet_warning_baseline(input: &OctetWarningBaselineInput) -> Result<OctetWarningBaselineArtifact> {
+pub fn build_warning_baseline(input: &WarningBaselineInput) -> Result<WarningBaselineArtifact> {
     let mut checks = Vec::new();
     let mut diagnostics = Vec::new();
-    let run = load_current_octet_run(&input.artifacts_dir, &capture_workspace(), &mut checks, &mut diagnostics)?;
+    let run = read_current_lint_run(&input.artifacts_dir, &capture_workspace(), &mut checks, &mut diagnostics)?;
     if checks.iter().any(|check| check.status != "pass") {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "cannot create octet warning baseline from invalid artifacts: {}",
             diagnostics.join("; ")
         )));
@@ -13,7 +13,7 @@ pub fn build_octet_warning_baseline(input: &OctetWarningBaselineInput) -> Result
     let target_next = input.target_next.unwrap_or(run.status.total_findings);
     let critical_keys = critical_keys(&run.findings);
     let source_snapshot_ref = source_snapshot_ref(&run)?;
-    let baseline_value = octet_warning_baseline_value(&OctetWarningBaselineValueInput {
+    let baseline_value = warning_baseline_value(&WarningBaselineValueInput {
         run: &run,
         created_at: &input.created_at,
         expires_at: &input.expires_at,
@@ -22,7 +22,7 @@ pub fn build_octet_warning_baseline(input: &OctetWarningBaselineInput) -> Result
         checks: &checks,
     });
     let baseline_ref = canonical_hash(&baseline_value)?;
-    Ok(OctetWarningBaselineArtifact {
+    Ok(WarningBaselineArtifact {
         baseline_ref,
         baseline_value,
         finding_count: run.status.total_findings,
@@ -35,10 +35,10 @@ pub trait OctetArtifactLedger {
     fn import_artifact(&self, ledger_root: &Path, value: &IoValue) -> Result<String>;
 }
 
-pub fn import_octet_artifacts_to_ledger_with(
-    input: &OctetArtifactLedgerInput,
+pub fn import_lint_artifacts_to_ledger_with(
+    input: &ArtifactLedgerInput,
     ledger: &impl OctetArtifactLedger,
-) -> Result<OctetArtifactLedgerImport> {
+) -> Result<ArtifactLedgerImport> {
     let mut checks = Vec::new();
     let mut diagnostics = Vec::new();
     let files = read_import_files(&input.artifacts_dir, &mut checks, &mut diagnostics);
@@ -56,7 +56,7 @@ pub fn import_octet_artifacts_to_ledger_with(
     } else {
         "deny"
     };
-    let receipt_value = octet_artifact_ledger_receipt_value(
+    let receipt_value = artifact_ledger_entry_value(
         decision,
         &input.artifacts_dir.to_string_lossy(),
         &imported_refs,
@@ -64,7 +64,7 @@ pub fn import_octet_artifacts_to_ledger_with(
         &checks,
     );
     let receipt_ref = canonical_hash(&receipt_value)?;
-    Ok(OctetArtifactLedgerImport {
+    Ok(ArtifactLedgerImport {
         decision: decision.to_string(),
         imported_refs,
         receipt_ref,

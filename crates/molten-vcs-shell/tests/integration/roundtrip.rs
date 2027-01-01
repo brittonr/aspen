@@ -6,7 +6,7 @@ fn git_import_export_and_corrupted_cas_blob_fails_closed() {
     let (_first_oid, head_oid) = crate::support::create_sample_git_repo(&git_repo).expect("create sample git repo");
 
     let store_dir = tmp.path().join("aspen-store");
-    let mut store = molten_vcs_shell::AspenVcsStore::open(&store_dir).expect("open store");
+    let mut store = molten_vcs_shell::AspenRepositoryStore::open(&store_dir).expect("open store");
     let receipt = molten_vcs_shell::import_git_repo("OnixResearch/sample", &git_repo, &mut store).expect("import git");
 
     assert_eq!(receipt.repo, "OnixResearch/sample");
@@ -39,7 +39,7 @@ fn git_import_export_and_corrupted_cas_blob_fails_closed() {
         );
     }
 
-    let extra_digest = molten_vcs_core::VcsDigest::of_bytes(b"hello aspen cas\n");
+    let extra_digest = molten_vcs_core::ContentDigest::of_bytes(b"hello aspen cas\n");
     let blob_path = store.blob_path(&extra_digest);
     let orig_bytes = std::fs::read(&blob_path).expect("read original cas blob");
     std::fs::write(&blob_path, b"TAMPERED CORRUPT DATA").expect("corrupt blob on disk");
@@ -47,7 +47,7 @@ fn git_import_export_and_corrupted_cas_blob_fails_closed() {
     let export_bad = tmp.path().join("export-bad");
     let err = molten_vcs_shell::export_git_ref("OnixResearch/sample", "refs/heads/main", &export_bad, &store)
         .expect_err("corrupted CAS blob must fail closed");
-    assert!(matches!(err, molten_vcs_shell::VcsStoreError::IntegrityMismatch {
+    assert!(matches!(err, molten_vcs_shell::RepositoryStoreError::IntegrityMismatch {
         object_kind: "blob",
         ..
     }));
@@ -55,7 +55,7 @@ fn git_import_export_and_corrupted_cas_blob_fails_closed() {
     std::fs::write(&blob_path, orig_bytes).expect("restore blob");
     let expected_digest = store.state().state_digest();
     drop(store);
-    let reopened = molten_vcs_shell::AspenVcsStore::open(&store_dir).expect("reopen store");
+    let reopened = molten_vcs_shell::AspenRepositoryStore::open(&store_dir).expect("reopen store");
     assert_eq!(reopened.state().state_digest(), expected_digest);
     assert!(reopened.read_indexed_ref("OnixResearch/sample", "refs/heads/main").expect("read ref").is_some());
 }
@@ -68,7 +68,7 @@ fn cow_workspace_create_edit_flush_and_expired_or_stale_fence_fails_closed() {
     crate::support::create_sample_git_repo(&git_repo).expect("create sample git repo");
 
     let store_dir = tmp.path().join("aspen-store");
-    let mut store = molten_vcs_shell::AspenVcsStore::open(&store_dir).expect("open store");
+    let mut store = molten_vcs_shell::AspenRepositoryStore::open(&store_dir).expect("open store");
     molten_vcs_shell::import_git_repo("OnixResearch/sample", &git_repo, &mut store).expect("import git");
 
     let ws_dir = tmp.path().join("ws-agent-1");
@@ -105,7 +105,7 @@ fn cow_workspace_create_edit_flush_and_expired_or_stale_fence_fails_closed() {
         .expect_err("expired lease flush must fail closed");
     assert!(matches!(
         expired_err,
-        molten_vcs_shell::VcsStoreError::State(molten_vcs_core::VcsStateError::WorkspaceLeaseExpired { .. })
+        molten_vcs_shell::RepositoryStoreError::State(molten_vcs_core::StateError::WorkspaceLeaseExpired { .. })
     ));
 
     let reaped = molten_vcs_shell::reap_workspaces(1_065, &mut store).expect("reap");
@@ -120,7 +120,7 @@ fn cow_workspace_create_edit_flush_and_expired_or_stale_fence_fails_closed() {
         .expect_err("stale fence must fail closed");
     assert!(matches!(
         stale_err,
-        molten_vcs_shell::VcsStoreError::State(molten_vcs_core::VcsStateError::StaleFenceToken {
+        molten_vcs_shell::RepositoryStoreError::State(molten_vcs_core::StateError::StaleFenceToken {
             expected: 2,
             actual: 1,
             ..
@@ -139,7 +139,7 @@ fn jj_sync_captures_op_store_and_materializes_working_copy() {
     std::fs::write(repo_dir.join("notes.md"), b"synced via aspen jj bridge\n").expect("write notes");
 
     let store_dir = tmp.path().join("aspen-store");
-    let mut store = molten_vcs_shell::AspenVcsStore::open(&store_dir).expect("open store");
+    let mut store = molten_vcs_shell::AspenRepositoryStore::open(&store_dir).expect("open store");
     let sync =
         molten_vcs_shell::sync_jj_repo("OnixResearch/jj-demo", &repo_dir, "britton-desktop", 1_700_000_100, &mut store)
             .expect("jj sync");

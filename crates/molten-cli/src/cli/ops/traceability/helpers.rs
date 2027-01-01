@@ -102,12 +102,12 @@ pub(super) fn parse_receipt_inputs(
 fn evidence_from_fields(
     root: &std::path::Path,
     fields: &[String],
-) -> Outcome<molten::trace_core::VerificationEvidence> {
+) -> Outcome<molten::trace_core::VerificationArtifact> {
     let target = fields[2].clone();
     let artifact_ref = fields[4].clone();
     let is_target_exists = root.join(&target).exists();
     let is_artifact_present = molten::codec::validate_content_ref(&artifact_ref).is_ok();
-    Ok(molten::trace_core::VerificationEvidence {
+    Ok(molten::trace_core::VerificationArtifact {
         target,
         command: fields[3].clone(),
         artifact_refs: vec![artifact_ref.clone()],

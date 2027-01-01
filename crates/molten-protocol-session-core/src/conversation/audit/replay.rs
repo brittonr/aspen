@@ -3,22 +3,22 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-type ProtocolError = crate::denial::ProtocolError;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
+type KernelError = crate::denial::KernelError;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
 type GateEvidence = super::GateEvidence;
-type ProtocolLocalState = crate::choreography::endpoint::ProtocolLocalState;
-type ProtocolLocalTerminal = crate::choreography::endpoint::ProtocolLocalTerminal;
-type ProtocolMessage = super::ProtocolMessage;
-type ProtocolOperationReceipt = super::ProtocolOperationReceipt;
-type ProtocolOperationRun = super::super::kinds::ProtocolOperationRun;
-type ProtocolSessionState = super::ProtocolSessionState;
+type LocalState = crate::choreography::endpoint::LocalState;
+type LocalTerminal = crate::choreography::endpoint::LocalTerminal;
+type ExchangeMessage = super::ExchangeMessage;
+type OperationReceipt = super::OperationReceipt;
+type OperationRun = super::super::kinds::OperationRun;
+type DialogState = super::DialogState;
 
 /// Checks a passing operation's next state and replays the operation from its prior state.
 pub(super) fn pass_diagnostics(
     parsed: &GateEvidence,
-    receipt: &ProtocolOperationReceipt,
-    prior: &ProtocolSessionState,
-    message: Option<&ProtocolMessage>,
+    receipt: &OperationReceipt,
+    prior: &DialogState,
+    message: Option<&ExchangeMessage>,
 ) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(5);
     let reference = &receipt.receipt_ref;
@@ -44,17 +44,17 @@ pub(super) fn pass_diagnostics(
 }
 
 fn rerun_operation(
-    receipt: &ProtocolOperationReceipt,
-    prior: &ProtocolSessionState,
-    message: Option<&ProtocolMessage>,
-    next: &ProtocolSessionState,
-) -> Result<ProtocolOperationRun> {
+    receipt: &OperationReceipt,
+    prior: &DialogState,
+    message: Option<&ExchangeMessage>,
+    next: &DialogState,
+) -> Result<OperationRun> {
     match receipt.operation.as_str() {
         "send" => {
-            let message = message.ok_or_else(|| ProtocolError::artifact("send replay requires message"))?;
+            let message = message.ok_or_else(|| KernelError::artifact("send replay requires message"))?;
             let evidence_refs =
                 send_evidence_prefix(&message.evidence_refs, &receipt.authority_refs, &receipt.resource_refs)?;
-            super::super::steps::send_protocol_message(super::super::kinds::ProtocolSendInput {
+            super::super::steps::send_exchange_message(super::super::kinds::SendStepInput {
                 state: prior.value.clone(),
                 to_role: message.to_role.clone(),
                 label: message.label.clone(),
@@ -66,8 +66,8 @@ fn rerun_operation(
             })
         }
         "receive" => {
-            let message = message.ok_or_else(|| ProtocolError::artifact("receive replay requires message"))?;
-            super::super::steps::receive_protocol_message(super::super::kinds::ProtocolReceiveInput {
+            let message = message.ok_or_else(|| KernelError::artifact("receive replay requires message"))?;
+            super::super::steps::receive_exchange_message(super::super::kinds::ReceiveStepInput {
                 state: prior.value.clone(),
                 message: message.value.clone(),
                 authority_refs: receipt.authority_refs.clone(),
@@ -75,19 +75,19 @@ fn rerun_operation(
                 carrier_refs: receipt.carrier_refs.clone(),
             })
         }
-        "branch" => super::super::steps::choose_protocol_branch(branch_input(receipt, prior, next, "branch")?),
-        "offer" => super::super::steps::offer_protocol_branch(branch_input(receipt, prior, next, "offer")?),
-        value => Err(ProtocolError::artifact(format!("unsupported protocol operation replay {value}"))),
+        "branch" => super::super::steps::choose_branch(branch_input(receipt, prior, next, "branch")?),
+        "offer" => super::super::steps::offer_branch(branch_input(receipt, prior, next, "offer")?),
+        value => Err(KernelError::artifact(format!("unsupported protocol operation replay {value}"))),
     }
 }
 
 fn branch_input(
-    receipt: &ProtocolOperationReceipt,
-    prior: &ProtocolSessionState,
-    next: &ProtocolSessionState,
+    receipt: &OperationReceipt,
+    prior: &DialogState,
+    next: &DialogState,
     operation: &str,
-) -> Result<super::super::kinds::ProtocolBranchOperationInput> {
-    Ok(super::super::kinds::ProtocolBranchOperationInput {
+) -> Result<super::super::kinds::BranchOperationInput> {
+    Ok(super::super::kinds::BranchOperationInput {
         state: prior.value.clone(),
         label: transition_branch_label(prior, next, operation)?,
         authority_refs: receipt.authority_refs.clone(),
@@ -96,7 +96,7 @@ fn branch_input(
     })
 }
 
-fn replayed_diagnostics(receipt: &ProtocolOperationReceipt, replayed: &ProtocolOperationRun) -> Vec<String> {
+fn replayed_diagnostics(receipt: &OperationReceipt, replayed: &OperationRun) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(3);
     let reference = &receipt.receipt_ref;
     if replayed.receipt.receipt_ref != receipt.receipt_ref {
@@ -121,43 +121,40 @@ fn send_evidence_prefix(
     let suffix_count = authority_refs
         .len()
         .checked_add(resource_refs.len())
-        .ok_or_else(|| ProtocolError::artifact("protocol evidence suffix overflow"))?;
+        .ok_or_else(|| KernelError::artifact("protocol evidence suffix overflow"))?;
     let Some(prefix_count) = evidence_refs.len().checked_sub(suffix_count) else {
-        return Err(ProtocolError::artifact("protocol message evidence is missing gate refs"));
+        return Err(KernelError::artifact("protocol message evidence is missing gate refs"));
     };
     let (prefix, suffix) = evidence_refs.split_at(prefix_count);
     let (authority, resource) = suffix.split_at(authority_refs.len());
     if authority != authority_refs {
-        return Err(ProtocolError::artifact("protocol message evidence authority suffix mismatch"));
+        return Err(KernelError::artifact("protocol message evidence authority suffix mismatch"));
     }
     if resource != resource_refs {
-        return Err(ProtocolError::artifact("protocol message evidence resource suffix mismatch"));
+        return Err(KernelError::artifact("protocol message evidence resource suffix mismatch"));
     }
     Ok(prefix.to_vec())
 }
 
 /// The one branch label whose linear state equals `next`'s local state.
-fn transition_branch_label(
-    prior: &ProtocolSessionState,
-    next: &ProtocolSessionState,
-    operation: &str,
-) -> Result<String> {
+fn transition_branch_label(prior: &DialogState, next: &DialogState, operation: &str) -> Result<String> {
     let branches = match (operation, &prior.local_state.terminal) {
-        ("branch", ProtocolLocalTerminal::InternalChoice(branches))
-        | ("offer", ProtocolLocalTerminal::Offer { branches, .. }) => branches,
-        _ => return Err(ProtocolError::artifact("protocol state does not contain requested branch shape")),
+        ("branch", LocalTerminal::InternalChoice(branches)) | ("offer", LocalTerminal::Offer { branches, .. }) => {
+            branches
+        }
+        _ => return Err(KernelError::artifact("protocol state does not contain requested branch shape")),
     };
-    let mut matched = branches.iter().filter(|branch| {
-        branch.actions == next.local_state.actions && next.local_state.terminal == ProtocolLocalTerminal::End
-    });
+    let mut matched = branches
+        .iter()
+        .filter(|branch| branch.actions == next.local_state.actions && next.local_state.terminal == LocalTerminal::End);
     match (matched.next(), matched.next()) {
         (Some(branch), None) => Ok(branch.label.clone()),
-        _ => Err(ProtocolError::artifact("protocol branch transition is ambiguous or missing")),
+        _ => Err(KernelError::artifact("protocol branch transition is ambiguous or missing")),
     }
 }
 
 /// Follows a role's unique passing successors from `state` to a terminal state.
-pub(super) fn terminal_trace_diagnostics(parsed: &GateEvidence, state: &ProtocolSessionState) -> Vec<String> {
+pub(super) fn terminal_trace_diagnostics(parsed: &GateEvidence, state: &DialogState) -> Vec<String> {
     let mut current_ref = state.state_ref.as_str();
     let (role, session) = (&state.role, &state.session_id);
     for _step in 0..crate::rules::MAX_PROTOCOL_STEPS {
@@ -195,7 +192,7 @@ pub(super) fn terminal_trace_diagnostics(parsed: &GateEvidence, state: &Protocol
     vec![format!("protocol role {role} in {session} exceeds replay step bound")]
 }
 
-pub(super) fn find_state<'a>(parsed: &'a GateEvidence, reference: &str) -> Option<&'a ProtocolSessionState> {
+pub(super) fn find_state<'a>(parsed: &'a GateEvidence, reference: &str) -> Option<&'a DialogState> {
     parsed
         .initial_states
         .iter()
@@ -203,6 +200,6 @@ pub(super) fn find_state<'a>(parsed: &'a GateEvidence, reference: &str) -> Optio
         .find(|state| state.state_ref == reference)
 }
 
-pub(super) fn is_terminal_local_state(state: &ProtocolLocalState) -> bool {
-    state.actions.is_empty() && matches!(state.terminal, ProtocolLocalTerminal::End)
+pub(super) fn is_terminal_local_state(state: &LocalState) -> bool {
+    state.actions.is_empty() && matches!(state.terminal, LocalTerminal::End)
 }

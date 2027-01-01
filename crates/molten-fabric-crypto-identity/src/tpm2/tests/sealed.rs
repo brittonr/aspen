@@ -31,7 +31,11 @@ fn load_pcr_denial_secrecy_and_rotation() {
     .expect("file backend namespace");
     let file = IrohEd25519::new(&file_scope, fixture.profile.clone(), reference("file-backend")).expect("file backend");
     let old = file
-        .resolve_or_generate(KeyPurpose::TransportEndpoint, &reference("generate-policy"), true)
+        .resolve_or_generate(
+            KeyPurpose::TransportEndpoint,
+            &reference("generate-policy"),
+            FirstBootKeyGeneration::Allowed,
+        )
         .expect("file source");
     assert_backend_rotations(&fixture, &adapter, &file, &old.handle.handle, &handle.handle);
     let sealed_secret = [
@@ -58,7 +62,14 @@ fn load_pcr_denial_secrecy_and_rotation() {
         bounded_exec::Input::Null,
     );
     assert!(matches!(adapter.load_transport_secret(&handle.handle), Err(Tpm2IdentityFailure::UnsealDenied)));
-    assert!(file.resolve_or_generate(KeyPurpose::TransportEndpoint, &reference("read-policy"), false).is_ok());
+    assert!(
+        file.resolve_or_generate(
+            KeyPurpose::TransportEndpoint,
+            &reference("read-policy"),
+            FirstBootKeyGeneration::Disabled,
+        )
+        .is_ok()
+    );
     assert_no_plaintext(&fixture.scope, &sealed_plaintext);
     assert_no_plaintext(&file_scope, &sealed_secret);
     fixture.record.fill(0);

@@ -106,14 +106,14 @@ impl From<molten_retention_core::failure::KernelError> for KernelError {
     }
 }
 
-impl From<molten_evidence_proof_core::denial::EvidenceError> for KernelError {
-    fn from(error: molten_evidence_proof_core::denial::EvidenceError) -> Self {
+impl From<molten_evidence_proof_core::denial::KernelError> for KernelError {
+    fn from(error: molten_evidence_proof_core::denial::KernelError) -> Self {
         Self::from_classified(&error)
     }
 }
 
-impl From<molten_protocol_session_core::denial::ProtocolError> for KernelError {
-    fn from(error: molten_protocol_session_core::denial::ProtocolError) -> Self {
+impl From<molten_protocol_session_core::denial::KernelError> for KernelError {
+    fn from(error: molten_protocol_session_core::denial::KernelError) -> Self {
         Self::from_classified(&error)
     }
 }

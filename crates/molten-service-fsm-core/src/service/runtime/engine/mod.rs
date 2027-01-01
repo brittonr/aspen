@@ -20,7 +20,7 @@ use crate::denial::*;
 use crate::phases::*;
 use crate::roster::*;
 
-type ManifestMap = BTreeMap<String, ServiceManifest>;
+type ManifestMap = BTreeMap<String, UnitManifest>;
 
 struct RunCtx<'a> {
     evidence: &'a EvidenceInput,
@@ -31,7 +31,7 @@ struct RunCtx<'a> {
 }
 
 struct PassResult {
-    pending: Vec<ServiceDemand>,
+    pending: Vec<UnitDemand>,
     is_progress_made: bool,
 }
 
@@ -39,7 +39,7 @@ struct PassResult {
 enum StepOutcome {
     Started,
     Finished,
-    Pending(ServiceDemand),
+    Pending(UnitDemand),
 }
 
 impl<'a> RunCtx<'a> {
@@ -55,7 +55,7 @@ impl<'a> RunCtx<'a> {
         })
     }
 
-    fn run_demands(&mut self, mut pending: Vec<ServiceDemand>, is_cycle_present: bool) -> Result<()> {
+    fn run_demands(&mut self, mut pending: Vec<UnitDemand>, is_cycle_present: bool) -> Result<()> {
         let mut passes = 0usize;
         while !pending.is_empty() && !is_cycle_present {
             passes = next_pass_count(passes)?;
@@ -68,7 +68,7 @@ impl<'a> RunCtx<'a> {
         self.finish_pending(pending, is_cycle_present)
     }
 
-    fn run_pass(&mut self, pending: Vec<ServiceDemand>) -> Result<PassResult> {
+    fn run_pass(&mut self, pending: Vec<UnitDemand>) -> Result<PassResult> {
         let mut next_pending = Vec::with_capacity(pending.len());
         let mut is_progress_made = false;
         for demand in pending {
@@ -84,14 +84,15 @@ impl<'a> RunCtx<'a> {
         })
     }
 
-    fn step(&mut self, demand: ServiceDemand) -> Result<StepOutcome> {
+    fn step(&mut self, demand: UnitDemand) -> Result<StepOutcome> {
         let Some(manifest) = self.manifests.get(&demand.service_id) else {
             self.artifacts.push_outcome(missing_manifest_outcome(&demand)?)?;
             return Ok(StepOutcome::Finished);
         };
         if manifest_ref_mismatch(&demand, manifest) {
             let diagnostic = "demand manifest ref does not match resolved manifest";
-            self.artifacts.push_outcome(deny_outcome(&demand, Some(manifest), diagnostic)?)?;
+            self.artifacts
+                .push_outcome(receipt_outcome(&demand, Some(manifest), ["start", "deny"], diagnostic)?)?;
             return Ok(StepOutcome::Finished);
         }
         let dependency_status_refs = dependency_status_refs(manifest, &self.ready_statuses);
@@ -101,7 +102,8 @@ impl<'a> RunCtx<'a> {
         let admission_diagnostics = startup_admission_diagnostics(self.evidence);
         if !admission_diagnostics.is_empty() {
             let diagnostic = admission_diagnostics.join("; ");
-            self.artifacts.push_outcome(deny_outcome(&demand, Some(manifest), &diagnostic)?)?;
+            self.artifacts
+                .push_outcome(receipt_outcome(&demand, Some(manifest), ["start", "deny"], &diagnostic)?)?;
             return Ok(StepOutcome::Finished);
         }
         let outcome = start_outcome(&mut self.runtime, StartInput {
@@ -117,19 +119,24 @@ impl<'a> RunCtx<'a> {
 
     fn track_ready_status(&mut self, outcome: &DemandOutcome) -> Result<()> {
         if let Some(status) = outcome.status.as_ref() {
-            let parsed = parse_service_status(status)?;
+            let parsed = parse_unit_status(status)?;
             self.ready_statuses.insert(parsed.service_id, parsed.status_ref);
         }
         Ok(())
     }
 
-    fn finish_pending(&mut self, pending: Vec<ServiceDemand>, is_cycle_present: bool) -> Result<()> {
+    fn finish_pending(&mut self, pending: Vec<UnitDemand>, is_cycle_present: bool) -> Result<()> {
         for demand in pending {
             let manifest = self.manifests.get(&demand.service_id);
             let outcome = if is_cycle_present {
-                dependency_deny_outcome(&demand, manifest, "dependency cycle detected")?
+                receipt_outcome(&demand, manifest, ["dependency-wait", "deny"], "dependency cycle detected")?
             } else {
-                dependency_wait_outcome(&demand, manifest, "required service dependency is not ready")?
+                receipt_outcome(
+                    &demand,
+                    manifest,
+                    ["dependency-wait", "diagnostic"],
+                    "required service dependency is not ready",
+                )?
             };
             self.artifacts.push_outcome(outcome)?;
         }
@@ -148,7 +155,7 @@ pub fn run_suite(suite: &Suite) -> Result<Run> {
     Ok(finish_runtime_run(suite, context.artifacts))
 }
 
-fn manifest_map(manifests: &[ServiceManifest]) -> Result<ManifestMap> {
+fn manifest_map(manifests: &[UnitManifest]) -> Result<ManifestMap> {
     let mut mapped = BTreeMap::new();
     for manifest in manifests {
         if mapped.insert(manifest.service_id.clone(), manifest.clone()).is_some() {
@@ -158,7 +165,7 @@ fn manifest_map(manifests: &[ServiceManifest]) -> Result<ManifestMap> {
     Ok(mapped)
 }
 
-fn sorted_demands(demands: &[ServiceDemand]) -> Vec<ServiceDemand> {
+fn sorted_demands(demands: &[UnitDemand]) -> Vec<UnitDemand> {
     let mut sorted = demands.to_vec();
     sorted.sort_by(|left, right| {
         left.service_id.cmp(&right.service_id).then_with(|| left.demand_ref.cmp(&right.demand_ref))
@@ -196,7 +203,7 @@ fn finish_runtime_run(suite: &Suite, artifacts: Artifacts) -> Run {
     }
 }
 
-fn ready_status_map(statuses: &[ServiceStatus]) -> Result<BTreeMap<String, String>> {
+fn ready_status_map(statuses: &[UnitStatus]) -> Result<BTreeMap<String, String>> {
     let mut ready = BTreeMap::new();
     for status in statuses {
         let assertions = project_readiness_state(&status.state)?;
@@ -207,7 +214,7 @@ fn ready_status_map(statuses: &[ServiceStatus]) -> Result<BTreeMap<String, Strin
     Ok(ready)
 }
 
-fn dependency_status_refs(manifest: &ServiceManifest, ready_statuses: &BTreeMap<String, String>) -> Vec<String> {
+fn dependency_status_refs(manifest: &UnitManifest, ready_statuses: &BTreeMap<String, String>) -> Vec<String> {
     manifest
         .dependencies
         .iter()
@@ -215,7 +222,7 @@ fn dependency_status_refs(manifest: &ServiceManifest, ready_statuses: &BTreeMap<
         .collect()
 }
 
-fn manifest_ref_mismatch(demand: &ServiceDemand, manifest: &ServiceManifest) -> bool {
+fn manifest_ref_mismatch(demand: &UnitDemand, manifest: &UnitManifest) -> bool {
     demand.manifest_ref.as_ref().is_some_and(|manifest_ref| manifest_ref != &manifest.manifest_ref)
 }
 

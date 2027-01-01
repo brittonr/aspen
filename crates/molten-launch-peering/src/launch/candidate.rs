@@ -93,7 +93,7 @@ pub fn security_readiness_report_value(input: &SecurityReadinessReportInput<'_>)
         && !input.unresolved_risk_refs.is_empty()
         && input.pilot_recommendation == BROAD_PRODUCTION_SCOPE
     {
-        return Err(MoltenError::invalid_harness(
+        return Err(Failure::invalid_harness(
             "security readiness with unresolved risks cannot recommend broad production",
         ));
     }
@@ -136,7 +136,7 @@ pub fn pilot_decision_value(input: &PilotDecisionInput<'_>) -> Result<IoValue> {
     require_pass_texts("stop condition", input.stop_conditions, input.decision)?;
     require_pass_refs("operator review", input.operator_review_refs, input.decision)?;
     if is_pass(input.decision) && input.scope == BROAD_PRODUCTION_SCOPE && !input.caveats.is_empty() {
-        return Err(MoltenError::invalid_harness(
+        return Err(Failure::invalid_harness(
             "pilot decision with evidence-only caveats cannot claim broad production scope",
         ));
     }
@@ -210,7 +210,7 @@ impl<'a> ReleaseGate<'a> {
             && self.input.source_gate_status != SOURCE_REMEDIATED_ZERO_STATUS
             && self.input.source_gate_caveats.is_empty()
         {
-            return Err(MoltenError::invalid_harness(
+            return Err(Failure::invalid_harness(
                 "passing production candidate with non-zero source gate status requires source gate caveats",
             ));
         }

@@ -33,10 +33,7 @@ fn unique_schemas_need_exact_ref_alias_or_migration_even_with_same_shape() {
         deny_by_policy: false,
     })
     .expect("mismatch");
-    assert_eq!(
-        parse_compatibility(&mismatch).expect("parse mismatch").decision,
-        DECISION_MISMATCH_REQUIRES_MIGRATION
-    );
+    assert_eq!(parse_admission(&mismatch).expect("parse mismatch").decision, DECISION_MISMATCH_REQUIRES_MIGRATION);
     let alias = parse_alias(
         &alias_value(&AliasInput {
             from_schema_ref: actual.schema_ref.clone(),
@@ -58,7 +55,7 @@ fn unique_schemas_need_exact_ref_alias_or_migration_even_with_same_shape() {
         deny_by_policy: false,
     })
     .expect("alias admitted");
-    assert_eq!(parse_compatibility(&admitted).expect("parse admitted").decision, DECISION_ADMITTED_ALIAS);
+    assert_eq!(parse_admission(&admitted).expect("parse admitted").decision, DECISION_ADMITTED_ALIAS);
     let migration = compatibility_decision_value(&CompatibilityInput {
         expected: expected.clone(),
         actual: actual.clone(),
@@ -69,7 +66,7 @@ fn unique_schemas_need_exact_ref_alias_or_migration_even_with_same_shape() {
         deny_by_policy: false,
     })
     .expect("migration available");
-    assert_eq!(parse_compatibility(&migration).expect("parse migration").decision, DECISION_MIGRATION_AVAILABLE);
+    assert_eq!(parse_admission(&migration).expect("parse migration").decision, DECISION_MIGRATION_AVAILABLE);
     let reverse = compatibility_decision_value(&CompatibilityInput {
         expected: actual,
         actual: expected,
@@ -80,7 +77,7 @@ fn unique_schemas_need_exact_ref_alias_or_migration_even_with_same_shape() {
         deny_by_policy: false,
     })
     .expect("alias reverse");
-    assert_eq!(parse_compatibility(&reverse).expect("parse reverse").decision, DECISION_MISMATCH_REQUIRES_MIGRATION);
+    assert_eq!(parse_admission(&reverse).expect("parse reverse").decision, DECISION_MISMATCH_REQUIRES_MIGRATION);
 }
 
 #[test]
@@ -98,7 +95,7 @@ fn structural_and_branded_compatibility_are_explicit() {
         deny_by_policy: false,
     })
     .expect("structural compat");
-    assert_eq!(parse_compatibility(&structural).expect("parse structural").decision, DECISION_STRUCTURAL_MATCH);
+    assert_eq!(parse_admission(&structural).expect("parse structural").decision, DECISION_STRUCTURAL_MATCH);
 
     let brand = test_ref("brand");
     let branded_left = identity(MODE_BRANDED_STRUCTURAL, "brand-left", &shape, Some(brand.clone()));
@@ -113,7 +110,7 @@ fn structural_and_branded_compatibility_are_explicit() {
         deny_by_policy: false,
     })
     .expect("brand compat");
-    assert_eq!(parse_compatibility(&branded).expect("parse brand").decision, DECISION_BRAND_MATCH);
+    assert_eq!(parse_admission(&branded).expect("parse brand").decision, DECISION_BRAND_MATCH);
 }
 
 #[test]
@@ -122,10 +119,10 @@ fn compatibility_helpers_cover_storage_protocol_effect_and_policy_contracts() {
     let expected = identity(MODE_UNIQUE, "expected-event", &shape, None);
     let actual = identity(MODE_UNIQUE, "actual-event", &shape, None);
     for (scope, admits) in [
-        ("storage", compatibility_admits_storage as fn(&IoValue, &str, &str) -> Result<bool>),
-        ("protocol", compatibility_admits_protocol_payload),
-        ("effect", compatibility_admits_effect_schema),
-        ("policy", compatibility_admits_policy_contract_schema),
+        ("storage", admits_storage as fn(&IoValue, &str, &str) -> Result<bool>),
+        ("protocol", admits_protocol_payload),
+        ("effect", admits_effect_schema),
+        ("policy", admits_policy_contract_schema),
     ] {
         let alias = parse_alias(
             &alias_value(&AliasInput {
@@ -148,10 +145,10 @@ fn compatibility_helpers_cover_storage_protocol_effect_and_policy_contracts() {
             deny_by_policy: false,
         })
         .expect("compatibility");
-        assert_eq!(parse_compatibility(&compatibility).expect("parse compatibility").decision, DECISION_ADMITTED_ALIAS);
+        assert_eq!(parse_admission(&compatibility).expect("parse compatibility").decision, DECISION_ADMITTED_ALIAS);
         assert!(admits(&compatibility, &expected.schema_ref, &actual.schema_ref).expect("admitted"));
-        let receipt = compatibility_receipt_value(scope, &compatibility).expect("receipt");
-        assert_eq!(parse_compatibility_receipt(&receipt).expect("parse receipt").decision, "pass");
+        let receipt = admission_receipt_value(scope, &compatibility).expect("receipt");
+        assert_eq!(parse_admission_receipt(&receipt).expect("parse receipt").decision, "pass");
     }
 }
 
@@ -245,9 +242,9 @@ fn hegel_fingerprint_and_compatibility_invariants(tc: hegel::TestCase) {
         deny_by_policy: false,
     })
     .expect("compatibility");
-    let parsed = parse_compatibility(&compatibility).expect("parse compatibility");
+    let parsed = parse_admission(&compatibility).expect("parse compatibility");
     assert_eq!(parsed.decision, DECISION_STRUCTURAL_MATCH);
-    assert!(compatibility_admits_storage(&compatibility, &expected.schema_ref, &actual.schema_ref).expect("admits"));
+    assert!(admits_storage(&compatibility, &expected.schema_ref, &actual.schema_ref).expect("admits"));
     let denied = compatibility_decision_value(&CompatibilityInput {
         expected,
         actual,
@@ -258,5 +255,5 @@ fn hegel_fingerprint_and_compatibility_invariants(tc: hegel::TestCase) {
         deny_by_policy: true,
     })
     .expect("denied compatibility");
-    assert_eq!(parse_compatibility(&denied).expect("parse denied").decision, DECISION_DENIED_BY_POLICY);
+    assert_eq!(parse_admission(&denied).expect("parse denied").decision, DECISION_DENIED_BY_POLICY);
 }

@@ -26,7 +26,7 @@ type SteelResult<T, E = SteelError> = std::result::Result<T, E>;
 type Shared<T> = std::sync::Arc<T>;
 type Lock<T> = std::sync::Mutex<T>;
 type PreservesValue = preserves::IOValue;
-type Request = super::core::AdmissionRequest;
+type Request = super::core::GateRequest;
 type Step = super::core::CoreStep;
 type ActorConfig = super::schema::ActorExecutorConfig;
 type ActorMode = super::schema::ActorKind;

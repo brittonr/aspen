@@ -151,7 +151,7 @@ pub(super) fn apply_setup<A: TransportCommandShell>(adapter: &mut A) -> Vec<Tran
 #[test]
 pub(super) fn canonical_profile_descriptor_and_readback_are_bounded_and_payload_free() {
     let profile = test_profile(TransportAdapterKind::DeterministicSimulation);
-    let descriptor = fabric_transport_port_descriptor(&profile);
+    let descriptor = channel_port_descriptor(&profile);
     assert_eq!(descriptor.class, molten_transport_fabric::fabric::FabricPortClass::Transport);
     assert_eq!(descriptor.port_id, FABRIC_TRANSPORT_PORT_ID);
     assert!(

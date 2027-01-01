@@ -4,7 +4,7 @@ pub(super) fn reference(label: &str) -> String {
     molten_preserves_shell::content_ref_from_bytes(label.as_bytes())
 }
 
-pub(super) struct Fixture {
+pub(super) struct Harness {
     pub(super) _workspace: tempfile::TempDir,
     pub(super) root: molten_node_host::node_state::DirectoryRoot,
     pub(super) signer: ed25519_dalek::SigningKey,
@@ -14,7 +14,7 @@ pub(super) struct Fixture {
     pub(super) image: LogicalRuntimeImage,
 }
 
-impl Fixture {
+impl Harness {
     pub(super) fn new(label: &str) -> Self {
         let workspace = tempfile::Builder::new().prefix(label).tempdir().expect("workspace");
         let root = molten_node_host::node_state::DirectoryRoot::open(workspace.path()).expect("root");
@@ -29,8 +29,8 @@ impl Fixture {
                 .expect("node identity");
         }
         let signer = ed25519_dalek::SigningKey::from_bytes(&[7; 32]); // explicitly experimental fixture authority
-        let adapter = LocalLogicalSnapshot::from_root(root.clone(), signer.verifying_key()).expect("adapter");
-        let image = build_fixture_image();
+        let adapter = EmbeddedLogicalCheckpoint::from_root(root.clone(), signer.verifying_key()).expect("adapter");
+        let image = build_harness_image();
         let descriptor = adapter
             .prepare_bundle(
                 &image,
@@ -61,7 +61,7 @@ impl Fixture {
     }
 
     pub(super) fn admit(&self, current: &LocalCurrentAdmission, signer: &ed25519_dalek::SigningKey) {
-        let descriptor_ref = canonical_snapshot_descriptor(&self.descriptor).expect("descriptor").artifact_ref;
+        let descriptor_ref = canonical_checkpoint_descriptor(&self.descriptor).expect("descriptor").artifact_ref;
         let grant = sign_local_admission(LocalAdmissionInput {
             signer,
             descriptor_ref: &descriptor_ref,
@@ -80,15 +80,15 @@ impl Fixture {
             .write(&molten_node_host::node_state::RelativePath::parse(path).expect("path"), bytes)
             .expect("write");
     }
-    pub(super) fn adapter(&self) -> LocalLogicalSnapshot {
-        LocalLogicalSnapshot::from_root(self.root.clone(), self.signer.verifying_key()).expect("adapter")
+    pub(super) fn adapter(&self) -> EmbeddedLogicalCheckpoint {
+        EmbeddedLogicalCheckpoint::from_root(self.root.clone(), self.signer.verifying_key()).expect("adapter")
     }
-    pub(super) fn restore(&self) -> molten_node_host::error::Result<LocalLogicalRestoreOutcome> {
+    pub(super) fn restore(&self) -> molten_node_host::error::Result<EmbeddedLogicalRestoreOutcome> {
         restore_local_logical_snapshot(self.adapter(), &self.descriptor, &self.descriptor.cohort)
     }
 }
 
-fn build_fixture_image() -> LogicalRuntimeImage {
+fn build_harness_image() -> LogicalRuntimeImage {
     let mut runtime = molten_engine_shell::RuntimeState::new(7);
     let value = molten_engine_shell::RuntimeValue::string("ready");
     let mut history = Vec::with_capacity(4096);

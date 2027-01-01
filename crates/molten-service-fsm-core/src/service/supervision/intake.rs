@@ -14,7 +14,7 @@ use crate::roster::*;
 
 /// The canonical `<service-owned-state-v1 ...>` record for `input`.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn service_owned_state_value(input: &ServiceOwnedStateInput) -> Result<PackedValue> {
+pub fn owned_state_value(input: &OwnedStateInput) -> Result<PackedValue> {
     validate_owned_state_input(input)?;
     Ok(record("service-owned-state-v1", vec![
         string(SERVICE_OWNED_STATE_SCHEMA),
@@ -32,12 +32,12 @@ pub fn service_owned_state_value(input: &ServiceOwnedStateInput) -> Result<Packe
 
 /// Reads a `<service-owned-state-v1 ...>` record.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn parse_service_owned_state(value: &PackedValue) -> Result<ServiceOwnedState> {
+pub fn parse_owned_state(value: &PackedValue) -> Result<OwnedState> {
     let fields = record_fields(value, "service-owned-state-v1", 10, "expected <service-owned-state-v1 ...>")?;
     require_schema(&fields[0], SERVICE_OWNED_STATE_SCHEMA, "service owned-state schema")?;
     let checks = parse_checks(&fields[9])?;
     require_check(&checks, "cleanup-index", "service owned state")?;
-    let owned_state = ServiceOwnedState {
+    let owned_state = OwnedState {
         state_ref: canonical_hash(value),
         service_id: record_string(&fields[1], "service-id")?,
         manifest_ref: record_optional_ref(&fields[2], "manifest")?,
@@ -55,7 +55,7 @@ pub fn parse_service_owned_state(value: &PackedValue) -> Result<ServiceOwnedStat
 
 /// The canonical `<service-supervision-suite-v1 ...>` record for `input`.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn service_supervision_suite_value(input: &ServiceSupervisionSuiteInput) -> Result<PackedValue> {
+pub fn supervision_suite_value(input: &SupervisionSuiteInput) -> Result<PackedValue> {
     validate_suite_input(input)?;
     Ok(record("service-supervision-suite-v1", vec![
         string(SERVICE_SUPERVISION_SUITE_SCHEMA),
@@ -77,7 +77,7 @@ pub fn service_supervision_suite_value(input: &ServiceSupervisionSuiteInput) -> 
 
 /// Reads a `<service-supervision-suite-v1 ...>` record and every record it binds.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn parse_service_supervision_suite(value: &PackedValue) -> Result<ServiceSupervisionSuite> {
+pub fn parse_supervision_suite(value: &PackedValue) -> Result<SupervisionSuite> {
     let fields =
         record_fields(value, "service-supervision-suite-v1", 10, "expected <service-supervision-suite-v1 ...>")?;
     require_schema(&fields[0], SERVICE_SUPERVISION_SUITE_SCHEMA, "service supervision suite schema")?;
@@ -86,16 +86,16 @@ pub fn parse_service_supervision_suite(value: &PackedValue) -> Result<ServiceSup
     let manifest_value = record_value(&fields[1], "manifest")?;
     let restart_policy_value = record_value(&fields[4], "restart-policy")?;
     let owned_state_value = record_value(&fields[5], "owned-state")?;
-    let suite = ServiceSupervisionSuite {
+    let suite = SupervisionSuite {
         suite_ref: canonical_hash(value),
-        manifest: parse_service_manifest(&manifest_value)?,
-        links: parse_value_sequence(&fields[2], "links")?.iter().map(parse_service_link).collect::<Result<_>>()?,
+        manifest: parse_unit_manifest(&manifest_value)?,
+        links: parse_value_sequence(&fields[2], "links")?.iter().map(parse_unit_link).collect::<Result<_>>()?,
         monitors: parse_value_sequence(&fields[3], "monitors")?
             .iter()
-            .map(parse_service_monitor)
+            .map(parse_unit_monitor)
             .collect::<Result<_>>()?,
-        restart_policy: parse_service_restart_policy(&restart_policy_value)?,
-        owned_state: parse_service_owned_state(&owned_state_value)?,
+        restart_policy: parse_unit_restart_policy(&restart_policy_value)?,
+        owned_state: parse_owned_state(&owned_state_value)?,
         restart_attempt: record_u64(&fields[6], "restart-attempt")?,
         logical_step: record_u64(&fields[7], "logical-step")?,
         evidence: parse_evidence(&fields[8])?,
@@ -105,7 +105,7 @@ pub fn parse_service_supervision_suite(value: &PackedValue) -> Result<ServiceSup
     Ok(suite)
 }
 
-fn evidence_value(input: &ServiceSupervisionEvidenceInput) -> PackedValue {
+fn evidence_value(input: &SupervisionEvidenceInput) -> PackedValue {
     record("evidence", vec![
         refs_field("authority", &input.authority_refs),
         refs_field("resource", &input.resource_refs),
@@ -116,9 +116,9 @@ fn evidence_value(input: &ServiceSupervisionEvidenceInput) -> PackedValue {
     ])
 }
 
-fn parse_evidence(value: &PackedValue) -> Result<ServiceSupervisionEvidenceInput> {
+fn parse_evidence(value: &PackedValue) -> Result<SupervisionEvidenceInput> {
     let fields = record_fields(value, "evidence", 6, "expected service supervision evidence")?;
-    Ok(ServiceSupervisionEvidenceInput {
+    Ok(SupervisionEvidenceInput {
         authority_refs: parse_ref_sequence(&fields[0], "authority")?,
         resource_refs: parse_ref_sequence(&fields[1], "resource")?,
         revocation_refs: parse_ref_sequence(&fields[2], "revocations")?,
@@ -128,22 +128,22 @@ fn parse_evidence(value: &PackedValue) -> Result<ServiceSupervisionEvidenceInput
     })
 }
 
-fn validate_suite_input(input: &ServiceSupervisionSuiteInput) -> Result<()> {
+fn validate_suite_input(input: &SupervisionSuiteInput) -> Result<()> {
     ensure_count_at_most(input.links.len(), "service supervision links")?;
     ensure_count_at_most(input.monitors.len(), "service supervision monitors")?;
-    parse_service_manifest(&input.manifest)?;
-    parse_service_restart_policy(&input.restart_policy)?;
-    parse_service_owned_state(&input.owned_state)?;
+    parse_unit_manifest(&input.manifest)?;
+    parse_unit_restart_policy(&input.restart_policy)?;
+    parse_owned_state(&input.owned_state)?;
     for link in &input.links {
-        parse_service_link(link)?;
+        parse_unit_link(link)?;
     }
     for monitor in &input.monitors {
-        parse_service_monitor(monitor)?;
+        parse_unit_monitor(monitor)?;
     }
     validate_evidence(&input.evidence)
 }
 
-fn validate_suite_parsed(suite: &ServiceSupervisionSuite) -> Result<()> {
+fn validate_suite_parsed(suite: &SupervisionSuite) -> Result<()> {
     if suite.owned_state.service_id != suite.manifest.service_id {
         return Err(denied("owned state service id must match manifest service id"));
     }
@@ -153,8 +153,8 @@ fn validate_suite_parsed(suite: &ServiceSupervisionSuite) -> Result<()> {
     validate_evidence(&suite.evidence)
 }
 
-fn validate_owned_state_input(input: &ServiceOwnedStateInput) -> Result<()> {
-    validate_service_id(&input.service_id, "service owned-state service id")?;
+fn validate_owned_state_input(input: &OwnedStateInput) -> Result<()> {
+    validate_unit_id(&input.service_id, "service owned-state service id")?;
     validate_optional_ref(input.manifest_ref.as_deref(), "service owned-state manifest ref")?;
     validate_refs(&input.owned_assertion_refs, "service owned assertion ref")?;
     validate_refs(&input.observer_refs, "service observer ref")?;
@@ -164,13 +164,13 @@ fn validate_owned_state_input(input: &ServiceOwnedStateInput) -> Result<()> {
     validate_refs(&input.foreign_ref_claims, "service foreign claim ref")
 }
 
-fn validate_owned_state_parsed(owned_state: &ServiceOwnedState) -> Result<()> {
-    validate_service_id(&owned_state.service_id, "service owned-state service id")?;
+fn validate_owned_state_parsed(owned_state: &OwnedState) -> Result<()> {
+    validate_unit_id(&owned_state.service_id, "service owned-state service id")?;
     validate_optional_ref(owned_state.manifest_ref.as_deref(), "service owned-state manifest ref")?;
     validate_refs(&owned_state.foreign_ref_claims, "service foreign claim ref")
 }
 
-fn validate_evidence(evidence: &ServiceSupervisionEvidenceInput) -> Result<()> {
+fn validate_evidence(evidence: &SupervisionEvidenceInput) -> Result<()> {
     validate_refs(&evidence.authority_refs, "service supervision authority ref")?;
     validate_refs(&evidence.resource_refs, "service supervision resource ref")?;
     validate_refs(&evidence.revocation_refs, "service supervision revocation ref")?;

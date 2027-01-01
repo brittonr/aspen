@@ -67,11 +67,11 @@ pub(super) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) ->
 }
 
 pub(super) fn checked_add_count(left: usize, right: usize, label: &str) -> Result<usize> {
-    left.checked_add(right).ok_or_else(|| EvidenceError::invalid(format!("{label} count overflow")))
+    left.checked_add(right).ok_or_else(|| KernelError::invalid(format!("{label} count overflow")))
 }
 
 pub(super) fn checked_mul_count(left: usize, right: usize, label: &str) -> Result<usize> {
-    left.checked_mul(right).ok_or_else(|| EvidenceError::invalid(format!("{label} count overflow")))
+    left.checked_mul(right).ok_or_else(|| KernelError::invalid(format!("{label} count overflow")))
 }
 
 pub(super) fn validate_requirement(requirement: &RequirementInput) -> Result<()> {
@@ -83,7 +83,7 @@ pub(super) fn validate_requirement(requirement: &RequirementInput) -> Result<()>
 pub(super) fn validate_requirement_id(id: &str) -> Result<()> {
     validate_text("requirement id", id)?;
     if id.chars().any(char::is_whitespace) {
-        return Err(EvidenceError::invalid(format!("traceability requirement id {id} must not contain whitespace")));
+        return Err(KernelError::invalid(format!("traceability requirement id {id} must not contain whitespace")));
     }
     Ok(())
 }
@@ -91,15 +91,22 @@ pub(super) fn validate_requirement_id(id: &str) -> Result<()> {
 pub(super) fn validate_kind(kind: &str) -> Result<()> {
     match kind {
         "evidence" | "documentation" | "operator" | "other" => Ok(()),
-        other => Err(EvidenceError::invalid(format!("unsupported traceability requirement kind {other}"))),
+        other => Err(KernelError::invalid(format!("unsupported traceability requirement kind {other}"))),
+    }
+}
+
+fn require_pair_member(value: &str, allowed: [&str; 2], message: impl FnOnce(&str) -> String) -> Result<()> {
+    if allowed.contains(&value) {
+        Ok(())
+    } else {
+        Err(KernelError::invalid(message(value)))
     }
 }
 
 pub(super) fn validate_coverage_kind(kind: &str) -> Result<()> {
-    match kind {
-        "positive" | "negative" => Ok(()),
-        other => Err(EvidenceError::invalid(format!("coverage kind {other} must be positive or negative"))),
-    }
+    require_pair_member(kind, ["positive", "negative"], |other| {
+        format!("coverage kind {other} must be positive or negative")
+    })
 }
 
 /// The decision a run of `kind` coverage must reach: `pass` for positive, `deny` for negative.
@@ -107,30 +114,22 @@ pub(super) fn expected_decision(kind: &str) -> Result<&'static str> {
     match kind {
         "positive" => Ok("pass"),
         "negative" => Ok("deny"),
-        other => Err(EvidenceError::invalid(format!("unsupported coverage kind {other}"))),
+        other => Err(KernelError::invalid(format!("unsupported coverage kind {other}"))),
     }
 }
 
 pub(super) fn validate_decision(decision: &str) -> Result<()> {
-    match decision {
-        "pass" | "deny" => Ok(()),
-        other => {
-            Err(EvidenceError::invalid(format!("unsupported traceability decision {other}; expected pass or deny")))
-        }
-    }
+    require_pair_member(decision, ["pass", "deny"], |other| {
+        format!("unsupported traceability decision {other}; expected pass or deny")
+    })
 }
 
 pub(super) fn validate_text(label: &str, value: &str) -> Result<()> {
-    if value.trim().is_empty() {
-        Err(EvidenceError::invalid(format!("traceability {label} must not be empty")))
-    } else {
-        Ok(())
-    }
+    crate::refs::require_non_empty(value, &format!("traceability {label}"))
 }
 
 pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
-    crate::refs::validate_content_ref(reference)
-        .map_err(|error| EvidenceError::invalid(format!("invalid {label} ref {reference}: {}", error.nested())))
+    crate::refs::validate_labeled_ref(reference, label)
 }
 
 /// The nested diagnostic of a non-canonical ref, or `None` for a canonical one.
@@ -159,14 +158,14 @@ pub(super) fn obligation_expected_decision(class: &str) -> Result<&'static str> 
         "input-validation" | "canonicalization" | "admission" | "mutation-boundary" | "replay-determinism" => {
             Ok("pass")
         }
-        other => Err(EvidenceError::invalid(format!("unsupported proof obligation class {other}"))),
+        other => Err(KernelError::invalid(format!("unsupported proof obligation class {other}"))),
     }
 }
 
 pub(super) fn validate_layer_role(role: &str) -> Result<()> {
     match role {
         "pure-core" | "gate" | "replay" | "release" | "operator-readback" => Ok(()),
-        other => Err(EvidenceError::invalid(format!("unsupported proof layer role {other}"))),
+        other => Err(KernelError::invalid(format!("unsupported proof layer role {other}"))),
     }
 }
 
@@ -174,7 +173,7 @@ pub(super) fn validate_deny_class(class: &str) -> Result<()> {
     if REQUIRED_DENY_CLASSES.contains(&class) {
         Ok(())
     } else {
-        Err(EvidenceError::invalid(format!("unsupported deny-path class {class}")))
+        Err(KernelError::invalid(format!("unsupported deny-path class {class}")))
     }
 }
 

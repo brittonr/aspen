@@ -135,7 +135,7 @@ fn decision_participants(event: &preserves::IOValue) -> crate::failures::Result<
     }
     let decision = super::super::audit::vetting::parse_admission_decision_event(event)?;
     let mut actors = vec![decision.request.actor];
-    if matches!(&decision.request.action, crate::engine::AdmissionAction::Send)
+    if matches!(&decision.request.action, crate::engine::GateAction::Send)
         && let Some(target) = decision.request.target
     {
         actors.push(target);
@@ -161,7 +161,7 @@ fn boundary_participants(event: &preserves::IOValue) -> crate::failures::Result<
         }
         let parsed_request = super::super::audit::vetting::parse_admission_request(&request[4])?;
         let mut actors = vec![parsed_request.actor];
-        if matches!(&parsed_request.action, crate::engine::AdmissionAction::Send)
+        if matches!(&parsed_request.action, crate::engine::GateAction::Send)
             && let Some(target) = parsed_request.target
         {
             actors.push(target);

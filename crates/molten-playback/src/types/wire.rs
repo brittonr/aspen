@@ -73,33 +73,21 @@ pub(crate) fn content_ref_hex(value: &str) -> Result<&str> {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct PlaybackChunkPut {
+pub struct ChunkPut {
     pub manifest_ref: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct PlaybackChunkRangeRead {
+pub struct ChunkRangeRead {
     pub bytes: Vec<u8>,
     pub receipt_value: IoValue,
 }
 
 /// Narrow chunk-storage port for manifest-backed deterministic replay bundles.
 pub trait PlaybackChunkStore {
-    fn put_bytes(
-        &self,
-        chunk_root: &Path,
-        object_kind: &str,
-        bytes: &[u8],
-        chunk_size: u64,
-    ) -> Result<PlaybackChunkPut>;
+    fn put_bytes(&self, chunk_root: &Path, object_kind: &str, bytes: &[u8], chunk_size: u64) -> Result<ChunkPut>;
 
-    fn range_read(
-        &self,
-        chunk_root: &Path,
-        manifest_ref: &str,
-        offset: u64,
-        length: u64,
-    ) -> Result<PlaybackChunkRangeRead>;
+    fn range_read(&self, chunk_root: &Path, manifest_ref: &str, offset: u64, length: u64) -> Result<ChunkRangeRead>;
 }
 
 pub(crate) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {

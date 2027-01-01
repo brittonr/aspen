@@ -61,25 +61,25 @@ pub trait NoStdLeanKernelPort {
 /// Non-constructible proof-verified `.npkg v3` crypto bundle admitted for `IrohPeerMesh` hybrid
 /// PQ sessions.
 ///
-/// Minted exclusively by [`admit_npkg_v3_crypto_bundle`] via [`NoStdLeanKernelPort`]:
+/// Minted exclusively by [`admit_npkg_v3_key_bundle`] via [`NoStdLeanKernelPort`]:
 ///
 /// ```compile_fail,E0451
-/// use molten_fabric_crypto_identity::hybrid_pq::AdmittedNpkgV3CryptoBundle;
+/// use molten_fabric_crypto_identity::hybrid_pq::AdmittedNpkgV3KeyBundle;
 ///
 /// fn forge(verified_bundle: molten_core::fabric_transport::VerifiedNpkgV3Bundle) {
-///     let _ = AdmittedNpkgV3CryptoBundle {
+///     let _ = AdmittedNpkgV3KeyBundle {
 ///         verified_bundle,
 ///         _private: (),
 ///     };
 /// }
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AdmittedNpkgV3CryptoBundle {
+pub struct AdmittedNpkgV3KeyBundle {
     verified_bundle: VerifiedNpkgV3Bundle,
     _private: (),
 }
 
-impl AdmittedNpkgV3CryptoBundle {
+impl AdmittedNpkgV3KeyBundle {
     #[must_use]
     pub const fn verified_bundle(&self) -> &VerifiedNpkgV3Bundle {
         &self.verified_bundle
@@ -123,11 +123,11 @@ impl Nld1BundleReplayVerifierPort for EnvelopeReplayAdapter<'_> {
 /// Rejects `.unpkg`, mismatched bundle/proof BLAKE3 digests, corrupted `NLD1` magic, missing
 /// architecture slices, wrong Lean 4.35 digest, or exceeded replay budget.
 // r[impl molten.fabric_transport.hybrid_pq_mesh_key_exchange]
-pub fn admit_npkg_v3_crypto_bundle(
+pub fn admit_npkg_v3_key_bundle(
     envelope: &NpkgV3BundleEnvelope,
     verifier: &dyn NoStdLeanKernelPort,
     expected_lean_kernel_digest_ref: &str,
-) -> Result<AdmittedNpkgV3CryptoBundle, molten_core::fabric_transport::HybridPqIssue> {
+) -> Result<AdmittedNpkgV3KeyBundle, molten_core::fabric_transport::HybridPqIssue> {
     match envelope.descriptor.artifact_kind {
         molten_core::fabric_transport::BundleArtifactKind::UnpkgUnproved => {
             return Err(molten_core::fabric_transport::HybridPqIssue::UnprovedUnpkgRejected);
@@ -160,7 +160,7 @@ pub fn admit_npkg_v3_crypto_bundle(
         &adapter,
     )?;
 
-    Ok(AdmittedNpkgV3CryptoBundle {
+    Ok(AdmittedNpkgV3KeyBundle {
         verified_bundle,
         _private: (),
     })

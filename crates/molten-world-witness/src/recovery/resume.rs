@@ -62,7 +62,7 @@ pub fn reconcile_and_resume<T: crate::provider::Transport, P: crate::provider::P
         }
         molten_core::world_witness::ReconciliationDecision::Superseded => {
             Some(if provider.orphan(&reservation).is_err() {
-                crate::lifecycle::shell::uncertain(request.stage, crate::WitnessUncertainty::Orphan)
+                crate::lifecycle::shell::uncertain(request.stage, crate::UncertaintyPhase::Orphan)
             } else {
                 crate::Outcome::Superseded
             })

@@ -5,7 +5,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceManifestInput {
+pub struct UnitManifestInput {
     pub service_id: String,
     pub owner_authority_ref: String,
     pub target_ref: String,
@@ -19,7 +19,7 @@ pub struct ServiceManifestInput {
 
 /// A request that a service run.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceDemandInput {
+pub struct UnitDemandInput {
     pub demand_id: String,
     pub service_id: String,
     pub requester_ref: String,
@@ -29,7 +29,7 @@ pub struct ServiceDemandInput {
 
 /// The observed state of a service.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceStatusInput {
+pub struct UnitStatusInput {
     pub service_id: String,
     pub state: String,
     pub manifest_ref: Option<String>,
@@ -44,7 +44,7 @@ pub struct ServiceStatusInput {
 
 /// A logical supervisor over a set of services.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceSupervisorInput {
+pub struct UnitSupervisorInput {
     pub supervisor_id: String,
     pub service_ids: Vec<String>,
     pub link_refs: Vec<String>,
@@ -54,7 +54,7 @@ pub struct ServiceSupervisorInput {
 
 /// A failure-propagation link between two supervised services.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceLinkInput {
+pub struct UnitLinkInput {
     pub supervisor_id: String,
     pub parent_service_id: String,
     pub child_service_id: String,
@@ -64,7 +64,7 @@ pub struct ServiceLinkInput {
 
 /// An observer of a service's failures or status.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceMonitorInput {
+pub struct UnitMonitorInput {
     pub monitor_id: String,
     pub service_id: String,
     pub observer_ref: String,
@@ -74,7 +74,7 @@ pub struct ServiceMonitorInput {
 
 /// A bounded restart budget over logical steps.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceRestartPolicyInput {
+pub struct UnitRestartPolicyInput {
     pub policy_id: String,
     pub max_attempts: u64,
     pub window_steps: u64,
@@ -84,7 +84,7 @@ pub struct ServiceRestartPolicyInput {
 
 /// One restart decision against a restart policy.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceRestartDecisionInput {
+pub struct UnitRestartDecisionInput {
     pub decision: String,
     pub service_id: String,
     pub manifest_ref: Option<String>,
@@ -101,7 +101,7 @@ pub struct ServiceRestartDecisionInput {
 
 /// The receipt of one lifecycle operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceLifecycleReceiptInput {
+pub struct UnitLifecycleReceiptInput {
     pub operation: String,
     pub decision: String,
     pub service_id: String,
@@ -116,7 +116,7 @@ pub struct ServiceLifecycleReceiptInput {
 
 /// The receipt of cleaning up a service's owned state.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceCleanupReceiptInput {
+pub struct UnitCleanupReceiptInput {
     pub decision: String,
     pub service_id: String,
     pub manifest_ref: Option<String>,

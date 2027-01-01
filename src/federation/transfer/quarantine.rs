@@ -29,7 +29,7 @@ impl VerificationPort<'_> {
     fn decode_staged_payload(
         &self,
         plan: &molten_core::dag_sync::GraphPullPlan,
-        envelope: &crate::dag_sync::DagTransportEnvelope,
+        envelope: &crate::dag_sync::TransportEnvelope,
         staged: &super::dagnetwork::StagedObject,
     ) -> crate::failures::Result<(crate::blocks::ChunkManifest, Vec<u8>)> {
         let fields = staged
@@ -75,7 +75,7 @@ impl crate::dag_sync::DagContentVerificationPort for VerificationPort<'_> {
     fn verify(
         &mut self,
         plan: &molten_core::dag_sync::GraphPullPlan,
-        envelope: &crate::dag_sync::DagTransportEnvelope,
+        envelope: &crate::dag_sync::TransportEnvelope,
         authority_ref: &str,
     ) -> crate::failures::Result<molten_core::dag_sync::GraphResponseObservation> {
         crate::codec::validate_content_ref(authority_ref)?;

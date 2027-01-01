@@ -9,7 +9,7 @@ const DECISION_PUBLISHED: &str = "published";
 const DECISION_CONFLICT: &str = "conflict";
 const NO_AUTHORITY_OBSERVATION_DOMAIN: &str = "molten.world-merge.no-authority-observation.v1";
 
-pub fn prepare_world_merge_plan<O, M, H>(
+pub fn prepare_join_plan<O, M, H>(
     objects: &mut O,
     migrations: &mut M,
     handlers: &mut H,
@@ -67,26 +67,26 @@ where
     })
 }
 
-pub struct WorldMergePublicationRequest<'a> {
+pub struct JoinPublicationRequest<'a> {
     pub plan: &'a molten_core::world_merge::JoinPlan,
     pub policy_ref: &'a molten_core::world_merge::WorldMergePolicyRef,
 }
 
 #[derive(Debug, Clone)]
-pub struct WorldMergePublicationResult {
+pub struct JoinPublicationResult {
     pub result_commit: Option<molten_core::world_commit::WorldCommitRef>,
     pub output_roots: Vec<molten_core::world_commit::RevisionRootRef>,
-    pub conflicts: Vec<super::CanonicalWorldMergeConflict>,
-    pub receipt: super::CanonicalWorldMergeResult,
+    pub conflicts: Vec<super::CanonicalJoinConflict>,
+    pub receipt: super::CanonicalJoinResult,
 }
 
-pub fn publish_world_merge<O, C, A, P>(
+pub fn publish_join<O, C, A, P>(
     objects: &mut O,
     conflicts: &mut C,
     authority: &mut A,
     commits: &mut P,
-    request: &WorldMergePublicationRequest<'_>,
-) -> molten_node_host::error::Result<WorldMergePublicationResult>
+    request: &JoinPublicationRequest<'_>,
+) -> molten_node_host::error::Result<JoinPublicationResult>
 where
     O: WorldMergeObjectPort,
     C: WorldMergeConflictPort,
@@ -108,7 +108,7 @@ where
             molten_core::world_merge::JoinOutput::Absent => {}
             molten_core::world_merge::JoinOutput::Selected(root) => output_roots.push(root.clone()),
             molten_core::world_merge::JoinOutput::Generated(generated) => {
-                let (expected_root, bytes) = super::canonical_generated_world_root(output)?;
+                let (expected_root, bytes) = super::canonical_generated_root(output)?;
                 let observed =
                     objects.persist_generated_root(output.kind, &generated.schema, &bytes).map_err(port_error)?;
                 if observed != expected_root {
@@ -123,7 +123,7 @@ where
     let result_commit = commits
         .publish_merge_commit(&request.plan.base_head, &request.plan.source_heads, &output_roots)
         .map_err(port_error)?;
-    let receipt = super::canonical_world_merge_result(&super::WorldMergeResultInput {
+    let receipt = super::canonical_join_result(&super::JoinResultInput {
         plan: request.plan,
         result_commit: Some(&result_commit),
         output_roots: &output_roots,
@@ -131,7 +131,7 @@ where
         decision: DECISION_PUBLISHED,
         issues: &[],
     })?;
-    Ok(WorldMergePublicationResult {
+    Ok(JoinPublicationResult {
         result_commit: Some(result_commit),
         output_roots,
         conflicts: Vec::new(),
@@ -142,16 +142,16 @@ where
 fn persist_conflicts<C: WorldMergeConflictPort>(
     store: &mut C,
     plan: &molten_core::world_merge::JoinPlan,
-) -> molten_node_host::error::Result<WorldMergePublicationResult> {
+) -> molten_node_host::error::Result<JoinPublicationResult> {
     let mut canonical_conflicts = Vec::with_capacity(plan.conflicts.len());
     for conflict in &plan.conflicts {
-        let canonical = super::canonical_world_merge_conflict(plan, conflict)?;
+        let canonical = super::canonical_join_conflict(plan, conflict)?;
         store.persist_conflict(&canonical.conflict_ref, &canonical.bytes).map_err(port_error)?;
         canonical_conflicts.push(canonical);
     }
     let authority_ref = format!("blake3:{}", blake3::hash(NO_AUTHORITY_OBSERVATION_DOMAIN.as_bytes()).to_hex());
     let issue_codes = vec!["unresolved-conflicts".to_string()];
-    let receipt = super::canonical_world_merge_result(&super::WorldMergeResultInput {
+    let receipt = super::canonical_join_result(&super::JoinResultInput {
         plan,
         result_commit: None,
         output_roots: &[],
@@ -159,7 +159,7 @@ fn persist_conflicts<C: WorldMergeConflictPort>(
         decision: DECISION_CONFLICT,
         issues: &issue_codes,
     })?;
-    Ok(WorldMergePublicationResult {
+    Ok(JoinPublicationResult {
         result_commit: None,
         output_roots: Vec::new(),
         conflicts: canonical_conflicts,
@@ -186,6 +186,6 @@ fn migration_result_error(issue: molten_core::world_merge::JoinIssue) -> molten_
     molten_node_host::error::Failure::invalid_harness(format!("world merge migration result denied: {issue:?}"))
 }
 
-fn port_error(error: super::WorldMergePortError) -> molten_node_host::error::Failure {
+fn port_error(error: super::JoinPortError) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("world-merge port failed: {error}"))
 }

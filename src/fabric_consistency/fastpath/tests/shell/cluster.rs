@@ -25,8 +25,8 @@ type Ports = crate::fabric_consistency::raft::ReplicaPortBundle<
     ports::Quiet,
 >;
 pub(super) type Replica = crate::fabric_consistency::raft::ScopedLiveReplica<Ports>;
-type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
-type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
+type Descriptor = molten_fastpath_core::acceleration::blueprint::ProfileDescriptor;
+type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Operation = crate::fabric_consistency::fastpath::shell::FastPathOperation;
 type Mode = crate::fabric_consistency::fastpath::SelectionMode;

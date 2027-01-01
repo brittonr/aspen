@@ -9,7 +9,7 @@ pub(super) fn remediation_plan_value(input: &PlanValueInput<'_>) -> IoValue {
         record("critical-surfaces", vec![sequence(input.critical_surfaces.to_vec())]),
         record("source-scope", vec![source_scope_value(input.source_scope_classifications)]),
         record("priority-order", vec![sequence(priority_order_values())]),
-        record("no-suppression-policy", vec![no_suppression_policy_value()]),
+        record("no-suppression-policy", vec![no_suppression_rule_value()]),
         record("diagnostics", vec![sequence(input.diagnostics.iter().map(string).collect())]),
         record("checks", vec![sequence(
             input
@@ -151,7 +151,7 @@ pub(super) fn priority_value(rank: u64, name: &str, rationale: &str) -> IoValue 
     ])
 }
 
-pub(super) fn no_suppression_policy_value() -> IoValue {
+pub(super) fn no_suppression_rule_value() -> IoValue {
     record("policy", vec![
         record("hidden-suppressions", vec![string("deny")]),
         record("retained-warning-requires", vec![string("scheduled-remediation-or-reviewed-quarantine-receipt")]),
@@ -235,7 +235,7 @@ pub(super) fn insert_count_bounded(
     label: &str,
 ) -> Result<()> {
     if !counts.contains_key(name) && counts.len() >= limit {
-        return Err(MoltenError::invalid_harness(format!("{label} count section exceeds row bound")));
+        return Err(Failure::invalid_harness(format!("{label} count section exceeds row bound")));
     }
     counts.insert(name.to_string(), count);
     Ok(())
@@ -253,7 +253,7 @@ pub(super) fn push_bounded<T>(
     label: &str,
 ) -> Result<()> {
     if values.item_count() >= limit {
-        return Err(MoltenError::invalid_harness(format!("{label} exceeds item bound")));
+        return Err(Failure::invalid_harness(format!("{label} exceeds item bound")));
     }
     values.push_item(value);
     Ok(())

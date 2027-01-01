@@ -1,4 +1,4 @@
-//! Shared fixtures for [`super::super::MeshMembershipProvider`] unit tests.
+//! Shared fixtures for [`super::super::LiveRosterSource`] unit tests.
 
 pub(super) fn blake3_ref(label: &str) -> String {
     let val = molten_preserves_shell::record("test-ref-v1", vec![molten_preserves_shell::string(label)]);
@@ -39,7 +39,7 @@ fn build_profile() -> crate::MembershipSourceProfile {
     }
 }
 
-fn build_initial_epoch(profile_ref: &str) -> super::super::AuthoritativeMembershipEpoch {
+fn build_initial_epoch(profile_ref: &str) -> super::super::AuthoritativeRosterEpoch {
     let descriptors = vec![
         node_descriptor("node-a", "zone-a"),
         node_descriptor("node-b", "zone-b"),
@@ -73,7 +73,7 @@ fn build_initial_epoch(profile_ref: &str) -> super::super::AuthoritativeMembersh
         member_ids: &member_ids,
     })
     .expect("epoch digest");
-    super::super::AuthoritativeMembershipEpoch {
+    super::super::AuthoritativeRosterEpoch {
         membership_epoch: 1,
         placement_epoch: 1,
         commit_proof,
@@ -98,7 +98,7 @@ fn build_initial_epoch(profile_ref: &str) -> super::super::AuthoritativeMembersh
     }
 }
 
-pub(super) fn build_three_node_provider() -> super::super::MeshMembershipProvider {
+pub(super) fn build_three_node_provider() -> super::super::LiveRosterSource {
     let profile = build_profile();
     let initial_epoch = build_initial_epoch(&profile.profile_ref);
     let mut registry = super::super::PeerProbeAuthRegistry::new("cluster-live");
@@ -119,7 +119,7 @@ pub(super) fn build_three_node_provider() -> super::super::MeshMembershipProvide
             non_claims: crate::REQUIRED_FAILURE_NON_CLAIMS.to_vec(),
         },
     };
-    super::super::MeshMembershipProvider::new(profile, blake3_ref("compat-v1"), registry, liveness, initial_epoch)
+    super::super::LiveRosterSource::new(profile, blake3_ref("compat-v1"), registry, liveness, initial_epoch)
         .expect("build provider")
 }
 

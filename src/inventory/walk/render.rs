@@ -16,15 +16,20 @@ pub(super) fn view_item(
     full_ref: &str,
     input: &ViewInput,
 ) -> Result<Packed> {
+    let redaction = if input.redacted {
+        molten_catalog_upgrades_core::inventory::RedactionMode::Redacted
+    } else {
+        molten_catalog_upgrades_core::inventory::RedactionMode::Raw
+    };
     if let Ok(artifact) = crate::objects::read_artifact(registry_root, full_ref) {
         let summary = super::summaries::registry_entry(registry_root, ledger_root, artifact, &input.visibility)?;
         let content = registry_content(registry_root, full_ref, input)?;
-        let view = molten_catalog_upgrades_core::inventory::view_value(
-            &summary,
-            &content,
-            input.include_payload,
-            input.redacted,
-        );
+        let payload = if input.include_payload {
+            molten_catalog_upgrades_core::inventory::PayloadVisibility::Included
+        } else {
+            molten_catalog_upgrades_core::inventory::PayloadVisibility::Omitted
+        };
+        let view = molten_catalog_upgrades_core::inventory::view_value(&summary, &content, payload, redaction);
         return Ok(view);
     }
     let Some(ledger_root) = ledger_root else {
@@ -42,8 +47,8 @@ pub(super) fn view_item(
     Ok(molten_catalog_upgrades_core::inventory::view_value(
         &summary,
         &packed(&rendered)?,
-        true,
-        input.redacted,
+        molten_catalog_upgrades_core::inventory::PayloadVisibility::Included,
+        redaction,
     ))
 }
 
@@ -105,7 +110,7 @@ pub(super) fn append_registry_receipt_views(
     visibility: &VisibilityInput,
     items: &mut impl crate::bounded::VecSink<Packed>,
 ) -> Result<()> {
-    for receipt in crate::objects::list_receipts(registry_root)? {
+    for receipt in crate::objects::list_attestations(registry_root)? {
         let is_about_subject = receipt.subject_ref == subject_ref
             || crate::codec::contains_structural_content_ref(&receipt.value, subject_ref)?;
         if is_about_subject {

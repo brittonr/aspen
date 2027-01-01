@@ -15,11 +15,11 @@ fn cache_projection(kind: &str) -> &'static str {
     }
 }
 
-fn stage_plan_value<V>(node: &JobNode<V>, plan: &ExecutionPlan) -> Result<PackedValue> {
+fn stage_plan_value<V>(node: &StageNode<V>, plan: &ExecutionPlan) -> Result<PackedValue> {
     let index = *plan
         .node_index
         .get(&node.id)
-        .ok_or_else(|| JobDagError::rejected(format!("job plan missing index for {}", node.id)))?;
+        .ok_or_else(|| WorkflowError::rejected(format!("job plan missing index for {}", node.id)))?;
     let deps = dependency_ids(plan, &node.id)?;
     Ok(record("job-stage-plan-v1", vec![
         record("id", vec![string(&node.id)]),
@@ -34,7 +34,7 @@ fn stage_plan_value<V>(node: &JobNode<V>, plan: &ExecutionPlan) -> Result<Packed
 }
 
 /// The `job-stage-plan-v1` record of every stage, in plan order.
-pub fn stage_plan_values<V>(dag: &JobDag<V>, plan: &ExecutionPlan) -> Result<Vec<PackedValue>> {
+pub fn stage_plan_values<V>(dag: &WorkflowTopology<V>, plan: &ExecutionPlan) -> Result<Vec<PackedValue>> {
     let mut node_map = alloc::collections::BTreeMap::new();
     for node in &dag.nodes {
         insert_bounded(&mut node_map, (node.id.as_str(), node), MAX_JOB_NODES, "job plan node map")?;
@@ -43,7 +43,7 @@ pub fn stage_plan_values<V>(dag: &JobDag<V>, plan: &ExecutionPlan) -> Result<Vec
     for node_id in &plan.order_ids {
         let node = node_map
             .get(node_id.as_str())
-            .ok_or_else(|| JobDagError::rejected(format!("job plan missing node {node_id}")))?;
+            .ok_or_else(|| WorkflowError::rejected(format!("job plan missing node {node_id}")))?;
         push_bounded(&mut stage_values, stage_plan_value(node, plan)?, MAX_JOB_STAGE_VALUES, "job plan stage values")?;
     }
     Ok(stage_values)
@@ -51,7 +51,7 @@ pub fn stage_plan_values<V>(dag: &JobDag<V>, plan: &ExecutionPlan) -> Result<Vec
 
 /// Plan a parsed graph under an admitted output request.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn plan_job_dag<V, R>(input: AnalysisInput<'_, V, R>, oracle: &impl DependencyOracle) -> Result<JobPlan> {
+pub fn plan_workflow<V, R>(input: AnalysisInput<'_, V, R>, oracle: &impl DependencyOracle) -> Result<WorkflowPlan> {
     let AnalysisInput { dag, request } = input;
     let plan = execution_plan(&dag.nodes, &dag.edges, oracle)?;
     let stage_values = stage_plan_values(dag, &plan)?;
@@ -88,7 +88,7 @@ pub fn plan_job_dag<V, R>(input: AnalysisInput<'_, V, R>, oracle: &impl Dependen
             ("canonical-plan-ref", "pass"),
         ],
     })?;
-    Ok(JobPlan {
+    Ok(WorkflowPlan {
         plan_ref,
         job_ref: dag.job_ref.clone(),
         request_ref: request.request_ref.clone(),

@@ -36,7 +36,7 @@ async fn encrypted_hint_resolves_live_endpoint_by_id_and_enforces_operation_auth
     let server = IrohPeerMesh::bind(loopback_zero(), make_capability(0x81, "srv"), direct_lan_config(4, 3_000), None)
         .await
         .expect("bind server");
-    let client_cfg = PeerPoolConfig {
+    let client_cfg = PeerHubConfig {
         profile_mode: ProfileMode::RelayOptIn {
             descriptor: make_relay_descriptor(),
             allowlist,

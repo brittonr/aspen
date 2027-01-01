@@ -57,7 +57,7 @@ fn stage_receipt_values(stage_order: &[String], stage_receipt_refs: &[String]) -
 
 /// The canonical loopback execution receipt; refuses an unknown decision or a malformed ref.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn job_execution_receipt_value<V>(input: ExecutionReceiptValueInput<'_, V>) -> Result<PackedValue> {
+pub fn execution_receipt_value<V>(input: ExecutionReceiptValueInput<'_, V>) -> Result<PackedValue> {
     validate_decision(input.decision)?;
     validate_refs(input.stage_receipt_refs, "job execution stage receipt ref")?;
     validate_refs(input.output_refs, "job execution output ref")?;
@@ -92,7 +92,7 @@ pub fn job_execution_receipt_value<V>(input: ExecutionReceiptValueInput<'_, V>) 
 /// bound to a local placeholder sync ref derived from the request's admission ref.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
 pub fn missing_admission_execution_receipt_value(
-    request: &JobExecutionRequest<impl Sized>,
+    request: &ExecutionRequest<impl Sized>,
     diagnostic: &str,
 ) -> PackedValue {
     let sync_ref = local_ref("missing-execution-sync", &request.admission_ref);
@@ -143,8 +143,8 @@ fn evaluate_check(
 /// same job and target peer; each failing check adds its diagnostic.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
 pub fn check_receipt_bindings<R, A>(
-    request: &JobExecutionRequest<R>,
-    admission: &JobAdmissionReceipt<A>,
+    request: &ExecutionRequest<R>,
+    admission: &AdmissionReceipt<A>,
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
     checks: &mut impl molten_preserves_core::bounded::VecSink<(&'static str, &'static str)>,
 ) {
@@ -180,7 +180,7 @@ pub fn check_receipt_bindings<R, A>(
 /// authority receipt, and a passing resource verdict; each failing check adds its diagnostic.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
 pub fn check_admission_readiness<V>(
-    admission: &JobAdmissionReceipt<V>,
+    admission: &AdmissionReceipt<V>,
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
     checks: &mut impl molten_preserves_core::bounded::VecSink<(&'static str, &'static str)>,
 ) {

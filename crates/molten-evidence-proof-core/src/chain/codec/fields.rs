@@ -12,7 +12,7 @@ pub(crate) fn record<'a>(
     arity: u64,
     missing: &str,
 ) -> Result<&'a [molten_preserves_core::model::PackedValue]> {
-    crate::packed::fields(value, label, arity).ok_or_else(|| EvidenceError::invalid(missing))
+    crate::packed::fields(value, label, arity).ok_or_else(|| KernelError::invalid(missing))
 }
 
 pub(crate) fn required_string(value: &molten_preserves_core::model::PackedValue, field: &str) -> Result<String> {
@@ -21,9 +21,9 @@ pub(crate) fn required_string(value: &molten_preserves_core::model::PackedValue,
 
 fn required_u64(value: &molten_preserves_core::model::PackedValue, field: &str) -> Result<u64> {
     let integer =
-        crate::packed::integer(value).ok_or_else(|| EvidenceError::invalid(format!("expected u64 for {field}")))?;
+        crate::packed::integer(value).ok_or_else(|| KernelError::invalid(format!("expected u64 for {field}")))?;
     crate::packed::u64_in_range(integer)
-        .map_err(|detail| EvidenceError::invalid(format!("u64 out of range for {field}: {detail}")))
+        .map_err(|detail| KernelError::invalid(format!("u64 out of range for {field}: {detail}")))
 }
 
 fn single<'a>(
@@ -70,7 +70,7 @@ pub(crate) fn optional_ref(
     }
     match crate::packed::fields(value, "some", 1) {
         Some(some) => required_string(&some[0], field).map(Some),
-        None => Err(EvidenceError::invalid(shape_error)),
+        None => Err(KernelError::invalid(shape_error)),
     }
 }
 
@@ -81,7 +81,7 @@ pub(crate) fn record_ref_sequence(
 ) -> Result<Vec<String>> {
     let inner = single(value, label, &format!("expected <{label} ...> ref sequence"))?;
     let items =
-        crate::packed::items(inner).ok_or_else(|| EvidenceError::invalid(format!("expected sequence for {label}")))?;
+        crate::packed::items(inner).ok_or_else(|| KernelError::invalid(format!("expected sequence for {label}")))?;
     items.iter().map(|item| required_string(item, label)).collect()
 }
 
@@ -95,6 +95,6 @@ pub(crate) fn require_schema(
     if actual == expected {
         Ok(())
     } else {
-        Err(EvidenceError::invalid(format!("unsupported {field} {actual}; expected {expected}")))
+        Err(KernelError::invalid(format!("unsupported {field} {actual}; expected {expected}")))
     }
 }

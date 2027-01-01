@@ -15,6 +15,11 @@ pub(super) struct ChaosSim {
     pub(super) unauthorized_effect_admitted: Option<String>,
 }
 
+pub(super) struct ChaosMilestones {
+    pub(super) has_disk_loss_recovered: bool,
+    pub(super) has_b_to_c_to_b_completed: bool,
+}
+
 impl ChaosSim {
     pub(super) fn new(config: super::super::types::ChaosRunConfig) -> Self {
         let nodes = config.cluster_size.node_names().into_iter().map(super::super::journal::SimNode::new).collect();
@@ -127,13 +132,12 @@ impl ChaosSim {
 
     pub(super) fn verify_invariants(
         &self,
-        disk_loss_recovered: bool,
-        b_to_c_to_b_completed: bool,
+        milestones: ChaosMilestones,
     ) -> Result<(), super::super::fault::InvariantViolation> {
-        if !disk_loss_recovered {
+        if !milestones.has_disk_loss_recovered {
             return Err(super::super::fault::InvariantViolation::MissingMandatoryMilestone("single-member-disk-loss"));
         }
-        if !b_to_c_to_b_completed {
+        if !milestones.has_b_to_c_to_b_completed {
             return Err(super::super::fault::InvariantViolation::MissingMandatoryMilestone("b-to-c-to-b-failover"));
         }
         super::super::oracle::verify_ownership_monotonicity(&self.ownership_log)?;

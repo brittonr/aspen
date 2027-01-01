@@ -1,5 +1,5 @@
-//! Live `RaftNode` orchestrating `molten-raft-core` transitions over `RedbRaftStore`
-//! and `IrohRaftTransport`, with Pre-Vote (§9.6), disk-loss rebuild, preferred-leader
+//! Live `ConsensusNode` orchestrating `molten-raft-core` transitions over `RedbLogStore`
+//! and `IrohPeerTransport`, with Pre-Vote (§9.6), disk-loss rebuild, preferred-leader
 //! §3.10 `TransferLeadership`, and monotonic `molten-coordination-core` fencing tokens.
 
 mod backend;
@@ -28,14 +28,15 @@ const COMMAND_CHANNEL_CAPACITY: usize = 256;
 use backend::RaftStorageBackend;
 #[cfg(test)]
 use backend::RaftTransportBackend;
-pub use handle::RaftNode;
+pub use handle::ConsensusNode;
+pub use handle::NetworkIsolation;
 pub use types::AppliedCommand;
 pub use types::BootstrapMode;
 pub use types::CommitOutcome;
-pub use types::RaftNodeConfig;
+pub use types::ConsensusNodeConfig;
+pub use types::NodeError;
+pub use types::NodeTelemetry;
 pub use types::RaftStateMachine;
-pub use types::RaftTelemetry;
 pub use types::ReadBarrierOutcome;
-pub use types::RuntimeError;
 pub use types::TermFence;
 pub use types::compute_fencing_token;

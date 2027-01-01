@@ -1,4 +1,4 @@
-//! Unit test fixtures and suites for [`super::LiveComputeActuator`].
+//! Unit test fixtures and suites for [`super::LiveHostActuator`].
 
 #[path = "tests/booking.rs"]
 mod booking;
@@ -39,7 +39,7 @@ fn sample_allocation(
     }
 }
 
-fn probed_hybrid_host() -> crate::live_probe::ProbedHostCapacity {
+fn probed_hybrid_host() -> crate::live_probe::ProbedHostResources {
     let snap = crate::live_probe::HostSysfsSnapshot {
         host_id: String::from("britton-desktop"),
         architecture: String::from("x86_64-linux"),

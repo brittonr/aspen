@@ -202,7 +202,7 @@ pub fn install_artifact_with_root_and_chunk_store(
     let artifact = build_install_artifact(input, &payload.payload_ref)?;
     let identity_receipt = artifact_identity_receipt(&identity_input_from_artifact(&artifact))?;
     if identity_receipt.decision != "pass" {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "artifact identity denied: {}",
             identity_receipt.diagnostics.join("; ")
         )));

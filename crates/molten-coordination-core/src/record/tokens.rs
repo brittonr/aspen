@@ -68,8 +68,8 @@ pub fn parse_fencing_token(value: &molten_preserves_core::model::PackedValue) ->
 /// Issues the claimed fencing token bound to `commit_receipt_ref` and inserts the lock or election
 /// entry carrying exactly that token's `token_ref`.
 pub fn bind_token_claim(
-    state: &mut crate::committed::CoordinationState,
-    claim: &crate::committed::CoordinationTokenClaim,
+    state: &mut crate::committed::ControlState,
+    claim: &crate::committed::ControlTokenClaim,
     commit_receipt_ref: &str,
 ) -> crate::denial::Result<FencingToken> {
     let value = fencing_token_value(&claim.key, &claim.owner, claim.token, claim.lease_epoch, commit_receipt_ref)?;
@@ -83,8 +83,8 @@ pub fn bind_token_claim(
 /// fencing token bound to the claim's control-plane commit receipt. Only lock and election claims
 /// issue tokens, and a claim never displaces a current holder.
 pub fn install_token_claim(
-    state: &mut crate::committed::CoordinationState,
-    claim: &crate::committed::CoordinationTokenClaim,
+    state: &mut crate::committed::ControlState,
+    claim: &crate::committed::ControlTokenClaim,
     token_ref: &str,
 ) -> crate::denial::Result<()> {
     let is_displaced = match claim.service.as_str() {
@@ -93,13 +93,13 @@ pub fn install_token_claim(
             state.elections.insert(claim.key.clone(), election_entry(claim, token_ref)).is_some()
         }
         other => {
-            return Err(crate::denial::CoordinationError::NoFencingToken {
+            return Err(crate::denial::ControlError::NoFencingToken {
                 service: other.to_owned(),
             });
         }
     };
     if is_displaced {
-        return Err(crate::denial::CoordinationError::DisplacedHolder {
+        return Err(crate::denial::ControlError::DisplacedHolder {
             service: claim.service.clone(),
             key: claim.key.clone(),
         });
@@ -107,7 +107,7 @@ pub fn install_token_claim(
     Ok(())
 }
 
-fn lock_entry(claim: &crate::committed::CoordinationTokenClaim, token_ref: &str) -> crate::committed::LockState {
+fn lock_entry(claim: &crate::committed::ControlTokenClaim, token_ref: &str) -> crate::committed::LockState {
     crate::committed::LockState {
         owner: claim.owner.clone(),
         token: claim.token,
@@ -117,10 +117,7 @@ fn lock_entry(claim: &crate::committed::CoordinationTokenClaim, token_ref: &str)
     }
 }
 
-fn election_entry(
-    claim: &crate::committed::CoordinationTokenClaim,
-    token_ref: &str,
-) -> crate::committed::ElectionState {
+fn election_entry(claim: &crate::committed::ControlTokenClaim, token_ref: &str) -> crate::committed::ElectionState {
     crate::committed::ElectionState {
         leader: claim.owner.clone(),
         token: claim.token,

@@ -146,7 +146,7 @@ fn contradicts_snapshot(state: &ReplicaState, snapshot: &ReplicaSnapshot, entry:
         || recorded_request.is_some_and(|request| *request != entry.request_ref)
 }
 
-fn resolve_post_boundary_entry(
+fn resolve_post_cutover_entry(
     state: &ReplicaState,
     entry: &ReplicatedEntry,
     decision: Option<&molten_core::consensus_recovery::EntryRepairDecision>,
@@ -200,7 +200,7 @@ fn rewrite_mismatched_log(
                 .filter(|copy| entry.index != boundary || copy.term == snapshot.last_included_term)
                 .unwrap_or_else(|| entry.clone())
         } else {
-            let Some(resolved) = resolve_post_boundary_entry(state, entry, decision, identity)? else {
+            let Some(resolved) = resolve_post_cutover_entry(state, entry, decision, identity)? else {
                 return Ok(MismatchedLog::Deferred);
             };
             resolved

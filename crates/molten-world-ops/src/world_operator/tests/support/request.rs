@@ -3,10 +3,10 @@ use molten_core::world_operator::*;
 const EXPECTED_GENERATION: u64 = 11;
 pub(crate) const STALE_GENERATION: u64 = EXPECTED_GENERATION + 1;
 
-pub(crate) fn logical_request() -> OpsWorkflowCall {
+pub(crate) fn logical_call() -> OpsWorkflowCall {
     let world_ref = reference("logical-world");
     let profile_ref = reference("logical-profile");
-    let mut request = request_base(&world_ref, &profile_ref, OpsProfileKind::Logical);
+    let mut request = call_base(&world_ref, &profile_ref, OpsProfileKind::Logical);
     let mut prior = None;
     for kind in operation_kinds() {
         let operation_id = reference(&format!("logical-operation:{}", kind.as_str()));
@@ -23,10 +23,10 @@ pub(crate) fn logical_request() -> OpsWorkflowCall {
     request
 }
 
-pub(crate) fn single_request(kind: OpsOperationKind, profile_kind: OpsProfileKind) -> OpsWorkflowCall {
+pub(crate) fn single_call(kind: OpsOperationKind, profile_kind: OpsProfileKind) -> OpsWorkflowCall {
     let world_ref = reference("single-world");
     let profile_ref = reference(&format!("single-profile:{}", profile_kind.as_str()));
-    let mut request = request_base(&world_ref, &profile_ref, profile_kind);
+    let mut request = call_base(&world_ref, &profile_ref, profile_kind);
     request.operations.push(OpsOperationCall {
         operation_id: reference(&format!("single-operation:{}", kind.as_str())),
         kind,
@@ -49,7 +49,7 @@ fn add_profile_observation(request: &mut OpsWorkflowCall, profile_kind: OpsProfi
     }
 }
 
-fn request_base(world_ref: &str, profile_ref: &str, profile_kind: OpsProfileKind) -> OpsWorkflowCall {
+fn call_base(world_ref: &str, profile_ref: &str, profile_kind: OpsProfileKind) -> OpsWorkflowCall {
     OpsWorkflowCall {
         schema: WORLD_WORKFLOW_REQUEST_SCHEMA.to_string(),
         request_ref: reference("shell-request"),

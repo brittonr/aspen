@@ -17,11 +17,7 @@ impl RestoreAuthorityVerifierPort for TestRestoreAuthorityVerifier {
         true
     }
 
-    fn verify_restore_authority(
-        &self,
-        claim: &ContinuityRestoreAuthorityClaim,
-        _now_tick: u64,
-    ) -> Result<(), RestoreAdmissionError> {
+    fn verify_restore_authority(&self, claim: &RestoreGrantClaim, _now_tick: u64) -> Result<(), RestoreAdmissionError> {
         if claim.authority_grant_ref == self.allowed_grant_ref {
             Ok(())
         } else {
@@ -37,7 +33,7 @@ impl RestoreSchemaVerifierPort for TestRestoreSchemaVerifier {
         true
     }
 
-    fn verify_restore_schema(&self, claim: &ContinuityRestoreSchemaClaim) -> Result<(), RestoreAdmissionError> {
+    fn verify_restore_schema(&self, claim: &RestoreSchemaClaim) -> Result<(), RestoreAdmissionError> {
         if claim.schema_id == "molten-world-commit-v1" {
             Ok(())
         } else {
@@ -47,16 +43,16 @@ impl RestoreSchemaVerifierPort for TestRestoreSchemaVerifier {
 }
 
 pub fn mint_restore_witnesses(
-    commit: &CanonicalContinuityCommit,
+    commit: &CanonicalCheckpointCommit,
     granted_at_tick: u64,
     expires_at_tick: u64,
     now_tick: u64,
-) -> (VerifiedRestoreAuthorityWitness, VerifiedRestoreSchemaWitness) {
+) -> (VerifiedRestoreGrantProof, VerifiedRestoreSchemaProof) {
     let auth_verifier = TestRestoreAuthorityVerifier {
         allowed_grant_ref: b3('f'),
     };
-    let auth = admit_continuity_restore_authority(
-        &ContinuityRestoreAuthorityClaim {
+    let auth = admit_restore_grant(
+        &RestoreGrantClaim {
             commit_ref: commit.commit_ref.as_str().to_string(),
             namespace_id: "continuity.personal.alice".to_string(),
             requester_ref: b3('1'),
@@ -68,8 +64,8 @@ pub fn mint_restore_witnesses(
         now_tick,
     )
     .expect("mint restore authority witness");
-    let schema = admit_continuity_restore_schema(
-        &ContinuityRestoreSchemaClaim {
+    let schema = admit_restore_schema(
+        &RestoreSchemaClaim {
             commit_ref: commit.commit_ref.as_str().to_string(),
             profile_ref: commit.core.profile.profile_ref.as_str().to_string(),
             schema_id: "molten-world-commit-v1".to_string(),
@@ -81,7 +77,7 @@ pub fn mint_restore_witnesses(
     (auth, schema)
 }
 
-pub fn build_closure_request(commit: &CanonicalContinuityCommit) -> molten_core::world_commit::ClosureRequest {
+pub fn build_closure_request(commit: &CanonicalCheckpointCommit) -> molten_core::world_commit::ClosureRequest {
     molten_core::world_commit::ClosureRequest {
         commit_ref: commit.commit_ref.clone(),
         core: commit.core.clone(),
@@ -138,10 +134,10 @@ fn logical_observations(prolly_root_ref: &str, durable_rev: u64) -> Vec<molten_c
         .collect()
 }
 
-pub fn valid_capture_request(kind: ContinuitySnapshotKind, recheck_rev: u64) -> ContinuitySnapshotCaptureRequest {
+pub fn valid_capture_request(kind: CheckpointKind, recheck_rev: u64) -> CheckpointSealRequest {
     let prolly_root = b3('a');
     let observations = logical_observations(&prolly_root, 7);
-    ContinuitySnapshotCaptureRequest {
+    CheckpointSealRequest {
         kind,
         namespace_id: "continuity.personal.alice".to_string(),
         prolly_root_ref: prolly_root,

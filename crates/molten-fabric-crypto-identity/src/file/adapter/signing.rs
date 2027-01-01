@@ -1,5 +1,12 @@
 use super::*;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum FirstBootKeyGeneration {
+    Allowed,
+    Disabled,
+}
+
 impl<'a> IrohEd25519<'a> {
     pub fn new(
         namespace: &'a molten_node_host::node_state::Scope,
@@ -39,9 +46,11 @@ impl<'a> IrohEd25519<'a> {
         &self,
         purpose: KeyPurpose,
         policy_ref: &str,
-        permit_first_boot_generation: bool,
+        first_boot: FirstBootKeyGeneration,
     ) -> molten_node_host::error::Result<ResolvedProductionKey> {
-        Ok(self.current_key(purpose, policy_ref, permit_first_boot_generation)?.resolved)
+        Ok(self
+            .current_key(purpose, policy_ref, matches!(first_boot, FirstBootKeyGeneration::Allowed))?
+            .resolved)
     }
 
     /// Observes the key leaf once and returns its verified, unrevoked handle together with the key

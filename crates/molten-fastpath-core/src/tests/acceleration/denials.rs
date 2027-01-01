@@ -2,10 +2,10 @@
 //! malformed policy, and the live and production selections that must deny whatever the base
 //! production-admission port reports.
 
-type Decision = crate::acceleration::compose::AccelerationDecision;
+type Decision = crate::acceleration::compose::SelectionDecision;
 type Issue = crate::acceleration::compose::CompatibilityIssue;
 type Capability = crate::acceleration::compose::Capability;
-type Blueprint = crate::acceleration::blueprint::AccelerationDescriptor;
+type Blueprint = crate::acceleration::blueprint::ProfileDescriptor;
 type CapabilityMutation = fn(&mut crate::acceleration::blueprint::CapabilityScope);
 
 const THREE: usize = crate::tests::support::THREE_NODES;
@@ -188,7 +188,7 @@ fn the_unreceipted_port_denies_every_request() {
 
 // r[verify molten.consensus.no_std_raft_and_reliability_kernels]
 #[test]
-fn acceleration_rejections_name_their_family() {
+fn rejections_name_their_family() {
     assert_eq!(
         crate::Rejection::from(Issue::UnsupportedCapability(Capability::DynamicMembership)).to_string(),
         "acceleration-compatibility:unsupported-capability:DynamicMembership"

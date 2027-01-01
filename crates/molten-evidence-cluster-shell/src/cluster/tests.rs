@@ -70,7 +70,7 @@ fn lifecycle_run_receipt_binds_complete_two_node_workflow() {
 }
 
 #[test]
-fn lifecycle_run_receipt_denies_missing_stale_and_stdout_only_evidence() {
+fn lifecycle_run_receipt_denies_missing_stale_and_stdout_only_artifacts() {
     // r[verify molten.testing.cluster_lifecycle_receipt.fail_closed_validation]
     let mut input = lifecycle_input();
     for phase in &mut input.phases {

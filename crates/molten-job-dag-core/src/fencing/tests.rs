@@ -2,16 +2,16 @@ use super::*;
 
 fn claim_req(
     owner_node: &'static str,
-    fence: JobFenceToken,
+    fence: ClaimFenceToken,
     lease_ticks: u64,
     now_tick: u64,
-) -> JobClaimRequest<'static> {
+) -> ClaimRequest<'static> {
     let worker_session = match owner_node {
         "worker-a" => "sess-a",
         "worker-b" => "sess-b",
         _ => "sess-c",
     };
-    JobClaimRequest {
+    ClaimRequest {
         job_ref: "blake3:job-01",
         owner_node,
         worker_session,
@@ -22,9 +22,9 @@ fn claim_req(
 }
 
 fn verify_failover_and_stale_rejection(
-    reg: &mut FencedJobOwnershipRegistry,
-    fence1: JobFenceToken,
-    fence2: JobFenceToken,
+    reg: &mut FencedOwnershipTable,
+    fence1: ClaimFenceToken,
+    fence2: ClaimFenceToken,
 ) {
     // Lease expires at tick 125 -> reclaim returns job to Queued while preserving high-water fence.
     let reclaimed = reg.reclaim_expired(125).expect("reclaim expired");
@@ -33,7 +33,7 @@ fn verify_failover_and_stale_rejection(
     // Stale worker-a cannot reclaim with equal/lower fence1.
     assert_eq!(
         reg.claim_job(claim_req("worker-a", fence1, 25, 126)),
-        Err(JobFenceError::StaleFenceToken {
+        Err(ClaimFenceError::StaleFenceToken {
             job_ref: "blake3:job-01".into(),
             high_water: fence1,
             presented: fence1,
@@ -48,7 +48,7 @@ fn verify_failover_and_stale_rejection(
     // Stale worker-a wakes up and tries to complete or fail the job with fence1 -> REJECTED!
     assert_eq!(
         reg.complete_job("blake3:job-01", "worker-a", fence1, "blake3:stale-receipt", 130),
-        Err(JobFenceError::StaleFenceToken {
+        Err(ClaimFenceError::StaleFenceToken {
             job_ref: "blake3:job-01".into(),
             high_water: fence2,
             presented: fence1,
@@ -56,7 +56,7 @@ fn verify_failover_and_stale_rejection(
     );
     assert_eq!(
         reg.fail_job("blake3:job-01", "worker-a", fence1, "stale failure", 130),
-        Err(JobFenceError::StaleFenceToken {
+        Err(ClaimFenceError::StaleFenceToken {
             job_ref: "blake3:job-01".into(),
             high_water: fence2,
             presented: fence1,
@@ -65,55 +65,55 @@ fn verify_failover_and_stale_rejection(
 }
 
 fn verify_completion_and_terminal_guards(
-    reg: &mut FencedJobOwnershipRegistry,
-    fence1: JobFenceToken,
-    fence2: JobFenceToken,
+    reg: &mut FencedOwnershipTable,
+    fence1: ClaimFenceToken,
+    fence2: ClaimFenceToken,
 ) {
     // Active worker-b completes cleanly with fence2.
     let done = reg
         .complete_job("blake3:job-01", "worker-b", fence2, "blake3:valid-receipt", 135)
         .expect("worker-b completes");
-    assert_eq!(done.phase, JobOwnershipPhase::Completed);
+    assert_eq!(done.phase, OwnershipPhase::Completed);
     assert_eq!(done.last_receipt_ref.as_deref(), Some("blake3:valid-receipt"));
     let _packed = done.to_packed_value();
 
     // Further mutation after terminal Completed is rejected even with higher fence.
-    let fence3 = JobFenceToken {
+    let fence3 = ClaimFenceToken {
         term: 3,
         log_index: 20,
         sequence: 3,
     };
     assert_eq!(
         reg.claim_job(claim_req("worker-c", fence3, 30, 140)),
-        Err(JobFenceError::JobTerminal {
+        Err(ClaimFenceError::JobTerminal {
             job_ref: "blake3:job-01".into(),
-            phase: JobOwnershipPhase::Completed,
+            phase: OwnershipPhase::Completed,
         })
     );
 
     // Rejected calls with now_tick = u64::MAX must NOT poison logical_tick.
     assert!(matches!(
         reg.complete_job("blake3:job-01", "worker-a", fence1, "blake3:stale", u64::MAX),
-        Err(JobFenceError::JobTerminal { .. })
+        Err(ClaimFenceError::JobTerminal { .. })
     ));
     assert!(matches!(
         reg.claim_job(claim_req("worker-c", fence3, 30, u64::MAX)),
-        Err(JobFenceError::EmptyField("lease_ticks"))
+        Err(ClaimFenceError::EmptyField("lease_ticks"))
     ));
     assert_eq!(reg.logical_tick(), 135);
 }
 
 #[test]
-fn fenced_job_registry_rejects_stale_worker_after_failover_and_reclaim() {
-    let mut reg = FencedJobOwnershipRegistry::new();
+fn fenced_registry_rejects_stale_worker_after_failover_and_reclaim() {
+    let mut reg = FencedOwnershipTable::new();
     reg.register_job("blake3:job-01").expect("register job");
 
-    let fence1 = JobFenceToken {
+    let fence1 = ClaimFenceToken {
         term: 1,
         log_index: 10,
         sequence: 1,
     };
-    let fence2 = JobFenceToken {
+    let fence2 = ClaimFenceToken {
         term: 2,
         log_index: 14,
         sequence: 2,
@@ -127,7 +127,7 @@ fn fenced_job_registry_rejects_stale_worker_after_failover_and_reclaim() {
     // Concurrent claim before lease expiry fails.
     assert!(matches!(
         reg.claim_job(claim_req("worker-b", fence2, 25, 115)),
-        Err(JobFenceError::AlreadyHeld { .. })
+        Err(ClaimFenceError::AlreadyHeld { .. })
     ));
 
     verify_failover_and_stale_rejection(&mut reg, fence1, fence2);

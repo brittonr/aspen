@@ -29,7 +29,7 @@ pub fn observe_local_logical_cohort() -> molten_node_host::error::Result<Checkpo
     if let Some(cohort) = cached.as_ref() {
         return Ok(cohort.clone());
     }
-    let cohort = cohort::measure_local_logical_cohort()?;
+    let cohort = cohort::measure_embedded_logical_group()?;
     *cached = Some(cohort.clone());
     Ok(cohort)
 }

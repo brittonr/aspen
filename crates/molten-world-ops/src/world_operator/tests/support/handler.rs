@@ -5,7 +5,7 @@ use super::super::super::*;
 pub(crate) const EXPECTED_PUBLISHED_RECORDS: usize = 4;
 
 #[derive(Debug)]
-pub(crate) struct FixtureHandler {
+pub(crate) struct FixtureAdapter {
     pub(crate) kind: OpsOperationKind,
     pub(crate) owner: OpsComponentOwner,
     pub(crate) preview_calls: usize,
@@ -15,7 +15,7 @@ pub(crate) struct FixtureHandler {
     pub(crate) sensitive_material_present: bool,
 }
 
-impl FixtureHandler {
+impl FixtureAdapter {
     pub(crate) fn new(kind: OpsOperationKind) -> Self {
         Self {
             kind,
@@ -53,7 +53,7 @@ impl FixtureHandler {
     }
 }
 
-impl WorldOperationHandler for FixtureHandler {
+impl WorldOperationHandler for FixtureAdapter {
     fn kind(&self) -> OpsOperationKind {
         self.kind
     }
@@ -127,7 +127,7 @@ pub(crate) struct RecordingPort {
 }
 
 impl WorldWorkflowRecordPort for RecordingPort {
-    fn publish(&mut self, record: &CanonicalWorldOperatorRecord) -> molten_node_host::error::Result<String> {
+    fn publish(&mut self, record: &CanonicalWorkflowRecord) -> molten_node_host::error::Result<String> {
         self.refs.push(record.record_ref.clone());
         Ok(record.record_ref.clone())
     }
@@ -135,11 +135,11 @@ impl WorldWorkflowRecordPort for RecordingPort {
 
 pub(crate) fn fixture_handlers(
     special: Option<(OpsOperationKind, OpsComponentCompletionState)>,
-) -> Vec<FixtureHandler> {
+) -> Vec<FixtureAdapter> {
     super::request::operation_kinds()
         .into_iter()
         .map(|kind| {
-            let mut handler = FixtureHandler::new(kind);
+            let mut handler = FixtureAdapter::new(kind);
             if let Some((special_kind, state)) = special
                 && special_kind == kind
             {
@@ -150,6 +150,6 @@ pub(crate) fn fixture_handlers(
         .collect()
 }
 
-pub(crate) fn handler_refs(handlers: &mut [FixtureHandler]) -> Vec<&mut dyn WorldOperationHandler> {
+pub(crate) fn adapter_refs(handlers: &mut [FixtureAdapter]) -> Vec<&mut dyn WorldOperationHandler> {
     handlers.iter_mut().map(|handler| handler as &mut dyn WorldOperationHandler).collect()
 }

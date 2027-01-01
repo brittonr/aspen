@@ -3,6 +3,42 @@
 use redb::ReadableDatabase;
 use redb::ReadableTable;
 
+macro_rules! impl_pending_intent_recovery_methods {
+    () => {
+        fn abort_pre_effect_intent(
+            &mut self,
+            assignment_id: &str,
+            intent_ref: &str,
+            lifecycle: &mut dyn crate::ExtensionRoleLifecyclePort,
+        ) -> molten_transport_fabric::fabric::BoundaryResult<crate::CurrentAssignment> {
+            self.recover(assignment_id, |record| record.abort(intent_ref, lifecycle))
+        }
+
+        fn reconcile_pending_intent(
+            &mut self,
+            assignment_id: &str,
+            intent_ref: &str,
+            reconciliation: crate::PendingIntentReconciliation<'_>,
+        ) -> molten_transport_fabric::fabric::BoundaryResult<crate::ReconciledAssignment> {
+            self.recover(assignment_id, |record| record.reconcile(intent_ref, reconciliation))
+        }
+    };
+}
+
+macro_rules! impl_quarantine_successor_method {
+    () => {
+        fn initialize_quarantine_successor(
+            &mut self,
+            proposal: &crate::AssignmentProposal,
+            clearance: &crate::QuarantineClearance,
+            fencing: &mut dyn crate::FencingAuthorityPort,
+        ) -> molten_transport_fabric::fabric::BoundaryResult<crate::CurrentAssignment> {
+            let fence = observe_successor_fence(proposal, fencing)?;
+            self.initialize_slot(proposal, Some(QuarantineAdmission { clearance, fence }))
+        }
+    };
+}
+
 mod codec;
 #[path = "persistence/memory.rs"]
 mod inmem;
@@ -46,22 +82,22 @@ impl Redb {
     /// Existing empty or repair-requiring databases fail closed and are never initialized afresh.
     pub fn open(
         root: &molten_local_materialization::local_store::DurableStoreRoot,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Self> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Self> {
         let path = molten_local_materialization::local_store::Locator::parse(STORE_FILE)
-            .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+            .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
         let has_existing_database = root
             .root()
             .entry_kind_optional(&path)
-            .map_err(molten_transport_fabric::fabric::FabricPortError::from)?
+            .map_err(molten_transport_fabric::fabric::BoundaryError::from)?
             .is_some();
         let file = if has_existing_database {
             root.root().open_database_file(&path)
         } else {
             root.root().create_database_file(&path)
         }
-        .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+        .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
         if has_existing_database && file.metadata().map_err(storage_error)?.len() == 0 {
-            return Err(molten_transport_fabric::fabric::FabricPortError::uncertain(
+            return Err(molten_transport_fabric::fabric::BoundaryError::uncertain(
                 "existing assignment database is empty; reconciliation required",
             ));
         }
@@ -88,7 +124,7 @@ impl Redb {
         &mut self,
         proposal: &crate::AssignmentProposal,
         quarantine: Option<QuarantineAdmission<'_>>,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<crate::CurrentAssignment> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<crate::CurrentAssignment> {
         let record = codec::AssignmentRecord::propose(proposal)?;
         let current = record.current()?;
         let bytes = codec::encode_record(&record)?;
@@ -96,7 +132,7 @@ impl Redb {
         {
             let mut table = write.open_table(ASSIGNMENTS).map_err(storage_error)?;
             if table.get(proposal.assignment_id.as_str()).map_err(storage_error)?.is_some() {
-                return Err(molten_transport_fabric::fabric::FabricPortError::storage(
+                return Err(molten_transport_fabric::fabric::BoundaryError::storage(
                     "assignment already exists; initialization cannot overwrite",
                 ));
             }
@@ -107,7 +143,7 @@ impl Redb {
                 .as_ref()
                 .map(|id| {
                     let bytes = table.get(id.as_str()).map_err(storage_error)?.ok_or_else(|| {
-                        molten_transport_fabric::fabric::FabricPortError::malformed("role slot predecessor is missing")
+                        molten_transport_fabric::fabric::BoundaryError::malformed("role slot predecessor is missing")
                     })?;
                     let predecessor = codec::decode_record(bytes.value())?;
                     require_key(&predecessor, id)?;
@@ -137,15 +173,15 @@ impl Redb {
         assignment_id: &str,
         resolve: impl FnOnce(
             &mut codec::AssignmentRecord,
-        ) -> molten_transport_fabric::fabric::FabricPortResult<codec::Resolution<T>>,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<T> {
+        ) -> molten_transport_fabric::fabric::BoundaryResult<codec::Resolution<T>>,
+    ) -> molten_transport_fabric::fabric::BoundaryResult<T> {
         let write = self.database.begin_write().map_err(storage_error)?;
         let resolved;
         {
             let mut table = write.open_table(ASSIGNMENTS).map_err(storage_error)?;
             let mut record = {
                 let bytes = table.get(assignment_id).map_err(storage_error)?.ok_or_else(|| {
-                    molten_transport_fabric::fabric::FabricPortError::storage("assignment missing during recovery")
+                    molten_transport_fabric::fabric::BoundaryError::storage("assignment missing during recovery")
                 })?;
                 codec::decode_record(bytes.value())?
             };

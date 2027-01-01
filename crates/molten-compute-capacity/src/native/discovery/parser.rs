@@ -16,9 +16,9 @@ pub fn probe_from_snapshot(
     config: &super::ProbeConfig,
     revision: u64,
     observed_at: u64,
-) -> molten_transport_fabric::fabric::FabricPortResult<super::ProbedHostCapacity> {
+) -> molten_transport_fabric::fabric::BoundaryResult<super::ProbedHostResources> {
     if revision == 0 || config.offer_ttl_ticks == 0 || config.topology_generation == 0 {
-        return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+        return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
             "probe requires positive revision, topology_generation, and offer_ttl_ticks",
         ));
     }
@@ -45,11 +45,11 @@ pub fn probe_from_snapshot(
         cgroup_v2_delegated: snapshot.cgroup_v2_delegated,
     };
 
-    let inventory_record = inventory.to_preserves().map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+    let inventory_record = inventory.to_preserves().map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
     let inventory_ref = inventory_record.reference;
-    let offer = self::offer::build_canonical_offer(&inventory, &inventory_ref, config, revision, observed_at)?;
+    let offer = self::offer::build_canonical_entry(&inventory, &inventory_ref, config, revision, observed_at)?;
 
-    Ok(super::ProbedHostCapacity {
+    Ok(super::ProbedHostResources {
         offer,
         inventory,
         inventory_ref,

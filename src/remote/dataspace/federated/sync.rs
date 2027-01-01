@@ -141,7 +141,7 @@ impl FederatedDataspaceShell {
         depth: usize,
     ) -> Result<Vec<FederatedShellAction>, FederatedShellError> {
         let depth_u32 = u32::try_from(depth).map_err(|_| {
-            molten_dataspace_core::federated::FederatedDataspaceError::ReconcileDepthExceeded {
+            molten_dataspace_core::federated::FederatedError::ReconcileDepthExceeded {
                 max_depth: molten_dataspace_core::federated::MAX_RECONCILE_DEPTH,
             }
         })?;

@@ -68,7 +68,7 @@ fn cli_migrate_fleet_cob_advance_ref_and_status_end_to_end() {
 }
 
 fn verify_protected_advance_and_status(store_str: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let new_commit = molten_vcs_core::VcsDigest::of_bytes(b"commit-for-molten").to_string();
+    let new_commit = molten_vcs_core::ContentDigest::of_bytes(b"commit-for-molten").to_string();
     assert!(
         crate::support::parse_and_exec_cli(&[
             "aspen-vcs",
@@ -85,9 +85,9 @@ fn verify_protected_advance_and_status(store_str: &str) -> Result<(), Box<dyn st
         .is_err()
     );
 
-    let cairn = molten_vcs_core::VcsDigest::of_bytes(b"cairn-1").to_string();
-    let octet = molten_vcs_core::VcsDigest::of_bytes(b"octet-1").to_string();
-    let ucan = molten_vcs_core::VcsDigest::of_bytes(b"ucan-1").to_string();
+    let cairn = molten_vcs_core::ContentDigest::of_bytes(b"cairn-1").to_string();
+    let octet = molten_vcs_core::ContentDigest::of_bytes(b"octet-1").to_string();
+    let ucan = molten_vcs_core::ContentDigest::of_bytes(b"ucan-1").to_string();
     crate::support::parse_and_exec_cli(&[
         "aspen-vcs",
         "--store-dir",

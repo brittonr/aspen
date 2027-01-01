@@ -39,7 +39,7 @@ fn sample(selector_ref: String) -> Statement {
 }
 
 fn admitted_capability(selector_ref: &str) -> crate::CapabilityAdmissionReceipt {
-    let token = crate::CapabilityToken {
+    let token = crate::GrantToken {
         token_kind: molten_capability_authority_core::credential::claim::CLAIM_TOKEN_KIND.to_string(),
         issuer_ref: local_ref("issuer"),
         holder_ref: local_ref("holder"),
@@ -57,7 +57,7 @@ fn admitted_capability(selector_ref: &str) -> crate::CapabilityAdmissionReceipt 
         delegation_refs: refs("delegation"),
         evidence_refs: refs("token-evidence"),
     };
-    let proofset = crate::CapabilityProofset {
+    let proofset = crate::GrantProofset {
         holder_ref: local_ref("holder"),
         session_ref: local_ref("session"),
         context_ref: local_ref("context"),
@@ -108,7 +108,7 @@ fn admission_input() -> AdmissionInput {
 // r[verify molten.claim_authority.capability_profile]
 // r[verify molten.claim_authority.positive_negative_tests]
 #[test]
-fn admitted_external_claim_binds_capability_ucan_and_basalt_path() {
+fn admitted_external_statement_binds_capability_ucan_and_basalt_path() {
     let admission = admit(&admission_input()).expect("claim admission");
     assert_eq!(admission.decision, molten_capability_authority_core::credential::claim::DECISION_PASS);
     assert!(

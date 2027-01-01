@@ -24,8 +24,8 @@ const TEXT_TOKENS: molten_preserves_core::inspect::TokenScope = molten_preserves
     content_refs: false,
 };
 
-fn traversal_refusal(error: molten_preserves_core::inspect::TraversalError) -> JobDagError {
-    JobDagError::rejected(error.to_string())
+fn traversal_refusal(error: molten_preserves_core::inspect::TraversalError) -> WorkflowError {
+    WorkflowError::rejected(error.to_string())
 }
 
 /// The first ambient job token (`host-path`, `command`, ...) a record label or symbol names, in
@@ -58,14 +58,16 @@ pub(crate) fn ambient_token(value: &PackedValue, order: &impl AmbientTokenOrder)
 
 pub(crate) fn reject_mobile_closure_config(config: &PackedValue, order: &impl AmbientTokenOrder) -> Result<()> {
     match ambient_token(config, order)? {
-        Some(token) => Err(JobDagError::rejected(format!("job stage config contains mobile/ambient token {token}"))),
+        Some(token) => Err(WorkflowError::rejected(format!("job stage config contains mobile/ambient token {token}"))),
         None => Ok(()),
     }
 }
 
 pub(crate) fn reject_worker_ambient_tokens(value: &PackedValue, order: &impl AmbientTokenOrder) -> Result<()> {
     match ambient_token(value, order)? {
-        Some(token) => Err(JobDagError::rejected(format!("job worker request contains mobile/ambient token {token}"))),
+        Some(token) => {
+            Err(WorkflowError::rejected(format!("job worker request contains mobile/ambient token {token}")))
+        }
         None => Ok(()),
     }
 }
@@ -78,10 +80,10 @@ fn contains_text(value: &PackedValue, token: &str) -> Result<bool> {
 
 /// Refuse a submission whose strings, symbols, or record labels name an inline payload token.
 // r[impl molten.blob_ref_jobs.no_inline_large_bytes]
-pub(crate) fn reject_blob_ref_job_inline_tokens(value: &PackedValue) -> Result<()> {
+pub(crate) fn reject_blob_ref_inline_tokens(value: &PackedValue) -> Result<()> {
     for token in INLINE_TOKENS {
         if contains_text(value, token)? {
-            return Err(JobDagError::rejected(format!(
+            return Err(WorkflowError::rejected(format!(
                 "job ref submission must use content refs, found inline token {token}"
             )));
         }

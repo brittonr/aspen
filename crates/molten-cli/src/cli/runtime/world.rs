@@ -90,21 +90,21 @@ pub(crate) fn run_world_command(command: WorldCommand) -> molten::failures::Resu
 
 fn plan_complete(args: WorldPlanArgs) -> molten::failures::Result<()> {
     let request = document::read_world_workflow_request(&args.request)?;
-    let run = molten::world_operator::plan_world_operator_request(&request)?;
+    let run = molten::world_operator::plan_workflow_request(&request)?;
     output::write_plan(&run, &args.out, args.receipt_out.as_deref(), args.summary_out.as_deref())
 }
 
 fn plan_one(kind: OpsOperationKind, args: WorldReadArgs) -> molten::failures::Result<()> {
     let request = document::read_world_workflow_request(&args.request)?;
     require_one_operation(&request, kind)?;
-    let run = molten::world_operator::plan_world_operator_request(&request)?;
+    let run = molten::world_operator::plan_workflow_request(&request)?;
     output::write_plan(&run, &args.plan_out, args.receipt_out.as_deref(), args.summary_out.as_deref())
 }
 
 fn plan_mutation(kind: OpsOperationKind, args: WorldMutationArgs) -> molten::failures::Result<()> {
     let request = document::read_world_workflow_request(&args.request)?;
     require_one_operation(&request, kind)?;
-    let run = molten::world_operator::plan_world_operator_request(&request)?;
+    let run = molten::world_operator::plan_workflow_request(&request)?;
     output::write_plan(&run, &args.plan_out, args.receipt_out.as_deref(), args.summary_out.as_deref())?;
     let Some(submitted_plan_ref) = args.apply_plan_ref else {
         return Ok(());

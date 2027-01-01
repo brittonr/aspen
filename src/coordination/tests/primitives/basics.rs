@@ -35,7 +35,7 @@ pub(in super::super) fn request(
     payload: Option<PackedValue>,
 ) -> PackedValue {
     let (auth, resources, policies) = refs();
-    let fixture_refs = CoordinationRefSlices {
+    let fixture_refs = ControlRefSlices {
         authority_refs: &auth,
         resource_refs: &resources,
         policy_refs: &policies,
@@ -60,7 +60,7 @@ fn coordination_rejects_malformed_content_refs() {
         "blake3:0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef",
         "blake3:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeg",
     ] {
-        let error = coordination_service_manifest_value(&CoordinationServiceManifestInput {
+        let error = coordination_service_manifest_value(&ControlServiceManifestInput {
             service_id: DEFAULT_COORDINATION_SERVICE_ID.to_string(),
             services: vec![SERVICE_LOCK.to_string(), SERVICE_QUEUE.to_string()],
             control_group_ref: invalid.to_string(),
@@ -74,7 +74,7 @@ fn coordination_rejects_malformed_content_refs() {
         .expect_err("malformed manifest ref denied");
         assert!(error.to_string().contains("canonical blake3 content ref"), "unexpected error: {error}");
 
-        let request_error = coordination_request_value(&CoordinationRequestInput {
+        let request_error = coordination_request_value(&ControlRequestInput {
             service: SERVICE_LOCK.to_string(),
             operation: OP_ACQUIRE.to_string(),
             key: "resource:test".to_string(),
@@ -114,7 +114,7 @@ fn lock_acquire_release_stale_fencing_and_duplicate_are_receipted() {
     assert_eq!(duplicate.receipt.preserved_state_ref.as_deref(), Some(duplicate.state_snapshot.state_ref.as_str()));
     assert_eq!(runtime.state.next_fencing_token, 2);
     let parsed_acquire = parse_coordination_request(&acquire).expect("parse acquire");
-    let conflicting = coordination_request_value(&CoordinationRequestInput {
+    let conflicting = coordination_request_value(&ControlRequestInput {
         service: SERVICE_LOCK.to_string(),
         operation: OP_ACQUIRE.to_string(),
         key: "resource:conflict".to_string(),
@@ -186,7 +186,7 @@ fn queue_fifo_duplicate_overflow_and_resource_denial_are_receipted() {
 
     let (auth, _resources, policies) = refs();
     let empty_resources = Vec::new();
-    let denied_refs = CoordinationRefSlices {
+    let denied_refs = ControlRefSlices {
         authority_refs: &auth,
         resource_refs: &empty_resources,
         policy_refs: &policies,

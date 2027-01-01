@@ -81,20 +81,20 @@ fn the_command_screen_classifies_only_commands_that_do_not_parse() {
     let payload =
         molten_preserves_core::build::record("mystery-payload-v1", vec![molten_preserves_core::build::string("x")]);
     let flagged = super::support::envelope_for(&runtime, "client:screen", 2, payload.clone());
-    let flagged =
-        crate::roster::propose_control_registry_transition_core(&runtime, &flagged, &FlagEverything).expect("flagged");
+    let flagged = crate::roster::propose_control_registry_transition_kernel(&runtime, &flagged, &FlagEverything)
+        .expect("flagged");
     assert_eq!(flagged.proposal.registry_receipt.diagnostics, vec![
         "non-control-plane payload rejected from Raft".to_owned()
     ]);
     let unknown = super::support::envelope_for(&runtime, "client:screen", 2, payload);
     let unknown =
-        crate::roster::propose_control_registry_transition_core(&runtime, &unknown, &super::support::LabelScreen)
+        crate::roster::propose_control_registry_transition_kernel(&runtime, &unknown, &super::support::LabelScreen)
             .expect("unknown");
     assert_eq!(unknown.proposal.registry_receipt.diagnostics, vec!["unknown Raft command schema".to_owned()]);
 }
 
 #[test]
-fn pure_transition_core_denies_invalid_command_without_mutating_runtime() {
+fn pure_transition_kernel_denies_invalid_command_without_mutating_runtime() {
     let runtime = super::support::fresh_runtime();
     let prior_state_ref = runtime.state.state_ref.clone();
     let prior_committed_index = runtime.committed_index;
@@ -102,7 +102,7 @@ fn pure_transition_core_denies_invalid_command_without_mutating_runtime() {
         molten_preserves_core::build::record("actor-message-v1", vec![molten_preserves_core::build::string("hello")]);
     let envelope = super::support::envelope_for(&runtime, "client:pure-bad", 1, actor_message);
     let transition =
-        crate::roster::propose_control_registry_transition_core(&runtime, &envelope, &super::support::LabelScreen)
+        crate::roster::propose_control_registry_transition_kernel(&runtime, &envelope, &super::support::LabelScreen)
             .expect("pure deny transition");
     assert_eq!(transition.proposal.decision, "deny");
     assert!(transition.state_after.is_none());

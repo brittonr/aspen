@@ -44,7 +44,7 @@ fn command(operation: &str, namespace: &str, name: &str, target: Option<&str>) -
     .expect("golden command")
 }
 
-fn runtime_refs(runtime: &ControlRegistryRuntime, refs: &mut Vec<String>) {
+fn registry_refs(runtime: &ControlRegistryRuntime, refs: &mut Vec<String>) {
     refs.push(runtime.manifest.manifest_ref.clone());
     refs.push(runtime.state.state_ref.clone());
     refs.extend(runtime.log_entries.iter().map(|entry| entry.entry_ref.clone()));
@@ -207,9 +207,9 @@ fn placement_steps(refs: &mut Vec<String>) {
 fn control_registry_refs_match_the_pre_extraction_encoding() {
     let mut runtime = run_control_registry_fixture().expect("fixture");
     let mut refs = Vec::new();
-    runtime_refs(&runtime, &mut refs);
+    registry_refs(&runtime, &mut refs);
     proposal_steps(&mut runtime, &mut refs);
-    runtime_refs(&runtime, &mut refs);
+    registry_refs(&runtime, &mut refs);
     read_steps(&runtime, &mut refs);
     snapshot_steps(&runtime, &mut refs);
     engine_steps(&runtime, &mut refs);

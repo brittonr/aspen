@@ -1,7 +1,7 @@
 fn seed_lease_with_cgroup(
     state_dir: &std::path::Path,
     cgroup_dir: &std::path::Path,
-) -> (molten::compute_capacity::ProbedHostCapacity, String) {
+) -> (molten::compute_capacity::ProbedHostResources, String) {
     super::super::actions::claim::run_reserve(&super::super::input::ComputeReserveArgs {
         view: String::from("view:host-cpu-ram"),
         pools: vec![format!("pool:host-ram={}", 16 * 1_024 * 1_024)],

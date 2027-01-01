@@ -7,8 +7,8 @@ use crate::denial::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-fn snapshot_error(message: &str) -> DataspaceError {
-    DataspaceError::Snapshot(message.to_string())
+fn snapshot_error(message: &str) -> KernelError {
+    KernelError::Snapshot(message.to_string())
 }
 
 impl RuntimeSnapshot {

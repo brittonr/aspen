@@ -1,16 +1,16 @@
-//! SQL script builders for [`super::DoltLiteProcessOracle`].
+//! SQL script builders for [`super::DoltLiteRunner`].
 
 use molten_core::world_state_oracle::*;
 
 use super::*;
 
-pub(super) fn state_script(request: &OracleCaseRequest, include_commit: bool) -> String {
-    let mut sql = base_state_script(request, include_commit);
+pub(super) fn ledger_sql(request: &ExternalCaseRequest, include_commit: bool) -> String {
+    let mut sql = base_ledger_sql(request, include_commit);
     sql.push_str(&read_script(ExternalOutcome::EqualState));
     sql
 }
 
-pub(super) fn base_state_script(request: &OracleCaseRequest, include_commit: bool) -> String {
+pub(super) fn base_ledger_sql(request: &ExternalCaseRequest, include_commit: bool) -> String {
     let mut sql = setup_prefix();
     sql.push_str("CREATE TABLE semantic_state (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;\n");
     for index in &request.mutation_order {
@@ -27,8 +27,8 @@ pub(super) fn base_state_script(request: &OracleCaseRequest, include_commit: boo
     sql
 }
 
-pub(super) fn branch_script(request: &OracleCaseRequest) -> String {
-    let mut sql = base_state_script(request, true);
+pub(super) fn branch_script(request: &ExternalCaseRequest) -> String {
+    let mut sql = base_ledger_sql(request, true);
     sql.push_str("SELECT dolt_branch('feature');\nSELECT dolt_checkout('feature');\n");
     if let Some(row) = request.rows.first() {
         sql.push_str(&format!(
@@ -42,14 +42,14 @@ pub(super) fn branch_script(request: &OracleCaseRequest) -> String {
     sql
 }
 
-pub(super) fn gc_script(request: &OracleCaseRequest) -> String {
-    let mut sql = base_state_script(request, true);
+pub(super) fn gc_script(request: &ExternalCaseRequest) -> String {
+    let mut sql = base_ledger_sql(request, true);
     sql.push_str("SELECT dolt_gc();\n");
     sql.push_str(&read_script(ExternalOutcome::Applied));
     sql
 }
 
-pub(super) fn detached_setup_script(request: &OracleCaseRequest) -> String {
+pub(super) fn detached_setup_script(request: &ExternalCaseRequest) -> String {
     let mut sql = setup_prefix();
     sql.push_str("CREATE TABLE semantic_state (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;\n");
     for row in &request.rows {
@@ -78,7 +78,7 @@ pub(super) fn read_script(outcome: ExternalOutcome) -> String {
     )
 }
 
-pub(super) fn denial_script(case: ExternalCaseKind, request: &OracleCaseRequest) -> String {
+pub(super) fn denial_script(case: ExternalCaseKind, request: &ExternalCaseRequest) -> String {
     match case {
         ExternalCaseKind::RemoteDisabled => "SELECT dolt_clone('file:///oracle-denied');\n".to_string(),
         ExternalCaseKind::RowIdRejected => {

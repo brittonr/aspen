@@ -106,11 +106,11 @@ impl TimerClockAdapter for LiveClockAdapter {
         super::TimeDomain::Monotonic
     }
 
-    fn now_ticks(&mut self) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
-        Ok(self.observe_monotonic().map_err(molten_transport_fabric::fabric::FabricPortError::from)?.ticks)
+    fn now_ticks(&mut self) -> molten_transport_fabric::fabric::BoundaryResult<u64> {
+        Ok(self.observe_monotonic().map_err(molten_transport_fabric::fabric::BoundaryError::from)?.ticks)
     }
 
-    fn await_ticks(&mut self, target_ticks: u64) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
+    fn await_ticks(&mut self, target_ticks: u64) -> molten_transport_fabric::fabric::BoundaryResult<u64> {
         let wait_deadline = TickDeadline::after(self, LIVE_CONFORMANCE_TIMEOUT_MILLIS * NANOS_PER_MILLISECOND)?;
         let wait_slice = std::time::Duration::from_micros(LIVE_WAIT_SLICE_MICROS);
         loop {
@@ -119,7 +119,7 @@ impl TimerClockAdapter for LiveClockAdapter {
                 return Ok(now);
             }
             if wait_deadline.is_expired(self)? {
-                return Err(molten_transport_fabric::fabric::FabricPortError::Timeout {
+                return Err(molten_transport_fabric::fabric::BoundaryError::Timeout {
                     message: format!(
                         "live timer did not reach {target_ticks} within {} milliseconds",
                         LIVE_CONFORMANCE_TIMEOUT_MILLIS
@@ -143,9 +143,9 @@ impl TickDeadline {
     pub fn after(
         clock: &mut impl TimerClockAdapter,
         timeout_ticks: u64,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Self> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Self> {
         let deadline_ticks = clock.now_ticks()?.checked_add(timeout_ticks).ok_or_else(|| {
-            molten_transport_fabric::fabric::FabricPortError::malformed("tick deadline overflows the clock domain")
+            molten_transport_fabric::fabric::BoundaryError::malformed("tick deadline overflows the clock domain")
         })?;
         Ok(Self { deadline_ticks })
     }
@@ -153,14 +153,14 @@ impl TickDeadline {
     pub fn remaining_ticks(
         &self,
         clock: &mut impl TimerClockAdapter,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<u64> {
         Ok(self.deadline_ticks.saturating_sub(clock.now_ticks()?))
     }
 
     pub fn is_expired(
         &self,
         clock: &mut impl TimerClockAdapter,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<bool> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<bool> {
         Ok(self.remaining_ticks(clock)? == 0)
     }
 }

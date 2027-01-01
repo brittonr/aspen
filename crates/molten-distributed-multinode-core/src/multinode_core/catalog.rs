@@ -73,15 +73,28 @@ pub struct VmFailureReproExport {
     pub value: IoValue,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum ReproBundleRole {
+    DiagnosticOnly,
+    GateEvidence,
+}
+
+impl ReproBundleRole {
+    pub const fn is_diagnostic_only(self) -> bool {
+        matches!(self, Self::DiagnosticOnly)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GeneratedDistributedCase {
+pub struct GeneratedClusterCase {
     pub case_id: String,
     pub invariant_name: String,
     pub simulation: crate::distributed_core::SimulationInput,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GeneratedDistributedRepro {
+pub struct GeneratedClusterRepro {
     pub decision: String,
     pub diagnostics: Vec<String>,
     pub case_ref: String,

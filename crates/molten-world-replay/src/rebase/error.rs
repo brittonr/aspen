@@ -1,7 +1,7 @@
 /// Fail-closed validation and planning errors for policy-rebase early cutoff.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[octet::sealed_enum]
-pub enum PolicyRebaseError {
+pub enum RuleRecutFailure {
     InvalidDigest {
         field: &'static str,
         value: String,
@@ -48,7 +48,7 @@ pub enum PolicyRebaseError {
     },
 }
 
-impl std::fmt::Display for PolicyRebaseError {
+impl std::fmt::Display for RuleRecutFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidDigest { field, value } => {
@@ -105,4 +105,4 @@ impl std::fmt::Display for PolicyRebaseError {
     }
 }
 
-impl std::error::Error for PolicyRebaseError {}
+impl std::error::Error for RuleRecutFailure {}

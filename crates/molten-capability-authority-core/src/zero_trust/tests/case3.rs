@@ -6,13 +6,13 @@ use super::*;
 
 // r[verify molten.authority.ephemeral_hardware_attested_leases]
 #[test]
-fn t3_ephemeral_capability_lease_enforces_900s_ttl_non_constructible_attestation_and_denies_standing() {
+fn t3_ephemeral_lease_enforces_900s_ttl_non_constructible_attestation_and_denies_standing() {
     let now_secs = 1_700_000_000;
     let oracle = TestHwAttestationOracle {
         is_hardware_backed: true,
         secret_tag: [0xA1, 0xB2, 0xC3, 0xD4],
     };
-    let req = EphemeralCapabilityLeaseRequest {
+    let req = EphemeralLeaseRequest {
         principal_ref: b3('1'),
         holder_ref: b3('2'),
         revocation_ref: b3('3'),
@@ -39,7 +39,7 @@ fn t3_ephemeral_capability_lease_enforces_900s_ttl_non_constructible_attestation
 
     // Positive: Valid verified hardware attestation witness admits <= 900s lease.
     let witness = oracle.mint(HardwareAttestationRootKind::IphoneSecureEnclaveFaceId, &digest, now_secs - 5, now_secs);
-    let (lease, receipt) = admit_ephemeral_capability_lease(&req, Some(&witness), &[]).expect("valid lease admits");
+    let (lease, receipt) = admit_ephemeral_lease(&req, Some(&witness), &[]).expect("valid lease admits");
     assert_eq!(lease.expires_at_secs(), now_secs + 900);
     assert_eq!(receipt.ttl_secs, 900);
 
@@ -47,7 +47,7 @@ fn t3_ephemeral_capability_lease_enforces_900s_ttl_non_constructible_attestation
     let mut standing = req.clone();
     standing.is_standing_credential = true;
     assert_eq!(
-        admit_ephemeral_capability_lease(&standing, Some(&witness), &[]),
+        admit_ephemeral_lease(&standing, Some(&witness), &[]),
         Err(EphemeralLeaseError::StandingCredentialForbidden)
     );
 
@@ -55,7 +55,7 @@ fn t3_ephemeral_capability_lease_enforces_900s_ttl_non_constructible_attestation
     let mut over_ttl = req.clone();
     over_ttl.requested_ttl_secs = 901;
     assert_eq!(
-        admit_ephemeral_capability_lease(&over_ttl, Some(&witness), &[]),
+        admit_ephemeral_lease(&over_ttl, Some(&witness), &[]),
         Err(EphemeralLeaseError::TtlExceedsFifteenMinuteCeiling {
             requested_secs: 901,
             max_secs: 900,
@@ -63,14 +63,11 @@ fn t3_ephemeral_capability_lease_enforces_900s_ttl_non_constructible_attestation
     );
 
     // Negative 4: Missing attestation witness (`None`) MUST deny fail-closed.
-    assert_eq!(
-        admit_ephemeral_capability_lease(&req, None, &[]),
-        Err(EphemeralLeaseError::MissingHardwareAttestationWitness)
-    );
+    assert_eq!(admit_ephemeral_lease(&req, None, &[]), Err(EphemeralLeaseError::MissingHardwareAttestationWitness));
 
     // Negative 5: Revoked principal/lease denies fail-closed.
     assert_eq!(
-        admit_ephemeral_capability_lease(&req, Some(&witness), &[b3('3')]),
+        admit_ephemeral_lease(&req, Some(&witness), &[b3('3')]),
         Err(EphemeralLeaseError::LeaseOrPrincipalRevoked)
     );
 }

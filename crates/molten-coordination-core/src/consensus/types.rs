@@ -22,9 +22,9 @@ impl RaftFenceToken {
 }
 
 /// Deterministic command committed through Raft and applied via
-/// [`super::ReplicatedCoordinationState::apply_committed`].
+/// [`super::ReplicatedControlState::apply_committed`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ReplicatedCoordinationCommand {
+pub enum ReplicatedControlCommand {
     /// Acquire a distributed mutex lock with an explicit logical lease TTL.
     AcquireLock {
         key: String,
@@ -171,9 +171,9 @@ impl ExpiredLeasesSummary {
     }
 }
 
-/// Deterministic outcome returned by [`super::ReplicatedCoordinationState::apply_committed`].
+/// Deterministic outcome returned by [`super::ReplicatedControlState::apply_committed`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ReplicatedCoordinationOutcome {
+pub enum ReplicatedControlOutcome {
     LockGranted {
         key: String,
         owner: String,

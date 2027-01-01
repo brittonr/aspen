@@ -7,12 +7,12 @@ pub(super) fn content_ref(digit: char) -> String {
 
 /// Committed state on basis `a` at `now`, holding a lock and a leader term that expire at the given
 /// ticks.
-pub(super) fn leased_state(now: u64, lock_expiry: u64, election_expiry: u64) -> crate::committed::CoordinationState {
-    let mut state = crate::committed::CoordinationState {
+pub(super) fn leased_state(now: u64, lock_expiry: u64, election_expiry: u64) -> crate::committed::ControlState {
+    let mut state = crate::committed::ControlState {
         next_fencing_token: 3,
         time_basis_ref: content_ref('a'),
         time_ticks: now,
-        ..crate::committed::CoordinationState::default()
+        ..crate::committed::ControlState::default()
     };
     state.locks.insert("resource:lock".to_owned(), crate::committed::LockState {
         owner: "holder".to_owned(),

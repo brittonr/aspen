@@ -12,7 +12,7 @@ pub struct LocalPolicy {
 pub struct PolicyPort<'a> {
     policy: &'a LocalPolicy,
     policy_ref: String,
-    proofset: &'a crate::capabilities_core::CapabilityProofset,
+    proofset: &'a crate::capabilities_core::GrantProofset,
     origins: &'a std::cell::RefCell<Vec<crate::mesh::transfer::quarantine::QuarantinedObject>>,
     remaining_bytes: u64,
     evidence_values: Vec<preserves::IOValue>,
@@ -21,7 +21,7 @@ pub struct PolicyPort<'a> {
 pub struct PolicyInput<'a, 'm> {
     pub manifest: &'m super::Manifest,
     pub policy: &'a LocalPolicy,
-    pub proofset: &'a crate::capabilities_core::CapabilityProofset,
+    pub proofset: &'a crate::capabilities_core::GrantProofset,
     pub origins: &'a std::cell::RefCell<Vec<crate::mesh::transfer::quarantine::QuarantinedObject>>,
 }
 
@@ -101,7 +101,7 @@ impl<'a> PolicyPort<'a> {
 
     fn capability(&self, subject: &crate::mesh::transfer::import::LocalSubject<'_>) -> crate::failures::Result<String> {
         let receipt =
-            crate::capabilities_core::admit_capability(self.proofset, &crate::capabilities_core::CapabilityRequest {
+            crate::capabilities_core::admit_capability(self.proofset, &crate::capabilities_core::GrantRequest {
                 holder_ref: self.proofset.holder_ref.clone(),
                 session_ref: self.proofset.session_ref.clone(),
                 context_ref: self.proofset.context_ref.clone(),

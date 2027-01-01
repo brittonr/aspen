@@ -18,11 +18,11 @@ use crate::prelude::*;
 /// [`StrictDecodeError`]: bytes no Preserves reader accepts are `Preserves` failures; parseable
 /// bytes that are not the canonical encoding of their value, or exceed a limit, are denials.
 pub fn strict_canonical_decode(bytes: &[u8]) -> Result<PackedValue> {
-    decode_canonical(bytes, &DecodeLimits::IN_MEMORY).map_err(|error| DataspaceError::Decode(StrictDecodeError(error)))
+    decode_canonical(bytes, &DecodeLimits::IN_MEMORY).map_err(|error| KernelError::Decode(StrictDecodeError(error)))
 }
 
-fn snapshot_error(message: String) -> DataspaceError {
-    DataspaceError::Snapshot(message)
+fn snapshot_error(message: String) -> KernelError {
+    KernelError::Snapshot(message)
 }
 
 impl RuntimeSnapshot {

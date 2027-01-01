@@ -70,7 +70,7 @@ pub fn parse_snapshot_authority_check(predicate: &str, label: &str) -> Result<Sn
         SNAPSHOT_AUTHORITY_PREDICATE => false,
         SNAPSHOT_AUTHORITY_V1_PREDICATE => true,
         _ => {
-            return Err(DataspaceError::Predicate(format!("unsupported snapshot authority predicate {predicate}")));
+            return Err(KernelError::Predicate(format!("unsupported snapshot authority predicate {predicate}")));
         }
     };
     if is_v1 && label == LEGACY_READABLE_ASSERTIONS_LABEL {
@@ -79,7 +79,7 @@ pub fn parse_snapshot_authority_check(predicate: &str, label: &str) -> Result<Sn
     SnapshotAuthorityCheck::ALL
         .into_iter()
         .find(|check| check.label() == label)
-        .ok_or_else(|| DataspaceError::Predicate(format!("unsupported snapshot authority check {label}")))
+        .ok_or_else(|| KernelError::Predicate(format!("unsupported snapshot authority check {label}")))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

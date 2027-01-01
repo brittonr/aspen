@@ -49,8 +49,8 @@ pub(super) fn make_bounds() -> MeshPoolBounds {
     }
 }
 
-pub(super) fn direct_lan_config(max_ingress_conns: u32, io_timeout_ms: u64) -> PeerPoolConfig {
-    PeerPoolConfig {
+pub(super) fn direct_lan_config(max_ingress_conns: u32, io_timeout_ms: u64) -> PeerHubConfig {
+    PeerHubConfig {
         bounds: make_bounds(),
         initial_generation: MeshGeneration::new(1).expect("gen 1"),
         profile_mode: ProfileMode::DirectLanStrict,

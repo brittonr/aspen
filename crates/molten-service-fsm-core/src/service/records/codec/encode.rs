@@ -31,7 +31,7 @@ fn u64_field(label: &str, value: u64) -> PackedValue {
 
 // r[impl molten.sam_service_records_ledger.spec.explicit_boundaries]
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn service_manifest_value(input: &ServiceManifestInput) -> Result<PackedValue> {
+pub fn unit_manifest_value(input: &UnitManifestInput) -> Result<PackedValue> {
     validate_manifest_input(input)?;
     Ok(record("service-manifest-v1", vec![
         string(SERVICE_MANIFEST_SCHEMA),
@@ -54,7 +54,7 @@ pub fn service_manifest_value(input: &ServiceManifestInput) -> Result<PackedValu
     ]))
 }
 
-pub fn service_demand_value(input: &ServiceDemandInput) -> Result<PackedValue> {
+pub fn unit_demand_value(input: &UnitDemandInput) -> Result<PackedValue> {
     validate_demand_input(input)?;
     Ok(record("service-demand-v1", vec![
         string(SERVICE_DEMAND_SCHEMA),
@@ -67,7 +67,7 @@ pub fn service_demand_value(input: &ServiceDemandInput) -> Result<PackedValue> {
     ]))
 }
 
-pub fn service_status_value(input: &ServiceStatusInput) -> Result<PackedValue> {
+pub fn unit_status_value(input: &UnitStatusInput) -> Result<PackedValue> {
     validate_status_input(input)?;
     Ok(record("service-status-v1", vec![
         string(SERVICE_STATUS_SCHEMA),
@@ -85,7 +85,7 @@ pub fn service_status_value(input: &ServiceStatusInput) -> Result<PackedValue> {
     ]))
 }
 
-pub fn service_supervisor_value(input: &ServiceSupervisorInput) -> Result<PackedValue> {
+pub fn unit_supervisor_value(input: &UnitSupervisorInput) -> Result<PackedValue> {
     validate_supervisor_input(input)?;
     Ok(record("service-supervisor-v1", vec![
         string(SERVICE_SUPERVISOR_SCHEMA),
@@ -98,7 +98,7 @@ pub fn service_supervisor_value(input: &ServiceSupervisorInput) -> Result<Packed
     ]))
 }
 
-pub fn service_link_value(input: &ServiceLinkInput) -> Result<PackedValue> {
+pub fn unit_link_value(input: &UnitLinkInput) -> Result<PackedValue> {
     validate_link_input(input)?;
     Ok(record("service-link-v1", vec![
         string(SERVICE_LINK_SCHEMA),
@@ -111,7 +111,7 @@ pub fn service_link_value(input: &ServiceLinkInput) -> Result<PackedValue> {
     ]))
 }
 
-pub fn service_monitor_value(input: &ServiceMonitorInput) -> Result<PackedValue> {
+pub fn unit_monitor_value(input: &UnitMonitorInput) -> Result<PackedValue> {
     validate_monitor_input(input)?;
     Ok(record("service-monitor-v1", vec![
         string(SERVICE_MONITOR_SCHEMA),
@@ -124,7 +124,7 @@ pub fn service_monitor_value(input: &ServiceMonitorInput) -> Result<PackedValue>
     ]))
 }
 
-pub fn service_restart_policy_value(input: &ServiceRestartPolicyInput) -> Result<PackedValue> {
+pub fn unit_restart_policy_value(input: &UnitRestartPolicyInput) -> Result<PackedValue> {
     validate_restart_policy_input(input)?;
     Ok(record("service-restart-policy-v1", vec![
         string(SERVICE_RESTART_POLICY_SCHEMA),
@@ -137,7 +137,7 @@ pub fn service_restart_policy_value(input: &ServiceRestartPolicyInput) -> Result
     ]))
 }
 
-pub fn service_restart_decision_value(input: &ServiceRestartDecisionInput) -> Result<PackedValue> {
+pub fn unit_restart_decision_value(input: &UnitRestartDecisionInput) -> Result<PackedValue> {
     validate_restart_decision_input(input)?;
     Ok(record("service-restart-decision-v1", vec![
         string(SERVICE_RESTART_DECISION_SCHEMA),
@@ -157,7 +157,7 @@ pub fn service_restart_decision_value(input: &ServiceRestartDecisionInput) -> Re
     ]))
 }
 
-pub fn service_lifecycle_receipt_value(input: &ServiceLifecycleReceiptInput) -> Result<PackedValue> {
+pub fn unit_lifecycle_receipt_value(input: &UnitLifecycleReceiptInput) -> Result<PackedValue> {
     validate_lifecycle_input(input)?;
     Ok(record("service-lifecycle-receipt-v1", vec![
         string(SERVICE_LIFECYCLE_RECEIPT_SCHEMA),
@@ -175,7 +175,7 @@ pub fn service_lifecycle_receipt_value(input: &ServiceLifecycleReceiptInput) -> 
     ]))
 }
 
-pub fn service_cleanup_receipt_value(input: &ServiceCleanupReceiptInput) -> Result<PackedValue> {
+pub fn unit_cleanup_receipt_value(input: &UnitCleanupReceiptInput) -> Result<PackedValue> {
     validate_cleanup_input(input)?;
     Ok(record("service-cleanup-receipt-v1", vec![
         string(SERVICE_CLEANUP_RECEIPT_SCHEMA),

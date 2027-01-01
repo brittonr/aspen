@@ -81,21 +81,21 @@ fn profile_refs(profile: &ReplicaProfile) -> [(&str, &'static str); PROFILE_REFS
 /// Admit a replica profile for a group of `voter_count` static voters.
 // r[impl molten.consensus.live_raft_static_voter_counts]
 pub fn validate_profile(profile: &ReplicaProfile, voter_count: StaticVoterCount) -> crate::denial::Result<()> {
-    validate_profile_for_engine(profile, RaftEngineProfile::Static(voter_count), voter_count.voters())
+    validate_profile_for_engine(profile, EngineProfile::Static(voter_count), voter_count.voters())
 }
 
 /// Admit a replica profile for `live-raft-dynamic-v1` with `initial_voting_count` voting members.
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 pub fn validate_dynamic_profile(profile: &ReplicaProfile, initial_voting_count: u32) -> crate::denial::Result<()> {
-    if !RaftEngineProfile::Dynamic.admits_voting_count(initial_voting_count) {
+    if !EngineProfile::Dynamic.admits_voting_count(initial_voting_count) {
         return Err(crate::denial::ReplicaError::Denied("dynamic Raft voting count is outside the admitted range"));
     }
-    validate_profile_for_engine(profile, RaftEngineProfile::Dynamic, initial_voting_count)
+    validate_profile_for_engine(profile, EngineProfile::Dynamic, initial_voting_count)
 }
 
 fn validate_profile_for_engine(
     profile: &ReplicaProfile,
-    engine_profile: RaftEngineProfile,
+    engine_profile: EngineProfile,
     voting_count: u32,
 ) -> crate::denial::Result<()> {
     for (reference, label) in profile_refs(profile) {

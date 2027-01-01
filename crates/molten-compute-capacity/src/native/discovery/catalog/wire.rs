@@ -1,9 +1,9 @@
-//! Fail-closed validation and canonical compact JSON encoding for [`FleetComputeOfferV1`].
+//! Fail-closed validation and canonical compact JSON encoding for [`FleetResourceOfferV1`].
 
 const BLAKE3_PREFIX: &str = "blake3:";
 const BLAKE3_HEX_LEN: usize = 64;
 
-impl super::FleetComputeOfferV1 {
+impl super::FleetResourceOfferV1 {
     /// Validate every Kiln structural and numeric bound fail-closed.
     ///
     /// # Errors
@@ -151,7 +151,7 @@ impl super::FleetComputeOfferV1 {
         out.push_kv_u64("free_memory_mib", self.free_memory_mib, false);
         out.push_kv_u64("total_memory_mib", self.total_memory_mib, false);
         out.push_kv_u64("free_storage_mib", self.free_storage_mib, false);
-        out.push_kv_bool("cgroup_v2_delegated", self.cgroup_v2_delegated, false);
+        out.push_kv_bool("cgroup_v2_delegated", self.cgroup_v2_delegated);
         self.push_accelerators_json(&mut out);
         push_str_array_field(&mut out, "warm_model_digests", &self.warm_model_digests);
         push_str_array_field(&mut out, "kv_cache_prefixes", &self.kv_cache_prefixes);
@@ -176,7 +176,7 @@ impl super::FleetComputeOfferV1 {
             out.push_kv_u64("vram_total_mib", accel.vram_total_mib, false);
             out.push_kv_u64("vram_used_mib", accel.vram_used_mib, false);
             out.push_kv_u64("compute_util_permille", u64::from(accel.compute_util_permille), false);
-            out.push_kv_bool("unified_memory_pool", accel.unified_memory_pool, false);
+            out.push_kv_bool("unified_memory_pool", accel.unified_memory_pool);
             out.push_kv_str("hotplug_state", accel.hotplug_state.as_str(), false);
             out.push_kv_u64("generation_epoch", accel.generation_epoch, false);
             out.push('}');
@@ -195,7 +195,7 @@ impl super::FleetComputeOfferV1 {
             out.push_kv_str("transport", link.transport.as_str(), false);
             out.push_kv_u64("mtu_bytes", u64::from(link.mtu_bytes), false);
             out.push_kv_u64("bandwidth_gbps", u64::from(link.bandwidth_gbps), false);
-            out.push_kv_bool("healthy", link.healthy, false);
+            out.push_kv_bool("healthy", link.healthy);
             out.push('}');
         }
         out.push(']');
@@ -211,7 +211,7 @@ impl super::FleetComputeOfferV1 {
             out.push_kv_str("id", &view.id, true);
             out.push_kv_str("granularity", &view.granularity, false);
             push_str_array_field(out, "backing_pools", &view.backing_pools);
-            out.push_kv_bool("is_grouping_enforced", view.is_grouping_enforced, false);
+            out.push_kv_bool("is_grouping_enforced", view.is_grouping_enforced);
             out.push('}');
         }
         out.push(']');

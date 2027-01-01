@@ -48,7 +48,7 @@ pub struct Input<'a> {
     pub now: u64,
     pub head_ref: &'a str,
     pub manifest_ref: &'a str,
-    pub dag: &'a crate::dag_sync::DagSyncOutcome,
+    pub dag: &'a crate::dag_sync::GraphTransferOutcome,
 }
 
 pub struct Ports<'a> {

@@ -22,7 +22,7 @@
 //! selected-sequence profile admission ([`graph::SequenceAdmission`], bound to the shell registry
 //! whose source text is the profile's signature), and the value-order name of a refused ambient
 //! token ([`graph::AmbientTokenOrder`], bound to the shell's `IOValue` walk). Every refusal is a
-//! typed [`denial::JobDagError`] that the shell converts with `Failure::from_kernel`.
+//! typed [`denial::WorkflowError`] that the shell converts with `Failure::from_kernel`.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
 
 extern crate alloc;

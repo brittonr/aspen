@@ -16,13 +16,13 @@ pub const NESTED_PRESERVES_PREFIX: &str = "preserves error: ";
 /// Why the service FSM kernel denied an input.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ServiceFsmError {
+pub enum KernelError {
     /// A record reader denial.
     View(molten_preserves_core::view::ViewError),
     /// A collection or count bound denial.
     Bound(molten_preserves_core::bounded::BoundError),
     /// A dataspace kernel denial, kept with its own class and message.
-    Dataspace(molten_dataspace_core::denial::DataspaceError),
+    Dataspace(molten_dataspace_core::denial::KernelError),
     /// A string that is not a canonical `blake3:` content reference.
     ContentRef {
         value: String,
@@ -46,7 +46,7 @@ pub enum ServiceFsmError {
     Malformed(String),
 }
 
-impl ServiceFsmError {
+impl KernelError {
     /// The message the shell's `Failure` renders, prefix included. Some shell messages nested a
     /// rendered failure inside their own text, so the kernel reproduces it byte for byte.
     pub fn shell_display(&self) -> String {
@@ -60,13 +60,10 @@ impl ServiceFsmError {
 
 /// Validates a canonical `blake3:` content reference, denying with the shell's message.
 pub fn validate_content_ref(value: &str) -> Result<()> {
-    molten_preserves_core::identity::validate_ref(value).map_err(|error| ServiceFsmError::ContentRef {
-        value: value.to_string(),
-        error,
-    })
+    molten_dataspace_core::denial::validate_content_ref(value).map_err(KernelError::Dataspace)
 }
 
-impl core::fmt::Display for ServiceFsmError {
+impl core::fmt::Display for KernelError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::View(error) => core::fmt::Display::fmt(error, formatter),
@@ -85,9 +82,9 @@ impl core::fmt::Display for ServiceFsmError {
     }
 }
 
-impl core::error::Error for ServiceFsmError {}
+impl core::error::Error for KernelError {}
 
-impl Classified for ServiceFsmError {
+impl Classified for KernelError {
     fn failure_kind(&self) -> FailureKind {
         match self {
             Self::View(error) => error.failure_kind(),
@@ -106,25 +103,25 @@ impl Classified for ServiceFsmError {
     }
 }
 
-impl From<molten_preserves_core::view::ViewError> for ServiceFsmError {
+impl From<molten_preserves_core::view::ViewError> for KernelError {
     fn from(error: molten_preserves_core::view::ViewError) -> Self {
         Self::View(error)
     }
 }
 
-impl From<molten_preserves_core::bounded::BoundError> for ServiceFsmError {
+impl From<molten_preserves_core::bounded::BoundError> for KernelError {
     fn from(error: molten_preserves_core::bounded::BoundError) -> Self {
         Self::Bound(error)
     }
 }
 
-impl From<molten_dataspace_core::denial::DataspaceError> for ServiceFsmError {
-    fn from(error: molten_dataspace_core::denial::DataspaceError) -> Self {
+impl From<molten_dataspace_core::denial::KernelError> for KernelError {
+    fn from(error: molten_dataspace_core::denial::KernelError) -> Self {
         Self::Dataspace(error)
     }
 }
 
-pub type Result<T, E = ServiceFsmError> = core::result::Result<T, E>;
+pub type Result<T, E = KernelError> = core::result::Result<T, E>;
 
 #[cfg(test)]
 mod tests {
@@ -133,8 +130,8 @@ mod tests {
     // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
     #[test]
     fn shell_display_renders_the_shell_failure_prefix_for_each_class() {
-        let invalid = ServiceFsmError::Lifecycle("lifecycle transition denied".into());
-        let malformed = ServiceFsmError::Malformed("malformed packed Preserves input: truncated".into());
+        let invalid = KernelError::Lifecycle("lifecycle transition denied".into());
+        let malformed = KernelError::Malformed("malformed packed Preserves input: truncated".into());
         assert_eq!(invalid.shell_display(), "invalid harness artifact: lifecycle transition denied");
         assert_eq!(malformed.shell_display(), "preserves error: malformed packed Preserves input: truncated");
         assert_eq!(invalid.to_string(), "lifecycle transition denied");

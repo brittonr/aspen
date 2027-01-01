@@ -2,7 +2,7 @@
 
 /// Untrusted request for an ephemeral `<= 15m` hardware-attested Aspen capability lease.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EphemeralCapabilityLeaseRequest {
+pub struct EphemeralLeaseRequest {
     pub principal_ref: alloc::string::String,
     pub holder_ref: alloc::string::String,
     pub revocation_ref: alloc::string::String,
@@ -13,7 +13,7 @@ pub struct EphemeralCapabilityLeaseRequest {
     pub now_secs: u64,
 }
 
-impl EphemeralCapabilityLeaseRequest {
+impl EphemeralLeaseRequest {
     /// Deterministic canonical `blake3:` digest over the lease request parameters bound by
     /// hardware attestation.
     #[must_use]
@@ -98,7 +98,7 @@ impl core::error::Error for EphemeralLeaseError {}
 /// Non-constructible admitted ephemeral capability lease witness bound to a verified hardware root
 /// and finite `<= 900s` expiry.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AdmittedEphemeralCapabilityLease {
+pub struct AdmittedEphemeralLease {
     pub(super) lease_ref: alloc::string::String,
     pub(super) principal_ref: alloc::string::String,
     pub(super) holder_ref: alloc::string::String,
@@ -111,7 +111,7 @@ pub struct AdmittedEphemeralCapabilityLease {
     pub(super) attestation_digest_ref: alloc::string::String,
 }
 
-impl AdmittedEphemeralCapabilityLease {
+impl AdmittedEphemeralLease {
     #[must_use]
     pub fn lease_ref(&self) -> &str {
         &self.lease_ref

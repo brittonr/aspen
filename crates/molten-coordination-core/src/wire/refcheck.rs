@@ -6,7 +6,7 @@
 use crate::prelude::*;
 pub fn validate_non_empty(value: &str, label: &str) -> crate::denial::Result<()> {
     if value.is_empty() {
-        return Err(crate::denial::CoordinationError::EmptyField {
+        return Err(crate::denial::ControlError::EmptyField {
             label: label.to_owned(),
         });
     }
@@ -17,7 +17,7 @@ pub fn validate_non_empty(value: &str, label: &str) -> crate::denial::Result<()>
 /// A non-empty canonical `blake3:` content ref.
 pub fn validate_ref(value: &str, label: &str) -> crate::denial::Result<()> {
     validate_non_empty(value, label)?;
-    molten_preserves_core::identity::validate_ref(value).map_err(|issue| crate::denial::CoordinationError::ContentRef {
+    molten_preserves_core::identity::validate_ref(value).map_err(|issue| crate::denial::ControlError::ContentRef {
         label: label.to_owned(),
         value: value.to_owned(),
         issue,

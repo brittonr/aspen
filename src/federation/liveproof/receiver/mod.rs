@@ -7,8 +7,11 @@ pub fn run(
     let secrets = root.secrets()?;
     let adapter = super::setup::profiles::crypto(&secrets)?;
     let policy = super::setup::transport::reference("federation-live-signature-policy");
-    let key =
-        adapter.resolve_or_generate(crate::fabric_crypto_identity::KeyPurpose::FederationOrigin, &policy, true)?;
+    let key = adapter.resolve_or_generate(
+        crate::fabric_crypto_identity::KeyPurpose::FederationOrigin,
+        &policy,
+        crate::fabric_crypto_identity::FirstBootKeyGeneration::Allowed,
+    )?;
     let runtime = tokio::runtime::Runtime::new().map_err(crate::failures::Failure::from)?;
     let mut listener =
         runtime.block_on(super::setup::transport::listen("federation-live-receiver-listener", &adapter))?;
@@ -64,12 +67,24 @@ pub fn run(
         proofset: &proofset,
         inventory: &inventory,
     };
-    let bytes = pull::execute(&mut service, &mut listener, input)?;
-    let verified = super::receipt::verify(&adapter, &context, &bytes)?;
+    execute_and_finalize(&mut service, listener, &durable, input)
+}
+
+fn execute_and_finalize(
+    service: &mut crate::mesh::lifecycle::Service,
+    mut listener: crate::fabric_transport::cross_process::Listener,
+    durable: &crate::node_state::Scope,
+    input: Pull<'_>,
+) -> crate::failures::Result<super::receipt::VerifiedBundle> {
+    let runtime = input.runtime;
+    let adapter = input.adapter;
+    let context = input.context;
+    let bytes = pull::execute(service, &mut listener, input)?;
+    let verified = super::receipt::verify(adapter, context, &bytes)?;
     durable.write(&crate::node_state::RelativePath::parse("detached-bundle.preserves")?, &bytes)?;
-    super::setup::dagports::persist(&durable, "public-context.preserves", &context.value(adapter.profile()))?;
+    super::setup::dagports::persist(durable, "public-context.preserves", &context.value(adapter.profile()))?;
     service.stop(super::setup::transport::NOW)?;
-    super::setup::dagports::persist(&durable, "supervision-stopped.preserves", &service.host.operator_status()?.value)?;
+    super::setup::dagports::persist(durable, "supervision-stopped.preserves", &service.host.operator_status()?.value)?;
     runtime.block_on(listener.drain_and_close(crate::fabric_transport::ListenerDrainReason::OperatorRequest))?;
     Ok(verified)
 }
@@ -82,13 +97,13 @@ struct Pull<'a> {
     context: &'a super::receipt::PublicContext,
     session: &'a molten_core::federation::Session,
     policy: &'a crate::mesh::admission::rules::LocalPolicy,
-    proofset: &'a crate::capabilities_core::CapabilityProofset,
+    proofset: &'a crate::capabilities_core::GrantProofset,
     inventory: &'a crate::mesh::envelope::network::VerifiedRecord,
 }
 fn admit(
     exchange: &crate::node_state::Scope,
     policy: &crate::mesh::admission::rules::LocalPolicy,
-    proofset: &crate::capabilities_core::CapabilityProofset,
+    proofset: &crate::capabilities_core::GrantProofset,
     signer: &str,
     crypto: &crate::fabric_crypto_identity::Profile,
 ) -> crate::failures::Result<crate::mesh::admission::Manifest> {
@@ -122,15 +137,15 @@ fn receive(
 pub(super) fn effect(
     request: &molten_core::dag_sync::GraphPullRequest,
 ) -> crate::failures::Result<crate::system_extension::TypedEffectRequest> {
-    let canonical = crate::dag_sync::canonical_dag_request(request)?;
+    let canonical = crate::dag_sync::canonical_graph_request(request)?;
     Ok(crate::system_extension::TypedEffectRequest {
         target: crate::system_extension::EffectTarget::FabricPort(crate::fabric::FabricPortKey {
             port_id: crate::dag_sync::DAG_SYNC_PORT_ID.to_string(),
             version: crate::dag_sync::DAG_SYNC_PORT_VERSION.to_string(),
         }),
         operation: crate::dag_sync::DAG_SYNC_OPERATION.to_string(),
-        input_schema_ref: crate::dag_sync::dag_sync_request_schema_ref()?,
-        output_schema_ref: crate::dag_sync::dag_sync_receipt_schema_ref()?,
+        input_schema_ref: crate::dag_sync::transfer_request_schema_ref()?,
+        output_schema_ref: crate::dag_sync::transfer_receipt_schema_ref()?,
         request_ref: canonical.record_ref,
         generation: molten_core::system_extension::Generation::new(1),
         incarnation: molten_core::system_extension::Incarnation::new(1),

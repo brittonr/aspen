@@ -9,13 +9,13 @@ static STAGE_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU6
 
 /// Running `AF_UNIX` Aspen Vault Authority server handle with kernel `SO_PEERCRED` enforcement.
 #[derive(Debug)]
-pub struct VaultUnixServer {
+pub struct AuthorityUnixServer {
     socket_path: std::path::PathBuf,
     shutdown_tx: tokio::sync::watch::Sender<bool>,
     task: tokio::task::JoinHandle<()>,
 }
 
-impl VaultUnixServer {
+impl AuthorityUnixServer {
     /// Bind an `AF_UNIX` listener at `unix_socket_path` with `0o660` permissions and symlink-safe
     /// parent/target validation, authenticating every connection with `SO_PEERCRED`.
     ///
@@ -24,7 +24,7 @@ impl VaultUnixServer {
     pub async fn bind(
         unix_socket_path: std::path::PathBuf,
         policy: std::sync::Arc<super::PeerCredentialPolicy>,
-        service: crate::VaultAuthorityService,
+        service: crate::SecretAuthorityService,
     ) -> core::result::Result<Self, String> {
         let listener = stage_and_publish_listener(&unix_socket_path)?;
 
@@ -156,7 +156,7 @@ fn stage_and_publish_listener(
 async fn serve_unix_connection(
     stream: tokio::net::UnixStream,
     policy: std::sync::Arc<super::PeerCredentialPolicy>,
-    service: crate::VaultAuthorityService,
+    service: crate::SecretAuthorityService,
 ) -> core::result::Result<(), hyper::Error> {
     let auth_result = match stream.peer_cred() {
         Ok(ucred) => {
@@ -198,7 +198,7 @@ async fn serve_unix_connection(
         async move {
             let response = match auth {
                 Ok(principal) => crate::listener::dispatch_unix_peer_request(svc, req, &principal).await,
-                Err(reason) => crate::listener::into_hyper_response(crate::VaultResponse::error(
+                Err(reason) => crate::listener::into_hyper_response(crate::AuthorityResponse::error(
                     403,
                     "vault_peercred_unauthorized",
                     reason,

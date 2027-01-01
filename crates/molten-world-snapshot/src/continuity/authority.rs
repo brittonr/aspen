@@ -2,24 +2,24 @@
 //! `WorldCommit` restore planning.
 //!
 //! Replaces raw caller-asserted booleans (`is_current_authority_admitted`,
-//! `is_current_schema_admitted`) with [`VerifiedRestoreAuthorityWitness`] and
-//! [`VerifiedRestoreSchemaWitness`], which carry private fields, NEVER derive `serde::Deserialize`,
-//! and can ONLY be minted through [`admit_continuity_restore_authority`] and
-//! [`admit_continuity_restore_schema`] backed by wired verifier ports.
+//! `is_current_schema_admitted`) with [`VerifiedRestoreGrantProof`] and
+//! [`VerifiedRestoreSchemaProof`], which carry private fields, NEVER derive `serde::Deserialize`,
+//! and can ONLY be minted through [`admit_restore_grant`] and
+//! [`admit_restore_schema`] backed by wired verifier ports.
 
 mod witness;
 
-pub use witness::VerifiedRestoreAuthorityWitness;
-pub use witness::VerifiedRestoreSchemaWitness;
-pub use witness::admit_continuity_restore_authority;
-pub use witness::admit_continuity_restore_schema;
+pub use witness::VerifiedRestoreGrantProof;
+pub use witness::VerifiedRestoreSchemaProof;
+pub use witness::admit_restore_grant;
+pub use witness::admit_restore_schema;
 
 /// Maximum bounded validity window (in logical ticks) for a restore authority witness.
 pub const MAX_RESTORE_AUTHORITY_WINDOW_TICKS: u64 = 900;
 
-/// Untrusted restore-authority claim submitted before minting [`VerifiedRestoreAuthorityWitness`].
+/// Untrusted restore-authority claim submitted before minting [`VerifiedRestoreGrantProof`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ContinuityRestoreAuthorityClaim {
+pub struct RestoreGrantClaim {
     pub commit_ref: String,
     pub namespace_id: String,
     pub requester_ref: String,
@@ -29,9 +29,9 @@ pub struct ContinuityRestoreAuthorityClaim {
 }
 
 /// Untrusted restore-schema admission claim submitted before minting
-/// [`VerifiedRestoreSchemaWitness`].
+/// [`VerifiedRestoreSchemaProof`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ContinuityRestoreSchemaClaim {
+pub struct RestoreSchemaClaim {
     pub commit_ref: String,
     pub profile_ref: String,
     pub schema_id: String,
@@ -80,25 +80,21 @@ pub trait RestoreAuthorityVerifierPort {
     fn is_authority_verifier_wired(&self) -> bool;
 
     /// Verify that `claim` holds current, unrevoked restore authority at `now_tick`.
-    fn verify_restore_authority(
-        &self,
-        claim: &ContinuityRestoreAuthorityClaim,
-        now_tick: u64,
-    ) -> Result<(), RestoreAdmissionError>;
+    fn verify_restore_authority(&self, claim: &RestoreGrantClaim, now_tick: u64) -> Result<(), RestoreAdmissionError>;
 }
 
 /// Fail-closed default [`RestoreAuthorityVerifierPort`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct UnwiredRestoreAuthorityVerifier;
+pub struct UnwiredRestoreGrantVerifier;
 
-impl RestoreAuthorityVerifierPort for UnwiredRestoreAuthorityVerifier {
+impl RestoreAuthorityVerifierPort for UnwiredRestoreGrantVerifier {
     fn is_authority_verifier_wired(&self) -> bool {
         false
     }
 
     fn verify_restore_authority(
         &self,
-        _claim: &ContinuityRestoreAuthorityClaim,
+        _claim: &RestoreGrantClaim,
         _now_tick: u64,
     ) -> Result<(), RestoreAdmissionError> {
         Err(RestoreAdmissionError::UnwiredAuthorityVerifier)
@@ -111,7 +107,7 @@ pub trait RestoreSchemaVerifierPort {
     fn is_schema_verifier_wired(&self) -> bool;
 
     /// Verify that `claim` satisfies current restore schema admission.
-    fn verify_restore_schema(&self, claim: &ContinuityRestoreSchemaClaim) -> Result<(), RestoreAdmissionError>;
+    fn verify_restore_schema(&self, claim: &RestoreSchemaClaim) -> Result<(), RestoreAdmissionError>;
 }
 
 /// Fail-closed default [`RestoreSchemaVerifierPort`].
@@ -123,7 +119,7 @@ impl RestoreSchemaVerifierPort for UnwiredRestoreSchemaVerifier {
         false
     }
 
-    fn verify_restore_schema(&self, _claim: &ContinuityRestoreSchemaClaim) -> Result<(), RestoreAdmissionError> {
+    fn verify_restore_schema(&self, _claim: &RestoreSchemaClaim) -> Result<(), RestoreAdmissionError> {
         Err(RestoreAdmissionError::UnwiredSchemaVerifier)
     }
 }

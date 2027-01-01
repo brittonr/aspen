@@ -6,8 +6,8 @@ const JOB_SCHEMA_CONTEXT: &str = "onixresearch.molten.dag-sync.job-schema-set.v1
 const ARTIFACT_SCHEMA_CONTEXT: &str = "onixresearch.molten.dag-sync.artifact-schema.v1";
 
 // r[impl molten.dag_sync.domain_boundary]
-pub fn project_job_dag(
-    dag: &molten_job_dag_core::graph::JobDag<preserves::IOValue>,
+pub fn project_workflow_graph(
+    dag: &molten_job_dag_core::graph::WorkflowTopology<preserves::IOValue>,
 ) -> molten_node_host::error::Result<PullGraph> {
     let schema_ref = derived_schema(JOB_SCHEMA_CONTEXT, &dag.schema_refs)?;
     let node_refs = dag
@@ -40,7 +40,7 @@ pub fn project_job_dag(
                 .as_ref()
                 .map(|reference| DagContentRef::new(reference.clone()))
                 .transpose()
-                .map_err(dag_reference_error)?;
+                .map_err(graph_reference_error)?;
             let mut edges = reverse_edges.remove(&node.id).unwrap_or_default();
             edges.sort();
             Ok(GraphNode {
@@ -92,7 +92,7 @@ pub fn project_artifact_closure(
         }
         by_source.entry(edge.source_ref.clone()).or_default().push(GraphEdge {
             kind: GraphEdgeKind::Dependency,
-            target: DagNodeRef::new(edge.target_ref.clone()).map_err(dag_reference_error)?,
+            target: DagNodeRef::new(edge.target_ref.clone()).map_err(graph_reference_error)?,
         });
     }
     let nodes = members
@@ -101,9 +101,9 @@ pub fn project_artifact_closure(
             let mut node_edges = by_source.remove(reference).unwrap_or_default();
             node_edges.sort();
             Ok(GraphNode {
-                node_ref: DagNodeRef::new(reference.clone()).map_err(dag_reference_error)?,
+                node_ref: DagNodeRef::new(reference.clone()).map_err(graph_reference_error)?,
                 schema_ref: schema_ref.clone(),
-                payload_ref: Some(DagContentRef::new(reference.clone()).map_err(dag_reference_error)?),
+                payload_ref: Some(DagContentRef::new(reference.clone()).map_err(graph_reference_error)?),
                 encoded_bytes: u64::try_from(reference.len()).map_err(|_| {
                     molten_node_host::error::Failure::invalid_harness("artifact reference length exceeds u64")
                 })?,
@@ -121,9 +121,9 @@ pub fn project_artifact_closure(
                 ));
             }
             Ok(GraphRoot {
-                root_ref: DagRootRef::new(reference.clone()).map_err(dag_reference_error)?,
+                root_ref: DagRootRef::new(reference.clone()).map_err(graph_reference_error)?,
                 domain: "molten-artifact-closure".to_string(),
-                node_ref: DagNodeRef::new(reference.clone()).map_err(dag_reference_error)?,
+                node_ref: DagNodeRef::new(reference.clone()).map_err(graph_reference_error)?,
                 schema_ref: schema_ref.clone(),
             })
         })
@@ -132,16 +132,16 @@ pub fn project_artifact_closure(
 }
 
 fn derived_node(context: &'static str, fields: &[&str]) -> molten_node_host::error::Result<DagNodeRef> {
-    DagNodeRef::new(derived(context, fields)?).map_err(dag_reference_error)
+    DagNodeRef::new(derived(context, fields)?).map_err(graph_reference_error)
 }
 
 fn derived_root(context: &'static str, fields: &[&str]) -> molten_node_host::error::Result<DagRootRef> {
-    DagRootRef::new(derived(context, fields)?).map_err(dag_reference_error)
+    DagRootRef::new(derived(context, fields)?).map_err(graph_reference_error)
 }
 
 fn derived_schema(context: &'static str, fields: &[String]) -> molten_node_host::error::Result<DagSchemaRef> {
     let values = fields.iter().map(String::as_str).collect::<Vec<_>>();
-    DagSchemaRef::new(derived(context, &values)?).map_err(dag_reference_error)
+    DagSchemaRef::new(derived(context, &values)?).map_err(graph_reference_error)
 }
 
 fn derived(context: &'static str, fields: &[&str]) -> molten_node_host::error::Result<String> {
@@ -155,6 +155,6 @@ fn derived(context: &'static str, fields: &[&str]) -> molten_node_host::error::R
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn dag_reference_error(error: GraphPointerError) -> molten_node_host::error::Failure {
+fn graph_reference_error(error: GraphPointerError) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("DAG domain projection reference is invalid: {error:?}"))
 }

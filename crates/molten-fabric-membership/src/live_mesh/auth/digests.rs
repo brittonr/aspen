@@ -1,4 +1,4 @@
-//! Canonical Preserves BLAKE3 digests for [`super::super::MeshMembershipProvider`].
+//! Canonical Preserves BLAKE3 digests for [`super::super::LiveRosterSource`].
 
 /// Inputs for computing a canonical epoch digest over a Raft-committed membership epoch.
 #[derive(Debug, Clone, Copy)]

@@ -7,7 +7,7 @@ use super::*;
 
 pub(super) const POOL_CLOSE_CODE: u32 = 0;
 
-pub(super) struct LivePoolInner {
+pub(super) struct LiveState {
     pub(super) pool_state: MeshPoolState,
     pub(super) connections: std::collections::BTreeMap<PoolConnectionKey, iroh::endpoint::Connection>,
     pub(super) ack_tracker: MultiplexAckTracker,
@@ -17,9 +17,9 @@ pub(super) struct LivePoolInner {
 pub struct IrohPeerMesh {
     pub(in crate::overlay) endpoint: iroh::Endpoint,
     local_addr: std::net::SocketAddr,
-    pub(in crate::overlay) config: PeerPoolConfig,
+    pub(in crate::overlay) config: PeerHubConfig,
     pub(in crate::overlay) policy: AdmissionPolicy,
-    pub(super) inner: std::sync::Arc<tokio::sync::Mutex<LivePoolInner>>,
+    pub(super) inner: std::sync::Arc<tokio::sync::Mutex<LiveState>>,
     pub(super) next_stream_id: std::sync::atomic::AtomicU64,
     pub(super) handshakes_completed: std::sync::atomic::AtomicU64,
     pub(super) pool_hits: std::sync::atomic::AtomicU64,
@@ -42,7 +42,7 @@ impl IrohPeerMesh {
     pub async fn bind(
         bind_addr: std::net::SocketAddr,
         capability: EndpointCapability,
-        config: PeerPoolConfig,
+        config: PeerHubConfig,
         hint_lookup: Option<EncryptedSignedHintLookup>,
     ) -> Result<Self, FrameError> {
         if config.profile_mode.is_direct_lan() && hint_lookup.is_some() {
@@ -57,7 +57,12 @@ impl IrohPeerMesh {
             ));
         }
         let relay_mode = config.profile_mode.resolve_relay_mode()?;
-        let policy = AdmissionPolicy::new(config.initial_generation, config.profile_mode.is_direct_lan());
+        let topology = if config.profile_mode.is_direct_lan() {
+            super::super::relay::PeerTopologyMode::DirectLan
+        } else {
+            super::super::relay::PeerTopologyMode::RelayedMesh
+        };
+        let policy = AdmissionPolicy::new(config.initial_generation, topology);
         let hooks = AdmissionGuard::new(policy.clone());
         let idle = std::time::Duration::from_millis(config.bounds.idle_timeout_ms.get())
             .try_into()
@@ -83,7 +88,7 @@ impl IrohPeerMesh {
         }
         let endpoint = builder.bind().await.map_err(|err| FrameError::EndpointBindFailed(err.to_string()))?;
         let local_addr = endpoint.bound_sockets().into_iter().next().unwrap_or(bind_addr);
-        let inner = LivePoolInner {
+        let inner = LiveState {
             pool_state: MeshPoolState::new(config.bounds, config.initial_generation),
             connections: std::collections::BTreeMap::new(),
             ack_tracker: MultiplexAckTracker::new(config.bounds.stream_budget.max_inflight_frames),
@@ -136,9 +141,9 @@ impl IrohPeerMesh {
         Ok(was_present)
     }
 
-    pub async fn snapshot(&self) -> Result<PoolSnapshot, FrameError> {
+    pub async fn snapshot(&self) -> Result<HubSnapshot, FrameError> {
         let guard = self.inner.lock().await;
-        Ok(PoolSnapshot {
+        Ok(HubSnapshot {
             active_generation: guard.pool_state.active_generation,
             pooled_connections: guard.pool_state.connection_count().map_err(FrameError::Pool)?,
             pending_ack_streams: guard.ack_tracker.pending_count().map_err(FrameError::Pool)?,

@@ -129,26 +129,26 @@ mod tests {
 
     #[test]
     fn constrained_decision_passes_with_child_evidence() {
-        let receipt = validate_decision(&input(CURRENT_TICK, false, true, true)).expect("pilot");
+        let receipt = validate_decision(&base_input()).expect("pilot");
         assert_eq!(receipt.decision, "pass");
         assert!(evidence_bundle_members().contains(&"retention-readback"));
     }
 
     #[test]
     fn denies_stale_overbroad_or_resource_breached_claims() {
-        let receipt = validate_decision(&input(STALE_TICK, true, false, false)).expect("pilot");
+        let mut stale_input = base_input();
+        stale_input.freshness_tick = STALE_TICK;
+        stale_input.claims_broad_production = true;
+        stale_input.diagnostics_within_threshold = false;
+        stale_input.resource_within_threshold = false;
+        let receipt = validate_decision(&stale_input).expect("pilot");
         assert_eq!(receipt.decision, "deny");
         assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("stale")));
         assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("resource")));
         assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("broad production")));
     }
 
-    fn input(
-        freshness_tick: u64,
-        claims_broad_production: bool,
-        diagnostics_within_threshold: bool,
-        resource_within_threshold: bool,
-    ) -> DecisionInput {
+    fn base_input() -> DecisionInput {
         DecisionInput {
             scope: Scope {
                 allowed_workloads: vec!["node-control-status".to_string()],
@@ -163,11 +163,11 @@ mod tests {
             network_diagnostic_refs: vec![test_ref("network")],
             resource_envelope_refs: vec![test_ref("resource")],
             retention_review_refs: vec![test_ref("retention")],
-            freshness_tick,
+            freshness_tick: CURRENT_TICK,
             max_freshness_tick: MAX_TICK,
-            diagnostics_within_threshold,
-            resource_within_threshold,
-            claims_broad_production,
+            diagnostics_within_threshold: true,
+            resource_within_threshold: true,
+            claims_broad_production: false,
         }
     }
 

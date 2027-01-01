@@ -1,7 +1,7 @@
 //! Composite admission: exact composition, base-only and fallback outcomes, and the denials of a
 //! descriptor that does not match the running group's exact base engine.
 
-type Decision = crate::acceleration::compose::AccelerationDecision;
+type Decision = crate::acceleration::compose::SelectionDecision;
 type Issue = crate::acceleration::compose::CompatibilityIssue;
 type Evidence = crate::acceleration::compose::EvidenceKind;
 

@@ -40,7 +40,7 @@ pub(super) fn stored_value(memory: &mut Memory, schema: &str, bytes: &[u8]) -> J
     }
 }
 
-pub(super) fn fixture() -> (JoinRequest, std::rc::Rc<std::cell::RefCell<Memory>>) {
+pub(super) fn harness() -> (JoinRequest, std::rc::Rc<std::cell::RefCell<Memory>>) {
     let mut memory = Memory::default();
     let target = stored_value(&mut memory, "v2", b"modern-base");
     let source = stored_value(&mut memory, "v1", b"legacy-left");
@@ -85,20 +85,20 @@ impl WorldMergeObjectPort for MemoryPort {
         &mut self,
         root: &molten_core::world_commit::RevisionRootRef,
         _: u64,
-    ) -> Result<Vec<u8>, WorldMergePortError> {
+    ) -> Result<Vec<u8>, JoinPortError> {
         self.0
             .borrow()
             .objects
             .get(root)
             .cloned()
-            .ok_or_else(|| WorldMergePortError::new("load", "missing object"))
+            .ok_or_else(|| JoinPortError::new("load", "missing object"))
     }
     fn persist_generated_root(
         &mut self,
         kind: molten_core::world_commit::RootKind,
         _: &WorldMergeSchemaRef,
         bytes: &[u8],
-    ) -> Result<molten_core::world_commit::RevisionRootRef, WorldMergePortError> {
+    ) -> Result<molten_core::world_commit::RevisionRootRef, JoinPortError> {
         let root =
             molten_core::world_commit::RevisionRootRef::parse(kind, identity(bytes)).expect("persisted identity");
         let mut memory = self.0.borrow_mut();
@@ -113,7 +113,7 @@ impl WorldMergeCommitPort for MemoryPort {
         base: &molten_core::world_commit::WorldCommitRef,
         sources: &[molten_core::world_commit::WorldCommitRef],
         roots: &[molten_core::world_commit::RevisionRootRef],
-    ) -> Result<molten_core::world_commit::WorldCommitRef, WorldMergePortError> {
+    ) -> Result<molten_core::world_commit::WorldCommitRef, JoinPortError> {
         let mut memory = self.0.borrow_mut();
         for root in roots {
             assert!(memory.objects.contains_key(root), "commit preceded root persistence");
@@ -127,7 +127,7 @@ impl WorldMergeCommitPort for MemoryPort {
     }
 }
 impl WorldMergeConflictPort for MemoryPort {
-    fn persist_conflict(&mut self, _: &str, _: &[u8]) -> Result<(), WorldMergePortError> {
+    fn persist_conflict(&mut self, _: &str, _: &[u8]) -> Result<(), JoinPortError> {
         panic!("migration scenario must not publish conflict artifacts")
     }
 }
@@ -136,18 +136,15 @@ impl WorldMergeAuthorityPort for MemoryPort {
         &mut self,
         _: &[molten_core::world_commit::WorldCommitRef],
         _: &WorldMergePolicyRef,
-    ) -> Result<String, WorldMergePortError> {
+    ) -> Result<String, JoinPortError> {
         self.0.borrow_mut().events.push("authority");
         Ok(identity(b"authority"))
     }
 }
 impl WorldMergeHandlerPort for MemoryPort {
-    fn load_handler(
-        &mut self,
-        _: &JoinApplicationHandlerProfile,
-    ) -> Result<Box<dyn WorldMergeHandler>, WorldMergePortError> {
+    fn load_handler(&mut self, _: &JoinApplicationHandlerProfile) -> Result<Box<dyn WorldMergeHandler>, JoinPortError> {
         self.0.borrow_mut().handler_calls += 1;
-        Err(WorldMergePortError::new("handler", "unexpected handler execution"))
+        Err(JoinPortError::new("handler", "unexpected handler execution"))
     }
 }
 
@@ -160,15 +157,15 @@ impl WorldMergeMigrationPort for MigrationAdapter {
         &mut self,
         conversion: &AdmittedJoinEvolution,
         source: &[u8],
-    ) -> Result<JoinEvolutionResult, WorldMergePortError> {
+    ) -> Result<JoinEvolutionResult, JoinPortError> {
         self.calls += 1;
         assert_eq!(source, b"legacy-left", "adapter must receive original source bytes");
         if self.case == "adapter-failure" {
-            return Err(WorldMergePortError::new("adapter", "injected failure"));
+            return Err(JoinPortError::new("adapter", "injected failure"));
         }
         let mut result =
             JoinEvolutionResult::new(conversion, b"modern-left".to_vec(), std::collections::BTreeMap::new())
-                .map_err(|issue| WorldMergePortError::new("result", format!("{issue:?}")))?;
+                .map_err(|issue| JoinPortError::new("result", format!("{issue:?}")))?;
         match self.case {
             "empty" => result.canonical_bytes.clear(),
             "oversized" => {
@@ -193,14 +190,14 @@ pub(super) fn prepare_and_publish(
     adapter: &mut MigrationAdapter,
 ) -> bool {
     let prepared =
-        prepare_world_merge_plan(&mut MemoryPort(memory.clone()), adapter, &mut MemoryPort(memory.clone()), request);
+        prepare_join_plan(&mut MemoryPort(memory.clone()), adapter, &mut MemoryPort(memory.clone()), request);
     if let Ok(plan) = prepared {
-        publish_world_merge(
+        publish_join(
             &mut MemoryPort(memory.clone()),
             &mut MemoryPort(memory.clone()),
             &mut MemoryPort(memory.clone()),
             &mut MemoryPort(memory.clone()),
-            &WorldMergePublicationRequest {
+            &JoinPublicationRequest {
                 plan: &plan,
                 policy_ref: &request.profile.policy_ref,
             },

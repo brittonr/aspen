@@ -169,7 +169,7 @@ pub fn capability_for(
     )?)
 }
 
-pub fn request(generation: u64) -> molten::fabric::FabricPortResult<molten::fabric_transport::DirectStreamRequest> {
+pub fn request(generation: u64) -> molten::fabric::BoundaryResult<molten::fabric_transport::DirectStreamRequest> {
     Ok(molten::fabric_transport::DirectStreamRequest {
         request_ref: reference("protected-consumer-request")?,
         operation_ref: reference("protected-consumer-operation")?,

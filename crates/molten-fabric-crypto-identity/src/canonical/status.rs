@@ -86,7 +86,7 @@ fn build_port_descriptor(
     }
 }
 
-pub fn fabric_crypto_port_descriptors(profile: &Profile) -> Vec<molten_transport_fabric::fabric::FabricPortDescriptor> {
+pub fn key_service_port_descriptors(profile: &Profile) -> Vec<molten_transport_fabric::fabric::FabricPortDescriptor> {
     let mut descriptors = Vec::with_capacity(FABRIC_CRYPTO_PORT_COUNT);
     descriptors.push(build_port_descriptor(
         profile,

@@ -16,32 +16,32 @@ pub use records::*;
 use super::wire::*;
 
 type Value = molten_preserves_core::model::PackedValue;
-type ProtocolError = crate::denial::ProtocolError;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
-type ProtocolMessage = super::kinds::ProtocolMessage;
-type ProtocolOperationRun = super::kinds::ProtocolOperationRun;
-type ProtocolSessionState = super::kinds::ProtocolSessionState;
-type TransitionInput<'a> = super::kinds::ProtocolEndpointTransitionInput<'a>;
+type KernelError = crate::denial::KernelError;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
+type ExchangeMessage = super::kinds::ExchangeMessage;
+type OperationRun = super::kinds::OperationRun;
+type DialogState = super::kinds::DialogState;
+type TransitionInput<'a> = super::kinds::EndpointTransitionInput<'a>;
 
 const PROTOCOL_MESSAGE_SCHEMA: &str = molten_preserves_core::schema::PROTOCOL_MESSAGE_SCHEMA;
 
 /// The initial state of `role` in a session of a passing install.
-pub fn start_protocol_session(
-    install: &super::kinds::ProtocolInstallReceipt,
+pub fn start_dialog(
+    install: &super::kinds::InstallReceipt,
     role: &str,
     session_id: &str,
     authority_refs: Vec<String>,
     resource_refs: Vec<String>,
-) -> Result<ProtocolSessionState> {
+) -> Result<DialogState> {
     if install.decision != "pass" {
-        return Err(ProtocolError::artifact("cannot start session from denied protocol install"));
+        return Err(KernelError::artifact("cannot start session from denied protocol install"));
     }
-    crate::rules::validate_session_id(session_id)?;
+    crate::rules::validate_conversation_id(session_id)?;
     crate::rules::validate_refs(&authority_refs, "protocol session authority ref")?;
     crate::rules::validate_refs(&resource_refs, "protocol session resource ref")?;
     let endpoint = endpoint_for_role(&install.endpoints, role)?;
-    let local_value = super::admit::protocol_local_state_value(&endpoint.local_state)?;
-    let state_value = super::admit::protocol_session_state_value(&super::kinds::ProtocolSessionStateInput {
+    let local_value = super::admit::local_state_value(&endpoint.local_state)?;
+    let state_value = super::admit::dialog_state_value(&super::kinds::DialogStateInput {
         protocol_ref: install.manifest.manifest_ref.clone(),
         session_id: session_id.to_string(),
         role: role.to_string(),
@@ -52,12 +52,12 @@ pub fn start_protocol_session(
         authority_refs,
         resource_refs,
     })?;
-    super::admit::parse_protocol_session_state(&state_value)
+    super::admit::parse_dialog_state(&state_value)
 }
 
-pub fn protocol_message_value(input: &super::kinds::ProtocolMessageInput) -> Result<Value> {
+pub fn exchange_message_value(input: &super::kinds::ExchangeMessageInput) -> Result<Value> {
     crate::rules::require_ref(&input.protocol_ref, "protocol message protocol ref")?;
-    crate::rules::validate_session_id(&input.session_id)?;
+    crate::rules::validate_conversation_id(&input.session_id)?;
     crate::rules::validate_name(&input.from_role, "protocol message from role")?;
     crate::rules::validate_name(&input.to_role, "protocol message to role")?;
     crate::rules::validate_name(&input.label, "protocol message label")?;
@@ -78,15 +78,15 @@ pub fn protocol_message_value(input: &super::kinds::ProtocolMessageInput) -> Res
     ]))
 }
 
-pub fn parse_protocol_message(value: &Value) -> Result<ProtocolMessage> {
+pub fn parse_exchange_message(value: &Value) -> Result<ExchangeMessage> {
     let fields = simple_record(value, "protocol-message-v1", 11, "expected <protocol-message-v1 ...>")?;
     require_schema(&fields[0], PROTOCOL_MESSAGE_SCHEMA, "protocol message schema")?;
     let checks = parse_checks(&fields[10])?;
     require_check(&checks, "projected-action", "protocol message")?;
     let protocol_ref = record_ref(&fields[1], "protocol")?;
     let session_id = record_string(&fields[2], "session")?;
-    crate::rules::validate_session_id(&session_id)?;
-    Ok(ProtocolMessage {
+    crate::rules::validate_conversation_id(&session_id)?;
+    Ok(ExchangeMessage {
         message_ref: canonical_hash(value),
         protocol_ref,
         session_id,
@@ -104,14 +104,14 @@ pub fn parse_protocol_message(value: &Value) -> Result<ProtocolMessage> {
 /// Sends along the first projected action, binding the authority and resource refs after the
 /// caller's evidence in the message.
 // r[impl molten.fabric_transport.no_std_protocol_session_kernel]
-pub fn send_protocol_message(input: super::kinds::ProtocolSendInput) -> Result<ProtocolOperationRun> {
-    let state = super::admit::parse_protocol_session_state(&input.state)?;
+pub fn send_exchange_message(input: super::kinds::SendStepInput) -> Result<OperationRun> {
+    let state = super::admit::parse_dialog_state(&input.state)?;
     let gates = OperationGates::new(&input.authority_refs, &input.resource_refs, &[]);
     let diagnostics = admission_diagnostics(&input.authority_refs, &input.resource_refs)?;
     if !diagnostics.is_empty() {
         return deny_operation("send", &state, None, gates, diagnostics);
     }
-    let preflight = evaluate_protocol_endpoint_transition(TransitionInput {
+    let preflight = evaluate_endpoint_transition(TransitionInput {
         operation: "send",
         prior: &state,
         peer: Some(&input.to_role),
@@ -133,7 +133,7 @@ pub fn send_protocol_message(input: super::kinds::ProtocolSendInput) -> Result<P
     evidence_refs.extend(input.evidence_refs.iter().cloned());
     evidence_refs.extend(input.authority_refs.iter().cloned());
     evidence_refs.extend(input.resource_refs.iter().cloned());
-    let message_value = protocol_message_value(&super::kinds::ProtocolMessageInput {
+    let message_value = exchange_message_value(&super::kinds::ExchangeMessageInput {
         protocol_ref: state.protocol_ref.clone(),
         session_id: state.session_id.clone(),
         from_role: state.role.clone(),
@@ -144,8 +144,8 @@ pub fn send_protocol_message(input: super::kinds::ProtocolSendInput) -> Result<P
         sequence: state.sequence,
         evidence_refs,
     })?;
-    let message = parse_protocol_message(&message_value)?;
-    let transition = evaluate_protocol_endpoint_transition(TransitionInput {
+    let message = parse_exchange_message(&message_value)?;
+    let transition = evaluate_endpoint_transition(TransitionInput {
         operation: "send",
         prior: &state,
         peer: Some(&message.to_role),
@@ -161,15 +161,15 @@ pub fn send_protocol_message(input: super::kinds::ProtocolSendInput) -> Result<P
     pass_operation("send", &state, Some(&message), &next_state, gates)
 }
 
-pub fn receive_protocol_message(input: super::kinds::ProtocolReceiveInput) -> Result<ProtocolOperationRun> {
-    let state = super::admit::parse_protocol_session_state(&input.state)?;
-    let message = parse_protocol_message(&input.message)?;
+pub fn receive_exchange_message(input: super::kinds::ReceiveStepInput) -> Result<OperationRun> {
+    let state = super::admit::parse_dialog_state(&input.state)?;
+    let message = parse_exchange_message(&input.message)?;
     let gates = OperationGates::new(&input.authority_refs, &input.resource_refs, &input.carrier_refs);
     let diagnostics = admission_diagnostics(&input.authority_refs, &input.resource_refs)?;
     if !diagnostics.is_empty() {
         return deny_operation("receive", &state, Some(&message), gates, diagnostics);
     }
-    let transition = evaluate_protocol_endpoint_transition(TransitionInput {
+    let transition = evaluate_endpoint_transition(TransitionInput {
         operation: "receive",
         prior: &state,
         peer: Some(&message.from_role),
@@ -185,26 +185,26 @@ pub fn receive_protocol_message(input: super::kinds::ProtocolReceiveInput) -> Re
     pass_operation("receive", &state, Some(&message), &next_state, gates)
 }
 
-pub fn choose_protocol_branch(input: super::kinds::ProtocolBranchOperationInput) -> Result<ProtocolOperationRun> {
+pub fn choose_branch(input: super::kinds::BranchOperationInput) -> Result<OperationRun> {
     branch_operation("branch", input, "branch transition missing next local state")
 }
 
-pub fn offer_protocol_branch(input: super::kinds::ProtocolBranchOperationInput) -> Result<ProtocolOperationRun> {
+pub fn offer_branch(input: super::kinds::BranchOperationInput) -> Result<OperationRun> {
     branch_operation("offer", input, "offer transition missing next local state")
 }
 
 fn branch_operation(
     operation: &str,
-    input: super::kinds::ProtocolBranchOperationInput,
+    input: super::kinds::BranchOperationInput,
     missing_next: &str,
-) -> Result<ProtocolOperationRun> {
-    let state = super::admit::parse_protocol_session_state(&input.state)?;
+) -> Result<OperationRun> {
+    let state = super::admit::parse_dialog_state(&input.state)?;
     let gates = OperationGates::new(&input.authority_refs, &input.resource_refs, &input.carrier_refs);
     let diagnostics = admission_diagnostics(&input.authority_refs, &input.resource_refs)?;
     if !diagnostics.is_empty() {
         return deny_operation(operation, &state, None, gates, diagnostics);
     }
-    let transition = evaluate_protocol_endpoint_transition(TransitionInput {
+    let transition = evaluate_endpoint_transition(TransitionInput {
         operation,
         prior: &state,
         peer: None,
@@ -220,13 +220,10 @@ fn branch_operation(
     pass_operation(operation, &state, None, &next_state, gates)
 }
 
-fn endpoint_for_role(
-    endpoints: &[super::kinds::ProtocolEndpoint],
-    role: &str,
-) -> Result<super::kinds::ProtocolEndpoint> {
+fn endpoint_for_role(endpoints: &[super::kinds::RoleProjection], role: &str) -> Result<super::kinds::RoleProjection> {
     endpoints
         .iter()
         .find(|endpoint| endpoint.role == role)
         .cloned()
-        .ok_or_else(|| ProtocolError::artifact(format!("missing endpoint for role {role}")))
+        .ok_or_else(|| KernelError::artifact(format!("missing endpoint for role {role}")))
 }

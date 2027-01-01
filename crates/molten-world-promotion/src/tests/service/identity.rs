@@ -2,13 +2,13 @@ use super::*;
 
 #[test]
 fn stale_current_authority_leaves_head_and_outbox_unchanged() {
-    let request = promotion_request();
+    let request = rollout_request();
     let mut state = test_state(&request);
     let before = state.store.head_store_mut().read_head(&request.branch_id).expect("head read");
     let mut current = Current { is_admitted: false };
     let mut receipt_port = receipts();
     assert!(
-        promote_world(&request, WorldPromotionPorts {
+        execute_rollout(&request, RolloutPorts {
             current: &mut current,
             transaction: &mut state.store,
             receipts: &mut receipt_port,
@@ -21,8 +21,8 @@ fn stale_current_authority_leaves_head_and_outbox_unchanged() {
     assert_eq!(receipt_port.count, 0);
 }
 
-pub(super) fn promotion_request_for_branch(branch: &str) -> RolloutRequest {
-    let mut request = promotion_request();
+pub(super) fn rollout_request_for_branch(branch: &str) -> RolloutRequest {
+    let mut request = rollout_request();
     request.branch_id = molten_core::world_head::TipBranchId::new(branch).expect("branch");
     request.operation_ref =
         WorldPromotionOperationRef::new(reference(&format!("operation:{branch}"))).expect("operation ref");
@@ -46,10 +46,10 @@ pub(super) fn expected_initial_attempt(reservation: &RolloutReleaseReservation) 
 // r[verify molten.promotion_identity.roles]
 // r[verify molten.promotion_identity.restart_binding]
 #[test]
-fn promotion_identity_roles_survive_reopen_and_replay_the_original_operation() {
-    let request = promotion_request();
+fn rollout_digest_roles_survive_reopen_and_replay_the_original_operation() {
+    let request = rollout_request();
     let mut state = test_state(&request);
-    let first = promote_world(&request, WorldPromotionPorts {
+    let first = execute_rollout(&request, RolloutPorts {
         current: &mut Current { is_admitted: true },
         transaction: &mut state.store,
         receipts: &mut receipts(),
@@ -59,15 +59,15 @@ fn promotion_identity_roles_survive_reopen_and_replay_the_original_operation() {
     let identity = first.plan.identity.clone();
     drop(state.store);
 
-    let mut restarted = LocalWorldPromotionStore::open(&state.storage).expect("restarted store");
+    let mut restarted = LocalRolloutLedger::open(&state.storage).expect("restarted store");
     let stored = restarted.read_promotion_identity(&request.operation_ref).expect("identity read").expect("identity");
-    let StoredPromotionIdentity::Current(stored_identity) = stored else {
+    let StoredRolloutIdentity::Current(stored_identity) = stored else {
         panic!("new promotions must carry identity roles");
     };
     assert_eq!(stored_identity, identity);
     assert_eq!(stored_identity.generation, request.expected_generation + 1);
 
-    let replay = promote_world(&request, WorldPromotionPorts {
+    let replay = execute_rollout(&request, RolloutPorts {
         current: &mut Current { is_admitted: true },
         transaction: &mut restarted,
         receipts: &mut receipts(),
@@ -80,22 +80,22 @@ fn promotion_identity_roles_survive_reopen_and_replay_the_original_operation() {
 
 // r[verify molten.promotion_identity.request_binding]
 #[test]
-fn promotion_identity_rejects_incompatible_parameters_after_reopen() {
-    let request = promotion_request();
+fn rollout_digest_rejects_incompatible_parameters_after_reopen() {
+    let request = rollout_request();
     let mut state = test_state(&request);
-    promote_world(&request, WorldPromotionPorts {
+    execute_rollout(&request, RolloutPorts {
         current: &mut Current { is_admitted: true },
         transaction: &mut state.store,
         receipts: &mut receipts(),
     })
     .expect("first promotion");
     drop(state.store);
-    let mut restarted = LocalWorldPromotionStore::open(&state.storage).expect("restarted store");
+    let mut restarted = LocalRolloutLedger::open(&state.storage).expect("restarted store");
     let before = restarted.head_store_mut().read_head(&request.branch_id).expect("head").expect("active head");
     let mut incompatible = request.clone();
     incompatible.candidate_head =
         molten_core::world_commit::WorldCommitRef::new(reference("other-candidate")).expect("other candidate");
-    let denied = promote_world(&incompatible, WorldPromotionPorts {
+    let denied = execute_rollout(&incompatible, RolloutPorts {
         current: &mut Current { is_admitted: true },
         transaction: &mut restarted,
         receipts: &mut receipts(),
@@ -108,10 +108,10 @@ fn promotion_identity_rejects_incompatible_parameters_after_reopen() {
 
 // r[verify molten.promotion_identity.restart_binding]
 #[test]
-fn promotion_record_without_an_identity_row_replays_as_retained_uncertainty() {
-    let request = promotion_request();
+fn rollout_record_without_a_digest_row_replays_as_retained_uncertainty() {
+    let request = rollout_request();
     let mut state = test_state(&request);
-    let outcome = promote_world(&request, WorldPromotionPorts {
+    let outcome = execute_rollout(&request, RolloutPorts {
         current: &mut Current { is_admitted: true },
         transaction: &mut state.store,
         receipts: &mut receipts(),
@@ -125,7 +125,7 @@ fn promotion_record_without_an_identity_row_replays_as_retained_uncertainty() {
         }
         write.commit().expect("commit removal");
     }
-    let replay = promote_world(&request, WorldPromotionPorts {
+    let replay = execute_rollout(&request, RolloutPorts {
         current: &mut Current { is_admitted: true },
         transaction: &mut state.store,
         receipts: &mut receipts(),

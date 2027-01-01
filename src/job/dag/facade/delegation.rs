@@ -10,27 +10,23 @@ pub struct JobWorkerEnvelopeInput<'a> {
     pub request_value: &'a super::super::IoValue,
 }
 
-fn denied(error: molten_job_dag_core::denial::JobDagError) -> super::super::MoltenError {
+fn denied(error: molten_job_dag_core::denial::WorkflowError) -> super::super::MoltenError {
     super::super::bridge::convert::denied(error)
 }
 
 pub fn job_worker_request_value(
-    input: super::super::JobWorkerRequestValueInput<'_>,
+    input: super::super::WorkerRequestValueInput<'_>,
 ) -> super::super::Result<super::super::IoValue> {
-    super::super::bridge::convert::shell(
-        molten_job_dag_core::delegation::job_worker_request_value(input).map_err(denied)?,
-    )
+    super::super::bridge::convert::shell(molten_job_dag_core::delegation::worker_request_value(input).map_err(denied)?)
 }
 
 pub fn parse_job_worker_request_value(
     value: &super::super::IoValue,
 ) -> super::super::Result<super::super::JobWorkerRequest> {
     let packed = super::super::bridge::convert::packed(value)?;
-    let request = molten_job_dag_core::delegation::parse_job_worker_request_value(
-        &packed,
-        &super::super::bridge::ports::ValueOrder,
-    )
-    .map_err(denied)?;
+    let request =
+        molten_job_dag_core::delegation::parse_worker_request_value(&packed, &super::super::bridge::ports::ValueOrder)
+            .map_err(denied)?;
     request.map_values(&mut super::super::bridge::convert::shell)
 }
 
@@ -38,7 +34,7 @@ pub fn parse_job_worker_result_value(
     value: &super::super::IoValue,
 ) -> super::super::Result<super::super::JobWorkerResult> {
     let packed = super::super::bridge::convert::packed(value)?;
-    let result = molten_job_dag_core::delegation::parse_job_worker_result_value(&packed).map_err(denied)?;
+    let result = molten_job_dag_core::delegation::parse_worker_result_value(&packed).map_err(denied)?;
     result.map_values(&mut super::super::bridge::convert::shell)
 }
 
@@ -46,7 +42,7 @@ pub fn parse_job_worker_receipt_value(
     value: &super::super::IoValue,
 ) -> super::super::Result<super::super::JobWorkerReceipt> {
     let packed = super::super::bridge::convert::packed(value)?;
-    let receipt = molten_job_dag_core::delegation::parse_job_worker_receipt_value(&packed).map_err(denied)?;
+    let receipt = molten_job_dag_core::delegation::parse_worker_receipt_value(&packed).map_err(denied)?;
     receipt.map_values(&mut super::super::bridge::convert::shell)
 }
 
@@ -54,15 +50,15 @@ pub fn parse_job_worker_schedule_receipt_value(
     value: &super::super::IoValue,
 ) -> super::super::Result<super::super::JobWorkerScheduleReceipt> {
     let packed = super::super::bridge::convert::packed(value)?;
-    let receipt = molten_job_dag_core::delegation::parse_job_worker_schedule_receipt_value(&packed).map_err(denied)?;
+    let receipt = molten_job_dag_core::delegation::parse_worker_schedule_receipt_value(&packed).map_err(denied)?;
     receipt.map_values(&mut super::super::bridge::convert::shell)
 }
 
 pub fn job_worker_schedule_receipt_value(
-    input: super::super::JobWorkerScheduleReceiptValueInput<'_>,
+    input: super::super::WorkerScheduleReceiptValueInput<'_>,
 ) -> super::super::Result<super::super::IoValue> {
     super::super::bridge::convert::shell(
-        molten_job_dag_core::delegation::job_worker_schedule_receipt_value(input).map_err(denied)?,
+        molten_job_dag_core::delegation::worker_schedule_receipt_value(input).map_err(denied)?,
     )
 }
 

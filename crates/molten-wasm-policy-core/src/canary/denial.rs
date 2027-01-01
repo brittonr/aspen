@@ -3,7 +3,7 @@
 /// Exact typed fail-closed errors for shadow Wasm upgrade policy admission.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[octet::sealed_enum]
-pub enum ShadowWasmPolicyError {
+pub enum ShadowAdmissionError {
     UnsupportedSchema {
         schema: alloc::string::String,
     },
@@ -38,7 +38,7 @@ pub enum ShadowWasmPolicyError {
     },
 }
 
-impl core::fmt::Display for ShadowWasmPolicyError {
+impl core::fmt::Display for ShadowAdmissionError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::UnsupportedSchema { schema } => write!(f, "unsupported shadow Wasm admission schema '{schema}'"),
@@ -66,4 +66,4 @@ impl core::fmt::Display for ShadowWasmPolicyError {
     }
 }
 
-impl core::error::Error for ShadowWasmPolicyError {}
+impl core::error::Error for ShadowAdmissionError {}

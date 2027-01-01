@@ -18,7 +18,7 @@ pub(super) fn insert_bounded<T: Ord>(values: &mut Set<T>, value: T, maximum: usi
 pub(super) fn direct_dependents(registry_root: &Path, artifact_ref: &str) -> Result<Vec<String>> {
     molten_catalog_upgrades_core::inventory::validate_ref(artifact_ref, "catalog dependent ref")?;
     let mut dependents = Vec::new();
-    for artifact in crate::objects::list_artifacts(registry_root, None)? {
+    for artifact in crate::objects::list_entries(registry_root, None)? {
         if artifact.dependency_refs.iter().any(|dependency| dependency == artifact_ref) {
             crate::bounded::push(&mut dependents, artifact.artifact_ref, MAX_CATALOG_REFS, "catalog dependents")?;
         }
@@ -86,7 +86,7 @@ fn visible_candidate_refs(
     let hidden = molten_catalog_upgrades_core::inventory::hidden_set(visibility);
     let label = "catalog visible candidates";
     let mut candidates = Set::new();
-    for artifact in crate::objects::list_artifacts(registry_root, None)? {
+    for artifact in crate::objects::list_entries(registry_root, None)? {
         if !hidden.contains(&artifact.artifact_ref) {
             insert_bounded(&mut candidates, artifact.artifact_ref, MAX_CATALOG_REFS, label)?;
         }

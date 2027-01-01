@@ -1,5 +1,5 @@
-mod claim;
 mod encoding;
+mod types;
 
-pub use self::claim::*;
 pub use self::encoding::*;
+pub use self::types::*;

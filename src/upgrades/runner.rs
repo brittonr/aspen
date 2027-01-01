@@ -139,10 +139,12 @@ fn cleanup_outcome(root: &UpgradeStore, ledger_root: &Path, task: &UpgradeTask) 
     }
     let cleanup_ref = molten_catalog_upgrades_core::migrations::cleanup_target(task);
     let cleanup = super::walks::cleanup_admission(root, ledger_root, cleanup_ref)?;
-    Ok(molten_catalog_upgrades_core::migrations::cleanup_outcome(
-        cleanup.decision == "pass",
-        &cleanup.receipt_ref,
-    ))
+    let admission = if cleanup.decision == "pass" {
+        molten_catalog_upgrades_core::migrations::CleanupAdmission::Admitted
+    } else {
+        molten_catalog_upgrades_core::migrations::CleanupAdmission::Denied
+    };
+    Ok(molten_catalog_upgrades_core::migrations::cleanup_outcome(admission, &cleanup.receipt_ref))
 }
 
 /// Reads each gate receipt the drain task names from the ledger; an unreadable one denies.

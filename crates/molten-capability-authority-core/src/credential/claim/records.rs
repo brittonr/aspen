@@ -83,9 +83,30 @@ pub(super) fn admission_value<V>(input: &AdmissionInput<V>, receipt: &AdmissionR
         ref_list("resource-evidence", &input.local_resource_refs)?,
         text_list("diagnostics", receipt.diagnostics)?,
         checks_value(&[
-            ("capability-path-required", status(input.capability_admission.is_some())),
-            ("ucan-proof-required", status(!input.ucan_verification_refs.is_empty())),
-            ("basalt-proof-required", status(!input.basalt_enforcement_refs.is_empty())),
+            (
+                "capability-path-required",
+                status(if input.capability_admission.is_some() {
+                    CheckOutcome::Pass
+                } else {
+                    CheckOutcome::Fail
+                }),
+            ),
+            (
+                "ucan-proof-required",
+                status(if !input.ucan_verification_refs.is_empty() {
+                    CheckOutcome::Pass
+                } else {
+                    CheckOutcome::Fail
+                }),
+            ),
+            (
+                "basalt-proof-required",
+                status(if !input.basalt_enforcement_refs.is_empty() {
+                    CheckOutcome::Pass
+                } else {
+                    CheckOutcome::Fail
+                }),
+            ),
             ("peer-session-is-context-not-authority", "pass"),
             ("registry-readback-is-not-authority", "pass"),
             ("evidence-only", "pass"),
@@ -116,7 +137,7 @@ fn validate_selector(selector: &SubjectSelector) -> Result<()> {
             validate_text("claim selector value", &selector.selector_value)?
         }
         other => {
-            return Err(AuthorityError::Unsupported {
+            return Err(KernelError::Unsupported {
                 vocabulary: Vocabulary::ClaimSelectorKind,
                 value: String::from(other),
             });
@@ -163,7 +184,7 @@ pub(super) fn validate_ref(reference: &str, label: &'static str) -> Result<()> {
 /// Denies a value that is empty or only whitespace.
 pub(super) fn validate_text(label: &'static str, value: &str) -> Result<()> {
     if value.trim().is_empty() {
-        return Err(AuthorityError::Empty { field: label });
+        return Err(KernelError::Empty { field: label });
     }
     Ok(())
 }

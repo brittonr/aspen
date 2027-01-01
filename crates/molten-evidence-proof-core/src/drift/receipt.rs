@@ -11,7 +11,7 @@ pub struct Comparison<V = molten_preserves_core::model::PackedValue> {
     pub decision: String,
     pub workflow: String,
     pub diagnostics: Vec<Diagnostic>,
-    pub normalized_fields: Vec<EvidenceField>,
+    pub normalized_fields: Vec<ReceiptField>,
     pub receipt_ref: String,
     pub value: V,
 }
@@ -31,10 +31,10 @@ impl<V> Comparison<V> {
 }
 
 /// A summary whose one field is the artifact's canonical ref, not its rendered text.
-pub fn artifact_summary(workflow: &str, artifact: &molten_preserves_core::model::PackedValue) -> EvidenceSummary {
-    EvidenceSummary {
+pub fn artifact_summary(workflow: &str, artifact: &molten_preserves_core::model::PackedValue) -> ReceiptSummary {
+    ReceiptSummary {
         workflow: workflow.to_owned(),
-        fields: vec![EvidenceField {
+        fields: vec![ReceiptField {
             path: "artifact-ref".to_owned(),
             value: molten_preserves_core::build::canonical_hash(artifact),
             is_ref: true,
@@ -66,7 +66,7 @@ pub fn comparison_value(
     workflow: &str,
     decision: &str,
     diagnostics: &[Diagnostic],
-    normalized_fields: &[EvidenceField],
+    normalized_fields: &[ReceiptField],
 ) -> Result<molten_preserves_core::model::PackedValue> {
     validate_comparison_parts(workflow, decision, diagnostics, normalized_fields)?;
     let check = |name: &str, state: &str| {
@@ -103,7 +103,7 @@ fn tagged(label: &str, field: molten_preserves_core::model::PackedValue) -> molt
     molten_preserves_core::build::record(label, vec![field])
 }
 
-fn field_value(field: &EvidenceField) -> molten_preserves_core::model::PackedValue {
+fn field_value(field: &ReceiptField) -> molten_preserves_core::model::PackedValue {
     molten_preserves_core::build::record("field", vec![
         tagged("path", molten_preserves_core::build::string(&field.path)),
         tagged("value", molten_preserves_core::build::string(&field.value)),

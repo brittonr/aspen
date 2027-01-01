@@ -149,7 +149,7 @@ pub(in crate::tests) fn install_cli_stage_artifact(registry: &Path, operation: &
 }
 
 pub(in crate::tests) fn install_cli_clean_octet_gate(registry: &Path) -> String {
-    let gate_value = molten::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("clean octet gate");
+    let gate_value = molten::quality::synthetic_clean_lint_receipt_for_tests().expect("clean octet gate");
     let gate_ref = canonical_hash(&gate_value).expect("gate ref");
     let installed = molten::objects::install_artifact(registry, &molten::objects::ArtifactInstallInput {
         kind: "octet-gate-receipt".to_string(),
@@ -171,7 +171,7 @@ pub(in crate::tests) fn install_cli_job_execute_authority_context(registry: &Pat
     let subject_ref = cli_synthetic_ref("job-worker-target-subject").expect("subject");
     let context_value = molten::delegation::context_value(molten::delegation::ContextValueInput {
         subject_ref: &subject_ref,
-        capabilities: &[molten::delegation::Capability {
+        capabilities: &[molten::delegation::Grant {
             capability: "job:execute".to_string(),
             scope: job_ref.to_string(),
             attenuation: "scoped".to_string(),

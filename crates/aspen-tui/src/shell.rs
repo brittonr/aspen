@@ -2,7 +2,7 @@
 //! `ActorInspectView`, and interactive `TraceDebugView`.
 // r[impl molten.operator_workflow.live_tui_and_time_travel_debugger]
 
-/// Active screen displayed by [`TuiApp`].
+/// Active screen displayed by [`TerminalApp`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum ActiveView {
@@ -14,7 +14,7 @@ pub enum ActiveView {
 
 /// Top-level deterministic read-only TUI application state.
 #[derive(Clone, Debug)]
-pub struct TuiApp {
+pub struct TerminalApp {
     active_view: ActiveView,
     pub cluster_top: crate::views::vitals::ClusterTopView,
     pub dataspace_watch: crate::views::feed::DataspaceWatchView,
@@ -23,13 +23,13 @@ pub struct TuiApp {
     is_quit_requested: bool,
 }
 
-impl Default for TuiApp {
+impl Default for TerminalApp {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl TuiApp {
+impl TerminalApp {
     #[must_use]
     pub fn new() -> Self {
         Self {

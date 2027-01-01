@@ -1,19 +1,19 @@
 use super::*;
 
-fn assert_zero_and_overflow_denials(guard: &mut DeliveryFenceGuard, fence1: DeliveryFenceToken) {
+fn assert_zero_and_overflow_denials(guard: &mut FenceGuard, fence1: FenceToken) {
     assert!(matches!(
-        guard.claim(DeliveryClaimInput {
+        guard.claim(ClaimInput {
             queue_id: "jobs-q",
             item_ref: "item-2",
             consumer_id: "worker-c",
-            fence: DeliveryFenceToken::ZERO,
+            fence: FenceToken::ZERO,
             lease_ticks: 10,
             now_tick: 140,
         }),
-        Err(DeliveryFenceError::StaleFence { .. })
+        Err(FenceError::StaleFence { .. })
     ));
     assert!(matches!(
-        guard.claim(DeliveryClaimInput {
+        guard.claim(ClaimInput {
             queue_id: "jobs-q",
             item_ref: "item-2",
             consumer_id: "worker-c",
@@ -21,31 +21,31 @@ fn assert_zero_and_overflow_denials(guard: &mut DeliveryFenceGuard, fence1: Deli
             lease_ticks: 10,
             now_tick: u64::MAX,
         }),
-        Err(DeliveryFenceError::EmptyField("lease_ticks"))
+        Err(FenceError::EmptyField("lease_ticks"))
     ));
     assert!(matches!(
         guard.complete("jobs-q", "item-2", "worker-c", fence1, u64::MAX),
-        Err(DeliveryFenceError::ClaimNotFound { .. })
+        Err(FenceError::ClaimNotFound { .. })
     ));
     assert_eq!(guard.logical_tick(), 135);
 }
 
 #[test]
-fn delivery_fence_guard_blocks_stale_workers_after_lease_takeover() {
-    let mut guard = DeliveryFenceGuard::new();
-    let fence1 = DeliveryFenceToken {
+fn fence_guard_blocks_stale_workers_after_lease_takeover() {
+    let mut guard = FenceGuard::new();
+    let fence1 = FenceToken {
         term: 1,
         log_index: 5,
         sequence: 1,
     };
-    let fence2 = DeliveryFenceToken {
+    let fence2 = FenceToken {
         term: 2,
         log_index: 9,
         sequence: 2,
     };
 
     let c1 = guard
-        .claim(DeliveryClaimInput {
+        .claim(ClaimInput {
             queue_id: "jobs-q",
             item_ref: "item-1",
             consumer_id: "worker-a",
@@ -57,7 +57,7 @@ fn delivery_fence_guard_blocks_stale_workers_after_lease_takeover() {
     assert_eq!(c1.lease_until_tick, 120);
 
     assert!(matches!(
-        guard.claim(DeliveryClaimInput {
+        guard.claim(ClaimInput {
             queue_id: "jobs-q",
             item_ref: "item-1",
             consumer_id: "worker-b",
@@ -65,13 +65,13 @@ fn delivery_fence_guard_blocks_stale_workers_after_lease_takeover() {
             lease_ticks: 20,
             now_tick: 110,
         }),
-        Err(DeliveryFenceError::ClaimHeld { .. })
+        Err(FenceError::ClaimHeld { .. })
     ));
 
     let expired = guard.expire_claims(120).expect("expire claims");
     assert_eq!(expired.len(), 1);
     guard
-        .claim(DeliveryClaimInput {
+        .claim(ClaimInput {
             queue_id: "jobs-q",
             item_ref: "item-1",
             consumer_id: "worker-b",
@@ -83,7 +83,7 @@ fn delivery_fence_guard_blocks_stale_workers_after_lease_takeover() {
 
     assert_eq!(
         guard.complete("jobs-q", "item-1", "worker-a", fence1, 130),
-        Err(DeliveryFenceError::StaleFence {
+        Err(FenceError::StaleFence {
             queue_id: "jobs-q".into(),
             item_ref: "item-1".into(),
             high_water: fence2,

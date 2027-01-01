@@ -59,7 +59,7 @@ fn assertion(peer: (&str, &str), lease: (u64, u64), cap: Option<&str>, value: Ru
 }
 
 fn verify_pattern_bounds_and_scope(
-    ds: &mut FederatedDataspaceState,
+    ds: &mut FederatedState,
     grant_a: &FederatedNamespaceGrant,
     grant_b: &FederatedNamespaceGrant,
 ) {
@@ -70,7 +70,7 @@ fn verify_pattern_bounds_and_scope(
             pattern: over_depth_record_pattern(),
         })
         .expect_err("depth 5 pattern must be rejected");
-    assert!(matches!(err, FederatedDataspaceError::InvalidInterestPattern { .. }));
+    assert!(matches!(err, FederatedError::InvalidInterestPattern { .. }));
 
     let huge = RuntimeValue::string("x".repeat(600));
     let err = ds
@@ -80,7 +80,7 @@ fn verify_pattern_bounds_and_scope(
             pattern: huge,
         })
         .expect_err("oversized pattern must be rejected");
-    assert!(matches!(err, FederatedDataspaceError::PatternExceededBounds { .. }));
+    assert!(matches!(err, FederatedError::PatternExceededBounds { .. }));
 
     let assertions_before = ds.assertions().len();
     let observers_before = ds.observers().len();
@@ -90,7 +90,7 @@ fn verify_pattern_bounds_and_scope(
             assertion(("node-b", "db-facet"), (1, 50), Some("cap:svc-b"), secret_record("root-key")),
         )
         .expect_err("out-of-scope namespace must be denied");
-    assert!(matches!(err, FederatedDataspaceError::UnauthorizedOperation { action: "assert", .. }));
+    assert!(matches!(err, FederatedError::UnauthorizedOperation { action: "assert", .. }));
     let err = ds
         .apply_observe_authorized(grant_a, FederatedObserver {
             observer_node: "node-a".into(),
@@ -98,14 +98,14 @@ fn verify_pattern_bounds_and_scope(
             pattern: RuntimeValue::new(RuntimePattern::wildcard("all").to_value()),
         })
         .expect_err("wildcard observe must be denied for namespace-scoped grant");
-    assert!(matches!(err, FederatedDataspaceError::UnauthorizedOperation { action: "observe", .. }));
+    assert!(matches!(err, FederatedError::UnauthorizedOperation { action: "observe", .. }));
     assert_eq!(ds.assertions().len(), assertions_before);
     assert_eq!(ds.observers().len(), observers_before);
 }
 
 #[test]
 fn interest_filter_validates_record_patterns_and_denies_over_bound_or_unauthorized_before_mutation() {
-    let mut ds = FederatedDataspaceState::with_interest_policy(FederatedInterestPolicy {
+    let mut ds = FederatedState::with_interest_policy(FederatedInterestPolicy {
         max_pattern_bytes: 512,
         max_subscriptions_per_peer: 2,
         max_assertions_per_peer: 2,
@@ -142,10 +142,10 @@ fn interest_filter_validates_record_patterns_and_denies_over_bound_or_unauthoriz
             pattern: service_ready_pattern("queue"),
         })
         .expect_err("third subscription must exceed per-peer quota");
-    assert_eq!(err, FederatedDataspaceError::CapacityExceeded("peer-observers"));
+    assert_eq!(err, FederatedError::CapacityExceeded("peer-observers"));
 }
 
-fn verify_facet_handoff_and_revoke(ds: &mut FederatedDataspaceState) {
+fn verify_facet_handoff_and_revoke(ds: &mut FederatedState) {
     let handoff = ds
         .handoff_facet_session("node-b", "facet-cache", 3, vec![assertion(
             ("node-b", "facet-cache"),
@@ -166,7 +166,7 @@ fn verify_facet_handoff_and_revoke(ds: &mut FederatedDataspaceState) {
             service_record("cache", "ready"),
         ))
         .expect_err("delayed gen 2 frame must be fenced after gen 3 handoff");
-    assert!(matches!(old_gen_err, FederatedDataspaceError::StaleLeaseEpoch {
+    assert!(matches!(old_gen_err, FederatedError::StaleLeaseEpoch {
         min_epoch: 3,
         presented_epoch: 2,
         ..
@@ -190,7 +190,7 @@ fn verify_facet_handoff_and_revoke(ds: &mut FederatedDataspaceState) {
 
 #[test]
 fn per_facet_cleanup_is_atomic_leaves_sibling_facets_intact_and_fences_old_sessions() {
-    let mut ds = FederatedDataspaceState::new();
+    let mut ds = FederatedState::new();
     ds.apply_observe(FederatedObserver {
         observer_node: "node-a".into(),
         facet_id: "obs".into(),
@@ -226,7 +226,7 @@ fn per_facet_cleanup_is_atomic_leaves_sibling_facets_intact_and_fences_old_sessi
     let stale_err = ds
         .apply_assert(assertion(("node-b", "facet-db"), (2, 120), Some("cap:db"), service_record("db", "ready")))
         .expect_err("stale generation 2 must be fenced");
-    assert!(matches!(stale_err, FederatedDataspaceError::StaleLeaseEpoch {
+    assert!(matches!(stale_err, FederatedError::StaleLeaseEpoch {
         min_epoch: 3,
         presented_epoch: 2,
         ..
@@ -238,8 +238,8 @@ fn per_facet_cleanup_is_atomic_leaves_sibling_facets_intact_and_fences_old_sessi
 #[test]
 fn range_bisection_and_signed_digest_anti_entropy_converge_across_asymmetric_partition_and_revocation() {
     let secret = b"cluster-test-mac-secret";
-    let mut node_a = FederatedDataspaceState::new();
-    let mut node_b = FederatedDataspaceState::new();
+    let mut node_a = FederatedState::new();
+    let mut node_b = FederatedState::new();
 
     for idx in 0..18u32 {
         let a =
@@ -281,7 +281,7 @@ fn range_bisection_and_signed_digest_anti_entropy_converge_across_asymmetric_par
     let sig_err = tampered
         .verify_with(|key_id, payload, sig| compute_digest_mac(secret, key_id, payload) == sig)
         .expect_err("tampered digest must fail signature check");
-    assert!(matches!(sig_err, FederatedDataspaceError::InvalidAntiEntropySignature { .. }));
+    assert!(matches!(sig_err, FederatedError::InvalidAntiEntropySignature { .. }));
 
     let report = reconcile_pair_deterministic(&mut node_a, &mut node_b).expect("reconcile a and b");
     assert!(report.converged, "replicas must converge deterministically");

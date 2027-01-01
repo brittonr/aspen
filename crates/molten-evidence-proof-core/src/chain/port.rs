@@ -35,12 +35,12 @@ pub trait ChainArtifactStore {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum ChainError<E> {
-    Evidence(crate::denial::EvidenceError),
+    Evidence(crate::denial::KernelError),
     Store(E),
 }
 
-impl<E> From<crate::denial::EvidenceError> for ChainError<E> {
-    fn from(error: crate::denial::EvidenceError) -> Self {
+impl<E> From<crate::denial::KernelError> for ChainError<E> {
+    fn from(error: crate::denial::KernelError) -> Self {
         Self::Evidence(error)
     }
 }
@@ -83,7 +83,7 @@ pub(super) fn import_expecting<S: ChainArtifactStore>(
     if imported_ref == expected_ref {
         return Ok(());
     }
-    Err(ChainError::Evidence(crate::denial::EvidenceError::invalid(format!(
+    Err(ChainError::Evidence(crate::denial::KernelError::invalid(format!(
         "imported {what} ref mismatch: got {imported_ref}, expected {expected_ref}"
     ))))
 }

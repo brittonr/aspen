@@ -8,12 +8,12 @@ fn context(subject: &str, not_before: Option<u64>) -> IoValue {
     crate::context_value(ContextValueInput {
         subject_ref: subject,
         capabilities: &[
-            Capability {
+            Grant {
                 capability: "read".to_string(),
                 scope: "catalog:public".to_string(),
                 attenuation: "scoped".to_string(),
             },
-            Capability {
+            Grant {
                 capability: "write:put".to_string(),
                 scope: "*".to_string(),
                 attenuation: "unattenuated".to_string(),
@@ -43,7 +43,7 @@ fn revocation(target_kind: &str, target_ref: &str, effective_at: u64) -> IoValue
 }
 
 fn admission(context: &IoValue, principal: &str, capability: &str, keys: &[String], time: u64) -> IoValue {
-    let input = AuthorityAdmissionInput {
+    let input = ContextAdmissionInput {
         context_value: context,
         expected_principal_ref: principal,
         requested_capability: capability,
@@ -53,7 +53,7 @@ fn admission(context: &IoValue, principal: &str, capability: &str, keys: &[Strin
         current_key_refs: keys,
         revocation_values: &[],
     };
-    crate::admit_authority(input).expect("admission").receipt.value
+    crate::admit_context(input).expect("admission").receipt.value
 }
 
 fn bound_assertion(authority_ref: &str) -> RuntimeAssertion {
@@ -97,7 +97,7 @@ fn cases() -> molten_node_host::error::Result<Vec<(&'static str, IoValue)>> {
         1,
     )])
     .expect("capability scope admission");
-    let live_ref = crate::gatekeeper_resolve_live_ref(AuthorityAdmissionInput {
+    let live_ref = crate::gatekeeper_resolve_live_ref(ContextAdmissionInput {
         context_value: &context,
         expected_principal_ref: &subject,
         requested_capability: "read",

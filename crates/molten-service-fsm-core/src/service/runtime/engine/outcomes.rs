@@ -14,8 +14,8 @@ use crate::roster::*;
 /// The demand a start acts on, with its resolved manifest and ready dependency statuses.
 pub(crate) struct StartInput<'a> {
     pub(crate) evidence: &'a EvidenceInput,
-    pub(crate) demand: &'a ServiceDemand,
-    pub(crate) manifest: &'a ServiceManifest,
+    pub(crate) demand: &'a UnitDemand,
+    pub(crate) manifest: &'a UnitManifest,
     pub(crate) dependency_status_refs: Vec<String>,
 }
 
@@ -41,7 +41,7 @@ pub(crate) fn start_outcome(
     };
     let events = runtime.apply_step(&step);
     let turn_context = turn_context_value(demand, manifest, &readiness_ref, &events);
-    let status = service_status_value(&ServiceStatusInput {
+    let status = unit_status_value(&UnitStatusInput {
         service_id: manifest.service_id.clone(),
         state: "ready".to_string(),
         manifest_ref: Some(manifest.manifest_ref.clone()),
@@ -53,7 +53,7 @@ pub(crate) fn start_outcome(
         monitor_refs: Vec::new(),
         replay_refs: vec![replay_identity_ref],
     })?;
-    let lifecycle_receipt = service_lifecycle_receipt_value(&ServiceLifecycleReceiptInput {
+    let lifecycle_receipt = unit_lifecycle_receipt_value(&UnitLifecycleReceiptInput {
         operation: "start".to_string(),
         decision: "pass".to_string(),
         service_id: manifest.service_id.clone(),
@@ -74,45 +74,18 @@ pub(crate) fn start_outcome(
     })
 }
 
-pub(crate) fn missing_manifest_outcome(demand: &ServiceDemand) -> Result<DemandOutcome> {
-    deny_outcome(demand, None, "service demand has no matching manifest")
-}
-
-/// A start denied before any side effect.
-pub(crate) fn deny_outcome(
-    demand: &ServiceDemand,
-    manifest: Option<&ServiceManifest>,
-    diagnostic: &str,
-) -> Result<DemandOutcome> {
-    receipt_outcome(demand, manifest, ["start", "deny"], diagnostic)
-}
-
-/// A demand still waiting on a dependency that never became ready.
-pub(crate) fn dependency_wait_outcome(
-    demand: &ServiceDemand,
-    manifest: Option<&ServiceManifest>,
-    diagnostic: &str,
-) -> Result<DemandOutcome> {
-    receipt_outcome(demand, manifest, ["dependency-wait", "diagnostic"], diagnostic)
-}
-
-/// A demand whose dependencies can never be ready.
-pub(crate) fn dependency_deny_outcome(
-    demand: &ServiceDemand,
-    manifest: Option<&ServiceManifest>,
-    diagnostic: &str,
-) -> Result<DemandOutcome> {
-    receipt_outcome(demand, manifest, ["dependency-wait", "deny"], diagnostic)
+pub(crate) fn missing_manifest_outcome(demand: &UnitDemand) -> Result<DemandOutcome> {
+    receipt_outcome(demand, None, ["start", "deny"], "service demand has no matching manifest")
 }
 
 /// An outcome of one `[operation, decision]` receipt carrying `diagnostic` and no evidence.
-fn receipt_outcome(
-    demand: &ServiceDemand,
-    manifest: Option<&ServiceManifest>,
+pub(crate) fn receipt_outcome(
+    demand: &UnitDemand,
+    manifest: Option<&UnitManifest>,
     [operation, decision]: [&str; 2],
     diagnostic: &str,
 ) -> Result<DemandOutcome> {
-    let lifecycle_receipt = service_lifecycle_receipt_value(&ServiceLifecycleReceiptInput {
+    let lifecycle_receipt = unit_lifecycle_receipt_value(&UnitLifecycleReceiptInput {
         operation: operation.to_string(),
         decision: decision.to_string(),
         service_id: demand.service_id.clone(),

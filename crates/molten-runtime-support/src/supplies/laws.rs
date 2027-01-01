@@ -55,15 +55,11 @@ pub fn validate_cursor_freshness(resume_cursor: RevisionCursor, retained_window_
 /// Validate a watch selector against observer authority.
 pub fn validate_selector_authority(
     selector: &WatchSelector,
-    has_cross_scope_authority: bool,
+    cross_scope_authority: CrossScopeAuthority,
     has_label_authority: &[String],
 ) -> Result<()> {
-    molten_resources_core::informers::validate_selector_authority(
-        selector,
-        has_cross_scope_authority,
-        has_label_authority,
-    )
-    .map_err(Failure::from_kernel)
+    molten_resources_core::informers::validate_selector_authority(selector, cross_scope_authority, has_label_authority)
+        .map_err(Failure::from_kernel)
 }
 
 /// Evaluate whether a placement request fits within capacity.

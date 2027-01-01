@@ -13,5 +13,6 @@ mod recovery;
 mod staging;
 
 pub use self::faults::FaultDisk;
+pub use self::faults::SyncFailureMode;
 pub use self::live::descriptor;
 pub use self::live::profile;

@@ -26,7 +26,7 @@ pub(in super::super) fn state_ref(runtime: &CoordinationRuntime) -> String {
     snapshot_from_state(&runtime.state).expect("coordination snapshot").state_ref
 }
 
-pub(in super::super) fn assert_status_assertions_bind_result(result: &CoordinationApplyResult) {
+pub(in super::super) fn assert_status_assertions_bind_result(result: &ControlApplyResult) {
     assert_eq!(result.receipt.state_ref, result.state_snapshot.state_ref);
     crate::codec::validate_content_ref(&result.receipt.before_state_ref).expect("before state ref");
     match result.receipt.transition_kind.as_str() {
@@ -86,7 +86,7 @@ pub(in super::super) fn apply_generated_request(
     runtime: &mut CoordinationRuntime,
     request_value: &PackedValue,
     expected_decision: &str,
-) -> CoordinationApplyResult {
+) -> ControlApplyResult {
     let result = apply_coordination_request(runtime, request_value).expect("generated coordination request");
     assert_eq!(result.receipt.decision, expected_decision);
     assert_status_assertions_bind_result(&result);

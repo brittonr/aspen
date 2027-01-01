@@ -4,12 +4,12 @@ pub fn export_git_ref(
     repo_name: &str,
     ref_name: &str,
     target_dir: &std::path::Path,
-    store: &crate::store::AspenVcsStore,
-) -> Result<super::receipts::ExportTreeReceiptV1, crate::store::VcsStoreError> {
+    store: &crate::store::AspenRepositoryStore,
+) -> Result<super::receipts::ExportTreeReceiptV1, crate::store::RepositoryStoreError> {
     molten_vcs_core::validate_repo_name(repo_name)?;
     molten_vcs_core::validate_ref_name(ref_name)?;
     let Some(ref_rec) = store.state().get_ref(repo_name, ref_name) else {
-        return Err(crate::store::VcsStoreError::RefNotFound {
+        return Err(crate::store::RepositoryStoreError::RefNotFound {
             repo: repo_name.to_string(),
             ref_name: ref_name.to_string(),
         });
@@ -21,10 +21,10 @@ pub fn export_git_ref(
 pub fn export_commit_tree(
     repo_name: &str,
     ref_name: &str,
-    commit_digest: &molten_vcs_core::VcsDigest,
+    commit_digest: &molten_vcs_core::ContentDigest,
     target_dir: &std::path::Path,
-    store: &crate::store::AspenVcsStore,
-) -> Result<super::receipts::ExportTreeReceiptV1, crate::store::VcsStoreError> {
+    store: &crate::store::AspenRepositoryStore,
+) -> Result<super::receipts::ExportTreeReceiptV1, crate::store::RepositoryStoreError> {
     let commit = store.get_commit(commit_digest)?;
     let tree = store.get_tree(&commit.tree_digest)?;
     crate::store::ensure_dir_no_symlink(target_dir)?;
@@ -33,14 +33,14 @@ pub fn export_commit_tree(
     let mut bytes_exported = 0u64;
 
     for entry in &tree.entries {
-        if entry.mode == molten_vcs_core::VcsFileMode::Symlink {
-            return Err(crate::store::VcsStoreError::SymlinkRejected {
+        if entry.mode == molten_vcs_core::FileMode::Symlink {
+            return Err(crate::store::RepositoryStoreError::SymlinkRejected {
                 path: entry.path.clone(),
             });
         }
         let bytes = store.get_blob(&entry.blob_digest)?;
         if bytes.len() as u64 != entry.size_bytes {
-            return Err(crate::store::VcsStoreError::InvalidData {
+            return Err(crate::store::RepositoryStoreError::InvalidData {
                 context: format!("export {}", entry.path),
                 message: format!("blob length {} does not match tree entry size {}", bytes.len(), entry.size_bytes),
             });

@@ -18,7 +18,7 @@ use crate::roster::*;
 
 /// The restart decision for the suite's attempt, budget, backoff slot and evidence.
 // r[impl molten.sam_service_supervision_cleanup.spec.bounded_restart]
-pub(super) fn evaluate_restart(suite: &ServiceSupervisionSuite) -> Result<RestartEvaluation> {
+pub(super) fn evaluate_restart(suite: &SupervisionSuite) -> Result<RestartEvaluation> {
     let backoff_slot = suite
         .restart_attempt
         .checked_mul(suite.restart_policy.backoff_steps)
@@ -40,7 +40,7 @@ pub(super) fn evaluate_restart(suite: &ServiceSupervisionSuite) -> Result<Restar
 
 /// The decision and its diagnostic, checked in the shell's order.
 fn restart_outcome(
-    suite: &ServiceSupervisionSuite,
+    suite: &SupervisionSuite,
     is_budget_exhausted: bool,
     backoff_slot: u64,
 ) -> (&'static str, Option<&'static str>) {
@@ -63,13 +63,13 @@ fn restart_outcome(
 }
 
 pub(super) fn restart_decision_value(
-    suite: &ServiceSupervisionSuite,
+    suite: &SupervisionSuite,
     restart: &RestartEvaluation,
     failure_lifecycle_ref: &str,
 ) -> Result<PackedValue> {
     let mut prior_lifecycle_refs = suite.evidence.prior_lifecycle_refs.clone();
     prior_lifecycle_refs.push(failure_lifecycle_ref.to_string());
-    service_restart_decision_value(&ServiceRestartDecisionInput {
+    unit_restart_decision_value(&UnitRestartDecisionInput {
         decision: restart.decision.clone(),
         service_id: suite.manifest.service_id.clone(),
         manifest_ref: Some(suite.manifest.manifest_ref.clone()),
@@ -86,10 +86,7 @@ pub(super) fn restart_decision_value(
 }
 
 /// The restart demand a passing decision schedules.
-pub(super) fn scheduled_demands(
-    suite: &ServiceSupervisionSuite,
-    restart: &RestartEvaluation,
-) -> Result<Vec<PackedValue>> {
+pub(super) fn scheduled_demands(suite: &SupervisionSuite, restart: &RestartEvaluation) -> Result<Vec<PackedValue>> {
     if restart.decision != "pass" {
         return Ok(Vec::new());
     }
@@ -99,7 +96,7 @@ pub(super) fn scheduled_demands(
         .first()
         .cloned()
         .ok_or_else(|| denied("restart pass requires authority ref"))?;
-    let demand = service_demand_value(&ServiceDemandInput {
+    let demand = unit_demand_value(&UnitDemandInput {
         demand_id: format!("restart:{}:{}", suite.manifest.service_id, restart.attempt),
         service_id: suite.manifest.service_id.clone(),
         requester_ref,
@@ -111,7 +108,7 @@ pub(super) fn scheduled_demands(
 
 /// The final status a denied restart publishes: `stopped` under revocation, `failed` otherwise.
 pub(super) fn final_status_values(
-    suite: &ServiceSupervisionSuite,
+    suite: &SupervisionSuite,
     failure_ref: &str,
     restart: &RestartEvaluation,
     restart_decision_ref: &str,
@@ -134,7 +131,7 @@ pub(super) fn final_status_values(
 // r[impl molten.sam_service_supervision.spec.cleanup]
 // r[impl molten.sam_service_supervision_cleanup.spec.owned_cleanup]
 pub(super) fn evaluate_cleanup(
-    suite: &ServiceSupervisionSuite,
+    suite: &SupervisionSuite,
     restart: &RestartEvaluation,
     restart_decision_ref: &str,
 ) -> Result<CleanupEvaluation> {
@@ -154,10 +151,7 @@ pub(super) fn evaluate_cleanup(
     owned_state_cleanup_evaluation(suite, restart_decision_ref)
 }
 
-fn owned_state_cleanup_evaluation(
-    suite: &ServiceSupervisionSuite,
-    restart_decision_ref: &str,
-) -> Result<CleanupEvaluation> {
+fn owned_state_cleanup_evaluation(suite: &SupervisionSuite, restart_decision_ref: &str) -> Result<CleanupEvaluation> {
     let targets = cleanup_targets(&suite.owned_state)?;
     let mut retractions = Vec::with_capacity(targets.len());
     let mut retraction_refs = Vec::with_capacity(targets.len());
@@ -171,7 +165,7 @@ fn owned_state_cleanup_evaluation(
 }
 
 fn cleanup_evaluation(
-    suite: &ServiceSupervisionSuite,
+    suite: &SupervisionSuite,
     cleanup_receipt: PackedValue,
     retractions: Vec<PackedValue>,
     restart_decision_ref: &str,
@@ -185,13 +179,13 @@ fn cleanup_evaluation(
 }
 
 fn cleanup_receipt_value(
-    suite: &ServiceSupervisionSuite,
+    suite: &SupervisionSuite,
     decision: &str,
     retraction_refs: Vec<String>,
     diagnostics: Vec<String>,
 ) -> Result<PackedValue> {
     let owned_state = &suite.owned_state;
-    service_cleanup_receipt_value(&ServiceCleanupReceiptInput {
+    unit_cleanup_receipt_value(&UnitCleanupReceiptInput {
         decision: decision.to_string(),
         service_id: suite.manifest.service_id.clone(),
         manifest_ref: Some(suite.manifest.manifest_ref.clone()),
@@ -209,7 +203,7 @@ fn cleanup_receipt_value(
 }
 
 /// Every owned target, deduplicated and ordered by kind then ref.
-fn cleanup_targets(owned_state: &ServiceOwnedState) -> Result<Vec<CleanupTarget>> {
+fn cleanup_targets(owned_state: &OwnedState) -> Result<Vec<CleanupTarget>> {
     let groups: [(&str, &[String]); 5] = [
         ("owned-assertion", owned_state.owned_assertion_refs.as_slice()),
         ("observer", owned_state.observer_refs.as_slice()),
@@ -234,7 +228,7 @@ fn cleanup_targets(owned_state: &ServiceOwnedState) -> Result<Vec<CleanupTarget>
     Ok(targets.into_iter().collect())
 }
 
-fn retraction_value(suite: &ServiceSupervisionSuite, target: &CleanupTarget) -> PackedValue {
+fn retraction_value(suite: &SupervisionSuite, target: &CleanupTarget) -> PackedValue {
     record("service-retraction-v1", vec![
         string(SERVICE_RETRACTION_SCHEMA),
         string_field("service-id", &suite.manifest.service_id),
@@ -249,7 +243,7 @@ fn retraction_value(suite: &ServiceSupervisionSuite, target: &CleanupTarget) -> 
 
 // r[impl molten.sam_service_supervision_cleanup.spec.cleanup_replay_retention]
 fn retention_input_value(
-    suite: &ServiceSupervisionSuite,
+    suite: &SupervisionSuite,
     cleanup_receipt_ref: &str,
     restart_decision_ref: &str,
 ) -> PackedValue {

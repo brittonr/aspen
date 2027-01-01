@@ -19,7 +19,7 @@ pub(crate) fn synthetic_ref(label: &str) -> String {
 
 /// The two-service fixture suite.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn two_service_suite_value() -> Result<PackedValue> {
+pub fn two_unit_suite_value() -> Result<PackedValue> {
     let evidence = EvidenceInput {
         authority_refs: vec![synthetic_ref("service-authority")],
         policy_refs: vec![synthetic_ref("service-policy")],
@@ -43,7 +43,7 @@ pub fn two_service_suite_value() -> Result<PackedValue> {
 
 /// The manifest of `svc:<name>`, owned by the fixture authority.
 fn manifest_of(evidence: &EvidenceInput, name: &str, dependencies: Vec<String>) -> Result<PackedValue> {
-    service_manifest_value(&ServiceManifestInput {
+    unit_manifest_value(&UnitManifestInput {
         service_id: format!("svc:{name}"),
         owner_authority_ref: evidence.authority_refs[0].clone(),
         target_ref: synthetic_ref(&format!("{name}-target")),
@@ -58,7 +58,7 @@ fn manifest_of(evidence: &EvidenceInput, name: &str, dependencies: Vec<String>) 
 
 /// The operator's demand `demand:<name>` for `svc:<name>`, pinned to `manifest`.
 fn demand_of(evidence: &EvidenceInput, name: &str, manifest: &PackedValue) -> Result<PackedValue> {
-    service_demand_value(&ServiceDemandInput {
+    unit_demand_value(&UnitDemandInput {
         demand_id: format!("demand:{name}"),
         service_id: format!("svc:{name}"),
         requester_ref: synthetic_ref("operator"),

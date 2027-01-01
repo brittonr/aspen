@@ -10,7 +10,7 @@ fn capability_admission_accepts_scoped_token() {
     assert_eq!(receipt.decision, "pass");
     assert!(receipt.diagnostics.is_empty());
     assert_eq!(receipt.receipt_ref, molten_preserves_shell::canonical_hash(&receipt.value).expect("hash"));
-    assert!(capability_taxonomy().contains(&"handoff-bundle"));
+    assert!(grant_taxonomy().contains(&"handoff-bundle"));
 }
 
 #[test]
@@ -82,8 +82,8 @@ fn ucan_input(checks: UcanVerificationChecks) -> UcanVerificationInput {
     }
 }
 
-fn proofset(token: CapabilityToken) -> CapabilityProofset {
-    CapabilityProofset {
+fn proofset(token: GrantToken) -> GrantProofset {
+    GrantProofset {
         holder_ref: test_ref("holder"),
         session_ref: test_ref("session"),
         context_ref: test_ref("context"),
@@ -95,8 +95,8 @@ fn proofset(token: CapabilityToken) -> CapabilityProofset {
     }
 }
 
-fn token(kind: &str, ability: &str, scope: &str, expires_at_tick: u64) -> CapabilityToken {
-    CapabilityToken {
+fn token(kind: &str, ability: &str, scope: &str, expires_at_tick: u64) -> GrantToken {
+    GrantToken {
         token_kind: kind.to_string(),
         issuer_ref: test_ref("issuer"),
         holder_ref: test_ref("holder"),
@@ -116,8 +116,8 @@ fn token(kind: &str, ability: &str, scope: &str, expires_at_tick: u64) -> Capabi
     }
 }
 
-fn request(ability: &str, scope: &str, at_tick: u64) -> CapabilityRequest {
-    CapabilityRequest {
+fn request(ability: &str, scope: &str, at_tick: u64) -> GrantRequest {
+    GrantRequest {
         holder_ref: test_ref("holder"),
         session_ref: test_ref("session"),
         context_ref: test_ref("context"),

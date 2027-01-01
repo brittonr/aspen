@@ -10,7 +10,7 @@ struct Scheduled {
 pub(super) struct Scheduler<C: crate::fabric_time::TimerClockAdapter> {
     clock: C,
     profile: crate::fabric_time::AdmittedTimeProfile,
-    context: Option<crate::fabric_time::ExtensionTimeContext>,
+    context: Option<crate::fabric_time::ExtensionClockContext>,
     service_id: Option<String>,
     next_sequence: u64,
     logical_anchor: u64,
@@ -39,7 +39,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> Scheduler<C> {
     ) -> crate::failures::Result<()> {
         self.clock_anchor = self.clock.now_ticks().map_err(super::problem)?;
         self.logical_anchor = logical_tick;
-        self.context = Some(crate::fabric_time::ExtensionTimeContext::from_host(host));
+        self.context = Some(crate::fabric_time::ExtensionClockContext::from_host(host));
         self.service_id = Some(host.manifest().manifest().service_id.clone());
         Ok(())
     }
@@ -210,7 +210,7 @@ mod tests {
         let clock = crate::fabric_time::VirtualClockAdapter::new(&profile, 0, 0).expect("virtual clock");
         let mut timers = Scheduler::new(clock, profile.clone());
         timers.context =
-            Some(crate::fabric_time::ExtensionTimeContext::from_test_snapshot("actor-timer", 1, &profile, vec![]));
+            Some(crate::fabric_time::ExtensionClockContext::from_test_snapshot("actor-timer", 1, &profile, vec![]));
         timers.service_id = Some("actor-timer".to_string());
         timers
     }

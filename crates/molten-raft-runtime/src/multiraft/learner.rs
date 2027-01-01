@@ -31,16 +31,16 @@ pub struct LearnerCatchUpReceipt {
 pub fn verify_learner_snapshot_bundle(
     learner_id: &str,
     bundle: &LearnerSnapshotBundle,
-) -> Result<LearnerCatchUpReceipt, super::types::MultiRaftRuntimeError> {
+) -> Result<LearnerCatchUpReceipt, super::types::GroupHostError> {
     if bundle.bytes.len() > crate::protocol::MAX_SNAPSHOT_BYTES {
-        return Err(super::types::MultiRaftRuntimeError::LearnerSnapshotTooLarge {
+        return Err(super::types::GroupHostError::LearnerSnapshotTooLarge {
             bytes: bundle.bytes.len(),
             max_bytes: crate::protocol::MAX_SNAPSHOT_BYTES,
         });
     }
     let actual_ref = crate::naming::content_ref_bytes(&bundle.bytes);
     if actual_ref != bundle.snapshot.application_state_ref {
-        return Err(super::types::MultiRaftRuntimeError::LearnerSnapshotDigestMismatch {
+        return Err(super::types::GroupHostError::LearnerSnapshotDigestMismatch {
             expected: bundle.snapshot.application_state_ref.clone(),
             actual: actual_ref,
         });
@@ -48,19 +48,19 @@ pub fn verify_learner_snapshot_bundle(
     if bundle.boundary.last_included_index != bundle.snapshot.last_included_index
         || bundle.boundary.last_included_term != bundle.snapshot.last_included_term
     {
-        return Err(super::types::MultiRaftRuntimeError::LearnerSnapshotBoundaryMismatch {
+        return Err(super::types::GroupHostError::LearnerSnapshotBoundaryMismatch {
             reason: "snapshot boundary index/term differs from ReplicaSnapshot".to_owned(),
         });
     }
     if bundle.boundary.config.config_epoch != bundle.snapshot.config_epoch
         || bundle.boundary.config.config_ref != bundle.snapshot.membership_ref
     {
-        return Err(super::types::MultiRaftRuntimeError::LearnerSnapshotBoundaryMismatch {
+        return Err(super::types::GroupHostError::LearnerSnapshotBoundaryMismatch {
             reason: "snapshot boundary config epoch/ref differs from ReplicaSnapshot".to_owned(),
         });
     }
     if bundle.boundary.config.role_of(learner_id).is_none() {
-        return Err(super::types::MultiRaftRuntimeError::LearnerSnapshotBoundaryMismatch {
+        return Err(super::types::GroupHostError::LearnerSnapshotBoundaryMismatch {
             reason: format!("learner `{learner_id}` is absent from snapshot configuration boundary"),
         });
     }
@@ -83,7 +83,7 @@ pub fn build_learner_install_event(
     leader_state: &molten_raft_core::model::ReplicaState,
     learner_id: &str,
     bundle: &LearnerSnapshotBundle,
-) -> Result<(molten_raft_core::model::ReplicaEvent, LearnerCatchUpReceipt), super::types::MultiRaftRuntimeError> {
+) -> Result<(molten_raft_core::model::ReplicaEvent, LearnerCatchUpReceipt), super::types::GroupHostError> {
     let receipt = verify_learner_snapshot_bundle(learner_id, bundle)?;
     let envelope = molten_raft_core::model::ReplicaMessageEnvelope {
         group_binding_ref: leader_state.profile.group_binding_ref.clone(),
@@ -110,22 +110,18 @@ pub fn build_learner_install_event(
 pub fn extract_learner_snapshot_bundle(
     state: &molten_raft_core::model::ReplicaState,
     snapshot_bytes: Option<&[u8]>,
-) -> Result<LearnerSnapshotBundle, super::types::MultiRaftRuntimeError> {
+) -> Result<LearnerSnapshotBundle, super::types::GroupHostError> {
     let snapshot = state.snapshot.clone().ok_or_else(|| {
-        super::types::MultiRaftRuntimeError::InvalidGroupConfig("group has no persisted snapshot".to_owned())
+        super::types::GroupHostError::InvalidGroupConfig("group has no persisted snapshot".to_owned())
     })?;
     let boundary = state
         .dynamic_membership
         .as_ref()
-        .ok_or_else(|| {
-            super::types::MultiRaftRuntimeError::InvalidGroupConfig("group lacks dynamic membership".to_owned())
-        })?
+        .ok_or_else(|| super::types::GroupHostError::InvalidGroupConfig("group lacks dynamic membership".to_owned()))?
         .snapshot_boundary()
         .clone();
     let bytes = snapshot_bytes
-        .ok_or_else(|| {
-            super::types::MultiRaftRuntimeError::InvalidGroupConfig("group snapshot bytes unavailable".to_owned())
-        })?
+        .ok_or_else(|| super::types::GroupHostError::InvalidGroupConfig("group snapshot bytes unavailable".to_owned()))?
         .to_vec();
     Ok(LearnerSnapshotBundle {
         snapshot,
@@ -139,16 +135,16 @@ pub fn extract_learner_snapshot_bundle(
 pub fn ensure_learner_caught_up_for_promotion(
     leader_state: &molten_raft_core::model::ReplicaState,
     learner_id: &str,
-) -> Result<(), super::types::MultiRaftRuntimeError> {
+) -> Result<(), super::types::GroupHostError> {
     let dynamic = leader_state.dynamic_membership.as_ref().ok_or_else(|| {
-        super::types::MultiRaftRuntimeError::InvalidGroupConfig("leader lacks dynamic membership tracker".to_owned())
+        super::types::GroupHostError::InvalidGroupConfig("leader lacks dynamic membership tracker".to_owned())
     })?;
     let progress = dynamic.learner_tracker().progress.get(learner_id);
     if dynamic.learner_tracker().is_caught_up(learner_id) {
         return Ok(());
     }
     let match_index = progress.map_or(0, |p| p.match_index);
-    Err(super::types::MultiRaftRuntimeError::LearnerNotCaughtUp {
+    Err(super::types::GroupHostError::LearnerNotCaughtUp {
         learner_id: learner_id.to_owned(),
         match_index,
         required_index: leader_state.commit_index,

@@ -6,13 +6,13 @@ fn field_string(label: &str, value: &str) -> molten_preserves_core::model::Packe
 
 /// Capability-gated imperative auto-containment shell wired to read-only eBPF observations.
 #[derive(Debug)]
-pub struct AutoContainmentShell<Q, R, F> {
+pub struct AutoContainmentEnforcer<Q, R, F> {
     quarantine_port: Q,
     revocation_port: R,
     forensic_port: F,
 }
 
-impl<Q, R, F> AutoContainmentShell<Q, R, F>
+impl<Q, R, F> AutoContainmentEnforcer<Q, R, F>
 where
     Q: super::model::UnitQuarantinePort,
     R: super::model::RevocationBroadcastPort,

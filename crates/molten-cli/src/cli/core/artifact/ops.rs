@@ -47,7 +47,7 @@ pub(super) fn list(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::List { registry, kind } = command else {
         return dispatch_mismatch("list");
     };
-    for artifact in molten::objects::list_artifacts(&registry, kind.as_deref())? {
+    for artifact in molten::objects::list_entries(&registry, kind.as_deref())? {
         println!("{} {}", artifact.artifact_ref, artifact.kind);
     }
     Ok(())

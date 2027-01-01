@@ -13,12 +13,12 @@ pub fn run_entrypoint() -> std::process::ExitCode {
     }
 }
 
-/// Execute a parsed [`super::spec::VaultSubcommand`] on a Tokio multi-threaded runtime.
+/// Execute a parsed [`super::spec::AuthoritySubcommand`] on a Tokio multi-threaded runtime.
 ///
 /// # Errors
 /// Returns a human-readable diagnostic if runtime construction, I/O, validation, or server
 /// communication fails.
-pub fn run_command(command: super::spec::VaultSubcommand) -> core::result::Result<(), String> {
+pub fn run_command(command: super::spec::AuthoritySubcommand) -> core::result::Result<(), String> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -26,8 +26,8 @@ pub fn run_command(command: super::spec::VaultSubcommand) -> core::result::Resul
     runtime.block_on(run_async(command))
 }
 
-async fn run_async(command: super::spec::VaultSubcommand) -> core::result::Result<(), String> {
-    type Cmd = super::spec::VaultSubcommand;
+async fn run_async(command: super::spec::AuthoritySubcommand) -> core::result::Result<(), String> {
+    type Cmd = super::spec::AuthoritySubcommand;
     match command {
         Cmd::Serve {
             listen,
@@ -106,11 +106,11 @@ struct ServeArgs {
     unix_peer_allowlist: Option<std::path::PathBuf>,
 }
 
-fn open_vault_service(args: &ServeArgs) -> core::result::Result<crate::VaultAuthorityService, String> {
+fn open_authority_service(args: &ServeArgs) -> core::result::Result<crate::SecretAuthorityService, String> {
     let store = match (args.kek_file.as_deref(), args.kek_shares.as_deref()) {
-        (Some(kek_path), None) => std::sync::Arc::new(crate::VaultStore::open(&args.state_dir, kek_path)?),
+        (Some(kek_path), None) => std::sync::Arc::new(crate::SecretStore::open(&args.state_dir, kek_path)?),
         (None, Some(share_paths)) => {
-            std::sync::Arc::new(crate::VaultStore::open_with_kek_shares(&args.state_dir, share_paths)?)
+            std::sync::Arc::new(crate::SecretStore::open_with_kek_shares(&args.state_dir, share_paths)?)
         }
         (Some(_), Some(_)) => {
             return Err(String::from("--kek-file and --kek-shares are mutually exclusive"));
@@ -119,7 +119,7 @@ fn open_vault_service(args: &ServeArgs) -> core::result::Result<crate::VaultAuth
             return Err(String::from("one of --kek-file or --kek-shares is required"));
         }
     };
-    let mut service = crate::VaultAuthorityService::new(store);
+    let mut service = crate::SecretAuthorityService::new(store);
     if let Some(policy_path) = args.uki_policy.as_deref() {
         let policy = crate::load_uki_policy_file(policy_path)?;
         service = service.with_uki_policy(policy);
@@ -130,15 +130,15 @@ fn open_vault_service(args: &ServeArgs) -> core::result::Result<crate::VaultAuth
 #[cfg(unix)]
 async fn bind_optional_unix_server(
     args: &ServeArgs,
-    service: crate::VaultAuthorityService,
-) -> core::result::Result<Option<crate::VaultUnixServer>, String> {
+    service: crate::SecretAuthorityService,
+) -> core::result::Result<Option<crate::AuthorityUnixServer>, String> {
     match args.unix_socket_path.clone() {
         Some(socket_path) => {
             let policy = match args.unix_peer_allowlist.as_deref() {
                 Some(path) => std::sync::Arc::new(crate::PeerCredentialPolicy::load_json_file(path)?),
                 None => std::sync::Arc::new(crate::PeerCredentialPolicy::new()),
             };
-            let server = crate::VaultUnixServer::bind(socket_path, policy, service).await?;
+            let server = crate::AuthorityUnixServer::bind(socket_path, policy, service).await?;
             println!("aspen vault AF_UNIX (SO_PEERCRED) listening on {}", server.socket_path().display());
             Ok(Some(server))
         }
@@ -153,20 +153,20 @@ async fn bind_optional_unix_server(
 
 async fn bind_optional_iroh_server(
     args: &ServeArgs,
-    service: crate::VaultAuthorityService,
-) -> core::result::Result<Option<crate::VaultIrohServer>, String> {
+    service: crate::SecretAuthorityService,
+) -> core::result::Result<Option<crate::AuthorityIrohServer>, String> {
     match (args.iroh_key_file.as_deref(), args.peer_map.as_deref()) {
         (Some(key_path), Some(peer_path)) => {
             let secret_key = crate::load_iroh_secret_key(key_path)?;
-            let peers = std::sync::Arc::new(crate::VaultPeerMap::load_json_file(peer_path)?);
-            let server = crate::VaultIrohServer::bind(args.iroh_listen, secret_key, peers, service).await?;
+            let peers = std::sync::Arc::new(crate::AuthorityPeerMap::load_json_file(peer_path)?);
+            let server = crate::AuthorityIrohServer::bind(args.iroh_listen, secret_key, peers, service).await?;
             println!("aspen vault Iroh (/onix/secrets/1) listening endpoint_id={}", server.endpoint_id());
             Ok(Some(server))
         }
         (Some(key_path), None) => {
             let secret_key = crate::load_iroh_secret_key(key_path)?;
-            let peers = std::sync::Arc::new(crate::VaultPeerMap::new());
-            let server = crate::VaultIrohServer::bind(args.iroh_listen, secret_key, peers, service).await?;
+            let peers = std::sync::Arc::new(crate::AuthorityPeerMap::new());
+            let server = crate::AuthorityIrohServer::bind(args.iroh_listen, secret_key, peers, service).await?;
             println!(
                 "aspen vault Iroh (/onix/secrets/1) listening endpoint_id={} (empty peer map)",
                 server.endpoint_id()
@@ -179,8 +179,8 @@ async fn bind_optional_iroh_server(
 }
 
 async fn serve(args: ServeArgs) -> core::result::Result<(), String> {
-    let service = open_vault_service(&args)?;
-    let http_server = crate::VaultHttpServer::bind(args.listen, service.clone()).await?;
+    let service = open_authority_service(&args)?;
+    let http_server = crate::AuthorityHttpServer::bind(args.listen, service.clone()).await?;
     println!("aspen vault HTTP listening on http://{}", http_server.local_addr());
 
     #[cfg(unix)]

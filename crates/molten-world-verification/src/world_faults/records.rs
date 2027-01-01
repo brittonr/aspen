@@ -7,13 +7,13 @@ pub const WORLD_FAULT_RECEIPT_RECORD: &str = "molten-world-fault-conformance-rec
 const WORLD_FAULT_RECEIPT_CONTEXT: &str = "onixresearch.molten.world-fault-conformance.record.v2";
 const MAX_WORLD_FAULT_RECEIPT_BYTES: usize = 1_048_576;
 
-pub type CanonicalWorldFaultReceipt = molten_preserves_shell::CanonicalRecord;
+pub type CanonicalFaultReceipt = molten_preserves_shell::CanonicalRecord;
 
 // r[impl molten.world_faults.receipt]
-pub fn canonical_world_fault_receipt(
+pub fn canonical_fault_receipt(
     receipt: &ChaosConformanceReceipt,
     profile: &ChaosSpec,
-) -> molten_node_host::error::Result<CanonicalWorldFaultReceipt> {
+) -> molten_node_host::error::Result<CanonicalFaultReceipt> {
     let issues = validate_chaos_voucher(receipt, profile);
     if !issues.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(

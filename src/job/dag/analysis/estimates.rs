@@ -4,7 +4,7 @@ pub const JOB_CACHE_OPERATION: &str = "job-stage";
 
 type Analysis<'a, V> = molten_job_dag_core::estimates::AnalysisInput<'a, V, super::super::IoValue>;
 
-fn denied(error: molten_job_dag_core::denial::JobDagError) -> super::super::MoltenError {
+fn denied(error: molten_job_dag_core::denial::WorkflowError) -> super::super::MoltenError {
     super::super::bridge::convert::denied(error)
 }
 
@@ -15,7 +15,7 @@ pub fn plan_job_dag(
     super::super::steer::validate_selected_current(dag)?;
     let request = super::super::inspect::framing::request_for_dag(dag, output_request)?;
     let analysis = Analysis { dag, request: &request };
-    let plan = molten_job_dag_core::estimates::plan_job_dag(analysis, &super::super::bridge::ports::Trellis)
+    let plan = molten_job_dag_core::estimates::plan_workflow(analysis, &super::super::bridge::ports::Trellis)
         .map_err(denied)?;
     plan.map_values(&mut super::super::bridge::convert::shell)
 }
@@ -47,9 +47,12 @@ pub fn profile_job_dag(
         dag: &packed,
         request: &request,
     };
-    let profile =
-        molten_job_dag_core::estimates::profile_job_dag(analysis, cache_entries, &super::super::bridge::ports::Trellis)
-            .map_err(denied)?;
+    let profile = molten_job_dag_core::estimates::profile_workflow(
+        analysis,
+        cache_entries,
+        &super::super::bridge::ports::Trellis,
+    )
+    .map_err(denied)?;
     profile.map_values(&mut super::super::bridge::convert::shell)
 }
 
@@ -60,7 +63,7 @@ pub fn fusion_preview_job_dag(
     let request = super::super::inspect::framing::request_for_dag(dag, output_request)?;
     let analysis = Analysis { dag, request: &request };
     let preview =
-        molten_job_dag_core::estimates::fusion_preview_job_dag(analysis, &super::super::bridge::ports::Trellis)
+        molten_job_dag_core::estimates::fusion_preview_workflow(analysis, &super::super::bridge::ports::Trellis)
             .map_err(denied)?;
     preview.map_values(&mut super::super::bridge::convert::shell)
 }

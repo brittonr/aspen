@@ -198,7 +198,7 @@ fn found_items(root: &Path, input: &RewriteQueryInput) -> Result<Vec<RewriteMatc
     let hidden = input.hidden_refs.as_slice().iter().cloned().collect::<OrderedSet<_>>();
     let kind_filter = input.artifact_kinds.as_slice().iter().cloned().collect::<OrderedSet<_>>();
     let mut matches = Vec::new();
-    for artifact in crate::objects::list_artifacts(root, None)? {
+    for artifact in crate::objects::list_entries(root, None)? {
         if hidden.contains(&artifact.artifact_ref) {
             continue;
         }

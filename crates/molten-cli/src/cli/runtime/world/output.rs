@@ -2,7 +2,7 @@ use molten::world_operator::*;
 use molten_core::world_operator::*;
 
 pub(super) fn write_plan(
-    run: &WorldOperatorRun,
+    run: &WorkflowRun,
     plan_out: &std::path::Path,
     receipt_out: Option<&std::path::Path>,
     summary_out: Option<&std::path::Path>,
@@ -21,7 +21,7 @@ pub(super) fn write_plan(
 }
 
 pub(super) fn write_apply_denial(
-    run: &WorldOperatorRun,
+    run: &WorkflowRun,
     submitted_plan_ref: &str,
     receipt_out: &std::path::Path,
 ) -> molten::failures::Result<()> {
@@ -42,7 +42,7 @@ pub(super) fn write_apply_denial(
     let receipt = build_ops_workflow_voucher(&run.plan, Vec::new(), Some(blocker)).map_err(|issues| {
         molten::failures::Failure::invalid_harness(format!("world mutation denial receipt failed: {issues:?}"))
     })?;
-    let canonical = canonical_world_workflow_receipt(&receipt)?;
+    let canonical = canonical_workflow_receipt(&receipt)?;
     std::fs::write(receipt_out, &canonical.bytes)?;
     println!("receipt_ref={}", receipt.receipt_ref);
     println!("receipt_out={}", receipt_out.display());

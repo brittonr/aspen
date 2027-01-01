@@ -147,7 +147,7 @@ pub(in super::super) fn find_job_node<'a>(
     nodes: &'a [super::super::JobNode],
     node_id: &str,
 ) -> super::super::Result<&'a super::super::JobNode> {
-    molten_job_dag_core::ordering::find_job_node(nodes, node_id).map_err(super::super::bridge::convert::denied)
+    molten_job_dag_core::ordering::find_stage_node(nodes, node_id).map_err(super::super::bridge::convert::denied)
 }
 
 /// The outputs a completed stage published, by its node index.

@@ -7,7 +7,7 @@ fn parse_text(source: &str) -> IoValue {
 }
 
 fn evidence() -> EvidenceInput {
-    let two_service = parse_suite(&two_service_suite_value().expect("suite")).expect("parse suite");
+    let two_service = parse_suite(&two_unit_suite_value().expect("suite")).expect("parse suite");
     two_service.evidence
 }
 
@@ -26,7 +26,7 @@ fn malformed_manifest_denies_before_execution() {
 
 #[test]
 fn a_rendered_report_parses_back_to_the_same_run() {
-    let run = run_suite_value(&two_service_suite_value().expect("suite")).expect("run");
+    let run = run_suite_value(&two_unit_suite_value().expect("suite")).expect("run");
     let rendered = molten_preserves_shell::to_text(&run.value).expect("render report");
     let reparsed = parse_text(&rendered);
     assert_eq!(parse_report(&reparsed).expect("parse rendered report"), run);
@@ -34,8 +34,8 @@ fn a_rendered_report_parses_back_to_the_same_run() {
 }
 
 #[test]
-fn summary_falls_back_to_the_service_record_summary() {
-    let suite = parse_suite(&two_service_suite_value().expect("suite")).expect("parse suite");
+fn summary_falls_back_to_the_unit_record_summary() {
+    let suite = parse_suite(&two_unit_suite_value().expect("suite")).expect("parse suite");
     let manifest = molten_preserves_shell::iovalue_from_packed(&suite.manifests[0].value).expect("manifest value");
     let rendered = summary(&manifest).expect("manifest summary");
     assert!(rendered.starts_with("service manifest id=svc:backend"), "unexpected summary: {rendered}");

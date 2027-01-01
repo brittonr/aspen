@@ -1,6 +1,6 @@
 use super::*;
 
-pub fn run_vat_replay_fixture_with_generic_receipts(
+pub fn run_vat_fixture_with_generic_receipts(
     generic_pass_value: IoValue,
     generic_deny_value: IoValue,
     generic_first_divergence: Option<IoValue>,

@@ -22,15 +22,15 @@ pub struct AutoContainmentPolicyAdmissionReceipt {
 /// [`PROTECTED_RESCUE_ALLOWLIST`].
 ///
 /// ```compile_fail
-/// use molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness;
+/// use molten_capability_authority_core::zero_trust::AutoContainmentPolicyWitness;
 ///
 /// fn try_parse<T: core::str::FromStr>(raw: &str) -> Result<T, T::Err> {
 ///     raw.parse()
 /// }
-/// let _ = try_parse::<AutoContainmentPolicyAuthorityWitness>("forged");
+/// let _ = try_parse::<AutoContainmentPolicyWitness>("forged");
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AutoContainmentPolicyAuthorityWitness {
+pub struct AutoContainmentPolicyWitness {
     policy_ref: alloc::string::String,
     holder_ref: alloc::string::String,
     capability_receipt_ref: alloc::string::String,
@@ -44,7 +44,7 @@ pub struct AutoContainmentPolicyAuthorityWitness {
     witness_ref: alloc::string::String,
 }
 
-impl AutoContainmentPolicyAuthorityWitness {
+impl AutoContainmentPolicyWitness {
     #[must_use]
     pub fn policy_ref(&self) -> &str {
         &self.policy_ref
@@ -107,43 +107,40 @@ impl AutoContainmentPolicyAuthorityWitness {
 }
 
 /// Validates capability authority, hardware attestation, read-only eBPF boundary, and compile-time
-/// [`PROTECTED_RESCUE_ALLOWLIST`] completeness, minting [`AutoContainmentPolicyAuthorityWitness`].
+/// [`PROTECTED_RESCUE_ALLOWLIST`] completeness, minting [`AutoContainmentPolicyWitness`].
 // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[impl linux_ebpf_observability.protected_rescue_allowlist]
-pub fn admit_auto_containment_policy_authority(
-    request: &AutoContainmentPolicyAuthorityRequest,
+pub fn admit_auto_containment_policy(
+    request: &AutoContainmentPolicyRequest,
     attestation: Option<&crate::zero_trust::attestation::VerifiedHardwareAttestationWitness>,
     now_secs: u64,
-) -> core::result::Result<
-    (AutoContainmentPolicyAuthorityWitness, AutoContainmentPolicyAdmissionReceipt),
-    ContainmentAuthorityWitnessError,
-> {
+) -> core::result::Result<(AutoContainmentPolicyWitness, AutoContainmentPolicyAdmissionReceipt), ContainmentWitnessError>
+{
     super::rules::validate_policy_invariants(request, now_secs)?;
     if request.authority_request.ability != CONTAINMENT_POLICY_AUTHORITY_ABILITY {
-        return Err(ContainmentAuthorityWitnessError::WrongCapabilityAbility);
+        return Err(ContainmentWitnessError::WrongCapabilityAbility);
     }
 
-    let cap_receipt =
-        crate::credential::tokens::admit_capability(&request.authority_proofset, &request.authority_request)?;
+    let cap_receipt = crate::credential::tokens::admit_grant(&request.authority_proofset, &request.authority_request)?;
     if cap_receipt.decision != crate::credential::tokens::DECISION_PASS {
-        return Err(ContainmentAuthorityWitnessError::CapabilityProofsetDenied(cap_receipt.diagnostics));
+        return Err(ContainmentWitnessError::CapabilityProofsetDenied(cap_receipt.diagnostics));
     }
 
     let Some(hw_witness) = attestation else {
-        return Err(ContainmentAuthorityWitnessError::MissingHardwareAttestationWitness);
+        return Err(ContainmentWitnessError::MissingHardwareAttestationWitness);
     };
     let expected_digest = request.canonical_policy_update_digest_ref();
     if !hw_witness.matches_request_digest(&expected_digest) {
-        return Err(ContainmentAuthorityWitnessError::HardwareAttestationDigestMismatch);
+        return Err(ContainmentWitnessError::HardwareAttestationDigestMismatch);
     }
     if !hw_witness.is_fresh_at(now_secs) {
-        return Err(ContainmentAuthorityWitnessError::HardwareAttestationStaleOrFuture);
+        return Err(ContainmentWitnessError::HardwareAttestationStaleOrFuture);
     }
 
     let value = build_admission_value(request, &cap_receipt.receipt_ref, hw_witness.attestation_digest_ref());
     let witness_ref = molten_preserves_core::build::canonical_hash(&value);
 
-    let witness = AutoContainmentPolicyAuthorityWitness {
+    let witness = AutoContainmentPolicyWitness {
         policy_ref: request.policy_ref.clone(),
         holder_ref: request.authority_request.holder_ref.clone(),
         capability_receipt_ref: cap_receipt.receipt_ref.clone(),
@@ -171,7 +168,7 @@ pub fn admit_auto_containment_policy_authority(
 }
 
 fn build_admission_value(
-    request: &AutoContainmentPolicyAuthorityRequest,
+    request: &AutoContainmentPolicyRequest,
     capability_receipt_ref: &str,
     attestation_digest_ref: &str,
 ) -> molten_preserves_core::model::PackedValue {

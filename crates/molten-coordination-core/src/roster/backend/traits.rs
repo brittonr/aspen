@@ -77,7 +77,7 @@ impl ConsensusEngineProposal for RaftControlPlaneEngine {
         envelope_value: &molten_preserves_core::model::PackedValue,
         screen: &dyn CommandScreen,
     ) -> crate::roster::denial::Result<crate::roster::types::ControlRegistryTransition> {
-        crate::roster::submission::propose_control_registry_transition_core(runtime, envelope_value, screen)
+        crate::roster::submission::propose_control_registry_transition_kernel(runtime, envelope_value, screen)
     }
 }
 

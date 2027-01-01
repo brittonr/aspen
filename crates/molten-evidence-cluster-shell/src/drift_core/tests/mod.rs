@@ -14,7 +14,7 @@ fn comparison_receipt_bytes_match_the_rail_encoding() {
     let sequence = molten_preserves_shell::sequence;
     let string = |value: &str| molten_preserves_shell::string(value);
 
-    let field = EvidenceField {
+    let field = ReceiptField {
         path: "bundle".to_string(),
         value: local_ref("bundle"),
         is_ref: true,

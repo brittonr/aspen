@@ -10,7 +10,7 @@ use crate::prelude::*;
 const WORKER_REQUEST_ARITY: u64 = 13;
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn job_worker_request_value(input: JobWorkerRequestValueInput<'_>) -> Result<PackedValue> {
+pub fn worker_request_value(input: WorkerRequestValueInput<'_>) -> Result<PackedValue> {
     validate_ref(input.job_ref, "job worker request job ref")?;
     validate_non_empty(input.target_peer, "job worker target peer")?;
     validate_node_ids(input.stage_ids)?;
@@ -48,10 +48,10 @@ pub fn job_worker_request_value(input: JobWorkerRequestValueInput<'_>) -> Result
 }
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn parse_job_worker_request_value(
+pub fn parse_worker_request_value(
     value: &PackedValue,
     order: &impl crate::graph::AmbientTokenOrder,
-) -> Result<JobWorkerRequest> {
+) -> Result<WorkerRequest> {
     reject_worker_ambient_tokens(value, order)?;
     let fields = top_record(value, "job-worker-request-v1", WORKER_REQUEST_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_WORKER_REQUEST_SCHEMA, "job worker request")?;
@@ -62,7 +62,7 @@ pub fn parse_job_worker_request_value(
     require_check(&checks, "transport-is-not-authority", "job worker request")?;
     require_check(&checks, "target-state-only", "job worker request")?;
     require_check(&checks, "no-mobile-closures", "job worker request")?;
-    Ok(JobWorkerRequest {
+    Ok(WorkerRequest {
         request_ref: canonical_hash(value),
         job_ref: record_ref(&fields[1], "job")?,
         target_peer: record_string(&fields[2], "target-peer")?,

@@ -9,9 +9,9 @@ pub(super) struct SessionWithdrawalCheck<'a> {
 }
 
 pub(super) fn expire_leases(
-    replica: &mut ContinuityDataspaceReplica,
+    replica: &mut ContinuityReplica,
     now_tick: u64,
-) -> Result<Vec<ContinuityRetractionOutcome>, ContinuityDataspaceError> {
+) -> Result<Vec<ContinuityRetractionOutcome>, ContinuityError> {
     replica.advance_tick(now_tick)?;
     let expired_sessions: alloc::collections::BTreeSet<SessionKey> = replica
         .federated
@@ -33,7 +33,7 @@ pub(super) fn expire_leases(
                 facet_id,
                 now_tick,
             })
-            .map_err(|err| ContinuityDataspaceError::FederatedFault(format!("{err}")))?;
+            .map_err(|err| ContinuityError::FederatedFault(format!("{err}")))?;
         let key = (namespace_id.clone(), origin_node.clone(), owner_session.clone());
         let prior = replica.session_fences.get(&key).copied().unwrap_or_default();
         let fenced_epoch = report.fenced_through_generation.unwrap_or(prior.active_lease_epoch);
@@ -63,7 +63,7 @@ pub(super) fn expire_leases(
 }
 
 pub(super) fn apply_replicated_event(
-    replica: &mut ContinuityDataspaceReplica,
+    replica: &mut ContinuityReplica,
     authenticated_sender: &str,
     event: &ContinuityReplicationEvent,
     now_tick: u64,
@@ -88,11 +88,11 @@ pub(super) fn apply_replicated_event(
 }
 
 pub(super) fn authorize_session_retraction(
-    replica: &ContinuityDataspaceReplica,
+    replica: &ContinuityReplica,
     auth: SessionWithdrawalCheck<'_>,
-) -> Result<u64, ContinuityDataspaceError> {
+) -> Result<u64, ContinuityError> {
     let Some(namespace) = replica.namespaces.get(auth.namespace_id) else {
-        return Err(ContinuityDataspaceError::UnknownNamespace(auth.namespace_id.to_string()));
+        return Err(ContinuityError::UnknownNamespace(auth.namespace_id.to_string()));
     };
     if namespace.authority_nodes.contains(auth.authenticated_sender)
         || has_active_revoke_grant(replica, auth.namespace_id, auth.authenticated_sender, auth.now_tick)
@@ -103,7 +103,7 @@ pub(super) fn authorize_session_retraction(
     if auth.authenticated_sender == auth.origin_node && replica.grants.contains_key(&key) {
         return Ok(namespace.active_generation);
     }
-    Err(ContinuityDataspaceError::UnauthorizedRetraction {
+    Err(ContinuityError::UnauthorizedRetraction {
         authenticated_sender: auth.authenticated_sender.to_string(),
         namespace_id: auth.namespace_id.to_string(),
         detail: "sender is neither the owning peer session nor an admitted namespace authority".to_string(),
@@ -111,16 +111,16 @@ pub(super) fn authorize_session_retraction(
 }
 
 pub(super) fn authorize_authority_revocation(
-    replica: &ContinuityDataspaceReplica,
+    replica: &ContinuityReplica,
     authenticated_sender: &str,
     input: &ContinuityAuthorityLossInput,
     now_tick: u64,
-) -> Result<u64, ContinuityDataspaceError> {
+) -> Result<u64, ContinuityError> {
     let Some(namespace) = replica.namespaces.get(&input.namespace_id) else {
-        return Err(ContinuityDataspaceError::UnknownNamespace(input.namespace_id.clone()));
+        return Err(ContinuityError::UnknownNamespace(input.namespace_id.clone()));
     };
     if authenticated_sender != input.revoked_by_node {
-        return Err(ContinuityDataspaceError::SpoofedOriginSender {
+        return Err(ContinuityError::SpoofedOriginSender {
             authenticated_sender: authenticated_sender.to_string(),
             claimed_origin: input.revoked_by_node.clone(),
         });
@@ -136,19 +136,14 @@ pub(super) fn authorize_authority_revocation(
     {
         return Ok(namespace.active_generation);
     }
-    Err(ContinuityDataspaceError::UnauthorizedRetraction {
+    Err(ContinuityError::UnauthorizedRetraction {
         authenticated_sender: authenticated_sender.to_string(),
         namespace_id: input.namespace_id.clone(),
         detail: "sender lacks revocation authority for target namespace and capability".to_string(),
     })
 }
 
-fn has_active_revoke_grant(
-    replica: &ContinuityDataspaceReplica,
-    namespace_id: &str,
-    sender: &str,
-    now_tick: u64,
-) -> bool {
+fn has_active_revoke_grant(replica: &ContinuityReplica, namespace_id: &str, sender: &str, now_tick: u64) -> bool {
     replica.grants.values().any(|grant| {
         grant.namespace_id == namespace_id
             && grant.peer_node == sender
@@ -161,9 +156,9 @@ pub(super) fn validate_rotation_bounds(
     current_fence: u64,
     superseded_generation: u64,
     new_generation: u64,
-) -> Result<(), ContinuityDataspaceError> {
+) -> Result<(), ContinuityError> {
     if new_generation <= superseded_generation {
-        return Err(ContinuityDataspaceError::StaleGeneration {
+        return Err(ContinuityError::StaleGeneration {
             min_generation: superseded_generation.saturating_add(1),
             presented_generation: new_generation,
         });
@@ -172,19 +167,16 @@ pub(super) fn validate_rotation_bounds(
     check_bounded_fence_advance(superseded_generation, new_generation)
 }
 
-pub(super) fn check_bounded_fence_advance(
-    current_fence: u64,
-    presented_fence: u64,
-) -> Result<(), ContinuityDataspaceError> {
+pub(super) fn check_bounded_fence_advance(current_fence: u64, presented_fence: u64) -> Result<(), ContinuityError> {
     if presented_fence == u64::MAX {
-        return Err(ContinuityDataspaceError::FenceJumpOutOfBounds {
+        return Err(ContinuityError::FenceJumpOutOfBounds {
             current_fence,
             presented_fence,
         });
     }
     let max_allowed = current_fence.saturating_add(1);
     if presented_fence > max_allowed {
-        return Err(ContinuityDataspaceError::FenceJumpOutOfBounds {
+        return Err(ContinuityError::FenceJumpOutOfBounds {
             current_fence,
             presented_fence,
         });

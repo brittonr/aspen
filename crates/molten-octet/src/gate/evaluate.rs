@@ -1,6 +1,6 @@
 use super::*;
 
-pub fn evaluate_octet_gate(input: &OctetGateInput) -> Result<OctetGateEvaluation> {
+pub fn run_lint_check(input: &LintCheckInput) -> Result<LintCheckEvaluation> {
     let workspace = capture_workspace();
     let mut checks = Vec::new();
     let mut diagnostics = Vec::new();
@@ -47,9 +47,9 @@ pub fn evaluate_octet_gate(input: &OctetGateInput) -> Result<OctetGateEvaluation
         && has_valid_command_shape
         && has_current_metadata_binding;
     let decision = if has_passing_gate_checks { "pass" } else { "deny" }.to_string();
-    let policy_value = octet_gate_policy_value(input);
+    let policy_value = lint_policy_value(input);
     let policy_ref = canonical_hash(&policy_value)?;
-    let receipt_value = octet_gate_receipt_value(OctetGateReceiptInput {
+    let receipt_value = lint_attestation_value(LintAttestationInput {
         decision: &decision,
         policy_ref: &policy_ref,
         command_ref: files.command.as_ref().map(|file| file.artifact_ref.as_str()),
@@ -66,7 +66,7 @@ pub fn evaluate_octet_gate(input: &OctetGateInput) -> Result<OctetGateEvaluation
         checks: &checks,
     });
     let receipt_ref = canonical_hash(&receipt_value)?;
-    Ok(OctetGateEvaluation {
+    Ok(LintCheckEvaluation {
         decision,
         receipt_ref,
         receipt_value,
@@ -75,7 +75,7 @@ pub fn evaluate_octet_gate(input: &OctetGateInput) -> Result<OctetGateEvaluation
 }
 
 pub(super) fn push_initial_checks(
-    input: &OctetGateInput,
+    input: &LintCheckInput,
     checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) {
@@ -116,7 +116,7 @@ pub(super) fn derive_evidence(input: EvidenceInput<'_>) -> Result<DerivedEvidenc
         .status
         .zip(input.status_file)
         .zip(input.summary)
-        .map(|((status, status_file), summary)| octet_structured_findings_value(status_file, summary, status));
+        .map(|((status, status_file), summary)| structured_diagnostics_value(status_file, summary, status));
     let structured_findings_ref =
         structured_findings.as_ref().map(|(value, _unkeyed)| canonical_hash(value)).transpose()?;
     let structured_unkeyed = structured_findings
@@ -127,7 +127,7 @@ pub(super) fn derive_evidence(input: EvidenceInput<'_>) -> Result<DerivedEvidenc
         .object_corpus_receipt
         .zip(input.object_corpus)
         .zip(input.source_closure_ref)
-        .map(|((receipt, file), closure_ref)| octet_fingerprint_evidence_value(file, receipt, closure_ref))
+        .map(|((receipt, file), closure_ref)| lint_fingerprint_evidence_value(file, receipt, closure_ref))
         .transpose()?;
     let fingerprint_evidence_ref = fingerprint_evidence.as_ref().map(canonical_hash).transpose()?;
     Ok(DerivedEvidence {
@@ -189,21 +189,21 @@ pub(super) fn push_outcome_checks(
 // r[impl molten.octet_source_gate_receipt_validation.spec.test_fixture_isolation]
 #[cfg(any(test, feature = "test-fixtures"))]
 #[doc(hidden)]
-pub fn synthetic_clean_octet_gate_receipt_for_tests() -> Result<IoValue> {
+pub fn synthetic_clean_lint_receipt_for_tests() -> Result<IoValue> {
     let object_corpus_ref = canonical_hash(&record("octet-test-ref", vec![string("object-corpus")]))?;
     let fingerprint_ref = canonical_hash(&record("octet-test-ref", vec![string("fingerprint")]))?;
-    synthetic_clean_octet_gate_receipt_with_refs(&object_corpus_ref, &fingerprint_ref, &Ok(built_workspace()))
+    synthetic_clean_lint_receipt_with_refs(&object_corpus_ref, &fingerprint_ref, &Ok(built_workspace()))
 }
 
 #[cfg(any(test, feature = "test-fixtures"))]
-pub(super) fn synthetic_clean_octet_gate_receipt_with_refs(
+pub(super) fn synthetic_clean_lint_receipt_with_refs(
     object_corpus_ref: &str,
     fingerprint_ref: &str,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
 ) -> Result<IoValue> {
     let metadata = expected_metadata_for_command(DEFAULT_GATE_COMMAND, workspace)
-        .map_err(|message| MoltenError::invalid_harness(format!("current octet metadata fixture: {message}")))?;
-    let policy = octet_gate_policy_value(&OctetGateInput {
+        .map_err(|message| Failure::invalid_harness(format!("current octet metadata fixture: {message}")))?;
+    let policy = lint_policy_value(&LintCheckInput {
         artifacts_dir: PathBuf::from("target/octet"),
         profile: STRICT_PROFILE.to_string(),
     });
@@ -212,7 +212,7 @@ pub(super) fn synthetic_clean_octet_gate_receipt_with_refs(
     let status_ref = canonical_hash(&record("octet-test-ref", vec![string("status")]))?;
     let summary_ref = canonical_hash(&record("octet-test-ref", vec![string("summary")]))?;
     let findings_ref = canonical_hash(&record("octet-test-ref", vec![string("findings")]))?;
-    Ok(octet_gate_receipt_value(OctetGateReceiptInput {
+    Ok(lint_attestation_value(LintAttestationInput {
         decision: "pass",
         policy_ref: &canonical_hash(&policy)?,
         command_ref: Some(&command_ref),

@@ -6,27 +6,27 @@ use super::super::wire::*;
 use crate::prelude::*;
 
 type Value = molten_preserves_core::model::PackedValue;
-type Result<T, E = crate::denial::ProtocolError> = crate::denial::Result<T, E>;
-type ProtocolCommInput = crate::manifest::ProtocolCommInput;
-type ProtocolPayloadInput = crate::manifest::ProtocolPayloadInput;
+type Result<T, E = crate::denial::KernelError> = crate::denial::Result<T, E>;
+type CommInput = crate::manifest::CommInput;
+type PayloadInput = crate::manifest::PayloadInput;
 
 pub fn request_response_manifest_value() -> Result<Value> {
     let request_schema = synthetic_ref("request-schema");
     let response_schema = synthetic_ref("response-schema");
-    let global = super::super::admit::protocol_global_script_value(&[
+    let global = super::super::admit::choreography_script_value(&[
         comm("client", "server", "request"),
         comm("server", "client", "response"),
     ])?;
-    super::super::admit::protocol_manifest_value(&super::super::kinds::ProtocolManifestInput {
+    super::super::admit::exchange_manifest_value(&super::super::kinds::ExchangeManifestInput {
         protocol_id: "proto:request-response".to_string(),
         roles: vec!["client".to_string(), "server".to_string()],
         labels: vec!["request".to_string(), "response".to_string()],
         payloads: vec![
-            ProtocolPayloadInput {
+            PayloadInput {
                 tag: "request".to_string(),
                 schema_ref: request_schema,
             },
-            ProtocolPayloadInput {
+            PayloadInput {
                 tag: "response".to_string(),
                 schema_ref: response_schema,
             },
@@ -44,13 +44,13 @@ pub fn request_response_lifecycle(
     projector: &impl crate::choreography::Projector,
 ) -> Result<super::super::kinds::RequestResponseLifecycle> {
     let manifest_value = request_response_manifest_value()?;
-    let install = super::super::admit::install_protocol_manifest_value(&manifest_value, projector)?;
+    let install = super::super::admit::install_exchange_manifest_value(&manifest_value, projector)?;
     let authority_ref = synthetic_ref("authority");
     let resource_ref = synthetic_ref("resource-run");
     let gates = || (vec![authority_ref.clone()], vec![resource_ref.clone()]);
     let start = |role: &str| {
         let (authority_refs, resource_refs) = gates();
-        super::start_protocol_session(&install, role, "session:request-response:1", authority_refs, resource_refs)
+        super::start_dialog(&install, role, "session:request-response:1", authority_refs, resource_refs)
     };
     let client0 = start("client")?;
     let server0 = start("server")?;
@@ -83,8 +83,8 @@ pub fn request_response_lifecycle(
     })
 }
 
-fn comm(from_role: &str, to_role: &str, label: &str) -> ProtocolCommInput {
-    ProtocolCommInput {
+fn comm(from_role: &str, to_role: &str, label: &str) -> CommInput {
+    CommInput {
         from_role: from_role.to_string(),
         to_role: to_role.to_string(),
         label: label.to_string(),
@@ -104,8 +104,8 @@ fn send(
     state: &Value,
     leg: Leg<'_>,
     (authority_refs, resource_refs): (Vec<String>, Vec<String>),
-) -> Result<super::super::kinds::ProtocolOperationRun> {
-    super::send_protocol_message(super::super::kinds::ProtocolSendInput {
+) -> Result<super::super::kinds::OperationRun> {
+    super::send_exchange_message(super::super::kinds::SendStepInput {
         state: state.clone(),
         to_role: leg.to_role.to_string(),
         label: leg.label.to_string(),
@@ -121,8 +121,8 @@ fn receive(
     state: &Value,
     message: &Value,
     (authority_refs, resource_refs): (Vec<String>, Vec<String>),
-) -> Result<super::super::kinds::ProtocolOperationRun> {
-    super::receive_protocol_message(super::super::kinds::ProtocolReceiveInput {
+) -> Result<super::super::kinds::OperationRun> {
+    super::receive_exchange_message(super::super::kinds::ReceiveStepInput {
         state: state.clone(),
         message: message.clone(),
         authority_refs,

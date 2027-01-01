@@ -110,38 +110,38 @@ pub struct ExecutionFence {
 /// Unified typed error returned by `aspen-sdk` capability handles and guest handlers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum SdkError {
+pub enum ClientError {
     Host(HostError),
     Codec(crate::wire::CodecError),
     InvalidContentRef(molten_preserves_core::identity::RefError),
     Handler(alloc::string::String),
 }
 
-impl SdkError {
+impl ClientError {
     pub fn handler(detail: impl Into<alloc::string::String>) -> Self {
         Self::Handler(detail.into())
     }
 }
 
-impl From<HostError> for SdkError {
+impl From<HostError> for ClientError {
     fn from(error: HostError) -> Self {
         Self::Host(error)
     }
 }
 
-impl From<crate::wire::CodecError> for SdkError {
+impl From<crate::wire::CodecError> for ClientError {
     fn from(error: crate::wire::CodecError) -> Self {
         Self::Codec(error)
     }
 }
 
-impl From<molten_preserves_core::identity::RefError> for SdkError {
+impl From<molten_preserves_core::identity::RefError> for ClientError {
     fn from(error: molten_preserves_core::identity::RefError) -> Self {
         Self::InvalidContentRef(error)
     }
 }
 
-impl core::fmt::Display for SdkError {
+impl core::fmt::Display for ClientError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Host(error) => write!(formatter, "fabric host error: {error}"),
@@ -152,4 +152,4 @@ impl core::fmt::Display for SdkError {
     }
 }
 
-impl core::error::Error for SdkError {}
+impl core::error::Error for ClientError {}

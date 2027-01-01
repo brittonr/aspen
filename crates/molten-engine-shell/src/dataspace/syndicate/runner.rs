@@ -18,7 +18,7 @@ pub fn run_reference_harness(
     let mut flow_control = Vec::with_capacity(steps.len());
 
     for step in steps {
-        let request = AdmissionRequest::from_step(step);
+        let request = GateRequest::from_step(step);
         let authorization = capabilities.authorize(&request);
         if !authorization.authorized {
             let rollback =
@@ -224,5 +224,5 @@ fn refs_value(refs: &[String]) -> IoValue {
 
 fn usize_to_u64(value: usize, label: &str) -> Result<u64> {
     u64::try_from(value)
-        .map_err(|error| MoltenError::invalid_harness(format!("{label} cannot convert from usize to u64: {error}")))
+        .map_err(|error| Failure::invalid_harness(format!("{label} cannot convert from usize to u64: {error}")))
 }

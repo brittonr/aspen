@@ -47,15 +47,15 @@ fn production_file_key_is_random_persisted_restricted_and_restart_stable() {
         molten_node_host::node_state::Scope::open(molten_node_host::node_state::NamespaceKind::Identity, &workspace)
             .expect("identity namespace");
     let adapter = adapter(&namespace);
-    let first = adapter
-        .resolve_or_generate(KeyPurpose::TransportEndpoint, &test_ref("generation-policy"), true)
-        .expect("first boot generation");
+    let first =
+        resolve_key(&adapter, KeyPurpose::TransportEndpoint, "generation-policy", FirstBootKeyGeneration::Allowed)
+            .expect("first boot generation");
     assert!(first.generated);
     assert_eq!(first.handle.handle.generation, GENERATION_ONE);
     assert_eq!(first.permission_status, KeyPermissionStatus::Restricted);
-    let second = adapter
-        .resolve_or_generate(KeyPurpose::TransportEndpoint, &test_ref("generation-policy"), false)
-        .expect("restart resolution");
+    let second =
+        resolve_key(&adapter, KeyPurpose::TransportEndpoint, "generation-policy", FirstBootKeyGeneration::Disabled)
+            .expect("restart resolution");
     assert!(!second.generated);
     assert_eq!(first.handle.handle, second.handle.handle);
     assert_eq!(first.public_key, second.public_key);
@@ -87,8 +87,7 @@ fn production_sign_verify_binds_domain_and_denies_wrong_purpose_or_payload() {
         molten_node_host::node_state::Scope::open(molten_node_host::node_state::NamespaceKind::Secrets, &workspace)
             .expect("secrets namespace");
     let adapter = adapter(&namespace);
-    let key = adapter
-        .resolve_or_generate(KeyPurpose::FederationOrigin, &test_ref("generation-policy"), true)
+    let key = resolve_key(&adapter, KeyPurpose::FederationOrigin, "generation-policy", FirstBootKeyGeneration::Allowed)
         .expect("federation key");
     let signed_domain =
         domain(adapter.profile(), key.handle.handle.purpose, &key.handle.handle.public_key_ref, "inventory");
@@ -187,9 +186,9 @@ fn other_federation_public_key() -> String {
     .expect("other secrets namespace");
     let other_adapter = IrohEd25519::new(&other_namespace, test_profile(), test_ref("capability-file-backend"))
         .expect("other file adapter");
-    let other_key = other_adapter
-        .resolve_or_generate(KeyPurpose::FederationOrigin, &test_ref("generation-policy"), true)
-        .expect("other federation key");
+    let other_key =
+        resolve_key(&other_adapter, KeyPurpose::FederationOrigin, "generation-policy", FirstBootKeyGeneration::Allowed)
+            .expect("other federation key");
     other_key.public_key
 }
 
@@ -202,9 +201,9 @@ fn rotation_fences_stale_handle_and_restart_resolves_new_generation() {
         molten_node_host::node_state::Scope::open(molten_node_host::node_state::NamespaceKind::Secrets, &workspace)
             .expect("secrets namespace");
     let adapter = adapter(&namespace);
-    let first = adapter
-        .resolve_or_generate(KeyPurpose::EvidenceSigning, &test_ref("generation-policy"), true)
-        .expect("first key");
+    let first =
+        resolve_key(&adapter, KeyPurpose::EvidenceSigning, "generation-policy", FirstBootKeyGeneration::Allowed)
+            .expect("first key");
     let request = KeyRotationRequest {
         operation_id: "rotate-evidence-key".to_string(),
         profile_ref: adapter.profile().profile.profile_ref.clone(),
@@ -224,8 +223,7 @@ fn rotation_fences_stale_handle_and_restart_resolves_new_generation() {
     assert_eq!(rotated.handle.handle.generation, GENERATION_TWO);
     assert_ne!(
         first.public_key,
-        adapter
-            .resolve_or_generate(KeyPurpose::EvidenceSigning, &test_ref("generation-policy"), false)
+        resolve_key(&adapter, KeyPurpose::EvidenceSigning, "generation-policy", FirstBootKeyGeneration::Disabled)
             .expect("restart")
             .public_key
     );
@@ -249,8 +247,7 @@ fn evidence_signature_wrapper_consumes_only_canonical_outcomes() {
         molten_node_host::node_state::Scope::open(molten_node_host::node_state::NamespaceKind::Secrets, &workspace)
             .expect("secrets namespace");
     let adapter = adapter(&namespace);
-    let key = adapter
-        .resolve_or_generate(KeyPurpose::EvidenceSigning, &test_ref("generation-policy"), true)
+    let key = resolve_key(&adapter, KeyPurpose::EvidenceSigning, "generation-policy", FirstBootKeyGeneration::Allowed)
         .expect("evidence key");
     let signed_domain =
         domain(adapter.profile(), KeyPurpose::EvidenceSigning, &key.handle.handle.public_key_ref, "receipt");

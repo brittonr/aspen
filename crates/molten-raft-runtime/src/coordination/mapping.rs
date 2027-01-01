@@ -4,14 +4,14 @@
 
 fn map_lock_and_semaphore_command(
     cmd: super::types::CoordinationCommand,
-) -> Result<molten_coordination_core::replicated::ReplicatedCoordinationCommand, super::types::CoordinationCommand> {
+) -> Result<molten_coordination_core::replicated::ReplicatedControlCommand, super::types::CoordinationCommand> {
     match cmd {
         super::types::CoordinationCommand::AcquireLock {
             key,
             owner,
             lease_ticks,
             now_tick,
-        } => Ok(molten_coordination_core::replicated::ReplicatedCoordinationCommand::AcquireLock {
+        } => Ok(molten_coordination_core::replicated::ReplicatedControlCommand::AcquireLock {
             key,
             owner,
             lease_ticks,
@@ -23,7 +23,7 @@ fn map_lock_and_semaphore_command(
             fence,
             lease_ticks,
             now_tick,
-        } => Ok(molten_coordination_core::replicated::ReplicatedCoordinationCommand::RenewLock {
+        } => Ok(molten_coordination_core::replicated::ReplicatedControlCommand::RenewLock {
             key,
             owner,
             fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
@@ -31,14 +31,14 @@ fn map_lock_and_semaphore_command(
             now_tick,
         }),
         super::types::CoordinationCommand::ReleaseLock { key, owner, fence } => {
-            Ok(molten_coordination_core::replicated::ReplicatedCoordinationCommand::ReleaseLock {
+            Ok(molten_coordination_core::replicated::ReplicatedControlCommand::ReleaseLock {
                 key,
                 owner,
                 fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
             })
         }
         super::types::CoordinationCommand::CreateSemaphore { key, capacity } => {
-            Ok(molten_coordination_core::replicated::ReplicatedCoordinationCommand::CreateSemaphore { key, capacity })
+            Ok(molten_coordination_core::replicated::ReplicatedControlCommand::CreateSemaphore { key, capacity })
         }
         super::types::CoordinationCommand::AcquireSemaphore {
             key,
@@ -46,7 +46,7 @@ fn map_lock_and_semaphore_command(
             permits,
             lease_ticks,
             now_tick,
-        } => Ok(molten_coordination_core::replicated::ReplicatedCoordinationCommand::AcquireSemaphore {
+        } => Ok(molten_coordination_core::replicated::ReplicatedControlCommand::AcquireSemaphore {
             key,
             holder,
             permits,
@@ -54,7 +54,7 @@ fn map_lock_and_semaphore_command(
             now_tick,
         }),
         super::types::CoordinationCommand::ReleaseSemaphore { key, holder, fence } => {
-            Ok(molten_coordination_core::replicated::ReplicatedCoordinationCommand::ReleaseSemaphore {
+            Ok(molten_coordination_core::replicated::ReplicatedControlCommand::ReleaseSemaphore {
                 key,
                 holder,
                 fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
@@ -66,7 +66,7 @@ fn map_lock_and_semaphore_command(
 
 pub(super) fn map_to_core_command(
     cmd: super::types::CoordinationCommand,
-) -> molten_coordination_core::replicated::ReplicatedCoordinationCommand {
+) -> molten_coordination_core::replicated::ReplicatedControlCommand {
     let remaining = match map_lock_and_semaphore_command(cmd) {
         Ok(mapped) => return mapped,
         Err(remaining) => remaining,
@@ -76,14 +76,14 @@ pub(super) fn map_to_core_command(
             key,
             delta,
             fence_resource,
-        } => molten_coordination_core::replicated::ReplicatedCoordinationCommand::CounterAdd {
+        } => molten_coordination_core::replicated::ReplicatedControlCommand::CounterAdd {
             key,
             delta,
             fence_resource: fence_resource
                 .map(|(res, tok)| (res, molten_coordination_core::replicated::RaftFenceToken::from(tok))),
         },
         super::types::CoordinationCommand::CounterCompareAndSwap { key, expected, next } => {
-            molten_coordination_core::replicated::ReplicatedCoordinationCommand::CounterCompareAndSwap {
+            molten_coordination_core::replicated::ReplicatedControlCommand::CounterCompareAndSwap {
                 key,
                 expected,
                 next,
@@ -94,7 +94,7 @@ pub(super) fn map_to_core_command(
             candidate,
             lease_ticks,
             now_tick,
-        } => molten_coordination_core::replicated::ReplicatedCoordinationCommand::CampaignLeader {
+        } => molten_coordination_core::replicated::ReplicatedControlCommand::CampaignLeader {
             group,
             candidate,
             lease_ticks,
@@ -106,7 +106,7 @@ pub(super) fn map_to_core_command(
             fence,
             lease_ticks,
             now_tick,
-        } => molten_coordination_core::replicated::ReplicatedCoordinationCommand::RenewLeader {
+        } => molten_coordination_core::replicated::ReplicatedControlCommand::RenewLeader {
             group,
             leader,
             fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
@@ -114,16 +114,16 @@ pub(super) fn map_to_core_command(
             now_tick,
         },
         super::types::CoordinationCommand::StepDownLeader { group, leader, fence } => {
-            molten_coordination_core::replicated::ReplicatedCoordinationCommand::StepDownLeader {
+            molten_coordination_core::replicated::ReplicatedControlCommand::StepDownLeader {
                 group,
                 leader,
                 fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
             }
         }
         super::types::CoordinationCommand::ExpireTick { now_tick } => {
-            molten_coordination_core::replicated::ReplicatedCoordinationCommand::ExpireTick { now_tick }
+            molten_coordination_core::replicated::ReplicatedControlCommand::ExpireTick { now_tick }
         }
-        _ => molten_coordination_core::replicated::ReplicatedCoordinationCommand::ExpireTick { now_tick: 0 },
+        _ => molten_coordination_core::replicated::ReplicatedControlCommand::ExpireTick { now_tick: 0 },
     }
 }
 
@@ -160,32 +160,32 @@ fn leader_elected_outcome(
 }
 
 pub(super) fn map_core_outcome(
-    outcome: molten_coordination_core::replicated::ReplicatedCoordinationOutcome,
+    outcome: molten_coordination_core::replicated::ReplicatedControlOutcome,
 ) -> super::outcomes::CoordinationOutcome {
     match outcome {
-        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::LockGranted {
+        molten_coordination_core::replicated::ReplicatedControlOutcome::LockGranted {
             key,
             owner,
             fence,
             lease_expires_tick,
         } => lock_granted_outcome(key, owner, fence, lease_expires_tick),
-        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::LockReleased { key, owner, fence } => {
+        molten_coordination_core::replicated::ReplicatedControlOutcome::LockReleased { key, owner, fence } => {
             super::outcomes::CoordinationOutcome::LockReleased {
                 key,
                 owner,
                 fence: to_wire_fence(fence),
             }
         }
-        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::TickExpired(summary) => {
+        molten_coordination_core::replicated::ReplicatedControlOutcome::TickExpired(summary) => {
             super::outcomes::CoordinationOutcome::TickExpired {
                 now_tick: summary.now_tick,
                 total_expired: summary.total_expired(),
             }
         }
-        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::SemaphoreConfigured { key, capacity } => {
+        molten_coordination_core::replicated::ReplicatedControlOutcome::SemaphoreConfigured { key, capacity } => {
             super::outcomes::CoordinationOutcome::SemaphoreConfigured { key, capacity }
         }
-        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::SemaphoreGranted {
+        molten_coordination_core::replicated::ReplicatedControlOutcome::SemaphoreGranted {
             key,
             holder,
             permits,
@@ -198,41 +198,37 @@ pub(super) fn map_core_outcome(
             fence: to_wire_fence(fence),
             lease_expires_tick,
         },
-        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::SemaphoreReleased {
-            key,
-            holder,
-            fence,
-        } => super::outcomes::CoordinationOutcome::SemaphoreReleased {
-            key,
-            holder,
-            fence: to_wire_fence(fence),
-        },
-        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::CounterUpdated { key, value } => {
+        molten_coordination_core::replicated::ReplicatedControlOutcome::SemaphoreReleased { key, holder, fence } => {
+            super::outcomes::CoordinationOutcome::SemaphoreReleased {
+                key,
+                holder,
+                fence: to_wire_fence(fence),
+            }
+        }
+        molten_coordination_core::replicated::ReplicatedControlOutcome::CounterUpdated { key, value } => {
             super::outcomes::CoordinationOutcome::CounterUpdated { key, value }
         }
-        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::LeaderElected {
+        molten_coordination_core::replicated::ReplicatedControlOutcome::LeaderElected {
             group,
             leader,
             fence,
             lease_expires_tick,
         } => leader_elected_outcome(group, leader, fence, lease_expires_tick),
-        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::LeaderSteppedDown {
-            group,
-            leader,
-            fence,
-        } => super::outcomes::CoordinationOutcome::LeaderSteppedDown {
-            group,
-            leader,
-            fence: to_wire_fence(fence),
-        },
+        molten_coordination_core::replicated::ReplicatedControlOutcome::LeaderSteppedDown { group, leader, fence } => {
+            super::outcomes::CoordinationOutcome::LeaderSteppedDown {
+                group,
+                leader,
+                fence: to_wire_fence(fence),
+            }
+        }
     }
 }
 
 pub(super) fn map_core_error(
-    err: molten_coordination_core::replicated::ReplicatedCoordinationError,
+    err: molten_coordination_core::replicated::ReplicatedControlError,
 ) -> super::outcomes::CoordinationDenial {
     match err {
-        molten_coordination_core::replicated::ReplicatedCoordinationError::LockHeldByOther {
+        molten_coordination_core::replicated::ReplicatedControlError::LockHeldByOther {
             key,
             holder,
             lease_expires_tick,
@@ -241,7 +237,7 @@ pub(super) fn map_core_error(
             holder,
             expires_tick: lease_expires_tick,
         },
-        molten_coordination_core::replicated::ReplicatedCoordinationError::StaleFenceToken {
+        molten_coordination_core::replicated::ReplicatedControlError::StaleFenceToken {
             resource,
             expected,
             presented,
@@ -250,7 +246,7 @@ pub(super) fn map_core_error(
             presented: super::types::WireFenceToken::from(presented),
             highest_known: super::types::WireFenceToken::from(expected),
         },
-        molten_coordination_core::replicated::ReplicatedCoordinationError::OwnerMismatch { expected, presented } => {
+        molten_coordination_core::replicated::ReplicatedControlError::OwnerMismatch { expected, presented } => {
             super::outcomes::CoordinationDenial::OwnerMismatch {
                 resource: "coordination".to_owned(),
                 expected,

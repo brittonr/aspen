@@ -66,7 +66,7 @@ pub(super) fn write_release_receipts(dir: &std::path::Path) -> CliResult<Release
     let octet_object_corpus = inputs.join("object-corpus-receipt.json");
     std::fs::write(&octet_object_corpus, CLI_OBJECT_CORPUS)?;
     let octet_gate = inputs.join("octet-gate-receipt.preserves");
-    let gate = molten::quality::synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
+    let gate = molten::quality::synthetic_clean_lint_receipt_for_candidate_for_tests(
         CLI_OBJECT_CORPUS.as_bytes(),
         &root,
         &root,

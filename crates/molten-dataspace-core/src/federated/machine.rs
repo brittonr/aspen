@@ -14,7 +14,7 @@ use crate::prelude::*;
 /// Pure, deterministic federated Synit/SAM dataspace state machine (`#![no_std]` + `alloc`).
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct FederatedDataspaceState {
+pub struct FederatedState {
     pub(super) logical_tick: u64,
     pub(super) assertions: BTreeMap<FederatedAssertionKey, FederatedAssertion>,
     pub(super) observers: BTreeSet<FederatedObserver>,
@@ -28,7 +28,7 @@ pub struct FederatedDataspaceState {
     pub(super) interest_policy: FederatedInterestPolicy,
 }
 
-impl FederatedDataspaceState {
+impl FederatedState {
     pub fn new() -> Self {
         Self::default()
     }
@@ -69,10 +69,7 @@ impl FederatedDataspaceState {
     }
 
     /// Apply one [`FederatedOperation`] atomically and return deterministic observer notifications.
-    pub fn apply(
-        &mut self,
-        operation: FederatedOperation,
-    ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
+    pub fn apply(&mut self, operation: FederatedOperation) -> Result<Vec<FederatedNotification>, FederatedError> {
         match operation {
             FederatedOperation::Assert(assertion) => self.apply_assert(assertion),
             FederatedOperation::Retract {
@@ -115,7 +112,7 @@ impl FederatedDataspaceState {
     pub fn apply_assert(
         &mut self,
         assertion: FederatedAssertion,
-    ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
+    ) -> Result<Vec<FederatedNotification>, FederatedError> {
         let key = self.validate_assert_admission(&assertion)?;
 
         let was_visible = self.is_value_visible(&assertion.value);
@@ -143,14 +140,14 @@ impl FederatedDataspaceState {
     fn validate_assert_admission(
         &self,
         assertion: &FederatedAssertion,
-    ) -> Result<FederatedAssertionKey, FederatedDataspaceError> {
+    ) -> Result<FederatedAssertionKey, FederatedError> {
         check_token("origin_node", &assertion.origin_node)?;
         check_token("facet_id", &assertion.facet_id)?;
         if let Some(cap) = assertion.capability_id.as_deref() {
             check_token("capability_id", cap)?;
         }
         if assertion.lease_expires_tick <= self.logical_tick {
-            return Err(FederatedDataspaceError::LeaseAlreadyExpired {
+            return Err(FederatedError::LeaseAlreadyExpired {
                 now_tick: self.logical_tick,
                 lease_expires_tick: assertion.lease_expires_tick,
             });
@@ -158,7 +155,7 @@ impl FederatedDataspaceState {
         if let Some(retracted_through) = self.peer_retracted_through_epoch(&assertion.origin_node)
             && assertion.lease_epoch <= retracted_through
         {
-            return Err(FederatedDataspaceError::StaleLeaseEpoch {
+            return Err(FederatedError::StaleLeaseEpoch {
                 origin_node: assertion.origin_node.clone(),
                 min_epoch: retracted_through.saturating_add(1),
                 presented_epoch: assertion.lease_epoch,
@@ -167,7 +164,7 @@ impl FederatedDataspaceState {
         if let Some(fence) = self.facet_session_fence(&assertion.origin_node, &assertion.facet_id)
             && fence.is_stale(assertion.lease_epoch)
         {
-            return Err(FederatedDataspaceError::StaleLeaseEpoch {
+            return Err(FederatedError::StaleLeaseEpoch {
                 origin_node: assertion.origin_node.clone(),
                 min_epoch: fence.min_admitted_generation(),
                 presented_epoch: assertion.lease_epoch,
@@ -179,7 +176,7 @@ impl FederatedDataspaceState {
         if let Some(existing) = self.assertions.get(&key)
             && assertion.lease_epoch < existing.lease_epoch
         {
-            return Err(FederatedDataspaceError::StaleLeaseEpoch {
+            return Err(FederatedError::StaleLeaseEpoch {
                 origin_node: assertion.origin_node.clone(),
                 min_epoch: existing.lease_epoch,
                 presented_epoch: assertion.lease_epoch,
@@ -187,11 +184,11 @@ impl FederatedDataspaceState {
         }
         if !self.assertions.contains_key(&key) {
             if self.assertions.len() >= MAX_FEDERATED_ASSERTIONS {
-                return Err(FederatedDataspaceError::CapacityExceeded("assertions"));
+                return Err(FederatedError::CapacityExceeded("assertions"));
             }
             let peer_count = self.assertions.keys().filter(|k| k.origin_node == assertion.origin_node).count();
             if peer_count >= self.interest_policy.max_assertions_per_peer {
-                return Err(FederatedDataspaceError::CapacityExceeded("peer-assertions"));
+                return Err(FederatedError::CapacityExceeded("peer-assertions"));
             }
         }
         Ok(key)
@@ -223,13 +220,13 @@ impl FederatedDataspaceState {
         origin_node: &str,
         facet_id: &str,
         value: &RuntimeValue,
-    ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
+    ) -> Result<Vec<FederatedNotification>, FederatedError> {
         let key = FederatedAssertionKey {
             origin_node: origin_node.to_owned(),
             facet_id: facet_id.to_owned(),
             value_ref: value.value_ref().to_owned(),
         };
-        let removed = self.assertions.remove(&key).ok_or(FederatedDataspaceError::AssertionNotFound(key))?;
+        let removed = self.assertions.remove(&key).ok_or(FederatedError::AssertionNotFound(key))?;
         Ok(self.notify_disappeared(&[removed], RetractionReason::Explicit))
     }
 
@@ -237,7 +234,7 @@ impl FederatedDataspaceState {
         &mut self,
         grant: &FederatedNamespaceGrant,
         assertion: FederatedAssertion,
-    ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
+    ) -> Result<Vec<FederatedNotification>, FederatedError> {
         super::observe::admit_authorized_assertion(self, grant, assertion)
     }
 
@@ -247,16 +244,13 @@ impl FederatedDataspaceState {
         &mut self,
         grant: &FederatedNamespaceGrant,
         observer: FederatedObserver,
-    ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
+    ) -> Result<Vec<FederatedNotification>, FederatedError> {
         super::observe::admit_authorized_subscription(self, grant, observer)
     }
 
     /// Register a peer observer and immediately emit `Asserted` notifications for every currently
     /// visible matching assertion (deduplicated per value, deterministic order).
-    pub fn apply_observe(
-        &mut self,
-        observer: FederatedObserver,
-    ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
+    pub fn apply_observe(&mut self, observer: FederatedObserver) -> Result<Vec<FederatedNotification>, FederatedError> {
         super::observe::register_subscription(self, observer)
     }
 }

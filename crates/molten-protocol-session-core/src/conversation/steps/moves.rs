@@ -4,22 +4,22 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-type ProtocolError = crate::denial::ProtocolError;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
-type Decision = super::super::kinds::ProtocolEndpointTransitionDecision;
-type Input<'a> = super::super::kinds::ProtocolEndpointTransitionInput<'a>;
-type ProtocolLocalBranch = crate::choreography::endpoint::ProtocolLocalBranch;
-type ProtocolLocalState = crate::choreography::endpoint::ProtocolLocalState;
-type ProtocolLocalTerminal = crate::choreography::endpoint::ProtocolLocalTerminal;
-type ProtocolMessage = super::super::kinds::ProtocolMessage;
-type ProtocolSessionState = super::super::kinds::ProtocolSessionState;
+type KernelError = crate::denial::KernelError;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
+type Decision = super::super::kinds::EndpointTransitionDecision;
+type Input<'a> = super::super::kinds::EndpointTransitionInput<'a>;
+type LocalArm = crate::choreography::endpoint::LocalArm;
+type LocalState = crate::choreography::endpoint::LocalState;
+type LocalTerminal = crate::choreography::endpoint::LocalTerminal;
+type ExchangeMessage = super::super::kinds::ExchangeMessage;
+type DialogState = super::super::kinds::DialogState;
 /// The next local state (when the transition passes), seen-message refs, and any diagnostics.
-type Moved = (Option<ProtocolLocalState>, Vec<String>, Vec<String>);
+type Moved = (Option<LocalState>, Vec<String>, Vec<String>);
 
 /// Decides one endpoint transition against the prior state's projected actions, and checks a
 /// proposed next state against the state the transition derives.
 // r[impl molten.fabric_transport.no_std_protocol_session_kernel]
-pub fn evaluate_protocol_endpoint_transition(input: Input<'_>) -> Result<Decision> {
+pub fn evaluate_endpoint_transition(input: Input<'_>) -> Result<Decision> {
     crate::rules::validate_name(input.operation, "protocol endpoint operation")?;
     crate::rules::validate_name(input.label, "protocol endpoint transition label")?;
     if let Some(peer) = input.peer {
@@ -106,7 +106,7 @@ fn transition_receive(input: Input<'_>) -> Moved {
     let mut seen = Vec::with_capacity(input.prior.seen_message_refs.len().saturating_add(1));
     seen.extend(input.prior.seen_message_refs.iter().cloned());
     seen.push(message.message_ref.clone());
-    let next = ProtocolLocalState {
+    let next = LocalState {
         actions: input.prior.local_state.actions[1..].to_vec(),
         terminal: input.prior.local_state.terminal.clone(),
     };
@@ -114,7 +114,7 @@ fn transition_receive(input: Input<'_>) -> Moved {
 }
 
 fn transition_branch(input: Input<'_>) -> Moved {
-    let ProtocolLocalTerminal::InternalChoice(branches) = &input.prior.local_state.terminal else {
+    let LocalTerminal::InternalChoice(branches) = &input.prior.local_state.terminal else {
         return denied(input, super::super::PROTOCOL_TRANSITION_BRANCH_EXPECTED.to_string());
     };
     let Some(branch) = branch_for_label(branches, input.label) else {
@@ -124,7 +124,7 @@ fn transition_branch(input: Input<'_>) -> Moved {
 }
 
 fn transition_offer(input: Input<'_>) -> Moved {
-    let ProtocolLocalTerminal::Offer { from_role, branches } = &input.prior.local_state.terminal else {
+    let LocalTerminal::Offer { from_role, branches } = &input.prior.local_state.terminal else {
         return denied(input, super::super::PROTOCOL_TRANSITION_OFFER_EXPECTED.to_string());
     };
     if input.peer.is_some_and(|peer| peer != from_role) {
@@ -136,13 +136,7 @@ fn transition_offer(input: Input<'_>) -> Moved {
     (Some(branch_state(branch)), input.prior.seen_message_refs.clone(), Vec::new())
 }
 
-fn send_matches(
-    prior: &ProtocolSessionState,
-    message: &ProtocolMessage,
-    peer: &str,
-    label: &str,
-    payload_tag: &str,
-) -> bool {
+fn send_matches(prior: &DialogState, message: &ExchangeMessage, peer: &str, label: &str, payload_tag: &str) -> bool {
     message.protocol_ref == prior.protocol_ref
         && message.session_id == prior.session_id
         && message.from_role == prior.role
@@ -153,9 +147,9 @@ fn send_matches(
 }
 
 fn validate_transition_next_state(
-    prior: &ProtocolSessionState,
-    next: &ProtocolSessionState,
-    expected_local_state: &ProtocolLocalState,
+    prior: &DialogState,
+    next: &DialogState,
+    expected_local_state: &LocalState,
     seen_message_refs: &[String],
 ) -> Vec<String> {
     let mut diagnostics = Vec::new();
@@ -174,24 +168,24 @@ fn validate_transition_next_state(
     diagnostics
 }
 
-fn consume_first_action(local_state: &ProtocolLocalState) -> Result<ProtocolLocalState> {
+fn consume_first_action(local_state: &LocalState) -> Result<LocalState> {
     let Some((_, rest)) = local_state.actions.split_first() else {
-        return Err(ProtocolError::artifact("cannot advance local state with no actions"));
+        return Err(KernelError::artifact("cannot advance local state with no actions"));
     };
-    Ok(ProtocolLocalState {
+    Ok(LocalState {
         actions: rest.to_vec(),
         terminal: local_state.terminal.clone(),
     })
 }
 
 /// The linear local state a chosen or offered branch continues with.
-fn branch_state(branch: &ProtocolLocalBranch) -> ProtocolLocalState {
-    ProtocolLocalState {
+fn branch_state(branch: &LocalArm) -> LocalState {
+    LocalState {
         actions: branch.actions.clone(),
-        terminal: ProtocolLocalTerminal::End,
+        terminal: LocalTerminal::End,
     }
 }
 
-fn branch_for_label<'a>(branches: &'a [ProtocolLocalBranch], label: &str) -> Option<&'a ProtocolLocalBranch> {
+fn branch_for_label<'a>(branches: &'a [LocalArm], label: &str) -> Option<&'a LocalArm> {
     branches.iter().find(|branch| branch.label == label)
 }

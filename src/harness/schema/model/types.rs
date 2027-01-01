@@ -8,7 +8,7 @@ pub struct Suite {
     pub actors_explicit: bool,
     pub capabilities: crate::engine::CapabilityContext,
     pub capabilities_explicit: bool,
-    pub policy: crate::engine::AdmissionPolicy,
+    pub policy: crate::engine::GatePolicy,
     pub steps: Vec<crate::testbed::nucleus::CoreStep>,
     pub source_value: preserves::IOValue,
 }

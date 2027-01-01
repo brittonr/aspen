@@ -104,16 +104,16 @@ pub enum ContinuityReplicationEvent {
 // r[impl molten.remote_dataspace.continuity_namespaces]
 // r[impl molten.remote_dataspace.lease_bound_convergent_retraction]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ContinuityDataspaceReplica {
+pub struct ContinuityReplica {
     pub(super) logical_tick: u64,
     pub(super) namespaces: alloc::collections::BTreeMap<String, ContinuityNamespaceDescriptor>,
     pub(super) grants: alloc::collections::BTreeMap<SessionKey, ContinuityPeerGrant>,
     pub(super) session_fences: alloc::collections::BTreeMap<SessionKey, ContinuitySessionFence>,
     pub(super) revoked_capabilities: alloc::collections::BTreeSet<String>,
-    pub(super) federated: FederatedDataspaceState,
+    pub(super) federated: FederatedState,
 }
 
-impl ContinuityDataspaceReplica {
+impl ContinuityReplica {
     pub fn new() -> Self {
         Self::default()
     }
@@ -134,14 +134,11 @@ impl ContinuityDataspaceReplica {
     }
 
     /// Admits a workload-neutral Continuity namespace descriptor.
-    pub fn admit_namespace(
-        &mut self,
-        descriptor: ContinuityNamespaceDescriptor,
-    ) -> Result<(), ContinuityDataspaceError> {
+    pub fn admit_namespace(&mut self, descriptor: ContinuityNamespaceDescriptor) -> Result<(), ContinuityError> {
         validate_namespace_descriptor(&descriptor)?;
         if !self.namespaces.contains_key(&descriptor.namespace_id) && self.namespaces.len() >= MAX_CONTINUITY_NAMESPACES
         {
-            return Err(ContinuityDataspaceError::CapacityExceeded("namespaces"));
+            return Err(ContinuityError::CapacityExceeded("namespaces"));
         }
         self.namespaces.insert(descriptor.namespace_id.clone(), descriptor);
         Ok(())
@@ -149,40 +146,36 @@ impl ContinuityDataspaceReplica {
 
     /// Admits an explicit per-peer namespace capability grant with finite bounded TTL and
     /// explicit collection capacity ceiling.
-    pub fn admit_peer_grant(
-        &mut self,
-        grant: ContinuityPeerGrant,
-        now_tick: u64,
-    ) -> Result<(), ContinuityDataspaceError> {
+    pub fn admit_peer_grant(&mut self, grant: ContinuityPeerGrant, now_tick: u64) -> Result<(), ContinuityError> {
         self.advance_tick(now_tick)?;
         check_continuity_token("peer_node", &grant.peer_node)?;
         check_continuity_token("owner_session", &grant.owner_session)?;
         check_continuity_token("namespace_id", &grant.namespace_id)?;
         check_continuity_token("capability_id", &grant.capability_id)?;
         if !self.namespaces.contains_key(&grant.namespace_id) {
-            return Err(ContinuityDataspaceError::UnknownNamespace(grant.namespace_id));
+            return Err(ContinuityError::UnknownNamespace(grant.namespace_id));
         }
         if self.revoked_capabilities.contains(&grant.capability_id) {
-            return Err(ContinuityDataspaceError::CapabilityRevoked {
+            return Err(ContinuityError::CapabilityRevoked {
                 capability_id: grant.capability_id,
             });
         }
         if grant.expires_tick <= now_tick {
-            return Err(ContinuityDataspaceError::InvalidGrantTtl {
+            return Err(ContinuityError::InvalidGrantTtl {
                 ttl_ticks: 0,
                 max_ticks: MAX_CONTINUITY_GRANT_TTL_TICKS,
             });
         }
         let ttl = grant.expires_tick.saturating_sub(now_tick);
         if ttl > MAX_CONTINUITY_GRANT_TTL_TICKS {
-            return Err(ContinuityDataspaceError::InvalidGrantTtl {
+            return Err(ContinuityError::InvalidGrantTtl {
                 ttl_ticks: ttl,
                 max_ticks: MAX_CONTINUITY_GRANT_TTL_TICKS,
             });
         }
         let key = (grant.namespace_id.clone(), grant.peer_node.clone(), grant.owner_session.clone());
         if !self.grants.contains_key(&key) && self.grants.len() >= MAX_CONTINUITY_GRANTS {
-            return Err(ContinuityDataspaceError::CapacityExceeded("grants"));
+            return Err(ContinuityError::CapacityExceeded("grants"));
         }
         self.grants.insert(key, grant);
         Ok(())
@@ -212,7 +205,7 @@ impl ContinuityDataspaceReplica {
             Box::new(denial_from_err(
                 &envelope.namespace_id,
                 authenticated_sender,
-                ContinuityDataspaceError::FederatedFault(format!("{err}")),
+                ContinuityError::FederatedFault(format!("{err}")),
             ))
         })?;
         self.record_active_session_fence(key, envelope);

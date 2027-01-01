@@ -126,24 +126,22 @@ fn plan(state_root: &std::path::Path, commit: &str, out: Option<&std::path::Path
 fn load_commit(
     state_root: &std::path::Path,
     commit: &str,
-) -> molten::failures::Result<(molten::world_commit::CanonicalWorldCommit, molten::world_commit::LocalWorldCommitStore)>
-{
+) -> molten::failures::Result<(molten::world_commit::CanonicalRevision, molten::world_commit::LocalRevisionArchive)> {
     let commit_ref = molten_core::world_commit::WorldCommitRef::new(commit.to_string())
         .map_err(|issue| molten::failures::Failure::invalid_harness(format!("invalid world commit ref: {issue:?}")))?;
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
-    let store = molten::world_commit::LocalWorldCommitStore::open(&storage)?;
+    let store = molten::world_commit::LocalRevisionArchive::open(&storage)?;
     let bytes = store
         .read_commit(&commit_ref)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("world commit read failed: {error}")))?;
-    let canonical =
-        molten::world_commit::parse_canonical_world_commit_with_ref(&bytes, &commit_ref, &operator_bounds())?;
+    let canonical = molten::world_commit::parse_canonical_revision_with_ref(&bytes, &commit_ref, &operator_bounds())?;
     Ok((canonical, store))
 }
 
 fn closure_report(
-    canonical: &molten::world_commit::CanonicalWorldCommit,
-    store: &molten::world_commit::LocalWorldCommitStore,
+    canonical: &molten::world_commit::CanonicalRevision,
+    store: &molten::world_commit::LocalRevisionArchive,
 ) -> molten::failures::Result<molten_core::world_commit::ClosureReport> {
     let roots = canonical
         .core
@@ -162,7 +160,7 @@ fn closure_report(
 }
 
 fn observe_root_closure(
-    store: &molten::world_commit::LocalWorldCommitStore,
+    store: &molten::world_commit::LocalRevisionArchive,
     root: &molten_core::world_commit::RevisionRootRef,
 ) -> molten::failures::Result<molten_core::world_commit::RootClosureObservation> {
     let is_present = store.contains_root(root).map_err(|error| {
@@ -178,8 +176,8 @@ fn observe_root_closure(
 }
 
 fn observe_parent_graph(
-    store: &molten::world_commit::LocalWorldCommitStore,
-    canonical: &molten::world_commit::CanonicalWorldCommit,
+    store: &molten::world_commit::LocalRevisionArchive,
+    canonical: &molten::world_commit::CanonicalRevision,
 ) -> molten::failures::Result<Vec<molten_core::world_commit::ParentClosureObservation>> {
     let bounds = operator_bounds();
     let mut queue = std::collections::VecDeque::from(canonical.core.parents.clone());
@@ -194,7 +192,7 @@ fn observe_parent_graph(
         }
         match store.read_commit(&parent) {
             Ok(bytes) => {
-                let parsed = molten::world_commit::parse_canonical_world_commit_with_ref(&bytes, &parent, &bounds)?;
+                let parsed = molten::world_commit::parse_canonical_revision_with_ref(&bytes, &parent, &bounds)?;
                 queue.extend(parsed.core.parents.iter().cloned());
                 observations.push(molten_core::world_commit::ParentClosureObservation {
                     commit_ref: parent,

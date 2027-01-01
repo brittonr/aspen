@@ -56,9 +56,7 @@ impl ArtifactChunkStore for InMemoryArtifactChunkStore {
     ) -> Result<ArtifactChunkRead> {
         let objects = self.objects.borrow();
         let Some(bytes) = objects.get(manifest_ref) else {
-            return Err(MoltenError::invalid_harness(format!(
-                "in-memory artifact chunk object {manifest_ref} not found"
-            )));
+            return Err(Failure::invalid_harness(format!("in-memory artifact chunk object {manifest_ref} not found")));
         };
         Ok(ArtifactChunkRead { bytes: bytes.clone() })
     }

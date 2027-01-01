@@ -2,7 +2,7 @@ use super::*;
 
 // r[verify molten.authority.independent_currentness_and_revocation_bounds]
 #[test]
-fn admit_authority_compares_against_caller_principal_not_context_subject() {
+fn admit_delegation_compares_against_caller_principal_not_context_subject() {
     let subject = ref_for("context-subject");
     let caller = ref_for("authenticated-caller");
     let keys = [ref_for("key")];
@@ -16,7 +16,7 @@ fn admit_authority_compares_against_caller_principal_not_context_subject() {
 
 // r[verify molten.authority.independent_currentness_and_revocation_bounds]
 #[test]
-fn admit_authority_denies_contexts_without_signing_keys() {
+fn admit_delegation_denies_contexts_without_signing_keys() {
     let subject = ref_for("principal-no-keys");
     let context_value = scoped_context(&subject, &[], None, None);
     let denied = admit_as(&context_value, &subject, &[], "read", "catalog:public", 1, &[]).expect("no keys");
@@ -29,7 +29,7 @@ fn admit_authority_denies_contexts_without_signing_keys() {
 
 // r[verify molten.authority.independent_currentness_and_revocation_bounds]
 #[test]
-fn admit_authority_denies_any_stale_context_key() {
+fn admit_delegation_denies_any_stale_context_key() {
     let subject = ref_for("principal-two-keys");
     let current = ref_for("current-signing-key");
     let stale = ref_for("rotated-out-signing-key");
@@ -49,11 +49,11 @@ fn admit_authority_denies_any_stale_context_key() {
 
 // r[verify molten.authority.independent_currentness_and_revocation_bounds]
 #[test]
-fn admit_authority_applies_caller_minimum_epoch() {
+fn admit_delegation_applies_caller_minimum_epoch() {
     let subject = ref_for("principal-epoch");
     let keys = [ref_for("key")];
     let context_value = scoped_context(&subject, &keys, Some(2), None);
-    let input = AuthorityAdmissionInput {
+    let input = ContextAdmissionInput {
         context_value: &context_value,
         expected_principal_ref: &subject,
         requested_capability: "read",
@@ -63,8 +63,8 @@ fn admit_authority_applies_caller_minimum_epoch() {
         current_key_refs: &keys,
         revocation_values: &[],
     };
-    assert_eq!(admit_authority(input).expect("current epoch").decision, "pass");
-    let stale = admit_authority(AuthorityAdmissionInput {
+    assert_eq!(admit_context(input).expect("current epoch").decision, "pass");
+    let stale = admit_context(ContextAdmissionInput {
         minimum_epoch: 3,
         ..input
     })
@@ -79,7 +79,7 @@ fn gatekeeper_refuses_live_ref_for_other_principal_or_stale_key() {
     let subject = ref_for("principal-gatekeeper");
     let keys = [ref_for("key")];
     let context_value = scoped_context(&subject, &keys, None, None);
-    let input = AuthorityAdmissionInput {
+    let input = ContextAdmissionInput {
         context_value: &context_value,
         expected_principal_ref: &subject,
         requested_capability: "read",
@@ -92,7 +92,7 @@ fn gatekeeper_refuses_live_ref_for_other_principal_or_stale_key() {
     assert_eq!(gatekeeper_resolve_live_ref(input).expect("live ref").scope, "catalog:public");
     let other = ref_for("other-principal");
     assert!(
-        gatekeeper_resolve_live_ref(AuthorityAdmissionInput {
+        gatekeeper_resolve_live_ref(ContextAdmissionInput {
             expected_principal_ref: &other,
             ..input
         })
@@ -100,7 +100,7 @@ fn gatekeeper_refuses_live_ref_for_other_principal_or_stale_key() {
     );
     let rotated = [ref_for("rotated-key")];
     assert!(
-        gatekeeper_resolve_live_ref(AuthorityAdmissionInput {
+        gatekeeper_resolve_live_ref(ContextAdmissionInput {
             current_key_refs: &rotated,
             ..input
         })

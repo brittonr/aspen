@@ -1,4 +1,4 @@
-//! Positive and planted negative verification tests for [`super::MeshMembershipProvider`].
+//! Positive and planted negative verification tests for [`super::LiveRosterSource`].
 
 mod fixtures;
 

@@ -53,7 +53,7 @@ fn ci_diagnostics(input: &CiTestRunInput) -> Result<Vec<String>> {
         .passed
         .checked_add(counts.failed)
         .and_then(|count| count.checked_add(counts.skipped))
-        .ok_or_else(|| EvidenceError::invalid("ci counts overflow"))?;
+        .ok_or_else(|| KernelError::invalid("ci counts overflow"))?;
     let is_pass = input.decision == DECISION_PASS;
     let found = [
         (observed > counts.total, "mismatched-counts"),

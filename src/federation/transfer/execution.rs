@@ -9,7 +9,7 @@ pub struct SessionPullInput<'a> {
 
 pub struct PullOutcome {
     pub session: molten_core::federation::Session,
-    pub dag: crate::dag_sync::DagSyncOutcome,
+    pub dag: crate::dag_sync::GraphTransferOutcome,
     pub imports: Vec<preserves::IOValue>,
     pub status_ref: String,
 }
@@ -19,7 +19,7 @@ pub struct PullOutcome {
 pub fn execute_pull<'a, A, R, T, C, P, O, E>(
     service: &mut crate::mesh::lifecycle::Service,
     input: SessionPullInput<'a>,
-    dag_ports: crate::dag_sync::DagSyncPorts<'a, A, R, T, C, P, O, E>,
+    dag_ports: crate::dag_sync::GraphTransferPorts<'a, A, R, T, C, P, O, E>,
     mut ports: super::import::Ports<'_>,
 ) -> crate::failures::Result<PullOutcome>
 where
@@ -42,7 +42,7 @@ where
         service.manifest.bounds(),
     )
     .map_err(|issue| invalid(&format!("federation fetch transition denied: {issue:?}")))?;
-    let canonical = crate::dag_sync::canonical_dag_request(&input.request)?;
+    let canonical = crate::dag_sync::canonical_graph_request(&input.request)?;
     require_supervised_effect(&input.effect, &canonical.record_ref, session.generation)?;
     service.admit_fetch(&session, input.now, ports.durable)?;
     service.host.executor_mut().pending = Some(input.effect);
@@ -96,7 +96,7 @@ where
 struct ImportContext<'a> {
     now: u64,
     quarantined: &'a std::cell::RefCell<Vec<super::quarantine::QuarantinedObject>>,
-    dag: &'a crate::dag_sync::DagSyncOutcome,
+    dag: &'a crate::dag_sync::GraphTransferOutcome,
 }
 
 /// Imports each planned head from quarantine after a complete DAG, retaining status after every
@@ -225,8 +225,8 @@ struct DagRoute<'a, A, R, T, C, P, O, E> {
     pub request: Option<molten_core::dag_sync::GraphPullRequest>,
     pub binding_ref: String,
     pub request_ref: String,
-    pub ports: Option<crate::dag_sync::DagSyncPorts<'a, A, R, T, C, P, O, E>>,
-    pub outcome: Option<crate::dag_sync::DagSyncOutcome>,
+    pub ports: Option<crate::dag_sync::GraphTransferPorts<'a, A, R, T, C, P, O, E>>,
+    pub outcome: Option<crate::dag_sync::GraphTransferOutcome>,
 }
 impl<A, R, T, C, P, O, E> crate::system_extension::FabricEffectPort for DagRoute<'_, A, R, T, C, P, O, E>
 where
@@ -242,25 +242,25 @@ where
         &mut self,
         binding: &crate::fabric::CanonicalPortBinding,
         effect: &crate::system_extension::TypedEffectRequest,
-    ) -> crate::fabric::FabricPortResult<crate::system_extension::PortEffectOutput> {
+    ) -> crate::fabric::BoundaryResult<crate::system_extension::PortEffectOutput> {
         let request = self
             .request
             .take()
-            .ok_or_else(|| crate::fabric::FabricPortError::capability("federation DAG effect cannot execute twice"))?;
+            .ok_or_else(|| crate::fabric::BoundaryError::capability("federation DAG effect cannot execute twice"))?;
         if binding.binding_ref != self.binding_ref
             || effect.request_ref != self.request_ref
             || effect.generation.get() != request.generation
         {
-            return Err(crate::fabric::FabricPortError::capability(
+            return Err(crate::fabric::BoundaryError::capability(
                 "federation DAG effect binding or generation drifted",
             ));
         }
         let ports = self
             .ports
             .take()
-            .ok_or_else(|| crate::fabric::FabricPortError::capability("federation DAG effect cannot execute twice"))?;
-        let outcome =
-            crate::dag_sync::run_dag_sync(self.graph, request, ports).map_err(crate::fabric::FabricPortError::from)?;
+            .ok_or_else(|| crate::fabric::BoundaryError::capability("federation DAG effect cannot execute twice"))?;
+        let outcome = crate::dag_sync::run_graph_transfer(self.graph, request, ports)
+            .map_err(crate::fabric::BoundaryError::from)?;
         let output_ref = outcome.canonical_receipt.record_ref.clone();
         self.outcome = Some(outcome);
         Ok(crate::system_extension::PortEffectOutput {

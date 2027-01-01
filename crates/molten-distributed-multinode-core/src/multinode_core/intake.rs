@@ -51,7 +51,7 @@ pub(super) fn wrong_topology_profile() -> TopologyProfile {
 
 pub fn build_topology_matrix(profiles: &[TopologyProfile]) -> Result<TopologyMatrix> {
     let mut diagnostics = Vec::new();
-    ensure_count_at_most(profiles.len(), MAX_MULTINODE_ITEMS, "topology profiles")?;
+    crate::ensure_count_at_most(profiles.len(), MAX_MULTINODE_ITEMS, "topology profiles")?;
     let mut ids = OrderedSet::new();
     let mut profile_refs = Vec::with_capacity(profiles.len());
     for profile in profiles {

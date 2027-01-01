@@ -5,31 +5,35 @@ mod fetch;
 mod payload;
 mod put;
 
-pub use payload::VaultFetchRequest;
+pub use payload::SecretFetchRequest;
+pub use put::SecretWriteMode;
 
 /// Core Aspen Vault Authority request handler shared between HTTP (`/v1/secrets/*`) and Iroh ALPN
 /// `/onix/secrets/1`.
 #[derive(Clone)]
 #[derive(Debug)]
-pub struct VaultAuthorityService {
-    store: std::sync::Arc<crate::ledger::VaultStore>,
+pub struct SecretAuthorityService {
+    store: std::sync::Arc<crate::ledger::SecretStore>,
     default_actor: String,
     uki_policy: std::sync::Arc<molten_vault_core::ApprovedUkiPolicy>,
     clock: std::sync::Arc<dyn crate::VaultClock>,
 }
 
-impl VaultAuthorityService {
-    /// Wrap a durable [`crate::ledger::VaultStore`] into a request-dispatching
-    /// authority service backed by [`crate::SystemVaultClock`] for live Unix-epoch token expiry.
+impl SecretAuthorityService {
+    /// Wrap a durable [`crate::ledger::SecretStore`] into a request-dispatching
+    /// authority service backed by [`crate::SystemAuthorityClock`] for live Unix-epoch token
+    /// expiry.
     ///
     /// Tests and deterministic simulations may override the clock via [`Self::with_clock`].
     #[must_use]
-    pub fn new(store: std::sync::Arc<crate::ledger::VaultStore>) -> Self {
+    pub fn new(store: std::sync::Arc<crate::ledger::SecretStore>) -> Self {
         Self {
             store,
             default_actor: String::from("aspen-vault-operator"),
-            uki_policy: std::sync::Arc::new(molten_vault_core::ApprovedUkiPolicy::new(false)),
-            clock: std::sync::Arc::new(crate::SystemVaultClock),
+            uki_policy: std::sync::Arc::new(molten_vault_core::ApprovedUkiPolicy::new(
+                molten_vault_core::AttestationEnforcement::Permissive,
+            )),
+            clock: std::sync::Arc::new(crate::SystemAuthorityClock),
         }
     }
 
@@ -61,7 +65,7 @@ impl VaultAuthorityService {
 
     /// Borrow the underlying durable store.
     #[must_use]
-    pub fn store(&self) -> &crate::ledger::VaultStore {
+    pub fn store(&self) -> &crate::ledger::SecretStore {
         &self.store
     }
 }

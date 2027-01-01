@@ -3,7 +3,7 @@ use super::super::*;
 pub(in super::super) fn parse_review_manifest(value: &IoValue) -> Result<ParsedReviewManifest> {
     let fields = value
         .collect_simple_record("octet-review-manifest-v1", Some(6))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <octet-review-manifest-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <octet-review-manifest-v1 ...>"))?;
     require_schema(&fields[0], OCTET_REVIEW_MANIFEST_SCHEMA, "octet review manifest")?;
     Ok(ParsedReviewManifest {
         review_ref: canonical_hash(value)?,
@@ -29,7 +29,7 @@ pub(in super::super) fn finding_is_reviewed(
 pub(in super::super) fn parse_warning_baseline(value: &IoValue) -> Result<ParsedWarningBaseline> {
     let fields = value
         .collect_simple_record("octet-warning-baseline-v1", Some(14))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <octet-warning-baseline-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <octet-warning-baseline-v1 ...>"))?;
     require_schema(&fields[0], OCTET_WARNING_BASELINE_SCHEMA, "octet warning baseline")?;
     let findings = record_finding_entries(&fields[8], "finding-keys")?;
     let _critical_keys = record_string_sequence(&fields[9], "critical-finding-keys")?;
@@ -37,7 +37,7 @@ pub(in super::super) fn parse_warning_baseline(value: &IoValue) -> Result<Parsed
     let burn_down = value_to_iovalue(&fields[11]);
     let burn_down_fields = burn_down
         .collect_simple_record("burn-down", Some(3))
-        .ok_or_else(|| MoltenError::invalid_harness("expected baseline burn-down record"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected baseline burn-down record"))?;
     Ok(ParsedWarningBaseline {
         baseline_ref: canonical_hash(value)?,
         expires_at: record_string(&fields[3], "expires-at")?,
@@ -50,7 +50,7 @@ pub(in super::super) fn parse_warning_baseline(value: &IoValue) -> Result<Parsed
     })
 }
 
-pub(in super::super) fn octet_structured_findings_value(
+pub(in super::super) fn structured_diagnostics_value(
     status_file: &GateFile,
     summary: &GateFile,
     status: &StatusArtifact,
@@ -208,7 +208,7 @@ pub(in super::super) fn is_critical_lint(lint: &str) -> bool {
     CRITICAL_LINTS.iter().any(|critical| critical == &lint)
 }
 
-pub(in super::super) fn source_snapshot_ref(run: &CurrentOctetRun) -> Result<String> {
+pub(in super::super) fn source_snapshot_ref(run: &CurrentLintRun) -> Result<String> {
     canonical_hash(&record("octet-source-snapshot-v1", vec![
         record("status", vec![string(&run.status_ref)]),
         record("summary", vec![string(&run.summary_ref)]),
@@ -223,17 +223,17 @@ pub(in super::super) fn record_finding_entries(
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected {label} record")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected {label} record")))?;
     let items = record[0]
         .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected {label} sequence")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected {label} sequence")))?;
     ensure_count_at_most(items.len(), MAX_OCTET_FINDING_ENTRIES, label)?;
     let mut findings = OrderedMap::new();
     for item in items.iter() {
         let item = value_to_iovalue(item);
         let fields = item
             .collect_simple_record("finding-key", Some(5))
-            .ok_or_else(|| MoltenError::invalid_harness("expected finding-key record"))?;
+            .ok_or_else(|| Failure::invalid_harness("expected finding-key record"))?;
         let key = required_string(&fields[0], "finding key")?;
         insert_bounded(
             &mut findings,
@@ -256,7 +256,7 @@ pub(in super::super) fn record_string(value: &Value<IoValue>, label: &str) -> Re
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected {label} record")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected {label} record")))?;
     required_string(&record[0], label)
 }
 
@@ -264,7 +264,7 @@ pub(in super::super) fn record_u64(value: &Value<IoValue>, label: &str) -> Resul
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected {label} record")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected {label} record")))?;
     required_u64(&record[0], label)
 }
 
@@ -272,10 +272,10 @@ pub(in super::super) fn record_string_sequence(value: &Value<IoValue>, label: &s
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected {label} record")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected {label} record")))?;
     let items = record[0]
         .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected {label} sequence")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected {label} sequence")))?;
     ensure_count_at_most(items.len(), MAX_OCTET_STRING_SEQUENCE, label)?;
     items.iter().map(|item| required_string(item, label)).collect()
 }

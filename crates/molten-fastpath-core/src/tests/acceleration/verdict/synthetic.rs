@@ -18,7 +18,7 @@ const THRESHOLDS: &str = "blake3:synthetic-accepted-thresholds";
 /// One synthetic production cohort; `rebind` re-reviews its refs after a mutation, so each case
 /// isolates the reason it plants.
 pub(super) struct Cohort {
-    pub(super) descriptor: crate::acceleration::blueprint::AccelerationDescriptor,
+    pub(super) descriptor: crate::acceleration::blueprint::ProfileDescriptor,
     pub(super) descriptor_ref: alloc::string::String,
     pub(super) base: Admission,
     pub(super) evidence: Option<crate::acceleration::verdict::ProductionEvidence>,

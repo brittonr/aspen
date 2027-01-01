@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the optional adapter keeps protocol DTO names and visible ChaosControl and VM Cohort namespaces at the mechanism translation boundary"
-)]
-
 mod cohort;
 mod helpers;
 mod plan;

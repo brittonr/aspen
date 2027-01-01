@@ -14,7 +14,7 @@ pub(super) type Store<T> = wasmtime::Store<T>;
 pub(super) type StoreLimits = wasmtime::StoreLimits;
 pub(super) type StoreLimitsBuilder = wasmtime::StoreLimitsBuilder;
 
-pub(super) type AdmissionRequest = super::super::core::AdmissionRequest;
+pub(super) type GateRequest = super::super::core::GateRequest;
 pub(super) type CoreStep = super::super::core::CoreStep;
 pub(super) type ActorConfig = super::super::schema::ActorExecutorConfig;
 pub(super) type ActorMode = super::super::schema::ActorKind;
@@ -194,7 +194,7 @@ pub(super) fn prepare<'a>(input: &WasmActorStepInput<'a>) -> Result<Option<Prepa
         )));
     };
 
-    let operation = AdmissionRequest::from_step(input.step).action.as_str().to_string();
+    let operation = GateRequest::from_step(input.step).action.as_str().to_string();
     validate_bound_request(input.hostcall_request, &operation)?;
     let export = export_name(&operation);
     let bytes = module_bytes(config)?;

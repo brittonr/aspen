@@ -117,12 +117,12 @@ fn causal_parent_ref_formats_content_ref_and_w3c_traceparent() {
     assert_eq!(CausalParentRef::parse_content_ref(&content_ref).expect("parse content ref"), parent);
     assert_eq!(CausalParentRef::from_slice(parent.as_bytes()).expect("from slice"), parent);
 
-    let sampled = parent.to_w3c_traceparent(true).expect("sampled traceparent");
+    let sampled = parent.to_w3c_traceparent(TraceSampling::Sampled).expect("sampled traceparent");
     assert!(sampled.starts_with("00-"));
     assert!(sampled.ends_with("-01"));
     assert_eq!(sampled.len(), 55);
 
-    let unsampled = parent.to_w3c_traceparent(false).expect("unsampled traceparent");
+    let unsampled = parent.to_w3c_traceparent(TraceSampling::Unsampled).expect("unsampled traceparent");
     assert!(unsampled.ends_with("-00"));
 }
 
@@ -156,7 +156,10 @@ fn invalid_incarnations_parent_refs_and_malformed_indexed_causes_deny_fail_close
     let mut zero_trace_id = [0_u8; 32];
     zero_trace_id[31] = 1;
     let only_tail_ref = CausalParentRef::from_bytes(zero_trace_id).expect("non-zero tail");
-    assert_eq!(only_tail_ref.to_w3c_traceparent(true), Err(RuntimeCauseIssue::InvalidW3cTraceParent));
+    assert_eq!(
+        only_tail_ref.to_w3c_traceparent(TraceSampling::Sampled),
+        Err(RuntimeCauseIssue::InvalidW3cTraceParent)
+    );
 
     let empty_index = TurnCausalIndex {
         actor_incarnation: None,

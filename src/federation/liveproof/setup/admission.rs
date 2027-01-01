@@ -1,6 +1,6 @@
 pub fn manifest(
     policy: &crate::mesh::admission::rules::LocalPolicy,
-    proofset: &crate::capabilities_core::CapabilityProofset,
+    proofset: &crate::capabilities_core::GrantProofset,
     signer: &str,
     crypto: &crate::fabric_crypto_identity::Profile,
     dag_conformance_ref: &str,
@@ -11,7 +11,7 @@ pub fn manifest(
 /// The live receiver's manifest input, binding the owner-admitted DAG descriptor it resolved.
 pub fn manifest_input(
     policy: &crate::mesh::admission::rules::LocalPolicy,
-    proofset: &crate::capabilities_core::CapabilityProofset,
+    proofset: &crate::capabilities_core::GrantProofset,
     signer: &str,
     crypto: &crate::fabric_crypto_identity::Profile,
     dag_conformance_ref: &str,
@@ -66,8 +66,8 @@ fn descriptors(
     time: &crate::fabric_time::Profile,
     dag_conformance_ref: &str,
 ) -> crate::failures::Result<Vec<crate::fabric::FabricPortDescriptor>> {
-    let mut descriptors = crate::fabric_crypto_identity::fabric_crypto_port_descriptors(crypto);
-    descriptors.push(crate::fabric_transport::fabric_transport_port_descriptor(&super::transport::profile()?));
+    let mut descriptors = crate::fabric_crypto_identity::key_service_port_descriptors(crypto);
+    descriptors.push(crate::fabric_transport::channel_port_descriptor(&super::transport::profile()?));
     descriptors.extend(crate::content_store_adapter::port_descriptors(&super::profiles::content()?.profile_ref));
     descriptors.extend(crate::fabric_time::port_descriptors(time));
     descriptors.extend(crate::fabric_observability::port_descriptors(&super::transport::reference(
@@ -78,7 +78,7 @@ fn descriptors(
         crate::codec::u64_value(super::transport::LIMIT),
         crate::codec::string("peer-partitioned; capability-authorized; durable-progress; verified-content"),
     ]))?;
-    descriptors.push(crate::dag_sync::dag_sync_port_descriptor(&dag_profile, &[dag_conformance_ref.to_string()])?);
+    descriptors.push(crate::dag_sync::transfer_descriptor(&dag_profile, &[dag_conformance_ref.to_string()])?);
     Ok(descriptors)
 }
 fn bounds() -> molten_core::federation::PullBounds {
@@ -98,7 +98,7 @@ fn bounds() -> molten_core::federation::PullBounds {
 }
 fn admit_extension(
     descriptors: &[crate::fabric::FabricPortDescriptor],
-    proofset: &crate::capabilities_core::CapabilityProofset,
+    proofset: &crate::capabilities_core::GrantProofset,
     policies: Vec<String>,
     evidence: &str,
 ) -> crate::failures::Result<crate::system_extension::AdmittedManifest> {

@@ -4,11 +4,11 @@ use super::super::*;
 use super::support::*;
 
 // r[impl molten.world_replay.capsule]
-pub fn export_world_replay_capsule(
+pub fn publish_playback_capsule(
     request: &PlaybackBlueprintRequest,
-    payloads: &[WorldReplayMemberPayload],
+    payloads: &[PlaybackMemberPayload],
     exchange: &mut dyn WorldReplayExchangePort,
-) -> molten_node_host::error::Result<super::model::WorldReplayExportOutcome> {
+) -> molten_node_host::error::Result<super::model::PlaybackExportOutcome> {
     plan_playback(request).map_err(core_issues)?;
     let payloads = payload_map(payloads)?;
     if payloads.len() != request.capsule.members.len() {
@@ -16,7 +16,7 @@ pub fn export_world_replay_capsule(
             "world replay export payload set does not match the capsule member set",
         ));
     }
-    let capsule_record = canonical_world_replay_capsule(&request.capsule)?;
+    let capsule_record = canonical_playback_capsule(&request.capsule)?;
     let mut observations = Vec::with_capacity(request.capsule.members.len());
     for member in &request.capsule.members {
         let payload = payloads.get(member.object_ref.as_str()).ok_or_else(|| {
@@ -32,17 +32,17 @@ pub fn export_world_replay_capsule(
         validate_ref(&observation.observation_ref, "world replay export observation")?;
         observations.push(observation);
     }
-    Ok(super::model::WorldReplayExportOutcome {
+    Ok(super::model::PlaybackExportOutcome {
         capsule_record,
         observations,
     })
 }
 
-pub fn fetch_world_replay_capsule(
+pub fn fetch_playback_capsule(
     request: &PlaybackBlueprintRequest,
     locator_hints: &std::collections::BTreeMap<String, String>,
     exchange: &mut dyn WorldReplayExchangePort,
-) -> molten_node_host::error::Result<Vec<WorldReplayMemberPayload>> {
+) -> molten_node_host::error::Result<Vec<PlaybackMemberPayload>> {
     plan_playback(request).map_err(core_issues)?;
     if locator_hints.len() != request.capsule.members.len() {
         return Err(molten_node_host::error::Failure::invalid_harness(
@@ -75,7 +75,7 @@ pub fn fetch_world_replay_capsule(
 
 fn validate_payload_shape(
     member: &PlaybackPodMember,
-    payload: &WorldReplayMemberPayload,
+    payload: &PlaybackMemberPayload,
     operation: &str,
 ) -> molten_node_host::error::Result<()> {
     if payload.object_ref != member.object_ref || u64::try_from(payload.bytes.len()).ok() != Some(member.byte_length) {

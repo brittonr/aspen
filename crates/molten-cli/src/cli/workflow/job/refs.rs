@@ -5,7 +5,7 @@ pub(crate) fn submit(args: super::command::refs::Submit) -> molten::failures::Re
         .iter()
         .map(|input| super::fmt::content_arg(input, "input"))
         .collect::<molten::failures::Result<Vec<_>>>()?;
-    let value = molten::workload::job_ref_submission_value(molten::workload::BlobRefJobSubmissionValueInput {
+    let value = molten::workload::job_ref_submission_value(molten::workload::BlobRefSubmissionValueInput {
         job_id: &args.job_id,
         operation_id: &args.operation_id,
         executable,

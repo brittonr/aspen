@@ -8,36 +8,36 @@
 mod ops;
 
 /// Multi-Raft host multiplexing isolated Raft groups by `(group_id, profile_id, generation)`
-/// over one shared [`crate::storage::MultiRaftRedbStore`].
+/// over one shared [`crate::storage::GroupRedbStore`].
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 // r[impl molten.consensus.live_raft_static_voter_counts]
-pub struct MultiRaftNodeHost {
-    identity: crate::naming::MoltenRaftIdentity,
-    router: molten_raft_core::multiraft::MultiRaftRouter,
-    store: crate::storage::MultiRaftRedbStore,
+pub struct GroupClusterManager {
+    identity: crate::naming::ClusterNodeIdentity,
+    router: molten_raft_core::multiraft::GroupRouter,
+    store: crate::storage::GroupRedbStore,
     groups:
-        std::collections::BTreeMap<molten_raft_core::multiraft::MultiRaftGroupId, super::commit::GroupStorageContext>,
+        std::collections::BTreeMap<molten_raft_core::multiraft::ConsensusGroupId, super::commit::GroupStorageContext>,
 }
 
-impl std::fmt::Debug for MultiRaftNodeHost {
+impl std::fmt::Debug for GroupClusterManager {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("MultiRaftNodeHost").field("group_count", &self.router.group_count()).finish()
+        f.debug_struct("GroupClusterManager").field("group_count", &self.router.group_count()).finish()
     }
 }
 
-impl MultiRaftNodeHost {
+impl GroupClusterManager {
     #[must_use]
-    pub fn new(store: crate::storage::MultiRaftRedbStore) -> Self {
+    pub fn new(store: crate::storage::GroupRedbStore) -> Self {
         Self {
-            identity: crate::naming::MoltenRaftIdentity,
-            router: molten_raft_core::multiraft::MultiRaftRouter::new(),
+            identity: crate::naming::ClusterNodeIdentity,
+            router: molten_raft_core::multiraft::GroupRouter::new(),
             store,
             groups: std::collections::BTreeMap::new(),
         }
     }
 
-    pub fn in_memory() -> Result<Self, super::types::MultiRaftRuntimeError> {
-        Ok(Self::new(crate::storage::MultiRaftRedbStore::in_memory()?))
+    pub fn in_memory() -> Result<Self, super::types::GroupHostError> {
+        Ok(Self::new(crate::storage::GroupRedbStore::in_memory()?))
     }
 
     /// Register a static (`live-raft-static-v1` / `live-raft-static-5-v1`) or dynamic
@@ -47,8 +47,8 @@ impl MultiRaftNodeHost {
     // r[impl molten.consensus.live_raft_static_voter_counts]
     pub fn register_group(
         &mut self,
-        cfg: super::types::MultiRaftGroupConfig,
-    ) -> Result<molten_raft_core::multiraft::MultiRaftGroupSummary, super::types::MultiRaftRuntimeError> {
+        cfg: super::types::GroupConfig,
+    ) -> Result<molten_raft_core::multiraft::GroupSummary, super::types::GroupHostError> {
         let command_schema_ref = crate::naming::labeled_ref("molten-raft-command-schema", &cfg.command_schema);
         let (base_replica, initial_config) = super::registration::build_initial_group_state(&cfg, &self.identity)?;
         let ns_store = self.store.open_group(cfg.routing_key)?;
@@ -74,8 +74,8 @@ impl MultiRaftNodeHost {
 
     pub fn summary(
         &self,
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
-    ) -> Result<molten_raft_core::multiraft::MultiRaftGroupSummary, super::types::MultiRaftRuntimeError> {
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
+    ) -> Result<molten_raft_core::multiraft::GroupSummary, super::types::GroupHostError> {
         self.router.summaries().remove(&group_id).ok_or(unknown_group(group_id))
     }
 
@@ -83,8 +83,8 @@ impl MultiRaftNodeHost {
     pub fn summaries(
         &self,
     ) -> std::collections::BTreeMap<
-        molten_raft_core::multiraft::MultiRaftGroupId,
-        molten_raft_core::multiraft::MultiRaftGroupSummary,
+        molten_raft_core::multiraft::ConsensusGroupId,
+        molten_raft_core::multiraft::GroupSummary,
     > {
         self.router.summaries()
     }
@@ -92,22 +92,22 @@ impl MultiRaftNodeHost {
     #[must_use]
     pub fn group_state(
         &self,
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
     ) -> Option<&molten_raft_core::model::ReplicaState> {
         self.router.group_state(group_id)
     }
 
     #[must_use]
-    pub fn group_table_namespace(&self, group_id: molten_raft_core::multiraft::MultiRaftGroupId) -> Option<String> {
+    pub fn group_table_namespace(&self, group_id: molten_raft_core::multiraft::ConsensusGroupId) -> Option<String> {
         self.groups.get(&group_id).map(|ctx| ctx.store.table_namespace())
     }
 
     /// Step a local event on `group_id`, persisting effects atomically to its Redb namespace.
     pub fn step_group(
         &mut self,
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
         event: molten_raft_core::model::ReplicaEvent,
-    ) -> Result<super::types::MultiRaftStepReport, super::types::MultiRaftRuntimeError> {
+    ) -> Result<super::types::GroupStepReport, super::types::GroupHostError> {
         self.step_group_with_snapshot(group_id, event, None)
     }
 
@@ -119,7 +119,7 @@ impl MultiRaftNodeHost {
     pub fn deliver_scoped_frame(
         &mut self,
         frame: super::types::ScopedWireFrame,
-    ) -> Result<super::types::MultiRaftStepReport, super::types::MultiRaftRuntimeError> {
+    ) -> Result<super::types::GroupStepReport, super::types::GroupHostError> {
         let group_id = frame.routing_key.group_id;
         let expected_key = self.router.routing_key(group_id).ok_or(unknown_group(group_id))?;
         let expected_binding = self
@@ -152,10 +152,10 @@ impl MultiRaftNodeHost {
     /// Propose a data command payload into `group_id`.
     pub fn propose_command(
         &mut self,
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
         request_ref: String,
         payload: Vec<u8>,
-    ) -> Result<super::types::MultiRaftStepReport, super::types::MultiRaftRuntimeError> {
+    ) -> Result<super::types::GroupStepReport, super::types::GroupHostError> {
         let command_ref = crate::naming::content_ref_bytes(&payload);
         let command_schema_ref = {
             let ctx = self.groups.get_mut(&group_id).ok_or(unknown_group(group_id))?;
@@ -174,18 +174,15 @@ impl MultiRaftNodeHost {
     // r[impl molten.consensus.dynamic_membership_and_multiraft]
     pub fn propose_reconfig(
         &mut self,
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
         request_ref: String,
         change: molten_raft_core::reconfig::ConfigChange,
         auth: &super::types::ReconfigAuthorization,
-    ) -> Result<
-        (super::types::MultiRaftReconfigReceipt, super::types::MultiRaftStepReport),
-        super::types::MultiRaftRuntimeError,
-    > {
+    ) -> Result<(super::types::GroupReconfigReceipt, super::types::GroupStepReport), super::types::GroupHostError> {
         auth.validate(group_id)?;
         let routing_key = self.router.routing_key(group_id).ok_or(unknown_group(group_id))?;
         if routing_key.profile.is_static() {
-            return Err(super::types::MultiRaftRuntimeError::StaticProfileForbidsDynamicOp {
+            return Err(super::types::GroupHostError::StaticProfileForbidsDynamicOp {
                 group_id,
                 profile: routing_key.profile,
             });
@@ -202,9 +199,9 @@ impl MultiRaftNodeHost {
         })?;
         let updated = self.router.group_state(group_id).ok_or(unknown_group(group_id))?;
         let dynamic = updated.dynamic_membership.as_ref().ok_or_else(|| {
-            super::types::MultiRaftRuntimeError::InvalidGroupConfig("missing dynamic membership state".to_owned())
+            super::types::GroupHostError::InvalidGroupConfig("missing dynamic membership state".to_owned())
         })?;
-        let receipt = super::types::MultiRaftReconfigReceipt {
+        let receipt = super::types::GroupReconfigReceipt {
             group_id,
             routing_key,
             log_index: updated.log.last().map_or(0, |e| e.index),
@@ -219,17 +216,17 @@ impl MultiRaftNodeHost {
 
     fn step_group_with_snapshot(
         &mut self,
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
         event: molten_raft_core::model::ReplicaEvent,
         transient_snapshot_bytes: Option<&[u8]>,
-    ) -> Result<super::types::MultiRaftStepReport, super::types::MultiRaftRuntimeError> {
+    ) -> Result<super::types::GroupStepReport, super::types::GroupHostError> {
         let output = self.router.route_event(group_id, event, &self.identity)?;
         let next_state = self.router.group_state(group_id).ok_or(unknown_group(group_id))?;
         let ctx = self.groups.get_mut(&group_id).ok_or(unknown_group(group_id))?;
         super::commit::persist_step_effects(ctx, next_state, &output.effects, transient_snapshot_bytes)?;
         let outbound_frames =
             super::commit::collect_outbound_frames(output.routing_key, ctx, next_state, &output.effects);
-        Ok(super::types::MultiRaftStepReport {
+        Ok(super::types::GroupStepReport {
             group_id,
             routing_key: output.routing_key,
             summary: output.summary,
@@ -239,6 +236,6 @@ impl MultiRaftNodeHost {
     }
 }
 
-const fn unknown_group(group_id: molten_raft_core::multiraft::MultiRaftGroupId) -> super::types::MultiRaftRuntimeError {
-    super::types::MultiRaftRuntimeError::Router(molten_raft_core::multiraft::MultiRaftError::UnknownGroup(group_id))
+const fn unknown_group(group_id: molten_raft_core::multiraft::ConsensusGroupId) -> super::types::GroupHostError {
+    super::types::GroupHostError::Router(molten_raft_core::multiraft::GroupRouterError::UnknownGroup(group_id))
 }

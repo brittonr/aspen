@@ -3,14 +3,14 @@
 
 use molten_fastpath_core::acceleration::warrant::BaseProductionAdmissionPort;
 
-type Blueprint = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
+type Blueprint = molten_fastpath_core::acceleration::blueprint::ProfileDescriptor;
 type BaseIdentity = molten_fastpath_core::acceleration::blueprint::BaseEngineIdentity;
 type ProfileIdentity = molten_fastpath_core::acceleration::blueprint::ProfileIdentity;
 type CapabilityScope = molten_fastpath_core::acceleration::blueprint::CapabilityScope;
 type EvidenceRefs = molten_fastpath_core::acceleration::blueprint::EvidenceRefs;
 type Contract = molten_fastpath_core::acceleration::charter::ConflictClassifierContract;
 type Group = molten_fastpath_core::acceleration::compose::GroupObservation;
-type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
+type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 type Replicas = std::collections::BTreeSet<String>;
 
 /// The declared environment the synthetic decision and the descriptor share.

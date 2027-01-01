@@ -35,7 +35,7 @@ pub use molten_resources_core::intake::*;
 pub use molten_resources_core::records::*;
 pub use molten_resources_core::scheduling::*;
 pub use values::adapter_budget_decision;
-pub use values::admit_runtime_limits;
+pub use values::admit_limit_profile;
 pub use values::apply_mailbox_backpressure;
 pub use values::consume_resource;
 pub use values::deterministic_schedule;

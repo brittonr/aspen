@@ -11,7 +11,7 @@ use crate::prelude::*;
 use crate::wire::*;
 
 // r[impl molten.authority.no_std_capability_authority_kernel]
-pub fn capability_token_value(token: &CapabilityToken) -> Result<PackedValue> {
+pub fn grant_token_value(token: &GrantToken) -> Result<PackedValue> {
     let refs = [
         &token.issuer_ref,
         &token.holder_ref,
@@ -41,10 +41,10 @@ pub fn capability_token_value(token: &CapabilityToken) -> Result<PackedValue> {
     ]))
 }
 
-pub fn capability_proofset_value(proofset: &CapabilityProofset) -> Result<PackedValue> {
+pub fn grant_proofset_value(proofset: &GrantProofset) -> Result<PackedValue> {
     let refs = [&proofset.holder_ref, &proofset.session_ref, &proofset.context_ref];
     check_refs(refs.map(String::as_str), RefContext::Bare)?;
-    let token_values = proofset.tokens.iter().map(capability_token_value).collect::<Result<Vec<_>>>()?;
+    let token_values = proofset.tokens.iter().map(grant_token_value).collect::<Result<Vec<_>>>()?;
     Ok(record("capability-proofset-v1", vec![
         string(CAPABILITY_PROOFSET_SCHEMA),
         text_field("holder-ref", &proofset.holder_ref),
@@ -60,17 +60,14 @@ pub fn capability_proofset_value(proofset: &CapabilityProofset) -> Result<Packed
 
 /// Admits `request` when the proofset matches its boundary and at least one token admits it; the
 /// receipt lists every admitted token and every diagnostic, each token's prefixed by its ref.
-pub fn admit_capability(
-    proofset: &CapabilityProofset,
-    request: &CapabilityRequest,
-) -> Result<CapabilityAdmissionReceipt> {
+pub fn admit_grant(proofset: &GrantProofset, request: &GrantRequest) -> Result<GrantAdmissionReceipt> {
     validate_request_refs(request)?;
     let mut diagnostics = proofset_boundary_diagnostics(proofset, request);
     let token_outcomes = proofset
         .tokens
         .iter()
         .map(|token| {
-            let token_ref = canonical_hash(&capability_token_value(token)?);
+            let token_ref = canonical_hash(&grant_token_value(token)?);
             Ok((token_ref, token_diagnostics(token, proofset, request)))
         })
         .collect::<Result<Vec<_>>>()?;
@@ -89,7 +86,7 @@ pub fn admit_capability(
     let is_admitted = diagnostics.is_empty();
     let decision = if is_admitted { DECISION_PASS } else { DECISION_DENY };
     let value = admission_value(decision, &diagnostics, &admitted_token_refs, request);
-    Ok(CapabilityAdmissionReceipt {
+    Ok(GrantAdmissionReceipt {
         decision: String::from(decision),
         diagnostics,
         admitted_token_refs,
@@ -99,7 +96,7 @@ pub fn admit_capability(
 }
 
 /// An imported token is evidence only: it denies `operation` until capability admission passes.
-pub fn imported_token_authority_denial(token_ref: &str, operation: &str) -> Result<CapabilityAdmissionReceipt> {
+pub fn imported_token_denial(token_ref: &str, operation: &str) -> Result<GrantAdmissionReceipt> {
     check_ref(token_ref, RefContext::Bare)?;
     let diagnostics = vec![format!(
         "imported token {token_ref} is evidence-only until capability admission passes for {operation}"
@@ -112,7 +109,7 @@ pub fn imported_token_authority_denial(token_ref: &str, operation: &str) -> Resu
         text_field("operation", operation),
         text_field("evidence-only", "pass"),
     ]);
-    Ok(CapabilityAdmissionReceipt {
+    Ok(GrantAdmissionReceipt {
         decision: String::from(DECISION_DENY),
         diagnostics,
         admitted_token_refs: Vec::new(),
@@ -125,7 +122,7 @@ fn admission_value(
     decision: &str,
     diagnostics: &[String],
     admitted_token_refs: &[String],
-    request: &CapabilityRequest,
+    request: &GrantRequest,
 ) -> PackedValue {
     record("capability-admission-receipt-v1", vec![
         string(CAPABILITY_ADMISSION_SCHEMA),

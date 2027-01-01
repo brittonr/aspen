@@ -10,7 +10,7 @@ mod phase;
 #[path = "schedule/run.rs"]
 mod run;
 
-type Apply = molten::orchestration::CoordinationApplyResult;
+type Apply = molten::orchestration::ControlApplyResult;
 type Items<T> = super::core::Items<T>;
 type Request = molten::workload::JobWorkerRequest;
 type Runtime = molten::orchestration::CoordinationRuntime;
@@ -160,7 +160,7 @@ fn select(input: Vec<String>, fallback: Vec<String>) -> Vec<String> {
 }
 
 fn coordination_request(input: RequestInput<'_>) -> Result<Packed> {
-    molten::orchestration::coordination_request_value(&molten::orchestration::CoordinationRequestInput {
+    molten::orchestration::coordination_request_value(&molten::orchestration::ControlRequestInput {
         service: input.service.to_string(),
         operation: input.operation.to_string(),
         key: input.key.to_string(),

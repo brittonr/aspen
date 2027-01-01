@@ -11,7 +11,7 @@ use crate::prelude::*;
 /// The canonical sync plan for `request` over the closure roots, the source dependency closure,
 /// and the closure refs the target lacks, each written in the given order.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn job_sync_plan_value<V>(input: SyncPlanValueInput<'_, V>) -> PackedValue {
+pub fn sync_plan_value<V>(input: SyncPlanValueInput<'_, V>) -> PackedValue {
     record("job-sync-plan-v1", vec![
         string(molten_preserves_core::schema::JOB_SYNC_PLAN_SCHEMA),
         record("request", vec![string(&input.request.request_ref)]),
@@ -34,7 +34,7 @@ pub fn job_sync_plan_value<V>(input: SyncPlanValueInput<'_, V>) -> PackedValue {
 /// The canonical loopback sync receipt; the install checks pass only when no diagnostic was
 /// recorded, and the bound refs are denied past `MAX_JOB_REFS`.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn job_sync_receipt_value<V>(input: SyncReceiptValueInput<'_, V>) -> Result<PackedValue> {
+pub fn sync_receipt_value<V>(input: SyncReceiptValueInput<'_, V>) -> Result<PackedValue> {
     const LABEL: &str = "job sync refs";
     let mut refs = input.closure_refs.to_vec();
     extend_cloned_bounded(&mut refs, input.installed_refs, MAX_JOB_REFS, LABEL)?;

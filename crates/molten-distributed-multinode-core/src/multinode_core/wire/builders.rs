@@ -120,7 +120,7 @@ pub(crate) fn collect_invalid_ref_diagnostics(
     refs: &[String],
     diagnostics: &mut impl DiagnosticSink,
 ) -> Result<()> {
-    ensure_count_at_most(refs.len(), MAX_MULTINODE_ITEMS, label)?;
+    crate::ensure_count_at_most(refs.len(), MAX_MULTINODE_ITEMS, label)?;
     for reference in refs {
         if molten_preserves_shell::validate_content_ref(reference).is_err() {
             push_diagnostic(diagnostics, format!("invalid-{label}-ref"))?;
@@ -160,18 +160,10 @@ pub(crate) trait DiagnosticSink {
 impl DiagnosticSink for Vec<String> {
     fn push_bounded(&mut self, diagnostic: String) -> Result<()> {
         if self.len() >= MAX_MULTINODE_ITEMS {
-            return Err(MoltenError::invalid_harness("multinode diagnostics exceeded bound"));
+            return Err(Failure::invalid_harness("multinode diagnostics exceeded bound"));
         }
         self.push(diagnostic);
         Ok(())
-    }
-}
-
-pub(crate) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()> {
-    if count <= maximum {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("{label} count {count} exceeds bound {maximum}")))
     }
 }
 

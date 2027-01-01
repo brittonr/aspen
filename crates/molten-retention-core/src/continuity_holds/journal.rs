@@ -15,12 +15,12 @@ pub const MAX_SWEEP_CANDIDATES: usize = 65_536;
 // r[impl molten.world_commit.continuity_snapshot_retention]
 // r[impl molten.world_commit.mantle_cas_gc_root_coordination]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ContinuityRetentionLedger {
+pub struct ContinuityHoldLedger {
     logical_tick: u64,
     holds: alloc::collections::BTreeMap<String, ContinuitySnapshotHold>,
 }
 
-impl ContinuityRetentionLedger {
+impl ContinuityHoldLedger {
     pub fn new() -> Self {
         Self::default()
     }
@@ -263,7 +263,7 @@ fn validate_release_authority_witness(request: &ContinuityHoldReleaseRequest, no
     if request.authority_evidence_refs.is_empty() || witness.evidence_refs().is_empty() {
         return Some("missing-retention-authority");
     }
-    if witness.action() != super::permit::RetentionAuthorityAction::ReleaseHold {
+    if witness.action() != super::permit::HoldAuthorityAction::ReleaseHold {
         return Some("invalid-retention-authority-action");
     }
     if !witness.is_valid_at(now_tick) {

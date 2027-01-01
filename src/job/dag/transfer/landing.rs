@@ -193,7 +193,7 @@ pub fn sync_loopback(input: SyncLoopbackInput<'_>) -> super::super::Result<JobSy
     };
     let decision = if is_clean { "pass" } else { "deny" };
     let receipt =
-        molten_job_dag_core::outcomes::job_sync_receipt_value(molten_job_dag_core::outcomes::SyncReceiptValueInput {
+        molten_job_dag_core::outcomes::sync_receipt_value(molten_job_dag_core::outcomes::SyncReceiptValueInput {
             request: &plan.request,
             plan_ref: &plan.plan_ref,
             closure_refs: &plan.closure_refs,

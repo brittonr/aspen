@@ -25,7 +25,7 @@ pub use self::bounds::MAX_DURABLE_STEP_APPENDS;
 pub use self::bounds::MAX_DURABLE_STEP_BYTES;
 pub use self::bounds::MAX_DURABLE_STEP_MUTATIONS;
 pub use self::bounds::validate_durable_step_batch;
-pub use self::group::ConsensusRoundDurability;
+pub use self::group::ConsensusRoundPersistence;
 pub use self::group::DurableStepBatch;
 pub use self::group::coalesce_step_batches;
 use crate::adapters::*;

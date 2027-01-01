@@ -23,7 +23,7 @@ pub struct Current<C> {
 }
 
 pub struct Admission {
-    pub authentication: molten_world_head::WorldHeadAuthenticationResult,
+    pub authentication: molten_world_head::TipAuthenticationResult,
     pub authority: molten_core::world_head::TipAuthorityObservation,
 }
 
@@ -37,7 +37,7 @@ impl Admission {
 }
 
 pub struct SigningInput<'a> {
-    pub claim: &'a molten_world_head::CanonicalWorldHeadClaim,
+    pub claim: &'a molten_world_head::CanonicalTipClaim,
     pub token: &'a str,
     pub audience: &'a basalt::ucan::AudienceDid,
     pub nonce: [u8; 32],
@@ -103,7 +103,7 @@ impl<C: super::WallClock> Current<C> {
 
     pub fn observe(
         &mut self,
-        claim: &molten_world_head::CanonicalWorldHeadClaim,
+        claim: &molten_world_head::CanonicalTipClaim,
         observed: Option<&molten_core::world_head::TipState>,
     ) -> molten_node_host::error::Result<Admission> {
         let (trust, now) = self.trust()?;
@@ -144,11 +144,11 @@ impl<C: super::WallClock> super::FreshAdmission for Current<C> {
 
     fn recheck(
         &mut self,
-        claim: &molten_world_head::CanonicalWorldHeadClaim,
+        claim: &molten_world_head::CanonicalTipClaim,
         observed: Option<&molten_core::world_head::TipState>,
-    ) -> molten_node_host::error::Result<molten_world_head::WorldHeadFreshAdmission> {
+    ) -> molten_node_host::error::Result<molten_world_head::TipFreshAdmission> {
         let admission = self.observe(claim, observed)?;
-        Ok(molten_world_head::WorldHeadFreshAdmission {
+        Ok(molten_world_head::TipFreshAdmission {
             authentication_passed: admission.authentication.observation.passed,
             authority: admission.authority,
         })
@@ -160,7 +160,7 @@ pub fn resource(branch: &molten_core::world_head::TipBranchId) -> String {
 }
 
 pub fn operation_binding(
-    claim: &molten_world_head::CanonicalWorldHeadClaim,
+    claim: &molten_world_head::CanonicalTipClaim,
 ) -> molten_node_host::error::Result<basalt::ucan::OperationBinding> {
     let profile =
         molten_preserves_shell::record("world-head-mutation-profile-v1", vec![molten_preserves_shell::string(

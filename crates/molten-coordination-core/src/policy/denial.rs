@@ -10,10 +10,10 @@ use molten_preserves_core::fault::Classified;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-pub type Result<T, E = CoordinationError> = core::result::Result<T, E>;
+pub type Result<T, E = ControlError> = core::result::Result<T, E>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CoordinationError {
+pub enum ControlError {
     /// The input breaks a coordination invariant; the text names it.
     Denied(&'static str),
     /// The input breaks a coordination invariant; the rendered text names it and the offending
@@ -50,7 +50,7 @@ pub enum CoordinationError {
     Registry(crate::roster::RegistryError),
 }
 
-impl CoordinationError {
+impl ControlError {
     /// The rendered text of the shell `Failure` this error converts into, as a diagnostic carries
     /// it.
     pub fn failure_text(&self) -> String {
@@ -62,7 +62,7 @@ impl CoordinationError {
     }
 }
 
-impl core::fmt::Display for CoordinationError {
+impl core::fmt::Display for ControlError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Denied(message) => formatter.write_str(message),
@@ -80,7 +80,7 @@ impl core::fmt::Display for CoordinationError {
     }
 }
 
-impl CoordinationError {
+impl ControlError {
     fn fmt_time_or_token(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::TimeBasisMismatch {
@@ -126,9 +126,9 @@ impl CoordinationError {
     }
 }
 
-impl core::error::Error for CoordinationError {}
+impl core::error::Error for ControlError {}
 
-impl Classified for CoordinationError {
+impl Classified for ControlError {
     fn failure_kind(&self) -> molten_preserves_core::fault::FailureKind {
         match self {
             Self::Bound(error) => error.failure_kind(),
@@ -138,13 +138,13 @@ impl Classified for CoordinationError {
     }
 }
 
-impl From<molten_preserves_core::bounded::BoundError> for CoordinationError {
+impl From<molten_preserves_core::bounded::BoundError> for ControlError {
     fn from(error: molten_preserves_core::bounded::BoundError) -> Self {
         Self::Bound(error)
     }
 }
 
-impl From<crate::roster::RegistryError> for CoordinationError {
+impl From<crate::roster::RegistryError> for ControlError {
     fn from(error: crate::roster::RegistryError) -> Self {
         Self::Registry(error)
     }

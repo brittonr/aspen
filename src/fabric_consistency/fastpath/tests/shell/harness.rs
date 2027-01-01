@@ -5,8 +5,8 @@
 //! path. Items naming the harness selection exist only where `molten-fastpath-core/test-fixtures`
 //! compiles it.
 
-type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
-type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
+type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
+type Descriptor = molten_fastpath_core::acceleration::blueprint::ProfileDescriptor;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Reason = crate::fabric_consistency::fastpath::shell::InactiveReason;
 type Status = crate::fabric_consistency::fastpath::shell::FastPathStatusSnapshot;

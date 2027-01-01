@@ -4,7 +4,7 @@ use molten_core::world_promotion::*;
 /// the branch head is still `validated_head` and the grant nonce is still unconsumed, consuming the
 /// nonce together with the reservation and attempt writes.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldOperatorMutation {
+pub struct OperatorMutation {
     pub grant: RolloutPermit,
     pub validated_head: molten_core::world_head::TipState,
     pub reservation: Option<RolloutReleaseReservation>,
@@ -14,7 +14,7 @@ pub struct WorldOperatorMutation {
 /// A stored promotion operation identity. Records written before the identity
 /// table existed expose only their logical operation and plan identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum StoredPromotionIdentity {
+pub enum StoredRolloutIdentity {
     Current(RolloutDigest),
     Legacy {
         operation_ref: WorldPromotionOperationRef,
@@ -37,8 +37,8 @@ pub trait WorldPromotionCommitPort {
     fn commit_promotion(
         &mut self,
         plan: &RolloutBlueprint,
-        canonical_plan: &super::CanonicalWorldPromotionRecord,
-        reservations: &[super::CanonicalWorldPromotionRecord],
+        canonical_plan: &super::CanonicalRolloutRecord,
+        reservations: &[super::CanonicalRolloutRecord],
         facts: &RolloutTransactionFacts,
     ) -> molten_node_host::error::Result<RolloutCommitObservation>;
 
@@ -49,7 +49,7 @@ pub trait WorldPromotionCommitPort {
     fn read_promotion_identity(
         &self,
         operation_ref: &WorldPromotionOperationRef,
-    ) -> molten_node_host::error::Result<Option<StoredPromotionIdentity>>;
+    ) -> molten_node_host::error::Result<Option<StoredRolloutIdentity>>;
 }
 
 /// The reservation and attempt bookkeeping half of the promotion transaction
@@ -99,7 +99,7 @@ pub trait WorldPromotionTransitionPort {
         nonce: &RolloutPermitNonce,
     ) -> molten_node_host::error::Result<RolloutLiveFacts>;
 
-    fn apply_operator_mutation(&mut self, mutation: &WorldOperatorMutation) -> molten_node_host::error::Result<()>;
+    fn apply_operator_mutation(&mut self, mutation: &OperatorMutation) -> molten_node_host::error::Result<()>;
 }
 
 /// Every transaction capability a promotion adapter must provide.
@@ -126,6 +126,6 @@ pub trait WorldEffectDispatcherPort {
 pub trait WorldPromotionReceiptPort {
     fn publish_promotion_receipt(
         &mut self,
-        receipt: &super::CanonicalWorldPromotionRecord,
+        receipt: &super::CanonicalRolloutRecord,
     ) -> molten_node_host::error::Result<()>;
 }

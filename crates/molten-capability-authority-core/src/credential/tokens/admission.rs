@@ -6,7 +6,7 @@ use crate::denial::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-pub fn capability_taxonomy() -> &'static [&'static str] {
+pub fn grant_taxonomy() -> &'static [&'static str] {
     &[
         "identity-ref",
         "transport-receipt",
@@ -22,7 +22,7 @@ pub fn capability_taxonomy() -> &'static [&'static str] {
 }
 
 /// Checks that the request's holder, session, context, and resource are canonical references.
-pub fn validate_request_refs(request: &CapabilityRequest) -> Result<()> {
+pub fn validate_request_refs(request: &GrantRequest) -> Result<()> {
     crate::denial::check_refs(
         [
             request.holder_ref.as_str(),
@@ -36,7 +36,7 @@ pub fn validate_request_refs(request: &CapabilityRequest) -> Result<()> {
 
 /// Proofset-level mismatches against the request: holder, session, context, then each required
 /// policy and resource reference the proofset lacks.
-pub fn proofset_boundary_diagnostics(proofset: &CapabilityProofset, request: &CapabilityRequest) -> Vec<String> {
+pub fn proofset_boundary_diagnostics(proofset: &GrantProofset, request: &GrantRequest) -> Vec<String> {
     let mut diagnostics = Vec::new();
     diagnostics.extend(mismatch("proofset holder", &proofset.holder_ref, &request.holder_ref));
     diagnostics.extend(mismatch("proofset session", &proofset.session_ref, &request.session_ref));
@@ -54,11 +54,7 @@ fn missing<'a>(required: &'a [String], available: &'a [String]) -> impl Iterator
 }
 
 /// Every reason `token` does not admit `request` under `proofset`; empty when it admits it.
-pub fn token_diagnostics(
-    token: &CapabilityToken,
-    proofset: &CapabilityProofset,
-    request: &CapabilityRequest,
-) -> Vec<String> {
+pub fn token_diagnostics(token: &GrantToken, proofset: &GrantProofset, request: &GrantRequest) -> Vec<String> {
     let mut diagnostics = binding_diagnostics(token, request);
     if token.scope != request.scope && token.scope != WILDCARD_SCOPE {
         diagnostics.push(format!("scope mismatch expected {} actual {}", request.scope, token.scope));
@@ -81,7 +77,7 @@ pub fn token_diagnostics(
 }
 
 /// Token kind (when the request names one), holder, session, context, resource, and ability.
-fn binding_diagnostics(token: &CapabilityToken, request: &CapabilityRequest) -> Vec<String> {
+fn binding_diagnostics(token: &GrantToken, request: &GrantRequest) -> Vec<String> {
     let mut diagnostics = Vec::new();
     if let Some(required_kind) = request.required_token_kind.as_deref() {
         diagnostics.extend(mismatch("token kind", &token.token_kind, required_kind));

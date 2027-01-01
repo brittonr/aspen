@@ -90,7 +90,7 @@ fn receipt_mismatches<V, W>(
 
 /// Denies unless every non-provenance gate an operation needs is evidenced alongside its
 /// provenance receipts: provenance alone grants no other trust.
-pub fn evaluate_evidence_only_boundary(input: &EvidenceOnlyBoundaryInput<'_>) -> Result<EvidenceOnlyBoundaryDecision> {
+pub fn evaluate_advisory_boundary(input: &AdvisoryBoundaryInput<'_>) -> Result<AdvisoryBoundaryDecision> {
     let gates = [
         (input.authority_refs, "authority"),
         (input.policy_refs, "policy"),
@@ -119,5 +119,5 @@ pub fn evaluate_evidence_only_boundary(input: &EvidenceOnlyBoundaryInput<'_>) ->
     diagnostics.sort();
     diagnostics.dedup();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_owned();
-    Ok(EvidenceOnlyBoundaryDecision { decision, diagnostics })
+    Ok(AdvisoryBoundaryDecision { decision, diagnostics })
 }

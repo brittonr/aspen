@@ -20,7 +20,7 @@ pub(super) fn parsed_parts(artifacts: &[ChainBundleArtifact]) -> Result<Parts<'_
         .collect::<Result<OrderedMap<_, _>>>()?;
     let mut has_forks = false;
     for artifact in artifacts.iter().filter(|artifact| artifact.kind == "chain-fork-evidence") {
-        crate::lineage::parse_chain_fork_evidence(&artifact.value)?;
+        crate::lineage::parse_chain_fork_record(&artifact.value)?;
         has_forks = true;
     }
     Ok(Parts {

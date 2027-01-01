@@ -1,6 +1,6 @@
-//! Live `MeshMembershipProvider` separating advisory authenticated peer probes
+//! Live `LiveRosterSource` separating advisory authenticated peer probes
 //! (`AdvisoryProbeObservation`, strictly non-authoritative) from Raft-committed
-//! authoritative membership and placement epochs (`AuthoritativeMembershipEpoch`).
+//! authoritative membership and placement epochs (`AuthoritativeRosterEpoch`).
 // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
 
 #[path = "auth.rs"]
@@ -20,10 +20,10 @@ pub use keyring::canonical_epoch_digest;
 pub use keyring::canonical_proposal_digest;
 pub use keyring::sign_peer_probe;
 pub use keyring::verify_peer_probe;
-pub use provider::MeshMembershipProvider;
+pub use provider::LiveRosterSource;
 pub use types::AdvisoryAuthorityClaim;
 pub use types::AdvisoryProbeObservation;
-pub use types::AuthoritativeMembershipEpoch;
+pub use types::AuthoritativeRosterEpoch;
 pub use types::EpochTransitionKind;
 pub use types::EpochTransitionProposal;
 pub use types::LiveMeshError;

@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world benchmark protocol names remain explicit at the product boundary"
-)]
-
 mod chaoscontrol;
 mod fixture;
 mod instrumentation;

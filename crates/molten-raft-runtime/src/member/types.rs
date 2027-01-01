@@ -1,5 +1,5 @@
 //! Public configuration, state-machine trait, error, fencing, and telemetry types for
-//! [`super::RaftNode`].
+//! [`super::ConsensusNode`].
 
 /// Cluster bootstrap policy for fresh voters at Raft genesis.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -23,10 +23,10 @@ pub struct TermFence {
     pub commit_receipt_ref: String,
 }
 
-/// Errors produced by [`super::RaftNode`] and its storage/transport adapters.
+/// Errors produced by [`super::ConsensusNode`] and its storage/transport adapters.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum RuntimeError {
+pub enum NodeError {
     Config(String),
     Storage(String),
     Transport(String),
@@ -64,7 +64,7 @@ pub enum RuntimeError {
     Apply(String),
 }
 
-impl std::fmt::Display for RuntimeError {
+impl std::fmt::Display for NodeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Config(msg) => write!(f, "raft runtime config error: {msg}"),
@@ -104,7 +104,7 @@ impl std::fmt::Display for RuntimeError {
     }
 }
 
-impl std::error::Error for RuntimeError {}
+impl std::error::Error for NodeError {}
 
 /// Replicated state-machine callbacks invoked in strict Raft commit order.
 pub trait RaftStateMachine: Send + Sync + 'static {
@@ -118,9 +118,9 @@ pub trait RaftStateMachine: Send + Sync + 'static {
     fn install_snapshot(&self, last_included_index: u64, last_included_term: u64, bytes: &[u8]) -> Result<(), String>;
 }
 
-/// Configuration for starting one [`super::RaftNode`] voter.
+/// Configuration for starting one [`super::ConsensusNode`] voter.
 #[derive(Clone, Debug)]
-pub struct RaftNodeConfig {
+pub struct ConsensusNodeConfig {
     pub group_name: String,
     pub command_schema: String,
     pub node_id: String,
@@ -175,9 +175,9 @@ pub struct AppliedCommand {
     pub command_ref: String,
 }
 
-/// Live consensus and transport telemetry exported by [`super::RaftNode::telemetry`].
+/// Live consensus and transport telemetry exported by [`super::ConsensusNode::telemetry`].
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct RaftTelemetry {
+pub struct NodeTelemetry {
     pub node_id: String,
     pub listen: String,
     pub voters: Vec<String>,
@@ -213,11 +213,9 @@ pub struct RaftTelemetry {
 }
 
 /// Monotonic fencing token encoding `(term << 32) | log_index`, bounded and checked.
-pub fn compute_fencing_token(term: u64, index: u64) -> Result<u64, RuntimeError> {
+pub fn compute_fencing_token(term: u64, index: u64) -> Result<u64, NodeError> {
     if term == 0 || term > u64::from(u32::MAX) || index > u64::from(u32::MAX) {
-        return Err(RuntimeError::Apply(format!(
-            "fencing token components out of u32 bounds: term={term} index={index}"
-        )));
+        return Err(NodeError::Apply(format!("fencing token components out of u32 bounds: term={term} index={index}")));
     }
     Ok((term << 32) | index)
 }

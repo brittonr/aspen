@@ -3,11 +3,6 @@
 #![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
-#![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world replay protocol names remain explicit at the product boundary"
-)]
 
 mod adapters;
 mod boundary;

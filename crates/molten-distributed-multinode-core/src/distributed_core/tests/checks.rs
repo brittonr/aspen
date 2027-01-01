@@ -100,9 +100,9 @@ pub(super) fn traceability_manifest() -> molten_evidence_cluster_shell::trace_co
 pub(super) fn verification_evidence(
     requirement_id: &str,
     kind: &str,
-) -> molten_evidence_cluster_shell::trace_core::VerificationEvidence {
+) -> molten_evidence_cluster_shell::trace_core::VerificationArtifact {
     let artifact_ref = local_ref(&format!("traceability:{requirement_id}:{kind}"));
-    molten_evidence_cluster_shell::trace_core::VerificationEvidence {
+    molten_evidence_cluster_shell::trace_core::VerificationArtifact {
         target: format!("src/testing/distributed.rs::{requirement_id}:{kind}"),
         command: format!("cargo test --lib {requirement_id}_{kind}"),
         artifact_ref: artifact_ref.clone(),

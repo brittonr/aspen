@@ -1,6 +1,6 @@
 use super::*;
 
-pub struct LocalRuntimeReadback {
+pub struct EmbeddedExecutionAudit {
     pub descriptor_ref: String,
     pub activation_ref: String,
     pub runtime: molten_engine_shell::RuntimeState,
@@ -12,12 +12,12 @@ pub struct LocalRuntimeReadback {
 /// Effect-free process-restart recovery of an already activated selected profile.
 pub fn read_local_logical_runtime(
     root: &molten_node_host::node_state::DirectoryRoot,
-) -> molten_node_host::error::Result<LocalRuntimeReadback> {
+) -> molten_node_host::error::Result<EmbeddedExecutionAudit> {
     let store = RuntimeStore::open_mode(root, false)?;
     let descriptor_bytes = store
         .read("descriptor")?
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("no active runtime descriptor"))?;
-    let (descriptor, canonical) = parse_canonical_snapshot_descriptor(&descriptor_bytes)?;
+    let (descriptor, canonical) = parse_canonical_checkpoint_descriptor(&descriptor_bytes)?;
     if descriptor.profile_ref.as_str() != local_logical_profile_ref()?
         || descriptor.cohort != observe_local_logical_cohort()?
     {
@@ -64,7 +64,7 @@ pub fn read_local_logical_runtime(
         ));
     }
     molten_preserves_shell::required_content_ref_string(&fields[3], "activation admission")?;
-    Ok(LocalRuntimeReadback {
+    Ok(EmbeddedExecutionAudit {
         descriptor_ref: canonical.artifact_ref,
         activation_ref: molten_preserves_shell::content_ref_from_bytes(&activation),
         runtime: molten_engine_shell::RuntimeState::from_snapshot(image.snapshot)?,

@@ -1,6 +1,6 @@
 use super::*;
 
-impl ContinuityDataspaceReplica {
+impl ContinuityReplica {
     pub(super) fn record_active_session_fence(&mut self, key: SessionKey, envelope: &ContinuityAssertionEnvelope) {
         let prior = self.session_fences.get(&key).copied().unwrap_or_default();
         self.session_fences.insert(key, ContinuitySessionFence {
@@ -17,34 +17,34 @@ impl ContinuityDataspaceReplica {
         grant: &ContinuityPeerGrant,
         envelope: &ContinuityAssertionEnvelope,
         now_tick: u64,
-    ) -> Result<(), ContinuityDataspaceError> {
+    ) -> Result<(), ContinuityError> {
         if !grant.can_assert || grant.expires_tick <= now_tick || grant.capability_id != envelope.capability_id {
-            return Err(ContinuityDataspaceError::UnauthorizedNamespace {
+            return Err(ContinuityError::UnauthorizedNamespace {
                 peer_node: envelope.origin_node.clone(),
                 namespace_id: envelope.namespace_id.clone(),
                 detail: "grant expired, read-only, or capability_id mismatch".to_string(),
             });
         }
         if self.revoked_capabilities.contains(&envelope.capability_id) {
-            return Err(ContinuityDataspaceError::CapabilityRevoked {
+            return Err(ContinuityError::CapabilityRevoked {
                 capability_id: envelope.capability_id.clone(),
             });
         }
         if envelope.lease_expires_tick <= now_tick {
-            return Err(ContinuityDataspaceError::LeaseExpired {
+            return Err(ContinuityError::LeaseExpired {
                 now_tick,
                 lease_expires_tick: envelope.lease_expires_tick,
             });
         }
         let ttl = envelope.lease_expires_tick.saturating_sub(now_tick);
         if ttl > namespace.max_lease_ttl_ticks {
-            return Err(ContinuityDataspaceError::InvalidLeaseTtl {
+            return Err(ContinuityError::InvalidLeaseTtl {
                 ttl_ticks: ttl,
                 max_ticks: namespace.max_lease_ttl_ticks,
             });
         }
         if envelope.service_generation < namespace.active_generation {
-            return Err(ContinuityDataspaceError::StaleGeneration {
+            return Err(ContinuityError::StaleGeneration {
                 min_generation: namespace.active_generation,
                 presented_generation: envelope.service_generation,
             });
@@ -52,13 +52,13 @@ impl ContinuityDataspaceReplica {
         let key = (envelope.namespace_id.clone(), envelope.origin_node.clone(), envelope.owner_session.clone());
         if let Some(fence) = self.session_fences.get(&key) {
             if fence.is_generation_stale(envelope.service_generation) {
-                return Err(ContinuityDataspaceError::StaleGeneration {
+                return Err(ContinuityError::StaleGeneration {
                     min_generation: fence.min_generation(),
                     presented_generation: envelope.service_generation,
                 });
             }
             if fence.is_lease_epoch_stale(envelope.lease_epoch) {
-                return Err(ContinuityDataspaceError::StaleLeaseEpoch {
+                return Err(ContinuityError::StaleLeaseEpoch {
                     min_epoch: fence.min_lease_epoch(),
                     presented_epoch: envelope.lease_epoch,
                 });
@@ -72,10 +72,10 @@ pub(super) fn validate_query_pattern(
     namespace: &ContinuityNamespaceDescriptor,
     grant: &ContinuityPeerGrant,
     pattern_bytes: &[u8],
-) -> Result<(crate::datum::RuntimeValue, crate::predicates::RuntimePattern), ContinuityDataspaceError> {
+) -> Result<(crate::datum::RuntimeValue, crate::predicates::RuntimePattern), ContinuityError> {
     let packed =
         molten_preserves_core::reader::decode_canonical(pattern_bytes, &namespace.shape_bounds.decode_limits())
-            .map_err(|err| ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
+            .map_err(|err| ContinuityError::NonCanonicalOrOversizedPayload {
                 detail: format!("{err}"),
             })?;
     let pattern_val = crate::datum::RuntimeValue::new(packed);
@@ -84,7 +84,7 @@ pub(super) fn validate_query_pattern(
         MAX_INTEREST_PATTERN_BYTES as u64
     };
     let parsed = validate_interest_pattern(&pattern_val, MAX_PATTERN_BYTES_U64).map_err(|err| {
-        ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
+        ContinuityError::NonCanonicalOrOversizedPayload {
             detail: format!("{err}"),
         }
     })?;
@@ -97,7 +97,7 @@ pub(super) fn validate_query_pattern(
     if !allowed_kind.is_some_and(|kind| {
         namespace.allowed_record_kinds.contains(&kind) && grant.allowed_record_kinds.contains(&kind)
     }) {
-        return Err(ContinuityDataspaceError::UndeclaredRecordKind {
+        return Err(ContinuityError::UndeclaredRecordKind {
             label: pattern_label.unwrap_or("<wildcard>").to_string(),
         });
     }
@@ -138,7 +138,7 @@ pub(in crate::lineage) fn filter_namespace_notifications(
 pub(in crate::lineage) fn denial_from_err(
     namespace_id: &str,
     origin_node: &str,
-    err: ContinuityDataspaceError,
+    err: ContinuityError,
 ) -> ContinuityDenialReceipt {
     let reason = err.reason_code();
     let detail = format!("{err:?}");

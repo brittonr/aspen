@@ -6,28 +6,28 @@ use crate::WorldPromotionBookkeepingPort;
 use crate::WorldPromotionCommitPort;
 use crate::WorldPromotionTransitionPort;
 
-impl WorldPromotionCommitPort for LocalWorldPromotionStore {
+impl WorldPromotionCommitPort for LocalRolloutLedger {
     // r[impl molten.world_commit.promotion_atomic_dispatch_and_readback]
     // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
     fn commit_promotion(
         &mut self,
         plan: &RolloutBlueprint,
-        canonical_plan: &crate::CanonicalWorldPromotionRecord,
-        reservations: &[crate::CanonicalWorldPromotionRecord],
+        canonical_plan: &crate::CanonicalRolloutRecord,
+        reservations: &[crate::CanonicalRolloutRecord],
         facts: &RolloutTransactionFacts,
     ) -> molten_node_host::error::Result<RolloutCommitObservation> {
         let parsed = parse_committed_reservations(plan, reservations)?;
-        let canonical_identity = crate::canonical_promotion_identity(&plan.identity)?;
-        let canonical_grant = crate::canonical_promotion_grant(&facts.grant)?;
-        let write = self.database().begin_write().map_err(store_error)?;
+        let canonical_identity = crate::canonical_rollout_digest(&plan.identity)?;
+        let canonical_grant = crate::canonical_rollout_permit(&facts.grant)?;
+        let write = self.database().begin_write().map_err(ledger_error)?;
         let is_identity_recorded = {
-            let identities = write.open_table(PROMOTION_IDENTITIES_TABLE).map_err(store_error)?;
+            let identities = write.open_table(PROMOTION_IDENTITIES_TABLE).map_err(ledger_error)?;
             let existing = identities
                 .get(plan.operation_ref.as_str())
-                .map_err(store_error)?
+                .map_err(ledger_error)?
                 .map(|guard| guard.value().to_vec());
             match existing {
-                Some(existing) if crate::parse_promotion_identity(&existing)? != plan.identity => {
+                Some(existing) if crate::parse_rollout_digest(&existing)? != plan.identity => {
                     return Ok(RolloutCommitObservation::Inconsistent);
                 }
                 Some(_) => true,
@@ -35,11 +35,11 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
             }
         };
         let live_head = {
-            let heads = write.open_table(WORLD_HEADS_TABLE).map_err(store_error)?;
+            let heads = write.open_table(WORLD_HEADS_TABLE).map_err(ledger_error)?;
             heads
                 .get(plan.after.branch_id.as_str())
-                .map_err(store_error)?
-                .map(|guard| molten_world_head::parse_canonical_world_head_state(guard.value()))
+                .map_err(ledger_error)?
+                .map(|guard| molten_world_head::parse_canonical_tip_state(guard.value()))
                 .transpose()?
         };
         if is_identity_recorded {
@@ -52,8 +52,8 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
             });
         }
         let is_nonce_consumed = {
-            let consumed = write.open_table(CONSUMED_GRANTS_TABLE).map_err(store_error)?;
-            consumed.get(facts.grant.nonce.as_str()).map_err(store_error)?.is_some()
+            let consumed = write.open_table(CONSUMED_GRANTS_TABLE).map_err(ledger_error)?;
+            consumed.get(facts.grant.nonce.as_str()).map_err(ledger_error)?.is_some()
         };
         let live = RolloutLiveFacts {
             head: live_head,
@@ -62,17 +62,17 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
         validate_rollout_transaction(plan, facts, &live).map_err(|issues| {
             molten_node_host::error::Failure::invalid_harness(format!("world promotion transaction denied: {issues:?}"))
         })?;
-        let (_, state_bytes) = molten_world_head::canonical_world_head_state(&plan.after)?;
+        let (_, state_bytes) = molten_world_head::canonical_tip_state(&plan.after)?;
         super::outbox::consume_grant(&write, &facts.grant.nonce, &canonical_grant.bytes)?;
         insert_bytes(&write, PROMOTION_IDENTITIES_TABLE, plan.operation_ref.as_str(), &canonical_identity.bytes)?;
         insert_bytes(&write, WORLD_HEADS_TABLE, plan.after.branch_id.as_str(), &state_bytes)?;
         insert_bytes(&write, PROMOTIONS_TABLE, plan.plan_ref.as_str(), &canonical_plan.bytes)?;
         {
-            let mut table = write.open_table(RESERVATIONS_TABLE).map_err(store_error)?;
+            let mut table = write.open_table(RESERVATIONS_TABLE).map_err(ledger_error)?;
             for (reservation, canonical) in parsed.iter().zip(reservations) {
                 table
                     .insert(reservation.reservation_ref.as_str(), canonical.bytes.as_slice())
-                    .map_err(store_error)?;
+                    .map_err(ledger_error)?;
             }
         }
         Ok(match write.commit() {
@@ -90,26 +90,26 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
         &self,
         plan: &RolloutBlueprint,
     ) -> molten_node_host::error::Result<RolloutReadBackObservation> {
-        let read = self.database().begin_read().map_err(store_error)?;
+        let read = self.database().begin_read().map_err(ledger_error)?;
         let head = {
-            let table = read.open_table(WORLD_HEADS_TABLE).map_err(store_error)?;
+            let table = read.open_table(WORLD_HEADS_TABLE).map_err(ledger_error)?;
             table
                 .get(plan.after.branch_id.as_str())
-                .map_err(store_error)?
-                .map(|guard| molten_world_head::parse_canonical_world_head_state(guard.value()))
+                .map_err(ledger_error)?
+                .map(|guard| molten_world_head::parse_canonical_tip_state(guard.value()))
                 .transpose()
         };
         let Ok(head) = head else {
             return Ok(RolloutReadBackObservation::Corrupt);
         };
         let is_plan_recorded = {
-            let promotions = read.open_table(PROMOTIONS_TABLE).map_err(store_error)?;
-            promotions.get(plan.plan_ref.as_str()).map_err(store_error)?.is_some()
+            let promotions = read.open_table(PROMOTIONS_TABLE).map_err(ledger_error)?;
+            promotions.get(plan.plan_ref.as_str()).map_err(ledger_error)?.is_some()
         };
-        let reservations = read.open_table(RESERVATIONS_TABLE).map_err(store_error)?;
+        let reservations = read.open_table(RESERVATIONS_TABLE).map_err(ledger_error)?;
         let mut present = 0_usize;
         for expected in &plan.reservations {
-            let Some(guard) = reservations.get(expected.reservation_ref.as_str()).map_err(store_error)? else {
+            let Some(guard) = reservations.get(expected.reservation_ref.as_str()).map_err(ledger_error)? else {
                 continue;
             };
             let Ok(observed) = crate::parse_reservation(guard.value()) else {
@@ -127,22 +127,22 @@ impl WorldPromotionCommitPort for LocalWorldPromotionStore {
     fn read_promotion_identity(
         &self,
         operation_ref: &WorldPromotionOperationRef,
-    ) -> molten_node_host::error::Result<Option<crate::StoredPromotionIdentity>> {
-        let read = self.database().begin_read().map_err(store_error)?;
+    ) -> molten_node_host::error::Result<Option<crate::StoredRolloutIdentity>> {
+        let read = self.database().begin_read().map_err(ledger_error)?;
         {
-            let identities = read.open_table(PROMOTION_IDENTITIES_TABLE).map_err(store_error)?;
+            let identities = read.open_table(PROMOTION_IDENTITIES_TABLE).map_err(ledger_error)?;
             if let Some(bytes) =
-                identities.get(operation_ref.as_str()).map_err(store_error)?.map(|guard| guard.value().to_vec())
+                identities.get(operation_ref.as_str()).map_err(ledger_error)?.map(|guard| guard.value().to_vec())
             {
-                return Ok(Some(crate::StoredPromotionIdentity::Current(crate::parse_promotion_identity(&bytes)?)));
+                return Ok(Some(crate::StoredRolloutIdentity::Current(crate::parse_rollout_digest(&bytes)?)));
             }
         }
-        let promotions = read.open_table(PROMOTIONS_TABLE).map_err(store_error)?;
-        for entry in promotions.iter().map_err(store_error)? {
-            let (_, value) = entry.map_err(store_error)?;
-            let (stored_operation, plan_ref) = crate::parse_promotion_operation(value.value())?;
+        let promotions = read.open_table(PROMOTIONS_TABLE).map_err(ledger_error)?;
+        for entry in promotions.iter().map_err(ledger_error)? {
+            let (_, value) = entry.map_err(ledger_error)?;
+            let (stored_operation, plan_ref) = crate::parse_rollout_operation(value.value())?;
             if &stored_operation == operation_ref {
-                return Ok(Some(crate::StoredPromotionIdentity::Legacy {
+                return Ok(Some(crate::StoredRolloutIdentity::Legacy {
                     operation_ref: stored_operation,
                     plan_ref,
                 }));
@@ -178,7 +178,7 @@ fn classify_read_back(
     }
 }
 
-impl WorldPromotionBookkeepingPort for LocalWorldPromotionStore {
+impl WorldPromotionBookkeepingPort for LocalRolloutLedger {
     fn read_reservation(
         &self,
         reservation_ref: &WorldReleaseReservationRef,
@@ -202,7 +202,7 @@ impl WorldPromotionBookkeepingPort for LocalWorldPromotionStore {
     }
 
     fn store_attempt(&mut self, attempt: &RolloutAttemptRecord) -> molten_node_host::error::Result<()> {
-        super::outbox::store_attempt(self.database(), attempt)
+        super::outbox::save_attempt(self.database(), attempt)
     }
 
     fn read_attempt(
@@ -217,7 +217,7 @@ impl WorldPromotionBookkeepingPort for LocalWorldPromotionStore {
     }
 }
 
-impl WorldPromotionTransitionPort for LocalWorldPromotionStore {
+impl WorldPromotionTransitionPort for LocalRolloutLedger {
     fn record_attempt_transition(
         &mut self,
         reservation: &RolloutReleaseReservation,
@@ -234,17 +234,14 @@ impl WorldPromotionTransitionPort for LocalWorldPromotionStore {
         super::outbox::observe_live(self.database(), branch_id, nonce)
     }
 
-    fn apply_operator_mutation(
-        &mut self,
-        mutation: &crate::WorldOperatorMutation,
-    ) -> molten_node_host::error::Result<()> {
+    fn apply_operator_mutation(&mut self, mutation: &crate::OperatorMutation) -> molten_node_host::error::Result<()> {
         super::outbox::apply_operator_mutation(self.database(), mutation)
     }
 }
 
 fn parse_committed_reservations(
     plan: &RolloutBlueprint,
-    records: &[crate::CanonicalWorldPromotionRecord],
+    records: &[crate::CanonicalRolloutRecord],
 ) -> molten_node_host::error::Result<Vec<RolloutReleaseReservation>> {
     let parsed = records
         .iter()
@@ -268,9 +265,9 @@ fn reservations_match(
     write: &redb::WriteTransaction,
     expected: &[RolloutReleaseReservation],
 ) -> molten_node_host::error::Result<bool> {
-    let table = write.open_table(RESERVATIONS_TABLE).map_err(store_error)?;
+    let table = write.open_table(RESERVATIONS_TABLE).map_err(ledger_error)?;
     for reservation in expected {
-        let Some(guard) = table.get(reservation.reservation_ref.as_str()).map_err(store_error)? else {
+        let Some(guard) = table.get(reservation.reservation_ref.as_str()).map_err(ledger_error)? else {
             return Ok(false);
         };
         if !super::outbox::is_same_reservation_identity(&crate::parse_reservation(guard.value())?, reservation) {
@@ -286,7 +283,7 @@ fn insert_bytes(
     key: &str,
     bytes: &[u8],
 ) -> molten_node_host::error::Result<()> {
-    let mut handle = write.open_table(table).map_err(store_error)?;
-    handle.insert(key, bytes).map_err(store_error)?;
+    let mut handle = write.open_table(table).map_err(ledger_error)?;
+    handle.insert(key, bytes).map_err(ledger_error)?;
     Ok(())
 }

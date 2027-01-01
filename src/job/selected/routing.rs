@@ -88,7 +88,7 @@ pub(super) fn execute_selected_stage(node: &JobNode, inputs: &[IoValue]) -> Resu
 
 pub(super) fn gather_selected_inputs(
     node: &JobNode,
-    edges: &[JobEdge],
+    edges: &[StageEdge],
     outputs: &[Option<Vec<IoValue>>],
     index: &OrderedMap<String, usize>,
 ) -> Result<Vec<IoValue>> {

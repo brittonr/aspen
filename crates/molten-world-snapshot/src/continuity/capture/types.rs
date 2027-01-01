@@ -4,12 +4,12 @@ pub const CONTINUITY_WORLD_COMMIT_DENIAL_SCHEMA: &str = "molten.world-commit.con
 /// Continuity snapshot lineage category bound to `molten-world-commit-v1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum ContinuitySnapshotKind {
+pub enum CheckpointKind {
     WorkspaceCheckpoint,
     MeshDropTransferRoot,
 }
 
-impl ContinuitySnapshotKind {
+impl CheckpointKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::WorkspaceCheckpoint => "workspace-checkpoint",
@@ -39,8 +39,8 @@ pub struct ProllyNodeObservation {
 
 /// Complete input for fail-closed Continuity / Mesh Drop `WorldCommit` capture.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ContinuitySnapshotCaptureRequest {
-    pub kind: ContinuitySnapshotKind,
+pub struct CheckpointSealRequest {
+    pub kind: CheckpointKind,
     pub namespace_id: String,
     pub prolly_root_ref: String,
     pub prolly_nodes: Vec<ProllyNodeObservation>,
@@ -53,8 +53,8 @@ pub struct ContinuitySnapshotCaptureRequest {
 /// Canonical published Continuity `WorldCommit` and commit receipt binding the Prolly root,
 /// Mantle CAS blob closure, and retention cohort.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CanonicalContinuityCommit {
-    pub kind: ContinuitySnapshotKind,
+pub struct CanonicalCheckpointCommit {
+    pub kind: CheckpointKind,
     pub commit_ref: molten_core::world_commit::WorldCommitRef,
     pub core: molten_core::world_commit::RevisionBase,
     pub prolly_root_ref: String,
@@ -68,7 +68,7 @@ pub struct CanonicalContinuityCommit {
 /// Fail-closed denial reason emitted during Continuity snapshot capture or restore planning.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ContinuitySnapshotDenialKind {
+pub enum CheckpointDenialKind {
     InvalidContentRef,
     MissingMantleCasClosure,
     MissingProllyClosure,
@@ -79,7 +79,7 @@ pub enum ContinuitySnapshotDenialKind {
     AuthorityOrSchemaDenied,
 }
 
-impl ContinuitySnapshotDenialKind {
+impl CheckpointDenialKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidContentRef => "invalid-content-ref",
@@ -96,8 +96,8 @@ impl ContinuitySnapshotDenialKind {
 
 /// Canonical Preserves denial evidence returned whenever capture or restore planning fails closed.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ContinuitySnapshotDenial {
-    pub kind: ContinuitySnapshotDenialKind,
+pub struct CheckpointDenial {
+    pub kind: CheckpointDenialKind,
     pub detail: String,
     pub receipt_ref: String,
     pub value: preserves::IOValue,

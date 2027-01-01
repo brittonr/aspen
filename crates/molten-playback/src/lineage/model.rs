@@ -1,6 +1,6 @@
 /// Wire-compatible `mantle.vcs.commit-derivation.v1` record for a Molten vat/dataspace replay log.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct MoltenTraceDerivationV1 {
+pub struct TraceDerivationV1 {
     pub schema_version: String,
     pub parent_tree_ids: Vec<String>,
     pub mode: String,
@@ -13,8 +13,8 @@ pub struct MoltenTraceDerivationV1 {
     pub derivation_id: String,
 }
 
-impl MoltenTraceDerivationV1 {
-    /// Construct and seal a linear `MoltenTraceDerivationV1` whose single parent tree is
+impl TraceDerivationV1 {
+    /// Construct and seal a linear `TraceDerivationV1` whose single parent tree is
     /// `initial_state_hash`.
     pub fn new(
         initial_state_hash: impl Into<String>,
@@ -33,7 +33,7 @@ impl MoltenTraceDerivationV1 {
         )
     }
 
-    /// Construct and seal a `MoltenTraceDerivationV1` with explicit sorted parent tree digests
+    /// Construct and seal a `TraceDerivationV1` with explicit sorted parent tree digests
     /// (0 = root, 1 = linear, >=2 = merge).
     pub fn with_parent_tree_ids(
         parent_tree_ids: Vec<String>,
@@ -82,7 +82,7 @@ impl MoltenTraceDerivationV1 {
         })
     }
 
-    /// Construct a `MoltenTraceDerivationV1` from Aspen `blake3:<64-hex>` content references.
+    /// Construct a `TraceDerivationV1` from Aspen `blake3:<64-hex>` content references.
     pub fn from_content_refs(
         initial_state_ref: &str,
         policy_tree_ref: &str,

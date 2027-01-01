@@ -16,43 +16,43 @@ mod backend;
 mod executor;
 mod retention;
 
-pub use retention::MarbleStoreStatistics;
+pub use retention::HeapStoreStatistics;
 
 /// A Prolly block store over a marble heap and an art digest index.
-pub struct MarbleArtBlockStore {
-    executor: executor::StoreExecutor<backend::MarbleBackend>,
+pub struct HeapArtBlockStore {
+    executor: executor::StoreWorker<backend::HeapStorage>,
 }
 
-impl MarbleArtBlockStore {
+impl HeapArtBlockStore {
     /// Open the store at `heap_directory`, recovering its index on the worker.
     // r[impl aspen.marble_store.spike]
-    pub fn open(heap_directory: &std::path::Path, profile: &MarbleStoreProfile) -> ProllyPortResult<Self> {
+    pub fn open(heap_directory: &std::path::Path, profile: &MarbleStoreProfile) -> StorageBoundaryResult<Self> {
         let directory = heap_directory.to_path_buf();
         let profile = *profile;
-        let executor = executor::StoreExecutor::start(profile.executor_queue_depth, move || {
-            backend::MarbleBackend::open(directory, profile)
+        let executor = executor::StoreWorker::start(profile.executor_queue_depth, move || {
+            backend::HeapStorage::open(directory, profile)
         })?;
         Ok(Self { executor })
     }
 
     /// Defragment the heap now, outside the backend's own schedule.
-    pub fn maintain(&mut self) -> ProllyPortResult<u64> {
-        self.executor.run(backend::MarbleBackend::maintain)?
+    pub fn maintain(&mut self) -> StorageBoundaryResult<u64> {
+        self.executor.run(backend::HeapStorage::maintain)?
     }
 
-    pub fn statistics(&self) -> ProllyPortResult<MarbleStoreStatistics> {
-        self.executor.run(|state: &mut backend::MarbleBackend| state.statistics())?
+    pub fn statistics(&self) -> StorageBoundaryResult<HeapStoreStatistics> {
+        self.executor.run(|state: &mut backend::HeapStorage| state.statistics())?
     }
 }
 
-impl ProllyBlockStorePort for MarbleArtBlockStore {
-    fn read_block(&self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>> {
+impl ProllyBlockStorePort for HeapArtBlockStore {
+    fn read_block(&self, node_ref: &PageRef) -> StorageBoundaryResult<Option<Vec<u8>>> {
         let node_ref = node_ref.clone();
-        self.executor.run(move |state: &mut backend::MarbleBackend| state.read_block(&node_ref))?
+        self.executor.run(move |state: &mut backend::HeapStorage| state.read_block(&node_ref))?
     }
 
-    fn open_read_session(&self, bounds: ReadSessionBounds) -> ProllyPortResult<Box<dyn ProllyReadSession + '_>> {
-        Ok(Box::new(MarbleReadSession {
+    fn open_read_session(&self, bounds: ReadSessionBounds) -> StorageBoundaryResult<Box<dyn ProllyReadSession + '_>> {
+        Ok(Box::new(HeapReadSession {
             store: Some(self),
             bounds,
             blocks_read: 0,
@@ -61,50 +61,50 @@ impl ProllyBlockStorePort for MarbleArtBlockStore {
         }))
     }
 
-    fn stage_blocks(&mut self, blocks: &[EncodedBlock]) -> ProllyPortResult<()> {
+    fn stage_blocks(&mut self, blocks: &[EncodedBlock]) -> StorageBoundaryResult<()> {
         let blocks = blocks.to_vec();
-        self.executor.run(move |state: &mut backend::MarbleBackend| state.stage_blocks(&blocks))?
+        self.executor.run(move |state: &mut backend::HeapStorage| state.stage_blocks(&blocks))?
     }
 
-    fn read_root(&self, map_id: &str) -> ProllyPortResult<Option<PublishedProllyRoot>> {
+    fn read_root(&self, map_id: &str) -> StorageBoundaryResult<Option<PublishedTreeRoot>> {
         let map_id = map_id.to_owned();
-        self.executor.run(move |state: &mut backend::MarbleBackend| state.read_root(&map_id))?
+        self.executor.run(move |state: &mut backend::HeapStorage| state.read_root(&map_id))?
     }
 
     fn compare_and_advance(
         &mut self,
         map_id: &str,
-        expected: &ExpectedProllyRoot,
-        next: &PublishedProllyRoot,
-    ) -> ProllyPortResult<ProllyPublicationObservation> {
+        expected: &ExpectedTreeRoot,
+        next: &PublishedTreeRoot,
+    ) -> StorageBoundaryResult<PublicationObservation> {
         let (map_id, expected, next) = (map_id.to_owned(), expected.clone(), next.clone());
         self.executor
-            .run(move |state: &mut backend::MarbleBackend| state.compare_and_advance(map_id, &expected, &next))?
+            .run(move |state: &mut backend::HeapStorage| state.compare_and_advance(map_id, &expected, &next))?
     }
 }
 
-impl ProllyRetentionPort for MarbleArtBlockStore {
-    fn pin_blocks(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
+impl ProllyRetentionPort for HeapArtBlockStore {
+    fn pin_blocks(&mut self, node_refs: &[PageRef]) -> StorageBoundaryResult<()> {
         let node_refs = node_refs.to_vec();
-        self.executor.run(move |state: &mut backend::MarbleBackend| state.pin_blocks(&node_refs))?
+        self.executor.run(move |state: &mut backend::HeapStorage| state.pin_blocks(&node_refs))?
     }
 
-    fn release_pins(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
+    fn release_pins(&mut self, node_refs: &[PageRef]) -> StorageBoundaryResult<()> {
         let node_refs = node_refs.to_vec();
-        self.executor.run(move |state: &mut backend::MarbleBackend| state.release_pins(&node_refs))?
+        self.executor.run(move |state: &mut backend::HeapStorage| state.release_pins(&node_refs))?
     }
 
-    fn retention_inventory(&self) -> ProllyPortResult<ProllyRetentionInventory> {
-        self.executor.run(|state: &mut backend::MarbleBackend| state.retention_inventory())?
+    fn retention_inventory(&self) -> StorageBoundaryResult<RetentionInventory> {
+        self.executor.run(|state: &mut backend::HeapStorage| state.retention_inventory())?
     }
 
     fn compare_retention_inventory_and_delete(
         &mut self,
-        expected: &ProllyRetentionInventory,
+        expected: &RetentionInventory,
         candidates: &[PageRef],
-    ) -> ProllyPortResult<GcDeletionOutcome> {
+    ) -> StorageBoundaryResult<GcDeletionOutcome> {
         let (expected, candidates) = (expected.clone(), candidates.to_vec());
-        self.executor.run(move |state: &mut backend::MarbleBackend| {
+        self.executor.run(move |state: &mut backend::HeapStorage| {
             state.compare_retention_inventory_and_delete(&expected, candidates)
         })?
     }
@@ -114,16 +114,16 @@ impl ProllyRetentionPort for MarbleArtBlockStore {
 ///
 /// Marble has no read transaction; the session's borrow of the store keeps
 /// every mutation out while it is open.
-struct MarbleReadSession<'a> {
-    store: Option<&'a MarbleArtBlockStore>,
+struct HeapReadSession<'a> {
+    store: Option<&'a HeapArtBlockStore>,
     bounds: ReadSessionBounds,
     blocks_read: u32,
     bytes_copied: u64,
     is_exhausted: bool,
 }
 
-impl ProllyReadSession for MarbleReadSession<'_> {
-    fn read_block(&mut self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>> {
+impl ProllyReadSession for HeapReadSession<'_> {
+    fn read_block(&mut self, node_ref: &PageRef) -> StorageBoundaryResult<Option<Vec<u8>>> {
         if self.is_exhausted {
             return Err(super::storesession::read_session_error(
                 "prolly-read-session-exhausted",

@@ -78,14 +78,14 @@ pub fn float_reversible_migration_derivation(
     let rollback_recipe = parse_migration_recipe_value(&rollback_recipe_value)?;
 
     if forward_recipe.source_schema_ref == forward_recipe.target_schema_ref {
-        return Err(MoltenError::invalid_harness(
+        return Err(Failure::invalid_harness(
             "floating migration derivation requires distinct source and target schemas",
         ));
     }
     if rollback_recipe.source_schema_ref != forward_recipe.target_schema_ref
         || rollback_recipe.target_schema_ref != forward_recipe.source_schema_ref
     {
-        return Err(MoltenError::invalid_harness(
+        return Err(Failure::invalid_harness(
             "floating migration rollback recipe does not invert forward source/target schemas",
         ));
     }
@@ -119,7 +119,7 @@ pub fn verify_floating_migration_before_promotion(
     input: ShadowVerifyInput<'_>,
     chunk_store: &dyn CellChunkStore,
 ) -> Result<ShadowRollbackProof> {
-    let baseline = get_value_inner(GetValueInnerInput {
+    let baseline = fetch_value_inner(GetValueInnerInput {
         root: input.shadow_root,
         namespace: input.namespace,
         key: input.key,
@@ -190,7 +190,7 @@ fn execute_shadow_forward(
         )?;
         let receipt = parse_receipt_value(&loaded.receipt_value, None)?;
         if receipt.decision != "pass" {
-            return Err(MoltenError::invalid_harness("shadow lazy-on-read forward migration receipt did not pass"));
+            return Err(Failure::invalid_harness("shadow lazy-on-read forward migration receipt did not pass"));
         }
         Ok((loaded.typed_ref.value_ref, receipt.receipt_ref, true))
     } else {
@@ -206,7 +206,7 @@ fn execute_shadow_forward(
         )?;
         let receipt = parse_receipt_value(&migrated.receipt_value, None)?;
         if receipt.decision != "pass" || receipt.operation != MIGRATION_OPERATION {
-            return Err(MoltenError::invalid_harness("shadow explicit forward migration receipt did not pass"));
+            return Err(Failure::invalid_harness("shadow explicit forward migration receipt did not pass"));
         }
         Ok((migrated.new_value_ref, receipt.receipt_ref, false))
     }
@@ -230,10 +230,10 @@ fn execute_shadow_rollback(
     )?;
     let rollback_receipt = parse_receipt_value(&rolled_back.receipt_value, None)?;
     if rollback_receipt.decision != "pass" || rollback_receipt.operation != MIGRATION_OPERATION {
-        return Err(MoltenError::invalid_harness("shadow rollback migration receipt did not pass"));
+        return Err(Failure::invalid_harness("shadow rollback migration receipt did not pass"));
     }
 
-    let restored = get_value_inner(GetValueInnerInput {
+    let restored = fetch_value_inner(GetValueInnerInput {
         root: input.shadow_root,
         namespace: input.namespace,
         key: input.key,
@@ -244,10 +244,10 @@ fn execute_shadow_rollback(
         chunk_store,
     })?;
     if restored.typed_ref.schema_ref != original_schema_ref {
-        return Err(MoltenError::invalid_harness("shadow rollback failed to restore original schema_ref"));
+        return Err(Failure::invalid_harness("shadow rollback failed to restore original schema_ref"));
     }
     if restored.typed_ref.value_ref != original_value_ref {
-        return Err(MoltenError::invalid_harness("shadow rollback value_ref diverged from original baseline"));
+        return Err(Failure::invalid_harness("shadow rollback value_ref diverged from original baseline"));
     }
     Ok((restored.typed_ref.value_ref, rollback_receipt.receipt_ref))
 }

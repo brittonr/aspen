@@ -9,7 +9,7 @@ type Global = molten_protocol_session_core::choreography::Global;
 type Local = molten_protocol_session_core::choreography::Local;
 type TrellisGlobal = trellis::choreography_global::GlobalChoreo;
 type TrellisLocal = trellis::choreography_local::LocalChoreo;
-type KernelResult<T, E = molten_protocol_session_core::denial::ProtocolError> =
+type KernelResult<T, E = molten_protocol_session_core::denial::KernelError> =
     molten_protocol_session_core::denial::Result<T, E>;
 
 /// The Trellis binding of [`molten_protocol_session_core::choreography::Projector`].
@@ -115,8 +115,8 @@ enum LocalWork<'a> {
 /// 256 steps), with headroom.
 const MAX_COPY_STEPS: usize = 1 << 20;
 
-fn copy_bound_fault() -> molten_protocol_session_core::denial::ProtocolError {
-    molten_protocol_session_core::denial::ProtocolError::artifact("choreography conversion exceeds its step bound")
+fn copy_bound_fault() -> molten_protocol_session_core::denial::KernelError {
+    molten_protocol_session_core::denial::KernelError::artifact("choreography conversion exceeds its step bound")
 }
 
 fn trellis_global(root: &Global) -> KernelResult<TrellisGlobal> {
@@ -272,6 +272,6 @@ fn finish_local_action(assembly: &mut Assembly<LocalWork<'_>, Local>, action: Lo
     Ok(())
 }
 
-fn conversion_fault() -> molten_protocol_session_core::denial::ProtocolError {
-    molten_protocol_session_core::denial::ProtocolError::artifact("choreography conversion lost a node")
+fn conversion_fault() -> molten_protocol_session_core::denial::KernelError {
+    molten_protocol_session_core::denial::KernelError::artifact("choreography conversion lost a node")
 }

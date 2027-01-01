@@ -112,7 +112,7 @@ fn hegel_stale_fence_non_monotone_sequence_and_poison_lock_session(tc: hegel::Te
 
     let limits = molten_wasm_policy_core::fabric::budget::Tier::ActorTurn.limits();
     let ledger = molten_wasm_policy_core::fabric::budget::Ledger::new(limits).expect("ledger");
-    let mut policy = molten_wasm_policy_core::fabric::session::Policy::new(
+    let mut policy = molten_wasm_policy_core::fabric::session::Engine::new(
         active_fence,
         ledger,
         super::support::full_capability_matrix(),

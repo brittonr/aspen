@@ -3,7 +3,7 @@
 use super::*;
 
 #[tokio::test]
-async fn multiplexes_streams_with_compact_ack_and_transport_write_only_boundary() {
+async fn multiplexes_streams_with_compact_ack_and_write_only_boundary() {
     let (server, client) = bind_admitted_pair(0x11, 0x12, 4, 3_000).await;
     let target = server.explicit_target();
     let ingress = server.spawn_bounded_ingress(FaultMode::Normal);

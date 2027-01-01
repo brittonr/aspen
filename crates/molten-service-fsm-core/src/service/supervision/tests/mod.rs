@@ -18,19 +18,13 @@ pub(super) fn test_ref(label: &str) -> String {
     canonical_hash(&record("service-supervision-test-ref", vec![string(label)]))
 }
 
-pub(super) fn fixture_suite() -> ServiceSupervisionSuite {
-    parse_service_supervision_suite(&supervision_fixture_suite_value().expect("fixture suite"))
-        .expect("parse fixture suite")
+pub(super) fn fixture_suite() -> SupervisionSuite {
+    parse_supervision_suite(&supervision_fixture_suite_value().expect("fixture suite")).expect("parse fixture suite")
 }
 
 /// The suite value of `suite` with `owned_state`, `attempt` and `step` substituted.
-pub(super) fn rebuild(
-    suite: ServiceSupervisionSuite,
-    owned_state: PackedValue,
-    attempt: u64,
-    step: u64,
-) -> PackedValue {
-    service_supervision_suite_value(&ServiceSupervisionSuiteInput {
+pub(super) fn rebuild(suite: SupervisionSuite, owned_state: PackedValue, attempt: u64, step: u64) -> PackedValue {
+    supervision_suite_value(&SupervisionSuiteInput {
         manifest: suite.manifest.value,
         links: suite.links.into_iter().map(|link| link.value).collect(),
         monitors: suite.monitors.into_iter().map(|monitor| monitor.value).collect(),
@@ -52,7 +46,7 @@ pub(super) fn suite_with_attempt(attempt: u64) -> PackedValue {
 /// The fixture suite with its owned state claiming one foreign ref.
 pub(super) fn foreign_owned_state() -> PackedValue {
     let owned = fixture_suite().owned_state;
-    service_owned_state_value(&ServiceOwnedStateInput {
+    owned_state_value(&OwnedStateInput {
         service_id: owned.service_id,
         manifest_ref: owned.manifest_ref,
         owned_assertion_refs: owned.owned_assertion_refs,
@@ -65,8 +59,8 @@ pub(super) fn foreign_owned_state() -> PackedValue {
     .expect("owned state with foreign claim")
 }
 
-pub(super) fn report_from_parts(suite_value: &PackedValue, report: &ServiceSupervisionRun) -> PackedValue {
-    service_supervision_report_value(ReportValueInput {
+pub(super) fn report_from_parts(suite_value: &PackedValue, report: &SupervisionRun) -> PackedValue {
+    supervision_report_value(ReportValueInput {
         suite_value,
         failure_markers: &report.failure_markers,
         statuses: &report.statuses,

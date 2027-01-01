@@ -1,45 +1,45 @@
-//! Commit, object, and reference transition handlers for [`crate::engine::VcsStateMachine`].
+//! Commit, object, and reference transition handlers for [`crate::engine::RepositoryStateMachine`].
 
 pub(in crate::engine) struct BootstrapImportInput {
     pub repo: alloc::string::String,
     pub ref_name: alloc::string::String,
-    pub commit_digest: crate::model::VcsDigest,
+    pub commit_digest: crate::model::ContentDigest,
     pub git_oid: alloc::string::String,
 }
 
 pub(in crate::engine) struct RefAdvanceInput {
     pub repo: alloc::string::String,
     pub ref_name: alloc::string::String,
-    pub expected_old: Option<crate::model::VcsDigest>,
-    pub new_commit: crate::model::VcsDigest,
+    pub expected_old: Option<crate::model::ContentDigest>,
+    pub new_commit: crate::model::ContentDigest,
     pub proof_bundle: Option<crate::engine::ProofCarryingMergeBundle>,
     pub is_force_allowed: bool,
     pub touched_paths: alloc::vec::Vec<alloc::string::String>,
 }
 
-impl crate::engine::VcsStateMachine {
+impl crate::engine::RepositoryStateMachine {
     pub(in crate::engine) fn apply_register_commit(
         &mut self,
-        commit: crate::model::VcsCommit,
-    ) -> Result<crate::engine::VcsApplyOutcome, crate::engine::VcsStateError> {
+        commit: crate::model::CommitRecord,
+    ) -> Result<crate::engine::ApplyOutcome, crate::engine::StateError> {
         commit.verify()?;
         let commit_digest = commit.commit_digest.clone();
         self.known_objects.insert(commit_digest.clone());
         self.known_objects.insert(commit.tree_digest.clone());
         self.commit_parents.insert(commit_digest.clone(), commit.parents);
         self.commit_trees.insert(commit_digest.clone(), commit.tree_digest);
-        Ok(crate::engine::VcsApplyOutcome::CommitRegistered { commit_digest })
+        Ok(crate::engine::ApplyOutcome::CommitRegistered { commit_digest })
     }
 
     pub(in crate::engine) fn apply_register_objects(
         &mut self,
-        digests: alloc::vec::Vec<crate::model::VcsDigest>,
-    ) -> crate::engine::VcsApplyOutcome {
+        digests: alloc::vec::Vec<crate::model::ContentDigest>,
+    ) -> crate::engine::ApplyOutcome {
         let count = digests.len();
         for digest in digests {
             self.known_objects.insert(digest);
         }
-        crate::engine::VcsApplyOutcome::ObjectsRegistered { count }
+        crate::engine::ApplyOutcome::ObjectsRegistered { count }
     }
 
     pub(in crate::engine) fn apply_bootstrap_import_ref(
@@ -47,7 +47,7 @@ impl crate::engine::VcsStateMachine {
         log_index: u64,
         term: u64,
         input: BootstrapImportInput,
-    ) -> Result<crate::engine::VcsApplyOutcome, crate::engine::VcsStateError> {
+    ) -> Result<crate::engine::ApplyOutcome, crate::engine::StateError> {
         let BootstrapImportInput {
             repo,
             ref_name,
@@ -59,7 +59,7 @@ impl crate::engine::VcsStateMachine {
         crate::model::validate_git_oid(&git_oid)?;
         let key = (repo.clone(), ref_name.clone());
         if let Some(existing) = self.refs.get(&key) {
-            return Err(crate::engine::VcsStateError::RefAlreadyExists {
+            return Err(crate::engine::StateError::RefAlreadyExists {
                 repo,
                 ref_name,
                 existing_commit: existing.commit_digest.clone(),
@@ -74,7 +74,7 @@ impl crate::engine::VcsStateMachine {
             updated_term: term,
             last_proof: None,
         });
-        Ok(crate::engine::VcsApplyOutcome::RefAdvanced {
+        Ok(crate::engine::ApplyOutcome::RefAdvanced {
             repo,
             ref_name,
             old_commit: None,
@@ -87,7 +87,7 @@ impl crate::engine::VcsStateMachine {
         log_index: u64,
         term: u64,
         input: RefAdvanceInput,
-    ) -> Result<crate::engine::VcsApplyOutcome, crate::engine::VcsStateError> {
+    ) -> Result<crate::engine::ApplyOutcome, crate::engine::StateError> {
         let RefAdvanceInput {
             repo,
             ref_name,
@@ -106,7 +106,7 @@ impl crate::engine::VcsStateMachine {
         let key = (repo.clone(), ref_name.clone());
         let actual_old = self.refs.get(&key).map(|rec| rec.commit_digest.clone());
         if actual_old != expected_old {
-            return Err(crate::engine::VcsStateError::CasMismatch {
+            return Err(crate::engine::StateError::CasMismatch {
                 repo,
                 ref_name,
                 expected: expected_old,
@@ -123,7 +123,7 @@ impl crate::engine::VcsStateMachine {
         if let Some(old_commit) = &actual_old {
             let is_non_fast_forward = old_commit != &new_commit && !self.is_ancestor(old_commit, &new_commit);
             if is_non_fast_forward && is_non_ff_forbidden {
-                return Err(crate::engine::VcsStateError::NonFastForward {
+                return Err(crate::engine::StateError::NonFastForward {
                     repo,
                     ref_name,
                     old_commit: old_commit.clone(),
@@ -141,7 +141,7 @@ impl crate::engine::VcsStateMachine {
             updated_term: term,
             last_proof: proof_bundle,
         });
-        Ok(crate::engine::VcsApplyOutcome::RefAdvanced {
+        Ok(crate::engine::ApplyOutcome::RefAdvanced {
             repo,
             ref_name,
             old_commit: actual_old,

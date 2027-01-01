@@ -3,7 +3,7 @@ use super::publication::*;
 use super::*;
 
 #[test]
-fn failed_output_publication_never_publishes_a_commit() {
+fn failed_output_publication_never_publishes_a_revision() {
     // r[verify molten.world_merge.result]
     let plan = plan_with_generated_output();
     let policy = WorldMergePolicyRef::new(reference("policy")).expect("policy ref");
@@ -15,16 +15,10 @@ fn failed_output_publication_never_publishes_a_commit() {
     let mut authority = TestAuthority { calls: 0 };
     let mut commits = TestCommits::default();
 
-    let result = publish_world_merge(
-        &mut objects,
-        &mut conflicts,
-        &mut authority,
-        &mut commits,
-        &WorldMergePublicationRequest {
-            plan: &plan,
-            policy_ref: &policy,
-        },
-    );
+    let result = publish_join(&mut objects, &mut conflicts, &mut authority, &mut commits, &JoinPublicationRequest {
+        plan: &plan,
+        policy_ref: &policy,
+    });
 
     assert!(result.is_err());
     assert_eq!(commits.calls, 0);
@@ -33,7 +27,7 @@ fn failed_output_publication_never_publishes_a_commit() {
 #[test]
 fn unresolved_conflicts_publish_only_detached_conflict_artifacts() {
     // r[verify molten.world_merge.conflicts]
-    let mut request = publication_request();
+    let mut request = publish_request();
     request.roots[1].right.keyed_values.insert("a".to_string(), b"right-a".to_vec());
     let plan = plan_join(request, Vec::new(), None).expect("actual concurrent conflict plan");
     let policy = WorldMergePolicyRef::new(reference("policy")).expect("policy ref");
@@ -42,16 +36,10 @@ fn unresolved_conflicts_publish_only_detached_conflict_artifacts() {
     let mut authority = TestAuthority { calls: 0 };
     let mut commits = TestCommits::default();
 
-    let result = publish_world_merge(
-        &mut objects,
-        &mut conflicts,
-        &mut authority,
-        &mut commits,
-        &WorldMergePublicationRequest {
-            plan: &plan,
-            policy_ref: &policy,
-        },
-    )
+    let result = publish_join(&mut objects, &mut conflicts, &mut authority, &mut commits, &JoinPublicationRequest {
+        plan: &plan,
+        policy_ref: &policy,
+    })
     .expect("conflict result");
 
     assert_eq!(conflicts.records.len(), 1);
@@ -66,7 +54,7 @@ fn unresolved_conflicts_publish_only_detached_conflict_artifacts() {
 fn canonical_diff_plan_conflict_and_result_records_are_stable() {
     // r[verify molten.world_merge.verification]
     let plan = plan_with_generated_output();
-    let canonical_plan = canonical_world_merge_plan(&plan).expect("canonical plan");
+    let canonical_plan = canonical_join_plan(&plan).expect("canonical plan");
     assert_eq!(canonical_plan.plan_ref, molten_preserves_shell::content_ref_from_bytes(&canonical_plan.bytes));
     let diff = JoinDiffReport {
         base_head: plan.base_head.clone(),
@@ -76,7 +64,7 @@ fn canonical_diff_plan_conflict_and_result_records_are_stable() {
             class: JoinRootDiffClass::Equal,
         }],
     };
-    let first = canonical_world_diff(&diff).expect("canonical diff");
-    let second = canonical_world_diff(&diff).expect("stable diff");
+    let first = canonical_join_diff(&diff).expect("canonical diff");
+    let second = canonical_join_diff(&diff).expect("stable diff");
     assert_eq!(first.bytes, second.bytes);
 }

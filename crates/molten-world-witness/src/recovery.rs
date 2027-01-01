@@ -4,7 +4,7 @@ pub(super) mod resume;
 
 pub struct Request<'a> {
     pub stage: &'a crate::lifecycle::durable::Stage,
-    pub claim: &'a molten_world_head::CanonicalWorldHeadClaim,
+    pub claim: &'a molten_world_head::CanonicalTipClaim,
     pub template: &'a molten_core::world_witness::CurrentnessInput,
 }
 

@@ -99,7 +99,7 @@ fn optional_ref_value(reference: Option<&str>) -> IoValue {
 }
 
 pub(super) fn push_lifecycle_optional_ref_field(
-    fields: &mut impl crate::bounded::VecSink<crate::drift_core::EvidenceField>,
+    fields: &mut impl crate::bounded::VecSink<crate::drift_core::ReceiptField>,
     node_id: &str,
     label: &str,
     reference: Option<&str>,
@@ -112,7 +112,7 @@ pub(super) fn push_lifecycle_optional_ref_field(
 }
 
 pub(super) fn push_lifecycle_ref_fields(
-    fields: &mut impl crate::bounded::VecSink<crate::drift_core::EvidenceField>,
+    fields: &mut impl crate::bounded::VecSink<crate::drift_core::ReceiptField>,
     prefix: &str,
     refs: &[String],
 ) -> molten_node_host::error::Result<()> {
@@ -127,7 +127,7 @@ pub(super) fn push_lifecycle_ref_fields(
 }
 
 pub(super) fn push_lifecycle_summary_field(
-    fields: &mut impl crate::bounded::VecSink<crate::drift_core::EvidenceField>,
+    fields: &mut impl crate::bounded::VecSink<crate::drift_core::ReceiptField>,
     path: &str,
     value: &str,
     is_ref: bool,
@@ -137,7 +137,7 @@ pub(super) fn push_lifecycle_summary_field(
             "cluster lifecycle drift field count exceeds bound {MAX_CLUSTER_LIFECYCLE_ITEMS}"
         )));
     }
-    fields.push_item(crate::drift_core::EvidenceField {
+    fields.push_item(crate::drift_core::ReceiptField {
         path: path.to_string(),
         value: value.to_string(),
         is_ref,

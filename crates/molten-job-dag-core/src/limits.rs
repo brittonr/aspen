@@ -32,8 +32,8 @@ const _: () = assert!(MAX_REMOTE_EXECUTION_DIAGNOSTICS <= MAX_JOB_CHECKS);
 /// `TryFromIntError`'s text, which `count_as_u64` refusals embed.
 const OUT_OF_RANGE_CONVERSION: &str = "out of range integral type conversion attempted";
 
-fn overflow(label: &str) -> JobDagError {
-    JobDagError::rejected(format!("{label} count overflow"))
+fn overflow(label: &str) -> WorkflowError {
+    WorkflowError::rejected(format!("{label} count overflow"))
 }
 
 /// Deny a collection of `count` items above `maximum`.
@@ -42,7 +42,7 @@ pub fn ensure_count_at_most(count: impl Count, maximum: u64, label: &str) -> Res
     if actual <= maximum {
         return Ok(());
     }
-    Err(JobDagError::rejected(format!("{label} count {count} exceeds bound {maximum}")))
+    Err(WorkflowError::rejected(format!("{label} count {count} exceeds bound {maximum}")))
 }
 
 /// The sum of two counts, denied on overflow or above `maximum`.
@@ -99,5 +99,5 @@ pub fn insert_bounded<K: Ord, V>(
 pub fn count_as_u64(value: impl Count, field: &str) -> Result<u64> {
     value
         .widened()
-        .ok_or_else(|| JobDagError::rejected(format!("{field} out of range: {OUT_OF_RANGE_CONVERSION}")))
+        .ok_or_else(|| WorkflowError::rejected(format!("{field} out of range: {OUT_OF_RANGE_CONVERSION}")))
 }

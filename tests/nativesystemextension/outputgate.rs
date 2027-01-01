@@ -20,11 +20,11 @@ impl FabricEffectPort for InvalidEffectPort {
         &mut self,
         _binding: &molten::fabric::CanonicalPortBinding,
         _effect: &TypedEffectRequest,
-    ) -> molten::fabric::FabricPortResult<PortEffectOutput> {
+    ) -> molten::fabric::BoundaryResult<PortEffectOutput> {
         self.routed = self
             .routed
             .checked_add(1)
-            .ok_or_else(|| molten::fabric::FabricPortError::malformed("invalid effect route count overflow"))?;
+            .ok_or_else(|| molten::fabric::BoundaryError::malformed("invalid effect route count overflow"))?;
         let (output_ref, materialized_output) = match self.kind {
             InvalidEffectOutput::Missing => (HASH_E.to_string(), None),
             InvalidEffectOutput::IdentityMismatch => (

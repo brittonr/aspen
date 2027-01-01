@@ -24,7 +24,7 @@ pub(in crate::verdict) fn capture_workspace_in(
         .map_err(|error| format!("read {}: {error}", manifest_path.display()))?;
     let files = ["Cargo.toml", "dylint.toml"]
         .into_iter()
-        .map(|path| OctetFileHashEntry {
+        .map(|path| LintFileHashEntry {
             hash: root.read(path).ok().and_then(|bytes| b3_ref_from_bytes(&bytes).ok()),
             path: path.to_string(),
         })
@@ -46,7 +46,7 @@ pub(in crate::verdict) enum DeltaKind {
     Removed,
 }
 
-pub(in crate::verdict) struct OctetBaselineReceiptInput<'a> {
+pub(in crate::verdict) struct BaselineReceiptInput<'a> {
     pub(in crate::verdict) decision: &'a str,
     pub(in crate::verdict) baseline_ref: &'a str,
     pub(in crate::verdict) status_ref: &'a str,
@@ -60,8 +60,8 @@ pub(in crate::verdict) struct OctetBaselineReceiptInput<'a> {
     pub(in crate::verdict) checks: &'a [Check],
 }
 
-pub(in crate::verdict) struct OctetWarningBaselineValueInput<'a> {
-    pub(in crate::verdict) run: &'a CurrentOctetRun,
+pub(in crate::verdict) struct WarningBaselineValueInput<'a> {
+    pub(in crate::verdict) run: &'a CurrentLintRun,
     pub(in crate::verdict) created_at: &'a str,
     pub(in crate::verdict) expires_at: &'a str,
     pub(in crate::verdict) target_next: u64,
@@ -69,12 +69,12 @@ pub(in crate::verdict) struct OctetWarningBaselineValueInput<'a> {
     pub(in crate::verdict) checks: &'a [Check],
 }
 
-pub(in crate::verdict) fn load_current_octet_run(
+pub(in crate::verdict) fn read_current_lint_run(
     artifacts_dir: &Path,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
     checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
-) -> Result<CurrentOctetRun> {
+) -> Result<CurrentLintRun> {
     let command =
         read_required_file(artifacts_dir, COMMAND_NAME, "baseline-command-artifact-present", checks, diagnostics);
     let status_file =
@@ -89,22 +89,22 @@ pub(in crate::verdict) fn load_current_octet_run(
         diagnostics,
     );
     let Some(status_file) = status_file else {
-        return Err(MoltenError::invalid_harness("octet baseline requires status.json"));
+        return Err(Failure::invalid_harness("octet baseline requires status.json"));
     };
     let Some(summary) = summary else {
-        return Err(MoltenError::invalid_harness("octet baseline requires summary.txt"));
+        return Err(Failure::invalid_harness("octet baseline requires summary.txt"));
     };
     let Some(object_corpus) = object_corpus else {
-        return Err(MoltenError::invalid_harness("octet baseline requires object-corpus-receipt.json"));
+        return Err(Failure::invalid_harness("octet baseline requires object-corpus-receipt.json"));
     };
     let Some(status) = parse_status(Some(&status_file), checks, diagnostics) else {
-        return Err(MoltenError::invalid_harness("octet baseline requires parseable status.json"));
+        return Err(Failure::invalid_harness("octet baseline requires parseable status.json"));
     };
     validate_command(command.as_ref(), checks, diagnostics);
     validate_metadata_binding(command.as_ref(), Some(&status), workspace, checks, diagnostics);
     let has_valid_object_corpus = validate_object_corpus(Some(&object_corpus), checks, diagnostics).is_some();
     if !has_valid_object_corpus {
-        return Err(MoltenError::invalid_harness("octet baseline requires valid object corpus receipt"));
+        return Err(Failure::invalid_harness("octet baseline requires valid object corpus receipt"));
     }
     let (findings, parsed_count) = parse_summary_findings(&summary, &status);
     let unkeyed_findings = status.total_findings.saturating_sub(parsed_count);
@@ -112,7 +112,7 @@ pub(in crate::verdict) fn load_current_octet_run(
     if unkeyed_findings > 0 {
         push_diagnostic(diagnostics, format!("summary omitted stable keys for {unkeyed_findings} findings"));
     }
-    Ok(CurrentOctetRun {
+    Ok(CurrentLintRun {
         status_ref: status_file.artifact_ref,
         summary_ref: summary.artifact_ref,
         object_corpus_ref: object_corpus.artifact_ref,

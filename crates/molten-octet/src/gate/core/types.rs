@@ -6,7 +6,7 @@ pub(in super::super) type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 pub(in super::super) type Path = std::path::Path;
 pub(in super::super) type PathBuf = std::path::PathBuf;
 pub(in super::super) type Value<T> = preserves::Value<T>;
-pub(in super::super) type MoltenError = molten_node_host::error::Failure;
+pub(in super::super) type Failure = molten_node_host::error::Failure;
 pub(in super::super) type Result<T> = molten_node_host::error::Result<T>;
 
 pub(in super::super) mod fs {
@@ -130,13 +130,13 @@ pub(in super::super) const CRITICAL_LINTS: &[&str] = &[
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OctetGateInput {
+pub struct LintCheckInput {
     pub artifacts_dir: PathBuf,
     pub profile: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OctetGateEvaluation {
+pub struct LintCheckEvaluation {
     pub decision: String,
     pub receipt_ref: String,
     pub receipt_value: IoValue,
@@ -144,7 +144,7 @@ pub struct OctetGateEvaluation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OctetWarningBaselineInput {
+pub struct WarningBaselineInput {
     pub artifacts_dir: PathBuf,
     pub created_at: String,
     pub expires_at: String,
@@ -152,7 +152,7 @@ pub struct OctetWarningBaselineInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OctetWarningBaselineArtifact {
+pub struct WarningBaselineArtifact {
     pub baseline_ref: String,
     pub baseline_value: IoValue,
     pub finding_count: u64,
@@ -160,7 +160,7 @@ pub struct OctetWarningBaselineArtifact {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OctetBaselineCheckInput {
+pub struct BaselineCheckInput {
     pub artifacts_dir: PathBuf,
     pub baseline_value: IoValue,
     pub profile: String,
@@ -169,7 +169,7 @@ pub struct OctetBaselineCheckInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OctetBaselineEvaluation {
+pub struct BaselineEvaluation {
     pub decision: String,
     pub receipt_ref: String,
     pub receipt_value: IoValue,
@@ -177,7 +177,7 @@ pub struct OctetBaselineEvaluation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OctetReviewManifestInput {
+pub struct ReviewManifestInput {
     pub profile: String,
     pub expires_at: String,
     pub finding_keys: Vec<String>,
@@ -185,19 +185,19 @@ pub struct OctetReviewManifestInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OctetReviewManifestArtifact {
+pub struct ReviewManifestArtifact {
     pub review_ref: String,
     pub review_value: IoValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OctetArtifactLedgerInput {
+pub struct ArtifactLedgerInput {
     pub artifacts_dir: PathBuf,
     pub ledger_root: PathBuf,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OctetArtifactLedgerImport {
+pub struct ArtifactLedgerImport {
     pub decision: String,
     pub imported_refs: Vec<String>,
     pub receipt_ref: String,
@@ -206,7 +206,7 @@ pub struct OctetArtifactLedgerImport {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OctetSourceGateValidationInput {
+pub struct SourceCheckValidationInput {
     pub consumer: String,
     pub subject_ref: String,
     pub receipt_value: Option<IoValue>,
@@ -214,7 +214,7 @@ pub struct OctetSourceGateValidationInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OctetSourceGateValidation {
+pub struct SourceCheckValidation {
     pub decision: String,
     pub requirement_ref: String,
     pub validation_ref: String,
@@ -224,7 +224,7 @@ pub struct OctetSourceGateValidation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in super::super) struct ParsedOctetGateReceipt {
+pub(in super::super) struct ParsedLintReceipt {
     pub(in super::super) receipt_ref: String,
     pub(in super::super) decision: String,
     pub(in super::super) policy_ref: String,
@@ -255,7 +255,7 @@ pub(in super::super) struct ValidationRefs {
 }
 
 pub(in super::super) struct ReceiptCheckInput<'a> {
-    pub(in super::super) parsed: Option<&'a ParsedOctetGateReceipt>,
+    pub(in super::super) parsed: Option<&'a ParsedLintReceipt>,
     pub(in super::super) expected: Option<&'a ExpectedMetadata>,
     pub(in super::super) source_scope: &'a [String],
 }

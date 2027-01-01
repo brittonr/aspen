@@ -1,6 +1,6 @@
 use super::*;
 
-fn verify_disconnect_and_rotation(replica: &mut ContinuityDataspaceReplica) {
+fn verify_disconnect_and_rotation(replica: &mut ContinuityReplica) {
     let tile = ("tile-desktop", "sess-tile", "cap-tile");
     let clip = peer_envelope(NS_PERSONAL, tile, (1, 1, 400), packed_record("ClipboardAssertion", "clip-1"));
     replica.admit_assertion("tile-desktop", &clip, 10).expect("admit clip");
@@ -50,7 +50,7 @@ fn verify_disconnect_and_rotation(replica: &mut ContinuityDataspaceReplica) {
     replica.admit_assertion("tile-desktop", &clip_g3, 37).expect("gen 3 admits");
 }
 
-fn verify_authority_loss_and_expiry(replica: &mut ContinuityDataspaceReplica) {
+fn verify_authority_loss_and_expiry(replica: &mut ContinuityReplica) {
     let tile = ("tile-desktop", "sess-tile", "cap-tile");
     let auth_loss = replica
         .retract_authority_loss(

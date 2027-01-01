@@ -1,5 +1,13 @@
 use molten_core::coordination_delivery::*;
 
+/// Whether a port error leaves the underlying mutation outcome unknown.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
+pub enum OutcomeCertainty {
+    Known,
+    Unknown,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PortError {
     pub code: &'static str,
@@ -8,11 +16,11 @@ pub struct PortError {
 }
 
 impl PortError {
-    pub fn new(code: &'static str, detail: impl Into<String>, outcome_unknown: bool) -> Self {
+    pub fn new(code: &'static str, detail: impl Into<String>, certainty: OutcomeCertainty) -> Self {
         Self {
             code,
             detail: detail.into(),
-            outcome_unknown,
+            outcome_unknown: matches!(certainty, OutcomeCertainty::Unknown),
         }
     }
 }

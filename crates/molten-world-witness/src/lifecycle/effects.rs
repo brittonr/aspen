@@ -1,6 +1,6 @@
 pub(crate) struct Prepared<'a> {
     pub stage: &'a super::durable::Stage,
-    pub claim: &'a molten_world_head::CanonicalWorldHeadClaim,
+    pub claim: &'a molten_world_head::CanonicalTipClaim,
     pub currentness: &'a molten_core::world_witness::CurrentnessInput,
     pub reservation: &'a crate::provider::Reservation,
 }
@@ -24,17 +24,16 @@ pub(crate) fn finalize<T: crate::provider::Transport, P: crate::provider::Ports>
         &mut recheck,
     )?;
     match outcome {
-        molten_world_head::WorldHeadMutationOutcome::Stale => {
+        molten_world_head::TipMutationOutcome::Stale => {
             if provider.orphan(input.reservation).is_err() {
-                return Ok(super::shell::uncertain(input.stage, crate::WitnessUncertainty::Orphan));
+                return Ok(super::shell::uncertain(input.stage, crate::UncertaintyPhase::Orphan));
             }
             Ok(crate::Outcome::Superseded)
         }
-        molten_world_head::WorldHeadMutationOutcome::Uncertain => {
-            Ok(super::shell::uncertain(input.stage, crate::WitnessUncertainty::LocalCommit))
+        molten_world_head::TipMutationOutcome::Uncertain => {
+            Ok(super::shell::uncertain(input.stage, crate::UncertaintyPhase::LocalCommit))
         }
-        molten_world_head::WorldHeadMutationOutcome::Applied
-        | molten_world_head::WorldHeadMutationOutcome::AlreadyApplied => {
+        molten_world_head::TipMutationOutcome::Applied | molten_world_head::TipMutationOutcome::AlreadyApplied => {
             complete(store, provider, input.reservation, input.currentness, input.stage)
         }
     }
@@ -91,11 +90,11 @@ where
 {
     fn recheck(
         &mut self,
-        claim: &molten_world_head::CanonicalWorldHeadClaim,
+        claim: &molten_world_head::CanonicalTipClaim,
         observed: Option<&molten_core::world_head::TipState>,
         retained: molten_core::world_witness::RetainedWitnessState,
     ) -> molten_node_host::error::Result<(
-        molten_world_head::WorldHeadFreshAdmission,
+        molten_world_head::TipFreshAdmission,
         molten_core::world_witness::CurrentnessInput,
     )> {
         let mut template = self.input.currentness.clone();
@@ -118,7 +117,7 @@ pub(crate) fn complete<T: crate::provider::Transport, P: crate::provider::Ports>
 ) -> molten_node_host::error::Result<crate::Outcome> {
     let observation = match provider.commit(reservation) {
         Ok(observation) => observation,
-        Err(_) => return Ok(super::shell::uncertain(stage, crate::WitnessUncertainty::ExternalCommit)),
+        Err(_) => return Ok(super::shell::uncertain(stage, crate::UncertaintyPhase::ExternalCommit)),
     };
     let mut original = template.clone();
     original.retained = stage.staged.retained.clone();
@@ -128,7 +127,7 @@ pub(crate) fn complete<T: crate::provider::Transport, P: crate::provider::Ports>
         .map_err(|issue| crate::store::failure(format!("committed currentness denied: {issue:?}")))?;
     let receipt = stage.receipt(admitted.highest, crate::records::RoleDecision::Admitted)?;
     if store.complete(stage, &receipt).is_err() {
-        return Ok(super::shell::uncertain(stage, crate::WitnessUncertainty::LocalCommit));
+        return Ok(super::shell::uncertain(stage, crate::UncertaintyPhase::LocalCommit));
     }
     Ok(crate::Outcome::Committed {
         receipt_ref: crate::records::receipt::identity(&receipt)?,

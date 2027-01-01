@@ -2,30 +2,30 @@
 //!
 //! The record types, builders and readers live in `molten_service_fsm_core::roster` on
 //! `PackedValue`. This module keeps the `IOValue` signatures callers use, converting at the
-//! boundary, and keeps the one rule that reads rendered text: `service_summary` scans a record's
+//! boundary, and keeps the one rule that reads rendered text: `unit_summary` scans a record's
 //! text form for sensitive markers before the kernel renders the summary.
 
-pub use molten_service_fsm_core::roster::ServiceCleanupReceipt;
-pub use molten_service_fsm_core::roster::ServiceCleanupReceiptInput;
-pub use molten_service_fsm_core::roster::ServiceDemand;
-pub use molten_service_fsm_core::roster::ServiceDemandInput;
-pub use molten_service_fsm_core::roster::ServiceLifecycleReceipt;
-pub use molten_service_fsm_core::roster::ServiceLifecycleReceiptInput;
-pub use molten_service_fsm_core::roster::ServiceLink;
-pub use molten_service_fsm_core::roster::ServiceLinkInput;
-pub use molten_service_fsm_core::roster::ServiceManifest;
-pub use molten_service_fsm_core::roster::ServiceManifestInput;
-pub use molten_service_fsm_core::roster::ServiceMonitor;
-pub use molten_service_fsm_core::roster::ServiceMonitorInput;
-pub use molten_service_fsm_core::roster::ServiceRecord;
-pub use molten_service_fsm_core::roster::ServiceRestartDecision;
-pub use molten_service_fsm_core::roster::ServiceRestartDecisionInput;
-pub use molten_service_fsm_core::roster::ServiceRestartPolicy;
-pub use molten_service_fsm_core::roster::ServiceRestartPolicyInput;
-pub use molten_service_fsm_core::roster::ServiceStatus;
-pub use molten_service_fsm_core::roster::ServiceStatusInput;
-pub use molten_service_fsm_core::roster::ServiceSupervisor;
-pub use molten_service_fsm_core::roster::ServiceSupervisorInput;
+pub use molten_service_fsm_core::roster::UnitCleanupReceipt;
+pub use molten_service_fsm_core::roster::UnitCleanupReceiptInput;
+pub use molten_service_fsm_core::roster::UnitDemand;
+pub use molten_service_fsm_core::roster::UnitDemandInput;
+pub use molten_service_fsm_core::roster::UnitLifecycleReceipt;
+pub use molten_service_fsm_core::roster::UnitLifecycleReceiptInput;
+pub use molten_service_fsm_core::roster::UnitLink;
+pub use molten_service_fsm_core::roster::UnitLinkInput;
+pub use molten_service_fsm_core::roster::UnitManifest;
+pub use molten_service_fsm_core::roster::UnitManifestInput;
+pub use molten_service_fsm_core::roster::UnitMonitor;
+pub use molten_service_fsm_core::roster::UnitMonitorInput;
+pub use molten_service_fsm_core::roster::UnitRecord;
+pub use molten_service_fsm_core::roster::UnitRestartDecision;
+pub use molten_service_fsm_core::roster::UnitRestartDecisionInput;
+pub use molten_service_fsm_core::roster::UnitRestartPolicy;
+pub use molten_service_fsm_core::roster::UnitRestartPolicyInput;
+pub use molten_service_fsm_core::roster::UnitStatus;
+pub use molten_service_fsm_core::roster::UnitStatusInput;
+pub use molten_service_fsm_core::roster::UnitSupervisor;
+pub use molten_service_fsm_core::roster::UnitSupervisorInput;
 
 type IoValue = preserves::IOValue;
 type Result<T, E = molten_node_host::error::Failure> = core::result::Result<T, E>;
@@ -35,12 +35,12 @@ mod tests;
 
 /// Converts a service record kernel denial into the shell failure it always was, keeping its class
 /// and message.
-pub fn records_failure(error: molten_service_fsm_core::denial::ServiceFsmError) -> molten_node_host::error::Failure {
+pub fn records_failure(error: molten_service_fsm_core::denial::KernelError) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::from_kernel(error)
 }
 
 /// Encodes a kernel-built record as the shell's `IOValue`.
-fn shell_value(
+fn boundary_value(
     value: molten_service_fsm_core::denial::Result<molten_preserves_core::model::PackedValue>,
 ) -> Result<IoValue> {
     molten_preserves_shell::iovalue_from_packed(&value.map_err(records_failure)?)
@@ -55,96 +55,100 @@ fn read<T>(
 }
 
 // r[impl molten.sam_service_records_ledger.spec.explicit_boundaries]
-pub fn service_manifest_value(input: &ServiceManifestInput) -> Result<IoValue> {
-    shell_value(molten_service_fsm_core::roster::service_manifest_value(input))
+pub fn unit_manifest_value(input: &UnitManifestInput) -> Result<IoValue> {
+    boundary_value(molten_service_fsm_core::roster::unit_manifest_value(input))
 }
 
-pub fn parse_service_manifest(value: &IoValue) -> Result<ServiceManifest> {
-    read(value, molten_service_fsm_core::roster::parse_service_manifest)
+pub fn parse_unit_manifest(value: &IoValue) -> Result<UnitManifest> {
+    read(value, molten_service_fsm_core::roster::parse_unit_manifest)
 }
 
-pub fn service_demand_value(input: &ServiceDemandInput) -> Result<IoValue> {
-    shell_value(molten_service_fsm_core::roster::service_demand_value(input))
+pub fn unit_demand_value(input: &UnitDemandInput) -> Result<IoValue> {
+    boundary_value(molten_service_fsm_core::roster::unit_demand_value(input))
 }
 
-pub fn parse_service_demand(value: &IoValue) -> Result<ServiceDemand> {
-    read(value, molten_service_fsm_core::roster::parse_service_demand)
+pub fn parse_unit_demand(value: &IoValue) -> Result<UnitDemand> {
+    read(value, molten_service_fsm_core::roster::parse_unit_demand)
 }
 
-pub fn service_status_value(input: &ServiceStatusInput) -> Result<IoValue> {
-    shell_value(molten_service_fsm_core::roster::service_status_value(input))
+pub fn unit_status_value(input: &UnitStatusInput) -> Result<IoValue> {
+    boundary_value(molten_service_fsm_core::roster::unit_status_value(input))
 }
 
-pub fn parse_service_status(value: &IoValue) -> Result<ServiceStatus> {
-    read(value, molten_service_fsm_core::roster::parse_service_status)
+pub fn parse_unit_status(value: &IoValue) -> Result<UnitStatus> {
+    read(value, molten_service_fsm_core::roster::parse_unit_status)
 }
 
-pub fn service_supervisor_value(input: &ServiceSupervisorInput) -> Result<IoValue> {
-    shell_value(molten_service_fsm_core::roster::service_supervisor_value(input))
+pub fn unit_supervisor_value(input: &UnitSupervisorInput) -> Result<IoValue> {
+    boundary_value(molten_service_fsm_core::roster::unit_supervisor_value(input))
 }
 
-pub fn parse_service_supervisor(value: &IoValue) -> Result<ServiceSupervisor> {
-    read(value, molten_service_fsm_core::roster::parse_service_supervisor)
+pub fn parse_unit_supervisor(value: &IoValue) -> Result<UnitSupervisor> {
+    read(value, molten_service_fsm_core::roster::parse_unit_supervisor)
 }
 
-pub fn service_link_value(input: &ServiceLinkInput) -> Result<IoValue> {
-    shell_value(molten_service_fsm_core::roster::service_link_value(input))
+pub fn unit_link_value(input: &UnitLinkInput) -> Result<IoValue> {
+    boundary_value(molten_service_fsm_core::roster::unit_link_value(input))
 }
 
-pub fn parse_service_link(value: &IoValue) -> Result<ServiceLink> {
-    read(value, molten_service_fsm_core::roster::parse_service_link)
+pub fn parse_unit_link(value: &IoValue) -> Result<UnitLink> {
+    read(value, molten_service_fsm_core::roster::parse_unit_link)
 }
 
-pub fn service_monitor_value(input: &ServiceMonitorInput) -> Result<IoValue> {
-    shell_value(molten_service_fsm_core::roster::service_monitor_value(input))
+pub fn unit_monitor_value(input: &UnitMonitorInput) -> Result<IoValue> {
+    boundary_value(molten_service_fsm_core::roster::unit_monitor_value(input))
 }
 
-pub fn parse_service_monitor(value: &IoValue) -> Result<ServiceMonitor> {
-    read(value, molten_service_fsm_core::roster::parse_service_monitor)
+pub fn parse_unit_monitor(value: &IoValue) -> Result<UnitMonitor> {
+    read(value, molten_service_fsm_core::roster::parse_unit_monitor)
 }
 
-pub fn service_restart_policy_value(input: &ServiceRestartPolicyInput) -> Result<IoValue> {
-    shell_value(molten_service_fsm_core::roster::service_restart_policy_value(input))
+pub fn unit_restart_policy_value(input: &UnitRestartPolicyInput) -> Result<IoValue> {
+    boundary_value(molten_service_fsm_core::roster::unit_restart_policy_value(input))
 }
 
-pub fn parse_service_restart_policy(value: &IoValue) -> Result<ServiceRestartPolicy> {
-    read(value, molten_service_fsm_core::roster::parse_service_restart_policy)
+pub fn parse_unit_restart_policy(value: &IoValue) -> Result<UnitRestartPolicy> {
+    read(value, molten_service_fsm_core::roster::parse_unit_restart_policy)
 }
 
-pub fn service_restart_decision_value(input: &ServiceRestartDecisionInput) -> Result<IoValue> {
-    shell_value(molten_service_fsm_core::roster::service_restart_decision_value(input))
+pub fn unit_restart_decision_value(input: &UnitRestartDecisionInput) -> Result<IoValue> {
+    boundary_value(molten_service_fsm_core::roster::unit_restart_decision_value(input))
 }
 
-pub fn parse_service_restart_decision(value: &IoValue) -> Result<ServiceRestartDecision> {
-    read(value, molten_service_fsm_core::roster::parse_service_restart_decision)
+pub fn parse_unit_restart_decision(value: &IoValue) -> Result<UnitRestartDecision> {
+    read(value, molten_service_fsm_core::roster::parse_unit_restart_decision)
 }
 
-pub fn service_lifecycle_receipt_value(input: &ServiceLifecycleReceiptInput) -> Result<IoValue> {
-    shell_value(molten_service_fsm_core::roster::service_lifecycle_receipt_value(input))
+pub fn unit_lifecycle_receipt_value(input: &UnitLifecycleReceiptInput) -> Result<IoValue> {
+    boundary_value(molten_service_fsm_core::roster::unit_lifecycle_receipt_value(input))
 }
 
-pub fn parse_service_lifecycle_receipt(value: &IoValue) -> Result<ServiceLifecycleReceipt> {
-    read(value, molten_service_fsm_core::roster::parse_service_lifecycle_receipt)
+pub fn parse_unit_lifecycle_receipt(value: &IoValue) -> Result<UnitLifecycleReceipt> {
+    read(value, molten_service_fsm_core::roster::parse_unit_lifecycle_receipt)
 }
 
-pub fn service_cleanup_receipt_value(input: &ServiceCleanupReceiptInput) -> Result<IoValue> {
-    shell_value(molten_service_fsm_core::roster::service_cleanup_receipt_value(input))
+pub fn unit_cleanup_receipt_value(input: &UnitCleanupReceiptInput) -> Result<IoValue> {
+    boundary_value(molten_service_fsm_core::roster::unit_cleanup_receipt_value(input))
 }
 
-pub fn parse_service_cleanup_receipt(value: &IoValue) -> Result<ServiceCleanupReceipt> {
-    read(value, molten_service_fsm_core::roster::parse_service_cleanup_receipt)
+pub fn parse_unit_cleanup_receipt(value: &IoValue) -> Result<UnitCleanupReceipt> {
+    read(value, molten_service_fsm_core::roster::parse_unit_cleanup_receipt)
 }
 
 // r[impl molten.sam_service_records_ledger.spec.canonical_records]
-pub fn parse_service_record(value: &IoValue) -> Result<ServiceRecord> {
-    read(value, molten_service_fsm_core::roster::parse_service_record)
+pub fn parse_unit_record(value: &IoValue) -> Result<UnitRecord> {
+    read(value, molten_service_fsm_core::roster::parse_unit_record)
 }
 
 // r[impl molten.sam_service_records_ledger.spec.catalog_redaction]
-pub fn service_summary(value: &IoValue) -> Result<String> {
-    let has_sensitive_marker = is_sensitive_marker_present(value)?;
+pub fn unit_summary(value: &IoValue) -> Result<String> {
+    let redaction = if is_sensitive_marker_present(value)? {
+        molten_service_fsm_core::roster::SummaryRedaction::Redacted
+    } else {
+        molten_service_fsm_core::roster::SummaryRedaction::Clear
+    };
     let packed = molten_preserves_shell::packed_from_iovalue(value)?;
-    molten_service_fsm_core::roster::service_summary_text(&packed, has_sensitive_marker).map_err(records_failure)
+    molten_service_fsm_core::roster::unit_summary_text(&packed, redaction).map_err(records_failure)
 }
 
 fn is_sensitive_marker_present(value: &IoValue) -> Result<bool> {

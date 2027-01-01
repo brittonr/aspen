@@ -1,15 +1,15 @@
 use super::*;
 
-pub fn world_head_artifact_statement(
-    claim: &CanonicalWorldHeadClaim,
-    input: WorldHeadArtifactAuthInput<'_>,
+pub fn tip_artifact_statement(
+    claim: &CanonicalTipClaim,
+    input: TipArtifactAuthInput<'_>,
 ) -> molten_node_host::error::Result<(
     artifact_auth_core::ArtifactStatement,
     molten_core::world_head::WorldHeadStatementRef,
 )> {
     let statement = artifact_auth_core::ArtifactStatement {
         schema: artifact_auth_core::STATEMENT_SCHEMA_V1.to_string(),
-        scope: world_head_authentication_scope(claim)?,
+        scope: tip_authentication_scope(claim)?,
         producer_id: input.producer_id.to_string(),
         key_id: input.key_id.to_string(),
         key_identity: input.key_identity,
@@ -22,18 +22,16 @@ pub fn world_head_artifact_statement(
     Ok((statement, statement_ref))
 }
 
-pub fn canonical_world_head_state(
+pub fn canonical_tip_state(
     state: &molten_core::world_head::TipState,
 ) -> molten_node_host::error::Result<(String, Vec<u8>)> {
-    let value = world_head_state_value(state);
+    let value = tip_state_value(state);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     let state_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
     Ok((state_ref, bytes))
 }
 
-pub fn parse_canonical_world_head_state(
-    bytes: &[u8],
-) -> molten_node_host::error::Result<molten_core::world_head::TipState> {
+pub fn parse_canonical_tip_state(bytes: &[u8]) -> molten_node_host::error::Result<molten_core::world_head::TipState> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
     let fields = molten_preserves_shell::simple_record_fields(
         &decoded.value,
@@ -59,7 +57,7 @@ pub fn parse_canonical_world_head_state(
             &named_field_value(&fields[3], "head")?,
             "world-head state head",
         )?)
-        .map_err(world_commit_reference_error)?,
+        .map_err(tip_commit_reference_error)?,
         generation: required_u64(&named_field_value(&fields[4], "generation")?, "world-head state generation")?,
         policy_ref: molten_core::world_head::WorldHeadPolicyRef::new(
             molten_preserves_shell::required_content_ref_string(
@@ -69,16 +67,16 @@ pub fn parse_canonical_world_head_state(
         )
         .map_err(reference_error)?,
     };
-    let (_, canonical) = canonical_world_head_state(&state)?;
+    let (_, canonical) = canonical_tip_state(&state)?;
     if canonical != decoded.canonical_bytes {
         return Err(molten_node_host::error::Failure::invalid_harness("world-head state bytes are not canonical"));
     }
     Ok(state)
 }
 
-pub fn canonical_world_head_conflict(
+pub fn canonical_tip_conflict(
     conflict: &molten_core::world_head::TipConflictSet,
-) -> molten_node_host::error::Result<CanonicalWorldHeadConflict> {
+) -> molten_node_host::error::Result<CanonicalTipConflict> {
     let members = conflict
         .members
         .iter()
@@ -100,16 +98,16 @@ pub fn canonical_world_head_conflict(
     ]);
     molten_preserves_shell::validate_boundary_schema(&value, &WORLD_HEAD_CONFLICT_BOUNDARY_SCHEMA)?;
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    Ok(CanonicalWorldHeadConflict {
+    Ok(CanonicalTipConflict {
         conflict_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
         value,
         bytes,
     })
 }
 
-pub fn canonical_world_head_transition_receipt(
-    input: &WorldHeadTransitionReceiptInput<'_>,
-) -> molten_node_host::error::Result<CanonicalWorldHeadTransitionReceipt> {
+pub fn canonical_tip_transition_receipt(
+    input: &TipTransitionReceiptInput<'_>,
+) -> molten_node_host::error::Result<CanonicalTipTransitionReceipt> {
     if !matches!(
         input.decision,
         TRANSITION_DECISION_ADMITTED
@@ -154,14 +152,14 @@ pub fn canonical_world_head_transition_receipt(
     ]);
     molten_preserves_shell::validate_boundary_schema(&value, &WORLD_HEAD_TRANSITION_RECEIPT_BOUNDARY_SCHEMA)?;
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    Ok(CanonicalWorldHeadTransitionReceipt {
+    Ok(CanonicalTipTransitionReceipt {
         receipt_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
         value,
         bytes,
     })
 }
 
-pub(super) fn world_head_claim_value(claim: &molten_core::world_head::TipClaim) -> preserves::IOValue {
+pub(super) fn tip_claim_value(claim: &molten_core::world_head::TipClaim) -> preserves::IOValue {
     let mut source_heads =
         claim.source_heads.iter().map(molten_core::world_commit::WorldCommitRef::as_str).collect::<Vec<_>>();
     source_heads.sort_unstable();
@@ -187,7 +185,7 @@ pub(super) fn world_head_claim_value(claim: &molten_core::world_head::TipClaim) 
     ])
 }
 
-fn world_head_state_value(state: &molten_core::world_head::TipState) -> preserves::IOValue {
+fn tip_state_value(state: &molten_core::world_head::TipState) -> preserves::IOValue {
     molten_preserves_shell::record(WORLD_HEAD_STATE_RECORD, vec![
         molten_preserves_shell::string(molten_core::world_head::WORLD_HEAD_TRANSITION_SCHEMA),
         named_field("branch-id", molten_preserves_shell::string(state.branch_id.as_str())),
@@ -252,7 +250,7 @@ pub(super) fn reference_error(error: molten_core::world_head::TipPointerError) -
     molten_node_host::error::Failure::invalid_harness(format!("invalid world-head reference: {error}"))
 }
 
-pub(super) fn world_commit_reference_error(
+pub(super) fn tip_commit_reference_error(
     error: molten_core::world_commit::RevisionPointerError,
 ) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("invalid world commit reference: {error:?}"))

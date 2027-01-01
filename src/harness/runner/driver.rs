@@ -221,7 +221,7 @@ pub(super) fn run_step(input: StepRunInput<'_>) -> Result<StepOutcome> {
 }
 
 pub(super) struct AdmissionStep<'a> {
-    pub(super) decision: crate::engine::AdmissionDecision,
+    pub(super) decision: crate::engine::GateDecision,
     pub(super) context: super::super::schema::HostcallEvidenceContext<'a>,
     pub(super) actor_input: preserves::IOValue,
     pub(super) hostcall_request: preserves::IOValue,
@@ -236,7 +236,7 @@ pub(super) fn admission_step<'a>(
     step_index: u64,
     step_ref: &'a str,
 ) -> Result<AdmissionStep<'a>> {
-    let request = super::super::core::AdmissionRequest::from_step(step);
+    let request = super::super::core::GateRequest::from_step(step);
     let authority = super::super::schema::admission_authority_evidence(&suite.capabilities, &request)?;
     let decision = suite.policy.decide_with_capabilities(&suite.capabilities, &request);
     let event = super::super::schema::admission_decision_event_value_with_authority(&request, &authority, &decision)?;
@@ -274,7 +274,7 @@ pub(super) struct ActorExecutionInput<'a> {
     pub(super) actor_input: &'a preserves::IOValue,
     pub(super) hostcall_request: &'a preserves::IOValue,
     pub(super) hostcall_decision: &'a preserves::IOValue,
-    pub(super) admission_decision: &'a crate::engine::AdmissionDecision,
+    pub(super) admission_decision: &'a crate::engine::GateDecision,
 }
 
 pub(super) struct ActorExecutionEvents {

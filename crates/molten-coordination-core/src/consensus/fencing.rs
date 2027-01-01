@@ -4,7 +4,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-impl super::ReplicatedCoordinationState {
+impl super::ReplicatedControlState {
     /// Validate that a caller's `presented` fencing token exactly matches the minted monotonic
     /// high-water mark for `resource_key` AND that the resource currently has a live, non-expired
     /// holder carrying that exact fence token.
@@ -15,10 +15,10 @@ impl super::ReplicatedCoordinationState {
         &self,
         resource_key: &str,
         presented: super::types::RaftFenceToken,
-    ) -> Result<(), super::fault::ReplicatedCoordinationError> {
+    ) -> Result<(), super::fault::ReplicatedControlError> {
         self.check_exact_hwm(resource_key, presented)?;
         if !self.has_live_holder_with_fence(resource_key, presented) {
-            return Err(super::fault::ReplicatedCoordinationError::StaleFenceToken {
+            return Err(super::fault::ReplicatedControlError::StaleFenceToken {
                 resource: resource_key.to_owned(),
                 expected: presented,
                 presented,
@@ -56,16 +56,16 @@ impl super::ReplicatedCoordinationState {
         &self,
         resource_key: &str,
         presented: super::types::RaftFenceToken,
-    ) -> Result<(), super::fault::ReplicatedCoordinationError> {
+    ) -> Result<(), super::fault::ReplicatedControlError> {
         let Some(&highest) = self.highest_fence_by_resource.get(resource_key) else {
-            return Err(super::fault::ReplicatedCoordinationError::StaleFenceToken {
+            return Err(super::fault::ReplicatedControlError::StaleFenceToken {
                 resource: resource_key.to_owned(),
                 expected: super::types::RaftFenceToken::ZERO,
                 presented,
             });
         };
         if presented != highest {
-            return Err(super::fault::ReplicatedCoordinationError::StaleFenceToken {
+            return Err(super::fault::ReplicatedControlError::StaleFenceToken {
                 resource: resource_key.to_owned(),
                 expected: highest,
                 presented,
@@ -74,9 +74,9 @@ impl super::ReplicatedCoordinationState {
         Ok(())
     }
 
-    pub(super) fn check_tick_monotonic(&self, now_tick: u64) -> Result<(), super::fault::ReplicatedCoordinationError> {
+    pub(super) fn check_tick_monotonic(&self, now_tick: u64) -> Result<(), super::fault::ReplicatedControlError> {
         if now_tick < self.logical_tick {
-            return Err(super::fault::ReplicatedCoordinationError::TickRegression {
+            return Err(super::fault::ReplicatedControlError::TickRegression {
                 current_tick: self.logical_tick,
                 presented_tick: now_tick,
             });
@@ -84,9 +84,9 @@ impl super::ReplicatedCoordinationState {
         Ok(())
     }
 
-    pub(super) fn advance_tick(&mut self, now_tick: u64) -> Result<(), super::fault::ReplicatedCoordinationError> {
+    pub(super) fn advance_tick(&mut self, now_tick: u64) -> Result<(), super::fault::ReplicatedControlError> {
         if now_tick < self.logical_tick {
-            return Err(super::fault::ReplicatedCoordinationError::TickRegression {
+            return Err(super::fault::ReplicatedControlError::TickRegression {
                 current_tick: self.logical_tick,
                 presented_tick: now_tick,
             });
@@ -100,10 +100,10 @@ impl super::ReplicatedCoordinationState {
         resource_key: &str,
         log_index: u64,
         term: u64,
-    ) -> Result<super::types::RaftFenceToken, super::fault::ReplicatedCoordinationError> {
+    ) -> Result<super::types::RaftFenceToken, super::fault::ReplicatedControlError> {
         let sequence = self.next_fence_sequence.max(1);
         self.next_fence_sequence =
-            sequence.checked_add(1).ok_or(super::fault::ReplicatedCoordinationError::SequenceOverflow)?;
+            sequence.checked_add(1).ok_or(super::fault::ReplicatedControlError::SequenceOverflow)?;
         let token = super::types::RaftFenceToken {
             term,
             log_index,
@@ -158,12 +158,9 @@ impl super::ReplicatedCoordinationState {
     }
 }
 
-pub(super) fn require_non_empty(
-    value: &str,
-    field: &'static str,
-) -> Result<(), super::fault::ReplicatedCoordinationError> {
+pub(super) fn require_non_empty(value: &str, field: &'static str) -> Result<(), super::fault::ReplicatedControlError> {
     if value.trim().is_empty() {
-        return Err(super::fault::ReplicatedCoordinationError::InvalidField(field));
+        return Err(super::fault::ReplicatedControlError::InvalidField(field));
     }
     Ok(())
 }

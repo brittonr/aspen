@@ -11,15 +11,15 @@ fn analyses_are_deterministic_and_conservative() {
         dag: &dag,
         request: &request,
     };
-    let plan = plan_job_dag(input, &ORACLE).expect("plan");
+    let plan = plan_workflow(input, &ORACLE).expect("plan");
     assert_eq!(plan.stage_order, ["source", "map", "filter", "out"]);
-    assert_eq!(plan_job_dag(input, &ORACLE).expect("again"), plan);
+    assert_eq!(plan_workflow(input, &ORACLE).expect("again"), plan);
     assert_eq!(plan.plan_ref, molten_preserves_core::build::canonical_hash(&plan.value));
-    let profile = profile_job_dag(input, 0, &ORACLE).expect("profile");
+    let profile = profile_workflow(input, 0, &ORACLE).expect("profile");
     assert_eq!((profile.stage_count, profile.edge_count, profile.materialization_boundaries), (4, 3, 1));
-    let warm = profile_job_dag(input, 2, &ORACLE).expect("warm");
+    let warm = profile_workflow(input, 2, &ORACLE).expect("warm");
     assert_ne!(warm.profile_ref, profile.profile_ref, "cache projection is part of the profile");
-    let fusion = fusion_preview_job_dag(input, &ORACLE).expect("fusion");
+    let fusion = fusion_preview_workflow(input, &ORACLE).expect("fusion");
     assert_eq!(fusion.chains, [vec!["map".to_string(), "filter".to_string()]]);
 }
 

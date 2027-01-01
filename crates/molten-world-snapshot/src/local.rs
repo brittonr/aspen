@@ -8,7 +8,7 @@ use super::*;
 /// One rooted, explicitly admitted runtime-spine composition. Clones share the
 /// same recreated live store handle and reconstruction, not ambient root paths.
 #[derive(Clone)]
-pub struct LocalLogicalSnapshot {
+pub struct EmbeddedLogicalCheckpoint {
     pub(super) root: molten_node_host::node_state::DirectoryRoot,
     pub(super) trusted_signer: ed25519_dalek::VerifyingKey,
     pub(super) destination_ref: String,
@@ -30,7 +30,7 @@ pub(super) struct RestoreState {
     pub runtime: Option<molten_engine_shell::RuntimeState>,
 }
 
-impl LocalLogicalSnapshot {
+impl EmbeddedLogicalCheckpoint {
     pub fn open(
         state_root: &std::path::Path,
         trusted_signer: ed25519_dalek::VerifyingKey,
@@ -123,8 +123,8 @@ impl LocalLogicalSnapshot {
 }
 
 #[derive(Debug)]
-pub struct LocalLogicalRestoreOutcome {
-    pub restore: LogicalSnapshotRestoreOutcome,
+pub struct EmbeddedLogicalRestoreOutcome {
+    pub restore: LogicalCheckpointRestoreOutcome,
     /// The actual reconstructed owner. No unresolved effect has been dispatched.
     pub runtime: molten_engine_shell::RuntimeState,
 }
@@ -134,10 +134,10 @@ pub struct LocalLogicalRestoreOutcome {
 // r[impl molten.world_snapshot.runtime_spine_restore]
 // r[impl molten.world_snapshot.runtime_spine_activation]
 pub fn restore_local_logical_snapshot(
-    adapter: LocalLogicalSnapshot,
+    adapter: EmbeddedLogicalCheckpoint,
     descriptor: &CheckpointDescriptor,
     expected_destination: &CheckpointCohort,
-) -> molten_node_host::error::Result<LocalLogicalRestoreOutcome> {
+) -> molten_node_host::error::Result<EmbeddedLogicalRestoreOutcome> {
     if descriptor.class != CheckpointClass::Logical
         || descriptor.profile_ref.as_str() != local_logical_profile_ref()?
         || expected_destination != &adapter.cohort
@@ -148,7 +148,7 @@ pub fn restore_local_logical_snapshot(
     }
     {
         let mut state = adapter.state.borrow_mut();
-        state.descriptor_ref = canonical_snapshot_descriptor(descriptor)?.artifact_ref;
+        state.descriptor_ref = canonical_checkpoint_descriptor(descriptor)?.artifact_ref;
         state.descriptor = Some(descriptor.clone());
     }
     let mut materialization = adapter.clone();
@@ -156,7 +156,7 @@ pub fn restore_local_logical_snapshot(
     let mut handles = adapter.clone();
     let mut runtime = adapter.clone();
     let mut receipts = adapter.clone();
-    let restore = restore_logical_snapshot(descriptor, &adapter.cohort, LogicalSnapshotPorts {
+    let restore = restore_logical_checkpoint(descriptor, &adapter.cohort, LogicalCheckpointPorts {
         materialization: &mut materialization,
         admission: &mut admission,
         handles: &mut handles,
@@ -181,14 +181,14 @@ pub fn restore_local_logical_snapshot(
     let runtime = adapter.state.borrow_mut().runtime.take().ok_or_else(|| {
         molten_node_host::error::Failure::invalid_harness("activation=completed reconstructed-runtime-owner=missing")
     })?;
-    Ok(LocalLogicalRestoreOutcome { restore, runtime })
+    Ok(EmbeddedLogicalRestoreOutcome { restore, runtime })
 }
 
-impl SnapshotMaterializationPort for LocalLogicalSnapshot {
+impl SnapshotMaterializationPort for EmbeddedLogicalCheckpoint {
     fn observe_component(
         &mut self,
         component: &CheckpointComponent,
-    ) -> molten_node_host::error::Result<SnapshotMaterializationObservation> {
+    ) -> molten_node_host::error::Result<CheckpointMaterializationObservation> {
         let bytes = self.component_payload(component.kind)?;
         let identity = molten_preserves_shell::content_ref_from_bytes(&bytes);
         let is_verified = identity == component.identity;
@@ -196,7 +196,7 @@ impl SnapshotMaterializationPort for LocalLogicalSnapshot {
             molten_preserves_shell::strict_canonical_decode(&bytes)?;
             self.state.borrow_mut().verified.insert(component.kind, bytes);
         }
-        Ok(SnapshotMaterializationObservation {
+        Ok(CheckpointMaterializationObservation {
             component_identity: component.identity.clone(),
             observation_ref: identity,
             available: true,
@@ -205,13 +205,13 @@ impl SnapshotMaterializationPort for LocalLogicalSnapshot {
     }
 }
 
-impl CurrentSnapshotAdmissionPort for LocalLogicalSnapshot {
+impl CurrentSnapshotAdmissionPort for EmbeddedLogicalCheckpoint {
     fn observe_current(
         &mut self,
         descriptor: &CheckpointDescriptor,
         descriptor_ref: &str,
         destination: &CheckpointCohort,
-    ) -> molten_node_host::error::Result<SnapshotAdmissionObservation> {
+    ) -> molten_node_host::error::Result<CheckpointAdmissionObservation> {
         if destination != &self.cohort {
             return Err(molten_node_host::error::Failure::invalid_harness("destination cohort is not observed"));
         }
@@ -227,7 +227,7 @@ impl CurrentSnapshotAdmissionPort for LocalLogicalSnapshot {
     }
 }
 
-impl SnapshotHostHandlePort for LocalLogicalSnapshot {
+impl SnapshotHostHandlePort for EmbeddedLogicalCheckpoint {
     fn recreate_handles(&mut self, descriptor_ref: &str) -> molten_node_host::error::Result<String> {
         self.verified_image()?;
         self.state
@@ -249,7 +249,7 @@ impl SnapshotHostHandlePort for LocalLogicalSnapshot {
     }
 }
 
-impl SnapshotReceiptPort for LocalLogicalSnapshot {
+impl SnapshotReceiptPort for EmbeddedLogicalCheckpoint {
     fn publish_receipt(&mut self, receipt_ref: &str, bytes: &[u8]) -> molten_node_host::error::Result<()> {
         self.state.borrow_mut().receipt_attempted = true;
         molten_preserves_shell::validate_content_ref(receipt_ref)?;

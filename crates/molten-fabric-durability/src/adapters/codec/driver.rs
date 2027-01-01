@@ -8,7 +8,7 @@ impl DurableCommandShell for RedbDurableStateAdapter {
     fn execute_command(
         &mut self,
         command: &DurablePortCommand,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<TransitionEnvelope> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<TransitionEnvelope> {
         let result = match command {
             DurablePortCommand::Append(request) => self.append(request),
             DurablePortCommand::Flush { generation, durability } => self.flush(*generation, *durability),
@@ -37,7 +37,7 @@ impl DurableCommandShell for RedbDurableStateAdapter {
             ),
             DurablePortCommand::Effect(command) => self.apply_effect(command),
         };
-        result.map_err(|error| molten_transport_fabric::fabric::FabricPortError::storage(error.to_string()))
+        result.map_err(|error| molten_transport_fabric::fabric::BoundaryError::storage(error.to_string()))
     }
 }
 
@@ -49,7 +49,7 @@ impl DurableCommandShell for SimulatedDurableStateAdapter {
     fn execute_command(
         &mut self,
         command: &DurablePortCommand,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<TransitionEnvelope> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<TransitionEnvelope> {
         let result = match command {
             DurablePortCommand::Append(request) => self.append(request, None),
             DurablePortCommand::Flush { generation, durability } => self.flush(*generation, *durability),
@@ -78,6 +78,6 @@ impl DurableCommandShell for SimulatedDurableStateAdapter {
             ),
             DurablePortCommand::Effect(command) => self.apply_effect(command),
         };
-        result.map_err(|error| molten_transport_fabric::fabric::FabricPortError::storage(error.to_string()))
+        result.map_err(|error| molten_transport_fabric::fabric::BoundaryError::storage(error.to_string()))
     }
 }

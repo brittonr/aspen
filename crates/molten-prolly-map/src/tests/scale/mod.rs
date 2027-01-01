@@ -21,7 +21,7 @@ struct SeedStats {
     mid_global_index: usize,
     mid_shard_idx: usize,
     mid_shard_id: String,
-    mid_root: PublishedProllyRoot,
+    mid_root: PublishedTreeRoot,
     mid_snapshot: IndexSnapshot,
     elapsed: std::time::Duration,
 }
@@ -39,7 +39,7 @@ fn total_block_bytes(snapshot: &IndexSnapshot) -> usize {
 
 fn seed_shards(
     clock: &cap_std::time::MonotonicClock,
-    store: &mut LocalProllyBlockStore,
+    store: &mut LocalTreeBlockBackend,
     profile: &MerkleSpec,
     label: &str,
     total_entries: usize,
@@ -51,7 +51,7 @@ fn seed_shards(
     let mut total_bytes = 0usize;
     let mut max_height = 0u16;
     let mut mid_shard_id = String::new();
-    let mut mid_shard_root: Option<PublishedProllyRoot> = None;
+    let mut mid_shard_root: Option<PublishedTreeRoot> = None;
     let mut mid_shard_snapshot: Option<IndexSnapshot> = None;
     let mid_global_index = total_entries / 2;
     let mid_shard_idx = mid_global_index.checked_div(shard_cap).expect("non-zero shard_cap");
@@ -74,12 +74,12 @@ fn seed_shards(
             next: built,
         };
         let map_id = format!("bench-{label}-s{shard:02}");
-        let expected = ExpectedProllyRoot {
+        let expected = ExpectedTreeRoot {
             root_ref: None,
             generation: 0,
         };
-        let receipt = publish_prolly_edit(store, &map_id, &expected, &plan).expect("publish seed");
-        assert_eq!(receipt.status, ProllyPublicationStatus::Applied);
+        let receipt = publish_edit(store, &map_id, &expected, &plan).expect("publish seed");
+        assert_eq!(receipt.status, PublicationStatus::Applied);
 
         total_blocks += plan.next.snapshot.blocks.len();
         total_bytes += total_block_bytes(&plan.next.snapshot);
@@ -133,15 +133,15 @@ fn measure_point_lookup_us(
 
 fn measure_partitioned(
     clock: &cap_std::time::MonotonicClock,
-    store: &mut LocalProllyBlockStore,
+    store: &mut LocalTreeBlockBackend,
     profile: &MerkleSpec,
     label: &str,
     total_entries: usize,
 ) {
     let seed = seed_shards(clock, store, profile, label, total_entries);
 
-    // 2. Single-key edit (in-memory plan_edits + durable publish_prolly_edit, AND end-to-end with
-    //    load_prolly_snapshot from redb).
+    // 2. Single-key edit (in-memory plan_edits + durable publish_edit, AND end-to-end with
+    //    load_snapshot from redb).
     let target_entry = make_entry(seed.mid_global_index, b'z');
     let edit_plan_start = clock.now();
     let update =
@@ -149,18 +149,18 @@ fn measure_partitioned(
     let edit_plan_elapsed = clock.elapsed(edit_plan_start);
 
     let publish_start = clock.now();
-    let expected = ExpectedProllyRoot {
+    let expected = ExpectedTreeRoot {
         root_ref: Some(seed.mid_root.root.root_ref.clone()),
         generation: seed.mid_root.generation,
     };
-    let pub_receipt = publish_prolly_edit(store, &seed.mid_shard_id, &expected, &update).expect("publish edit");
-    assert_eq!(pub_receipt.status, ProllyPublicationStatus::Applied);
+    let pub_receipt = publish_edit(store, &seed.mid_shard_id, &expected, &update).expect("publish edit");
+    assert_eq!(pub_receipt.status, PublicationStatus::Applied);
     let publish_elapsed = clock.elapsed(publish_start);
 
     // 3. Cold snapshot reload from redb + point-lookup latency.
     let updated_root = store.read_root(&seed.mid_shard_id).expect("read updated root").expect("updated root");
     let load_start = clock.now();
-    let loaded = load_prolly_snapshot(store, profile, updated_root.root).expect("load snapshot");
+    let loaded = load_snapshot(store, profile, updated_root.root).expect("load snapshot");
     let load_elapsed = clock.elapsed(load_start);
     let lookup_avg_us = measure_point_lookup_us(clock, profile, &loaded.snapshot, &seed, total_entries);
 
@@ -186,7 +186,7 @@ fn measure_partitioned(
 }
 
 #[test]
-fn prolly_map_scale_baseline_1k_4k_10k_100k() {
+fn tree_throughput_baseline_1k_4k_10k_100k() {
     let profile = standard_merkle_spec().expect("standard profile");
     assert_eq!(profile.limits.max_entries, 4_096);
 
@@ -201,7 +201,7 @@ fn prolly_map_scale_baseline_1k_4k_10k_100k() {
     let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone dir"));
     root.create_layout().expect("layout");
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage");
-    let mut store = LocalProllyBlockStore::open(&storage).expect("open store");
+    let mut store = LocalTreeBlockBackend::open(&storage).expect("open store");
 
     measure_partitioned(&clock, &mut store, &profile, "1k-native", 1_000);
     measure_partitioned(&clock, &mut store, &profile, "4k-cap", 4_096);

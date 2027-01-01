@@ -15,7 +15,7 @@ pub fn gate_control_live_workflow_protocol(
     let resource_refs = vec![evidence.resource_ref.clone()];
     let values = run_values(input, &install, &evidence, &authority_refs, &resource_refs)?;
     let gate = crate::conversation::gate_protocol_session_lifecycle_with_diagnostics(
-        crate::conversation::ProtocolSessionGateInput {
+        crate::conversation::LifecycleGateInput {
             install_receipt: install.value.clone(),
             initial_states: values.initial_state_values.clone(),
             operation_receipts: values.operation_receipt_values.clone(),
@@ -48,8 +48,8 @@ fn iovalues(values: &[Packed]) -> crate::failures::Result<Vec<preserves::IOValue
 }
 
 struct RolePair {
-    sender: crate::conversation::ProtocolSessionState,
-    receiver: crate::conversation::ProtocolSessionState,
+    sender: crate::conversation::DialogState,
+    receiver: crate::conversation::DialogState,
 }
 
 struct LegInput<'a> {
@@ -69,11 +69,11 @@ struct LegInput<'a> {
 }
 
 struct LegOutput {
-    send: crate::conversation::ProtocolOperationRun,
-    receive: crate::conversation::ProtocolOperationRun,
-    message: crate::conversation::ProtocolMessage,
-    origin_next: crate::conversation::ProtocolSessionState,
-    target_next: crate::conversation::ProtocolSessionState,
+    send: crate::conversation::OperationRun,
+    receive: crate::conversation::OperationRun,
+    message: crate::conversation::ExchangeMessage,
+    origin_next: crate::conversation::DialogState,
+    target_next: crate::conversation::DialogState,
 }
 
 struct RunValues {
@@ -84,7 +84,7 @@ struct RunValues {
 }
 
 fn start_pair(
-    install: &crate::conversation::ProtocolInstallReceipt,
+    install: &crate::conversation::InstallReceipt,
     session_id: &str,
     authority_refs: &[String],
     resource_refs: &[String],
@@ -110,7 +110,7 @@ fn start_pair(
 fn step_leg(input: LegInput<'_>) -> crate::failures::Result<LegOutput> {
     let authority_refs = input.authority_refs.to_vec();
     let resource_refs = input.resource_refs.to_vec();
-    let send = crate::conversation::send_protocol_message(crate::conversation::ProtocolSendInput {
+    let send = crate::conversation::send_protocol_message(crate::conversation::SendStepInput {
         state: input.origin_state.clone(),
         to_role: input.target_role.to_string(),
         label: input.label.to_string(),
@@ -121,7 +121,7 @@ fn step_leg(input: LegInput<'_>) -> crate::failures::Result<LegOutput> {
         evidence_refs: input.evidence_refs,
     })?;
     let message = protocol_message(&send, input.message_label)?;
-    let receive = crate::conversation::receive_protocol_message(crate::conversation::ProtocolReceiveInput {
+    let receive = crate::conversation::receive_protocol_message(crate::conversation::ReceiveStepInput {
         state: input.target_state.clone(),
         message: message.value.clone(),
         authority_refs,
@@ -139,7 +139,7 @@ fn step_leg(input: LegInput<'_>) -> crate::failures::Result<LegOutput> {
 
 fn run_values(
     input: &super::super::vocabulary::bundling::ControlLiveWorkflowProtocolGateInput<'_>,
-    install: &crate::conversation::ProtocolInstallReceipt,
+    install: &crate::conversation::InstallReceipt,
     evidence: &super::super::wire::transcript::LiveWorkflowProtocolEvidence,
     authority_refs: &[String],
     resource_refs: &[String],
@@ -213,9 +213,9 @@ fn run_values(
 }
 
 fn protocol_message(
-    run: &crate::conversation::ProtocolOperationRun,
+    run: &crate::conversation::OperationRun,
     label: &str,
-) -> crate::failures::Result<crate::conversation::ProtocolMessage> {
+) -> crate::failures::Result<crate::conversation::ExchangeMessage> {
     run.message.clone().ok_or_else(|| {
         crate::failures::Failure::invalid_harness(format!(
             "node control live workflow protocol missing {label} message"
@@ -224,9 +224,9 @@ fn protocol_message(
 }
 
 fn protocol_next_state(
-    run: &crate::conversation::ProtocolOperationRun,
+    run: &crate::conversation::OperationRun,
     label: &str,
-) -> crate::failures::Result<crate::conversation::ProtocolSessionState> {
+) -> crate::failures::Result<crate::conversation::DialogState> {
     run.next_state.clone().ok_or_else(|| {
         crate::failures::Failure::invalid_harness(format!(
             "node control live workflow protocol missing {label} next state"

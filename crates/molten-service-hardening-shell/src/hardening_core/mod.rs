@@ -10,11 +10,11 @@ pub use molten_evidence_proof_core::hardening::BoundaryRequirementInput;
 pub use molten_evidence_proof_core::hardening::CiTestCounts;
 pub use molten_evidence_proof_core::hardening::CiTestRunInput;
 pub use molten_evidence_proof_core::hardening::CliReceiptFirstInput;
-pub use molten_evidence_proof_core::hardening::EvidenceMatrixEntryInput;
-pub use molten_evidence_proof_core::hardening::EvidenceMatrixExemptionInput;
-pub use molten_evidence_proof_core::hardening::EvidenceMatrixInput;
 pub use molten_evidence_proof_core::hardening::HegelCounterexampleInput;
 pub use molten_evidence_proof_core::hardening::HegelPromotionInput;
+pub use molten_evidence_proof_core::hardening::MatrixEntryInput;
+pub use molten_evidence_proof_core::hardening::MatrixExemptionInput;
+pub use molten_evidence_proof_core::hardening::MatrixInput;
 pub use molten_evidence_proof_core::hardening::NextestProfileMatrixInput;
 pub use molten_evidence_proof_core::hardening::ReplaySmokeInput;
 pub use molten_evidence_proof_core::hardening::ReplaySmokeRunInput;
@@ -29,7 +29,7 @@ type IoValue = preserves::IOValue;
 type Result<T> = molten_node_host::error::Result<T>;
 
 pub type BoundaryCoverageGate = molten_evidence_proof_core::hardening::BoundaryCoverageGate<IoValue>;
-pub type EvidenceMatrixManifest = molten_evidence_proof_core::hardening::EvidenceMatrixManifest<IoValue>;
+pub type MatrixManifest = molten_evidence_proof_core::hardening::MatrixManifest<IoValue>;
 pub type CiTestRunReceipt = molten_evidence_proof_core::hardening::CiTestRunReceipt<IoValue>;
 pub type TamperMatrix = molten_evidence_proof_core::hardening::TamperMatrix<IoValue>;
 pub type HegelCounterexampleFixture = molten_evidence_proof_core::hardening::HegelCounterexampleFixture<IoValue>;
@@ -38,7 +38,7 @@ pub type NextestProfileMatrix = molten_evidence_proof_core::hardening::NextestPr
 pub type CliReceiptFirstGate = molten_evidence_proof_core::hardening::CliReceiptFirstGate<IoValue>;
 
 fn kernel<T>(result: molten_evidence_proof_core::denial::Result<T>) -> Result<T> {
-    result.map_err(molten_evidence_cluster_shell::proofs::evidence_failure)
+    result.map_err(molten_evidence_cluster_shell::proofs::kernel_failure)
 }
 
 fn unpack(value: molten_preserves_core::model::PackedValue) -> Result<IoValue> {
@@ -49,8 +49,8 @@ pub fn build_boundary_coverage_gate(input: &BoundaryCoverageGateInput) -> Result
     kernel(molten_evidence_proof_core::hardening::build_boundary_coverage_gate(input))?.try_map_value(unpack)
 }
 
-pub fn build_evidence_matrix_manifest(input: &EvidenceMatrixInput) -> Result<EvidenceMatrixManifest> {
-    kernel(molten_evidence_proof_core::hardening::build_evidence_matrix_manifest(input))?.try_map_value(unpack)
+pub fn build_matrix_manifest(input: &MatrixInput) -> Result<MatrixManifest> {
+    kernel(molten_evidence_proof_core::hardening::build_matrix_manifest(input))?.try_map_value(unpack)
 }
 
 pub fn build_ci_test_run_receipt(input: &CiTestRunInput) -> Result<CiTestRunReceipt> {

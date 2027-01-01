@@ -16,15 +16,14 @@ pub struct ComputeReleaseReceipt {
 }
 
 fn replay_release_plan(
-    probed: &molten::compute_capacity::ProbedHostCapacity,
+    probed: &molten::compute_capacity::ProbedHostResources,
     existing_live: &[super::super::book::PersistedReservation],
     target: &super::super::book::PersistedReservation,
 ) -> molten::failures::Result<(
-    molten::compute_capacity::LiveComputeActuator,
+    molten::compute_capacity::LiveHostActuator,
     molten::compute_capacity::ReservationIsolationPlan,
 )> {
-    let mut actuator =
-        molten::compute_capacity::LiveComputeActuator::from_probed(probed, None, probed.offer.observed_at);
+    let mut actuator = molten::compute_capacity::LiveHostActuator::from_probed(probed, None, probed.offer.observed_at);
     for prior in existing_live {
         if prior.host_id != probed.offer.host_id {
             continue;

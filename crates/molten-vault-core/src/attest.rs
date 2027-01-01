@@ -26,7 +26,7 @@ pub fn secret_identity_ref(id: &crate::identity::SecretId) -> alloc::string::Str
 
 /// Aspen-compatible encrypted reference metadata for a sealed envelope.
 ///
-/// Possessing a [`VaultEncryptedRef`] is never authority to decrypt the referenced ciphertext.
+/// Possessing a [`SealedSecretRef`] is never authority to decrypt the referenced ciphertext.
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
@@ -34,7 +34,7 @@ pub fn secret_identity_ref(id: &crate::identity::SecretId) -> alloc::string::Str
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct VaultEncryptedRef {
+pub struct SealedSecretRef {
     pub schema: alloc::string::String,
     pub secret_ref: alloc::string::String,
     pub ciphertext_ref: alloc::string::String,
@@ -44,7 +44,7 @@ pub struct VaultEncryptedRef {
     pub version: u64,
 }
 
-/// Decision recorded in a [`VaultRevealReceipt`].
+/// Decision recorded in a [`RevealReceipt`].
 #[derive(Clone)]
 #[derive(Copy)]
 #[derive(Debug)]
@@ -54,12 +54,12 @@ pub struct VaultEncryptedRef {
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[octet::sealed_enum]
-pub enum VaultRevealDecision {
+pub enum RevealDecision {
     Pass,
     Deny,
 }
 
-impl VaultRevealDecision {
+impl RevealDecision {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -71,7 +71,7 @@ impl VaultRevealDecision {
 
 /// Parameters for [`build_reveal_receipt`].
 pub struct RevealReceiptInput<'a> {
-    pub decision: VaultRevealDecision,
+    pub decision: RevealDecision,
     pub secret_id: &'a crate::identity::SecretId,
     pub envelope: Option<&'a crate::policy::EnvelopeCiphertext>,
     pub requester_machine: &'a str,
@@ -89,14 +89,14 @@ pub struct RevealReceiptInput<'a> {
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct VaultRevealReceipt {
+pub struct RevealReceipt {
     pub schema: alloc::string::String,
     pub receipt_ref: alloc::string::String,
-    pub decision: VaultRevealDecision,
+    pub decision: RevealDecision,
     pub secret_id: crate::identity::SecretId,
     pub secret_ref: alloc::string::String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub encrypted_ref: Option<VaultEncryptedRef>,
+    pub encrypted_ref: Option<SealedSecretRef>,
     pub requester_machine: alloc::string::String,
     pub requester_unit: alloc::string::String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -110,14 +110,14 @@ pub struct VaultRevealReceipt {
     pub timestamp_ms: u64,
 }
 
-/// Construct an Aspen-compatible [`VaultEncryptedRef`] from a secret identifier and its sealed
+/// Construct an Aspen-compatible [`SealedSecretRef`] from a secret identifier and its sealed
 /// envelope.
 #[must_use]
 pub fn build_encrypted_ref(
     id: &crate::identity::SecretId,
     envelope: &crate::policy::EnvelopeCiphertext,
-) -> VaultEncryptedRef {
-    VaultEncryptedRef {
+) -> SealedSecretRef {
+    SealedSecretRef {
         schema: alloc::string::String::from(VAULT_ENCRYPTED_REF_SCHEMA),
         secret_ref: secret_identity_ref(id),
         ciphertext_ref: alloc::format!("blake3:{}", envelope.ciphertext_blake3),
@@ -128,13 +128,13 @@ pub fn build_encrypted_ref(
     }
 }
 
-/// Construct a deterministic, content-addressed [`VaultRevealReceipt`] for an allowed or denied
-/// vault fetch. Denied receipts never attach a [`VaultEncryptedRef`].
+/// Construct a deterministic, content-addressed [`RevealReceipt`] for an allowed or denied
+/// vault fetch. Denied receipts never attach a [`SealedSecretRef`].
 #[must_use]
-pub fn build_reveal_receipt(input: &RevealReceiptInput<'_>) -> VaultRevealReceipt {
+pub fn build_reveal_receipt(input: &RevealReceiptInput<'_>) -> RevealReceipt {
     let secret_ref = secret_identity_ref(input.secret_id);
     let (encrypted_ref, version, commitment_ref) = match (input.decision, input.envelope) {
-        (VaultRevealDecision::Pass, Some(env)) => {
+        (RevealDecision::Pass, Some(env)) => {
             let eref = build_encrypted_ref(input.secret_id, env);
             let comm = eref.ciphertext_ref.clone();
             (Some(eref), Some(env.version), comm)
@@ -166,7 +166,7 @@ pub fn build_reveal_receipt(input: &RevealReceiptInput<'_>) -> VaultRevealReceip
     }
     let receipt_ref = alloc::format!("blake3:{}", hasher.finalize().to_hex());
 
-    VaultRevealReceipt {
+    RevealReceipt {
         schema: alloc::string::String::from(VAULT_REVEAL_RECEIPT_SCHEMA),
         receipt_ref,
         decision: input.decision,

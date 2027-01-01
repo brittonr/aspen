@@ -47,7 +47,9 @@ fn plans(workload: &Workload) -> Vec<EditPlan> {
     for round in 1..=workload.rounds {
         let prior = plans.last().expect("prior plan").next.snapshot.clone();
         let edits = (0..workload.keys_per_round)
-            .map(|offset| IndexEdit::Update(entry((round * 97 + offset * 131) % workload.entries, round)))
+            .map(|offset| {
+                IndexEdit::Update(entry((round * 97 + offset * 131).checked_rem(workload.entries).unwrap_or(0), round))
+            })
             .collect::<Vec<_>>();
         plans.push(plan_edits(&profile, &prior, &edits).expect("update plan"));
     }
@@ -62,10 +64,10 @@ struct Observed {
 }
 
 fn mean(total: u128, count: usize) -> u64 {
-    u64::try_from(total / u128::try_from(count.max(1)).expect("count")).expect("mean")
+    u64::try_from(total.checked_div(u128::try_from(count.max(1)).expect("count")).unwrap_or(0)).expect("mean")
 }
 
-fn measure<S: ProllyBlockStorePort + ProllyRetentionPort>(
+fn run_benchmark<S: ProllyBlockStorePort + ProllyRetentionPort>(
     clock: &cap_std::time::MonotonicClock,
     plans: &[EditPlan],
     open: &dyn Fn() -> S,
@@ -73,17 +75,17 @@ fn measure<S: ProllyBlockStorePort + ProllyRetentionPort>(
 ) -> Observed {
     let profile = profile();
     let mut store = open();
-    let mut expected = ExpectedProllyRoot {
+    let mut expected = ExpectedTreeRoot {
         root_ref: None,
         generation: 0,
     };
     let mut writes = 0_u128;
     for plan in plans {
         let started = clock.now();
-        publish_prolly_edit(&mut store, MAP_ID, &expected, plan).expect("publication");
+        publish_edit(&mut store, MAP_ID, &expected, plan).expect("publication");
         writes += clock.now().duration_since(started).as_nanos();
         let head = store.read_root(MAP_ID).expect("root").expect("published");
-        expected = ExpectedProllyRoot {
+        expected = ExpectedTreeRoot {
             root_ref: Some(head.root.root_ref.clone()),
             generation: head.generation,
         };
@@ -97,7 +99,7 @@ fn measure<S: ProllyBlockStorePort + ProllyRetentionPort>(
     let facts = super::super::local::merged_facts(&profile, &snapshots);
     let plan = plan_gc(&profile, &all_nodes, core::slice::from_ref(&last.root.top_node_ref), &[], &facts).expect("gc");
     let inventory = store.retention_inventory().expect("inventory");
-    execute_prolly_gc(&mut store, &plan, &ProllyDeletionAdmission {
+    execute_gc(&mut store, &plan, &DeletionAdmission {
         roots: plan.roots.clone(),
         pins: plan.pins.clone(),
         candidate_unreachable: plan.candidate_unreachable.clone(),
@@ -108,7 +110,7 @@ fn measure<S: ProllyBlockStorePort + ProllyRetentionPort>(
     })
     .expect("gc");
     let live_bytes = last.blocks.iter().map(|block| block.bytes.len() as u64).sum::<u64>();
-    let space_permille = disk_bytes(&mut store) * 1_000 / live_bytes.max(1);
+    let space_permille = (disk_bytes(&mut store) * 1_000).checked_div(live_bytes.max(1)).unwrap_or(0);
     let started = clock.now();
     for _ in 0..2 {
         for block in &last.blocks {
@@ -119,7 +121,7 @@ fn measure<S: ProllyBlockStorePort + ProllyRetentionPort>(
     drop(store);
     let started = clock.now();
     let reopened = open();
-    load_prolly_snapshot(&reopened, &profile, last.root.clone()).expect("recovered snapshot");
+    load_snapshot(&reopened, &profile, last.root.clone()).expect("recovered snapshot");
     let recovery_nanos = mean(clock.now().duration_since(started).as_nanos(), 1);
     Observed {
         batch_write_nanos: mean(writes, plans.len()),
@@ -160,7 +162,7 @@ fn print(workload_ref: &str, backend: &str, observed: &Observed) {
 
 #[test]
 #[ignore = "diagnostic measurement; run explicitly and record the output"]
-fn measure_redb_and_marble_stores() {
+fn compare_redb_and_heap_stores() {
     let clock = cap_std::time::MonotonicClock::new(cap_std::ambient_authority());
     for workload in &WORKLOADS {
         let plans = plans(workload);
@@ -170,15 +172,15 @@ fn measure_redb_and_marble_stores() {
         let root = molten_node_host::node_state::DirectoryRoot::from_dir(directory);
         root.create_layout().expect("node state layout");
         let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
-        let redb = measure(&clock, &plans, &|| LocalProllyBlockStore::open(&storage).expect("redb"), &|_| {
+        let redb = run_benchmark(&clock, &plans, &|| LocalTreeBlockBackend::open(&storage).expect("redb"), &|_| {
             redb_file_bytes(&redb_path)
         });
         print(workload.workload_ref, "redb-current", &redb);
 
         let heap = temp_workspace("measure_marble");
-        let profile = super::marble_profile(1 << 32);
+        let profile = super::heap_profile(1 << 32);
         let marble =
-            measure(&clock, &plans, &|| MarbleArtBlockStore::open(&heap, &profile).expect("marble"), &|store| {
+            run_benchmark(&clock, &plans, &|| HeapArtBlockStore::open(&heap, &profile).expect("marble"), &|store| {
                 store.maintain().expect("maintenance");
                 store.statistics().expect("statistics").heap_bytes
             });

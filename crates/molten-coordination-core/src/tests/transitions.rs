@@ -148,9 +148,9 @@ fn duplicate_operations_replay_and_conflicting_duplicates_are_denied_without_adv
     let replay = super::harness::applied(&mut runtime, &acquire);
     assert_eq!(replay.receipt.transition_kind, crate::voucher::TRANSITION_KIND_DUPLICATE_REPLAY);
     assert_eq!(replay.receipt.prior_receipt_ref.as_deref(), Some(first.receipt.receipt_ref.as_str()));
-    let mut conflicting = crate::petition::parse_coordination_request(&acquire).expect("parse");
+    let mut conflicting = crate::petition::parse_control_request(&acquire).expect("parse");
     conflicting.key = "resource:other".into();
-    let conflicting = crate::petition::coordination_request_value(&crate::petition::CoordinationRequestInput {
+    let conflicting = crate::petition::control_request_value(&crate::petition::ControlRequestInput {
         service: conflicting.service,
         operation: conflicting.operation,
         key: conflicting.key,

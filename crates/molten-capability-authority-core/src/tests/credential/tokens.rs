@@ -5,8 +5,8 @@ use crate::tests::support::*;
 
 const VALID_TICK: u64 = 8;
 
-fn token() -> CapabilityToken {
-    CapabilityToken {
+fn token() -> GrantToken {
+    GrantToken {
         token_kind: "write-token".to_string(),
         issuer_ref: test_ref("issuer"),
         holder_ref: test_ref("holder"),
@@ -26,8 +26,8 @@ fn token() -> CapabilityToken {
     }
 }
 
-fn proofset() -> CapabilityProofset {
-    CapabilityProofset {
+fn proofset() -> GrantProofset {
+    GrantProofset {
         holder_ref: test_ref("holder"),
         session_ref: test_ref("session"),
         context_ref: test_ref("context"),
@@ -39,8 +39,8 @@ fn proofset() -> CapabilityProofset {
     }
 }
 
-fn request(at_tick: u64) -> CapabilityRequest {
-    CapabilityRequest {
+fn request(at_tick: u64) -> GrantRequest {
+    GrantRequest {
         holder_ref: test_ref("holder"),
         session_ref: test_ref("session"),
         context_ref: test_ref("context"),
@@ -69,7 +69,7 @@ fn matching_token_and_proofset_produce_no_diagnostics() {
 fn token_diagnostics_report_every_failure_in_check_order() {
     let mut proofset = proofset();
     proofset.revocation_refs = vec![test_ref("issuer"), test_ref("delegation")];
-    let token = CapabilityToken {
+    let token = GrantToken {
         holder_ref: test_ref("other-holder"),
         scope: "*".to_string(),
         attenuation: "broad".to_string(),

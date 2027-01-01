@@ -41,12 +41,9 @@ impl CandidateFixture {
     /// A clean gate over this candidate's source closure for the Octet configuration of
     /// `config_root`'s root `Cargo.toml` and `dylint.toml`.
     pub(super) fn gate_with_config(&self, config_root: &cap_std::fs::Dir) -> Vec<u8> {
-        let gate = crate::quality::synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
-            &self.corpus,
-            &self.root,
-            config_root,
-        )
-        .expect("candidate gate");
+        let gate =
+            crate::quality::synthetic_clean_lint_receipt_for_candidate_for_tests(&self.corpus, &self.root, config_root)
+                .expect("candidate gate");
         crate::codec::to_text(&gate).expect("gate text").into_bytes()
     }
 }

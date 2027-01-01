@@ -87,7 +87,7 @@ pub fn local_policy(head: &str, signer: &str) -> crate::failures::Result<crate::
     policy.provenance_policy_ref = crate::mesh::admission::rules::provenance_rule_ref(&policy)?;
     Ok(policy)
 }
-pub fn proofset(head: &str, holder: &str) -> crate::failures::Result<crate::capabilities_core::CapabilityProofset> {
+pub fn proofset(head: &str, holder: &str) -> crate::failures::Result<crate::capabilities_core::GrantProofset> {
     let context = super::transport::reference("federation-live-local-authority-context");
     let session = super::transport::reference("federation-live-local-authority-session");
     let rule = crate::codec::record("federation-live-local-grant-rule-v1", vec![
@@ -101,7 +101,7 @@ pub fn proofset(head: &str, holder: &str) -> crate::failures::Result<crate::capa
     let resources = vec![crate::mesh::admission::rules::resource_rule_ref(
         super::transport::LIMIT,
     )?];
-    let token = crate::capabilities_core::CapabilityToken {
+    let token = crate::capabilities_core::GrantToken {
         token_kind: "local-grant".to_string(),
         issuer_ref: holder.to_string(),
         holder_ref: holder.to_string(),
@@ -119,7 +119,7 @@ pub fn proofset(head: &str, holder: &str) -> crate::failures::Result<crate::capa
         delegation_refs: Vec::new(),
         evidence_refs: vec![holder.to_string()],
     };
-    Ok(crate::capabilities_core::CapabilityProofset {
+    Ok(crate::capabilities_core::GrantProofset {
         holder_ref: holder.to_string(),
         session_ref: session,
         context_ref: context,

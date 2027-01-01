@@ -1,6 +1,6 @@
 //! Priority revocation lane on `molten/observe/1` with `<100 ms` enforcement telemetry,
 //! immediate `ObserveGrantFence` invalidation, bounded denylist tracking, and direct
-//! `molten-dataspace-core::continuity::ContinuityDataspaceReplica` convergent retraction.
+//! `molten-dataspace-core::continuity::ContinuityReplica` convergent retraction.
 //!
 //! Priority revocations bypass normal telemetry watcher queues so slow observability subscribers
 //! can never delay mid-stream capability revocation or post-revocation reconnect refusal.
@@ -64,7 +64,7 @@ pub struct RevocationEnforcementOutcome {
 ///
 /// Preempts normal telemetry traffic: applying a revocation atomically revokes the capability in
 /// [`ObserveGrantFence`], records it in the bounded denylist, and retracts bound Continuity
-/// dataspace assertions in [`ContinuityDataspaceReplica`] without waiting for lease expiry.
+/// dataspace assertions in [`ContinuityReplica`] without waiting for lease expiry.
 // r[impl molten.authority.midstream_observe_revocation]
 // r[impl molten.authority.ephemeral_hardware_attested_leases]
 #[derive(Debug, Clone)]
@@ -128,7 +128,7 @@ impl ObservePriorityRevocationLane {
 /// Host enforcement context passed to [`ObservePriorityRevocationLane::apply_revocation`].
 pub struct EnforcementInput<'a> {
     pub authenticated_sender: &'a str,
-    pub replica: Option<&'a mut molten_dataspace_core::continuity::ContinuityDataspaceReplica>,
+    pub replica: Option<&'a mut molten_dataspace_core::continuity::ContinuityReplica>,
     pub now_tick: u64,
     pub observed_propagation_ms: u64,
     pub should_enforce_slo: bool,

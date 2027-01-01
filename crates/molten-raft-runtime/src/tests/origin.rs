@@ -1,6 +1,6 @@
 //! Genesis bootstrap seeding and snapshot-derived fencing-token durability tests.
 
-async fn verify_fenced_proposals(node_a: &crate::RaftNode) -> Result<(), String> {
+async fn verify_fenced_proposals(node_a: &crate::ConsensusNode) -> Result<(), String> {
     let ta = node_a.telemetry();
     let active_fence = ta.fencing_token.ok_or("missing active fencing token")?;
     let stale_err = node_a
@@ -14,7 +14,7 @@ async fn verify_fenced_proposals(node_a: &crate::RaftNode) -> Result<(), String>
         .await
         .err()
         .ok_or("expected stale fence rejection")?;
-    assert!(matches!(stale_err, crate::RuntimeError::StaleFence { .. }), "got {stale_err:?}");
+    assert!(matches!(stale_err, crate::NodeError::StaleFence { .. }), "got {stale_err:?}");
 
     let payload = serde_json::to_vec(&("post".to_owned(), "ok".to_owned())).map_err(|e| e.to_string())?;
     let outcome = node_a
@@ -49,7 +49,7 @@ async fn genesis_bootstrap_seeding_blocks_unseeded_quorum_and_seeds_followers() 
     let sm_b = std::sync::Arc::new(super::KvStateMachine::default());
     let sm_c = std::sync::Arc::new(super::KvStateMachine::default());
 
-    let mk_cfg = |idx: usize, is_seed: bool| -> Result<crate::RaftNodeConfig, String> {
+    let mk_cfg = |idx: usize, is_seed: bool| -> Result<crate::ConsensusNodeConfig, String> {
         Ok(super::build_node_config(&super::NodeSetup {
             group_name: "test-genesis-seed",
             node_id: names.get(idx).copied().ok_or("name")?,
@@ -64,13 +64,13 @@ async fn genesis_bootstrap_seeding_blocks_unseeded_quorum_and_seeds_followers() 
         }))
     };
 
-    let node_b = crate::RaftNode::start(
+    let node_b = crate::ConsensusNode::start(
         mk_cfg(1, false)?,
         std::sync::Arc::clone(&sm_b) as std::sync::Arc<dyn crate::RaftStateMachine>,
     )
     .await
     .map_err(|e| e.to_string())?;
-    let node_c = crate::RaftNode::start(
+    let node_c = crate::ConsensusNode::start(
         mk_cfg(2, false)?,
         std::sync::Arc::clone(&sm_c) as std::sync::Arc<dyn crate::RaftStateMachine>,
     )
@@ -83,7 +83,7 @@ async fn genesis_bootstrap_seeding_blocks_unseeded_quorum_and_seeds_followers() 
     assert!(!node_b.telemetry().seeded);
     assert!(!node_c.telemetry().seeded);
 
-    let node_a = crate::RaftNode::start(
+    let node_a = crate::ConsensusNode::start(
         mk_cfg(0, true)?,
         std::sync::Arc::clone(&sm_a) as std::sync::Arc<dyn crate::RaftStateMachine>,
     )
@@ -112,13 +112,13 @@ async fn genesis_bootstrap_seeding_blocks_unseeded_quorum_and_seeds_followers() 
 }
 
 async fn verify_follower_c_restart_and_legacy_recovery(
-    cfg_c: crate::RaftNodeConfig,
+    cfg_c: crate::ConsensusNodeConfig,
     dir_c_path: &std::path::Path,
-    leader_telemetry: &crate::RaftTelemetry,
+    leader_telemetry: &crate::NodeTelemetry,
     expected_token: u64,
 ) -> Result<(), String> {
     let loaded = {
-        let store_c = crate::RedbRaftStore::open(dir_c_path).map_err(|e| e.to_string())?;
+        let store_c = crate::RedbLogStore::open(dir_c_path).map_err(|e| e.to_string())?;
         store_c.load_metadata().map_err(|e| e.to_string())?
     };
     let persisted_snap = loaded.snapshot.ok_or("missing persisted snapshot on follower-c")?;
@@ -131,7 +131,7 @@ async fn verify_follower_c_restart_and_legacy_recovery(
     assert_eq!(persisted_hard.term_fencing_token, Some(expected_token));
 
     let sm_c_restarted = std::sync::Arc::new(super::KvStateMachine::default());
-    let node_c_restarted = crate::RaftNode::start(
+    let node_c_restarted = crate::ConsensusNode::start(
         cfg_c.clone(),
         std::sync::Arc::clone(&sm_c_restarted) as std::sync::Arc<dyn crate::RaftStateMachine>,
     )
@@ -151,12 +151,12 @@ async fn verify_follower_c_restart_and_legacy_recovery(
     persisted_hard.term_start_entry_ref = None;
     persisted_hard.term_fencing_token = None;
     {
-        let store_c = crate::RedbRaftStore::open(dir_c_path).map_err(|e| e.to_string())?;
+        let store_c = crate::RedbLogStore::open(dir_c_path).map_err(|e| e.to_string())?;
         store_c.save_hard_state(&persisted_hard).map_err(|e| e.to_string())?;
     }
 
     let sm_c_recovered = std::sync::Arc::new(super::KvStateMachine::default());
-    let node_c_recovered = crate::RaftNode::start(
+    let node_c_recovered = crate::ConsensusNode::start(
         cfg_c,
         std::sync::Arc::clone(&sm_c_recovered) as std::sync::Arc<dyn crate::RaftStateMachine>,
     )
@@ -173,12 +173,12 @@ async fn verify_follower_c_restart_and_legacy_recovery(
 }
 
 async fn start_and_wait_for_follower_c_snapshot(
-    cfg_c: &crate::RaftNodeConfig,
-    ta: &crate::RaftTelemetry,
+    cfg_c: &crate::ConsensusNodeConfig,
+    ta: &crate::NodeTelemetry,
     expected_token: u64,
-) -> Result<crate::RaftNode, String> {
+) -> Result<crate::ConsensusNode, String> {
     let sm_c = std::sync::Arc::new(super::KvStateMachine::default());
-    let node_c = crate::RaftNode::start(
+    let node_c = crate::ConsensusNode::start(
         cfg_c.clone(),
         std::sync::Arc::clone(&sm_c) as std::sync::Arc<dyn crate::RaftStateMachine>,
     )
@@ -227,7 +227,7 @@ async fn genesis_snapshot_restore_populates_and_persists_fencing_token_on_follow
     sm_a.entries.lock().map_err(|_| "lock poisoned")?.insert("pre".to_owned(), "seeded".to_owned());
     let sm_b = std::sync::Arc::new(super::KvStateMachine::default());
 
-    let mk_cfg = |idx: usize, is_seed: bool| -> Result<crate::RaftNodeConfig, String> {
+    let mk_cfg = |idx: usize, is_seed: bool| -> Result<crate::ConsensusNodeConfig, String> {
         Ok(super::build_node_config(&super::NodeSetup {
             group_name: "test-genesis-snapshot-fence",
             node_id: names.get(idx).copied().ok_or("name")?,
@@ -242,13 +242,13 @@ async fn genesis_snapshot_restore_populates_and_persists_fencing_token_on_follow
         }))
     };
 
-    let node_a = crate::RaftNode::start(
+    let node_a = crate::ConsensusNode::start(
         mk_cfg(0, true)?,
         std::sync::Arc::clone(&sm_a) as std::sync::Arc<dyn crate::RaftStateMachine>,
     )
     .await
     .map_err(|e| e.to_string())?;
-    let node_b = crate::RaftNode::start(
+    let node_b = crate::ConsensusNode::start(
         mk_cfg(1, false)?,
         std::sync::Arc::clone(&sm_b) as std::sync::Arc<dyn crate::RaftStateMachine>,
     )

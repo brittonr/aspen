@@ -137,8 +137,8 @@ pub fn execution_loopback_with_node_state(
 fn execution_receipt_value(
     input: molten_job_dag_core::outcomes::ExecutionReceiptValueInput<'_, super::super::IoValue>,
 ) -> super::super::Result<super::super::IoValue> {
-    let receipt = molten_job_dag_core::outcomes::job_execution_receipt_value(input)
-        .map_err(super::super::bridge::convert::denied)?;
+    let receipt =
+        molten_job_dag_core::outcomes::execution_receipt_value(input).map_err(super::super::bridge::convert::denied)?;
     super::super::bridge::convert::shell(receipt)
 }
 

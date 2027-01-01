@@ -20,14 +20,14 @@ pub const SHELL_INTENT_REPLAY_OUTPUT: &str = "return-prior-output";
 pub struct PrimitiveTransitionResult {
     pub kind: String,
     pub decision: String,
-    pub before_state: crate::committed::CoordinationState,
+    pub before_state: crate::committed::ControlState,
     /// For a passing transition that grants a fencing token, `after_state` omits the claimed lock
     /// or election entry: the commit shell inserts it with the token bound to the control-plane
     /// commit receipt.
-    pub after_state: crate::committed::CoordinationState,
-    pub token_claim: Option<crate::committed::CoordinationTokenClaim>,
+    pub after_state: crate::committed::ControlState,
+    pub token_claim: Option<crate::committed::ControlTokenClaim>,
     /// The coordination clock sample a passing transition was evaluated at and commits.
-    pub time_sample: Option<crate::chronology::CoordinationTimeSample>,
+    pub time_sample: Option<crate::chronology::ControlTimeSample>,
     pub status_fact: molten_preserves_core::model::PackedValue,
     pub output_facts: Vec<molten_preserves_core::model::PackedValue>,
     pub diagnostics: Vec<String>,
@@ -38,21 +38,21 @@ pub struct PrimitiveTransitionResult {
 /// The committed state and manifest a transition core reads.
 #[derive(Debug, Clone, Copy)]
 pub struct Committed<'a> {
-    pub state: &'a crate::committed::CoordinationState,
-    pub manifest: &'a crate::charter::CoordinationServiceManifest,
+    pub state: &'a crate::committed::ControlState,
+    pub manifest: &'a crate::charter::ControlServiceManifest,
 }
 
 #[derive(Debug, Clone)]
 pub(crate) struct PreparedMutation {
-    pub(crate) state: crate::committed::CoordinationState,
-    pub(crate) token_claim: Option<crate::committed::CoordinationTokenClaim>,
+    pub(crate) state: crate::committed::ControlState,
+    pub(crate) token_claim: Option<crate::committed::ControlTokenClaim>,
     pub(crate) status_fact: molten_preserves_core::model::PackedValue,
     pub(crate) checks: Vec<(&'static str, &'static str)>,
 }
 
 impl PreparedMutation {
     pub(crate) fn untokened(
-        state: crate::committed::CoordinationState,
+        state: crate::committed::ControlState,
         status_fact: molten_preserves_core::model::PackedValue,
         checks: &[(&'static str, &'static str)],
     ) -> Self {
@@ -71,8 +71,8 @@ impl PreparedMutation {
 /// committed time; a refused one preserves the state and carries the refusal as its diagnostic.
 pub fn primitive_transition(
     committed: Committed<'_>,
-    request: &crate::petition::CoordinationRequest,
-    sample: &crate::chronology::CoordinationTimeSample,
+    request: &crate::petition::ControlRequest,
+    sample: &crate::chronology::ControlTimeSample,
 ) -> crate::denial::Result<PrimitiveTransitionResult> {
     let prepared = crate::chronology::admit_time_sample(committed.state, sample)
         .and_then(|now| prepare_mutation(committed, request, now));
@@ -99,7 +99,7 @@ pub fn primitive_transition(
 /// A refusal that preserves committed state and reports the current status of the requested key.
 pub fn primitive_denial_transition(
     committed: Committed<'_>,
-    request: &crate::petition::CoordinationRequest,
+    request: &crate::petition::ControlRequest,
     diagnostics: Vec<String>,
 ) -> crate::denial::Result<PrimitiveTransitionResult> {
     let status_fact =
@@ -121,7 +121,7 @@ pub fn primitive_denial_transition(
 
 fn prepare_mutation(
     committed: Committed<'_>,
-    request: &crate::petition::CoordinationRequest,
+    request: &crate::petition::ControlRequest,
     now: u64,
 ) -> crate::denial::Result<PreparedMutation> {
     // Qualified paths keep every arm a constant pattern.
@@ -155,24 +155,24 @@ fn prepare_mutation(
         (crate::vocab::SERVICE_REGISTRY, crate::vocab::OP_UNREGISTER) => {
             membership::prepare_registry_unregister(committed, request)
         }
-        _ => Err(crate::denial::CoordinationError::Denied("unsupported coordination mutation")),
+        _ => Err(crate::denial::ControlError::Denied("unsupported coordination mutation")),
     }
 }
 
 /// Advances the fencing-token counter for a token-granting transition.
 pub(crate) fn claim_fencing_token(
     committed: Committed<'_>,
-    request: &crate::petition::CoordinationRequest,
+    request: &crate::petition::ControlRequest,
     service: &str,
     owner: &str,
     lease_expires_at: u64,
-) -> crate::denial::Result<(crate::committed::CoordinationState, crate::committed::CoordinationTokenClaim)> {
+) -> crate::denial::Result<(crate::committed::ControlState, crate::committed::ControlTokenClaim)> {
     let token_number = committed.state.next_fencing_token;
     let mut state = committed.state.clone();
     state.next_fencing_token = token_number
         .checked_add(1)
-        .ok_or(crate::denial::CoordinationError::Denied("coordination fencing token overflow"))?;
-    let claim = crate::committed::CoordinationTokenClaim {
+        .ok_or(crate::denial::ControlError::Denied("coordination fencing token overflow"))?;
+    let claim = crate::committed::ControlTokenClaim {
         service: service.to_owned(),
         key: request.key.clone(),
         owner: owner.to_owned(),
@@ -184,5 +184,5 @@ pub(crate) fn claim_fencing_token(
 }
 
 pub(crate) fn len_u64(count: usize, label: &'static str) -> crate::denial::Result<u64> {
-    u64::try_from(count).map_err(|_| crate::denial::CoordinationError::Denied(label))
+    u64::try_from(count).map_err(|_| crate::denial::ControlError::Denied(label))
 }

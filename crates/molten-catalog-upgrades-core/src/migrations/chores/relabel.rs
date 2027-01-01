@@ -87,8 +87,17 @@ pub fn cleanup_evidence_denial(task: &UpgradeTask) -> Option<TaskOutcome> {
     ]))
 }
 
+/// Whether cleanup admission authorized the destructive cleanup task.
+#[octet::sealed_enum]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CleanupAdmission {
+    Admitted,
+    Denied,
+}
+
 /// The cleanup task outcome once cleanup admission decided with the receipt `receipt_ref`.
-pub fn cleanup_outcome(is_admitted: bool, receipt_ref: &str) -> TaskOutcome {
+pub fn cleanup_outcome(admission: CleanupAdmission, receipt_ref: &str) -> TaskOutcome {
+    let is_admitted = matches!(admission, CleanupAdmission::Admitted);
     let checks = vec![
         ("retention-evidence-bound", "pass"),
         ("dependency-impact-evidence-bound", "pass"),

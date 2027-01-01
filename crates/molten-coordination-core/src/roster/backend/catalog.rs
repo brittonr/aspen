@@ -203,11 +203,11 @@ pub fn parse_consensus_engine_descriptor(
         caveats: crate::roster::columns::parse_string_sequence(&fields[12], "caveats")?,
         value: value.clone(),
     };
-    validate_engine_descriptor_core(&descriptor)?;
+    validate_engine_descriptor_kernel(&descriptor)?;
     Ok(descriptor)
 }
 
-fn validate_engine_descriptor_core(
+fn validate_engine_descriptor_kernel(
     descriptor: &super::types::ConsensusEngineDescriptor,
 ) -> crate::roster::denial::Result<()> {
     crate::roster::screening::validate_non_empty(&descriptor.profile_id, "consensus engine profile")?;

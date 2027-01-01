@@ -79,7 +79,7 @@ fn is_admitted_for_namespace(input: &super::types::ControlRegistryCommandInput) 
         "set-policy-version" => namespace == "policy" && has_target,
         "set-capability-version" => namespace == "capability" && has_target,
         "set-receipt-index" => namespace == "receipt-index" && has_target,
-        "set-coordination-state" => super::screening::is_coordination_namespace(namespace) && has_target,
+        "set-coordination-state" => super::screening::is_control_namespace(namespace) && has_target,
         "remove" => !has_target,
         _ => false,
     }

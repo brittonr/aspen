@@ -191,7 +191,7 @@ fn plan(input: PlanInput) -> molten::failures::Result<()> {
             .collect::<std::result::Result<Vec<_>, _>>()
             .map_err(commit_reference_error)?,
     };
-    let canonical = molten::world_head::canonical_world_head_claim(&claim)?;
+    let canonical = molten::world_head::canonical_tip_claim(&claim)?;
     std::fs::write(&input.out, &canonical.bytes)?;
     println!("claim_ref={}", canonical.claim_ref);
     println!("claim_out={}", input.out.display());
@@ -213,19 +213,18 @@ struct SignInput {
 
 fn sign(input: SignInput) -> molten::failures::Result<()> {
     let claim_bytes = std::fs::read(&input.claim)?;
-    let claim = molten::world_head::parse_canonical_world_head_claim(&claim_bytes)?;
+    let claim = molten::world_head::parse_canonical_tip_claim(&claim_bytes)?;
     let role = molten_core::world_head::TipSignerRole::parse(&input.role).map_err(head_reference_error)?;
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(&input.state_root)?;
     let secrets = root.namespace(molten_node_host::node_state::NamespaceKind::Secrets)?;
-    let mut signer =
-        molten::world_head::LocalWorldHeadSigningAdapter::new(&secrets, molten::world_head::SignerIdentity {
-            profile_ref: input.profile_ref,
-            entropy_profile_ref: input.entropy_profile_ref,
-            backend_ref: input.backend_ref,
-            producer_id: input.producer_id,
-            allow_generation: input.allow_key_generation,
-        })?;
-    let (_, carrier, statement_ref) = molten::world_head::sign_world_head_claim(&mut signer, &claim.claim, role)?;
+    let mut signer = molten::world_head::LocalTipSignerAdapter::new(&secrets, molten::world_head::SignerIdentity {
+        profile_ref: input.profile_ref,
+        entropy_profile_ref: input.entropy_profile_ref,
+        backend_ref: input.backend_ref,
+        producer_id: input.producer_id,
+        allow_generation: input.allow_key_generation,
+    })?;
+    let (_, carrier, statement_ref) = molten::world_head::sign_tip_claim(&mut signer, &claim.claim, role)?;
     let document = SignatureDocument {
         producer_id: carrier.producer_id,
         key_id: carrier.key_id,
@@ -250,7 +249,7 @@ pub(super) fn inspect(state_root: &std::path::Path, branch: &str) -> molten::fai
     let branch = molten_core::world_head::TipBranchId::new(branch).map_err(head_reference_error)?;
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
-    let store = molten::world_head::LocalWorldHeadStore::open(&storage)?;
+    let store = molten::world_head::LocalTipLedger::open(&storage)?;
     let state = store
         .read_head(&branch)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("read world head: {error}")))?;

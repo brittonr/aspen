@@ -1,5 +1,5 @@
 //! Raft-committed authoritative epoch advancement and authoritative placement evaluation for
-//! [`super::MeshMembershipProvider`].
+//! [`super::LiveRosterSource`].
 // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
 
 struct NextEpochState {
@@ -9,7 +9,7 @@ struct NextEpochState {
     drained: std::collections::BTreeSet<String>,
 }
 
-impl super::provider::MeshMembershipProvider {
+impl super::provider::LiveRosterSource {
     /// Advance the authoritative Raft-committed membership and placement epoch using a verified
     /// [`RaftEpochCommitProof`] for `proposal`.
     // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
@@ -18,7 +18,7 @@ impl super::provider::MeshMembershipProvider {
         proposal: &super::types::EpochTransitionProposal,
         proof: super::types::RaftEpochCommitProof,
         observed_now_ticks: u64,
-    ) -> Result<super::types::AuthoritativeMembershipEpoch, super::types::LiveMeshError> {
+    ) -> Result<super::types::AuthoritativeRosterEpoch, super::types::LiveMeshError> {
         self.verify_epoch_proposal_and_proof(proposal, &proof)?;
 
         let mut next_view = self.authoritative_epoch.view.clone();
@@ -45,7 +45,7 @@ impl super::provider::MeshMembershipProvider {
             raft_commit_receipt_ref: &proof.raft_commit_receipt_ref,
             member_ids: &member_ids,
         })?;
-        let committed = super::types::AuthoritativeMembershipEpoch {
+        let committed = super::types::AuthoritativeRosterEpoch {
             membership_epoch: proof.membership_epoch,
             placement_epoch: proof.placement_epoch,
             commit_proof: proof,
@@ -161,7 +161,7 @@ impl super::provider::MeshMembershipProvider {
     }
 
     /// Evaluate deterministic placement strictly against the Raft-committed
-    /// [`AuthoritativeMembershipEpoch`]. Uncommitted advisory observations confer zero authority.
+    /// [`AuthoritativeRosterEpoch`]. Uncommitted advisory observations confer zero authority.
     // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
     pub fn authorize_placement(
         &self,
@@ -221,7 +221,7 @@ impl super::provider::MeshMembershipProvider {
         }
         Err(super::types::LiveMeshError::UncommittedAdvisoryObservation {
             subject_node_id: observation.subject_node_id.clone(),
-            reason: "use authorize_placement against a Raft-committed AuthoritativeMembershipEpoch".to_owned(),
+            reason: "use authorize_placement against a Raft-committed AuthoritativeRosterEpoch".to_owned(),
         })
     }
 }

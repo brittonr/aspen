@@ -17,7 +17,7 @@
 //!
 //! Projection enters through the [`choreography::Projector`] port: the `molten` shell
 //! (`src/protocol/`) binds it to Trellis's Verus-verified `choreography_projection`, which stays
-//! the authority for projectability. Errors are the typed, classified [`denial::ProtocolError`];
+//! the authority for projectability. Errors are the typed, classified [`denial::KernelError`];
 //! the shell converts them with `Failure::from_kernel`, never by matching on text.
 // r[impl molten.fabric_transport.no_std_protocol_session_kernel]
 

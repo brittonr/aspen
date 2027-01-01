@@ -5,14 +5,14 @@ pub(super) fn advance(
     claim_path: &std::path::Path,
     signature_path: &std::path::Path,
 ) -> molten::failures::Result<()> {
-    let claim = molten::world_head::parse_canonical_world_head_claim(&std::fs::read(claim_path)?)?;
+    let claim = molten::world_head::parse_canonical_tip_claim(&std::fs::read(claim_path)?)?;
     let signature: SignatureDocument = serde_json::from_slice(&std::fs::read(signature_path)?)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("parse world-head signature: {error}")))?;
     let _ = bytes_from_hex(&signature.public_key_hex)?;
     let _ = bytes_from_hex(&signature.signature_hex)?;
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
-    let store = molten::world_head::LocalWorldHeadStore::open(&storage)?;
+    let store = molten::world_head::LocalTipLedger::open(&storage)?;
     let observed = store
         .read_head(&claim.claim.branch_id)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("read world head: {error}")))?;
@@ -33,7 +33,7 @@ pub(super) fn conflicts(
     let branch = molten_core::world_head::TipBranchId::new(branch).map_err(head_reference_error)?;
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
-    let store = molten::world_head::LocalWorldHeadStore::open(&storage)?;
+    let store = molten::world_head::LocalTipLedger::open(&storage)?;
     let records = store
         .read_conflicts(&branch)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("read world-head conflicts: {error}")))?;

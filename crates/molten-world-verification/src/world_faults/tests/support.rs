@@ -14,10 +14,10 @@ pub(super) struct DeterministicFaultControl {
 }
 
 impl WorldFaultControlPort for DeterministicFaultControl {
-    fn interrupt(&mut self, case: &ChaosCase) -> molten_node_host::error::Result<WorldFaultInterruption> {
+    fn interrupt(&mut self, case: &ChaosCase) -> molten_node_host::error::Result<FaultInterruption> {
         self.events.borrow_mut().push(format!("interrupt:{}", case.case_id));
         let is_complete = case.expected_decision == RecoveryClass::AlreadyComplete;
-        Ok(WorldFaultInterruption {
+        Ok(FaultInterruption {
             submission: if case.phase == FaultPhase::BeforeSubmit {
                 SubmissionSighting::NotSubmitted
             } else if is_complete {
@@ -91,7 +91,7 @@ impl WorldFaultOwnerDecisionPort for ExpectedOwnerCore {
     fn decide(
         &mut self,
         case: &ChaosCase,
-        _interruption: WorldFaultInterruption,
+        _interruption: FaultInterruption,
         _read_back: &DurableReadBack,
     ) -> molten_node_host::error::Result<RecoveryClass> {
         self.calls = self.calls.saturating_add(1);
@@ -114,7 +114,7 @@ impl WorldConcurrentSchedulePort for DeterministicSchedulePort {
         &mut self,
         schedule: &ConcurrentSchedule,
         eligible_by_position: &[Vec<molten_core::fabric_simulation::EligibleChoice>],
-    ) -> molten_node_host::error::Result<WorldConcurrentExecution> {
+    ) -> molten_node_host::error::Result<ConcurrentExecution> {
         self.events.borrow_mut().push(format!("schedule:{}", schedule.schedule_id));
         let mut operations = schedule.steps.iter().map(|step| step.operation_id.clone()).collect::<Vec<_>>();
         operations.sort();
@@ -131,7 +131,7 @@ impl WorldConcurrentSchedulePort for DeterministicSchedulePort {
             schedule_observation(schedule, &operations[1], ConcurrentOutcome::Stale, 0),
         ];
         let scheduler_choices = eligible_by_position.iter().flat_map(|choices| choices.iter().cloned()).collect();
-        Ok(WorldConcurrentExecution {
+        Ok(ConcurrentExecution {
             observations,
             scheduler_choices,
         })
@@ -145,7 +145,7 @@ pub(super) struct RecordingReceiptPort {
 }
 
 impl WorldFaultReceiptPort for RecordingReceiptPort {
-    fn publish_receipt(&mut self, record: &CanonicalWorldFaultReceipt) -> molten_node_host::error::Result<String> {
+    fn publish_receipt(&mut self, record: &CanonicalFaultReceipt) -> molten_node_host::error::Result<String> {
         self.records.push(record.bytes.clone());
         self.events.borrow_mut().push("receipt".to_string());
         if self.return_crossed_ref {

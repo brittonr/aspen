@@ -14,7 +14,7 @@ pub use self::reconcile::ReconciliationReference;
 pub use self::reconcile::RedbBackendFactory;
 pub use self::reconcile::ReopenFailure;
 pub(in crate::adapters) use self::reconcile::*;
-pub use self::txn::ConsensusRoundDurability;
+pub use self::txn::ConsensusRoundPersistence;
 pub use self::txn::DurableHardState;
 pub use self::txn::DurableStepBatch;
 pub use self::txn::GroupCommitBatch;

@@ -72,14 +72,14 @@ fn parse_authority_basalt(
 
 pub(super) fn parse_admission_decision(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::failures::Result<crate::engine::AdmissionDecision> {
+) -> crate::failures::Result<crate::engine::GateDecision> {
     let decision_value = crate::codec::value_to_iovalue(value);
     let decision = super::super::super::model::fields::simple_record(&decision_value, "decision", 2)?;
     let status = super::super::super::model::fields::required_string(&decision[0], "admission decision status")?;
     let reason = super::super::super::model::fields::required_string(&decision[1], "admission decision reason")?;
     match status.as_str() {
-        "allow" => Ok(crate::engine::AdmissionDecision::Allow { reason }),
-        "deny" => Ok(crate::engine::AdmissionDecision::Deny { reason }),
+        "allow" => Ok(crate::engine::GateDecision::Allow { reason }),
+        "deny" => Ok(crate::engine::GateDecision::Deny { reason }),
         other => Err(crate::failures::Failure::invalid_harness(format!("unknown admission decision status {other}"))),
     }
 }

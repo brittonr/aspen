@@ -6,7 +6,7 @@ const MAX_STDERR_BYTES: usize = 64 * 1024;
 pub(super) fn peel_tag_to_commit(
     git_dir: &std::path::Path,
     tag_oid: &str,
-) -> Result<String, crate::store::VcsStoreError> {
+) -> Result<String, crate::store::RepositoryStoreError> {
     let peeled_spec = format!("{tag_oid}^{{commit}}");
     let out = run_git(git_dir, &["rev-parse", "--verify", &peeled_spec], 256)?;
     let oid = String::from_utf8_lossy(&out).trim().to_string();
@@ -14,7 +14,9 @@ pub(super) fn peel_tag_to_commit(
     Ok(oid)
 }
 
-pub(super) fn resolve_git_dir(path: &std::path::Path) -> Result<std::path::PathBuf, crate::store::VcsStoreError> {
+pub(super) fn resolve_git_dir(
+    path: &std::path::Path,
+) -> Result<std::path::PathBuf, crate::store::RepositoryStoreError> {
     crate::store::reject_if_symlink(path)?;
     let dot_git = path.join(".git");
     if dot_git.is_dir() {
@@ -24,7 +26,7 @@ pub(super) fn resolve_git_dir(path: &std::path::Path) -> Result<std::path::PathB
     if path.join("HEAD").is_file() && path.join("objects").is_dir() {
         return Ok(path.to_path_buf());
     }
-    Err(crate::store::VcsStoreError::InvalidData {
+    Err(crate::store::RepositoryStoreError::InvalidData {
         context: format!("resolve git dir {}", path.display()),
         message: "path is neither a Git working tree nor a bare Git repository".to_string(),
     })
@@ -35,7 +37,7 @@ pub fn run_git(
     git_dir: &std::path::Path,
     args: &[&str],
     max_stdout: u64,
-) -> Result<Vec<u8>, crate::store::VcsStoreError> {
+) -> Result<Vec<u8>, crate::store::RepositoryStoreError> {
     let mut cmd = std::process::Command::new("git");
     cmd.env("GIT_TERMINAL_PROMPT", "0")
         .arg("--git-dir")
@@ -46,7 +48,7 @@ pub fn run_git(
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
 
-    let mut child = cmd.spawn().map_err(|err| crate::store::VcsStoreError::Io {
+    let mut child = cmd.spawn().map_err(|err| crate::store::RepositoryStoreError::Io {
         context: format!("spawn git {args:?}"),
         message: err.to_string(),
     })?;
@@ -56,7 +58,7 @@ pub fn run_git(
         Ok(buf) => buf,
         Err(err) => {
             if let Err(wait_err) = child.wait() {
-                return Err(crate::store::VcsStoreError::Io {
+                return Err(crate::store::RepositoryStoreError::Io {
                     context: format!("wait git {args:?} after error: {err}"),
                     message: wait_err.to_string(),
                 });
@@ -64,18 +66,18 @@ pub fn run_git(
             return Err(err);
         }
     };
-    let stderr_buf = stderr_res.map_err(|err| crate::store::VcsStoreError::Io {
+    let stderr_buf = stderr_res.map_err(|err| crate::store::RepositoryStoreError::Io {
         context: format!("read git stderr {args:?}"),
         message: err.to_string(),
     })?;
 
-    let status = child.wait().map_err(|err| crate::store::VcsStoreError::Io {
+    let status = child.wait().map_err(|err| crate::store::RepositoryStoreError::Io {
         context: format!("wait git {args:?}"),
         message: err.to_string(),
     })?;
 
     if !status.success() {
-        return Err(crate::store::VcsStoreError::SubprocessFailed {
+        return Err(crate::store::RepositoryStoreError::SubprocessFailed {
             program: "git",
             args: args.iter().map(|s| (*s).to_string()).collect(),
             status: status.code(),
@@ -89,7 +91,7 @@ fn drain_child_pipes(
     child: &mut std::process::Child,
     args: &[&str],
     max_stdout: u64,
-) -> (Result<Vec<u8>, crate::store::VcsStoreError>, Result<Vec<u8>, std::io::Error>) {
+) -> (Result<Vec<u8>, crate::store::RepositoryStoreError>, Result<Vec<u8>, std::io::Error>) {
     let stdout_pipe = child.stdout.take();
     let stderr_pipe = child.stderr.take();
 
@@ -118,17 +120,17 @@ fn read_bounded_stdout(
     stdout_pipe: Option<std::process::ChildStdout>,
     args: &[&str],
     max_stdout: u64,
-) -> Result<Vec<u8>, crate::store::VcsStoreError> {
+) -> Result<Vec<u8>, crate::store::RepositoryStoreError> {
     let mut stdout_buf = Vec::new();
     let Some(stdout) = stdout_pipe else {
         return Ok(stdout_buf);
     };
-    let max_stdout_usize = usize::try_from(max_stdout).map_err(|err| crate::store::VcsStoreError::Io {
+    let max_stdout_usize = usize::try_from(max_stdout).map_err(|err| crate::store::RepositoryStoreError::Io {
         context: format!("convert max_stdout for git {args:?}"),
         message: err.to_string(),
     })?;
     let mut limited = stdout.take(max_stdout.saturating_add(1));
-    limited.read_to_end(&mut stdout_buf).map_err(|err| crate::store::VcsStoreError::Io {
+    limited.read_to_end(&mut stdout_buf).map_err(|err| crate::store::RepositoryStoreError::Io {
         context: format!("read git stdout {args:?}"),
         message: err.to_string(),
     })?;
@@ -136,12 +138,12 @@ fn read_bounded_stdout(
         if let Err(kill_err) = child.kill()
             && kill_err.kind() != std::io::ErrorKind::InvalidInput
         {
-            return Err(crate::store::VcsStoreError::Io {
+            return Err(crate::store::RepositoryStoreError::Io {
                 context: format!("kill oversized git {args:?}"),
                 message: kill_err.to_string(),
             });
         }
-        return Err(crate::store::VcsStoreError::OutputLimitExceeded {
+        return Err(crate::store::RepositoryStoreError::OutputLimitExceeded {
             program: "git",
             limit_bytes: max_stdout_usize,
         });

@@ -18,4 +18,4 @@ pub use credential::GenesisSeedPayload;
 pub use credential::MAX_FRAME_BYTES;
 pub use credential::MAX_SNAPSHOT_BYTES;
 pub use credential::MIN_SECRET_BYTES;
-pub use credential::RuntimeFrame;
+pub use credential::WireFrame;

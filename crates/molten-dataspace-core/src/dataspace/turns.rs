@@ -87,7 +87,7 @@ impl RuntimeState {
         let after = preview.snapshot();
         let receipt = evaluate_turn_transition(&before, &turn, &after, TurnOutcome::Committed);
         if receipt.decision != PredicateDecision::Pass {
-            return Err(DataspaceError::Turn("runtime turn predicate denied commit".into()));
+            return Err(KernelError::Turn("runtime turn predicate denied commit".into()));
         }
         *self = preview;
         Ok((events, receipt))

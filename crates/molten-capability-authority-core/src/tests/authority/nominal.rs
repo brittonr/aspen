@@ -4,8 +4,8 @@ use crate::delegation::nominal::*;
 
 const HASH: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
-fn sample_wire() -> AuthorityWireDto {
-    AuthorityWireDto {
+fn sample_wire() -> ContextWireDto {
+    ContextWireDto {
         holder: "principal-a".to_string(),
         session: "session-a".to_string(),
         context: "context-a".to_string(),
@@ -23,8 +23,8 @@ fn sample_wire() -> AuthorityWireDto {
 #[test]
 fn wire_roundtrip_preserves_exact_fields() {
     let wire = sample_wire();
-    let core = admit_authority_wire(&wire).expect("admitted authority wire");
-    assert_eq!(project_authority_wire(&core), wire);
+    let core = admit_context_wire(&wire).expect("admitted authority wire");
+    assert_eq!(project_context_wire(&core), wire);
 }
 
 // r[verify molten.authority.nominal_references.wire_boundary.valid]
@@ -59,11 +59,11 @@ fn artifact_wire_roundtrip_preserves_equal_digest_bytes_under_distinct_roles() {
 
 // r[verify molten.authority.nominal_references.wire_boundary.invalid]
 #[test]
-fn cross_domain_wire_field_fails_before_core_use() {
+fn cross_domain_wire_field_fails_before_kernel_use() {
     let mut wire = sample_wire();
     wire.evidence = "policy-a".to_string();
     assert!(matches!(
-        admit_authority_wire(&wire),
+        admit_context_wire(&wire),
         Err(ReferenceError::UnsupportedAlgorithm { domain: "evidence" })
     ));
 }

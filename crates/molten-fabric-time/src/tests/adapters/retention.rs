@@ -214,7 +214,7 @@ pub(super) fn post_commit_uncertainty_is_not_denial_or_automatic_retry() {
             &mut self,
             key: &RunnableKey,
             index: usize,
-        ) -> molten_transport_fabric::fabric::FabricPortResult<SchedulerWakeToken> {
+        ) -> molten_transport_fabric::fabric::BoundaryResult<SchedulerWakeToken> {
             Ok(SchedulerWakeToken {
                 occurrence: index,
                 generation: key.generation,
@@ -225,10 +225,10 @@ pub(super) fn post_commit_uncertainty_is_not_denial_or_automatic_retry() {
             &mut self,
             token: SchedulerWakeToken,
             committed: SchedulerWakeCommit<'_>,
-        ) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+        ) -> molten_transport_fabric::fabric::BoundaryResult<()> {
             assert!(committed.accepts(token));
             self.0.send(token).expect("receiving transport");
-            Err(molten_transport_fabric::fabric::FabricPortError::uncertain("acknowledgement lost after delivery"))
+            Err(molten_transport_fabric::fabric::BoundaryError::uncertain("acknowledgement lost after delivery"))
         }
     }
     let admitted =

@@ -2,7 +2,7 @@ use molten_core::dag_sync::*;
 
 use super::*;
 
-pub struct DagSyncPorts<'a, A, R, T, C, P, O, E> {
+pub struct GraphTransferPorts<'a, A, R, T, C, P, O, E> {
     pub authority: &'a mut A,
     pub resources: &'a mut R,
     pub transport: &'a mut T,
@@ -13,24 +13,24 @@ pub struct DagSyncPorts<'a, A, R, T, C, P, O, E> {
 }
 
 #[derive(Debug, Clone)]
-pub struct DagSyncOutcome {
+pub struct GraphTransferOutcome {
     pub plan: GraphPullPlan,
     pub progress: GraphPullProgress,
     pub receipt: GraphPullReceipt,
     pub authority_ref: String,
     pub resource_ref: String,
     pub evidence_refs: Vec<String>,
-    pub canonical_receipt: CanonicalDagRecord,
+    pub canonical_receipt: CanonicalGraphEntry,
 }
 
 // r[impl molten.dag_sync.receiver_driven]
 // r[impl molten.dag_sync.content_adapter_boundary]
 // r[impl molten.dag_sync.resume_fencing]
-pub fn run_dag_sync<A, R, T, C, P, O, E>(
+pub fn run_graph_transfer<A, R, T, C, P, O, E>(
     graph: &PullGraph,
     mut request: GraphPullRequest,
-    mut ports: DagSyncPorts<'_, A, R, T, C, P, O, E>,
-) -> molten_node_host::error::Result<DagSyncOutcome>
+    mut ports: GraphTransferPorts<'_, A, R, T, C, P, O, E>,
+) -> molten_node_host::error::Result<GraphTransferOutcome>
 where
     A: DagAuthorityPort,
     R: DagResourcePort,
@@ -65,30 +65,30 @@ where
         if progress.verified.contains(&fetch.object_ref) {
             continue;
         }
-        let step_ctx = DagFetchContext {
+        let step_ctx = FetchContext {
             plan: &plan,
             fetch,
             reservation_ref: &resources.reservation_ref,
             progress: &progress,
         };
-        let (step_outcome, step_evidence) = execute_dag_fetch_step(&step_ctx, &mut ports)?;
+        let (step_outcome, step_evidence) = execute_fetch_step(&step_ctx, &mut ports)?;
         evidence_refs.extend(step_evidence);
         match step_outcome {
-            DagFetchStepOutcome::Verified(next) => progress = next,
-            DagFetchStepOutcome::Stopped(issue) => {
+            FetchStepOutcome::Verified(next) => progress = next,
+            FetchStepOutcome::Stopped(issue) => {
                 terminal_issue = Some(issue);
                 break;
             }
         }
     }
 
-    let receipt = sync_receipt(&plan, &progress, terminal_issue);
-    let canonical_receipt = canonical_dag_receipt(&receipt)?;
+    let receipt = transfer_receipt(&plan, &progress, terminal_issue);
+    let canonical_receipt = canonical_graph_receipt(&receipt)?;
     ports.receipts.publish_receipt(&canonical_receipt)?;
     evidence_refs.push(canonical_receipt.record_ref.clone());
     evidence_refs.sort();
     evidence_refs.dedup();
-    Ok(DagSyncOutcome {
+    Ok(GraphTransferOutcome {
         plan,
         progress,
         receipt,
@@ -99,7 +99,7 @@ where
     })
 }
 
-struct DagFetchContext<'a> {
+struct FetchContext<'a> {
     plan: &'a GraphPullPlan,
     fetch: &'a GraphFetchRequest,
     reservation_ref: &'a str,
@@ -107,15 +107,15 @@ struct DagFetchContext<'a> {
 }
 
 #[octet::sealed_enum]
-enum DagFetchStepOutcome {
+enum FetchStepOutcome {
     Verified(GraphPullProgress),
     Stopped(GraphPullError),
 }
 
-fn execute_dag_fetch_step<A, R, T, C, P, O, E>(
-    ctx: &DagFetchContext<'_>,
-    ports: &mut DagSyncPorts<'_, A, R, T, C, P, O, E>,
-) -> molten_node_host::error::Result<(DagFetchStepOutcome, Vec<String>)>
+fn execute_fetch_step<A, R, T, C, P, O, E>(
+    ctx: &FetchContext<'_>,
+    ports: &mut GraphTransferPorts<'_, A, R, T, C, P, O, E>,
+) -> molten_node_host::error::Result<(FetchStepOutcome, Vec<String>)>
 where
     A: DagAuthorityPort,
     R: DagResourcePort,
@@ -141,7 +141,7 @@ where
     step_evidence.push(current_authority.authority_ref.clone());
     let envelope = match received_envelope(ports.transport.request(ctx.fetch)?)? {
         Ok(envelope) => envelope,
-        Err(issue) => return Ok((DagFetchStepOutcome::Stopped(issue), step_evidence)),
+        Err(issue) => return Ok((FetchStepOutcome::Stopped(issue), step_evidence)),
     };
     validate_envelope(&envelope, ctx.fetch)?;
     step_evidence.push(envelope.transport_observation_ref.clone());
@@ -149,16 +149,16 @@ where
     let next = admit_graph_response(ctx.plan, ctx.progress, &response).map_err(|issue| {
         molten_node_host::error::Failure::invalid_harness(format!("DAG response denied: {issue:?}"))
     })?;
-    let canonical_response = canonical_dag_response(&response)?;
+    let canonical_response = canonical_graph_response(&response)?;
     ports.observations.publish_response(&canonical_response)?;
     step_evidence.push(canonical_response.record_ref);
     let durable_ref = ports.progress.store(&next)?;
     validate_ref(&durable_ref, "DAG durable progress")?;
     step_evidence.push(durable_ref);
-    let canonical_progress = canonical_dag_progress(&next)?;
+    let canonical_progress = canonical_graph_progress(&next)?;
     ports.observations.publish_progress(&canonical_progress)?;
     step_evidence.push(canonical_progress.record_ref);
-    Ok((DagFetchStepOutcome::Verified(next), step_evidence))
+    Ok((FetchStepOutcome::Verified(next), step_evidence))
 }
 
 fn initial_progress(plan: &GraphPullPlan, policy_ref: &DagPolicyRef) -> GraphPullProgress {
@@ -177,15 +177,15 @@ fn initial_progress(plan: &GraphPullPlan, policy_ref: &DagPolicyRef) -> GraphPul
 
 /// The received envelope, or the terminal issue for a validated deferral or cancellation.
 fn received_envelope(
-    outcome: DagTransferOutcome,
-) -> molten_node_host::error::Result<std::result::Result<DagTransportEnvelope, GraphPullError>> {
+    outcome: TransferOutcome,
+) -> molten_node_host::error::Result<std::result::Result<TransportEnvelope, GraphPullError>> {
     match outcome {
-        DagTransferOutcome::Received(envelope) => Ok(Ok(envelope)),
-        DagTransferOutcome::Deferred(observation_ref) => {
+        TransferOutcome::Received(envelope) => Ok(Ok(envelope)),
+        TransferOutcome::Deferred(observation_ref) => {
             validate_ref(&observation_ref, "DAG transfer deferral")?;
             Ok(Err(GraphPullError::TransferDeferred))
         }
-        DagTransferOutcome::Cancelled(observation_ref) => {
+        TransferOutcome::Cancelled(observation_ref) => {
             validate_ref(&observation_ref, "DAG transfer cancellation")?;
             Ok(Err(GraphPullError::TransferCancelled))
         }
@@ -193,7 +193,7 @@ fn received_envelope(
 }
 
 /// A complete receipt when every missing object was verified, and a partial one otherwise.
-fn sync_receipt(
+fn transfer_receipt(
     plan: &GraphPullPlan,
     progress: &GraphPullProgress,
     terminal_issue: Option<GraphPullError>,
@@ -223,10 +223,7 @@ fn sync_receipt(
     }
 }
 
-fn validate_authority(
-    observation: &DagAuthorityObservation,
-    plan: &GraphPullPlan,
-) -> molten_node_host::error::Result<()> {
+fn validate_authority(observation: &AuthorityObservation, plan: &GraphPullPlan) -> molten_node_host::error::Result<()> {
     validate_ref(&observation.authority_ref, "DAG authority observation")?;
     let is_plan_matched = observation.plan_ref == plan.plan_ref
         && observation.epoch_ref == plan.epoch_ref
@@ -237,10 +234,7 @@ fn validate_authority(
     Ok(())
 }
 
-fn validate_resources(
-    observation: &DagResourceObservation,
-    plan: &GraphPullPlan,
-) -> molten_node_host::error::Result<()> {
+fn validate_resources(observation: &ResourceObservation, plan: &GraphPullPlan) -> molten_node_host::error::Result<()> {
     validate_ref(&observation.reservation_ref, "DAG resource reservation")?;
     if !observation.admitted || observation.plan_ref != plan.plan_ref {
         return Err(molten_node_host::error::Failure::invalid_harness("DAG resource reservation denied or drifted"));
@@ -249,10 +243,7 @@ fn validate_resources(
 }
 
 // r[impl molten.dag_sync.receiver_driven]
-fn validate_envelope(
-    envelope: &DagTransportEnvelope,
-    request: &GraphFetchRequest,
-) -> molten_node_host::error::Result<()> {
+fn validate_envelope(envelope: &TransportEnvelope, request: &GraphFetchRequest) -> molten_node_host::error::Result<()> {
     validate_ref(&envelope.transport_observation_ref, "DAG transport observation")?;
     let is_request_matched =
         envelope.object_ref == request.object_ref && envelope.assigned_peer == request.assigned_peer;

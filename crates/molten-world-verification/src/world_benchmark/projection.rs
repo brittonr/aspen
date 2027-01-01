@@ -3,14 +3,14 @@ use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct InputProjection {
-    profile: ProfileProjection,
-    dataset: DatasetProjection,
+struct InputView {
+    profile: ProfileView,
+    dataset: DatasetView,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ProfileProjection {
+struct ProfileView {
     schema: String,
     profile_ref: String,
     source_revision: String,
@@ -19,15 +19,15 @@ struct ProfileProjection {
     class: String,
     adapters: Vec<String>,
     operations: Vec<String>,
-    bounds: BoundsProjection,
+    bounds: BoundsView,
     repetitions: u32,
     hardware_cohort: String,
-    thresholds: Vec<ThresholdProjection>,
+    thresholds: Vec<ThresholdView>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct BoundsProjection {
+struct BoundsView {
     max_operations: u32,
     max_repetitions: u32,
     max_logical_bytes: u64,
@@ -43,7 +43,7 @@ struct BoundsProjection {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ThresholdProjection {
+struct ThresholdView {
     name: String,
     metric: String,
     maximum: u64,
@@ -52,7 +52,7 @@ struct ThresholdProjection {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct DatasetProjection {
+struct DatasetView {
     dataset_ref: String,
     source_revision: String,
     shape: String,
@@ -68,11 +68,11 @@ struct DatasetProjection {
 }
 
 // r[impl molten.world_bench.profile]
-pub fn decode_world_benchmark_input(
+pub fn decode_suite_input(
     bytes: &[u8],
     current_source_revision: &str,
 ) -> molten_node_host::error::Result<(PerfSpec, PerfDataset)> {
-    let input: InputProjection = serde_json::from_slice(bytes).map_err(|error| {
+    let input: InputView = serde_json::from_slice(bytes).map_err(|error| {
         molten_node_host::error::Failure::invalid_harness(format!("world benchmark projection is invalid: {error}"))
     })?;
     let profile = project_profile(input.profile)?;
@@ -92,7 +92,7 @@ pub fn decode_world_benchmark_input(
     Ok((profile, dataset))
 }
 
-fn project_profile(profile: ProfileProjection) -> molten_node_host::error::Result<PerfSpec> {
+fn project_profile(profile: ProfileView) -> molten_node_host::error::Result<PerfSpec> {
     Ok(PerfSpec {
         schema: profile.schema,
         profile_ref: profile.profile_ref,
@@ -140,7 +140,7 @@ fn project_profile(profile: ProfileProjection) -> molten_node_host::error::Resul
     })
 }
 
-fn project_dataset(dataset: DatasetProjection) -> molten_node_host::error::Result<PerfDataset> {
+fn project_dataset(dataset: DatasetView) -> molten_node_host::error::Result<PerfDataset> {
     Ok(PerfDataset {
         dataset_ref: dataset.dataset_ref,
         source_revision: dataset.source_revision,

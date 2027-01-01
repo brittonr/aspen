@@ -32,9 +32,9 @@ impl super::SchedulerWakePort for ThreadSchedulerWakeAdapter {
         &mut self,
         key: &super::RunnableKey,
         index: usize,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Self::Prepared> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Self::Prepared> {
         let thread = self.targets.get(key).cloned().ok_or_else(|| {
-            molten_transport_fabric::fabric::FabricPortError::capability("no live scheduler wake target")
+            molten_transport_fabric::fabric::BoundaryError::capability("no live scheduler wake target")
         })?;
         Ok((thread, super::SchedulerWakeToken {
             occurrence: index,
@@ -47,9 +47,9 @@ impl super::SchedulerWakePort for ThreadSchedulerWakeAdapter {
         &mut self,
         (thread, token): Self::Prepared,
         committed: super::SchedulerWakeCommit<'_>,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<()> {
         if !committed.accepts(token) {
-            return Err(molten_transport_fabric::fabric::FabricPortError::capability(
+            return Err(molten_transport_fabric::fabric::BoundaryError::capability(
                 "live scheduler wake token does not match committed occurrence",
             ));
         }
@@ -67,13 +67,13 @@ pub struct SimulationSchedulerWakeAdapter {
 }
 
 impl SimulationSchedulerWakeAdapter {
-    pub fn activate(profile: &super::AdmittedTimeProfile) -> molten_transport_fabric::fabric::FabricPortResult<Self> {
+    pub fn activate(profile: &super::AdmittedTimeProfile) -> molten_transport_fabric::fabric::BoundaryResult<Self> {
         let limit = usize::try_from(profile.max_scheduler_queue_depth).map_err(|_| {
-            molten_transport_fabric::fabric::FabricPortError::capability("simulation wake capacity is unrepresentable")
+            molten_transport_fabric::fabric::BoundaryError::capability("simulation wake capacity is unrepresentable")
         })?;
         let mut pending = std::collections::VecDeque::new();
         pending.try_reserve_exact(limit).map_err(|_| {
-            molten_transport_fabric::fabric::FabricPortError::capability("simulation wake allocation failed")
+            molten_transport_fabric::fabric::BoundaryError::capability("simulation wake allocation failed")
         })?;
         Ok(Self { pending, limit })
     }
@@ -90,9 +90,9 @@ impl super::SchedulerWakePort for SimulationSchedulerWakeAdapter {
         &mut self,
         key: &super::RunnableKey,
         index: usize,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Self::Prepared> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Self::Prepared> {
         if self.pending.len() >= self.limit {
-            return Err(molten_transport_fabric::fabric::FabricPortError::capability(
+            return Err(molten_transport_fabric::fabric::BoundaryError::capability(
                 "simulation wake delivery queue is full",
             ));
         }
@@ -107,14 +107,14 @@ impl super::SchedulerWakePort for SimulationSchedulerWakeAdapter {
         &mut self,
         token: Self::Prepared,
         committed: super::SchedulerWakeCommit<'_>,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<()> {
         if !committed.accepts(token) {
-            return Err(molten_transport_fabric::fabric::FabricPortError::capability(
+            return Err(molten_transport_fabric::fabric::BoundaryError::capability(
                 "simulation scheduler wake token does not match committed occurrence",
             ));
         }
         if self.pending.len() >= self.limit {
-            return Err(molten_transport_fabric::fabric::FabricPortError::capability(
+            return Err(molten_transport_fabric::fabric::BoundaryError::capability(
                 "simulation wake delivery queue is full",
             ));
         }
@@ -134,7 +134,7 @@ pub(super) fn run_scheduler_conformance(
         runnable_id: "adapter-conformance-runnable".to_string(),
         occurrence_sequence,
     };
-    let context = super::ExtensionTimeContext::for_application(service_id.to_string(), generation, profile);
+    let context = super::ExtensionClockContext::for_application(service_id.to_string(), generation, profile);
     match profile.kind {
         super::TimeProfileKind::Live => {
             let mut owner =

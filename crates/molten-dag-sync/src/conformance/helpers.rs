@@ -35,7 +35,7 @@ pub(super) fn observed_tick(sequence: usize) -> molten_node_host::error::Result<
     Ok(DAG_TRANSPORT_INITIAL_TICK.saturating_add(sequence))
 }
 
-pub(super) fn dag_request_payload(request: &GraphFetchRequest) -> Vec<u8> {
+pub(super) fn request_payload(request: &GraphFetchRequest) -> Vec<u8> {
     format!(
         "{}:{}:{}:{}",
         request.object_ref.kind(),

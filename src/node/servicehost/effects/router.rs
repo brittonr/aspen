@@ -76,13 +76,14 @@ impl crate::system_extension::FabricEffectPort for Scope {
         &mut self,
         binding: &crate::fabric::CanonicalPortBinding,
         effect: &crate::system_extension::TypedEffectRequest,
-    ) -> crate::fabric::FabricPortResult<crate::system_extension::PortEffectOutput> {
-        let position = self.pending.iter().position(|pending| pending == effect).ok_or_else(|| {
-            crate::fabric::FabricPortError::malformed("effect lacks current native callback admission")
-        })?;
+    ) -> crate::fabric::BoundaryResult<crate::system_extension::PortEffectOutput> {
+        let position =
+            self.pending.iter().position(|pending| pending == effect).ok_or_else(|| {
+                crate::fabric::BoundaryError::malformed("effect lacks current native callback admission")
+            })?;
         let tick = self
             .logical_tick
-            .ok_or_else(|| crate::fabric::FabricPortError::malformed("missing current effect tick"))?;
+            .ok_or_else(|| crate::fabric::BoundaryError::malformed("missing current effect tick"))?;
         // Consume this exact routing permission even if authority or the provider
         // later rejects: native intent/uncertainty owns any explicit recovery.
         self.pending.swap_remove(position);
@@ -95,7 +96,7 @@ impl crate::system_extension::FabricEffectPort for Scope {
                 },
                 tick,
             )
-            .map_err(|_| crate::fabric::FabricPortError::malformed("current scope route authority denied"))?;
+            .map_err(|_| crate::fabric::BoundaryError::malformed("current scope route authority denied"))?;
         crate::system_extension::FabricEffectPort::route(&mut self.runtime, binding, effect)
     }
 }

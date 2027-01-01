@@ -72,7 +72,7 @@ fn coordination_runtime_binds_the_callers_control_group() {
     let other_group_ref = canonical_hash(&other_group).expect("other group ref");
     let base =
         parse_coordination_service_manifest(&coordination_fixture_manifest_value().expect("manifest")).expect("parse");
-    let other_manifest = coordination_service_manifest_value(&CoordinationServiceManifestInput {
+    let other_manifest = coordination_service_manifest_value(&ControlServiceManifestInput {
         service_id: base.service_id,
         services: base.services,
         control_group_ref: other_group_ref.clone(),
@@ -121,7 +121,7 @@ fn live_coordination_clock_samples_a_non_regressing_node_monotonic_basis() {
     assert_eq!(first.time_basis_ref, second.time_basis_ref);
     assert!(second.ticks >= first.ticks);
     crate::codec::validate_content_ref(clock.time_basis_ref()).expect("live basis ref");
-    assert_ne!(clock.time_basis_ref(), coordination_fixture_time_basis_ref());
+    assert_ne!(clock.time_basis_ref(), control_fixture_time_basis_ref());
     let manifest = coordination_fixture_manifest_value().expect("manifest");
     let mut live = new_coordination_runtime(&manifest, clock).expect("live runtime");
     apply_generated_request(

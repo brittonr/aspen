@@ -5,28 +5,28 @@ use super::*;
 const MAX_LINKS_PER_EXECUTED_OPERATION: usize = 2;
 
 #[derive(Debug)]
-pub struct WorldOperatorRun {
+pub struct WorkflowRun {
     pub plan: OpsWorkflowBlueprint,
-    pub request_record: CanonicalWorldOperatorRecord,
-    pub plan_record: CanonicalWorldOperatorRecord,
+    pub request_record: CanonicalWorkflowRecord,
+    pub plan_record: CanonicalWorkflowRecord,
     pub receipt: OpsWorkflowVoucher,
-    pub receipt_record: CanonicalWorldOperatorRecord,
+    pub receipt_record: CanonicalWorkflowRecord,
     pub summary: OpsWorkflowSummary,
-    pub summary_record: CanonicalWorldOperatorRecord,
+    pub summary_record: CanonicalWorkflowRecord,
     pub rendered_summary: String,
 }
 
 // r[impl molten.world_operator.plan]
-pub fn plan_world_operator_request(request: &OpsWorkflowCall) -> molten_node_host::error::Result<WorldOperatorRun> {
+pub fn plan_workflow_request(request: &OpsWorkflowCall) -> molten_node_host::error::Result<WorkflowRun> {
     let plan = core_plan(request)?;
     build_run(request, plan, Vec::new(), None)
 }
 
 // r[impl molten.world_operator.composition]
-pub fn preview_world_operator_with_handlers(
+pub fn preview_workflow_with_handlers(
     request: &OpsWorkflowCall,
     handlers: &mut [&mut dyn WorldOperationHandler],
-) -> molten_node_host::error::Result<WorldOperatorRun> {
+) -> molten_node_host::error::Result<WorkflowRun> {
     validate_handler_registry(handlers)?;
     let plan = core_plan(request)?;
     let mut links = Vec::with_capacity(plan.operations.len());
@@ -50,12 +50,12 @@ pub fn preview_world_operator_with_handlers(
 }
 
 // r[impl molten.world_operator.preview_apply]
-pub fn apply_world_operator_with_handlers(
+pub fn apply_workflow_with_handlers(
     request: &OpsWorkflowCall,
     submitted_plan_ref: &str,
     handlers: &mut [&mut dyn WorldOperationHandler],
     current_facts: &mut dyn WorldOperationCurrentFactsPort,
-) -> molten_node_host::error::Result<WorldOperatorRun> {
+) -> molten_node_host::error::Result<WorkflowRun> {
     validate_handler_registry(handlers)?;
     let plan = core_plan(request)?;
     if submitted_plan_ref != plan.plan_ref {
@@ -65,8 +65,8 @@ pub fn apply_world_operator_with_handlers(
     execute_plan(request, plan, handlers, current_facts)
 }
 
-pub fn publish_world_operator_run(
-    run: &WorldOperatorRun,
+pub fn publish_workflow_run(
+    run: &WorkflowRun,
     port: &mut dyn WorldWorkflowRecordPort,
 ) -> molten_node_host::error::Result<Vec<String>> {
     let records = [
@@ -83,7 +83,7 @@ fn execute_plan(
     plan: OpsWorkflowBlueprint,
     handlers: &mut [&mut dyn WorldOperationHandler],
     current_facts: &mut dyn WorldOperationCurrentFactsPort,
-) -> molten_node_host::error::Result<WorldOperatorRun> {
+) -> molten_node_host::error::Result<WorkflowRun> {
     let mut links = Vec::with_capacity(plan.operations.len().saturating_mul(MAX_LINKS_PER_EXECUTED_OPERATION));
     let mut shell_blocker = None;
     for operation in &plan.operations {
@@ -148,7 +148,7 @@ fn build_run(
     plan: OpsWorkflowBlueprint,
     links: Vec<OpsVoucherLink>,
     shell_blocker: Option<OpsWorkflowBlocker>,
-) -> molten_node_host::error::Result<WorldOperatorRun> {
+) -> molten_node_host::error::Result<WorkflowRun> {
     let receipt = build_ops_workflow_voucher(&plan, links, shell_blocker).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("world workflow receipt denied: {issues:?}"))
     })?;
@@ -158,11 +158,11 @@ fn build_run(
     let rendered_summary = render_ops_workflow_summary(&summary).map_err(|issue| {
         molten_node_host::error::Failure::invalid_harness(format!("world workflow rendering denied: {issue:?}"))
     })?;
-    let request_record = canonical_world_workflow_request(request, &plan)?;
-    let plan_record = canonical_world_workflow_plan(&plan)?;
-    let receipt_record = canonical_world_workflow_receipt(&receipt)?;
-    let summary_record = canonical_world_workflow_summary(&summary)?;
-    Ok(WorldOperatorRun {
+    let request_record = canonical_workflow_request(request, &plan)?;
+    let plan_record = canonical_workflow_plan(&plan)?;
+    let receipt_record = canonical_workflow_receipt(&receipt)?;
+    let summary_record = canonical_workflow_summary(&summary)?;
+    Ok(WorkflowRun {
         plan,
         request_record,
         plan_record,

@@ -20,13 +20,13 @@ pub trait ProtectedSocketService {
         &mut self,
         inbound: super::GatedInbound,
         request: &super::DirectStreamRequest,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<String>;
+    ) -> molten_transport_fabric::fabric::BoundaryResult<String>;
 
     /// Recheck current authority immediately before opening and every frame.
     fn check_current(
         &mut self,
         admitted: &super::direct::AdmittedOperation,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<()>;
+    ) -> molten_transport_fabric::fabric::BoundaryResult<()>;
 
     /// Resolve an already admitted resource through the consumer's protected
     /// capability root. The transport never reconstructs ambient socket paths.
@@ -38,5 +38,5 @@ pub trait ProtectedSocketService {
     fn open(
         &mut self,
         admitted: &super::direct::AdmittedOperation,
-    ) -> impl Future<Output = molten_transport_fabric::fabric::FabricPortResult<tokio::net::UnixStream>> + Send;
+    ) -> impl Future<Output = molten_transport_fabric::fabric::BoundaryResult<tokio::net::UnixStream>> + Send;
 }

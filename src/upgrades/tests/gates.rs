@@ -83,12 +83,14 @@ fn upgrade_plan_requires_valid_source_gate_receipt_content() {
     let missing = upgrade_plan_value(&missing).expect_err("missing source gate denied");
     assert!(missing.to_string().contains("strict Octet source gate"), "{missing}");
 
-    let denied_gate =
-        parse_text(
-            &text(&crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("source gate fixture"))
-                .replacen("<decision \"pass\">", "<decision \"deny\">", 1),
-        )
-        .expect("denied gate parse");
+    let denied_gate = parse_text(
+        &text(&crate::quality::synthetic_clean_lint_receipt_for_tests().expect("source gate fixture")).replacen(
+            "<decision \"pass\">",
+            "<decision \"deny\">",
+            1,
+        ),
+    )
+    .expect("denied gate parse");
     let mut denied = base_input();
     denied.source_gate_receipt_values = vec![denied_gate];
     let denied = upgrade_plan_value(&denied).expect_err("denied source gate rejected");
@@ -102,7 +104,7 @@ fn plan_evidence_binds_the_source_gate_validation_for_its_subject() {
     let input = transcript_plan_input("session-gate-binding", "source gate", "bind the gate validation");
     let gate = source_gate_values().remove(0);
     let validate = |subject_ref: String| {
-        crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
+        crate::quality::verify_tree_lint_check(&crate::quality::SourceCheckValidationInput {
             consumer: "upgrade-plan".to_string(),
             subject_ref,
             receipt_value: Some(gate.clone()),

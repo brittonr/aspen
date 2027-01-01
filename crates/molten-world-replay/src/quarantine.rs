@@ -12,7 +12,7 @@ const CAPSULE_ARITY: usize = 16;
 /// Causal divergence stage identified when replaying a quarantine capsule against a baseline.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[octet::sealed_enum]
-pub enum QuarantineDivergenceStage {
+pub enum IsolationDivergenceStage {
     None,
     Input,
     EffectRequest,
@@ -24,7 +24,7 @@ pub enum QuarantineDivergenceStage {
     StateHash,
 }
 
-impl QuarantineDivergenceStage {
+impl IsolationDivergenceStage {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::None => "none",
@@ -43,14 +43,14 @@ impl QuarantineDivergenceStage {
 /// Fail-closed validation errors when assessing a quarantine replay capsule.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[octet::sealed_enum]
-pub enum QuarantineReplayError {
+pub enum IsolationPlaybackError {
     MalformedCapsule(String),
     UnsupportedSchema(String),
     InvalidRef { field: &'static str, value: String },
     EmptyField(&'static str),
 }
 
-impl std::fmt::Display for QuarantineReplayError {
+impl std::fmt::Display for IsolationPlaybackError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::MalformedCapsule(msg) => write!(f, "malformed quarantine replay capsule: {msg}"),
@@ -61,11 +61,11 @@ impl std::fmt::Display for QuarantineReplayError {
     }
 }
 
-impl std::error::Error for QuarantineReplayError {}
+impl std::error::Error for IsolationPlaybackError {}
 
 /// Expected causal-chain digests supplied by world replay for first-divergence pinpointing.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WorldReplayExpectedTurn {
+pub struct PlaybackExpectedTurn {
     pub input_ref: String,
     pub effect_request_ref: String,
     pub effect_response_ref: String,
@@ -78,7 +78,7 @@ pub struct WorldReplayExpectedTurn {
 
 /// Sealed world-replay assessment of an automatic [`QUARANTINE_CAPSULE_SCHEMA_V1`] emission.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct QuarantineReplayAssessment {
+pub struct IsolationPlaybackAssessment {
     pub capsule_ref: String,
     pub actor_id: String,
     pub node_id: String,
@@ -86,7 +86,7 @@ pub struct QuarantineReplayAssessment {
     pub failed_seq: u64,
     pub reason_kind: String,
     pub reason_detail: String,
-    pub first_divergence: QuarantineDivergenceStage,
+    pub first_divergence: IsolationDivergenceStage,
     pub expected_state_ref: String,
     pub actual_state_ref: String,
     pub safe_to_resume: bool,
@@ -95,20 +95,22 @@ pub struct QuarantineReplayAssessment {
 
 /// Validates and assesses a canonical `actor-quarantine-replay-capsule-v1` record emitted by
 /// `ClusterActorRouter` against a world-replay expected turn baseline.
-pub fn assess_quarantine_replay_capsule(
+pub fn assess_isolation_playback_capsule(
     capsule_value: &preserves::IOValue,
-    expected: &WorldReplayExpectedTurn,
-) -> Result<QuarantineReplayAssessment, QuarantineReplayError> {
+    expected: &PlaybackExpectedTurn,
+) -> Result<IsolationPlaybackAssessment, IsolationPlaybackError> {
     validate_expected(expected)?;
     let capsule_ref = molten_preserves_shell::canonical_hash(capsule_value)
-        .map_err(|e| QuarantineReplayError::MalformedCapsule(e.to_string()))?;
+        .map_err(|e| IsolationPlaybackError::MalformedCapsule(e.to_string()))?;
     let fields = capsule_value
         .collect_simple_record(QUARANTINE_CAPSULE_RECORD_LABEL, Some(CAPSULE_ARITY))
-        .ok_or_else(|| QuarantineReplayError::MalformedCapsule("expected 16-field quarantine capsule record".into()))?;
+        .ok_or_else(|| {
+            IsolationPlaybackError::MalformedCapsule("expected 16-field quarantine capsule record".into())
+        })?;
 
     let schema = read_string(&fields[0], "schema")?;
     if schema != QUARANTINE_CAPSULE_SCHEMA_V1 {
-        return Err(QuarantineReplayError::UnsupportedSchema(schema));
+        return Err(IsolationPlaybackError::UnsupportedSchema(schema));
     }
     let actor_id = read_non_empty(&fields[1], "actor_id")?;
     let node_id = read_non_empty(&fields[2], "node_id")?;
@@ -131,18 +133,18 @@ pub fn assess_quarantine_replay_capsule(
         || expected.after_state_ref != actual_state_ref
         || expected.after_state_ref != expected_state_ref;
     let first_divergence = [
-        (expected.input_ref != input_ref, QuarantineDivergenceStage::Input),
-        (expected.effect_request_ref != effect_request_ref, QuarantineDivergenceStage::EffectRequest),
-        (expected.effect_response_ref != effect_response_ref, QuarantineDivergenceStage::EffectResponse),
-        (expected.policy_decision_ref != policy_decision_ref, QuarantineDivergenceStage::PolicyDecision),
-        (expected.action_ref != action_ref, QuarantineDivergenceStage::Action),
-        (expected.receipt_ref != receipt_ref, QuarantineDivergenceStage::Receipt),
-        (expected.output_ref != output_ref, QuarantineDivergenceStage::Output),
-        (is_state_hash_diverged, QuarantineDivergenceStage::StateHash),
+        (expected.input_ref != input_ref, IsolationDivergenceStage::Input),
+        (expected.effect_request_ref != effect_request_ref, IsolationDivergenceStage::EffectRequest),
+        (expected.effect_response_ref != effect_response_ref, IsolationDivergenceStage::EffectResponse),
+        (expected.policy_decision_ref != policy_decision_ref, IsolationDivergenceStage::PolicyDecision),
+        (expected.action_ref != action_ref, IsolationDivergenceStage::Action),
+        (expected.receipt_ref != receipt_ref, IsolationDivergenceStage::Receipt),
+        (expected.output_ref != output_ref, IsolationDivergenceStage::Output),
+        (is_state_hash_diverged, IsolationDivergenceStage::StateHash),
     ]
     .into_iter()
     .find_map(|(is_diverged, stage)| is_diverged.then_some(stage))
-    .unwrap_or(QuarantineDivergenceStage::None);
+    .unwrap_or(IsolationDivergenceStage::None);
 
     let assessment_digest = compute_assessment_digest(&AssessmentDigestInput {
         capsule_ref: &capsule_ref,
@@ -154,7 +156,7 @@ pub fn assess_quarantine_replay_capsule(
         first_divergence,
     });
 
-    Ok(QuarantineReplayAssessment {
+    Ok(IsolationPlaybackAssessment {
         capsule_ref,
         actor_id,
         node_id,
@@ -177,7 +179,7 @@ struct AssessmentDigestInput<'a> {
     placement_epoch: u64,
     failed_seq: u64,
     reason_kind: &'a str,
-    first_divergence: QuarantineDivergenceStage,
+    first_divergence: IsolationDivergenceStage,
 }
 
 fn compute_assessment_digest(input: &AssessmentDigestInput<'_>) -> String {
@@ -197,7 +199,7 @@ fn compute_assessment_digest(input: &AssessmentDigestInput<'_>) -> String {
     format!("blake3:{}", hasher.finalize().to_hex())
 }
 
-fn validate_expected(expected: &WorldReplayExpectedTurn) -> Result<(), QuarantineReplayError> {
+fn validate_expected(expected: &PlaybackExpectedTurn) -> Result<(), IsolationPlaybackError> {
     let checks = [
         ("expected.input_ref", &expected.input_ref),
         ("expected.effect_request_ref", &expected.effect_request_ref),
@@ -210,7 +212,7 @@ fn validate_expected(expected: &WorldReplayExpectedTurn) -> Result<(), Quarantin
     ];
     for (field, value) in checks {
         if molten_preserves_shell::validate_content_ref(value).is_err() {
-            return Err(QuarantineReplayError::InvalidRef {
+            return Err(IsolationPlaybackError::InvalidRef {
                 field,
                 value: value.clone(),
             });
@@ -222,38 +224,38 @@ fn validate_expected(expected: &WorldReplayExpectedTurn) -> Result<(), Quarantin
 fn read_string(
     value: &preserves::Value<preserves::IOValue>,
     field: &'static str,
-) -> Result<String, QuarantineReplayError> {
+) -> Result<String, IsolationPlaybackError> {
     value
         .as_string()
         .map(|s| s.as_ref().to_string())
-        .ok_or_else(|| QuarantineReplayError::MalformedCapsule(format!("expected string for {field}")))
+        .ok_or_else(|| IsolationPlaybackError::MalformedCapsule(format!("expected string for {field}")))
 }
 
 fn read_non_empty(
     value: &preserves::Value<preserves::IOValue>,
     field: &'static str,
-) -> Result<String, QuarantineReplayError> {
+) -> Result<String, IsolationPlaybackError> {
     let text = read_string(value, field)?;
     if text.is_empty() {
-        return Err(QuarantineReplayError::EmptyField(field));
+        return Err(IsolationPlaybackError::EmptyField(field));
     }
     Ok(text)
 }
 
-fn read_u64(value: &preserves::Value<preserves::IOValue>, field: &'static str) -> Result<u64, QuarantineReplayError> {
+fn read_u64(value: &preserves::Value<preserves::IOValue>, field: &'static str) -> Result<u64, IsolationPlaybackError> {
     value
         .as_u64()
         .and_then(Result::ok)
-        .ok_or_else(|| QuarantineReplayError::MalformedCapsule(format!("expected u64 for {field}")))
+        .ok_or_else(|| IsolationPlaybackError::MalformedCapsule(format!("expected u64 for {field}")))
 }
 
 fn read_ref(
     value: &preserves::Value<preserves::IOValue>,
     field: &'static str,
-) -> Result<String, QuarantineReplayError> {
+) -> Result<String, IsolationPlaybackError> {
     let text = read_string(value, field)?;
     if molten_preserves_shell::validate_content_ref(&text).is_err() {
-        return Err(QuarantineReplayError::InvalidRef { field, value: text });
+        return Err(IsolationPlaybackError::InvalidRef { field, value: text });
     }
     Ok(text)
 }

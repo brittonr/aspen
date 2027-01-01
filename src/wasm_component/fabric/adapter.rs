@@ -75,7 +75,7 @@ pub struct SessionConfig {
 /// Live `molten.wasm.component.fabric.v1` hostcall session enforcing pure policy admission,
 /// reservation-before-effect, independent host-future cancellation, and permanent poisoning.
 pub struct HostSession {
-    policy: molten_wasm_policy_core::fabric::session::Policy,
+    policy: molten_wasm_policy_core::fabric::session::Engine,
     effect_log: std::sync::Arc<dyn super::ports::EffectLogPort>,
     host_port: std::sync::Arc<dyn super::ports::FabricHostPort>,
     cancellation: CancellationOwner,
@@ -84,7 +84,7 @@ pub struct HostSession {
 impl HostSession {
     pub fn new(config: SessionConfig) -> Self {
         Self {
-            policy: molten_wasm_policy_core::fabric::session::Policy::new(
+            policy: molten_wasm_policy_core::fabric::session::Engine::new(
                 config.active_fence,
                 config.budget,
                 config.capabilities,
@@ -95,7 +95,7 @@ impl HostSession {
         }
     }
 
-    pub const fn policy(&self) -> &molten_wasm_policy_core::fabric::session::Policy {
+    pub const fn policy(&self) -> &molten_wasm_policy_core::fabric::session::Engine {
         &self.policy
     }
 

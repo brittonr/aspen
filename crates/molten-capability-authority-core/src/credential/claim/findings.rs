@@ -9,7 +9,7 @@ use crate::prelude::*;
 
 /// Why a claim's admission must deny, unsorted; empty when every proof path is present.
 pub(super) fn admission_diagnostics<V>(input: &AdmissionInput<V>, selector_ref: &str) -> Result<Vec<String>> {
-    let request = super::capability_request(RequestInput {
+    let request = super::grant_request(RequestInput {
         holder_ref: &input.claim.holder_ref,
         session_ref: &input.claim.session_ref,
         context_ref: &input.claim.context_ref,
@@ -26,14 +26,14 @@ pub(super) fn admission_diagnostics<V>(input: &AdmissionInput<V>, selector_ref: 
         || request.ability != CLAIM_ATTEST_ABILITY
         || request.scope != input.claim.claim_kind;
     let mut diagnostics = Vec::new();
-    diagnostics.extend(capability_path_diagnostic(input));
+    diagnostics.extend(grant_path_diagnostic(input));
     diagnostics.extend(failed_findings(proof_checks(input)));
     diagnostics.extend(failed_findings([(is_request_mismatched, "claim-capability-request-mismatch")]));
     validate_admission_refs(input)?;
     Ok(diagnostics)
 }
 
-fn capability_path_diagnostic<V>(input: &AdmissionInput<V>) -> Option<String> {
+fn grant_path_diagnostic<V>(input: &AdmissionInput<V>) -> Option<String> {
     let diagnostic = match input.capability_admission.as_ref() {
         Some(admission) if admission.decision == DECISION_PASS => {
             admission.admitted_token_refs.is_empty().then_some("claim-capability-admission-has-no-token")?

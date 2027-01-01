@@ -196,12 +196,11 @@ pub(super) fn logical_profile() -> crate::failures::Result<molten_core::world_co
 /// Capture one world commit through the production capture shell into the
 /// durable local world-commit store.
 pub(super) fn capture(
-    store: &mut crate::world_commit::LocalWorldCommitStore,
+    store: &mut crate::world_commit::LocalRevisionArchive,
     world: &CommittedState,
     parents: Vec<molten_core::world_commit::WorldCommitRef>,
-) -> crate::failures::Result<(crate::world_commit::CanonicalWorldCommit, crate::world_commit::CanonicalCaptureReceipt)>
-{
-    let input = crate::world_commit::CaptureShellInput {
+) -> crate::failures::Result<(crate::world_commit::CanonicalRevision, crate::world_commit::CanonicalCaptureReceipt)> {
+    let input = crate::world_commit::CaptureInput {
         version: molten_core::world_commit::RevisionVersion::V1,
         profile: logical_profile()?,
         parents,
@@ -211,7 +210,7 @@ pub(super) fn capture(
     let mut roots = CommittedRoots {
         materials: world.root_materials()?,
     };
-    let execution = crate::world_commit::capture_world_commit(&input, &mut roots, store, &mut ImmutableRoots)?;
+    let execution = crate::world_commit::capture_revision(&input, &mut roots, store, &mut ImmutableRoots)?;
     store.write_capture_receipt(&execution.receipt)?;
     let commit = execution
         .commit
@@ -221,14 +220,19 @@ pub(super) fn capture(
 
 pub(super) fn commit_store(
     root: &crate::node_state::DirectoryRoot,
-) -> crate::failures::Result<crate::world_commit::LocalWorldCommitStore> {
-    crate::world_commit::LocalWorldCommitStore::open(&root.namespace(crate::node_state::NamespaceKind::Storage)?)
+) -> crate::failures::Result<crate::world_commit::LocalRevisionArchive> {
+    crate::world_commit::LocalRevisionArchive::open(&root.namespace(crate::node_state::NamespaceKind::Storage)?)
 }
 
 /// The world-commit bounds the producers capture and parse under: the
 /// molten-core defaults, spelled out.
 pub(super) fn commit_bounds() -> molten_core::world_commit::RevisionBounds {
-    molten_core::world_commit::RevisionBounds::default()
+    molten_core::world_commit::RevisionBounds {
+        max_parents: molten_core::world_commit::MAX_WORLD_COMMIT_PARENTS,
+        max_roots: molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS,
+        max_revision_fences: molten_core::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
+        max_closure_objects: molten_core::world_commit::MAX_WORLD_COMMIT_CLOSURE_OBJECTS,
+    }
 }
 
 /// Root observations of one committed runtime state. A committed turn image is
@@ -241,17 +245,17 @@ impl WorldRootObservationPort for CommittedRoots {
     fn observe_root(
         &mut self,
         kind: molten_core::world_commit::RootKind,
-    ) -> std::result::Result<crate::world_commit::ObservedRootMaterial, crate::world_commit::WorldCommitPortError> {
+    ) -> std::result::Result<crate::world_commit::ObservedRootMaterial, crate::world_commit::RevisionPortError> {
         let bytes = self
             .materials
             .get(&kind)
             .cloned()
-            .ok_or_else(|| crate::world_commit::WorldCommitPortError::new("missing-runtime-root", kind.as_str()))?;
+            .ok_or_else(|| crate::world_commit::RevisionPortError::new("missing-runtime-root", kind.as_str()))?;
         let is_schema_validated = crate::codec::strict_canonical_decode(&bytes).is_ok();
         let root =
             molten_core::world_commit::RevisionRootRef::parse(kind, crate::codec::content_ref_from_bytes(&bytes))
                 .map_err(|error| {
-                    crate::world_commit::WorldCommitPortError::new("runtime-root-ref", format!("{error:?}"))
+                    crate::world_commit::RevisionPortError::new("runtime-root-ref", format!("{error:?}"))
                 })?;
         Ok(crate::world_commit::ObservedRootMaterial {
             observation: molten_core::world_commit::RootObservation {
@@ -273,12 +277,11 @@ impl WorldRevisionRecheckPort for ImmutableRoots {
     fn recheck_revision(
         &mut self,
         fence: &molten_core::world_commit::RevisionFence,
-    ) -> std::result::Result<molten_core::world_commit::RevisionRecheck, crate::world_commit::WorldCommitPortError>
-    {
-        Err(crate::world_commit::WorldCommitPortError::new("unexpected-revision-fence", fence.source_id.clone()))
+    ) -> std::result::Result<molten_core::world_commit::RevisionRecheck, crate::world_commit::RevisionPortError> {
+        Err(crate::world_commit::RevisionPortError::new("unexpected-revision-fence", fence.source_id.clone()))
     }
 }
 
-pub(super) fn store_error(error: crate::world_commit::WorldCommitPortError) -> crate::failures::Failure {
+pub(super) fn store_error(error: crate::world_commit::RevisionPortError) -> crate::failures::Failure {
     super::invalid(format!("world-commit store: {error}"))
 }

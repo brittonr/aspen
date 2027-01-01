@@ -283,7 +283,7 @@ fn hostcalls_required_by_steps(suite: &super::super::model::Suite, actor_id: &st
     let mut hostcalls = std::collections::BTreeSet::new();
     for step in &suite.steps {
         if step.primary_actor() == actor_id {
-            hostcalls.insert(crate::testbed::nucleus::AdmissionRequest::from_step(step).action.as_str());
+            hostcalls.insert(crate::testbed::nucleus::GateRequest::from_step(step).action.as_str());
         }
     }
     hostcalls.into_iter().map(str::to_string).collect()

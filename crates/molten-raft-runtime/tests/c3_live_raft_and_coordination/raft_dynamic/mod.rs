@@ -13,8 +13,8 @@ mod recovery;
 use super::support::*;
 
 pub(super) fn step_heartbeat(
-    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
-    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::GroupClusterManager>,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
     leader: &str,
 ) -> TestResult<()> {
     let hb = hosts
@@ -26,11 +26,11 @@ pub(super) fn step_heartbeat(
 }
 
 pub(super) fn commit_reconfig(
-    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
-    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::GroupClusterManager>,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
     req_label: &str,
     change: molten_raft_runtime::molten_raft_core::reconfig::ConfigChange,
-) -> TestResult<molten_raft_runtime::MultiRaftReconfigReceipt> {
+) -> TestResult<molten_raft_runtime::GroupReconfigReceipt> {
     let auth = auth_for(group_id);
     let (receipt, step) = hosts
         .get_mut(NODE_A)
@@ -43,7 +43,7 @@ pub(super) fn commit_reconfig(
 }
 
 pub(super) struct LearnerOnboard<'a> {
-    pub(super) group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    pub(super) group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
     pub(super) learner_id: &'a str,
     pub(super) voters: &'a [&'a str],
     pub(super) snap_bytes: &'a [u8],
@@ -51,9 +51,9 @@ pub(super) struct LearnerOnboard<'a> {
 }
 
 pub(super) fn onboard_learner_with_snapshot(
-    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::GroupClusterManager>,
     spec: &LearnerOnboard<'_>,
-    mut learner_host: molten_raft_runtime::MultiRaftNodeHost,
+    mut learner_host: molten_raft_runtime::GroupClusterManager,
 ) -> TestResult<()> {
     let _ = hosts
         .get_mut(NODE_A)
@@ -70,7 +70,7 @@ pub(super) fn onboard_learner_with_snapshot(
         bad_bundle.bytes = b"corrupted-bytes".to_vec();
         assert!(matches!(
             molten_raft_runtime::multiraft::verify_learner_snapshot_bundle(spec.learner_id, &bad_bundle),
-            Err(molten_raft_runtime::MultiRaftRuntimeError::LearnerSnapshotDigestMismatch { .. })
+            Err(molten_raft_runtime::GroupHostError::LearnerSnapshotDigestMismatch { .. })
         ));
     }
     let _ = learner_host
@@ -93,8 +93,8 @@ struct ScaleThreeToFourResult {
 }
 
 fn scale_three_to_four(
-    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
-    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::GroupClusterManager>,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
     dir_d: &tempfile::TempDir,
 ) -> TestResult<ScaleThreeToFourResult> {
     let auth = auth_for(group_id);
@@ -116,8 +116,8 @@ fn scale_three_to_four(
     );
     let is_overlap_denied = matches!(
         overlap,
-        Err(molten_raft_runtime::MultiRaftRuntimeError::Router(
-            molten_raft_runtime::molten_raft_core::multiraft::MultiRaftError::Replica(
+        Err(molten_raft_runtime::GroupHostError::Router(
+            molten_raft_runtime::molten_raft_core::multiraft::GroupRouterError::Replica(
                 molten_raft_runtime::molten_raft_core::denial::ReplicaError::Denied(
                     "dynamic Raft allows at most one uncommitted configuration change in flight"
                 )
@@ -135,11 +135,11 @@ fn scale_three_to_four(
         &auth,
     );
     let is_early_promote_denied =
-        matches!(early_promote, Err(molten_raft_runtime::MultiRaftRuntimeError::LearnerNotCaughtUp { .. }));
+        matches!(early_promote, Err(molten_raft_runtime::GroupHostError::LearnerNotCaughtUp { .. }));
     assert!(is_early_promote_denied, "expected LearnerNotCaughtUp, got {early_promote:?}");
 
-    let host_d = molten_raft_runtime::MultiRaftNodeHost::new(
-        molten_raft_runtime::MultiRaftRedbStore::open(dir_d.path()).map_err(|e| e.to_string())?,
+    let host_d = molten_raft_runtime::GroupClusterManager::new(
+        molten_raft_runtime::GroupRedbStore::open(dir_d.path()).map_err(|e| e.to_string())?,
     );
     onboard_learner_with_snapshot(
         hosts,
@@ -169,7 +169,7 @@ fn scale_three_to_four(
 
 #[test]
 fn dynamic_3_4_5_4_3_reconfig_restart_stale_term_and_negative_controls() -> TestResult<()> {
-    let group_id = molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane;
+    let group_id = molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId::ControlPlane;
     let auth = auth_for(group_id);
     let mut hosts = build_dynamic_cluster(group_id, &[NODE_A, NODE_B, NODE_C])?;
     let neg = guards::verify_initial_negative_controls(&mut hosts, group_id, &auth)?;

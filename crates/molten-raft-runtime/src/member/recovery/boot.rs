@@ -1,5 +1,5 @@
 //! Startup profile/membership validation and Redb metadata/hard-state recovery for
-//! [`crate::member::RaftNode`].
+//! [`crate::member::ConsensusNode`].
 
 use molten_raft_core::identity::ReplicaIdentity as _;
 
@@ -8,9 +8,9 @@ use crate::member::RaftStateMachine;
 pub(in crate::member) struct RecoveredStartupState {
     pub(in crate::member) voter_list: Vec<String>,
     pub(in crate::member) command_schema_ref: String,
-    pub(in crate::member) identity: crate::naming::MoltenRaftIdentity,
+    pub(in crate::member) identity: crate::naming::ClusterNodeIdentity,
     pub(in crate::member) replica: molten_raft_core::model::ReplicaState,
-    pub(in crate::member) store: crate::storage::RedbRaftStore,
+    pub(in crate::member) store: crate::storage::RedbLogStore,
     pub(in crate::member) payloads: std::collections::BTreeMap<String, Vec<u8>>,
     pub(in crate::member) has_genesis_seed: bool,
     pub(in crate::member) seeded: bool,
@@ -22,7 +22,7 @@ pub(in crate::member) struct RecoveredStartupState {
 }
 
 fn build_validated_profile_and_membership(
-    config: &crate::member::RaftNodeConfig,
+    config: &crate::member::ConsensusNodeConfig,
 ) -> Result<
     (
         Vec<String>,
@@ -30,7 +30,7 @@ fn build_validated_profile_and_membership(
         molten_raft_core::model::ReplicaProfile,
         molten_raft_core::model::StaticMembership,
     ),
-    crate::member::RuntimeError,
+    crate::member::NodeError,
 > {
     let mut all_voters: std::collections::BTreeSet<String> = config.peers.keys().cloned().collect();
     all_voters.insert(config.node_id.clone());
@@ -39,7 +39,7 @@ fn build_validated_profile_and_membership(
         3 => molten_raft_core::model::StaticVoterCount::Three,
         5 => molten_raft_core::model::StaticVoterCount::Five,
         other => {
-            return Err(crate::member::RuntimeError::Config(format!(
+            return Err(crate::member::NodeError::Config(format!(
                 "molten-raft-core requires 3 or 5 voters, got {other}"
             )));
         }
@@ -47,7 +47,7 @@ fn build_validated_profile_and_membership(
     if let Some(pref) = &config.preferred_leader
         && !voter_list.contains(pref)
     {
-        return Err(crate::member::RuntimeError::Config(format!("preferred_leader '{pref}' is not in voter set")));
+        return Err(crate::member::NodeError::Config(format!("preferred_leader '{pref}' is not in voter set")));
     }
 
     let group_binding_ref = crate::naming::labeled_ref("molten-raft-group", &config.group_name);
@@ -80,7 +80,7 @@ fn build_validated_profile_and_membership(
         max_effects_per_step: crate::member::EFFECT_LIMIT,
     };
     molten_raft_core::admission::validate_profile(&profile, voter_count)
-        .map_err(|err| crate::member::RuntimeError::Config(format!("invalid profile: {err:?}")))?;
+        .map_err(|err| crate::member::NodeError::Config(format!("invalid profile: {err:?}")))?;
 
     let binding = molten_raft_core::admission::MembershipBinding {
         membership_ref: &membership_ref,
@@ -96,7 +96,7 @@ fn build_validated_profile_and_membership(
         },
         &binding,
     )
-    .map_err(|err| crate::member::RuntimeError::Config(format!("invalid membership: {err:?}")))?;
+    .map_err(|err| crate::member::NodeError::Config(format!("invalid membership: {err:?}")))?;
     Ok((voter_list, command_schema_ref, profile, membership))
 }
 
@@ -110,7 +110,7 @@ struct RecoveredHardStateFlags {
 }
 
 fn populate_hard_state_fields(
-    config: &crate::member::RaftNodeConfig,
+    config: &crate::member::ConsensusNodeConfig,
     replica: &mut molten_raft_core::model::ReplicaState,
     loaded: crate::storage::LoadedStoreMetadata,
     hard: crate::storage::PersistedHardState,
@@ -153,11 +153,11 @@ fn populate_hard_state_fields(
 }
 
 fn hydrate_replica_from_hard_state(
-    config: &crate::member::RaftNodeConfig,
-    identity: &crate::naming::MoltenRaftIdentity,
+    config: &crate::member::ConsensusNodeConfig,
+    identity: &crate::naming::ClusterNodeIdentity,
     replica: &mut molten_raft_core::model::ReplicaState,
     mut loaded: crate::storage::LoadedStoreMetadata,
-) -> Result<RecoveredHardStateFlags, crate::member::RuntimeError> {
+) -> Result<RecoveredHardStateFlags, crate::member::NodeError> {
     if let Some(hard) = loaded.hard_state.take() {
         let rebuild_cause = hard.rebuild_cause;
         let flags = populate_hard_state_fields(config, replica, loaded, hard);
@@ -166,10 +166,10 @@ fn hydrate_replica_from_hard_state(
             let round_ref =
                 crate::naming::labeled_ref("rebuild", &format!("{}-{}", config.node_id, replica.current_term));
             *replica = molten_raft_core::transition::begin_rebuild(replica, cause.into(), round_ref, identity)
-                .map_err(|err| crate::member::RuntimeError::Storage(format!("resume rebuild: {err:?}")))?;
+                .map_err(|err| crate::member::NodeError::Storage(format!("resume rebuild: {err:?}")))?;
         } else {
             molten_raft_core::transition::validate_recovered_replica_state(replica, identity)
-                .map_err(|err| crate::member::RuntimeError::Storage(format!("validate recovered state: {err:?}")))?;
+                .map_err(|err| crate::member::NodeError::Storage(format!("validate recovered state: {err:?}")))?;
         }
         return Ok(flags);
     }
@@ -186,7 +186,7 @@ fn hydrate_replica_from_hard_state(
             round_ref,
             identity,
         )
-        .map_err(|err| crate::member::RuntimeError::Storage(format!("begin empty rebuild: {err:?}")))?;
+        .map_err(|err| crate::member::NodeError::Storage(format!("begin empty rebuild: {err:?}")))?;
     }
     Ok(RecoveredHardStateFlags {
         is_seeded,
@@ -200,8 +200,8 @@ fn hydrate_replica_from_hard_state(
 
 fn rebuild_completed_requests_and_timer(
     replica: &mut molten_raft_core::model::ReplicaState,
-    identity: &crate::naming::MoltenRaftIdentity,
-) -> Result<(), crate::member::RuntimeError> {
+    identity: &crate::naming::ClusterNodeIdentity,
+) -> Result<(), crate::member::NodeError> {
     let window_floor = replica.last_applied.saturating_sub(replica.profile.request_retention_entries).saturating_add(1);
     let last_applied = replica.last_applied;
     let snapshot_completed = replica.snapshot.iter().flat_map(|snap| {
@@ -224,27 +224,27 @@ fn rebuild_completed_requests_and_timer(
             term: replica.current_term,
             sequence: replica.election_timer_sequence,
         })
-        .map_err(|err| crate::member::RuntimeError::Storage(format!("timer ref: {err:?}")))?;
+        .map_err(|err| crate::member::NodeError::Storage(format!("timer ref: {err:?}")))?;
     Ok(())
 }
 
 pub(in crate::member) fn recover_startup_state(
-    config: &crate::member::RaftNodeConfig,
+    config: &crate::member::ConsensusNodeConfig,
     state_machine: &std::sync::Arc<dyn RaftStateMachine>,
-) -> Result<RecoveredStartupState, crate::member::RuntimeError> {
+) -> Result<RecoveredStartupState, crate::member::NodeError> {
     let (voter_list, command_schema_ref, profile, membership) = build_validated_profile_and_membership(config)?;
     let store = match &config.state_dir {
-        Some(dir) => crate::storage::RedbRaftStore::open(dir)?,
-        None => crate::storage::RedbRaftStore::in_memory()?,
+        Some(dir) => crate::storage::RedbLogStore::open(dir)?,
+        None => crate::storage::RedbLogStore::in_memory()?,
     };
     let mut loaded = store.load_metadata()?;
     let payloads = std::mem::take(&mut loaded.payloads);
     let has_genesis_seed = loaded.has_genesis_seed;
-    let identity = crate::naming::MoltenRaftIdentity;
+    let identity = crate::naming::ClusterNodeIdentity;
 
     let mut replica =
         molten_raft_core::admission::initial_state(config.node_id.clone(), membership, profile, &identity)
-            .map_err(|err| crate::member::RuntimeError::Config(format!("init replica state: {err:?}")))?;
+            .map_err(|err| crate::member::NodeError::Config(format!("init replica state: {err:?}")))?;
     let mut flags = hydrate_replica_from_hard_state(config, &identity, &mut replica, loaded)?;
 
     super::apply::replay_recovered_state_machine(

@@ -86,7 +86,10 @@ pub fn evaluate_secret_cleanup_admission(input: &SecretCleanupInput) -> Result<S
         diagnostics.push("secret cleanup requires policy evidence".to_string());
     }
     let diagnostics = bounded_diagnostics(diagnostics, DIAGNOSTICS_LABEL)?;
-    Ok(settle(diagnostics, false, false, true))
+    Ok(settle(diagnostics, SettlementGrants {
+        is_cleanup_requested: true,
+        ..SettlementGrants::default()
+    }))
 }
 
 fn is_cleanup_pass(receipt: &Receipt, secret_ref: &str) -> bool {

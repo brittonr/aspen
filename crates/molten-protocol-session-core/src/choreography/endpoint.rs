@@ -8,14 +8,14 @@
 use crate::prelude::*;
 type Local = super::Local;
 type LocalBranch = super::LocalBranch;
-type ProtocolRegistries = crate::manifest::ProtocolRegistries;
-type Result<T, E = crate::denial::ProtocolError> = crate::denial::Result<T, E>;
+type SymbolRegistries = crate::manifest::SymbolRegistries;
+type Result<T, E = crate::denial::KernelError> = crate::denial::Result<T, E>;
 
 const MAX_PROTOCOL_ITEMS: usize = crate::rules::MAX_PROTOCOL_ITEMS;
 const MAX_PROTOCOL_STEPS: usize = crate::rules::MAX_PROTOCOL_STEPS;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolLocalAction {
+pub struct LocalAction {
     /// `send` or `recv`.
     pub direction: String,
     pub peer: String,
@@ -24,26 +24,23 @@ pub struct ProtocolLocalAction {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolLocalBranch {
+pub struct LocalArm {
     pub label: String,
-    pub actions: Vec<ProtocolLocalAction>,
+    pub actions: Vec<LocalAction>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ProtocolLocalTerminal {
+pub enum LocalTerminal {
     End,
-    InternalChoice(Vec<ProtocolLocalBranch>),
-    Offer {
-        from_role: String,
-        branches: Vec<ProtocolLocalBranch>,
-    },
+    InternalChoice(Vec<LocalArm>),
+    Offer { from_role: String, branches: Vec<LocalArm> },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolLocalState {
-    pub actions: Vec<ProtocolLocalAction>,
-    pub terminal: ProtocolLocalTerminal,
+pub struct LocalState {
+    pub actions: Vec<LocalAction>,
+    pub terminal: LocalTerminal,
 }
 
 /// Where a linear action prefix stops.
@@ -71,24 +68,24 @@ const BRANCH_PREFIX: PrefixLabels = PrefixLabels {
 };
 
 /// The endpoint-local state of a projected choreography, with registry ids resolved to names.
-pub fn local_state(local: &Local, registries: &ProtocolRegistries) -> Result<ProtocolLocalState> {
+pub fn local_state(local: &Local, registries: &SymbolRegistries) -> Result<LocalState> {
     let (actions, tail) = action_prefix(local, registries, &STATE_PREFIX)?;
     let terminal = match tail {
-        Tail::End => ProtocolLocalTerminal::End,
-        Tail::InternalChoice(branches) => ProtocolLocalTerminal::InternalChoice(local_branches(branches, registries)?),
-        Tail::Offer(from, branches) => ProtocolLocalTerminal::Offer {
+        Tail::End => LocalTerminal::End,
+        Tail::InternalChoice(branches) => LocalTerminal::InternalChoice(local_branches(branches, registries)?),
+        Tail::Offer(from, branches) => LocalTerminal::Offer {
             from_role: crate::manifest::registry_name(&registries.roles, from, "offer from role")?,
             branches: local_branches(branches, registries)?,
         },
     };
-    Ok(ProtocolLocalState { actions, terminal })
+    Ok(LocalState { actions, terminal })
 }
 
-fn local_branches(branches: &[LocalBranch], registries: &ProtocolRegistries) -> Result<Vec<ProtocolLocalBranch>> {
+fn local_branches(branches: &[LocalBranch], registries: &SymbolRegistries) -> Result<Vec<LocalArm>> {
     crate::rules::ensure_count_at_most(branches.len(), MAX_PROTOCOL_ITEMS, "projected local branches")?;
     let mut local_branches = Vec::with_capacity(branches.len());
     for branch in branches {
-        local_branches.push(ProtocolLocalBranch {
+        local_branches.push(LocalArm {
             label: crate::manifest::registry_name(&registries.labels, branch.label, "local branch label")?,
             actions: linear_actions(&branch.body, registries)?,
         });
@@ -96,24 +93,24 @@ fn local_branches(branches: &[LocalBranch], registries: &ProtocolRegistries) -> 
     Ok(local_branches)
 }
 
-fn linear_actions(local: &Local, registries: &ProtocolRegistries) -> Result<Vec<ProtocolLocalAction>> {
+fn linear_actions(local: &Local, registries: &SymbolRegistries) -> Result<Vec<LocalAction>> {
     let (actions, tail) = action_prefix(local, registries, &BRANCH_PREFIX)?;
     match tail {
         Tail::End => Ok(actions),
         Tail::InternalChoice(_) => {
-            Err(crate::denial::ProtocolError::artifact("nested internal choice projection is unsupported"))
+            Err(crate::denial::KernelError::artifact("nested internal choice projection is unsupported"))
         }
-        Tail::Offer(..) => Err(crate::denial::ProtocolError::artifact("nested offer projection is unsupported")),
+        Tail::Offer(..) => Err(crate::denial::KernelError::artifact("nested offer projection is unsupported")),
     }
 }
 
 #[octet::sealed_enum]
 enum PrefixStep<'a> {
-    Action(ProtocolLocalAction, &'a Local),
+    Action(LocalAction, &'a Local),
     Stop(Tail<'a>),
 }
 
-fn next_prefix_step<'a>(current: &'a Local, registries: &ProtocolRegistries) -> Result<PrefixStep<'a>> {
+fn next_prefix_step<'a>(current: &'a Local, registries: &SymbolRegistries) -> Result<PrefixStep<'a>> {
     let (direction, peer, label, payload_tag, next) = match current {
         Local::End => return Ok(PrefixStep::Stop(Tail::End)),
         Local::InternalChoice { branches } => return Ok(PrefixStep::Stop(Tail::InternalChoice(branches))),
@@ -132,7 +129,7 @@ fn next_prefix_step<'a>(current: &'a Local, registries: &ProtocolRegistries) -> 
         } => ("recv", *peer, *label, *payload_tag, next),
     };
     Ok(PrefixStep::Action(
-        ProtocolLocalAction {
+        LocalAction {
             direction: direction.to_string(),
             peer: crate::manifest::registry_name(&registries.roles, peer, "local action peer")?,
             label: crate::manifest::registry_name(&registries.labels, label, "local action label")?,
@@ -145,9 +142,9 @@ fn next_prefix_step<'a>(current: &'a Local, registries: &ProtocolRegistries) -> 
 /// The send and receive actions leading `local`, and the terminal they stop at.
 fn action_prefix<'a>(
     local: &'a Local,
-    registries: &ProtocolRegistries,
+    registries: &SymbolRegistries,
     labels: &PrefixLabels,
-) -> Result<(Vec<ProtocolLocalAction>, Tail<'a>)> {
+) -> Result<(Vec<LocalAction>, Tail<'a>)> {
     let mut actions = Vec::with_capacity(MAX_PROTOCOL_STEPS.min(16));
     let mut current = local;
     for _step in 0..=MAX_PROTOCOL_STEPS {
@@ -160,5 +157,5 @@ fn action_prefix<'a>(
             }
         }
     }
-    Err(crate::denial::ProtocolError::artifact(labels.overflow))
+    Err(crate::denial::KernelError::artifact(labels.overflow))
 }

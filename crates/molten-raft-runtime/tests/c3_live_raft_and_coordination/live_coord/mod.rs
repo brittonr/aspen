@@ -85,7 +85,7 @@ async fn start_distinct_process_nodes(work: &std::path::Path) -> TestResult<Dist
     assert_ne!(child_b.ready.pid, child_c.ready.pid);
 
     let key = molten_raft_runtime::ClusterKey::from_secret(&[secret_seed; 32]).map_err(|e| e.to_string())?;
-    let node_a = molten_raft_runtime::ReplicatedCoordinationBackend::start(molten_raft_runtime::RaftNodeConfig {
+    let node_a = molten_raft_runtime::ReplicatedCoordinationBackend::start(molten_raft_runtime::ConsensusNodeConfig {
         group_name: "c3-mp-coord".to_owned(),
         command_schema: "aspen.coordination.v1".to_owned(),
         node_id: "mp-a".to_owned(),

@@ -39,10 +39,10 @@ fn require_binding_match<V>(
     request: &EffectHandleRequest<'_>,
 ) -> Result<()> {
     if handle.handler_binding_ref != handler.binding_ref {
-        return Err(AuthorityError::Denied("effect handle does not bind the supplied handler binding"));
+        return Err(KernelError::Denied("effect handle does not bind the supplied handler binding"));
     }
     if handle.kind != request.kind {
-        return Err(AuthorityError::HandleKindMismatch {
+        return Err(KernelError::HandleKindMismatch {
             actual: handle.kind.clone(),
             expected: String::from(request.kind),
         });
@@ -57,7 +57,7 @@ fn require_operation(operations: &[String], operation: &str, holder: &'static st
     if operations.iter().any(|candidate| candidate == operation) {
         return Ok(());
     }
-    Err(AuthorityError::OperationNotAdmitted {
+    Err(KernelError::OperationNotAdmitted {
         holder,
         operation: String::from(operation),
     })
@@ -71,7 +71,7 @@ fn require_scope_match(scope: &EffectScope, request: &EffectHandleRequest<'_>, h
         ("turn", scope.turn_ref.as_deref() == request.turn_ref),
     ];
     match axes.into_iter().find(|(_, is_match)| !is_match) {
-        Some((axis, _)) => Err(AuthorityError::ScopeMismatch { holder, axis }),
+        Some((axis, _)) => Err(KernelError::ScopeMismatch { holder, axis }),
         None => Ok(()),
     }
 }
@@ -129,7 +129,7 @@ fn require_remote_proxy_bounds<V>(handle: &EffectHandle<V>) -> Result<()> {
 /// The denial of the first check that does not hold.
 fn first_denial<const N: usize>(checks: [(bool, &'static str); N]) -> Result<()> {
     match checks.into_iter().find(|(is_holding, _)| !is_holding) {
-        Some((_, denial)) => Err(AuthorityError::Denied(denial)),
+        Some((_, denial)) => Err(KernelError::Denied(denial)),
         None => Ok(()),
     }
 }

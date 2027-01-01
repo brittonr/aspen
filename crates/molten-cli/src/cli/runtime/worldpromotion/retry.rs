@@ -10,7 +10,7 @@ pub(super) struct RetryPlanArguments<'a> {
 }
 
 pub(super) fn retry_plan(arguments: RetryPlanArguments<'_>) -> molten::failures::Result<()> {
-    let operator = molten::world_promotion::read_promotion_grant(arguments.authority, arguments.trusted_signer)?;
+    let operator = molten::world_promotion::read_rollout_grant(arguments.authority, arguments.trusted_signer)?;
     let mut store = super::open_store(arguments.state_root)?;
     let request = super::read_request(arguments.request_path)?;
     let reservation_ref =

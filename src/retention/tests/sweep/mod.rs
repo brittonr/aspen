@@ -43,14 +43,18 @@ fn forged_execution_value(input: &ForgedExecutionInput<'_>) -> preserves::IOValu
         crate::codec::record("tombstone", vec![optional_ref_record(input.tombstone_ref)]),
         crate::codec::record("diagnostics", vec![text_sequence(input.diagnostics)]),
         checks_record(&[
-            ("apply-ref-required", molten_retention_core::vocab::pass_or_deny(input.apply_ref.is_some())),
-            ("apply-decision-pass", molten_retention_core::vocab::pass_or_deny(input.decision == "pass")),
-            ("apply-plan-unchanged", molten_retention_core::vocab::pass_or_deny(has_unchanged_plan)),
+            ("apply-ref-required", if input.apply_ref.is_some() { "pass" } else { "deny" }),
+            ("apply-decision-pass", if input.decision == "pass" { "pass" } else { "deny" }),
+            ("apply-plan-unchanged", if has_unchanged_plan { "pass" } else { "deny" }),
             (
                 "retention-receipt-bound",
-                molten_retention_core::vocab::pass_or_deny(input.retention_receipt_ref.is_some()),
+                if input.retention_receipt_ref.is_some() {
+                    "pass"
+                } else {
+                    "deny"
+                },
             ),
-            ("tombstone-bound", molten_retention_core::vocab::pass_or_deny(has_tombstone_binding)),
+            ("tombstone-bound", if has_tombstone_binding { "pass" } else { "deny" }),
             ("execute-gate-is-not-authority", "pass"),
             ("normal-admission-still-required", "pass"),
             ("remote-clearance-import-still-required", "pass"),

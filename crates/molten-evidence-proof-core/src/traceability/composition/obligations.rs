@@ -15,17 +15,17 @@ const AGGREGATE_DIAGNOSTICS: &str = "aggregate proof diagnostics";
 /// Composes obligations over one subject; a missing, duplicate, misdirected or wrongly decided
 /// obligation denies the manifest.
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
-pub fn build_aggregate_proof_manifest(input: &AggregateProofInput) -> Result<AggregateProofManifest> {
+pub fn build_aggregate_manifest(input: &AggregateInput) -> Result<AggregateManifest> {
     validate_text("aggregate proof manifest id", &input.manifest_id)?;
     validate_ref(&input.subject_ref, "aggregate proof subject")?;
     ensure_count_at_most(input.obligations.len(), MAX_PROOF_OBLIGATIONS, "proof obligations")?;
-    let mut diagnostics = aggregate_proof_diagnostics(input)?;
+    let mut diagnostics = aggregate_diagnostics(input)?;
     diagnostics.sort();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let mut obligations = input.obligations.clone();
     obligations.sort_by(|left, right| left.id.cmp(&right.id));
-    let value = aggregate_proof_value(input, &obligations, decision, &diagnostics)?;
-    Ok(AggregateProofManifest {
+    let value = aggregate_manifest_value(input, &obligations, decision, &diagnostics)?;
+    Ok(AggregateManifest {
         decision: decision.to_owned(),
         manifest_id: input.manifest_id.clone(),
         subject_ref: input.subject_ref.clone(),
@@ -39,12 +39,12 @@ pub fn build_aggregate_proof_manifest(input: &AggregateProofInput) -> Result<Agg
 /// Extracts requirement coverage from a passing aggregate proof manifest. A denied manifest, or one
 /// carrying any diagnostic, yields a typed `aggregate-proof-denied` divergence instead of coverage.
 // r[impl molten.evidence_gates.layered_proof_sound_composition]
-pub fn coverage_from_aggregate_proof<V>(
-    manifest: &AggregateProofManifest<V>,
-    target_exists: bool,
+pub fn coverage_from_aggregate_manifest<V>(
+    manifest: &AggregateManifest<V>,
+    target_presence: TargetPresence,
 ) -> Result<Vec<CoverageInput>> {
     if manifest.decision != "pass" || !manifest.diagnostics.is_empty() {
-        return Err(EvidenceError::Divergence(Divergence {
+        return Err(KernelError::Divergence(Divergence {
             kind: "aggregate-proof-denied".to_owned(),
             step: None,
             expected: "pass".to_owned(),
@@ -65,12 +65,12 @@ pub fn coverage_from_aggregate_proof<V>(
         let expected_decision = expected_decision_string(&obligation.class)?;
         for requirement_id in &obligation.requirement_ids {
             let entry = coverage.entry(requirement_id.clone()).or_insert_with(|| empty_coverage(requirement_id));
-            let evidence = VerificationEvidence {
+            let evidence = VerificationArtifact {
                 target: target.clone(),
                 command: command.clone(),
                 artifact_ref: manifest.manifest_ref.clone(),
                 artifact_refs: obligation.receipt_refs.clone(),
-                target_exists,
+                target_exists: target_presence.is_present(),
                 artifact_present: has_artifact,
                 source: source.clone(),
                 receipt_ref: Some(manifest.manifest_ref.clone()),
@@ -90,7 +90,7 @@ fn expected_decision_string(class: &str) -> Result<String> {
     Ok(obligation_expected_decision(class)?.to_owned())
 }
 
-fn aggregate_proof_diagnostics(input: &AggregateProofInput) -> Result<Vec<String>> {
+fn aggregate_diagnostics(input: &AggregateInput) -> Result<Vec<String>> {
     ensure_count_at_most(input.required_obligation_ids.len(), MAX_PROOF_OBLIGATIONS, "required proof obligations")?;
     let obligation_diagnostics =
         checked_mul_count(input.obligations.len(), MAX_AGGREGATE_DIAGNOSTICS_PER_OBLIGATION, AGGREGATE_DIAGNOSTICS)?;
@@ -123,7 +123,7 @@ fn aggregate_proof_diagnostics(input: &AggregateProofInput) -> Result<Vec<String
     Ok(diagnostics)
 }
 
-fn validate_obligation(obligation: &ProofObligationInput) -> Result<()> {
+fn validate_obligation(obligation: &ObligationInput) -> Result<()> {
     validate_text("obligation id", &obligation.id)?;
     validate_obligation_class(&obligation.class)?;
     validate_ref(&obligation.subject_ref, "obligation subject")?;
@@ -139,9 +139,9 @@ fn validate_obligation(obligation: &ProofObligationInput) -> Result<()> {
     validate_string_list("obligation caveats", &obligation.caveats, MAX_RECEIPT_REFS)
 }
 
-fn aggregate_proof_value(
-    input: &AggregateProofInput,
-    obligations: &[ProofObligationInput],
+fn aggregate_manifest_value(
+    input: &AggregateInput,
+    obligations: &[ObligationInput],
     decision: &str,
     diagnostics: &[String],
 ) -> Result<molten_preserves_core::model::PackedValue> {
@@ -169,7 +169,7 @@ fn aggregate_proof_value(
     ]))
 }
 
-fn obligation_value(obligation: &ProofObligationInput) -> Result<molten_preserves_core::model::PackedValue> {
+fn obligation_value(obligation: &ObligationInput) -> Result<molten_preserves_core::model::PackedValue> {
     Ok(molten_preserves_core::build::record("obligation", vec![
         molten_preserves_core::build::record("id", vec![molten_preserves_core::build::string(&obligation.id)]),
         molten_preserves_core::build::record("class", vec![molten_preserves_core::build::string(&obligation.class)]),

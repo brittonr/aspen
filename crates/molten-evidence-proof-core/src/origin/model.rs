@@ -67,7 +67,7 @@ pub struct ProvenanceProfileThreshold<'a> {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct EvidenceOnlyBoundaryInput<'a> {
+pub struct AdvisoryBoundaryInput<'a> {
     pub operation: &'a str,
     pub provenance_receipt_refs: &'a [String],
     pub authority_refs: &'a [String],
@@ -80,7 +80,7 @@ pub struct EvidenceOnlyBoundaryInput<'a> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EvidenceOnlyBoundaryDecision {
+pub struct AdvisoryBoundaryDecision {
     pub decision: String,
     pub diagnostics: Vec<String>,
 }

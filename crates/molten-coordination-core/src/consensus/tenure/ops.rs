@@ -1,6 +1,6 @@
 use alloc::borrow::ToOwned;
 
-impl crate::consensus::ReplicatedCoordinationState {
+impl crate::consensus::ReplicatedControlState {
     fn lease_entry(
         &self,
         kind: super::ExclusiveLeaseKind,
@@ -34,7 +34,7 @@ impl crate::consensus::ReplicatedCoordinationState {
     fn validate_active_lease(
         &self,
         check: &ActiveCheck<'_>,
-    ) -> Result<(), crate::consensus::fault::ReplicatedCoordinationError> {
+    ) -> Result<(), crate::consensus::fault::ReplicatedControlError> {
         let Some((existing_holder, existing_fence, lease_expires_tick)) = self.lease_entry(check.kind, check.key)
         else {
             return Err(check.kind.not_held(check.key.to_owned()));
@@ -43,14 +43,14 @@ impl crate::consensus::ReplicatedCoordinationState {
             return Err(check.kind.not_held(check.key.to_owned()));
         }
         if existing_fence != check.fence {
-            return Err(crate::consensus::fault::ReplicatedCoordinationError::StaleFenceToken {
+            return Err(crate::consensus::fault::ReplicatedControlError::StaleFenceToken {
                 resource: check.resource.to_owned(),
                 expected: existing_fence,
                 presented: check.fence,
             });
         }
         if existing_holder != check.holder {
-            return Err(crate::consensus::fault::ReplicatedCoordinationError::OwnerMismatch {
+            return Err(crate::consensus::fault::ReplicatedControlError::OwnerMismatch {
                 expected: existing_holder.to_owned(),
                 presented: check.holder.to_owned(),
             });
@@ -62,10 +62,8 @@ impl crate::consensus::ReplicatedCoordinationState {
         &mut self,
         kind: super::ExclusiveLeaseKind,
         params: super::ExclusiveLeaseAcquire,
-    ) -> Result<
-        crate::consensus::types::ReplicatedCoordinationOutcome,
-        crate::consensus::fault::ReplicatedCoordinationError,
-    > {
+    ) -> Result<crate::consensus::types::ReplicatedControlOutcome, crate::consensus::fault::ReplicatedControlError>
+    {
         let super::ExclusiveLeaseAcquire {
             log_index,
             term,
@@ -77,12 +75,12 @@ impl crate::consensus::ReplicatedCoordinationState {
         crate::consensus::fencing::require_non_empty(&key, kind.key_field())?;
         crate::consensus::fencing::require_non_empty(&holder, kind.acquire_holder_field())?;
         if lease_ticks == 0 {
-            return Err(crate::consensus::fault::ReplicatedCoordinationError::InvalidField(kind.lease_ticks_field()));
+            return Err(crate::consensus::fault::ReplicatedControlError::InvalidField(kind.lease_ticks_field()));
         }
         self.check_tick_monotonic(now_tick)?;
         let lease_expires_tick = now_tick
             .checked_add(lease_ticks)
-            .ok_or(crate::consensus::fault::ReplicatedCoordinationError::InvalidField(kind.lease_ticks_field()))?;
+            .ok_or(crate::consensus::fault::ReplicatedControlError::InvalidField(kind.lease_ticks_field()))?;
 
         if let Some((existing_holder, _, existing_expiry)) = self.lease_entry(kind, &key)
             && existing_expiry > now_tick
@@ -90,12 +88,10 @@ impl crate::consensus::ReplicatedCoordinationState {
             return Err(kind.held_by_other(key, existing_holder.to_owned(), existing_expiry));
         }
         if self.live_other_lease_count(kind, &key, now_tick) >= crate::consensus::MAX_REPLICATED_RESOURCES {
-            return Err(crate::consensus::fault::ReplicatedCoordinationError::CapacityExceeded(kind.capacity_label()));
+            return Err(crate::consensus::fault::ReplicatedControlError::CapacityExceeded(kind.capacity_label()));
         }
         let next_seq = self.next_fence_sequence.max(1);
-        next_seq
-            .checked_add(1)
-            .ok_or(crate::consensus::fault::ReplicatedCoordinationError::SequenceOverflow)?;
+        next_seq.checked_add(1).ok_or(crate::consensus::fault::ReplicatedControlError::SequenceOverflow)?;
 
         self.logical_tick = now_tick;
         self.reap_expired(now_tick);
@@ -125,10 +121,8 @@ impl crate::consensus::ReplicatedCoordinationState {
         &mut self,
         kind: super::ExclusiveLeaseKind,
         params: super::ExclusiveLeaseRenew,
-    ) -> Result<
-        crate::consensus::types::ReplicatedCoordinationOutcome,
-        crate::consensus::fault::ReplicatedCoordinationError,
-    > {
+    ) -> Result<crate::consensus::types::ReplicatedControlOutcome, crate::consensus::fault::ReplicatedControlError>
+    {
         let super::ExclusiveLeaseRenew {
             key,
             holder,
@@ -139,12 +133,12 @@ impl crate::consensus::ReplicatedCoordinationState {
         crate::consensus::fencing::require_non_empty(&key, kind.key_field())?;
         crate::consensus::fencing::require_non_empty(&holder, kind.holder_field())?;
         if lease_ticks == 0 {
-            return Err(crate::consensus::fault::ReplicatedCoordinationError::InvalidField(kind.lease_ticks_field()));
+            return Err(crate::consensus::fault::ReplicatedControlError::InvalidField(kind.lease_ticks_field()));
         }
         self.check_tick_monotonic(now_tick)?;
         let lease_expires_tick = now_tick
             .checked_add(lease_ticks)
-            .ok_or(crate::consensus::fault::ReplicatedCoordinationError::InvalidField(kind.lease_ticks_field()))?;
+            .ok_or(crate::consensus::fault::ReplicatedControlError::InvalidField(kind.lease_ticks_field()))?;
 
         let resource = kind.resource_key(&key);
         self.check_exact_hwm(&resource, fence)?;
@@ -180,10 +174,8 @@ impl crate::consensus::ReplicatedCoordinationState {
         key: alloc::string::String,
         holder: alloc::string::String,
         fence: crate::consensus::types::RaftFenceToken,
-    ) -> Result<
-        crate::consensus::types::ReplicatedCoordinationOutcome,
-        crate::consensus::fault::ReplicatedCoordinationError,
-    > {
+    ) -> Result<crate::consensus::types::ReplicatedControlOutcome, crate::consensus::fault::ReplicatedControlError>
+    {
         crate::consensus::fencing::require_non_empty(&key, kind.key_field())?;
         crate::consensus::fencing::require_non_empty(&holder, kind.holder_field())?;
         let resource = kind.resource_key(&key);

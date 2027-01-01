@@ -11,7 +11,7 @@ use super::SnapshotReceiptPort;
 mod validation;
 use self::validation::*;
 
-pub struct LogicalSnapshotPorts<'a, M, A, H, R, P> {
+pub struct LogicalCheckpointPorts<'a, M, A, H, R, P> {
     pub materialization: &'a mut M,
     pub admission: &'a mut A,
     pub handles: &'a mut H,
@@ -20,15 +20,15 @@ pub struct LogicalSnapshotPorts<'a, M, A, H, R, P> {
 }
 
 #[derive(Debug, Clone)]
-pub struct LogicalSnapshotRestoreOutcome {
-    pub descriptor: super::CanonicalSnapshotArtifact,
-    pub compatibility: super::CanonicalSnapshotArtifact,
-    pub plan: super::CanonicalSnapshotArtifact,
-    pub receipt: super::CanonicalSnapshotArtifact,
-    pub observations: Vec<super::SnapshotStepObservation>,
+pub struct LogicalCheckpointRestoreOutcome {
+    pub descriptor: super::CanonicalCheckpointArtifact,
+    pub compatibility: super::CanonicalCheckpointArtifact,
+    pub plan: super::CanonicalCheckpointArtifact,
+    pub receipt: super::CanonicalCheckpointArtifact,
+    pub observations: Vec<super::CheckpointStepObservation>,
 }
 
-pub struct OpaqueSnapshotPorts<'a, M, C, A, H, R, P> {
+pub struct OpaqueCheckpointPorts<'a, M, C, A, H, R, P> {
     pub materialization: &'a mut M,
     pub chaoscontrol: &'a mut C,
     pub admission: &'a mut A,
@@ -38,19 +38,19 @@ pub struct OpaqueSnapshotPorts<'a, M, C, A, H, R, P> {
 }
 
 #[derive(Debug, Clone)]
-pub struct OpaqueSnapshotRestoreOutcome {
-    pub descriptor: super::CanonicalSnapshotArtifact,
-    pub compatibility: super::CanonicalSnapshotArtifact,
-    pub plan: super::CanonicalSnapshotArtifact,
-    pub receipt: super::CanonicalSnapshotArtifact,
-    pub observations: Vec<super::SnapshotStepObservation>,
+pub struct OpaqueCheckpointRestoreOutcome {
+    pub descriptor: super::CanonicalCheckpointArtifact,
+    pub compatibility: super::CanonicalCheckpointArtifact,
+    pub plan: super::CanonicalCheckpointArtifact,
+    pub receipt: super::CanonicalCheckpointArtifact,
+    pub observations: Vec<super::CheckpointStepObservation>,
 }
 
-pub fn restore_logical_snapshot<M, A, H, R, P>(
+pub fn restore_logical_checkpoint<M, A, H, R, P>(
     descriptor: &CheckpointDescriptor,
     destination: &CheckpointCohort,
-    ports: LogicalSnapshotPorts<'_, M, A, H, R, P>,
-) -> molten_node_host::error::Result<LogicalSnapshotRestoreOutcome>
+    ports: LogicalCheckpointPorts<'_, M, A, H, R, P>,
+) -> molten_node_host::error::Result<LogicalCheckpointRestoreOutcome>
 where
     M: SnapshotMaterializationPort,
     A: CurrentSnapshotAdmissionPort,
@@ -63,16 +63,16 @@ where
             "logical snapshot restore rejects non-logical profiles",
         ));
     }
-    let canonical_descriptor = super::canonical_snapshot_descriptor(descriptor)?;
+    let canonical_descriptor = super::canonical_checkpoint_descriptor(descriptor)?;
     let compatibility_report = validate_checkpoint(descriptor, destination);
-    let canonical_compatibility = super::canonical_snapshot_compatibility(&compatibility_report)?;
+    let canonical_compatibility = super::canonical_checkpoint_compatibility(&compatibility_report)?;
     let initial_admission =
         ports.admission.observe_current(descriptor, &canonical_descriptor.artifact_ref, destination)?;
     validate_admission(&initial_admission, descriptor, destination, &canonical_descriptor.artifact_ref, None)?;
     let restore_plan = plan_recover(descriptor, destination, CurrentAdmission::Admitted).map_err(|report| {
         molten_node_host::error::Failure::invalid_harness(format!("snapshot restore denied: {:?}", report.issues))
     })?;
-    let canonical_plan = super::canonical_snapshot_restore_plan(&restore_plan)?;
+    let canonical_plan = super::canonical_checkpoint_restore_plan(&restore_plan)?;
     let materializations = materialize_complete_inventory(descriptor, ports.materialization)?;
     let mut observations = Vec::with_capacity(restore_plan.steps.len());
     let mut final_admission = initial_admission;
@@ -119,9 +119,9 @@ where
         &canonical_plan.artifact_ref,
         final_admission.admission_ref,
     );
-    let canonical_receipt = super::canonical_snapshot_receipt(&receipt_input)?;
+    let canonical_receipt = super::canonical_checkpoint_receipt(&receipt_input)?;
     ports.receipts.publish_receipt(&canonical_receipt.artifact_ref, &canonical_receipt.bytes)?;
-    Ok(LogicalSnapshotRestoreOutcome {
+    Ok(LogicalCheckpointRestoreOutcome {
         descriptor: canonical_descriptor,
         compatibility: canonical_compatibility,
         plan: canonical_plan,
@@ -138,11 +138,11 @@ where
 /// admission, wrong restore observations, handle failure, or activation failure.
 // r[impl molten.world_snapshot.opaque]
 // r[impl molten.world_snapshot.restore]
-pub fn restore_opaque_snapshot<M, C, A, H, R, P>(
+pub fn restore_opaque_checkpoint<M, C, A, H, R, P>(
     descriptor: &CheckpointDescriptor,
     destination: &CheckpointCohort,
-    ports: OpaqueSnapshotPorts<'_, M, C, A, H, R, P>,
-) -> molten_node_host::error::Result<OpaqueSnapshotRestoreOutcome>
+    ports: OpaqueCheckpointPorts<'_, M, C, A, H, R, P>,
+) -> molten_node_host::error::Result<OpaqueCheckpointRestoreOutcome>
 where
     M: SnapshotMaterializationPort,
     C: ChaosControlSnapshotDescriptorPort,
@@ -156,9 +156,9 @@ where
             "opaque snapshot restore rejects non-opaque profiles",
         ));
     }
-    let canonical_descriptor = super::canonical_snapshot_descriptor(descriptor)?;
+    let canonical_descriptor = super::canonical_checkpoint_descriptor(descriptor)?;
     let compatibility_report = validate_checkpoint(descriptor, destination);
-    let canonical_compatibility = super::canonical_snapshot_compatibility(&compatibility_report)?;
+    let canonical_compatibility = super::canonical_checkpoint_compatibility(&compatibility_report)?;
     if compatibility_report.verdict != CompatibilityVerdict::Compatible {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "opaque snapshot restore denied: {:?}",
@@ -176,7 +176,7 @@ where
             report.issues
         ))
     })?;
-    let canonical_plan = super::canonical_snapshot_restore_plan(&restore_plan)?;
+    let canonical_plan = super::canonical_checkpoint_restore_plan(&restore_plan)?;
     let materializations = materialize_complete_inventory(descriptor, ports.materialization)?;
     let artifact_ref =
         materialization_for(&materializations, CheckpointComponentKind::Artifact)?.observation_ref.clone();
@@ -210,9 +210,9 @@ where
         &canonical_plan.artifact_ref,
         final_admission.admission_ref,
     );
-    let canonical_receipt = super::canonical_snapshot_receipt(&receipt_input)?;
+    let canonical_receipt = super::canonical_checkpoint_receipt(&receipt_input)?;
     ports.receipts.publish_receipt(&canonical_receipt.artifact_ref, &canonical_receipt.bytes)?;
-    Ok(OpaqueSnapshotRestoreOutcome {
+    Ok(OpaqueCheckpointRestoreOutcome {
         descriptor: canonical_descriptor,
         compatibility: canonical_compatibility,
         plan: canonical_plan,
@@ -221,8 +221,8 @@ where
     })
 }
 
-const fn observed(step: CheckpointRestoreStep, observation_ref: String) -> super::SnapshotStepObservation {
-    super::SnapshotStepObservation { step, observation_ref }
+const fn observed(step: CheckpointRestoreStep, observation_ref: String) -> super::CheckpointStepObservation {
+    super::CheckpointStepObservation { step, observation_ref }
 }
 
 fn restored_receipt(
@@ -248,9 +248,9 @@ fn restored_receipt(
 fn restore_state_component<R: LogicalSnapshotRestorePort>(
     runtime: &mut R,
     descriptor: &CheckpointDescriptor,
-    materializations: &std::collections::BTreeMap<CheckpointComponentKind, super::SnapshotMaterializationObservation>,
+    materializations: &std::collections::BTreeMap<CheckpointComponentKind, super::CheckpointMaterializationObservation>,
     state_step: CheckpointRestoreStep,
-) -> molten_node_host::error::Result<super::SnapshotStepObservation> {
+) -> molten_node_host::error::Result<super::CheckpointStepObservation> {
     let kind = component_for_step(state_step).ok_or_else(|| {
         molten_node_host::error::Failure::invalid_harness("logical snapshot plan contains an unmapped restore step")
     })?;

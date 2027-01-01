@@ -74,7 +74,7 @@ fn approved_uki_and_k_of_n_shares_unseal_mantle_noble_ucan_signers() {
     let shares = crate::threshold::split_kek(&kek_bytes, 3, 5, &split_entropy).expect("3-of-5 split");
 
     let approved_uki = uki_digest("onixos-aspen3-uki-gen-42");
-    let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(true);
+    let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(crate::uki_attest::AttestationEnforcement::Required);
     policy.approve_machine_uki("aspen3", approved_uki.clone()).expect("approve uki");
 
     let envelopes = sample_triad_envelopes(&kek);
@@ -120,7 +120,7 @@ fn unapproved_uki_hash_fails_closed_even_with_valid_threshold_shares() {
 
     let approved_uki = uki_digest("onixos-aspen3-uki-approved");
     let rogue_uki = uki_digest("onixos-aspen3-uki-tampered-kernel");
-    let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(true);
+    let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(crate::uki_attest::AttestationEnforcement::Required);
     policy.approve_machine_uki("aspen3", approved_uki).expect("approve uki");
 
     let envelopes = sample_triad_envelopes(&kek);
@@ -142,7 +142,8 @@ fn unapproved_uki_hash_fails_closed_even_with_valid_threshold_shares() {
     assert!(matches!(err.uki_denial, Some(crate::uki_attest::UkiAttestationDenial::UnapprovedUkiHash { .. })));
     verify_silicon_to_commit_receipt(&err.receipt).expect("failure receipt is signed & valid");
 
-    let permissive_policy = crate::uki_attest::ApprovedUkiPolicy::new(false);
+    let permissive_policy =
+        crate::uki_attest::ApprovedUkiPolicy::new(crate::uki_attest::AttestationEnforcement::Permissive);
     let unenrolled_err = unseal_silicon_to_commit_signers(&SiliconToCommitUnsealRequest {
         policy: &permissive_policy,
         machine_id: "rogue-host",
@@ -164,7 +165,7 @@ fn fewer_than_k_shamir_shares_fails_closed_even_with_approved_uki() {
     let shares = crate::threshold::split_kek(&kek_bytes, 3, 5, &split_entropy).expect("3-of-5 split");
 
     let approved_uki = uki_digest("onixos-aspen3-uki-approved");
-    let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(true);
+    let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(crate::uki_attest::AttestationEnforcement::Required);
     policy.approve_machine_uki("aspen3", approved_uki.clone()).expect("approve uki");
     let envelopes = sample_triad_envelopes(&kek);
 
@@ -210,7 +211,7 @@ fn tampered_share_and_tampered_receipt_fail_closed() {
     let mut shares = crate::threshold::split_kek(&kek_bytes, 2, 3, &split_entropy).expect("2-of-3 split");
 
     let approved_uki = uki_digest("onixos-aspen3-uki-gen-10");
-    let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(true);
+    let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(crate::uki_attest::AttestationEnforcement::Required);
     policy.approve_machine_uki("aspen3", approved_uki.clone()).expect("approve uki");
     let envelopes = sample_triad_envelopes(&kek);
 

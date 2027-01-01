@@ -1,9 +1,8 @@
 use super::*;
 
 pub(super) fn select_source<'a>(field: &str, sources: &'a [SourceInput]) -> Result<(&'a SourceInput, Vec<String>)> {
-    let mut selected = sources
-        .first()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("field {field} has no sources")))?;
+    let mut selected =
+        sources.first().ok_or_else(|| Failure::invalid_harness(format!("field {field} has no sources")))?;
     let mut diagnostics = Vec::with_capacity(sources.len());
     for source in sources.iter().skip(1) {
         let selected_precedence = source_precedence(&selected.source_class);
@@ -55,7 +54,7 @@ pub(super) fn field_map(fields: &[Field]) -> Result<OrderedMap<String, Field>> {
     let mut output = OrderedMap::new();
     for field in fields {
         if output.insert(field.field.clone(), field.clone()).is_some() {
-            return Err(MoltenError::invalid_harness(format!("duplicate effective field {}", field.field)));
+            return Err(Failure::invalid_harness(format!("duplicate effective field {}", field.field)));
         }
     }
     Ok(output)
@@ -142,8 +141,7 @@ fn bool_value(value: bool) -> IoValue {
 }
 
 pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
-    molten_preserves_shell::validate_content_ref(reference)
-        .map_err(|error| MoltenError::invalid_harness(format!("invalid {label} ref {reference}: {error}")))
+    crate::bounded::validate_ref(reference, label)
 }
 
 pub(super) fn stale_ref_diagnostic(reference: &str, label: &str) -> Option<String> {
@@ -151,11 +149,7 @@ pub(super) fn stale_ref_diagnostic(reference: &str, label: &str) -> Option<Strin
 }
 
 pub(super) fn validate_text(label: &str, value: &str) -> Result<()> {
-    if value.trim().is_empty() {
-        Err(MoltenError::invalid_harness(format!("{label} must not be empty")))
-    } else {
-        Ok(())
-    }
+    crate::bounded::validate_text(label, value)
 }
 
 pub(super) fn ensure_ref_bound(count: usize, label: &str) -> Result<()> {

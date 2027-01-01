@@ -32,7 +32,7 @@ pub(super) fn assert_same_bytes(kernel: &IoValue, rail: &IoValue) {
     );
 }
 
-fn rail_evidence(item: &VerificationEvidence) -> IoValue {
+fn rail_artifact(item: &VerificationArtifact) -> IoValue {
     record("evidence", vec![
         record("target", vec![string(&item.target)]),
         record("command", vec![string(&item.command)]),
@@ -62,8 +62,8 @@ fn rail_entry(entry: &TraceabilityEntry) -> IoValue {
         record("kind", vec![string(&entry.kind)]),
         record("changed", vec![flag(entry.changed)]),
         record("status", vec![string(&entry.status)]),
-        record("positive", vec![sequence(entry.positive.iter().map(rail_evidence).collect())]),
-        record("negative", vec![sequence(entry.negative.iter().map(rail_evidence).collect())]),
+        record("positive", vec![sequence(entry.positive.iter().map(rail_artifact).collect())]),
+        record("negative", vec![sequence(entry.negative.iter().map(rail_artifact).collect())]),
         record("exemption", vec![exemption]),
         record("diagnostics", vec![strings(&entry.diagnostics)]),
     ])
@@ -149,7 +149,7 @@ fn receipt_backed_traceability_manifest_and_gate_bytes_match_the_rail_encoding()
 #[test]
 fn denied_traceability_manifest_and_gate_bytes_match_the_rail_encoding() {
     let docs_id = "molten.testing.trace.docs";
-    let mut missing = evidence("missing-artifact");
+    let mut missing = artifact("missing-artifact");
     missing.artifact_present = false;
     let input = TraceabilityInput {
         requirements: vec![
@@ -159,7 +159,7 @@ fn denied_traceability_manifest_and_gate_bytes_match_the_rail_encoding() {
         coverage: vec![
             CoverageInput {
                 requirement_id: REQUIREMENT_ID.to_string(),
-                positive: vec![evidence("positive")],
+                positive: vec![artifact("positive")],
                 negative: vec![missing],
                 exemption: None,
             },
@@ -174,8 +174,8 @@ fn denied_traceability_manifest_and_gate_bytes_match_the_rail_encoding() {
             },
             CoverageInput {
                 requirement_id: "molten.testing.trace.deleted".to_string(),
-                positive: vec![evidence("stale-positive")],
-                negative: vec![evidence("stale-negative")],
+                positive: vec![artifact("stale-positive")],
+                negative: vec![artifact("stale-negative")],
                 exemption: None,
             },
         ],

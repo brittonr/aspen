@@ -2,7 +2,7 @@
 //! byte-parity guards.
 
 type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
-type MoltenError = molten_node_host::error::Failure;
+type Failure = molten_node_host::error::Failure;
 
 fn verification_run_receipt_value(
     input: &VerificationRunInput,
@@ -17,7 +17,7 @@ fn required_deny_classes() -> &'static [&'static str] {
     molten_evidence_proof_core::conformance::REQUIRED_DENY_CLASSES
 }
 
-fn layer_cycles(by_id: &OrderedMap<String, &ProofLayerInput>) -> Result<Vec<String>> {
+fn layer_cycles(by_id: &OrderedMap<String, &LayerInput>) -> Result<Vec<String>> {
     kernel(molten_evidence_proof_core::conformance::layer_cycles(by_id))
 }
 

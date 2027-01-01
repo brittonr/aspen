@@ -77,7 +77,7 @@ pub fn default_ci_profiles() -> Vec<CiProfile> {
 }
 
 pub fn build_ci_matrix(profiles: Vec<CiProfile>) -> Result<CiMatrix> {
-    ensure_count_at_most(profiles.len(), MAX_DISTRIBUTED_PROFILES, "distributed CI profiles")?;
+    crate::ensure_count_at_most(profiles.len(), MAX_DISTRIBUTED_PROFILES, "distributed CI profiles")?;
     let diagnostics = matrix_diagnostics(&profiles)?;
     let decision = if diagnostics.is_empty() {
         PASS_DECISION
@@ -143,7 +143,7 @@ pub fn evaluate_ci_gate(input: &CiGateInput<'_>) -> Result<CiGate> {
 }
 
 pub fn evaluate_composite_fault_suite(cases: &[CompositeFaultCase]) -> Result<CompositeFaultSuite> {
-    ensure_count_at_most(cases.len(), MAX_DISTRIBUTED_PROFILES, "composite fault cases")?;
+    crate::ensure_count_at_most(cases.len(), MAX_DISTRIBUTED_PROFILES, "composite fault cases")?;
     let mut diagnostics = Vec::new();
     if cases.is_empty() {
         diagnostics.push_bounded("composite-suite-empty".to_string())?;

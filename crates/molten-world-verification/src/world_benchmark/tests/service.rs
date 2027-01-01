@@ -13,7 +13,7 @@ const SNAPSHOT_PHYSICAL_BYTES: u64 = SNAPSHOT_PAGE_BYTES * SNAPSHOT_COPIED_PAGES
 // r[verify molten.world_bench.profile]
 #[test]
 fn nickel_projection_is_revalidated_by_rust_before_execution() {
-    let (profile, dataset) = decode_world_benchmark_input(
+    let (profile, dataset) = decode_suite_input(
         include_bytes!("../../../../../config/world-benchmark/generated/logical-synthetic.json"),
         SOURCE_REVISION,
     )
@@ -21,7 +21,7 @@ fn nickel_projection_is_revalidated_by_rust_before_execution() {
     assert_eq!(profile.dataset_ref, dataset.dataset_ref);
     assert_eq!(profile.preparation, dataset.preparation);
 
-    let (opaque, _) = decode_world_benchmark_input(
+    let (opaque, _) = decode_suite_input(
         include_bytes!("../../../../../config/world-benchmark/generated/opaque-chaoscontrol.json"),
         SOURCE_REVISION,
     )
@@ -59,7 +59,7 @@ fn hidden_prepopulation_and_protected_deletion_candidates_fail_closed() {
     let mut resource_port = fixture(&profile);
     let mut snapshot_port = fixture(&profile);
     let mut receipt_port = fixture(&profile);
-    let error = run_world_benchmark(&profile, SOURCE_REVISION, "molten".to_string(), WorldBenchmarkPorts {
+    let error = run_suite(&profile, SOURCE_REVISION, "molten".to_string(), SuitePorts {
         datasets: &mut dataset_port,
         operations: &mut operation_port,
         resources: &mut resource_port,
@@ -69,7 +69,7 @@ fn hidden_prepopulation_and_protected_deletion_candidates_fail_closed() {
     .expect_err("hidden prepopulation denied");
     assert!(error.to_string().contains("HiddenPrepopulation"));
 
-    let facts = WorldBenchmarkOperationFacts {
+    let facts = SuiteOperationFacts {
         adapter_ref: ADAPTER.to_string(),
         logical_bytes: 0,
         physical_bytes_written: 0,
@@ -86,7 +86,7 @@ fn hidden_prepopulation_and_protected_deletion_candidates_fail_closed() {
         protected_deletion_candidates: 1,
         physical_measurement_independent: true,
     };
-    assert!(instrument_world_benchmark_facts(PerfOperation::RetentionPlan, &facts).is_err());
+    assert!(instrument_suite_facts(PerfOperation::RetentionPlan, &facts).is_err());
 }
 
 // r[verify molten.world_bench.snapshot_profiles]
@@ -97,7 +97,7 @@ fn published_chaoscontrol_descriptor_binds_one_exact_opaque_cohort() {
     ))
     .expect("published descriptor fixture");
     let observed =
-        instrument_chaoscontrol_snapshot(reference('d'), &descriptor, &ChaosControlSnapshotSharingObservation {
+        instrument_chaos_control_snapshot(reference('d'), &descriptor, &ChaosControlSnapshotSharingObservation {
             observation_ref: reference('e'),
             adapter_ref: "chaoscontrol-exact-snapshot-descriptor-v1".to_string(),
             page_size_bytes: SNAPSHOT_PAGE_BYTES,
@@ -118,13 +118,13 @@ fn published_chaoscontrol_descriptor_binds_one_exact_opaque_cohort() {
     );
 }
 
-fn run(profile: &PerfSpec) -> molten_node_host::error::Result<WorldBenchmarkRunOutcome> {
+fn run(profile: &PerfSpec) -> molten_node_host::error::Result<SuiteRunOutcome> {
     let mut dataset_port = fixture(profile);
     let mut operation_port = fixture(profile);
     let mut resource_port = fixture(profile);
     let mut snapshot_port = fixture(profile);
     let mut receipt_port = fixture(profile);
-    run_world_benchmark(profile, SOURCE_REVISION, "molten".to_string(), WorldBenchmarkPorts {
+    run_suite(profile, SOURCE_REVISION, "molten".to_string(), SuitePorts {
         datasets: &mut dataset_port,
         operations: &mut operation_port,
         resources: &mut resource_port,

@@ -3,7 +3,7 @@ pub(crate) use redb::ReadableTable;
 
 pub(crate) type Database = redb::Database;
 pub(crate) type IoValue = preserves::IOValue;
-pub(crate) type MoltenError = molten_node_host::error::Failure;
+pub(crate) type Failure = molten_node_host::error::Failure;
 pub(crate) type Path = std::path::Path;
 pub(crate) type Result<T> = molten_node_host::error::Result<T>;
 pub(crate) type Value<T> = preserves::Value<T>;

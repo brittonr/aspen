@@ -1,9 +1,9 @@
 //! Error variants for auto-containment policy authority admission.
 
-/// Exact typed denial reasons for [`super::admit_auto_containment_policy_authority`].
+/// Exact typed denial reasons for [`super::admit_auto_containment_policy`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ContainmentAuthorityWitnessError {
+pub enum ContainmentWitnessError {
     InvalidPolicyRef,
     BpfLoaderMutationForbidden,
     ProtectedRescueInvariantViolation,
@@ -18,16 +18,16 @@ pub enum ContainmentAuthorityWitnessError {
     MissingHardwareAttestationWitness,
     HardwareAttestationDigestMismatch,
     HardwareAttestationStaleOrFuture,
-    AuthorityKernel(crate::denial::AuthorityError),
+    AuthorityKernel(crate::denial::KernelError),
 }
 
-impl From<crate::denial::AuthorityError> for ContainmentAuthorityWitnessError {
-    fn from(err: crate::denial::AuthorityError) -> Self {
+impl From<crate::denial::KernelError> for ContainmentWitnessError {
+    fn from(err: crate::denial::KernelError) -> Self {
         Self::AuthorityKernel(err)
     }
 }
 
-impl core::fmt::Display for ContainmentAuthorityWitnessError {
+impl core::fmt::Display for ContainmentWitnessError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::InvalidPolicyRef => f.write_str("policy_ref must be a canonical blake3 ref"),
@@ -67,4 +67,4 @@ impl core::fmt::Display for ContainmentAuthorityWitnessError {
     }
 }
 
-impl core::error::Error for ContainmentAuthorityWitnessError {}
+impl core::error::Error for ContainmentWitnessError {}

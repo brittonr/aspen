@@ -38,7 +38,7 @@ pub fn initial_state_with_role(
         term: INITIAL_TERM,
         sequence: INITIAL_ELECTION_TIMER_SEQUENCE,
     })?;
-    let engine_profile = RaftEngineProfile::Static(membership.voter_count().unwrap_or(StaticVoterCount::Three));
+    let engine_profile = EngineProfile::Static(membership.voter_count().unwrap_or(StaticVoterCount::Three));
     Ok(ReplicaState {
         profile,
         engine_profile,
@@ -112,7 +112,7 @@ pub fn initial_dynamic_state(
         super::InitialRoleConfig { member_role, learners },
         identity,
     )?;
-    state.engine_profile = RaftEngineProfile::Dynamic;
+    state.engine_profile = EngineProfile::Dynamic;
     state.dynamic_membership = Some(dynamic);
     Ok(state)
 }

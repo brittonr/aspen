@@ -66,7 +66,7 @@ fn actor_messages_and_missing_authority_do_not_append() {
     assert!(denied.log_entry.is_none());
     assert!(runtime.log_entries.is_empty());
     assert!(denied.registry_receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("non-control")));
-    let transition = propose_control_registry_transition_core(&runtime, &actor_message).expect("pure deny");
+    let transition = propose_control_registry_transition_kernel(&runtime, &actor_message).expect("pure deny");
     assert!(transition.state_after.is_none());
 
     let unknown = envelope(&runtime, "client:bad", 2, packed_text("<mystery-raft-payload-v1 \"malformed\">"));
@@ -76,7 +76,7 @@ fn actor_messages_and_missing_authority_do_not_append() {
 }
 
 #[test]
-fn shell_wrappers_keep_the_invalid_harness_failure_and_message() {
+fn facade_wrappers_keep_the_invalid_harness_failure_and_message() {
     let error = parse_raft_group_manifest(&packed_text("<raft-group-manifest-v1>")).expect_err("short manifest");
     assert!(matches!(error, Failure::InvalidHarness(_)));
     assert_eq!(
@@ -117,7 +117,7 @@ fn redb_store_persists_logs_snapshots_sessions_and_receipts() {
         session_count: 0,
         receipt_count: 0,
     });
-    persist_control_registry_runtime(&root, &runtime, &snapshot).expect("persist runtime");
+    persist_control_registry(&root, &runtime, &snapshot).expect("persist runtime");
     let status = control_registry_store_status(&root).expect("store status");
     let expected_log_count = u64::try_from(runtime.log_entries.len()).expect("log count");
     let expected_session_count = u64::try_from(runtime.state.client_sessions.len()).expect("session count");

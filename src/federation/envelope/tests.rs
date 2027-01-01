@@ -61,7 +61,11 @@ fn signed_records_deny_wrong_key_purpose_context_generation_revocation_and_corru
     let policy = reference("federation-local-signature-policy");
     let context = reference("federation-local-context");
     let key = adapter
-        .resolve_or_generate(crate::fabric_crypto_identity::KeyPurpose::FederationOrigin, &policy, true)
+        .resolve_or_generate(
+            crate::fabric_crypto_identity::KeyPurpose::FederationOrigin,
+            &policy,
+            crate::fabric_crypto_identity::FirstBootKeyGeneration::Allowed,
+        )
         .unwrap();
     let payload = super::records::delegate_payload(&super::records::DelegatePayload {
         subject_ref: reference("artifact"),
@@ -102,7 +106,11 @@ fn signed_records_deny_wrong_key_purpose_context_generation_revocation_and_corru
     let other_scope = crate::node_state::Scope::open(crate::node_state::NamespaceKind::Secrets, &other).unwrap();
     let other_adapter = self::adapter(&other_scope);
     let other_key = other_adapter
-        .resolve_or_generate(crate::fabric_crypto_identity::KeyPurpose::FederationOrigin, &policy, true)
+        .resolve_or_generate(
+            crate::fabric_crypto_identity::KeyPurpose::FederationOrigin,
+            &policy,
+            crate::fabric_crypto_identity::FirstBootKeyGeneration::Allowed,
+        )
         .unwrap();
     assert!(
         super::signatures::verify_record(&adapter, &record, &super::signatures::VerificationInput {
@@ -127,7 +135,11 @@ fn production_signing_rejects_fixture_profile_even_with_a_real_key_handle() {
     let policy = reference("federation-signing-policy");
     let context = reference("federation-context");
     let key = adapter
-        .resolve_or_generate(crate::fabric_crypto_identity::KeyPurpose::FederationOrigin, &policy, true)
+        .resolve_or_generate(
+            crate::fabric_crypto_identity::KeyPurpose::FederationOrigin,
+            &policy,
+            crate::fabric_crypto_identity::FirstBootKeyGeneration::Allowed,
+        )
         .unwrap();
     let fixture = crate::fabric_crypto_identity::profile(&crate::fabric_crypto_identity::fixture_blake3_profile(
         reference("fixture"),

@@ -13,7 +13,7 @@ use molten_preserves_core::identity::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-pub type Result<T, E = AuthorityError> = core::result::Result<T, E>;
+pub type Result<T, E = KernelError> = core::result::Result<T, E>;
 
 /// A closed vocabulary whose unsupported member renders as `unsupported {vocabulary} {value}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,7 +64,7 @@ pub enum RefContext {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum AuthorityError {
+pub enum KernelError {
     /// A fixed denial; the text is the shell message.
     Denied(&'static str),
     /// `{field} must not be empty`.
@@ -101,25 +101,25 @@ pub enum AuthorityError {
     Record(crate::wire::RecordError),
 }
 
-impl From<molten_preserves_core::view::ViewError> for AuthorityError {
+impl From<molten_preserves_core::view::ViewError> for KernelError {
     fn from(error: molten_preserves_core::view::ViewError) -> Self {
         Self::View(error)
     }
 }
 
-impl From<molten_preserves_core::bounded::BoundError> for AuthorityError {
+impl From<molten_preserves_core::bounded::BoundError> for KernelError {
     fn from(error: molten_preserves_core::bounded::BoundError) -> Self {
         Self::Bound(error)
     }
 }
 
-impl From<crate::wire::RecordError> for AuthorityError {
+impl From<crate::wire::RecordError> for KernelError {
     fn from(error: crate::wire::RecordError) -> Self {
         Self::Record(error)
     }
 }
 
-impl core::fmt::Display for AuthorityError {
+impl core::fmt::Display for KernelError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Denied(message) => formatter.write_str(message),
@@ -172,9 +172,9 @@ fn content_ref_message(
     }
 }
 
-impl core::error::Error for AuthorityError {}
+impl core::error::Error for KernelError {}
 
-impl molten_preserves_core::fault::Classified for AuthorityError {
+impl molten_preserves_core::fault::Classified for KernelError {
     /// Every authority-kernel denial is an invalid-harness denial in the shell.
     fn failure_kind(&self) -> molten_preserves_core::fault::FailureKind {
         molten_preserves_core::fault::FailureKind::InvalidHarness
@@ -183,7 +183,7 @@ impl molten_preserves_core::fault::Classified for AuthorityError {
 
 /// Checks that `value` is a canonical `blake3:` content reference, reporting it in `context`.
 pub fn check_ref(value: &str, context: RefContext) -> Result<()> {
-    molten_preserves_core::identity::validate_ref(value).map_err(|error| AuthorityError::ContentRef {
+    molten_preserves_core::identity::validate_ref(value).map_err(|error| KernelError::ContentRef {
         context,
         value: String::from(value),
         error,
@@ -211,7 +211,7 @@ pub(crate) fn require_member(value: &str, members: &[&str], vocabulary: Vocabula
     if members.contains(&value) {
         return Ok(());
     }
-    Err(AuthorityError::Unsupported {
+    Err(KernelError::Unsupported {
         vocabulary,
         value: String::from(value),
     })

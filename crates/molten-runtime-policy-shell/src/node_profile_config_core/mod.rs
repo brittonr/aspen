@@ -10,14 +10,14 @@ pub use molten_service_fsm_core::profile::Overrides;
 pub type Resolved = molten_service_fsm_core::profile::Resolved<preserves::IOValue>;
 
 pub fn resolve_backed(input: &BackedInput) -> molten_node_host::error::Result<Resolved> {
-    shell_resolution(molten_service_fsm_core::profile::resolve_backed(input))
+    to_iovalue_resolution(molten_service_fsm_core::profile::resolve_backed(input))
 }
 
 pub fn resolve_local_default(input: &LocalDefaultInput) -> molten_node_host::error::Result<Resolved> {
-    shell_resolution(molten_service_fsm_core::profile::resolve_local_default(input))
+    to_iovalue_resolution(molten_service_fsm_core::profile::resolve_local_default(input))
 }
 
-fn shell_resolution(
+fn to_iovalue_resolution(
     resolved: molten_service_fsm_core::denial::Result<molten_service_fsm_core::profile::Resolved>,
 ) -> molten_node_host::error::Result<Resolved> {
     resolved

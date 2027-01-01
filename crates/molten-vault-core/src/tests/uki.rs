@@ -1,7 +1,7 @@
 //! UKI attestation policy unit tests.
 
 #[test]
-fn uki_attestation_policy_enforces_approved_hashes_and_backwards_compat() {
+fn attestation_policy_enforces_approved_hashes_and_backwards_compat() {
     let uki_a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     let uki_b = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     let uki_rogue = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
@@ -11,7 +11,7 @@ fn uki_attestation_policy_enforces_approved_hashes_and_backwards_compat() {
     assert_eq!(default_policy.verify("aspen2", None), Ok(crate::UkiAttestationOutcome::NotRequired));
 
     // Per-machine allowlist (require_uki_attestation == false): aspen2 enforced, aspen3 unconstrained.
-    let mut policy = crate::ApprovedUkiPolicy::new(false);
+    let mut policy = crate::ApprovedUkiPolicy::new(crate::AttestationEnforcement::Permissive);
     policy
         .approve_machine_uki("aspen2", crate::ApprovedUkiHash::parse(uki_a).expect("valid hash"))
         .expect("approve a");

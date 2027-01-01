@@ -4,8 +4,8 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 type Value = molten_preserves_core::model::PackedValue;
-type ProtocolError = crate::denial::ProtocolError;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
+type KernelError = crate::denial::KernelError;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
 type Input = super::model::Input;
 type Transition = super::model::Transition;
 
@@ -150,7 +150,7 @@ pub(super) fn validate_refs(refs: &[String], label: &str) -> Result<()> {
 
 fn validate_ref(reference: &str, label: &str) -> Result<()> {
     molten_preserves_core::identity::validate_ref(reference).map_err(|issue| {
-        ProtocolError::artifact(format!(
+        KernelError::artifact(format!(
             "invalid {label} {reference}: {}",
             crate::rules::ref_issue(reference, issue).rendered()
         ))

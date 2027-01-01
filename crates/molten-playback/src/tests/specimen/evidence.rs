@@ -1,11 +1,11 @@
 use super::super::*;
 
 #[derive(Default)]
-struct InMemoryPlaybackChunkStore {
+struct InMemoryChunkStore {
     objects: std::cell::RefCell<OrderedMap<String, Vec<u8>>>,
 }
 
-impl InMemoryPlaybackChunkStore {
+impl InMemoryChunkStore {
     fn read_object(&self, manifest_ref: &str) -> Result<Vec<u8>> {
         self.objects.borrow().get(manifest_ref).cloned().ok_or_else(|| {
             molten_node_host::error::Failure::invalid_harness(format!("missing manifest {manifest_ref}"))
@@ -13,30 +13,18 @@ impl InMemoryPlaybackChunkStore {
     }
 }
 
-impl PlaybackChunkStore for InMemoryPlaybackChunkStore {
-    fn put_bytes(
-        &self,
-        _chunk_root: &Path,
-        object_kind: &str,
-        bytes: &[u8],
-        chunk_size: u64,
-    ) -> Result<PlaybackChunkPut> {
+impl PlaybackChunkStore for InMemoryChunkStore {
+    fn put_bytes(&self, _chunk_root: &Path, object_kind: &str, bytes: &[u8], chunk_size: u64) -> Result<ChunkPut> {
         let mut hasher = blake3::Hasher::new();
         hasher.update(object_kind.as_bytes());
         hasher.update(&chunk_size.to_le_bytes());
         hasher.update(bytes);
         let manifest_ref = format!("blake3:{}", hasher.finalize().to_hex());
         self.objects.borrow_mut().insert(manifest_ref.clone(), bytes.to_vec());
-        Ok(PlaybackChunkPut { manifest_ref })
+        Ok(ChunkPut { manifest_ref })
     }
 
-    fn range_read(
-        &self,
-        _chunk_root: &Path,
-        manifest_ref: &str,
-        offset: u64,
-        length: u64,
-    ) -> Result<PlaybackChunkRangeRead> {
+    fn range_read(&self, _chunk_root: &Path, manifest_ref: &str, offset: u64, length: u64) -> Result<ChunkRangeRead> {
         let bytes = self.read_object(manifest_ref)?;
         let start = usize::try_from(offset).unwrap_or(bytes.len()).min(bytes.len());
         let len = usize::try_from(length).unwrap_or(bytes.len());
@@ -47,7 +35,7 @@ impl PlaybackChunkStore for InMemoryPlaybackChunkStore {
             u64_value(offset),
             u64_value(slice.len() as u64),
         ]);
-        Ok(PlaybackChunkRangeRead {
+        Ok(ChunkRangeRead {
             bytes: slice,
             receipt_value,
         })
@@ -56,7 +44,7 @@ impl PlaybackChunkStore for InMemoryPlaybackChunkStore {
 
 #[test]
 fn replay_snapshots_and_logs_are_manifest_backed_for_partial_debug_fetch() {
-    let store = InMemoryPlaybackChunkStore::default();
+    let store = InMemoryChunkStore::default();
     let root = Path::new("in-memory-replay-snapshot-manifests");
     let bundle = replay_snapshot_manifest_bundle_with(root, ReplayFixtureVariant::ChangedEffectResponse, &store)
         .expect("snapshot manifest bundle");

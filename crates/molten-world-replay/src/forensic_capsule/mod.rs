@@ -9,7 +9,7 @@
 //! cannot evade forensic capture by naming a transient unit `getty@ttyX` or `serial-getty@x`.
 //!
 //! Zero inverted dependency on `molten-node-host`: pins directly into
-//! `molten_retention_core::continuity_holds::ContinuityRetentionLedger` using its canonical
+//! `molten_retention_core::continuity_holds::ContinuityHoldLedger` using its canonical
 //! non-constructible `VerifiedRetentionAuthorityWitness`.
 // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[impl linux_ebpf_observability.protected_rescue_allowlist]
@@ -19,19 +19,19 @@ mod seal;
 mod types;
 mod verify;
 
-pub use pin::pin_forensic_capsule_in_ledger;
-pub use seal::capture_and_pin_forensic_capsule;
-pub use seal::seal_redacted_forensic_capsule;
+pub use pin::retain_evidence_bundle_in_ledger;
+pub use seal::capture_and_retain_evidence_bundle;
+pub use seal::package_redacted_evidence_bundle;
 pub use types::EBPF_CONFIDENTIALITY_CONTRACT_REF;
+pub use types::EvidenceBundleError;
+pub use types::EvidenceBundlePinInput;
+pub use types::EvidenceBundleRetentionPin;
+pub use types::EvidenceBundleSealInput;
 pub use types::FORENSIC_CAPSULE_RETENTION_CLASS;
-pub use types::ForensicCapsuleError;
-pub use types::ForensicCapsulePinInput;
-pub use types::ForensicCapsuleRetentionPin;
-pub use types::ForensicCapsuleSealInput;
 pub use types::ForensicRetentionPinPort;
-pub use types::PinnedReplayCompleteForensicCapsule;
+pub use types::PinnedPlaybackCompleteEvidenceBundle;
 pub use types::REPLAY_COMPLETE_FORENSIC_CAPSULE_LABEL;
 pub use types::REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA;
-pub use types::SealedForensicCapsule;
-pub use types::forensic_capsule_hold_name;
-pub use verify::verify_forensic_capsule_value;
+pub use types::SealedEvidenceBundle;
+pub use types::evidence_bundle_hold_name;
+pub use verify::check_evidence_bundle_value;

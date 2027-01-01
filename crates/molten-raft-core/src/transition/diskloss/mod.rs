@@ -197,8 +197,8 @@ pub(in crate::transition) fn complete_floor(transition: &mut MessagePlan<'_>) ->
 /// Every other voter in the authoritative committed configuration `C_auth`.
 pub(super) fn floor_peers(state: &ReplicaState) -> Vec<String> {
     match state.engine_profile {
-        RaftEngineProfile::Static(_) => support::peers(state),
-        RaftEngineProfile::Dynamic => state.dynamic_membership.as_ref().map_or_else(
+        EngineProfile::Static(_) => support::peers(state),
+        EngineProfile::Dynamic => state.dynamic_membership.as_ref().map_or_else(
             || support::peers(state),
             |dynamic| {
                 dynamic

@@ -1,28 +1,28 @@
 //! Listing, machine revocation/restoration, audit log, and health handlers for
-//! [`super::VaultAuthorityService`].
+//! [`super::SecretAuthorityService`].
 
-impl super::VaultAuthorityService {
+impl super::SecretAuthorityService {
     /// Handle `GET /v1/secrets/list` (and `GET /v1/secrets`). Never returns ciphertexts or
     /// plaintext.
     #[must_use]
-    pub fn handle_list(&self) -> crate::VaultResponse {
+    pub fn handle_list(&self) -> crate::AuthorityResponse {
         match self.store.list_metadata() {
-            Ok((secrets, revoked_machines, rv)) => crate::VaultResponse::ok(serde_json::json!({
+            Ok((secrets, revoked_machines, rv)) => crate::AuthorityResponse::ok(serde_json::json!({
                 "rv": rv,
                 "secrets": secrets,
                 "revoked_machines": revoked_machines,
             })),
-            Err(err) => crate::VaultResponse::error(500, "secret_store", err),
+            Err(err) => crate::AuthorityResponse::error(500, "secret_store", err),
         }
     }
 
     /// Handle `POST /v1/secrets/revoke-machine`.
     #[must_use]
-    pub fn handle_revoke_machine(&self, body: &[u8], actor: Option<&str>, now_ms: u64) -> crate::VaultResponse {
+    pub fn handle_revoke_machine(&self, body: &[u8], actor: Option<&str>, now_ms: u64) -> crate::AuthorityResponse {
         let parsed: super::payload::RevokeMachineBody = match serde_json::from_slice(body) {
             Ok(parsed) => parsed,
             Err(err) => {
-                return crate::VaultResponse::error(
+                return crate::AuthorityResponse::error(
                     400,
                     "secret_bad_request",
                     format!("invalid /v1/secrets/revoke-machine body: {err}"),
@@ -32,24 +32,24 @@ impl super::VaultAuthorityService {
         let reason = parsed.reason.as_deref().unwrap_or("operator revoked");
         let effective_actor = actor.unwrap_or(self.default_actor.as_str());
         match self.store.revoke_machine(&parsed.machine, effective_actor, reason, now_ms) {
-            Ok(record) => crate::VaultResponse::ok(serde_json::json!({
+            Ok(record) => crate::AuthorityResponse::ok(serde_json::json!({
                 "machine": record.machine,
                 "revoked": true,
                 "actor": record.actor,
                 "reason": record.reason,
                 "revoked_ms": record.revoked_ms,
             })),
-            Err(err) => crate::VaultResponse::from_secret_error(&err),
+            Err(err) => crate::AuthorityResponse::from_secret_error(&err),
         }
     }
 
     /// Handle `POST /v1/secrets/restore-machine`.
     #[must_use]
-    pub fn handle_restore_machine(&self, body: &[u8], actor: Option<&str>, now_ms: u64) -> crate::VaultResponse {
+    pub fn handle_restore_machine(&self, body: &[u8], actor: Option<&str>, now_ms: u64) -> crate::AuthorityResponse {
         let parsed: super::payload::RestoreMachineBody = match serde_json::from_slice(body) {
             Ok(parsed) => parsed,
             Err(err) => {
-                return crate::VaultResponse::error(
+                return crate::AuthorityResponse::error(
                     400,
                     "secret_bad_request",
                     format!("invalid /v1/secrets/restore-machine body: {err}"),
@@ -58,18 +58,18 @@ impl super::VaultAuthorityService {
         };
         let effective_actor = actor.unwrap_or(self.default_actor.as_str());
         match self.store.restore_machine(&parsed.machine, effective_actor, now_ms) {
-            Ok(was_revoked) => crate::VaultResponse::ok(serde_json::json!({
+            Ok(was_revoked) => crate::AuthorityResponse::ok(serde_json::json!({
                 "machine": parsed.machine,
                 "restored": true,
                 "was_revoked": was_revoked,
             })),
-            Err(err) => crate::VaultResponse::from_secret_error(&err),
+            Err(err) => crate::AuthorityResponse::from_secret_error(&err),
         }
     }
 
     /// Handle `GET /v1/secrets/audit[?limit=<N>]`.
     #[must_use]
-    pub fn handle_audit(&self, query: Option<&str>) -> crate::VaultResponse {
+    pub fn handle_audit(&self, query: Option<&str>) -> crate::AuthorityResponse {
         let limit = match super::payload::parse_audit_limit(query) {
             Ok(limit) => limit,
             Err(resp) => return resp,
@@ -77,20 +77,20 @@ impl super::VaultAuthorityService {
         match self.store.audit_log(limit) {
             Ok(events) => {
                 let total = events.len();
-                crate::VaultResponse::ok(serde_json::json!({
+                crate::AuthorityResponse::ok(serde_json::json!({
                     "events": events,
                     "total": total,
                 }))
             }
-            Err(err) => crate::VaultResponse::error(500, "secret_store", err),
+            Err(err) => crate::AuthorityResponse::error(500, "secret_store", err),
         }
     }
 
     /// Handle `GET /v1/secrets/health`.
     #[must_use]
-    pub fn handle_health(&self) -> crate::VaultResponse {
+    pub fn handle_health(&self) -> crate::AuthorityResponse {
         match self.store.health_summary() {
-            Ok(summary) => crate::VaultResponse::ok(serde_json::json!({
+            Ok(summary) => crate::AuthorityResponse::ok(serde_json::json!({
                 "status": "ok",
                 "authority": "aspen-vault",
                 "secret_count": summary.secret_count,
@@ -100,7 +100,7 @@ impl super::VaultAuthorityService {
                 "uki_attestation_required": self.uki_policy.require_uki_attestation,
                 "uki_policy_machine_count": self.uki_policy.machines.len(),
             })),
-            Err(err) => crate::VaultResponse::error(500, "secret_store", err),
+            Err(err) => crate::AuthorityResponse::error(500, "secret_store", err),
         }
     }
 }

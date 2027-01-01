@@ -2,29 +2,29 @@ use molten_core::world_promotion::*;
 
 use super::*;
 
-pub struct WorldPromotionPorts<'a, C, T, R> {
+pub struct RolloutPorts<'a, C, T, R> {
     pub current: &'a mut C,
     pub transaction: &'a mut T,
     pub receipts: &'a mut R,
 }
 
 #[derive(Debug, Clone)]
-pub struct WorldPromotionOutcome {
+pub struct RolloutOutcome {
     pub plan: RolloutBlueprint,
     pub committed_reservations: Vec<RolloutReleaseReservation>,
     pub persistence: RolloutPersistence,
-    pub canonical_plan: CanonicalWorldPromotionRecord,
-    pub canonical_reservations: Vec<CanonicalWorldPromotionRecord>,
-    pub canonical_receipt: CanonicalWorldPromotionRecord,
+    pub canonical_plan: CanonicalRolloutRecord,
+    pub canonical_reservations: Vec<CanonicalRolloutRecord>,
+    pub canonical_receipt: CanonicalRolloutRecord,
     pub replayed: bool,
 }
 
 // r[impl molten.world_promotion.transaction]
 // r[impl molten.world_promotion.reconciliation]
-pub fn promote_world<C, T, R>(
+pub fn execute_rollout<C, T, R>(
     request: &RolloutRequest,
-    ports: WorldPromotionPorts<'_, C, T, R>,
-) -> molten_node_host::error::Result<WorldPromotionOutcome>
+    ports: RolloutPorts<'_, C, T, R>,
+) -> molten_node_host::error::Result<RolloutOutcome>
 where
     C: WorldPromotionCurrentPort,
     T: WorldPromotionTransactionPort,
@@ -33,7 +33,7 @@ where
     let plan = plan_rollout(request).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("world promotion planning denied: {issues:?}"))
     })?;
-    let canonical_plan = canonical_promotion_plan(&plan)?;
+    let canonical_plan = canonical_rollout_plan(&plan)?;
     let committed_reservations = plan
         .reservations
         .iter()
@@ -50,8 +50,8 @@ where
     let stored_identity = ports.transaction.read_promotion_identity(&plan.operation_ref)?;
     let decision = match &stored_identity {
         None => RolloutRetryDecision::New,
-        Some(StoredPromotionIdentity::Current(existing)) => evaluate_rollout_retry(&plan.identity, Some(existing)),
-        Some(StoredPromotionIdentity::Legacy { .. }) => RolloutRetryDecision::Replay,
+        Some(StoredRolloutIdentity::Current(existing)) => evaluate_rollout_retry(&plan.identity, Some(existing)),
+        Some(StoredRolloutIdentity::Legacy { .. }) => RolloutRetryDecision::Replay,
     };
     if decision == RolloutRetryDecision::IncompatibleRequest {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
@@ -72,9 +72,9 @@ where
             commit_persistence(&plan, &canonical_plan, &canonical_reservations, ports.current, ports.transaction)?;
         (persistence, false)
     };
-    let canonical_receipt = canonical_persistence(&plan, &persistence)?;
+    let canonical_receipt = canonical_persisted_state(&plan, &persistence)?;
     ports.receipts.publish_promotion_receipt(&canonical_receipt)?;
-    Ok(WorldPromotionOutcome {
+    Ok(RolloutOutcome {
         plan,
         committed_reservations,
         persistence,
@@ -87,10 +87,10 @@ where
 
 fn replay_observation<T: WorldPromotionTransactionPort>(
     plan: &RolloutBlueprint,
-    stored_identity: &Option<StoredPromotionIdentity>,
+    stored_identity: &Option<StoredRolloutIdentity>,
     transaction: &T,
 ) -> molten_node_host::error::Result<RolloutCommitObservation> {
-    if matches!(stored_identity, Some(StoredPromotionIdentity::Legacy { .. })) {
+    if matches!(stored_identity, Some(StoredRolloutIdentity::Legacy { .. })) {
         return Ok(RolloutCommitObservation::OutcomeUnknown);
     }
     Ok(match transaction.read_back_promotion(plan)? {
@@ -107,8 +107,8 @@ fn replay_observation<T: WorldPromotionTransactionPort>(
 
 fn commit_persistence<C, T>(
     plan: &RolloutBlueprint,
-    canonical_plan: &CanonicalWorldPromotionRecord,
-    canonical_reservations: &[CanonicalWorldPromotionRecord],
+    canonical_plan: &CanonicalRolloutRecord,
+    canonical_reservations: &[CanonicalRolloutRecord],
     current: &mut C,
     transaction: &mut T,
 ) -> molten_node_host::error::Result<RolloutPersistence>
@@ -130,7 +130,7 @@ where
     Ok(persistence)
 }
 
-pub struct WorldDispatchPorts<'a, T, A, D, R> {
+pub struct DispatchPorts<'a, T, A, D, R> {
     pub transaction: &'a mut T,
     pub admission: &'a mut A,
     pub dispatcher: &'a mut D,
@@ -138,28 +138,28 @@ pub struct WorldDispatchPorts<'a, T, A, D, R> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WorldDispatchDecision {
+pub enum DispatchDecision {
     Dispatched,
     Blocked,
 }
 
 #[derive(Debug, Clone)]
-pub struct WorldDispatchOutcome {
-    pub decision: WorldDispatchDecision,
+pub struct DispatchOutcome {
+    pub decision: DispatchDecision,
     pub reservation: RolloutReleaseReservation,
     pub attempt: Option<RolloutAttemptRecord>,
     pub issue_codes: Vec<String>,
-    pub canonical_receipt: CanonicalWorldPromotionRecord,
+    pub canonical_receipt: CanonicalRolloutRecord,
 }
 
 // r[impl molten.world_promotion.dispatch]
 // r[impl molten.world_commit.promotion_atomic_dispatch_and_readback]
-pub fn dispatch_world_reservation<T, A, D, R>(
+pub fn dispatch_reservation<T, A, D, R>(
     plan: &RolloutBlueprint,
     reservation_ref: &WorldReleaseReservationRef,
     attempt_ref: &WorldReleaseAttemptRef,
-    ports: WorldDispatchPorts<'_, T, A, D, R>,
-) -> molten_node_host::error::Result<WorldDispatchOutcome>
+    ports: DispatchPorts<'_, T, A, D, R>,
+) -> molten_node_host::error::Result<DispatchOutcome>
 where
     T: WorldPromotionTransactionPort,
     A: WorldEffectAdmissionPort,
@@ -211,8 +211,8 @@ where
     ports.transaction.record_attempt_transition(&terminal_reservation, &attempt)?;
     let canonical_receipt = canonical_observation(&attempt)?;
     ports.receipts.publish_promotion_receipt(&canonical_receipt)?;
-    Ok(WorldDispatchOutcome {
-        decision: WorldDispatchDecision::Dispatched,
+    Ok(DispatchOutcome {
+        decision: DispatchDecision::Dispatched,
         reservation: terminal_reservation,
         attempt: Some(attempt),
         issue_codes: Vec::new(),
@@ -225,7 +225,7 @@ fn block_dispatch<T, R>(
     issues: Vec<RolloutIssue>,
     transaction: &mut T,
     receipts: &mut R,
-) -> molten_node_host::error::Result<WorldDispatchOutcome>
+) -> molten_node_host::error::Result<DispatchOutcome>
 where
     T: WorldPromotionTransactionPort,
     R: WorldPromotionReceiptPort,
@@ -234,8 +234,8 @@ where
     transaction.update_reservation(&blocked)?;
     let canonical_receipt = canonical_reservation(&blocked)?;
     receipts.publish_promotion_receipt(&canonical_receipt)?;
-    Ok(WorldDispatchOutcome {
-        decision: WorldDispatchDecision::Blocked,
+    Ok(DispatchOutcome {
+        decision: DispatchDecision::Blocked,
         reservation: blocked,
         attempt: None,
         issue_codes: issues.into_iter().map(|issue| format!("{issue:?}")).collect(),

@@ -9,7 +9,7 @@ pub(super) fn assert_currentness_enforced(statement: &ArtifactAuthStatementInput
         request: &revoked_request,
         ..*statement
     };
-    let revoked = evaluate_artifact_auth_shell_dual_run(&revoked_input, signed).expect("revoked decision");
+    let revoked = evaluate_detached_shell_dual_run(&revoked_input, signed).expect("revoked decision");
     assert_eq!(revoked.dual_run.legacy.kind, VerificationDecisionKind::Deny);
     assert!(revoked.dual_run.standalone.as_ref().is_some_and(|decision| !decision.passed));
     assert!(revoked.dual_run.compatibility.case_explained);
@@ -19,7 +19,7 @@ pub(super) fn assert_currentness_enforced(statement: &ArtifactAuthStatementInput
         currentness_ref: "unknown-currentness",
         ..*statement
     };
-    let unknown = evaluate_artifact_auth_shell_dual_run(&unknown_currentness, signed)
+    let unknown = evaluate_detached_shell_dual_run(&unknown_currentness, signed)
         .expect_err("unknown currentness reference denied");
     assert!(unknown.to_string().contains("currentness_ref:expected-blake3-ref"));
 }
@@ -37,7 +37,11 @@ fn artifact_auth_operational_receipt_survives_restart_and_rejects_rotation() {
     let receipts = root.receipts().expect("receipts namespace");
     let initial_adapter = adapter(&secrets);
     let key = initial_adapter
-        .resolve_or_generate(KeyPurpose::EvidenceSigning, &test_ref("generation-policy"), true)
+        .resolve_or_generate(
+            KeyPurpose::EvidenceSigning,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Allowed,
+        )
         .expect("evidence key");
     let (request, signing_policy_ref, receipt) = operational_receipt_fixture(&initial_adapter, &key);
     let path = write_receipt(&receipts, &receipt).expect("write receipt");
@@ -48,7 +52,7 @@ fn artifact_auth_operational_receipt_survives_restart_and_rejects_rotation() {
     let reopened_receipts = reopened_root.receipts().expect("reopened receipts");
     let reopened_adapter = adapter(&reopened_secrets);
     let reopened_key = reopened_adapter
-        .resolve_or_generate(KeyPurpose::EvidenceSigning, &signing_policy_ref, false)
+        .resolve_or_generate(KeyPurpose::EvidenceSigning, &signing_policy_ref, FirstBootKeyGeneration::Disabled)
         .expect("reopen current key");
     let statement = ArtifactAuthStatementInput {
         profile: &reopened_adapter.profile().profile,
@@ -62,7 +66,7 @@ fn artifact_auth_operational_receipt_survives_restart_and_rejects_rotation() {
         handle: &reopened_key.handle.handle,
         signing_policy_ref: &signing_policy_ref,
     };
-    let replayed = replay_artifact_auth_operational_receipt(&reopened_adapter, &reopened_receipts, &path, &input)
+    let replayed = replay_detached_signing_attestation(&reopened_adapter, &reopened_receipts, &path, &input)
         .expect("replay receipt after restart");
     assert!(replayed.dual_run.standalone.as_ref().is_some_and(|decision| decision.passed));
     assert!(replayed.dual_run.compatibility.legacy_authoritative);
@@ -84,7 +88,7 @@ fn artifact_auth_operational_receipt_survives_restart_and_rejects_rotation() {
         revocation_evidence_ref: Some(test_ref("rotation-evidence")),
     };
     reopened_adapter.rotate(&rotation).expect("rotate key");
-    let stale = replay_artifact_auth_operational_receipt(&reopened_adapter, &reopened_receipts, &path, &input)
+    let stale = replay_detached_signing_attestation(&reopened_adapter, &reopened_receipts, &path, &input)
         .expect_err("rotated key blocks old receipt replay");
     assert!(stale.to_string().contains("current key state drifted"));
 }
@@ -100,7 +104,11 @@ fn artifact_auth_operational_receipt_rejects_namespace_revocation_and_tamper() {
     let receipts = root.receipts().expect("receipts namespace");
     let adapter = adapter(&secrets);
     let key = adapter
-        .resolve_or_generate(KeyPurpose::EvidenceSigning, &test_ref("generation-policy"), true)
+        .resolve_or_generate(
+            KeyPurpose::EvidenceSigning,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Allowed,
+        )
         .expect("evidence key");
     let (request, signing_policy_ref, receipt) = operational_receipt_fixture(&adapter, &key);
     let wrong_namespace =
@@ -122,8 +130,8 @@ fn artifact_auth_operational_receipt_rejects_namespace_revocation_and_tamper() {
     adapter
         .revoke(&key.handle.handle, &test_ref("revocation-evidence"), &test_ref("revocation-policy"))
         .expect("revoke key");
-    let revoked = replay_artifact_auth_operational_receipt(&adapter, &receipts, &path, &input)
-        .expect_err("revoked key blocks replay");
+    let revoked =
+        replay_detached_signing_attestation(&adapter, &receipts, &path, &input).expect_err("revoked key blocks replay");
     assert!(revoked.to_string().contains("key is revoked"));
 
     receipts.write(&path, b"{\"schema\":\"tampered\"}").expect("replace test receipt bytes");
@@ -134,7 +142,7 @@ fn artifact_auth_operational_receipt_rejects_namespace_revocation_and_tamper() {
 fn operational_receipt_fixture(
     adapter: &IrohEd25519<'_>,
     key: &ResolvedProductionKey,
-) -> (VerificationRequest, String, MoltenArtifactAuthOperationalReceipt) {
+) -> (VerificationRequest, String, DetachedSigningAttestation) {
     let signed_domain =
         domain(adapter.profile(), KeyPurpose::EvidenceSigning, &key.handle.handle.public_key_ref, "receipt");
     let legacy_signature =
@@ -164,8 +172,8 @@ fn operational_receipt_fixture(
         signing_policy_ref: &signing_policy_ref,
     };
     let signed = sign_for_dual_run(adapter, &input).expect("exact standalone signature");
-    let report = evaluate_artifact_auth_shell_dual_run(&statement, &signed).expect("exact standalone verification");
-    let receipt = build_artifact_auth_operational_receipt(&input, &signed, &report).expect("operational receipt");
+    let report = evaluate_detached_shell_dual_run(&statement, &signed).expect("exact standalone verification");
+    let receipt = build_detached_signing_attestation(&input, &signed, &report).expect("operational receipt");
     (request, signing_policy_ref, receipt)
 }
 

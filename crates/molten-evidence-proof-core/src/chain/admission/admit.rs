@@ -17,7 +17,7 @@ pub fn append_chain_link<S: ChainArtifactStore>(
     let link = parse_chain_link(value)?;
     let index = build_chain_index(store)?;
     store.probe(&link.payload.artifact_ref).map_err(|error| {
-        EvidenceError::invalid(format!(
+        KernelError::invalid(format!(
             "chain link payload {} is unavailable in ledger: {error}",
             link.payload.artifact_ref
         ))
@@ -54,7 +54,7 @@ pub fn publish_chain_anchor<S: ChainArtifactStore>(
 ) -> ChainResult<ChainAnchor, S> {
     let link = parse_chain_link(&read(store, link_ref)?)?;
     if &link.chain != chain {
-        return Err(ChainError::Evidence(EvidenceError::invalid(format!(
+        return Err(ChainError::Evidence(KernelError::invalid(format!(
             "anchor link {link_ref} belongs to {:?}, expected {:?}",
             link.chain, chain
         ))));

@@ -1,21 +1,21 @@
-//! Content-addressed VCS data model (`VcsDigest`, `VcsBlob`, `VcsTreeEntry`, `VcsTree`,
-//! `VcsCommit`) with canonical BLAKE3 identity and strict path/identifier validation.
+//! Content-addressed VCS data model (`ContentDigest`, `BlobContent`, `TreeEntry`, `TreeSnapshot`,
+//! `CommitRecord`) with canonical BLAKE3 identity and strict path/identifier validation.
 
 mod changeset;
 mod checksum;
 mod dir;
 mod rules;
 
-pub use changeset::VcsCommit;
-pub use changeset::VcsRevisionDigestInput;
-pub use changeset::VcsRevisionDraft;
+pub use changeset::CommitRecord;
+pub use changeset::RevisionDigestInput;
+pub use changeset::RevisionDraft;
 pub use changeset::compute_commit_digest;
-pub use checksum::VcsDigest;
-pub use checksum::VcsModelError;
-pub use dir::VcsBlob;
-pub use dir::VcsFileMode;
-pub use dir::VcsTree;
-pub use dir::VcsTreeEntry;
+pub use checksum::ContentDigest;
+pub use checksum::ModelError;
+pub use dir::BlobContent;
+pub use dir::FileMode;
+pub use dir::TreeEntry;
+pub use dir::TreeSnapshot;
 pub use dir::compute_tree_digest;
 pub use rules::validate_git_oid;
 pub use rules::validate_identifier;

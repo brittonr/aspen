@@ -1,6 +1,6 @@
 use super::*;
 
-fn validate_inputs(outbound: &Outbound) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+fn validate_inputs(outbound: &Outbound) -> molten_transport_fabric::fabric::BoundaryResult<()> {
     let Outbound {
         input,
         peer,
@@ -9,11 +9,11 @@ fn validate_inputs(outbound: &Outbound) -> molten_transport_fabric::fabric::Fabr
         ..
     } = outbound;
     validate_direct_stream_bounds(&input.profile.profile, &input.protocol, bounds)
-        .map_err(|issue| molten_transport_fabric::fabric::FabricPortError::malformed(issue.code()))?;
+        .map_err(|issue| molten_transport_fabric::fabric::BoundaryError::malformed(issue.code()))?;
     validate_bind(input.bind_addr)?;
     validate_request(request, &input.protocol)?;
     if peer.remote_role != EndpointParticipantRole::Listener {
-        return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+        return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
             "direct client requires listener peer role",
         ));
     }
@@ -26,7 +26,7 @@ pub async fn proxy<S: ProtectedSocketService>(
     outbound: Outbound,
     service: &mut S,
     mut cancel: tokio::sync::watch::Receiver<bool>,
-) -> molten_transport_fabric::fabric::FabricPortResult<Evidence> {
+) -> molten_transport_fabric::fabric::BoundaryResult<Evidence> {
     validate_inputs(&outbound)?;
     let Outbound {
         input,

@@ -49,7 +49,7 @@ fn manifest(command: Command) -> Outcome<()> {
         services
     };
     let value = molten::orchestration::coordination_service_manifest_value(
-        &molten::orchestration::CoordinationServiceManifestInput {
+        &molten::orchestration::ControlServiceManifestInput {
             service_id,
             services,
             control_group_ref,
@@ -85,7 +85,7 @@ fn request(command: Command) -> Outcome<()> {
         return Err(wrong_handler("request"));
     };
     let payload = payload.as_ref().map(|path| super::io::read_preserves_file(path)).transpose()?;
-    let value = molten::orchestration::coordination_request_value(&molten::orchestration::CoordinationRequestInput {
+    let value = molten::orchestration::coordination_request_value(&molten::orchestration::ControlRequestInput {
         service,
         operation,
         key,

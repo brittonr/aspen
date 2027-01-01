@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world-merge protocol names remain explicit at the product boundary"
-)]
-
 mod ports;
 mod records;
 mod service;

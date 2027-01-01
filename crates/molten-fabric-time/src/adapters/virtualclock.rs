@@ -86,13 +86,13 @@ impl TimerClockAdapter for VirtualClockAdapter {
         super::TimeDomain::Virtual
     }
 
-    fn now_ticks(&mut self) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
+    fn now_ticks(&mut self) -> molten_transport_fabric::fabric::BoundaryResult<u64> {
         Ok(self.virtual_ticks)
     }
 
-    fn await_ticks(&mut self, target_ticks: u64) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
+    fn await_ticks(&mut self, target_ticks: u64) -> molten_transport_fabric::fabric::BoundaryResult<u64> {
         if target_ticks < self.virtual_ticks {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(format!(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(format!(
                 "virtual adapter cannot move backwards from {} to {target_ticks}",
                 self.virtual_ticks
             )));

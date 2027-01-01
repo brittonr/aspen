@@ -19,8 +19,8 @@ const _: () = assert!(MAX_RUNTIME_ITEMS <= 100_000);
 const _: () = assert!(MAX_DEPENDENCY_PASSES <= 100_000);
 
 /// A worker runtime denial.
-pub(crate) fn denial(message: impl Into<String>) -> ServiceFsmError {
-    ServiceFsmError::Runtime(message.into())
+pub(crate) fn denial(message: impl Into<String>) -> KernelError {
+    KernelError::Runtime(message.into())
 }
 
 /// The fields of `<label ...>` with exactly `arity` fields, or the shell's `expected` denial.

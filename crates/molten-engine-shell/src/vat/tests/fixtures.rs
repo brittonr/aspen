@@ -212,9 +212,8 @@ fn vat_replay_fixture_reports_identity_and_first_divergence() {
     let generic_deny = self::types::record("deterministic-replay-verify-v1", vec![self::types::string("deny")]);
     let generic_first_divergence =
         self::types::record("deterministic-first-divergence-v1", vec![self::types::string("effect-response")]);
-    let replay =
-        run_vat_replay_fixture_with_generic_receipts(generic_pass, generic_deny, Some(generic_first_divergence))
-            .expect("replay fixture");
+    let replay = run_vat_fixture_with_generic_receipts(generic_pass, generic_deny, Some(generic_first_divergence))
+        .expect("replay fixture");
     assert_eq!(replay.receipts.len(), 6);
     assert!(replay.fixture_ref.starts_with("blake3:"));
     let rendered = super::super::types::to_text(&replay.value).expect("render replay fixture");

@@ -4,20 +4,20 @@ use super::*;
 
 // r[verify molten.prolly_map.storage_boundary]
 #[test]
-fn local_store_stages_publishes_restarts_and_executes_revalidated_gc() {
+fn store_stages_publishes_restarts_and_executes_revalidated_gc() {
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
     let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
-    let mut store = LocalProllyBlockStore::open(&storage).expect("Prolly store");
+    let mut store = LocalTreeBlockBackend::open(&storage).expect("Prolly store");
     let profile = profile();
     let initial = initial_plan();
-    let expected = ExpectedProllyRoot {
+    let expected = ExpectedTreeRoot {
         root_ref: None,
         generation: INITIAL_GENERATION,
     };
-    let receipt = publish_prolly_edit(&mut store, MAP_ID, &expected, &initial).expect("initial publication");
-    assert_eq!(receipt.status, ProllyPublicationStatus::Applied);
+    let receipt = publish_edit(&mut store, MAP_ID, &expected, &initial).expect("initial publication");
+    assert_eq!(receipt.status, PublicationStatus::Applied);
     let first = store.read_root(MAP_ID).expect("read root").expect("published root");
     assert_eq!(first.generation, FIRST_GENERATION);
 
@@ -27,25 +27,23 @@ fn local_store_stages_publishes_restarts_and_executes_revalidated_gc() {
 
     assert_unexpected_generation_is_stale(&mut store, &profile);
 
-    let first_snapshot =
-        load_prolly_snapshot(&store, &profile, first.root.clone()).expect("load first snapshot").snapshot;
+    let first_snapshot = load_snapshot(&store, &profile, first.root.clone()).expect("load first snapshot").snapshot;
     assert_eq!(first_snapshot.root.entry_count, u32::try_from(SHELL_ENTRY_COUNT).expect("entry count"));
 
     let update = update_plan(&first_snapshot);
-    let expected = ExpectedProllyRoot {
+    let expected = ExpectedTreeRoot {
         root_ref: Some(first.root.root_ref.clone()),
         generation: first.generation,
     };
-    let receipt = publish_prolly_edit(&mut store, MAP_ID, &expected, &update).expect("update publication");
-    assert_eq!(receipt.status, ProllyPublicationStatus::Applied);
+    let receipt = publish_edit(&mut store, MAP_ID, &expected, &update).expect("update publication");
+    assert_eq!(receipt.status, PublicationStatus::Applied);
     let second = store.read_root(MAP_ID).expect("read second").expect("second root");
     assert_eq!(second.generation, SECOND_GENERATION);
 
     drop(store);
-    let mut reopened = LocalProllyBlockStore::open(&storage).expect("reopened store");
+    let mut reopened = LocalTreeBlockBackend::open(&storage).expect("reopened store");
     assert_eq!(reopened.read_root(MAP_ID).expect("reopened head"), Some(second.clone()));
-    let second_snapshot =
-        load_prolly_snapshot(&reopened, &profile, second.root.clone()).expect("restart snapshot").snapshot;
+    let second_snapshot = load_snapshot(&reopened, &profile, second.root.clone()).expect("restart snapshot").snapshot;
     assert_eq!(
         point_lookup(&profile, &second_snapshot, &entries()[UPDATE_INDEX].key)
             .expect("updated point")
@@ -67,7 +65,7 @@ fn local_store_stages_publishes_restarts_and_executes_revalidated_gc() {
     assert!(!plan.candidate_unreachable.is_empty());
     let candidate = plan.candidate_unreachable[0].clone();
     let inventory = reopened.retention_inventory().expect("retention inventory");
-    execute_prolly_gc(&mut reopened, &plan, &ProllyDeletionAdmission {
+    execute_gc(&mut reopened, &plan, &DeletionAdmission {
         roots: plan.roots.clone(),
         pins: plan.pins.clone(),
         candidate_unreachable: plan.candidate_unreachable.clone(),
@@ -81,34 +79,34 @@ fn local_store_stages_publishes_restarts_and_executes_revalidated_gc() {
 }
 
 /// Publishing against the initial generation after the first publication is stale.
-fn assert_unexpected_generation_is_stale(store: &mut LocalProllyBlockStore, profile: &MerkleSpec) {
+fn assert_unexpected_generation_is_stale(store: &mut LocalTreeBlockBackend, profile: &MerkleSpec) {
     let empty = construct_index(profile, &[]).expect("empty map");
     let alternative = plan_edits(profile, &empty.snapshot, &[IndexEdit::Insert(SemanticEntry {
         key: b"alternative".to_vec(),
         value: b"state".to_vec(),
     })])
     .expect("alternative plan");
-    let stale = publish_prolly_edit(
+    let stale = publish_edit(
         store,
         MAP_ID,
-        &ExpectedProllyRoot {
+        &ExpectedTreeRoot {
             root_ref: None,
             generation: INITIAL_GENERATION,
         },
         &alternative,
     )
     .expect("stale publication receipt");
-    assert_eq!(stale.status, ProllyPublicationStatus::Stale);
+    assert_eq!(stale.status, PublicationStatus::Stale);
 }
 
 // r[verify molten.prolly_map.snapshot_profile_preflight]
 #[test]
-fn prolly_snapshot_validates_profile_before_block_read() {
+fn snapshot_validates_profile_before_block_read() {
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
     let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
-    let mut store = LocalProllyBlockStore::open(&storage).expect("typed Prolly block store");
+    let mut store = LocalTreeBlockBackend::open(&storage).expect("typed Prolly block store");
     let profile = profile();
     assert_eq!(profile.limits.max_graph_facts, MAX_GRAPH_FACTS);
 
@@ -116,16 +114,16 @@ fn prolly_snapshot_validates_profile_before_block_read() {
     over_limit.limits.max_graph_facts = MAX_GRAPH_FACTS + 1;
     over_limit.profile_ref = derive_spec_ref(&over_limit).expect("forged profile identity");
     let plan = initial_plan();
-    let error = load_prolly_snapshot(&store, &over_limit, plan.next.snapshot.root.clone())
+    let error = load_snapshot(&store, &over_limit, plan.next.snapshot.root.clone())
         .expect_err("invalid profile must deny before reading missing blocks");
     assert!(matches!(
         &error,
-        ProllyServiceError::Domain(issues)
+        TreeEngineError::Domain(issues)
             if issues.contains(&MerkleError::ProfileBoundInvalid("max-graph-facts"))
     ));
 
     store.stage_blocks(&plan.staged_blocks).expect("stage real encoded blocks");
-    let loaded = load_prolly_snapshot(&store, &profile, plan.next.snapshot.root.clone())
+    let loaded = load_snapshot(&store, &profile, plan.next.snapshot.root.clone())
         .expect("exact maximum graph profile remains accepted")
         .snapshot;
     assert_eq!(loaded.root, plan.next.snapshot.root);
@@ -141,7 +139,7 @@ fn gc_denies_incomplete_stale_unpinned_and_unauthorized_admission() {
     let plan = plan_gc(&profile, &all_nodes, core::slice::from_ref(&build.snapshot.root.top_node_ref), &[], &facts)
         .expect("plan");
     let mut port = MemoryPort::new(UnknownMode::None);
-    let denied = execute_prolly_gc(&mut port, &plan, &ProllyDeletionAdmission {
+    let denied = execute_gc(&mut port, &plan, &DeletionAdmission {
         roots: plan.roots.clone(),
         pins: plan.pins.clone(),
         candidate_unreachable: plan.candidate_unreachable.clone(),
@@ -150,11 +148,11 @@ fn gc_denies_incomplete_stale_unpinned_and_unauthorized_admission() {
         deletion_authority_present: true,
         retention_generation: 0,
     });
-    assert_eq!(denied, Err(ProllyServiceError::GcAdmissionDenied));
+    assert_eq!(denied, Err(TreeEngineError::GcAdmissionDenied));
 
     let mut crossed_candidates = plan.candidate_unreachable.clone();
     crossed_candidates.push(build.snapshot.root.top_node_ref.clone());
-    let crossed = execute_prolly_gc(&mut port, &plan, &ProllyDeletionAdmission {
+    let crossed = execute_gc(&mut port, &plan, &DeletionAdmission {
         roots: plan.roots.clone(),
         pins: plan.pins.clone(),
         candidate_unreachable: crossed_candidates,
@@ -163,7 +161,7 @@ fn gc_denies_incomplete_stale_unpinned_and_unauthorized_admission() {
         deletion_authority_present: true,
         retention_generation: 0,
     });
-    assert_eq!(crossed, Err(ProllyServiceError::GcAdmissionDenied));
+    assert_eq!(crossed, Err(TreeEngineError::GcAdmissionDenied));
 }
 
 pub(super) fn merged_facts(profile: &MerkleSpec, snapshots: &[&IndexSnapshot]) -> Vec<GraphFact> {
@@ -183,11 +181,11 @@ fn one_read_session_serves_a_full_snapshot_load_and_decodes_each_block_once() {
     let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
-    let mut store = LocalProllyBlockStore::open(&storage).expect("Prolly store");
+    let mut store = LocalTreeBlockBackend::open(&storage).expect("Prolly store");
     let profile = profile();
     let plan = initial_plan();
     store.stage_blocks(&plan.staged_blocks).expect("stage blocks");
-    let loaded = load_prolly_snapshot(&store, &profile, plan.next.snapshot.root.clone()).expect("session load");
+    let loaded = load_snapshot(&store, &profile, plan.next.snapshot.root.clone()).expect("session load");
     let block_count = u32::try_from(plan.next.snapshot.blocks.len()).expect("block count");
     assert_eq!(loaded.work.transactions_opened, 1, "the load opens one read transaction");
     assert_eq!(loaded.work.nodes_read, block_count, "the load reads each block once");
@@ -203,7 +201,7 @@ fn a_closed_or_exhausted_read_session_refuses_further_reads() {
     let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
-    let mut store = LocalProllyBlockStore::open(&storage).expect("Prolly store");
+    let mut store = LocalTreeBlockBackend::open(&storage).expect("Prolly store");
     let plan = initial_plan();
     store.stage_blocks(&plan.staged_blocks).expect("stage blocks");
     let first = plan.staged_blocks[0].node_ref.clone();

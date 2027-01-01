@@ -2,7 +2,7 @@ use super::types::ForensicRetentionPinPort;
 
 const FORENSIC_REPLAY_BOUNDARY_LABEL: &str = "forensic-replay-boundary-v1";
 
-/// Validate a [`ForensicCapsuleSealInput`], enforce redaction and digest-pinned protected-rescue
+/// Validate a [`EvidenceBundleSealInput`], enforce redaction and digest-pinned protected-rescue
 /// invariants via `molten_service_fsm_core::auto_containment::match_verified_protected_rescue`,
 /// and seal a deterministic canonical Preserves `ReplayComplete` forensic capsule.
 ///
@@ -12,27 +12,27 @@ const FORENSIC_REPLAY_BOUNDARY_LABEL: &str = "forensic-replay-boundary-v1";
 /// capture.
 ///
 /// # Errors
-/// Returns exact [`ForensicCapsuleError`] variants fail-closed on verified protected rescue
+/// Returns exact [`EvidenceBundleError`] variants fail-closed on verified protected rescue
 /// targets, secret/cmdline leaks, incomplete eBPF windows, BPF loader mutation, SLO violation, or
 /// invalid digests.
 // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[impl linux_ebpf_observability.protected_rescue_allowlist]
-pub fn seal_redacted_forensic_capsule(
-    input: &super::types::ForensicCapsuleSealInput<'_>,
-) -> Result<super::types::SealedForensicCapsule, super::types::ForensicCapsuleError> {
-    validate_seal_input(input)?;
+pub fn package_redacted_evidence_bundle(
+    input: &super::types::EvidenceBundleSealInput<'_>,
+) -> Result<super::types::SealedEvidenceBundle, super::types::EvidenceBundleError> {
+    validate_package_input(input)?;
     let unit = super::verify::validate_redacted_field("target_unit", &input.plan.target_unit)?;
     let cgroup = super::verify::validate_redacted_field("target_cgroup", &input.plan.target_cgroup)?;
     let trigger_class = input.plan.trigger_kind.as_str().to_owned();
-    let replay_boundary_ref = compute_replay_boundary_ref(input)?;
+    let replay_boundary_ref = compute_playback_boundary_ref(input)?;
 
-    let canonical_value = build_capsule_record(input, &unit, &cgroup, &replay_boundary_ref);
+    let canonical_value = build_evidence_record(input, &unit, &cgroup, &replay_boundary_ref);
     let canonical_bytes = molten_preserves_shell::canonical_bytes(&canonical_value)
-        .map_err(|err| super::types::ForensicCapsuleError::MalformedCapsule(err.to_string()))?;
+        .map_err(|err| super::types::EvidenceBundleError::MalformedCapsule(err.to_string()))?;
     let capsule_ref = molten_preserves_shell::canonical_hash(&canonical_value)
-        .map_err(|err| super::types::ForensicCapsuleError::MalformedCapsule(err.to_string()))?;
+        .map_err(|err| super::types::EvidenceBundleError::MalformedCapsule(err.to_string()))?;
 
-    Ok(super::types::SealedForensicCapsule {
+    Ok(super::types::SealedEvidenceBundle {
         schema: super::types::REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA.to_owned(),
         capsule_ref,
         replay_boundary_ref,
@@ -51,26 +51,26 @@ pub fn seal_redacted_forensic_capsule(
     })
 }
 
-fn validate_seal_input(
-    input: &super::types::ForensicCapsuleSealInput<'_>,
-) -> Result<(), super::types::ForensicCapsuleError> {
+fn validate_package_input(
+    input: &super::types::EvidenceBundleSealInput<'_>,
+) -> Result<(), super::types::EvidenceBundleError> {
     if let Some(protected) =
         molten_service_fsm_core::auto_containment::match_verified_protected_rescue(input.policy, input.observation)
     {
-        return Err(super::types::ForensicCapsuleError::ProtectedRescueTargetForbidden {
+        return Err(super::types::EvidenceBundleError::ProtectedRescueTargetForbidden {
             rescue_id: protected.rescue_id,
         });
     }
     if input.observation.window_status
         != molten_service_fsm_core::auto_containment::EbpfObservationWindowStatus::Complete
     {
-        return Err(super::types::ForensicCapsuleError::IncompleteObservationWindow);
+        return Err(super::types::EvidenceBundleError::IncompleteObservationWindow);
     }
     if input.mutated_bpf_loader_state || !input.plan.forbids_bpf_loader_mutation {
-        return Err(super::types::ForensicCapsuleError::BpfLoaderMutationDetected);
+        return Err(super::types::EvidenceBundleError::BpfLoaderMutationDetected);
     }
     if input.observed_revocation_ms > molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS {
-        return Err(super::types::ForensicCapsuleError::RevocationSloExceeded {
+        return Err(super::types::EvidenceBundleError::RevocationSloExceeded {
             observed_ms: input.observed_revocation_ms,
             limit_ms: molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS,
         });
@@ -87,9 +87,9 @@ fn validate_seal_input(
     Ok(())
 }
 
-fn compute_replay_boundary_ref(
-    input: &super::types::ForensicCapsuleSealInput<'_>,
-) -> Result<String, super::types::ForensicCapsuleError> {
+fn compute_playback_boundary_ref(
+    input: &super::types::EvidenceBundleSealInput<'_>,
+) -> Result<String, super::types::EvidenceBundleError> {
     let replay_boundary_value = molten_preserves_shell::record(FORENSIC_REPLAY_BOUNDARY_LABEL, vec![
         molten_preserves_shell::string(super::types::REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA),
         molten_preserves_shell::string(&input.observation.window_ref),
@@ -97,11 +97,11 @@ fn compute_replay_boundary_ref(
         molten_preserves_shell::string(input.revocation_receipt_ref),
     ]);
     molten_preserves_shell::canonical_hash(&replay_boundary_value)
-        .map_err(|err| super::types::ForensicCapsuleError::MalformedCapsule(err.to_string()))
+        .map_err(|err| super::types::EvidenceBundleError::MalformedCapsule(err.to_string()))
 }
 
-fn build_capsule_record(
-    input: &super::types::ForensicCapsuleSealInput<'_>,
+fn build_evidence_record(
+    input: &super::types::EvidenceBundleSealInput<'_>,
     unit: &str,
     cgroup: &str,
     replay_boundary_ref: &str,
@@ -128,20 +128,20 @@ fn build_capsule_record(
 /// Seal a redacted `ReplayComplete` forensic capsule and pin it via `pin_port`.
 ///
 /// # Errors
-/// Returns exact [`ForensicCapsuleError`] variants on validation or pinning failure.
+/// Returns exact [`EvidenceBundleError`] variants on validation or pinning failure.
 // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
-pub fn capture_and_pin_forensic_capsule(
-    input: &super::types::ForensicCapsuleSealInput<'_>,
+pub fn capture_and_retain_evidence_bundle(
+    input: &super::types::EvidenceBundleSealInput<'_>,
     pin_port: &mut dyn ForensicRetentionPinPort,
     now_tick: u64,
     hold_ttl_ticks: u64,
-) -> Result<super::types::PinnedReplayCompleteForensicCapsule, super::types::ForensicCapsuleError> {
-    let capsule = seal_redacted_forensic_capsule(input)?;
+) -> Result<super::types::PinnedPlaybackCompleteEvidenceBundle, super::types::EvidenceBundleError> {
+    let capsule = package_redacted_evidence_bundle(input)?;
     let retention_pin = pin_port.pin_forensic_capsule(&capsule, now_tick, hold_ttl_ticks)?;
     if !retention_pin.is_pinned {
-        return Err(super::types::ForensicCapsuleError::RetentionHoldPinFailed(String::from(
+        return Err(super::types::EvidenceBundleError::RetentionHoldPinFailed(String::from(
             "retention pinner returned unpinned receipt",
         )));
     }
-    Ok(super::types::PinnedReplayCompleteForensicCapsule { capsule, retention_pin })
+    Ok(super::types::PinnedPlaybackCompleteEvidenceBundle { capsule, retention_pin })
 }

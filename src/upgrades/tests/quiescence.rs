@@ -4,16 +4,16 @@
 use super::*;
 
 type Path = std::path::Path;
-type ProtocolSessionGate = crate::conversation::ProtocolSessionGate;
+type LifecycleGate = crate::conversation::LifecycleGate;
 type UpgradeStore = crate::local_store::UpgradeStoreRoot;
 
 const UPGRADE_TEST_COMPATIBILITY_EXPIRY: u64 = 32;
 
-fn protocol_drain_gate(extra_diagnostics: Vec<String>) -> ProtocolSessionGate {
+fn protocol_drain_gate(extra_diagnostics: Vec<String>) -> LifecycleGate {
     let lifecycle = crate::conversation::request_response_lifecycle().expect("protocol lifecycle");
     let operations = &lifecycle.operations;
     crate::conversation::gate_protocol_session_lifecycle_with_diagnostics(
-        crate::conversation::ProtocolSessionGateInput {
+        crate::conversation::LifecycleGateInput {
             install_receipt: lifecycle.install.value.clone(),
             initial_states: lifecycle.initial_states.iter().map(|state| state.value.clone()).collect(),
             operation_receipts: operations.iter().map(|operation| operation.receipt.value.clone()).collect(),
@@ -36,10 +36,7 @@ fn refs_sequence(values: &[String]) -> IoValue {
 }
 
 /// The gate's receipt with its final state refs replaced.
-fn protocol_drain_gate_with_terminal_state_refs(
-    gate: &ProtocolSessionGate,
-    terminal_state_refs: Vec<String>,
-) -> IoValue {
+fn protocol_drain_gate_with_terminal_state_refs(gate: &LifecycleGate, terminal_state_refs: Vec<String>) -> IoValue {
     let receipt = crate::conversation::parse_protocol_session_gate_receipt(&gate.value).expect("parse gate receipt");
     let gate_status = if receipt.decision == "pass" { "pass" } else { "fail" };
     let check = |name: &str, status: &str| record("check", vec![string(name), string(status)]);

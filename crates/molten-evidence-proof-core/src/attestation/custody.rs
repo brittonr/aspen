@@ -54,7 +54,7 @@ pub fn parse_signed_receipt_key(value: &molten_preserves_core::model::PackedValu
     )?;
     let algorithm = crate::lineage::codec::fields::required_string(&key_fields[0], "signed receipt key algorithm")?;
     if algorithm != super::SIGNATURE_ALGORITHM {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "unsupported signed receipt key algorithm {algorithm}; expected {}",
             super::SIGNATURE_ALGORITHM
         )));
@@ -142,13 +142,13 @@ pub fn parse_signed_receipt_key_revocation(
 
 fn require_envelope(envelope: &SignedReceiptEnvelope, policy: &VerifySignedReceiptKeyringPolicy<'_>) -> Result<()> {
     if envelope.purpose != policy.required_purpose {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "signed receipt purpose {} does not satisfy required purpose {}",
             envelope.purpose, policy.required_purpose
         )));
     }
     if envelope.trust_root != policy.trust_root {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "signed receipt trust root {} does not match required trust root {}",
             envelope.trust_root, policy.trust_root
         )));
@@ -156,7 +156,7 @@ fn require_envelope(envelope: &SignedReceiptEnvelope, policy: &VerifySignedRecei
     if let Some(expected_signer) = policy.expected_signer
         && envelope.signer != expected_signer
     {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "signed receipt signer {} does not match required signer {expected_signer}",
             envelope.signer
         )));
@@ -164,7 +164,7 @@ fn require_envelope(envelope: &SignedReceiptEnvelope, policy: &VerifySignedRecei
     if let Some(expected_subject_ref) = policy.expected_subject_ref
         && envelope.subject_ref != expected_subject_ref
     {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "signed receipt subject ref {} does not match required subject ref {expected_subject_ref}",
             envelope.subject_ref
         )));
@@ -182,7 +182,7 @@ fn select_key<'a>(
         matches.push(key);
     }
     if matches.is_empty() {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "signed receipt keyring has no key for signer {} trust-root {}{}{}",
             envelope.signer,
             envelope.trust_root,
@@ -240,14 +240,14 @@ fn eligible_key<'a>(
         }
     }
     match eligible.as_slice() {
-        [] => Err(EvidenceError::invalid(format!(
+        [] => Err(KernelError::invalid(format!(
             "signed receipt keyring has no current unrevoked key for signer {} trust-root {}: {}",
             envelope.signer,
             envelope.trust_root,
             blocked_reasons.join("; ")
         ))),
         [key] => Ok(*key),
-        _ => Err(EvidenceError::invalid(format!(
+        _ => Err(KernelError::invalid(format!(
             "signed receipt keyring matched {} current keys; specify --key-ref or --key-id",
             eligible.len()
         ))),

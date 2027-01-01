@@ -32,7 +32,7 @@ where
         let bytes = store.read_commit(&commit_ref).map_err(|error| {
             crate::failures::Failure::invalid_harness(format!("world distribution commit read failed: {error}"))
         })?;
-        let canonical = crate::world_commit::parse_canonical_world_commit_with_ref(&bytes, &commit_ref, bounds)?;
+        let canonical = crate::world_commit::parse_canonical_revision_with_ref(&bytes, &commit_ref, bounds)?;
         collect_commit_roots(store, &canonical.core.roots, &mut roots)?;
         pending.extend(canonical.core.parents.iter().cloned());
         crate::bounded::push(

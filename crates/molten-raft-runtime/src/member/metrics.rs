@@ -1,4 +1,4 @@
-//! Telemetry snapshot projection for [`super::RaftNode`].
+//! Telemetry snapshot projection for [`super::ConsensusNode`].
 
 pub(super) struct TelemetryInput<'a> {
     pub(super) replica: &'a molten_raft_core::model::ReplicaState,
@@ -47,7 +47,7 @@ fn replica_role_lifecycle_and_quorum(
     (role, lifecycle, last_log_index, has_quorum)
 }
 
-pub(super) fn build_telemetry(input: &TelemetryInput<'_>) -> super::RaftTelemetry {
+pub(super) fn build_telemetry(input: &TelemetryInput<'_>) -> super::NodeTelemetry {
     let replica = input.replica;
     let (role, lifecycle, last_log_index, has_quorum) = replica_role_lifecycle_and_quorum(replica);
     let active_fence = input.term_fence.filter(|f| f.term == replica.current_term);
@@ -58,7 +58,7 @@ pub(super) fn build_telemetry(input: &TelemetryInput<'_>) -> super::RaftTelemetr
         && replica.quorum_confirmed_term == Some(replica.current_term)
         && active_fence.is_some();
 
-    super::RaftTelemetry {
+    super::NodeTelemetry {
         node_id: replica.node_id.clone(),
         listen: input.local_addr.to_string(),
         voters: replica.membership.voters.clone(),

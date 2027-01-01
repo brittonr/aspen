@@ -24,12 +24,11 @@ pub fn advance_generation(
     molten_core::world_witness::validate_currentness(&input.currentness)
         .map_err(|issue| crate::store::failure(format!("local currentness denied: {issue:?}")))?;
     match store.stage(&staged)? {
-        molten_world_head::WorldHeadMutationOutcome::Stale => return Ok(crate::Outcome::Superseded),
-        molten_world_head::WorldHeadMutationOutcome::Uncertain => {
-            return Ok(super::shell::uncertain(&staged, crate::WitnessUncertainty::Staging));
+        molten_world_head::TipMutationOutcome::Stale => return Ok(crate::Outcome::Superseded),
+        molten_world_head::TipMutationOutcome::Uncertain => {
+            return Ok(super::shell::uncertain(&staged, crate::UncertaintyPhase::Staging));
         }
-        molten_world_head::WorldHeadMutationOutcome::Applied
-        | molten_world_head::WorldHeadMutationOutcome::AlreadyApplied => {}
+        molten_world_head::TipMutationOutcome::Applied | molten_world_head::TipMutationOutcome::AlreadyApplied => {}
     }
     publish(store, &staged, &input, authority)
 }
@@ -54,11 +53,11 @@ fn publish(
         &mut recheck,
     )?;
     Ok(match outcome {
-        molten_world_head::WorldHeadMutationOutcome::Applied => crate::Outcome::Committed { receipt_ref: reference },
-        molten_world_head::WorldHeadMutationOutcome::AlreadyApplied => crate::Outcome::AlreadyComplete,
-        molten_world_head::WorldHeadMutationOutcome::Stale => crate::Outcome::Superseded,
-        molten_world_head::WorldHeadMutationOutcome::Uncertain => {
-            super::shell::uncertain(staged, crate::WitnessUncertainty::LocalCommit)
+        molten_world_head::TipMutationOutcome::Applied => crate::Outcome::Committed { receipt_ref: reference },
+        molten_world_head::TipMutationOutcome::AlreadyApplied => crate::Outcome::AlreadyComplete,
+        molten_world_head::TipMutationOutcome::Stale => crate::Outcome::Superseded,
+        molten_world_head::TipMutationOutcome::Uncertain => {
+            super::shell::uncertain(staged, crate::UncertaintyPhase::LocalCommit)
         }
     })
 }
@@ -71,11 +70,11 @@ struct Recheck<'a, A> {
 impl<A: crate::FreshAdmission> crate::WitnessRecheck for Recheck<'_, A> {
     fn recheck(
         &mut self,
-        claim: &molten_world_head::CanonicalWorldHeadClaim,
+        claim: &molten_world_head::CanonicalTipClaim,
         observed: Option<&molten_core::world_head::TipState>,
         retained: molten_core::world_witness::RetainedWitnessState,
     ) -> molten_node_host::error::Result<(
-        molten_world_head::WorldHeadFreshAdmission,
+        molten_world_head::TipFreshAdmission,
         molten_core::world_witness::CurrentnessInput,
     )> {
         if self.authority.witness_policy_ref()? != super::durable::policy_identity(&self.template.policy)? {

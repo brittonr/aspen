@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = molten_node_host::error::Failure;
+pub(super) type Failure = molten_node_host::error::Failure;
 pub(super) type Result<T> = molten_node_host::error::Result<T>;
 
 pub(super) const DURABILITY_SCHEMA: &str = molten_preserves_shell::PROD_SOAK_DURABILITY_SCHEMA;

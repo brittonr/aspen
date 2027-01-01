@@ -55,11 +55,11 @@ fn validate_binding(
     identity: &dyn crate::identity::ReplicaIdentity,
 ) -> crate::denial::Result<()> {
     let is_membership_bound = match state.engine_profile {
-        RaftEngineProfile::Static(_) => {
+        EngineProfile::Static(_) => {
             snapshot.membership_ref == state.membership.membership_ref
                 && snapshot.config_epoch == state.membership.config_epoch
         }
-        RaftEngineProfile::Dynamic => true,
+        EngineProfile::Dynamic => true,
     };
     let has_binding_mismatch = snapshot.group_binding_ref != state.profile.group_binding_ref
         || !is_membership_bound

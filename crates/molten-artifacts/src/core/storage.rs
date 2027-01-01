@@ -97,7 +97,7 @@ pub(in super::super) fn parse_payload_ref(value: &RailValue) -> Result<ArtifactP
             length: required_u64(&content[1], "content payload length")?,
         });
     }
-    Err(MoltenError::invalid_harness("artifact payload must be inline or content-ref"))
+    Err(Failure::invalid_harness("artifact payload must be inline or content-ref"))
 }
 
 pub(in super::super) fn refs_value(refs: &[String]) -> IoValue {

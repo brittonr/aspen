@@ -235,7 +235,7 @@ pub fn chain_predicate_receipt_value(
     ])
 }
 
-pub fn chain_fork_evidence_value(input: &ChainForkEvidenceValueInput<'_>) -> molten_preserves_core::model::PackedValue {
+pub fn chain_fork_record_value(input: &ChainForkRecordValueInput<'_>) -> molten_preserves_core::model::PackedValue {
     molten_preserves_core::build::record("chain-fork-evidence-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::EVIDENCE_CHAIN_FORK_EVIDENCE_SCHEMA),
         chain_record(input.chain),

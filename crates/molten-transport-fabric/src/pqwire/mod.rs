@@ -4,6 +4,13 @@
 mod receipts;
 mod types;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum PeerHandshakeRole {
+    Initiator,
+    Responder,
+}
+
 pub use receipts::HYBRID_PQ_DENIAL_RECEIPT_SCHEMA;
 pub use receipts::build_hybrid_pq_denial;
 pub use receipts::project_hybrid_pq_handshake_receipt;

@@ -1,4 +1,4 @@
-//! Typed refusal errors returned by [`super::MultiRaftRouter`].
+//! Typed refusal errors returned by [`super::GroupRouter`].
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 // r[impl molten.consensus.live_raft_static_voter_counts]
 
@@ -6,36 +6,36 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-/// Typed errors returned by [`super::MultiRaftRouter`].
+/// Typed errors returned by [`super::GroupRouter`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum MultiRaftError {
-    DuplicateGroup(super::types::MultiRaftGroupId),
+pub enum GroupRouterError {
+    DuplicateGroup(super::types::ConsensusGroupId),
     DuplicateGroupBindingRef {
-        group_id: super::types::MultiRaftGroupId,
-        existing_group: super::types::MultiRaftGroupId,
+        group_id: super::types::ConsensusGroupId,
+        existing_group: super::types::ConsensusGroupId,
         group_binding_ref: String,
     },
-    UnknownGroup(super::types::MultiRaftGroupId),
+    UnknownGroup(super::types::ConsensusGroupId),
     InvalidGeneration {
-        group_id: super::types::MultiRaftGroupId,
+        group_id: super::types::ConsensusGroupId,
     },
     UnknownProfile {
-        group_id: super::types::MultiRaftGroupId,
+        group_id: super::types::ConsensusGroupId,
         profile_id: String,
     },
     ProfileMismatch {
-        group_id: super::types::MultiRaftGroupId,
-        expected_profile: crate::model::RaftEngineProfile,
-        actual_profile: crate::model::RaftEngineProfile,
+        group_id: super::types::ConsensusGroupId,
+        expected_profile: crate::model::EngineProfile,
+        actual_profile: crate::model::EngineProfile,
     },
     GenerationMismatch {
-        group_id: super::types::MultiRaftGroupId,
+        group_id: super::types::ConsensusGroupId,
         expected_generation: u64,
         actual_generation: u64,
     },
     GroupBindingMismatch {
-        group_id: super::types::MultiRaftGroupId,
+        group_id: super::types::ConsensusGroupId,
         expected_binding_ref: String,
         actual_binding_ref: String,
     },
@@ -43,15 +43,15 @@ pub enum MultiRaftError {
         max_groups: usize,
     },
     StaticProfileForbidsReconfig {
-        group_id: super::types::MultiRaftGroupId,
-        profile: crate::model::RaftEngineProfile,
+        group_id: super::types::ConsensusGroupId,
+        profile: crate::model::EngineProfile,
     },
-    DynamicMembershipUnavailable(super::types::MultiRaftGroupId),
+    DynamicMembershipUnavailable(super::types::ConsensusGroupId),
     Replica(crate::denial::ReplicaError),
     Reconfig(crate::reconfig::ReconfigError),
 }
 
-impl core::fmt::Display for MultiRaftError {
+impl core::fmt::Display for GroupRouterError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::DuplicateGroup(group_id) => write!(formatter, "Multi-Raft group `{group_id}` is already registered"),
@@ -110,7 +110,7 @@ impl core::fmt::Display for MultiRaftError {
     }
 }
 
-impl core::error::Error for MultiRaftError {
+impl core::error::Error for GroupRouterError {
     fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
         match self {
             Self::Replica(err) => Some(err),
@@ -130,13 +130,13 @@ impl core::error::Error for MultiRaftError {
     }
 }
 
-impl From<crate::denial::ReplicaError> for MultiRaftError {
+impl From<crate::denial::ReplicaError> for GroupRouterError {
     fn from(error: crate::denial::ReplicaError) -> Self {
         Self::Replica(error)
     }
 }
 
-impl From<crate::reconfig::ReconfigError> for MultiRaftError {
+impl From<crate::reconfig::ReconfigError> for GroupRouterError {
     fn from(error: crate::reconfig::ReconfigError) -> Self {
         Self::Reconfig(error)
     }

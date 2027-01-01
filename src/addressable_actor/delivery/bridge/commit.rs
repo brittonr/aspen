@@ -84,10 +84,15 @@ impl<C: TimerClockAdapter> Bridge<C> {
         &self,
         native: &crate::system_extension::Dispatcher<E>,
     ) -> crate::failures::Result<crate::coordination_delivery::BindingFacts> {
+        let lifecycle = if native.state().phase == crate::system_extension::LifecyclePhase::Running {
+            crate::coordination_delivery::ExtensionLifecycle::Running
+        } else {
+            crate::coordination_delivery::ExtensionLifecycle::Inactive
+        };
         crate::coordination_delivery::project_binding(
             native.manifest(),
             native.state().generation.get(),
-            native.state().phase == crate::system_extension::LifecyclePhase::Running,
+            lifecycle,
             &self.manifest,
         )
         .map_err(problem)

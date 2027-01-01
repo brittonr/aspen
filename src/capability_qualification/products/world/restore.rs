@@ -47,7 +47,7 @@ impl Prepared {
         })
     }
 
-    fn restore(&self) -> crate::failures::Result<crate::world_snapshot::LocalLogicalRestoreOutcome> {
+    fn restore(&self) -> crate::failures::Result<crate::world_snapshot::EmbeddedLogicalRestoreOutcome> {
         let adapter = self.node.adapter()?;
         let observed = adapter.observed_cohort().clone();
         crate::world_snapshot::restore_local_logical_snapshot(adapter, &self.descriptor, &observed)

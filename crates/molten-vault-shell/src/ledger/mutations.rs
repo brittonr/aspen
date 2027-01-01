@@ -1,8 +1,8 @@
 //! State-mutating operations, reveal authorization, and atomic persistence for
-//! [`super::VaultStore`].
+//! [`super::SecretStore`].
 
-impl super::VaultStore {
-    /// Deterministically apply a Raft-committed [`molten_vault_core::VaultLogCommand`] with
+impl super::SecretStore {
+    /// Deterministically apply a Raft-committed [`molten_vault_core::CatalogLogCommand`] with
     /// monotonic `(log_index, term)` fencing and atomic persistence + audit journaling.
     ///
     /// # Errors
@@ -12,8 +12,8 @@ impl super::VaultStore {
         &self,
         log_index: u64,
         term: u64,
-        cmd: molten_vault_core::VaultLogCommand,
-    ) -> core::result::Result<molten_vault_core::VaultApplyOutcome, molten_vault_core::SecretError> {
+        cmd: molten_vault_core::CatalogLogCommand,
+    ) -> core::result::Result<molten_vault_core::CatalogApplyOutcome, molten_vault_core::SecretError> {
         let mut guard = self
             .state
             .lock()
@@ -56,15 +56,15 @@ impl super::VaultStore {
         Ok((authorized, plaintext))
     }
 
-    /// Verify and atomically install a replicated [`molten_vault_core::VaultSnapshot`].
+    /// Verify and atomically install a replicated [`molten_vault_core::CatalogSnapshot`].
     ///
     /// # Errors
     /// Returns a diagnostic if verification or persistence fails.
     pub fn restore_state_machine_snapshot(
         &self,
-        snapshot: molten_vault_core::VaultSnapshot,
+        snapshot: molten_vault_core::CatalogSnapshot,
     ) -> core::result::Result<(), String> {
-        let restored = molten_vault_core::VaultStateMachine::restore(snapshot)
+        let restored = molten_vault_core::CatalogStateMachine::restore(snapshot)
             .map_err(|err| format!("vault snapshot verification failed: {err}"))?;
         let mut guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
         let next_seq = guard.stage_seq.saturating_add(1);
@@ -122,7 +122,7 @@ impl super::VaultStore {
     /// event, and open the envelope on success.
     ///
     /// Enforces principal and grant revocation checks through
-    /// [`molten_vault_core::VaultStateMachine::authorize_reveal`].
+    /// [`molten_vault_core::CatalogStateMachine::authorize_reveal`].
     ///
     /// # Errors
     /// Returns [`molten_vault_core::SecretError`] if unauthorized, revoked, missing, or decryption

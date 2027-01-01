@@ -9,7 +9,7 @@ use crate::prelude::*;
 
 /// Accepts exactly a canonical `blake3:<64 lowercase hex>` content reference.
 pub fn validate_content_ref(value: &str) -> Result<()> {
-    validate_ref(value).map_err(|error| EvidenceError::Invalid(ref_diagnostic(value, error)))
+    validate_ref(value).map_err(|error| KernelError::Invalid(ref_diagnostic(value, error)))
 }
 
 /// Whether `value` is a canonical content reference.
@@ -30,8 +30,14 @@ fn ref_diagnostic(value: &str, error: RefError) -> String {
 /// Refuses a blank field with the kernel's `<field> must not be empty` diagnostic.
 pub fn require_non_empty(value: &str, field: &str) -> Result<()> {
     if value.trim().is_empty() {
-        Err(EvidenceError::invalid(format!("{field} must not be empty")))
+        Err(KernelError::invalid(format!("{field} must not be empty")))
     } else {
         Ok(())
     }
+}
+
+/// Validates a canonical `blake3:` ref under a domain label.
+pub(crate) fn validate_labeled_ref(reference: &str, label: &str) -> Result<()> {
+    validate_content_ref(reference)
+        .map_err(|error| KernelError::invalid(format!("invalid {label} ref {reference}: {}", error.nested())))
 }

@@ -43,7 +43,7 @@ fn classify_delivery(terminal: DirectStreamTerminal, progress: &Progress) -> Del
     }
 }
 
-pub(super) fn build(input: Input<'_>) -> molten_transport_fabric::fabric::FabricPortResult<Evidence> {
+pub(super) fn build(input: Input<'_>) -> molten_transport_fabric::fabric::BoundaryResult<Evidence> {
     let progress = input.progress;
     let delivery = classify_delivery(input.terminal, progress);
     let value = molten_preserves_shell::record("fabric-direct-stream-evidence-v1", vec![
@@ -110,7 +110,7 @@ pub(super) fn contract_ref(
     profile: &Profile,
     protocol: &ProtocolDescriptor,
     bounds: &DirectStreamBounds,
-) -> molten_transport_fabric::fabric::FabricPortResult<String> {
+) -> molten_transport_fabric::fabric::BoundaryResult<String> {
     let value = molten_preserves_shell::record("fabric-direct-stream-contract-v1", vec![
         molten_preserves_shell::string(&profile.profile_ref),
         molten_preserves_shell::string(&protocol.protocol_id),
@@ -133,7 +133,7 @@ pub(super) fn contract_ref(
 pub(super) fn operation_binding(
     request: &DirectStreamRequest,
     contract: &str,
-) -> molten_transport_fabric::fabric::FabricPortResult<[u8; 32]> {
+) -> molten_transport_fabric::fabric::BoundaryResult<[u8; 32]> {
     let value = molten_preserves_shell::record("fabric-direct-stream-operation-v1", vec![
         molten_preserves_shell::string(&request.request_ref),
         molten_preserves_shell::string(&request.operation_ref),
@@ -144,7 +144,7 @@ pub(super) fn operation_binding(
     let reference = molten_preserves_shell::canonical_hash(&value).map_err(port_error)?;
     let digest = reference
         .strip_prefix("blake3:")
-        .ok_or_else(|| molten_transport_fabric::fabric::FabricPortError::malformed("operation identity prefix"))?;
+        .ok_or_else(|| molten_transport_fabric::fabric::BoundaryError::malformed("operation identity prefix"))?;
     let mut bytes = [0_u8; 32];
     for (index, byte) in bytes.iter_mut().enumerate() {
         *byte = u8::from_str_radix(&digest[index.saturating_mul(2)..index.saturating_mul(2).saturating_add(2)], 16)

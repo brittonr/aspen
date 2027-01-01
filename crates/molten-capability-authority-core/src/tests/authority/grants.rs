@@ -4,8 +4,8 @@ use crate::delegation::*;
 use crate::denial::*;
 use crate::tests::support::*;
 
-fn capability(name: &str, scope: &str, attenuation: &str) -> Capability {
-    Capability {
+fn sample_grant(name: &str, scope: &str, attenuation: &str) -> Grant {
+    Grant {
         capability: name.to_string(),
         scope: scope.to_string(),
         attenuation: attenuation.to_string(),
@@ -30,15 +30,15 @@ fn context(subject_ref: String, key_refs: Vec<String>) -> Context<()> {
 
 // r[verify molten.authority.no_std_capability_authority_kernel]
 #[test]
-fn capability_matching_admits_exact_wildcard_and_operation_pairs_only() {
-    assert!(capability_name_matches("read", "read", "read"));
-    assert!(capability_name_matches("*", "read", "list"));
-    assert!(capability_name_matches("list", "read", "list"));
-    assert!(capability_name_matches("read:list", "read", "list"));
-    assert!(!capability_name_matches("read:lis", "read", "list"));
-    assert!(!capability_name_matches("read:list:extra", "read", "list"));
-    assert!(!capability_name_matches("readlist", "read", "list"));
-    assert!(!capability_name_matches("write", "read", "list"));
+fn grant_matching_admits_exact_wildcard_and_operation_pairs_only() {
+    assert!(grant_name_matches("read", "read", "read"));
+    assert!(grant_name_matches("*", "read", "list"));
+    assert!(grant_name_matches("list", "read", "list"));
+    assert!(grant_name_matches("read:list", "read", "list"));
+    assert!(!grant_name_matches("read:lis", "read", "list"));
+    assert!(!grant_name_matches("read:list:extra", "read", "list"));
+    assert!(!grant_name_matches("readlist", "read", "list"));
+    assert!(!grant_name_matches("write", "read", "list"));
 }
 
 // r[verify molten.authority.no_std_capability_authority_kernel]
@@ -53,19 +53,19 @@ fn capability_name_matching_equals_the_formatted_operation_pair(tc: hegel::TestC
         || capability == requested_capability
         || capability == requested_operation
         || capability == pair;
-    assert_eq!(capability_name_matches(capability, requested_capability, requested_operation), is_expected);
+    assert_eq!(grant_name_matches(capability, requested_capability, requested_operation), is_expected);
 }
 
 // r[verify molten.authority.no_std_capability_authority_kernel]
 #[test]
 fn current_action_needs_name_scope_and_admitted_attenuation() {
-    let scoped = capability("read", "catalog:public", "scoped");
-    assert!(capability_allows_current_action(&scoped, "read", "read", "catalog:public"));
-    assert!(!capability_allows_current_action(&scoped, "read", "read", "catalog:private"));
-    let wildcard_scope = capability("read", "*", "unattenuated");
-    assert!(capability_allows_current_action(&wildcard_scope, "read", "read", "catalog:private"));
-    let unknown_attenuation = capability("read", "catalog:public", "broad");
-    assert!(!capability_allows_current_action(&unknown_attenuation, "read", "read", "catalog:public"));
+    let scoped = sample_grant("read", "catalog:public", "scoped");
+    assert!(grant_allows_current_action(&scoped, "read", "read", "catalog:public"));
+    assert!(!grant_allows_current_action(&scoped, "read", "read", "catalog:private"));
+    let wildcard_scope = sample_grant("read", "*", "unattenuated");
+    assert!(grant_allows_current_action(&wildcard_scope, "read", "read", "catalog:private"));
+    let unknown_attenuation = sample_grant("read", "catalog:public", "broad");
+    assert!(!grant_allows_current_action(&unknown_attenuation, "read", "read", "catalog:public"));
     assert!(attenuation_allows("*"));
     assert!(!attenuation_allows("attenuated"));
 }
@@ -79,8 +79,8 @@ fn vocabulary_and_field_denials_keep_shell_messages() {
     assert!(validate_revocation_target("authority-context").is_ok());
     let target = validate_revocation_target("planet").expect_err("unknown target");
     assert_eq!(target.to_string(), "unsupported authority revocation target planet");
-    let blank = validate_capability(&capability("read", "  ", "scoped")).expect_err("blank scope");
-    assert_eq!(blank, AuthorityError::Empty {
+    let blank = validate_grant(&sample_grant("read", "  ", "scoped")).expect_err("blank scope");
+    assert_eq!(blank, KernelError::Empty {
         field: "authority capability scope"
     });
     let reference = require_ref("sha256:00", "authority context subject ref").expect_err("bad ref");
@@ -101,6 +101,6 @@ fn nominal_context_admission_types_every_reference_or_denies() {
     let request = admit_currentness_request(&subject, "read", &[test_ref("key")]).expect("request refs");
     assert_eq!(request.principal, admitted.subject);
     let denied = admit_context_refs(&context(String::new(), Vec::new())).expect_err("empty subject");
-    assert!(matches!(denied, AuthorityError::NominalReference(_)));
+    assert!(matches!(denied, KernelError::NominalReference(_)));
     assert!(denied.to_string().starts_with("nominal reference admission failed: "));
 }

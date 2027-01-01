@@ -3,7 +3,7 @@ use super::*;
 // r[verify molten.world_commit.promotion_atomic_dispatch_and_readback]
 #[test]
 fn reservation_and_attempt_transition_commits_together_or_not_at_all() {
-    let request = promotion_request();
+    let request = rollout_request();
     let mut state = test_state(&request);
     let outcome = super::grants::promote(&mut state, &request);
     let reservation_ref = outcome.committed_reservations[0].reservation_ref.clone();
@@ -38,7 +38,7 @@ fn reservation_and_attempt_transition_commits_together_or_not_at_all() {
 // r[verify molten.world_commit.promotion_atomic_dispatch_and_readback]
 #[test]
 fn legacy_crash_between_reservation_and_attempt_writes_is_recoverable() {
-    let request = promotion_request();
+    let request = rollout_request();
 
     // The reservation became `attempting` but its attempt row was never written.
     let mut state = test_state(&request);
@@ -101,7 +101,7 @@ fn legacy_crash_between_reservation_and_attempt_writes_is_recoverable() {
 // r[verify molten.world_commit.promotion_atomic_dispatch_and_readback]
 #[test]
 fn update_reservation_rejects_immutable_field_changes() {
-    let request = promotion_request();
+    let request = rollout_request();
     let mut state = test_state(&request);
     let outcome = super::grants::promote(&mut state, &request);
     let committed = outcome.committed_reservations[0].clone();
@@ -137,8 +137,8 @@ fn update_reservation_rejects_immutable_field_changes() {
 
 // r[verify molten.world_commit.promotion_atomic_dispatch_and_readback]
 #[test]
-fn partial_promotion_persistence_reads_back_as_corrupt() {
-    let request = promotion_request();
+fn partial_rollout_durability_reads_back_as_corrupt() {
+    let request = rollout_request();
     let reservations_table = crate::store::RESERVATIONS_TABLE;
     let promotions_table = crate::store::PROMOTIONS_TABLE;
 
@@ -186,7 +186,7 @@ fn partial_promotion_persistence_reads_back_as_corrupt() {
 // r[verify molten.promotion_identity.restart_binding]
 #[test]
 fn idempotent_replay_survives_reservations_leaving_their_initial_state() {
-    let request = promotion_request();
+    let request = rollout_request();
     let (mut state, reservation, _attempt) = super::authority::promoted_with_uncertain_attempt(&request);
     assert_eq!(reservation.state, RolloutReleaseState::Uncertain);
     let plan = plan_rollout(&request).expect("plan");
@@ -210,7 +210,7 @@ fn idempotent_replay_survives_reservations_leaving_their_initial_state() {
 // r[verify molten.world_commit.promotion_atomic_dispatch_and_readback]
 #[test]
 fn legacy_abandoned_attempts_settle_their_reservations_on_recovery() {
-    let request = promotion_request();
+    let request = rollout_request();
 
     // A pre-change abandon stored the abandoned attempt and left its reservation `uncertain`.
     let (mut state, reservation, mut attempt) = super::authority::promoted_with_uncertain_attempt(&request);

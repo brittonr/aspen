@@ -217,7 +217,7 @@ fn retention_labels_match_capture() {
     })
     .expect("class profile");
     assert_labels(
-        crate::inventory::retention_core_labels,
+        crate::inventory::retention_artifact_labels,
         &profile,
         "5c46f96b89d2b0342863ac5670a3b301a45063cd1d3652c470db01f43d229ef2",
         "retention:class|retention-class:durable-value|retention-policies:1",
@@ -233,7 +233,7 @@ fn retention_labels_match_capture() {
     })
     .expect("reference index");
     assert_labels(
-        crate::inventory::retention_core_labels,
+        crate::inventory::retention_artifact_labels,
         &index,
         "5faa11b424155430575bec2303cd03136b138c64924eac893c35d0056527a611",
         "retention:index|retention-object:blake3:55b0578b92875e93ad44c6bfba511c597505eefb78962122f071b122dc968fde|\

@@ -24,13 +24,13 @@ pub struct CanonicalRestorePlan {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldCommitValenceProjection {
+pub struct RevisionValenceProjection {
     pub row: valence::preserves_evidence::PreservesBridgeRow,
     pub report: valence::preserves_evidence::PreservesEvidenceReport,
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct WorldCommitArtifactAuthInput<'a> {
+pub struct RevisionArtifactAuthInput<'a> {
     pub producer_id: &'a str,
     pub key_id: &'a str,
     pub key_identity_ref: &'a str,
@@ -120,9 +120,9 @@ pub fn canonical_restore_plan(
 }
 
 // r[impl molten.world_commit.detached_evidence]
-pub fn project_world_commit_to_valence(
-    commit: &super::CanonicalWorldCommit,
-) -> molten_node_host::error::Result<WorldCommitValenceProjection> {
+pub fn project_revision_to_valence(
+    commit: &super::CanonicalRevision,
+) -> molten_node_host::error::Result<RevisionValenceProjection> {
     let row = valence::preserves_evidence::PreservesBridgeRow {
         schema_label: VALENCE_MOLTEN_ENVELOPE_SCHEMA.to_string(),
         canonical_bytes: commit.bytes.clone(),
@@ -139,13 +139,13 @@ pub fn project_world_commit_to_valence(
             report.issues
         )));
     }
-    Ok(WorldCommitValenceProjection { row, report })
+    Ok(RevisionValenceProjection { row, report })
 }
 
 // r[impl molten.world_commit.detached_evidence]
-pub fn project_world_commit_artifact_auth_statement(
-    commit: &super::CanonicalWorldCommit,
-    input: WorldCommitArtifactAuthInput<'_>,
+pub fn project_revision_artifact_auth_statement(
+    commit: &super::CanonicalRevision,
+    input: RevisionArtifactAuthInput<'_>,
 ) -> molten_node_host::error::Result<artifact_auth_core::ArtifactStatement> {
     if input.producer_id.is_empty() || input.key_id.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness(
@@ -185,7 +185,7 @@ fn artifact_ref(profile: &str, reference: &str) -> molten_node_host::error::Resu
     })
 }
 
-pub(crate) fn preflight_shell(input: &super::CaptureShellInput) -> Vec<String> {
+pub(crate) fn preflight_shell(input: &super::CaptureInput) -> Vec<String> {
     let mut issues = molten_core::world_commit::validate_bounds(&input.bounds)
         .iter()
         .map(molten_core::world_commit::RecordError::code)

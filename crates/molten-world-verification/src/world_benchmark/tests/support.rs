@@ -77,8 +77,8 @@ pub(super) fn dataset(profile: &PerfSpec) -> PerfDataset {
     }
 }
 
-pub(super) fn fixture(profile: &PerfSpec) -> DeterministicWorldBenchmarkFixture {
-    DeterministicWorldBenchmarkFixture {
+pub(super) fn fixture(profile: &PerfSpec) -> DeterministicSuiteHarness {
+    DeterministicSuiteHarness {
         dataset: dataset(profile),
         preparation: PerfPreparationObservation {
             dataset_ref: profile.dataset_ref.clone(),

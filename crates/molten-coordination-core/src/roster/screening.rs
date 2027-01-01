@@ -65,12 +65,12 @@ pub(crate) fn validate_operation(operation: &str) -> super::denial::Result<()> {
     Err(unsupported("control registry operation", operation))
 }
 
-pub(crate) fn is_coordination_namespace(namespace: &str) -> bool {
+pub(crate) fn is_control_namespace(namespace: &str) -> bool {
     namespace.starts_with(COORDINATION_NAMESPACE_PREFIX)
 }
 
 pub(crate) fn validate_namespace(namespace: &str) -> super::denial::Result<()> {
-    if CONTROL_REGISTRY_NAMESPACES.contains(&namespace) || is_coordination_namespace(namespace) {
+    if CONTROL_REGISTRY_NAMESPACES.contains(&namespace) || is_control_namespace(namespace) {
         return Ok(());
     }
     Err(unsupported("control registry namespace", namespace))

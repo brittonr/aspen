@@ -34,7 +34,7 @@ const POLICY_CONTRACT_VERSION: &str = "v1";
 const POLICY_INPUT_ID: &str = "molten.runtime.admission-request.v1";
 
 pub(in super::super) fn policy_preflight_material(
-    policy: &crate::engine::AdmissionPolicy,
+    policy: &crate::engine::GatePolicy,
 ) -> crate::failures::Result<PolicyPreflightMaterial> {
     let policy_snapshot = super::super::gates::rules::policy_value(policy)?;
     let policy_ref = crate::codec::canonical_hash(&policy_snapshot)?;

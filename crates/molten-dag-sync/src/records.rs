@@ -10,9 +10,9 @@ const DAG_PROGRESS_RECORD: &str = "molten-dag-sync-progress-v1";
 const DAG_RECEIPT_RECORD: &str = "molten-dag-sync-receipt-v1";
 
 // r[impl molten.dag_sync.model]
-pub type CanonicalDagRecord = molten_preserves_shell::CanonicalRecord;
+pub type CanonicalGraphEntry = molten_preserves_shell::CanonicalRecord;
 
-pub fn canonical_dag_node(node: &GraphNode) -> molten_node_host::error::Result<CanonicalDagRecord> {
+pub fn canonical_graph_node(node: &GraphNode) -> molten_node_host::error::Result<CanonicalGraphEntry> {
     let mut edges = node.edges.clone();
     edges.sort();
     let value = record(DAG_NODE_RECORD, vec![
@@ -33,7 +33,7 @@ pub fn canonical_dag_node(node: &GraphNode) -> molten_node_host::error::Result<C
     canonical("node", value)
 }
 
-pub fn canonical_dag_root(root: &GraphRoot) -> molten_node_host::error::Result<CanonicalDagRecord> {
+pub fn canonical_graph_root(root: &GraphRoot) -> molten_node_host::error::Result<CanonicalGraphEntry> {
     root.validate_domain().map_err(|issue| {
         molten_node_host::error::Failure::invalid_harness(format!("invalid DAG root domain: {issue:?}"))
     })?;
@@ -48,7 +48,7 @@ pub fn canonical_dag_root(root: &GraphRoot) -> molten_node_host::error::Result<C
     )
 }
 
-pub fn canonical_dag_request(request: &GraphPullRequest) -> molten_node_host::error::Result<CanonicalDagRecord> {
+pub fn canonical_graph_request(request: &GraphPullRequest) -> molten_node_host::error::Result<CanonicalGraphEntry> {
     let mut roots = request.root_refs.clone();
     roots.sort();
     let mut available = request.inventory.available.clone();
@@ -74,7 +74,7 @@ pub fn canonical_dag_request(request: &GraphPullRequest) -> molten_node_host::er
     )
 }
 
-pub fn canonical_dag_plan(plan: &GraphPullPlan) -> molten_node_host::error::Result<CanonicalDagRecord> {
+pub fn canonical_graph_plan(plan: &GraphPullPlan) -> molten_node_host::error::Result<CanonicalGraphEntry> {
     canonical(
         "plan",
         record(DAG_PLAN_RECORD, vec![
@@ -108,9 +108,9 @@ pub fn canonical_dag_plan(plan: &GraphPullPlan) -> molten_node_host::error::Resu
     )
 }
 
-pub fn canonical_dag_response(
+pub fn canonical_graph_response(
     response: &GraphResponseObservation,
-) -> molten_node_host::error::Result<CanonicalDagRecord> {
+) -> molten_node_host::error::Result<CanonicalGraphEntry> {
     canonical(
         "response",
         record(DAG_RESPONSE_RECORD, vec![
@@ -126,12 +126,12 @@ pub fn canonical_dag_response(
     )
 }
 
-pub fn canonical_dag_progress(progress: &GraphPullProgress) -> molten_node_host::error::Result<CanonicalDagRecord> {
+pub fn canonical_graph_progress(progress: &GraphPullProgress) -> molten_node_host::error::Result<CanonicalGraphEntry> {
     canonical("progress", progress_value(progress)?)
 }
 
 // r[impl molten.dag_sync.domain_boundary]
-pub fn canonical_dag_receipt(receipt: &GraphPullReceipt) -> molten_node_host::error::Result<CanonicalDagRecord> {
+pub fn canonical_graph_receipt(receipt: &GraphPullReceipt) -> molten_node_host::error::Result<CanonicalGraphEntry> {
     let expected_non_claims = DAG_SYNC_NON_CLAIMS.iter().map(ToString::to_string).collect::<Vec<_>>();
     if receipt.non_claims != expected_non_claims {
         return Err(molten_node_host::error::Failure::invalid_harness("DAG-sync receipt non-claims are incomplete"));
@@ -185,7 +185,7 @@ fn object_value(object: &GraphObjectRef) -> preserves::IOValue {
     record("dag-object", vec![string(object.kind()), string(object.as_str())])
 }
 
-fn canonical(kind: &str, value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalDagRecord> {
+fn canonical(kind: &str, value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalGraphEntry> {
     molten_preserves_shell::keyed_canonical_record(DAG_RECORD_IDENTITY_CONTEXT, kind, value)
 }
 

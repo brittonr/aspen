@@ -5,7 +5,7 @@ pub(crate) fn validate_admission(admission: &Admission) -> Result<()> {
     require_ref(&admission.capability_ref, "typed storage capability ref")?;
     require_ref(&admission.policy_ref, "typed storage policy ref")?;
     if admission.resource_refs.is_empty() {
-        return Err(MoltenError::invalid_harness("typed storage admission requires at least one resource ref"));
+        return Err(Failure::invalid_harness("typed storage admission requires at least one resource ref"));
     }
     validate_refs(&admission.resource_refs, "typed storage resource ref")?;
     validate_refs(&admission.evidence_refs, "typed storage admission evidence ref")
@@ -14,30 +14,30 @@ pub(crate) fn validate_admission(admission: &Admission) -> Result<()> {
 pub(crate) fn validate_namespace_key(namespace: &str, key: &str) -> Result<()> {
     validate_namespace(namespace)?;
     if key.is_empty() {
-        return Err(MoltenError::invalid_harness("typed storage key must not be empty"));
+        return Err(Failure::invalid_harness("typed storage key must not be empty"));
     }
     Ok(())
 }
 
 pub(crate) fn validate_namespace(namespace: &str) -> Result<()> {
     if namespace.is_empty() {
-        return Err(MoltenError::invalid_harness("typed storage namespace must not be empty"));
+        return Err(Failure::invalid_harness("typed storage namespace must not be empty"));
     }
     if namespace.chars().any(char::is_whitespace) {
-        return Err(MoltenError::invalid_harness("typed storage namespace must not contain whitespace"));
+        return Err(Failure::invalid_harness("typed storage namespace must not contain whitespace"));
     }
     Ok(())
 }
 
 pub(crate) fn validate_operations(operations: &[String]) -> Result<()> {
     if operations.is_empty() {
-        return Err(MoltenError::invalid_harness("storage effect manifest operations must not be empty"));
+        return Err(Failure::invalid_harness("storage effect manifest operations must not be empty"));
     }
     let mut seen = std::collections::BTreeSet::new();
     for operation in operations {
         validate_operation(operation)?;
         if !seen.insert(operation.as_str()) {
-            return Err(MoltenError::invalid_harness(format!("duplicate storage operation {operation}")));
+            return Err(Failure::invalid_harness(format!("duplicate storage operation {operation}")));
         }
     }
     Ok(())

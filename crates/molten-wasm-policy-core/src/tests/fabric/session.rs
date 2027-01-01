@@ -7,10 +7,10 @@ fn canonical_bytes(label: &str) -> alloc::vec::Vec<u8> {
     molten_preserves_core::writer::encode_canonical(&value)
 }
 
-fn build_policy(fence: crate::fabric::session::Fence) -> crate::fabric::session::Policy {
+fn build_engine(fence: crate::fabric::session::Fence) -> crate::fabric::session::Engine {
     let ledger =
         crate::fabric::budget::Ledger::new(crate::fabric::budget::Tier::ActorTurn.limits()).expect("actor tier");
-    crate::fabric::session::Policy::new(fence, ledger, super::policy::full_matrix())
+    crate::fabric::session::Engine::new(fence, ledger, super::policy::full_matrix())
 }
 
 // r[verify molten.wasm_component.admitted_fabric_effect_world]
@@ -20,7 +20,7 @@ fn fence_and_monotone_sequence_are_enforced_before_effect() {
         generation: 7,
         incarnation: 2,
     };
-    let mut policy = build_policy(fence);
+    let mut policy = build_engine(fence);
     let req_bytes = canonical_bytes("state-put");
     let req_ref = crate::refs::content_ref(&req_bytes);
     let resp_bytes = canonical_bytes("state-put-ok");
@@ -75,7 +75,7 @@ fn post_reservation_failure_poisons_and_blocks_silent_retry() {
         generation: 7,
         incarnation: 2,
     };
-    let mut policy = build_policy(fence);
+    let mut policy = build_engine(fence);
     let req_bytes = canonical_bytes("actor-call");
     let req_ref = crate::refs::content_ref(&req_bytes);
     let req = crate::fabric::session::AdmissionRequest {
@@ -111,7 +111,7 @@ fn offline_replay_requires_zero_adapters_and_halts_on_first_divergence() {
         generation: 3,
         incarnation: 1,
     };
-    let mut policy = build_policy(fence);
+    let mut policy = build_engine(fence);
     let req_bytes = canonical_bytes("blob-get");
     let req_ref = crate::refs::content_ref(&req_bytes);
     let resp_bytes = canonical_bytes("blob-data");

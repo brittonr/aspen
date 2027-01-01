@@ -44,7 +44,7 @@ fn deny_path_diagnostics(input: &DenyPathMatrixInput) -> Result<Vec<String>> {
         if case.expected_decision != "deny" {
             sink.push(format!("wrong-deny-decision:{}", case.class))?;
         }
-        if case.class == "denied-mutation" && !mutation_absence_evidence_present(case) {
+        if case.class == "denied-mutation" && !has_mutation_absence_artifact(case) {
             sink.push("missing-no-mutation-evidence:denied-mutation")?;
         }
     }
@@ -73,7 +73,7 @@ fn validate_deny_path_case(case: &DenyPathCaseInput) -> Result<()> {
     Ok(())
 }
 
-fn mutation_absence_evidence_present(case: &DenyPathCaseInput) -> bool {
+fn has_mutation_absence_artifact(case: &DenyPathCaseInput) -> bool {
     case.no_mutation_ref.is_some()
         || matches!((&case.before_state_ref, &case.after_state_ref), (Some(before), Some(after)) if before == after)
 }

@@ -97,13 +97,13 @@ impl ChainProducer {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChainTrellisEvidence {
+pub struct ChainTrellisRecord {
     pub predicate: String,
     pub input_ref: String,
     pub decision: String,
 }
 
-impl ChainTrellisEvidence {
+impl ChainTrellisRecord {
     pub fn pass(predicate: impl Into<String>, input_ref: impl Into<String>) -> Self {
         Self {
             predicate: predicate.into(),
@@ -140,7 +140,7 @@ pub struct ChainLinkInput {
     pub payload: ChainPayload,
     pub context_refs: Vec<ChainContextRef>,
     pub producer: ChainProducer,
-    pub trellis: ChainTrellisEvidence,
+    pub trellis: ChainTrellisRecord,
     pub checks: Vec<ChainCheck>,
 }
 
@@ -159,7 +159,7 @@ impl ChainLinkInput {
             payload,
             context_refs,
             producer,
-            trellis: ChainTrellisEvidence::pass(GENESIS_VALID_PREDICATE, trellis_input_ref),
+            trellis: ChainTrellisRecord::pass(GENESIS_VALID_PREDICATE, trellis_input_ref),
             checks: genesis_checks(),
         }
     }
@@ -178,7 +178,7 @@ impl ChainLinkInput {
             payload,
             context_refs,
             producer,
-            trellis: ChainTrellisEvidence::pass(APPEND_VALID_PREDICATE, trellis_input_ref),
+            trellis: ChainTrellisRecord::pass(APPEND_VALID_PREDICATE, trellis_input_ref),
             checks: append_checks(),
         }
     }
@@ -193,7 +193,7 @@ pub struct ChainLink {
     pub payload: ChainPayload,
     pub context_refs: Vec<ChainContextRef>,
     pub producer: ChainProducer,
-    pub trellis: ChainTrellisEvidence,
+    pub trellis: ChainTrellisRecord,
     pub checks: Vec<ChainCheck>,
 }
 

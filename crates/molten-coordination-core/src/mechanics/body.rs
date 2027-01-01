@@ -4,7 +4,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-pub(crate) fn payload_token(request: &crate::petition::CoordinationRequest) -> crate::denial::Result<u64> {
+pub(crate) fn payload_token(request: &crate::petition::ControlRequest) -> crate::denial::Result<u64> {
     let payload = request
         .payload
         .as_ref()
@@ -13,10 +13,7 @@ pub(crate) fn payload_token(request: &crate::petition::CoordinationRequest) -> c
     crate::values::required_u64(&fields[0], "coordination token")
 }
 
-pub(crate) fn payload_text(
-    request: &crate::petition::CoordinationRequest,
-    label: &str,
-) -> crate::denial::Result<String> {
+pub(crate) fn payload_text(request: &crate::petition::ControlRequest, label: &str) -> crate::denial::Result<String> {
     let payload = request.payload.as_ref().ok_or_else(|| invalid!("coordination request requires {label} payload"))?;
     simple_payload_text(payload, label)
 }
@@ -29,13 +26,11 @@ pub(crate) fn simple_payload_text(
     crate::values::required_string(&fields[0], label)
 }
 
-pub(crate) fn payload_endpoint(
-    request: &crate::petition::CoordinationRequest,
-) -> crate::denial::Result<(String, String)> {
+pub(crate) fn payload_endpoint(request: &crate::petition::ControlRequest) -> crate::denial::Result<(String, String)> {
     let payload = request
         .payload
         .as_ref()
-        .ok_or(crate::denial::CoordinationError::Denied("coordination registry register requires endpoint payload"))?;
+        .ok_or(crate::denial::ControlError::Denied("coordination registry register requires endpoint payload"))?;
     let fields = crate::values::simple_record(payload, "endpoint", 2)?;
     let endpoint_ref = crate::values::required_string(&fields[0], "coordination endpoint ref")?;
     let evidence_ref = crate::values::required_string(&fields[1], "coordination endpoint evidence ref")?;
@@ -47,7 +42,7 @@ pub(crate) fn payload_endpoint(
 /// Elect payloads: none (the session stands), `<candidate name>`, `<lease ttl>` (the session
 /// stands), or `<candidate name <lease ttl>>`.
 pub(crate) fn election_candidacy(
-    request: &crate::petition::CoordinationRequest,
+    request: &crate::petition::ControlRequest,
 ) -> crate::denial::Result<(String, Option<molten_preserves_core::model::PackedValue>)> {
     let Some(payload) = request.payload.as_ref() else {
         return Ok((request.client_session.clone(), None));

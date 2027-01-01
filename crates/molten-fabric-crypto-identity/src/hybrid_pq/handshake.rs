@@ -15,13 +15,20 @@ struct KeyDerivationInput<'a> {
 /// optional durable [`super::types::LmsLeafStateStorePort`] persistence across restarts).
 #[derive(Debug, Clone)]
 pub struct HybridPqSessionNegotiator {
-    admitted_bundle: super::intake::AdmittedNpkgV3CryptoBundle,
+    admitted_bundle: super::intake::AdmittedNpkgV3KeyBundle,
     lms_leaf_high_water: std::collections::BTreeMap<String, u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum PeerRole {
+    Initiator,
+    Responder,
 }
 
 impl HybridPqSessionNegotiator {
     #[must_use]
-    pub const fn new(admitted_bundle: super::intake::AdmittedNpkgV3CryptoBundle) -> Self {
+    pub const fn new(admitted_bundle: super::intake::AdmittedNpkgV3KeyBundle) -> Self {
         Self {
             admitted_bundle,
             lms_leaf_high_water: std::collections::BTreeMap::new(),
@@ -29,7 +36,7 @@ impl HybridPqSessionNegotiator {
     }
 
     #[must_use]
-    pub const fn admitted_bundle(&self) -> &super::intake::AdmittedNpkgV3CryptoBundle {
+    pub const fn admitted_bundle(&self) -> &super::intake::AdmittedNpkgV3KeyBundle {
         &self.admitted_bundle
     }
 
@@ -41,9 +48,9 @@ impl HybridPqSessionNegotiator {
         &mut self,
         crypto_port: &dyn super::types::HybridPqCryptoPort,
         exchange: &super::types::HybridPqPeerWireExchange,
-        is_initiator: bool,
+        role: PeerRole,
     ) -> Result<super::types::HybridPqEstablishedSession, molten_core::fabric_transport::HybridPqIssue> {
-        self.establish_session_inner(crypto_port, None, exchange, is_initiator)
+        self.establish_session_inner(crypto_port, None, exchange, matches!(role, PeerRole::Initiator))
     }
 
     /// Establish a hybrid PQ session backed by a durable [`super::types::LmsLeafStateStorePort`]
@@ -54,9 +61,9 @@ impl HybridPqSessionNegotiator {
         crypto_port: &dyn super::types::HybridPqCryptoPort,
         lms_store: &mut dyn super::types::LmsLeafStateStorePort,
         exchange: &super::types::HybridPqPeerWireExchange,
-        is_initiator: bool,
+        role: PeerRole,
     ) -> Result<super::types::HybridPqEstablishedSession, molten_core::fabric_transport::HybridPqIssue> {
-        self.establish_session_inner(crypto_port, Some(lms_store), exchange, is_initiator)
+        self.establish_session_inner(crypto_port, Some(lms_store), exchange, matches!(role, PeerRole::Initiator))
     }
 
     fn establish_session_inner(

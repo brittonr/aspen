@@ -182,13 +182,13 @@ fn build_accelerator_pools_and_views(
     (pools, views)
 }
 
-pub(super) fn build_canonical_offer(
+pub(super) fn build_canonical_entry(
     inv: &super::super::HostAcceleratorInventory,
     inventory_ref: &str,
     config: &super::super::ProbeConfig,
     revision: u64,
     observed_at: u64,
-) -> molten_transport_fabric::fabric::FabricPortResult<molten_core::compute_capacity::Offer> {
+) -> molten_transport_fabric::fabric::BoundaryResult<molten_core::compute_capacity::Offer> {
     let authority_id = super::sanitize_token(&config.authority_id, "authority:local");
     let (ram_pool, ram_view) = build_host_ram_pool_and_view(inv, &authority_id);
     let (accel_pools, accel_views) = build_accelerator_pools_and_views(&inv.accelerators, &authority_id);
@@ -226,9 +226,7 @@ pub(super) fn build_canonical_offer(
     };
 
     molten_core::compute_capacity::validate_offer(&offer).map_err(|issue| {
-        molten_transport_fabric::fabric::FabricPortError::malformed(format!(
-            "probed offer failed validation: {issue:?}"
-        ))
+        molten_transport_fabric::fabric::BoundaryError::malformed(format!("probed offer failed validation: {issue:?}"))
     })?;
     Ok(offer)
 }

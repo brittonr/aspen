@@ -196,7 +196,7 @@ pub(in super::super) fn optional_request_u64(
 pub(in super::super) fn optional_action(
     value: &preserves::Value<preserves::IOValue>,
     field: &str,
-) -> crate::failures::Result<Option<crate::engine::AdmissionAction>> {
+) -> crate::failures::Result<Option<crate::engine::GateAction>> {
     if value.as_boolean() == Some(false) {
         Ok(None)
     } else {

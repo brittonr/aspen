@@ -12,7 +12,7 @@ const JOB_RECEIPT_ARITY: u64 = 14;
 /// The canonical receipt of one job step; refuses an unknown operation or decision, a malformed
 /// ref, or an invalid stage id before building anything.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn job_receipt_value(input: JobReceiptInput<'_>) -> Result<PackedValue> {
+pub fn workflow_receipt_value(input: WorkflowReceiptInput<'_>) -> Result<PackedValue> {
     validate_receipt_operation(input.operation)?;
     validate_decision(input.decision)?;
     validate_optional_ref(input.job_ref, "job receipt job ref")?;
@@ -47,12 +47,12 @@ pub fn job_receipt_value(input: JobReceiptInput<'_>) -> Result<PackedValue> {
 }
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn parse_job_receipt(value: &PackedValue) -> Result<JobReceipt> {
+pub fn parse_workflow_receipt(value: &PackedValue) -> Result<WorkflowReceipt> {
     let fields = top_record(value, "job-dag-receipt-v1", JOB_RECEIPT_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_DAG_RECEIPT_SCHEMA, "job dag receipt")?;
     let checks = parse_checks(&fields[13])?;
     require_check(&checks, "canonical-receipt", "job dag receipt")?;
-    Ok(JobReceipt {
+    Ok(WorkflowReceipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,
         decision: record_string(&fields[2], "decision")?,

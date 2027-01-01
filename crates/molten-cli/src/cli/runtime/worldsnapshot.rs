@@ -129,7 +129,7 @@ fn compatibility(source: &std::path::Path, destination: &std::path::Path) -> mol
     let (descriptor, _) = ops::load_descriptor(source)?;
     let (target, _) = ops::load_descriptor(destination)?;
     let report = molten_core::world_snapshot::validate_checkpoint(&descriptor, &target.cohort);
-    let canonical = molten::world_snapshot::canonical_snapshot_compatibility(&report)?;
+    let canonical = molten::world_snapshot::canonical_checkpoint_compatibility(&report)?;
     println!("compatibility_ref={}", canonical.artifact_ref);
     println!("verdict={}", report.verdict.as_str());
     for issue in &report.issues {
@@ -160,7 +160,7 @@ fn restore_plan(
             report.issues
         ))
     })?;
-    let canonical = molten::world_snapshot::canonical_snapshot_restore_plan(&plan)?;
+    let canonical = molten::world_snapshot::canonical_checkpoint_restore_plan(&plan)?;
     ops::write_optional(out, &canonical.bytes)?;
     println!("restore_plan_ref={}", canonical.artifact_ref);
     println!("step_count={}", plan.steps.len());
@@ -185,7 +185,7 @@ fn clone_plan(source: &std::path::Path, children: u32, out: Option<&std::path::P
             .map(|index| ops::clone_child(&descriptor, index))
             .collect::<molten::failures::Result<Vec<_>>>()?,
     };
-    let canonical = molten::world_snapshot::canonical_snapshot_clone_plan(&request)?;
+    let canonical = molten::world_snapshot::canonical_checkpoint_clone_plan(&request)?;
     ops::write_optional(out, &canonical.bytes)?;
     println!("clone_plan_ref={}", canonical.artifact_ref);
     println!("child_count={children}");
@@ -201,7 +201,8 @@ fn restore(
 ) -> molten::failures::Result<()> {
     let (descriptor, canonical_descriptor) = ops::load_descriptor(source)?;
     let (target, _) = ops::load_descriptor(destination)?;
-    let adapter = molten::world_snapshot::LocalLogicalSnapshot::open(state_root, ops::parse_signer(trusted_signer)?)?;
+    let adapter =
+        molten::world_snapshot::EmbeddedLogicalCheckpoint::open(state_root, ops::parse_signer(trusted_signer)?)?;
     let outcome = molten::world_snapshot::restore_local_logical_snapshot(adapter, &descriptor, &target.cohort)?;
     std::fs::write(receipt_out, &outcome.restore.receipt.bytes).map_err(|error| molten::failures::Failure::invalid_harness(format!(
         "activation=completed canonical-receipt=stored receipt-output=failed cleanup=retained-for-reconciliation: {error}"

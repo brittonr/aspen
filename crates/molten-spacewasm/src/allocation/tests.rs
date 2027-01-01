@@ -3,15 +3,15 @@ fn metadata_cap_and_outstanding_allocations_fence_contexts() {
     let budget = super::Budget::enter(8).unwrap();
     assert!(matches!(super::Budget::enter(8), Err(super::BudgetError::NestedSession)));
     let mut error = 0;
-    let pointer = unsafe { super::__spacewasm_alloc(8, 8, &mut error) };
+    let pointer = unsafe { super::reserve_guest_bytes(8, 8, &mut error) };
     assert!(!pointer.is_null());
-    assert!(unsafe { super::__spacewasm_alloc(1, 1, &mut error) }.is_null());
+    assert!(unsafe { super::reserve_guest_bytes(1, 1, &mut error) }.is_null());
     assert_eq!(error, 1);
     assert_eq!(budget.usage().allocated, 8);
     assert_eq!(budget.usage().peak, 8);
     drop(budget);
     assert!(matches!(super::Budget::enter(8), Err(super::BudgetError::OutstandingAllocations)));
-    unsafe { super::__spacewasm_dealloc(pointer, 8, 8) };
+    unsafe { super::release_guest_bytes(pointer, 8, 8) };
     let fresh = super::Budget::enter(4).unwrap();
     assert_eq!(fresh.usage().allocated, 0);
     assert_eq!(fresh.usage().peak, 0);
@@ -22,14 +22,14 @@ fn metadata_cap_and_outstanding_allocations_fence_contexts() {
 fn a_free_larger_than_recorded_usage_faults_the_session_instead_of_wrapping() {
     let budget = super::Budget::enter(64).unwrap();
     let mut error = 0;
-    let small = unsafe { super::__spacewasm_alloc(8, 8, &mut error) };
+    let small = unsafe { super::reserve_guest_bytes(8, 8, &mut error) };
     assert!(!small.is_null());
     let large = std::alloc::Layout::from_size_align(16, 8).unwrap();
     let foreign = unsafe { std::alloc::alloc(large) };
-    unsafe { super::__spacewasm_dealloc(foreign, 16, 8) };
+    unsafe { super::release_guest_bytes(foreign, 16, 8) };
     assert_eq!(budget.usage().allocated, 0);
     assert_eq!(budget.usage().accounting_faults, 1);
-    assert!(unsafe { super::__spacewasm_alloc(1, 1, &mut error) }.is_null(), "a faulted session denies");
+    assert!(unsafe { super::reserve_guest_bytes(1, 1, &mut error) }.is_null(), "a faulted session denies");
     unsafe { std::alloc::dealloc(small, std::alloc::Layout::from_size_align(8, 8).unwrap()) };
 }
 

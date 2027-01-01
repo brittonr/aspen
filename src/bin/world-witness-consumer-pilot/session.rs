@@ -1,10 +1,9 @@
 pub fn advance(root: &std::path::Path, generation: u64) -> super::Result<()> {
     let consumer = molten::node_state::DirectoryRoot::open_existing(&root.join("consumer"))?;
-    let mut head_store = molten::world_head::LocalWorldHeadStore::open(
-        &consumer.namespace(molten::node_state::NamespaceKind::Storage)?,
-    )?;
+    let mut head_store =
+        molten::world_head::LocalTipLedger::open(&consumer.namespace(molten::node_state::NamespaceKind::Storage)?)?;
     let mut store = molten::world_witness::Database::new(&mut head_store)?;
-    let canonical = molten::world_head::canonical_world_head_claim(&super::domain::claim(generation)?)?;
+    let canonical = molten::world_head::canonical_tip_claim(&super::domain::claim(generation)?)?;
     let observed = store.current(&super::domain::branch()?)?;
     let mut authority = super::authority::open(&root.join("operator"))?;
     let admission = authority.observe(&canonical, observed.as_ref())?;
@@ -56,12 +55,11 @@ pub fn advance(root: &std::path::Path, generation: u64) -> super::Result<()> {
 
 pub fn check(root: &std::path::Path) -> super::Result<bool> {
     let consumer = molten::node_state::DirectoryRoot::open_existing(&root.join("consumer"))?;
-    let mut head_store = molten::world_head::LocalWorldHeadStore::open(
-        &consumer.namespace(molten::node_state::NamespaceKind::Storage)?,
-    )?;
+    let mut head_store =
+        molten::world_head::LocalTipLedger::open(&consumer.namespace(molten::node_state::NamespaceKind::Storage)?)?;
     let store = molten::world_witness::Database::new(&mut head_store)?;
     let local = store.current(&super::domain::branch()?)?.ok_or("pilot head absent")?;
-    let canonical = molten::world_head::canonical_world_head_claim(&super::domain::claim(local.generation)?)?;
+    let canonical = molten::world_head::canonical_tip_claim(&super::domain::claim(local.generation)?)?;
     let operation = std::fs::read_to_string(root.join("consumer").join(format!("operation-{}", local.generation)))?;
     let mut input = currentness(root, &canonical, local.generation)?;
     let bytes = store.reservation(&operation)?.ok_or("local head lacks its external reservation")?;
@@ -104,7 +102,7 @@ pub fn check(root: &std::path::Path) -> super::Result<bool> {
 
 fn currentness(
     root: &std::path::Path,
-    claim: &molten::world_head::CanonicalWorldHeadClaim,
+    claim: &molten::world_head::CanonicalTipClaim,
     local_generation: u64,
 ) -> super::Result<molten_core::world_witness::CurrentnessInput> {
     let revision = std::fs::read_to_string(root.join("provider-revision"))?;
@@ -141,13 +139,12 @@ fn local(
 /// that claim, so its local compare-and-swap provably did not commit.
 pub fn abandon(root: &std::path::Path) -> super::Result<()> {
     let consumer = molten::node_state::DirectoryRoot::open_existing(&root.join("consumer"))?;
-    let mut head_store = molten::world_head::LocalWorldHeadStore::open(
-        &consumer.namespace(molten::node_state::NamespaceKind::Storage)?,
-    )?;
+    let mut head_store =
+        molten::world_head::LocalTipLedger::open(&consumer.namespace(molten::node_state::NamespaceKind::Storage)?)?;
     let store = molten::world_witness::Database::new(&mut head_store)?;
     let (head, highest) = local(&store)?;
     let generation = head.generation.checked_add(1).ok_or("pilot generation overflow")?;
-    let competitor = molten::world_head::canonical_world_head_claim(&super::domain::abandoned_claim(generation)?)?;
+    let competitor = molten::world_head::canonical_tip_claim(&super::domain::abandoned_claim(generation)?)?;
     let candidate = molten::world_witness::provider::ordinal::Candidate {
         digest: molten::world_witness::provider::normalize::claim_digest(&competitor.claim_ref)?,
         predecessor: Some(molten::world_witness::provider::normalize::claim_digest(&highest.subject.claim_ref)?),

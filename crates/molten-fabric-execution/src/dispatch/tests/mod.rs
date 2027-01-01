@@ -66,8 +66,8 @@ pub(super) fn exec_req<'a>(
     command_id: &'a str,
     payload: &'a [u8],
     now_tick: u64,
-) -> ActorExecutionRequest<'a> {
-    ActorExecutionRequest {
+) -> ActorInvocationRequest<'a> {
+    ActorInvocationRequest {
         actor_id,
         node_id,
         presented_epoch,

@@ -21,7 +21,7 @@ impl Registered {
         request: RegisteredStreamRequest,
         service: &mut S,
         cancel: tokio::sync::watch::Receiver<bool>,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<super::direct::Evidence> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<super::direct::Evidence> {
         self.validate_stream_request(effect, &request)?;
         let (operation_id, session_id, stream_id) = self.admit_open_stream(binding, effect)?;
         // Consume before any socket effects. A lost result cannot authorize a
@@ -65,36 +65,34 @@ impl Registered {
         &self,
         effect: &molten_core::system_extension::TypedEffectRequest,
         request: &RegisteredStreamRequest,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<()> {
         if effect.request_ref != request.operation.request_ref || self.routed_requests.contains(&effect.request_ref) {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "direct stream request mismatch or replay",
             ));
         }
         if self.routed_requests.len() as u64 >= self.profile.profile.limits.max_queued_events {
-            return Err(molten_transport_fabric::fabric::FabricPortError::capability(
+            return Err(molten_transport_fabric::fabric::BoundaryError::capability(
                 "direct effect request lifetime budget exhausted",
             ));
         }
         validate_direct_stream_bounds(&self.profile.profile, &self.protocol, &request.bounds)
-            .map_err(|issue| molten_transport_fabric::fabric::FabricPortError::malformed(issue.code()))?;
+            .map_err(|issue| molten_transport_fabric::fabric::BoundaryError::malformed(issue.code()))?;
         let TransportCommand::OpenStream {
             operation_id,
             direction,
             ..
         } = self.control.registered_command(&effect.request_ref)?
         else {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "direct stream effect requires registered OpenStream",
             ));
         };
         if operation_id != &request.operation.operation_ref {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
-                "direct stream operation mismatch",
-            ));
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed("direct stream operation mismatch"));
         }
         if *direction != StreamDirection::Bidirectional {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "direct stream opening was not admitted",
             ));
         }
@@ -105,7 +103,7 @@ impl Registered {
         &mut self,
         binding: &molten_transport_fabric::fabric::CanonicalPortBinding,
         effect: &molten_core::system_extension::TypedEffectRequest,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<(String, ScopedTransportId, ScopedTransportId)> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<(String, ScopedTransportId, ScopedTransportId)> {
         let (command, transition) = self.control.execute_effect(binding, effect)?;
         let TransportCommand::OpenStream {
             operation_id,
@@ -114,12 +112,12 @@ impl Registered {
             ..
         } = command
         else {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "direct stream effect requires registered OpenStream",
             ));
         };
         if transition.decision != TransportTransitionDecision::Applied {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "direct stream opening was not admitted",
             ));
         }

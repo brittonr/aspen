@@ -66,7 +66,7 @@ fn live_workflow_protocol_refs_match_the_pre_extraction_shell() {
         vec![test_ref("resource")],
     )
     .expect("sender");
-    let send = crate::conversation::send_protocol_message(crate::conversation::ProtocolSendInput {
+    let send = crate::conversation::send_protocol_message(crate::conversation::SendStepInput {
         state: sender.value,
         to_role: "receiver".to_string(),
         label: "bundle-handoff".to_string(),

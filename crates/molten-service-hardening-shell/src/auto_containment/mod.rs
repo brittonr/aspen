@@ -19,7 +19,7 @@ mod tests;
 #[path = "testsupport.rs"]
 mod testsupport;
 
-pub use executor::AutoContainmentShell;
+pub use executor::AutoContainmentEnforcer;
 pub use executor::build_redacted_forensic_capsule;
 pub use model::ContainmentExecutionReport;
 pub use model::EBPF_CONFIDENTIALITY_CONTRACT_REF;

@@ -11,17 +11,17 @@ mod render;
 mod types;
 mod wire;
 
-pub use graph::compute_topology_digest;
+pub use graph::derive_topology_digest;
 pub use render::FleetGresOfferEpoch;
 pub use render::project_fleet_gres_offer;
 pub use render::to_fleet_gres_offer_json;
 pub use types::FleetAcceleratorGresDescriptor;
 pub use types::FleetAcceleratorKind;
-pub use types::FleetComputeOfferV1;
-pub use types::FleetComputeViewSummary;
 pub use types::FleetHotplugState;
 pub use types::FleetInterconnectKind;
 pub use types::FleetInterconnectLink;
+pub use types::FleetResourceOfferV1;
+pub use types::FleetResourceViewSummary;
 
 /// Canonical schema identifier for Kiln-compatible `molten.compute.offer.v1` fleet GRES offers.
 pub const FLEET_COMPUTE_OFFER_V1_SCHEMA: &str = "molten.compute.offer.v1";

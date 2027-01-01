@@ -1,10 +1,5 @@
 //! Imperative membership shell that orders admitted external effects.
 
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the membership transaction keeps intent, effect, commit, and uncertainty order visible in one bounded shell"
-)]
-
 use super::*;
 
 // r[impl molten.modularity.fabric_boundary.shell]

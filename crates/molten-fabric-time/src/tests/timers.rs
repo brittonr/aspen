@@ -1,4 +1,4 @@
-//! Positive and negative tests for `DurableScheduleRegistry` (`DurableScheduleV1`,
+//! Positive and negative tests for `DurableScheduleLedger` (`DurableScheduleV1`,
 //! `ScheduleTriggerClaim`, `ScheduleTickOutcome`, monotonic lease fencing, at-most-once execution,
 //! failover takeover, and `SkipMissed` vs `RunLatestOnce` catch-up policies).
 
@@ -7,7 +7,7 @@ mod cases;
 use super::*;
 
 pub(super) fn register_interval(
-    registry: &mut DurableScheduleRegistry,
+    registry: &mut DurableScheduleLedger,
     schedule_id: &str,
     target_job: &str,
     catch_up: CatchUpPolicy,
@@ -27,7 +27,7 @@ pub(super) fn register_interval(
         .expect("register interval schedule");
 }
 
-fn verify_initial_claim_and_race(registry: &mut DurableScheduleRegistry) {
+fn verify_initial_claim_and_race(registry: &mut DurableScheduleLedger) {
     let before = registry.tick(99).expect("tick 99");
     assert!(before.due_slots.is_empty());
 
@@ -67,7 +67,7 @@ fn verify_initial_claim_and_race(registry: &mut DurableScheduleRegistry) {
     );
 }
 
-fn verify_failover_takeover_and_stale_fence(registry: &mut DurableScheduleRegistry) {
+fn verify_failover_takeover_and_stale_fence(registry: &mut DurableScheduleLedger) {
     let failover = registry.tick(130).expect("tick 130 expires lease");
     assert_eq!(failover.expired_claims.len(), 1);
     assert_eq!(failover.expired_claims[0].holder_node, "aspen1");
@@ -120,7 +120,7 @@ fn verify_failover_takeover_and_stale_fence(registry: &mut DurableScheduleRegist
     );
 }
 
-fn verify_completion_and_at_most_once(registry: &mut DurableScheduleRegistry) {
+fn verify_completion_and_at_most_once(registry: &mut DurableScheduleLedger) {
     let receipt = registry
         .complete_slot(
             SlotLeaseRequest {
@@ -172,7 +172,7 @@ fn verify_completion_and_at_most_once(registry: &mut DurableScheduleRegistry) {
 
 #[test]
 fn durable_schedule_fires_slot_at_most_once_under_concurrent_claim_race_and_leader_failover() {
-    let mut registry = DurableScheduleRegistry::new();
+    let mut registry = DurableScheduleLedger::new();
     let schedule = DurableScheduleV1::new_interval(IntervalSpec {
         schedule_id: "rising-tide:nightly-kvm".to_owned(),
         target_job: "aspen-verify-kvm".to_owned(),

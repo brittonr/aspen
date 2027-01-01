@@ -145,16 +145,14 @@ pub(in super::super) fn normalize_allowed_hostcalls(values: Vec<String>) -> crat
     Ok(seen.into_iter().collect())
 }
 
-pub(in super::super) fn parse_admission_action(
-    action: &str,
-) -> crate::failures::Result<crate::engine::AdmissionAction> {
+pub(in super::super) fn parse_admission_action(action: &str) -> crate::failures::Result<crate::engine::GateAction> {
     match action {
-        "send" => Ok(crate::engine::AdmissionAction::Send),
-        "observe" => Ok(crate::engine::AdmissionAction::Observe),
-        "assert" => Ok(crate::engine::AdmissionAction::Assert),
-        "retract" => Ok(crate::engine::AdmissionAction::Retract),
-        "clock" => Ok(crate::engine::AdmissionAction::Clock),
-        "random" => Ok(crate::engine::AdmissionAction::Random),
+        "send" => Ok(crate::engine::GateAction::Send),
+        "observe" => Ok(crate::engine::GateAction::Observe),
+        "assert" => Ok(crate::engine::GateAction::Assert),
+        "retract" => Ok(crate::engine::GateAction::Retract),
+        "clock" => Ok(crate::engine::GateAction::Clock),
+        "random" => Ok(crate::engine::GateAction::Random),
         other => Err(crate::failures::Failure::invalid_harness(format!("unknown admission action {other}"))),
     }
 }

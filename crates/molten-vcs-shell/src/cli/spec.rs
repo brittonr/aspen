@@ -14,14 +14,14 @@ pub struct RootArgs {
     pub store_dir: Option<std::path::PathBuf>,
 
     #[command(subcommand)]
-    pub command: VcsSubcommand,
+    pub command: RepositorySubcommand,
 }
 
 /// Top-level `aspen-vcs` subcommands.
 #[derive(Debug)]
 #[derive(clap::Subcommand)]
 #[octet::sealed_enum]
-pub enum VcsSubcommand {
+pub enum RepositorySubcommand {
     /// Initialize an Aspen VCS store directory.
     Init,
     /// Import a Git repository (refs, commits, trees, blobs, Radicle COBs) into Aspen VCS.
@@ -170,8 +170,10 @@ pub enum CobSubcommand {
     },
 }
 
-pub(super) fn to_json_value<T: serde::Serialize>(value: &T) -> Result<serde_json::Value, crate::store::VcsStoreError> {
-    serde_json::to_value(value).map_err(|err| crate::store::VcsStoreError::InvalidData {
+pub(super) fn to_json_value<T: serde::Serialize>(
+    value: &T,
+) -> Result<serde_json::Value, crate::store::RepositoryStoreError> {
+    serde_json::to_value(value).map_err(|err| crate::store::RepositoryStoreError::InvalidData {
         context: "serialize JSON output".to_string(),
         message: err.to_string(),
     })
@@ -181,9 +183,57 @@ pub(super) fn resolve_explicit_tick(
     flag_value: Option<u64>,
     default_now_epoch_secs: Option<u64>,
     flag_context: &str,
-) -> Result<u64, crate::store::VcsStoreError> {
-    flag_value.or(default_now_epoch_secs).ok_or_else(|| crate::store::VcsStoreError::InvalidData {
-        context: flag_context.to_string(),
-        message: format!("explicit {flag_context} (or injected clock) is required; ambient wall clock is disabled"),
-    })
+) -> Result<u64, crate::store::RepositoryStoreError> {
+    flag_value
+        .or(default_now_epoch_secs)
+        .ok_or_else(|| crate::store::RepositoryStoreError::InvalidData {
+            context: flag_context.to_string(),
+            message: format!("explicit {flag_context} (or injected clock) is required; ambient wall clock is disabled"),
+        })
+}
+
+pub(super) struct AdvanceRefRequest {
+    pub(super) repo: String,
+    pub(super) ref_name: String,
+    pub(super) expected_old: Option<String>,
+    pub(super) new_commit: String,
+    pub(super) cairn_receipt: Option<String>,
+    pub(super) octet_receipt: Option<String>,
+    pub(super) valence_receipt: Option<String>,
+    pub(super) ucan_grant: Option<String>,
+    pub(super) se_approval: Option<String>,
+    pub(super) allow_force: bool,
+    pub(super) touched_paths: Vec<String>,
+}
+
+pub(super) fn build_optional_proof_bundle(
+    req: &AdvanceRefRequest,
+) -> Result<Option<molten_vcs_core::ProofCarryingMergeBundle>, crate::store::RepositoryStoreError> {
+    let is_any_present = req.cairn_receipt.is_some()
+        || req.octet_receipt.is_some()
+        || req.valence_receipt.is_some()
+        || req.ucan_grant.is_some()
+        || req.se_approval.is_some();
+    if !is_any_present {
+        return Ok(None);
+    }
+    let (Some(cairn), Some(octet), Some(ucan)) =
+        (req.cairn_receipt.as_deref(), req.octet_receipt.as_deref(), req.ucan_grant.as_deref())
+    else {
+        return Err(crate::store::RepositoryStoreError::InvalidData {
+            context: "proof bundle flags".to_string(),
+            message: "proof bundle requires --cairn-receipt, --octet-receipt, and --ucan-grant".to_string(),
+        });
+    };
+    Ok(Some(molten_vcs_core::ProofCarryingMergeBundle {
+        cairn_receipt_blake3: molten_vcs_core::ContentDigest::parse(cairn)?,
+        octet_receipt_blake3: molten_vcs_core::ContentDigest::parse(octet)?,
+        valence_receipt_blake3: req
+            .valence_receipt
+            .as_deref()
+            .map(molten_vcs_core::ContentDigest::parse)
+            .transpose()?,
+        ucan_grant_digest: molten_vcs_core::ContentDigest::parse(ucan)?,
+        se_approval_digest: req.se_approval.as_deref().map(molten_vcs_core::ContentDigest::parse).transpose()?,
+    }))
 }

@@ -16,16 +16,16 @@ const _: () = assert!(MAX_SERVICE_DIAGNOSTICS <= 10_000);
 const _: () = assert!(MAX_SERVICE_CHECKS <= 10_000);
 
 /// A service record denial carrying the shell's message.
-pub(super) fn denied(message: impl Into<String>) -> ServiceFsmError {
-    ServiceFsmError::Records(message.into())
+pub(super) fn denied(message: impl Into<String>) -> KernelError {
+    KernelError::Records(message.into())
 }
 
-pub(super) fn validate_service_ids(ids: &[String], field: &str) -> Result<()> {
+pub(super) fn validate_unit_ids(ids: &[String], field: &str) -> Result<()> {
     ensure_count_at_most(ids.len(), MAX_SERVICE_IDS, field)?;
-    ids.iter().try_for_each(|service_id| validate_service_id(service_id, field))
+    ids.iter().try_for_each(|service_id| validate_unit_id(service_id, field))
 }
 
-pub(super) fn validate_service_id(value: &str, field: &str) -> Result<()> {
+pub(super) fn validate_unit_id(value: &str, field: &str) -> Result<()> {
     validate_non_empty(value, field)?;
     if value.starts_with("svc:") {
         Ok(())

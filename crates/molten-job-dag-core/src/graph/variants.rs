@@ -20,8 +20,8 @@ pub const SEQUENCE_LABEL: &str = "job-dag-v2";
 /// A parsed selected-sequence graph awaiting profile admission.
 #[derive(Debug, Clone, Copy)]
 pub struct SequenceAdmissionInput<'a> {
-    pub nodes: &'a [JobNode],
-    pub edges: &'a [JobEdge],
+    pub nodes: &'a [StageNode],
+    pub edges: &'a [StageEdge],
     pub output_roots: &'a [String],
     /// The graph's `<nodes [...]>` field, for the port metadata check.
     pub nodes_field: &'a PackedValue,
@@ -40,6 +40,6 @@ pub struct LegacyOnly;
 
 impl SequenceAdmission for LegacyOnly {
     fn admit(&self, _input: SequenceAdmissionInput<'_>) -> Result<()> {
-        Err(JobDagError::rejected("unsupported selected stage/profile"))
+        Err(WorkflowError::rejected("unsupported selected stage/profile"))
     }
 }

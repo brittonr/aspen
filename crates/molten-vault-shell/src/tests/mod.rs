@@ -34,15 +34,15 @@ fn scan_dir_for_substring(dir: &std::path::Path, needle: &[u8]) -> bool {
     false
 }
 
-async fn spawn_http_vault(
+async fn spawn_http_authority(
     state_dir: &std::path::Path,
     kek_file: &std::path::Path,
-) -> (crate::VaultHttpServer, crate::VaultHttpClient, std::sync::Arc<crate::VaultStore>) {
-    let store = std::sync::Arc::new(crate::VaultStore::open(state_dir, kek_file).expect("open store"));
-    let service = crate::VaultAuthorityService::new(std::sync::Arc::clone(&store));
+) -> (crate::AuthorityHttpServer, crate::AuthorityHttpClient, std::sync::Arc<crate::SecretStore>) {
+    let store = std::sync::Arc::new(crate::SecretStore::open(state_dir, kek_file).expect("open store"));
+    let service = crate::SecretAuthorityService::new(std::sync::Arc::clone(&store));
     let addr: std::net::SocketAddr = "127.0.0.1:0".parse().expect("loopback addr");
-    let server = crate::VaultHttpServer::bind(addr, service).await.expect("bind http");
+    let server = crate::AuthorityHttpServer::bind(addr, service).await.expect("bind http");
     let url = format!("http://{}", server.local_addr());
-    let client = crate::VaultHttpClient::new(&url).expect("client");
+    let client = crate::AuthorityHttpClient::new(&url).expect("client");
     (server, client, store)
 }

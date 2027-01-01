@@ -13,10 +13,10 @@ mod records;
 mod snapshot;
 mod workspace;
 
-pub use commands::VcsApplyOutcome;
-pub use commands::VcsApplyReceipt;
-pub use commands::VcsCommand;
-pub use fault::VcsStateError;
+pub use commands::ApplyOutcome;
+pub use commands::ApplyReceipt;
+pub use commands::RepositoryCommand;
+pub use fault::StateError;
 pub use records::CobRecord;
 pub use records::JjOpLogState;
 pub use records::JjOperation;
@@ -41,16 +41,17 @@ pub const MAX_COB_PAYLOAD_BYTES: usize = 1_048_576;
 #[derive(PartialEq)]
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
-pub struct VcsStateMachine {
+pub struct RepositoryStateMachine {
     pub last_applied_index: u64,
     pub last_applied_term: u64,
     pub policy: ProtectedBranchPolicy,
     /// Map of `(repo, ref_name)` -> [`RefRecord`].
     pub refs: alloc::collections::BTreeMap<(alloc::string::String, alloc::string::String), RefRecord>,
     /// Commit parent DAG for fast-forward ancestry checks (`commit_digest` -> `parents`).
-    pub commit_parents: alloc::collections::BTreeMap<crate::model::VcsDigest, alloc::vec::Vec<crate::model::VcsDigest>>,
+    pub commit_parents:
+        alloc::collections::BTreeMap<crate::model::ContentDigest, alloc::vec::Vec<crate::model::ContentDigest>>,
     /// Map of `commit_digest` -> `tree_digest` for known commits.
-    pub commit_trees: alloc::collections::BTreeMap<crate::model::VcsDigest, crate::model::VcsDigest>,
+    pub commit_trees: alloc::collections::BTreeMap<crate::model::ContentDigest, crate::model::ContentDigest>,
     /// Per-repository Jujutsu operation DAG and conflict-free head set.
     pub jj_ops: alloc::collections::BTreeMap<alloc::string::String, JjOpLogState>,
     /// Map of `(repo, cob_type, object_id)` -> [`CobRecord`].
@@ -61,17 +62,17 @@ pub struct VcsStateMachine {
     /// Map of `workspace_id` -> [`VirtualWorkspaceLease`].
     pub workspaces: alloc::collections::BTreeMap<alloc::string::String, VirtualWorkspaceLease>,
     /// Registered content-addressed object digests (blobs, trees, commits) for set reconciliation.
-    pub known_objects: alloc::collections::BTreeSet<crate::model::VcsDigest>,
+    pub known_objects: alloc::collections::BTreeSet<crate::model::ContentDigest>,
 }
 
-impl Default for VcsStateMachine {
+impl Default for RepositoryStateMachine {
     fn default() -> Self {
         Self::new(ProtectedBranchPolicy::default())
     }
 }
 
-impl VcsStateMachine {
-    /// Creates an empty [`VcsStateMachine`] with the specified [`ProtectedBranchPolicy`].
+impl RepositoryStateMachine {
+    /// Creates an empty [`RepositoryStateMachine`] with the specified [`ProtectedBranchPolicy`].
     #[must_use]
     pub fn new(policy: ProtectedBranchPolicy) -> Self {
         Self {
@@ -96,27 +97,27 @@ impl VcsStateMachine {
         &mut self,
         log_index: u64,
         term: u64,
-        cmd: VcsCommand,
-    ) -> Result<VcsApplyReceipt, VcsStateError> {
+        cmd: RepositoryCommand,
+    ) -> Result<ApplyReceipt, StateError> {
         if log_index == 0 || log_index <= self.last_applied_index {
-            return Err(VcsStateError::StaleLogIndex {
+            return Err(StateError::StaleLogIndex {
                 last_applied: self.last_applied_index,
                 incoming: log_index,
             });
         }
         if term < self.last_applied_term {
-            return Err(VcsStateError::StaleTerm {
+            return Err(StateError::StaleTerm {
                 last_term: self.last_applied_term,
                 incoming: term,
             });
         }
 
         let outcome = match cmd {
-            VcsCommand::AcquireWorkspaceLease { .. }
-            | VcsCommand::FlushWorkspaceOverlay { .. }
-            | VcsCommand::ReleaseWorkspaceLease { .. }
-            | VcsCommand::ExpireWorkspaceLeases { .. } => self.apply_workspace_command(log_index, term, cmd)?,
-            VcsCommand::AppendJjOp { .. } | VcsCommand::UpsertCob { .. } => {
+            RepositoryCommand::AcquireWorkspaceLease { .. }
+            | RepositoryCommand::FlushWorkspaceOverlay { .. }
+            | RepositoryCommand::ReleaseWorkspaceLease { .. }
+            | RepositoryCommand::ExpireWorkspaceLeases { .. } => self.apply_workspace_command(log_index, term, cmd)?,
+            RepositoryCommand::AppendJjOp { .. } | RepositoryCommand::UpsertCob { .. } => {
                 self.apply_collab_command(log_index, term, cmd)?
             }
             other => self.apply_ref_or_policy_command(log_index, term, other)?,
@@ -125,7 +126,7 @@ impl VcsStateMachine {
         self.last_applied_index = log_index;
         self.last_applied_term = term;
         let state_digest = self.state_digest();
-        Ok(VcsApplyReceipt {
+        Ok(ApplyReceipt {
             log_index,
             term,
             state_digest,
@@ -137,20 +138,20 @@ impl VcsStateMachine {
         &mut self,
         log_index: u64,
         term: u64,
-        cmd: VcsCommand,
-    ) -> Result<VcsApplyOutcome, VcsStateError> {
+        cmd: RepositoryCommand,
+    ) -> Result<ApplyOutcome, StateError> {
         match cmd {
-            VcsCommand::RegisterCommit { commit } => self.apply_register_commit(commit),
-            VcsCommand::RegisterObjects { digests } => Ok(self.apply_register_objects(digests)),
-            VcsCommand::SetPolicy { policy } => {
+            RepositoryCommand::RegisterCommit { commit } => self.apply_register_commit(commit),
+            RepositoryCommand::RegisterObjects { digests } => Ok(self.apply_register_objects(digests)),
+            RepositoryCommand::SetPolicy { policy } => {
                 self.policy = policy;
-                Ok(VcsApplyOutcome::PolicyUpdated)
+                Ok(ApplyOutcome::PolicyUpdated)
             }
-            VcsCommand::RevokeUcanGrant { grant_digest } => {
+            RepositoryCommand::RevokeUcanGrant { grant_digest } => {
                 self.policy.revoked_ucan_grants.insert(grant_digest.clone());
-                Ok(VcsApplyOutcome::UcanGrantRevoked { grant_digest })
+                Ok(ApplyOutcome::UcanGrantRevoked { grant_digest })
             }
-            VcsCommand::BootstrapImportRef {
+            RepositoryCommand::BootstrapImportRef {
                 repo,
                 ref_name,
                 commit_digest,
@@ -161,7 +162,7 @@ impl VcsStateMachine {
                 commit_digest,
                 git_oid,
             }),
-            VcsCommand::AdvanceRef {
+            RepositoryCommand::AdvanceRef {
                 repo,
                 ref_name,
                 expected_old,
@@ -186,10 +187,10 @@ impl VcsStateMachine {
         &mut self,
         log_index: u64,
         term: u64,
-        cmd: VcsCommand,
-    ) -> Result<VcsApplyOutcome, VcsStateError> {
+        cmd: RepositoryCommand,
+    ) -> Result<ApplyOutcome, StateError> {
         match cmd {
-            VcsCommand::AppendJjOp {
+            RepositoryCommand::AppendJjOp {
                 repo,
                 op_id,
                 parent_ops,
@@ -204,7 +205,7 @@ impl VcsStateMachine {
                 working_copy_commit,
                 origin_node,
             }),
-            VcsCommand::UpsertCob {
+            RepositoryCommand::UpsertCob {
                 repo,
                 cob_type,
                 object_id,
@@ -229,10 +230,10 @@ impl VcsStateMachine {
         &mut self,
         log_index: u64,
         term: u64,
-        cmd: VcsCommand,
-    ) -> Result<VcsApplyOutcome, VcsStateError> {
+        cmd: RepositoryCommand,
+    ) -> Result<ApplyOutcome, StateError> {
         match cmd {
-            VcsCommand::AcquireWorkspaceLease {
+            RepositoryCommand::AcquireWorkspaceLease {
                 workspace_id,
                 repo,
                 base_ref,
@@ -249,7 +250,7 @@ impl VcsStateMachine {
                 now_tick,
                 lease_ttl_ticks,
             }),
-            VcsCommand::FlushWorkspaceOverlay {
+            RepositoryCommand::FlushWorkspaceOverlay {
                 workspace_id,
                 agent_id,
                 fence_token,
@@ -264,12 +265,12 @@ impl VcsStateMachine {
                 delta,
                 new_commit,
             }),
-            VcsCommand::ReleaseWorkspaceLease {
+            RepositoryCommand::ReleaseWorkspaceLease {
                 workspace_id,
                 agent_id,
                 fence_token,
             } => self.apply_release_workspace_lease(workspace_id, agent_id, fence_token),
-            VcsCommand::ExpireWorkspaceLeases { now_tick } => Ok(self.apply_expire_workspace_leases(now_tick)),
+            RepositoryCommand::ExpireWorkspaceLeases { now_tick } => Ok(self.apply_expire_workspace_leases(now_tick)),
             other => self.apply_ref_or_policy_command(log_index, term, other),
         }
     }

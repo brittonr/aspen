@@ -12,8 +12,8 @@ pub(super) fn test_ref(label: &str) -> String {
     content_ref_from_bytes(label.as_bytes())
 }
 
-pub(super) fn manifest_input() -> ServiceManifestInput {
-    ServiceManifestInput {
+pub(super) fn manifest_input() -> UnitManifestInput {
+    UnitManifestInput {
         service_id: "svc:web".to_string(),
         owner_authority_ref: test_ref("authority"),
         target_ref: test_ref("target"),
@@ -26,7 +26,7 @@ pub(super) fn manifest_input() -> ServiceManifestInput {
     }
 }
 
-pub(super) struct Core {
+pub(super) struct Primary {
     pub(super) manifest: PackedValue,
     pub(super) manifest_ref: String,
     pub(super) demand: PackedValue,
@@ -49,10 +49,10 @@ pub(super) struct Receipts {
     pub(super) cleanup: PackedValue,
 }
 
-pub(super) fn base() -> Core {
-    let manifest = service_manifest_value(&manifest_input()).expect("manifest");
+pub(super) fn base() -> Primary {
+    let manifest = unit_manifest_value(&manifest_input()).expect("manifest");
     let manifest_ref = canonical_hash(&manifest);
-    let demand = service_demand_value(&ServiceDemandInput {
+    let demand = unit_demand_value(&UnitDemandInput {
         demand_id: "demand:web".to_string(),
         service_id: "svc:web".to_string(),
         requester_ref: test_ref("requester"),
@@ -61,7 +61,7 @@ pub(super) fn base() -> Core {
     })
     .expect("demand");
     let demand_ref = canonical_hash(&demand);
-    let status = service_status_value(&ServiceStatusInput {
+    let status = unit_status_value(&UnitStatusInput {
         service_id: "svc:web".to_string(),
         state: "ready".to_string(),
         manifest_ref: Some(manifest_ref.clone()),
@@ -75,7 +75,7 @@ pub(super) fn base() -> Core {
     })
     .expect("status");
     let status_ref = canonical_hash(&status);
-    Core {
+    Primary {
         manifest,
         manifest_ref,
         demand,
@@ -85,7 +85,7 @@ pub(super) fn base() -> Core {
 }
 
 pub(super) fn aux() -> Aux {
-    let supervisor = service_supervisor_value(&ServiceSupervisorInput {
+    let supervisor = unit_supervisor_value(&UnitSupervisorInput {
         supervisor_id: "supervisor:web".to_string(),
         service_ids: vec!["svc:web".to_string()],
         link_refs: vec![test_ref("link")],
@@ -93,7 +93,7 @@ pub(super) fn aux() -> Aux {
         policy_refs: vec![test_ref("policy")],
     })
     .expect("supervisor");
-    let link = service_link_value(&ServiceLinkInput {
+    let link = unit_link_value(&UnitLinkInput {
         supervisor_id: "supervisor:web".to_string(),
         parent_service_id: "svc:web".to_string(),
         child_service_id: "svc:web".to_string(),
@@ -101,7 +101,7 @@ pub(super) fn aux() -> Aux {
         policy_refs: vec![test_ref("policy")],
     })
     .expect("link");
-    let monitor = service_monitor_value(&ServiceMonitorInput {
+    let monitor = unit_monitor_value(&UnitMonitorInput {
         monitor_id: "monitor:web".to_string(),
         service_id: "svc:web".to_string(),
         observer_ref: test_ref("observer"),
@@ -110,7 +110,7 @@ pub(super) fn aux() -> Aux {
     })
     .expect("monitor");
     let monitor_ref = canonical_hash(&monitor);
-    let restart = service_restart_policy_value(&ServiceRestartPolicyInput {
+    let restart = unit_restart_policy_value(&UnitRestartPolicyInput {
         policy_id: "restart:web".to_string(),
         max_attempts: 2,
         window_steps: 10,
@@ -129,8 +129,8 @@ pub(super) fn aux() -> Aux {
     }
 }
 
-fn decision(core: &Core, aux: &Aux) -> PackedValue {
-    service_restart_decision_value(&ServiceRestartDecisionInput {
+fn decision(core: &Primary, aux: &Aux) -> PackedValue {
+    unit_restart_decision_value(&UnitRestartDecisionInput {
         decision: "pass".to_string(),
         service_id: "svc:web".to_string(),
         manifest_ref: Some(core.manifest_ref.clone()),
@@ -147,8 +147,8 @@ fn decision(core: &Core, aux: &Aux) -> PackedValue {
     .expect("restart decision")
 }
 
-fn lifecycle(core: &Core, aux: &Aux) -> PackedValue {
-    service_lifecycle_receipt_value(&ServiceLifecycleReceiptInput {
+fn lifecycle(core: &Primary, aux: &Aux) -> PackedValue {
+    unit_lifecycle_receipt_value(&UnitLifecycleReceiptInput {
         operation: "ready".to_string(),
         decision: "pass".to_string(),
         service_id: "svc:web".to_string(),
@@ -163,8 +163,8 @@ fn lifecycle(core: &Core, aux: &Aux) -> PackedValue {
     .expect("lifecycle")
 }
 
-fn cleanup(core: &Core) -> PackedValue {
-    service_cleanup_receipt_value(&ServiceCleanupReceiptInput {
+fn cleanup(core: &Primary) -> PackedValue {
+    unit_cleanup_receipt_value(&UnitCleanupReceiptInput {
         decision: "pass".to_string(),
         service_id: "svc:web".to_string(),
         manifest_ref: Some(core.manifest_ref.clone()),
@@ -182,7 +182,7 @@ fn cleanup(core: &Core) -> PackedValue {
     .expect("cleanup")
 }
 
-pub(super) fn receipts(core: &Core, aux: &Aux) -> Receipts {
+pub(super) fn receipts(core: &Primary, aux: &Aux) -> Receipts {
     Receipts {
         decision: decision(core, aux),
         lifecycle: lifecycle(core, aux),

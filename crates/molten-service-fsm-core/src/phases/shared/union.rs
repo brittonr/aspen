@@ -20,7 +20,7 @@ const BUILT_IN_ASSERTION_COUNT: usize = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum ServiceStateAssertion {
+pub enum StateAssertion {
     Started,
     Ready,
     Complete,
@@ -28,7 +28,7 @@ pub enum ServiceStateAssertion {
     UserDefined(String),
 }
 
-impl ServiceStateAssertion {
+impl StateAssertion {
     pub fn as_str(&self) -> String {
         match self {
             Self::Started => "started".to_string(),
@@ -42,13 +42,13 @@ impl ServiceStateAssertion {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ServiceRequirement {
+pub enum LifecycleRequirement {
     Ready,
     Complete,
     Up,
 }
 
-impl ServiceRequirement {
+impl LifecycleRequirement {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Ready => "ready",
@@ -57,7 +57,7 @@ impl ServiceRequirement {
         }
     }
 
-    pub fn satisfied_by(self, assertions: &ServiceAssertionSet) -> bool {
+    pub fn satisfied_by(self, assertions: &AssertionSet) -> bool {
         match self {
             Self::Ready => assertions.contains_ready(),
             Self::Complete => assertions.contains_complete(),
@@ -67,12 +67,12 @@ impl ServiceRequirement {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ServiceAssertionSet {
-    values: Vec<ServiceStateAssertion>,
+pub struct AssertionSet {
+    values: Vec<StateAssertion>,
 }
 
-impl ServiceAssertionSet {
-    pub fn from_values(values: Vec<ServiceStateAssertion>) -> Result<Self> {
+impl AssertionSet {
+    pub fn from_values(values: Vec<StateAssertion>) -> Result<Self> {
         if values.len() > MAX_SERVICE_ASSERTIONS {
             return Err(denial(format!("service assertion count {} exceeds {MAX_SERVICE_ASSERTIONS}", values.len())));
         }
@@ -82,20 +82,20 @@ impl ServiceAssertionSet {
         Ok(Self { values: ordered })
     }
 
-    pub fn values(&self) -> &[ServiceStateAssertion] {
+    pub fn values(&self) -> &[StateAssertion] {
         &self.values
     }
 
-    pub fn contains(&self, assertion: &ServiceStateAssertion) -> bool {
+    pub fn contains(&self, assertion: &StateAssertion) -> bool {
         self.values.contains(assertion)
     }
 
     pub fn contains_ready(&self) -> bool {
-        self.values.contains(&ServiceStateAssertion::Ready)
+        self.values.contains(&StateAssertion::Ready)
     }
 
     pub fn contains_complete(&self) -> bool {
-        self.values.contains(&ServiceStateAssertion::Complete)
+        self.values.contains(&StateAssertion::Complete)
     }
 
     pub fn is_up(&self) -> bool {
@@ -105,18 +105,18 @@ impl ServiceAssertionSet {
     pub fn contains_user_defined(&self, value: &str) -> bool {
         self.values
             .iter()
-            .any(|assertion| matches!(assertion, ServiceStateAssertion::UserDefined(name) if name == value))
+            .any(|assertion| matches!(assertion, StateAssertion::UserDefined(name) if name == value))
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ServiceReadinessOutcome {
+pub enum ReadinessOutcome {
     Ready,
     Failed,
 }
 
-impl ServiceReadinessOutcome {
+impl ReadinessOutcome {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Ready => "ready",
@@ -126,10 +126,10 @@ impl ServiceReadinessOutcome {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ServiceAssertionInput<'a> {
+pub struct AssertionInput<'a> {
     pub lifecycle_state: Option<State>,
     pub extension_phase: Option<&'a str>,
-    pub readiness: Option<ServiceReadinessOutcome>,
+    pub readiness: Option<ReadinessOutcome>,
     pub completed_normally: bool,
     pub user_defined: &'a [String],
 }
@@ -144,7 +144,7 @@ struct BuiltIn {
 }
 
 impl BuiltIn {
-    fn of_row(row: &ServiceStateMappingRow, completed_normally: bool) -> Self {
+    fn of_row(row: &StateMappingRow, completed_normally: bool) -> Self {
         let is_ready = row.is_ready();
         Self {
             is_started: row.is_started() || is_ready,
@@ -163,12 +163,12 @@ impl BuiltIn {
         }
     }
 
-    fn values(self) -> Vec<ServiceStateAssertion> {
+    fn values(self) -> Vec<StateAssertion> {
         let flagged = [
-            (self.is_started || self.is_ready, ServiceStateAssertion::Started),
-            (self.is_ready, ServiceStateAssertion::Ready),
-            (self.is_complete, ServiceStateAssertion::Complete),
-            (self.is_failed, ServiceStateAssertion::Failed),
+            (self.is_started || self.is_ready, StateAssertion::Started),
+            (self.is_ready, StateAssertion::Ready),
+            (self.is_complete, StateAssertion::Complete),
+            (self.is_failed, StateAssertion::Failed),
         ];
         let mut values = Vec::with_capacity(BUILT_IN_ASSERTION_COUNT);
         values.extend(flagged.into_iter().filter(|(is_flagged, _)| *is_flagged).map(|(_, value)| value));
@@ -176,27 +176,17 @@ impl BuiltIn {
     }
 }
 
-fn required_row(
-    vocabulary: ServiceStateVocabulary,
-    local_value: &str,
-    unknown: &str,
-) -> Result<&'static ServiceStateMappingRow> {
+fn required_row(vocabulary: StateVocabulary, local_value: &str, unknown: &str) -> Result<&'static StateMappingRow> {
     mapping_row(vocabulary, local_value).ok_or_else(|| denial(format!("unknown {unknown} {local_value}")))
 }
 
 /// The mapping rows of the input's lifecycle state, extension phase and readiness outcome, in that
 /// order; an unknown local value denies.
-fn projected_rows(input: &ServiceAssertionInput<'_>) -> Result<Vec<&'static ServiceStateMappingRow>> {
+fn projected_rows(input: &AssertionInput<'_>) -> Result<Vec<&'static StateMappingRow>> {
     let lookups = [
-        input
-            .lifecycle_state
-            .map(|state| (ServiceStateVocabulary::Lifecycle, state.as_str(), "lifecycle state")),
-        input
-            .extension_phase
-            .map(|phase| (ServiceStateVocabulary::Extension, phase, "system-extension phase")),
-        input
-            .readiness
-            .map(|outcome| (ServiceStateVocabulary::Readiness, outcome.as_str(), "readiness outcome")),
+        input.lifecycle_state.map(|state| (StateVocabulary::Lifecycle, state.as_str(), "lifecycle state")),
+        input.extension_phase.map(|phase| (StateVocabulary::Extension, phase, "system-extension phase")),
+        input.readiness.map(|outcome| (StateVocabulary::Readiness, outcome.as_str(), "readiness outcome")),
     ];
     lookups
         .into_iter()
@@ -205,19 +195,19 @@ fn projected_rows(input: &ServiceAssertionInput<'_>) -> Result<Vec<&'static Serv
         .collect()
 }
 
-fn user_defined_value(value: &str) -> Result<ServiceStateAssertion> {
+fn user_defined_value(value: &str) -> Result<StateAssertion> {
     validate_non_empty(value, "user-defined service state")?;
     if value.len() > MAX_USER_DEFINED_BYTES {
         return Err(denial(format!("user-defined service state exceeds {MAX_USER_DEFINED_BYTES} bytes")));
     }
-    Ok(ServiceStateAssertion::UserDefined(value.to_owned()))
+    Ok(StateAssertion::UserDefined(value.to_owned()))
 }
 
 /// Projects committed lifecycle, extension and readiness state, plus user-defined values, into
 /// the shared assertion set.
 // r[impl molten.runtime_spine.service_state_union]
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn project_service_assertions(input: &ServiceAssertionInput<'_>) -> Result<ServiceAssertionSet> {
+pub fn project_assertions(input: &AssertionInput<'_>) -> Result<AssertionSet> {
     let built_in = projected_rows(input)?
         .into_iter()
         .map(|row| BuiltIn::of_row(row, input.completed_normally))
@@ -227,7 +217,7 @@ pub fn project_service_assertions(input: &ServiceAssertionInput<'_>) -> Result<S
     for value in input.user_defined {
         values.push(user_defined_value(value)?);
     }
-    ServiceAssertionSet::from_values(values)
+    AssertionSet::from_values(values)
 }
 
 /// Project a production readiness or service-status state into the shared set.
@@ -235,9 +225,9 @@ pub fn project_service_assertions(input: &ServiceAssertionInput<'_>) -> Result<S
 /// A state outside the readiness vocabulary reports no built-in assertion, so it never satisfies
 /// a dependency that names one.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn project_readiness_state(state: &str) -> Result<ServiceAssertionSet> {
-    let built_in = mapping_row(ServiceStateVocabulary::Readiness, state)
+pub fn project_readiness_state(state: &str) -> Result<AssertionSet> {
+    let built_in = mapping_row(StateVocabulary::Readiness, state)
         .map(|row| BuiltIn::of_row(row, false))
         .unwrap_or_default();
-    ServiceAssertionSet::from_values(built_in.values())
+    AssertionSet::from_values(built_in.values())
 }

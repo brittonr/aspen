@@ -1,7 +1,7 @@
 const WORLD_MESH_PRESERVES_CONTEXT: &str = "onixresearch.molten.dag-sync.world-mesh-receipt.v1";
 const MAX_WORLD_MESH_RECEIPT_BYTES: usize = 1_048_576;
 
-pub(super) fn compute_receipt_digest(receipt: &super::super::WorldMeshReplicationReceipt) -> String {
+pub(super) fn compute_proof_digest(receipt: &super::super::ReplicationReceipt) -> String {
     let mut hasher = blake3::Hasher::new_derive_key(super::super::WORLD_MESH_DOMAIN_V1);
     super::super::model::update_field(&mut hasher, receipt.schema.as_bytes());
     super::super::model::update_field(&mut hasher, receipt.world_id.as_bytes());
@@ -26,9 +26,9 @@ fn hash_string_slice(hasher: &mut blake3::Hasher, items: &[String]) {
     }
 }
 
-pub(super) fn encode_canonical_receipt(
-    receipt: &super::super::WorldMeshReplicationReceipt,
-) -> Result<crate::CanonicalDagRecord, super::super::WorldMeshError> {
+pub(super) fn encode_canonical_proof(
+    receipt: &super::super::ReplicationReceipt,
+) -> Result<crate::CanonicalGraphEntry, super::super::ReplicationFailure> {
     let value = molten_preserves_shell::record(super::super::WORLD_MESH_RECEIPT_RECORD, vec![
         field("schema", molten_preserves_shell::string(&receipt.schema)),
         field("world-id", molten_preserves_shell::string(&receipt.world_id)),
@@ -46,7 +46,7 @@ pub(super) fn encode_canonical_receipt(
         field("receipt-digest", molten_preserves_shell::string(&receipt.receipt_digest)),
     ]);
     let limit = u64::try_from(MAX_WORLD_MESH_RECEIPT_BYTES).map_err(|_| {
-        super::super::WorldMeshError::CanonicalEncodingFailed {
+        super::super::ReplicationFailure::CanonicalEncodingFailed {
             reason: String::from("world mesh receipt byte limit overflow"),
         }
     })?;
@@ -56,7 +56,7 @@ pub(super) fn encode_canonical_receipt(
         value,
         Some(limit),
     )
-    .map_err(|err| super::super::WorldMeshError::CanonicalEncodingFailed {
+    .map_err(|err| super::super::ReplicationFailure::CanonicalEncodingFailed {
         reason: err.to_string(),
     })
 }

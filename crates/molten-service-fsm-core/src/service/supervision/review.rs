@@ -16,7 +16,7 @@ use crate::roster::*;
 
 /// The canonical `<service-supervision-report-v1 ...>` record binding `input`.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn service_supervision_report_value(input: ReportValueInput<'_>) -> Result<PackedValue> {
+pub fn supervision_report_value(input: ReportValueInput<'_>) -> Result<PackedValue> {
     validate_report_input(&input)?;
     Ok(record("service-supervision-report-v1", vec![
         string(SERVICE_SUPERVISION_REPORT_SCHEMA),
@@ -40,14 +40,14 @@ pub fn service_supervision_report_value(input: ReportValueInput<'_>) -> Result<P
 
 /// Reads a `<service-supervision-report-v1 ...>` record into the run it reports.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn parse_service_supervision_report(value: &PackedValue) -> Result<ServiceSupervisionRun> {
+pub fn parse_supervision_report(value: &PackedValue) -> Result<SupervisionRun> {
     let fields =
         record_fields(value, "service-supervision-report-v1", 12, "expected <service-supervision-report-v1 ...>")?;
     require_schema(&fields[0], SERVICE_SUPERVISION_REPORT_SCHEMA, "service supervision report schema")?;
     let checks = parse_checks(&fields[11])?;
     require_check(&checks, "canonical-service-supervision-report", "service supervision report")?;
     let suite_value = record_value(&fields[1], "suite")?;
-    Ok(ServiceSupervisionRun {
+    Ok(SupervisionRun {
         suite_ref: canonical_hash(&suite_value),
         suite_value,
         report_ref: canonical_hash(value),
@@ -66,9 +66,9 @@ pub fn parse_service_supervision_report(value: &PackedValue) -> Result<ServiceSu
 
 /// Re-runs the report's suite and denies unless the rerun's report identity matches.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn replay_service_supervision_report(value: &PackedValue) -> Result<ServiceSupervisionReplay> {
-    let report = parse_service_supervision_report(value)?;
-    let rerun = run_service_supervision_suite_value(&report.suite_value)?;
+pub fn replay_supervision_report(value: &PackedValue) -> Result<SupervisionReplay> {
+    let report = parse_supervision_report(value)?;
+    let rerun = run_supervision_suite_value(&report.suite_value)?;
     let expected_report_ref = canonical_hash(value);
     if expected_report_ref != rerun.report_ref {
         return Err(denied(format!(
@@ -76,7 +76,7 @@ pub fn replay_service_supervision_report(value: &PackedValue) -> Result<ServiceS
             rerun.report_ref
         )));
     }
-    Ok(ServiceSupervisionReplay {
+    Ok(SupervisionReplay {
         expected_report_ref,
         actual_report_ref: rerun.report_ref,
         decision: "pass".to_string(),
@@ -85,8 +85,8 @@ pub fn replay_service_supervision_report(value: &PackedValue) -> Result<ServiceS
 
 /// `service supervision report ref=... suite=... monitors=N restart=... cleanup=N retractions=N`.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn service_supervision_summary(value: &PackedValue) -> Result<String> {
-    let report = parse_service_supervision_report(value)?;
+pub fn supervision_summary(value: &PackedValue) -> Result<String> {
+    let report = parse_supervision_report(value)?;
     let restart_decision = first_restart_decision(&report)?.unwrap_or_else(|| "none".to_string());
     Ok(format!(
         "service supervision report ref={} suite={} monitors={} restart={} cleanup={} retractions={}",
@@ -100,11 +100,11 @@ pub fn service_supervision_summary(value: &PackedValue) -> Result<String> {
 }
 
 /// The decision of the report's first restart decision record, if any.
-pub(super) fn first_restart_decision(report: &ServiceSupervisionRun) -> Result<Option<String>> {
+pub(super) fn first_restart_decision(report: &SupervisionRun) -> Result<Option<String>> {
     report
         .restart_decisions
         .first()
-        .map(parse_service_restart_decision)
+        .map(parse_unit_restart_decision)
         .transpose()
         .map(|decision| decision.map(|decision| decision.decision))
 }
@@ -123,12 +123,12 @@ fn validate_report_input(input: &ReportValueInput<'_>) -> Result<()> {
 
 /// Gates a report: `pass` when it replays and carries every required evidence record.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn gate_service_supervision_report(value: &PackedValue) -> Result<ServiceSupervisionGate> {
-    let report = parse_service_supervision_report(value)?;
-    let mut diagnostics = service_supervision_gate_diagnostics(&report)?;
+pub fn gate_supervision_report(value: &PackedValue) -> Result<SupervisionGate> {
+    let report = parse_supervision_report(value)?;
+    let mut diagnostics = supervision_gate_diagnostics(&report)?;
     let restart_decision = first_restart_decision(&report)?;
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let receipt_value = service_supervision_gate_receipt_value(&GateReceiptValueInput {
+    let receipt_value = supervision_gate_receipt_value(&GateReceiptValueInput {
         decision,
         report_ref: &report.report_ref,
         suite_ref: &report.suite_ref,
@@ -139,7 +139,7 @@ pub fn gate_service_supervision_report(value: &PackedValue) -> Result<ServiceSup
         diagnostics: &diagnostics,
     })?;
     diagnostics.shrink_to_fit();
-    Ok(ServiceSupervisionGate {
+    Ok(SupervisionGate {
         receipt_ref: canonical_hash(&receipt_value),
         report_ref: report.report_ref,
         suite_ref: report.suite_ref,
@@ -155,7 +155,7 @@ pub fn gate_service_supervision_report(value: &PackedValue) -> Result<ServiceSup
 
 /// Reads a `<service-supervision-gate-receipt-v1 ...>` record.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn parse_service_supervision_gate_receipt(value: &PackedValue) -> Result<ServiceSupervisionGateReceipt> {
+pub fn parse_supervision_gate_receipt(value: &PackedValue) -> Result<SupervisionGateReceipt> {
     let fields = record_fields(
         value,
         "service-supervision-gate-receipt-v1",
@@ -171,7 +171,7 @@ pub fn parse_service_supervision_gate_receipt(value: &PackedValue) -> Result<Ser
     if let Some(decision) = &restart_decision {
         validate_restart_decision(decision, "service supervision restart decision")?;
     }
-    Ok(ServiceSupervisionGateReceipt {
+    Ok(SupervisionGateReceipt {
         receipt_ref: canonical_hash(value),
         decision,
         report_ref: record_ref(&fields[2], "report")?,
@@ -185,9 +185,9 @@ pub fn parse_service_supervision_gate_receipt(value: &PackedValue) -> Result<Ser
 }
 
 /// The gate's denial diagnostics; a malformed evidence record denies the gate call itself.
-fn service_supervision_gate_diagnostics(report: &ServiceSupervisionRun) -> Result<Vec<String>> {
+fn supervision_gate_diagnostics(report: &SupervisionRun) -> Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(8);
-    if let Err(error) = replay_service_supervision_report(&report.value) {
+    if let Err(error) = replay_supervision_report(&report.value) {
         diagnostics.push(format!("service supervision gate replay failed: {}", error.shell_display()));
     }
     let required = [
@@ -201,24 +201,24 @@ fn service_supervision_gate_diagnostics(report: &ServiceSupervisionRun) -> Resul
     Ok(diagnostics)
 }
 
-fn validate_evidence_records(report: &ServiceSupervisionRun) -> Result<()> {
+fn validate_evidence_records(report: &SupervisionRun) -> Result<()> {
     for value in &report.failure_markers {
         parse_failure_marker_ref(value)?;
     }
     for value in &report.statuses {
-        parse_service_status(value)?;
+        parse_unit_status(value)?;
     }
     for value in &report.lifecycle_receipts {
-        parse_service_lifecycle_receipt(value)?;
+        parse_unit_lifecycle_receipt(value)?;
     }
     for value in &report.restart_decisions {
-        parse_service_restart_decision(value)?;
+        parse_unit_restart_decision(value)?;
     }
     for value in &report.monitor_notifications {
         parse_monitor_notification_ref(value)?;
     }
     for value in &report.cleanup_receipts {
-        parse_service_cleanup_receipt(value)?;
+        parse_unit_cleanup_receipt(value)?;
     }
     for value in &report.retractions {
         parse_retraction_ref(value)?;
@@ -226,7 +226,7 @@ fn validate_evidence_records(report: &ServiceSupervisionRun) -> Result<()> {
     Ok(())
 }
 
-fn service_supervision_gate_receipt_value(input: &GateReceiptValueInput<'_>) -> Result<PackedValue> {
+fn supervision_gate_receipt_value(input: &GateReceiptValueInput<'_>) -> Result<PackedValue> {
     validate_decision(input.decision, "service supervision gate receipt decision")?;
     let gate_status = if input.decision == "pass" { "pass" } else { "fail" };
     Ok(record("service-supervision-gate-receipt-v1", vec![

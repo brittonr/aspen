@@ -12,8 +12,8 @@ use redb::ReadableTable;
 use super::store::*;
 use super::*;
 
-impl ProllyRetentionPort for LocalProllyBlockStore {
-    fn pin_blocks(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
+impl ProllyRetentionPort for LocalTreeBlockBackend {
+    fn pin_blocks(&mut self, node_refs: &[PageRef]) -> StorageBoundaryResult<()> {
         let write = self
             .database
             .begin_write()
@@ -32,7 +32,7 @@ impl ProllyRetentionPort for LocalProllyBlockStore {
             .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Commit, error))
     }
 
-    fn release_pins(&mut self, node_refs: &[PageRef]) -> ProllyPortResult<()> {
+    fn release_pins(&mut self, node_refs: &[PageRef]) -> StorageBoundaryResult<()> {
         let write = self
             .database
             .begin_write()
@@ -51,7 +51,7 @@ impl ProllyRetentionPort for LocalProllyBlockStore {
             .map_err(|error| redb_error(MerklePortPhase::Publication, MerklePortFailureKind::Commit, error))
     }
 
-    fn retention_inventory(&self) -> ProllyPortResult<ProllyRetentionInventory> {
+    fn retention_inventory(&self) -> StorageBoundaryResult<RetentionInventory> {
         let read = self
             .database
             .begin_read()
@@ -66,8 +66,9 @@ impl ProllyRetentionPort for LocalProllyBlockStore {
         {
             let (_key, value) =
                 head.map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?;
-            let head =
-                decode_head(value.value()).map_err(|error| ProllyPortError::new(error.code, error.detail, false))?;
+            let head = decode_head(value.value()).map_err(|error| {
+                StorageBoundaryError::new(error.code, error.detail, crate::OutcomeCertainty::Definite)
+            })?;
             roots.push(head.root.top_node_ref);
         }
         roots.sort();
@@ -94,7 +95,7 @@ impl ProllyRetentionPort for LocalProllyBlockStore {
             .map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?
             .map(|value| value.value())
             .unwrap_or(0);
-        Ok(ProllyRetentionInventory {
+        Ok(RetentionInventory {
             roots,
             pins: pinned,
             retention_generation,
@@ -103,9 +104,9 @@ impl ProllyRetentionPort for LocalProllyBlockStore {
 
     fn compare_retention_inventory_and_delete(
         &mut self,
-        expected: &ProllyRetentionInventory,
+        expected: &RetentionInventory,
         candidates: &[PageRef],
-    ) -> ProllyPortResult<GcDeletionOutcome> {
+    ) -> StorageBoundaryResult<GcDeletionOutcome> {
         let write = self
             .database
             .begin_write()
@@ -134,9 +135,9 @@ impl ProllyRetentionPort for LocalProllyBlockStore {
 
 fn verify_write_retention_inventory(
     write: &redb::WriteTransaction,
-    expected: &ProllyRetentionInventory,
+    expected: &RetentionInventory,
     candidates: &[PageRef],
-) -> ProllyPortResult<Option<GcDeletionOutcome>> {
+) -> StorageBoundaryResult<Option<GcDeletionOutcome>> {
     let heads = write
         .open_table(PROLLY_HEADS_TABLE)
         .map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Read, error))?;
@@ -147,7 +148,8 @@ fn verify_write_retention_inventory(
     {
         let (_key, value) =
             head.map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Read, error))?;
-        let head = decode_head(value.value()).map_err(|error| ProllyPortError::new(error.code, error.detail, false))?;
+        let head = decode_head(value.value())
+            .map_err(|error| StorageBoundaryError::new(error.code, error.detail, crate::OutcomeCertainty::Definite))?;
         roots.push(head.root.top_node_ref);
     }
     roots.sort();

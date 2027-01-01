@@ -16,11 +16,11 @@ use serde::Serialize;
 use super::WorldPromotionCurrentPort;
 
 /// The JSON carrier of one signed grant. The signature covers the canonical record of the typed
-/// grant it parses to (`canonical_promotion_grant`); exactly the target fields of `action` must
+/// grant it parses to (`canonical_rollout_permit`); exactly the target fields of `action` must
 /// be present.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct SignedPromotionAuthority {
+pub struct SignedRolloutAuthority {
     pub schema: String,
     pub action: String,
     pub branch_id: String,
@@ -54,14 +54,14 @@ pub struct SignedIntentClosure {
     pub signature: String,
 }
 
-pub struct ObservedPromotionCurrent {
+pub struct ObservedRolloutState {
     pub grant: RolloutPermit,
     pub observed_unix_seconds: u64,
     pub closure: SignedIntentClosure,
-    material: super::LocalIntentMaterial,
+    material: super::LocalIntentArchive,
 }
 
-impl ObservedPromotionCurrent {
+impl ObservedRolloutState {
     /// Reads the content-addressed material for every plan intent now, at
     /// application time, and requires it to match the plan exactly.
     fn is_intent_material_available(
@@ -79,7 +79,7 @@ impl ObservedPromotionCurrent {
     }
 }
 
-impl WorldPromotionCurrentPort for ObservedPromotionCurrent {
+impl WorldPromotionCurrentPort for ObservedRolloutState {
     // r[impl molten.world_promotion.transaction]
     fn observe_transaction(
         &mut self,
@@ -111,7 +111,7 @@ impl WorldPromotionCurrentPort for ObservedPromotionCurrent {
 }
 
 /// The signed inputs of one promotion and the wall-clock time they are decided at.
-pub struct ObservedCurrentInput<'a> {
+pub struct ObservedStateInput<'a> {
     pub state_root: &'a std::path::Path,
     pub authority_path: &'a std::path::Path,
     pub closure_path: &'a std::path::Path,
@@ -122,21 +122,19 @@ pub struct ObservedCurrentInput<'a> {
 
 /// Verifies the signed promotion grant and intent closure for `branch_id`. The live branch head
 /// and grant consumption are read later, inside the store's write transaction.
-pub fn read_observed_current(
-    input: ObservedCurrentInput<'_>,
-) -> molten_node_host::error::Result<ObservedPromotionCurrent> {
-    let grant = read_promotion_grant(input.authority_path, input.trusted_signer)?;
+pub fn read_observed_state(input: ObservedStateInput<'_>) -> molten_node_host::error::Result<ObservedRolloutState> {
+    let grant = read_rollout_grant(input.authority_path, input.trusted_signer)?;
     let closure = read_closure(input.closure_path, input.trusted_signer)?;
     if grant.branch_id.as_str() != input.branch_id || closure.branch_id != input.branch_id {
         return Err(molten_node_host::error::Failure::invalid_harness("signed promotion input names the wrong branch"));
     }
     let root = molten_node_host::node_state::DirectoryRoot::open(input.state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
-    Ok(ObservedPromotionCurrent {
+    Ok(ObservedRolloutState {
         grant,
         observed_unix_seconds: input.observed_unix_seconds,
         closure,
-        material: super::LocalIntentMaterial::from_storage(storage),
+        material: super::LocalIntentArchive::from_storage(storage),
     })
 }
 
@@ -144,24 +142,24 @@ pub fn read_observed_current(
 /// which exact action, target, nonce and expiry; it does not establish that the grant is current:
 /// the store decides that against the live head and consumed nonces inside its write transaction.
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
-pub fn read_promotion_grant(
+pub fn read_rollout_grant(
     path: &std::path::Path,
     trusted_signer: &str,
 ) -> molten_node_host::error::Result<RolloutPermit> {
-    let authority: SignedPromotionAuthority = read_json(path)?;
-    verify_promotion_grant(&authority, trusted_signer)
+    let authority: SignedRolloutAuthority = read_json(path)?;
+    verify_rollout_grant(&authority, trusted_signer)
 }
 
 /// Verifies one parsed grant document against the trusted operator key.
-pub fn verify_promotion_grant(
-    authority: &SignedPromotionAuthority,
+pub fn verify_rollout_grant(
+    authority: &SignedRolloutAuthority,
     trusted_signer: &str,
 ) -> molten_node_host::error::Result<RolloutPermit> {
     if authority.schema != super::WORLD_PROMOTION_GRANT_SCHEMA {
         return Err(molten_node_host::error::Failure::invalid_harness("promotion authority schema is unsupported"));
     }
     let grant = authority.grant()?;
-    let canonical = super::canonical_promotion_grant(&grant)?;
+    let canonical = super::canonical_rollout_permit(&grant)?;
     verify(trusted_signer, &authority.signer, &authority.signature, &canonical.bytes)?;
     Ok(grant)
 }

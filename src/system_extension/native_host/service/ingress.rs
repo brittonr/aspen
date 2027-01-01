@@ -103,7 +103,7 @@ where
         &mut self,
         binding: &crate::fabric::CanonicalPortBinding,
         effect: &TypedEffectRequest,
-    ) -> crate::fabric::FabricPortResult<PortEffectOutput> {
+    ) -> crate::fabric::BoundaryResult<PortEffectOutput> {
         let operation_ref = guest_identity_ref(&[
             "native-effect-operation-v2",
             &effect.request_ref,
@@ -126,17 +126,16 @@ where
             let current = self
                 .instance
                 .lock()
-                .map_err(|_| crate::fabric::FabricPortError::storage("native effect instance state is unavailable"))?;
+                .map_err(|_| crate::fabric::BoundaryError::storage("native effect instance state is unavailable"))?;
             commit_guest_operation_intent(self.profile, &current, operation)
-                .map_err(|_| crate::fabric::FabricPortError::storage("native effect intent admission failed"))?
+                .map_err(|_| crate::fabric::BoundaryError::storage("native effect intent admission failed"))?
         };
         save_shared(&self.journal, &next)
-            .map_err(|_| crate::fabric::FabricPortError::storage("native effect intent persistence failed"))?;
+            .map_err(|_| crate::fabric::BoundaryError::storage("native effect intent persistence failed"))?;
         *self
             .instance
             .lock()
-            .map_err(|_| crate::fabric::FabricPortError::storage("native effect instance state is unavailable"))? =
-            next;
+            .map_err(|_| crate::fabric::BoundaryError::storage("native effect instance state is unavailable"))? = next;
         // The materialized output is admitted before anything terminal is recorded: an invalid output
         // leaves the effect unknown (it may have happened) instead of committing its output ref as
         // a terminal observation.
@@ -167,20 +166,17 @@ where
         operation_ref: &str,
         state: GuestOperationState,
         terminal_ref: Option<String>,
-    ) -> crate::fabric::FabricPortResult<()> {
+    ) -> crate::fabric::BoundaryResult<()> {
         let current = self
             .instance
             .lock()
-            .map_err(|_| crate::fabric::FabricPortError::uncertain(EFFECT_UNRECORDED_STATE))?
+            .map_err(|_| crate::fabric::BoundaryError::uncertain(EFFECT_UNRECORDED_STATE))?
             .clone();
         let next = observe_guest_operation(&current, operation_ref, state, terminal_ref)
-            .map_err(|_| crate::fabric::FabricPortError::uncertain(EFFECT_UNRECORDED_ADMISSION))?;
+            .map_err(|_| crate::fabric::BoundaryError::uncertain(EFFECT_UNRECORDED_ADMISSION))?;
         save_shared(&self.journal, &next)
-            .map_err(|_| crate::fabric::FabricPortError::uncertain(EFFECT_UNRECORDED_JOURNAL))?;
-        *self
-            .instance
-            .lock()
-            .map_err(|_| crate::fabric::FabricPortError::uncertain(EFFECT_UNRECORDED_STATE))? = next;
+            .map_err(|_| crate::fabric::BoundaryError::uncertain(EFFECT_UNRECORDED_JOURNAL))?;
+        *self.instance.lock().map_err(|_| crate::fabric::BoundaryError::uncertain(EFFECT_UNRECORDED_STATE))? = next;
         Ok(())
     }
 }
@@ -193,14 +189,14 @@ const EFFECT_UNRECORDED_JOURNAL: &str = "native effect was routed but its outcom
 fn admit_materialized_effect_output(
     profile: &AdmittedGuestDaemonProfile,
     output: &PortEffectOutput,
-) -> crate::fabric::FabricPortResult<()> {
+) -> crate::fabric::BoundaryResult<()> {
     molten_core::system_extension::admit_guest_effect_output(
         profile,
         &output.output_ref,
         output.materialized_output.as_ref(),
     )
     .map_err(|_| {
-        crate::fabric::FabricPortError::malformed(
+        crate::fabric::BoundaryError::malformed(
             "materialized provider output is missing, overbound, or identity-mismatched",
         )
     })

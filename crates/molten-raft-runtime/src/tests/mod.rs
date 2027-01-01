@@ -64,8 +64,8 @@ pub(super) struct NodeSetup<'a> {
     pub(super) bootstrap_mode: crate::BootstrapMode,
 }
 
-pub(super) fn build_node_config(setup: &NodeSetup<'_>) -> crate::RaftNodeConfig {
-    crate::RaftNodeConfig {
+pub(super) fn build_node_config(setup: &NodeSetup<'_>) -> crate::ConsensusNodeConfig {
+    crate::ConsensusNodeConfig {
         group_name: setup.group_name.to_owned(),
         command_schema: "test.kv.v1".to_owned(),
         node_id: setup.node_id.to_owned(),
@@ -84,7 +84,7 @@ pub(super) fn build_node_config(setup: &NodeSetup<'_>) -> crate::RaftNodeConfig 
 }
 
 pub(super) async fn wait_for_ready_leader(
-    nodes: &[crate::RaftNode],
+    nodes: &[crate::ConsensusNode],
     preferred_id: Option<&str>,
     max_polls: usize,
     poll_ms: u64,
@@ -105,7 +105,7 @@ pub(super) async fn wait_for_ready_leader(
 fn tampered_wire_frame_is_rejected_as_unauthenticated() -> Result<(), String> {
     let key = crate::ClusterKey::from_secret(&[0x11_u8; 32]).map_err(|e| e.to_string())?;
     let wrong_key = crate::ClusterKey::from_secret(&[0x22_u8; 32]).map_err(|e| e.to_string())?;
-    let frame = crate::protocol::RuntimeFrame {
+    let frame = crate::protocol::WireFrame {
         envelope: molten_raft_core::model::ReplicaMessageEnvelope {
             group_binding_ref: crate::labeled_ref("group", "g"),
             service_generation: 1,

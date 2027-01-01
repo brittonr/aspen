@@ -21,7 +21,7 @@ pub(super) fn identity(command: super::Command) -> molten::failures::Result<()> 
         evidence_refs: vec![super::io::local_ref("evidence", "identity")?],
     })?;
     let identity = molten::descriptor::parse_identity(&value)?;
-    let receipt = molten::descriptor::compatibility_receipt_value(
+    let receipt = molten::descriptor::admission_receipt_value(
         "fingerprint",
         &molten::descriptor::compatibility_decision_value(&molten::descriptor::CompatibilityInput {
             expected: identity.clone(),
@@ -75,7 +75,7 @@ pub(super) fn alias(command: super::Command) -> molten::failures::Result<()> {
         evidence_refs: alias.evidence_refs.clone(),
         deny_by_policy: false,
     })?;
-    let receipt = molten::descriptor::compatibility_receipt_value("alias-admit", &compatibility)?;
+    let receipt = molten::descriptor::admission_receipt_value("alias-admit", &compatibility)?;
     crate::app::shared::io::write_file(&out, &molten::codec::to_text(&value)?)?;
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "schema compatibility receipt", &receipt)?;
     println!(
@@ -118,8 +118,8 @@ pub(super) fn compat(command: super::Command) -> molten::failures::Result<()> {
         evidence_refs: vec![super::io::local_ref("evidence", "compat")?],
         deny_by_policy: false,
     })?;
-    let parsed = molten::descriptor::parse_compatibility(&compatibility)?;
-    let receipt = molten::descriptor::compatibility_receipt_value("compatibility", &compatibility)?;
+    let parsed = molten::descriptor::parse_admission(&compatibility)?;
+    let receipt = molten::descriptor::admission_receipt_value("compatibility", &compatibility)?;
     if let Some(path) = out.as_ref() {
         crate::app::shared::io::write_file(path, &molten::codec::to_text(&compatibility)?)?;
     } else {

@@ -24,7 +24,7 @@ pub(super) fn verify_chaos_descriptor(
 }
 
 pub(super) fn validate_opaque_restore(
-    restored: &[super::super::SnapshotStepObservation],
+    restored: &[super::super::CheckpointStepObservation],
 ) -> molten_node_host::error::Result<()> {
     if restored.is_empty()
         || restored.len() > MAX_SNAPSHOT_COMPONENTS
@@ -44,7 +44,7 @@ pub(super) fn materialize_complete_inventory<M: SnapshotMaterializationPort>(
     descriptor: &CheckpointDescriptor,
     port: &mut M,
 ) -> molten_node_host::error::Result<
-    std::collections::BTreeMap<CheckpointComponentKind, super::super::SnapshotMaterializationObservation>,
+    std::collections::BTreeMap<CheckpointComponentKind, super::super::CheckpointMaterializationObservation>,
 > {
     let mut components = descriptor.components.iter().collect::<Vec<_>>();
     components.sort_by_key(|component| component.kind);
@@ -72,17 +72,17 @@ pub(super) fn materialize_complete_inventory<M: SnapshotMaterializationPort>(
 pub(super) fn materialization_for(
     observations: &std::collections::BTreeMap<
         CheckpointComponentKind,
-        super::super::SnapshotMaterializationObservation,
+        super::super::CheckpointMaterializationObservation,
     >,
     kind: CheckpointComponentKind,
-) -> molten_node_host::error::Result<&super::super::SnapshotMaterializationObservation> {
+) -> molten_node_host::error::Result<&super::super::CheckpointMaterializationObservation> {
     observations.get(&kind).ok_or_else(|| {
         molten_node_host::error::Failure::invalid_harness("snapshot materialization observation is missing")
     })
 }
 
 pub(super) fn validate_admission(
-    observation: &super::super::SnapshotAdmissionObservation,
+    observation: &super::super::CheckpointAdmissionObservation,
     descriptor: &CheckpointDescriptor,
     destination: &CheckpointCohort,
     descriptor_ref: &str,

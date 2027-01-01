@@ -10,24 +10,24 @@ fn edited(edit: impl FnOnce(&mut serde_json::Value)) -> String {
 
 // r[verify aspen.marble_store.spike]
 #[test]
-fn the_reviewed_selection_keeps_redb_as_the_default_path() {
-    let selection = parse_prolly_store_selection(SELECTION).expect("reviewed selection");
-    assert_eq!(selection.backend, ProllyStoreBackend::Redb);
+fn the_reviewed_choice_keeps_redb_as_the_default_path() {
+    let selection = parse_store_choice(SELECTION).expect("reviewed selection");
+    assert_eq!(selection.backend, StoreBackend::Redb);
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
     let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
-    let roots = ProllyStoreRoots {
+    let roots = StoreRoots {
         storage: &storage,
         marble_heap: None,
     };
-    let mut store = open_prolly_store(&roots, &selection).expect("selected store");
-    assert!(matches!(store, SelectedProllyStore::Redb(_)));
-    let expected = ExpectedProllyRoot {
+    let mut store = open_store(&roots, &selection).expect("selected store");
+    assert!(matches!(store, ChosenStore::Redb(_)));
+    let expected = ExpectedTreeRoot {
         root_ref: None,
         generation: INITIAL_GENERATION,
     };
-    publish_prolly_edit(&mut store, MAP_ID, &expected, &initial_plan()).expect("publication through the seam");
+    publish_edit(&mut store, MAP_ID, &expected, &initial_plan()).expect("publication through the seam");
     assert_eq!(store.read_root(MAP_ID).expect("root").map(|root| root.generation), Some(FIRST_GENERATION));
 }
 
@@ -42,7 +42,7 @@ fn malformed_or_unbounded_selections_are_refused() {
         edited(|document| document["unexpected"] = true.into()),
     ];
     for case in cases {
-        assert_eq!(parse_prolly_store_selection(&case).expect_err("refused").code, "prolly-store-selection");
+        assert_eq!(parse_store_choice(&case).expect_err("refused").code, "prolly-store-selection");
     }
 }
 
@@ -50,16 +50,16 @@ fn malformed_or_unbounded_selections_are_refused() {
 #[test]
 fn selecting_marble_needs_the_feature_and_a_heap_directory() {
     let selection =
-        parse_prolly_store_selection(&edited(|document| document["backend"] = "marble-art".into())).expect("selection");
+        parse_store_choice(&edited(|document| document["backend"] = "marble-art".into())).expect("selection");
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
     let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
-    let without_heap = ProllyStoreRoots {
+    let without_heap = StoreRoots {
         storage: &storage,
         marble_heap: None,
     };
-    let refused = open_prolly_store(&without_heap, &selection).err().expect("refused");
+    let refused = open_store(&without_heap, &selection).err().expect("refused");
     if cfg!(feature = "marble-object-store") {
         assert_eq!(refused.code, "prolly-store-selection");
     } else {
@@ -69,20 +69,20 @@ fn selecting_marble_needs_the_feature_and_a_heap_directory() {
 
 #[cfg(feature = "marble-object-store")]
 #[test]
-fn a_marble_selection_opens_the_spike_backend() {
+fn a_marble_choice_opens_the_spike_backend() {
     let selection =
-        parse_prolly_store_selection(&edited(|document| document["backend"] = "marble-art".into())).expect("selection");
+        parse_store_choice(&edited(|document| document["backend"] = "marble-art".into())).expect("selection");
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
     let root = molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let heap = temp_workspace("marble_selection");
-    let roots = ProllyStoreRoots {
+    let roots = StoreRoots {
         storage: &storage,
         marble_heap: Some(&heap),
     };
-    let store = open_prolly_store(&roots, &selection).expect("marble store");
-    assert!(matches!(store, SelectedProllyStore::MarbleArt(_)));
+    let store = open_store(&roots, &selection).expect("marble store");
+    assert!(matches!(store, ChosenStore::MarbleArt(_)));
 }
 
 const DECISION: &str = include_str!("../../../../config/marble-store/generated/decision.json");

@@ -69,7 +69,7 @@ fn stale_authenticated_source_gate_is_denied_before_replacement_installation() {
         1,
     ))
     .expect("stale produced gate");
-    crate::quality::validate_produced_octet_gate_receipt(&stale_value)
+    crate::quality::verify_produced_lint_receipt(&stale_value)
         .expect("produced gate admission intentionally does not check workspace freshness");
     let stale = authenticated.with_gate_value_for_tests(stale_value).expect("stale authenticated fixture");
     let refs = UpgradeRefs::new();

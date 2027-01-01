@@ -3,7 +3,7 @@
 // r[verify molten.consensus.dynamic_membership_and_multiraft]
 #[test]
 fn premature_overlapping_and_unauthorized_reconfigs_deny_fail_closed() -> Result<(), String> {
-    let group_id = molten_raft_core::multiraft::MultiRaftGroupId::Vault;
+    let group_id = molten_raft_core::multiraft::ConsensusGroupId::Vault;
     let auth = super::auth_for(group_id);
     let mut hosts = super::build_dynamic_cluster(group_id, &[super::NODE_A, super::NODE_B, super::NODE_C])?;
 
@@ -21,7 +21,7 @@ fn premature_overlapping_and_unauthorized_reconfigs_deny_fail_closed() -> Result
     let wrong_group_auth = super::super::ReconfigAuthorization {
         actor_id: "operator-alpha".to_owned(),
         capability_ref: crate::naming::labeled_ref("reconfig-cap", "wrong"),
-        authorized_group_id: molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane,
+        authorized_group_id: molten_raft_core::multiraft::ConsensusGroupId::ControlPlane,
     };
     let unauth = hosts.get_mut(super::NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
@@ -29,7 +29,7 @@ fn premature_overlapping_and_unauthorized_reconfigs_deny_fail_closed() -> Result
         molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
         &wrong_group_auth,
     );
-    assert!(matches!(unauth, Err(super::super::MultiRaftRuntimeError::UnauthorizedReconfig { .. })));
+    assert!(matches!(unauth, Err(super::super::GroupHostError::UnauthorizedReconfig { .. })));
 
     // Commit current-term no-op, propose one config change, then verify overlapping proposal denies.
     let hb = hosts

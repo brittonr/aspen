@@ -1,10 +1,10 @@
-//! Boundary-safety, delayed-completion, and catch-up tests for `DurableScheduleRegistry`.
+//! Boundary-safety, delayed-completion, and catch-up tests for `DurableScheduleLedger`.
 
 use super::super::*;
 
 #[test]
 fn durable_schedule_catch_up_policies_and_calendar_slots_are_deterministic() {
-    let mut registry = DurableScheduleRegistry::new();
+    let mut registry = DurableScheduleLedger::new();
     super::register_interval(&mut registry, "interval-skip", "job-a", CatchUpPolicy::SkipMissed);
     super::register_interval(&mut registry, "interval-latest", "job-b", CatchUpPolicy::RunLatestOnce);
 
@@ -52,7 +52,7 @@ fn durable_schedule_catch_up_policies_and_calendar_slots_are_deterministic() {
     assert!(matches!(registry.tick(100), Err(DurableScheduleError::TickRegression { .. })));
 }
 
-fn verify_delayed_completion_and_idempotent_ticks(registry: &mut DurableScheduleRegistry) {
+fn verify_delayed_completion_and_idempotent_ticks(registry: &mut DurableScheduleLedger) {
     assert!(registry.tick(50).expect("tick 50").due_slots.is_empty());
 
     registry
@@ -93,7 +93,7 @@ fn verify_delayed_completion_and_idempotent_ticks(registry: &mut DurableSchedule
     assert_eq!(repeated.due_slots[0].missed_slots_collapsed, 0);
 }
 
-fn verify_off_cadence_and_u64_max_rejections(registry: &mut DurableScheduleRegistry) {
+fn verify_off_cadence_and_u64_max_rejections(registry: &mut DurableScheduleLedger) {
     assert!(matches!(
         registry.claim_slot(SlotLeaseRequest {
             schedule_id: "delayed-latest",
@@ -163,7 +163,7 @@ fn durable_schedule_boundary_safety_delayed_completion_and_tick_idempotency() {
         Err(DurableScheduleError::InvalidSchedule(_))
     ));
 
-    let mut registry = DurableScheduleRegistry::new();
+    let mut registry = DurableScheduleLedger::new();
     registry
         .register(
             DurableScheduleV1::new_interval(IntervalSpec {

@@ -54,7 +54,7 @@ fn mutation_apply_writes_a_denial_receipt_without_an_admitted_handler() {
     let document: super::document::WorkflowDocument =
         serde_json::from_value(value.clone()).expect("checkpoint document");
     let request = document.into_request().expect("checkpoint request");
-    let plan = molten::world_operator::plan_world_operator_request(&request).expect("checkpoint plan");
+    let plan = molten::world_operator::plan_workflow_request(&request).expect("checkpoint plan");
 
     let temporary = cap_tempfile::tempdir(cap_tempfile::ambient_authority()).expect("temporary command directory");
     let host_root =
@@ -97,7 +97,7 @@ fn retained_logical_and_opaque_dogfood_artifacts_are_fresh() {
 fn assert_fixture_fresh(request: &str, plan: &[u8], receipt: &[u8], summary: &[u8]) {
     let document: super::document::WorkflowDocument = serde_json::from_str(request).expect("fixture request document");
     let request = document.into_request().expect("fixture typed request");
-    let run = molten::world_operator::plan_world_operator_request(&request).expect("fixture workflow plan");
+    let run = molten::world_operator::plan_workflow_request(&request).expect("fixture workflow plan");
     assert_eq!(run.plan_record.bytes, plan);
     assert_eq!(run.receipt_record.bytes, receipt);
     assert_eq!(run.summary_record.bytes, summary);

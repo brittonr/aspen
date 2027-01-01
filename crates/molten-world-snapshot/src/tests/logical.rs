@@ -8,7 +8,7 @@ fn digest(byte: char) -> String {
     format!("blake3:{}", byte.to_string().repeat(DIGEST_HEX_LENGTH))
 }
 
-fn logical_descriptor() -> CheckpointDescriptor {
+fn portable_descriptor() -> CheckpointDescriptor {
     let facts = LOGICAL_COHORT_FACTS
         .iter()
         .map(|kind| CohortFact {
@@ -42,34 +42,34 @@ fn logical_descriptor() -> CheckpointDescriptor {
 }
 
 #[test]
-fn canonical_snapshot_records_are_stable_and_domain_separated() {
-    let descriptor = logical_descriptor();
-    let first = canonical_snapshot_descriptor(&descriptor).expect("descriptor");
-    let repeated = canonical_snapshot_descriptor(&descriptor).expect("repeated descriptor");
-    let inventory = canonical_snapshot_inventory(&inventory_for(&descriptor)).expect("inventory");
+fn canonical_checkpoint_records_are_stable_and_domain_separated() {
+    let descriptor = portable_descriptor();
+    let first = canonical_checkpoint_descriptor(&descriptor).expect("descriptor");
+    let repeated = canonical_checkpoint_descriptor(&descriptor).expect("repeated descriptor");
+    let inventory = canonical_checkpoint_inventory(&inventory_for(&descriptor)).expect("inventory");
     assert_eq!(first.artifact_ref, repeated.artifact_ref);
     assert_eq!(first.bytes, repeated.bytes);
     let (parsed, parsed_canonical) =
-        parse_canonical_snapshot_descriptor(&first.bytes).expect("parse canonical descriptor");
+        parse_canonical_checkpoint_descriptor(&first.bytes).expect("parse canonical descriptor");
     assert_eq!(parsed, descriptor);
     assert_eq!(parsed_canonical.artifact_ref, first.artifact_ref);
     assert_ne!(first.artifact_ref, inventory.artifact_ref);
 
     let report = validate_checkpoint(&descriptor, &descriptor.cohort);
-    let compatibility = canonical_snapshot_compatibility(&report).expect("compatibility");
+    let compatibility = canonical_checkpoint_compatibility(&report).expect("compatibility");
     let plan = plan_recover(&descriptor, &descriptor.cohort, CurrentAdmission::Admitted).expect("restore plan");
-    let restore = canonical_snapshot_restore_plan(&plan).expect("canonical restore");
+    let restore = canonical_checkpoint_restore_plan(&plan).expect("canonical restore");
     assert_ne!(compatibility.artifact_ref, restore.artifact_ref);
 }
 
 #[test]
 fn canonical_descriptor_normalizes_input_order() {
-    let first_descriptor = logical_descriptor();
+    let first_descriptor = portable_descriptor();
     let mut reordered = first_descriptor.clone();
     reordered.components.reverse();
     reordered.cohort.facts.reverse();
-    let first = canonical_snapshot_descriptor(&first_descriptor).expect("first descriptor");
-    let second = canonical_snapshot_descriptor(&reordered).expect("reordered descriptor");
+    let first = canonical_checkpoint_descriptor(&first_descriptor).expect("first descriptor");
+    let second = canonical_checkpoint_descriptor(&reordered).expect("reordered descriptor");
     assert_eq!(first.bytes, second.bytes);
     assert_eq!(first.artifact_ref, second.artifact_ref);
 }
@@ -86,7 +86,7 @@ fn denied_receipt_cannot_overclaim_a_restore_plan() {
         issues: Vec::new(),
         non_claims: SNAPSHOT_NON_CLAIMS.iter().map(ToString::to_string).collect(),
     };
-    let issue = canonical_snapshot_receipt(&receipt).expect_err("denied receipt requires one bounded issue");
+    let issue = canonical_checkpoint_receipt(&receipt).expect_err("denied receipt requires one bounded issue");
     assert!(issue.to_string().contains("snapshot receipt denied"));
 }
 
@@ -99,8 +99,8 @@ impl SnapshotMaterializationPort for Materializer {
     fn observe_component(
         &mut self,
         component: &CheckpointComponent,
-    ) -> molten_node_host::error::Result<SnapshotMaterializationObservation> {
-        Ok(SnapshotMaterializationObservation {
+    ) -> molten_node_host::error::Result<CheckpointMaterializationObservation> {
+        Ok(CheckpointMaterializationObservation {
             component_identity: component.identity.clone(),
             observation_ref: digest('4'),
             available: self.unavailable != Some(component.kind),
@@ -110,7 +110,7 @@ impl SnapshotMaterializationPort for Materializer {
 }
 
 struct Authority {
-    observations: std::collections::VecDeque<SnapshotAdmissionObservation>,
+    observations: std::collections::VecDeque<CheckpointAdmissionObservation>,
 }
 
 impl CurrentSnapshotAdmissionPort for Authority {
@@ -119,7 +119,7 @@ impl CurrentSnapshotAdmissionPort for Authority {
         _descriptor: &CheckpointDescriptor,
         _descriptor_ref: &str,
         _destination: &CheckpointCohort,
-    ) -> molten_node_host::error::Result<SnapshotAdmissionObservation> {
+    ) -> molten_node_host::error::Result<CheckpointAdmissionObservation> {
         self.observations
             .pop_front()
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("missing authority observation"))
@@ -149,10 +149,10 @@ impl LogicalSnapshotRestorePort for Runtime {
         &mut self,
         step: CheckpointRestoreStep,
         _component: &CheckpointComponent,
-        _materialization: &SnapshotMaterializationObservation,
-    ) -> molten_node_host::error::Result<SnapshotStepObservation> {
+        _materialization: &CheckpointMaterializationObservation,
+    ) -> molten_node_host::error::Result<CheckpointStepObservation> {
         self.restored.push(step);
-        Ok(SnapshotStepObservation {
+        Ok(CheckpointStepObservation {
             step,
             observation_ref: digest('6'),
         })
@@ -177,8 +177,12 @@ impl SnapshotReceiptPort for Receipts {
     }
 }
 
-fn admission(descriptor: &CheckpointDescriptor, descriptor_ref: &str, generation: u64) -> SnapshotAdmissionObservation {
-    SnapshotAdmissionObservation {
+fn admission(
+    descriptor: &CheckpointDescriptor,
+    descriptor_ref: &str,
+    generation: u64,
+) -> CheckpointAdmissionObservation {
+    CheckpointAdmissionObservation {
         admission_ref: digest('8'),
         descriptor_ref: descriptor_ref.to_string(),
         profile_ref: descriptor.profile_ref.as_str().to_string(),
@@ -189,12 +193,12 @@ fn admission(descriptor: &CheckpointDescriptor, descriptor_ref: &str, generation
 }
 
 #[test]
-fn logical_restore_rechecks_authority_and_publishes_receipt_last() {
+fn portable_restore_rechecks_authority_and_publishes_receipt_last() {
     const INITIAL_GENERATION: u64 = 4;
     const FINAL_GENERATION: u64 = 5;
     const LOGICAL_STATE_RESTORE_COUNT: usize = 7;
-    let descriptor = logical_descriptor();
-    let descriptor_ref = canonical_snapshot_descriptor(&descriptor).expect("descriptor").artifact_ref;
+    let descriptor = portable_descriptor();
+    let descriptor_ref = canonical_checkpoint_descriptor(&descriptor).expect("descriptor").artifact_ref;
     let mut materialization = Materializer::default();
     let mut authority = Authority {
         observations: std::collections::VecDeque::from([
@@ -205,7 +209,7 @@ fn logical_restore_rechecks_authority_and_publishes_receipt_last() {
     let mut handles = Handles::default();
     let mut runtime = Runtime::default();
     let mut receipts = Receipts::default();
-    let outcome = restore_logical_snapshot(&descriptor, &descriptor.cohort, LogicalSnapshotPorts {
+    let outcome = restore_logical_checkpoint(&descriptor, &descriptor.cohort, LogicalCheckpointPorts {
         materialization: &mut materialization,
         admission: &mut authority,
         handles: &mut handles,
@@ -224,8 +228,8 @@ fn logical_restore_rechecks_authority_and_publishes_receipt_last() {
 fn stale_recheck_and_unavailable_component_never_activate() {
     const FRESH_GENERATION: u64 = 2;
     const STALE_GENERATION: u64 = 1;
-    let descriptor = logical_descriptor();
-    let descriptor_ref = canonical_snapshot_descriptor(&descriptor).expect("descriptor").artifact_ref;
+    let descriptor = portable_descriptor();
+    let descriptor_ref = canonical_checkpoint_descriptor(&descriptor).expect("descriptor").artifact_ref;
     let mut materialization = Materializer::default();
     let mut authority = Authority {
         observations: std::collections::VecDeque::from([
@@ -236,7 +240,7 @@ fn stale_recheck_and_unavailable_component_never_activate() {
     let mut handles = Handles::default();
     let mut runtime = Runtime::default();
     let mut receipts = Receipts::default();
-    let denied = restore_logical_snapshot(&descriptor, &descriptor.cohort, LogicalSnapshotPorts {
+    let denied = restore_logical_checkpoint(&descriptor, &descriptor.cohort, LogicalCheckpointPorts {
         materialization: &mut materialization,
         admission: &mut authority,
         handles: &mut handles,
@@ -256,7 +260,7 @@ fn stale_recheck_and_unavailable_component_never_activate() {
     let mut handles = Handles::default();
     let mut runtime = Runtime::default();
     let mut receipts = Receipts::default();
-    let denied = restore_logical_snapshot(&descriptor, &descriptor.cohort, LogicalSnapshotPorts {
+    let denied = restore_logical_checkpoint(&descriptor, &descriptor.cohort, LogicalCheckpointPorts {
         materialization: &mut unavailable,
         admission: &mut authority,
         handles: &mut handles,

@@ -5,9 +5,9 @@ use molten_raft_core::identity::ReplicaIdentity as _;
 use crate::member::RaftStateMachine;
 
 pub(super) struct StateMachineRestoreInput<'a> {
-    pub(super) identity: &'a crate::naming::MoltenRaftIdentity,
+    pub(super) identity: &'a crate::naming::ClusterNodeIdentity,
     pub(super) replica: &'a molten_raft_core::model::ReplicaState,
-    pub(super) store: &'a crate::storage::RedbRaftStore,
+    pub(super) store: &'a crate::storage::RedbLogStore,
     pub(super) payloads: &'a std::collections::BTreeMap<String, Vec<u8>>,
     pub(super) state_machine: &'a std::sync::Arc<dyn RaftStateMachine>,
 }
@@ -16,7 +16,7 @@ pub(super) fn replay_recovered_state_machine(
     input: &StateMachineRestoreInput<'_>,
     term_fence: &mut Option<crate::member::TermFence>,
     highest_fencing_token: &mut u64,
-) -> Result<(), crate::member::RuntimeError> {
+) -> Result<(), crate::member::NodeError> {
     let StateMachineRestoreInput {
         identity,
         replica,
@@ -29,11 +29,11 @@ pub(super) fn replay_recovered_state_machine(
     let mut restored_through = 0_u64;
     if let Some(snap) = &replica.snapshot {
         let bytes = store.load_snapshot_bytes()?.ok_or_else(|| {
-            crate::member::RuntimeError::Storage("missing persisted snapshot bytes for recovered snapshot".to_owned())
+            crate::member::NodeError::Storage("missing persisted snapshot bytes for recovered snapshot".to_owned())
         })?;
         state_machine
             .install_snapshot(snap.last_included_index, snap.last_included_term, &bytes)
-            .map_err(crate::member::RuntimeError::Apply)?;
+            .map_err(crate::member::NodeError::Apply)?;
         restore_snapshot_fence(identity, snap, replica.current_term, term_fence, highest_fencing_token);
         restored_through = snap.last_included_index;
     }
@@ -62,14 +62,14 @@ pub(super) fn replay_recovered_state_machine(
             .map(|f| f.token)
             .map_or_else(|| crate::member::compute_fencing_token(entry.term, entry.index), Ok)?;
         let Some(bytes) = payloads.get(&entry.command_ref) else {
-            return Err(crate::member::RuntimeError::Storage(format!(
+            return Err(crate::member::NodeError::Storage(format!(
                 "missing recovered payload for entry {} ({})",
                 entry.index, entry.command_ref
             )));
         };
         let _ = state_machine
             .apply(entry.index, entry.term, fence, bytes)
-            .map_err(crate::member::RuntimeError::Apply)?;
+            .map_err(crate::member::NodeError::Apply)?;
     }
     if term_fence.is_none() {
         *term_fence = replay_term_fence;
@@ -80,7 +80,7 @@ pub(super) fn replay_recovered_state_machine(
 /// Populate `term_fence` and advance `highest_fencing_token` monotonically when restoring an
 /// application snapshot whose covered log prefix compacts the leader's term-start no-op entry.
 pub(in crate::member) fn restore_snapshot_fence(
-    identity: &crate::naming::MoltenRaftIdentity,
+    identity: &crate::naming::ClusterNodeIdentity,
     snapshot: &molten_raft_core::model::ReplicaSnapshot,
     current_term: u64,
     term_fence: &mut Option<crate::member::TermFence>,

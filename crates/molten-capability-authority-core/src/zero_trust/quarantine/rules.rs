@@ -3,35 +3,35 @@
 use super::*;
 
 pub(super) fn validate_policy_invariants(
-    request: &AutoContainmentPolicyAuthorityRequest,
+    request: &AutoContainmentPolicyRequest,
     now_secs: u64,
-) -> core::result::Result<(), ContainmentAuthorityWitnessError> {
+) -> core::result::Result<(), ContainmentWitnessError> {
     if molten_preserves_core::identity::validate_ref(&request.policy_ref).is_err() {
-        return Err(ContainmentAuthorityWitnessError::InvalidPolicyRef);
+        return Err(ContainmentWitnessError::InvalidPolicyRef);
     }
     if !request.forbids_bpf_loader_mutation {
-        return Err(ContainmentAuthorityWitnessError::BpfLoaderMutationForbidden);
+        return Err(ContainmentWitnessError::BpfLoaderMutationForbidden);
     }
     if request.revocation_slo_ms == 0 || request.revocation_slo_ms > MAX_CONTAINMENT_REVOCATION_SLO_MS {
-        return Err(ContainmentAuthorityWitnessError::InvalidRevocationSlo);
+        return Err(ContainmentWitnessError::InvalidRevocationSlo);
     }
     if request.expires_at_secs <= request.granted_at_secs
         || now_secs < request.granted_at_secs
         || now_secs >= request.expires_at_secs
     {
-        return Err(ContainmentAuthorityWitnessError::InvalidAuthorityGrantWindow);
+        return Err(ContainmentWitnessError::InvalidAuthorityGrantWindow);
     }
     if request.expires_at_secs.saturating_sub(request.granted_at_secs)
         > crate::zero_trust::attestation::MAX_EPHEMERAL_LEASE_TTL_SECS
     {
-        return Err(ContainmentAuthorityWitnessError::AuthorityGrantTtlExceedsCeiling);
+        return Err(ContainmentWitnessError::AuthorityGrantTtlExceedsCeiling);
     }
     if request.is_override_builtin_rescue_requested {
-        return Err(ContainmentAuthorityWitnessError::ProtectedRescueInvariantViolation);
+        return Err(ContainmentWitnessError::ProtectedRescueInvariantViolation);
     }
     for removal in &request.requested_allowlist_removals {
         if removal_targets_protected_rescue(removal) {
-            return Err(ContainmentAuthorityWitnessError::ProtectedRescueInvariantViolation);
+            return Err(ContainmentWitnessError::ProtectedRescueInvariantViolation);
         }
     }
     validate_pinned_rescue_digests(&request.pinned_rescue_digests)
@@ -39,29 +39,29 @@ pub(super) fn validate_policy_invariants(
 
 fn validate_pinned_rescue_digests(
     pins: &[PinnedRescueDigestBinding],
-) -> core::result::Result<(), ContainmentAuthorityWitnessError> {
+) -> core::result::Result<(), ContainmentWitnessError> {
     let mut seen = alloc::collections::BTreeSet::new();
     for pin in pins {
         if !seen.insert(pin.rescue_id.as_str()) {
-            return Err(ContainmentAuthorityWitnessError::DuplicatePinnedRescueEntry);
+            return Err(ContainmentWitnessError::DuplicatePinnedRescueEntry);
         }
         let Some(entry) = PROTECTED_RESCUE_ALLOWLIST.iter().find(|e| e.rescue_id == pin.rescue_id) else {
-            return Err(ContainmentAuthorityWitnessError::UnknownOrInvalidPinnedRescueDigest);
+            return Err(ContainmentWitnessError::UnknownOrInvalidPinnedRescueDigest);
         };
         if molten_preserves_core::identity::validate_ref(&pin.binary_digest_ref).is_err() {
-            return Err(ContainmentAuthorityWitnessError::UnknownOrInvalidPinnedRescueDigest);
+            return Err(ContainmentWitnessError::UnknownOrInvalidPinnedRescueDigest);
         }
         if !is_clean_immutable_store_binary(
             &pin.immutable_store_path,
             entry.required_store_prefix,
             entry.required_store_binary_suffix,
         ) {
-            return Err(ContainmentAuthorityWitnessError::ProtectedRescueInvariantViolation);
+            return Err(ContainmentWitnessError::ProtectedRescueInvariantViolation);
         }
     }
     for required in PROTECTED_RESCUE_ALLOWLIST {
         if !seen.contains(required.rescue_id) {
-            return Err(ContainmentAuthorityWitnessError::MissingPinnedRescueEntry(required.rescue_id));
+            return Err(ContainmentWitnessError::MissingPinnedRescueEntry(required.rescue_id));
         }
     }
     Ok(())

@@ -139,7 +139,7 @@ pub(super) struct StoredGenesisSeedMeta {
     pub(super) application_state_ref: String,
 }
 
-/// Complete recovered state loaded from a `RedbRaftStore`.
+/// Complete recovered state loaded from a `RedbLogStore`.
 #[derive(Clone, Debug)]
 pub struct LoadedStoreState {
     pub hard_state: Option<PersistedHardState>,
@@ -174,7 +174,7 @@ pub struct AtomicSnapshotWrite<'a> {
 /// in ONE single atomic Redb write transaction (1 fsync total), preserving the
 /// W7 crash-safe ordering invariant and rejecting non-monotonic term regression.
 #[derive(Clone, Debug)]
-pub struct RaftStepBatch<'a> {
+pub struct LogStepBatch<'a> {
     pub truncate_from: Option<u64>,
     pub entries: &'a [molten_raft_core::model::ReplicatedEntry],
     pub payloads: &'a std::collections::BTreeMap<String, Vec<u8>>,

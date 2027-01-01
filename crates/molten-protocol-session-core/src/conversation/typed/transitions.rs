@@ -7,19 +7,19 @@ use super::super::wire::*;
 use crate::prelude::*;
 
 type Value = molten_preserves_core::model::PackedValue;
-type ProtocolError = crate::denial::ProtocolError;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
-type ProtocolMessage = super::super::kinds::ProtocolMessage;
-type ProtocolSessionState = super::super::kinds::ProtocolSessionState;
-type TransitionInput<'a> = super::super::kinds::ProtocolEndpointTransitionInput<'a>;
+type KernelError = crate::denial::KernelError;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
+type ExchangeMessage = super::super::kinds::ExchangeMessage;
+type DialogState = super::super::kinds::DialogState;
+type TransitionInput<'a> = super::super::kinds::EndpointTransitionInput<'a>;
 /// The candidate message, next state, and diagnostics a facade transition yields.
-type Outcome = (Option<ProtocolMessage>, Option<ProtocolSessionState>, Vec<String>);
+type Outcome = (Option<ExchangeMessage>, Option<DialogState>, Vec<String>);
 
 const PROTOCOL_FACADE_TRANSITION_SCHEMA: &str = "molten.protocol.facade-transition.v1";
 const FACADE_REF_CAPACITY_OVERFLOW: &str = "protocol facade receipt input ref capacity overflow";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolFacadeTransitionInput {
+pub struct FacadeStepInput {
     pub operation: String,
     pub state: Value,
     pub peer: Option<String>,
@@ -33,11 +33,11 @@ pub struct ProtocolFacadeTransitionInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolFacadeTransition {
+pub struct FacadeStep {
     pub decision: String,
     pub operation: String,
-    pub message_descriptor: Option<ProtocolMessage>,
-    pub next_state: Option<ProtocolSessionState>,
+    pub message_descriptor: Option<ExchangeMessage>,
+    pub next_state: Option<DialogState>,
     pub receipt_input_refs: Vec<String>,
     pub diagnostics: Vec<String>,
     pub value: Value,
@@ -45,7 +45,7 @@ pub struct ProtocolFacadeTransition {
 
 /// Evaluates one facade operation without shell effects and records its receipt inputs.
 // r[impl molten.fabric_transport.no_std_protocol_session_kernel]
-pub fn evaluate_protocol_facade_transition(input: ProtocolFacadeTransitionInput) -> Result<ProtocolFacadeTransition> {
+pub fn evaluate_facade_step(input: FacadeStepInput) -> Result<FacadeStep> {
     crate::rules::validate_name(&input.operation, "protocol facade operation")?;
     crate::rules::validate_name(&input.label, "protocol facade label")?;
     if let Some(peer) = &input.peer {
@@ -55,7 +55,7 @@ pub fn evaluate_protocol_facade_transition(input: ProtocolFacadeTransitionInput)
         crate::rules::validate_name(payload_tag, "protocol facade payload tag")?;
     }
     crate::rules::validate_refs(&input.evidence_refs, "protocol facade evidence ref")?;
-    let state = super::super::admit::parse_protocol_session_state(&input.state)?;
+    let state = super::super::admit::parse_dialog_state(&input.state)?;
     let mut diagnostics = super::super::steps::admission_diagnostics(&input.authority_refs, &input.resource_refs)?;
     let (message_descriptor, next_state) = if diagnostics.is_empty() {
         let (message_descriptor, next_state, step_diagnostics) = match input.operation.as_str() {
@@ -84,7 +84,7 @@ pub fn evaluate_protocol_facade_transition(input: ProtocolFacadeTransitionInput)
         receipt_input_refs: &receipt_input_refs,
         diagnostics: &diagnostics,
     })?;
-    Ok(ProtocolFacadeTransition {
+    Ok(FacadeStep {
         decision: decision.to_string(),
         operation: input.operation,
         message_descriptor,
@@ -98,7 +98,7 @@ pub fn evaluate_protocol_facade_transition(input: ProtocolFacadeTransitionInput)
 struct TransitionRecord<'a> {
     decision: &'a str,
     operation: &'a str,
-    prior: &'a ProtocolSessionState,
+    prior: &'a DialogState,
     message_ref: Option<&'a str>,
     next_state_ref: Option<&'a str>,
     receipt_input_refs: &'a [String],
@@ -109,7 +109,7 @@ fn transition_value(input: &TransitionRecord<'_>) -> Result<Value> {
     crate::rules::validate_gate_decision(input.decision, "protocol facade transition decision")?;
     crate::rules::validate_name(input.operation, "protocol facade transition operation")?;
     crate::rules::require_ref(&input.prior.protocol_ref, "protocol facade transition protocol ref")?;
-    crate::rules::validate_session_id(&input.prior.session_id)?;
+    crate::rules::validate_conversation_id(&input.prior.session_id)?;
     crate::rules::validate_name(&input.prior.role, "protocol facade transition role")?;
     crate::rules::require_ref(&input.prior.state_ref, "protocol facade transition prior state ref")?;
     if let Some(message_ref) = input.message_ref {
@@ -135,7 +135,7 @@ fn transition_value(input: &TransitionRecord<'_>) -> Result<Value> {
     ]))
 }
 
-fn facade_send(input: &ProtocolFacadeTransitionInput, state: &ProtocolSessionState) -> Result<Outcome> {
+fn facade_send(input: &FacadeStepInput, state: &DialogState) -> Result<Outcome> {
     let Some(peer) = input.peer.as_deref() else {
         return Ok((None, None, vec!["protocol facade send requires a peer".to_string()]));
     };
@@ -145,7 +145,7 @@ fn facade_send(input: &ProtocolFacadeTransitionInput, state: &ProtocolSessionSta
     let Some(body_or_ref) = input.body_or_ref.clone() else {
         return Ok((None, None, vec!["protocol facade send requires a body or content ref".to_string()]));
     };
-    let message_value = super::super::steps::protocol_message_value(&super::super::kinds::ProtocolMessageInput {
+    let message_value = super::super::steps::exchange_message_value(&super::super::kinds::ExchangeMessageInput {
         protocol_ref: state.protocol_ref.clone(),
         session_id: state.session_id.clone(),
         from_role: state.role.clone(),
@@ -156,8 +156,8 @@ fn facade_send(input: &ProtocolFacadeTransitionInput, state: &ProtocolSessionSta
         sequence: state.sequence,
         evidence_refs: receipt_input_refs(input)?,
     })?;
-    let candidate = super::super::steps::parse_protocol_message(&message_value)?;
-    let transition = super::super::steps::evaluate_protocol_endpoint_transition(TransitionInput {
+    let candidate = super::super::steps::parse_exchange_message(&message_value)?;
+    let transition = super::super::steps::evaluate_endpoint_transition(TransitionInput {
         operation: "send",
         prior: state,
         peer: Some(peer),
@@ -169,12 +169,12 @@ fn facade_send(input: &ProtocolFacadeTransitionInput, state: &ProtocolSessionSta
     advance(state, transition, Some(candidate))
 }
 
-fn facade_receive(input: &ProtocolFacadeTransitionInput, state: &ProtocolSessionState) -> Result<Outcome> {
+fn facade_receive(input: &FacadeStepInput, state: &DialogState) -> Result<Outcome> {
     let Some(message_value) = input.message.as_ref() else {
         return Ok((None, None, vec![super::super::PROTOCOL_TRANSITION_MESSAGE_MISSING.to_string()]));
     };
-    let candidate = super::super::steps::parse_protocol_message(message_value)?;
-    let transition = super::super::steps::evaluate_protocol_endpoint_transition(TransitionInput {
+    let candidate = super::super::steps::parse_exchange_message(message_value)?;
+    let transition = super::super::steps::evaluate_endpoint_transition(TransitionInput {
         operation: "receive",
         prior: state,
         peer: Some(&candidate.from_role),
@@ -186,8 +186,8 @@ fn facade_receive(input: &ProtocolFacadeTransitionInput, state: &ProtocolSession
     advance(state, transition, Some(candidate))
 }
 
-fn facade_branch(input: &ProtocolFacadeTransitionInput, state: &ProtocolSessionState) -> Result<Outcome> {
-    let transition = super::super::steps::evaluate_protocol_endpoint_transition(TransitionInput {
+fn facade_branch(input: &FacadeStepInput, state: &DialogState) -> Result<Outcome> {
+    let transition = super::super::steps::evaluate_endpoint_transition(TransitionInput {
         operation: &input.operation,
         prior: state,
         peer: input.peer.as_deref(),
@@ -201,9 +201,9 @@ fn facade_branch(input: &ProtocolFacadeTransitionInput, state: &ProtocolSessionS
 
 /// The candidate and next state of a passing transition; a denied one returns its diagnostics.
 fn advance(
-    state: &ProtocolSessionState,
-    transition: super::super::kinds::ProtocolEndpointTransitionDecision,
-    candidate: Option<ProtocolMessage>,
+    state: &DialogState,
+    transition: super::super::kinds::EndpointTransitionDecision,
+    candidate: Option<ExchangeMessage>,
 ) -> Result<Outcome> {
     if transition.decision != "pass" {
         return Ok((None, None, transition.diagnostics));
@@ -214,13 +214,13 @@ fn advance(
 }
 
 /// The caller's evidence refs followed by the authority and resource refs.
-fn receipt_input_refs(input: &ProtocolFacadeTransitionInput) -> Result<Vec<String>> {
+fn receipt_input_refs(input: &FacadeStepInput) -> Result<Vec<String>> {
     let capacity = input
         .evidence_refs
         .len()
         .checked_add(input.authority_refs.len())
         .and_then(|count| count.checked_add(input.resource_refs.len()))
-        .ok_or_else(|| ProtocolError::artifact(FACADE_REF_CAPACITY_OVERFLOW))?;
+        .ok_or_else(|| KernelError::artifact(FACADE_REF_CAPACITY_OVERFLOW))?;
     let mut refs = Vec::with_capacity(capacity);
     refs.extend(input.evidence_refs.iter().cloned());
     refs.extend(input.authority_refs.iter().cloned());

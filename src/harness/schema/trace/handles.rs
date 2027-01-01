@@ -66,7 +66,7 @@ fn call_base(
     context: super::super::model::observed::HostcallEvidenceContext<'_>,
 ) -> crate::failures::Result<CallBase> {
     let actor = super::super::model::intake::actor_decl_for_primary_actor(suite, step.primary_actor())?;
-    let operation = crate::testbed::nucleus::AdmissionRequest::from_step(step).action.as_str();
+    let operation = crate::testbed::nucleus::GateRequest::from_step(step).action.as_str();
     let actor_ref = actor_identity_ref(&actor.id)?;
     let session_ref = hostcall_session_ref(context)?;
     let scope = crate::actions::EffectScope {

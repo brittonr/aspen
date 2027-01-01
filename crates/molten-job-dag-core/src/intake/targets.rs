@@ -9,7 +9,7 @@ use crate::prelude::*;
 
 const OUTPUT_REQUEST_ARITY: u64 = 8;
 
-pub fn job_output_request_value(input: OutputRequestValueInput<'_>) -> Result<PackedValue> {
+pub fn output_request_value(input: OutputRequestValueInput<'_>) -> Result<PackedValue> {
     validate_ref(input.dag_ref, "job output request dag ref")?;
     validate_node_ids(input.roots)?;
     validate_request_materialization(input.materialization)?;
@@ -29,12 +29,12 @@ pub fn job_output_request_value(input: OutputRequestValueInput<'_>) -> Result<Pa
 }
 
 /// Parse an output request bound to the graph `expected_dag_ref`.
-pub fn parse_job_output_request_value(value: &PackedValue, expected_dag_ref: &str) -> Result<JobOutputRequest> {
+pub fn parse_output_request_value(value: &PackedValue, expected_dag_ref: &str) -> Result<OutputRequest> {
     let fields = top_record(value, "job-output-request-v1", OUTPUT_REQUEST_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_DAG_OUTPUT_REQUEST_SCHEMA, "job output request")?;
     let dag_ref = record_ref(&fields[1], "dag")?;
     if dag_ref != expected_dag_ref {
-        return Err(JobDagError::rejected(format!(
+        return Err(WorkflowError::rejected(format!(
             "job output request dag ref {dag_ref} does not match job {expected_dag_ref}"
         )));
     }
@@ -43,7 +43,7 @@ pub fn parse_job_output_request_value(value: &PackedValue, expected_dag_ref: &st
     validate_request_materialization(&materialization)?;
     let checks = parse_checks(&fields[7])?;
     require_check(&checks, "request-ref-bound", "job output request")?;
-    Ok(JobOutputRequest {
+    Ok(OutputRequest {
         request_ref: canonical_hash(value),
         dag_ref,
         roots,
@@ -57,13 +57,13 @@ pub fn parse_job_output_request_value(value: &PackedValue, expected_dag_ref: &st
 
 /// The inline output request a graph runs under when the caller names none: its declared roots
 /// (or its sinks), under its own policy refs.
-pub fn default_output_request<V>(dag: &crate::graph::JobDag<V>) -> Result<JobOutputRequest> {
+pub fn default_output_request<V>(dag: &crate::graph::WorkflowTopology<V>) -> Result<OutputRequest> {
     let roots = if dag.output_roots.is_empty() {
         crate::ordering::sink_nodes(dag)?
     } else {
         dag.output_roots.clone()
     };
-    let value = job_output_request_value(OutputRequestValueInput {
+    let value = output_request_value(OutputRequestValueInput {
         dag_ref: &dag.job_ref,
         roots: &roots,
         materialization: "inline",
@@ -71,13 +71,13 @@ pub fn default_output_request<V>(dag: &crate::graph::JobDag<V>) -> Result<JobOut
         handler_profile_ref: None,
         seed_config_ref: None,
     })?;
-    parse_job_output_request_value(&value, &dag.job_ref)
+    parse_output_request_value(&value, &dag.job_ref)
 }
 
 /// The roots a request materializes: its own, or the graph's sinks when it names none.
 pub fn requested_roots<V>(
-    dag: &crate::graph::JobDag<V>,
-    request: &JobOutputRequest<impl Sized>,
+    dag: &crate::graph::WorkflowTopology<V>,
+    request: &OutputRequest<impl Sized>,
 ) -> Result<Vec<String>> {
     let roots = if request.roots.is_empty() {
         crate::ordering::sink_nodes(dag)?
@@ -89,10 +89,10 @@ pub fn requested_roots<V>(
 }
 
 /// Refuse a request root that is not a node of the graph.
-pub fn validate_root_nodes<V>(dag: &crate::graph::JobDag<V>, roots: &[String]) -> Result<()> {
+pub fn validate_root_nodes<V>(dag: &crate::graph::WorkflowTopology<V>, roots: &[String]) -> Result<()> {
     let node_ids = dag.nodes.iter().map(|node| node.id.as_str()).collect::<alloc::collections::BTreeSet<_>>();
     match roots.iter().find(|root| !node_ids.contains(root.as_str())) {
-        Some(root) => Err(JobDagError::rejected(format!("job output root {root} is not a node"))),
+        Some(root) => Err(WorkflowError::rejected(format!("job output root {root} is not a node"))),
         None => Ok(()),
     }
 }

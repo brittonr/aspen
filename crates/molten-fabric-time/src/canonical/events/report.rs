@@ -2,9 +2,7 @@
 
 use super::super::*;
 
-// r[impl molten.fabric_time.evidence]
-// r[impl molten.fabric_time.non_claims]
-pub fn run(report: RunReport) -> molten_node_host::error::Result<Run> {
+fn validate_run_input(report: &RunReport) -> molten_node_host::error::Result<()> {
     if report.generation == 0 {
         return Err(molten_node_host::error::Failure::invalid_harness("fabric time run generation must be non-zero"));
     }
@@ -39,6 +37,13 @@ pub fn run(report: RunReport) -> molten_node_host::error::Result<Run> {
             "fabric time run must preserve the complete canonical non-claim set",
         ));
     }
+    Ok(())
+}
+
+// r[impl molten.fabric_time.evidence]
+// r[impl molten.fabric_time.non_claims]
+pub fn run(report: RunReport) -> molten_node_host::error::Result<Run> {
+    validate_run_input(&report)?;
     let value = molten_preserves_shell::record(FABRIC_TIME_RUN_RECORD, vec![
         molten_preserves_shell::string(super::super::FABRIC_TIME_RUN_REPORT_SCHEMA),
         field("profile-ref", molten_preserves_shell::string(&report.profile_ref)),

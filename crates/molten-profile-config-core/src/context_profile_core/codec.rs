@@ -130,8 +130,7 @@ pub(super) fn bool_value(value: bool) -> IoValue {
 }
 
 pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
-    molten_preserves_shell::validate_content_ref(reference)
-        .map_err(|error| MoltenError::invalid_harness(format!("invalid {label} ref {reference}: {error}")))
+    crate::bounded::validate_ref(reference, label)
 }
 
 pub(super) fn validate_ref_list(label: &str, refs: &[String]) -> Result<()> {
@@ -154,11 +153,7 @@ pub(super) fn ref_list_diagnostics(label: &str, refs: &[String]) -> Result<Vec<S
 }
 
 pub(super) fn validate_text(label: &str, value: &str) -> Result<()> {
-    if value.trim().is_empty() {
-        Err(MoltenError::invalid_harness(format!("{label} must not be empty")))
-    } else {
-        Ok(())
-    }
+    crate::bounded::validate_text(label, value)
 }
 
 pub(super) fn ensure_ref_bound(count: usize, label: &str) -> Result<()> {

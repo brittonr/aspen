@@ -45,8 +45,8 @@ pub fn create_sample_git_repo(dir: &std::path::Path) -> Result<(String, String),
 pub fn provision_sample_workspace(
     dir: &std::path::Path,
     now_tick: u64,
-    store: &mut molten_vcs_shell::AspenVcsStore,
-) -> Result<molten_vcs_shell::WorkspaceManifest, molten_vcs_shell::VcsStoreError> {
+    store: &mut molten_vcs_shell::AspenRepositoryStore,
+) -> Result<molten_vcs_shell::WorkspaceManifest, molten_vcs_shell::RepositoryStoreError> {
     molten_vcs_shell::create_workspace_with_id(
         "ws-1",
         &molten_vcs_shell::LeaseProvisionRequest {

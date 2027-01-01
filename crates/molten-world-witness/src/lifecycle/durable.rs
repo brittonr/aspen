@@ -28,14 +28,14 @@ impl Stage {
                 "witness transition substitutes claim facts",
             ));
         }
-        let canonical = molten_world_head::canonical_world_head_claim(&input.claim.claim)?;
+        let canonical = molten_world_head::canonical_tip_claim(&input.claim.claim)?;
         if canonical.bytes != input.claim.bytes || canonical.claim_ref != input.claim.claim_ref {
             return Err(molten_node_host::error::Failure::invalid_harness(
                 "witness requires actual canonical claim bytes",
             ));
         }
-        let (_, after) = molten_world_head::canonical_world_head_state(&input.plan.after)?;
-        let before = input.plan.before.as_ref().map(molten_world_head::canonical_world_head_state).transpose()?;
+        let (_, after) = molten_world_head::canonical_tip_state(&input.plan.after)?;
+        let before = input.plan.before.as_ref().map(molten_world_head::canonical_tip_state).transpose()?;
         let before_ref = before.as_ref().map_or("none", |(reference, _)| reference.as_str());
         let retained_ref = match &input.currentness.retained {
             molten_core::world_witness::RetainedWitnessState::Empty => "explicit-initial-enrollment".to_owned(),
@@ -80,7 +80,7 @@ impl Stage {
     }
 
     pub fn validate(&self) -> molten_node_host::error::Result<()> {
-        let claim = molten_world_head::parse_canonical_world_head_claim(&self.claim_bytes)?;
+        let claim = molten_world_head::parse_canonical_tip_claim(&self.claim_bytes)?;
         let rebuilt = Self::prepare(&crate::Transition {
             claim: &claim,
             plan: &self.staged.transition,

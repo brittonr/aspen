@@ -12,18 +12,18 @@ impl WorldCommitPublicationPort for FixtureStore {
         &mut self,
         _commit_ref: &WorldCommitRef,
         _canonical_bytes: &[u8],
-    ) -> std::result::Result<crate::world_commit::PublicationOutcome, crate::world_commit::WorldCommitPortError> {
-        Err(crate::world_commit::WorldCommitPortError::new("fixture", "publication disabled"))
+    ) -> std::result::Result<crate::world_commit::PublicationOutcome, crate::world_commit::RevisionPortError> {
+        Err(crate::world_commit::RevisionPortError::new("fixture", "publication disabled"))
     }
 
     fn read_commit(
         &self,
         commit_ref: &WorldCommitRef,
-    ) -> std::result::Result<Vec<u8>, crate::world_commit::WorldCommitPortError> {
+    ) -> std::result::Result<Vec<u8>, crate::world_commit::RevisionPortError> {
         self.commits
             .get(commit_ref.as_str())
             .cloned()
-            .ok_or_else(|| crate::world_commit::WorldCommitPortError::new("fixture", "missing commit"))
+            .ok_or_else(|| crate::world_commit::RevisionPortError::new("fixture", "missing commit"))
     }
 }
 
@@ -31,7 +31,7 @@ impl WorldImmutableObjectPort for FixtureStore {
     fn contains_root(
         &self,
         root: &RevisionRootRef,
-    ) -> std::result::Result<bool, crate::world_commit::WorldCommitPortError> {
+    ) -> std::result::Result<bool, crate::world_commit::RevisionPortError> {
         Ok(self.roots.contains_key(root.as_str()))
     }
 
@@ -39,22 +39,22 @@ impl WorldImmutableObjectPort for FixtureStore {
         &mut self,
         _root: &RevisionRootRef,
         _canonical_bytes: &[u8],
-    ) -> std::result::Result<(), crate::world_commit::WorldCommitPortError> {
-        Err(crate::world_commit::WorldCommitPortError::new("fixture", "persistence disabled"))
+    ) -> std::result::Result<(), crate::world_commit::RevisionPortError> {
+        Err(crate::world_commit::RevisionPortError::new("fixture", "persistence disabled"))
     }
 
     fn read_root(
         &self,
         root: &RevisionRootRef,
-    ) -> std::result::Result<Vec<u8>, crate::world_commit::WorldCommitPortError> {
+    ) -> std::result::Result<Vec<u8>, crate::world_commit::RevisionPortError> {
         self.roots
             .get(root.as_str())
             .cloned()
-            .ok_or_else(|| crate::world_commit::WorldCommitPortError::new("fixture", "missing root"))
+            .ok_or_else(|| crate::world_commit::RevisionPortError::new("fixture", "missing root"))
     }
 }
 
-pub(super) fn fixture_store() -> (FixtureStore, crate::world_commit::CanonicalWorldCommit) {
+pub(super) fn fixture_store() -> (FixtureStore, crate::world_commit::CanonicalRevision) {
     let mut store = FixtureStore::default();
     let roots = SnapshotProfileKind::Logical
         .required_roots()
@@ -80,7 +80,7 @@ pub(super) fn fixture_store() -> (FixtureStore, crate::world_commit::CanonicalWo
         roots,
         completeness: CompletenessClaim::for_profile(SnapshotProfileKind::Logical),
     };
-    let commit = crate::world_commit::canonical_world_commit(&core, &world_bounds()).expect("canonical commit");
+    let commit = crate::world_commit::canonical_revision(&core, &world_bounds()).expect("canonical commit");
     store.commits.insert(commit.commit_ref.as_str().to_string(), commit.bytes.clone());
     (store, commit)
 }
@@ -161,8 +161,8 @@ impl DagAuthorityPort for DagAuthority {
     fn observe_authority(
         &mut self,
         plan: &GraphPullPlan,
-    ) -> crate::failures::Result<crate::dag_sync::DagAuthorityObservation> {
-        Ok(crate::dag_sync::DagAuthorityObservation {
+    ) -> crate::failures::Result<crate::dag_sync::AuthorityObservation> {
+        Ok(crate::dag_sync::AuthorityObservation {
             authority_ref: reference("dag-authority"),
             plan_ref: plan.plan_ref.clone(),
             epoch_ref: plan.epoch_ref.clone(),
@@ -175,8 +175,8 @@ impl DagAuthorityPort for DagAuthority {
 pub(super) struct DagResources;
 
 impl DagResourcePort for DagResources {
-    fn reserve(&mut self, plan: &GraphPullPlan) -> crate::failures::Result<crate::dag_sync::DagResourceObservation> {
-        Ok(crate::dag_sync::DagResourceObservation {
+    fn reserve(&mut self, plan: &GraphPullPlan) -> crate::failures::Result<crate::dag_sync::ResourceObservation> {
+        Ok(crate::dag_sync::ResourceObservation {
             reservation_ref: reference("dag-resources"),
             plan_ref: plan.plan_ref.clone(),
             admitted: true,
@@ -187,7 +187,7 @@ impl DagResourcePort for DagResources {
         &mut self,
         plan: &GraphPullPlan,
         _reservation_ref: &str,
-    ) -> crate::failures::Result<crate::dag_sync::DagResourceObservation> {
+    ) -> crate::failures::Result<crate::dag_sync::ResourceObservation> {
         self.reserve(plan)
     }
 }
@@ -212,11 +212,11 @@ impl DagProgressPort for Progress {
 pub(super) struct Observations;
 
 impl DagObservationPort for Observations {
-    fn publish_response(&mut self, _response: &crate::dag_sync::CanonicalDagRecord) -> crate::failures::Result<()> {
+    fn publish_response(&mut self, _response: &crate::dag_sync::CanonicalGraphEntry) -> crate::failures::Result<()> {
         Ok(())
     }
 
-    fn publish_progress(&mut self, _progress: &crate::dag_sync::CanonicalDagRecord) -> crate::failures::Result<()> {
+    fn publish_progress(&mut self, _progress: &crate::dag_sync::CanonicalGraphEntry) -> crate::failures::Result<()> {
         Ok(())
     }
 }
@@ -226,7 +226,7 @@ pub(super) struct DagReceipts {
 }
 
 impl DagReceiptPort for DagReceipts {
-    fn publish_receipt(&mut self, _receipt: &crate::dag_sync::CanonicalDagRecord) -> crate::failures::Result<()> {
+    fn publish_receipt(&mut self, _receipt: &crate::dag_sync::CanonicalGraphEntry) -> crate::failures::Result<()> {
         self.events.borrow_mut().push("dag-receipt");
         Ok(())
     }

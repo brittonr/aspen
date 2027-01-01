@@ -26,16 +26,15 @@ pub fn advance<T: crate::provider::Transport, P: crate::provider::Ports>(
     })
     .map_err(|issue| crate::store::failure(format!("witness stage denied: {issue:?}")))?;
     match store.stage(&staged)? {
-        molten_world_head::WorldHeadMutationOutcome::Stale => return Ok(crate::Outcome::Superseded),
-        molten_world_head::WorldHeadMutationOutcome::Uncertain => {
-            return Ok(uncertain(&staged, crate::WitnessUncertainty::Staging));
+        molten_world_head::TipMutationOutcome::Stale => return Ok(crate::Outcome::Superseded),
+        molten_world_head::TipMutationOutcome::Uncertain => {
+            return Ok(uncertain(&staged, crate::UncertaintyPhase::Staging));
         }
-        molten_world_head::WorldHeadMutationOutcome::Applied
-        | molten_world_head::WorldHeadMutationOutcome::AlreadyApplied => {}
+        molten_world_head::TipMutationOutcome::Applied | molten_world_head::TipMutationOutcome::AlreadyApplied => {}
     }
     let reservation = match super::reserve::acquire(store, provider, &staged)? {
         Some(reservation) => reservation,
-        None => return Ok(uncertain(&staged, crate::WitnessUncertainty::Reserve)),
+        None => return Ok(uncertain(&staged, crate::UncertaintyPhase::Reserve)),
     };
     super::effects::finalize(store, provider, authority, super::effects::Prepared {
         stage: &staged,
@@ -45,7 +44,7 @@ pub fn advance<T: crate::provider::Transport, P: crate::provider::Ports>(
     })
 }
 
-pub(crate) fn uncertain(stage: &super::durable::Stage, phase: crate::WitnessUncertainty) -> crate::Outcome {
+pub(crate) fn uncertain(stage: &super::durable::Stage, phase: crate::UncertaintyPhase) -> crate::Outcome {
     crate::Outcome::Uncertain {
         operation_ref: stage.operation_ref.clone(),
         phase,

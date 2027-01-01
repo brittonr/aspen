@@ -134,7 +134,7 @@ pub(super) fn declared_effect_fields(value: &PackedValue) -> Result<(&[PackedVal
     value
         .symbol_record_fields("declared-effect", DECLARED_EFFECT_LEGACY_FIELD_COUNT)
         .map(|fields| (fields, false))
-        .ok_or(AuthorityError::Denied("expected declared effect record"))
+        .ok_or(KernelError::Denied("expected declared effect record"))
 }
 
 /// The names of `<checks [<check name "pass"> ...]>`; any other status denies.

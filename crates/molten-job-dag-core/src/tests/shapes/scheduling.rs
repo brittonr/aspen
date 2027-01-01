@@ -7,7 +7,7 @@ use crate::graph::*;
 use crate::ordering::*;
 
 /// `a -> b`, `a -> c`, `b -> d`, `c -> d`, built with ids out of lexical order.
-fn diamond() -> JobDag {
+fn diamond() -> WorkflowTopology {
     let nodes = vec![
         node("d", "map", op("identity")),
         node("c", "map", op("identity")),
@@ -15,7 +15,7 @@ fn diamond() -> JobDag {
         node("a", "source", source_config()),
     ];
     let edges = vec![edge("a", "b"), edge("a", "c"), edge("b", "d"), edge("c", "d")];
-    parse(&dag_value(nodes, edges, &["d".into()])).expect("diamond")
+    parse(&workflow_value_fixture(nodes, edges, &["d".into()])).expect("diamond")
 }
 
 #[test]
@@ -43,13 +43,13 @@ fn readiness_requires_every_dependency() {
 fn inputs_route_by_port_then_producer_and_require_completed_producers() {
     let dag = diamond();
     let plan = execution_plan(&dag.nodes, &dag.edges, &ORACLE).expect("plan");
-    let sink = find_job_node(&dag.nodes, "d").expect("d");
+    let sink = find_stage_node(&dag.nodes, "d").expect("d");
     let mut outputs = vec![None, Some(vec![u64_value(1)]), Some(vec![u64_value(2)]), None];
     assert_eq!(gather_inputs(sink, &dag.edges, &outputs, &plan).expect("inputs"), [u64_value(1), u64_value(2)]);
     outputs[2] = None;
     let missing = gather_inputs(sink, &dag.edges, &outputs, &plan).expect_err("c not run");
     assert_eq!(missing.to_string(), "job edge input from c not available");
-    assert!(find_job_node(&dag.nodes, "ghost").is_err());
+    assert!(find_stage_node(&dag.nodes, "ghost").is_err());
 }
 
 #[test]
@@ -67,7 +67,7 @@ fn layered_value(edges: &[(u64, u64)], node_count: u64) -> Packed {
     let nodes = ids.iter().map(|id| node(id, "map", op("identity"))).collect();
     let id = |index: u64| ids[usize::try_from(index).expect("generated node index")].as_str();
     let edges = edges.iter().map(|(from, to)| edge(id(*from), id(*to))).collect();
-    dag_value(nodes, edges, &[])
+    workflow_value_fixture(nodes, edges, &[])
 }
 
 #[hegel::test(test_cases = 32)]

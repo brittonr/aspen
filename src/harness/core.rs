@@ -1,4 +1,4 @@
-pub use crate::engine::AdmissionRequest;
+pub use crate::engine::GateRequest;
 pub use crate::engine::RuntimeSnapshot;
 pub use crate::engine::RuntimeState;
 pub use crate::engine::RuntimeValue;

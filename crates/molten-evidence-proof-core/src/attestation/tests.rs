@@ -22,9 +22,9 @@ fn sealed_receipt(signer: &str, root: &str, key: &str) -> molten_preserves_core:
     .expect("sign receipt")
 }
 
-fn message<T: core::fmt::Debug>(result: Result<T, EvidenceError>) -> String {
+fn message<T: core::fmt::Debug>(result: Result<T, KernelError>) -> String {
     match result {
-        Err(EvidenceError::Invalid(message)) => message,
+        Err(KernelError::Invalid(message)) => message,
         other => panic!("expected an invalid-artifact refusal, got {other:?}"),
     }
 }

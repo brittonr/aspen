@@ -114,7 +114,7 @@ pub(super) fn stored_entry(input: &SourceInput<'_>) -> Result<IoValue> {
             details: vec![record("recipe", vec![string(&input.recipe.recipe_ref)])],
         });
         store_receipt(input.root, &receipt_value)?;
-        return Err(MoltenError::invalid_harness("typed storage migration rejected: source record not found"));
+        return Err(Failure::invalid_harness("typed storage migration rejected: source record not found"));
     };
     parse_canonical_bytes(bytes.value())
 }
@@ -135,9 +135,7 @@ pub(super) fn require_match(input: &SourceInput<'_>, typed_ref: &EntryRef) -> Re
         details: vec![record("recipe", vec![string(&input.recipe.recipe_ref)])],
     });
     store_receipt(input.root, &receipt_value)?;
-    Err(MoltenError::invalid_harness(
-        "typed storage migration rejected: source schema does not match recipe",
-    ))
+    Err(Failure::invalid_harness("typed storage migration rejected: source schema does not match recipe"))
 }
 
 pub(super) fn source_value(input: &SourceInput<'_>, typed_ref: &EntryRef) -> Result<IoValue> {
@@ -158,7 +156,7 @@ pub(super) fn source_value(input: &SourceInput<'_>, typed_ref: &EntryRef) -> Res
         details: vec![record("recipe", vec![string(&input.recipe.recipe_ref)])],
     });
     store_receipt(input.root, &receipt_value)?;
-    Err(MoltenError::invalid_harness("typed storage migration source content integrity failed"))
+    Err(Failure::invalid_harness("typed storage migration source content integrity failed"))
 }
 
 pub(super) fn entry_refs(typed_ref: &EntryRef, recipe: &MigrationRecipe) -> EntryRefs {

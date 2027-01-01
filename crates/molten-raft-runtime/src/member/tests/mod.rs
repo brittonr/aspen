@@ -19,7 +19,7 @@ fn snapshot_at(index: u64, term: u64) -> molten_raft_core::model::ReplicaSnapsho
 
 #[test]
 fn restore_snapshot_fence_populates_exact_noop_fence_for_genesis_snapshot() -> Result<(), String> {
-    let identity = crate::naming::MoltenRaftIdentity;
+    let identity = crate::naming::ClusterNodeIdentity;
     let snap = snapshot_at(1, 3);
     let mut term_fence = None;
     let mut highest = 0;
@@ -45,7 +45,7 @@ fn restore_snapshot_fence_populates_exact_noop_fence_for_genesis_snapshot() -> R
 
 #[test]
 fn restore_snapshot_fence_resolves_term_one_snapshot_past_index_one() -> Result<(), String> {
-    let identity = crate::naming::MoltenRaftIdentity;
+    let identity = crate::naming::ClusterNodeIdentity;
     let snap = snapshot_at(7, 1);
     let mut term_fence = None;
     let mut highest = 0;
@@ -71,7 +71,7 @@ fn restore_snapshot_fence_resolves_term_one_snapshot_past_index_one() -> Result<
 
 #[test]
 fn restore_snapshot_fence_preserves_existing_same_term_fence_without_inflating_highest() -> Result<(), String> {
-    let identity = crate::naming::MoltenRaftIdentity;
+    let identity = crate::naming::ClusterNodeIdentity;
     let existing_token = super::compute_fencing_token(2, 6).map_err(|err| err.to_string())?;
     let existing_ref = identity
         .entry_ref(&molten_raft_core::model::ReplicatedEntry::leader_noop(6, 2))
@@ -94,7 +94,7 @@ fn restore_snapshot_fence_preserves_existing_same_term_fence_without_inflating_h
 
 #[test]
 fn restore_snapshot_fence_older_term_raises_highest_without_setting_stale_current_fence() -> Result<(), String> {
-    let identity = crate::naming::MoltenRaftIdentity;
+    let identity = crate::naming::ClusterNodeIdentity;
     let mut term_fence = None;
     let mut highest = 0;
 
@@ -108,7 +108,7 @@ fn restore_snapshot_fence_older_term_raises_highest_without_setting_stale_curren
 
 #[test]
 fn restore_snapshot_fence_is_monotonic_for_non_genesis_higher_term_snapshot() -> Result<(), String> {
-    let identity = crate::naming::MoltenRaftIdentity;
+    let identity = crate::naming::ClusterNodeIdentity;
     let snap = snapshot_at(10, 2);
     let mut term_fence = None;
     let mut highest = super::compute_fencing_token(3, 1).map_err(|err| err.to_string())?;
@@ -165,12 +165,12 @@ impl FaultStore {
 }
 
 impl super::RaftStorageBackend for FaultStore {
-    fn save_hard_state(&self, hard_state: &crate::storage::PersistedHardState) -> Result<(), super::RuntimeError> {
+    fn save_hard_state(&self, hard_state: &crate::storage::PersistedHardState) -> Result<(), super::NodeError> {
         if let Ok(mut guard) = self.records.lock() {
             guard.op_log.push("save_hard_state");
         }
         if self.fail_hard_state.load(std::sync::atomic::Ordering::Acquire) {
-            return Err(super::RuntimeError::Storage("injected disk failure on save_hard_state".to_owned()));
+            return Err(super::NodeError::Storage("injected disk failure on save_hard_state".to_owned()));
         }
         if let Ok(mut guard) = self.records.lock() {
             guard.saved_hard_states.push(hard_state.clone());
@@ -178,13 +178,13 @@ impl super::RaftStorageBackend for FaultStore {
         Ok(())
     }
 
-    fn persist_step_atomic(&self, batch: &crate::storage::RaftStepBatch<'_>) -> Result<(), super::RuntimeError> {
+    fn persist_step_atomic(&self, batch: &crate::storage::LogStepBatch<'_>) -> Result<(), super::NodeError> {
         if batch.truncate_from.is_some() || !batch.entries.is_empty() {
             if let Ok(mut guard) = self.records.lock() {
                 guard.op_log.push("persist_entries");
             }
             if self.fail_persist_entries.load(std::sync::atomic::Ordering::Acquire) {
-                return Err(super::RuntimeError::Storage("injected disk failure on persist_entries".to_owned()));
+                return Err(super::NodeError::Storage("injected disk failure on persist_entries".to_owned()));
             }
         }
         if batch.snapshot.is_some()
@@ -198,11 +198,11 @@ impl super::RaftStorageBackend for FaultStore {
         Ok(())
     }
 
-    fn load_snapshot_bytes(&self) -> Result<Option<Vec<u8>>, super::RuntimeError> {
+    fn load_snapshot_bytes(&self) -> Result<Option<Vec<u8>>, super::NodeError> {
         Ok(None)
     }
 
-    fn load_genesis_seed(&self) -> Result<Option<crate::protocol::GenesisSeedPayload>, super::RuntimeError> {
+    fn load_genesis_seed(&self) -> Result<Option<crate::protocol::GenesisSeedPayload>, super::NodeError> {
         Ok(None)
     }
 
@@ -210,7 +210,7 @@ impl super::RaftStorageBackend for FaultStore {
         &self,
         _seed: &crate::protocol::GenesisSeedPayload,
         _hard_state: &crate::storage::PersistedHardState,
-    ) -> Result<(), super::RuntimeError> {
+    ) -> Result<(), super::NodeError> {
         Ok(())
     }
 
@@ -221,13 +221,13 @@ impl super::RaftStorageBackend for FaultStore {
         _application_state_ref: &str,
         _bytes: &[u8],
         _hard_state: &crate::storage::PersistedHardState,
-    ) -> Result<(), super::RuntimeError> {
+    ) -> Result<(), super::NodeError> {
         Ok(())
     }
 }
 
 pub(super) struct RecordingTransport {
-    sent: std::sync::Mutex<Vec<crate::protocol::RuntimeFrame>>,
+    sent: std::sync::Mutex<Vec<crate::protocol::WireFrame>>,
 }
 
 impl RecordingTransport {
@@ -243,7 +243,7 @@ impl RecordingTransport {
 }
 
 impl super::RaftTransportBackend for RecordingTransport {
-    fn send(&self, frame: &crate::protocol::RuntimeFrame) {
+    fn send(&self, frame: &crate::protocol::WireFrame) {
         if let Ok(mut guard) = self.sent.lock() {
             guard.push(frame.clone());
         }

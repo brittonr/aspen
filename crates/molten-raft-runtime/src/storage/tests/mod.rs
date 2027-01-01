@@ -1,4 +1,4 @@
-//! Persistence, compaction, metadata, and crash-repair unit tests for [`super::RedbRaftStore`].
+//! Persistence, compaction, metadata, and crash-repair unit tests for [`super::RedbLogStore`].
 
 mod batching;
 
@@ -23,15 +23,15 @@ pub(super) fn sample_snapshot(index: u64, bytes: &[u8]) -> molten_raft_core::mod
 #[test]
 fn has_persisted_state_checks_hard_state_without_loading_snapshot() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempfile::tempdir()?;
-    assert!(!super::RedbRaftStore::has_persisted_state(dir.path())?);
+    assert!(!super::RedbLogStore::has_persisted_state(dir.path())?);
 
     {
-        let _store = super::RedbRaftStore::open(dir.path())?;
+        let _store = super::RedbLogStore::open(dir.path())?;
     }
-    assert!(!super::RedbRaftStore::has_persisted_state(dir.path())?);
+    assert!(!super::RedbLogStore::has_persisted_state(dir.path())?);
 
     {
-        let store = super::RedbRaftStore::open(dir.path())?;
+        let store = super::RedbLogStore::open(dir.path())?;
         let bytes = vec![0xAB; 512 * 1024];
         let snapshot = sample_snapshot(1, &bytes);
         let hard_state = super::PersistedHardState {
@@ -40,9 +40,9 @@ fn has_persisted_state_checks_hard_state_without_loading_snapshot() -> Result<()
             last_applied: 1,
             ..super::PersistedHardState::default()
         };
-        store.persist_snapshot(&snapshot, &bytes, false, &hard_state)?;
+        store.persist_snapshot(&snapshot, &bytes, super::LogSuffixRetention::TruncateSuffix, &hard_state)?;
     }
-    assert!(super::RedbRaftStore::has_persisted_state(dir.path())?);
+    assert!(super::RedbLogStore::has_persisted_state(dir.path())?);
 
     // Corrupt snapshot bytes so `load()` would fail, proving `has_persisted_state`
     // only inspects `KEY_HARD_STATE` and never loads snapshot bytes.
@@ -55,9 +55,9 @@ fn has_persisted_state_checks_hard_state_without_loading_snapshot() -> Result<()
         }
         write.commit()?;
     }
-    assert!(super::RedbRaftStore::has_persisted_state(dir.path())?);
+    assert!(super::RedbLogStore::has_persisted_state(dir.path())?);
 
-    let store = super::RedbRaftStore::open(dir.path())?;
+    let store = super::RedbLogStore::open(dir.path())?;
     assert!(store.load().is_err());
     Ok(())
 }
@@ -65,7 +65,7 @@ fn has_persisted_state_checks_hard_state_without_loading_snapshot() -> Result<()
 #[test]
 fn persist_snapshot_compacts_redb_file_size() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempfile::tempdir()?;
-    let store = super::RedbRaftStore::open(dir.path())?;
+    let store = super::RedbLogStore::open(dir.path())?;
 
     let payload_len = 2 * 1024 * 1024;
     let iterations = 12u64;
@@ -78,7 +78,7 @@ fn persist_snapshot_compacts_redb_file_size() -> Result<(), Box<dyn std::error::
             last_applied: i,
             ..super::PersistedHardState::default()
         };
-        store.persist_snapshot(&snapshot, &bytes, false, &hard_state)?;
+        store.persist_snapshot(&snapshot, &bytes, super::LogSuffixRetention::TruncateSuffix, &hard_state)?;
     }
     drop(store);
 
@@ -94,7 +94,7 @@ fn persist_snapshot_compacts_redb_file_size() -> Result<(), Box<dyn std::error::
 #[test]
 fn load_metadata_defers_blob_reads_and_on_demand_loaders_verify_blake3() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempfile::tempdir()?;
-    let store = super::RedbRaftStore::open(dir.path())?;
+    let store = super::RedbLogStore::open(dir.path())?;
 
     let snap_bytes = vec![0x5A; 256 * 1024];
     let seed_bytes = vec![0xA5; 128 * 1024];
@@ -109,7 +109,7 @@ fn load_metadata_defers_blob_reads_and_on_demand_loaders_verify_blake3() -> Resu
     };
 
     store.save_genesis_seed_parts(7, 2, &seed_ref, &seed_bytes, &hard_state)?;
-    store.persist_snapshot(&snapshot, &snap_bytes, false, &hard_state)?;
+    store.persist_snapshot(&snapshot, &snap_bytes, super::LogSuffixRetention::TruncateSuffix, &hard_state)?;
 
     let meta = store.load_metadata()?;
     assert!(meta.has_genesis_seed);
@@ -131,7 +131,7 @@ fn load_metadata_defers_blob_reads_and_on_demand_loaders_verify_blake3() -> Resu
         write.commit()?;
     }
 
-    let reopened = super::RedbRaftStore::open(dir.path())?;
+    let reopened = super::RedbLogStore::open(dir.path())?;
     assert!(reopened.load_metadata()?.snapshot.is_some());
     assert!(reopened.load_snapshot_bytes().is_err());
     Ok(())
@@ -156,7 +156,7 @@ fn has_persisted_state_repairs_unclean_redb_shutdown() -> Result<(), Box<dyn std
         ..super::PersistedHardState::default()
     };
     {
-        let store = super::RedbRaftStore::open(dir.path())?;
+        let store = super::RedbLogStore::open(dir.path())?;
         store.save_hard_state(&expected_hard_state)?;
     }
 
@@ -180,8 +180,8 @@ fn has_persisted_state_repairs_unclean_redb_shutdown() -> Result<(), Box<dyn std
         "expected open_read_only to return DatabaseError::RepairAborted on unclean shutdown"
     );
 
-    assert!(super::RedbRaftStore::has_persisted_state(dir.path())?);
-    let recovered = super::RedbRaftStore::open(dir.path())?;
+    assert!(super::RedbLogStore::has_persisted_state(dir.path())?);
+    let recovered = super::RedbLogStore::open(dir.path())?;
     let loaded = recovered.load()?;
     assert_eq!(loaded.hard_state, Some(expected_hard_state));
     Ok(())
@@ -200,9 +200,9 @@ fn has_persisted_state_fails_closed_on_corrupt_redb_file() -> Result<(), Box<dyn
         "expected corrupt magic/header to return DatabaseError::Storage"
     );
 
-    let probe_result = super::RedbRaftStore::has_persisted_state(dir.path());
+    let probe_result = super::RedbLogStore::has_persisted_state(dir.path());
     assert!(
-        matches!(probe_result, Err(crate::member::RuntimeError::Storage(_))),
+        matches!(probe_result, Err(crate::member::NodeError::Storage(_))),
         "expected has_persisted_state to fail closed on corrupt raft.redb"
     );
     Ok(())

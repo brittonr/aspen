@@ -41,7 +41,7 @@ impl CurrentBranchAuthorityPort for super::state::BranchRuntime {
         let revoked = self.revoked_at(at_tick)?;
         let policy = self.observe_policy()?;
         let token = &self.token;
-        let proofset = crate::capabilities_core::CapabilityProofset {
+        let proofset = crate::capabilities_core::GrantProofset {
             holder_ref: token.holder_ref.clone(),
             session_ref: token.session_ref.clone(),
             context_ref: token.context_ref.clone(),
@@ -51,7 +51,7 @@ impl CurrentBranchAuthorityPort for super::state::BranchRuntime {
             revocation_refs: revoked.clone(),
             evidence_refs: Vec::new(),
         };
-        let request = crate::capabilities_core::CapabilityRequest {
+        let request = crate::capabilities_core::GrantRequest {
             holder_ref: token.holder_ref.clone(),
             session_ref: token.session_ref.clone(),
             context_ref: facts.source_branch_ref.clone(),
@@ -96,7 +96,7 @@ impl DestinationGrantPort for super::state::BranchRuntime {
         &mut self,
         plan: &molten_core::world_branch_authority::LineageGovPlan,
     ) -> crate::failures::Result<molten_core::world_branch_authority::LineageRealizationObservation> {
-        let grant = crate::capabilities_core::CapabilityToken {
+        let grant = crate::capabilities_core::GrantToken {
             token_kind: "world-branch-destination-grant".to_string(),
             context_ref: plan.destination_branch_ref.clone(),
             attenuation: "independent".to_string(),

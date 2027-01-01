@@ -124,7 +124,7 @@ pub(super) fn batch_request() -> AtomicBatchRequest {
 #[test]
 fn canonical_profile_and_ports_are_stable_and_hide_backend_handles() {
     let profile = profile(DurableAdapterKind::LiveRedb);
-    let descriptors = fabric_durability_port_descriptors(&profile);
+    let descriptors = persistence_port_descriptors(&profile);
     let text = molten_preserves_shell::to_text(&profile.value).expect("profile text");
 
     assert_eq!(descriptors.len(), EXPECTED_DURABILITY_PORT_COUNT);

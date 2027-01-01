@@ -55,7 +55,7 @@ pub(crate) fn request_parts(installed: &JobInstall, sync_ref: &str, flow: &FlowP
         peer_bootstrap_ref.clone(),
         identity_ref.clone(),
     ];
-    let worker_request = job_worker_request_value(JobWorkerRequestValueInput {
+    let worker_request = job_worker_request_value(WorkerRequestValueInput {
         job_ref: &installed.job_ref,
         target_peer: "peer:b",
         stage_ids: &flow.admission.plan.stage_order,
@@ -175,7 +175,7 @@ pub(crate) fn local_schedule_receipt(
         refs.push(receipt_ref.clone());
     }
     let no_diagnostics = Vec::<String>::new();
-    let schedule_value = job_worker_schedule_receipt_value(JobWorkerScheduleReceiptValueInput {
+    let schedule_value = job_worker_schedule_receipt_value(WorkerScheduleReceiptValueInput {
         operation: "worker-schedule-local",
         decision: JOB_DECISION_PASS,
         job_ref: &fixture.installed_job.job_ref,

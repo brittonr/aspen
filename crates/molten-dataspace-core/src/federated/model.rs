@@ -6,7 +6,7 @@ use crate::datum::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-/// Unique key identifying one peer's facet-scoped assertion in [`super::FederatedDataspaceState`].
+/// Unique key identifying one peer's facet-scoped assertion in [`super::FederatedState`].
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FederatedAssertionKey {
     pub origin_node: String,
@@ -145,12 +145,12 @@ pub enum FederatedOperation {
     Revoke(RevocationTombstone),
 }
 
-/// Deterministic report returned by [`super::FederatedDataspaceState::merge_gossip`].
+/// Deterministic report returned by [`super::FederatedState::merge_gossip`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GossipMergeReport {
     pub tombstones_applied: usize,
     pub stale_tombstones_ignored: usize,
     pub assertions_accepted: usize,
-    pub assertions_rejected: Vec<(FederatedAssertionKey, FederatedDataspaceError)>,
+    pub assertions_rejected: Vec<(FederatedAssertionKey, FederatedError)>,
     pub notifications: Vec<FederatedNotification>,
 }

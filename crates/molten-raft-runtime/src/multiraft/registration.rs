@@ -1,5 +1,5 @@
 //! Group profile construction, registration validation, and canonical config-ref derivation
-//! for [`super::MultiRaftNodeHost`].
+//! for [`super::GroupClusterManager`].
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 // r[impl molten.consensus.live_raft_static_voter_counts]
 
@@ -14,17 +14,17 @@ const MULTIRAFT_REQUEST_RETENTION: u64 = 2_048;
 /// Validate and build the initial [`molten_raft_core::model::ReplicaState`] for either a static or
 /// dynamic group.
 pub(super) fn build_initial_group_state(
-    cfg: &super::types::MultiRaftGroupConfig,
-    identity: &crate::naming::MoltenRaftIdentity,
+    cfg: &super::types::GroupConfig,
+    identity: &crate::naming::ClusterNodeIdentity,
 ) -> Result<
     (molten_raft_core::model::ReplicaState, Option<molten_raft_core::reconfig::MembershipConfig>),
-    super::types::MultiRaftRuntimeError,
+    super::types::GroupHostError,
 > {
     let profile = build_replica_profile(cfg);
     match cfg.routing_key.profile {
-        molten_raft_core::model::RaftEngineProfile::Static(voter_count) => {
+        molten_raft_core::model::EngineProfile::Static(voter_count) => {
             if !cfg.initial_learners.is_empty() {
-                return Err(super::types::MultiRaftRuntimeError::StaticProfileForbidsDynamicOp {
+                return Err(super::types::GroupHostError::StaticProfileForbidsDynamicOp {
                     group_id: cfg.routing_key.group_id,
                     profile: cfg.routing_key.profile,
                 });
@@ -49,9 +49,9 @@ pub(super) fn build_initial_group_state(
             let state = molten_raft_core::admission::initial_state(cfg.node_id.clone(), membership, profile, identity)?;
             Ok((state, None))
         }
-        molten_raft_core::model::RaftEngineProfile::Dynamic => {
+        molten_raft_core::model::EngineProfile::Dynamic => {
             let initial_voter_count = u32::try_from(cfg.initial_voters.len()).map_err(|_| {
-                super::types::MultiRaftRuntimeError::InvalidGroupConfig("initial voter count exceeds u32".to_owned())
+                super::types::GroupHostError::InvalidGroupConfig("initial voter count exceeds u32".to_owned())
             })?;
             molten_raft_core::admission::validate_dynamic_profile(&profile, initial_voter_count)?;
             let mut config = molten_raft_core::reconfig::MembershipConfig {
@@ -63,7 +63,7 @@ pub(super) fn build_initial_group_state(
             };
             let initial_config_ref = identity
                 .membership_config_ref(&config)
-                .map_err(|err| crate::member::RuntimeError::Config(format!("derive initial config_ref: {err:?}")))?;
+                .map_err(|err| crate::member::NodeError::Config(format!("derive initial config_ref: {err:?}")))?;
             config.config_ref = initial_config_ref.clone();
             let binding = molten_raft_core::admission::DynamicMembershipBinding {
                 config_ref: &initial_config_ref,
@@ -85,14 +85,12 @@ pub(super) fn build_initial_group_state(
 
 /// Derive the canonical packed-Preserves BLAKE3 `config_ref` for the next §4.1 config change.
 pub(super) fn derive_next_config_ref(
-    identity: &crate::naming::MoltenRaftIdentity,
+    identity: &crate::naming::ClusterNodeIdentity,
     state: &molten_raft_core::model::ReplicaState,
     change: &molten_raft_core::reconfig::ConfigChange,
-) -> Result<String, super::types::MultiRaftRuntimeError> {
+) -> Result<String, super::types::GroupHostError> {
     let dynamic = state.dynamic_membership.as_ref().ok_or_else(|| {
-        super::types::MultiRaftRuntimeError::InvalidGroupConfig(
-            "dynamic group missing dynamic membership state".to_owned(),
-        )
+        super::types::GroupHostError::InvalidGroupConfig("dynamic group missing dynamic membership state".to_owned())
     })?;
     let mut preview = dynamic.active_config().clone();
     preview.config_epoch = preview.config_epoch.saturating_add(1);
@@ -120,7 +118,7 @@ pub(super) fn derive_next_config_ref(
     }
     identity
         .membership_config_ref(&preview)
-        .map_err(|err| crate::member::RuntimeError::Config(format!("derive next config_ref: {err:?}")).into())
+        .map_err(|err| crate::member::NodeError::Config(format!("derive next config_ref: {err:?}")).into())
 }
 
 /// Validate an inbound [`super::types::ScopedWireFrame`] fail-closed against the target group's
@@ -128,13 +126,13 @@ pub(super) fn derive_next_config_ref(
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 // r[impl molten.consensus.live_raft_static_voter_counts]
 pub(super) fn validate_scoped_frame_ingress(
-    expected_key: molten_raft_core::multiraft::MultiRaftRoutingKey,
+    expected_key: molten_raft_core::multiraft::GroupRoutingKey,
     expected_binding: &str,
     frame: &super::types::ScopedWireFrame,
-) -> Result<(), super::types::MultiRaftRuntimeError> {
+) -> Result<(), super::types::GroupHostError> {
     let group_id = frame.routing_key.group_id;
     if frame.routing_key.profile != expected_key.profile {
-        return Err(super::types::MultiRaftRuntimeError::MixedProfileDenied {
+        return Err(super::types::GroupHostError::MixedProfileDenied {
             group_id,
             expected: expected_key.profile,
             actual: frame.routing_key.profile,
@@ -143,14 +141,14 @@ pub(super) fn validate_scoped_frame_ingress(
     if frame.routing_key.generation != expected_key.generation
         || frame.envelope.service_generation != expected_key.generation
     {
-        return Err(super::types::MultiRaftRuntimeError::CrossGenerationDenied {
+        return Err(super::types::GroupHostError::CrossGenerationDenied {
             group_id,
             expected: expected_key.generation,
             actual: frame.routing_key.generation,
         });
     }
     if frame.envelope.group_binding_ref != expected_binding {
-        return Err(super::types::MultiRaftRuntimeError::CrossGroupFrameDenied {
+        return Err(super::types::GroupHostError::CrossGroupFrameDenied {
             expected_group: group_id,
             expected_binding: expected_binding.to_owned(),
             actual_binding: frame.envelope.group_binding_ref.clone(),
@@ -159,7 +157,7 @@ pub(super) fn validate_scoped_frame_ingress(
     for (command_ref, bytes) in &frame.command_payloads {
         let actual_ref = crate::naming::content_ref_bytes(bytes);
         if &actual_ref != command_ref {
-            return Err(super::types::MultiRaftRuntimeError::PayloadDigestMismatch {
+            return Err(super::types::GroupHostError::PayloadDigestMismatch {
                 command_ref: command_ref.clone(),
                 actual_ref,
             });
@@ -168,7 +166,7 @@ pub(super) fn validate_scoped_frame_ingress(
     Ok(())
 }
 
-fn build_replica_profile(cfg: &super::types::MultiRaftGroupConfig) -> molten_raft_core::model::ReplicaProfile {
+fn build_replica_profile(cfg: &super::types::GroupConfig) -> molten_raft_core::model::ReplicaProfile {
     let group_label = format!("{}:{}", cfg.routing_key.redb_table_namespace(), cfg.group_name);
     molten_raft_core::model::ReplicaProfile {
         profile_ref: crate::naming::labeled_ref("profile", &group_label),

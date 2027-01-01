@@ -83,7 +83,7 @@ fn catalog_acl_rotation_and_revocation() {
     ));
 
     let auth = catalog.authorize_fetch(&id, "aspen1", "postgres.service", 200).expect("authorized fetch");
-    assert_eq!(auth.reveal_receipt.decision, crate::VaultRevealDecision::Pass);
+    assert_eq!(auth.reveal_receipt.decision, crate::RevealDecision::Pass);
     assert!(auth.encrypted_ref.ciphertext_ref.starts_with("blake3:"));
     assert!(matches!(
         catalog.authorize_fetch(&id, "rogue", "postgres.service", 210),
@@ -134,7 +134,7 @@ fn audit_ring_buffer_is_bounded_and_metadata_is_plaintext_free() {
     assert!(!meta_json.contains("SECRET_API_KEY_XYZ"));
 
     let deny_receipt = crate::build_reveal_receipt(&crate::RevealReceiptInput {
-        decision: crate::VaultRevealDecision::Deny,
+        decision: crate::RevealDecision::Deny,
         secret_id: &id,
         envelope: None,
         requester_machine: "rogue",

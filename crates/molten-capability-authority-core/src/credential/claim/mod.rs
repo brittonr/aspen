@@ -11,13 +11,14 @@ mod findings;
 mod records;
 mod types;
 
+pub use breadth::CheckOutcome;
 pub use breadth::is_broad_selector;
 pub use breadth::selector_checks;
 pub use breadth::status;
 pub use decisions::admission_names_kind;
 pub use decisions::admit;
-pub use decisions::capability_request;
 pub use decisions::decide_use;
+pub use decisions::grant_request;
 pub use decisions::peer_diagnostic;
 pub use decisions::readback_summary;
 pub use records::subject_selector_value;

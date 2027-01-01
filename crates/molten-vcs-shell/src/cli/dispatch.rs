@@ -26,7 +26,7 @@ pub fn run_entrypoint() -> std::process::ExitCode {
 ///
 /// Subcommands that record timestamps or lease ticks require an explicit CLI flag unless invoked
 /// through [`execute_args_with_clock`]; no ambient wall clock is consulted.
-pub fn execute_args(args: super::RootArgs) -> Result<serde_json::Value, crate::store::VcsStoreError> {
+pub fn execute_args(args: super::RootArgs) -> Result<serde_json::Value, crate::store::RepositoryStoreError> {
     execute_args_with_clock(args, None)
 }
 
@@ -35,40 +35,40 @@ pub fn execute_args(args: super::RootArgs) -> Result<serde_json::Value, crate::s
 pub fn execute_args_with_clock(
     args: super::RootArgs,
     default_now_epoch_secs: Option<u64>,
-) -> Result<serde_json::Value, crate::store::VcsStoreError> {
+) -> Result<serde_json::Value, crate::store::RepositoryStoreError> {
     let Some(store_dir) = args.store_dir else {
-        return Err(crate::store::VcsStoreError::InvalidData {
+        return Err(crate::store::RepositoryStoreError::InvalidData {
             context: "CLI arguments".to_string(),
             message: "--store-dir (or ASPEN_VCS_STORE_DIR) is required".to_string(),
         });
     };
     match args.command {
-        super::VcsSubcommand::Init => {
-            super::spec::to_json_value(&crate::store::AspenVcsStore::open(&store_dir)?.status())
+        super::RepositorySubcommand::Init => {
+            super::spec::to_json_value(&crate::store::AspenRepositoryStore::open(&store_dir)?.status())
         }
-        super::VcsSubcommand::Status => {
-            super::spec::to_json_value(&crate::store::AspenVcsStore::open_read_only(&store_dir)?.status())
+        super::RepositorySubcommand::Status => {
+            super::spec::to_json_value(&crate::store::AspenRepositoryStore::open_read_only(&store_dir)?.status())
         }
-        super::VcsSubcommand::ImportGit { repo, git_dir } => {
-            let mut store = crate::store::AspenVcsStore::open(&store_dir)?;
+        super::RepositorySubcommand::ImportGit { repo, git_dir } => {
+            let mut store = crate::store::AspenRepositoryStore::open(&store_dir)?;
             super::spec::to_json_value(&crate::git_bridge::import_git_repo(&repo, &git_dir, &mut store)?)
         }
-        super::VcsSubcommand::ExportTree {
+        super::RepositorySubcommand::ExportTree {
             repo,
             ref_name,
             target_dir,
         } => {
-            let store = crate::store::AspenVcsStore::open_read_only(&store_dir)?;
+            let store = crate::store::AspenRepositoryStore::open_read_only(&store_dir)?;
             super::spec::to_json_value(&crate::git_bridge::export_git_ref(&repo, &ref_name, &target_dir, &store)?)
         }
-        cmd @ super::VcsSubcommand::AdvanceRef { .. } => run_advance_ref(&store_dir, cmd),
-        super::VcsSubcommand::JjSync {
+        cmd @ super::RepositorySubcommand::AdvanceRef { .. } => run_advance_ref(&store_dir, cmd),
+        super::RepositorySubcommand::JjSync {
             repo,
             repo_dir,
             origin_node,
             timestamp_epoch,
         } => {
-            let mut store = crate::store::AspenVcsStore::open(&store_dir)?;
+            let mut store = crate::store::AspenRepositoryStore::open(&store_dir)?;
             let ts = super::spec::resolve_explicit_tick(
                 timestamp_epoch,
                 default_now_epoch_secs,
@@ -76,39 +76,27 @@ pub fn execute_args_with_clock(
             )?;
             super::spec::to_json_value(&crate::jj_bridge::sync_jj_repo(&repo, &repo_dir, &origin_node, ts, &mut store)?)
         }
-        super::VcsSubcommand::JjHeads { repo } => {
-            let store = crate::store::AspenVcsStore::open_read_only(&store_dir)?;
+        super::RepositorySubcommand::JjHeads { repo } => {
+            let store = crate::store::AspenRepositoryStore::open_read_only(&store_dir)?;
             Ok(serde_json::json!({
                 "schema": "aspen.vcs.jj-heads.v1",
                 "repo": repo,
                 "op_heads": store.state().jj_op_heads(&repo),
             }))
         }
-        super::VcsSubcommand::Workspace { action } => run_workspace_action(&store_dir, action, default_now_epoch_secs),
-        super::VcsSubcommand::Cob { action } => run_cob_action(&store_dir, action),
-        super::VcsSubcommand::MigrateFleet { specs } => run_migrate_fleet(&store_dir, specs),
+        super::RepositorySubcommand::Workspace { action } => {
+            run_workspace_action(&store_dir, action, default_now_epoch_secs)
+        }
+        super::RepositorySubcommand::Cob { action } => run_cob_action(&store_dir, action),
+        super::RepositorySubcommand::MigrateFleet { specs } => run_migrate_fleet(&store_dir, specs),
     }
-}
-
-struct AdvanceRefRequest {
-    repo: String,
-    ref_name: String,
-    expected_old: Option<String>,
-    new_commit: String,
-    cairn_receipt: Option<String>,
-    octet_receipt: Option<String>,
-    valence_receipt: Option<String>,
-    ucan_grant: Option<String>,
-    se_approval: Option<String>,
-    allow_force: bool,
-    touched_paths: Vec<String>,
 }
 
 fn run_advance_ref(
     store_dir: &std::path::Path,
-    cmd: super::VcsSubcommand,
-) -> Result<serde_json::Value, crate::store::VcsStoreError> {
-    let super::VcsSubcommand::AdvanceRef {
+    cmd: super::RepositorySubcommand,
+) -> Result<serde_json::Value, crate::store::RepositoryStoreError> {
+    let super::RepositorySubcommand::AdvanceRef {
         repo,
         ref_name,
         expected_old,
@@ -122,12 +110,12 @@ fn run_advance_ref(
         touched_paths,
     } = cmd
     else {
-        return Err(crate::store::VcsStoreError::InvalidData {
+        return Err(crate::store::RepositoryStoreError::InvalidData {
             context: "advance-ref dispatch".to_string(),
             message: "expected AdvanceRef subcommand".to_string(),
         });
     };
-    let req = AdvanceRefRequest {
+    let req = super::spec::AdvanceRefRequest {
         repo,
         ref_name,
         expected_old,
@@ -140,11 +128,11 @@ fn run_advance_ref(
         allow_force,
         touched_paths,
     };
-    let mut store = crate::store::AspenVcsStore::open(store_dir)?;
-    let expected_old = req.expected_old.as_deref().map(molten_vcs_core::VcsDigest::parse).transpose()?;
-    let new_commit = molten_vcs_core::VcsDigest::parse(&req.new_commit)?;
-    let proof_bundle = build_optional_proof_bundle(&req)?;
-    let receipt = store.apply_command(molten_vcs_core::VcsCommand::AdvanceRef {
+    let mut store = crate::store::AspenRepositoryStore::open(store_dir)?;
+    let expected_old = req.expected_old.as_deref().map(molten_vcs_core::ContentDigest::parse).transpose()?;
+    let new_commit = molten_vcs_core::ContentDigest::parse(&req.new_commit)?;
+    let proof_bundle = super::spec::build_optional_proof_bundle(&req)?;
+    let receipt = store.apply_command(molten_vcs_core::RepositoryCommand::AdvanceRef {
         repo: req.repo,
         ref_name: req.ref_name,
         expected_old,
@@ -160,8 +148,8 @@ fn run_workspace_action(
     store_dir: &std::path::Path,
     action: super::WorkspaceSubcommand,
     default_now_epoch_secs: Option<u64>,
-) -> Result<serde_json::Value, crate::store::VcsStoreError> {
-    let mut store = crate::store::AspenVcsStore::open(store_dir)?;
+) -> Result<serde_json::Value, crate::store::RepositoryStoreError> {
+    let mut store = crate::store::AspenRepositoryStore::open(store_dir)?;
     match action {
         super::WorkspaceSubcommand::Create {
             workspace_id,
@@ -215,7 +203,7 @@ fn run_workspace_action(
 fn run_cob_action(
     store_dir: &std::path::Path,
     action: super::CobSubcommand,
-) -> Result<serde_json::Value, crate::store::VcsStoreError> {
+) -> Result<serde_json::Value, crate::store::RepositoryStoreError> {
     match action {
         super::CobSubcommand::Put {
             repo,
@@ -225,9 +213,9 @@ fn run_cob_action(
             expected_epoch,
             payload_json,
         } => {
-            let mut store = crate::store::AspenVcsStore::open(store_dir)?;
-            let payload_digest = molten_vcs_core::VcsDigest::of_bytes(payload_json.as_bytes());
-            let receipt = store.apply_command(molten_vcs_core::VcsCommand::UpsertCob {
+            let mut store = crate::store::AspenRepositoryStore::open(store_dir)?;
+            let payload_digest = molten_vcs_core::ContentDigest::of_bytes(payload_json.as_bytes());
+            let receipt = store.apply_command(molten_vcs_core::RepositoryCommand::UpsertCob {
                 repo,
                 cob_type,
                 object_id,
@@ -239,7 +227,7 @@ fn run_cob_action(
             super::spec::to_json_value(&receipt)
         }
         super::CobSubcommand::List { repo, cob_type } => {
-            let store = crate::store::AspenVcsStore::open_read_only(store_dir)?;
+            let store = crate::store::AspenRepositoryStore::open_read_only(store_dir)?;
             let cobs = store.state().list_cobs(&repo, cob_type.as_deref());
             Ok(serde_json::json!({
                 "schema": "aspen.vcs.cob-list.v1",
@@ -253,13 +241,13 @@ fn run_cob_action(
 fn run_migrate_fleet(
     store_dir: &std::path::Path,
     specs: Vec<String>,
-) -> Result<serde_json::Value, crate::store::VcsStoreError> {
-    let mut store = crate::store::AspenVcsStore::open(store_dir)?;
+) -> Result<serde_json::Value, crate::store::RepositoryStoreError> {
+    let mut store = crate::store::AspenRepositoryStore::open(store_dir)?;
     let parsed = specs
         .iter()
         .map(|spec| {
             let Some((repo_name, path_str)) = spec.split_once('=') else {
-                return Err(crate::store::VcsStoreError::InvalidData {
+                return Err(crate::store::RepositoryStoreError::InvalidData {
                     context: "migrate-fleet --spec".to_string(),
                     message: format!("expected `<repo_name>=<git_dir>`, got `{spec}`"),
                 });
@@ -268,32 +256,4 @@ fn run_migrate_fleet(
         })
         .collect::<Result<Vec<_>, _>>()?;
     super::spec::to_json_value(&crate::git_bridge::migrate_fleet(&parsed, &mut store)?)
-}
-
-fn build_optional_proof_bundle(
-    req: &AdvanceRefRequest,
-) -> Result<Option<molten_vcs_core::ProofCarryingMergeBundle>, crate::store::VcsStoreError> {
-    let is_any_present = req.cairn_receipt.is_some()
-        || req.octet_receipt.is_some()
-        || req.valence_receipt.is_some()
-        || req.ucan_grant.is_some()
-        || req.se_approval.is_some();
-    if !is_any_present {
-        return Ok(None);
-    }
-    let (Some(cairn), Some(octet), Some(ucan)) =
-        (req.cairn_receipt.as_deref(), req.octet_receipt.as_deref(), req.ucan_grant.as_deref())
-    else {
-        return Err(crate::store::VcsStoreError::InvalidData {
-            context: "proof bundle flags".to_string(),
-            message: "proof bundle requires --cairn-receipt, --octet-receipt, and --ucan-grant".to_string(),
-        });
-    };
-    Ok(Some(molten_vcs_core::ProofCarryingMergeBundle {
-        cairn_receipt_blake3: molten_vcs_core::VcsDigest::parse(cairn)?,
-        octet_receipt_blake3: molten_vcs_core::VcsDigest::parse(octet)?,
-        valence_receipt_blake3: req.valence_receipt.as_deref().map(molten_vcs_core::VcsDigest::parse).transpose()?,
-        ucan_grant_digest: molten_vcs_core::VcsDigest::parse(ucan)?,
-        se_approval_digest: req.se_approval.as_deref().map(molten_vcs_core::VcsDigest::parse).transpose()?,
-    }))
 }

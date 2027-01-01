@@ -17,7 +17,7 @@ fn admit_as(
     logical_time: u64,
     revocation_values: &[IoValue],
 ) -> Result<Admission> {
-    admit_authority(AuthorityAdmissionInput {
+    admit_context(ContextAdmissionInput {
         context_value,
         expected_principal_ref,
         requested_capability,
@@ -53,7 +53,7 @@ fn admit_with_key(
 fn scoped_context(subject: &str, key_refs: &[String], not_before: Option<u64>, expires_at: Option<u64>) -> IoValue {
     context_value(ContextValueInput {
         subject_ref: subject,
-        capabilities: &[Capability {
+        capabilities: &[Grant {
             capability: "read".to_string(),
             scope: "catalog:public".to_string(),
             attenuation: "scoped".to_string(),

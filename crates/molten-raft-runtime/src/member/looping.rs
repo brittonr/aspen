@@ -11,12 +11,12 @@ use super::RaftStateMachine;
 use super::backend::RaftStorageBackend;
 use super::backend::RaftTransportBackend;
 
-pub(super) struct RuntimeDriver<S = crate::storage::RedbRaftStore, T = crate::network::IrohRaftTransport> {
-    pub(super) config: super::RaftNodeConfig,
+pub(super) struct NodeDriver<S = crate::storage::RedbLogStore, T = crate::network::IrohPeerTransport> {
+    pub(super) config: super::ConsensusNodeConfig,
     pub(super) local_addr: std::net::SocketAddr,
     pub(super) tick_ms: u64,
     pub(super) command_schema_ref: String,
-    pub(super) identity: crate::naming::MoltenRaftIdentity,
+    pub(super) identity: crate::naming::ClusterNodeIdentity,
     pub(super) replica: molten_raft_core::model::ReplicaState,
     pub(super) store: S,
     pub(super) transport: T,
@@ -64,10 +64,10 @@ pub(super) fn send_reply_counted<V>(reply: tokio::sync::oneshot::Sender<V>, valu
     }
 }
 
-impl RuntimeDriver<crate::storage::RedbRaftStore, crate::network::IrohRaftTransport> {
+impl NodeDriver<crate::storage::RedbLogStore, crate::network::IrohPeerTransport> {
     pub(super) async fn run(
         mut self,
-        mut ingress_rx: tokio::sync::mpsc::Receiver<crate::protocol::RuntimeFrame>,
+        mut ingress_rx: tokio::sync::mpsc::Receiver<crate::protocol::WireFrame>,
         mut cmd_rx: tokio::sync::mpsc::Receiver<super::backend::DriverCommand>,
     ) {
         let mut ticker = tokio::time::interval(self.config.tick);
@@ -119,7 +119,7 @@ impl RuntimeDriver<crate::storage::RedbRaftStore, crate::network::IrohRaftTransp
         }
         self.replica.lifecycle = molten_raft_core::model::ReplicaLifecycle::Stopped;
         self.publish_telemetry();
-        self.fail_all_pending(super::RuntimeError::ShuttingDown);
+        self.fail_all_pending(super::NodeError::ShuttingDown);
         self.transport.close().await;
         // Release Redb's exclusive database lock before acknowledging shutdown so
         // immediate restarts or store inspections never race `drop(self.store)`.
@@ -130,13 +130,13 @@ impl RuntimeDriver<crate::storage::RedbRaftStore, crate::network::IrohRaftTransp
     }
 }
 
-impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
-    pub(super) fn halted_error(&self) -> Option<super::RuntimeError> {
+impl<S: RaftStorageBackend, T: RaftTransportBackend> NodeDriver<S, T> {
+    pub(super) fn halted_error(&self) -> Option<super::NodeError> {
         if let Some(ref reason) = self.storage_halted {
-            return Some(super::RuntimeError::Storage(format!("raft storage halted: {reason}")));
+            return Some(super::NodeError::Storage(format!("raft storage halted: {reason}")));
         }
         if let Some(ref reason) = self.apply_halted {
-            return Some(super::RuntimeError::Apply(format!("raft apply halted: {reason}")));
+            return Some(super::NodeError::Apply(format!("raft apply halted: {reason}")));
         }
         None
     }
@@ -145,15 +145,15 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         self.storage_halted.is_some() || self.apply_halted.is_some()
     }
 
-    pub(super) fn halt_on_storage_error(&mut self, err: &super::RuntimeError) {
+    pub(super) fn halt_on_storage_error(&mut self, err: &super::NodeError) {
         let msg = err.to_string();
         self.storage_halted = Some(msg.clone());
         self.last_error = Some(msg);
         self.fail_all_pending(err.clone());
     }
 
-    pub(super) fn halt_on_apply_error(&mut self, msg: String) -> super::RuntimeError {
-        let err = super::RuntimeError::Apply(msg.clone());
+    pub(super) fn halt_on_apply_error(&mut self, msg: String) -> super::NodeError {
+        let err = super::NodeError::Apply(msg.clone());
         self.apply_halted = Some(msg.clone());
         self.last_error = Some(msg);
         err
@@ -238,7 +238,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         for (_, pending) in drained {
             self.send_reply(
                 pending.reply,
-                Err(super::RuntimeError::LeadershipLost {
+                Err(super::NodeError::LeadershipLost {
                     term: pending.term,
                     log_index: pending.log_index,
                 }),
@@ -248,7 +248,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         for (_, pending) in drained_reads {
             self.send_reply(
                 pending.reply,
-                Err(super::RuntimeError::LeadershipLost {
+                Err(super::NodeError::LeadershipLost {
                     term: pending.term,
                     log_index: self.verified_last_applied,
                 }),
@@ -256,7 +256,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         }
     }
 
-    pub(super) fn fail_all_pending(&mut self, err: super::RuntimeError) {
+    pub(super) fn fail_all_pending(&mut self, err: super::NodeError) {
         let drained = std::mem::take(&mut self.pending_proposals);
         for (_, pending) in drained {
             self.send_reply(pending.reply, Err(err.clone()));

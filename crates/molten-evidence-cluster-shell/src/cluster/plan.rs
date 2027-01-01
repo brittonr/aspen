@@ -240,7 +240,7 @@ pub fn build_lifecycle_run_receipt(input: &LifecycleRunInput) -> molten_node_hos
 // r[impl molten.testing.cluster_lifecycle_summary_drift.negatives]
 pub fn lifecycle_drift_summary(
     input: &LifecycleRunInput,
-) -> molten_node_host::error::Result<crate::drift_core::EvidenceSummary> {
+) -> molten_node_host::error::Result<crate::drift_core::ReceiptSummary> {
     let mut fields = Vec::new();
     push_lifecycle_summary_field(&mut fields, "workflow-id", &input.workflow_id, false)?;
     push_lifecycle_summary_field(&mut fields, "manifest", &input.manifest_ref, true)?;
@@ -290,7 +290,7 @@ pub fn lifecycle_drift_summary(
     }
     push_lifecycle_ref_fields(&mut fields, "already-running", &input.already_running_refs)?;
     push_lifecycle_summary_field(&mut fields, "caveats", &join_lifecycle_values(&input.caveats), false)?;
-    Ok(crate::drift_core::EvidenceSummary {
+    Ok(crate::drift_core::ReceiptSummary {
         workflow: input.workflow_id.clone(),
         fields,
     })

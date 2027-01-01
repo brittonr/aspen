@@ -50,7 +50,7 @@ pub fn validate_service_id(value: &str) -> crate::denial::Result<()> {
     if value.starts_with("coordination:") {
         return Ok(());
     }
-    Err(crate::denial::CoordinationError::Denied("coordination service id must start with coordination:"))
+    Err(crate::denial::ControlError::Denied("coordination service id must start with coordination:"))
 }
 
 pub fn validate_services(values: &[String]) -> crate::denial::Result<()> {
@@ -60,7 +60,7 @@ pub fn validate_services(values: &[String]) -> crate::denial::Result<()> {
         "coordination services",
     )?;
     if values.is_empty() {
-        return Err(crate::denial::CoordinationError::Denied("coordination manifest requires at least one service"));
+        return Err(crate::denial::ControlError::Denied("coordination manifest requires at least one service"));
     }
     values.iter().try_for_each(|value| validate_service(value))
 }
@@ -105,12 +105,12 @@ pub fn validate_capacity(value: u64, label: &str) -> crate::denial::Result<()> {
 pub fn validate_decision(value: &str) -> crate::denial::Result<()> {
     match value {
         "pass" | "deny" => Ok(()),
-        _ => Err(crate::denial::CoordinationError::Denied("coordination decision must be pass or deny")),
+        _ => Err(crate::denial::ControlError::Denied("coordination decision must be pass or deny")),
     }
 }
 
 /// Request fields: service and operation, key, session, operation id, read mode, and evidence refs.
-pub fn validate_request_fields(input: &crate::petition::CoordinationRequestInput) -> crate::denial::Result<()> {
+pub fn validate_request_fields(input: &crate::petition::ControlRequestInput) -> crate::denial::Result<()> {
     validate_service(&input.service)?;
     validate_operation(&input.service, &input.operation)?;
     validate_key(&input.key)?;

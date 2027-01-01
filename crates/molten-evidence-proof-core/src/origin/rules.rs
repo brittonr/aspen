@@ -9,7 +9,7 @@ use crate::prelude::*;
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
 pub(super) fn validate_ref(value: &str, context: &str) -> Result<()> {
     crate::refs::validate_content_ref(value).map_err(|error| {
-        EvidenceError::invalid(format!("invalid {context}: expected canonical content ref: {}", error.nested()))
+        KernelError::invalid(format!("invalid {context}: expected canonical content ref: {}", error.nested()))
     })
 }
 
@@ -23,7 +23,7 @@ pub(super) fn ensure_ref_bound(len: usize, max: usize, context: &str) -> Result<
     if len <= max {
         Ok(())
     } else {
-        Err(EvidenceError::invalid(format!("too many {context}: {len} > {max}")))
+        Err(KernelError::invalid(format!("too many {context}: {len} > {max}")))
     }
 }
 
@@ -41,7 +41,7 @@ pub(super) fn validate_trust_state(trust_state: &str) -> Result<()> {
     ) {
         Ok(())
     } else {
-        Err(EvidenceError::invalid(format!("invalid provenance trust state `{trust_state}`")))
+        Err(KernelError::invalid(format!("invalid provenance trust state `{trust_state}`")))
     }
 }
 
@@ -49,7 +49,7 @@ pub(super) fn validate_profile(profile: &str) -> Result<()> {
     if matches!(profile, super::PROFILE_NODE_CONTROL | super::PROFILE_LOCAL_TEST) {
         Ok(())
     } else {
-        Err(EvidenceError::invalid(format!("invalid provenance evaluation profile `{profile}`")))
+        Err(KernelError::invalid(format!("invalid provenance evaluation profile `{profile}`")))
     }
 }
 
@@ -64,17 +64,17 @@ pub(super) fn validate_build_params(params: &[BuildParam]) -> Result<()> {
 
 fn validate_build_param_token(value: &str, context: &str) -> Result<()> {
     if value.is_empty() {
-        return Err(EvidenceError::invalid(format!("{context} must not be empty")));
+        return Err(KernelError::invalid(format!("{context} must not be empty")));
     }
     if value.len() > super::MAX_BUILD_PARAM_BYTES {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "{context} is too long: {} > {}",
             value.len(),
             super::MAX_BUILD_PARAM_BYTES
         )));
     }
     if value.contains('\n') || value.contains('\r') {
-        return Err(EvidenceError::invalid(format!("{context} must not contain newlines")));
+        return Err(KernelError::invalid(format!("{context} must not contain newlines")));
     }
     Ok(())
 }

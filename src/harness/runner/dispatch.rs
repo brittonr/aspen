@@ -228,7 +228,7 @@ pub(super) fn turn_journal_value(input: TurnJournalInput<'_>) -> Result<preserve
 pub(super) struct RuntimeStepInput<'a> {
     pub(super) state: &'a mut super::super::core::RuntimeState,
     pub(super) step: &'a super::super::core::CoreStep,
-    pub(super) admission_decision: &'a crate::engine::AdmissionDecision,
+    pub(super) admission_decision: &'a crate::engine::GateDecision,
     pub(super) step_index: u64,
     pub(super) replay_effect_log: Option<&'a [super::super::schema::EffectLogEntry]>,
     pub(super) replay_effect_index: &'a mut usize,

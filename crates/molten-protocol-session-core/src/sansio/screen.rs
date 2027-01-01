@@ -4,8 +4,8 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 type Input = super::model::Input;
-type ProtocolError = crate::denial::ProtocolError;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
+type KernelError = crate::denial::KernelError;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
 
 /// The unsorted diagnostics that deny `input`; empty when the transition passes.
 // r[impl molten.runtime_patterns.sans_io_explicit_inputs]
@@ -47,20 +47,20 @@ pub fn next_phase(input: &Input) -> &str {
 pub fn validate_phase(phase: &str) -> Result<()> {
     match phase {
         super::PHASE_INIT | super::PHASE_ACTIVE | super::PHASE_CLOSED => Ok(()),
-        other => Err(ProtocolError::artifact(format!("unsupported protocol phase {other}"))),
+        other => Err(KernelError::artifact(format!("unsupported protocol phase {other}"))),
     }
 }
 
 pub fn validate_event_kind(kind: &str) -> Result<()> {
     match kind {
         super::EVENT_OPEN | super::EVENT_MESSAGE | super::EVENT_CLOSE => Ok(()),
-        other => Err(ProtocolError::artifact(format!("unsupported protocol event kind {other}"))),
+        other => Err(KernelError::artifact(format!("unsupported protocol event kind {other}"))),
     }
 }
 
 pub fn validate_text(label: &str, value: &str) -> Result<()> {
     if value.trim().is_empty() {
-        Err(ProtocolError::artifact(format!("{label} must not be empty")))
+        Err(KernelError::artifact(format!("{label} must not be empty")))
     } else {
         Ok(())
     }

@@ -78,15 +78,15 @@ pub fn parse_dynamic_operation_record(value: &IoValue) -> Result<DynamicOperatio
 pub fn handle_cleanup_receipt_value(
     handle_ref: &str,
     action: &str,
-    live_usable: bool,
-    preserve_artifact: bool,
+    live_usability: LiveUsability,
+    artifact_retention: ArtifactRetention,
     evidence_refs: &[String],
 ) -> Result<IoValue> {
     build(molten_capability_authority_core::actions::handle_cleanup_receipt_value(
         handle_ref,
         action,
-        live_usable,
-        preserve_artifact,
+        live_usability,
+        artifact_retention,
         evidence_refs,
     ))
 }
@@ -102,6 +102,6 @@ pub fn parse_handler_profile_admission_receipt(value: &IoValue) -> Result<Handle
 }
 
 pub fn parse_effect_profile_replay_binding(value: &IoValue) -> Result<EffectProfileReplayBinding> {
-    parse(value, molten_capability_authority_core::actions::parse_effect_profile_replay_binding)?
+    parse(value, molten_capability_authority_core::actions::parse_effect_profile_binding)?
         .try_map_value(|_| Ok(value.clone()))
 }

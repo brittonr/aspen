@@ -14,11 +14,11 @@ fn effect_log_parity_binds_acknowledged_observation_to_follow_up_commit() {
     root.create_layout().expect("state layout");
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     seed_head(&storage, &request);
-    let mut store = molten_world_promotion::LocalWorldPromotionStore::open(&storage).expect("promotion store");
+    let mut store = molten_world_promotion::LocalRolloutLedger::open(&storage).expect("promotion store");
 
     let mut current = AdmittedCurrent;
     let mut promotion_receipts = NoopReceipts;
-    let promoted = molten_world_promotion::promote_world(&request, molten_world_promotion::WorldPromotionPorts {
+    let promoted = molten_world_promotion::execute_rollout(&request, molten_world_promotion::RolloutPorts {
         current: &mut current,
         transaction: &mut store,
         receipts: &mut promotion_receipts,
@@ -31,11 +31,11 @@ fn effect_log_parity_binds_acknowledged_observation_to_follow_up_commit() {
     let mut admission = AdmittedDispatch;
     let mut dispatcher = FixedDispatcher(RolloutAttemptObservation::Succeeded(observation_ref.clone()));
     let mut dispatch_receipts = NoopReceipts;
-    let dispatched = molten_world_promotion::dispatch_world_reservation(
+    let dispatched = molten_world_promotion::dispatch_reservation(
         &promoted.plan,
         &reservation.reservation_ref,
         &attempt_ref,
-        molten_world_promotion::WorldDispatchPorts {
+        molten_world_promotion::DispatchPorts {
             transaction: &mut store,
             admission: &mut admission,
             dispatcher: &mut dispatcher,

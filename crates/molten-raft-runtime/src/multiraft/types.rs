@@ -1,12 +1,12 @@
 //! Public configuration, authorization, wire-frame, receipt, and error types for
-//! [`super::MultiRaftNodeHost`].
+//! [`super::GroupClusterManager`].
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 // r[impl molten.consensus.live_raft_static_voter_counts]
 
-/// Configuration for hosting one consensus group inside [`super::MultiRaftNodeHost`].
+/// Configuration for hosting one consensus group inside [`super::GroupClusterManager`].
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MultiRaftGroupConfig {
-    pub routing_key: molten_raft_core::multiraft::MultiRaftRoutingKey,
+pub struct GroupConfig {
+    pub routing_key: molten_raft_core::multiraft::GroupRoutingKey,
     pub node_id: String,
     pub group_name: String,
     pub command_schema: String,
@@ -22,16 +22,13 @@ pub struct MultiRaftGroupConfig {
 pub struct ReconfigAuthorization {
     pub actor_id: String,
     pub capability_ref: String,
-    pub authorized_group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    pub authorized_group_id: molten_raft_core::multiraft::ConsensusGroupId,
 }
 
 impl ReconfigAuthorization {
-    pub fn validate(
-        &self,
-        target_group: molten_raft_core::multiraft::MultiRaftGroupId,
-    ) -> Result<(), MultiRaftRuntimeError> {
+    pub fn validate(&self, target_group: molten_raft_core::multiraft::ConsensusGroupId) -> Result<(), GroupHostError> {
         if self.actor_id.trim().is_empty() {
-            return Err(MultiRaftRuntimeError::UnauthorizedReconfig {
+            return Err(GroupHostError::UnauthorizedReconfig {
                 reason: "reconfiguration actor_id must be non-empty".to_owned(),
             });
         }
@@ -39,12 +36,12 @@ impl ReconfigAuthorization {
             hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
         });
         if !is_valid_ref {
-            return Err(MultiRaftRuntimeError::UnauthorizedReconfig {
+            return Err(GroupHostError::UnauthorizedReconfig {
                 reason: "reconfiguration capability_ref must be a valid blake3 digest".to_owned(),
             });
         }
         if self.authorized_group_id != target_group {
-            return Err(MultiRaftRuntimeError::UnauthorizedReconfig {
+            return Err(GroupHostError::UnauthorizedReconfig {
                 reason: format!(
                     "reconfiguration authorization bound to `{}` cannot modify `{target_group}`",
                     self.authorized_group_id
@@ -59,7 +56,7 @@ impl ReconfigAuthorization {
 /// its content-addressed payloads / dynamic configuration metadata.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScopedWireFrame {
-    pub routing_key: molten_raft_core::multiraft::MultiRaftRoutingKey,
+    pub routing_key: molten_raft_core::multiraft::GroupRoutingKey,
     pub envelope: molten_raft_core::model::ReplicaMessageEnvelope,
     pub command_payloads: std::collections::BTreeMap<String, Vec<u8>>,
     pub config_entries: Vec<molten_raft_core::reconfig::ConfigLogEntry>,
@@ -69,9 +66,9 @@ pub struct ScopedWireFrame {
 
 /// Receipt returned when a dynamic single-server (§4.1) reconfiguration is proposed.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MultiRaftReconfigReceipt {
-    pub group_id: molten_raft_core::multiraft::MultiRaftGroupId,
-    pub routing_key: molten_raft_core::multiraft::MultiRaftRoutingKey,
+pub struct GroupReconfigReceipt {
+    pub group_id: molten_raft_core::multiraft::ConsensusGroupId,
+    pub routing_key: molten_raft_core::multiraft::GroupRoutingKey,
     pub log_index: u64,
     pub term: u64,
     pub config_epoch: u64,
@@ -82,10 +79,10 @@ pub struct MultiRaftReconfigReceipt {
 
 /// Step report emitted after advancing one Multi-Raft group and committing its Redb namespace.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MultiRaftStepReport {
-    pub group_id: molten_raft_core::multiraft::MultiRaftGroupId,
-    pub routing_key: molten_raft_core::multiraft::MultiRaftRoutingKey,
-    pub summary: molten_raft_core::multiraft::MultiRaftGroupSummary,
+pub struct GroupStepReport {
+    pub group_id: molten_raft_core::multiraft::ConsensusGroupId,
+    pub routing_key: molten_raft_core::multiraft::GroupRoutingKey,
+    pub summary: molten_raft_core::multiraft::GroupSummary,
     pub outbound_frames: Vec<ScopedWireFrame>,
     pub effects: Vec<molten_raft_core::model::ReplicaEffect>,
 }
@@ -93,29 +90,29 @@ pub struct MultiRaftStepReport {
 /// Typed errors returned by the Multi-Raft shell and learner catch-up pipeline.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum MultiRaftRuntimeError {
-    Router(molten_raft_core::multiraft::MultiRaftError),
+pub enum GroupHostError {
+    Router(molten_raft_core::multiraft::GroupRouterError),
     Replica(molten_raft_core::denial::ReplicaError),
     Reconfig(molten_raft_core::reconfig::ReconfigError),
-    Runtime(crate::member::RuntimeError),
+    Runtime(crate::member::NodeError),
     MixedProfileDenied {
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
-        expected: molten_raft_core::model::RaftEngineProfile,
-        actual: molten_raft_core::model::RaftEngineProfile,
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
+        expected: molten_raft_core::model::EngineProfile,
+        actual: molten_raft_core::model::EngineProfile,
     },
     CrossGroupFrameDenied {
-        expected_group: molten_raft_core::multiraft::MultiRaftGroupId,
+        expected_group: molten_raft_core::multiraft::ConsensusGroupId,
         expected_binding: String,
         actual_binding: String,
     },
     CrossGenerationDenied {
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
         expected: u64,
         actual: u64,
     },
     StaticProfileForbidsDynamicOp {
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
-        profile: molten_raft_core::model::RaftEngineProfile,
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
+        profile: molten_raft_core::model::EngineProfile,
     },
     UnauthorizedReconfig {
         reason: String,
@@ -147,7 +144,7 @@ pub enum MultiRaftRuntimeError {
     InvalidGroupConfig(String),
 }
 
-impl std::fmt::Display for MultiRaftRuntimeError {
+impl std::fmt::Display for GroupHostError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Router(err) => write!(f, "multiraft router error: {err}"),
@@ -203,28 +200,28 @@ impl std::fmt::Display for MultiRaftRuntimeError {
     }
 }
 
-impl std::error::Error for MultiRaftRuntimeError {}
+impl std::error::Error for GroupHostError {}
 
-impl From<molten_raft_core::multiraft::MultiRaftError> for MultiRaftRuntimeError {
-    fn from(err: molten_raft_core::multiraft::MultiRaftError) -> Self {
+impl From<molten_raft_core::multiraft::GroupRouterError> for GroupHostError {
+    fn from(err: molten_raft_core::multiraft::GroupRouterError) -> Self {
         Self::Router(err)
     }
 }
 
-impl From<molten_raft_core::denial::ReplicaError> for MultiRaftRuntimeError {
+impl From<molten_raft_core::denial::ReplicaError> for GroupHostError {
     fn from(err: molten_raft_core::denial::ReplicaError) -> Self {
         Self::Replica(err)
     }
 }
 
-impl From<molten_raft_core::reconfig::ReconfigError> for MultiRaftRuntimeError {
+impl From<molten_raft_core::reconfig::ReconfigError> for GroupHostError {
     fn from(err: molten_raft_core::reconfig::ReconfigError) -> Self {
         Self::Reconfig(err)
     }
 }
 
-impl From<crate::member::RuntimeError> for MultiRaftRuntimeError {
-    fn from(err: crate::member::RuntimeError) -> Self {
+impl From<crate::member::NodeError> for GroupHostError {
+    fn from(err: crate::member::NodeError) -> Self {
         Self::Runtime(err)
     }
 }

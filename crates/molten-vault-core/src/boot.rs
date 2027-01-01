@@ -150,12 +150,20 @@ const fn empty_approved_machines()
     alloc::collections::BTreeMap::new()
 }
 
+/// Global enforcement mode for [`ApprovedUkiPolicy`].
+#[octet::sealed_enum]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AttestationEnforcement {
+    Required,
+    Permissive,
+}
+
 impl ApprovedUkiPolicy {
-    /// Create an empty UKI policy with explicit global enforcement toggle.
+    /// Create an empty UKI policy with explicit global enforcement mode.
     #[must_use]
-    pub const fn new(require_uki_attestation: bool) -> Self {
+    pub const fn new(enforcement: AttestationEnforcement) -> Self {
         Self {
-            require_uki_attestation,
+            require_uki_attestation: matches!(enforcement, AttestationEnforcement::Required),
             machines: alloc::collections::BTreeMap::new(),
         }
     }

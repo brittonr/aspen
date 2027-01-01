@@ -62,7 +62,7 @@ fn capability(
     let key = adapter.resolve_or_generate(
         crate::fabric_crypto_identity::KeyPurpose::TransportEndpoint,
         &reference("federated-pull-live-transport-key-policy"),
-        true,
+        crate::fabric_crypto_identity::FirstBootKeyGeneration::Allowed,
     )?;
     let secret = adapter.load_transport_secret(&key.handle.handle)?;
     crate::fabric_transport::cross_process::EndpointCapability::from_secret_bytes(

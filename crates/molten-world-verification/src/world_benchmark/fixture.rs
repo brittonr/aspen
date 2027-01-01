@@ -5,14 +5,14 @@ use super::*;
 const ROOT_REFERENCE_BYTES: u64 = 64;
 
 #[derive(Debug, Clone)]
-pub struct DeterministicWorldBenchmarkFixture {
+pub struct DeterministicSuiteHarness {
     pub dataset: PerfDataset,
     pub preparation: PerfPreparationObservation,
     pub snapshot: Option<PerfSnapshotBinding>,
     pub published_records: Vec<String>,
 }
 
-impl WorldBenchmarkDatasetPort for DeterministicWorldBenchmarkFixture {
+impl WorldBenchmarkDatasetPort for DeterministicSuiteHarness {
     fn prepare(
         &mut self,
         _plan: &PerfPlan,
@@ -21,33 +21,33 @@ impl WorldBenchmarkDatasetPort for DeterministicWorldBenchmarkFixture {
     }
 }
 
-impl WorldBenchmarkOperationPort for DeterministicWorldBenchmarkFixture {
+impl WorldBenchmarkOperationPort for DeterministicSuiteHarness {
     fn observe(
         &mut self,
         _plan: &PerfPlan,
         dataset: &PerfDataset,
         operation: PerfOperation,
         _repetition: u32,
-    ) -> molten_node_host::error::Result<WorldBenchmarkOperationObservation> {
-        let facts = fixture_facts(dataset, operation)?;
-        instrument_world_benchmark_facts(operation, &facts)
+    ) -> molten_node_host::error::Result<OperationObservation> {
+        let facts = harness_facts(dataset, operation)?;
+        instrument_suite_facts(operation, &facts)
     }
 }
 
-impl WorldBenchmarkResourcePort for DeterministicWorldBenchmarkFixture {
+impl WorldBenchmarkResourcePort for DeterministicSuiteHarness {
     fn observe_resources(
         &mut self,
         _operation: PerfOperation,
         _repetition: u32,
-    ) -> molten_node_host::error::Result<WorldBenchmarkResourceObservation> {
-        Ok(WorldBenchmarkResourceObservation {
+    ) -> molten_node_host::error::Result<ResourceObservation> {
+        Ok(ResourceObservation {
             duration_nanoseconds: None,
             peak_memory_bytes: None,
         })
     }
 }
 
-impl WorldBenchmarkSnapshotPort for DeterministicWorldBenchmarkFixture {
+impl WorldBenchmarkSnapshotPort for DeterministicSuiteHarness {
     fn observe_snapshot(
         &mut self,
         operation: PerfOperation,
@@ -63,23 +63,23 @@ impl WorldBenchmarkSnapshotPort for DeterministicWorldBenchmarkFixture {
     }
 }
 
-impl WorldBenchmarkReceiptPort for DeterministicWorldBenchmarkFixture {
-    fn publish(&mut self, record: &CanonicalWorldBenchmarkRecord) -> molten_node_host::error::Result<String> {
+impl WorldBenchmarkReceiptPort for DeterministicSuiteHarness {
+    fn publish(&mut self, record: &CanonicalSuiteRecord) -> molten_node_host::error::Result<String> {
         self.published_records.push(record.record_ref.clone());
         Ok(record.record_ref.clone())
     }
 }
 
-fn fixture_facts(
+fn harness_facts(
     dataset: &PerfDataset,
     operation: PerfOperation,
-) -> molten_node_host::error::Result<WorldBenchmarkOperationFacts> {
+) -> molten_node_host::error::Result<SuiteOperationFacts> {
     let unchanged_objects = dataset.object_count.saturating_sub(dataset.changed_objects);
     let mapped_pages = dataset.page_count.saturating_sub(dataset.changed_objects);
     let snapshot_physical = dataset.changed_objects.checked_mul(dataset.page_size_bytes).ok_or_else(|| {
         molten_node_host::error::Failure::invalid_harness("snapshot fixture physical byte count overflow")
     })?;
-    let mut facts = WorldBenchmarkOperationFacts {
+    let mut facts = SuiteOperationFacts {
         adapter_ref: "molten-deterministic-world-benchmark-v1".to_string(),
         logical_bytes: 0,
         physical_bytes_written: 0,

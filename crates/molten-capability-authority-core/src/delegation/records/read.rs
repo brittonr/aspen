@@ -16,7 +16,7 @@ pub(super) fn fields_or<'a>(
     arity: u64,
     denial: &'static str,
 ) -> Result<&'a [PackedValue]> {
-    value.symbol_record_fields(label, arity).ok_or(AuthorityError::Denied(denial))
+    value.symbol_record_fields(label, arity).ok_or(KernelError::Denied(denial))
 }
 
 /// The string in `<{label} "...">`.
@@ -52,7 +52,7 @@ pub(super) fn optional_u64(value: &PackedValue) -> Result<Option<u64>> {
         return Ok(None);
     }
     let Some([inner]) = value.symbol_record_fields("some", 1) else {
-        return Err(AuthorityError::Denied("expected optional u64"));
+        return Err(KernelError::Denied("expected optional u64"));
     };
     required_u64(inner, "optional u64").map(Some)
 }
@@ -91,7 +91,7 @@ pub(super) fn require_schema(value: &PackedValue, expected: &'static str, field:
 
 /// The authority recorded by an `<authority-bound-assertion <authority "..."> value>`, if `value`
 /// is one.
-pub fn bound_authority_ref(value: &PackedValue) -> Option<String> {
+pub fn bound_principal_ref(value: &PackedValue) -> Option<String> {
     let fields = value.symbol_record_fields("authority-bound-assertion", 2)?;
     record_string(&fields[0], "authority").ok()
 }

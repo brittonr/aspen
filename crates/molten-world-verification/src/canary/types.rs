@@ -96,7 +96,7 @@ impl std::error::Error for ShadowUpgradeGateError {}
 
 /// Immutable state descriptor of the live active world.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ActiveWorldSnapshot {
+pub struct ActiveStateSnapshot {
     pub world_id: String,
     pub generation: u64,
     pub prolly_root_digest: String,
@@ -105,7 +105,7 @@ pub struct ActiveWorldSnapshot {
     pub catalog_ref: String,
 }
 
-impl ActiveWorldSnapshot {
+impl ActiveStateSnapshot {
     /// Validate active world snapshot fields fail-closed.
     ///
     /// # Errors

@@ -22,7 +22,7 @@ use crate::limits::*;
 use crate::ordering::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobPlan<V = PackedValue> {
+pub struct WorkflowPlan<V = PackedValue> {
     pub plan_ref: String,
     pub job_ref: String,
     pub request_ref: String,
@@ -32,7 +32,7 @@ pub struct JobPlan<V = PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobProfile<V = PackedValue> {
+pub struct WorkflowProfile<V = PackedValue> {
     pub profile_ref: String,
     pub job_ref: String,
     pub request_ref: String,
@@ -44,7 +44,7 @@ pub struct JobProfile<V = PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobFusionPreview<V = PackedValue> {
+pub struct WorkflowFusionPreview<V = PackedValue> {
     pub fusion_ref: String,
     pub job_ref: String,
     pub request_ref: String,
@@ -53,17 +53,17 @@ pub struct JobFusionPreview<V = PackedValue> {
     pub receipt_value: V,
 }
 
-revalue!(JobPlan { plan_ref, job_ref, request_ref, stage_order } values { value, receipt_value });
-revalue!(JobProfile {
+revalue!(WorkflowPlan { plan_ref, job_ref, request_ref, stage_order } values { value, receipt_value });
+revalue!(WorkflowProfile {
     profile_ref, job_ref, request_ref, stage_count, edge_count, materialization_boundaries
 } values { value, receipt_value });
-revalue!(JobFusionPreview { fusion_ref, job_ref, request_ref, chains } values { value, receipt_value });
+revalue!(WorkflowFusionPreview { fusion_ref, job_ref, request_ref, chains } values { value, receipt_value });
 
 /// The graph and the admitted output request an analysis runs over.
 #[derive(Debug)]
 pub struct AnalysisInput<'a, V, R> {
-    pub dag: &'a JobDag<V>,
-    pub request: &'a JobOutputRequest<R>,
+    pub dag: &'a WorkflowTopology<V>,
+    pub request: &'a OutputRequest<R>,
 }
 
 impl<V, R> Clone for AnalysisInput<'_, V, R> {

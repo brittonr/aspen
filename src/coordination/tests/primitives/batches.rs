@@ -19,7 +19,7 @@ fn local_stale_reads_are_labeled_and_cannot_authorize_mutations() {
     assert_eq!(register.receipt.decision, "pass");
 
     let (auth, resources, policies) = refs();
-    let local_stale_read = coordination_request_value(&CoordinationRequestInput {
+    let local_stale_read = coordination_request_value(&ControlRequestInput {
         service: SERVICE_REGISTRY.to_string(),
         operation: OP_READ.to_string(),
         key: "svc:stale".to_string(),
@@ -39,7 +39,7 @@ fn local_stale_reads_are_labeled_and_cannot_authorize_mutations() {
     assert_eq!(receipt_check(&read.receipt.value, "local-stale-non-authoritative").as_deref(), Some("pass"));
     assert_eq!(receipt_check(&read.receipt.value, "committed-state-bound").as_deref(), Some("diagnostic"));
 
-    let stale_mutation = coordination_request_value(&CoordinationRequestInput {
+    let stale_mutation = coordination_request_value(&ControlRequestInput {
         service: SERVICE_LOCK.to_string(),
         operation: OP_ACQUIRE.to_string(),
         key: "resource:stale".to_string(),
@@ -73,7 +73,7 @@ pub(in super::super) fn mode_request(
     mode: &str,
 ) -> PackedValue {
     let (auth, resources, policies) = refs();
-    coordination_request_value(&CoordinationRequestInput {
+    coordination_request_value(&ControlRequestInput {
         service: service.to_string(),
         operation: operation.to_string(),
         key: key.to_string(),
@@ -154,7 +154,7 @@ fn batch_envelopes_apply_deterministically_and_deny_invalid_batches() {
         Some(record("item", vec![string("batch-one")])),
     );
     let read = request(SERVICE_QUEUE, OP_READ, "queue:batch", "reader", BATCH_READ_SEQUENCE, None);
-    let batch = coordination_batch_envelope_value(&CoordinationBatchEnvelopeInput {
+    let batch = coordination_batch_envelope_value(&ControlBatchEnvelopeInput {
         batch_id_ref: fixture_ref("batch-pass"),
         compare_state_ref: Some(initial_state.state_ref.clone()),
         requests: vec![enqueue.clone(), read],
@@ -169,7 +169,7 @@ fn batch_envelopes_apply_deterministically_and_deny_invalid_batches() {
 
     let mut duplicate_runtime = runtime();
     let before_duplicate = snapshot_from_state(&duplicate_runtime.state).expect("before duplicate");
-    let duplicate_batch = coordination_batch_envelope_value(&CoordinationBatchEnvelopeInput {
+    let duplicate_batch = coordination_batch_envelope_value(&ControlBatchEnvelopeInput {
         batch_id_ref: fixture_ref("batch-duplicate"),
         compare_state_ref: Some(before_duplicate.state_ref.clone()),
         requests: vec![enqueue.clone(), enqueue],
@@ -184,7 +184,7 @@ fn batch_envelopes_apply_deterministically_and_deny_invalid_batches() {
         before_duplicate.state_ref
     );
 
-    let stale_compare_batch = coordination_batch_envelope_value(&CoordinationBatchEnvelopeInput {
+    let stale_compare_batch = coordination_batch_envelope_value(&ControlBatchEnvelopeInput {
         batch_id_ref: fixture_ref("batch-stale-compare"),
         compare_state_ref: Some(fixture_ref("stale-state")),
         requests: vec![request(

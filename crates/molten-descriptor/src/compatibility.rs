@@ -1,15 +1,15 @@
 use super::codec::*;
 use super::*;
 
-pub fn parse_compatibility(value: &IoValue) -> Result<Compatibility> {
+pub fn parse_admission(value: &IoValue) -> Result<Compatibility> {
     let fields = value
         .collect_simple_record("schema-compatibility-v1", Some(9))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <schema-compatibility-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <schema-compatibility-v1 ...>"))?;
     require_schema(&fields[0], molten_preserves_shell::SCHEMA_COMPATIBILITY_SCHEMA, "schema compatibility")?;
     let checks = parse_checks(&fields[8])?;
     require_check(&checks, "unique-not-structural-by-default", "schema compatibility")?;
-    let expected = parse_compatibility_identity(&fields[2], "expected")?;
-    let actual = parse_compatibility_identity(&fields[3], "actual")?;
+    let expected = parse_schema_identity(&fields[2], "expected")?;
+    let actual = parse_schema_identity(&fields[3], "actual")?;
     Ok(Compatibility {
         compatibility_ref: canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -23,47 +23,30 @@ pub fn parse_compatibility(value: &IoValue) -> Result<Compatibility> {
     })
 }
 
-pub fn compatibility_admits_storage(
-    value: &IoValue,
-    expected_schema_ref: &str,
-    actual_schema_ref: &str,
-) -> Result<bool> {
-    compatibility_admits_scope(value, expected_schema_ref, actual_schema_ref, "typed storage request")
+pub fn admits_storage(value: &IoValue, expected_schema_ref: &str, actual_schema_ref: &str) -> Result<bool> {
+    admits_scope(value, expected_schema_ref, actual_schema_ref, "typed storage request")
 }
 
-pub fn compatibility_admits_protocol_payload(
-    value: &IoValue,
-    expected_schema_ref: &str,
-    actual_schema_ref: &str,
-) -> Result<bool> {
-    compatibility_admits_scope(value, expected_schema_ref, actual_schema_ref, "protocol payload request")
+pub fn admits_protocol_payload(value: &IoValue, expected_schema_ref: &str, actual_schema_ref: &str) -> Result<bool> {
+    admits_scope(value, expected_schema_ref, actual_schema_ref, "protocol payload request")
 }
 
-pub fn compatibility_admits_effect_schema(
-    value: &IoValue,
-    expected_schema_ref: &str,
-    actual_schema_ref: &str,
-) -> Result<bool> {
-    compatibility_admits_scope(value, expected_schema_ref, actual_schema_ref, "effect schema request")
+pub fn admits_effect_schema(value: &IoValue, expected_schema_ref: &str, actual_schema_ref: &str) -> Result<bool> {
+    admits_scope(value, expected_schema_ref, actual_schema_ref, "effect schema request")
 }
 
-pub fn compatibility_admits_policy_contract_schema(
+pub fn admits_policy_contract_schema(
     value: &IoValue,
     expected_schema_ref: &str,
     actual_schema_ref: &str,
 ) -> Result<bool> {
-    compatibility_admits_scope(value, expected_schema_ref, actual_schema_ref, "policy contract schema request")
+    admits_scope(value, expected_schema_ref, actual_schema_ref, "policy contract schema request")
 }
 
-fn compatibility_admits_scope(
-    value: &IoValue,
-    expected_schema_ref: &str,
-    actual_schema_ref: &str,
-    context: &str,
-) -> Result<bool> {
-    let parsed = parse_compatibility(value)?;
+fn admits_scope(value: &IoValue, expected_schema_ref: &str, actual_schema_ref: &str, context: &str) -> Result<bool> {
+    let parsed = parse_admission(value)?;
     if parsed.expected_schema_ref != expected_schema_ref || parsed.actual_schema_ref != actual_schema_ref {
-        return Err(MoltenError::invalid_harness(format!("schema compatibility refs do not match {context}")));
+        return Err(Failure::invalid_harness(format!("schema compatibility refs do not match {context}")));
     }
     Ok(matches!(
         parsed.decision.as_str(),
@@ -75,9 +58,9 @@ fn compatibility_admits_scope(
     ))
 }
 
-pub fn compatibility_receipt_value(operation: &str, compatibility_value: &IoValue) -> Result<IoValue> {
+pub fn admission_receipt_value(operation: &str, compatibility_value: &IoValue) -> Result<IoValue> {
     validate_non_empty(operation, "schema compatibility receipt operation")?;
-    let compatibility = parse_compatibility(compatibility_value)?;
+    let compatibility = parse_admission(compatibility_value)?;
     let decision = if matches!(
         compatibility.decision.as_str(),
         DECISION_EXACT_ARTIFACT_MATCH
@@ -101,10 +84,10 @@ pub fn compatibility_receipt_value(operation: &str, compatibility_value: &IoValu
     ]))
 }
 
-pub fn parse_compatibility_receipt(value: &IoValue) -> Result<CompatibilityReceipt> {
+pub fn parse_admission_receipt(value: &IoValue) -> Result<CompatibilityReceipt> {
     let fields = value
         .collect_simple_record("schema-compatibility-receipt-v1", Some(7))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <schema-compatibility-receipt-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <schema-compatibility-receipt-v1 ...>"))?;
     require_schema(
         &fields[0],
         molten_preserves_shell::SCHEMA_COMPATIBILITY_RECEIPT_SCHEMA,
@@ -128,7 +111,7 @@ pub fn search_registry_by_fingerprint_with_chunk_store(
 ) -> Result<Vec<Identity>> {
     validate_ref(fingerprint, "schema structural fingerprint")?;
     let mut matches = Vec::new();
-    for artifact in molten_artifacts::list_artifacts(registry_root, Some("schema-identity"))? {
+    for artifact in molten_artifacts::list_entries(registry_root, Some("schema-identity"))? {
         let payload =
             molten_artifacts::read_payload_with_chunk_store(registry_root, &artifact.artifact_ref, chunk_store)?;
         if let Ok(identity) = parse_identity(&payload)
@@ -141,7 +124,7 @@ pub fn search_registry_by_fingerprint_with_chunk_store(
     Ok(matches)
 }
 
-pub(super) fn compatibility_decision(input: &CompatibilityInput) -> Result<String> {
+pub(super) fn evaluate_decision(input: &CompatibilityInput) -> Result<String> {
     if input.deny_by_policy {
         return Ok(DECISION_DENIED_BY_POLICY.to_string());
     }
@@ -179,7 +162,7 @@ pub(super) fn compatibility_decision(input: &CompatibilityInput) -> Result<Strin
 
 pub(super) fn normalize_record_shape(fields: &Record<Value<IoValue>>) -> Result<IoValue> {
     if fields.len() != 3 {
-        return Err(MoltenError::invalid_harness("record shape expects label and field sequence"));
+        return Err(Failure::invalid_harness("record shape expects label and field sequence"));
     }
     let label = required_string(&fields[1], "record shape label")?;
     let field_items = required_sequence(&fields[2], "record shape fields")?;
@@ -193,7 +176,7 @@ pub(super) fn normalize_record_shape(fields: &Record<Value<IoValue>>) -> Result<
 
 pub(super) fn normalize_field_shape(fields: &Record<Value<IoValue>>) -> Result<IoValue> {
     if fields.len() != 3 {
-        return Err(MoltenError::invalid_harness("field shape expects name and nested shape"));
+        return Err(Failure::invalid_harness("field shape expects name and nested shape"));
     }
     Ok(record("shape", vec![
         string("field"),
@@ -204,14 +187,14 @@ pub(super) fn normalize_field_shape(fields: &Record<Value<IoValue>>) -> Result<I
 
 pub(super) fn normalize_unary_shape(kind: &'static str, fields: &Record<Value<IoValue>>) -> Result<IoValue> {
     if fields.len() != 2 {
-        return Err(MoltenError::invalid_harness(format!("{kind} shape expects one nested shape")));
+        return Err(Failure::invalid_harness(format!("{kind} shape expects one nested shape")));
     }
     Ok(record("shape", vec![string(kind), normalize_shape(&value_to_iovalue(&fields[1]))?]))
 }
 
 pub(super) fn normalize_binary_shape(kind: &'static str, fields: &Record<Value<IoValue>>) -> Result<IoValue> {
     if fields.len() != 3 {
-        return Err(MoltenError::invalid_harness(format!("{kind} shape expects two nested shapes")));
+        return Err(Failure::invalid_harness(format!("{kind} shape expects two nested shapes")));
     }
     Ok(record("shape", vec![
         string(kind),
@@ -220,7 +203,7 @@ pub(super) fn normalize_binary_shape(kind: &'static str, fields: &Record<Value<I
     ]))
 }
 
-pub(super) fn compatibility_identity_record(label: &'static str, identity: &Identity) -> IoValue {
+pub(super) fn schema_identity_record(label: &'static str, identity: &Identity) -> IoValue {
     record(label, vec![
         string(&identity.identity_ref),
         string(&identity.schema_ref),
@@ -230,7 +213,7 @@ pub(super) fn compatibility_identity_record(label: &'static str, identity: &Iden
     ])
 }
 
-fn parse_compatibility_identity(value: &Value<IoValue>, label: &str) -> Result<(String, String)> {
+fn parse_schema_identity(value: &Value<IoValue>, label: &str) -> Result<(String, String)> {
     let value = value_to_iovalue(value);
     let fields = simple_record(&value, label, 5)?;
     Ok((

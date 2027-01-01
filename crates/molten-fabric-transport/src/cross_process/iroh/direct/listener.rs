@@ -3,23 +3,23 @@ use super::*;
 impl Acceptor {
     // r[impl molten.fabric_transport.direct_lan]
     // r[impl molten.fabric_transport.receive_gate]
-    pub async fn bind(config: Config) -> molten_transport_fabric::fabric::FabricPortResult<Self> {
+    pub async fn bind(config: Config) -> molten_transport_fabric::fabric::BoundaryResult<Self> {
         validate_direct_stream_bounds(&config.listener.profile.profile, &config.listener.protocol, &config.bounds)
-            .map_err(|issue| molten_transport_fabric::fabric::FabricPortError::malformed(issue.code()))?;
+            .map_err(|issue| molten_transport_fabric::fabric::BoundaryError::malformed(issue.code()))?;
         validate_bind(config.listener.bind_addr)?;
         if config.peer.remote_role != EndpointParticipantRole::Client {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "direct listener requires the client peer role",
             ));
         }
         if config.peer.peer_context_ref != config.listener.expected_peer_context_ref {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 DirectStreamIssue::WrongContext.code(),
             ));
         }
         config.peer.endpoint_id.parse::<iroh::EndpointId>().map_err(port_error)?;
         let gate = ReceiveGate::new(config.receive_budget)
-            .map_err(|deny| molten_transport_fabric::fabric::FabricPortError::malformed(deny.code()))?;
+            .map_err(|deny| molten_transport_fabric::fabric::BoundaryError::malformed(deny.code()))?;
         let initial_tick = config.listener.observed_tick;
         let inner = Listener::bind_admitted(config.listener, Some(&config.bounds)).await.map_err(port_error)?;
         Ok(Self {
@@ -37,20 +37,20 @@ impl Acceptor {
         self.inner.handoff()
     }
 
-    pub fn begin_drain(&mut self) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+    pub fn begin_drain(&mut self) -> molten_transport_fabric::fabric::BoundaryResult<()> {
         self.begin_drain_with_reason(ListenerDrainReason::OperatorRequest)
     }
 
     pub fn begin_drain_with_reason(
         &mut self,
         reason: ListenerDrainReason,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<()> {
         self.inner.state =
             apply_cross_process_listener_command(&self.inner.state, &CrossProcessListenerCommand::BeginDrain {
                 reason,
             })
             .map_err(|issues| {
-                molten_transport_fabric::fabric::FabricPortError::malformed(format!("direct drain denied: {issues:?}"))
+                molten_transport_fabric::fabric::BoundaryError::malformed(format!("direct drain denied: {issues:?}"))
             })?
             .next;
         self.inner.endpoint.set_alpns(Vec::new());
@@ -65,7 +65,7 @@ impl Acceptor {
         request: DirectStreamRequest,
         service: &mut S,
         mut cancel: tokio::sync::watch::Receiver<bool>,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Evidence> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Evidence> {
         validate_request(&request, &self.inner.protocol)?;
         let started = (self.clock)();
         let contract = contract_ref(&self.inner.profile, &self.inner.protocol, &self.bounds)?;
@@ -167,7 +167,7 @@ impl Acceptor {
         contract: &str,
         terminal: DirectStreamTerminal,
         mut state: AcceptState,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Evidence> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Evidence> {
         let is_reset = terminal != DirectStreamTerminal::Clean && state.connection.is_some();
         let grace = std::time::Duration::from_millis(self.bounds.cleanup_timeout_ms);
         let mut is_cleanup = true;
@@ -208,7 +208,7 @@ impl Acceptor {
     pub async fn drain_and_close(
         self,
         reason: ListenerDrainReason,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<ListenerCleanup> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<ListenerCleanup> {
         let grace = std::time::Duration::from_millis(self.bounds.cleanup_timeout_ms);
         tokio::time::timeout(grace, async move {
             if self.inner.state.phase == CrossProcessListenerPhase::Draining {
@@ -218,7 +218,7 @@ impl Acceptor {
             }
         })
         .await
-        .map_err(|_| molten_transport_fabric::fabric::FabricPortError::Timeout {
+        .map_err(|_| molten_transport_fabric::fabric::BoundaryError::Timeout {
             message: "direct listener cleanup deadline elapsed".to_owned(),
         })?
     }

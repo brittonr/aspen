@@ -28,7 +28,7 @@ impl JoinTokenLedger {
     /// Create a fresh empty ledger bound to `(cluster_id, cluster_secret_ref)`.
     ///
     /// # Errors
-    /// Returns [`crate::denial::AuthorityError`] if `cluster_id` or `cluster_secret_ref` is
+    /// Returns [`crate::denial::KernelError`] if `cluster_id` or `cluster_secret_ref` is
     /// invalid.
     pub fn new(cluster_id: &str, cluster_secret_ref: &str) -> crate::denial::Result<Self> {
         validate_join_slug("cluster_id", cluster_id)?;
@@ -69,7 +69,7 @@ impl JoinTokenLedger {
     /// digest, expiry, replay (duplicate `token_id` or `nonce_blake3`), or capacity overflow.
     ///
     /// # Errors
-    /// Returns [`crate::denial::AuthorityError`] on any security check failure without mutating the
+    /// Returns [`crate::denial::KernelError`] on any security check failure without mutating the
     /// ledger.
     pub fn redeem(
         &mut self,
@@ -79,20 +79,20 @@ impl JoinTokenLedger {
     ) -> crate::denial::Result<JoinTokenRedemption> {
         validate_join_slug("node_id", node_id)?;
         if token.cluster_id != self.cluster_id {
-            return Err(crate::denial::AuthorityError::Denied("cluster join token belongs to a different cluster"));
+            return Err(crate::denial::KernelError::Denied("cluster join token belongs to a different cluster"));
         }
         token.verify_integrity(&self.cluster_secret_ref)?;
         if now_epoch >= token.expires_at_epoch {
-            return Err(crate::denial::AuthorityError::Denied("cluster join token has expired"));
+            return Err(crate::denial::KernelError::Denied("cluster join token has expired"));
         }
         if self.redeemed_by_id.contains_key(&token.token_id) {
-            return Err(crate::denial::AuthorityError::Denied("cluster join token has already been redeemed"));
+            return Err(crate::denial::KernelError::Denied("cluster join token has already been redeemed"));
         }
         if self.redeemed_nonces.contains(&token.nonce_blake3) {
-            return Err(crate::denial::AuthorityError::Denied("cluster join token nonce replay detected"));
+            return Err(crate::denial::KernelError::Denied("cluster join token nonce replay detected"));
         }
         if self.redeemed_by_id.len() >= MAX_REDEEMED_JOIN_TOKENS {
-            return Err(crate::denial::AuthorityError::Denied("cluster join token redemption ledger is full"));
+            return Err(crate::denial::KernelError::Denied("cluster join token redemption ledger is full"));
         }
 
         let receipt = JoinTokenRedemption {
@@ -112,22 +112,22 @@ impl JoinTokenLedger {
     /// Re-hydrate a previously persisted redemption record (for shell restart recovery).
     ///
     /// # Errors
-    /// Returns [`crate::denial::AuthorityError`] on cluster mismatch, malformed record, or replay.
+    /// Returns [`crate::denial::KernelError`] on cluster mismatch, malformed record, or replay.
     pub fn record_persisted_redemption(&mut self, redemption: JoinTokenRedemption) -> crate::denial::Result<()> {
         validate_join_slug("token_id", &redemption.token_id)?;
         validate_join_slug("node_id", &redemption.node_id)?;
         if redemption.cluster_id != self.cluster_id {
-            return Err(crate::denial::AuthorityError::Denied("persisted redemption belongs to a different cluster"));
+            return Err(crate::denial::KernelError::Denied("persisted redemption belongs to a different cluster"));
         }
         check_canonical_ref(&redemption.nonce_blake3, "nonce_blake3")?;
         check_canonical_ref(&redemption.token_digest_blake3, "token_digest_blake3")?;
         if self.redeemed_by_id.contains_key(&redemption.token_id)
             || self.redeemed_nonces.contains(&redemption.nonce_blake3)
         {
-            return Err(crate::denial::AuthorityError::Denied("duplicate persisted join token redemption"));
+            return Err(crate::denial::KernelError::Denied("duplicate persisted join token redemption"));
         }
         if self.redeemed_by_id.len() >= MAX_REDEEMED_JOIN_TOKENS {
-            return Err(crate::denial::AuthorityError::Denied("cluster join token redemption ledger is full"));
+            return Err(crate::denial::KernelError::Denied("cluster join token redemption ledger is full"));
         }
         self.redeemed_nonces.insert(redemption.nonce_blake3.clone());
         self.redeemed_by_id.insert(redemption.token_id.clone(), redemption);

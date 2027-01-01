@@ -36,7 +36,8 @@ impl OtlpSpanRecord {
     pub fn from_turn_cause(input: TurnCauseSpanInput<'_>) -> Self {
         let incarnation = input.cause.actor_incarnation();
         let causal_parent_ref = input.cause.causal_parent_ref();
-        let w3c_traceparent = causal_parent_ref.and_then(|parent| parent.to_w3c_traceparent(true).ok());
+        let w3c_traceparent = causal_parent_ref
+            .and_then(|parent| parent.to_w3c_traceparent(molten_dataspace_core::journal::TraceSampling::Sampled).ok());
         Self {
             span_name: input.span_name,
             node_id: input.node_id,

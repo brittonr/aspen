@@ -8,8 +8,8 @@
 //! submission straight to the base engine as the original path would. An active service drives the
 //! node's effects in order: sends, base proposals, deliveries, and evidence.
 
-type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
-type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
+type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
+type Descriptor = molten_fastpath_core::acceleration::blueprint::ProfileDescriptor;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Payload = molten_fastpath_core::acceleration::ledger::EvidencePayload;
 

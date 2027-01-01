@@ -99,7 +99,7 @@ mod tests {
 
     // r[verify molten.trust.noble_admit_core_and_pinned_trust_root]
     #[test]
-    fn runtime_policy_shell_admits_pinned_v2_and_rejects_self_signed_mismatch_and_legacy_json() {
+    fn source_gate_admits_pinned_v2_and_rejects_self_signed_mismatch_and_legacy_json() {
         let operator_key = test_signing_key(0x41);
         let attacker_key = test_signing_key(0x99);
         let roots = pinned_root_set();

@@ -88,7 +88,7 @@ fn hegel_worker_request_identity_recorded_replay_and_no_source_state(tc: hegel::
     let peer_bootstrap_ref = test_ref(&format!("worker-bootstrap-{salt}"));
     let identity_ref = test_ref(&format!("worker-node-{salt}"));
     let evidence = vec![sync_ref.clone(), admission_ref.clone(), execution_request_ref.clone()];
-    let first = job_worker_request_value(JobWorkerRequestValueInput {
+    let first = job_worker_request_value(WorkerRequestValueInput {
         job_ref: &job_ref,
         target_peer: "peer:b",
         stage_ids: &["stage".to_string()],

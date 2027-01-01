@@ -5,8 +5,8 @@ pub(in crate::verdict) use self::loader::*;
 
 pub(in crate::verdict) fn parse_effective_command(
     command: &str,
-    workspace_config: &WorkspaceOctetConfig,
-) -> std::result::Result<EffectiveOctetCommand, String> {
+    workspace_config: &WorkspaceLintConfig,
+) -> std::result::Result<EffectiveLintCommand, String> {
     let mut tokens = Vec::with_capacity(MAX_OCTET_COMMAND_TOKENS.min(command.len()));
     for token in command.split_whitespace() {
         if tokens.len() >= MAX_OCTET_COMMAND_TOKENS {
@@ -66,7 +66,7 @@ pub(in crate::verdict) fn parse_effective_command(
     let cargo_check_args = cargo_check_slice
         .map(|slice| slice.iter().map(|arg| (*arg).to_string()).collect())
         .unwrap_or_else(|| workspace_config.cargo_check_args.clone());
-    Ok(EffectiveOctetCommand {
+    Ok(EffectiveLintCommand {
         scope_args,
         cargo_check_args,
         output_format: output_format.to_string(),
@@ -81,10 +81,10 @@ pub(in crate::verdict) fn option_with_inline_value(token: &str) -> bool {
     token.starts_with("--artifact-dir=") || token.starts_with("--baseline=") || token.starts_with("--write-baseline=")
 }
 
-pub(in crate::verdict) fn load_workspace_octet_config(
+pub(in crate::verdict) fn load_workspace_lint_config(
     source: &str,
     manifest_path: &Path,
-) -> std::result::Result<WorkspaceOctetConfig, String> {
+) -> std::result::Result<WorkspaceLintConfig, String> {
     let document = source
         .parse::<toml::Table>()
         .map_err(|error| format!("parse {}: {error}", manifest_path.display()))?;
@@ -96,7 +96,7 @@ pub(in crate::verdict) fn load_workspace_octet_config(
         .and_then(|metadata| metadata.get("octet"))
         .and_then(toml::Value::as_table)
         .ok_or_else(|| format!("missing [workspace.metadata.octet] in {}", manifest_path.display()))?;
-    Ok(WorkspaceOctetConfig {
+    Ok(WorkspaceLintConfig {
         default_scope: string_array_field(octet, "default_scope", manifest_path)?,
         cargo_check_args: string_array_field(octet, "cargo_check_args", manifest_path)?,
     })
@@ -123,20 +123,20 @@ pub(in crate::verdict) fn string_array_field(
 }
 
 #[derive(serde::Serialize)]
-pub(in crate::verdict) struct OctetConfigHashPayload<'a> {
+pub(in crate::verdict) struct LintConfigHashPayload<'a> {
     pub(in crate::verdict) effective_cargo_check_args: &'a [String],
     pub(in crate::verdict) effective_scope_args: &'a [String],
-    pub(in crate::verdict) files: &'a [OctetFileHashEntry],
+    pub(in crate::verdict) files: &'a [LintFileHashEntry],
 }
 
 #[derive(serde::Serialize)]
-pub(in crate::verdict) struct OctetFileHashEntry {
+pub(in crate::verdict) struct LintFileHashEntry {
     pub(in crate::verdict) hash: Option<String>,
     pub(in crate::verdict) path: String,
 }
 
 #[derive(serde::Serialize)]
-pub(in crate::verdict) struct OctetProfileHashPayload<'a> {
+pub(in crate::verdict) struct LintProfileHashPayload<'a> {
     pub(in crate::verdict) cargo_check_args: &'a [String],
     pub(in crate::verdict) config_hash: &'a str,
     pub(in crate::verdict) output_format: &'a str,
@@ -144,11 +144,11 @@ pub(in crate::verdict) struct OctetProfileHashPayload<'a> {
 }
 
 pub(in crate::verdict) fn current_config_hash(
-    files: &[OctetFileHashEntry],
+    files: &[LintFileHashEntry],
     scope_args: &[String],
     cargo_check_args: &[String],
 ) -> std::result::Result<String, String> {
-    let payload = octet_config_hash_payload(files, scope_args, cargo_check_args)?;
+    let payload = lint_config_hash_payload(files, scope_args, cargo_check_args)?;
     Ok(b3_full_hash(&payload))
 }
 
@@ -158,17 +158,17 @@ pub(in crate::verdict) fn current_profile_hash(
     output_format: &str,
     config_hash: &str,
 ) -> std::result::Result<String, String> {
-    let payload = octet_profile_hash_payload(scope_args, cargo_check_args, output_format, config_hash)?;
+    let payload = lint_profile_hash_payload(scope_args, cargo_check_args, output_format, config_hash)?;
     Ok(b3_full_hash(&payload))
 }
 
-pub(in crate::verdict) fn octet_profile_hash_payload(
+pub(in crate::verdict) fn lint_profile_hash_payload(
     scope_args: &[String],
     cargo_check_args: &[String],
     output_format: &str,
     config_hash: &str,
 ) -> std::result::Result<String, String> {
-    serde_json::to_string(&OctetProfileHashPayload {
+    serde_json::to_string(&LintProfileHashPayload {
         cargo_check_args,
         config_hash,
         output_format,
@@ -177,12 +177,12 @@ pub(in crate::verdict) fn octet_profile_hash_payload(
     .map_err(|error| format!("serialize Octet profile hash payload: {error}"))
 }
 
-pub(in crate::verdict) fn octet_config_hash_payload(
-    files: &[OctetFileHashEntry],
+pub(in crate::verdict) fn lint_config_hash_payload(
+    files: &[LintFileHashEntry],
     scope_args: &[String],
     cargo_check_args: &[String],
 ) -> std::result::Result<String, String> {
-    serde_json::to_string(&OctetConfigHashPayload {
+    serde_json::to_string(&LintConfigHashPayload {
         effective_cargo_check_args: cargo_check_args,
         effective_scope_args: scope_args,
         files,
@@ -193,5 +193,5 @@ pub(in crate::verdict) fn octet_config_hash_payload(
 pub(in crate::verdict) struct WorkspaceSnapshot {
     pub(in crate::verdict) manifest_path: PathBuf,
     pub(in crate::verdict) manifest: String,
-    pub(in crate::verdict) files: Vec<OctetFileHashEntry>,
+    pub(in crate::verdict) files: Vec<LintFileHashEntry>,
 }

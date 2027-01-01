@@ -1,8 +1,8 @@
-//! Transactional Raft command application for [`VaultStateMachine`].
+//! Transactional Raft command application for [`CatalogStateMachine`].
 
 mod governance;
 
-impl super::VaultStateMachine {
+impl super::CatalogStateMachine {
     /// Deterministically apply one Raft-committed command at `(log_index, term)`.
     ///
     /// Enforces strict monotonic `(term, log_index)` fencing and transactional state mutation: if
@@ -15,8 +15,8 @@ impl super::VaultStateMachine {
         &mut self,
         log_index: u64,
         term: u64,
-        cmd: super::VaultLogCommand,
-    ) -> core::result::Result<super::VaultApplyOutcome, crate::identity::SecretError> {
+        cmd: super::CatalogLogCommand,
+    ) -> core::result::Result<super::CatalogApplyOutcome, crate::identity::SecretError> {
         if log_index == 0 {
             return Err(crate::identity::SecretError::validation("Raft log_index must be >= 1"));
         }
@@ -48,10 +48,10 @@ impl super::VaultStateMachine {
         &mut self,
         log_index: u64,
         term: u64,
-        cmd: super::VaultLogCommand,
-    ) -> core::result::Result<super::VaultApplyOutcome, crate::identity::SecretError> {
+        cmd: super::CatalogLogCommand,
+    ) -> core::result::Result<super::CatalogApplyOutcome, crate::identity::SecretError> {
         match cmd {
-            super::VaultLogCommand::PutSecret {
+            super::CatalogLogCommand::PutSecret {
                 id,
                 envelope,
                 acl,
@@ -65,16 +65,16 @@ impl super::VaultStateMachine {
                     actor: &actor,
                     now_ms,
                 })?;
-                Ok(super::VaultApplyOutcome::SecretPut(note))
+                Ok(super::CatalogApplyOutcome::SecretPut(note))
             }
-            super::VaultLogCommand::RotateKek {
+            super::CatalogLogCommand::RotateKek {
                 new_kek_epoch,
                 new_kek_commitment_blake3,
                 actor,
                 reason,
                 now_ms,
             } => self.apply_rotate_kek(new_kek_epoch, new_kek_commitment_blake3, actor, reason, now_ms),
-            super::VaultLogCommand::RevokePrincipal {
+            super::CatalogLogCommand::RevokePrincipal {
                 principal,
                 grant_id,
                 actor,
@@ -89,8 +89,8 @@ impl super::VaultStateMachine {
                 reason,
                 now_ms,
             }),
-            super::VaultLogCommand::RecordBreakGlass { receipt } => self.apply_record_break_glass(receipt),
-            super::VaultLogCommand::RegisterCustodianShare {
+            super::CatalogLogCommand::RecordBreakGlass { receipt } => self.apply_record_break_glass(receipt),
+            super::CatalogLogCommand::RegisterCustodianShare {
                 custodian_id,
                 share_index,
                 kek_epoch,
@@ -115,7 +115,7 @@ impl super::VaultStateMachine {
         actor: alloc::string::String,
         reason: alloc::string::String,
         now_ms: u64,
-    ) -> core::result::Result<super::VaultApplyOutcome, crate::identity::SecretError> {
+    ) -> core::result::Result<super::CatalogApplyOutcome, crate::identity::SecretError> {
         crate::identity::validate_actor(&actor)?;
         crate::identity::validate_reason(&reason)?;
         super::validate_commitment_hex(&new_kek_commitment_blake3, "new_kek_commitment_blake3")?;
@@ -160,7 +160,7 @@ impl super::VaultStateMachine {
             unit: None,
             actor: Some(actor),
         });
-        Ok(super::VaultApplyOutcome::KekRotated {
+        Ok(super::CatalogApplyOutcome::KekRotated {
             kek_epoch: new_kek_epoch,
             kek_commitment_blake3: new_kek_commitment_blake3,
             cleared_break_glass_flag: is_cleared_break_glass_flag,
@@ -170,7 +170,7 @@ impl super::VaultStateMachine {
     fn apply_register_custodian_share(
         &mut self,
         entry: super::RegisteredCustodianShare,
-    ) -> core::result::Result<super::VaultApplyOutcome, crate::identity::SecretError> {
+    ) -> core::result::Result<super::CatalogApplyOutcome, crate::identity::SecretError> {
         entry.validate(&self.custody_policy)?;
         for (other_custodian, existing) in &self.custodian_shares {
             if other_custodian != &entry.custodian_id
@@ -200,6 +200,6 @@ impl super::VaultStateMachine {
             unit: None,
             actor: Some(actor),
         });
-        Ok(super::VaultApplyOutcome::CustodianShareRegistered(entry))
+        Ok(super::CatalogApplyOutcome::CustodianShareRegistered(entry))
     }
 }

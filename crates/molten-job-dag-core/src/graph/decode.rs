@@ -15,13 +15,13 @@ const DAG_ARITY: u64 = 10;
 /// edges and output roots name nodes, the topology is acyclic under `oracle`, and a
 /// selected-sequence graph is admitted by `sequences` and declares no effects.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn parse_job_dag_value(
+pub fn parse_workflow_value(
     value: &PackedValue,
     oracle: &impl crate::ordering::DependencyOracle,
     sequences: &impl SequenceAdmission,
     order: &impl AmbientTokenOrder,
-) -> Result<JobDag> {
-    let (fields, is_selected) = dag_fields(value)?;
+) -> Result<WorkflowTopology> {
+    let (fields, is_selected) = workflow_fields(value)?;
     let schema = if is_selected {
         SEQUENCE_SCHEMA
     } else {
@@ -30,7 +30,7 @@ pub fn parse_job_dag_value(
     require_schema(&fields[0], schema, "job dag")?;
     let version = record_string(&fields[1], "version")?;
     if version != if is_selected { SEQUENCE_VERSION } else { "v1" } {
-        return Err(JobDagError::rejected(format!("unsupported job dag version {version}")));
+        return Err(WorkflowError::rejected(format!("unsupported job dag version {version}")));
     }
     let nodes = parse_node_sequence(&fields[2], order)?;
     let node_ids = unique_node_ids(&nodes)?;
@@ -50,7 +50,7 @@ pub fn parse_job_dag_value(
             fields,
         })?;
     }
-    Ok(JobDag {
+    Ok(WorkflowTopology {
         job_ref: canonical_hash(value),
         version,
         nodes,
@@ -64,36 +64,36 @@ pub fn parse_job_dag_value(
     })
 }
 
-fn dag_fields(value: &PackedValue) -> Result<(&[PackedValue], bool)> {
+fn workflow_fields(value: &PackedValue) -> Result<(&[PackedValue], bool)> {
     if let Some(fields) = value.symbol_record_fields(SEQUENCE_LABEL, DAG_ARITY) {
         return Ok((fields, true));
     }
     value
         .symbol_record_fields("job-dag-v1", DAG_ARITY)
         .map(|fields| (fields, false))
-        .ok_or_else(|| JobDagError::rejected("expected versioned job dag"))
+        .ok_or_else(|| WorkflowError::rejected("expected versioned job dag"))
 }
 
-fn unique_node_ids(nodes: &[JobNode]) -> Result<alloc::collections::BTreeSet<String>> {
+fn unique_node_ids(nodes: &[StageNode]) -> Result<alloc::collections::BTreeSet<String>> {
     if nodes.is_empty() {
-        return Err(JobDagError::rejected("job dag requires at least one node"));
+        return Err(WorkflowError::rejected("job dag requires at least one node"));
     }
     let mut node_ids = alloc::collections::BTreeSet::new();
     for node in nodes {
         if !node_ids.insert(node.id.clone()) {
-            return Err(JobDagError::rejected(format!("duplicate job node id {}", node.id)));
+            return Err(WorkflowError::rejected(format!("duplicate job node id {}", node.id)));
         }
     }
     Ok(node_ids)
 }
 
-fn ensure_edges_name_nodes(edges: &[JobEdge], node_ids: &alloc::collections::BTreeSet<String>) -> Result<()> {
+fn ensure_edges_name_nodes(edges: &[StageEdge], node_ids: &alloc::collections::BTreeSet<String>) -> Result<()> {
     for edge in edges {
         if !node_ids.contains(&edge.from_node) {
-            return Err(JobDagError::rejected(format!("job edge from unknown node {}", edge.from_node)));
+            return Err(WorkflowError::rejected(format!("job edge from unknown node {}", edge.from_node)));
         }
         if !node_ids.contains(&edge.to_node) {
-            return Err(JobDagError::rejected(format!("job edge to unknown node {}", edge.to_node)));
+            return Err(WorkflowError::rejected(format!("job edge to unknown node {}", edge.to_node)));
         }
     }
     Ok(())
@@ -101,14 +101,14 @@ fn ensure_edges_name_nodes(edges: &[JobEdge], node_ids: &alloc::collections::BTr
 
 fn ensure_roots_name_nodes(roots: &[String], node_ids: &alloc::collections::BTreeSet<String>) -> Result<()> {
     match roots.iter().find(|root| !node_ids.contains(*root)) {
-        Some(root) => Err(JobDagError::rejected(format!("job output root {root} is not a node"))),
+        Some(root) => Err(WorkflowError::rejected(format!("job output root {root} is not a node"))),
         None => Ok(()),
     }
 }
 
 struct SequenceFields<'a> {
-    nodes: &'a [JobNode],
-    edges: &'a [JobEdge],
+    nodes: &'a [StageNode],
+    edges: &'a [StageEdge],
     output_roots: &'a [String],
     fields: &'a [PackedValue],
 }
@@ -123,22 +123,24 @@ fn admit_sequence(sequences: &impl SequenceAdmission, graph: &SequenceFields<'_>
     })?;
     let has_graph_effects = !record_ref_sequence(&graph.fields[6], "effect-manifests")?.is_empty();
     if has_graph_effects || graph.nodes.iter().any(|node| !node.effect_manifest_refs.is_empty()) {
-        return Err(JobDagError::rejected("selected sequence profile is pure-only; effects require runtime admission"));
+        return Err(WorkflowError::rejected(
+            "selected sequence profile is pure-only; effects require runtime admission",
+        ));
     }
     Ok(())
 }
 
-fn parse_node_sequence(value: &PackedValue, order: &impl AmbientTokenOrder) -> Result<Vec<JobNode>> {
+fn parse_node_sequence(value: &PackedValue, order: &impl AmbientTokenOrder) -> Result<Vec<StageNode>> {
     let items = required_sequence(record_field(value, "nodes")?, "job nodes")?;
     ensure_count_at_most(items.len(), MAX_JOB_NODES, "job nodes")?;
     let mut nodes = Vec::with_capacity(items.len());
     for item in items {
-        push_bounded(&mut nodes, parse_job_node_value(item, order)?, MAX_JOB_NODES, "job nodes")?;
+        push_bounded(&mut nodes, parse_stage_node_value(item, order)?, MAX_JOB_NODES, "job nodes")?;
     }
     Ok(nodes)
 }
 
-pub fn parse_job_node_value(value: &PackedValue, order: &impl AmbientTokenOrder) -> Result<JobNode> {
+pub fn parse_stage_node_value(value: &PackedValue, order: &impl AmbientTokenOrder) -> Result<StageNode> {
     let fields = top_record(value, "job-node-v1", NODE_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_DAG_NODE_SCHEMA, "job node")?;
     let id = record_string(&fields[1], "id")?;
@@ -152,7 +154,7 @@ pub fn parse_job_node_value(value: &PackedValue, order: &impl AmbientTokenOrder)
     reject_mobile_closure_config(&config, order)?;
     let checks = parse_checks(&fields[10])?;
     require_check(&checks, "stage-artifact-not-closure", "job node")?;
-    Ok(JobNode {
+    Ok(StageNode {
         id,
         kind,
         stage_artifact_ref,
@@ -166,17 +168,17 @@ pub fn parse_job_node_value(value: &PackedValue, order: &impl AmbientTokenOrder)
     })
 }
 
-fn parse_edge_sequence(value: &PackedValue) -> Result<Vec<JobEdge>> {
+fn parse_edge_sequence(value: &PackedValue) -> Result<Vec<StageEdge>> {
     let items = required_sequence(record_field(value, "edges")?, "job edges")?;
     ensure_count_at_most(items.len(), MAX_JOB_EDGES, "job edges")?;
     let mut edges = Vec::with_capacity(items.len());
     for item in items {
-        push_bounded(&mut edges, parse_job_edge_value(item)?, MAX_JOB_EDGES, "job edges")?;
+        push_bounded(&mut edges, parse_stage_edge_value(item)?, MAX_JOB_EDGES, "job edges")?;
     }
     Ok(edges)
 }
 
-pub fn parse_job_edge_value(value: &PackedValue) -> Result<JobEdge> {
+pub fn parse_stage_edge_value(value: &PackedValue) -> Result<StageEdge> {
     let fields = top_record(value, "job-edge-v1", EDGE_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_DAG_EDGE_SCHEMA, "job edge")?;
     let from = simple_record_fields(&fields[1], "from", 2)?;
@@ -185,7 +187,7 @@ pub fn parse_job_edge_value(value: &PackedValue) -> Result<JobEdge> {
     let materialization = record_string(&fields[5], "materialization")?;
     validate_partitioning(&partitioning)?;
     validate_materialization(&materialization)?;
-    Ok(JobEdge {
+    Ok(StageEdge {
         from_node: required_string(&from[0], "edge from node")?,
         from_port: required_string(&from[1], "edge from port")?,
         to_node: required_string(&to[0], "edge to node")?,

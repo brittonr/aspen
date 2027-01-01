@@ -8,7 +8,7 @@ type Packed = molten_preserves_core::model::PackedValue;
 pub(super) fn write_install(
     out: &std::path::Path,
     manifest_value: &preserves::IOValue,
-    install: &molten::conversation::ProtocolInstallReceipt,
+    install: &molten::conversation::InstallReceipt,
 ) -> Outcome<()> {
     std::fs::create_dir_all(out).map_err(molten::failures::Failure::from)?;
     crate::app::shared::io::write_file(&out.join("manifest.preserves"), &molten::codec::to_text(manifest_value)?)?;
@@ -56,10 +56,8 @@ pub(super) fn write_lifecycle(
     crate::app::shared::io::write_indexed_packed_values(out, "next-state", &next_states)
 }
 
-pub(super) fn read_lifecycle_gate_input(
-    dir: &std::path::Path,
-) -> Outcome<molten::conversation::ProtocolSessionGateInput> {
-    Ok(molten::conversation::ProtocolSessionGateInput {
+pub(super) fn read_lifecycle_gate_input(dir: &std::path::Path) -> Outcome<molten::conversation::LifecycleGateInput> {
+    Ok(molten::conversation::LifecycleGateInput {
         install_receipt: molten::codec::packed_from_iovalue(&crate::app::shared::io::read_preserves_file(
             &dir.join("install-receipt.preserves"),
         )?)?,

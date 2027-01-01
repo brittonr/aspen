@@ -6,11 +6,11 @@ use super::*;
 
 #[derive(Debug, Clone)]
 pub struct StaticProvider {
-    snapshot: MembershipProviderSnapshot,
+    snapshot: RosterProviderSnapshot,
 }
 
 impl StaticProvider {
-    pub fn new(snapshot: MembershipProviderSnapshot) -> molten_transport_fabric::fabric::FabricPortResult<Self> {
+    pub fn new(snapshot: RosterProviderSnapshot) -> molten_transport_fabric::fabric::BoundaryResult<Self> {
         require_provider_kind(&snapshot, MembershipProviderKind::Static)?;
         Ok(Self { snapshot })
     }
@@ -21,23 +21,23 @@ impl MembershipPlacementProvider for StaticProvider {
         MembershipProviderKind::Static
     }
 
-    fn snapshot(&mut self) -> molten_transport_fabric::fabric::FabricPortResult<MembershipProviderSnapshot> {
+    fn snapshot(&mut self) -> molten_transport_fabric::fabric::BoundaryResult<RosterProviderSnapshot> {
         Ok(self.snapshot.clone())
     }
 }
 
 #[derive(Debug, Clone)]
 pub struct PolicyManagedProvider {
-    current: MembershipProviderSnapshot,
+    current: RosterProviderSnapshot,
 }
 
 impl PolicyManagedProvider {
-    pub fn new(current: MembershipProviderSnapshot) -> molten_transport_fabric::fabric::FabricPortResult<Self> {
+    pub fn new(current: RosterProviderSnapshot) -> molten_transport_fabric::fabric::BoundaryResult<Self> {
         if !matches!(
             current.profile.provider_kind,
             MembershipProviderKind::PolicyManaged | MembershipProviderKind::ConsistencyBacked
         ) {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "policy-managed provider requires a live policy or consistency profile",
             ));
         }
@@ -46,20 +46,20 @@ impl PolicyManagedProvider {
 
     pub fn replace_snapshot(
         &mut self,
-        next: MembershipProviderSnapshot,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+        next: RosterProviderSnapshot,
+    ) -> molten_transport_fabric::fabric::BoundaryResult<()> {
         if next.profile.provider_kind != self.current.profile.provider_kind {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "live provider kind cannot change during snapshot replacement",
             ));
         }
         if next.profile.profile_ref != self.current.profile.profile_ref {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "live provider profile cannot drift during snapshot replacement",
             ));
         }
         if next.view.epoch <= self.current.view.epoch {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "live membership view epoch must advance",
             ));
         }
@@ -73,21 +73,21 @@ impl MembershipPlacementProvider for PolicyManagedProvider {
         self.current.profile.provider_kind
     }
 
-    fn snapshot(&mut self) -> molten_transport_fabric::fabric::FabricPortResult<MembershipProviderSnapshot> {
+    fn snapshot(&mut self) -> molten_transport_fabric::fabric::BoundaryResult<RosterProviderSnapshot> {
         Ok(self.current.clone())
     }
 }
 
 #[derive(Debug, Clone)]
 pub struct DeterministicSimulationProvider {
-    snapshots: Vec<MembershipProviderSnapshot>,
+    snapshots: Vec<RosterProviderSnapshot>,
     cursor: usize,
 }
 
 impl DeterministicSimulationProvider {
-    pub fn new(snapshots: Vec<MembershipProviderSnapshot>) -> molten_transport_fabric::fabric::FabricPortResult<Self> {
+    pub fn new(snapshots: Vec<RosterProviderSnapshot>) -> molten_transport_fabric::fabric::BoundaryResult<Self> {
         if snapshots.is_empty() {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "deterministic membership provider requires at least one snapshot",
             ));
         }
@@ -99,12 +99,12 @@ impl DeterministicSimulationProvider {
             if snapshot.profile.profile_ref != expected_profile_ref
                 || snapshot.profile.authority_scope != expected_authority_scope
             {
-                return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+                return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                     "deterministic membership snapshots cannot drift source profile or authority scope",
                 ));
             }
             if previous_epoch.is_some_and(|epoch| snapshot.view.epoch <= epoch) {
-                return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+                return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                     "deterministic membership snapshots must have increasing epochs",
                 ));
             }
@@ -119,18 +119,18 @@ impl MembershipPlacementProvider for DeterministicSimulationProvider {
         MembershipProviderKind::DeterministicSimulation
     }
 
-    fn snapshot(&mut self) -> molten_transport_fabric::fabric::FabricPortResult<MembershipProviderSnapshot> {
+    fn snapshot(&mut self) -> molten_transport_fabric::fabric::BoundaryResult<RosterProviderSnapshot> {
         let snapshot = self
             .snapshots
             .get(self.cursor)
             .ok_or_else(|| {
-                molten_transport_fabric::fabric::FabricPortError::capability(
+                molten_transport_fabric::fabric::BoundaryError::capability(
                     "deterministic membership snapshot stream is exhausted",
                 )
             })?
             .clone();
         self.cursor = self.cursor.checked_add(1).ok_or_else(|| {
-            molten_transport_fabric::fabric::FabricPortError::malformed(
+            molten_transport_fabric::fabric::BoundaryError::malformed(
                 "deterministic membership snapshot cursor overflow",
             )
         })?;
@@ -139,13 +139,13 @@ impl MembershipPlacementProvider for DeterministicSimulationProvider {
 }
 
 fn require_provider_kind(
-    snapshot: &MembershipProviderSnapshot,
+    snapshot: &RosterProviderSnapshot,
     expected: MembershipProviderKind,
-) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+) -> molten_transport_fabric::fabric::BoundaryResult<()> {
     if snapshot.profile.provider_kind == expected {
         Ok(())
     } else {
-        Err(molten_transport_fabric::fabric::FabricPortError::malformed(format!(
+        Err(molten_transport_fabric::fabric::BoundaryError::malformed(format!(
             "membership provider profile kind {} does not match adapter {}",
             snapshot.profile.provider_kind.as_str(),
             expected.as_str()

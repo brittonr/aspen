@@ -72,7 +72,7 @@ pub(in crate::verdict) fn expected_metadata_for_command(
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
 ) -> std::result::Result<ExpectedMetadata, String> {
     let workspace = workspace.as_ref().map_err(Clone::clone)?;
-    let workspace_config = load_workspace_octet_config(&workspace.manifest, &workspace.manifest_path)?;
+    let workspace_config = load_workspace_lint_config(&workspace.manifest, &workspace.manifest_path)?;
     let effective = parse_effective_command(command, &workspace_config)?;
     let config_hash = current_config_hash(&workspace.files, &effective.scope_args, &effective.cargo_check_args)?;
     let profile_hash = current_profile_hash(

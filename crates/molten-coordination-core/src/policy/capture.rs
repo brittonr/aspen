@@ -7,7 +7,7 @@ use molten_preserves_core::bounded::PushLimited;
 use crate::prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CoordinationStateSnapshot {
+pub struct ControlStateSnapshot {
     pub state_ref: String,
     pub retention_refs: Vec<String>,
     pub value: molten_preserves_core::model::PackedValue,
@@ -15,8 +15,8 @@ pub struct CoordinationStateSnapshot {
 
 /// v2 adds the committed coordination time `(time_basis_ref, ticks)` and each lock/election lease
 /// expiry, so lease expiry is replayable from the snapshot alone.
-pub fn coordination_state_snapshot_value(
-    state: &crate::committed::CoordinationState,
+pub fn control_state_snapshot_value(
+    state: &crate::committed::ControlState,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     molten_preserves_core::bounded::ensure_count_at_most(
         state.locks.len(),
@@ -78,9 +78,9 @@ pub fn coordination_state_snapshot_value(
     ]))
 }
 
-pub fn parse_coordination_state_snapshot(
+pub fn parse_control_state_snapshot(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::denial::Result<CoordinationStateSnapshot> {
+) -> crate::denial::Result<ControlStateSnapshot> {
     let fields = crate::values::simple_record(value, "coordination-state-snapshot-v2", 12)?;
     crate::values::require_schema(
         &fields[0],
@@ -93,7 +93,7 @@ pub fn parse_coordination_state_snapshot(
         "deterministic-state-order",
         "coordination state",
     )?;
-    Ok(CoordinationStateSnapshot {
+    Ok(ControlStateSnapshot {
         state_ref: crate::values::canonical_hash(value),
         retention_refs,
         value: value.clone(),
@@ -101,14 +101,12 @@ pub fn parse_coordination_state_snapshot(
 }
 
 /// The canonical snapshot of `state`.
-pub fn snapshot_from_state(
-    state: &crate::committed::CoordinationState,
-) -> crate::denial::Result<CoordinationStateSnapshot> {
-    parse_coordination_state_snapshot(&coordination_state_snapshot_value(state)?)
+pub fn snapshot_from_state(state: &crate::committed::ControlState) -> crate::denial::Result<ControlStateSnapshot> {
+    parse_control_state_snapshot(&control_state_snapshot_value(state)?)
 }
 
 /// Token refs of held locks and leaders, then the endpoint and evidence refs of registry entries.
-pub fn retention_refs_for_state(state: &crate::committed::CoordinationState) -> crate::denial::Result<Vec<String>> {
+pub fn retention_refs_for_state(state: &crate::committed::ControlState) -> crate::denial::Result<Vec<String>> {
     let label = "coordination retention refs";
     let mut refs = Vec::new();
     for lock in state.locks.values() {
@@ -203,7 +201,11 @@ fn barrier_records(
             molten_preserves_core::build::string(key),
             crate::values::strings_sequence(&participants),
             molten_preserves_core::build::u64_value(barrier.required),
-            molten_preserves_core::build::string(barrier_status(barrier.is_released)),
+            molten_preserves_core::build::string(barrier_status(if barrier.is_released {
+                BarrierReleaseState::Released
+            } else {
+                BarrierReleaseState::Waiting
+            })),
         ])
     };
     barriers.iter().map(barrier_record).collect()
@@ -222,7 +224,18 @@ fn registry_records(
     registry.iter().map(entry_record).collect()
 }
 
+/// Whether a coordination barrier has reached its required party count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum BarrierReleaseState {
+    Waiting,
+    Released,
+}
+
 /// `released` once a barrier has its required parties, `waiting` before.
-pub fn barrier_status(is_released: bool) -> &'static str {
-    if is_released { "released" } else { "waiting" }
+pub fn barrier_status(state: BarrierReleaseState) -> &'static str {
+    match state {
+        BarrierReleaseState::Released => "released",
+        BarrierReleaseState::Waiting => "waiting",
+    }
 }

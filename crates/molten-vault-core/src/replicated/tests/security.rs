@@ -23,12 +23,12 @@ fn sample_reveal_input<'a>(
 }
 
 fn assert_revoked_grant_emits_single_denied_event_and_tamper_fails(
-    sm: &mut VaultStateMachine,
+    sm: &mut CatalogStateMachine,
     id: &crate::identity::SecretId,
     token: &str,
     cap_key: &crate::tokens::CapabilityAuthorityKey,
 ) {
-    sm.apply_committed(2, 1, VaultLogCommand::RevokePrincipal {
+    sm.apply_committed(2, 1, CatalogLogCommand::RevokePrincipal {
         principal: alloc::string::String::from("uid:1000"),
         grant_id: Some(alloc::string::String::from("grant-01")),
         actor: alloc::string::String::from("security"),
@@ -60,17 +60,17 @@ fn assert_revoked_grant_emits_single_denied_event_and_tamper_fails(
     assert_eq!(last_event["outcome"]["status"], "denied");
     last_event["outcome"] = serde_json::json!({ "status": "allowed" });
     tampered_audit_snap = serde_json::from_value(encoded_snap).expect("tampered snap");
-    assert!(VaultStateMachine::restore(tampered_audit_snap).is_err());
+    assert!(CatalogStateMachine::restore(tampered_audit_snap).is_err());
 }
 
 #[test]
 fn authorize_reveal_rejects_revoked_principal_revoked_grant_and_stale_state() {
-    let mut sm = VaultStateMachine::with_default_policy();
+    let mut sm = CatalogStateMachine::with_default_policy();
     let id = crate::identity::SecretId::parse("shared/api/token").expect("id");
     let kek = super::test_kek(0x42);
     let cap_key = crate::tokens::CapabilityAuthorityKey::derive_from_kek(&kek);
 
-    sm.apply_committed(1, 1, VaultLogCommand::PutSecret {
+    sm.apply_committed(1, 1, CatalogLogCommand::PutSecret {
         id: id.clone(),
         envelope: super::test_envelope(&id, 1, 0x22),
         acl: super::test_acl(),
@@ -99,7 +99,7 @@ fn authorize_reveal_rejects_revoked_principal_revoked_grant_and_stale_state() {
 
     assert_revoked_grant_emits_single_denied_event_and_tamper_fails(&mut sm, &id, &token, &cap_key);
 
-    sm.apply_committed(3, 1, VaultLogCommand::RevokePrincipal {
+    sm.apply_committed(3, 1, CatalogLogCommand::RevokePrincipal {
         principal: alloc::string::String::from("uid:1000"),
         grant_id: None,
         actor: alloc::string::String::from("security"),
@@ -161,14 +161,15 @@ fn threshold_custody_rejects_invalid_and_duplicate_custodians_and_flags_kek_rota
     assert_eq!(recovered.as_bytes(), kek.as_bytes());
     assert!(receipt.mandatory_kek_rotation_required);
 
-    let mut sm = VaultStateMachine::new(policy).expect("state machine");
-    sm.apply_committed(1, 1, VaultLogCommand::RecordBreakGlass { receipt }).expect("record break-glass");
+    let mut sm = CatalogStateMachine::new(policy).expect("state machine");
+    sm.apply_committed(1, 1, CatalogLogCommand::RecordBreakGlass { receipt })
+        .expect("record break-glass");
     assert!(sm.mandatory_kek_rotation_required());
 
     let same_commit =
         crate::identity::encoding::encode_lower_hex(&crate::threshold::compute_kek_commitment(kek.as_bytes()));
     assert!(
-        sm.apply_committed(2, 1, VaultLogCommand::RotateKek {
+        sm.apply_committed(2, 1, CatalogLogCommand::RotateKek {
             new_kek_epoch: 2,
             new_kek_commitment_blake3: same_commit,
             actor: alloc::string::String::from("ops"),
@@ -183,7 +184,7 @@ fn threshold_custody_rejects_invalid_and_duplicate_custodians_and_flags_kek_rota
         super::test_kek(0x88).as_bytes(),
     ));
     let outcome = sm
-        .apply_committed(2, 1, VaultLogCommand::RotateKek {
+        .apply_committed(2, 1, CatalogLogCommand::RotateKek {
             new_kek_epoch: 2,
             new_kek_commitment_blake3: fresh_commit,
             actor: alloc::string::String::from("ops"),
@@ -191,7 +192,7 @@ fn threshold_custody_rejects_invalid_and_duplicate_custodians_and_flags_kek_rota
             now_ms: 12_000,
         })
         .expect("fresh kek rotation");
-    assert!(matches!(outcome, VaultApplyOutcome::KekRotated {
+    assert!(matches!(outcome, CatalogApplyOutcome::KekRotated {
         kek_epoch: 2,
         cleared_break_glass_flag: true,
         ..

@@ -57,7 +57,7 @@ pub(in super::super) fn dispatch_gate_request(
             });
         }
     };
-    let validation = crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
+    let validation = crate::quality::verify_tree_lint_check(&crate::quality::SourceCheckValidationInput {
         consumer: "node-control-gate".to_string(),
         subject_ref: subject_ref.to_string(),
         receipt_value: Some(gate_value),

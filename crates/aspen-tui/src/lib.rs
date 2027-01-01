@@ -22,7 +22,7 @@ pub use canvas::MAX_SCREEN_HEIGHT;
 pub use canvas::MAX_SCREEN_WIDTH;
 pub use canvas::ScreenBuffer;
 pub use shell::ActiveView;
-pub use shell::TuiApp;
+pub use shell::TerminalApp;
 pub use views::entity::ActorInspectView;
 pub use views::entity::ActorSnapshot;
 pub use views::feed::DataspaceWatchView;

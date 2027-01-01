@@ -15,7 +15,7 @@ pub(super) const STATES: [&str; 7] = [
 ];
 
 pub(super) fn capture_status(manifest_ref: &str, state: &str) -> PackedValue {
-    service_status_value(&ServiceStatusInput {
+    unit_status_value(&UnitStatusInput {
         service_id: "svc:web".to_string(),
         state: state.to_string(),
         manifest_ref: Some(manifest_ref.to_string()),
@@ -31,7 +31,7 @@ pub(super) fn capture_status(manifest_ref: &str, state: &str) -> PackedValue {
 }
 
 pub(super) fn deny_decision(policy_ref: &str) -> PackedValue {
-    service_restart_decision_value(&ServiceRestartDecisionInput {
+    unit_restart_decision_value(&UnitRestartDecisionInput {
         decision: "deny".to_string(),
         service_id: "svc:web".to_string(),
         manifest_ref: None,
@@ -49,7 +49,7 @@ pub(super) fn deny_decision(policy_ref: &str) -> PackedValue {
 }
 
 pub(super) fn bare_lifecycle(operation: &str, decision: &str, diagnostic: &str) -> PackedValue {
-    service_lifecycle_receipt_value(&ServiceLifecycleReceiptInput {
+    unit_lifecycle_receipt_value(&UnitLifecycleReceiptInput {
         operation: operation.to_string(),
         decision: decision.to_string(),
         service_id: "svc:web".to_string(),
@@ -65,7 +65,7 @@ pub(super) fn bare_lifecycle(operation: &str, decision: &str, diagnostic: &str) 
 }
 
 pub(super) fn deny_cleanup() -> PackedValue {
-    service_cleanup_receipt_value(&ServiceCleanupReceiptInput {
+    unit_cleanup_receipt_value(&UnitCleanupReceiptInput {
         decision: "deny".to_string(),
         service_id: "svc:web".to_string(),
         manifest_ref: None,
@@ -104,7 +104,7 @@ pub(super) fn parity_values() -> Vec<(String, PackedValue)> {
         ("restart-decision-deny".to_string(), deny_decision(&aux.restart_ref)),
         ("lifecycle-deny".to_string(), bare_lifecycle("start", "deny", "missing manifest")),
         ("cleanup-deny".to_string(), deny_cleanup()),
-        ("manifest-no-deps".to_string(), service_manifest_value(&no_deps).expect("no-deps manifest")),
+        ("manifest-no-deps".to_string(), unit_manifest_value(&no_deps).expect("no-deps manifest")),
         ("lifecycle-secret".to_string(), bare_lifecycle("fail", "diagnostic", "<secret do-not-render>")),
     ];
     let statuses = STATES.iter().map(|state| (format!("status-{state}"), capture_status(&core.manifest_ref, state)));
@@ -114,17 +114,17 @@ pub(super) fn parity_values() -> Vec<(String, PackedValue)> {
 
 /// The identity the record's reader reports.
 pub(super) fn parsed_ref(value: &PackedValue) -> String {
-    match parse_service_record(value).expect("service record") {
-        ServiceRecord::Manifest(record) => record.manifest_ref,
-        ServiceRecord::Demand(record) => record.demand_ref,
-        ServiceRecord::Status(record) => record.status_ref,
-        ServiceRecord::Supervisor(record) => record.supervisor_ref,
-        ServiceRecord::Link(record) => record.link_ref,
-        ServiceRecord::Monitor(record) => record.monitor_ref,
-        ServiceRecord::RestartPolicy(record) => record.policy_ref,
-        ServiceRecord::RestartDecision(record) => record.decision_ref,
-        ServiceRecord::LifecycleReceipt(record) => record.receipt_ref,
-        ServiceRecord::CleanupReceipt(record) => record.receipt_ref,
+    match parse_unit_record(value).expect("service record") {
+        UnitRecord::Manifest(record) => record.manifest_ref,
+        UnitRecord::Demand(record) => record.demand_ref,
+        UnitRecord::Status(record) => record.status_ref,
+        UnitRecord::Supervisor(record) => record.supervisor_ref,
+        UnitRecord::Link(record) => record.link_ref,
+        UnitRecord::Monitor(record) => record.monitor_ref,
+        UnitRecord::RestartPolicy(record) => record.policy_ref,
+        UnitRecord::RestartDecision(record) => record.decision_ref,
+        UnitRecord::LifecycleReceipt(record) => record.receipt_ref,
+        UnitRecord::CleanupReceipt(record) => record.receipt_ref,
     }
 }
 
@@ -136,16 +136,16 @@ pub(super) fn typed_ref(value: &PackedValue) -> String {
         ""
     };
     match label {
-        "service-manifest-v1" => parse_service_manifest(value).map(|record| record.manifest_ref),
-        "service-demand-v1" => parse_service_demand(value).map(|record| record.demand_ref),
-        "service-status-v1" => parse_service_status(value).map(|record| record.status_ref),
-        "service-supervisor-v1" => parse_service_supervisor(value).map(|record| record.supervisor_ref),
-        "service-link-v1" => parse_service_link(value).map(|record| record.link_ref),
-        "service-monitor-v1" => parse_service_monitor(value).map(|record| record.monitor_ref),
-        "service-restart-policy-v1" => parse_service_restart_policy(value).map(|record| record.policy_ref),
-        "service-restart-decision-v1" => parse_service_restart_decision(value).map(|record| record.decision_ref),
-        "service-lifecycle-receipt-v1" => parse_service_lifecycle_receipt(value).map(|record| record.receipt_ref),
-        _ => parse_service_cleanup_receipt(value).map(|record| record.receipt_ref),
+        "service-manifest-v1" => parse_unit_manifest(value).map(|record| record.manifest_ref),
+        "service-demand-v1" => parse_unit_demand(value).map(|record| record.demand_ref),
+        "service-status-v1" => parse_unit_status(value).map(|record| record.status_ref),
+        "service-supervisor-v1" => parse_unit_supervisor(value).map(|record| record.supervisor_ref),
+        "service-link-v1" => parse_unit_link(value).map(|record| record.link_ref),
+        "service-monitor-v1" => parse_unit_monitor(value).map(|record| record.monitor_ref),
+        "service-restart-policy-v1" => parse_unit_restart_policy(value).map(|record| record.policy_ref),
+        "service-restart-decision-v1" => parse_unit_restart_decision(value).map(|record| record.decision_ref),
+        "service-lifecycle-receipt-v1" => parse_unit_lifecycle_receipt(value).map(|record| record.receipt_ref),
+        _ => parse_unit_cleanup_receipt(value).map(|record| record.receipt_ref),
     }
     .expect("typed reader")
 }

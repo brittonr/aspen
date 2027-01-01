@@ -95,7 +95,7 @@ pub(super) fn admit_legacy_nix_trust(
     let gate_text = std::str::from_utf8(&gate_bytes)
         .map_err(|error| super::invalid(format!("produced gate receipt is not UTF-8: {error}")))?;
     let gate_value = crate::codec::parse_text(gate_text)?;
-    let gate_ref = crate::quality::validate_produced_octet_gate_receipt(&gate_value)?;
+    let gate_ref = crate::quality::verify_produced_lint_receipt(&gate_value)?;
     accepted(&binding, binding_ref, gate_ref, gate_value, &executing_ref)
 }
 

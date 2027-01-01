@@ -19,7 +19,7 @@ pub fn supervision_fixture_suite_value() -> Result<PackedValue> {
     let restart_policy = fixture_restart_policy(&refs, 0)?;
     let manifest = fixture_manifest(&refs, canonical_hash(&restart_policy))?;
     let owned_state = fixture_owned_state(canonical_hash(&manifest))?;
-    service_supervision_suite_value(&ServiceSupervisionSuiteInput {
+    supervision_suite_value(&SupervisionSuiteInput {
         manifest,
         links: vec![fixture_link(&refs.policy_ref)?],
         monitors: fixture_monitors(&refs.policy_ref)?,
@@ -52,8 +52,8 @@ impl FixtureRefs {
         }
     }
 
-    fn evidence(self) -> ServiceSupervisionEvidenceInput {
-        ServiceSupervisionEvidenceInput {
+    fn evidence(self) -> SupervisionEvidenceInput {
+        SupervisionEvidenceInput {
             authority_refs: vec![self.authority_ref],
             resource_refs: vec![self.resource_ref],
             revocation_refs: Vec::new(),
@@ -66,7 +66,7 @@ impl FixtureRefs {
 
 /// The `restart:web` policy: two attempts in an eight-step window, `backoff_steps` apart.
 pub(super) fn fixture_restart_policy(refs: &FixtureRefs, backoff_steps: u64) -> Result<PackedValue> {
-    service_restart_policy_value(&ServiceRestartPolicyInput {
+    unit_restart_policy_value(&UnitRestartPolicyInput {
         policy_id: "restart:web".to_string(),
         max_attempts: 2,
         window_steps: 8,
@@ -76,7 +76,7 @@ pub(super) fn fixture_restart_policy(refs: &FixtureRefs, backoff_steps: u64) -> 
 }
 
 pub(super) fn fixture_manifest(refs: &FixtureRefs, restart_policy_ref: String) -> Result<PackedValue> {
-    service_manifest_value(&ServiceManifestInput {
+    unit_manifest_value(&UnitManifestInput {
         service_id: "svc:web".to_string(),
         owner_authority_ref: refs.authority_ref.clone(),
         target_ref: synthetic_ref("target"),
@@ -92,7 +92,7 @@ pub(super) fn fixture_manifest(refs: &FixtureRefs, restart_policy_ref: String) -
 /// Two failure monitors of `svc:web`, listed out of monitor-ref order.
 pub(super) fn fixture_monitors(policy_ref: &str) -> Result<Vec<PackedValue>> {
     let monitor = |monitor_id: &str, observer: &str| {
-        service_monitor_value(&ServiceMonitorInput {
+        unit_monitor_value(&UnitMonitorInput {
             monitor_id: monitor_id.to_string(),
             service_id: "svc:web".to_string(),
             observer_ref: synthetic_ref(observer),
@@ -107,7 +107,7 @@ pub(super) fn fixture_monitors(policy_ref: &str) -> Result<Vec<PackedValue>> {
 }
 
 pub(super) fn fixture_link(policy_ref: &str) -> Result<PackedValue> {
-    service_link_value(&ServiceLinkInput {
+    unit_link_value(&UnitLinkInput {
         supervisor_id: "supervisor:web".to_string(),
         parent_service_id: "svc:web".to_string(),
         child_service_id: "svc:web".to_string(),
@@ -117,7 +117,7 @@ pub(super) fn fixture_link(policy_ref: &str) -> Result<PackedValue> {
 }
 
 pub(super) fn fixture_owned_state(manifest_ref: String) -> Result<PackedValue> {
-    service_owned_state_value(&ServiceOwnedStateInput {
+    owned_state_value(&OwnedStateInput {
         service_id: "svc:web".to_string(),
         manifest_ref: Some(manifest_ref),
         owned_assertion_refs: vec![synthetic_ref("readiness")],

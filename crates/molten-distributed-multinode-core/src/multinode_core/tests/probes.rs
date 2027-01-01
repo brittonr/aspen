@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn generated_distributed_cases_replay_benign_interleavings_stably() {
+fn generated_cluster_cases_replay_benign_interleavings_stably() {
     // r[verify molten.testing.distributed_simulation.generated_fault_interleavings]
     let cases = [
         generated_case_with_fault("delay", "deterministic replay", "delay", "op-delay"),
@@ -10,7 +10,7 @@ fn generated_distributed_cases_replay_benign_interleavings_stably() {
     ];
 
     for case in cases {
-        let repro = run_generated_distributed_case(&case).expect("generated repro");
+        let repro = run_generated_cluster_case(&case).expect("generated repro");
         assert_eq!(repro.decision, PASS_DECISION);
         assert_eq!(repro.run_ref, repro.replay_run_ref);
         assert!(repro.repro_ref.starts_with("blake3:"));
@@ -18,13 +18,13 @@ fn generated_distributed_cases_replay_benign_interleavings_stably() {
 }
 
 #[test]
-fn generated_distributed_cases_preserve_deny_repro_seed() {
+fn generated_cluster_cases_preserve_deny_repro_seed() {
     // r[verify molten.testing.distributed_simulation.generated_fault_interleavings]
     // r[verify molten.testing.distributed_simulation.generated_repro_seed]
     let mut case =
         generated_case_with_fault("missing-authority", "missing authority denies", "stale-evidence", "op-deny");
     case.simulation.commands[0].authority_ref = None;
-    let repro = run_generated_distributed_case(&case).expect("generated deny repro");
+    let repro = run_generated_cluster_case(&case).expect("generated deny repro");
     let rendered = molten_preserves_shell::to_text(&repro.value).expect("render repro");
 
     assert_eq!(repro.decision, PASS_DECISION);
@@ -80,7 +80,8 @@ fn failure_repro_bundle_privacy_and_pass_gate_fail_closed() {
     input.replay_status = NON_REPLAYABLE_VM.to_string();
     let verification = verify_failure_repro_bundle(&input).expect("verification");
     let valid_verification = verify_failure_repro_bundle(&repro_input()).expect("valid verification");
-    let pass_gate = gate_failure_repro_as_pass(&valid_verification, true).expect("pass gate");
+    let pass_gate =
+        gate_failure_repro_as_pass(&valid_verification, ReproBundleRole::DiagnosticOnly).expect("pass gate");
 
     assert_ne!(verification.payload_ref, payload_ref);
     assert_eq!(verification.decision, DENY_DECISION);

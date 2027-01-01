@@ -20,14 +20,10 @@ pub fn verify_shadow_rollback_proof(proof: &ShadowRollbackProof) -> Result<()> {
     require_ref(&proof.proof_ref, "proof_ref")?;
 
     if proof.original_schema_ref == proof.target_schema_ref {
-        return Err(MoltenError::invalid_harness(
-            "shadow rollback proof requires distinct original and target schemas",
-        ));
+        return Err(Failure::invalid_harness("shadow rollback proof requires distinct original and target schemas"));
     }
     if proof.original_value_ref != proof.restored_value_ref {
-        return Err(MoltenError::invalid_harness(
-            "shadow rollback proof failed: restored_value_ref != original_value_ref",
-        ));
+        return Err(Failure::invalid_harness("shadow rollback proof failed: restored_value_ref != original_value_ref"));
     }
     let expected_value = build_shadow_proof_value(&ShadowProofBuildInput {
         namespace: &proof.namespace,
@@ -45,11 +41,11 @@ pub fn verify_shadow_rollback_proof(proof: &ShadowRollbackProof) -> Result<()> {
         lazy_read_verified: proof.lazy_read_verified,
     });
     if expected_value != proof.proof_value {
-        return Err(MoltenError::invalid_harness("shadow rollback proof Preserves value tampered"));
+        return Err(Failure::invalid_harness("shadow rollback proof Preserves value tampered"));
     }
     let recomputed_ref = canonical_hash(&proof.proof_value)?;
     if recomputed_ref != proof.proof_ref {
-        return Err(MoltenError::invalid_harness("shadow rollback proof_ref hash mismatch"));
+        return Err(Failure::invalid_harness("shadow rollback proof_ref hash mismatch"));
     }
     Ok(())
 }

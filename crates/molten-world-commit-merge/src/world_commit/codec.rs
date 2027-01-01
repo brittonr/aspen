@@ -6,10 +6,10 @@ const TYPED_ROOT_RECORD_ARITY: u64 = 2;
 
 // r[impl molten.world_commit.core]
 // r[impl molten.world_commit.verification]
-pub fn parse_canonical_world_commit(
+pub fn parse_canonical_revision(
     bytes: &[u8],
     bounds: &molten_core::world_commit::RevisionBounds,
-) -> molten_node_host::error::Result<super::CanonicalWorldCommit> {
+) -> molten_node_host::error::Result<super::CanonicalRevision> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
     let fields = molten_preserves_shell::simple_record_fields(
         &decoded.value,
@@ -29,7 +29,7 @@ pub fn parse_canonical_world_commit(
         roots: parse_roots(&fields[4], bounds.max_roots)?,
         completeness: parse_completeness(&fields[5], bounds.max_roots)?,
     };
-    let canonical = super::canonical_world_commit(&core, bounds)?;
+    let canonical = super::canonical_revision(&core, bounds)?;
     if canonical.bytes != bytes {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world commit input is canonical Preserves but not normalized world-commit order",
@@ -38,12 +38,12 @@ pub fn parse_canonical_world_commit(
     Ok(canonical)
 }
 
-pub fn parse_canonical_world_commit_with_ref(
+pub fn parse_canonical_revision_with_ref(
     bytes: &[u8],
     expected_ref: &molten_core::world_commit::WorldCommitRef,
     bounds: &molten_core::world_commit::RevisionBounds,
-) -> molten_node_host::error::Result<super::CanonicalWorldCommit> {
-    let canonical = parse_canonical_world_commit(bytes, bounds)?;
+) -> molten_node_host::error::Result<super::CanonicalRevision> {
+    let canonical = parse_canonical_revision(bytes, bounds)?;
     if canonical.commit_ref != *expected_ref {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "world commit identity mismatch: expected {expected_ref}, got {}",

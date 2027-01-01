@@ -60,7 +60,7 @@ impl ProbeConfig {
 
 /// Combined output of one hardware probe: canonical offer, extended inventory, and content ref.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProbedHostCapacity {
+pub struct ProbedHostResources {
     pub offer: molten_core::compute_capacity::Offer,
     pub inventory: HostAcceleratorInventory,
     pub inventory_ref: String,
@@ -71,14 +71,14 @@ pub struct ProbedHostCapacity {
 pub struct HostEpochClock;
 
 impl crate::ports::ComputeTimePort for HostEpochClock {
-    fn now_ticks(&self) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
+    fn now_ticks(&self) -> molten_transport_fabric::fabric::BoundaryResult<u64> {
         Ok(molten_node_host::compute_agent::host_fs::now_epoch_seconds())
     }
 }
 
 /// Real live-host hardware probe implementing [`crate::ports::ComputeOfferPort`].
 #[derive(Debug, Clone)]
-pub struct LiveHostComputeProbe<T: crate::ports::ComputeTimePort = HostEpochClock> {
+pub struct LiveHostHardwareProbe<T: crate::ports::ComputeTimePort = HostEpochClock> {
     config: ProbeConfig,
     host_id_override: Option<String>,
     work_root: Option<std::path::PathBuf>,
@@ -88,7 +88,7 @@ pub struct LiveHostComputeProbe<T: crate::ports::ComputeTimePort = HostEpochCloc
     last_inventory: Option<HostAcceleratorInventory>,
 }
 
-impl LiveHostComputeProbe<HostEpochClock> {
+impl LiveHostHardwareProbe<HostEpochClock> {
     /// Construct a live host probe using the OS epoch clock boundary.
     #[must_use]
     pub fn new(config: ProbeConfig, host_id_override: Option<String>) -> Self {
@@ -96,7 +96,7 @@ impl LiveHostComputeProbe<HostEpochClock> {
     }
 }
 
-impl<T: crate::ports::ComputeTimePort> LiveHostComputeProbe<T> {
+impl<T: crate::ports::ComputeTimePort> LiveHostHardwareProbe<T> {
     /// Construct a live host probe with an explicit [`crate::ports::ComputeTimePort`].
     #[must_use]
     pub fn with_clock(config: ProbeConfig, host_id_override: Option<String>, time: T) -> Self {
@@ -138,7 +138,7 @@ impl<T: crate::ports::ComputeTimePort> LiveHostComputeProbe<T> {
 
     /// Perform one real live probe of the running host OS and return both canonical offer and
     /// extended [`HostAcceleratorInventory`].
-    pub fn probe_now(&mut self) -> molten_transport_fabric::fabric::FabricPortResult<ProbedHostCapacity> {
+    pub fn probe_now(&mut self) -> molten_transport_fabric::fabric::BoundaryResult<ProbedHostResources> {
         let snapshot =
             collect_live_host_snapshot_with_work_root(self.host_id_override.as_deref(), self.work_root.as_deref());
         self.probe_snapshot(&snapshot)
@@ -150,12 +150,12 @@ impl<T: crate::ports::ComputeTimePort> LiveHostComputeProbe<T> {
     pub fn probe_snapshot(
         &mut self,
         snapshot: &HostSysfsSnapshot,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<ProbedHostCapacity> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<ProbedHostResources> {
         let observed_at = self.time.now_ticks()?;
         let revision = self.next_revision;
         let mut probed = probe_from_snapshot(snapshot, &self.config, revision, observed_at)?;
-        let digest = compute_topology_digest(&probed.inventory)
-            .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+        let digest =
+            derive_topology_digest(&probed.inventory).map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
         if self.last_topology_digest.as_deref().is_some_and(|prev| prev != digest) {
             self.config.topology_generation = self.config.topology_generation.saturating_add(1);
             probed = probe_from_snapshot(snapshot, &self.config, revision, observed_at)?;
@@ -167,10 +167,10 @@ impl<T: crate::ports::ComputeTimePort> LiveHostComputeProbe<T> {
     }
 }
 
-impl<T: crate::ports::ComputeTimePort> crate::ports::ComputeOfferPort for LiveHostComputeProbe<T> {
+impl<T: crate::ports::ComputeTimePort> crate::ports::ComputeOfferPort for LiveHostHardwareProbe<T> {
     fn next_offer(
         &mut self,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<molten_core::compute_capacity::Offer>> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Option<molten_core::compute_capacity::Offer>> {
         self.probe_now().map(|probed| Some(probed.offer))
     }
 }

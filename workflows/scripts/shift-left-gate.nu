@@ -18,15 +18,17 @@ def resolve_bin [name: string] {
 }
 
 def count_guard_rule [parsed: record, rule_name: string] {
-    $parsed.files?
-    | default []
-    | each {|entry|
-        $entry.findings?
+    let counts = (
+        $parsed.files?
         | default []
-        | where {|f| (($f.rule? | default ($f.rule_id? | default "")) == $rule_name) }
-        | length
-    }
-    | math sum
+        | each {|entry|
+            $entry.findings?
+            | default []
+            | where {|f| (($f.rule? | default ($f.rule_id? | default "")) == $rule_name) }
+            | length
+        }
+    )
+    if ($counts | is-empty) { 0 } else { $counts | math sum }
 }
 
 def "main preflight" [] {

@@ -36,20 +36,21 @@ pub use emergency::LOCAL_RECOVERY_ANCHOR_FILENAME;
 pub use emergency::LocalBreakGlassRunner;
 pub use emergency::LocalHardwareKeyRecoveryInput;
 pub use emergency::LocalOfflineShareRecoveryInput;
-pub use handler::VaultAuthorityService;
-pub use handler::VaultFetchRequest;
-pub use ledger::VaultHealthSummary;
-pub use ledger::VaultStore;
+pub use handler::SecretAuthorityService;
+pub use handler::SecretFetchRequest;
+pub use handler::SecretWriteMode;
+pub use ledger::AuthorityHealthSummary;
+pub use ledger::SecretStore;
+pub use listener::AuthorityHttpServer;
 pub use listener::MEASURED_UKI_HEADER;
-pub use listener::VaultHttpServer;
 pub use meshlink::ALPN_ONIX_SECRETS_V1;
-pub use meshlink::VaultIrohClient;
-pub use meshlink::VaultIrohServer;
+pub use meshlink::AuthorityIrohClient;
+pub use meshlink::AuthorityIrohServer;
 pub use meshlink::load_iroh_secret_key;
-pub use requester::VaultClientReply;
-pub use requester::VaultHttpClient;
-pub use storage::DeterministicVaultRng;
-pub use storage::OsVaultRng;
+pub use requester::AuthorityClientReply;
+pub use requester::AuthorityHttpClient;
+pub use storage::DeterministicSecretRng;
+pub use storage::OsSecretRng;
 pub use storage::SplitKekSummary;
 pub use storage::VAULT_AUDIT_LOG_FILENAME;
 pub use storage::VAULT_CATALOG_FILENAME;
@@ -68,13 +69,13 @@ pub use storage::reject_immutable_store_path;
 pub use storage::write_kek_shares_dir;
 pub use storage::write_shares_dir_with;
 #[cfg(unix)]
+pub use uds::AuthorityUnixServer;
+#[cfg(unix)]
 pub use uds::PeerCredential;
 #[cfg(unix)]
 pub use uds::PeerCredentialPolicy;
 #[cfg(unix)]
 pub use uds::UNIX_SOCKET_MODE;
-#[cfg(unix)]
-pub use uds::VaultUnixServer;
 #[cfg(unix)]
 pub use uds::send_unix_http_request;
 #[cfg(unix)]
@@ -84,15 +85,15 @@ pub use uds::validate_symlink_safe_socket_path;
 pub const DEFAULT_VAULT_SERVER_URL: &str = "http://127.0.0.1:8443";
 const MAX_PEER_MAP_BYTES: u64 = 1_048_576;
 
-/// Structured HTTP/Iroh JSON response produced by [`VaultAuthorityService`].
+/// Structured HTTP/Iroh JSON response produced by [`SecretAuthorityService`].
 #[derive(Clone)]
 #[derive(Debug)]
-pub struct VaultResponse {
+pub struct AuthorityResponse {
     pub status: u16,
     pub body: serde_json::Value,
 }
 
-impl VaultResponse {
+impl AuthorityResponse {
     #[must_use]
     pub const fn ok(body: serde_json::Value) -> Self {
         Self { status: 200, body }
@@ -120,17 +121,17 @@ impl VaultResponse {
 /// Mapping from authenticated Iroh Ed25519 `EndpointId` to logical Aspen machine slug.
 #[derive(Clone)]
 #[derive(Debug)]
-pub struct VaultPeerMap {
+pub struct AuthorityPeerMap {
     peers: std::collections::BTreeMap<::iroh::EndpointId, String>,
 }
 
-impl Default for VaultPeerMap {
+impl Default for AuthorityPeerMap {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl VaultPeerMap {
+impl AuthorityPeerMap {
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -217,7 +218,7 @@ impl VaultPeerMap {
     }
 }
 
-/// Explicit injected timestamp port for [`VaultAuthorityService`] (eliminates ambient wall-clock
+/// Explicit injected timestamp port for [`SecretAuthorityService`] (eliminates ambient wall-clock
 /// reads from request handlers and tests).
 pub trait VaultClock: Send + Sync + std::fmt::Debug {
     /// Return the current authority-injected or logical timestamp in milliseconds.
@@ -230,9 +231,9 @@ pub trait VaultClock: Send + Sync + std::fmt::Debug {
 /// milliseconds so capability token expiry checks (`now_ms >= claims.expires_ms`) can never fail
 /// open.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct SystemVaultClock;
+pub struct SystemAuthorityClock;
 
-impl VaultClock for SystemVaultClock {
+impl VaultClock for SystemAuthorityClock {
     #[allow(
         tigerstyle::ambient_clock,
         reason = "SystemVaultClock is the single live OS wall-clock adapter for aspen-vault; core token validation receives injected now_ms"
@@ -247,11 +248,11 @@ impl VaultClock for SystemVaultClock {
 
 /// Deterministic monotonic logical clock for tests and simulations (zero ambient clock reads).
 #[derive(Debug)]
-pub struct MonotonicVaultClock {
+pub struct MonotonicAuthorityClock {
     next_ms: std::sync::atomic::AtomicU64,
 }
 
-impl MonotonicVaultClock {
+impl MonotonicAuthorityClock {
     /// Construct a monotonic logical clock starting at `initial_ms`.
     #[must_use]
     pub const fn new(initial_ms: u64) -> Self {
@@ -267,13 +268,13 @@ impl MonotonicVaultClock {
     }
 }
 
-impl Default for MonotonicVaultClock {
+impl Default for MonotonicAuthorityClock {
     fn default() -> Self {
         Self::new(1)
     }
 }
 
-impl VaultClock for MonotonicVaultClock {
+impl VaultClock for MonotonicAuthorityClock {
     fn now_ms(&self) -> u64 {
         self.next_ms.fetch_add(1, std::sync::atomic::Ordering::AcqRel)
     }

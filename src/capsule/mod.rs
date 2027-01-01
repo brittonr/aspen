@@ -23,11 +23,9 @@ impl molten_world_replay::SealedReproBundleParser for TestbedSealedReproBundlePa
 // r[impl molten.world_replay.capsule]
 pub fn world_replay_sealed_reproduction_member(
     bundle_value: &preserves::IOValue,
-) -> crate::failures::Result<(
-    molten_core::world_replay::PlaybackPodMember,
-    molten_world_replay::WorldReplayMemberPayload,
-)> {
-    molten_world_replay::world_replay_sealed_reproduction_member_with(bundle_value, &TestbedSealedReproBundleParser)
+) -> crate::failures::Result<(molten_core::world_replay::PlaybackPodMember, molten_world_replay::PlaybackMemberPayload)>
+{
+    molten_world_replay::playback_sealed_reproduction_member_with(bundle_value, &TestbedSealedReproBundleParser)
 }
 
 #[cfg(test)]
@@ -61,7 +59,7 @@ mod tests {
         let descriptor = crate::content_store_adapter::manifest_descriptor(&manifest);
         let manifest_bytes = crate::codec::canonical_bytes(&put.manifest_value).expect("manifest bytes");
         let (manifest_member, manifest_payload) =
-            super::world_replay_content_manifest_member(&descriptor, &manifest_bytes).expect("manifest member");
+            super::playback_content_manifest_member(&descriptor, &manifest_bytes).expect("manifest member");
         assert_eq!(manifest_member.object_ref, manifest_payload.object_ref);
         assert_eq!(manifest_member.codec, molten_core::world_replay::PlaybackMemberCodec::ContentManifestV1);
     }

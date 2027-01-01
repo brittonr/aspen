@@ -51,7 +51,7 @@ fn deterministic_random_step(rng_state: u64, upper: u64) -> (u64, u64) {
 /// transition must never produce one: every committed snapshot stays restorable.
 pub(crate) fn next_restorable_counter(current: u64, counter: &str) -> Result<u64> {
     current.checked_add(1).filter(|next| *next < u64::MAX).ok_or_else(|| {
-        DataspaceError::Effect(format!(
+        KernelError::Effect(format!(
             "runtime {counter} is exhausted; advancing past {current} would leave an unrestorable snapshot"
         ))
     })
@@ -62,9 +62,7 @@ fn validate_random_value(upper: u64, value: u64) -> Result<()> {
     if value < upper {
         return Ok(());
     }
-    Err(DataspaceError::Effect(format!(
-        "random effect value {value} is outside the admitted range 0..{upper}"
-    )))
+    Err(KernelError::Effect(format!("random effect value {value} is outside the admitted range 0..{upper}")))
 }
 
 fn recorded_clock(
@@ -75,7 +73,7 @@ fn recorded_clock(
     value: u64,
 ) -> Result<RuntimeRecordedEffectTransition> {
     if value < before.logical_time {
-        return Err(DataspaceError::Effect(format!(
+        return Err(KernelError::Effect(format!(
             "recorded clock value {value} regresses logical time {}",
             before.logical_time
         )));
@@ -129,7 +127,7 @@ pub fn recorded_effect_response_transition(
             effect: RuntimeEffect::Random,
             upper: None,
             ..
-        } => Err(DataspaceError::Effect("recorded random effect request missing upper bound".into())),
+        } => Err(KernelError::Effect("recorded random effect request missing upper bound".into())),
         RuntimeEvent::MessageDelivered { .. }
         | RuntimeEvent::ObserveRegistered { .. }
         | RuntimeEvent::AssertionObserved { .. }
@@ -143,7 +141,7 @@ pub fn recorded_effect_response_transition(
         | RuntimeEvent::AdmissionDecision { .. }
         | RuntimeEvent::TurnRolledBack { .. }
         | RuntimeEvent::TurnCommitted { .. } => {
-            Err(DataspaceError::Effect("recorded effect response requires an effect request".into()))
+            Err(KernelError::Effect("recorded effect response requires an effect request".into()))
         }
     }
 }

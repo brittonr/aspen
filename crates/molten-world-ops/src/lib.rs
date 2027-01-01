@@ -1,9 +1,8 @@
 //! World branch authority, preview-first operator workflow, and semantic-state oracle shells.
 
+#![feature(register_tool)]
 #![register_tool(octet)]
 #![forbid(unsafe_code)]
-#![feature(register_tool)]
-#![register_tool(tigerstyle)]
 
 pub mod world_branch_authority;
 pub mod world_operator;

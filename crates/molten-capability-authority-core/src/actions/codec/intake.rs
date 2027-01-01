@@ -92,7 +92,7 @@ pub fn admit_effect_request(
         diagnostics.push(String::from("request handler profile does not match admitted profile"));
     }
     match declared_effect_for_request(&manifest, &request) {
-        Some(effect) => diagnostics.extend(missing_capability_diagnostics(effect, &request)),
+        Some(effect) => diagnostics.extend(missing_grant_diagnostics(effect, &request)),
         None => diagnostics.push(String::from("effect id or operation is not declared by artifact manifest")),
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
@@ -148,7 +148,7 @@ pub fn admit_handler_profile_for_manifest(
         value: (),
     };
     let value = handler_profile_admission_receipt_value(&receipt, &input.supported_effects)?;
-    let mut receipt = receipt.try_map_value(|()| Ok::<_, AuthorityError>(value))?;
+    let mut receipt = receipt.try_map_value(|()| Ok::<_, KernelError>(value))?;
     receipt.receipt_ref = canonical_hash(&receipt.value);
     Ok(receipt)
 }

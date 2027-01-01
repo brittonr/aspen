@@ -4,7 +4,7 @@ use super::super::*;
 
 pub(super) fn validate_initial_profile(
     profile: &PlaybackProfile,
-    initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
+    initial_commit: &molten_world_commit_merge::world_commit::CanonicalRevision,
 ) -> molten_node_host::error::Result<()> {
     let expected_kind = match profile.kind {
         PlaybackProfileKind::Logical => molten_core::world_commit::SnapshotProfileKind::Logical,
@@ -23,7 +23,7 @@ pub(super) fn validate_initial_profile(
 
 pub(super) fn validate_materialization(
     member: &PlaybackPodMember,
-    observation: &WorldReplayMaterializationObservation,
+    observation: &PlaybackMaterializationObservation,
 ) -> molten_node_host::error::Result<()> {
     super::support::validate_ref(&observation.observation_ref, "world replay materialization")?;
     if observation.object_ref != member.object_ref || !observation.available || !observation.identity_verified {
@@ -36,7 +36,7 @@ pub(super) fn validate_materialization(
 
 pub(super) fn validate_restore(
     profile: &PlaybackProfile,
-    observation: &WorldReplayRestoreObservation,
+    observation: &PlaybackRestoreObservation,
 ) -> molten_node_host::error::Result<()> {
     super::support::validate_ref(&observation.observation_ref, "world replay restore")?;
     if observation.profile_ref != profile.profile_ref.as_str() {
@@ -57,7 +57,7 @@ pub(super) fn validate_restore(
 pub(super) fn validate_admission_binding(
     trace: &PlaybackTransitionTrail,
     capsule: &PlaybackPod,
-    observation: &WorldReplayAdmissionObservation,
+    observation: &PlaybackAdmissionObservation,
 ) -> molten_node_host::error::Result<()> {
     super::support::validate_ref(&observation.observation_ref, "world replay current admission")?;
     if observation.trace_ref != trace.trace_ref
@@ -73,7 +73,7 @@ pub(super) fn validate_admission_binding(
 
 pub(super) fn validate_execution(
     step: &PlaybackTransitionStep,
-    observation: &WorldReplayExecutionObservation,
+    observation: &PlaybackExecutionObservation,
 ) -> molten_node_host::error::Result<()> {
     super::support::validate_ref(&observation.observation_ref, "world replay transition execution")?;
     if observation.position != step.position || observation.input_ref != step.input.input_ref {

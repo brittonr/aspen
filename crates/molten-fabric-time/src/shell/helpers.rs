@@ -1,4 +1,4 @@
-//! Internal helper functions for [`super::ExtensionTimeContext`].
+//! Internal helper functions for [`super::ExtensionClockContext`].
 
 use super::super::*;
 

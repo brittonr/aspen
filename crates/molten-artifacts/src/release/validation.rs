@@ -257,7 +257,7 @@ pub(in super::super) fn validate_strings(values: &[String], field: &str) -> Resu
 
 pub(in super::super) fn ensure_non_empty(count: usize, label: &str) -> Result<()> {
     if count == 0 {
-        Err(MoltenError::invalid_harness(format!("{label} cannot be empty")))
+        Err(Failure::invalid_harness(format!("{label} cannot be empty")))
     } else {
         Ok(())
     }
@@ -278,7 +278,7 @@ pub(in super::super) fn validate_install_input(input: &ArtifactInstallInput) -> 
     validate_refs(&input.evidence_refs, "artifact evidence ref")?;
     validate_ref(&input.installer_ref, "artifact installer ref")?;
     if input.capability_refs.is_empty() {
-        return Err(MoltenError::invalid_harness("artifact install requires at least one capability ref"));
+        return Err(Failure::invalid_harness("artifact install requires at least one capability ref"));
     }
     validate_refs(&input.capability_refs, "artifact capability ref")
 }

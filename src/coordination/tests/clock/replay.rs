@@ -140,8 +140,8 @@ enum ReplayStep {
 
 #[octet::sealed_enum]
 enum Committed {
-    Request(PackedValue, CoordinationTimeSample),
-    ClockTransition(CoordinationTimeSample, CoordinationTimeSample),
+    Request(PackedValue, ControlTimeSample),
+    ClockTransition(ControlTimeSample, ControlTimeSample),
 }
 
 #[test]
@@ -174,7 +174,7 @@ fn replaying_committed_requests_with_their_clock_samples_reproduces_state() {
 }
 
 fn record_steps(original: &mut CoordinationRuntime, steps: &[ReplayStep], auth: &[String]) -> Vec<Committed> {
-    let mut basis = coordination_fixture_time_basis_ref();
+    let mut basis = control_fixture_time_basis_ref();
     let mut committed = Vec::with_capacity(steps.len());
     for step in steps {
         match step {

@@ -57,7 +57,12 @@ fn hegel_causal_turn_indexing_roundtrip_traceparent_and_legacy_stability(tc: heg
         assert_eq!(molten_dataspace_core::journal::CausalParentRef::parse_content_ref(&p.to_content_ref()), Ok(p));
         let is_trace_ok = p.as_bytes()[0..16].iter().any(|b| *b != 0);
         let is_span_ok = p.as_bytes()[16..24].iter().any(|b| *b != 0);
-        let tp = p.to_w3c_traceparent(is_sampled);
+        let sampling = if is_sampled {
+            molten_dataspace_core::journal::TraceSampling::Sampled
+        } else {
+            molten_dataspace_core::journal::TraceSampling::Unsampled
+        };
+        let tp = p.to_w3c_traceparent(sampling);
         assert_eq!(tp.is_ok(), is_trace_ok && is_span_ok);
         if let Ok(header) = tp {
             assert_eq!(header.len(), 55);

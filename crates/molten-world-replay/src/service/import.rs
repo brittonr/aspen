@@ -4,31 +4,31 @@ use super::super::*;
 use super::model::*;
 use super::support::*;
 
-struct ImportReview {
-    verifications: Vec<WorldReplayImportVerification>,
+struct IngestReview {
+    verifications: Vec<PlaybackImportVerification>,
     diagnostics: Vec<String>,
 }
 
 // r[impl molten.world_replay.import]
-pub fn import_world_replay_capsule(
+pub fn ingest_playback_capsule(
     request: &PlaybackBlueprintRequest,
-    payloads: &[WorldReplayMemberPayload],
-    ports: WorldReplayImportPorts<'_>,
-) -> molten_node_host::error::Result<WorldReplayImportOutcome> {
+    payloads: &[PlaybackMemberPayload],
+    ports: PlaybackImportPorts<'_>,
+) -> molten_node_host::error::Result<PlaybackImportOutcome> {
     plan_playback(request).map_err(core_issues)?;
     let payloads = payload_map(payloads)?;
-    let review = verify_import_members(request, &payloads, ports.validation)?;
+    let review = verify_ingest_members(request, &payloads, ports.validation)?;
     if !review.diagnostics.is_empty() {
-        return denied_import_outcome(request, review, ports.receipts);
+        return denied_ingest_outcome(request, review, ports.receipts);
     }
-    publish_import_outcome(request, &payloads, review.verifications, ports.publication, ports.receipts)
+    publish_ingest_outcome(request, &payloads, review.verifications, ports.publication, ports.receipts)
 }
 
-fn verify_import_members(
+fn verify_ingest_members(
     request: &PlaybackBlueprintRequest,
-    payloads: &std::collections::BTreeMap<&str, &WorldReplayMemberPayload>,
+    payloads: &std::collections::BTreeMap<&str, &PlaybackMemberPayload>,
     validation: &mut dyn WorldReplayImportValidationPort,
-) -> molten_node_host::error::Result<ImportReview> {
+) -> molten_node_host::error::Result<IngestReview> {
     let mut diagnostics = Vec::with_capacity(request.bounds.max_diagnostics);
     let mut verifications = Vec::with_capacity(request.capsule.members.len());
     for member in &request.capsule.members {
@@ -52,7 +52,7 @@ fn verify_import_members(
         diagnostics.truncate(retained);
         diagnostics.push("diagnostic-bound-exhausted".to_string());
     }
-    Ok(ImportReview {
+    Ok(IngestReview {
         verifications,
         diagnostics,
     })
@@ -60,7 +60,7 @@ fn verify_import_members(
 
 fn inspect_verification(
     member: &PlaybackPodMember,
-    verification: &WorldReplayImportVerification,
+    verification: &PlaybackImportVerification,
 ) -> molten_node_host::error::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
     validate_ref(&verification.observation_ref, "world replay import verification")?;
@@ -84,7 +84,7 @@ fn inspect_verification(
 
 fn extra_payload_diagnostics(
     request: &PlaybackBlueprintRequest,
-    payloads: &std::collections::BTreeMap<&str, &WorldReplayMemberPayload>,
+    payloads: &std::collections::BTreeMap<&str, &PlaybackMemberPayload>,
 ) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(request.bounds.max_diagnostics);
     for payload_ref in payloads.keys() {
@@ -95,21 +95,21 @@ fn extra_payload_diagnostics(
     diagnostics
 }
 
-fn denied_import_outcome(
+fn denied_ingest_outcome(
     request: &PlaybackBlueprintRequest,
-    review: ImportReview,
+    review: IngestReview,
     receipts: &mut dyn WorldReplayReceiptPort,
-) -> molten_node_host::error::Result<WorldReplayImportOutcome> {
-    let receipt_input = import_receipt_input(
+) -> molten_node_host::error::Result<PlaybackImportOutcome> {
+    let receipt_input = ingest_receipt_input(
         request,
         PlaybackImportDecision::Denied,
         review.verifications.len(),
         None,
         review.diagnostics,
     );
-    let (receipt, receipt_record) = canonicalize_world_replay_import_receipt(receipt_input)?;
+    let (receipt, receipt_record) = canonicalize_playback_import_attestation(receipt_input)?;
     publish_exact(receipts, &receipt_record)?;
-    Ok(WorldReplayImportOutcome {
+    Ok(PlaybackImportOutcome {
         verifications: review.verifications,
         staged_refs: Vec::new(),
         receipt,
@@ -117,13 +117,13 @@ fn denied_import_outcome(
     })
 }
 
-fn publish_import_outcome(
+fn publish_ingest_outcome(
     request: &PlaybackBlueprintRequest,
-    payloads: &std::collections::BTreeMap<&str, &WorldReplayMemberPayload>,
-    verifications: Vec<WorldReplayImportVerification>,
+    payloads: &std::collections::BTreeMap<&str, &PlaybackMemberPayload>,
+    verifications: Vec<PlaybackImportVerification>,
     publication: &mut dyn WorldReplayImportPublicationPort,
     receipts: &mut dyn WorldReplayReceiptPort,
-) -> molten_node_host::error::Result<WorldReplayImportOutcome> {
+) -> molten_node_host::error::Result<PlaybackImportOutcome> {
     let verification_by_ref = verifications
         .iter()
         .map(|verification| (verification.object_ref.as_str(), verification))
@@ -131,16 +131,16 @@ fn publish_import_outcome(
     let staged_refs = stage_verified_members(request, payloads, &verification_by_ref, publication)?;
     let availability_ref = publication.publish_available(&request.capsule.capsule_ref, &staged_refs)?;
     validate_ref(&availability_ref, "world replay capsule availability")?;
-    let receipt_input = import_receipt_input(
+    let receipt_input = ingest_receipt_input(
         request,
         PlaybackImportDecision::Available,
         verifications.len(),
         Some(availability_ref),
         Vec::new(),
     );
-    let (receipt, receipt_record) = canonicalize_world_replay_import_receipt(receipt_input)?;
+    let (receipt, receipt_record) = canonicalize_playback_import_attestation(receipt_input)?;
     publish_exact(receipts, &receipt_record)?;
-    Ok(WorldReplayImportOutcome {
+    Ok(PlaybackImportOutcome {
         verifications,
         staged_refs,
         receipt,
@@ -150,8 +150,8 @@ fn publish_import_outcome(
 
 fn stage_verified_members(
     request: &PlaybackBlueprintRequest,
-    payloads: &std::collections::BTreeMap<&str, &WorldReplayMemberPayload>,
-    verifications: &std::collections::BTreeMap<&str, &WorldReplayImportVerification>,
+    payloads: &std::collections::BTreeMap<&str, &PlaybackMemberPayload>,
+    verifications: &std::collections::BTreeMap<&str, &PlaybackImportVerification>,
     publication: &mut dyn WorldReplayImportPublicationPort,
 ) -> molten_node_host::error::Result<Vec<String>> {
     let mut staged_refs = Vec::with_capacity(request.capsule.members.len());
@@ -169,7 +169,7 @@ fn stage_verified_members(
     Ok(staged_refs)
 }
 
-fn import_receipt_input(
+fn ingest_receipt_input(
     request: &PlaybackBlueprintRequest,
     decision: PlaybackImportDecision,
     verified_members: usize,

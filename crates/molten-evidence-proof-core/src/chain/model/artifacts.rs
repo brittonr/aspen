@@ -17,7 +17,7 @@ pub struct ChainPredicateReceipt {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChainForkEvidence {
+pub struct ChainForkRecord {
     pub evidence_ref: String,
     pub chain: ChainScope,
     pub parent_ref: Option<String>,
@@ -97,7 +97,7 @@ pub struct ChainPredicateReceiptValueInput<'a> {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct ChainForkEvidenceValueInput<'a> {
+pub struct ChainForkRecordValueInput<'a> {
     pub chain: &'a ChainScope,
     pub parent_ref: Option<&'a str>,
     pub child_refs: &'a [String],

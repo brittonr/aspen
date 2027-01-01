@@ -2,7 +2,7 @@ use std::os::unix::fs::PermissionsExt;
 
 use base64::Engine;
 
-fn seed_unix_test_secret(store: &crate::VaultStore) {
+fn seed_unix_test_secret(store: &crate::SecretStore) {
     let id = molten_vault_core::SecretId::parse("shared/unix/peercred-secret").expect("secret id");
     let env = store.seal_for_put(&id, 1, b"KERNEL_VERIFIED_SECRET", 1_000).expect("seal");
     let acl = molten_vault_core::SecretAcl {
@@ -25,12 +25,12 @@ fn seed_unix_test_secret(store: &crate::VaultStore) {
 async fn assert_symlink_and_denied_uid_fail_closed(
     dir: &std::path::Path,
     real_parent: &std::path::Path,
-    service: &crate::VaultAuthorityService,
+    service: &crate::SecretAuthorityService,
 ) {
     let link_parent = dir.join("link-parent");
     std::os::unix::fs::symlink(real_parent, &link_parent).expect("symlink parent");
     assert!(
-        crate::VaultUnixServer::bind(
+        crate::AuthorityUnixServer::bind(
             link_parent.join("vault.sock"),
             std::sync::Arc::new(crate::PeerCredentialPolicy::new()),
             service.clone(),
@@ -40,7 +40,7 @@ async fn assert_symlink_and_denied_uid_fail_closed(
     );
 
     let sock_denied = real_parent.join("vault-denied.sock");
-    let denied_server = crate::VaultUnixServer::bind(
+    let denied_server = crate::AuthorityUnixServer::bind(
         sock_denied.clone(),
         std::sync::Arc::new(crate::PeerCredentialPolicy::new()),
         service.clone(),
@@ -118,8 +118,8 @@ async fn unix_socket_so_peercred_enforces_uid_allowlist_mode_0660_and_symlink_sa
     let dir = tempfile::tempdir().expect("tempdir");
     let state_dir = dir.path().join("state");
     let kek = molten_vault_core::ClusterKek::from_bytes([0x5a; 32]);
-    let store = std::sync::Arc::new(crate::VaultStore::open_with_kek(&state_dir, kek).expect("open store"));
-    let service = crate::VaultAuthorityService::new(std::sync::Arc::clone(&store));
+    let store = std::sync::Arc::new(crate::SecretStore::open_with_kek(&state_dir, kek).expect("open store"));
+    let service = crate::SecretAuthorityService::new(std::sync::Arc::clone(&store));
     seed_unix_test_secret(&store);
 
     let real_parent = dir.path().join("real-parent");
@@ -132,9 +132,10 @@ async fn unix_socket_so_peercred_enforces_uid_allowlist_mode_0660_and_symlink_sa
     allowlist.allow_uid(our_uid, "aspen1").expect("allow current uid");
 
     let sock_allowed = real_parent.join("vault-allowed.sock");
-    let allowed_server = crate::VaultUnixServer::bind(sock_allowed.clone(), std::sync::Arc::new(allowlist), service)
-        .await
-        .expect("bind allowed unix server");
+    let allowed_server =
+        crate::AuthorityUnixServer::bind(sock_allowed.clone(), std::sync::Arc::new(allowlist), service)
+            .await
+            .expect("bind allowed unix server");
 
     let ok_reply = crate::send_unix_http_request(
         &sock_allowed,

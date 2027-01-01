@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn registered_effect_port_routes_only_known_commands_to_the_exact_bound_profile() {
     let simulation = profile(DurableAdapterKind::DeterministicSimulation);
-    let port_descriptor = fabric_durability_port_descriptors(&simulation)
+    let port_descriptor = persistence_port_descriptors(&simulation)
         .into_iter()
         .find(|descriptor| descriptor.port_id == FABRIC_DURABLE_LOG_PORT_ID)
         .expect("durable log descriptor");

@@ -6,9 +6,9 @@ const WORLD_REPLAY_RECEIPT_IDENTITY_CONTEXT: &str = "onixresearch.molten.world-r
 const WORLD_REPLAY_IMPORT_RECEIPT_IDENTITY_CONTEXT: &str = "onixresearch.molten.world-replay.import-receipt.v1";
 
 // r[impl molten.world_replay.receipts]
-pub fn canonicalize_world_replay_receipt(
+pub fn canonicalize_playback_attestation(
     mut receipt: PlaybackReceipt,
-) -> molten_node_host::error::Result<(PlaybackReceipt, super::CanonicalWorldReplayRecord)> {
+) -> molten_node_host::error::Result<(PlaybackReceipt, super::CanonicalPlaybackEntry)> {
     validate_receipt_common(&ReceiptValidationInput {
         trace_ref: &receipt.trace_ref,
         capsule_ref: &receipt.capsule_ref,
@@ -35,17 +35,17 @@ pub fn canonicalize_world_replay_receipt(
             "world replay receipt overclaims: {claim_blockers:?}"
         )));
     }
-    let identity_value = replay_receipt_value(&receipt, false);
+    let identity_value = playback_attestation_value(&receipt, false);
     receipt.receipt_ref = domain_identity(WORLD_REPLAY_RECEIPT_IDENTITY_CONTEXT, &identity_value)?;
-    let value = replay_receipt_value(&receipt, true);
+    let value = playback_attestation_value(&receipt, true);
     let record = canonical("receipt", super::WORLD_REPLAY_RECEIPT_RECORD, value)?;
     Ok((receipt, record))
 }
 
 // r[impl molten.world_replay.import]
-pub fn canonicalize_world_replay_import_receipt(
+pub fn canonicalize_playback_import_attestation(
     mut receipt: PlaybackImportReceipt,
-) -> molten_node_host::error::Result<(PlaybackImportReceipt, super::CanonicalWorldReplayRecord)> {
+) -> molten_node_host::error::Result<(PlaybackImportReceipt, super::CanonicalPlaybackEntry)> {
     if receipt.schema != WORLD_REPLAY_IMPORT_RECEIPT_SCHEMA {
         return Err(molten_node_host::error::Failure::invalid_harness("world replay import receipt schema is invalid"));
     }
@@ -60,14 +60,14 @@ pub fn canonicalize_world_replay_import_receipt(
             "world replay import receipt claims forbidden mutation or authority",
         ));
     }
-    let identity_value = import_receipt_value(&receipt, false);
+    let identity_value = import_attestation_value(&receipt, false);
     receipt.receipt_ref = domain_identity(WORLD_REPLAY_IMPORT_RECEIPT_IDENTITY_CONTEXT, &identity_value)?;
-    let value = import_receipt_value(&receipt, true);
+    let value = import_attestation_value(&receipt, true);
     let record = canonical("import-receipt", super::WORLD_REPLAY_IMPORT_RECEIPT_RECORD, value)?;
     Ok((receipt, record))
 }
 
-fn replay_receipt_value(receipt: &PlaybackReceipt, include_ref: bool) -> preserves::IOValue {
+fn playback_attestation_value(receipt: &PlaybackReceipt, include_ref: bool) -> preserves::IOValue {
     let mut values = Vec::with_capacity(WORLD_REPLAY_RECEIPT_FIELD_CAPACITY);
     values.push(string(&receipt.schema));
     if include_ref {
@@ -133,7 +133,7 @@ const fn redaction_label(redaction: PlaybackRedaction) -> &'static str {
     }
 }
 
-fn import_receipt_value(receipt: &PlaybackImportReceipt, include_ref: bool) -> preserves::IOValue {
+fn import_attestation_value(receipt: &PlaybackImportReceipt, include_ref: bool) -> preserves::IOValue {
     let mut values = Vec::with_capacity(WORLD_REPLAY_IMPORT_RECEIPT_FIELD_CAPACITY);
     values.push(string(&receipt.schema));
     if include_ref {

@@ -2,7 +2,7 @@
 //! refuses new work, lets pending work settle, and stops once it has or its timeout passes; a
 //! stopped service cancels every later submission. Every invalid policy bound is named.
 
-type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
+type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Phase = crate::fabric_consistency::fastpath::shell::SupervisionPhase;
 type Issue = crate::fabric_consistency::fastpath::shell::SupervisionIssue;
@@ -12,7 +12,7 @@ type Mode = crate::fabric_consistency::fastpath::SelectionMode;
 
 const RESTART_BOUND: u32 = crate::fabric_consistency::fastpath::shell::MAX_SUPERVISED_RESTARTS;
 
-fn base_only_descriptor() -> molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor {
+fn base_only_descriptor() -> molten_fastpath_core::acceleration::blueprint::ProfileDescriptor {
     super::rig::descriptor(super::rig::Size::Three, Mode::DeterministicSimulation, "simulation-environment")
 }
 

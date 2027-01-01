@@ -1,11 +1,11 @@
 //! Outbound Raft envelope framing and hard-state snapshot construction for
-//! [`super::RuntimeDriver`].
+//! [`super::NodeDriver`].
 
 use crate::member::backend::RaftStorageBackend;
 use crate::member::backend::RaftTransportBackend;
 
 pub(super) fn send_message<S: RaftStorageBackend, T: RaftTransportBackend>(
-    driver: &super::RuntimeDriver<S, T>,
+    driver: &super::NodeDriver<S, T>,
     envelope: molten_raft_core::model::ReplicaMessageEnvelope,
 ) {
     let mut command_payloads = std::collections::BTreeMap::new();
@@ -48,7 +48,7 @@ pub(super) fn send_message<S: RaftStorageBackend, T: RaftTransportBackend>(
     } else {
         None
     };
-    let frame = crate::protocol::RuntimeFrame {
+    let frame = crate::protocol::WireFrame {
         envelope,
         command_payloads,
         snapshot_bytes,
@@ -60,7 +60,7 @@ pub(super) fn send_message<S: RaftStorageBackend, T: RaftTransportBackend>(
 }
 
 pub(super) fn hard_state_snapshot<S: RaftStorageBackend, T: RaftTransportBackend>(
-    driver: &super::RuntimeDriver<S, T>,
+    driver: &super::NodeDriver<S, T>,
     term: u64,
     voted_for: Option<String>,
     recovery_required: bool,
@@ -69,7 +69,7 @@ pub(super) fn hard_state_snapshot<S: RaftStorageBackend, T: RaftTransportBackend
 }
 
 pub(super) fn hard_state_snapshot_for<S: RaftStorageBackend, T: RaftTransportBackend>(
-    driver: &super::RuntimeDriver<S, T>,
+    driver: &super::NodeDriver<S, T>,
     replica: &molten_raft_core::model::ReplicaState,
     term: u64,
     voted_for: Option<String>,

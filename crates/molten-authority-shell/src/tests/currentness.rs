@@ -14,7 +14,7 @@ fn grant_checks_scope_epoch_keys_and_revocation() {
     let other_key = ref_for("other-key");
     let delegation = ref_for("delegation");
     let context = sample_context(&subject, std::slice::from_ref(&current_key), std::slice::from_ref(&delegation));
-    let input = AuthorityGrantCurrentnessInput {
+    let input = GrantCurrentnessInput {
         context: &context,
         requested_principal_ref: &subject,
         requested_capability: "node-control",
@@ -27,29 +27,29 @@ fn grant_checks_scope_epoch_keys_and_revocation() {
         current_key_refs: std::slice::from_ref(&current_key),
         revocations: &[],
     };
-    let current = authority_grant_currentness(input).expect("currentness");
+    let current = grant_currentness(input).expect("currentness");
     assert_eq!(current.decision, "pass");
     assert!(current.diagnostics.is_empty());
 
-    let wrong_scope = AuthorityGrantCurrentnessInput {
+    let wrong_scope = GrantCurrentnessInput {
         requested_scope: "node:other",
         ..input
     };
     assert_diagnostic(wrong_scope, "capability-denied");
 
-    let expired = AuthorityGrantCurrentnessInput {
+    let expired = GrantCurrentnessInput {
         logical_time: EXPIRES_AT,
         ..input
     };
     assert_diagnostic(expired, "expired");
 
-    let stale_epoch = AuthorityGrantCurrentnessInput {
+    let stale_epoch = GrantCurrentnessInput {
         grant_epoch: STALE_GRANT_EPOCH,
         ..input
     };
     assert_diagnostic(stale_epoch, "stale-epoch");
 
-    let wrong_key = AuthorityGrantCurrentnessInput {
+    let wrong_key = GrantCurrentnessInput {
         current_key_refs: std::slice::from_ref(&other_key),
         ..input
     };
@@ -66,7 +66,7 @@ fn grant_checks_scope_epoch_keys_and_revocation() {
     .expect("revocation");
     let revocation = parse_revocation(&revocation_value).expect("parse revocation");
     let revocations = [revocation];
-    let revoked = AuthorityGrantCurrentnessInput {
+    let revoked = GrantCurrentnessInput {
         revocations: &revocations,
         ..input
     };
@@ -79,7 +79,7 @@ fn sample_context(subject: &str, key_refs: &[String], delegation_refs: &[String]
     const CONTEXT_EXPIRES_AT: u64 = 8;
     let context_value = context_value(ContextValueInput {
         subject_ref: subject,
-        capabilities: &[Capability {
+        capabilities: &[Grant {
             capability: "node-control:status".to_string(),
             scope: "node:control".to_string(),
             attenuation: "scoped".to_string(),
@@ -96,8 +96,8 @@ fn sample_context(subject: &str, key_refs: &[String], delegation_refs: &[String]
     parse_context(&context_value).expect("parse context")
 }
 
-fn assert_diagnostic(input: AuthorityGrantCurrentnessInput<'_>, expected: &str) {
-    let currentness = authority_grant_currentness(input).expect("currentness");
+fn assert_diagnostic(input: GrantCurrentnessInput<'_>, expected: &str) {
+    let currentness = grant_currentness(input).expect("currentness");
     assert_eq!(currentness.decision, "fail");
     assert!(
         currentness.diagnostics.iter().any(|diagnostic| diagnostic == expected),

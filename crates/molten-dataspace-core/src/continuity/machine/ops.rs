@@ -1,21 +1,21 @@
 use super::*;
 
-impl ContinuityDataspaceReplica {
+impl ContinuityReplica {
     pub(super) fn validate_assertion_admission(
         &mut self,
         authenticated_sender: &str,
         envelope: &ContinuityAssertionEnvelope,
         now_tick: u64,
-    ) -> Result<ValidatedContinuityAssertion, ContinuityDataspaceError> {
+    ) -> Result<ValidatedContinuityAssertion, ContinuityError> {
         if authenticated_sender != envelope.origin_node {
-            return Err(ContinuityDataspaceError::SpoofedOriginSender {
+            return Err(ContinuityError::SpoofedOriginSender {
                 authenticated_sender: authenticated_sender.to_string(),
                 claimed_origin: envelope.origin_node.clone(),
             });
         }
         self.advance_tick(now_tick)?;
         if self.revoked_capabilities.contains(&envelope.capability_id) {
-            return Err(ContinuityDataspaceError::CapabilityRevoked {
+            return Err(ContinuityError::CapabilityRevoked {
                 capability_id: envelope.capability_id.clone(),
             });
         }
@@ -41,7 +41,7 @@ impl ContinuityDataspaceReplica {
             Box::new(denial_from_err(
                 input.namespace_id,
                 input.peer_node,
-                ContinuityDataspaceError::FederatedFault(format!("{err}")),
+                ContinuityError::FederatedFault(format!("{err}")),
             ))
         })?;
         Ok(filter_namespace_notifications(input.namespace_id, notifications))
@@ -64,7 +64,7 @@ impl ContinuityDataspaceReplica {
                     return Err(Box::new(denial_from_err(
                         input.namespace_id,
                         input.peer_node,
-                        ContinuityDataspaceError::FederatedFault(String::from("lens query result bound exceeded")),
+                        ContinuityError::FederatedFault(String::from("lens query result bound exceeded")),
                     )));
                 }
                 results.push(assertion.value.clone());
@@ -122,9 +122,9 @@ impl ContinuityDataspaceReplica {
         molten_preserves_core::identity::ContentRef::of_value(&state_value).into_string()
     }
 
-    pub(in crate::lineage) fn advance_tick(&mut self, now_tick: u64) -> Result<(), ContinuityDataspaceError> {
+    pub(in crate::lineage) fn advance_tick(&mut self, now_tick: u64) -> Result<(), ContinuityError> {
         if now_tick < self.logical_tick {
-            return Err(ContinuityDataspaceError::TickRegression {
+            return Err(ContinuityError::TickRegression {
                 current_tick: self.logical_tick,
                 presented_tick: now_tick,
             });
@@ -133,12 +133,9 @@ impl ContinuityDataspaceReplica {
         Ok(())
     }
 
-    pub(in crate::lineage) fn ensure_session_fence_capacity(
-        &self,
-        key: &SessionKey,
-    ) -> Result<(), ContinuityDataspaceError> {
+    pub(in crate::lineage) fn ensure_session_fence_capacity(&self, key: &SessionKey) -> Result<(), ContinuityError> {
         if !self.session_fences.contains_key(key) && self.session_fences.len() >= MAX_CONTINUITY_SESSION_FENCES {
-            return Err(ContinuityDataspaceError::CapacityExceeded("session_fences"));
+            return Err(ContinuityError::CapacityExceeded("session_fences"));
         }
         Ok(())
     }
@@ -147,7 +144,7 @@ impl ContinuityDataspaceReplica {
         &mut self,
         key: SessionKey,
         fence: ContinuitySessionFence,
-    ) -> Result<(), ContinuityDataspaceError> {
+    ) -> Result<(), ContinuityError> {
         self.ensure_session_fence_capacity(&key)?;
         self.session_fences.insert(key, fence);
         Ok(())
@@ -157,7 +154,7 @@ impl ContinuityDataspaceReplica {
         &mut self,
         capability_id: &str,
         now_tick: u64,
-    ) -> Result<(), ContinuityDataspaceError> {
+    ) -> Result<(), ContinuityError> {
         if self.revoked_capabilities.contains(capability_id) {
             return Ok(());
         }
@@ -171,7 +168,7 @@ impl ContinuityDataspaceReplica {
             self.revoked_capabilities.retain(|cap| live_grant_caps.contains(cap));
         }
         if self.revoked_capabilities.len() >= MAX_CONTINUITY_REVOKED_CAPABILITIES {
-            return Err(ContinuityDataspaceError::CapacityExceeded("revoked_capabilities"));
+            return Err(ContinuityError::CapacityExceeded("revoked_capabilities"));
         }
         Ok(())
     }
@@ -179,11 +176,11 @@ impl ContinuityDataspaceReplica {
     pub(in crate::lineage) fn insert_revoked_capability(
         &mut self,
         capability_id: String,
-    ) -> Result<(), ContinuityDataspaceError> {
+    ) -> Result<(), ContinuityError> {
         if !self.revoked_capabilities.contains(&capability_id)
             && self.revoked_capabilities.len() >= MAX_CONTINUITY_REVOKED_CAPABILITIES
         {
-            return Err(ContinuityDataspaceError::CapacityExceeded("revoked_capabilities"));
+            return Err(ContinuityError::CapacityExceeded("revoked_capabilities"));
         }
         self.revoked_capabilities.insert(capability_id);
         Ok(())
@@ -192,14 +189,14 @@ impl ContinuityDataspaceReplica {
     fn lookup_assert_scope(
         &self,
         envelope: &ContinuityAssertionEnvelope,
-    ) -> Result<(ContinuityNamespaceDescriptor, ContinuityPeerGrant), ContinuityDataspaceError> {
+    ) -> Result<(ContinuityNamespaceDescriptor, ContinuityPeerGrant), ContinuityError> {
         let namespace = self
             .namespaces
             .get(&envelope.namespace_id)
             .cloned()
-            .ok_or_else(|| ContinuityDataspaceError::UnknownNamespace(envelope.namespace_id.clone()))?;
+            .ok_or_else(|| ContinuityError::UnknownNamespace(envelope.namespace_id.clone()))?;
         let key = (envelope.namespace_id.clone(), envelope.origin_node.clone(), envelope.owner_session.clone());
-        let grant = self.grants.get(&key).cloned().ok_or_else(|| ContinuityDataspaceError::UnauthorizedNamespace {
+        let grant = self.grants.get(&key).cloned().ok_or_else(|| ContinuityError::UnauthorizedNamespace {
             peer_node: envelope.origin_node.clone(),
             namespace_id: envelope.namespace_id.clone(),
             detail: "peer session holds no grant for namespace".to_string(),
@@ -225,14 +222,14 @@ impl ContinuityDataspaceReplica {
         &self,
         input: ContinuityQueryInput<'_>,
         is_lens: bool,
-    ) -> Result<(ContinuityNamespaceDescriptor, ContinuityPeerGrant), ContinuityDataspaceError> {
+    ) -> Result<(ContinuityNamespaceDescriptor, ContinuityPeerGrant), ContinuityError> {
         let namespace = self
             .namespaces
             .get(input.namespace_id)
             .cloned()
-            .ok_or_else(|| ContinuityDataspaceError::UnknownNamespace(input.namespace_id.to_string()))?;
+            .ok_or_else(|| ContinuityError::UnknownNamespace(input.namespace_id.to_string()))?;
         let key = (input.namespace_id.to_string(), input.peer_node.to_string(), input.owner_session.to_string());
-        let grant = self.grants.get(&key).cloned().ok_or_else(|| ContinuityDataspaceError::UnauthorizedNamespace {
+        let grant = self.grants.get(&key).cloned().ok_or_else(|| ContinuityError::UnauthorizedNamespace {
             peer_node: input.peer_node.to_string(),
             namespace_id: input.namespace_id.to_string(),
             detail: "session holds no grant for namespace".to_string(),
@@ -243,7 +240,7 @@ impl ContinuityDataspaceReplica {
             grant.can_observe
         };
         if !has_perm || grant.expires_tick <= input.now_tick {
-            return Err(ContinuityDataspaceError::UnauthorizedNamespace {
+            return Err(ContinuityError::UnauthorizedNamespace {
                 peer_node: input.peer_node.to_string(),
                 namespace_id: input.namespace_id.to_string(),
                 detail: "grant expired or lacks observe/lens permission".to_string(),

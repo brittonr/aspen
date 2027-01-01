@@ -65,7 +65,7 @@ impl FabricActor for MiniKvActor {
 }
 
 #[test]
-fn spacewasm_effect_port_gates_capabilities_and_emits_audit_receipts() {
+fn effect_port_gates_capabilities_and_emits_audit_receipts() {
     let dispatcher = TypedEffectDispatcher::new(
         "sw-actor-1",
         1,
@@ -103,7 +103,7 @@ fn spacewasm_effect_port_gates_capabilities_and_emits_audit_receipts() {
 }
 
 #[test]
-fn spacewasm_fuel_cost_overflow_fails_closed() {
+fn fuel_cost_overflow_fails_closed() {
     let budget = EffectBudget {
         max_fuel: u64::MAX,
         fuel_per_effect: u64::MAX,
@@ -126,7 +126,7 @@ fn spacewasm_fuel_cost_overflow_fails_closed() {
 }
 
 #[test]
-fn spacewasm_mini_actor_runs_cleanly_through_guest_context() {
+fn mini_actor_runs_cleanly_through_guest_context() {
     let mut actor = MiniKvActor;
     let mut dispatcher = TypedEffectDispatcher::new(
         "sw-mini-1",

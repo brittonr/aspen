@@ -1,8 +1,8 @@
 //! Injected randomness port and OS CSPRNG boundary adapter for `aspen-vault`.
 //!
-//! Production callers use [`OsVaultRng`], which reads cryptographically secure kernel entropy from
+//! Production callers use [`OsSecretRng`], which reads cryptographically secure kernel entropy from
 //! `/dev/urandom` on Unix hosts and fails closed on non-Unix platforms or short reads. Tests and
-//! deterministic simulations may inject [`DeterministicVaultRng`] via the `*_with` helpers.
+//! deterministic simulations may inject [`DeterministicSecretRng`] via the `*_with` helpers.
 
 /// Explicit injected randomness port for vault envelope encryption, KEK splitting, and break-glass
 /// challenge generation.
@@ -20,9 +20,9 @@ pub trait VaultRng: Send + Sync + std::fmt::Debug {
 /// Reads cryptographically secure kernel entropy from `/dev/urandom` on Unix hosts and fails
 /// closed on non-Unix targets or I/O errors.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct OsVaultRng;
+pub struct OsSecretRng;
 
-impl VaultRng for OsVaultRng {
+impl VaultRng for OsSecretRng {
     fn fill_bytes(&self, dest: &mut [u8]) -> core::result::Result<(), String> {
         #[cfg(unix)]
         {
@@ -42,13 +42,13 @@ impl VaultRng for OsVaultRng {
 
 /// Deterministic SplitMix64 stream strictly for unit tests and deterministic simulations.
 ///
-/// NEVER use in production `aspen-vault`; production code uses [`OsVaultRng`].
+/// NEVER use in production `aspen-vault`; production code uses [`OsSecretRng`].
 #[derive(Debug)]
-pub struct DeterministicVaultRng {
+pub struct DeterministicSecretRng {
     state: std::sync::atomic::AtomicU64,
 }
 
-impl DeterministicVaultRng {
+impl DeterministicSecretRng {
     /// Construct a deterministic test RNG seeded with `seed`.
     #[must_use]
     pub const fn new(seed: u64) -> Self {
@@ -66,7 +66,7 @@ impl DeterministicVaultRng {
     }
 }
 
-impl VaultRng for DeterministicVaultRng {
+impl VaultRng for DeterministicSecretRng {
     fn fill_bytes(&self, dest: &mut [u8]) -> core::result::Result<(), String> {
         for chunk in dest.chunks_mut(8) {
             let block = self.next_u64().to_le_bytes();
@@ -81,8 +81,8 @@ mod tests {
     use super::VaultRng as _;
 
     #[test]
-    fn os_vault_rng_produces_distinct_non_zero_csprng_bytes() {
-        let rng = super::OsVaultRng;
+    fn os_secret_rng_produces_distinct_non_zero_csprng_bytes() {
+        let rng = super::OsSecretRng;
         let mut a = [0_u8; 32];
         let mut b = [0_u8; 32];
         rng.fill_bytes(&mut a).expect("os rng fill a");
@@ -93,9 +93,9 @@ mod tests {
     }
 
     #[test]
-    fn deterministic_vault_rng_is_repeatable_for_identical_seeds() {
-        let first = super::DeterministicVaultRng::new(0xA59E_0001);
-        let second = super::DeterministicVaultRng::new(0xA59E_0001);
+    fn deterministic_secret_rng_is_repeatable_for_identical_seeds() {
+        let first = super::DeterministicSecretRng::new(0xA59E_0001);
+        let second = super::DeterministicSecretRng::new(0xA59E_0001);
         let mut a = [0_u8; 56];
         let mut b = [0_u8; 56];
         first.fill_bytes(&mut a).expect("det rng a");

@@ -1,23 +1,23 @@
 /// Deterministic per-vat policy-rebase plan with content-addressed `plan_digest`.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct PolicyRebasePlan {
+pub struct RuleRecutSchedule {
     pub old_policy_tree_hash: String,
     pub new_policy_tree_hash: String,
-    pub decisions: Vec<super::surface::VatRebaseDecision>,
+    pub decisions: Vec<super::surface::VatRecutDecision>,
     pub early_cutoff_count: usize,
     pub replay_required_count: usize,
     pub plan_digest: String,
 }
 
-impl PolicyRebasePlan {
+impl RuleRecutSchedule {
     /// Plan per-vat early cutoff vs selective replay across `old_policy_tree_hash ->
     /// new_policy_tree_hash`.
     pub fn plan(
         old_policy_tree_hash: impl Into<String>,
         new_policy_tree_hash: impl Into<String>,
         baselines: &[super::surface::VatBaselineState],
-        target_surfaces: &[super::surface::VatCapabilitySurfaceDigest],
-    ) -> Result<Self, super::error::PolicyRebaseError> {
+        target_surfaces: &[super::surface::VatCapabilityFootprintDigest],
+    ) -> Result<Self, super::error::RuleRecutFailure> {
         let old_policy_tree_hash = old_policy_tree_hash.into();
         let new_policy_tree_hash = new_policy_tree_hash.into();
         super::digest::validate_blake3_hex("old_policy_tree_hash", &old_policy_tree_hash)?;
@@ -27,7 +27,7 @@ impl PolicyRebasePlan {
         let target_map = index_target_surfaces(&new_policy_tree_hash, target_surfaces)?;
         let (decisions, early_cutoff_count, replay_required_count) = build_decisions(&baseline_map, target_map);
 
-        let plan_digest = super::digest::compute_plan_digest(
+        let plan_digest = super::digest::compute_plan_hash(
             &old_policy_tree_hash,
             &new_policy_tree_hash,
             &decisions,
@@ -47,7 +47,7 @@ impl PolicyRebasePlan {
 
     /// Look up the rebase decision for a specific vat.
     #[must_use]
-    pub fn decision_for_vat(&self, vat_id: &str) -> Option<&super::surface::VatRebaseDecision> {
+    pub fn decision_for_vat(&self, vat_id: &str) -> Option<&super::surface::VatRecutDecision> {
         self.decisions.iter().find(|decision| decision.vat_id() == vat_id)
     }
 
@@ -57,7 +57,7 @@ impl PolicyRebasePlan {
         self.decisions
             .iter()
             .filter(|decision| !decision.is_early_cutoff())
-            .map(super::surface::VatRebaseDecision::vat_id)
+            .map(super::surface::VatRecutDecision::vat_id)
             .collect()
     }
 
@@ -67,12 +67,12 @@ impl PolicyRebasePlan {
         self.decisions
             .iter()
             .filter(|decision| decision.is_early_cutoff())
-            .map(super::surface::VatRebaseDecision::vat_id)
+            .map(super::surface::VatRecutDecision::vat_id)
             .collect()
     }
 
     /// Fail-closed verification of all digests, counts, ordering, and `plan_digest`.
-    pub fn verify(&self) -> Result<(), super::error::PolicyRebaseError> {
+    pub fn verify(&self) -> Result<(), super::error::RuleRecutFailure> {
         super::digest::validate_blake3_hex("old_policy_tree_hash", &self.old_policy_tree_hash)?;
         super::digest::validate_blake3_hex("new_policy_tree_hash", &self.new_policy_tree_hash)?;
         super::digest::validate_blake3_hex("plan_digest", &self.plan_digest)?;
@@ -84,12 +84,12 @@ impl PolicyRebasePlan {
             let vat_id = decision.vat_id();
             super::digest::validate_vat_id(vat_id)?;
             if previous_vat.is_some_and(|prev| prev >= vat_id) {
-                return Err(super::error::PolicyRebaseError::UnsortedDecisions);
+                return Err(super::error::RuleRecutFailure::UnsortedDecisions);
             }
             previous_vat = Some(vat_id);
 
             match decision {
-                super::surface::VatRebaseDecision::SkipEarlyCutoff {
+                super::surface::VatRecutDecision::SkipEarlyCutoff {
                     surface_digest,
                     reused_final_state_hash,
                     ..
@@ -98,7 +98,7 @@ impl PolicyRebasePlan {
                     super::digest::validate_blake3_hex("reused_final_state_hash", reused_final_state_hash)?;
                     cutoff_count = cutoff_count.saturating_add(1);
                 }
-                super::surface::VatRebaseDecision::ReplayRequired {
+                super::surface::VatRecutDecision::ReplayRequired {
                     old_surface_digest,
                     new_surface_digest,
                     ..
@@ -113,10 +113,10 @@ impl PolicyRebasePlan {
         }
 
         if cutoff_count != self.early_cutoff_count || replay_count != self.replay_required_count {
-            return Err(super::error::PolicyRebaseError::PlanCountMismatch);
+            return Err(super::error::RuleRecutFailure::PlanCountMismatch);
         }
 
-        let recomputed = super::digest::compute_plan_digest(
+        let recomputed = super::digest::compute_plan_hash(
             &self.old_policy_tree_hash,
             &self.new_policy_tree_hash,
             &self.decisions,
@@ -124,7 +124,7 @@ impl PolicyRebasePlan {
             self.replay_required_count,
         )?;
         if self.plan_digest != recomputed {
-            return Err(super::error::PolicyRebaseError::PlanDigestMismatch {
+            return Err(super::error::RuleRecutFailure::PlanDigestMismatch {
                 expected: self.plan_digest.clone(),
                 actual: recomputed,
             });
@@ -137,10 +137,9 @@ impl PolicyRebasePlan {
 fn index_baselines<'a>(
     old_policy_tree_hash: &str,
     baselines: &'a [super::surface::VatBaselineState],
-) -> Result<std::collections::BTreeMap<&'a str, &'a super::surface::VatBaselineState>, super::error::PolicyRebaseError>
-{
+) -> Result<std::collections::BTreeMap<&'a str, &'a super::surface::VatBaselineState>, super::error::RuleRecutFailure> {
     if baselines.len() > super::MAX_REBASE_VATS {
-        return Err(super::error::PolicyRebaseError::VatLimitExceeded {
+        return Err(super::error::RuleRecutFailure::VatLimitExceeded {
             count: baselines.len(),
             max: super::MAX_REBASE_VATS,
         });
@@ -149,14 +148,14 @@ fn index_baselines<'a>(
     for baseline in baselines {
         baseline.validate()?;
         if baseline.surface.policy_tree_hash != old_policy_tree_hash {
-            return Err(super::error::PolicyRebaseError::VatPolicyHashMismatch {
+            return Err(super::error::RuleRecutFailure::VatPolicyHashMismatch {
                 vat_id: baseline.vat_id.clone(),
                 expected: old_policy_tree_hash.to_owned(),
                 actual: baseline.surface.policy_tree_hash.clone(),
             });
         }
         if map.insert(baseline.vat_id.as_str(), baseline).is_some() {
-            return Err(super::error::PolicyRebaseError::DuplicateVatId {
+            return Err(super::error::RuleRecutFailure::DuplicateVatId {
                 vat_id: baseline.vat_id.clone(),
             });
         }
@@ -166,13 +165,13 @@ fn index_baselines<'a>(
 
 fn index_target_surfaces<'a>(
     new_policy_tree_hash: &str,
-    target_surfaces: &'a [super::surface::VatCapabilitySurfaceDigest],
+    target_surfaces: &'a [super::surface::VatCapabilityFootprintDigest],
 ) -> Result<
-    std::collections::BTreeMap<&'a str, &'a super::surface::VatCapabilitySurfaceDigest>,
-    super::error::PolicyRebaseError,
+    std::collections::BTreeMap<&'a str, &'a super::surface::VatCapabilityFootprintDigest>,
+    super::error::RuleRecutFailure,
 > {
     if target_surfaces.len() > super::MAX_REBASE_VATS {
-        return Err(super::error::PolicyRebaseError::VatLimitExceeded {
+        return Err(super::error::RuleRecutFailure::VatLimitExceeded {
             count: target_surfaces.len(),
             max: super::MAX_REBASE_VATS,
         });
@@ -181,14 +180,14 @@ fn index_target_surfaces<'a>(
     for surface in target_surfaces {
         surface.validate()?;
         if surface.policy_tree_hash != new_policy_tree_hash {
-            return Err(super::error::PolicyRebaseError::VatPolicyHashMismatch {
+            return Err(super::error::RuleRecutFailure::VatPolicyHashMismatch {
                 vat_id: surface.vat_id.clone(),
                 expected: new_policy_tree_hash.to_owned(),
                 actual: surface.policy_tree_hash.clone(),
             });
         }
         if map.insert(surface.vat_id.as_str(), surface).is_some() {
-            return Err(super::error::PolicyRebaseError::DuplicateVatId {
+            return Err(super::error::RuleRecutFailure::DuplicateVatId {
                 vat_id: surface.vat_id.clone(),
             });
         }
@@ -198,8 +197,8 @@ fn index_target_surfaces<'a>(
 
 fn build_decisions(
     baseline_map: &std::collections::BTreeMap<&str, &super::surface::VatBaselineState>,
-    target_map: std::collections::BTreeMap<&str, &super::surface::VatCapabilitySurfaceDigest>,
-) -> (Vec<super::surface::VatRebaseDecision>, usize, usize) {
+    target_map: std::collections::BTreeMap<&str, &super::surface::VatCapabilityFootprintDigest>,
+) -> (Vec<super::surface::VatRecutDecision>, usize, usize) {
     let mut decisions = Vec::with_capacity(target_map.len());
     let mut early_cutoff_count = 0usize;
     let mut replay_required_count = 0usize;
@@ -207,7 +206,7 @@ fn build_decisions(
         match baseline_map.get(vat_id) {
             Some(baseline) if baseline.surface.surface_digest == target.surface_digest => {
                 early_cutoff_count = early_cutoff_count.saturating_add(1);
-                decisions.push(super::surface::VatRebaseDecision::SkipEarlyCutoff {
+                decisions.push(super::surface::VatRecutDecision::SkipEarlyCutoff {
                     vat_id: target.vat_id.clone(),
                     surface_digest: target.surface_digest.clone(),
                     reused_final_state_hash: baseline.final_state_hash.clone(),
@@ -215,20 +214,20 @@ fn build_decisions(
             }
             Some(baseline) => {
                 replay_required_count = replay_required_count.saturating_add(1);
-                decisions.push(super::surface::VatRebaseDecision::ReplayRequired {
+                decisions.push(super::surface::VatRecutDecision::ReplayRequired {
                     vat_id: target.vat_id.clone(),
                     old_surface_digest: Some(baseline.surface.surface_digest.clone()),
                     new_surface_digest: target.surface_digest.clone(),
-                    reason: super::surface::VatReplayReason::CapabilitySurfaceChanged,
+                    reason: super::surface::VatPlaybackReason::CapabilitySurfaceChanged,
                 });
             }
             None => {
                 replay_required_count = replay_required_count.saturating_add(1);
-                decisions.push(super::surface::VatRebaseDecision::ReplayRequired {
+                decisions.push(super::surface::VatRecutDecision::ReplayRequired {
                     vat_id: target.vat_id.clone(),
                     old_surface_digest: None,
                     new_surface_digest: target.surface_digest.clone(),
-                    reason: super::surface::VatReplayReason::NewVatWithoutBaseline,
+                    reason: super::surface::VatPlaybackReason::NewVatWithoutBaseline,
                 });
             }
         }

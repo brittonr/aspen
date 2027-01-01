@@ -9,7 +9,7 @@
 
 type Ledger = molten_fastpath_core::acceleration::ledger::BenchmarkDecision;
 type Payload = molten_fastpath_core::acceleration::ledger::EvidencePayload;
-type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
+type Descriptor = molten_fastpath_core::acceleration::blueprint::ProfileDescriptor;
 
 const MEDIAN_PERCENT: u64 = 50;
 const TAIL_PERCENT: u64 = 99;

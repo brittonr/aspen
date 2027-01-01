@@ -59,13 +59,21 @@ pub fn validate_cursor_freshness(resume_cursor: RevisionCursor, retained_window_
     Ok(())
 }
 
+/// Whether an observer holds authority to issue cross-scope watch selectors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum CrossScopeAuthority {
+    Denied,
+    Allowed,
+}
+
 /// Validate a watch selector against observer authority.
 pub fn validate_selector_authority(
     selector: &WatchSelector,
-    has_cross_scope_authority: bool,
+    cross_scope_authority: CrossScopeAuthority,
     has_label_authority: &[String],
 ) -> Result<()> {
-    if selector.is_cross_scope && !has_cross_scope_authority {
+    if selector.is_cross_scope && cross_scope_authority == CrossScopeAuthority::Denied {
         return Err(ResourceError::Denied(Denial::CrossScopeSelector));
     }
     ensure_count_at_most("label selector", selector.label_selectors.len(), MAX_SELECTOR_LABELS)?;

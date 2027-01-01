@@ -5,7 +5,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CoordinationServiceManifestInput {
+pub struct ControlServiceManifestInput {
     pub service_id: String,
     pub services: Vec<String>,
     pub control_group_ref: String,
@@ -18,7 +18,7 @@ pub struct CoordinationServiceManifestInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CoordinationServiceManifest {
+pub struct ControlServiceManifest {
     pub manifest_ref: String,
     pub service_id: String,
     pub services: Vec<String>,
@@ -48,7 +48,7 @@ pub fn supported_services() -> Vec<String> {
     .collect()
 }
 
-fn validate_manifest_input(input: &CoordinationServiceManifestInput) -> crate::denial::Result<()> {
+fn validate_manifest_input(input: &ControlServiceManifestInput) -> crate::denial::Result<()> {
     crate::checks::validate_service_id(&input.service_id)?;
     crate::checks::validate_services(&input.services)?;
     crate::refcheck::validate_ref(&input.control_group_ref, "coordination control group ref")?;
@@ -60,8 +60,8 @@ fn validate_manifest_input(input: &CoordinationServiceManifestInput) -> crate::d
     crate::checks::validate_capacity(input.barrier_parties, "coordination barrier parties")
 }
 
-pub fn coordination_service_manifest_value(
-    input: &CoordinationServiceManifestInput,
+pub fn control_service_manifest_value(
+    input: &ControlServiceManifestInput,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     validate_manifest_input(input)?;
     Ok(molten_preserves_core::build::record("coordination-service-manifest-v1", vec![
@@ -95,16 +95,16 @@ pub fn coordination_service_manifest_value(
     ]))
 }
 
-pub fn parse_coordination_service_manifest(
+pub fn parse_control_service_manifest(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::denial::Result<CoordinationServiceManifest> {
+) -> crate::denial::Result<ControlServiceManifest> {
     let fields = crate::values::simple_record(value, "coordination-service-manifest-v1", 11)?;
     crate::values::require_schema(
         &fields[0],
         molten_preserves_core::schema::COORDINATION_SERVICE_MANIFEST_SCHEMA,
         "coordination manifest schema",
     )?;
-    let input = CoordinationServiceManifestInput {
+    let input = ControlServiceManifestInput {
         service_id: crate::values::record_string(&fields[1], "service-id")?,
         services: crate::values::record_string_sequence(&fields[2], "services")?,
         control_group_ref: crate::values::record_ref(&fields[3], "control-group")?,
@@ -122,7 +122,7 @@ pub fn parse_coordination_service_manifest(
         "control-plane-service",
         "coordination manifest",
     )?;
-    Ok(CoordinationServiceManifest {
+    Ok(ControlServiceManifest {
         manifest_ref: crate::values::canonical_hash(value),
         service_id: input.service_id,
         services: input.services,

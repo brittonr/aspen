@@ -114,11 +114,11 @@ impl crate::system_extension::FabricEffectPort for Worker {
         &mut self,
         binding: &crate::fabric::CanonicalPortBinding,
         effect: &crate::system_extension::TypedEffectRequest,
-    ) -> crate::fabric::FabricPortResult<crate::system_extension::PortEffectOutput> {
+    ) -> crate::fabric::BoundaryResult<crate::system_extension::PortEffectOutput> {
         let (reply, result) = std::sync::mpsc::sync_channel(1);
         self.send(Message::Route(Box::new(binding.clone()), effect.clone(), reply))
-            .map_err(crate::fabric::FabricPortError::malformed)?;
-        self.receive(result).map_err(crate::fabric::FabricPortError::malformed)
+            .map_err(crate::fabric::BoundaryError::malformed)?;
+        self.receive(result).map_err(crate::fabric::BoundaryError::malformed)
     }
 }
 impl Drop for Worker {

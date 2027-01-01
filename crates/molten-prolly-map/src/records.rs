@@ -8,7 +8,7 @@ const MAX_PROLLY_RECEIPT_BYTES: usize = 262_144;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ProllyPublicationStatus {
+pub enum PublicationStatus {
     Applied,
     AlreadyApplied,
     AppliedAfterReconciliation,
@@ -17,7 +17,7 @@ pub enum ProllyPublicationStatus {
     Unknown,
 }
 
-impl ProllyPublicationStatus {
+impl PublicationStatus {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Applied => "applied",
@@ -31,28 +31,28 @@ impl ProllyPublicationStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProllyPublicationReceipt {
+pub struct PublicationReceipt {
     pub schema: String,
     pub map_id: String,
     pub prior_root_ref: Option<RootRef>,
     pub next_root_ref: RootRef,
     pub generation: u64,
     pub staged_block_refs: Vec<PageRef>,
-    pub status: ProllyPublicationStatus,
+    pub status: PublicationStatus,
     pub authorizes_future_mutation: bool,
     pub deletion_authorized: bool,
     pub non_claims: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
-pub struct CanonicalProllyPublicationReceipt {
+pub struct CanonicalPublicationReceipt {
     pub receipt_ref: String,
-    pub status: ProllyPublicationStatus,
+    pub status: PublicationStatus,
     pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }
 
-pub fn prolly_receipt_non_claims() -> Vec<String> {
+pub fn receipt_non_claims() -> Vec<String> {
     vec![
         "receipt-does-not-grant-authority".to_string(),
         "receipt-does-not-authorize-deletion".to_string(),
@@ -62,12 +62,12 @@ pub fn prolly_receipt_non_claims() -> Vec<String> {
     ]
 }
 
-pub fn canonical_prolly_publication_receipt(
-    receipt: &ProllyPublicationReceipt,
-) -> molten_node_host::error::Result<CanonicalProllyPublicationReceipt> {
+pub fn canonical_publication_receipt(
+    receipt: &PublicationReceipt,
+) -> molten_node_host::error::Result<CanonicalPublicationReceipt> {
     let is_header_valid = receipt.schema == PROLLY_PUBLICATION_RECEIPT_SCHEMA && !receipt.map_id.is_empty();
     let is_grants_absent = !receipt.authorizes_future_mutation && !receipt.deletion_authorized;
-    let is_claims_matched = receipt.non_claims == prolly_receipt_non_claims();
+    let is_claims_matched = receipt.non_claims == receipt_non_claims();
     if !is_header_valid || !is_grants_absent || !is_claims_matched {
         return Err(molten_node_host::error::Failure::invalid_harness("Prolly publication receipt is invalid"));
     }
@@ -94,7 +94,7 @@ pub fn canonical_prolly_publication_receipt(
     }
     let mut hasher = blake3::Hasher::new_derive_key(PROLLY_RECEIPT_DOMAIN);
     hasher.update(&bytes);
-    Ok(CanonicalProllyPublicationReceipt {
+    Ok(CanonicalPublicationReceipt {
         receipt_ref: format!("blake3:{}", hasher.finalize().to_hex()),
         status: receipt.status,
         value,

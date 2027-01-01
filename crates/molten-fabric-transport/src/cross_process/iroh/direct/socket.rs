@@ -19,19 +19,19 @@ pub(super) fn observation(
 pub(super) fn validate_request(
     request: &DirectStreamRequest,
     protocol: &ProtocolDescriptor,
-) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+) -> molten_transport_fabric::fabric::BoundaryResult<()> {
     for reference in [&request.request_ref, &request.operation_ref, &request.resource_ref] {
         molten_preserves_shell::validate_content_ref(reference).map_err(port_error)?;
     }
     if request.generation != protocol.generation {
-        return Err(molten_transport_fabric::fabric::FabricPortError::malformed("direct request generation mismatch"));
+        return Err(molten_transport_fabric::fabric::BoundaryError::malformed("direct request generation mismatch"));
     }
     Ok(())
 }
 
-pub(super) fn validate_bind(address: std::net::SocketAddr) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+pub(super) fn validate_bind(address: std::net::SocketAddr) -> molten_transport_fabric::fabric::BoundaryResult<()> {
     if address.ip().is_unspecified() || address.ip().is_multicast() {
-        return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+        return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
             "direct profile requires one explicit unicast bind",
         ));
     }
@@ -90,8 +90,8 @@ pub(in super::super) async fn bind_endpoint(
         .map_err(error)
 }
 
-pub(super) fn port_error(error: impl std::fmt::Display) -> molten_transport_fabric::fabric::FabricPortError {
-    molten_transport_fabric::fabric::FabricPortError::malformed(error.to_string())
+pub(super) fn port_error(error: impl std::fmt::Display) -> molten_transport_fabric::fabric::BoundaryError {
+    molten_transport_fabric::fabric::BoundaryError::malformed(error.to_string())
 }
 
 pub(super) fn finish_session(
@@ -99,7 +99,7 @@ pub(super) fn finish_session(
     terminal: DirectStreamTerminal,
     request: &DirectStreamRequest,
     contract: &str,
-) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+) -> molten_transport_fabric::fabric::BoundaryResult<()> {
     let Some(state) = session.as_mut() else {
         return Ok(());
     };
@@ -120,9 +120,9 @@ pub(super) fn finish_session(
         }
     };
     apply_session(state, command)
-        .map_err(|terminal| molten_transport_fabric::fabric::FabricPortError::transport(terminal.as_str()))?;
+        .map_err(|terminal| molten_transport_fabric::fabric::BoundaryError::transport(terminal.as_str()))?;
     apply_session(state, CrossProcessSessionCommand::BeginCleanup)
-        .map_err(|terminal| molten_transport_fabric::fabric::FabricPortError::transport(terminal.as_str()))?;
+        .map_err(|terminal| molten_transport_fabric::fabric::BoundaryError::transport(terminal.as_str()))?;
     let value = molten_preserves_shell::record("fabric-direct-stream-cleanup-v1", vec![
         molten_preserves_shell::string(&request.request_ref),
         molten_preserves_shell::string(contract),
@@ -131,7 +131,7 @@ pub(super) fn finish_session(
     ]);
     let cleanup_evidence_ref = molten_preserves_shell::canonical_hash(&value).map_err(port_error)?;
     apply_session(state, CrossProcessSessionCommand::CompleteCleanup { cleanup_evidence_ref })
-        .map_err(|terminal| molten_transport_fabric::fabric::FabricPortError::transport(terminal.as_str()))
+        .map_err(|terminal| molten_transport_fabric::fabric::BoundaryError::transport(terminal.as_str()))
 }
 
 pub(super) async fn refuse_excess(endpoint: &iroh::Endpoint) {

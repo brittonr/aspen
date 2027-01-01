@@ -5,14 +5,14 @@
 
 #![cfg(test)]
 
-type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
-type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
+type Descriptor = molten_fastpath_core::acceleration::blueprint::ProfileDescriptor;
+type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 type Contract = molten_fastpath_core::acceleration::charter::ConflictClassifierContract;
 type Operation = molten_fastpath_core::quorate::OperationIdentity;
 type Command = molten_fastpath_core::acceleration::charter::BoundCommand;
 type Submission = crate::fabric_consistency::fastpath::shell::FastPathOperation;
 type State = crate::fabric_consistency::raft::ReplicaState;
-type Blueprint = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
+type Blueprint = molten_fastpath_core::acceleration::blueprint::ProfileDescriptor;
 
 const APPLICATION_SCHEMA: &str = "molten-kv-application-v1";
 const GENERATION: u64 = 1;

@@ -66,13 +66,13 @@ where T: TransportPort
     fn request(
         &mut self,
         request: &molten_core::dag_sync::GraphFetchRequest,
-    ) -> crate::failures::Result<crate::dag_sync::DagTransferOutcome> {
+    ) -> crate::failures::Result<crate::dag_sync::TransferOutcome> {
         let action = select_action(&self.state.borrow(), request)?.clone();
         match self.inner.fetch(&action)? {
             crate::content_replication::TransferOutcome::Received(envelope) => {
                 validate_transfer_envelope(&action, &envelope)?;
                 self.state.borrow_mut().envelopes.insert(request.object_ref.as_str().to_string(), envelope.clone());
-                Ok(crate::dag_sync::DagTransferOutcome::Received(crate::dag_sync::DagTransportEnvelope {
+                Ok(crate::dag_sync::TransferOutcome::Received(crate::dag_sync::TransportEnvelope {
                     object_ref: request.object_ref.clone(),
                     assigned_peer: request.assigned_peer.clone(),
                     encoded_bytes: envelope.encoded_bytes,
@@ -80,12 +80,12 @@ where T: TransportPort
                 }))
             }
             crate::content_replication::TransferOutcome::Cancelled(observation_ref) => {
-                Ok(crate::dag_sync::DagTransferOutcome::Cancelled(observation_ref))
+                Ok(crate::dag_sync::TransferOutcome::Cancelled(observation_ref))
             }
             crate::content_replication::TransferOutcome::Uncertain(observation_ref)
             | crate::content_replication::TransferOutcome::Unavailable(observation_ref)
             | crate::content_replication::TransferOutcome::TimedOut(observation_ref) => {
-                Ok(crate::dag_sync::DagTransferOutcome::Deferred(observation_ref))
+                Ok(crate::dag_sync::TransferOutcome::Deferred(observation_ref))
             }
         }
     }
@@ -104,7 +104,7 @@ where C: ContentPort
     fn verify(
         &mut self,
         plan: &molten_core::dag_sync::GraphPullPlan,
-        envelope: &crate::dag_sync::DagTransportEnvelope,
+        envelope: &crate::dag_sync::TransportEnvelope,
         _authority_ref: &str,
     ) -> crate::failures::Result<molten_core::dag_sync::GraphResponseObservation> {
         let transfer = self.state.borrow_mut().envelopes.remove(envelope.object_ref.as_str()).ok_or_else(|| {

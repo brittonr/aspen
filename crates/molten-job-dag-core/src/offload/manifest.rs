@@ -15,7 +15,7 @@ pub fn remote_execution_closure_descriptor_value(input: &RemoteExecutionClosureD
     validate_ref(&input.root_artifact_ref, "remote execution root artifact ref")?;
     validate_refs(&input.dependency_refs, "remote execution dependency ref")?;
     if !input.dependency_refs.contains(&input.root_artifact_ref) {
-        return Err(JobDagError::rejected("remote execution closure descriptor must include the root artifact ref"));
+        return Err(WorkflowError::rejected("remote execution closure descriptor must include the root artifact ref"));
     }
     if let Some(closure_digest_ref) = input.closure_digest_ref.as_deref() {
         validate_ref(closure_digest_ref, "remote execution closure digest ref")?;
@@ -88,5 +88,5 @@ fn replay_nonce_from_evidence(value: &PackedValue) -> Result<String> {
     record_ref_sequence(value, "evidence")?
         .last()
         .cloned()
-        .ok_or_else(|| JobDagError::rejected("remote execution closure descriptor missing replay nonce"))
+        .ok_or_else(|| WorkflowError::rejected("remote execution closure descriptor missing replay nonce"))
 }

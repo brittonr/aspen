@@ -30,16 +30,16 @@ pub trait SealedReproBundleParser {
 /// validated (including its `trace_ref` identity) and re-encoded, and the
 /// record's bytes and record ref must match that encoding, so the member's
 /// object ref can never name one trace while carrying another trace's bytes.
-pub fn world_replay_trace_member(
+pub fn playback_trace_member(
     trace: &PlaybackTransitionTrail,
-    record: &super::CanonicalWorldReplayRecord,
-) -> molten_node_host::error::Result<(PlaybackPodMember, super::WorldReplayMemberPayload)> {
+    record: &super::CanonicalPlaybackEntry,
+) -> molten_node_host::error::Result<(PlaybackPodMember, super::PlaybackMemberPayload)> {
     if record.kind != super::WORLD_TRANSITION_TRACE_RECORD {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world replay trace adapter received the wrong record kind",
         ));
     }
-    let expected = super::canonical_world_transition_trace(trace)?;
+    let expected = super::canonical_transition_trace(trace)?;
     if record.bytes != expected.bytes || record.record_ref != expected.record_ref {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world replay trace record bytes do not encode the trace they are paired with",
@@ -54,9 +54,9 @@ pub fn world_replay_trace_member(
     )
 }
 
-pub fn world_replay_commit_member(
-    commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
-) -> molten_node_host::error::Result<(PlaybackPodMember, super::WorldReplayMemberPayload)> {
+pub fn playback_commit_member(
+    commit: &molten_world_commit_merge::world_commit::CanonicalRevision,
+) -> molten_node_host::error::Result<(PlaybackPodMember, super::PlaybackMemberPayload)> {
     member_payload(
         commit.commit_ref.as_str().to_string(),
         vec![PlaybackPodMemberRole::WorldCommit],
@@ -66,9 +66,9 @@ pub fn world_replay_commit_member(
     )
 }
 
-pub fn world_replay_snapshot_descriptor_member(
-    descriptor: &molten_world_snapshot::CanonicalSnapshotArtifact,
-) -> molten_node_host::error::Result<(PlaybackPodMember, super::WorldReplayMemberPayload)> {
+pub fn playback_snapshot_descriptor_member(
+    descriptor: &molten_world_snapshot::CanonicalCheckpointArtifact,
+) -> molten_node_host::error::Result<(PlaybackPodMember, super::PlaybackMemberPayload)> {
     member_payload(
         descriptor.artifact_ref.clone(),
         vec![PlaybackPodMemberRole::SnapshotDescriptor],
@@ -79,10 +79,10 @@ pub fn world_replay_snapshot_descriptor_member(
 }
 
 // r[impl molten.world_replay.capsule]
-pub fn world_replay_content_manifest_member(
+pub fn playback_content_manifest_member(
     descriptor: &molten_core::content_store_adapter::ContentManifestDescriptor,
     canonical_manifest_bytes: &[u8],
-) -> molten_node_host::error::Result<(PlaybackPodMember, super::WorldReplayMemberPayload)> {
+) -> molten_node_host::error::Result<(PlaybackPodMember, super::PlaybackMemberPayload)> {
     let issues = molten_core::content_store_adapter::validate_manifest_descriptor(descriptor);
     if !issues.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
@@ -105,10 +105,10 @@ pub fn world_replay_content_manifest_member(
 }
 
 // r[impl molten.world_replay.capsule]
-pub fn world_replay_sealed_reproduction_member_with(
+pub fn playback_sealed_reproduction_member_with(
     bundle_value: &preserves::IOValue,
     parser: &dyn SealedReproBundleParser,
-) -> molten_node_host::error::Result<(PlaybackPodMember, super::WorldReplayMemberPayload)> {
+) -> molten_node_host::error::Result<(PlaybackPodMember, super::PlaybackMemberPayload)> {
     let bundle = parser.parse_repro_bundle(bundle_value)?;
     if bundle.kind != SealedReproBundleKind::Report {
         return Err(molten_node_host::error::Failure::invalid_harness(
@@ -146,11 +146,11 @@ pub fn world_replay_sealed_reproduction_member_with(
     )
 }
 
-pub fn world_replay_raw_member(
+pub fn playback_raw_member(
     roles: Vec<PlaybackPodMemberRole>,
     protection: PlaybackMemberProtection,
     bytes: Vec<u8>,
-) -> molten_node_host::error::Result<(PlaybackPodMember, super::WorldReplayMemberPayload)> {
+) -> molten_node_host::error::Result<(PlaybackPodMember, super::PlaybackMemberPayload)> {
     let object_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
     member_payload(object_ref, roles, PlaybackMemberCodec::RawBytesV1, protection, bytes)
 }
@@ -161,7 +161,7 @@ fn member_payload(
     codec: PlaybackMemberCodec,
     protection: PlaybackMemberProtection,
     bytes: Vec<u8>,
-) -> molten_node_host::error::Result<(PlaybackPodMember, super::WorldReplayMemberPayload)> {
+) -> molten_node_host::error::Result<(PlaybackPodMember, super::PlaybackMemberPayload)> {
     molten_preserves_shell::validate_content_ref(&object_ref).map_err(|_| {
         molten_node_host::error::Failure::invalid_harness("world replay adapter produced a noncanonical object ref")
     })?;
@@ -193,6 +193,6 @@ fn member_payload(
             byte_length,
             protection,
         },
-        super::WorldReplayMemberPayload { object_ref, bytes },
+        super::PlaybackMemberPayload { object_ref, bytes },
     ))
 }

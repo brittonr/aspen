@@ -120,8 +120,8 @@ fn validate_non_empty(value: &str, field: &str) -> Result<()> {
     }
 }
 
-fn config_error(message: impl Into<String>) -> ServiceFsmError {
-    ServiceFsmError::NodeConfig(message.into())
+fn config_error(message: impl Into<String>) -> KernelError {
+    KernelError::NodeConfig(message.into())
 }
 
 #[cfg(test)]

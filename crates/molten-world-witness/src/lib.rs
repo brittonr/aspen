@@ -29,19 +29,19 @@ pub trait FreshAdmission {
     fn witness_policy_ref(&mut self) -> molten_node_host::error::Result<String>;
     fn recheck(
         &mut self,
-        claim: &molten_world_head::CanonicalWorldHeadClaim,
+        claim: &molten_world_head::CanonicalTipClaim,
         observed: Option<&molten_core::world_head::TipState>,
-    ) -> molten_node_host::error::Result<molten_world_head::WorldHeadFreshAdmission>;
+    ) -> molten_node_host::error::Result<molten_world_head::TipFreshAdmission>;
 }
 
 pub trait WitnessRecheck {
     fn recheck(
         &mut self,
-        claim: &molten_world_head::CanonicalWorldHeadClaim,
+        claim: &molten_world_head::CanonicalTipClaim,
         observed: Option<&molten_core::world_head::TipState>,
         retained: molten_core::world_witness::RetainedWitnessState,
     ) -> molten_node_host::error::Result<(
-        molten_world_head::WorldHeadFreshAdmission,
+        molten_world_head::TipFreshAdmission,
         molten_core::world_witness::CurrentnessInput,
     )>;
 }
@@ -52,7 +52,7 @@ pub trait WallClock {
 }
 
 pub struct Transition<'a> {
-    pub claim: &'a molten_world_head::CanonicalWorldHeadClaim,
+    pub claim: &'a molten_world_head::CanonicalTipClaim,
     pub plan: &'a molten_core::world_head::TipTransitionPlan,
     pub authentication_ref: &'a str,
     pub authority_ref: &'a str,
@@ -68,12 +68,12 @@ pub enum Outcome {
     Superseded,
     Uncertain {
         operation_ref: String,
-        phase: WitnessUncertainty,
+        phase: UncertaintyPhase,
     },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WitnessUncertainty {
+pub enum UncertaintyPhase {
     Staging,
     Reserve,
     LocalCommit,

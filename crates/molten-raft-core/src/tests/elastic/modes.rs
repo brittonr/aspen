@@ -9,24 +9,24 @@ use super::*;
 #[test]
 fn static_profiles_stay_scoped_to_three_and_five_while_dynamic_is_default_denied() {
     assert_eq!(
-        RaftEngineProfile::from_profile_id(LIVE_RAFT_STATIC_3_PROFILE_ID),
-        Some(RaftEngineProfile::Static(StaticVoterCount::Three))
+        EngineProfile::from_profile_id(LIVE_RAFT_STATIC_3_PROFILE_ID),
+        Some(EngineProfile::Static(StaticVoterCount::Three))
     );
     assert_eq!(
-        RaftEngineProfile::from_profile_id(LIVE_RAFT_STATIC_5_PROFILE_ID),
-        Some(RaftEngineProfile::Static(StaticVoterCount::Five))
+        EngineProfile::from_profile_id(LIVE_RAFT_STATIC_5_PROFILE_ID),
+        Some(EngineProfile::Static(StaticVoterCount::Five))
     );
-    assert_eq!(RaftEngineProfile::from_profile_id(LIVE_RAFT_DYNAMIC_PROFILE_ID), Some(RaftEngineProfile::Dynamic));
-    assert_eq!(RaftEngineProfile::from_profile_id("live-raft-static-4-v1"), None);
-    assert_eq!(RaftEngineProfile::from_profile_id("live-raft-dynamic-v2"), None);
+    assert_eq!(EngineProfile::from_profile_id(LIVE_RAFT_DYNAMIC_PROFILE_ID), Some(EngineProfile::Dynamic));
+    assert_eq!(EngineProfile::from_profile_id("live-raft-static-4-v1"), None);
+    assert_eq!(EngineProfile::from_profile_id("live-raft-dynamic-v2"), None);
 
     // Default engine registry holds only live-raft-static-v1; static-5 and dynamic are default-denied.
-    assert!(RaftEngineProfile::Static(StaticVoterCount::Three).is_in_default_engine_registry());
-    assert!(!RaftEngineProfile::Static(StaticVoterCount::Three).is_default_denied_production());
-    assert!(!RaftEngineProfile::Static(StaticVoterCount::Five).is_in_default_engine_registry());
-    assert!(RaftEngineProfile::Static(StaticVoterCount::Five).is_default_denied_production());
-    assert!(!RaftEngineProfile::Dynamic.is_in_default_engine_registry());
-    assert!(RaftEngineProfile::Dynamic.is_default_denied_production());
+    assert!(EngineProfile::Static(StaticVoterCount::Three).is_in_default_engine_registry());
+    assert!(!EngineProfile::Static(StaticVoterCount::Three).is_default_denied_production());
+    assert!(!EngineProfile::Static(StaticVoterCount::Five).is_in_default_engine_registry());
+    assert!(EngineProfile::Static(StaticVoterCount::Five).is_default_denied_production());
+    assert!(!EngineProfile::Dynamic.is_in_default_engine_registry());
+    assert!(EngineProfile::Dynamic.is_default_denied_production());
 
     // Static profiles reject 4/6 voters and mixed counts (5 under 3, 3 under 5).
     let mem_ref = test_ref("membership");
@@ -79,8 +79,8 @@ fn static_profiles_stay_scoped_to_three_and_five_while_dynamic_is_default_denied
 #[test]
 fn static_profiles_deny_dynamic_messages_and_profile_crossover_as_substituted_binding() {
     // Peer profile compatibility check rejects every cross-profile pair.
-    for left in RaftEngineProfile::ALL {
-        for right in RaftEngineProfile::ALL {
+    for left in EngineProfile::ALL {
+        for right in EngineProfile::ALL {
             let result = left.validate_peer_profile(right);
             if left == right {
                 assert!(result.is_ok());
@@ -129,12 +129,12 @@ fn static_profiles_deny_dynamic_messages_and_profile_crossover_as_substituted_bi
 }
 
 fn scoped_vote_envelope(
-    routing_key: crate::multiraft::MultiRaftRoutingKey,
+    routing_key: crate::multiraft::GroupRoutingKey,
     binding_label: &str,
     service_generation: u64,
     term: u64,
-) -> crate::multiraft::MultiRaftEnvelope {
-    crate::multiraft::MultiRaftEnvelope {
+) -> crate::multiraft::GroupEnvelope {
+    crate::multiraft::GroupEnvelope {
         routing_key,
         envelope: ReplicaMessageEnvelope {
             group_binding_ref: test_ref(binding_label),
@@ -154,38 +154,35 @@ fn scoped_vote_envelope(
 }
 
 fn assert_scoped_router_isolation(
-    router: &mut crate::multiraft::MultiRaftRouter,
-    dynamic_key: crate::multiraft::MultiRaftRoutingKey,
+    router: &mut crate::multiraft::GroupRouter,
+    dynamic_key: crate::multiraft::GroupRoutingKey,
 ) {
     // Static group rejects dynamic-profile scoped envelope as ProfileMismatch (substituted binding).
-    let crossover_key = crate::multiraft::MultiRaftRoutingKey::new(
-        crate::multiraft::MultiRaftGroupId::Vault,
-        RaftEngineProfile::Dynamic,
-        1,
-    )
-    .expect("key");
+    let crossover_key =
+        crate::multiraft::GroupRoutingKey::new(crate::multiraft::ConsensusGroupId::Vault, EngineProfile::Dynamic, 1)
+            .expect("key");
     let crossover_env = scoped_vote_envelope(crossover_key, "static-vault-binding", 1, 1);
     assert_eq!(
         router.route_scoped_envelope(crossover_env, &TestIdentity),
-        Err(crate::multiraft::MultiRaftError::ProfileMismatch {
-            group_id: crate::multiraft::MultiRaftGroupId::Vault,
-            expected_profile: RaftEngineProfile::Static(StaticVoterCount::Three),
-            actual_profile: RaftEngineProfile::Dynamic,
+        Err(crate::multiraft::GroupRouterError::ProfileMismatch {
+            group_id: crate::multiraft::ConsensusGroupId::Vault,
+            expected_profile: EngineProfile::Static(StaticVoterCount::Three),
+            actual_profile: EngineProfile::Dynamic,
         })
     );
 
     // Dynamic group rejects stale generation envelope fail-closed.
-    let stale_key = crate::multiraft::MultiRaftRoutingKey::new(
-        crate::multiraft::MultiRaftGroupId::ControlPlane,
-        RaftEngineProfile::Dynamic,
+    let stale_key = crate::multiraft::GroupRoutingKey::new(
+        crate::multiraft::ConsensusGroupId::ControlPlane,
+        EngineProfile::Dynamic,
         1,
     )
     .expect("stale key");
     let stale_gen_env = scoped_vote_envelope(stale_key, "dynamic-cp-binding", 1, 1);
     assert_eq!(
         router.route_scoped_envelope(stale_gen_env, &TestIdentity),
-        Err(crate::multiraft::MultiRaftError::GenerationMismatch {
-            group_id: crate::multiraft::MultiRaftGroupId::ControlPlane,
+        Err(crate::multiraft::GroupRouterError::GenerationMismatch {
+            group_id: crate::multiraft::ConsensusGroupId::ControlPlane,
             expected_generation: 2,
             actual_generation: 1,
         })
@@ -194,13 +191,13 @@ fn assert_scoped_router_isolation(
     // Static group refuses dynamic reconfiguration via router.
     assert!(matches!(
         router.propose_config_change(
-            crate::multiraft::MultiRaftGroupId::Vault,
+            crate::multiraft::ConsensusGroupId::Vault,
             1,
             1,
             crate::reconfig::ConfigChange::AddLearner(NODE_D.into())
         ),
-        Err(crate::multiraft::MultiRaftError::StaticProfileForbidsReconfig {
-            group_id: crate::multiraft::MultiRaftGroupId::Vault,
+        Err(crate::multiraft::GroupRouterError::StaticProfileForbidsReconfig {
+            group_id: crate::multiraft::ConsensusGroupId::Vault,
             ..
         })
     ));
@@ -209,7 +206,7 @@ fn assert_scoped_router_isolation(
     let valid_dyn_env = scoped_vote_envelope(dynamic_key, "dynamic-cp-binding", 2, 4);
     let step = router.route_scoped_envelope(valid_dyn_env, &TestIdentity).expect("valid scoped envelope");
     assert_eq!(step.summary.current_term, 4);
-    assert_eq!(router.group_state(crate::multiraft::MultiRaftGroupId::Vault).expect("vault").current_term, 0);
+    assert_eq!(router.group_state(crate::multiraft::ConsensusGroupId::Vault).expect("vault").current_term, 0);
 }
 
 // r[verify molten.consensus.live_raft_static_voter_counts]
@@ -217,32 +214,32 @@ fn assert_scoped_router_isolation(
 #[test]
 fn multiraft_routing_keys_enforce_group_profile_and_generation_isolation() {
     assert_eq!(
-        crate::multiraft::MultiRaftRoutingKey::new(
-            crate::multiraft::MultiRaftGroupId::ControlPlane,
-            RaftEngineProfile::Dynamic,
+        crate::multiraft::GroupRoutingKey::new(
+            crate::multiraft::ConsensusGroupId::ControlPlane,
+            EngineProfile::Dynamic,
             0
         ),
-        Err(crate::multiraft::MultiRaftError::InvalidGeneration {
-            group_id: crate::multiraft::MultiRaftGroupId::ControlPlane,
+        Err(crate::multiraft::GroupRouterError::InvalidGeneration {
+            group_id: crate::multiraft::ConsensusGroupId::ControlPlane,
         })
     );
     assert!(matches!(
-        crate::multiraft::MultiRaftRoutingKey::from_profile_id(
-            crate::multiraft::MultiRaftGroupId::Vault,
+        crate::multiraft::GroupRoutingKey::from_profile_id(
+            crate::multiraft::ConsensusGroupId::Vault,
             "live-raft-unregistered-v9",
             1
         ),
-        Err(crate::multiraft::MultiRaftError::UnknownProfile { .. })
+        Err(crate::multiraft::GroupRouterError::UnknownProfile { .. })
     ));
 
-    let static_key = crate::multiraft::MultiRaftRoutingKey::from_profile_id(
-        crate::multiraft::MultiRaftGroupId::Vault,
+    let static_key = crate::multiraft::GroupRoutingKey::from_profile_id(
+        crate::multiraft::ConsensusGroupId::Vault,
         LIVE_RAFT_STATIC_3_PROFILE_ID,
         1,
     )
     .expect("static routing key");
-    let dynamic_key = crate::multiraft::MultiRaftRoutingKey::from_profile_id(
-        crate::multiraft::MultiRaftGroupId::ControlPlane,
+    let dynamic_key = crate::multiraft::GroupRoutingKey::from_profile_id(
+        crate::multiraft::ConsensusGroupId::ControlPlane,
         LIVE_RAFT_DYNAMIC_PROFILE_ID,
         2,
     )
@@ -250,7 +247,7 @@ fn multiraft_routing_keys_enforce_group_profile_and_generation_isolation() {
     assert_eq!(static_key.redb_table_namespace(), "raft:vault:live-raft-static-v1:g1");
     assert_eq!(dynamic_key.redb_table_namespace(), "raft:control-plane:live-raft-dynamic-v1:g2");
 
-    let mut router = crate::multiraft::MultiRaftRouter::new();
+    let mut router = crate::multiraft::GroupRouter::new();
     let mut static_prof = profile();
     static_prof.group_binding_ref = test_ref("static-vault-binding");
     let static_state = crate::admission::initial_state(NODE_A.into(), membership(), static_prof, &TestIdentity)

@@ -26,7 +26,11 @@ impl crate::coordination_delivery::DeliveryStatusPort for ObservedStatus {
         status: &DispatchStatus,
     ) -> crate::coordination_delivery::PortResult<crate::coordination_delivery::StatusObservation> {
         self.observed_ref = Some(crate::coordination_delivery::identify_canonical_status(status).map_err(|error| {
-            crate::coordination_delivery::PortError::new("actor-delivery-status", error.to_string(), false)
+            crate::coordination_delivery::PortError::new(
+                "actor-delivery-status",
+                error.to_string(),
+                crate::coordination_delivery::OutcomeCertainty::Known,
+            )
         })?);
         Ok(crate::coordination_delivery::StatusObservation {
             published_status_ref: None,

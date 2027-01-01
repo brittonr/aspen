@@ -142,7 +142,7 @@ fn row(
 
 /// Every runtime source, in canonical identifier order.
 // r[impl molten.world_replay_boundary.inventory]
-pub fn runtime_replay_sources(policy: molten_core::fabric_time::SchedulerReplayPolicy) -> Vec<PlaybackSource> {
+pub fn runtime_playback_inputs(policy: molten_core::fabric_time::SchedulerReplayPolicy) -> Vec<PlaybackSource> {
     let mut sources = Vec::with_capacity(
         RUNTIME_HOSTCALLS
             .len()
@@ -184,10 +184,10 @@ pub struct RuntimeInventoryInput<'a> {
 
 /// Build and identify the closed runtime inventory of one replay profile.
 // r[impl molten.world_replay_boundary.inventory]
-pub fn runtime_replay_inventory(
+pub fn runtime_playback_inventory(
     input: &RuntimeInventoryInput<'_>,
 ) -> molten_node_host::error::Result<PlaybackSourceManifest> {
-    let mut sources = runtime_replay_sources(input.scheduler_policy);
+    let mut sources = runtime_playback_inputs(input.scheduler_policy);
     for source in &mut sources {
         source.is_sensitive = input.sensitive_source_ids.contains(&source.source_id.as_str());
     }

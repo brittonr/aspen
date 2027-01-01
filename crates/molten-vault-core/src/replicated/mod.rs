@@ -16,15 +16,15 @@ mod types;
 pub use breakglass::BreakGlassCustodianAttestation;
 pub use breakglass::OfflineBreakGlassReceipt;
 pub use breakglass::verify_and_build_break_glass_receipt;
+pub use types::CatalogApplyOutcome;
+pub use types::CatalogLogCommand;
+pub use types::CatalogSnapshot;
 pub use types::PrincipalRevocation;
 pub use types::RegisteredCustodianShare;
 pub use types::RevealAuthorizationInput;
 pub use types::ThresholdCustodyPolicy;
-pub use types::VaultApplyOutcome;
-pub use types::VaultLogCommand;
-pub use types::VaultSnapshot;
 
-/// Canonical schema tag for serialized [`VaultSnapshot`] records.
+/// Canonical schema tag for serialized [`CatalogSnapshot`] records.
 pub const VAULT_STATE_SNAPSHOT_SCHEMA: &str = "aspen.vault-state-machine-snapshot.v1";
 /// Canonical schema tag for [`OfflineBreakGlassReceipt`] records.
 pub const OFFLINE_BREAK_GLASS_SCHEMA: &str = "aspen.vault-offline-break-glass.v1";
@@ -47,7 +47,7 @@ pub const MAX_REVOKED_PRINCIPALS: usize = 4_096;
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct VaultStateMachine {
+pub struct CatalogStateMachine {
     last_applied_index: u64,
     last_applied_term: u64,
     kek_epoch: u64,
@@ -61,14 +61,14 @@ pub struct VaultStateMachine {
     catalog: crate::ledger::SecretCatalog,
 }
 
-impl Default for VaultStateMachine {
+impl Default for CatalogStateMachine {
     fn default() -> Self {
         Self::with_default_policy()
     }
 }
 
-impl VaultStateMachine {
-    /// Construct a fresh [`VaultStateMachine`] with an explicit validated
+impl CatalogStateMachine {
+    /// Construct a fresh [`CatalogStateMachine`] with an explicit validated
     /// [`ThresholdCustodyPolicy`].
     ///
     /// # Errors
@@ -90,7 +90,8 @@ impl VaultStateMachine {
         })
     }
 
-    /// Construct a fresh [`VaultStateMachine`] with the default `2-of-4` threshold custody policy.
+    /// Construct a fresh [`CatalogStateMachine`] with the default `2-of-4` threshold custody
+    /// policy.
     #[must_use]
     pub fn with_default_policy() -> Self {
         Self {

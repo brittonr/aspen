@@ -111,7 +111,7 @@ pub struct OperatorApprovalReceipt {
 /// computes, at `evaluated_at` (Unix seconds; without it no approval window can be checked).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProductionRequest<'a> {
-    pub descriptor: &'a crate::acceleration::blueprint::AccelerationDescriptor,
+    pub descriptor: &'a crate::acceleration::blueprint::ProfileDescriptor,
     pub descriptor_ref: &'a str,
     pub evaluated_at: Option<u64>,
 }
@@ -257,7 +257,7 @@ pub fn decide_production(input: &ProductionInput<'_>) -> ProductionDecision {
 /// A base decision denies, or receipts another base, another environment, or no decision.
 // r[impl molten.consensus.fast_path_acceleration.production_admission]
 pub fn base_receipt_issue(
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
     base: &crate::acceleration::warrant::BaseProductionAdmission,
 ) -> Option<ProductionIssue> {
     match base {

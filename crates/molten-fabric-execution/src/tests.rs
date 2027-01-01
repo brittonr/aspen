@@ -251,7 +251,7 @@ fn source_cohort_and_exact_port_binding_are_canonical() {
     assert!(source.source_ref.starts_with("blake3:"));
 
     let profile = admit_profile(&descriptor(RunnerSpecKind::LiveBoundedProcess)).expect("live profile");
-    let descriptor = fabric_execution_port_descriptor(&profile);
+    let descriptor = runner_port_descriptor(&profile);
     let registry = molten_transport_fabric::fabric::build_fabric_port_registry(std::slice::from_ref(&descriptor))
         .expect("execution registry");
     let requirement = molten_transport_fabric::fabric::FabricPortRequirement {

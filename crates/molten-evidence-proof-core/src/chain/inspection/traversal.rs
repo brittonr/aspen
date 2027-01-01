@@ -38,7 +38,7 @@ pub(super) fn walk_links<S: ChainArtifactStore>(
 ) -> ChainResult<Walked, S> {
     let link_count = segment.index.links_by_ref.len();
     molten_preserves_core::bounded::ensure_count_at_most(link_count, MAX_EVIDENCE_CHAIN_LINKS, "evidence chain links")
-        .map_err(EvidenceError::from)?;
+        .map_err(KernelError::from)?;
     let mut state = WalkState::default();
     let mut current_ref = head_ref.to_owned();
     for _ in 0..=link_count {
@@ -102,7 +102,7 @@ fn walk_next<S: ChainArtifactStore>(
         MAX_EVIDENCE_CHAIN_LINKS,
         "evidence chain verified links",
     )
-    .map_err(EvidenceError::from)?;
+    .map_err(KernelError::from)?;
     if segment.anchor_ref == Some(link.link_ref.as_str()) {
         return Ok((state, None));
     }

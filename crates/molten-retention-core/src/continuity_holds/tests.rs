@@ -5,30 +5,30 @@ fn cref(ch: char) -> molten_preserves_core::identity::ContentRef {
     molten_preserves_core::identity::ContentRef::from_hex(&hex).expect("valid hex ref")
 }
 
-struct TestRetentionAuthorityVerifier {
+struct TestHoldAuthorityVerifier {
     allowed_grant: molten_preserves_core::identity::ContentRef,
 }
 
-impl RetentionAuthorityVerifierPort for TestRetentionAuthorityVerifier {
+impl RetentionAuthorityVerifierPort for TestHoldAuthorityVerifier {
     fn is_authority_verifier_wired(&self) -> bool {
         true
     }
 
     fn verify_retention_authority(
         &self,
-        claim: &RetentionAuthorityClaim,
+        claim: &HoldAuthorityClaim,
         _now_tick: u64,
-    ) -> core::result::Result<(), RetentionAuthorityError> {
+    ) -> core::result::Result<(), HoldAuthorityError> {
         if claim.authority_grant_ref == self.allowed_grant {
             Ok(())
         } else {
-            Err(RetentionAuthorityError::VerifierDenied("untrusted retention authority grant".to_string()))
+            Err(HoldAuthorityError::VerifierDenied("untrusted retention authority grant".to_string()))
         }
     }
 }
 
-fn test_verifier() -> TestRetentionAuthorityVerifier {
-    TestRetentionAuthorityVerifier {
+fn test_verifier() -> TestHoldAuthorityVerifier {
+    TestHoldAuthorityVerifier {
         allowed_grant: cref('7'),
     }
 }
@@ -38,8 +38,8 @@ fn mint_register_witness(
     owner: molten_preserves_core::identity::ContentRef,
     now_tick: u64,
 ) -> VerifiedRetentionAuthorityWitness {
-    let claim = RetentionAuthorityClaim {
-        action: RetentionAuthorityAction::RegisterHold,
+    let claim = HoldAuthorityClaim {
+        action: HoldAuthorityAction::RegisterHold,
         actor_ref: owner,
         authority_grant_ref: cref('7'),
         target_hold_name: hold_name.to_string(),
@@ -49,7 +49,7 @@ fn mint_register_witness(
         granted_at_tick: now_tick,
         expires_at_tick: now_tick.saturating_add(500),
     };
-    admit_retention_authority(&claim, &test_verifier(), now_tick).expect("mint register witness")
+    admit_hold_authority(&claim, &test_verifier(), now_tick).expect("mint register witness")
 }
 
 fn mint_release_witness(
@@ -60,8 +60,8 @@ fn mint_release_witness(
     expires_at_tick: u64,
     now_tick: u64,
 ) -> VerifiedRetentionAuthorityWitness {
-    let claim = RetentionAuthorityClaim {
-        action: RetentionAuthorityAction::ReleaseHold,
+    let claim = HoldAuthorityClaim {
+        action: HoldAuthorityAction::ReleaseHold,
         actor_ref: requester,
         authority_grant_ref: cref('7'),
         target_hold_name: hold_name.to_string(),
@@ -71,7 +71,7 @@ fn mint_release_witness(
         granted_at_tick,
         expires_at_tick,
     };
-    admit_retention_authority(&claim, &test_verifier(), now_tick).expect("mint release witness")
+    admit_hold_authority(&claim, &test_verifier(), now_tick).expect("mint release witness")
 }
 
 fn hold_request(name: &str, blob_char: char, expires_at_tick: u64, now_tick: u64) -> ContinuitySnapshotHoldRequest {
@@ -98,8 +98,8 @@ fn hold_request(name: &str, blob_char: char, expires_at_tick: u64, now_tick: u64
 // r[verify molten.world_commit.continuity_snapshot_retention]
 // r[verify molten.world_commit.mantle_cas_gc_root_coordination]
 #[test]
-fn active_retention_hold_pins_mantle_cas_closure_against_host_gc() {
-    let mut ledger = ContinuityRetentionLedger::new();
+fn active_continuity_hold_pins_mantle_cas_closure_against_host_gc() {
+    let mut ledger = ContinuityHoldLedger::new();
     let req = hold_request("workspace.alice.snap1", '5', 1_000, 100);
     let reg = ledger.register_hold(&req, 100).expect("register hold");
     assert_eq!(reg.hold_name, "workspace.alice.snap1");
@@ -139,7 +139,7 @@ fn release_request(
 }
 
 fn assert_denied_release(
-    ledger: &mut ContinuityRetentionLedger,
+    ledger: &mut ContinuityHoldLedger,
     request: &ContinuityHoldReleaseRequest,
     now_tick: u64,
     expected_reason: &str,
@@ -154,14 +154,14 @@ fn assert_denied_release(
 // r[verify molten.world_commit.mantle_cas_gc_root_coordination]
 #[test]
 fn unauthorized_or_stale_hold_release_denies_and_preserves_gc_root_pins() {
-    let mut ledger = ContinuityRetentionLedger::new();
+    let mut ledger = ContinuityHoldLedger::new();
     let reg = ledger
         .register_hold(&hold_request("workspace.alice.snap1", '5', 1_000, 100), 100)
         .expect("register");
 
     // 0. Unwired authority verifier MUST refuse to mint a witness fail-closed!
-    let unwired_claim = RetentionAuthorityClaim {
-        action: RetentionAuthorityAction::ReleaseHold,
+    let unwired_claim = HoldAuthorityClaim {
+        action: HoldAuthorityAction::ReleaseHold,
         actor_ref: cref('e'),
         authority_grant_ref: cref('7'),
         target_hold_name: "workspace.alice.snap1".to_string(),
@@ -172,8 +172,8 @@ fn unauthorized_or_stale_hold_release_denies_and_preserves_gc_root_pins() {
         expires_at_tick: 300,
     };
     assert_eq!(
-        admit_retention_authority(&unwired_claim, &UnwiredRetentionAuthorityVerifier, 120),
-        Err(RetentionAuthorityError::UnwiredAuthorityVerifier)
+        admit_hold_authority(&unwired_claim, &UnwiredHoldAuthorityVerifier, 120),
+        Err(HoldAuthorityError::UnwiredAuthorityVerifier)
     );
 
     // 1. Missing authority witness (`None`) denies fail-closed and preserves pins.
@@ -227,7 +227,7 @@ fn bounded_ttl_prevents_unbounded_gc_root_leakage_and_rejects_raw_paths() {
         Err(crate::failure::KernelError::InvalidHarness(ref msg)) if msg.contains("invalid Mantle CAS blob ref")
     ));
 
-    let mut ledger = ContinuityRetentionLedger::new();
+    let mut ledger = ContinuityHoldLedger::new();
     let over_ttl = hold_request("too.long", '5', 100 + MAX_CONTINUITY_HOLD_TTL_TICKS + 1, 100);
     assert!(matches!(
         ledger.register_hold(&over_ttl, 100),

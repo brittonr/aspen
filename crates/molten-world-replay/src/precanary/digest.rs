@@ -1,6 +1,6 @@
-pub(super) fn compute_report_digest(
-    report: &super::ClusterPreCanaryReplayReport,
-) -> Result<String, super::ClusterPreCanaryError> {
+pub(super) fn compute_report_hash(
+    report: &super::ShadowCohortPlaybackReport,
+) -> Result<String, super::ShadowCohortError> {
     let mut hasher = blake3::Hasher::new();
     hasher.update(super::CLUSTER_PRE_CANARY_DOMAIN_V1.as_bytes());
     update_field(&mut hasher, "schema_version", report.schema_version.as_bytes())?;
@@ -10,7 +10,7 @@ pub(super) fn compute_report_digest(
     update_field(&mut hasher, "wasm_policy_digest", report.shadow_runtime.wasm_policy_digest.as_bytes())?;
     update_field(&mut hasher, "catalog_upgrade_digest", report.shadow_runtime.catalog_upgrade_digest.as_bytes())?;
     let node_count = u64::try_from(report.node_count)
-        .map_err(|_| super::ClusterPreCanaryError::LengthOverflow { field: "node_count" })?;
+        .map_err(|_| super::ShadowCohortError::LengthOverflow { field: "node_count" })?;
     update_u64(&mut hasher, "node_count", node_count)?;
     for node_id in &report.node_ids {
         update_field(&mut hasher, "node_id", node_id.as_bytes())?;
@@ -28,22 +28,17 @@ fn update_field(
     hasher: &mut blake3::Hasher,
     label: &'static str,
     value: &[u8],
-) -> Result<(), super::ClusterPreCanaryError> {
+) -> Result<(), super::ShadowCohortError> {
     let label_len =
-        u64::try_from(label.len()).map_err(|_| super::ClusterPreCanaryError::LengthOverflow { field: label })?;
+        u64::try_from(label.len()).map_err(|_| super::ShadowCohortError::LengthOverflow { field: label })?;
     hasher.update(&label_len.to_le_bytes());
     hasher.update(label.as_bytes());
-    let val_len =
-        u64::try_from(value.len()).map_err(|_| super::ClusterPreCanaryError::LengthOverflow { field: label })?;
+    let val_len = u64::try_from(value.len()).map_err(|_| super::ShadowCohortError::LengthOverflow { field: label })?;
     hasher.update(&val_len.to_le_bytes());
     hasher.update(value);
     Ok(())
 }
 
-fn update_u64(
-    hasher: &mut blake3::Hasher,
-    label: &'static str,
-    value: u64,
-) -> Result<(), super::ClusterPreCanaryError> {
+fn update_u64(hasher: &mut blake3::Hasher, label: &'static str, value: u64) -> Result<(), super::ShadowCohortError> {
     update_field(hasher, label, &value.to_le_bytes())
 }

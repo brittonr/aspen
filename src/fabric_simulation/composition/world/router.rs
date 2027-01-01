@@ -101,12 +101,12 @@ impl DeterministicPortRouter {
         })
     }
 
-    pub(in super::super) fn next_submission_ordinal(&mut self) -> Result<u64, crate::fabric::FabricPortError> {
+    pub(in super::super) fn next_submission_ordinal(&mut self) -> Result<u64, crate::fabric::BoundaryError> {
         let ordinal = self.next_submission_ordinal;
         self.next_submission_ordinal = self
             .next_submission_ordinal
             .checked_add(UNIT_RESOURCE_COST)
-            .ok_or_else(|| crate::fabric::FabricPortError::malformed("simulation submission ordinal overflow"))?;
+            .ok_or_else(|| crate::fabric::BoundaryError::malformed("simulation submission ordinal overflow"))?;
         Ok(ordinal)
     }
 
@@ -116,7 +116,7 @@ impl DeterministicPortRouter {
         profile: &SimulatedPortProfile,
         effect: &crate::system_extension::TypedEffectRequest,
         fault: Option<&SimulationFaultAction>,
-    ) -> Result<String, crate::fabric::FabricPortError> {
+    ) -> Result<String, crate::fabric::BoundaryError> {
         let transmission_id = format!("{}:{}:{}", profile.port_id, effect.request_ref, self.current_choice_position);
         let fault_delay = fault
             .filter(|fault| fault.kind == SimulationFaultKind::Delay)
@@ -125,7 +125,7 @@ impl DeterministicPortRouter {
         let eligible_at_tick = self
             .current_virtual_tick
             .checked_add(fault_delay)
-            .ok_or_else(|| crate::fabric::FabricPortError::malformed("simulation transport delay tick overflow"))?;
+            .ok_or_else(|| crate::fabric::BoundaryError::malformed("simulation transport delay tick overflow"))?;
         let transmission = SimulatedTransmission {
             transmission_id: transmission_id.clone(),
             destination: self.dispatching_node.clone(),
@@ -136,12 +136,12 @@ impl DeterministicPortRouter {
             eligible_at_tick,
         };
         self.transport.submit(transmission).map_err(|error| {
-            crate::fabric::FabricPortError::malformed(format!("simulation transport submit denied: {error:?}"))
+            crate::fabric::BoundaryError::malformed(format!("simulation transport submit denied: {error:?}"))
         })?;
         if fault.is_some_and(|fault| fault.kind == SimulationFaultKind::Drop)
             && self.transport.drop_transmission(&transmission_id).is_err()
         {
-            return Err(crate::fabric::FabricPortError::malformed("simulation dropped transmission disappeared"));
+            return Err(crate::fabric::BoundaryError::malformed("simulation dropped transmission disappeared"));
         }
         let fault_kind = fault.map_or("none", |fault| fault.kind.as_str());
         Ok(blake3_ref(format!("{transmission_id}:{SUBMISSION_ACK_MATERIAL}:{fault_kind}").as_bytes()))
@@ -153,7 +153,7 @@ impl DeterministicPortRouter {
         profile: &SimulatedPortProfile,
         effect: &crate::system_extension::TypedEffectRequest,
         fault: Option<&SimulationFaultAction>,
-    ) -> Result<String, crate::fabric::FabricPortError> {
+    ) -> Result<String, crate::fabric::BoundaryError> {
         let operation_id = format!("{}:{}:{}", profile.port_id, effect.request_ref, self.current_choice_position);
         let ordinal = self.next_submission_ordinal()?;
         let operation = SimulatedStorageOperation {
@@ -167,16 +167,16 @@ impl DeterministicPortRouter {
             eligible_at_tick: self.current_virtual_tick,
         };
         self.storage.submit(operation).map_err(|error| {
-            crate::fabric::FabricPortError::malformed(format!("simulation storage submit denied: {error:?}"))
+            crate::fabric::BoundaryError::malformed(format!("simulation storage submit denied: {error:?}"))
         })?;
         if let Some(fault) = fault.filter(|fault| fault.kind == SimulationFaultKind::Delay) {
             let delay = fault.duration_choices.unwrap_or(DEFAULT_COMPLETION_DELAY_TICKS);
             let eligible_at_tick = self
                 .current_virtual_tick
                 .checked_add(delay)
-                .ok_or_else(|| crate::fabric::FabricPortError::malformed("simulation storage delay tick overflow"))?;
+                .ok_or_else(|| crate::fabric::BoundaryError::malformed("simulation storage delay tick overflow"))?;
             self.storage.hold_completion(&operation_id, eligible_at_tick).map_err(|error| {
-                crate::fabric::FabricPortError::malformed(format!("simulation storage hold denied: {error:?}"))
+                crate::fabric::BoundaryError::malformed(format!("simulation storage hold denied: {error:?}"))
             })?;
         }
         Ok(blake3_ref(format!("{operation_id}:{SUBMISSION_ACK_MATERIAL}").as_bytes()))
@@ -185,8 +185,8 @@ impl DeterministicPortRouter {
     pub(in super::super) fn push_event(
         &mut self,
         input: PortEventInput<'_>,
-    ) -> Result<(), crate::fabric::FabricPortError> {
-        let event = port_event(input).map_err(crate::fabric::FabricPortError::from)?;
+    ) -> Result<(), crate::fabric::BoundaryError> {
+        let event = port_event(input).map_err(crate::fabric::BoundaryError::from)?;
         self.events.push(event);
         Ok(())
     }
@@ -195,9 +195,9 @@ impl DeterministicPortRouter {
     pub(in super::super) fn complete_storage_head(
         &mut self,
         operation_id: &str,
-    ) -> Result<String, crate::fabric::FabricPortError> {
+    ) -> Result<String, crate::fabric::BoundaryError> {
         let entry = self.storage.complete(operation_id, self.current_virtual_tick).map_err(|error| {
-            crate::fabric::FabricPortError::malformed(format!("simulation storage completion denied: {error:?}"))
+            crate::fabric::BoundaryError::malformed(format!("simulation storage completion denied: {error:?}"))
         })?;
         let output_ref = blake3_ref(format!("{}:{COMPLETION_ACK_MATERIAL}", entry.entry_id).as_bytes());
         let profile = self
@@ -206,7 +206,7 @@ impl DeterministicPortRouter {
             .find(|profile| profile.class == crate::fabric::FabricPortClass::DurableState)
             .cloned()
             .ok_or_else(|| {
-                crate::fabric::FabricPortError::malformed("simulation world lacks its durable-state profile")
+                crate::fabric::BoundaryError::malformed("simulation world lacks its durable-state profile")
             })?;
         self.push_event(PortEventInput {
             choice_position: self.current_choice_position,
@@ -223,9 +223,9 @@ impl DeterministicPortRouter {
     pub(in super::super) fn deliver_transmission(
         &mut self,
         transmission_id: &str,
-    ) -> Result<String, crate::fabric::FabricPortError> {
+    ) -> Result<String, crate::fabric::BoundaryError> {
         let transmission = self.transport.deliver(transmission_id, self.current_virtual_tick).map_err(|error| {
-            crate::fabric::FabricPortError::malformed(format!("simulation transport delivery denied: {error:?}"))
+            crate::fabric::BoundaryError::malformed(format!("simulation transport delivery denied: {error:?}"))
         })?;
         let output_ref = blake3_ref(format!("{}:{DELIVERY_ACK_MATERIAL}", transmission.transmission_id).as_bytes());
         let profile = self
@@ -233,7 +233,7 @@ impl DeterministicPortRouter {
             .values()
             .find(|profile| profile.class == crate::fabric::FabricPortClass::Transport)
             .cloned()
-            .ok_or_else(|| crate::fabric::FabricPortError::malformed("simulation world lacks its transport profile"))?;
+            .ok_or_else(|| crate::fabric::BoundaryError::malformed("simulation world lacks its transport profile"))?;
         self.push_event(PortEventInput {
             choice_position: self.current_choice_position,
             class: profile.class,
@@ -249,13 +249,13 @@ impl DeterministicPortRouter {
     pub(in super::super) fn apply_crash(
         &mut self,
         fault: &SimulationFaultAction,
-    ) -> Result<ReferenceCrashRecovery, crate::fabric::FabricPortError> {
+    ) -> Result<ReferenceCrashRecovery, crate::fabric::BoundaryError> {
         let lost_operations = self.storage.crash_and_recover();
         let durable_entry_request_refs = self.storage().durable_image().request_refs();
         let recovery_ref = blake3_ref(format!("{}:{CRASH_ACK_MATERIAL}", fault.fault_id).as_bytes());
         let profile =
             self.profiles.values().find(|profile| profile.class == fault.boundary).cloned().ok_or_else(|| {
-                crate::fabric::FabricPortError::malformed("simulation world lacks the crashed fault boundary profile")
+                crate::fabric::BoundaryError::malformed("simulation world lacks the crashed fault boundary profile")
             })?;
         let request_ref = blake3_ref(fault.fault_id.as_bytes());
         self.push_event(PortEventInput {

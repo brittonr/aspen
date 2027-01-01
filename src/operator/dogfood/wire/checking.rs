@@ -6,7 +6,7 @@ pub(in super::super) struct ServiceStepInput<'a> {
 }
 
 pub(in super::super) fn record_service_step(input: ServiceStepInput<'_>) -> Result<()> {
-    let service_suite = crate::worker_core::two_service_suite_value()?;
+    let service_suite = crate::worker_core::two_unit_suite_value()?;
     let service_run = crate::worker_core::run_suite_value(&service_suite)?;
     let service_decision = if service_run.lifecycle_receipts.iter().all(service_lifecycle_pass) {
         "pass"

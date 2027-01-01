@@ -6,10 +6,10 @@ use http_body_util::BodyExt;
 pub const MAX_HTTP_RESPONSE_BYTES: u64 = 16 * 1024 * 1024;
 const DEFAULT_HTTP_TIMEOUT_SECS: u64 = 15;
 
-/// Parsed HTTP response `(status_code, json_body)` returned by [`VaultHttpClient`].
+/// Parsed HTTP response `(status_code, json_body)` returned by [`AuthorityHttpClient`].
 #[derive(Clone)]
 #[derive(Debug)]
-pub struct VaultClientReply {
+pub struct AuthorityClientReply {
     pub status: u16,
     pub body: serde_json::Value,
 }
@@ -17,12 +17,12 @@ pub struct VaultClientReply {
 /// Lightweight HTTP/1.1 client communicating with `molten vault serve`.
 #[derive(Clone)]
 #[derive(Debug)]
-pub struct VaultHttpClient {
+pub struct AuthorityHttpClient {
     authority: String,
     timeout: std::time::Duration,
 }
 
-impl VaultHttpClient {
+impl AuthorityHttpClient {
     /// Construct a client targeting `base_url` (e.g. `http://127.0.0.1:8443`).
     ///
     /// # Errors
@@ -39,7 +39,7 @@ impl VaultHttpClient {
     ///
     /// # Errors
     /// Returns a diagnostic on transport, timeout, size-bound, or JSON decoding errors.
-    pub async fn get_json(&self, path: &str) -> core::result::Result<VaultClientReply, String> {
+    pub async fn get_json(&self, path: &str) -> core::result::Result<AuthorityClientReply, String> {
         self.request_json(hyper::Method::GET, path, None).await
     }
 
@@ -51,7 +51,7 @@ impl VaultHttpClient {
         &self,
         path: &str,
         body: &serde_json::Value,
-    ) -> core::result::Result<VaultClientReply, String> {
+    ) -> core::result::Result<AuthorityClientReply, String> {
         let encoded = serde_json::to_vec(body).map_err(|err| format!("cannot encode JSON request body: {err}"))?;
         self.request_json(hyper::Method::POST, path, Some(encoded)).await
     }
@@ -65,7 +65,7 @@ impl VaultHttpClient {
         method: hyper::Method,
         path: &str,
         body: Option<Vec<u8>>,
-    ) -> core::result::Result<VaultClientReply, String> {
+    ) -> core::result::Result<AuthorityClientReply, String> {
         self.request_json_with_headers(method, path, body, &[]).await
     }
 
@@ -79,7 +79,7 @@ impl VaultHttpClient {
         path: &str,
         body: Option<Vec<u8>>,
         extra_headers: &[(&str, &str)],
-    ) -> core::result::Result<VaultClientReply, String> {
+    ) -> core::result::Result<AuthorityClientReply, String> {
         let max_bytes = usize::try_from(MAX_HTTP_RESPONSE_BYTES).map_err(|err| err.to_string())?;
         let authority = self.authority.clone();
         let req_bytes = body.unwrap_or_default();
@@ -123,7 +123,7 @@ impl VaultHttpClient {
 
             let parsed: serde_json::Value = serde_json::from_slice(&response_bytes)
                 .map_err(|err| format!("vault HTTP response is not valid JSON: {err}"))?;
-            Ok(VaultClientReply { status, body: parsed })
+            Ok(AuthorityClientReply { status, body: parsed })
         })
         .await
         .map_err(|_| format!("vault HTTP request to `{}` timed out", self.authority))?

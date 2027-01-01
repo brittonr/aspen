@@ -4,7 +4,7 @@ pub fn run_vat_replay_fixture() -> crate::failures::Result<VatReplayFixture> {
     let generic_pass = crate::playback::verify_fixture_value(crate::playback::ReplayFixtureVariant::Baseline)?;
     let generic_deny =
         crate::playback::verify_fixture_value(crate::playback::ReplayFixtureVariant::ChangedEffectResponse)?;
-    run_vat_replay_fixture_with_generic_receipts(generic_pass.value, generic_deny.value, generic_deny.first_divergence)
+    run_vat_fixture_with_generic_receipts(generic_pass.value, generic_deny.value, generic_deny.first_divergence)
 }
 
 #[cfg(test)]

@@ -7,8 +7,8 @@ use super::ports::WorldParityVerificationPort;
 /// Coordinator owning the active world head, rollback snapshot, and bounded canonical receipt log.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ShadowUpgradeCoordinator {
-    active_world: super::types::ActiveWorldSnapshot,
-    rollback_snapshot: Option<super::types::ActiveWorldSnapshot>,
+    active_world: super::types::ActiveStateSnapshot,
+    rollback_snapshot: Option<super::types::ActiveStateSnapshot>,
     receipts: Vec<super::types::ShadowUpgradeGateReceipt>,
 }
 
@@ -22,11 +22,11 @@ pub struct ShadowUpgradePorts<'a, EX, WP, SW, WV, RS> {
 }
 
 impl ShadowUpgradeCoordinator {
-    /// Create a coordinator anchored at a validated live `ActiveWorldSnapshot`.
+    /// Create a coordinator anchored at a validated live `ActiveStateSnapshot`.
     ///
     /// # Errors
     /// Fails closed if `active_world` contains invalid identifiers or BLAKE3 digests.
-    pub fn new(active_world: super::types::ActiveWorldSnapshot) -> Result<Self, super::types::ShadowUpgradeGateError> {
+    pub fn new(active_world: super::types::ActiveStateSnapshot) -> Result<Self, super::types::ShadowUpgradeGateError> {
         active_world.validate()?;
         Ok(Self {
             active_world,
@@ -36,12 +36,12 @@ impl ShadowUpgradeCoordinator {
     }
 
     #[must_use]
-    pub const fn active_world(&self) -> &super::types::ActiveWorldSnapshot {
+    pub const fn active_world(&self) -> &super::types::ActiveStateSnapshot {
         &self.active_world
     }
 
     #[must_use]
-    pub const fn rollback_snapshot(&self) -> Option<&super::types::ActiveWorldSnapshot> {
+    pub const fn rollback_snapshot(&self) -> Option<&super::types::ActiveStateSnapshot> {
         self.rollback_snapshot.as_ref()
     }
 
@@ -109,7 +109,7 @@ impl ShadowUpgradeCoordinator {
         })?;
 
         self.rollback_snapshot = Some(prior);
-        self.active_world = super::types::ActiveWorldSnapshot {
+        self.active_world = super::types::ActiveStateSnapshot {
             world_id: self.active_world.world_id.clone(),
             generation: next_generation,
             prolly_root_digest: rebased.rebased_prolly_root_digest,

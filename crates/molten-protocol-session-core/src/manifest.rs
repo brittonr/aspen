@@ -3,18 +3,18 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-type ProtocolError = crate::denial::ProtocolError;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
+type KernelError = crate::denial::KernelError;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolPayloadInput {
+pub struct PayloadInput {
     pub tag: String,
     pub schema_ref: String,
 }
 
 /// One communication step: `from_role` sends `label` carrying `payload_tag` to `to_role`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolCommInput {
+pub struct CommInput {
     pub from_role: String,
     pub to_role: String,
     pub label: String,
@@ -22,20 +22,20 @@ pub struct ProtocolCommInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolBranchInput {
+pub struct BranchInput {
     pub label: String,
-    pub steps: Vec<ProtocolCommInput>,
+    pub steps: Vec<CommInput>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolChoiceInput {
+pub struct ChoiceInput {
     pub decider: String,
-    pub branches: Vec<ProtocolBranchInput>,
+    pub branches: Vec<BranchInput>,
 }
 
 /// A declared payload with its position in the payload registry.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolPayload {
+pub struct PayloadSpec {
     pub tag: String,
     pub schema_ref: String,
     pub payload_id: u32,
@@ -44,9 +44,9 @@ pub struct ProtocolPayload {
 /// A protocol's global behavior: a linear script, or one choice between linear branches.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ProtocolGlobal {
-    Script(Vec<ProtocolCommInput>),
-    Choice(ProtocolChoiceInput),
+pub enum GlobalScript {
+    Script(Vec<CommInput>),
+    Choice(ChoiceInput),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,20 +57,16 @@ pub struct RegistryEntry {
 
 /// Roles, labels, and payload tags numbered in manifest order.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolRegistries {
+pub struct SymbolRegistries {
     pub roles: Vec<RegistryEntry>,
     pub labels: Vec<RegistryEntry>,
     pub payloads: Vec<RegistryEntry>,
 }
 
 /// The registries of a manifest's roles, labels, and payloads.
-pub fn build_registries(
-    roles: &[String],
-    labels: &[String],
-    payloads: &[ProtocolPayload],
-) -> Result<ProtocolRegistries> {
+pub fn build_registries(roles: &[String], labels: &[String], payloads: &[PayloadSpec]) -> Result<SymbolRegistries> {
     let payload_tags = payloads.iter().map(|payload| payload.tag.clone()).collect::<Vec<_>>();
-    Ok(ProtocolRegistries {
+    Ok(SymbolRegistries {
         roles: registry_entries(roles, "protocol roles")?,
         labels: registry_entries(labels, "protocol labels")?,
         payloads: registry_entries(&payload_tags, "protocol payloads")?,
@@ -84,7 +80,7 @@ fn registry_entries(names: &[String], label: &str) -> Result<Vec<RegistryEntry>>
         entries.push(RegistryEntry {
             name: name.clone(),
             id: u32::try_from(index)
-                .map_err(|error| ProtocolError::artifact(format!("protocol registry id overflow: {error}")))?,
+                .map_err(|error| KernelError::artifact(format!("protocol registry id overflow: {error}")))?,
         });
     }
     Ok(entries)
@@ -96,7 +92,7 @@ pub fn registry_id(entries: &[RegistryEntry], name: &str, label: &str) -> Result
         .iter()
         .find(|entry| entry.name == name)
         .map(|entry| entry.id)
-        .ok_or_else(|| ProtocolError::artifact(format!("missing {label} registry entry {name}")))
+        .ok_or_else(|| KernelError::artifact(format!("missing {label} registry entry {name}")))
 }
 
 /// The name registered under `id`.
@@ -105,5 +101,5 @@ pub fn registry_name(entries: &[RegistryEntry], id: u32, label: &str) -> Result<
         .iter()
         .find(|entry| entry.id == id)
         .map(|entry| entry.name.clone())
-        .ok_or_else(|| ProtocolError::artifact(format!("missing {label} registry id {id}")))
+        .ok_or_else(|| KernelError::artifact(format!("missing {label} registry id {id}")))
 }

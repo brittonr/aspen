@@ -1,9 +1,18 @@
-//! Public [`RaftNode`] handle lifecycle, proposal submission, leadership transfer, and shutdown.
+//! Public [`ConsensusNode`] handle lifecycle, proposal submission, leadership transfer, and
+//! shutdown.
 
 use super::RaftStateMachine;
 
+/// Whether a voter's peer network is connected or partition-isolated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum NetworkIsolation {
+    Connected,
+    Isolated,
+}
+
 /// Handle to a running Aspen Iroh + Redb Raft voter.
-pub struct RaftNode {
+pub struct ConsensusNode {
     local_addr: std::net::SocketAddr,
     cmd_tx: tokio::sync::mpsc::Sender<super::backend::DriverCommand>,
     telemetry: std::sync::Arc<super::backend::SharedTelemetry>,
@@ -12,24 +21,24 @@ pub struct RaftNode {
     driver_task: std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
-impl std::fmt::Debug for RaftNode {
+impl std::fmt::Debug for ConsensusNode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("RaftNode").field("local_addr", &self.local_addr).finish()
+        f.debug_struct("ConsensusNode").field("local_addr", &self.local_addr).finish()
     }
 }
 
-impl RaftNode {
+impl ConsensusNode {
     /// Start a live Raft voter backed by `molten-raft-core`, Redb, and Iroh QUIC.
     pub async fn start(
-        config: super::RaftNodeConfig,
+        config: super::ConsensusNodeConfig,
         state_machine: std::sync::Arc<dyn RaftStateMachine>,
-    ) -> Result<Self, super::RuntimeError> {
+    ) -> Result<Self, super::NodeError> {
         let recovered = super::recovery::boot::recover_startup_state(&config, &state_machine)?;
         let isolated = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let shutdown = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
 
         let (transport, ingress_rx) =
-            crate::network::IrohRaftTransport::bind_with_relay_policy(crate::network::RaftTransportBindConfig {
+            crate::network::IrohPeerTransport::bind_with_relay_policy(crate::network::PeerTransportBindConfig {
                 node_id: &config.node_id,
                 bind_addr: config.listen_addr,
                 peer_addrs: &config.peers,
@@ -71,7 +80,7 @@ impl RaftNode {
 
     /// Snapshot of current consensus and transport telemetry.
     #[must_use]
-    pub fn telemetry(&self) -> super::RaftTelemetry {
+    pub fn telemetry(&self) -> super::NodeTelemetry {
         self.telemetry
             .snapshot
             .lock()
@@ -85,7 +94,7 @@ impl RaftNode {
         request_ref: String,
         payload: Vec<u8>,
         timeout: std::time::Duration,
-    ) -> Result<super::CommitOutcome, super::RuntimeError> {
+    ) -> Result<super::CommitOutcome, super::NodeError> {
         self.propose_inner(None, request_ref, payload, timeout).await
     }
 
@@ -97,7 +106,7 @@ impl RaftNode {
         request_ref: String,
         payload: Vec<u8>,
         timeout: std::time::Duration,
-    ) -> Result<super::CommitOutcome, super::RuntimeError> {
+    ) -> Result<super::CommitOutcome, super::NodeError> {
         self.propose_inner(Some((expected_term, expected_fence)), request_ref, payload, timeout).await
     }
 
@@ -107,7 +116,7 @@ impl RaftNode {
         request_ref: String,
         payload: Vec<u8>,
         timeout: std::time::Duration,
-    ) -> Result<super::CommitOutcome, super::RuntimeError> {
+    ) -> Result<super::CommitOutcome, super::NodeError> {
         let (reply_tx, reply_rx) = tokio::sync::oneshot::channel();
         self.cmd_tx
             .send(super::backend::DriverCommand::Propose {
@@ -117,11 +126,11 @@ impl RaftNode {
                 reply: reply_tx,
             })
             .await
-            .map_err(|_| super::RuntimeError::ShuttingDown)?;
+            .map_err(|_| super::NodeError::ShuttingDown)?;
         tokio::time::timeout(timeout, reply_rx)
             .await
-            .map_err(|_| super::RuntimeError::Timeout("timed out waiting for Raft commit".to_owned()))?
-            .map_err(|_| super::RuntimeError::ShuttingDown)?
+            .map_err(|_| super::NodeError::Timeout("timed out waiting for Raft commit".to_owned()))?
+            .map_err(|_| super::NodeError::ShuttingDown)?
     }
 
     /// Execute a Raft read barrier (`ReadMode::Linearizable` or `ReadMode::LocalStale`).
@@ -133,9 +142,9 @@ impl RaftNode {
         request_ref: String,
         mode: molten_raft_core::model::ReadMode,
         timeout: std::time::Duration,
-    ) -> Result<super::ReadBarrierOutcome, super::RuntimeError> {
+    ) -> Result<super::ReadBarrierOutcome, super::NodeError> {
         if mode == molten_raft_core::model::ReadMode::Lease {
-            return Err(super::RuntimeError::UnsupportedReadMode {
+            return Err(super::NodeError::UnsupportedReadMode {
                 mode,
                 reason: "ReadMode::Lease is denied fail-closed without admitted clock/timing assumptions".to_owned(),
             });
@@ -148,15 +157,15 @@ impl RaftNode {
                 reply: reply_tx,
             })
             .await
-            .map_err(|_| super::RuntimeError::ShuttingDown)?;
+            .map_err(|_| super::NodeError::ShuttingDown)?;
         tokio::time::timeout(timeout, reply_rx)
             .await
-            .map_err(|_| super::RuntimeError::Timeout("timed out waiting for Raft read barrier".to_owned()))?
-            .map_err(|_| super::RuntimeError::ShuttingDown)?
+            .map_err(|_| super::NodeError::Timeout("timed out waiting for Raft read barrier".to_owned()))?
+            .map_err(|_| super::NodeError::ShuttingDown)?
     }
 
     /// Request a Raft §3.10 leadership transfer to `target_id`.
-    pub async fn transfer_leadership(&self, target_id: String) -> Result<(), super::RuntimeError> {
+    pub async fn transfer_leadership(&self, target_id: String) -> Result<(), super::NodeError> {
         let (reply_tx, reply_rx) = tokio::sync::oneshot::channel();
         self.cmd_tx
             .send(super::backend::DriverCommand::TransferLeadership {
@@ -164,13 +173,14 @@ impl RaftNode {
                 reply: reply_tx,
             })
             .await
-            .map_err(|_| super::RuntimeError::ShuttingDown)?;
-        reply_rx.await.map_err(|_| super::RuntimeError::ShuttingDown)?
+            .map_err(|_| super::NodeError::ShuttingDown)?;
+        reply_rx.await.map_err(|_| super::NodeError::ShuttingDown)?
     }
 
     /// Isolate or reconnect this voter's peer network (for partition testing).
-    pub fn set_isolated(&self, isolated: bool) {
-        self.isolated.store(isolated, std::sync::atomic::Ordering::Release);
+    pub fn set_isolated(&self, isolation: NetworkIsolation) {
+        self.isolated
+            .store(matches!(isolation, NetworkIsolation::Isolated), std::sync::atomic::Ordering::Release);
     }
 
     /// Stop the voter gracefully and wait until its Iroh endpoint has closed and released its port.

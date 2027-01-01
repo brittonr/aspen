@@ -12,13 +12,13 @@ const FLAG_NORMAL_FINISH: u8 = 1 << 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum ServiceStateVocabulary {
+pub enum StateVocabulary {
     Lifecycle,
     Extension,
     Readiness,
 }
 
-impl ServiceStateVocabulary {
+impl StateVocabulary {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Lifecycle => "lifecycle",
@@ -31,13 +31,13 @@ impl ServiceStateVocabulary {
 /// One row of the single mapping table from a local vocabulary value to the shared assertion set.
 /// A normal-finish row reports `complete` only when the one-shot finished normally.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ServiceStateMappingRow {
-    pub vocabulary: ServiceStateVocabulary,
+pub struct StateMappingRow {
+    pub vocabulary: StateVocabulary,
     pub local_value: &'static str,
     flags: u8,
 }
 
-impl ServiceStateMappingRow {
+impl StateMappingRow {
     pub const fn is_started(&self) -> bool {
         self.flags & FLAG_STARTED != 0
     }
@@ -55,27 +55,27 @@ impl ServiceStateMappingRow {
     }
 }
 
-const fn row(vocabulary: ServiceStateVocabulary, local_value: &'static str, flags: u8) -> ServiceStateMappingRow {
-    ServiceStateMappingRow {
+const fn row(vocabulary: StateVocabulary, local_value: &'static str, flags: u8) -> StateMappingRow {
+    StateMappingRow {
         vocabulary,
         local_value,
         flags,
     }
 }
 
-const fn lifecycle(local_value: &'static str, flags: u8) -> ServiceStateMappingRow {
-    row(ServiceStateVocabulary::Lifecycle, local_value, flags)
+const fn lifecycle(local_value: &'static str, flags: u8) -> StateMappingRow {
+    row(StateVocabulary::Lifecycle, local_value, flags)
 }
 
-const fn extension(local_value: &'static str, flags: u8) -> ServiceStateMappingRow {
-    row(ServiceStateVocabulary::Extension, local_value, flags)
+const fn extension(local_value: &'static str, flags: u8) -> StateMappingRow {
+    row(StateVocabulary::Extension, local_value, flags)
 }
 
-const fn readiness(local_value: &'static str, flags: u8) -> ServiceStateMappingRow {
-    row(ServiceStateVocabulary::Readiness, local_value, flags)
+const fn readiness(local_value: &'static str, flags: u8) -> StateMappingRow {
+    row(StateVocabulary::Readiness, local_value, flags)
 }
 
-const SERVICE_STATE_MAPPING: &[ServiceStateMappingRow] = &[
+const SERVICE_STATE_MAPPING: &[StateMappingRow] = &[
     // Lifecycle state machine.
     lifecycle("declared", 0),
     lifecycle("spawning", 0),
@@ -113,14 +113,11 @@ const SERVICE_STATE_MAPPING: &[ServiceStateMappingRow] = &[
 ];
 
 /// The single mapping table from local vocabulary values to the shared set.
-pub fn service_state_mapping() -> &'static [ServiceStateMappingRow] {
+pub fn state_mapping() -> &'static [StateMappingRow] {
     SERVICE_STATE_MAPPING
 }
 
-pub(crate) fn mapping_row(
-    vocabulary: ServiceStateVocabulary,
-    local_value: &str,
-) -> Option<&'static ServiceStateMappingRow> {
+pub(crate) fn mapping_row(vocabulary: StateVocabulary, local_value: &str) -> Option<&'static StateMappingRow> {
     SERVICE_STATE_MAPPING
         .iter()
         .find(|row| row.vocabulary == vocabulary && row.local_value == local_value)

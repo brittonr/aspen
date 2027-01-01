@@ -63,7 +63,7 @@ fn assert_truncate_and_snapshot_cancel_rounds(
                 config: snap_cfg,
             },
             10,
-            false,
+            crate::reconfig::SnapshotSuffixPolicy::DropSuffix,
         )
         .expect("install snapshot");
     assert_eq!(cancelled_on_snap.len(), 1);

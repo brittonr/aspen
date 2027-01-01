@@ -21,7 +21,7 @@ async fn start_three_node_cluster()
 
     let mut cluster: Vec<Option<ReplicatedCoordinationBackend>> = Vec::with_capacity(names.len());
     for ((name, addr), dir) in names.iter().zip(addrs.iter()).zip(dirs.iter()) {
-        let cfg = crate::RaftNodeConfig {
+        let cfg = crate::ConsensusNodeConfig {
             group_name: "test-replicated-coord".to_owned(),
             command_schema: "aspen.coordination.v1".to_owned(),
             node_id: (*name).to_owned(),

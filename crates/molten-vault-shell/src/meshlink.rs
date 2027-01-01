@@ -16,13 +16,13 @@ const MAX_IROH_KEY_FILE_BYTES: u64 = 128;
 const DEFAULT_STREAM_TIMEOUT_SECS: u64 = 10;
 
 /// Running direct-LAN Iroh Vault server bound to ALPN `/onix/secrets/1`.
-pub struct VaultIrohServer {
+pub struct AuthorityIrohServer {
     endpoint: ::iroh::Endpoint,
     shutdown_tx: tokio::sync::watch::Sender<bool>,
     task: tokio::task::JoinHandle<()>,
 }
 
-impl VaultIrohServer {
+impl AuthorityIrohServer {
     /// Bind a direct-LAN Iroh endpoint (`RelayMode::Disabled`) serving ALPN `/onix/secrets/1`.
     ///
     /// # Errors
@@ -30,8 +30,8 @@ impl VaultIrohServer {
     pub async fn bind(
         bind_addr: Option<std::net::SocketAddr>,
         secret_key: ::iroh::SecretKey,
-        peer_map: std::sync::Arc<crate::VaultPeerMap>,
-        service: crate::VaultAuthorityService,
+        peer_map: std::sync::Arc<crate::AuthorityPeerMap>,
+        service: crate::SecretAuthorityService,
     ) -> core::result::Result<Self, String> {
         let mut builder = ::iroh::Endpoint::builder(::iroh::endpoint::presets::Minimal)
             .relay_mode(::iroh::RelayMode::Disabled)
@@ -109,12 +109,12 @@ impl VaultIrohServer {
 }
 
 /// Direct-LAN Iroh client for ALPN `/onix/secrets/1`.
-pub struct VaultIrohClient {
+pub struct AuthorityIrohClient {
     endpoint: ::iroh::Endpoint,
     timeout: std::time::Duration,
 }
 
-impl VaultIrohClient {
+impl AuthorityIrohClient {
     /// Bind an ephemeral direct-LAN Iroh client endpoint authenticated with `secret_key`.
     ///
     /// # Errors
@@ -221,8 +221,8 @@ fn parse_secret_key_bytes(raw: &[u8]) -> core::result::Result<[u8; 32], String> 
 
 async fn handle_incoming_connection(
     incoming: ::iroh::endpoint::Incoming,
-    peer_map: std::sync::Arc<crate::VaultPeerMap>,
-    service: crate::VaultAuthorityService,
+    peer_map: std::sync::Arc<crate::AuthorityPeerMap>,
+    service: crate::SecretAuthorityService,
 ) {
     let Ok(conn) = incoming.await else {
         return;
@@ -253,7 +253,7 @@ async fn handle_incoming_connection(
 async fn handle_fetch_stream(
     mut send: ::iroh::endpoint::SendStream,
     mut recv: ::iroh::endpoint::RecvStream,
-    service: crate::VaultAuthorityService,
+    service: crate::SecretAuthorityService,
     verified_machine: &str,
     stream_timeout: std::time::Duration,
 ) {

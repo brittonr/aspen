@@ -61,7 +61,7 @@ pub(super) fn test_ref(label: &str) -> String {
 pub(super) fn node(id: &str, kind: &str, config: Packed) -> Packed {
     let ports = ["in".to_string()];
     let outputs = ["out".to_string()];
-    job_node_value(
+    stage_node_value(
         NodeValueInput {
             id,
             kind,
@@ -79,7 +79,7 @@ pub(super) fn node(id: &str, kind: &str, config: Packed) -> Packed {
 }
 
 pub(super) fn edge(from: &str, to: &str) -> Packed {
-    job_edge_value(EdgeValueInput {
+    stage_edge_value(EdgeValueInput {
         from_node: from,
         from_port: "out",
         to_node: to,
@@ -111,11 +111,13 @@ pub(super) fn chain_value() -> Packed {
         node("filter", "filter", op("keep-all")),
         node("out", "materialize", record("materialize", vec![string("inline")])),
     ];
-    dag_value(nodes, vec![edge("source", "map"), edge("map", "filter"), edge("filter", "out")], &["out".into()])
+    workflow_value_fixture(nodes, vec![edge("source", "map"), edge("map", "filter"), edge("filter", "out")], &[
+        "out".into()
+    ])
 }
 
-pub(super) fn dag_value(nodes: Vec<Packed>, edges: Vec<Packed>, roots: &[String]) -> Packed {
-    job_dag_value(DagValueInput {
+pub(super) fn workflow_value_fixture(nodes: Vec<Packed>, edges: Vec<Packed>, roots: &[String]) -> Packed {
+    workflow_value(WorkflowValueInput {
         nodes,
         edges,
         output_roots: roots,
@@ -127,8 +129,8 @@ pub(super) fn dag_value(nodes: Vec<Packed>, edges: Vec<Packed>, roots: &[String]
     .expect("dag")
 }
 
-pub(super) fn parse(value: &Packed) -> crate::denial::Result<JobDag> {
-    parse_job_dag_value(value, &ORACLE, &LegacyOnly, &CanonicalOrder)
+pub(super) fn parse(value: &Packed) -> crate::denial::Result<WorkflowTopology> {
+    parse_workflow_value(value, &ORACLE, &LegacyOnly, &CanonicalOrder)
 }
 
 /// Replace field `index` of the record `value`.

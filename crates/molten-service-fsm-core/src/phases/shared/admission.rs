@@ -17,25 +17,25 @@ const DEPENDENCY_DIAGNOSTIC_PREFIX: &str = "service dependency readiness missing
 /// One required dependency, its required assertion, and the assertions projected from that
 /// dependency's committed state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ServiceDependencyInput<'a> {
+pub struct DependencyInput<'a> {
     pub dependency_ref: &'a str,
-    pub requirement: ServiceRequirement,
-    pub assertions: &'a ServiceAssertionSet,
+    pub requirement: LifecycleRequirement,
+    pub assertions: &'a AssertionSet,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ServiceDemandEvaluationInput<'a> {
+pub struct DemandEvaluationInput<'a> {
     pub service_id: &'a str,
     pub demand_ref: &'a str,
     pub manifest_ref: &'a str,
-    pub dependencies: &'a [ServiceDependencyInput<'a>],
+    pub dependencies: &'a [DependencyInput<'a>],
     pub authority_refs: &'a [String],
     pub resource_refs: &'a [String],
     pub evidence_refs: &'a [String],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceDemandEvaluation {
+pub struct DemandEvaluation {
     pub decision: String,
     pub lifecycle_kind: String,
     pub diagnostics: Vec<String>,
@@ -46,8 +46,8 @@ pub struct ServiceDemandEvaluation {
 /// Admits a service start once every dependency satisfies its requirement and authority, resource
 /// and lifecycle evidence are present; otherwise the demand waits without a start side effect.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn evaluate_service_demand(input: &ServiceDemandEvaluationInput<'_>) -> Result<ServiceDemandEvaluation> {
-    validate_service_demand_input(input)?;
+pub fn evaluate_demand(input: &DemandEvaluationInput<'_>) -> Result<DemandEvaluation> {
+    validate_demand_input(input)?;
     let diagnostics = demand_diagnostics(input);
     let is_missing_dependencies =
         diagnostics.iter().any(|diagnostic| diagnostic.starts_with(DEPENDENCY_DIAGNOSTIC_PREFIX));
@@ -58,16 +58,16 @@ pub fn evaluate_service_demand(input: &ServiceDemandEvaluationInput<'_>) -> Resu
     };
     let decision = if diagnostics.is_empty() { "pass" } else { "wait" };
     let readiness_assertion = if diagnostics.is_empty() {
-        Some(service_lifecycle_assertion(
+        Some(lifecycle_assertion(
             input.service_id,
-            ServiceAssertionKind::Ready,
+            AssertionKind::Ready,
             Some(input.manifest_ref),
-            &service_readiness_evidence_refs(input)?,
+            &readiness_evidence_refs(input)?,
         )?)
     } else {
         None
     };
-    Ok(ServiceDemandEvaluation {
+    Ok(DemandEvaluation {
         decision: decision.to_owned(),
         lifecycle_kind: lifecycle_kind.to_owned(),
         diagnostics,
@@ -76,7 +76,7 @@ pub fn evaluate_service_demand(input: &ServiceDemandEvaluationInput<'_>) -> Resu
     })
 }
 
-fn demand_diagnostics(input: &ServiceDemandEvaluationInput<'_>) -> Vec<String> {
+fn demand_diagnostics(input: &DemandEvaluationInput<'_>) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(MAX_DIAGNOSTICS.min(4));
     for dependency in input
         .dependencies
@@ -105,9 +105,9 @@ fn demand_diagnostics(input: &ServiceDemandEvaluationInput<'_>) -> Vec<String> {
 
 /// The `lifecycle-service-assertion-v1` dataspace assertion of one service lifecycle fact.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn service_lifecycle_assertion(
+pub fn lifecycle_assertion(
     service_id: &str,
-    kind: ServiceAssertionKind,
+    kind: AssertionKind,
     target_ref: Option<&str>,
     evidence_refs: &[String],
 ) -> Result<RuntimeValue> {
@@ -128,7 +128,7 @@ pub fn service_lifecycle_assertion(
     ])))
 }
 
-fn validate_service_demand_input(input: &ServiceDemandEvaluationInput<'_>) -> Result<()> {
+fn validate_demand_input(input: &DemandEvaluationInput<'_>) -> Result<()> {
     if input.service_id.trim().is_empty() {
         return Err(denial("service demand id must be non-empty"));
     }
@@ -145,7 +145,7 @@ fn validate_service_demand_input(input: &ServiceDemandEvaluationInput<'_>) -> Re
     validate_refs("evidence", input.evidence_refs)
 }
 
-fn service_readiness_evidence_refs(input: &ServiceDemandEvaluationInput<'_>) -> Result<Vec<String>> {
+fn readiness_evidence_refs(input: &DemandEvaluationInput<'_>) -> Result<Vec<String>> {
     let mut evidence_refs = Vec::with_capacity(
         input
             .evidence_refs

@@ -82,7 +82,7 @@ impl FabricEffectPort for JournalBreakingEffectPort {
         &mut self,
         binding: &molten::fabric::CanonicalPortBinding,
         effect: &TypedEffectRequest,
-    ) -> molten::fabric::FabricPortResult<PortEffectOutput> {
+    ) -> molten::fabric::BoundaryResult<PortEffectOutput> {
         let output = self.inner.route(binding, effect)?;
         self.is_failing.store(true, std::sync::atomic::Ordering::Release);
         Ok(output)

@@ -3,7 +3,7 @@
 use super::*;
 
 fn validate_lease_request(
-    request: &EphemeralCapabilityLeaseRequest,
+    request: &EphemeralLeaseRequest,
     active_revocations: &[alloc::string::String],
 ) -> core::result::Result<(), EphemeralLeaseError> {
     if request.is_standing_credential {
@@ -43,7 +43,7 @@ fn validate_lease_request(
 }
 
 fn encode_ephemeral_lease_value(
-    request: &EphemeralCapabilityLeaseRequest,
+    request: &EphemeralLeaseRequest,
     expires_at_secs: u64,
     witness: &crate::zero_trust::attestation::VerifiedHardwareAttestationWitness,
 ) -> molten_preserves_core::model::PackedValue {
@@ -83,11 +83,11 @@ fn encode_ephemeral_lease_value(
 /// credentials, non-constructible [`VerifiedHardwareAttestationWitness`] bound to the request
 /// digest).
 // r[impl molten.authority.ephemeral_hardware_attested_leases]
-pub fn admit_ephemeral_capability_lease(
-    request: &EphemeralCapabilityLeaseRequest,
+pub fn admit_ephemeral_lease(
+    request: &EphemeralLeaseRequest,
     attestation: Option<&crate::zero_trust::attestation::VerifiedHardwareAttestationWitness>,
     active_revocations: &[alloc::string::String],
-) -> core::result::Result<(AdmittedEphemeralCapabilityLease, EphemeralLeaseAdmissionReceipt), EphemeralLeaseError> {
+) -> core::result::Result<(AdmittedEphemeralLease, EphemeralLeaseAdmissionReceipt), EphemeralLeaseError> {
     validate_lease_request(request, active_revocations)?;
 
     let Some(witness) = attestation else {
@@ -109,7 +109,7 @@ pub fn admit_ephemeral_capability_lease(
     let lease_value = encode_ephemeral_lease_value(request, expires_at_secs, witness);
     let lease_ref = molten_preserves_core::build::canonical_hash(&lease_value);
 
-    let lease = AdmittedEphemeralCapabilityLease {
+    let lease = AdmittedEphemeralLease {
         lease_ref: lease_ref.clone(),
         principal_ref: request.principal_ref.clone(),
         holder_ref: request.holder_ref.clone(),

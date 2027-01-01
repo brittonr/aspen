@@ -7,5 +7,5 @@ pub trait TransportCommandShell {
     fn execute_command(
         &mut self,
         command: &super::TransportCommand,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<super::Transition>;
+    ) -> molten_transport_fabric::fabric::BoundaryResult<super::Transition>;
 }

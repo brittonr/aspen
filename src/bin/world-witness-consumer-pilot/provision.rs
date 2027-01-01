@@ -11,14 +11,13 @@ pub fn run(root: &std::path::Path, revision: &str, program: Option<&std::path::P
     let operator = molten::node_state::DirectoryRoot::open(&root.join("operator"))?;
     operator.create_layout()?;
     let secrets = consumer.namespace(molten::node_state::NamespaceKind::Secrets)?;
-    let mut signer =
-        molten::world_head::LocalWorldHeadSigningAdapter::new(&secrets, molten::world_head::SignerIdentity {
-            profile_ref: super::domain::crypto_config_ref("private-pilot-ed25519")?,
-            entropy_profile_ref: super::domain::crypto_config_ref("private-pilot-entropy")?,
-            backend_ref: super::domain::crypto_config_ref("private-pilot-backend")?,
-            producer_id: "private-world-witness-pilot".into(),
-            allow_generation: true,
-        })?;
+    let mut signer = molten::world_head::LocalTipSignerAdapter::new(&secrets, molten::world_head::SignerIdentity {
+        profile_ref: super::domain::crypto_config_ref("private-pilot-ed25519")?,
+        entropy_profile_ref: super::domain::crypto_config_ref("private-pilot-entropy")?,
+        backend_ref: super::domain::crypto_config_ref("private-pilot-backend")?,
+        producer_id: "private-world-witness-pilot".into(),
+        allow_generation: true,
+    })?;
     let issuer = basalt::ucan::Ed25519InMemorySigner::from_seed_bytes([71; 32]);
     let holder = basalt::ucan::Ed25519InMemorySigner::from_seed_bytes([73; 32]);
     let audience = basalt::ucan::AudienceDid::from(basalt::ucan::TokenSigner::issuer(&holder)?);
@@ -37,7 +36,7 @@ pub fn run(root: &std::path::Path, revision: &str, program: Option<&std::path::P
     )?;
     let mut trust = None;
     for generation in 1..=super::payload::GENERATIONS {
-        let (claim, carrier, _) = molten::world_head::sign_world_head_claim(
+        let (claim, carrier, _) = molten::world_head::sign_tip_claim(
             &mut signer,
             &super::domain::claim(generation)?,
             molten_core::world_head::TipSignerRole::Maintainer,
@@ -69,7 +68,7 @@ pub fn run(root: &std::path::Path, revision: &str, program: Option<&std::path::P
 fn operator_trust(
     issuer: &basalt::ucan::Ed25519InMemorySigner,
     audience: &basalt::ucan::AudienceDid,
-    carrier: &molten::world_head::WorldHeadSignatureCarrier,
+    carrier: &molten::world_head::TipSignatureCarrier,
     validity: (u64, u64),
     witness_policy_ref: String,
 ) -> super::Result<molten::world_witness::authority::wire::Trust> {

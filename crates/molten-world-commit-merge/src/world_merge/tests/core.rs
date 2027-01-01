@@ -5,7 +5,7 @@ pub(super) fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-pub(super) fn commit(label: &str) -> molten_core::world_commit::WorldCommitRef {
+pub(super) fn revision_ref(label: &str) -> molten_core::world_commit::WorldCommitRef {
     molten_core::world_commit::WorldCommitRef::new(reference(label)).expect("commit ref")
 }
 
@@ -31,7 +31,7 @@ impl WorldMergeObjectPort for TestObjects {
         &mut self,
         _root: &molten_core::world_commit::RevisionRootRef,
         _maximum_bytes: u64,
-    ) -> std::result::Result<Vec<u8>, WorldMergePortError> {
+    ) -> std::result::Result<Vec<u8>, JoinPortError> {
         Ok(b"loaded-root".to_vec())
     }
 
@@ -40,15 +40,15 @@ impl WorldMergeObjectPort for TestObjects {
         kind: molten_core::world_commit::RootKind,
         _schema_ref: &WorldMergeSchemaRef,
         canonical_bytes: &[u8],
-    ) -> std::result::Result<molten_core::world_commit::RevisionRootRef, WorldMergePortError> {
+    ) -> std::result::Result<molten_core::world_commit::RevisionRootRef, JoinPortError> {
         if self.fail {
-            return Err(WorldMergePortError::new("persist", "injected failure"));
+            return Err(JoinPortError::new("persist", "injected failure"));
         }
         let root = molten_core::world_commit::RevisionRootRef::parse(
             kind,
             molten_preserves_shell::content_ref_from_bytes(canonical_bytes),
         )
-        .map_err(|error| WorldMergePortError::new("identity", format!("{error:?}")))?;
+        .map_err(|error| JoinPortError::new("identity", format!("{error:?}")))?;
         self.persisted.push(root.clone());
         Ok(root)
     }
@@ -61,8 +61,8 @@ impl WorldMergeMigrationPort for TestMigrations {
         &mut self,
         _conversion: &AdmittedJoinEvolution,
         _source_bytes: &[u8],
-    ) -> std::result::Result<JoinEvolutionResult, WorldMergePortError> {
-        Err(WorldMergePortError::new("adapter", "unexpected migration in nonmigration fixture"))
+    ) -> std::result::Result<JoinEvolutionResult, JoinPortError> {
+        Err(JoinPortError::new("adapter", "unexpected migration in nonmigration fixture"))
     }
 }
 
@@ -72,8 +72,8 @@ impl WorldMergeHandlerPort for TestHandlers {
     fn load_handler(
         &mut self,
         _profile: &JoinApplicationHandlerProfile,
-    ) -> std::result::Result<Box<dyn WorldMergeHandler>, WorldMergePortError> {
-        Err(WorldMergePortError::new("handler", "no application handler is configured"))
+    ) -> std::result::Result<Box<dyn WorldMergeHandler>, JoinPortError> {
+        Err(JoinPortError::new("handler", "no application handler is configured"))
     }
 }
 
@@ -87,7 +87,7 @@ impl WorldMergeConflictPort for TestConflicts {
         &mut self,
         conflict_ref: &str,
         _canonical_bytes: &[u8],
-    ) -> std::result::Result<(), WorldMergePortError> {
+    ) -> std::result::Result<(), JoinPortError> {
         self.records.push(conflict_ref.to_string());
         Ok(())
     }
@@ -102,7 +102,7 @@ impl WorldMergeAuthorityPort for TestAuthority {
         &mut self,
         _source_heads: &[molten_core::world_commit::WorldCommitRef],
         _policy_ref: &WorldMergePolicyRef,
-    ) -> std::result::Result<String, WorldMergePortError> {
+    ) -> std::result::Result<String, JoinPortError> {
         self.calls = self.calls.saturating_add(1);
         Ok(reference("authority"))
     }
@@ -120,10 +120,10 @@ impl WorldMergeCommitPort for TestCommits {
         _base_head: &molten_core::world_commit::WorldCommitRef,
         _source_heads: &[molten_core::world_commit::WorldCommitRef],
         roots: &[molten_core::world_commit::RevisionRootRef],
-    ) -> std::result::Result<molten_core::world_commit::WorldCommitRef, WorldMergePortError> {
+    ) -> std::result::Result<molten_core::world_commit::WorldCommitRef, JoinPortError> {
         self.calls = self.calls.saturating_add(1);
         self.observed_roots = roots.to_vec();
-        Ok(commit("merged"))
+        Ok(revision_ref("merged"))
     }
 }
 
@@ -150,8 +150,8 @@ fn preparation_loads_root_bytes_before_pure_planning() {
         handlers: std::collections::BTreeMap::new(),
     };
     let request = JoinRequest {
-        base_head: commit("base"),
-        source_heads: vec![commit("left"), commit("right")],
+        base_head: revision_ref("base"),
+        source_heads: vec![revision_ref("left"), revision_ref("right")],
         common_ancestor_verified: true,
         common_ancestor_ambiguous: false,
         roots: vec![JoinRootInput {
@@ -170,8 +170,7 @@ fn preparation_loads_root_bytes_before_pure_planning() {
     let mut migrations = TestMigrations;
     let mut handlers = TestHandlers;
 
-    let plan =
-        prepare_world_merge_plan(&mut objects, &mut migrations, &mut handlers, &request).expect("prepared merge plan");
+    let plan = prepare_join_plan(&mut objects, &mut migrations, &mut handlers, &request).expect("prepared merge plan");
 
     assert!(matches!(
         &plan.outputs[0].output,
@@ -180,7 +179,7 @@ fn preparation_loads_root_bytes_before_pure_planning() {
 }
 
 #[test]
-fn generated_roots_persist_before_one_causal_commit() {
+fn generated_roots_persist_before_one_causal_revision() {
     // r[verify molten.world_merge.result]
     let plan = plan_with_generated_output();
     let policy = WorldMergePolicyRef::new(reference("policy")).expect("policy ref");
@@ -189,22 +188,16 @@ fn generated_roots_persist_before_one_causal_commit() {
     let mut authority = TestAuthority { calls: 0 };
     let mut commits = TestCommits::default();
 
-    let result = publish_world_merge(
-        &mut objects,
-        &mut conflicts,
-        &mut authority,
-        &mut commits,
-        &WorldMergePublicationRequest {
-            plan: &plan,
-            policy_ref: &policy,
-        },
-    )
+    let result = publish_join(&mut objects, &mut conflicts, &mut authority, &mut commits, &JoinPublicationRequest {
+        plan: &plan,
+        policy_ref: &policy,
+    })
     .expect("publish merge");
 
     assert_eq!(objects.persisted.len(), 1);
     assert_eq!(commits.calls, 1);
     assert_eq!(authority.calls, 1);
     assert_eq!(commits.observed_roots, result.output_roots);
-    assert_eq!(result.result_commit, Some(commit("merged")));
+    assert_eq!(result.result_commit, Some(revision_ref("merged")));
     assert!(result.conflicts.is_empty());
 }

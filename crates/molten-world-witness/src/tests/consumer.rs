@@ -17,8 +17,8 @@ impl Fixture {
         }
     }
 
-    pub fn open(&self) -> molten_world_head::LocalWorldHeadStore {
-        molten_world_head::LocalWorldHeadStore::open(
+    pub fn open(&self) -> molten_world_head::LocalTipLedger {
+        molten_world_head::LocalTipLedger::open(
             &self.root.namespace(molten_node_host::node_state::NamespaceKind::Storage).unwrap(),
         )
         .unwrap()
@@ -44,7 +44,7 @@ impl Fixture {
             generation: claim.generation,
             policy_ref: molten_core::world_head::WorldHeadPolicyRef::new(format!("blake3:{}", "a".repeat(64))).unwrap(),
         };
-        let (_, bytes) = molten_world_head::canonical_world_head_state(&head).unwrap();
+        let (_, bytes) = molten_world_head::canonical_tip_state(&head).unwrap();
         let highest_bytes = crate::canonical_highest(&highest).unwrap();
         let write = head_store.database().begin_write().unwrap();
         write

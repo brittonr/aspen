@@ -5,7 +5,7 @@ use super::WorldRevisionRecheckPort;
 use super::WorldRootObservationPort;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CaptureShellInput {
+pub struct CaptureInput {
     pub version: molten_core::world_commit::RevisionVersion,
     pub profile: molten_core::world_commit::SnapshotProfile,
     pub parents: Vec<molten_core::world_commit::WorldCommitRef>,
@@ -15,7 +15,7 @@ pub struct CaptureShellInput {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptureExecution {
-    pub commit: Option<super::CanonicalWorldCommit>,
+    pub commit: Option<super::CanonicalRevision>,
     pub receipt: super::CanonicalCaptureReceipt,
 }
 
@@ -25,8 +25,8 @@ pub struct RestoreExecution {
 }
 
 // r[impl molten.world_commit.capture]
-pub fn capture_world_commit<O, S, R>(
-    input: &CaptureShellInput,
+pub fn capture_revision<O, S, R>(
+    input: &CaptureInput,
     observations: &mut O,
     store: &mut S,
     revisions: &mut R,
@@ -96,7 +96,7 @@ where
 }
 
 fn publish_capture<S>(
-    input: &CaptureShellInput,
+    input: &CaptureInput,
     profile_ref: &str,
     plan: molten_core::world_commit::RecordPlan,
     store: &mut S,
@@ -104,7 +104,7 @@ fn publish_capture<S>(
 where
     S: WorldCommitPublicationPort,
 {
-    let commit = super::canonical_world_commit(&plan.core, &input.bounds)?;
+    let commit = super::canonical_revision(&plan.core, &input.bounds)?;
     let outcome = match store.publish_commit(&commit.commit_ref, &commit.bytes) {
         Ok(outcome) => outcome,
         Err(error) => {
@@ -154,10 +154,10 @@ pub fn execute_restore_plan<P: WorldRestorePort>(
 }
 
 fn observe_materials<O, S>(
-    input: &CaptureShellInput,
+    input: &CaptureInput,
     observations: &mut O,
     objects: &S,
-) -> std::result::Result<Vec<super::ObservedRootMaterial>, super::WorldCommitPortError>
+) -> std::result::Result<Vec<super::ObservedRootMaterial>, super::RevisionPortError>
 where
     O: WorldRootObservationPort,
     S: WorldImmutableObjectPort,
@@ -175,16 +175,16 @@ fn persist_missing_roots<S: WorldImmutableObjectPort>(
     plan: &molten_core::world_commit::RecordPlan,
     materials: &[super::ObservedRootMaterial],
     objects: &mut S,
-) -> std::result::Result<(), super::WorldCommitPortError> {
+) -> std::result::Result<(), super::RevisionPortError> {
     for root in &plan.roots_to_persist {
         let material = materials
             .iter()
             .find(|material| material.observation.root == *root)
-            .ok_or_else(|| super::WorldCommitPortError::new("missing-root-material", root.kind().as_str()))?;
+            .ok_or_else(|| super::RevisionPortError::new("missing-root-material", root.kind().as_str()))?;
         verify_root_material(root, &material.canonical_bytes)?;
         objects.persist_root(root, &material.canonical_bytes)?;
         if !objects.contains_root(root)? {
-            return Err(super::WorldCommitPortError::new("root-durability-unconfirmed", root.kind().as_str()));
+            return Err(super::RevisionPortError::new("root-durability-unconfirmed", root.kind().as_str()));
         }
     }
     Ok(())
@@ -193,12 +193,12 @@ fn persist_missing_roots<S: WorldImmutableObjectPort>(
 fn verify_root_material(
     root: &molten_core::world_commit::RevisionRootRef,
     bytes: &[u8],
-) -> std::result::Result<(), super::WorldCommitPortError> {
+) -> std::result::Result<(), super::RevisionPortError> {
     molten_preserves_shell::strict_canonical_decode(bytes)
-        .map_err(|error| super::WorldCommitPortError::new("root-noncanonical", error.to_string()))?;
+        .map_err(|error| super::RevisionPortError::new("root-noncanonical", error.to_string()))?;
     let observed = molten_preserves_shell::content_ref_from_bytes(bytes);
     if observed != root.as_str() {
-        return Err(super::WorldCommitPortError::new(
+        return Err(super::RevisionPortError::new(
             "root-identity-mismatch",
             format!("{} expected {}, got {observed}", root.kind().as_str(), root.as_str()),
         ));
@@ -209,7 +209,7 @@ fn verify_root_material(
 fn verify_durable_roots<S: WorldImmutableObjectPort>(
     plan: &molten_core::world_commit::RecordPlan,
     objects: &S,
-) -> std::result::Result<(), super::WorldCommitPortError> {
+) -> std::result::Result<(), super::RevisionPortError> {
     for root in &plan.core.roots {
         let bytes = objects.read_root(root)?;
         verify_root_material(root, &bytes)?;
@@ -220,7 +220,7 @@ fn verify_durable_roots<S: WorldImmutableObjectPort>(
 fn collect_rechecks<R: WorldRevisionRecheckPort>(
     fences: &[molten_core::world_commit::RevisionFence],
     revisions: &mut R,
-) -> std::result::Result<Vec<molten_core::world_commit::RevisionRecheck>, super::WorldCommitPortError> {
+) -> std::result::Result<Vec<molten_core::world_commit::RevisionRecheck>, super::RevisionPortError> {
     fences.iter().map(|fence| revisions.recheck_revision(fence)).collect()
 }
 
@@ -236,10 +236,10 @@ fn denied_execution(
     })
 }
 
-pub(crate) fn port_issue(error: &super::WorldCommitPortError) -> String {
+pub(crate) fn port_issue(error: &super::RevisionPortError) -> String {
     format!("port:{}", error.class)
 }
 
-fn port_error(error: super::WorldCommitPortError) -> molten_node_host::error::Failure {
+fn port_error(error: super::RevisionPortError) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("world commit port failed: {error}"))
 }

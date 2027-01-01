@@ -4,14 +4,14 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 type Value = molten_preserves_core::model::PackedValue;
-type ProtocolLocalState = crate::choreography::endpoint::ProtocolLocalState;
+type LocalState = crate::choreography::endpoint::LocalState;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolManifestInput {
+pub struct ExchangeManifestInput {
     pub protocol_id: String,
     pub roles: Vec<String>,
     pub labels: Vec<String>,
-    pub payloads: Vec<crate::manifest::ProtocolPayloadInput>,
+    pub payloads: Vec<crate::manifest::PayloadInput>,
     pub global: Value,
     pub policy_refs: Vec<String>,
     pub capability_refs: Vec<String>,
@@ -19,13 +19,13 @@ pub struct ProtocolManifestInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolManifest {
+pub struct ExchangeManifest {
     pub manifest_ref: String,
     pub protocol_id: String,
     pub roles: Vec<String>,
     pub labels: Vec<String>,
-    pub payloads: Vec<crate::manifest::ProtocolPayload>,
-    pub global: crate::manifest::ProtocolGlobal,
+    pub payloads: Vec<crate::manifest::PayloadSpec>,
+    pub global: crate::manifest::GlobalScript,
     pub global_value: Value,
     pub policy_refs: Vec<String>,
     pub capability_refs: Vec<String>,
@@ -34,28 +34,28 @@ pub struct ProtocolManifest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolEndpoint {
+pub struct RoleProjection {
     pub endpoint_ref: String,
     pub protocol_ref: String,
     pub role: String,
     pub role_id: u32,
-    pub local_state: ProtocolLocalState,
+    pub local_state: LocalState,
     pub value: Value,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolInstallReceipt {
+pub struct InstallReceipt {
     pub receipt_ref: String,
     pub decision: String,
-    pub manifest: ProtocolManifest,
-    pub registries: crate::manifest::ProtocolRegistries,
-    pub endpoints: Vec<ProtocolEndpoint>,
+    pub manifest: ExchangeManifest,
+    pub registries: crate::manifest::SymbolRegistries,
+    pub endpoints: Vec<RoleProjection>,
     pub diagnostics: Vec<String>,
     pub value: Value,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolSessionStateInput {
+pub struct DialogStateInput {
     pub protocol_ref: String,
     pub session_id: String,
     pub role: String,
@@ -68,14 +68,14 @@ pub struct ProtocolSessionStateInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolSessionState {
+pub struct DialogState {
     pub state_ref: String,
     pub protocol_ref: String,
     pub session_id: String,
     pub role: String,
     pub sequence: u64,
-    pub endpoint: ProtocolEndpoint,
-    pub local_state: ProtocolLocalState,
+    pub endpoint: RoleProjection,
+    pub local_state: LocalState,
     pub seen_message_refs: Vec<String>,
     pub authority_refs: Vec<String>,
     pub resource_refs: Vec<String>,
@@ -83,7 +83,7 @@ pub struct ProtocolSessionState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolMessageInput {
+pub struct ExchangeMessageInput {
     pub protocol_ref: String,
     pub session_id: String,
     pub from_role: String,
@@ -96,7 +96,7 @@ pub struct ProtocolMessageInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolMessage {
+pub struct ExchangeMessage {
     pub message_ref: String,
     pub protocol_ref: String,
     pub session_id: String,
@@ -111,7 +111,7 @@ pub struct ProtocolMessage {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolOperationReceipt {
+pub struct OperationReceipt {
     pub receipt_ref: String,
     pub operation: String,
     pub decision: String,
@@ -130,7 +130,7 @@ pub struct ProtocolOperationReceipt {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolSessionGateInput {
+pub struct LifecycleGateInput {
     pub install_receipt: Value,
     pub initial_states: Vec<Value>,
     pub operation_receipts: Vec<Value>,
@@ -139,7 +139,7 @@ pub struct ProtocolSessionGateInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolSessionGate {
+pub struct LifecycleGate {
     pub receipt_ref: String,
     pub decision: String,
     pub install_ref: String,
@@ -154,7 +154,7 @@ pub struct ProtocolSessionGate {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolSessionGateReceipt {
+pub struct LifecycleGateReceipt {
     pub receipt_ref: String,
     pub decision: String,
     pub install_ref: String,
@@ -168,34 +168,34 @@ pub struct ProtocolSessionGateReceipt {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolOperationRun {
+pub struct OperationRun {
     pub decision: String,
-    pub message: Option<ProtocolMessage>,
-    pub next_state: Option<ProtocolSessionState>,
-    pub receipt: ProtocolOperationReceipt,
+    pub message: Option<ExchangeMessage>,
+    pub next_state: Option<DialogState>,
+    pub receipt: OperationReceipt,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ProtocolEndpointTransitionInput<'a> {
+pub struct EndpointTransitionInput<'a> {
     pub operation: &'a str,
-    pub prior: &'a ProtocolSessionState,
+    pub prior: &'a DialogState,
     pub peer: Option<&'a str>,
     pub label: &'a str,
     pub payload_tag: Option<&'a str>,
-    pub message: Option<&'a ProtocolMessage>,
-    pub next: Option<&'a ProtocolSessionState>,
+    pub message: Option<&'a ExchangeMessage>,
+    pub next: Option<&'a DialogState>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolEndpointTransitionDecision {
+pub struct EndpointTransitionDecision {
     pub decision: String,
     pub diagnostics: Vec<String>,
-    pub next_local_state: Option<ProtocolLocalState>,
+    pub next_local_state: Option<LocalState>,
     pub seen_message_refs: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolSendInput {
+pub struct SendStepInput {
     pub state: Value,
     pub to_role: String,
     pub label: String,
@@ -207,7 +207,7 @@ pub struct ProtocolSendInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolReceiveInput {
+pub struct ReceiveStepInput {
     pub state: Value,
     pub message: Value,
     pub authority_refs: Vec<String>,
@@ -216,7 +216,7 @@ pub struct ProtocolReceiveInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolBranchOperationInput {
+pub struct BranchOperationInput {
     pub state: Value,
     pub label: String,
     pub authority_refs: Vec<String>,
@@ -229,7 +229,7 @@ pub struct ProtocolBranchOperationInput {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RequestResponseLifecycle {
     pub manifest_value: Value,
-    pub install: ProtocolInstallReceipt,
-    pub initial_states: Vec<ProtocolSessionState>,
-    pub operations: Vec<ProtocolOperationRun>,
+    pub install: InstallReceipt,
+    pub initial_states: Vec<DialogState>,
+    pub operations: Vec<OperationRun>,
 }

@@ -22,6 +22,7 @@ pub use crate::pqwire::MeshHybridPqWireExchange;
 pub use crate::pqwire::MeshNld1VerifierPort;
 pub use crate::pqwire::MeshNpkgV3BundleEnvelope;
 pub use crate::pqwire::MeshVerifiedPqSecrets;
+pub use crate::pqwire::PeerHandshakeRole;
 pub use crate::pqwire::RedactedMeshKey32;
 pub use crate::pqwire::build_hybrid_pq_denial;
 pub use crate::pqwire::project_hybrid_pq_handshake_receipt;
@@ -136,7 +137,7 @@ impl HybridPqMeshSessionGate {
         &mut self,
         crypto_port: &dyn MeshHybridPqCryptoPort,
         exchange: &MeshHybridPqWireExchange,
-        is_initiator: bool,
+        role: PeerHandshakeRole,
     ) -> Result<AdmittedMeshHybridPqSession, Box<HybridPqDenialReceipt>> {
         molten_core::fabric_transport::validate_hybrid_pq_suite_id(&exchange.offered_suite_id)
             .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?;
@@ -153,10 +154,9 @@ impl HybridPqMeshSessionGate {
         verify_wire_signature_digests(exchange, &verified_signatures)?;
 
         let previous_leaf = self.lms_leaf_high_water.get(&exchange.lms_hss_root_anchor_id).copied();
-        let (local_ep, remote_ep) = if is_initiator {
-            (&exchange.initiator_endpoint_id, &exchange.responder_endpoint_id)
-        } else {
-            (&exchange.responder_endpoint_id, &exchange.initiator_endpoint_id)
+        let (local_ep, remote_ep) = match role {
+            PeerHandshakeRole::Initiator => (&exchange.initiator_endpoint_id, &exchange.responder_endpoint_id),
+            PeerHandshakeRole::Responder => (&exchange.responder_endpoint_id, &exchange.initiator_endpoint_id),
         };
         let offer = molten_core::fabric_transport::HybridPqHandshakeOffer {
             suite_id: exchange.offered_suite_id.clone(),
@@ -182,7 +182,7 @@ impl HybridPqMeshSessionGate {
             (&x25519_shared_secret, &ml_kem_1024_shared_secret),
             &transcript_ref,
             bundle_proof_ref,
-            is_initiator,
+            matches!(role, PeerHandshakeRole::Initiator),
         )?;
         self.record_lms_leaf_high_water(exchange)?;
 

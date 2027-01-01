@@ -9,7 +9,7 @@
 //! 5. `molten-reliability-model-core` (`ReliabilitySloPort`)
 //!
 //! **Fail-closed no-mutation law**: Any denial from ANY port aborts promotion with the exact typed
-//! [`ShadowUpgradeGateError`] and ZERO mutation to [`ActiveWorldSnapshot`]. Post-promotion SLO
+//! [`ShadowUpgradeGateError`] and ZERO mutation to [`ActiveStateSnapshot`]. Post-promotion SLO
 //! regression triggers deterministic atomic rollback to the retained pre-upgrade snapshot.
 
 mod ports;
@@ -27,7 +27,7 @@ pub use ports::WorldParityVerificationPort;
 pub use runner::ShadowUpgradeCoordinator;
 pub use runner::ShadowUpgradePorts;
 pub use sealing::verify_shadow_upgrade_gate_receipt;
-pub use types::ActiveWorldSnapshot;
+pub use types::ActiveStateSnapshot;
 pub use types::ShadowRebaseOutcome;
 pub use types::ShadowUpgradeCandidate;
 pub use types::ShadowUpgradeGateError;

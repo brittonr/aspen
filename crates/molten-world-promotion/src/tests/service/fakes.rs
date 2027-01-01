@@ -1,14 +1,14 @@
 use super::*;
 
 pub(super) struct FailingStore {
-    pub(super) inner: LocalWorldPromotionStore,
+    pub(super) inner: LocalRolloutLedger,
 }
 impl WorldPromotionCommitPort for FailingStore {
     fn commit_promotion(
         &mut self,
         plan: &RolloutBlueprint,
-        canonical_plan: &CanonicalWorldPromotionRecord,
-        reservations: &[CanonicalWorldPromotionRecord],
+        canonical_plan: &CanonicalRolloutRecord,
+        reservations: &[CanonicalRolloutRecord],
         facts: &RolloutTransactionFacts,
     ) -> molten_node_host::error::Result<RolloutCommitObservation> {
         self.inner.commit_promotion(plan, canonical_plan, reservations, facts)
@@ -22,7 +22,7 @@ impl WorldPromotionCommitPort for FailingStore {
     fn read_promotion_identity(
         &self,
         operation_ref: &WorldPromotionOperationRef,
-    ) -> molten_node_host::error::Result<Option<StoredPromotionIdentity>> {
+    ) -> molten_node_host::error::Result<Option<StoredRolloutIdentity>> {
         self.inner.read_promotion_identity(operation_ref)
     }
 }
@@ -77,7 +77,7 @@ impl WorldPromotionTransitionPort for FailingStore {
     ) -> molten_node_host::error::Result<RolloutLiveFacts> {
         self.inner.observe_live(branch_id, nonce)
     }
-    fn apply_operator_mutation(&mut self, mutation: &WorldOperatorMutation) -> molten_node_host::error::Result<()> {
+    fn apply_operator_mutation(&mut self, mutation: &OperatorMutation) -> molten_node_host::error::Result<()> {
         self.inner.apply_operator_mutation(mutation)
     }
 }

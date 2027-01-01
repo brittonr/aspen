@@ -44,7 +44,7 @@ pub(super) struct PutSecretBody {
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct VaultFetchRequest {
+pub struct SecretFetchRequest {
     pub id: String,
     pub unit: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -100,38 +100,46 @@ pub(super) fn reconcile_measured_uki<'a>(
 
 pub(super) fn decode_plaintext_b64(
     encoded: &str,
-) -> core::result::Result<molten_vault_core::SecretPlaintext, crate::VaultResponse> {
+) -> core::result::Result<molten_vault_core::SecretPlaintext, crate::AuthorityResponse> {
     let raw = base64::engine::general_purpose::STANDARD.decode(encoded.as_bytes()).map_err(|err| {
-        crate::VaultResponse::error(400, "secret_invalid_base64", format!("plaintext_b64 is not valid base64: {err}"))
+        crate::AuthorityResponse::error(
+            400,
+            "secret_invalid_base64",
+            format!("plaintext_b64 is not valid base64: {err}"),
+        )
     })?;
     Ok(molten_vault_core::SecretPlaintext::new(raw))
 }
 
-pub(super) fn parse_audit_limit(query: Option<&str>) -> core::result::Result<u64, crate::VaultResponse> {
+pub(super) fn parse_audit_limit(query: Option<&str>) -> core::result::Result<u64, crate::AuthorityResponse> {
     let Some(raw_query) = query.filter(|q| !q.is_empty()) else {
         return Ok(DEFAULT_AUDIT_LIMIT);
     };
     let mut limit = DEFAULT_AUDIT_LIMIT;
     for pair in raw_query.split('&') {
         let Some((key, value)) = pair.split_once('=') else {
-            return Err(crate::VaultResponse::error(400, "vault_query", format!("malformed query parameter `{pair}`")));
+            return Err(crate::AuthorityResponse::error(
+                400,
+                "vault_query",
+                format!("malformed query parameter `{pair}`"),
+            ));
         };
         if key != "limit" {
-            return Err(crate::VaultResponse::error(
+            return Err(crate::AuthorityResponse::error(
                 400,
                 "vault_query",
                 format!("unknown query parameter `{key}` on /v1/secrets/audit"),
             ));
         }
         let parsed = value.parse::<u64>().map_err(|_| {
-            crate::VaultResponse::error(
+            crate::AuthorityResponse::error(
                 400,
                 "vault_query",
                 format!("`limit` must be an integer in 1..={}", molten_vault_core::MAX_AUDIT_EVENTS),
             )
         })?;
         if parsed == 0 || parsed > molten_vault_core::MAX_AUDIT_EVENTS {
-            return Err(crate::VaultResponse::error(
+            return Err(crate::AuthorityResponse::error(
                 400,
                 "vault_query",
                 format!("`limit` must be an integer in 1..={}", molten_vault_core::MAX_AUDIT_EVENTS),

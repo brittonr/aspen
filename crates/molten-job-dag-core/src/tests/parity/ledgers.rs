@@ -2,13 +2,13 @@
 
 use super::*;
 
-fn receipt(input: JobReceiptInput<'_>) -> String {
-    canonical_hash(&job_receipt_value(input).expect("job receipt"))
+fn receipt(input: WorkflowReceiptInput<'_>) -> String {
+    canonical_hash(&workflow_receipt_value(input).expect("job receipt"))
 }
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-pub(super) fn job_receipts_match_base() {
+pub(super) fn workflow_receipts_match_base() {
     let flow = flow();
     let policy = [r("parity-receipt-policy")];
     let outputs = [r("parity-receipt-output")];
@@ -16,7 +16,7 @@ pub(super) fn job_receipts_match_base() {
     let evidence = [r("parity-receipt-evidence")];
     let cache_ref = r("parity-receipt-cache");
     let request_ref = r("parity-receipt-request");
-    let run = JobReceiptInput {
+    let run = WorkflowReceiptInput {
         operation: "run",
         decision: "pass",
         job_ref: Some(&flow.dag.job_ref),
@@ -32,7 +32,7 @@ pub(super) fn job_receipts_match_base() {
         checks: &[("stage-receipts-bound", "pass")],
     };
     pin("job_receipt.run", &receipt(run));
-    let stage = JobReceiptInput {
+    let stage = WorkflowReceiptInput {
         operation: "stage",
         stage_id: Some("map"),
         input_refs: &inputs,
@@ -46,7 +46,7 @@ pub(super) fn job_receipts_match_base() {
         ..run
     };
     pin("job_receipt.stage", &receipt(stage));
-    let memo = JobReceiptInput {
+    let memo = WorkflowReceiptInput {
         operation: "memo-hit",
         effect_refs: &[],
         evidence_refs: core::slice::from_ref(&cache_ref),
@@ -66,7 +66,7 @@ pub(super) fn deny_and_analysis_receipts_match_base() {
     let flow = flow();
     let request_ref = r("parity-receipt-request");
     let denied = ids(&["parity denied"]);
-    let deny = JobReceiptInput {
+    let deny = WorkflowReceiptInput {
         operation: "deny",
         decision: "deny",
         job_ref: None,
@@ -107,7 +107,7 @@ pub(super) fn admission_and_execution_receipts_match_base() {
         r("parity-stage-c"),
         r("parity-stage-d"),
     ];
-    let pass = job_execution_receipt_value(ExecutionReceiptValueInput {
+    let pass = execution_receipt_value(ExecutionReceiptValueInput {
         decision: "pass",
         request: &flow.execution,
         admission: &flow.admission,
@@ -119,7 +119,7 @@ pub(super) fn admission_and_execution_receipts_match_base() {
     })
     .expect("execution receipt");
     pin("execution_receipt.pass", &canonical_hash(&pass));
-    let deny = job_execution_receipt_value(ExecutionReceiptValueInput {
+    let deny = execution_receipt_value(ExecutionReceiptValueInput {
         decision: "deny",
         request: &flow.execution,
         admission: &flow.admission,
@@ -140,19 +140,19 @@ pub(super) fn admission_and_execution_receipts_match_base() {
 pub(super) fn admission_plan_records_match_base() {
     let flow = flow();
     let verdicts = vec![
-        JobAdmissionStageVerdict {
+        AdmissionStageVerdict {
             stage_id: "source".to_string(),
             decision: "pass".to_string(),
             diagnostics: Vec::new(),
         },
-        JobAdmissionStageVerdict {
+        AdmissionStageVerdict {
             stage_id: "map".to_string(),
             decision: "deny".to_string(),
             diagnostics: ids(&["parity stage denied"]),
         },
     ];
     pin("admission.verdict_values", &canonical_hash(&sequence(stage_verdict_values(&verdicts))));
-    let plan = job_admission_plan_value(AdmissionPlanRecordInput {
+    let plan = admission_plan_value(AdmissionPlanRecordInput {
         request: &flow.admission_request,
         closure_refs: &[r("parity-closure-a"), r("parity-closure-b")],
         stage_order: &flow.stage_order,
@@ -170,17 +170,14 @@ pub(super) fn admission_plan_records_match_base() {
 // r[verify molten.job_dag.no_std_job_dag_kernel]
 pub(super) fn blob_ref_statuses_and_receipts_match_base() {
     let (_, submission) = submission();
-    let queued =
-        blob_ref_job_status_value(&submission, "queued", &[], &[("submission-valid", "pass")]).expect("queued");
+    let queued = blob_ref_status_value(&submission, "queued", &[], &[("submission-valid", "pass")]).expect("queued");
     pin("blob_status.queued", &canonical_hash(&queued));
     let manifest = r("parity-output-manifest");
-    let complete = blob_ref_job_status_value(&submission, "complete", core::slice::from_ref(&manifest), &[(
-        "output-ready",
-        "pass",
-    )])
-    .expect("complete");
+    let complete =
+        blob_ref_status_value(&submission, "complete", core::slice::from_ref(&manifest), &[("output-ready", "pass")])
+            .expect("complete");
     pin("blob_status.complete", &canonical_hash(&complete));
-    let pass = blob_ref_job_receipt_value(BlobRefReceiptValueInput {
+    let pass = blob_ref_receipt_value(BlobRefReceiptValueInput {
         decision: "pass",
         submission: &submission,
         status_refs: &[canonical_hash(&queued), canonical_hash(&complete)],
@@ -195,7 +192,7 @@ pub(super) fn blob_ref_statuses_and_receipts_match_base() {
     })
     .expect("blob pass receipt");
     pin("blob_receipt.pass", &canonical_hash(&pass));
-    let deny = blob_ref_job_receipt_value(BlobRefReceiptValueInput {
+    let deny = blob_ref_receipt_value(BlobRefReceiptValueInput {
         decision: "deny",
         submission: &submission,
         status_refs: &[canonical_hash(&queued)],
@@ -216,7 +213,7 @@ pub(super) fn blob_ref_statuses_and_receipts_match_base() {
 // r[verify molten.job_dag.no_std_job_dag_kernel]
 pub(super) fn sync_loopback_receipts_match_base() {
     let flow = flow();
-    let request = parse_job_sync_request_value(&flow.sync_value).expect("sync request");
+    let request = parse_sync_request_value(&flow.sync_value).expect("sync request");
     let plan_ref = r("parity-sync-plan");
     let closure = [r("parity-closure-a"), r("parity-closure-b")];
     let provenance = [r("parity-provenance-receipt")];
@@ -231,7 +228,7 @@ pub(super) fn sync_loopback_receipts_match_base() {
         provenance_receipt_refs: &provenance,
         diagnostics: &[],
     };
-    pin("sync_loopback_receipt.pass", &canonical_hash(&job_sync_receipt_value(pass).expect("sync pass")));
+    pin("sync_loopback_receipt.pass", &canonical_hash(&sync_receipt_value(pass).expect("sync pass")));
     let denied = ids(&["parity provenance denied"]);
     let deny = SyncReceiptValueInput {
         decision: "deny",
@@ -239,5 +236,5 @@ pub(super) fn sync_loopback_receipts_match_base() {
         diagnostics: &denied,
         ..pass
     };
-    pin("sync_loopback_receipt.deny", &canonical_hash(&job_sync_receipt_value(deny).expect("sync deny")));
+    pin("sync_loopback_receipt.deny", &canonical_hash(&sync_receipt_value(deny).expect("sync deny")));
 }

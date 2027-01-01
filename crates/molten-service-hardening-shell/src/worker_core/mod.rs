@@ -27,12 +27,12 @@ fn packed_all(values: &[IoValue]) -> Result<Vec<PackedValue>> {
     values.iter().map(packed).collect()
 }
 
-fn shell_value(value: &PackedValue) -> Result<IoValue> {
+fn boundary_value(value: &PackedValue) -> Result<IoValue> {
     molten_preserves_shell::iovalue_from_packed(value)
 }
 
-fn shell_run(run: molten_service_fsm_core::worker::Run) -> Result<Run> {
-    run.try_map_values(|value| shell_value(&value))
+fn boundary_run(run: molten_service_fsm_core::worker::Run) -> Result<Run> {
+    run.try_map_values(|value| boundary_value(&value))
 }
 
 pub fn suite_value(input: &SuiteInput) -> Result<IoValue> {
@@ -42,7 +42,7 @@ pub fn suite_value(input: &SuiteInput) -> Result<IoValue> {
         statuses: packed_all(&input.statuses)?,
         evidence: input.evidence.clone(),
     };
-    shell_value(&kernel(molten_service_fsm_core::worker::suite_value(&input))?)
+    boundary_value(&kernel(molten_service_fsm_core::worker::suite_value(&input))?)
 }
 
 pub fn parse_suite(value: &IoValue) -> Result<Suite> {
@@ -52,11 +52,11 @@ pub fn parse_suite(value: &IoValue) -> Result<Suite> {
 // r[impl molten.sam_service_supervision.spec.demand_start]
 // r[impl molten.sam_service_demand_runtime.spec.admitted_demand_start]
 pub fn run_suite_value(value: &IoValue) -> Result<Run> {
-    shell_run(kernel(molten_service_fsm_core::worker::run_suite_value(&packed(value)?))?)
+    boundary_run(kernel(molten_service_fsm_core::worker::run_suite_value(&packed(value)?))?)
 }
 
 pub fn run_suite(suite: &Suite) -> Result<Run> {
-    shell_run(kernel(molten_service_fsm_core::worker::run_suite(suite))?)
+    boundary_run(kernel(molten_service_fsm_core::worker::run_suite(suite))?)
 }
 
 pub fn replay_report(value: &IoValue) -> Result<Replay> {
@@ -64,19 +64,19 @@ pub fn replay_report(value: &IoValue) -> Result<Replay> {
 }
 
 pub fn parse_report(value: &IoValue) -> Result<Run> {
-    shell_run(kernel(molten_service_fsm_core::worker::parse_report(&packed(value)?))?)
+    boundary_run(kernel(molten_service_fsm_core::worker::parse_report(&packed(value)?))?)
 }
 
 /// The one-line summary of a run report, a suite, or any other service record.
 pub fn summary(value: &IoValue) -> Result<String> {
     match molten_service_fsm_core::worker::runtime_summary(&packed(value)?) {
         Some(summary) => Ok(summary),
-        None => crate::registry::service_summary(value),
+        None => crate::registry::unit_summary(value),
     }
 }
 
-pub fn two_service_suite_value() -> Result<IoValue> {
-    shell_value(&kernel(molten_service_fsm_core::worker::two_service_suite_value())?)
+pub fn two_unit_suite_value() -> Result<IoValue> {
+    boundary_value(&kernel(molten_service_fsm_core::worker::two_unit_suite_value())?)
 }
 
 #[cfg(test)]

@@ -84,25 +84,27 @@ struct PutArgs {
 }
 
 async fn serve(args: ServeArgs) -> core::result::Result<(), String> {
-    let store = std::sync::Arc::new(molten::vault_authority::VaultStore::open(&args.state_dir, &args.kek_file)?);
-    let service = molten::vault_authority::VaultAuthorityService::new(store);
-    let http_server = molten::vault_authority::VaultHttpServer::bind(args.listen, service.clone()).await?;
+    let store = std::sync::Arc::new(molten::vault_authority::SecretStore::open(&args.state_dir, &args.kek_file)?);
+    let service = molten::vault_authority::SecretAuthorityService::new(store);
+    let http_server = molten::vault_authority::AuthorityHttpServer::bind(args.listen, service.clone()).await?;
     println!("aspen vault HTTP listening on http://{}", http_server.local_addr());
 
     let iroh_server = match (args.iroh_key_file.as_deref(), args.peer_map.as_deref()) {
         (Some(key_path), Some(peer_path)) => {
             let secret_key = molten::vault_authority::load_iroh_secret_key(key_path)?;
-            let peers = std::sync::Arc::new(molten::vault_authority::VaultPeerMap::load_json_file(peer_path)?);
+            let peers = std::sync::Arc::new(molten::vault_authority::AuthorityPeerMap::load_json_file(peer_path)?);
             let server =
-                molten::vault_authority::VaultIrohServer::bind(args.iroh_listen, secret_key, peers, service).await?;
+                molten::vault_authority::AuthorityIrohServer::bind(args.iroh_listen, secret_key, peers, service)
+                    .await?;
             println!("aspen vault Iroh (/onix/secrets/1) listening endpoint_id={}", server.endpoint_id());
             Some(server)
         }
         (Some(key_path), None) => {
             let secret_key = molten::vault_authority::load_iroh_secret_key(key_path)?;
-            let peers = std::sync::Arc::new(molten::vault_authority::VaultPeerMap::new());
+            let peers = std::sync::Arc::new(molten::vault_authority::AuthorityPeerMap::new());
             let server =
-                molten::vault_authority::VaultIrohServer::bind(args.iroh_listen, secret_key, peers, service).await?;
+                molten::vault_authority::AuthorityIrohServer::bind(args.iroh_listen, secret_key, peers, service)
+                    .await?;
             println!(
                 "aspen vault Iroh (/onix/secrets/1) listening endpoint_id={} (empty peer map)",
                 server.endpoint_id()
@@ -142,7 +144,7 @@ async fn put_secret(args: PutArgs) -> core::result::Result<(), String> {
     });
     zeroize::Zeroize::zeroize(&mut plaintext_b64);
 
-    let client = molten::vault_authority::VaultHttpClient::new(&args.server)?;
+    let client = molten::vault_authority::AuthorityHttpClient::new(&args.server)?;
     let reply = client.post_json("/v1/secrets/put", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
@@ -158,7 +160,7 @@ async fn rotate_secret(raw_id: &str, file: &std::path::Path, server: &str) -> co
     });
     zeroize::Zeroize::zeroize(&mut plaintext_b64);
 
-    let client = molten::vault_authority::VaultHttpClient::new(server)?;
+    let client = molten::vault_authority::AuthorityHttpClient::new(server)?;
     let reply = client.post_json("/v1/secrets/rotate", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
@@ -166,7 +168,7 @@ async fn rotate_secret(raw_id: &str, file: &std::path::Path, server: &str) -> co
 }
 
 async fn list_secrets(server: &str, is_json: bool) -> core::result::Result<(), String> {
-    let client = molten::vault_authority::VaultHttpClient::new(server)?;
+    let client = molten::vault_authority::AuthorityHttpClient::new(server)?;
     let reply = client.get_json("/v1/secrets/list").await?;
     ensure_ok(&reply)?;
     if is_json {
@@ -190,7 +192,7 @@ async fn revoke_machine(machine: &str, reason: Option<&str>, server: &str) -> co
         "machine": machine,
         "reason": reason.unwrap_or("operator revoked"),
     });
-    let client = molten::vault_authority::VaultHttpClient::new(server)?;
+    let client = molten::vault_authority::AuthorityHttpClient::new(server)?;
     let reply = client.post_json("/v1/secrets/revoke-machine", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
@@ -199,7 +201,7 @@ async fn revoke_machine(machine: &str, reason: Option<&str>, server: &str) -> co
 
 async fn restore_machine(machine: &str, server: &str) -> core::result::Result<(), String> {
     let body = serde_json::json!({ "machine": machine });
-    let client = molten::vault_authority::VaultHttpClient::new(server)?;
+    let client = molten::vault_authority::AuthorityHttpClient::new(server)?;
     let reply = client.post_json("/v1/secrets/restore-machine", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
@@ -216,7 +218,7 @@ async fn audit_log(limit: Option<u64>, server: &str, is_json: bool) -> core::res
         }
         None => String::from("/v1/secrets/audit"),
     };
-    let client = molten::vault_authority::VaultHttpClient::new(server)?;
+    let client = molten::vault_authority::AuthorityHttpClient::new(server)?;
     let reply = client.get_json(&path).await?;
     ensure_ok(&reply)?;
     if is_json {
@@ -253,7 +255,7 @@ fn read_secret_file_b64(path: &std::path::Path) -> core::result::Result<String, 
     Ok(encoded)
 }
 
-fn ensure_ok(reply: &molten::vault_authority::VaultClientReply) -> core::result::Result<(), String> {
+fn ensure_ok(reply: &molten::vault_authority::AuthorityClientReply) -> core::result::Result<(), String> {
     if (200..300).contains(&reply.status) {
         return Ok(());
     }

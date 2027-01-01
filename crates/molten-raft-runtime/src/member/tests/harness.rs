@@ -1,13 +1,13 @@
-//! Test driver builder for [`crate::member::looping::RuntimeDriver`] fault-injection tests.
+//! Test driver builder for [`crate::member::looping::NodeDriver`] fault-injection tests.
 
 fn sample_test_config_and_replica(
     local_addr: std::net::SocketAddr,
-    identity: &crate::naming::MoltenRaftIdentity,
-) -> Result<(crate::member::RaftNodeConfig, molten_raft_core::model::ReplicaState), String> {
+    identity: &crate::naming::ClusterNodeIdentity,
+) -> Result<(crate::member::ConsensusNodeConfig, molten_raft_core::model::ReplicaState), String> {
     let mut peers = std::collections::BTreeMap::new();
     peers.insert("node-b".to_owned(), std::net::SocketAddr::from(([127, 0, 0, 1], 20001)));
     peers.insert("node-c".to_owned(), std::net::SocketAddr::from(([127, 0, 0, 1], 20002)));
-    let config = crate::member::RaftNodeConfig {
+    let config = crate::member::ConsensusNodeConfig {
         group_name: "test-safety".to_owned(),
         command_schema: "test.cmd.v1".to_owned(),
         node_id: "node-a".to_owned(),
@@ -62,9 +62,9 @@ pub(super) fn test_driver(
     store: super::FaultStore,
     transport: super::RecordingTransport,
     state_machine: std::sync::Arc<dyn crate::member::RaftStateMachine>,
-) -> Result<crate::member::looping::RuntimeDriver<super::FaultStore, super::RecordingTransport>, String> {
+) -> Result<crate::member::looping::NodeDriver<super::FaultStore, super::RecordingTransport>, String> {
     let local_addr = std::net::SocketAddr::from(([127, 0, 0, 1], 19999));
-    let identity = crate::naming::MoltenRaftIdentity;
+    let identity = crate::naming::ClusterNodeIdentity;
     let (config, replica) = sample_test_config_and_replica(local_addr, &identity)?;
     let counters = std::sync::Arc::new(crate::network::TransportCounters::default());
     let isolated = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -86,7 +86,7 @@ pub(super) fn test_driver(
         isolated: &isolated,
         last_error: None,
     });
-    Ok(crate::member::looping::RuntimeDriver {
+    Ok(crate::member::looping::NodeDriver {
         config,
         local_addr,
         tick_ms: 50,

@@ -25,14 +25,14 @@ pub fn propose_control_registry_command(
     envelope_value: &molten_preserves_core::model::PackedValue,
     screen: &dyn CommandScreen,
 ) -> super::denial::Result<super::types::ControlRegistryProposal> {
-    let transition = propose_control_registry_transition_core(runtime, envelope_value, screen)?;
+    let transition = propose_control_registry_transition_kernel(runtime, envelope_value, screen)?;
     apply_control_registry_transition(runtime, &transition);
     Ok(transition.proposal)
 }
 
 // r[impl molten.consensus_engine_traits.pure_transition_core]
 // r[impl molten.coordination.no_std_coordination_and_registry_kernel]
-pub fn propose_control_registry_transition_core(
+pub fn propose_control_registry_transition_kernel(
     runtime: &super::types::ControlRegistryRuntime,
     envelope_value: &molten_preserves_core::model::PackedValue,
     screen: &dyn CommandScreen,
@@ -60,7 +60,7 @@ fn pass_transition(
 ) -> super::denial::Result<super::types::ControlRegistryTransition> {
     let draft = super::finality::pass_draft(runtime, &envelope)?;
     let (state_after, registry_receipt) =
-        super::finality::apply_admitted_command_core(&runtime.state, &envelope, command, &draft.log_entry)?;
+        super::finality::apply_admitted_command_kernel(&runtime.state, &envelope, command, &draft.log_entry)?;
     let next_last_log_ref = Some(draft.log_entry.entry_ref.clone());
     Ok(super::types::ControlRegistryTransition {
         proposal: super::types::ControlRegistryProposal {

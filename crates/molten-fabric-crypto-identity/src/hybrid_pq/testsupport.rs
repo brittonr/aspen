@@ -69,7 +69,7 @@ impl HybridPqSignatureVerifierPort for TestOnlyStubHybridPqPort {
 impl HybridPqCryptoPort for TestOnlyStubHybridPqPort {
     fn decapsulate_and_verify(
         &self,
-        bundle: &AdmittedNpkgV3CryptoBundle,
+        bundle: &AdmittedNpkgV3KeyBundle,
         exchange: &HybridPqPeerWireExchange,
         computed_transcript_ref: &str,
     ) -> Result<VerifiedHybridPqSecrets, molten_core::fabric_transport::HybridPqIssue> {
@@ -148,7 +148,7 @@ pub(super) fn sample_envelope(kind: molten_core::fabric_transport::BundleArtifac
 }
 
 pub(super) fn sample_exchange(
-    bundle: &AdmittedNpkgV3CryptoBundle,
+    bundle: &AdmittedNpkgV3KeyBundle,
     leaf_index: u64,
 ) -> Result<HybridPqPeerWireExchange, molten_core::fabric_transport::HybridPqIssue> {
     let init_x25519 = vec![0xA1; 32];

@@ -1,4 +1,4 @@
-//! Capability token, proofset, admission, UCAN, and claim-authority bytes.
+//! Grant token, proofset, admission, UCAN, and claim-authority bytes.
 
 #![cfg(test)]
 
@@ -11,8 +11,8 @@ mod claim {
     pub use molten_capabilities_shell::claim_authority::*;
 }
 
-fn token() -> CapabilityToken {
-    CapabilityToken {
+fn token() -> GrantToken {
+    GrantToken {
         token_kind: "external-claim-authority".to_string(),
         issuer_ref: r("issuer"),
         holder_ref: r("holder"),
@@ -32,12 +32,12 @@ fn token() -> CapabilityToken {
     }
 }
 
-fn proofset(selector_ref: &str) -> CapabilityProofset {
-    CapabilityProofset {
+fn proofset(selector_ref: &str) -> GrantProofset {
+    GrantProofset {
         holder_ref: r("holder"),
         session_ref: r("session"),
         context_ref: r("context"),
-        tokens: vec![CapabilityToken {
+        tokens: vec![GrantToken {
             resource_ref: selector_ref.to_string(),
             ..token()
         }],
@@ -48,7 +48,7 @@ fn proofset(selector_ref: &str) -> CapabilityProofset {
     }
 }
 
-fn request(selector_ref: &str, at_tick: u64) -> CapabilityRequest {
+fn request(selector_ref: &str, at_tick: u64) -> GrantRequest {
     let mut request = claim::capability_request(claim::RequestInput {
         holder_ref: &r("holder"),
         session_ref: &r("session"),
@@ -176,7 +176,7 @@ fn claim_cases() -> Vec<(&'static str, IoValue)> {
 
 fn cases() -> Vec<(&'static str, IoValue)> {
     let resource = r("resource-ref");
-    let token_value = molten_capabilities_shell::capability_token_value(&CapabilityToken {
+    let token_value = molten_capabilities_shell::capability_token_value(&GrantToken {
         resource_ref: resource.clone(),
         ..token()
     });

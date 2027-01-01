@@ -11,13 +11,13 @@ pub(super) struct RecordingEffects {
     pub(super) allocated: Vec<String>,
     pub(super) uncertain: Vec<String>,
     pub(super) fail: bool,
-    pub(super) failures: std::collections::BTreeMap<String, molten_transport_fabric::fabric::FabricPortError>,
+    pub(super) failures: std::collections::BTreeMap<String, molten_transport_fabric::fabric::BoundaryError>,
 }
 
 impl EffectPort for RecordingEffects {
-    fn allocate(&mut self, reservation: &ReservationRecord) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+    fn allocate(&mut self, reservation: &ReservationRecord) -> molten_transport_fabric::fabric::BoundaryResult<()> {
         if self.fail {
-            return Err(molten_transport_fabric::fabric::FabricPortError::capability("injected allocation failure"));
+            return Err(molten_transport_fabric::fabric::BoundaryError::capability("injected allocation failure"));
         }
         if let Some(error) = self.failures.get(&reservation.job_id) {
             if error.class() == molten_node_host::error::FailureClass::UncertainExternalOutcome {
@@ -188,7 +188,7 @@ pub(super) fn a_later_batch_item_failure_keeps_earlier_allocations_committed() {
     let mut effects = RecordingEffects::default();
     effects.failures.insert(
         "job-b".to_string(),
-        molten_transport_fabric::fabric::FabricPortError::capability("injected adapter failure"),
+        molten_transport_fabric::fabric::BoundaryError::capability("injected adapter failure"),
     );
     let mut runtime = Owner::new(state(), effects);
     let error = runtime
@@ -226,7 +226,7 @@ pub(super) fn an_uncertain_batch_allocation_keeps_its_class_and_holds_capacity_u
     let mut effects = RecordingEffects::default();
     effects.failures.insert(
         "job-b".to_string(),
-        molten_transport_fabric::fabric::FabricPortError::uncertain("allocation outcome unknown"),
+        molten_transport_fabric::fabric::BoundaryError::uncertain("allocation outcome unknown"),
     );
     let mut runtime = Owner::new(state(), effects);
     let error = runtime
@@ -268,7 +268,7 @@ pub(super) fn a_definite_single_allocation_failure_keeps_its_port_class() {
     let mut effects = RecordingEffects::default();
     effects.failures.insert(
         "job-a".to_string(),
-        molten_transport_fabric::fabric::FabricPortError::transport("adapter unreachable"),
+        molten_transport_fabric::fabric::BoundaryError::transport("adapter unreachable"),
     );
     let mut runtime = Owner::new(state(), effects);
     let error = runtime.reserve(&request("job-a", 1, 512)).expect_err("allocation failure");

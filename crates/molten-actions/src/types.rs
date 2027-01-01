@@ -9,6 +9,7 @@ pub use molten_capability_authority_core::actions::ADAPTER_KIND_NETWORK;
 pub use molten_capability_authority_core::actions::ADAPTER_KIND_REMOTE_SYNC;
 pub use molten_capability_authority_core::actions::ADAPTER_KIND_REPLAY_RECORD;
 pub use molten_capability_authority_core::actions::ADAPTER_KIND_STORAGE;
+pub use molten_capability_authority_core::actions::ArtifactRetention;
 pub use molten_capability_authority_core::actions::CompoundHandlerProfileInput;
 pub use molten_capability_authority_core::actions::DeclaredEffect;
 pub use molten_capability_authority_core::actions::DynamicOperationRecordInput;
@@ -37,6 +38,7 @@ pub use molten_capability_authority_core::actions::HANDLER_PROFILE_REPLAY;
 pub use molten_capability_authority_core::actions::HandleAttenuationInput;
 pub use molten_capability_authority_core::actions::HandlerBindingInput;
 pub use molten_capability_authority_core::actions::HandlerProfileInput;
+pub use molten_capability_authority_core::actions::LiveUsability;
 pub use molten_capability_authority_core::actions::TRANSFER_ATTENUATED_DELEGATION;
 pub use molten_capability_authority_core::actions::TRANSFER_LOCAL_ONLY;
 pub use molten_capability_authority_core::actions::TRANSFER_REMOTE_PROXY;
@@ -62,7 +64,7 @@ pub type EffectProfileReplayBinding = molten_capability_authority_core::actions:
 /// kernel variant is classified as an invalid-harness denial whose `Display` is the shell's
 /// pre-extraction message.
 pub fn authority_kernel_failure(
-    error: molten_capability_authority_core::denial::AuthorityError,
+    error: molten_capability_authority_core::denial::KernelError,
 ) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::from_kernel(error)
 }

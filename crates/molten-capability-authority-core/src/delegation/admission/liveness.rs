@@ -13,10 +13,10 @@ use crate::wire::*;
 
 // r[impl molten.authority.independent_currentness_and_revocation_bounds]
 // r[impl molten.authority.no_std_capability_authority_kernel]
-pub fn gatekeeper_resolve_live_ref(input: AuthorityAdmissionInput<'_>) -> Result<LiveRef> {
-    let admission = admit_authority(input)?;
+pub fn gatekeeper_resolve_live_ref(input: ContextAdmissionInput<'_>) -> Result<LiveRef> {
+    let admission = admit_context(input)?;
     if admission.decision != "pass" {
-        return Err(AuthorityError::Denied("gatekeeper resolution denied by authority context"));
+        return Err(KernelError::Denied("gatekeeper resolution denied by authority context"));
     }
     let context = parse_context(input.context_value)?;
     let expires_at = context.expires_at;
@@ -45,7 +45,7 @@ pub fn gatekeeper_resolve_live_ref(input: AuthorityAdmissionInput<'_>) -> Result
 /// Removes assertions bound to the revoked authority object once the revocation is effective.
 ///
 /// `bound_authority` returns the authority an assertion is bound to (see
-/// [`super::bound_authority_ref`]), or `None` for an assertion bound to no authority. Only
+/// [`super::bound_principal_ref`]), or `None` for an assertion bound to no authority. Only
 /// `authority-context` and `live-ref` targets name the authority an assertion is bound to; other
 /// target kinds never match by reference coincidence, and `bound_authority` is not consulted for
 /// them or for a revocation that is not yet effective.

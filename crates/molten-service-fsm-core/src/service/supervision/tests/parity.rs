@@ -9,7 +9,7 @@ use crate::prelude::*;
 
 fn check_run(label: &str, suite_value: &PackedValue) {
     check_ref(&format!("{label}.suite"), suite_value);
-    let run = run_service_supervision_suite_value(suite_value).expect("run");
+    let run = run_supervision_suite_value(suite_value).expect("run");
     check(&format!("{label}.report"), &run.report_ref);
     let groups: [(&str, &Vec<PackedValue>); 9] = [
         ("failure", &run.failure_markers),
@@ -28,11 +28,11 @@ fn check_run(label: &str, suite_value: &PackedValue) {
             check_ref(&format!("{label}.{name}[{index}]"), value);
         }
     }
-    let replay = replay_service_supervision_report(&run.value).expect("replay");
+    let replay = replay_supervision_report(&run.value).expect("replay");
     let replayed = format!("{} {} {}", replay.expected_report_ref, replay.actual_report_ref, replay.decision);
     check(&format!("{label}.replay"), &replayed);
     check_gate(label, &run.value);
-    check(&format!("{label}.summary"), &service_supervision_summary(&run.value).expect("summary"));
+    check(&format!("{label}.summary"), &supervision_summary(&run.value).expect("summary"));
 }
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
@@ -83,7 +83,7 @@ fn backoff_suite() -> PackedValue {
     let policy = sample::fixture_restart_policy(&refs, 3).expect("policy");
     let manifest = sample::fixture_manifest(&refs, canonical_hash(&policy)).expect("manifest");
     let owned = sample::fixture_owned_state(canonical_hash(&manifest)).expect("owned");
-    service_supervision_suite_value(&ServiceSupervisionSuiteInput {
+    supervision_suite_value(&SupervisionSuiteInput {
         manifest,
         links: vec![sample::fixture_link(&refs.policy_ref).expect("link")],
         monitors: sample::fixture_monitors(&refs.policy_ref).expect("monitors"),

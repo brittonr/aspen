@@ -1,10 +1,10 @@
 use crate::ports::ComputeBackendPort;
 
 #[test]
-fn actuator_materializes_cgroup_v2_and_fails_closed_on_teardown_failure() {
+fn actuator_materializes_slice_v2_and_fails_closed_on_teardown_failure() {
     let probed = super::probed_hybrid_host();
     let tmp = tempfile::tempdir().expect("tempdir");
-    let mut actuator = super::super::LiveComputeActuator::from_probed(&probed, Some(tmp.path().to_path_buf()), 100);
+    let mut actuator = super::super::LiveHostActuator::from_probed(&probed, Some(tmp.path().to_path_buf()), 100);
 
     // B3: Distinct allocation IDs that sanitize to the same prefix produce distinct cgroup leaves.
     let a_slash = super::sample_allocation(
@@ -88,7 +88,7 @@ fn actuator_uses_arch_appropriate_vulkan_icd_for_apple_silicon_and_bounds_retire
     let probed =
         crate::live_probe::probe_from_snapshot(&snap, &crate::live_probe::ProbeConfig::new("authority:mac"), 1, 100)
             .expect("mac probe");
-    let mut actuator = super::super::LiveComputeActuator::from_probed(&probed, None, 100);
+    let mut actuator = super::super::LiveHostActuator::from_probed(&probed, None, 100);
     let alloc = super::sample_allocation(
         "alloc-apple-gpu",
         "view:apple-gpu-0",

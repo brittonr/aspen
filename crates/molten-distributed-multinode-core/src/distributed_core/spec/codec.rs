@@ -2,14 +2,14 @@ use super::*;
 
 pub(crate) fn validate_commands(topology: &Topology, commands: &[SimulationCommand]) -> Result<()> {
     if commands.is_empty() {
-        return Err(MoltenError::invalid_harness("distributed simulation requires commands"));
+        return Err(Failure::invalid_harness("distributed simulation requires commands"));
     }
-    ensure_count_at_most(commands.len(), MAX_DISTRIBUTED_COMMANDS, "distributed commands")?;
+    crate::ensure_count_at_most(commands.len(), MAX_DISTRIBUTED_COMMANDS, "distributed commands")?;
     let peers = topology.peers.iter().map(|peer| peer.id.as_str()).collect::<OrderedSet<_>>();
     for command in commands {
         validate_text("simulation operation", &command.operation_id)?;
         if !peers.contains(command.from_peer.as_str()) || !peers.contains(command.to_peer.as_str()) {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "simulation command {} references peer outside topology",
                 command.operation_id
             )));
@@ -55,7 +55,7 @@ pub(crate) fn validate_event_decision(decision: &str) -> Result<()> {
 }
 
 pub(crate) fn command_tick(index: usize) -> Result<u64> {
-    u64::try_from(index).map_err(|_| MoltenError::invalid_harness("simulation command index exceeds u64"))
+    u64::try_from(index).map_err(|_| Failure::invalid_harness("simulation command index exceeds u64"))
 }
 
 pub(crate) fn peer_values(peers: &[Peer]) -> Result<Vec<IoValue>> {
@@ -117,7 +117,7 @@ pub(crate) fn validate_optional_ref(reference: Option<&str>, label: &str) -> Res
 }
 
 pub(crate) fn validate_ref_slice(label: &str, refs: &[String]) -> Result<()> {
-    ensure_count_at_most(refs.len(), MAX_DISTRIBUTED_REFS, label)?;
+    crate::ensure_count_at_most(refs.len(), MAX_DISTRIBUTED_REFS, label)?;
     for reference in refs {
         validate_ref(reference, label)?;
     }
@@ -129,19 +129,11 @@ pub(crate) fn validate_text(label: &str, value: &str) -> Result<()> {
 }
 
 pub(crate) fn validate_strings(label: &str, values: &[String], maximum: usize) -> Result<()> {
-    ensure_count_at_most(values.len(), maximum, label)?;
+    crate::ensure_count_at_most(values.len(), maximum, label)?;
     for value in values {
         validate_text(label, value)?;
     }
     Ok(())
-}
-
-pub(crate) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()> {
-    if count <= maximum {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("{label} count {count} exceeds bound {maximum}")))
-    }
 }
 
 pub(crate) trait DiagnosticSink {
@@ -150,9 +142,8 @@ pub(crate) trait DiagnosticSink {
 
 impl DiagnosticSink for Vec<String> {
     fn push_bounded(&mut self, diagnostic: String) -> Result<()> {
-        let next =
-            self.len().checked_add(1).ok_or_else(|| MoltenError::invalid_harness("diagnostic count overflow"))?;
-        ensure_count_at_most(next, MAX_DISTRIBUTED_COMMANDS, "diagnostics")?;
+        let next = self.len().checked_add(1).ok_or_else(|| Failure::invalid_harness("diagnostic count overflow"))?;
+        crate::ensure_count_at_most(next, MAX_DISTRIBUTED_COMMANDS, "diagnostics")?;
         self.push(diagnostic);
         Ok(())
     }
@@ -167,11 +158,11 @@ pub(crate) fn record_string(value: &preserves::Value<IoValue>, record_name: &str
     let field = value_to_iovalue(value);
     let record = field
         .collect_simple_record(record_name, Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected {record_name} for {context}")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected {record_name} for {context}")))?;
     record[0]
         .as_string()
         .map(|value| value.to_string())
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {context}")))
+        .ok_or_else(|| Failure::invalid_harness(format!("expected string for {context}")))
 }
 
 pub(crate) fn record_ref(value: &preserves::Value<IoValue>, record_name: &str, context: &str) -> Result<String> {
@@ -188,16 +179,16 @@ pub(crate) fn record_string_sequence(
     let field = value_to_iovalue(value);
     let record = field
         .collect_simple_record(record_name, Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected {record_name} for {context}")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected {record_name} for {context}")))?;
     let sequence = record[0]
         .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected sequence for {context}")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected sequence for {context}")))?;
     sequence
         .iter()
         .map(|item| {
             item.as_string()
                 .map(|value| value.to_string())
-                .ok_or_else(|| MoltenError::invalid_harness(format!("expected string sequence item for {context}")))
+                .ok_or_else(|| Failure::invalid_harness(format!("expected string sequence item for {context}")))
         })
         .collect()
 }
@@ -215,13 +206,11 @@ pub(crate) fn record_ref_sequence(
 pub(crate) fn require_schema(value: &preserves::Value<IoValue>, expected: &str, context: &str) -> Result<()> {
     let actual = value
         .as_string()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected schema string for {context}")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected schema string for {context}")))?;
     if actual == expected {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!(
-            "{context} schema mismatch: expected {expected}, got {actual}"
-        )))
+        Err(Failure::invalid_harness(format!("{context} schema mismatch: expected {expected}, got {actual}")))
     }
 }
 

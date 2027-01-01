@@ -1,6 +1,6 @@
-//! Fail-closed secret reveal authorization for [`VaultStateMachine`].
+//! Fail-closed secret reveal authorization for [`CatalogStateMachine`].
 
-impl super::VaultStateMachine {
+impl super::CatalogStateMachine {
     /// Fail-closed authorization check for revealing a secret to `(principal, machine, unit)`.
     ///
     /// Checks freshness (`min_log_index`, `expected_kek_epoch`), principal revocation, machine

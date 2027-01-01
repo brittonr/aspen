@@ -114,8 +114,8 @@ fn effect_fields(
 }
 
 fn admission_decision_event_value(
-    request: &crate::testbed::nucleus::AdmissionRequest,
-    decision: &crate::engine::AdmissionDecision,
+    request: &crate::testbed::nucleus::GateRequest,
+    decision: &crate::engine::GateDecision,
 ) -> Result<preserves::IOValue> {
     Ok(crate::codec::record("admission-decision-v1", vec![
         crate::codec::string(crate::codec::RUNTIME_ADMISSION_DECISION_SCHEMA),
@@ -128,9 +128,9 @@ fn admission_decision_event_value(
 }
 
 pub fn admission_decision_event_value_with_authority(
-    request: &crate::testbed::nucleus::AdmissionRequest,
+    request: &crate::testbed::nucleus::GateRequest,
     authority: &super::super::model::observed::AdmissionAuthorityEvidence,
-    decision: &crate::engine::AdmissionDecision,
+    decision: &crate::engine::GateDecision,
 ) -> Result<preserves::IOValue> {
     Ok(crate::codec::record("admission-decision-v1", vec![
         crate::codec::string(crate::codec::RUNTIME_ADMISSION_DECISION_SCHEMA),
@@ -169,7 +169,7 @@ fn authority_ref_sequence(label: &'static str, refs: &[String]) -> preserves::IO
 }
 
 pub(in super::super) fn admission_request_value(
-    request: &crate::testbed::nucleus::AdmissionRequest,
+    request: &crate::testbed::nucleus::GateRequest,
 ) -> Result<preserves::IOValue> {
     Ok(crate::codec::record("request", vec![
         crate::codec::string(&request.actor),

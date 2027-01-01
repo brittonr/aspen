@@ -120,6 +120,6 @@ async fn crossed_context(config: config::RoleConfig, clock: fn() -> std::time::I
             return Err("crossed listener context published a handoff".into());
         }
     };
-    assert_eq!(error, molten::fabric::FabricPortError::malformed("direct-context-mismatch"));
+    assert_eq!(error, molten::fabric::BoundaryError::malformed("direct-context-mismatch"));
     Ok(())
 }

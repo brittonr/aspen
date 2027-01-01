@@ -9,16 +9,16 @@ pub struct SocketService {
 }
 
 impl SocketService {
-    fn current(&self, request: &molten::fabric_transport::DirectStreamRequest) -> molten::fabric::FabricPortResult<()> {
+    fn current(&self, request: &molten::fabric_transport::DirectStreamRequest) -> molten::fabric::BoundaryResult<()> {
         if self.revoked.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err(molten::fabric::FabricPortError::capability("consumer operation authority revoked"));
+            return Err(molten::fabric::BoundaryError::capability("consumer operation authority revoked"));
         }
         let is_refs_match =
             request.request_ref == self.expected.request_ref && request.operation_ref == self.expected.operation_ref;
         let is_scope_match =
             request.resource_ref == self.expected.resource_ref && request.generation == self.expected.generation;
         if !is_refs_match || !is_scope_match {
-            return Err(molten::fabric::FabricPortError::capability("consumer operation scope mismatch"));
+            return Err(molten::fabric::BoundaryError::capability("consumer operation scope mismatch"));
         }
         Ok(())
     }
@@ -29,7 +29,7 @@ impl molten::fabric_transport::ProtectedSocketService for SocketService {
         &mut self,
         gated: molten::fabric_transport::GatedInbound,
         request: &molten::fabric_transport::DirectStreamRequest,
-    ) -> molten::fabric::FabricPortResult<String> {
+    ) -> molten::fabric::BoundaryResult<String> {
         self.current(request)?;
         let observation = gated.observation();
         let is_peer_match = observation.peer_identity == self.peer.endpoint_id
@@ -39,7 +39,7 @@ impl molten::fabric_transport::ProtectedSocketService for SocketService {
             && observation.generation == self.peer.generation
             && observation.role == self.peer.remote_role;
         if !is_peer_match || !is_session_match {
-            return Err(molten::fabric::FabricPortError::capability("consumer peer scope mismatch"));
+            return Err(molten::fabric::BoundaryError::capability("consumer peer scope mismatch"));
         }
         reference("consumer-current-authority")
     }
@@ -47,21 +47,21 @@ impl molten::fabric_transport::ProtectedSocketService for SocketService {
     async fn open(
         &mut self,
         admitted: &molten::fabric_transport::direct::AdmittedOperation,
-    ) -> molten::fabric::FabricPortResult<tokio::net::UnixStream> {
+    ) -> molten::fabric::BoundaryResult<tokio::net::UnixStream> {
         self.check_current(admitted)?;
         self.opens = self.opens.saturating_add(1);
         tokio::net::UnixStream::connect(&self.path)
             .await
-            .map_err(|error| molten::fabric::FabricPortError::transport(error.to_string()))
+            .map_err(|error| molten::fabric::BoundaryError::transport(error.to_string()))
     }
 
     fn check_current(
         &mut self,
         admitted: &molten::fabric_transport::direct::AdmittedOperation,
-    ) -> molten::fabric::FabricPortResult<()> {
+    ) -> molten::fabric::BoundaryResult<()> {
         self.current(admitted.request())?;
         if admitted.authority_ref() != reference("consumer-current-authority")? {
-            return Err(molten::fabric::FabricPortError::capability("consumer authority evidence changed"));
+            return Err(molten::fabric::BoundaryError::capability("consumer authority evidence changed"));
         }
         Ok(())
     }

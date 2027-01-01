@@ -85,7 +85,7 @@ pub fn validate_resource_class(resource_class: &str) -> Result<()> {
 fn validate_effect_token(value: &str, token: &'static str) -> Result<()> {
     validate_non_empty(value, token)?;
     if !value.chars().all(is_effect_token_character) {
-        return Err(AuthorityError::EffectToken {
+        return Err(KernelError::EffectToken {
             token,
             value: String::from(value),
         });
@@ -100,7 +100,7 @@ fn is_effect_token_character(character: char) -> bool {
 /// Denies an empty value. Unlike authority fields, effect fields keep surrounding whitespace.
 pub fn validate_non_empty(value: &str, field: &'static str) -> Result<()> {
     if value.is_empty() {
-        return Err(AuthorityError::Empty { field });
+        return Err(KernelError::Empty { field });
     }
     Ok(())
 }
@@ -122,7 +122,7 @@ pub fn validate_unique_refs(refs: &[String], field: &'static str) -> Result<()> 
     for value in refs {
         require_ref(value, field)?;
         if !seen.insert(value.as_str()) {
-            return Err(AuthorityError::Duplicate {
+            return Err(KernelError::Duplicate {
                 field,
                 value: value.clone(),
             });
@@ -134,13 +134,13 @@ pub fn validate_unique_refs(refs: &[String], field: &'static str) -> Result<()> 
 /// A non-empty set of valid, distinct operations.
 pub fn validate_operations(operations: &[String]) -> Result<()> {
     if operations.is_empty() {
-        return Err(AuthorityError::Denied("effect operation set must not be empty"));
+        return Err(KernelError::Denied("effect operation set must not be empty"));
     }
     let mut seen = BTreeSet::new();
     for operation in operations {
         validate_operation(operation)?;
         if !seen.insert(operation.as_str()) {
-            return Err(AuthorityError::Duplicate {
+            return Err(KernelError::Duplicate {
                 field: "effect operation",
                 value: operation.clone(),
             });
@@ -152,13 +152,13 @@ pub fn validate_operations(operations: &[String]) -> Result<()> {
 /// A non-empty list of valid declared effects with distinct `(effect id, operation)` pairs.
 pub fn validate_declared_effects(effects: &[DeclaredEffect]) -> Result<()> {
     if effects.is_empty() {
-        return Err(AuthorityError::Denied("effect manifest must declare at least one effect"));
+        return Err(KernelError::Denied("effect manifest must declare at least one effect"));
     }
     let mut seen = BTreeSet::new();
     for effect in effects {
         validate_declared_effect(effect)?;
         if !seen.insert((effect.effect_id.as_str(), effect.operation.as_str())) {
-            return Err(AuthorityError::DuplicateDeclaredEffect {
+            return Err(KernelError::DuplicateDeclaredEffect {
                 effect_id: effect.effect_id.clone(),
                 operation: effect.operation.clone(),
             });

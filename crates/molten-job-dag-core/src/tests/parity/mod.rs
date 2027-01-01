@@ -117,7 +117,7 @@ const ROW_TESTS: [fn(); 15] = [
     shapes::requests_match_base,
     shapes::content_refs_and_submission_match_base,
     shapes::builtin_operations_and_local_refs_match_base,
-    ledgers::job_receipts_match_base,
+    ledgers::workflow_receipts_match_base,
     ledgers::deny_and_analysis_receipts_match_base,
     ledgers::admission_and_execution_receipts_match_base,
     ledgers::admission_plan_records_match_base,

@@ -62,7 +62,7 @@ impl DataspaceHandle<'_> {
     pub fn assert_fact<T: PreservesCodec>(
         &mut self,
         assertion: &T,
-    ) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::SdkError> {
+    ) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::ClientError> {
         let bytes = assertion.to_canonical_bytes();
         self.assert_raw(&bytes)
     }
@@ -71,16 +71,17 @@ impl DataspaceHandle<'_> {
     pub fn assert_raw(
         &mut self,
         canonical_bytes: &[u8],
-    ) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::SdkError> {
+    ) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::ClientError> {
         let raw_ref = self.host.dataspace_assert_fact(canonical_bytes)?;
-        molten_preserves_core::identity::ContentRef::parse(&raw_ref).map_err(crate::fault::SdkError::InvalidContentRef)
+        molten_preserves_core::identity::ContentRef::parse(&raw_ref)
+            .map_err(crate::fault::ClientError::InvalidContentRef)
     }
 
     /// Retract a previously asserted fact by `ContentRef`.
     pub fn retract_fact(
         &mut self,
         assertion_ref: &molten_preserves_core::identity::ContentRef,
-    ) -> Result<(), crate::fault::SdkError> {
+    ) -> Result<(), crate::fault::ClientError> {
         self.host.dataspace_retract_fact(assertion_ref.as_str())?;
         Ok(())
     }
@@ -90,7 +91,7 @@ impl DataspaceHandle<'_> {
         &mut self,
         pattern: &P,
         max_matches: u32,
-    ) -> Result<alloc::vec::Vec<R>, crate::fault::SdkError> {
+    ) -> Result<alloc::vec::Vec<R>, crate::fault::ClientError> {
         let bounded = max_matches.min(crate::bridge::MAX_QUERY_MATCHES);
         let pattern_bytes = pattern.to_canonical_bytes();
         let raw_matches = self.host.dataspace_query_facts(&pattern_bytes, bounded)?;
@@ -113,10 +114,11 @@ impl ActorHandle<'_> {
         &mut self,
         target: &str,
         message: &T,
-    ) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::SdkError> {
+    ) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::ClientError> {
         let bytes = message.to_canonical_bytes();
         let raw_ref = self.host.actor_send(target, &bytes)?;
-        molten_preserves_core::identity::ContentRef::parse(&raw_ref).map_err(crate::fault::SdkError::InvalidContentRef)
+        molten_preserves_core::identity::ContentRef::parse(&raw_ref)
+            .map_err(crate::fault::ClientError::InvalidContentRef)
     }
 
     /// Invoke `target` with a finite `timeout_ms` deadline and decode its canonical reply.
@@ -125,15 +127,15 @@ impl ActorHandle<'_> {
         target: &str,
         request: &Req,
         timeout_ms: u64,
-    ) -> Result<Resp, crate::fault::SdkError> {
+    ) -> Result<Resp, crate::fault::ClientError> {
         let bytes = request.to_canonical_bytes();
         let reply_bytes = self.host.actor_call(target, &bytes, timeout_ms)?;
-        Resp::from_canonical_bytes(&reply_bytes).map_err(crate::fault::SdkError::Codec)
+        Resp::from_canonical_bytes(&reply_bytes).map_err(crate::fault::ClientError::Codec)
     }
 
     /// Return the caller's canonical actor identifier.
-    pub fn self_id(&mut self) -> Result<alloc::string::String, crate::fault::SdkError> {
-        self.host.actor_self_id().map_err(crate::fault::SdkError::Host)
+    pub fn self_id(&mut self) -> Result<alloc::string::String, crate::fault::ClientError> {
+        self.host.actor_self_id().map_err(crate::fault::ClientError::Host)
     }
 }
 
@@ -144,11 +146,11 @@ pub struct StateStore<'a> {
 
 impl StateStore<'_> {
     /// Read a typed canonical value by key, returning `Ok(None)` when absent.
-    pub fn get<T: PreservesCodec>(&mut self, key: &str) -> Result<Option<T>, crate::fault::SdkError> {
+    pub fn get<T: PreservesCodec>(&mut self, key: &str) -> Result<Option<T>, crate::fault::ClientError> {
         let Some(bytes) = self.host.state_get(key)? else {
             return Ok(None);
         };
-        T::from_canonical_bytes(&bytes).map(Some).map_err(crate::fault::SdkError::Codec)
+        T::from_canonical_bytes(&bytes).map(Some).map_err(crate::fault::ClientError::Codec)
     }
 
     /// Write a typed canonical value by key and return the updated state `ContentRef`.
@@ -156,21 +158,25 @@ impl StateStore<'_> {
         &mut self,
         key: &str,
         value: &T,
-    ) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::SdkError> {
+    ) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::ClientError> {
         let bytes = value.to_canonical_bytes();
         let raw_ref = self.host.state_put(key, &bytes)?;
-        molten_preserves_core::identity::ContentRef::parse(&raw_ref).map_err(crate::fault::SdkError::InvalidContentRef)
+        molten_preserves_core::identity::ContentRef::parse(&raw_ref)
+            .map_err(crate::fault::ClientError::InvalidContentRef)
     }
 
     /// Delete `key`, returning `true` if a prior entry was removed.
-    pub fn delete(&mut self, key: &str) -> Result<bool, crate::fault::SdkError> {
-        self.host.state_delete(key).map_err(crate::fault::SdkError::Host)
+    pub fn delete(&mut self, key: &str) -> Result<bool, crate::fault::ClientError> {
+        self.host.state_delete(key).map_err(crate::fault::ClientError::Host)
     }
 
     /// Return the canonical BLAKE3 root reference of the current state checkpoint.
-    pub fn checkpoint_root(&mut self) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::SdkError> {
+    pub fn checkpoint_root(
+        &mut self,
+    ) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::ClientError> {
         let raw_ref = self.host.state_checkpoint_root()?;
-        molten_preserves_core::identity::ContentRef::parse(&raw_ref).map_err(crate::fault::SdkError::InvalidContentRef)
+        molten_preserves_core::identity::ContentRef::parse(&raw_ref)
+            .map_err(crate::fault::ClientError::InvalidContentRef)
     }
 }
 
@@ -184,22 +190,26 @@ impl BlobHandle<'_> {
     pub fn get(
         &mut self,
         object_ref: &molten_preserves_core::identity::ContentRef,
-    ) -> Result<alloc::vec::Vec<u8>, crate::fault::SdkError> {
-        self.host.blob_get(object_ref.as_str()).map_err(crate::fault::SdkError::Host)
+    ) -> Result<alloc::vec::Vec<u8>, crate::fault::ClientError> {
+        self.host.blob_get(object_ref.as_str()).map_err(crate::fault::ClientError::Host)
     }
 
     /// Store immutable blob bytes and return their validated `ContentRef`.
-    pub fn put(&mut self, bytes: &[u8]) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::SdkError> {
+    pub fn put(
+        &mut self,
+        bytes: &[u8],
+    ) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::ClientError> {
         let raw_ref = self.host.blob_put(bytes)?;
-        molten_preserves_core::identity::ContentRef::parse(&raw_ref).map_err(crate::fault::SdkError::InvalidContentRef)
+        molten_preserves_core::identity::ContentRef::parse(&raw_ref)
+            .map_err(crate::fault::ClientError::InvalidContentRef)
     }
 
     /// Check whether the durable blob store holds `object_ref`.
     pub fn has(
         &mut self,
         object_ref: &molten_preserves_core::identity::ContentRef,
-    ) -> Result<bool, crate::fault::SdkError> {
-        self.host.blob_has(object_ref.as_str()).map_err(crate::fault::SdkError::Host)
+    ) -> Result<bool, crate::fault::ClientError> {
+        self.host.blob_has(object_ref.as_str()).map_err(crate::fault::ClientError::Host)
     }
 }
 
@@ -210,8 +220,8 @@ pub struct ClockHandle<'a> {
 
 impl ClockHandle<'_> {
     /// Return the current deterministic logical timestamp in milliseconds.
-    pub fn logical_now(&mut self) -> Result<u64, crate::fault::SdkError> {
-        self.host.time_logical_now().map_err(crate::fault::SdkError::Host)
+    pub fn logical_now(&mut self) -> Result<u64, crate::fault::ClientError> {
+        self.host.time_logical_now().map_err(crate::fault::ClientError::Host)
     }
 
     /// Schedule a deterministic logical timer firing after `delay_ms` with a canonical payload.
@@ -219,18 +229,19 @@ impl ClockHandle<'_> {
         &mut self,
         delay_ms: u64,
         payload: &T,
-    ) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::SdkError> {
+    ) -> Result<molten_preserves_core::identity::ContentRef, crate::fault::ClientError> {
         let bytes = payload.to_canonical_bytes();
         let raw_ref = self.host.time_schedule_timer(delay_ms, &bytes)?;
-        molten_preserves_core::identity::ContentRef::parse(&raw_ref).map_err(crate::fault::SdkError::InvalidContentRef)
+        molten_preserves_core::identity::ContentRef::parse(&raw_ref)
+            .map_err(crate::fault::ClientError::InvalidContentRef)
     }
 
     /// Cancel a previously scheduled timer by `ContentRef`.
     pub fn cancel_timer(
         &mut self,
         timer_ref: &molten_preserves_core::identity::ContentRef,
-    ) -> Result<bool, crate::fault::SdkError> {
-        self.host.time_cancel_timer(timer_ref.as_str()).map_err(crate::fault::SdkError::Host)
+    ) -> Result<bool, crate::fault::ClientError> {
+        self.host.time_cancel_timer(timer_ref.as_str()).map_err(crate::fault::ClientError::Host)
     }
 }
 
@@ -241,7 +252,11 @@ pub struct TelemetryHandle<'a> {
 
 impl TelemetryHandle<'_> {
     /// Emit a bounded, diagnostic-only telemetry event with canonical Preserves attributes.
-    pub fn emit<T: PreservesCodec>(&mut self, event_name: &str, attributes: &T) -> Result<(), crate::fault::SdkError> {
+    pub fn emit<T: PreservesCodec>(
+        &mut self,
+        event_name: &str,
+        attributes: &T,
+    ) -> Result<(), crate::fault::ClientError> {
         let bytes = attributes.to_canonical_bytes();
         self.host.telemetry_emit(event_name, &bytes)?;
         Ok(())

@@ -6,15 +6,15 @@ use super::super::wire::*;
 use crate::prelude::*;
 
 type Value = molten_preserves_core::model::PackedValue;
-type ProtocolError = crate::denial::ProtocolError;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
-type ProtocolCommInput = crate::manifest::ProtocolCommInput;
-type ProtocolGlobal = crate::manifest::ProtocolGlobal;
+type KernelError = crate::denial::KernelError;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
+type CommInput = crate::manifest::CommInput;
+type GlobalScript = crate::manifest::GlobalScript;
 
 const MAX_PROTOCOL_ITEMS: usize = crate::rules::MAX_PROTOCOL_ITEMS;
 const MAX_PROTOCOL_STEPS: usize = crate::rules::MAX_PROTOCOL_STEPS;
 
-pub fn protocol_comm_value(input: &ProtocolCommInput) -> Result<Value> {
+pub fn comm_step_value(input: &CommInput) -> Result<Value> {
     crate::rules::validate_name(&input.from_role, "protocol comm from role")?;
     crate::rules::validate_name(&input.to_role, "protocol comm to role")?;
     crate::rules::validate_name(&input.label, "protocol comm label")?;
@@ -27,60 +27,60 @@ pub fn protocol_comm_value(input: &ProtocolCommInput) -> Result<Value> {
     ]))
 }
 
-pub fn protocol_global_script_value(steps: &[ProtocolCommInput]) -> Result<Value> {
+pub fn choreography_script_value(steps: &[CommInput]) -> Result<Value> {
     crate::rules::ensure_count_at_most(steps.len(), MAX_PROTOCOL_STEPS, "protocol script steps")?;
     let mut values = Vec::with_capacity(steps.len());
     for step in steps {
-        values.push(protocol_comm_value(step)?);
+        values.push(comm_step_value(step)?);
     }
     Ok(record("global-script", vec![sequence(values)]))
 }
 
-fn protocol_branch_value(branch: &crate::manifest::ProtocolBranchInput) -> Result<Value> {
+fn branch_arm_value(branch: &crate::manifest::BranchInput) -> Result<Value> {
     crate::rules::validate_name(&branch.label, "protocol branch label")?;
     crate::rules::ensure_count_at_most(branch.steps.len(), MAX_PROTOCOL_STEPS, "protocol branch steps")?;
-    let steps = branch.steps.iter().map(protocol_comm_value).collect::<Result<Vec<_>>>()?;
+    let steps = branch.steps.iter().map(comm_step_value).collect::<Result<Vec<_>>>()?;
     Ok(record("branch", vec![string(&branch.label), sequence(steps)]))
 }
 
-pub fn protocol_global_choice_value(input: &crate::manifest::ProtocolChoiceInput) -> Result<Value> {
+pub fn choreography_choice_value(input: &crate::manifest::ChoiceInput) -> Result<Value> {
     crate::rules::validate_name(&input.decider, "protocol choice decider")?;
     crate::rules::ensure_count_at_most(input.branches.len(), MAX_PROTOCOL_ITEMS, "protocol choice branches")?;
-    let branches = input.branches.iter().map(protocol_branch_value).collect::<Result<Vec<_>>>()?;
+    let branches = input.branches.iter().map(branch_arm_value).collect::<Result<Vec<_>>>()?;
     Ok(record("global-choice", vec![
         record("decider", vec![string(&input.decider)]),
         record("branches", vec![sequence(branches)]),
     ]))
 }
 
-pub(crate) fn parse_protocol_global(value: &Value) -> Result<ProtocolGlobal> {
+pub(crate) fn parse_choreography_script(value: &Value) -> Result<GlobalScript> {
     if is_record(value, "global-script", 1) {
-        return Ok(ProtocolGlobal::Script(parse_step_sequence(value, "global-script")?));
+        return Ok(GlobalScript::Script(parse_step_sequence(value, "global-script")?));
     }
     let fields = simple_record(value, "global-choice", 2, "expected protocol global script or choice")?;
     let decider = record_string(&fields[0], "decider")?;
     let branch_fields = simple_record(&fields[1], "branches", 1, "expected protocol choice branches")?;
     let branch_values = as_sequence(&branch_fields[0])
-        .ok_or_else(|| ProtocolError::artifact("expected protocol choice branch sequence"))?;
+        .ok_or_else(|| KernelError::artifact("expected protocol choice branch sequence"))?;
     crate::rules::ensure_count_at_most(branch_values.len(), MAX_PROTOCOL_ITEMS, "protocol choice branches")?;
     let mut branches = Vec::with_capacity(branch_values.len());
     for branch in branch_values {
         let branch_fields = simple_record(branch, "branch", 2, "expected protocol branch")?;
         let label = required_string(&branch_fields[0], "protocol branch label")?;
         let steps = parse_comm_sequence_value(&branch_fields[1], "protocol branch steps")?;
-        branches.push(crate::manifest::ProtocolBranchInput { label, steps });
+        branches.push(crate::manifest::BranchInput { label, steps });
     }
-    Ok(ProtocolGlobal::Choice(crate::manifest::ProtocolChoiceInput { decider, branches }))
+    Ok(GlobalScript::Choice(crate::manifest::ChoiceInput { decider, branches }))
 }
 
-fn parse_step_sequence(value: &Value, label: &str) -> Result<Vec<ProtocolCommInput>> {
+fn parse_step_sequence(value: &Value, label: &str) -> Result<Vec<CommInput>> {
     let fields = simple_record(value, label, 1, &format!("expected <{label} [...]>"))?;
     parse_comm_sequence_value(&fields[0], label)
 }
 
-fn parse_comm_sequence_value(value: &Value, label: &str) -> Result<Vec<ProtocolCommInput>> {
+fn parse_comm_sequence_value(value: &Value, label: &str) -> Result<Vec<CommInput>> {
     let steps = as_sequence(value)
-        .ok_or_else(|| ProtocolError::artifact(format!("expected protocol comm sequence for {label}")))?;
+        .ok_or_else(|| KernelError::artifact(format!("expected protocol comm sequence for {label}")))?;
     crate::rules::ensure_count_at_most(steps.len(), MAX_PROTOCOL_STEPS, label)?;
     let mut parsed = Vec::with_capacity(steps.len());
     for step in steps {
@@ -89,9 +89,9 @@ fn parse_comm_sequence_value(value: &Value, label: &str) -> Result<Vec<ProtocolC
     Ok(parsed)
 }
 
-fn parse_comm_step(value: &Value) -> Result<ProtocolCommInput> {
+fn parse_comm_step(value: &Value) -> Result<CommInput> {
     let fields = simple_record(value, "comm", 4, "expected protocol comm step")?;
-    Ok(ProtocolCommInput {
+    Ok(CommInput {
         from_role: record_string(&fields[0], "from")?,
         to_role: record_string(&fields[1], "to")?,
         label: record_string(&fields[2], "label")?,

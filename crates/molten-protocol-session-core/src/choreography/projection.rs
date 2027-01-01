@@ -5,11 +5,11 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 type Global = super::Global;
-type ProtocolError = crate::denial::ProtocolError;
-type ProtocolGlobal = crate::manifest::ProtocolGlobal;
-type ProtocolLocalState = super::endpoint::ProtocolLocalState;
-type ProtocolRegistries = crate::manifest::ProtocolRegistries;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
+type KernelError = crate::denial::KernelError;
+type GlobalScript = crate::manifest::GlobalScript;
+type LocalState = super::endpoint::LocalState;
+type SymbolRegistries = crate::manifest::SymbolRegistries;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
 
 /// What projecting a protocol onto its roles yields.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,20 +18,20 @@ pub enum Outcome {
     /// The projectability check rejected the protocol.
     NotProjectable,
     /// A projected endpoint has a shape the local-state model does not admit.
-    UnsupportedShape(ProtocolError),
+    UnsupportedShape(KernelError),
     /// One local state per registered role, in registry order.
-    Endpoints(Vec<ProtocolLocalState>),
+    Endpoints(Vec<LocalState>),
 }
 
 /// The choreography a protocol global denotes, with names resolved to registry ids.
-pub fn compile_global(global: &ProtocolGlobal, registries: &ProtocolRegistries) -> Result<Global> {
+pub fn compile_global(global: &GlobalScript, registries: &SymbolRegistries) -> Result<Global> {
     match global {
-        ProtocolGlobal::Script(steps) => compile_script(steps, registries),
-        ProtocolGlobal::Choice(choice) => compile_choice(choice, registries),
+        GlobalScript::Script(steps) => compile_script(steps, registries),
+        GlobalScript::Choice(choice) => compile_choice(choice, registries),
     }
 }
 
-fn compile_choice(choice: &crate::manifest::ProtocolChoiceInput, registries: &ProtocolRegistries) -> Result<Global> {
+fn compile_choice(choice: &crate::manifest::ChoiceInput, registries: &SymbolRegistries) -> Result<Global> {
     let mut branches = Vec::with_capacity(choice.branches.len());
     for branch in &choice.branches {
         branches.push(super::GlobalBranch {
@@ -45,7 +45,7 @@ fn compile_choice(choice: &crate::manifest::ProtocolChoiceInput, registries: &Pr
     })
 }
 
-fn compile_script(steps: &[crate::manifest::ProtocolCommInput], registries: &ProtocolRegistries) -> Result<Global> {
+fn compile_script(steps: &[crate::manifest::CommInput], registries: &SymbolRegistries) -> Result<Global> {
     steps.iter().rev().try_fold(Global::End, |next, step| {
         Ok(Global::Comm {
             from: crate::manifest::registry_id(&registries.roles, &step.from_role, "comm from role")?,
@@ -61,8 +61,8 @@ fn compile_script(steps: &[crate::manifest::ProtocolCommInput], registries: &Pro
 /// endpoint-local state.
 // r[impl molten.fabric_transport.no_std_protocol_session_kernel]
 pub fn project_roles(
-    global: &ProtocolGlobal,
-    registries: &ProtocolRegistries,
+    global: &GlobalScript,
+    registries: &SymbolRegistries,
     projector: &impl super::Projector,
 ) -> Result<Outcome> {
     let compiled = compile_global(global, registries)?;
@@ -71,7 +71,7 @@ pub fn project_roles(
         return Ok(Outcome::NotProjectable);
     };
     if locals.len() != roles.len() {
-        return Err(ProtocolError::artifact(format!(
+        return Err(KernelError::artifact(format!(
             "choreography projection returned {} endpoints for {} roles",
             locals.len(),
             roles.len()

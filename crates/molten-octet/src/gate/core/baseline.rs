@@ -40,7 +40,7 @@ pub(in super::super) fn read_import_files(
 pub(in super::super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
     let mut values = Vec::with_capacity(MAX_OCTET_ARTIFACT_VALUES);
     if let Some(command) = files.command.as_ref() {
-        values.push(octet_raw_artifact_value(
+        values.push(raw_lint_artifact_value(
             "octet-command-artifact-v1",
             molten_preserves_shell::OCTET_COMMAND_ARTIFACT_SCHEMA,
             COMMAND_NAME,
@@ -48,7 +48,7 @@ pub(in super::super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
         ));
     }
     if let Some(status_file) = files.status_file.as_ref() {
-        values.push(octet_raw_artifact_value(
+        values.push(raw_lint_artifact_value(
             "octet-status-artifact-v1",
             molten_preserves_shell::OCTET_STATUS_ARTIFACT_SCHEMA,
             STATUS_NAME,
@@ -56,7 +56,7 @@ pub(in super::super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
         ));
     }
     if let Some(summary) = files.summary.as_ref() {
-        values.push(octet_raw_artifact_value(
+        values.push(raw_lint_artifact_value(
             "octet-summary-artifact-v1",
             molten_preserves_shell::OCTET_SUMMARY_ARTIFACT_SCHEMA,
             SUMMARY_NAME,
@@ -64,7 +64,7 @@ pub(in super::super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
         ));
     }
     if let Some(object_corpus) = files.object_corpus.as_ref() {
-        values.push(octet_raw_artifact_value(
+        values.push(raw_lint_artifact_value(
             "octet-object-corpus-artifact-v1",
             molten_preserves_shell::OCTET_OBJECT_CORPUS_ARTIFACT_SCHEMA,
             OBJECT_CORPUS_RECEIPT_NAME,
@@ -87,7 +87,7 @@ pub(in super::super) fn add_structured_value(
         .zip(files.summary.as_ref())
         .map(|((status, status_file), summary)| (status, status_file, summary))
     {
-        let (structured, unkeyed) = octet_structured_findings_value(status_file, summary, status);
+        let (structured, unkeyed) = structured_diagnostics_value(status_file, summary, status);
         if unkeyed == 0 {
             values.push_item(structured);
         } else {
@@ -107,14 +107,14 @@ pub(in super::super) fn add_fingerprint_value(
         object_corpus_receipt.as_ref().zip(files.object_corpus.as_ref())
         && let Some(source_closure_ref) = ambient_source_closure_ref(object_corpus_receipt)?
     {
-        values.push_item(octet_fingerprint_evidence_value(object_corpus, object_corpus_receipt, &source_closure_ref)?);
+        values.push_item(lint_fingerprint_evidence_value(object_corpus, object_corpus_receipt, &source_closure_ref)?);
     }
     Ok(())
 }
 
-pub fn build_octet_review_manifest(input: &OctetReviewManifestInput) -> Result<OctetReviewManifestArtifact> {
+pub fn build_review_manifest(input: &ReviewManifestInput) -> Result<ReviewManifestArtifact> {
     if input.finding_keys.is_empty() {
-        return Err(MoltenError::invalid_harness("octet review manifest requires at least one finding key"));
+        return Err(Failure::invalid_harness("octet review manifest requires at least one finding key"));
     }
     let review_value = record("octet-review-manifest-v1", vec![
         string(OCTET_REVIEW_MANIFEST_SCHEMA),
@@ -134,17 +134,17 @@ pub fn build_octet_review_manifest(input: &OctetReviewManifestInput) -> Result<O
         ]),
     ]);
     let review_ref = canonical_hash(&review_value)?;
-    Ok(OctetReviewManifestArtifact {
+    Ok(ReviewManifestArtifact {
         review_ref,
         review_value,
     })
 }
 
-pub fn check_octet_warning_baseline(input: &OctetBaselineCheckInput) -> Result<OctetBaselineEvaluation> {
+pub fn check_warning_snapshot(input: &BaselineCheckInput) -> Result<BaselineEvaluation> {
     let baseline = parse_warning_baseline(&input.baseline_value)?;
     let mut checks = Vec::new();
     let mut diagnostics = Vec::new();
-    let run = load_current_octet_run(&input.artifacts_dir, &capture_workspace(), &mut checks, &mut diagnostics)?;
+    let run = read_current_lint_run(&input.artifacts_dir, &capture_workspace(), &mut checks, &mut diagnostics)?;
     let reviews = parse_review_manifests(&input.review_values)?;
     let review_refs = reviews.iter().map(|review| review.review_ref.clone()).collect::<Vec<_>>();
     let facts = BaselineFacts {
@@ -187,7 +187,7 @@ pub fn check_octet_warning_baseline(input: &OctetBaselineCheckInput) -> Result<O
         "deny"
     }
     .to_string();
-    let receipt_value = octet_baseline_receipt_value(OctetBaselineReceiptInput {
+    let receipt_value = baseline_receipt_value(BaselineReceiptInput {
         decision: &decision,
         baseline_ref: &baseline.baseline_ref,
         status_ref: &run.status_ref,
@@ -201,7 +201,7 @@ pub fn check_octet_warning_baseline(input: &OctetBaselineCheckInput) -> Result<O
         checks: &checks,
     });
     let receipt_ref = canonical_hash(&receipt_value)?;
-    Ok(OctetBaselineEvaluation {
+    Ok(BaselineEvaluation {
         decision,
         receipt_ref,
         receipt_value,

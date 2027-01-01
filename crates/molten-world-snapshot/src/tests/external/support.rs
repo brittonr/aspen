@@ -45,7 +45,7 @@ pub(super) fn fixture() -> (chaoscontrol_snapshot_descriptor::SnapshotDescriptor
         descriptor_id,
         descriptor,
     };
-    let mapped = map_chaoscontrol_snapshot(&envelope, binding()).expect("map ChaosControl descriptor");
+    let mapped = map_external_checkpoint(&envelope, binding()).expect("map ChaosControl descriptor");
     (envelope, mapped)
 }
 
@@ -115,8 +115,8 @@ impl SnapshotMaterializationPort for Materializer {
     fn observe_component(
         &mut self,
         component: &CheckpointComponent,
-    ) -> molten_node_host::error::Result<SnapshotMaterializationObservation> {
-        Ok(SnapshotMaterializationObservation {
+    ) -> molten_node_host::error::Result<CheckpointMaterializationObservation> {
+        Ok(CheckpointMaterializationObservation {
             component_identity: component.identity.clone(),
             observation_ref: digest('6'),
             available: true,
@@ -159,8 +159,8 @@ impl CurrentSnapshotAdmissionPort for Admission {
         descriptor: &CheckpointDescriptor,
         descriptor_ref: &str,
         destination: &CheckpointCohort,
-    ) -> molten_node_host::error::Result<SnapshotAdmissionObservation> {
-        Ok(SnapshotAdmissionObservation {
+    ) -> molten_node_host::error::Result<CheckpointAdmissionObservation> {
+        Ok(CheckpointAdmissionObservation {
             admission_ref: digest('7'),
             descriptor_ref: descriptor_ref.to_string(),
             profile_ref: descriptor.profile_ref.as_str().to_string(),
@@ -189,8 +189,8 @@ impl OpaqueSnapshotRestorePort for OpaqueRuntime {
         &mut self,
         _descriptor: &CheckpointDescriptor,
         _destination: &CheckpointCohort,
-    ) -> molten_node_host::error::Result<Vec<SnapshotStepObservation>> {
-        Ok(vec![SnapshotStepObservation {
+    ) -> molten_node_host::error::Result<Vec<CheckpointStepObservation>> {
+        Ok(vec![CheckpointStepObservation {
             step: CheckpointRestoreStep::RestoreOpaqueMachine,
             observation_ref: digest('9'),
         }])

@@ -24,7 +24,7 @@ pub(in super::super) async fn uncertain_leader_flush_survives_clean_close_as_a_d
     // Restore the medium and reconcile Redb once, without Raft startup effects.
     // Subsequent clean opens must rely on the already durable intent, not on
     // a transient repair flag or a newly persisted startup recovery marker.
-    ports.disk.fail_syncs(false);
+    ports.disk.fail_syncs(molten_fabric_durability::tests::SyncFailureMode::Normal);
     let root = ports.root.clone();
     let disk = ports.disk.clone();
     drop(ports);
@@ -190,7 +190,11 @@ impl ReplicaDurabilityEffects for UncertaintyPorts {
         self.assert_durable_intent();
         // The fault is armed only after the executor has acknowledged its
         // intent, not during election hard state or the intent transaction.
-        self.disk.fail_syncs(self.fail_flush);
+        self.disk.fail_syncs(if self.fail_flush {
+            molten_fabric_durability::tests::SyncFailureMode::Failing
+        } else {
+            molten_fabric_durability::tests::SyncFailureMode::Normal
+        });
         self.durable.persist_entries(truncate, entries)
     }
 

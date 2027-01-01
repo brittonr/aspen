@@ -1,9 +1,9 @@
 #[test]
-fn vault_store_raft_fencing_audit_journal_and_restart_recovery() {
+fn secret_store_raft_fencing_audit_journal_and_restart_recovery() {
     let dir = tempfile::tempdir().expect("tempdir");
     let state_dir = dir.path().join("state");
     let kek = molten_vault_core::ClusterKek::from_bytes([0x33; 32]);
-    let store = crate::VaultStore::open_with_kek(&state_dir, kek.clone()).expect("open store");
+    let store = crate::SecretStore::open_with_kek(&state_dir, kek.clone()).expect("open store");
 
     let id = molten_vault_core::SecretId::parse("shared/raft/replicated-key").expect("id");
     let env = store.seal_for_put(&id, 1, b"RAFT_SECRET", 10_000).expect("seal");
@@ -15,7 +15,7 @@ fn vault_store_raft_fencing_audit_journal_and_restart_recovery() {
     };
 
     store
-        .apply_committed(1, 2, molten_vault_core::VaultLogCommand::PutSecret {
+        .apply_committed(1, 2, molten_vault_core::CatalogLogCommand::PutSecret {
             id: id.clone(),
             envelope: env,
             acl,
@@ -27,7 +27,7 @@ fn vault_store_raft_fencing_audit_journal_and_restart_recovery() {
     // Stale term (1 < 2) and duplicate index (1 <= 1) fail closed.
     assert!(
         store
-            .apply_committed(2, 1, molten_vault_core::VaultLogCommand::RevokePrincipal {
+            .apply_committed(2, 1, molten_vault_core::CatalogLogCommand::RevokePrincipal {
                 principal: String::from("aspen1"),
                 grant_id: None,
                 actor: String::from("stale"),
@@ -40,7 +40,7 @@ fn vault_store_raft_fencing_audit_journal_and_restart_recovery() {
 
     // Commit principal revocation at index 2 term 2.
     store
-        .apply_committed(2, 2, molten_vault_core::VaultLogCommand::RevokePrincipal {
+        .apply_committed(2, 2, molten_vault_core::CatalogLogCommand::RevokePrincipal {
             principal: String::from("aspen1"),
             grant_id: None,
             actor: String::from("security"),
@@ -55,8 +55,8 @@ fn vault_store_raft_fencing_audit_journal_and_restart_recovery() {
     assert!(audit_raw.lines().count() >= 2);
     assert!(!audit_raw.contains("RAFT_SECRET"));
 
-    // Reopen VaultStore from disk -> Raft watermark and revocation survive restart!
-    let reopened = crate::VaultStore::open_with_kek(&state_dir, kek).expect("reopen store");
+    // Reopen SecretStore from disk -> Raft watermark and revocation survive restart!
+    let reopened = crate::SecretStore::open_with_kek(&state_dir, kek).expect("reopen store");
     assert_eq!(reopened.raft_watermark().expect("reopened watermark"), (2, 2));
     assert!(reopened.authorize_and_open(&id, "aspen1", "worker.service", None, 13_000).is_err());
 }
@@ -96,7 +96,7 @@ fn declarative_config_symlink_admits_mantle_and_nix_store_peer_map_and_rejects_e
     std::os::unix::fs::symlink("../static/aspen-vault/peer-map-mantle.json", &etc_mantle_link)
         .expect("symlink etc->static");
 
-    let loaded_mantle = crate::VaultPeerMap::load_json_file_with_roots(&etc_mantle_link, &allowed_roots)
+    let loaded_mantle = crate::AuthorityPeerMap::load_json_file_with_roots(&etc_mantle_link, &allowed_roots)
         .expect("mantle store symlink peer-map must be accepted");
     assert_eq!(loaded_mantle.machine_for(&peer_id), Some("aspen2"));
 
@@ -109,7 +109,7 @@ fn declarative_config_symlink_admits_mantle_and_nix_store_peer_map_and_rejects_e
 
     let etc_nix_link = etc_dir.join("peer-map-nix.json");
     std::os::unix::fs::symlink(&nix_target, &etc_nix_link).expect("symlink etc->nix");
-    let loaded_nix = crate::VaultPeerMap::load_json_file_with_roots(&etc_nix_link, &allowed_roots)
+    let loaded_nix = crate::AuthorityPeerMap::load_json_file_with_roots(&etc_nix_link, &allowed_roots)
         .expect("nix store symlink peer-map must be accepted");
     assert_eq!(loaded_nix.machine_for(&peer_id), Some("aspen2"));
 
@@ -124,28 +124,29 @@ fn declarative_config_symlink_admits_mantle_and_nix_store_peer_map_and_rejects_e
     assert!(!molten_vault_core::is_canonical_store_subpath("/tmp/peer-map.json"));
     assert!(!molten_vault_core::is_canonical_store_subpath("/mantle/store/../etc/shadow"));
 
-    // 4. Symlink targeting /tmp/... is REJECTED fail-closed by production VaultPeerMap::load_json_file.
+    // 4. Symlink targeting /tmp/... is REJECTED fail-closed by production
+    //    AuthorityPeerMap::load_json_file.
     let tmp_target = canonical_root.join("outside-peer-map.json");
     std::fs::write(&tmp_target, &peer_json).expect("write outside peer-map");
     let tmp_link = etc_dir.join("peer-map-tmp.json");
     std::os::unix::fs::symlink(&tmp_target, &tmp_link).expect("symlink etc->tmp");
-    let tmp_err = crate::VaultPeerMap::load_json_file(&tmp_link)
+    let tmp_err = crate::AuthorityPeerMap::load_json_file(&tmp_link)
         .expect_err("symlink targeting /tmp/... must be rejected fail-closed");
     assert!(tmp_err.contains("must reside inside /mantle/store or /nix/store"), "unexpected error: {tmp_err}");
 
     // 5. Symlink targeting /mantle/store/../etc/shadow is REJECTED fail-closed.
     let traversal_link = etc_dir.join("peer-map-traversal.json");
     std::os::unix::fs::symlink("/mantle/store/../etc/shadow", &traversal_link).expect("symlink traversal");
-    let traversal_err = crate::VaultPeerMap::load_json_file(&traversal_link)
+    let traversal_err = crate::AuthorityPeerMap::load_json_file(&traversal_link)
         .expect_err("symlink targeting /mantle/store/../etc/shadow must be rejected fail-closed");
     assert!(traversal_err.contains("path traversal"), "unexpected error: {traversal_err}");
 
     // 6. Direct path containing traversal or NUL/control bytes is REJECTED fail-closed.
-    let direct_traversal = crate::VaultPeerMap::load_json_file(std::path::Path::new("/mantle/store/../etc/shadow"))
+    let direct_traversal = crate::AuthorityPeerMap::load_json_file(std::path::Path::new("/mantle/store/../etc/shadow"))
         .expect_err("direct traversal path must be rejected fail-closed");
     assert!(direct_traversal.contains("path traversal"), "unexpected error: {direct_traversal}");
 
-    let control_err = crate::VaultPeerMap::load_json_file(std::path::Path::new("/mantle/store/bad\npath"))
+    let control_err = crate::AuthorityPeerMap::load_json_file(std::path::Path::new("/mantle/store/bad\npath"))
         .expect_err("control byte path must be rejected fail-closed");
     assert!(control_err.contains("control bytes"), "unexpected error: {control_err}");
 
@@ -168,7 +169,7 @@ fn secret_and_mutable_state_guards_reject_both_nix_store_and_mantle_store() {
         "/var/lib/../../nix/store/secret",
     ] {
         let path = std::path::Path::new(forbidden_store);
-        let state_err = crate::VaultStore::open_with_kek(path, kek.clone())
+        let state_err = crate::SecretStore::open_with_kek(path, kek.clone())
             .expect_err("state_dir inside immutable store must fail closed");
         assert!(state_err.contains("immutable store"), "unexpected state_dir error: {state_err}");
 
@@ -203,7 +204,7 @@ fn secret_and_mutable_state_guards_reject_both_nix_store_and_mantle_store() {
         let link_dir = dir.path().join("link-state");
         std::os::unix::fs::symlink(&real_dir, &link_dir).expect("symlink state dir");
         let link_state_err =
-            crate::VaultStore::open_with_kek(&link_dir, kek.clone()).expect_err("symlink state_dir must fail closed");
+            crate::SecretStore::open_with_kek(&link_dir, kek.clone()).expect_err("symlink state_dir must fail closed");
         assert!(link_state_err.contains("must not be a symlink"), "unexpected error: {link_state_err}");
 
         let real_kek = dir.path().join("real.kek");

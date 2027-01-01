@@ -3,13 +3,13 @@ use super::super::*;
 /// Validates receipt content only. The caller must separately authenticate its exact producer
 /// binding. Unlike workspace validation, this does not inspect the startup machine's current
 /// directory.
-pub fn validate_produced_octet_gate_receipt(value: &IoValue) -> Result<String> {
-    let parsed = parse_octet_gate_receipt(value)?;
+pub fn verify_produced_lint_receipt(value: &IoValue) -> Result<String> {
+    let parsed = parse_lint_attestation(value)?;
     let mut checks = Vec::new();
     let mut diagnostics = Vec::new();
     check_receipt_basics(&parsed, &mut checks, &mut diagnostics);
     if checks.iter().any(|check| check.status != "pass") {
-        return Err(MoltenError::invalid_harness(format!("produced Octet gate denied: {}", diagnostics.join("; "))));
+        return Err(Failure::invalid_harness(format!("produced Octet gate denied: {}", diagnostics.join("; "))));
     }
     Ok(parsed.receipt_ref)
 }
@@ -18,28 +18,28 @@ pub fn validate_produced_octet_gate_receipt(value: &IoValue) -> Result<String> {
 ///
 /// In-node consumers (node control gate, scan-mode startup), rewrites and remote job admission use
 /// it; it reads no workspace file at run time.
-pub fn validate_octet_source_gate(input: &OctetSourceGateValidationInput) -> Result<OctetSourceGateValidation> {
+pub fn verify_tree_lint_check(input: &SourceCheckValidationInput) -> Result<SourceCheckValidation> {
     validate_source_gate_against(input, &Ok(built_workspace()))
 }
 
 /// Validates a source-gate receipt against the root `Cargo.toml` and `dylint.toml` of
 /// `candidate_root`, the tree a release promotion names and whose source closure it also checks.
 // r[impl molten.octet_source_gate_receipt_validation.spec.candidate_workspace_identity]
-pub fn validate_octet_candidate_source_gate(
-    input: &OctetSourceGateValidationInput,
+pub fn verify_candidate_lint_check(
+    input: &SourceCheckValidationInput,
     candidate_root: &cap_std::fs::Dir,
-) -> Result<OctetSourceGateValidation> {
+) -> Result<SourceCheckValidation> {
     validate_source_gate_against(input, &capture_workspace_in(candidate_root))
 }
 
 pub(in super::super) fn validate_source_gate_against(
-    input: &OctetSourceGateValidationInput,
+    input: &SourceCheckValidationInput,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
-) -> Result<OctetSourceGateValidation> {
+) -> Result<SourceCheckValidation> {
     let mut checks = Vec::new();
     let mut diagnostics = Vec::new();
     let setup = prepare_source_validation(input, workspace, &mut checks, &mut diagnostics)?;
-    let requirement_value = octet_source_gate_requirement_value(
+    let requirement_value = source_check_requirement_value(
         &input.consumer,
         &input.subject_ref,
         &setup.source_scope,
@@ -63,7 +63,7 @@ pub(in super::super) fn validate_source_gate_against(
     } else {
         "deny"
     };
-    let value = octet_source_gate_validation_value(OctetSourceGateValidationValueInput {
+    let value = source_check_outcome_value(SourceCheckOutcomeValueInput {
         decision,
         requirement_ref: &requirement_ref,
         gate_receipt_ref: gate_receipt_ref.as_deref(),
@@ -78,7 +78,7 @@ pub(in super::super) fn validate_source_gate_against(
         checks: &checks,
     });
     let validation_ref = canonical_hash(&value)?;
-    Ok(OctetSourceGateValidation {
+    Ok(SourceCheckValidation {
         decision: decision.to_string(),
         requirement_ref,
         validation_ref,
@@ -88,7 +88,7 @@ pub(in super::super) fn validate_source_gate_against(
     })
 }
 
-pub(in super::super) fn normalized_source_scope(input: &OctetSourceGateValidationInput) -> Result<Vec<String>> {
+pub(in super::super) fn normalized_source_scope(input: &SourceCheckValidationInput) -> Result<Vec<String>> {
     if input.source_scope.is_empty() {
         return default_source_scope(&input.consumer);
     }
@@ -99,7 +99,7 @@ pub(in super::super) fn normalized_source_scope(input: &OctetSourceGateValidatio
 }
 
 pub(in super::super) fn prepare_source_validation(
-    input: &OctetSourceGateValidationInput,
+    input: &SourceCheckValidationInput,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
     checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
@@ -135,9 +135,9 @@ pub(in super::super) fn parse_source_receipt(
     value: Option<&IoValue>,
     checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
-) -> Option<ParsedOctetGateReceipt> {
+) -> Option<ParsedLintReceipt> {
     match value {
-        Some(value) => match parse_octet_gate_receipt(value) {
+        Some(value) => match parse_lint_attestation(value) {
             Ok(parsed) => {
                 push_check(checks, "gate-receipt-present", true);
                 push_check(checks, "gate-receipt-parse", true);
@@ -172,7 +172,7 @@ pub(in super::super) fn validate_source_receipt(
     refs
 }
 
-pub(in super::super) fn receipt_refs(parsed: &ParsedOctetGateReceipt) -> ValidationRefs {
+pub(in super::super) fn receipt_refs(parsed: &ParsedLintReceipt) -> ValidationRefs {
     ValidationRefs {
         counts: parsed.counts.clone(),
         receipt_ref: Some(parsed.receipt_ref.clone()),
@@ -186,7 +186,7 @@ pub(in super::super) fn receipt_refs(parsed: &ParsedOctetGateReceipt) -> Validat
 }
 
 pub(in super::super) fn check_receipt_basics(
-    parsed: &ParsedOctetGateReceipt,
+    parsed: &ParsedLintReceipt,
     checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) {
@@ -245,7 +245,7 @@ pub(in super::super) fn check_receipt_basics(
 }
 
 pub(in super::super) fn check_receipt_freshness(
-    parsed: &ParsedOctetGateReceipt,
+    parsed: &ParsedLintReceipt,
     expected: Option<&ExpectedMetadata>,
     source_scope: &[String],
     checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,

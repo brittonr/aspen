@@ -1,23 +1,19 @@
 fn acquire_deploy_lock(
-    state: &mut crate::replicated::ReplicatedCoordinationState,
+    state: &mut crate::replicated::ReplicatedControlState,
     index_and_term: (u64, u64),
     owner: &str,
     lease_and_now: (u64, u64),
 ) -> (crate::replicated::RaftFenceToken, u64) {
     let grant = state
-        .apply_committed(
-            index_and_term.0,
-            index_and_term.1,
-            crate::replicated::ReplicatedCoordinationCommand::AcquireLock {
-                key: "deploy:aspen2".into(),
-                owner: owner.into(),
-                lease_ticks: lease_and_now.0,
-                now_tick: lease_and_now.1,
-            },
-        )
+        .apply_committed(index_and_term.0, index_and_term.1, crate::replicated::ReplicatedControlCommand::AcquireLock {
+            key: "deploy:aspen2".into(),
+            owner: owner.into(),
+            lease_ticks: lease_and_now.0,
+            now_tick: lease_and_now.1,
+        })
         .expect("acquire lock");
     match grant {
-        crate::replicated::ReplicatedCoordinationOutcome::LockGranted {
+        crate::replicated::ReplicatedControlOutcome::LockGranted {
             fence,
             lease_expires_tick,
             ..
@@ -27,56 +23,56 @@ fn acquire_deploy_lock(
 }
 
 fn verify_active_lock_rejection_and_expiry(
-    state: &mut crate::replicated::ReplicatedCoordinationState,
+    state: &mut crate::replicated::ReplicatedControlState,
     fence_a: crate::replicated::RaftFenceToken,
 ) {
     assert!(matches!(
-        state.apply_committed(2, 1, crate::replicated::ReplicatedCoordinationCommand::AcquireLock {
+        state.apply_committed(2, 1, crate::replicated::ReplicatedControlCommand::AcquireLock {
             key: "deploy:aspen2".into(),
             owner: "node-b".into(),
             lease_ticks: 50,
             now_tick: 149,
         }),
-        Err(crate::replicated::ReplicatedCoordinationError::LockHeldByOther { .. })
+        Err(crate::replicated::ReplicatedControlError::LockHeldByOther { .. })
     ));
     assert_eq!(state.logical_tick, 100);
 
     assert!(matches!(
-        state.apply_committed(2, 1, crate::replicated::ReplicatedCoordinationCommand::RenewLock {
+        state.apply_committed(2, 1, crate::replicated::ReplicatedControlCommand::RenewLock {
             key: "deploy:aspen2".into(),
             owner: "node-b".into(),
             fence: fence_a,
             lease_ticks: 50,
             now_tick: u64::MAX,
         }),
-        Err(crate::replicated::ReplicatedCoordinationError::InvalidField("lock.lease_ticks"))
+        Err(crate::replicated::ReplicatedControlError::InvalidField("lock.lease_ticks"))
     ));
     assert!(matches!(
-        state.apply_committed(2, 1, crate::replicated::ReplicatedCoordinationCommand::RenewLock {
+        state.apply_committed(2, 1, crate::replicated::ReplicatedControlCommand::RenewLock {
             key: "deploy:aspen2".into(),
             owner: "node-b".into(),
             fence: fence_a,
             lease_ticks: 1,
             now_tick: u64::MAX - 1,
         }),
-        Err(crate::replicated::ReplicatedCoordinationError::LockNotHeld(_))
+        Err(crate::replicated::ReplicatedControlError::LockNotHeld(_))
     ));
     assert_eq!(state.logical_tick, 100);
     assert!(state.locks.contains_key("deploy:aspen2"));
 
     assert!(matches!(
-        state.apply_committed(2, 1, crate::replicated::ReplicatedCoordinationCommand::ExpireTick { now_tick: 99 }),
-        Err(crate::replicated::ReplicatedCoordinationError::TickRegression {
+        state.apply_committed(2, 1, crate::replicated::ReplicatedControlCommand::ExpireTick { now_tick: 99 }),
+        Err(crate::replicated::ReplicatedControlError::TickRegression {
             current_tick: 100,
             presented_tick: 99,
         })
     ));
 
     let expired = state
-        .apply_committed(2, 1, crate::replicated::ReplicatedCoordinationCommand::ExpireTick { now_tick: 150 })
+        .apply_committed(2, 1, crate::replicated::ReplicatedControlCommand::ExpireTick { now_tick: 150 })
         .expect("expire at tick 150");
     match expired {
-        crate::replicated::ReplicatedCoordinationOutcome::TickExpired(summary) => {
+        crate::replicated::ReplicatedControlOutcome::TickExpired(summary) => {
             assert_eq!(summary.expired_locks, vec!["deploy:aspen2".to_string()]);
             assert_eq!(summary.total_expired(), 1);
         }
@@ -85,70 +81,70 @@ fn verify_active_lock_rejection_and_expiry(
 }
 
 fn verify_stale_fence_and_monotonic_index_rejections(
-    state: &mut crate::replicated::ReplicatedCoordinationState,
+    state: &mut crate::replicated::ReplicatedControlState,
     fence_a: crate::replicated::RaftFenceToken,
     fence_b: crate::replicated::RaftFenceToken,
 ) {
     assert_eq!(
-        state.apply_committed(4, 2, crate::replicated::ReplicatedCoordinationCommand::RenewLock {
+        state.apply_committed(4, 2, crate::replicated::ReplicatedControlCommand::RenewLock {
             key: "deploy:aspen2".into(),
             owner: "node-a".into(),
             fence: fence_a,
             lease_ticks: 50,
             now_tick: 160,
         }),
-        Err(crate::replicated::ReplicatedCoordinationError::StaleFenceToken {
+        Err(crate::replicated::ReplicatedControlError::StaleFenceToken {
             resource: crate::replicated::lock_resource_key("deploy:aspen2"),
             expected: fence_b,
             presented: fence_a,
         })
     );
     assert_eq!(
-        state.apply_committed(4, 2, crate::replicated::ReplicatedCoordinationCommand::ReleaseLock {
+        state.apply_committed(4, 2, crate::replicated::ReplicatedControlCommand::ReleaseLock {
             key: "deploy:aspen2".into(),
             owner: "node-a".into(),
             fence: fence_a,
         }),
-        Err(crate::replicated::ReplicatedCoordinationError::StaleFenceToken {
+        Err(crate::replicated::ReplicatedControlError::StaleFenceToken {
             resource: crate::replicated::lock_resource_key("deploy:aspen2"),
             expected: fence_b,
             presented: fence_a,
         })
     );
     assert!(matches!(
-        state.apply_committed(4, 2, crate::replicated::ReplicatedCoordinationCommand::CounterAdd {
+        state.apply_committed(4, 2, crate::replicated::ReplicatedControlCommand::CounterAdd {
             key: "deploy-count".into(),
             delta: 1,
             fence_resource: Some((crate::replicated::lock_resource_key("deploy:aspen2"), fence_a)),
         }),
-        Err(crate::replicated::ReplicatedCoordinationError::StaleFenceToken { .. })
+        Err(crate::replicated::ReplicatedControlError::StaleFenceToken { .. })
     ));
 
     let updated = state
-        .apply_committed(4, 2, crate::replicated::ReplicatedCoordinationCommand::CounterAdd {
+        .apply_committed(4, 2, crate::replicated::ReplicatedControlCommand::CounterAdd {
             key: "deploy-count".into(),
             delta: 1,
             fence_resource: Some((crate::replicated::lock_resource_key("deploy:aspen2"), fence_b)),
         })
         .expect("fenced counter write succeeds");
-    assert_eq!(updated, crate::replicated::ReplicatedCoordinationOutcome::CounterUpdated {
+    assert_eq!(updated, crate::replicated::ReplicatedControlOutcome::CounterUpdated {
         key: "deploy-count".into(),
         value: 1,
     });
 
     assert!(matches!(
-        state.apply_committed(4, 2, crate::replicated::ReplicatedCoordinationCommand::ExpireTick { now_tick: 165 }),
-        Err(crate::replicated::ReplicatedCoordinationError::NonMonotonicLogIndex { .. })
+        state.apply_committed(4, 2, crate::replicated::ReplicatedControlCommand::ExpireTick { now_tick: 165 }),
+        Err(crate::replicated::ReplicatedControlError::NonMonotonicLogIndex { .. })
     ));
     assert!(matches!(
-        state.apply_committed(5, 1, crate::replicated::ReplicatedCoordinationCommand::ExpireTick { now_tick: 165 }),
-        Err(crate::replicated::ReplicatedCoordinationError::TermRegression { .. })
+        state.apply_committed(5, 1, crate::replicated::ReplicatedControlCommand::ExpireTick { now_tick: 165 }),
+        Err(crate::replicated::ReplicatedControlError::TermRegression { .. })
     ));
 }
 
 #[test]
 fn locks_reject_stale_fences_and_expire_deterministically_by_logical_tick() {
-    let mut state = crate::replicated::ReplicatedCoordinationState::new();
+    let mut state = crate::replicated::ReplicatedControlState::new();
     let (fence_a, lease_expires_tick) = acquire_deploy_lock(&mut state, (1, 1), "node-a", (50, 100));
     assert_eq!(lease_expires_tick, 150);
 

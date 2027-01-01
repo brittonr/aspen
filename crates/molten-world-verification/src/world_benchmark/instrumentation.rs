@@ -1,7 +1,7 @@
 use molten_core::world_benchmark::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBenchmarkOperationFacts {
+pub struct SuiteOperationFacts {
     pub adapter_ref: String,
     pub logical_bytes: u64,
     pub physical_bytes_written: u64,
@@ -21,10 +21,10 @@ pub struct WorldBenchmarkOperationFacts {
 
 // r[impl molten.world_bench.metrics]
 // r[impl molten.world_bench.retention]
-pub fn instrument_world_benchmark_facts(
+pub fn instrument_suite_facts(
     operation: PerfOperation,
-    facts: &WorldBenchmarkOperationFacts,
-) -> molten_node_host::error::Result<super::WorldBenchmarkOperationObservation> {
+    facts: &SuiteOperationFacts,
+) -> molten_node_host::error::Result<super::OperationObservation> {
     if facts.adapter_ref.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness("world benchmark adapter ref is empty"));
     }
@@ -38,7 +38,7 @@ pub fn instrument_world_benchmark_facts(
             "world benchmark retention plan contains a protected deletion candidate",
         ));
     }
-    Ok(super::WorldBenchmarkOperationObservation {
+    Ok(super::OperationObservation {
         adapter_ref: facts.adapter_ref.clone(),
         metrics: complete_perf_metrics(&[
             (PerfMetricKind::LogicalBytes, facts.logical_bytes),

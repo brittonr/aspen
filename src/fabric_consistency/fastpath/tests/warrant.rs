@@ -5,7 +5,7 @@ use molten_fastpath_core::acceleration::warrant::BaseProductionAdmissionPort;
 
 type ProductionDecision = molten_coordination_core::roster::ConsensusEngineProductionAdmissionDecision;
 type BaseIdentity = molten_fastpath_core::acceleration::blueprint::BaseEngineIdentity;
-type AccelerationDecision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
+type SelectionDecision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 type CompatibilityIssue = molten_fastpath_core::acceleration::compose::CompatibilityIssue;
 type BaseProductionAdmission = molten_fastpath_core::acceleration::warrant::BaseProductionAdmission;
 type BaseProductionDenial = molten_fastpath_core::acceleration::warrant::BaseProductionDenial;
@@ -53,16 +53,14 @@ fn request_for<'a>(base: &'a BaseIdentity) -> Request<'a> {
 
 /// Composite admission feeds the acceleration's own production verdict no descriptor ref,
 /// evidence, benchmark verdict, or operator approval, so it denies with those reasons plus `base`.
-fn unadmitted_production(base: Option<CompatibilityIssue>) -> AccelerationDecision {
+fn unadmitted_production(base: Option<CompatibilityIssue>) -> SelectionDecision {
     let verdict = [
         molten_fastpath_core::acceleration::verdict::ProductionIssue::EmptyDescriptorRef,
         molten_fastpath_core::acceleration::verdict::ProductionIssue::EvidenceMissing,
         molten_fastpath_core::acceleration::verdict::ProductionIssue::BenchmarkVerdictMissing,
         molten_fastpath_core::acceleration::verdict::ProductionIssue::ApprovalMissing,
     ];
-    AccelerationDecision::Denied(
-        verdict.into_iter().map(CompatibilityIssue::AccelerationProduction).chain(base).collect(),
-    )
+    SelectionDecision::Denied(verdict.into_iter().map(CompatibilityIssue::AccelerationProduction).chain(base).collect())
 }
 
 // r[verify molten.consensus.fast_path_acceleration.production_admission]

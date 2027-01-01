@@ -70,13 +70,13 @@ fn all_six_fabric_interfaces_and_host_error_classes_work_end_to_end() {
 
     assert_eq!(ctx.actor().self_id(), Ok(String::from("actor:ledger")));
     assert!(ctx.actor().send("actor:audit", &String::from("hello")).is_ok());
-    let rpc_reply: Result<String, aspen_sdk::SdkError> = ctx.actor().call("actor:echo", &String::from("ping"), 500);
+    let rpc_reply: Result<String, aspen_sdk::ClientError> = ctx.actor().call("actor:echo", &String::from("ping"), 500);
     assert_eq!(rpc_reply, Ok(String::from("pong")));
 
     let fact = String::from("ready:actor:ledger");
     let fact_ref = ctx.dataspace().assert_fact(&fact);
     assert!(fact_ref.is_ok());
-    let matches: Result<Vec<String>, aspen_sdk::SdkError> = ctx.dataspace().query_facts(&fact, 8);
+    let matches: Result<Vec<String>, aspen_sdk::ClientError> = ctx.dataspace().query_facts(&fact, 8);
     assert_eq!(matches, Ok(vec![fact]));
     if let Ok(ref_id) = fact_ref {
         assert_eq!(ctx.dataspace().retract_fact(&ref_id), Ok(()));
@@ -114,7 +114,7 @@ fn all_six_fabric_interfaces_and_host_error_classes_work_end_to_end() {
         host.inject_next_fault(aspen_sdk::HostError::new(class, "test-code", "injected fault"));
         let mut fault_ctx = aspen_sdk::ActorContext::new(&mut host);
         let outcome = fault_ctx.clock().logical_now();
-        assert!(matches!(outcome, Err(aspen_sdk::SdkError::Host(err)) if err.class == class));
+        assert!(matches!(outcome, Err(aspen_sdk::ClientError::Host(err)) if err.class == class));
     }
 }
 
@@ -124,7 +124,7 @@ struct CounterGuest {
 
 #[aspen_sdk::actor(name = "counter-guest", interfaces(state, dataspace, blob, time, telemetry))]
 impl CounterGuest {
-    fn handle(&mut self, ctx: &mut aspen_sdk::ActorContext<'_>, delta: u64) -> Result<u64, aspen_sdk::SdkError> {
+    fn handle(&mut self, ctx: &mut aspen_sdk::ActorContext<'_>, delta: u64) -> Result<u64, aspen_sdk::ClientError> {
         let current = ctx.state().get::<u64>("count")?.unwrap_or(0);
         let next = current.saturating_add(delta);
         let _root = ctx.state().put("count", &next)?;
@@ -140,7 +140,7 @@ struct HealthService;
 
 #[aspen_sdk::service(name = "health-service", interfaces(actor, time))]
 impl HealthService {
-    fn handle(&mut self, ctx: &mut aspen_sdk::ActorContext<'_>, _input: ()) -> Result<u64, aspen_sdk::SdkError> {
+    fn handle(&mut self, ctx: &mut aspen_sdk::ActorContext<'_>, _input: ()) -> Result<u64, aspen_sdk::ClientError> {
         ctx.clock().logical_now()
     }
 }

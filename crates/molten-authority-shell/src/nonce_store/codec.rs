@@ -43,13 +43,13 @@ fn write_ledger_record(out: &mut String, record: &super::DurableNonceRecord) {
 
 fn push_u64(out: &mut String, mut value: u64) {
     const DECIMAL_BASE: u64 = 10;
-    const MAX_U64_DIGITS: usize = 20;
+    const MAX_DECIMAL_DIGITS: usize = 20;
     if value == 0 {
         out.push('0');
         return;
     }
-    let mut digits = [0_u8; MAX_U64_DIGITS];
-    let mut idx = MAX_U64_DIGITS;
+    let mut digits = [0_u8; MAX_DECIMAL_DIGITS];
+    let mut idx = MAX_DECIMAL_DIGITS;
     while value > 0 && idx > 0 {
         idx = idx.saturating_sub(1);
         digits[idx] = match value % DECIMAL_BASE {

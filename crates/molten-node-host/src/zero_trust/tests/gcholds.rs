@@ -13,19 +13,19 @@ impl RetentionAuthorityVerifierPort for TestWiredRetentionVerifier {
 
     fn verify_retention_authority(
         &self,
-        _claim: &molten_retention_core::continuity_holds::RetentionAuthorityClaim,
+        _claim: &molten_retention_core::continuity_holds::HoldAuthorityClaim,
         _now_tick: u64,
-    ) -> core::result::Result<(), molten_retention_core::continuity_holds::RetentionAuthorityError> {
+    ) -> core::result::Result<(), molten_retention_core::continuity_holds::HoldAuthorityError> {
         Ok(())
     }
 }
 
 fn retention_claim(
-    action: molten_retention_core::continuity_holds::RetentionAuthorityAction,
+    action: molten_retention_core::continuity_holds::HoldAuthorityAction,
     hold_name: &str,
     target_hold_ref: Option<molten_preserves_core::identity::ContentRef>,
-) -> molten_retention_core::continuity_holds::RetentionAuthorityClaim {
-    molten_retention_core::continuity_holds::RetentionAuthorityClaim {
+) -> molten_retention_core::continuity_holds::HoldAuthorityClaim {
+    molten_retention_core::continuity_holds::HoldAuthorityClaim {
         action,
         actor_ref: super::cref(super::REF_A),
         authority_grant_ref: super::cref(super::REF_B),
@@ -61,11 +61,11 @@ fn admit_release_witness(
     now_tick: u64,
 ) -> molten_retention_core::continuity_holds::VerifiedRetentionAuthorityWitness {
     let claim = retention_claim(
-        molten_retention_core::continuity_holds::RetentionAuthorityAction::ReleaseHold,
+        molten_retention_core::continuity_holds::HoldAuthorityAction::ReleaseHold,
         hold_name,
         Some(target_hold_ref),
     );
-    molten_retention_core::continuity_holds::admit_retention_authority(&claim, &TestWiredRetentionVerifier, now_tick)
+    molten_retention_core::continuity_holds::admit_hold_authority(&claim, &TestWiredRetentionVerifier, now_tick)
         .expect("release witness")
 }
 
@@ -77,26 +77,20 @@ fn gc_root_coordinator_uses_canonical_retention_witness_and_enforces_release() {
     let mut coord = ContinuityGcRootCoordinator::with_cap_dir(dir.open_dir(".").expect("open cap dir"));
 
     let hold_name = "workspace-continuity-snap-1";
-    let register_claim = retention_claim(
-        molten_retention_core::continuity_holds::RetentionAuthorityAction::RegisterHold,
-        hold_name,
-        None,
-    );
+    let register_claim =
+        retention_claim(molten_retention_core::continuity_holds::HoldAuthorityAction::RegisterHold, hold_name, None);
     assert_eq!(
-        molten_retention_core::continuity_holds::admit_retention_authority(
+        molten_retention_core::continuity_holds::admit_hold_authority(
             &register_claim,
-            &molten_retention_core::continuity_holds::UnwiredRetentionAuthorityVerifier,
+            &molten_retention_core::continuity_holds::UnwiredHoldAuthorityVerifier,
             10
         ),
-        Err(molten_retention_core::continuity_holds::RetentionAuthorityError::UnwiredAuthorityVerifier)
+        Err(molten_retention_core::continuity_holds::HoldAuthorityError::UnwiredAuthorityVerifier)
     );
 
-    let reg_witness = molten_retention_core::continuity_holds::admit_retention_authority(
-        &register_claim,
-        &TestWiredRetentionVerifier,
-        10,
-    )
-    .expect("canonical retention authority witness");
+    let reg_witness =
+        molten_retention_core::continuity_holds::admit_hold_authority(&register_claim, &TestWiredRetentionVerifier, 10)
+            .expect("canonical retention authority witness");
     let hold_input = sample_hold_input(hold_name);
     assert_eq!(coord.register_hold(None, &hold_input, 10), Err(GcHoldError::MissingAuthorityWitness));
 

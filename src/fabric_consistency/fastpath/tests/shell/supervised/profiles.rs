@@ -5,7 +5,7 @@
 //! on both profiles, as is a profile that leaves a denial undeclared. A denied service opens no
 //! table, sends no frame, records its denial as admission evidence, and serves the original path.
 
-type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
+type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 type Issue = molten_fastpath_core::acceleration::compose::CompatibilityIssue;
 type Capability = molten_fastpath_core::acceleration::compose::Capability;
 type Scope = molten_fastpath_core::acceleration::blueprint::CapabilityScope;
@@ -14,7 +14,7 @@ type Payload = molten_fastpath_core::acceleration::ledger::EvidencePayload;
 type Admission = molten_fastpath_core::acceleration::ledger::AdmissionOutcome;
 type Reason = crate::fabric_consistency::fastpath::shell::InactiveReason;
 type Mode = crate::fabric_consistency::fastpath::SelectionMode;
-type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
+type Descriptor = molten_fastpath_core::acceleration::blueprint::ProfileDescriptor;
 
 const SIZES: [super::rig::Size; 2] = [super::rig::Size::Three, super::rig::Size::Five];
 const ENVIRONMENT: &str = "simulation-environment";

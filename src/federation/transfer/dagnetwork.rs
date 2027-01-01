@@ -118,7 +118,7 @@ impl crate::dag_sync::DagTransportPort for NetworkDagPort<'_> {
     fn request(
         &mut self,
         request: &molten_core::dag_sync::GraphFetchRequest,
-    ) -> crate::failures::Result<crate::dag_sync::DagTransferOutcome> {
+    ) -> crate::failures::Result<crate::dag_sync::TransferOutcome> {
         if self.staged.borrow().is_some() || request.assigned_peer.as_ref() != Some(&self.peer) {
             return Err(invalid("federation transfer has pending bytes or unassigned peer"));
         }
@@ -150,7 +150,7 @@ impl crate::dag_sync::DagTransportPort for NetworkDagPort<'_> {
             transport_ref: transport_ref.clone(),
             encoded_bytes,
         });
-        Ok(crate::dag_sync::DagTransferOutcome::Received(crate::dag_sync::DagTransportEnvelope {
+        Ok(crate::dag_sync::TransferOutcome::Received(crate::dag_sync::TransportEnvelope {
             object_ref: request.object_ref.clone(),
             assigned_peer: request.assigned_peer.clone(),
             encoded_bytes,

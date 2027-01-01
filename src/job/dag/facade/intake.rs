@@ -1,7 +1,7 @@
 //! `IOValue` faces of the kernel's job requests: output, sync, admission, and execution requests,
 //! content refs, and blob-ref submissions.
 
-type Kernel = molten_job_dag_core::denial::JobDagError;
+type Kernel = molten_job_dag_core::denial::WorkflowError;
 
 fn denied(error: Kernel) -> super::super::MoltenError {
     super::super::bridge::convert::denied(error)
@@ -16,7 +16,7 @@ fn shell_value(
 pub fn job_output_request_value(
     input: super::super::OutputRequestValueInput<'_>,
 ) -> super::super::Result<super::super::IoValue> {
-    shell_value(molten_job_dag_core::intake::job_output_request_value(input))
+    shell_value(molten_job_dag_core::intake::output_request_value(input))
 }
 
 pub fn parse_job_output_request_value(
@@ -24,62 +24,63 @@ pub fn parse_job_output_request_value(
     expected_dag_ref: &str,
 ) -> super::super::Result<super::super::JobOutputRequest> {
     let packed = super::super::bridge::convert::packed(value)?;
-    let request =
-        molten_job_dag_core::intake::parse_job_output_request_value(&packed, expected_dag_ref).map_err(denied)?;
+    let request = molten_job_dag_core::intake::parse_output_request_value(&packed, expected_dag_ref).map_err(denied)?;
     request.map_values(&mut super::super::bridge::convert::shell)
 }
 
 pub fn job_sync_request_value(
     input: super::super::SyncRequestValueInput<'_>,
 ) -> super::super::Result<super::super::IoValue> {
-    shell_value(molten_job_dag_core::intake::job_sync_request_value(input))
+    shell_value(molten_job_dag_core::intake::sync_request_value(input))
 }
 
 pub fn parse_job_sync_request_value(
     value: &super::super::IoValue,
 ) -> super::super::Result<super::super::JobSyncRequest> {
     let packed = super::super::bridge::convert::packed(value)?;
-    let request = molten_job_dag_core::intake::parse_job_sync_request_value(&packed).map_err(denied)?;
+    let request = molten_job_dag_core::intake::parse_sync_request_value(&packed).map_err(denied)?;
     request.map_values(&mut super::super::bridge::convert::shell)
 }
 
 pub fn job_admission_request_value(
     input: super::super::AdmissionRequestValueInput<'_>,
 ) -> super::super::Result<super::super::IoValue> {
-    shell_value(molten_job_dag_core::intake::job_admission_request_value(input))
+    shell_value(molten_job_dag_core::intake::admission_request_value(input))
 }
 
 pub fn parse_job_admission_request_value(
     value: &super::super::IoValue,
 ) -> super::super::Result<super::super::JobAdmissionRequest> {
     let packed = super::super::bridge::convert::packed(value)?;
-    let request = molten_job_dag_core::intake::parse_job_admission_request_value(&packed).map_err(denied)?;
+    let request = molten_job_dag_core::intake::parse_admission_request_value(&packed).map_err(denied)?;
     request.map_values(&mut super::super::bridge::convert::shell)
 }
 
 pub fn job_execution_request_value(
     input: super::super::ExecutionRequestValueInput<'_>,
 ) -> super::super::Result<super::super::IoValue> {
-    shell_value(molten_job_dag_core::intake::job_execution_request_value(input))
+    shell_value(molten_job_dag_core::intake::execution_request_value(input))
 }
 
 pub fn parse_job_execution_request_value(
     value: &super::super::IoValue,
 ) -> super::super::Result<super::super::JobExecutionRequest> {
     let packed = super::super::bridge::convert::packed(value)?;
-    let request = molten_job_dag_core::intake::parse_job_execution_request_value(&packed).map_err(denied)?;
+    let request = molten_job_dag_core::intake::parse_execution_request_value(&packed).map_err(denied)?;
     request.map_values(&mut super::super::bridge::convert::shell)
 }
 
-pub fn job_content_ref_value(content: &super::super::JobContentRef) -> super::super::Result<super::super::IoValue> {
-    shell_value(molten_job_dag_core::intake::job_content_ref_value(content))
+pub fn job_content_ref_value(
+    content: &super::super::ArtifactContentRef,
+) -> super::super::Result<super::super::IoValue> {
+    shell_value(molten_job_dag_core::intake::content_ref_value(content))
 }
 
 // r[impl molten.blob_ref_jobs.payload_model]
 pub fn job_ref_submission_value(
-    input: super::super::BlobRefJobSubmissionValueInput<'_>,
+    input: super::super::BlobRefSubmissionValueInput<'_>,
 ) -> super::super::Result<super::super::IoValue> {
-    shell_value(molten_job_dag_core::intake::job_ref_submission_value(input))
+    shell_value(molten_job_dag_core::intake::blob_ref_submission_value(input))
 }
 
 const INLINE_TOKENS: [&str; 3] = ["inline-bytes", "inline-executable", "inline-dataset"];
@@ -102,6 +103,6 @@ pub fn parse_job_ref_submission_value(
 ) -> super::super::Result<super::super::BlobRefJobSubmission> {
     reject_inline_text_tokens(value)?;
     let packed = super::super::bridge::convert::packed(value)?;
-    let submission = molten_job_dag_core::intake::parse_job_ref_submission_value(&packed).map_err(denied)?;
+    let submission = molten_job_dag_core::intake::parse_blob_ref_submission_value(&packed).map_err(denied)?;
     submission.map_values(&mut super::super::bridge::convert::shell)
 }

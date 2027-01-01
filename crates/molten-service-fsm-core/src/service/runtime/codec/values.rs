@@ -60,8 +60,8 @@ pub(crate) fn report_value(input: ReportValueInput<'_>) -> PackedValue {
 /// The service, manifest, demand and dependency fields a readiness assertion and a replay
 /// identity share.
 fn demand_binding_fields(
-    demand: &ServiceDemand,
-    manifest: &ServiceManifest,
+    demand: &UnitDemand,
+    manifest: &UnitManifest,
     dependency_status_refs: &[String],
 ) -> [PackedValue; 4] {
     [
@@ -73,8 +73,8 @@ fn demand_binding_fields(
 }
 
 pub(crate) fn readiness_assertion_value(
-    demand: &ServiceDemand,
-    manifest: &ServiceManifest,
+    demand: &UnitDemand,
+    manifest: &UnitManifest,
     dependency_status_refs: &[String],
 ) -> PackedValue {
     let mut fields = vec![string(SERVICE_READINESS_ASSERTION_SCHEMA)];
@@ -90,8 +90,8 @@ pub(crate) fn readiness_assertion_value(
 // r[impl molten.sam_service_demand_runtime.spec.owned_assertion_replay]
 pub(crate) fn replay_identity_value(
     evidence: &EvidenceInput,
-    demand: &ServiceDemand,
-    manifest: &ServiceManifest,
+    demand: &UnitDemand,
+    manifest: &UnitManifest,
     dependency_status_refs: &[String],
 ) -> PackedValue {
     let mut fields = vec![string(SERVICE_REPLAY_IDENTITY_SCHEMA)];
@@ -107,8 +107,8 @@ pub(crate) fn replay_identity_value(
 }
 
 pub(crate) fn turn_context_value(
-    demand: &ServiceDemand,
-    manifest: &ServiceManifest,
+    demand: &UnitDemand,
+    manifest: &UnitManifest,
     readiness_ref: &str,
     events: &[RuntimeEvent],
 ) -> PackedValue {

@@ -17,15 +17,15 @@ const TYPED_ROOT_ARITY: u64 = 2;
 const SYNCHRONIZATION_ARITY: u64 = 3;
 
 #[derive(Debug, Clone)]
-pub struct CanonicalSnapshotArtifact {
+pub struct CanonicalCheckpointArtifact {
     pub artifact_ref: String,
     pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }
 
-pub fn canonical_snapshot_descriptor(
+pub fn canonical_checkpoint_descriptor(
     descriptor: &CheckpointDescriptor,
-) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
+) -> molten_node_host::error::Result<CanonicalCheckpointArtifact> {
     let report = validate_checkpoint(descriptor, &descriptor.cohort);
     if report.verdict != CompatibilityVerdict::Compatible {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
@@ -71,9 +71,9 @@ pub fn canonical_snapshot_descriptor(
     canonical(CheckpointDigestKind::Descriptor, value)
 }
 
-pub fn parse_canonical_snapshot_descriptor(
+pub fn parse_canonical_checkpoint_descriptor(
     bytes: &[u8],
-) -> molten_node_host::error::Result<(CheckpointDescriptor, CanonicalSnapshotArtifact)> {
+) -> molten_node_host::error::Result<(CheckpointDescriptor, CanonicalCheckpointArtifact)> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
     let fields = molten_preserves_shell::simple_record_fields(
         &decoded.value,
@@ -84,7 +84,7 @@ pub fn parse_canonical_snapshot_descriptor(
     if schema != SNAPSHOT_DESCRIPTOR_SCHEMA {
         return Err(molten_node_host::error::Failure::invalid_harness("unsupported snapshot descriptor schema"));
     }
-    let class = CheckpointClass::parse(&required_named_string(&fields[1], "class")?).map_err(snapshot_parse_issue)?;
+    let class = CheckpointClass::parse(&required_named_string(&fields[1], "class")?).map_err(checkpoint_parse_issue)?;
     let commit_ref = molten_core::world_commit::WorldCommitRef::new(required_named_ref(&fields[2], "commit-ref")?)
         .map_err(|issue| {
             molten_node_host::error::Failure::invalid_harness(format!("invalid snapshot commit ref: {issue:?}"))
@@ -115,7 +115,7 @@ pub fn parse_canonical_snapshot_descriptor(
         contains_live_handle: is_contains_live_handle,
         synchronization,
     };
-    let canonical = canonical_snapshot_descriptor(&descriptor)?;
+    let canonical = canonical_checkpoint_descriptor(&descriptor)?;
     if canonical.bytes != decoded.canonical_bytes {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "snapshot descriptor is canonical Preserves but not normalized snapshot order",
@@ -124,9 +124,9 @@ pub fn parse_canonical_snapshot_descriptor(
     Ok((descriptor, canonical))
 }
 
-pub fn canonical_snapshot_inventory(
+pub fn canonical_checkpoint_inventory(
     inventory: &CheckpointInventory,
-) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
+) -> molten_node_host::error::Result<CanonicalCheckpointArtifact> {
     if inventory.required.len() > MAX_SNAPSHOT_COMPONENTS || inventory.observed.len() > MAX_SNAPSHOT_COMPONENTS {
         return Err(molten_node_host::error::Failure::invalid_harness("snapshot inventory exceeds component bound"));
     }
@@ -144,9 +144,9 @@ pub fn canonical_snapshot_inventory(
     canonical(CheckpointDigestKind::Inventory, value)
 }
 
-pub fn canonical_snapshot_compatibility(
+pub fn canonical_checkpoint_compatibility(
     report: &CompatibilityReport,
-) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
+) -> molten_node_host::error::Result<CanonicalCheckpointArtifact> {
     if report.issues.len() > MAX_SNAPSHOT_COMPONENTS + MAX_COHORT_FACTS {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "snapshot compatibility issue count exceeds bound",
@@ -164,9 +164,9 @@ pub fn canonical_snapshot_compatibility(
     canonical(CheckpointDigestKind::Compatibility, value)
 }
 
-pub fn canonical_snapshot_restore_plan(
+pub fn canonical_checkpoint_restore_plan(
     plan: &CheckpointRestorePlan,
-) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
+) -> molten_node_host::error::Result<CanonicalCheckpointArtifact> {
     if plan.steps.is_empty() || plan.steps.len() > MAX_SNAPSHOT_COMPONENTS {
         return Err(molten_node_host::error::Failure::invalid_harness("snapshot restore step count is invalid"));
     }
@@ -181,9 +181,9 @@ pub fn canonical_snapshot_restore_plan(
     canonical(CheckpointDigestKind::RestorePlan, value)
 }
 
-pub fn canonical_snapshot_clone_plan(
+pub fn canonical_checkpoint_clone_plan(
     plan: &ClonePlanRequest,
-) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
+) -> molten_node_host::error::Result<CanonicalCheckpointArtifact> {
     validate_clone_plan(plan).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("snapshot clone plan denied: {issues:?}"))
     })?;
@@ -221,9 +221,9 @@ pub fn canonical_snapshot_clone_plan(
     canonical(CheckpointDigestKind::ClonePlan, value)
 }
 
-pub fn canonical_snapshot_receipt(
+pub fn canonical_checkpoint_receipt(
     receipt: &CheckpointReceipt,
-) -> molten_node_host::error::Result<CanonicalSnapshotArtifact> {
+) -> molten_node_host::error::Result<CanonicalCheckpointArtifact> {
     validate_checkpoint_receipt(receipt).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("snapshot receipt denied: {issues:?}"))
     })?;
@@ -245,7 +245,7 @@ fn parse_cohort_fact(value: &preserves::Value<preserves::IOValue>) -> molten_nod
     let value = molten_preserves_shell::value_to_iovalue(value);
     let fields = molten_preserves_shell::simple_record_fields(&value, "cohort-fact", COHORT_FACT_ARITY)?;
     let kind_text = molten_preserves_shell::required_string_field(&fields[0], "snapshot cohort fact kind")?;
-    let kind = CohortFactKind::parse(&kind_text).map_err(snapshot_parse_issue)?;
+    let kind = CohortFactKind::parse(&kind_text).map_err(checkpoint_parse_issue)?;
     let identity = molten_preserves_shell::required_content_ref_string(&fields[1], "snapshot cohort fact identity")?;
     Ok(CohortFact { kind, identity })
 }
@@ -256,11 +256,11 @@ fn parse_component(
     let value = molten_preserves_shell::value_to_iovalue(value);
     let fields = molten_preserves_shell::simple_record_fields(&value, "snapshot-component", SNAPSHOT_COMPONENT_ARITY)?;
     let kind_text = molten_preserves_shell::required_string_field(&fields[0], "snapshot component kind")?;
-    let kind = CheckpointComponentKind::parse(&kind_text).map_err(snapshot_parse_issue)?;
+    let kind = CheckpointComponentKind::parse(&kind_text).map_err(checkpoint_parse_issue)?;
     let identity = molten_preserves_shell::required_content_ref_string(&fields[1], "snapshot component identity")?;
     let root = parse_optional_root(&fields[2])?;
     let owner_text = molten_preserves_shell::required_string_field(&fields[3], "snapshot component owner")?;
-    let owner = ComponentOwner::parse(&owner_text).map_err(snapshot_parse_issue)?;
+    let owner = ComponentOwner::parse(&owner_text).map_err(checkpoint_parse_issue)?;
     Ok(CheckpointComponent {
         kind,
         identity,

@@ -12,10 +12,10 @@ pub fn nonce(label: &str) -> String {
 }
 
 /// Signs the canonical record of `authority`'s typed grant with the trusted operator key.
-pub fn sign_authority(authority: &mut molten::world_promotion::SignedPromotionAuthority) -> super::TestResult {
+pub fn sign_authority(authority: &mut molten::world_promotion::SignedRolloutAuthority) -> super::TestResult {
     let grant = authority.grant().map_err(|err| super::fail("typed grant", err))?;
-    let canonical = molten::world_promotion::canonical_promotion_grant(&grant)
-        .map_err(|err| super::fail("canonical grant", err))?;
+    let canonical =
+        molten::world_promotion::canonical_rollout_permit(&grant).map_err(|err| super::fail("canonical grant", err))?;
     authority.signer = hex::encode(signing_key().verifying_key().to_bytes());
     authority.signature = hex::encode(signing_key().sign(&canonical.bytes).to_bytes());
     Ok(())
@@ -31,13 +31,13 @@ fn sign_closure(closure: &mut molten::world_promotion::SignedIntentClosure) -> s
 
 fn write_authority(
     path: &std::path::Path,
-    authority: &molten::world_promotion::SignedPromotionAuthority,
+    authority: &molten::world_promotion::SignedRolloutAuthority,
 ) -> super::TestResult {
     let value = serde_json::to_value(authority).map_err(|err| super::fail("authority json", err))?;
     super::write(path, value)
 }
 
-fn read_authority(path: &std::path::Path) -> super::TestResult<molten::world_promotion::SignedPromotionAuthority> {
+fn read_authority(path: &std::path::Path) -> super::TestResult<molten::world_promotion::SignedRolloutAuthority> {
     serde_json::from_value(super::read(path)?).map_err(|err| super::fail("authority document", err))
 }
 
@@ -64,7 +64,7 @@ pub fn fixtures_naming_material(
     let operation_ref = super::reference("operation");
     let intent_ref = super::reference_for_adapter(material_adapter)?;
     let candidate = super::reference("candidate");
-    let mut authority = molten::world_promotion::SignedPromotionAuthority {
+    let mut authority = molten::world_promotion::SignedRolloutAuthority {
         schema: molten::world_promotion::WORLD_PROMOTION_GRANT_SCHEMA.to_string(),
         action: "promote".to_string(),
         branch_id: "release".to_string(),
@@ -133,7 +133,7 @@ pub fn resign_authority(path: &std::path::Path, admitted: bool) -> super::TestRe
 /// Edits the grant at `path` with `edit`, re-signs it, and writes it back.
 pub fn edit_authority(
     path: &std::path::Path,
-    edit: impl FnOnce(&mut molten::world_promotion::SignedPromotionAuthority),
+    edit: impl FnOnce(&mut molten::world_promotion::SignedRolloutAuthority),
 ) -> super::TestResult {
     let mut authority = read_authority(path)?;
     edit(&mut authority);

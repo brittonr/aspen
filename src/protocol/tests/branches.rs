@@ -4,29 +4,29 @@ use super::*;
 
 #[test]
 fn protocol_session_gate_denies_ambiguous_branch_replay() {
-    let empty_left = ProtocolBranchInput {
+    let empty_left = BranchInput {
         label: "left".to_string(),
         steps: Vec::new(),
     };
-    let empty_right = ProtocolBranchInput {
+    let empty_right = BranchInput {
         label: "right".to_string(),
         steps: Vec::new(),
     };
-    let global = protocol_global_choice_value(&ProtocolChoiceInput {
+    let global = protocol_global_choice_value(&ChoiceInput {
         decider: "client".to_string(),
         branches: vec![empty_left, empty_right],
     })
     .expect("ambiguous choice global");
-    let manifest_value = protocol_manifest_value(&ProtocolManifestInput {
+    let manifest_value = protocol_manifest_value(&ExchangeManifestInput {
         protocol_id: "proto:ambiguous-choice".to_string(),
         roles: vec!["client".to_string(), "server".to_string()],
         labels: vec!["left".to_string(), "right".to_string()],
         payloads: vec![
-            ProtocolPayloadInput {
+            PayloadInput {
                 tag: "left".to_string(),
                 schema_ref: test_ref("left-schema"),
             },
-            ProtocolPayloadInput {
+            PayloadInput {
                 tag: "right".to_string(),
                 schema_ref: test_ref("right-schema"),
             },
@@ -40,7 +40,7 @@ fn protocol_session_gate_denies_ambiguous_branch_replay() {
     let install = install_protocol_manifest_value(&manifest_value).expect("install ambiguous choice");
     let client =
         start_protocol_session(&install, "client", "session:ambiguous", auth(), resources()).expect("client state");
-    let branch = choose_protocol_branch(ProtocolBranchOperationInput {
+    let branch = choose_protocol_branch(BranchOperationInput {
         state: client.value.clone(),
         label: "left".to_string(),
         authority_refs: auth(),
@@ -48,7 +48,7 @@ fn protocol_session_gate_denies_ambiguous_branch_replay() {
         carrier_refs: Vec::new(),
     })
     .expect("choose branch");
-    let gate = gate_protocol_session_lifecycle(ProtocolSessionGateInput {
+    let gate = gate_protocol_session_lifecycle(LifecycleGateInput {
         install_receipt: install.value,
         initial_states: vec![client.value],
         operation_receipts: vec![branch.receipt.value],
@@ -71,7 +71,7 @@ fn protocol_session_gate_accepts_generated_branch_offer_trace() {
         start_protocol_session(&install, "client", "session:branch-gate", auth(), resources()).expect("client state");
     let server =
         start_protocol_session(&install, "server", "session:branch-gate", auth(), resources()).expect("server state");
-    let branch = choose_protocol_branch(ProtocolBranchOperationInput {
+    let branch = choose_protocol_branch(BranchOperationInput {
         state: client.value.clone(),
         label: "left".to_string(),
         authority_refs: auth(),
@@ -79,7 +79,7 @@ fn protocol_session_gate_accepts_generated_branch_offer_trace() {
         carrier_refs: Vec::new(),
     })
     .expect("choose branch");
-    let offer = offer_protocol_branch(ProtocolBranchOperationInput {
+    let offer = offer_protocol_branch(BranchOperationInput {
         state: server.value.clone(),
         label: "left".to_string(),
         authority_refs: auth(),
@@ -89,7 +89,7 @@ fn protocol_session_gate_accepts_generated_branch_offer_trace() {
     .expect("offer branch");
     let branch_next = branch.next_state.clone().expect("branch next");
     let offer_next = offer.next_state.clone().expect("offer next");
-    let send = send_protocol_message(ProtocolSendInput {
+    let send = send_protocol_message(SendStepInput {
         state: branch_next.value.clone(),
         to_role: "server".to_string(),
         label: "left".to_string(),
@@ -101,7 +101,7 @@ fn protocol_session_gate_accepts_generated_branch_offer_trace() {
     })
     .expect("branch send");
     let message = send.message.clone().expect("branch message");
-    let receive = receive_protocol_message(ProtocolReceiveInput {
+    let receive = receive_protocol_message(ReceiveStepInput {
         state: offer_next.value.clone(),
         message: message.value.clone(),
         authority_refs: auth(),
@@ -109,7 +109,7 @@ fn protocol_session_gate_accepts_generated_branch_offer_trace() {
         carrier_refs: Vec::new(),
     })
     .expect("branch receive");
-    let gate = gate_protocol_session_lifecycle(ProtocolSessionGateInput {
+    let gate = gate_protocol_session_lifecycle(LifecycleGateInput {
         install_receipt: install.value,
         initial_states: vec![client.value, server.value],
         operation_receipts: vec![
@@ -135,40 +135,40 @@ fn protocol_session_gate_accepts_generated_branch_offer_trace() {
 
 /// Installs a client-decided left/right branch protocol with one client-to-server message per
 /// branch.
-fn branch_gate_install() -> ProtocolInstallReceipt {
-    let left = ProtocolBranchInput {
+fn branch_gate_install() -> InstallReceipt {
+    let left = BranchInput {
         label: "left".to_string(),
-        steps: vec![ProtocolCommInput {
+        steps: vec![CommInput {
             from_role: "client".to_string(),
             to_role: "server".to_string(),
             label: "left".to_string(),
             payload_tag: "left".to_string(),
         }],
     };
-    let right = ProtocolBranchInput {
+    let right = BranchInput {
         label: "right".to_string(),
-        steps: vec![ProtocolCommInput {
+        steps: vec![CommInput {
             from_role: "client".to_string(),
             to_role: "server".to_string(),
             label: "right".to_string(),
             payload_tag: "right".to_string(),
         }],
     };
-    let global = protocol_global_choice_value(&ProtocolChoiceInput {
+    let global = protocol_global_choice_value(&ChoiceInput {
         decider: "client".to_string(),
         branches: vec![left, right],
     })
     .expect("branch global");
-    let manifest_value = protocol_manifest_value(&ProtocolManifestInput {
+    let manifest_value = protocol_manifest_value(&ExchangeManifestInput {
         protocol_id: "proto:branch-gate".to_string(),
         roles: vec!["client".to_string(), "server".to_string()],
         labels: vec!["left".to_string(), "right".to_string()],
         payloads: vec![
-            ProtocolPayloadInput {
+            PayloadInput {
                 tag: "left".to_string(),
                 schema_ref: test_ref("left-schema"),
             },
-            ProtocolPayloadInput {
+            PayloadInput {
                 tag: "right".to_string(),
                 schema_ref: test_ref("right-schema"),
             },
@@ -187,7 +187,7 @@ fn bad_payload_tag_and_replay_deny() {
     let lifecycle = request_response_lifecycle().expect("lifecycle");
     let server = lifecycle.initial_states[1].clone();
     let request = lifecycle.operations[0].message.as_ref().expect("request").clone();
-    let bad_message = protocol_message_value(&ProtocolMessageInput {
+    let bad_message = protocol_message_value(&ExchangeMessageInput {
         protocol_ref: request.protocol_ref,
         session_id: request.session_id,
         from_role: request.from_role,
@@ -199,7 +199,7 @@ fn bad_payload_tag_and_replay_deny() {
         evidence_refs: Vec::new(),
     })
     .expect("bad tag message");
-    let bad = receive_protocol_message(ProtocolReceiveInput {
+    let bad = receive_protocol_message(ReceiveStepInput {
         state: server.value,
         message: bad_message,
         authority_refs: auth(),
@@ -210,7 +210,7 @@ fn bad_payload_tag_and_replay_deny() {
     assert_eq!(bad.decision, "deny");
 
     let after_receive = lifecycle.operations[1].next_state.as_ref().expect("next state").clone();
-    let replay = receive_protocol_message(ProtocolReceiveInput {
+    let replay = receive_protocol_message(ReceiveStepInput {
         state: after_receive.value,
         message: request.value,
         authority_refs: auth(),
@@ -223,39 +223,39 @@ fn bad_payload_tag_and_replay_deny() {
 
 #[test]
 fn branch_choice_and_offer_follow_projected_state() {
-    let left = ProtocolBranchInput {
+    let left = BranchInput {
         label: "left".to_string(),
-        steps: vec![ProtocolCommInput {
+        steps: vec![CommInput {
             from_role: "client".to_string(),
             to_role: "server".to_string(),
             label: "left".to_string(),
             payload_tag: "left".to_string(),
         }],
     };
-    let right = ProtocolBranchInput {
+    let right = BranchInput {
         label: "right".to_string(),
-        steps: vec![ProtocolCommInput {
+        steps: vec![CommInput {
             from_role: "client".to_string(),
             to_role: "server".to_string(),
             label: "right".to_string(),
             payload_tag: "right".to_string(),
         }],
     };
-    let global = protocol_global_choice_value(&ProtocolChoiceInput {
+    let global = protocol_global_choice_value(&ChoiceInput {
         decider: "client".to_string(),
         branches: vec![left, right],
     })
     .expect("choice global");
-    let manifest_value = protocol_manifest_value(&ProtocolManifestInput {
+    let manifest_value = protocol_manifest_value(&ExchangeManifestInput {
         protocol_id: "proto:choice".to_string(),
         roles: vec!["client".to_string(), "server".to_string()],
         labels: vec!["left".to_string(), "right".to_string()],
         payloads: vec![
-            ProtocolPayloadInput {
+            PayloadInput {
                 tag: "left".to_string(),
                 schema_ref: test_ref("left-schema"),
             },
-            ProtocolPayloadInput {
+            PayloadInput {
                 tag: "right".to_string(),
                 schema_ref: test_ref("right-schema"),
             },
@@ -270,7 +270,7 @@ fn branch_choice_and_offer_follow_projected_state() {
     assert_eq!(install.decision, "pass");
     let client = start_protocol_session(&install, "client", "session:choice", auth(), resources()).expect("client");
     let server = start_protocol_session(&install, "server", "session:choice", auth(), resources()).expect("server");
-    let branch = choose_protocol_branch(ProtocolBranchOperationInput {
+    let branch = choose_protocol_branch(BranchOperationInput {
         state: client.value,
         label: "left".to_string(),
         authority_refs: auth(),
@@ -279,7 +279,7 @@ fn branch_choice_and_offer_follow_projected_state() {
     })
     .expect("choose branch");
     assert_eq!(branch.decision, "pass");
-    let offer = offer_protocol_branch(ProtocolBranchOperationInput {
+    let offer = offer_protocol_branch(BranchOperationInput {
         state: server.value,
         label: "left".to_string(),
         authority_refs: auth(),

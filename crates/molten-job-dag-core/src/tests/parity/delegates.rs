@@ -11,8 +11,8 @@ const DELIVERY: DeliveryBinding<'static> = DeliveryBinding {
     operation_ref: "blake3:4bf6af13773e43673c7898a51158fb3b0e0ee0820c8eff822b0dd10cbf4b02dd",
 };
 
-fn request(flow: &Flow) -> JobWorkerRequest {
-    let value = job_worker_request_value(JobWorkerRequestValueInput {
+fn request(flow: &Flow) -> WorkerRequest {
+    let value = worker_request_value(WorkerRequestValueInput {
         job_ref: &flow.dag.job_ref,
         target_peer: "peer:parity",
         stage_ids: &ids(&["source", "map"]),
@@ -26,16 +26,16 @@ fn request(flow: &Flow) -> JobWorkerRequest {
         evidence_refs: &[r("parity-sync-receipt"), flow.admission.receipt_ref.clone()],
     })
     .expect("worker request value");
-    parse_job_worker_request_value(&value, &CanonicalOrder).expect("worker request")
+    parse_worker_request_value(&value, &CanonicalOrder).expect("worker request")
 }
 
-fn status(request: &JobWorkerRequest, state: &str, execution_receipt_ref: Option<&str>) -> String {
+fn status(request: &WorkerRequest, state: &str, execution_receipt_ref: Option<&str>) -> String {
     let checks: &[(&str, &str)] = if execution_receipt_ref.is_some() {
         &[("execution-pass", "pass")]
     } else {
         &[("delivery-received", "pass")]
     };
-    let value = job_worker_status_value(WorkerStatusValueInput {
+    let value = worker_status_value(WorkerStatusValueInput {
         request,
         delivery: DELIVERY,
         state,
@@ -47,12 +47,12 @@ fn status(request: &JobWorkerRequest, state: &str, execution_receipt_ref: Option
     canonical_hash(&value)
 }
 
-fn result(request: &JobWorkerRequest, execution_receipt_ref: &str) -> JobWorkerResult {
+fn result(request: &WorkerRequest, execution_receipt_ref: &str) -> WorkerResult {
     let stage_receipts = vec![
         ("source".to_string(), r("parity-worker-stage-source")),
         ("map".to_string(), r("parity-worker-stage-map")),
     ];
-    let value = job_worker_result_value(WorkerResultValueInput {
+    let value = worker_result_value(WorkerResultValueInput {
         decision: "pass",
         request,
         execution_receipt_ref: Some(execution_receipt_ref),
@@ -64,12 +64,12 @@ fn result(request: &JobWorkerRequest, execution_receipt_ref: &str) -> JobWorkerR
         checks: &[("execution-pass", "pass")],
     })
     .expect("worker result value");
-    parse_job_worker_result_value(&value).expect("worker result")
+    parse_worker_result_value(&value).expect("worker result")
 }
 
-fn schedule(flow: &Flow, request: &JobWorkerRequest, receipt_ref: &str, result_ref: &str) -> JobWorkerScheduleReceipt {
+fn schedule(flow: &Flow, request: &WorkerRequest, receipt_ref: &str, result_ref: &str) -> WorkerScheduleReceipt {
     let refs = [r("parity-sync-receipt"), result_ref.to_string()];
-    let value = job_worker_schedule_receipt_value(JobWorkerScheduleReceiptValueInput {
+    let value = worker_schedule_receipt_value(WorkerScheduleReceiptValueInput {
         operation: "worker-schedule-local",
         decision: "pass",
         job_ref: &flow.dag.job_ref,
@@ -91,7 +91,7 @@ fn schedule(flow: &Flow, request: &JobWorkerRequest, receipt_ref: &str, result_r
         checks: &[("worker-result-bound", "pass")],
     })
     .expect("schedule receipt value");
-    parse_job_worker_schedule_receipt_value(&value).expect("schedule receipt")
+    parse_worker_schedule_receipt_value(&value).expect("schedule receipt")
 }
 
 #[test]
@@ -100,7 +100,7 @@ pub(super) fn worker_records_match_base() {
     let flow = flow();
     let request = request(&flow);
     pin("worker_request.request_ref", &request.request_ref);
-    let assignment = canonical_hash(&job_worker_assignment_value(&request, DELIVERY));
+    let assignment = canonical_hash(&worker_assignment_value(&request, DELIVERY));
     pin("worker_assignment", &assignment);
     let received = status(&request, "received", None);
     pin("worker_status.received", &received);
@@ -121,7 +121,7 @@ pub(super) fn worker_records_match_base() {
         diagnostics: &[],
         checks: &[("execution-pass", "pass")],
     };
-    let receipt_ref = canonical_hash(&job_worker_receipt_value(pass).expect("worker receipt"));
+    let receipt_ref = canonical_hash(&worker_receipt_value(pass).expect("worker receipt"));
     pin("worker_receipt.pass", &receipt_ref);
     let denied = ids(&["parity worker denied"]);
     let deny = WorkerReceiptValueInput {
@@ -136,7 +136,7 @@ pub(super) fn worker_records_match_base() {
     };
     pin(
         "worker_receipt.deny_no_request",
-        &canonical_hash(&job_worker_receipt_value(deny).expect("deny receipt")),
+        &canonical_hash(&worker_receipt_value(deny).expect("deny receipt")),
     );
 }
 
@@ -151,7 +151,7 @@ pub(super) fn worker_schedule_and_replay_match_base() {
     let schedule = schedule(&flow, &request, worker_receipt_ref, &result.result_ref);
     pin("worker_schedule.receipt_ref", &schedule.receipt_ref);
     let stage_order = ids(&["source", "map"]);
-    let pass = JobWorkerScheduleReplayInput {
+    let pass = WorkerScheduleReplayInput {
         schedule: &schedule,
         request: &request,
         result: Some(&result),
@@ -162,13 +162,12 @@ pub(super) fn worker_schedule_and_replay_match_base() {
     let report = validate_worker_schedule_replay(pass).expect("replay");
     pin(&format!("worker_replay.pass.{}", report.decision), &report.replay_ref);
     let reversed = ids(&["map", "source"]);
-    let reordered = JobWorkerScheduleReplayInput {
+    let reordered = WorkerScheduleReplayInput {
         expected_stage_order: &reversed,
         ..pass
     };
     let report = validate_worker_schedule_replay(reordered).expect("reordered replay");
     pin(&format!("worker_replay.reordered.{}", report.decision), &report.replay_ref);
-    let report =
-        validate_worker_schedule_replay(JobWorkerScheduleReplayInput { result: None, ..pass }).expect("replay");
+    let report = validate_worker_schedule_replay(WorkerScheduleReplayInput { result: None, ..pass }).expect("replay");
     pin(&format!("worker_replay.no_result.{}", report.decision), &report.replay_ref);
 }

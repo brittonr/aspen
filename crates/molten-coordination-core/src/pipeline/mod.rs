@@ -19,12 +19,12 @@ use crate::roster::CommandScreen;
 /// preserved; a passing mutation samples the clock port once, commits through the control registry,
 /// and only then reflects its status assertion. `screen` classifies commands the control registry
 /// cannot parse.
-pub fn apply_coordination_request<C: CoordinationClockPort>(
-    runtime: &mut crate::machine::CoordinationRuntime<C>,
+pub fn apply_control_request<C: CoordinationClockPort>(
+    runtime: &mut crate::machine::ControlRuntime<C>,
     request_value: &molten_preserves_core::model::PackedValue,
     screen: &dyn CommandScreen,
-) -> Result<crate::machine::CoordinationApplyResult, crate::machine::RuntimeError<C::Error>> {
-    let request = crate::petition::parse_coordination_request(request_value)?;
+) -> Result<crate::machine::ControlApplyResult, crate::machine::RuntimeError<C::Error>> {
+    let request = crate::petition::parse_control_request(request_value)?;
     let current_snapshot = crate::capture::snapshot_from_state(&runtime.state)?;
     if let Some(existing) = runtime.applied_operations.get(&request.operation_id_ref).cloned() {
         return Ok(refusal::replay_or_conflicting_duplicate(runtime, request, current_snapshot, existing)?);
@@ -35,7 +35,7 @@ pub fn apply_coordination_request<C: CoordinationClockPort>(
         return Ok(refusal::deny_result(runtime, request, current_snapshot, diagnostics, &["admission-gate", "fail"])?);
     }
     if request.operation == crate::vocab::OP_READ {
-        return Ok(observe::apply_coordination_read(runtime, request)?);
+        return Ok(observe::apply_control_read(runtime, request)?);
     }
     // A clock-port failure is an infrastructure error, not a decision: it returns the port's error
     // before any receipt or operation is recorded, so a retry with the same operation id samples
@@ -54,11 +54,11 @@ pub fn apply_coordination_request<C: CoordinationClockPort>(
 }
 
 pub(crate) struct EvidenceValuesInput<'a> {
-    pub(crate) request: &'a crate::petition::CoordinationRequest,
-    pub(crate) receipt: &'a crate::voucher::CoordinationReceipt,
+    pub(crate) request: &'a crate::petition::ControlRequest,
+    pub(crate) receipt: &'a crate::voucher::ControlReceipt,
     pub(crate) token: Option<&'a crate::tokens::FencingToken>,
-    pub(crate) snapshot: &'a crate::capture::CoordinationStateSnapshot,
-    pub(crate) assertions: &'a [crate::projection::CoordinationStatusAssertion],
+    pub(crate) snapshot: &'a crate::capture::ControlStateSnapshot,
+    pub(crate) assertions: &'a [crate::projection::ControlStatusAssertion],
     pub(crate) read: Option<&'a crate::roster::RaftReadReceipt>,
 }
 

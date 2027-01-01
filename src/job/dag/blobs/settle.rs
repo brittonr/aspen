@@ -17,14 +17,15 @@ pub(super) fn finish_run(
         .iter()
         .map(crate::codec::canonical_hash)
         .collect::<super::super::Result<Vec<_>>>()?;
-    let checks = molten_job_dag_core::outcomes::blob_ref_job_final_checks(
-        input.preflight,
-        input.is_content_verified,
-        input.output.is_some(),
-        !progress.receipts.pin_refs.is_empty(),
-        !input.cleanup_refs.is_empty(),
-    );
-    let receipt = molten_job_dag_core::outcomes::blob_ref_job_receipt_value(
+    let checks =
+        molten_job_dag_core::outcomes::blob_ref_final_checks(molten_job_dag_core::outcomes::BlobRefFinalChecksInput {
+            preflight: input.preflight,
+            is_content_verified: input.is_content_verified,
+            has_output: input.output.is_some(),
+            has_pins: !progress.receipts.pin_refs.is_empty(),
+            has_cleanup: !input.cleanup_refs.is_empty(),
+        });
+    let receipt = molten_job_dag_core::outcomes::blob_ref_receipt_value(
         molten_job_dag_core::outcomes::BlobRefReceiptValueInput {
             decision,
             submission: &progress.submission,

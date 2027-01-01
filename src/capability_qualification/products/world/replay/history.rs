@@ -5,9 +5,9 @@ const STEP_SCHEMA_LABEL: &str = "molten.runtime-step.v1";
 
 /// The recorded world: its commits in the source node store and its trace.
 pub(super) struct Recording {
-    pub(super) store: crate::world_commit::LocalWorldCommitStore,
+    pub(super) store: crate::world_commit::LocalRevisionArchive,
     pub(super) initial: super::super::runtime::CommittedState,
-    pub(super) commits: Vec<crate::world_commit::CanonicalWorldCommit>,
+    pub(super) commits: Vec<crate::world_commit::CanonicalRevision>,
     pub(super) trace: molten_core::world_replay::PlaybackTransitionTrail,
     pub(super) inputs: std::collections::BTreeMap<String, crate::engine::RuntimeStep>,
 }
@@ -85,7 +85,7 @@ pub(super) fn boundary(
         super::super::runtime::reference("aspen qualification runtime-spine replay adapter cohort");
     let protection_profile_ref =
         super::super::runtime::reference("aspen qualification runtime-spine replay protection profile");
-    let inventory = crate::world_replay::runtime_replay_inventory(&crate::world_replay::RuntimeInventoryInput {
+    let inventory = crate::world_replay::runtime_playback_inventory(&crate::world_replay::RuntimeInventoryInput {
         profile_ref: trace.profile.profile_ref.as_str(),
         adapter_cohort_ref: &adapter_cohort_ref,
         protection_profile_ref: &protection_profile_ref,

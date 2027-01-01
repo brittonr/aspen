@@ -54,6 +54,6 @@ pub fn admit_handler_profile_for_manifest(
 pub fn bind_effect_profile_replay_evidence(
     input: EffectProfileReplayBindingInput,
 ) -> Result<EffectProfileReplayBinding> {
-    let binding = kernel(molten_capability_authority_core::actions::bind_effect_profile_replay_evidence(input))?;
+    let binding = kernel(molten_capability_authority_core::actions::bind_effect_profile_evidence(input))?;
     binding.try_map_value(|value| shell_value(&value))
 }

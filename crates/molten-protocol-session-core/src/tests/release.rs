@@ -37,7 +37,16 @@ fn input() -> Input {
     }
 }
 
-fn drain_input(transition: Transition, is_admitted: bool, is_speculative: bool) -> ShellDrainInput {
+#[octet::sealed_enum]
+#[derive(Clone, Copy)]
+enum DrainFixture {
+    AdmittedClean,
+    UnadmittedSpeculative,
+}
+
+fn drain_input(transition: Transition, fixture: DrainFixture) -> ShellDrainInput {
+    let is_admitted = matches!(fixture, DrainFixture::AdmittedClean);
+    let is_speculative = matches!(fixture, DrainFixture::UnadmittedSpeculative);
     let admitted = |byte| if is_admitted { refs(byte) } else { Vec::new() };
     ShellDrainInput {
         transition,
@@ -93,7 +102,8 @@ fn missing_explicit_evidence_and_malformed_messages_deny_without_outputs() {
 #[test]
 fn shell_drain_denies_pre_admission_mutation_and_missing_gates() {
     let transition = evaluate_transition(&input()).expect("transition");
-    let drained = drain_shell_outputs_after_gates(&drain_input(transition, false, true)).expect("drain");
+    let drained =
+        drain_shell_outputs_after_gates(&drain_input(transition, DrainFixture::UnadmittedSpeculative)).expect("drain");
     assert_eq!(drained.decision, DECISION_DENY);
     assert!(drained.diagnostics.iter().any(|diagnostic| diagnostic == "pre-admission-shell-mutation"));
     assert!(
@@ -109,7 +119,8 @@ fn shell_drain_denies_pre_admission_mutation_and_missing_gates() {
 fn replay_fixture_binds_transition_state_and_effect_refs() {
     let input = input();
     let transition = evaluate_transition(&input).expect("transition");
-    let drained = drain_shell_outputs_after_gates(&drain_input(transition.clone(), true, false)).expect("drain");
+    let drained =
+        drain_shell_outputs_after_gates(&drain_input(transition.clone(), DrainFixture::AdmittedClean)).expect("drain");
     assert_eq!(drained.decision, DECISION_PASS);
     let replay = replay_fixture_value(&input, &transition, &drained).expect("replay fixture");
     let fields = replay.symbol_record_fields("sans-io-replay-fixture-v1", 10).expect("replay fixture record");

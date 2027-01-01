@@ -9,7 +9,7 @@ pub use molten_dataspace_core::carrier::EnvelopeBoundary;
 pub use molten_dataspace_core::carrier::EnvelopeInput;
 pub use molten_dataspace_core::carrier::EvidenceRef;
 
-type MoltenError = molten_node_host::error::Failure;
+type Failure = molten_node_host::error::Failure;
 type Result<T> = molten_node_host::error::Result<T>;
 type RailContentRef = molten_preserves_shell::ContentRef;
 
@@ -31,7 +31,7 @@ pub trait EnvelopeTextBridge: Sized {
 }
 
 fn kernel_ref(reference: &RailContentRef) -> Result<ContentRef> {
-    ContentRef::parse(reference.as_str()).map_err(|error| MoltenError::invalid_harness(error.to_string()))
+    ContentRef::parse(reference.as_str()).map_err(|error| Failure::invalid_harness(error.to_string()))
 }
 
 impl EnvelopeTextBridge for Envelope {

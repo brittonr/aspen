@@ -8,7 +8,7 @@ const BLAKE3_HEX_LEN: usize = 64;
 #[derive(Eq)]
 #[derive(PartialEq)]
 #[octet::sealed_enum]
-pub enum ClusterPreCanaryError {
+pub enum ShadowCohortError {
     InvalidDigest {
         field: &'static str,
         value: String,
@@ -70,7 +70,7 @@ pub enum ClusterPreCanaryError {
     },
 }
 
-impl std::fmt::Display for ClusterPreCanaryError {
+impl std::fmt::Display for ShadowCohortError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidDigest { field, value } => {
@@ -142,7 +142,7 @@ impl std::fmt::Display for ClusterPreCanaryError {
     }
 }
 
-impl std::error::Error for ClusterPreCanaryError {}
+impl std::error::Error for ShadowCohortError {}
 
 /// Content-addressed specification of the shadow live-upgrade runtime under test.
 #[derive(Clone)]
@@ -158,7 +158,7 @@ pub struct ShadowRuntimeSpec {
 
 impl ShadowRuntimeSpec {
     /// Validate all four shadow-runtime artifact BLAKE3 digests fail-closed.
-    pub fn validate(&self) -> Result<(), ClusterPreCanaryError> {
+    pub fn validate(&self) -> Result<(), ShadowCohortError> {
         validate_hex_64("executable_extent_digest", &self.executable_extent_digest)?;
         validate_hex_64("spacewasm_module_digest", &self.spacewasm_module_digest)?;
         validate_hex_64("wasm_policy_digest", &self.wasm_policy_digest)?;
@@ -173,14 +173,14 @@ impl ShadowRuntimeSpec {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-pub struct ClusterSloThresholds {
+pub struct CohortSloThresholds {
     pub max_p99_latency_us: u64,
     pub max_error_rate_ppm: u64,
     pub min_availability_ppm: u64,
     pub max_linearizability_violations: u64,
 }
 
-impl Default for ClusterSloThresholds {
+impl Default for CohortSloThresholds {
     fn default() -> Self {
         Self {
             max_p99_latency_us: 25_000,
@@ -211,7 +211,7 @@ pub struct RecordedNodeTrace {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-pub struct ShadowNodeReplayObservation {
+pub struct ShadowNodePlaybackObservation {
     pub node_id: String,
     pub observed_shadow_state_hash: String,
     pub replayed_events: u64,
@@ -228,7 +228,7 @@ pub struct ShadowNodeReplayObservation {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-pub struct ClusterPreCanaryReplayReport {
+pub struct ShadowCohortPlaybackReport {
     pub schema_version: String,
     pub target_world_commit_digest: String,
     pub shadow_runtime: ShadowRuntimeSpec,
@@ -243,25 +243,25 @@ pub struct ClusterPreCanaryReplayReport {
     pub report_digest: String,
 }
 
-pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ClusterPreCanaryError> {
+pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowCohortError> {
     let is_valid = value.len() == BLAKE3_HEX_LEN
         && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
     if is_valid {
         Ok(())
     } else {
-        Err(ClusterPreCanaryError::InvalidDigest {
+        Err(ShadowCohortError::InvalidDigest {
             field,
             value: value.to_string(),
         })
     }
 }
 
-pub(super) fn validate_node_id(node_id: &str) -> Result<(), ClusterPreCanaryError> {
+pub(super) fn validate_node_id(node_id: &str) -> Result<(), ShadowCohortError> {
     let has_invalid_len = node_id.is_empty() || node_id.len() > super::MAX_NODE_ID_BYTES;
     let is_trimmed_ascii = node_id.is_ascii() && node_id.trim() == node_id;
     let has_control = node_id.bytes().any(|b| b.is_ascii_control());
     if has_invalid_len || !is_trimmed_ascii || has_control {
-        return Err(ClusterPreCanaryError::InvalidNodeId {
+        return Err(ShadowCohortError::InvalidNodeId {
             node_id: node_id.to_string(),
         });
     }

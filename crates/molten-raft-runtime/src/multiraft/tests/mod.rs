@@ -13,18 +13,15 @@ pub(super) const NODE_D: &str = "node-d";
 pub(super) const NODE_E: &str = "node-e";
 
 pub(super) fn dynamic_config(
-    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    group_id: molten_raft_core::multiraft::ConsensusGroupId,
     node_id: &str,
     voters: &[&str],
     learners: &[&str],
-) -> Result<super::MultiRaftGroupConfig, String> {
-    let routing_key = molten_raft_core::multiraft::MultiRaftRoutingKey::new(
-        group_id,
-        molten_raft_core::model::RaftEngineProfile::Dynamic,
-        1,
-    )
-    .map_err(|err| err.to_string())?;
-    Ok(super::MultiRaftGroupConfig {
+) -> Result<super::GroupConfig, String> {
+    let routing_key =
+        molten_raft_core::multiraft::GroupRoutingKey::new(group_id, molten_raft_core::model::EngineProfile::Dynamic, 1)
+            .map_err(|err| err.to_string())?;
+    Ok(super::GroupConfig {
         routing_key,
         node_id: node_id.to_owned(),
         group_name: format!("dyn-{}", group_id.as_label()),
@@ -38,14 +35,14 @@ pub(super) fn dynamic_config(
 }
 
 pub(super) fn static_config(
-    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
-    profile: molten_raft_core::model::RaftEngineProfile,
+    group_id: molten_raft_core::multiraft::ConsensusGroupId,
+    profile: molten_raft_core::model::EngineProfile,
     node_id: &str,
     voters: &[&str],
-) -> Result<super::MultiRaftGroupConfig, String> {
+) -> Result<super::GroupConfig, String> {
     let routing_key =
-        molten_raft_core::multiraft::MultiRaftRoutingKey::new(group_id, profile, 1).map_err(|err| err.to_string())?;
-    Ok(super::MultiRaftGroupConfig {
+        molten_raft_core::multiraft::GroupRoutingKey::new(group_id, profile, 1).map_err(|err| err.to_string())?;
+    Ok(super::GroupConfig {
         routing_key,
         node_id: node_id.to_owned(),
         group_name: format!("static-{}", group_id.as_label()),
@@ -58,7 +55,7 @@ pub(super) fn static_config(
     })
 }
 
-pub(super) fn auth_for(group_id: molten_raft_core::multiraft::MultiRaftGroupId) -> super::ReconfigAuthorization {
+pub(super) fn auth_for(group_id: molten_raft_core::multiraft::ConsensusGroupId) -> super::ReconfigAuthorization {
     super::ReconfigAuthorization {
         actor_id: "operator-alpha".to_owned(),
         capability_ref: crate::naming::labeled_ref("reconfig-cap", &group_id.as_label()),
@@ -68,7 +65,7 @@ pub(super) fn auth_for(group_id: molten_raft_core::multiraft::MultiRaftGroupId) 
 
 /// Deliver all queued frames between hosts until quiescence (bounded to prevent loops).
 pub(super) fn deliver_all(
-    hosts: &mut std::collections::BTreeMap<String, super::MultiRaftNodeHost>,
+    hosts: &mut std::collections::BTreeMap<String, super::GroupClusterManager>,
     initial: Vec<super::ScopedWireFrame>,
 ) -> Result<(), String> {
     let mut queue: std::collections::VecDeque<super::ScopedWireFrame> = initial.into_iter().collect();
@@ -92,8 +89,8 @@ pub(super) fn deliver_all(
 /// Elect `leader_id` on `group_id` via Pre-Vote + RequestVote; if `commit_noop` is true, also
 /// replicates and commits the election no-op entry.
 pub(super) fn elect_leader(
-    hosts: &mut std::collections::BTreeMap<String, super::MultiRaftNodeHost>,
-    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, super::GroupClusterManager>,
+    group_id: molten_raft_core::multiraft::ConsensusGroupId,
     leader_id: &str,
     commit_noop: bool,
 ) -> Result<(), String> {
@@ -144,14 +141,14 @@ pub(super) fn elect_leader(
 }
 
 pub(super) fn build_dynamic_cluster(
-    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    group_id: molten_raft_core::multiraft::ConsensusGroupId,
     voters: &[&str],
-) -> Result<std::collections::BTreeMap<String, super::MultiRaftNodeHost>, String> {
+) -> Result<std::collections::BTreeMap<String, super::GroupClusterManager>, String> {
     voters
         .iter()
         .map(|&node| {
-            let mut host = super::MultiRaftNodeHost::new(
-                crate::storage::MultiRaftRedbStore::in_memory().map_err(|err| err.to_string())?,
+            let mut host = super::GroupClusterManager::new(
+                crate::storage::GroupRedbStore::in_memory().map_err(|err| err.to_string())?,
             );
             let cfg = dynamic_config(group_id, node, voters, &[])?;
             let _ = host.register_group(cfg).map_err(|err| err.to_string())?;

@@ -37,13 +37,13 @@ fn test_envelope(id: &crate::identity::SecretId, version: u64, seed: u8) -> crat
     .expect("seal envelope")
 }
 
-fn sample_convergence_commands(id: &crate::identity::SecretId) -> alloc::vec::Vec<(u64, u64, VaultLogCommand)> {
+fn sample_convergence_commands(id: &crate::identity::SecretId) -> alloc::vec::Vec<(u64, u64, CatalogLogCommand)> {
     let env = test_envelope(id, 1, 0x11);
     let commit_hex = crate::identity::encoding::encode_lower_hex(&crate::threshold::compute_kek_commitment(
         test_kek(0x42).as_bytes(),
     ));
     alloc::vec![
-        (1, 1, VaultLogCommand::RegisterCustodianShare {
+        (1, 1, CatalogLogCommand::RegisterCustodianShare {
             custodian_id: alloc::string::String::from("alice"),
             share_index: 1,
             kek_epoch: 1,
@@ -51,14 +51,14 @@ fn sample_convergence_commands(id: &crate::identity::SecretId) -> alloc::vec::Ve
             actor: alloc::string::String::from("ops"),
             now_ms: 1_000,
         }),
-        (2, 1, VaultLogCommand::PutSecret {
+        (2, 1, CatalogLogCommand::PutSecret {
             id: id.clone(),
             envelope: env,
             acl: test_acl(),
             actor: alloc::string::String::from("ops"),
             now_ms: 2_000,
         }),
-        (3, 2, VaultLogCommand::RevokePrincipal {
+        (3, 2, CatalogLogCommand::RevokePrincipal {
             principal: alloc::string::String::from("uid:1001"),
             grant_id: None,
             actor: alloc::string::String::from("ops"),
@@ -68,16 +68,16 @@ fn sample_convergence_commands(id: &crate::identity::SecretId) -> alloc::vec::Ve
     ]
 }
 
-fn assert_stale_and_duplicate_commands_fail_closed(replica: &mut VaultStateMachine) {
+fn assert_stale_and_duplicate_commands_fail_closed(replica: &mut CatalogStateMachine) {
     let before = replica.clone();
-    let stale_cmd = VaultLogCommand::RevokePrincipal {
+    let stale_cmd = CatalogLogCommand::RevokePrincipal {
         principal: alloc::string::String::from("uid:2000"),
         grant_id: None,
         actor: alloc::string::String::from("ops"),
         reason: alloc::string::String::from("stale term"),
         now_ms: 4_000,
     };
-    let dup_cmd = VaultLogCommand::RevokePrincipal {
+    let dup_cmd = CatalogLogCommand::RevokePrincipal {
         principal: alloc::string::String::from("uid:2000"),
         grant_id: None,
         actor: alloc::string::String::from("ops"),
@@ -92,8 +92,8 @@ fn assert_stale_and_duplicate_commands_fail_closed(replica: &mut VaultStateMachi
 #[test]
 fn two_replicas_converge_identically_and_snapshot_restores_fail_closed() {
     let policy = ThresholdCustodyPolicy::two_of_four(["alice", "bob", "carol", "dave"]).expect("2-of-4 policy");
-    let mut replica_a = VaultStateMachine::new(policy.clone()).expect("replica a");
-    let mut replica_b = VaultStateMachine::new(policy).expect("replica b");
+    let mut replica_a = CatalogStateMachine::new(policy.clone()).expect("replica a");
+    let mut replica_b = CatalogStateMachine::new(policy).expect("replica b");
 
     let id = crate::identity::SecretId::parse("shared/postgres/password").expect("secret id");
     for (idx, term, cmd) in sample_convergence_commands(&id) {
@@ -109,11 +109,11 @@ fn two_replicas_converge_identically_and_snapshot_restores_fail_closed() {
     assert_stale_and_duplicate_commands_fail_closed(&mut replica_a);
 
     let snap = replica_a.snapshot();
-    let restored = VaultStateMachine::restore(snap.clone()).expect("restore valid snapshot");
+    let restored = CatalogStateMachine::restore(snap.clone()).expect("restore valid snapshot");
     assert_eq!(restored, replica_a);
 
     let mut tampered = snap;
     tampered.state_digest_blake3 =
         alloc::string::String::from("0000000000000000000000000000000000000000000000000000000000000000");
-    assert!(VaultStateMachine::restore(tampered).is_err());
+    assert!(CatalogStateMachine::restore(tampered).is_err());
 }

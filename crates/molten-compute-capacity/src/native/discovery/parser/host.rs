@@ -1,6 +1,6 @@
 pub(super) fn parse_meminfo(
     text: &str,
-) -> molten_transport_fabric::fabric::FabricPortResult<(super::super::MemoryInventory, u64)> {
+) -> molten_transport_fabric::fabric::BoundaryResult<(super::super::MemoryInventory, u64)> {
     let mut total_bytes = 0_u64;
     let mut available_bytes = 0_u64;
     let mut free_bytes = 0_u64;
@@ -18,7 +18,7 @@ pub(super) fn parse_meminfo(
         }
     }
     if total_bytes == 0 {
-        return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+        return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
             "host /proc/meminfo missing or reported zero MemTotal",
         ));
     }

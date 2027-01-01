@@ -8,7 +8,7 @@ pub(in super::super) struct TargetScan {
     pub(in super::super) has_executable_artifacts: bool,
     pub(in super::super) closure_refs: Vec<String>,
     pub(in super::super) stage_order: Vec<String>,
-    pub(in super::super) stage_verdicts: Vec<super::super::JobAdmissionStageVerdict>,
+    pub(in super::super) stage_verdicts: Vec<super::super::AdmissionStageVerdict>,
 }
 
 struct StageScanInput<'a> {
@@ -110,7 +110,7 @@ fn scan_stage(
         stage_diagnostics.push(format!("stage {} lacks artifact-backed executable operation", input.node_id));
     }
     diagnostics.extend_cloned_items(&stage_diagnostics);
-    let verdict = super::super::JobAdmissionStageVerdict {
+    let verdict = super::super::AdmissionStageVerdict {
         stage_id: input.node_id.to_string(),
         decision: if stage_diagnostics.is_empty() { "pass" } else { "deny" }.to_string(),
         diagnostics: stage_diagnostics,
@@ -139,7 +139,7 @@ fn selected_stage_set(
     dag: &super::super::JobDag,
     requested: &[String],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-    stage_verdicts: &mut impl crate::bounded::VecSink<super::super::JobAdmissionStageVerdict>,
+    stage_verdicts: &mut impl crate::bounded::VecSink<super::super::AdmissionStageVerdict>,
 ) -> super::super::Result<super::super::OrderedSet<String>> {
     let known = dag.nodes.iter().map(|node| node.id.clone()).collect::<super::super::OrderedSet<_>>();
     if requested.is_empty() {
@@ -159,7 +159,7 @@ fn selected_stage_set(
 fn record_unknown_stage(
     stage_id: &str,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-    stage_verdicts: &mut impl crate::bounded::VecSink<super::super::JobAdmissionStageVerdict>,
+    stage_verdicts: &mut impl crate::bounded::VecSink<super::super::AdmissionStageVerdict>,
 ) -> super::super::Result<()> {
     let diagnostic = format!("unknown selected stage {stage_id}");
     super::super::bridge::fields::push_bounded(
@@ -168,7 +168,7 @@ fn record_unknown_stage(
         super::super::bridge::fields::MAX_JOB_REFS,
         "job admission diagnostics",
     )?;
-    let verdict = super::super::JobAdmissionStageVerdict {
+    let verdict = super::super::AdmissionStageVerdict {
         stage_id: stage_id.to_string(),
         decision: "deny".to_string(),
         diagnostics: vec![diagnostic],

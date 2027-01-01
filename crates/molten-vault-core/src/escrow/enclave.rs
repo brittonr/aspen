@@ -165,7 +165,7 @@ pub fn verify_hardware_attestation(
 
 /// Request evaluated against the `<= 15m` hardware-attested ephemeral lease ceiling.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct EphemeralVaultLeaseRequest {
+pub struct EphemeralLeaseRequest {
     pub principal: alloc::string::String,
     pub requested_ttl_secs: u64,
     pub is_standing_credential: bool,
@@ -184,8 +184,8 @@ pub struct EphemeralVaultLeaseRequest {
 /// Returns [`crate::identity::SecretError::Unauthorized`] or
 /// [`crate::identity::SecretError::Validation`].
 // r[impl molten.authority.ephemeral_hardware_attested_leases]
-pub fn validate_ephemeral_vault_lease_request(
-    request: &EphemeralVaultLeaseRequest,
+pub fn validate_ephemeral_lease_request(
+    request: &EphemeralLeaseRequest,
     attestation_verifier: &dyn HardwareAttestationVerifierPort,
 ) -> core::result::Result<VerifiedHardwareAttestation, crate::identity::SecretError> {
     crate::identity::validate_slug("lease.principal", &request.principal)?;

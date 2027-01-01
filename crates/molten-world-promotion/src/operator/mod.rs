@@ -30,7 +30,7 @@ pub fn deny_reservation<S: WorldPromotionTransactionPort>(
     let requested = RolloutPermitTarget::DenyReservation {
         reservation_ref: input.reservation_ref.clone(),
     };
-    let validated_head = authorize(&*input.store, "deny", OperatorRequest {
+    let validated_head = authorize(&*input.store, "deny", ActionRequest {
         grant: input.operator,
         requested: &requested,
         reservation: &reservation,
@@ -46,7 +46,7 @@ pub fn deny_reservation<S: WorldPromotionTransactionPort>(
         ));
     }
     let denied = denied_reservation(&reservation);
-    input.store.apply_operator_mutation(&WorldOperatorMutation {
+    input.store.apply_operator_mutation(&OperatorMutation {
         grant: input.operator.clone(),
         validated_head,
         reservation: Some(denied.clone()),
@@ -83,7 +83,7 @@ pub fn plan_retry_for_reservation<S: WorldPromotionTransactionPort>(
         reservation_ref: input.reservation_ref.clone(),
         attempt_ref: input.attempt_ref.clone(),
     };
-    let validated_head = authorize(&*input.store, "retry", OperatorRequest {
+    let validated_head = authorize(&*input.store, "retry", ActionRequest {
         grant: input.operator,
         requested: &requested,
         reservation: &reservation,
@@ -102,7 +102,7 @@ pub fn plan_retry_for_reservation<S: WorldPromotionTransactionPort>(
     let retry = plan_rollout_retry(&plan, &reservation, &attempt, input.next_attempt_ref, duplicate_risk).map_err(
         |issues| molten_node_host::error::Failure::invalid_harness(format!("world retry denied: {issues:?}")),
     )?;
-    input.store.apply_operator_mutation(&WorldOperatorMutation {
+    input.store.apply_operator_mutation(&OperatorMutation {
         grant: input.operator.clone(),
         validated_head,
         reservation: None,
@@ -141,7 +141,7 @@ pub fn abandon_uncertain_for_attempt<S: WorldPromotionTransactionPort>(
         reservation_ref: attempt.reservation_ref.clone(),
         attempt_ref: input.attempt_ref.clone(),
     };
-    let validated_head = authorize(&*input.store, "abandon", OperatorRequest {
+    let validated_head = authorize(&*input.store, "abandon", ActionRequest {
         grant: input.operator,
         requested: &requested,
         reservation: &reservation,
@@ -156,7 +156,7 @@ pub fn abandon_uncertain_for_attempt<S: WorldPromotionTransactionPort>(
     let abandonment = abandon_uncertain_attempt(&plan, &reservation, &attempt, unknown_outcome).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("world abandon denied: {issues:?}"))
     })?;
-    input.store.apply_operator_mutation(&WorldOperatorMutation {
+    input.store.apply_operator_mutation(&OperatorMutation {
         grant: input.operator.clone(),
         validated_head,
         reservation: Some(abandonment.reservation.clone()),
@@ -165,7 +165,7 @@ pub fn abandon_uncertain_for_attempt<S: WorldPromotionTransactionPort>(
     Ok(abandonment)
 }
 
-struct OperatorRequest<'a> {
+struct ActionRequest<'a> {
     grant: &'a RolloutPermit,
     requested: &'a RolloutPermitTarget,
     reservation: &'a RolloutReleaseReservation,
@@ -178,7 +178,7 @@ struct OperatorRequest<'a> {
 fn authorize<S: WorldPromotionTransitionPort>(
     store: &S,
     label: &str,
-    request: OperatorRequest<'_>,
+    request: ActionRequest<'_>,
 ) -> molten_node_host::error::Result<molten_core::world_head::TipState> {
     let live = store.observe_live(&request.plan.after.branch_id, &request.grant.nonce)?;
     validate_admin_authority(RolloutAdminAuthorityInput {
@@ -218,8 +218,8 @@ fn rebuild_committed_plan<S: WorldPromotionCommitPort>(
         molten_node_host::error::Failure::invalid_harness(format!("world original plan cannot be rebuilt: {issues:?}"))
     })?;
     let is_committed = match store.read_promotion_identity(&plan.operation_ref)? {
-        Some(StoredPromotionIdentity::Current(identity)) => identity == plan.identity,
-        Some(StoredPromotionIdentity::Legacy { plan_ref, .. }) => plan_ref == plan.plan_ref,
+        Some(StoredRolloutIdentity::Current(identity)) => identity == plan.identity,
+        Some(StoredRolloutIdentity::Legacy { plan_ref, .. }) => plan_ref == plan.plan_ref,
         None => false,
     };
     if is_committed {

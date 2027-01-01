@@ -12,8 +12,8 @@ const COORDINATION_NAMESPACE_PREFIX: &str = "coordination";
 
 /// The current status of one key of one primitive.
 pub fn status_fact_for(
-    state: &crate::committed::CoordinationState,
-    manifest: &crate::charter::CoordinationServiceManifest,
+    state: &crate::committed::ControlState,
+    manifest: &crate::charter::ControlServiceManifest,
     service: &str,
     key: &str,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
@@ -64,8 +64,8 @@ pub fn status_fact_for(
 }
 
 fn membership_status_fact(
-    state: &crate::committed::CoordinationState,
-    manifest: &crate::charter::CoordinationServiceManifest,
+    state: &crate::committed::ControlState,
+    manifest: &crate::charter::ControlServiceManifest,
     service: &str,
     key: &str,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
@@ -93,7 +93,12 @@ fn membership_status_fact(
                 ])
             },
             |barrier| {
-                let status = molten_preserves_core::build::string(crate::capture::barrier_status(barrier.is_released));
+                let status =
+                    molten_preserves_core::build::string(crate::capture::barrier_status(if barrier.is_released {
+                        crate::capture::BarrierReleaseState::Released
+                    } else {
+                        crate::capture::BarrierReleaseState::Waiting
+                    }));
                 molten_preserves_core::build::record("barrier", vec![
                     molten_preserves_core::build::string(key),
                     status,
@@ -115,12 +120,12 @@ fn membership_status_fact(
                 ])
             },
         )),
-        _ => Err(crate::denial::CoordinationError::Denied("unsupported coordination status service")),
+        _ => Err(crate::denial::ControlError::Denied("unsupported coordination status service")),
     }
 }
 
 /// The control-registry namespace of one primitive service.
-pub fn coordination_namespace(service: &str) -> String {
+pub fn control_namespace(service: &str) -> String {
     format!("{COORDINATION_NAMESPACE_PREFIX}:{service}")
 }
 
@@ -172,9 +177,9 @@ pub fn engine_status_fact(
 /// Admission diagnostics: undeclared service, missing evidence, missing operation id, a local-stale
 /// or linearizable mode the in-process runtime cannot honour, and the active engine epoch gate.
 pub(crate) fn collect_admission_diagnostics(
-    manifest: &crate::charter::CoordinationServiceManifest,
+    manifest: &crate::charter::ControlServiceManifest,
     raft: &crate::roster::ControlRegistryRuntime,
-    request: &crate::petition::CoordinationRequest,
+    request: &crate::petition::ControlRequest,
     diagnostics: &mut impl VecSink<String>,
 ) -> crate::denial::Result<()> {
     let mut sink = molten_preserves_core::bounded::DiagnosticSink::new(

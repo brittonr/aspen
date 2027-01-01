@@ -18,7 +18,7 @@ pub fn set_release_channel_with_root_and_chunk_store(
     validate_release_channel_update_input(input)?;
     let artifact = read_artifact_with_root(root, &input.snapshot_ref)?;
     if artifact.kind != RELEASE_SNAPSHOT_ARTIFACT_KIND {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "release channel target {} is {}, expected {RELEASE_SNAPSHOT_ARTIFACT_KIND}",
             input.snapshot_ref, artifact.kind
         )));

@@ -29,7 +29,7 @@ pub(super) fn assignment_value(assignment: &crate::RoleAssignment) -> Value {
     ])
 }
 
-fn decode_assignment(value: &Value) -> molten_transport_fabric::fabric::FabricPortResult<crate::RoleAssignment> {
+fn decode_assignment(value: &Value) -> molten_transport_fabric::fabric::BoundaryResult<crate::RoleAssignment> {
     let values = fields(value, ASSIGNMENT_RECORD, 20)?;
     let predecessor = items(&values[16], 1)?;
     let transitions = items(&values[19], crate::MAX_MEMBERSHIP_ITEMS)?;
@@ -56,7 +56,7 @@ fn decode_assignment(value: &Value) -> molten_transport_fabric::fabric::FabricPo
         transition_refs: transitions
             .iter()
             .map(text)
-            .collect::<molten_transport_fabric::fabric::FabricPortResult<_>>()?,
+            .collect::<molten_transport_fabric::fabric::BoundaryResult<_>>()?,
     };
     let issues = crate::validate_assignment(&assignment);
     if !issues.is_empty() {
@@ -69,14 +69,14 @@ pub(super) fn fields(
     value: &Value,
     label: &str,
     count: usize,
-) -> molten_transport_fabric::fabric::FabricPortResult<Vec<Value>> {
+) -> molten_transport_fabric::fabric::BoundaryResult<Vec<Value>> {
     let values = value
         .collect_simple_record(label, Some(count))
         .ok_or_else(|| invalid(format!("expected {label}")))?;
     Ok(values.fields_iter().map(molten_preserves_shell::value_to_iovalue).collect())
 }
 
-fn items(value: &Value, maximum: usize) -> molten_transport_fabric::fabric::FabricPortResult<Vec<Value>> {
+fn items(value: &Value, maximum: usize) -> molten_transport_fabric::fabric::BoundaryResult<Vec<Value>> {
     let values = value.collect_sequence().ok_or_else(|| invalid("expected assignment sequence"))?;
     if values.len() > maximum {
         return Err(invalid("assignment sequence exceeds bound"));
@@ -84,14 +84,14 @@ fn items(value: &Value, maximum: usize) -> molten_transport_fabric::fabric::Fabr
     Ok(values.iter().map(molten_preserves_shell::value_to_iovalue).collect())
 }
 
-pub(super) fn text(value: &Value) -> molten_transport_fabric::fabric::FabricPortResult<String> {
+pub(super) fn text(value: &Value) -> molten_transport_fabric::fabric::BoundaryResult<String> {
     value
         .as_string()
         .map(|value| value.to_string())
         .ok_or_else(|| invalid("expected assignment string"))
 }
 
-fn integer(value: &Value) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
+fn integer(value: &Value) -> molten_transport_fabric::fabric::BoundaryResult<u64> {
     value
         .as_u64()
         .ok_or_else(|| invalid("expected assignment integer"))?
@@ -102,11 +102,11 @@ fn optional_text(value: Option<&str>) -> Value {
     molten_preserves_shell::sequence(value.into_iter().map(molten_preserves_shell::string).collect())
 }
 
-fn decode_optional_text(value: &Value) -> molten_transport_fabric::fabric::FabricPortResult<Option<String>> {
+fn decode_optional_text(value: &Value) -> molten_transport_fabric::fabric::BoundaryResult<Option<String>> {
     items(value, 1)?.first().map(text).transpose()
 }
 
-fn state(value: &str) -> molten_transport_fabric::fabric::FabricPortResult<crate::AssignmentState> {
+fn state(value: &str) -> molten_transport_fabric::fabric::BoundaryResult<crate::AssignmentState> {
     [
         crate::AssignmentState::Proposed,
         crate::AssignmentState::Reserved,
@@ -124,7 +124,7 @@ fn state(value: &str) -> molten_transport_fabric::fabric::FabricPortResult<crate
     .ok_or_else(|| invalid("unknown assignment state"))
 }
 
-fn command_kind(value: &str) -> molten_transport_fabric::fabric::FabricPortResult<crate::AssignmentCommandKind> {
+fn command_kind(value: &str) -> molten_transport_fabric::fabric::BoundaryResult<crate::AssignmentCommandKind> {
     [
         crate::AssignmentCommandKind::Reserve,
         crate::AssignmentCommandKind::Assign,
@@ -147,14 +147,14 @@ pub(super) fn valid_ref(value: &str) -> bool {
     })
 }
 
-pub(super) fn invalid(message: impl Into<String>) -> molten_transport_fabric::fabric::FabricPortError {
-    molten_transport_fabric::fabric::FabricPortError::malformed(message)
+pub(super) fn invalid(message: impl Into<String>) -> molten_transport_fabric::fabric::BoundaryError {
+    molten_transport_fabric::fabric::BoundaryError::malformed(message)
 }
 
 pub(super) fn validate_transition(
     current: &crate::RoleAssignment,
     transition: &crate::AssignmentTransition,
-) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+) -> molten_transport_fabric::fabric::BoundaryResult<()> {
     let next = &transition.next;
     let transition_ref = next.transition_refs.last().ok_or_else(|| invalid("transition lacks command reference"))?;
     let command = crate::AssignmentCommand {
@@ -177,18 +177,18 @@ pub(super) fn validate_transition(
 pub(super) fn intent_reference(
     current: &crate::RoleAssignment,
     transition: &crate::AssignmentTransition,
-) -> molten_transport_fabric::fabric::FabricPortResult<String> {
+) -> molten_transport_fabric::fabric::BoundaryResult<String> {
     molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("fabric-assignment-owner-intent-v1", vec![
         assignment_value(current),
         molten_preserves_shell::string(transition.kind.as_str()),
         assignment_value(&transition.next),
     ]))
-    .map_err(molten_transport_fabric::fabric::FabricPortError::from)
+    .map_err(molten_transport_fabric::fabric::BoundaryError::from)
 }
 
 pub(in super::super) fn encode_record(
     state: &AssignmentRecord,
-) -> molten_transport_fabric::fabric::FabricPortResult<Vec<u8>> {
+) -> molten_transport_fabric::fabric::BoundaryResult<Vec<u8>> {
     encode_state(
         &state.assignment,
         state.pending.as_ref().map(|(transition, reference)| (transition, reference.as_str())),
@@ -198,7 +198,7 @@ pub(in super::super) fn encode_record(
 pub(super) fn encode_state(
     assignment: &crate::RoleAssignment,
     pending: Option<(&crate::AssignmentTransition, &str)>,
-) -> molten_transport_fabric::fabric::FabricPortResult<Vec<u8>> {
+) -> molten_transport_fabric::fabric::BoundaryResult<Vec<u8>> {
     let pending = pending.map(|(transition, intent_ref)| {
         molten_preserves_shell::record("pending-assignment-intent-v1", vec![
             molten_preserves_shell::string(transition.kind.as_str()),
@@ -211,7 +211,7 @@ pub(super) fn encode_state(
         molten_preserves_shell::sequence(pending.into_iter().collect()),
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)
-        .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+        .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
     if bytes.len() > MAX_RECORD_BYTES {
         return Err(invalid("assignment record exceeds 4 MiB bound"));
     }
@@ -220,12 +220,12 @@ pub(super) fn encode_state(
 
 pub(in super::super) fn decode_record(
     bytes: &[u8],
-) -> molten_transport_fabric::fabric::FabricPortResult<AssignmentRecord> {
+) -> molten_transport_fabric::fabric::BoundaryResult<AssignmentRecord> {
     if bytes.len() > MAX_RECORD_BYTES {
         return Err(invalid("assignment record exceeds 4 MiB bound"));
     }
     let value = molten_preserves_shell::parse_canonical_bytes(bytes)
-        .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+        .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
     let values = fields(&value, "fabric-assignment-owner-state-v1", 2)?;
     let assignment = decode_assignment(&values[0])?;
     let pending = items(&values[1], 1)?;

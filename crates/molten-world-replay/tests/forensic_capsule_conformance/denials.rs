@@ -45,12 +45,12 @@ fn assert_boundary_rejections(
     partial_obs.window_status = molten_service_fsm_core::auto_containment::EbpfObservationWindowStatus::PartialLossy;
     assert_eq!(
         crate::helpers::seal_default(policy, &partial_obs, plan, 12),
-        Err(molten_world_replay::forensic_capsule::ForensicCapsuleError::IncompleteObservationWindow)
+        Err(molten_world_replay::forensic_capsule::EvidenceBundleError::IncompleteObservationWindow)
     );
 
     assert_eq!(
-        molten_world_replay::forensic_capsule::seal_redacted_forensic_capsule(
-            &molten_world_replay::forensic_capsule::ForensicCapsuleSealInput {
+        molten_world_replay::forensic_capsule::package_redacted_evidence_bundle(
+            &molten_world_replay::forensic_capsule::EvidenceBundleSealInput {
                 policy,
                 observation: attack,
                 plan,
@@ -59,12 +59,12 @@ fn assert_boundary_rejections(
                 mutated_bpf_loader_state: true,
             }
         ),
-        Err(molten_world_replay::forensic_capsule::ForensicCapsuleError::BpfLoaderMutationDetected)
+        Err(molten_world_replay::forensic_capsule::EvidenceBundleError::BpfLoaderMutationDetected)
     );
 
     assert_eq!(
         crate::helpers::seal_default(policy, attack, plan, 101),
-        Err(molten_world_replay::forensic_capsule::ForensicCapsuleError::RevocationSloExceeded {
+        Err(molten_world_replay::forensic_capsule::EvidenceBundleError::RevocationSloExceeded {
             observed_ms: 101,
             limit_ms: 100,
         })
@@ -82,7 +82,7 @@ fn planted_negatives_reject_verified_rescue_secrets_bpf_mutation_and_slo_breach(
     let verified_rescue_obs = verified_rescue_observation();
     assert_eq!(
         crate::helpers::seal_default(&policy, &verified_rescue_obs, &plan, 10),
-        Err(molten_world_replay::forensic_capsule::ForensicCapsuleError::ProtectedRescueTargetForbidden {
+        Err(molten_world_replay::forensic_capsule::EvidenceBundleError::ProtectedRescueTargetForbidden {
             rescue_id: "local-emergency-console",
         })
     );
@@ -91,7 +91,7 @@ fn planted_negatives_reject_verified_rescue_secrets_bpf_mutation_and_slo_breach(
     secret_plan.target_unit = String::from("worker-a.service?token=SECRET");
     assert_eq!(
         crate::helpers::seal_default(&policy, &attack, &secret_plan, 12),
-        Err(molten_world_replay::forensic_capsule::ForensicCapsuleError::SecretLeakDetected("target_unit"))
+        Err(molten_world_replay::forensic_capsule::EvidenceBundleError::SecretLeakDetected("target_unit"))
     );
 
     assert_boundary_rejections(&policy, &attack, &plan);

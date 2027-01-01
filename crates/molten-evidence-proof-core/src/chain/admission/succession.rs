@@ -15,7 +15,7 @@ pub fn validate_checkpoint_against_index(index: &ChainIndex, input: &ChainCheckp
     if heads == [input.head_ref.clone()] {
         Ok(())
     } else {
-        Err(EvidenceError::invalid(format!(
+        Err(KernelError::invalid(format!(
             "checkpoint head {} is not the current chain head for {:?}: current heads {:?}",
             input.head_ref, input.chain, heads
         )))
@@ -29,7 +29,7 @@ pub fn validate_checkpoint_claims(
     expected_head: Option<&str>,
 ) -> Result<()> {
     if &checkpoint.chain != chain {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "checkpoint {} belongs to {:?}, expected {:?}",
             checkpoint.checkpoint_ref, checkpoint.chain, chain
         )));
@@ -37,7 +37,7 @@ pub fn validate_checkpoint_claims(
     if let Some(expected_head) = expected_head
         && checkpoint.head_ref != expected_head
     {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "checkpoint head {} does not match expected head {expected_head}",
             checkpoint.head_ref
         )));
@@ -49,7 +49,7 @@ pub fn validate_checkpoint_claims(
 pub fn validate_checkpoint_is_head(index: &ChainIndex, checkpoint: &ChainCheckpoint, chain: &ChainScope) -> Result<()> {
     let heads = index.heads_for_chain(chain);
     if heads != [checkpoint.head_ref.clone()] {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "checkpoint {} is stale: checkpoint head {}, current heads {:?}",
             checkpoint.checkpoint_ref, checkpoint.head_ref, heads
         )));
@@ -59,10 +59,10 @@ pub fn validate_checkpoint_is_head(index: &ChainIndex, checkpoint: &ChainCheckpo
 
 fn require_chain_link(index: &ChainIndex, chain: &ChainScope, link_ref: &str, label: &str) -> Result<()> {
     let Some(link) = index.links_by_ref.get(link_ref) else {
-        return Err(EvidenceError::invalid(format!("{label} {link_ref} is unavailable in ledger")));
+        return Err(KernelError::invalid(format!("{label} {link_ref} is unavailable in ledger")));
     };
     if &link.chain != chain {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "{label} {link_ref} belongs to {:?}, expected {:?}",
             link.chain, chain
         )));
@@ -76,16 +76,16 @@ fn validate_checkpoint_prior(index: &ChainIndex, input: &ChainCheckpointInput) -
         if existing.is_empty() {
             return Ok(());
         }
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "checkpoint prior checkpoint is required for {:?}; existing checkpoints {:?}",
             input.chain, existing
         )));
     };
     let prior = index.checkpoints_by_ref.get(prior_checkpoint_ref).ok_or_else(|| {
-        EvidenceError::invalid(format!("prior checkpoint {prior_checkpoint_ref} is unavailable in ledger"))
+        KernelError::invalid(format!("prior checkpoint {prior_checkpoint_ref} is unavailable in ledger"))
     })?;
     if prior.chain != input.chain {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "prior checkpoint {prior_checkpoint_ref} belongs to {:?}, expected {:?}",
             prior.chain, input.chain
         )));
@@ -94,7 +94,7 @@ fn validate_checkpoint_prior(index: &ChainIndex, input: &ChainCheckpointInput) -
         checkpoint.chain == input.chain && checkpoint.prior_checkpoint_ref.as_deref() == Some(prior_checkpoint_ref)
     });
     if has_successor {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "prior checkpoint {prior_checkpoint_ref} already has an accepted successor"
         )));
     }
@@ -108,10 +108,10 @@ fn ensure_link_descends_from(
     ancestor_ref: &str,
 ) -> Result<()> {
     let ancestor = index.links_by_ref.get(ancestor_ref).ok_or_else(|| {
-        EvidenceError::invalid(format!("prior checkpoint head {ancestor_ref} is unavailable in ledger"))
+        KernelError::invalid(format!("prior checkpoint head {ancestor_ref} is unavailable in ledger"))
     })?;
     if &ancestor.chain != chain {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "prior checkpoint head {ancestor_ref} belongs to {:?}, expected {:?}",
             ancestor.chain, chain
         )));
@@ -123,15 +123,15 @@ fn ensure_link_descends_from(
     let mut seen = alloc::collections::BTreeSet::new();
     for _ in 0..=index.links_by_ref.len() {
         if !seen.insert(current_ref.clone()) {
-            return Err(EvidenceError::invalid(format!(
+            return Err(KernelError::invalid(format!(
                 "checkpoint descent from {descendant_ref} to {ancestor_ref} encountered a cycle at {current_ref}"
             )));
         }
         let current = index.links_by_ref.get(&current_ref).ok_or_else(|| {
-            EvidenceError::invalid(format!("checkpoint head walk reached unavailable link {current_ref}"))
+            KernelError::invalid(format!("checkpoint head walk reached unavailable link {current_ref}"))
         })?;
         if &current.chain != chain {
-            return Err(EvidenceError::invalid(format!(
+            return Err(KernelError::invalid(format!(
                 "checkpoint head walk crossed into {:?}, expected {:?}",
                 current.chain, chain
             )));
@@ -144,7 +144,7 @@ fn ensure_link_descends_from(
         }
         current_ref.clone_from(previous_ref);
     }
-    Err(EvidenceError::invalid(format!(
+    Err(KernelError::invalid(format!(
         "checkpoint head {descendant_ref} does not descend from prior checkpoint head {ancestor_ref}"
     )))
 }

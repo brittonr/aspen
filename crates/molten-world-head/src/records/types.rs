@@ -111,7 +111,7 @@ pub const WORLD_HEAD_NON_CLAIMS: [&str; NON_CLAIM_COUNT] = [
 ];
 
 #[derive(Debug, Clone)]
-pub struct CanonicalWorldHeadClaim {
+pub struct CanonicalTipClaim {
     pub claim: molten_core::world_head::TipClaim,
     pub claim_ref: molten_core::world_head::WorldHeadClaimRef,
     pub value: preserves::IOValue,
@@ -119,21 +119,21 @@ pub struct CanonicalWorldHeadClaim {
 }
 
 #[derive(Debug, Clone)]
-pub struct WorldHeadArtifactAuthInput<'a> {
+pub struct TipArtifactAuthInput<'a> {
     pub producer_id: &'a str,
     pub key_id: &'a str,
     pub key_identity: artifact_auth_core::ArtifactRef,
 }
 
 #[derive(Debug, Clone)]
-pub struct CanonicalWorldHeadConflict {
+pub struct CanonicalTipConflict {
     pub conflict_ref: String,
     pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
-pub struct WorldHeadTransitionReceiptInput<'a> {
+pub struct TipTransitionReceiptInput<'a> {
     pub decision: &'a str,
     pub plan: Option<&'a molten_core::world_head::TipTransitionPlan>,
     pub claim_ref: &'a molten_core::world_head::WorldHeadClaimRef,
@@ -144,16 +144,16 @@ pub struct WorldHeadTransitionReceiptInput<'a> {
 }
 
 #[derive(Debug, Clone)]
-pub struct CanonicalWorldHeadTransitionReceipt {
+pub struct CanonicalTipTransitionReceipt {
     pub receipt_ref: String,
     pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }
 
-pub fn canonical_world_head_claim(
+pub fn canonical_tip_claim(
     claim: &molten_core::world_head::TipClaim,
-) -> molten_node_host::error::Result<CanonicalWorldHeadClaim> {
-    let value = world_head_claim_value(claim);
+) -> molten_node_host::error::Result<CanonicalTipClaim> {
+    let value = tip_claim_value(claim);
     molten_preserves_shell::validate_boundary_schema(&value, &WORLD_HEAD_CLAIM_BOUNDARY_SCHEMA)?;
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     let claim_ref =
@@ -161,7 +161,7 @@ pub fn canonical_world_head_claim(
             .map_err(|error| {
                 molten_node_host::error::Failure::invalid_harness(format!("world-head claim identity failed: {error}"))
             })?;
-    Ok(CanonicalWorldHeadClaim {
+    Ok(CanonicalTipClaim {
         claim: claim.clone(),
         claim_ref,
         value,
@@ -169,7 +169,7 @@ pub fn canonical_world_head_claim(
     })
 }
 
-pub fn parse_canonical_world_head_claim(bytes: &[u8]) -> molten_node_host::error::Result<CanonicalWorldHeadClaim> {
+pub fn parse_canonical_tip_claim(bytes: &[u8]) -> molten_node_host::error::Result<CanonicalTipClaim> {
     let decoded = molten_preserves_shell::strict_canonical_decode(bytes)?;
     let fields = molten_preserves_shell::simple_record_fields(
         &decoded.value,
@@ -196,13 +196,13 @@ pub fn parse_canonical_world_head_claim(bytes: &[u8]) -> molten_node_host::error
     )?
     .map(molten_core::world_commit::WorldCommitRef::new)
     .transpose()
-    .map_err(world_commit_reference_error)?;
+    .map_err(tip_commit_reference_error)?;
     let successor_head =
         molten_core::world_commit::WorldCommitRef::new(molten_preserves_shell::required_content_ref_string(
             &named_field_value(&fields[4], "successor-head")?,
             "successor world head",
         )?)
-        .map_err(world_commit_reference_error)?;
+        .map_err(tip_commit_reference_error)?;
     let expected_generation =
         required_u64(&named_field_value(&fields[5], "expected-generation")?, "expected world-head generation")?;
     let successor_generation =
@@ -230,7 +230,7 @@ pub fn parse_canonical_world_head_claim(bytes: &[u8]) -> molten_node_host::error
         policy_ref,
         source_heads,
     };
-    let canonical = canonical_world_head_claim(&claim)?;
+    let canonical = canonical_tip_claim(&claim)?;
     if canonical.bytes != decoded.canonical_bytes {
         return Err(molten_node_host::error::Failure::invalid_harness("world-head claim bytes are not canonical"));
     }
@@ -245,14 +245,14 @@ fn parse_source_heads(
         .iter()
         .map(|value| {
             molten_preserves_shell::required_content_ref_string(value, "world-head source head").and_then(|reference| {
-                molten_core::world_commit::WorldCommitRef::new(reference).map_err(world_commit_reference_error)
+                molten_core::world_commit::WorldCommitRef::new(reference).map_err(tip_commit_reference_error)
             })
         })
         .collect::<molten_node_host::error::Result<Vec<_>>>()
 }
 
-pub fn world_head_authentication_scope(
-    claim: &CanonicalWorldHeadClaim,
+pub fn tip_authentication_scope(
+    claim: &CanonicalTipClaim,
 ) -> molten_node_host::error::Result<artifact_auth_core::AuthenticationScope> {
     let mut parents = Vec::new();
     if let Some(expected) = &claim.claim.expected_head {

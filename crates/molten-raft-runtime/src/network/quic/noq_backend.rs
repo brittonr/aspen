@@ -1,3 +1,5 @@
+// pqc-interop-quarantine: direct-QUIC ring fallback when no process-default aws-lc-rs
+// CryptoProvider is installed
 //! Direct-QUIC transport adapter backed by `noq` + `iroh-base` (`feature = "no-reqwest"`).
 //!
 //! Uses mutual-authenticated TLS 1.3 RFC 7250 Raw Public Keys with deterministic Ed25519 peer
@@ -55,12 +57,12 @@ pub(in crate::network) struct QuicEndpoint {
 }
 
 pub(in crate::network) struct QuicIncoming {
-    inner: noq::Incoming,
+    pub(super) inner: noq::Incoming,
 }
 
 #[derive(Clone)]
 pub(in crate::network) struct QuicConnection {
-    inner: noq::Connection,
+    pub(super) inner: noq::Connection,
 }
 
 pub(in crate::network) struct QuicSendStream {
@@ -84,15 +86,15 @@ pub(in crate::network) async fn bind_endpoint(
     key: &crate::protocol::ClusterKey,
     relay_policy: &crate::network::MeshRelayPolicy,
     pool_limits: crate::network::PeerPoolLimits,
-) -> Result<BoundQuicSetup, crate::member::RuntimeError> {
+) -> Result<BoundQuicSetup, crate::member::NodeError> {
     if matches!(relay_policy, crate::network::MeshRelayPolicy::SelfHosted { .. }) {
-        return Err(crate::member::RuntimeError::Config("relay roaming requires iroh-relay feature".to_owned()));
+        return Err(crate::member::NodeError::Config("relay roaming requires iroh-relay feature".to_owned()));
     }
 
     let idle: noq::IdleTimeout = pool_limits
         .idle_timeout
         .try_into()
-        .map_err(|err| crate::member::RuntimeError::Config(format!("invalid pool idle timeout: {err}")))?;
+        .map_err(|err| crate::member::NodeError::Config(format!("invalid pool idle timeout: {err}")))?;
     let mut transport_cfg = noq::TransportConfig::default();
     transport_cfg.max_concurrent_bidi_streams(pool_limits.max_concurrent_bidi_streams.into());
     transport_cfg.max_concurrent_uni_streams(pool_limits.max_concurrent_uni_streams.into());
@@ -123,7 +125,7 @@ pub(in crate::network) async fn bind_endpoint(
 
     let mut server_tls = noq::rustls::ServerConfig::builder_with_provider(std::sync::Arc::clone(&crypto_provider))
         .with_protocol_versions(PROTOCOL_VERSIONS)
-        .map_err(|err| crate::member::RuntimeError::Transport(format!("configure direct QUIC server TLS: {err}")))?
+        .map_err(|err| crate::member::NodeError::Transport(format!("configure direct QUIC server TLS: {err}")))?
         .with_client_cert_verifier(client_verifier)
         .with_cert_resolver(
             std::sync::Arc::clone(&cert_resolver) as std::sync::Arc<dyn noq::rustls::server::ResolvesServerCert>
@@ -135,27 +137,27 @@ pub(in crate::network) async fn bind_endpoint(
     server_tls.max_early_data_size = u32::MAX;
 
     let quic_server_crypto = noq::crypto::rustls::QuicServerConfig::try_from(server_tls)
-        .map_err(|err| crate::member::RuntimeError::Transport(format!("build direct QUIC server crypto: {err}")))?;
+        .map_err(|err| crate::member::NodeError::Transport(format!("build direct QUIC server crypto: {err}")))?;
     let mut server_config = noq::ServerConfig::with_crypto(std::sync::Arc::new(quic_server_crypto));
     server_config.transport_config(std::sync::Arc::clone(&transport_config));
 
     let runtime = noq::default_runtime().ok_or_else(|| {
-        crate::member::RuntimeError::Transport("direct QUIC transport requires an active tokio runtime".to_owned())
+        crate::member::NodeError::Transport("direct QUIC transport requires an active tokio runtime".to_owned())
     })?;
     let std_socket = std::net::UdpSocket::bind(bind_addr)
-        .map_err(|err| crate::member::RuntimeError::Transport(format!("bind direct QUIC endpoint: {err}")))?;
+        .map_err(|err| crate::member::NodeError::Transport(format!("bind direct QUIC endpoint: {err}")))?;
     let wrapped_socket = runtime
         .wrap_udp_socket(std_socket)
-        .map_err(|err| crate::member::RuntimeError::Transport(format!("wrap direct QUIC UDP socket: {err}")))?;
+        .map_err(|err| crate::member::NodeError::Transport(format!("wrap direct QUIC UDP socket: {err}")))?;
     let (closable_socket, socket_handle) = ClosableUdpSocket::new(wrapped_socket)
-        .map_err(|err| crate::member::RuntimeError::Transport(format!("inspect direct QUIC socket addr: {err}")))?;
+        .map_err(|err| crate::member::NodeError::Transport(format!("inspect direct QUIC socket addr: {err}")))?;
     let endpoint = noq::Endpoint::new_with_abstract_socket(
         noq::EndpointConfig::default(),
         Some(server_config),
         Box::new(closable_socket),
         runtime,
     )
-    .map_err(|err| crate::member::RuntimeError::Transport(format!("start direct QUIC endpoint: {err}")))?;
+    .map_err(|err| crate::member::NodeError::Transport(format!("start direct QUIC endpoint: {err}")))?;
     let local_addr = endpoint.local_addr().unwrap_or(bind_addr);
 
     Ok(BoundQuicSetup {
@@ -173,13 +175,11 @@ pub(in crate::network) async fn bind_endpoint(
 }
 
 impl QuicEndpoint {
-    fn build_client_config(&self, alpn: &[u8]) -> Result<noq::ClientConfig, crate::member::RuntimeError> {
+    fn build_client_config(&self, alpn: &[u8]) -> Result<noq::ClientConfig, crate::member::NodeError> {
         let mut client_tls =
             noq::rustls::ClientConfig::builder_with_provider(std::sync::Arc::clone(&self.crypto_provider))
                 .with_protocol_versions(PROTOCOL_VERSIONS)
-                .map_err(|err| {
-                    crate::member::RuntimeError::Transport(format!("configure direct QUIC client TLS: {err}"))
-                })?
+                .map_err(|err| crate::member::NodeError::Transport(format!("configure direct QUIC client TLS: {err}")))?
                 .dangerous()
                 .with_custom_certificate_verifier(std::sync::Arc::clone(&self.server_verifier)
                     as std::sync::Arc<dyn noq::rustls::client::danger::ServerCertVerifier>)
@@ -189,7 +189,7 @@ impl QuicEndpoint {
         client_tls.enable_sni = false;
 
         let quic_client_crypto = noq::crypto::rustls::QuicClientConfig::try_from(client_tls)
-            .map_err(|err| crate::member::RuntimeError::Transport(format!("build direct QUIC client crypto: {err}")))?;
+            .map_err(|err| crate::member::NodeError::Transport(format!("build direct QUIC client crypto: {err}")))?;
         let mut client_cfg = noq::ClientConfig::new(std::sync::Arc::new(quic_client_crypto));
         client_cfg.transport_config(std::sync::Arc::clone(&self.transport_config));
         Ok(client_cfg)
@@ -199,16 +199,16 @@ impl QuicEndpoint {
         &self,
         peer: &PeerEndpointAddr,
         alpn: &[u8],
-    ) -> Result<QuicConnection, crate::member::RuntimeError> {
+    ) -> Result<QuicConnection, crate::member::NodeError> {
         let client_cfg = self.build_client_config(alpn)?;
         let server_name = encode_peer_server_name(&peer.id);
         let connecting = self
             .inner
             .connect_with(client_cfg, peer.socket_addr, &server_name)
-            .map_err(|err| crate::member::RuntimeError::Transport(format!("dial direct QUIC peer: {err}")))?;
+            .map_err(|err| crate::member::NodeError::Transport(format!("dial direct QUIC peer: {err}")))?;
         let conn = connecting
             .await
-            .map_err(|err| crate::member::RuntimeError::Transport(format!("direct QUIC handshake failed: {err}")))?;
+            .map_err(|err| crate::member::NodeError::Transport(format!("direct QUIC handshake failed: {err}")))?;
         Ok(QuicConnection { inner: conn })
     }
 
@@ -228,15 +228,6 @@ impl QuicEndpoint {
         self.socket_handle.close_now();
         drop(self.inner);
         tokio::task::yield_now().await;
-    }
-}
-
-impl QuicIncoming {
-    pub(in crate::network) async fn accept(self) -> Result<QuicConnection, crate::member::RuntimeError> {
-        let conn = self.inner.await.map_err(|err| {
-            crate::member::RuntimeError::Transport(format!("accept incoming direct QUIC peer: {err}"))
-        })?;
-        Ok(QuicConnection { inner: conn })
     }
 }
 

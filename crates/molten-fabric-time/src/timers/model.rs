@@ -26,7 +26,7 @@ pub struct CompletedSlotReceipt {
     pub receipt_ref: Option<String>,
 }
 
-/// One due slot emitted by [`super::DurableScheduleRegistry::tick`].
+/// One due slot emitted by [`super::DurableScheduleLedger::tick`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DueScheduleSlot {
     pub schedule_id: String,
@@ -36,7 +36,7 @@ pub struct DueScheduleSlot {
     pub missed_slots_collapsed: u64,
 }
 
-/// Deterministic summary returned by [`super::DurableScheduleRegistry::tick`].
+/// Deterministic summary returned by [`super::DurableScheduleLedger::tick`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScheduleTickOutcome {
     pub now_tick: u64,

@@ -11,13 +11,13 @@ pub(super) struct NegativeControlSummary {
 }
 
 fn append_entries_frame(
-    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
     group_binding_ref: String,
     term: u64,
 ) -> TestResult<molten_raft_runtime::ScopedWireFrame> {
-    let routing_key = molten_raft_runtime::molten_raft_core::multiraft::MultiRaftRoutingKey::new(
+    let routing_key = molten_raft_runtime::molten_raft_core::multiraft::GroupRoutingKey::new(
         group_id,
-        molten_raft_runtime::molten_raft_core::model::RaftEngineProfile::Dynamic,
+        molten_raft_runtime::molten_raft_core::model::EngineProfile::Dynamic,
         1,
     )
     .map_err(|e| e.to_string())?;
@@ -47,8 +47,8 @@ fn append_entries_frame(
 }
 
 pub(super) fn verify_initial_negative_controls(
-    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
-    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::GroupClusterManager>,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
     auth: &molten_raft_runtime::ReconfigAuthorization,
 ) -> TestResult<NegativeControlSummary> {
     elect_leader(hosts, group_id, NODE_A, false)?;
@@ -60,8 +60,8 @@ pub(super) fn verify_initial_negative_controls(
     );
     let is_premature_denied = matches!(
         premature,
-        Err(molten_raft_runtime::MultiRaftRuntimeError::Router(
-            molten_raft_runtime::molten_raft_core::multiraft::MultiRaftError::Replica(
+        Err(molten_raft_runtime::GroupHostError::Router(
+            molten_raft_runtime::molten_raft_core::multiraft::GroupRouterError::Replica(
                 molten_raft_runtime::molten_raft_core::denial::ReplicaError::Denied(
                     "dynamic Raft leader must commit an entry in its current term before proposing a membership change"
                 )
@@ -73,7 +73,7 @@ pub(super) fn verify_initial_negative_controls(
     let bad_auth = molten_raft_runtime::ReconfigAuthorization {
         actor_id: "rogue-op".to_owned(),
         capability_ref: molten_raft_runtime::labeled_ref("reconfig-cap", "wrong"),
-        authorized_group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId::Vault,
+        authorized_group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId::Vault,
     };
     let unauth = hosts.get_mut(NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
@@ -81,8 +81,7 @@ pub(super) fn verify_initial_negative_controls(
         molten_raft_runtime::molten_raft_core::reconfig::ConfigChange::AddLearner(NODE_D.to_owned()),
         &bad_auth,
     );
-    let is_unauth_denied =
-        matches!(unauth, Err(molten_raft_runtime::MultiRaftRuntimeError::UnauthorizedReconfig { .. }));
+    let is_unauth_denied = matches!(unauth, Err(molten_raft_runtime::GroupHostError::UnauthorizedReconfig { .. }));
     assert!(is_unauth_denied, "expected UnauthorizedReconfig, got {unauth:?}");
 
     super::step_heartbeat(hosts, group_id, NODE_A)?;
@@ -104,8 +103,8 @@ pub(super) fn verify_initial_negative_controls(
 }
 
 fn verify_zero_and_stale_term_appends(
-    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
-    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::GroupClusterManager>,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
 ) -> TestResult<(bool, bool)> {
     let binding = hosts
         .get(NODE_A)
@@ -121,8 +120,8 @@ fn verify_zero_and_stale_term_appends(
     )?);
     let is_zero_term_denied = matches!(
         zero_term_res,
-        Err(molten_raft_runtime::MultiRaftRuntimeError::Router(
-            molten_raft_runtime::molten_raft_core::multiraft::MultiRaftError::Replica(
+        Err(molten_raft_runtime::GroupHostError::Router(
+            molten_raft_runtime::molten_raft_core::multiraft::GroupRouterError::Replica(
                 molten_raft_runtime::molten_raft_core::denial::ReplicaError::Denied(
                     "Raft protocol message cannot use term zero"
                 )
@@ -170,15 +169,15 @@ fn verify_zero_and_stale_term_appends(
 }
 
 pub(super) fn verify_restart_and_lease_denial(
-    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
-    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::GroupClusterManager>,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
     dir_d: &tempfile::TempDir,
 ) -> TestResult<(u64, u64, bool)> {
     let expected_d_epoch =
         hosts.get(NODE_D).and_then(|h| h.group_state(group_id)).ok_or("missing D")?.membership.config_epoch;
     let _ = hosts.remove(NODE_D);
-    let mut recovered_d = molten_raft_runtime::MultiRaftNodeHost::new(
-        molten_raft_runtime::MultiRaftRedbStore::open(dir_d.path()).map_err(|e| e.to_string())?,
+    let mut recovered_d = molten_raft_runtime::GroupClusterManager::new(
+        molten_raft_runtime::GroupRedbStore::open(dir_d.path()).map_err(|e| e.to_string())?,
     );
     let summary_d = recovered_d
         .register_group(dynamic_config(group_id, NODE_D, &[NODE_A, NODE_B, NODE_C], &[NODE_D])?)
@@ -192,7 +191,7 @@ pub(super) fn verify_restart_and_lease_denial(
     );
     let is_lease_denied = matches!(
         lease_err,
-        Err(molten_raft_runtime::MultiRaftRuntimeError::UnsupportedReadMode {
+        Err(molten_raft_runtime::GroupHostError::UnsupportedReadMode {
             mode: molten_raft_runtime::molten_raft_core::model::ReadMode::Lease,
             ..
         })
@@ -202,8 +201,8 @@ pub(super) fn verify_restart_and_lease_denial(
 }
 
 pub(super) fn scale_four_to_five_and_down_to_three(
-    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
-    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::GroupClusterManager>,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId,
 ) -> TestResult<[String; 4]> {
     let r_add_e = super::commit_reconfig(
         hosts,
@@ -211,7 +210,7 @@ pub(super) fn scale_four_to_five_and_down_to_three(
         "add-e",
         molten_raft_runtime::molten_raft_core::reconfig::ConfigChange::AddLearner(NODE_E.to_owned()),
     )?;
-    let host_e = molten_raft_runtime::MultiRaftNodeHost::in_memory().map_err(|e| e.to_string())?;
+    let host_e = molten_raft_runtime::GroupClusterManager::in_memory().map_err(|e| e.to_string())?;
     super::onboard_learner_with_snapshot(
         hosts,
         &super::LearnerOnboard {

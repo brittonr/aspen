@@ -2,7 +2,7 @@
 
 use alloc::string::ToString;
 
-/// Canonical file mode for a [`VcsTreeEntry`].
+/// Canonical file mode for a [`TreeEntry`].
 #[derive(Clone)]
 #[derive(Copy)]
 #[derive(Debug)]
@@ -14,13 +14,13 @@ use alloc::string::ToString;
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
 #[octet::sealed_enum]
-pub enum VcsFileMode {
+pub enum FileMode {
     Regular,
     Executable,
     Symlink,
 }
 
-impl VcsFileMode {
+impl FileMode {
     /// Returns the Git octal mode string.
     #[must_use]
     pub const fn as_git_mode(self) -> &'static str {
@@ -31,7 +31,7 @@ impl VcsFileMode {
         }
     }
 
-    /// Parses a Git octal mode string into a [`VcsFileMode`].
+    /// Parses a Git octal mode string into a [`FileMode`].
     #[must_use]
     pub fn from_git_mode(mode: &str) -> Option<Self> {
         match mode {
@@ -50,17 +50,17 @@ impl VcsFileMode {
 #[derive(PartialEq)]
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
-pub struct VcsBlob {
-    pub digest: super::VcsDigest,
+pub struct BlobContent {
+    pub digest: super::ContentDigest,
     pub size_bytes: u64,
     pub bytes: alloc::vec::Vec<u8>,
 }
 
-impl VcsBlob {
-    /// Constructs a [`VcsBlob`] and computes its canonical BLAKE3 digest.
+impl BlobContent {
+    /// Constructs a [`BlobContent`] and computes its canonical BLAKE3 digest.
     #[must_use]
     pub fn from_bytes(bytes: alloc::vec::Vec<u8>) -> Self {
-        let digest = super::VcsDigest::of_bytes(&bytes);
+        let digest = super::ContentDigest::of_bytes(&bytes);
         let size_bytes = bytes.len() as u64;
         Self {
             digest,
@@ -70,16 +70,16 @@ impl VcsBlob {
     }
 
     /// Verifies that the stored bytes match `self.digest` and `self.size_bytes`.
-    pub fn verify(&self) -> Result<(), super::VcsModelError> {
-        let actual = super::VcsDigest::of_bytes(&self.bytes);
+    pub fn verify(&self) -> Result<(), super::ModelError> {
+        let actual = super::ContentDigest::of_bytes(&self.bytes);
         if actual != self.digest {
-            return Err(super::VcsModelError::BlobDigestMismatch {
+            return Err(super::ModelError::BlobDigestMismatch {
                 expected: self.digest.clone(),
                 actual,
             });
         }
         if self.size_bytes != self.bytes.len() as u64 {
-            return Err(super::VcsModelError::Serialization {
+            return Err(super::ModelError::Serialization {
                 message: alloc::format!(
                     "blob size mismatch: metadata {} != actual {}",
                     self.size_bytes,
@@ -91,28 +91,28 @@ impl VcsBlob {
     }
 }
 
-/// One validated file entry inside a canonical [`VcsTree`].
+/// One validated file entry inside a canonical [`TreeSnapshot`].
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
-pub struct VcsTreeEntry {
+pub struct TreeEntry {
     pub path: alloc::string::String,
-    pub blob_digest: super::VcsDigest,
-    pub mode: VcsFileMode,
+    pub blob_digest: super::ContentDigest,
+    pub mode: FileMode,
     pub size_bytes: u64,
 }
 
-impl VcsTreeEntry {
-    /// Constructs a [`VcsTreeEntry`] after validating its relative path.
+impl TreeEntry {
+    /// Constructs a [`TreeEntry`] after validating its relative path.
     pub fn new(
         path: alloc::string::String,
-        blob_digest: super::VcsDigest,
-        mode: VcsFileMode,
+        blob_digest: super::ContentDigest,
+        mode: FileMode,
         size_bytes: u64,
-    ) -> Result<Self, super::VcsModelError> {
+    ) -> Result<Self, super::ModelError> {
         super::validate_relative_path(&path)?;
         Ok(Self {
             path,
@@ -126,15 +126,15 @@ impl VcsTreeEntry {
 /// Computes the canonical sorted Merkle tree digest over `entries`.
 ///
 /// Validates every path, sorts entries strictly by path, and rejects duplicate paths.
-pub fn compute_tree_digest(entries: &[VcsTreeEntry]) -> Result<super::VcsDigest, super::VcsModelError> {
+pub fn compute_tree_digest(entries: &[TreeEntry]) -> Result<super::ContentDigest, super::ModelError> {
     if entries.len() > super::MAX_TREE_ENTRIES {
-        return Err(super::VcsModelError::PayloadTooLarge {
+        return Err(super::ModelError::PayloadTooLarge {
             kind: "tree_entries".to_string(),
             actual: entries.len(),
             max: super::MAX_TREE_ENTRIES,
         });
     }
-    let mut sorted: alloc::vec::Vec<&VcsTreeEntry> = alloc::vec::Vec::with_capacity(entries.len());
+    let mut sorted: alloc::vec::Vec<&TreeEntry> = alloc::vec::Vec::with_capacity(entries.len());
     for entry in entries {
         super::validate_relative_path(&entry.path)?;
         sorted.push(entry);
@@ -148,7 +148,7 @@ pub fn compute_tree_digest(entries: &[VcsTreeEntry]) -> Result<super::VcsDigest,
 
     for entry in sorted {
         if !seen.insert(entry.path.as_str()) {
-            return Err(super::VcsModelError::DuplicateTreePath {
+            return Err(super::ModelError::DuplicateTreePath {
                 path: entry.path.clone(),
             });
         }
@@ -161,42 +161,42 @@ pub fn compute_tree_digest(entries: &[VcsTreeEntry]) -> Result<super::VcsDigest,
         hasher.update(&entry.size_bytes.to_le_bytes());
     }
 
-    Ok(super::VcsDigest::from_validated_hex(hasher.finalize().to_hex().as_str().to_string()))
+    Ok(super::ContentDigest::from_validated_hex(hasher.finalize().to_hex().as_str().to_string()))
 }
 
-/// Canonical, sorted, duplicate-free Merkle tree of [`VcsTreeEntry`] records.
+/// Canonical, sorted, duplicate-free Merkle tree of [`TreeEntry`] records.
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
-pub struct VcsTree {
-    pub entries: alloc::vec::Vec<VcsTreeEntry>,
-    pub digest: super::VcsDigest,
+pub struct TreeSnapshot {
+    pub entries: alloc::vec::Vec<TreeEntry>,
+    pub digest: super::ContentDigest,
 }
 
-impl VcsTree {
-    /// Builds a canonical [`VcsTree`] by validating, sorting, deduplicating, and digesting
+impl TreeSnapshot {
+    /// Builds a canonical [`TreeSnapshot`] by validating, sorting, deduplicating, and digesting
     /// `entries`.
-    pub fn from_entries(mut entries: alloc::vec::Vec<VcsTreeEntry>) -> Result<Self, super::VcsModelError> {
+    pub fn from_entries(mut entries: alloc::vec::Vec<TreeEntry>) -> Result<Self, super::ModelError> {
         entries.sort_by(|a, b| a.path.cmp(&b.path));
         let digest = compute_tree_digest(&entries)?;
         Ok(Self { entries, digest })
     }
 
     /// Re-verifies every entry path, sort order, uniqueness, and canonical tree digest.
-    pub fn verify(&self) -> Result<(), super::VcsModelError> {
+    pub fn verify(&self) -> Result<(), super::ModelError> {
         for window in self.entries.windows(2) {
             if let [left, right] = window
                 && left.path >= right.path
             {
                 if left.path == right.path {
-                    return Err(super::VcsModelError::DuplicateTreePath {
+                    return Err(super::ModelError::DuplicateTreePath {
                         path: right.path.clone(),
                     });
                 }
-                return Err(super::VcsModelError::InvalidPath {
+                return Err(super::ModelError::InvalidPath {
                     path: right.path.clone(),
                     reason: "tree entries are not canonically sorted".to_string(),
                 });
@@ -204,7 +204,7 @@ impl VcsTree {
         }
         let actual = compute_tree_digest(&self.entries)?;
         if actual != self.digest {
-            return Err(super::VcsModelError::TreeDigestMismatch {
+            return Err(super::ModelError::TreeDigestMismatch {
                 expected: self.digest.clone(),
                 actual,
             });

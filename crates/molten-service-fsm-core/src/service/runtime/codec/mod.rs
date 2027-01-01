@@ -46,9 +46,9 @@ pub fn parse_suite(value: &PackedValue) -> Result<Suite> {
     let manifest_values = parse_value_sequence(&fields[1], "manifests")?;
     let demand_values = parse_value_sequence(&fields[2], "demands")?;
     let status_values = parse_value_sequence(&fields[3], "statuses")?;
-    let manifests = manifest_values.iter().map(parse_service_manifest).collect::<Result<Vec<_>>>()?;
-    let demands = demand_values.iter().map(parse_service_demand).collect::<Result<Vec<_>>>()?;
-    let statuses = status_values.iter().map(parse_service_status).collect::<Result<Vec<_>>>()?;
+    let manifests = manifest_values.iter().map(parse_unit_manifest).collect::<Result<Vec<_>>>()?;
+    let demands = demand_values.iter().map(parse_unit_demand).collect::<Result<Vec<_>>>()?;
+    let statuses = status_values.iter().map(parse_unit_status).collect::<Result<Vec<_>>>()?;
     let evidence = parse_evidence(&fields[4])?;
     validate_runtime_evidence(&evidence)?;
     Ok(Suite {
@@ -129,7 +129,7 @@ fn report_summary(report: &Run) -> String {
     let pass_count = report
         .lifecycle_receipts
         .iter()
-        .filter_map(|receipt| parse_service_lifecycle_receipt(receipt).ok())
+        .filter_map(|receipt| parse_unit_lifecycle_receipt(receipt).ok())
         .filter(|receipt| receipt.decision == "pass")
         .count();
     format!(
@@ -148,13 +148,13 @@ fn validate_suite_input(input: &SuiteInput) -> Result<()> {
     ensure_count_at_most(input.demands.len(), "service demands")?;
     ensure_count_at_most(input.statuses.len(), "service statuses")?;
     for manifest in &input.manifests {
-        parse_service_manifest(manifest)?;
+        parse_unit_manifest(manifest)?;
     }
     for demand in &input.demands {
-        parse_service_demand(demand)?;
+        parse_unit_demand(demand)?;
     }
     for status in &input.statuses {
-        parse_service_status(status)?;
+        parse_unit_status(status)?;
     }
     validate_runtime_evidence(&input.evidence)
 }

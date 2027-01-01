@@ -5,12 +5,12 @@ use molten_vault_core::RecoveryCapabilityKeyPort;
 
 use super::*;
 
-struct TestShellHardwareOracle {
+struct TestHardwareOracle {
     public_key: [u8; 32],
     expected_sig: Vec<u8>,
 }
 
-impl HardwareAssertionVerifierPort for TestShellHardwareOracle {
+impl HardwareAssertionVerifierPort for TestHardwareOracle {
     fn is_asymmetric_hardware_verifier(&self) -> bool {
         true
     }
@@ -27,9 +27,9 @@ impl HardwareAssertionVerifierPort for TestShellHardwareOracle {
     }
 }
 
-struct TestShellTpmKeyPort([u8; 32]);
+struct TestTpmKeyPort([u8; 32]);
 
-impl RecoveryCapabilityKeyPort for TestShellTpmKeyPort {
+impl RecoveryCapabilityKeyPort for TestTpmKeyPort {
     fn unseal_local_recovery_signing_key(
         &self,
         _node_id: &str,
@@ -165,11 +165,11 @@ fn local_break_glass_runner_hardware_console_enforces_single_use_challenge_and_d
         .issue_console_challenge("yubikey-5c-primary", "/dev/ttyS0", 1_700_000_090_000, 60_000)
         .expect("challenge issues");
     let sig = vec![0x77; 64];
-    let oracle = TestShellHardwareOracle {
+    let oracle = TestHardwareOracle {
         public_key: hw_public_key,
         expected_sig: sig.clone(),
     };
-    let tpm_port = TestShellTpmKeyPort([0x44; 32]);
+    let tpm_port = TestTpmKeyPort([0x44; 32]);
     let ports = molten_vault_core::BreakGlassRecoveryPorts {
         hardware_assertion_verifier: &oracle,
         recovery_signing_key_port: &tpm_port,

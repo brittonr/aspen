@@ -85,7 +85,7 @@ fn live_transport_identity(
         .resolve_or_generate(
             crate::fabric_crypto_identity::KeyPurpose::TransportEndpoint,
             &test_ref("content-key-policy"),
-            true,
+            crate::fabric_crypto_identity::FirstBootKeyGeneration::Allowed,
         )
         .expect("transport identity");
     let key_path = crate::fabric_crypto_identity::transport_key_path().expect("transport key path");

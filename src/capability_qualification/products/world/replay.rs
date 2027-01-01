@@ -2,7 +2,7 @@
 //! world (source node) is captured commit by commit; replay restores its initial
 //! commit into a destination node through the runtime-spine snapshot restore,
 //! re-executes the same committed turns, captures each successor through the
-//! world-commit capture shell, and lets `run_world_replay` compare and receipt.
+//! world-commit capture shell, and lets `execute_playback` compare and receipt.
 
 // pqc-interop-quarantine: world qualification harness exercising legacy v1 Ed25519 replay
 // verification
@@ -20,7 +20,7 @@ const SNAPSHOT_REVOCATION: &str = "aspen qualification replay snapshot revocatio
 /// Everything one replay run observed.
 struct Run {
     request: molten_core::world_replay::PlaybackBlueprintRequest,
-    outcome: crate::world_replay::WorldReplayRunOutcome,
+    outcome: crate::world_replay::PlaybackRunOutcome,
     materialized: usize,
     restores: usize,
     executed: Vec<u64>,
@@ -138,7 +138,7 @@ fn commit_closures(
     let mut closures = Vec::with_capacity(recording.commits.len());
     for commit in &recording.commits {
         let bytes = recording.store.read_commit(&commit.commit_ref).map_err(super::runtime::store_error)?;
-        let is_verified = crate::world_commit::parse_canonical_world_commit_with_ref(
+        let is_verified = crate::world_commit::parse_canonical_revision_with_ref(
             &bytes,
             &commit.commit_ref,
             &super::runtime::commit_bounds(),
@@ -227,7 +227,7 @@ fn published_authority(
     revoke: bool,
 ) -> crate::failures::Result<(
     ed25519_dalek::VerifyingKey,
-    crate::capabilities_core::CapabilityToken,
+    crate::capabilities_core::GrantToken,
     ed25519_dalek::Signature,
 )> {
     let issuer = super::runtime::fixture_key("world replay execution authority");
@@ -272,11 +272,11 @@ fn execute(revoke: bool) -> crate::failures::Result<Run> {
         root: receipt_root,
         kinds: Vec::new(),
     };
-    let outcome = crate::world_replay::run_world_replay(
+    let outcome = crate::world_replay::execute_playback(
         &request,
         &recording.commits[0],
         &dependency_refs(),
-        crate::world_replay::WorldReplayPorts {
+        crate::world_replay::PlaybackPorts {
             materialization: &mut capsule_store,
             restore: &mut restore,
             admission: &mut authority,

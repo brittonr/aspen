@@ -1,7 +1,7 @@
 //! The output request a run or an analysis works under: the caller's request bound to the graph,
 //! or the graph's inline default, with every requested root a node of the graph.
 
-fn denied(error: molten_job_dag_core::denial::JobDagError) -> super::super::MoltenError {
+fn denied(error: molten_job_dag_core::denial::WorkflowError) -> super::super::MoltenError {
     super::super::bridge::convert::denied(error)
 }
 

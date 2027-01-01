@@ -270,7 +270,7 @@ pub(super) fn validate_diagnostics(diagnostics: &[String]) -> Result<()> {
 
 pub(super) fn validate_name(value: &str, label: &str) -> Result<()> {
     if value.trim().is_empty() || value.contains('\0') || value.len() > MAX_SCOPE_NAME_LEN {
-        return Err(MoltenError::invalid_harness(format!("invalid {label} {value:?}")));
+        return Err(Failure::invalid_harness(format!("invalid {label} {value:?}")));
     }
     Ok(())
 }
@@ -295,6 +295,6 @@ pub(super) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -
     if actual <= maximum {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("{label} count {actual} exceeds bound {maximum}")))
+        Err(Failure::invalid_harness(format!("{label} count {actual} exceeds bound {maximum}")))
     }
 }

@@ -1,10 +1,10 @@
-//! Probed host capacity construction for [`super::LiveComputeActuator`].
+//! Probed host capacity construction for [`super::LiveHostActuator`].
 
-impl super::LiveComputeActuator {
-    /// Construct an actuator pre-populated from a real [`ProbedHostCapacity`] snapshot.
+impl super::LiveHostActuator {
+    /// Construct an actuator pre-populated from a real [`ProbedHostResources`] snapshot.
     #[must_use]
     pub fn from_probed(
-        probed: &crate::live_probe::ProbedHostCapacity,
+        probed: &crate::live_probe::ProbedHostResources,
         cgroup_root: Option<std::path::PathBuf>,
         initial_epoch: u64,
     ) -> Self {
@@ -20,7 +20,7 @@ impl super::LiveComputeActuator {
 }
 
 fn build_pool_quotas(
-    probed: &crate::live_probe::ProbedHostCapacity,
+    probed: &crate::live_probe::ProbedHostResources,
 ) -> std::collections::BTreeMap<String, super::types::PoolQuota> {
     probed
         .offer
@@ -55,7 +55,7 @@ fn build_pool_quotas(
         .collect()
 }
 
-fn select_default_cpu_affinity(probed: &crate::live_probe::ProbedHostCapacity) -> Vec<u32> {
+fn select_default_cpu_affinity(probed: &crate::live_probe::ProbedHostResources) -> Vec<u32> {
     // Prefer Performance-core bank CPUs when present (for example M2 Ultra P-core banks),
     // falling back to all discovered CPU IDs.
     let p_cores: Vec<u32> = probed
@@ -73,7 +73,7 @@ fn select_default_cpu_affinity(probed: &crate::live_probe::ProbedHostCapacity) -
 }
 
 fn build_vulkan_icd_map(
-    probed: &crate::live_probe::ProbedHostCapacity,
+    probed: &crate::live_probe::ProbedHostResources,
 ) -> std::collections::BTreeMap<crate::live_probe::AcceleratorKind, String> {
     let arch = probed.inventory.cpu.architecture.as_str();
     probed

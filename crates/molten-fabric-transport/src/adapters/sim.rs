@@ -129,7 +129,7 @@ impl TransportCommandShell for DeterministicAdapter {
     fn execute_command(
         &mut self,
         command: &TransportCommand,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Transition> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Transition> {
         map_port_result(self.execute(command))
     }
 }

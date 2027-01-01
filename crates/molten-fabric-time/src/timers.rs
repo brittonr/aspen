@@ -1,4 +1,4 @@
-//! Consensus-backed durable timer / cron / trigger scheduler (`DurableScheduleRegistry`).
+//! Consensus-backed durable timer / cron / trigger scheduler (`DurableScheduleLedger`).
 //!
 //! Pure, deterministic state machine designed to replace host-local systemd timers across the
 //! fleet and power Aspen Rising-Tide schedules without wall-clock nondeterminism:
@@ -34,4 +34,4 @@ pub use self::model::ScheduleTickOutcome;
 pub use self::model::ScheduleTriggerClaim;
 pub use self::period::CatchUpPolicy;
 pub use self::period::ScheduleCadence;
-pub use self::registry::DurableScheduleRegistry;
+pub use self::registry::DurableScheduleLedger;

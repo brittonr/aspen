@@ -13,7 +13,7 @@ pub(super) fn collect(
     let hidden = molten_catalog_upgrades_core::inventory::hidden_set(visibility);
     let mut summaries = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
-    for artifact in crate::objects::list_artifacts(registry_root, None)? {
+    for artifact in crate::objects::list_entries(registry_root, None)? {
         if hidden.contains(&artifact.artifact_ref) {
             continue;
         }

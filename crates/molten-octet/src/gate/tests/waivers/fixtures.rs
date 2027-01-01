@@ -1,7 +1,7 @@
 use super::*;
 
-pub(super) fn input(dir: &Path) -> OctetGateInput {
-    OctetGateInput {
+pub(super) fn input(dir: &Path) -> LintCheckInput {
+    LintCheckInput {
         artifacts_dir: dir.to_path_buf(),
         profile: STRICT_PROFILE.to_string(),
     }
@@ -15,8 +15,8 @@ pub(super) fn receipt_findings_ref(value: &IoValue) -> String {
     some[0].as_string().expect("findings ref string").into_owned()
 }
 
-pub(super) fn baseline_input(dir: &Path, expires_at: &str) -> OctetWarningBaselineInput {
-    OctetWarningBaselineInput {
+pub(super) fn baseline_input(dir: &Path, expires_at: &str) -> WarningBaselineInput {
+    WarningBaselineInput {
         artifacts_dir: dir.to_path_buf(),
         created_at: "2026-05-31T00:00:00Z".to_string(),
         expires_at: expires_at.to_string(),
@@ -24,7 +24,7 @@ pub(super) fn baseline_input(dir: &Path, expires_at: &str) -> OctetWarningBaseli
     }
 }
 
-pub(super) fn baseline_check_input(dir: &Path, baseline_value: &IoValue, as_of: &str) -> OctetBaselineCheckInput {
+pub(super) fn baseline_check_input(dir: &Path, baseline_value: &IoValue, as_of: &str) -> BaselineCheckInput {
     baseline_check_input_with_reviews(dir, baseline_value, as_of, Vec::new())
 }
 
@@ -33,8 +33,8 @@ pub(super) fn baseline_check_input_with_reviews(
     baseline_value: &IoValue,
     as_of: &str,
     review_values: Vec<IoValue>,
-) -> OctetBaselineCheckInput {
-    OctetBaselineCheckInput {
+) -> BaselineCheckInput {
+    BaselineCheckInput {
         artifacts_dir: dir.to_path_buf(),
         baseline_value: baseline_value.clone(),
         profile: QUARANTINE_PROFILE.to_string(),
@@ -60,12 +60,12 @@ pub(super) fn clean_gate_receipt_with_checks(checks: &[Check]) -> IoValue {
 
 pub(super) fn clean_gate_receipt_with_fingerprint_ref(fingerprint_ref: &str, checks: &[Check]) -> IoValue {
     let metadata = current_metadata();
-    let policy = octet_gate_policy_value(&OctetGateInput {
+    let policy = lint_policy_value(&LintCheckInput {
         artifacts_dir: PathBuf::from("target/octet"),
         profile: STRICT_PROFILE.to_string(),
     });
     let counts = FindingCounts::default();
-    octet_gate_receipt_value(OctetGateReceiptInput {
+    lint_attestation_value(LintAttestationInput {
         decision: "pass",
         policy_ref: &canonical_hash(&policy).expect("policy ref"),
         command_ref: Some(&test_ref("command")),

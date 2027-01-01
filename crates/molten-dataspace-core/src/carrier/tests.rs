@@ -45,7 +45,7 @@ fn envelope_boundary_uses_preserves_refs_for_comms() {
 }
 
 #[test]
-fn envelope_core_validation_is_deterministic() {
+fn envelope_validation_is_deterministic() {
     let envelope = fixture_envelope();
     let first = envelope.validate_core().expect("first validation");
     let second = envelope.validate_core().expect("second validation");
@@ -53,7 +53,7 @@ fn envelope_core_validation_is_deterministic() {
 }
 
 #[test]
-fn envelope_core_source_excludes_adapter_effects() {
+fn envelope_source_excludes_adapter_effects() {
     let source = concat!(include_str!("mod.rs"), include_str!("checked.rs"));
     for (prefix, suffix) in [
         ("std", "::fs"),
@@ -93,7 +93,7 @@ fn checked_wrappers_deny_with_the_shell_messages() {
 
 // r[verify molten.runtime_spine.admission_and_capability_hardening]
 #[test]
-fn envelope_core_validation_rechecks_version_and_contents() {
+fn envelope_validation_rechecks_version_and_contents() {
     let envelope = fixture_envelope();
     envelope.validate_core().expect("valid envelope");
     let mut wrong_version = envelope.clone();

@@ -1,4 +1,4 @@
-impl super::model::MoltenTraceDerivationV1 {
+impl super::model::TraceDerivationV1 {
     /// Encode this derivation as a canonical Preserves record.
     pub fn to_preserves(&self) -> super::super::IoValue {
         super::super::record("molten-trace-derivation-v1", vec![
@@ -17,7 +17,7 @@ impl super::model::MoltenTraceDerivationV1 {
         ])
     }
 
-    /// Decode a Preserves record into [`MoltenTraceDerivationV1`] and validate fail-closed.
+    /// Decode a Preserves record into [`TraceDerivationV1`] and validate fail-closed.
     pub fn from_preserves(value: &super::super::IoValue) -> Result<Self, super::fault::TraceDerivationError> {
         let fields = value.collect_simple_record("molten-trace-derivation-v1", Some(10)).ok_or_else(|| {
             super::fault::TraceDerivationError::InvalidPreservesEncoding {

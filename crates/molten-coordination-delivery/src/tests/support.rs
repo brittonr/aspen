@@ -194,10 +194,12 @@ impl DeliveryCommitPort for MemoryCommitPort {
                 self.head = Some(request.next.clone());
                 Ok(commit_observation(CommitDisposition::Applied, Some(request.next.state_ref.clone())))
             }
-            CommitMode::UnknownBefore => Err(PortError::new("scripted-unknown", "unknown before apply", true)),
+            CommitMode::UnknownBefore => {
+                Err(PortError::new("scripted-unknown", "unknown before apply", OutcomeCertainty::Unknown))
+            }
             CommitMode::UnknownAfter => {
                 self.head = Some(request.next.clone());
-                Err(PortError::new("scripted-unknown", "unknown after apply", true))
+                Err(PortError::new("scripted-unknown", "unknown after apply", OutcomeCertainty::Unknown))
             }
             CommitMode::Stale => {
                 Ok(commit_observation(CommitDisposition::Stale, self.head.as_ref().map(|head| head.state_ref.clone())))
@@ -225,7 +227,7 @@ impl DeliveryTimerPort for MemoryTimerPort {
     fn apply_timer_intents(&mut self, intents: &[DispatchTimerIntent]) -> PortResult<TimerObservation> {
         let refs = intents.iter().map(|intent| intent.timer_id.clone()).collect::<Vec<_>>();
         if self.fail {
-            return Err(PortError::new("scripted-timer-failure", "timer scheduling failed", false));
+            return Err(PortError::new("scripted-timer-failure", "timer scheduling failed", OutcomeCertainty::Known));
         }
         self.observed.extend(refs.clone());
         Ok(TimerObservation {
@@ -243,8 +245,8 @@ pub(super) struct MemoryStatusPort {
 
 impl DeliveryStatusPort for MemoryStatusPort {
     fn publish_status(&mut self, status: &DispatchStatus) -> PortResult<StatusObservation> {
-        let status_ref =
-            identify_canonical_status(status).map_err(|error| PortError::new("status", error.to_string(), false))?;
+        let status_ref = identify_canonical_status(status)
+            .map_err(|error| PortError::new("status", error.to_string(), OutcomeCertainty::Known))?;
         self.status_refs.push(status_ref.clone());
         Ok(StatusObservation {
             published_status_ref: Some(status_ref),

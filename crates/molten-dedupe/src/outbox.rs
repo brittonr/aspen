@@ -45,7 +45,7 @@ impl<'a> PublicationStore<'a> {
         if self.quarantine == transactional_reconciliation_core::QuarantineStatus::Clear {
             Ok(())
         } else {
-            Err(MoltenError::invalid_harness(
+            Err(Failure::invalid_harness(
                 "publication storage is quarantined; explicit storage reconciliation is required",
             ))
         }
@@ -76,7 +76,7 @@ impl<'a> PublicationStore<'a> {
             };
             let intent = decode_publication_intent(bytes.value())?;
             if intent.operation_ref != operation_ref || intent.payload_ref != payload_ref {
-                return Err(MoltenError::invalid_harness("publication intent key conflicts with canonical identity"));
+                return Err(Failure::invalid_harness("publication intent key conflicts with canonical identity"));
             }
             Ok(Some(intent))
         })();
@@ -123,7 +123,7 @@ impl<'a> PublicationStore<'a> {
             Ok(value) => Ok(value),
             Err(error) => match self.quarantine() {
                 Ok(()) => Err(error),
-                Err(quarantine_error) => Err(MoltenError::invalid_harness(format!(
+                Err(quarantine_error) => Err(Failure::invalid_harness(format!(
                     "publication outcome unknown: {error}; quarantine persistence also failed: {quarantine_error}"
                 ))),
             },
@@ -141,8 +141,8 @@ fn open_publication_database(
     } else {
         root.root().create_database_file(&path)?
     };
-    if is_existing && file.metadata().map_err(MoltenError::from)?.len() == 0 {
-        return Err(MoltenError::invalid_harness("existing publication database is empty; reconciliation is required"));
+    if is_existing && file.metadata().map_err(Failure::from)?.len() == 0 {
+        return Err(Failure::invalid_harness("existing publication database is empty; reconciliation is required"));
     }
     let mut builder = redb::Database::builder();
     // Redb also invokes repair callbacks while initializing a newly created empty file.
@@ -193,24 +193,24 @@ fn publication_intent_bytes(operation_ref: &str, payload_ref: &str, metadata: &I
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     if bytes.len() > MAX_PUBLICATION_RECORD_BYTES {
-        return Err(MoltenError::invalid_harness("publication intent exceeds bounded record size"));
+        return Err(Failure::invalid_harness("publication intent exceeds bounded record size"));
     }
     Ok(bytes)
 }
 
 fn decode_publication_intent(bytes: &[u8]) -> Result<PublicationIntent> {
     if bytes.len() > MAX_PUBLICATION_RECORD_BYTES {
-        return Err(MoltenError::invalid_harness("publication intent exceeds bounded record size"));
+        return Err(Failure::invalid_harness("publication intent exceeds bounded record size"));
     }
     let value = molten_preserves_shell::parse_canonical_bytes(bytes)?;
     let fields = value
         .collect_simple_record("delivery-publication-intent-v1", Some(4))
-        .ok_or_else(|| MoltenError::invalid_harness("expected delivery publication intent"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected delivery publication intent"))?;
     require_schema(&fields[0], "molten.delivery.publication-intent.v1", "delivery publication intent")?;
     let metadata_value = molten_preserves_shell::value_to_iovalue(&fields[3]);
     let metadata_fields = metadata_value
         .collect_simple_record("metadata", Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness("expected publication metadata field"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected publication metadata field"))?;
     let metadata = molten_preserves_shell::value_to_iovalue(&metadata_fields[0]);
     Ok(PublicationIntent {
         operation_ref: record_ref(&fields[1], "operation")?,
@@ -229,7 +229,7 @@ pub(super) fn insert_publication_intent(
     let key = publication_key(&entry.operation_ref, &entry.payload_ref);
     let mut table = write.open_table(STORE_PUBLICATIONS).map_err(store_error)?;
     if table.get(key.as_str()).map_err(store_error)?.is_some() {
-        return Err(MoltenError::invalid_harness("first dedup reservation conflicts with existing publication intent"));
+        return Err(Failure::invalid_harness("first dedup reservation conflicts with existing publication intent"));
     }
     table.insert(key.as_str(), bytes.as_slice()).map_err(store_error)?;
     Ok(())
@@ -247,13 +247,13 @@ fn update_publication_intent(
         let bytes = table
             .get(key.as_str())
             .map_err(store_error)?
-            .ok_or_else(|| MoltenError::invalid_harness("publication intent disappeared before transition"))?;
+            .ok_or_else(|| Failure::invalid_harness("publication intent disappeared before transition"))?;
         let prior = decode_publication_intent(bytes.value())?;
         if prior.operation_ref != intent.operation_ref
             || prior.payload_ref != intent.payload_ref
             || prior.metadata != intent.metadata
         {
-            return Err(MoltenError::invalid_harness("publication intent changed before transition"));
+            return Err(Failure::invalid_harness("publication intent changed before transition"));
         }
     }
     let bytes = publication_intent_bytes(&intent.operation_ref, &intent.payload_ref, metadata)?;
@@ -270,11 +270,11 @@ fn read_publications_for_payload(db: &redb::Database, payload_ref: &str) -> Resu
     for item in table.range(first.as_str()..end.as_str()).map_err(store_error)? {
         let (key, bytes) = item.map_err(store_error)?;
         if intents.len() >= MAX_REFS {
-            return Err(MoltenError::invalid_harness("too many publication intents for one control request"));
+            return Err(Failure::invalid_harness("too many publication intents for one control request"));
         }
         let intent = decode_publication_intent(bytes.value())?;
         if intent.payload_ref != payload_ref || key.value() != publication_key(&intent.operation_ref, payload_ref) {
-            return Err(MoltenError::invalid_harness("publication index conflicts with canonical identity"));
+            return Err(Failure::invalid_harness("publication index conflicts with canonical identity"));
         }
         intents.push(intent);
     }

@@ -20,13 +20,13 @@ struct StageProfiles {
     values: Vec<PackedValue>,
 }
 
-fn materialization_boundary_count<V>(dag: &JobDag<V>) -> Result<u64> {
+fn materialization_boundary_count<V>(dag: &WorkflowTopology<V>) -> Result<u64> {
     let edge_boundaries = dag.edges.iter().filter(|edge| edge.materialization != "stream").count();
     let node_boundaries = dag.nodes.iter().filter(|node| node.kind == "materialize").count();
     count_as_u64(edge_boundaries.saturating_add(node_boundaries), "job profile materialization boundary count")
 }
 
-fn profile_counts<V>(dag: &JobDag<V>, cache_entries: u64) -> Result<ProfileCounts> {
+fn profile_counts<V>(dag: &WorkflowTopology<V>, cache_entries: u64) -> Result<ProfileCounts> {
     Ok(ProfileCounts {
         cache_entries,
         materialization_boundaries: materialization_boundary_count(dag)?,
@@ -46,7 +46,7 @@ fn cache_projection(kind: &str, cache_entries: u64) -> &'static str {
     }
 }
 
-fn stage_profile_value(node: &JobNode, bytes: u64, cache_entries: u64) -> PackedValue {
+fn stage_profile_value(node: &StageNode, bytes: u64, cache_entries: u64) -> PackedValue {
     record("job-stage-profile-v1", vec![
         record("id", vec![string(&node.id)]),
         record("kind", vec![string(&node.kind)]),
@@ -56,7 +56,7 @@ fn stage_profile_value(node: &JobNode, bytes: u64, cache_entries: u64) -> Packed
     ])
 }
 
-fn stage_profile_values(dag: &JobDag, plan: &ExecutionPlan, cache_entries: u64) -> Result<StageProfiles> {
+fn stage_profile_values(dag: &WorkflowTopology, plan: &ExecutionPlan, cache_entries: u64) -> Result<StageProfiles> {
     let mut config_bytes = 0_u64;
     let mut values = Vec::with_capacity(plan.order_ids.len());
     for node_id in &plan.order_ids {
@@ -64,12 +64,12 @@ fn stage_profile_values(dag: &JobDag, plan: &ExecutionPlan, cache_entries: u64) 
             .nodes
             .iter()
             .find(|candidate| candidate.id == *node_id)
-            .ok_or_else(|| JobDagError::rejected(format!("job profile missing node {node_id}")))?;
+            .ok_or_else(|| WorkflowError::rejected(format!("job profile missing node {node_id}")))?;
         let encoded_len = molten_preserves_core::writer::encode_canonical(&node.config).len();
         let bytes = count_as_u64(encoded_len, "job profile config bytes")?;
         config_bytes = config_bytes
             .checked_add(bytes)
-            .ok_or_else(|| JobDagError::rejected("job profile estimated config bytes overflowed"))?;
+            .ok_or_else(|| WorkflowError::rejected("job profile estimated config bytes overflowed"))?;
         let value = stage_profile_value(node, bytes, cache_entries);
         push_bounded(&mut values, value, MAX_JOB_STAGE_VALUES, "job profile stage values")?;
     }
@@ -105,11 +105,11 @@ fn profile_value<R>(
 /// Profile a parsed graph under an admitted output request, with `cache_entries` known stage
 /// cache entries.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn profile_job_dag<R>(
+pub fn profile_workflow<R>(
     input: AnalysisInput<'_, PackedValue, R>,
     cache_entries: u64,
     oracle: &impl DependencyOracle,
-) -> Result<JobProfile> {
+) -> Result<WorkflowProfile> {
     let plan = execution_plan(&input.dag.nodes, &input.dag.edges, oracle)?;
     let counts = profile_counts(input.dag, cache_entries)?;
     let stages = stage_profile_values(input.dag, &plan, counts.cache_entries)?;
@@ -129,7 +129,7 @@ pub fn profile_job_dag<R>(
             ("cache-projection-only", "pass"),
         ],
     })?;
-    Ok(JobProfile {
+    Ok(WorkflowProfile {
         profile_ref,
         job_ref: input.dag.job_ref.clone(),
         request_ref: input.request.request_ref.clone(),

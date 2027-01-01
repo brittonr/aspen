@@ -10,7 +10,7 @@ use crate::roster::*;
 /// The authority, resource, revocation, retention, lifecycle and effect-log evidence a suite
 /// carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceSupervisionEvidenceInput {
+pub struct SupervisionEvidenceInput {
     pub authority_refs: Vec<String>,
     pub resource_refs: Vec<String>,
     pub revocation_refs: Vec<String>,
@@ -21,7 +21,7 @@ pub struct ServiceSupervisionEvidenceInput {
 
 /// The fields of a `<service-owned-state-v1 ...>` record.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceOwnedStateInput {
+pub struct OwnedStateInput {
     pub service_id: String,
     pub manifest_ref: Option<String>,
     pub owned_assertion_refs: Vec<String>,
@@ -34,7 +34,7 @@ pub struct ServiceOwnedStateInput {
 
 /// A parsed `<service-owned-state-v1 ...>` record and its identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceOwnedState {
+pub struct OwnedState {
     pub state_ref: String,
     pub service_id: String,
     pub manifest_ref: Option<String>,
@@ -49,7 +49,7 @@ pub struct ServiceOwnedState {
 
 /// The records a `<service-supervision-suite-v1 ...>` value binds.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceSupervisionSuiteInput {
+pub struct SupervisionSuiteInput {
     pub manifest: PackedValue,
     pub links: Vec<PackedValue>,
     pub monitors: Vec<PackedValue>,
@@ -57,27 +57,27 @@ pub struct ServiceSupervisionSuiteInput {
     pub owned_state: PackedValue,
     pub restart_attempt: u64,
     pub logical_step: u64,
-    pub evidence: ServiceSupervisionEvidenceInput,
+    pub evidence: SupervisionEvidenceInput,
 }
 
 /// A parsed supervision suite and its identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceSupervisionSuite {
+pub struct SupervisionSuite {
     pub suite_ref: String,
-    pub manifest: ServiceManifest,
-    pub links: Vec<ServiceLink>,
-    pub monitors: Vec<ServiceMonitor>,
-    pub restart_policy: ServiceRestartPolicy,
-    pub owned_state: ServiceOwnedState,
+    pub manifest: UnitManifest,
+    pub links: Vec<UnitLink>,
+    pub monitors: Vec<UnitMonitor>,
+    pub restart_policy: UnitRestartPolicy,
+    pub owned_state: OwnedState,
     pub restart_attempt: u64,
     pub logical_step: u64,
-    pub evidence: ServiceSupervisionEvidenceInput,
+    pub evidence: SupervisionEvidenceInput,
     pub value: PackedValue,
 }
 
 /// A supervision run: the suite, every record it produced and the report binding them.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceSupervisionRun {
+pub struct SupervisionRun {
     pub suite_ref: String,
     pub suite_value: PackedValue,
     pub report_ref: String,
@@ -95,7 +95,7 @@ pub struct ServiceSupervisionRun {
 
 /// The outcome of re-running a report's suite and comparing report identities.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceSupervisionReplay {
+pub struct SupervisionReplay {
     pub expected_report_ref: String,
     pub actual_report_ref: String,
     pub decision: String,
@@ -103,7 +103,7 @@ pub struct ServiceSupervisionReplay {
 
 /// A supervision gate decision and its receipt.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceSupervisionGate {
+pub struct SupervisionGate {
     pub receipt_ref: String,
     pub report_ref: String,
     pub suite_ref: String,
@@ -118,7 +118,7 @@ pub struct ServiceSupervisionGate {
 
 /// A parsed `<service-supervision-gate-receipt-v1 ...>` record.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceSupervisionGateReceipt {
+pub struct SupervisionGateReceipt {
     pub receipt_ref: String,
     pub decision: String,
     pub report_ref: String,

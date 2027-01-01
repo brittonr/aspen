@@ -4,24 +4,25 @@
 //! (`crates/molten-cli/src/cli/ops/traceability`). This shell keeps the `IOValue` signatures and
 //! value-carrying types its callers use.
 
-pub use molten_evidence_proof_core::conformance::AggregateProofInput;
+pub use molten_evidence_proof_core::conformance::AggregateInput;
 pub use molten_evidence_proof_core::conformance::CoverageExemption;
 pub use molten_evidence_proof_core::conformance::CoverageInput;
 pub use molten_evidence_proof_core::conformance::DenyPathCaseInput;
 pub use molten_evidence_proof_core::conformance::DenyPathMatrixInput;
-pub use molten_evidence_proof_core::conformance::LayeredProofInput;
-pub use molten_evidence_proof_core::conformance::ProofLayerInput;
-pub use molten_evidence_proof_core::conformance::ProofObligationInput;
-pub use molten_evidence_proof_core::conformance::ProofReadback;
-pub use molten_evidence_proof_core::conformance::ProofReadbackEntry;
+pub use molten_evidence_proof_core::conformance::LayerInput;
+pub use molten_evidence_proof_core::conformance::LayeredInput;
+pub use molten_evidence_proof_core::conformance::ObligationInput;
 pub use molten_evidence_proof_core::conformance::RequirementInput;
 pub use molten_evidence_proof_core::conformance::SpecSource;
+pub use molten_evidence_proof_core::conformance::TargetPresence;
 pub use molten_evidence_proof_core::conformance::TraceabilityEntry;
 pub use molten_evidence_proof_core::conformance::TraceabilityInput;
 pub use molten_evidence_proof_core::conformance::TraceabilitySummary;
-pub use molten_evidence_proof_core::conformance::VerificationEvidence;
+pub use molten_evidence_proof_core::conformance::VerificationArtifact;
+pub use molten_evidence_proof_core::conformance::VerificationReadback;
+pub use molten_evidence_proof_core::conformance::VerificationReadbackEntry;
 pub use molten_evidence_proof_core::conformance::VerificationRunInput;
-pub use molten_evidence_proof_core::conformance::compatibility_evidence;
+pub use molten_evidence_proof_core::conformance::compatibility_artifact;
 
 type IoValue = preserves::IOValue;
 type Result<T> = molten_node_host::error::Result<T>;
@@ -29,12 +30,12 @@ type Result<T> = molten_node_host::error::Result<T>;
 pub type TraceabilityManifest = molten_evidence_proof_core::conformance::TraceabilityManifest<IoValue>;
 pub type VerificationRunReceipt = molten_evidence_proof_core::conformance::VerificationRunReceipt<IoValue>;
 pub type ReceiptCoverageSource = molten_evidence_proof_core::conformance::ReceiptCoverageSource<IoValue>;
-pub type AggregateProofManifest = molten_evidence_proof_core::conformance::AggregateProofManifest<IoValue>;
-pub type LayeredProofManifest = molten_evidence_proof_core::conformance::LayeredProofManifest<IoValue>;
+pub type AggregateManifest = molten_evidence_proof_core::conformance::AggregateManifest<IoValue>;
+pub type LayeredManifest = molten_evidence_proof_core::conformance::LayeredManifest<IoValue>;
 pub type DenyPathMatrix = molten_evidence_proof_core::conformance::DenyPathMatrix<IoValue>;
 
 fn kernel<T>(result: molten_evidence_proof_core::denial::Result<T>) -> Result<T> {
-    result.map_err(crate::proofs::evidence_failure)
+    result.map_err(crate::proofs::kernel_failure)
 }
 
 fn unpack(value: molten_preserves_core::model::PackedValue) -> Result<IoValue> {
@@ -85,34 +86,34 @@ pub fn merge_coverage_inputs(inputs: Vec<CoverageInput>) -> Result<Vec<CoverageI
     kernel(molten_evidence_proof_core::conformance::merge_coverage_inputs(inputs))
 }
 
-pub fn build_aggregate_proof_manifest(input: &AggregateProofInput) -> Result<AggregateProofManifest> {
-    kernel(molten_evidence_proof_core::conformance::build_aggregate_proof_manifest(input))?.try_map_value(unpack)
+pub fn build_aggregate_manifest(input: &AggregateInput) -> Result<AggregateManifest> {
+    kernel(molten_evidence_proof_core::conformance::build_aggregate_manifest(input))?.try_map_value(unpack)
 }
 
 /// Extracts requirement coverage from a passing aggregate proof manifest. A denied manifest, or one
 /// carrying any diagnostic, yields a typed `aggregate-proof-denied` divergence instead of coverage.
 // r[impl molten.evidence_gates.layered_proof_sound_composition]
-pub fn coverage_from_aggregate_proof(
-    manifest: &AggregateProofManifest,
-    target_exists: bool,
+pub fn coverage_from_aggregate_manifest(
+    manifest: &AggregateManifest,
+    target_presence: TargetPresence,
 ) -> Result<Vec<CoverageInput>> {
-    kernel(molten_evidence_proof_core::conformance::coverage_from_aggregate_proof(manifest, target_exists))
+    kernel(molten_evidence_proof_core::conformance::coverage_from_aggregate_manifest(manifest, target_presence))
 }
 
-pub fn build_layered_proof_manifest(input: &LayeredProofInput) -> Result<LayeredProofManifest> {
-    kernel(molten_evidence_proof_core::conformance::build_layered_proof_manifest(input))?.try_map_value(unpack)
+pub fn build_layered_manifest(input: &LayeredInput) -> Result<LayeredManifest> {
+    kernel(molten_evidence_proof_core::conformance::build_layered_manifest(input))?.try_map_value(unpack)
 }
 
 pub fn build_deny_path_matrix(input: &DenyPathMatrixInput) -> Result<DenyPathMatrix> {
     kernel(molten_evidence_proof_core::conformance::build_deny_path_matrix(input))?.try_map_value(unpack)
 }
 
-pub fn build_proof_readback(manifest: &TraceabilityManifest) -> Result<ProofReadback> {
-    kernel(molten_evidence_proof_core::conformance::build_proof_readback(manifest))
+pub fn build_verification_readback(manifest: &TraceabilityManifest) -> Result<VerificationReadback> {
+    kernel(molten_evidence_proof_core::conformance::build_verification_readback(manifest))
 }
 
-pub fn render_proof_readback(readback: &ProofReadback) -> Result<String> {
-    kernel(molten_evidence_proof_core::conformance::render_proof_readback(readback))
+pub fn render_verification_readback(readback: &VerificationReadback) -> Result<String> {
+    kernel(molten_evidence_proof_core::conformance::render_verification_readback(readback))
 }
 
 #[cfg(test)]

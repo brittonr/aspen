@@ -3,15 +3,15 @@
 //!
 //! Binds kernel-verified `UID`/`GID`/`cgroup`/`unit`/`socket_generation` observations from
 //! [`molten_core::fabric_transport::local_unix_peercred::LocalPeerCredentialObservation`] to
-//! explicit capability holder claims admitted via [`crate::credential::tokens::admit_capability`].
+//! explicit capability holder claims admitted via [`crate::credential::tokens::admit_grant`].
 //! OS identity alone NEVER grants ambient authority.
 
 mod verify;
 
-pub use verify::admit_local_unix_peer_authority;
+pub use verify::admit_local_unix_peer;
 pub use verify::validate_local_listener_binding_policy;
 
-/// Canonical schema tag for [`LocalPeerAuthorityReceipt`].
+/// Canonical schema tag for [`LocalPeerReceipt`].
 pub const LOCAL_PEER_AUTHORITY_RECEIPT_SCHEMA: &str = "molten.authority.local-unix-peercred-receipt.v1";
 /// Maximum admitted `(uid, unit, holder_ref)` bindings per local peer authority policy.
 pub const MAX_LOCAL_PEER_HOLDER_BINDINGS: usize = 256;
@@ -30,26 +30,26 @@ pub struct LocalPeerHolderBinding {
 /// Complete authority policy combining transport-level `SO_PEERCRED`/`SO_PEERPIDFD` rules with
 /// capability holder bindings.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalPeerAuthorityPolicy {
+pub struct LocalPeerPolicy {
     pub transport_policy: molten_core::fabric_transport::local_unix_peercred::LocalPeerAdmissionPolicy,
     pub holder_bindings: alloc::vec::Vec<LocalPeerHolderBinding>,
     pub required_policy_refs: alloc::vec::Vec<alloc::string::String>,
 }
 
 /// Complete local peer admission input combining kernel observation, capability binding, and
-/// explicit [`CapabilityProofset`] + [`CapabilityRequest`].
+/// explicit [`GrantProofset`] + [`GrantRequest`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalPeerAuthorityRequest {
+pub struct LocalPeerRequest {
     pub observation: molten_core::fabric_transport::local_unix_peercred::LocalPeerCredentialObservation,
     pub capability_binding: molten_core::fabric_transport::local_unix_peercred::LocalPeerCapabilityBinding,
-    pub proofset: Option<crate::credential::tokens::CapabilityProofset>,
-    pub capability_request: Option<crate::credential::tokens::CapabilityRequest>,
+    pub proofset: Option<crate::credential::tokens::GrantProofset>,
+    pub grant_request: Option<crate::credential::tokens::GrantRequest>,
 }
 
 /// Exact typed denial reasons for local `AF_UNIX` peer authority verification.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum LocalPeerAuthorityError {
+pub enum LocalPeerError {
     TransportPolicyDenied(molten_core::fabric_transport::local_unix_peercred::LocalPeerCredIssue),
     InvalidHolderPolicyBounds,
     InvalidHolderRef,
@@ -61,16 +61,16 @@ pub enum LocalPeerAuthorityError {
     CapabilityProofRefMismatch,
     RequiredPolicyRefMissing,
     CapabilityProofsetDenied(alloc::vec::Vec<alloc::string::String>),
-    AuthorityKernel(crate::denial::AuthorityError),
+    AuthorityKernel(crate::denial::KernelError),
 }
 
-impl From<crate::denial::AuthorityError> for LocalPeerAuthorityError {
-    fn from(err: crate::denial::AuthorityError) -> Self {
+impl From<crate::denial::KernelError> for LocalPeerError {
+    fn from(err: crate::denial::KernelError) -> Self {
         Self::AuthorityKernel(err)
     }
 }
 
-impl core::fmt::Display for LocalPeerAuthorityError {
+impl core::fmt::Display for LocalPeerError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::TransportPolicyDenied(issue) => write!(f, "local AF_UNIX transport policy denied: {}", issue.code()),
@@ -103,7 +103,7 @@ impl core::fmt::Display for LocalPeerAuthorityError {
     }
 }
 
-impl core::error::Error for LocalPeerAuthorityError {}
+impl core::error::Error for LocalPeerError {}
 
 /// Non-constructible proof witness proving a local `AF_UNIX` peer passed BOTH kernel
 /// `SO_PEERCRED`/`SO_PEERPIDFD` provenance checks AND explicit capability proofset admission.
@@ -177,7 +177,7 @@ impl VerifiedLocalPeerSessionWitness {
 ///
 /// Never exposes raw file descriptors (`pidfd`) or ambient host filesystem paths.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalPeerAuthorityReceipt {
+pub struct LocalPeerReceipt {
     pub schema: alloc::string::String,
     pub profile_id: alloc::string::String,
     pub verified_uid: u32,

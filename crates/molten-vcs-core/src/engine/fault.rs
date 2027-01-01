@@ -1,14 +1,14 @@
-//! Typed fail-closed error definitions for [`super::VcsStateMachine`].
+//! Typed fail-closed error definitions for [`super::RepositoryStateMachine`].
 
-/// Typed fail-closed errors from [`super::VcsStateMachine::apply_committed`].
+/// Typed fail-closed errors from [`super::RepositoryStateMachine::apply_committed`].
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
-pub enum VcsStateError {
-    Model(crate::model::VcsModelError),
+pub enum StateError {
+    Model(crate::model::ModelError),
     StaleLogIndex {
         last_applied: u64,
         incoming: u64,
@@ -20,20 +20,20 @@ pub enum VcsStateError {
     CasMismatch {
         repo: alloc::string::String,
         ref_name: alloc::string::String,
-        expected: Option<crate::model::VcsDigest>,
-        actual: Option<crate::model::VcsDigest>,
+        expected: Option<crate::model::ContentDigest>,
+        actual: Option<crate::model::ContentDigest>,
     },
     RefAlreadyExists {
         repo: alloc::string::String,
         ref_name: alloc::string::String,
-        existing_commit: crate::model::VcsDigest,
+        existing_commit: crate::model::ContentDigest,
     },
     ProtectedBranchProofMissing {
         repo: alloc::string::String,
         ref_name: alloc::string::String,
     },
     RevokedUcanGrant {
-        grant_digest: crate::model::VcsDigest,
+        grant_digest: crate::model::ContentDigest,
     },
     ValenceReceiptMissing {
         repo: alloc::string::String,
@@ -46,16 +46,16 @@ pub enum VcsStateError {
     NonFastForward {
         repo: alloc::string::String,
         ref_name: alloc::string::String,
-        old_commit: crate::model::VcsDigest,
-        new_commit: crate::model::VcsDigest,
+        old_commit: crate::model::ContentDigest,
+        new_commit: crate::model::ContentDigest,
     },
     ConflictingJjOpId {
         repo: alloc::string::String,
-        op_id: crate::model::VcsDigest,
+        op_id: crate::model::ContentDigest,
     },
     SelfParentJjOp {
         repo: alloc::string::String,
-        op_id: crate::model::VcsDigest,
+        op_id: crate::model::ContentDigest,
     },
     CobEpochMismatch {
         repo: alloc::string::String,
@@ -65,8 +65,8 @@ pub enum VcsStateError {
         actual: u64,
     },
     CobPayloadDigestMismatch {
-        expected: crate::model::VcsDigest,
-        actual: crate::model::VcsDigest,
+        expected: crate::model::ContentDigest,
+        actual: crate::model::ContentDigest,
     },
     WorkspaceLeaseConflict {
         workspace_id: alloc::string::String,
@@ -101,13 +101,13 @@ pub enum VcsStateError {
     },
 }
 
-impl From<crate::model::VcsModelError> for VcsStateError {
-    fn from(err: crate::model::VcsModelError) -> Self {
+impl From<crate::model::ModelError> for StateError {
+    fn from(err: crate::model::ModelError) -> Self {
         Self::Model(err)
     }
 }
 
-impl VcsStateError {
+impl StateError {
     fn fmt_collab_or_workspace(&self, f: &mut core::fmt::Formatter<'_>) -> Option<core::fmt::Result> {
         Some(match self {
             Self::ConflictingJjOpId { repo, op_id } => {
@@ -166,7 +166,7 @@ impl VcsStateError {
     }
 }
 
-impl core::fmt::Display for VcsStateError {
+impl core::fmt::Display for StateError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(result) = self.fmt_collab_or_workspace(f) {
             return result;
@@ -218,4 +218,4 @@ impl core::fmt::Display for VcsStateError {
     }
 }
 
-impl core::error::Error for VcsStateError {}
+impl core::error::Error for StateError {}

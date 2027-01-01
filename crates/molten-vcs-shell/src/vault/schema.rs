@@ -18,14 +18,14 @@ pub(super) const COMMIT_OBJECTS_TABLE: redb::TableDefinition<&str, &[u8]> =
 
 const STATE_SNAPSHOT_KEY: &str = "current";
 
-fn db_err(context: &str, err: impl core::fmt::Display) -> super::fault::VcsStoreError {
-    super::fault::VcsStoreError::Database {
+fn db_err(context: &str, err: impl core::fmt::Display) -> super::fault::RepositoryStoreError {
+    super::fault::RepositoryStoreError::Database {
         context: context.to_string(),
         message: err.to_string(),
     }
 }
 
-pub(super) fn initialize_tables(db: &redb::Database) -> Result<(), super::fault::VcsStoreError> {
+pub(super) fn initialize_tables(db: &redb::Database) -> Result<(), super::fault::RepositoryStoreError> {
     let tx = db.begin_write().map_err(|err| db_err("initialize_tables begin_write", err))?;
     let _ = tx.open_table(STATE_SNAPSHOT_TABLE).map_err(|err| db_err("init STATE_SNAPSHOT_TABLE", err))?;
     let _ = tx.open_table(REF_INDEX_TABLE).map_err(|err| db_err("init REF_INDEX_TABLE", err))?;
@@ -41,19 +41,19 @@ pub(super) fn initialize_tables(db: &redb::Database) -> Result<(), super::fault:
 
 pub(super) fn load_state_snapshot(
     db: &redb::Database,
-) -> Result<molten_vcs_core::VcsStateMachine, super::fault::VcsStoreError> {
+) -> Result<molten_vcs_core::RepositoryStateMachine, super::fault::RepositoryStoreError> {
     let tx = db.begin_read().map_err(|err| db_err("load_state_snapshot begin_read", err))?;
     let table = tx.open_table(STATE_SNAPSHOT_TABLE).map_err(|err| db_err("open STATE_SNAPSHOT_TABLE", err))?;
     match table.get(STATE_SNAPSHOT_KEY).map_err(|err| db_err("get STATE_SNAPSHOT_KEY", err))? {
-        Some(guard) => Ok(molten_vcs_core::VcsStateMachine::decode_snapshot_preserves(guard.value())?),
-        None => Ok(molten_vcs_core::VcsStateMachine::new(molten_vcs_core::ProtectedBranchPolicy::standard())),
+        Some(guard) => Ok(molten_vcs_core::RepositoryStateMachine::decode_snapshot_preserves(guard.value())?),
+        None => Ok(molten_vcs_core::RepositoryStateMachine::new(molten_vcs_core::ProtectedBranchPolicy::standard())),
     }
 }
 
 pub(super) fn persist_state_and_indices(
     db: &redb::Database,
-    state: &molten_vcs_core::VcsStateMachine,
-) -> Result<(), super::fault::VcsStoreError> {
+    state: &molten_vcs_core::RepositoryStateMachine,
+) -> Result<(), super::fault::RepositoryStoreError> {
     let snapshot_bytes = state.encode_snapshot_preserves()?;
     let tx = db.begin_write().map_err(|err| db_err("persist_state begin_write", err))?;
     {
@@ -74,9 +74,9 @@ fn encode_index_json_into<T: serde::Serialize>(
     context: &str,
     value: &T,
     buf: &mut Vec<u8>,
-) -> Result<(), super::fault::VcsStoreError> {
+) -> Result<(), super::fault::RepositoryStoreError> {
     buf.clear();
-    serde_json::to_writer(buf, value).map_err(|err| super::fault::VcsStoreError::InvalidData {
+    serde_json::to_writer(buf, value).map_err(|err| super::fault::RepositoryStoreError::InvalidData {
         context: context.to_string(),
         message: err.to_string(),
     })
@@ -84,8 +84,8 @@ fn encode_index_json_into<T: serde::Serialize>(
 
 fn persist_ref_index(
     tx: &redb::WriteTransaction,
-    state: &molten_vcs_core::VcsStateMachine,
-) -> Result<(), super::fault::VcsStoreError> {
+    state: &molten_vcs_core::RepositoryStateMachine,
+) -> Result<(), super::fault::RepositoryStoreError> {
     let mut ref_tbl = tx.open_table(REF_INDEX_TABLE).map_err(|err| db_err("open REF_INDEX_TABLE", err))?;
     let mut key = String::new();
     let mut val = Vec::new();
@@ -102,8 +102,8 @@ fn persist_ref_index(
 
 fn persist_jj_op_index(
     tx: &redb::WriteTransaction,
-    state: &molten_vcs_core::VcsStateMachine,
-) -> Result<(), super::fault::VcsStoreError> {
+    state: &molten_vcs_core::RepositoryStateMachine,
+) -> Result<(), super::fault::RepositoryStoreError> {
     let mut jj_tbl = tx.open_table(JJ_OP_TABLE).map_err(|err| db_err("open JJ_OP_TABLE", err))?;
     let mut key = String::new();
     let mut val = Vec::new();
@@ -122,8 +122,8 @@ fn persist_jj_op_index(
 
 fn persist_cob_index(
     tx: &redb::WriteTransaction,
-    state: &molten_vcs_core::VcsStateMachine,
-) -> Result<(), super::fault::VcsStoreError> {
+    state: &molten_vcs_core::RepositoryStateMachine,
+) -> Result<(), super::fault::RepositoryStoreError> {
     let mut cob_tbl = tx.open_table(COB_INDEX_TABLE).map_err(|err| db_err("open COB_INDEX_TABLE", err))?;
     let mut key = String::new();
     let mut val = Vec::new();

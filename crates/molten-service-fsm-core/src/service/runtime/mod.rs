@@ -21,7 +21,7 @@ pub use codec::run_suite_value;
 pub use codec::runtime_summary;
 pub use codec::suite_value;
 pub use engine::run_suite;
-pub use fixture::two_service_suite_value;
+pub use fixture::two_unit_suite_value;
 pub use model::*;
 
 #[cfg(test)]

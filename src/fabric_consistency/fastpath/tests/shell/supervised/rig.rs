@@ -2,8 +2,8 @@
 //! three- and five-replica service profiles bound to the live Raft group they run beside, and
 //! service admission against that group.
 
-type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
-type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
+type Descriptor = molten_fastpath_core::acceleration::blueprint::ProfileDescriptor;
+type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 type Binding = molten_fastpath_core::acceleration::compose::berth::ReplicaBinding;
 type Service = molten_fastpath_core::acceleration::compose::berth::ServiceProfile;
 type Group = crate::fabric_consistency::Group;

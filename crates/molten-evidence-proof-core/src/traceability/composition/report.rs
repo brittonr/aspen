@@ -9,10 +9,10 @@ use crate::denial::*;
 use crate::prelude::*;
 
 /// The per-requirement receipts, artifacts, diagnostics and caveats of a manifest.
-pub fn build_proof_readback<V>(manifest: &TraceabilityManifest<V>) -> Result<ProofReadback> {
+pub fn build_verification_readback<V>(manifest: &TraceabilityManifest<V>) -> Result<VerificationReadback> {
     let mut entries = manifest.entries.iter().map(readback_entry).collect::<Result<Vec<_>>>()?;
     entries.sort_by(|left, right| left.requirement_id.cmp(&right.requirement_id));
-    Ok(ProofReadback {
+    Ok(VerificationReadback {
         decision: manifest.decision.clone(),
         entries,
         caveats: vec![
@@ -23,7 +23,7 @@ pub fn build_proof_readback<V>(manifest: &TraceabilityManifest<V>) -> Result<Pro
 }
 
 /// One `proof-readback` header line, the caveats, and six lines per requirement.
-pub fn render_proof_readback(readback: &ProofReadback) -> Result<String> {
+pub fn render_verification_readback(readback: &VerificationReadback) -> Result<String> {
     let mut lines = vec![format!("proof-readback decision={}", readback.decision)];
     for caveat in &readback.caveats {
         validate_text("readback caveat", caveat)?;
@@ -41,7 +41,7 @@ pub fn render_proof_readback(readback: &ProofReadback) -> Result<String> {
     Ok(lines.join("\n"))
 }
 
-fn readback_entry(entry: &TraceabilityEntry) -> Result<ProofReadbackEntry> {
+fn readback_entry(entry: &TraceabilityEntry) -> Result<VerificationReadbackEntry> {
     let mut caveats = vec![
         "readback is non-normative".to_owned(),
         "canonical receipts control pass or deny".to_owned(),
@@ -49,7 +49,7 @@ fn readback_entry(entry: &TraceabilityEntry) -> Result<ProofReadbackEntry> {
     if entry.positive.iter().chain(&entry.negative).any(|evidence| evidence.source == "compatibility") {
         caveats.push("compatibility-only coverage must not be treated as receipt-backed proof".to_owned());
     }
-    Ok(ProofReadbackEntry {
+    Ok(VerificationReadbackEntry {
         requirement_id: entry.requirement_id.clone(),
         status: entry.status.clone(),
         positive_receipt_refs: receipt_refs(&entry.positive),
@@ -60,7 +60,7 @@ fn readback_entry(entry: &TraceabilityEntry) -> Result<ProofReadbackEntry> {
     })
 }
 
-fn receipt_refs(evidence: &[VerificationEvidence]) -> Vec<String> {
+fn receipt_refs(evidence: &[VerificationArtifact]) -> Vec<String> {
     evidence.iter().filter_map(|item| item.receipt_ref.clone()).collect()
 }
 

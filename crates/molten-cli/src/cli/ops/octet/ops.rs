@@ -12,7 +12,7 @@ pub(super) fn run(command: Command) -> Outcome<()> {
             profile,
             receipt_out,
         } => {
-            let evaluation = molten::quality::evaluate_octet_gate(&molten::quality::OctetGateInput {
+            let evaluation = molten::quality::run_lint_check(&molten::quality::LintCheckInput {
                 artifacts_dir: artifacts.clone(),
                 profile,
             })?;
@@ -69,13 +69,12 @@ fn run_source_gate(command: SourceGate) -> Outcome<()> {
             receipt_out,
         } => {
             let receipt_value = crate::app::shared::io::read_preserves_file(&gate_receipt)?;
-            let validation =
-                molten::quality::validate_octet_source_gate(&molten::quality::OctetSourceGateValidationInput {
-                    consumer,
-                    subject_ref: subject,
-                    receipt_value: Some(receipt_value),
-                    source_scope,
-                })?;
+            let validation = molten::quality::verify_tree_lint_check(&molten::quality::SourceCheckValidationInput {
+                consumer,
+                subject_ref: subject,
+                receipt_value: Some(receipt_value),
+                source_scope,
+            })?;
             crate::app::shared::io::emit_named_receipt(
                 receipt_out.as_ref(),
                 "octet source gate validation",
@@ -100,11 +99,10 @@ fn run_artifacts(command: Artifacts) -> Outcome<()> {
             ledger,
             receipt_out,
         } => {
-            let imported =
-                molten::quality::import_octet_artifacts_to_ledger(&molten::quality::OctetArtifactLedgerInput {
-                    artifacts_dir: artifacts,
-                    ledger_root: ledger.clone(),
-                })?;
+            let imported = molten::quality::import_octet_artifacts_to_ledger(&molten::quality::ArtifactLedgerInput {
+                artifacts_dir: artifacts,
+                ledger_root: ledger.clone(),
+            })?;
             crate::app::shared::io::emit_named_receipt(
                 receipt_out.as_ref(),
                 "octet artifact ledger receipt",
@@ -131,7 +129,7 @@ fn run_review(command: Review) -> Outcome<()> {
             finding_keys,
             rationale,
         } => {
-            let review = molten::quality::build_octet_review_manifest(&molten::quality::OctetReviewManifestInput {
+            let review = molten::quality::build_review_manifest(&molten::quality::ReviewManifestInput {
                 profile,
                 expires_at,
                 finding_keys,

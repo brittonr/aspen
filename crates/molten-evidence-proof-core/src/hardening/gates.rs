@@ -63,7 +63,7 @@ pub fn build_boundary_coverage_gate(input: &BoundaryCoverageGateInput) -> Result
 // r[impl molten.testing.evidence_matrix.changed_requirement_gate]
 // r[impl molten.testing.evidence_matrix.receipt_backed_entries]
 // r[impl molten.testing.evidence_matrix.exemptions]
-pub fn build_evidence_matrix_manifest(input: &EvidenceMatrixInput) -> Result<EvidenceMatrixManifest> {
+pub fn build_matrix_manifest(input: &MatrixInput) -> Result<MatrixManifest> {
     ensure_bound(input.requirements.len(), "matrix requirements")?;
     ensure_bound(input.entries.len(), "matrix entries")?;
     ensure_bound(input.exemptions.len(), "matrix exemptions")?;
@@ -100,9 +100,8 @@ pub fn build_evidence_matrix_manifest(input: &EvidenceMatrixInput) -> Result<Evi
     diagnostics.sort();
     diagnostics.dedup();
     let decision = decision_for(&diagnostics);
-    let value =
-        super::encode::evidence_matrix_value(input, decision, &missing_positive, &missing_negative, &diagnostics)?;
-    Ok(EvidenceMatrixManifest {
+    let value = super::encode::matrix_value(input, decision, &missing_positive, &missing_negative, &diagnostics)?;
+    Ok(MatrixManifest {
         decision: decision.to_owned(),
         diagnostics,
         missing_positive,
@@ -144,7 +143,7 @@ fn validate_boundary_observation(item: &BoundaryObservationInput) -> Result<Vec<
 
 fn validate_boundary_requirement(item: &BoundaryRequirementInput) -> Result<()> {
     if let Some(issue) = boundary_class_issue(&item.class) {
-        return Err(EvidenceError::invalid(issue));
+        return Err(KernelError::invalid(issue));
     }
     validate_boundary_polarity(&item.polarity)?;
     validate_text("boundary requirement id", &item.requirement_id)
@@ -169,7 +168,7 @@ fn boundary_class_issue(class: &str) -> Option<String> {
 fn validate_boundary_polarity(polarity: &str) -> Result<()> {
     match polarity {
         "positive" | "negative" | "diagnostic" => Ok(()),
-        other => Err(EvidenceError::invalid(format!("unsupported boundary polarity {other}"))),
+        other => Err(KernelError::invalid(format!("unsupported boundary polarity {other}"))),
     }
 }
 
@@ -182,14 +181,14 @@ fn requirement_map(requirements: &[crate::conformance::RequirementInput]) -> Res
     for requirement in requirements {
         validate_text("requirement id", &requirement.id)?;
         if output.insert(requirement.id.clone(), requirement.clone()).is_some() {
-            return Err(EvidenceError::invalid(format!("duplicate requirement {}", requirement.id)));
+            return Err(KernelError::invalid(format!("duplicate requirement {}", requirement.id)));
         }
     }
     Ok(output)
 }
 
 /// The fallible field checks run first, in field order; every other finding is a diagnostic.
-fn validate_matrix_entry(entry: &EvidenceMatrixEntryInput, requirements: &Requirements) -> Result<Vec<String>> {
+fn validate_matrix_entry(entry: &MatrixEntryInput, requirements: &Requirements) -> Result<Vec<String>> {
     validate_text("matrix requirement id", &entry.requirement_id)?;
     validate_text("matrix target", &entry.target)?;
     validate_text("matrix command", &entry.command)?;
@@ -200,7 +199,7 @@ fn validate_matrix_entry(entry: &EvidenceMatrixEntryInput, requirements: &Requir
     let findings = [
         (!requirements.contains_key(id)).then(|| format!("stale-requirement-id:{id}")),
         (!matches!(kind.as_str(), "positive" | "negative")).then(|| format!("unsupported-coverage-kind:{kind}")),
-        super::profiles::evidence_scope_issue(&entry.evidence_scope),
+        super::profiles::scope_issue(&entry.evidence_scope),
         entry.artifact_refs.is_empty().then(|| format!("missing-artifact-ref:{id}")),
         entry.receipt_ref.as_ref().and_then(|reference| stale_ref_diagnostic(reference, "matrix receipt")),
     ];
@@ -217,10 +216,7 @@ fn validate_matrix_entry(entry: &EvidenceMatrixEntryInput, requirements: &Requir
     Ok(findings.into_iter().flatten().chain(stale).chain(placeholders).collect())
 }
 
-fn validate_matrix_exemption(
-    exemption: &EvidenceMatrixExemptionInput,
-    requirements: &Requirements,
-) -> Result<Vec<String>> {
+fn validate_matrix_exemption(exemption: &MatrixExemptionInput, requirements: &Requirements) -> Result<Vec<String>> {
     validate_text("matrix exemption requirement", &exemption.requirement_id)?;
     validate_text("matrix exemption reason", &exemption.reason)?;
     validate_text("matrix exemption scope", &exemption.scope)?;

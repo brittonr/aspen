@@ -43,7 +43,7 @@ pub fn validate_admission_evidence(
         }
 
         let recorded = parse_admission_decision_event(&observation.events[0])?;
-        let expected_request = crate::testbed::nucleus::AdmissionRequest::from_step(step);
+        let expected_request = crate::testbed::nucleus::GateRequest::from_step(step);
         if recorded.request != expected_request {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "admission request mismatch at observation {position}"
@@ -215,10 +215,10 @@ pub(in super::super) fn is_turn_journal(value: &preserves::IOValue) -> bool {
 
 pub(in super::super) fn parse_admission_request(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::failures::Result<crate::testbed::nucleus::AdmissionRequest> {
+) -> crate::failures::Result<crate::testbed::nucleus::GateRequest> {
     let request_value = crate::codec::value_to_iovalue(value);
     let request = super::super::model::fields::simple_record(&request_value, "request", 5)?;
-    Ok(crate::testbed::nucleus::AdmissionRequest {
+    Ok(crate::testbed::nucleus::GateRequest {
         actor: super::super::model::fields::required_string(&request[0], "admission request actor")?,
         action: super::super::vetting::roster::parse_admission_action(&super::super::model::fields::required_string(
             &request[1],

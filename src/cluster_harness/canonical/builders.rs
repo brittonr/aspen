@@ -168,7 +168,7 @@ pub fn unavailable_lifecycle_value(
 }
 
 // r[impl molten.testing.receipt_first_cluster_harness.run_artifact_directory]
-pub fn drift_summary_value(summary: &crate::drift_core::EvidenceSummary) -> crate::failures::Result<IoValue> {
+pub fn drift_summary_value(summary: &crate::drift_core::ReceiptSummary) -> crate::failures::Result<IoValue> {
     if summary.workflow.trim().is_empty() {
         return Err(crate::failures::Failure::invalid_harness("cluster drift summary workflow must be non-empty"));
     }

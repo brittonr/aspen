@@ -188,26 +188,26 @@ pub(in super::super) fn live_workflow_protocol_evidence(
 pub(in super::super) fn live_workflow_protocol_manifest_value()
 -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
     let global = crate::conversation::protocol_global_script_value(&[
-        crate::conversation::ProtocolCommInput {
+        crate::conversation::CommInput {
             from_role: "sender".to_string(),
             to_role: "receiver".to_string(),
             label: "bundle-handoff".to_string(),
             payload_tag: "workflow-bundle".to_string(),
         },
-        crate::conversation::ProtocolCommInput {
+        crate::conversation::CommInput {
             from_role: "sender".to_string(),
             to_role: "receiver".to_string(),
             label: "apply-evidence".to_string(),
             payload_tag: "apply-receipt".to_string(),
         },
-        crate::conversation::ProtocolCommInput {
+        crate::conversation::CommInput {
             from_role: "receiver".to_string(),
             to_role: "sender".to_string(),
             label: "ack-evidence".to_string(),
             payload_tag: "workflow-ack".to_string(),
         },
     ])?;
-    crate::conversation::protocol_manifest_value(&crate::conversation::ProtocolManifestInput {
+    crate::conversation::protocol_manifest_value(&crate::conversation::ExchangeManifestInput {
         protocol_id: super::super::vocabulary::settings::LIVE_WORKFLOW_PROTOCOL_ID.to_string(),
         roles: vec!["sender".to_string(), "receiver".to_string()],
         labels: vec![
@@ -216,21 +216,21 @@ pub(in super::super) fn live_workflow_protocol_manifest_value()
             "ack-evidence".to_string(),
         ],
         payloads: vec![
-            crate::conversation::ProtocolPayloadInput {
+            crate::conversation::PayloadInput {
                 tag: "workflow-bundle".to_string(),
                 schema_ref: super::super::store::storage::local_ref(
                     "node-control-live-workflow-protocol-schema",
                     "workflow-bundle",
                 )?,
             },
-            crate::conversation::ProtocolPayloadInput {
+            crate::conversation::PayloadInput {
                 tag: "apply-receipt".to_string(),
                 schema_ref: super::super::store::storage::local_ref(
                     "node-control-live-workflow-protocol-schema",
                     "apply-receipt",
                 )?,
             },
-            crate::conversation::ProtocolPayloadInput {
+            crate::conversation::PayloadInput {
                 tag: "workflow-ack".to_string(),
                 schema_ref: super::super::store::storage::local_ref(
                     "node-control-live-workflow-protocol-schema",

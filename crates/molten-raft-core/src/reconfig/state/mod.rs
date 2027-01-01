@@ -35,12 +35,20 @@ pub struct DynamicMembershipState {
     pub(super) last_cancelled_rounds: Vec<super::rounds::QuorumRound>,
 }
 
+/// Whether a learner must be marked caught-up before promotion to voter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum LearnerCatchUpPolicy {
+    Required,
+    Optional,
+}
+
 impl DynamicMembershipState {
     /// Enable or disable requiring a learner to be marked caught-up in
     /// [`crate::model::LearnerReplicationTracker`] before
     /// [`super::types::ConfigChange::PromoteVoter`] is admitted.
-    pub fn with_require_learner_caught_up(mut self, is_required: bool) -> Self {
-        self.require_learner_caught_up = is_required;
+    pub fn with_require_learner_caught_up(mut self, policy: LearnerCatchUpPolicy) -> Self {
+        self.require_learner_caught_up = matches!(policy, LearnerCatchUpPolicy::Required);
         self
     }
 

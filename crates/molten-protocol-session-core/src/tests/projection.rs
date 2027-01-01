@@ -8,15 +8,15 @@ use crate::choreography::*;
 use crate::manifest::*;
 use crate::rules::*;
 
-fn request_response() -> ProtocolGlobal {
-    ProtocolGlobal::Script(vec![
+fn request_response() -> GlobalScript {
+    GlobalScript::Script(vec![
         comm("client", "server", "request", "request"),
         comm("server", "client", "response", "response"),
     ])
 }
 
-fn action(direction: &str, peer: &str, label: &str, payload_tag: &str) -> ProtocolLocalAction {
-    ProtocolLocalAction {
+fn action(direction: &str, peer: &str, label: &str, payload_tag: &str) -> LocalAction {
+    LocalAction {
         direction: direction.to_string(),
         peer: peer.to_string(),
         label: label.to_string(),
@@ -46,12 +46,12 @@ fn scripts_compile_to_registry_numbered_comm_chains() {
 
 #[test]
 fn compiling_an_unregistered_name_is_refused() {
-    let global = ProtocolGlobal::Script(vec![comm("client", "auditor", "request", "request")]);
+    let global = GlobalScript::Script(vec![comm("client", "auditor", "request", "request")]);
     let error = compile_global(&global, &registries()).expect_err("unknown role");
     assert_eq!(error.to_string(), "missing comm to role registry entry auditor");
-    let choice = ProtocolGlobal::Choice(ProtocolChoiceInput {
+    let choice = GlobalScript::Choice(ChoiceInput {
         decider: "client".to_string(),
-        branches: vec![ProtocolBranchInput {
+        branches: vec![BranchInput {
             label: "abort".to_string(),
             steps: Vec::new(),
         }],
@@ -76,7 +76,7 @@ fn projected_scripts_lower_to_one_local_state_per_role() {
         action("recv", "client", "request", "request"),
         action("send", "client", "response", "response"),
     ]);
-    assert!(states.iter().all(|state| state.terminal == ProtocolLocalTerminal::End));
+    assert!(states.iter().all(|state| state.terminal == LocalTerminal::End));
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn offers_and_internal_choices_keep_their_linear_branches() {
     });
     let state = local_state(&offer, &registries()).expect("offer state");
     assert_eq!(state.actions, vec![action("recv", "client", "request", "request")]);
-    let ProtocolLocalTerminal::Offer { from_role, branches } = state.terminal else {
+    let LocalTerminal::Offer { from_role, branches } = state.terminal else {
         panic!("expected an offer terminal");
     };
     assert_eq!(from_role, "client");
@@ -156,7 +156,7 @@ fn generated_scripts_project_each_role_onto_its_own_steps(tc: hegel::TestCase) {
             comm(roles[sender], roles[1 - sender], label, label)
         })
         .collect::<Vec<_>>();
-    let projection = project_roles(&ProtocolGlobal::Script(steps.clone()), &registries(), &ScriptProjector)
+    let projection = project_roles(&GlobalScript::Script(steps.clone()), &registries(), &ScriptProjector)
         .expect("generated projection");
     let Outcome::Endpoints(states) = projection else {
         panic!("generated scripts are linear");
@@ -173,6 +173,6 @@ fn generated_scripts_project_each_role_onto_its_own_steps(tc: hegel::TestCase) {
             })
             .collect::<Vec<_>>();
         assert_eq!(state.actions, expected);
-        assert_eq!(state.terminal, ProtocolLocalTerminal::End);
+        assert_eq!(state.terminal, LocalTerminal::End);
     }
 }

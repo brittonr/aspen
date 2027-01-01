@@ -13,7 +13,7 @@ const RECEIPT_DIRECTORY: &str = "storage/world-replay/receipts";
 pub(super) struct Destination {
     pub(super) node: super::super::fixture::NodeRoot,
     pub(super) descriptor: molten_core::world_snapshot::CheckpointDescriptor,
-    pub(super) store: crate::world_commit::LocalWorldCommitStore,
+    pub(super) store: crate::world_commit::LocalRevisionArchive,
     pub(super) world: Option<super::super::runtime::CommittedState>,
     pub(super) parent: Option<molten_core::world_commit::WorldCommitRef>,
     pub(super) restores: usize,
@@ -26,7 +26,7 @@ impl Destination {
     pub(super) fn shared(
         node: super::super::fixture::NodeRoot,
         descriptor: molten_core::world_snapshot::CheckpointDescriptor,
-        store: crate::world_commit::LocalWorldCommitStore,
+        store: crate::world_commit::LocalRevisionArchive,
     ) -> Shared {
         std::rc::Rc::new(std::cell::RefCell::new(Self {
             node,
@@ -51,8 +51,8 @@ impl WorldReplayRestorePort for SnapshotRestore {
     fn restore_logical(
         &mut self,
         profile: &molten_core::world_replay::PlaybackProfile,
-        initial_commit: &crate::world_commit::CanonicalWorldCommit,
-    ) -> crate::failures::Result<crate::world_replay::WorldReplayRestoreObservation> {
+        initial_commit: &crate::world_commit::CanonicalRevision,
+    ) -> crate::failures::Result<crate::world_replay::PlaybackRestoreObservation> {
         let mut guard = self.0.borrow_mut();
         let destination = &mut *guard;
         if profile.profile_ref.as_str() != crate::world_snapshot::local_logical_profile_ref()?
@@ -83,7 +83,7 @@ impl WorldReplayRestorePort for SnapshotRestore {
             .restores
             .checked_add(1)
             .ok_or_else(|| super::super::invalid("restore count overflowed"))?;
-        Ok(crate::world_replay::WorldReplayRestoreObservation {
+        Ok(crate::world_replay::PlaybackRestoreObservation {
             observation_ref: restored.restore.receipt.artifact_ref,
             profile_ref: profile.profile_ref.as_str().to_string(),
             cohort_ref: None,
@@ -94,8 +94,8 @@ impl WorldReplayRestorePort for SnapshotRestore {
     fn restore_opaque_exact(
         &mut self,
         _profile: &molten_core::world_replay::PlaybackProfile,
-        _initial_commit: &crate::world_commit::CanonicalWorldCommit,
-    ) -> crate::failures::Result<crate::world_replay::WorldReplayRestoreObservation> {
+        _initial_commit: &crate::world_commit::CanonicalRevision,
+    ) -> crate::failures::Result<crate::world_replay::PlaybackRestoreObservation> {
         Err(super::super::invalid("the runtime-spine destination restores only the logical profile"))
     }
 }
@@ -110,8 +110,8 @@ impl WorldReplayTransitionPort for RuntimeTransitions {
     fn execute_transition(
         &mut self,
         step: &molten_core::world_replay::PlaybackTransitionStep,
-        _observations: &mut crate::world_replay::SealedReplayObservations,
-    ) -> crate::failures::Result<crate::world_replay::WorldReplayExecutionObservation> {
+        _observations: &mut crate::world_replay::CapturedPlaybackObservations,
+    ) -> crate::failures::Result<crate::world_replay::PlaybackExecutionObservation> {
         let input = self
             .inputs
             .get(&step.input.input_ref)
@@ -131,7 +131,7 @@ impl WorldReplayTransitionPort for RuntimeTransitions {
             .ok_or_else(|| super::super::invalid("transition executed before the runtime owner was restored"))?;
         let events = world.apply(input);
         destination.executed.push(step.position);
-        Ok(crate::world_replay::WorldReplayExecutionObservation {
+        Ok(crate::world_replay::PlaybackExecutionObservation {
             observation_ref: molten_preserves_core::build::canonical_hash(&molten_preserves_core::build::record(
                 "aspen-runtime-turn-observation-v1",
                 vec![
@@ -155,8 +155,8 @@ impl WorldReplayCapturePort for RuntimeCapture {
     fn capture_successor(
         &mut self,
         step: &molten_core::world_replay::PlaybackTransitionStep,
-        _execution: &crate::world_replay::WorldReplayExecutionObservation,
-    ) -> crate::failures::Result<crate::world_replay::WorldReplayCaptureObservation> {
+        _execution: &crate::world_replay::PlaybackExecutionObservation,
+    ) -> crate::failures::Result<crate::world_replay::PlaybackCaptureObservation> {
         let mut guard = self.0.borrow_mut();
         let destination = &mut *guard;
         let parent = destination
@@ -173,7 +173,7 @@ impl WorldReplayCapturePort for RuntimeCapture {
             .captured
             .checked_add(1)
             .ok_or_else(|| super::super::invalid("capture count overflowed"))?;
-        Ok(crate::world_replay::WorldReplayCaptureObservation {
+        Ok(crate::world_replay::PlaybackCaptureObservation {
             observation_ref: receipt.receipt_ref,
             transition: molten_core::world_replay::PlaybackTransitionObservation {
                 position: step.position,
@@ -195,7 +195,7 @@ pub(super) struct Receipts {
 }
 
 impl WorldReplayReceiptPort for Receipts {
-    fn publish(&mut self, record: &crate::world_replay::CanonicalWorldReplayRecord) -> crate::failures::Result<String> {
+    fn publish(&mut self, record: &crate::world_replay::CanonicalPlaybackEntry) -> crate::failures::Result<String> {
         crate::codec::strict_canonical_decode(&record.bytes)?;
         let directory = crate::node_state::RelativePath::parse(RECEIPT_DIRECTORY)?;
         self.root.create_dir_all(&directory)?;

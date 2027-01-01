@@ -5,18 +5,18 @@ use super::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-pub(super) fn assertions(values: Vec<ServiceStateAssertion>) -> ServiceAssertionSet {
-    ServiceAssertionSet::from_values(values).expect("service assertions")
+pub(super) fn assertions(values: Vec<StateAssertion>) -> AssertionSet {
+    AssertionSet::from_values(values).expect("service assertions")
 }
 
 fn project(
     lifecycle_state: Option<State>,
     extension_phase: Option<&str>,
-    readiness: Option<ServiceReadinessOutcome>,
+    readiness: Option<ReadinessOutcome>,
     completed_normally: bool,
     user_defined: &[String],
-) -> ServiceAssertionSet {
-    project_service_assertions(&ServiceAssertionInput {
+) -> AssertionSet {
+    project_assertions(&AssertionInput {
         lifecycle_state,
         extension_phase,
         readiness,
@@ -26,19 +26,19 @@ fn project(
     .expect("projected service assertions")
 }
 
-fn readiness_outcome(local_value: &str) -> ServiceReadinessOutcome {
+fn readiness_outcome(local_value: &str) -> ReadinessOutcome {
     match local_value {
-        "ready" => ServiceReadinessOutcome::Ready,
-        "failed" => ServiceReadinessOutcome::Failed,
+        "ready" => ReadinessOutcome::Ready,
+        "failed" => ReadinessOutcome::Failed,
         other => panic!("unexpected readiness row {other}"),
     }
 }
 
-pub(super) fn project_row(row: &ServiceStateMappingRow, completed_normally: bool) -> ServiceAssertionSet {
+pub(super) fn project_row(row: &StateMappingRow, completed_normally: bool) -> AssertionSet {
     let (lifecycle_state, extension_phase, readiness) = match row.vocabulary {
-        ServiceStateVocabulary::Lifecycle => (State::from_as_str(row.local_value), None, None),
-        ServiceStateVocabulary::Extension => (None, Some(row.local_value), None),
-        ServiceStateVocabulary::Readiness => (None, None, Some(readiness_outcome(row.local_value))),
+        StateVocabulary::Lifecycle => (State::from_as_str(row.local_value), None, None),
+        StateVocabulary::Extension => (None, Some(row.local_value), None),
+        StateVocabulary::Readiness => (None, None, Some(readiness_outcome(row.local_value))),
     };
     project(lifecycle_state, extension_phase, readiness, completed_normally, &[])
 }
@@ -62,12 +62,12 @@ fn intentional_stop_is_not_complete() {
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
-fn ready_service_holds_started_and_ready_together() {
+fn ready_unit_holds_started_and_ready_together() {
     let ready = project(Some(State::Ready), None, None, false, &[]);
     assert!(ready.contains_ready());
-    assert!(ready.contains(&ServiceStateAssertion::Started));
+    assert!(ready.contains(&StateAssertion::Started));
     assert!(ready.is_up());
-    assert_eq!(ready.values(), &[ServiceStateAssertion::Started, ServiceStateAssertion::Ready]);
+    assert_eq!(ready.values(), &[StateAssertion::Started, StateAssertion::Ready]);
 }
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
@@ -75,10 +75,10 @@ fn ready_service_holds_started_and_ready_together() {
 fn extension_and_readiness_vocabularies_map_onto_the_shared_set() {
     let extension_ready = project(None, Some("running"), None, false, &[]);
     assert!(extension_ready.contains_ready());
-    assert!(extension_ready.contains(&ServiceStateAssertion::Started));
+    assert!(extension_ready.contains(&StateAssertion::Started));
 
-    let readiness_failed = project(None, None, Some(ServiceReadinessOutcome::Failed), false, &[]);
-    assert!(readiness_failed.values().contains(&ServiceStateAssertion::Failed));
+    let readiness_failed = project(None, None, Some(ReadinessOutcome::Failed), false, &[]);
+    assert!(readiness_failed.values().contains(&StateAssertion::Failed));
     assert!(!readiness_failed.is_up());
 }
 
@@ -86,7 +86,7 @@ fn extension_and_readiness_vocabularies_map_onto_the_shared_set() {
 #[test]
 fn process_that_exits_before_readiness_reports_failed_not_ready() {
     let failed = project(Some(State::Failed), Some("failed"), None, false, &[]);
-    assert!(failed.values().contains(&ServiceStateAssertion::Failed));
+    assert!(failed.values().contains(&StateAssertion::Failed));
     assert!(!failed.contains_ready());
     assert!(!failed.is_up());
 }
@@ -100,9 +100,9 @@ fn user_defined_state_satisfies_no_built_in_requirement() {
     assert!(!custom.contains_complete());
     assert!(!custom.is_up());
     for requirement in [
-        ServiceRequirement::Ready,
-        ServiceRequirement::Complete,
-        ServiceRequirement::Up,
+        LifecycleRequirement::Ready,
+        LifecycleRequirement::Complete,
+        LifecycleRequirement::Up,
     ] {
         assert!(!requirement.satisfied_by(&custom));
     }
@@ -118,8 +118,8 @@ fn projection_does_not_change_the_lifecycle_state() {
     assert!(projected.contains_ready());
 }
 
-fn projection_error(extension_phase: Option<&str>, user_defined: &[String]) -> crate::denial::ServiceFsmError {
-    project_service_assertions(&ServiceAssertionInput {
+fn projection_error(extension_phase: Option<&str>, user_defined: &[String]) -> crate::denial::KernelError {
+    project_assertions(&AssertionInput {
         lifecycle_state: None,
         extension_phase,
         readiness: None,
@@ -149,14 +149,10 @@ fn projection_rejects_unknown_extension_phase() {
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
 fn assertion_sets_are_bounded_sorted_and_deduplicated() {
-    let set = assertions(vec![
-        ServiceStateAssertion::Failed,
-        ServiceStateAssertion::Started,
-        ServiceStateAssertion::Failed,
-    ]);
-    assert_eq!(set.values(), &[ServiceStateAssertion::Started, ServiceStateAssertion::Failed]);
-    let too_many = (0..33).map(|index| ServiceStateAssertion::UserDefined(format!("s{index}"))).collect();
-    let error = ServiceAssertionSet::from_values(too_many).expect_err("bounded");
+    let set = assertions(vec![StateAssertion::Failed, StateAssertion::Started, StateAssertion::Failed]);
+    assert_eq!(set.values(), &[StateAssertion::Started, StateAssertion::Failed]);
+    let too_many = (0..33).map(|index| StateAssertion::UserDefined(format!("s{index}"))).collect();
+    let error = AssertionSet::from_values(too_many).expect_err("bounded");
     assert_eq!(error.to_string(), "service assertion count 33 exceeds 32");
 }
 
@@ -164,9 +160,9 @@ fn assertion_sets_are_bounded_sorted_and_deduplicated() {
 #[test]
 fn readiness_states_project_without_completion() {
     let ready = project_readiness_state("ready").expect("ready");
-    assert_eq!(ready.values(), &[ServiceStateAssertion::Started, ServiceStateAssertion::Ready]);
+    assert_eq!(ready.values(), &[StateAssertion::Started, StateAssertion::Ready]);
     let failed = project_readiness_state("failed").expect("failed");
-    assert_eq!(failed.values(), &[ServiceStateAssertion::Failed]);
+    assert_eq!(failed.values(), &[StateAssertion::Failed]);
     let unknown = project_readiness_state("stopped").expect("unknown");
     assert!(unknown.values().is_empty());
 }

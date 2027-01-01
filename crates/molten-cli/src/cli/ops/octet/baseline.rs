@@ -38,13 +38,12 @@ pub(super) fn run(command: Command) -> molten::failures::Result<()> {
             expires_at,
             target_next,
         } => {
-            let baseline =
-                molten::quality::build_octet_warning_baseline(&molten::quality::OctetWarningBaselineInput {
-                    artifacts_dir: artifacts,
-                    created_at,
-                    expires_at,
-                    target_next,
-                })?;
+            let baseline = molten::quality::build_warning_baseline(&molten::quality::WarningBaselineInput {
+                artifacts_dir: artifacts,
+                created_at,
+                expires_at,
+                target_next,
+            })?;
             crate::app::shared::io::write_file(&out, &molten::codec::to_text(&baseline.baseline_value)?)?;
             println!(
                 "octet warning baseline {} written to {} findings={} critical={}",
@@ -68,14 +67,13 @@ pub(super) fn run(command: Command) -> molten::failures::Result<()> {
                 .iter()
                 .map(|path| crate::app::shared::io::read_preserves_file(path))
                 .collect::<molten::failures::Result<Vec<_>>>()?;
-            let evaluation =
-                molten::quality::check_octet_warning_baseline(&molten::quality::OctetBaselineCheckInput {
-                    artifacts_dir: artifacts.clone(),
-                    baseline_value,
-                    profile,
-                    as_of,
-                    review_values,
-                })?;
+            let evaluation = molten::quality::check_warning_snapshot(&molten::quality::BaselineCheckInput {
+                artifacts_dir: artifacts.clone(),
+                baseline_value,
+                profile,
+                as_of,
+                review_values,
+            })?;
             crate::app::shared::io::emit_named_receipt(
                 receipt_out.as_ref(),
                 "octet baseline receipt",

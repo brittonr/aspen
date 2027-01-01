@@ -1,5 +1,10 @@
 //! Heterogeneous 5-node cross-ISA chaos phases, oracle verification, and public entrypoints.
 
+pub(super) struct InvariantMilestones {
+    pub(super) has_disk_loss_recovered: bool,
+    pub(super) has_x86_to_arm_to_x86: bool,
+}
+
 impl super::runner::CrossIsaChaosSim {
     pub(super) fn run_all_phases(&mut self) -> (bool, bool) {
         self.run_phase1_x86_and_sigkill();
@@ -150,17 +155,16 @@ impl super::runner::CrossIsaChaosSim {
 
     pub(super) fn verify_invariants(
         &self,
-        disk_loss_recovered: bool,
-        x86_to_arm_to_x86: bool,
+        milestones: InvariantMilestones,
     ) -> Result<(), super::super::fault::InvariantViolation> {
         if let Some(violation) = &self.snapshot_corruption {
             return Err(violation.clone());
         }
         super::super::oracle::verify_unique_side_effects(Self::actor_id(), &self.side_effect_ledger)?;
-        if !disk_loss_recovered {
+        if !milestones.has_disk_loss_recovered {
             return Err(super::super::fault::InvariantViolation::MissingMandatoryMilestone("single-member-disk-loss"));
         }
-        if !x86_to_arm_to_x86 {
+        if !milestones.has_x86_to_arm_to_x86 {
             return Err(super::super::fault::InvariantViolation::MissingMandatoryMilestone(
                 "x86-to-arm-to-x86-migration",
             ));
@@ -207,12 +211,14 @@ pub fn run_cross_isa_chaos_seed(
     }
     let repro_token = super::super::types::format_repro_token(config.seed);
     let mut sim = super::runner::CrossIsaChaosSim::new(config);
-    let (disk_loss_recovered, x86_to_arm_to_x86) = sim.run_all_phases();
-    sim.verify_invariants(disk_loss_recovered, x86_to_arm_to_x86).map_err(|violation| {
-        super::super::fault::ChaosHarnessError::InvariantFailed {
-            repro_token: repro_token.clone(),
-            violation: Box::new(violation),
-        }
+    let (has_disk_loss_recovered, has_x86_to_arm_to_x86) = sim.run_all_phases();
+    sim.verify_invariants(InvariantMilestones {
+        has_disk_loss_recovered,
+        has_x86_to_arm_to_x86,
+    })
+    .map_err(|violation| super::super::fault::ChaosHarnessError::InvariantFailed {
+        repro_token: repro_token.clone(),
+        violation: Box::new(violation),
     })?;
     let trace_digest = sim.compute_trace_digest();
     let final_actor_state =
@@ -225,8 +231,8 @@ pub fn run_cross_isa_chaos_seed(
         final_owner: sim.nodes[sim.lease.owner].name.clone(),
         final_owner_arch: sim.node_arches[sim.lease.owner],
         final_epoch: sim.lease.epoch,
-        x86_to_arm_to_x86_completed: x86_to_arm_to_x86,
-        single_member_disk_loss_recovered: disk_loss_recovered,
+        x86_to_arm_to_x86_completed: has_x86_to_arm_to_x86,
+        single_member_disk_loss_recovered: has_disk_loss_recovered,
         migrations: sim.migrations,
         stats: sim.stats,
         trace_digest,

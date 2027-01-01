@@ -6,7 +6,7 @@ use self::selection::*;
 
 type IoValue = preserves::IOValue;
 type Result<T> = molten_node_host::error::Result<T>;
-type MoltenError = molten_node_host::error::Failure;
+type Failure = molten_node_host::error::Failure;
 type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 type OrderedSet<T> = std::collections::BTreeSet<T>;
 

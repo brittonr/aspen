@@ -1,6 +1,6 @@
 //! `<100 ms` priority revocation lane on `molten/observe/1` wired directly into
 //! [`IrohPeerMesh`] (`molten/mesh-pool/2`) stream owners and
-//! `molten-dataspace-core::continuity::ContinuityDataspaceReplica`.
+//! `molten-dataspace-core::continuity::ContinuityReplica`.
 //!
 //! Publishing a canonical packed Preserves revocation event immediately preempts normal telemetry,
 //! fences and closes active `IrohPeerMesh` QUIC connections (`mesh.revoke_peer`), retracts bound
@@ -113,7 +113,7 @@ impl ObservePriorityRevocationPublisher {
 }
 
 /// Per-peer enforcement controller binding a local [`ObservePriorityRevocationLane`] to live
-/// [`IrohPeerMesh`] stream owners and [`ContinuityDataspaceReplica`] facets.
+/// [`IrohPeerMesh`] stream owners and [`ContinuityReplica`] facets.
 // r[impl molten.authority.midstream_observe_revocation]
 // r[impl molten.authority.ephemeral_hardware_attested_leases]
 #[derive(Debug)]
@@ -163,7 +163,7 @@ impl MeshPriorityRevocationEnforcer {
 pub struct EnforcementTarget<'a> {
     pub target_endpoint: iroh::EndpointId,
     pub authenticated_sender: &'a str,
-    pub replica: Option<&'a mut molten_node_host::continuity_dataspace::ContinuityDataspaceReplica>,
+    pub replica: Option<&'a mut molten_node_host::continuity_dataspace::ContinuityReplica>,
     pub now_tick: u64,
 }
 

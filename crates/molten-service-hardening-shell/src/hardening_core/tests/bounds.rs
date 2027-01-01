@@ -19,8 +19,8 @@ pub(super) fn requirement(id: &str, changed: bool) -> molten_evidence_cluster_sh
     }
 }
 
-pub(super) fn matrix_entry(id: &str, kind: &str) -> EvidenceMatrixEntryInput {
-    EvidenceMatrixEntryInput {
+pub(super) fn matrix_entry(id: &str, kind: &str) -> MatrixEntryInput {
+    MatrixEntryInput {
         requirement_id: id.to_string(),
         coverage_kind: kind.to_string(),
         evidence_scope: "cli".to_string(),
@@ -180,7 +180,7 @@ pub(super) fn check_evidence_matrix_accepts_positive_and_negative() {
         matrix_entry(REQUIREMENT_ID, "positive"),
         matrix_entry(REQUIREMENT_ID, "negative"),
     ];
-    let manifest = build_evidence_matrix_manifest(&EvidenceMatrixInput {
+    let manifest = build_matrix_manifest(&MatrixInput {
         requirements: vec![requirement(REQUIREMENT_ID, true)],
         entries: entries.clone(),
         exemptions: Vec::new(),
@@ -194,11 +194,7 @@ pub(super) fn check_evidence_matrix_accepts_positive_and_negative() {
 
 /// The checked-in `tests/evidence-matrix.ncl` row for this test binds the
 /// manifest this test actually computes and the input artifact refs.
-pub(super) fn assert_checked_in_row(
-    test: &str,
-    entries: &[EvidenceMatrixEntryInput],
-    manifest: &EvidenceMatrixManifest,
-) {
+pub(super) fn assert_checked_in_row(test: &str, entries: &[MatrixEntryInput], manifest: &MatrixManifest) {
     let row = crate::evidence_matrix::entry(&format!("hardening_core::tests::{test} "));
     let mut artifact_refs: Vec<_> = entries.iter().flat_map(|entry| entry.artifact_refs.clone()).collect();
     artifact_refs.sort();
@@ -214,10 +210,10 @@ fn evidence_matrix_manifest_denies_placeholder_refs() {
     let mut negative = matrix_entry(REQUIREMENT_ID, "negative");
     negative.artifact_refs =
         vec!["blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_string()];
-    let manifest = build_evidence_matrix_manifest(&EvidenceMatrixInput {
+    let manifest = build_matrix_manifest(&MatrixInput {
         requirements: vec![requirement(REQUIREMENT_ID, true)],
         entries: vec![positive, negative],
-        exemptions: vec![EvidenceMatrixExemptionInput {
+        exemptions: vec![MatrixExemptionInput {
             requirement_id: REQUIREMENT_ID.to_string(),
             reason: "reviewed-placeholder-control".to_string(),
             evidence_ref: "blake3:0000000000000000000000000000000000000000000000000000000000000222".to_string(),
@@ -246,7 +242,7 @@ fn evidence_matrix_manifest_denies_one_command_aliased_across_rows() {
         entry.command = aliased.to_string();
         entry.target = format!("{}-{}", entry.requirement_id, entry.coverage_kind);
     }
-    let manifest = build_evidence_matrix_manifest(&EvidenceMatrixInput {
+    let manifest = build_matrix_manifest(&MatrixInput {
         requirements: vec![
             requirement(REQUIREMENT_ID, true),
             requirement(SECOND_REQUIREMENT_ID, false),
@@ -258,7 +254,7 @@ fn evidence_matrix_manifest_denies_one_command_aliased_across_rows() {
     assert_eq!(manifest.decision, DECISION_DENY);
     assert!(manifest.diagnostics.iter().any(|diagnostic| diagnostic == &format!("aliased-command:{aliased}")));
     // Control: distinct commands for the same rows are not aliasing.
-    let distinct = build_evidence_matrix_manifest(&EvidenceMatrixInput {
+    let distinct = build_matrix_manifest(&MatrixInput {
         requirements: vec![requirement(REQUIREMENT_ID, true)],
         entries: vec![
             matrix_entry(REQUIREMENT_ID, "positive"),
@@ -275,7 +271,7 @@ pub(super) fn check_evidence_matrix_denies_missing_negative_and_stale() {
         matrix_entry(REQUIREMENT_ID, "positive"),
         matrix_entry(SECOND_REQUIREMENT_ID, "negative"),
     ];
-    let manifest = build_evidence_matrix_manifest(&EvidenceMatrixInput {
+    let manifest = build_matrix_manifest(&MatrixInput {
         requirements: vec![requirement(REQUIREMENT_ID, true)],
         entries: entries.clone(),
         exemptions: Vec::new(),

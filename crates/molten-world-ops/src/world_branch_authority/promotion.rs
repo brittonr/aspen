@@ -1,5 +1,5 @@
 // r[impl molten.world_branch_authority.activation]
-pub fn bind_world_branch_promotion_reservation(
+pub fn bind_lineage_release_reservation(
     authority_plan: &molten_core::world_branch_authority::LineageGovPlan,
     promotion_plan: &molten_core::world_promotion::RolloutBlueprint,
     committed_reservations: &[molten_core::world_promotion::RolloutReleaseReservation],

@@ -134,7 +134,7 @@ fn check_bound_port<H: MembershipHostDescriptor>(
 // r[impl molten.fabric_membership.live_sim_parity]
 pub fn port_descriptors(profile: &Profile) -> Vec<molten_transport_fabric::fabric::FabricPortDescriptor> {
     let (provider_determinism, provider_replay) = provider_replay_classes(profile.profile.provider_kind);
-    membership_port_definitions(provider_determinism, provider_replay)
+    roster_port_definitions(provider_determinism, provider_replay)
         .into_iter()
         .map(|(port_id, class, operations, output_schema, determinism, replay, authorities)| {
             molten_transport_fabric::fabric::FabricPortDescriptor {
@@ -187,7 +187,7 @@ const fn provider_replay_classes(
     }
 }
 
-fn membership_port_definitions(
+fn roster_port_definitions(
     provider_determinism: molten_transport_fabric::fabric::DeterminismClass,
     provider_replay: molten_transport_fabric::fabric::ReplayClass,
 ) -> [PortDefinition; 4] {
@@ -252,56 +252,4 @@ fn membership_port_definitions(
             ],
         ),
     ]
-}
-
-pub(super) fn role_requirements_value(requirements: &RoleRequirements) -> preserves::IOValue {
-    let required_labels = requirements
-        .required_labels
-        .iter()
-        .map(|constraint| {
-            molten_preserves_shell::record("fabric-required-label-v1", vec![
-                molten_preserves_shell::string(&constraint.key),
-                optional_string(constraint.value.as_deref()),
-                molten_preserves_shell::string(constraint.minimum_authority.as_str()),
-            ])
-        })
-        .collect();
-    let preferred_labels = requirements
-        .preferred_labels
-        .iter()
-        .map(|preference| {
-            molten_preserves_shell::record("fabric-preferred-label-v1", vec![
-                molten_preserves_shell::string(&preference.key),
-                molten_preserves_shell::string(&preference.value),
-                molten_preserves_shell::string(preference.minimum_authority.as_str()),
-                molten_preserves_shell::u64_value(u64::from(preference.weight)),
-            ])
-        })
-        .collect();
-    molten_preserves_shell::record("fabric-role-requirements-v1", vec![
-        field("extension-id", molten_preserves_shell::string(&requirements.extension_id)),
-        field("service-id", molten_preserves_shell::string(&requirements.service_id)),
-        field("role-kind", molten_preserves_shell::string(&requirements.role_kind)),
-        field("replica-count", molten_preserves_shell::u64_value(u64::from(requirements.replica_count))),
-        field("per-replica", resource_value(requirements.per_replica)),
-        field("required-features", strings_value(requirements.required_features.iter().map(String::as_str))),
-        field("required-labels", molten_preserves_shell::sequence(required_labels)),
-        field("preferred-labels", molten_preserves_shell::sequence(preferred_labels)),
-        field(
-            "anti-affinity-label-keys",
-            strings_value(requirements.anti_affinity_label_keys.iter().map(String::as_str)),
-        ),
-        field(
-            "distinct-nodes",
-            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(requirements.distinct_nodes)),
-        ),
-        field(
-            "avoid-suspected",
-            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(requirements.avoid_suspected)),
-        ),
-        field(
-            "allow-degraded",
-            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(requirements.allow_degraded)),
-        ),
-    ])
 }

@@ -9,7 +9,7 @@ pub(super) const GOLDENS: &[(&str, &str)] = &[
         "synthetic_ref(service-authority)",
         "blake3:e4d6aed61f9ac1f9ab2eddd0d27057b8d875822822a4f751314f5bcd69adadbc",
     ),
-    ("two_service_suite_value", "blake3:2452e9147f73272f5bc6269e3d56b7d7d43d3fb763d2010f2788f7d7639e75d5"),
+    ("two_unit_suite_value", "blake3:2452e9147f73272f5bc6269e3d56b7d7d43d3fb763d2010f2788f7d7639e75d5"),
     ("two_service.suite_ref", "blake3:2452e9147f73272f5bc6269e3d56b7d7d43d3fb763d2010f2788f7d7639e75d5"),
     ("two_service.suite_value", "blake3:2452e9147f73272f5bc6269e3d56b7d7d43d3fb763d2010f2788f7d7639e75d5"),
     ("two_service.report_ref", "blake3:228fa127f60d7c3a784f05d9e1b4b7db2e0ff512e35e77b9e519a23d3b6b7656"),

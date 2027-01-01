@@ -7,31 +7,31 @@ pub(super) fn validate_candidate_evidence(
     decision: &str,
 ) -> Result<()> {
     if bindings.len() > MAX_PROD_REFS {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "production readiness {label} binding count {} exceeds bound {MAX_PROD_REFS}",
             bindings.len()
         )));
     }
     if is_pass(decision) && bindings.is_empty() {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "passing production readiness receipt requires at least one {label} candidate evidence binding"
         )));
     }
     for binding in bindings {
         validate_content_ref(binding.artifact_ref).map_err(|error| {
-            MoltenError::invalid_harness(format!(
+            Failure::invalid_harness(format!(
                 "invalid production readiness {label} artifact ref {}: {error}",
                 binding.artifact_ref
             ))
         })?;
         validate_content_ref(binding.source_ref).map_err(|error| {
-            MoltenError::invalid_harness(format!(
+            Failure::invalid_harness(format!(
                 "invalid production readiness {label} candidate source ref {}: {error}",
                 binding.source_ref
             ))
         })?;
         if binding.source_ref != expected_source_ref {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "production readiness {label} candidate source mismatch: expected {expected_source_ref}, observed {}",
                 binding.source_ref
             )));

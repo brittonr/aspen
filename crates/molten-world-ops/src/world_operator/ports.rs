@@ -34,5 +34,5 @@ pub trait WorldOperationCurrentFactsPort {
 
 /// Persists a canonical workflow record after the core validates its meaning.
 pub trait WorldWorkflowRecordPort {
-    fn publish(&mut self, record: &super::CanonicalWorldOperatorRecord) -> molten_node_host::error::Result<String>;
+    fn publish(&mut self, record: &super::CanonicalWorkflowRecord) -> molten_node_host::error::Result<String>;
 }

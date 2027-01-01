@@ -1,4 +1,5 @@
-//! Principal/grant revocation and offline break-glass recording handlers for [`VaultStateMachine`].
+//! Principal/grant revocation and offline break-glass recording handlers for
+//! [`CatalogStateMachine`].
 
 pub(super) struct RevokePrincipalParams {
     pub(super) log_index: u64,
@@ -10,11 +11,11 @@ pub(super) struct RevokePrincipalParams {
     pub(super) now_ms: u64,
 }
 
-impl super::super::VaultStateMachine {
+impl super::super::CatalogStateMachine {
     pub(super) fn apply_revoke_principal(
         &mut self,
         params: RevokePrincipalParams,
-    ) -> core::result::Result<super::super::VaultApplyOutcome, crate::identity::SecretError> {
+    ) -> core::result::Result<super::super::CatalogApplyOutcome, crate::identity::SecretError> {
         let RevokePrincipalParams {
             log_index,
             term,
@@ -73,13 +74,13 @@ impl super::super::VaultStateMachine {
             unit: None,
             actor: Some(actor),
         });
-        Ok(super::super::VaultApplyOutcome::PrincipalRevoked(record))
+        Ok(super::super::CatalogApplyOutcome::PrincipalRevoked(record))
     }
 
     pub(super) fn apply_record_break_glass(
         &mut self,
         receipt: super::super::OfflineBreakGlassReceipt,
-    ) -> core::result::Result<super::super::VaultApplyOutcome, crate::identity::SecretError> {
+    ) -> core::result::Result<super::super::CatalogApplyOutcome, crate::identity::SecretError> {
         receipt.validate(&self.custody_policy)?;
         if self.break_glass_receipts.iter().any(|existing| existing.receipt_id == receipt.receipt_id) {
             return Err(crate::identity::SecretError::validation(alloc::format!(
@@ -107,7 +108,7 @@ impl super::super::VaultStateMachine {
             unit: None,
             actor: Some(actor),
         });
-        Ok(super::super::VaultApplyOutcome::BreakGlassRecorded {
+        Ok(super::super::CatalogApplyOutcome::BreakGlassRecorded {
             receipt_id,
             mandatory_kek_rotation_required: true,
         })

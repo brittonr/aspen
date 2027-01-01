@@ -3,9 +3,9 @@ use molten_core::world_faults::*;
 use super::*;
 
 #[derive(Debug, Clone)]
-pub struct WorldFaultHarnessOutcome {
+pub struct FaultHarnessOutcome {
     pub receipt: ChaosConformanceReceipt,
-    pub record: CanonicalWorldFaultReceipt,
+    pub record: CanonicalFaultReceipt,
     pub persisted_receipt_ref: String,
 }
 
@@ -13,11 +13,11 @@ pub struct WorldFaultHarnessOutcome {
 // r[impl molten.world_faults.recovery]
 // r[impl molten.world_faults.receipt]
 // r[impl molten.observations.stream]
-pub fn run_world_fault_conformance(
+pub fn run_fault_conformance(
     inventory: &ChaosMutationInventory,
     profile: &ChaosSpec,
-    ports: WorldFaultHarnessPorts<'_>,
-) -> molten_node_host::error::Result<WorldFaultHarnessOutcome> {
+    ports: FaultHarnessAdapters<'_>,
+) -> molten_node_host::error::Result<FaultHarnessOutcome> {
     core_issues(
         validate_chaos_mutation_manifest(inventory, &registered_chaos_mutation_names()),
         "world mutation inventory",
@@ -67,14 +67,14 @@ pub fn run_world_fault_conformance(
         .map_err(|issues| core_error("committed subscriber fault case", issues))?;
     let receipt = build_chaos_compliance_receipt(inventory, profile, &observations, schedules, Some(subscriber))
         .map_err(|issues| core_error("world fault conformance", issues))?;
-    let record = canonical_world_fault_receipt(&receipt, profile)?;
+    let record = canonical_fault_receipt(&receipt, profile)?;
     let persisted_receipt_ref = ports.receipts.publish_receipt(&record)?;
     if persisted_receipt_ref != record.record_ref {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world fault receipt port returned a crossed record identity",
         ));
     }
-    Ok(WorldFaultHarnessOutcome {
+    Ok(FaultHarnessOutcome {
         receipt,
         record,
         persisted_receipt_ref,

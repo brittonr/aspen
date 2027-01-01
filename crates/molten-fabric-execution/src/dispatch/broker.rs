@@ -20,7 +20,7 @@ pub struct ClusterActorRouter {
     pub(super) portable_snapshots: std::collections::BTreeMap<String, super::wire::PortableActorSnapshotV1>,
     pub(super) migration_receipts: Vec<super::types::CrossIsaMigrationReceiptV1>,
     pub(super) node_replicas: std::collections::BTreeMap<(String, String), NodeLocalReplica>,
-    pub(super) applied_commands: std::collections::BTreeMap<(String, String), super::types::ActorExecutionReceipt>,
+    pub(super) applied_commands: std::collections::BTreeMap<(String, String), super::types::ActorInvocationReceipt>,
     pub(super) quarantines: std::collections::BTreeMap<String, super::types::QuarantineReplayCapsule>,
     pub(super) committed_epoch: Option<molten_core::fabric_membership::CommittedEpochToken>,
     pub(super) actor_placements:

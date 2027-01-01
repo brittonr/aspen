@@ -9,7 +9,7 @@ use crate::adapters::*;
 /// Volatile `PreVote` rounds MUST NEVER be persisted to durable storage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ConsensusRoundDurability {
+pub enum ConsensusRoundPersistence {
     DurableStep,
     VolatilePreVote,
 }
@@ -18,7 +18,7 @@ pub enum ConsensusRoundDurability {
 /// coalesced group of concurrent steps) in a single `MachineLoss` Redb write transaction.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DurableStepBatch {
-    pub round_durability: ConsensusRoundDurability,
+    pub round_durability: ConsensusRoundPersistence,
     pub hard_state: Option<DurableHardState>,
     pub appends: Vec<AppendRequest>,
     pub ordered_batch: Option<AtomicBatchRequest>,
@@ -71,7 +71,7 @@ pub fn coalesce_step_batches(batches: &[DurableStepBatch]) -> molten_node_host::
     }
 
     let combined = DurableStepBatch {
-        round_durability: ConsensusRoundDurability::DurableStep,
+        round_durability: ConsensusRoundPersistence::DurableStep,
         hard_state: merged_hard_state,
         appends: merged_appends,
         ordered_batch: merged_ordered,

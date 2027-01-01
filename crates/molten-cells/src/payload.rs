@@ -31,9 +31,7 @@ pub(super) fn store_payload(
 pub(super) fn apply_migration_transform(recipe: &MigrationRecipe, old_value: &IoValue) -> Result<IoValue> {
     match recipe.transformer_kind.as_str() {
         "identity" | "schema-rename" => Ok(old_value.clone()),
-        other => Err(MoltenError::invalid_harness(format!(
-            "unsupported typed storage migration transformer kind {other}"
-        ))),
+        other => Err(Failure::invalid_harness(format!("unsupported typed storage migration transformer kind {other}"))),
     }
 }
 
@@ -48,14 +46,14 @@ pub(super) fn read_payload_bytes(
             let read_txn = db.begin_read().map_err(index_error)?;
             let table = read_txn.open_table(INDEX_INLINE_VALUES).map_err(index_error)?;
             let Some(bytes) = table.get(typed_ref.value_ref.as_str()).map_err(index_error)? else {
-                return Err(MoltenError::invalid_harness(format!(
+                return Err(Failure::invalid_harness(format!(
                     "missing inline typed storage value {}",
                     typed_ref.value_ref
                 )));
             };
             let bytes = bytes.value().to_vec();
             if bytes.len() as u64 != *length {
-                return Err(MoltenError::invalid_harness(format!(
+                return Err(Failure::invalid_harness(format!(
                     "inline typed storage length mismatch: got {}, expected {length}",
                     bytes.len()
                 )));
@@ -65,7 +63,7 @@ pub(super) fn read_payload_bytes(
         Payload::ContentRef { manifest_ref, length } => {
             let read = chunk_store.read_object(&chunk_root(root), manifest_ref)?;
             if read.bytes.len() as u64 != *length {
-                return Err(MoltenError::invalid_harness(format!(
+                return Err(Failure::invalid_harness(format!(
                     "chunk-backed typed storage length mismatch: got {}, expected {length}",
                     read.bytes.len()
                 )));
@@ -80,7 +78,7 @@ pub(super) fn read_entry_ref(root: &Path, storage_ref: &str) -> Result<IoValue> 
     let read_txn = db.begin_read().map_err(index_error)?;
     let refs = read_txn.open_table(INDEX_REFS).map_err(index_error)?;
     let Some(bytes) = refs.get(storage_ref).map_err(index_error)? else {
-        return Err(MoltenError::invalid_harness(format!("unknown typed storage ref {storage_ref}")));
+        return Err(Failure::invalid_harness(format!("unknown typed storage ref {storage_ref}")));
     };
     parse_canonical_bytes(bytes.value())
 }
@@ -157,7 +155,7 @@ pub(super) fn parse_payload(value: &Value<IoValue>) -> Result<Payload> {
             length: required_u64(&content[1], "content payload length")?,
         });
     }
-    Err(MoltenError::invalid_harness("typed storage payload must be inline or content-ref"))
+    Err(Failure::invalid_harness("typed storage payload must be inline or content-ref"))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -188,8 +186,8 @@ pub(super) fn chunk_root(root: &Path) -> std::path::PathBuf {
 }
 
 pub(super) fn ensure_dirs(root: &Path) -> Result<()> {
-    std::fs::create_dir_all(root).map_err(MoltenError::from)?;
-    std::fs::create_dir_all(chunk_root(root)).map_err(MoltenError::from)
+    std::fs::create_dir_all(root).map_err(Failure::from)?;
+    std::fs::create_dir_all(chunk_root(root)).map_err(Failure::from)
 }
 
 pub(super) fn ensure_index_tables(root: &Path) -> Result<Database> {
@@ -225,6 +223,6 @@ pub(super) fn index_path(root: &Path) -> std::path::PathBuf {
     root.join(INDEX_FILE)
 }
 
-pub(super) fn index_error(error: impl std::fmt::Display) -> MoltenError {
-    MoltenError::invalid_harness(format!("typed storage redb index error: {error}"))
+pub(super) fn index_error(error: impl std::fmt::Display) -> Failure {
+    Failure::invalid_harness(format!("typed storage redb index error: {error}"))
 }

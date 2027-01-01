@@ -17,16 +17,16 @@ use crate::roster::*;
 
 /// Parses a suite value and runs it.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn run_service_supervision_suite_value(value: &PackedValue) -> Result<ServiceSupervisionRun> {
-    let suite = parse_service_supervision_suite(value)?;
-    run_service_supervision_suite(&suite)
+pub fn run_supervision_suite_value(value: &PackedValue) -> Result<SupervisionRun> {
+    let suite = parse_supervision_suite(value)?;
+    run_supervision_suite(&suite)
 }
 
 /// The records one logical failure of the suite's service produces and the report binding them.
 // r[impl molten.sam_service_supervision.spec.supervision]
 // r[impl molten.sam_service_supervision_cleanup.spec.logical_supervision]
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-pub fn run_service_supervision_suite(suite: &ServiceSupervisionSuite) -> Result<ServiceSupervisionRun> {
+pub fn run_supervision_suite(suite: &SupervisionSuite) -> Result<SupervisionRun> {
     let monitors = ordered_monitors(suite)?;
     let failure_marker = failure_marker_value(suite);
     let failure_ref = canonical_hash(&failure_marker);
@@ -45,7 +45,7 @@ pub fn run_service_supervision_suite(suite: &ServiceSupervisionSuite) -> Result<
     let final_statuses =
         final_status_values(suite, &failure_ref, &restart_evaluation, &restart_decision_ref, &monitor_refs)?;
     let statuses = status_values(failure_status, final_statuses)?;
-    let mut run = ServiceSupervisionRun {
+    let mut run = SupervisionRun {
         suite_ref: suite.suite_ref.clone(),
         suite_value: suite.value.clone(),
         report_ref: String::new(),
@@ -60,13 +60,13 @@ pub fn run_service_supervision_suite(suite: &ServiceSupervisionSuite) -> Result<
         retention_inputs: cleanup.retention_input.into_iter().collect(),
         value: PackedValue::Sequence(Vec::new()),
     };
-    run.value = service_supervision_report_value(report_input(&run))?;
+    run.value = supervision_report_value(report_input(&run))?;
     run.report_ref = canonical_hash(&run.value);
     Ok(run)
 }
 
 /// The report sequences of `run`, bound to its suite.
-pub(super) fn report_input(run: &ServiceSupervisionRun) -> ReportValueInput<'_> {
+pub(super) fn report_input(run: &SupervisionRun) -> ReportValueInput<'_> {
     ReportValueInput {
         suite_value: &run.suite_value,
         failure_markers: &run.failure_markers,
@@ -82,7 +82,7 @@ pub(super) fn report_input(run: &ServiceSupervisionRun) -> ReportValueInput<'_> 
 }
 
 /// The monitors of the suite's own service, ordered by service, monitor ref and observer.
-fn ordered_monitors(suite: &ServiceSupervisionSuite) -> Result<Vec<ServiceMonitor>> {
+fn ordered_monitors(suite: &SupervisionSuite) -> Result<Vec<UnitMonitor>> {
     let mut monitors = suite
         .monitors
         .iter()
@@ -99,7 +99,7 @@ fn ordered_monitors(suite: &ServiceSupervisionSuite) -> Result<Vec<ServiceMonito
     Ok(monitors)
 }
 
-fn failure_marker_value(suite: &ServiceSupervisionSuite) -> PackedValue {
+fn failure_marker_value(suite: &SupervisionSuite) -> PackedValue {
     record("service-failure-v1", vec![
         string(SERVICE_FAILURE_MARKER_SCHEMA),
         string_field("service-id", &suite.manifest.service_id),
@@ -112,13 +112,13 @@ fn failure_marker_value(suite: &ServiceSupervisionSuite) -> PackedValue {
 
 /// A `<service-status-v1 ...>` for the suite's service in `state`, citing `failure_refs`.
 pub(super) fn supervision_status_value(
-    suite: &ServiceSupervisionSuite,
+    suite: &SupervisionSuite,
     state: &str,
     failure_refs: Vec<String>,
     restart_count: u64,
     monitor_refs: &[String],
 ) -> Result<PackedValue> {
-    service_status_value(&ServiceStatusInput {
+    unit_status_value(&UnitStatusInput {
         service_id: suite.manifest.service_id.clone(),
         state: state.to_string(),
         manifest_ref: Some(suite.manifest.manifest_ref.clone()),
@@ -132,17 +132,13 @@ pub(super) fn supervision_status_value(
     })
 }
 
-fn failure_status_value(
-    suite: &ServiceSupervisionSuite,
-    failure_ref: &str,
-    monitor_refs: &[String],
-) -> Result<PackedValue> {
+fn failure_status_value(suite: &SupervisionSuite, failure_ref: &str, monitor_refs: &[String]) -> Result<PackedValue> {
     supervision_status_value(suite, "failed", vec![failure_ref.to_string()], suite.restart_attempt, monitor_refs)
 }
 
 fn monitor_notification_values(
-    monitors: &[ServiceMonitor],
-    suite: &ServiceSupervisionSuite,
+    monitors: &[UnitMonitor],
+    suite: &SupervisionSuite,
     failure_ref: &str,
     failure_status_ref: &str,
 ) -> Vec<PackedValue> {
@@ -163,7 +159,7 @@ fn monitor_notification_values(
 }
 
 fn supervision_refs(
-    suite: &ServiceSupervisionSuite,
+    suite: &SupervisionSuite,
     monitor_refs: &[String],
     notification_refs: &[String],
 ) -> Result<Vec<String>> {
@@ -181,11 +177,11 @@ fn supervision_refs(
 }
 
 fn failure_lifecycle_receipt(
-    suite: &ServiceSupervisionSuite,
+    suite: &SupervisionSuite,
     failure_status_ref: &str,
     supervision_refs: &[String],
 ) -> Result<PackedValue> {
-    service_lifecycle_receipt_value(&ServiceLifecycleReceiptInput {
+    unit_lifecycle_receipt_value(&UnitLifecycleReceiptInput {
         operation: "fail".to_string(),
         decision: "pass".to_string(),
         service_id: suite.manifest.service_id.clone(),

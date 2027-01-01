@@ -14,12 +14,12 @@ pub(in crate::network) struct QuicEndpoint {
 }
 
 pub(in crate::network) struct QuicIncoming {
-    inner: iroh::endpoint::Incoming,
+    pub(super) inner: iroh::endpoint::Incoming,
 }
 
 #[derive(Clone)]
 pub(in crate::network) struct QuicConnection {
-    inner: iroh::endpoint::Connection,
+    pub(super) inner: iroh::endpoint::Connection,
 }
 
 pub(in crate::network) struct QuicSendStream {
@@ -38,7 +38,7 @@ pub(in crate::network) struct BoundQuicSetup {
 
 pub(in crate::network) async fn bind_endpoint(
     req: super::BindEndpointRequest<'_>,
-) -> Result<BoundQuicSetup, crate::member::RuntimeError> {
+) -> Result<BoundQuicSetup, crate::member::NodeError> {
     let super::BindEndpointRequest {
         node_id,
         bind_addr,
@@ -52,7 +52,7 @@ pub(in crate::network) async fn bind_endpoint(
     let idle = pool_limits
         .idle_timeout
         .try_into()
-        .map_err(|err| crate::member::RuntimeError::Config(format!("invalid pool idle timeout: {err}")))?;
+        .map_err(|err| crate::member::NodeError::Config(format!("invalid pool idle timeout: {err}")))?;
     let transport_cfg = iroh::endpoint::QuicTransportConfig::builder()
         .max_concurrent_bidi_streams(pool_limits.max_concurrent_bidi_streams.into())
         .max_concurrent_uni_streams(pool_limits.max_concurrent_uni_streams.into())
@@ -65,7 +65,7 @@ pub(in crate::network) async fn bind_endpoint(
         .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
         .clear_ip_transports()
         .bind_addr(bind_addr)
-        .map_err(|error| crate::member::RuntimeError::Transport(format!("configure iroh bind_addr: {error}")))?
+        .map_err(|error| crate::member::NodeError::Transport(format!("configure iroh bind_addr: {error}")))?
         .secret_key(secret_key)
         .transport_config(transport_cfg)
         .alpns(vec![
@@ -74,7 +74,7 @@ pub(in crate::network) async fn bind_endpoint(
         ])
         .bind()
         .await
-        .map_err(|error| crate::member::RuntimeError::Transport(format!("bind iroh endpoint: {error}")))?;
+        .map_err(|error| crate::member::NodeError::Transport(format!("bind iroh endpoint: {error}")))?;
 
     let local_addr = endpoint.bound_sockets().into_iter().next().unwrap_or(bind_addr);
 
@@ -105,12 +105,12 @@ impl QuicEndpoint {
         &self,
         peer: &PeerEndpointAddr,
         alpn: &[u8],
-    ) -> Result<QuicConnection, crate::member::RuntimeError> {
+    ) -> Result<QuicConnection, crate::member::NodeError> {
         let conn = self
             .inner
             .connect(peer.inner.clone(), alpn)
             .await
-            .map_err(|err| crate::member::RuntimeError::Transport(format!("dial peer failed: {err}")))?;
+            .map_err(|err| crate::member::NodeError::Transport(format!("dial peer failed: {err}")))?;
         Ok(QuicConnection { inner: conn })
     }
 
@@ -124,16 +124,6 @@ impl QuicEndpoint {
 
     pub(in crate::network) async fn finish_close(self) {
         drop(self.inner);
-    }
-}
-
-impl QuicIncoming {
-    pub(in crate::network) async fn accept(self) -> Result<QuicConnection, crate::member::RuntimeError> {
-        let conn = self
-            .inner
-            .await
-            .map_err(|err| crate::member::RuntimeError::Transport(format!("accept incoming peer: {err}")))?;
-        Ok(QuicConnection { inner: conn })
     }
 }
 

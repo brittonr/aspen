@@ -7,7 +7,7 @@ const DEFAULT_POOL_MAX_CONCURRENT_BIDI: u32 = 64;
 const DEFAULT_POOL_MAX_CONCURRENT_UNI: u32 = 128;
 const DEFAULT_POOL_IDLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// Shared transport counters exposed in [`crate::RaftTelemetry`].
+/// Shared transport counters exposed in [`crate::NodeTelemetry`].
 #[derive(Debug, Default)]
 pub struct TransportCounters {
     pub frames_received: std::sync::atomic::AtomicU64,
@@ -47,27 +47,27 @@ impl Default for PeerPoolLimits {
 
 impl PeerPoolLimits {
     /// Validate all pool and QUIC stream bounds fail-closed.
-    pub fn validate(&self) -> Result<(), crate::member::RuntimeError> {
+    pub fn validate(&self) -> Result<(), crate::member::NodeError> {
         if self.max_peers == 0 || self.max_peers > 1_024 {
-            return Err(crate::member::RuntimeError::Config("peer pool max_peers must be within 1..=1024".to_owned()));
+            return Err(crate::member::NodeError::Config("peer pool max_peers must be within 1..=1024".to_owned()));
         }
         if self.max_streams_per_connection == 0 {
-            return Err(crate::member::RuntimeError::Config(
+            return Err(crate::member::NodeError::Config(
                 "peer pool max_streams_per_connection must be non-zero".to_owned(),
             ));
         }
         if self.max_concurrent_bidi_streams == 0 || self.max_concurrent_bidi_streams > 1_024 {
-            return Err(crate::member::RuntimeError::Config(
+            return Err(crate::member::NodeError::Config(
                 "peer pool max_concurrent_bidi_streams must be within 1..=1024".to_owned(),
             ));
         }
         if self.max_concurrent_uni_streams == 0 || self.max_concurrent_uni_streams > 1_024 {
-            return Err(crate::member::RuntimeError::Config(
+            return Err(crate::member::NodeError::Config(
                 "peer pool max_concurrent_uni_streams must be within 1..=1024".to_owned(),
             ));
         }
         if self.idle_timeout.is_zero() {
-            return Err(crate::member::RuntimeError::Config("peer pool idle_timeout must be non-zero".to_owned()));
+            return Err(crate::member::NodeError::Config("peer pool idle_timeout must be non-zero".to_owned()));
         }
         Ok(())
     }
@@ -92,7 +92,7 @@ impl PeerConnectionPool {
     pub fn new(
         limits: PeerPoolLimits,
         counters: std::sync::Arc<TransportCounters>,
-    ) -> Result<Self, crate::member::RuntimeError> {
+    ) -> Result<Self, crate::member::NodeError> {
         limits.validate()?;
         Ok(Self {
             limits,
@@ -110,7 +110,7 @@ impl PeerConnectionPool {
         peer_addr: &super::driver::PeerEndpointAddr,
         alpn: &[u8],
         connect_timeout: std::time::Duration,
-    ) -> Result<(super::driver::QuicConnection, bool), crate::member::RuntimeError> {
+    ) -> Result<(super::driver::QuicConnection, bool), crate::member::NodeError> {
         let mut has_replaced_stale = false;
         {
             let mut cache = self.cache.lock().await;
@@ -134,7 +134,7 @@ impl PeerConnectionPool {
         if conn.remote_id() != Some(peer_addr.id) {
             conn.close(1, b"unauthenticated-peer");
             self.counters.frames_unauthenticated.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            return Err(crate::member::RuntimeError::Unauthenticated(
+            return Err(crate::member::NodeError::Unauthenticated(
                 "peer remote_id mismatch during pooled dial".to_owned(),
             ));
         }
@@ -235,8 +235,8 @@ async fn connect_peer(
     peer_addr: &super::driver::PeerEndpointAddr,
     alpn: &[u8],
     timeout: std::time::Duration,
-) -> Result<super::driver::QuicConnection, crate::member::RuntimeError> {
+) -> Result<super::driver::QuicConnection, crate::member::NodeError> {
     tokio::time::timeout(timeout, endpoint.connect(peer_addr, alpn))
         .await
-        .map_err(|_| crate::member::RuntimeError::Timeout("timed out dialing peer".to_owned()))?
+        .map_err(|_| crate::member::NodeError::Timeout("timed out dialing peer".to_owned()))?
 }

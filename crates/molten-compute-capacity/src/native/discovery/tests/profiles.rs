@@ -35,7 +35,7 @@ fn fleet_profile_britton_desktop_p150a_x2() {
 }
 
 #[test]
-fn fleet_profiles_aspen1_and_aspen2_strix_halo_8060s_with_rdma() {
+fn fleet_aspen1_and_aspen2_strix_halo_8060s_with_rdma() {
     for host in ["aspen1", "aspen2"] {
         let snap = HostSysfsSnapshot {
             host_id: String::from(host),

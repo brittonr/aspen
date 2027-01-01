@@ -3,10 +3,10 @@ use super::*;
 
 // r[verify linux_ebpf_observability.continuous_auto_containment_capsule]
 #[test]
-fn shell_quarantines_non_store_execve_revokes_capabilities_and_pins_redacted_capsule() {
+fn enforcer_quarantines_non_store_execve_revokes_capabilities_and_pins_redacted_capsule() {
     let policy = sample_policy();
     let auth = valid_authority();
-    let mut shell = AutoContainmentShell::new(
+    let mut shell = AutoContainmentEnforcer::new(
         SpyQuarantinePort::default(),
         SpyRevocationPort {
             broadcasts: 0,
@@ -62,10 +62,10 @@ fn shell_quarantines_non_store_execve_revokes_capabilities_and_pins_redacted_cap
 
 // r[verify linux_ebpf_observability.protected_rescue_allowlist]
 #[test]
-fn shell_never_quarantines_or_revokes_verified_rescue_or_console_or_break_glass_units() {
+fn enforcer_never_quarantines_or_revokes_verified_rescue_or_console_or_break_glass_units() {
     let policy = sample_policy();
     let auth = valid_authority();
-    let mut shell = AutoContainmentShell::new(
+    let mut shell = AutoContainmentEnforcer::new(
         SpyQuarantinePort::default(),
         SpyRevocationPort {
             broadcasts: 0,
@@ -131,13 +131,13 @@ fn shell_never_quarantines_or_revokes_verified_rescue_or_console_or_break_glass_
 // r[verify linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[verify linux_ebpf_observability.protected_rescue_allowlist]
 #[test]
-fn shell_rejects_bpf_loader_mutation_missing_authority_and_adversarial_policy_removal() {
+fn enforcer_rejects_bpf_loader_mutation_missing_authority_and_adversarial_policy_removal() {
     let policy = sample_policy();
     let auth = valid_authority();
     let obs = spoofed_worker_observation();
 
     // 1. Missing authority -> AuditOnly, zero quarantine calls.
-    let mut unauth_shell = AutoContainmentShell::new(
+    let mut unauth_shell = AutoContainmentEnforcer::new(
         SpyQuarantinePort::default(),
         SpyRevocationPort {
             broadcasts: 0,
@@ -154,7 +154,7 @@ fn shell_rejects_bpf_loader_mutation_missing_authority_and_adversarial_policy_re
     assert!(unauth_shell.quarantine_port().quarantined_units.is_empty());
 
     // 2. Quarantine port claiming BPF loader mutation MUST fail closed!
-    let mut bpf_mutating_shell = AutoContainmentShell::new(
+    let mut bpf_mutating_shell = AutoContainmentEnforcer::new(
         SpyQuarantinePort {
             quarantined_units: Vec::new(),
             mutate_bpf_loader: true,

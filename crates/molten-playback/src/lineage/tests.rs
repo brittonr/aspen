@@ -4,8 +4,8 @@ fn hex_of(ch: char) -> String {
     ch.to_string().repeat(molten_preserves_core::identity::BLAKE3_HEX_LEN)
 }
 
-fn sample_derivation() -> MoltenTraceDerivationV1 {
-    MoltenTraceDerivationV1::new(hex_of('1'), hex_of('2'), hex_of('3'), hex_of('4')).expect("valid sample derivation")
+fn sample_derivation() -> TraceDerivationV1 {
+    TraceDerivationV1::new(hex_of('1'), hex_of('2'), hex_of('3'), hex_of('4')).expect("valid sample derivation")
 }
 
 // r[verify derive.aspen.trace_drv]
@@ -68,7 +68,7 @@ fn policy_rebase_changes_derivation_id_while_pinning_state_and_effect_log() {
 // r[verify derive.aspen.trace_drv]
 #[test]
 fn preserves_round_trip_and_content_ref_constructor_succeed() {
-    let drv = MoltenTraceDerivationV1::from_content_refs(
+    let drv = TraceDerivationV1::from_content_refs(
         &format!("blake3:{}", hex_of('a')),
         &format!("blake3:{}", hex_of('b')),
         &format!("blake3:{}", hex_of('c')),
@@ -77,7 +77,7 @@ fn preserves_round_trip_and_content_ref_constructor_succeed() {
     .expect("from_content_refs");
 
     let encoded = drv.to_preserves();
-    let decoded = MoltenTraceDerivationV1::from_preserves(&encoded).expect("decode preserves");
+    let decoded = TraceDerivationV1::from_preserves(&encoded).expect("decode preserves");
     assert_eq!(drv, decoded);
 }
 
@@ -111,11 +111,11 @@ fn tamper_rejection_fails_closed_on_any_mutated_field() {
     assert!(matches!(bad_schema.validate(), Err(TraceDerivationError::UnsupportedSchemaVersion { .. })));
 
     // Uppercase hex rejected fail-closed.
-    let upper_err = MoltenTraceDerivationV1::new(hex_of('A'), hex_of('2'), hex_of('3'), hex_of('4'));
+    let upper_err = TraceDerivationV1::new(hex_of('A'), hex_of('2'), hex_of('3'), hex_of('4'));
     assert!(matches!(upper_err, Err(TraceDerivationError::InvalidDigest { .. })));
 
     // Unsorted and duplicate parent_tree_ids rejected fail-closed.
-    let unsorted = MoltenTraceDerivationV1::with_parent_tree_ids(
+    let unsorted = TraceDerivationV1::with_parent_tree_ids(
         vec![hex_of('b'), hex_of('a')],
         hex_of('1'),
         hex_of('2'),
@@ -124,7 +124,7 @@ fn tamper_rejection_fails_closed_on_any_mutated_field() {
     );
     assert_eq!(unsorted, Err(TraceDerivationError::UnsortedParentTreeIds));
 
-    let duplicate = MoltenTraceDerivationV1::with_parent_tree_ids(
+    let duplicate = TraceDerivationV1::with_parent_tree_ids(
         vec![hex_of('a'), hex_of('a')],
         hex_of('1'),
         hex_of('2'),

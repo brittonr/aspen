@@ -40,7 +40,7 @@ struct PersistedLedger {
 
 pub(super) fn persisted_to_allocation(
     rec: &PersistedReservation,
-    probed: &molten::compute_capacity::ProbedHostCapacity,
+    probed: &molten::compute_capacity::ProbedHostResources,
 ) -> molten::compute_capacity::Allocation {
     let granularity = probed
         .offer

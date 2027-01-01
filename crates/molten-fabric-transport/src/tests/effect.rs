@@ -84,11 +84,11 @@ pub(super) fn registered_effect_port_denies_replay_of_a_routed_request() {
 
 pub(super) fn registered_port_fixture() -> (
     molten_transport_fabric::fabric::CanonicalPortBinding,
-    RegisteredTransportEffectPort<DeterministicAdapter>,
+    RegisteredChannelEffectPort<DeterministicAdapter>,
     molten_core::system_extension::TypedEffectRequest,
 ) {
     let profile = test_profile(TransportAdapterKind::DeterministicSimulation);
-    let descriptor = fabric_transport_port_descriptor(&profile);
+    let descriptor = channel_port_descriptor(&profile);
     let binding = molten_transport_fabric::fabric::resolve_canonical_port_binding(
         std::slice::from_ref(&descriptor),
         &molten_transport_fabric::fabric::FabricPortRequirement {
@@ -108,7 +108,7 @@ pub(super) fn registered_port_fixture() -> (
     .expect("transport binding");
     let context = ExtensionContext::from_test_snapshot("echo-service", GENERATION, &profile);
     let adapter = DeterministicAdapter::new(profile.clone()).expect("simulated adapter");
-    let mut port = RegisteredTransportEffectPort::new(adapter, context, profile).expect("registered port");
+    let mut port = RegisteredChannelEffectPort::new(adapter, context, profile).expect("registered port");
     port.register(REQUEST_REF.to_string(), setup_commands()[0].clone())
         .expect("register transport request");
     let effect = molten_core::system_extension::TypedEffectRequest {

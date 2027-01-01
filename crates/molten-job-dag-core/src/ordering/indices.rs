@@ -20,10 +20,10 @@ fn node_position(
     node_index
         .get(node_id)
         .copied()
-        .ok_or_else(|| JobDagError::rejected(format!("trellis edge {direction} unknown node {node_id}")))
+        .ok_or_else(|| WorkflowError::rejected(format!("trellis edge {direction} unknown node {node_id}")))
 }
 
-pub(super) fn index_graph<V>(nodes: &[JobNode<V>], edges: &[JobEdge]) -> Result<GraphIndex> {
+pub(super) fn index_graph<V>(nodes: &[StageNode<V>], edges: &[StageEdge]) -> Result<GraphIndex> {
     ensure_count_at_most(nodes.len(), MAX_JOB_NODES, "trellis nodes")?;
     ensure_count_at_most(edges.len(), MAX_JOB_EDGES, "trellis edges")?;
     let mut node_ids = Vec::with_capacity(nodes.len());
@@ -33,7 +33,7 @@ pub(super) fn index_graph<V>(nodes: &[JobNode<V>], edges: &[JobEdge]) -> Result<
     node_ids.sort();
     node_ids.dedup();
     if node_ids.len() != nodes.len() {
-        return Err(JobDagError::rejected("job dag has duplicate node ids before trellis mapping"));
+        return Err(WorkflowError::rejected("job dag has duplicate node ids before trellis mapping"));
     }
     let mut node_index = alloc::collections::BTreeMap::new();
     for (index, node) in node_ids.iter().enumerate() {
@@ -62,15 +62,15 @@ fn node_at(node_ids: &[String], index: u64) -> Option<&String> {
 pub(super) fn ordered_ids(mapping: &GraphIndex, oracle: &impl DependencyOracle) -> Result<Vec<String>> {
     let node_count = count_as_u64(mapping.node_ids.len(), "trellis node count")?;
     let Some(order_indices) = oracle.topological_order(&mapping.edges, node_count) else {
-        return Err(JobDagError::rejected("trellis topo_sort rejected cyclic job dag"));
+        return Err(WorkflowError::rejected("trellis topo_sort rejected cyclic job dag"));
     };
     if !oracle.is_topological_order(&mapping.edges, node_count, &order_indices) {
-        return Err(JobDagError::rejected("trellis topo_sort produced invalid job order"));
+        return Err(WorkflowError::rejected("trellis topo_sort produced invalid job order"));
     }
     let mut order_ids = Vec::with_capacity(order_indices.len());
     for index in &order_indices {
         let node_id = node_at(&mapping.node_ids, *index)
-            .ok_or_else(|| JobDagError::rejected(format!("trellis topo index {index} outside node set")))?;
+            .ok_or_else(|| WorkflowError::rejected(format!("trellis topo index {index} outside node set")))?;
         push_bounded(&mut order_ids, node_id.clone(), MAX_JOB_NODES, "trellis order ids")?;
     }
     Ok(order_ids)
@@ -83,8 +83,10 @@ fn incoming_counts(edges: &[(u64, u64)], node_count: usize) -> Result<Vec<usize>
         let count = usize::try_from(*to)
             .ok()
             .and_then(|to| counts.get_mut(to))
-            .ok_or_else(|| JobDagError::rejected(format!("trellis edge target {to} outside node set")))?;
-        *count = count.checked_add(1).ok_or_else(|| JobDagError::rejected("trellis incoming edge count overflow"))?;
+            .ok_or_else(|| WorkflowError::rejected(format!("trellis edge target {to} outside node set")))?;
+        *count = count
+            .checked_add(1)
+            .ok_or_else(|| WorkflowError::rejected("trellis incoming edge count overflow"))?;
         ensure_count_at_most(*count, MAX_JOB_EDGES, "trellis incoming edges")?;
     }
     Ok(counts)
@@ -102,10 +104,10 @@ pub(super) fn dependency_index_map(mapping: &GraphIndex) -> Result<alloc::collec
         .collect();
     for (from, to) in &mapping.edges {
         let to_node = node_at(&mapping.node_ids, *to)
-            .ok_or_else(|| JobDagError::rejected(format!("trellis dependency index {to} outside node set")))?;
+            .ok_or_else(|| WorkflowError::rejected(format!("trellis dependency index {to} outside node set")))?;
         let dependency_values = dependency_indices
             .get_mut(to_node)
-            .ok_or_else(|| JobDagError::rejected(format!("dependency vector missing for {to_node}")))?;
+            .ok_or_else(|| WorkflowError::rejected(format!("dependency vector missing for {to_node}")))?;
         push_bounded(dependency_values, *from, MAX_JOB_EDGES, "trellis dependency refs")?;
     }
     for deps in dependency_indices.values_mut() {

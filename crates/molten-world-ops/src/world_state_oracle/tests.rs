@@ -3,9 +3,9 @@ use molten_core::world_state_oracle::*;
 use super::*;
 
 #[test]
-fn process_oracle_rejects_ambient_relative_paths_and_invalid_source() {
+fn doltlite_runner_rejects_ambient_relative_paths_and_invalid_source() {
     let source = source_descriptor();
-    let error = DoltLiteProcessOracle::new(
+    let error = DoltLiteRunner::new(
         "doltlite".into(),
         "workspace".into(),
         source,
@@ -14,7 +14,7 @@ fn process_oracle_rejects_ambient_relative_paths_and_invalid_source() {
     .expect_err("relative paths must fail");
     assert_eq!(error.code, "oracle-path-not-absolute");
 
-    let error = DoltLiteProcessOracle::new(
+    let error = DoltLiteRunner::new(
         "/bin/doltlite".into(),
         "/tmp/molten-oracle".into(),
         source_descriptor(),
@@ -59,17 +59,17 @@ fn canonical_records_bind_source_observation_comparison_and_consumer() {
     let projection = project_external_evidence(ExternalConsumer::WorldBenchmark, &observed, &comparison)
         .expect("benchmark projection");
 
-    let source_record = canonical_oracle_source(&source).expect("source record");
-    let observation_record = canonical_oracle_observation(&observed).expect("observation record");
-    let comparison_record = canonical_oracle_comparison(&comparison).expect("comparison record");
-    let projection_record = canonical_oracle_projection(&projection).expect("projection record");
+    let source_record = canonical_external_source(&source).expect("source record");
+    let observation_record = canonical_external_observation(&observed).expect("observation record");
+    let comparison_record = canonical_external_comparison(&comparison).expect("comparison record");
+    let projection_record = canonical_external_projection(&projection).expect("projection record");
     assert!(source_record.record_ref.starts_with("blake3:"));
     assert!(!observation_record.bytes.is_empty());
     assert_ne!(comparison_record.record_ref, projection_record.record_ref);
 
     let mut overclaim = projection;
     overclaim.correctness_proven = true;
-    assert!(canonical_oracle_projection(&overclaim).is_err());
+    assert!(canonical_external_projection(&overclaim).is_err());
 }
 
 #[test]

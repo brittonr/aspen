@@ -20,7 +20,7 @@ pub struct Identity<V = PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Capability {
+pub struct Grant {
     pub capability: String,
     pub scope: String,
     pub attenuation: String,
@@ -30,7 +30,7 @@ pub struct Capability {
 pub struct Context<V = PackedValue> {
     pub context_ref: String,
     pub subject_ref: String,
-    pub capabilities: Vec<Capability>,
+    pub capabilities: Vec<Grant>,
     pub delegation_refs: Vec<String>,
     pub not_before: Option<u64>,
     pub expires_at: Option<u64>,
@@ -80,7 +80,7 @@ pub struct LiveRef<V = PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AuthorityGrantCurrentness {
+pub struct GrantCurrentness {
     pub decision: String,
     pub diagnostics: Vec<String>,
 }

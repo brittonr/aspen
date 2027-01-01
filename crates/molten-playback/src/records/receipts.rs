@@ -187,7 +187,7 @@ pub fn trace_privacy_receipt(input: &TracePrivacyInput) -> Result<TracePrivacyRe
         record("requester-ref", vec![string(&input.requester_ref)]),
         record("policy-ref", vec![string(&input.policy_ref)]),
         record("contains-sensitive-refs", vec![string(if input.contains_sensitive_refs { "yes" } else { "no" })]),
-        sequence(trace_privacy_checks(decision, input.has_export_authority, input.contains_sensitive_refs)),
+        sequence(trace_privacy_checks(decision, input)),
     ]);
     let receipt_ref = canonical_hash(&value)?;
     Ok(TracePrivacyReceipt {
@@ -197,12 +197,12 @@ pub fn trace_privacy_receipt(input: &TracePrivacyInput) -> Result<TracePrivacyRe
     })
 }
 
-fn trace_privacy_checks(decision: &str, has_export_authority: bool, contains_sensitive_refs: bool) -> Vec<IoValue> {
+fn trace_privacy_checks(decision: &str, input: &TracePrivacyInput) -> Vec<IoValue> {
     vec![
         record("check", vec![string("policy-admission-before-render"), string("pass")]),
         record("check", vec![
             string("sensitive-trace-gated"),
-            string(if !contains_sensitive_refs || has_export_authority {
+            string(if !input.contains_sensitive_refs || input.has_export_authority {
                 "pass"
             } else {
                 "deny"
@@ -210,7 +210,7 @@ fn trace_privacy_checks(decision: &str, has_export_authority: bool, contains_sen
         ]),
         record("check", vec![
             string("redacted-view-when-authorized-sensitive"),
-            string(if decision == "redacted" || !contains_sensitive_refs {
+            string(if decision == "redacted" || !input.contains_sensitive_refs {
                 "pass"
             } else {
                 "deny"

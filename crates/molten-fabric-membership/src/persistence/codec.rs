@@ -26,7 +26,7 @@ pub(super) struct Resolution<T> {
 }
 
 impl AssignmentRecord {
-    pub fn propose(proposal: &crate::AssignmentProposal) -> molten_transport_fabric::fabric::FabricPortResult<Self> {
+    pub fn propose(proposal: &crate::AssignmentProposal) -> molten_transport_fabric::fabric::BoundaryResult<Self> {
         let assignment =
             crate::propose_assignment(proposal).map_err(|issues| invalid(format!("invalid proposal: {issues:?}")))?;
         Ok(Self {
@@ -35,15 +35,15 @@ impl AssignmentRecord {
         })
     }
 
-    pub fn current(&self) -> molten_transport_fabric::fabric::FabricPortResult<crate::CurrentAssignment> {
+    pub fn current(&self) -> molten_transport_fabric::fabric::BoundaryResult<crate::CurrentAssignment> {
         if self.pending.is_some() {
-            return Err(molten_transport_fabric::fabric::FabricPortError::uncertain(
+            return Err(molten_transport_fabric::fabric::BoundaryError::uncertain(
                 "assignment has unresolved intent; role effects must not be replayed",
             ));
         }
         Ok(crate::CurrentAssignment {
             assignment_ref: molten_preserves_shell::canonical_hash(&assignment_value(&self.assignment))
-                .map_err(molten_transport_fabric::fabric::FabricPortError::from)?,
+                .map_err(molten_transport_fabric::fabric::BoundaryError::from)?,
             assignment: self.assignment.clone(),
         })
     }
@@ -52,14 +52,14 @@ impl AssignmentRecord {
         &mut self,
         expected: &crate::RoleAssignment,
         transition: &crate::AssignmentTransition,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<(String, Vec<u8>)> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<(String, Vec<u8>)> {
         if self.pending.is_some() {
-            return Err(molten_transport_fabric::fabric::FabricPortError::uncertain(
+            return Err(molten_transport_fabric::fabric::BoundaryError::uncertain(
                 "assignment intent already pending; reconciliation required",
             ));
         }
         if &self.assignment != expected {
-            return Err(molten_transport_fabric::fabric::FabricPortError::storage(
+            return Err(molten_transport_fabric::fabric::BoundaryError::storage(
                 "stale expected assignment; intent cannot overwrite current state",
             ));
         }
@@ -75,19 +75,19 @@ impl AssignmentRecord {
         transition: &crate::AssignmentTransition,
         intent_ref: &str,
         effect_ref: Option<&str>,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Resolution<String>> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Resolution<String>> {
         let Some((pending, expected_intent)) = &self.pending else {
-            return Err(molten_transport_fabric::fabric::FabricPortError::uncertain("commit has no pending intent"));
+            return Err(molten_transport_fabric::fabric::BoundaryError::uncertain("commit has no pending intent"));
         };
         if pending != transition || expected_intent != intent_ref {
-            return Err(molten_transport_fabric::fabric::FabricPortError::uncertain(
+            return Err(molten_transport_fabric::fabric::BoundaryError::uncertain(
                 "commit does not match exact pending assignment intent",
             ));
         }
         validate_transition(&self.assignment, transition)?;
         let needs_effect = transition.kind.has_role_effect();
         if needs_effect != effect_ref.is_some() || effect_ref.is_some_and(|value| !valid_ref(value)) {
-            return Err(molten_transport_fabric::fabric::FabricPortError::uncertain(
+            return Err(molten_transport_fabric::fabric::BoundaryError::uncertain(
                 "assignment commit lacks exact role-effect evidence",
             ));
         }
@@ -97,7 +97,7 @@ impl AssignmentRecord {
             assignment_value(&transition.next),
         ]);
         let commit_ref = molten_preserves_shell::canonical_hash(&value)
-            .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+            .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
         let bytes = encode_state(&transition.next, None)?;
         // A committed quarantine records its observed quarantine role effect as reconciliation.
         let reconciliation = match (transition.kind, effect_ref) {
@@ -122,13 +122,13 @@ impl AssignmentRecord {
     /// The unresolved intent, if any, for recovery inspection.
     pub fn pending_intent(
         &self,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<crate::PendingAssignmentIntent>> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Option<crate::PendingAssignmentIntent>> {
         let Some((transition, intent_ref)) = &self.pending else {
             return Ok(None);
         };
         Ok(Some(crate::PendingAssignmentIntent {
             committed_ref: molten_preserves_shell::canonical_hash(&assignment_value(&self.assignment))
-                .map_err(molten_transport_fabric::fabric::FabricPortError::from)?,
+                .map_err(molten_transport_fabric::fabric::BoundaryError::from)?,
             committed: self.assignment.clone(),
             transition: transition.clone(),
             intent_ref: intent_ref.clone(),
@@ -142,14 +142,14 @@ impl AssignmentRecord {
         &mut self,
         intent_ref: &str,
         lifecycle: &mut dyn crate::ExtensionRoleLifecyclePort,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Resolution<crate::CurrentAssignment>> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Resolution<crate::CurrentAssignment>> {
         let transition = self.exact_pending(intent_ref)?;
         if transition.kind.has_role_effect() {
             match lifecycle.observe_intent(&transition, intent_ref) {
                 crate::RoleEffectObservation::NotExecuted(evidence)
                     if evidence_binds(&evidence, &transition, intent_ref) => {}
                 _ => {
-                    return Err(molten_transport_fabric::fabric::FabricPortError::uncertain(
+                    return Err(molten_transport_fabric::fabric::BoundaryError::uncertain(
                         "role lifecycle port observed no definite non-execution for this exact intent; \
                          reconcile the pending intent instead",
                     ));
@@ -170,7 +170,7 @@ impl AssignmentRecord {
         &mut self,
         intent_ref: &str,
         reconciliation: crate::PendingIntentReconciliation<'_>,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Resolution<crate::ReconciledAssignment>> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Resolution<crate::ReconciledAssignment>> {
         let transition = self.exact_pending(intent_ref)?;
         let resolution = match reconciliation {
             crate::PendingIntentReconciliation::ConfirmObservedEffect { lifecycle } => {
@@ -181,7 +181,7 @@ impl AssignmentRecord {
                         evidence.evidence_ref
                     }
                     _ => {
-                        return Err(molten_transport_fabric::fabric::FabricPortError::uncertain(
+                        return Err(molten_transport_fabric::fabric::BoundaryError::uncertain(
                             "role lifecycle port did not observe this exact intent's effect as executed",
                         ));
                     }
@@ -231,14 +231,14 @@ impl AssignmentRecord {
     pub fn legacy_reconciliation(
         &self,
         authority: &mut dyn crate::QuarantineAuthorityPort,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<(crate::QuarantineReconciliation, Vec<u8>)> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<(crate::QuarantineReconciliation, Vec<u8>)> {
         if self.pending.is_some() {
-            return Err(molten_transport_fabric::fabric::FabricPortError::uncertain(
+            return Err(molten_transport_fabric::fabric::BoundaryError::uncertain(
                 "assignment has a pending intent; reconcile it instead of migrating",
             ));
         }
         if self.assignment.state != crate::AssignmentState::Quarantined {
-            return Err(molten_transport_fabric::fabric::FabricPortError::storage(
+            return Err(molten_transport_fabric::fabric::BoundaryError::storage(
                 "only a quarantined assignment can be migrated",
             ));
         }
@@ -256,13 +256,13 @@ impl AssignmentRecord {
     fn exact_pending(
         &self,
         intent_ref: &str,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<crate::AssignmentTransition> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<crate::AssignmentTransition> {
         match &self.pending {
             Some((transition, expected)) if expected == intent_ref => Ok(transition.clone()),
-            Some(_) => Err(molten_transport_fabric::fabric::FabricPortError::storage(
+            Some(_) => Err(molten_transport_fabric::fabric::BoundaryError::storage(
                 "recovery does not name the exact pending assignment intent",
             )),
-            None => Err(molten_transport_fabric::fabric::FabricPortError::storage(
+            None => Err(molten_transport_fabric::fabric::BoundaryError::storage(
                 "assignment has no pending intent to recover",
             )),
         }

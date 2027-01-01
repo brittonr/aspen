@@ -21,7 +21,7 @@ struct RuntimeBoundary<'a> {
     step: &'a crate::testbed::nucleus::CoreStep,
     position: usize,
     observation: &'a super::super::model::observed::Observation,
-    decision: &'a crate::engine::AdmissionDecision,
+    decision: &'a crate::engine::GateDecision,
     runtime_events: &'a [preserves::IOValue],
 }
 

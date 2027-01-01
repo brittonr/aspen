@@ -23,7 +23,7 @@ use crate::denial::*;
 use crate::limits::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobOutputRequest<V = PackedValue> {
+pub struct OutputRequest<V = PackedValue> {
     pub request_ref: String,
     pub dag_ref: String,
     pub roots: Vec<String>,
@@ -35,7 +35,7 @@ pub struct JobOutputRequest<V = PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobSyncRequest<V = PackedValue> {
+pub struct SyncRequest<V = PackedValue> {
     pub request_ref: String,
     pub job_ref: String,
     pub stage_ids: Vec<String>,
@@ -47,7 +47,7 @@ pub struct JobSyncRequest<V = PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobAdmissionRequest<V = PackedValue> {
+pub struct AdmissionRequest<V = PackedValue> {
     pub request_ref: String,
     pub job_ref: String,
     pub sync_ref: String,
@@ -61,7 +61,7 @@ pub struct JobAdmissionRequest<V = PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobExecutionRequest<V = PackedValue> {
+pub struct ExecutionRequest<V = PackedValue> {
     pub request_ref: String,
     pub job_ref: String,
     pub admission_ref: String,
@@ -77,7 +77,7 @@ pub struct JobExecutionRequest<V = PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobContentRef {
+pub struct ArtifactContentRef {
     pub content_ref: String,
     pub size: u64,
     pub format: String,
@@ -85,12 +85,12 @@ pub struct JobContentRef {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BlobRefJobSubmission<V = PackedValue> {
+pub struct BlobRefSubmission<V = PackedValue> {
     pub submission_ref: String,
     pub job_id: String,
     pub operation_id: String,
-    pub executable: JobContentRef,
-    pub inputs: Vec<JobContentRef>,
+    pub executable: ArtifactContentRef,
+    pub inputs: Vec<ArtifactContentRef>,
     pub output_mode: String,
     pub input_schema_refs: Vec<String>,
     pub output_schema_refs: Vec<String>,
@@ -150,11 +150,11 @@ pub struct ExecutionRequestValueInput<'a> {
 }
 
 #[derive(Debug, Clone)]
-pub struct BlobRefJobSubmissionValueInput<'a> {
+pub struct BlobRefSubmissionValueInput<'a> {
     pub job_id: &'a str,
     pub operation_id: &'a str,
-    pub executable: JobContentRef,
-    pub inputs: Vec<JobContentRef>,
+    pub executable: ArtifactContentRef,
+    pub inputs: Vec<ArtifactContentRef>,
     pub output_mode: &'a str,
     pub input_schema_refs: &'a [String],
     pub output_schema_refs: &'a [String],
@@ -166,16 +166,16 @@ pub struct BlobRefJobSubmissionValueInput<'a> {
     pub evidence_refs: &'a [String],
 }
 
-revalue!(JobOutputRequest { request_ref, dag_ref, roots, materialization, policy_refs, handler_profile_ref, seed_config_ref } values { value });
-revalue!(JobSyncRequest { request_ref, job_ref, stage_ids, target_peer, policy_refs, capability_refs, evidence_refs } values { value });
-revalue!(JobAdmissionRequest {
+revalue!(OutputRequest { request_ref, dag_ref, roots, materialization, policy_refs, handler_profile_ref, seed_config_ref } values { value });
+revalue!(SyncRequest { request_ref, job_ref, stage_ids, target_peer, policy_refs, capability_refs, evidence_refs } values { value });
+revalue!(AdmissionRequest {
     request_ref, job_ref, sync_ref, stage_ids, target_peer, policy_refs, capability_refs, evidence_refs, resource_refs
 } values { value });
-revalue!(JobExecutionRequest {
+revalue!(ExecutionRequest {
     request_ref, job_ref, admission_ref, target_peer, stage_ids, storage_profile_ref, cache_profile_ref,
     chunk_profile_ref, policy_refs, capability_refs, resource_refs
 } values { value });
-revalue!(BlobRefJobSubmission {
+revalue!(BlobRefSubmission {
     submission_ref, job_id, operation_id, executable, inputs, output_mode, input_schema_refs, output_schema_refs,
     effect_manifest_refs, handler_profile, context_ref, policy_refs, provenance_refs, evidence_refs
 } values { value });

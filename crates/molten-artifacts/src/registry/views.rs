@@ -3,7 +3,7 @@ use super::super::*;
 pub fn parse_name_view_value(value: &IoValue) -> Result<ArtifactNameView> {
     let fields = value
         .collect_simple_record("artifact-name-view-v1", Some(11))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-name-view-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <artifact-name-view-v1 ...>"))?;
     require_schema(&fields[0], molten_preserves_shell::ARTIFACT_NAME_VIEW_SCHEMA, "artifact name view")?;
     let checks = parse_checks(&fields[10])?;
     require_check(&checks, "name-view-is-not-authority", "artifact name view")?;
@@ -246,7 +246,7 @@ pub fn impact(root: &Path, seeds: &[String]) -> Result<ArtifactImpact> {
 }
 
 pub fn impact_with_root(root: &CapabilityArtifactRoot, seeds: &[String]) -> Result<ArtifactImpact> {
-    let impacted_refs = impact_refs_with_root(root, seeds)?;
+    let impacted_refs = affected_refs_with_root(root, seeds)?;
     let impact_value = record("artifact-impact-v1", vec![
         refs_record("seeds", &sorted_unique(seeds)),
         refs_record("impacted", &impacted_refs),
@@ -275,5 +275,5 @@ pub fn impact_with_root(root: &CapabilityArtifactRoot, seeds: &[String]) -> Resu
 
 pub fn impact_refs(root: &Path, seeds: &[String]) -> Result<Vec<String>> {
     let root = open_capability_artifact_root(root)?;
-    impact_refs_with_root(&root, seeds)
+    affected_refs_with_root(&root, seeds)
 }

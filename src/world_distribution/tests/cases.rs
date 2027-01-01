@@ -73,7 +73,7 @@ fn content_replication_bridge_completes_sync_and_publishes_domain_receipt_last()
         count: 0,
     };
     let outcome = run_world_sync(&projection, &sync_context(), WorldSyncPorts {
-        dag: crate::dag_sync::DagSyncPorts {
+        dag: crate::dag_sync::GraphTransferPorts {
             authority: &mut authority,
             resources: &mut resources,
             transport: &mut dag_transport,
@@ -129,7 +129,7 @@ fn corruption_fails_before_progress_or_world_receipt() {
     };
     let mut world_receipts = WorldReceipts { events, count: 0 };
     let result = run_world_sync(&projection, &sync_context(), WorldSyncPorts {
-        dag: crate::dag_sync::DagSyncPorts {
+        dag: crate::dag_sync::GraphTransferPorts {
             authority: &mut authority,
             resources: &mut resources,
             transport: &mut dag_transport,

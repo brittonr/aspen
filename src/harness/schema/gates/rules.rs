@@ -1,6 +1,6 @@
 use preserves::ValueImpl;
 
-pub fn policy_value(policy: &crate::engine::AdmissionPolicy) -> crate::failures::Result<preserves::IOValue> {
+pub fn policy_value(policy: &crate::engine::GatePolicy) -> crate::failures::Result<preserves::IOValue> {
     let rules = policy.deny_rules().iter().map(deny_rule_value).collect::<crate::failures::Result<Vec<_>>>()?;
     Ok(crate::codec::record("policy-v1", vec![
         crate::codec::string(crate::codec::HARNESS_POLICY_SCHEMA),
@@ -8,7 +8,7 @@ pub fn policy_value(policy: &crate::engine::AdmissionPolicy) -> crate::failures:
     ]))
 }
 
-pub fn policy_gate_value(policy: &crate::engine::AdmissionPolicy) -> crate::failures::Result<preserves::IOValue> {
+pub fn policy_gate_value(policy: &crate::engine::GatePolicy) -> crate::failures::Result<preserves::IOValue> {
     let preflight = super::super::gates::covenant::policy_preflight_material(policy)?;
     Ok(crate::codec::record("policy-gate-v1", vec![
         crate::codec::string(crate::codec::HARNESS_POLICY_GATE_SCHEMA),
@@ -129,7 +129,7 @@ pub fn validate_policy_gate_evidence(
     Ok(())
 }
 
-fn deny_rule_value(rule: &crate::engine::AdmissionDenyRule) -> crate::failures::Result<preserves::IOValue> {
+fn deny_rule_value(rule: &crate::engine::DenyRule) -> crate::failures::Result<preserves::IOValue> {
     Ok(crate::codec::record("deny", vec![
         optional_policy_string(rule.actor.as_deref()),
         optional_policy_action(rule.action.as_ref()),
@@ -143,7 +143,7 @@ pub(in super::super) fn optional_policy_string(value: Option<&str>) -> preserves
     value.map_or_else(|| crate::codec::false_value(), crate::codec::string)
 }
 
-pub(in super::super) fn optional_policy_action(value: Option<&crate::engine::AdmissionAction>) -> preserves::IOValue {
+pub(in super::super) fn optional_policy_action(value: Option<&crate::engine::GateAction>) -> preserves::IOValue {
     value.map_or_else(|| crate::codec::false_value(), |action| crate::codec::string(action.as_str()))
 }
 
@@ -174,7 +174,7 @@ fn require_policy_gate_check(checks: &[String], expected: &str) -> crate::failur
     crate::codec::require_check_name(checks, expected, "policy gate")
 }
 
-pub fn parse_policy(value: &preserves::IOValue) -> crate::failures::Result<crate::engine::AdmissionPolicy> {
+pub fn parse_policy(value: &preserves::IOValue) -> crate::failures::Result<crate::engine::GatePolicy> {
     let policy = super::super::model::fields::simple_record(value, "policy-v1", 2)?;
     let schema = super::super::model::fields::required_string(&policy[0], "policy schema")?;
     if schema != crate::codec::HARNESS_POLICY_SCHEMA {
@@ -203,7 +203,7 @@ pub fn parse_policy(value: &preserves::IOValue) -> crate::failures::Result<crate
         if reason.is_empty() {
             return Err(crate::failures::Failure::invalid_harness("policy deny reason must not be empty"));
         }
-        rules.push(crate::engine::AdmissionDenyRule {
+        rules.push(crate::engine::DenyRule {
             actor,
             action,
             target,
@@ -211,5 +211,5 @@ pub fn parse_policy(value: &preserves::IOValue) -> crate::failures::Result<crate
             reason,
         });
     }
-    Ok(crate::engine::AdmissionPolicy::from_deny_rules(rules))
+    Ok(crate::engine::GatePolicy::from_deny_rules(rules))
 }

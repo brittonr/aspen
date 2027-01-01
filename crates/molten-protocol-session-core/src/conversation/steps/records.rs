@@ -6,13 +6,13 @@ use super::super::wire::*;
 use crate::prelude::*;
 
 type Value = molten_preserves_core::model::PackedValue;
-type ProtocolError = crate::denial::ProtocolError;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
-type ProtocolLocalState = crate::choreography::endpoint::ProtocolLocalState;
-type ProtocolMessage = super::super::kinds::ProtocolMessage;
-type ProtocolOperationReceipt = super::super::kinds::ProtocolOperationReceipt;
-type ProtocolOperationRun = super::super::kinds::ProtocolOperationRun;
-type ProtocolSessionState = super::super::kinds::ProtocolSessionState;
+type KernelError = crate::denial::KernelError;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
+type LocalState = crate::choreography::endpoint::LocalState;
+type ExchangeMessage = super::super::kinds::ExchangeMessage;
+type OperationReceipt = super::super::kinds::OperationReceipt;
+type OperationRun = super::super::kinds::OperationRun;
+type DialogState = super::super::kinds::DialogState;
 
 const PROTOCOL_OPERATION_RECEIPT_SCHEMA: &str = molten_preserves_core::schema::PROTOCOL_OPERATION_RECEIPT_SCHEMA;
 
@@ -60,11 +60,11 @@ pub fn operation_receipt_value(input: &OperationReceiptValueInput<'_>) -> Result
     ]))
 }
 
-pub fn parse_protocol_operation_receipt(value: &Value) -> Result<ProtocolOperationReceipt> {
+pub fn parse_operation_receipt(value: &Value) -> Result<OperationReceipt> {
     let fields =
         simple_record(value, "protocol-operation-receipt-v1", 15, "expected <protocol-operation-receipt-v1 ...>")?;
     require_schema(&fields[0], PROTOCOL_OPERATION_RECEIPT_SCHEMA, "protocol operation receipt schema")?;
-    Ok(ProtocolOperationReceipt {
+    Ok(OperationReceipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,
         decision: record_string(&fields[2], "decision")?,
@@ -103,11 +103,11 @@ impl<'a> OperationGates<'a> {
 
 pub(crate) fn pass_operation(
     operation: &str,
-    prior: &ProtocolSessionState,
-    message: Option<&ProtocolMessage>,
-    next: &ProtocolSessionState,
+    prior: &DialogState,
+    message: Option<&ExchangeMessage>,
+    next: &DialogState,
     gates: OperationGates<'_>,
-) -> Result<ProtocolOperationRun> {
+) -> Result<OperationRun> {
     let receipt_value = operation_receipt_value(&OperationReceiptValueInput {
         operation,
         decision: "pass",
@@ -123,21 +123,21 @@ pub(crate) fn pass_operation(
         carrier_refs: gates.carrier_refs,
         diagnostics: &[],
     })?;
-    Ok(ProtocolOperationRun {
+    Ok(OperationRun {
         decision: "pass".to_string(),
         message: message.cloned(),
         next_state: Some(next.clone()),
-        receipt: parse_protocol_operation_receipt(&receipt_value)?,
+        receipt: parse_operation_receipt(&receipt_value)?,
     })
 }
 
 pub(crate) fn deny_operation(
     operation: &str,
-    prior: &ProtocolSessionState,
-    message: Option<&ProtocolMessage>,
+    prior: &DialogState,
+    message: Option<&ExchangeMessage>,
     gates: OperationGates<'_>,
     diagnostics: Vec<String>,
-) -> Result<ProtocolOperationRun> {
+) -> Result<OperationRun> {
     let receipt_value = operation_receipt_value(&OperationReceiptValueInput {
         operation,
         decision: "deny",
@@ -153,45 +153,44 @@ pub(crate) fn deny_operation(
         carrier_refs: gates.carrier_refs,
         diagnostics: &diagnostics,
     })?;
-    Ok(ProtocolOperationRun {
+    Ok(OperationRun {
         decision: "deny".to_string(),
         message: None,
         next_state: None,
-        receipt: parse_protocol_operation_receipt(&receipt_value)?,
+        receipt: parse_operation_receipt(&receipt_value)?,
     })
 }
 
 /// The state a passing transition advances `prior` to; `missing_next` refuses a transition
 /// without a next local state.
 pub(crate) fn advance_from(
-    prior: &ProtocolSessionState,
-    transition: super::super::kinds::ProtocolEndpointTransitionDecision,
+    prior: &DialogState,
+    transition: super::super::kinds::EndpointTransitionDecision,
     missing_next: &str,
-) -> Result<ProtocolSessionState> {
-    let next_local_state = transition.next_local_state.ok_or_else(|| ProtocolError::artifact(missing_next))?;
+) -> Result<DialogState> {
+    let next_local_state = transition.next_local_state.ok_or_else(|| KernelError::artifact(missing_next))?;
     advance_state(prior, next_local_state, prior.sequence.saturating_add(1), transition.seen_message_refs)
 }
 
 fn advance_state(
-    prior: &ProtocolSessionState,
-    local_state: ProtocolLocalState,
+    prior: &DialogState,
+    local_state: LocalState,
     sequence_value: u64,
     seen_message_refs: Vec<String>,
-) -> Result<ProtocolSessionState> {
-    let local_value = super::super::admit::protocol_local_state_value(&local_state)?;
-    let state_value =
-        super::super::admit::protocol_session_state_value(&super::super::kinds::ProtocolSessionStateInput {
-            protocol_ref: prior.protocol_ref.clone(),
-            session_id: prior.session_id.clone(),
-            role: prior.role.clone(),
-            sequence: sequence_value,
-            endpoint: prior.endpoint.value.clone(),
-            local_state: local_value,
-            seen_message_refs,
-            authority_refs: prior.authority_refs.clone(),
-            resource_refs: prior.resource_refs.clone(),
-        })?;
-    super::super::admit::parse_protocol_session_state(&state_value)
+) -> Result<DialogState> {
+    let local_value = super::super::admit::local_state_value(&local_state)?;
+    let state_value = super::super::admit::dialog_state_value(&super::super::kinds::DialogStateInput {
+        protocol_ref: prior.protocol_ref.clone(),
+        session_id: prior.session_id.clone(),
+        role: prior.role.clone(),
+        sequence: sequence_value,
+        endpoint: prior.endpoint.value.clone(),
+        local_state: local_value,
+        seen_message_refs,
+        authority_refs: prior.authority_refs.clone(),
+        resource_refs: prior.resource_refs.clone(),
+    })?;
+    super::super::admit::parse_dialog_state(&state_value)
 }
 
 /// The admission refusal for missing authority or resource evidence; empty when both are present.
@@ -207,14 +206,14 @@ pub(crate) fn admission_diagnostics(authority_refs: &[String], resource_refs: &[
     Ok(Vec::new())
 }
 
-pub(crate) fn required_message(run: &ProtocolOperationRun) -> Result<ProtocolMessage> {
+pub(crate) fn required_message(run: &OperationRun) -> Result<ExchangeMessage> {
     run.message
         .clone()
-        .ok_or_else(|| ProtocolError::artifact("expected protocol message in pass operation"))
+        .ok_or_else(|| KernelError::artifact("expected protocol message in pass operation"))
 }
 
-pub(crate) fn required_next_state(run: &ProtocolOperationRun) -> Result<ProtocolSessionState> {
+pub(crate) fn required_next_state(run: &OperationRun) -> Result<DialogState> {
     run.next_state
         .clone()
-        .ok_or_else(|| ProtocolError::artifact("expected next protocol state in pass operation"))
+        .ok_or_else(|| KernelError::artifact("expected next protocol state in pass operation"))
 }

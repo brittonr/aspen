@@ -73,7 +73,7 @@ fn ci_receipts_deny_inconsistent_counts() {
             profile_id: "nightly".to_owned(),
             ..ci_input("pass", counts(1, 1, 0))
         }),
-        Err(crate::denial::EvidenceError::invalid("unsupported semantic profile nightly"))
+        Err(crate::denial::KernelError::invalid("unsupported semantic profile nightly"))
     );
 }
 
@@ -127,7 +127,7 @@ fn replay_smoke_detects_divergent_reruns() {
 }
 
 #[test]
-fn placeholder_refs_and_stale_boundary_evidence_are_named() {
+fn placeholder_refs_and_stale_boundary_artifacts_are_named() {
     assert!(is_placeholder_ref(&format!("blake3:{}", "a".repeat(64))));
     assert!(!is_placeholder_ref(&local_ref("real")));
     let gate = build_boundary_coverage_gate(&BoundaryCoverageGateInput {

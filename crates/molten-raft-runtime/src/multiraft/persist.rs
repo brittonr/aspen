@@ -1,5 +1,5 @@
 //! Per-group Redb effect persistence and outbound scoped frame packaging for
-//! [`super::MultiRaftNodeHost`].
+//! [`super::GroupClusterManager`].
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 // r[impl molten.consensus.live_raft_static_voter_counts]
 
@@ -94,7 +94,7 @@ pub(super) fn persist_step_effects(
     next_state: &molten_raft_core::model::ReplicaState,
     effects: &[molten_raft_core::model::ReplicaEffect],
     transient_snapshot_bytes: Option<&[u8]>,
-) -> Result<(), super::types::MultiRaftRuntimeError> {
+) -> Result<(), super::types::GroupHostError> {
     let collected = collect_persistence_effects(effects);
     let has_log_writes = collected.truncate_from.is_some() || !collected.entries.is_empty();
     let has_state_writes = collected.snapshot_effect.is_some() || collected.needs_hard_state;
@@ -116,7 +116,7 @@ pub(super) fn persist_step_effects(
     let snapshot_tuple = match &collected.snapshot_effect {
         Some((snap, retain_suffix)) => {
             let bytes = snap_bytes_opt.ok_or_else(|| {
-                crate::member::RuntimeError::Storage(format!(
+                crate::member::NodeError::Storage(format!(
                     "missing snapshot bytes for group {} at index {}",
                     ctx.store.table_namespace(),
                     snap.last_included_index
@@ -148,7 +148,7 @@ pub(super) fn persist_step_effects(
 /// Package all `ReplicaEffect::Send` envelopes from a step into [`super::types::ScopedWireFrame`]s
 /// carrying `(group_id, profile_id, generation)`, command payloads, and dynamic config metadata.
 pub(super) fn collect_outbound_frames(
-    routing_key: molten_raft_core::multiraft::MultiRaftRoutingKey,
+    routing_key: molten_raft_core::multiraft::GroupRoutingKey,
     ctx: &GroupStorageContext,
     next_state: &molten_raft_core::model::ReplicaState,
     effects: &[molten_raft_core::model::ReplicaEffect],

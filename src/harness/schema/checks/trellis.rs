@@ -91,7 +91,7 @@ fn validate_observation_predicates(
 
 fn expected_runtime_predicates(
     step: &crate::testbed::nucleus::CoreStep,
-    decision: &crate::engine::AdmissionDecision,
+    decision: &crate::engine::GateDecision,
 ) -> Vec<&'static str> {
     let mut expected = Vec::with_capacity(2);
     if !decision.is_allowed()

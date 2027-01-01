@@ -9,14 +9,14 @@
 )]
 pub struct RootArgs {
     #[command(subcommand)]
-    pub command: VaultSubcommand,
+    pub command: AuthoritySubcommand,
 }
 
 /// Supported `aspen-vault` subcommands (wire- and flag-identical to `molten vault`).
 #[derive(Debug)]
 #[derive(clap::Subcommand)]
 #[octet::sealed_enum]
-pub enum VaultSubcommand {
+pub enum AuthoritySubcommand {
     /// Start the native Aspen Vault Authority HTTP + optional Iroh (`/onix/secrets/1`) server.
     Serve {
         /// HTTP listen socket address (e.g. `127.0.0.1:8443`).

@@ -7,13 +7,13 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-/// Static bound on simultaneously hosted Raft consensus groups per [`super::MultiRaftRouter`].
+/// Static bound on simultaneously hosted Raft consensus groups per [`super::GroupRouter`].
 pub const MAX_MULTIRAFT_GROUPS: usize = 64;
 
 /// Stable consensus group selector for Aspen's Multi-Raft router.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[octet::sealed_enum]
-pub enum MultiRaftGroupId {
+pub enum ConsensusGroupId {
     ControlPlane,
     Vault,
     Schedules,
@@ -22,7 +22,7 @@ pub enum MultiRaftGroupId {
     Custom(u64),
 }
 
-impl MultiRaftGroupId {
+impl ConsensusGroupId {
     /// Well-known built-in group name, or `None` for [`Self::Custom`].
     pub const fn well_known_name(self) -> Option<&'static str> {
         match self {
@@ -47,7 +47,7 @@ impl MultiRaftGroupId {
     }
 }
 
-impl core::fmt::Display for MultiRaftGroupId {
+impl core::fmt::Display for ConsensusGroupId {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::ControlPlane => formatter.write_str("control-plane"),
@@ -64,21 +64,21 @@ impl core::fmt::Display for MultiRaftGroupId {
 /// groups over `IrohPeerMesh` (`molten/mesh-pool/2`) and namespaced Redb tables.
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct MultiRaftRoutingKey {
-    pub group_id: MultiRaftGroupId,
-    pub profile: crate::model::RaftEngineProfile,
+pub struct GroupRoutingKey {
+    pub group_id: ConsensusGroupId,
+    pub profile: crate::model::EngineProfile,
     pub generation: u64,
 }
 
-impl MultiRaftRoutingKey {
+impl GroupRoutingKey {
     /// Construct a validated routing key requiring a positive `generation`.
     pub fn new(
-        group_id: MultiRaftGroupId,
-        profile: crate::model::RaftEngineProfile,
+        group_id: ConsensusGroupId,
+        profile: crate::model::EngineProfile,
         generation: u64,
-    ) -> Result<Self, super::MultiRaftError> {
+    ) -> Result<Self, super::GroupRouterError> {
         if generation == 0 {
-            return Err(super::MultiRaftError::InvalidGeneration { group_id });
+            return Err(super::GroupRouterError::InvalidGeneration { group_id });
         }
         Ok(Self {
             group_id,
@@ -89,12 +89,12 @@ impl MultiRaftRoutingKey {
 
     /// Parse a routing key from a wire `profile_id`, denying unregistered profiles fail-closed.
     pub fn from_profile_id(
-        group_id: MultiRaftGroupId,
+        group_id: ConsensusGroupId,
         profile_id: &str,
         generation: u64,
-    ) -> Result<Self, super::MultiRaftError> {
-        let profile = crate::model::RaftEngineProfile::from_profile_id(profile_id).ok_or_else(|| {
-            super::MultiRaftError::UnknownProfile {
+    ) -> Result<Self, super::GroupRouterError> {
+        let profile = crate::model::EngineProfile::from_profile_id(profile_id).ok_or_else(|| {
+            super::GroupRouterError::UnknownProfile {
                 group_id,
                 profile_id: profile_id.to_owned(),
             }
@@ -116,19 +116,19 @@ impl MultiRaftRoutingKey {
 }
 
 /// Group-scoped Multi-Raft envelope binding a canonical [`crate::model::ReplicaMessageEnvelope`] to
-/// its [`MultiRaftRoutingKey`].
+/// its [`GroupRoutingKey`].
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MultiRaftEnvelope {
-    pub routing_key: MultiRaftRoutingKey,
+pub struct GroupEnvelope {
+    pub routing_key: GroupRoutingKey,
     pub envelope: crate::model::ReplicaMessageEnvelope,
 }
 
 /// Compact read-only summary of one hosted consensus group.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MultiRaftGroupSummary {
-    pub group_id: MultiRaftGroupId,
-    pub routing_key: MultiRaftRoutingKey,
+pub struct GroupSummary {
+    pub group_id: ConsensusGroupId,
+    pub routing_key: GroupRoutingKey,
     pub group_binding_ref: String,
     pub node_id: String,
     pub role: crate::model::ReplicaRole,
@@ -141,15 +141,15 @@ pub struct MultiRaftGroupSummary {
 
 /// One hosted group's isolated Raft state and optional §4.1 dynamic membership tracker.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MultiRaftGroupEntry {
-    pub group_id: MultiRaftGroupId,
-    pub routing_key: MultiRaftRoutingKey,
+pub struct GroupEntry {
+    pub group_id: ConsensusGroupId,
+    pub routing_key: GroupRoutingKey,
     pub state: crate::model::ReplicaState,
     pub dynamic_membership: Option<crate::reconfig::DynamicMembershipState>,
 }
 
-impl MultiRaftGroupEntry {
-    pub fn summary(&self) -> MultiRaftGroupSummary {
+impl GroupEntry {
+    pub fn summary(&self) -> GroupSummary {
         let last_log_index = self.state.log.last().map_or_else(
             || self.state.snapshot.as_ref().map_or(0, |snap| snap.last_included_index),
             |entry| entry.index,
@@ -164,7 +164,7 @@ impl MultiRaftGroupEntry {
             .as_ref()
             .or(self.state.dynamic_membership.as_ref())
             .map_or_else(|| self.state.membership.membership_ref.clone(), |dynamic| dynamic.config_ref().to_owned());
-        MultiRaftGroupSummary {
+        GroupSummary {
             group_id: self.group_id,
             routing_key: self.routing_key,
             group_binding_ref: self.state.profile.group_binding_ref.clone(),
@@ -179,11 +179,11 @@ impl MultiRaftGroupEntry {
     }
 }
 
-/// Tagged output emitted when [`super::MultiRaftRouter::route_event`] steps one consensus group.
+/// Tagged output emitted when [`super::GroupRouter::route_event`] steps one consensus group.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MultiRaftStepOutput {
-    pub group_id: MultiRaftGroupId,
-    pub routing_key: MultiRaftRoutingKey,
+pub struct GroupStepOutput {
+    pub group_id: ConsensusGroupId,
+    pub routing_key: GroupRoutingKey,
     pub effects: Vec<crate::model::ReplicaEffect>,
-    pub summary: MultiRaftGroupSummary,
+    pub summary: GroupSummary,
 }

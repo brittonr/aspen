@@ -17,7 +17,7 @@ mod rerun;
 mod scrutiny;
 mod tally;
 
-pub use holds::retention_core_labels;
+pub use holds::retention_artifact_labels;
 pub use holds::retention_execute_audit_labels;
 pub use holds::retention_plan_apply_labels;
 pub use lineage::provenance_labels;

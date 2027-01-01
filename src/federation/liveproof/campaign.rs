@@ -151,8 +151,11 @@ pub fn transform(
     let fault = value.as_string().ok_or_else(|| super::invalid("invalid fixture fault selection"))?;
     let policy = super::setup::transport::reference("federation-live-signature-policy");
     let context = super::setup::transport::reference("federation-live-signature-context");
-    let key =
-        adapter.resolve_or_generate(crate::fabric_crypto_identity::KeyPurpose::FederationOrigin, &policy, false)?;
+    let key = adapter.resolve_or_generate(
+        crate::fabric_crypto_identity::KeyPurpose::FederationOrigin,
+        &policy,
+        crate::fabric_crypto_identity::FirstBootKeyGeneration::Disabled,
+    )?;
     let mut payload = prepared.signed.payload.clone();
     match fault.as_ref() {
         "corrupt-signature" => prepared.signed.signature.signature[0] ^= 1,
@@ -206,7 +209,11 @@ fn wrong_key(
 ) -> crate::failures::Result<crate::mesh::envelope::signatures::SignedRecord> {
     let secrets = root.secrets()?.open_subdir(&crate::node_state::RelativePath::parse("wrong-origin")?)?;
     let wrong = super::setup::profiles::crypto(&secrets)?;
-    let key = wrong.resolve_or_generate(crate::fabric_crypto_identity::KeyPurpose::FederationOrigin, policy, true)?;
+    let key = wrong.resolve_or_generate(
+        crate::fabric_crypto_identity::KeyPurpose::FederationOrigin,
+        policy,
+        crate::fabric_crypto_identity::FirstBootKeyGeneration::Allowed,
+    )?;
     crate::mesh::envelope::signatures::sign_record(&wrong, &crate::mesh::envelope::signatures::SigningInput {
         payload,
         ..super::setup::exchange::signing(

@@ -2,7 +2,7 @@
 //!
 //! Integer fields keep the shell's `u64` diagnostics: the expected messages are the ones the
 //! pre-extraction `IOValue` parser produced at `054b09732` for an endpoint whose `role-id` held
-//! each value, read with the same `parse_protocol_endpoint` path.
+//! each value, read with the same `parse_role_projection` path.
 
 use super::support::*;
 use crate::conversation::wire::*;
@@ -11,15 +11,15 @@ use crate::rules::*;
 
 // r[verify molten.fabric_transport.no_std_protocol_session_kernel]
 #[test]
-fn names_admit_the_protocol_alphabet_only() {
+fn names_admit_the_identifier_alphabet_only() {
     assert!(validate_name("proto:request-response_v1.2", "protocol name").is_ok());
     let error = validate_name("bad name", "protocol name").expect_err("space");
     assert_eq!(error.to_string(), "invalid protocol name: bad name");
     assert!(validate_name("", "protocol name").is_err());
-    assert!(validate_protocol_id("proto:x").is_ok());
-    assert!(validate_protocol_id("x").is_err());
-    assert!(validate_session_id("session:x").is_ok());
-    let error = validate_session_id("x").expect_err("prefix");
+    assert!(validate_exchange_id("proto:x").is_ok());
+    assert!(validate_exchange_id("x").is_err());
+    assert!(validate_conversation_id("session:x").is_ok());
+    let error = validate_conversation_id("x").expect_err("prefix");
     assert_eq!(error.to_string(), "expected session: protocol session id, got x");
     assert!(validate_direction("recv").is_ok());
     assert!(validate_direction("offer").is_err());
@@ -58,7 +58,7 @@ fn counts_and_duplicates_are_bounded() {
     assert!(validate_unique_names(&names(&["client", "server"]), "protocol roles").is_ok());
     let error = validate_unique_names(&names(&["client", "client"]), "protocol roles").expect_err("duplicate");
     assert_eq!(error.to_string(), "duplicate protocol roles entry client");
-    let branch = |label: &str| ProtocolBranchInput {
+    let branch = |label: &str| BranchInput {
         label: label.to_string(),
         steps: Vec::new(),
     };
@@ -113,7 +113,7 @@ fn out_of_range_integers_keep_the_shell_messages() {
         let expected = format!("u64 out of range for role-id: The value {text} is out of range");
         let error = required_u64(&Value::SignedInteger(value.clone()), "role-id").expect_err("out of range");
         assert_eq!(error.to_string(), expected);
-        let parsed = crate::conversation::parse_protocol_endpoint(&endpoint_with_role_id(Value::SignedInteger(value)));
+        let parsed = crate::conversation::parse_role_projection(&endpoint_with_role_id(Value::SignedInteger(value)));
         assert_eq!(parsed.expect_err("endpoint").rendered(), format!("invalid harness artifact: {expected}"));
     }
 }
@@ -122,7 +122,7 @@ fn out_of_range_integers_keep_the_shell_messages() {
 fn non_integers_and_admitted_integers() {
     let string = molten_preserves_core::build::string("x");
     assert_eq!(required_u64(&string, "role-id").expect_err("string").to_string(), "expected u64 for role-id");
-    let parsed = crate::conversation::parse_protocol_endpoint(&endpoint_with_role_id(string));
+    let parsed = crate::conversation::parse_role_projection(&endpoint_with_role_id(string));
     assert_eq!(parsed.expect_err("endpoint").rendered(), "invalid harness artifact: expected u64 for role-id");
     assert_eq!(required_u64(&molten_preserves_core::build::u64_value(u64::MAX), "role-id"), Ok(u64::MAX));
     assert_eq!(required_u64(&molten_preserves_core::build::u64_value(0), "role-id"), Ok(0));

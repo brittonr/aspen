@@ -49,6 +49,25 @@ pub(super) fn profile_value(profile: &AdmittedRunnerSpec) -> preserves::IOValue 
     ])
 }
 
+fn environment_entries_value(environment: &[EnvironmentEntry]) -> preserves::IOValue {
+    molten_preserves_shell::sequence(
+        environment
+            .iter()
+            .map(|entry| {
+                molten_preserves_shell::record("environment-entry-v1", vec![
+                    field("name", molten_preserves_shell::string(&entry.name)),
+                    field("value", molten_preserves_shell::string(&entry.value)),
+                    field("class", molten_preserves_shell::string(entry.value_class.as_str())),
+                ])
+            })
+            .collect(),
+    )
+}
+
+fn bool_atom_value(value: bool) -> preserves::IOValue {
+    molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(value))
+}
+
 pub(super) fn request_value(plan: &AdmittedRunnerPlan, profile_admission_ref: &str) -> preserves::IOValue {
     let request = &plan.request;
     molten_preserves_shell::record(EXECUTION_REQUEST_RECORD, vec![
@@ -68,22 +87,7 @@ pub(super) fn request_value(plan: &AdmittedRunnerPlan, profile_admission_ref: &s
             "arguments",
             molten_preserves_shell::sequence(request.arguments.iter().map(molten_preserves_shell::string).collect()),
         ),
-        field(
-            "environment",
-            molten_preserves_shell::sequence(
-                request
-                    .environment
-                    .iter()
-                    .map(|entry| {
-                        molten_preserves_shell::record("environment-entry-v1", vec![
-                            field("name", molten_preserves_shell::string(&entry.name)),
-                            field("value", molten_preserves_shell::string(&entry.value)),
-                            field("class", molten_preserves_shell::string(entry.value_class.as_str())),
-                        ])
-                    })
-                    .collect(),
-            ),
-        ),
+        field("environment", environment_entries_value(&request.environment)),
         field("environment-mode", molten_preserves_shell::string(request.environment_mode.as_str())),
         field("invocation-mode", molten_preserves_shell::string(request.invocation_mode.as_str())),
         field("executable-resolution", molten_preserves_shell::string(request.executable_resolution.as_str())),
@@ -107,18 +111,8 @@ pub(super) fn request_value(plan: &AdmittedRunnerPlan, profile_admission_ref: &s
                     .collect(),
             ),
         ),
-        field(
-            "reject-stdout-truncation",
-            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
-                request.reject_stdout_truncation,
-            )),
-        ),
-        field(
-            "reject-stderr-truncation",
-            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
-                request.reject_stderr_truncation,
-            )),
-        ),
+        field("reject-stdout-truncation", bool_atom_value(request.reject_stdout_truncation)),
+        field("reject-stderr-truncation", bool_atom_value(request.reject_stderr_truncation)),
         field("authority-ref", molten_preserves_shell::string(&request.authority_ref)),
         field("resource-grant-ref", molten_preserves_shell::string(&request.resource_grant_ref)),
         field("executable-authority-ref", molten_preserves_shell::string(&plan.authority.executable_authority_ref)),

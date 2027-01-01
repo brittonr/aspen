@@ -105,17 +105,17 @@ impl FabricEffectPort for EffectPort {
         &mut self,
         binding: &CanonicalPortBinding,
         effect: &TypedEffectRequest,
-    ) -> FabricPortResult<PortEffectOutput> {
+    ) -> BoundaryResult<PortEffectOutput> {
         if binding.binding.key.port_id != EFFECT_PORT_ID
             || binding.binding.key.version != EFFECT_PORT_VERSION
             || effect.operation != EFFECT_OPERATION
         {
-            return Err(FabricPortError::malformed("fixture effect binding mismatch"));
+            return Err(BoundaryError::malformed("fixture effect binding mismatch"));
         }
         self.routed = self
             .routed
             .checked_add(1)
-            .ok_or_else(|| FabricPortError::malformed("fixture effect count overflow"))?;
+            .ok_or_else(|| BoundaryError::malformed("fixture effect count overflow"))?;
         let output_ref = molten::codec::content_ref_from_bytes(EFFECT_OUTPUT_BYTES);
         Ok(PortEffectOutput {
             output_schema_ref: effect_output_schema(),

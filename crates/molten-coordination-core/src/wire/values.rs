@@ -164,9 +164,7 @@ pub fn parse_checks(value: &molten_preserves_core::model::PackedValue) -> crate:
         let name = required_string(&check[0], "coordination check name")?;
         let status = required_string(&check[1], "coordination check status")?;
         if !matches!(status.as_str(), "pass" | "fail" | "diagnostic") {
-            return Err(crate::denial::CoordinationError::Denied(
-                "coordination check status must be pass/fail/diagnostic",
-            ));
+            return Err(crate::denial::ControlError::Denied("coordination check status must be pass/fail/diagnostic"));
         }
         parsed.push_limited((name, status), crate::vocab::MAX_COORDINATION_CHECKS, "coordination checks")?;
     }

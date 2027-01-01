@@ -131,7 +131,7 @@ pub(crate) fn assert_copy(case: &CopyCase) -> String {
     assert_eq!(denied.decision, "deny");
     assert!(denied.installed_refs.is_empty());
     assert!(denied.diagnostics.iter().any(|diagnostic| diagnostic.contains("missing provenance")));
-    assert!(crate::objects::list_artifacts(&case.target, None).expect("target artifacts").is_empty());
+    assert!(crate::objects::list_entries(&case.target, None).expect("target artifacts").is_empty());
     let sync_provenance = reviewed_provenance_values(&[
         case.base.artifact_ref.clone(),
         case.source_stage.artifact_ref.clone(),

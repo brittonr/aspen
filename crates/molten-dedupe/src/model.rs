@@ -1,6 +1,6 @@
 pub(super) type IoValue = preserves::IOValue;
 pub(super) type Value<T> = preserves::Value<T>;
-pub(super) type MoltenError = molten_node_host::error::Failure;
+pub(super) type Failure = molten_node_host::error::Failure;
 pub(super) type Result<T> = molten_node_host::error::Result<T>;
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
@@ -211,12 +211,12 @@ impl<'a> CheckInput<'a> {
 /// The delivery scope profile record, derived by `molten_coordination_core::dedup`.
 pub fn scope_profile_value(profile: &str, scope_name: &str, retention_refs: &[String]) -> Result<IoValue> {
     let value = molten_coordination_core::dedup::scope_profile_value(profile, scope_name, retention_refs)
-        .map_err(MoltenError::from_kernel)?;
+        .map_err(Failure::from_kernel)?;
     molten_preserves_shell::iovalue_from_packed(&value)
 }
 
 pub fn scope_ref(profile: &str, scope_name: &str) -> Result<String> {
-    molten_coordination_core::dedup::scope_ref(profile, scope_name).map_err(MoltenError::from_kernel)
+    molten_coordination_core::dedup::scope_ref(profile, scope_name).map_err(Failure::from_kernel)
 }
 
 pub fn remote_topic_scope_ref(topic: &str, consumer_peer: &str) -> Result<String> {
@@ -236,18 +236,17 @@ pub fn service_lifecycle_scope_ref(service_id: &str) -> Result<String> {
 }
 
 pub fn control_command_scope_ref(group_ref: &str, client_session: &str) -> Result<String> {
-    molten_coordination_core::dedup::control_command_scope_ref(group_ref, client_session)
-        .map_err(MoltenError::from_kernel)
+    molten_coordination_core::dedup::control_command_scope_ref(group_ref, client_session).map_err(Failure::from_kernel)
 }
 
 /// The operation-id record, derived by `molten_coordination_core::dedup`.
 pub fn operation_id_value(input: &OperationIdInput) -> Result<IoValue> {
-    let value = molten_coordination_core::dedup::operation_id_value(input).map_err(MoltenError::from_kernel)?;
+    let value = molten_coordination_core::dedup::operation_id_value(input).map_err(Failure::from_kernel)?;
     molten_preserves_shell::iovalue_from_packed(&value)
 }
 
 pub fn derive_operation_id(input: OperationIdInput) -> Result<OperationId> {
-    let derived = molten_coordination_core::dedup::derive_operation_id(input).map_err(MoltenError::from_kernel)?;
+    let derived = molten_coordination_core::dedup::derive_operation_id(input).map_err(Failure::from_kernel)?;
     let value = molten_preserves_shell::iovalue_from_packed(&derived.value)?;
     let input = derived.input;
     Ok(OperationId {

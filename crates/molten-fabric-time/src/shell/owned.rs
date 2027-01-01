@@ -6,9 +6,9 @@ pub enum SchedulerRuntimeError {
     Admission(molten_node_host::error::Failure),
     Core(SchedulerError),
     Capacity(molten_core::fabric_time::capacity::UseDecisionKind),
-    Prepare(molten_transport_fabric::fabric::FabricPortError),
+    Prepare(molten_transport_fabric::fabric::BoundaryError),
     /// The transition is committed. The caller must not blindly retry it.
-    CommittedEffectUncertain(molten_transport_fabric::fabric::FabricPortError),
+    CommittedEffectUncertain(molten_transport_fabric::fabric::BoundaryError),
 }
 
 impl From<SchedulerRuntimeError> for molten_node_host::error::Failure {
@@ -26,7 +26,7 @@ pub struct SchedulerChoice {
 
 /// One admitted owner for state, bounded backing, accounting and effect order.
 pub struct SchedulerRuntime<P: SchedulerWakePort> {
-    context: ExtensionTimeContext,
+    context: ExtensionClockContext,
     profile: AdmittedTimeProfile,
     capacity: capacity::Runtime,
     effects: P,
@@ -34,7 +34,7 @@ pub struct SchedulerRuntime<P: SchedulerWakePort> {
 
 impl<P: SchedulerWakePort> SchedulerRuntime<P> {
     pub fn activate(
-        context: ExtensionTimeContext,
+        context: ExtensionClockContext,
         profile: AdmittedTimeProfile,
         effects: P,
     ) -> std::result::Result<Self, SchedulerRuntimeError> {

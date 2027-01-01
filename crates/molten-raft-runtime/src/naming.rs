@@ -6,9 +6,9 @@ use molten_raft_core::reconfig::MembershipConfigIdentity;
 
 /// Canonical BLAKE3 packed-Preserves identity implementation for `molten-raft-core`.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct MoltenRaftIdentity;
+pub struct ClusterNodeIdentity;
 
-impl MoltenRaftIdentity {
+impl ClusterNodeIdentity {
     fn entry_value(entry: &molten_raft_core::model::ReplicatedEntry) -> molten_preserves_core::model::PackedValue {
         molten_preserves_core::build::record("molten-raft-entry-v1", vec![
             molten_preserves_core::build::u64_value(entry.index),
@@ -35,7 +35,7 @@ pub fn labeled_ref(domain: &str, label: &str) -> String {
     ]))
 }
 
-impl ReplicaIdentity for MoltenRaftIdentity {
+impl ReplicaIdentity for ClusterNodeIdentity {
     fn election_timer_ref(
         &self,
         timer: &molten_raft_core::identity::ElectionTimer<'_>,
@@ -128,7 +128,7 @@ impl ReplicaIdentity for MoltenRaftIdentity {
 }
 
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
-impl MembershipConfigIdentity for MoltenRaftIdentity {
+impl MembershipConfigIdentity for ClusterNodeIdentity {
     fn membership_config_ref(
         &self,
         config: &molten_raft_core::reconfig::MembershipConfig,

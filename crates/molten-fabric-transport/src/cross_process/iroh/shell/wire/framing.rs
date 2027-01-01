@@ -11,7 +11,12 @@ pub async fn exchange_frame(
 ) -> molten_node_host::error::Result<FrameEvidence> {
     let client = ClientEndpoint::new(input.bind_addr, input.capability.clone())?;
     let exchanged = client.exchange_frame(input, payload, timeout).await;
-    client.release(exchanged.is_ok(), timeout).await;
+    let disposition = if exchanged.is_ok() {
+        super::super::core::ExchangeDisposition::Completed
+    } else {
+        super::super::core::ExchangeDisposition::Aborted
+    };
+    client.release(disposition, timeout).await;
     exchanged
 }
 

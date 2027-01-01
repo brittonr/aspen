@@ -21,7 +21,7 @@ fn deferral_and_corruption_never_publish_false_completion() {
         events: events.clone(),
         count: 0,
     };
-    let partial = run_dag_sync(&graph(), request(), DagSyncPorts {
+    let partial = run_graph_transfer(&graph(), request(), GraphTransferPorts {
         authority: &mut authority,
         resources: &mut resources,
         transport: &mut transport,
@@ -50,7 +50,7 @@ fn deferral_and_corruption_never_publish_false_completion() {
     };
     let mut observations = Observations { events: events.clone() };
     let mut receipts = Receipts { events, count: 0 };
-    let corrupt = run_dag_sync(&graph(), request(), DagSyncPorts {
+    let corrupt = run_graph_transfer(&graph(), request(), GraphTransferPorts {
         authority: &mut authority,
         resources: &mut resources,
         transport: &mut transport,
@@ -68,8 +68,8 @@ fn deferral_and_corruption_never_publish_false_completion() {
 // r[verify molten.dag_sync.domain_boundary]
 #[test]
 fn job_and_artifact_projections_preserve_domain_boundaries() {
-    let job = fixture_job_dag();
-    let job_graph = project_job_dag(&job).expect("job projection");
+    let job = fixture_workflow_graph();
+    let job_graph = project_workflow_graph(&job).expect("job projection");
     assert_eq!(job_graph.roots.len(), 1);
     assert_eq!(job_graph.nodes.len(), EXPECTED_PROJECTED_NODES);
     assert_eq!(job_graph.roots.first().expect("root").domain, "molten-job-dag");
@@ -101,8 +101,8 @@ fn job_and_artifact_projections_preserve_domain_boundaries() {
 }
 
 /// A two-node source-to-sink job DAG with one stream edge.
-fn fixture_job_dag() -> molten_job_dag_core::graph::JobDag<preserves::IOValue> {
-    let first_node = molten_job_dag_core::graph::JobNode {
+fn fixture_workflow_graph() -> molten_job_dag_core::graph::WorkflowTopology<preserves::IOValue> {
+    let first_node = molten_job_dag_core::graph::StageNode {
         id: "source".to_string(),
         kind: "fixture".to_string(),
         stage_artifact_ref: Some(digest('d')),
@@ -114,7 +114,7 @@ fn fixture_job_dag() -> molten_job_dag_core::graph::JobDag<preserves::IOValue> {
         evidence_refs: Vec::new(),
         checks: Vec::new(),
     };
-    let second_node = molten_job_dag_core::graph::JobNode {
+    let second_node = molten_job_dag_core::graph::StageNode {
         id: "sink".to_string(),
         kind: "fixture".to_string(),
         stage_artifact_ref: None,
@@ -126,11 +126,11 @@ fn fixture_job_dag() -> molten_job_dag_core::graph::JobDag<preserves::IOValue> {
         evidence_refs: Vec::new(),
         checks: Vec::new(),
     };
-    molten_job_dag_core::graph::JobDag {
+    molten_job_dag_core::graph::WorkflowTopology {
         job_ref: digest('e'),
         version: "v1".to_string(),
         nodes: vec![first_node, second_node],
-        edges: vec![molten_job_dag_core::graph::JobEdge {
+        edges: vec![molten_job_dag_core::graph::StageEdge {
             from_node: "source".to_string(),
             from_port: "out".to_string(),
             to_node: "sink".to_string(),
@@ -148,11 +148,11 @@ fn fixture_job_dag() -> molten_job_dag_core::graph::JobDag<preserves::IOValue> {
     }
 }
 
-fn conformance_outcome(kind: DagTransportFixtureKind) -> DagSyncOutcome {
+fn harness_outcome(kind: TransportFixtureKind) -> GraphTransferOutcome {
     let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut authority = Authority;
     let mut resources = Resources;
-    let mut transport = DagFabricTransportAdapter::open(kind, None).expect("transport adapter");
+    let mut transport = FabricTransportBridge::open(kind, None).expect("transport adapter");
     let mut content = Content { corrupt: false };
     let mut progress = Progress {
         loaded: None,
@@ -161,7 +161,7 @@ fn conformance_outcome(kind: DagTransportFixtureKind) -> DagSyncOutcome {
     };
     let mut observations = Observations { events: events.clone() };
     let mut receipts = Receipts { events, count: 0 };
-    run_dag_sync(&graph(), request(), DagSyncPorts {
+    run_graph_transfer(&graph(), request(), GraphTransferPorts {
         authority: &mut authority,
         resources: &mut resources,
         transport: &mut transport,
@@ -176,8 +176,8 @@ fn conformance_outcome(kind: DagTransportFixtureKind) -> DagSyncOutcome {
 // r[verify molten.dag_sync.final_validation]
 #[test]
 fn same_core_simulation_and_live_iroh_loopback_agree_on_canonical_outcome() {
-    let simulated = conformance_outcome(DagTransportFixtureKind::DeterministicSimulation);
-    let live = conformance_outcome(DagTransportFixtureKind::IrohLiveLoopback);
+    let simulated = harness_outcome(TransportFixtureKind::DeterministicSimulation);
+    let live = harness_outcome(TransportFixtureKind::IrohLiveLoopback);
     assert_eq!(simulated.plan, live.plan);
     assert_eq!(simulated.progress, live.progress);
     assert_eq!(simulated.receipt, live.receipt);
@@ -191,9 +191,9 @@ fn partitioned_progress_resumes_after_restart_without_repeating_verified_refs() 
     let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut authority = Authority;
     let mut resources = Resources;
-    let mut transport = DagFabricTransportAdapter::open(
-        DagTransportFixtureKind::DeterministicSimulation,
-        Some(DagTransportFixtureFault::PartitionAt {
+    let mut transport = FabricTransportBridge::open(
+        TransportFixtureKind::DeterministicSimulation,
+        Some(TransportFixtureFault::PartitionAt {
             sequence: DEFER_AFTER_FIRST_RESPONSE,
         }),
     )
@@ -209,7 +209,7 @@ fn partitioned_progress_resumes_after_restart_without_repeating_verified_refs() 
         events: events.clone(),
         count: 0,
     };
-    let first = run_dag_sync(&graph(), request(), DagSyncPorts {
+    let first = run_graph_transfer(&graph(), request(), GraphTransferPorts {
         authority: &mut authority,
         resources: &mut resources,
         transport: &mut transport,
@@ -223,9 +223,9 @@ fn partitioned_progress_resumes_after_restart_without_repeating_verified_refs() 
     assert_eq!(first.receipt.issues, vec![GraphPullError::TransferDeferred]);
     progress.loaded = progress.stored.last().cloned();
 
-    let mut resumed_transport = DagFabricTransportAdapter::open(DagTransportFixtureKind::DeterministicSimulation, None)
-        .expect("resumed transport");
-    let resumed = run_dag_sync(&graph(), request(), DagSyncPorts {
+    let mut resumed_transport =
+        FabricTransportBridge::open(TransportFixtureKind::DeterministicSimulation, None).expect("resumed transport");
+    let resumed = run_graph_transfer(&graph(), request(), GraphTransferPorts {
         authority: &mut authority,
         resources: &mut resources,
         transport: &mut resumed_transport,

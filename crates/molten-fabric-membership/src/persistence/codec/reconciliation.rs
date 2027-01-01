@@ -21,16 +21,16 @@ pub(super) fn authorize(
     authority: &mut dyn crate::QuarantineAuthorityPort,
     committed: &crate::RoleAssignment,
     basis: crate::QuarantineReconciliationBasis,
-) -> molten_transport_fabric::fabric::FabricPortResult<String> {
+) -> molten_transport_fabric::fabric::BoundaryResult<String> {
     let request = crate::QuarantineAuthorizationRequest {
         assignment_id: committed.assignment_id.clone(),
         committed_assignment_ref: molten_preserves_shell::canonical_hash(&assignment_value(committed))
-            .map_err(molten_transport_fabric::fabric::FabricPortError::from)?,
+            .map_err(molten_transport_fabric::fabric::BoundaryError::from)?,
         basis,
     };
     let authorization = authority.authorize_quarantine(&request)?;
     if authorization.request != request || !valid_ref(&authorization.authorization_ref) {
-        return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+        return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
             "quarantine authorization does not bind the exact recovery request",
         ));
     }
@@ -38,12 +38,12 @@ pub(super) fn authorize(
 }
 
 /// The quarantine transition ref is derived from the intent it resolves, never caller-chosen.
-pub(super) fn quarantine_transition_ref(intent_ref: &str) -> molten_transport_fabric::fabric::FabricPortResult<String> {
+pub(super) fn quarantine_transition_ref(intent_ref: &str) -> molten_transport_fabric::fabric::BoundaryResult<String> {
     molten_preserves_shell::canonical_hash(&molten_preserves_shell::record(
         "fabric-assignment-quarantine-reconcile-transition-v1",
         vec![molten_preserves_shell::string(intent_ref)],
     ))
-    .map_err(molten_transport_fabric::fabric::FabricPortError::from)
+    .map_err(molten_transport_fabric::fabric::BoundaryError::from)
 }
 
 const QUARANTINE_RECONCILIATION_RECORD: &str = "fabric-assignment-quarantine-reconciliation-v1";
@@ -52,9 +52,9 @@ pub(super) fn quarantine_reconciliation(
     quarantined: &crate::RoleAssignment,
     basis: crate::QuarantineReconciliationBasis,
     evidence_ref: &str,
-) -> molten_transport_fabric::fabric::FabricPortResult<(crate::QuarantineReconciliation, Vec<u8>)> {
+) -> molten_transport_fabric::fabric::BoundaryResult<(crate::QuarantineReconciliation, Vec<u8>)> {
     let quarantined_assignment_ref = molten_preserves_shell::canonical_hash(&assignment_value(quarantined))
-        .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+        .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
     reconciliation_from_fields(&quarantined.assignment_id, &quarantined_assignment_ref, basis, evidence_ref)
 }
 
@@ -63,7 +63,7 @@ fn reconciliation_from_fields(
     quarantined_assignment_ref: &str,
     basis: crate::QuarantineReconciliationBasis,
     evidence_ref: &str,
-) -> molten_transport_fabric::fabric::FabricPortResult<(crate::QuarantineReconciliation, Vec<u8>)> {
+) -> molten_transport_fabric::fabric::BoundaryResult<(crate::QuarantineReconciliation, Vec<u8>)> {
     let value = molten_preserves_shell::record(QUARANTINE_RECONCILIATION_RECORD, vec![
         molten_preserves_shell::string(assignment_id),
         molten_preserves_shell::string(quarantined_assignment_ref),
@@ -71,10 +71,10 @@ fn reconciliation_from_fields(
         molten_preserves_shell::string(basis.bound_ref()),
         molten_preserves_shell::string(evidence_ref),
     ]);
-    let reconcile_ref = molten_preserves_shell::canonical_hash(&value)
-        .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+    let reconcile_ref =
+        molten_preserves_shell::canonical_hash(&value).map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
     let bytes = molten_preserves_shell::canonical_bytes(&value)
-        .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+        .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
     Ok((
         crate::QuarantineReconciliation {
             assignment_id: assignment_id.to_string(),
@@ -90,7 +90,7 @@ fn reconciliation_from_fields(
 fn reconciliation_basis(
     label: &str,
     bound_ref: String,
-) -> molten_transport_fabric::fabric::FabricPortResult<crate::QuarantineReconciliationBasis> {
+) -> molten_transport_fabric::fabric::BoundaryResult<crate::QuarantineReconciliationBasis> {
     match label {
         "committed-effect" => Ok(crate::QuarantineReconciliationBasis::CommittedEffect { intent_ref: bound_ref }),
         "reconciled-intent" => Ok(crate::QuarantineReconciliationBasis::ReconciledIntent { intent_ref: bound_ref }),
@@ -106,12 +106,12 @@ fn reconciliation_basis(
 pub(in super::super) fn decode_reconciliation(
     bytes: &[u8],
     assignment_id: &str,
-) -> molten_transport_fabric::fabric::FabricPortResult<crate::QuarantineReconciliation> {
+) -> molten_transport_fabric::fabric::BoundaryResult<crate::QuarantineReconciliation> {
     if bytes.len() > MAX_RECORD_BYTES {
         return Err(invalid("reconciliation record exceeds 4 MiB bound"));
     }
     let value = molten_preserves_shell::parse_canonical_bytes(bytes)
-        .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+        .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
     let values = fields(&value, QUARANTINE_RECONCILIATION_RECORD, 5)?;
     let basis = reconciliation_basis(&text(&values[2])?, text(&values[3])?)?;
     let (record, canonical) =

@@ -95,7 +95,7 @@ fn validate_exec_args(args: &super::super::input::ComputeExecArgs) -> molten::fa
 
 fn resolve_active_lease_plan(
     args: &super::super::input::ComputeExecArgs,
-    probed: &molten::compute_capacity::ProbedHostCapacity,
+    probed: &molten::compute_capacity::ProbedHostResources,
     now_epoch: u64,
 ) -> molten::failures::Result<(
     super::super::book::PersistedReservation,
@@ -125,7 +125,7 @@ fn resolve_active_lease_plan(
             target.allocation_id, target.host_id, probed.offer.host_id
         )));
     }
-    let mut actuator = molten::compute_capacity::LiveComputeActuator::from_probed(probed, None, now_epoch);
+    let mut actuator = molten::compute_capacity::LiveHostActuator::from_probed(probed, None, now_epoch);
     for prior in &existing_live {
         if prior.host_id != probed.offer.host_id {
             continue;

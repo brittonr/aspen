@@ -20,12 +20,12 @@ pub(super) fn property_request(tc: &hegel::TestCase, effects: &mut RecordingEffe
         1 => {
             effects
                 .failures
-                .insert(job.clone(), molten_transport_fabric::fabric::FabricPortError::capability("injected"));
+                .insert(job.clone(), molten_transport_fabric::fabric::BoundaryError::capability("injected"));
         }
         _ => {
             effects
                 .failures
-                .insert(job.clone(), molten_transport_fabric::fabric::FabricPortError::uncertain("injected"));
+                .insert(job.clone(), molten_transport_fabric::fabric::BoundaryError::uncertain("injected"));
         }
     }
     request(&job, units, bytes)

@@ -107,7 +107,7 @@ pub fn denied_capabilities() -> &'static [super::Capability] {
 pub struct ServiceAdmissionInput<'a> {
     pub profile: &'a ServiceProfile,
     /// The descriptor the profile's selection names.
-    pub descriptor: &'a crate::acceleration::blueprint::AccelerationDescriptor,
+    pub descriptor: &'a crate::acceleration::blueprint::ProfileDescriptor,
     /// The running replica's binding, read from its admitted start plan.
     pub running: &'a ReplicaBinding,
     pub group: &'a super::GroupObservation,
@@ -121,7 +121,7 @@ pub struct ServiceAdmissionInput<'a> {
 pub fn admit_service<P: crate::acceleration::warrant::BaseProductionAdmissionPort>(
     input: &ServiceAdmissionInput<'_>,
     production: &P,
-) -> super::AccelerationDecision {
+) -> super::SelectionDecision {
     let selection = match input.profile.selection.source {
         SelectionSource::GroupManifest => super::GroupSelection::Explicit(input.descriptor),
         SelectionSource::RegistryDefault => super::GroupSelection::Defaulted(input.descriptor),
@@ -182,7 +182,7 @@ fn declared_issues(profile: &ServiceProfile) -> impl Iterator<Item = BindingIssu
 /// descriptor's base, the base its voter count requires, its placement, and its voters.
 fn descriptor_issues(
     profile: &ServiceProfile,
-    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    descriptor: &crate::acceleration::blueprint::ProfileDescriptor,
 ) -> [Option<BindingIssue>; 4] {
     let replica = &profile.replica;
     let is_other_selection =

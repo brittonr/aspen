@@ -4,7 +4,7 @@ use super::records::*;
 const LINEAR_OPERATION_DOMAIN: &str = "onixresearch.molten.world-branch-authority.linear-operation.v1";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldBranchAuthorityExecution {
+pub struct LineageGovExecution {
     pub plan: molten_core::world_branch_authority::LineageGovPlan,
     pub realization: Option<molten_core::world_branch_authority::LineageRealizationObservation>,
     pub activation: Option<molten_core::world_branch_authority::LineageActivationDecision>,
@@ -15,10 +15,10 @@ pub struct WorldBranchAuthorityExecution {
 // r[impl molten.world_branch_authority.activation]
 // r[impl molten.world_branch_authority.linear]
 // r[impl molten.world_branch_authority.simulation]
-pub fn execute_world_branch_authority<R: WorldBranchAuthorityRuntime>(
+pub fn execute_lineage_gov<R: WorldBranchAuthorityRuntime>(
     facts: &molten_core::world_branch_authority::LineageGovFacts,
     runtime: &mut R,
-) -> molten_node_host::error::Result<WorldBranchAuthorityExecution> {
+) -> molten_node_host::error::Result<LineageGovExecution> {
     let policy_observation = runtime.observe_policy()?;
     let initial_current = runtime.observe_authority(facts)?;
     let mut plan = molten_core::world_branch_authority::plan_lineage_gov(
@@ -39,7 +39,7 @@ pub fn execute_world_branch_authority<R: WorldBranchAuthorityRuntime>(
     let mut receipt_refs = Vec::new();
     publish(runtime, &plan_receipt(&plan), &mut receipt_refs)?;
     if !plan.allowed {
-        return Ok(WorldBranchAuthorityExecution {
+        return Ok(LineageGovExecution {
             plan,
             realization: None,
             activation: None,
@@ -74,7 +74,7 @@ pub fn execute_world_branch_authority<R: WorldBranchAuthorityRuntime>(
     if let Some(outcome) = activation_outcome {
         publish(runtime, &activation_outcome_receipt(&plan, &realization, &activation, outcome), &mut receipt_refs)?;
     }
-    Ok(WorldBranchAuthorityExecution {
+    Ok(LineageGovExecution {
         plan,
         realization: Some(realization),
         activation: Some(activation),
@@ -226,7 +226,7 @@ fn linear_operation_ref(
 
 fn publish<R: BranchAuthorityReceiptPort>(
     runtime: &mut R,
-    receipt: &WorldBranchAuthorityReceipt,
+    receipt: &LineageGovReceipt,
     receipt_refs: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> molten_node_host::error::Result<()> {
     let (receipt_ref, bytes) = encode_receipt(receipt)?;

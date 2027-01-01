@@ -2,7 +2,7 @@ use molten::compute_capacity::ComputeBackendPort as _;
 
 fn validate_reserve_request<'a>(
     args: &super::super::input::ComputeReserveArgs,
-    probed: &'a molten::compute_capacity::ProbedHostCapacity,
+    probed: &'a molten::compute_capacity::ProbedHostResources,
     claims: &[molten::compute_capacity::Claim],
 ) -> molten::failures::Result<&'a molten::compute_capacity::View> {
     let view = probed.offer.views.iter().find(|v| v.id == args.view).ok_or_else(|| {
@@ -36,7 +36,7 @@ fn validate_reserve_request<'a>(
 
 fn build_reservation_allocation(
     args: &super::super::input::ComputeReserveArgs,
-    probed: &molten::compute_capacity::ProbedHostCapacity,
+    probed: &molten::compute_capacity::ProbedHostResources,
     view: &molten::compute_capacity::View,
     claims: &[molten::compute_capacity::Claim],
 ) -> molten::failures::Result<molten::compute_capacity::Allocation> {
@@ -87,7 +87,7 @@ fn build_reservation_allocation(
 }
 
 fn replay_and_activate_reservation(
-    probed: &molten::compute_capacity::ProbedHostCapacity,
+    probed: &molten::compute_capacity::ProbedHostResources,
     existing_live: &[super::super::book::PersistedReservation],
     allocation: &molten::compute_capacity::Allocation,
     cgroup_root: Option<&std::path::Path>,
@@ -95,8 +95,7 @@ fn replay_and_activate_reservation(
     molten::compute_capacity::ActivationEvidence,
     molten::compute_capacity::ReservationIsolationPlan,
 )> {
-    let mut actuator =
-        molten::compute_capacity::LiveComputeActuator::from_probed(probed, None, probed.offer.observed_at);
+    let mut actuator = molten::compute_capacity::LiveHostActuator::from_probed(probed, None, probed.offer.observed_at);
     for prior in existing_live {
         if prior.host_id != probed.offer.host_id {
             continue;

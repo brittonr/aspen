@@ -88,7 +88,7 @@ pub(super) fn boundary_exemption_values(
 }
 
 pub(super) fn matrix_entry_values(
-    values: &[EvidenceMatrixEntryInput],
+    values: &[MatrixEntryInput],
 ) -> Result<Vec<molten_preserves_core::model::PackedValue>> {
     values
         .iter()
@@ -108,7 +108,7 @@ pub(super) fn matrix_entry_values(
 }
 
 pub(super) fn matrix_exemption_values(
-    values: &[EvidenceMatrixExemptionInput],
+    values: &[MatrixExemptionInput],
 ) -> Vec<molten_preserves_core::model::PackedValue> {
     values
         .iter()

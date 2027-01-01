@@ -149,9 +149,23 @@ fn optional_refs_accept_a_bare_reference_and_cleanup_must_preserve_artifacts() {
     .expect("response");
     let bare = with_field(&value, 3, record("output", vec![string(test_ref("output"))]));
     assert_eq!(parse_effect_response(&bare).expect("bare output").output_ref, Some(test_ref("output")));
-    let kept = handle_cleanup_receipt_value(&test_ref("handle"), "revoke", false, true, &[]).expect("cleanup");
+    let kept = handle_cleanup_receipt_value(
+        &test_ref("handle"),
+        "revoke",
+        LiveUsability::Revoked,
+        ArtifactRetention::Preserve,
+        &[],
+    )
+    .expect("cleanup");
     assert!(parse_handle_cleanup_receipt(&kept).expect("parse cleanup").preserve_artifact);
-    let dropped = handle_cleanup_receipt_value(&test_ref("handle"), "revoke", false, false, &[]).expect("cleanup");
+    let dropped = handle_cleanup_receipt_value(
+        &test_ref("handle"),
+        "revoke",
+        LiveUsability::Revoked,
+        ArtifactRetention::Discard,
+        &[],
+    )
+    .expect("cleanup");
     assert_eq!(
         denial(parse_handle_cleanup_receipt(&dropped)),
         "handle cleanup must preserve historical artifacts for replay"

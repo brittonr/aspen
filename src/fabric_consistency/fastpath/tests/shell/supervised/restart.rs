@@ -2,7 +2,7 @@
 //! once and never blocks base Raft, restarts from its durable table after the policy's backoff,
 //! and stays original-only once more failures land in the restart window than the budget allows.
 
-type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
+type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Phase = crate::fabric_consistency::fastpath::shell::SupervisionPhase;
 type Reason = crate::fabric_consistency::fastpath::shell::InactiveReason;
@@ -34,7 +34,7 @@ async fn an_inactive_supervised_service_serves_the_original_path() {
 }
 
 molten_fastpath_core::with_loopback_harness! {
-    fn loopback(cluster: &super::super::cluster::Cluster) -> (molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor, Decision) {
+    fn loopback(cluster: &super::super::cluster::Cluster) -> (molten_fastpath_core::acceleration::blueprint::ProfileDescriptor, Decision) {
         let environment = molten_fastpath_core::acceleration::verdict::LOOPBACK_EXPERIMENTAL_ENVIRONMENT;
         let descriptor = super::rig::descriptor(super::rig::Size::Three, Mode::ExperimentalLoopbackHarness, environment);
         let decision = super::rig::admit_descriptor(&descriptor, cluster.leader.state());

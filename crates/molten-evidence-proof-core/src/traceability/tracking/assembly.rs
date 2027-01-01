@@ -11,7 +11,7 @@ use crate::prelude::*;
 /// The `r[...]` requirement markers of each source, first source winning per id.
 pub fn requirements_from_sources(sources: &[SpecSource]) -> Result<Vec<RequirementInput>> {
     if sources.len() > MAX_REQUIREMENTS {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "traceability source count {} exceeds bound {MAX_REQUIREMENTS}",
             sources.len()
         )));
@@ -39,7 +39,7 @@ fn extract_requirement_ids(markdown: &str) -> Result<Vec<String>> {
     while let Some(start) = rest.find("r[") {
         let after_marker = &rest[start.saturating_add("r[".len())..];
         let Some(end) = after_marker.find(']') else {
-            return Err(EvidenceError::invalid("unterminated requirement marker r[...]"));
+            return Err(KernelError::invalid("unterminated requirement marker r[...]"));
         };
         let id = &after_marker[..end];
         validate_requirement_id(id)?;
@@ -123,7 +123,7 @@ pub fn render_summary(summary: &TraceabilitySummary) -> Result<String> {
 
 fn summarize_entries(entries: &[TraceabilityEntry]) -> Result<TraceabilitySummary> {
     if entries.len() > MAX_SUMMARY_LINES {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "traceability summary entry count {} exceeds bound {MAX_SUMMARY_LINES}",
             entries.len()
         )));
@@ -137,7 +137,7 @@ fn summarize_entries(entries: &[TraceabilityEntry]) -> Result<TraceabilitySummar
             "missing-negative" => &mut summary.missing_negative,
             "stale-reference" => &mut summary.stale_reference,
             "unsupported" => &mut summary.unsupported,
-            other => return Err(EvidenceError::invalid(format!("unsupported traceability status {other}"))),
+            other => return Err(KernelError::invalid(format!("unsupported traceability status {other}"))),
         };
         group.push(entry.requirement_id.clone());
         let is_compatibility = entry.positive.iter().chain(&entry.negative).any(|item| item.source == "compatibility");

@@ -3,12 +3,6 @@
 #![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
-#![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the shell keeps application ports, Redb adapter types, and canonical record names explicit"
-)]
-
 #[path = "cutoff/mod.rs"]
 pub mod early_cutoff;
 #[cfg(feature = "marble-object-store")]

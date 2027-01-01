@@ -23,7 +23,7 @@ fn assert_protocol_builder_requires_introduced_fields(
     let protocol_ref = content_ref_from_bytes(b"protocol artifact");
     let body_ref = content_ref_from_bytes(b"protocol body");
     let protocol_message = |body_or_ref: IoValue| {
-        let packed = crate::conversation::protocol_message_value(&crate::conversation::ProtocolMessageInput {
+        let packed = crate::conversation::protocol_message_value(&crate::conversation::ExchangeMessageInput {
             protocol_ref: protocol_ref.clone(),
             session_id: "session:recorded".to_owned(),
             from_role: "client".to_owned(),
@@ -87,7 +87,7 @@ fn assert_job_builder_requires_introduced_fields(
     let sync_ref = content_ref_from_bytes(b"sync artifact");
     let admission_ref = content_ref_from_bytes(b"admission artifact");
     let execution_ref = content_ref_from_bytes(b"execution artifact");
-    let request = crate::workload::job_worker_request_value(crate::workload::JobWorkerRequestValueInput {
+    let request = crate::workload::job_worker_request_value(crate::workload::WorkerRequestValueInput {
         job_ref: &job_ref,
         target_peer: "node:recorded-receiver",
         stage_ids: &[],

@@ -3,13 +3,13 @@
 
 const CONFIG_EPOCH: u64 = 1;
 
-pub(super) type Decision = crate::acceleration::compose::AccelerationDecision;
+pub(super) type Decision = crate::acceleration::compose::SelectionDecision;
 pub(super) type Issue = crate::acceleration::compose::CompatibilityIssue;
 pub(super) type Binding = crate::acceleration::compose::berth::BindingIssue;
 pub(super) type Capability = crate::acceleration::compose::Capability;
 pub(super) type Service = crate::acceleration::compose::berth::ServiceProfile;
 pub(in crate::tests::acceleration) type Replica = crate::acceleration::compose::berth::ReplicaBinding;
-pub(super) type Blueprint = crate::acceleration::blueprint::AccelerationDescriptor;
+pub(super) type Blueprint = crate::acceleration::blueprint::ProfileDescriptor;
 
 pub(super) const THREE: usize = crate::tests::support::THREE_NODES;
 pub(super) const FIVE: usize = crate::tests::support::FIVE_NODES;

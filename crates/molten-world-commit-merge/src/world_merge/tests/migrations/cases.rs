@@ -5,19 +5,15 @@ fn exercise_positive() {
     // r[verify molten.audit_f06.binding]
     // r[verify molten.audit_f06.publication]
     // r[verify molten.audit_f06.validation]
-    let (request, memory) = fixture();
+    let (request, memory) = harness();
     let original_source = request.roots[0].left.clone();
     let mut adapter = MigrationAdapter {
         case: "positive",
         calls: 0,
     };
-    let plan = prepare_world_merge_plan(
-        &mut MemoryPort(memory.clone()),
-        &mut adapter,
-        &mut MemoryPort(memory.clone()),
-        &request,
-    )
-    .expect("mixed schema preparation");
+    let plan =
+        prepare_join_plan(&mut MemoryPort(memory.clone()), &mut adapter, &mut MemoryPort(memory.clone()), &request)
+            .expect("mixed schema preparation");
     assert_eq!(adapter.calls, 1, "target-schema values must not be migrated");
     assert_eq!(plan.migrations.len(), 1);
     let JoinOutput::Generated(generated) = &plan.outputs[0].output else {
@@ -26,12 +22,12 @@ fn exercise_positive() {
     assert_eq!(generated.bytes.as_deref(), Some(b"modern-left".as_slice()));
     assert_eq!(request.roots[0].left, original_source, "original request mutated");
     assert_conversion_evidence(&plan, &request);
-    let result = publish_world_merge(
+    let result = publish_join(
         &mut MemoryPort(memory.clone()),
         &mut MemoryPort(memory.clone()),
         &mut MemoryPort(memory.clone()),
         &mut MemoryPort(memory.clone()),
-        &WorldMergePublicationRequest {
+        &JoinPublicationRequest {
             plan: &plan,
             policy_ref: &request.profile.policy_ref,
         },
@@ -80,7 +76,7 @@ fn assert_conversion_evidence(plan: &JoinPlan, request: &JoinRequest) {
     );
     assert_eq!(conversion.source_ref(), identity(b"legacy-left"));
     assert_eq!(conversion.max_output_bytes(), request.bounds.max_value_bytes);
-    let canonical = canonical_world_merge_plan(plan).expect("canonical plan evidence");
+    let canonical = canonical_join_plan(plan).expect("canonical plan evidence");
     let decoded = molten_preserves_shell::parse_canonical_bytes(&canonical.bytes).expect("decoded plan");
     let fields = molten_preserves_shell::simple_record_fields(&decoded, "world-merge-plan", 8).expect("plan fields");
     let migrations = molten_preserves_shell::value_to_iovalue(&fields[4]);
@@ -107,7 +103,7 @@ fn assert_conversion_evidence(plan: &JoinPlan, request: &JoinRequest) {
 }
 
 fn exercise_absent_positive() {
-    let (mut request, memory) = fixture();
+    let (mut request, memory) = harness();
     let absent = JoinValue {
         root: None,
         schema_ref: None,
@@ -121,13 +117,9 @@ fn exercise_absent_positive() {
         case: "positive",
         calls: 0,
     };
-    let plan = prepare_world_merge_plan(
-        &mut MemoryPort(memory.clone()),
-        &mut adapter,
-        &mut MemoryPort(memory.clone()),
-        &request,
-    )
-    .expect("absent sides do not need migration");
+    let plan =
+        prepare_join_plan(&mut MemoryPort(memory.clone()), &mut adapter, &mut MemoryPort(memory.clone()), &request)
+            .expect("absent sides do not need migration");
     assert_eq!(adapter.calls, 1, "absent sides must not invoke the adapter");
     assert_eq!(plan.migrations.len(), 1);
     assert_eq!(plan.migrations[0].conversion().side(), JoinInputSide::Left);
@@ -135,12 +127,12 @@ fn exercise_absent_positive() {
         panic!("converted present side is generated data");
     };
     assert_eq!(generated.bytes.as_deref(), Some(b"modern-left".as_slice()));
-    let result = publish_world_merge(
+    let result = publish_join(
         &mut MemoryPort(memory.clone()),
         &mut MemoryPort(memory.clone()),
         &mut MemoryPort(memory.clone()),
         &mut MemoryPort(memory.clone()),
-        &WorldMergePublicationRequest {
+        &JoinPublicationRequest {
             plan: &plan,
             policy_ref: &request.profile.policy_ref,
         },
@@ -164,7 +156,7 @@ fn exercise_absent_positive() {
 fn exercise_original_denial(case: &'static str) {
     // r[verify molten.audit_f06.admission]
     // r[verify molten.audit_f06.validation]
-    let (mut request, memory) = fixture();
+    let (mut request, memory) = harness();
     match case {
         "unadmitted" => {
             request
@@ -222,7 +214,7 @@ fn exercise_original_denial(case: &'static str) {
 fn exercise_result_denial(case: &'static str) {
     // r[verify molten.audit_f06.binding]
     // r[verify molten.audit_f06.publication]
-    let (request, memory) = fixture();
+    let (request, memory) = harness();
     let before_objects = memory.borrow().objects.clone();
     let before_heads = memory.borrow().heads.clone();
     let mut adapter = MigrationAdapter { case, calls: 0 };

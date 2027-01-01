@@ -52,10 +52,10 @@ fn canonical_records_are_stable_and_domain_separated() {
     let graph = graph();
     let node = graph.nodes.first().expect("node").clone();
     let root = graph.roots.first().expect("root").clone();
-    let first = canonical_dag_node(&node).expect("node record");
-    let repeated = canonical_dag_node(&node).expect("repeated node record");
-    let root_record = canonical_dag_root(&root).expect("root record");
-    let request_record = canonical_dag_request(&request()).expect("request record");
+    let first = canonical_graph_node(&node).expect("node record");
+    let repeated = canonical_graph_node(&node).expect("repeated node record");
+    let root_record = canonical_graph_root(&root).expect("root record");
+    let request_record = canonical_graph_request(&request()).expect("request record");
     assert_eq!(first.record_ref, repeated.record_ref);
     assert_eq!(first.bytes, repeated.bytes);
     assert_ne!(first.record_ref, root_record.record_ref);
@@ -77,16 +77,16 @@ fn receipt_requires_complete_non_claims() {
         issues: Vec::new(),
         non_claims: DAG_SYNC_NON_CLAIMS.iter().map(ToString::to_string).collect(),
     };
-    assert!(canonical_dag_receipt(&receipt).is_ok());
+    assert!(canonical_graph_receipt(&receipt).is_ok());
     receipt.non_claims.pop();
-    assert!(canonical_dag_receipt(&receipt).is_err());
+    assert!(canonical_graph_receipt(&receipt).is_err());
 }
 
 pub(super) struct Authority;
 
 impl DagAuthorityPort for Authority {
-    fn observe_authority(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagAuthorityObservation> {
-        Ok(DagAuthorityObservation {
+    fn observe_authority(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<AuthorityObservation> {
+        Ok(AuthorityObservation {
             authority_ref: digest('7'),
             plan_ref: plan.plan_ref.clone(),
             epoch_ref: plan.epoch_ref.clone(),
@@ -99,8 +99,8 @@ impl DagAuthorityPort for Authority {
 pub(super) struct Resources;
 
 impl DagResourcePort for Resources {
-    fn reserve(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<DagResourceObservation> {
-        Ok(DagResourceObservation {
+    fn reserve(&mut self, plan: &GraphPullPlan) -> molten_node_host::error::Result<ResourceObservation> {
+        Ok(ResourceObservation {
             reservation_ref: digest('8'),
             plan_ref: plan.plan_ref.clone(),
             admitted: true,
@@ -111,7 +111,7 @@ impl DagResourcePort for Resources {
         &mut self,
         plan: &GraphPullPlan,
         _reservation_ref: &str,
-    ) -> molten_node_host::error::Result<DagResourceObservation> {
+    ) -> molten_node_host::error::Result<ResourceObservation> {
         self.reserve(plan)
     }
 }
@@ -122,12 +122,12 @@ pub(super) struct Transport {
 }
 
 impl DagTransportPort for Transport {
-    fn request(&mut self, request: &GraphFetchRequest) -> molten_node_host::error::Result<DagTransferOutcome> {
+    fn request(&mut self, request: &GraphFetchRequest) -> molten_node_host::error::Result<TransferOutcome> {
         if self.defer_after == Some(self.calls) {
-            return Ok(DagTransferOutcome::Deferred(digest('a')));
+            return Ok(TransferOutcome::Deferred(digest('a')));
         }
         self.calls += 1;
-        Ok(DagTransferOutcome::Received(DagTransportEnvelope {
+        Ok(TransferOutcome::Received(TransportEnvelope {
             object_ref: request.object_ref.clone(),
             assigned_peer: request.assigned_peer.clone(),
             encoded_bytes: NODE_BYTES,
@@ -144,7 +144,7 @@ impl DagContentVerificationPort for Content {
     fn verify(
         &mut self,
         plan: &GraphPullPlan,
-        envelope: &DagTransportEnvelope,
+        envelope: &TransportEnvelope,
         _authority_ref: &str,
     ) -> molten_node_host::error::Result<GraphResponseObservation> {
         Ok(GraphResponseObservation {
@@ -182,12 +182,12 @@ pub(super) struct Observations {
 }
 
 impl DagObservationPort for Observations {
-    fn publish_response(&mut self, _response: &CanonicalDagRecord) -> molten_node_host::error::Result<()> {
+    fn publish_response(&mut self, _response: &CanonicalGraphEntry) -> molten_node_host::error::Result<()> {
         self.events.borrow_mut().push("publish-response");
         Ok(())
     }
 
-    fn publish_progress(&mut self, _progress: &CanonicalDagRecord) -> molten_node_host::error::Result<()> {
+    fn publish_progress(&mut self, _progress: &CanonicalGraphEntry) -> molten_node_host::error::Result<()> {
         self.events.borrow_mut().push("publish-progress");
         Ok(())
     }
@@ -199,7 +199,7 @@ pub(super) struct Receipts {
 }
 
 impl DagReceiptPort for Receipts {
-    fn publish_receipt(&mut self, _receipt: &CanonicalDagRecord) -> molten_node_host::error::Result<()> {
+    fn publish_receipt(&mut self, _receipt: &CanonicalGraphEntry) -> molten_node_host::error::Result<()> {
         self.events.borrow_mut().push("publish-receipt");
         self.count += 1;
         Ok(())
@@ -227,7 +227,7 @@ fn receiver_driven_shell_persists_each_verified_object_and_receipt_last() {
         events: events.clone(),
         count: 0,
     };
-    let outcome = run_dag_sync(&graph(), request(), DagSyncPorts {
+    let outcome = run_graph_transfer(&graph(), request(), GraphTransferPorts {
         authority: &mut authority,
         resources: &mut resources,
         transport: &mut transport,
@@ -242,7 +242,7 @@ fn receiver_driven_shell_persists_each_verified_object_and_receipt_last() {
     assert_eq!(progress.stored.len(), outcome.plan.requests.len());
     assert_eq!(receipts.count, 1);
     assert_eq!(events.borrow().last(), Some(&"publish-receipt"));
-    let status = dag_sync_status(&outcome);
+    let status = graph_transfer_overview(&outcome);
     assert!(status.missing.is_empty());
     assert_eq!(status.non_claims.len(), DAG_SYNC_NON_CLAIMS.len());
     assert_eq!(status.resources, vec![digest('8')]);

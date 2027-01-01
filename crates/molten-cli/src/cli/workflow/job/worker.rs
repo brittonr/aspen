@@ -129,7 +129,7 @@ fn request_value(input: RequestInput<'_>) -> Result<IoValue, CliError> {
     let authority_refs = select_refs(input.authority_refs.clone(), admission.authority_receipt_refs.clone());
     let resource_refs = select_refs(input.resource_refs.clone(), execution_request.resource_refs.clone());
     let evidence_refs = evidence_refs(&input, &sync_ref, &admission_ref, &execution_request_ref)?;
-    molten::workload::job_worker_request_value(molten::workload::JobWorkerRequestValueInput {
+    molten::workload::job_worker_request_value(molten::workload::WorkerRequestValueInput {
         job_ref: &admission.job_ref,
         target_peer: input.target_peer,
         stage_ids: &stage_ids,

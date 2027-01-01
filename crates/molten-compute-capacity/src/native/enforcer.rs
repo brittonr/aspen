@@ -21,7 +21,7 @@ const DEFAULT_CPU_QUOTA_CORES: u32 = 4;
 /// Real compute reservation actuator enforcing exclusive locks, capacity ceilings, lease expiry,
 /// and optional cgroup v2 directory materialization/teardown.
 #[derive(Debug, Clone)]
-pub struct LiveComputeActuator {
+pub struct LiveHostActuator {
     config: ActuatorConfig,
     active: std::collections::BTreeMap<String, types::ActiveRecord>,
     retired_releases: std::collections::BTreeMap<String, molten_core::compute_capacity::BackendReleaseEvidence>,
@@ -30,7 +30,7 @@ pub struct LiveComputeActuator {
     pool_allocated: std::collections::BTreeMap<String, u64>,
 }
 
-impl LiveComputeActuator {
+impl LiveHostActuator {
     /// Construct an actuator from an explicit [`ActuatorConfig`].
     #[must_use]
     pub fn new(config: ActuatorConfig) -> Self {

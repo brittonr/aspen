@@ -18,9 +18,9 @@ impl RetentionAuthorityVerifierPort for TestRetentionVerifier {
 
     fn verify_retention_authority(
         &self,
-        _claim: &molten_retention_core::continuity_holds::RetentionAuthorityClaim,
+        _claim: &molten_retention_core::continuity_holds::HoldAuthorityClaim,
         _now_tick: u64,
-    ) -> core::result::Result<(), molten_retention_core::continuity_holds::RetentionAuthorityError> {
+    ) -> core::result::Result<(), molten_retention_core::continuity_holds::HoldAuthorityError> {
         Ok(())
     }
 }
@@ -82,11 +82,11 @@ pub fn seal_default(
     plan: &molten_service_fsm_core::auto_containment::ContainmentActionPlan,
     observed_revocation_ms: u64,
 ) -> Result<
-    molten_world_replay::forensic_capsule::SealedForensicCapsule,
-    molten_world_replay::forensic_capsule::ForensicCapsuleError,
+    molten_world_replay::forensic_capsule::SealedEvidenceBundle,
+    molten_world_replay::forensic_capsule::EvidenceBundleError,
 > {
-    molten_world_replay::forensic_capsule::seal_redacted_forensic_capsule(
-        &molten_world_replay::forensic_capsule::ForensicCapsuleSealInput {
+    molten_world_replay::forensic_capsule::package_redacted_evidence_bundle(
+        &molten_world_replay::forensic_capsule::EvidenceBundleSealInput {
             policy,
             observation,
             plan,
@@ -117,15 +117,15 @@ pub fn rogue_attack_observation() -> molten_service_fsm_core::auto_containment::
 }
 
 pub fn assert_pinned_and_roundtrips(
-    sealed: &molten_world_replay::forensic_capsule::SealedForensicCapsule,
+    sealed: &molten_world_replay::forensic_capsule::SealedEvidenceBundle,
 ) -> core::result::Result<(), String> {
-    let mut ledger = molten_retention_core::continuity_holds::ContinuityRetentionLedger::new();
-    let hold_name = molten_world_replay::forensic_capsule::forensic_capsule_hold_name(&sealed.capsule_ref);
+    let mut ledger = molten_retention_core::continuity_holds::ContinuityHoldLedger::new();
+    let hold_name = molten_world_replay::forensic_capsule::evidence_bundle_hold_name(&sealed.capsule_ref);
     let witness = mint_register_hold_witness(hold_name)?;
-    let pin = molten_world_replay::forensic_capsule::pin_forensic_capsule_in_ledger(
+    let pin = molten_world_replay::forensic_capsule::retain_evidence_bundle_in_ledger(
         &mut ledger,
         sealed,
-        molten_world_replay::forensic_capsule::ForensicCapsulePinInput {
+        molten_world_replay::forensic_capsule::EvidenceBundlePinInput {
             authority_witness: witness,
             policy_refs: vec![REF_POLICY.to_owned()],
             now_tick: 100,
@@ -137,7 +137,7 @@ pub fn assert_pinned_and_roundtrips(
 
     let decoded_val = molten_preserves_shell::parse_canonical_bytes(&sealed.canonical_bytes)
         .map_err(|err| format!("parse canonical bytes: {err}"))?;
-    let verified = molten_world_replay::forensic_capsule::verify_forensic_capsule_value(&decoded_val)
+    let verified = molten_world_replay::forensic_capsule::check_evidence_bundle_value(&decoded_val)
         .map_err(|err| format!("verify forensic capsule: {err}"))?;
     assert_eq!(verified.capsule_ref, sealed.capsule_ref);
     assert_eq!(verified.replay_boundary_ref, sealed.replay_boundary_ref);
@@ -162,9 +162,9 @@ fn mint_register_hold_witness(
     let auth_grant_ref = parse_blob(REF_AUTH)?.blob_ref;
     let policy_ref = parse_blob(REF_POLICY)?.blob_ref;
     let evidence_ref = parse_blob(REF_EVIDENCE)?.blob_ref;
-    molten_retention_core::continuity_holds::admit_retention_authority(
-        &molten_retention_core::continuity_holds::RetentionAuthorityClaim {
-            action: molten_retention_core::continuity_holds::RetentionAuthorityAction::RegisterHold,
+    molten_retention_core::continuity_holds::admit_hold_authority(
+        &molten_retention_core::continuity_holds::HoldAuthorityClaim {
+            action: molten_retention_core::continuity_holds::HoldAuthorityAction::RegisterHold,
             actor_ref: owner_ref,
             authority_grant_ref: auth_grant_ref,
             target_hold_name: hold_name,

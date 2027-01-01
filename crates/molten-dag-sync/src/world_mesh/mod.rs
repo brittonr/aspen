@@ -1,5 +1,5 @@
 //! Linearizable world-commit, Prolly subtree, and Derive-the-World evidence proof DAG mesh
-//! replication anchored to Raft `CanonicalWorldHeadClaim` head descriptors.
+//! replication anchored to Raft `CanonicalTipClaim` head descriptors.
 //!
 //! Pure deterministic core with explicit effect ports (`LinearizableHeadPort`,
 //! `EvidenceProofPort`, `DedupeLedgerPort`) so replication never trusts caller-asserted heads,
@@ -17,15 +17,15 @@ pub use model::EvidenceProofPort;
 pub use model::LinearizableHeadAnchor;
 pub use model::LinearizableHeadAnchorInput;
 pub use model::LinearizableHeadPort;
-pub use model::ReplicatedWorldArtifact;
-pub use model::WorldArtifactKind;
-pub use model::WorldMeshError;
-pub use model::WorldMeshReplicationReceipt;
-pub use replicate::SyncBatchInput;
-pub use replicate::SyncPorts;
-pub use replicate::project_world_mesh_dag;
-pub use replicate::replicate_world_mesh;
-pub use replicate::verify_world_mesh_receipt;
+pub use model::ReplicatedArtifact;
+pub use model::ReplicatedArtifactKind;
+pub use model::ReplicationFailure;
+pub use model::ReplicationReceipt;
+pub use replicate::TransferBatchInput;
+pub use replicate::TransferPorts;
+pub use replicate::execute_bundle_transfer;
+pub use replicate::project_bundle_graph;
+pub use replicate::verify_bundle_receipt;
 
 /// Canonical schema identifier for Wave 9 linearizable world-mesh replication receipts.
 pub const WORLD_MESH_REPLICATION_SCHEMA_V1: &str = "aspen.world-mesh-replication.v1";

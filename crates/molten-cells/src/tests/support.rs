@@ -58,7 +58,7 @@ impl CellChunkStore for InMemoryCellChunkStore {
     fn read_object(&self, _chunk_root: &Path, manifest_ref: &str) -> Result<CellChunkRead> {
         let objects = self.objects.borrow();
         let Some(entry) = objects.get(manifest_ref) else {
-            return Err(MoltenError::invalid_harness(format!("in-memory cell chunk object {manifest_ref} not found")));
+            return Err(Failure::invalid_harness(format!("in-memory cell chunk object {manifest_ref} not found")));
         };
         Ok(CellChunkRead {
             bytes: entry.bytes.clone(),

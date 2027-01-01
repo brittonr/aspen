@@ -116,14 +116,14 @@ fn chain_fork_evidence_bytes_match_the_rail_encoding() {
         (ChainForkPolicy::RejectUnexpectedForks, "reject-unexpected-forks", "reject"),
         (ChainForkPolicy::RetainForkEvidence, "retain-fork-evidence", "retain"),
     ] {
-        let input = ChainForkEvidenceValueInput {
+        let input = ChainForkRecordValueInput {
             chain: &chain,
             parent_ref: Some(&parent),
             child_refs: &children,
             selected_head: None,
             fork_policy,
         };
-        let kernel = super::super::chain_fork_evidence_value(&input).expect("fork evidence");
+        let kernel = super::super::chain_fork_record_value(&input).expect("fork evidence");
         let rail = record("chain-fork-evidence-v1", vec![
             string(crate::codec::EVIDENCE_CHAIN_FORK_EVIDENCE_SCHEMA),
             chain_record(&chain),
@@ -139,9 +139,6 @@ fn chain_fork_evidence_bytes_match_the_rail_encoding() {
             ])]),
         ]);
         assert_same_bytes(&kernel, &rail);
-        assert_eq!(
-            parse_chain_fork_evidence(&kernel).expect("parse").evidence_ref,
-            canonical_hash(&rail).expect("ref")
-        );
+        assert_eq!(parse_chain_fork_record(&kernel).expect("parse").evidence_ref, canonical_hash(&rail).expect("ref"));
     }
 }

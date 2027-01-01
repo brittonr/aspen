@@ -8,7 +8,7 @@ use crate::ports::ComputeOfferPort;
 
 #[test]
 fn live_host_probe_discovers_real_machine_hardware_and_emits_canonical_offer() {
-    let mut probe = LiveHostComputeProbe::new(ProbeConfig::new("authority:live-local"), None);
+    let mut probe = LiveHostHardwareProbe::new(ProbeConfig::new("authority:live-local"), None);
     let offer = probe.next_offer().expect("live probe must succeed").expect("live probe must emit offer");
 
     molten_core::compute_capacity::validate_offer(&offer).expect("core offer validation");
@@ -44,7 +44,7 @@ fn live_host_probe_discovers_real_machine_hardware_and_emits_canonical_offer() {
 fn probe_bumps_topology_generation_only_when_hardware_or_interconnect_topology_changes() {
     struct FixedClock(u64);
     impl crate::ports::ComputeTimePort for FixedClock {
-        fn now_ticks(&self) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
+        fn now_ticks(&self) -> molten_transport_fabric::fabric::BoundaryResult<u64> {
             Ok(self.0)
         }
     }
@@ -75,7 +75,7 @@ fn probe_bumps_topology_generation_only_when_hardware_or_interconnect_topology_c
         ..HostSysfsSnapshot::default()
     };
 
-    let mut probe = LiveHostComputeProbe::with_clock(
+    let mut probe = LiveHostHardwareProbe::with_clock(
         ProbeConfig::new("authority:topo-host"),
         Some(String::from("topo-host")),
         FixedClock(1_000),

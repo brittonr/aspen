@@ -88,7 +88,7 @@ fn diff(
     let (_, request) = load_request(state_root, base, left, right, default_profile()?)?;
     let report = molten_core::world_merge::delta_join_roots(&request)
         .map_err(|issues| molten::failures::Failure::invalid_harness(format!("world diff denied: {issues:?}")))?;
-    let canonical = molten::world_merge::canonical_world_diff(&report)?;
+    let canonical = molten::world_merge::canonical_join_diff(&report)?;
     if let Some(out) = out {
         std::fs::write(out, &canonical.bytes)?;
     }
@@ -115,7 +115,7 @@ fn plan(input: PlanInput) -> molten::failures::Result<()> {
     let plan = molten_core::world_merge::plan_join(request, Vec::new(), None).map_err(|issues| {
         molten::failures::Failure::invalid_harness(format!("world merge planning denied: {issues:?}"))
     })?;
-    let canonical = molten::world_merge::canonical_world_merge_plan(&plan)?;
+    let canonical = molten::world_merge::canonical_join_plan(&plan)?;
     std::fs::write(&input.out, &canonical.bytes)?;
     println!("plan_ref={}", plan.plan_ref);
     println!("plan_artifact_ref={}", canonical.plan_ref);
@@ -150,13 +150,13 @@ fn load_request(
     left: &str,
     right: &str,
     profile: molten_core::world_merge::JoinProfile,
-) -> molten::failures::Result<(molten::world_commit::LocalWorldCommitStore, molten_core::world_merge::JoinRequest)> {
+) -> molten::failures::Result<(molten::world_commit::LocalRevisionArchive, molten_core::world_merge::JoinRequest)> {
     let base_ref = parse_commit_ref(base)?;
     let left_ref = parse_commit_ref(left)?;
     let right_ref = parse_commit_ref(right)?;
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
-    let store = molten::world_commit::LocalWorldCommitStore::open(&storage)?;
+    let store = molten::world_commit::LocalRevisionArchive::open(&storage)?;
     let base_commit = load_commit(&store, &base_ref)?;
     let left_commit = load_commit(&store, &left_ref)?;
     let right_commit = load_commit(&store, &right_ref)?;
@@ -175,19 +175,19 @@ fn load_request(
 }
 
 fn load_commit(
-    store: &molten::world_commit::LocalWorldCommitStore,
+    store: &molten::world_commit::LocalRevisionArchive,
     reference: &molten_core::world_commit::WorldCommitRef,
-) -> molten::failures::Result<molten::world_commit::CanonicalWorldCommit> {
+) -> molten::failures::Result<molten::world_commit::CanonicalRevision> {
     let bytes = store
         .read_commit(reference)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("world commit read failed: {error}")))?;
-    molten::world_commit::parse_canonical_world_commit_with_ref(&bytes, reference, &operator_world_bounds())
+    molten::world_commit::parse_canonical_revision_with_ref(&bytes, reference, &operator_world_bounds())
 }
 
 fn is_ancestor(
-    store: &molten::world_commit::LocalWorldCommitStore,
+    store: &molten::world_commit::LocalRevisionArchive,
     ancestor: &molten_core::world_commit::WorldCommitRef,
-    candidate: &molten::world_commit::CanonicalWorldCommit,
+    candidate: &molten::world_commit::CanonicalRevision,
 ) -> molten::failures::Result<bool> {
     if &candidate.commit_ref == ancestor {
         return Ok(true);
@@ -211,9 +211,9 @@ fn is_ancestor(
 }
 
 fn root_inputs(
-    base: &molten::world_commit::CanonicalWorldCommit,
-    left: &molten::world_commit::CanonicalWorldCommit,
-    right: &molten::world_commit::CanonicalWorldCommit,
+    base: &molten::world_commit::CanonicalRevision,
+    left: &molten::world_commit::CanonicalRevision,
+    right: &molten::world_commit::CanonicalRevision,
 ) -> molten::failures::Result<Vec<molten_core::world_merge::JoinRootInput>> {
     let base_roots = roots_by_kind(base);
     let left_roots = roots_by_kind(left);
@@ -239,13 +239,13 @@ fn root_inputs(
 }
 
 fn roots_by_kind(
-    commit: &molten::world_commit::CanonicalWorldCommit,
+    commit: &molten::world_commit::CanonicalRevision,
 ) -> std::collections::BTreeMap<molten_core::world_commit::RootKind, molten_core::world_commit::RevisionRootRef> {
     commit.core.roots.iter().map(|root| (root.kind(), root.clone())).collect()
 }
 
 fn schema_for(
-    commit: &molten::world_commit::CanonicalWorldCommit,
+    commit: &molten::world_commit::CanonicalRevision,
 ) -> molten::failures::Result<Option<molten_core::world_merge::WorldMergeSchemaRef>> {
     commit
         .core

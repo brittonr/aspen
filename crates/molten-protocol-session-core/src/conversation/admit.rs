@@ -15,18 +15,18 @@ pub use receipts::*;
 use super::wire::*;
 
 type Value = molten_preserves_core::model::PackedValue;
-type ProtocolError = crate::denial::ProtocolError;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
-type ProtocolManifest = super::kinds::ProtocolManifest;
-type ProtocolManifestInput = super::kinds::ProtocolManifestInput;
-type ProtocolInstallReceipt = super::kinds::ProtocolInstallReceipt;
+type KernelError = crate::denial::KernelError;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
+type ExchangeManifest = super::kinds::ExchangeManifest;
+type ExchangeManifestInput = super::kinds::ExchangeManifestInput;
+type InstallReceipt = super::kinds::InstallReceipt;
 
 const PROTOCOL_MANIFEST_SCHEMA: &str = molten_preserves_core::schema::PROTOCOL_MANIFEST_SCHEMA;
 const MAX_PROTOCOL_ITEMS: usize = crate::rules::MAX_PROTOCOL_ITEMS;
 const MAX_PROTOCOL_STEPS: usize = crate::rules::MAX_PROTOCOL_STEPS;
 
-pub fn protocol_manifest_value(input: &ProtocolManifestInput) -> Result<Value> {
-    validate_protocol_manifest_input(input)?;
+pub fn exchange_manifest_value(input: &ExchangeManifestInput) -> Result<Value> {
+    validate_exchange_manifest_input(input)?;
     let mut payloads = Vec::with_capacity(input.payloads.len());
     for payload in &input.payloads {
         payloads.push(record("payload", vec![string(&payload.tag), string(&payload.schema_ref)]));
@@ -45,22 +45,22 @@ pub fn protocol_manifest_value(input: &ProtocolManifestInput) -> Result<Value> {
     ]))
 }
 
-pub fn parse_protocol_manifest(value: &Value) -> Result<ProtocolManifest> {
+pub fn parse_exchange_manifest(value: &Value) -> Result<ExchangeManifest> {
     let fields = simple_record(value, "protocol-manifest-v1", 10, "expected <protocol-manifest-v1 ...>")?;
     require_schema(&fields[0], PROTOCOL_MANIFEST_SCHEMA, "protocol manifest schema")?;
     let checks = parse_checks(&fields[9])?;
     require_check(&checks, "finite-protocol", "protocol manifest")?;
     let protocol_id = record_string(&fields[1], "protocol-id")?;
-    crate::rules::validate_protocol_id(&protocol_id)?;
+    crate::rules::validate_exchange_id(&protocol_id)?;
     let roles = parse_string_sequence(&fields[2], "roles")?;
     let labels = parse_string_sequence(&fields[3], "labels")?;
     let payloads = parse_payloads(&fields[4])?;
     let global_value = record_value(&fields[5], "global")?;
-    let global = parse_protocol_global(&global_value)?;
+    let global = parse_choreography_script(&global_value)?;
     let policy_refs = parse_ref_sequence(&fields[6], "policy")?;
     let capability_refs = parse_ref_sequence(&fields[7], "capability")?;
     let resource_refs = parse_ref_sequence(&fields[8], "resource")?;
-    let manifest = ProtocolManifest {
+    let manifest = ExchangeManifest {
         manifest_ref: canonical_hash(value),
         protocol_id,
         roles,
@@ -73,25 +73,25 @@ pub fn parse_protocol_manifest(value: &Value) -> Result<ProtocolManifest> {
         resource_refs,
         value: value.clone(),
     };
-    validate_protocol_manifest(&manifest)?;
+    validate_exchange_manifest(&manifest)?;
     Ok(manifest)
 }
 
-pub fn install_protocol_manifest_value(
+pub fn install_exchange_manifest_value(
     value: &Value,
     projector: &impl crate::choreography::Projector,
-) -> Result<ProtocolInstallReceipt> {
-    let manifest = parse_protocol_manifest(value)?;
-    install_protocol_manifest(&manifest, projector)
+) -> Result<InstallReceipt> {
+    let manifest = parse_exchange_manifest(value)?;
+    install_exchange_manifest(&manifest, projector)
 }
 
 /// Projects the manifest onto every role through `projector` and binds the endpoints, or the
 /// projection refusal, into a canonical install receipt.
 // r[impl molten.fabric_transport.no_std_protocol_session_kernel]
-pub fn install_protocol_manifest(
-    manifest: &ProtocolManifest,
+pub fn install_exchange_manifest(
+    manifest: &ExchangeManifest,
     projector: &impl crate::choreography::Projector,
-) -> Result<ProtocolInstallReceipt> {
+) -> Result<InstallReceipt> {
     let registries = crate::manifest::build_registries(&manifest.roles, &manifest.labels, &manifest.payloads)?;
     let outcome = crate::choreography::projection::project_roles(&manifest.global, &registries, projector)?;
     let states = match outcome {
@@ -110,13 +110,13 @@ pub fn install_protocol_manifest(
     };
     let mut endpoints = Vec::with_capacity(states.len());
     for (role, local_state) in registries.roles.iter().zip(states) {
-        endpoints.push(protocol_endpoint(manifest, role, local_state)?);
+        endpoints.push(role_projection_value(manifest, role, local_state)?);
     }
     install_receipt(manifest, &registries, endpoints, "pass", Vec::new())
 }
 
-fn validate_protocol_manifest_input(input: &ProtocolManifestInput) -> Result<()> {
-    crate::rules::validate_protocol_id(&input.protocol_id)?;
+fn validate_exchange_manifest_input(input: &ExchangeManifestInput) -> Result<()> {
+    crate::rules::validate_exchange_id(&input.protocol_id)?;
     crate::rules::validate_unique_names(&input.roles, "protocol roles")?;
     crate::rules::validate_unique_names(&input.labels, "protocol labels")?;
     crate::rules::ensure_count_at_most(input.payloads.len(), MAX_PROTOCOL_ITEMS, "protocol payloads")?;
@@ -127,12 +127,12 @@ fn validate_protocol_manifest_input(input: &ProtocolManifestInput) -> Result<()>
     crate::rules::validate_refs(&input.policy_refs, "protocol policy ref")?;
     crate::rules::validate_refs(&input.capability_refs, "protocol capability ref")?;
     crate::rules::validate_refs(&input.resource_refs, "protocol resource ref")?;
-    parse_protocol_global(&input.global)?;
+    parse_choreography_script(&input.global)?;
     Ok(())
 }
 
-fn validate_protocol_manifest(manifest: &ProtocolManifest) -> Result<()> {
-    crate::rules::validate_protocol_id(&manifest.protocol_id)?;
+fn validate_exchange_manifest(manifest: &ExchangeManifest) -> Result<()> {
+    crate::rules::validate_exchange_id(&manifest.protocol_id)?;
     crate::rules::validate_unique_names(&manifest.roles, "protocol roles")?;
     crate::rules::validate_unique_names(&manifest.labels, "protocol labels")?;
     let mut payload_names = Vec::with_capacity(manifest.payloads.len());
@@ -144,10 +144,10 @@ fn validate_protocol_manifest(manifest: &ProtocolManifest) -> Result<()> {
     validate_global_names(&manifest.global, manifest)
 }
 
-fn validate_global_names(global: &crate::manifest::ProtocolGlobal, manifest: &ProtocolManifest) -> Result<()> {
+fn validate_global_names(global: &crate::manifest::GlobalScript, manifest: &ExchangeManifest) -> Result<()> {
     match global {
-        crate::manifest::ProtocolGlobal::Script(steps) => validate_steps(steps, manifest),
-        crate::manifest::ProtocolGlobal::Choice(choice) => {
+        crate::manifest::GlobalScript::Script(steps) => validate_steps(steps, manifest),
+        crate::manifest::GlobalScript::Choice(choice) => {
             crate::rules::require_member(&choice.decider, &manifest.roles, "protocol choice decider")?;
             crate::rules::validate_unique_branch_labels(&choice.branches)?;
             for branch in &choice.branches {
@@ -159,31 +159,31 @@ fn validate_global_names(global: &crate::manifest::ProtocolGlobal, manifest: &Pr
     }
 }
 
-fn validate_steps(steps: &[crate::manifest::ProtocolCommInput], manifest: &ProtocolManifest) -> Result<()> {
+fn validate_steps(steps: &[crate::manifest::CommInput], manifest: &ExchangeManifest) -> Result<()> {
     crate::rules::ensure_count_at_most(steps.len(), MAX_PROTOCOL_STEPS, "protocol steps")?;
     for step in steps {
         crate::rules::require_member(&step.from_role, &manifest.roles, "protocol step from role")?;
         crate::rules::require_member(&step.to_role, &manifest.roles, "protocol step to role")?;
         crate::rules::require_member(&step.label, &manifest.labels, "protocol step label")?;
         if !manifest.payloads.iter().any(|payload| payload.tag == step.payload_tag) {
-            return Err(ProtocolError::artifact(format!("unknown protocol payload tag {}", step.payload_tag)));
+            return Err(KernelError::artifact(format!("unknown protocol payload tag {}", step.payload_tag)));
         }
     }
     Ok(())
 }
 
-fn parse_payloads(value: &Value) -> Result<Vec<crate::manifest::ProtocolPayload>> {
+fn parse_payloads(value: &Value) -> Result<Vec<crate::manifest::PayloadSpec>> {
     let values = field_sequence(value, "payloads")?;
     let mut payloads = Vec::with_capacity(values.len());
     for (index, payload) in values.iter().enumerate() {
         let fields = simple_record(payload, "payload", 2, "expected protocol payload")?;
         let tag = required_string(&fields[0], "payload tag")?;
         let schema_ref = required_ref(&fields[1], "payload schema ref")?;
-        payloads.push(crate::manifest::ProtocolPayload {
+        payloads.push(crate::manifest::PayloadSpec {
             tag,
             schema_ref,
             payload_id: u32::try_from(index)
-                .map_err(|error| ProtocolError::artifact(format!("payload id out of range: {error}")))?,
+                .map_err(|error| KernelError::artifact(format!("payload id out of range: {error}")))?,
         });
     }
     Ok(payloads)

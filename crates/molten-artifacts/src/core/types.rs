@@ -4,7 +4,7 @@ pub(in super::super) use redb::ReadableTable;
 pub(in super::super) type LocalStorePath = molten_local_materialization::local_store::Locator;
 pub(in super::super) type Path = std::path::Path;
 pub(in super::super) type IoValue = preserves::IOValue;
-pub(in super::super) type MoltenError = molten_node_host::error::Failure;
+pub(in super::super) type Failure = molten_node_host::error::Failure;
 pub(in super::super) type Result<T> = molten_node_host::error::Result<T>;
 
 pub(in super::super) type TableDef<'a, K, V> = redb::TableDefinition<'a, K, V>;

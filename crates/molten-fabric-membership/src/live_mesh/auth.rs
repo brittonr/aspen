@@ -1,5 +1,5 @@
 //! Authenticated peer probe verification and canonical Preserves BLAKE3 digests for
-//! [`super::MeshMembershipProvider`].
+//! [`super::LiveRosterSource`].
 // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
 
 #[path = "auth/digests.rs"]

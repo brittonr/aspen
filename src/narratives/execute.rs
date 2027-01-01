@@ -245,7 +245,7 @@ fn execute_artifact_cli(
             Ok(Some(install.artifact.value))
         }
         Some("list") => {
-            let refs = crate::objects::list_artifacts(&state.registry, None)?
+            let refs = crate::objects::list_entries(&state.registry, None)?
                 .iter()
                 .map(|artifact| string(&artifact.artifact_ref))
                 .collect();

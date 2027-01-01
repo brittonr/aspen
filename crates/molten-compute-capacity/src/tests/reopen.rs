@@ -59,7 +59,7 @@ struct FailSecondCommit {
 }
 
 impl ComputeStorePort for FailSecondCommit {
-    fn load(&self) -> molten_transport_fabric::fabric::FabricPortResult<CapacityState> {
+    fn load(&self) -> molten_transport_fabric::fabric::BoundaryResult<CapacityState> {
         self.store.load()
     }
     fn selected_authority_id(&self) -> &str {
@@ -69,10 +69,10 @@ impl ComputeStorePort for FailSecondCommit {
         &mut self,
         expected: &CapacityState,
         next: &CapacityState,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<()> {
         self.writes += 1;
         if self.writes == 2 {
-            return Err(molten_transport_fabric::fabric::FabricPortError::uncertain(
+            return Err(molten_transport_fabric::fabric::BoundaryError::uncertain(
                 "simulated interruption after possible backend start",
             ));
         }

@@ -132,19 +132,22 @@ pub struct SecretStateDecision {
     pub cleanup_authorized: bool,
 }
 
+/// Grants requested when settling a secret-state decision.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct SettlementGrants {
+    pub is_plaintext_requested: bool,
+    pub is_gate_preserving: bool,
+    pub is_cleanup_requested: bool,
+}
+
 /// `pass` exactly when there are no diagnostics; each requested grant holds only on `pass`.
-pub(super) fn settle(
-    diagnostics: Vec<String>,
-    is_plaintext_requested: bool,
-    is_gate_preserving: bool,
-    is_cleanup_requested: bool,
-) -> SecretStateDecision {
+pub(super) fn settle(diagnostics: Vec<String>, grants: SettlementGrants) -> SecretStateDecision {
     let is_pass = diagnostics.is_empty();
     SecretStateDecision {
         decision: if is_pass { "pass" } else { "deny" }.to_string(),
         diagnostics,
-        plaintext_authorized: is_pass && is_plaintext_requested,
-        gate_preserving: is_pass && is_gate_preserving,
-        cleanup_authorized: is_pass && is_cleanup_requested,
+        plaintext_authorized: is_pass && grants.is_plaintext_requested,
+        gate_preserving: is_pass && grants.is_gate_preserving,
+        cleanup_authorized: is_pass && grants.is_cleanup_requested,
     }
 }

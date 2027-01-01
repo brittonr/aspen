@@ -64,7 +64,7 @@ pub struct ContinuitySnapshotHoldRequest {
     pub authority_witness: super::permit::VerifiedRetentionAuthorityWitness,
 }
 
-/// Active named retention hold recorded in [`super::ContinuityRetentionLedger`].
+/// Active named retention hold recorded in [`super::ContinuityHoldLedger`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContinuitySnapshotHold {
     pub hold_name: String,
@@ -84,7 +84,7 @@ pub struct ContinuitySnapshotHold {
 /// Authority-gated request to release an active named retention hold.
 ///
 /// Requires a non-constructible [`VerifiedRetentionAuthorityWitness`] minted by
-/// [`super::admit_retention_authority`] (never a caller-asserted boolean).
+/// [`super::admit_hold_authority`] (never a caller-asserted boolean).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContinuityHoldReleaseRequest {
     pub hold_name: String,
@@ -144,7 +144,7 @@ pub(super) fn validate_hold_request(
     validate_hold_name(&request.hold_name)?;
     crate::vocab::validate_class(&request.retention_class)?;
     let witness = &request.authority_witness;
-    if witness.action() != super::permit::RetentionAuthorityAction::RegisterHold {
+    if witness.action() != super::permit::HoldAuthorityAction::RegisterHold {
         return Err(crate::failure::KernelError::invalid_harness(
             "continuity snapshot hold requires RegisterHold authority witness",
         ));

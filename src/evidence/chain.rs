@@ -20,9 +20,9 @@ pub use molten_evidence_proof_core::lineage::ChainCheckpoint;
 pub use molten_evidence_proof_core::lineage::ChainCheckpointInput;
 pub use molten_evidence_proof_core::lineage::ChainContextRef;
 pub use molten_evidence_proof_core::lineage::ChainDiagnostic;
-pub use molten_evidence_proof_core::lineage::ChainForkEvidence;
-pub use molten_evidence_proof_core::lineage::ChainForkEvidenceValueInput;
 pub use molten_evidence_proof_core::lineage::ChainForkPolicy;
+pub use molten_evidence_proof_core::lineage::ChainForkRecord;
+pub use molten_evidence_proof_core::lineage::ChainForkRecordValueInput;
 pub use molten_evidence_proof_core::lineage::ChainIndex;
 pub use molten_evidence_proof_core::lineage::ChainLink;
 pub use molten_evidence_proof_core::lineage::ChainLinkInput;
@@ -31,7 +31,7 @@ pub use molten_evidence_proof_core::lineage::ChainPredicateReceipt;
 pub use molten_evidence_proof_core::lineage::ChainPredicateReceiptValueInput;
 pub use molten_evidence_proof_core::lineage::ChainProducer;
 pub use molten_evidence_proof_core::lineage::ChainScope;
-pub use molten_evidence_proof_core::lineage::ChainTrellisEvidence;
+pub use molten_evidence_proof_core::lineage::ChainTrellisRecord;
 pub use molten_evidence_proof_core::lineage::ChainVerifyReceiptPolicyValueInput;
 pub use molten_evidence_proof_core::lineage::ChainVerifyReceiptValueInput;
 pub use molten_evidence_proof_core::lineage::DESCENDS_FROM_ANCHOR_PREDICATE;
@@ -91,12 +91,12 @@ impl ChainArtifactStore for LedgerChainStore<'_> {
 fn chain_failure(error: ChainError) -> Failure {
     match error {
         ChainError::Store(failure) => failure,
-        ChainError::Evidence(error) => crate::proofs::evidence_failure(error),
+        ChainError::Evidence(error) => crate::proofs::kernel_failure(error),
     }
 }
 
 fn kernel<T>(result: molten_evidence_proof_core::denial::Result<T>) -> Result<T> {
-    result.map_err(crate::proofs::evidence_failure)
+    result.map_err(crate::proofs::kernel_failure)
 }
 
 /// A kernel-built chain value as `IOValue`, through the rail bridge.
@@ -219,8 +219,8 @@ pub fn chain_predicate_receipt_value(input: &ChainPredicateReceiptValueInput<'_>
     unpacked(&molten_evidence_proof_core::lineage::chain_predicate_receipt_value(input))
 }
 
-pub fn chain_fork_evidence_value(input: &ChainForkEvidenceValueInput<'_>) -> Result<IoValue> {
-    unpacked(&molten_evidence_proof_core::lineage::chain_fork_evidence_value(input))
+pub fn chain_fork_record_value(input: &ChainForkRecordValueInput<'_>) -> Result<IoValue> {
+    unpacked(&molten_evidence_proof_core::lineage::chain_fork_record_value(input))
 }
 
 pub fn parse_chain_link(value: &IoValue) -> Result<ChainLink> {
@@ -231,8 +231,8 @@ pub fn parse_chain_predicate_receipt(value: &IoValue) -> Result<ChainPredicateRe
     kernel(molten_evidence_proof_core::lineage::parse_chain_predicate_receipt(&crate::proofs::packed(value)?))
 }
 
-pub fn parse_chain_fork_evidence(value: &IoValue) -> Result<ChainForkEvidence> {
-    kernel(molten_evidence_proof_core::lineage::parse_chain_fork_evidence(&crate::proofs::packed(value)?))
+pub fn parse_chain_fork_record(value: &IoValue) -> Result<ChainForkRecord> {
+    kernel(molten_evidence_proof_core::lineage::parse_chain_fork_record(&crate::proofs::packed(value)?))
 }
 
 pub fn parse_chain_anchor(value: &IoValue) -> Result<ChainAnchor> {

@@ -10,8 +10,8 @@ pub(super) fn test_ref(label: &str) -> String {
     molten_preserves_shell::content_ref_from_bytes(label.as_bytes())
 }
 
-pub(super) fn manifest_input() -> ServiceManifestInput {
-    ServiceManifestInput {
+pub(super) fn manifest_input() -> UnitManifestInput {
+    UnitManifestInput {
         service_id: "svc:web".to_string(),
         owner_authority_ref: test_ref("authority"),
         target_ref: test_ref("target"),
@@ -25,7 +25,7 @@ pub(super) fn manifest_input() -> ServiceManifestInput {
 }
 
 fn demand(manifest_ref: &str) -> IoValue {
-    service_demand_value(&ServiceDemandInput {
+    unit_demand_value(&UnitDemandInput {
         demand_id: "demand:web".to_string(),
         service_id: "svc:web".to_string(),
         requester_ref: test_ref("requester"),
@@ -39,7 +39,7 @@ fn demand(manifest_ref: &str) -> IoValue {
 fn status_record(manifest_ref: &str, demand_ref: &str, state: Option<&str>) -> IoValue {
     let is_captured = state.is_some();
     let refs = |label: &str| if is_captured { vec![test_ref(label)] } else { Vec::new() };
-    service_status_value(&ServiceStatusInput {
+    unit_status_value(&UnitStatusInput {
         service_id: "svc:web".to_string(),
         state: state.unwrap_or("ready").to_string(),
         manifest_ref: Some(manifest_ref.to_string()),
@@ -59,21 +59,21 @@ fn status_record(manifest_ref: &str, demand_ref: &str, state: Option<&str>) -> I
 }
 
 fn supervision() -> [IoValue; 3] {
-    let supervisor = service_supervisor_value(&ServiceSupervisorInput {
+    let supervisor = unit_supervisor_value(&UnitSupervisorInput {
         supervisor_id: "supervisor:web".to_string(),
         service_ids: vec!["svc:web".to_string()],
         link_refs: vec![test_ref("link")],
         monitor_refs: vec![test_ref("monitor")],
         policy_refs: vec![test_ref("policy")],
     });
-    let link = service_link_value(&ServiceLinkInput {
+    let link = unit_link_value(&UnitLinkInput {
         supervisor_id: "supervisor:web".to_string(),
         parent_service_id: "svc:web".to_string(),
         child_service_id: "svc:web".to_string(),
         propagation: "restart".to_string(),
         policy_refs: vec![test_ref("policy")],
     });
-    let monitor = service_monitor_value(&ServiceMonitorInput {
+    let monitor = unit_monitor_value(&UnitMonitorInput {
         monitor_id: "monitor:web".to_string(),
         service_id: "svc:web".to_string(),
         observer_ref: test_ref("observer"),
@@ -88,7 +88,7 @@ fn supervision() -> [IoValue; 3] {
 }
 
 fn restart_policy() -> IoValue {
-    service_restart_policy_value(&ServiceRestartPolicyInput {
+    unit_restart_policy_value(&UnitRestartPolicyInput {
         policy_id: "restart:web".to_string(),
         max_attempts: 2,
         window_steps: 10,
@@ -101,7 +101,7 @@ fn restart_policy() -> IoValue {
 fn decision(manifest_ref: Option<&str>, policy_ref: &str) -> IoValue {
     let is_pass = manifest_ref.is_some();
     let refs = |label: &str| if is_pass { vec![test_ref(label)] } else { Vec::new() };
-    service_restart_decision_value(&ServiceRestartDecisionInput {
+    unit_restart_decision_value(&UnitRestartDecisionInput {
         decision: if is_pass { "pass" } else { "deny" }.to_string(),
         service_id: "svc:web".to_string(),
         manifest_ref: manifest_ref.map(ToString::to_string),
@@ -123,7 +123,7 @@ fn decision(manifest_ref: Option<&str>, policy_ref: &str) -> IoValue {
 }
 
 fn lifecycle(manifest_ref: &str, status_ref: &str, monitor_ref: &str) -> IoValue {
-    service_lifecycle_receipt_value(&ServiceLifecycleReceiptInput {
+    unit_lifecycle_receipt_value(&UnitLifecycleReceiptInput {
         operation: "ready".to_string(),
         decision: "pass".to_string(),
         service_id: "svc:web".to_string(),
@@ -139,7 +139,7 @@ fn lifecycle(manifest_ref: &str, status_ref: &str, monitor_ref: &str) -> IoValue
 }
 
 pub(super) fn bare_lifecycle(operation: &str, decision: &str, diagnostic: &str) -> IoValue {
-    service_lifecycle_receipt_value(&ServiceLifecycleReceiptInput {
+    unit_lifecycle_receipt_value(&UnitLifecycleReceiptInput {
         operation: operation.to_string(),
         decision: decision.to_string(),
         service_id: "svc:web".to_string(),
@@ -157,7 +157,7 @@ pub(super) fn bare_lifecycle(operation: &str, decision: &str, diagnostic: &str) 
 fn cleanup(manifest_ref: Option<&str>) -> IoValue {
     let is_pass = manifest_ref.is_some();
     let refs = |label: &str| if is_pass { vec![test_ref(label)] } else { Vec::new() };
-    service_cleanup_receipt_value(&ServiceCleanupReceiptInput {
+    unit_cleanup_receipt_value(&UnitCleanupReceiptInput {
         decision: if is_pass { "pass" } else { "deny" }.to_string(),
         service_id: "svc:web".to_string(),
         manifest_ref: manifest_ref.map(ToString::to_string),
@@ -181,7 +181,7 @@ fn cleanup(manifest_ref: Option<&str>) -> IoValue {
 
 /// Every captured record, under its parity name.
 pub(super) fn parity_values() -> Vec<(String, IoValue)> {
-    let manifest = service_manifest_value(&manifest_input()).expect("manifest");
+    let manifest = unit_manifest_value(&manifest_input()).expect("manifest");
     let manifest_ref = canonical_hash(&manifest);
     let demand = demand(&manifest_ref);
     let status = status_record(&manifest_ref, &canonical_hash(&demand), None);
@@ -207,7 +207,7 @@ pub(super) fn parity_values() -> Vec<(String, IoValue)> {
         ("restart-decision-deny".to_string(), decision(None, &restart_ref)),
         ("lifecycle-deny".to_string(), bare_lifecycle("start", "deny", "missing manifest")),
         ("cleanup-deny".to_string(), cleanup(None)),
-        ("manifest-no-deps".to_string(), service_manifest_value(&no_deps).expect("no-deps manifest")),
+        ("manifest-no-deps".to_string(), unit_manifest_value(&no_deps).expect("no-deps manifest")),
         ("lifecycle-secret".to_string(), bare_lifecycle("fail", "diagnostic", "<secret do-not-render>")),
     ];
     let states = [

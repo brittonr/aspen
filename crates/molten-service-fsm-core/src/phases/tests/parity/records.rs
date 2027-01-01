@@ -142,36 +142,35 @@ pub(crate) fn supervisor_refs(refs: &mut Refs) {
     }
 }
 
-const ASSERTION_KINDS: [ServiceAssertionKind; 7] = [
-    ServiceAssertionKind::Demand,
-    ServiceAssertionKind::Ready,
-    ServiceAssertionKind::Failure,
-    ServiceAssertionKind::Dependency,
-    ServiceAssertionKind::ExposedRef,
-    ServiceAssertionKind::Restart,
-    ServiceAssertionKind::Stop,
+const ASSERTION_KINDS: [AssertionKind; 7] = [
+    AssertionKind::Demand,
+    AssertionKind::Ready,
+    AssertionKind::Failure,
+    AssertionKind::Dependency,
+    AssertionKind::ExposedRef,
+    AssertionKind::Restart,
+    AssertionKind::Stop,
 ];
 
-pub(crate) fn service_assertion_refs(refs: &mut Refs) {
+pub(crate) fn assertion_refs(refs: &mut Refs) {
     let evidence = [cref(b"readiness-evidence")];
     let manifest = cref(b"service-manifest");
     for kind in ASSERTION_KINDS {
-        let bare = service_lifecycle_assertion("service:frontend", kind, None, &evidence).expect("assertion");
+        let bare = lifecycle_assertion("service:frontend", kind, None, &evidence).expect("assertion");
         refs.push((format!("service-assertion.{}.none", kind.as_str()), bare.value_ref().to_owned()));
-        let target = service_lifecycle_assertion("service:frontend", kind, Some(&manifest), &[]).expect("assertion");
+        let target = lifecycle_assertion("service:frontend", kind, Some(&manifest), &[]).expect("assertion");
         refs.push((format!("service-assertion.{}.target", kind.as_str()), target.value_ref().to_owned()));
     }
     let demand = cref(b"service-demand");
     let dependency = cref(b"database-ready");
-    let ready = ServiceAssertionSet::from_values(vec![ServiceStateAssertion::Started, ServiceStateAssertion::Ready])
-        .expect("ready set");
-    let evaluation = evaluate_service_demand(&ServiceDemandEvaluationInput {
+    let ready = AssertionSet::from_values(vec![StateAssertion::Started, StateAssertion::Ready]).expect("ready set");
+    let evaluation = evaluate_demand(&DemandEvaluationInput {
         service_id: "service:frontend",
         demand_ref: &demand,
         manifest_ref: &manifest,
-        dependencies: &[ServiceDependencyInput {
+        dependencies: &[DependencyInput {
             dependency_ref: &dependency,
-            requirement: ServiceRequirement::Ready,
+            requirement: LifecycleRequirement::Ready,
             assertions: &ready,
         }],
         authority_refs: &[cref(b"service-authority")],

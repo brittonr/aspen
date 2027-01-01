@@ -75,17 +75,43 @@ fn validate_summary_input(input: &SummaryValueInput<'_>) -> Result<()> {
     validate_refs(input.evidence_refs, "catalog evidence ref")
 }
 
+/// Whether a rendered artifact view includes the underlying payload body.
+#[octet::sealed_enum]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PayloadVisibility {
+    Included,
+    Omitted,
+}
+
+/// Whether rendered artifact view content was redacted before display.
+#[octet::sealed_enum]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RedactionMode {
+    Redacted,
+    Raw,
+}
+
 /// The view of `summary` rendering `content` (the payload, the ledger value, or `<none>`).
-pub fn view_value(summary: &Summary, content: &PackedValue, include_payload: bool, redacted: bool) -> PackedValue {
+pub fn view_value(
+    summary: &Summary,
+    content: &PackedValue,
+    payload: PayloadVisibility,
+    redaction: RedactionMode,
+) -> PackedValue {
+    let payload_atom = match payload {
+        PayloadVisibility::Included => BooleanAtom::True,
+        PayloadVisibility::Omitted => BooleanAtom::False,
+    };
+    let redaction_label = match redaction {
+        RedactionMode::Redacted => "redacted",
+        RedactionMode::Raw => "raw",
+    };
     record("catalog-view-v1", vec![
         string(CATALOG_VIEW_SCHEMA),
         record("artifact", vec![string(&summary.artifact_ref), string(&summary.artifact_kind)]),
         record("summary", vec![summary.value.clone()]),
         record("content", vec![content.clone()]),
-        record("render", vec![
-            bool_value(BooleanAtom::from(include_payload)),
-            string(if redacted { "redacted" } else { "raw" }),
-        ]),
+        record("render", vec![bool_value(payload_atom), string(redaction_label)]),
         record("classifications", vec![strings_value(&summary.classifications)]),
         checks_value(&passing(&["full-ref-identity", "redacted-before-render", "no-name-identity"])),
     ])

@@ -48,7 +48,7 @@ pub struct ContinuityRetractionOutcome {
     pub notifications: Vec<FederatedNotification>,
 }
 
-impl ContinuityDataspaceReplica {
+impl ContinuityReplica {
     /// Deterministically retracts all assertions owned by `(namespace_id, origin_node,
     /// owner_session)` on owner disconnect after authorizing `authenticated_sender` and bounding
     /// `input.generation` against the current active fence.
@@ -58,7 +58,7 @@ impl ContinuityDataspaceReplica {
         authenticated_sender: &str,
         input: &ContinuityDisconnectInput,
         now_tick: u64,
-    ) -> Result<ContinuityRetractionOutcome, ContinuityDataspaceError> {
+    ) -> Result<ContinuityRetractionOutcome, ContinuityError> {
         self.advance_tick(now_tick)?;
         let ns_gen = auth::authorize_session_retraction(self, auth::SessionWithdrawalCheck {
             authenticated_sender,
@@ -82,7 +82,7 @@ impl ContinuityDataspaceReplica {
                 facet_id,
                 session_generation: fence_epoch,
             })
-            .map_err(|err| ContinuityDataspaceError::FederatedFault(format!("{err}")))?;
+            .map_err(|err| ContinuityError::FederatedFault(format!("{err}")))?;
         let next_gen = prior.fenced_through_generation.map_or(input.generation, |p| p.max(input.generation));
         let next_epoch = prior.fenced_through_lease_epoch.map_or(fence_epoch, |p| p.max(fence_epoch));
         self.upsert_session_fence(key, ContinuitySessionFence {
@@ -115,7 +115,7 @@ impl ContinuityDataspaceReplica {
         authenticated_sender: &str,
         input: &ContinuityGenerationRotationInput,
         now_tick: u64,
-    ) -> Result<ContinuityRetractionOutcome, ContinuityDataspaceError> {
+    ) -> Result<ContinuityRetractionOutcome, ContinuityError> {
         self.advance_tick(now_tick)?;
         let ns_gen = auth::authorize_session_retraction(self, auth::SessionWithdrawalCheck {
             authenticated_sender,
@@ -141,7 +141,7 @@ impl ContinuityDataspaceReplica {
                 facet_id: namespace_facet_id(&input.namespace_id, &input.owner_session),
                 session_generation: fence_epoch,
             })
-            .map_err(|err| ContinuityDataspaceError::FederatedFault(format!("{err}")))?;
+            .map_err(|err| ContinuityError::FederatedFault(format!("{err}")))?;
         let next_gen = prior
             .fenced_through_generation
             .map_or(input.superseded_generation, |p| p.max(input.superseded_generation));
@@ -176,7 +176,7 @@ impl ContinuityDataspaceReplica {
         authenticated_sender: &str,
         input: &ContinuityAuthorityLossInput,
         now_tick: u64,
-    ) -> Result<ContinuityRetractionOutcome, ContinuityDataspaceError> {
+    ) -> Result<ContinuityRetractionOutcome, ContinuityError> {
         self.advance_tick(now_tick)?;
         let ns_gen = auth::authorize_authority_revocation(self, authenticated_sender, input, now_tick)?;
         let key = (input.namespace_id.clone(), input.origin_node.clone(), input.owner_session.clone());
@@ -198,7 +198,7 @@ impl ContinuityDataspaceReplica {
                 revoked_at_tick: now_tick,
                 reason: input.reason.clone(),
             })
-            .map_err(|err| ContinuityDataspaceError::FederatedFault(format!("{err}")))?;
+            .map_err(|err| ContinuityError::FederatedFault(format!("{err}")))?;
         self.grants.retain(|_, grant| grant.capability_id != input.capability_id);
         self.insert_revoked_capability(input.capability_id.clone())?;
         let next_gen =
@@ -230,10 +230,7 @@ impl ContinuityDataspaceReplica {
     /// Deterministically expires every lease whose `lease_expires_tick <= now_tick` using injected
     /// logical time and emits canonical retraction boundary receipts per affected owner session.
     // r[impl molten.remote_dataspace.lease_bound_convergent_retraction]
-    pub fn expire_leases(
-        &mut self,
-        now_tick: u64,
-    ) -> Result<Vec<ContinuityRetractionOutcome>, ContinuityDataspaceError> {
+    pub fn expire_leases(&mut self, now_tick: u64) -> Result<Vec<ContinuityRetractionOutcome>, ContinuityError> {
         auth::expire_leases(self, now_tick)
     }
 

@@ -24,9 +24,9 @@ pub fn hostcall_request_value(
     suite: &super::super::model::Suite,
     step: &crate::testbed::nucleus::CoreStep,
     context: super::super::model::observed::HostcallEvidenceContext<'_>,
-    decision: &crate::engine::AdmissionDecision,
+    decision: &crate::engine::GateDecision,
 ) -> crate::failures::Result<preserves::IOValue> {
-    let request = crate::testbed::nucleus::AdmissionRequest::from_step(step);
+    let request = crate::testbed::nucleus::GateRequest::from_step(step);
     let effect_refs = super::super::trace::handles::hostcall_effect_refs(suite, step, context, decision.is_allowed())?;
     let checks = if decision.is_allowed() {
         vec![
@@ -107,7 +107,7 @@ pub fn hostcall_decision_value(
     context: super::super::model::observed::HostcallEvidenceContext<'_>,
     admission_event: &preserves::IOValue,
     authority: &super::super::model::observed::AdmissionAuthorityEvidence,
-    decision: &crate::engine::AdmissionDecision,
+    decision: &crate::engine::GateDecision,
 ) -> crate::failures::Result<preserves::IOValue> {
     let authority_value = super::super::trace::events::admission_authority_value(authority);
     Ok(crate::codec::record("hostcall-decision-v1", vec![
@@ -134,7 +134,7 @@ pub fn hostcall_decision_value(
 pub fn actor_output_value(
     step: &crate::testbed::nucleus::CoreStep,
     context: super::super::model::observed::HostcallEvidenceContext<'_>,
-    decision: &crate::engine::AdmissionDecision,
+    decision: &crate::engine::GateDecision,
     runtime_events: &[preserves::IOValue],
 ) -> crate::failures::Result<preserves::IOValue> {
     let runtime_events_value = crate::codec::sequence(runtime_events.to_vec());

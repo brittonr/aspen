@@ -17,7 +17,7 @@ const CLASSIFICATION_PROBES: &[Probe] = &[
     Probe::Kernel(molten_catalog_upgrades_core::inventory::replay_labels),
     Probe::Shell(artifact_release_snapshot_labels),
     Probe::Shell(release_labels),
-    Probe::Kernel(molten_catalog_upgrades_core::inventory::retention_core_labels),
+    Probe::Kernel(molten_catalog_upgrades_core::inventory::retention_artifact_labels),
     Probe::Kernel(molten_catalog_upgrades_core::inventory::retention_plan_apply_labels),
     Probe::Kernel(molten_catalog_upgrades_core::inventory::retention_execute_audit_labels),
     Probe::Kernel(molten_catalog_upgrades_core::inventory::candidate_labels),

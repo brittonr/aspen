@@ -21,16 +21,16 @@ const _: () = assert!(MAX_DRIFT_FIELDS > 0);
 const _: () = assert!(MAX_DRIFT_VARIANCES > 0);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EvidenceField {
+pub struct ReceiptField {
     pub path: String,
     pub value: String,
     pub is_ref: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EvidenceSummary {
+pub struct ReceiptSummary {
     pub workflow: String,
-    pub fields: Vec<EvidenceField>,
+    pub fields: Vec<ReceiptField>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,8 +41,8 @@ pub struct AllowedVariance {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComparisonInput {
-    pub left: EvidenceSummary,
-    pub right: EvidenceSummary,
+    pub left: ReceiptSummary,
+    pub right: ReceiptSummary,
     pub allowed_variances: Vec<AllowedVariance>,
 }
 
@@ -60,7 +60,7 @@ pub struct Assessment {
     pub decision: String,
     pub workflow: String,
     pub diagnostics: Vec<Diagnostic>,
-    pub normalized_fields: Vec<EvidenceField>,
+    pub normalized_fields: Vec<ReceiptField>,
 }
 
 /// Normalizes both summaries and reports the first unexplained divergence, if any.
@@ -82,7 +82,7 @@ pub fn validate_comparison_parts(
     workflow: &str,
     decision: &str,
     diagnostics: &[Diagnostic],
-    normalized_fields: &[EvidenceField],
+    normalized_fields: &[ReceiptField],
 ) -> Result<()> {
     intake::validate_text("workflow", workflow)?;
     validate_decision(decision)?;
@@ -100,7 +100,7 @@ pub fn validate_comparison_parts(
 
 fn ensure_bound(label: &str, count: usize) -> Result<()> {
     if count > MAX_DRIFT_FIELDS {
-        Err(EvidenceError::invalid(format!("{label} {count} exceeds bound {MAX_DRIFT_FIELDS}")))
+        Err(KernelError::invalid(format!("{label} {count} exceeds bound {MAX_DRIFT_FIELDS}")))
     } else {
         Ok(())
     }
@@ -109,7 +109,7 @@ fn ensure_bound(label: &str, count: usize) -> Result<()> {
 fn validate_decision(decision: &str) -> Result<()> {
     match decision {
         "pass" | "deny" => Ok(()),
-        other => Err(EvidenceError::invalid(format!("unsupported drift decision {other}; expected pass or deny"))),
+        other => Err(KernelError::invalid(format!("unsupported drift decision {other}; expected pass or deny"))),
     }
 }
 
@@ -130,8 +130,8 @@ fn first_divergence(normalized: &intake::NormalizedInput) -> Result<Vec<Diagnost
 
 fn field_divergence(
     path: &str,
-    left_fields: &alloc::collections::BTreeMap<String, EvidenceField>,
-    right_fields: &alloc::collections::BTreeMap<String, EvidenceField>,
+    left_fields: &alloc::collections::BTreeMap<String, ReceiptField>,
+    right_fields: &alloc::collections::BTreeMap<String, ReceiptField>,
 ) -> Result<Option<Diagnostic>> {
     match (left_fields.get(path), right_fields.get(path)) {
         (Some(left), Some(right)) if left.is_ref != right.is_ref => {
@@ -143,7 +143,7 @@ fn field_divergence(
         (Some(_), Some(_)) => Ok(None),
         (Some(left), None) => Ok(Some(diagnostic(path, "missing-right-field", &left.value, "<missing>"))),
         (None, Some(right)) => Ok(Some(diagnostic(path, "missing-left-field", "<missing>", &right.value))),
-        (None, None) => Err(EvidenceError::invalid(format!("drift path {path} disappeared during comparison"))),
+        (None, None) => Err(KernelError::invalid(format!("drift path {path} disappeared during comparison"))),
     }
 }
 

@@ -150,7 +150,7 @@ fn cleanup_held_by_the_store_denies_with_the_admission_receipt() {
     ];
     let admission_ref = canonical_hash(&crate::migrations::cleanup_receipt_value(target, &holders).expect("admission"));
     assert_eq!(admission_ref, "blake3:f817d67a24f4a91f38190d0285f88237f2122853872d7e5c54229263a7311a35");
-    let outcome = crate::migrations::cleanup_outcome(false, &admission_ref);
+    let outcome = crate::migrations::cleanup_outcome(crate::migrations::CleanupAdmission::Denied, &admission_ref);
     let snapshot_ref = "blake3:db84085bec96c1ddbc75f79259f7ea9c181882098365e9cdbad6d1d7d3915244";
     let expected = "blake3:513db0bf251b07aea790f206ffc7c1263d558a7dc7555474e45415c344207c01";
     assert_eq!(task_receipt_ref(&plan, "cleanup-held", outcome, snapshot_ref), expected);

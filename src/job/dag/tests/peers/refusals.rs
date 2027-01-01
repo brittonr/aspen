@@ -16,7 +16,7 @@ fn worker_denies_missing_authority_stale_sync_target_mismatch_and_missing_artifa
 }
 
 fn assert_missing_authority(fixture: &WorkerFixture) {
-    let request = job_worker_request_value(JobWorkerRequestValueInput {
+    let request = job_worker_request_value(WorkerRequestValueInput {
         job_ref: &fixture.installed_job.job_ref,
         target_peer: "peer:b",
         stage_ids: &fixture.admission.plan.stage_order,
@@ -51,7 +51,7 @@ fn assert_missing_authority(fixture: &WorkerFixture) {
 
 fn assert_missing_admission(fixture: &WorkerFixture) {
     let missing_admission_ref = test_ref("missing-worker-admission");
-    let request = job_worker_request_value(JobWorkerRequestValueInput {
+    let request = job_worker_request_value(WorkerRequestValueInput {
         job_ref: &fixture.installed_job.job_ref,
         target_peer: "peer:b",
         stage_ids: &fixture.admission.plan.stage_order,
@@ -117,7 +117,7 @@ fn assert_denied_admission(fixture: &WorkerFixture) {
     })
     .expect("denied execution request");
     let execution_request_ref = crate::codec::canonical_hash(&execution_request).expect("denied execution ref");
-    let worker_request = job_worker_request_value(JobWorkerRequestValueInput {
+    let worker_request = job_worker_request_value(WorkerRequestValueInput {
         job_ref: &fixture.installed_job.job_ref,
         target_peer: "peer:b",
         stage_ids: &admission.plan.stage_order,
@@ -155,7 +155,7 @@ fn assert_denied_admission(fixture: &WorkerFixture) {
 
 fn assert_stale_sync(fixture: &WorkerFixture) {
     let stale_sync = test_ref("stale-sync");
-    let request = job_worker_request_value(JobWorkerRequestValueInput {
+    let request = job_worker_request_value(WorkerRequestValueInput {
         job_ref: &fixture.installed_job.job_ref,
         target_peer: "peer:b",
         stage_ids: &fixture.admission.plan.stage_order,

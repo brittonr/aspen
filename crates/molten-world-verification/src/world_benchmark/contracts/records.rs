@@ -4,11 +4,9 @@ const WORLD_BENCHMARK_RECORD_CONTEXT: &str = "onixresearch.molten.world-benchmar
 const PLAN_RECORD: &str = "molten-world-benchmark-plan-v1";
 const RECEIPT_RECORD: &str = "molten-world-benchmark-receipt-v1";
 
-pub type CanonicalWorldBenchmarkRecord = molten_preserves_shell::CanonicalRecord;
+pub type CanonicalSuiteRecord = molten_preserves_shell::CanonicalRecord;
 
-pub fn canonical_world_benchmark_plan(
-    plan: &PerfPlan,
-) -> molten_node_host::error::Result<CanonicalWorldBenchmarkRecord> {
+pub fn canonical_suite_plan(plan: &PerfPlan) -> molten_node_host::error::Result<CanonicalSuiteRecord> {
     require_non_claims(&plan.non_claims)?;
     canonical(
         "plan",
@@ -30,9 +28,7 @@ pub fn canonical_world_benchmark_plan(
     )
 }
 
-pub fn canonical_world_benchmark_receipt(
-    receipt: &PerfReceipt,
-) -> molten_node_host::error::Result<CanonicalWorldBenchmarkRecord> {
+pub fn canonical_suite_receipt(receipt: &PerfReceipt) -> molten_node_host::error::Result<CanonicalSuiteRecord> {
     require_non_claims(&receipt.non_claims)?;
     if !validate_perf_voucher(receipt, &receipt.source_revision).is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness("world benchmark receipt is invalid"));
@@ -150,7 +146,7 @@ fn bounds_value(bounds: &PerfBounds) -> preserves::IOValue {
     ])
 }
 
-fn canonical(kind: &str, value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalWorldBenchmarkRecord> {
+fn canonical(kind: &str, value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalSuiteRecord> {
     molten_preserves_shell::keyed_canonical_record(WORLD_BENCHMARK_RECORD_CONTEXT, kind, value)
 }
 

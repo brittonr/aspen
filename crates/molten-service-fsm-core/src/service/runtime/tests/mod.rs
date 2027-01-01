@@ -34,7 +34,7 @@ fn evidence() -> EvidenceInput {
 
 fn manifest(service_id: &str, dependencies: Vec<String>) -> PackedValue {
     let evidence = evidence();
-    service_manifest_value(&ServiceManifestInput {
+    unit_manifest_value(&UnitManifestInput {
         service_id: service_id.to_string(),
         owner_authority_ref: evidence.authority_refs[0].clone(),
         target_ref: test_ref(&format!("target-{service_id}")),
@@ -49,7 +49,7 @@ fn manifest(service_id: &str, dependencies: Vec<String>) -> PackedValue {
 }
 
 fn demand(service_id: &str, manifest_value: &PackedValue) -> PackedValue {
-    service_demand_value(&ServiceDemandInput {
+    unit_demand_value(&UnitDemandInput {
         demand_id: format!("demand:{service_id}"),
         service_id: service_id.to_string(),
         requester_ref: test_ref("requester"),
@@ -71,7 +71,7 @@ fn suite_of(manifests: Vec<PackedValue>, demands: Vec<PackedValue>, statuses: Ve
 }
 
 /// The suite of one `service_id` demand with `dependencies`.
-fn single_service_suite(service_id: &str, dependencies: Vec<String>) -> PackedValue {
+fn single_unit_suite(service_id: &str, dependencies: Vec<String>) -> PackedValue {
     let service = manifest(service_id, dependencies);
     let service_demand = demand(service_id, &service);
     suite_of(vec![service], vec![service_demand], Vec::new())
@@ -106,12 +106,12 @@ fn run_with_missing_evidence(update: impl FnOnce(&mut EvidenceInput)) -> Run {
     run_suite_value(&missing_evidence_suite(update)).expect("missing evidence emits deny report")
 }
 
-fn receipt(value: &PackedValue) -> ServiceLifecycleReceipt {
-    parse_service_lifecycle_receipt(value).expect("lifecycle receipt")
+fn receipt(value: &PackedValue) -> UnitLifecycleReceipt {
+    parse_unit_lifecycle_receipt(value).expect("lifecycle receipt")
 }
 
 /// The two-service report with its last status dropped.
-fn tampered_two_service_report(run: &Run) -> PackedValue {
+fn tampered_two_unit_report(run: &Run) -> PackedValue {
     let mut report = parse_report(&run.value).expect("parse report");
     report.statuses.pop();
     report_value(ReportValueInput {

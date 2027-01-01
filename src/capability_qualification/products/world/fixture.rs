@@ -29,8 +29,8 @@ impl NodeRoot {
         })
     }
 
-    pub fn adapter(&self) -> crate::failures::Result<crate::world_snapshot::LocalLogicalSnapshot> {
-        crate::world_snapshot::LocalLogicalSnapshot::from_root(self.root.clone(), self.signer.verifying_key())
+    pub fn adapter(&self) -> crate::failures::Result<crate::world_snapshot::EmbeddedLogicalCheckpoint> {
+        crate::world_snapshot::EmbeddedLogicalCheckpoint::from_root(self.root.clone(), self.signer.verifying_key())
     }
 
     /// Publish the independently provisioned current admission and its signed
@@ -68,7 +68,7 @@ pub(super) struct SnapshotGrant<'a> {
 pub(super) fn descriptor_ref(
     descriptor: &molten_core::world_snapshot::CheckpointDescriptor,
 ) -> crate::failures::Result<String> {
-    Ok(crate::world_snapshot::canonical_snapshot_descriptor(descriptor)?.artifact_ref)
+    Ok(crate::world_snapshot::canonical_checkpoint_descriptor(descriptor)?.artifact_ref)
 }
 
 /// The current runtime-spine admission at one generation and revocation epoch.

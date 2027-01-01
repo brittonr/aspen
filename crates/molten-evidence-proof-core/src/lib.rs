@@ -15,7 +15,7 @@
 //! It links no filesystem, clock, environment or `preserves` crate code: canonical values are
 //! `molten-preserves-core` packed values, the ledger enters through
 //! [`lineage::port::ChainArtifactStore`], and lifecycle receipt validation enters through
-//! [`prooftrace::StepReceiptVerifier`]. Errors are the typed [`denial::EvidenceError`]; the
+//! [`prooftrace::StepReceiptVerifier`]. Errors are the typed [`denial::KernelError`]; the
 //! `molten` shell maps each class to its `Failure`.
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
 

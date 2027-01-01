@@ -5,11 +5,11 @@ mod types;
 
 pub use types::CONTINUITY_WORLD_COMMIT_DENIAL_SCHEMA;
 pub use types::CONTINUITY_WORLD_COMMIT_RECEIPT_SCHEMA;
-pub use types::CanonicalContinuityCommit;
-pub use types::ContinuitySnapshotCaptureRequest;
-pub use types::ContinuitySnapshotDenial;
-pub use types::ContinuitySnapshotDenialKind;
-pub use types::ContinuitySnapshotKind;
+pub use types::CanonicalCheckpointCommit;
+pub use types::CheckpointDenial;
+pub use types::CheckpointDenialKind;
+pub use types::CheckpointKind;
+pub use types::CheckpointSealRequest;
 pub use types::MantleCasBlobObservation;
 pub use types::ProllyNodeObservation;
 
@@ -17,17 +17,17 @@ pub use types::ProllyNodeObservation;
 /// before publishing a canonical `molten-world-commit-v1` Continuity snapshot commit.
 // r[impl molten.world_commit.continuity_snapshot_retention]
 // r[impl molten.world_commit.mantle_cas_gc_root_coordination]
-pub fn capture_continuity_world_commit(
-    request: &ContinuitySnapshotCaptureRequest,
-) -> Result<CanonicalContinuityCommit, Box<ContinuitySnapshotDenial>> {
+pub fn record_checkpoint_commit(
+    request: &CheckpointSealRequest,
+) -> Result<CanonicalCheckpointCommit, Box<CheckpointDenial>> {
     let prolly_root = parse_blake3_ref(&request.prolly_root_ref, "prolly-root-ref")?;
     let cohort_ref = parse_blake3_ref(&request.retention_cohort_ref, "retention-cohort-ref")?;
     verify_prolly_closure(&request.prolly_nodes)?;
     let mantle_blob_refs = verify_mantle_cas_closure(&request.mantle_blobs)?;
 
     let plan = molten_core::world_commit::plan_record(&request.capture_request).map_err(|issues| {
-        Box::new(build_snapshot_denial(
-            ContinuitySnapshotDenialKind::WorldCommitCoreDenied,
+        Box::new(build_checkpoint_denial(
+            CheckpointDenialKind::WorldCommitCoreDenied,
             &format!("world-commit capture plan denied: {issues:?}"),
         ))
     })?;
@@ -35,8 +35,8 @@ pub fn capture_continuity_world_commit(
 
     let fence_cmp = molten_core::world_commit::compare_revision_rechecks(&plan, &request.rechecks);
     if !fence_cmp.current {
-        return Err(Box::new(build_snapshot_denial(
-            ContinuitySnapshotDenialKind::RevisionFenceDrifted,
+        return Err(Box::new(build_checkpoint_denial(
+            CheckpointDenialKind::RevisionFenceDrifted,
             &format!("mutable revision fence drifted during capture: {:?}", fence_cmp.issues),
         )));
     }
@@ -44,16 +44,16 @@ pub fn capture_continuity_world_commit(
 }
 
 fn publish_canonical_commit(
-    request: &ContinuitySnapshotCaptureRequest,
+    request: &CheckpointSealRequest,
     core: molten_core::world_commit::RevisionBase,
     prolly_root: molten_preserves_core::identity::ContentRef,
     cohort_ref: molten_preserves_core::identity::ContentRef,
     mantle_blob_refs: Vec<String>,
-) -> Result<CanonicalContinuityCommit, Box<ContinuitySnapshotDenial>> {
-    let commit_value = canonical_world_commit_core_value(&core);
+) -> Result<CanonicalCheckpointCommit, Box<CheckpointDenial>> {
+    let commit_value = canonical_commit_core_value(&core);
     let commit_bytes = molten_preserves_shell::canonical_bytes(&commit_value).map_err(|err| {
-        Box::new(build_snapshot_denial(
-            ContinuitySnapshotDenialKind::WorldCommitCoreDenied,
+        Box::new(build_checkpoint_denial(
+            CheckpointDenialKind::WorldCommitCoreDenied,
             &format!("canonical world-commit encode failed: {err}"),
         ))
     })?;
@@ -62,13 +62,13 @@ fn publish_canonical_commit(
         &commit_bytes,
     );
     let commit_ref = molten_core::world_commit::WorldCommitRef::new(commit_digest.as_str()).map_err(|err| {
-        Box::new(build_snapshot_denial(
-            ContinuitySnapshotDenialKind::InvalidContentRef,
+        Box::new(build_checkpoint_denial(
+            CheckpointDenialKind::InvalidContentRef,
             &format!("derived commit ref invalid: {err:?}"),
         ))
     })?;
 
-    let receipt_value = canonical_capture_receipt_value(&CaptureReceiptInput {
+    let receipt_value = canonical_receipt_value(&ReceiptBuildInput {
         kind: request.kind,
         namespace_id: &request.namespace_id,
         commit_ref: commit_ref.as_str(),
@@ -77,13 +77,13 @@ fn publish_canonical_commit(
         retention_cohort_ref: cohort_ref.as_str(),
     });
     let receipt_ref = molten_preserves_shell::canonical_hash(&receipt_value).map_err(|err| {
-        Box::new(build_snapshot_denial(
-            ContinuitySnapshotDenialKind::WorldCommitCoreDenied,
+        Box::new(build_checkpoint_denial(
+            CheckpointDenialKind::WorldCommitCoreDenied,
             &format!("capture receipt hash failed: {err}"),
         ))
     })?;
 
-    Ok(CanonicalContinuityCommit {
+    Ok(CanonicalCheckpointCommit {
         kind: request.kind,
         commit_ref,
         core,
@@ -96,18 +96,18 @@ fn publish_canonical_commit(
     })
 }
 
-fn verify_prolly_closure(nodes: &[ProllyNodeObservation]) -> Result<(), Box<ContinuitySnapshotDenial>> {
+fn verify_prolly_closure(nodes: &[ProllyNodeObservation]) -> Result<(), Box<CheckpointDenial>> {
     if nodes.is_empty() {
-        return Err(Box::new(build_snapshot_denial(
-            ContinuitySnapshotDenialKind::MissingProllyClosure,
+        return Err(Box::new(build_checkpoint_denial(
+            CheckpointDenialKind::MissingProllyClosure,
             "continuity snapshot requires verified Prolly subtree closure",
         )));
     }
     for node in nodes {
         parse_blake3_ref(&node.node_ref, "prolly-node-ref")?;
         if !node.is_present || !node.is_identity_verified {
-            return Err(Box::new(build_snapshot_denial(
-                ContinuitySnapshotDenialKind::MissingProllyClosure,
+            return Err(Box::new(build_checkpoint_denial(
+                CheckpointDenialKind::MissingProllyClosure,
                 &format!("Prolly subtree node {} missing or failed identity verification", node.node_ref),
             )));
         }
@@ -117,10 +117,10 @@ fn verify_prolly_closure(nodes: &[ProllyNodeObservation]) -> Result<(), Box<Cont
 
 pub(super) fn verify_mantle_cas_closure(
     blobs: &[MantleCasBlobObservation],
-) -> Result<Vec<String>, Box<ContinuitySnapshotDenial>> {
+) -> Result<Vec<String>, Box<CheckpointDenial>> {
     if blobs.is_empty() {
-        return Err(Box::new(build_snapshot_denial(
-            ContinuitySnapshotDenialKind::MissingMantleCasClosure,
+        return Err(Box::new(build_checkpoint_denial(
+            CheckpointDenialKind::MissingMantleCasClosure,
             "continuity snapshot requires at least one verified Mantle CAS blob",
         )));
     }
@@ -131,8 +131,8 @@ pub(super) fn verify_mantle_cas_closure(
             parse_blake3_ref(bao, "mantle-cas-bao-outboard-ref")?;
         }
         if !blob.is_present || !blob.is_blake3_verified || !blob.is_bao_verified {
-            return Err(Box::new(build_snapshot_denial(
-                ContinuitySnapshotDenialKind::MissingMantleCasClosure,
+            return Err(Box::new(build_checkpoint_denial(
+                CheckpointDenialKind::MissingMantleCasClosure,
                 &format!("Mantle CAS blob {} missing or failed BLAKE3/Bao verification", blob.blob_ref),
             )));
         }
@@ -146,16 +146,16 @@ pub(super) fn verify_mantle_cas_closure(
 fn verify_prolly_root_bound_in_core(
     plan: &molten_core::world_commit::RecordPlan,
     prolly_root_ref: &str,
-) -> Result<(), Box<ContinuitySnapshotDenial>> {
+) -> Result<(), Box<CheckpointDenial>> {
     let durable = plan.core.roots.iter().find(|r| r.kind() == molten_core::world_commit::RootKind::DurableState);
     match durable {
         Some(root) if root.as_str() == prolly_root_ref => Ok(()),
-        Some(root) => Err(Box::new(build_snapshot_denial(
-            ContinuitySnapshotDenialKind::ProllyRootMismatch,
+        Some(root) => Err(Box::new(build_checkpoint_denial(
+            CheckpointDenialKind::ProllyRootMismatch,
             &format!("durable-state root {} does not match prolly_root_ref {prolly_root_ref}", root.as_str()),
         ))),
-        None => Err(Box::new(build_snapshot_denial(
-            ContinuitySnapshotDenialKind::ProllyRootMismatch,
+        None => Err(Box::new(build_checkpoint_denial(
+            CheckpointDenialKind::ProllyRootMismatch,
             "world-commit core is missing RootKind::DurableState for Prolly root binding",
         ))),
     }
@@ -164,16 +164,16 @@ fn verify_prolly_root_bound_in_core(
 fn parse_blake3_ref(
     raw: &str,
     label: &str,
-) -> Result<molten_preserves_core::identity::ContentRef, Box<ContinuitySnapshotDenial>> {
+) -> Result<molten_preserves_core::identity::ContentRef, Box<CheckpointDenial>> {
     molten_preserves_core::identity::ContentRef::parse(raw).map_err(|err| {
-        Box::new(build_snapshot_denial(
-            ContinuitySnapshotDenialKind::InvalidContentRef,
+        Box::new(build_checkpoint_denial(
+            CheckpointDenialKind::InvalidContentRef,
             &format!("{label} must be canonical lowercase blake3 ref, got `{raw}`: {err}"),
         ))
     })
 }
 
-fn canonical_world_commit_core_value(core: &molten_core::world_commit::RevisionBase) -> preserves::IOValue {
+fn canonical_commit_core_value(core: &molten_core::world_commit::RevisionBase) -> preserves::IOValue {
     let parents = core.parents.iter().map(|p| molten_preserves_shell::string(p.as_str())).collect();
     let roots = core
         .roots
@@ -202,8 +202,8 @@ fn canonical_world_commit_core_value(core: &molten_core::world_commit::RevisionB
     ])
 }
 
-struct CaptureReceiptInput<'a> {
-    kind: ContinuitySnapshotKind,
+struct ReceiptBuildInput<'a> {
+    kind: CheckpointKind,
     namespace_id: &'a str,
     commit_ref: &'a str,
     prolly_root_ref: &'a str,
@@ -211,7 +211,7 @@ struct CaptureReceiptInput<'a> {
     retention_cohort_ref: &'a str,
 }
 
-fn canonical_capture_receipt_value(input: &CaptureReceiptInput<'_>) -> preserves::IOValue {
+fn canonical_receipt_value(input: &ReceiptBuildInput<'_>) -> preserves::IOValue {
     let blobs = input.mantle_blob_refs.iter().map(molten_preserves_shell::string).collect();
     molten_preserves_shell::record("continuity-world-commit-receipt-v1", vec![
         molten_preserves_shell::string(CONTINUITY_WORLD_COMMIT_RECEIPT_SCHEMA),
@@ -224,7 +224,7 @@ fn canonical_capture_receipt_value(input: &CaptureReceiptInput<'_>) -> preserves
     ])
 }
 
-pub(super) fn build_snapshot_denial(kind: ContinuitySnapshotDenialKind, detail: &str) -> ContinuitySnapshotDenial {
+pub(super) fn build_checkpoint_denial(kind: CheckpointDenialKind, detail: &str) -> CheckpointDenial {
     let value = molten_preserves_shell::record("continuity-world-commit-denial-v1", vec![
         molten_preserves_shell::string(CONTINUITY_WORLD_COMMIT_DENIAL_SCHEMA),
         field("kind", molten_preserves_shell::string(kind.as_str())),
@@ -237,7 +237,7 @@ pub(super) fn build_snapshot_denial(kind: ContinuitySnapshotDenialKind, detail: 
         )
         .into_string()
     });
-    ContinuitySnapshotDenial {
+    CheckpointDenial {
         kind,
         detail: detail.to_string(),
         receipt_ref,

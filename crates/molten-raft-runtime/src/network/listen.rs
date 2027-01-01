@@ -1,9 +1,9 @@
 //! Bind configuration and Iroh QUIC endpoint + peer egress/ingress bootstrapping for
-//! [`super::IrohRaftTransport`].
+//! [`super::IrohPeerTransport`].
 
-/// Explicit bind configuration for [`super::IrohRaftTransport::bind_with_relay_policy`].
+/// Explicit bind configuration for [`super::IrohPeerTransport::bind_with_relay_policy`].
 #[derive(Clone, Debug)]
-pub struct RaftTransportBindConfig<'a> {
+pub struct PeerTransportBindConfig<'a> {
     pub node_id: &'a str,
     pub bind_addr: std::net::SocketAddr,
     pub peer_addrs: &'a std::collections::BTreeMap<String, std::net::SocketAddr>,
@@ -14,7 +14,7 @@ pub struct RaftTransportBindConfig<'a> {
     pub shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
-/// Explicit direct-QUIC bind configuration for [`super::IrohRaftTransport::bind`].
+/// Explicit direct-QUIC bind configuration for [`super::IrohPeerTransport::bind`].
 #[derive(Clone, Debug)]
 pub struct DirectQuicConfig<'a> {
     pub node_id: &'a str,
@@ -25,13 +25,13 @@ pub struct DirectQuicConfig<'a> {
     pub shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
-impl super::IrohRaftTransport {
+impl super::IrohPeerTransport {
     /// Bind the local Iroh QUIC endpoint with direct-QUIC fast-path (`MeshRelayPolicy::Disabled`)
     /// and spawn ingress + per-peer pooled egress tasks.
     pub async fn bind(
         config: DirectQuicConfig<'_>,
-    ) -> Result<(Self, tokio::sync::mpsc::Receiver<crate::protocol::RuntimeFrame>), crate::member::RuntimeError> {
-        Self::bind_with_relay_policy(RaftTransportBindConfig {
+    ) -> Result<(Self, tokio::sync::mpsc::Receiver<crate::protocol::WireFrame>), crate::member::NodeError> {
+        Self::bind_with_relay_policy(PeerTransportBindConfig {
             node_id: config.node_id,
             bind_addr: config.bind_addr,
             peer_addrs: config.peer_addrs,
@@ -47,9 +47,9 @@ impl super::IrohRaftTransport {
     /// Bind the local Iroh QUIC endpoint with an explicit validated [`super::MeshRelayPolicy`] and
     /// bounded [`super::PeerPoolLimits`].
     pub async fn bind_with_relay_policy(
-        config: RaftTransportBindConfig<'_>,
-    ) -> Result<(Self, tokio::sync::mpsc::Receiver<crate::protocol::RuntimeFrame>), crate::member::RuntimeError> {
-        let RaftTransportBindConfig {
+        config: PeerTransportBindConfig<'_>,
+    ) -> Result<(Self, tokio::sync::mpsc::Receiver<crate::protocol::WireFrame>), crate::member::NodeError> {
+        let PeerTransportBindConfig {
             node_id,
             bind_addr,
             peer_addrs,
@@ -62,7 +62,7 @@ impl super::IrohRaftTransport {
         pool_limits.validate()?;
         const MAX_RAFT_TRANSPORT_PEERS: usize = 64;
         if peer_addrs.len() > MAX_RAFT_TRANSPORT_PEERS {
-            return Err(crate::member::RuntimeError::Transport(format!(
+            return Err(crate::member::NodeError::Transport(format!(
                 "raft transport peer count exceeds maximum: {} > {MAX_RAFT_TRANSPORT_PEERS}",
                 peer_addrs.len()
             )));
@@ -94,7 +94,7 @@ impl super::IrohRaftTransport {
         });
 
         let (ingress_tx, ingress_rx) =
-            tokio::sync::mpsc::channel::<crate::protocol::RuntimeFrame>(super::INGRESS_CHANNEL_CAPACITY);
+            tokio::sync::mpsc::channel::<crate::protocol::WireFrame>(super::INGRESS_CHANNEL_CAPACITY);
         tasks.push(super::io::spawn_ingress_loop(super::io::IngressLoopConfig {
             endpoint: endpoint.clone(),
             local_node_id: node_id.to_owned(),

@@ -5,7 +5,7 @@
 use super::*;
 
 #[test]
-fn octet_rule_rejects_direct_payload_pubkey_signature_verification() {
+fn rule_rejects_direct_payload_pubkey_signature_verification() {
     let fixture = r#"
         #[derive(serde::Deserialize)]
         pub struct SourceGateTrustPayload {
@@ -33,7 +33,7 @@ fn octet_rule_rejects_direct_payload_pubkey_signature_verification() {
 }
 
 #[test]
-fn octet_rule_rejects_aliased_destructured_and_self_method_pubkey_verification() {
+fn rule_rejects_aliased_destructured_and_self_method_pubkey_verification() {
     let aliased_fixture = r#"
         #[derive(Deserialize)]
         struct UntrustedDoc {
@@ -69,7 +69,7 @@ fn octet_rule_rejects_aliased_destructured_and_self_method_pubkey_verification()
 }
 
 #[test]
-fn octet_rule_rejects_pinned_root_constructor_wrapping_untrusted_payload_pubkey() {
+fn rule_rejects_pinned_root_constructor_wrapping_untrusted_payload_pubkey() {
     let bypass_fixture = r#"
         #[derive(serde::Deserialize)]
         struct UntrustedDoc {
@@ -105,7 +105,7 @@ fn octet_rule_rejects_pinned_root_constructor_wrapping_untrusted_payload_pubkey(
 }
 
 #[test]
-fn octet_rule_rejects_box_leak_to_static_pinned_trust_root() {
+fn rule_rejects_box_leak_to_static_pinned_trust_root() {
     let leak_fixture = r#"
         fn bound_box_leak_bypass(runtime_key: [u8; 32], raw: &[u8], verifier: &impl TrustSignatureVerifier) -> Result<(), ()> {
             let leaked: &'static [u8; 32] = Box::leak(Box::new(runtime_key));
@@ -142,7 +142,7 @@ fn octet_rule_rejects_box_leak_to_static_pinned_trust_root() {
 }
 
 #[test]
-fn octet_rule_passes_pinned_trust_root_noble_admit_core_and_ignores_comments_and_strings() {
+fn rule_passes_pinned_trust_root_noble_admit_core_and_ignores_comments_and_strings() {
     let clean_fixture = r##"
         // Regression note: never do verify_signature(&payload.pubkey, &payload.body, &payload.signature)
         /* Block comment: /* nested */ payload.pubkey.verify_strict(...) */
@@ -174,7 +174,7 @@ fn octet_rule_passes_pinned_trust_root_noble_admit_core_and_ignores_comments_and
 }
 
 #[test]
-fn octet_directory_scan_catches_bad_fixture_and_passes_clean_directory() {
+fn directory_scan_catches_bad_fixture_and_passes_clean_directory() {
     let root_path = std::env::temp_dir().join(format!(
         "molten-octet-selfref-test-{}-{}",
         std::process::id(),
@@ -217,7 +217,7 @@ fn octet_directory_scan_catches_bad_fixture_and_passes_clean_directory() {
 }
 
 #[test]
-fn octet_rule_fails_closed_when_lexer_or_parser_bounds_are_exceeded() {
+fn rule_fails_closed_when_lexer_or_parser_bounds_are_exceeded() {
     let oversized_tokens = ";".repeat(1_048_577);
     let token_report =
         scan_rust_sources_for_self_referential_pubkey(&[("fixtures/oversized_tokens.rs", &oversized_tokens)]);
@@ -263,7 +263,7 @@ fn octet_rule_fails_closed_when_lexer_or_parser_bounds_are_exceeded() {
 }
 
 #[test]
-fn octet_rule_passes_production_noble_admit_core_verifier_with_zero_findings() {
+fn rule_passes_production_noble_admit_core_verifier_with_zero_findings() {
     let noble_dir =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../molten-capability-authority-core/src/noble_admit_core");
     if let Ok(dir) = cap_std::fs::Dir::open_ambient_dir(&noble_dir, cap_std::ambient_authority()) {

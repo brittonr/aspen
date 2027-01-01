@@ -1,7 +1,7 @@
 //! Witnessed functional world commits binding `mantle-vcs` code/policy derivations to
 //! `FreshAdmission` world promotion.
 //!
-//! Pure functional core: binds a validated [`crate::world_commit::CanonicalWorldCommit`] to a
+//! Pure functional core: binds a validated [`crate::world_commit::CanonicalRevision`] to a
 //! content-addressed `mantle.vcs.commit-derivation.v1` code/policy derivation and an independently
 //! rechecked `FreshAdmission` witness (Basalt/UCAN live branch authority), emitting a canonical
 //! Preserves promotion record with deterministic BLAKE3 `promotion_digest`.
@@ -15,11 +15,11 @@ mod tests;
 pub use model::FreshAdmissionPort;
 pub use model::FreshAdmissionWitness;
 pub use model::MantleCodePolicyDerivation;
-pub use model::WitnessedFunctionalWorldCommit;
-pub use model::WitnessedWorldPromotionInput;
-pub use seal::build_witnessed_functional_world_commit;
+pub use model::WitnessedFunctionalRevision;
+pub use model::WitnessedPromotionInput;
+pub use seal::build_witnessed_functional_revision;
 pub use seal::promote_with_fresh_admission;
-pub use seal::verify_witnessed_functional_world_commit;
+pub use seal::verify_witnessed_functional_revision;
 
 /// Schema identifier for witnessed Derive-the-World functional commits.
 pub const DERIVE_WORLD_COMMIT_SCHEMA_V1: &str = "molten.derive-world-commit.v1";

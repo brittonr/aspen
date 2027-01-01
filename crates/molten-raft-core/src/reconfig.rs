@@ -30,7 +30,9 @@ mod rounds;
 mod types;
 
 pub use fault::ReconfigError;
+pub use logops::SnapshotSuffixPolicy;
 pub use machine::DynamicMembershipState;
+pub use machine::LearnerCatchUpPolicy;
 pub use machine::ProposeConfigRequest;
 pub use rebuild::CommittedRemovalAttestation;
 pub use rebuild::CommittedRemovalProof;

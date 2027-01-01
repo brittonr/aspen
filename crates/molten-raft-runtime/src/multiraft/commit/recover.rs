@@ -3,7 +3,7 @@
 
 use molten_raft_core::identity::ReplicaIdentity as _;
 
-pub(in super::super) struct RecoveredGroupRuntime {
+pub(in super::super) struct RecoveredGroupState {
     pub(in super::super) replica: molten_raft_core::model::ReplicaState,
     pub(in super::super) payloads: std::collections::BTreeMap<String, Vec<u8>>,
     pub(in super::super) snapshot_bytes: Option<Vec<u8>>,
@@ -19,10 +19,10 @@ pub(in super::super) fn apply_loaded_group_state(
     mut loaded: crate::storage::LoadedGroupState,
     initial_config: Option<&molten_raft_core::reconfig::MembershipConfig>,
     min_safe_voters: u32,
-    identity: &crate::naming::MoltenRaftIdentity,
-) -> Result<RecoveredGroupRuntime, super::super::types::MultiRaftRuntimeError> {
+    identity: &crate::naming::ClusterNodeIdentity,
+) -> Result<RecoveredGroupState, super::super::types::GroupHostError> {
     let Some(hard) = loaded.hard_state.take() else {
-        return Ok(RecoveredGroupRuntime {
+        return Ok(RecoveredGroupState {
             replica,
             payloads: loaded.payloads,
             snapshot_bytes: loaded.snapshot.map(|(_, bytes)| bytes),
@@ -51,7 +51,7 @@ pub(in super::super) fn apply_loaded_group_state(
         molten_raft_core::transition::validate_recovered_replica_state(&replica, identity)?;
     }
 
-    Ok(RecoveredGroupRuntime {
+    Ok(RecoveredGroupState {
         replica,
         payloads: loaded.payloads,
         snapshot_bytes,
@@ -63,12 +63,12 @@ fn reconstruct_dynamic_membership(
     loaded: &mut crate::storage::LoadedGroupState,
     initial_config: Option<&molten_raft_core::reconfig::MembershipConfig>,
     min_safe_voters: u32,
-) -> Result<(), super::super::types::MultiRaftRuntimeError> {
+) -> Result<(), super::super::types::GroupHostError> {
     let boundary = match loaded.snapshot_config.take() {
         Some(boundary) => boundary,
         None => {
             let init_cfg = initial_config.cloned().ok_or_else(|| {
-                super::super::types::MultiRaftRuntimeError::InvalidGroupConfig(
+                super::super::types::GroupHostError::InvalidGroupConfig(
                     "dynamic recovery requires initial or snapshot config boundary".to_owned(),
                 )
             })?;
@@ -95,8 +95,8 @@ fn reconstruct_dynamic_membership(
 
 fn rebuild_completed_requests_and_timer(
     replica: &mut molten_raft_core::model::ReplicaState,
-    identity: &crate::naming::MoltenRaftIdentity,
-) -> Result<(), super::super::types::MultiRaftRuntimeError> {
+    identity: &crate::naming::ClusterNodeIdentity,
+) -> Result<(), super::super::types::GroupHostError> {
     let window_floor = replica.last_applied.saturating_sub(replica.profile.request_retention_entries).saturating_add(1);
     let last_applied = replica.last_applied;
     let snapshot_completed = replica.snapshot.iter().flat_map(|snap| {
@@ -119,6 +119,6 @@ fn rebuild_completed_requests_and_timer(
             term: replica.current_term,
             sequence: replica.election_timer_sequence,
         })
-        .map_err(|err| crate::member::RuntimeError::Storage(format!("recovered timer ref: {err:?}")))?;
+        .map_err(|err| crate::member::NodeError::Storage(format!("recovered timer ref: {err:?}")))?;
     Ok(())
 }

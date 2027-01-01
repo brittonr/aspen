@@ -17,7 +17,7 @@ const FILE_COMPACTION_PERCENT: u8 = 66;
 const SMALL_FILE_CLEANUP_THRESHOLD: usize = 64;
 const MIN_COMPACTION_FILES: usize = 2;
 
-pub(super) struct MarbleBackend {
+pub(super) struct HeapStorage {
     pub(super) heap: ::marble::Marble,
     pub(super) profile: MarbleStoreProfile,
     pub(super) index: ::art::Art<u64, 32>,
@@ -28,14 +28,14 @@ pub(super) struct MarbleBackend {
     pub(super) is_poisoned: bool,
     pub(super) batches_since_maintenance: u32,
     /// The failure that poisoned the instance during scheduled maintenance.
-    pub(super) maintenance_failure: Option<ProllyPortError>,
+    pub(super) maintenance_failure: Option<StorageBoundaryError>,
 }
 
-impl MarbleBackend {
+impl HeapStorage {
     /// Open the heap and rebuild the index from its recovered objects.
     // r[impl aspen.marble_store.identity]
     // r[impl aspen.marble_store.art_index]
-    pub(super) fn open(directory: std::path::PathBuf, profile: MarbleStoreProfile) -> ProllyPortResult<Self> {
+    pub(super) fn open(directory: std::path::PathBuf, profile: MarbleStoreProfile) -> StorageBoundaryResult<Self> {
         if let Some(issue) = validate_store_profile(&profile).into_iter().next() {
             return Err(issue_error("prolly-marble-profile", &issue));
         }
@@ -64,9 +64,13 @@ impl MarbleBackend {
                 recovery.observe(object_id, &object);
             }
         }
-        let recovered = recovery
-            .finish()
-            .map_err(|issues| ProllyPortError::new("prolly-marble-recovery", format!("{issues:?}"), false))?;
+        let recovered = recovery.finish().map_err(|issues| {
+            StorageBoundaryError::new(
+                "prolly-marble-recovery",
+                format!("{issues:?}"),
+                crate::OutcomeCertainty::Definite,
+            )
+        })?;
         let mut index = ::art::Art::new();
         for (digest, object_id) in recovered.entries {
             index.insert(digest, object_id);
@@ -87,19 +91,19 @@ impl MarbleBackend {
         })
     }
 
-    pub(super) fn ensure_serving(&self) -> ProllyPortResult<()> {
+    pub(super) fn ensure_serving(&self) -> StorageBoundaryResult<()> {
         if self.is_poisoned {
             let detail = self.maintenance_failure.as_ref().map_or_else(
                 || "a write batch failed; reopen the store to recover".to_owned(),
                 |failure| format!("scheduled maintenance failed: {}; reopen the store to recover", failure.detail),
             );
-            return Err(ProllyPortError::new("prolly-marble-poisoned", detail, false));
+            return Err(StorageBoundaryError::new("prolly-marble-poisoned", detail, crate::OutcomeCertainty::Definite));
         }
         Ok(())
     }
 
     /// Read one block: the in-flight batch, then the cache, then the heap.
-    pub(super) fn read_block(&mut self, node_ref: &PageRef) -> ProllyPortResult<Option<Vec<u8>>> {
+    pub(super) fn read_block(&mut self, node_ref: &PageRef) -> StorageBoundaryResult<Option<Vec<u8>>> {
         self.ensure_serving()?;
         let Ok(digest) = digest_of_node_ref(node_ref) else {
             return Ok(None);
@@ -119,19 +123,25 @@ impl MarbleBackend {
         }
     }
 
-    pub(super) fn read_committed(&self, digest: &Digest, object_id: u64) -> ProllyPortResult<Vec<u8>> {
+    pub(super) fn read_committed(&self, digest: &Digest, object_id: u64) -> StorageBoundaryResult<Vec<u8>> {
         let object = self
             .heap
             .read(object_id)
             .map_err(|error| heap_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?
-            .ok_or_else(|| ProllyPortError::new("prolly-marble-corrupt", "an indexed object is missing", false))?;
+            .ok_or_else(|| {
+                StorageBoundaryError::new(
+                    "prolly-marble-corrupt",
+                    "an indexed object is missing",
+                    crate::OutcomeCertainty::Definite,
+                )
+            })?;
         let frame = decode_block_frame(&object, self.profile.max_object_bytes)
             .map_err(|issue| issue_error("prolly-marble-corrupt", &issue))?;
         if frame.digest != *digest {
-            return Err(ProllyPortError::new(
+            return Err(StorageBoundaryError::new(
                 "prolly-marble-corrupt",
                 "an object's digest differs from its index entry",
-                false,
+                crate::OutcomeCertainty::Definite,
             ));
         }
         Ok(frame.payload.to_vec())
@@ -139,7 +149,7 @@ impl MarbleBackend {
 
     /// Stage blocks as one crash-atomic marble batch.
     // r[impl aspen.marble_store.identity]
-    pub(super) fn stage_blocks(&mut self, blocks: &[EncodedBlock]) -> ProllyPortResult<()> {
+    pub(super) fn stage_blocks(&mut self, blocks: &[EncodedBlock]) -> StorageBoundaryResult<()> {
         self.ensure_serving()?;
         let mut requests = Vec::with_capacity(blocks.len());
         for block in blocks {
@@ -155,17 +165,29 @@ impl MarbleBackend {
                 let code = match issue {
                     MarbleStoreIssue::DigestCollision => "prolly-block-collision",
                     MarbleStoreIssue::ObjectIdExhausted => "prolly-marble-object-id-exhausted",
-                    _ => "prolly-marble-plan",
+                    MarbleStoreIssue::EmptyRange(_)
+                    | MarbleStoreIssue::OverlappingRanges
+                    | MarbleStoreIssue::ForeignObjectId(_)
+                    | MarbleStoreIssue::ZeroMaintenanceInterval
+                    | MarbleStoreIssue::ExecutorQueueOutOfBounds
+                    | MarbleStoreIssue::ReadCacheOutOfBounds
+                    | MarbleStoreIssue::ObjectBoundOutOfRange
+                    | MarbleStoreIssue::InvalidNodeRef
+                    | MarbleStoreIssue::PayloadTooLarge
+                    | MarbleStoreIssue::TruncatedFrame
+                    | MarbleStoreIssue::UnknownFrameVersion(_)
+                    | MarbleStoreIssue::InvalidCatalog(_)
+                    | MarbleStoreIssue::RecoveredDigestConflict => "prolly-marble-plan",
                 };
                 issue_error(code, &issue)
             },
         )?;
         for indexed in &plan.indexed {
             if self.read_committed(&indexed.digest, indexed.object_id)? != indexed.payload {
-                return Err(ProllyPortError::new(
+                return Err(StorageBoundaryError::new(
                     "prolly-block-collision",
                     "existing block bytes do not match identity",
-                    false,
+                    crate::OutcomeCertainty::Definite,
                 ));
             }
         }
@@ -198,34 +220,34 @@ impl MarbleBackend {
         written
     }
 
-    pub(super) fn read_root(&self, map_id: &str) -> ProllyPortResult<Option<PublishedProllyRoot>> {
+    pub(super) fn read_root(&self, map_id: &str) -> StorageBoundaryResult<Option<PublishedTreeRoot>> {
         self.ensure_serving()?;
-        super::super::store::validate_map_id(map_id)?;
+        super::super::store::validate_tree_id(map_id)?;
         self.catalog.heads.get(map_id).map(|head| super::super::store::decode_head(head)).transpose()
     }
 
     pub(super) fn compare_and_advance(
         &mut self,
         map_id: String,
-        expected: &ExpectedProllyRoot,
-        next: &PublishedProllyRoot,
-    ) -> ProllyPortResult<ProllyPublicationObservation> {
+        expected: &ExpectedTreeRoot,
+        next: &PublishedTreeRoot,
+    ) -> StorageBoundaryResult<PublicationObservation> {
         let observed = self.read_root(&map_id)?;
         if observed.as_ref() == Some(next) {
-            return Ok(ProllyPublicationObservation::AlreadyApplied);
+            return Ok(PublicationObservation::AlreadyApplied);
         }
         if !super::super::store::expected_matches(expected, observed.as_ref()) {
-            return Ok(ProllyPublicationObservation::Stale);
+            return Ok(PublicationObservation::Stale);
         }
         let mut catalog = self.catalog.clone();
         catalog.heads.insert(map_id, super::super::store::encode_head(next)?);
         catalog.retention_generation = catalog.retention_generation.saturating_add(1);
         self.write_catalog(catalog, MerklePortPhase::Publication)?;
-        Ok(ProllyPublicationObservation::Applied)
+        Ok(PublicationObservation::Applied)
     }
 
     /// Rewrite the catalog object as one batch, then adopt it.
-    pub(super) fn write_catalog(&mut self, next: MarbleCatalog, phase: MerklePortPhase) -> ProllyPortResult<()> {
+    pub(super) fn write_catalog(&mut self, next: MarbleCatalog, phase: MerklePortPhase) -> StorageBoundaryResult<()> {
         let bytes = encode_catalog(&next).map_err(|issue| issue_error("prolly-marble-catalog", &issue))?;
         let catalog_id = self.profile.layout.catalog_id();
         self.write_objects([(catalog_id, Some(bytes.as_slice()))], phase)?;
@@ -239,7 +261,7 @@ impl MarbleBackend {
         &mut self,
         objects: impl IntoIterator<Item = (u64, Option<&'a [u8]>)>,
         phase: MerklePortPhase,
-    ) -> ProllyPortResult<()> {
+    ) -> StorageBoundaryResult<()> {
         let written = self.heap.write_batch(objects);
         written.map_err(|error| {
             self.is_poisoned = true;
@@ -263,10 +285,10 @@ pub(super) fn heap_error(
     phase: MerklePortPhase,
     kind: MerklePortFailureKind,
     error: impl std::fmt::Display,
-) -> ProllyPortError {
-    crate::store::classified_port_error("prolly-marble", phase, kind, error)
+) -> StorageBoundaryError {
+    crate::storesession::classified_port_error("prolly-marble", phase, kind, error)
 }
 
-pub(super) fn issue_error(code: &'static str, issue: &MarbleStoreIssue) -> ProllyPortError {
-    ProllyPortError::new(code, format!("{issue:?}"), false)
+pub(super) fn issue_error(code: &'static str, issue: &MarbleStoreIssue) -> StorageBoundaryError {
+    StorageBoundaryError::new(code, format!("{issue:?}"), crate::OutcomeCertainty::Definite)
 }

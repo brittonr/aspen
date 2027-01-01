@@ -2,23 +2,20 @@
 
 struct WorkspaceScanCtx<'a> {
     root: &'a std::path::Path,
-    base_by_path: &'a std::collections::BTreeMap<String, molten_vcs_core::VcsTreeEntry>,
-    store: &'a crate::store::AspenVcsStore,
+    base_by_path: &'a std::collections::BTreeMap<String, molten_vcs_core::TreeEntry>,
+    store: &'a crate::store::AspenRepositoryStore,
     seen_paths: std::collections::BTreeSet<String>,
-    upserts: Vec<(String, molten_vcs_core::VcsTreeEntry)>,
+    upserts: Vec<(String, molten_vcs_core::TreeEntry)>,
 }
 
 pub(super) fn scan_and_stage_workspace_changes(
     dir: &std::path::Path,
     root: &std::path::Path,
-    base_by_path: &std::collections::BTreeMap<String, molten_vcs_core::VcsTreeEntry>,
-    store: &crate::store::AspenVcsStore,
+    base_by_path: &std::collections::BTreeMap<String, molten_vcs_core::TreeEntry>,
+    store: &crate::store::AspenRepositoryStore,
 ) -> Result<
-    (
-        std::collections::BTreeSet<String>,
-        std::collections::BTreeMap<String, molten_vcs_core::VcsTreeEntry>,
-    ),
-    crate::store::VcsStoreError,
+    (std::collections::BTreeSet<String>, std::collections::BTreeMap<String, molten_vcs_core::TreeEntry>),
+    crate::store::RepositoryStoreError,
 > {
     let mut ctx = WorkspaceScanCtx {
         root,
@@ -48,37 +45,37 @@ pub(super) fn scan_and_stage_workspace_changes(
         }
         stack.extend(subdirs.drain(..).rev());
     }
-    let upserts: std::collections::BTreeMap<String, molten_vcs_core::VcsTreeEntry> = ctx.upserts.into_iter().collect();
+    let upserts: std::collections::BTreeMap<String, molten_vcs_core::TreeEntry> = ctx.upserts.into_iter().collect();
     Ok((ctx.seen_paths, upserts))
 }
 
 fn read_sorted_non_symlink_dir(
     current_dir: &std::path::Path,
     depth: usize,
-) -> Result<Vec<std::fs::DirEntry>, crate::store::VcsStoreError> {
+) -> Result<Vec<std::fs::DirEntry>, crate::store::RepositoryStoreError> {
     if depth > crate::store::MAX_TRAVERSAL_DEPTH {
-        return Err(crate::store::VcsStoreError::Model(molten_vcs_core::VcsModelError::PayloadTooLarge {
+        return Err(crate::store::RepositoryStoreError::Model(molten_vcs_core::ModelError::PayloadTooLarge {
             kind: "workspace_depth".to_string(),
             actual: depth,
             max: crate::store::MAX_TRAVERSAL_DEPTH,
         }));
     }
-    let dir_meta = std::fs::symlink_metadata(current_dir).map_err(|err| crate::store::VcsStoreError::Io {
+    let dir_meta = std::fs::symlink_metadata(current_dir).map_err(|err| crate::store::RepositoryStoreError::Io {
         context: format!("symlink_metadata {}", current_dir.display()),
         message: err.to_string(),
     })?;
     if dir_meta.file_type().is_symlink() || !dir_meta.file_type().is_dir() {
-        return Err(crate::store::VcsStoreError::SymlinkRejected {
+        return Err(crate::store::RepositoryStoreError::SymlinkRejected {
             path: current_dir.display().to_string(),
         });
     }
     let mut entries: Vec<_> = std::fs::read_dir(current_dir)
-        .map_err(|err| crate::store::VcsStoreError::Io {
+        .map_err(|err| crate::store::RepositoryStoreError::Io {
             context: format!("read_dir {}", current_dir.display()),
             message: err.to_string(),
         })?
         .collect::<Result<Vec<_>, _>>()
-        .map_err(|err| crate::store::VcsStoreError::Io {
+        .map_err(|err| crate::store::RepositoryStoreError::Io {
             context: format!("read_dir entry {}", current_dir.display()),
             message: err.to_string(),
         })?;
@@ -89,9 +86,9 @@ fn read_sorted_non_symlink_dir(
 fn stage_workspace_file(
     path: &std::path::Path,
     ctx: &mut WorkspaceScanCtx<'_>,
-) -> Result<(), crate::store::VcsStoreError> {
+) -> Result<(), crate::store::RepositoryStoreError> {
     if ctx.seen_paths.len() >= molten_vcs_core::MAX_TREE_ENTRIES {
-        return Err(crate::store::VcsStoreError::Model(molten_vcs_core::VcsModelError::PayloadTooLarge {
+        return Err(crate::store::RepositoryStoreError::Model(molten_vcs_core::ModelError::PayloadTooLarge {
             kind: "tree_entries".to_string(),
             actual: ctx.seen_paths.len().saturating_add(1),
             max: molten_vcs_core::MAX_TREE_ENTRIES,
@@ -100,13 +97,13 @@ fn stage_workspace_file(
     let bytes = crate::store::read_regular_file_bounded(path, crate::store::MAX_BLOB_BYTES as u64, "workspace_file")?;
     let rel = path
         .strip_prefix(ctx.root)
-        .map_err(|err| crate::store::VcsStoreError::InvalidData {
+        .map_err(|err| crate::store::RepositoryStoreError::InvalidData {
             context: "strip workspace root".to_string(),
             message: err.to_string(),
         })?
         .to_string_lossy()
         .replace('\\', "/");
-    let digest = molten_vcs_core::VcsDigest::of_bytes(&bytes);
+    let digest = molten_vcs_core::ContentDigest::of_bytes(&bytes);
     let size_bytes = bytes.len() as u64;
     let is_unchanged = ctx
         .base_by_path
@@ -114,8 +111,8 @@ fn stage_workspace_file(
         .is_some_and(|base_entry| base_entry.blob_digest == digest && base_entry.size_bytes == size_bytes);
     if !is_unchanged {
         let stored = ctx.store.put_blob(&bytes)?;
-        let mode = ctx.base_by_path.get(&rel).map_or(molten_vcs_core::VcsFileMode::Regular, |e| e.mode);
-        let tree_entry = molten_vcs_core::VcsTreeEntry::new(rel.clone(), stored, mode, size_bytes)?;
+        let mode = ctx.base_by_path.get(&rel).map_or(molten_vcs_core::FileMode::Regular, |e| e.mode);
+        let tree_entry = molten_vcs_core::TreeEntry::new(rel.clone(), stored, mode, size_bytes)?;
         ctx.upserts.push((rel.clone(), tree_entry));
     }
     ctx.seen_paths.insert(rel);

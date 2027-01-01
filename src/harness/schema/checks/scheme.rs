@@ -4,7 +4,7 @@ pub(in super::super) fn validate_steel_execution_evidence(
     suite: &super::super::model::Suite,
     step: &crate::testbed::nucleus::CoreStep,
     position: usize,
-    decision: &crate::engine::AdmissionDecision,
+    decision: &crate::engine::GateDecision,
     runtime_events: &[preserves::IOValue],
 ) -> crate::failures::Result<()> {
     let actor = step.primary_actor();
@@ -93,7 +93,7 @@ fn validate_steel_execution_receipt(
             actor.id
         )));
     }
-    let operation = crate::testbed::nucleus::AdmissionRequest::from_step(step).action.as_str().to_string();
+    let operation = crate::testbed::nucleus::GateRequest::from_step(step).action.as_str().to_string();
     let receipt_operation =
         super::super::model::fields::required_record_string(&receipt[4], "operation", "Steel execution operation")?;
     if receipt_operation != operation {

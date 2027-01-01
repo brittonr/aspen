@@ -13,10 +13,10 @@ pub(super) fn requirement_map(
     requirements: &[RequirementInput],
 ) -> Result<alloc::collections::BTreeMap<String, RequirementInput>> {
     if requirements.is_empty() {
-        return Err(EvidenceError::invalid("traceability manifest requires requirements"));
+        return Err(KernelError::invalid("traceability manifest requires requirements"));
     }
     if requirements.len() > MAX_REQUIREMENTS {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "traceability requirement count {} exceeds bound {MAX_REQUIREMENTS}",
             requirements.len()
         )));
@@ -25,7 +25,7 @@ pub(super) fn requirement_map(
     for requirement in requirements {
         validate_requirement(requirement)?;
         if map.insert(requirement.id.clone(), requirement.clone()).is_some() {
-            return Err(EvidenceError::invalid(format!("duplicate traceability requirement {}", requirement.id)));
+            return Err(KernelError::invalid(format!("duplicate traceability requirement {}", requirement.id)));
         }
     }
     Ok(map)
@@ -33,7 +33,7 @@ pub(super) fn requirement_map(
 
 pub(super) fn coverage_map(coverage: &[CoverageInput]) -> Result<alloc::collections::BTreeMap<String, CoverageInput>> {
     if coverage.len() > MAX_COVERAGE_ITEMS {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "traceability coverage count {} exceeds bound {MAX_COVERAGE_ITEMS}",
             coverage.len()
         )));
@@ -42,7 +42,7 @@ pub(super) fn coverage_map(coverage: &[CoverageInput]) -> Result<alloc::collecti
     for entry in coverage {
         validate_text("coverage requirement", &entry.requirement_id)?;
         if map.insert(entry.requirement_id.clone(), entry.clone()).is_some() {
-            return Err(EvidenceError::invalid(format!(
+            return Err(KernelError::invalid(format!(
                 "duplicate traceability coverage entry {}",
                 entry.requirement_id
             )));
@@ -62,8 +62,8 @@ pub(super) fn entry_for_requirement(
     let negative = coverage.map(|entry| entry.negative.clone()).unwrap_or_default();
     let exemption = coverage.and_then(|entry| entry.exemption.clone());
     let mut sink = Sink::new(&mut diagnostics, MAX_TRACEABILITY_ENTRY_DIAGNOSTICS, ENTRY_DIAGNOSTICS);
-    validate_evidence_list("positive", &positive, require_receipt_backed, &mut sink)?;
-    validate_evidence_list("negative", &negative, require_receipt_backed, &mut sink)?;
+    validate_artifact_list("positive", &positive, require_receipt_backed, &mut sink)?;
+    validate_artifact_list("negative", &negative, require_receipt_backed, &mut sink)?;
     if let Some(exemption) = exemption.as_ref() {
         validate_exemption(exemption, &mut sink)?;
     }
@@ -118,8 +118,8 @@ pub(super) fn stale_coverage_entry(coverage: &CoverageInput) -> Result<Traceabil
     let mut diagnostics = Vec::with_capacity(MAX_STATUS_DIAGNOSTICS);
     let mut sink = Sink::new(&mut diagnostics, MAX_TRACEABILITY_ENTRY_DIAGNOSTICS, ENTRY_DIAGNOSTICS);
     sink.push("stale-requirement-id")?;
-    validate_evidence_list("positive", &coverage.positive, false, &mut sink)?;
-    validate_evidence_list("negative", &coverage.negative, false, &mut sink)?;
+    validate_artifact_list("positive", &coverage.positive, false, &mut sink)?;
+    validate_artifact_list("negative", &coverage.negative, false, &mut sink)?;
     if let Some(exemption) = coverage.exemption.as_ref() {
         validate_exemption(exemption, &mut sink)?;
     }
@@ -136,14 +136,14 @@ pub(super) fn stale_coverage_entry(coverage: &CoverageInput) -> Result<Traceabil
     })
 }
 
-fn validate_evidence_list(
+fn validate_artifact_list(
     label: &str,
-    evidence: &[VerificationEvidence],
+    evidence: &[VerificationArtifact],
     require_receipt_backed: bool,
     sink: &mut Sink<'_>,
 ) -> Result<()> {
     if evidence.len() > MAX_COVERAGE_ITEMS {
-        return Err(EvidenceError::invalid(format!(
+        return Err(KernelError::invalid(format!(
             "traceability {label} evidence count {} exceeds bound {MAX_COVERAGE_ITEMS}",
             evidence.len()
         )));
@@ -156,7 +156,7 @@ fn validate_evidence_list(
         // every item's fixed and per-ref diagnostics), so the artifact-ref bound is the only refusal
         // an item can raise.
         ensure_count_at_most(item.artifact_refs.len(), MAX_RECEIPT_REFS, "evidence artifact refs")?;
-        for diagnostic in evidence_item_diagnostics(label, item, require_receipt_backed, &mut receipt_refs)? {
+        for diagnostic in artifact_item_diagnostics(label, item, require_receipt_backed, &mut receipt_refs)? {
             sink.push(diagnostic)?;
         }
     }
@@ -164,9 +164,9 @@ fn validate_evidence_list(
 }
 
 /// Every stale diagnostic of one evidence item, in the order the gate reports them.
-fn evidence_item_diagnostics(
+fn artifact_item_diagnostics(
     label: &str,
-    item: &VerificationEvidence,
+    item: &VerificationArtifact,
     require_receipt_backed: bool,
     receipt_refs: &mut alloc::collections::BTreeSet<String>,
 ) -> Result<Vec<String>> {
@@ -210,7 +210,7 @@ fn evidence_item_diagnostics(
 
 fn receipt_diagnostics(
     label: &str,
-    item: &VerificationEvidence,
+    item: &VerificationArtifact,
     receipt_refs: &mut alloc::collections::BTreeSet<String>,
 ) -> Vec<String> {
     let mut found = Vec::new();

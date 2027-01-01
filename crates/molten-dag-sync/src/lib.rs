@@ -4,11 +4,6 @@
 #![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
-#![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "DAG-sync protocol names remain explicit at the product boundary"
-)]
 
 mod conformance;
 mod domain;

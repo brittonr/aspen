@@ -105,10 +105,10 @@ pub fn verify_release_promotion_octet_receipt(
     };
     let closure = decoded
         .as_ref()
-        .map(|value| crate::quality::verify_octet_source_closure(value, object_corpus_bytes, candidate_root))
+        .map(|value| crate::quality::verify_source_digest(value, object_corpus_bytes, candidate_root))
         .transpose()?;
-    let validation = crate::quality::validate_octet_candidate_source_gate(
-        &crate::quality::OctetSourceGateValidationInput {
+    let validation = crate::quality::verify_candidate_lint_check(
+        &crate::quality::SourceCheckValidationInput {
             consumer: RELEASE_PROMOTION_OCTET_CONSUMER.to_string(),
             subject_ref: subject_ref.to_string(),
             receipt_value: decoded,

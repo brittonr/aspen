@@ -4,16 +4,16 @@ use super::FreshAdmissionPort;
 
 const DERIVE_WORLD_COMMIT_DOMAIN_V1: &str = "molten.derive-world-commit.v1";
 
-/// Bind a [`CanonicalWorldCommit`] to a [`MantleCodePolicyDerivation`] and verified
+/// Bind a [`CanonicalRevision`] to a [`MantleCodePolicyDerivation`] and verified
 /// [`FreshAdmissionWitness`], checking causal parent continuity and emitting canonical Preserves.
 ///
 /// # Errors
 /// Fails closed if derivation, witness, causal parent continuity, or cutoff/migration digests are
 /// invalid.
 // r[impl aspen.w9.witnessed_world_commits]
-pub fn build_witnessed_functional_world_commit(
-    input: &super::WitnessedWorldPromotionInput<'_>,
-) -> molten_node_host::error::Result<super::WitnessedFunctionalWorldCommit> {
+pub fn build_witnessed_functional_revision(
+    input: &super::WitnessedPromotionInput<'_>,
+) -> molten_node_host::error::Result<super::WitnessedFunctionalRevision> {
     input.derivation.validate()?;
     input.witness.validate()?;
     super::model::validate_hex_64("prolly_cutoff_digest", input.prolly_cutoff_digest)?;
@@ -34,11 +34,11 @@ pub fn build_witnessed_functional_world_commit(
     let parent_commits = input.commit.core.parents.clone();
     let promotion_digest = compute_promotion_digest(input);
 
-    let value = encode_witnessed_commit_value(input, &promotion_digest);
+    let value = encode_witnessed_revision_value(input, &promotion_digest);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     let record_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
 
-    Ok(super::WitnessedFunctionalWorldCommit {
+    Ok(super::WitnessedFunctionalRevision {
         schema: super::DERIVE_WORLD_COMMIT_SCHEMA_V1.to_string(),
         commit_ref: input.commit.commit_ref.clone(),
         parent_commits,
@@ -59,21 +59,21 @@ pub fn build_witnessed_functional_world_commit(
     })
 }
 
-/// Promote a [`CanonicalWorldCommit`] by invoking an independent [`FreshAdmissionPort`] callback
-/// and sealing the resulting [`WitnessedFunctionalWorldCommit`].
+/// Promote a [`CanonicalRevision`] by invoking an independent [`FreshAdmissionPort`] callback
+/// and sealing the resulting [`WitnessedFunctionalRevision`].
 ///
 /// # Errors
 /// Fails closed if the witness callback denies admission or binding invariants fail.
 pub fn promote_with_fresh_admission<W: FreshAdmissionPort>(
     witness_port: &mut W,
-    commit: &crate::world_commit::CanonicalWorldCommit,
+    commit: &crate::world_commit::CanonicalRevision,
     derivation: &super::MantleCodePolicyDerivation,
     prolly_cutoff_digest: &str,
     cell_migration_digest: Option<&str>,
-) -> molten_node_host::error::Result<super::WitnessedFunctionalWorldCommit> {
+) -> molten_node_host::error::Result<super::WitnessedFunctionalRevision> {
     derivation.validate()?;
     let witness = witness_port.recheck_fresh_admission(commit, derivation)?;
-    build_witnessed_functional_world_commit(&super::WitnessedWorldPromotionInput {
+    build_witnessed_functional_revision(&super::WitnessedPromotionInput {
         commit,
         derivation,
         witness: &witness,
@@ -82,13 +82,13 @@ pub fn promote_with_fresh_admission<W: FreshAdmissionPort>(
     })
 }
 
-/// Verify a [`WitnessedFunctionalWorldCommit`] against its target [`CanonicalWorldCommit`].
+/// Verify a [`WitnessedFunctionalRevision`] against its target [`CanonicalRevision`].
 ///
 /// # Errors
 /// Fails closed on schema drift, commit mismatch, canonical byte drift, or tampered digest.
-pub fn verify_witnessed_functional_world_commit(
-    promoted: &super::WitnessedFunctionalWorldCommit,
-    expected_commit: &crate::world_commit::CanonicalWorldCommit,
+pub fn verify_witnessed_functional_revision(
+    promoted: &super::WitnessedFunctionalRevision,
+    expected_commit: &crate::world_commit::CanonicalRevision,
 ) -> molten_node_host::error::Result<()> {
     if promoted.schema != super::DERIVE_WORLD_COMMIT_SCHEMA_V1 {
         return Err(molten_node_host::error::Failure::invalid_harness(
@@ -127,8 +127,8 @@ pub fn verify_witnessed_functional_world_commit(
     Ok(())
 }
 
-fn encode_witnessed_commit_value(
-    input: &super::WitnessedWorldPromotionInput<'_>,
+fn encode_witnessed_revision_value(
+    input: &super::WitnessedPromotionInput<'_>,
     promotion_digest: &str,
 ) -> preserves::IOValue {
     let parents = &input.commit.core.parents;
@@ -165,7 +165,7 @@ fn encode_witnessed_commit_value(
     ])
 }
 
-fn compute_promotion_digest(input: &super::WitnessedWorldPromotionInput<'_>) -> String {
+fn compute_promotion_digest(input: &super::WitnessedPromotionInput<'_>) -> String {
     let parents = &input.commit.core.parents;
     let derivation = input.derivation;
     let witness = input.witness;

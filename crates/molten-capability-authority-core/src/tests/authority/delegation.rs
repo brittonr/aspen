@@ -6,8 +6,8 @@ use molten_preserves_core::model::*;
 use crate::delegation::*;
 use crate::tests::support::*;
 
-fn capabilities() -> Vec<Capability> {
-    vec![Capability {
+fn capabilities() -> Vec<Grant> {
+    vec![Grant {
         capability: "read".to_string(),
         scope: "catalog:public".to_string(),
         attenuation: "scoped".to_string(),
@@ -41,8 +41,8 @@ fn revocation(target_kind: &str, target_ref: &str, effective_at: u64) -> PackedV
     .expect("revocation value")
 }
 
-fn admission_input<'a>(context: &'a PackedValue, keys: &'a [String]) -> AuthorityAdmissionInput<'a> {
-    AuthorityAdmissionInput {
+fn admission_input<'a>(context: &'a PackedValue, keys: &'a [String]) -> ContextAdmissionInput<'a> {
+    ContextAdmissionInput {
         context_value: context,
         expected_principal_ref: "",
         requested_capability: "read",
@@ -69,7 +69,7 @@ fn denial(result: crate::denial::Result<impl core::fmt::Debug>) -> String {
 }
 
 /// The context of the parity table's `context` row (`src/authority/parity/authority.rs`).
-fn parity_context(capabilities: &[Capability], keys: &[String]) -> PackedValue {
+fn parity_context(capabilities: &[Grant], keys: &[String]) -> PackedValue {
     context_value(ContextValueInput {
         subject_ref: &test_ref("principal"),
         capabilities,
@@ -93,7 +93,7 @@ fn pinned(label: &str) -> &'static str {
 #[test]
 fn context_round_trips_and_its_identity_is_the_pinned_parity_ref() {
     let mut capabilities = capabilities();
-    capabilities.push(Capability {
+    capabilities.push(Grant {
         capability: "write:put".to_string(),
         scope: "*".to_string(),
         attenuation: "unattenuated".to_string(),
@@ -154,20 +154,20 @@ fn admission_passes_current_keys_and_denies_a_stale_key() {
     let keys = test_refs("key");
     let value = context(&keys);
     let principal = test_ref("principal");
-    let admitted = admit_authority(AuthorityAdmissionInput {
+    let admitted = admit_context(ContextAdmissionInput {
         expected_principal_ref: &principal,
         ..admission_input(&value, &keys)
     })
     .expect("admission");
     assert_eq!(admitted.decision, "pass");
     assert_eq!(admitted.receipt.receipt_ref, canonical_hash(&admitted.receipt.value));
-    let stale = admit_authority(AuthorityAdmissionInput {
+    let stale = admit_context(ContextAdmissionInput {
         expected_principal_ref: &principal,
         ..admission_input(&value, &test_refs("other-key"))
     })
     .expect("admission");
     assert_eq!(stale.decision, "fail");
-    let live = gatekeeper_resolve_live_ref(AuthorityAdmissionInput {
+    let live = gatekeeper_resolve_live_ref(ContextAdmissionInput {
         expected_principal_ref: &principal,
         ..admission_input(&value, &keys)
     })
@@ -189,7 +189,7 @@ fn cleanup_removes_only_assertions_bound_to_an_effective_assertion_bound_target(
     };
     let assertions = vec![bound(&target), bound(&test_ref("other")), string("unbound")];
     let (remaining, receipt) =
-        cleanup_for_revocation(&assertions, &revocation("authority-context", &target, 4), 4, bound_authority_ref)
+        cleanup_for_revocation(&assertions, &revocation("authority-context", &target, 4), 4, bound_principal_ref)
             .expect("cleanup");
     assert_eq!(remaining, assertions[1..].to_vec());
     assert_eq!(receipt.decision, "pass");

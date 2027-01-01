@@ -27,7 +27,7 @@ fn refs(resolution: &ShortIdResolution) -> (String, String, String) {
 }
 
 #[test]
-fn empty_catalog_denials_match_capture() {
+fn empty_registry_denials_match_capture() {
     let full = test_ref("full");
     let cases = [
         (

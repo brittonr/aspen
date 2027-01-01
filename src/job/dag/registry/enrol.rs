@@ -51,7 +51,7 @@ pub fn install_job_dag(
         .map(|reference| format!("missing stage dependency {reference}"))
         .collect::<Vec<_>>();
     let receipt_value =
-        super::super::facade::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
+        super::super::facade::outcomes::job_receipt_value(molten_job_dag_core::outcomes::WorkflowReceiptInput {
             operation: "install",
             decision: &install.decision,
             job_ref: Some(&dag.job_ref),

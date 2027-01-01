@@ -255,7 +255,7 @@ impl CommitAdapter for Adapter {
     }
 
     fn error(code: &'static str, detail: impl Into<String>) -> PortError {
-        PortError::new(code, detail, false)
+        PortError::new(code, detail, OutcomeCertainty::Known)
     }
 }
 

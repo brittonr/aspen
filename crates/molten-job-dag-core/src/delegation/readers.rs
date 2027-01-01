@@ -12,14 +12,14 @@ const WORKER_RECEIPT_ARITY: u64 = 13;
 const WORKER_SCHEDULE_RECEIPT_ARITY: u64 = 20;
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn parse_job_worker_result_value(value: &PackedValue) -> Result<JobWorkerResult> {
+pub fn parse_worker_result_value(value: &PackedValue) -> Result<WorkerResult> {
     let fields = top_record(value, "job-worker-result-v1", WORKER_RESULT_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_WORKER_RESULT_SCHEMA, "job worker result")?;
     let decision = record_string(&fields[1], "decision")?;
     validate_worker_decision(&decision)?;
     let checks = parse_checks(&fields[11])?;
     require_check(&checks, "canonical-result", "job worker result")?;
-    Ok(JobWorkerResult {
+    Ok(WorkerResult {
         result_ref: canonical_hash(value),
         decision,
         job_ref: record_ref(&fields[2], "job")?,
@@ -36,17 +36,17 @@ pub fn parse_job_worker_result_value(value: &PackedValue) -> Result<JobWorkerRes
 }
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn parse_job_worker_receipt_value(value: &PackedValue) -> Result<JobWorkerReceipt> {
+pub fn parse_worker_receipt_value(value: &PackedValue) -> Result<WorkerReceipt> {
     let fields = top_record(value, "job-worker-receipt-v1", WORKER_RECEIPT_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_WORKER_RECEIPT_SCHEMA, "job worker receipt")?;
     let operation = record_string(&fields[1], "operation")?;
     if operation != "worker-execute" {
-        return Err(JobDagError::rejected(format!("unsupported job worker receipt operation {operation}")));
+        return Err(WorkflowError::rejected(format!("unsupported job worker receipt operation {operation}")));
     }
     let decision = record_string(&fields[2], "decision")?;
     validate_worker_decision(&decision)?;
     require_check(&parse_checks(&fields[12])?, "canonical-receipt", "job worker receipt")?;
-    Ok(JobWorkerReceipt {
+    Ok(WorkerReceipt {
         receipt_ref: canonical_hash(value),
         decision,
         job_ref: record_optional_ref(&fields[3], "job")?,
@@ -62,7 +62,7 @@ pub fn parse_job_worker_receipt_value(value: &PackedValue) -> Result<JobWorkerRe
 }
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn parse_job_worker_schedule_receipt_value(value: &PackedValue) -> Result<JobWorkerScheduleReceipt> {
+pub fn parse_worker_schedule_receipt_value(value: &PackedValue) -> Result<WorkerScheduleReceipt> {
     let fields = top_record(value, "job-worker-schedule-receipt-v1", WORKER_SCHEDULE_RECEIPT_ARITY)?;
     require_schema(
         &fields[0],
@@ -71,12 +71,12 @@ pub fn parse_job_worker_schedule_receipt_value(value: &PackedValue) -> Result<Jo
     )?;
     let operation = record_string(&fields[1], "operation")?;
     if operation != "worker-schedule-local" {
-        return Err(JobDagError::rejected(format!("unsupported job worker schedule operation {operation}")));
+        return Err(WorkflowError::rejected(format!("unsupported job worker schedule operation {operation}")));
     }
     let decision = record_string(&fields[2], "decision")?;
     validate_decision(&decision)?;
     require_check(&parse_checks(&fields[19])?, "canonical-receipt", "job worker schedule receipt")?;
-    Ok(JobWorkerScheduleReceipt {
+    Ok(WorkerScheduleReceipt {
         receipt_ref: canonical_hash(value),
         operation,
         decision,

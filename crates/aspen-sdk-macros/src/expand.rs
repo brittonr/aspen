@@ -12,7 +12,7 @@ pub(crate) fn generate(
         Some(explicit) => explicit.clone(),
         None => crate::parse::derive_default_name(self_ty)?,
     };
-    let sdk = resolve_sdk_path(&args.sdk_path);
+    let sdk = resolve_runtime_path(&args.sdk_path);
     let inherent = build_inherent_impl(role, &component_name, &args.interfaces, &sdk, impl_block);
     let handler = build_handler_impl(&sdk, &sig, impl_block);
     let service = build_service_impl(role, &sdk, impl_block);
@@ -25,7 +25,7 @@ pub(crate) fn generate(
     })
 }
 
-fn resolve_sdk_path(sdk_path: &Option<syn::Path>) -> proc_macro2::TokenStream {
+fn resolve_runtime_path(sdk_path: &Option<syn::Path>) -> proc_macro2::TokenStream {
     match sdk_path {
         Some(path) => quote::quote! { #path },
         None => quote::quote! { ::aspen_sdk },

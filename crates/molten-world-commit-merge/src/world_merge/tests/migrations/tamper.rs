@@ -2,20 +2,16 @@ use super::fixture::*;
 use super::*;
 
 fn exercise_mutated_plan_denial(case: &'static str) {
-    let (request, memory) = fixture();
+    let (request, memory) = harness();
     let before_objects = memory.borrow().objects.clone();
     let before_heads = memory.borrow().heads.clone();
     let mut adapter = MigrationAdapter {
         case: "positive",
         calls: 0,
     };
-    let mut plan = prepare_world_merge_plan(
-        &mut MemoryPort(memory.clone()),
-        &mut adapter,
-        &mut MemoryPort(memory.clone()),
-        &request,
-    )
-    .expect("valid conversion plan");
+    let mut plan =
+        prepare_join_plan(&mut MemoryPort(memory.clone()), &mut adapter, &mut MemoryPort(memory.clone()), &request)
+            .expect("valid conversion plan");
     match case {
         "output" => {
             let JoinOutput::Generated(generated) = &mut plan.outputs[0].output else {
@@ -28,12 +24,12 @@ fn exercise_mutated_plan_denial(case: &'static str) {
         _ => panic!("unknown plan mutation"),
     }
     assert!(validate_world_merge_plan(&plan).is_err(), "mutated {case} plan validated");
-    let result = publish_world_merge(
+    let result = publish_join(
         &mut MemoryPort(memory.clone()),
         &mut MemoryPort(memory.clone()),
         &mut MemoryPort(memory.clone()),
         &mut MemoryPort(memory.clone()),
-        &WorldMergePublicationRequest {
+        &JoinPublicationRequest {
             plan: &plan,
             policy_ref: &request.profile.policy_ref,
         },

@@ -83,13 +83,13 @@ fn assert_install(case: &OpCase) {
     .expect("install request");
     let install_receipt = dispatch_value(case, &install_value);
     assert_eq!(install_receipt.decision, "pass");
-    let installed = crate::objects::list_artifacts(&case.root.join("registry"), Some("node-control-artifact"))
+    let installed = crate::objects::list_entries(&case.root.join("registry"), Some("node-control-artifact"))
         .expect("list installed artifacts");
     assert_eq!(installed.len(), 1);
 }
 
 fn assert_gate(case: &OpCase) {
-    let gate_value = crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("gate receipt");
+    let gate_value = crate::quality::synthetic_clean_lint_receipt_for_tests().expect("gate receipt");
     let gate_ref = super::super::super::store::storage::import_artifact(&case.root, &gate_value).expect("import gate");
     let gate_target =
         super::super::super::store::storage::local_ref("node-control-gate-target", "ops").expect("gate target");

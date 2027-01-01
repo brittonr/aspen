@@ -32,7 +32,7 @@ pub trait FabricEffectPort {
         &mut self,
         binding: &crate::fabric::CanonicalPortBinding,
         effect: &super::TypedEffectRequest,
-    ) -> crate::fabric::FabricPortResult<super::PortEffectOutput>;
+    ) -> crate::fabric::BoundaryResult<super::PortEffectOutput>;
 }
 
 impl<T: SystemExtensionExecutor + ?Sized> SystemExtensionExecutor for Box<T> {

@@ -40,24 +40,24 @@ fn request_response_installs_and_interprets() {
             .expect("next")
             .local_state
             .terminal,
-        ProtocolLocalTerminal::End
+        LocalTerminal::End
     ));
 }
 
 #[test]
 fn non_projectable_protocol_denies_install() {
-    let global = protocol_global_script_value(&[ProtocolCommInput {
+    let global = protocol_global_script_value(&[CommInput {
         from_role: "client".to_string(),
         to_role: "client".to_string(),
         label: "loop".to_string(),
         payload_tag: "loop".to_string(),
     }])
     .expect("global");
-    let manifest_value = protocol_manifest_value(&ProtocolManifestInput {
+    let manifest_value = protocol_manifest_value(&ExchangeManifestInput {
         protocol_id: "proto:bad".to_string(),
         roles: vec!["client".to_string()],
         labels: vec!["loop".to_string()],
-        payloads: vec![ProtocolPayloadInput {
+        payloads: vec![PayloadInput {
             tag: "loop".to_string(),
             schema_ref: test_ref("schema"),
         }],
@@ -77,7 +77,7 @@ fn wrong_label_and_missing_authority_deny_before_message() {
     let manifest_value = request_response_manifest_value().expect("manifest");
     let install = install_protocol_manifest_value(&manifest_value).expect("install");
     let client = start_protocol_session(&install, "client", "session:deny", auth(), resources()).expect("client");
-    let wrong = send_protocol_message(ProtocolSendInput {
+    let wrong = send_protocol_message(SendStepInput {
         state: client.value.clone(),
         to_role: "server".to_string(),
         label: "response".to_string(),
@@ -90,7 +90,7 @@ fn wrong_label_and_missing_authority_deny_before_message() {
     .expect("wrong label denial");
     assert_eq!(wrong.decision, "deny");
     assert!(wrong.message.is_none());
-    let missing_auth = send_protocol_message(ProtocolSendInput {
+    let missing_auth = send_protocol_message(SendStepInput {
         state: client.value,
         to_role: "server".to_string(),
         label: "request".to_string(),
@@ -112,7 +112,7 @@ fn protocol_endpoint_transition_core_accepts_and_rejects_projected_edges() {
     let send_request = &lifecycle.operations[0];
     let request_message = send_request.message.as_ref().expect("request message");
     let client1 = send_request.next_state.as_ref().expect("client next state");
-    let legal_send = evaluate_protocol_endpoint_transition(ProtocolEndpointTransitionInput {
+    let legal_send = evaluate_protocol_endpoint_transition(EndpointTransitionInput {
         operation: "send",
         prior: client0,
         peer: Some("server"),
@@ -124,7 +124,7 @@ fn protocol_endpoint_transition_core_accepts_and_rejects_projected_edges() {
     .expect("legal send transition");
     assert_eq!(legal_send.decision, "pass");
 
-    let wrong_peer = evaluate_protocol_endpoint_transition(ProtocolEndpointTransitionInput {
+    let wrong_peer = evaluate_protocol_endpoint_transition(EndpointTransitionInput {
         operation: "send",
         prior: client0,
         peer: Some("client"),
@@ -142,7 +142,7 @@ fn protocol_endpoint_transition_core_accepts_and_rejects_projected_edges() {
             .any(|diagnostic| diagnostic.contains(PROTOCOL_TRANSITION_SEND_MISMATCH))
     );
 
-    let wrong_label = evaluate_protocol_endpoint_transition(ProtocolEndpointTransitionInput {
+    let wrong_label = evaluate_protocol_endpoint_transition(EndpointTransitionInput {
         operation: "send",
         prior: client0,
         peer: Some("server"),
@@ -154,7 +154,7 @@ fn protocol_endpoint_transition_core_accepts_and_rejects_projected_edges() {
     .expect("wrong label transition");
     assert_eq!(wrong_label.decision, "deny");
 
-    let wrong_next = evaluate_protocol_endpoint_transition(ProtocolEndpointTransitionInput {
+    let wrong_next = evaluate_protocol_endpoint_transition(EndpointTransitionInput {
         operation: "send",
         prior: client0,
         peer: Some("server"),

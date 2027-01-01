@@ -73,7 +73,7 @@ fn octet_placeholder_and_fixture_gates_deny() {
     assert_eq!(gate.decision, "deny");
     assert!(has_diagnostic(&gate.diagnostics, "octet-gate-receipt-denied"));
 
-    let unbound = crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("unbound gate");
+    let unbound = crate::quality::synthetic_clean_lint_receipt_for_tests().expect("unbound gate");
     let unbound = verify(crate::codec::to_text(&unbound).expect("text").as_bytes());
     assert_eq!(unbound.decision, "deny", "a gate that binds no candidate corpus cannot promote it");
     assert!(has_diagnostic(&unbound.diagnostics, "octet-object-corpus-mismatch"));

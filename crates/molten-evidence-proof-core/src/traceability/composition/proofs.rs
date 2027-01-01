@@ -4,7 +4,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProofObligationInput {
+pub struct ObligationInput {
     pub id: String,
     pub class: String,
     pub subject_ref: String,
@@ -17,26 +17,26 @@ pub struct ProofObligationInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AggregateProofInput {
+pub struct AggregateInput {
     pub manifest_id: String,
     pub subject_ref: String,
     pub required_obligation_ids: Vec<String>,
-    pub obligations: Vec<ProofObligationInput>,
+    pub obligations: Vec<ObligationInput>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AggregateProofManifest<V = molten_preserves_core::model::PackedValue> {
+pub struct AggregateManifest<V = molten_preserves_core::model::PackedValue> {
     pub decision: String,
     pub manifest_id: String,
     pub subject_ref: String,
-    pub obligations: Vec<ProofObligationInput>,
+    pub obligations: Vec<ObligationInput>,
     pub diagnostics: Vec<String>,
     pub manifest_ref: String,
     pub value: V,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProofLayerInput {
+pub struct LayerInput {
     pub id: String,
     pub role: String,
     pub subject_ref: String,
@@ -47,16 +47,16 @@ pub struct ProofLayerInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LayeredProofInput {
+pub struct LayeredInput {
     pub subject_ref: String,
-    pub layers: Vec<ProofLayerInput>,
+    pub layers: Vec<LayerInput>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LayeredProofManifest<V = molten_preserves_core::model::PackedValue> {
+pub struct LayeredManifest<V = molten_preserves_core::model::PackedValue> {
     pub decision: String,
     pub subject_ref: String,
-    pub layers: Vec<ProofLayerInput>,
+    pub layers: Vec<LayerInput>,
     pub diagnostics: Vec<String>,
     pub manifest_ref: String,
     pub value: V,
@@ -90,14 +90,14 @@ pub struct DenyPathMatrix<V = molten_preserves_core::model::PackedValue> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProofReadback {
+pub struct VerificationReadback {
     pub decision: String,
-    pub entries: Vec<ProofReadbackEntry>,
+    pub entries: Vec<VerificationReadbackEntry>,
     pub caveats: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProofReadbackEntry {
+pub struct VerificationReadbackEntry {
     pub requirement_id: String,
     pub status: String,
     pub positive_receipt_refs: Vec<String>,
@@ -107,10 +107,10 @@ pub struct ProofReadbackEntry {
     pub caveats: Vec<String>,
 }
 
-impl<V> AggregateProofManifest<V> {
+impl<V> AggregateManifest<V> {
     /// The same manifest with its canonical value converted by `map`.
-    pub fn try_map_value<W, E>(self, map: impl FnOnce(V) -> Result<W, E>) -> Result<AggregateProofManifest<W>, E> {
-        Ok(AggregateProofManifest {
+    pub fn try_map_value<W, E>(self, map: impl FnOnce(V) -> Result<W, E>) -> Result<AggregateManifest<W>, E> {
+        Ok(AggregateManifest {
             decision: self.decision,
             manifest_id: self.manifest_id,
             subject_ref: self.subject_ref,
@@ -122,10 +122,10 @@ impl<V> AggregateProofManifest<V> {
     }
 }
 
-impl<V> LayeredProofManifest<V> {
+impl<V> LayeredManifest<V> {
     /// The same manifest with its canonical value converted by `map`.
-    pub fn try_map_value<W, E>(self, map: impl FnOnce(V) -> Result<W, E>) -> Result<LayeredProofManifest<W>, E> {
-        Ok(LayeredProofManifest {
+    pub fn try_map_value<W, E>(self, map: impl FnOnce(V) -> Result<W, E>) -> Result<LayeredManifest<W>, E> {
+        Ok(LayeredManifest {
             decision: self.decision,
             subject_ref: self.subject_ref,
             layers: self.layers,

@@ -35,8 +35,8 @@ fn key(id: &str, occurrence_sequence: u64) -> RunnableKey {
     }
 }
 
-fn context(profile: &AdmittedTimeProfile, generation: u64) -> ExtensionTimeContext {
-    ExtensionTimeContext::from_test_snapshot("test-service", generation, profile, Vec::new())
+fn context(profile: &AdmittedTimeProfile, generation: u64) -> ExtensionClockContext {
+    ExtensionClockContext::from_test_snapshot("test-service", generation, profile, Vec::new())
 }
 
 fn event_action(event: &Event) -> String {
@@ -82,7 +82,7 @@ impl SchedulerWakePort for Effects {
         &mut self,
         key: &RunnableKey,
         index: usize,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Prepared> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Prepared> {
         self.preparations += 1;
         match &mut self.concrete {
             ConcreteEffects::Live(port) => port.prepare(key, index).map(Prepared::Live),
@@ -93,12 +93,12 @@ impl SchedulerWakePort for Effects {
         &mut self,
         prepared: Prepared,
         committed: SchedulerWakeCommit<'_>,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<()> {
         let token = match &prepared {
             Prepared::Live((_, token)) | Prepared::Simulation(token) => *token,
         };
         if !committed.accepts(token) {
-            return Err(molten_transport_fabric::fabric::FabricPortError::capability(
+            return Err(molten_transport_fabric::fabric::BoundaryError::capability(
                 "test delivery token does not match committed occurrence",
             ));
         }

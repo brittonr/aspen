@@ -223,10 +223,10 @@ pub(super) fn observed_unix_seconds() -> molten::failures::Result<u64> {
 
 pub(super) fn open_store(
     state_root: &std::path::Path,
-) -> molten::failures::Result<molten::world_promotion::LocalWorldPromotionStore> {
+) -> molten::failures::Result<molten::world_promotion::LocalRolloutLedger> {
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
-    molten::world_promotion::LocalWorldPromotionStore::open(&storage)
+    molten::world_promotion::LocalRolloutLedger::open(&storage)
 }
 
 pub(super) fn reference_error(error: RolloutPointerError) -> molten::failures::Failure {

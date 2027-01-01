@@ -7,7 +7,7 @@ use super::decide::*;
 use crate::prelude::*;
 
 type Value = molten_preserves_core::model::PackedValue;
-type Result<T, E = crate::denial::ProtocolError> = crate::denial::Result<T, E>;
+type Result<T, E = crate::denial::KernelError> = crate::denial::Result<T, E>;
 type ShellDrainDecision = super::model::ShellDrainDecision;
 type ShellDrainInput = super::model::ShellDrainInput;
 

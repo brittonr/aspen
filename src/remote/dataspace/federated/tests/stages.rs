@@ -73,13 +73,11 @@ pub(super) fn run_disconnect_retraction_and_stale_fence(mesh: &mut FederatedMesh
     ));
     let is_stale_fenced = matches!(
         stale_err,
-        Err(FederatedShellError::Core(
-            molten_dataspace_core::federated::FederatedDataspaceError::StaleLeaseEpoch {
-                min_epoch: 2,
-                presented_epoch: 1,
-                ..
-            }
-        ))
+        Err(FederatedShellError::Core(molten_dataspace_core::federated::FederatedError::StaleLeaseEpoch {
+            min_epoch: 2,
+            presented_epoch: 1,
+            ..
+        }))
     );
     assert!(is_stale_fenced, "expected StaleLeaseEpoch, got {stale_err:?}");
     Ok((cleanup.retracted_keys.len(), is_stale_fenced))
@@ -96,9 +94,10 @@ pub(super) fn run_planted_negative_controls(mesh: &mut FederatedMeshHarness) -> 
     ));
     let is_cross_ns_denied = matches!(
         cross_ns_err,
-        Err(FederatedShellError::Core(
-            molten_dataspace_core::federated::FederatedDataspaceError::UnauthorizedOperation { action: "assert", .. }
-        ))
+        Err(FederatedShellError::Core(molten_dataspace_core::federated::FederatedError::UnauthorizedOperation {
+            action: "assert",
+            ..
+        }))
     );
     assert!(is_cross_ns_denied, "expected UnauthorizedOperation(assert), got {cross_ns_err:?}");
     assert_eq!(mesh.nodes["node-a"].state().assertions().len(), before_count);
@@ -122,7 +121,7 @@ pub(super) fn run_planted_negative_controls(mesh: &mut FederatedMeshHarness) -> 
     let is_over_depth_denied = matches!(
         over_depth_err,
         Err(FederatedShellError::Core(
-            molten_dataspace_core::federated::FederatedDataspaceError::InvalidInterestPattern { .. }
+            molten_dataspace_core::federated::FederatedError::InvalidInterestPattern { .. }
         ))
     );
     assert!(is_over_depth_denied, "expected InvalidInterestPattern, got {over_depth_err:?}");

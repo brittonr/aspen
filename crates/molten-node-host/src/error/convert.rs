@@ -31,8 +31,8 @@ impl From<molten_preserves_core::bounded::BoundError> for super::Failure {
     }
 }
 
-impl From<molten_dataspace_core::denial::DataspaceError> for super::Failure {
-    fn from(error: molten_dataspace_core::denial::DataspaceError) -> Self {
+impl From<molten_dataspace_core::denial::KernelError> for super::Failure {
+    fn from(error: molten_dataspace_core::denial::KernelError) -> Self {
         Self::from_kernel(error)
     }
 }

@@ -7,7 +7,7 @@ use super::support::*;
 // r[verify molten.world_faults.recovery]
 // r[verify molten.world_faults.receipt]
 #[test]
-fn full_harness_reopens_local_state_and_publishes_bounded_receipt_last() {
+fn full_runner_reopens_local_state_and_publishes_bounded_receipt_last() {
     let inventory = standard_chaos_mutation_manifest();
     let profile = standard_chaos_spec(TEST_SOURCE_REVISION).expect("fault profile");
     let workspace = tempfile::Builder::new().prefix("world-fault-restart-").tempdir().expect("process workspace");
@@ -36,7 +36,7 @@ fn full_harness_reopens_local_state_and_publishes_bounded_receipt_last() {
         events: events.clone(),
     };
 
-    let outcome = run_world_fault_conformance(&inventory, &profile, WorldFaultHarnessPorts {
+    let outcome = run_fault_conformance(&inventory, &profile, FaultHarnessAdapters {
         fault_control: &mut control,
         restart: &mut restart,
         durable_observation: &mut durable,
@@ -84,7 +84,7 @@ fn owner_core_misclassification_is_recorded_as_failure_without_shell_compensatio
         return_crossed_ref: false,
         events,
     };
-    let outcome = run_world_fault_conformance(&inventory, &profile, WorldFaultHarnessPorts {
+    let outcome = run_fault_conformance(&inventory, &profile, FaultHarnessAdapters {
         fault_control: &mut control,
         restart: &mut restart,
         durable_observation: &mut durable,
@@ -108,7 +108,7 @@ fn owner_core_misclassification_is_recorded_as_failure_without_shell_compensatio
     let mut subscriber = receipt.subscriber.observation.take().expect("subscriber observation");
     subscriber.checkpoint_after_restart.ordinal += 1;
     receipt.subscriber = evaluate_committed_listener(&profile.subscriber, Some(subscriber));
-    let changed = canonical_world_fault_receipt(&receipt, &profile).expect("changed failed receipt");
+    let changed = canonical_fault_receipt(&receipt, &profile).expect("changed failed receipt");
     assert_ne!(changed.record_ref, outcome.record.record_ref);
 }
 
@@ -142,7 +142,7 @@ fn receipt_port_cannot_cross_the_canonical_identity() {
         return_crossed_ref: true,
         events,
     };
-    let error = run_world_fault_conformance(&inventory, &profile, WorldFaultHarnessPorts {
+    let error = run_fault_conformance(&inventory, &profile, FaultHarnessAdapters {
         fault_control: &mut control,
         restart: &mut restart,
         durable_observation: &mut durable,

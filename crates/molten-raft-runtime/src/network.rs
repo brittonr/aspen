@@ -53,7 +53,7 @@ mod driver {
     #[cfg(all(feature = "no-reqwest", not(feature = "iroh-relay")))]
     pub(super) async fn bind_endpoint(
         req: BindEndpointRequest<'_>,
-    ) -> Result<BoundQuicSetup, crate::member::RuntimeError> {
+    ) -> Result<BoundQuicSetup, crate::member::NodeError> {
         noq_backend::bind_endpoint(
             req.node_id,
             req.bind_addr,
@@ -63,6 +63,16 @@ mod driver {
             req.pool_limits,
         )
         .await
+    }
+
+    impl QuicIncoming {
+        pub(in crate::network) async fn accept(self) -> Result<QuicConnection, crate::member::NodeError> {
+            let conn = self
+                .inner
+                .await
+                .map_err(|err| crate::member::NodeError::Transport(format!("accept incoming peer: {err}")))?;
+            Ok(QuicConnection { inner: conn })
+        }
     }
 }
 
@@ -93,12 +103,12 @@ const SNAPSHOT_IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 const CONTROL_CHANNEL_CAPACITY: usize = 256;
 const INGRESS_CHANNEL_CAPACITY: usize = 512;
 
-pub use endpoint::IrohRaftTransport;
+pub use endpoint::IrohPeerTransport;
 pub use framing::compute_compact_digest_ack;
 pub use framing::verify_compact_digest_ack;
 pub use lanes::PeerConnectionPool;
 pub use lanes::PeerPoolLimits;
 pub use lanes::TransportCounters;
-pub use listen::RaftTransportBindConfig;
+pub use listen::PeerTransportBindConfig;
 pub use proxy::MeshRelayPolicy;
 pub use proxy::validate_self_hosted_relay_url;

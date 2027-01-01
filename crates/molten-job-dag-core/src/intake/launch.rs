@@ -9,7 +9,7 @@ use crate::prelude::*;
 
 const EXECUTION_REQUEST_ARITY: u64 = 12;
 
-pub fn job_execution_request_value(input: ExecutionRequestValueInput<'_>) -> Result<PackedValue> {
+pub fn execution_request_value(input: ExecutionRequestValueInput<'_>) -> Result<PackedValue> {
     validate_ref(input.job_ref, "job execution request job ref")?;
     validate_ref(input.admission_ref, "job execution admission receipt ref")?;
     validate_node_ids(input.stage_ids)?;
@@ -41,14 +41,14 @@ pub fn job_execution_request_value(input: ExecutionRequestValueInput<'_>) -> Res
     ]))
 }
 
-pub fn parse_job_execution_request_value(value: &PackedValue) -> Result<JobExecutionRequest> {
+pub fn parse_execution_request_value(value: &PackedValue) -> Result<ExecutionRequest> {
     let fields = top_record(value, "job-execution-request-v1", EXECUTION_REQUEST_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_EXECUTION_REQUEST_SCHEMA, "job execution request")?;
     let checks = parse_checks(&fields[11])?;
     for required in ["admission-required", "target-state-only", "no-source-registry"] {
         require_check(&checks, required, "job execution request")?;
     }
-    Ok(JobExecutionRequest {
+    Ok(ExecutionRequest {
         request_ref: canonical_hash(value),
         job_ref: record_ref(&fields[1], "job")?,
         admission_ref: record_ref(&fields[2], "admission")?,

@@ -87,23 +87,18 @@ pub(super) fn decision_for(diagnostics: &[String]) -> &'static str {
 }
 
 pub(super) fn validate_text(label: &str, value: &str) -> Result<()> {
-    if value.trim().is_empty() {
-        Err(EvidenceError::invalid(format!("{label} must not be empty")))
-    } else {
-        Ok(())
-    }
+    crate::refs::require_non_empty(value, label)
 }
 
 pub(super) fn validate_decision(decision: &str) -> Result<()> {
     match decision {
         DECISION_PASS | DECISION_DENY => Ok(()),
-        other => Err(EvidenceError::invalid(format!("unsupported decision {other}"))),
+        other => Err(KernelError::invalid(format!("unsupported decision {other}"))),
     }
 }
 
 pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
-    crate::refs::validate_content_ref(reference)
-        .map_err(|error| EvidenceError::invalid(format!("invalid {label} ref {reference}: {}", error.nested())))
+    crate::refs::validate_labeled_ref(reference, label)
 }
 
 pub(super) fn validate_ref_list(label: &str, refs: &[String]) -> Result<()> {

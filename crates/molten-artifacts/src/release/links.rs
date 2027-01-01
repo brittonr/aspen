@@ -32,7 +32,7 @@ pub(in super::super) fn dependency_edge_value(input: DependencyEdgeInput<'_>) ->
 pub(in super::super) fn parse_dependency_edge_value(value: &IoValue) -> Result<ArtifactDependencyEdge> {
     let fields = value
         .collect_simple_record("artifact-dependency-edge-v1", Some(9))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-dependency-edge-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <artifact-dependency-edge-v1 ...>"))?;
     require_schema(&fields[0], molten_preserves_shell::ARTIFACT_DEPENDENCY_EDGE_SCHEMA, "artifact dependency edge")?;
     let checks = parse_checks(&fields[8])?;
     require_check(&checks, "direct-edge", "artifact dependency edge")?;
@@ -40,7 +40,7 @@ pub(in super::super) fn parse_dependency_edge_value(value: &IoValue) -> Result<A
     let required_record = simple_record(&required_value, "required", 1)?;
     let is_required = required_record[0]
         .as_boolean()
-        .ok_or_else(|| MoltenError::invalid_harness("artifact dependency edge required must be bool"))?;
+        .ok_or_else(|| Failure::invalid_harness("artifact dependency edge required must be bool"))?;
     Ok(ArtifactDependencyEdge {
         edge_ref: canonical_hash(value)?,
         source_ref: record_ref(&fields[1], "source")?,
@@ -81,9 +81,7 @@ pub(in super::super) fn validate_dependency_label(value: &str, field: &str) -> R
     if value.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_') {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!(
-            "{field} {value} must use lowercase ascii, digits, '-' or '_'"
-        )))
+        Err(Failure::invalid_harness(format!("{field} {value} must use lowercase ascii, digits, '-' or '_'")))
     }
 }
 

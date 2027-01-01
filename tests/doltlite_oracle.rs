@@ -17,7 +17,7 @@ fn live_doltlite_oracle_covers_normalized_positive_and_negative_cases() {
     let build_ref = std::env::var(BUILD_REF_ENV).expect("build ref");
     let adapter_ref = std::env::var(ADAPTER_REF_ENV).expect("adapter ref");
     let source = standard_source_descriptor(build_ref);
-    let mut oracle = DoltLiteProcessOracle::new(executable, workspace, source, adapter_ref).expect("oracle");
+    let mut oracle = DoltLiteRunner::new(executable, workspace, source, adapter_ref).expect("oracle");
 
     let forward = oracle
         .execute_case(&request(ExternalCaseKind::HistoryIndependentState, "history-forward", vec![0, 1]))
@@ -68,8 +68,8 @@ fn live_doltlite_oracle_covers_normalized_positive_and_negative_cases() {
     }
 }
 
-fn request(case: ExternalCaseKind, database_id: &str, mutation_order: Vec<usize>) -> OracleCaseRequest {
-    OracleCaseRequest {
+fn request(case: ExternalCaseKind, database_id: &str, mutation_order: Vec<usize>) -> ExternalCaseRequest {
+    ExternalCaseRequest {
         case,
         database_id: database_id.to_string(),
         branch: Some("main".to_string()),

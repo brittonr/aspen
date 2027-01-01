@@ -20,7 +20,7 @@ pub(super) const FEDERATED_VALUE_DECODE_LIMITS: molten_preserves_core::reader::D
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum FederatedShellError {
-    Core(molten_dataspace_core::federated::FederatedDataspaceError),
+    Core(molten_dataspace_core::federated::FederatedError),
     FrameTooLarge { actual: usize, max: usize },
     FrameCodec(String),
     UnknownPeerKey { peer_node: String },
@@ -53,8 +53,8 @@ impl std::fmt::Display for FederatedShellError {
 
 impl std::error::Error for FederatedShellError {}
 
-impl From<molten_dataspace_core::federated::FederatedDataspaceError> for FederatedShellError {
-    fn from(err: molten_dataspace_core::federated::FederatedDataspaceError) -> Self {
+impl From<molten_dataspace_core::federated::FederatedError> for FederatedShellError {
+    fn from(err: molten_dataspace_core::federated::FederatedError) -> Self {
         Self::Core(err)
     }
 }

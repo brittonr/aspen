@@ -7,7 +7,7 @@ use molten_preserves_core::model::*;
 use crate::prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceManifest {
+pub struct UnitManifest {
     pub manifest_ref: String,
     pub service_id: String,
     pub owner_authority_ref: String,
@@ -22,7 +22,7 @@ pub struct ServiceManifest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceDemand {
+pub struct UnitDemand {
     pub demand_ref: String,
     pub demand_id: String,
     pub service_id: String,
@@ -33,7 +33,7 @@ pub struct ServiceDemand {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceStatus {
+pub struct UnitStatus {
     pub status_ref: String,
     pub service_id: String,
     pub state: String,
@@ -49,7 +49,7 @@ pub struct ServiceStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceSupervisor {
+pub struct UnitSupervisor {
     pub supervisor_ref: String,
     pub supervisor_id: String,
     pub service_ids: Vec<String>,
@@ -60,7 +60,7 @@ pub struct ServiceSupervisor {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceLink {
+pub struct UnitLink {
     pub link_ref: String,
     pub supervisor_id: String,
     pub parent_service_id: String,
@@ -71,7 +71,7 @@ pub struct ServiceLink {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceMonitor {
+pub struct UnitMonitor {
     pub monitor_ref: String,
     pub monitor_id: String,
     pub service_id: String,
@@ -82,7 +82,7 @@ pub struct ServiceMonitor {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceRestartPolicy {
+pub struct UnitRestartPolicy {
     pub policy_ref: String,
     pub policy_id: String,
     pub max_attempts: u64,
@@ -93,7 +93,7 @@ pub struct ServiceRestartPolicy {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceRestartDecision {
+pub struct UnitRestartDecision {
     pub decision_ref: String,
     pub decision: String,
     pub service_id: String,
@@ -111,7 +111,7 @@ pub struct ServiceRestartDecision {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceLifecycleReceipt {
+pub struct UnitLifecycleReceipt {
     pub receipt_ref: String,
     pub operation: String,
     pub decision: String,
@@ -127,7 +127,7 @@ pub struct ServiceLifecycleReceipt {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceCleanupReceipt {
+pub struct UnitCleanupReceipt {
     pub receipt_ref: String,
     pub decision: String,
     pub service_id: String,
@@ -145,18 +145,18 @@ pub struct ServiceCleanupReceipt {
     pub value: PackedValue,
 }
 
-/// Any one service record, as [`super::parse_service_record`] classifies it.
+/// Any one service record, as [`super::parse_unit_record`] classifies it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum ServiceRecord {
-    Manifest(ServiceManifest),
-    Demand(ServiceDemand),
-    Status(ServiceStatus),
-    Supervisor(ServiceSupervisor),
-    Link(ServiceLink),
-    Monitor(ServiceMonitor),
-    RestartPolicy(ServiceRestartPolicy),
-    RestartDecision(ServiceRestartDecision),
-    LifecycleReceipt(ServiceLifecycleReceipt),
-    CleanupReceipt(ServiceCleanupReceipt),
+pub enum UnitRecord {
+    Manifest(UnitManifest),
+    Demand(UnitDemand),
+    Status(UnitStatus),
+    Supervisor(UnitSupervisor),
+    Link(UnitLink),
+    Monitor(UnitMonitor),
+    RestartPolicy(UnitRestartPolicy),
+    RestartDecision(UnitRestartDecision),
+    LifecycleReceipt(UnitLifecycleReceipt),
+    CleanupReceipt(UnitCleanupReceipt),
 }

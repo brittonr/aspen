@@ -47,8 +47,8 @@ pub(super) fn stage_memo_hit(
     }
     let output_refs = super::refs_for_values(&output_values)?;
     let cache_ref = crate::codec::canonical_hash(&hit.receipt_value)?;
-    let receipt_value =
-        super::super::super::facade::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
+    let receipt_value = super::super::super::facade::outcomes::job_receipt_value(
+        molten_job_dag_core::outcomes::WorkflowReceiptInput {
             operation: "memo-hit",
             decision: "pass",
             job_ref: Some(&input.dag.job_ref),
@@ -66,7 +66,8 @@ pub(super) fn stage_memo_hit(
                 ("memo-key-bound", "pass"),
                 ("policy-current-revalidation", "pass"),
             ],
-        })?;
+        },
+    )?;
     let node_id = input.node.id.clone();
     Ok(Some(super::super::super::JobStageRun {
         node_id,
@@ -100,8 +101,8 @@ pub(super) fn stage_memo_store(
     })?;
     let cache_ref = crate::codec::canonical_hash(&cache_put.receipt_value)?;
     let evidence_refs = vec![stage_receipt_ref, cache_ref.clone()];
-    let receipt_value =
-        super::super::super::facade::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
+    let receipt_value = super::super::super::facade::outcomes::job_receipt_value(
+        molten_job_dag_core::outcomes::WorkflowReceiptInput {
             operation: "stage",
             decision: "pass",
             job_ref: Some(&input.dag.job_ref),
@@ -119,6 +120,7 @@ pub(super) fn stage_memo_store(
                 ("stage-executed", "pass"),
                 ("memo-key-bound", "pass"),
             ],
-        })?;
+        },
+    )?;
     Ok(super::super::super::JobStageRun { receipt_value, ..stage })
 }

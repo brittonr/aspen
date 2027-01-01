@@ -6,13 +6,13 @@ use super::*;
 #[test]
 fn a_staging_commit_failure_after_possible_durability_does_not_mark_the_publication_unknown() {
     let plan = initial_plan();
-    let expected = ExpectedProllyRoot {
+    let expected = ExpectedTreeRoot {
         root_ref: None,
         generation: INITIAL_GENERATION,
     };
     let mut port = MemoryPort::new(UnknownMode::StagingCommitUnknown);
-    let receipt = publish_prolly_edit(&mut port, MAP_ID, &expected, &plan).expect("re-staged publication");
-    assert_eq!(receipt.status, ProllyPublicationStatus::Applied);
+    let receipt = publish_edit(&mut port, MAP_ID, &expected, &plan).expect("re-staged publication");
+    assert_eq!(receipt.status, PublicationStatus::Applied);
     assert!(port.staging_attempted, "the staging commit failed once and was re-staged");
     assert!(port.blocks.contains_key(plan.staged_blocks[0].node_ref.as_str()));
 }
@@ -22,13 +22,13 @@ fn a_staging_commit_failure_after_possible_durability_does_not_mark_the_publicat
 #[test]
 fn a_corrupt_readback_keeps_the_publication_unknown() {
     let plan = initial_plan();
-    let expected = ExpectedProllyRoot {
+    let expected = ExpectedTreeRoot {
         root_ref: None,
         generation: INITIAL_GENERATION,
     };
     let mut port = MemoryPort::new(UnknownMode::CorruptReadback);
-    let receipt = publish_prolly_edit(&mut port, MAP_ID, &expected, &plan).expect("unknown publication");
-    assert_eq!(receipt.status, ProllyPublicationStatus::Unknown);
+    let receipt = publish_edit(&mut port, MAP_ID, &expected, &plan).expect("unknown publication");
+    assert_eq!(receipt.status, PublicationStatus::Unknown);
 }
 
 /// Build a garbage collection plan with unreachable candidates.
@@ -57,7 +57,7 @@ fn plan_with_candidates() -> (IndexSnapshot, GcPlan) {
 fn a_stale_admission_against_an_advanced_head_refuses_the_deletion() {
     let (second, plan) = plan_with_candidates();
     let mut port = MemoryPort::new(UnknownMode::None);
-    let head = PublishedProllyRoot {
+    let head = PublishedTreeRoot {
         root: second.root.clone(),
         generation: FIRST_GENERATION,
     };
@@ -69,7 +69,7 @@ fn a_stale_admission_against_an_advanced_head_refuses_the_deletion() {
     assert_eq!(inventory.roots, plan.roots);
 
     // A later publication advances the head after the admission was built.
-    port.head = Some(PublishedProllyRoot {
+    port.head = Some(PublishedTreeRoot {
         root: MerkleRoot {
             schema: second.root.schema.clone(),
             profile_ref: second.root.profile_ref.clone(),
@@ -81,7 +81,7 @@ fn a_stale_admission_against_an_advanced_head_refuses_the_deletion() {
         generation: FIRST_GENERATION + 1,
     });
     port.retention_generation += 1;
-    let error = execute_prolly_gc(&mut port, &plan, &ProllyDeletionAdmission {
+    let error = execute_gc(&mut port, &plan, &DeletionAdmission {
         roots: plan.roots.clone(),
         pins: plan.pins.clone(),
         candidate_unreachable: plan.candidate_unreachable.clone(),
@@ -91,7 +91,7 @@ fn a_stale_admission_against_an_advanced_head_refuses_the_deletion() {
         retention_generation: inventory.retention_generation,
     })
     .expect_err("a stale admission refuses the deletion");
-    assert_eq!(error, ProllyServiceError::GcInventoryMismatch("published-roots-changed"));
+    assert_eq!(error, TreeEngineError::GcInventoryMismatch("published-roots-changed"));
     assert!(
         port.blocks.contains_key(plan.candidate_unreachable[0].as_str()),
         "the refused deletion left the candidate in place"
@@ -103,7 +103,7 @@ fn a_stale_admission_against_an_advanced_head_refuses_the_deletion() {
 fn the_blocks_staged_for_an_in_progress_publication_are_protected() {
     let (second, plan) = plan_with_candidates();
     let mut port = MemoryPort::new(UnknownMode::None);
-    port.head = Some(PublishedProllyRoot {
+    port.head = Some(PublishedTreeRoot {
         root: second.root.clone(),
         generation: FIRST_GENERATION,
     });
@@ -113,7 +113,7 @@ fn the_blocks_staged_for_an_in_progress_publication_are_protected() {
     let staged = plan.candidate_unreachable[0].clone();
     port.pin_blocks(std::slice::from_ref(&staged)).expect("pin the staged block");
     let inventory = port.retention_inventory().expect("inventory");
-    let error = execute_prolly_gc(&mut port, &plan, &ProllyDeletionAdmission {
+    let error = execute_gc(&mut port, &plan, &DeletionAdmission {
         roots: plan.roots.clone(),
         pins: plan.pins.clone(),
         candidate_unreachable: plan.candidate_unreachable.clone(),
@@ -123,6 +123,6 @@ fn the_blocks_staged_for_an_in_progress_publication_are_protected() {
         retention_generation: inventory.retention_generation,
     })
     .expect_err("a pinned block is protected");
-    assert_eq!(error, ProllyServiceError::GcInventoryMismatch("candidate-is-pinned"));
+    assert_eq!(error, TreeEngineError::GcInventoryMismatch("candidate-is-pinned"));
     assert!(port.blocks.contains_key(staged.as_str()), "the protected block survives the deletion");
 }

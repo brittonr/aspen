@@ -22,7 +22,7 @@ const MAX_AUTHORITY_BYTES: u64 = 65_536;
 pub(super) struct CurrentAuthority {
     pub(super) destination: super::ports::Shared,
     pub(super) issuer: ed25519_dalek::VerifyingKey,
-    pub(super) token: crate::capabilities_core::CapabilityToken,
+    pub(super) token: crate::capabilities_core::GrantToken,
     pub(super) signature: ed25519_dalek::Signature,
     pub(super) boundary: molten_core::world_replay::PlaybackSightingEdge,
     pub(super) receipts: Vec<preserves::IOValue>,
@@ -73,10 +73,10 @@ impl WorldReplayAdmissionPort for CurrentAuthority {
         &mut self,
         trace: &molten_core::world_replay::PlaybackTransitionTrail,
         capsule: &molten_core::world_replay::PlaybackPod,
-    ) -> crate::failures::Result<crate::world_replay::WorldReplayAdmissionObservation> {
+    ) -> crate::failures::Result<crate::world_replay::PlaybackAdmissionObservation> {
         let destination = self.destination.borrow();
         let (generation, revoked) = Self::revocations(&destination.node.root)?;
-        let proofset = crate::capabilities_core::CapabilityProofset {
+        let proofset = crate::capabilities_core::GrantProofset {
             holder_ref: self.token.holder_ref.clone(),
             session_ref: self.token.session_ref.clone(),
             context_ref: self.token.context_ref.clone(),
@@ -86,7 +86,7 @@ impl WorldReplayAdmissionPort for CurrentAuthority {
             revocation_refs: revoked,
             evidence_refs: Vec::new(),
         };
-        let request = crate::capabilities_core::CapabilityRequest {
+        let request = crate::capabilities_core::GrantRequest {
             holder_ref: self.token.holder_ref.clone(),
             session_ref: self.token.session_ref.clone(),
             context_ref: capsule.capsule_ref.clone(),
@@ -131,7 +131,7 @@ impl WorldReplayAdmissionPort for CurrentAuthority {
                 ),
             ]))?;
         self.receipts.push(admission.value);
-        Ok(crate::world_replay::WorldReplayAdmissionObservation {
+        Ok(crate::world_replay::PlaybackAdmissionObservation {
             observation_ref,
             trace_ref: trace.trace_ref.clone(),
             capsule_ref: capsule.capsule_ref.clone(),
@@ -151,8 +151,8 @@ impl WorldReplayAdmissionPort for CurrentAuthority {
 pub(super) fn execution_token(
     issuer: &ed25519_dalek::SigningKey,
     request: &molten_core::world_replay::PlaybackBlueprintRequest,
-) -> crate::failures::Result<(crate::capabilities_core::CapabilityToken, ed25519_dalek::Signature)> {
-    let token = crate::capabilities_core::CapabilityToken {
+) -> crate::failures::Result<(crate::capabilities_core::GrantToken, ed25519_dalek::Signature)> {
+    let token = crate::capabilities_core::GrantToken {
         token_kind: TOKEN_KIND.to_string(),
         issuer_ref: super::super::runtime::key_ref(&issuer.verifying_key()),
         holder_ref: super::super::runtime::reference("aspen qualification replay executor"),

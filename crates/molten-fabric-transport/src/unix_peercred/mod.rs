@@ -20,7 +20,7 @@ pub use self::framing::LocalUnixPeerCredClient;
 /// Typed fail-closed error returned by the async local `AF_UNIX` server/client adapter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum LocalUnixTransportError {
+pub enum LocalSocketError {
     PolicyDenied(Box<molten_transport_fabric::unix_peercred::CanonicalLocalPeerDenial>),
     Host(molten_node_host::zero_trust::unix_peercred::LocalUnixError),
     Io(String),
@@ -28,19 +28,19 @@ pub enum LocalUnixTransportError {
     UnexpectedStatusByte(u8),
 }
 
-impl LocalUnixTransportError {
+impl LocalSocketError {
     #[must_use]
     pub fn policy_issue(&self) -> Option<molten_core::fabric_transport::LocalPeerCredIssue> {
-        type HostError = molten_node_host::zero_trust::unix_peercred::LocalUnixError;
+        type HostFailure = molten_node_host::zero_trust::unix_peercred::LocalUnixError;
         match self {
             Self::PolicyDenied(denial) => Some(denial.issue),
-            Self::Host(HostError::Policy(issue)) => Some(*issue),
+            Self::Host(HostFailure::Policy(issue)) => Some(*issue),
             Self::Host(
-                HostError::PeerCredLookupFailed(_)
-                | HostError::ProcfsProvenanceUnavailable(_)
-                | HostError::PidReuseRaceDetected { .. }
-                | HostError::ListenerBindFailed(_)
-                | HostError::AcceptFailed(_),
+                HostFailure::PeerCredLookupFailed(_)
+                | HostFailure::ProcfsProvenanceUnavailable(_)
+                | HostFailure::PidReuseRaceDetected { .. }
+                | HostFailure::ListenerBindFailed(_)
+                | HostFailure::AcceptFailed(_),
             )
             | Self::Io(_)
             | Self::FrameTooLarge { .. }
@@ -49,7 +49,7 @@ impl LocalUnixTransportError {
     }
 }
 
-impl core::fmt::Display for LocalUnixTransportError {
+impl core::fmt::Display for LocalSocketError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::PolicyDenied(denial) => {
@@ -67,7 +67,7 @@ impl core::fmt::Display for LocalUnixTransportError {
     }
 }
 
-impl core::error::Error for LocalUnixTransportError {}
+impl core::error::Error for LocalSocketError {}
 
 /// Accepted local `AF_UNIX` stream that has passed both kernel `SO_PEERCRED` / provenance
 /// verification and explicit scoped capability proofset admission.
@@ -97,30 +97,29 @@ impl LocalUnixPeerCredServer {
     /// [`LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce`] before opening any socket.
     ///
     /// # Errors
-    /// Returns [`LocalUnixTransportError`] on policy denial or bind failure.
+    /// Returns [`LocalSocketError`] on policy denial or bind failure.
     // r[impl molten.fabric_transport.local_unix_peercred_transport]
     pub fn bind(
         socket_path: &std::path::Path,
         binding_kind: molten_core::fabric_transport::LocalListenerBindingKind,
         policy: molten_core::fabric_transport::LocalPeerAdmissionPolicy,
-    ) -> Result<Self, LocalUnixTransportError> {
+    ) -> Result<Self, LocalSocketError> {
         molten_transport_fabric::unix_peercred::preflight_local_listener_binding(binding_kind, policy.enforcement_mode)
-            .map_err(LocalUnixTransportError::PolicyDenied)?;
+            .map_err(LocalSocketError::PolicyDenied)?;
         if binding_kind != molten_core::fabric_transport::LocalListenerBindingKind::AfUnixPeerCred {
-            return Err(LocalUnixTransportError::Io(String::from(
-                "LocalUnixPeerCredServer binds AF_UNIX sockets only",
-            )));
+            return Err(LocalSocketError::Io(String::from("LocalUnixPeerCredServer binds AF_UNIX sockets only")));
         }
         molten_core::fabric_transport::validate_local_peer_policy(&policy).map_err(|issue| {
-            LocalUnixTransportError::PolicyDenied(Box::new(
-                molten_transport_fabric::unix_peercred::build_local_peer_denial(issue, issue.code()),
-            ))
+            LocalSocketError::PolicyDenied(Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(
+                issue,
+                issue.code(),
+            )))
         })?;
         molten_node_host::zero_trust::unix_peercred::validate_local_socket_parent_dir(socket_path)
-            .map_err(LocalUnixTransportError::Host)?;
+            .map_err(LocalSocketError::Host)?;
 
         let listener = tokio::net::UnixListener::bind(socket_path)
-            .map_err(|err| LocalUnixTransportError::Io(format!("bind {}: {err}", socket_path.display())))?;
+            .map_err(|err| LocalSocketError::Io(format!("bind {}: {err}", socket_path.display())))?;
         use std::os::unix::fs::PermissionsExt as _;
         let perms = std::fs::Permissions::from_mode(0o600);
         if let Err(err) = std::fs::set_permissions(socket_path, perms) {
@@ -128,7 +127,7 @@ impl LocalUnixPeerCredServer {
                 Ok(()) => String::new(),
                 Err(cleanup_err) => format!("; cleanup remove_file failed: {cleanup_err}"),
             };
-            return Err(LocalUnixTransportError::Io(format!(
+            return Err(LocalSocketError::Io(format!(
                 "failed to set 0600 mode on {}: {err}{cleanup_detail}",
                 socket_path.display()
             )));
@@ -147,18 +146,15 @@ impl LocalUnixPeerCredServer {
     /// before exposing the stream to application handlers.
     ///
     /// # Errors
-    /// Returns [`LocalUnixTransportError`] with the exact [`LocalPeerCredIssue`] variant on
+    /// Returns [`LocalSocketError`] with the exact [`LocalPeerCredIssue`] variant on
     /// denial, after transmitting a denial reply and closing the connection.
     // r[impl molten.fabric_transport.local_unix_peercred_transport]
     pub async fn accept_admitted(
         &self,
         provenance_port: &dyn PeerPidfdVerifierPort,
-    ) -> Result<AdmittedLocalUnixStream, LocalUnixTransportError> {
-        let (mut stream, _) = self
-            .listener
-            .accept()
-            .await
-            .map_err(|err| LocalUnixTransportError::Io(format!("accept failed: {err}")))?;
+    ) -> Result<AdmittedLocalUnixStream, LocalSocketError> {
+        let (mut stream, _) =
+            self.listener.accept().await.map_err(|err| LocalSocketError::Io(format!("accept failed: {err}")))?;
         let handshake = read_and_decode_handshake(&mut stream).await?;
         let observation = verify_peer_observation(&mut stream, handshake.socket_generation, provenance_port).await?;
         let admission = match molten_transport_fabric::unix_peercred::admit_local_unix_request(
@@ -169,7 +165,7 @@ impl LocalUnixPeerCredServer {
             Ok(admitted) => admitted,
             Err(denial) => {
                 framing::send_denial_reply_best_effort(&mut stream, &denial).await;
-                return Err(LocalUnixTransportError::PolicyDenied(denial));
+                return Err(LocalSocketError::PolicyDenied(denial));
             }
         };
         framing::write_admit_reply(&mut stream, &admission.receipt).await?;
@@ -180,7 +176,7 @@ impl LocalUnixPeerCredServer {
 #[cfg(unix)]
 async fn read_and_decode_handshake(
     stream: &mut tokio::net::UnixStream,
-) -> Result<molten_transport_fabric::unix_peercred::LocalUnixHandshakeFrame, LocalUnixTransportError> {
+) -> Result<molten_transport_fabric::unix_peercred::LocalUnixHandshakeFrame, LocalSocketError> {
     let max_bytes =
         usize::try_from(molten_transport_fabric::unix_peercred::MAX_LOCAL_UNIX_HANDSHAKE_BYTES).unwrap_or(8_192);
     let raw_handshake = match framing::read_bounded_frame(stream, max_bytes).await {
@@ -191,7 +187,7 @@ async fn read_and_decode_handshake(
                 "missing or malformed capability proofset frame",
             ));
             framing::send_denial_reply_best_effort(stream, &denial).await;
-            return Err(LocalUnixTransportError::PolicyDenied(denial));
+            return Err(LocalSocketError::PolicyDenied(denial));
         }
     };
     match molten_transport_fabric::unix_peercred::decode_local_unix_handshake(&raw_handshake) {
@@ -199,7 +195,7 @@ async fn read_and_decode_handshake(
         Err(issue) => {
             let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(issue, issue.code()));
             framing::send_denial_reply_best_effort(stream, &denial).await;
-            Err(LocalUnixTransportError::PolicyDenied(denial))
+            Err(LocalSocketError::PolicyDenied(denial))
         }
     }
 }
@@ -209,7 +205,7 @@ async fn verify_peer_observation(
     stream: &mut tokio::net::UnixStream,
     socket_generation: u64,
     provenance_port: &dyn PeerPidfdVerifierPort,
-) -> Result<molten_core::fabric_transport::LocalPeerCredentialObservation, LocalUnixTransportError> {
+) -> Result<molten_core::fabric_transport::LocalPeerCredentialObservation, LocalSocketError> {
     let cred_before = read_peer_cred(stream)?;
     let pid_before = cred_before.pid().and_then(|raw| u32::try_from(raw).ok());
     let observation = match molten_node_host::zero_trust::unix_peercred::build_local_peer_observation(
@@ -223,7 +219,7 @@ async fn verify_peer_observation(
         Err(molten_node_host::zero_trust::unix_peercred::LocalUnixError::Policy(issue)) => {
             let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(issue, issue.code()));
             framing::send_denial_reply_best_effort(stream, &denial).await;
-            return Err(LocalUnixTransportError::PolicyDenied(denial));
+            return Err(LocalSocketError::PolicyDenied(denial));
         }
         Err(host_err) => {
             let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(
@@ -231,7 +227,7 @@ async fn verify_peer_observation(
                 &host_err.to_string(),
             ));
             framing::send_denial_reply_best_effort(stream, &denial).await;
-            return Err(LocalUnixTransportError::Host(host_err));
+            return Err(LocalSocketError::Host(host_err));
         }
     };
     let cred_after = read_peer_cred(stream)?;
@@ -248,16 +244,16 @@ async fn verify_peer_observation(
             &err.to_string(),
         ));
         framing::send_denial_reply_best_effort(stream, &denial).await;
-        return Err(LocalUnixTransportError::Host(err));
+        return Err(LocalSocketError::Host(err));
     }
     Ok(observation)
 }
 
 #[cfg(unix)]
-fn read_peer_cred(stream: &tokio::net::UnixStream) -> Result<tokio::net::unix::UCred, LocalUnixTransportError> {
+fn read_peer_cred(stream: &tokio::net::UnixStream) -> Result<tokio::net::unix::UCred, LocalSocketError> {
     stream.peer_cred().map_err(|err| {
-        LocalUnixTransportError::Host(
-            molten_node_host::zero_trust::unix_peercred::LocalUnixError::PeerCredLookupFailed(err.to_string()),
-        )
+        LocalSocketError::Host(molten_node_host::zero_trust::unix_peercred::LocalUnixError::PeerCredLookupFailed(
+            err.to_string(),
+        ))
     })
 }

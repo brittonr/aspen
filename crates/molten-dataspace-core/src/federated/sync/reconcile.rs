@@ -117,7 +117,7 @@ pub struct PairReconcileReport {
     pub converged: bool,
 }
 
-impl FederatedDataspaceState {
+impl FederatedState {
     /// Computes the deterministic BLAKE3 fingerprint summary of all live assertions in `bounds`.
     pub fn range_summary(&self, bounds: &RangeBounds) -> RangeSummary {
         let entries = self.sorted_entries_in_range(bounds);
@@ -141,18 +141,14 @@ impl FederatedDataspaceState {
 
     /// Compares a remote peer's [`RangeSummary`] against local state and returns either
     /// `InSync`, a midpoint `Split` into two disjoint sub-ranges, or `TransferItems` at leaves.
-    pub fn reconcile_range_probe(
-        &self,
-        remote: &RangeSummary,
-        depth: u32,
-    ) -> Result<RangeDiffAction, FederatedDataspaceError> {
+    pub fn reconcile_range_probe(&self, remote: &RangeSummary, depth: u32) -> Result<RangeDiffAction, FederatedError> {
         let Ok(depth_usize) = usize::try_from(depth) else {
-            return Err(FederatedDataspaceError::ReconcileDepthExceeded {
+            return Err(FederatedError::ReconcileDepthExceeded {
                 max_depth: MAX_RECONCILE_DEPTH,
             });
         };
         if depth_usize > MAX_RECONCILE_DEPTH {
-            return Err(FederatedDataspaceError::ReconcileDepthExceeded {
+            return Err(FederatedError::ReconcileDepthExceeded {
                 max_depth: MAX_RECONCILE_DEPTH,
             });
         }
@@ -207,9 +203,9 @@ impl FederatedDataspaceState {
 
 /// Runs bounded range-based set reconciliation between two replicas until convergence.
 pub fn reconcile_pair_deterministic(
-    left: &mut FederatedDataspaceState,
-    right: &mut FederatedDataspaceState,
-) -> Result<PairReconcileReport, FederatedDataspaceError> {
+    left: &mut FederatedState,
+    right: &mut FederatedState,
+) -> Result<PairReconcileReport, FederatedError> {
     let mut report = PairReconcileReport::default();
     let left_d = left.anti_entropy_digest("left");
     let right_d = right.anti_entropy_digest("right");
@@ -263,10 +259,7 @@ pub fn reconcile_pair_deterministic(
     Ok(report)
 }
 
-fn sync_metadata_only(
-    source: &FederatedDataspaceState,
-    target: &mut FederatedDataspaceState,
-) -> Result<(), FederatedDataspaceError> {
+fn sync_metadata_only(source: &FederatedState, target: &mut FederatedState) -> Result<(), FederatedError> {
     let tombs = source.tombstones.values().cloned().collect();
     let fences = source.facet_sessions.iter().map(|(k, v)| (k.clone(), *v)).collect();
     let peer_fences = source.peer_retracted_through_epoch.iter().map(|(k, v)| (k.clone(), *v)).collect();

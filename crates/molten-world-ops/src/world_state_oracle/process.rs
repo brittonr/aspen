@@ -13,37 +13,35 @@ const ACCEPTED_EXIT_CODE: i32 = 0;
 const MAX_DATABASE_ID_BYTES: usize = 96;
 
 #[derive(Debug)]
-pub struct DoltLiteProcessOracle {
+pub struct DoltLiteRunner {
     executable: std::path::PathBuf,
     workspace: std::path::PathBuf,
     source: ExternalOriginDescriptor,
     adapter_ref: String,
 }
 
-impl DoltLiteProcessOracle {
+impl DoltLiteRunner {
     pub fn new(
         executable: std::path::PathBuf,
         workspace: std::path::PathBuf,
         source: ExternalOriginDescriptor,
         adapter_ref: String,
-    ) -> OraclePortResult<Self> {
+    ) -> ExternalPortResult<Self> {
         if !executable.is_absolute() || !workspace.is_absolute() {
-            return Err(OraclePortError::new(
+            return Err(ExternalPortError::known(
                 "oracle-path-not-absolute",
                 "oracle executable and workspace must be absolute",
-                false,
             ));
         }
         let issues = validate_source_descriptor(&source);
         if !issues.is_empty() {
-            return Err(OraclePortError::new(
+            return Err(ExternalPortError::known(
                 "oracle-source-denied",
                 format!("source descriptor denied: {issues:?}"),
-                false,
             ));
         }
         if !is_blake3_ref(&adapter_ref) {
-            return Err(OraclePortError::new("oracle-adapter-ref-invalid", "adapter reference is invalid", false));
+            return Err(ExternalPortError::known("oracle-adapter-ref-invalid", "adapter reference is invalid"));
         }
         Ok(Self {
             executable,
@@ -53,16 +51,16 @@ impl DoltLiteProcessOracle {
         })
     }
 
-    fn run_case(&self, request: &OracleCaseRequest) -> OraclePortResult<ParsedOracleOutput> {
+    fn run_case(&self, request: &ExternalCaseRequest) -> ExternalPortResult<ParsedRunnerOutput> {
         validate_request(request, self.source.bounds)?;
         let database = self.workspace.join(format!("{}.db", request.database_id));
         remove_if_present(&database)?;
         match request.case {
-            ExternalCaseKind::HistoryIndependentState => self.run_sql(&database, &state_script(request, true)),
+            ExternalCaseKind::HistoryIndependentState => self.run_sql(&database, &ledger_sql(request, true)),
             ExternalCaseKind::BranchIsolation => self.run_sql(&database, &branch_script(request)),
             ExternalCaseKind::ReaderSafeGarbageCollection => self.run_sql(&database, &gc_script(request)),
             ExternalCaseKind::ExactFormatReopen => {
-                self.run_sql(&database, &state_script(request, true))?;
+                self.run_sql(&database, &ledger_sql(request, true))?;
                 self.run_sql(&database, &read_script(ExternalOutcome::Applied))
             }
             ExternalCaseKind::DetachedRead => self.run_detached_case(&database, request),
@@ -78,7 +76,7 @@ impl DoltLiteProcessOracle {
             | ExternalCaseKind::TamperedStorage
             | ExternalCaseKind::WrongFormatRejected
             | ExternalCaseKind::MalformedSerialization
-            | ExternalCaseKind::IdentityOverclaimRejected => Ok(ParsedOracleOutput {
+            | ExternalCaseKind::IdentityOverclaimRejected => Ok(ParsedRunnerOutput {
                 branch: request.branch.clone(),
                 rows: Vec::new(),
                 outcome: ExternalOutcome::Unsupported,
@@ -92,11 +90,11 @@ impl DoltLiteProcessOracle {
     fn run_detached_case(
         &self,
         database: &std::path::Path,
-        request: &OracleCaseRequest,
-    ) -> OraclePortResult<ParsedOracleOutput> {
+        request: &ExternalCaseRequest,
+    ) -> ExternalPortResult<ParsedRunnerOutput> {
         let first = self.run_sql(database, &detached_setup_script(request))?;
         let commit_ref = first.commit_ref.ok_or_else(|| {
-            OraclePortError::new("oracle-detached-commit-missing", "setup did not emit a commit", true)
+            ExternalPortError::unknown("oracle-detached-commit-missing", "setup did not emit a commit")
         })?;
         let qualified = std::path::PathBuf::from(format!("{}/{}", database.display(), commit_ref));
         let mut output = self.run_sql(&qualified, &read_script(ExternalOutcome::ReadOnly))?;
@@ -107,20 +105,19 @@ impl DoltLiteProcessOracle {
     fn run_expected_denial(
         &self,
         database: &std::path::Path,
-        request: &OracleCaseRequest,
-    ) -> OraclePortResult<ParsedOracleOutput> {
+        request: &ExternalCaseRequest,
+    ) -> ExternalPortResult<ParsedRunnerOutput> {
         let script = denial_script(request.case, request);
         let output = self.execute(database, &script)?;
         let stderr = String::from_utf8_lossy(&output.stderr.bytes).to_string();
         let expected = expected_denial_needle(request.case);
         if output.disposition == bounded_exec::Disposition::Succeeded || !stderr.contains(expected) {
-            return Err(OraclePortError::new(
+            return Err(ExternalPortError::known(
                 "oracle-denial-mismatch",
                 format!("expected denial containing {expected:?}, got {stderr:?}"),
-                false,
             ));
         }
-        Ok(ParsedOracleOutput {
+        Ok(ParsedRunnerOutput {
             branch: request.branch.clone(),
             rows: Vec::new(),
             outcome: ExternalOutcome::Rejected,
@@ -130,23 +127,24 @@ impl DoltLiteProcessOracle {
         })
     }
 
-    fn run_sql(&self, database: &std::path::Path, script: &str) -> OraclePortResult<ParsedOracleOutput> {
+    fn run_sql(&self, database: &std::path::Path, script: &str) -> ExternalPortResult<ParsedRunnerOutput> {
         let output = self.execute(database, script)?;
         if output.completion != bounded_exec::Completion::Exited
             || output.disposition != bounded_exec::Disposition::Succeeded
         {
-            return Err(OraclePortError::new(
-                "oracle-process-failed",
-                String::from_utf8_lossy(&output.stderr.bytes).to_string(),
-                output.completion != bounded_exec::Completion::Exited,
-            ));
+            let detail = String::from_utf8_lossy(&output.stderr.bytes).to_string();
+            return Err(if output.completion == bounded_exec::Completion::Exited {
+                ExternalPortError::known("oracle-process-failed", detail)
+            } else {
+                ExternalPortError::unknown("oracle-process-failed", detail)
+            });
         }
         parse_output(&output.stdout.bytes)
     }
 
-    fn execute(&self, database: &std::path::Path, script: &str) -> OraclePortResult<bounded_exec::ExecutionOutput> {
+    fn execute(&self, database: &std::path::Path, script: &str) -> ExternalPortResult<bounded_exec::ExecutionOutput> {
         let policy = bounded_exec::OutcomePolicy::new(vec![ACCEPTED_EXIT_CODE], true, true)
-            .map_err(|error| OraclePortError::new("oracle-outcome-policy-invalid", format!("{error:?}"), false))?;
+            .map_err(|error| ExternalPortError::known("oracle-outcome-policy-invalid", format!("{error:?}")))?;
         bounded_exec::run(bounded_exec::RunRequest {
             command: bounded_exec::CommandSpec {
                 program: self.executable.clone(),
@@ -173,13 +171,13 @@ impl DoltLiteProcessOracle {
             termination_scope: bounded_exec::TerminationScope::ProcessGroup,
             outcome_policy: policy,
         })
-        .map_err(|error| OraclePortError::new("oracle-process-mechanism", format!("{error:?}"), false))
+        .map_err(|error| ExternalPortError::known("oracle-process-mechanism", format!("{error:?}")))
     }
 }
 
-impl SemanticStateOracle for DoltLiteProcessOracle {
+impl SemanticStateOracle for DoltLiteRunner {
     // r[impl molten.world_state_oracle.boundary]
-    fn execute_case(&mut self, request: &OracleCaseRequest) -> OraclePortResult<ExternalSighting> {
+    fn execute_case(&mut self, request: &ExternalCaseRequest) -> ExternalPortResult<ExternalSighting> {
         let parsed = self.run_case(request)?;
         build_external_observation(&self.source, ExternalSightingInput {
             adapter_ref: self.adapter_ref.clone(),
@@ -190,11 +188,11 @@ impl SemanticStateOracle for DoltLiteProcessOracle {
             backend_root: parsed.backend_root,
             diagnostics: parsed.diagnostics,
         })
-        .map_err(|issues| OraclePortError::new("oracle-observation-denied", format!("{issues:?}"), false))
+        .map_err(|issues| ExternalPortError::known("oracle-observation-denied", format!("{issues:?}")))
     }
 }
 
-struct ParsedOracleOutput {
+struct ParsedRunnerOutput {
     branch: Option<String>,
     rows: Vec<SemanticLedgerRow>,
     outcome: ExternalOutcome,
@@ -203,26 +201,26 @@ struct ParsedOracleOutput {
     commit_ref: Option<String>,
 }
 
-fn validate_request(request: &OracleCaseRequest, bounds: ExternalBounds) -> OraclePortResult<()> {
+fn validate_request(request: &ExternalCaseRequest, bounds: ExternalBounds) -> ExternalPortResult<()> {
     if !is_safe_database_id(&request.database_id) {
-        return Err(OraclePortError::new("oracle-database-id-invalid", "database id is invalid", false));
+        return Err(ExternalPortError::known("oracle-database-id-invalid", "database id is invalid"));
     }
     if request.rows.len() > bounds.max_rows || request.mutation_order.len() != request.rows.len() {
-        return Err(OraclePortError::new("oracle-case-bound", "row or mutation-order bound is invalid", false));
+        return Err(ExternalPortError::known("oracle-case-bound", "row or mutation-order bound is invalid"));
     }
     let mut seen = vec![false; request.rows.len()];
     for index in &request.mutation_order {
         let Some(slot) = seen.get_mut(*index) else {
-            return Err(OraclePortError::new("oracle-mutation-order", "mutation index is out of range", false));
+            return Err(ExternalPortError::known("oracle-mutation-order", "mutation index is out of range"));
         };
         if *slot {
-            return Err(OraclePortError::new("oracle-mutation-order", "mutation index is duplicated", false));
+            return Err(ExternalPortError::known("oracle-mutation-order", "mutation index is duplicated"));
         }
         *slot = true;
     }
     for row in &request.rows {
         if row.key.is_empty() || row.key.len() > bounds.max_key_bytes || row.value.len() > bounds.max_value_bytes {
-            return Err(OraclePortError::new("oracle-row-bound", "semantic row is invalid", false));
+            return Err(ExternalPortError::known("oracle-row-bound", "semantic row is invalid"));
         }
     }
     Ok(())
@@ -234,17 +232,17 @@ pub(super) fn is_safe_database_id(value: &str) -> bool {
         && value.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }
 
-fn remove_if_present(path: &std::path::Path) -> OraclePortResult<()> {
+fn remove_if_present(path: &std::path::Path) -> ExternalPortResult<()> {
     match std::fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(OraclePortError::new("oracle-cleanup-failed", error.to_string(), false)),
+        Err(error) => Err(ExternalPortError::known("oracle-cleanup-failed", error.to_string())),
     }
 }
 
-fn parse_output(bytes: &[u8]) -> OraclePortResult<ParsedOracleOutput> {
+fn parse_output(bytes: &[u8]) -> ExternalPortResult<ParsedRunnerOutput> {
     let text = std::str::from_utf8(bytes)
-        .map_err(|error| OraclePortError::new("oracle-output-utf8", error.to_string(), false))?;
+        .map_err(|error| ExternalPortError::known("oracle-output-utf8", error.to_string()))?;
     let mut branch = None;
     let mut rows = Vec::with_capacity(64);
     let mut outcome = ExternalOutcome::Applied;
@@ -269,7 +267,7 @@ fn parse_output(bytes: &[u8]) -> OraclePortResult<ParsedOracleOutput> {
         })
         .collect();
     rows.sort();
-    Ok(ParsedOracleOutput {
+    Ok(ParsedRunnerOutput {
         branch: branch.map(str::to_string),
         rows,
         outcome,
@@ -279,11 +277,11 @@ fn parse_output(bytes: &[u8]) -> OraclePortResult<ParsedOracleOutput> {
     })
 }
 
-fn parse_outcome(value: &str) -> OraclePortResult<ExternalOutcome> {
+fn parse_outcome(value: &str) -> ExternalPortResult<ExternalOutcome> {
     match value {
         "applied" => Ok(ExternalOutcome::Applied),
         "equal-state" => Ok(ExternalOutcome::EqualState),
         "read-only" => Ok(ExternalOutcome::ReadOnly),
-        _ => Err(OraclePortError::new("oracle-outcome-unknown", value.to_string(), false)),
+        _ => Err(ExternalPortError::known("oracle-outcome-unknown", value.to_string())),
     }
 }

@@ -14,8 +14,8 @@ pub use transitions::*;
 use super::wire::*;
 
 type Value = molten_preserves_core::model::PackedValue;
-type ProtocolError = crate::denial::ProtocolError;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
+type KernelError = crate::denial::KernelError;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
 
 const PROTOCOL_FACADE_GENERATION_RECEIPT_SCHEMA: &str = "molten.protocol.facade-generation-receipt.v1";
 const PROTOCOL_FACADE_GENERATION_RECEIPT_FIELDS: u64 = 13;
@@ -29,14 +29,14 @@ pub const FACADE_NON_CLAIM_CHORUS: &str = "no-chorus-compatibility";
 pub const FACADE_NON_CLAIM_JSON: &str = "no-serde-json-protocol-identity";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolFacadeGenerationInput {
+pub struct FacadeGenerationInput {
     pub install_receipt: Value,
     pub generator_ref: String,
     pub artifact_ref: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolFacadeGenerationReceipt {
+pub struct FacadeGenerationReceipt {
     pub receipt_ref: String,
     pub decision: String,
     pub manifest_ref: String,
@@ -53,12 +53,10 @@ pub struct ProtocolFacadeGenerationReceipt {
 }
 
 /// Binds a generated facade artifact to the install receipt, its registries, and its endpoints.
-pub fn generate_protocol_facade_receipt(
-    input: ProtocolFacadeGenerationInput,
-) -> Result<ProtocolFacadeGenerationReceipt> {
+pub fn generate_facade_receipt(input: FacadeGenerationInput) -> Result<FacadeGenerationReceipt> {
     crate::rules::require_ref(&input.generator_ref, "protocol facade generator ref")?;
     crate::rules::require_ref(&input.artifact_ref, "protocol facade artifact ref")?;
-    let install = super::admit::parse_protocol_install_receipt(&input.install_receipt)?;
+    let install = super::admit::parse_install_receipt(&input.install_receipt)?;
     let registries = &install.registries;
     let role_registry_ref = canonical_hash(&super::admit::registry_value("role-registry", &registries.roles));
     let label_registry_ref = canonical_hash(&super::admit::registry_value("label-registry", &registries.labels));
@@ -83,10 +81,10 @@ pub fn generate_protocol_facade_receipt(
         generator_ref: input.generator_ref,
         artifact_ref: input.artifact_ref,
         diagnostics,
-        non_claims: protocol_facade_non_claims(),
+        non_claims: facade_non_claims(),
     };
     let value = generation_receipt_value(&facts)?;
-    Ok(ProtocolFacadeGenerationReceipt {
+    Ok(FacadeGenerationReceipt {
         receipt_ref: canonical_hash(&value),
         decision: facts.decision,
         manifest_ref: facts.manifest_ref,
@@ -118,7 +116,7 @@ struct GenerationFacts {
     non_claims: Vec<String>,
 }
 
-pub fn parse_protocol_facade_generation_receipt(value: &Value) -> Result<ProtocolFacadeGenerationReceipt> {
+pub fn parse_facade_generation_receipt(value: &Value) -> Result<FacadeGenerationReceipt> {
     let fields = simple_record(
         value,
         "protocol-facade-generation-receipt-v1",
@@ -132,7 +130,7 @@ pub fn parse_protocol_facade_generation_receipt(value: &Value) -> Result<Protoco
     let decision = record_string(&fields[1], "decision")?;
     crate::rules::validate_gate_decision(&decision, "protocol facade generation decision")?;
     let endpoint_refs = parse_ref_sequence(&fields[7], "endpoints")?;
-    Ok(ProtocolFacadeGenerationReceipt {
+    Ok(FacadeGenerationReceipt {
         receipt_ref: canonical_hash(value),
         decision,
         manifest_ref: record_ref(&fields[2], "manifest")?,
@@ -150,7 +148,7 @@ pub fn parse_protocol_facade_generation_receipt(value: &Value) -> Result<Protoco
 }
 
 /// The endpoint refs of an install receipt, in role order.
-pub fn install_endpoint_refs(install: &super::kinds::ProtocolInstallReceipt) -> Vec<String> {
+pub fn install_endpoint_refs(install: &super::kinds::InstallReceipt) -> Vec<String> {
     install.endpoints.iter().map(|endpoint| endpoint.endpoint_ref.clone()).collect()
 }
 
@@ -205,7 +203,7 @@ fn generation_checks(decision: &str) -> Vec<Value> {
     .collect()
 }
 
-fn protocol_facade_non_claims() -> Vec<String> {
+fn facade_non_claims() -> Vec<String> {
     [
         FACADE_NON_CLAIM_AUTHORITY,
         FACADE_NON_CLAIM_POLICY,

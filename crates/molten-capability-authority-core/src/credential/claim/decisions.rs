@@ -16,7 +16,7 @@ const ADMISSION_SCOPE_FIELD: usize = 9;
 const ADMISSION_FIELD_COUNT: u64 = 17;
 
 // r[impl molten.claim_authority.capability_profile]
-pub fn capability_request(input: RequestInput<'_>) -> Result<crate::credential::tokens::CapabilityRequest> {
+pub fn grant_request(input: RequestInput<'_>) -> Result<crate::credential::tokens::GrantRequest> {
     validate_ref(input.holder_ref, "claim holder ref")?;
     validate_ref(input.session_ref, "claim session ref")?;
     validate_ref(input.context_ref, "claim context ref")?;
@@ -24,7 +24,7 @@ pub fn capability_request(input: RequestInput<'_>) -> Result<crate::credential::
     validate_text("claim kind", input.claim_kind)?;
     validate_refs(input.policy_refs, "claim policy ref")?;
     validate_refs(input.resource_refs, "claim resource ref")?;
-    Ok(crate::credential::tokens::CapabilityRequest {
+    Ok(crate::credential::tokens::GrantRequest {
         holder_ref: String::from(input.holder_ref),
         session_ref: String::from(input.session_ref),
         context_ref: String::from(input.context_ref),

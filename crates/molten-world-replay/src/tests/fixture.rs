@@ -7,12 +7,12 @@ pub(super) const MEMBER_BYTES: u64 = 8;
 pub(super) const EXPECTED_TRANSITIONS: usize = 2;
 pub(super) const ADMISSION_GENERATION: u64 = 7;
 
-pub(super) struct Fixture {
+pub(super) struct Harness {
     pub request: PlaybackBlueprintRequest,
-    pub commits: Vec<molten_world_commit_merge::world_commit::CanonicalWorldCommit>,
+    pub commits: Vec<molten_world_commit_merge::world_commit::CanonicalRevision>,
 }
 
-pub(super) fn fixture(kind: PlaybackProfileKind) -> Fixture {
+pub(super) fn harness(kind: PlaybackProfileKind) -> Harness {
     let profile_ref = SnapshotProfileRef::new(digest("replay-profile")).expect("profile ref");
     let cohort_ref = (kind == PlaybackProfileKind::Opaque)
         .then(|| SnapshotCohortRef::new(digest("opaque-cohort")).expect("cohort ref"));
@@ -62,7 +62,7 @@ pub(super) fn fixture(kind: PlaybackProfileKind) -> Fixture {
         non_claims: playback_non_claims(),
     };
     capsule.capsule_ref = identify_playback_capsule(&capsule).expect("capsule identity");
-    Fixture {
+    Harness {
         request: PlaybackBlueprintRequest {
             supported_profile_refs: vec![capsule.profile.profile_ref.as_str().to_string()],
             trace,
@@ -76,12 +76,12 @@ pub(super) fn fixture(kind: PlaybackProfileKind) -> Fixture {
     }
 }
 
-pub(super) fn payloads(capsule: &PlaybackPod) -> Vec<WorldReplayMemberPayload> {
+pub(super) fn payloads(capsule: &PlaybackPod) -> Vec<PlaybackMemberPayload> {
     let member_len = usize::try_from(MEMBER_BYTES).expect("fixture member length");
     capsule
         .members
         .iter()
-        .map(|member| WorldReplayMemberPayload {
+        .map(|member| PlaybackMemberPayload {
             object_ref: member.object_ref.clone(),
             bytes: vec![0; member_len],
         })
@@ -104,14 +104,14 @@ fn canonical_commit(
     profile: &SnapshotProfile,
     parents: Vec<WorldCommitRef>,
     label: &str,
-) -> molten_world_commit_merge::world_commit::CanonicalWorldCommit {
+) -> molten_world_commit_merge::world_commit::CanonicalRevision {
     let roots = profile
         .kind
         .required_roots()
         .iter()
         .map(|kind| RevisionRootRef::parse(*kind, digest(&format!("{label}-{}", kind.as_str()))).expect("root"))
         .collect();
-    molten_world_commit_merge::world_commit::canonical_world_commit(
+    molten_world_commit_merge::world_commit::canonical_revision(
         &RevisionBase {
             version: RevisionVersion::V1,
             profile: profile.clone(),
@@ -126,9 +126,9 @@ fn canonical_commit(
 
 fn transition_trace(
     profile: PlaybackProfile,
-    initial: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
-    first: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
-    second: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
+    initial: &molten_world_commit_merge::world_commit::CanonicalRevision,
+    first: &molten_world_commit_merge::world_commit::CanonicalRevision,
+    second: &molten_world_commit_merge::world_commit::CanonicalRevision,
 ) -> PlaybackTransitionTrail {
     PlaybackTransitionTrail {
         schema: WORLD_TRANSITION_TRACE_SCHEMA.to_string(),

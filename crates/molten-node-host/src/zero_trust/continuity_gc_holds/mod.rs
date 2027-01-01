@@ -2,7 +2,7 @@
 //! `cap-std` capability-rooted storage and `molten-retention-core::continuity_holds`.
 //!
 //! Wires directly to `molten_retention_core::continuity_holds::VerifiedRetentionAuthorityWitness`
-//! (minted strictly via `admit_retention_authority` + `RetentionAuthorityVerifierPort`) — zero
+//! (minted strictly via `admit_hold_authority` + `RetentionAuthorityVerifierPort`) — zero
 //! duplicate witness types and zero raw caller-asserted authority booleans.
 // r[impl molten.world_commit.continuity_snapshot_retention]
 // r[impl molten.world_commit.mantle_cas_gc_root_coordination]
@@ -62,13 +62,13 @@ pub struct SnapshotHoldInput {
 }
 
 /// Capability-rooted host coordinator managing Continuity GC-root manifests (`onixos-gc.timer`)
-/// over `cap-std` storage and [`ContinuityRetentionLedger`].
+/// over `cap-std` storage and [`ContinuityHoldLedger`].
 // r[impl molten.world_commit.continuity_snapshot_retention]
 // r[impl molten.world_commit.mantle_cas_gc_root_coordination]
 #[derive(Debug)]
 pub struct ContinuityGcRootCoordinator {
     state_dir: Option<cap_std::fs::Dir>,
-    ledger: molten_retention_core::continuity_holds::ContinuityRetentionLedger,
+    ledger: molten_retention_core::continuity_holds::ContinuityHoldLedger,
 }
 
 impl ContinuityGcRootCoordinator {
@@ -78,7 +78,7 @@ impl ContinuityGcRootCoordinator {
     pub fn with_cap_dir(state_dir: cap_std::fs::Dir) -> Self {
         Self {
             state_dir: Some(state_dir),
-            ledger: molten_retention_core::continuity_holds::ContinuityRetentionLedger::new(),
+            ledger: molten_retention_core::continuity_holds::ContinuityHoldLedger::new(),
         }
     }
 
@@ -87,12 +87,12 @@ impl ContinuityGcRootCoordinator {
     pub fn in_memory() -> Self {
         Self {
             state_dir: None,
-            ledger: molten_retention_core::continuity_holds::ContinuityRetentionLedger::new(),
+            ledger: molten_retention_core::continuity_holds::ContinuityHoldLedger::new(),
         }
     }
 
     #[must_use]
-    pub const fn ledger(&self) -> &molten_retention_core::continuity_holds::ContinuityRetentionLedger {
+    pub const fn ledger(&self) -> &molten_retention_core::continuity_holds::ContinuityHoldLedger {
         &self.ledger
     }
 

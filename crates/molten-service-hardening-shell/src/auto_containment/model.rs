@@ -96,7 +96,7 @@ pub struct QuarantinedAndCapturedReport {
     pub retention_hold: ForensicRetentionHoldReceipt,
 }
 
-/// Execution report returned by [`super::executor::AutoContainmentShell::process_observation`].
+/// Execution report returned by [`super::executor::AutoContainmentEnforcer::process_observation`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ContainmentExecutionReport {
     BenignNoAction,

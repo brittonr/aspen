@@ -37,8 +37,8 @@ fn protocol_drain_fixture(dir: &Path) -> ProtocolDrainFixture {
 
 fn protocol_gate_for_lifecycle(
     lifecycle: &molten::conversation::RequestResponseLifecycle,
-) -> molten::conversation::ProtocolSessionGate {
-    molten::conversation::gate_protocol_session_lifecycle(molten::conversation::ProtocolSessionGateInput {
+) -> molten::conversation::LifecycleGate {
+    molten::conversation::gate_protocol_session_lifecycle(molten::conversation::LifecycleGateInput {
         install_receipt: lifecycle.install.value.clone(),
         initial_states: lifecycle.initial_states.iter().map(|state| state.value.clone()).collect(),
         operation_receipts: lifecycle.operations.iter().map(|operation| operation.receipt.value.clone()).collect(),
@@ -126,7 +126,7 @@ fn protocol_drain_plan_value(
         policy_refs: vec![test_ref("upgrade-policy")],
         evidence_refs: vec![test_ref("upgrade-evidence")],
         source_gate_receipt_values: vec![
-            molten::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("source gate fixture"),
+            molten::quality::synthetic_clean_lint_receipt_for_tests().expect("source gate fixture"),
         ],
     })
     .expect("protocol drain plan")

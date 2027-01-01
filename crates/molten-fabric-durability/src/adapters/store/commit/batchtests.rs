@@ -53,7 +53,7 @@ fn rejects_volatile_pre_vote_and_empty_or_oversized_batches() {
     .expect("open adapter");
 
     let pre_vote = DurableStepBatch {
-        round_durability: ConsensusRoundDurability::VolatilePreVote,
+        round_durability: ConsensusRoundPersistence::VolatilePreVote,
         hard_state: Some(DurableHardState {
             current_term: 4,
             voted_for: Some("candidate-a".to_owned()),
@@ -69,7 +69,7 @@ fn rejects_volatile_pre_vote_and_empty_or_oversized_batches() {
     assert_eq!(adapter.read_hard_state().expect("hard state"), None);
 
     let empty = DurableStepBatch {
-        round_durability: ConsensusRoundDurability::DurableStep,
+        round_durability: ConsensusRoundPersistence::DurableStep,
         hard_state: None,
         appends: Vec::new(),
         ordered_batch: None,
@@ -83,7 +83,7 @@ fn rejects_volatile_pre_vote_and_empty_or_oversized_batches() {
         .map(|index| make_append(&descriptor, u64::try_from(index).expect("fits u64"), b"x"))
         .collect::<Vec<_>>();
     let oversized = DurableStepBatch {
-        round_durability: ConsensusRoundDurability::DurableStep,
+        round_durability: ConsensusRoundPersistence::DurableStep,
         hard_state: None,
         appends: oversized_appends,
         ordered_batch: None,
@@ -95,7 +95,7 @@ fn rejects_volatile_pre_vote_and_empty_or_oversized_batches() {
 }
 
 #[test]
-fn rejects_corrupt_digests_empty_vote_and_non_machine_loss_durability() {
+fn rejects_corrupt_digests_empty_vote_and_non_machine_loss_mode() {
     let workspace = crate::test_support::process_workspace("step-neg-b").expect("workspace");
     let descriptor = crate::tests::descriptor();
     let mut adapter = RedbDurableStateAdapter::open(
@@ -108,7 +108,7 @@ fn rejects_corrupt_digests_empty_vote_and_non_machine_loss_durability() {
     let mut corrupt_append = make_append(&descriptor, 0, b"real-entry");
     corrupt_append.value_ref = blake3_ref(b"different-payload");
     let corrupt_batch = DurableStepBatch {
-        round_durability: ConsensusRoundDurability::DurableStep,
+        round_durability: ConsensusRoundPersistence::DurableStep,
         hard_state: None,
         appends: vec![corrupt_append],
         ordered_batch: None,
@@ -118,7 +118,7 @@ fn rejects_corrupt_digests_empty_vote_and_non_machine_loss_durability() {
     assert!(adapter.commit_step_batch(&corrupt_batch).is_err(), "corrupt append digest must fail closed");
 
     let bad_vote = DurableStepBatch {
-        round_durability: ConsensusRoundDurability::DurableStep,
+        round_durability: ConsensusRoundPersistence::DurableStep,
         hard_state: Some(DurableHardState {
             current_term: 1,
             voted_for: Some(String::new()),
@@ -133,7 +133,7 @@ fn rejects_corrupt_digests_empty_vote_and_non_machine_loss_durability() {
     assert!(adapter.commit_step_batch(&bad_vote).is_err(), "empty voted_for must fail closed");
 
     let weak_durability = DurableStepBatch {
-        round_durability: ConsensusRoundDurability::DurableStep,
+        round_durability: ConsensusRoundPersistence::DurableStep,
         hard_state: None,
         appends: vec![make_append(&descriptor, 0, b"buffered-entry")],
         ordered_batch: None,
@@ -151,7 +151,7 @@ fn coalesced_steps_persist_atomically_in_one_redb_transaction() {
     let descriptor = crate::tests::descriptor();
 
     let batch_one = DurableStepBatch {
-        round_durability: ConsensusRoundDurability::DurableStep,
+        round_durability: ConsensusRoundPersistence::DurableStep,
         hard_state: Some(DurableHardState {
             current_term: 5,
             voted_for: Some("leader-1".to_owned()),
@@ -164,7 +164,7 @@ fn coalesced_steps_persist_atomically_in_one_redb_transaction() {
         durability: DurabilityLevel::MachineLoss,
     };
     let batch_two = DurableStepBatch {
-        round_durability: ConsensusRoundDurability::DurableStep,
+        round_durability: ConsensusRoundPersistence::DurableStep,
         hard_state: Some(DurableHardState {
             current_term: 5,
             voted_for: Some("leader-1".to_owned()),
@@ -208,7 +208,7 @@ fn crash_prefixes_never_tear_hard_state_and_log() {
         fencing_token: 20,
     };
     let step_one = DurableStepBatch {
-        round_durability: ConsensusRoundDurability::DurableStep,
+        round_durability: ConsensusRoundPersistence::DurableStep,
         hard_state: Some(step_one_hs.clone()),
         appends: vec![make_append(&descriptor, 0, b"committed-step-1")],
         ordered_batch: Some(make_put(&descriptor, b"kv:1", b"val-1")),
@@ -226,7 +226,7 @@ fn crash_prefixes_never_tear_hard_state_and_log() {
     assert_eq!(after_one.read_hard_state().expect("hs"), Some(step_one_hs.clone()));
 
     let step_two = DurableStepBatch {
-        round_durability: ConsensusRoundDurability::DurableStep,
+        round_durability: ConsensusRoundPersistence::DurableStep,
         hard_state: Some(DurableHardState {
             current_term: 3,
             voted_for: Some("replica-b".to_owned()),
@@ -238,7 +238,7 @@ fn crash_prefixes_never_tear_hard_state_and_log() {
         snapshot: None,
         durability: DurabilityLevel::MachineLoss,
     };
-    disk.fail_syncs(true);
+    disk.fail_syncs(crate::tests::SyncFailureMode::Failing);
     assert!(adapter.commit_step_batch(&step_two).is_err());
     assert_eq!(adapter.health(), AdapterHealth::Quarantined(QuarantineReason::OutcomeUnknown));
 

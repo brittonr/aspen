@@ -24,9 +24,9 @@ fn temp_dir(label: &str) -> std::path::PathBuf {
 }
 
 fn suite_with_attempt(attempt: u64) -> IoValue {
-    let suite = parse_service_supervision_suite(&supervision_fixture_suite_value().expect("fixture suite"))
+    let suite = parse_supervision_suite(&supervision_fixture_suite_value().expect("fixture suite"))
         .expect("parse fixture suite");
-    service_supervision_suite_value(&ServiceSupervisionSuiteInput {
+    supervision_suite_value(&SupervisionSuiteInput {
         manifest: suite.manifest.value,
         links: suite.links.into_iter().map(|link| link.value).collect(),
         monitors: suite.monitors.into_iter().map(|monitor| monitor.value).collect(),
@@ -46,16 +46,16 @@ fn shell(value: &PackedValue) -> IoValue {
 #[test]
 fn ledger_catalog_and_mcp_classify_supervision_artifacts() {
     let suite_value = supervision_fixture_suite_value().expect("fixture suite");
-    let run = run_service_supervision_suite_value(&suite_value).expect("run supervision");
+    let run = run_supervision_suite_value(&suite_value).expect("run supervision");
     let report = shell(&run.value);
-    let gate = gate_service_supervision_report(&report).expect("gate supervision report");
+    let gate = gate_supervision_report(&report).expect("gate supervision report");
     assert_eq!(crate::journal::artifact_kind(&suite_value), "service-supervision-suite");
     assert_eq!(crate::journal::artifact_kind(&report), "service-supervision-report");
     assert_eq!(crate::journal::artifact_kind(&shell(&gate.value)), "service-supervision-gate-receipt");
     assert_eq!(crate::journal::artifact_kind(&shell(&run.failure_markers[0])), "service-failure");
     assert_eq!(crate::journal::artifact_kind(&shell(&run.monitor_notifications[0])), "service-monitor-notification");
 
-    let denied = run_service_supervision_suite_value(&suite_with_attempt(2)).expect("denied supervision");
+    let denied = run_supervision_suite_value(&suite_with_attempt(2)).expect("denied supervision");
     assert_eq!(crate::journal::artifact_kind(&shell(&denied.cleanup_receipts[0])), "service-cleanup-receipt");
     assert_eq!(crate::journal::artifact_kind(&shell(&denied.retractions[0])), "service-retraction");
     assert_eq!(crate::journal::artifact_kind(&shell(&denied.retention_inputs[0])), "service-retention-input");
@@ -98,5 +98,5 @@ fn malformed_os_parentage_is_not_supervision_evidence() {
          \"pass\">]>>",
     )
     .expect("parse malformed link");
-    assert!(crate::registry::parse_service_link(&value).is_err());
+    assert!(crate::registry::parse_unit_link(&value).is_err());
 }

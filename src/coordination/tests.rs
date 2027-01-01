@@ -12,7 +12,7 @@ type TestCase = hegel::TestCase;
 type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
 type PackedValue = molten_preserves_core::model::PackedValue;
 type CommitIntentValueInput<'a> = molten_coordination_core::pipeline::proposal::CommitIntentValueInput<'a>;
-type CoordinationRefSlices<'a> = molten_coordination_core::scripted::CoordinationRefSlices<'a>;
+type ControlRefSlices<'a> = molten_coordination_core::scripted::ControlRefSlices<'a>;
 type FixtureRequestInput<'a> = molten_coordination_core::scripted::FixtureRequestInput<'a>;
 type SharedClockReading = molten_coordination_core::chronology::SharedClockReading;
 
@@ -51,22 +51,22 @@ fn fixture_ref(label: &str) -> String {
     molten_coordination_core::scripted::fixture_ref(label)
 }
 
-fn snapshot_from_state(state: &CoordinationState) -> Result<CoordinationStateSnapshot> {
+fn snapshot_from_state(state: &ControlState) -> Result<ControlStateSnapshot> {
     molten_coordination_core::capture::snapshot_from_state(state).map_err(crate::failures::Failure::from_kernel)
 }
 
-fn coordination_namespace(service: &str) -> String {
-    molten_coordination_core::gatekeeping::coordination_namespace(service)
+fn control_namespace(service: &str) -> String {
+    molten_coordination_core::gatekeeping::control_namespace(service)
 }
 
-fn coordination_commit_intent_value(input: CommitIntentValueInput<'_>) -> Result<PackedValue> {
-    molten_coordination_core::pipeline::proposal::coordination_commit_intent_value(input)
+fn control_commit_intent_value(input: CommitIntentValueInput<'_>) -> Result<PackedValue> {
+    molten_coordination_core::pipeline::proposal::control_commit_intent_value(input)
         .map_err(crate::failures::Failure::from_kernel)
 }
 
 fn bind_token_claim(
-    state: &mut CoordinationState,
-    claim: &CoordinationTokenClaim,
+    state: &mut ControlState,
+    claim: &ControlTokenClaim,
     commit_receipt_ref: &str,
 ) -> Result<FencingToken> {
     molten_coordination_core::tokens::bind_token_claim(state, claim, commit_receipt_ref)
@@ -148,7 +148,7 @@ fn other_kernel_refusals_keep_their_text_as_invalid_harness_failures() {
     let expected = crate::failures::Failure::invalid_harness("coordination test ref must not be empty");
     assert_eq!(super::facade::coordination_failure(error), expected);
     let overflow =
-        molten_coordination_core::denial::CoordinationError::Denied("coordination lease expiry overflows clock ticks");
+        molten_coordination_core::denial::ControlError::Denied("coordination lease expiry overflows clock ticks");
     let denied = super::facade::coordination_failure(overflow);
     assert_eq!(denied, crate::failures::Failure::invalid_harness("coordination lease expiry overflows clock ticks"));
     assert_eq!(denied.class(), None);

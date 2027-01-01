@@ -18,7 +18,7 @@ pub trait FastPathTransport {
 
 /// Everything an admitted fast path binds; a service that is not admitted touches none of it.
 pub struct FastPathPorts<T, R, B> {
-    pub descriptor: molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor,
+    pub descriptor: molten_fastpath_core::acceleration::blueprint::ProfileDescriptor,
     pub service_profile_ref: String,
     /// The replica's storage namespace, where the fast-acceptance table is created on start.
     pub storage: molten_node_host::node_state::Scope,

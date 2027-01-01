@@ -1,10 +1,10 @@
-//! Live [`MeshMembershipProvider`] strictly separating advisory authenticated peer probes from
+//! Live [`LiveRosterSource`] strictly separating advisory authenticated peer probes from
 //! Raft-committed authoritative membership and placement epochs.
 // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
 
 use crate::MembershipPlacementProvider;
 
-/// Maximum number of members tracked in a live [`MeshMembershipProvider`] epoch.
+/// Maximum number of members tracked in a live [`LiveRosterSource`] epoch.
 pub const MAX_LIVE_MESH_MEMBERS: usize = 4_096;
 
 /// Live membership provider backed by Raft-committed authoritative epochs and fed by strictly
@@ -15,30 +15,30 @@ pub const MAX_LIVE_MESH_MEMBERS: usize = 4_096;
 /// authority.
 // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
 #[derive(Debug, Clone)]
-pub struct MeshMembershipProvider {
+pub struct LiveRosterSource {
     pub(super) source_profile: crate::MembershipSourceProfile,
     pub(super) required_compatibility_ref: String,
     pub(super) auth_registry: super::keyring::PeerProbeAuthRegistry,
     pub(super) liveness: super::types::LivenessWindowConfig,
-    pub(super) authoritative_epoch: super::types::AuthoritativeMembershipEpoch,
+    pub(super) authoritative_epoch: super::types::AuthoritativeRosterEpoch,
     pub(super) advisory_observations: std::collections::BTreeMap<String, super::types::AdvisoryProbeObservation>,
     pub(super) last_heartbeat_ticks: std::collections::BTreeMap<String, u64>,
     pub(super) rejected_probe_count: u64,
 }
 
-impl MeshMembershipProvider {
-    /// Construct a live [`MeshMembershipProvider`] from an initial Raft-committed
-    /// [`AuthoritativeMembershipEpoch`].
+impl LiveRosterSource {
+    /// Construct a live [`LiveRosterSource`] from an initial Raft-committed
+    /// [`AuthoritativeRosterEpoch`].
     pub fn new(
         source_profile: crate::MembershipSourceProfile,
         required_compatibility_ref: String,
         auth_registry: super::keyring::PeerProbeAuthRegistry,
         liveness: super::types::LivenessWindowConfig,
-        initial_epoch: super::types::AuthoritativeMembershipEpoch,
+        initial_epoch: super::types::AuthoritativeRosterEpoch,
     ) -> Result<Self, super::types::LiveMeshError> {
         if source_profile.provider_kind != crate::MembershipProviderKind::ConsistencyBacked {
             return Err(super::types::LiveMeshError::InvalidLivenessConfig {
-                reason: "MeshMembershipProvider requires MembershipProviderKind::ConsistencyBacked".to_owned(),
+                reason: "LiveRosterSource requires MembershipProviderKind::ConsistencyBacked".to_owned(),
             });
         }
         if liveness.suspect_after_ticks == 0
@@ -84,7 +84,7 @@ impl MeshMembershipProvider {
     }
 
     #[must_use]
-    pub const fn authoritative_epoch(&self) -> &super::types::AuthoritativeMembershipEpoch {
+    pub const fn authoritative_epoch(&self) -> &super::types::AuthoritativeRosterEpoch {
         &self.authoritative_epoch
     }
 
@@ -258,20 +258,20 @@ impl MeshMembershipProvider {
     }
 }
 
-impl MembershipPlacementProvider for MeshMembershipProvider {
+impl MembershipPlacementProvider for LiveRosterSource {
     fn provider_kind(&self) -> crate::MembershipProviderKind {
         crate::MembershipProviderKind::ConsistencyBacked
     }
 
-    /// Emit ONLY the Raft-committed [`AuthoritativeMembershipEpoch`] snapshot — never leaking
+    /// Emit ONLY the Raft-committed [`AuthoritativeRosterEpoch`] snapshot — never leaking
     /// uncommitted advisory peer probes.
-    fn snapshot(&mut self) -> molten_transport_fabric::fabric::FabricPortResult<crate::MembershipProviderSnapshot> {
+    fn snapshot(&mut self) -> molten_transport_fabric::fabric::BoundaryResult<crate::RosterProviderSnapshot> {
         if self.source_profile.provider_kind != crate::MembershipProviderKind::ConsistencyBacked {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
-                "MeshMembershipProvider must remain ConsistencyBacked",
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
+                "LiveRosterSource must remain ConsistencyBacked",
             ));
         }
-        Ok(crate::MembershipProviderSnapshot {
+        Ok(crate::RosterProviderSnapshot {
             profile: self.source_profile.clone(),
             view: self.authoritative_epoch.view.clone(),
             descriptors: self.authoritative_epoch.descriptors.clone(),

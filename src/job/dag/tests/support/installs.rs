@@ -11,7 +11,7 @@ pub(crate) fn reviewed_provenance_values(artifact_refs: &[String]) -> Vec<IoValu
 }
 
 pub(crate) fn install_clean_octet_gate(registry: &FilePath) -> String {
-    let gate_value = crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("clean octet gate fixture");
+    let gate_value = crate::quality::synthetic_clean_lint_receipt_for_tests().expect("clean octet gate fixture");
     let gate_ref = crate::codec::canonical_hash(&gate_value).expect("octet gate ref");
     let install = crate::objects::install_artifact(registry, &crate::objects::ArtifactInstallInput {
         kind: "octet-gate-receipt".to_string(),
@@ -33,7 +33,7 @@ pub(crate) fn install_job_execute_authority_context(registry: &FilePath, job_ref
     let subject_ref = test_ref("target-peer-subject");
     let context_value = crate::delegation::context_value(crate::delegation::ContextValueInput {
         subject_ref: &subject_ref,
-        capabilities: &[crate::delegation::Capability {
+        capabilities: &[crate::delegation::Grant {
             capability: "job:execute".to_string(),
             scope: job_ref.to_string(),
             attenuation: "scoped".to_string(),

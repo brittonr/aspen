@@ -184,14 +184,14 @@ pub(super) fn accepted_schema(root: &Path, input: &PutInput, inferred_schema_ref
         details: Vec::new(),
     });
     store_receipt(root, &receipt_value)?;
-    Err(MoltenError::invalid_harness(
+    Err(Failure::invalid_harness(
         "typed storage write rejected: declared schema ref does not match inferred value schema",
     ))
 }
 
 pub(super) fn payload_parts(root: &Path, value_bytes: &[u8], chunk_store: &dyn CellChunkStore) -> Result<PayloadParts> {
     let value_len = u64::try_from(value_bytes.len())
-        .map_err(|_| MoltenError::invalid_harness("typed storage value length exceeds u64"))?;
+        .map_err(|_| Failure::invalid_harness("typed storage value length exceeds u64"))?;
     if value_bytes.len() <= INLINE_VALUE_LIMIT {
         return Ok(PayloadParts {
             value: record("inline", vec![u64_value(value_len)]),
@@ -245,7 +245,7 @@ pub struct GetValueInput<'a> {
 }
 
 pub fn get_value_with_chunk_store(input: GetValueInput<'_>, chunk_store: &dyn CellChunkStore) -> Result<Get> {
-    get_value_inner(GetValueInnerInput {
+    fetch_value_inner(GetValueInnerInput {
         root: input.root,
         namespace: input.namespace,
         key: input.key,
@@ -261,7 +261,7 @@ pub fn get_value_with_schema_compatibility_and_chunk_store(
     input: SchemaCompatibilityGetInput<'_>,
     chunk_store: &dyn CellChunkStore,
 ) -> Result<Get> {
-    get_value_inner(GetValueInnerInput {
+    fetch_value_inner(GetValueInnerInput {
         root: input.root,
         namespace: input.namespace,
         key: input.key,

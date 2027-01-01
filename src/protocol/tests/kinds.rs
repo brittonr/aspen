@@ -42,7 +42,7 @@ fn hegel_generated_linear_protocols_install_and_roundtrip(tc: TestCase) {
     for index in 0..step_count {
         let label = format!("l{index}");
         labels.push(label.clone());
-        payloads.push(ProtocolPayloadInput {
+        payloads.push(PayloadInput {
             tag: label.clone(),
             schema_ref: test_ref(&format!("schema-{index}")),
         });
@@ -52,7 +52,7 @@ fn hegel_generated_linear_protocols_install_and_roundtrip(tc: TestCase) {
         } else {
             ("server", "client")
         };
-        steps.push(ProtocolCommInput {
+        steps.push(CommInput {
             from_role: from_role.to_string(),
             to_role: to_role.to_string(),
             label: label.clone(),
@@ -60,7 +60,7 @@ fn hegel_generated_linear_protocols_install_and_roundtrip(tc: TestCase) {
         });
     }
     let global = protocol_global_script_value(&steps).expect("generated global");
-    let manifest_value = protocol_manifest_value(&ProtocolManifestInput {
+    let manifest_value = protocol_manifest_value(&ExchangeManifestInput {
         protocol_id: "proto:generated".to_string(),
         roles: vec!["client".to_string(), "server".to_string()],
         labels,

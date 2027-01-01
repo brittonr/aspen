@@ -14,7 +14,7 @@ use super::cases::*;
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
-fn every_service_record_keeps_the_shell_ref_and_reports_it_from_its_readers() {
+fn every_unit_record_keeps_the_shell_ref_and_reports_it_from_its_readers() {
     let values = parity_values();
     assert_eq!(values.len(), GOLDENS.len());
     for (name, value) in &values {
@@ -29,12 +29,12 @@ fn every_service_record_keeps_the_shell_ref_and_reports_it_from_its_readers() {
 #[test]
 fn summaries_keep_the_shell_text() {
     let values = parity_values();
-    let summary = |name: &str, redacted: bool| {
+    let summary = |name: &str, redaction: SummaryRedaction| {
         let (_, value) = values.iter().find(|(candidate, _)| candidate == name).expect("parity value");
-        service_summary_text(value, redacted).expect("summary")
+        unit_summary_text(value, redaction).expect("summary")
     };
     assert_eq!(
-        summary("manifest", false),
+        summary("manifest", SummaryRedaction::Clear),
         format!(
             "service manifest id=svc:web target=blake3:ff2f93d50d44841205d987fb24ba10d956ecb35998a4931f7bef74e6319cce0a \
              deps=1 ref={}",
@@ -42,15 +42,15 @@ fn summaries_keep_the_shell_text() {
         )
     );
     assert_eq!(
-        summary("restart-decision-deny", false),
+        summary("restart-decision-deny", SummaryRedaction::Clear),
         format!("service restart decision=deny service=svc:web attempt=3/2 ref={}", golden("restart-decision-deny"))
     );
     assert_eq!(
-        summary("cleanup-deny", false),
+        summary("cleanup-deny", SummaryRedaction::Clear),
         format!("service cleanup decision=deny service=svc:web retractions=0 ref={}", golden("cleanup-deny"))
     );
     assert_eq!(
-        summary("lifecycle-secret", true),
+        summary("lifecycle-secret", SummaryRedaction::Redacted),
         format!(
             "service lifecycle operation=fail decision=diagnostic service=svc:web ref={} redacted=true",
             golden("lifecycle-secret")

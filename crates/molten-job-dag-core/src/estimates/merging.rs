@@ -10,7 +10,7 @@ use crate::prelude::*;
 
 fn fusion_edge_sort_key<'a>(
     positions: &alloc::collections::BTreeMap<&str, usize>,
-    edge: &'a JobEdge,
+    edge: &'a StageEdge,
 ) -> (bool, usize, &'a String, &'a String) {
     match positions.get(edge.from_node.as_str()) {
         Some(position) => (false, *position, &edge.from_node, &edge.to_node),
@@ -24,11 +24,11 @@ fn is_pure_kind(kind: &str) -> bool {
 
 /// Whether `node` declares neither effect manifests nor policies, so fusing it crosses no
 /// effect or policy boundary.
-fn is_boundary_free_node<V>(node: &JobNode<V>) -> bool {
+fn is_boundary_free_node<V>(node: &StageNode<V>) -> bool {
     node.effect_manifest_refs.is_empty() && node.policy_refs.is_empty()
 }
 
-fn is_fusion_edge_safe<V>(from: &JobNode<V>, to: &JobNode<V>, edge: &JobEdge) -> bool {
+fn is_fusion_edge_safe<V>(from: &StageNode<V>, to: &StageNode<V>, edge: &StageEdge) -> bool {
     let is_pure_pair = is_pure_kind(&from.kind) && is_pure_kind(&to.kind);
     let is_plain_stream = edge.schema_ref.is_none() && edge.materialization == "stream";
     let is_boundary_free = is_boundary_free_node(from) && is_boundary_free_node(to);
@@ -49,18 +49,18 @@ fn adjacent_chain_value(chain: &[String]) -> PackedValue {
 }
 
 fn edge_node<'a, V>(
-    node_map: &alloc::collections::BTreeMap<&str, &'a JobNode<V>>,
+    node_map: &alloc::collections::BTreeMap<&str, &'a StageNode<V>>,
     node_id: &str,
     direction: &str,
-) -> Result<&'a JobNode<V>> {
+) -> Result<&'a StageNode<V>> {
     node_map
         .get(node_id)
         .copied()
-        .ok_or_else(|| JobDagError::rejected(format!("fusion edge {direction} missing node {node_id}")))
+        .ok_or_else(|| WorkflowError::rejected(format!("fusion edge {direction} missing node {node_id}")))
 }
 
 /// The fusable adjacent chains of a graph, in plan order, with their records.
-fn adjacent_chains<V>(dag: &JobDag<V>, order_ids: &[String]) -> Result<(Vec<PackedValue>, Vec<Vec<String>>)> {
+fn adjacent_chains<V>(dag: &WorkflowTopology<V>, order_ids: &[String]) -> Result<(Vec<PackedValue>, Vec<Vec<String>>)> {
     let positions = order_ids.iter().enumerate().map(|(index, id)| (id.as_str(), index)).collect();
     let node_map = dag.nodes.iter().map(|node| (node.id.as_str(), node)).collect();
     let mut edges = dag.edges.iter().collect::<Vec<_>>();
@@ -81,10 +81,10 @@ fn adjacent_chains<V>(dag: &JobDag<V>, order_ids: &[String]) -> Result<(Vec<Pack
 
 /// Preview the fusable chains of a parsed graph under an admitted output request.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn fusion_preview_job_dag<V, R>(
+pub fn fusion_preview_workflow<V, R>(
     input: AnalysisInput<'_, V, R>,
     oracle: &impl DependencyOracle,
-) -> Result<JobFusionPreview> {
+) -> Result<WorkflowFusionPreview> {
     let AnalysisInput { dag, request } = input;
     let plan = execution_plan(&dag.nodes, &dag.edges, oracle)?;
     let (chain_values, chains) = adjacent_chains(dag, &plan.order_ids)?;
@@ -115,7 +115,7 @@ pub fn fusion_preview_job_dag<V, R>(
             ("fusion-preview-only", "pass"),
         ],
     })?;
-    Ok(JobFusionPreview {
+    Ok(WorkflowFusionPreview {
         fusion_ref,
         job_ref: dag.job_ref.clone(),
         request_ref: request.request_ref.clone(),

@@ -1,10 +1,5 @@
 //! Application shell for system-extension time, scheduling, and entropy admission.
 
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the shell composes explicit application-owned time and extension domain types"
-)]
-
 use super::*;
 
 mod helpers;
@@ -22,7 +17,7 @@ use self::helpers::*;
 
 /// Resource limits reported by a hosting system-extension dispatcher for [`TimeHostDescriptor`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TimeHostLimits {
+pub struct SchedulerHostLimits {
     pub max_timers: u64,
     pub max_runnables: u64,
     pub max_concurrency: u64,
@@ -30,17 +25,17 @@ pub struct TimeHostLimits {
 }
 
 /// Read-only view of a hosting system-extension dispatcher required to construct an
-/// [`ExtensionTimeContext`].
+/// [`ExtensionClockContext`].
 pub trait TimeHostDescriptor {
     fn service_id(&self) -> &str;
     fn generation(&self) -> u64;
-    fn limits(&self) -> TimeHostLimits;
+    fn limits(&self) -> SchedulerHostLimits;
     fn capability_refs(&self) -> &[String];
     fn bound_port_profile(&self, key: &molten_transport_fabric::fabric::FabricPortKey) -> Option<String>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExtensionTimeContext {
+pub struct ExtensionClockContext {
     service_id: String,
     generation: u64,
     max_timers: u64,
@@ -53,7 +48,7 @@ pub struct ExtensionTimeContext {
     entropy_profile: Option<String>,
 }
 
-impl ExtensionTimeContext {
+impl ExtensionClockContext {
     /// Application-owned admitted service, without an extension manifest envelope.
     /// System extensions must use `from_host` instead.
     pub fn for_application(service_id: String, generation: u64, profile: &AdmittedTimeProfile) -> Self {

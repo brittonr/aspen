@@ -63,9 +63,9 @@ fn indexed(links: &[&ChainLink]) -> ChainIndex {
     index
 }
 
-fn message(result: Result<impl core::fmt::Debug, EvidenceError>) -> String {
+fn message(result: Result<impl core::fmt::Debug, KernelError>) -> String {
     match result {
-        Err(EvidenceError::Invalid(message)) => message,
+        Err(KernelError::Invalid(message)) => message,
         other => panic!("expected an invalid-artifact refusal, got {other:?}"),
     }
 }

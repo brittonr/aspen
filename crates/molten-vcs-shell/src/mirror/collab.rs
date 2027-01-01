@@ -7,10 +7,10 @@ pub(super) struct ObjectExtractTarget<'a> {
 
 pub(super) fn extract_cob_payload_json(
     target: &ObjectExtractTarget<'_>,
-    seen_blobs: &mut std::collections::BTreeSet<molten_vcs_core::VcsDigest>,
+    seen_blobs: &mut std::collections::BTreeSet<molten_vcs_core::ContentDigest>,
     blobs_imported: &mut u64,
-    store: &mut crate::store::AspenVcsStore,
-) -> Result<String, crate::store::VcsStoreError> {
+    store: &mut crate::store::AspenRepositoryStore,
+) -> Result<String, crate::store::RepositoryStoreError> {
     if target.obj_type == "blob" {
         return extract_blob_cob_json(target, seen_blobs, blobs_imported, store);
     }
@@ -22,7 +22,7 @@ pub(super) fn extract_cob_payload_json(
         "object_type": target.obj_type,
         "actor_id": target.actor_id,
     }))
-    .map_err(|err| crate::store::VcsStoreError::InvalidData {
+    .map_err(|err| crate::store::RepositoryStoreError::InvalidData {
         context: "encode COB fallback envelope".to_string(),
         message: err.to_string(),
     })
@@ -30,10 +30,10 @@ pub(super) fn extract_cob_payload_json(
 
 fn extract_blob_cob_json(
     target: &ObjectExtractTarget<'_>,
-    seen_blobs: &mut std::collections::BTreeSet<molten_vcs_core::VcsDigest>,
+    seen_blobs: &mut std::collections::BTreeSet<molten_vcs_core::ContentDigest>,
     blobs_imported: &mut u64,
-    store: &mut crate::store::AspenVcsStore,
-) -> Result<String, crate::store::VcsStoreError> {
+    store: &mut crate::store::AspenRepositoryStore,
+) -> Result<String, crate::store::RepositoryStoreError> {
     let bytes = super::process::run_git(
         target.git_dir,
         &["cat-file", "blob", target.git_oid],
@@ -54,7 +54,7 @@ fn extract_blob_cob_json(
         "blob_digest": digest,
         "size_bytes": bytes.len(),
     }))
-    .map_err(|err| crate::store::VcsStoreError::InvalidData {
+    .map_err(|err| crate::store::RepositoryStoreError::InvalidData {
         context: "encode COB blob envelope".to_string(),
         message: err.to_string(),
     })
@@ -62,10 +62,10 @@ fn extract_blob_cob_json(
 
 fn extract_commit_cob_json(
     target: &ObjectExtractTarget<'_>,
-    seen_blobs: &mut std::collections::BTreeSet<molten_vcs_core::VcsDigest>,
+    seen_blobs: &mut std::collections::BTreeSet<molten_vcs_core::ContentDigest>,
     blobs_imported: &mut u64,
-    store: &mut crate::store::AspenVcsStore,
-) -> Result<String, crate::store::VcsStoreError> {
+    store: &mut crate::store::AspenRepositoryStore,
+) -> Result<String, crate::store::RepositoryStoreError> {
     let ls_tree = super::process::run_git(
         target.git_dir,
         &["ls-tree", "-r", "-z", target.git_oid],
@@ -73,7 +73,7 @@ fn extract_commit_cob_json(
     )?;
     let record_count = ls_tree.split(|b| *b == 0).filter(|r| !r.is_empty()).count();
     if record_count > molten_vcs_core::MAX_TREE_ENTRIES {
-        return Err(crate::store::VcsStoreError::Model(molten_vcs_core::VcsModelError::PayloadTooLarge {
+        return Err(crate::store::RepositoryStoreError::Model(molten_vcs_core::ModelError::PayloadTooLarge {
             kind: "cob_tree_entries".to_string(),
             actual: record_count,
             max: molten_vcs_core::MAX_TREE_ENTRIES,
@@ -91,7 +91,7 @@ fn extract_commit_cob_json(
         "actor_id": target.actor_id,
         "entries": entries_map,
     }))
-    .map_err(|err| crate::store::VcsStoreError::InvalidData {
+    .map_err(|err| crate::store::RepositoryStoreError::InvalidData {
         context: "encode COB commit envelope".to_string(),
         message: err.to_string(),
     })
@@ -100,9 +100,9 @@ fn extract_commit_cob_json(
 fn extract_cob_tree_blob(
     git_dir: &std::path::Path,
     record: &[u8],
-    tracking: (&mut std::collections::BTreeSet<molten_vcs_core::VcsDigest>, &mut u64),
-    store: &mut crate::store::AspenVcsStore,
-) -> Result<Option<(String, serde_json::Value)>, crate::store::VcsStoreError> {
+    tracking: (&mut std::collections::BTreeSet<molten_vcs_core::ContentDigest>, &mut u64),
+    store: &mut crate::store::AspenRepositoryStore,
+) -> Result<Option<(String, serde_json::Value)>, crate::store::RepositoryStoreError> {
     let Some(tab_pos) = record.iter().position(|b| *b == b'\t') else {
         return Ok(None);
     };

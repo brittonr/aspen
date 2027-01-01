@@ -6,22 +6,22 @@ use super::super::wire::*;
 use crate::prelude::*;
 
 type Value = molten_preserves_core::model::PackedValue;
-type ProtocolError = crate::denial::ProtocolError;
-type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
-type ProtocolInstallReceipt = super::super::kinds::ProtocolInstallReceipt;
-type ProtocolSessionState = super::super::kinds::ProtocolSessionState;
+type KernelError = crate::denial::KernelError;
+type Result<T, E = KernelError> = crate::denial::Result<T, E>;
+type InstallReceipt = super::super::kinds::InstallReceipt;
+type DialogState = super::super::kinds::DialogState;
 type RegistryEntry = crate::manifest::RegistryEntry;
 
 const PROTOCOL_INSTALL_RECEIPT_SCHEMA: &str = molten_preserves_core::schema::PROTOCOL_INSTALL_RECEIPT_SCHEMA;
 const PROTOCOL_SESSION_STATE_SCHEMA: &str = molten_preserves_core::schema::PROTOCOL_SESSION_STATE_SCHEMA;
 
 pub(crate) fn install_receipt(
-    manifest: &super::super::kinds::ProtocolManifest,
-    registries: &crate::manifest::ProtocolRegistries,
-    endpoints: Vec<super::super::kinds::ProtocolEndpoint>,
+    manifest: &super::super::kinds::ExchangeManifest,
+    registries: &crate::manifest::SymbolRegistries,
+    endpoints: Vec<super::super::kinds::RoleProjection>,
     decision: &str,
     diagnostics: Vec<String>,
-) -> Result<ProtocolInstallReceipt> {
+) -> Result<InstallReceipt> {
     let endpoint_values = endpoints.iter().map(|endpoint| endpoint.value.clone()).collect();
     let value = record("protocol-install-receipt-v1", vec![
         string(PROTOCOL_INSTALL_RECEIPT_SCHEMA),
@@ -41,7 +41,7 @@ pub(crate) fn install_receipt(
             "install-receipt-binding",
         ]),
     ]);
-    parse_protocol_install_receipt(&value)
+    parse_install_receipt(&value)
 }
 
 /// `<label [<entry name id> ...]>` for one of the role, label, or payload registries.
@@ -61,25 +61,25 @@ fn parse_registry(value: &Value, label: &str) -> Result<Vec<RegistryEntry>> {
         entries.push(RegistryEntry {
             name: required_string(&fields[0], "registry entry name")?,
             id: u32::try_from(required_u64(&fields[1], "registry entry id")?)
-                .map_err(|error| ProtocolError::artifact(format!("registry id out of range: {error}")))?,
+                .map_err(|error| KernelError::artifact(format!("registry id out of range: {error}")))?,
         });
     }
     Ok(entries)
 }
 
-pub fn parse_protocol_install_receipt(value: &Value) -> Result<ProtocolInstallReceipt> {
+pub fn parse_install_receipt(value: &Value) -> Result<InstallReceipt> {
     let fields = simple_record(value, "protocol-install-receipt-v1", 12, "expected <protocol-install-receipt-v1 ...>")?;
     require_schema(&fields[0], PROTOCOL_INSTALL_RECEIPT_SCHEMA, "protocol install receipt schema")?;
     let manifest_value = record_value(&fields[2], "manifest")?;
     let endpoints = field_sequence(&fields[6], "endpoints")?
         .iter()
-        .map(super::parse_protocol_endpoint)
+        .map(super::parse_role_projection)
         .collect::<Result<Vec<_>>>()?;
-    Ok(ProtocolInstallReceipt {
+    Ok(InstallReceipt {
         receipt_ref: canonical_hash(value),
         decision: record_string(&fields[1], "decision")?,
-        manifest: super::parse_protocol_manifest(&manifest_value)?,
-        registries: crate::manifest::ProtocolRegistries {
+        manifest: super::parse_exchange_manifest(&manifest_value)?,
+        registries: crate::manifest::SymbolRegistries {
             roles: parse_registry(&fields[3], "role-registry")?,
             labels: parse_registry(&fields[4], "label-registry")?,
             payloads: parse_registry(&fields[5], "payload-registry")?,
@@ -90,20 +90,20 @@ pub fn parse_protocol_install_receipt(value: &Value) -> Result<ProtocolInstallRe
     })
 }
 
-pub fn protocol_session_state_value(input: &super::super::kinds::ProtocolSessionStateInput) -> Result<Value> {
+pub fn dialog_state_value(input: &super::super::kinds::DialogStateInput) -> Result<Value> {
     crate::rules::require_ref(&input.protocol_ref, "protocol session protocol ref")?;
-    crate::rules::validate_session_id(&input.session_id)?;
+    crate::rules::validate_conversation_id(&input.session_id)?;
     crate::rules::validate_name(&input.role, "protocol session role")?;
-    let endpoint = super::parse_protocol_endpoint(&input.endpoint)?;
-    let _local_state = super::parse_protocol_local_state(&input.local_state)?;
+    let endpoint = super::parse_role_projection(&input.endpoint)?;
+    let _local_state = super::parse_local_state(&input.local_state)?;
     if endpoint.protocol_ref != input.protocol_ref {
-        return Err(ProtocolError::artifact("protocol session endpoint protocol mismatch"));
+        return Err(KernelError::artifact("protocol session endpoint protocol mismatch"));
     }
     crate::rules::validate_refs(&input.seen_message_refs, "protocol session seen message ref")?;
     crate::rules::validate_refs(&input.authority_refs, "protocol session authority ref")?;
     crate::rules::validate_refs(&input.resource_refs, "protocol session resource ref")?;
     if endpoint.role != input.role {
-        return Err(ProtocolError::artifact("protocol session endpoint role mismatch"));
+        return Err(KernelError::artifact("protocol session endpoint role mismatch"));
     }
     Ok(record("protocol-session-state-v1", vec![
         string(PROTOCOL_SESSION_STATE_SCHEMA),
@@ -124,19 +124,19 @@ pub fn protocol_session_state_value(input: &super::super::kinds::ProtocolSession
     ]))
 }
 
-pub fn parse_protocol_session_state(value: &Value) -> Result<ProtocolSessionState> {
+pub fn parse_dialog_state(value: &Value) -> Result<DialogState> {
     let fields = simple_record(value, "protocol-session-state-v1", 11, "expected <protocol-session-state-v1 ...>")?;
     require_schema(&fields[0], PROTOCOL_SESSION_STATE_SCHEMA, "protocol session state schema")?;
     let checks = parse_checks(&fields[10])?;
     require_check(&checks, "projected-local-state", "protocol session state")?;
     let protocol_ref = record_ref(&fields[1], "protocol")?;
     let session_id = record_string(&fields[2], "session")?;
-    crate::rules::validate_session_id(&session_id)?;
+    crate::rules::validate_conversation_id(&session_id)?;
     let role = record_string(&fields[3], "role")?;
     let sequence_value = record_u64(&fields[4], "sequence")?;
-    let endpoint = super::parse_protocol_endpoint(&record_value(&fields[5], "endpoint")?)?;
-    let local_state = super::parse_protocol_local_state(&record_value(&fields[6], "state")?)?;
-    Ok(ProtocolSessionState {
+    let endpoint = super::parse_role_projection(&record_value(&fields[5], "endpoint")?)?;
+    let local_state = super::parse_local_state(&record_value(&fields[6], "state")?)?;
+    Ok(DialogState {
         state_ref: canonical_hash(value),
         protocol_ref,
         session_id,

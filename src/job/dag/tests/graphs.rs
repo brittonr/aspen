@@ -270,7 +270,7 @@ fn profile_reports_a_bad_topology_before_an_unreadable_cache() {
     assert!(!cache_error.to_string().contains("trellis"), "{cache_error}");
     let mut cyclic = dag.clone();
     let forward = cyclic.edges[0].clone();
-    cyclic.edges.push(JobEdge {
+    cyclic.edges.push(StageEdge {
         from_node: forward.to_node.clone(),
         to_node: forward.from_node.clone(),
         ..forward

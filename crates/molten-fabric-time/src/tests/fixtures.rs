@@ -192,7 +192,7 @@ pub(super) fn virtual_faults_are_explicit_and_timer_faults_do_not_bypass_core() 
 #[test]
 pub(super) fn extension_context_enforces_service_generation_resources_and_capability() {
     let profile = simulation_profile();
-    let context = ExtensionTimeContext::from_test_snapshot("test-service", GENERATION, &profile.profile, vec![
+    let context = ExtensionClockContext::from_test_snapshot("test-service", GENERATION, &profile.profile, vec![
         HASH_B.to_string(),
     ]);
     assert!(context.schedule_timer(&profile.profile, 0, &one_shot(&profile.profile, GENERATION)).is_ok());
@@ -204,9 +204,10 @@ pub(super) fn extension_context_enforces_service_generation_resources_and_capabi
     assert!(context.schedule_timer(&profile.profile, 0, &one_shot(&profile.profile, STALE_GENERATION),).is_err());
     let mut substituted_profile = profile.profile.clone();
     substituted_profile.profile_id = "silent-fallback".to_string();
-    let substituted = ExtensionTimeContext::from_test_snapshot("test-service", GENERATION, &substituted_profile, vec![
-        HASH_B.to_string(),
-    ]);
+    let substituted =
+        ExtensionClockContext::from_test_snapshot("test-service", GENERATION, &substituted_profile, vec![
+            HASH_B.to_string(),
+        ]);
     assert!(substituted.schedule_timer(&profile.profile, 0, &one_shot(&profile.profile, GENERATION)).is_err());
 
     let denied = EntropyStreamRequest {

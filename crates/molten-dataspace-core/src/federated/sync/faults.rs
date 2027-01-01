@@ -1,13 +1,13 @@
-//! Typed errors and token validation for [`super::FederatedDataspaceState`].
+//! Typed errors and token validation for [`super::FederatedState`].
 
 use super::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-/// Typed errors returned by [`super::FederatedDataspaceState`].
+/// Typed errors returned by [`super::FederatedState`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FederatedDataspaceError {
+pub enum FederatedError {
     InvalidIdentifier {
         label: &'static str,
         detail: String,
@@ -64,7 +64,7 @@ pub enum FederatedDataspaceError {
     },
 }
 
-impl FederatedDataspaceError {
+impl FederatedError {
     fn fmt_policy_or_sync(&self, formatter: &mut core::fmt::Formatter<'_>) -> Option<core::fmt::Result> {
         Some(match self {
             Self::AssertionNotFound(key) => write!(
@@ -113,7 +113,7 @@ impl FederatedDataspaceError {
     }
 }
 
-impl core::fmt::Display for FederatedDataspaceError {
+impl core::fmt::Display for FederatedError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(result) = self.fmt_policy_or_sync(formatter) {
             return result;
@@ -161,13 +161,11 @@ impl core::fmt::Display for FederatedDataspaceError {
     }
 }
 
-impl core::error::Error for FederatedDataspaceError {}
+impl core::error::Error for FederatedError {}
 
-pub(super) fn check_token(label: &'static str, value: &str) -> Result<(), FederatedDataspaceError> {
-    crate::dataspace::facets::validate_facet_token(label, value).map_err(|err| {
-        FederatedDataspaceError::InvalidIdentifier {
-            label,
-            detail: format!("{err}"),
-        }
+pub(super) fn check_token(label: &'static str, value: &str) -> Result<(), FederatedError> {
+    crate::dataspace::facets::validate_facet_token(label, value).map_err(|err| FederatedError::InvalidIdentifier {
+        label,
+        detail: format!("{err}"),
     })
 }

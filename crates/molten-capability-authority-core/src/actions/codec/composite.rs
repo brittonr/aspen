@@ -23,7 +23,7 @@ pub fn compound_handler_profile_value(input: &CompoundHandlerProfileInput) -> Re
     validate_unique_refs(&input.handler_binding_refs, "compound handler binding ref")?;
     validate_unique_refs(&input.child_handle_refs, "compound child handle ref")?;
     if input.child_handle_refs.is_empty() {
-        return Err(AuthorityError::Denied(EMPTY_COMPOUND));
+        return Err(KernelError::Denied(EMPTY_COMPOUND));
     }
     require_ref(&input.policy_ref, "compound handler policy ref")?;
     require_ref(&input.capability_context_ref, "compound handler capability context ref")?;
@@ -61,7 +61,7 @@ pub fn parse_compound_handler_profile(value: &PackedValue) -> Result<CompoundHan
     validate_unique_refs(&handler_binding_refs, "compound handler binding ref")?;
     validate_unique_refs(&child_handle_refs, "compound child handle ref")?;
     if child_handle_refs.is_empty() {
-        return Err(AuthorityError::Denied(EMPTY_COMPOUND));
+        return Err(KernelError::Denied(EMPTY_COMPOUND));
     }
     let checks = passed_checks(&profile[8])?;
     require_checks(&checks, &["compound-handler-profile", "child-handle-ref-binding"], "compound handler profile")?;
@@ -160,12 +160,29 @@ pub fn attenuated_handle_value(
     })
 }
 
-/// The cleanup of a handle's live usability; `preserve_artifact` must stay true for replay.
+/// Whether a cleaned-up handle remains usable for live operations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum LiveUsability {
+    Usable,
+    Revoked,
+}
+
+/// Whether historical artifacts produced by a cleaned-up handle are preserved for replay.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum ArtifactRetention {
+    Preserve,
+    Discard,
+}
+
+/// The cleanup of a handle's live usability; `artifact_retention` must stay
+/// [`ArtifactRetention::Preserve`] for replay.
 pub fn handle_cleanup_receipt_value(
     handle_ref: &str,
     action: &str,
-    is_live_usable: bool,
-    should_preserve_artifact: bool,
+    live_usability: LiveUsability,
+    artifact_retention: ArtifactRetention,
     evidence_refs: &[String],
 ) -> Result<PackedValue> {
     require_ref(handle_ref, "cleanup handle ref")?;
@@ -175,8 +192,14 @@ pub fn handle_cleanup_receipt_value(
         string(EFFECT_HANDLE_CLEANUP_SCHEMA),
         text_field("handle", handle_ref),
         text_field("action", action),
-        record("live-usable", vec![bool_value(BooleanAtom::from(is_live_usable))]),
-        record("preserve-artifact", vec![bool_value(BooleanAtom::from(should_preserve_artifact))]),
+        record("live-usable", vec![bool_value(BooleanAtom::from(matches!(
+            live_usability,
+            LiveUsability::Usable
+        )))]),
+        record("preserve-artifact", vec![bool_value(BooleanAtom::from(matches!(
+            artifact_retention,
+            ArtifactRetention::Preserve
+        )))]),
         strings_field("evidence", evidence_refs),
         passing_checks(&[
             "live-usability-cleanup",
@@ -193,7 +216,7 @@ pub fn parse_handle_cleanup_receipt(value: &PackedValue) -> Result<HandleCleanup
     require_checks(&checks, &["live-usability-cleanup", "historical-artifact-preserved"], "handle cleanup")?;
     let should_preserve_artifact = record_bool(&receipt[4], "preserve-artifact", "cleanup preserve artifact")?;
     if !should_preserve_artifact {
-        return Err(AuthorityError::Denied("handle cleanup must preserve historical artifacts for replay"));
+        return Err(KernelError::Denied("handle cleanup must preserve historical artifacts for replay"));
     }
     Ok(HandleCleanupReceipt {
         receipt_ref: canonical_hash(value),

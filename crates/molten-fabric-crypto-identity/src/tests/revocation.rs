@@ -11,7 +11,11 @@ fn file_key_revocation_does_not_deny_rotated_tpm2_handle() {
             .expect("identity namespace");
     let adapter = adapter(&namespace);
     let file_key = adapter
-        .resolve_or_generate(KeyPurpose::TransportEndpoint, &test_ref("generation-policy"), true)
+        .resolve_or_generate(
+            KeyPurpose::TransportEndpoint,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Allowed,
+        )
         .expect("file transport key");
     adapter
         .revoke(&file_key.handle.handle, &test_ref("file-key-revocation"), &test_ref("revocation-policy"))
@@ -60,7 +64,11 @@ fn revocation_records_accumulate_and_malformed_markers_fail_closed() {
     let adapter = adapter(&namespace);
     let key_path = transport_key_path().expect("transport key path");
     let first = adapter
-        .resolve_or_generate(KeyPurpose::TransportEndpoint, &test_ref("generation-policy"), true)
+        .resolve_or_generate(
+            KeyPurpose::TransportEndpoint,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Allowed,
+        )
         .expect("first key");
     let first_bytes = namespace
         .read(&key_path, molten_node_host::node_state::MAX_NODE_SECRET_BYTES)
@@ -74,7 +82,11 @@ fn revocation_records_accumulate_and_malformed_markers_fail_closed() {
         .write_restricted(&key_path, &generate_transport_key_record(), OWNER_ONLY_SECRET_FILE_MODE)
         .expect("install replacement key");
     let replacement = adapter
-        .resolve_or_generate(KeyPurpose::TransportEndpoint, &test_ref("generation-policy"), false)
+        .resolve_or_generate(
+            KeyPurpose::TransportEndpoint,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Disabled,
+        )
         .expect("replacement key is not covered by the first revocation");
     assert_ne!(replacement.handle.handle.public_key_ref, first.handle.handle.public_key_ref);
     adapter
@@ -86,7 +98,11 @@ fn revocation_records_accumulate_and_malformed_markers_fail_closed() {
         .write_restricted(&key_path, &first_bytes, OWNER_ONLY_SECRET_FILE_MODE)
         .expect("restore first key");
     let restored = adapter
-        .resolve_or_generate(KeyPurpose::TransportEndpoint, &test_ref("generation-policy"), false)
+        .resolve_or_generate(
+            KeyPurpose::TransportEndpoint,
+            &test_ref("generation-policy"),
+            FirstBootKeyGeneration::Disabled,
+        )
         .expect_err("restored first key stays revoked");
     assert!(restored.to_string().contains("key is revoked"));
 
@@ -97,7 +113,11 @@ fn revocation_records_accumulate_and_malformed_markers_fail_closed() {
         .expect("malformed marker");
     assert!(
         adapter
-            .resolve_or_generate(KeyPurpose::TransportEndpoint, &test_ref("generation-policy"), false)
+            .resolve_or_generate(
+                KeyPurpose::TransportEndpoint,
+                &test_ref("generation-policy"),
+                FirstBootKeyGeneration::Disabled
+            )
             .is_err()
     );
 }

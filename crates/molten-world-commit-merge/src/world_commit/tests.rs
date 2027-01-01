@@ -46,7 +46,7 @@ fn observation(kind: molten_core::world_commit::RootKind) -> molten_core::world_
     }
 }
 
-fn canonical_fixture() -> CanonicalWorldCommit {
+fn canonical_fixture() -> CanonicalRevision {
     let profile = profile();
     let request = molten_core::world_commit::RecordRequest {
         version: molten_core::world_commit::RevisionVersion::V1,
@@ -56,7 +56,7 @@ fn canonical_fixture() -> CanonicalWorldCommit {
         bounds: explicit_bounds(),
     };
     let plan = molten_core::world_commit::plan_record(&request).expect("capture plan");
-    canonical_world_commit(&plan.core, &request.bounds).expect("canonical commit")
+    canonical_revision(&plan.core, &request.bounds).expect("canonical commit")
 }
 
 fn explicit_bounds() -> molten_core::world_commit::RevisionBounds {
@@ -71,7 +71,7 @@ fn explicit_bounds() -> molten_core::world_commit::RevisionBounds {
 #[test]
 fn port_failures_exclude_sensitive_adapter_messages_from_receipt_codes() {
     // r[verify molten.world_commit.verification]
-    let error = WorldCommitPortError::new("root-observation-failed", "secret=do-not-record");
+    let error = RevisionPortError::new("root-observation-failed", "secret=do-not-record");
 
     let issue = super::shell::port_issue(&error);
 
@@ -140,7 +140,7 @@ fn canonical_codec_roundtrips_fixture_and_binds_every_behavior_input() {
     .expect("logical fixture");
     let fixture_bytes = molten_preserves_shell::canonical_bytes(&fixture).expect("logical fixture bytes");
     assert_eq!(fixture_bytes, first.bytes);
-    let parsed = parse_canonical_world_commit_with_ref(&first.bytes, &first.commit_ref, &explicit_bounds())
+    let parsed = parse_canonical_revision_with_ref(&first.bytes, &first.commit_ref, &explicit_bounds())
         .expect("roundtrip world commit");
     assert_eq!(parsed, first);
 
@@ -152,14 +152,14 @@ fn canonical_codec_roundtrips_fixture_and_binds_every_behavior_input() {
     .expect("changed artifact root");
     changed.roots.retain(|root| root.kind() != molten_core::world_commit::RootKind::Artifact);
     changed.roots.push(replacement);
-    let changed = canonical_world_commit(&changed, &explicit_bounds()).expect("changed commit");
+    let changed = canonical_revision(&changed, &explicit_bounds()).expect("changed commit");
     assert_ne!(changed.commit_ref, first.commit_ref);
 }
 
 #[test]
 fn codec_rejects_stale_schema_embedded_evidence_and_non_normalized_roots() {
     // r[verify molten.world_commit.verification]
-    assert!(parse_canonical_world_commit(b"malformed-packed-preserves", &explicit_bounds()).is_err());
+    assert!(parse_canonical_revision(b"malformed-packed-preserves", &explicit_bounds()).is_err());
     let canonical = canonical_fixture();
     let fields = preserves::ValueImpl::collect_simple_record(
         &canonical.value,
@@ -173,7 +173,7 @@ fn codec_rejects_stale_schema_embedded_evidence_and_non_normalized_roots() {
     let stale_bytes =
         molten_preserves_shell::canonical_bytes(&molten_preserves_shell::record(WORLD_COMMIT_RECORD, stale))
             .expect("stale bytes");
-    assert!(parse_canonical_world_commit(&stale_bytes, &explicit_bounds()).is_err());
+    assert!(parse_canonical_revision(&stale_bytes, &explicit_bounds()).is_err());
 
     let mut embedded = fields.fields_iter().map(molten_preserves_shell::value_to_iovalue).collect::<Vec<_>>();
     embedded.push(molten_preserves_shell::record("attestation", vec![molten_preserves_shell::string(fixture_ref(
@@ -182,22 +182,22 @@ fn codec_rejects_stale_schema_embedded_evidence_and_non_normalized_roots() {
     let embedded_bytes =
         molten_preserves_shell::canonical_bytes(&molten_preserves_shell::record(WORLD_COMMIT_RECORD, embedded))
             .expect("embedded evidence bytes");
-    assert!(parse_canonical_world_commit(&embedded_bytes, &explicit_bounds()).is_err());
+    assert!(parse_canonical_revision(&embedded_bytes, &explicit_bounds()).is_err());
 
     let mut reordered = canonical.core.clone();
     reordered.roots.reverse();
     let reordered_bytes =
-        molten_preserves_shell::canonical_bytes(&world_commit_value(&reordered)).expect("reordered bytes");
-    assert!(parse_canonical_world_commit(&reordered_bytes, &explicit_bounds()).is_err());
+        molten_preserves_shell::canonical_bytes(&revision_value(&reordered)).expect("reordered bytes");
+    assert!(parse_canonical_revision(&reordered_bytes, &explicit_bounds()).is_err());
 }
 
 #[test]
-fn detached_valence_and_artifact_auth_projections_leave_commit_identity_unchanged() {
+fn detached_valence_and_artifact_auth_projections_leave_revision_identity_unchanged() {
     // r[verify molten.world_commit.detached_evidence]
     let commit = canonical_fixture();
     let identity_before = commit.commit_ref.clone();
-    let valence = project_world_commit_to_valence(&commit).expect("Valence projection");
-    let statement = project_world_commit_artifact_auth_statement(&commit, WorldCommitArtifactAuthInput {
+    let valence = project_revision_to_valence(&commit).expect("Valence projection");
+    let statement = project_revision_artifact_auth_statement(&commit, RevisionArtifactAuthInput {
         producer_id: "molten",
         key_id: "world-commit-evidence-key",
         key_identity_ref: &fixture_ref("public-key"),

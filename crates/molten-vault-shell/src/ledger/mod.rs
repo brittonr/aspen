@@ -1,4 +1,4 @@
-//! Durable, thread-safe Vault Authority store backed by `molten-vault-core` (`VaultStateMachine`
+//! Durable, thread-safe Vault Authority store backed by `molten-vault-core` (`CatalogStateMachine`
 //! and `SecretCatalog`) with monotonic Raft `(term, log_index)` fencing and durable audit journal
 //! persistence.
 
@@ -12,7 +12,7 @@ mod queries;
 #[derive(PartialEq)]
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
-pub struct VaultHealthSummary {
+pub struct AuthorityHealthSummary {
     pub secret_count: u64,
     pub revoked_machine_count: u64,
     pub audit_count: u64,
@@ -21,13 +21,13 @@ pub struct VaultHealthSummary {
 
 #[derive(Debug)]
 struct StoreState {
-    state_machine: molten_vault_core::VaultStateMachine,
+    state_machine: molten_vault_core::CatalogStateMachine,
     stage_seq: u64,
 }
 
 /// Thread-safe, durable Aspen Vault Authority replicated state machine + in-memory Cluster KEK.
 #[derive(Debug)]
-pub struct VaultStore {
+pub struct SecretStore {
     file_path: std::path::PathBuf,
     state_path: std::path::PathBuf,
     audit_path: std::path::PathBuf,
@@ -36,7 +36,7 @@ pub struct VaultStore {
     state: std::sync::Mutex<StoreState>,
 }
 
-impl VaultStore {
+impl SecretStore {
     /// Open or initialize a durable vault store in `state_dir`, loading the Cluster KEK strictly
     /// into memory from `kek_file`.
     ///
@@ -130,7 +130,7 @@ impl VaultStore {
 
     fn persist_all(
         &self,
-        state_machine: &molten_vault_core::VaultStateMachine,
+        state_machine: &molten_vault_core::CatalogStateMachine,
         seq: u64,
     ) -> core::result::Result<(), String> {
         crate::storage::inventory::persist_catalog_atomic(&self.file_path, state_machine.catalog(), seq)?;

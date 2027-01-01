@@ -13,9 +13,9 @@ impl WorldReplayMaterializationPort for Materialization {
     fn materialize(
         &mut self,
         member: &PlaybackPodMember,
-    ) -> molten_node_host::error::Result<WorldReplayMaterializationObservation> {
+    ) -> molten_node_host::error::Result<PlaybackMaterializationObservation> {
         self.members = self.members.checked_add(1).expect("bounded fixture count");
-        Ok(WorldReplayMaterializationObservation {
+        Ok(PlaybackMaterializationObservation {
             object_ref: member.object_ref.clone(),
             observation_ref: digest(&format!("materialized-{}", member.object_ref)),
             available: true,
@@ -35,8 +35,8 @@ impl WorldReplayRestorePort for Restore {
     fn restore_logical(
         &mut self,
         profile: &PlaybackProfile,
-        _initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
-    ) -> molten_node_host::error::Result<WorldReplayRestoreObservation> {
+        _initial_commit: &molten_world_commit_merge::world_commit::CanonicalRevision,
+    ) -> molten_node_host::error::Result<PlaybackRestoreObservation> {
         self.logical_calls = self.logical_calls.checked_add(1).expect("bounded fixture count");
         Ok(restore_observation(profile, false))
     }
@@ -44,8 +44,8 @@ impl WorldReplayRestorePort for Restore {
     fn restore_opaque_exact(
         &mut self,
         profile: &PlaybackProfile,
-        _initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
-    ) -> molten_node_host::error::Result<WorldReplayRestoreObservation> {
+        _initial_commit: &molten_world_commit_merge::world_commit::CanonicalRevision,
+    ) -> molten_node_host::error::Result<PlaybackRestoreObservation> {
         self.opaque_calls = self.opaque_calls.checked_add(1).expect("bounded fixture count");
         Ok(restore_observation(profile, self.logical_fallback))
     }
@@ -60,8 +60,8 @@ impl WorldReplayAdmissionPort for Admission {
         &mut self,
         trace: &PlaybackTransitionTrail,
         capsule: &PlaybackPod,
-    ) -> molten_node_host::error::Result<WorldReplayAdmissionObservation> {
-        Ok(WorldReplayAdmissionObservation {
+    ) -> molten_node_host::error::Result<PlaybackAdmissionObservation> {
+        Ok(PlaybackAdmissionObservation {
             observation_ref: digest("current-admission"),
             trace_ref: trace.trace_ref.clone(),
             capsule_ref: capsule.capsule_ref.clone(),
@@ -82,14 +82,14 @@ impl WorldReplayAdmissionPort for Admission {
 /// faulty transition that drops the error of a denied observation demand.
 pub(super) struct Transitions {
     pub positions: Vec<u64>,
-    pub demands: std::collections::BTreeMap<u64, Vec<ReplayObservationDemand>>,
+    pub demands: std::collections::BTreeMap<u64, Vec<PlaybackObservationDemand>>,
     pub attempt_effect: Option<String>,
     pub ignore_denials: bool,
     pub served: Vec<String>,
 }
 
 impl Transitions {
-    pub fn demanding(demands: std::collections::BTreeMap<u64, Vec<ReplayObservationDemand>>) -> Self {
+    pub fn demanding(demands: std::collections::BTreeMap<u64, Vec<PlaybackObservationDemand>>) -> Self {
         Self {
             positions: Vec::new(),
             demands,
@@ -99,7 +99,7 @@ impl Transitions {
         }
     }
 
-    pub fn for_fixture(fixture: &Fixture) -> Self {
+    pub fn for_fixture(fixture: &Harness) -> Self {
         Self::demanding(super::sealed::faithful_demands(&fixture.request.boundary))
     }
 }
@@ -108,8 +108,8 @@ impl WorldReplayTransitionPort for Transitions {
     fn execute_transition(
         &mut self,
         step: &PlaybackTransitionStep,
-        observations: &mut SealedReplayObservations,
-    ) -> molten_node_host::error::Result<WorldReplayExecutionObservation> {
+        observations: &mut CapturedPlaybackObservations,
+    ) -> molten_node_host::error::Result<PlaybackExecutionObservation> {
         self.positions.push(step.position);
         for demand in self.demands.get(&step.position).into_iter().flatten() {
             match observations.observe(demand) {
@@ -121,7 +121,7 @@ impl WorldReplayTransitionPort for Transitions {
         if let Some(source_id) = &self.attempt_effect {
             observations.attempt_effect(source_id)?;
         }
-        Ok(WorldReplayExecutionObservation {
+        Ok(PlaybackExecutionObservation {
             observation_ref: digest(&format!("execute-{}", step.position)),
             position: step.position,
             input_ref: step.input.input_ref.clone(),
@@ -135,7 +135,7 @@ pub(super) struct Capture {
 }
 
 impl Capture {
-    pub fn from_fixture(fixture: &Fixture) -> Self {
+    pub fn from_fixture(fixture: &Harness) -> Self {
         Self {
             roots: fixture
                 .request
@@ -152,8 +152,8 @@ impl WorldReplayCapturePort for Capture {
     fn capture_successor(
         &mut self,
         step: &PlaybackTransitionStep,
-        _execution: &WorldReplayExecutionObservation,
-    ) -> molten_node_host::error::Result<WorldReplayCaptureObservation> {
+        _execution: &PlaybackExecutionObservation,
+    ) -> molten_node_host::error::Result<PlaybackCaptureObservation> {
         let is_diverged = self.diverge_at == Some(step.position);
         let actual_ref = if is_diverged {
             WorldCommitRef::new(digest("diverged-successor")).expect("commit ref")
@@ -170,7 +170,7 @@ impl WorldReplayCapturePort for Capture {
         } else {
             Vec::new()
         };
-        Ok(WorldReplayCaptureObservation {
+        Ok(PlaybackCaptureObservation {
             observation_ref: digest(&format!("capture-{}", step.position)),
             transition: PlaybackTransitionObservation {
                 position: step.position,
@@ -191,7 +191,7 @@ pub(super) struct Receipts {
 }
 
 impl WorldReplayReceiptPort for Receipts {
-    fn publish(&mut self, record: &CanonicalWorldReplayRecord) -> molten_node_host::error::Result<String> {
+    fn publish(&mut self, record: &CanonicalPlaybackEntry) -> molten_node_host::error::Result<String> {
         self.kinds.push(record.kind);
         Ok(record.record_ref.clone())
     }
@@ -211,10 +211,10 @@ impl WorldReplayImportValidationPort for ImportValidation {
     fn verify_member(
         &mut self,
         member: &PlaybackPodMember,
-        _payload: &WorldReplayMemberPayload,
-    ) -> molten_node_host::error::Result<WorldReplayImportVerification> {
+        _payload: &PlaybackMemberPayload,
+    ) -> molten_node_host::error::Result<PlaybackImportVerification> {
         let is_denied = self.denied_ref.as_deref() == Some(member.object_ref.as_str());
-        Ok(WorldReplayImportVerification {
+        Ok(PlaybackImportVerification {
             object_ref: member.object_ref.clone(),
             observation_ref: digest(&format!("verified-{}", member.object_ref)),
             byte_length: member.byte_length,
@@ -237,8 +237,8 @@ impl WorldReplayImportPublicationPort for ImportPublication {
     fn stage_member(
         &mut self,
         member: &PlaybackPodMember,
-        _payload: &WorldReplayMemberPayload,
-        _verification: &WorldReplayImportVerification,
+        _payload: &PlaybackMemberPayload,
+        _verification: &PlaybackImportVerification,
     ) -> molten_node_host::error::Result<String> {
         self.staged = self.staged.checked_add(1).expect("bounded fixture count");
         Ok(digest(&format!("staged-{}", member.object_ref)))
@@ -263,10 +263,10 @@ impl WorldReplayExchangePort for Exchange {
     fn export_member(
         &mut self,
         member: &PlaybackPodMember,
-        _payload: &WorldReplayMemberPayload,
-    ) -> molten_node_host::error::Result<WorldReplayExchangeObservation> {
+        _payload: &PlaybackMemberPayload,
+    ) -> molten_node_host::error::Result<PlaybackExchangeObservation> {
         self.exported = self.exported.checked_add(1).expect("bounded fixture count");
-        Ok(WorldReplayExchangeObservation {
+        Ok(PlaybackExchangeObservation {
             object_ref: member.object_ref.clone(),
             observation_ref: digest(&format!("exported-{}", member.object_ref)),
             locator_hint: format!("detached:{}", member.object_ref),
@@ -277,16 +277,16 @@ impl WorldReplayExchangePort for Exchange {
         &mut self,
         member: &PlaybackPodMember,
         _locator_hint: &str,
-    ) -> molten_node_host::error::Result<WorldReplayMemberPayload> {
-        Ok(WorldReplayMemberPayload {
+    ) -> molten_node_host::error::Result<PlaybackMemberPayload> {
+        Ok(PlaybackMemberPayload {
             object_ref: member.object_ref.clone(),
             bytes: vec![0; usize::try_from(member.byte_length).expect("fixture length")],
         })
     }
 }
 
-fn restore_observation(profile: &PlaybackProfile, logical_fallback_used: bool) -> WorldReplayRestoreObservation {
-    WorldReplayRestoreObservation {
+fn restore_observation(profile: &PlaybackProfile, logical_fallback_used: bool) -> PlaybackRestoreObservation {
+    PlaybackRestoreObservation {
         observation_ref: digest("restore-observation"),
         profile_ref: profile.profile_ref.as_str().to_string(),
         cohort_ref: profile.cohort_ref.as_ref().map(|reference| reference.as_str().to_string()),

@@ -125,7 +125,7 @@ pub fn build_cli_receipt_first_gate(input: &CliReceiptFirstInput) -> Result<CliR
     }
     for kind in &input.rendered_output_kinds {
         if !matches!(kind.as_str(), "stdout" | "stderr" | "markdown" | "json" | "junit" | "terminal-summary") {
-            return Err(EvidenceError::invalid(format!("unsupported rendered output kind {kind}")));
+            return Err(KernelError::invalid(format!("unsupported rendered output kind {kind}")));
         }
     }
     if input.evidence_bearing && input.canonical_artifact_refs.is_empty() {

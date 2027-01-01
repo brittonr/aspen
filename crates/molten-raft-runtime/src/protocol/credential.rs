@@ -22,9 +22,9 @@ impl std::fmt::Debug for ClusterKey {
 
 impl ClusterKey {
     /// Derive a cluster key from raw secret bytes (`>= 32` bytes required).
-    pub fn from_secret(secret: &[u8]) -> Result<Self, crate::member::RuntimeError> {
+    pub fn from_secret(secret: &[u8]) -> Result<Self, crate::member::NodeError> {
         if secret.len() < MIN_SECRET_BYTES {
-            return Err(crate::member::RuntimeError::Config(format!(
+            return Err(crate::member::NodeError::Config(format!(
                 "cluster secret must be at least {MIN_SECRET_BYTES} bytes"
             )));
         }
@@ -76,7 +76,7 @@ pub struct GenesisSeedPayload {
 
 /// Decoded, authenticated runtime frame delivered between Raft peers.
 #[derive(Clone, Debug)]
-pub struct RuntimeFrame {
+pub struct WireFrame {
     pub envelope: molten_raft_core::model::ReplicaMessageEnvelope,
     /// Content-addressed command payloads (`command_ref -> raw bytes`) attached to `AppendEntries`.
     pub command_payloads: std::collections::BTreeMap<String, Vec<u8>>,
@@ -90,7 +90,7 @@ pub struct RuntimeFrame {
     pub genesis_seed: Option<GenesisSeedPayload>,
 }
 
-impl RuntimeFrame {
+impl WireFrame {
     /// Whether this frame carries a snapshot transfer (routed to the non-HOL-blocking snapshot
     /// lane).
     #[must_use]

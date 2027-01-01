@@ -175,8 +175,8 @@ fn assert_fleet_offer_views(views: &[serde_json::Value]) {
     }
 }
 
-fn sample_fleet_compute_offer() -> FleetComputeOfferV1 {
-    FleetComputeOfferV1 {
+fn sample_fleet_resource_offer() -> FleetResourceOfferV1 {
+    FleetResourceOfferV1 {
         schema: String::from(FLEET_COMPUTE_OFFER_V1_SCHEMA),
         host_id: String::from("node-a"),
         revision: 1,
@@ -207,7 +207,7 @@ fn sample_fleet_compute_offer() -> FleetComputeOfferV1 {
             bandwidth_gbps: 40,
             healthy: true,
         }],
-        views: vec![FleetComputeViewSummary {
+        views: vec![FleetResourceViewSummary {
             id: String::from("view:host-cpu-ram"),
             granularity: String::from("partition"),
             backing_pools: vec![String::from("pool:host-ram")],
@@ -218,7 +218,7 @@ fn sample_fleet_compute_offer() -> FleetComputeOfferV1 {
 
 #[test]
 fn fleet_gres_offer_validation_fails_closed_on_invalid_bounds() {
-    let mut offer = sample_fleet_compute_offer();
+    let mut offer = sample_fleet_resource_offer();
     let bytes = offer.to_bounded_json_bytes().expect("valid offer");
     let parsed: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
     assert!(parsed["accelerators"][0].get("label").is_none());
@@ -257,7 +257,7 @@ fn fleet_gres_offer_validation_fails_closed_on_invalid_bounds() {
 
     let mut bad_too_many_views = offer.clone();
     bad_too_many_views.views = (0..=MAX_FLEET_ACCELERATORS)
-        .map(|idx| FleetComputeViewSummary {
+        .map(|idx| FleetResourceViewSummary {
             id: format!("view:v-{idx}"),
             granularity: String::from("chip"),
             backing_pools: vec![format!("pool:p-{idx}")],

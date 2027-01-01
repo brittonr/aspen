@@ -162,8 +162,8 @@ fn inspect_vault_readonly(state_root: &std::path::Path) -> (TopVaultStatus, u64,
     if let Ok(raw) = molten::vault_authority::read_bounded_regular_file(
         &state_path,
         molten::vault_authority::persist::MAX_VAULT_CATALOG_BYTES,
-    ) && let Ok(snapshot) = serde_json::from_slice::<molten_vault_core::VaultSnapshot>(&raw)
-        && let Ok(sm) = molten_vault_core::VaultStateMachine::restore(snapshot)
+    ) && let Ok(snapshot) = serde_json::from_slice::<molten_vault_core::CatalogSnapshot>(&raw)
+        && let Ok(sm) = molten_vault_core::CatalogStateMachine::restore(snapshot)
     {
         let events = sm.catalog().audit_log(molten_vault_core::MAX_AUDIT_EVENTS);
         let reveals_total = events

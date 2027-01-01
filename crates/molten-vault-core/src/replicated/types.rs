@@ -160,7 +160,7 @@ pub struct PrincipalRevocation {
     pub revoked_at_term: u64,
 }
 
-/// Deterministic Raft-replicated log command applied to [`VaultStateMachine`].
+/// Deterministic Raft-replicated log command applied to [`CatalogStateMachine`].
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
@@ -169,7 +169,7 @@ pub struct PrincipalRevocation {
 #[derive(serde::Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 #[octet::sealed_enum]
-pub enum VaultLogCommand {
+pub enum CatalogLogCommand {
     /// Insert or rotate a sealed secret envelope and ACL.
     PutSecret {
         id: crate::identity::SecretId,
@@ -214,13 +214,13 @@ const fn absent_grant_id() -> Option<alloc::string::String> {
     None
 }
 
-/// Structured result emitted when a committed [`VaultLogCommand`] is applied to
-/// [`VaultStateMachine`].
+/// Structured result emitted when a committed [`CatalogLogCommand`] is applied to
+/// [`CatalogStateMachine`].
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-pub enum VaultApplyOutcome {
+pub enum CatalogApplyOutcome {
     SecretPut(crate::policy::RotationNotification),
     KekRotated {
         kek_epoch: u64,
@@ -235,7 +235,7 @@ pub enum VaultApplyOutcome {
     CustodianShareRegistered(RegisteredCustodianShare),
 }
 
-/// Fail-closed authorization request for [`VaultStateMachine::authorize_reveal`].
+/// Fail-closed authorization request for [`CatalogStateMachine::authorize_reveal`].
 pub struct RevealAuthorizationInput<'a> {
     pub id: &'a crate::identity::SecretId,
     pub principal: &'a str,
@@ -249,7 +249,7 @@ pub struct RevealAuthorizationInput<'a> {
     pub now_ms: u64,
 }
 
-/// Canonical, integrity-checked snapshot of [`VaultStateMachine`] for Raft log compaction and
+/// Canonical, integrity-checked snapshot of [`CatalogStateMachine`] for Raft log compaction and
 /// follower catch-up.
 #[derive(Clone)]
 #[derive(Debug)]
@@ -258,8 +258,8 @@ pub struct RevealAuthorizationInput<'a> {
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct VaultSnapshot {
+pub struct CatalogSnapshot {
     pub schema: alloc::string::String,
     pub state_digest_blake3: alloc::string::String,
-    pub state: super::VaultStateMachine,
+    pub state: super::CatalogStateMachine,
 }

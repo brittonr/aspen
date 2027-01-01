@@ -7,12 +7,12 @@ use crate::prelude::*;
 use crate::roster::CommandScreen;
 
 pub(super) fn commit_prepared_mutation<C>(
-    runtime: &mut crate::machine::CoordinationRuntime<C>,
-    request: crate::petition::CoordinationRequest,
-    before_snapshot: crate::capture::CoordinationStateSnapshot,
+    runtime: &mut crate::machine::ControlRuntime<C>,
+    request: crate::petition::ControlRequest,
+    before_snapshot: crate::capture::ControlStateSnapshot,
     transition: crate::mechanics::PrimitiveTransitionResult,
     screen: &dyn CommandScreen,
-) -> crate::denial::Result<crate::machine::CoordinationApplyResult> {
+) -> crate::denial::Result<crate::machine::ControlApplyResult> {
     let intent = super::proposal::commit_intent_for(&request, &before_snapshot, &transition)?;
     let proposal = super::proposal::propose_change(runtime, &request, &intent, screen)?;
     if proposal.decision != "pass" {
@@ -30,8 +30,8 @@ pub(super) fn commit_prepared_mutation<C>(
 }
 
 struct Success {
-    request: crate::petition::CoordinationRequest,
-    before_snapshot: crate::capture::CoordinationStateSnapshot,
+    request: crate::petition::ControlRequest,
+    before_snapshot: crate::capture::ControlStateSnapshot,
     transition: crate::mechanics::PrimitiveTransitionResult,
     intent: super::proposal::CommitIntent,
     proposal: crate::roster::ControlRegistryProposal,
@@ -39,8 +39,8 @@ struct Success {
 
 struct SuccessParts {
     token: Option<crate::tokens::FencingToken>,
-    receipt: crate::voucher::CoordinationReceipt,
-    assertion: crate::projection::CoordinationStatusAssertion,
+    receipt: crate::voucher::ControlReceipt,
+    assertion: crate::projection::ControlStatusAssertion,
 }
 
 fn pass_checks(transition: &crate::mechanics::PrimitiveTransitionResult) -> Vec<(&'static str, &'static str)> {
@@ -65,9 +65,9 @@ fn pass_checks(transition: &crate::mechanics::PrimitiveTransitionResult) -> Vec<
 /// The status assertion binds the control-plane commit receipt, so the coordination receipt lists
 /// the exact ref of the assertion that is emitted.
 fn success_parts<C>(
-    runtime: &crate::machine::CoordinationRuntime<C>,
+    runtime: &crate::machine::ControlRuntime<C>,
     success: &Success,
-    committed: (&crate::committed::CoordinationState, &crate::capture::CoordinationStateSnapshot),
+    committed: (&crate::committed::ControlState, &crate::capture::ControlStateSnapshot),
     token: Option<crate::tokens::FencingToken>,
 ) -> crate::denial::Result<SuccessParts> {
     let Success {
@@ -89,7 +89,7 @@ fn success_parts<C>(
     let assertion_refs = vec![assertion.assertion_ref.clone()];
     let output_refs = crate::gatekeeping::transition_output_refs(core::slice::from_ref(&fact))?;
     let token_ref = token.as_ref().map(|item| item.token_ref.as_str());
-    let receipt_value = crate::voucher::coordination_receipt_value(crate::voucher::ReceiptValueInput {
+    let receipt_value = crate::voucher::control_receipt_value(crate::voucher::ReceiptValueInput {
         decision: "pass",
         service: &request.service,
         operation: &request.operation,
@@ -111,7 +111,7 @@ fn success_parts<C>(
         diagnostics: &[],
         checks: &pass_checks(transition),
     })?;
-    let receipt = crate::voucher::parse_coordination_receipt(&receipt_value)?;
+    let receipt = crate::voucher::parse_control_receipt(&receipt_value)?;
     Ok(SuccessParts {
         token,
         receipt,
@@ -122,7 +122,7 @@ fn success_parts<C>(
 fn success_values(
     success: &Success,
     parts: &SuccessParts,
-    snapshot: &crate::capture::CoordinationStateSnapshot,
+    snapshot: &crate::capture::ControlStateSnapshot,
 ) -> crate::denial::Result<Vec<molten_preserves_core::model::PackedValue>> {
     let proposal = &success.proposal;
     let mut evidence_values = vec![
@@ -152,9 +152,9 @@ fn success_values(
 }
 
 fn record_success<C>(
-    runtime: &mut crate::machine::CoordinationRuntime<C>,
+    runtime: &mut crate::machine::ControlRuntime<C>,
     success: Success,
-) -> crate::denial::Result<crate::machine::CoordinationApplyResult> {
+) -> crate::denial::Result<crate::machine::ControlApplyResult> {
     runtime.advance_sequence()?;
     let commit_receipt_ref = success.proposal.commit_receipt.receipt_ref.clone();
     let mut state = success.transition.after_state.clone();
@@ -173,7 +173,7 @@ fn record_success<C>(
     }
     runtime.receipts.push(parts.receipt.clone());
     runtime.assertions.push(parts.assertion.clone());
-    let result = crate::machine::CoordinationApplyResult {
+    let result = crate::machine::ControlApplyResult {
         receipt: parts.receipt,
         request: success.request.clone(),
         token: parts.token,

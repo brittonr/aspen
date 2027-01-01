@@ -2,9 +2,9 @@
 //! binding the service records its admission against. The readback reports base and fast health
 //! separately, never admits production, and carries the descriptor's non-claims.
 
-type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
+type Descriptor = molten_fastpath_core::acceleration::blueprint::ProfileDescriptor;
 type State = crate::fabric_consistency::raft::ReplicaState;
-type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
+type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 
 /// One readback of a fast-path service.
 #[derive(Debug, Clone, PartialEq, Eq)]

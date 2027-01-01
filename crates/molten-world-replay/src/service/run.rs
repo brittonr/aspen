@@ -5,50 +5,50 @@ use super::model::*;
 use super::support::*;
 use super::validation::*;
 
-struct ReplayInputRecords {
-    trace: CanonicalWorldReplayRecord,
-    capsule: CanonicalWorldReplayRecord,
-    plan: CanonicalWorldReplayRecord,
+struct PlaybackInputRecords {
+    trace: CanonicalPlaybackEntry,
+    capsule: CanonicalPlaybackEntry,
+    plan: CanonicalPlaybackEntry,
 }
 
-struct ReplayExecution {
+struct PlaybackExecution {
     effect_attempts: u32,
-    executions: Vec<WorldReplayExecutionObservation>,
-    captures: Vec<WorldReplayCaptureObservation>,
-    divergence_record: Option<CanonicalWorldReplayRecord>,
+    executions: Vec<PlaybackExecutionObservation>,
+    captures: Vec<PlaybackCaptureObservation>,
+    divergence_record: Option<CanonicalPlaybackEntry>,
     divergence_ref: Option<String>,
     matched_steps: usize,
 }
 
-struct FinishRunInput<'a> {
+struct FinishExecutionInput<'a> {
     request: &'a PlaybackBlueprintRequest,
     plan: PlaybackBlueprint,
-    records: ReplayInputRecords,
-    restore: WorldReplayRestoreObservation,
-    admission: WorldReplayAdmissionObservation,
-    execution: ReplayExecution,
+    records: PlaybackInputRecords,
+    restore: PlaybackRestoreObservation,
+    admission: PlaybackAdmissionObservation,
+    execution: PlaybackExecution,
     dependency_refs: &'a [String],
     receipts: &'a mut dyn WorldReplayReceiptPort,
 }
 
-struct DeniedRunInput<'a> {
+struct DeniedExecutionInput<'a> {
     request: &'a PlaybackBlueprintRequest,
     plan: PlaybackBlueprint,
-    records: ReplayInputRecords,
-    restore: WorldReplayRestoreObservation,
-    admission: WorldReplayAdmissionObservation,
+    records: PlaybackInputRecords,
+    restore: PlaybackRestoreObservation,
+    admission: PlaybackAdmissionObservation,
     dependency_refs: &'a [String],
     receipts: &'a mut dyn WorldReplayReceiptPort,
 }
 
-struct ReplayReceiptFields<'a> {
+struct PlaybackReceiptFields<'a> {
     request: &'a PlaybackBlueprintRequest,
     boundary: PlaybackEdgeSummary,
     decision: PlaybackReceiptDecision,
     horizon: usize,
     actual_transition_refs: Vec<String>,
     divergence_ref: Option<String>,
-    admission: &'a WorldReplayAdmissionObservation,
+    admission: &'a PlaybackAdmissionObservation,
     dependency_refs: &'a [String],
     diagnostics: Vec<String>,
 }
@@ -56,12 +56,12 @@ struct ReplayReceiptFields<'a> {
 // r[impl molten.world_replay.execution_boundary]
 // r[impl molten.world_replay.transition_chain]
 // r[impl molten.world_replay.receipts]
-pub fn run_world_replay(
+pub fn execute_playback(
     request: &PlaybackBlueprintRequest,
-    initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
+    initial_commit: &molten_world_commit_merge::world_commit::CanonicalRevision,
     dependency_refs: &[String],
-    ports: WorldReplayPorts<'_>,
-) -> molten_node_host::error::Result<WorldReplayRunOutcome> {
+    ports: PlaybackPorts<'_>,
+) -> molten_node_host::error::Result<PlaybackRunOutcome> {
     if initial_commit.commit_ref != request.trace.initial_commit {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world replay initial commit does not match the transition trace",
@@ -76,7 +76,7 @@ pub fn run_world_replay(
     let admission = ports.admission.observe_current(&request.trace, &request.capsule)?;
     validate_admission_binding(&request.trace, &request.capsule, &admission)?;
     if !admission.admitted() {
-        return denied_run_outcome(DeniedRunInput {
+        return denied_execution_outcome(DeniedExecutionInput {
             request,
             plan,
             records,
@@ -86,9 +86,10 @@ pub fn run_world_replay(
             receipts: ports.receipts,
         });
     }
-    let mut observations = SealedReplayObservations::new(&request.boundary, &request.trace)?;
-    let execution = execute_replay_steps(request, &mut observations, ports.transitions, ports.capture, ports.receipts)?;
-    finish_run_outcome(FinishRunInput {
+    let mut observations = CapturedPlaybackObservations::new(&request.boundary, &request.trace)?;
+    let execution =
+        execute_playback_steps(request, &mut observations, ports.transitions, ports.capture, ports.receipts)?;
+    finish_execution_outcome(FinishExecutionInput {
         request,
         plan,
         records,
@@ -104,11 +105,11 @@ fn publish_input_records(
     request: &PlaybackBlueprintRequest,
     plan: &PlaybackBlueprint,
     receipts: &mut dyn WorldReplayReceiptPort,
-) -> molten_node_host::error::Result<ReplayInputRecords> {
-    let records = ReplayInputRecords {
-        trace: canonical_world_transition_trace(&request.trace)?,
-        capsule: canonical_world_replay_capsule(&request.capsule)?,
-        plan: canonical_world_replay_plan(plan)?,
+) -> molten_node_host::error::Result<PlaybackInputRecords> {
+    let records = PlaybackInputRecords {
+        trace: canonical_transition_trace(&request.trace)?,
+        capsule: canonical_playback_capsule(&request.capsule)?,
+        plan: canonical_playback_plan(plan)?,
     };
     publish_exact(receipts, &records.trace)?;
     publish_exact(receipts, &records.capsule)?;
@@ -129,9 +130,9 @@ fn materialize_members(
 
 fn restore_profile(
     request: &PlaybackBlueprintRequest,
-    initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
+    initial_commit: &molten_world_commit_merge::world_commit::CanonicalRevision,
     port: &mut dyn WorldReplayRestorePort,
-) -> molten_node_host::error::Result<WorldReplayRestoreObservation> {
+) -> molten_node_host::error::Result<PlaybackRestoreObservation> {
     let restore = match request.trace.profile.kind {
         PlaybackProfileKind::Logical => port.restore_logical(&request.trace.profile, initial_commit)?,
         PlaybackProfileKind::Opaque => port.restore_opaque_exact(&request.trace.profile, initial_commit)?,
@@ -141,14 +142,14 @@ fn restore_profile(
 }
 
 // r[impl molten.world_replay_boundary.effect_sealing]
-fn execute_replay_steps(
+fn execute_playback_steps(
     request: &PlaybackBlueprintRequest,
-    observations: &mut SealedReplayObservations,
+    observations: &mut CapturedPlaybackObservations,
     transitions: &mut dyn WorldReplayTransitionPort,
     capture: &mut dyn WorldReplayCapturePort,
     receipts: &mut dyn WorldReplayReceiptPort,
-) -> molten_node_host::error::Result<ReplayExecution> {
-    let mut execution = ReplayExecution {
+) -> molten_node_host::error::Result<PlaybackExecution> {
+    let mut execution = PlaybackExecution {
         effect_attempts: 0,
         executions: Vec::with_capacity(request.trace.steps.len()),
         captures: Vec::with_capacity(request.trace.steps.len()),
@@ -166,7 +167,7 @@ fn execute_replay_steps(
         execution.executions.push(observed_execution);
         execution.captures.push(observed_capture);
         if let Some(divergence) = comparison.divergence {
-            let record = canonical_world_replay_divergence(&divergence)?;
+            let record = canonical_playback_divergence(&divergence)?;
             execution.divergence_ref = Some(record.record_ref.clone());
             publish_exact(receipts, &record)?;
             execution.divergence_record = Some(record);
@@ -183,7 +184,7 @@ fn execute_replay_steps(
 fn compare_captured_step(
     request: &PlaybackBlueprintRequest,
     step: &PlaybackTransitionStep,
-    capture: &WorldReplayCaptureObservation,
+    capture: &PlaybackCaptureObservation,
 ) -> molten_node_host::error::Result<PlaybackComparison> {
     if capture.transition.position != step.position {
         return Err(molten_node_host::error::Failure::invalid_harness(
@@ -201,7 +202,7 @@ fn compare_captured_step(
         .map_err(core_issues)
 }
 
-fn finish_run_outcome(input: FinishRunInput<'_>) -> molten_node_host::error::Result<WorldReplayRunOutcome> {
+fn finish_execution_outcome(input: FinishExecutionInput<'_>) -> molten_node_host::error::Result<PlaybackRunOutcome> {
     let decision = if input.execution.divergence_record.is_some() {
         PlaybackReceiptDecision::Diverged
     } else {
@@ -212,7 +213,7 @@ fn finish_run_outcome(input: FinishRunInput<'_>) -> molten_node_host::error::Res
     } else {
         Vec::new()
     };
-    let receipt_input = replay_receipt_input(ReplayReceiptFields {
+    let receipt_input = playback_receipt_input(PlaybackReceiptFields {
         request: input.request,
         boundary: boundary_summary(input.request, input.execution.effect_attempts)?,
         decision,
@@ -228,9 +229,9 @@ fn finish_run_outcome(input: FinishRunInput<'_>) -> molten_node_host::error::Res
         dependency_refs: input.dependency_refs,
         diagnostics,
     });
-    let (receipt, receipt_record) = canonicalize_world_replay_receipt(receipt_input)?;
+    let (receipt, receipt_record) = canonicalize_playback_attestation(receipt_input)?;
     publish_exact(input.receipts, &receipt_record)?;
-    Ok(WorldReplayRunOutcome {
+    Ok(PlaybackRunOutcome {
         plan: input.plan,
         trace_record: input.records.trace,
         capsule_record: input.records.capsule,
@@ -245,8 +246,8 @@ fn finish_run_outcome(input: FinishRunInput<'_>) -> molten_node_host::error::Res
     })
 }
 
-fn denied_run_outcome(input: DeniedRunInput<'_>) -> molten_node_host::error::Result<WorldReplayRunOutcome> {
-    let receipt_input = replay_receipt_input(ReplayReceiptFields {
+fn denied_execution_outcome(input: DeniedExecutionInput<'_>) -> molten_node_host::error::Result<PlaybackRunOutcome> {
+    let receipt_input = playback_receipt_input(PlaybackReceiptFields {
         request: input.request,
         boundary: boundary_summary(input.request, 0)?,
         decision: PlaybackReceiptDecision::Denied,
@@ -257,9 +258,9 @@ fn denied_run_outcome(input: DeniedRunInput<'_>) -> molten_node_host::error::Res
         dependency_refs: input.dependency_refs,
         diagnostics: vec!["current replay admission denied".to_string()],
     });
-    let (receipt, receipt_record) = canonicalize_world_replay_receipt(receipt_input)?;
+    let (receipt, receipt_record) = canonicalize_playback_attestation(receipt_input)?;
     publish_exact(input.receipts, &receipt_record)?;
-    Ok(WorldReplayRunOutcome {
+    Ok(PlaybackRunOutcome {
         plan: input.plan,
         trace_record: input.records.trace,
         capsule_record: input.records.capsule,
@@ -274,7 +275,7 @@ fn denied_run_outcome(input: DeniedRunInput<'_>) -> molten_node_host::error::Res
     })
 }
 
-fn replay_receipt_input(fields: ReplayReceiptFields<'_>) -> PlaybackReceipt {
+fn playback_receipt_input(fields: PlaybackReceiptFields<'_>) -> PlaybackReceipt {
     PlaybackReceipt {
         schema: WORLD_REPLAY_RECEIPT_SCHEMA.to_string(),
         receipt_ref: placeholder_ref(),

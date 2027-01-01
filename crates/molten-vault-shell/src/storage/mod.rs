@@ -7,8 +7,8 @@ pub(crate) mod files;
 pub(crate) mod inventory;
 mod keyring;
 
-pub use entropy::DeterministicVaultRng;
-pub use entropy::OsVaultRng;
+pub use entropy::DeterministicSecretRng;
+pub use entropy::OsSecretRng;
 pub use entropy::VaultRng;
 pub use files::load_uki_policy_file;
 pub use files::read_bounded_declarative_config_file;

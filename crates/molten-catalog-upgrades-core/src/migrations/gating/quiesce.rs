@@ -21,8 +21,8 @@ pub struct ProtocolDrainGateEvidence {
     pub terminal_state_refs: Vec<String>,
 }
 
-impl From<&molten_protocol_session_core::conversation::ProtocolSessionGateReceipt> for ProtocolDrainGateEvidence {
-    fn from(gate: &molten_protocol_session_core::conversation::ProtocolSessionGateReceipt) -> Self {
+impl From<&molten_protocol_session_core::conversation::LifecycleGateReceipt> for ProtocolDrainGateEvidence {
+    fn from(gate: &molten_protocol_session_core::conversation::LifecycleGateReceipt) -> Self {
         Self {
             gate_ref: gate.receipt_ref.clone(),
             decision: gate.decision.clone(),
@@ -39,7 +39,7 @@ pub fn drain_gate_evidence(
     evidence_ref: &str,
     value: &PackedValue,
 ) -> core::result::Result<ProtocolDrainGateEvidence, String> {
-    molten_protocol_session_core::conversation::parse_protocol_session_gate_receipt(value)
+    molten_protocol_session_core::conversation::parse_lifecycle_gate_receipt(value)
         .map(|gate| ProtocolDrainGateEvidence::from(&gate))
         .map_err(|error| {
             let failure = KernelError::from(error).failure_text();

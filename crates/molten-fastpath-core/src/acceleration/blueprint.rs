@@ -134,7 +134,7 @@ pub enum FallbackPolicy {
 
 // r[impl molten.consensus.fast_path_acceleration.profile]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AccelerationDescriptor {
+pub struct ProfileDescriptor {
     pub schema: alloc::string::String,
     pub identity: ProfileIdentity,
     /// Registry generation; an older generation than the catalog's current one is stale.

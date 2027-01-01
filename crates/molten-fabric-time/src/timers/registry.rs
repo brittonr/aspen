@@ -1,12 +1,12 @@
 /// Pure, deterministic consensus-backed schedule registry.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct DurableScheduleRegistry {
+pub struct DurableScheduleLedger {
     pub(super) logical_tick: u64,
     pub(super) schedules: std::collections::BTreeMap<String, super::DurableScheduleV1>,
     pub(super) completed_slots: std::collections::BTreeMap<(String, u64), super::CompletedSlotReceipt>,
 }
 
-impl DurableScheduleRegistry {
+impl DurableScheduleLedger {
     pub fn new() -> Self {
         Self::default()
     }

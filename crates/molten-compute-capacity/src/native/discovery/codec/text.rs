@@ -6,7 +6,7 @@ fn render_cpu_and_memory(out: &mut JsonBuffer, inv: &super::super::HostAccelerat
     out.push_kv_u64("logical_cores", u64::from(inv.cpu.logical_cores), false);
     out.push_kv_u64("physical_cores", u64::from(inv.cpu.physical_cores), false);
     out.push_kv_str("model_name", &inv.cpu.model_name, false);
-    out.push_kv_bool("has_amx", inv.cpu.has_amx, false);
+    out.push_kv_bool("has_amx", inv.cpu.has_amx);
     out.push_str(",\"banks\":[");
     for (idx, bank) in inv.cpu.banks.iter().enumerate() {
         if idx > 0 {
@@ -56,9 +56,9 @@ fn render_accelerators(out: &mut JsonBuffer, accelerators: &[super::super::Accel
         out.push_kv_u64("vram_used_bytes", dev.vram_used_bytes, false);
         out.push_kv_u64("gtt_total_bytes", dev.gtt_total_bytes, false);
         out.push_kv_u64("gtt_used_bytes", dev.gtt_used_bytes, false);
-        out.push_kv_bool("is_exclusive", dev.is_exclusive, false);
-        out.push_kv_bool("is_hotplug", dev.is_hotplug, false);
-        out.push_kv_bool("has_kfd", dev.has_kfd, false);
+        out.push_kv_bool("is_exclusive", dev.is_exclusive);
+        out.push_kv_bool("is_hotplug", dev.is_hotplug);
+        out.push_kv_bool("has_kfd", dev.has_kfd);
         out.push('}');
     }
     out.push(']');
@@ -75,7 +75,7 @@ fn render_io_and_encoders(out: &mut JsonBuffer, inv: &super::super::HostAccelera
         out.push_kv_str("kind", link.kind.as_str(), false);
         out.push_kv_u64("mtu", u64::from(link.mtu), false);
         out.push_kv_str("operstate", &link.operstate, false);
-        out.push_kv_bool("is_up", link.is_up, false);
+        out.push_kv_bool("is_up", link.is_up);
         out.push('}');
     }
     out.push(']');
@@ -88,7 +88,7 @@ fn render_io_and_encoders(out: &mut JsonBuffer, inv: &super::super::HostAccelera
         out.push('{');
         out.push_kv_str("connector", &disp.connector, true);
         out.push_kv_str("status", &disp.status, false);
-        out.push_kv_bool("is_connected", disp.is_connected, false);
+        out.push_kv_bool("is_connected", disp.is_connected);
         out.push('}');
     }
     out.push(']');
@@ -106,7 +106,7 @@ fn render_io_and_encoders(out: &mut JsonBuffer, inv: &super::super::HostAccelera
     }
     out.push_str("],\"free_storage_mib\":");
     out.push_str(&inv.free_storage_mib.to_string());
-    out.push_kv_bool("cgroup_v2_delegated", inv.cgroup_v2_delegated, false);
+    out.push_kv_bool("cgroup_v2_delegated", inv.cgroup_v2_delegated);
     out.push('}');
 }
 
@@ -223,10 +223,8 @@ impl JsonBuffer {
         }
     }
 
-    pub(crate) fn push_kv_bool(&mut self, key: &str, value: bool, is_first: bool) {
-        if !is_first {
-            self.inner.push(',');
-        }
+    pub(crate) fn push_kv_bool(&mut self, key: &str, value: bool) {
+        self.inner.push(',');
         self.inner.push('"');
         self.push_escaped(key);
         self.inner.push_str("\":");

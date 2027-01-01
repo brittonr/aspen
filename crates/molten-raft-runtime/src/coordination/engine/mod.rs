@@ -7,10 +7,10 @@ mod adapter;
 pub use adapter::ReplicatedCoordinationStateMachine;
 
 /// Pure deterministic coordination state machine composed over
-/// [`molten_coordination_core::replicated::ReplicatedCoordinationState`].
+/// [`molten_coordination_core::replicated::ReplicatedControlState`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReplicatedCoordinationMachine {
-    pub(super) core: molten_coordination_core::replicated::ReplicatedCoordinationState,
+    pub(super) core: molten_coordination_core::replicated::ReplicatedControlState,
     pub(super) barriers: std::collections::BTreeMap<String, super::types::BarrierStateEntry>,
     pub(super) services: std::collections::BTreeMap<String, super::types::ServiceRegistrationEntry>,
     pub(super) jobs: std::collections::BTreeMap<String, super::types::JobOwnershipEntry>,
@@ -32,7 +32,7 @@ impl ReplicatedCoordinationMachine {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            core: molten_coordination_core::replicated::ReplicatedCoordinationState::new(),
+            core: molten_coordination_core::replicated::ReplicatedControlState::new(),
             extra_sequence: 1,
             ..Self::default()
         }
@@ -159,10 +159,10 @@ impl ReplicatedCoordinationMachine {
         let core_res = self.core.apply_committed(
             log_index,
             term,
-            molten_coordination_core::replicated::ReplicatedCoordinationCommand::ExpireTick { now_tick },
+            molten_coordination_core::replicated::ReplicatedControlCommand::ExpireTick { now_tick },
         );
         let core_expired = match core_res {
-            Ok(molten_coordination_core::replicated::ReplicatedCoordinationOutcome::TickExpired(summary)) => {
+            Ok(molten_coordination_core::replicated::ReplicatedControlOutcome::TickExpired(summary)) => {
                 summary.total_expired()
             }
             Ok(_) => 0,
@@ -210,10 +210,9 @@ impl ReplicatedCoordinationMachine {
     pub fn decode_snapshot(bytes: &[u8]) -> Result<Self, String> {
         let snap: PersistedCoordinationSnapshot =
             serde_json::from_slice(bytes).map_err(|err| format!("decode coordination snapshot: {err}"))?;
-        let core = molten_coordination_core::replicated::ReplicatedCoordinationState::decode_canonical(
-            &snap.core_preserves_bytes,
-        )
-        .map_err(|err| format!("decode core coordination snapshot: {err}"))?;
+        let core =
+            molten_coordination_core::replicated::ReplicatedControlState::decode_canonical(&snap.core_preserves_bytes)
+                .map_err(|err| format!("decode core coordination snapshot: {err}"))?;
         Ok(Self {
             core,
             barriers: snap.barriers,

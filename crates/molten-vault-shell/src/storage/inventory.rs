@@ -7,12 +7,12 @@ use std::io::Write;
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct VaultCatalogFile {
+pub(crate) struct SecretCatalogFile {
     pub(crate) schema: String,
     pub(crate) catalog: molten_vault_core::SecretCatalog,
 }
 
-impl VaultCatalogFile {
+impl SecretCatalogFile {
     pub(crate) const fn empty() -> Self {
         Self {
             schema: String::new(),
@@ -38,7 +38,7 @@ pub(crate) fn load_catalog_if_present(
             }
         }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(VaultCatalogFile::empty().catalog);
+            return Ok(SecretCatalogFile::empty().catalog);
         }
         Err(err) => {
             return Err(format!("cannot inspect vault catalog {}: {err}", path.display()));
@@ -52,7 +52,7 @@ pub(crate) fn decode_and_validate_catalog(
     bytes: &[u8],
     label: &std::path::Path,
 ) -> core::result::Result<molten_vault_core::SecretCatalog, String> {
-    let parsed: VaultCatalogFile = serde_json::from_slice(bytes)
+    let parsed: SecretCatalogFile = serde_json::from_slice(bytes)
         .map_err(|err| format!("vault catalog {} is malformed: {err}", label.display()))?;
     if parsed.schema != super::VAULT_CATALOG_SCHEMA {
         return Err(format!("vault catalog {} schema must be `{}`", label.display(), super::VAULT_CATALOG_SCHEMA));
@@ -69,7 +69,7 @@ pub(crate) fn persist_catalog_atomic(
     catalog: &molten_vault_core::SecretCatalog,
     seq: u64,
 ) -> core::result::Result<(), String> {
-    let wrapper = VaultCatalogFile::with_catalog(catalog.clone());
+    let wrapper = SecretCatalogFile::with_catalog(catalog.clone());
     let encoded = serde_json::to_vec(&wrapper).map_err(|err| format!("failed to serialize vault catalog: {err}"))?;
     if (encoded.len() as u64) > super::MAX_VAULT_CATALOG_BYTES {
         return Err(format!("vault catalog exceeds {}-byte bound", super::MAX_VAULT_CATALOG_BYTES));
@@ -113,21 +113,21 @@ fn cleanup_staged_temp_file(
 pub(crate) fn load_state_machine_if_present(
     state_path: &std::path::Path,
     catalog_path: &std::path::Path,
-) -> core::result::Result<molten_vault_core::VaultStateMachine, String> {
+) -> core::result::Result<molten_vault_core::CatalogStateMachine, String> {
     match std::fs::symlink_metadata(state_path) {
         Ok(meta) => {
             if meta.file_type().is_symlink() {
                 return Err(format!("vault state path {} must not be a symlink", state_path.display()));
             }
             let bytes = super::files::read_bounded_regular_file(state_path, super::MAX_VAULT_CATALOG_BYTES)?;
-            let snapshot: molten_vault_core::VaultSnapshot = serde_json::from_slice(&bytes)
+            let snapshot: molten_vault_core::CatalogSnapshot = serde_json::from_slice(&bytes)
                 .map_err(|err| format!("vault state {} is malformed: {err}", state_path.display()))?;
-            molten_vault_core::VaultStateMachine::restore(snapshot)
+            molten_vault_core::CatalogStateMachine::restore(snapshot)
                 .map_err(|err| format!("vault state {} failed verification: {err}", state_path.display()))
         }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
             let catalog = load_catalog_if_present(catalog_path)?;
-            molten_vault_core::VaultStateMachine::from_catalog(
+            molten_vault_core::CatalogStateMachine::from_catalog(
                 catalog,
                 molten_vault_core::ThresholdCustodyPolicy::default_two_of_four(),
             )
@@ -139,7 +139,7 @@ pub(crate) fn load_state_machine_if_present(
 
 pub(crate) fn persist_state_machine_atomic(
     path: &std::path::Path,
-    state_machine: &molten_vault_core::VaultStateMachine,
+    state_machine: &molten_vault_core::CatalogStateMachine,
     seq: u64,
 ) -> core::result::Result<(), String> {
     let snapshot = state_machine.snapshot();

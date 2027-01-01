@@ -60,7 +60,7 @@ impl super::Database<'_> {
         let table = read.open_table(super::HEADS).map_err(super::failure)?;
         redb::ReadableTable::get(&table, branch.as_str())
             .map_err(super::failure)?
-            .map(|value| molten_world_head::parse_canonical_world_head_state(value.value()))
+            .map(|value| molten_world_head::parse_canonical_tip_state(value.value()))
             .transpose()
     }
 
@@ -110,7 +110,7 @@ pub(super) fn head(
     let table = write.open_table(super::HEADS).map_err(super::failure)?;
     redb::ReadableTable::get(&table, branch)
         .map_err(super::failure)?
-        .map(|value| molten_world_head::parse_canonical_world_head_state(value.value()))
+        .map(|value| molten_world_head::parse_canonical_tip_state(value.value()))
         .transpose()
 }
 

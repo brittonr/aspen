@@ -46,8 +46,8 @@ pub(crate) fn make_authority(tag: &str) -> molten_fabric_transport::PeerIdentity
     }
 }
 
-pub(crate) fn direct_lan_config() -> Result<molten_fabric_transport::mesh_shell::PeerPoolConfig, String> {
-    Ok(molten_fabric_transport::mesh_shell::PeerPoolConfig {
+pub(crate) fn direct_lan_config() -> Result<molten_fabric_transport::mesh_shell::PeerHubConfig, String> {
+    Ok(molten_fabric_transport::mesh_shell::PeerHubConfig {
         bounds: molten_fabric_transport::MeshPoolBounds {
             capacity: molten_fabric_transport::PeerPoolCapacity::new(8).map_err(|e| format!("cap: {e:?}"))?,
             stream_budget: molten_fabric_transport::StreamBudget {
@@ -80,13 +80,13 @@ pub(crate) fn setup_continuity_replica(
     cap_id: &str,
 ) -> Result<
     (
-        molten_node_host::continuity_dataspace::ContinuityDataspaceReplica,
+        molten_node_host::continuity_dataspace::ContinuityReplica,
         molten_node_host::continuity_dataspace::ContinuityAssertionEnvelope,
         String,
     ),
     String,
 > {
-    let mut replica = molten_node_host::continuity_dataspace::ContinuityDataspaceReplica::new();
+    let mut replica = molten_node_host::continuity_dataspace::ContinuityReplica::new();
     replica
         .admit_namespace(
             molten_node_host::continuity_dataspace::ContinuityNamespaceDescriptor::standard(

@@ -12,7 +12,7 @@ const RAFT_MEMBERSHIP_RECEIPT_V1_FIELDS: usize = 10;
 const MAX_PREFLIGHT_DIAGNOSTICS: usize = 16;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RaftMembershipRequest {
+pub struct ChangeRequest {
     pub group_ref: String,
     pub target_peer_ref: String,
     pub target_session_ref: String,
@@ -39,7 +39,7 @@ pub struct Receipt {
     pub receipt_ref: String,
 }
 
-pub fn preflight_raft_membership(input: &RaftMembershipRequest) -> Result<Receipt> {
+pub fn preflight(input: &ChangeRequest) -> Result<Receipt> {
     let mut diagnostics = Vec::with_capacity(MAX_PREFLIGHT_DIAGNOSTICS);
     if input.peer_session_scope != "raft-membership" {
         diagnostics.push("connected peer session is insufficient for membership admission".to_string());
@@ -87,7 +87,7 @@ pub fn preflight_raft_membership(input: &RaftMembershipRequest) -> Result<Receip
 /// must equal what a fresh preflight of `input` produces. A passing receipt for another request is
 /// never reusable.
 // r[impl molten.runtime_spine.admission_and_capability_hardening]
-pub fn commit(input: &RaftMembershipRequest, preflight: &Receipt) -> Result<Receipt> {
+pub fn commit(input: &ChangeRequest, preflight: &Receipt) -> Result<Receipt> {
     let mut diagnostics = Vec::new();
     if preflight.decision != "pass" {
         diagnostics.push("membership commit requires passing preflight receipt".to_string());
@@ -95,7 +95,7 @@ pub fn commit(input: &RaftMembershipRequest, preflight: &Receipt) -> Result<Rece
     if molten_preserves_shell::canonical_hash(&preflight.value)? != preflight.receipt_ref {
         diagnostics.push("preflight receipt digest does not match its value".to_string());
     }
-    let expected = preflight_raft_membership(input)?;
+    let expected = crate::raft_membership_core::preflight(input)?;
     if expected.decision != "pass" {
         diagnostics.push("membership request does not pass preflight".to_string());
     }
@@ -156,7 +156,7 @@ fn binding_diagnostics(supplied: &IoValue, expected: &IoValue) -> Vec<String> {
 /// Canonical digest of every request field, including all evidence categories, so a receipt binds
 /// the exact request it evaluated rather than only its group, peer and role.
 // r[impl molten.runtime_spine.admission_and_capability_hardening]
-fn request_ref(input: &RaftMembershipRequest) -> Result<String> {
+fn request_ref(input: &ChangeRequest) -> Result<String> {
     molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("raft-membership-request-v1", vec![
         field("group-ref", &input.group_ref),
         field("target-peer-ref", &input.target_peer_ref),
@@ -177,7 +177,7 @@ fn request_ref(input: &RaftMembershipRequest) -> Result<String> {
     ]))
 }
 
-fn value(schema: &str, decision: &str, diagnostics: &[String], input: &RaftMembershipRequest) -> Result<IoValue> {
+fn value(schema: &str, decision: &str, diagnostics: &[String], input: &ChangeRequest) -> Result<IoValue> {
     Ok(molten_preserves_shell::record(RAFT_MEMBERSHIP_RECEIPT_LABEL, vec![
         string(schema),
         field("decision", decision),

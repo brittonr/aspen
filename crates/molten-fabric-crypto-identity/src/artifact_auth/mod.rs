@@ -2,12 +2,12 @@ use std::str::FromStr;
 
 mod operational;
 
-pub use operational::MoltenArtifactAuthOperationalReceipt;
-pub use operational::build_artifact_auth_operational_receipt;
+pub use operational::DetachedSigningAttestation;
+pub use operational::build_detached_signing_attestation;
 pub use operational::read_receipt;
 pub use operational::receipt_path;
-pub use operational::replay_artifact_auth_operational_receipt;
-pub use operational::validate_artifact_auth_operational_receipt;
+pub use operational::replay_detached_signing_attestation;
+pub use operational::validate_detached_signing_attestation;
 pub use operational::write_receipt;
 
 const HEX_DIGIT_COUNT: usize = 16;
@@ -89,7 +89,7 @@ pub fn sign_for_dual_run(
 // r[impl molten.artifact_auth_shell.exact_verification]
 // r[impl molten.artifact_auth_shell.evidence]
 // r[impl molten.artifact_auth_shell.authority]
-pub fn evaluate_artifact_auth_shell_dual_run(
+pub fn evaluate_detached_shell_dual_run(
     input: &molten_core::fabric_crypto_identity::ArtifactAuthStatementInput<'_>,
     signed: &SignedStatement,
 ) -> molten_node_host::error::Result<ShellReport> {

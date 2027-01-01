@@ -36,16 +36,16 @@ pub(super) enum ClockSource {
 /// so the kernel constructor cannot skip the live provenance check:
 /// ```compile_fail,E0308
 /// fn bypass(manifest: &molten_preserves_core::model::PackedValue, clock: molten::orchestration::CoordinationClock) {
-///     let _ = molten_coordination_core::machine::CoordinationRuntime::build(manifest, manifest, clock, ());
+///     let _ = molten_coordination_core::machine::ControlRuntime::build(manifest, manifest, clock, ());
 /// }
 /// ```
 /// nor can a caller pick the clock or the shared reading of a basis transition:
 /// ```compile_fail,E0308
-/// use molten::orchestration::{CoordinationClock, CoordinationRuntime, CoordinationState};
+/// use molten::orchestration::{CoordinationClock, CoordinationRuntime, ControlState};
 /// use molten_coordination_core::regime::{AdmittedClock, commit_clock_transition};
 /// use molten_coordination_core::chronology::SharedClockReading;
 /// fn rebase(runtime: &mut CoordinationRuntime, clock: CoordinationClock, authority: &[String]) {
-///     let reading = |_: &CoordinationClock, state: &CoordinationState, _: &CoordinationClock| {
+///     let reading = |_: &CoordinationClock, state: &ControlState, _: &CoordinationClock| {
 ///         molten::failures::Result::Ok(SharedClockReading { retiring_ticks: state.time_ticks, next_ticks: 0 })
 ///     };
 ///     let screen = molten::quorum::TextCommandScreen;
@@ -99,22 +99,22 @@ impl LiveClock {
     /// One reading of the node monotonic source through the fabric-time live clock adapter.
     pub(super) fn observe_instant(
         &self,
-    ) -> crate::fabric::FabricPortResult<molten_node_host::host_clock::MonotonicInstant> {
+    ) -> crate::fabric::BoundaryResult<molten_node_host::host_clock::MonotonicInstant> {
         self.adapter
             .observe_monotonic_instant()
-            .ok_or_else(|| crate::fabric::FabricPortError::malformed("node monotonic reading overflows Instant"))
+            .ok_or_else(|| crate::fabric::BoundaryError::malformed("node monotonic reading overflows Instant"))
     }
 
     /// This basis's ticks at one reading of the node monotonic source.
     pub(super) fn ticks_at(
         &self,
         instant: molten_node_host::host_clock::MonotonicInstant,
-    ) -> crate::fabric::FabricPortResult<u64> {
+    ) -> crate::fabric::BoundaryResult<u64> {
         let elapsed = instant.checked_duration_since(self.adapter.monotonic_origin()).ok_or_else(|| {
-            crate::fabric::FabricPortError::malformed("node monotonic reading precedes the coordination clock origin")
+            crate::fabric::BoundaryError::malformed("node monotonic reading precedes the coordination clock origin")
         })?;
         u64::try_from(elapsed.as_nanos())
-            .map_err(|_| crate::fabric::FabricPortError::malformed("coordination clock ticks overflow u64 nanoseconds"))
+            .map_err(|_| crate::fabric::BoundaryError::malformed("coordination clock ticks overflow u64 nanoseconds"))
     }
 }
 
@@ -170,7 +170,7 @@ impl CoordinationClock {
     /// installing a fixture clock with later ticks.
     #[cfg(any(test, feature = "test-fixtures"))]
     pub fn fixture(ticks: u64) -> Self {
-        Self::deterministic(molten_coordination_core::scripted::coordination_fixture_time_basis_ref(), ticks)
+        Self::deterministic(molten_coordination_core::scripted::control_fixture_time_basis_ref(), ticks)
     }
 
     /// Test-only deterministic clock reading `ticks` on an explicit basis.
@@ -194,7 +194,7 @@ impl CoordinationClock {
 
     /// The frozen simulation clock of the deterministic coordination fixture.
     pub(super) fn simulation_fixture() -> Self {
-        Self::deterministic(molten_coordination_core::scripted::coordination_fixture_time_basis_ref(), 0)
+        Self::deterministic(molten_coordination_core::scripted::control_fixture_time_basis_ref(), 0)
     }
 
     pub fn is_live(&self) -> bool {
@@ -228,12 +228,12 @@ impl CoordinationClockPort for CoordinationClock {
     }
 
     /// A port failure keeps its fabric failure class.
-    fn sample(&mut self) -> crate::failures::Result<molten_coordination_core::chronology::CoordinationTimeSample> {
+    fn sample(&mut self) -> crate::failures::Result<molten_coordination_core::chronology::ControlTimeSample> {
         let ticks = match &mut self.source {
             ClockSource::Live(live) => crate::fabric_time::TimerClockAdapter::now_ticks(&mut live.adapter)?,
             ClockSource::Deterministic(adapter) => adapter.now_ticks()?,
         };
-        Ok(molten_coordination_core::chronology::CoordinationTimeSample {
+        Ok(molten_coordination_core::chronology::ControlTimeSample {
             time_basis_ref: self.time_basis_ref.clone(),
             ticks,
         })
@@ -255,15 +255,15 @@ impl crate::fabric_time::TimerClockAdapter for FixtureClockAdapter {
         crate::fabric_time::TimeDomain::Virtual
     }
 
-    fn now_ticks(&mut self) -> crate::fabric::FabricPortResult<u64> {
+    fn now_ticks(&mut self) -> crate::fabric::BoundaryResult<u64> {
         Ok(self.ticks)
     }
 
-    fn await_ticks(&mut self, target_ticks: u64) -> crate::fabric::FabricPortResult<u64> {
+    fn await_ticks(&mut self, target_ticks: u64) -> crate::fabric::BoundaryResult<u64> {
         if target_ticks <= self.ticks {
             return Ok(self.ticks);
         }
-        Err(crate::fabric::FabricPortError::malformed(format!(
+        Err(crate::fabric::BoundaryError::malformed(format!(
             "coordination fixture clock at {} does not advance to {target_ticks} by waiting",
             self.ticks
         )))

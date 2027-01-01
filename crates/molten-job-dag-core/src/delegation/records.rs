@@ -14,7 +14,7 @@ const STAGE_RECEIPTS_LABEL: &str = "job worker stage receipts";
 
 /// The assignment of `request` to the worker that received it through `delivery`.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn job_worker_assignment_value<V>(request: &JobWorkerRequest<V>, delivery: DeliveryBinding<'_>) -> PackedValue {
+pub fn worker_assignment_value<V>(request: &WorkerRequest<V>, delivery: DeliveryBinding<'_>) -> PackedValue {
     record("job-worker-assignment-v1", vec![
         string(molten_preserves_core::schema::JOB_WORKER_ASSIGNMENT_SCHEMA),
         record("request", vec![string(&request.request_ref)]),
@@ -35,7 +35,7 @@ pub fn job_worker_assignment_value<V>(request: &JobWorkerRequest<V>, delivery: D
 }
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn job_worker_status_value<V>(input: WorkerStatusValueInput<'_, V>) -> Result<PackedValue> {
+pub fn worker_status_value<V>(input: WorkerStatusValueInput<'_, V>) -> Result<PackedValue> {
     validate_worker_state(input.state)?;
     let mut refs = vec![
         input.request.request_ref.clone(),
@@ -64,7 +64,7 @@ pub fn job_worker_status_value<V>(input: WorkerStatusValueInput<'_, V>) -> Resul
 }
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn job_worker_result_value<V>(input: WorkerResultValueInput<'_, V>) -> Result<PackedValue> {
+pub fn worker_result_value<V>(input: WorkerResultValueInput<'_, V>) -> Result<PackedValue> {
     validate_worker_decision(input.decision)?;
     validate_refs(input.output_refs, "job worker output ref")?;
     validate_stage_receipt_refs(input.stage_receipt_refs)?;
@@ -119,7 +119,7 @@ fn result_refs<V>(input: &WorkerResultValueInput<'_, V>) -> Result<Vec<String>> 
 }
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn job_worker_receipt_value<V>(input: WorkerReceiptValueInput<'_, V>) -> Result<PackedValue> {
+pub fn worker_receipt_value<V>(input: WorkerReceiptValueInput<'_, V>) -> Result<PackedValue> {
     validate_worker_decision(input.decision)?;
     validate_ref(input.assignment_ref, "job worker assignment ref")?;
     validate_refs(input.status_refs, "job worker status ref")?;

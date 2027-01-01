@@ -7,7 +7,7 @@ use super::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-pub fn job_node_value(input: NodeValueInput<'_>, order: &impl AmbientTokenOrder) -> Result<PackedValue> {
+pub fn stage_node_value(input: NodeValueInput<'_>, order: &impl AmbientTokenOrder) -> Result<PackedValue> {
     validate_node_id(input.id)?;
     validate_stage_kind(input.kind)?;
     validate_optional_ref(input.stage_artifact_ref, "job stage artifact ref")?;
@@ -34,7 +34,7 @@ pub fn job_node_value(input: NodeValueInput<'_>, order: &impl AmbientTokenOrder)
     ]))
 }
 
-pub fn job_edge_value(input: EdgeValueInput<'_>) -> Result<PackedValue> {
+pub fn stage_edge_value(input: EdgeValueInput<'_>) -> Result<PackedValue> {
     validate_node_id(input.from_node)?;
     validate_node_id(input.to_node)?;
     validate_non_empty(input.from_port, "job edge from port")?;
@@ -53,7 +53,7 @@ pub fn job_edge_value(input: EdgeValueInput<'_>) -> Result<PackedValue> {
     ]))
 }
 
-pub fn job_dag_value(input: DagValueInput<'_>) -> Result<PackedValue> {
+pub fn workflow_value(input: WorkflowValueInput<'_>) -> Result<PackedValue> {
     validate_refs(input.schema_refs, "job schema ref")?;
     validate_refs(input.effect_manifest_refs, "job effect manifest ref")?;
     validate_refs(input.policy_refs, "job policy ref")?;

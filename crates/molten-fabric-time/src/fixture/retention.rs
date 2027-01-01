@@ -153,7 +153,7 @@ pub(in super::super) fn scheduler_retention_events(profile: &Profile) -> molten_
 
 pub(super) fn live_scheduler_retention_events(profile: &Profile) -> molten_node_host::error::Result<Vec<Event>> {
     let context =
-        ExtensionTimeContext::for_application(FIXTURE_SERVICE_ID.to_string(), FIXTURE_GENERATION, &profile.profile);
+        ExtensionClockContext::for_application(FIXTURE_SERVICE_ID.to_string(), FIXTURE_GENERATION, &profile.profile);
     let mut owner =
         SchedulerRuntime::activate(context, profile.profile.clone(), ThreadSchedulerWakeAdapter::default())?;
     let (stale, fresh, mut events) = scheduler_retention_scenario(profile, &mut owner, live_scheduler_wake)?;
@@ -208,8 +208,11 @@ pub(super) fn live_retention_denials_release_targets_and_preserve_state() {
         requested.max_scheduler_concurrency = ACTIVE_LIMIT;
         requested.scheduler_policy.overload = overload;
         let profile = admit_profile(&requested).expect("bounded live profile");
-        let context =
-            ExtensionTimeContext::for_application(FIXTURE_SERVICE_ID.to_string(), FIXTURE_GENERATION, &profile.profile);
+        let context = ExtensionClockContext::for_application(
+            FIXTURE_SERVICE_ID.to_string(),
+            FIXTURE_GENERATION,
+            &profile.profile,
+        );
         let mut owner =
             SchedulerRuntime::activate(context, profile.profile.clone(), ThreadSchedulerWakeAdapter::default())
                 .expect("activate real live owner");

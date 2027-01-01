@@ -15,12 +15,12 @@ pub(in super::super) async fn cancellation(receiver: &mut tokio::sync::watch::Re
 pub(in super::super) fn elapsed_ms(
     start: std::time::Instant,
     now: std::time::Instant,
-) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
+) -> molten_transport_fabric::fabric::BoundaryResult<u64> {
     let elapsed = now.checked_duration_since(start).ok_or_else(|| {
-        molten_transport_fabric::fabric::FabricPortError::malformed("direct monotonic clock moved backwards")
+        molten_transport_fabric::fabric::BoundaryError::malformed("direct monotonic clock moved backwards")
     })?;
     u64::try_from(elapsed.as_millis()).map_err(|_| {
-        molten_transport_fabric::fabric::FabricPortError::malformed("direct monotonic duration exceeds wire range")
+        molten_transport_fabric::fabric::BoundaryError::malformed("direct monotonic duration exceeds wire range")
     })
 }
 

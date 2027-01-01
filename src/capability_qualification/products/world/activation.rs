@@ -61,7 +61,7 @@ pub(super) fn current_facts() -> crate::failures::Result<super::super::Evidence>
     let mut evidence = super::super::Evidence::default();
     let mut runtime = state::BranchRuntime::open(scratch.path(), None)?;
     let facts = facts(&mut runtime)?;
-    let execution = crate::world_branch_authority::execute_world_branch_authority(&facts, &mut runtime)?;
+    let execution = crate::world_branch_authority::execute_lineage_gov(&facts, &mut runtime)?;
     let activation = execution.activation.as_ref();
     evidence.check("plan-admitted-by-current-policy", execution.plan.allowed);
     evidence.check(
@@ -104,7 +104,7 @@ pub(super) fn current_facts() -> crate::failures::Result<super::super::Evidence>
         evidence.runtime(admission);
     }
 
-    let replayed = crate::world_branch_authority::execute_world_branch_authority(&facts, &mut runtime)?;
+    let replayed = crate::world_branch_authority::execute_lineage_gov(&facts, &mut runtime)?;
     evidence.check(
         "replayed-activation-not-admitted",
         !replayed.activation.as_ref().is_some_and(|decision| decision.allowed)
@@ -123,7 +123,7 @@ pub(super) fn revoked_denied(revoke: bool) -> crate::failures::Result<super::sup
     let mut evidence = super::super::Evidence::default();
     let mut runtime = state::BranchRuntime::open(scratch.path(), revoke.then_some(REVOCATION_TICK))?;
     let facts = facts(&mut runtime)?;
-    let execution = crate::world_branch_authority::execute_world_branch_authority(&facts, &mut runtime)?;
+    let execution = crate::world_branch_authority::execute_lineage_gov(&facts, &mut runtime)?;
     evidence.check("plan-admitted-on-earlier-facts", execution.plan.allowed);
     evidence.check(
         "revocation-observed-at-activation",

@@ -3,7 +3,7 @@ pub(super) fn plan(request_path: &std::path::Path, out: &std::path::Path) -> mol
     let plan = molten_core::world_promotion::plan_rollout(&request).map_err(|issues| {
         molten::failures::Failure::invalid_harness(format!("world promotion planning denied: {issues:?}"))
     })?;
-    let canonical = molten::world_promotion::canonical_promotion_plan(&plan)?;
+    let canonical = molten::world_promotion::canonical_rollout_plan(&plan)?;
     std::fs::write(out, &canonical.bytes)?;
     println!("plan_ref={}", plan.plan_ref);
     println!("candidate_head={}", plan.after.head);
@@ -27,7 +27,7 @@ pub(super) fn inspect_outbox(state_root: &std::path::Path) -> molten::failures::
 pub(super) fn reconcile(state_root: &std::path::Path) -> molten::failures::Result<()> {
     let mut store = super::open_store(state_root)?;
     // This process holds the store, so an attempt still marked attempting was interrupted.
-    let mut receipts = molten::world_promotion::LocalPromotionReceipts::open(state_root)?;
+    let mut receipts = molten::world_promotion::LocalRolloutReceiptLog::open(state_root)?;
     let recovered = molten::world_promotion::recover_interrupted_attempts(&mut store, &mut receipts)?;
     let reservations = molten::world_promotion::WorldPromotionBookkeepingPort::list_reservations(&store)?;
     let unresolved = reservations

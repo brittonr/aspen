@@ -1,20 +1,29 @@
-//! Put and rotate secret request handlers for [`super::VaultAuthorityService`].
+//! Put and rotate secret request handlers for [`super::SecretAuthorityService`].
 
-impl super::VaultAuthorityService {
-    /// Handle `POST /v1/secrets/put` (`is_rotate_only == false`) or `POST /v1/secrets/rotate`
-    /// (`is_rotate_only == true`).
+/// Write mode for [`super::SecretAuthorityService::handle_put`].
+#[octet::sealed_enum]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SecretWriteMode {
+    Upsert,
+    RotateOnly,
+}
+
+impl super::SecretAuthorityService {
+    /// Handle `POST /v1/secrets/put` ([`SecretWriteMode::Upsert`]) or `POST /v1/secrets/rotate`
+    /// ([`SecretWriteMode::RotateOnly`]).
     #[must_use]
     pub fn handle_put(
         &self,
         body: &[u8],
         actor: Option<&str>,
-        is_rotate_only: bool,
+        mode: SecretWriteMode,
         now_ms: u64,
-    ) -> crate::VaultResponse {
+    ) -> crate::AuthorityResponse {
+        let is_rotate_only = matches!(mode, SecretWriteMode::RotateOnly);
         let mut parsed: super::payload::PutSecretBody = match serde_json::from_slice(body) {
             Ok(parsed) => parsed,
             Err(err) => {
-                return crate::VaultResponse::error(
+                return crate::AuthorityResponse::error(
                     400,
                     "secret_bad_request",
                     format!("invalid secret put body: {err}"),
@@ -23,7 +32,7 @@ impl super::VaultAuthorityService {
         };
         let id = match parsed.id.into_secret_id() {
             Ok(id) => id,
-            Err(err) => return crate::VaultResponse::from_secret_error(&err),
+            Err(err) => return crate::AuthorityResponse::from_secret_error(&err),
         };
         if let Err(resp) = self.ensure_rotate_target(&id, is_rotate_only) {
             return resp;
@@ -34,7 +43,7 @@ impl super::VaultAuthorityService {
         };
         let next_version = match self.store.next_version(&id) {
             Ok(ver) => ver,
-            Err(err) => return crate::VaultResponse::error(500, "secret_store", err),
+            Err(err) => return crate::AuthorityResponse::error(500, "secret_store", err),
         };
         let envelope = match self.build_envelope_for_put(
             &id,
@@ -55,7 +64,7 @@ impl super::VaultAuthorityService {
             actor: effective_actor,
             now_ms,
         }) {
-            Ok(notification) => crate::VaultResponse::ok(serde_json::json!({
+            Ok(notification) => crate::AuthorityResponse::ok(serde_json::json!({
                 "id": notification.id,
                 "id_canonical": notification.id.canonical_string(),
                 "version": notification.version,
@@ -66,7 +75,7 @@ impl super::VaultAuthorityService {
                 "updated_by": notification.updated_by,
                 "updated_ms": notification.updated_ms,
             })),
-            Err(err) => crate::VaultResponse::from_secret_error(&err),
+            Err(err) => crate::AuthorityResponse::from_secret_error(&err),
         }
     }
 
@@ -74,18 +83,18 @@ impl super::VaultAuthorityService {
         &self,
         id: &molten_vault_core::SecretId,
         is_rotate_only: bool,
-    ) -> core::result::Result<(), crate::VaultResponse> {
+    ) -> core::result::Result<(), crate::AuthorityResponse> {
         if !is_rotate_only {
             return Ok(());
         }
         match self.store.contains_secret(id) {
             Ok(true) => Ok(()),
-            Ok(false) => Err(crate::VaultResponse::error(
+            Ok(false) => Err(crate::AuthorityResponse::error(
                 404,
                 "secret_not_found",
                 format!("cannot rotate non-existent secret `{}`", id.canonical_string()),
             )),
-            Err(err) => Err(crate::VaultResponse::error(500, "secret_store", err)),
+            Err(err) => Err(crate::AuthorityResponse::error(500, "secret_store", err)),
         }
     }
 
@@ -93,20 +102,20 @@ impl super::VaultAuthorityService {
         &self,
         id: &molten_vault_core::SecretId,
         provided: Option<molten_vault_core::SecretAcl>,
-    ) -> core::result::Result<molten_vault_core::SecretAcl, crate::VaultResponse> {
+    ) -> core::result::Result<molten_vault_core::SecretAcl, crate::AuthorityResponse> {
         match provided {
             Some(acl) => {
-                acl.validate(&id.scope).map_err(|err| crate::VaultResponse::from_secret_error(&err))?;
+                acl.validate(&id.scope).map_err(|err| crate::AuthorityResponse::from_secret_error(&err))?;
                 Ok(acl)
             }
             None => match self.store.current_acl(id) {
                 Ok(Some(existing)) => Ok(existing),
-                Ok(None) => Err(crate::VaultResponse::error(
+                Ok(None) => Err(crate::AuthorityResponse::error(
                     400,
                     "secret_validation",
                     "acl is required when creating a new secret",
                 )),
-                Err(err) => Err(crate::VaultResponse::error(500, "secret_store", err)),
+                Err(err) => Err(crate::AuthorityResponse::error(500, "secret_store", err)),
             },
         }
     }
@@ -118,7 +127,7 @@ impl super::VaultAuthorityService {
         plaintext_b64: Option<String>,
         envelope: Option<molten_vault_core::EnvelopeCiphertext>,
         now_ms: u64,
-    ) -> core::result::Result<molten_vault_core::EnvelopeCiphertext, crate::VaultResponse> {
+    ) -> core::result::Result<molten_vault_core::EnvelopeCiphertext, crate::AuthorityResponse> {
         match (plaintext_b64, envelope) {
             (Some(mut b64), None) => {
                 let decoded = super::payload::decode_plaintext_b64(&b64);
@@ -127,14 +136,14 @@ impl super::VaultAuthorityService {
                 let sealed = self
                     .store
                     .seal_for_put(id, next_version, plaintext.as_bytes(), now_ms)
-                    .map_err(|err| crate::VaultResponse::from_secret_error(&err));
+                    .map_err(|err| crate::AuthorityResponse::from_secret_error(&err));
                 drop(plaintext);
                 sealed
             }
             (None, Some(envelope)) => {
-                envelope.validate(id).map_err(|err| crate::VaultResponse::from_secret_error(&err))?;
+                envelope.validate(id).map_err(|err| crate::AuthorityResponse::from_secret_error(&err))?;
                 if envelope.version != next_version {
-                    return Err(crate::VaultResponse::from_secret_error(
+                    return Err(crate::AuthorityResponse::from_secret_error(
                         &molten_vault_core::SecretError::VersionMismatch {
                             expected: next_version,
                             provided: envelope.version,
@@ -145,13 +154,13 @@ impl super::VaultAuthorityService {
             }
             (Some(mut b64), Some(_)) => {
                 zeroize::Zeroize::zeroize(&mut b64);
-                Err(crate::VaultResponse::error(
+                Err(crate::AuthorityResponse::error(
                     400,
                     "secret_validation",
                     "provide either `plaintext_b64` or `envelope`, not both",
                 ))
             }
-            (None, None) => Err(crate::VaultResponse::error(
+            (None, None) => Err(crate::AuthorityResponse::error(
                 400,
                 "secret_validation",
                 "one of `plaintext_b64` or `envelope` is required",

@@ -5,13 +5,13 @@
 pub trait TimerClockAdapter {
     fn profile_ref(&self) -> &str;
     fn timer_domain(&self) -> super::TimeDomain;
-    fn now_ticks(&mut self) -> molten_transport_fabric::fabric::FabricPortResult<u64>;
-    fn await_ticks(&mut self, target_ticks: u64) -> molten_transport_fabric::fabric::FabricPortResult<u64>;
+    fn now_ticks(&mut self) -> molten_transport_fabric::fabric::BoundaryResult<u64>;
+    fn await_ticks(&mut self, target_ticks: u64) -> molten_transport_fabric::fabric::BoundaryResult<u64>;
 }
 
 pub trait CryptographicEntropySource {
     fn source_id(&self) -> &'static str;
-    fn fill_secret(&mut self, output: &mut [u8]) -> molten_transport_fabric::fabric::FabricPortResult<()>;
+    fn fill_secret(&mut self, output: &mut [u8]) -> molten_transport_fabric::fabric::BoundaryResult<()>;
 }
 
 /// A deferred wake locator scoped to its owning port, not transferable authority.
@@ -66,10 +66,10 @@ pub trait SchedulerWakePort {
         &mut self,
         key: &super::RunnableKey,
         index: usize,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Self::Prepared>;
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Self::Prepared>;
     fn deliver(
         &mut self,
         prepared: Self::Prepared,
         committed: SchedulerWakeCommit<'_>,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<()>;
+    ) -> molten_transport_fabric::fabric::BoundaryResult<()>;
 }

@@ -1,5 +1,5 @@
 //! Authorized assertion/observer admission and tombstone checks for
-//! [`super::machine::FederatedDataspaceState`].
+//! [`super::machine::FederatedState`].
 
 use alloc::borrow::ToOwned;
 use alloc::collections::*;
@@ -10,10 +10,10 @@ use super::machine::*;
 use super::*;
 
 pub(super) fn admit_authorized_assertion(
-    state: &mut FederatedDataspaceState,
+    state: &mut FederatedState,
     grant: &FederatedNamespaceGrant,
     assertion: FederatedAssertion,
-) -> Result<alloc::vec::Vec<FederatedNotification>, FederatedDataspaceError> {
+) -> Result<alloc::vec::Vec<FederatedNotification>, FederatedError> {
     admit_assertion_against_grant(grant, &assertion, state.logical_tick)?;
     state.apply_assert(assertion)
 }
@@ -21,10 +21,10 @@ pub(super) fn admit_authorized_assertion(
 /// Capability-checked observe registration: validates pattern bounds & namespace grant
 /// fail-closed before mutating state.
 pub(super) fn admit_authorized_subscription(
-    state: &mut FederatedDataspaceState,
+    state: &mut FederatedState,
     grant: &FederatedNamespaceGrant,
     observer: FederatedObserver,
-) -> Result<alloc::vec::Vec<FederatedNotification>, FederatedDataspaceError> {
+) -> Result<alloc::vec::Vec<FederatedNotification>, FederatedError> {
     let max_pattern_bytes = super::filter::usize_to_u64(state.interest_policy.max_pattern_bytes);
     let parsed = validate_interest_pattern(&observer.pattern, max_pattern_bytes)?;
     admit_observer_against_grant(grant, &observer, &parsed, state.logical_tick)?;
@@ -34,21 +34,21 @@ pub(super) fn admit_authorized_subscription(
 /// Register a peer observer and immediately emit `Asserted` notifications for every currently
 /// visible matching assertion (deduplicated per value, deterministic order).
 pub(super) fn register_subscription(
-    state: &mut FederatedDataspaceState,
+    state: &mut FederatedState,
     observer: FederatedObserver,
-) -> Result<alloc::vec::Vec<FederatedNotification>, FederatedDataspaceError> {
+) -> Result<alloc::vec::Vec<FederatedNotification>, FederatedError> {
     check_token("observer_node", &observer.observer_node)?;
     check_token("facet_id", &observer.facet_id)?;
     let max_pattern_bytes = super::filter::usize_to_u64(state.interest_policy.max_pattern_bytes);
     validate_interest_pattern(&observer.pattern, max_pattern_bytes)?;
     let is_new_observer = !state.observers.contains(&observer);
     if is_new_observer && state.observers.len() >= MAX_FEDERATED_OBSERVERS {
-        return Err(FederatedDataspaceError::CapacityExceeded("observers"));
+        return Err(FederatedError::CapacityExceeded("observers"));
     }
     if is_new_observer {
         let peer_subs = state.observers.iter().filter(|obs| obs.observer_node == observer.observer_node).count();
         if peer_subs >= state.interest_policy.max_subscriptions_per_peer {
-            return Err(FederatedDataspaceError::CapacityExceeded("peer-observers"));
+            return Err(FederatedError::CapacityExceeded("peer-observers"));
         }
     }
     let mut notifications = alloc::vec::Vec::with_capacity(state.assertions.len().min(MAX_FEDERATED_ASSERTIONS));
@@ -58,7 +58,7 @@ pub(super) fn register_subscription(
             && seen_values.insert(assertion.value.value_ref())
         {
             if notifications.len() >= MAX_FEDERATED_ASSERTIONS {
-                return Err(FederatedDataspaceError::CapacityExceeded("observer-notifications"));
+                return Err(FederatedError::CapacityExceeded("observer-notifications"));
             }
             notifications.push(FederatedNotification::Asserted {
                 observer_node: observer.observer_node.clone(),
@@ -73,15 +73,12 @@ pub(super) fn register_subscription(
     Ok(notifications)
 }
 
-pub(super) fn check_tombstones(
-    state: &FederatedDataspaceState,
-    assertion: &FederatedAssertion,
-) -> Result<(), FederatedDataspaceError> {
+pub(super) fn check_tombstones(state: &FederatedState, assertion: &FederatedAssertion) -> Result<(), FederatedError> {
     let value_subject = RevocationSubject::ValueRef(assertion.value.value_ref().to_owned());
     if let Some(tombstone) = state.tombstones.get(&value_subject)
         && tombstone.blocks_assertion(assertion)
     {
-        return Err(FederatedDataspaceError::RevokedByTombstone {
+        return Err(FederatedError::RevokedByTombstone {
             subject: value_subject,
             tombstone_epoch: tombstone.revocation_epoch,
             presented_epoch: assertion.lease_epoch,
@@ -92,7 +89,7 @@ pub(super) fn check_tombstones(
         if let Some(tombstone) = state.tombstones.get(&cap_subject)
             && tombstone.blocks_assertion(assertion)
         {
-            return Err(FederatedDataspaceError::RevokedByTombstone {
+            return Err(FederatedError::RevokedByTombstone {
                 subject: cap_subject,
                 tombstone_epoch: tombstone.revocation_epoch,
                 presented_epoch: assertion.lease_epoch,
@@ -106,7 +103,7 @@ pub(super) fn check_tombstones(
     if let Some(tombstone) = state.tombstones.get(&facet_subject)
         && tombstone.blocks_assertion(assertion)
     {
-        return Err(FederatedDataspaceError::RevokedByTombstone {
+        return Err(FederatedError::RevokedByTombstone {
             subject: facet_subject,
             tombstone_epoch: tombstone.revocation_epoch,
             presented_epoch: assertion.lease_epoch,

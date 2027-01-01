@@ -48,7 +48,7 @@ fn committed_lock_and_election_state_persist_the_issued_commit_bound_token_ref()
 
 fn assert_commit_intent_rebinds_cleanly(
     runtime: &CoordinationRuntime,
-    lock: &CoordinationApplyResult,
+    lock: &ControlApplyResult,
     token: &FencingToken,
     lease_expires_at: u64,
 ) {
@@ -61,7 +61,7 @@ fn assert_commit_intent_rebinds_cleanly(
     );
     let mut rebuilt = runtime.state.clone();
     rebuilt.locks.remove("resource:parity");
-    let claim = CoordinationTokenClaim {
+    let claim = ControlTokenClaim {
         service: SERVICE_LOCK.to_string(),
         key: "resource:parity".to_string(),
         owner: "holder".to_string(),
@@ -69,7 +69,7 @@ fn assert_commit_intent_rebinds_cleanly(
         lease_epoch: token.lease_epoch,
         lease_expires_at,
     };
-    let recomputed_intent = coordination_commit_intent_value(CommitIntentValueInput {
+    let recomputed_intent = control_commit_intent_value(CommitIntentValueInput {
         request_ref: &lock.request.request_ref,
         before_state_ref: &lock.receipt.before_state_ref,
         unbound_after_state_ref: &snapshot_from_state(&rebuilt).expect("unbound snapshot").state_ref,

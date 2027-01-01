@@ -120,7 +120,7 @@ mod tests {
 
     #[test]
     fn eventual_passes_with_replayable_merge_law() {
-        let input = input("lww", false, true, false);
+        let input = base_input("lww");
         let receipt = validate_eventual(&input).expect("surface");
         assert_eq!(receipt.decision, "pass");
         assert!(
@@ -132,7 +132,10 @@ mod tests {
 
     #[test]
     fn eventual_denies_unrecorded_live_authority_claims() {
-        let mut input = input("none", true, false, true);
+        let mut input = base_input("none");
+        input.live_timing_observed = true;
+        input.receiver_verified_import = false;
+        input.claims_authority = true;
         input.manifest.replay_evidence_refs.clear();
         input.missing_refs = vec![test_ref("missing")];
         let receipt = validate_eventual(&input).expect("surface");
@@ -142,12 +145,7 @@ mod tests {
         assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("not consensus")));
     }
 
-    fn input(
-        merge_law: &str,
-        live_timing_observed: bool,
-        receiver_verified_import: bool,
-        claims_authority: bool,
-    ) -> EventualInput {
+    fn base_input(merge_law: &str) -> EventualInput {
         EventualInput {
             manifest: EventualManifest {
                 scope: "topic:services".to_string(),
@@ -163,9 +161,9 @@ mod tests {
             delivered_refs: vec![test_ref("delivered")],
             merged_refs: vec![test_ref("merged")],
             missing_refs: Vec::new(),
-            live_timing_observed,
-            claims_authority,
-            receiver_verified_import,
+            live_timing_observed: false,
+            claims_authority: false,
+            receiver_verified_import: true,
         }
     }
 

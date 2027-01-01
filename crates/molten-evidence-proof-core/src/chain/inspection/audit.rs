@@ -20,7 +20,7 @@ pub fn build_chain_index<S: ChainArtifactStore>(store: &S) -> ChainResult<ChainI
                 index.insert_predicate_receipt(entry_ref, receipt)?;
             }
             "chain-fork-evidence" => {
-                index.insert_fork_evidence(entry_ref, parse_chain_fork_evidence(&read(store, entry_ref)?)?)?;
+                index.insert_fork_evidence(entry_ref, parse_chain_fork_record(&read(store, entry_ref)?)?)?;
             }
             "chain-anchor" => index.insert_anchor(entry_ref, parse_chain_anchor(&read(store, entry_ref)?)?)?,
             "chain-checkpoint" => {
@@ -163,7 +163,7 @@ fn detect_forks<S: ChainArtifactStore>(
     fork_findings(segment, scan)
         .into_iter()
         .map(|(parent_ref, mut refs, kind, detail)| -> ChainResult<ChainDiagnostic, S> {
-            let evidence_ref = admission::verdicts::store_chain_fork_evidence(store, &ChainForkEvidenceValueInput {
+            let evidence_ref = admission::verdicts::store_chain_fork_record(store, &ChainForkRecordValueInput {
                 chain: segment.chain,
                 parent_ref,
                 child_refs: &refs,

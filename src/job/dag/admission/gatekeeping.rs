@@ -7,7 +7,7 @@ pub struct JobAdmissionPlan {
     pub request: super::super::JobAdmissionRequest,
     pub closure_refs: Vec<String>,
     pub stage_order: Vec<String>,
-    pub stage_verdicts: Vec<super::super::JobAdmissionStageVerdict>,
+    pub stage_verdicts: Vec<super::super::AdmissionStageVerdict>,
     pub authority_receipt_refs: Vec<String>,
     pub source_gate_validation_refs: Vec<String>,
     pub resource_verdict: String,
@@ -28,7 +28,7 @@ pub struct JobAdmissionLoopback {
 }
 
 type Checks = Vec<(&'static str, &'static str)>;
-type ReceiptInput<'a> = molten_job_dag_core::outcomes::JobAdmissionReceiptValueInput<'a, super::super::IoValue>;
+type ReceiptInput<'a> = molten_job_dag_core::outcomes::AdmissionReceiptValueInput<'a, super::super::IoValue>;
 
 struct PlanOutcomeInput {
     request: super::super::JobAdmissionRequest,
@@ -89,8 +89,8 @@ fn admission_plan_with_gate(
 
 /// The canonical admission receipt as a shell value.
 fn admission_receipt_value(input: ReceiptInput<'_>) -> super::super::Result<super::super::IoValue> {
-    let receipt = molten_job_dag_core::outcomes::job_admission_receipt_value(input)
-        .map_err(super::super::bridge::convert::denied)?;
+    let receipt =
+        molten_job_dag_core::outcomes::admission_receipt_value(input).map_err(super::super::bridge::convert::denied)?;
     super::super::bridge::convert::shell(receipt)
 }
 
@@ -98,7 +98,7 @@ fn finish_plan(input: PlanOutcomeInput) -> super::super::Result<JobAdmissionPlan
     let decision = plan_decision(&input);
     let resource_verdict = if input.has_resource_profile { "pass" } else { "deny" }.to_string();
     let checks = plan_checks(&input);
-    let value = super::super::bridge::convert::shell(molten_job_dag_core::outcomes::job_admission_plan_value(
+    let value = super::super::bridge::convert::shell(molten_job_dag_core::outcomes::admission_plan_value(
         molten_job_dag_core::outcomes::AdmissionPlanRecordInput {
             request: &input.request,
             closure_refs: &input.readiness.closure_refs,

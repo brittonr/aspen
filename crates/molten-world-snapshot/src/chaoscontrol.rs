@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the narrow external adapter keeps protocol DTO names and a visible ChaosControl namespace at the translation boundary"
-)]
-
 pub(crate) mod projection;
 
 const COHORT_IDENTITY_DOMAIN: &str = "onixresearch.molten.world-snapshot.chaoscontrol-cohort.v1";
@@ -31,7 +26,7 @@ pub struct ChaosControlSnapshotBinding {
 /// Returns a bounded error for descriptor drift, non-BLAKE3 descriptor identity,
 /// invalid Molten bindings, or identity projection failure.
 // r[impl molten.world_snapshot.opaque]
-pub fn map_chaoscontrol_snapshot(
+pub fn map_external_checkpoint(
     envelope: &chaoscontrol_snapshot_descriptor::SnapshotDescriptorEnvelope,
     binding: ChaosControlSnapshotBinding,
 ) -> molten_node_host::error::Result<molten_core::world_snapshot::CheckpointDescriptor> {

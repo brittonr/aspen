@@ -200,8 +200,8 @@ fn allocate(layout: std::alloc::Layout) -> Result<std::ptr::NonNull<u8>, ::space
 
 /// # Safety
 /// `err`, when nonnull, must be writable for one u32.
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __spacewasm_alloc(size: usize, align: usize, err: *mut u32) -> *mut u8 {
+#[unsafe(export_name = "__spacewasm_alloc")]
+unsafe extern "C" fn reserve_guest_bytes(size: usize, align: usize, err: *mut u32) -> *mut u8 {
     let result = std::alloc::Layout::from_size_align(size, align)
         .ok()
         .filter(|layout| layout.size() != 0)
@@ -220,8 +220,8 @@ unsafe extern "C" fn __spacewasm_alloc(size: usize, align: usize, err: *mut u32)
 
 /// # Safety
 /// The pointer and layout must match a live allocation on this thread.
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __spacewasm_dealloc(pointer: *mut u8, size: usize, align: usize) {
+#[unsafe(export_name = "__spacewasm_dealloc")]
+unsafe extern "C" fn release_guest_bytes(pointer: *mut u8, size: usize, align: usize) {
     if pointer.is_null() || size == 0 {
         return;
     }
@@ -235,8 +235,8 @@ unsafe extern "C" fn __spacewasm_dealloc(pointer: *mut u8, size: usize, align: u
     }
 }
 
-#[unsafe(no_mangle)]
-extern "C" fn __spacewasm_memory_statistics() -> ::spacewasm::MemoryStatistics {
+#[unsafe(export_name = "__spacewasm_memory_statistics")]
+extern "C" fn guest_memory_statistics() -> ::spacewasm::MemoryStatistics {
     STATE.with(|state| ::spacewasm::MemoryStatistics {
         total_bytes: state.get().allocated_i32,
         pad_bytes: 0,

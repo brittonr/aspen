@@ -9,12 +9,12 @@ use crate::prelude::*;
 /// The status assertion binding `fact` to `state_ref` and the control-plane receipt it was observed
 /// under.
 pub(crate) fn status_assertion_for(
-    request: &crate::petition::CoordinationRequest,
+    request: &crate::petition::ControlRequest,
     fact: &molten_preserves_core::model::PackedValue,
     state_ref: &str,
     control_plane_receipt_ref: &str,
-) -> crate::denial::Result<crate::projection::CoordinationStatusAssertion> {
-    let value = crate::projection::coordination_status_assertion_value(crate::projection::StatusAssertionInput {
+) -> crate::denial::Result<crate::projection::ControlStatusAssertion> {
+    let value = crate::projection::control_status_assertion_value(crate::projection::StatusAssertionInput {
         service: &request.service,
         key: &request.key,
         read_consistency_mode: &request.read_consistency_mode,
@@ -22,17 +22,17 @@ pub(crate) fn status_assertion_for(
         state_ref,
         control_plane_receipt_ref,
     })?;
-    crate::projection::parse_coordination_status_assertion(&value)
+    crate::projection::parse_control_status_assertion(&value)
 }
 
-pub(super) fn apply_coordination_read<C>(
-    runtime: &mut crate::machine::CoordinationRuntime<C>,
-    request: crate::petition::CoordinationRequest,
-) -> crate::denial::Result<crate::machine::CoordinationApplyResult> {
+pub(super) fn apply_control_read<C>(
+    runtime: &mut crate::machine::ControlRuntime<C>,
+    request: crate::petition::ControlRequest,
+) -> crate::denial::Result<crate::machine::ControlApplyResult> {
     let read = crate::roster::read_control_registry(&crate::roster::ControlRegistryReadInput {
         runtime: &runtime.raft,
         read_consistency_mode: request.read_consistency_mode.clone(),
-        namespace: crate::gatekeeping::coordination_namespace(&request.service),
+        namespace: crate::gatekeeping::control_namespace(&request.service),
         name: request.key.clone(),
         authority_refs: request.authority_refs.clone(),
         resource_refs: request.resource_refs.clone(),
@@ -58,7 +58,7 @@ pub(super) fn apply_coordination_read<C>(
     let diagnostics = read_denial_diagnostics(decision, read.diagnostics.clone())?;
     let assertion_refs = assertions.iter().map(|assertion| assertion.assertion_ref.clone()).collect::<Vec<_>>();
     let output_refs = crate::gatekeeping::transition_output_refs(core::slice::from_ref(&fact))?;
-    let receipt_value = crate::voucher::coordination_receipt_value(crate::voucher::ReceiptValueInput {
+    let receipt_value = crate::voucher::control_receipt_value(crate::voucher::ReceiptValueInput {
         decision,
         service: &request.service,
         operation: &request.operation,
@@ -80,7 +80,7 @@ pub(super) fn apply_coordination_read<C>(
         diagnostics: &diagnostics,
         checks: &read_receipt_checks(&request.read_consistency_mode, decision),
     })?;
-    let receipt = crate::voucher::parse_coordination_receipt(&receipt_value)?;
+    let receipt = crate::voucher::parse_control_receipt(&receipt_value)?;
     Ok(finish_read(runtime, ReadOutcome {
         request,
         read,
@@ -122,17 +122,17 @@ fn read_denial_diagnostics(decision: &str, mut diagnostics: Vec<String>) -> crat
 }
 
 struct ReadOutcome {
-    request: crate::petition::CoordinationRequest,
+    request: crate::petition::ControlRequest,
     read: crate::roster::RaftReadReceipt,
-    snapshot: crate::capture::CoordinationStateSnapshot,
-    receipt: crate::voucher::CoordinationReceipt,
-    assertions: Vec<crate::projection::CoordinationStatusAssertion>,
+    snapshot: crate::capture::ControlStateSnapshot,
+    receipt: crate::voucher::ControlReceipt,
+    assertions: Vec<crate::projection::ControlStatusAssertion>,
 }
 
 fn finish_read<C>(
-    runtime: &mut crate::machine::CoordinationRuntime<C>,
+    runtime: &mut crate::machine::ControlRuntime<C>,
     outcome: ReadOutcome,
-) -> crate::machine::CoordinationApplyResult {
+) -> crate::machine::ControlApplyResult {
     let ReadOutcome {
         request,
         read,
@@ -148,7 +148,7 @@ fn finish_read<C>(
         assertions: &assertions,
         read: Some(&read),
     });
-    let result = crate::machine::CoordinationApplyResult {
+    let result = crate::machine::ControlApplyResult {
         receipt: receipt.clone(),
         request: request.clone(),
         token: None,

@@ -40,7 +40,7 @@ struct StubSpaceWasm {
 impl SpaceWasmShadowPort for StubSpaceWasm {
     fn rebase_in_shadow(
         &mut self,
-        _active: &ActiveWorldSnapshot,
+        _active: &ActiveStateSnapshot,
         _candidate: &ShadowUpgradeCandidate,
     ) -> Result<ShadowRebaseOutcome, ShadowUpgradeGateError> {
         if self.succeed {
@@ -56,13 +56,13 @@ impl SpaceWasmShadowPort for StubSpaceWasm {
     }
 }
 
-struct StubVerification {
+struct StubChecker {
     pass: bool,
 }
-impl WorldParityVerificationPort for StubVerification {
+impl WorldParityVerificationPort for StubChecker {
     fn verify_shadow_world(
         &mut self,
-        _active: &ActiveWorldSnapshot,
+        _active: &ActiveStateSnapshot,
         _candidate: &ShadowUpgradeCandidate,
         _rebased: &ShadowRebaseOutcome,
     ) -> Result<String, ShadowUpgradeGateError> {
@@ -95,8 +95,8 @@ impl ReliabilitySloPort for StubReliability {
     }
 }
 
-fn base_world() -> ActiveWorldSnapshot {
-    ActiveWorldSnapshot {
+fn base_snapshot() -> ActiveStateSnapshot {
+    ActiveStateSnapshot {
         world_id: "world-prod-1".into(),
         generation: 5,
         prolly_root_digest: hex("prolly-root-v1"),
@@ -152,7 +152,7 @@ fn run_gates(
     let mut spacewasm = StubSpaceWasm {
         succeed: flags.spacewasm,
     };
-    let mut verification = StubVerification {
+    let mut verification = StubChecker {
         pass: flags.verification,
     };
     let mut reliability = StubReliability {
@@ -169,8 +169,8 @@ fn run_gates(
 
 #[test]
 // r[verify aspen.w9.shadow_live_upgrade]
-fn every_gate_denial_aborts_promotion_with_zero_active_world_mutation() -> Result<(), ShadowUpgradeGateError> {
-    let mut coordinator = ShadowUpgradeCoordinator::new(base_world())?;
+fn every_gate_denial_aborts_promotion_with_zero_active_state_mutation() -> Result<(), ShadowUpgradeGateError> {
+    let mut coordinator = ShadowUpgradeCoordinator::new(base_snapshot())?;
     let snapshot_before = coordinator.active_world().clone();
     let candidate = valid_candidate();
 
@@ -235,7 +235,7 @@ fn every_gate_denial_aborts_promotion_with_zero_active_world_mutation() -> Resul
 // r[verify aspen.w9.shadow_live_upgrade]
 fn unanimous_gate_admission_promotes_atomically_and_auto_rolls_back_on_slo_regression()
 -> Result<(), ShadowUpgradeGateError> {
-    let mut coordinator = ShadowUpgradeCoordinator::new(base_world())?;
+    let mut coordinator = ShadowUpgradeCoordinator::new(base_snapshot())?;
     let candidate = valid_candidate();
 
     let receipt = run_gates(&mut coordinator, &candidate, GateFlags {
@@ -251,7 +251,7 @@ fn unanimous_gate_admission_promotes_atomically_and_auto_rolls_back_on_slo_regre
     assert_eq!(verify_shadow_upgrade_gate_receipt(&receipt), Ok(()));
     assert_eq!(coordinator.active_world().generation, 6);
     assert_eq!(coordinator.active_world().prolly_root_digest, hex("prolly-root-v2"));
-    assert_eq!(coordinator.rollback_snapshot(), Some(&base_world()));
+    assert_eq!(coordinator.rollback_snapshot(), Some(&base_snapshot()));
 
     let rebased = ShadowRebaseOutcome {
         rebased_prolly_root_digest: hex("prolly-root-v2"),
@@ -273,7 +273,7 @@ fn unanimous_gate_admission_promotes_atomically_and_auto_rolls_back_on_slo_regre
     assert_eq!(rollback_receipt.from_generation, 6);
     assert_eq!(rollback_receipt.to_generation, 5);
     assert_eq!(verify_shadow_upgrade_gate_receipt(&rollback_receipt), Ok(()));
-    assert_eq!(coordinator.active_world(), &base_world());
+    assert_eq!(coordinator.active_world(), &base_snapshot());
     assert!(coordinator.rollback_snapshot().is_none());
     assert_eq!(coordinator.receipts().len(), 2);
 

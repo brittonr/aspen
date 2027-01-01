@@ -35,8 +35,8 @@ pub(super) fn run_scan(input: ScanInput) -> Outcome<()> {
     let summary = molten::trace_core::render_summary(&manifest.summary)?;
     write_optional_text(input.summary_out.as_ref(), &summary)?;
     if let Some(readback_out) = input.readback_out.as_ref() {
-        let readback = molten::trace_core::build_proof_readback(&manifest)?;
-        let rendered = molten::trace_core::render_proof_readback(&readback)?;
+        let readback = molten::trace_core::build_verification_readback(&manifest)?;
+        let rendered = molten::trace_core::render_verification_readback(&readback)?;
         write_optional_text(Some(readback_out), &rendered)?;
     }
     println!(

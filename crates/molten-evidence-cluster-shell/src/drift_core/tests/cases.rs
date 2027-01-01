@@ -6,16 +6,16 @@ pub(super) fn local_ref(label: &str) -> String {
     molten_preserves_shell::content_ref_from_bytes(label.as_bytes())
 }
 
-pub(super) fn field(path: &str, value: &str, is_ref: bool) -> EvidenceField {
-    EvidenceField {
+pub(super) fn field(path: &str, value: &str, is_ref: bool) -> ReceiptField {
+    ReceiptField {
         path: path.to_string(),
         value: value.to_string(),
         is_ref,
     }
 }
 
-pub(super) fn summary(fields: Vec<EvidenceField>) -> EvidenceSummary {
-    EvidenceSummary {
+pub(super) fn summary(fields: Vec<ReceiptField>) -> ReceiptSummary {
+    ReceiptSummary {
         workflow: WORKFLOW.to_string(),
         fields,
     }

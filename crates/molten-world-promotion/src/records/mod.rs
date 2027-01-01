@@ -22,11 +22,9 @@ const OBSERVATION_RECORD: &str = "world-release-observation";
 const RESERVATION_FIELD_COUNT: u64 = 11;
 const ATTEMPT_FIELD_COUNT: u64 = 8;
 
-pub type CanonicalWorldPromotionRecord = molten_preserves_shell::CanonicalRecord;
+pub type CanonicalRolloutRecord = molten_preserves_shell::CanonicalRecord;
 
-pub fn canonical_promotion_plan(
-    plan: &RolloutBlueprint,
-) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
+pub fn canonical_rollout_plan(plan: &RolloutBlueprint) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
     require_non_claims(&plan.non_claims)?;
     canonical(molten_preserves_shell::record(PROMOTION_PLAN_RECORD, vec![
         molten_preserves_shell::string(WORLD_PROMOTION_PLAN_SCHEMA),
@@ -53,7 +51,7 @@ pub fn canonical_promotion_plan(
 
 pub fn canonical_reservation(
     reservation: &RolloutReleaseReservation,
-) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
+) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
     canonical(molten_preserves_shell::record(RESERVATION_RECORD, vec![
         molten_preserves_shell::string(WORLD_RELEASE_RESERVATION_SCHEMA),
         named("reservation-ref", string(reservation.reservation_ref.as_str())),
@@ -82,7 +80,7 @@ pub fn parse_reservation(bytes: &[u8]) -> molten_node_host::error::Result<Rollou
         operation_ref: WorldPromotionOperationRef::new(content_ref(&fields[3], "operation-ref")?)
             .map_err(reference_error)?,
         candidate_head: molten_core::world_commit::WorldCommitRef::new(content_ref(&fields[4], "candidate-head")?)
-            .map_err(world_commit_error)?,
+            .map_err(commit_ref_error)?,
         intent_ref: WorldEffectIntentRef::new(content_ref(&fields[5], "intent-ref")?).map_err(reference_error)?,
         semantic_ref: WorldSemanticIntentRef::new(content_ref(&fields[6], "semantic-ref")?).map_err(reference_error)?,
         handler_ref: WorldPromotionHandlerRef::new(content_ref(&fields[7], "handler-ref")?).map_err(reference_error)?,
@@ -98,15 +96,11 @@ pub fn parse_reservation(bytes: &[u8]) -> molten_node_host::error::Result<Rollou
     Ok(reservation)
 }
 
-pub fn canonical_attempt(
-    record: &RolloutAttemptRecord,
-) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
+pub fn canonical_attempt(record: &RolloutAttemptRecord) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
     canonical_attempt_record(ATTEMPT_RECORD, WORLD_RELEASE_ATTEMPT_SCHEMA, record)
 }
 
-pub fn canonical_observation(
-    record: &RolloutAttemptRecord,
-) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
+pub fn canonical_observation(record: &RolloutAttemptRecord) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
     canonical_attempt_record(OBSERVATION_RECORD, WORLD_RELEASE_OBSERVATION_SCHEMA, record)
 }
 
@@ -114,7 +108,7 @@ fn canonical_attempt_record(
     label: &'static str,
     schema: &'static str,
     record: &RolloutAttemptRecord,
-) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
+) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
     canonical(molten_preserves_shell::record(label, vec![
         molten_preserves_shell::string(schema),
         named("reservation-ref", string(record.reservation_ref.as_str())),
@@ -163,7 +157,7 @@ pub fn parse_attempt(bytes: &[u8]) -> molten_node_host::error::Result<RolloutAtt
     Ok(record)
 }
 
-fn canonical(value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalWorldPromotionRecord> {
+fn canonical(value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
     molten_preserves_shell::canonical_record(value)
 }
 
@@ -252,6 +246,6 @@ fn reference_error(error: RolloutPointerError) -> molten_node_host::error::Failu
     molten_node_host::error::Failure::invalid_harness(format!("invalid world promotion reference: {error:?}"))
 }
 
-fn world_commit_error(error: molten_core::world_commit::RevisionPointerError) -> molten_node_host::error::Failure {
+fn commit_ref_error(error: molten_core::world_commit::RevisionPointerError) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("invalid world commit reference: {error:?}"))
 }

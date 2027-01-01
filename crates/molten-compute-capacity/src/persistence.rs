@@ -26,30 +26,30 @@ impl Redb {
     pub fn open(
         root: &molten_local_materialization::local_store::DurableStoreRoot,
         authority_id: &str,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<Self> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<Self> {
         if authority_id.is_empty()
             || authority_id.len() > molten_core::compute_capacity::MAX_TEXT
             || authority_id.bytes().any(|byte| byte.is_ascii_control())
         {
-            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
                 "invalid selected compute authority",
             ));
         }
         let path = molten_local_materialization::local_store::Locator::parse(STORE_FILE)
-            .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+            .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
         let is_existing = root
             .root()
             .entry_kind_optional(&path)
-            .map_err(molten_transport_fabric::fabric::FabricPortError::from)?
+            .map_err(molten_transport_fabric::fabric::BoundaryError::from)?
             .is_some();
         let file = if is_existing {
             root.root().open_database_file(&path)
         } else {
             root.root().create_database_file(&path)
         }
-        .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+        .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
         if is_existing && file.metadata().map_err(storage_error)?.len() == 0 {
-            return Err(molten_transport_fabric::fabric::FabricPortError::uncertain(
+            return Err(molten_transport_fabric::fabric::BoundaryError::uncertain(
                 "existing compute database is empty; reconciliation required",
             ));
         }
@@ -63,10 +63,10 @@ impl Redb {
             read.open_table(STATE_TABLE).map_err(storage_error)?;
             let authority = read.open_table(AUTHORITY_TABLE).map_err(storage_error)?;
             let recorded = authority.get("owner").map_err(storage_error)?.ok_or_else(|| {
-                molten_transport_fabric::fabric::FabricPortError::malformed("compute authority identity missing")
+                molten_transport_fabric::fabric::BoundaryError::malformed("compute authority identity missing")
             })?;
             if recorded.value() != authority_id {
-                return Err(molten_transport_fabric::fabric::FabricPortError::capability(
+                return Err(molten_transport_fabric::fabric::BoundaryError::capability(
                     "compute authority identity differs from selected owner",
                 ));
             }
@@ -88,7 +88,7 @@ impl Redb {
 
 // r[impl molten.compute_capacity.durable_reconciliation]
 impl ComputeStorePort for Redb {
-    fn load(&self) -> molten_transport_fabric::fabric::FabricPortResult<molten_core::compute_capacity::CapacityState> {
+    fn load(&self) -> molten_transport_fabric::fabric::BoundaryResult<molten_core::compute_capacity::CapacityState> {
         let read = self.database.begin_read().map_err(storage_error)?;
         let table = read.open_table(STATE_TABLE).map_err(storage_error)?;
         match table.get(STATE_KEY).map_err(storage_error)? {
@@ -109,10 +109,10 @@ impl ComputeStorePort for Redb {
         &mut self,
         expected: &molten_core::compute_capacity::CapacityState,
         next: &molten_core::compute_capacity::CapacityState,
-    ) -> molten_transport_fabric::fabric::FabricPortResult<()> {
+    ) -> molten_transport_fabric::fabric::BoundaryResult<()> {
         for allocation in next.allocations.values() {
             if allocation.authority_ids.iter().any(|authority| authority != &self.authority_id) {
-                return Err(molten_transport_fabric::fabric::FabricPortError::capability(
+                return Err(molten_transport_fabric::fabric::BoundaryError::capability(
                     "selected compute owner does not control every claimed pool",
                 ));
             }
@@ -138,7 +138,7 @@ impl ComputeStorePort for Redb {
                 }
             };
             if !is_match {
-                return Err(molten_transport_fabric::fabric::FabricPortError::storage(
+                return Err(molten_transport_fabric::fabric::BoundaryError::storage(
                     "compute state changed before atomic commit",
                 ));
             }
@@ -152,10 +152,10 @@ impl ComputeStorePort for Redb {
 // Canonical state encoding is kept separate from the Redb transaction boundary.
 mod codec;
 
-fn storage_error(error: impl std::fmt::Display) -> molten_transport_fabric::fabric::FabricPortError {
-    molten_transport_fabric::fabric::FabricPortError::storage(format!("compute store: {error}"))
+fn storage_error(error: impl std::fmt::Display) -> molten_transport_fabric::fabric::BoundaryError {
+    molten_transport_fabric::fabric::BoundaryError::storage(format!("compute store: {error}"))
 }
 
-fn uncertain_error(error: impl std::fmt::Display) -> molten_transport_fabric::fabric::FabricPortError {
-    molten_transport_fabric::fabric::FabricPortError::uncertain(format!("compute store outcome uncertain: {error}"))
+fn uncertain_error(error: impl std::fmt::Display) -> molten_transport_fabric::fabric::BoundaryError {
+    molten_transport_fabric::fabric::BoundaryError::uncertain(format!("compute store outcome uncertain: {error}"))
 }

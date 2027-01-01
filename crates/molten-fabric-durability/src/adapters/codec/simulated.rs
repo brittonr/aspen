@@ -39,7 +39,7 @@ impl SimulatedDurableStateAdapter {
             } else {
                 "simulated-crash-before-append"
             };
-            return self.synthetic_transition(MutationOutcome::FailedBeforeMutation, operation, true, false);
+            return self.synthetic_transition(MutationOutcome::FailedBeforeMutation, operation);
         }
         let mut transition = append_log(&self.profile.profile, &self.state, request)
             .map_err(|issues| adapter_validation_error("simulated append", &issues))?;
@@ -77,7 +77,7 @@ impl SimulatedDurableStateAdapter {
             } else {
                 "simulated-crash-before-batch"
             };
-            return self.synthetic_transition(MutationOutcome::FailedBeforeMutation, operation, true, false);
+            return self.synthetic_transition(MutationOutcome::FailedBeforeMutation, operation);
         }
         let mut transition = apply_atomic_batch(&self.profile.profile, &self.state, request)
             .map_err(|issues| adapter_validation_error("simulated batch", &issues))?;
@@ -223,8 +223,6 @@ impl SimulatedDurableStateAdapter {
         &self,
         outcome: MutationOutcome,
         operation: &str,
-        retry_safe: bool,
-        reconciliation_required: bool,
     ) -> molten_node_host::error::Result<TransitionEnvelope> {
         durable_transition(&self.profile, &DurableTransition {
             next: self.state.clone(),
@@ -232,8 +230,8 @@ impl SimulatedDurableStateAdapter {
             operation: operation.to_string(),
             affected_items: 0,
             affected_bytes: 0,
-            retry_safe,
-            reconciliation_required,
+            retry_safe: true,
+            reconciliation_required: false,
         })
     }
 }

@@ -8,7 +8,7 @@ struct SuiteFixtures {
     has_actor_fixture: bool,
     capabilities: crate::engine::CapabilityContext,
     has_capability_fixture: bool,
-    policy: crate::engine::AdmissionPolicy,
+    policy: crate::engine::GatePolicy,
     has_policy_fixture: bool,
 }
 

@@ -10,7 +10,7 @@ use crate::world_replay::WorldReplayMaterializationPort;
 pub(super) struct CapsuleStore<'a> {
     pub(super) trace: &'a molten_core::world_replay::PlaybackTransitionTrail,
     pub(super) boundary: &'a molten_core::world_replay::PlaybackSightingEdge,
-    pub(super) source: &'a crate::world_commit::LocalWorldCommitStore,
+    pub(super) source: &'a crate::world_commit::LocalRevisionArchive,
     pub(super) objects: std::collections::BTreeMap<String, Vec<u8>>,
     pub(super) materialized: usize,
 }
@@ -23,7 +23,7 @@ impl CapsuleStore<'_> {
         roles: &[molten_core::world_replay::PlaybackPodMemberRole],
     ) -> crate::failures::Result<(Vec<u8>, String)> {
         if roles.contains(&molten_core::world_replay::PlaybackPodMemberRole::Trace) {
-            let record = crate::world_replay::canonical_world_transition_trace(self.trace)?;
+            let record = crate::world_replay::canonical_transition_trace(self.trace)?;
             let identity = molten_core::world_replay::identify_playback_transition_trace(self.trace)
                 .map_err(|issue| super::super::invalid(format!("trace identity: {issue:?}")))?;
             return Ok((record.bytes, identity));
@@ -32,7 +32,7 @@ impl CapsuleStore<'_> {
             let commit_ref = molten_core::world_commit::WorldCommitRef::new(object_ref.to_string())
                 .map_err(|error| super::super::invalid(format!("capsule commit ref: {error:?}")))?;
             let bytes = self.source.read_commit(&commit_ref).map_err(super::super::runtime::store_error)?;
-            let commit = crate::world_commit::parse_canonical_world_commit_with_ref(
+            let commit = crate::world_commit::parse_canonical_revision_with_ref(
                 &bytes,
                 &commit_ref,
                 &super::super::runtime::commit_bounds(),
@@ -115,7 +115,7 @@ impl WorldReplayMaterializationPort for CapsuleStore<'_> {
     fn materialize(
         &mut self,
         member: &molten_core::world_replay::PlaybackPodMember,
-    ) -> crate::failures::Result<crate::world_replay::WorldReplayMaterializationObservation> {
+    ) -> crate::failures::Result<crate::world_replay::PlaybackMaterializationObservation> {
         let (bytes, identity) = self.payload(&member.object_ref, &member.roles)?;
         let is_verified = identity == member.object_ref && u64::try_from(bytes.len()).ok() == Some(member.byte_length);
         if is_verified {
@@ -124,7 +124,7 @@ impl WorldReplayMaterializationPort for CapsuleStore<'_> {
                 .checked_add(1)
                 .ok_or_else(|| super::super::invalid("materialized member count overflowed"))?;
         }
-        Ok(crate::world_replay::WorldReplayMaterializationObservation {
+        Ok(crate::world_replay::PlaybackMaterializationObservation {
             object_ref: member.object_ref.clone(),
             observation_ref: crate::codec::canonical_hash(&crate::codec::record(
                 "aspen-replay-member-materialized-v1",

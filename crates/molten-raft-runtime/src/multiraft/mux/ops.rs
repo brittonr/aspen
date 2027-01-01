@@ -1,15 +1,15 @@
 //! Snapshot, learner catch-up, read-barrier, and rebuild operations for
-//! [`super::MultiRaftNodeHost`].
+//! [`super::GroupClusterManager`].
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 // r[impl molten.consensus.live_raft_static_voter_counts]
 
-impl super::MultiRaftNodeHost {
+impl super::GroupClusterManager {
     /// Extract a verifiable [`super::super::catchup::LearnerSnapshotBundle`] from this host's
     /// persisted snapshot on `group_id`.
     pub fn export_learner_snapshot_bundle(
         &self,
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
-    ) -> Result<super::super::catchup::LearnerSnapshotBundle, super::super::types::MultiRaftRuntimeError> {
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
+    ) -> Result<super::super::catchup::LearnerSnapshotBundle, super::super::types::GroupHostError> {
         let state = self.router.group_state(group_id).ok_or(super::unknown_group(group_id))?;
         let bytes = self.groups.get(&group_id).and_then(|ctx| ctx.snapshot_bytes.as_deref());
         super::super::catchup::extract_learner_snapshot_bundle(state, bytes)
@@ -19,12 +19,12 @@ impl super::MultiRaftNodeHost {
     // r[impl molten.consensus.dynamic_membership_and_multiraft]
     pub fn install_verified_learner_snapshot(
         &mut self,
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
         leader_state: &molten_raft_core::model::ReplicaState,
         bundle: &super::super::catchup::LearnerSnapshotBundle,
     ) -> Result<
-        (super::super::catchup::LearnerCatchUpReceipt, super::super::types::MultiRaftStepReport),
-        super::super::types::MultiRaftRuntimeError,
+        (super::super::catchup::LearnerCatchUpReceipt, super::super::types::GroupStepReport),
+        super::super::types::GroupHostError,
     > {
         let learner_id = self
             .router
@@ -40,9 +40,9 @@ impl super::MultiRaftNodeHost {
     /// atomically.
     pub fn create_group_snapshot(
         &mut self,
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
         snapshot_bytes: Vec<u8>,
-    ) -> Result<super::super::types::MultiRaftStepReport, super::super::types::MultiRaftRuntimeError> {
+    ) -> Result<super::super::types::GroupStepReport, super::super::types::GroupHostError> {
         let application_state_ref = crate::naming::content_ref_bytes(&snapshot_bytes);
         self.step_group_with_snapshot(
             group_id,
@@ -55,12 +55,12 @@ impl super::MultiRaftNodeHost {
     /// fail-closed.
     pub fn read_index(
         &mut self,
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
         request_ref: String,
         mode: molten_raft_core::model::ReadMode,
-    ) -> Result<super::super::types::MultiRaftStepReport, super::super::types::MultiRaftRuntimeError> {
+    ) -> Result<super::super::types::GroupStepReport, super::super::types::GroupHostError> {
         if mode == molten_raft_core::model::ReadMode::Lease {
-            return Err(super::super::types::MultiRaftRuntimeError::UnsupportedReadMode {
+            return Err(super::super::types::GroupHostError::UnsupportedReadMode {
                 mode,
                 reason: "ReadMode::Lease is denied fail-closed without admitted clock/timing assumptions".to_owned(),
             });
@@ -72,9 +72,9 @@ impl super::MultiRaftNodeHost {
     /// a removed voter using a verified [`molten_raft_core::reconfig::CommittedRemovalProof`].
     pub fn advance_rebuild_config(
         &mut self,
-        group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+        group_id: molten_raft_core::multiraft::ConsensusGroupId,
         proof: molten_raft_core::reconfig::CommittedRemovalProof,
-    ) -> Result<super::super::types::MultiRaftStepReport, super::super::types::MultiRaftRuntimeError> {
+    ) -> Result<super::super::types::GroupStepReport, super::super::types::GroupHostError> {
         self.step_group(group_id, molten_raft_core::model::ReplicaEvent::AdvanceRebuildConfig {
             proof: Box::new(proof),
         })

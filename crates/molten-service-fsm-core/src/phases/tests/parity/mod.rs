@@ -40,7 +40,7 @@ fn fixture_refs() -> transitions::Refs {
     records::cleanup_refs(&mut refs);
     records::monitor_refs(&mut refs);
     records::supervisor_refs(&mut refs);
-    records::service_assertion_refs(&mut refs);
+    records::assertion_refs(&mut refs);
     records::probe_refs(&mut refs);
     refs
 }

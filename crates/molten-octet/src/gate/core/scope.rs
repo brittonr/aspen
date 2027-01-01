@@ -1,6 +1,6 @@
 use super::super::*;
 
-pub(in super::super) fn octet_source_gate_requirement_value(
+pub(in super::super) fn source_check_requirement_value(
     consumer: &str,
     subject_ref: &str,
     source_scope: &[String],
@@ -46,7 +46,7 @@ pub fn default_source_scope(consumer: &str) -> Result<Vec<String>> {
         ],
         // r[impl molten.evidence_gates.release_promote_requires_canonical_receipts]
         "release-promotion" => vec!["src/main.rs", "src/octet/gate.rs"],
-        other => return Err(MoltenError::invalid_harness(format!("unsupported octet source-gate consumer {other}"))),
+        other => return Err(Failure::invalid_harness(format!("unsupported octet source-gate consumer {other}"))),
     };
     Ok(scope.into_iter().map(ToOwned::to_owned).collect())
 }
@@ -62,7 +62,7 @@ pub(in super::super) const BUILT_DYLINT_POLICY: &str =
 /// The node control gate and scan-mode startup, which run inside a node, and the rewrite, remote
 /// job admission and upgrade-planning commands validate gate receipts against it, so none of them
 /// reads workspace files from its working directory. Release promotion instead validates against
-/// the candidate root it names (`validate_octet_candidate_source_gate`).
+/// the candidate root it names (`verify_candidate_lint_check`).
 // r[impl molten.octet_source_gate_receipt_validation.spec.built_workspace_identity]
 pub(in super::super) fn built_workspace() -> WorkspaceSnapshot {
     pinned_workspace_snapshot().unwrap_or_else(|| root_files_snapshot(BUILT_CARGO_MANIFEST, BUILT_DYLINT_POLICY))
@@ -70,7 +70,7 @@ pub(in super::super) fn built_workspace() -> WorkspaceSnapshot {
 
 /// The hash entries `capture_workspace` derives from live root files, over the given bytes.
 pub(in super::super) fn root_files_snapshot(cargo: &str, dylint: &str) -> WorkspaceSnapshot {
-    let entry = |path: &str, bytes: &str| OctetFileHashEntry {
+    let entry = |path: &str, bytes: &str| LintFileHashEntry {
         hash: b3_ref_from_bytes(bytes.as_bytes()).ok(),
         path: path.to_string(),
     };

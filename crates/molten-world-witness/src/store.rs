@@ -13,11 +13,11 @@ const WORLD_WITNESS_RECEIPTS: redb::TableDefinition<&str, &[u8]> =
     redb::TableDefinition::new("world_witness_receipts_v1");
 
 pub struct Database<'a> {
-    heads: &'a mut molten_world_head::LocalWorldHeadStore,
+    heads: &'a mut molten_world_head::LocalTipLedger,
 }
 
 impl<'a> Database<'a> {
-    pub fn new(heads: &'a mut molten_world_head::LocalWorldHeadStore) -> molten_node_host::error::Result<Self> {
+    pub fn new(heads: &'a mut molten_world_head::LocalTipLedger) -> molten_node_host::error::Result<Self> {
         let write = heads.database().begin_write().map_err(failure)?;
         for definition in [
             molten_world_head::store::WITNESS_HIGHEST,
@@ -38,11 +38,11 @@ impl<'a> Database<'a> {
     pub fn stage(
         &mut self,
         stage: &super::Stage,
-    ) -> molten_node_host::error::Result<molten_world_head::WorldHeadMutationOutcome> {
+    ) -> molten_node_host::error::Result<molten_world_head::TipMutationOutcome> {
         stage.validate()?;
         let write = self.heads.database().begin_write().map_err(failure)?;
         if read::head(&write, stage.staged.transition.after.branch_id.as_str())? != stage.staged.transition.before {
-            return Ok(molten_world_head::WorldHeadMutationOutcome::Stale);
+            return Ok(molten_world_head::TipMutationOutcome::Stale);
         }
         {
             let mut stages = write.open_table(STAGES).map_err(failure)?;
@@ -70,15 +70,15 @@ impl<'a> Database<'a> {
             }
         }
         Ok(match write.commit() {
-            Ok(()) => molten_world_head::WorldHeadMutationOutcome::Applied,
-            Err(_) => molten_world_head::WorldHeadMutationOutcome::Uncertain,
+            Ok(()) => molten_world_head::TipMutationOutcome::Applied,
+            Err(_) => molten_world_head::TipMutationOutcome::Uncertain,
         })
     }
 }
 
 pub struct FinalizeInput<'a> {
     pub stage: &'a super::Stage,
-    pub claim: &'a molten_world_head::CanonicalWorldHeadClaim,
+    pub claim: &'a molten_world_head::CanonicalTipClaim,
 }
 
 pub(crate) fn failure(error: impl std::fmt::Display) -> molten_node_host::error::Failure {

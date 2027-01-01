@@ -55,3 +55,50 @@ pub(super) fn sorted_strings_value<'a>(values: impl IntoIterator<Item = &'a str>
 pub(super) fn checks(values: &[&str]) -> preserves::IOValue {
     strings_value(values.iter().copied())
 }
+
+pub(super) fn role_requirements_value(requirements: &RoleRequirements) -> preserves::IOValue {
+    let required_labels = requirements
+        .required_labels
+        .iter()
+        .map(|constraint| {
+            molten_preserves_shell::record("fabric-required-label-v1", vec![
+                molten_preserves_shell::string(&constraint.key),
+                optional_string(constraint.value.as_deref()),
+                molten_preserves_shell::string(constraint.minimum_authority.as_str()),
+            ])
+        })
+        .collect();
+    let preferred_labels = requirements
+        .preferred_labels
+        .iter()
+        .map(|preference| {
+            molten_preserves_shell::record("fabric-preferred-label-v1", vec![
+                molten_preserves_shell::string(&preference.key),
+                molten_preserves_shell::string(&preference.value),
+                molten_preserves_shell::string(preference.minimum_authority.as_str()),
+                molten_preserves_shell::u64_value(u64::from(preference.weight)),
+            ])
+        })
+        .collect();
+    molten_preserves_shell::record("fabric-role-requirements-v1", vec![
+        field("extension-id", molten_preserves_shell::string(&requirements.extension_id)),
+        field("service-id", molten_preserves_shell::string(&requirements.service_id)),
+        field("role-kind", molten_preserves_shell::string(&requirements.role_kind)),
+        field("replica-count", molten_preserves_shell::u64_value(u64::from(requirements.replica_count))),
+        field("per-replica", resource_value(requirements.per_replica)),
+        field("required-features", strings_value(requirements.required_features.iter().map(String::as_str))),
+        field("required-labels", molten_preserves_shell::sequence(required_labels)),
+        field("preferred-labels", molten_preserves_shell::sequence(preferred_labels)),
+        field(
+            "anti-affinity-label-keys",
+            strings_value(requirements.anti_affinity_label_keys.iter().map(String::as_str)),
+        ),
+        field("distinct-nodes", bool_atom(requirements.distinct_nodes)),
+        field("avoid-suspected", bool_atom(requirements.avoid_suspected)),
+        field("allow-degraded", bool_atom(requirements.allow_degraded)),
+    ])
+}
+
+fn bool_atom(value: bool) -> preserves::IOValue {
+    molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(value))
+}

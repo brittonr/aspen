@@ -24,16 +24,16 @@ fn blob_ref_job_submission_worker_verifies_and_outputs_manifest() {
     let provenance_ref = local_ref("job-ref-provenance", "one");
     let effect_ref = local_ref("job-ref-effect", "one");
     let authority_ref = local_ref("job-ref-authority", "one");
-    let submission_value = job_ref_submission_value(BlobRefJobSubmissionValueInput {
+    let submission_value = job_ref_submission_value(BlobRefSubmissionValueInput {
         job_id: "job-ref-worker",
         operation_id: &operation_id,
-        executable: JobContentRef {
+        executable: ArtifactContentRef {
             content_ref: executable.manifest_ref.clone(),
             size: executable.total_len,
             format: "elf-executable".to_string(),
             schema_ref: None,
         },
-        inputs: vec![JobContentRef {
+        inputs: vec![ArtifactContentRef {
             content_ref: input.manifest_ref.clone(),
             size: input.total_len,
             format: "bytes".to_string(),
@@ -85,16 +85,16 @@ fn blob_ref_job_submission_denies_missing_ref_before_run() {
     let effect_ref = local_ref("job-ref-effect", "missing");
     let authority_ref = local_ref("job-ref-authority", "missing");
     let missing_ref = local_ref("job-ref-missing-input", "missing");
-    let submission_value = job_ref_submission_value(BlobRefJobSubmissionValueInput {
+    let submission_value = job_ref_submission_value(BlobRefSubmissionValueInput {
         job_id: "job-ref-missing",
         operation_id: &operation_id,
-        executable: JobContentRef {
+        executable: ArtifactContentRef {
             content_ref: executable.manifest_ref.clone(),
             size: executable.total_len,
             format: "elf-executable".to_string(),
             schema_ref: None,
         },
-        inputs: vec![JobContentRef {
+        inputs: vec![ArtifactContentRef {
             content_ref: missing_ref,
             size: 5,
             format: "bytes".to_string(),
@@ -133,10 +133,10 @@ fn blob_ref_job_submission_rejects_malformed_content_refs() {
         "blake3:0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef",
         "blake3:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeg",
     ] {
-        let error = job_ref_submission_value(BlobRefJobSubmissionValueInput {
+        let error = job_ref_submission_value(BlobRefSubmissionValueInput {
             job_id: "job-ref-malformed",
             operation_id: &operation_id,
-            executable: JobContentRef {
+            executable: ArtifactContentRef {
                 content_ref: invalid.to_string(),
                 size: 4,
                 format: "elf-executable".to_string(),
@@ -222,16 +222,16 @@ fn hegel_blob_ref_submission_rejects_inline_tokens_and_records_pin_lifecycle(tc:
     let policy_ref = test_ref(&format!("job-ref-hegel-policy-{salt}"));
     let provenance_ref = test_ref(&format!("job-ref-hegel-provenance-{salt}"));
     let effect_ref = test_ref(&format!("job-ref-hegel-effect-{salt}"));
-    let submission_value = job_ref_submission_value(BlobRefJobSubmissionValueInput {
+    let submission_value = job_ref_submission_value(BlobRefSubmissionValueInput {
         job_id: &format!("job-ref-hegel-{salt}"),
         operation_id: &operation_id,
-        executable: JobContentRef {
+        executable: ArtifactContentRef {
             content_ref: executable.manifest_ref.clone(),
             size: executable.total_len,
             format: "elf-executable".to_string(),
             schema_ref: None,
         },
-        inputs: vec![JobContentRef {
+        inputs: vec![ArtifactContentRef {
             content_ref: input.manifest_ref.clone(),
             size: input.total_len,
             format: "bytes".to_string(),

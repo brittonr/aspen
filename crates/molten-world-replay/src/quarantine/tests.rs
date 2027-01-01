@@ -5,8 +5,8 @@ fn digest(tag: &[u8]) -> String {
 }
 
 #[test]
-fn world_replay_assesses_quarantine_capsule_and_blocks_automatic_resume() {
-    let expected = WorldReplayExpectedTurn {
+fn playback_assesses_isolation_capsule_and_blocks_automatic_resume() {
+    let expected = PlaybackExpectedTurn {
         input_ref: digest(b"input"),
         effect_request_ref: digest(b"eff-req"),
         effect_response_ref: digest(b"eff-resp"),
@@ -36,13 +36,13 @@ fn world_replay_assesses_quarantine_capsule_and_blocks_automatic_resume() {
         molten_preserves_shell::string(&expected.output_ref),
     ]);
 
-    let assessment = assess_quarantine_replay_capsule(&capsule, &expected).unwrap();
-    assert_eq!(assessment.first_divergence, QuarantineDivergenceStage::StateHash);
+    let assessment = assess_isolation_playback_capsule(&capsule, &expected).unwrap();
+    assert_eq!(assessment.first_divergence, IsolationDivergenceStage::StateHash);
     assert!(!assessment.safe_to_resume);
     assert!(assessment.assessment_digest.starts_with("blake3:"));
 
     // Deterministic re-assessment yields identical digest.
-    let assessment2 = assess_quarantine_replay_capsule(&capsule, &expected).unwrap();
+    let assessment2 = assess_isolation_playback_capsule(&capsule, &expected).unwrap();
     assert_eq!(assessment, assessment2);
 
     // Forged capsule claiming expected_state_ref == actual_state_ref != trusted baseline fails closed.
@@ -67,7 +67,7 @@ fn world_replay_assesses_quarantine_capsule_and_blocks_automatic_resume() {
     ]);
     let wire = molten_preserves_shell::canonical_bytes(&forged).unwrap();
     let decoded = molten_preserves_shell::parse_canonical_bytes(&wire).unwrap();
-    let forged_assessment = assess_quarantine_replay_capsule(&decoded, &expected).unwrap();
-    assert_eq!(forged_assessment.first_divergence, QuarantineDivergenceStage::StateHash);
+    let forged_assessment = assess_isolation_playback_capsule(&decoded, &expected).unwrap();
+    assert_eq!(forged_assessment.first_divergence, IsolationDivergenceStage::StateHash);
     assert!(!forged_assessment.safe_to_resume);
 }

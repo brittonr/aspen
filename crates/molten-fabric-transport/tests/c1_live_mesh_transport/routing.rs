@@ -189,7 +189,7 @@ async fn bind_relay_client(
     relay_url: molten_fabric_transport::OperatorRelayUrl,
     server_id: iroh::EndpointId,
 ) -> TestResult<molten_fabric_transport::mesh_shell::IrohPeerMesh> {
-    let cli_cfg = molten_fabric_transport::mesh_shell::PeerPoolConfig {
+    let cli_cfg = molten_fabric_transport::mesh_shell::PeerHubConfig {
         profile_mode: molten_fabric_transport::mesh_shell::ProfileMode::RelayOptIn {
             descriptor: relay_descriptor()?,
             allowlist,

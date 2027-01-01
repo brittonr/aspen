@@ -32,7 +32,7 @@ pub(super) fn dag_ref(value: &preserves::IOValue) -> crate::failures::Result<Str
         issues: Vec::new(),
         non_claims: molten_core::dag_sync::DAG_SYNC_NON_CLAIMS.iter().map(|value| value.to_string()).collect(),
     };
-    let canonical = crate::dag_sync::canonical_dag_receipt(&receipt)?;
+    let canonical = crate::dag_sync::canonical_graph_receipt(&receipt)?;
     if canonical.value != *value {
         return Err(invalid("detached DAG receipt has missing, issues, or noncanonical fields"));
     }

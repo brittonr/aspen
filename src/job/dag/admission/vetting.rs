@@ -98,7 +98,7 @@ fn authority_context_value_for_ref(
     context_ref: &str,
 ) -> super::super::Result<Option<super::super::IoValue>> {
     super::super::bridge::fields::validate_ref(context_ref, "job admission authority context ref")?;
-    for artifact in crate::objects::list_artifacts(target_registry, None)? {
+    for artifact in crate::objects::list_entries(target_registry, None)? {
         let payload = crate::objects::read_payload(target_registry, &artifact.artifact_ref)?;
         if let Ok(context) = crate::delegation::parse_context(&payload)
             && context.context_ref == context_ref
@@ -149,7 +149,7 @@ fn validate_gate_candidate(
         ));
         return Ok(false);
     };
-    let validation = crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
+    let validation = crate::quality::verify_tree_lint_check(&crate::quality::SourceCheckValidationInput {
         consumer: "job-remote-admission".to_string(),
         subject_ref: request.job_ref.clone(),
         receipt_value: Some(value),
@@ -203,7 +203,7 @@ fn source_gate_value_for_ref(
     if let Ok(value) = crate::objects::read_payload(target_registry, gate_ref) {
         return Ok(Some(value));
     }
-    for artifact in crate::objects::list_artifacts(target_registry, None)? {
+    for artifact in crate::objects::list_entries(target_registry, None)? {
         let payload = crate::objects::read_payload(target_registry, &artifact.artifact_ref)?;
         if crate::codec::canonical_hash(&payload)? == gate_ref {
             return Ok(Some(payload));

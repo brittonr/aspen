@@ -10,18 +10,18 @@ enum Step {
 }
 
 impl AdmissionStep<alloc::string::String> for Step {
-    fn admission_request(&self) -> AdmissionRequest<alloc::string::String> {
+    fn admission_request(&self) -> GateRequest<alloc::string::String> {
         match self {
-            Step::Assert { actor, value } => AdmissionRequest {
+            Step::Assert { actor, value } => GateRequest {
                 actor: (*actor).into(),
-                action: AdmissionAction::Assert,
+                action: GateAction::Assert,
                 target: None,
                 value: Some((*value).into()),
                 upper: None,
             },
-            Step::Random { actor, upper } => AdmissionRequest {
+            Step::Random { actor, upper } => GateRequest {
                 actor: (*actor).into(),
-                action: AdmissionAction::Random,
+                action: GateAction::Random,
                 target: None,
                 value: None,
                 upper: Some(*upper),
@@ -33,13 +33,13 @@ impl AdmissionStep<alloc::string::String> for Step {
 // r[verify molten.preserves_boundary_codegen.no_schema_authority]
 #[test]
 fn shape_valid_value_without_a_grant_is_denied_even_by_an_allow_all_policy() {
-    let request = AdmissionRequest::from_step(&Step::Assert {
+    let request = GateRequest::from_step(&Step::Assert {
         actor: "producer",
         value: "service.privileged",
     });
-    let policy = AdmissionPolicy::allow_all();
+    let policy = GatePolicy::allow_all();
     let decision = policy.decide_with_capabilities(&CapabilityContext::from_grants(alloc::vec::Vec::new()), &request);
-    assert_eq!(decision, AdmissionDecision::Deny {
+    assert_eq!(decision, GateDecision::Deny {
         reason: "missing capability grant".to_string()
     });
     assert_eq!(decision.status(), "deny");
@@ -50,24 +50,24 @@ fn shape_valid_value_without_a_grant_is_denied_even_by_an_allow_all_policy() {
 
 #[test]
 fn deny_rule_matches_specific_actor_action_and_value() {
-    let policy = AdmissionPolicy::from_deny_rules(alloc::vec![AdmissionDenyRule {
+    let policy = GatePolicy::from_deny_rules(alloc::vec![DenyRule {
         actor: Some("producer".to_string()),
-        action: Some(AdmissionAction::Assert),
+        action: Some(GateAction::Assert),
         target: None,
         value: Some(alloc::string::String::from("service.ready")),
         reason: "producer cannot assert readiness".to_string(),
     }]);
-    let denied = AdmissionRequest::from_step(&Step::Assert {
+    let denied = GateRequest::from_step(&Step::Assert {
         actor: "producer",
         value: "service.ready",
     });
     assert_eq!(policy.decide(&denied).reason(), "producer cannot assert readiness");
-    let other_value = AdmissionRequest::from_step(&Step::Assert {
+    let other_value = GateRequest::from_step(&Step::Assert {
         actor: "producer",
         value: "service.draining",
     });
     assert!(policy.decide(&other_value).is_allowed());
-    let other_actor = AdmissionRequest::from_step(&Step::Assert {
+    let other_actor = GateRequest::from_step(&Step::Assert {
         actor: "consumer",
         value: "service.ready",
     });
@@ -79,28 +79,28 @@ fn deny_rule_matches_specific_actor_action_and_value() {
 fn authorization_returns_the_first_matching_grant() {
     let narrow = CapabilityGrant {
         actor: Some("producer".to_string()),
-        action: Some(AdmissionAction::Random),
+        action: Some(GateAction::Random),
         target: None,
         value: None,
     };
     let context = CapabilityContext::from_grants(alloc::vec![narrow.clone(), CapabilityGrant {
         actor: None,
-        action: Some(AdmissionAction::Random),
+        action: Some(GateAction::Random),
         target: None,
         value: None,
     }]);
-    let request = AdmissionRequest::<alloc::string::String>::from_step(&Step::Random {
+    let request = GateRequest::<alloc::string::String>::from_step(&Step::Random {
         actor: "producer",
         upper: 6,
     });
     assert_eq!(request.upper, Some(6));
     assert_eq!(context.authorize(&request).grant, Some(narrow));
-    let other = AdmissionRequest::<alloc::string::String>::from_step(&Step::Random {
+    let other = GateRequest::<alloc::string::String>::from_step(&Step::Random {
         actor: "other",
         upper: 6,
     });
     assert_eq!(context.authorize(&other).grant.and_then(|grant| grant.actor), None);
-    let assert = AdmissionRequest::from_step(&Step::Assert {
+    let assert = GateRequest::from_step(&Step::Assert {
         actor: "producer",
         value: "v",
     });
@@ -109,10 +109,10 @@ fn authorization_returns_the_first_matching_grant() {
 
 #[hegel::test(test_cases = 64)]
 fn hegel_allow_all_capabilities_authorize_every_action_and_no_grant_denies_all(tc: hegel::TestCase) {
-    let actions = AdmissionAction::all();
+    let actions = GateAction::all();
     let index = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(actions.len() - 1));
     let salt = tc.draw(hegel::generators::integers::<u64>());
-    let request = AdmissionRequest {
+    let request = GateRequest {
         actor: alloc::format!("actor-{salt}"),
         action: actions[index].clone(),
         target: None,
@@ -121,16 +121,16 @@ fn hegel_allow_all_capabilities_authorize_every_action_and_no_grant_denies_all(t
     };
     assert!(CapabilityContext::allow_all().authorize(&request).authorized);
     let empty = CapabilityContext::<u64>::from_grants(alloc::vec::Vec::new());
-    assert!(!AdmissionPolicy::allow_all().decide_with_capabilities(&empty, &request).is_allowed());
+    assert!(!GatePolicy::allow_all().decide_with_capabilities(&empty, &request).is_allowed());
 }
 
 // r[verify molten.runtime_spine.capability_context_deny_by_default]
 #[hegel::test(test_cases = 64)]
 fn hegel_default_capability_context_denies_every_action(tc: hegel::TestCase) {
-    let actions = AdmissionAction::all();
+    let actions = GateAction::all();
     let index = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(actions.len() - 1));
     let salt = tc.draw(hegel::generators::integers::<u64>());
-    let request = AdmissionRequest {
+    let request = GateRequest {
         actor: alloc::format!("actor-{salt}"),
         action: actions[index].clone(),
         target: Some(alloc::format!("target-{salt}")),
@@ -140,24 +140,24 @@ fn hegel_default_capability_context_denies_every_action(tc: hegel::TestCase) {
     let default_context = CapabilityContext::<u64>::default();
     assert!(default_context.grants().is_empty());
     assert!(!default_context.authorize(&request).authorized);
-    assert!(!AdmissionPolicy::allow_all().decide_with_capabilities(&default_context, &request).is_allowed());
+    assert!(!GatePolicy::allow_all().decide_with_capabilities(&default_context, &request).is_allowed());
 }
 
 // r[verify molten.runtime_spine.capability_context_deny_by_default]
 #[test]
 fn explicit_matching_grant_admits_where_the_default_context_denies() {
-    let request = AdmissionRequest::from_step(&Step::Assert {
+    let request = GateRequest::from_step(&Step::Assert {
         actor: "producer",
         value: "service.ready",
     });
-    let policy = AdmissionPolicy::allow_all();
+    let policy = GatePolicy::allow_all();
     let denied = policy.decide_with_capabilities(&CapabilityContext::default(), &request);
-    assert_eq!(denied, AdmissionDecision::Deny {
+    assert_eq!(denied, GateDecision::Deny {
         reason: "missing capability grant".to_string()
     });
     let grant = CapabilityGrant {
         actor: Some("producer".to_string()),
-        action: Some(AdmissionAction::Assert),
+        action: Some(GateAction::Assert),
         target: None,
         value: Some(alloc::string::String::from("service.ready")),
     };

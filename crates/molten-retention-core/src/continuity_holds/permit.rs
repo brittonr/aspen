@@ -3,7 +3,7 @@
 //!
 //! Replaces raw caller-asserted booleans (`has_authority`, `has_retention_authority`) with
 //! [`VerifiedRetentionAuthorityWitness`], which carries private fields, implements NO `Deserialize`
-//! or `FromStr` / `TryFrom<PackedValue>`, and can ONLY be minted by [`admit_retention_authority`]
+//! or `FromStr` / `TryFrom<PackedValue>`, and can ONLY be minted by [`admit_hold_authority`]
 //! after validating bounds and invoking a wired [`RetentionAuthorityVerifierPort`].
 
 /// Schema tag bound into canonical [`VerifiedRetentionAuthorityWitness`] digests.
@@ -12,12 +12,12 @@ pub const RETENTION_AUTHORITY_WITNESS_SCHEMA: &str = "molten.retention.verified-
 /// Scoped action authorized by a [`VerifiedRetentionAuthorityWitness`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[octet::sealed_enum]
-pub enum RetentionAuthorityAction {
+pub enum HoldAuthorityAction {
     RegisterHold,
     ReleaseHold,
 }
 
-impl RetentionAuthorityAction {
+impl HoldAuthorityAction {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -30,8 +30,8 @@ impl RetentionAuthorityAction {
 /// Untrusted retention-authority claim submitted for cryptographic/policy verification before
 /// minting [`VerifiedRetentionAuthorityWitness`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RetentionAuthorityClaim {
-    pub action: RetentionAuthorityAction,
+pub struct HoldAuthorityClaim {
+    pub action: HoldAuthorityAction,
     pub actor_ref: molten_preserves_core::identity::ContentRef,
     pub authority_grant_ref: molten_preserves_core::identity::ContentRef,
     pub target_hold_name: alloc::string::String,
@@ -42,10 +42,10 @@ pub struct RetentionAuthorityClaim {
     pub expires_at_tick: u64,
 }
 
-/// Exact typed denial reasons emitted by [`admit_retention_authority`].
+/// Exact typed denial reasons emitted by [`admit_hold_authority`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum RetentionAuthorityError {
+pub enum HoldAuthorityError {
     UnwiredAuthorityVerifier,
     InvalidHoldName,
     MissingTargetHoldRef,
@@ -57,7 +57,7 @@ pub enum RetentionAuthorityError {
     VerifierDenied(alloc::string::String),
 }
 
-impl core::fmt::Display for RetentionAuthorityError {
+impl core::fmt::Display for HoldAuthorityError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::UnwiredAuthorityVerifier => {
@@ -79,7 +79,7 @@ impl core::fmt::Display for RetentionAuthorityError {
     }
 }
 
-impl core::error::Error for RetentionAuthorityError {}
+impl core::error::Error for HoldAuthorityError {}
 
 /// Verification port bridging `molten-capability-authority-core` into `#![no_std]`
 /// `molten-retention-core` without introducing a crate cycle.
@@ -90,30 +90,30 @@ pub trait RetentionAuthorityVerifierPort {
     /// Verify `claim` at injected logical time `now_tick`.
     ///
     /// # Errors
-    /// Returns [`RetentionAuthorityError::VerifierDenied`] on any authorization failure.
+    /// Returns [`HoldAuthorityError::VerifierDenied`] on any authorization failure.
     fn verify_retention_authority(
         &self,
-        claim: &RetentionAuthorityClaim,
+        claim: &HoldAuthorityClaim,
         now_tick: u64,
-    ) -> core::result::Result<(), RetentionAuthorityError>;
+    ) -> core::result::Result<(), HoldAuthorityError>;
 }
 
 /// Fail-closed default [`RetentionAuthorityVerifierPort`] denying all retention mutations until
 /// a capability-authority adapter is wired.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct UnwiredRetentionAuthorityVerifier;
+pub struct UnwiredHoldAuthorityVerifier;
 
-impl RetentionAuthorityVerifierPort for UnwiredRetentionAuthorityVerifier {
+impl RetentionAuthorityVerifierPort for UnwiredHoldAuthorityVerifier {
     fn is_authority_verifier_wired(&self) -> bool {
         false
     }
 
     fn verify_retention_authority(
         &self,
-        _claim: &RetentionAuthorityClaim,
+        _claim: &HoldAuthorityClaim,
         _now_tick: u64,
-    ) -> core::result::Result<(), RetentionAuthorityError> {
-        Err(RetentionAuthorityError::UnwiredAuthorityVerifier)
+    ) -> core::result::Result<(), HoldAuthorityError> {
+        Err(HoldAuthorityError::UnwiredAuthorityVerifier)
     }
 }
 
@@ -133,7 +133,7 @@ impl RetentionAuthorityVerifierPort for UnwiredRetentionAuthorityVerifier {
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerifiedRetentionAuthorityWitness {
-    action: RetentionAuthorityAction,
+    action: HoldAuthorityAction,
     actor_ref: molten_preserves_core::identity::ContentRef,
     authority_grant_ref: molten_preserves_core::identity::ContentRef,
     target_hold_name: alloc::string::String,
@@ -146,7 +146,7 @@ pub struct VerifiedRetentionAuthorityWitness {
 
 impl VerifiedRetentionAuthorityWitness {
     #[must_use]
-    pub const fn action(&self) -> RetentionAuthorityAction {
+    pub const fn action(&self) -> HoldAuthorityAction {
         self.action
     }
 
@@ -196,44 +196,44 @@ impl VerifiedRetentionAuthorityWitness {
     }
 }
 
-/// Validates a [`RetentionAuthorityClaim`] through `verifier` at injected logical time `now_tick`
+/// Validates a [`HoldAuthorityClaim`] through `verifier` at injected logical time `now_tick`
 /// and mints a non-constructible [`VerifiedRetentionAuthorityWitness`].
 ///
 /// # Errors
-/// Returns an exact [`RetentionAuthorityError`] variant on unwired verifier, malformed claim,
+/// Returns an exact [`HoldAuthorityError`] variant on unwired verifier, malformed claim,
 /// expired/out-of-bounds window, or verifier denial.
 // r[impl molten.world_commit.continuity_snapshot_retention]
 // r[impl molten.world_commit.mantle_cas_gc_root_coordination]
-pub fn admit_retention_authority(
-    claim: &RetentionAuthorityClaim,
+pub fn admit_hold_authority(
+    claim: &HoldAuthorityClaim,
     verifier: &dyn RetentionAuthorityVerifierPort,
     now_tick: u64,
-) -> core::result::Result<VerifiedRetentionAuthorityWitness, RetentionAuthorityError> {
+) -> core::result::Result<VerifiedRetentionAuthorityWitness, HoldAuthorityError> {
     if !verifier.is_authority_verifier_wired() {
-        return Err(RetentionAuthorityError::UnwiredAuthorityVerifier);
+        return Err(HoldAuthorityError::UnwiredAuthorityVerifier);
     }
     if super::model::validate_hold_name(&claim.target_hold_name).is_err() {
-        return Err(RetentionAuthorityError::InvalidHoldName);
+        return Err(HoldAuthorityError::InvalidHoldName);
     }
-    if claim.action == RetentionAuthorityAction::ReleaseHold && claim.target_hold_ref.is_none() {
-        return Err(RetentionAuthorityError::MissingTargetHoldRef);
+    if claim.action == HoldAuthorityAction::ReleaseHold && claim.target_hold_ref.is_none() {
+        return Err(HoldAuthorityError::MissingTargetHoldRef);
     }
     if claim.policy_refs.is_empty() || claim.evidence_refs.is_empty() {
-        return Err(RetentionAuthorityError::EmptyPolicyOrEvidenceRefs);
+        return Err(HoldAuthorityError::EmptyPolicyOrEvidenceRefs);
     }
     let total_refs = (claim.policy_refs.len() as u64).saturating_add(claim.evidence_refs.len() as u64);
     if total_refs > crate::vocab::MAX_REFS {
-        return Err(RetentionAuthorityError::AuthorityRefBoundExceeded);
+        return Err(HoldAuthorityError::AuthorityRefBoundExceeded);
     }
     if claim.expires_at_tick <= claim.granted_at_tick || now_tick < claim.granted_at_tick {
-        return Err(RetentionAuthorityError::AuthorityWindowInvalid);
+        return Err(HoldAuthorityError::AuthorityWindowInvalid);
     }
     if now_tick >= claim.expires_at_tick {
-        return Err(RetentionAuthorityError::AuthorityExpired);
+        return Err(HoldAuthorityError::AuthorityExpired);
     }
     let ttl = claim.expires_at_tick.saturating_sub(claim.granted_at_tick);
     if ttl > super::model::MAX_CONTINUITY_HOLD_TTL_TICKS {
-        return Err(RetentionAuthorityError::AuthorityTtlExceedsCeiling);
+        return Err(HoldAuthorityError::AuthorityTtlExceedsCeiling);
     }
 
     verifier.verify_retention_authority(claim, now_tick)?;

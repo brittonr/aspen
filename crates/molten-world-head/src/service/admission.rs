@@ -1,32 +1,25 @@
 /// Inputs of the admission recheck that the store runs inside its mutation boundary.
 use super::*;
 
-pub(super) struct FreshAdmissionInput<'a> {
+pub(super) struct FreshRecheckInput<'a> {
     pub(super) plan: &'a molten_core::world_head::TipTransitionPlan,
     pub(super) plan_request: &'a molten_core::world_head::TipPlanRequest,
-    pub(super) canonical: &'a super::super::CanonicalWorldHeadClaim,
+    pub(super) canonical: &'a super::super::CanonicalTipClaim,
     pub(super) authentication_policy: &'a artifact_auth_core::AuthenticationPolicy,
-    pub(super) signatures: &'a [super::super::WorldHeadSignatureCarrier],
+    pub(super) signatures: &'a [super::super::TipSignatureCarrier],
 }
 
-pub(super) fn fresh_admission<A: WorldHeadAuthorityPort>(
-    input: &FreshAdmissionInput<'_>,
+pub(super) fn recheck_fresh<A: WorldHeadAuthorityPort>(
+    input: &FreshRecheckInput<'_>,
     authority: &mut A,
     observed: Option<&molten_core::world_head::TipState>,
-) -> std::result::Result<super::super::WorldHeadFreshAdmission, super::super::WorldHeadPortError> {
+) -> std::result::Result<super::super::TipFreshAdmission, super::super::TipPortError> {
     if observed != input.plan.before.as_ref() {
-        return Err(super::super::WorldHeadPortError::new(
-            "fresh-head-mismatch",
-            "head changed inside mutation boundary",
-        ));
+        return Err(super::super::TipPortError::new("fresh-head-mismatch", "head changed inside mutation boundary"));
     }
-    let fresh_authentication = evaluate_world_head_authentication(
-        input.canonical,
-        input.authentication_policy,
-        input.signatures,
-        &mut *authority,
-    )
-    .map_err(|error| super::super::WorldHeadPortError::new("fresh-authentication", error.to_string()))?;
+    let fresh_authentication =
+        evaluate_tip_authentication(input.canonical, input.authentication_policy, input.signatures, &mut *authority)
+            .map_err(|error| super::super::TipPortError::new("fresh-authentication", error.to_string()))?;
     // Re-run pure admission over the fresh signer observations so a signer role, authority,
     // currentness, or threshold withdrawn since planning denies inside the mutation boundary.
     // Branch authority and its generation are rechecked by the store from `fresh_authority`.
@@ -45,7 +38,7 @@ pub(super) fn fresh_admission<A: WorldHeadAuthorityPort>(
         &input.plan.after.policy_ref,
         input.plan.before.as_ref().map_or(0, |state| state.generation),
     )?;
-    Ok(super::super::WorldHeadFreshAdmission {
+    Ok(super::super::TipFreshAdmission {
         authentication_passed: is_fresh_authentication_admitted,
         authority: fresh_authority,
     })
@@ -53,33 +46,31 @@ pub(super) fn fresh_admission<A: WorldHeadAuthorityPort>(
 
 /// Maps the observed CAS outcome to the execution status and issues its receipt records.
 pub(super) fn mutation_status(
-    mutation: super::super::WorldHeadMutationOutcome,
-) -> (WorldHeadExecutionStatus, Vec<molten_core::world_head::TipError>) {
+    mutation: super::super::TipMutationOutcome,
+) -> (TipExecutionStatus, Vec<molten_core::world_head::TipError>) {
     match mutation {
-        super::super::WorldHeadMutationOutcome::Applied => (WorldHeadExecutionStatus::Applied, Vec::new()),
-        super::super::WorldHeadMutationOutcome::AlreadyApplied => {
-            (WorldHeadExecutionStatus::AlreadyApplied, Vec::new())
+        super::super::TipMutationOutcome::Applied => (TipExecutionStatus::Applied, Vec::new()),
+        super::super::TipMutationOutcome::AlreadyApplied => (TipExecutionStatus::AlreadyApplied, Vec::new()),
+        super::super::TipMutationOutcome::Stale => {
+            (TipExecutionStatus::Stale, vec![molten_core::world_head::TipError::StaleExpectedHead])
         }
-        super::super::WorldHeadMutationOutcome::Stale => {
-            (WorldHeadExecutionStatus::Stale, vec![molten_core::world_head::TipError::StaleExpectedHead])
-        }
-        super::super::WorldHeadMutationOutcome::Uncertain => (WorldHeadExecutionStatus::Uncertain, Vec::new()),
+        super::super::TipMutationOutcome::Uncertain => (TipExecutionStatus::Uncertain, Vec::new()),
     }
 }
 
 pub(super) struct OutcomeReceiptContext<'a> {
     pub(super) plan: &'a molten_core::world_head::TipTransitionPlan,
-    pub(super) claim: &'a super::super::CanonicalWorldHeadClaim,
-    pub(super) authentication: &'a WorldHeadAuthenticationResult,
+    pub(super) claim: &'a super::super::CanonicalTipClaim,
+    pub(super) authentication: &'a TipAuthenticationResult,
     pub(super) authority_ref: &'a str,
 }
 
 impl OutcomeReceiptContext<'_> {
     pub(super) fn receipt(
         &self,
-        status: WorldHeadExecutionStatus,
+        status: TipExecutionStatus,
         issues: &[molten_core::world_head::TipError],
-    ) -> molten_node_host::error::Result<super::super::CanonicalWorldHeadTransitionReceipt> {
+    ) -> molten_node_host::error::Result<super::super::CanonicalTipTransitionReceipt> {
         transition_receipt(TransitionReceiptInput {
             decision: status.as_str(),
             plan: Some(self.plan),
@@ -93,10 +84,10 @@ impl OutcomeReceiptContext<'_> {
 
 pub(super) fn denied_execution(
     decision: molten_core::world_head::TipDecision,
-    canonical: &super::super::CanonicalWorldHeadClaim,
-    authentication: &WorldHeadAuthenticationResult,
+    canonical: &super::super::CanonicalTipClaim,
+    authentication: &TipAuthenticationResult,
     authority_ref: &str,
-) -> molten_node_host::error::Result<WorldHeadExecutionResult> {
+) -> molten_node_host::error::Result<TipExecutionResult> {
     let issues = decision_issues(decision);
     let receipt = transition_receipt(TransitionReceiptInput {
         decision: DECISION_DENIED,
@@ -106,20 +97,20 @@ pub(super) fn denied_execution(
         authority_ref,
         issues: &issues,
     })?;
-    Ok(WorldHeadExecutionResult {
-        status: WorldHeadExecutionStatus::Denied,
+    Ok(TipExecutionResult {
+        status: TipExecutionStatus::Denied,
         plan: None,
         issues,
         receipt,
     })
 }
 
-pub fn record_world_head_conflict<S: WorldHeadConflictPort>(
+pub fn record_tip_conflict<S: WorldHeadConflictPort>(
     store: &mut S,
     plans: &[molten_core::world_head::TipTransitionPlan],
     maximum: u32,
 ) -> molten_node_host::error::Result<
-    Option<(molten_core::world_head::TipConflictSet, super::super::CanonicalWorldHeadConflict)>,
+    Option<(molten_core::world_head::TipConflictSet, super::super::CanonicalTipConflict)>,
 > {
     let conflict = molten_core::world_head::classify_tip_divergence(plans, maximum).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("world-head conflict denied: {issues:?}"))
@@ -127,7 +118,7 @@ pub fn record_world_head_conflict<S: WorldHeadConflictPort>(
     let Some(conflict) = conflict else {
         return Ok(None);
     };
-    let canonical = super::super::canonical_world_head_conflict(&conflict)?;
+    let canonical = super::super::canonical_tip_conflict(&conflict)?;
     store.record_conflict(&conflict, &canonical).map_err(port_error)?;
     Ok(Some((conflict, canonical)))
 }

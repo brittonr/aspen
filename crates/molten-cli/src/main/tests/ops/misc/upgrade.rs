@@ -64,8 +64,7 @@ fn create_upgrade_plan(dir: &Path, ledger_root: &Path, store: &Path, artifacts: 
 
 fn write_source_gate(dir: &Path) -> PathBuf {
     let source_gate = dir.join("octet-gate-receipt.preserves");
-    let source_gate_value =
-        molten::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("source gate fixture");
+    let source_gate_value = molten::quality::synthetic_clean_lint_receipt_for_tests().expect("source gate fixture");
     write_file(&source_gate, &to_text(&source_gate_value).expect("source gate text")).expect("write source gate");
     source_gate
 }
