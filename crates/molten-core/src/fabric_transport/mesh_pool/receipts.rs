@@ -18,6 +18,7 @@ pub struct CompactFrameAck {
 /// Boundary proven by a matching compact ACK: strictly transport/socket write,
 /// never durable application commit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum AckBoundaryClaim {
     TransportWriteOnly,
 }
@@ -31,6 +32,7 @@ impl AckBoundaryClaim {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SubmissionProgress {
     PreSubmit,
     OpenStarted,
@@ -238,6 +240,7 @@ pub enum ConsensusQuorumRole {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum QuorumCreditVerdict {
     ProhibitedAdvisoryOnly,
     EligiblePendingExplicitConsensusReply,

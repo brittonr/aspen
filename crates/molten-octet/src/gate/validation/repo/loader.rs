@@ -40,6 +40,7 @@ pub(in crate::verdict) fn b3_full_hash(input: &str) -> String {
     format!("b3:{}", blake3::hash(input.as_bytes()).to_hex())
 }
 
+#[octet::sealed_enum]
 pub(in crate::verdict) enum DeltaKind {
     NewOrIncreased,
     Removed,

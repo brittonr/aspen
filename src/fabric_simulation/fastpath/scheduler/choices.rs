@@ -6,6 +6,7 @@
 
 /// What a selected choice does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(in super::super) enum Action {
     Deliver(u64),
     Drop(u64),

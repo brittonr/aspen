@@ -11,6 +11,7 @@ pub const RETENTION_AUTHORITY_WITNESS_SCHEMA: &str = "molten.retention.verified-
 
 /// Scoped action authorized by a [`VerifiedRetentionAuthorityWitness`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum RetentionAuthorityAction {
     RegisterHold,
     ReleaseHold,

@@ -16,6 +16,7 @@ use crate::prelude::*;
 
 type RefError = molten_preserves_core::identity::RefError;
 
+#[octet::sealed_enum]
 enum Prefix<'a> {
     FullRef,
     Hex(&'a str),

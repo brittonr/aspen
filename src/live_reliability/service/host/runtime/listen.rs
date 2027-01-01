@@ -2,6 +2,7 @@
 
 use tokio::io::AsyncWriteExt as _;
 
+#[octet::sealed_enum]
 enum Incoming {
     Timer(crate::fabric_consistency::raft::ReplicaEvent),
     Peer(crate::fabric_consistency::raft::ReplicaEvent),

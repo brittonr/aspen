@@ -30,6 +30,7 @@ pub struct PeerDataSuppressionStats {
 
 /// Outbound network/application actions emitted by [`AspenGossipDriver`].
 #[derive(Debug, Clone)]
+#[octet::sealed_enum]
 pub enum GossipOutboundAction {
     SendWireMessage {
         to: GossipPeerKey,
@@ -50,6 +51,7 @@ pub enum GossipOutboundAction {
 
 /// Inbound events injected into [`AspenGossipDriver`].
 #[derive(Debug, Clone)]
+#[octet::sealed_enum]
 pub enum GossipInboundAction {
     RecvWireMessage {
         from: GossipPeerKey,

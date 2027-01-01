@@ -11,6 +11,7 @@ pub(super) const SESSION_CLOSE_CAUSE_DISCONNECT: &str = "disconnect";
 pub(super) const SESSION_CLOSE_CAUSE_STOP: &str = "stop";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RemoteSessionState {
     Open,
     Closed,
@@ -113,6 +114,7 @@ pub(super) fn u64_value(value: u64) -> IoValue {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SessionAdmission {
     Applied(SessionApplied),
     Denied(SessionDenial),

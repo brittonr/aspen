@@ -23,6 +23,7 @@ pub const HYBRID_PQ_NON_CLAIMS: [HybridPqNonClaim; 6] = [
 
 /// Artifact packaging kind presented to `.npkg v3` admission.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum BundleArtifactKind {
     NpkgV3,
     UnpkgUnproved,
@@ -103,6 +104,7 @@ pub struct HybridPqTranscriptInput<'a> {
 
 /// Typed fail-closed denial reasons for hybrid PQ suite negotiation and `.npkg v3` admission.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum HybridPqIssue {
     UnprovedUnpkgRejected,
     InvalidBundleSchema,

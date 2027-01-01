@@ -2,6 +2,7 @@
 // r[impl molten.operator_workflow.dev_cluster_and_embedded_nickel]
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum DevCommand {
     /// Start an isolated ephemeral local dev cluster over `DevTrustAnchor` (`<2s` cold startup).
     Up(Box<DevUp>),

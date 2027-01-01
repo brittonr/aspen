@@ -106,6 +106,7 @@ struct DagFetchContext<'a> {
     progress: &'a DagSyncProgress,
 }
 
+#[octet::sealed_enum]
 enum DagFetchStepOutcome {
     Verified(DagSyncProgress),
     Stopped(DagSyncIssue),

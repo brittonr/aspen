@@ -2,10 +2,11 @@
 //! positive and planted-negative integration tests over `molten/mesh-pool/2` and
 //! `molten-iroh-mesh-relay-v1`, emitting canonical BLAKE3-verified JSON receipts.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 // r[verify molten.fabric_transport.pooled_multiplexed_mesh]
 // r[verify molten.fabric_transport.bounded_concurrent_ingress]
 // r[verify molten.fabric_transport.mesh_relay_and_signed_hints]
-
 #![forbid(unsafe_code)]
 
 mod negative;

@@ -15,6 +15,7 @@ const WAL_INTENT_RECORD_LABEL: &str = "node-wal-intent-v1";
 
 /// Durable subsystem domain owned by a continuous-daemon WAL intent record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WalIntentDomain {
     NodeMetadata,
     RaftLogHardState,
@@ -51,6 +52,7 @@ impl WalIntentDomain {
 
 /// Lifecycle state of one durable WAL intent record at crash time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WalIntentState {
     CommittedLocal,
     PreEffectPending,

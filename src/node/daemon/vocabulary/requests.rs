@@ -69,6 +69,7 @@ pub struct ControlServeInput<'a> {
 
 /// How `node run` treats a previous startup that has no clean shutdown receipt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[octet::sealed_enum]
 pub enum UncleanRestart {
     /// Refuse the restart and leave recovery to an operator.
     #[default]

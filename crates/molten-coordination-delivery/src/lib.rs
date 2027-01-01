@@ -5,6 +5,8 @@
 //! logical timer requests, status publication, reconciliation, and canonical
 //! receipts.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 mod epoch;

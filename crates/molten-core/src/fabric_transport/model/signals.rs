@@ -4,6 +4,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DeliveryOutcome {
     NotAttempted,
     Pending,
@@ -25,6 +26,7 @@ impl DeliveryOutcome {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RetryDisposition {
     NotApplicable,
     HigherLevelPolicyRequired,
@@ -42,6 +44,7 @@ impl RetryDisposition {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TransportFailureClass {
     LocalRefusal,
     RemoteRefusal,
@@ -73,6 +76,7 @@ impl TransportFailureClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TransportEventKind {
     ProtocolRegistered,
     ProtocolOwnershipTransferred,

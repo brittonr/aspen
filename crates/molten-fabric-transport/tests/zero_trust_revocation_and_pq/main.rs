@@ -4,6 +4,8 @@
 //!    Continuity assertion retraction, post-revocation reconnect refusal before original expiry).
 //! 2. Hybrid PQ `.npkg v3` session gate (`X25519 + ML-KEM-1024 + ML-DSA-87 + LMS/HSS`) planted
 //!    negatives.
+#![feature(register_tool)]
+#![register_tool(octet)]
 // r[verify molten.authority.midstream_observe_revocation]
 // r[verify molten.authority.ephemeral_hardware_attested_leases]
 // r[verify molten.fabric_transport.hybrid_pq_mesh_key_exchange]

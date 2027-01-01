@@ -10,6 +10,7 @@ const _: () = assert!(MAX_LOCAL_STORE_COMPONENTS <= 1_000);
 const _: () = assert!(MAX_LOCAL_STORE_ENTRIES <= 1_000_000);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Kind {
     Artifact,
     Chunk,

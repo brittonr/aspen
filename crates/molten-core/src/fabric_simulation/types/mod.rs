@@ -49,6 +49,7 @@ pub const REQUIRED_SIMULATION_PORT_CLASSES: [crate::fabric::FabricPortClass; REQ
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SimulationClaimProfile {
     PureModel,
     DeterministicWholeSystem,
@@ -70,6 +71,7 @@ impl SimulationClaimProfile {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SimulationNonClaim {
     LiveTransport,
     LiveDisk,

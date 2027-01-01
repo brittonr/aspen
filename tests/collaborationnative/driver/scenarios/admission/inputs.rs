@@ -1,5 +1,6 @@
 //! Owned scope-admission faults after genuine route, scope, and exact host authoring.
 
+#[octet::sealed_enum]
 pub(in crate::driver::scenarios) enum Mode {
     Missing,
     Malformed,

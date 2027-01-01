@@ -1,5 +1,6 @@
 //! Canonical evidence and thin adapters for membership and placement.
 
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]

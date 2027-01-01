@@ -27,6 +27,7 @@ impl Nld1BundleReplayVerifierPort for StubNld1Verifier {
 }
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 enum StubSigBehavior {
     AcceptBoth,
     RejectMlDsa87,

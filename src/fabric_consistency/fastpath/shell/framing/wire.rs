@@ -21,6 +21,7 @@ const REPORT_ARITY: usize = 4;
 const INSTALL_ARITY: usize = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FastPathMessage {
     /// The leader's fan-out of one accepted command, in its acceptance order.
     Accept {

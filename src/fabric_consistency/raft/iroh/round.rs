@@ -92,6 +92,7 @@ pub(in crate::fabric_consistency::raft) struct PeerFanout<L: PeerLink> {
 
 /// What a peer's chain learned about its reachability: the outcome of its last dial, if any.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum DialRecord {
     /// No dial ran: the chain was empty, cut, or the local bind failed.
     NotDialled,

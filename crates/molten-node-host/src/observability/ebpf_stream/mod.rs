@@ -27,6 +27,7 @@ pub enum EbpfStreamGapReason {
 
 /// Truthful operational state of [`LinuxHostObservationStream`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EbpfStreamState {
     AwaitingInitialFrame,
     Connected { generation: u64 },
@@ -46,6 +47,7 @@ pub struct EbpfGapWatermark {
 
 /// Next input frame delivered from the bounded Linux eBPF collector transport.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EbpfFrameInput {
     Window {
         window: Box<molten_core::fabric_observability::EbpfWindow>,

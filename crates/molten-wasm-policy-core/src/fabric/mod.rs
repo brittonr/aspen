@@ -72,6 +72,7 @@ pub const NON_CLAIMS: &[&str] = &[
     serde::Deserialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum DenialClass {
     AmbientWasiDenied,
     UndeclaredImport,

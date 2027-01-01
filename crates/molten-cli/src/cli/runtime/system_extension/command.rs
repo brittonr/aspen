@@ -1,4 +1,5 @@
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
+#[octet::sealed_enum]
 pub(crate) enum Profile {
     InProcessNative,
     NativeProcess,
@@ -16,6 +17,7 @@ impl From<Profile> for molten::system_extension::ExecutionProfile {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Top {
     /// Execute lifecycle and request callbacks and write canonical evidence.
     RunFixture {

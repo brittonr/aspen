@@ -50,6 +50,7 @@ digest_reference!(WorldMergePlanRef);
 digest_reference!(WorldMergeConflictRef);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldRootDiffClass {
     Equal,
     Changed,
@@ -73,6 +74,7 @@ impl WorldRootDiffClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldMergeMode {
     IdenticalOnly,
     AncestorReplacement,

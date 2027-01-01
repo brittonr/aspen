@@ -104,6 +104,7 @@ impl SegmentPlan {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SegmentEnd {
     Finished,
     OutOfFuel,
@@ -165,6 +166,7 @@ pub enum Failure {
     Proof(String),
 }
 
+#[octet::sealed_enum]
 pub enum Progress {
     Yield { host_pause: bool, continuation: String },
     Terminal(super::receipt::Observation),

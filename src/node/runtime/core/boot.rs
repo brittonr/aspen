@@ -182,6 +182,7 @@ pub(crate) fn start_node_runtime_with_unqualified_fixture_gate(
 }
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 pub(in super::super) enum StartGate<'a> {
     Scan,
     Authenticated(&'a ValidatedNodeSourceGate),

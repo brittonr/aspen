@@ -4,6 +4,7 @@
 /// Closed call-shape taxonomy; only explicitly declared unary calls are admitted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum CallShape {
     DeclaredUnary,
     UndeclaredStream,
@@ -25,6 +26,7 @@ impl CallShape {
 /// Wire framing codec classification; `postcard` and unverified raw frames are denied fail-closed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum WireCodecKind {
     CanonicalPreservesDualIdentity,
     Postcard,
@@ -177,6 +179,7 @@ pub struct ExecutionPlan {
     serde::Deserialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum DenialClass {
     RetiredProfileDenied,
     InvalidProfile,
@@ -243,6 +246,7 @@ impl core::error::Error for DenialReceipt {}
 /// Terminal or uncertain outcome recorded in a canonical RPC transcript.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum TranscriptOutcome {
     Completed,
     Denied,

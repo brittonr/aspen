@@ -4,6 +4,7 @@ const AARCH64_NOP_LE: [u8; 4] = [0x1f, 0x20, 0x03, 0xd5];
 const RISCV64_NOP_LE: [u8; 4] = [0x13, 0x00, 0x00, 0x00];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[octet::sealed_enum]
 pub(super) enum NpkgIsaProfile {
     X86_64Avx512Vl,
     X86_64Avx2,

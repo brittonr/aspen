@@ -20,6 +20,7 @@ pub enum StoreBackend {
 
 /// What one measurement records. Lower is better for every metric.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SpikeMetric {
     BatchWrite,
     PointRead,

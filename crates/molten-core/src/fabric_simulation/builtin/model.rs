@@ -82,6 +82,7 @@ pub enum ReplicatedLogOperation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReferenceJobPhase {
     Pending,
     Leased,
@@ -150,6 +151,7 @@ impl ReferenceServiceOperation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReferenceTransitionDecision {
     Applied,
     Conflict,

@@ -9,6 +9,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RelayModeSelection {
     DisabledFailClosed,
     OperatorAllowlistOnly,
@@ -16,6 +17,7 @@ pub enum RelayModeSelection {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DiscoveryModeSelection {
     DisabledFailClosed,
     PerScopeEncryptedSignedHintsOnly,
@@ -23,18 +25,21 @@ pub enum DiscoveryModeSelection {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SecondaryPlaintextChannelPolicy {
     Prohibited,
     Permitted,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ZeroRttPolicy {
     Denied,
     Attempted,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum MembershipStatus {
     Active,
     Revoked,

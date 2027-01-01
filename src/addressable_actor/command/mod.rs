@@ -10,6 +10,7 @@ mod tests;
 use crate::addressable_actor::native::SigningPort;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub enum Subcommand {
     Initialize(Arguments),
     Fence(Arguments),

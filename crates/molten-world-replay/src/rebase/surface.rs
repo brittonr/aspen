@@ -169,6 +169,7 @@ impl VatBaselineState {
 
 /// Reason a vat must replay its recorded effect log during policy rebase.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum VatReplayReason {
     /// The vat's capability-surface digest changed between `policy_v1` and `policy_v2`.
     CapabilitySurfaceChanged,

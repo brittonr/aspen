@@ -15,6 +15,7 @@ pub struct ReplicaMessageEnvelope {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplicaEvent {
     ElectionTimeout {
         timer_ref: String,
@@ -75,6 +76,7 @@ pub enum ReplicaEvent {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Message {
     RecoveryQuery {
         term: u64,

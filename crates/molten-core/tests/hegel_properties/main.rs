@@ -6,6 +6,8 @@
 //! shrunk, reproducible counterexample. The `molten-core-hegel-properties` flake check requires
 //! every `#[hegel::test]` declared here to be compiled into this binary and executed.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 // r[verify molten.testing.molten_core_hegel_properties]
 
 mod identity;

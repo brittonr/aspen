@@ -5,6 +5,7 @@ type Failure = super::failure::DecodeError;
 /// Byte range `[start, end)` of one complete value in the input, annotations included.
 type Span = (usize, usize);
 
+#[octet::sealed_enum]
 enum Builder {
     Record {
         label: Option<crate::model::PackedValue>,

@@ -63,6 +63,7 @@ const SECRET_PURPOSES: &[&str] = &["debug", "replay", "export", "adapter-use"];
 
 /// Closed vocabularies validated by the secret-policy kernel.
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 pub(super) enum Vocabulary {
     Classification,
     RedactionReason,

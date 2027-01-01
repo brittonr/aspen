@@ -18,6 +18,7 @@ const ROUND_HEARTBEATS: usize = 2;
 const MAX_DRAIN_DELIVERIES: usize = 4_096;
 
 #[derive(Debug, Clone, Copy)]
+#[octet::sealed_enum]
 enum Step {
     Timeout(usize),
     Heartbeat(usize),

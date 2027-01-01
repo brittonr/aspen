@@ -4,6 +4,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FaultPhase {
     Uninterrupted,
     BeforeSubmit,
@@ -42,6 +43,7 @@ impl FaultPhase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum RequiredFailureCase {
     TornRecord,
     LostResponse,

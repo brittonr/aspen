@@ -57,6 +57,7 @@ pub struct CommitRequest {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum CommitDisposition {
     Applied,
     AlreadyApplied,
@@ -65,6 +66,7 @@ pub enum CommitDisposition {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum CommitCurrentness {
     Linearizable,
     Stale,
@@ -86,6 +88,7 @@ impl CommitCurrentness {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum DurabilityOutcome {
     Durable,
     Buffered,
@@ -153,6 +156,7 @@ impl EffectAdmissionObservation {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum EffectDisposition {
     Succeeded,
     Failed,

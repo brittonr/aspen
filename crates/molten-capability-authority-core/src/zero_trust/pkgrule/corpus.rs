@@ -5,6 +5,7 @@ use super::*;
 /// Canonical decision-gate parity probe evaluated identically by the pure Rust `#![no_std]` core
 /// and a lowered `.npkg v3` kernel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DecisionGateProbe {
     EphemeralLease {
         ttl_secs: u64,

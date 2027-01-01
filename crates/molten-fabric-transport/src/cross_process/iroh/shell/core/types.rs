@@ -229,6 +229,7 @@ impl std::fmt::Debug for ReceivedFrame {
 /// One bounded listener poll. A rejected connection ends only that connection: the listener stays
 /// ready and the caller keeps polling.
 #[derive(Debug)]
+#[octet::sealed_enum]
 pub enum ListenerPoll {
     /// The accept deadline passed without an incoming connection.
     Idle,

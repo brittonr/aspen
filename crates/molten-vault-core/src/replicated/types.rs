@@ -168,6 +168,7 @@ pub struct PrincipalRevocation {
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+#[octet::sealed_enum]
 pub enum VaultLogCommand {
     /// Insert or rotate a sealed secret envelope and ACL.
     PutSecret {

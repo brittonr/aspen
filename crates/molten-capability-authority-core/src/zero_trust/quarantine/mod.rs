@@ -27,6 +27,7 @@ const NIX_STORE_PREFIX: &str = "/nix/store/";
 
 /// Unit-name matching discipline mirroring `molten-service-fsm-core::auto_containment`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum ProtectedRescueUnitMatch {
     Exact(&'static str),
     Prefix(&'static str),

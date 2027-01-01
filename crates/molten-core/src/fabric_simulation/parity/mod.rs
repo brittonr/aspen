@@ -12,6 +12,7 @@ const MAX_ORDERING_KEY_BYTES: usize = 256;
 const WORKLOAD_DOMAIN: &str = "molten.fabric-simulation.live-workload.v2";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum OutcomeClass {
     Delivered,
     Rejected,
@@ -59,6 +60,7 @@ pub enum LiveDifferentialIssue {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DifferentialSide {
     Simulated,
     Live,
@@ -74,6 +76,7 @@ impl DifferentialSide {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum IncompleteReason {
     NotExecuted,
     Unsupported,

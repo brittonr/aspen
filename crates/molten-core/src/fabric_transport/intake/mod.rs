@@ -66,6 +66,7 @@ pub struct ReceiveObservation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReceiveObservationField {
     PeerIdentity,
     PeerContextRef,
@@ -75,6 +76,7 @@ pub enum ReceiveObservationField {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReceiveDenyReason {
     InvalidBudget,
     BudgetOverflow,

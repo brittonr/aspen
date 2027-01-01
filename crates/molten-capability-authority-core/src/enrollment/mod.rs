@@ -21,6 +21,7 @@ pub const MAX_JOIN_IDENTIFIER_BYTES: usize = 128;
 
 /// Cluster membership role granted upon redeeming a [`ClusterJoinToken`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum JoinRole {
     Voter,
     Learner,

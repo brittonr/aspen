@@ -8,6 +8,7 @@ pub(crate) mod sync;
 pub(crate) mod worker;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Top {
     Install(base::Install),
     Show(base::Show),

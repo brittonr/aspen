@@ -3,6 +3,7 @@
 const NODE_STATE_NAMESPACE_COUNT: usize = 14;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum NamespaceKind {
     Identity,
     Secrets,

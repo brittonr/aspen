@@ -1,5 +1,6 @@
 //! The bounded preorder walk.
 
+#[octet::sealed_enum]
 enum Outcome<N> {
     Matched(super::TokenMatch),
     Children(alloc::vec::Vec<(super::PathSegment, N)>),

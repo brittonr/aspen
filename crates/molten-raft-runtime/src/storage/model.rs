@@ -30,6 +30,7 @@ const fn default_none<T>() -> Option<T> {
 
 /// Serializable mirror of `molten_raft_core::model::RebuildCause`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum PersistedRebuildCause {
     EmptyStart,
     Detected,

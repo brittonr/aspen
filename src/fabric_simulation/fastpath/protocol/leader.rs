@@ -24,6 +24,7 @@ pub(in super::super) struct Coordinator {
 }
 
 /// What one acknowledgement did to its attempt.
+#[octet::sealed_enum]
 enum AcknowledgementOutcome {
     Refused(String),
     Pending,

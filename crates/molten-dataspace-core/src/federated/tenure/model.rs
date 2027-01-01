@@ -65,6 +65,7 @@ impl FacetSessionFence {
 
 /// Explicit per-facet cleanup trigger processed in one atomic [`RuntimeTurnCause::Cleanup`] turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FacetCleanupInput {
     Disconnect {
         origin_node: String,

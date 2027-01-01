@@ -10,6 +10,7 @@ pub const BLAKE3_HEX_LEN: usize = crate::identity::BLAKE3_HEX_LEN;
 
 /// Wire prefix policy for validating a BLAKE3 hexadecimal digest string.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[octet::sealed_enum]
 pub enum DigestPrefixPolicy {
     /// Reject any prefix; require exactly 64 lowercase hex characters.
     BareOnly,

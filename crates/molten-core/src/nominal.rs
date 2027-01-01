@@ -152,6 +152,7 @@ domains!(
 );
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReferenceRole {
     Principal,
     Node,

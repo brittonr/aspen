@@ -13,6 +13,7 @@ const MAX_LOGICAL_TICKS: u64 = 1_000_000_000;
 const MAX_RESTART_ATTEMPTS: u64 = 1_024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum OverloadPolicy {
     Reject,
     Delay,

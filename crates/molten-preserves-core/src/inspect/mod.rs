@@ -131,6 +131,7 @@ impl core::fmt::Display for TraversalError {
 }
 
 /// What the walker needs to know about one node.
+#[octet::sealed_enum]
 pub enum NodeShape<'a> {
     /// A record, with its label when the label is a symbol.
     Record {

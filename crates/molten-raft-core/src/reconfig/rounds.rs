@@ -15,6 +15,7 @@ pub const MAX_TRACKED_QUORUM_ROUNDS: usize = 256;
 
 /// Protocol class of a config-bound quorum round.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum QuorumRoundKind {
     PreVote,
     RequestVote,

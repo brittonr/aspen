@@ -26,6 +26,7 @@ pub struct ActorReferenceSource {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum SurvivalClass {
     DurableState,
     MailboxEntries,
@@ -70,6 +71,7 @@ impl SurvivalClass {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum SurvivalDisposition {
     Durable,
     RuntimeOnly,

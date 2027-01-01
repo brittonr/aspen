@@ -24,6 +24,7 @@ pub(super) use preparation::restore_generated_outputs;
 pub use result::validate_world_migration_result;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldMergeInputSide {
     Base,
     Left,

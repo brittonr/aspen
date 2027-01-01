@@ -52,6 +52,7 @@ const INGRESS_DELIVERY_LIMIT: u64 = 1_024;
 const INGRESS_DELIVERY_WINDOW: std::time::Duration = std::time::Duration::from_secs(1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum ChildMode {
     Fresh,
     Recover,

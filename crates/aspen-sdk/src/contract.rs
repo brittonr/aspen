@@ -8,6 +8,7 @@ use crate::wire::PreservesCodec;
 
 /// Whether a guest component is packaged as an actor or a service.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum ComponentKind {
     Actor,
     Service,
@@ -25,6 +26,7 @@ impl ComponentKind {
 
 /// Closed set of six capability interfaces exposed by `aspen:fabric@1.0.0`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum FabricInterface {
     Dataspace,
     Actor,

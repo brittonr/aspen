@@ -1,6 +1,7 @@
 pub mod adversarial;
 
 /// Recorded, verified boundary observations, not invented crypto or admission outcomes.
+#[octet::sealed_enum]
 pub enum Input {
     Inventory {
         record: Box<super::envelope::network::VerifiedRecord>,

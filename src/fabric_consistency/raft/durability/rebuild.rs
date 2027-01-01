@@ -92,6 +92,7 @@ impl RedbReplicaPort {
 
 /// How a live replica starts over its Raft namespace.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PlannedStart {
     /// The namespace was empty: the member starts its rebuild, its set marker already durable.
     Empty(Box<ReplicaStartPlan>),

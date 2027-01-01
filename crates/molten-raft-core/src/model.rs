@@ -32,6 +32,7 @@ pub const INITIAL_ELECTION_TIMER_SEQUENCE: u64 = 1;
 pub const NEXT_ELECTION_TIMER_SEQUENCE_STEP: u64 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReadMode {
     LocalStale,
     Linearizable,
@@ -49,6 +50,7 @@ impl ReadMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplicaRole {
     Follower,
     Candidate,
@@ -66,6 +68,7 @@ impl ReplicaRole {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplicaLifecycle {
     Running,
     Draining,

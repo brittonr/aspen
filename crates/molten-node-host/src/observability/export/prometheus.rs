@@ -6,6 +6,7 @@
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
+#[octet::sealed_enum]
 pub enum RaftRoleMetric {
     Leader,
     Follower,

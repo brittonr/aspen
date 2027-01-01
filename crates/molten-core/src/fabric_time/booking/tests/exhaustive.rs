@@ -6,12 +6,14 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy)]
+#[octet::sealed_enum]
 enum ConservationCommand {
     Reserve(usize),
     Expire(usize, ConservationFact),
 }
 
 #[derive(Debug, Clone, Copy)]
+#[octet::sealed_enum]
 enum ConservationFact {
     None,
     ObservedStop,

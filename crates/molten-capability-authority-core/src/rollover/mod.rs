@@ -81,6 +81,7 @@ pub struct UcanHotRotationPlan {
 
 /// Result of evaluating an operational grant for in-place hot rotation at `now_secs`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum UcanHotRotationDecision {
     /// Grant is healthy and outside the renewal lead window; keep using the current grant.
     KeepCurrent {

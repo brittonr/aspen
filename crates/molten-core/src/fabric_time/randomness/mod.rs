@@ -8,6 +8,7 @@ pub use sampling::*;
 const CHOICE_SAMPLE_BYTES: u64 = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EntropyMode {
     DeterministicSimulation,
     ProductionCryptographic,
@@ -23,6 +24,7 @@ impl EntropyMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EntropyReplayClass {
     RecomputeFromExplicitSeed,
     SecretInputRequired,
@@ -64,6 +66,7 @@ pub struct EntropyStreamState {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EntropyRequest {
     Bytes { count: u64 },
     BoundedChoice { upper_exclusive: u64 },
@@ -79,6 +82,7 @@ impl EntropyRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EntropyValue {
     Bytes(Vec<u8>),
     Choice(u64),

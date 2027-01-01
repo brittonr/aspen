@@ -32,6 +32,7 @@ use super::*;
 const MAX_ANCESTRY_COMMITS: usize = 4_096;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum WorldMergeCommand {
     Diff {
         #[arg(long)]

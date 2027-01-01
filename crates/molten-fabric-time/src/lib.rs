@@ -1,6 +1,7 @@
 //! Fabric time, bounded runnable scheduler, reservation, entropy adapters, and canonical evidence
 //! shells over `molten_core::fabric_time`.
 
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]

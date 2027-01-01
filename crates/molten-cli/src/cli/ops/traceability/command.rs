@@ -39,6 +39,7 @@ pub(super) const EFFECTIVE_CONFIG_CAVEAT_SEPARATOR: char = ',';
 pub(super) const EFFECTIVE_CONFIG_NONE_REF: &str = "none";
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum TraceabilityCommand {
     Scan {
         #[arg(long, default_value = ".")]

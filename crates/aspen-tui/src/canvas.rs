@@ -10,6 +10,7 @@ pub const MAX_SCREEN_HEIGHT: u16 = 120;
 
 /// Semantic foreground tone mapped to `crossterm` colors at terminal flush time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ColorTone {
     Default,
     Accent,

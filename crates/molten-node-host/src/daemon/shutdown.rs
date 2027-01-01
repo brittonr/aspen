@@ -6,6 +6,7 @@
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
+#[octet::sealed_enum]
 pub enum ServeLoopMode {
     /// Production event-driven loop: runs until an explicit graceful shutdown signal or stop
     /// request, never truncating on a tick counter.

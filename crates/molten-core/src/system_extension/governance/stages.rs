@@ -4,6 +4,7 @@ use crate::no_std_prelude::*;
 const GENERATION_INCREMENT: u64 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum LifecyclePhase {
     Absent,
     Installed,
@@ -76,6 +77,7 @@ impl LifecycleState {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum LifecycleEventKind {
     Install,
     Admit,

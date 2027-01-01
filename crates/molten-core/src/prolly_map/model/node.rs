@@ -66,6 +66,7 @@ pub struct InternalNode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProllyNode {
     Leaf(LeafNode),
     Internal(InternalNode),

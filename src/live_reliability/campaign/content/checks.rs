@@ -122,6 +122,7 @@ fn selected(artifacts: &mut Artifacts<'_, '_>, selection_ref: Option<&str>) -> R
 
 /// One scenario family: the files only it retains and the summary name it reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum Family {
     Workload,
     Replay,

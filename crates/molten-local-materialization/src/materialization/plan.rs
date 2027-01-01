@@ -50,6 +50,7 @@ const _: () = assert!(HARD_MAX_MATERIALIZATION_TOTAL_BYTES >= DEFAULT_MAX_MATERI
 const _: () = assert!(HARD_MAX_MATERIALIZATION_PATH_BYTES >= DEFAULT_MAX_MATERIALIZATION_PATH_BYTES);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplacementPolicy {
     NoReplace,
     ReplaceRegularFiles,
@@ -65,6 +66,7 @@ impl ReplacementPolicy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum MemberKind {
     RegularFile,
     Directory,
@@ -255,8 +257,7 @@ pub fn plan(policy: &Policy, inputs: &[MemberInput]) -> molten_node_host::error:
     })
 }
 
-/// Denies a member that uses a reserved top-level name, is not a regular file, has an invalid
-/// content ref, or exceeds the per-member byte bound.
+/// Denies a member with reserved top-level name, non-regular kind, bad ref, or oversize bytes.
 fn validate_member_input(
     policy: &Policy,
     reserved: &std::collections::BTreeSet<&str>,

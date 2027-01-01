@@ -7,6 +7,7 @@ mod checks;
 /// Execution rail declared by `dynamic-environment-declaration.v1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum ExecutionRail {
     MultiHostLan,
     HermeticNixosVm,

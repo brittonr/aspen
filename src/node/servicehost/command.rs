@@ -1,6 +1,7 @@
 //! Explicit public CLI boundary for admitted durable native service hosting.
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub enum Subcommand {
     Install(Arguments),
     Status(Arguments),

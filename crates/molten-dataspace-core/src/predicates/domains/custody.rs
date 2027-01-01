@@ -22,6 +22,7 @@ const LEGACY_READABLE_ASSERTIONS_LABEL: &str = "readable-assertions-subset-claim
 /// One check recorded by a snapshot-authority receipt. Each label names the predicate the
 /// validator evaluates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SnapshotAuthorityCheck {
     SnapshotRefCanonical,
     AuthorityRefsCanonical,

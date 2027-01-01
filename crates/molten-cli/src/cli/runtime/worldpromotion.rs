@@ -34,6 +34,7 @@ mod ops;
 mod retry;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum WorldPromotionCommand {
     Plan {
         #[arg(long)]

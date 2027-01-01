@@ -37,12 +37,14 @@ const INITIAL_TICK: u64 = 1;
 const LENGTH_PREFIX_BYTES: u64 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TransferProfile {
     DeterministicSimulation,
     IrohLiveLoopback,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TransferFault {
     CancelAt { call: u64 },
     PartitionAt { call: u64 },

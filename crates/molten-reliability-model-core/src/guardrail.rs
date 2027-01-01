@@ -33,6 +33,7 @@ impl Default for ShadowUpgradeSloPolicy {
 
 /// Typed rollback-drill observation preventing inconsistent latency/pass pairings.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum RollbackDrillOutcome {
     Passed { latency_ms: u64 },
     Failed,

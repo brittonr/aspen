@@ -40,6 +40,7 @@ impl JobFenceToken {
 #[derive(PartialOrd)]
 #[derive(Ord)]
 #[derive(Hash)]
+#[octet::sealed_enum]
 pub enum JobOwnershipPhase {
     Queued,
     Claimed,

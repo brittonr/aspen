@@ -30,6 +30,7 @@ pub const WORLD_BRANCH_AUTHORITY_NON_CLAIMS: &[&str] = &[
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum CapabilityKind {
     PublicArtifact,
     ScopedService,
@@ -41,6 +42,7 @@ pub enum CapabilityKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WorldBranchAction {
     Create,
     Activate,
@@ -50,6 +52,7 @@ pub enum WorldBranchAction {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WorldBranchMode {
     Copyable,
     Attenuated,
@@ -75,6 +78,7 @@ impl WorldBranchMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldBranchObligation {
     IndependentDestinationGrant,
     NarrowerDerivation,
@@ -104,6 +108,7 @@ impl WorldBranchObligation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldBranchAuthorityDiagnostic {
     Admitted,
     InvalidInput,

@@ -51,6 +51,7 @@ pub struct PendingAssignmentIntent {
 /// Resolution of a pending intent whose role effect may already have happened. Each route
 /// carries the port whose observation or authorization the owner verifies; the caller supplies
 /// no evidence refs.
+#[octet::sealed_enum]
 pub enum PendingIntentReconciliation<'a> {
     /// Commit the exact pending transition only if the role lifecycle port observes, for this
     /// exact intent, that its effect completed; the observed effect ref becomes the commit's

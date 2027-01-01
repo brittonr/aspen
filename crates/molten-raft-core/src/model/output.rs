@@ -6,6 +6,7 @@ use super::*;
 use crate::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProposalDisposition {
     Committed,
     Retryable,
@@ -27,6 +28,7 @@ impl ProposalDisposition {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReadDisposition {
     Current,
     Local,

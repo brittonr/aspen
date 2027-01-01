@@ -13,6 +13,7 @@ use alloc::string::ToString;
 #[derive(PartialOrd)]
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum VcsFileMode {
     Regular,
     Executable,

@@ -51,6 +51,7 @@ pub(super) const PROXY_OBJECT_ID: &str = "object:proxy";
 pub(super) const PIPELINE_MAX_QUEUE: u64 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum VatReferenceKind {
     Near,
     Far,
@@ -210,6 +211,7 @@ pub(super) struct VatReplayRun {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(super) enum VatReplayDivergenceKind {
     None,
     Input,

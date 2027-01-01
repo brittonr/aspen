@@ -45,6 +45,7 @@ pub const FROST_CRYPTO_NON_CLAIMS: [FrostCryptoNonClaim; 4] = [
     serde::Deserialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum CustodyDomainSlot {
     /// Shard 1: Primary pocket approver (iPhone Apple Secure Enclave + Face ID via
     /// `onix-darwin` / `onix-mesh-ffi`).
@@ -132,6 +133,7 @@ impl CustodyDomainSlot {
     serde::Deserialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum HardwareAttestationRootKind {
     Tpm2UkiSiliconToCommit,
     IphoneSecureEnclaveFaceId,

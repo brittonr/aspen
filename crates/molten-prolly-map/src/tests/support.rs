@@ -73,6 +73,7 @@ pub(super) fn update_plan(snapshot: &MapSnapshot) -> EditPlan {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(super) enum UnknownMode {
     None,
     BeforeApply,

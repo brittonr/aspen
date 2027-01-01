@@ -8,6 +8,7 @@ type Packed = molten_preserves_core::model::PackedValue;
 
 /// A compound whose children are being converted.
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 enum Compound {
     Record,
     Sequence,
@@ -16,6 +17,7 @@ enum Compound {
     Embedded,
 }
 
+#[octet::sealed_enum]
 enum Step<T> {
     Enter(T),
     Exit { compound: Compound, children: usize },

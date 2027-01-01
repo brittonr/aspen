@@ -244,6 +244,7 @@ pub struct SemanticCompatibilityAdmission {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum SemanticDerivedKind {
     Replay,
     Transcript,

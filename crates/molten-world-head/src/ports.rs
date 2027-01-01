@@ -73,6 +73,7 @@ pub struct WorldHeadFreshAdmission {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WorldHeadMutationOutcome {
     Applied,
     AlreadyApplied,

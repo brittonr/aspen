@@ -3,6 +3,7 @@
 
 /// Cluster bootstrap policy for fresh voters at Raft genesis.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum BootstrapMode {
     /// Every fresh voter is immediately eligible to campaign and form quorum (default).
     #[default]

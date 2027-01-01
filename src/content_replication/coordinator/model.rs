@@ -5,6 +5,7 @@ pub const DEFAULT_MAX_REPLICATION_PEERS: usize = 64;
 
 /// Direction of a multi-peer content replication batch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TransferDirection {
     Pull,
     Push,

@@ -8,6 +8,7 @@ pub const MAX_WITNESS_CONTRACT_BYTES: usize = 512;
 /// Versioned assurance is independent of authentication and branch authority.
 // r[impl molten.world_witness.profiles]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum AssuranceProfile {
     LocalGenerationV1,
     IndependentWitnessV1,

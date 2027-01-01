@@ -1,6 +1,7 @@
 //! Canonical Preserves fabric boundary projection, typed port error vocabulary, and Iroh ALPN
 //! protocol transport routing shell.
 
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]

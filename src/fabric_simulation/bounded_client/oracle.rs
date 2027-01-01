@@ -15,6 +15,7 @@ pub enum RecoverySource {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FaultApplication {
     Requested,
     Applied,
@@ -55,6 +56,7 @@ pub struct History {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Verdict {
     Pass,
     Fail { property: String, participant: String },

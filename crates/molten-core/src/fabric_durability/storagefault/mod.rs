@@ -18,6 +18,7 @@ mod tests;
 
 /// What the shell observed after asking storage to apply a mutation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum PersistenceObservation {
     /// Storage refused the mutation before any byte could change.
     NotApplied,
@@ -214,6 +215,7 @@ pub fn durable_content_matches(left: &DurableState, right: &DurableState) -> boo
 
 /// How a snapshot payload publication ended, as the publication shell reports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SnapshotPublicationObservation {
     /// The payload never became visible.
     NotCommitted,

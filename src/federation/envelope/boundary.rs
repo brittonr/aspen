@@ -1,5 +1,6 @@
 //! Canonical, closed-class observations from actual rejection sites; never raw errors or payloads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FailureClass {
     RecordRejected,
     SignatureRejected,

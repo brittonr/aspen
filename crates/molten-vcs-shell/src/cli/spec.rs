@@ -20,6 +20,7 @@ pub struct RootArgs {
 /// Top-level `aspen-vcs` subcommands.
 #[derive(Debug)]
 #[derive(clap::Subcommand)]
+#[octet::sealed_enum]
 pub enum VcsSubcommand {
     /// Initialize an Aspen VCS store directory.
     Init,
@@ -103,6 +104,7 @@ pub enum VcsSubcommand {
 /// Workspace management subcommands.
 #[derive(Debug)]
 #[derive(clap::Subcommand)]
+#[octet::sealed_enum]
 pub enum WorkspaceSubcommand {
     /// Materialize a copy-on-write agent workspace from Aspen CAS.
     Create {
@@ -142,6 +144,7 @@ pub enum WorkspaceSubcommand {
 /// COB management subcommands.
 #[derive(Debug)]
 #[derive(clap::Subcommand)]
+#[octet::sealed_enum]
 pub enum CobSubcommand {
     /// Upsert a Radicle COB with monotonic epoch fencing.
     Put {

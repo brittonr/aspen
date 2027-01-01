@@ -3,6 +3,7 @@
 //! Pure protocol-registration, session, stream, framing, flow-control,
 //! cancellation, and failure laws are owned by `molten-core`.
 
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]

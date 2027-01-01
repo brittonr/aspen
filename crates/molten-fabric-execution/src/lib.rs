@@ -1,5 +1,6 @@
 //! Canonical bounded-execution fabric port and adapters.
 
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]

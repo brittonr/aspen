@@ -2,6 +2,7 @@ use super::super::*;
 
 // Outbound envelope construction and reference-introduction rechecks.
 
+#[octet::sealed_enum]
 pub enum EnvelopeBuild {
     Built(Box<Envelope>),
     Denied {

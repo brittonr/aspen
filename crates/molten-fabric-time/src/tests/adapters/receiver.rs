@@ -1,6 +1,7 @@
 use super::*;
 
 // Receiving-worker protocol: traffic alone is not a concrete adapter wake.
+#[octet::sealed_enum]
 pub(super) enum ReceiverInput {
     Delivery(Box<DeliveryBoundary>),
     Checkpoint(u64),

@@ -4,6 +4,7 @@
 
 /// Active screen displayed by [`TuiApp`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ActiveView {
     ClusterTop,
     DataspaceWatch,

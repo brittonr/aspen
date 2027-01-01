@@ -6,6 +6,7 @@ const KEYS: [&str; 5] = ["alpha", "beta", "gamma", "delta", "epsilon"];
 const VALUE_VARIANTS: u8 = 3;
 
 /// Expected per-key outcome of a three-way keyed merge.
+#[octet::sealed_enum]
 enum KeyOutcome {
     Value(String, Vec<u8>),
     Removed,

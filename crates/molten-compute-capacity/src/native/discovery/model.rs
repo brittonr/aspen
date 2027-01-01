@@ -5,6 +5,7 @@ pub const INVENTORY_SCHEMA: &str = "molten.compute.inventory.v1";
 
 /// Classification of one logical CPU core bank.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum CpuCoreKind {
     Performance,
     Efficiency,
@@ -66,6 +67,7 @@ pub struct MemoryInventory {
 
 /// Supported accelerator device classes across Aspen's heterogeneous fleet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum AcceleratorKind {
     AmdRocmVulkanGpu,
     TenstorrentBlackhole,
@@ -120,6 +122,7 @@ pub struct AcceleratorDevice {
 
 /// Classification of one host fabric/network interconnect link.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum InterconnectKind {
     Thunderbolt,
     Rdma,
@@ -170,6 +173,7 @@ pub struct DisplayOutput {
 
 /// Hardware video encoder/decoder engine family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum HardwareEncoderKind {
     Vcn,
     Nvenc,

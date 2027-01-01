@@ -28,6 +28,7 @@ pub(super) fn introspect_binary(
     })
 }
 
+#[octet::sealed_enum]
 enum IntrospectFrame<'a> {
     Enter {
         command: &'a clap::Command,

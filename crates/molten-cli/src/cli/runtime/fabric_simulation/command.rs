@@ -1,4 +1,5 @@
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum ScenarioAction {
     /// Validate the canonical reference world without running callbacks.
     Preflight,

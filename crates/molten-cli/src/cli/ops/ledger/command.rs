@@ -16,6 +16,7 @@ pub(crate) struct GcArgs {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Command {
     Import {
         artifact: FilePath,
@@ -46,6 +47,7 @@ pub(crate) enum Command {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Chain {
     Publish {
         #[arg(long)]

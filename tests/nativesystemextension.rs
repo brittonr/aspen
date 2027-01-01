@@ -1,3 +1,5 @@
+#![feature(register_tool)]
+#![register_tool(octet)]
 #[path = "nativesystemextension/admission.rs"]
 mod gating;
 #[path = "nativesystemextension/hosting/mod.rs"]

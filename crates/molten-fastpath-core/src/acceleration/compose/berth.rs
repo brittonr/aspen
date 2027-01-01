@@ -9,6 +9,7 @@
 pub const SERVICE_PROFILE_SCHEMA: &str = "molten.consensus.fastpath-acceleration-service-profile.v1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SelectionSource {
     GroupManifest,
     /// A registry or inherited default; acceleration is opt-in only, so this always denies.

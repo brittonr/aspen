@@ -60,6 +60,7 @@ pub fn parse_repro_token(token: &str) -> Result<u64, super::fault::ChaosHarnessE
 
 /// Supported cluster topologies for multi-node chaos qualification.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ClusterSize {
     ThreeNode,
     FiveNode,
@@ -93,6 +94,7 @@ impl ClusterSize {
 
 /// Target host architecture for heterogeneous multi-node chaos qualification.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum SimNodeArch {
     X86_64Linux,
     Aarch64Linux,

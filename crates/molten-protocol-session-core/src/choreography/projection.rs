@@ -13,6 +13,7 @@ type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
 
 /// What projecting a protocol onto its roles yields.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Outcome {
     /// The projectability check rejected the protocol.
     NotProjectable,

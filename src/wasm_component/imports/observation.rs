@@ -10,6 +10,7 @@ pub struct AdmissionRecord {
 
 /// Manifest availability as supplied by the shell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ManifestSource<'a> {
     Provided(&'a super::surface::DeclaredManifest),
     Missing,

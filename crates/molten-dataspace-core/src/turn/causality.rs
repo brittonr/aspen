@@ -18,6 +18,7 @@ pub const MAX_CAUSE_DESCRIPTION_BYTES: usize = 256;
 
 /// The release reason of a linked task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TaskReleaseReason {
     Cancelled,
     Normal,

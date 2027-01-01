@@ -289,6 +289,7 @@ impl DiffComparison<'_, '_> {
 }
 
 #[derive(Debug, Clone, Copy)]
+#[octet::sealed_enum]
 enum Side {
     Left,
     Right,

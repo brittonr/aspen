@@ -12,6 +12,7 @@ pub const CLASSIFIER_CONTRACT_VERSION: u32 = 1;
 /// The closed vocabulary of pure classifiers. `PointKeyV1` is
 /// [`crate::commute::classify_conflict`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ClassifierKind {
     PointKeyV1,
 }
@@ -62,6 +63,7 @@ pub enum FallbackCause {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum BoundDecision {
     Independent,
     Conflict,

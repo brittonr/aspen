@@ -7,6 +7,7 @@ const REQUIRED_MECHANISM_COUNT: usize = 11;
 const REQUIRED_NON_CLAIM_COUNT: usize = 9;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FabricIdentity {
     WorkloadNeutralDistributedSystemsFabric,
     DatabaseFramework,
@@ -24,6 +25,7 @@ impl FabricIdentity {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FabricMechanism {
     CanonicalCommunication,
     Lifecycle,
@@ -57,6 +59,7 @@ impl FabricMechanism {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorkloadSemantic {
     TransactionIsolation,
     ConflictResolution,
@@ -84,6 +87,7 @@ impl WorkloadSemantic {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FabricNonClaim {
     DatabaseCorrectness,
     GlobalOrdering,

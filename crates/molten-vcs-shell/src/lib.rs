@@ -1,3 +1,5 @@
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 //! Imperative shell for Aspen-backed VCS storage: persistent BLAKE3 CAS + Redb index,
 //! bidirectional Git / Radicle COB mirror, Jujutsu shared op-log sync, copy-on-write agent

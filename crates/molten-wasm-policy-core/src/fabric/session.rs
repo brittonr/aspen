@@ -25,6 +25,7 @@ pub struct Fence {
 /// Explicit cause for permanently poisoning a guest session after reservation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum PoisonReason {
     PostReservationHostFailure,
     LostResultAfterSubmission,

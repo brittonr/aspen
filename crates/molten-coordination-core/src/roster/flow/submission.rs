@@ -12,6 +12,7 @@ pub trait CommandScreen {
 }
 
 /// A prior use of an envelope's client sequence.
+#[octet::sealed_enum]
 enum DuplicateSequence {
     /// The same envelope again: its prior receipt is replayed.
     Replay(super::types::ControlRegistryReceipt),

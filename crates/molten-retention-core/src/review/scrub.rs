@@ -134,6 +134,7 @@ pub fn redacted_value(
 }
 
 /// One pending step of the iterative redaction walk.
+#[octet::sealed_enum]
 enum Frame<'v> {
     Visit { value: &'v PackedValue, path: String },
     Record { label: &'v PackedValue, count: usize },

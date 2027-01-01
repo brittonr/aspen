@@ -9,6 +9,7 @@
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[octet::sealed_enum]
 pub enum SecretAuditAction {
     Put,
     Rotate,

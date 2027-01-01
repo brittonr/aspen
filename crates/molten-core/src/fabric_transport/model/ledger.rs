@@ -31,6 +31,7 @@ impl PeerIdentityRefs {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SessionDirection {
     Outbound,
     Inbound,
@@ -46,6 +47,7 @@ impl SessionDirection {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SessionPhase {
     Active,
     Draining,
@@ -71,6 +73,7 @@ impl SessionPhase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum StreamDirection {
     Bidirectional,
     SendOnly,
@@ -88,6 +91,7 @@ impl StreamDirection {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum StreamPhase {
     Open,
     SendHalfClosed,

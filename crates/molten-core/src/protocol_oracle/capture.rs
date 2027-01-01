@@ -5,6 +5,7 @@ use crate::no_std_prelude::*;
 
 /// How a transition changed the participant's state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum TransitionClass {
     /// The participant's state before its first transition.
     Initial,
@@ -29,6 +30,7 @@ impl TransitionClass {
 
 /// What the participant knows about the durability of the projected state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum DurabilityFact {
     Volatile,
     Durable,
@@ -46,6 +48,7 @@ impl DurabilityFact {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ObservationCompleteness {
     Complete,
     /// The participant could not observe every fact the contract requires.

@@ -113,6 +113,7 @@ pub fn consume_resource(input: &ConsumeInput<'_>) -> Result<ResourceDecision> {
 
 /// Why a consumption is refused, in the order the receipt diagnostic reports them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum ConsumptionBlocker {
     Revoked,
     Expired,

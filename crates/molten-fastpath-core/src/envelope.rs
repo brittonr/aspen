@@ -21,6 +21,7 @@ const MAX_MODEL_VIEWS: usize = 8;
 const MAX_MODEL_STEPS: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SelectionMode {
     PureModel,
     DeterministicSimulation,

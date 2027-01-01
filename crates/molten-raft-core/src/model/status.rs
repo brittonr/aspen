@@ -40,6 +40,7 @@ pub struct PreVoteRound {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplicaRejoin {
     Voter,
     Recovering(RecoveryRound),

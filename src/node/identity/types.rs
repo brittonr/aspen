@@ -116,6 +116,7 @@ pub struct BootstrapHandshake {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum IrohSecretPermissionStatus {
     NotPresent,
     Restricted,
@@ -135,6 +136,7 @@ impl IrohSecretPermissionStatus {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum IrohSecretSourceDecisionKind {
     LoadExplicit,
     LoadBackend,

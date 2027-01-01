@@ -30,6 +30,7 @@ pub const MAX_ROLLOUT_PREREQUISITE_AGE_SECS: u64 = 604_800;
 
 /// Explicit zero-trust rollout enforcement phase.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum RolloutPhase {
     Audit,
     Enforce,
@@ -47,6 +48,7 @@ impl RolloutPhase {
 
 /// Legacy authentication/transport/packaging surfaces revoked upon promotion to `Enforce`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum LegacySurfaceKind {
     LoopbackHttp,
     StandingCredential,
@@ -97,6 +99,7 @@ pub struct PromoteToEnforceRequest<'a> {
 }
 
 /// Verified authorization proof required for controlled emergency rollback `Enforce -> Audit`.
+#[octet::sealed_enum]
 pub enum RolloutRollbackAuthorization<'a> {
     ThresholdQuorum(&'a crate::zero_trust::ephemeral_lease::VerifiedThresholdQuorumWitness),
     AuthenticatedBreakGlass(&'a crate::zero_trust::ephemeral_lease::VerifiedBreakGlassDrillWitness),

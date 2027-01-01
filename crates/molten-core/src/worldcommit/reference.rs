@@ -22,6 +22,7 @@ const BLAKE3_PREFIX: &str = "blake3:";
 const BLAKE3_HEX_LENGTH: usize = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum RootKind {
     Artifact,
     Schema,
@@ -222,6 +223,7 @@ impl WorldRootRef {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldCommitVersion {
     V1,
 }

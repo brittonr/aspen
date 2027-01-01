@@ -3,6 +3,7 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum Issue {
     InvalidManifest,
     MissingPort,

@@ -5,6 +5,7 @@ mod terminal;
 mod tests;
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 pub(super) enum Phase {
     Allocate,
     Run,

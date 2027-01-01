@@ -58,6 +58,7 @@ pub(crate) struct Run {
 }
 
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
+#[octet::sealed_enum]
 pub(crate) enum UncleanRestart {
     Deny,
     Classify,

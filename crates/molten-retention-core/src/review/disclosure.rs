@@ -14,6 +14,7 @@ use crate::prelude::*;
 
 /// The disclosure profile of a candidate bundle export.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CandidateBundleExportProfile {
     Internal,
     Public,

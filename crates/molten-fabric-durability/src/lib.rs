@@ -4,6 +4,7 @@
 //! Preserves/BLAKE3 evidence plus capability-rooted Redb and deterministic
 //! adapter shells.
 
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]

@@ -7,6 +7,7 @@ const ARTIFACT_INDEX_SCHEMA: &str = "molten.system-extension.native-artifact-ind
 const MAX_ARTIFACT_MEMBERS: usize = 1_024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum Role {
     Executable,
     CallbackEnvelope,

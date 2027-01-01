@@ -44,6 +44,7 @@ mod tests;
 
 // r[impl molten.prolly.publication.classification]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ProllyPortPhase {
     /// Admission and validation, before any store access mutates state.
     Validation,
@@ -59,6 +60,7 @@ pub enum ProllyPortPhase {
 
 /// The kind of failure a port observed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ProllyPortFailureKind {
     /// A read of the store failed.
     Read,

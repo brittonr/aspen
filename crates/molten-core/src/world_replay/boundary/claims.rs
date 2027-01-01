@@ -18,6 +18,7 @@ pub const REPLAY_BOUNDARY_NON_CLAIMS: &[&str] = &[
 
 /// A claim a replay receipt makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ReplayBoundaryClaim {
     /// The one admitted claim: the selected adapters reproduced the recorded
     /// observations and expected transitions for this profile and horizon.

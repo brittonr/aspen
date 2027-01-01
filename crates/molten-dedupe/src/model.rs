@@ -36,6 +36,7 @@ const _: () = assert!(MAX_DIAGNOSTICS <= 10_000);
 const _: () = assert!(MAX_SCOPE_NAME_LEN <= 4096);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum GapPolicy {
     Deny,
     Retry,
@@ -107,6 +108,7 @@ pub struct Decision {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum IdempotencyDecisionKind {
     First,
     Duplicate,

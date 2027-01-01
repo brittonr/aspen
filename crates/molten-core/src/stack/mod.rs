@@ -8,6 +8,7 @@ mod tests;
 pub use checks::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum StackEvidenceRole {
     Basalt,
     Ucan,

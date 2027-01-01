@@ -8,6 +8,7 @@ pub(crate) fn ref_failure(value: &str, error: molten_preserves_core::identity::R
 }
 
 /// Why a value is not `<none>` or `<some "blake3:...">`.
+#[octet::sealed_enum]
 pub(crate) enum OptionalRefIssue {
     Shape,
     NotString,

@@ -1,6 +1,8 @@
 //! Deterministic replay fixture, effect-log validation, freshness,
 //! divergence explanation, coverage matrix, rollup, and evidence indexing for Aspen.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 #[path = "records/catalog.rs"]

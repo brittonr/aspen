@@ -10,6 +10,7 @@ const MAX_ACTOR_RECEIPT_BYTES: usize = 262_144;
 const MAX_ACTOR_STATUS_BYTES: usize = 65_536;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum ServiceStatus {
     Denied,
     DuplicateReplay,

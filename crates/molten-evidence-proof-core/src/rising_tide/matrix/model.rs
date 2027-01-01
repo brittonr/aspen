@@ -14,6 +14,7 @@
     serde::Deserialize
 )]
 #[serde(rename_all = "snake_case")]
+#[octet::sealed_enum]
 pub enum MatrixColumn {
     LoopbackUnit,
     CassetteReplay,
@@ -71,6 +72,7 @@ impl MatrixColumn {
     serde::Deserialize
 )]
 #[serde(rename_all = "snake_case")]
+#[octet::sealed_enum]
 pub enum MatrixCellState {
     Verified,
     Stale,

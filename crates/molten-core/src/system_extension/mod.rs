@@ -85,6 +85,7 @@ pub(crate) const MAX_SYSTEM_EXTENSION_ITEMS: usize = 128;
 pub(crate) const INITIAL_SYSTEM_EXTENSION_GENERATION: Generation = Generation::new(1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum CallbackKind {
     Initialize,
     Start,
@@ -138,6 +139,7 @@ impl CallbackKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ExecutionProfile {
     InProcessNative,
     NativeProcess,
@@ -155,6 +157,7 @@ impl ExecutionProfile {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SystemExtensionNonClaim {
     InstallationIsNotActivation,
     ArtifactIsNotAuthority,

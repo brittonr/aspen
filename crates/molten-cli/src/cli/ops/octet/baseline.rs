@@ -1,4 +1,5 @@
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Command {
     Write {
         #[arg(long, default_value = "target/octet")]

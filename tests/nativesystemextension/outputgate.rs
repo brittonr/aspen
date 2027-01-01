@@ -3,6 +3,7 @@ use molten::system_extension::*;
 use crate::support::*;
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 enum InvalidEffectOutput {
     Missing,
     IdentityMismatch,

@@ -1,6 +1,7 @@
 use super::*;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum ReplayDivergenceKind {
     None,
     Identity,

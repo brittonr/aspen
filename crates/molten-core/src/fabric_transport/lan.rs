@@ -33,6 +33,7 @@ pub struct DirectPeerBinding {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DirectStreamIssue {
     InvalidProfile,
     InvalidBounds,
@@ -150,6 +151,7 @@ pub struct DirectStreamRequest {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DirectStreamTerminal {
     Clean,
     Denied,
@@ -174,6 +176,7 @@ impl DirectStreamTerminal {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DirectStreamPath {
     DirectLoopback,
     DirectIp,

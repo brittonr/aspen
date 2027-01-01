@@ -100,6 +100,7 @@ fn has_distinct_keys(declaration: &EnvironmentDeclaration) -> bool {
 
 /// One step of the canonical rebuild: visit a value, or assemble an array or object from the
 /// last rebuilt children.
+#[octet::sealed_enum]
 enum Step<'a> {
     Visit(&'a serde_json::Value),
     Array(usize),

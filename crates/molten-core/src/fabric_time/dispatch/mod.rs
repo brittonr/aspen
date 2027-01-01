@@ -58,6 +58,7 @@ impl SchedulerState {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SchedulerOrdering {
     Fifo,
     PriorityThenFifo,
@@ -73,6 +74,7 @@ impl SchedulerOrdering {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SchedulerReplayPolicy {
     Deterministic,
     RecordedChoiceRequired,
@@ -88,6 +90,7 @@ impl SchedulerReplayPolicy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SchedulerOverloadPolicy {
     Reject,
     Backpressure,

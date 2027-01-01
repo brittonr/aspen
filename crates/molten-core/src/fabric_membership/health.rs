@@ -6,6 +6,7 @@ use crate::no_std_prelude::*;
 
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FailureObservationClass {
     Unknown,
     Reachable,

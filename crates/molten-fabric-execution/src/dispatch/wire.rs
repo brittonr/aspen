@@ -9,6 +9,7 @@ pub const MAX_PORTABLE_MEMORY_PAGES: u32 = 256;
 
 /// Canonical ISA-independent Wasm scalar global value in little-endian bit representation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PortableGlobalValue {
     I32(i32),
     I64(i64),

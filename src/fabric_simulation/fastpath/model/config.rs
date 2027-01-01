@@ -76,6 +76,7 @@ impl FaultBudget {
 /// A deliberate shell defect. Each one removes one guard the kernels or the shell contract require;
 /// a world that runs it must be caught by an oracle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FastPathDefect {
     /// The coordinator declares no active proposer, so a superquorum without the leader commits.
     MissingProposerAcknowledgement,

@@ -157,6 +157,7 @@ pub fn require_schema_mismatch(value: &Value<IoValue>, expected: &str, label: &s
     })
 }
 
+#[octet::sealed_enum]
 enum BlanknessCheck {
     NonEmpty,
     NonBlank,

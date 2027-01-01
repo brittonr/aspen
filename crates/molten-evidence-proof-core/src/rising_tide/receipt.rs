@@ -21,6 +21,7 @@
     serde::Deserialize
 )]
 #[serde(rename_all = "snake_case")]
+#[octet::sealed_enum]
 pub enum RisingTideProvenanceClass {
     LoopbackUnit,
     CassetteReplay,
@@ -101,6 +102,7 @@ impl core::str::FromStr for RisingTideProvenanceClass {
     serde::Deserialize
 )]
 #[serde(rename_all = "snake_case")]
+#[octet::sealed_enum]
 pub enum RisingTideStatus {
     Verified,
     Failed,

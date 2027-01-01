@@ -7,6 +7,7 @@ use alloc::string::ToString;
 
 /// The three services in the composition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ServiceRole {
     /// The durable stateful service the dependent worker needs.
     Stateful,
@@ -29,6 +30,7 @@ impl ServiceRole {
 
 /// The properties the composition asserts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ServiceProperty {
     /// Unaffected services continue while a member fails and recovers.
     UnaffectedServicesContinue,

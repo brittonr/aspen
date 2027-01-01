@@ -6,6 +6,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum IntegrityTargetKind {
     DurableRecord,
     LogEntry,
@@ -57,6 +58,7 @@ pub struct IntegrityPlan {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ScanItemStatus {
     Present,
     Missing,
@@ -104,6 +106,7 @@ pub struct ScanCompletion {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FindingClass {
     Missing,
     Corrupt,
@@ -137,6 +140,7 @@ impl FindingClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RepairRecommendation {
     VerifyAgain,
     RepairCandidate,
@@ -170,6 +174,7 @@ pub struct IntegrityFinding {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum IntegrityDecision {
     Pass,
     Fail,
@@ -205,6 +210,7 @@ pub struct IntegrityResult {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum IntegrityMutationOperation {
     Repair,
     Quarantine,

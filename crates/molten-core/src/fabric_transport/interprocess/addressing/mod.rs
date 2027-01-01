@@ -22,6 +22,7 @@ const FORBIDDEN_SECRET_MARKERS: [&str; 5] = ["private-key", "secret-key", "seed:
 const FORBIDDEN_HANDLE_MARKERS: [&str; 5] = ["iroh::", "quic::", "socket:", "executor:", "raw-handle:"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum EndpointParticipantRole {
     Listener,
     Client,
@@ -37,6 +38,7 @@ impl EndpointParticipantRole {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum EndpointLocatorClass {
     Ip,
     Relay,

@@ -1,6 +1,7 @@
 //! World execution snapshot orchestration, ChaosControl descriptor translation,
 //! VM Cohort clone planning, and local Redb runtime-spine materialization for Aspen.
 
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]

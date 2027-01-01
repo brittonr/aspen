@@ -6,6 +6,7 @@ use crate::no_std_prelude::*;
 
 /// The closed set of world-head bounds an `InvalidBounds` issue can name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldHeadBound {
     MaxHistoryNodes,
     MaxParentsPerCommit,
@@ -141,6 +142,7 @@ impl WorldHeadIssue {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WorldHeadDecision {
     Admitted(WorldHeadTransitionPlan),
     Denied(Vec<WorldHeadIssue>),

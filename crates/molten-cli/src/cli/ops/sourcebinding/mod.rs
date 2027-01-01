@@ -1,6 +1,7 @@
 //! `molten source-binding`: approval-host commands over a signed source binding pair.
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Command {
     /// Verify a build attestation against its runtime binding on the approval host. Both outputs
     /// must be signed by the selected key; nodes never run this.

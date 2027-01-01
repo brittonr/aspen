@@ -18,6 +18,7 @@ const RECORD_LABEL: &str = "retention-receipt-v1";
 
 /// The contract of one receipt field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum FieldKind {
     SchemaId,
     DecisionRecord,

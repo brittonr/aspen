@@ -32,6 +32,7 @@ impl HarnessDivergence {
 /// Infrastructure failure classes that survive conversion from a port boundary, so shells can
 /// branch on the class instead of matching message text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FailureClass {
     CapabilityUnavailable,
     MalformedObservation,

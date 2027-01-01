@@ -15,6 +15,7 @@ pub fn election_resource_key(group: &str) -> String {
 }
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 pub(super) enum ExclusiveLeaseKind {
     Lock,
     Election,

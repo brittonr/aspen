@@ -50,6 +50,7 @@ pub const REQUIRED_OBSERVABILITY_NON_CLAIMS: [ObservabilityNonClaim; REQUIRED_NO
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ObservabilityNonClaim {
     NoCapabilityAuthority,
     NoRepairAuthority,
@@ -109,6 +110,7 @@ pub struct ObservationProfile {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ClaimScope {
     LocalComponent,
     Adapter,

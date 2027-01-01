@@ -72,6 +72,7 @@ pub(super) const MAX_REPLAY_EVENTS: usize = 4_096;
 const _: () = assert!(MAX_REPLAY_EVENTS > 0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Operation {
     Message,
     Assert,

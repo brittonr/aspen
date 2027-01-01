@@ -42,6 +42,7 @@ pub(super) struct Atom {
 }
 
 #[derive(Debug, Clone, Copy)]
+#[octet::sealed_enum]
 pub(super) enum Constraint {
     NotEqual(usize, usize),
     Greater(usize, usize),

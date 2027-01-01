@@ -25,6 +25,7 @@ pub const MAX_STATIC_LEARNERS: usize = 8;
 /// The static voter count one live Raft profile binds.
 // r[impl molten.consensus.live_raft_static_voter_counts]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum StaticVoterCount {
     /// Three voters (`live-raft-static-v1`); a quorum is two.
     Three,

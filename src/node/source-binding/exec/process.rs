@@ -22,6 +22,7 @@ pub(super) enum StoreAccess {
 
 /// Concrete Nix store backend selected for one verifier invocation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub(super) enum ResolvedStoreBackend {
     Daemon,
     ReadOnlyLocal,

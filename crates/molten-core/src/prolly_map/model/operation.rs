@@ -40,6 +40,7 @@ impl ProllyWorkCounters {
 
 /// How an edit plan built its next map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EditStrategy {
     /// Every block of the next map was rebuilt from the full entry sequence.
     FullRebuild,
@@ -78,6 +79,7 @@ pub struct EditPlan {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DiffKind {
     Added,
     Removed,

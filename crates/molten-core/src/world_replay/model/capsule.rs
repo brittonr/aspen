@@ -7,6 +7,7 @@ use crate::world_commit::WorldCommitRef;
 use crate::world_commit::WorldRootRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldReplayCapsuleMemberRole {
     Trace,
     WorldCommit,
@@ -48,6 +49,7 @@ impl WorldReplayCapsuleMemberRole {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldReplayMemberCodec {
     CanonicalPreservesV1,
     RawBytesV1,

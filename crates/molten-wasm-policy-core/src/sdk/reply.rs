@@ -9,6 +9,7 @@ const RESPONSE_RECORD_LABEL: &str = "component-effect-response-v1";
 
 /// Typed WIT effect response envelope for `molten.wasm.component.effects.v1`.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EffectResponse {
     KvValue(Option<alloc::vec::Vec<u8>>),
     Ack,

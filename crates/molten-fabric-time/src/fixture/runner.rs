@@ -40,6 +40,7 @@ pub(super) const RETRY_MAXIMUM: u64 = 20;
 pub(super) const RETRY_JITTER: u64 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Selection {
     Live,
     DeterministicSimulation,

@@ -4,6 +4,7 @@
 
 /// Closed host error classification mirroring `aspen:fabric/types@1.0.0#host-error-class`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum HostErrorClass {
     PermissionDenied,
     BudgetExceeded,

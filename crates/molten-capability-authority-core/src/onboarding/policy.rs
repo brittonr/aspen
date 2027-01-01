@@ -12,6 +12,7 @@ use crate::prelude::*;
 /// Strictly excludes Raft voter promotion: voter promotion is a separately admitted Raft
 /// reconfiguration step and can never be represented by [`BootstrapJoinRole`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum BootstrapJoinRole {
     Learner,
     Witness,
@@ -143,6 +144,7 @@ pub fn reject_unsigned_iroh_ticket(raw: &str) -> core::result::Result<(), JoinTo
 
 /// Lifecycle state of a durably recorded join-token nonce.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum NonceDisposition {
     /// Durably reserved before credential provisioning; blocks concurrent and post-restart replay.
     Reserved,

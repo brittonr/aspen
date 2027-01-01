@@ -113,6 +113,7 @@ fn reserve_effect(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum EffectAction {
     Commit,
     Abort,

@@ -33,6 +33,7 @@ pub struct EbpfBinding {
     serde::Serialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum EbpfSignal {
     Process,
     Scheduler,

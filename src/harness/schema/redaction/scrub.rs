@@ -8,6 +8,7 @@ const _: () = assert!(MAX_REDACTION_TRANSFORM_NODES <= 1_000_000);
 
 const _: () = assert!(MAX_REDACTION_CONTAINER_ITEMS <= 1_000_000);
 
+#[octet::sealed_enum]
 enum RedactionTraversalFrame {
     Enter {
         value: preserves::IOValue,

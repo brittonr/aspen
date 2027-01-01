@@ -27,6 +27,7 @@ const SEMANTIC_SURFACE_NAMES: [&str; molten_core::live_binding::SEMANTIC_SURFACE
 ];
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[octet::sealed_enum]
 pub enum ArtifactKind {
     BindingRecord,
     BindingSnapshot,

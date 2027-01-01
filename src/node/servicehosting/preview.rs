@@ -1,5 +1,6 @@
 /// Pure request projection used by an independent exact-operation credential producer.
 /// A preview never grants authority or starts a callback.
+#[octet::sealed_enum]
 pub enum Input<'a> {
     Install(&'a crate::system_extension::RecoveryGroupDeclaration),
     Status,

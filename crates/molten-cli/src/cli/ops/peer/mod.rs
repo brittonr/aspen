@@ -4,6 +4,7 @@ type FilePath = std::path::PathBuf;
 const CLI_TICK: u64 = 1;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Command {
     InviteCreate {
         #[arg(long)]

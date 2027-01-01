@@ -3,6 +3,7 @@
 
 /// How each step's choice is selected.
 #[derive(Debug, Clone, Copy)]
+#[octet::sealed_enum]
 pub enum Selection<'a> {
     /// `seeded_selection_index` over the sorted eligible choices.
     Seeded,

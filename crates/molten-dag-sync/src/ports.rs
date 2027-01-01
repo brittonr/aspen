@@ -28,6 +28,7 @@ pub struct DagTransportEnvelope {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DagTransferOutcome {
     Received(DagTransportEnvelope),
     Deferred(String),

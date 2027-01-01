@@ -13,6 +13,7 @@ pub struct ExpectedProllyRoot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProllyPublicationObservation {
     Applied,
     AlreadyApplied,
@@ -53,6 +54,7 @@ pub struct ProllyRetentionInventory {
 
 /// The outcome of a compare-and-delete operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum GcDeletionOutcome {
     /// The inventory matched and the candidates were deleted.
     Deleted { deleted: Vec<NodeRef> },

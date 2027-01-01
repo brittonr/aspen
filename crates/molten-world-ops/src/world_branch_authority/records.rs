@@ -20,6 +20,7 @@ const RECEIPT_RECORD: &str = "molten-world-branch-authority-receipt-v1";
 const RECEIPT_IDENTITY_DOMAIN: &str = "onixresearch.molten.world-branch-authority.receipt.v1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum BranchAuthorityReceiptKind {
     Plan,
     Activation,

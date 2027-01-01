@@ -15,6 +15,7 @@
     serde::Deserialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum CapabilityFamilyId {
     DurableRestartNixosVm,
     DurableRestartCrossHost,

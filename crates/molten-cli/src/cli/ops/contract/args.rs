@@ -3,12 +3,14 @@
 
 /// Supported output formats for `molten contract export`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+#[octet::sealed_enum]
 pub enum ContractFormat {
     /// Deterministic pretty-printed canonical JSON manifest with BLAKE3 digest pin.
     Json,
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum ContractCommand {
     /// Export or verify the locked CLI and JSON/Preserves envelope contract manifest.
     Export(ContractExportArgs),

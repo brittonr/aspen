@@ -127,6 +127,7 @@ pub fn store_content_blob_with_root(root: &CapabilityDataspaceRoot, bytes: &[u8]
     Ok(content_ref)
 }
 
+#[octet::sealed_enum]
 pub enum EnvelopePublication {
     Published(Exchange),
     Denied { receipt_value: IoValue },

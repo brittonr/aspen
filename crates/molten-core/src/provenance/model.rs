@@ -4,12 +4,14 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SourceKind {
     Git,
     CratesIo,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum TransportPolicy {
     Https,
     PrivateRadicle,
@@ -18,6 +20,7 @@ pub enum TransportPolicy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ReleaseDisposition {
     Runtime,
     OptionalRuntime,
@@ -26,6 +29,7 @@ pub enum ReleaseDisposition {
 
 /// Dependency-graph edge a registry pin is classified onto.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum DependencyPlane {
     Implementation,
     Development,
@@ -33,6 +37,7 @@ pub enum DependencyPlane {
 
 /// Root-manifest table that declares a dependency.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ManifestTable {
     Dependencies,
     DevDependencies,
@@ -168,6 +173,7 @@ pub struct ReleaseDependencyInput {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum DiagnosticCode {
     BoundExceeded,
     DuplicateDependency,

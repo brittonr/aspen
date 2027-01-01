@@ -12,6 +12,7 @@ struct SuiteFixtures {
     has_policy_fixture: bool,
 }
 
+#[octet::sealed_enum]
 enum SuiteFieldStatus {
     Applied,
     Unknown,

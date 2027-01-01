@@ -34,6 +34,7 @@ type Ports = crate::fabric_consistency::raft::ConcreteReplicaPortBundle<
 >;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(super) enum Mode {
     Fresh,
     Recover,

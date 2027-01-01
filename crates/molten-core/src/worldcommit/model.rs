@@ -18,6 +18,7 @@ use super::WorldCommitVersion;
 use super::WorldRootRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SnapshotProfileKind {
     Logical,
     Opaque,
@@ -171,6 +172,7 @@ pub struct ClosureReport {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum RootReplayClass {
     VerifyOnly,
     ReplayLogicalState,
@@ -190,6 +192,7 @@ impl RootReplayClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum RestoreStepKind {
     VerifySchema,
     MaterializeArtifacts,

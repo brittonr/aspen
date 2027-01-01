@@ -15,6 +15,7 @@
     serde::Deserialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum Interface {
     Dataspace,
     Actor,
@@ -82,6 +83,7 @@ impl Interface {
     serde::Deserialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum Operation {
     DataspaceAssert,
     DataspaceRetract,

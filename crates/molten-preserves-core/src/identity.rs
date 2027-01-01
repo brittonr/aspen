@@ -130,6 +130,7 @@ pub const SOME_LABEL: &str = "some";
 
 /// Why a value is not the canonical encoding of an optional reference.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum OptionalRefError {
     /// Neither `<none>` nor `<some x>`.
     Shape,

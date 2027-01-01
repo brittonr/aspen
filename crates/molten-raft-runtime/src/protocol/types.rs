@@ -80,6 +80,7 @@ impl From<WireSnapshot> for molten_raft_core::model::ReplicaSnapshot {
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[octet::sealed_enum]
 pub(super) enum WireMessage {
     RecoveryQuery {
         term: u64,

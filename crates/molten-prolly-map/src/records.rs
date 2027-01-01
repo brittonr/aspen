@@ -10,6 +10,7 @@ const PROLLY_RECEIPT_DOMAIN: &str = "onixresearch.molten.prolly-map-publication-
 const MAX_PROLLY_RECEIPT_BYTES: usize = 262_144;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProllyPublicationStatus {
     Applied,
     AlreadyApplied,

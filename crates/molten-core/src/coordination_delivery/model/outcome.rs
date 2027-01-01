@@ -10,6 +10,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum DeliveryDecisionKind {
     Applied,
     DuplicateReplay,
@@ -28,6 +29,7 @@ impl DeliveryDecisionKind {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum DeliveryTransitionKind {
     Enqueued,
     Claimed,
@@ -60,6 +62,7 @@ impl DeliveryTransitionKind {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum DeliveryTimerIntentKind {
     ScheduleLeaseExpiry,
     CancelLeaseExpiry,

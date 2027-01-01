@@ -5,6 +5,7 @@ use super::*;
 /// Fail-closed hardware-rooted UKI + GF(256) threshold unseal verdict.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[octet::sealed_enum]
 pub enum UkiThresholdStatus {
     /// Measured UKI hash matched `ApprovedUkiPolicy` AND `>= k` valid GF(256) Shamir shares
     /// reconstructed and verified the Cluster KEK.

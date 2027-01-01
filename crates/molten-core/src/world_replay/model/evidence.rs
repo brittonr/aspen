@@ -26,6 +26,7 @@ pub struct WorldReplayTransitionObservation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldReplayDivergenceKind {
     MissingObservation,
     ParentMismatch,
@@ -68,6 +69,7 @@ pub struct WorldReplayComparison {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldReplayReceiptDecision {
     Replayed,
     Diverged,
@@ -104,6 +106,7 @@ pub struct WorldReplayReceipt {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldReplayImportDecision {
     Available,
     Denied,

@@ -23,6 +23,7 @@ pub(in super::super) struct ParsedShardRun {
 }
 
 /// A shard receipt the aggregate admitted, or the typed reason it denied one.
+#[octet::sealed_enum]
 pub(in super::super) enum ShardAdmission {
     Admitted(ParsedShardRun),
     Denied(String),

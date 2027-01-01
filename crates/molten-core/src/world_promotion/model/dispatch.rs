@@ -9,6 +9,7 @@ use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldReleaseState {
     Planned,
     Committed,
@@ -98,6 +99,7 @@ pub struct WorldDispatchPlan {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WorldAttemptObservation {
     Succeeded(WorldReleaseObservationRef),
     Failed(WorldReleaseObservationRef),
@@ -107,6 +109,7 @@ pub enum WorldAttemptObservation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldAttemptOutcome {
     Unknown,
     Succeeded,

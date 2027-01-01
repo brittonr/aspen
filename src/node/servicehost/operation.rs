@@ -1,5 +1,6 @@
 pub const MAX_OPERATION_BYTES: usize = 1_048_576;
 
+#[octet::sealed_enum]
 pub enum Invocation {
     Install(String),
     Status,

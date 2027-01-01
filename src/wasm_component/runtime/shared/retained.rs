@@ -1,5 +1,6 @@
 /// What one slice of a sliced execution did.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SliceProgress {
     /// The guest consumed a quantum; re-enqueue the continuation with `requeue`.
     Yielded {

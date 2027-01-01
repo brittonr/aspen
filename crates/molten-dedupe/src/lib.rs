@@ -1,5 +1,7 @@
 //! Canonical delivery idempotency, deduplication window, and publication-intent shell.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 use redb::ReadableDatabase;

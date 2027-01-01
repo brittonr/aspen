@@ -50,6 +50,7 @@ pub struct PlacementConstraint {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ConstraintKind {
     Required,
     Preferred,
@@ -85,6 +86,7 @@ pub struct Taint {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TaintEffect {
     NoSchedule,
     PreferNoSchedule,
@@ -111,6 +113,7 @@ pub struct Toleration {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TolerationOperator {
     Equal,
     Exists,

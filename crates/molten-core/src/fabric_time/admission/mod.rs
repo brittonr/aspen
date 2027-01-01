@@ -13,6 +13,7 @@ const MAX_PROFILE_FAIRNESS_TURNS: u64 = 1_000_000;
 const REQUIRED_DOMAIN_COUNT: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum TimeDomain {
     WallClock,
     Monotonic,
@@ -39,6 +40,7 @@ pub const REQUIRED_TIME_DOMAINS: [TimeDomain; REQUIRED_DOMAIN_COUNT] = [
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TimeProfileKind {
     Live,
     DeterministicSimulation,
@@ -54,6 +56,7 @@ impl TimeProfileKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TimeEvidenceMode {
     Aggregate,
     SelectedSemanticBoundaries,

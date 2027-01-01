@@ -15,6 +15,7 @@ pub const FABRIC_PORT_REGISTRY_SCHEMA: &str = "molten.fabric.port-registry.v1";
 pub const FABRIC_PORT_BINDING_SCHEMA: &str = "molten.fabric.port-binding.v1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FabricPortClass {
     Authority,
     Transport,
@@ -54,6 +55,7 @@ impl FabricPortClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum DeterminismClass {
     Pure,
     DeterministicWithRecordedInputs,
@@ -71,6 +73,7 @@ impl DeterminismClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ReplayClass {
     Recompute,
     RecordedEffectRequired,
@@ -90,6 +93,7 @@ impl ReplayClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FabricResource {
     Memory,
     StorageBytes,

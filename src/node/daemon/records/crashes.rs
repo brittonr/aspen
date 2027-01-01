@@ -2,6 +2,7 @@
 
 /// What a crash of the node process can leave behind for one runtime adapter of this binary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(in super::super) enum AdapterCrashClass {
     /// The node process keeps no state and performs no effect for the adapter, so a crash leaves
     /// nothing of it pending.

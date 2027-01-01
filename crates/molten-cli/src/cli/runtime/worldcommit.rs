@@ -29,6 +29,7 @@ use molten_node_host::node_state::DirectoryRoot;
 use molten_node_host::node_state::NamespaceKind;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum WorldCommitCommand {
     Inspect {
         #[arg(long)]

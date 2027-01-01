@@ -6,6 +6,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum MetricKind {
     Counter,
     Gauge,
@@ -21,6 +22,7 @@ impl MetricKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum MetricAggregation {
     Sum,
     Last,
@@ -54,6 +56,7 @@ pub struct MetricDescriptor {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum LabelClass {
     Public,
     Credential,
@@ -121,6 +124,7 @@ pub struct AggregatedSeries {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum EventSeverity {
     Info,
     Warning,

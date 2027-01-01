@@ -21,6 +21,7 @@ pub struct VersionedValue {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SnapshotKind {
     Snapshot,
     Checkpoint,
@@ -50,6 +51,7 @@ pub struct SnapshotRecord {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EffectTransactionPhase {
     Reserved,
     Committed,

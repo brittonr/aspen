@@ -24,12 +24,14 @@ pub const SNAPSHOT_RECEIPT_SCHEMA: &str = "molten.world-snapshot.receipt.v1";
 
 // r[impl molten.world_snapshot.profiles]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SnapshotClass {
     Logical,
     Opaque,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SnapshotComponentKind {
     Artifact,
     Schema,
@@ -99,6 +101,7 @@ pub const OPAQUE_COMPONENTS: &[SnapshotComponentKind] = &[
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum CohortFactKind {
     Architecture,
     RuntimeBuild,
@@ -157,6 +160,7 @@ pub struct SnapshotCohort {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ComponentOwner {
     Molten,
     ChaosControl,
@@ -202,6 +206,7 @@ pub struct SnapshotOwnership {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CompatibilityVerdict {
     Compatible,
     Incomplete,

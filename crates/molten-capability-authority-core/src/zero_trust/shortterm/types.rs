@@ -3,6 +3,7 @@
 
 /// Four primary `2-of-4` root custody domains plus optional secondary mobile approver (`t6`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum RootCustodyDomain {
     /// Shard 1: Primary pocket anchor (iPhone Apple Secure Enclave + Face ID).
     IphoneSecureEnclaveFaceId,
@@ -36,6 +37,7 @@ impl RootCustodyDomain {
 
 /// Root authority action governed by `2-of-4` FROST / threshold custody.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum ThresholdRootAction {
     TrustAnchorRotation,
     RootPolicyRotation,

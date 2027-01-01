@@ -8,6 +8,7 @@ pub const CHAOSCONTROL_SMR_DIGEST_PREFIX: &str = "blake3:";
 pub const FIRST_CHAOSCONTROL_COMMAND_INDEX: u64 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ChaosControlObservationMode {
     Lossless,
     Sampled,

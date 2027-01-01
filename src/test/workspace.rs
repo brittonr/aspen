@@ -12,6 +12,7 @@ const _: () = assert!(MAX_WORKSPACE_PATH_COMPONENTS <= MAX_REASONABLE_WORKSPACE_
 pub(crate) type FixtureResult<T> = std::io::Result<T>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(crate) enum WorkspaceRole {
     State,
     Input,

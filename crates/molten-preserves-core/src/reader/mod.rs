@@ -41,6 +41,7 @@ impl DecodeLimits {
 
 /// What the decoder does with an annotation (`0x85`) prefix.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum AnnotationPolicy {
     /// Annotations are not canonical; reject them.
     Reject,

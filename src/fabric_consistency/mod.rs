@@ -48,6 +48,7 @@ pub const INITIAL_CONSISTENCY_EPOCH: u64 = 1;
 pub const NEXT_CONSISTENCY_EPOCH_STEP: u64 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum GroupLifecycle {
     Declared,
     Active,

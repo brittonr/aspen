@@ -10,6 +10,7 @@ const INTERNAL_BOUNDARY_COUNT: usize = 4;
 const ALL_EVIDENCE_BOUNDARY_COUNT: usize = REQUIRED_SEMANTIC_BOUNDARY_COUNT + INTERNAL_BOUNDARY_COUNT;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FabricProfileClass {
     Production,
     Diagnostic,
@@ -25,6 +26,7 @@ impl FabricProfileClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum EvidenceBoundary {
     Trust,
     Lifecycle,
@@ -63,6 +65,7 @@ impl EvidenceBoundary {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum EvidenceEmission {
     CanonicalBoundaryReceipt,
     BoundedAggregate,

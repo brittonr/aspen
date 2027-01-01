@@ -7,6 +7,7 @@ use crate::accumulate::VecSink;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum DurabilityNonClaim {
     NoReplication,
     NoConsensus,
@@ -34,6 +35,7 @@ impl DurabilityNonClaim {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum DurableAdapterKind {
     LiveRedb,
     DeterministicSimulation,
@@ -49,6 +51,7 @@ impl DurableAdapterKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum DurabilityLevel {
     Buffered,
     ProcessLoss,
@@ -70,6 +73,7 @@ impl DurabilityLevel {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum MutationOutcome {
     Validated,
     Buffered,
@@ -131,6 +135,7 @@ pub struct AtomicityDomain {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum DurableObjectClass {
     LogRecord,
     OrderedValue,

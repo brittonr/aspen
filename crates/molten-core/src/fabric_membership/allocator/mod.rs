@@ -9,6 +9,7 @@ mod pool;
 
 /// Placement search strategy. `Orderings` is the previous search, kept only as a test reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum SearchOrder {
     /// Each candidate set once, after the distinct anti-affinity value pre-check.
     Sets,

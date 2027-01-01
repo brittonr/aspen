@@ -133,6 +133,7 @@ pub fn bounded_keyed_canonical_preserves_record(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ContentRefErrorStyle {
     ExpectedForField,
     UnsupportedField,

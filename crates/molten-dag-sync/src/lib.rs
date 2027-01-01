@@ -1,6 +1,7 @@
 //! Bounded DAG synchronization shell, canonical records, domain projections, and explicit effect
 //! ports.
 
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]

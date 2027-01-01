@@ -29,6 +29,7 @@ pub struct IncrementalPrior<'a> {
 
 /// The outcome of the incremental leaf planner.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum IncrementalBuildOutcome {
     /// The planner built the next map.
     Built {

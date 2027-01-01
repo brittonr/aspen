@@ -9,6 +9,7 @@ pub const MAX_BINDINGS: usize = 1024;
 pub const MAX_OPERATIONS: usize = 4096;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ScopeKind {
     Personal,
     Conversation,
@@ -28,6 +29,7 @@ impl ScopeKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum MembershipRole {
     Owner,
     Administrator,

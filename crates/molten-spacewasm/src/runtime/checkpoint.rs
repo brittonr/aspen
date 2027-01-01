@@ -8,6 +8,7 @@
 #[derive(Eq)]
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum CanonicalGlobalValue {
     I32(i32),
     I64(i64),

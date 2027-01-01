@@ -17,6 +17,7 @@ use crate::world_head::WorldHeadPolicyRef;
 use crate::world_head::WorldHeadState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldIntentReleaseClass {
     Release,
     Deny,

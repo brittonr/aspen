@@ -29,6 +29,7 @@ pub use records::RuntimeObserver;
 
 /// The lifecycle state of a facet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum RuntimeFacetState {
     Running,
     Stopped,

@@ -14,6 +14,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RebuildCause {
     /// The member started over a Raft namespace holding no durable state.
     EmptyStart,
@@ -45,6 +46,7 @@ pub struct Rebuild {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RebuildPhase {
     /// Collecting one post-loss report from every other voter.
     Floor {

@@ -7,6 +7,7 @@ use super::*;
 
 /// Deterministic fault mode for planted negative tests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FaultMode {
     Normal,
     WithholdAck,

@@ -90,6 +90,7 @@ pub struct RangeSummary {
 /// Deterministic action emitted when comparing a remote peer's [`RangeSummary`] against local
 /// state.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RangeDiffAction {
     InSync,
     Split {

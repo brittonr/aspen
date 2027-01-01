@@ -23,6 +23,7 @@ pub(super) const STOP_FILE: &str = "stop.preserves";
 /// re-elected leader: an old term (append and vote request), and an old term
 /// additionally carrying a stale service generation or fencing epoch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub(super) enum Probe {
     TermAppend,
     TermVote,

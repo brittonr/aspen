@@ -34,6 +34,7 @@ pub enum WithholdCause {
 
 /// Whether the accepted command is fast-acknowledged; a withheld one still takes its position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum AcknowledgementDecision {
     Acknowledge,
     Withhold(WithholdCause),
@@ -68,6 +69,7 @@ pub struct PositionedAcknowledgement {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Acceptance {
     Acknowledged(alloc::boxed::Box<PositionedAcknowledgement>),
     Withheld { position: usize, cause: WithholdCause },

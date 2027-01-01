@@ -20,6 +20,7 @@ pub const IEEE754_WIDTH: usize = 8;
 
 /// One packed wire tag. Every other byte in tag position is invalid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Tag {
     False,
     True,

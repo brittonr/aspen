@@ -39,6 +39,7 @@ pub(crate) struct ReceiptValueInput<'a> {
 
 /// An operation on one resolved artifact, with the options its query records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SubjectOperation {
     View { include_payload: bool, redacted: bool },
     Dependencies { transitive: bool },

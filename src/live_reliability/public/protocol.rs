@@ -19,6 +19,7 @@ pub struct Request {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum Phase {
     Setup,
     Invoke,
@@ -74,6 +75,7 @@ fn absent_rebuild() -> Option<RebuildStatus> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[octet::sealed_enum]
 pub enum Outcome {
     Ok,
     Fail,

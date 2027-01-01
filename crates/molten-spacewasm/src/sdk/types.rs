@@ -31,6 +31,7 @@ pub(super) const AUDIT_LABEL: &str = "component-effect-audit-receipt-v1";
     serde::Deserialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum EffectCapability {
     KvRead,
     KvWrite,
@@ -114,6 +115,7 @@ impl EffectBudget {
 /// Deterministic outcome recorded in [`EffectAuditReceipt`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum EffectAuditOutcome {
     Allowed,
     DeniedUndeclared,
@@ -158,6 +160,7 @@ pub struct EffectAuditReceipt {
 
 /// Fail-closed dispatch error for the SpaceWasm typed effect runtime.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EffectDispatchError {
     InvalidBudget,
     Codec(String),

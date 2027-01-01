@@ -5,6 +5,7 @@ use crate::no_std_prelude::*;
 
 // r[impl molten.fabric_execution.simulation]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ExecutionProfileKind {
     LiveBoundedProcess,
     DeterministicSimulation,
@@ -20,6 +21,7 @@ impl ExecutionProfileKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ExecutionPlatform {
     UnixProcessGroup,
     DirectChildOnly,
@@ -35,6 +37,7 @@ impl ExecutionPlatform {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ExecutionEnvironmentMode {
     Clear,
     InheritRequested,
@@ -50,6 +53,7 @@ impl ExecutionEnvironmentMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ExecutionInvocationMode {
     Direct,
     ShellExpansion,
@@ -65,6 +69,7 @@ impl ExecutionInvocationMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ExecutableResolutionMode {
     ExactArtifact,
     PathSearch,
@@ -80,6 +85,7 @@ impl ExecutableResolutionMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorkspaceMode {
     CapabilityRoot,
     ImplicitCurrentDirectory,
@@ -95,6 +101,7 @@ impl WorkspaceMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum EnvironmentValueClass {
     Public,
     Secret,
@@ -110,6 +117,7 @@ impl EnvironmentValueClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ExecutionTerminationScope {
     DirectChild,
     ProcessGroup,
@@ -125,6 +133,7 @@ impl ExecutionTerminationScope {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ExecutionNonClaim {
     Sandboxing,
     Hermeticity,

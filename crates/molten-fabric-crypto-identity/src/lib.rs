@@ -1,5 +1,7 @@
 //! Production cryptographic identity adapter shells and canonical evidence.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 mod artifact_auth;

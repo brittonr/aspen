@@ -151,6 +151,7 @@ pub(crate) fn effect_completion(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum MigrationOperation {
     Upgrade,
     Rollback,

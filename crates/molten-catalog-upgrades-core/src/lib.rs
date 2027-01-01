@@ -1,3 +1,5 @@
+#![feature(register_tool)]
+#![register_tool(octet)]
 // Library builds are `#![no_std]` + `alloc`; the unit-test harness keeps the standard library.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

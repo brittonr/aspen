@@ -1,3 +1,5 @@
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![no_std]
 #![forbid(unsafe_code)]
 //! Pure `#![no_std]` functional core for Aspen's content-addressed VCS storage, proof-carrying

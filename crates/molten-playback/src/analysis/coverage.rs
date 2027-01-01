@@ -8,6 +8,7 @@ const _: () = assert!(COVERAGE_ROW_LIMIT > 0);
 const _: () = assert!(COVERAGE_DIAGNOSTIC_LIMIT > 0);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum CoverageEligibility {
     Deterministic,
     Recorded,

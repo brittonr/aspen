@@ -8,6 +8,7 @@ pub const REQUIRED_ORACLE_NON_CLAIM_COUNT: usize = 7;
 
 // r[impl molten.world_state_oracle.behavior]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum OracleCaseKind {
     HistoryIndependentState,
     DetachedRead,
@@ -55,6 +56,7 @@ impl OracleCaseKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum OracleOutcome {
     Applied,
     EqualState,
@@ -118,6 +120,7 @@ pub struct OracleObservation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum OracleNonClaim {
     MoltenCorrectness,
     RootFormatEquality,
@@ -153,6 +156,7 @@ pub const REQUIRED_ORACLE_NON_CLAIMS: [OracleNonClaim; REQUIRED_ORACLE_NON_CLAIM
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum OracleConsumer {
     ProllyPilot,
     WorldBenchmark,
@@ -168,6 +172,7 @@ impl OracleConsumer {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ComparisonDecision {
     Agreement,
     Divergence,

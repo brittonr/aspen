@@ -1,5 +1,6 @@
 //! Receipt summaries for bundles, gates, applies, sends, and state.
 
+#[octet::sealed_enum]
 enum FieldSpec {
     Str(usize, &'static str),
     OptStr(usize, &'static str),
@@ -249,11 +250,10 @@ pub(in super::super) fn state_summary(value: &preserves::IOValue) -> crate::fail
         )));
     }
     if let Ok(shutdown) = crate::kernel::parse_node_shutdown_receipt(value) {
+        let count = shutdown.adapters.len();
         return Ok(Some(format!(
-            "node shutdown decision={} receipt={} adapters={}",
-            shutdown.decision,
-            shutdown.receipt_ref,
-            shutdown.adapters.len()
+            "node shutdown decision={} receipt={} adapters={count}",
+            shutdown.decision, shutdown.receipt_ref
         )));
     }
     summarize_specs(value, STATE_RECORD_SPECS)

@@ -27,6 +27,7 @@ pub const REQUIRED_CRYPTO_NON_CLAIMS: [CryptoNonClaim; REQUIRED_NON_CLAIM_COUNT]
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum CryptoNonClaim {
     NoCapabilityAuthority,
     NoMembership,
@@ -50,6 +51,7 @@ impl CryptoNonClaim {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum CryptoProfileClass {
     Production,
     FixtureSimulation,
@@ -65,6 +67,7 @@ impl CryptoProfileClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum CryptoAlgorithm {
     Ed25519Iroh,
     Blake3Fixture,
@@ -80,6 +83,7 @@ impl CryptoAlgorithm {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum KeyBackendClass {
     CapabilityFile,
     ManagedSecret,
@@ -103,6 +107,7 @@ impl KeyBackendClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum KeyPurpose {
     TransportEndpoint,
     FederationOrigin,
@@ -141,6 +146,7 @@ pub struct CryptoAdapterProfile {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum KeyCurrentness {
     Current,
     Overlap,
@@ -171,6 +177,7 @@ impl KeyCurrentness {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum AdapterPermissionStatus {
     Restricted,
     Unsafe,

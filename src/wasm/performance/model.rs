@@ -31,6 +31,7 @@ pub use molten_wasm_policy_core::performance::model::valid_ref_collection;
     serde::Deserialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum ArtifactKind {
     PortableComponent,
     WizerComponent,
@@ -172,6 +173,7 @@ pub struct BenchmarkRun {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RegressionClass {
     Improvement,
     NoSignificantChange,
@@ -211,6 +213,7 @@ pub struct BenchmarkComparison {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ComparisonDecision {
     Comparable(BenchmarkComparison),
     Incompatible { blockers: Vec<String> },

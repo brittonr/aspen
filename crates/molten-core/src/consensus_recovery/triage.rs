@@ -12,6 +12,7 @@ pub struct EntryIdentity {
 
 /// What the participant's own storage holds at one index.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum LocalEntry {
     /// The entry is present and passed its checks.
     Present(EntryIdentity),
@@ -137,6 +138,7 @@ pub enum LocalHardState {
 
 /// How the participant may treat its term and vote.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum HardStateDecision {
     KeepLocal,
     /// The vote record is gone: the participant must not vote in any term up

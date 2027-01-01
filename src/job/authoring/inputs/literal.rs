@@ -1,5 +1,6 @@
 use super::*;
 
+#[octet::sealed_enum]
 enum LiteralFrame<'a> {
     Value(&'a serde_json::Value, usize),
     Array(std::slice::Iter<'a, serde_json::Value>, usize, bool),

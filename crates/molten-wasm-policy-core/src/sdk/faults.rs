@@ -49,6 +49,7 @@ impl core::fmt::Display for GuestGuardError {
 /// Deterministic outcome recorded in an [`EffectAuditReceipt`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum EffectAuditOutcome {
     Allowed,
     DeniedUndeclared,

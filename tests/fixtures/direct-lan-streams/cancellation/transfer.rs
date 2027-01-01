@@ -8,6 +8,7 @@ const PAYLOAD: &[u8] = b"protected-transfer-once";
 const OUTBOUND: &[u8] = b"retained-local-progress";
 
 #[derive(Clone, Copy, Debug)]
+#[octet::sealed_enum]
 enum Barrier {
     PartialHeader,
     PartialBody,
@@ -17,6 +18,7 @@ enum Barrier {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[octet::sealed_enum]
 enum Interrupt {
     Cancel,
     Timeout,

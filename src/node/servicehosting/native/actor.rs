@@ -15,6 +15,7 @@ use crate::node_service_hosting::RuntimePort;
 
 /// Exact actor operation projected for an independent current-operation signer.
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 pub enum Input<'a> {
     Observe(&'a str),
     Checkpoint(&'a str),

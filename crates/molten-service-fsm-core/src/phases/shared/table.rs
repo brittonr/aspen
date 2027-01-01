@@ -11,6 +11,7 @@ const FLAG_FAILED: u8 = 1 << 2;
 const FLAG_NORMAL_FINISH: u8 = 1 << 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ServiceStateVocabulary {
     Lifecycle,
     Extension,

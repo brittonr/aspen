@@ -23,6 +23,7 @@ pub struct CrossProcessSessionIdentity {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CrossProcessSessionPhase {
     Planned,
     Dialing,
@@ -56,6 +57,7 @@ impl CrossProcessSessionPhase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SessionTerminalClass {
     Clean,
     Cancelled,
@@ -104,6 +106,7 @@ pub struct CrossProcessSessionState {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CrossProcessSessionCommandKind {
     BeginDial,
     BeginAccept,

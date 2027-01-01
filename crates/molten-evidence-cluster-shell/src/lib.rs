@@ -2,6 +2,8 @@
 //! planning and lifecycle receipts, requirement traceability and proof composition, and
 //! live-binding adoption artifacts.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 pub(crate) mod bounded {

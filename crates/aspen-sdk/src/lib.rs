@@ -1,3 +1,5 @@
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![no_std]
 #![forbid(unsafe_code)]
 

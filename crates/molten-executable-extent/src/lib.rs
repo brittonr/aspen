@@ -3,6 +3,8 @@
 //! Molten owns current runtime admission and detached consumer receipts. The
 //! shared component owns layout, compatibility, W^X, and Linux mapping mechanics.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 mod canary;

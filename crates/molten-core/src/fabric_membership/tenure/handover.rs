@@ -99,6 +99,7 @@ pub struct DrainProgress {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DrainDecision {
     Continue,
     ReadyToRelease,

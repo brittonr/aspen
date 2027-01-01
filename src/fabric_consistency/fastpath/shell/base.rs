@@ -21,6 +21,7 @@ pub struct BaseProposal {
 
 /// What the base replica did with a proposal, read back from its state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProposalReceipt {
     /// The leader appended the proposal to its log.
     Appended,

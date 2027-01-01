@@ -36,6 +36,7 @@ impl From<StoredMembershipConfig> for molten_raft_core::reconfig::MembershipConf
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[octet::sealed_enum]
 pub(crate) enum StoredConfigChange {
     AddLearner(String),
     PromoteVoter(String),

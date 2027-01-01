@@ -21,6 +21,7 @@ pub struct ParticipantStabilization {
 
 /// Why a liveness property could not be evaluated or completed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum LivenessCondition {
     NotReady,
     MembershipUnavailable,
@@ -44,6 +45,7 @@ impl LivenessCondition {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum LivenessVerdict {
     Pass,
     Fail,

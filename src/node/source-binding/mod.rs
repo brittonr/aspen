@@ -213,6 +213,7 @@ pub fn verify_selected_node_output_with_root(
 }
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 enum Measurement {
     CurrentProcess,
     SelectedOutput,

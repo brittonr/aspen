@@ -27,6 +27,7 @@ pub(super) fn run(
         drive(&mut runtime, receiver, &stopped).await;
     });
 }
+#[octet::sealed_enum]
 enum Action {
     Message(Option<super::Message>),
     Event(crate::failures::Result<crate::fabric_consistency::raft::ReplicaEvent>),

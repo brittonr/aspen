@@ -25,6 +25,7 @@ const MAX_JOIN_BOOTSTRAP_DIAGNOSTICS: usize = 16;
 
 /// Classification of the credential presented to single-step peer bootstrap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PeerJoinCredentialKind {
     /// Signed Aspen `JoinToken` verified against cluster CA / secret.
     SignedJoinToken,

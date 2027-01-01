@@ -9,6 +9,7 @@ pub const CONTINUITY_WORLD_COMMIT_DENIAL_SCHEMA: &str = "molten.world-commit.con
 
 /// Continuity snapshot lineage category bound to `molten-world-commit-v1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ContinuitySnapshotKind {
     WorkspaceCheckpoint,
     MeshDropTransferRoot,
@@ -72,6 +73,7 @@ pub struct CanonicalContinuityCommit {
 
 /// Fail-closed denial reason emitted during Continuity snapshot capture or restore planning.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ContinuitySnapshotDenialKind {
     InvalidContentRef,
     MissingMantleCasClosure,

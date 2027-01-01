@@ -58,6 +58,7 @@ pub(in super::super) fn policy() -> crate::fabric_consistency::fastpath::shell::
 
 /// The static voter count of a service profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(in super::super) enum Size {
     Three,
     Five,

@@ -105,6 +105,7 @@ impl FramingProfileDto {
 }
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+#[octet::sealed_enum]
 pub enum ListenerCleanupPolicyDto {
     Immediate,
     BoundedDrain { grace_ticks: u64 },

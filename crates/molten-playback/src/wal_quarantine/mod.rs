@@ -19,6 +19,7 @@ pub const MAX_WAL_QUARANTINE_EVIDENCE_REFS: usize = 256;
 
 /// Reason a continuous-daemon WAL store or unclean restart entered fail-closed quarantine.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum WalQuarantineReason {
     /// A WAL intent file or Redb database frame was truncated, empty, or structurally corrupt.
     CorruptOrTruncatedWalFrame,

@@ -2,6 +2,7 @@ type FilePath = std::path::PathBuf;
 type BaselineCommand = super::baseline::Command;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Command {
     Gate {
         #[arg(long, default_value = "target/octet")]
@@ -34,6 +35,7 @@ pub(crate) enum Command {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Remediation {
     Plan {
         #[arg(long, default_value = "target/octet")]
@@ -48,6 +50,7 @@ pub(crate) enum Remediation {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum SourceGate {
     Validate {
         #[arg(long)]
@@ -64,6 +67,7 @@ pub(crate) enum SourceGate {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Artifacts {
     Import {
         #[arg(long, default_value = "target/octet")]
@@ -76,6 +80,7 @@ pub(crate) enum Artifacts {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Review {
     Write {
         #[arg(long)]

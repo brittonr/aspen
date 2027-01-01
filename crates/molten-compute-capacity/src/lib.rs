@@ -1,5 +1,7 @@
 //! Optional compute-capacity service composing pure decisions with admitted effects.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 pub mod canonical;

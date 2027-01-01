@@ -26,6 +26,7 @@ use super::*;
 pub(super) const HEX_CHARACTERS_PER_BYTE: usize = 2;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum WorldHeadCommand {
     Plan {
         #[arg(long)]

@@ -3,6 +3,8 @@
 //! dataspace cache, envelope text rendering, routing traces and the Iroh, Wasmtime and Steel
 //! adapters.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 #[path = "vat/mod.rs"]

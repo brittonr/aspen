@@ -10,6 +10,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum ActorPhase {
     Dormant,
     Starting,

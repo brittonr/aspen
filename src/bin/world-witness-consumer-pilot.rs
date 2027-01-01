@@ -1,6 +1,8 @@
 //! Explicit private same-host consumer pilot. Fixed fixture issuer keys are never
 //! production authority. Operator supplies the actual reviewed provider revision.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #[path = "world-witness-consumer-pilot/authority.rs"]
 mod authority;
 #[path = "world-witness-consumer-pilot/campaign.rs"]
@@ -22,6 +24,7 @@ type Result<T, E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
 /// advance ROOT 1|2|3; check ROOT; abandon ROOT; resolve-orphan ROOT.
 #[derive(clap::Parser)]
 #[command(name = "world-witness-consumer-pilot")]
+#[octet::sealed_enum]
 enum Operation {
     Run {
         root: std::path::PathBuf,

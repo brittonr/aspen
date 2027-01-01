@@ -101,6 +101,7 @@ pub struct CommitInput {
 
 /// The outcome of a subscription request.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SubscriptionOutcome {
     /// The events after the cursor, up to the buffer bound.
     Events {

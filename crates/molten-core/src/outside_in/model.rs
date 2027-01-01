@@ -33,6 +33,7 @@ pub enum ScenarioPath {
 
 /// The fault a scenario applies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FaultProfile {
     NoFault,
     KillRestart,
@@ -65,6 +66,7 @@ impl FaultProfile {
 
 /// Where a fault applies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FaultBoundary {
     /// No fault applies.
     None,
@@ -89,6 +91,7 @@ impl FaultBoundary {
 
 /// A scenario budget.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum BudgetKind {
     Processes,
     WallClock,

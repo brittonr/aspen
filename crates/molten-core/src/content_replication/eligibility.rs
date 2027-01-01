@@ -17,6 +17,7 @@ use crate::no_std_prelude::*;
 
 /// The storage guarantee the deployment observed for the content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum StorageGuaranteeKind {
     /// The content is durable in one local store.
     Local,
@@ -65,6 +66,7 @@ pub struct PublicationReceipt {
 
 /// Why the gate refused a publication.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum PublicationIssue {
     /// The content reference is not a canonical content reference.
     InvalidContentRef,

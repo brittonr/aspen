@@ -158,6 +158,7 @@ pub(super) fn expected(published: &PublishedState) -> ExpectedState {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub(super) enum CommitMode {
     Apply,
     UnknownBefore,

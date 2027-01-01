@@ -16,6 +16,7 @@ pub(super) const BLAKE3_PREFIX: &str = "blake3:";
 
 /// Unit-name matching discipline for a compile-time protected rescue entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum ProtectedUnitMatch {
     Exact(&'static str),
     Prefix(&'static str),

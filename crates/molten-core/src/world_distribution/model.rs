@@ -41,6 +41,7 @@ pub const MAX_WORLD_BINDING_ROOT_CLASSES: usize = 1;
 pub const MAX_WORLD_BINDING_ISSUES: usize = MAX_WORLD_DISTRIBUTION_DIAGNOSTICS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldObjectDomain {
     Commit,
     Root(RootKind),

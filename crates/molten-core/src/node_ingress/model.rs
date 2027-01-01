@@ -3,6 +3,7 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PublicationPhase {
     Reserved,
     Publishing,
@@ -12,6 +13,7 @@ pub enum PublicationPhase {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DedupObservation {
     Unobserved,
     First,
@@ -22,6 +24,7 @@ pub enum DedupObservation {
 
 /// An authoritative observation, not an inference from a missing receipt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PublicationObservation<'a> {
     Absent,
     Bound { operation: &'a str, request_ref: &'a str },

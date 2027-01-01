@@ -2,6 +2,7 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum MembershipNonClaim {
     NoConsensus,
     NoGlobalTruth,
@@ -27,6 +28,7 @@ impl MembershipNonClaim {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FailureNonClaim {
     NoProcessDeathProof,
     NoMembershipMutation,
@@ -46,6 +48,7 @@ impl FailureNonClaim {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum MembershipProviderKind {
     Static,
     PolicyManaged,
@@ -65,6 +68,7 @@ impl MembershipProviderKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum MembershipAuthorityStrength {
     ObservationOnly,
     OperatorDeclared,
@@ -96,6 +100,7 @@ pub struct MembershipSourceProfile {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum LabelAuthority {
     Advisory,
     Measured,

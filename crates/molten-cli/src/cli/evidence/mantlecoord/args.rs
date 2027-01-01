@@ -103,6 +103,7 @@ pub(crate) struct ReplayListArgs {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum MantleCoordCommand {
     LeasePin(LeasePinArgs),
     GcPlanCheck(GcPlanCheckArgs),

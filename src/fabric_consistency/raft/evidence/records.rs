@@ -2,6 +2,7 @@ pub const MAX_REPLICA_EVIDENCE_RECORDS: usize = 1_024;
 pub(super) const MAX_QUORUM_MEMBER_IDENTIFIER_BYTES: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplicaQuorumBoundary {
     Commit,
     ReadCurrentness,
@@ -36,6 +37,7 @@ pub struct ValidatedReplicaQuorum {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum ReplicaKind {
     GroupAdmission,
     Configuration,

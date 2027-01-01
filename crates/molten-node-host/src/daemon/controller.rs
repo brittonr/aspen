@@ -8,6 +8,7 @@ use crate::observability::TelemetrySink;
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
+#[octet::sealed_enum]
 pub enum ServeTickOutcome {
     /// One or more queued events were processed; loop continues immediately without idle sleep.
     WorkDone { processed: u64 },

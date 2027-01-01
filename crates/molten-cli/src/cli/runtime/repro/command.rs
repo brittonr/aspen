@@ -1,4 +1,5 @@
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Top {
     Export {
         report: std::path::PathBuf,

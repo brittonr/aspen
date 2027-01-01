@@ -5,6 +5,7 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum CommittedStreamIssue {
     /// The stream epoch is zero, so no cursor can identify a position in it.
     MissingStreamEpoch,

@@ -24,6 +24,7 @@ use output::write_apply_denial;
 use output::write_plan;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum WorldCommand {
     Plan(WorldPlanArgs),
     Inspect(WorldReadArgs),

@@ -8,6 +8,7 @@ const GATEWAY_MEMBER_SIZE: u64 = 7;
 const FIRST_GATEWAY_FIXTURE_ID: u64 = 1;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Command {
     RangeFixture {
         #[arg(long)]

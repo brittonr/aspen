@@ -16,6 +16,7 @@ use crate::prelude::*;
 
 /// Kind of lifecycle probe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ProbeKind {
     Startup,
     Readiness,

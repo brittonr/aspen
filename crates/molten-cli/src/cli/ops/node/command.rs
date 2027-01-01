@@ -12,6 +12,7 @@ pub(crate) mod iroh;
 pub(crate) mod live;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Top {
     Init(base::Init),
     Run(base::Run),

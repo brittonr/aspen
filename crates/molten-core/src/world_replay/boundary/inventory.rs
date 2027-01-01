@@ -6,6 +6,7 @@ use crate::no_std_prelude::*;
 
 /// The kind of a nondeterministic source at the semantic host boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ReplaySourceKind {
     Hostcall,
     EffectPort,
@@ -34,6 +35,7 @@ impl ReplaySourceKind {
 
 /// How replay treats a source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ReplaySourceHandling {
     /// The source is a pure function of replayed state.
     Deterministic,

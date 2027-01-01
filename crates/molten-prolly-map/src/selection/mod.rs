@@ -17,6 +17,7 @@ pub const PROLLY_STORE_SELECTION_SCHEMA: &str = "molten.prolly-store-selection.v
 
 /// The physical backend behind the Prolly ports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProllyStoreBackend {
     /// The current Redb store: the default.
     Redb,

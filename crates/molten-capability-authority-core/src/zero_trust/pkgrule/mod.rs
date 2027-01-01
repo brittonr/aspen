@@ -41,6 +41,7 @@ pub const REQUIRED_DECISION_GATE_LEAN_THEOREMS: [&str; 4] = [
 
 /// Explicit non-claims bound into every [`DecisionGateProofAdmissionReceipt`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum NpkgV3DecisionGateNonClaim {
     Lean435LoweringAndProvingRunInNobleLangRepo,
     RequiresAdmittedNoStdLeanKernelReplayPort,

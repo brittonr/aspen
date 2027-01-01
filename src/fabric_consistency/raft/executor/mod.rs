@@ -12,6 +12,7 @@ pub type ReplicaSendRoundFuture<'a> =
     std::pin::Pin<Box<dyn Future<Output = Vec<crate::failures::Result<String>>> + Send + 'a>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplicaEffectKind {
     PersistHardState,
     PersistRebuildMarker,
@@ -82,6 +83,7 @@ pub struct FailedReplicaTransition {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplicaExecutionOutcome {
     Applied(ExecutedReplicaTransition),
     Denied { retained: ReplicaState, diagnostic: String },

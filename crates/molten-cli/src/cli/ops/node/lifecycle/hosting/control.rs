@@ -9,6 +9,7 @@ pub(super) struct Request {
     pub(super) operation: Action,
 }
 
+#[octet::sealed_enum]
 pub(super) enum Action {
     Host(molten::node_service_host::operation::Invocation),
     ScopeObserve {

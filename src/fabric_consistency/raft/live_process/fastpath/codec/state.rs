@@ -9,6 +9,7 @@ pub(in super::super) const STATE_ARITY: usize = 13;
 pub(in super::super) const COUNTER_COUNT: usize = 17;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(in super::super) enum EntryKind {
     /// A leader's election no-op.
     Noop,

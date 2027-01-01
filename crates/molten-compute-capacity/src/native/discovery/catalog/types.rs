@@ -9,6 +9,7 @@
 #[derive(PartialOrd)]
 #[derive(Ord)]
 #[derive(Hash)]
+#[octet::sealed_enum]
 pub enum FleetAcceleratorKind {
     AmdRocmGpu,
     NvidiaCudaGpu,
@@ -46,6 +47,7 @@ impl FleetAcceleratorKind {
 #[derive(PartialOrd)]
 #[derive(Ord)]
 #[derive(Hash)]
+#[octet::sealed_enum]
 pub enum FleetHotplugState {
     Attached,
     Detaching,
@@ -75,6 +77,7 @@ impl FleetHotplugState {
 #[derive(PartialOrd)]
 #[derive(Ord)]
 #[derive(Hash)]
+#[octet::sealed_enum]
 pub enum FleetInterconnectKind {
     Thunderbolt,
     Rdma,

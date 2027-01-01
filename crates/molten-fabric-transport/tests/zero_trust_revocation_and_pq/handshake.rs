@@ -9,6 +9,7 @@ const ML_KEM_1024_CT_LEN: usize = 1_568;
 const ML_DSA_87_SIG_LEN: usize = 4_627;
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 enum TestNld1Outcome {
     Verified { elapsed_us: u64 },
 }
@@ -30,6 +31,7 @@ impl MeshNld1VerifierPort for TestNld1Port {
 }
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 enum TestPqSigBehavior {
     AcceptBoth,
     RejectMlDsa87,

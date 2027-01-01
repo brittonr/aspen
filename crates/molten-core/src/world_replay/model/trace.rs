@@ -7,6 +7,7 @@ use crate::world_commit::SnapshotProfileRef;
 use crate::world_commit::WorldCommitRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldReplayProfileKind {
     Logical,
     Opaque,
@@ -30,6 +31,7 @@ pub struct WorldReplayProfile {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldTransitionInputKind {
     Command,
     Event,

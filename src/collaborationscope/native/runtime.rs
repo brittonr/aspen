@@ -37,6 +37,7 @@ pub(in super::super) struct Driver {
     is_uncertain: bool,
 }
 
+#[octet::sealed_enum]
 enum Message {
     Route(
         Box<crate::fabric::CanonicalPortBinding>,

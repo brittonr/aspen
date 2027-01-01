@@ -223,6 +223,7 @@ pub fn require_checks_present(checks: &[ParsedCheck], expected: &[&str], context
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum BoundaryFieldKind {
     SchemaId,
     AnyRecord,

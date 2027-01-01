@@ -47,6 +47,7 @@ pub struct DistinctProcessTransportEvidenceInput {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DistinctProcessEvidenceIssue {
     MalformedContentRef(&'static str),
     ParticipantRoleMismatch,

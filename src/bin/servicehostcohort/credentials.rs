@@ -25,6 +25,7 @@ pub struct Arguments {
 }
 
 #[derive(Clone, clap::ValueEnum)]
+#[octet::sealed_enum]
 pub enum Format {
     Text,
     Packed,

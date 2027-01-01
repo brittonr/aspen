@@ -5,6 +5,7 @@ use super::REQUIRED_WORLD_MUTATION_COUNT;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum WorldMutationKind {
     Capture,
     Head,
@@ -57,6 +58,7 @@ impl WorldMutationKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldMutationOwner {
     WorldCommit,
     WorldHead,
@@ -86,6 +88,7 @@ impl WorldMutationOwner {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum OperationIdentityDomain {
     Capture,
     HeadTransition,
@@ -115,6 +118,7 @@ impl OperationIdentityDomain {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum MutationSupport {
     Supported,
     UnsupportedIndependentWitness,

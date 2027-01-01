@@ -38,6 +38,7 @@ pub struct WorldFaultAdapterBinding {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum RecoveryClass {
     AlreadyComplete,
     SafeToRetry,
@@ -77,6 +78,7 @@ pub struct WorldFaultCase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum InterleavingPoint {
     Prepare,
     CurrentFactRecheck,

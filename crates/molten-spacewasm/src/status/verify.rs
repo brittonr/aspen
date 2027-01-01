@@ -1,4 +1,5 @@
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 pub enum Kind {
     Execution,
     AdmissionDenial,

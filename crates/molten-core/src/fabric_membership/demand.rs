@@ -132,6 +132,7 @@ pub struct UnsatisfiedPlacement {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PlacementOutcome {
     Planned(PlacementPlan),
     Unsatisfied(UnsatisfiedPlacement),

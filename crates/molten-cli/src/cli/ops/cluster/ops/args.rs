@@ -1,6 +1,7 @@
 //! Clap argument definitions for `cluster` CLI subcommands.
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Command {
     /// Initialize a cluster from explicit `--node` flags or a bounded `<topology.ncl>` manifest.
     Init(Box<Init>),

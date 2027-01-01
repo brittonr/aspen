@@ -8,6 +8,7 @@ const DELIVERY_STATE_TABLE: redb::TableDefinition<&str, &[u8]> =
     redb::TableDefinition::new("coordination_delivery_states_v1");
 const MAX_QUEUE_ID_BYTES: usize = 192;
 
+#[octet::sealed_enum]
 pub enum CommitKind {
     AlreadyApplied,
     Stale,

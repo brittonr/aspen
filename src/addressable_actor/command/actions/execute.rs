@@ -72,6 +72,7 @@ fn native(
             serde_json::json!({"receipt_ref": reference, "receipt": crate::codec::to_text(&value)?, "semantic_outcome":"progress"}),
         );
     }
+    #[octet::sealed_enum]
     enum LifecycleOp {
         Observe,
         Checkpoint,

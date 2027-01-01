@@ -5,6 +5,8 @@
 //! MOLTEN_DIRECT_STREAM_TWO_HOST names explicit settings (see docs/direct-lan-streaming.md).
 //! Neither mode qualifies the external Kiln/Cloud Hypervisor cohort.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![cfg(unix)]
 
 #[path = "src/test/support.rs"]

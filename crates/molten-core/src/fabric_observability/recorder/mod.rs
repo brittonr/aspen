@@ -25,6 +25,7 @@ pub const MAX_CAPSULE_STATE_ENTRIES: u32 = 4096;
 /// Non-interchangeable flight-recorder capsule class.
 // r[impl molten.runtime_spine.causal_index_and_live_capsule_capture]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum CapsuleKind {
     /// Scrubbed and/or ring-buffer-evicted diagnostic bundle; exact replay is denied fail-closed.
     DiagnosticRedacted,

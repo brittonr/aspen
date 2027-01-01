@@ -13,6 +13,7 @@ const ACTOR_PLACEMENT_SCORE_DOMAIN: &str = "onixresearch.molten.fabric-membershi
 
 /// Strict separation between advisory liveness probes and Raft-committed authority.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum EpochAuthorityClass {
     AdvisoryUncommitted,
     RaftCommitted,
@@ -33,6 +34,7 @@ impl EpochAuthorityClass {
 
 /// Authentication status of an incoming liveness probe observation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum ProbeAuthStatus {
     Authenticated,
     Unauthenticated,

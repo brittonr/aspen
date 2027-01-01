@@ -98,6 +98,7 @@ pub enum CoordinationDenial {
 
 /// Wire response returned by [`super::ReplicatedCoordinationStateMachine::apply`].
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum AppliedCoordinationResult {
     Applied(CoordinationOutcome),
     Denied(CoordinationDenial),

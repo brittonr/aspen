@@ -7,6 +7,7 @@ const ML_KEM_1024_CT_LEN: usize = 1_568;
 const ML_DSA_87_SIG_LEN: usize = 4_627;
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 pub(super) enum TestReplayBehavior {
     Verified { elapsed_us: u64 },
     Reject,
@@ -31,6 +32,7 @@ impl NoStdLeanKernelPort for TestLeanVerifier {
 }
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 pub(super) enum TestSignatureBehavior {
     AcceptBoth,
     RejectMlDsa87,

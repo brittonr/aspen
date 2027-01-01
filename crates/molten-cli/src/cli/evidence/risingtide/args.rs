@@ -128,6 +128,7 @@ pub(crate) struct PromoteCheckArgs {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum RisingTideCommand {
     Emit(Box<EmitArgs>),
     ScheduleSet(ScheduleSetArgs),

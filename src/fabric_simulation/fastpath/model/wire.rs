@@ -6,6 +6,7 @@
 
 /// What a frame carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(in super::super) enum Payload {
     Raft(Box<molten_raft_core::model::ReplicaMessageEnvelope>),
     /// A client's request for workload operation `index`.

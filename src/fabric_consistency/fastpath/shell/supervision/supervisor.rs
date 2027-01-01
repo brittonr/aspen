@@ -13,6 +13,7 @@
 type Rollback = molten_fastpath_core::acceleration::ledger::RollbackEvidence;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SupervisionPhase {
     /// The service runs as started: live, or original-only when its decision keeps it inactive.
     Running,

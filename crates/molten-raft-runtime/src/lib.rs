@@ -11,6 +11,8 @@
 //! - Content-addressed command and snapshot payload replication verified against BLAKE3 hashes
 //!   before state-machine application.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 #[cfg(not(any(feature = "iroh-relay", feature = "no-reqwest")))]

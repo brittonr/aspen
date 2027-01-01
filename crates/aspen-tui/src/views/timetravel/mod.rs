@@ -8,6 +8,7 @@ mod render;
 
 /// Interactive command accepted by [`TraceDebugView`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DebugCommand {
     StepForward,
     StepBackward,

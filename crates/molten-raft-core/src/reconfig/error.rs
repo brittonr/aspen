@@ -7,6 +7,7 @@ use crate::prelude::*;
 
 /// Deterministic refusal reasons for Raft §4.1 dynamic membership reconfiguration.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReconfigError {
     InvalidNodeId {
         node_id: super::types::NodeId,

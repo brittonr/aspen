@@ -12,6 +12,7 @@ struct Bounded {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum Level {
     Buffered,
     MachineLoss,

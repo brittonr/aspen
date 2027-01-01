@@ -2,6 +2,7 @@ use super::*;
 
 /// Why the resolved executable could not be bound to its admitted measurement. Either way nothing
 /// was spawned.
+#[octet::sealed_enum]
 pub(super) enum ExecutableMeasurementFailure {
     /// The executable could not be opened, read, or bounded.
     Unavailable(String),

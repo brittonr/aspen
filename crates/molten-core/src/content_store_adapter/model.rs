@@ -22,6 +22,7 @@ pub const REQUIRED_CONTENT_NON_CLAIMS: [ContentNonClaim; REQUIRED_NON_CLAIM_COUN
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ContentNonClaim {
     BackendHintIsNotIdentity,
     TransportIsNotImportAuthority,
@@ -47,6 +48,7 @@ impl ContentNonClaim {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ContentAdapterClass {
     CapabilityLocal,
     RedbIndexed,
@@ -68,6 +70,7 @@ impl ContentAdapterClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ContentCapability {
     StreamingPut,
     StreamingGet,
@@ -143,6 +146,7 @@ pub struct ContentManifestDescriptor {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ContentOperation {
     Put,
     Get,

@@ -6,6 +6,7 @@ const DEFAULT_AUDIT_LIMIT: u64 = 100;
 
 #[derive(serde::Deserialize)]
 #[serde(untagged)]
+#[octet::sealed_enum]
 pub(super) enum SecretIdWire {
     Canonical(String),
     Structured(molten_vault_core::SecretId),

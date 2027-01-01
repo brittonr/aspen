@@ -147,6 +147,7 @@ pub struct ServiceCleanupReceipt {
 
 /// Any one service record, as [`super::parse_service_record`] classifies it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ServiceRecord {
     Manifest(ServiceManifest),
     Demand(ServiceDemand),

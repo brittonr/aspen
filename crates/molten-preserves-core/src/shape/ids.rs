@@ -104,6 +104,7 @@ impl ProfileId {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Decision {
     Pass,
     Deny,
@@ -129,6 +130,7 @@ impl Decision {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CheckStatus {
     Pass,
     Fail,
@@ -160,6 +162,7 @@ impl CheckStatus {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplayClass {
     Idempotent,
     Deterministic,

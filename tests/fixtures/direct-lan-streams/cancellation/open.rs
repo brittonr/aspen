@@ -1,6 +1,7 @@
 use tokio::io::AsyncReadExt;
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 enum Interruption {
     Cancel,
     IdleDeadline,

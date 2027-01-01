@@ -120,6 +120,7 @@ pub struct Inventory {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum OperationOutcome {
     Planned,
     Verified,
@@ -157,6 +158,7 @@ pub struct PriorOperation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ActionKind {
     Transfer,
     Repair,
@@ -196,6 +198,7 @@ pub struct Action {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Decision {
     Ready,
     Partial,

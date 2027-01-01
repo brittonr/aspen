@@ -1,4 +1,5 @@
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub enum Command {
     Adapter {
         #[arg(long)]
@@ -195,6 +196,7 @@ pub enum Command {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub enum ServiceCommand {
     Init {
         #[arg(long)]

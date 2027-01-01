@@ -2,6 +2,7 @@
 // r[impl molten.fabric_observability.live_telemetry_and_causal_propagation]
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum VerifyCommand {
     /// Verify that a listener bind address is explicit unicast (never wildcard or port 0).
     Net(VerifyNetArgs),

@@ -75,6 +75,7 @@ pub struct RecordedSessionCommit {
     pub receipt_value: IoValue,
 }
 
+#[octet::sealed_enum]
 pub enum RecordedSessionOutcome {
     Committed(RecordedSessionCommit),
     Denied {

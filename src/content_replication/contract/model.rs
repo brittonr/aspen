@@ -1,6 +1,7 @@
 use molten_core::content_replication::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum LifecycleState {
     Declared,
     Active,
@@ -113,6 +114,7 @@ pub struct TransferEnvelope {
 
 // r[impl molten.content_replication.resources_failures]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TransferOutcome {
     Received(TransferEnvelope),
     Cancelled(String),
@@ -131,6 +133,7 @@ pub struct VerificationObservation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReceiptDecision {
     Complete,
     Partial,

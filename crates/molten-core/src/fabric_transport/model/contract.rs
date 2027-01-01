@@ -4,6 +4,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum TransportAdapterKind {
     IrohLive,
     DeterministicSimulation,
@@ -19,6 +20,7 @@ impl TransportAdapterKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum TransportCapability {
     BidirectionalStreams,
     UnidirectionalStreams,
@@ -69,6 +71,7 @@ pub struct FramingProfile {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ListenerCleanupPolicy {
     Immediate,
     BoundedDrain { grace_ticks: u64 },
@@ -101,6 +104,7 @@ pub struct ProtocolDescriptor {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProtocolRegistrationPhase {
     Active,
     Draining,

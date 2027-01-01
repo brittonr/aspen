@@ -13,6 +13,7 @@ use super::*;
 ///   elections, and replicates log entries, but NEVER initiates elections and skips local
 ///   state-machine application (`applies_state_machine() == false`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum MemberRole {
     Voter,
     Learner,

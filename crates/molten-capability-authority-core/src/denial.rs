@@ -17,6 +17,7 @@ pub type Result<T, E = AuthorityError> = core::result::Result<T, E>;
 
 /// A closed vocabulary whose unsupported member renders as `unsupported {vocabulary} {value}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Vocabulary {
     AuthorityIdentityType,
     AuthorityRevocationTarget,
@@ -51,6 +52,7 @@ impl Vocabulary {
 
 /// How a content-reference denial was reported; the three shell modules rendered it differently.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RefContext {
     /// Capability tokens: the bare reference diagnostic.
     Bare,

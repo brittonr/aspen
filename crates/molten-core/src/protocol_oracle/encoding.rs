@@ -84,6 +84,7 @@ pub fn is_content_ref(value: &str) -> bool {
 }
 
 /// One pending encoder step: a value to open, or the end tag that closes a record or sequence.
+#[octet::sealed_enum]
 enum Pending<'a> {
     Open(&'a CanonicalValue),
     Close,

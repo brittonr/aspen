@@ -10,6 +10,7 @@ use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SnapshotRestoreStep {
     VerifyClosure,
     VerifyCohort,
@@ -54,6 +55,7 @@ pub struct ClonePlanRequest {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SnapshotReceiptDecision {
     Planned,
     Restored,

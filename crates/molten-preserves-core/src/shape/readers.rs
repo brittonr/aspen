@@ -108,6 +108,7 @@ pub fn record_content_ref_strings(
 
 /// Content-reference denial format matching a legacy shell module's message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RefFormat {
     /// `{field} must be a canonical content ref: invalid harness artifact: {error}, got {value}`.
     Canonical,

@@ -2,6 +2,8 @@
 //! mapping, distributed simulation and promotion evaluation, and multi-node scenario/quorum
 //! receipts.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 mod adversary;

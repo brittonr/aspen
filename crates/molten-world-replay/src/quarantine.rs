@@ -15,6 +15,7 @@ const CAPSULE_ARITY: usize = 16;
 
 /// Causal divergence stage identified when replaying a quarantine capsule against a baseline.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum QuarantineDivergenceStage {
     None,
     Input,

@@ -135,6 +135,7 @@ fn store_request(
 
 /// Which direction of the loopback a step carries.
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum Leg {
     Request,
     Response,

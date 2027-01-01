@@ -7,6 +7,7 @@ use crate::no_std_prelude::*;
 /// Rotation overlap is verification-only: an overlapping old key can verify signatures it made
 /// before the rotation boundary but can never sign again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RotationOverlapPolicy {
     None,
     VerifyOnly,

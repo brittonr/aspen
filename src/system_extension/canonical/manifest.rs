@@ -235,6 +235,7 @@ pub(crate) fn lifecycle_receipt(input: LifecycleReceiptInput<'_>) -> crate::fail
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CallbackExecutionDecision {
     Succeeded,
     ExecutorFailed,

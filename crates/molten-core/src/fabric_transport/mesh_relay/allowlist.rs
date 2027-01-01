@@ -16,6 +16,7 @@ const PROHIBITED_PUBLIC_RELAY_SUFFIXES: [&str; 4] = ["iroh.network", "n0.compute
 const PROHIBITED_RELAY_HOSTS: [&str; 4] = ["*", "0.0.0.0", "::", "[::]"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum LoopbackAddressPolicy {
     Prohibited,
     ExplicitLocalTestOnly,

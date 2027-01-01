@@ -170,6 +170,7 @@ pub struct WireFacetFence {
 /// Wire frame carried inside Aspen-scoped `/iroh-gossip/1` PlumTree broadcasts and direct
 /// anti-entropy catch-up exchanges. Strictly contains zero plaintext IP or relay URL fields.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum FederatedGossipFrame {
     Assert(WireAssertion),
     Retract {

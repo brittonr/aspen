@@ -15,6 +15,7 @@ pub struct RootArgs {
 /// Supported `aspen-vault` subcommands (wire- and flag-identical to `molten vault`).
 #[derive(Debug)]
 #[derive(clap::Subcommand)]
+#[octet::sealed_enum]
 pub enum VaultSubcommand {
     /// Start the native Aspen Vault Authority HTTP + optional Iroh (`/onix/secrets/1`) server.
     Serve {

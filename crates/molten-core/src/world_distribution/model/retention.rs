@@ -9,6 +9,7 @@ use super::closure::WorldDagProjection;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldRetentionClass {
     CurrentHead,
     CompetingHead,
@@ -82,6 +83,7 @@ pub struct WorldRetentionClassObservation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum RemoteLeaseState {
     Active,
     Cleared,

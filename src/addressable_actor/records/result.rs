@@ -1,6 +1,7 @@
 //! Application-facing classification; lifecycle state persistence is not semantic completion.
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum PublicOutcome {
     Applied,
     DuplicateReplay,

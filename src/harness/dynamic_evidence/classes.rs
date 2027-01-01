@@ -68,6 +68,7 @@ pub const CROSS_HOST_FAMILIES: [&str; 4] = [
     serde::Deserialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum DynamicRunKind {
     NoFault,
     #[serde(rename = "dynamic-reconfiguration-3-4-3")]

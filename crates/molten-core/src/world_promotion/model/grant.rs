@@ -11,6 +11,7 @@ const GRANT_NONCE_HEX_LENGTH: usize = 64;
 
 /// The one purpose a signed promotion grant authorizes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldPromotionGrantAction {
     Promote,
     DenyReservation,

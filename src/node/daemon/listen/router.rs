@@ -25,6 +25,7 @@ pub const CONTINUOUS_OBSERVE_ALPN: &[u8] = molten_node_host::observability::OBSE
 
 /// Protocols mountable on the continuous daemon's single shared [`iroh::protocol::Router`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum DaemonProtocolKind {
     MeshPool,
     IrohBytes,

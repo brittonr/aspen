@@ -184,6 +184,7 @@ impl Default for TranscriptRunInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TranscriptRunMode {
     Fresh,
     Save,

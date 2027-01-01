@@ -188,6 +188,7 @@ struct Execution {
 
 /// The ceiling that stopped a run. Exhaustion is sticky: once set, every metered operation fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum Exhaustion {
     Fuel,
     Memory,

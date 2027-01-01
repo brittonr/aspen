@@ -160,6 +160,7 @@ fn validate_rail_invariants(
     Ok(())
 }
 
+#[octet::sealed_enum]
 enum Step<'a> {
     Visit(&'a serde_json::Value),
     Array(usize),

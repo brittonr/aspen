@@ -23,6 +23,7 @@ const MAXIMUM_OPERATOR_REQUEST_BYTES: u64 = 1_048_576;
 const MAXIMUM_POLICY_BYTES: u64 = 4_194_304;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum WorldAuthorityCommand {
     Plan {
         #[arg(long)]

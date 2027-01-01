@@ -116,6 +116,7 @@ pub(super) fn diff_binaries(
 const MAX_SUBCOMMAND_DIFF_DEPTH: usize = 64;
 const MAX_SUBCOMMAND_DIFF_STACK: usize = 4_096;
 
+#[octet::sealed_enum]
 enum DiffSubcommandFrame<'a> {
     ReportMissing(String),
     InspectSubcommand {

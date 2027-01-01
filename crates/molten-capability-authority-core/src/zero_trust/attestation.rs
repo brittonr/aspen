@@ -20,6 +20,7 @@ pub const MAX_COHORT_REF_BYTES: usize = 128;
 
 /// Admitted hardware attestation roots for ephemeral Aspen capability and Continuity UCAN leases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum HardwareAttestationRootKind {
     Tpm2UkiSiliconToCommit,
     IphoneSecureEnclaveFaceId,

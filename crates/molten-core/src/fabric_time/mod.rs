@@ -39,6 +39,7 @@ pub(crate) const MAX_TIME_COLLECTION_ITEMS: usize = 4_096;
 pub(crate) const MAX_TIME_IDENTIFIER_BYTES: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum TimeNonClaim {
     NoGlobalTime,
     NoSynchronizedClocks,

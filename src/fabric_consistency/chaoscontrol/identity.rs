@@ -13,6 +13,7 @@ pub struct ChaosControlLogicalOperation {
 // to indefinite: they can never become definite non-execution evidence until
 // committed history resolves the operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ChaosControlProposalOutcome {
     Acknowledged { committed_index: u64 },
     DefinitelyRejected,
@@ -30,6 +31,7 @@ impl ChaosControlProposalOutcome {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ChaosControlTransportObservation {
     AcknowledgementReceipt { committed_index: u64 },
     DefiniteRejectionReceipt,

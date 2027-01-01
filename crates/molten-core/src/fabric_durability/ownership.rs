@@ -21,6 +21,7 @@ pub struct CasLease {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum MembershipPosture {
     ReplaceableNodes,
     FixedMembership,
@@ -35,6 +36,7 @@ pub struct CasLeaseDecisionInput {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CasLeaseDisposition {
     Acquire,
     Reject,
@@ -50,6 +52,7 @@ impl CasLeaseDisposition {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CasLeaseRejection {
     InvalidOwner,
     FixedMembership,

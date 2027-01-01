@@ -2,6 +2,7 @@ type FilePath = std::path::PathBuf;
 type Outcome<T> = molten::failures::Result<T>;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Command {
     Compare {
         #[arg(long)]

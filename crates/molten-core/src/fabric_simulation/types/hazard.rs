@@ -4,6 +4,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SimulationFaultKind {
     Delay,
     Drop,
@@ -62,6 +63,7 @@ pub struct SimulationFaultAction {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum UniversalInvariantKind {
     NoAmbientEffect,
     NoStaleGenerationMutation,

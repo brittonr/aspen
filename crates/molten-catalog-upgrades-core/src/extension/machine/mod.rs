@@ -22,6 +22,7 @@ use crate::extension::wire::*;
 use crate::failure::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PluginLifecycleEvaluationKind {
     CompleteTrace,
     ActivationRequest,
@@ -47,6 +48,7 @@ pub struct PluginLifecycleStateInput<'a> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PluginLifecycleState {
     ManifestDeclared,
     Installed,
@@ -59,6 +61,7 @@ pub enum PluginLifecycleState {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PluginLifecycleEvent {
     CompleteTrace,
     Activate,

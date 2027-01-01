@@ -24,6 +24,7 @@ const BLAKE3_HEX_LEN: usize = 64;
 
 /// Artifact classes replicated across the Wave 9 linearizable world DAG mesh.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[octet::sealed_enum]
 pub enum WorldArtifactKind {
     WorldCommit,
     ProllySubtree,

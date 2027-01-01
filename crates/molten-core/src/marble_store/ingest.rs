@@ -146,6 +146,7 @@ pub fn resolve<'a>(digest: &Digest, in_flight: Option<&'a InFlightBatch>, indexe
 
 /// What the shell observed when marble's `write_batch` returned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WriteBatchObservation {
     Committed,
     /// An error: marble may have installed part of the batch at runtime.

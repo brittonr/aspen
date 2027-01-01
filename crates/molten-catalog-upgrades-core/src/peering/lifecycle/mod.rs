@@ -22,6 +22,7 @@ const _: () = assert!(MAX_PEER_SESSION_DIAGNOSTICS > 0);
 const _: () = assert!(MAX_PEER_SESSION_GUARD_REFS > 0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum StateKind {
     Discovered,
     Invited,
@@ -51,6 +52,7 @@ impl StateKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EventKind {
     Invite,
     HandshakeStart,

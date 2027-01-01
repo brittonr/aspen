@@ -4,6 +4,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SchedulerChoiceKind {
     Runnable,
     MessageDelivery,
@@ -82,6 +83,7 @@ pub struct SimulationRunSummary {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SimulationDecision {
     Pass,
     InvariantFailed,

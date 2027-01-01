@@ -54,6 +54,7 @@ pub(super) fn run_test_verify(input: Verify) -> molten::failures::Result<()> {
 }
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 enum VerifyOutput {
     Operator,
     Test,

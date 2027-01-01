@@ -59,6 +59,7 @@ pub struct WireRequestFrame {
 /// Canonical wire response frame carrying either admitted response payloads + transcript or a
 /// canonical denial receipt.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum WireResponseFrame {
     Admitted {
         response_identity: molten_wasm_policy_core::witrpc::model::DualPayloadIdentity,

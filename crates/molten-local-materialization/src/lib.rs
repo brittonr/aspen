@@ -1,5 +1,7 @@
 //! Typed capability-scoped local store facade and bounded filesystem materialization shell.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 pub mod local_store;

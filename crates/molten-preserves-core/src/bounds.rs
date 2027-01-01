@@ -22,6 +22,7 @@ impl core::fmt::Display for PreflightDenied {
 }
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 enum Frame {
     Compound,
     /// A prefix that completes after this many following values (`Embedded`: 1, annotation: 2).

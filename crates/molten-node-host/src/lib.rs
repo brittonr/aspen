@@ -4,6 +4,8 @@
 //! not own CLI parsing, operator presentation, release policy, workload
 //! semantics, or test harness orchestration.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![cfg_attr(unix, feature(peer_credentials_unix_socket))]
 

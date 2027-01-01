@@ -4,6 +4,7 @@ use super::WorldHeadReferenceError;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldBranchClass {
     Local,
     Candidate,
@@ -30,6 +31,7 @@ impl WorldBranchClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldHeadPurpose {
     Create,
     Advance,
@@ -59,6 +61,7 @@ impl WorldHeadPurpose {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldHeadSignerRole {
     Maintainer,
     Release,
@@ -85,6 +88,7 @@ impl WorldHeadSignerRole {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WorldHeadCurrentnessClass {
     RelativeToObservedStore,
     IndependentObservation,

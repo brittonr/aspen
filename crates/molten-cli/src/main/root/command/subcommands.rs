@@ -1,4 +1,5 @@
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Evidence {
     Qualify {
         #[arg(long)]
@@ -19,6 +20,7 @@ pub(crate) enum Evidence {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Test {
     #[cfg(feature = "chaoscontrol-conformance")]
     Chaoscontrol {
@@ -178,6 +180,7 @@ pub(crate) enum Test {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Runtime {
     Config {
         #[arg(long)]

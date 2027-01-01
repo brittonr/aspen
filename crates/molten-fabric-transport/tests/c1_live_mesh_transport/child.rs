@@ -5,6 +5,7 @@ use super::support::*;
 pub const CHILD_CONFIG_ENV: &str = "MOLTEN_C1_LIVE_MESH_CHILD_CONFIG";
 
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum ChildFaultSpec {
     Normal,
     WithholdAck,
@@ -75,7 +76,6 @@ impl SpawnedChildServer {
     pub fn target(&self) -> molten_fabric_transport::mesh_shell::PeerTargetAddr {
         molten_fabric_transport::mesh_shell::PeerTargetAddr::Explicit(self.endpoint_addr())
     }
-
     pub fn endpoint_addr(&self) -> iroh::EndpointAddr {
         iroh::EndpointAddr::from_parts(self.endpoint_id, [iroh::TransportAddr::Ip(self.ready.socket_addr)])
     }

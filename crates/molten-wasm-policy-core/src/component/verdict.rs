@@ -1,6 +1,7 @@
 //! The classified component admission denial shared by every policy stage.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DenialClass {
     FuelExhausted,
     DeadlineExceeded,

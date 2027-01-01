@@ -10,6 +10,7 @@ pub const MAX_LEDGER_REPLICAS: usize = 64;
 pub const MAX_LEDGER_DROPPED_EVENTS: u64 = 65_536;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ChaosControlSafetyViolationClass {
     ReplicaHistoryConflict,
     ChainLinkConflict,

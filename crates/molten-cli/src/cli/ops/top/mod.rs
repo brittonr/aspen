@@ -25,6 +25,7 @@ pub(crate) struct TopArgs {
 /// Raft membership role displayed in `aspen top`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[octet::sealed_enum]
 pub enum TopMemberRole {
     Voter,
     Learner,

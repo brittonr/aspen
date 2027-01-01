@@ -2,6 +2,7 @@
 
 #[derive(Debug)]
 #[derive(clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum VaultCommand {
     /// Start the native Aspen Vault Authority HTTP + optional Iroh (`/onix/secrets/1`) server.
     Serve {

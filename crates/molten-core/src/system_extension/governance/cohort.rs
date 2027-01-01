@@ -7,6 +7,7 @@ pub const MAX_RECOVERY_WINDOW_TICKS: u64 = 1_000_000_000;
 pub const MAX_RECOVERY_ATTEMPTS: u64 = 1_024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum RestartClass {
     Permanent,
     Transient,

@@ -44,6 +44,7 @@ pub struct EvidenceScope {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum AdmissionOutcome {
     BaseOnly,
     Admitted,
@@ -99,6 +100,7 @@ pub struct CommitRange {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FallbackClass {
     Attempt(crate::quorate::FallbackReason),
     RoutedOriginalOnly,
@@ -135,6 +137,7 @@ pub struct ViewEpoch {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ViewCause {
     BaseViewChange,
     RecoveryResumed,

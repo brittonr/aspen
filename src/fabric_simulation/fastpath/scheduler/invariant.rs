@@ -6,6 +6,7 @@
 
 /// One oracle a run is judged by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FastPathOracle {
     /// No position holds two commands and no command holds two positions, across both paths.
     CommittedOrderAgreement,

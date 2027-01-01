@@ -1,5 +1,6 @@
 /// Subcommands under `molten compute`.
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum ComputeCommand {
     /// Probe live host hardware and emit canonical compute offers (strictly read-only).
     Offers(ComputeOffersArgs),
@@ -17,6 +18,7 @@ pub(crate) enum ComputeCommand {
 
 /// Output wire format for `molten compute offers`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, clap::ValueEnum)]
+#[octet::sealed_enum]
 pub(crate) enum ComputeOffersFormat {
     /// Existing canonical Aspen offer + extended inventory output (100% backward compatible).
     #[default]

@@ -11,6 +11,7 @@ type Material = super::Material;
 type Issue = super::EvidenceIssue;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum BenchmarkArm {
     Base,
     AccelerationDisabled,
@@ -19,6 +20,7 @@ pub enum BenchmarkArm {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum BenchmarkVerdict {
     NonRegression,
     Benefit,
@@ -28,6 +30,7 @@ pub enum BenchmarkVerdict {
 
 /// Where the runs ran: one host's loopback interface, or a declared RTT-bound environment (H1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum BenchmarkEnvironment {
     Loopback,
     RttBound,
@@ -35,12 +38,14 @@ pub enum BenchmarkEnvironment {
 
 /// Whether the record binds a declared environment; a loopback run binds none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EnvironmentBinding {
     Unbound,
     Bound,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum BenchmarkClaim {
     NonClaim,
     Claim,
@@ -48,6 +53,7 @@ pub enum BenchmarkClaim {
 
 /// Whether an operator accepted the threshold set the runs were measured against (H3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ThresholdStatus {
     Unaccepted,
     Accepted,

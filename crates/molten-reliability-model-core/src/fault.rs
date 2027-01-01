@@ -95,6 +95,7 @@ pub const UNSUPPORTED: &[&str] = &[
 
 /// Why a fault profile is outside the closed matrix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Issue {
     InvalidEndpointCohort,
     InvalidFaultBound,

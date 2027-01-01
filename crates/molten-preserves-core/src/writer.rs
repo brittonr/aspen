@@ -8,6 +8,7 @@
 /// Initial output reservation; most Aspen records encode to a few hundred bytes.
 const INITIAL_CAPACITY: usize = 256;
 
+#[octet::sealed_enum]
 enum Pending<'a> {
     Value(&'a crate::model::PackedValue),
     /// Bytes already in canonical form: a set element or a dictionary key.

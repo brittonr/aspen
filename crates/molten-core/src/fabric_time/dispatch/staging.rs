@@ -88,6 +88,7 @@ struct PhaseChange {
 }
 
 /// A command either leaves state unchanged with an action or makes one phase change.
+#[octet::sealed_enum]
 enum CommandStep {
     Unchanged(super::SchedulerAction),
     Change(PhaseChange),

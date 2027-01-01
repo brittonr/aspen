@@ -5,6 +5,7 @@
 /// Type-level witness proving an [`AdvisoryProbeObservation`] never confers membership or
 /// placement authority on its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum AdvisoryAuthorityClaim {
     NonAuthoritativeAdvisoryOnly,
 }

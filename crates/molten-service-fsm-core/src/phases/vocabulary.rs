@@ -6,6 +6,7 @@ use crate::denial::*;
 use crate::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum EntityKind {
     Actor,
     Service,
@@ -29,6 +30,7 @@ impl EntityKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum State {
     Declared,
     Spawning,
@@ -76,6 +78,7 @@ impl State {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum Action {
     Spawn,
     Start,
@@ -136,6 +139,7 @@ pub(crate) fn parse_action(value: &str) -> Result<Action> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TurnFailureKind {
     Panic,
     Denial,
@@ -153,6 +157,7 @@ impl TurnFailureKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RestartStrategy {
     Never,
     OneForOne,
@@ -170,6 +175,7 @@ impl RestartStrategy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ServiceAssertionKind {
     Demand,
     Ready,

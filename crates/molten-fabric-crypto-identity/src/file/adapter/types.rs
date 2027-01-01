@@ -20,6 +20,7 @@ pub(super) const NODE_TRANSPORT_PROFILE_LABEL: &[u8] = b"molten.node.transport.c
 pub(super) const NODE_TRANSPORT_ENTROPY_LABEL: &[u8] = b"molten.node.transport.os-csprng.v1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum KeyPermissionStatus {
     Restricted,
     Unsafe,

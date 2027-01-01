@@ -91,6 +91,7 @@ pub(super) fn capture_node_artifacts(
 }
 
 #[derive(Debug, Clone, Copy)]
+#[octet::sealed_enum]
 enum NodeArtifactField {
     Config,
     Identity,

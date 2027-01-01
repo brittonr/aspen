@@ -30,6 +30,7 @@ pub struct Subject {
     Ord
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum Environment {
     Simulation,
     SameProcess,
@@ -117,6 +118,7 @@ pub const CAPABILITIES: [NativeProducer; 6] = [
     Ord
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum Scenario {
     GrantedSend,
     DeniedSend,

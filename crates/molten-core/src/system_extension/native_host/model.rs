@@ -20,6 +20,7 @@ pub const NATIVE_ALPN: &str = "molten/system-extension/native/v3";
 pub const NATIVE_FRAMING: &str = "preserves-packed-materialized-values-v2";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum NativeHostNonClaim {
     Sandboxing,
     Hermeticity,
@@ -120,6 +121,7 @@ pub struct AdmittedNativeExecutable {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum NativeOperationKind {
     Callback,
     Effect,
@@ -139,6 +141,7 @@ impl NativeOperationKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum NativeOperationState {
     IntentCommitted,
     Started,

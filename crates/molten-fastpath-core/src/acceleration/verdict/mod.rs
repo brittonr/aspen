@@ -219,6 +219,7 @@ pub struct AdmittedProductionScope {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProductionDecision {
     Denied(alloc::vec::Vec<ProductionIssue>),
     Admitted(alloc::boxed::Box<AdmittedProductionScope>),

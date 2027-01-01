@@ -217,6 +217,7 @@ pub(super) struct RunInput {
     pub(super) state_marker: &'static str,
 }
 
+#[octet::sealed_enum]
 enum RunCase {
     Baseline,
     Input,

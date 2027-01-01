@@ -13,6 +13,7 @@ pub enum EntryKind {
 }
 
 #[derive(Debug)]
+#[octet::sealed_enum]
 pub enum FileObservation {
     Missing,
     NonRegular(EntryKind),

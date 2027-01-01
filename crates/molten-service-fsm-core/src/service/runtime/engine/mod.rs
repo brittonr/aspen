@@ -35,6 +35,7 @@ struct PassResult {
     is_progress_made: bool,
 }
 
+#[octet::sealed_enum]
 enum StepOutcome {
     Started,
     Finished,

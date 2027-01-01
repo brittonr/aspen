@@ -1,3 +1,5 @@
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 //! Procedural attribute macros for the Aspen Fabric Wasm SDK (`aspen:fabric@1.0.0`).

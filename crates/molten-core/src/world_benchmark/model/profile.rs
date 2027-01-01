@@ -4,6 +4,7 @@ use super::WORLD_BENCHMARK_PROFILE_SCHEMA;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldBenchmarkClass {
     Logical,
     OpaqueExactSnapshot,
@@ -19,6 +20,7 @@ impl WorldBenchmarkClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldBenchmarkPreparation {
     Unknown,
     Cold,
@@ -36,6 +38,7 @@ impl WorldBenchmarkPreparation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldBenchmarkDatasetShape {
     Synthetic,
     DownstreamShaped,
@@ -51,6 +54,7 @@ impl WorldBenchmarkDatasetShape {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldBenchmarkOperation {
     RootBranch,
     FirstMutation,

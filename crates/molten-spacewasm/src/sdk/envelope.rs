@@ -108,6 +108,7 @@ impl EffectRequest {
 
 /// Typed WIT effect response envelope encoded as canonical Preserves.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EffectResponse {
     KvValue(Option<Vec<u8>>),
     Ack,

@@ -16,6 +16,7 @@ const SCHEMA_SPEC_VERSION: &str = "0.4.2";
 
 /// The contract of one record field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(crate) enum FieldKind {
     SchemaId,
     ChecksRecord,

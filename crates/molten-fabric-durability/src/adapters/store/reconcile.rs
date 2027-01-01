@@ -53,6 +53,7 @@ impl redb::StorageBackend for BoxedBackend {
 
 /// The state an explicit reopen reconciles against.
 #[derive(Debug, Clone, Copy)]
+#[octet::sealed_enum]
 pub enum ReconciliationReference<'a> {
     /// This adapter instance's last acknowledged state. An instance that
     /// opened over a repaired store has none.

@@ -21,6 +21,7 @@ pub(super) fn rewrite_string_values(input: RewriteStringValuesInput<'_>) -> Resu
     traversal.output()
 }
 
+#[octet::sealed_enum]
 enum TextFrame {
     Visit {
         value: IoValue,

@@ -1,5 +1,6 @@
 /// Periodic cadence evaluated purely in logical fabric ticks.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ScheduleCadence {
     /// Fires at `anchor_tick + k * every_ticks` for `k = 0, 1, 2, ...`.
     Interval { every_ticks: u64, anchor_tick: u64 },
@@ -211,6 +212,7 @@ where I: Iterator {
 
 /// Deterministic behavior when one or more scheduled slots elapsed before `now_tick`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum CatchUpPolicy {
     /// Drop all strictly past missed slots (`slot_epoch < now_tick`) and advance `next_due_tick`
     /// to the next upcoming slot; fires only when evaluated on an exact due slot (`slot ==

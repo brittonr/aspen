@@ -3,6 +3,7 @@ use super::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+#[octet::sealed_enum]
 pub(super) enum Progress {
     Ignored,
     More(u64),

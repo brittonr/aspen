@@ -68,6 +68,7 @@ pub const REQUIRED_TRANSPORT_NON_CLAIMS: [TransportNonClaim; REQUIRED_NON_CLAIM_
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum TransportNonClaim {
     NoDurableDelivery,
     NoExactlyOnce,

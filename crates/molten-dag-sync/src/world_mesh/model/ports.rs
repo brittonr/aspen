@@ -4,6 +4,7 @@ use super::WorldMeshError;
 
 /// Outcome returned by [`DedupeLedgerPort`] when admitting a replicated artifact delivery.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum DedupeDeliveryOutcome {
     First,
     Duplicate,

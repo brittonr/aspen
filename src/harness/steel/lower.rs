@@ -2,6 +2,7 @@ use super::*;
 
 /// One pending rendering step. Rendering walks the expression tree with an explicit work stack
 /// instead of recursion; tasks pop in exactly the order the depth-first walk visits them.
+#[octet::sealed_enum]
 pub(super) enum RenderTask<'a> {
     /// Admits and renders one expression at a nesting depth.
     Expression(&'a Expr, usize),

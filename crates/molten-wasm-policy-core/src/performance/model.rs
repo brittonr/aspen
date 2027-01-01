@@ -52,6 +52,7 @@ pub type Result<T, E = Denial> = core::result::Result<T, E>;
     serde::Deserialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum BenchmarkLane {
     Fast,
     Deep,
@@ -78,6 +79,7 @@ impl BenchmarkLane {
     serde::Deserialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum Phase {
     Compilation,
     Instantiation,
@@ -107,6 +109,7 @@ impl Phase {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum EvidenceRole {
     RecordedOnly,
 }
@@ -205,6 +208,7 @@ pub struct ProfileExport {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CompilationStrategy {
     Cranelift,
     Winch,
@@ -234,6 +238,7 @@ pub struct OptimizationProfile {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CapacityDecision {
     Start,
     Backpressure,

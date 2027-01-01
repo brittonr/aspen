@@ -5,6 +5,8 @@
 //! campaigns own it. Results carry the no-production, no-simulation-replacement,
 //! and no-performance non-claims.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #[path = "../src/test/support.rs"]
 mod test_support;
 

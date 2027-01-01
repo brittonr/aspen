@@ -8,6 +8,7 @@ use crate::adapters::*;
 ///
 /// Volatile `PreVote` rounds MUST NEVER be persisted to durable storage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ConsensusRoundDurability {
     DurableStep,
     VolatilePreVote,

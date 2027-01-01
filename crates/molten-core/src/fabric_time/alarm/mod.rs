@@ -13,12 +13,14 @@ pub struct TimerKey {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TimerKind {
     OneShot,
     Periodic { period_ticks: u64 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TimerCoalescingPolicy {
     DeliverEach { max_catch_up: u64 },
     CoalesceLatest,
@@ -26,12 +28,14 @@ pub enum TimerCoalescingPolicy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TimerLatenessPolicy {
     DeliverWithin { max_lateness_ticks: u64 },
     DeliverRegardless,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TimerOverloadPolicy {
     RejectAndRetain,
     Backpressure,

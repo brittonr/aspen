@@ -44,6 +44,7 @@ pub struct Failure {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReproExportProfile {
     DenySensitive,
     RedactedDiagnostic,
@@ -88,6 +89,7 @@ impl ReproExportProfile {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReproBundleKind {
     Report,
     Failure,
@@ -199,6 +201,7 @@ pub struct RemoteProxyExecutorConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ActorKind {
     Native,
     Steel,

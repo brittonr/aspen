@@ -14,6 +14,7 @@
     serde::Deserialize
 )]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum EffectCapability {
     KvRead,
     KvWrite,

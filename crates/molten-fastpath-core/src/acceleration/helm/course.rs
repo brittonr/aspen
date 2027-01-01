@@ -31,6 +31,7 @@ pub enum RoutingEnablement {
 
 /// What routing does when required health, resource, or base-latency telemetry is stale or absent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum MissingTelemetryPolicy {
     OriginalOnly,
     Deny,

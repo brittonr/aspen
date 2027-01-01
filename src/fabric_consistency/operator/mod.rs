@@ -11,6 +11,7 @@ use crate::fabric_consistency::raft::BoundLiveReplicaEffectPorts;
 pub const MAX_OPERATOR_EVIDENCE_REFS: usize = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Action {
     Create,
     Inspect,
@@ -57,6 +58,7 @@ pub struct Preflight {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ExecutionStatus {
     DryRun,
     Applied,

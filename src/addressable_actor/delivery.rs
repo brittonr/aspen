@@ -33,6 +33,7 @@ pub struct Bridge<C: TimerClockAdapter> {
 }
 
 #[derive(Debug)]
+#[octet::sealed_enum]
 pub enum Acknowledgement {
     Committed {
         receipt_ref: String,

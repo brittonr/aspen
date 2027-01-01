@@ -8,6 +8,7 @@ use std::io::Write as _;
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
+#[octet::sealed_enum]
 pub enum TelemetryLevel {
     Info,
     Warn,

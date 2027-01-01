@@ -4,6 +4,7 @@ use super::super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EbpfLifecycleFact {
     Complete,
     Partial,

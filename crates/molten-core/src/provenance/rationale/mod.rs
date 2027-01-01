@@ -51,6 +51,7 @@ const REPORTED_ABSENT_VALUE: &str = "false";
 
 /// Whether a shell finished collecting one observation relation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum CollectionState {
     Completed,
     Incomplete,
@@ -110,6 +111,7 @@ impl ExplanationLimits {
 
 /// Input relation a fact reference points into. Occurrences index the snapshot's row vectors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FactRelation {
     DependencyExpectation,
     DependencyObservation,
@@ -134,6 +136,7 @@ impl FactRelation {
 
 /// Row field named by a fact reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ExplainedField {
     SourceCoordinate,
     ImmutableRevision,

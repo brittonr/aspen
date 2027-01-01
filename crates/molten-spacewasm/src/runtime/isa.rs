@@ -12,6 +12,7 @@
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum PortableArch {
     #[serde(rename = "x86_64-linux")]
     X86_64Linux,

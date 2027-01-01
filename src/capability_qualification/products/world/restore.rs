@@ -166,6 +166,7 @@ pub(super) fn current_admission() -> crate::failures::Result<super::super::Evide
 }
 
 #[derive(Debug, Clone, Copy)]
+#[octet::sealed_enum]
 enum Tamper {
     Revoked,
     StaleGeneration,

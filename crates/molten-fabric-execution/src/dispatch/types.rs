@@ -9,6 +9,7 @@ pub const CROSS_ISA_MIGRATION_RECEIPT_SCHEMA_V1: &str = "aspen.cross-isa-migrati
 
 /// Target host ISA/OS architecture metadata attached to registered cluster nodes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum NodeArch {
     X86_64Linux,
     Aarch64Linux,
@@ -66,6 +67,7 @@ pub struct CrossIsaMigrationReceiptV1 {
 
 /// Operational state of a cluster node tracked by [`super::ClusterActorRouter`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ClusterNodeState {
     Healthy,
     Partitioned,

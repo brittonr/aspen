@@ -6,6 +6,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum HealthState {
     Healthy,
     Degraded,
@@ -55,6 +56,7 @@ pub struct ReadinessPolicy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReadinessDecision {
     Pass,
     Degraded,

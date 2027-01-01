@@ -6,6 +6,7 @@ use super::*;
 use crate::prelude::*;
 
 /// The local log repaired for a peer snapshot whose boundary term it does not match.
+#[octet::sealed_enum]
 enum MismatchedLog {
     /// Some entry's commitment is unresolved, a committed replacement is not available yet, or the
     /// repaired log would break term order: keep all local evidence and wait.

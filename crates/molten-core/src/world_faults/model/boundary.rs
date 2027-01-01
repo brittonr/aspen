@@ -2,6 +2,7 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldMutationEffect {
     PublishImmutableCommit,
     CompareAndSwapHead,
@@ -31,6 +32,7 @@ impl WorldMutationEffect {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum LinearizationPoint {
     ImmutableObjectPublication,
     HeadTransactionCommit,
@@ -60,6 +62,7 @@ impl LinearizationPoint {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum DurableRecordKind {
     CaptureReceipt,
     HeadTransitionReceipt,
@@ -89,6 +92,7 @@ impl DurableRecordKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum UncertainWindow {
     PublicationBeforeReceipt,
     CommitBeforeResponse,
@@ -112,6 +116,7 @@ impl UncertainWindow {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ReconciliationEntry {
     CaptureReadBack,
     HeadReadBack,

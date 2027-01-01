@@ -1,4 +1,5 @@
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
+#[octet::sealed_enum]
 pub(crate) enum ProfileArg {
     Live,
     DeterministicSimulation,
@@ -16,6 +17,7 @@ impl From<ProfileArg> for molten::fabric_time::Selection {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum ClockAction {
     /// Exercise live and/or deterministic time adapters and emit canonical evidence.
     RunFixture {

@@ -7,6 +7,7 @@ const SNAPSHOT_FRAME_VERSION: &[u8] = b"molten-world-snapshot-frame-v1";
 const FRAME_SEPARATOR: &[u8] = &[0];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SnapshotIdentityKind {
     Descriptor,
     Inventory,

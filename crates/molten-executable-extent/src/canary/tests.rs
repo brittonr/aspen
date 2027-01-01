@@ -1,6 +1,7 @@
 use super::*;
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 enum StubPolicyOutcome {
     Admit,
     DenyWx,

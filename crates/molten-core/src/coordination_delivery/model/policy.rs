@@ -10,6 +10,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum DeliveryOrdering {
     StrictFifo,
     RetryInterleaving,
@@ -26,6 +27,7 @@ impl DeliveryOrdering {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum DeliveryBackoff {
     Fixed,
     Exponential,
@@ -42,6 +44,7 @@ impl DeliveryBackoff {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum PoisonItemHandling {
     DeadLetter,
     RetainInFlight,
@@ -101,6 +104,7 @@ pub struct DeliveryManifest {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum DeliveryCurrentness {
     Linearizable,
     EquivalentFenced,

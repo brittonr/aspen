@@ -5,6 +5,7 @@
 /// Execution mode distinguishing live replicated Raft coordination from single-process local-only
 /// coordination so local-only state can never silently substitute for replicated consensus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum CoordinationExecutionMode {
     ReplicatedRaft,
     LocalOnlySingleProcess,
@@ -22,6 +23,7 @@ impl CoordinationExecutionMode {
 
 /// Read modes admitted strictly by [`super::LocalOnlyCoordinationBackend`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum LocalOnlyReadMode {
     LocalCommitted,
     LocalStale,

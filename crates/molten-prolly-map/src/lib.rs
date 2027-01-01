@@ -1,5 +1,6 @@
 //! Capability-rooted Prolly semantic-state map shell.
 
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]

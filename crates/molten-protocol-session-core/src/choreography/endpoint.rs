@@ -46,6 +46,7 @@ pub struct ProtocolLocalState {
 }
 
 /// Where a linear action prefix stops.
+#[octet::sealed_enum]
 enum Tail<'a> {
     End,
     InternalChoice(&'a [LocalBranch]),

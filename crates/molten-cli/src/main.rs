@@ -1,3 +1,5 @@
+#![feature(register_tool)]
+#![register_tool(octet)]
 fn capture_trusted_pubkeys_env() -> Option<std::ffi::OsString> {
     let matches = clap::Command::new("molten-env-capture")
         .no_binary_name(true)

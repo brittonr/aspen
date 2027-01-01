@@ -29,6 +29,7 @@ domains!(
 );
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum Ability {
     Read,
     Use,
@@ -54,6 +55,7 @@ impl Ability {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Denial {
     Bound,
     Domain,

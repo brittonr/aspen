@@ -56,6 +56,7 @@ pub struct AdmissionEnvelope {
 }
 
 #[derive(Debug, Clone, Copy)]
+#[octet::sealed_enum]
 pub enum ArtifactSource<'a> {
     Mantle {
         bundle: &'a MantleBundle,

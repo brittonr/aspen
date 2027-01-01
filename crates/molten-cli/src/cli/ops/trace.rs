@@ -4,6 +4,7 @@
 // r[impl molten.operator_workflow.live_tui_and_time_travel_debugger]
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+#[octet::sealed_enum]
 pub enum TraceCapsuleKindArg {
     DiagnosticRedacted,
     ReplayComplete,
@@ -20,6 +21,7 @@ impl TraceCapsuleKindArg {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum TraceCommand {
     /// Seal a bounded flight-recorder capsule gated by scope and grant generation.
     Capture(TraceCaptureArgs),

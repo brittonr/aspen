@@ -3,6 +3,7 @@
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
+#[octet::sealed_enum]
 pub enum Value {
     Integer { value: i64 },
     Null,
@@ -22,6 +23,7 @@ impl Value {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[octet::sealed_enum]
 pub enum Function {
     Read,
     Write,
@@ -70,6 +72,7 @@ pub struct OperationPlan {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PlanIssue {
     ChangedPlan,
     Bounds,

@@ -5,6 +5,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WatchEventKind {
     Added,
     Modified,
@@ -91,6 +92,7 @@ pub struct FieldSelector {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SelectorOperator {
     Equals,
     NotEquals,

@@ -12,6 +12,7 @@ use molten_node_host::error::FailureClass;
 /// Infrastructure failures that can cross a maintained fabric port boundary.
 // r[impl molten.modularity.fabric_boundary.errors]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FabricPortError {
     CapabilityUnavailable { message: String },
     MalformedObservation { message: String },

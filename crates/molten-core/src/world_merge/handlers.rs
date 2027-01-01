@@ -85,6 +85,7 @@ pub(crate) fn merge_keyed_values(
     })
 }
 
+#[octet::sealed_enum]
 enum KeySelection<'a> {
     Selected(Option<&'a Vec<u8>>),
     Conflict,

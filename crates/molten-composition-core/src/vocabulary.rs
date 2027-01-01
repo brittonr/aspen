@@ -2,6 +2,7 @@
 
 /// The scenarios the composition runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FailureScenario {
     MemberFailureWithDependentRestart,
     DelayedPreRestartEventDelivery,
@@ -42,6 +43,7 @@ impl FailureScenario {
 
 /// The deliberately broken composition variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ScenarioVariant {
     /// The composition as the landed mechanisms behave.
     Correct,

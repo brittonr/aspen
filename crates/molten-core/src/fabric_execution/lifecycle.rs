@@ -6,6 +6,7 @@ use crate::no_std_prelude::*;
 const MAX_COMPLETION_ISSUES: usize = 11;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ExecutionLifecycleState {
     Admitted,
     Queued,

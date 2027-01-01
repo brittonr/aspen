@@ -1,5 +1,6 @@
 //! World commit canonical codec/capture-restore shell and typed world diff/merge shell facades.
 
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]

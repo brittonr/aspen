@@ -10,6 +10,7 @@ pub const MAX_FACADE_STATE_TIMEOUT_TICKS: u64 = 1_000_000;
 
 /// The library-level facade profile over the system-extension interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FacadeProfile {
     Service,
     StateMachine,
@@ -37,6 +38,7 @@ impl FacadeProfile {
 
 /// How a state timeout is fenced. A facade never admits an unfenced timer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TimeoutFencing {
     IncarnationAndPhase,
 }
@@ -289,10 +291,7 @@ fn validate_phase_limits(entry: &FacadePhaseEntry, issues: &mut impl VecSink<Fac
                 });
             }
         }
-        (Some(_), None) => issues.push_item(FacadeAdmissionIssue::UnfencedStateTimeout {
-            phase: entry.phase.clone(),
-        }),
-        (None, Some(_)) => issues.push_item(FacadeAdmissionIssue::UnfencedStateTimeout {
+        (Some(_), None) | (None, Some(_)) => issues.push_item(FacadeAdmissionIssue::UnfencedStateTimeout {
             phase: entry.phase.clone(),
         }),
         (None, None) => {}

@@ -8,6 +8,7 @@ mod uncommitted;
 mod unconfigured;
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 pub(super) enum Case {
     Unconfigured,
     MissingCredential,

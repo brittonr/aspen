@@ -66,6 +66,7 @@ pub(super) fn write_new_regular_file(
 
 /// How a staged publication treats an existing destination.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(crate) enum Replacement {
     /// The destination must not exist; an existing file is never overwritten.
     NoReplace,

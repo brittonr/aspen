@@ -15,12 +15,14 @@ pub struct Cli {
 }
 
 #[derive(clap::Subcommand)]
+#[octet::sealed_enum]
 pub enum Command {
     Create(Arguments),
     Authorize(credentials::Arguments),
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, clap::ValueEnum)]
+#[octet::sealed_enum]
 pub enum Profile {
     #[default]
     NativeFixture,

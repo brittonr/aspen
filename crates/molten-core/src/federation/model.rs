@@ -5,6 +5,7 @@ pub const MAX_FEDERATION_ENTRIES: usize = 4096;
 pub const MAX_FEDERATION_PEERS: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RecordPurpose {
     Announcement,
     Inventory,

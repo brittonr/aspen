@@ -3,6 +3,7 @@
 
 /// Wire encoding of a [`RangeBound`].
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum WireRangeBound {
     Unbounded,
     Included {

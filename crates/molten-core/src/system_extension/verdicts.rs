@@ -2,6 +2,7 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum HealthState {
     Unknown,
     Starting,
@@ -27,6 +28,7 @@ impl HealthState {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FailureClass {
     Retryable,
     Fatal,
@@ -48,6 +50,7 @@ impl FailureClass {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SupervisionDecision {
     Restart,
     Quarantine,

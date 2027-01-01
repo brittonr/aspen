@@ -24,6 +24,7 @@ const MAX_SERVICE_DEMAND_RECORDS: usize = 1_024;
 /// The two demand forms. Dependency-gated demand waits for the declared dependencies; force-run
 /// demand bypasses that order only because the record declares it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ServiceDemandKind {
     DependencyGated,
     ForceRun,

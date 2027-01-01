@@ -16,6 +16,7 @@ pub const CLIENT_PHASES: [Command; 6] = [
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Command {
     Start,
     CommitReadSnapshotPartition,
@@ -39,6 +40,7 @@ impl Command {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SemanticControl {
     Healthy,
     DuplicateApplication,

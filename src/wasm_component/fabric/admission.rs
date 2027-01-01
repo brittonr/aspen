@@ -9,6 +9,7 @@ const MAX_SURFACE_ITEMS: usize = 128;
 /// Artifact input presented to `molten.wasm.component.fabric.v1` admission.
 /// Loose non-Mantle bytes are always denied fail-closed.
 #[derive(Clone, Copy, Debug)]
+#[octet::sealed_enum]
 pub enum ArtifactSource<'a> {
     Mantle {
         bundle: &'a super::super::evidence::MantleBundle,

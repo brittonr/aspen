@@ -1,6 +1,7 @@
 type FilePath = std::path::PathBuf;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Command {
     Envelope {
         #[command(subcommand)]
@@ -55,6 +56,7 @@ pub(crate) enum Command {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum EnvelopeCommand {
     Build {
         #[arg(long)]

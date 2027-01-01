@@ -33,6 +33,7 @@ const LOCAL_PEER_RECEIPT_DOMAIN: &[u8] = b"molten.fabric.local-unix-peercred-rec
 
 /// Kernel peer authentication mechanism observed at `accept()` time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum LocalPeerAuthMechanism {
     SoPeerCredOnly,
     SoPeerCredAndPidfd,
@@ -50,6 +51,7 @@ impl LocalPeerAuthMechanism {
 
 /// Enforcement phase for local Aspen fabric transport binding and peer admission.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum LocalTransportEnforcementMode {
     Audit,
     Enforce,
@@ -67,6 +69,7 @@ impl LocalTransportEnforcementMode {
 
 /// Local listener binding class evaluated against [`LocalTransportEnforcementMode`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum LocalListenerBindingKind {
     AfUnixPeerCred,
     LoopbackHttpLegacy,
@@ -125,6 +128,7 @@ pub struct LocalPeerCapabilityBinding {
 
 /// Typed fail-closed denial reasons for `molten.fabric.local-unix-peercred.v1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum LocalPeerCredIssue {
     InvalidProfile,
     InvalidPolicyBounds,

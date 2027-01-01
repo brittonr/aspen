@@ -120,6 +120,7 @@ pub enum FederatedNotification {
 
 /// High-level federated dataspace operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FederatedOperation {
     Assert(FederatedAssertion),
     Retract {

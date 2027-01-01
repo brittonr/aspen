@@ -33,6 +33,7 @@ pub struct DeadlineDecision {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum LeaseConsistency {
     LocalObservationOnly,
     FencedExclusive,

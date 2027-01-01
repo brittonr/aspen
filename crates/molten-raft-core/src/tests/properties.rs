@@ -10,6 +10,7 @@ const NODES: [&str; MAX_STATIC_VOTER_COUNT] = [NODE_A, NODE_B, NODE_C, NODE_D, N
 
 /// One drawn scheduler decision.
 #[derive(Debug, Clone, Copy)]
+#[octet::sealed_enum]
 enum Step {
     ElectionTimeout(usize),
     Lapse(usize),

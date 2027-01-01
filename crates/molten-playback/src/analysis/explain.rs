@@ -96,6 +96,7 @@ pub fn compare_replay_prefix_manifests(
 }
 
 #[derive(Clone, Copy)]
+#[octet::sealed_enum]
 enum ReplayRefVectorKind {
     Turn,
     EffectLog,

@@ -9,6 +9,7 @@ const MAX_INTERFACES: usize = 6;
 
 /// Whether the attribute macro expands as a Fabric actor or a Fabric service.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(crate) enum MacroRole {
     Actor,
     Service,
@@ -16,6 +17,7 @@ pub(crate) enum MacroRole {
 
 /// One of the six closed `aspen:fabric@1.0.0` capability interfaces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(crate) enum InterfaceSpec {
     Dataspace,
     Actor,

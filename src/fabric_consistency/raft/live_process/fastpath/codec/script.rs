@@ -1,6 +1,5 @@
-//! The run configuration every child reads at start and the numbered commands the parent hands
-//! one child at a time, both canonical Preserves files in the run directory. A child applies its
-//! commands strictly in number order and reports the last one applied in its state.
+//! Child run configuration and numbered commands (canonical Preserves files in the run dir);
+//! each child applies commands in strict number order and reports the last applied in its state.
 
 use preserves::ValueImpl as _;
 
@@ -11,6 +10,7 @@ const RUN_FILE: &str = "fastpath-run.preserves";
 
 /// Whether, and how, each child runs the fast-path service beside its replica.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(in super::super) enum Shell {
     /// The supervised service under an admitted loopback-harness decision.
     Admitted,
@@ -84,6 +84,7 @@ pub(in super::super) fn read_config(run_directory: &std::path::Path) -> crate::f
 
 /// When a submission enters the service.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(in super::super) enum When {
     Now,
     /// Once this node leads a new term and its recovery has not resumed the view: the shell must
@@ -117,6 +118,7 @@ impl Put {
 
 /// A child-side switch the scripts flip.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(in super::super) enum Switch {
     /// Drop every base event and fast-path frame this node receives.
     Isolate,
@@ -148,6 +150,7 @@ impl Switch {
 
 /// A fast-path frame a node forges from its own current view, changing exactly one binding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(in super::super) enum Forgery {
     /// One fencing epoch behind the receiver's.
     StaleFencing,
@@ -170,6 +173,7 @@ impl Forgery {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(in super::super) enum Command {
     /// Fire this node's election timeout.
     Campaign,

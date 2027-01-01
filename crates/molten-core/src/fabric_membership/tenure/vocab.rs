@@ -2,6 +2,7 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FencingEnforcement {
     ProcessLocal,
     NodeLocalDurable,
@@ -31,6 +32,7 @@ pub struct FencingProfile {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum AssignmentState {
     Proposed,
     Reserved,
@@ -110,6 +112,7 @@ pub struct RoleAssignment {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum AssignmentCommandKind {
     Reserve,
     Assign,

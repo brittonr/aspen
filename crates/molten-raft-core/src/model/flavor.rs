@@ -27,6 +27,7 @@ pub const POLICY_GATED_DENIED_PRODUCTION_STATUS: &str = "policy-gated-denied-pro
 // r[impl molten.consensus.live_raft_static_voter_counts]
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum RaftEngineProfile {
     /// A static live Raft profile whose voter set is fixed to three or five voters.
     Static(super::StaticVoterCount),

@@ -12,6 +12,7 @@ const MAX_PROGRESS_HORIZON: u64 = 1_000_000;
 
 /// The safety level a result belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SafetyLevel {
     /// One participant's transition from its previous projection.
     Local,
@@ -61,6 +62,7 @@ pub enum CompletenessMode {
 
 /// The projection fields a novelty identity is computed over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum NoveltyField {
     Service,
     Participant,

@@ -12,6 +12,7 @@ pub const MAX_MULTIRAFT_GROUPS: usize = 64;
 
 /// Stable consensus group selector for Aspen's Multi-Raft router.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum MultiRaftGroupId {
     ControlPlane,
     Vault,

@@ -4,6 +4,7 @@ use molten_core::outside_in::*;
 
 /// Why the shell stopped a scenario before its observation phase.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(crate) enum ScenarioStop {
     Budget(BudgetKind),
     StartupFailed(String),

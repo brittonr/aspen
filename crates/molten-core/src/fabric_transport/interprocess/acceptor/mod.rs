@@ -23,6 +23,7 @@ pub struct CrossProcessListenerIdentity {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CrossProcessListenerPhase {
     Planned,
     Starting,
@@ -54,6 +55,7 @@ impl CrossProcessListenerPhase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ListenerDrainReason {
     OperatorRequest,
     Cancellation,
@@ -79,6 +81,7 @@ impl ListenerDrainReason {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ListenerTerminalClass {
     Clean,
     Cancelled,
@@ -154,6 +157,7 @@ impl ListenerReadinessObservation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CrossProcessListenerCommandKind {
     Start,
     MarkReady,

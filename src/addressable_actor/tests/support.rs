@@ -153,6 +153,7 @@ fn extension_phase(phase: ActorPhase) -> molten_core::system_extension::Lifecycl
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub(super) enum CommitMode {
     Apply,
     UnknownBefore,

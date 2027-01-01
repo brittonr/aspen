@@ -12,6 +12,7 @@ pub(crate) struct SourceArgs {
 
 /// Explicit local recording, never a network receiver acknowledgement.
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Command {
     Admit(Roots),
     Commit {

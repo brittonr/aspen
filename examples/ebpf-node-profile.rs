@@ -9,6 +9,8 @@
 //! actual node must still admit /proc/self/exe; authoring cannot mint its opaque token.
 //! Copy neither signing seeds nor raw credentials to an evidence archive. Missing
 //! trust, signed output, closure, explicit policy or exact bytes is a hard failure.
+#![feature(register_tool)]
+#![register_tool(octet)]
 #[path = "ebpf-node-proof/inputs.rs"]
 mod inputs;
 #[path = "ebpf-node-proof/operator.rs"]
@@ -27,6 +29,7 @@ struct Arguments {
 }
 
 #[derive(clap::Subcommand)]
+#[octet::sealed_enum]
 enum Command {
     /// Verify the independently signed real source output; does not admit this process.
     Source(Source),

@@ -4,6 +4,7 @@
 /// What one retained campaign run proves once its content is re-judged: a workload run's fault
 /// mechanism, or a non-workload scenario.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RunKind {
     NoFault,
     ProcessRestart,

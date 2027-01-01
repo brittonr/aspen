@@ -14,6 +14,7 @@ pub const MAX_DAG_DOMAIN_BYTES: usize = 128;
 
 // r[impl molten.dag_sync.model]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum DagEdgeKind {
     Child,
     Dependency,
@@ -98,6 +99,7 @@ impl Default for DagBounds {
 
 // r[impl molten.dag_sync.strategy_profiles]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DagSyncStrategy {
     Full,
     StemFirst,
@@ -206,6 +208,7 @@ pub struct DagResponseObservation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DagSyncDecision {
     Complete,
     Partial,

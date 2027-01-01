@@ -10,6 +10,7 @@ struct DistRefs {
     stale_call_ref: String,
 }
 
+#[octet::sealed_enum]
 enum DistCase {
     Live,
     Disconnected,

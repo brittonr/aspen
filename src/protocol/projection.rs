@@ -96,6 +96,7 @@ struct LocalAction {
 }
 
 /// Global copy work: a node to copy, or a node whose children are the last copied trees.
+#[octet::sealed_enum]
 enum GlobalWork<'a> {
     Enter(&'a Global),
     Comm(GlobalComm),
@@ -103,6 +104,7 @@ enum GlobalWork<'a> {
 }
 
 /// Local copy work: a node to copy, or a node whose children are the last copied trees.
+#[octet::sealed_enum]
 enum LocalWork<'a> {
     Enter(&'a TrellisLocal),
     Action(LocalAction),

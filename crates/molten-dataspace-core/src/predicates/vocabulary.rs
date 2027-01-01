@@ -4,6 +4,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PredicateDecision {
     Pass,
     Deny,
@@ -19,6 +20,7 @@ impl PredicateDecision {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TurnOutcome {
     Committed,
     RolledBack,
@@ -38,6 +40,7 @@ impl TurnOutcome {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RuntimePromiseStatus {
     Pending,
     Resolved,
@@ -63,6 +66,7 @@ impl RuntimePromiseStatus {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RuntimePromiseUseKind {
     ResolvedValue,
     PipelineForward,
@@ -78,6 +82,7 @@ impl RuntimePromiseUseKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RuntimeActormapTransactionOutcome {
     Committed,
     RolledBack,
@@ -93,6 +98,7 @@ impl RuntimeActormapTransactionOutcome {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RuntimeReferenceKind {
     Near,
     Far,
@@ -108,6 +114,7 @@ impl RuntimeReferenceKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RuntimeReferenceCallMode {
     Synchronous,
     Asynchronous,
@@ -123,6 +130,7 @@ impl RuntimeReferenceCallMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RuntimeObjectAuthorityKind {
     Filesystem,
     Network,

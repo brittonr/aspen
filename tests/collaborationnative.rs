@@ -1,3 +1,4 @@
+#![register_tool(octet)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]
 

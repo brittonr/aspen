@@ -36,6 +36,7 @@ pub enum ProbeKey {
 /// The `--probe-key` file: a JSON array of the 32 secret bytes, or a public-key document.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
+#[octet::sealed_enum]
 pub enum ProbeKeyFile {
     Secret([u8; 32]),
     Public(PublicProbeKey),

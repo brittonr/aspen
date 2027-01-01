@@ -47,6 +47,7 @@ pub(crate) struct SearchArgs {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Command {
     List {
         #[arg(long)]

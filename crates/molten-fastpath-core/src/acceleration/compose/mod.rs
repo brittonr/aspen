@@ -138,6 +138,7 @@ pub struct CatalogEntry {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum GroupSelection<'a> {
     Absent,
     /// The group manifest names this descriptor.

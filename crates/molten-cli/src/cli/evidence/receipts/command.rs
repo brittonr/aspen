@@ -1,4 +1,5 @@
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Top {
     List {
         #[arg(long)]
@@ -64,6 +65,7 @@ pub(crate) enum Top {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Test {
     Sign {
         receipt: std::path::PathBuf,
@@ -102,6 +104,7 @@ pub(crate) enum Test {
 }
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Key {
     Import {
         #[arg(long)]

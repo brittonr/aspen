@@ -89,6 +89,7 @@ pub(crate) enum AspenTop {
 /// Production `aspen node` subcommands (excludes all `*Fixture*` commands; `status` is strictly
 /// read-only via `NodeStateView`).
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum AspenNodeCommand {
     /// Initialize a node state root with canonical configuration and identity receipts.
     Init(Box<crate::app::ops::host::command::base::Init>),
@@ -112,6 +113,7 @@ pub(crate) enum AspenNodeCommand {
 
 /// Production `aspen cluster` subcommands (excludes internal harness/fixture runners).
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum AspenClusterCommand {
     /// Initialize a cluster from a bounded `<topology.ncl>` manifest or explicit `--node` flags.
     Init(Box<crate::cli_cluster::ops::args::Init>),
@@ -129,6 +131,7 @@ pub(crate) enum AspenClusterCommand {
 
 /// Production `aspen dataspace` subcommands (typed cells + detached verification, zero fixtures).
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum AspenDataspaceCommand {
     /// Typed cell put/get/recipe/migrate/verify operations.
     Cell {
@@ -146,6 +149,7 @@ pub(crate) enum AspenDataspaceCommand {
 
 /// Production `aspen verify` subcommands.
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum AspenVerifyCommand {
     /// Verify that a listener bind address is explicit unicast (never wildcard or port 0).
     Net(crate::cli_verify::VerifyNetArgs),
@@ -186,6 +190,7 @@ pub(crate) enum AspenVerifyCommand {
 
 /// Production `aspen policy` subcommands.
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum AspenPolicyCommand {
     /// Lower one environment policy of a registration export to canonical packed Preserves.
     ExportProduction {

@@ -12,6 +12,7 @@ const MAX_NODES: usize = MAX_BYTES;
 
 /// Explicit traversal work: visit a JSON node, wrap the last built value as an entry, or close a
 /// container.
+#[octet::sealed_enum]
 enum Task<'a> {
     Visit(&'a serde_json::Value, usize),
     Entry(&'a str),

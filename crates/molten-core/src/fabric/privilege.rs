@@ -6,6 +6,7 @@ use crate::no_std_prelude::*;
 const REQUIRED_SYSTEM_EXTENSION_EVIDENCE_COUNT: usize = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ExtensionTier {
     SandboxedPlugin,
     SystemExtension,
@@ -23,6 +24,7 @@ impl ExtensionTier {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum FabricAuthority {
     PluginHostcall,
     ApplicationServiceUse,
@@ -70,6 +72,7 @@ impl FabricAuthority {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum TierAdmissionEvidence {
     SystemExtensionManifest,
     PolicyPass,
@@ -259,9 +262,7 @@ mod tests {
     fn system_extension_denies_when_lifecycle_evidence_is_missing() {
         let mut request = valid_system_extension_request();
         request.admission_evidence.retain(|evidence| *evidence != TierAdmissionEvidence::LifecycleAdmission);
-
         let issues = validate_extension_tier(&request).expect_err("missing lifecycle admission must deny");
-
         assert_eq!(issues, vec![ExtensionTierIssue::MissingSystemExtensionEvidence(
             TierAdmissionEvidence::LifecycleAdmission
         )]);

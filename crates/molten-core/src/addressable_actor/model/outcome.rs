@@ -8,6 +8,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum ActorDecision {
     Applied,
     DuplicateReplay,
@@ -28,6 +29,7 @@ impl ActorDecision {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum ActorTransitionKind {
     WakeStart,
     WakeDispatch,
@@ -72,6 +74,7 @@ impl ActorTransitionKind {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum ActorEffectIntentKind {
     RestoreCheckpoint,
     StartRuntime,

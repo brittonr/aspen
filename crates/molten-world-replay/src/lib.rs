@@ -1,5 +1,6 @@
 //! World replay shell, canonical records, adapters, and explicit effect ports.
 
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]

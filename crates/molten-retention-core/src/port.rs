@@ -10,6 +10,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum Directory {
     Pins,
     Admissions,

@@ -13,6 +13,7 @@ const REFERENCE_SYSTEM_COUNT: usize = 3;
 const BASE_CAPABILITY_COUNT: usize = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ReferenceSystemKind {
     TransactionalKeyValue,
     ReplicatedLog,
@@ -45,6 +46,7 @@ pub const BASE_REFERENCE_CAPABILITIES: [super::FabricPortClass; BASE_CAPABILITY_
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ReferenceSemantic {
     TransactionIsolation,
     ConflictResolution,
@@ -68,6 +70,7 @@ impl ReferenceSemantic {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SemanticOwner {
     FabricCore,
     SystemExtension,

@@ -61,6 +61,7 @@ pub struct DecodedNodeCacheStats {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum Segment {
     Probation,
     Protected,

@@ -1,5 +1,6 @@
 //! World branch-head claims, detached Artifact Auth verification, and atomic local Redb storage.
 
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]

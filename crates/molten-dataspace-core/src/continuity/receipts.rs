@@ -9,6 +9,7 @@ pub const CONTINUITY_DENIAL_RECEIPT_SCHEMA: &str = "onix.mesh.continuity.denial-
 
 /// Deterministic trigger that caused lease-bound convergent retraction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ContinuityRetractionTrigger {
     OwnerDisconnect,
     GenerationRotation,

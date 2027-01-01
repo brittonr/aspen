@@ -10,6 +10,7 @@ use crate::world_head::WorldBranchId;
 use crate::world_head::WorldHeadPolicyRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldComponentOwner {
     WorldCommit,
     WorldHead,
@@ -35,6 +36,7 @@ impl WorldComponentOwner {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldOperationKind {
     Inspect,
     Checkpoint,
@@ -92,6 +94,7 @@ impl WorldOperationKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldProfileKind {
     Logical,
     Opaque,
@@ -111,6 +114,7 @@ impl WorldProfileKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldProfileStatus {
     Admitted,
     Blocked,
@@ -138,6 +142,7 @@ pub struct WorldProfileCapability {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldExpectedObservationKind {
     Head,
     Policy,

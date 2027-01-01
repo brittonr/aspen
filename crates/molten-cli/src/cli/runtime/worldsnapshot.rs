@@ -24,6 +24,7 @@ use molten_core::world_snapshot::validate_snapshot;
 mod ops;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum WorldSnapshotCommand {
     /// Capture the closed committed-turn runtime-spine image (no authority grant).
     Capture {

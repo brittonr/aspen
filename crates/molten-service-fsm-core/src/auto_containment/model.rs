@@ -65,6 +65,7 @@ pub struct ContainmentAuthorityGrant {
 
 /// Completeness status of the bounded Linux eBPF observation window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum EbpfObservationWindowStatus {
     Complete,
     PartialLossy,
@@ -73,6 +74,7 @@ pub enum EbpfObservationWindowStatus {
 
 /// Classification of the triggering eBPF anomaly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum EbpfContainmentTriggerKind {
     NonStoreExecve,
     TamperedUnitDigestMismatch,
@@ -159,6 +161,7 @@ pub enum ContainmentDecision {
 
 /// Fail-closed policy or structural error for eBPF auto-containment evaluation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum ContainmentPolicyError {
     ProtectedRescueInvariantViolation,
     InvalidPolicyRef,

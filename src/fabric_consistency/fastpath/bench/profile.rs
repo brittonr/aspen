@@ -9,6 +9,7 @@ pub(super) const THRESHOLDS_REF: &str = "loopback-diagnostic-thresholds-v1";
 const SMOKE_ARM_SECONDS: u64 = 120;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(super) enum Arm {
     Base,
     AccelerationDisabled,
@@ -56,6 +57,7 @@ impl Arm {
 /// The mirrored profiles' fault schedule; the Nickel contract also admits `none`, which no
 /// profile selects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(super) enum FaultSchedule {
     MinorityPartition,
 }

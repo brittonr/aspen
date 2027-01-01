@@ -1,3 +1,5 @@
+#![feature(register_tool)]
+#![register_tool(octet)]
 // r[impl molten.project.molten_core_no_std]
 // Library builds without the `std` feature are `#![no_std]` + `alloc`; the unit-test harness keeps
 // the standard library so test-only helpers stay unchanged across both feature profiles.
@@ -6,7 +8,6 @@
 // The no_std build swaps the standard prelude for `core`'s plus the `alloc` items that the standard
 // prelude would otherwise provide, so every module keeps one source form under both profiles and the
 // standalone Octet consumers that mount these modules keep compiling against `std`.
-#![cfg_attr(feature = "nightly-lints", feature(register_tool))]
 #![cfg_attr(feature = "nightly-lints", register_tool(tigerstyle))]
 
 //! Pure Molten boundary cores.

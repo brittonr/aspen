@@ -7,6 +7,7 @@ use crate::no_std_prelude::*;
 
 /// Explanation rule. Each rule refines one validator diagnostic family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ExplanationRule {
     GitLockSourceCoordinate,
     GitLockRevision,
@@ -62,6 +63,7 @@ impl ExplanationRule {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(super) enum RuleShape {
     Drift(DriftRule),
     ArchiveObservationAbsent,

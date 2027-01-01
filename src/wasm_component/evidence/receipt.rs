@@ -3,6 +3,7 @@ mod validation;
 pub const COMPONENT_RECEIPT_SCHEMA: &str = "molten.wasm-component-receipt.v1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Stage {
     Inspection,
     Instantiation,
@@ -26,6 +27,7 @@ impl Stage {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Decision {
     Pass,
     Deny,

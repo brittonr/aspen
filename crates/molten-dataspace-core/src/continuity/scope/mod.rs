@@ -28,6 +28,7 @@ pub const MAX_CONTINUITY_GRANT_TTL_TICKS: u64 = MAX_CONTINUITY_LEASE_TTL_TICKS;
 /// Aspen validates ONLY the top-level symbol label and canonical Preserves shape bounds; it never
 /// parses clipboard MIME payloads, compositor window geometry, Wayland surfaces, or UI internals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ContinuityAssertionKind {
     ClipboardAssertion,
     ConvergenceAssertion,

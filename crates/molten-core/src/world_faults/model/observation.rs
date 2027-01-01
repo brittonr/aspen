@@ -73,6 +73,7 @@ pub struct ConcurrentOperationObservation {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ConformanceDisposition {
     Passed,
     Failed,
@@ -102,6 +103,7 @@ pub struct WorldFaultConformanceResult {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum UnsupportedReason {
     IndependentWitnessOwnerUnavailable,
     PhysicalFailureProfileNotExercised,
@@ -124,6 +126,7 @@ pub struct UnsupportedConformanceRow {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldFaultNonClaim {
     UniversalCrashSafety,
     PhysicalPowerLossCoverage,

@@ -1,3 +1,5 @@
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 //! Read-only live observability terminal UI and offline deterministic time-travel debugger for

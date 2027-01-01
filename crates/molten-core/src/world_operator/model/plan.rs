@@ -8,6 +8,7 @@ use crate::world_head::WorldBranchId;
 use crate::world_head::WorldHeadPolicyRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldWorkflowBlockerCode {
     ProfileBlocked,
     ProfileUnsupported,
@@ -66,6 +67,7 @@ pub struct WorldWorkflowBlocker {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WorldOperationPlanState {
     Ready,
     Blocked,

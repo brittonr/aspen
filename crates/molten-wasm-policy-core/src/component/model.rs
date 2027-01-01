@@ -13,6 +13,7 @@ pub use crate::refs::valid_ref_collection;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum EvidenceScope {
     Production,
     TestOnly,
@@ -29,6 +30,7 @@ impl EvidenceScope {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum ArtifactKind {
     CoreModule,
     Component,
@@ -45,6 +47,7 @@ impl ArtifactKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum RequestedExecutionProfile {
     LegacyCoreV1,
     ComponentV1,
@@ -75,6 +78,7 @@ impl RequestedExecutionProfile {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum Consumer {
     Actor,
     SystemExtension,
@@ -91,6 +95,7 @@ impl Consumer {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum GrowthStrategy {
     Fixed,
     Dynamic,

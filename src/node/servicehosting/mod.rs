@@ -28,6 +28,7 @@ pub trait AuthorityPort {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RuntimeAction {
     Start,
     Stop,
@@ -138,6 +139,7 @@ pub struct MigratedWorkInput {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WorkState {
     Pending,
     Claimed,

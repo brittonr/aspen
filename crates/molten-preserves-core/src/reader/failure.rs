@@ -2,6 +2,7 @@
 
 /// Why a packed input was rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DecodeError {
     InputTooLarge {
         limit: u64,
@@ -37,6 +38,7 @@ pub enum DecodeError {
 /// The kind of rejection: a configured ceiling, bytes no Preserves reader accepts, or parseable
 /// bytes that differ from the canonical encoding of the value they denote.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DecodeErrorClass {
     Limit,
     Malformed,

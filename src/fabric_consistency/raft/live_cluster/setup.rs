@@ -22,6 +22,7 @@ const LIVE_DURABLE_LOG_RECORDS: u64 = 128;
 const FASTPATH_DURABLE_LOG_RECORDS: u64 = 1_024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum NodeStartupMode {
     Fresh,
     Recover,

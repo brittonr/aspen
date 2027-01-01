@@ -1,3 +1,5 @@
+#![feature(register_tool)]
+#![register_tool(octet)]
 #[path = "servicehostcohort/mod.rs"]
 mod authoring;
 
