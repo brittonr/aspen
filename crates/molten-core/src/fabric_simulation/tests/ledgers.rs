@@ -35,14 +35,14 @@ fn replicated_log_reference_engine_enforces_offsets_and_retention_boundary() {
     });
     let appended = apply_reference_operation(&state, &append).expect("append");
     let invalid_retention = ReferenceServiceOperation::ReplicatedLog(ReplicatedLogOperation::RetainFrom {
-        offset: FIRST_LOG_OFFSET,
+        sequence: FIRST_LOG_OFFSET,
     });
     let denied = apply_reference_operation(&appended.next, &invalid_retention)
         .expect_err("retention before replication must deny");
     let replicated = apply_reference_operation(
         &appended.next,
         &ReferenceServiceOperation::ReplicatedLog(ReplicatedLogOperation::ReplicateThrough {
-            offset: FIRST_REPLICATED_OFFSET,
+            sequence: FIRST_REPLICATED_OFFSET,
         }),
     )
     .expect("replication");

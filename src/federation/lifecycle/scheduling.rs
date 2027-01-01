@@ -54,7 +54,7 @@ pub fn tick<T: crate::fabric_time::TimerClockAdapter, P: InventoryPort>(
         }
     }
     let next = now
-        .checked_add(service.manifest.bounds().query_interval)
+        .checked_add(service.manifest.bounds().query_cadence_ticks)
         .ok_or_else(|| invalid("periodic tick overflow"))?;
     let value = crate::codec::record("federation-schedule-v1", vec![
         crate::codec::string(service.manifest.manifest_ref()),

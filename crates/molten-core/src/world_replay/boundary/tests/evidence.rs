@@ -6,7 +6,7 @@ use crate::no_std_prelude::*;
 fn identity(label: &str) -> PlaybackTraceMemberIdentity {
     PlaybackTraceMemberIdentity {
         content_ref: digest(label),
-        byte_length: 64,
+        length_bytes: 64,
     }
 }
 

@@ -27,9 +27,9 @@ pub struct RootExecution {
 pub fn manifest_descriptor(manifest: &crate::blocks::ChunkManifest) -> ContentManifestDescriptor {
     ContentManifestDescriptor {
         manifest_ref: manifest.manifest_ref.clone(),
-        total_length: manifest.total_len,
+        total_length_bytes: manifest.total_len,
         chunker: manifest.chunker.clone(),
-        chunk_size: manifest.chunk_size,
+        chunk_size_bytes: manifest.chunk_size,
         metadata_ref: manifest.metadata_ref.clone(),
         policy_refs: sorted_refs(manifest.policy_refs.clone()),
         evidence_refs: sorted_refs(manifest.evidence_refs.clone()),
@@ -39,7 +39,7 @@ pub fn manifest_descriptor(manifest: &crate::blocks::ChunkManifest) -> ContentMa
             .enumerate()
             .map(|(position, chunk)| ContentChunkDescriptor {
                 chunk_ref: chunk.chunk_ref.clone(),
-                length: chunk.length,
+                length_bytes: chunk.length,
                 position,
                 transform: chunk.transforms.ordering.clone(),
             })
@@ -74,7 +74,7 @@ pub fn execute_stream_put(input: StreamPutInput<'_>) -> crate::failures::Result<
     let preflight = preflight_content_operation(profile, expected_manifest, command, 0, 0);
     require_accepted("local content put", &preflight)?;
     verify_source_bytes(expected_manifest, bytes)?;
-    let put = crate::blocks::put_bytes_with_root(root, object_kind, bytes, expected_manifest.chunk_size)?;
+    let put = crate::blocks::put_bytes_with_root(root, object_kind, bytes, expected_manifest.chunk_size_bytes)?;
     if put.manifest_ref != expected_manifest.manifest_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "local put result does not match expected canonical manifest identity",
@@ -92,7 +92,7 @@ pub fn execute_stream_put(input: StreamPutInput<'_>) -> crate::failures::Result<
         sequence: 0,
         terminal: ContentTerminal::Durable,
         chunk_ref: None,
-        observed_bytes: manifest.total_length,
+        observed_bytes: manifest.total_length_bytes,
         failure: None,
         evidence_refs: &manifest.evidence_refs,
     });
@@ -140,7 +140,7 @@ pub fn execute_stream_get(
             chunk_ref: chunk.chunk_ref.clone(),
             position,
             observed_content_ref,
-            observed_length: u64::try_from(bytes.len())
+            observed_length_bytes: u64::try_from(bytes.len())
                 .map_err(|_| crate::failures::Failure::invalid_harness("content chunk length does not fit u64"))?,
         };
         state = apply_chunk_observation(profile, &manifest, &state, &observation)
@@ -150,7 +150,7 @@ pub fn execute_stream_get(
             sequence,
             terminal: state.terminal,
             chunk_ref: Some(chunk.chunk_ref.clone()),
-            observed_bytes: observation.observed_length,
+            observed_bytes: observation.observed_length_bytes,
             failure: None,
             evidence_refs: &source_manifest.evidence_refs,
         });
@@ -194,8 +194,9 @@ pub fn execute_verified_range(
     let range = command
         .range
         .ok_or_else(|| crate::failures::Failure::invalid_harness("local range command lacks range"))?;
-    let read = crate::blocks::range_read_with_root(root, &manifest.manifest_ref, range.offset, range.length)?;
-    if u64::try_from(read.bytes.len()).ok() != Some(range.length) {
+    let read =
+        crate::blocks::range_read_with_root(root, &manifest.manifest_ref, range.offset_bytes, range.length_bytes)?;
+    if u64::try_from(read.bytes.len()).ok() != Some(range.length_bytes) {
         return Err(crate::failures::Failure::invalid_harness("verified range adapter returned unexpected length"));
     }
     Ok(read.bytes)
@@ -232,13 +233,13 @@ pub(crate) fn backend_hint_ref(class: ContentAdapterClass, backend_label: &str) 
 }
 
 fn verify_source_bytes(manifest: &ContentManifestDescriptor, bytes: &[u8]) -> crate::failures::Result<()> {
-    if u64::try_from(bytes.len()).ok() != Some(manifest.total_length) {
+    if u64::try_from(bytes.len()).ok() != Some(manifest.total_length_bytes) {
         return Err(crate::failures::Failure::invalid_harness("put source length does not match expected manifest"));
     }
-    let chunk_size = usize::try_from(manifest.chunk_size)
+    let chunk_size = usize::try_from(manifest.chunk_size_bytes)
         .map_err(|_| crate::failures::Failure::invalid_harness("put chunk size does not fit usize"))?;
     for (descriptor, chunk_bytes) in manifest.chunks.iter().zip(bytes.chunks(chunk_size)) {
-        if u64::try_from(chunk_bytes.len()).ok() != Some(descriptor.length)
+        if u64::try_from(chunk_bytes.len()).ok() != Some(descriptor.length_bytes)
             || crate::blocks::hash_chunk(chunk_bytes, chunk_size) != descriptor.chunk_ref
         {
             return Err(crate::failures::Failure::invalid_harness("put source chunk does not match expected manifest"));

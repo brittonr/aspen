@@ -131,7 +131,7 @@ pub(crate) fn record(
         observation_ref: String::new(),
         outcome: PlaybackSightingOutcome::Result {
             result_ref: super::fixture::digest(&format!("{}-result", slot.operation_id)),
-            byte_length: 32,
+            length_bytes: 32,
         },
         slot,
         protection,

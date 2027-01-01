@@ -59,7 +59,7 @@ fn descriptor(kind: TimeProfileKind) -> TimeProfileDescriptor {
         profile_ref: reference('a'),
         kind,
         supported_domains: REQUIRED_TIME_DOMAINS.to_vec(),
-        max_duration_ticks: PROFILE_LIMIT,
+        max_span_ticks: PROFILE_LIMIT,
         max_uncertainty_ticks: PROFILE_LIMIT,
         max_timers: PROFILE_LIMIT,
         max_runnables: PROFILE_LIMIT,

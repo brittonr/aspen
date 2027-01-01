@@ -120,36 +120,8 @@ impl<D: ReferenceDomain> CanonicalRef<D> {
     }
 }
 
-macro_rules! domains {
-    ($(($marker:ident, $alias:ident, $name:literal, $family:ident)),+ $(,)?) => {
-        $(
-            #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-            pub enum $marker {}
-            impl ReferenceDomain for $marker {
-                const NAME: &'static str = $name;
-            }
-            pub type $alias = $family<$marker>;
-        )+
-    };
-}
-
-domains!(
-    (PrincipalDomain, PrincipalRef, "principal", EntityRef),
-    (NodeDomain, PageRef, "node", EntityRef),
-    (ActorDomain, ActorRef, "actor", EntityRef),
-    (ServiceDomain, ServiceRef, "service", EntityRef),
-    (SessionDomain, SessionRef, "session", EntityRef),
-    (AuthorityContextDomain, AuthorityContextRef, "authority-context", EntityRef),
-    (DelegationDomain, DelegationRef, "delegation", CanonicalRef),
-    (RevocationDomain, RevocationRef, "revocation", CanonicalRef),
-    (KeyDomain, KeyRef, "key", CanonicalRef),
-    (PolicyDomain, PolicyRef, "policy", CanonicalRef),
-    (ResourceDomain, ResourceRef, "resource", CanonicalRef),
-    (EvidenceDomain, EvidenceRef, "evidence", CanonicalRef),
-    (ArtifactDomain, ArtifactRef, "artifact", CanonicalRef),
-    (OperationDomain, OperationRef, "operation", EntityRef),
-    (ReceiptDomain, ReceiptRef, "receipt", CanonicalRef),
-);
+mod domains;
+pub use domains::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
@@ -236,57 +208,10 @@ pub fn admit_reference(role: ReferenceRole, value: &str) -> Result<AdmittedRefer
     Ok(admitted)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AuthorityReferenceSet {
-    pub holder: PrincipalRef,
-    pub session: SessionRef,
-    pub context: AuthorityContextRef,
-    pub delegation: DelegationRef,
-    pub revocation: RevocationRef,
-    pub key: KeyRef,
-    pub policy: PolicyRef,
-    pub resource: ResourceRef,
-    pub evidence: EvidenceRef,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExecutionReferenceSet {
-    pub node: PageRef,
-    pub actor: ActorRef,
-    pub service: ServiceRef,
-    pub session: SessionRef,
-    pub operation: OperationRef,
-    pub resource: ResourceRef,
-}
-
-// r[impl molten.authority.nominal_references.artifact_core.distinct]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ArtifactReferenceSet {
-    pub artifact: ArtifactRef,
-    pub evidence: EvidenceRef,
-    pub operation: OperationRef,
-    pub receipt: ReceiptRef,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HistoricalReferenceSet {
-    pub artifact: ArtifactRef,
-    pub evidence: EvidenceRef,
-    pub receipt: ReceiptRef,
-    pub current_authority: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AuthorityDecision {
-    Allow,
-    Deny,
-}
-
 mod checks;
+mod sets;
 #[cfg(test)]
 mod tests;
 
-pub use checks::AuthorityState;
-pub use checks::decide_authority;
-pub use checks::historical_replay_is_evidence_only;
-pub use checks::require_session;
+pub use checks::*;
+pub use sets::*;

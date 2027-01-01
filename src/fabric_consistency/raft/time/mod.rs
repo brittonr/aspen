@@ -226,7 +226,7 @@ fn validate_configuration(config: &TokioReplicaConfig) -> crate::failures::Resul
             "Tokio Raft time bounds require heartbeat < election minimum <= election maximum",
         ));
     }
-    if config.election_max_ticks > config.profile.max_duration_ticks {
+    if config.election_max_ticks > config.profile.max_span_ticks {
         return Err(crate::failures::Failure::invalid_harness(
             "Tokio Raft election bound exceeds the admitted time profile",
         ));

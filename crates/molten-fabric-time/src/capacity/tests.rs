@@ -16,7 +16,7 @@ fn profile() -> molten_core::fabric_time::AdmittedTimeProfile {
         profile_ref: format!("blake3:{}", "a".repeat(BLAKE3_HEX_LEN)),
         kind: molten_core::fabric_time::TimeProfileKind::DeterministicSimulation,
         supported_domains: molten_core::fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
-        max_duration_ticks: PROFILE_LIMIT,
+        max_span_ticks: PROFILE_LIMIT,
         max_uncertainty_ticks: PROFILE_LIMIT,
         max_timers: PROFILE_LIMIT,
         max_runnables: RUNNABLE_LIMIT,

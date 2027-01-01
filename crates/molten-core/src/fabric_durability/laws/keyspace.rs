@@ -78,7 +78,7 @@ pub fn apply_atomic_batch(
 
 // r[impl molten.fabric_durability.ordered_store]
 pub fn scan_ordered(state: &DurableState, request: &OrderedScanRequest) -> Result<OrderedScanPage, DurabilityIssue> {
-    if request.limit == 0 {
+    if request.max_entries == 0 {
         return Err(DurabilityIssue::ZeroLimit("scan-limit"));
     }
     if let (Some(start), Some(end)) = (&request.start_inclusive, &request.end_exclusive)
@@ -86,14 +86,14 @@ pub fn scan_ordered(state: &DurableState, request: &OrderedScanRequest) -> Resul
     {
         return Err(DurabilityIssue::KeyRangeInvalid);
     }
-    let limit = usize::try_from(request.limit).map_err(|_| DurabilityIssue::CollectionLimitExceeded)?;
+    let max_entries = usize::try_from(request.max_entries).map_err(|_| DurabilityIssue::CollectionLimitExceeded)?;
     let start = request.start_inclusive.as_ref().map_or(core::ops::Bound::Unbounded, core::ops::Bound::Included);
     let end = request.end_exclusive.as_ref().map_or(core::ops::Bound::Unbounded, core::ops::Bound::Excluded);
     // The page never holds more entries than the store does.
-    let mut entries = Vec::with_capacity(limit.min(state.ordered.len()));
+    let mut entries = Vec::with_capacity(max_entries.min(state.ordered.len()));
     let mut continuation = None;
     for (key, value) in state.ordered.range::<Vec<u8>, _>((start, end)) {
-        if entries.len() == limit {
+        if entries.len() == max_entries {
             continuation = Some(key.clone());
             break;
         }

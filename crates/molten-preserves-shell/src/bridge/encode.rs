@@ -3,7 +3,7 @@
 /// Drives the kernel's `CanonicalWriter` from `preserves::Writer` events: `IOValue` walks its own
 /// tree by reference, so canonical encoding copies each atom payload once and builds no second
 /// tree. Annotations are not written.
-struct KernelWriter(molten_preserves_core::incremental::CanonicalWriter);
+struct KernelWriter(molten_preserves_core::writer::incremental::CanonicalWriter);
 
 impl preserves::Writer for KernelWriter {
     fn boundary(&mut self, boundary: &preserves::boundary::Type) -> std::io::Result<()> {
@@ -130,7 +130,7 @@ impl preserves::Writer for KernelWriter {
 
 /// Canonical packed bytes of `value`, written by the kernel encoder from the value's own walk.
 pub(crate) fn write_iovalue(value: &super::IoValue) -> super::Result<Vec<u8>> {
-    let mut writer = KernelWriter(molten_preserves_core::incremental::CanonicalWriter::new());
+    let mut writer = KernelWriter(molten_preserves_core::writer::incremental::CanonicalWriter::new());
     value
         .write(&mut writer, &mut preserves::IOValueDomainEncode)
         .map_err(|error| super::Failure::Preserves(error.to_string()))?;

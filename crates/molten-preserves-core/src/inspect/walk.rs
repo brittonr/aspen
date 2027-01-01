@@ -29,7 +29,7 @@ impl<N> OpenFrames<N> {
         }
         if !u64::try_from(self.frames.len()).is_ok_and(|open| open < limits.max_depth) {
             return Err(super::TraversalError::DepthExceeded {
-                limit: limits.max_depth,
+                max_depth: limits.max_depth,
             });
         }
         self.frames.push(children.into_iter());
@@ -97,12 +97,12 @@ where
     budget.visited = budget.visited.checked_add(1).ok_or(super::TraversalError::NodeCountOverflow)?;
     if budget.visited > budget.limits.max_nodes {
         return Err(super::TraversalError::NodesExceeded {
-            limit: budget.limits.max_nodes,
+            max_nodes: budget.limits.max_nodes,
         });
     }
     if !u64::try_from(path.len()).is_ok_and(|depth| depth <= budget.limits.max_depth) {
         return Err(super::TraversalError::DepthExceeded {
-            limit: budget.limits.max_depth,
+            max_depth: budget.limits.max_depth,
         });
     }
     if let Some((kind, token)) = selected_token(node, scope, predicate) {

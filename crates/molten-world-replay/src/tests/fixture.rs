@@ -181,7 +181,7 @@ fn capsule_members(requirements: Vec<PlaybackClosureRequirement>) -> Vec<Playbac
                 codec: member_codec(&roles),
                 object_ref,
                 roles,
-                byte_length: MEMBER_BYTES,
+                length_bytes: MEMBER_BYTES,
                 protection: PlaybackMemberProtection::Public,
             }
         })
@@ -203,6 +203,6 @@ fn transition_input(label: &str) -> PlaybackTransitionInput {
         kind: PlaybackTransitionInputKind::Command,
         input_ref: digest(label),
         schema_ref: digest(&format!("{label}-schema")),
-        byte_length: MEMBER_BYTES,
+        length_bytes: MEMBER_BYTES,
     }
 }

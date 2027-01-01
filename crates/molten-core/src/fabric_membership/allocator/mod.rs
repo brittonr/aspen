@@ -87,12 +87,12 @@ fn search_passes(
     order: SearchOrder,
 ) -> Result<PassesOutcome, Vec<MembershipIssue>> {
     // The number of degraded candidates, capped at the requested replica count.
-    let degraded_limit = (0..request.requirements.replica_count)
+    let max_degraded = (0..request.requirements.replica_count)
         .zip(candidates.iter().filter(|candidate| candidate.degraded))
         .fold(0_u32, |count, _| count.saturating_add(1));
     let mut partial_selection = Vec::new();
-    for degraded_budget in 0..=degraded_limit {
-        let is_final_pass = degraded_budget == degraded_limit;
+    for degraded_budget in 0..=max_degraded {
+        let is_final_pass = degraded_budget == max_degraded;
         // A pass stopped by its step bound may leave partial deductions; each pass starts clean.
         let pass_start = residual.clone();
         let mut search = backtrack::PlacementSearch::new(admitted, request, candidates, residual, degraded_budget);

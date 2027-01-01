@@ -13,31 +13,31 @@ pub fn validate_dispatch_rule(policy: &DispatchRule) -> Result<(), Vec<DispatchE
     if policy.schema != DELIVERY_POLICY_SCHEMA || !valid_dispatch_id(&policy.policy_id) {
         issues.push(DispatchError::InvalidPolicy);
     }
-    let has_valid_timeouts = policy.visibility_timeout_ticks > 0
-        && policy.visibility_timeout_ticks <= MAX_DELIVERY_TICKS
+    let has_valid_timeouts = policy.visibility_lease_ticks > 0
+        && policy.visibility_lease_ticks <= MAX_DELIVERY_TICKS
         && policy.dead_letter_retention_ticks > 0
         && policy.dead_letter_retention_ticks <= MAX_DELIVERY_TICKS;
     let has_valid_retries = policy.maximum_attempts > 0
         && policy.maximum_attempts <= MAX_DELIVERY_ATTEMPTS
-        && policy.retry_base_delay_ticks > 0
-        && policy.retry_base_delay_ticks <= policy.retry_maximum_delay_ticks
-        && policy.retry_maximum_delay_ticks <= MAX_DELIVERY_TICKS;
+        && policy.retry_base_backoff_ticks > 0
+        && policy.retry_base_backoff_ticks <= policy.retry_maximum_backoff_ticks
+        && policy.retry_maximum_backoff_ticks <= MAX_DELIVERY_TICKS;
     if !has_valid_timeouts || !has_valid_retries {
         issues.push(DispatchError::InvalidPolicy);
     }
     for capacity in [
-        policy.ready_capacity,
-        policy.in_flight_capacity,
-        policy.retry_capacity,
-        policy.dead_letter_capacity,
+        policy.ready_max_items,
+        policy.in_flight_max_items,
+        policy.retry_max_items,
+        policy.dead_letter_max_items,
     ] {
         if capacity == 0 || capacity > MAX_DELIVERY_COLLECTION_ITEMS {
             issues.push(DispatchError::InvalidPolicy);
         }
     }
     let has_valid_metadata =
-        policy.metadata_byte_limit > 0 && policy.metadata_byte_limit <= MAX_DELIVERY_METADATA_BYTES;
-    let has_valid_status = policy.status_item_limit > 0 && policy.status_item_limit <= MAX_DELIVERY_STATUS_ITEMS;
+        policy.metadata_limit_bytes > 0 && policy.metadata_limit_bytes <= MAX_DELIVERY_METADATA_BYTES;
+    let has_valid_status = policy.status_max_items > 0 && policy.status_max_items <= MAX_DELIVERY_STATUS_ITEMS;
     if !has_valid_metadata || !has_valid_status {
         issues.push(DispatchError::InvalidPolicy);
     }
@@ -180,8 +180,8 @@ pub(crate) fn valid_failure_class(value: &str) -> bool {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_'))
 }
 
-fn exceeds_bound(length: usize, maximum: u32) -> bool {
-    u32::try_from(length).map_or(true, |length| length > maximum)
+fn exceeds_bound(count: usize, maximum: u32) -> bool {
+    u32::try_from(count).map_or(true, |count| count > maximum)
 }
 
 fn finish_validation(mut issues: Vec<DispatchError>) -> Result<(), Vec<DispatchError>> {

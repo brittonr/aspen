@@ -87,7 +87,7 @@ pub(super) fn profile_value(profile: &super::AdmittedTimeProfile) -> preserves::
         field("declared-profile-ref", molten_preserves_shell::string(&profile.profile_ref)),
         field("kind", molten_preserves_shell::string(profile.kind.as_str())),
         field("domains", strings_value(profile.supported_domains.iter().map(|domain| domain.as_str()))),
-        field("max-duration-ticks", molten_preserves_shell::u64_value(profile.max_duration_ticks)),
+        field("max-duration-ticks", molten_preserves_shell::u64_value(profile.max_span_ticks)),
         field("max-uncertainty-ticks", molten_preserves_shell::u64_value(profile.max_uncertainty_ticks)),
         field("max-timers", molten_preserves_shell::u64_value(profile.max_timers)),
         field("max-runnables", molten_preserves_shell::u64_value(profile.max_runnables)),

@@ -96,14 +96,14 @@ pub fn validate_protocol_descriptor(
     validate_token("extension-id", &descriptor.extension_id, &mut issues);
     validate_token("service-id", &descriptor.service_id, &mut issues);
     validate_positive("generation", descriptor.generation, &mut issues);
-    validate_positive("listener-limit", descriptor.listener_limit, &mut issues);
+    validate_positive("listener-limit", descriptor.max_listeners, &mut issues);
     validate_unique("requested-capabilities", &descriptor.requested_capabilities, &mut issues);
     validate_ref("registration-authority-ref", &descriptor.registration_authority_ref, &mut issues);
     validate_ref("descriptor-profile-ref", &descriptor.profile_ref, &mut issues);
     if descriptor.profile_ref != profile.profile_ref {
         issues.push(TransportIssue::ProfileMismatch);
     }
-    if descriptor.listener_limit > profile.limits.max_listeners {
+    if descriptor.max_listeners > profile.limits.max_listeners {
         issues.push(TransportIssue::ListenerLimitExceeded);
     }
     for capability in &descriptor.requested_capabilities {

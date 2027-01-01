@@ -52,10 +52,10 @@ pub(super) async fn verify_located_chunk<'a>(
         position: descriptor.position,
         observed_content_ref: crate::blocks::hash_chunk(
             &bytes,
-            usize::try_from(publication.manifest.chunk_size)
+            usize::try_from(publication.manifest.chunk_size_bytes)
                 .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh chunk size does not fit usize"))?,
         ),
-        observed_length: u64::try_from(bytes.len())
+        observed_length_bytes: u64::try_from(bytes.len())
             .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh chunk length does not fit u64"))?,
     };
     match apply_chunk_observation(profile, &publication.manifest, state, &observation) {

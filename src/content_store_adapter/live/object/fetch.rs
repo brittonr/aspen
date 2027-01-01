@@ -39,7 +39,8 @@ pub async fn publish_object_chunks(
     if !issues.is_empty() {
         return Err(crate::failures::Failure::invalid_harness(format!("object-storage manifest denied: {issues:?}")));
     }
-    if manifest.total_length > profile.bounds.max_total_bytes || manifest.chunks.len() > profile.bounds.max_chunk_count
+    if manifest.total_length_bytes > profile.bounds.max_total_bytes
+        || manifest.chunks.len() > profile.bounds.max_chunk_count
     {
         return Err(crate::failures::Failure::invalid_harness("object-storage publication exceeds adapter bounds"));
     }
@@ -110,9 +111,9 @@ pub async fn fetch_object_chunks(
         let Some(descriptor) = publication.manifest.chunks.get(position) else {
             return terminate(profile, publication, command, state, events, verified_chunks);
         };
-        let chunk_size = usize::try_from(publication.manifest.chunk_size)
+        let chunk_size = usize::try_from(publication.manifest.chunk_size_bytes)
             .map_err(|_| crate::failures::Failure::invalid_harness("object-storage chunk size does not fit usize"))?;
-        let bytes = match client.get_chunk(key, &descriptor.chunk_ref, chunk_size, descriptor.length).await {
+        let bytes = match client.get_chunk(key, &descriptor.chunk_ref, chunk_size, descriptor.length_bytes).await {
             Ok(bytes) => bytes,
             Err(failure) => {
                 state =
@@ -120,13 +121,13 @@ pub async fn fetch_object_chunks(
                 return terminate(profile, publication, command, state, events, verified_chunks);
             }
         };
-        if bytes.len() as u64 != descriptor.length
+        if bytes.len() as u64 != descriptor.length_bytes
             || crate::blocks::hash_chunk(&bytes, chunk_size) != descriptor.chunk_ref
         {
             state = classify_content_failure(
                 profile,
                 &state,
-                if bytes.len() as u64 != descriptor.length {
+                if bytes.len() as u64 != descriptor.length_bytes {
                     ContentFailure::TruncatedChunk
                 } else {
                     ContentFailure::CorruptChunk
@@ -145,7 +146,7 @@ pub async fn fetch_object_chunks(
             chunk_ref: descriptor.chunk_ref.clone(),
             position: descriptor.position,
             observed_content_ref: crate::blocks::hash_chunk(&bytes, chunk_size),
-            observed_length,
+            observed_length_bytes: observed_length,
         };
         match apply_chunk_observation(profile, &publication.manifest, &state, &observation) {
             Ok(next) => {

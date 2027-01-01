@@ -30,7 +30,7 @@ pub async fn execute_object_put(
     }
     let mut state = begin_partial_state(profile, &publication.manifest, command, generation, retained)
         .map_err(|issues| crate::failures::Failure::invalid_harness(format!("object put state denied: {issues:?}")))?;
-    let chunk_size = usize::try_from(publication.manifest.chunk_size)
+    let chunk_size = usize::try_from(publication.manifest.chunk_size_bytes)
         .map_err(|_| crate::failures::Failure::invalid_harness("object chunk size exceeds usize"))?;
     let mut events = Vec::new();
     for descriptor in publication.manifest.chunks.iter().skip(state.verified_chunk_refs.len()) {
@@ -42,7 +42,7 @@ pub async fn execute_object_put(
             chunk_ref: descriptor.chunk_ref.clone(),
             position: descriptor.position,
             observed_content_ref: crate::blocks::hash_chunk(bytes, chunk_size),
-            observed_length: bytes.len() as u64,
+            observed_length_bytes: bytes.len() as u64,
         };
         let next = match apply_chunk_observation(profile, &publication.manifest, &state, &observation) {
             Ok(next) => next,
@@ -76,7 +76,7 @@ pub async fn execute_object_put(
                 sequence: observation.sequence,
                 terminal: state.terminal,
                 chunk_ref: Some(descriptor.chunk_ref.clone()),
-                observed_bytes: observation.observed_length,
+                observed_bytes: observation.observed_length_bytes,
                 failure: None,
                 evidence_refs: &publication.manifest.evidence_refs,
             }),

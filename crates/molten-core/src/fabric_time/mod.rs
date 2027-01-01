@@ -26,14 +26,16 @@ pub use quantity::*;
 pub use randomness::*;
 pub use tenure::*;
 
-pub const FABRIC_TIME_PROFILE_SCHEMA: &str = "molten.fabric-time.profile.v1";
-pub const FABRIC_TIME_OBSERVATION_SCHEMA: &str = "molten.fabric-time.observation.v1";
-pub const FABRIC_TIMER_EVENT_SCHEMA: &str = "molten.fabric-time.timer-event.v1";
-pub const FABRIC_SCHEDULER_EVENT_SCHEMA: &str = "molten.fabric-time.scheduler-event.v2";
-/// Entropy events carry the stream's capability reference; v1 entropy evidence did not.
-pub const FABRIC_ENTROPY_EVENT_SCHEMA: &str = "molten.fabric-time.entropy-event.v2";
-pub const FABRIC_DEADLINE_LEASE_SCHEMA: &str = "molten.fabric-time.deadline-lease.v1";
-pub const FABRIC_TIME_RUN_REPORT_SCHEMA: &str = "molten.fabric-time.run-report.v1";
+mod schemas {
+    pub const FABRIC_TIME_PROFILE_SCHEMA: &str = "molten.fabric-time.profile.v1";
+    pub const FABRIC_TIME_OBSERVATION_SCHEMA: &str = "molten.fabric-time.observation.v1";
+    pub const FABRIC_TIMER_EVENT_SCHEMA: &str = "molten.fabric-time.timer-event.v1";
+    pub const FABRIC_SCHEDULER_EVENT_SCHEMA: &str = "molten.fabric-time.scheduler-event.v2";
+    /// Entropy events carry the stream's capability reference; v1 entropy evidence did not.
+    pub const FABRIC_ENTROPY_EVENT_SCHEMA: &str = "molten.fabric-time.entropy-event.v2";
+    pub const FABRIC_DEADLINE_LEASE_SCHEMA: &str = "molten.fabric-time.deadline-lease.v1";
+    pub const FABRIC_TIME_RUN_REPORT_SCHEMA: &str = "molten.fabric-time.run-report.v1";
+}
 
 pub(crate) const MAX_TIME_COLLECTION_ITEMS: usize = 4_096;
 pub(crate) const MAX_TIME_IDENTIFIER_BYTES: usize = 256;
@@ -92,3 +94,5 @@ pub(crate) fn valid_time_ref(value: &str) -> bool {
 pub(crate) fn has_duplicates<T: Ord>(values: &[T]) -> bool {
     crate::shared::has_duplicates(values)
 }
+
+pub use schemas::*;

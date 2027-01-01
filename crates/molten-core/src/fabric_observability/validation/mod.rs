@@ -178,7 +178,7 @@ pub fn validate_adapter_profile(
     if adapter.max_queued_bytes > observation_profile.bounds.max_queued_bytes {
         issues.push(ObservabilityIssue::QueueBoundExceeded);
     }
-    if adapter.timeout_ticks == 0 {
+    if adapter.expiry_ticks == 0 {
         issues.push(ObservabilityIssue::ZeroBound("adapter-timeout-ticks"));
     }
     fields::validate_refs("observation-adapter-evidence-refs", &adapter.evidence_refs, &mut issues);

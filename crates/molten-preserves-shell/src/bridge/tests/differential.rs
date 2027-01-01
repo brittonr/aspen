@@ -24,7 +24,7 @@ fn packed_writer_bytes(value: &super::IoValue, write_annotations: bool) -> Vec<u
 /// varint, so the allocation-free shape preflight (which admits every complete value whose lengths
 /// fit the input) screens edited bytes first.
 fn reference_strict_decode(bytes: &[u8]) -> Option<super::IoValue> {
-    molten_preserves_core::bounds::preflight(bytes, u64::MAX).ok()?;
+    molten_preserves_core::reader::bounds::preflight(bytes, u64::MAX).ok()?;
     let value = preserves::read_iovalue_packed(bytes, false).ok()?;
     (packed_writer_bytes(&value, false) == bytes).then_some(value)
 }
@@ -42,8 +42,8 @@ fn draw_big_integer(tc: &hegel::TestCase) -> super::IoValue {
     } else {
         payload[0] & 0xfe
     };
-    let length = u8::try_from(payload.len()).expect("short payload");
-    let bytes = [&[0xb0, length][..], &payload].concat();
+    let length_bytes = u8::try_from(payload.len()).expect("short payload");
+    let bytes = [&[0xb0, length_bytes][..], &payload].concat();
     preserves::read_iovalue_packed(&bytes, false).expect("minimal big integer")
 }
 

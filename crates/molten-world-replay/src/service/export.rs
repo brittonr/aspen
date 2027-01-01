@@ -78,7 +78,7 @@ fn validate_payload_shape(
     payload: &PlaybackMemberPayload,
     operation: &str,
 ) -> molten_node_host::error::Result<()> {
-    if payload.object_ref != member.object_ref || u64::try_from(payload.bytes.len()).ok() != Some(member.byte_length) {
+    if payload.object_ref != member.object_ref || u64::try_from(payload.bytes.len()).ok() != Some(member.length_bytes) {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "world replay {operation} returned a substituted or overbound member"
         )));

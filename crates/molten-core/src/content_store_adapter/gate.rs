@@ -70,21 +70,21 @@ pub fn required_chunks_for_range(
     manifest: &ContentManifestDescriptor,
     range: ContentRange,
 ) -> Result<Vec<String>, ContentIssue> {
-    if range.length == 0 {
+    if range.length_bytes == 0 {
         return Err(ContentIssue::RangeExceeded);
     }
-    let end = range.offset.checked_add(range.length).ok_or(ContentIssue::ArithmeticOverflow)?;
-    if end > manifest.total_length {
+    let end = range.offset_bytes.checked_add(range.length_bytes).ok_or(ContentIssue::ArithmeticOverflow)?;
+    if end > manifest.total_length_bytes {
         return Err(ContentIssue::RangeExceeded);
     }
-    let mut offset = 0_u64;
+    let mut offset_bytes = 0_u64;
     let mut required = Vec::with_capacity(manifest.chunks.len());
     for chunk in &manifest.chunks {
-        let chunk_end = offset.checked_add(chunk.length).ok_or(ContentIssue::ArithmeticOverflow)?;
-        if ranges_overlap(range.offset, end, offset, chunk_end) {
+        let chunk_end = offset_bytes.checked_add(chunk.length_bytes).ok_or(ContentIssue::ArithmeticOverflow)?;
+        if ranges_overlap(range.offset_bytes, end, offset_bytes, chunk_end) {
             required.push(chunk.chunk_ref.clone());
         }
-        offset = chunk_end;
+        offset_bytes = chunk_end;
     }
     Ok(required)
 }
@@ -127,7 +127,8 @@ fn validate_resources(
     backlog: Backlog,
     issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
 ) {
-    if manifest.total_length > profile.bounds.max_total_bytes || command.expected_bytes > profile.bounds.max_total_bytes
+    if manifest.total_length_bytes > profile.bounds.max_total_bytes
+        || command.expected_bytes > profile.bounds.max_total_bytes
     {
         issues.push_item(ContentIssue::TotalBytesExceeded);
     }
@@ -136,7 +137,7 @@ fn validate_resources(
     {
         issues.push_item(ContentIssue::ChunkCountExceeded);
     }
-    if manifest.chunks.iter().any(|chunk| chunk.length > profile.bounds.max_chunk_bytes) {
+    if manifest.chunks.iter().any(|chunk| chunk.length_bytes > profile.bounds.max_chunk_bytes) {
         issues.push_item(ContentIssue::ChunkBytesExceeded);
     }
     if usize::try_from(backlog.active_operations)
@@ -161,7 +162,7 @@ fn validate_resources(
         issues.push_item(ContentIssue::RetryExceeded);
     }
     if let Some(range) = command.range
-        && range.length > profile.bounds.max_range_bytes
+        && range.length_bytes > profile.bounds.max_range_bytes
     {
         issues.push_item(ContentIssue::RangeExceeded);
     }

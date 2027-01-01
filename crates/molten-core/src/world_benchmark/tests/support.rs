@@ -45,7 +45,7 @@ pub(super) fn logical_profile() -> PerfSpec {
             max_references: 128,
             max_keys: 128,
             max_conflicts: 16,
-            max_duration_nanoseconds: 1_000_000,
+            max_duration_ns: 1_000_000,
             max_peak_memory_bytes: 1_048_576,
         },
         repetitions: REPETITIONS,
@@ -87,9 +87,9 @@ pub(super) fn dataset(profile: &PerfSpec) -> PerfDataset {
 
 pub(super) fn results(plan: &PerfPlan) -> Vec<PerfOutcome> {
     let repetition_count = usize::try_from(plan.repetitions).expect("bounded repetition count");
-    let result_capacity = plan.operations.len().checked_mul(repetition_count).expect("bounded result count");
-    assert!(result_capacity <= MAX_WORLD_BENCHMARK_RESULTS);
-    let mut results = Vec::with_capacity(result_capacity);
+    let expected_results = plan.operations.len().checked_mul(repetition_count).expect("bounded result count");
+    assert!(expected_results <= MAX_WORLD_BENCHMARK_RESULTS);
+    let mut results = Vec::with_capacity(expected_results);
     for repetition in 0..plan.repetitions {
         for operation in &plan.operations {
             let snapshot = (*operation == PerfOperation::SnapshotShare).then(|| PerfSnapshotBinding {

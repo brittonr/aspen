@@ -152,8 +152,8 @@ fn rollout_admission_identity(admission: &LineageRolloutReservationAdmission) ->
 }
 
 fn update_identity_text(hasher: &mut blake3::Hasher, value: &str) -> Result<(), LineageGovDiagnostic> {
-    let length = u64::try_from(value.len()).map_err(|_| LineageGovDiagnostic::InvalidInput)?;
-    hasher.update(&length.to_le_bytes());
+    let len_bytes = u64::try_from(value.len()).map_err(|_| LineageGovDiagnostic::InvalidInput)?;
+    hasher.update(&len_bytes.to_le_bytes());
     hasher.update(value.as_bytes());
     Ok(())
 }

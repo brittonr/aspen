@@ -83,7 +83,7 @@ fn benchmark_receipt() -> PerfReceipt {
             max_references: 1,
             max_keys: 1,
             max_conflicts: 1,
-            max_duration_nanoseconds: 1,
+            max_duration_ns: 1,
             max_peak_memory_bytes: 1,
         },
         results: Vec::new(),

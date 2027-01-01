@@ -245,7 +245,7 @@ fn protocol_descriptor() -> ProtocolDescriptor {
         extension_id: DAG_TRANSPORT_EXTENSION.to_string(),
         service_id: DAG_TRANSPORT_SERVICE.to_string(),
         generation: DAG_TRANSPORT_GENERATION,
-        listener_limit: 1,
+        max_listeners: 1,
         requested_capabilities: vec![TransportCapability::BidirectionalStreams],
         framing: FramingProfile {
             profile_id: "dag-sync-length-delimited-blake3-v1".to_string(),

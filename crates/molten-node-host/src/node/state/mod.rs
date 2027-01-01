@@ -6,17 +6,10 @@ mod namespace;
 mod process;
 pub(crate) mod publication;
 
-pub use authority::DirectoryRoot;
-pub use authority::EntryKind;
-pub use authority::FileHandle;
-pub use authority::FileObservation;
-pub use authority::NamespaceKind;
-pub use locator::RelativePath;
-pub use namespace::Entry;
-pub use namespace::Scope;
-pub use process::Executable;
-pub use process::MAX_EXECUTABLE_BYTES;
-pub use process::Workspace;
+pub use authority::*;
+pub use locator::*;
+pub use namespace::*;
+pub use process::*;
 pub use publication::LeafLock;
 
 const MAX_NODE_STATE_ENTRIES: usize = 100_000;

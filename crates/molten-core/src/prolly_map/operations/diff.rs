@@ -93,8 +93,8 @@ fn merge_sorted_entries(
     max_diff_records: u32,
 ) -> Result<Vec<DiffRecord>, Vec<MerkleError>> {
     let max_records = left_entries.len().saturating_add(right_entries.len());
-    let capacity = usize::try_from(max_diff_records).map_or(max_records, |limit| limit.min(max_records));
-    let mut records = Vec::with_capacity(capacity);
+    let initial_records = usize::try_from(max_diff_records).map_or(max_records, |bound| bound.min(max_records));
+    let mut records = Vec::with_capacity(initial_records);
     let mut left_index = 0_usize;
     let mut right_index = 0_usize;
     while left_index < left_entries.len() || right_index < right_entries.len() {

@@ -127,7 +127,7 @@ fn observed_stream_event(
             sequence: observation.sequence,
             terminal,
             chunk_ref: Some(descriptor.chunk_ref.clone()),
-            observed_bytes: observation.observed_length,
+            observed_bytes: observation.observed_length_bytes,
             failure: None,
             evidence_refs: &input.manifest.evidence_refs,
         }),
@@ -221,7 +221,7 @@ pub(super) fn simulated_chunk_observation<'a>(
     let bytes = chunks.get(&descriptor.chunk_ref).ok_or_else(|| {
         crate::failures::Failure::invalid_harness(format!("simulation lacks chunk {}", descriptor.chunk_ref))
     })?;
-    let manifest_chunk_size = usize::try_from(manifest.chunk_size)
+    let manifest_chunk_size = usize::try_from(manifest.chunk_size_bytes)
         .map_err(|_| crate::failures::Failure::invalid_harness("simulation chunk size does not fit usize"))?;
     let mut observed_ref = crate::blocks::hash_chunk(bytes, manifest_chunk_size);
     let mut observed_length = u64::try_from(bytes.len())
@@ -240,7 +240,7 @@ pub(super) fn simulated_chunk_observation<'a>(
         chunk_ref: descriptor.chunk_ref.clone(),
         position: descriptor.position,
         observed_content_ref: observed_ref,
-        observed_length,
+        observed_length_bytes: observed_length,
     }))
 }
 

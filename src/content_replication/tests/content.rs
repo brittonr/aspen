@@ -168,15 +168,15 @@ fn profile(manifest: &Manifest, class: ContentAdapterClass) -> crate::failures::
 fn descriptor(manifest: &Manifest, chunk_ref: String) -> ContentManifestDescriptor {
     ContentManifestDescriptor {
         manifest_ref: manifest.contents[0].manifest_ref.clone(),
-        total_length: CONTENT_BYTES,
+        total_length_bytes: CONTENT_BYTES,
         chunker: "fixed-v1".to_string(),
-        chunk_size: CONTENT_BYTES,
+        chunk_size_bytes: CONTENT_BYTES,
         metadata_ref: digest('0'),
         policy_refs: vec![manifest.retention_policy_ref.clone()],
         evidence_refs: vec![manifest.evidence_profile_ref.clone()],
         chunks: vec![ContentChunkDescriptor {
             chunk_ref,
-            length: CONTENT_BYTES,
+            length_bytes: CONTENT_BYTES,
             position: 0,
             transform: "identity".to_string(),
         }],

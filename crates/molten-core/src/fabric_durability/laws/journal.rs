@@ -161,14 +161,14 @@ pub fn read_log(state: &DurableState, sequence: u64) -> Option<&LogRecord> {
 }
 
 // r[impl molten.fabric_durability.durable_log]
-pub fn scan_log(state: &DurableState, start_sequence: u64, limit: u64) -> Result<LogScanPage, DurabilityIssue> {
-    if limit == 0 {
+pub fn scan_log(state: &DurableState, start_sequence: u64, max_records: u64) -> Result<LogScanPage, DurabilityIssue> {
+    if max_records == 0 {
         return Err(DurabilityIssue::ZeroLimit("log-scan-limit"));
     }
-    let limit = usize::try_from(limit).map_err(|_| DurabilityIssue::CollectionLimitExceeded)?;
+    let max_records = usize::try_from(max_records).map_err(|_| DurabilityIssue::CollectionLimitExceeded)?;
     // The page never holds more records than the log does.
     let held = state.durable_log.len().saturating_add(state.buffered_log.len());
-    let mut records = Vec::with_capacity(limit.min(held));
+    let mut records = Vec::with_capacity(max_records.min(held));
     let mut continuation = None;
     for record in state
         .durable_log
@@ -176,7 +176,7 @@ pub fn scan_log(state: &DurableState, start_sequence: u64, limit: u64) -> Result
         .chain(state.buffered_log.iter())
         .filter(|record| record.sequence >= start_sequence)
     {
-        if records.len() == limit {
+        if records.len() == max_records {
             continuation = Some(record.sequence);
             break;
         }

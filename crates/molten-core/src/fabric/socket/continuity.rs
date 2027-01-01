@@ -7,52 +7,51 @@
 #[path = "continuity/catalog.rs"]
 mod catalog;
 
-pub use catalog::build_continuity_port_registry;
-pub use catalog::continuity_port_requirement;
-pub use catalog::continuity_port_wire_spec;
-pub use catalog::default_continuity_workspace_port_descriptors;
+pub use catalog::*;
 
 use super::*;
 
-/// Multiplexed `IrohPeerMesh` ALPN carrying all four optional `onix.mesh.*` fabric ports.
-pub const IROH_MESH_POOL_ALPN: &str = "molten/mesh-pool/2";
-/// Reviewed implementation profile name for multiplexed `IrohPeerMesh` Continuity ports.
-pub const CONTINUITY_PORT_PROFILE: &str = "iroh-mesh-pool-v2";
-/// Exact descriptor version required for all four initial Continuity & Workspace fabric ports.
-pub const CONTINUITY_PORT_VERSION: &str = "v1";
+mod ports {
+    /// Multiplexed `IrohPeerMesh` ALPN carrying all four optional `onix.mesh.*` fabric ports.
+    pub const IROH_MESH_POOL_ALPN: &str = "molten/mesh-pool/2";
+    /// Reviewed implementation profile name for multiplexed `IrohPeerMesh` Continuity ports.
+    pub const CONTINUITY_PORT_PROFILE: &str = "iroh-mesh-pool-v2";
+    /// Exact descriptor version required for all four initial Continuity & Workspace fabric ports.
+    pub const CONTINUITY_PORT_VERSION: &str = "v1";
 
-pub const CONTINUITY_DATASPACE_PORT_ID: &str = "onix.mesh.continuity.dataspace.v1";
-pub const MESH_DROP_PORT_ID: &str = "onix.mesh.drop.v1";
-pub const MESH_LEASE_PORT_ID: &str = "onix.mesh.lease.v1";
-pub const MESH_LENS_PORT_ID: &str = "onix.mesh.lens.v1";
+    pub const CONTINUITY_DATASPACE_PORT_ID: &str = "onix.mesh.continuity.dataspace.v1";
+    pub const MESH_DROP_PORT_ID: &str = "onix.mesh.drop.v1";
+    pub const MESH_LEASE_PORT_ID: &str = "onix.mesh.lease.v1";
+    pub const MESH_LENS_PORT_ID: &str = "onix.mesh.lens.v1";
 
-pub const CONTINUITY_WORKSPACE_PORT_IDS: [&str; 4] = [
-    CONTINUITY_DATASPACE_PORT_ID,
-    MESH_DROP_PORT_ID,
-    MESH_LEASE_PORT_ID,
-    MESH_LENS_PORT_ID,
-];
+    pub const CONTINUITY_WORKSPACE_PORT_IDS: [&str; 4] = [
+        CONTINUITY_DATASPACE_PORT_ID,
+        MESH_DROP_PORT_ID,
+        MESH_LEASE_PORT_ID,
+        MESH_LENS_PORT_ID,
+    ];
+}
+mod refs {
+    pub const CONTINUITY_ASSERTION_SCHEMA_REF: &str = "onix.mesh.aspen.assertion.v1";
+    pub const CONTINUITY_SYNC_REQUEST_SCHEMA_REF: &str = "onix.mesh.continuity.sync-request.v1";
+    pub const CONTINUITY_RETRACTION_RECEIPT_SCHEMA_REF: &str = "onix.mesh.continuity.retraction-receipt.v1";
+    pub const MESH_DROP_ENVELOPE_SCHEMA_REF: &str = "onix.mesh.drop.envelope.v1";
+    pub const MESH_DROP_RECEIPT_SCHEMA_REF: &str = "onix.mesh.drop.receipt.v1";
+    pub const MESH_LEASE_REQUEST_SCHEMA_REF: &str = "onix.mesh.lease.request.v1";
+    pub const MESH_LEASE_REVOCATION_SCHEMA_REF: &str = "onix.mesh.lease.revocation.v1";
+    pub const MESH_LEASE_GRANT_RECEIPT_SCHEMA_REF: &str = "onix.mesh.lease.grant-receipt.v1";
+    pub const MESH_LEASE_REVOCATION_RECEIPT_SCHEMA_REF: &str = "onix.mesh.lease.revocation-receipt.v1";
+    pub const MESH_LENS_QUERY_SCHEMA_REF: &str = "onix.mesh.lens.query.v1";
+    pub const MESH_LENS_RESULT_SCHEMA_REF: &str = "onix.mesh.lens.result.v1";
 
-pub const CONTINUITY_ASSERTION_SCHEMA_REF: &str = "onix.mesh.aspen.assertion.v1";
-pub const CONTINUITY_SYNC_REQUEST_SCHEMA_REF: &str = "onix.mesh.continuity.sync-request.v1";
-pub const CONTINUITY_RETRACTION_RECEIPT_SCHEMA_REF: &str = "onix.mesh.continuity.retraction-receipt.v1";
-pub const MESH_DROP_ENVELOPE_SCHEMA_REF: &str = "onix.mesh.drop.envelope.v1";
-pub const MESH_DROP_RECEIPT_SCHEMA_REF: &str = "onix.mesh.drop.receipt.v1";
-pub const MESH_LEASE_REQUEST_SCHEMA_REF: &str = "onix.mesh.lease.request.v1";
-pub const MESH_LEASE_REVOCATION_SCHEMA_REF: &str = "onix.mesh.lease.revocation.v1";
-pub const MESH_LEASE_GRANT_RECEIPT_SCHEMA_REF: &str = "onix.mesh.lease.grant-receipt.v1";
-pub const MESH_LEASE_REVOCATION_RECEIPT_SCHEMA_REF: &str = "onix.mesh.lease.revocation-receipt.v1";
-pub const MESH_LENS_QUERY_SCHEMA_REF: &str = "onix.mesh.lens.query.v1";
-pub const MESH_LENS_RESULT_SCHEMA_REF: &str = "onix.mesh.lens.result.v1";
-
-/// Explicit workload-neutral non-claims attached to every `onix.mesh.*` Continuity fabric port.
-pub const CONTINUITY_WORKLOAD_NEUTRAL_NON_CLAIMS: [&str; 4] = [
-    "no-ui-widgets-in-aspen",
-    "no-wayland-or-compositor-protocols-in-aspen",
-    "no-desktop-or-mobile-workload-semantics-in-aspen",
-    "default-off-requires-explicit-host-policy-opt-in",
-];
-
+    /// Explicit workload-neutral non-claims attached to every `onix.mesh.*` Continuity fabric port.
+    pub const CONTINUITY_WORKLOAD_NEUTRAL_NON_CLAIMS: [&str; 4] = [
+        "no-ui-widgets-in-aspen",
+        "no-wayland-or-compositor-protocols-in-aspen",
+        "no-desktop-or-mobile-workload-semantics-in-aspen",
+        "default-off-requires-explicit-host-policy-opt-in",
+    ];
+}
 /// Bounded canonical packed Preserves framing ceilings enforced before extension delivery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ContinuityFrameCeilings {
@@ -273,3 +272,6 @@ impl ContinuityPortRouter {
         Ok(active)
     }
 }
+
+pub use ports::*;
+pub use refs::*;

@@ -39,7 +39,7 @@ pub(crate) mod tests {
             profile_ref: "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".to_string(),
             kind: super::TimeProfileKind::Live,
             supported_domains: super::REQUIRED_TIME_DOMAINS.to_vec(),
-            max_duration_ticks: 128,
+            max_span_ticks: 128,
             max_uncertainty_ticks: 128,
             max_timers: 128,
             max_runnables: 128,

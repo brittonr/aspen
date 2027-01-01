@@ -12,10 +12,10 @@ pub(super) fn enqueue(
     if contains_item(next, fields.item_ref) {
         return Err(DispatchError::ItemAlreadyExists);
     }
-    if collection_at_capacity(next.ready.len(), input.policy.ready_capacity) {
+    if collection_at_capacity(next.ready.len(), input.policy.ready_max_items) {
         return Err(DispatchError::ReadyCapacityExceeded);
     }
-    if fields.metadata_bytes > input.policy.metadata_byte_limit {
+    if fields.metadata_bytes > input.policy.metadata_limit_bytes {
         return Err(DispatchError::MetadataLimitExceeded);
     }
     let sequence = next.next_sequence;
@@ -47,7 +47,7 @@ pub(super) fn claim(
     request_ref: &str,
     next: &mut DispatchLedger,
 ) -> Result<AppliedStep, DispatchError> {
-    if collection_at_capacity(next.in_flight.len(), input.policy.in_flight_capacity) {
+    if collection_at_capacity(next.in_flight.len(), input.policy.in_flight_max_items) {
         return Err(DispatchError::InFlightCapacityExceeded);
     }
     let item_ref = select_ready_item(next, input.policy.ordering, input.request.logical_tick)?;

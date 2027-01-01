@@ -22,8 +22,8 @@ const SINGLE_AFFECTED_ITEM: u64 = 1;
 
 /// A collection length as `u64`. No Rust target has pointers wider than 64 bits, so the widening is
 /// lossless.
-const fn length_u64(length: usize) -> u64 {
-    length as u64
+const fn length_u64(count: usize) -> u64 {
+    count as u64
 }
 
 fn state_issues(profile: &DurableStateProfile, state: &DurableState) -> Vec<DurabilityIssue> {

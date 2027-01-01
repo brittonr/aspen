@@ -14,8 +14,8 @@ fn input<'a>(profile: &Profile, recorded: &'a [Event]) -> FixtureRetryInput<'a> 
         attempt: SATURATING_ATTEMPT,
         policy: RetryPolicy {
             maximum_attempts: u64::MAX,
-            base_delay_ticks: BASE_DELAY,
-            maximum_delay_ticks: PROFILE_LIMIT,
+            base_backoff_ticks: BASE_DELAY,
+            maximum_backoff_ticks: PROFILE_LIMIT,
             backoff: RetryBackoff::Exponential,
             jitter: RetryJitter::None,
         },

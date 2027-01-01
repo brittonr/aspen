@@ -85,7 +85,7 @@ pub struct PlaybackPodMember {
     pub object_ref: String,
     pub roles: Vec<PlaybackPodMemberRole>,
     pub codec: PlaybackMemberCodec,
-    pub byte_length: u64,
+    pub length_bytes: u64,
     pub protection: PlaybackMemberProtection,
 }
 

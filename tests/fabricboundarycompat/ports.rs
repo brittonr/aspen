@@ -56,7 +56,7 @@ pub fn protocol_descriptor(
         extension_id: "echo-extension".to_string(),
         service_id: "echo-service".to_string(),
         generation: TRANSPORT_GENERATION,
-        listener_limit: 1,
+        max_listeners: 1,
         requested_capabilities: transport_capabilities(),
         framing: molten::fabric_transport::FramingProfile {
             profile_id: "length-delimited-blake3-v1".to_string(),

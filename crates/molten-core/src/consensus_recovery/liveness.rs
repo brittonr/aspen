@@ -17,7 +17,7 @@ pub struct PeerAvailability {
 pub struct VirtualHorizon {
     /// Virtual ticks since the recovery window became stable.
     pub elapsed_ticks: u64,
-    pub limit_ticks: u64,
+    pub max_ticks: u64,
 }
 
 /// The facts recovery progress is evaluated over, for one participant.
@@ -122,7 +122,7 @@ fn progress_outcome(input: &RecoveryProgressInput) -> (ProgressVerdict, Progress
     if !is_available {
         return (ProgressVerdict::Pass, ProgressFinding::GloballyUnavailable);
     }
-    if input.horizon.elapsed_ticks >= input.horizon.limit_ticks {
+    if input.horizon.elapsed_ticks >= input.horizon.max_ticks {
         (ProgressVerdict::Fail, ProgressFinding::MissedAvailableItem)
     } else {
         (ProgressVerdict::NotEvaluated, ProgressFinding::HorizonNotReached)

@@ -7,45 +7,45 @@ pub(super) const LEAF_KIND: u8 = 1;
 pub(super) const INTERNAL_KIND: u8 = 2;
 
 pub(super) fn put_bytes_u16(target: &mut Vec<u8>, bytes: &[u8]) -> Result<(), super::super::MerkleError> {
-    let length =
+    let len_bytes =
         u16::try_from(bytes.len()).map_err(|_| super::super::MerkleError::NodeEncodingMalformed("u16-length"))?;
-    target.extend_from_slice(&length.to_le_bytes());
+    target.extend_from_slice(&len_bytes.to_le_bytes());
     target.extend_from_slice(bytes);
     Ok(())
 }
 
 pub(super) fn put_bytes_u32(target: &mut Vec<u8>, bytes: &[u8]) -> Result<(), super::super::MerkleError> {
-    let length =
+    let len_bytes =
         u32::try_from(bytes.len()).map_err(|_| super::super::MerkleError::NodeEncodingMalformed("u32-length"))?;
-    target.extend_from_slice(&length.to_le_bytes());
+    target.extend_from_slice(&len_bytes.to_le_bytes());
     target.extend_from_slice(bytes);
     Ok(())
 }
 
 pub(super) struct Cursor<'a> {
     bytes: &'a [u8],
-    offset: usize,
+    offset_bytes: usize,
 }
 
 impl<'a> Cursor<'a> {
     pub(super) const fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, offset: 0 }
+        Self { bytes, offset_bytes: 0 }
     }
 
     pub(super) fn remaining(&self) -> usize {
-        self.bytes.len().saturating_sub(self.offset)
+        self.bytes.len().saturating_sub(self.offset_bytes)
     }
 
-    pub(super) fn take(&mut self, length: usize) -> Result<&'a [u8], super::super::MerkleError> {
+    pub(super) fn take(&mut self, count_bytes: usize) -> Result<&'a [u8], super::super::MerkleError> {
         let end = self
-            .offset
-            .checked_add(length)
+            .offset_bytes
+            .checked_add(count_bytes)
             .ok_or(super::super::MerkleError::NodeEncodingMalformed("offset-overflow"))?;
         let value = self
             .bytes
-            .get(self.offset..end)
+            .get(self.offset_bytes..end)
             .ok_or(super::super::MerkleError::NodeEncodingMalformed("truncated"))?;
-        self.offset = end;
+        self.offset_bytes = end;
         Ok(value)
     }
 
@@ -68,14 +68,14 @@ impl<'a> Cursor<'a> {
     }
 
     pub(super) fn bytes_u16(&mut self) -> Result<Vec<u8>, super::super::MerkleError> {
-        let length = usize::from(self.u16()?);
-        self.take(length).map(<[u8]>::to_vec)
+        let len_bytes = usize::from(self.u16()?);
+        self.take(len_bytes).map(<[u8]>::to_vec)
     }
 
     pub(super) fn bytes_u32(&mut self) -> Result<Vec<u8>, super::super::MerkleError> {
-        let length =
+        let len_bytes =
             usize::try_from(self.u32()?).map_err(|_| super::super::MerkleError::NodeEncodingMalformed("usize"))?;
-        self.take(length).map(<[u8]>::to_vec)
+        self.take(len_bytes).map(<[u8]>::to_vec)
     }
 
     pub(super) fn string_u16(&mut self) -> Result<String, super::super::MerkleError> {

@@ -159,7 +159,7 @@ impl ProtocolDescriptorDto {
             extension_id: self.extension_id,
             service_id: self.service_id,
             generation: self.generation,
-            listener_limit: self.listener_limit,
+            max_listeners: self.listener_limit,
             requested_capabilities: super::choices(
                 self.requested_capabilities,
                 &[

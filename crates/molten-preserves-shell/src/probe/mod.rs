@@ -1,76 +1,80 @@
 use super::*;
 
-pub const DEFAULT_STRUCTURAL_SCAN_MAX_NODES: usize = 8_192;
-pub const DEFAULT_STRUCTURAL_SCAN_MAX_DEPTH: usize = 128;
-pub const SENSITIVE_STRUCTURAL_MARKERS: &[&str] = molten_preserves_core::inspect::catalog::SENSITIVE_STRUCTURAL_MARKERS;
-pub const AMBIENT_JOB_TOKENS: &[&str] = molten_preserves_core::inspect::catalog::AMBIENT_JOB_TOKENS;
+mod config {
+    pub const DEFAULT_STRUCTURAL_SCAN_MAX_NODES: usize = 8_192;
+    pub const DEFAULT_STRUCTURAL_SCAN_MAX_DEPTH: usize = 128;
+    pub const SENSITIVE_STRUCTURAL_MARKERS: &[&str] =
+        molten_preserves_core::inspect::catalog::SENSITIVE_STRUCTURAL_MARKERS;
+    pub const AMBIENT_JOB_TOKENS: &[&str] = molten_preserves_core::inspect::catalog::AMBIENT_JOB_TOKENS;
 
-/// The token classes of the kernel walker: record labels, symbols, strings, byte strings (as the
-/// content ref of their bytes), and strings that parse as canonical content refs.
-pub type StructuralTokenKind = molten_preserves_core::inspect::TokenKind;
+    /// The token classes of the kernel walker: record labels, symbols, strings, byte strings (as
+    /// the content ref of their bytes), and strings that parse as canonical content refs.
+    pub type StructuralTokenKind = molten_preserves_core::inspect::TokenKind;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StructuralMatch {
-    pub kind: StructuralTokenKind,
-    pub token: String,
-    pub path: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct StructuralMatch {
+        pub kind: StructuralTokenKind,
+        pub token: String,
+        pub path: Vec<String>,
+    }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct StructuralInspectionScope {
-    pub record_labels: bool,
-    pub symbols: bool,
-    pub strings: bool,
-    pub byte_strings: bool,
-    pub content_refs: bool,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct StructuralInspectionScope {
+        pub record_labels: bool,
+        pub symbols: bool,
+        pub strings: bool,
+        pub byte_strings: bool,
+        pub content_refs: bool,
+    }
 
-impl StructuralInspectionScope {
-    pub const fn structural_markers() -> Self {
-        Self {
-            record_labels: true,
-            symbols: true,
-            strings: false,
-            byte_strings: false,
-            content_refs: false,
+    impl StructuralInspectionScope {
+        pub const fn structural_markers() -> Self {
+            Self {
+                record_labels: true,
+                symbols: true,
+                strings: false,
+                byte_strings: false,
+                content_refs: false,
+            }
+        }
+
+        pub const fn content_refs() -> Self {
+            Self {
+                record_labels: false,
+                symbols: false,
+                strings: false,
+                byte_strings: false,
+                content_refs: true,
+            }
+        }
+
+        pub const fn all() -> Self {
+            Self {
+                record_labels: true,
+                symbols: true,
+                strings: true,
+                byte_strings: true,
+                content_refs: true,
+            }
         }
     }
 
-    pub const fn content_refs() -> Self {
-        Self {
-            record_labels: false,
-            symbols: false,
-            strings: false,
-            byte_strings: false,
-            content_refs: true,
-        }
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct StructuralInspectionLimits {
+        pub max_nodes: usize,
+        pub max_depth: usize,
     }
 
-    pub const fn all() -> Self {
-        Self {
-            record_labels: true,
-            symbols: true,
-            strings: true,
-            byte_strings: true,
-            content_refs: true,
+    impl Default for StructuralInspectionLimits {
+        fn default() -> Self {
+            Self {
+                max_nodes: DEFAULT_STRUCTURAL_SCAN_MAX_NODES,
+                max_depth: DEFAULT_STRUCTURAL_SCAN_MAX_DEPTH,
+            }
         }
     }
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct StructuralInspectionLimits {
-    pub max_nodes: usize,
-    pub max_depth: usize,
-}
-
-impl Default for StructuralInspectionLimits {
-    fn default() -> Self {
-        Self {
-            max_nodes: DEFAULT_STRUCTURAL_SCAN_MAX_NODES,
-            max_depth: DEFAULT_STRUCTURAL_SCAN_MAX_DEPTH,
-        }
-    }
-}
+pub use config::*;
 
 // The structural scan is the kernel walker (`molten_preserves_core::inspect`) driven over `IOValue`
 // nodes by `scan_bridge`: an explicit stack of open containers in preorder, the first match, the

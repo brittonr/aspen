@@ -71,15 +71,15 @@ fn budgets_admit_the_exact_bound_and_deny_one_past() {
     let shallow = crate::inspect::TraversalLimits { max_depth: 3, ..exact };
     assert_eq!(
         crate::inspect::find_match(&value, all, shallow, symbol_needle),
-        Err(crate::inspect::TraversalError::DepthExceeded { limit: 3 })
+        Err(crate::inspect::TraversalError::DepthExceeded { max_depth: 3 })
     );
     let small = crate::inspect::TraversalLimits { max_nodes: 3, ..exact };
     assert_eq!(
         crate::inspect::find_match(&value, all, small, symbol_needle),
-        Err(crate::inspect::TraversalError::NodesExceeded { limit: 3 })
+        Err(crate::inspect::TraversalError::NodesExceeded { max_nodes: 3 })
     );
     assert_eq!(
-        crate::inspect::TraversalError::DepthExceeded { limit: 3 }.to_string(),
+        crate::inspect::TraversalError::DepthExceeded { max_depth: 3 }.to_string(),
         "structural Preserves scan exceeded depth 3"
     );
 }

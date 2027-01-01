@@ -69,7 +69,7 @@ fn unacknowledged_mismatched_and_malformed_observations_fail_closed() {
     ));
 
     let mut malformed = request;
-    malformed.observation_byte_length = 0;
+    malformed.observation_bytes = 0;
     assert!(matches!(
         plan_rollout_sighting_commit(&malformed),
         Err(issues) if issues.contains(&RolloutIssue::ObservationTraceInvalid)
@@ -97,7 +97,7 @@ fn sighting_commit_request() -> RolloutSightingCommitRequest {
         logical_profile_ref: crate::world_commit::SnapshotProfileRef::new(super::reference("logical-profile"))
             .expect("profile ref"),
         observation_schema_ref: super::reference("observation-schema"),
-        observation_byte_length: OBSERVATION_BYTES,
+        observation_bytes: OBSERVATION_BYTES,
     }
 }
 
@@ -123,7 +123,7 @@ fn sighting_commit_rejects_failed_outcome() {
         logical_profile_ref: crate::world_commit::SnapshotProfileRef::new(super::reference("logical-profile"))
             .expect("profile ref"),
         observation_schema_ref: super::reference("observation-schema"),
-        observation_byte_length: OBSERVATION_BYTES,
+        observation_bytes: OBSERVATION_BYTES,
     };
     assert!(matches!(
         plan_rollout_sighting_commit(&request),

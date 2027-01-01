@@ -24,7 +24,7 @@ pub struct PlaybackTraceMemberEvidence {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlaybackTraceMemberIdentity {
     pub content_ref: String,
-    pub byte_length: u64,
+    pub length_bytes: u64,
 }
 
 /// Accept a trace member only by content identity and length. A path, a
@@ -34,9 +34,9 @@ pub fn identify_playback_trace_member(
     evidence: &PlaybackTraceMemberEvidence,
 ) -> Result<PlaybackTraceMemberIdentity, PlaybackEdgeBlocker> {
     match (&evidence.content_ref, evidence.byte_length) {
-        (Some(content_ref), Some(byte_length)) if valid_reference(content_ref) => Ok(PlaybackTraceMemberIdentity {
+        (Some(content_ref), Some(length_bytes)) if valid_reference(content_ref) => Ok(PlaybackTraceMemberIdentity {
             content_ref: content_ref.clone(),
-            byte_length,
+            length_bytes,
         }),
         _ => Err(PlaybackEdgeBlocker::InvalidRecord("unidentified-trace-member")),
     }

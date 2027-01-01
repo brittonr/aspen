@@ -23,7 +23,7 @@ fn progress_input(peers: Vec<PeerAvailability>) -> RecoveryProgressInput {
         is_remote_repair_requested: true,
         horizon: VirtualHorizon {
             elapsed_ticks: 100,
-            limit_ticks: 100,
+            max_ticks: 100,
         },
     }
 }

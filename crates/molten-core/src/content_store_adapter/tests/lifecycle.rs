@@ -19,7 +19,7 @@ fn verification_advances_in_order_and_corruption_never_becomes_available() {
         chunk_ref: manifest.chunks[0].chunk_ref.clone(),
         position: 0,
         observed_content_ref: manifest.chunks[0].chunk_ref.clone(),
-        observed_length: CHUNK_LENGTH,
+        observed_length_bytes: CHUNK_LENGTH,
     };
     let state = apply_chunk_observation(&profile, &manifest, &state, &first).expect("first chunk");
     assert_eq!(state.terminal, ContentTerminal::Streaming);
@@ -50,7 +50,7 @@ fn verified_partial_state_resumes_and_disconnect_is_uncertain() {
         chunk_ref: manifest.chunks[0].chunk_ref.clone(),
         position: 0,
         observed_content_ref: manifest.chunks[0].chunk_ref.clone(),
-        observed_length: CHUNK_LENGTH,
+        observed_length_bytes: CHUNK_LENGTH,
     };
     let partial = apply_chunk_observation(&profile, &manifest, &state, &first).expect("partial");
     let resumed = begin_partial_state(&profile, &manifest, &command, GENERATION_ONE, Some(&partial)).expect("resume");

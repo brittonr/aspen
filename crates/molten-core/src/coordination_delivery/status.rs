@@ -5,7 +5,7 @@ use crate::no_std_prelude::*;
 
 pub struct PhaseProjectionInput<'a> {
     pub policy: &'a DispatchRule,
-    pub requested_limit: u32,
+    pub requested_max_items: u32,
     pub resource_refs: &'a [String],
     pub evidence_refs: &'a [String],
 }
@@ -42,7 +42,7 @@ pub fn project_dispatch_phase(
     state: &DispatchLedger,
     input: &PhaseProjectionInput<'_>,
 ) -> Result<DispatchStatus, DispatchError> {
-    let has_valid_limit = input.requested_limit > 0 && input.requested_limit <= input.policy.status_item_limit;
+    let has_valid_limit = input.requested_max_items > 0 && input.requested_max_items <= input.policy.status_max_items;
     let has_valid_refs = !input.resource_refs.is_empty()
         && !input.evidence_refs.is_empty()
         && input.resource_refs.iter().chain(input.evidence_refs).all(|reference| valid_dispatch_ref(reference));
@@ -67,9 +67,9 @@ pub fn project_dispatch_phase(
             &right.delivery_id,
         ))
     });
-    let requested_limit = usize::try_from(input.requested_limit).map_err(|_| DispatchError::ArithmeticOverflow)?;
-    let is_truncated = active_claims.len() > requested_limit;
-    active_claims.truncate(requested_limit);
+    let requested_max = usize::try_from(input.requested_max_items).map_err(|_| DispatchError::ArithmeticOverflow)?;
+    let is_truncated = active_claims.len() > requested_max;
+    active_claims.truncate(requested_max);
     let retry_count = state.ready.values().filter(|ready| ready.attempts_in_cycle > 0).count();
     let failed_attempt_count =
         state.attempts.values().flatten().filter(|attempt| attempt.outcome != "acknowledged").count();
@@ -100,6 +100,6 @@ pub fn project_dispatch_phase(
     })
 }
 
-fn bounded_count(length: usize) -> Result<u32, DispatchError> {
-    u32::try_from(length).map_err(|_| DispatchError::ArithmeticOverflow)
+fn bounded_count(count: usize) -> Result<u32, DispatchError> {
+    u32::try_from(count).map_err(|_| DispatchError::ArithmeticOverflow)
 }

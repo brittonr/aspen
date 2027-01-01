@@ -13,6 +13,7 @@ type IoValue = preserves::IOValue;
 type Value<T> = preserves::Value<T>;
 type Failure = molten_node_host::error::Failure;
 type Result<T> = molten_node_host::error::Result<T>;
+type ViewError = molten_preserves_core::view::ViewError;
 
 /// The schema-id constants live in the `no_std` kernel; every `preserves_rail::*_SCHEMA` path
 /// resolves through this re-export.

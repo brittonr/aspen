@@ -9,7 +9,7 @@ use crate::no_std_prelude::*;
 #[octet::sealed_enum]
 pub enum PlaybackSightingOutcome {
     /// A result value, identified by content and length.
-    Result { result_ref: String, byte_length: u64 },
+    Result { result_ref: String, length_bytes: u64 },
     /// A typed error class.
     Error { error_class: String },
 }
@@ -17,7 +17,7 @@ pub enum PlaybackSightingOutcome {
 impl PlaybackSightingOutcome {
     pub const fn byte_length(&self) -> u64 {
         match self {
-            Self::Result { byte_length, .. } => *byte_length,
+            Self::Result { length_bytes, .. } => *length_bytes,
             Self::Error { .. } => 0,
         }
     }
@@ -80,7 +80,7 @@ pub enum OpaqueDiagnosticClaim {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpaquePlaybackDiagnostic {
     pub descriptor_ref: String,
-    pub byte_length: u64,
+    pub length_bytes: u64,
     pub cohort_ref: String,
     pub claims: Vec<OpaqueDiagnosticClaim>,
     /// Optional ChaosControl native-process descriptor binding.
@@ -139,11 +139,11 @@ pub fn identify_recorded_playback_sighting(observation: &RecordedPlaybackSightin
     match &observation.outcome {
         PlaybackSightingOutcome::Result {
             result_ref,
-            byte_length,
+            length_bytes,
         } => {
             update_text(&mut hasher, "result")?;
             update_text(&mut hasher, result_ref)?;
-            update_number(&mut hasher, *byte_length);
+            update_number(&mut hasher, *length_bytes);
         }
         PlaybackSightingOutcome::Error { error_class } => {
             update_text(&mut hasher, "error")?;

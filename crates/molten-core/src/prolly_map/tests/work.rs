@@ -23,10 +23,10 @@ fn small_profile() -> MerkleSpec {
     profile
 }
 
-fn small_entry(index: usize, fill: u8, length: usize) -> SemanticEntry {
+fn small_entry(index: usize, fill: u8, value_bytes: usize) -> SemanticEntry {
     SemanticEntry {
         key: format!("k{index:05}").into_bytes(),
-        value: vec![fill; length],
+        value: vec![fill; value_bytes],
     }
 }
 
@@ -43,14 +43,14 @@ fn generated_edits(generator: &mut Generator, entries: &[SemanticEntry]) -> Vec<
     let mut touched = std::collections::BTreeSet::new();
     for _ in 0..count {
         let fill = b'b' + u8::try_from(generator.below(20)).expect("fill");
-        let length = 1 + generator.below(SMALL_VALUE_BYTES * 2);
+        let value_bytes = 1 + generator.below(SMALL_VALUE_BYTES * 2);
         match generator.below(3) {
             0 if !entries.is_empty() => {
                 let entry = &entries[generator.below(entries.len())];
                 if touched.insert(entry.key.clone()) {
                     edits.push(IndexEdit::Update(SemanticEntry {
                         key: entry.key.clone(),
-                        value: vec![fill; length],
+                        value: vec![fill; value_bytes],
                     }));
                 }
             }
@@ -61,7 +61,7 @@ fn generated_edits(generator: &mut Generator, entries: &[SemanticEntry]) -> Vec<
                 }
             }
             _ => {
-                let candidate = small_entry(generator.below(SMALL_ENTRY_COUNT * 2) * 2 + 1, fill, length);
+                let candidate = small_entry(generator.below(SMALL_ENTRY_COUNT * 2) * 2 + 1, fill, value_bytes);
                 let is_present = entries.iter().any(|entry| entry.key == candidate.key);
                 if !is_present && touched.insert(candidate.key.clone()) {
                     edits.push(IndexEdit::Insert(candidate));

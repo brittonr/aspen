@@ -266,9 +266,9 @@ fn derived_reference(context: &str, fields: &[&str]) -> Result<String, Vec<Rollo
 }
 
 fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), Vec<RolloutIssue>> {
-    let length =
+    let len_bytes =
         u64::try_from(value.len()).map_err(|_| vec![RolloutIssue::TransactionalMapping("frame-length".to_string())])?;
-    hasher.update(&length.to_be_bytes());
+    hasher.update(&len_bytes.to_be_bytes());
     hasher.update(value.as_bytes());
     Ok(())
 }

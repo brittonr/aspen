@@ -153,14 +153,14 @@ fn validate_input(
     if value.keyed_values.len() as u64 > u64::from(bounds.max_keys) {
         return Err(super::super::JoinIssue::KeyLimitExceeded);
     }
-    let mut size = 0_u64;
+    let mut total_bytes = 0_u64;
     for (key, bytes) in &value.keyed_values {
-        size = size
+        total_bytes = total_bytes
             .checked_add(key.len() as u64)
             .and_then(|total| total.checked_add(bytes.len() as u64))
             .ok_or(super::super::JoinIssue::ValueLimitExceeded)?;
     }
-    if size > bounds.max_value_bytes {
+    if total_bytes > bounds.max_value_bytes {
         return Err(super::super::JoinIssue::ValueLimitExceeded);
     }
     Ok(())

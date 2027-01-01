@@ -55,7 +55,7 @@ pub fn execute_simulated_put(input: SimulatedStreamInput<'_>) -> crate::failures
                         sequence: observation.sequence,
                         terminal: state.terminal,
                         chunk_ref: Some(descriptor.chunk_ref.clone()),
-                        observed_bytes: observation.observed_length,
+                        observed_bytes: observation.observed_length_bytes,
                         failure: None,
                         evidence_refs: &manifest.evidence_refs,
                     }),

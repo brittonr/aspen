@@ -51,7 +51,7 @@ struct SubscriberSlot {
     subscriber_id: u64,
     kind: ObserveStreamKind,
     grant: super::ObserveGrant,
-    queue_limit: usize,
+    max_frames: usize,
     queue: std::collections::VecDeque<ObserveFrame>,
     evicted: bool,
     terminated: bool,
@@ -101,20 +101,20 @@ impl ObserveStreamHub {
         kind: ObserveStreamKind,
         grant: Option<&super::ObserveGrant>,
         now_ms: u64,
-        queue_limit: u64,
+        max_frames: u64,
     ) -> Result<u64, super::ObserveStreamError> {
         let grant = grant.ok_or(super::ObserveStreamError::MissingGrant)?;
         let _gen = self.fence.verify_grant(grant, kind.required_scope(), now_ms)?;
         let subscriber_id = self.next_subscriber_id;
         self.next_subscriber_id = self.next_subscriber_id.saturating_add(1);
-        let bounded_limit =
-            usize::try_from(queue_limit).unwrap_or(MAX_WATCHER_QUEUE_FRAMES).clamp(1, MAX_WATCHER_QUEUE_FRAMES);
+        let bounded_frames =
+            usize::try_from(max_frames).unwrap_or(MAX_WATCHER_QUEUE_FRAMES).clamp(1, MAX_WATCHER_QUEUE_FRAMES);
         self.subscribers.insert(subscriber_id, SubscriberSlot {
             subscriber_id,
             kind,
             grant: grant.clone(),
-            queue_limit: bounded_limit,
-            queue: std::collections::VecDeque::with_capacity(bounded_limit.min(32)),
+            max_frames: bounded_frames,
+            queue: std::collections::VecDeque::with_capacity(bounded_frames.min(32)),
             evicted: false,
             terminated: false,
         });
@@ -143,7 +143,7 @@ impl ObserveStreamHub {
             if slot.terminated || slot.evicted || &slot.kind != kind {
                 continue;
             }
-            if slot.queue.len() >= slot.queue_limit {
+            if slot.queue.len() >= slot.max_frames {
                 slot.queue.clear();
                 slot.evicted = true;
                 slot.terminated = true;
@@ -177,7 +177,7 @@ impl ObserveStreamHub {
         if slot.evicted {
             return Err(super::ObserveStreamError::SlowWatcherEvicted {
                 subscriber_id,
-                queue_limit: slot.queue_limit,
+                max_frames: slot.max_frames,
             });
         }
         if slot.terminated {

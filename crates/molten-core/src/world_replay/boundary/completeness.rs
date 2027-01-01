@@ -184,8 +184,8 @@ fn sealing_blockers(
     let is_well_formed = match &observation.outcome {
         PlaybackSightingOutcome::Result {
             result_ref,
-            byte_length,
-        } => valid_reference(result_ref) && *byte_length <= MAX_REPLAY_OBSERVATION_BYTES,
+            length_bytes,
+        } => valid_reference(result_ref) && *length_bytes <= MAX_REPLAY_OBSERVATION_BYTES,
         PlaybackSightingOutcome::Error { error_class } => valid_edge_text(error_class),
     };
     let is_slot_well_formed =

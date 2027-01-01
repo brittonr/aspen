@@ -142,7 +142,7 @@ fn validate_bounds(profile: &PerfSpec) -> Vec<PerfIssue> {
         bounds.max_pages == 0,
         bounds.max_references == 0,
         bounds.max_keys == 0,
-        bounds.max_duration_nanoseconds == 0,
+        bounds.max_duration_ns == 0,
         bounds.max_peak_memory_bytes == 0,
     ]
     .contains(&true);

@@ -5,6 +5,10 @@
 //! set elements and dictionary entries sorted by their canonical bytes. The walk keeps an explicit
 //! stack instead of recursing, so encoding depth is bounded only by the value itself.
 
+pub mod incremental {
+    pub use crate::incremental::*;
+}
+
 /// Initial output reservation; most Aspen records encode to a few hundred bytes.
 const INITIAL_CAPACITY: usize = 256;
 
@@ -33,24 +37,26 @@ pub fn encode_canonical(value: &crate::model::PackedValue) -> alloc::vec::Vec<u8
     encoder.output
 }
 
-/// The low seven bits of `length`.
-fn low_seven_bits(length: usize) -> u8 {
-    length.to_le_bytes()[0] & 0x7f
+/// The low seven bits of `length_bytes`.
+fn low_seven_bits(length_bytes: usize) -> u8 {
+    length_bytes.to_le_bytes()[0] & 0x7f
 }
 
 /// Maximum varint width of a 64-bit length.
 const MAX_VARINT_BYTES: usize = 10;
+/// Base-128 continuation threshold for varint length groups.
+const VARINT_CONTINUATION_THRESHOLD: usize = 0x80;
 
-/// The minimal little-endian base-128 varint of `length`, in a stack buffer, and its width.
-fn length_varint(mut length: usize) -> ([u8; MAX_VARINT_BYTES], usize) {
+/// The minimal little-endian base-128 varint of `length_bytes`, in a stack buffer, and its width.
+fn length_varint(mut length_bytes: usize) -> ([u8; MAX_VARINT_BYTES], usize) {
     let mut bytes = [0; MAX_VARINT_BYTES];
     let mut width = 0usize;
-    while length >= 0x80 && width.saturating_add(1) < MAX_VARINT_BYTES {
-        bytes[width] = low_seven_bits(length) | 0x80;
-        length >>= 7;
+    while length_bytes >= VARINT_CONTINUATION_THRESHOLD && width.saturating_add(1) < MAX_VARINT_BYTES {
+        bytes[width] = low_seven_bits(length_bytes) | 0x80;
+        length_bytes >>= 7;
         width = width.saturating_add(1);
     }
-    bytes[width] = low_seven_bits(length);
+    bytes[width] = low_seven_bits(length_bytes);
     (bytes, width.saturating_add(1))
 }
 

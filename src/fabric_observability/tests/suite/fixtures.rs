@@ -46,7 +46,7 @@ pub(in super::super) fn profile() -> ObservationProfile {
             max_scan_items: MAX_SCAN_ITEMS,
             max_findings: MAX_FINDINGS,
             max_diagnostics: MAX_DIAGNOSTICS,
-            min_export_interval_ticks: MIN_EXPORT_INTERVAL_TICKS,
+            min_export_cadence_ticks: MIN_EXPORT_INTERVAL_TICKS,
         },
         redaction_rules: vec![RedactionRule {
             label_name: "credential".to_string(),
@@ -139,7 +139,7 @@ pub(in super::super) fn adapter(class: ObservationAdapterClass) -> ObservationAd
         profile_ref: profile().profile_ref,
         class,
         max_queued_bytes: MAX_QUEUED_BYTES,
-        timeout_ticks: ADAPTER_TIMEOUT_TICKS,
+        expiry_ticks: ADAPTER_TIMEOUT_TICKS,
         drop_on_backpressure: false,
         required: true,
         evidence_refs: vec![test_ref("adapter-evidence")],

@@ -4,16 +4,16 @@ use crate::fabric_simulation::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-fn log_state(entries: &[u64], next_offset: u64, retained_from: u64, replicated: Option<u64>) -> ReferenceServiceState {
+fn log_state(entries: &[u64], next_index: u64, retained_from: u64, replicated: Option<u64>) -> ReferenceServiceState {
     ReferenceServiceState::ReplicatedLog(ReplicatedLogState {
-        next_offset,
+        next_sequence: next_index,
         retained_from,
         replicated_through: replicated,
         entries: entries
             .iter()
-            .map(|offset| ReplicatedLogEntry {
-                offset: *offset,
-                payload_ref: content(&format!("payload-{offset}")),
+            .map(|index| ReplicatedLogEntry {
+                sequence: *index,
+                payload_ref: content(&format!("payload-{index}")),
             })
             .collect(),
     })

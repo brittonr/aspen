@@ -46,7 +46,7 @@ pub(super) fn validate_limits(
     descriptor: &super::TimeProfileDescriptor,
     issues: &mut impl VecSink<super::TimeProfileIssue>,
 ) {
-    validate_positive("max-duration-ticks", descriptor.max_duration_ticks, u64::MAX, issues);
+    validate_positive("max-duration-ticks", descriptor.max_span_ticks, u64::MAX, issues);
     validate_limit("max-uncertainty-ticks", descriptor.max_uncertainty_ticks, u64::MAX, issues);
     validate_positive("max-timers", descriptor.max_timers, super::MAX_PROFILE_TIMERS, issues);
     validate_positive("max-runnables", descriptor.max_runnables, super::MAX_PROFILE_RUNNABLES, issues);

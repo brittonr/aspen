@@ -51,15 +51,6 @@ pub mod continuity_dataspace {
     pub use molten_dataspace_core::continuity::*;
 }
 
-pub mod continuity_holds {
-    pub use molten_preserves_core::identity::ContentRef;
-    pub use molten_retention_core::continuity_holds::*;
-}
-
-pub mod core_api {
-    pub use molten_core::*;
-}
-
 pub mod host_clock {
     /// Capability-backed monotonic instant type re-exported from `cap_std::time`.
     pub type MonotonicInstant = cap_std::time::Instant;
@@ -104,15 +95,4 @@ pub mod host_clock {
             self.system.now().into_std()
         }
     }
-}
-
-pub mod prelude {
-    pub use crate::compute_agent::*;
-    pub use crate::error::Failure;
-    pub use crate::error::Result;
-    pub use crate::local_personal::*;
-    pub use crate::local_store::*;
-    pub use crate::node_state::*;
-    pub use crate::observability::*;
-    pub use crate::serve_loop::*;
 }

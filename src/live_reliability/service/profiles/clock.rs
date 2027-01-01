@@ -92,7 +92,7 @@ impl TimeProfileDescriptorDto {
                 ],
                 crate::fabric_time::TimeDomain::as_str,
             )?,
-            max_duration_ticks: self.max_duration_ticks,
+            max_span_ticks: self.max_duration_ticks,
             max_uncertainty_ticks: self.max_uncertainty_ticks,
             max_timers: self.max_timers,
             max_runnables: self.max_runnables,

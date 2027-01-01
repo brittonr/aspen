@@ -30,8 +30,8 @@ pub fn plan_gc(
     }
     let mut reachable = alloc::collections::BTreeSet::<&str>::new();
     let mut pending = roots.iter().chain(pins).map(PageRef::as_str).collect::<Vec<_>>();
-    let diagnostic_capacity = all_nodes.len().saturating_add(roots.len()).saturating_add(pins.len());
-    let mut diagnostics = Vec::with_capacity(diagnostic_capacity);
+    let max_diagnostics = all_nodes.len().saturating_add(roots.len()).saturating_add(pins.len());
+    let mut diagnostics = Vec::with_capacity(max_diagnostics);
     let mut is_complete = true;
     while let Some(node_ref) = pending.pop() {
         if !reachable.insert(node_ref) {
@@ -90,9 +90,9 @@ fn sorted_refs(values: &[PageRef]) -> Vec<PageRef> {
     values
 }
 
-fn length_exceeds(length: usize, maximum: u32) -> bool {
-    match u32::try_from(length) {
-        Ok(length) => length > maximum,
+fn length_exceeds(count: usize, maximum: u32) -> bool {
+    match u32::try_from(count) {
+        Ok(value) => value > maximum,
         Err(_) => true,
     }
 }

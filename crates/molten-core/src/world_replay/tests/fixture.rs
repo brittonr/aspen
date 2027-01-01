@@ -173,7 +173,7 @@ fn valid_capsule(
                 object_ref,
                 roles,
                 codec,
-                byte_length: MEMBER_BYTES,
+                length_bytes: MEMBER_BYTES,
                 protection: PlaybackMemberProtection::Public,
             }
         })
@@ -195,7 +195,7 @@ fn transition_input(label: &str) -> PlaybackTransitionInput {
         kind: PlaybackTransitionInputKind::Command,
         input_ref: digest(label),
         schema_ref: digest(&format!("{label}-schema")),
-        byte_length: MEMBER_BYTES,
+        length_bytes: MEMBER_BYTES,
     }
 }
 

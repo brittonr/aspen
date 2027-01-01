@@ -22,7 +22,7 @@ fn observation_profile() -> ObservationProfile {
             max_scan_items: 1,
             max_findings: 1,
             max_diagnostics: 16,
-            min_export_interval_ticks: 1,
+            min_export_cadence_ticks: 1,
         },
         redaction_rules: Vec::new(),
         non_claims: REQUIRED_OBSERVABILITY_NON_CLAIMS.to_vec(),

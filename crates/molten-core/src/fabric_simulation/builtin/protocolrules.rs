@@ -125,11 +125,11 @@ pub fn reference_local_violations(
 
 fn is_log_contiguous(state: &ReplicatedLogState) -> bool {
     let (Some(first), Some(last)) = (state.entries.first(), state.entries.last()) else {
-        return state.next_offset == state.retained_from;
+        return state.next_sequence == state.retained_from;
     };
-    first.offset == state.retained_from
-        && last.offset.checked_add(1) == Some(state.next_offset)
-        && state.entries.windows(2).all(|pair| pair[0].offset.checked_add(1) == Some(pair[1].offset))
+    first.sequence == state.retained_from
+        && last.sequence.checked_add(1) == Some(state.next_sequence)
+        && state.entries.windows(2).all(|pair| pair[0].sequence.checked_add(1) == Some(pair[1].sequence))
 }
 
 /// The independent oracle semantics of the reference services.

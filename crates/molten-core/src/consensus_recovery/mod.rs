@@ -13,12 +13,14 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 mod campaign;
+mod install;
 mod liveness;
 mod resync;
 mod triage;
 mod vetting;
 
 pub use campaign::*;
+pub use install::*;
 pub use liveness::*;
 pub use resync::*;
 pub use triage::*;

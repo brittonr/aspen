@@ -135,7 +135,7 @@ pub fn time_profile_descriptor() -> molten::fabric_time::TimeProfileDescriptor {
         profile_ref: input_ref("time-profile"),
         kind: molten::fabric_time::TimeProfileKind::DeterministicSimulation,
         supported_domains: molten::fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
-        max_duration_ticks: TIME_PROFILE_LIMIT,
+        max_span_ticks: TIME_PROFILE_LIMIT,
         max_uncertainty_ticks: TIME_PROFILE_LIMIT,
         max_timers: TIME_PROFILE_LIMIT,
         max_runnables: TIME_PROFILE_LIMIT,

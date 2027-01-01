@@ -5,97 +5,101 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum IntegrityTargetKind {
-    DurableRecord,
-    LogEntry,
-    Snapshot,
-    Content,
-    Index,
-    Receipt,
-    Checkpoint,
-}
+mod targets {
+    #[cfg(not(any(feature = "std", test)))]
+    #[allow(unused_imports)]
+    use crate::no_std_prelude::*;
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum IntegrityTargetKind {
+        DurableRecord,
+        LogEntry,
+        Snapshot,
+        Content,
+        Index,
+        Receipt,
+        Checkpoint,
+    }
 
-impl IntegrityTargetKind {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::DurableRecord => "durable-record",
-            Self::LogEntry => "log-entry",
-            Self::Snapshot => "snapshot",
-            Self::Content => "content",
-            Self::Index => "index",
-            Self::Receipt => "receipt",
-            Self::Checkpoint => "checkpoint",
+    impl IntegrityTargetKind {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::DurableRecord => "durable-record",
+                Self::LogEntry => "log-entry",
+                Self::Snapshot => "snapshot",
+                Self::Content => "content",
+                Self::Index => "index",
+                Self::Receipt => "receipt",
+                Self::Checkpoint => "checkpoint",
+            }
         }
     }
-}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct IntegrityTarget {
-    pub item_ref: String,
-    pub kind: IntegrityTargetKind,
-    pub expected_content_ref: Option<String>,
-    pub expected_length: Option<u64>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct IntegrityTarget {
+        pub item_ref: String,
+        pub kind: IntegrityTargetKind,
+        pub expected_content_ref: Option<String>,
+        pub expected_length: Option<u64>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct IntegrityPlan {
-    pub schema: String,
-    pub plan_ref: String,
-    pub profile_ref: String,
-    pub scope_ref: String,
-    pub generation: u64,
-    pub read_only: bool,
-    pub require_complete: bool,
-    pub max_items: usize,
-    pub max_findings: usize,
-    pub targets: Vec<IntegrityTarget>,
-    pub resource_ref: String,
-    pub policy_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub non_claims: Vec<ObservabilityNonClaim>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct IntegrityPlan {
+        pub schema: String,
+        pub plan_ref: String,
+        pub profile_ref: String,
+        pub scope_ref: String,
+        pub generation: u64,
+        pub read_only: bool,
+        pub require_complete: bool,
+        pub max_items: usize,
+        pub max_findings: usize,
+        pub targets: Vec<IntegrityTarget>,
+        pub resource_ref: String,
+        pub policy_refs: Vec<String>,
+        pub evidence_refs: Vec<String>,
+        pub non_claims: Vec<super::super::ObservabilityNonClaim>,
+    }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum ScanItemStatus {
-    Present,
-    Missing,
-    Corrupt,
-    PermissionDenied,
-    Unsupported,
-    OverBound,
-    Cancelled,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum ScanItemStatus {
+        Present,
+        Missing,
+        Corrupt,
+        PermissionDenied,
+        Unsupported,
+        OverBound,
+        Cancelled,
+    }
 
-impl ScanItemStatus {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Present => "present",
-            Self::Missing => "missing",
-            Self::Corrupt => "corrupt",
-            Self::PermissionDenied => "permission-denied",
-            Self::Unsupported => "unsupported",
-            Self::OverBound => "over-bound",
-            Self::Cancelled => "cancelled",
+    impl ScanItemStatus {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Present => "present",
+                Self::Missing => "missing",
+                Self::Corrupt => "corrupt",
+                Self::PermissionDenied => "permission-denied",
+                Self::Unsupported => "unsupported",
+                Self::OverBound => "over-bound",
+                Self::Cancelled => "cancelled",
+            }
         }
     }
-}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ScanObservation {
-    pub schema: String,
-    pub observation_ref: String,
-    pub plan_ref: String,
-    pub item_ref: String,
-    pub kind: IntegrityTargetKind,
-    pub status: ScanItemStatus,
-    pub observed_content_ref: Option<String>,
-    pub observed_length: Option<u64>,
-    pub evidence_refs: Vec<String>,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ScanObservation {
+        pub schema: String,
+        pub observation_ref: String,
+        pub plan_ref: String,
+        pub item_ref: String,
+        pub kind: IntegrityTargetKind,
+        pub status: ScanItemStatus,
+        pub observed_content_ref: Option<String>,
+        pub observed_length: Option<u64>,
+        pub evidence_refs: Vec<String>,
+    }
 }
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScanCompletion {
     pub scanned_items: usize,
@@ -239,3 +243,5 @@ pub struct IntegrityMutationAuthority {
     pub policy_ref: String,
     pub finding_refs: Vec<String>,
 }
+
+pub use targets::*;

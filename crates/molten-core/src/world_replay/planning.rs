@@ -31,8 +31,8 @@ pub fn plan_playback(request: &PlaybackBlueprintRequest) -> Result<PlaybackBluep
 }
 
 fn build_operations(request: &PlaybackBlueprintRequest) -> Result<Vec<PlaybackOperation>, Vec<PlaybackIssue>> {
-    let capacity = operation_capacity(request)?;
-    let mut operations = Vec::with_capacity(capacity);
+    let max_operations = operation_capacity(request)?;
+    let mut operations = Vec::with_capacity(max_operations);
     operations.extend(request.capsule.members.iter().map(|member| PlaybackOperation {
         kind: PlaybackOperationKind::MaterializeMember,
         position: None,

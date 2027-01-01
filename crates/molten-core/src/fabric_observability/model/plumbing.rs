@@ -39,7 +39,7 @@ pub struct ObservationAdapterProfile {
     pub profile_ref: String,
     pub class: ObservationAdapterClass,
     pub max_queued_bytes: u64,
-    pub timeout_ticks: u64,
+    pub expiry_ticks: u64,
     pub drop_on_backpressure: bool,
     pub required: bool,
     pub evidence_refs: Vec<String>,

@@ -50,7 +50,7 @@ pub struct PlaybackTransitionInput {
     pub kind: PlaybackTransitionInputKind,
     pub input_ref: String,
     pub schema_ref: String,
-    pub byte_length: u64,
+    pub length_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

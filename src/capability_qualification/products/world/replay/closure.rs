@@ -92,7 +92,7 @@ impl CapsuleStore<'_> {
                 object_ref,
                 roles: member_roles,
                 codec: molten_core::world_replay::PlaybackMemberCodec::CanonicalPreservesV1,
-                byte_length: u64::try_from(bytes.len())
+                length_bytes: u64::try_from(bytes.len())
                     .map_err(|_| super::super::invalid("capsule member exceeds u64"))?,
                 protection: molten_core::world_replay::PlaybackMemberProtection::Public,
             });
@@ -117,7 +117,7 @@ impl WorldReplayMaterializationPort for CapsuleStore<'_> {
         member: &molten_core::world_replay::PlaybackPodMember,
     ) -> crate::failures::Result<crate::world_replay::PlaybackMaterializationObservation> {
         let (bytes, identity) = self.payload(&member.object_ref, &member.roles)?;
-        let is_verified = identity == member.object_ref && u64::try_from(bytes.len()).ok() == Some(member.byte_length);
+        let is_verified = identity == member.object_ref && u64::try_from(bytes.len()).ok() == Some(member.length_bytes);
         if is_verified {
             self.materialized = self
                 .materialized

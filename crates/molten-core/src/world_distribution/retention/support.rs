@@ -76,11 +76,11 @@ pub(super) fn binding_root(
 pub(super) fn binding_edges(
     projection: &ReplicaDagProjection,
 ) -> Result<Vec<artifact_binding_core::GraphEdge>, Vec<ReplicaMeshIssue>> {
-    let edge_capacity = bounded_sum(projection.graph.nodes.iter().map(|node| node.edges.len()))?;
-    if edge_capacity > MAX_WORLD_BINDING_EDGES {
+    let edge_count = bounded_sum(projection.graph.nodes.iter().map(|node| node.edges.len()))?;
+    if edge_count > MAX_WORLD_BINDING_EDGES {
         return Err(vec![ReplicaMeshIssue::ObjectLimitExceeded]);
     }
-    let mut edges = Vec::with_capacity(edge_capacity);
+    let mut edges = Vec::with_capacity(edge_count);
     for node in &projection.graph.nodes {
         for edge in &node.edges {
             edges.push(artifact_binding_core::GraphEdge {
@@ -134,8 +134,8 @@ fn keep_root_id(
 }
 
 fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), Vec<ReplicaMeshIssue>> {
-    let length = u64::try_from(value.len()).map_err(|_| vec![ReplicaMeshIssue::ByteLimitExceeded])?;
-    hasher.update(&length.to_be_bytes());
+    let len_bytes = u64::try_from(value.len()).map_err(|_| vec![ReplicaMeshIssue::ByteLimitExceeded])?;
+    hasher.update(&len_bytes.to_be_bytes());
     hasher.update(value.as_bytes());
     Ok(())
 }

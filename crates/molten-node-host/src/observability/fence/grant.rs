@@ -34,7 +34,7 @@ pub enum ObserveStreamError {
     },
     SlowWatcherEvicted {
         subscriber_id: u64,
-        queue_limit: usize,
+        max_frames: usize,
     },
     StreamTerminated,
     UnknownSubscriber(u64),
@@ -57,8 +57,8 @@ impl core::fmt::Display for ObserveStreamError {
             }
             Self::SlowWatcherEvicted {
                 subscriber_id,
-                queue_limit,
-            } => write!(f, "slow observer {subscriber_id} evicted after exceeding {queue_limit}-frame queue bound"),
+                max_frames,
+            } => write!(f, "slow observer {subscriber_id} evicted after exceeding {max_frames}-frame queue bound"),
             Self::StreamTerminated => f.write_str("observation stream has already terminated"),
             Self::UnknownSubscriber(id) => write!(f, "unknown observation subscriber {id}"),
         }

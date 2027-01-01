@@ -89,7 +89,8 @@ pub async fn publish_chunks(
             "live Iroh manifest denied: {manifest_issues:?}"
         )));
     }
-    if manifest.total_length > profile.bounds.max_total_bytes || manifest.chunks.len() > profile.bounds.max_chunk_count
+    if manifest.total_length_bytes > profile.bounds.max_total_bytes
+        || manifest.chunks.len() > profile.bounds.max_chunk_count
     {
         return Err(crate::failures::Failure::invalid_harness("live Iroh publication exceeds adapter bounds"));
     }
@@ -226,7 +227,7 @@ pub async fn fetch_stream(input: StreamGetInput<'_>) -> crate::failures::Result<
                 sequence: verified.observation.sequence,
                 terminal: state.terminal,
                 chunk_ref: Some(verified.descriptor.chunk_ref.clone()),
-                observed_bytes: verified.observation.observed_length,
+                observed_bytes: verified.observation.observed_length_bytes,
                 failure: None,
                 evidence_refs: &publication.manifest.evidence_refs,
             }),

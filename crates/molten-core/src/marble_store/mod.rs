@@ -70,39 +70,40 @@ pub enum MarbleStoreIssue {
     RecoveredDigestConflict,
 }
 
-/// The most entries the executor queue may hold.
-pub const MAX_EXECUTOR_QUEUE_DEPTH: u32 = 1_024;
-/// The most entries the bounded read cache may hold.
-pub const MAX_READ_CACHE_ENTRIES: u32 = 65_536;
-/// The largest object the spike stores: one frame header plus one block.
-pub const MAX_OBJECT_BYTES: u32 = 16 * 1_024 * 1_024;
+mod config {
+    /// The most entries the executor queue may hold.
+    pub const MAX_EXECUTOR_QUEUE_DEPTH: u32 = 1_024;
+    /// The most entries the bounded read cache may hold.
+    pub const MAX_READ_CACHE_ENTRIES: u32 = 65_536;
+    /// The largest object the spike stores: one frame header plus one block.
+    pub const MAX_OBJECT_BYTES: u32 = 16 * 1_024 * 1_024;
 
-/// When the backend runs marble maintenance.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MaintenanceSchedule {
-    /// Run maintenance after this many committed write batches.
-    pub every_committed_batches: u32,
-}
+    /// When the backend runs marble maintenance.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct MaintenanceSchedule {
+        /// Run maintenance after this many committed write batches.
+        pub every_committed_batches: u32,
+    }
 
-impl MaintenanceSchedule {
-    /// Whether maintenance is due after `committed_since_last` batches.
-    pub const fn is_due(&self, committed_since_last: u32) -> bool {
-        self.every_committed_batches != 0 && committed_since_last >= self.every_committed_batches
+    impl MaintenanceSchedule {
+        /// Whether maintenance is due after `committed_since_last` batches.
+        pub const fn is_due(&self, committed_since_last: u32) -> bool {
+            self.every_committed_batches != 0 && committed_since_last >= self.every_committed_batches
+        }
+    }
+
+    /// The reviewed configuration of one marble-plus-art store.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct MarbleStoreProfile {
+        pub layout: super::ObjectIdLayout,
+        pub maintenance: MaintenanceSchedule,
+        /// Requests the bounded executor queues before it refuses more.
+        pub executor_queue_depth: u32,
+        pub read_cache_entries: u32,
+        /// The largest frame the store writes or accepts on read.
+        pub max_object_bytes: u32,
     }
 }
-
-/// The reviewed configuration of one marble-plus-art store.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MarbleStoreProfile {
-    pub layout: ObjectIdLayout,
-    pub maintenance: MaintenanceSchedule,
-    /// Requests the bounded executor queues before it refuses more.
-    pub executor_queue_depth: u32,
-    pub read_cache_entries: u32,
-    /// The largest frame the store writes or accepts on read.
-    pub max_object_bytes: u32,
-}
-
 /// Validate a store profile before any storage is opened.
 // r[impl aspen.marble_store.spike]
 pub fn validate_store_profile(profile: &MarbleStoreProfile) -> Vec<MarbleStoreIssue> {
@@ -129,16 +130,16 @@ pub fn validate_store_profile(profile: &MarbleStoreProfile) -> Vec<MarbleStoreIs
 /// valid until its block is deleted; deletions evict explicitly.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReadCache {
-    capacity: u32,
+    max_entries: u32,
     payloads: alloc::collections::BTreeMap<Digest, Vec<u8>>,
     order: alloc::collections::VecDeque<Digest>,
 }
 
 impl ReadCache {
-    pub fn new(capacity: u32) -> Self {
-        let bounded = capacity.min(MAX_READ_CACHE_ENTRIES);
+    pub fn new(max_entries: u32) -> Self {
+        let bounded = max_entries.min(MAX_READ_CACHE_ENTRIES);
         Self {
-            capacity: bounded,
+            max_entries: bounded,
             payloads: alloc::collections::BTreeMap::new(),
             order: alloc::collections::VecDeque::new(),
         }
@@ -150,10 +151,10 @@ impl ReadCache {
 
     /// Cache a payload, evicting the oldest entry when full.
     pub fn insert(&mut self, digest: Digest, payload: &[u8]) {
-        if self.capacity == 0 || self.payloads.contains_key(&digest) {
+        if self.max_entries == 0 || self.payloads.contains_key(&digest) {
             return;
         }
-        let is_full = u32::try_from(self.order.len()).map_or(true, |length| length >= self.capacity);
+        let is_full = u32::try_from(self.order.len()).map_or(true, |count| count >= self.max_entries);
         if is_full && let Some(oldest) = self.order.pop_front() {
             self.payloads.remove(&oldest);
         }
@@ -174,3 +175,5 @@ impl ReadCache {
         self.order.clear();
     }
 }
+
+pub use config::*;

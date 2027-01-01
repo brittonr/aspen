@@ -1,55 +1,59 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-pub const CRYPTO_ADAPTER_PROFILE_SCHEMA: &str = "molten.crypto-identity.adapter-profile.v1";
-pub const OPAQUE_KEY_HANDLE_SCHEMA: &str = "molten.crypto-identity.opaque-key-handle.v1";
-pub const SIGNATURE_DOMAIN_SCHEMA: &str = "molten.crypto-identity.signature-domain.v1";
-pub const CRYPTO_OPERATION_SCHEMA: &str = "molten.crypto-identity.operation.v1";
-pub const CRYPTO_OUTCOME_SCHEMA: &str = "molten.crypto-identity.outcome.v1";
-pub const CRYPTO_ROTATION_SCHEMA: &str = "molten.crypto-identity.rotation.v1";
-pub const CRYPTO_STATUS_SCHEMA: &str = "molten.crypto-identity.status.v1";
-/// Public key status that also binds the opaque handle reference of the resolved key generation.
-pub const CRYPTO_STATUS_HANDLE_SCHEMA: &str = "molten.crypto-identity.status.v2";
+mod schemas {
+    pub const CRYPTO_ADAPTER_PROFILE_SCHEMA: &str = "molten.crypto-identity.adapter-profile.v1";
+    pub const OPAQUE_KEY_HANDLE_SCHEMA: &str = "molten.crypto-identity.opaque-key-handle.v1";
+    pub const SIGNATURE_DOMAIN_SCHEMA: &str = "molten.crypto-identity.signature-domain.v1";
+    pub const CRYPTO_OPERATION_SCHEMA: &str = "molten.crypto-identity.operation.v1";
+    pub const CRYPTO_OUTCOME_SCHEMA: &str = "molten.crypto-identity.outcome.v1";
+    pub const CRYPTO_ROTATION_SCHEMA: &str = "molten.crypto-identity.rotation.v1";
+    pub const CRYPTO_STATUS_SCHEMA: &str = "molten.crypto-identity.status.v1";
+    /// Public key status that also binds the opaque handle reference of the resolved key
+    /// generation.
+    pub const CRYPTO_STATUS_HANDLE_SCHEMA: &str = "molten.crypto-identity.status.v2";
 
-pub const MAX_CRYPTO_TEXT_BYTES: usize = 256;
-pub const MAX_CRYPTO_COLLECTION_ITEMS: usize = 256;
-pub const MAX_SIGNATURE_BYTES: u64 = 1_024;
-const REQUIRED_NON_CLAIM_COUNT: usize = 6;
-pub(crate) const ADJACENT_PAIR_WIDTH: usize = 2;
-
-pub const REQUIRED_CRYPTO_NON_CLAIMS: [CryptoNonClaim; REQUIRED_NON_CLAIM_COUNT] = [
-    CryptoNonClaim::NoCapabilityAuthority,
-    CryptoNonClaim::NoMembership,
-    CryptoNonClaim::NoProvenance,
-    CryptoNonClaim::NoPayloadCorrectness,
-    CryptoNonClaim::NoBackendAvailability,
-    CryptoNonClaim::NoAlgorithmAgility,
-];
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum CryptoNonClaim {
-    NoCapabilityAuthority,
-    NoMembership,
-    NoProvenance,
-    NoPayloadCorrectness,
-    NoBackendAvailability,
-    NoAlgorithmAgility,
+    pub const MAX_CRYPTO_TEXT_BYTES: usize = 256;
+    pub const MAX_CRYPTO_COLLECTION_ITEMS: usize = 256;
+    pub const MAX_SIGNATURE_BYTES: u64 = 1_024;
 }
+mod claims {
+    const REQUIRED_NON_CLAIM_COUNT: usize = 6;
+    pub(crate) const ADJACENT_PAIR_WIDTH: usize = 2;
 
-impl CryptoNonClaim {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::NoCapabilityAuthority => "verified-signature-does-not-grant-capability-authority",
-            Self::NoMembership => "public-identity-does-not-grant-membership",
-            Self::NoProvenance => "signature-alone-does-not-prove-provenance",
-            Self::NoPayloadCorrectness => "signature-does-not-prove-payload-correctness",
-            Self::NoBackendAvailability => "profile-does-not-guarantee-backend-availability",
-            Self::NoAlgorithmAgility => "profile-does-not-imply-algorithm-agility",
+    pub const REQUIRED_CRYPTO_NON_CLAIMS: [CryptoNonClaim; REQUIRED_NON_CLAIM_COUNT] = [
+        CryptoNonClaim::NoCapabilityAuthority,
+        CryptoNonClaim::NoMembership,
+        CryptoNonClaim::NoProvenance,
+        CryptoNonClaim::NoPayloadCorrectness,
+        CryptoNonClaim::NoBackendAvailability,
+        CryptoNonClaim::NoAlgorithmAgility,
+    ];
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum CryptoNonClaim {
+        NoCapabilityAuthority,
+        NoMembership,
+        NoProvenance,
+        NoPayloadCorrectness,
+        NoBackendAvailability,
+        NoAlgorithmAgility,
+    }
+
+    impl CryptoNonClaim {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::NoCapabilityAuthority => "verified-signature-does-not-grant-capability-authority",
+                Self::NoMembership => "public-identity-does-not-grant-membership",
+                Self::NoProvenance => "signature-alone-does-not-prove-provenance",
+                Self::NoPayloadCorrectness => "signature-does-not-prove-payload-correctness",
+                Self::NoBackendAvailability => "profile-does-not-guarantee-backend-availability",
+                Self::NoAlgorithmAgility => "profile-does-not-imply-algorithm-agility",
+            }
         }
     }
 }
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
 pub enum CryptoProfileClass {
@@ -250,3 +254,6 @@ pub(crate) fn required_non_claim_issues(claims: &[CryptoNonClaim]) -> Vec<Crypto
     );
     issues
 }
+
+pub use claims::*;
+pub use schemas::*;

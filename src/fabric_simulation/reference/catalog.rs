@@ -26,7 +26,7 @@ pub fn default_operations() -> Vec<(crate::fabric::ReferenceSystemKind, String, 
         (
             crate::fabric::ReferenceSystemKind::ReplicatedLog,
             log_replicate_request,
-            ReferenceServiceOperation::ReplicatedLog(ReplicatedLogOperation::ReplicateThrough { offset: 0 }),
+            ReferenceServiceOperation::ReplicatedLog(ReplicatedLogOperation::ReplicateThrough { sequence: 0 }),
         ),
         (
             crate::fabric::ReferenceSystemKind::DistributedScheduler,

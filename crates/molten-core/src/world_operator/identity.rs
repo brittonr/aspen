@@ -180,8 +180,8 @@ fn update_usize(hasher: &mut blake3::Hasher, value: usize) -> Result<(), OpsWork
 }
 
 fn update_text(hasher: &mut blake3::Hasher, value: &str) -> Result<(), OpsWorkflowIssue> {
-    let length = u64::try_from(value.len()).map_err(|_| OpsWorkflowIssue::IdentityLengthExceeded)?;
-    update_number(hasher, length);
+    let len_bytes = u64::try_from(value.len()).map_err(|_| OpsWorkflowIssue::IdentityLengthExceeded)?;
+    update_number(hasher, len_bytes);
     hasher.update(value.as_bytes());
     Ok(())
 }

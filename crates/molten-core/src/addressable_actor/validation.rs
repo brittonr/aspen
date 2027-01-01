@@ -159,8 +159,8 @@ pub fn validate_entity_request(request: &EntityCall) -> Vec<EntityError> {
 
 // r[impl molten.addressable_actor.survival]
 pub fn validate_restore_classes(matrix: &EntitySurvivalMatrix, classes: &[SurvivalClass]) -> Vec<EntityError> {
-    let issue_capacity = classes.len().saturating_mul(MAX_RESTORE_ISSUES_PER_CLASS);
-    let mut issues = Vec::with_capacity(issue_capacity);
+    let issue_slots = classes.len().saturating_mul(MAX_RESTORE_ISSUES_PER_CLASS);
+    let mut issues = Vec::with_capacity(issue_slots);
     let mut seen = alloc::collections::BTreeSet::new();
     for class in classes {
         if !seen.insert(*class) {

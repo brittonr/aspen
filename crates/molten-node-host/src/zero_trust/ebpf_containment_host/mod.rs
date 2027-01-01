@@ -16,24 +16,22 @@
 #[path = "../containment/model.rs"]
 mod model;
 
-pub use model::ContainmentError;
-pub use model::ContainmentOutcome;
-pub use model::ContainmentRevocationReceipt;
-pub use model::HostContainmentRevocationPort;
-pub use model::HostUnitQuarantinePort;
-pub use model::QuarantinedReport;
-pub use model::UnitQuarantineReceipt;
-pub use molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy;
-pub use molten_service_fsm_core::auto_containment::ContainmentActionPlan;
-pub use molten_service_fsm_core::auto_containment::ContainmentAuditReason;
-pub use molten_service_fsm_core::auto_containment::ContainmentAuthorityGrant;
-pub use molten_service_fsm_core::auto_containment::ContainmentDecision;
-pub use molten_service_fsm_core::auto_containment::ContainmentPolicyError;
-pub use molten_service_fsm_core::auto_containment::EbpfContainmentObservation;
-pub use molten_service_fsm_core::auto_containment::EbpfContainmentTriggerKind;
-pub use molten_service_fsm_core::auto_containment::EbpfObservationWindowStatus;
-pub use molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS;
-pub use molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST;
+pub use model::*;
+
+mod imports {
+    pub use molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy;
+    pub use molten_service_fsm_core::auto_containment::ContainmentActionPlan;
+    pub use molten_service_fsm_core::auto_containment::ContainmentAuditReason;
+    pub use molten_service_fsm_core::auto_containment::ContainmentAuthorityGrant;
+    pub use molten_service_fsm_core::auto_containment::ContainmentDecision;
+    pub use molten_service_fsm_core::auto_containment::ContainmentPolicyError;
+    pub use molten_service_fsm_core::auto_containment::EbpfContainmentObservation;
+    pub use molten_service_fsm_core::auto_containment::EbpfContainmentTriggerKind;
+    pub use molten_service_fsm_core::auto_containment::EbpfObservationWindowStatus;
+    pub use molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS;
+    pub use molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST;
+}
+pub use imports::*;
 
 const RESCUE_ALERT_DOMAIN: &str = "molten.host.protected-rescue-alert.v1";
 

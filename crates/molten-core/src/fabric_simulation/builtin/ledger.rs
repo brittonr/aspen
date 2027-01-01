@@ -53,31 +53,33 @@ pub(super) fn apply_log(
     let decision = match operation {
         ReplicatedLogOperation::Append { payload_ref } => {
             validate_reference("log-payload-ref", payload_ref)?;
-            let offset = next.next_offset;
-            next.next_offset =
-                next.next_offset.checked_add(LOG_OFFSET_INCREMENT).ok_or(ReferenceServiceIssue::LogOffsetOverflow)?;
+            let sequence = next.next_sequence;
+            next.next_sequence = next
+                .next_sequence
+                .checked_add(LOG_OFFSET_INCREMENT)
+                .ok_or(ReferenceServiceIssue::LogOffsetOverflow)?;
             next.entries.push(ReplicatedLogEntry {
-                offset,
+                sequence,
                 payload_ref: payload_ref.clone(),
             });
             ReferenceTransitionDecision::Applied
         }
-        ReplicatedLogOperation::ReplicateThrough { offset } => {
-            if !next.entries.iter().any(|entry| entry.offset == *offset) {
-                return Err(ReferenceServiceIssue::UnknownLogOffset(*offset));
+        ReplicatedLogOperation::ReplicateThrough { sequence } => {
+            if !next.entries.iter().any(|entry| entry.sequence == *sequence) {
+                return Err(ReferenceServiceIssue::UnknownLogOffset(*sequence));
             }
-            next.replicated_through = Some(*offset);
+            next.replicated_through = Some(*sequence);
             ReferenceTransitionDecision::Applied
         }
-        ReplicatedLogOperation::RetainFrom { offset } => {
-            if next.replicated_through.is_none_or(|replicated| *offset > replicated) {
+        ReplicatedLogOperation::RetainFrom { sequence } => {
+            if next.replicated_through.is_none_or(|replicated| *sequence > replicated) {
                 return Err(ReferenceServiceIssue::RetentionBeyondReplication {
-                    retained_from: *offset,
+                    retained_from: *sequence,
                     replicated_through: next.replicated_through,
                 });
             }
-            next.entries.retain(|entry| entry.offset >= *offset);
-            next.retained_from = *offset;
+            next.entries.retain(|entry| entry.sequence >= *sequence);
+            next.retained_from = *sequence;
             ReferenceTransitionDecision::Applied
         }
         ReplicatedLogOperation::Recover {
@@ -86,13 +88,13 @@ pub(super) fn apply_log(
         } => {
             validate_log_entries(entries)?;
             next.entries = entries.clone();
-            next.next_offset = match entries.last() {
+            next.next_sequence = match entries.last() {
                 None => INITIAL_LOG_OFFSET,
                 Some(entry) => {
-                    entry.offset.checked_add(LOG_OFFSET_INCREMENT).ok_or(ReferenceServiceIssue::LogOffsetOverflow)?
+                    entry.sequence.checked_add(LOG_OFFSET_INCREMENT).ok_or(ReferenceServiceIssue::LogOffsetOverflow)?
                 }
             };
-            next.retained_from = entries.first().map_or(INITIAL_LOG_OFFSET, |entry| entry.offset);
+            next.retained_from = entries.first().map_or(INITIAL_LOG_OFFSET, |entry| entry.sequence);
             next.replicated_through = *replicated_through;
             ReferenceTransitionDecision::Applied
         }
@@ -117,13 +119,13 @@ fn validate_writes(writes: &[(String, String)]) -> Result<(), ReferenceServiceIs
 }
 
 fn validate_log_entries(entries: &[ReplicatedLogEntry]) -> Result<(), ReferenceServiceIssue> {
-    let mut expected = entries.first().map_or(INITIAL_LOG_OFFSET, |entry| entry.offset);
+    let mut expected = entries.first().map_or(INITIAL_LOG_OFFSET, |entry| entry.sequence);
     for entry in entries {
         validate_reference("log-entry-ref", &entry.payload_ref)?;
-        if entry.offset != expected {
+        if entry.sequence != expected {
             return Err(ReferenceServiceIssue::LogOffsetGap {
                 expected,
-                actual: entry.offset,
+                actual: entry.sequence,
             });
         }
         expected = expected.checked_add(LOG_OFFSET_INCREMENT).ok_or(ReferenceServiceIssue::LogOffsetOverflow)?;

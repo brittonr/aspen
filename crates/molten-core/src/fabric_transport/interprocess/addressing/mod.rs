@@ -10,10 +10,6 @@ mod publish;
 
 pub use publish::*;
 
-pub const CROSS_PROCESS_ENDPOINT_SCHEMA: &str = "molten.fabric.transport.cross-process-endpoint.v1";
-pub const MAX_ENDPOINT_LOCATORS: usize = 16;
-pub const MAX_ENDPOINT_LOCATOR_BYTES: usize = 512;
-
 const IROH_ENDPOINT_PREFIX: &str = "iroh:";
 const IP_LOCATOR_PREFIX: &str = "ip:";
 const RELAY_LOCATOR_PREFIX: &str = "relay:";
@@ -21,69 +17,77 @@ const CUSTOM_LOCATOR_PREFIX: &str = "custom:";
 const FORBIDDEN_SECRET_MARKERS: [&str; 5] = ["private-key", "secret-key", "seed:", "bearer:", "token:"];
 const FORBIDDEN_HANDLE_MARKERS: [&str; 5] = ["iroh::", "quic::", "socket:", "executor:", "raw-handle:"];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum EndpointParticipantRole {
-    Listener,
-    Client,
-}
+mod descriptors {
+    #[cfg(not(any(feature = "std", test)))]
+    #[allow(unused_imports)]
+    use crate::no_std_prelude::*;
+    pub const CROSS_PROCESS_ENDPOINT_SCHEMA: &str = "molten.fabric.transport.cross-process-endpoint.v1";
+    pub const MAX_ENDPOINT_LOCATORS: usize = 16;
+    pub const MAX_ENDPOINT_LOCATOR_BYTES: usize = 512;
 
-impl EndpointParticipantRole {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Listener => "listener",
-            Self::Client => "client",
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum EndpointParticipantRole {
+        Listener,
+        Client,
+    }
+
+    impl EndpointParticipantRole {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Listener => "listener",
+                Self::Client => "client",
+            }
         }
     }
-}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum EndpointLocatorClass {
-    Ip,
-    Relay,
-    Custom,
-    Private,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum EndpointLocatorClass {
+        Ip,
+        Relay,
+        Custom,
+        Private,
+    }
 
-impl EndpointLocatorClass {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Ip => "ip",
-            Self::Relay => "relay",
-            Self::Custom => "custom",
-            Self::Private => "private",
+    impl EndpointLocatorClass {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Ip => "ip",
+                Self::Relay => "relay",
+                Self::Custom => "custom",
+                Self::Private => "private",
+            }
         }
     }
-}
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct EndpointLocator {
-    pub class: EndpointLocatorClass,
-    pub value: String,
-}
+    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+    pub struct EndpointLocator {
+        pub class: EndpointLocatorClass,
+        pub value: String,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EndpointDisclosurePolicy {
-    pub explicit_handoff_classes: Vec<EndpointLocatorClass>,
-    pub default_readback_redacted: bool,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct EndpointDisclosurePolicy {
+        pub explicit_handoff_classes: Vec<EndpointLocatorClass>,
+        pub default_readback_redacted: bool,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EndpointValidityCohort {
-    pub cohort_ref: String,
-    pub not_before_tick: u64,
-    pub expires_at_tick: u64,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct EndpointValidityCohort {
+        pub cohort_ref: String,
+        pub not_before_tick: u64,
+        pub expires_at_tick: u64,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EndpointResourceBounds {
-    pub max_sessions: u64,
-    pub max_frame_bytes: u64,
-    pub max_queued_bytes: u64,
-    pub max_inflight_bytes: u64,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct EndpointResourceBounds {
+        pub max_sessions: u64,
+        pub max_frame_bytes: u64,
+        pub max_queued_bytes: u64,
+        pub max_inflight_bytes: u64,
+    }
 }
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrossProcessEndpointDescriptor {
     pub schema: String,
@@ -178,3 +182,5 @@ pub struct EndpointExportPlan {
     pub descriptor: CrossProcessEndpointDescriptor,
     pub status: EndpointStatusReadback,
 }
+
+pub use descriptors::*;

@@ -13,7 +13,7 @@ pub struct RolloutSightingCommitRequest {
     pub successor_commit: crate::world_commit::WorldCommitRef,
     pub logical_profile_ref: crate::world_commit::SnapshotProfileRef,
     pub observation_schema_ref: String,
-    pub observation_byte_length: u64,
+    pub observation_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -128,7 +128,7 @@ fn sighting_step(
             kind: crate::world_replay::PlaybackTransitionInputKind::RecordedEffect,
             input_ref: observation_ref.as_str().to_string(),
             schema_ref: request.observation_schema_ref.clone(),
-            byte_length: request.observation_byte_length,
+            length_bytes: request.observation_bytes,
         },
         profile_ref,
         expected_successor: request.successor_commit.clone(),

@@ -68,11 +68,11 @@ pub fn deduplicate_events(events: &[SealedChangeEvent]) -> DeduplicationOutcome 
     }
 }
 
-fn update_length(hasher: &mut blake3::Hasher, length: usize) {
+fn update_length(hasher: &mut blake3::Hasher, length_bytes: usize) {
     const { assert!(size_of::<usize>() <= size_of::<u64>()) };
-    let native = length.to_be_bytes();
+    let native = length_bytes.to_be_bytes();
     let mut encoded = [0_u8; size_of::<u64>()];
-    let offset = encoded.len().saturating_sub(native.len());
-    encoded[offset..].copy_from_slice(&native);
+    let offset_bytes = encoded.len().saturating_sub(native.len());
+    encoded[offset_bytes..].copy_from_slice(&native);
     hasher.update(&encoded);
 }

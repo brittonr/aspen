@@ -43,7 +43,7 @@ pub(super) fn dead_letter(
     token: &DispatchToken,
     reason: &str,
 ) -> Result<u64, DispatchError> {
-    if collection_at_capacity(next.dead_letter.len(), input.policy.dead_letter_capacity) {
+    if collection_at_capacity(next.dead_letter.len(), input.policy.dead_letter_max_items) {
         return Err(DispatchError::DeadLetterCapacityExceeded);
     }
     let total_attempts = attempt_count(next, &token.item_ref)?;
@@ -110,7 +110,7 @@ pub(super) fn select_ready_item(
 }
 
 pub(super) fn visibility_deadline(input: &DispatchStepInput<'_>) -> Result<u64, DispatchError> {
-    add_logical_duration(input, input.request.logical_tick, input.policy.visibility_timeout_ticks)
+    add_logical_duration(input, input.request.logical_tick, input.policy.visibility_lease_ticks)
 }
 
 pub(super) fn retry_deadline(input: &DispatchStepInput<'_>, token: &DispatchToken) -> Result<u64, DispatchError> {
@@ -124,8 +124,8 @@ pub(super) fn retry_deadline(input: &DispatchStepInput<'_>, token: &DispatchToke
         attempt: retry_index,
         policy: crate::fabric_time::RetryPolicy {
             maximum_attempts: input.policy.maximum_attempts,
-            base_delay_ticks: input.policy.retry_base_delay_ticks,
-            maximum_delay_ticks: input.policy.retry_maximum_delay_ticks,
+            base_backoff_ticks: input.policy.retry_base_backoff_ticks,
+            maximum_backoff_ticks: input.policy.retry_maximum_backoff_ticks,
             backoff: match input.policy.retry_backoff {
                 DispatchBackoff::Fixed => crate::fabric_time::RetryBackoff::Fixed,
                 DispatchBackoff::Exponential => crate::fabric_time::RetryBackoff::Exponential,
@@ -192,8 +192,8 @@ pub(super) fn contains_item(state: &DispatchLedger, item_ref: &str) -> bool {
         || state.completed.contains_key(item_ref)
 }
 
-pub(super) fn collection_at_capacity(length: usize, capacity: u32) -> bool {
-    u32::try_from(length).map_or(true, |length| length >= capacity)
+pub(super) fn collection_at_capacity(count: usize, max_items: u32) -> bool {
+    u32::try_from(count).map_or(true, |count| count >= max_items)
 }
 
 // r[impl molten.audit_f08.original_binding]

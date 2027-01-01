@@ -22,8 +22,8 @@ impl FramedDigest {
     }
 
     pub(crate) fn bytes(&mut self, value: &[u8]) {
-        let length = value.len() as u64;
-        self.hasher.update(&length.to_be_bytes());
+        let length_bytes = value.len() as u64;
+        self.hasher.update(&length_bytes.to_be_bytes());
         self.hasher.update(value);
     }
 

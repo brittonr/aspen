@@ -8,14 +8,14 @@ use crate::no_std_prelude::*;
 
 pub(super) struct StepMeter {
     pub(super) used: usize,
-    pub(super) limit: usize,
+    pub(super) max_steps: usize,
 }
 
 pub(super) struct StepsExhausted;
 
 impl StepMeter {
     fn charge(&mut self) -> Result<(), StepsExhausted> {
-        if self.used >= self.limit {
+        if self.used >= self.max_steps {
             return Err(StepsExhausted);
         }
         self.used = self.used.saturating_add(1);

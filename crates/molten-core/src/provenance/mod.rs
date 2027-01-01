@@ -18,27 +18,7 @@ pub mod explanation {
     pub use super::rationale::*;
 }
 
-pub use self::model::ArchiveReceiptExpectation;
-pub use self::model::ArchiveReceiptObservation;
-pub use self::model::CanonicalValenceAuthority;
-pub use self::model::DependencyExpectation;
-pub use self::model::DependencyObservation;
-pub use self::model::DependencyPlane;
-pub use self::model::DiagnosticCode;
-pub use self::model::DistributionObservation;
-pub use self::model::DistributionProfile;
-pub use self::model::EvidenceFileExpectation;
-pub use self::model::EvidenceFileObservation;
-pub use self::model::ManifestTable;
-pub use self::model::RegistryDependencyExpectation;
-pub use self::model::RegistryDependencyObservation;
-pub use self::model::ReleaseDependencyDiagnostic;
-pub use self::model::ReleaseDependencyInput;
-pub use self::model::ReleaseDependencyReport;
-pub use self::model::ReleaseDisposition;
-pub use self::model::ResolvedPackageIdentity;
-pub use self::model::SourceKind;
-pub use self::model::TransportPolicy;
+pub use self::model::*;
 use crate::accumulate::VecSink;
 
 const SHA1_HEX_LENGTH: usize = 40;

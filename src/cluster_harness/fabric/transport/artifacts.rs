@@ -81,7 +81,7 @@ pub(super) fn fixture_protocol() -> ProtocolDescriptor {
         extension_id: "distinct-process-extension".to_string(),
         service_id: "distinct-process-service".to_string(),
         generation: GENERATION,
-        listener_limit: 1,
+        max_listeners: 1,
         requested_capabilities: vec![
             TransportCapability::BidirectionalStreams,
             TransportCapability::UnidirectionalStreams,

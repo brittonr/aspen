@@ -45,7 +45,7 @@ pub(super) fn decode(
 ) -> Result<crate::model::PackedValue, Failure> {
     if exceeds(bytes.len(), limits.max_bytes) {
         return Err(Failure::InputTooLarge {
-            limit: limits.max_bytes,
+            max_bytes: limits.max_bytes,
         });
     }
     let mut decoder = Decoder {
@@ -64,9 +64,9 @@ pub(super) fn decode(
     }
 }
 
-/// True when `count` is past `limit`; a limit beyond `usize` is never passed.
-fn exceeds(count: usize, limit: u64) -> bool {
-    usize::try_from(limit).is_ok_and(|limit| count > limit)
+/// True when `count` is past `max_count`; a ceiling beyond `usize` is never passed.
+fn exceeds(count: usize, max_count: u64) -> bool {
+    usize::try_from(max_count).is_ok_and(|ceiling| count > ceiling)
 }
 
 impl Decoder<'_> {
@@ -99,7 +99,7 @@ impl Decoder<'_> {
         self.nodes = self.nodes.saturating_add(1);
         if self.nodes > self.limits.max_nodes {
             return Err(Failure::NodesExceeded {
-                limit: self.limits.max_nodes,
+                max_nodes: self.limits.max_nodes,
             });
         }
         let builder = match tag {
@@ -129,7 +129,7 @@ impl Decoder<'_> {
         };
         if exceeds(self.frames.len().saturating_add(1), self.limits.max_depth) {
             return Err(Failure::DepthExceeded {
-                limit: self.limits.max_depth,
+                max_depth: self.limits.max_depth,
             });
         }
         self.frames.push(Frame {
@@ -191,13 +191,13 @@ impl Decoder<'_> {
     fn add_child(&mut self, value: crate::model::PackedValue, span: Span) -> Result<(), Failure> {
         let input = self.cursor.bytes();
         let policy = self.policy;
-        let limit = self.limits.max_container_items;
+        let max_items = self.limits.max_container_items;
         let Some(frame) = self.frames.last_mut() else {
             return Err(Failure::UnexpectedEnd);
         };
         frame.children = frame.children.saturating_add(1);
-        if frame.children > limit {
-            return Err(Failure::ContainerExceeded { limit });
+        if frame.children > max_items {
+            return Err(Failure::ContainerExceeded { max_items });
         }
         match &mut frame.builder {
             Builder::Record { label, fields } => match label {

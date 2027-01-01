@@ -108,8 +108,8 @@ fn build_event_draft(
 }
 
 fn validate_history_shape(nodes: &[super::TipCommitHistoryNode], bounds: &super::TipBounds) -> Vec<super::TipError> {
-    let issue_capacity = nodes.len().saturating_mul(ISSUES_PER_HISTORY_NODE);
-    let mut issues = Vec::with_capacity(issue_capacity);
+    let max_issues = nodes.len().saturating_mul(ISSUES_PER_HISTORY_NODE);
+    let mut issues = Vec::with_capacity(max_issues);
     if nodes.is_empty() {
         issues.push(super::TipError::HistoryEmpty);
         return issues;

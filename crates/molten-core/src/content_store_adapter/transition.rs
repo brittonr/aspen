@@ -33,7 +33,7 @@ pub fn begin_partial_state(
         .chunks
         .iter()
         .take(verified.len())
-        .try_fold(0_u64, |total, chunk| total.checked_add(chunk.length).ok_or(ContentIssue::ArithmeticOverflow))
+        .try_fold(0_u64, |total, chunk| total.checked_add(chunk.length_bytes).ok_or(ContentIssue::ArithmeticOverflow))
         .map_err(|issue| vec![issue])?;
     Ok(ContentPartialState {
         schema: CONTENT_PARTIAL_STATE_SCHEMA.to_string(),
@@ -97,7 +97,7 @@ fn validate_chunk_observation(
     if descriptor.position != observation.position || descriptor.chunk_ref != observation.chunk_ref {
         issues.push(ContentIssue::ReorderedChunk(observation.chunk_ref.clone()));
     }
-    if descriptor.length != observation.observed_length {
+    if descriptor.length_bytes != observation.observed_length_bytes {
         issues.push(ContentIssue::TruncatedChunk(observation.chunk_ref.clone()));
     }
     if descriptor.chunk_ref != observation.observed_content_ref {
@@ -121,9 +121,9 @@ pub fn apply_chunk_observation(
     }
     let verified_bytes = state
         .verified_bytes
-        .checked_add(observation.observed_length)
+        .checked_add(observation.observed_length_bytes)
         .ok_or_else(|| vec![ContentIssue::ArithmeticOverflow])?;
-    if verified_bytes > profile.bounds.max_total_bytes || verified_bytes > manifest.total_length {
+    if verified_bytes > profile.bounds.max_total_bytes || verified_bytes > manifest.total_length_bytes {
         return Err(vec![ContentIssue::TotalBytesExceeded]);
     }
     let mut next = state.clone();
@@ -197,7 +197,7 @@ pub fn mark_content_durable(
 pub fn content_is_available(manifest: &ContentManifestDescriptor, state: &ContentPartialState) -> bool {
     matches!(state.terminal, ContentTerminal::Verified | ContentTerminal::Durable)
         && state.manifest_ref == manifest.manifest_ref
-        && state.verified_bytes == manifest.total_length
+        && state.verified_bytes == manifest.total_length_bytes
         && state.missing_chunk_refs.is_empty()
         && state.verified_chunk_refs.len() == manifest.chunks.len()
 }

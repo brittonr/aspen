@@ -83,88 +83,104 @@ pub fn record_string_field(value: &PackedValue, record_name: &str, field: &str) 
     required_string_field(single_record_field(value, record_name)?, field)
 }
 
-/// The content reference in `<record_name "blake3:...">`.
-pub fn record_content_ref(value: &PackedValue, record_name: &str, field: &str) -> Result<ContentRef, ViewError> {
-    required_content_ref(single_record_field(value, record_name)?, field)
-}
+mod pointers {
+    use alloc::borrow::ToOwned;
 
-pub fn record_content_ref_string(value: &PackedValue, record_name: &str, field: &str) -> Result<String, ViewError> {
-    Ok(record_content_ref(value, record_name, field)?.into_string())
-}
+    use crate::bounded::Count;
 
-/// The references in `<record_name ["blake3:..." ...]>`, at most `maximum` of them.
-pub fn record_content_ref_sequence(
-    value: &PackedValue,
-    record_name: &str,
-    field: &str,
-    maximum: u64,
-) -> Result<Vec<ContentRef>, ViewError> {
-    let maximum = maximum.to_usize(field)?;
-    let values = required_sequence_field(single_record_field(value, record_name)?, field)?;
-    crate::bounded::ensure_count_at_most(values.len(), maximum, field)?;
-    values.iter().map(|item| required_content_ref(item, field)).collect()
-}
+    /// The content reference in `<record_name "blake3:...">`.
+    pub fn record_content_ref(
+        value: &super::PackedValue,
+        record_name: &str,
+        field: &str,
+    ) -> Result<super::ContentRef, super::ViewError> {
+        super::required_content_ref(super::single_record_field(value, record_name)?, field)
+    }
 
-pub fn record_content_ref_strings(
-    value: &PackedValue,
-    record_name: &str,
-    field: &str,
-    maximum: u64,
-) -> Result<Vec<String>, ViewError> {
-    let refs = record_content_ref_sequence(value, record_name, field, maximum)?;
-    Ok(refs.into_iter().map(ContentRef::into_string).collect())
-}
+    pub fn record_content_ref_string(
+        value: &super::PackedValue,
+        record_name: &str,
+        field: &str,
+    ) -> Result<super::String, super::ViewError> {
+        Ok(record_content_ref(value, record_name, field)?.into_string())
+    }
 
-/// Content-reference denial format matching a legacy shell module's message.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum RefFormat {
-    /// `{field} must be a canonical content ref: invalid harness artifact: {error}, got {value}`.
-    Canonical,
-    /// `{field} must be a canonical content ref, got {value}: invalid harness artifact: {error},
-    /// got {value}`.
-    CanonicalWithValue,
-    /// `{field} must be a canonical blake3 content ref: invalid harness artifact: {error}, got
-    /// {value}`.
-    CanonicalBlake3,
-}
+    /// The references in `<record_name ["blake3:..." ...]>`, at most `maximum` of them.
+    pub fn record_content_ref_sequence(
+        value: &super::PackedValue,
+        record_name: &str,
+        field: &str,
+        maximum: u64,
+    ) -> Result<super::Vec<super::ContentRef>, super::ViewError> {
+        let maximum = maximum.to_usize(field)?;
+        let values = super::required_sequence_field(super::single_record_field(value, record_name)?, field)?;
+        crate::bounded::ensure_count_at_most(values.len(), maximum, field)?;
+        values.iter().map(|item| super::required_content_ref(item, field)).collect()
+    }
 
-impl RefFormat {
-    /// Checks that `value_ref` is a canonical `blake3:` content reference under this format.
-    pub fn validate_ref(self, value_ref: &str, field: &str) -> Result<(), ViewError> {
-        if !matches!(self, Self::Canonical) {
-            crate::codec::require_non_empty(value_ref, field)?;
+    pub fn record_content_ref_strings(
+        value: &super::PackedValue,
+        record_name: &str,
+        field: &str,
+        maximum: u64,
+    ) -> Result<super::Vec<super::String>, super::ViewError> {
+        let refs = record_content_ref_sequence(value, record_name, field, maximum)?;
+        Ok(refs.into_iter().map(super::ContentRef::into_string).collect())
+    }
+
+    /// Content-reference denial format matching a legacy shell module's message.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum RefFormat {
+        /// `{field} must be a canonical content ref: invalid harness artifact: {error}, got
+        /// {value}`.
+        Canonical,
+        /// `{field} must be a canonical content ref, got {value}: invalid harness artifact:
+        /// {error}, got {value}`.
+        CanonicalWithValue,
+        /// `{field} must be a canonical blake3 content ref: invalid harness artifact: {error}, got
+        /// {value}`.
+        CanonicalBlake3,
+    }
+
+    impl RefFormat {
+        /// Checks that `value_ref` is a canonical `blake3:` content reference under this format.
+        pub fn validate_ref(self, value_ref: &str, field: &str) -> Result<(), super::ViewError> {
+            if !matches!(self, Self::Canonical) {
+                crate::codec::require_non_empty(value_ref, field)?;
+            }
+            crate::identity::validate_ref(value_ref).map_err(|error| self.denial(field, value_ref, error))
         }
-        crate::identity::validate_ref(value_ref).map_err(|error| self.denial(field, value_ref, error))
-    }
 
-    /// Checks every reference in `refs` under this format, returning the first denial.
-    pub fn validate_refs(self, refs: &[String], field: &str) -> Result<(), ViewError> {
-        refs.iter().try_for_each(|value_ref| self.validate_ref(value_ref, field))
-    }
+        /// Checks every reference in `refs` under this format, returning the first denial.
+        pub fn validate_refs(self, refs: &[super::String], field: &str) -> Result<(), super::ViewError> {
+            refs.iter().try_for_each(|value_ref| self.validate_ref(value_ref, field))
+        }
 
-    /// Checks an optional reference when present under this format.
-    pub fn validate_optional_ref(self, value_ref: Option<&str>, field: &str) -> Result<(), ViewError> {
-        value_ref.map_or(Ok(()), |value_ref| self.validate_ref(value_ref, field))
-    }
+        /// Checks an optional reference when present under this format.
+        pub fn validate_optional_ref(self, value_ref: Option<&str>, field: &str) -> Result<(), super::ViewError> {
+            value_ref.map_or(Ok(()), |value_ref| self.validate_ref(value_ref, field))
+        }
 
-    /// Reads a string from `value` and validates it as a canonical reference under this format.
-    pub fn required_ref(self, value: &PackedValue, field: &str) -> Result<String, ViewError> {
-        let reference = required_string_field(value, field)?;
-        self.validate_ref(&reference, field)?;
-        Ok(reference)
-    }
+        /// Reads a string from `value` and validates it as a canonical reference under this format.
+        pub fn required_ref(self, value: &super::PackedValue, field: &str) -> Result<super::String, super::ViewError> {
+            let reference = super::required_string_field(value, field)?;
+            self.validate_ref(&reference, field)?;
+            Ok(reference)
+        }
 
-    fn denial(self, field: &str, value: &str, error: crate::identity::RefError) -> ViewError {
-        let field = field.to_owned();
-        let value = value.to_owned();
-        match self {
-            Self::Canonical => ViewError::ContentRef { field, value, error },
-            Self::CanonicalWithValue => ViewError::ContentRefWithValue { field, value, error },
-            Self::CanonicalBlake3 => ViewError::Blake3ContentRef { field, value, error },
+        fn denial(self, field: &str, value: &str, error: crate::identity::RefError) -> super::ViewError {
+            let field = field.to_owned();
+            let value = value.to_owned();
+            match self {
+                Self::Canonical => super::ViewError::ContentRef { field, value, error },
+                Self::CanonicalWithValue => super::ViewError::ContentRefWithValue { field, value, error },
+                Self::CanonicalBlake3 => super::ViewError::Blake3ContentRef { field, value, error },
+            }
         }
     }
 }
+pub use pointers::*;
 
 /// The single field of `<record_name x>`.
 pub fn single_record_field<'a>(value: &'a PackedValue, record_name: &str) -> Result<&'a PackedValue, ViewError> {

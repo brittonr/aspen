@@ -13,7 +13,7 @@ pub(super) fn coordination_live_time_profile() -> crate::fabric_time::TimeProfil
         profile_ref: molten_preserves_core::build::content_ref_from_bytes(COORDINATION_LIVE_TIME_PROFILE_ID.as_bytes()),
         kind: crate::fabric_time::TimeProfileKind::Live,
         supported_domains: crate::fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
-        max_duration_ticks: molten_coordination_core::vocab::MAX_COORDINATION_LEASE_TICKS,
+        max_span_ticks: molten_coordination_core::vocab::MAX_COORDINATION_LEASE_TICKS,
         max_uncertainty_ticks: COORDINATION_LIVE_TIME_UNIT_BOUND,
         max_timers: COORDINATION_LIVE_TIME_UNIT_BOUND,
         max_runnables: COORDINATION_LIVE_TIME_UNIT_BOUND,

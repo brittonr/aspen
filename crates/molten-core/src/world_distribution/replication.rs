@@ -150,8 +150,8 @@ fn object_manifest_ref(
 }
 
 fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), ReplicaMeshIssue> {
-    let length = u64::try_from(value.len()).map_err(|_| ReplicaMeshIssue::ByteLimitExceeded)?;
-    hasher.update(&length.to_be_bytes());
+    let len_bytes = u64::try_from(value.len()).map_err(|_| ReplicaMeshIssue::ByteLimitExceeded)?;
+    hasher.update(&len_bytes.to_be_bytes());
     hasher.update(value.as_bytes());
     Ok(())
 }

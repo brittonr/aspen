@@ -2,37 +2,40 @@
 
 use std::io::Read as _;
 
-/// Unix epoch time in whole seconds read from an explicit [`cap_std::time::SystemClock`].
-#[must_use]
-pub fn epoch_seconds_from_clock(clock: &cap_std::time::SystemClock) -> u64 {
-    clock
-        .now()
-        .into_std()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_secs())
-}
+mod walltime {
+    /// Unix epoch time in whole seconds read from an explicit [`cap_std::time::SystemClock`].
+    #[must_use]
+    pub fn epoch_seconds_from_clock(clock: &cap_std::time::SystemClock) -> u64 {
+        clock
+            .now()
+            .into_std()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_secs())
+    }
 
-/// Unix epoch time in milliseconds read from an explicit [`cap_std::time::SystemClock`].
-#[must_use]
-pub fn epoch_millis_from_clock(clock: &cap_std::time::SystemClock) -> u64 {
-    clock.now().into_std().duration_since(std::time::UNIX_EPOCH).map_or(0, |duration| {
-        duration.as_secs().saturating_mul(1_000).saturating_add(u64::from(duration.subsec_millis()))
-    })
-}
+    /// Unix epoch time in milliseconds read from an explicit [`cap_std::time::SystemClock`].
+    #[must_use]
+    pub fn epoch_millis_from_clock(clock: &cap_std::time::SystemClock) -> u64 {
+        clock.now().into_std().duration_since(std::time::UNIX_EPOCH).map_or(0, |duration| {
+            duration.as_secs().saturating_mul(1_000).saturating_add(u64::from(duration.subsec_millis()))
+        })
+    }
 
-/// Current Unix epoch time in whole seconds (monotonic-clamped to `0` before Unix epoch).
-#[must_use]
-pub fn now_epoch_seconds() -> u64 {
-    let clock = cap_std::time::SystemClock::new(cap_std::ambient_authority());
-    epoch_seconds_from_clock(&clock)
-}
+    /// Current Unix epoch time in whole seconds (monotonic-clamped to `0` before Unix epoch).
+    #[must_use]
+    pub fn now_epoch_seconds() -> u64 {
+        let clock = cap_std::time::SystemClock::new(cap_std::ambient_authority());
+        epoch_seconds_from_clock(&clock)
+    }
 
-/// Current Unix epoch time in milliseconds (monotonic-clamped to `0` before Unix epoch).
-#[must_use]
-pub fn now_epoch_millis() -> u64 {
-    let clock = cap_std::time::SystemClock::new(cap_std::ambient_authority());
-    epoch_millis_from_clock(&clock)
+    /// Current Unix epoch time in milliseconds (monotonic-clamped to `0` before Unix epoch).
+    #[must_use]
+    pub fn now_epoch_millis() -> u64 {
+        let clock = cap_std::time::SystemClock::new(cap_std::ambient_authority());
+        epoch_millis_from_clock(&clock)
+    }
 }
+pub use walltime::*;
 
 /// Read the local kernel hostname from `/proc/sys/kernel/hostname` (bounded).
 #[must_use]
@@ -56,9 +59,9 @@ pub fn read_bounded_text(path: &std::path::Path, max_bytes: u64) -> Option<Strin
         return None;
     }
     let file = std::fs::File::open(path).ok()?;
-    let limit = u64::try_from(cap.saturating_add(1)).ok()?;
+    let max_read_bytes = u64::try_from(cap.saturating_add(1)).ok()?;
     let mut buf = Vec::new();
-    file.take(limit).read_to_end(&mut buf).ok()?;
+    file.take(max_read_bytes).read_to_end(&mut buf).ok()?;
     if buf.len() > cap {
         return None;
     }
@@ -77,9 +80,9 @@ pub fn read_bounded_nul_separated_text(path: &std::path::Path, max_bytes: u64) -
         return None;
     }
     let file = std::fs::File::open(path).ok()?;
-    let limit = u64::try_from(cap.saturating_add(1)).ok()?;
+    let max_read_bytes = u64::try_from(cap.saturating_add(1)).ok()?;
     let mut buf = Vec::new();
-    file.take(limit).read_to_end(&mut buf).ok()?;
+    file.take(max_read_bytes).read_to_end(&mut buf).ok()?;
     if buf.len() > cap {
         return None;
     }

@@ -189,7 +189,7 @@ fn deep_values_encode_without_recursion() {
     assert_eq!(
         super::support::decode(&bytes),
         Err(crate::reader::failure::DecodeError::DepthExceeded {
-            limit: crate::reader::IN_MEMORY_MAX_DEPTH
+            max_depth: crate::reader::IN_MEMORY_MAX_DEPTH
         })
     );
     assert!(super::support::decode(&bytes[DEPTH - ADMITTED..]).is_ok());

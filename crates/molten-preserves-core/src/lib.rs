@@ -29,13 +29,13 @@
 extern crate alloc;
 
 pub mod bounded;
-pub mod bounds;
+mod bounds;
 pub mod build;
 pub use view::codec;
 pub mod fault;
 mod framing;
 pub mod identity;
-pub mod incremental;
+mod incremental;
 pub mod inspect;
 pub mod kamacite_v2 {
     pub use crate::framing::*;
@@ -44,7 +44,7 @@ pub mod model;
 pub mod reader;
 pub mod schema;
 mod shape;
-pub mod tags;
+mod tags;
 pub mod view;
 pub mod writer;
 

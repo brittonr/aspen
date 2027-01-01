@@ -59,8 +59,8 @@ pub(super) fn require_valid(label: &str, issues: &[ContentIssue]) -> crate::fail
 pub(super) fn range_value(range: Option<ContentRange>) -> preserves::IOValue {
     match range {
         Some(range) => record("some", vec![record("content-range", vec![
-            field("offset", u64_value(range.offset)),
-            field("length", u64_value(range.length)),
+            field("offset", u64_value(range.offset_bytes)),
+            field("length", u64_value(range.length_bytes)),
         ])]),
         None => record("none", Vec::new()),
     }

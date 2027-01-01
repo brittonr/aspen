@@ -28,13 +28,17 @@ pub use keys::*;
 pub use permits::*;
 pub use types::*;
 
-pub const MESH_RELAY_PROFILE_ID: &str = "molten-iroh-mesh-relay-v1";
-pub const MESH_RELAY_HINT_SCHEMA: &str = "molten.fabric.transport.signed-address-hint.v1";
+mod constants {
+    pub const MESH_RELAY_PROFILE_ID: &str = "molten-iroh-mesh-relay-v1";
+    pub const MESH_RELAY_HINT_SCHEMA: &str = "molten.fabric.transport.signed-address-hint.v1";
 
-pub const MAX_OPERATOR_RELAYS: u32 = 16;
-pub const MAX_HINT_ADDRS: u32 = 8;
-pub const MAX_HINT_CLOCK_SKEW_MS: u64 = 30_000;
-pub const MAX_HINT_TTL_MS: u64 = 900_000;
-pub const MAX_SCOPE_RECIPIENTS: u32 = 256;
-pub const MAX_ENCRYPTED_HINT_CIPHERTEXT_BYTES: u32 = 8_192;
-pub const HINT_NONCE_BYTES: usize = 24;
+    pub const MAX_OPERATOR_RELAYS: u32 = 16;
+    pub const MAX_HINT_ADDRS: u32 = 8;
+    pub const MAX_HINT_CLOCK_SKEW_MS: u64 = 30_000;
+    pub const MAX_HINT_TTL_MS: u64 = 900_000;
+    pub const MAX_SCOPE_RECIPIENTS: u32 = 256;
+    pub const MAX_ENCRYPTED_HINT_CIPHERTEXT_BYTES: u32 = 8_192;
+    pub const HINT_NONCE_BYTES: usize = 24;
+}
+
+pub use constants::*;

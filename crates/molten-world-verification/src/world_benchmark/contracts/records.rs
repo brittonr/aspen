@@ -141,7 +141,7 @@ fn bounds_value(bounds: &PerfBounds) -> preserves::IOValue {
         field("max-references", number(bounds.max_references)),
         field("max-keys", number(bounds.max_keys)),
         field("max-conflicts", number(bounds.max_conflicts)),
-        field("max-duration-nanoseconds", number(bounds.max_duration_nanoseconds)),
+        field("max-duration-nanoseconds", number(bounds.max_duration_ns)),
         field("max-peak-memory-bytes", number(bounds.max_peak_memory_bytes)),
     ])
 }

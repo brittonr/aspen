@@ -15,8 +15,25 @@ mod walk;
 
 pub use walk::find_match;
 
-pub const DEFAULT_MAX_NODES: u64 = 8_192;
-pub const DEFAULT_MAX_DEPTH: u64 = 128;
+mod budget {
+    pub const DEFAULT_MAX_NODES: u64 = 8_192;
+    pub const DEFAULT_MAX_DEPTH: u64 = 128;
+
+    /// Node and depth budgets; the root is at depth 1.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct TraversalLimits {
+        pub max_nodes: u64,
+        pub max_depth: u64,
+    }
+
+    impl TraversalLimits {
+        pub const DEFAULT: Self = Self {
+            max_nodes: DEFAULT_MAX_NODES,
+            max_depth: DEFAULT_MAX_DEPTH,
+        };
+    }
+}
+pub use budget::*;
 
 /// The class of token a predicate is asked about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,20 +81,6 @@ impl TokenScope {
     };
 }
 
-/// Node and depth budgets; the root is at depth 1.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TraversalLimits {
-    pub max_nodes: u64,
-    pub max_depth: u64,
-}
-
-impl TraversalLimits {
-    pub const DEFAULT: Self = Self {
-        max_nodes: DEFAULT_MAX_NODES,
-        max_depth: DEFAULT_MAX_DEPTH,
-    };
-}
-
 /// One step of the path from the root to a match.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[octet::sealed_enum]
@@ -118,16 +121,20 @@ pub struct TokenMatch {
 #[octet::sealed_enum]
 pub enum TraversalError {
     NodeCountOverflow,
-    NodesExceeded { limit: u64 },
-    DepthExceeded { limit: u64 },
+    NodesExceeded { max_nodes: u64 },
+    DepthExceeded { max_depth: u64 },
 }
 
 impl core::fmt::Display for TraversalError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::NodeCountOverflow => formatter.write_str("structural Preserves scan node count overflow"),
-            Self::NodesExceeded { limit } => write!(formatter, "structural Preserves scan exceeded {limit} nodes"),
-            Self::DepthExceeded { limit } => write!(formatter, "structural Preserves scan exceeded depth {limit}"),
+            Self::NodesExceeded { max_nodes } => {
+                write!(formatter, "structural Preserves scan exceeded {max_nodes} nodes")
+            }
+            Self::DepthExceeded { max_depth } => {
+                write!(formatter, "structural Preserves scan exceeded depth {max_depth}")
+            }
         }
     }
 }

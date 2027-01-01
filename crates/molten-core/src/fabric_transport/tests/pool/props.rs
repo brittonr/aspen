@@ -81,21 +81,21 @@ fn step_mesh_action(tc: &hegel::TestCase, state: MeshPoolState, now_ms: u64) -> 
 
 #[hegel::test(test_cases = 100, derandomize = true, database = None)]
 fn hegel_mesh_pool_eviction_and_generation_fencing(tc: hegel::TestCase) {
-    let capacity = tc.draw(hegel::generators::integers::<u32>().min_value(1).max_value(4));
-    let bidi_limit = tc.draw(hegel::generators::integers::<u32>().min_value(1).max_value(3));
-    let uni_limit = tc.draw(hegel::generators::integers::<u32>().min_value(1).max_value(2));
+    let max_peers = tc.draw(hegel::generators::integers::<u32>().min_value(1).max_value(4));
+    let max_bidi = tc.draw(hegel::generators::integers::<u32>().min_value(1).max_value(3));
+    let max_uni = tc.draw(hegel::generators::integers::<u32>().min_value(1).max_value(2));
     let mut state =
-        MeshPoolState::new(mesh_bounds(capacity, bidi_limit, uni_limit, 8), MeshGeneration::new(1).expect("gen1"));
+        MeshPoolState::new(mesh_bounds(max_peers, max_bidi, max_uni, 8), MeshGeneration::new(1).expect("gen1"));
     let steps = tc.draw(hegel::generators::integers::<usize>().min_value(1).max_value(24));
     let mut now_ms = 10_u64;
 
     for _ in 0..steps {
         now_ms += tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(40));
         state = step_mesh_action(&tc, state, now_ms);
-        assert!(state.connections.len() <= usize::try_from(capacity).expect("cap"));
+        assert!(state.connections.len() <= usize::try_from(max_peers).expect("cap"));
         for conn in state.connections.values() {
-            assert!(conn.active_bidi_streams <= bidi_limit);
-            assert!(conn.active_uni_streams <= uni_limit);
+            assert!(conn.active_bidi_streams <= max_bidi);
+            assert!(conn.active_uni_streams <= max_uni);
             if matches!(conn.phase, PooledConnectionPhase::Active) {
                 assert_eq!(conn.key.generation, state.active_generation);
             } else {

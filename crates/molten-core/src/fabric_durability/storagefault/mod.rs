@@ -16,121 +16,124 @@ use crate::no_std_prelude::*;
 #[cfg(test)]
 mod tests;
 
-/// What the shell observed after asking storage to apply a mutation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum PersistenceObservation {
-    /// Storage refused the mutation before any byte could change.
-    NotApplied,
-    /// The mutation is visible to the process; no synchronization was observed.
-    AppliedProcessVisible,
-    /// The adapter observed the synchronization the requested level needs.
-    SyncObserved,
-    /// A commit or synchronization error that cannot prove non-application.
-    OutcomeUnknown,
-    /// A decode, checksum, repair, or invariant failure.
-    CorruptOrInconsistent,
-}
+mod verdict {
+    use super::*;
+    /// What the shell observed after asking storage to apply a mutation.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum PersistenceObservation {
+        /// Storage refused the mutation before any byte could change.
+        NotApplied,
+        /// The mutation is visible to the process; no synchronization was observed.
+        AppliedProcessVisible,
+        /// The adapter observed the synchronization the requested level needs.
+        SyncObserved,
+        /// A commit or synchronization error that cannot prove non-application.
+        OutcomeUnknown,
+        /// A decode, checksum, repair, or invariant failure.
+        CorruptOrInconsistent,
+    }
 
-/// The core's reading of one observation against the requested durability.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum PersistenceClassification {
-    /// Acknowledge the mutation at the requested level.
-    Acknowledged(DurabilityLevel),
-    /// Nothing changed; the caller may decide to retry.
-    NotApplied,
-    /// Visible, but the requested durability was not observed: no durable
-    /// acknowledgement.
-    VisibleNotDurable,
-    /// Whether the mutation reached storage is unknown.
-    OutcomeUnknown,
-    /// Storage returned corrupt or inconsistent state.
-    CorruptOrInconsistent,
-}
+    /// The core's reading of one observation against the requested durability.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    pub enum PersistenceClassification {
+        /// Acknowledge the mutation at the requested level.
+        Acknowledged(DurabilityLevel),
+        /// Nothing changed; the caller may decide to retry.
+        NotApplied,
+        /// Visible, but the requested durability was not observed: no durable
+        /// acknowledgement.
+        VisibleNotDurable,
+        /// Whether the mutation reached storage is unknown.
+        OutcomeUnknown,
+        /// Storage returned corrupt or inconsistent state.
+        CorruptOrInconsistent,
+    }
 
-/// Classify one observation against the requested durability.
-///
-/// Only an observation that satisfies the requested level acknowledges it:
-/// process visibility satisfies buffered and process-loss durability, and
-/// machine-loss durability needs an observed synchronization.
-// r[impl molten.fabric_durability.storage_fault_outcomes]
-pub const fn classify_persistence(
-    requested: DurabilityLevel,
-    observation: PersistenceObservation,
-) -> PersistenceClassification {
-    match observation {
-        PersistenceObservation::NotApplied => PersistenceClassification::NotApplied,
-        PersistenceObservation::SyncObserved => PersistenceClassification::Acknowledged(requested),
-        PersistenceObservation::AppliedProcessVisible => match requested {
-            DurabilityLevel::Buffered | DurabilityLevel::ProcessLoss => {
-                PersistenceClassification::Acknowledged(requested)
+    /// Classify one observation against the requested durability.
+    ///
+    /// Only an observation that satisfies the requested level acknowledges it:
+    /// process visibility satisfies buffered and process-loss durability, and
+    /// machine-loss durability needs an observed synchronization.
+    // r[impl molten.fabric_durability.storage_fault_outcomes]
+    pub const fn classify_persistence(
+        requested: DurabilityLevel,
+        observation: PersistenceObservation,
+    ) -> PersistenceClassification {
+        match observation {
+            PersistenceObservation::NotApplied => PersistenceClassification::NotApplied,
+            PersistenceObservation::SyncObserved => PersistenceClassification::Acknowledged(requested),
+            PersistenceObservation::AppliedProcessVisible => match requested {
+                DurabilityLevel::Buffered | DurabilityLevel::ProcessLoss => {
+                    PersistenceClassification::Acknowledged(requested)
+                }
+                DurabilityLevel::MachineLoss => PersistenceClassification::VisibleNotDurable,
+            },
+            PersistenceObservation::OutcomeUnknown => PersistenceClassification::OutcomeUnknown,
+            PersistenceObservation::CorruptOrInconsistent => PersistenceClassification::CorruptOrInconsistent,
+        }
+    }
+
+    /// Why an adapter is quarantined.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    pub enum QuarantineReason {
+        OutcomeUnknown,
+        CorruptOrInconsistent,
+        /// Storage repaired its own structures when it opened.
+        RepairedOnOpen,
+        /// Read-back after reopen matched neither the acknowledged state nor the
+        /// state of the uncertain mutation.
+        ReconciliationMismatch,
+        /// No acknowledged reference exists to reconcile a read-back against.
+        ReferenceUnavailable,
+    }
+
+    /// Whether an adapter instance may serve.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    pub enum AdapterHealth {
+        Serving,
+        Quarantined(QuarantineReason),
+    }
+
+    /// The health after a classified observation. Quarantine is sticky: a later
+    /// success, including a retry of the failed call, leaves it in place.
+    // r[impl molten.fabric_durability.adapter_quarantine]
+    pub const fn health_after(health: AdapterHealth, classification: PersistenceClassification) -> AdapterHealth {
+        match (health, classification) {
+            (AdapterHealth::Quarantined(reason), _) => AdapterHealth::Quarantined(reason),
+            (AdapterHealth::Serving, PersistenceClassification::OutcomeUnknown) => {
+                AdapterHealth::Quarantined(QuarantineReason::OutcomeUnknown)
             }
-            DurabilityLevel::MachineLoss => PersistenceClassification::VisibleNotDurable,
-        },
-        PersistenceObservation::OutcomeUnknown => PersistenceClassification::OutcomeUnknown,
-        PersistenceObservation::CorruptOrInconsistent => PersistenceClassification::CorruptOrInconsistent,
-    }
-}
-
-/// Why an adapter is quarantined.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum QuarantineReason {
-    OutcomeUnknown,
-    CorruptOrInconsistent,
-    /// Storage repaired its own structures when it opened.
-    RepairedOnOpen,
-    /// Read-back after reopen matched neither the acknowledged state nor the
-    /// state of the uncertain mutation.
-    ReconciliationMismatch,
-    /// No acknowledged reference exists to reconcile a read-back against.
-    ReferenceUnavailable,
-}
-
-/// Whether an adapter instance may serve.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum AdapterHealth {
-    Serving,
-    Quarantined(QuarantineReason),
-}
-
-/// The health after a classified observation. Quarantine is sticky: a later
-/// success, including a retry of the failed call, leaves it in place.
-// r[impl molten.fabric_durability.adapter_quarantine]
-pub const fn health_after(health: AdapterHealth, classification: PersistenceClassification) -> AdapterHealth {
-    match (health, classification) {
-        (AdapterHealth::Quarantined(reason), _) => AdapterHealth::Quarantined(reason),
-        (AdapterHealth::Serving, PersistenceClassification::OutcomeUnknown) => {
-            AdapterHealth::Quarantined(QuarantineReason::OutcomeUnknown)
+            (AdapterHealth::Serving, PersistenceClassification::CorruptOrInconsistent) => {
+                AdapterHealth::Quarantined(QuarantineReason::CorruptOrInconsistent)
+            }
+            (AdapterHealth::Serving, _) => AdapterHealth::Serving,
         }
-        (AdapterHealth::Serving, PersistenceClassification::CorruptOrInconsistent) => {
-            AdapterHealth::Quarantined(QuarantineReason::CorruptOrInconsistent)
-        }
-        (AdapterHealth::Serving, _) => AdapterHealth::Serving,
     }
-}
 
-/// The kind of operation a caller asks an adapter for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum AdapterOperation {
-    Read,
-    Mutation,
-    /// The adapter's health and last acknowledged status.
-    Status,
-    /// An explicit reopen and reconciliation.
-    Reopen,
-}
+    /// The kind of operation a caller asks an adapter for.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    pub enum AdapterOperation {
+        Read,
+        Mutation,
+        /// The adapter's health and last acknowledged status.
+        Status,
+        /// An explicit reopen and reconciliation.
+        Reopen,
+    }
 
-/// Admit an operation. A quarantined adapter admits only status and reopen:
-/// it never serves reads or mutations from cached state as durable truth.
-// r[impl molten.fabric_durability.adapter_quarantine]
-pub const fn admit_adapter_operation(
-    health: AdapterHealth,
-    operation: AdapterOperation,
-) -> Result<(), QuarantineReason> {
-    match (health, operation) {
-        (AdapterHealth::Serving, _)
-        | (AdapterHealth::Quarantined(_), AdapterOperation::Status | AdapterOperation::Reopen) => Ok(()),
-        (AdapterHealth::Quarantined(reason), AdapterOperation::Read | AdapterOperation::Mutation) => Err(reason),
+    /// Admit an operation. A quarantined adapter admits only status and reopen:
+    /// it never serves reads or mutations from cached state as durable truth.
+    // r[impl molten.fabric_durability.adapter_quarantine]
+    pub const fn admit_adapter_operation(
+        health: AdapterHealth,
+        operation: AdapterOperation,
+    ) -> Result<(), QuarantineReason> {
+        match (health, operation) {
+            (AdapterHealth::Serving, _)
+            | (AdapterHealth::Quarantined(_), AdapterOperation::Status | AdapterOperation::Reopen) => Ok(()),
+            (AdapterHealth::Quarantined(reason), AdapterOperation::Read | AdapterOperation::Mutation) => Err(reason),
+        }
     }
 }
 
@@ -262,3 +265,5 @@ pub const fn snapshot_metadata_decision(observation: SnapshotPublicationObservat
         }
     }
 }
+
+pub use verdict::*;

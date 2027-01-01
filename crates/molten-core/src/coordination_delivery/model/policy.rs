@@ -61,20 +61,29 @@ impl PoisonItemHandling {
 pub struct DispatchRule {
     pub schema: String,
     pub policy_id: String,
-    pub visibility_timeout_ticks: u64,
+    #[serde(rename = "visibility_timeout_ticks")]
+    pub visibility_lease_ticks: u64,
     pub maximum_attempts: u64,
-    pub retry_base_delay_ticks: u64,
-    pub retry_maximum_delay_ticks: u64,
+    #[serde(rename = "retry_base_delay_ticks")]
+    pub retry_base_backoff_ticks: u64,
+    #[serde(rename = "retry_maximum_delay_ticks")]
+    pub retry_maximum_backoff_ticks: u64,
     pub retry_backoff: DispatchBackoff,
     pub ordering: DispatchOrdering,
     pub dead_letter_queue_id: String,
     pub dead_letter_retention_ticks: u64,
-    pub ready_capacity: u32,
-    pub in_flight_capacity: u32,
-    pub retry_capacity: u32,
-    pub dead_letter_capacity: u32,
-    pub metadata_byte_limit: u32,
-    pub status_item_limit: u32,
+    #[serde(rename = "ready_capacity")]
+    pub ready_max_items: u32,
+    #[serde(rename = "in_flight_capacity")]
+    pub in_flight_max_items: u32,
+    #[serde(rename = "retry_capacity")]
+    pub retry_max_items: u32,
+    #[serde(rename = "dead_letter_capacity")]
+    pub dead_letter_max_items: u32,
+    #[serde(rename = "metadata_byte_limit")]
+    pub metadata_limit_bytes: u32,
+    #[serde(rename = "status_item_limit")]
+    pub status_max_items: u32,
     pub completion_authority_ref: String,
     pub expiry_authority_ref: String,
     pub redrive_authority_ref: String,

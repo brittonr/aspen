@@ -8,7 +8,7 @@ fn observed_status_does_not_claim_publication_durability() {
     let state = DispatchLedger::empty("actor-queue", identify_dispatch_policy(&policy), 1, 1);
     let status = project_dispatch_phase(&state, &PhaseProjectionInput {
         policy: &policy,
-        requested_limit: 1,
+        requested_max_items: 1,
         resource_refs: &[reference("resources")],
         evidence_refs: &[reference("evidence")],
     })
@@ -113,7 +113,7 @@ fn fifo_claim_preview_does_not_claim_older_work_for_new_request() {
     root.create_layout().expect("node layout");
     let storage = root.namespace(crate::node_state::NamespaceKind::Storage).expect("storage namespace");
     let mut policy = policy();
-    policy.ready_capacity = 2;
+    policy.ready_max_items = 2;
     let profile = time_profile();
     let manifest = DispatchManifest {
         schema: DELIVERY_MANIFEST_SCHEMA.to_string(),

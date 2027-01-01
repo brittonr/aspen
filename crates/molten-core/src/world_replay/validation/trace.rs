@@ -60,7 +60,7 @@ fn validate_steps(trace: &PlaybackTransitionTrail, bounds: &PlaybackBounds) -> V
         if !super::valid_reference(&step.input.schema_ref) {
             issues.push(PlaybackIssue::InvalidReference("transition-input-schema-ref"));
         }
-        if step.input.byte_length == 0 || step.input.byte_length > bounds.max_member_bytes {
+        if step.input.length_bytes == 0 || step.input.length_bytes > bounds.max_member_bytes {
             issues.push(PlaybackIssue::MemberByteLimitExceeded(step.input.input_ref.clone()));
         }
         expected_parent = &step.expected_successor;

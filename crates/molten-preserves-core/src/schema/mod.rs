@@ -8,11 +8,18 @@
 /// Declares the schema-id constants of one domain and, under test, the table of their names and
 /// ids that the uniqueness and well-formedness tests read.
 macro_rules! schema_ids {
-    (table $table:ident; $($name:ident = $id:literal;)+) => {
-        $(pub const $name: &str = $id;)+
+    (table $table:ident; $(mod $group:ident { $($name:ident = $id:literal;)+ })+) => {
+        $(
+            mod $group {
+                $(pub const $name: &str = $id;)+
+            }
+            pub use $group::*;
+        )+
 
         #[cfg(test)]
-        pub(crate) const $table: &[(&str, &str)] = &[$((stringify!($name), $name)),+];
+        pub(crate) const $table: &[(&str, &str)] = &[
+            $($((stringify!($name), $name)),+),+
+        ];
     };
 }
 

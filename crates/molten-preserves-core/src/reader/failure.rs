@@ -5,16 +5,16 @@
 #[octet::sealed_enum]
 pub enum DecodeError {
     InputTooLarge {
-        limit: u64,
+        max_bytes: u64,
     },
     DepthExceeded {
-        limit: u64,
+        max_depth: u64,
     },
     NodesExceeded {
-        limit: u64,
+        max_nodes: u64,
     },
     ContainerExceeded {
-        limit: u64,
+        max_items: u64,
     },
     Truncated,
     InvalidTag(u8),
@@ -73,10 +73,10 @@ impl DecodeError {
 impl core::fmt::Display for DecodeError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::InputTooLarge { limit } => write!(formatter, "packed input exceeds {limit} bytes"),
-            Self::DepthExceeded { limit } => write!(formatter, "packed input exceeds nesting depth {limit}"),
-            Self::NodesExceeded { limit } => write!(formatter, "packed input exceeds {limit} values"),
-            Self::ContainerExceeded { limit } => write!(formatter, "packed compound exceeds {limit} children"),
+            Self::InputTooLarge { max_bytes } => write!(formatter, "packed input exceeds {max_bytes} bytes"),
+            Self::DepthExceeded { max_depth } => write!(formatter, "packed input exceeds nesting depth {max_depth}"),
+            Self::NodesExceeded { max_nodes } => write!(formatter, "packed input exceeds {max_nodes} values"),
+            Self::ContainerExceeded { max_items } => write!(formatter, "packed compound exceeds {max_items} children"),
             Self::Truncated => formatter.write_str("packed input ends inside a value"),
             Self::InvalidTag(byte) => write!(formatter, "invalid packed tag {byte:#04x}"),
             Self::UnexpectedEnd => formatter.write_str("packed end marker outside a compound"),

@@ -163,14 +163,14 @@ pub(super) fn observe_file(
     let unix_mode = None;
     Ok(super::authority::FileObservation::Regular(super::authority::FileHandle {
         file,
-        size: metadata.len(),
+        byte_len: metadata.len(),
         unix_mode,
     }))
 }
 
 pub(super) fn read_open_file_bounded(
     file: cap_std::fs::File,
-    observed_size: u64,
+    observed_bytes: u64,
     max_bytes: u64,
     label: &str,
 ) -> crate::error::Result<Vec<u8>> {
@@ -180,12 +180,12 @@ pub(super) fn read_open_file_bounded(
             super::MAX_NODE_STATE_FILE_BYTES
         )));
     }
-    if observed_size > max_bytes {
-        return Err(super::invalid(format!("{label} size {observed_size} exceeds bound {max_bytes}")));
+    if observed_bytes > max_bytes {
+        return Err(super::invalid(format!("{label} size {observed_bytes} exceeds bound {max_bytes}")));
     }
-    let read_limit = max_bytes.checked_add(1).ok_or_else(|| super::invalid("node state read bound overflow"))?;
+    let max_read_bytes = max_bytes.checked_add(1).ok_or_else(|| super::invalid("node state read bound overflow"))?;
     let mut bytes = Vec::new();
-    file.take(read_limit).read_to_end(&mut bytes).map_err(crate::error::Failure::from)?;
+    file.take(max_read_bytes).read_to_end(&mut bytes).map_err(crate::error::Failure::from)?;
     if u64::try_from(bytes.len()).map_err(|_| super::invalid("node state read length conversion overflow"))? > max_bytes
     {
         return Err(super::invalid(format!("{label} exceeds bound {max_bytes}")));

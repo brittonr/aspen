@@ -176,7 +176,7 @@ fn bounds_value(bounds: &molten_core::federation::PullBounds) -> preserves::IOVa
         crate::codec::u64_value(bounds.dag_nodes),
         crate::codec::u64_value(bounds.content_chunks),
         crate::codec::string(bounds.concurrent_sessions.to_string()),
-        crate::codec::u64_value(bounds.query_interval),
+        crate::codec::u64_value(bounds.query_cadence_ticks),
         crate::codec::u64_value(bounds.freshness),
         crate::codec::u64_value(bounds.session_ticks),
         crate::codec::u64_value(u64::from(bounds.retries)),
@@ -225,6 +225,6 @@ fn manifest_bounds_valid(input: &ManifestInput) -> bool {
     let is_sessions_ok =
         (1..=molten_core::federation::MAX_FEDERATION_PEERS).contains(&input.bounds.concurrent_sessions);
     let is_timing_ok =
-        input.bounds.freshness != 0 && input.bounds.query_interval != 0 && input.bounds.session_ticks != 0;
+        input.bounds.freshness != 0 && input.bounds.query_cadence_ticks != 0 && input.bounds.session_ticks != 0;
     is_basic_ok && is_inventory_ok && is_sessions_ok && is_timing_ok
 }

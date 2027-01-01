@@ -124,12 +124,12 @@ const SCHEDULER_ASSIGNMENT_DOMAIN: &[u8] = b"molten.fabric-simulation.scheduler-
 
 // r[impl molten.fabric_simulation.assignment_token]
 pub fn scheduler_assignment_token(job_id: &str, owner: &str, lease_epoch: u64) -> String {
-    let capacity = SCHEDULER_ASSIGNMENT_DOMAIN
+    let capacity_bytes = SCHEDULER_ASSIGNMENT_DOMAIN
         .len()
         .saturating_add(super::MAX_WORLD_IDENTIFIER_BYTES.saturating_mul(2))
         .saturating_add(size_of::<u64>())
         .saturating_add(3);
-    let mut material = Vec::with_capacity(capacity);
+    let mut material = Vec::with_capacity(capacity_bytes);
     material.extend_from_slice(SCHEDULER_ASSIGNMENT_DOMAIN);
     material.push(0);
     material.extend_from_slice(job_id.as_bytes());

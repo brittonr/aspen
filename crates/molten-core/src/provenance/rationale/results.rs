@@ -121,7 +121,7 @@ pub enum ExplanationOutcome {
     BudgetExhausted {
         snapshot_ref: String,
         budget: ExplanationBudget,
-        limit: usize,
+        maximum: usize,
     },
 }
 

@@ -63,7 +63,7 @@ fn explicit_conversion_requires_evidence_and_target_profile() {
         target_profile_ref: target.profile_ref.clone(),
         source_domain: TimeDomain::Virtual,
         target_domain: TimeDomain::Monotonic,
-        signed_offset_ticks: i128::from(DEADLINE_TICKS),
+        signed_delta_ticks: i128::from(DEADLINE_TICKS),
         uncertainty_ticks: 0,
         target_observation_sequence: 0,
         conversion_evidence_ref: reference('d'),

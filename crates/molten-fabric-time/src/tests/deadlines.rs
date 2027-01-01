@@ -6,8 +6,8 @@ pub(super) fn retry_observation_denial_preserves_existing_events() {
     let profile = simulation_profile();
     let policy = RetryPolicy {
         maximum_attempts: 1,
-        base_delay_ticks: TIMER_DELAY,
-        maximum_delay_ticks: PROFILE_LIMIT,
+        base_backoff_ticks: TIMER_DELAY,
+        maximum_backoff_ticks: PROFILE_LIMIT,
         backoff: RetryBackoff::Fixed,
         jitter: RetryJitter::None,
     };

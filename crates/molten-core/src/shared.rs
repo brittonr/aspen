@@ -69,8 +69,8 @@ pub(crate) fn hash_framed_text(hasher: &mut blake3::Hasher, label: &str, value: 
 ///
 /// Returns `None` if `value.len()` exceeds `u64::MAX`.
 pub(crate) fn hash_be_len_prefixed_text(hasher: &mut blake3::Hasher, value: &str) -> Option<()> {
-    let length = u64::try_from(value.len()).ok()?;
-    hasher.update(&length.to_be_bytes());
+    let len_bytes = u64::try_from(value.len()).ok()?;
+    hasher.update(&len_bytes.to_be_bytes());
     hasher.update(value.as_bytes());
     Some(())
 }

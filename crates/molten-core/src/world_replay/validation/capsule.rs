@@ -76,7 +76,7 @@ fn validate_members(capsule: &PlaybackPod, bounds: &PlaybackBounds) -> Vec<Playb
             issues.push(PlaybackIssue::DuplicateMember(member.object_ref.clone()));
         }
         issues.extend(validate_member(member, bounds));
-        total_bytes = match total_bytes.checked_add(member.byte_length) {
+        total_bytes = match total_bytes.checked_add(member.length_bytes) {
             Some(value) => value,
             None => {
                 issues.push(PlaybackIssue::TotalByteLimitExceeded);
@@ -107,7 +107,7 @@ fn validate_member(member: &PlaybackPodMember, bounds: &PlaybackBounds) -> Vec<P
     if canonical_roles != member.roles {
         issues.push(PlaybackIssue::NonCanonicalMemberRoleOrder(member.object_ref.clone()));
     }
-    if member.byte_length == 0 || member.byte_length > bounds.max_member_bytes {
+    if member.length_bytes == 0 || member.length_bytes > bounds.max_member_bytes {
         issues.push(PlaybackIssue::MemberByteLimitExceeded(member.object_ref.clone()));
     }
     if let PlaybackMemberProtection::Ciphertext { descriptor_ref } = &member.protection

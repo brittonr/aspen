@@ -33,7 +33,7 @@ pub(super) fn validate_bounds(bounds: &ObservationBounds, issues: &mut impl VecS
     if bounds.max_queued_bytes == 0 {
         issues.push_item(ObservabilityIssue::ZeroBound("max-queued-bytes"));
     }
-    if bounds.min_export_interval_ticks == 0 {
+    if bounds.min_export_cadence_ticks == 0 {
         issues.push_item(ObservabilityIssue::ZeroBound("min-export-interval-ticks"));
     }
 }

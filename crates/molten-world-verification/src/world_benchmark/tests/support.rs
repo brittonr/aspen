@@ -46,7 +46,7 @@ pub(super) fn profile() -> PerfSpec {
             max_references: 128,
             max_keys: 128,
             max_conflicts: 16,
-            max_duration_nanoseconds: 1_000_000,
+            max_duration_ns: 1_000_000,
             max_peak_memory_bytes: 1_048_576,
         },
         repetitions: REPETITIONS,

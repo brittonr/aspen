@@ -118,8 +118,8 @@ pub fn internal_encoded_len(profile: &MerkleSpec, children: &[ChildRange]) -> Re
 }
 
 fn leaf_bytes(profile: &MerkleSpec, entries: &[SemanticEntry]) -> Result<Vec<u8>, MerkleError> {
-    let capacity = usize::try_from(profile.max_node_bytes).map_err(|_| MerkleError::NodeSizeLimitExceeded)?;
-    let mut bytes = Vec::with_capacity(capacity);
+    let reserve_bytes = usize::try_from(profile.max_node_bytes).map_err(|_| MerkleError::NodeSizeLimitExceeded)?;
+    let mut bytes = Vec::with_capacity(reserve_bytes);
     header(&mut bytes, profile, LEAF_KIND, entries.len())?;
     for entry in entries {
         put_bytes_u16(&mut bytes, &entry.key)?;
@@ -129,8 +129,8 @@ fn leaf_bytes(profile: &MerkleSpec, entries: &[SemanticEntry]) -> Result<Vec<u8>
 }
 
 fn internal_bytes(profile: &MerkleSpec, children: &[ChildRange]) -> Result<Vec<u8>, MerkleError> {
-    let capacity = usize::try_from(profile.max_node_bytes).map_err(|_| MerkleError::NodeSizeLimitExceeded)?;
-    let mut bytes = Vec::with_capacity(capacity);
+    let reserve_bytes = usize::try_from(profile.max_node_bytes).map_err(|_| MerkleError::NodeSizeLimitExceeded)?;
+    let mut bytes = Vec::with_capacity(reserve_bytes);
     header(&mut bytes, profile, INTERNAL_KIND, children.len())?;
     for child in children {
         put_bytes_u16(&mut bytes, &child.min_key)?;
@@ -261,17 +261,17 @@ fn validate_decoded_identity(profile: &MerkleSpec, block: &EncodedBlock, domain:
     Ok(())
 }
 
-fn enforce_node_size(profile: &MerkleSpec, size: usize) -> Result<(), MerkleError> {
+fn enforce_node_size(profile: &MerkleSpec, node_bytes: usize) -> Result<(), MerkleError> {
     let maximum = usize::try_from(profile.max_node_bytes).map_err(|_| MerkleError::NodeSizeLimitExceeded)?;
-    if size > maximum {
+    if node_bytes > maximum {
         return Err(MerkleError::NodeSizeLimitExceeded);
     }
     Ok(())
 }
 
-fn length_exceeds(length: usize, maximum: u32) -> bool {
-    match u32::try_from(length) {
-        Ok(length) => length > maximum,
+fn length_exceeds(count: usize, maximum: u32) -> bool {
+    match u32::try_from(count) {
+        Ok(value) => value > maximum,
         Err(_) => true,
     }
 }

@@ -16,17 +16,27 @@ macro_rules! domains {
     };
 }
 
-domains!(
-    (ScopeDomain, ScopeRef, "collaboration-scope"),
-    (SubjectDomain, SubjectRef, "collaboration-subject"),
-    (MembershipDomain, MembershipRef, "collaboration-membership"),
-    (BindingDomain, BindingRef, "collaboration-binding"),
-    (AudienceDomain, AudienceRef, "collaboration-audience"),
-    (RequestDomain, RequestRef, "collaboration-request"),
-    (DecisionDomain, DecisionRef, "collaboration-decision"),
-    (SnapshotDomain, SnapshotRef, "collaboration-snapshot"),
-    (StateDomain, StateRef, "collaboration-state"),
-);
+mod membership_refs {
+    domains!(
+        (ScopeDomain, ScopeRef, "collaboration-scope"),
+        (SubjectDomain, SubjectRef, "collaboration-subject"),
+        (MembershipDomain, MembershipRef, "collaboration-membership"),
+        (BindingDomain, BindingRef, "collaboration-binding"),
+        (AudienceDomain, AudienceRef, "collaboration-audience"),
+    );
+}
+
+mod action_refs {
+    domains!(
+        (RequestDomain, RequestRef, "collaboration-request"),
+        (DecisionDomain, DecisionRef, "collaboration-decision"),
+        (SnapshotDomain, SnapshotRef, "collaboration-snapshot"),
+        (StateDomain, StateRef, "collaboration-state"),
+    );
+}
+
+pub use action_refs::*;
+pub use membership_refs::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]

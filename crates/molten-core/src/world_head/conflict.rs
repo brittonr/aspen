@@ -84,9 +84,9 @@ fn update_bytes(hasher: &mut blake3::Hasher, bytes: &[u8]) -> Result<(), super::
     Ok(())
 }
 
-fn update_length(hasher: &mut blake3::Hasher, length: usize) -> Result<(), super::TipError> {
+fn update_length(hasher: &mut blake3::Hasher, count: usize) -> Result<(), super::TipError> {
     let framed =
-        u64::try_from(length).map_err(|_| super::TipError::InvalidBounds(super::TipBound::ConflictIdentityLength))?;
+        u64::try_from(count).map_err(|_| super::TipError::InvalidBounds(super::TipBound::ConflictIdentityLength))?;
     hasher.update(&framed.to_le_bytes());
     Ok(())
 }

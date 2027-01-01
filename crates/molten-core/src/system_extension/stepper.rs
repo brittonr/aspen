@@ -12,7 +12,7 @@ pub fn plan_lifecycle_transition(
     usage: super::ResourceUsage,
     max_restart_attempts: u64,
 ) -> Result<super::LifecycleState, Vec<super::LifecycleIssue>> {
-    let issues = super::stages::validate_event_shape(state, event);
+    let issues = super::governance::stages::validate_event_shape(state, event);
     if !issues.is_empty() {
         return Err(issues);
     }

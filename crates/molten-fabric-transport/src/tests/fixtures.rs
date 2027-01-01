@@ -64,7 +64,7 @@ pub(super) fn descriptor() -> ProtocolDescriptor {
         extension_id: "echo-extension".to_string(),
         service_id: "echo-service".to_string(),
         generation: GENERATION,
-        listener_limit: 1,
+        max_listeners: 1,
         requested_capabilities: vec![
             TransportCapability::BidirectionalStreams,
             TransportCapability::UnidirectionalStreams,

@@ -10,77 +10,79 @@ use crate::no_std_prelude::*;
 const BLAKE3_DIGEST_BYTES: usize = 32;
 const BLAKE3_PREFIX: &str = "blake3:";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct PeerPoolCapacity(core::num::NonZeroU32);
+mod budgets {
+    use super::*;
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub struct PeerPoolCapacity(core::num::NonZeroU32);
 
-impl PeerPoolCapacity {
-    pub fn new(max_connections: u32) -> Result<Self, MeshPoolIssue> {
-        let bounded = bounded_non_zero_u32("peer-pool-capacity", max_connections, MAX_PEER_POOL_CAPACITY)?;
-        Ok(Self(bounded))
+    impl PeerPoolCapacity {
+        pub fn new(max_connections: u32) -> Result<Self, MeshPoolIssue> {
+            let bounded = bounded_non_zero_u32("peer-pool-capacity", max_connections, MAX_PEER_POOL_CAPACITY)?;
+            Ok(Self(bounded))
+        }
+
+        pub const fn get(self) -> u32 {
+            self.0.get()
+        }
     }
 
-    pub const fn get(self) -> u32 {
-        self.0.get()
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub struct BidiStreamLimit(core::num::NonZeroU32);
+
+    impl BidiStreamLimit {
+        pub fn new(max_streams: u32) -> Result<Self, MeshPoolIssue> {
+            let bounded = bounded_non_zero_u32("max-bidi-streams", max_streams, MAX_BIDI_STREAMS_PER_CONNECTION)?;
+            Ok(Self(bounded))
+        }
+
+        pub const fn get(self) -> u32 {
+            self.0.get()
+        }
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub struct UniStreamLimit(core::num::NonZeroU32);
+
+    impl UniStreamLimit {
+        pub fn new(max_streams: u32) -> Result<Self, MeshPoolIssue> {
+            let bounded = bounded_non_zero_u32("max-uni-streams", max_streams, MAX_UNI_STREAMS_PER_CONNECTION)?;
+            Ok(Self(bounded))
+        }
+
+        pub const fn get(self) -> u32 {
+            self.0.get()
+        }
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub struct InflightFrameLimit(core::num::NonZeroU32);
+
+    impl InflightFrameLimit {
+        pub fn new(max_frames: u32) -> Result<Self, MeshPoolIssue> {
+            let bounded = bounded_non_zero_u32("max-inflight-frames", max_frames, MAX_INFLIGHT_ACK_TRACKER_ENTRIES)?;
+            Ok(Self(bounded))
+        }
+
+        pub const fn get(self) -> u32 {
+            self.0.get()
+        }
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct StreamBudget {
+        pub max_bidi_streams: BidiStreamLimit,
+        pub max_uni_streams: UniStreamLimit,
+        pub max_inflight_frames: InflightFrameLimit,
+    }
+
+    impl StreamBudget {
+        pub fn total_streams_per_connection(self) -> Result<u64, MeshPoolIssue> {
+            u64::from(self.max_bidi_streams.get())
+                .checked_add(u64::from(self.max_uni_streams.get()))
+                .ok_or(MeshPoolIssue::CounterOverflow)
+        }
     }
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct BidiStreamLimit(core::num::NonZeroU32);
-
-impl BidiStreamLimit {
-    pub fn new(limit_count: u32) -> Result<Self, MeshPoolIssue> {
-        let bounded = bounded_non_zero_u32("max-bidi-streams", limit_count, MAX_BIDI_STREAMS_PER_CONNECTION)?;
-        Ok(Self(bounded))
-    }
-
-    pub const fn get(self) -> u32 {
-        self.0.get()
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct UniStreamLimit(core::num::NonZeroU32);
-
-impl UniStreamLimit {
-    pub fn new(limit_count: u32) -> Result<Self, MeshPoolIssue> {
-        let bounded = bounded_non_zero_u32("max-uni-streams", limit_count, MAX_UNI_STREAMS_PER_CONNECTION)?;
-        Ok(Self(bounded))
-    }
-
-    pub const fn get(self) -> u32 {
-        self.0.get()
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct InflightFrameLimit(core::num::NonZeroU32);
-
-impl InflightFrameLimit {
-    pub fn new(limit_count: u32) -> Result<Self, MeshPoolIssue> {
-        let bounded = bounded_non_zero_u32("max-inflight-frames", limit_count, MAX_INFLIGHT_ACK_TRACKER_ENTRIES)?;
-        Ok(Self(bounded))
-    }
-
-    pub const fn get(self) -> u32 {
-        self.0.get()
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct StreamBudget {
-    pub max_bidi_streams: BidiStreamLimit,
-    pub max_uni_streams: UniStreamLimit,
-    pub max_inflight_frames: InflightFrameLimit,
-}
-
-impl StreamBudget {
-    pub fn total_streams_per_connection(self) -> Result<u64, MeshPoolIssue> {
-        u64::from(self.max_bidi_streams.get())
-            .checked_add(u64::from(self.max_uni_streams.get()))
-            .ok_or(MeshPoolIssue::CounterOverflow)
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MeshGeneration(core::num::NonZeroU64);
 
@@ -279,3 +281,5 @@ fn is_bounded_ascii_graphic(value: &str) -> bool {
         && value.len() <= crate::fabric_transport::MAX_TRANSPORT_TEXT_BYTES
         && value.bytes().all(|byte| byte.is_ascii_graphic())
 }
+
+pub use budgets::*;

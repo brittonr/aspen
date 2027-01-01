@@ -111,7 +111,7 @@ fn validate_input(input: &PullInput<'_>) -> Result<(), PullIssue> {
     }
     if let Some(last) = input.last_query {
         let elapsed = input.now.checked_sub(last).ok_or(PullIssue::Clock)?;
-        if elapsed < bounds.query_interval {
+        if elapsed < bounds.query_cadence_ticks {
             return Err(PullIssue::RateLimited);
         }
     }
@@ -192,7 +192,7 @@ fn resource_counters(
     let previous = previous.filter(|item| now.saturating_sub(item.window_started) < bounds.session_ticks);
     let mut counts = (now, 0u32, 0u64, 0u64, 0u64);
     if let Some(item) = previous {
-        if now.saturating_sub(item.last_query) < bounds.query_interval {
+        if now.saturating_sub(item.last_query) < bounds.query_cadence_ticks {
             return Err(PullIssue::ResourceRateLimited);
         }
         counts = (item.window_started, item.attempts, item.bytes, item.dag_nodes, item.chunks);

@@ -193,19 +193,19 @@ fn enablement_identity(
 }
 
 fn update_identity_text(hasher: &mut blake3::Hasher, value: &str) {
-    let length = match u64::try_from(value.len()) {
-        Ok(length) => length,
+    let len_bytes = match u64::try_from(value.len()) {
+        Ok(value) => value,
         Err(_) => {
             let fallback = b"length-overflow";
-            let Ok(fallback_length) = u64::try_from(fallback.len()) else {
+            let Ok(fallback_bytes) = u64::try_from(fallback.len()) else {
                 return;
             };
-            hasher.update(&fallback_length.to_le_bytes());
+            hasher.update(&fallback_bytes.to_le_bytes());
             hasher.update(fallback);
             return;
         }
     };
-    hasher.update(&length.to_le_bytes());
+    hasher.update(&len_bytes.to_le_bytes());
     hasher.update(value.as_bytes());
 }
 

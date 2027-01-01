@@ -257,13 +257,13 @@ fn modified(left: &SemanticEntry, right: &SemanticEntry) -> DiffRecord {
     }
 }
 
-fn count_u32(length: usize) -> Result<u32, Vec<MerkleError>> {
-    u32::try_from(length).map_err(|_| vec![MerkleError::GraphLimitExceeded])
+fn count_u32(count: usize) -> Result<u32, Vec<MerkleError>> {
+    u32::try_from(count).map_err(|_| vec![MerkleError::GraphLimitExceeded])
 }
 
-fn length_exceeds(length: usize, maximum: u32) -> bool {
-    match u32::try_from(length) {
-        Ok(length) => length > maximum,
+fn length_exceeds(count: usize, maximum: u32) -> bool {
+    match u32::try_from(count) {
+        Ok(value) => value > maximum,
         Err(_) => true,
     }
 }

@@ -236,8 +236,8 @@ pub(super) fn retry_observations_replay_exactly_and_differ_from_wrapped_history(
     });
     let policy = RetryPolicy {
         maximum_attempts: u64::MAX,
-        base_delay_ticks: AUDIT_BASE,
-        maximum_delay_ticks: PROFILE_LIMIT,
+        base_backoff_ticks: AUDIT_BASE,
+        maximum_backoff_ticks: PROFILE_LIMIT,
         backoff: RetryBackoff::Exponential,
         jitter: RetryJitter::None,
     };

@@ -127,11 +127,11 @@ fn open_value<'a>(bytes: &mut impl VecSink<u8>, value: &'a CanonicalValue, pendi
 
 fn write_atom(bytes: &mut impl VecSink<u8>, tag: u8, payload: &[u8]) {
     bytes.push_item(tag);
-    let mut length = payload.len();
+    let mut remaining_bytes = payload.len();
     loop {
-        let low = length.to_le_bytes()[0] & VARINT_PAYLOAD_MASK;
-        length >>= VARINT_PAYLOAD_BITS;
-        if length == 0 {
+        let low = remaining_bytes.to_le_bytes()[0] & VARINT_PAYLOAD_MASK;
+        remaining_bytes >>= VARINT_PAYLOAD_BITS;
+        if remaining_bytes == 0 {
             bytes.push_item(low);
             break;
         }

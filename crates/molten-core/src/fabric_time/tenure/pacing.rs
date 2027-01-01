@@ -18,8 +18,8 @@ pub enum RetryJitter {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RetryPolicy {
     pub maximum_attempts: u64,
-    pub base_delay_ticks: u64,
-    pub maximum_delay_ticks: u64,
+    pub base_backoff_ticks: u64,
+    pub maximum_backoff_ticks: u64,
     pub backoff: RetryBackoff,
     pub jitter: RetryJitter,
 }
@@ -79,18 +79,18 @@ pub fn plan_retry(
         });
     }
     let base = match policy.backoff {
-        RetryBackoff::Fixed => policy.base_delay_ticks,
+        RetryBackoff::Fixed => policy.base_backoff_ticks,
         RetryBackoff::Exponential => capped_exponential_delay(policy, attempt),
     };
     let jitter_ticks = admitted_jitter(policy.jitter, entropy_jitter_ticks)?;
-    let delay_ticks = base
+    let backoff_ticks = base
         .checked_add(jitter_ticks)
         .ok_or(super::DeadlineLeaseError::Overflow)?
-        .min(policy.maximum_delay_ticks);
+        .min(policy.maximum_backoff_ticks);
     let delay = super::super::CheckedDuration {
         profile_ref: profile.profile_ref.clone(),
         domain: now.domain(),
-        ticks: delay_ticks,
+        ticks: backoff_ticks,
     };
     let target =
         super::super::checked_add_duration(profile, now, &delay).map_err(super::DeadlineLeaseError::Arithmetic)?;
@@ -139,21 +139,21 @@ fn capped_exponential_delay(policy: RetryPolicy, attempt: u64) -> u64 {
     // checked multiply are the only loss paths: a shift at or beyond the integer
     // width saturates, and a product that loses high bits saturates.
     if attempt >= u64::from(u64::BITS) {
-        return policy.maximum_delay_ticks;
+        return policy.maximum_backoff_ticks;
     }
     let multiplier = 1_u64 << attempt;
     policy
-        .base_delay_ticks
+        .base_backoff_ticks
         .checked_mul(multiplier)
-        .unwrap_or(policy.maximum_delay_ticks)
-        .min(policy.maximum_delay_ticks)
+        .unwrap_or(policy.maximum_backoff_ticks)
+        .min(policy.maximum_backoff_ticks)
 }
 
 fn validate_retry_policy(policy: RetryPolicy) -> Result<(), super::DeadlineLeaseError> {
-    if policy.maximum_attempts == 0 || policy.base_delay_ticks == 0 || policy.maximum_delay_ticks == 0 {
+    if policy.maximum_attempts == 0 || policy.base_backoff_ticks == 0 || policy.maximum_backoff_ticks == 0 {
         return Err(super::DeadlineLeaseError::InvalidRetryPolicy);
     }
-    if policy.base_delay_ticks > policy.maximum_delay_ticks
+    if policy.base_backoff_ticks > policy.maximum_backoff_ticks
         || matches!(policy.jitter, RetryJitter::Bounded { maximum_ticks: 0 })
     {
         return Err(super::DeadlineLeaseError::InvalidRetryPolicy);

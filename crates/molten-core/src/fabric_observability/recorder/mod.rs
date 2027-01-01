@@ -11,77 +11,83 @@ mod checks;
 
 pub use checks::*;
 
-/// Canonical schema identifier for live flight-recorder capsules.
-pub const FLIGHT_CAPSULE_SCHEMA: &str = "molten.runtime-spine.flight-capsule.v1";
-/// Maximum turns permitted in a single bounded flight-recorder capsule.
-pub const MAX_CAPSULE_TURNS: u32 = 4096;
-/// Maximum effects recorded on any single turn.
-pub const MAX_CAPSULE_EFFECTS_PER_TURN: u32 = 64;
-/// Maximum refs in each closure list (`artifact_refs`, `schema_refs`, `policy_refs`).
-pub const MAX_CAPSULE_CLOSURE_REFS: u32 = 256;
-/// Maximum state entries per snapshot or turn state image.
-pub const MAX_CAPSULE_STATE_ENTRIES: u32 = 4096;
+mod policy {
+    #[cfg(not(any(feature = "std", test)))]
+    #[allow(unused_imports)]
+    use crate::no_std_prelude::*;
+    /// Canonical schema identifier for live flight-recorder capsules.
+    pub const FLIGHT_CAPSULE_SCHEMA: &str = "molten.runtime-spine.flight-capsule.v1";
+    /// Maximum turns permitted in a single bounded flight-recorder capsule.
+    pub const MAX_CAPSULE_TURNS: u32 = 4096;
+    /// Maximum effects recorded on any single turn.
+    pub const MAX_CAPSULE_EFFECTS_PER_TURN: u32 = 64;
+    /// Maximum refs in each closure list (`artifact_refs`, `schema_refs`, `policy_refs`).
+    pub const MAX_CAPSULE_CLOSURE_REFS: u32 = 256;
+    /// Maximum state entries per snapshot or turn state image.
+    pub const MAX_CAPSULE_STATE_ENTRIES: u32 = 4096;
 
-/// Non-interchangeable flight-recorder capsule class.
-// r[impl molten.runtime_spine.causal_index_and_live_capsule_capture]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[octet::sealed_enum]
-pub enum CapsuleKind {
-    /// Scrubbed and/or ring-buffer-evicted diagnostic bundle; exact replay is denied fail-closed.
-    DiagnosticRedacted,
-    /// Complete capture with zero evictions, full closure, and complete exportable effect bytes.
-    ReplayComplete,
-}
+    /// Non-interchangeable flight-recorder capsule class.
+    // r[impl molten.runtime_spine.causal_index_and_live_capsule_capture]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    #[octet::sealed_enum]
+    pub enum CapsuleKind {
+        /// Scrubbed and/or ring-buffer-evicted diagnostic bundle; exact replay is denied
+        /// fail-closed.
+        DiagnosticRedacted,
+        /// Complete capture with zero evictions, full closure, and complete exportable effect
+        /// bytes.
+        ReplayComplete,
+    }
 
-impl CapsuleKind {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::DiagnosticRedacted => "diagnostic-redacted",
-            Self::ReplayComplete => "replay-complete",
+    impl CapsuleKind {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::DiagnosticRedacted => "diagnostic-redacted",
+                Self::ReplayComplete => "replay-complete",
+            }
+        }
+
+        pub const fn allows_exact_replay(self) -> bool {
+            matches!(self, Self::ReplayComplete)
+        }
+
+        pub const fn required_capture_scope(self) -> &'static str {
+            match self {
+                Self::DiagnosticRedacted => "observe:trace-capture",
+                Self::ReplayComplete => "observe:trace-capture-replay-complete",
+            }
         }
     }
 
-    pub const fn allows_exact_replay(self) -> bool {
-        matches!(self, Self::ReplayComplete)
+    /// Caller scope presented when requesting a live capsule capture or seal.
+    // r[impl molten.runtime_spine.causal_index_and_live_capsule_capture]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub enum CapsuleCaptureScope {
+        DiagnosticOnly,
+        ReplayComplete,
     }
 
-    pub const fn required_capture_scope(self) -> &'static str {
-        match self {
-            Self::DiagnosticRedacted => "observe:trace-capture",
-            Self::ReplayComplete => "observe:trace-capture-replay-complete",
+    impl CapsuleCaptureScope {
+        pub const fn authorizes(self, kind: CapsuleKind) -> bool {
+            match (self, kind) {
+                (Self::DiagnosticOnly, CapsuleKind::DiagnosticRedacted) => true,
+                (Self::DiagnosticOnly, CapsuleKind::ReplayComplete) => false,
+                (Self::ReplayComplete, CapsuleKind::DiagnosticRedacted | CapsuleKind::ReplayComplete) => true,
+            }
         }
     }
-}
 
-/// Caller scope presented when requesting a live capsule capture or seal.
-// r[impl molten.runtime_spine.causal_index_and_live_capsule_capture]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum CapsuleCaptureScope {
-    DiagnosticOnly,
-    ReplayComplete,
-}
-
-impl CapsuleCaptureScope {
-    pub const fn authorizes(self, kind: CapsuleKind) -> bool {
-        match (self, kind) {
-            (Self::DiagnosticOnly, CapsuleKind::DiagnosticRedacted) => true,
-            (Self::DiagnosticOnly, CapsuleKind::ReplayComplete) => false,
-            (Self::ReplayComplete, CapsuleKind::DiagnosticRedacted | CapsuleKind::ReplayComplete) => true,
-        }
+    /// Delivery/seal-boundary authorization check inputs for fencing capsule sealing on grant
+    /// generation.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct CapsuleSealAuthorization {
+        pub requested_kind: CapsuleKind,
+        pub held_scope: CapsuleCaptureScope,
+        pub capture_grant_generation: u64,
+        pub current_grant_generation: u64,
+        pub is_grant_revoked: bool,
     }
 }
-
-/// Delivery/seal-boundary authorization check inputs for fencing capsule sealing on grant
-/// generation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CapsuleSealAuthorization {
-    pub requested_kind: CapsuleKind,
-    pub held_scope: CapsuleCaptureScope,
-    pub capture_grant_generation: u64,
-    pub current_grant_generation: u64,
-    pub is_grant_revoked: bool,
-}
-
 /// Ring-buffer eviction watermark recorded on a flight-recorder capsule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EvictionWatermark {
@@ -266,3 +272,5 @@ fn seal_diagnostic_effect(
         is_non_exportable: effect.is_non_exportable,
     }
 }
+
+pub use policy::*;

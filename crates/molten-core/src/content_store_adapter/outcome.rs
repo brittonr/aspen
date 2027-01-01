@@ -108,7 +108,7 @@ pub struct ContentChunkObservation {
     pub chunk_ref: String,
     pub position: usize,
     pub observed_content_ref: String,
-    pub observed_length: u64,
+    pub observed_length_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

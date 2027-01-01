@@ -1,92 +1,93 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum MembershipNonClaim {
-    NoConsensus,
-    NoGlobalTruth,
-    NoFailureProof,
-    NoCapabilityAuthority,
-    NoPlacementCommit,
-    NoConnectivityEligibility,
-    NoServiceCorrectness,
-}
+mod kinds {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum MembershipNonClaim {
+        NoConsensus,
+        NoGlobalTruth,
+        NoFailureProof,
+        NoCapabilityAuthority,
+        NoPlacementCommit,
+        NoConnectivityEligibility,
+        NoServiceCorrectness,
+    }
 
-impl MembershipNonClaim {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::NoConsensus => "does-not-prove-consensus",
-            Self::NoGlobalTruth => "does-not-provide-global-membership-truth",
-            Self::NoFailureProof => "does-not-prove-process-failure",
-            Self::NoCapabilityAuthority => "does-not-grant-capability-authority",
-            Self::NoPlacementCommit => "does-not-commit-placement",
-            Self::NoConnectivityEligibility => "connectivity-does-not-imply-eligibility",
-            Self::NoServiceCorrectness => "does-not-prove-service-correctness",
+    impl MembershipNonClaim {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::NoConsensus => "does-not-prove-consensus",
+                Self::NoGlobalTruth => "does-not-provide-global-membership-truth",
+                Self::NoFailureProof => "does-not-prove-process-failure",
+                Self::NoCapabilityAuthority => "does-not-grant-capability-authority",
+                Self::NoPlacementCommit => "does-not-commit-placement",
+                Self::NoConnectivityEligibility => "connectivity-does-not-imply-eligibility",
+                Self::NoServiceCorrectness => "does-not-prove-service-correctness",
+            }
+        }
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum FailureNonClaim {
+        NoProcessDeathProof,
+        NoMembershipMutation,
+        NoAuthorityRevocation,
+        NoOwnershipTransfer,
+    }
+
+    impl FailureNonClaim {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::NoProcessDeathProof => "does-not-prove-process-death",
+                Self::NoMembershipMutation => "does-not-mutate-membership",
+                Self::NoAuthorityRevocation => "does-not-revoke-authority",
+                Self::NoOwnershipTransfer => "does-not-transfer-ownership",
+            }
+        }
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum MembershipProviderKind {
+        Static,
+        PolicyManaged,
+        ConsistencyBacked,
+        DeterministicSimulation,
+    }
+
+    impl MembershipProviderKind {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Static => "static",
+                Self::PolicyManaged => "policy-managed",
+                Self::ConsistencyBacked => "consistency-backed",
+                Self::DeterministicSimulation => "deterministic-simulation",
+            }
+        }
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum MembershipAuthorityStrength {
+        ObservationOnly,
+        OperatorDeclared,
+        ConsistencyOrdered,
+        ExternallyEnforced,
+    }
+
+    impl MembershipAuthorityStrength {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::ObservationOnly => "observation-only",
+                Self::OperatorDeclared => "operator-declared",
+                Self::ConsistencyOrdered => "consistency-ordered",
+                Self::ExternallyEnforced => "externally-enforced",
+            }
         }
     }
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum FailureNonClaim {
-    NoProcessDeathProof,
-    NoMembershipMutation,
-    NoAuthorityRevocation,
-    NoOwnershipTransfer,
-}
-
-impl FailureNonClaim {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::NoProcessDeathProof => "does-not-prove-process-death",
-            Self::NoMembershipMutation => "does-not-mutate-membership",
-            Self::NoAuthorityRevocation => "does-not-revoke-authority",
-            Self::NoOwnershipTransfer => "does-not-transfer-ownership",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum MembershipProviderKind {
-    Static,
-    PolicyManaged,
-    ConsistencyBacked,
-    DeterministicSimulation,
-}
-
-impl MembershipProviderKind {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Static => "static",
-            Self::PolicyManaged => "policy-managed",
-            Self::ConsistencyBacked => "consistency-backed",
-            Self::DeterministicSimulation => "deterministic-simulation",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum MembershipAuthorityStrength {
-    ObservationOnly,
-    OperatorDeclared,
-    ConsistencyOrdered,
-    ExternallyEnforced,
-}
-
-impl MembershipAuthorityStrength {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::ObservationOnly => "observation-only",
-            Self::OperatorDeclared => "operator-declared",
-            Self::ConsistencyOrdered => "consistency-ordered",
-            Self::ExternallyEnforced => "externally-enforced",
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MembershipSourceProfile {
     pub schema: String,
@@ -231,3 +232,5 @@ pub enum MembershipIssue {
     ArithmeticOverflow(&'static str),
     ProviderParityMismatch(&'static str),
 }
+
+pub use kinds::*;

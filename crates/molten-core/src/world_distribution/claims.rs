@@ -26,9 +26,9 @@ pub fn admit_remote_head_assertions(
         }
     }
 
-    let claim_capacity = claims.len();
-    let mut admitted = Vec::with_capacity(claim_capacity);
-    let mut denied = Vec::with_capacity(claim_capacity);
+    let claim_count = claims.len();
+    let mut admitted = Vec::with_capacity(claim_count);
+    let mut denied = Vec::with_capacity(claim_count);
     for remote in claims {
         let decision = crate::world_head::plan_tip_transition(&crate::world_head::TipPlanRequest {
             claim_ref: remote.claim_ref.clone(),

@@ -28,8 +28,8 @@ pub(super) fn first_cycle(
     root: &super::super::WorldCommitRef,
     graph: &alloc::collections::BTreeMap<super::super::WorldCommitRef, Vec<super::super::WorldCommitRef>>,
 ) -> Option<super::super::WorldCommitRef> {
-    let capacity = graph.len().saturating_mul(WALK_EVENT_FACTOR);
-    let mut stack = Vec::with_capacity(capacity);
+    let max_events = graph.len().saturating_mul(WALK_EVENT_FACTOR);
+    let mut stack = Vec::with_capacity(max_events);
     let mut visiting = alloc::collections::BTreeSet::new();
     let mut visited = alloc::collections::BTreeSet::new();
     for start in core::iter::once(root).chain(graph.keys()) {

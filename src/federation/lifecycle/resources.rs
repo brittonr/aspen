@@ -108,7 +108,7 @@ mod tests {
             dag_nodes: 4,
             content_chunks: 4,
             concurrent_sessions: 2,
-            query_interval: 10,
+            query_cadence_ticks: 10,
             freshness: 40,
             session_ticks: 40,
             retries: 1,

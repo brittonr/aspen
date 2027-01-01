@@ -1,0 +1,11 @@
+pub const WORLD_MUTATION_INVENTORY_SCHEMA: &str = "molten.world-mutation-inventory.v1";
+pub const WORLD_FAULT_PROFILE_SCHEMA: &str = "molten.world-fault-profile.v2";
+pub const WORLD_FAULT_RECEIPT_SCHEMA: &str = "molten.world-fault-conformance-receipt.v2";
+pub const WORLD_MUTATION_INVENTORY_VERSION: u32 = 1;
+pub const REQUIRED_WORLD_MUTATION_COUNT: usize = 9;
+pub const REQUIRED_FAULT_PHASE_COUNT: usize = 8;
+pub const REQUIRED_FAULT_NON_CLAIM_COUNT: usize = 4;
+pub const WORLD_FAULT_NODE_GENERATION: u64 = 1;
+pub const WORLD_FAULT_OPERATION_GENERATION: u64 = 1;
+pub const WORLD_FAULT_CONTENDER_COUNT: usize = 2;
+pub const WORLD_FAULT_STEPS_PER_SCHEDULE: usize = 8;

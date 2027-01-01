@@ -50,7 +50,7 @@ fn a_direct_process_descriptor_binds_exact_identities_and_stays_detached() {
 fn diagnostic(cohort: &str, claims: Vec<OpaqueDiagnosticClaim>) -> OpaquePlaybackDiagnostic {
     OpaquePlaybackDiagnostic {
         descriptor_ref: digest("native-process-descriptor"),
-        byte_length: 4_096,
+        length_bytes: 4_096,
         cohort_ref: digest(cohort),
         claims,
         native_process: None,

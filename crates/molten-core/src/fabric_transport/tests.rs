@@ -88,7 +88,7 @@ fn descriptor(generation: u64, datagrams: bool) -> ProtocolDescriptor {
         extension_id: "echo-extension".to_string(),
         service_id: "echo-service".to_string(),
         generation,
-        listener_limit: 1,
+        max_listeners: 1,
         requested_capabilities,
         framing: FramingProfile {
             profile_id: "length-delimited-blake3-v1".to_string(),

@@ -20,7 +20,7 @@ fn profile() -> super::super::super::AdmittedTimeProfile {
         profile_ref: format!("blake3:{}", "a".repeat(BLAKE3_HEX_LEN)),
         kind: super::super::super::TimeProfileKind::DeterministicSimulation,
         supported_domains: super::super::super::REQUIRED_TIME_DOMAINS.to_vec(),
-        max_duration_ticks: PROFILE_LIMIT,
+        max_span_ticks: PROFILE_LIMIT,
         max_uncertainty_ticks: PROFILE_LIMIT,
         max_timers: PROFILE_LIMIT,
         max_runnables: RUNNABLE_LIMIT,

@@ -226,7 +226,7 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
         let is_backing_within_limit = u64::try_from(self.state().runnables.len())
             .ok()
             .is_some_and(|count| count <= self.capacity.plan().physical_runnable_slots)
-            && self.state().terminal_retention_limit == self.capacity.plan().terminal_retention_slots;
+            && self.state().terminal_retention_cap == self.capacity.plan().terminal_retention_slots;
         if !is_active_matched || !is_retained_within_limit || !is_backing_within_limit {
             return Err(SchedulerRuntimeError::Admission(molten_node_host::error::Failure::invalid_harness(
                 "scheduler capacity disagrees with phases",

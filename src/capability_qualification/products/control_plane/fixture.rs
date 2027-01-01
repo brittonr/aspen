@@ -199,7 +199,7 @@ pub(super) fn time_profile() -> crate::failures::Result<crate::fabric_time::Prof
         profile_ref: reference("time-profile"),
         kind: crate::fabric_time::TimeProfileKind::Live,
         supported_domains: crate::fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
-        max_duration_ticks: TIME_PROFILE_LIMIT,
+        max_span_ticks: TIME_PROFILE_LIMIT,
         max_uncertainty_ticks: TIME_PROFILE_LIMIT,
         max_timers: TIME_PROFILE_LIMIT,
         max_runnables: TIME_PROFILE_LIMIT,

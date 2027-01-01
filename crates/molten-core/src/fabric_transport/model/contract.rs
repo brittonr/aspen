@@ -95,7 +95,7 @@ pub struct ProtocolDescriptor {
     pub extension_id: String,
     pub service_id: String,
     pub generation: u64,
-    pub listener_limit: u64,
+    pub max_listeners: u64,
     pub requested_capabilities: Vec<TransportCapability>,
     pub framing: FramingProfile,
     pub cleanup_policy: ListenerCleanupPolicy,

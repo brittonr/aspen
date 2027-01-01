@@ -139,8 +139,8 @@ fn local_observation_renewal_cannot_claim_fencing() {
 fn fixed_retry_policy() -> RetryPolicy {
     RetryPolicy {
         maximum_attempts: RETRY_ATTEMPTS,
-        base_delay_ticks: RETRY_BASE,
-        maximum_delay_ticks: RETRY_MAX,
+        base_backoff_ticks: RETRY_BASE,
+        maximum_backoff_ticks: RETRY_MAX,
         backoff: RetryBackoff::Fixed,
         jitter: RetryJitter::None,
     }

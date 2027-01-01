@@ -76,7 +76,7 @@ fn delivery_policy_is_valid_bounded_and_cannot_mix_retry_and_poison_classes() {
         reference("retain"),
     );
     assert!(molten::core_api::coordination_delivery::validate_dispatch_rule(&policy).is_ok());
-    assert_eq!(policy.ready_capacity, 128);
+    assert_eq!(policy.ready_max_items, 128);
     policy.poison_failure_classes.insert("transient".to_string());
     assert!(molten::core_api::coordination_delivery::validate_dispatch_rule(&policy).is_err());
 }

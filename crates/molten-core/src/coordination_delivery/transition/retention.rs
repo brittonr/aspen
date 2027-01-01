@@ -12,7 +12,7 @@ pub(super) fn redrive(
     if !input.request.authority_refs.contains(&input.policy.redrive_authority_ref) {
         return Err(DispatchError::RedriveAuthorityRequired);
     }
-    if collection_at_capacity(next.ready.len(), input.policy.ready_capacity) {
+    if collection_at_capacity(next.ready.len(), input.policy.ready_max_items) {
         return Err(DispatchError::ReadyCapacityExceeded);
     }
     let dead_letter = next.dead_letter.remove(item_ref).ok_or(DispatchError::ItemNotFound)?;

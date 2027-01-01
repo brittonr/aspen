@@ -85,7 +85,7 @@ fn ordered_batch_is_atomic_ordered_and_preconditioned() {
     let page = scan_ordered(&transition.next, &OrderedScanRequest {
         start_inclusive: None,
         end_exclusive: None,
-        limit: PROFILE_LIMIT,
+        max_entries: PROFILE_LIMIT,
     })
     .expect("ordered scan");
     assert_eq!(page.entries.iter().map(|entry| entry.0.clone()).collect::<Vec<_>>(), vec![

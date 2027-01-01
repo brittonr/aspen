@@ -52,14 +52,14 @@ pub fn validate_bounds(bounds: &super::RevisionBounds) -> Vec<super::RecordError
     issues
 }
 
-fn validate_bound(field: &'static str, value: usize, hard_limit: usize, issues: &mut Vec<super::RecordError>) {
+fn validate_bound(field: &'static str, value: usize, maximum: usize, issues: &mut Vec<super::RecordError>) {
     if value == 0 {
         issues.push(super::RecordError::ZeroBound(field));
-    } else if value > hard_limit {
+    } else if value > maximum {
         issues.push(super::RecordError::BoundAboveHardLimit {
             field,
             actual: value,
-            maximum: hard_limit,
+            maximum,
         });
     }
 }
@@ -218,12 +218,12 @@ pub fn identify_revision(canonical_preserves_bytes: &[u8]) -> Result<super::Worl
             maximum: super::MAX_WORLD_COMMIT_CANONICAL_BYTES,
         });
     }
-    let byte_length =
+    let len_bytes =
         u64::try_from(canonical_preserves_bytes.len()).map_err(|_| RevisionIdentityIssue::ByteLengthOverflow)?;
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_COMMIT_HASH_CONTEXT);
     hasher.update(WORLD_COMMIT_FRAME_VERSION);
     hasher.update(FRAME_SEPARATOR);
-    hasher.update(&byte_length.to_be_bytes());
+    hasher.update(&len_bytes.to_be_bytes());
     hasher.update(canonical_preserves_bytes);
     super::WorldCommitRef::new(format!("blake3:{}", hasher.finalize().to_hex()))
         .map_err(|_| RevisionIdentityIssue::InvalidDerivedReference)

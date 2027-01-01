@@ -89,7 +89,7 @@ fn bounds() -> molten_core::federation::PullBounds {
         dag_nodes: 1,
         content_chunks: 8,
         concurrent_sessions: 1,
-        query_interval: 1,
+        query_cadence_ticks: 1,
         freshness: 100,
         session_ticks: 100,
         retries: 0,

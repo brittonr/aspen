@@ -64,7 +64,7 @@ fn saturation_time_profile() -> Result<molten_core::fabric_time::AdmittedTimePro
         profile_ref: crate::codec::content_ref_from_bytes(b"molten.composition.saturation"),
         kind: molten_core::fabric_time::TimeProfileKind::DeterministicSimulation,
         supported_domains: molten_core::fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
-        max_duration_ticks: PROFILE_LIMIT,
+        max_span_ticks: PROFILE_LIMIT,
         max_uncertainty_ticks: PROFILE_LIMIT,
         max_timers: PROFILE_LIMIT,
         max_runnables: PROFILE_LIMIT,

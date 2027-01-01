@@ -64,7 +64,7 @@ fn profile() -> ObservationProfile {
             max_scan_items: MAX_SCAN_ITEMS,
             max_findings: MAX_FINDINGS,
             max_diagnostics: MAX_DIAGNOSTICS,
-            min_export_interval_ticks: MIN_EXPORT_INTERVAL_TICKS,
+            min_export_cadence_ticks: MIN_EXPORT_INTERVAL_TICKS,
         },
         redaction_rules: vec![
             RedactionRule {

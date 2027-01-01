@@ -157,8 +157,8 @@ impl HintTtlMs {
 pub struct HintAddrLimit(core::num::NonZeroU32);
 
 impl HintAddrLimit {
-    pub fn new(limit_count: u32) -> Result<Self, MeshRelayIssue> {
-        let non_zero = core::num::NonZeroU32::new(limit_count).ok_or(MeshRelayIssue::ZeroBound("max-hint-addrs"))?;
+    pub fn new(max_addrs: u32) -> Result<Self, MeshRelayIssue> {
+        let non_zero = core::num::NonZeroU32::new(max_addrs).ok_or(MeshRelayIssue::ZeroBound("max-hint-addrs"))?;
         if non_zero.get() > MAX_HINT_ADDRS {
             return Err(MeshRelayIssue::BoundExceeded {
                 field: "max-hint-addrs",

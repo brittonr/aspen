@@ -23,7 +23,7 @@ impl Scenario {
                 dag_nodes: 8,
                 content_chunks: 8,
                 concurrent_sessions: 2,
-                query_interval: 10,
+                query_cadence_ticks: 10,
                 freshness: 20,
                 session_ticks: 30,
                 retries: 1,

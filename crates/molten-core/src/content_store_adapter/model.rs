@@ -1,52 +1,53 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-pub const CONTENT_ADAPTER_PROFILE_SCHEMA: &str = "molten.content-store-adapter.profile.v1";
-pub const CONTENT_COMMAND_SCHEMA: &str = "molten.content-store-adapter.command.v1";
-pub const CONTENT_EVENT_SCHEMA: &str = "molten.content-store-adapter.event.v1";
-pub const CONTENT_PARTIAL_STATE_SCHEMA: &str = "molten.content-store-adapter.partial-state.v1";
-pub const CONTENT_STATUS_SCHEMA: &str = "molten.content-store-adapter.status.v1";
-pub const CONTENT_PROTECTION_AUTHORITY_SCHEMA: &str = "molten.content-store-adapter.protection-authority.v1";
+mod schemas {
+    pub const CONTENT_ADAPTER_PROFILE_SCHEMA: &str = "molten.content-store-adapter.profile.v1";
+    pub const CONTENT_COMMAND_SCHEMA: &str = "molten.content-store-adapter.command.v1";
+    pub const CONTENT_EVENT_SCHEMA: &str = "molten.content-store-adapter.event.v1";
+    pub const CONTENT_PARTIAL_STATE_SCHEMA: &str = "molten.content-store-adapter.partial-state.v1";
+    pub const CONTENT_STATUS_SCHEMA: &str = "molten.content-store-adapter.status.v1";
+    pub const CONTENT_PROTECTION_AUTHORITY_SCHEMA: &str = "molten.content-store-adapter.protection-authority.v1";
 
-pub(crate) const CONTENT_ADJACENT_PAIR_WIDTH: usize = 2;
-const REQUIRED_NON_CLAIM_COUNT: usize = 7;
+    pub(crate) const CONTENT_ADJACENT_PAIR_WIDTH: usize = 2;
+    const REQUIRED_NON_CLAIM_COUNT: usize = 7;
 
-pub const REQUIRED_CONTENT_NON_CLAIMS: [ContentNonClaim; REQUIRED_NON_CLAIM_COUNT] = [
-    ContentNonClaim::BackendHintIsNotIdentity,
-    ContentNonClaim::TransportIsNotImportAuthority,
-    ContentNonClaim::ProtectionIsNotRetentionAuthority,
-    ContentNonClaim::PinIsNotReadAuthority,
-    ContentNonClaim::UnprotectIsNotDeleteAuthority,
-    ContentNonClaim::AvailabilityIsNotExecutionAuthority,
-    ContentNonClaim::VerificationIsNotProvenance,
-];
+    pub const REQUIRED_CONTENT_NON_CLAIMS: [ContentNonClaim; REQUIRED_NON_CLAIM_COUNT] = [
+        ContentNonClaim::BackendHintIsNotIdentity,
+        ContentNonClaim::TransportIsNotImportAuthority,
+        ContentNonClaim::ProtectionIsNotRetentionAuthority,
+        ContentNonClaim::PinIsNotReadAuthority,
+        ContentNonClaim::UnprotectIsNotDeleteAuthority,
+        ContentNonClaim::AvailabilityIsNotExecutionAuthority,
+        ContentNonClaim::VerificationIsNotProvenance,
+    ];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum ContentNonClaim {
-    BackendHintIsNotIdentity,
-    TransportIsNotImportAuthority,
-    ProtectionIsNotRetentionAuthority,
-    PinIsNotReadAuthority,
-    UnprotectIsNotDeleteAuthority,
-    AvailabilityIsNotExecutionAuthority,
-    VerificationIsNotProvenance,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum ContentNonClaim {
+        BackendHintIsNotIdentity,
+        TransportIsNotImportAuthority,
+        ProtectionIsNotRetentionAuthority,
+        PinIsNotReadAuthority,
+        UnprotectIsNotDeleteAuthority,
+        AvailabilityIsNotExecutionAuthority,
+        VerificationIsNotProvenance,
+    }
 
-impl ContentNonClaim {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::BackendHintIsNotIdentity => "backend-hint-is-not-identity",
-            Self::TransportIsNotImportAuthority => "transport-is-not-import-authority",
-            Self::ProtectionIsNotRetentionAuthority => "protection-is-not-retention-authority",
-            Self::PinIsNotReadAuthority => "pin-is-not-read-authority",
-            Self::UnprotectIsNotDeleteAuthority => "unprotect-is-not-delete-authority",
-            Self::AvailabilityIsNotExecutionAuthority => "availability-is-not-execution-authority",
-            Self::VerificationIsNotProvenance => "verification-is-not-provenance",
+    impl ContentNonClaim {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::BackendHintIsNotIdentity => "backend-hint-is-not-identity",
+                Self::TransportIsNotImportAuthority => "transport-is-not-import-authority",
+                Self::ProtectionIsNotRetentionAuthority => "protection-is-not-retention-authority",
+                Self::PinIsNotReadAuthority => "pin-is-not-read-authority",
+                Self::UnprotectIsNotDeleteAuthority => "unprotect-is-not-delete-authority",
+                Self::AvailabilityIsNotExecutionAuthority => "availability-is-not-execution-authority",
+                Self::VerificationIsNotProvenance => "verification-is-not-provenance",
+            }
         }
     }
 }
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
 pub enum ContentAdapterClass {
@@ -128,7 +129,7 @@ pub struct ContentAdapterProfile {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContentChunkDescriptor {
     pub chunk_ref: String,
-    pub length: u64,
+    pub length_bytes: u64,
     pub position: usize,
     pub transform: String,
 }
@@ -136,9 +137,9 @@ pub struct ContentChunkDescriptor {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContentManifestDescriptor {
     pub manifest_ref: String,
-    pub total_length: u64,
+    pub total_length_bytes: u64,
     pub chunker: String,
-    pub chunk_size: u64,
+    pub chunk_size_bytes: u64,
     pub metadata_ref: String,
     pub policy_refs: Vec<String>,
     pub evidence_refs: Vec<String>,
@@ -190,8 +191,8 @@ impl ContentOperation {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ContentRange {
-    pub offset: u64,
-    pub length: u64,
+    pub offset_bytes: u64,
+    pub length_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -210,3 +211,5 @@ pub struct ContentCommand {
     pub cancelled: bool,
     pub policy_refs: Vec<String>,
 }
+
+pub use schemas::*;

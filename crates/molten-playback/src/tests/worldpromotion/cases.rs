@@ -56,7 +56,7 @@ fn effect_log_parity_binds_acknowledged_observation_to_follow_up_commit() {
         logical_profile_ref: molten_core::world_commit::SnapshotProfileRef::new(reference("logical-world-profile"))
             .expect("profile"),
         observation_schema_ref: reference("world-release-observation-schema"),
-        observation_byte_length: OBSERVATION_BYTES,
+        observation_bytes: OBSERVATION_BYTES,
     })
     .expect("follow-up observation commit");
     assert_eq!(follow_up.trace.steps[0].input.input_ref, observation_ref.as_str());

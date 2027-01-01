@@ -28,7 +28,7 @@ pub(super) fn descriptor(kind: TimeProfileKind, id: &str, profile_ref: &str) -> 
         profile_ref: profile_ref.to_string(),
         kind,
         supported_domains: REQUIRED_TIME_DOMAINS.to_vec(),
-        max_duration_ticks: PROFILE_LIMIT,
+        max_span_ticks: PROFILE_LIMIT,
         max_uncertainty_ticks: PROFILE_LIMIT,
         max_timers: PROFILE_LIMIT,
         max_runnables: PROFILE_LIMIT,

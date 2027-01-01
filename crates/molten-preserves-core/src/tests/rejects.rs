@@ -62,24 +62,24 @@ fn decode_limits_fail_closed_one_past_each_bound() {
         ..crate::reader::DecodeLimits::IN_MEMORY
     };
     assert!(crate::reader::decode_canonical(nested, &depth(4)).is_ok());
-    assert_eq!(crate::reader::decode_canonical(nested, &depth(3)), Err(Failure::DepthExceeded { limit: 3 }));
+    assert_eq!(crate::reader::decode_canonical(nested, &depth(3)), Err(Failure::DepthExceeded { max_depth: 3 }));
 
     let three = b"\xb5\xb0\x01\x01\xb0\x01\x02\xb0\x01\x03\x84";
     let nodes = crate::reader::DecodeLimits {
         max_nodes: 3,
         ..crate::reader::DecodeLimits::IN_MEMORY
     };
-    assert_eq!(crate::reader::decode_canonical(three, &nodes), Err(Failure::NodesExceeded { limit: 3 }));
+    assert_eq!(crate::reader::decode_canonical(three, &nodes), Err(Failure::NodesExceeded { max_nodes: 3 }));
     let width = crate::reader::DecodeLimits {
         max_container_items: 2,
         ..crate::reader::DecodeLimits::IN_MEMORY
     };
-    assert_eq!(crate::reader::decode_canonical(three, &width), Err(Failure::ContainerExceeded { limit: 2 }));
+    assert_eq!(crate::reader::decode_canonical(three, &width), Err(Failure::ContainerExceeded { max_items: 2 }));
     let bytes = crate::reader::DecodeLimits {
         max_bytes: 10,
         ..crate::reader::DecodeLimits::IN_MEMORY
     };
-    assert_eq!(crate::reader::decode_canonical(three, &bytes), Err(Failure::InputTooLarge { limit: 10 }));
+    assert_eq!(crate::reader::decode_canonical(three, &bytes), Err(Failure::InputTooLarge { max_bytes: 10 }));
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn failures_are_classified() {
     assert_eq!(Failure::Annotation.class(), crate::reader::failure::DecodeErrorClass::NonCanonical);
     assert_eq!(Failure::UnsortedElements.class(), crate::reader::failure::DecodeErrorClass::NonCanonical);
     assert_eq!(Failure::InvalidUtf8.class(), crate::reader::failure::DecodeErrorClass::Malformed);
-    assert_eq!(Failure::DepthExceeded { limit: 1 }.class(), crate::reader::failure::DecodeErrorClass::Limit);
+    assert_eq!(Failure::DepthExceeded { max_depth: 1 }.class(), crate::reader::failure::DecodeErrorClass::Limit);
 }
 
 fn strict_failure(bytes: &[u8]) -> (crate::fault::FailureKind, alloc::string::String) {

@@ -65,15 +65,15 @@ async fn fetch_with(response: &'static [u8], delay: Option<Duration>, timeout: O
     let chunk_ref = crate::blocks::hash_chunk(b"hello", 5);
     let manifest = ContentManifestDescriptor {
         manifest_ref: reference("manifest"),
-        total_length: 5,
+        total_length_bytes: 5,
         chunker: "fixed_v1".to_string(),
-        chunk_size: 5,
+        chunk_size_bytes: 5,
         metadata_ref: reference("metadata"),
         policy_refs: vec![reference("policy")],
         evidence_refs: vec![reference("evidence")],
         chunks: vec![ContentChunkDescriptor {
             chunk_ref: chunk_ref.clone(),
-            length: 5,
+            length_bytes: 5,
             position: 0,
             transform: "identity".to_string(),
         }],

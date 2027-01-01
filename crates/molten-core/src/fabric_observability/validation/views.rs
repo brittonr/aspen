@@ -23,7 +23,7 @@ pub fn validate_snapshot_batch(
             issues.push(ObservabilityIssue::DuplicateValue("observation-snapshot-identity"));
         }
         if let Some(previous_tick) = prior_tick {
-            match previous_tick.checked_add(profile.bounds.min_export_interval_ticks) {
+            match previous_tick.checked_add(profile.bounds.min_export_cadence_ticks) {
                 Some(next_tick) if snapshot.as_of_tick < next_tick => {
                     issues.push(ObservabilityIssue::ExportFrequencyExceeded);
                 }

@@ -119,7 +119,7 @@ impl WorldReplayTransitionPort for RuntimeTransitions {
         let bytes = molten_preserves_core::writer::encode_canonical(&input.to_value());
         if input.step_ref() != step.input.input_ref
             || step.input.schema_ref != super::history::step_schema_ref()
-            || u64::try_from(bytes.len()).ok() != Some(step.input.byte_length)
+            || u64::try_from(bytes.len()).ok() != Some(step.input.length_bytes)
         {
             return Err(super::super::invalid("replay input identity, schema or length differs from its trace step"));
         }

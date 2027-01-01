@@ -5,20 +5,21 @@
 //! segments, and non-store prefixes.
 
 /// Canonical immutable Mantle store root directory (no trailing slash).
-pub const MANTLE_STORE_ROOT: &str = "/mantle/store";
-/// Canonical immutable Nix store root directory (no trailing slash).
-pub const NIX_STORE_ROOT: &str = "/nix/store";
-/// Canonical immutable Mantle store prefix (with trailing slash).
-pub const MANTLE_STORE_PREFIX: &str = "/mantle/store/";
-/// Canonical immutable Nix store prefix (with trailing slash).
-pub const NIX_STORE_PREFIX: &str = "/nix/store/";
-/// Admitted canonical immutable store root directories (Mantle first).
-pub const CANONICAL_STORE_ROOTS: [&str; 2] = [MANTLE_STORE_ROOT, NIX_STORE_ROOT];
-/// Admitted canonical immutable store prefixes (Mantle first).
-pub const CANONICAL_STORE_PREFIXES: [&str; 2] = [MANTLE_STORE_PREFIX, NIX_STORE_PREFIX];
-/// Maximum permitted byte length of the top-level store entry segment.
-pub const MAX_STORE_ENTRY_BYTES: usize = 256;
-
+mod roots {
+    pub const MANTLE_STORE_ROOT: &str = "/mantle/store";
+    /// Canonical immutable Nix store root directory (no trailing slash).
+    pub const NIX_STORE_ROOT: &str = "/nix/store";
+    /// Canonical immutable Mantle store prefix (with trailing slash).
+    pub const MANTLE_STORE_PREFIX: &str = "/mantle/store/";
+    /// Canonical immutable Nix store prefix (with trailing slash).
+    pub const NIX_STORE_PREFIX: &str = "/nix/store/";
+    /// Admitted canonical immutable store root directories (Mantle first).
+    pub const CANONICAL_STORE_ROOTS: [&str; 2] = [MANTLE_STORE_ROOT, NIX_STORE_ROOT];
+    /// Admitted canonical immutable store prefixes (Mantle first).
+    pub const CANONICAL_STORE_PREFIXES: [&str; 2] = [MANTLE_STORE_PREFIX, NIX_STORE_PREFIX];
+    /// Maximum permitted byte length of the top-level store entry segment.
+    pub const MAX_STORE_ENTRY_BYTES: usize = 256;
+}
 /// Returns `true` if `raw` contains a NUL byte or any ASCII control character (`0x00..=0x1f`,
 /// `0x7f`).
 #[must_use]
@@ -203,3 +204,5 @@ mod tests {
         }
     }
 }
+
+pub use roots::*;

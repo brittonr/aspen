@@ -175,8 +175,8 @@ pub fn identify_publication_receipt(receipt: &PublicationReceipt) -> Result<Stri
         &receipt.placement_epoch.to_string(),
         receipt.storage_guarantee.as_str(),
     ] {
-        let length = u64::try_from(field.len()).map_err(|_| PublicationIssue::ReceiptFieldTooLong)?;
-        hasher.update(&length.to_be_bytes());
+        let length_bytes = u64::try_from(field.len()).map_err(|_| PublicationIssue::ReceiptFieldTooLong)?;
+        hasher.update(&length_bytes.to_be_bytes());
         hasher.update(field.as_bytes());
     }
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))

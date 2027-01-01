@@ -22,7 +22,7 @@ pub enum FileObservation {
 
 pub struct FileHandle {
     pub(super) file: cap_std::fs::File,
-    pub(super) size: u64,
+    pub(super) byte_len: u64,
     pub(super) unix_mode: Option<u32>,
 }
 
@@ -30,7 +30,7 @@ impl std::fmt::Debug for FileHandle {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("NodeStateFile")
-            .field("size", &self.size)
+            .field("size", &self.byte_len)
             .field("unix_mode", &self.unix_mode)
             .finish_non_exhaustive()
     }
@@ -42,11 +42,11 @@ impl FileHandle {
     }
 
     pub fn size(&self) -> u64 {
-        self.size
+        self.byte_len
     }
 
     pub fn read_bounded(self, max_bytes: u64) -> crate::error::Result<Vec<u8>> {
-        super::filesystem::read_open_file_bounded(self.file, self.size, max_bytes, "observed node state file")
+        super::filesystem::read_open_file_bounded(self.file, self.byte_len, max_bytes, "observed node state file")
     }
 }
 

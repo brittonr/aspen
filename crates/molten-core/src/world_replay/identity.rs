@@ -15,7 +15,7 @@ pub fn identify_playback_transition_trace(trace: &PlaybackTransitionTrail) -> Re
         update_text(&mut hasher, step.input.kind.as_str())?;
         update_text(&mut hasher, &step.input.input_ref)?;
         update_text(&mut hasher, &step.input.schema_ref)?;
-        update_number(&mut hasher, step.input.byte_length);
+        update_number(&mut hasher, step.input.length_bytes);
         update_text(&mut hasher, step.profile_ref.as_str())?;
         update_text(&mut hasher, step.expected_successor.as_str())?;
     }
@@ -35,7 +35,7 @@ pub fn identify_playback_capsule(capsule: &PlaybackPod) -> Result<String, Playba
             update_text(&mut hasher, &role.label())?;
         }
         update_text(&mut hasher, member.codec.as_str())?;
-        update_number(&mut hasher, member.byte_length);
+        update_number(&mut hasher, member.length_bytes);
         update_text(&mut hasher, member.protection.as_str())?;
         match &member.protection {
             PlaybackMemberProtection::Public => update_bool(&mut hasher, false),
@@ -132,8 +132,8 @@ pub(crate) fn update_optional_number(hasher: &mut blake3::Hasher, value: Option<
 }
 
 pub(crate) fn update_text(hasher: &mut blake3::Hasher, value: &str) -> Result<(), PlaybackIssue> {
-    let length = u64::try_from(value.len()).map_err(|_| PlaybackIssue::InvalidText("identity-length"))?;
-    update_number(hasher, length);
+    let len_bytes = u64::try_from(value.len()).map_err(|_| PlaybackIssue::InvalidText("identity-length"))?;
+    update_number(hasher, len_bytes);
     hasher.update(value.as_bytes());
     Ok(())
 }

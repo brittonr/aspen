@@ -73,22 +73,22 @@ fn profile() -> ContentAdapterProfile {
 fn manifest() -> ContentManifestDescriptor {
     ContentManifestDescriptor {
         manifest_ref: test_ref("manifest"),
-        total_length: TOTAL_LENGTH,
+        total_length_bytes: TOTAL_LENGTH,
         chunker: "fixed-v1".to_string(),
-        chunk_size: CHUNK_LENGTH,
+        chunk_size_bytes: CHUNK_LENGTH,
         metadata_ref: test_ref("metadata"),
         policy_refs: vec![test_ref("manifest-policy")],
         evidence_refs: vec![test_ref("manifest-evidence")],
         chunks: vec![
             ContentChunkDescriptor {
                 chunk_ref: test_ref("chunk-a"),
-                length: CHUNK_LENGTH,
+                length_bytes: CHUNK_LENGTH,
                 position: 0,
                 transform: "identity".to_string(),
             },
             ContentChunkDescriptor {
                 chunk_ref: test_ref("chunk-b"),
-                length: CHUNK_LENGTH,
+                length_bytes: CHUNK_LENGTH,
                 position: 1,
                 transform: "identity".to_string(),
             },
@@ -104,8 +104,8 @@ fn command(operation: ContentOperation) -> ContentCommand {
         operation,
         manifest_ref: manifest().manifest_ref,
         range: (operation == ContentOperation::RangeRead).then_some(ContentRange {
-            offset: CHUNK_LENGTH,
-            length: CHUNK_LENGTH,
+            offset_bytes: CHUNK_LENGTH,
+            length_bytes: CHUNK_LENGTH,
         }),
         expected_bytes: TOTAL_LENGTH,
         expected_chunks: manifest().chunks.len(),
@@ -133,11 +133,11 @@ fn preflight_is_bounded_capability_checked_and_range_specific() {
     assert_eq!(denied.terminal, ContentTerminal::Denied);
     assert!(denied.issues.contains(&ContentIssue::UnsupportedCapability));
 
-    let at_limit = u64::try_from(MAX_CONCURRENT_OPERATIONS).expect("operation bound");
+    let max_concurrent = u64::try_from(MAX_CONCURRENT_OPERATIONS).expect("operation bound");
     let get = command(ContentOperation::Get);
-    let below = preflight_content_operation(&profile, &manifest, &get, at_limit - 1, 0);
+    let below = preflight_content_operation(&profile, &manifest, &get, max_concurrent - 1, 0);
     assert!(!below.issues.contains(&ContentIssue::ConcurrencyExceeded));
-    let overloaded = preflight_content_operation(&profile, &manifest, &get, at_limit, 0);
+    let overloaded = preflight_content_operation(&profile, &manifest, &get, max_concurrent, 0);
     assert!(overloaded.issues.contains(&ContentIssue::ConcurrencyExceeded));
     let saturated = preflight_content_operation(&profile, &manifest, &get, u64::MAX, 0);
     assert!(saturated.issues.contains(&ContentIssue::ConcurrencyExceeded));
@@ -171,7 +171,7 @@ fn unsupported_transform_overbound_queue_reordering_and_truncation_deny_before_a
         chunk_ref: manifest.chunks[1].chunk_ref.clone(),
         position: 1,
         observed_content_ref: manifest.chunks[1].chunk_ref.clone(),
-        observed_length: CHUNK_LENGTH,
+        observed_length_bytes: CHUNK_LENGTH,
     };
     assert!(
         apply_chunk_observation(&profile, &manifest, &state, &reordered)
@@ -183,7 +183,7 @@ fn unsupported_transform_overbound_queue_reordering_and_truncation_deny_before_a
         chunk_ref: manifest.chunks[0].chunk_ref.clone(),
         position: 0,
         observed_content_ref: manifest.chunks[0].chunk_ref.clone(),
-        observed_length: TRUNCATED_CHUNK_LENGTH,
+        observed_length_bytes: TRUNCATED_CHUNK_LENGTH,
         ..reordered
     };
     assert!(

@@ -42,7 +42,7 @@ pub(super) fn validate_operation(
             if !valid_dispatch_ref(item_ref) || !valid_dispatch_ref(content_ref) || !valid_dispatch_ref(metadata_ref) {
                 issues.push(DispatchError::InvalidReference);
             }
-            if *metadata_bytes > policy.metadata_byte_limit {
+            if *metadata_bytes > policy.metadata_limit_bytes {
                 issues.push(DispatchError::MetadataLimitExceeded);
             }
         }

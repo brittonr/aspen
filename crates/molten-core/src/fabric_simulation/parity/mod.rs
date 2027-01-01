@@ -6,121 +6,126 @@ mod verdict;
 pub use verdict::*;
 
 use super::*;
-
-pub const MAX_LIVE_WORKLOAD_STEPS: usize = 64;
 const MAX_ORDERING_KEY_BYTES: usize = 256;
 const WORKLOAD_DOMAIN: &str = "molten.fabric-simulation.live-workload.v2";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum OutcomeClass {
-    Delivered,
-    Rejected,
-    Backpressured,
-    Delayed,
-    Unsupported,
-}
+mod model {
+    #[cfg(not(any(feature = "std", test)))]
+    #[allow(unused_imports)]
+    use crate::no_std_prelude::*;
 
-impl OutcomeClass {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Delivered => "delivered",
-            Self::Rejected => "rejected",
-            Self::Backpressured => "backpressured",
-            Self::Delayed => "delayed",
-            Self::Unsupported => "unsupported",
+    pub const MAX_LIVE_WORKLOAD_STEPS: usize = 64;
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum OutcomeClass {
+        Delivered,
+        Rejected,
+        Backpressured,
+        Delayed,
+        Unsupported,
+    }
+
+    impl OutcomeClass {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Delivered => "delivered",
+                Self::Rejected => "rejected",
+                Self::Backpressured => "backpressured",
+                Self::Delayed => "delayed",
+                Self::Unsupported => "unsupported",
+            }
         }
     }
-}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LiveWorkloadStep {
-    pub sequence: u64,
-    pub class: crate::fabric::FabricPortClass,
-    pub request_ref: String,
-    pub permitted: Vec<OutcomeClass>,
-    pub ordering_key: Option<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LiveWorkloadStep {
+        pub sequence: u64,
+        pub class: crate::fabric::FabricPortClass,
+        pub request_ref: String,
+        pub permitted: Vec<OutcomeClass>,
+        pub ordering_key: Option<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LiveWorkload {
-    pub workload_ref: String,
-    pub steps: Vec<LiveWorkloadStep>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LiveWorkload {
+        pub workload_ref: String,
+        pub steps: Vec<LiveWorkloadStep>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum LiveDifferentialIssue {
-    EmptyWorkload,
-    WorkloadTooLarge { steps: usize, maximum: usize },
-    DuplicateSequence(u64),
-    MalformedRequestRef(usize),
-    EmptyPermittedClasses(usize),
-    DuplicatePermittedClass { step: usize, class: OutcomeClass },
-    MalformedOrderingKey(usize),
-}
+    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+    pub enum LiveDifferentialIssue {
+        EmptyWorkload,
+        WorkloadTooLarge { steps: usize, maximum: usize },
+        DuplicateSequence(u64),
+        MalformedRequestRef(usize),
+        EmptyPermittedClasses(usize),
+        DuplicatePermittedClass { step: usize, class: OutcomeClass },
+        MalformedOrderingKey(usize),
+    }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum DifferentialSide {
-    Simulated,
-    Live,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum DifferentialSide {
+        Simulated,
+        Live,
+    }
 
-impl DifferentialSide {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Simulated => "simulated",
-            Self::Live => "live",
+    impl DifferentialSide {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Simulated => "simulated",
+                Self::Live => "live",
+            }
         }
     }
-}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum IncompleteReason {
-    NotExecuted,
-    Unsupported,
-    AdapterUnavailable,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum IncompleteReason {
+        NotExecuted,
+        Unsupported,
+        AdapterUnavailable,
+    }
 
-impl IncompleteReason {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::NotExecuted => "not-executed",
-            Self::Unsupported => "unsupported",
-            Self::AdapterUnavailable => "adapter-unavailable",
+    impl IncompleteReason {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::NotExecuted => "not-executed",
+                Self::Unsupported => "unsupported",
+                Self::AdapterUnavailable => "adapter-unavailable",
+            }
         }
     }
-}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct IncompleteStep {
-    pub step: usize,
-    pub side: DifferentialSide,
-    pub reason: IncompleteReason,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct IncompleteStep {
+        pub step: usize,
+        pub side: DifferentialSide,
+        pub reason: IncompleteReason,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PermittedDivergence {
-    pub step: usize,
-    pub simulated: OutcomeClass,
-    pub live: OutcomeClass,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct PermittedDivergence {
+        pub step: usize,
+        pub simulated: OutcomeClass,
+        pub live: OutcomeClass,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OrderingDivergence {
-    pub key: String,
-    pub simulated: Vec<OutcomeClass>,
-    pub live: Vec<OutcomeClass>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct OrderingDivergence {
+        pub key: String,
+        pub simulated: Vec<OutcomeClass>,
+        pub live: Vec<OutcomeClass>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UnpermittedOutcome {
-    pub step: usize,
-    pub simulated: OutcomeClass,
-    pub live: OutcomeClass,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct UnpermittedOutcome {
+        pub step: usize,
+        pub simulated: OutcomeClass,
+        pub live: OutcomeClass,
+    }
 }
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum LiveDifferentialDecision {
@@ -244,3 +249,5 @@ pub fn adapter_unavailable(workload: &LiveWorkload) -> LiveDifferentialDecision 
         divergences: Vec::new(),
     }
 }
+
+pub use model::*;

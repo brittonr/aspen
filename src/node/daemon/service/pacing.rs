@@ -34,7 +34,7 @@ impl LiveServiceWait {
             profile_ref: crate::codec::content_ref_from_bytes(WAIT_CLOCK_PROFILE_ID.as_bytes()),
             kind: crate::fabric_time::TimeProfileKind::Live,
             supported_domains: crate::fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
-            max_duration_ticks: WAIT_CLOCK_MAX_TICKS,
+            max_span_ticks: WAIT_CLOCK_MAX_TICKS,
             max_uncertainty_ticks: WAIT_CLOCK_UNIT_BOUND,
             max_timers: WAIT_CLOCK_UNIT_BOUND,
             max_runnables: WAIT_CLOCK_UNIT_BOUND,

@@ -37,7 +37,7 @@ struct BoundsView {
     max_references: u64,
     max_keys: u64,
     max_conflicts: u64,
-    max_duration_nanoseconds: u64,
+    max_duration_ns: u64,
     max_peak_memory_bytes: u64,
 }
 
@@ -116,7 +116,7 @@ fn project_profile(profile: ProfileView) -> molten_node_host::error::Result<Perf
             max_references: profile.bounds.max_references,
             max_keys: profile.bounds.max_keys,
             max_conflicts: profile.bounds.max_conflicts,
-            max_duration_nanoseconds: profile.bounds.max_duration_nanoseconds,
+            max_duration_ns: profile.bounds.max_duration_ns,
             max_peak_memory_bytes: profile.bounds.max_peak_memory_bytes,
         },
         repetitions: profile.repetitions,

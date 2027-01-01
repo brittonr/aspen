@@ -104,8 +104,8 @@ pub(super) fn run_deadline_lease_scenario(
         1,
         RetryPolicy {
             maximum_attempts: RETRY_ATTEMPTS,
-            base_delay_ticks: RETRY_BASE,
-            maximum_delay_ticks: RETRY_MAXIMUM,
+            base_backoff_ticks: RETRY_BASE,
+            maximum_backoff_ticks: RETRY_MAXIMUM,
             backoff: RetryBackoff::Exponential,
             jitter: RetryJitter::Bounded {
                 maximum_ticks: RETRY_JITTER,
@@ -279,7 +279,7 @@ pub(super) fn profile(
         profile_ref: profile_ref.to_string(),
         kind,
         supported_domains: REQUIRED_TIME_DOMAINS.to_vec(),
-        max_duration_ticks: PROFILE_MAX_TICKS,
+        max_span_ticks: PROFILE_MAX_TICKS,
         max_uncertainty_ticks: PROFILE_MAX_TICKS,
         max_timers: PROFILE_MAX_TIMERS,
         max_runnables: PROFILE_MAX_RUNNABLES,

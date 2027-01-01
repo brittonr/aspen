@@ -1,0 +1,253 @@
+use super::constants::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
+pub enum CapabilityKind {
+    PublicArtifact,
+    ScopedService,
+    ExclusiveLease,
+    ExternalEffect,
+    DeferredEffect,
+    HostSecret,
+    BearerCredential,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum LineageAction {
+    Create,
+    Activate,
+    Promote,
+    Simulate,
+    Transfer,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum LineageMode {
+    Copyable,
+    Attenuated,
+    Linear,
+    SimulationOnly,
+    PromotionGated,
+    ReplaceBeforeActivation,
+    NonBranchable,
+}
+
+impl LineageMode {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Copyable => "copyable",
+            Self::Attenuated => "attenuated",
+            Self::Linear => "linear",
+            Self::SimulationOnly => "simulation-only",
+            Self::PromotionGated => "promotion-gated",
+            Self::ReplaceBeforeActivation => "replace-before-activation",
+            Self::NonBranchable => "non-branchable",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
+pub enum LineageObligation {
+    IndependentDestinationGrant,
+    NarrowerDerivation,
+    GenerationFencedTransfer,
+    SourceDeactivation,
+    ExactSimulationAdapter,
+    PromotionRecheck,
+    ReleaseReservation,
+    FreshDestinationGrant,
+    DenyActivation,
+}
+
+impl LineageObligation {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::IndependentDestinationGrant => "independent-destination-grant",
+            Self::NarrowerDerivation => "narrower-derivation",
+            Self::GenerationFencedTransfer => "generation-fenced-transfer",
+            Self::SourceDeactivation => "source-deactivation",
+            Self::ExactSimulationAdapter => "exact-simulation-adapter",
+            Self::PromotionRecheck => "promotion-recheck",
+            Self::ReleaseReservation => "release-reservation",
+            Self::FreshDestinationGrant => "fresh-destination-grant",
+            Self::DenyActivation => "deny-activation",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
+pub enum LineageGovDiagnostic {
+    Admitted,
+    InvalidInput,
+    PolicyMalformed,
+    PolicyStale,
+    MappingLossy,
+    CurrentnessDenied,
+    UcanCompositionMissing,
+    ScopeWidened,
+    AttenuationNotNarrower,
+    ActionModeMismatch,
+    NonBranchable,
+    ObservationMismatch,
+    MissingObligationEvidence,
+    LinearOwnershipAmbiguous,
+    SimulationAdapterMissing,
+    SimulationLiveFallback,
+    PromotionReservationMissing,
+    PromotionDispatchOverclaim,
+    BearerMaterialPresent,
+    ReceiptAuthorityOverclaim,
+    ActivationDenied,
+    ActivationOutcomeUnknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NormalizedCapabilityScope {
+    resource: String,
+    abilities: alloc::collections::BTreeSet<String>,
+    limit: Option<u64>,
+}
+
+impl NormalizedCapabilityScope {
+    pub fn new(
+        resource: impl Into<String>,
+        abilities: impl IntoIterator<Item = String>,
+        limit: Option<u64>,
+    ) -> Result<Self, LineageGovDiagnostic> {
+        let resource = resource.into();
+        let abilities = abilities.into_iter().collect::<alloc::collections::BTreeSet<_>>();
+        let is_resource_valid = valid_normalized_text(&resource);
+        let has_valid_abilities = !abilities.is_empty()
+            && abilities.len() <= MAXIMUM_SCOPE_ABILITIES
+            && abilities.iter().all(|ability| valid_normalized_text(ability));
+        if !is_resource_valid || !has_valid_abilities {
+            return Err(LineageGovDiagnostic::InvalidInput);
+        }
+        Ok(Self {
+            resource,
+            abilities,
+            limit,
+        })
+    }
+
+    pub fn resource(&self) -> &str {
+        &self.resource
+    }
+
+    pub const fn abilities(&self) -> &alloc::collections::BTreeSet<String> {
+        &self.abilities
+    }
+
+    pub const fn limit(&self) -> Option<u64> {
+        self.limit
+    }
+
+    pub fn is_within(&self, source: &Self) -> bool {
+        self.resource.starts_with(&source.resource)
+            && self.abilities.is_subset(&source.abilities)
+            && match (self.limit, source.limit) {
+                (Some(destination), Some(origin)) => destination <= origin,
+                (None, Some(_)) => false,
+                _ => true,
+            }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineageGovFacts {
+    pub capability_kind: CapabilityKind,
+    pub action: LineageAction,
+    pub source_branch_ref: String,
+    pub destination_branch_ref: String,
+    pub capability_ref: String,
+    pub source_scope: NormalizedCapabilityScope,
+    pub destination_scope: NormalizedCapabilityScope,
+    pub policy_generation: u64,
+    pub mapping_lossless: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CurrentGovernanceFacts {
+    pub observation_ref: String,
+    pub policy_current: bool,
+    pub capability_current: bool,
+    pub revocation_current: bool,
+    pub replay_current: bool,
+    pub scope_current: bool,
+    pub ucan_verified: bool,
+}
+
+impl CurrentGovernanceFacts {
+    pub const fn all_current(&self) -> bool {
+        self.policy_current
+            && self.capability_current
+            && self.revocation_current
+            && self.replay_current
+            && self.scope_current
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineageGovPlan {
+    pub schema: &'static str,
+    pub plan_ref: String,
+    pub allowed: bool,
+    pub policy_ref: String,
+    pub request_ref: String,
+    pub authority_input_ref: String,
+    pub capability_ref: String,
+    pub source_branch_ref: String,
+    pub destination_branch_ref: String,
+    pub source_scope: NormalizedCapabilityScope,
+    pub destination_scope: NormalizedCapabilityScope,
+    pub mode: Option<LineageMode>,
+    pub obligations: Vec<LineageObligation>,
+    pub diagnostic: LineageGovDiagnostic,
+    pub non_claims: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineageRealizationObservation {
+    pub plan_ref: String,
+    pub policy_ref: String,
+    pub capability_ref: String,
+    pub operation_ref: String,
+    pub evidence_refs: Vec<String>,
+    pub destination_scope: NormalizedCapabilityScope,
+    pub destination_grant_current: bool,
+    pub source_active: bool,
+    pub destination_active: bool,
+    pub transfer_generation: Option<u64>,
+    pub simulation_adapter_ref: Option<String>,
+    pub simulation_adapter_deterministic: bool,
+    pub release_reservation_ref: Option<String>,
+    pub promotion_admission: Option<super::super::promotion::LineageRolloutReservationAdmission>,
+    pub bearer_material_present: bool,
+    pub receipt_claims_authority: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineageActivationDecision {
+    pub schema: &'static str,
+    pub decision_ref: String,
+    pub allowed: bool,
+    pub plan_ref: String,
+    pub observation_ref: String,
+    pub diagnostic: LineageGovDiagnostic,
+    pub non_claims: Vec<String>,
+}
+
+fn valid_normalized_text(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= MAXIMUM_SCOPE_TEXT_BYTES
+        && !value.chars().any(char::is_control)
+        && !value.contains("token")
+        && !value.contains("secret=")
+}

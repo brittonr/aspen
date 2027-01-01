@@ -255,7 +255,7 @@ fn reader_adapter_profile(
         profile_ref: profile.profile_ref.clone(),
         class: ObservationAdapterClass::RuntimeCounter,
         max_queued_bytes: profile.bounds.max_queued_bytes,
-        timeout_ticks: source.freshness_ticks,
+        expiry_ticks: source.freshness_ticks,
         drop_on_backpressure: true,
         required: source.required,
         evidence_refs: context.evidence_refs.clone(),

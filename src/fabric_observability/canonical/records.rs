@@ -144,7 +144,7 @@ pub(super) fn adapter_profile_value(adapter: &ObservationAdapterProfile) -> pres
         field("profile-ref", string(&adapter.profile_ref)),
         field("class", string(adapter.class.as_str())),
         field("max-queued-bytes", u64_value(adapter.max_queued_bytes)),
-        field("timeout-ticks", u64_value(adapter.timeout_ticks)),
+        field("timeout-ticks", u64_value(adapter.expiry_ticks)),
         field("drop-on-backpressure", bool_value(adapter.drop_on_backpressure)),
         field("required", bool_value(adapter.required)),
         field("evidence-refs", strings_value(adapter.evidence_refs.iter().map(String::as_str))),
@@ -220,7 +220,7 @@ pub(super) fn bounds_value(bounds: &ObservationBounds) -> preserves::IOValue {
         field("max-scan-items", usize_value(bounds.max_scan_items)),
         field("max-findings", usize_value(bounds.max_findings)),
         field("max-diagnostics", usize_value(bounds.max_diagnostics)),
-        field("min-export-interval-ticks", u64_value(bounds.min_export_interval_ticks)),
+        field("min-export-interval-ticks", u64_value(bounds.min_export_cadence_ticks)),
     ])
 }
 

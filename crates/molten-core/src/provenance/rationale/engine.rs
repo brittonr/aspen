@@ -29,7 +29,7 @@ pub fn explain_release_dependencies(request: &ExplanationRequest<'_>) -> Explana
     }
     let mut meter = scan::StepMeter {
         used: 0,
-        limit: request.limits.max_steps,
+        max_steps: request.limits.max_steps,
     };
     let Ok(mut explanations) = scan::derive_explanations(snapshot, &mut meter) else {
         return budget_exhausted(snapshot_ref, ExplanationBudget::Steps, request.limits.max_steps);
@@ -65,11 +65,11 @@ pub fn explain_release_dependencies(request: &ExplanationRequest<'_>) -> Explana
     }
 }
 
-const fn budget_exhausted(snapshot_ref: String, budget: ExplanationBudget, limit: usize) -> ExplanationOutcome {
+const fn budget_exhausted(snapshot_ref: String, budget: ExplanationBudget, maximum: usize) -> ExplanationOutcome {
     ExplanationOutcome::BudgetExhausted {
         snapshot_ref,
         budget,
-        limit,
+        maximum,
     }
 }
 

@@ -31,9 +31,9 @@ impl<'a> Cursor<'a> {
         Some(byte)
     }
 
-    /// Takes `length` bytes, checked against the remaining input before anything is copied.
-    fn take(&mut self, length: usize) -> Result<&'a [u8], super::failure::DecodeError> {
-        let end = self.position.checked_add(length).ok_or(super::failure::DecodeError::LengthOverflow)?;
+    /// Takes `count_bytes` bytes, checked against the remaining input before anything is copied.
+    fn take(&mut self, count_bytes: usize) -> Result<&'a [u8], super::failure::DecodeError> {
+        let end = self.position.checked_add(count_bytes).ok_or(super::failure::DecodeError::LengthOverflow)?;
         let payload = self.bytes.get(self.position..end).ok_or(super::failure::DecodeError::Truncated)?;
         self.position = end;
         Ok(payload)
@@ -63,11 +63,11 @@ impl<'a> Cursor<'a> {
         &mut self,
         tag: crate::tags::Tag,
     ) -> Result<crate::model::PackedValue, super::failure::DecodeError> {
-        let length = self.length()?;
-        if tag == crate::tags::Tag::Ieee754 && length != crate::tags::IEEE754_WIDTH {
+        let count_bytes = self.length()?;
+        if tag == crate::tags::Tag::Ieee754 && count_bytes != crate::tags::IEEE754_WIDTH {
             return Err(super::failure::DecodeError::InvalidFloatWidth);
         }
-        let payload = self.take(length)?;
+        let payload = self.take(count_bytes)?;
         match tag {
             crate::tags::Tag::Ieee754 => Ok(double(payload)),
             crate::tags::Tag::SignedInteger => crate::model::signed::PackedInteger::from_be_bytes(payload)

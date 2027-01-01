@@ -127,7 +127,7 @@ impl Clock {
             profile_ref: molten::codec::content_ref_from_bytes(CAMPAIGN_CLOCK_PROFILE_ID.as_bytes()),
             kind: molten::fabric_time::TimeProfileKind::Live,
             supported_domains: molten::fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
-            max_duration_ticks: CAMPAIGN_CLOCK_MAX_TICKS,
+            max_span_ticks: CAMPAIGN_CLOCK_MAX_TICKS,
             max_uncertainty_ticks: CAMPAIGN_CLOCK_UNIT_BOUND,
             max_timers: CAMPAIGN_CLOCK_UNIT_BOUND,
             max_runnables: CAMPAIGN_CLOCK_UNIT_BOUND,

@@ -177,7 +177,7 @@ fn insert_or_reuse<Value>(
     });
     state.eviction_order.push_back(key.to_string());
     let actual_count = entry_count(state)?;
-    if actual_count != plan.active_after_insert || actual_count > policy.capacity {
+    if actual_count != plan.active_after_insert || actual_count > policy.max_entries {
         return Err(StateError::Core(molten_core::fabric_durability::cache::Issue::ActiveCountExceedsCapacity));
     }
 

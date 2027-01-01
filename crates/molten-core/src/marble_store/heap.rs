@@ -52,13 +52,13 @@ pub fn node_ref_of_digest(digest: &Digest) -> crate::prolly_map::PageRef {
 /// The digest travels with the payload so a crash recovery can rebuild the
 /// index from the heap alone.
 pub fn encode_block_frame(digest: &Digest, payload: &[u8], max_object_bytes: u32) -> Result<Vec<u8>, MarbleStoreIssue> {
-    let length = u32::try_from(payload.len())
+    let length_bytes = u32::try_from(payload.len())
         .ok()
-        .and_then(|length| length.checked_add(FRAME_HEADER_BYTES))
-        .filter(|length| *length <= max_object_bytes)
+        .and_then(|bytes| bytes.checked_add(FRAME_HEADER_BYTES))
+        .filter(|bytes| *bytes <= max_object_bytes)
         .ok_or(MarbleStoreIssue::PayloadTooLarge)?;
-    let capacity = usize::try_from(length).map_err(|_| MarbleStoreIssue::PayloadTooLarge)?;
-    let mut frame = Vec::with_capacity(capacity);
+    let capacity_bytes = usize::try_from(length_bytes).map_err(|_| MarbleStoreIssue::PayloadTooLarge)?;
+    let mut frame = Vec::with_capacity(capacity_bytes);
     frame.push(BLOCK_FRAME_VERSION);
     frame.extend_from_slice(digest);
     frame.extend_from_slice(payload);

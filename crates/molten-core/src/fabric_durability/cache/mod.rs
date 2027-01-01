@@ -27,7 +27,7 @@ pub enum Issue {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Policy {
-    pub capacity: u32,
+    pub max_entries: u32,
     pub high_watermark: u32,
     pub low_watermark: u32,
     pub promotion_threshold: u8,
@@ -37,21 +37,26 @@ impl Policy {
     // r[impl aspen.dataspace_access_cache.bound]
     // r[impl aspen.dataspace_access_cache.decision]
     // r[impl aspen.dataspace_access_cache.bound.configured]
-    pub fn new(capacity: u32, high_watermark: u32, low_watermark: u32, promotion_threshold: u8) -> Result<Self, Issue> {
-        if capacity == 0 {
+    pub fn new(
+        max_entries: u32,
+        high_watermark: u32,
+        low_watermark: u32,
+        promotion_threshold: u8,
+    ) -> Result<Self, Issue> {
+        if max_entries == 0 {
             return Err(Issue::MissingCapacity);
         }
-        if capacity > MAX_CAPACITY {
+        if max_entries > MAX_CAPACITY {
             return Err(Issue::CapacityTooLarge);
         }
-        if high_watermark == 0 || high_watermark > capacity || low_watermark >= high_watermark {
+        if high_watermark == 0 || high_watermark > max_entries || low_watermark >= high_watermark {
             return Err(Issue::InvalidWatermarks);
         }
         if promotion_threshold > FIFO_THRESHOLD {
             return Err(Issue::InvalidPromotionThreshold);
         }
         Ok(Self {
-            capacity,
+            max_entries,
             high_watermark,
             low_watermark,
             promotion_threshold,
@@ -146,7 +151,7 @@ pub struct InsertionPlan {
 // r[impl aspen.dataspace_access_cache.deferral]
 // r[impl aspen.dataspace_access_cache.bound.full]
 pub fn plan_insertion(input: &InsertionInput<'_>) -> Result<InsertionPlan, Issue> {
-    if input.active_count > input.policy.capacity {
+    if input.active_count > input.policy.max_entries {
         return Err(Issue::ActiveCountExceedsCapacity);
     }
     let active_count = usize::try_from(input.active_count).map_err(|_| Issue::CountRepresentation)?;
@@ -178,8 +183,8 @@ pub fn plan_insertion(input: &InsertionInput<'_>) -> Result<InsertionPlan, Issue
 fn retained_count(policy: Policy, active_count: u32) -> u32 {
     if active_count >= policy.high_watermark {
         policy.low_watermark
-    } else if active_count >= policy.capacity {
-        policy.capacity.saturating_sub(1)
+    } else if active_count >= policy.max_entries {
+        policy.max_entries.saturating_sub(1)
     } else {
         active_count
     }

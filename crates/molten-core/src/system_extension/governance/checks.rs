@@ -3,7 +3,7 @@ use crate::accumulate::VecSink;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub(super) fn validate_manifest_identity(
+pub(crate) fn validate_manifest_identity(
     input: &super::SystemExtensionManifestInput,
     issues: &mut impl VecSink<super::ManifestIssue>,
 ) {
@@ -39,7 +39,7 @@ pub(super) fn validate_manifest_identity(
     }
 }
 
-pub(super) fn validate_callbacks(
+pub(crate) fn validate_callbacks(
     input: &super::SystemExtensionManifestInput,
     issues: &mut impl VecSink<super::ManifestIssue>,
 ) -> Vec<super::CallbackKind> {
@@ -62,7 +62,7 @@ pub(super) fn validate_callbacks(
     callbacks
 }
 
-pub(super) fn validate_tier(
+pub(crate) fn validate_tier(
     admission: &crate::fabric::ExtensionTierAdmission,
     issues: &mut impl VecSink<super::ManifestIssue>,
 ) {
@@ -77,7 +77,7 @@ pub(super) fn validate_tier(
     }
 }
 
-pub(super) fn validate_profile(
+pub(crate) fn validate_profile(
     input: &super::SystemExtensionManifestInput,
     admitted_profiles: &[super::ExecutionProfile],
     issues: &mut impl VecSink<super::ManifestIssue>,
@@ -87,7 +87,7 @@ pub(super) fn validate_profile(
     }
 }
 
-pub(super) fn validate_refs(
+pub(crate) fn validate_refs(
     input: &super::SystemExtensionManifestInput,
     issues: &mut impl VecSink<super::ManifestIssue>,
 ) {
@@ -102,7 +102,7 @@ pub(super) fn validate_refs(
     }
 }
 
-pub(super) fn validate_state(
+pub(crate) fn validate_state(
     input: &super::SystemExtensionManifestInput,
     issues: &mut impl VecSink<super::ManifestIssue>,
 ) {
@@ -129,7 +129,7 @@ pub(super) fn validate_state(
     }
 }
 
-pub(super) fn validate_non_claims(
+pub(crate) fn validate_non_claims(
     input: &super::SystemExtensionManifestInput,
     issues: &mut impl VecSink<super::ManifestIssue>,
 ) {
@@ -144,7 +144,7 @@ pub(super) fn validate_non_claims(
     }
 }
 
-pub(super) fn validate_ports(
+pub(crate) fn validate_ports(
     input: &super::SystemExtensionManifestInput,
     context: super::SystemExtensionAdmissionContext<'_>,
     issues: &mut impl VecSink<super::ManifestIssue>,

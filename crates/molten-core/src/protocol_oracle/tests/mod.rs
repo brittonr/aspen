@@ -83,18 +83,18 @@ fn profile() -> ProtocolOracleProfile {
 
 /// A projection of a log state `<entries next_offset>` for one participant.
 fn projection(participant: &str, source_sequence: u64, run_sequence: u64, entries: &[&str]) -> ProtocolProjection {
-    let next_offset = u64::try_from(entries.len()).expect("entry count");
+    let next_index = u64::try_from(entries.len()).expect("entry count");
     let state = CanonicalValue::record("replicated-log", vec![
-        CanonicalValue::unsigned(next_offset),
+        CanonicalValue::unsigned(next_index),
         CanonicalValue::unsigned(0),
         CanonicalValue::optional(None),
         CanonicalValue::Sequence(
             entries
                 .iter()
                 .zip(0_u64..)
-                .map(|(payload, offset)| {
+                .map(|(payload, index)| {
                     CanonicalValue::record("entry", vec![
-                        CanonicalValue::unsigned(offset),
+                        CanonicalValue::unsigned(index),
                         CanonicalValue::string(&content(payload)),
                     ])
                 })
@@ -110,7 +110,7 @@ fn projection(participant: &str, source_sequence: u64, run_sequence: u64, entrie
         run_sequence,
         scheduler_choice_ref: content(&format!("choice-{run_sequence}")),
         transition_class: TransitionClass::Applied,
-        logical_position: next_offset,
+        logical_position: next_index,
         state_ref: state_ref_of(&state),
         state,
         physical_ref: None,

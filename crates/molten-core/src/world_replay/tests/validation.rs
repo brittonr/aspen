@@ -77,7 +77,7 @@ fn capsule_rejects_missing_and_extra_declared_closure() {
         object_ref: digest("extra-member"),
         roles: vec![PlaybackPodMemberRole::Artifact],
         codec: PlaybackMemberCodec::CanonicalPreservesV1,
-        byte_length: MEMBER_BYTES,
+        length_bytes: MEMBER_BYTES,
         protection: PlaybackMemberProtection::Public,
     });
     extra.capsule.members.sort_by(|left, right| left.object_ref.cmp(&right.object_ref));

@@ -74,13 +74,13 @@ impl ExplicitNodeTransport {
             send_timeout,
             election_ticks: election_ticks_above_floor(tick, send_timeout)?,
         };
-        transport.validate(timer_profile().max_duration_ticks)?;
+        transport.validate(timer_profile().max_span_ticks)?;
         Ok(transport)
     }
 
     /// Deny election bounds whose minimum does not exceed the election floor, whose maximum is
     /// below the minimum, or whose maximum exceeds the time profile's duration cap.
-    fn validate(&self, max_duration_ticks: u64) -> crate::failures::Result<()> {
+    fn validate(&self, max_span_ticks: u64) -> crate::failures::Result<()> {
         let (minimum, maximum) = self.election_ticks;
         let floor = election_floor(self.tick, self.send_timeout);
         let shortest = u32::try_from(minimum).ok().and_then(|ticks| self.tick.checked_mul(ticks));
@@ -95,7 +95,7 @@ impl ExplicitNodeTransport {
                 "explicit cohort election maximum is below its minimum",
             ));
         }
-        if maximum > max_duration_ticks {
+        if maximum > max_span_ticks {
             return Err(crate::failures::Failure::invalid_harness(
                 "explicit cohort election maximum exceeds the admitted time profile",
             ));
@@ -114,7 +114,7 @@ pub(in crate::fabric_consistency::raft) async fn build_explicit_node_at_root(
     explicit: (&ExplicitNodeTransport, bool),
 ) -> crate::failures::Result<Node> {
     let (transport, is_recovery) = explicit;
-    transport.validate(timer_profile().max_duration_ticks)?;
+    transport.validate(timer_profile().max_span_ticks)?;
     let mode = if is_recovery {
         NodeStartupMode::Recover
     } else {
@@ -181,7 +181,7 @@ mod tests {
     }
 
     fn denial(election_ticks: (u64, u64)) -> String {
-        let cap = timer_profile().max_duration_ticks;
+        let cap = timer_profile().max_span_ticks;
         explicit_transport(election_ticks)
             .validate(cap)
             .expect_err("weaker election bounds must deny")
@@ -221,7 +221,7 @@ mod tests {
     // r[verify molten.consensus.raft_replication_and_recovery_liveness]
     #[test]
     fn validate_denies_the_floor_itself_the_send_round_bound_and_an_uncapped_maximum() {
-        let cap = timer_profile().max_duration_ticks;
+        let cap = timer_profile().max_span_ticks;
         assert!(explicit_transport((23, 46)).validate(cap).is_ok());
         // Equality: 22 ticks of 100 ms are exactly twice one blocked send round plus a heartbeat.
         assert!(denial((22, 44)).contains("must exceed twice one send round"));
@@ -240,7 +240,7 @@ mod tests {
             .expect("denied election");
         assert!(denied.contains("must exceed twice one send round"), "{denied}");
         assert!(!is_durable, "denial precedes durable state");
-        let cap = timer_profile().max_duration_ticks;
+        let cap = timer_profile().max_span_ticks;
         let (denied, is_durable) = denied_explicit_start(&explicit_transport((23, cap + 1)), "explicit-cap-denial")
             .await
             .expect("denied cap");

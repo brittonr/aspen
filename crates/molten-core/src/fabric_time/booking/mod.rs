@@ -16,64 +16,68 @@ mod tests;
 pub use ledger::*;
 pub use lifecycle::*;
 
-pub const MAX_RESERVATION_BATCH_ITEMS: usize = 1_024;
-pub const MAX_RESERVATION_REQUIREMENT_BYTES: u64 = 1_073_741_824;
+mod budget {
+    #[cfg(not(any(feature = "std", test)))]
+    #[allow(unused_imports)]
+    use crate::no_std_prelude::*;
+    pub const MAX_RESERVATION_BATCH_ITEMS: usize = 1_024;
+    pub const MAX_RESERVATION_REQUIREMENT_BYTES: u64 = 1_073_741_824;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ResourceRequirements {
-    pub units: u64,
-    pub bytes: u64,
-}
-
-impl ResourceRequirements {
-    pub fn new(units: u64, bytes: u64) -> Self {
-        Self { units, bytes }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReservationRequest {
-    pub job_id: String,
-    pub operation_ref: String,
-    pub requirements: ResourceRequirements,
-    pub expected_generation: u64,
-    pub max_waiting_ticks: u64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReservationOutcome {
-    Committed,
-    Rejected,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorkerCapacity {
-    pub worker_id: String,
-    pub units: u64,
-    pub bytes: u64,
-}
-
-/// Admitted capacity with reserved and allocated quantities kept distinct.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CapacityPool {
-    pub total_units: u64,
-    pub total_bytes: u64,
-    pub reserved_units: u64,
-    pub reserved_bytes: u64,
-    pub allocated_units: u64,
-    pub allocated_bytes: u64,
-}
-
-impl CapacityPool {
-    pub const fn available_units(&self) -> u64 {
-        self.total_units.saturating_sub(self.reserved_units)
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct ResourceRequirements {
+        pub units: u64,
+        pub bytes: u64,
     }
 
-    pub const fn available_bytes(&self) -> u64 {
-        self.total_bytes.saturating_sub(self.reserved_bytes)
+    impl ResourceRequirements {
+        pub fn new(units: u64, bytes: u64) -> Self {
+            Self { units, bytes }
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReservationRequest {
+        pub job_id: String,
+        pub operation_ref: String,
+        pub requirements: ResourceRequirements,
+        pub expected_generation: u64,
+        pub max_waiting_ticks: u64,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum ReservationOutcome {
+        Committed,
+        Rejected,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct WorkerCapacity {
+        pub worker_id: String,
+        pub units: u64,
+        pub bytes: u64,
+    }
+
+    /// Admitted capacity with reserved and allocated quantities kept distinct.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct CapacityPool {
+        pub total_units: u64,
+        pub total_bytes: u64,
+        pub reserved_units: u64,
+        pub reserved_bytes: u64,
+        pub allocated_units: u64,
+        pub allocated_bytes: u64,
+    }
+
+    impl CapacityPool {
+        pub const fn available_units(&self) -> u64 {
+            self.total_units.saturating_sub(self.reserved_units)
+        }
+
+        pub const fn available_bytes(&self) -> u64 {
+            self.total_bytes.saturating_sub(self.reserved_bytes)
+        }
     }
 }
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReservationState {
     Committed,
@@ -269,3 +273,5 @@ fn rejected(next: ReservationState_, issue: ReservationIssue) -> ReservationTran
         issue: Some(issue),
     }
 }
+
+pub use budget::*;

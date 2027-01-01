@@ -73,7 +73,7 @@ fn fixture_observation(inventory: &PlaybackSourceManifest, slot: PlaybackSightin
         observation_ref: String::new(),
         outcome: PlaybackSightingOutcome::Result {
             result_ref: digest(&format!("{}-result", slot.operation_id)),
-            byte_length: 16,
+            length_bytes: 16,
         },
         slot,
         protection: if is_sensitive {

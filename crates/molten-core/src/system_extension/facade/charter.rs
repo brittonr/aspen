@@ -72,7 +72,7 @@ pub struct FacadeManifestInput {
     pub reply_schema_ref: String,
     pub completion_schema_ref: Option<String>,
     pub phase_table: Vec<FacadePhaseEntry>,
-    pub concurrency_limit: u64,
+    pub max_concurrency: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,7 +85,7 @@ pub struct AdmittedFacadeManifest {
     pub reply_schema_ref: String,
     pub completion_schema_ref: Option<String>,
     pub phase_table: Vec<FacadePhaseEntry>,
-    pub concurrency_limit: u64,
+    pub max_concurrency: u64,
 }
 
 impl AdmittedFacadeManifest {
@@ -129,7 +129,7 @@ pub fn admit_facade_manifest(input: &FacadeManifestInput) -> Result<AdmittedFaca
         issues.push(FacadeAdmissionIssue::EmptyServiceId);
     }
     validate_manifest_refs(input, &mut issues);
-    if input.concurrency_limit < 1 {
+    if input.max_concurrency < 1 {
         issues.push(FacadeAdmissionIssue::ConcurrencyLimitBelowOne);
     }
     validate_phase_table(input, &mut issues);
@@ -145,7 +145,7 @@ pub fn admit_facade_manifest(input: &FacadeManifestInput) -> Result<AdmittedFaca
         reply_schema_ref: input.reply_schema_ref.clone(),
         completion_schema_ref: input.completion_schema_ref.clone(),
         phase_table: input.phase_table.clone(),
-        concurrency_limit: input.concurrency_limit,
+        max_concurrency: input.max_concurrency,
     })
 }
 

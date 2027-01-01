@@ -92,7 +92,7 @@ pub fn apply_request(
         timer_observation = observe_timers(timer_port, &transition.timer_intents);
         let projected = project_dispatch_phase(&transition.next_state, &PhaseProjectionInput {
             policy: service.policy,
-            requested_limit: service.policy.status_item_limit,
+            requested_max_items: service.policy.status_max_items,
             resource_refs: &service.request.resource_refs,
             evidence_refs: &service.request.evidence_refs,
         })

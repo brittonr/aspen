@@ -201,7 +201,7 @@ pub enum LifecycleIssue {
 }
 
 /// Checks the generation, incarnation, failure class, and checkpoint reference an event carries.
-pub(super) fn validate_event_shape(
+pub(crate) fn validate_event_shape(
     state: &super::LifecycleState,
     event: &super::LifecycleEvent,
 ) -> Vec<super::LifecycleIssue> {

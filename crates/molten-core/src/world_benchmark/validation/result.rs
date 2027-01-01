@@ -96,7 +96,7 @@ const fn metric_bound(bounds: &PerfBounds, kind: PerfMetricKind) -> u64 {
 
 fn validate_resources(bounds: &PerfBounds, result: &PerfOutcome) -> Vec<PerfIssue> {
     let mut issues = Vec::new();
-    if result.duration_nanoseconds.is_some_and(|value| value > bounds.max_duration_nanoseconds) {
+    if result.duration_nanoseconds.is_some_and(|value| value > bounds.max_duration_ns) {
         issues.push(PerfIssue::MetricBoundExceeded("duration_nanoseconds"));
     }
     if result.peak_memory_bytes.is_some_and(|value| value > bounds.max_peak_memory_bytes) {

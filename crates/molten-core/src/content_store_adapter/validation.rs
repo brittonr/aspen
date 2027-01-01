@@ -34,10 +34,10 @@ pub fn validate_manifest_descriptor(manifest: &ContentManifestDescriptor) -> Vec
     validate_ref("content-manifest-ref", &manifest.manifest_ref, &mut issues);
     validate_token("content-chunker", &manifest.chunker, &mut issues);
     validate_ref("content-metadata-ref", &manifest.metadata_ref, &mut issues);
-    if manifest.total_length == 0 {
+    if manifest.total_length_bytes == 0 {
         issues.push(ContentIssue::ZeroBound("content-total-length"));
     }
-    if manifest.chunk_size == 0 {
+    if manifest.chunk_size_bytes == 0 {
         issues.push(ContentIssue::ZeroBound("content-chunk-size"));
     }
     if manifest.chunks.is_empty() {
@@ -50,18 +50,18 @@ pub fn validate_manifest_descriptor(manifest: &ContentManifestDescriptor) -> Vec
     for (expected_position, chunk) in manifest.chunks.iter().enumerate() {
         validate_ref("content-chunk-ref", &chunk.chunk_ref, &mut issues);
         validate_token("content-chunk-transform", &chunk.transform, &mut issues);
-        if chunk.length == 0 {
+        if chunk.length_bytes == 0 {
             issues.push(ContentIssue::ZeroBound("content-chunk-length"));
         }
         if chunk.position != expected_position {
             issues.push(ContentIssue::ReorderedChunk(chunk.chunk_ref.clone()));
         }
-        match total.checked_add(chunk.length) {
+        match total.checked_add(chunk.length_bytes) {
             Some(next) => total = next,
             None => issues.push(ContentIssue::ArithmeticOverflow),
         }
     }
-    if total != manifest.total_length {
+    if total != manifest.total_length_bytes {
         issues.push(ContentIssue::ManifestMismatch);
     }
     issues
@@ -95,12 +95,12 @@ pub fn validate_partial_state(
     if state.event_count > profile.bounds.max_events {
         issues.push(ContentIssue::EventLimitExceeded);
     }
-    if state.verified_bytes > profile.bounds.max_total_bytes || state.verified_bytes > manifest.total_length {
+    if state.verified_bytes > profile.bounds.max_total_bytes || state.verified_bytes > manifest.total_length_bytes {
         issues.push(ContentIssue::TotalBytesExceeded);
     }
     validate_partition(manifest, state, &mut issues);
     if matches!(state.terminal, ContentTerminal::Verified | ContentTerminal::Durable)
-        && (!state.missing_chunk_refs.is_empty() || state.verified_bytes != manifest.total_length)
+        && (!state.missing_chunk_refs.is_empty() || state.verified_bytes != manifest.total_length_bytes)
     {
         issues.push(ContentIssue::PartialStateMismatch);
     }

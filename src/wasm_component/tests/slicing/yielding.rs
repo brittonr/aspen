@@ -28,7 +28,7 @@ fn time_profile() -> molten_core::fabric_time::AdmittedTimeProfile {
         profile_ref: crate::codec::content_ref_from_bytes(b"component-slicing-test"),
         kind: TimeProfileKind::DeterministicSimulation,
         supported_domains: REQUIRED_TIME_DOMAINS.to_vec(),
-        max_duration_ticks: 1_000,
+        max_span_ticks: 1_000,
         max_uncertainty_ticks: 1_000,
         max_timers: 16,
         max_runnables: 16,

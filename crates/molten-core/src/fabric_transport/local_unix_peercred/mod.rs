@@ -18,16 +18,18 @@ pub use rules::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-/// Canonical local authenticated `AF_UNIX` transport profile identifier.
-pub const LOCAL_UNIX_PEERCRED_PROFILE: &str = "molten.fabric.local-unix-peercred.v1";
-/// Canonical schema tag for [`LocalPeerCredentialObservation`].
-pub const LOCAL_UNIX_PEERCRED_OBSERVATION_SCHEMA: &str = "molten.fabric.local-unix-peercred-observation.v1";
-/// Canonical schema tag for redacted [`LocalPeerAdmissionReceipt`] records.
-pub const LOCAL_UNIX_PEERCRED_RECEIPT_SCHEMA: &str = "molten.fabric.local-unix-peercred-receipt.v1";
-/// Maximum byte length of canonical text fields in local peer observations and policies.
-pub const MAX_LOCAL_PEER_TEXT_BYTES: u64 = 256;
-/// Maximum number of admitted UIDs, cgroup prefixes, or systemd units in one policy.
-pub const MAX_LOCAL_PEER_POLICY_ENTRIES: u64 = 256;
+mod constants {
+    /// Canonical local authenticated `AF_UNIX` transport profile identifier.
+    pub const LOCAL_UNIX_PEERCRED_PROFILE: &str = "molten.fabric.local-unix-peercred.v1";
+    /// Canonical schema tag for [`LocalPeerCredentialObservation`].
+    pub const LOCAL_UNIX_PEERCRED_OBSERVATION_SCHEMA: &str = "molten.fabric.local-unix-peercred-observation.v1";
+    /// Canonical schema tag for redacted [`LocalPeerAdmissionReceipt`] records.
+    pub const LOCAL_UNIX_PEERCRED_RECEIPT_SCHEMA: &str = "molten.fabric.local-unix-peercred-receipt.v1";
+    /// Maximum byte length of canonical text fields in local peer observations and policies.
+    pub const MAX_LOCAL_PEER_TEXT_BYTES: u64 = 256;
+    /// Maximum number of admitted UIDs, cgroup prefixes, or systemd units in one policy.
+    pub const MAX_LOCAL_PEER_POLICY_ENTRIES: u64 = 256;
+}
 
 const LOCAL_PEER_RECEIPT_DOMAIN: &[u8] = b"molten.fabric.local-unix-peercred-receipt.v1\0";
 
@@ -205,3 +207,5 @@ pub const LOCAL_PEER_CRED_NON_CLAIMS: [LocalPeerCredNonClaim; 3] = [
     LocalPeerCredNonClaim::NoRawFileDescriptorOrHostPathExposure,
     LocalPeerCredNonClaim::NoNetworkReachabilityClaim,
 ];
+
+pub use constants::*;

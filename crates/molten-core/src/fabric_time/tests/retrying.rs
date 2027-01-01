@@ -8,8 +8,8 @@ fn retry_plans_are_bounded_and_jitter_explicit() {
     let profile = profile();
     let policy = RetryPolicy {
         maximum_attempts: RETRY_ATTEMPTS,
-        base_delay_ticks: RETRY_BASE,
-        maximum_delay_ticks: RETRY_MAX,
+        base_backoff_ticks: RETRY_BASE,
+        maximum_backoff_ticks: RETRY_MAX,
         backoff: RetryBackoff::Exponential,
         jitter: RetryJitter::Bounded {
             maximum_ticks: RETRY_JITTER,
@@ -67,19 +67,19 @@ fn retry_exponential_delay_saturates_at_arithmetic_boundaries() {
 #[test]
 fn retry_exponential_matches_a_wide_integer_reference() {
     let now = virtual_time(0);
-    for base_delay_ticks in 1..=PROFILE_LIMIT {
+    for base_backoff_ticks in 1..=PROFILE_LIMIT {
         let policy = RetryPolicy {
-            base_delay_ticks,
+            base_backoff_ticks,
             ..exponential_retry_policy()
         };
         for attempt in 0..=u64::BITS {
             let multiplier = 1_u128.checked_shl(attempt).expect("bounded reference shift");
-            let product = u128::from(base_delay_ticks).checked_mul(multiplier).expect("bounded reference product");
-            let capped = product.min(u128::from(policy.maximum_delay_ticks));
+            let product = u128::from(base_backoff_ticks).checked_mul(multiplier).expect("bounded reference product");
+            let capped = product.min(u128::from(policy.maximum_backoff_ticks));
             let expected = u64::try_from(capped).expect("capped reference fits the delay type");
             let plan = plan_retry(&profile(), retry_input("retry.reference", &now, u64::from(attempt), policy))
                 .expect("admitted reference retry");
-            assert_eq!(plan.delay.ticks, expected, "base {base_delay_ticks}, attempt {attempt}");
+            assert_eq!(plan.delay.ticks, expected, "base {base_backoff_ticks}, attempt {attempt}");
             assert_eq!(plan.deadline.target.ticks(), expected);
         }
     }
@@ -131,8 +131,8 @@ fn retry_fixed_delay_and_rejections_remain_exact() {
     let profile = profile();
     let policy = RetryPolicy {
         maximum_attempts: u64::MAX,
-        base_delay_ticks: RETRY_BASE,
-        maximum_delay_ticks: RETRY_MAX,
+        base_backoff_ticks: RETRY_BASE,
+        maximum_backoff_ticks: RETRY_MAX,
         backoff: RetryBackoff::Fixed,
         jitter: RetryJitter::None,
     };
@@ -198,8 +198,8 @@ fn retry_fixed_delay_and_rejections_remain_exact() {
 fn exponential_retry_policy() -> RetryPolicy {
     RetryPolicy {
         maximum_attempts: u64::MAX,
-        base_delay_ticks: AUDIT_RETRY_BASE,
-        maximum_delay_ticks: PROFILE_LIMIT,
+        base_backoff_ticks: AUDIT_RETRY_BASE,
+        maximum_backoff_ticks: PROFILE_LIMIT,
         backoff: RetryBackoff::Exponential,
         jitter: RetryJitter::None,
     }

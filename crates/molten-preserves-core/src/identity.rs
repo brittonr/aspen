@@ -127,52 +127,59 @@ pub fn domain_value_ref(context: &str, value: &crate::model::PackedValue) -> Con
     domain_ref(context, &crate::writer::encode_canonical(value))
 }
 
-pub const NONE_LABEL: &str = "none";
-pub const SOME_LABEL: &str = "some";
+mod maybe {
+    pub const NONE_LABEL: &str = "none";
+    pub const SOME_LABEL: &str = "some";
 
-/// Why a value is not the canonical encoding of an optional reference.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum OptionalRefError {
-    /// Neither `<none>` nor `<some x>`.
-    Shape,
-    /// `<some x>` where `x` is not a string.
-    NotString,
-    /// `<some "...">` where the string is not a canonical reference.
-    InvalidRef(RefError),
-}
+    /// Why a value is not the canonical encoding of an optional reference.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum OptionalRefError {
+        /// Neither `<none>` nor `<some x>`.
+        Shape,
+        /// `<some x>` where `x` is not a string.
+        NotString,
+        /// `<some "...">` where the string is not a canonical reference.
+        InvalidRef(super::RefError),
+    }
 
-impl core::fmt::Display for OptionalRefError {
-    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Shape => formatter.write_str("optional ref must be <none> or <some \"blake3:...\">"),
-            Self::NotString => formatter.write_str("optional ref <some ...> must hold a string"),
-            Self::InvalidRef(error) => write!(formatter, "optional ref is not canonical: {error}"),
+    impl core::fmt::Display for OptionalRefError {
+        fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+            match self {
+                Self::Shape => formatter.write_str("optional ref must be <none> or <some \"blake3:...\">"),
+                Self::NotString => formatter.write_str("optional ref <some ...> must hold a string"),
+                Self::InvalidRef(error) => write!(formatter, "optional ref is not canonical: {error}"),
+            }
         }
     }
-}
 
-/// Encodes an optional reference: `<none>` or `<some "text">`. The text is written as given;
-/// `decode_optional_ref` validates it.
-// r[impl molten.runtime_spine.no_std_preserves_packed_kernel]
-pub fn optional_ref_value(reference: Option<&str>) -> crate::model::PackedValue {
-    match reference {
-        None => crate::model::PackedValue::symbol_record(NONE_LABEL, alloc::vec::Vec::new()),
-        Some(text) => {
-            crate::model::PackedValue::symbol_record(SOME_LABEL, alloc::vec![crate::model::PackedValue::string(text)])
+    /// Encodes an optional reference: `<none>` or `<some "text">`. The text is written as given;
+    /// `decode_optional_ref` validates it.
+    // r[impl molten.runtime_spine.no_std_preserves_packed_kernel]
+    pub fn optional_ref_value(reference: Option<&str>) -> crate::model::PackedValue {
+        match reference {
+            None => crate::model::PackedValue::symbol_record(NONE_LABEL, alloc::vec::Vec::new()),
+            Some(text) => {
+                crate::model::PackedValue::symbol_record(SOME_LABEL, alloc::vec![crate::model::PackedValue::string(
+                    text
+                )])
+            }
         }
     }
-}
 
-/// Decodes the single canonical optional-reference encoding. A bare string is a second encoding of
-/// `Some` and is rejected, so one logical value has one canonical identity.
-pub fn decode_optional_ref(value: &crate::model::PackedValue) -> Result<Option<ContentRef>, OptionalRefError> {
-    if value.symbol_record_fields(NONE_LABEL, 0).is_some() {
-        return Ok(None);
+    /// Decodes the single canonical optional-reference encoding. A bare string is a second encoding
+    /// of `Some` and is rejected, so one logical value has one canonical identity.
+    pub fn decode_optional_ref(
+        value: &crate::model::PackedValue,
+    ) -> Result<Option<super::ContentRef>, OptionalRefError> {
+        if value.symbol_record_fields(NONE_LABEL, 0).is_some() {
+            return Ok(None);
+        }
+        let [inner] = value.symbol_record_fields(SOME_LABEL, 1).ok_or(OptionalRefError::Shape)? else {
+            return Err(OptionalRefError::Shape);
+        };
+        let text = inner.as_str().ok_or(OptionalRefError::NotString)?;
+        super::ContentRef::parse(text).map(Some).map_err(OptionalRefError::InvalidRef)
     }
-    let [inner] = value.symbol_record_fields(SOME_LABEL, 1).ok_or(OptionalRefError::Shape)? else {
-        return Err(OptionalRefError::Shape);
-    };
-    let text = inner.as_str().ok_or(OptionalRefError::NotString)?;
-    ContentRef::parse(text).map(Some).map_err(OptionalRefError::InvalidRef)
 }
+pub use maybe::*;

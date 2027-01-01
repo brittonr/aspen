@@ -90,8 +90,8 @@ fn schedule_retry_dispatch(
 ) -> Result<AppliedStep, DispatchError> {
     let retry_deadline = retry_deadline(input, token)?;
     let retry_count = next.ready.values().filter(|ready| ready.attempts_in_cycle > 0).count();
-    if collection_at_capacity(next.ready.len(), input.policy.ready_capacity)
-        || collection_at_capacity(retry_count, input.policy.retry_capacity)
+    if collection_at_capacity(next.ready.len(), input.policy.ready_max_items)
+        || collection_at_capacity(retry_count, input.policy.retry_max_items)
     {
         return Err(DispatchError::ReadyCapacityExceeded);
     }
@@ -187,8 +187,8 @@ pub(super) fn expire_lease(
     }
     let retry_deadline = retry_deadline(input, token)?;
     let retry_count = next.ready.values().filter(|ready| ready.attempts_in_cycle > 0).count();
-    if collection_at_capacity(next.ready.len(), input.policy.ready_capacity)
-        || collection_at_capacity(retry_count, input.policy.retry_capacity)
+    if collection_at_capacity(next.ready.len(), input.policy.ready_max_items)
+        || collection_at_capacity(retry_count, input.policy.retry_max_items)
     {
         return Err(DispatchError::ReadyCapacityExceeded);
     }

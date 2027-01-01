@@ -149,8 +149,8 @@ pub fn plan_record(request: &RecordRequest) -> Result<RecordPlan, Vec<RecordErro
 
 // r[impl molten.world_commit.capture]
 pub fn compare_revision_rechecks(plan: &RecordPlan, rechecks: &[RevisionRecheck]) -> RevisionComparison {
-    let issue_capacity = plan.revision_fences.len().saturating_add(rechecks.len());
-    let mut issues = Vec::with_capacity(issue_capacity);
+    let max_issues = plan.revision_fences.len().saturating_add(rechecks.len());
+    let mut issues = Vec::with_capacity(max_issues);
     let expected = plan
         .revision_fences
         .iter()

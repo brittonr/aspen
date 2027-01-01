@@ -57,7 +57,7 @@ pub(super) fn protocol(generation: u64) -> ProtocolDescriptor {
         extension_id: EXTENSION_ID.to_string(),
         service_id: SERVICE_ID.to_string(),
         generation,
-        listener_limit: 1,
+        max_listeners: 1,
         requested_capabilities: vec![TransportCapability::BidirectionalStreams],
         framing: FramingProfile {
             profile_id: "content-replication-length-delimited-blake3-v1".to_string(),

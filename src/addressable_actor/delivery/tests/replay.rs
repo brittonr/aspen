@@ -72,7 +72,7 @@ fn terminal_row_requires_exact_original_acknowledgement() {
 fn authority_preview_binds_full_time_admission_not_only_contract_reference() {
     let mut profile = time_profile();
     let original = admit_time_profile(&profile).expect("canonical time admission");
-    profile.max_duration_ticks += 1;
+    profile.max_span_ticks += 1;
     assert_ne!(admit_time_profile(&profile).expect("changed canonical admission"), original);
     profile.supported_domains.clear();
     assert!(admit_time_profile(&profile).is_err());

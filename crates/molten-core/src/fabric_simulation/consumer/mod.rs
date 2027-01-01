@@ -9,39 +9,44 @@ use rules::*;
 
 use super::*;
 
-pub const MAX_INSTALLED_SIMULATION_ITEMS: usize = 128;
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct InstalledInvariant {
-    pub invariant_ref: crate::nominal::ArtifactRef,
-    pub handler_ref: crate::nominal::ArtifactRef,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InstalledExtensionProfile {
-    pub profile_ref: crate::nominal::ArtifactRef,
-    pub extension_id: crate::nominal::ServiceRef,
-    pub service_generation: u64,
-    pub core: ExtensionEngineIdentity,
-    pub required_invariants: Vec<InstalledInvariant>,
-    pub max_nodes: u64,
-    pub max_steps: u64,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InstalledNodeBinding {
-    pub node_id: String,
-    pub profile_ref: crate::nominal::ArtifactRef,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InstalledWorkloadStep {
-    pub sequence: u64,
-    pub node_id: String,
-    pub generation: u64,
-    pub profile_ref: crate::nominal::ArtifactRef,
-    pub request_ref: crate::nominal::ArtifactRef,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InstalledInvariantBinding {
-    pub profile_ref: crate::nominal::ArtifactRef,
-    pub invariant: InstalledInvariant,
+mod inputs {
+    #[cfg(not(any(feature = "std", test)))]
+    #[allow(unused_imports)]
+    use crate::no_std_prelude::*;
+    pub const MAX_INSTALLED_SIMULATION_ITEMS: usize = 128;
+    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+    pub struct InstalledInvariant {
+        pub invariant_ref: crate::nominal::ArtifactRef,
+        pub handler_ref: crate::nominal::ArtifactRef,
+    }
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct InstalledExtensionProfile {
+        pub profile_ref: crate::nominal::ArtifactRef,
+        pub extension_id: crate::nominal::ServiceRef,
+        pub service_generation: u64,
+        pub core: super::super::ExtensionEngineIdentity,
+        pub required_invariants: Vec<InstalledInvariant>,
+        pub max_nodes: u64,
+        pub max_steps: u64,
+    }
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct InstalledNodeBinding {
+        pub node_id: String,
+        pub profile_ref: crate::nominal::ArtifactRef,
+    }
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct InstalledWorkloadStep {
+        pub sequence: u64,
+        pub node_id: String,
+        pub generation: u64,
+        pub profile_ref: crate::nominal::ArtifactRef,
+        pub request_ref: crate::nominal::ArtifactRef,
+    }
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct InstalledInvariantBinding {
+        pub profile_ref: crate::nominal::ArtifactRef,
+        pub invariant: InstalledInvariant,
+    }
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstalledWorldInput {
@@ -170,3 +175,5 @@ pub fn select_installed_workload_choice(
         .clone();
     Ok(InstalledChoicePlan { transition, workload })
 }
+
+pub use inputs::*;

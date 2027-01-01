@@ -1,0 +1,9 @@
+pub const WORLD_BENCHMARK_PROFILE_SCHEMA: &str = "molten.world-benchmark-profile.v1";
+pub const WORLD_BENCHMARK_PLAN_SCHEMA: &str = "molten.world-benchmark-plan.v1";
+pub const WORLD_BENCHMARK_RECEIPT_SCHEMA: &str = "molten.world-benchmark-receipt.v1";
+pub const WORLD_BENCHMARK_COMPARISON_SCHEMA: &str = "molten.world-benchmark-comparison.v1";
+pub const WORLD_BENCHMARK_EXTRACTION_SCHEMA: &str = "molten.world-benchmark-extraction-decision.v1";
+pub const WORLD_BENCHMARK_PLAN_DOMAIN: &str = "molten.world-benchmark-plan.v1";
+pub const WORLD_BENCHMARK_RECEIPT_DOMAIN: &str = "molten.world-benchmark-receipt.v1";
+pub const CHAOSCONTROL_SNAPSHOT_REVISION: &str = "ec8aa799bad4735bf1028a092ca39feb08fb4bb7";
+pub const CHAOSCONTROL_SNAPSHOT_PROFILE: &str = "exact-x86-kvm-v2";

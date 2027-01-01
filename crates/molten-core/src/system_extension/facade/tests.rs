@@ -143,7 +143,7 @@ fn facade_input(profile: FacadeProfile) -> FacadeManifestInput {
         reply_schema_ref: HASH_D.to_string(),
         completion_schema_ref: (profile == FacadeProfile::Task).then(|| HASH_A.to_string()),
         phase_table: Vec::new(),
-        concurrency_limit: 2,
+        max_concurrency: 2,
     }
 }
 
@@ -191,7 +191,7 @@ fn each_profile_admits_a_minimal_manifest() {
     for profile in [FacadeProfile::Service, FacadeProfile::StateMachine, FacadeProfile::Task] {
         let admitted = admitted_facade(profile);
         assert_eq!(admitted.profile, profile);
-        assert_eq!(admitted.concurrency_limit, 2);
+        assert_eq!(admitted.max_concurrency, 2);
     }
     let state_machine = admitted_state_machine();
     assert_eq!(state_machine.phase_table.len(), 2);
@@ -228,7 +228,7 @@ fn admission_rejects_illegal_tables_unbounded_postponement_and_unfenced_timers()
     assert!(issues.contains(&FacadeAdmissionIssue::MissingTaskCompletionSchema));
 
     let mut input = facade_input(FacadeProfile::Service);
-    input.concurrency_limit = 0;
+    input.max_concurrency = 0;
     let issues = admit_facade_manifest(&input).expect_err("a concurrency limit below one must deny");
     assert!(issues.contains(&FacadeAdmissionIssue::ConcurrencyLimitBelowOne));
 }

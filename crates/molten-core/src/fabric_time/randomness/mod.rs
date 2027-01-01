@@ -7,64 +7,68 @@ pub use sampling::*;
 
 const CHOICE_SAMPLE_BYTES: u64 = 8;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum EntropyMode {
-    DeterministicSimulation,
-    ProductionCryptographic,
-}
+mod channel {
+    #[cfg(not(any(feature = "std", test)))]
+    #[allow(unused_imports)]
+    use crate::no_std_prelude::*;
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum EntropyMode {
+        DeterministicSimulation,
+        ProductionCryptographic,
+    }
 
-impl EntropyMode {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::DeterministicSimulation => "deterministic-simulation",
-            Self::ProductionCryptographic => "production-cryptographic",
+    impl EntropyMode {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::DeterministicSimulation => "deterministic-simulation",
+                Self::ProductionCryptographic => "production-cryptographic",
+            }
         }
     }
-}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum EntropyReplayClass {
-    RecomputeFromExplicitSeed,
-    SecretInputRequired,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum EntropyReplayClass {
+        RecomputeFromExplicitSeed,
+        SecretInputRequired,
+    }
 
-impl EntropyReplayClass {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::RecomputeFromExplicitSeed => "recompute-from-explicit-seed",
-            Self::SecretInputRequired => "secret-input-required",
+    impl EntropyReplayClass {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::RecomputeFromExplicitSeed => "recompute-from-explicit-seed",
+                Self::SecretInputRequired => "secret-input-required",
+            }
         }
     }
-}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EntropyStreamRequest {
-    pub profile_ref: String,
-    pub stream_id: String,
-    pub purpose: String,
-    pub capability_ref: String,
-    pub generation: u64,
-    pub mode: EntropyMode,
-    pub explicit_simulation_seed: Option<u64>,
-    pub explicit_simulation_seed_ref: Option<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct EntropyStreamRequest {
+        pub profile_ref: String,
+        pub stream_id: String,
+        pub purpose: String,
+        pub capability_ref: String,
+        pub generation: u64,
+        pub mode: EntropyMode,
+        pub explicit_simulation_seed: Option<u64>,
+        pub explicit_simulation_seed_ref: Option<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EntropyStreamState {
-    pub profile_ref: String,
-    pub stream_id: String,
-    pub purpose: String,
-    pub capability_ref: String,
-    pub generation: u64,
-    pub mode: EntropyMode,
-    pub replay_class: EntropyReplayClass,
-    pub position_bytes: u64,
-    pub deterministic_state: Option<u64>,
-    pub deterministic_input_ref: Option<String>,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct EntropyStreamState {
+        pub profile_ref: String,
+        pub stream_id: String,
+        pub purpose: String,
+        pub capability_ref: String,
+        pub generation: u64,
+        pub mode: EntropyMode,
+        pub replay_class: EntropyReplayClass,
+        pub position_bytes: u64,
+        pub deterministic_state: Option<u64>,
+        pub deterministic_input_ref: Option<String>,
+    }
 }
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum EntropyRequest {
@@ -245,3 +249,5 @@ fn ensure_generation(expected: u64, actual: u64) -> Result<(), EntropyError> {
     }
     Ok(())
 }
+
+pub use channel::*;

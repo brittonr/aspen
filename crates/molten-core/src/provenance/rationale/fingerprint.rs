@@ -23,8 +23,8 @@ impl FramedHasher {
 
     /// Lengths are framed as big-endian `u64`; `usize` is at most 64 bits on every supported
     /// target, so the widening cast is lossless.
-    fn length(&mut self, length: usize) {
-        let encoded = (length as u64).to_be_bytes();
+    fn length(&mut self, count: usize) {
+        let encoded = (count as u64).to_be_bytes();
         self.0.update(&encoded);
     }
 

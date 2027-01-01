@@ -39,7 +39,7 @@ pub fn protocol() -> crate::fabric_transport::ProtocolDescriptor {
         extension_id: "federated-pull-live".to_string(),
         service_id: "federated-pull-live".to_string(),
         generation: 1,
-        listener_limit: 2,
+        max_listeners: 2,
         requested_capabilities: vec![
             crate::fabric_transport::TransportCapability::BidirectionalStreams,
             crate::fabric_transport::TransportCapability::UnidirectionalStreams,

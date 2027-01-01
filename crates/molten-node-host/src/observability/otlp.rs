@@ -157,19 +157,19 @@ struct ExporterState {
 // r[impl molten.fabric_observability.live_telemetry_and_causal_propagation]
 #[derive(Debug)]
 pub struct NonBlockingOtlpExporter {
-    capacity: usize,
+    max_spans: usize,
     redaction: molten_core::fabric_observability::RedactionPolicy,
     state: std::sync::Mutex<ExporterState>,
 }
 
 impl NonBlockingOtlpExporter {
-    /// Construct a bounded non-blocking OTLP exporter with ring capacity clamped to
+    /// Construct a bounded non-blocking OTLP exporter with ring bound clamped to
     /// `1..=MAX_OTLP_QUEUE_CAPACITY`.
     #[must_use]
-    pub fn new(capacity: u64, redaction: molten_core::fabric_observability::RedactionPolicy) -> Self {
-        let bounded = usize::try_from(capacity).unwrap_or(MAX_OTLP_QUEUE_CAPACITY).clamp(1, MAX_OTLP_QUEUE_CAPACITY);
+    pub fn new(max_spans: u64, redaction: molten_core::fabric_observability::RedactionPolicy) -> Self {
+        let bounded = usize::try_from(max_spans).unwrap_or(MAX_OTLP_QUEUE_CAPACITY).clamp(1, MAX_OTLP_QUEUE_CAPACITY);
         Self {
-            capacity: bounded,
+            max_spans: bounded,
             redaction,
             state: std::sync::Mutex::new(ExporterState {
                 queue: std::collections::VecDeque::with_capacity(bounded.min(64)),
@@ -195,7 +195,7 @@ impl NonBlockingOtlpExporter {
             guard.accounting.redacted_attributes_total.saturating_add(u64::from(scrubbed.redacted_count));
 
         let mut was_dropped_oldest = false;
-        while guard.queue.len() >= self.capacity {
+        while guard.queue.len() >= self.max_spans {
             if guard.queue.pop_front().is_some() {
                 guard.accounting.queued_depth = guard.accounting.queued_depth.saturating_sub(1);
             }
@@ -218,13 +218,13 @@ impl NonBlockingOtlpExporter {
     /// returns immediately without stalling the caller.
     #[must_use]
     pub fn flush_once(&self, sink: &dyn OtlpSinkPort, max_batch: u64) -> OtlpFlushReport {
-        let limit = usize::try_from(max_batch).unwrap_or(MAX_OTLP_QUEUE_CAPACITY).clamp(1, MAX_OTLP_QUEUE_CAPACITY);
+        let batch_cap = usize::try_from(max_batch).unwrap_or(MAX_OTLP_QUEUE_CAPACITY).clamp(1, MAX_OTLP_QUEUE_CAPACITY);
         let (batch, attempted) = {
             let mut guard = match self.state.lock() {
                 Ok(guard) => guard,
                 Err(poisoned) => poisoned.into_inner(),
             };
-            let take_count = guard.queue.len().min(limit);
+            let take_count = guard.queue.len().min(batch_cap);
             let mut drained = Vec::with_capacity(take_count);
             let mut count = 0_u64;
             for _ in 0..take_count {

@@ -119,7 +119,7 @@ fn encode_transition_step(step: &PlaybackTransitionStep) -> preserves::IOValue {
         field("input-kind", string(step.input.kind.as_str())),
         field("input-ref", string(&step.input.input_ref)),
         field("input-schema-ref", string(&step.input.schema_ref)),
-        field("input-byte-length", number(step.input.byte_length)),
+        field("input-byte-length", number(step.input.length_bytes)),
         field("profile-ref", string(step.profile_ref.as_str())),
         field("expected-successor", string(step.expected_successor.as_str())),
     ])
@@ -146,7 +146,7 @@ fn encode_capsule_member(member: &PlaybackPodMember) -> preserves::IOValue {
         field("object-ref", string(&member.object_ref)),
         field("roles", sequence(member.roles.iter().map(|role| string(role.label())).collect())),
         field("codec", string(member.codec.as_str())),
-        field("byte-length", number(member.byte_length)),
+        field("byte-length", number(member.length_bytes)),
         field("protection", protection),
     ])
 }

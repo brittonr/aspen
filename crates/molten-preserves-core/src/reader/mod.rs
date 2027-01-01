@@ -8,6 +8,9 @@
 //! nodes, and the children of one compound. Decoding keeps an explicit frame stack instead of
 //! recursing.
 
+pub mod bounds {
+    pub use crate::bounds::*;
+}
 pub mod failure;
 mod input;
 mod machine;

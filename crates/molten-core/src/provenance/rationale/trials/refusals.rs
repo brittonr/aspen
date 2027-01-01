@@ -143,7 +143,7 @@ fn budget_exhaustion_refuses_without_a_pass() {
     });
     assert!(matches!(facts, ExplanationOutcome::BudgetExhausted {
         budget: ExplanationBudget::Facts,
-        limit: 7,
+        maximum: 7,
         ..
     }));
     assert!(!facts.admits_release());
@@ -154,7 +154,7 @@ fn budget_exhaustion_refuses_without_a_pass() {
     });
     assert!(matches!(steps, ExplanationOutcome::BudgetExhausted {
         budget: ExplanationBudget::Steps,
-        limit: 3,
+        maximum: 3,
         ..
     }));
     assert!(!steps.admits_release());
@@ -166,7 +166,7 @@ fn budget_exhaustion_refuses_without_a_pass() {
     let depth = with_limits(&absent_archive_observation(), shallow);
     assert!(matches!(depth, ExplanationOutcome::BudgetExhausted {
         budget: ExplanationBudget::Depth,
-        limit: 1,
+        maximum: 1,
         ..
     }));
     assert!(matches!(with_limits(&lock_source_drift(), shallow), ExplanationOutcome::Completed(_)));

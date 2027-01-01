@@ -117,8 +117,8 @@ fn validate_generation(request: &super::TipPlanRequest) -> Vec<super::TipError> 
 }
 
 fn validate_authentication(request: &super::TipPlanRequest) -> Vec<super::TipError> {
-    let capacity = request.bounds.max_signers.saturating_add(SIGNER_FIXED_ISSUE_CAPACITY);
-    let mut issues = Vec::with_capacity(capacity);
+    let max_issues = request.bounds.max_signers.saturating_add(SIGNER_FIXED_ISSUE_CAPACITY);
+    let mut issues = Vec::with_capacity(max_issues);
     let observation = &request.authentication;
     if !observation.passed {
         issues.push(super::TipError::AuthenticationDenied);

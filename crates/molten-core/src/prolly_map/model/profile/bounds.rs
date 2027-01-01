@@ -1,0 +1,12 @@
+pub const MIN_NODE_BYTES: u32 = 256;
+pub const TARGET_NODE_BYTES: u32 = 1_024;
+pub const MAX_NODE_BYTES: u32 = 4_096;
+pub const MIN_FANOUT: u16 = 2;
+pub const TARGET_FANOUT: u16 = 4;
+pub const MAX_FANOUT: u16 = 8;
+pub const MAX_KEY_BYTES: u32 = 64;
+pub const MAX_VALUE_BYTES: u32 = 1_024;
+pub const MAX_ENTRIES: u32 = 4_096;
+pub const MAX_TREE_HEIGHT: u16 = 16;
+pub const MAX_DIFF_RECORDS: u32 = 8_192;
+pub const MAX_GRAPH_FACTS: u32 = 16_384;

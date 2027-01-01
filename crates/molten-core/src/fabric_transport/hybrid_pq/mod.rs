@@ -28,49 +28,48 @@ mod witness;
 use alloc::string::ToString;
 
 pub use auth::*;
-pub use kdf::HandshakeRole;
-pub use kdf::compute_hybrid_pq_transcript_ref;
-pub use kdf::compute_npkg_v3_blake3_ref;
-pub use kdf::derive_directional_hybrid_pq_keys;
-pub use kdf::derive_hybrid_pq_session_key;
+pub use kdf::*;
 pub use model::*;
 pub use witness::*;
 
-/// Canonical hybrid PQ suite identifier for `IrohPeerMesh` (`molten/mesh-pool/2`).
-pub const HYBRID_PQ_SUITE_ID: &str = "molten.transport.hybrid-pq.x25519-mlkem1024-mldsa87-lmshss.v1";
-/// Domain-separation context for BLAKE3 hybrid session key derivation.
-pub const HYBRID_PQ_KDF_DOMAIN: &str = "aspen-mesh-hybrid-pq-v1";
-/// Canonical schema tag for [`HybridPqHandshakeReceipt`].
-pub const HYBRID_PQ_RECEIPT_SCHEMA: &str = "molten.transport.hybrid-pq-handshake-receipt.v1";
-/// Canonical schema tag for fat `x86_64`+`aarch64` `.npkg v3` proof-carrying bundles.
-pub const NPKG_V3_BUNDLE_SCHEMA: &str = "noble.npkg.v3";
-/// Required magic identifier for deterministic `NoStdLeanKernel` proof replay streams.
-pub const NPKG_V3_PROOF_MAGIC: &str = "NLD1";
-/// Required Lean 4.35 kernel release tag for `.npkg v3` proof admission.
-pub const NO_STD_LEAN_KERNEL_VERSION: &str = "lean-4.35";
-/// Target in-process `NLD1` proof replay latency budget in microseconds (~1.5 ms).
-pub const TARGET_NLD1_REPLAY_BUDGET_US: u64 = 1_500;
-/// Hard fail-closed ceiling for `NLD1` proof replay latency in microseconds (5 ms).
-pub const MAX_NLD1_REPLAY_BUDGET_US: u64 = 5_000;
-/// Required ALPN for hybrid PQ `IrohPeerMesh` sessions.
-pub const HYBRID_PQ_REQUIRED_ALPN: &str = "molten/mesh-pool/2";
-
-/// Exact X25519 key share and shared secret length in bytes.
-pub const X25519_KEY_SHARE_BYTES: u64 = 32;
-/// Exact FIPS 203 `ML-KEM-1024` encapsulation key length in bytes.
-pub const ML_KEM_1024_ENCAP_KEY_BYTES: u64 = 1_568;
-/// Exact FIPS 203 `ML-KEM-1024` ciphertext length in bytes.
-pub const ML_KEM_1024_CIPHERTEXT_BYTES: u64 = 1_568;
-/// Exact FIPS 204 `ML-DSA-87` public key length in bytes.
-pub const ML_DSA_87_PUBLIC_KEY_BYTES: u64 = 2_592;
-/// Exact FIPS 204 `ML-DSA-87` signature length in bytes.
-pub const ML_DSA_87_SIGNATURE_BYTES: u64 = 4_627;
-/// Minimum NIST SP 800-208 `LMS/HSS` signature length in bytes (L1/H5 SHA-256/N32 floor).
-pub const LMS_HSS_MIN_SIGNATURE_BYTES: u64 = 1_280;
-/// Maximum admitted `LMS/HSS` signature length in bytes.
-pub const LMS_HSS_MAX_SIGNATURE_BYTES: u64 = 16_384;
-/// Required proved algorithm names inside an admitted `.npkg v3` crypto bundle.
-pub const REQUIRED_NPKG_V3_ALGORITHMS: [&str; 3] = ["ml-kem-1024", "ml-dsa-87", "lms-hss"];
+mod constants {
+    /// Canonical hybrid PQ suite identifier for `IrohPeerMesh` (`molten/mesh-pool/2`).
+    pub const HYBRID_PQ_SUITE_ID: &str = "molten.transport.hybrid-pq.x25519-mlkem1024-mldsa87-lmshss.v1";
+    /// Domain-separation context for BLAKE3 hybrid session key derivation.
+    pub const HYBRID_PQ_KDF_DOMAIN: &str = "aspen-mesh-hybrid-pq-v1";
+    /// Canonical schema tag for [`HybridPqHandshakeReceipt`].
+    pub const HYBRID_PQ_RECEIPT_SCHEMA: &str = "molten.transport.hybrid-pq-handshake-receipt.v1";
+    /// Canonical schema tag for fat `x86_64`+`aarch64` `.npkg v3` proof-carrying bundles.
+    pub const NPKG_V3_BUNDLE_SCHEMA: &str = "noble.npkg.v3";
+    /// Required magic identifier for deterministic `NoStdLeanKernel` proof replay streams.
+    pub const NPKG_V3_PROOF_MAGIC: &str = "NLD1";
+    /// Required Lean 4.35 kernel release tag for `.npkg v3` proof admission.
+    pub const NO_STD_LEAN_KERNEL_VERSION: &str = "lean-4.35";
+    /// Target in-process `NLD1` proof replay latency budget in microseconds (~1.5 ms).
+    pub const TARGET_NLD1_REPLAY_BUDGET_US: u64 = 1_500;
+    /// Hard fail-closed ceiling for `NLD1` proof replay latency in microseconds (5 ms).
+    pub const MAX_NLD1_REPLAY_BUDGET_US: u64 = 5_000;
+    /// Required ALPN for hybrid PQ `IrohPeerMesh` sessions.
+    pub const HYBRID_PQ_REQUIRED_ALPN: &str = "molten/mesh-pool/2";
+}
+mod wire_sizes {
+    /// Exact X25519 key share and shared secret length in bytes.
+    pub const X25519_KEY_SHARE_BYTES: u64 = 32;
+    /// Exact FIPS 203 `ML-KEM-1024` encapsulation key length in bytes.
+    pub const ML_KEM_1024_ENCAP_KEY_BYTES: u64 = 1_568;
+    /// Exact FIPS 203 `ML-KEM-1024` ciphertext length in bytes.
+    pub const ML_KEM_1024_CIPHERTEXT_BYTES: u64 = 1_568;
+    /// Exact FIPS 204 `ML-DSA-87` public key length in bytes.
+    pub const ML_DSA_87_PUBLIC_KEY_BYTES: u64 = 2_592;
+    /// Exact FIPS 204 `ML-DSA-87` signature length in bytes.
+    pub const ML_DSA_87_SIGNATURE_BYTES: u64 = 4_627;
+    /// Minimum NIST SP 800-208 `LMS/HSS` signature length in bytes (L1/H5 SHA-256/N32 floor).
+    pub const LMS_HSS_MIN_SIGNATURE_BYTES: u64 = 1_280;
+    /// Maximum admitted `LMS/HSS` signature length in bytes.
+    pub const LMS_HSS_MAX_SIGNATURE_BYTES: u64 = 16_384;
+    /// Required proved algorithm names inside an admitted `.npkg v3` crypto bundle.
+    pub const REQUIRED_NPKG_V3_ALGORITHMS: [&str; 3] = ["ml-kem-1024", "ml-dsa-87", "lms-hss"];
+}
 
 const HYBRID_PQ_RECEIPT_DOMAIN: &[u8] = b"molten.transport.hybrid-pq-handshake-receipt.v1\0";
 const HYBRID_PQ_KDF_MATERIAL_DOMAIN: &[u8] = b"aspen-mesh-hybrid-pq-v1\0";
@@ -228,3 +227,6 @@ fn compute_hybrid_pq_receipt_ref(
     kdf::hash_len_prefixed(&mut hasher, offer.bundle_proof_ref.as_bytes());
     alloc::format!("blake3:{}", hasher.finalize().to_hex())
 }
+
+pub use constants::*;
+pub use wire_sizes::*;

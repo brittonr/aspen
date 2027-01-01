@@ -7,17 +7,20 @@
 // r[impl molten.authority.two_phase_audit_to_enforce_rollout]
 // r[impl molten.authority.threshold_root_and_break_glass_recovery]
 
-pub use molten_capability_authority_core::zero_trust::AuditSoakReceipt;
-pub use molten_capability_authority_core::zero_trust::LegacyMigrationAuditReceipt;
-pub use molten_capability_authority_core::zero_trust::LegacySurfaceEvaluation;
-pub use molten_capability_authority_core::zero_trust::LegacySurfaceKind;
-pub use molten_capability_authority_core::zero_trust::PromoteToEnforceRequest;
-pub use molten_capability_authority_core::zero_trust::RolloutPhase;
-pub use molten_capability_authority_core::zero_trust::RolloutRollbackAuthorization;
-pub use molten_capability_authority_core::zero_trust::RolloutTransitionError;
-pub use molten_capability_authority_core::zero_trust::RolloutTransitionReceipt;
-pub use molten_capability_authority_core::zero_trust::ZeroTrustRolloutMachine;
-pub use molten_capability_authority_core::zero_trust::ZeroTrustRolloutPolicy;
+mod imports {
+    pub use molten_capability_authority_core::zero_trust::AuditSoakReceipt;
+    pub use molten_capability_authority_core::zero_trust::LegacyMigrationAuditReceipt;
+    pub use molten_capability_authority_core::zero_trust::LegacySurfaceEvaluation;
+    pub use molten_capability_authority_core::zero_trust::LegacySurfaceKind;
+    pub use molten_capability_authority_core::zero_trust::PromoteToEnforceRequest;
+    pub use molten_capability_authority_core::zero_trust::RolloutPhase;
+    pub use molten_capability_authority_core::zero_trust::RolloutRollbackAuthorization;
+    pub use molten_capability_authority_core::zero_trust::RolloutTransitionError;
+    pub use molten_capability_authority_core::zero_trust::RolloutTransitionReceipt;
+    pub use molten_capability_authority_core::zero_trust::ZeroTrustRolloutMachine;
+    pub use molten_capability_authority_core::zero_trust::ZeroTrustRolloutPolicy;
+}
+pub use imports::*;
 
 /// Maximum shadow-audit migration receipts retained in memory on the host controller.
 pub const MAX_HOST_SHADOW_AUDIT_RECEIPTS: usize = 1_024;

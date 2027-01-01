@@ -13,34 +13,33 @@ mod tests;
 #[path = "agent.rs"]
 mod worker;
 
-pub use book::ComputeAgentConfig;
-pub use book::ComputeMetricsSnapshot;
-pub use book::ComputeOfferPublishOutcome;
-pub use book::ComputeReservationLedger;
-pub use book::ReservationDeductions;
+pub use book::*;
 pub use worker::ComputeAgent;
 
-/// Default periodic compute offer publication cadence (2 seconds).
-pub const DEFAULT_OFFER_PUBLISH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(2);
-/// Default periodic compute offer publication cadence in milliseconds.
-pub const DEFAULT_OFFER_PUBLISH_INTERVAL_MS: u64 = 2_000;
-/// Default compute offer validity horizon in seconds.
-pub const DEFAULT_OFFER_TTL_SECS: u64 = 10;
-/// Default live Kiln-compatible compute offer file path emitted by `molten compute serve`.
-pub const DEFAULT_COMPUTE_OFFER_PATH: &str = "/run/molten/compute-offer.v1.json";
-/// Maximum serialized byte size admitted for live compute offer publication (64 KiB, matching
-/// Kiln's `MAX_PRESSURE_PROBE_BYTES`).
-pub const MAX_COMPUTE_OFFER_PUBLISH_BYTES: usize = 65_536;
-/// Minimum allowed periodic publish interval for `molten compute serve` (1 second).
-pub const MIN_SERVE_INTERVAL_SECS: u64 = 1;
-/// Maximum allowed periodic publish interval for `molten compute serve` (1 hour).
-pub const MAX_SERVE_INTERVAL_SECS: u64 = 3_600;
-/// Hard bound on entries returned from one host `/sys` or `/dev` directory scan.
-pub const MAX_HOST_PROBE_ENTRIES: usize = 256;
-/// Hard bound on bytes read from one `/proc` or `/sys` virtual file (256 KiB).
-pub const MAX_HOST_PROBE_FILE_BYTES: usize = 262_144;
-/// Hard bound on retained reservation ledger entries.
-pub const MAX_LEDGER_RESERVATIONS: usize = molten_core::compute_capacity::MAX_ITEMS;
+mod settings {
+    /// Default periodic compute offer publication cadence (2 seconds).
+    pub const DEFAULT_OFFER_PUBLISH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(2);
+    /// Default periodic compute offer publication cadence in milliseconds.
+    pub const DEFAULT_OFFER_PUBLISH_INTERVAL_MS: u64 = 2_000;
+    /// Default compute offer validity horizon in seconds.
+    pub const DEFAULT_OFFER_TTL_SECS: u64 = 10;
+    /// Default live Kiln-compatible compute offer file path emitted by `molten compute serve`.
+    pub const DEFAULT_COMPUTE_OFFER_PATH: &str = "/run/molten/compute-offer.v1.json";
+    /// Maximum serialized byte size admitted for live compute offer publication (64 KiB, matching
+    /// Kiln's `MAX_PRESSURE_PROBE_BYTES`).
+    pub const MAX_COMPUTE_OFFER_PUBLISH_BYTES: usize = 65_536;
+    /// Minimum allowed periodic publish interval for `molten compute serve` (1 second).
+    pub const MIN_SERVE_INTERVAL_SECS: u64 = 1;
+    /// Maximum allowed periodic publish interval for `molten compute serve` (1 hour).
+    pub const MAX_SERVE_INTERVAL_SECS: u64 = 3_600;
+    /// Hard bound on entries returned from one host `/sys` or `/dev` directory scan.
+    pub const MAX_HOST_PROBE_ENTRIES: usize = 256;
+    /// Hard bound on bytes read from one `/proc` or `/sys` virtual file (256 KiB).
+    pub const MAX_HOST_PROBE_FILE_BYTES: usize = 262_144;
+    /// Hard bound on retained reservation ledger entries.
+    pub const MAX_LEDGER_RESERVATIONS: usize = molten_core::compute_capacity::MAX_ITEMS;
+}
+pub use settings::*;
 
 /// Bounded, symlink-safe host sysfs/procfs/devfs reading and cgroup v2 materialization helpers.
 ///

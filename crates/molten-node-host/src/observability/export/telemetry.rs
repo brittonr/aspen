@@ -2,6 +2,13 @@
 
 use std::io::Write as _;
 
+/// Strict upper bound on rendered Prometheus exposition text (64 KiB).
+pub const MAX_PROMETHEUS_EXPOSITION_BYTES: usize = 65_536;
+/// Maximum number of JSON telemetry events retained in a [`BufferedTelemetrySink`].
+pub const MAX_TELEMETRY_BUFFER_EVENTS: usize = 4_096;
+/// Default required capability scope for Prometheus metrics scraping.
+pub const DEFAULT_METRICS_SCRAPE_SCOPE: &str = "metrics:read";
+
 /// Structured telemetry severity level.
 #[derive(Clone)]
 #[derive(Copy)]
@@ -121,26 +128,26 @@ impl TelemetrySink for StderrJsonSink {
 /// Bounded in-memory JSON-line telemetry sink for deterministic testing and inspection.
 #[derive(Debug)]
 pub struct BufferedTelemetrySink {
-    capacity: usize,
+    max_events: usize,
     lines: std::sync::Mutex<std::collections::VecDeque<String>>,
 }
 
 impl Default for BufferedTelemetrySink {
     fn default() -> Self {
-        Self::new(super::MAX_TELEMETRY_BUFFER_EVENTS as u64)
+        Self::new(MAX_TELEMETRY_BUFFER_EVENTS as u64)
     }
 }
 
 impl BufferedTelemetrySink {
-    /// Construct a bounded telemetry buffer retaining at most `capacity` lines (clamped to
+    /// Construct a bounded telemetry buffer retaining at most `max_events` lines (clamped to
     /// `1..=MAX_TELEMETRY_BUFFER_EVENTS`).
     #[must_use]
-    pub fn new(capacity: u64) -> Self {
-        let bounded = usize::try_from(capacity)
-            .unwrap_or(super::MAX_TELEMETRY_BUFFER_EVENTS)
-            .clamp(1, super::MAX_TELEMETRY_BUFFER_EVENTS);
+    pub fn new(max_events: u64) -> Self {
+        let bounded = usize::try_from(max_events)
+            .unwrap_or(MAX_TELEMETRY_BUFFER_EVENTS)
+            .clamp(1, MAX_TELEMETRY_BUFFER_EVENTS);
         Self {
-            capacity: bounded,
+            max_events: bounded,
             lines: std::sync::Mutex::new(std::collections::VecDeque::with_capacity(bounded.min(64))),
         }
     }
@@ -159,7 +166,7 @@ impl TelemetrySink for BufferedTelemetrySink {
     fn emit(&self, event: &TelemetryEvent) -> std::io::Result<()> {
         let line = event.to_json_line();
         let mut guard = self.lines.lock().map_err(|_| std::io::Error::other("telemetry sink lock poisoned"))?;
-        while guard.len() >= self.capacity {
+        while guard.len() >= self.max_events {
             let _evicted = guard.pop_front();
         }
         guard.push_back(line);

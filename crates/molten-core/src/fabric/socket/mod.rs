@@ -10,120 +10,121 @@ mod tests;
 pub use checks::*;
 pub use handoff::*;
 
-pub const FABRIC_PORT_DESCRIPTOR_SCHEMA: &str = "molten.fabric.port-descriptor.v1";
-pub const FABRIC_PORT_REGISTRY_SCHEMA: &str = "molten.fabric.port-registry.v1";
-pub const FABRIC_PORT_BINDING_SCHEMA: &str = "molten.fabric.port-binding.v1";
+mod kinds {
+    pub const FABRIC_PORT_DESCRIPTOR_SCHEMA: &str = "molten.fabric.port-descriptor.v1";
+    pub const FABRIC_PORT_REGISTRY_SCHEMA: &str = "molten.fabric.port-registry.v1";
+    pub const FABRIC_PORT_BINDING_SCHEMA: &str = "molten.fabric.port-binding.v1";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum FabricPortClass {
-    Authority,
-    Transport,
-    DurableState,
-    Execution,
-    Time,
-    Scheduling,
-    Membership,
-    Placement,
-    Consistency,
-    Supervision,
-    Policy,
-    Resources,
-    Simulation,
-    Evidence,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum FabricPortClass {
+        Authority,
+        Transport,
+        DurableState,
+        Execution,
+        Time,
+        Scheduling,
+        Membership,
+        Placement,
+        Consistency,
+        Supervision,
+        Policy,
+        Resources,
+        Simulation,
+        Evidence,
+    }
 
-impl FabricPortClass {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Authority => "authority",
-            Self::Transport => "transport",
-            Self::DurableState => "durable-state",
-            Self::Execution => "execution",
-            Self::Time => "time",
-            Self::Scheduling => "scheduling",
-            Self::Membership => "membership",
-            Self::Placement => "placement",
-            Self::Consistency => "consistency",
-            Self::Supervision => "supervision",
-            Self::Policy => "policy",
-            Self::Resources => "resources",
-            Self::Simulation => "simulation",
-            Self::Evidence => "evidence",
+    impl FabricPortClass {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Authority => "authority",
+                Self::Transport => "transport",
+                Self::DurableState => "durable-state",
+                Self::Execution => "execution",
+                Self::Time => "time",
+                Self::Scheduling => "scheduling",
+                Self::Membership => "membership",
+                Self::Placement => "placement",
+                Self::Consistency => "consistency",
+                Self::Supervision => "supervision",
+                Self::Policy => "policy",
+                Self::Resources => "resources",
+                Self::Simulation => "simulation",
+                Self::Evidence => "evidence",
+            }
+        }
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum DeterminismClass {
+        Pure,
+        DeterministicWithRecordedInputs,
+        ExternalEffect,
+    }
+
+    impl DeterminismClass {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Pure => "pure",
+                Self::DeterministicWithRecordedInputs => "deterministic-with-recorded-inputs",
+                Self::ExternalEffect => "external-effect",
+            }
+        }
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum ReplayClass {
+        Recompute,
+        RecordedEffectRequired,
+        EvidenceOnly,
+        NotReplayable,
+    }
+
+    impl ReplayClass {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Recompute => "recompute",
+                Self::RecordedEffectRequired => "recorded-effect-required",
+                Self::EvidenceOnly => "evidence-only",
+                Self::NotReplayable => "not-replayable",
+            }
+        }
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    #[octet::sealed_enum]
+    pub enum FabricResource {
+        Memory,
+        StorageBytes,
+        NetworkBytes,
+        ExecutionMillis,
+        InputBytes,
+        OutputBytes,
+        Concurrency,
+        QueueDepth,
+        LogicalTime,
+        Diagnostics,
+    }
+
+    impl FabricResource {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Memory => "memory",
+                Self::StorageBytes => "storage-bytes",
+                Self::NetworkBytes => "network-bytes",
+                Self::ExecutionMillis => "execution-millis",
+                Self::InputBytes => "input-bytes",
+                Self::OutputBytes => "output-bytes",
+                Self::Concurrency => "concurrency",
+                Self::QueueDepth => "queue-depth",
+                Self::LogicalTime => "logical-time",
+                Self::Diagnostics => "diagnostics",
+            }
         }
     }
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum DeterminismClass {
-    Pure,
-    DeterministicWithRecordedInputs,
-    ExternalEffect,
-}
-
-impl DeterminismClass {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Pure => "pure",
-            Self::DeterministicWithRecordedInputs => "deterministic-with-recorded-inputs",
-            Self::ExternalEffect => "external-effect",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum ReplayClass {
-    Recompute,
-    RecordedEffectRequired,
-    EvidenceOnly,
-    NotReplayable,
-}
-
-impl ReplayClass {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Recompute => "recompute",
-            Self::RecordedEffectRequired => "recorded-effect-required",
-            Self::EvidenceOnly => "evidence-only",
-            Self::NotReplayable => "not-replayable",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[octet::sealed_enum]
-pub enum FabricResource {
-    Memory,
-    StorageBytes,
-    NetworkBytes,
-    ExecutionMillis,
-    InputBytes,
-    OutputBytes,
-    Concurrency,
-    QueueDepth,
-    LogicalTime,
-    Diagnostics,
-}
-
-impl FabricResource {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Memory => "memory",
-            Self::StorageBytes => "storage-bytes",
-            Self::NetworkBytes => "network-bytes",
-            Self::ExecutionMillis => "execution-millis",
-            Self::InputBytes => "input-bytes",
-            Self::OutputBytes => "output-bytes",
-            Self::Concurrency => "concurrency",
-            Self::QueueDepth => "queue-depth",
-            Self::LogicalTime => "logical-time",
-            Self::Diagnostics => "diagnostics",
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FabricPortKey {
     pub port_id: String,
@@ -246,3 +247,5 @@ pub enum FabricPortIssue {
         actual: String,
     },
 }
+
+pub use kinds::*;

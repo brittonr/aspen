@@ -80,8 +80,8 @@ fn finish_construct(
     let block_bytes = blocks
         .iter()
         .try_fold(0_u64, |total, block| {
-            let length = u64::try_from(block.bytes.len()).map_err(|_| MerkleError::NodeSizeLimitExceeded)?;
-            total.checked_add(length).ok_or(MerkleError::NodeSizeLimitExceeded)
+            let block_len_bytes = u64::try_from(block.bytes.len()).map_err(|_| MerkleError::NodeSizeLimitExceeded)?;
+            total.checked_add(block_len_bytes).ok_or(MerkleError::NodeSizeLimitExceeded)
         })
         .map_err(|issue| vec![issue])?;
     Ok(IndexBuild {
@@ -105,18 +105,18 @@ pub fn derive_root_ref(
     Ok(RootRef::new(format!("blake3:{}", hasher.finish().to_hex())))
 }
 
-pub fn boundary_decision(profile: &MerkleSpec, key: &[u8], encoded_size: u32) -> Result<bool, MerkleError> {
-    if encoded_size >= profile.max_node_bytes {
+pub fn boundary_decision(profile: &MerkleSpec, key: &[u8], encoded_bytes: u32) -> Result<bool, MerkleError> {
+    if encoded_bytes >= profile.max_node_bytes {
         return Ok(true);
     }
-    if encoded_size < profile.min_node_bytes {
+    if encoded_bytes < profile.min_node_bytes {
         return Ok(false);
     }
-    let threshold = boundary_threshold(profile, encoded_size)?;
+    let threshold = boundary_threshold(profile, encoded_bytes)?;
     let mut hasher = hasher(&profile.boundary_domain)?;
     hasher.update_tagged_str(b"seed-ref", &profile.boundary_seed_ref).map_err(identity_issue)?;
     hasher.update_tagged_bytes(b"key", key).map_err(identity_issue)?;
-    hasher.update_tagged_u64_le(b"encoded-size", u64::from(encoded_size));
+    hasher.update_tagged_u64_le(b"encoded-size", u64::from(encoded_bytes));
     let digest = hasher.finish();
     let score_bytes = digest
         .as_bytes()
@@ -137,18 +137,18 @@ fn chunk_entries(profile: &MerkleSpec, entries: &[SemanticEntry]) -> Result<Vec<
     for entry in entries {
         let mut candidate = current.clone();
         candidate.push(entry.clone());
-        let candidate_size = leaf_encoded_len(profile, &candidate)?;
-        if !current.is_empty() && candidate_size > profile.max_node_bytes {
+        let candidate_bytes = leaf_encoded_len(profile, &candidate)?;
+        if !current.is_empty() && candidate_bytes > profile.max_node_bytes {
             chunks.push(core::mem::take(&mut current));
             candidate = vec![entry.clone()];
-            let single_size = leaf_encoded_len(profile, &candidate)?;
-            if single_size > profile.max_node_bytes {
+            let single_bytes = leaf_encoded_len(profile, &candidate)?;
+            if single_bytes > profile.max_node_bytes {
                 return Err(MerkleError::NodeSizeLimitExceeded);
             }
         }
         current = candidate;
-        let current_size = leaf_encoded_len(profile, &current)?;
-        if boundary_decision(profile, &entry.key, current_size)? {
+        let current_bytes = leaf_encoded_len(profile, &current)?;
+        if boundary_decision(profile, &entry.key, current_bytes)? {
             chunks.push(core::mem::take(&mut current));
         }
     }
@@ -189,16 +189,16 @@ fn chunk_children(profile: &MerkleSpec, children: Vec<ChildRange>) -> Result<Vec
     for child in children {
         let mut candidate = current.clone();
         candidate.push(child.clone());
-        let candidate_size = internal_encoded_len(profile, &candidate)?;
+        let candidate_bytes = internal_encoded_len(profile, &candidate)?;
         let is_over_fanout = candidate.len() > usize::from(profile.max_fanout);
-        if !current.is_empty() && (candidate_size > profile.max_node_bytes || is_over_fanout) {
+        if !current.is_empty() && (candidate_bytes > profile.max_node_bytes || is_over_fanout) {
             groups.push(core::mem::take(&mut current));
             candidate = vec![child.clone()];
         }
         current = candidate;
-        let current_size = internal_encoded_len(profile, &current)?;
+        let current_bytes = internal_encoded_len(profile, &current)?;
         let has_minimum = current.len() >= usize::from(profile.min_fanout);
-        if has_minimum && boundary_decision(profile, &child.max_key, current_size)? {
+        if has_minimum && boundary_decision(profile, &child.max_key, current_bytes)? {
             groups.push(core::mem::take(&mut current));
         }
     }
@@ -249,16 +249,16 @@ fn logical_bytes(entries: &[SemanticEntry]) -> Result<u64, MerkleError> {
     })
 }
 
-fn boundary_threshold(profile: &MerkleSpec, encoded_size: u32) -> Result<u64, MerkleError> {
-    if encoded_size < profile.target_node_bytes {
-        let progress = u64::from(encoded_size.saturating_sub(profile.min_node_bytes));
+fn boundary_threshold(profile: &MerkleSpec, encoded_bytes: u32) -> Result<u64, MerkleError> {
+    if encoded_bytes < profile.target_node_bytes {
+        let progress = u64::from(encoded_bytes.saturating_sub(profile.min_node_bytes));
         let span = u64::from(profile.target_node_bytes.saturating_sub(profile.min_node_bytes));
         return progress
             .checked_mul(TARGET_BOUNDARY_THRESHOLD)
             .and_then(|value| value.checked_div(span))
             .ok_or(MerkleError::ProfileBoundInvalid("boundary-span"));
     }
-    let progress = u64::from(encoded_size.saturating_sub(profile.target_node_bytes));
+    let progress = u64::from(encoded_bytes.saturating_sub(profile.target_node_bytes));
     let span = u64::from(profile.max_node_bytes.saturating_sub(profile.target_node_bytes));
     let remaining = BOUNDARY_SCALE - TARGET_BOUNDARY_THRESHOLD;
     let growth = progress
@@ -271,9 +271,9 @@ fn boundary_threshold(profile: &MerkleSpec, encoded_size: u32) -> Result<u64, Me
         .ok_or(MerkleError::ProfileBoundInvalid("boundary-threshold"))
 }
 
-fn length_exceeds(length: usize, maximum: u32) -> bool {
-    match u32::try_from(length) {
-        Ok(length) => length > maximum,
+fn length_exceeds(count: usize, maximum: u32) -> bool {
+    match u32::try_from(count) {
+        Ok(value) => value > maximum,
         Err(_) => true,
     }
 }

@@ -8,7 +8,7 @@ pub fn poll_timer(
     state: &super::TimerState,
     active_generation: u64,
     now_ticks: u64,
-    delivery_capacity: u64,
+    delivery_slots: u64,
 ) -> Result<super::TimerTransition, super::TimerError> {
     if state.phase != super::TimerPhase::Scheduled {
         return Err(super::TimerError::TerminalTimer(state.phase));
@@ -35,11 +35,11 @@ pub fn poll_timer(
     }
 
     let plan = delivery_plan(state.coalescing, periods_due);
-    let required_capacity = plan
+    let required_slots = plan
         .deliveries
         .checked_mul(state.resource_charge.delivery_queue_units)
         .ok_or(super::TimerError::Overflow)?;
-    if delivery_capacity < required_capacity {
+    if delivery_slots < required_slots {
         return overload_transition(state, periods_due, lateness);
     }
     advance_with_delivery(state, periods_due, lateness, plan)

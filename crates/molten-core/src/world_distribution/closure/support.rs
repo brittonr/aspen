@@ -87,9 +87,9 @@ pub(super) fn root_ref(value: &str) -> Result<crate::dag_sync::DagRootRef, Vec<R
 
 pub(super) fn commit_schema_ref() -> Result<crate::dag_sync::DagSchemaRef, ReplicaMeshIssue> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_COMMIT_SCHEMA_CONTEXT);
-    let length = u64::try_from(crate::world_commit::WORLD_COMMIT_SCHEMA.len())
+    let len_bytes = u64::try_from(crate::world_commit::WORLD_COMMIT_SCHEMA.len())
         .map_err(|_| ReplicaMeshIssue::DagReferenceInvalid("schema-length".to_string()))?;
-    hasher.update(&length.to_be_bytes());
+    hasher.update(&len_bytes.to_be_bytes());
     hasher.update(crate::world_commit::WORLD_COMMIT_SCHEMA.as_bytes());
     crate::dag_sync::DagSchemaRef::new(format!("blake3:{}", hasher.finalize().to_hex()))
         .map_err(|issue| ReplicaMeshIssue::DagReferenceInvalid(format!("schema:{issue:?}")))

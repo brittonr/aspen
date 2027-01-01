@@ -56,7 +56,7 @@ pub(in crate::addressable_actor::delivery) fn admit_time_profile(
         profile_ref: profile.profile_ref.clone(),
         kind: profile.kind,
         supported_domains: profile.supported_domains.clone(),
-        max_duration_ticks: profile.max_duration_ticks,
+        max_span_ticks: profile.max_span_ticks,
         max_uncertainty_ticks: profile.max_uncertainty_ticks,
         max_timers: profile.max_timers,
         max_runnables: profile.max_runnables,

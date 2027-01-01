@@ -5,72 +5,76 @@ mod progress;
 
 pub use progress::*;
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct TimerKey {
-    pub service_id: String,
-    pub generation: u64,
-    pub sequence: u64,
-}
+mod spec {
+    #[cfg(not(any(feature = "std", test)))]
+    #[allow(unused_imports)]
+    use crate::no_std_prelude::*;
+    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+    pub struct TimerKey {
+        pub service_id: String,
+        pub generation: u64,
+        pub sequence: u64,
+    }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum TimerKind {
-    OneShot,
-    Periodic { period_ticks: u64 },
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum TimerKind {
+        OneShot,
+        Periodic { period_ticks: u64 },
+    }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum TimerCoalescingPolicy {
-    DeliverEach { max_catch_up: u64 },
-    CoalesceLatest,
-    SkipMissed,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum TimerCoalescingPolicy {
+        DeliverEach { max_catch_up: u64 },
+        CoalesceLatest,
+        SkipMissed,
+    }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum TimerLatenessPolicy {
-    DeliverWithin { max_lateness_ticks: u64 },
-    DeliverRegardless,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum TimerLatenessPolicy {
+        DeliverWithin { max_lateness_ticks: u64 },
+        DeliverRegardless,
+    }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum TimerOverloadPolicy {
-    RejectAndRetain,
-    Backpressure,
-    DropDue,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum TimerOverloadPolicy {
+        RejectAndRetain,
+        Backpressure,
+        DropDue,
+    }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TimerResourceCharge {
-    pub timer_slots: u64,
-    pub delivery_queue_units: u64,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct TimerResourceCharge {
+        pub timer_slots: u64,
+        pub delivery_queue_units: u64,
+    }
 
-impl TimerResourceCharge {
-    pub const fn single_slot() -> Self {
-        Self {
-            timer_slots: 1,
-            delivery_queue_units: 1,
+    impl TimerResourceCharge {
+        pub const fn single_slot() -> Self {
+            Self {
+                timer_slots: 1,
+                delivery_queue_units: 1,
+            }
         }
     }
-}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TimerScheduleRequest {
-    pub profile_ref: String,
-    pub key: TimerKey,
-    pub domain: super::TimeDomain,
-    pub deadline_ticks: u64,
-    pub kind: TimerKind,
-    pub ordering_key: u64,
-    pub coalescing: TimerCoalescingPolicy,
-    pub lateness: TimerLatenessPolicy,
-    pub overload: TimerOverloadPolicy,
-    pub resource_charge: TimerResourceCharge,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct TimerScheduleRequest {
+        pub profile_ref: String,
+        pub key: TimerKey,
+        pub domain: super::super::TimeDomain,
+        pub deadline_ticks: u64,
+        pub kind: TimerKind,
+        pub ordering_key: u64,
+        pub coalescing: TimerCoalescingPolicy,
+        pub lateness: TimerLatenessPolicy,
+        pub overload: TimerOverloadPolicy,
+        pub resource_charge: TimerResourceCharge,
+    }
 }
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimerPhase {
     Scheduled,
@@ -246,3 +250,5 @@ fn ensure_generation(expected: u64, actual: u64) -> Result<(), TimerError> {
     }
     Ok(())
 }
+
+pub use spec::*;

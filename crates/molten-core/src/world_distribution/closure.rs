@@ -49,8 +49,8 @@ type ValidatedDagInputs<'a> = (
 fn index_and_validate_dag_inputs(
     input: &ReplicaDagProjectionInput,
 ) -> Result<ValidatedDagInputs<'_>, Vec<ReplicaMeshIssue>> {
-    let issue_capacity = input.commits.len().saturating_add(input.roots.len()).saturating_add(1);
-    let mut issues = Vec::with_capacity(issue_capacity);
+    let max_issues = input.commits.len().saturating_add(input.roots.len()).saturating_add(1);
+    let mut issues = Vec::with_capacity(max_issues);
     validate_projection_bounds(input, &mut issues);
     let mut commits = alloc::collections::BTreeMap::new();
     let mut roots = alloc::collections::BTreeMap::new();

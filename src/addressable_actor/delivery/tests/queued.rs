@@ -14,7 +14,7 @@ impl Queue {
         root.create_layout().expect("node layout");
         let storage = root.namespace(crate::node_state::NamespaceKind::Storage).expect("storage namespace");
         let mut policy = policy();
-        policy.ready_capacity = 2;
+        policy.ready_max_items = 2;
         let profile = time_profile();
         let manifest = DispatchManifest {
             schema: DELIVERY_MANIFEST_SCHEMA.to_string(),

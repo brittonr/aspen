@@ -42,7 +42,7 @@ pub fn cleanup_scheduler_generation_in_place(
 // Terminal positions are unique and contiguous. Keeping the last admitted window
 // reclaims oldest terminals in one pass without moving any occupied slot.
 pub(super) fn reclaim_terminal_history(state: &mut super::SchedulerState) {
-    let oldest_retained = state.next_terminal_sequence.saturating_sub(state.terminal_retention_limit);
+    let oldest_retained = state.next_terminal_sequence.saturating_sub(state.terminal_retention_cap);
     for slot in &mut state.runnables {
         if slot
             .as_ref()

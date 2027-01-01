@@ -48,7 +48,7 @@ pub(super) fn record(source: &crate::node_state::DirectoryRoot) -> crate::failur
                 kind: molten_core::world_replay::PlaybackTransitionInputKind::Command,
                 input_ref: input_ref.clone(),
                 schema_ref: step_schema_ref(),
-                byte_length: u64::try_from(input_bytes.len())
+                length_bytes: u64::try_from(input_bytes.len())
                     .map_err(|_| super::super::invalid("replay input length exceeds u64"))?,
             },
             profile_ref: profile.profile_ref.clone(),

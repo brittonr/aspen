@@ -98,7 +98,7 @@ pub fn protocol(generation: u64, case: &str) -> TestResult<molten::fabric_transp
         extension_id: "direct-stream-test-extension".to_owned(),
         service_id: SERVICE_ID.to_owned(),
         generation,
-        listener_limit: 1,
+        max_listeners: 1,
         requested_capabilities: vec![molten::fabric_transport::TransportCapability::BidirectionalStreams],
         framing: molten::fabric_transport::FramingProfile {
             profile_id: "direct-stream-test-framing".to_owned(),

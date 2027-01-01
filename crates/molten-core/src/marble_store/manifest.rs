@@ -88,8 +88,8 @@ pub fn decode_catalog(bytes: &[u8]) -> Result<MarbleCatalog, MarbleStoreIssue> {
     })
 }
 
-fn bounded_count(length: usize, maximum: u32, field: &'static str) -> Result<u32, MarbleStoreIssue> {
-    u32::try_from(length)
+fn bounded_count(count: usize, maximum: u32, field: &'static str) -> Result<u32, MarbleStoreIssue> {
+    u32::try_from(count)
         .ok()
         .filter(|count| *count <= maximum)
         .ok_or(MarbleStoreIssue::InvalidCatalog(field))
@@ -101,11 +101,11 @@ fn push_field(
     maximum: usize,
     name: &'static str,
 ) -> Result<(), MarbleStoreIssue> {
-    let length = u16::try_from(field.len())
+    let length_bytes = u16::try_from(field.len())
         .ok()
-        .filter(|length| usize::from(*length) <= maximum)
+        .filter(|len_bytes| usize::from(*len_bytes) <= maximum)
         .ok_or(MarbleStoreIssue::InvalidCatalog(name))?;
-    bytes.extend_cloned_items(&length.to_le_bytes());
+    bytes.extend_cloned_items(&length_bytes.to_le_bytes());
     bytes.extend_cloned_items(field);
     Ok(())
 }
@@ -122,11 +122,11 @@ impl<'a> Reader<'a> {
     }
 
     fn take_field(&mut self, maximum: usize) -> Result<&'a [u8], MarbleStoreIssue> {
-        let length = usize::from(u16::from_le_bytes(self.take_array()?));
-        if length > maximum || length > self.rest.len() {
+        let length_bytes = usize::from(u16::from_le_bytes(self.take_array()?));
+        if length_bytes > maximum || length_bytes > self.rest.len() {
             return Err(MarbleStoreIssue::InvalidCatalog("field-length"));
         }
-        let (field, rest) = self.rest.split_at(length);
+        let (field, rest) = self.rest.split_at(length_bytes);
         self.rest = rest;
         Ok(field)
     }

@@ -39,7 +39,7 @@ pub fn time() -> crate::failures::Result<crate::fabric_time::Profile> {
         profile_ref: super::transport::reference("federated-pull-live-time-v1"),
         kind: crate::fabric_time::TimeProfileKind::Live,
         supported_domains: crate::fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
-        max_duration_ticks: super::transport::UNTIL,
+        max_span_ticks: super::transport::UNTIL,
         max_uncertainty_ticks: 100,
         max_timers: 8,
         max_runnables: 8,

@@ -190,7 +190,7 @@ fn member_payload(
             object_ref: object_ref.clone(),
             roles,
             codec,
-            byte_length,
+            length_bytes: byte_length,
             protection,
         },
         super::PlaybackMemberPayload { object_ref, bytes },

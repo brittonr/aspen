@@ -69,11 +69,11 @@ pub(super) fn validate_scheduler_state(
             actual: state.generation,
         });
     }
-    if state.terminal_retention_limit != profile.max_runnables {
+    if state.terminal_retention_cap != profile.max_runnables {
         return Err(super::SchedulerError::ProfileMismatch);
     }
-    let physical_limit = profile.max_runnables.checked_mul(2).ok_or(super::SchedulerError::Overflow)?;
-    if u64::try_from(state.runnables.len()).map_err(|_| super::SchedulerError::Overflow)? > physical_limit {
+    let physical_bound = profile.max_runnables.checked_mul(2).ok_or(super::SchedulerError::Overflow)?;
+    if u64::try_from(state.runnables.len()).map_err(|_| super::SchedulerError::Overflow)? > physical_bound {
         return Err(super::SchedulerError::Overflow);
     }
     Ok(())

@@ -16,7 +16,7 @@ pub fn live_clock() -> molten_node_host::error::Result<molten_fabric_time::LiveC
         profile_ref: molten_preserves_shell::content_ref_from_bytes(WALL_CLOCK_PROFILE_ID.as_bytes()),
         kind: molten_fabric_time::TimeProfileKind::Live,
         supported_domains: molten_fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
-        max_duration_ticks: WALL_CLOCK_MAX_TICKS,
+        max_span_ticks: WALL_CLOCK_MAX_TICKS,
         max_uncertainty_ticks: WALL_CLOCK_UNIT_BOUND,
         max_timers: WALL_CLOCK_UNIT_BOUND,
         max_runnables: WALL_CLOCK_UNIT_BOUND,

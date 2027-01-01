@@ -17,7 +17,7 @@ fn adapter_profile(flags: ProfileFlags) -> ObservationAdapterProfile {
         profile_ref: profile().profile_ref,
         class: ObservationAdapterClass::Prometheus,
         max_queued_bytes: MAX_QUEUED_BYTES,
-        timeout_ticks: ADAPTER_TIMEOUT_TICKS,
+        expiry_ticks: ADAPTER_TIMEOUT_TICKS,
         drop_on_backpressure: flags.should_drop_on_backpressure,
         required: flags.is_required,
         evidence_refs: vec![test_ref("adapter-evidence")],

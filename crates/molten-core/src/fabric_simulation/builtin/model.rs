@@ -21,69 +21,73 @@ impl ReferenceServiceState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct TransactionalKeyValueState {
-    pub version: u64,
-    pub values: alloc::collections::BTreeMap<String, String>,
-    pub recovered_version: Option<u64>,
-}
+mod stores {
+    #[cfg(not(any(feature = "std", test)))]
+    #[allow(unused_imports)]
+    use crate::no_std_prelude::*;
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
+    pub struct TransactionalKeyValueState {
+        pub version: u64,
+        pub values: alloc::collections::BTreeMap<String, String>,
+        pub recovered_version: Option<u64>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum TransactionalKeyValueOperation {
-    Commit {
-        expected_version: u64,
-        writes: Vec<(String, String)>,
-    },
-    Recover {
-        checkpoint_version: u64,
-        checkpoint_values: alloc::collections::BTreeMap<String, String>,
-    },
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum TransactionalKeyValueOperation {
+        Commit {
+            expected_version: u64,
+            writes: Vec<(String, String)>,
+        },
+        Recover {
+            checkpoint_version: u64,
+            checkpoint_values: alloc::collections::BTreeMap<String, String>,
+        },
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReplicatedLogEntry {
-    pub offset: u64,
-    pub payload_ref: String,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReplicatedLogEntry {
+        pub sequence: u64,
+        pub payload_ref: String,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReplicatedLogState {
-    pub next_offset: u64,
-    pub retained_from: u64,
-    pub replicated_through: Option<u64>,
-    pub entries: Vec<ReplicatedLogEntry>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReplicatedLogState {
+        pub next_sequence: u64,
+        pub retained_from: u64,
+        pub replicated_through: Option<u64>,
+        pub entries: Vec<ReplicatedLogEntry>,
+    }
 
-impl Default for ReplicatedLogState {
-    fn default() -> Self {
-        Self {
-            next_offset: INITIAL_LOG_OFFSET,
-            retained_from: INITIAL_LOG_OFFSET,
-            replicated_through: None,
-            entries: Vec::new(),
+    impl Default for ReplicatedLogState {
+        fn default() -> Self {
+            Self {
+                next_sequence: super::INITIAL_LOG_OFFSET,
+                retained_from: super::INITIAL_LOG_OFFSET,
+                replicated_through: None,
+                entries: Vec::new(),
+            }
         }
     }
-}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum ReplicatedLogOperation {
-    Append {
-        payload_ref: String,
-    },
-    ReplicateThrough {
-        offset: u64,
-    },
-    RetainFrom {
-        offset: u64,
-    },
-    Recover {
-        entries: Vec<ReplicatedLogEntry>,
-        replicated_through: Option<u64>,
-    },
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum ReplicatedLogOperation {
+        Append {
+            payload_ref: String,
+        },
+        ReplicateThrough {
+            sequence: u64,
+        },
+        RetainFrom {
+            sequence: u64,
+        },
+        Recover {
+            entries: Vec<ReplicatedLogEntry>,
+            replicated_through: Option<u64>,
+        },
+    }
 }
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum ReferenceJobPhase {
@@ -229,3 +233,5 @@ pub enum ReferenceServiceIssue {
     },
     DuplicateAuthoritativeCompletion(String),
 }
+
+pub use stores::*;

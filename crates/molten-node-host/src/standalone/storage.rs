@@ -207,9 +207,9 @@ impl FramedPayload {
         Self { bytes: Vec::new() }
     }
 
-    pub(super) fn with_capacity(capacity: usize) -> Self {
+    pub(super) fn with_capacity(initial_bytes: usize) -> Self {
         Self {
-            bytes: Vec::with_capacity(capacity),
+            bytes: Vec::with_capacity(initial_bytes),
         }
     }
 

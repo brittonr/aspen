@@ -129,8 +129,8 @@ pub fn preview_scheduler_command(
     }
     let new_index = if index.is_none() {
         let slot = state.runnables.iter().position(Option::is_none).unwrap_or(state.runnables.len());
-        let physical_limit = profile.max_runnables.checked_mul(2).ok_or(super::SchedulerError::Overflow)?;
-        if u64::try_from(slot).map_err(|_| super::SchedulerError::Overflow)? >= physical_limit {
+        let physical_bound = profile.max_runnables.checked_mul(2).ok_or(super::SchedulerError::Overflow)?;
+        if u64::try_from(slot).map_err(|_| super::SchedulerError::Overflow)? >= physical_bound {
             return unchanged(super::guards::overload_action(policy), index, state);
         }
         Some(slot)

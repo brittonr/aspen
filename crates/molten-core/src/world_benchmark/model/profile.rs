@@ -93,7 +93,7 @@ pub struct PerfBounds {
     pub max_references: u64,
     pub max_keys: u64,
     pub max_conflicts: u64,
-    pub max_duration_nanoseconds: u64,
+    pub max_duration_ns: u64,
     pub max_peak_memory_bytes: u64,
 }
 
@@ -158,7 +158,7 @@ impl PerfSpec {
                 max_references: 0,
                 max_keys: 0,
                 max_conflicts: 0,
-                max_duration_nanoseconds: 0,
+                max_duration_ns: 0,
                 max_peak_memory_bytes: 0,
             },
             repetitions: 0,

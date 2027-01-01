@@ -1,0 +1,9 @@
+pub const SYSTEM_EXTENSION_MANIFEST_SCHEMA: &str = "molten.system-extension.manifest.v1";
+pub const SYSTEM_EXTENSION_LIFECYCLE_SCHEMA: &str = "molten.system-extension.lifecycle.v2";
+pub const SYSTEM_EXTENSION_CALLBACK_SCHEMA: &str = "molten.system-extension.callback.v1";
+pub const SYSTEM_EXTENSION_EXECUTION_BINDING_SCHEMA: &str = "molten.system-extension.execution-binding.v1";
+pub const SYSTEM_EXTENSION_TYPED_EFFECT_SCHEMA: &str = "molten.system-extension.typed-effect.v1";
+pub const SYSTEM_EXTENSION_EFFECT_COMPLETION_SCHEMA: &str = "molten.system-extension.effect-completion.v2";
+pub const SYSTEM_EXTENSION_STATE_MIGRATION_SCHEMA: &str = "molten.system-extension.state-migration.v1";
+pub const SYSTEM_EXTENSION_READINESS_SCHEMA: &str = "molten.system-extension.readiness.v1";
+pub const SYSTEM_EXTENSION_STATUS_SCHEMA: &str = "molten.system-extension.status.v1";

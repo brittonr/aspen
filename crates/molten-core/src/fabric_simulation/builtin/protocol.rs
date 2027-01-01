@@ -39,7 +39,7 @@ pub fn reference_state_value(state: &ReferenceServiceState) -> crate::protocol_o
         }
         ReferenceServiceState::ReplicatedLog(state) => {
             crate::protocol_oracle::CanonicalValue::record("replicated-log", vec![
-                crate::protocol_oracle::CanonicalValue::unsigned(state.next_offset),
+                crate::protocol_oracle::CanonicalValue::unsigned(state.next_sequence),
                 crate::protocol_oracle::CanonicalValue::unsigned(state.retained_from),
                 crate::protocol_oracle::CanonicalValue::optional(
                     state.replicated_through.map(crate::protocol_oracle::CanonicalValue::unsigned),
@@ -50,7 +50,7 @@ pub fn reference_state_value(state: &ReferenceServiceState) -> crate::protocol_o
                         .iter()
                         .map(|entry| {
                             crate::protocol_oracle::CanonicalValue::record("entry", vec![
-                                crate::protocol_oracle::CanonicalValue::unsigned(entry.offset),
+                                crate::protocol_oracle::CanonicalValue::unsigned(entry.sequence),
                                 crate::protocol_oracle::CanonicalValue::string(&entry.payload_ref),
                             ])
                         })
@@ -96,7 +96,7 @@ pub fn reference_state_ref(state: &ReferenceServiceState) -> String {
 pub const fn reference_logical_position(state: &ReferenceServiceState, applied_transitions: u64) -> u64 {
     match state {
         ReferenceServiceState::TransactionalKeyValue(state) => state.version,
-        ReferenceServiceState::ReplicatedLog(state) => state.next_offset,
+        ReferenceServiceState::ReplicatedLog(state) => state.next_sequence,
         ReferenceServiceState::DistributedScheduler(_) => applied_transitions,
     }
 }
@@ -124,19 +124,19 @@ pub fn decode_reference_state(value: &crate::protocol_oracle::CanonicalValue) ->
                 recovered_version: optional(recovered, unsigned)?,
             }))
         }
-        ("replicated-log", [next_offset, retained_from, replicated, entries]) => {
+        ("replicated-log", [next_sequence, retained_from, replicated, entries]) => {
             let mut decoded = Vec::with_capacity(sequence(entries)?.len());
             for entry in sequence(entries)? {
-                let [offset, payload_ref] = record(entry, "entry")? else {
+                let [seq, payload_ref] = record(entry, "entry")? else {
                     return None;
                 };
                 decoded.push(ReplicatedLogEntry {
-                    offset: unsigned(offset)?,
+                    sequence: unsigned(seq)?,
                     payload_ref: string(payload_ref)?,
                 });
             }
             Some(ReferenceServiceState::ReplicatedLog(ReplicatedLogState {
-                next_offset: unsigned(next_offset)?,
+                next_sequence: unsigned(next_sequence)?,
                 retained_from: unsigned(retained_from)?,
                 replicated_through: optional(replicated, unsigned)?,
                 entries: decoded,

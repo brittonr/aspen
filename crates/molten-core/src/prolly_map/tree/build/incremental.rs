@@ -167,19 +167,19 @@ fn rechunk_leaves(
         rechunked_entries = rechunked_entries.saturating_add(1);
         let mut candidate = current.clone();
         candidate.push(entry.clone());
-        let candidate_size = leaf_encoded_len(profile, &candidate).map_err(|issue| vec![issue])?;
-        if !current.is_empty() && candidate_size > profile.max_node_bytes {
+        let candidate_bytes = leaf_encoded_len(profile, &candidate).map_err(|issue| vec![issue])?;
+        if !current.is_empty() && candidate_bytes > profile.max_node_bytes {
             level.push(new_leaf_node(profile, core::mem::take(&mut current), &mut blocks)?);
             leaves_encoded = leaves_encoded.saturating_add(1);
             candidate = vec![entry.clone()];
-            let single_size = leaf_encoded_len(profile, &candidate).map_err(|issue| vec![issue])?;
-            if single_size > profile.max_node_bytes {
+            let single_bytes = leaf_encoded_len(profile, &candidate).map_err(|issue| vec![issue])?;
+            if single_bytes > profile.max_node_bytes {
                 return Err(vec![MerkleError::NodeSizeLimitExceeded]);
             }
         }
         current = candidate;
-        let current_size = leaf_encoded_len(profile, &current).map_err(|issue| vec![issue])?;
-        if boundary_decision(profile, &entry.key, current_size).map_err(|issue| vec![issue])? {
+        let current_bytes = leaf_encoded_len(profile, &current).map_err(|issue| vec![issue])?;
+        if boundary_decision(profile, &entry.key, current_bytes).map_err(|issue| vec![issue])? {
             level.push(new_leaf_node(profile, core::mem::take(&mut current), &mut blocks)?);
             leaves_encoded = leaves_encoded.saturating_add(1);
         }

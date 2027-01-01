@@ -8,13 +8,13 @@ pub(super) fn validate_ledger_collections(
     policy: &DispatchRule,
     issues: &mut Vec<DispatchError>,
 ) {
-    if exceeds_bound(state.ready.len(), policy.ready_capacity) {
+    if exceeds_bound(state.ready.len(), policy.ready_max_items) {
         issues.push(DispatchError::ReadyCapacityExceeded);
     }
-    if exceeds_bound(state.in_flight.len(), policy.in_flight_capacity) {
+    if exceeds_bound(state.in_flight.len(), policy.in_flight_max_items) {
         issues.push(DispatchError::InFlightCapacityExceeded);
     }
-    if exceeds_bound(state.dead_letter.len(), policy.dead_letter_capacity) {
+    if exceeds_bound(state.dead_letter.len(), policy.dead_letter_max_items) {
         issues.push(DispatchError::DeadLetterCapacityExceeded);
     }
     let mut item_refs = alloc::collections::BTreeSet::new();
@@ -72,7 +72,7 @@ fn validate_item_key(
     let has_valid_refs = valid_dispatch_ref(&item.item_ref)
         && valid_dispatch_ref(&item.content_ref)
         && valid_dispatch_ref(&item.metadata_ref);
-    let has_valid_item = item.metadata_bytes <= policy.metadata_byte_limit
+    let has_valid_item = item.metadata_bytes <= policy.metadata_limit_bytes
         && item.policy_ref == identify_dispatch_policy(policy)
         && item.enqueue_sequence > 0;
     if !has_unique_key || !has_valid_refs || !has_valid_item {

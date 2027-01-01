@@ -121,8 +121,8 @@ fn capability_local_stream_and_range_expose_only_verified_bounded_bytes() {
     assert!(!execution.backend_hint_ref.contains(workspace.to_string_lossy().as_ref()));
 
     let range = ContentRange {
-        offset: FIXTURE_CHUNK_BYTES,
-        length: FIXTURE_CHUNK_BYTES,
+        offset_bytes: FIXTURE_CHUNK_BYTES,
+        length_bytes: FIXTURE_CHUNK_BYTES,
     };
     let range_command = test_command(&profile, &manifest, ContentOperation::RangeRead, Some(range));
     assert_eq!(execute_verified_range(&profile, &root, &range_command).expect("range"), b"bbbb");

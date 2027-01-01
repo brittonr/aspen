@@ -126,7 +126,7 @@ fn validate_dispatch_request(
     if request.deadline_tick < request.submitted_tick {
         issues.push_item(ObservabilityIssue::DeadlineExceeded);
     }
-    match request.submitted_tick.checked_add(adapter.timeout_ticks) {
+    match request.submitted_tick.checked_add(adapter.expiry_ticks) {
         Some(maximum_deadline) if request.deadline_tick > maximum_deadline => {
             issues.push_item(ObservabilityIssue::DeadlineExceeded);
         }
@@ -134,7 +134,7 @@ fn validate_dispatch_request(
         None => issues.push_item(ObservabilityIssue::ArithmeticOverflow),
     }
     if let Some(last_tick) = last_export_tick {
-        match last_tick.checked_add(observation_profile.bounds.min_export_interval_ticks) {
+        match last_tick.checked_add(observation_profile.bounds.min_export_cadence_ticks) {
             Some(next_tick) if request.submitted_tick < next_tick => {
                 issues.push_item(ObservabilityIssue::ExportFrequencyExceeded);
             }

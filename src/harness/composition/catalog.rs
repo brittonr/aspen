@@ -44,7 +44,7 @@ fn facade_input(profile: FacadeProfile, service_id: &str) -> FacadeManifestInput
         reply_schema_ref: HASH_D.to_string(),
         completion_schema_ref: None,
         phase_table: Vec::new(),
-        concurrency_limit: 2,
+        max_concurrency: 2,
     }
 }
 

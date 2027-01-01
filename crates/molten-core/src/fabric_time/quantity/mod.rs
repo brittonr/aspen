@@ -5,103 +5,8 @@ mod skew;
 
 pub use skew::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WallClockObservation {
-    pub profile_ref: String,
-    pub unix_nanos: u64,
-    pub uncertainty_nanos: u64,
-    pub observation_sequence: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MonotonicInstant {
-    pub profile_ref: String,
-    pub ticks: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LogicalEventTime {
-    pub profile_ref: String,
-    pub position: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VirtualInstant {
-    pub profile_ref: String,
-    pub ticks: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CheckedDuration {
-    pub profile_ref: String,
-    pub domain: super::TimeDomain,
-    pub ticks: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum TimeValue {
-    Wall(WallClockObservation),
-    Monotonic(MonotonicInstant),
-    Logical(LogicalEventTime),
-    Virtual(VirtualInstant),
-}
-
-impl TimeValue {
-    pub const fn domain(&self) -> super::TimeDomain {
-        match self {
-            Self::Wall(_) => super::TimeDomain::WallClock,
-            Self::Monotonic(_) => super::TimeDomain::Monotonic,
-            Self::Logical(_) => super::TimeDomain::Logical,
-            Self::Virtual(_) => super::TimeDomain::Virtual,
-        }
-    }
-
-    pub fn profile_ref(&self) -> &str {
-        match self {
-            Self::Wall(value) => &value.profile_ref,
-            Self::Monotonic(value) => &value.profile_ref,
-            Self::Logical(value) => &value.profile_ref,
-            Self::Virtual(value) => &value.profile_ref,
-        }
-    }
-
-    pub const fn ticks(&self) -> u64 {
-        match self {
-            Self::Wall(value) => value.unix_nanos,
-            Self::Monotonic(value) => value.ticks,
-            Self::Logical(value) => value.position,
-            Self::Virtual(value) => value.ticks,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TimeArithmeticError {
-    ProfileMismatch {
-        expected: String,
-        actual: String,
-    },
-    DomainMismatch {
-        expected: super::TimeDomain,
-        actual: super::TimeDomain,
-    },
-    UnsupportedDomain(super::TimeDomain),
-    DurationLimitExceeded {
-        actual: u64,
-        maximum: u64,
-    },
-    UncertaintyLimitExceeded {
-        actual: u64,
-        maximum: u64,
-    },
-    Overflow,
-    Underflow,
-    NonIncreasingSequence,
-    MalformedConversionEvidence(String),
-    ConversionSourceMismatch,
-    ConversionTargetMismatch,
-}
+mod types;
+pub use types::*;
 
 pub fn validate_time_value(profile: &super::AdmittedTimeProfile, value: &TimeValue) -> Result<(), TimeArithmeticError> {
     validate_profile_and_domain(profile, value.profile_ref(), value.domain())?;
@@ -121,10 +26,10 @@ pub fn validate_duration(
     duration: &CheckedDuration,
 ) -> Result<(), TimeArithmeticError> {
     validate_profile_and_domain(profile, &duration.profile_ref, duration.domain)?;
-    if duration.ticks > profile.max_duration_ticks {
+    if duration.ticks > profile.max_span_ticks {
         return Err(TimeArithmeticError::DurationLimitExceeded {
             actual: duration.ticks,
-            maximum: profile.max_duration_ticks,
+            maximum: profile.max_span_ticks,
         });
     }
     Ok(())
@@ -187,7 +92,7 @@ pub struct ExplicitTimeConversion {
     pub target_profile_ref: String,
     pub source_domain: super::TimeDomain,
     pub target_domain: super::TimeDomain,
-    pub signed_offset_ticks: i128,
+    pub signed_delta_ticks: i128,
     pub uncertainty_ticks: u64,
     pub target_observation_sequence: u64,
     pub conversion_evidence_ref: String,
@@ -220,7 +125,7 @@ pub fn convert_time_value(
         });
     }
     let source_ticks = i128::from(value.ticks());
-    let converted = source_ticks.checked_add(conversion.signed_offset_ticks).ok_or(TimeArithmeticError::Overflow)?;
+    let converted = source_ticks.checked_add(conversion.signed_delta_ticks).ok_or(TimeArithmeticError::Overflow)?;
     let ticks = u64::try_from(converted).map_err(|_| TimeArithmeticError::Underflow)?;
     Ok(match conversion.target_domain {
         super::TimeDomain::WallClock => TimeValue::Wall(WallClockObservation {

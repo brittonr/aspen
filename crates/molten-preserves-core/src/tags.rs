@@ -1,27 +1,27 @@
 //! Packed Preserves wire tags (`0x80..0xB7`).
 
-pub const FALSE: u8 = 0x80;
-pub const TRUE: u8 = 0x81;
-pub const END: u8 = 0x84;
-pub const ANNOTATION: u8 = 0x85;
-pub const EMBEDDED: u8 = 0x86;
-pub const IEEE754: u8 = 0x87;
-pub const SIGNED_INTEGER: u8 = 0xB0;
-pub const STRING: u8 = 0xB1;
-pub const BYTE_STRING: u8 = 0xB2;
-pub const SYMBOL: u8 = 0xB3;
-pub const RECORD: u8 = 0xB4;
-pub const SEQUENCE: u8 = 0xB5;
-pub const SET: u8 = 0xB6;
-pub const DICTIONARY: u8 = 0xB7;
+pub(crate) const FALSE: u8 = 0x80;
+pub(crate) const TRUE: u8 = 0x81;
+pub(crate) const END: u8 = 0x84;
+pub(crate) const ANNOTATION: u8 = 0x85;
+pub(crate) const EMBEDDED: u8 = 0x86;
+pub(crate) const IEEE754: u8 = 0x87;
+pub(crate) const SIGNED_INTEGER: u8 = 0xB0;
+pub(crate) const STRING: u8 = 0xB1;
+pub(crate) const BYTE_STRING: u8 = 0xB2;
+pub(crate) const SYMBOL: u8 = 0xB3;
+pub(crate) const RECORD: u8 = 0xB4;
+pub(crate) const SEQUENCE: u8 = 0xB5;
+pub(crate) const SET: u8 = 0xB6;
+pub(crate) const DICTIONARY: u8 = 0xB7;
 
 /// Width of the only admitted IEEE 754 payload (binary64).
-pub const IEEE754_WIDTH: usize = 8;
+pub(crate) const IEEE754_WIDTH: usize = 8;
 
 /// One packed wire tag. Every other byte in tag position is invalid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum Tag {
+pub(crate) enum Tag {
     False,
     True,
     End,
@@ -76,10 +76,5 @@ impl Tag {
             Self::Set => SET,
             Self::Dictionary => DICTIONARY,
         }
-    }
-
-    /// Atoms carry a varint length and that many payload bytes.
-    pub const fn has_length_prefix(self) -> bool {
-        matches!(self, Self::Ieee754 | Self::SignedInteger | Self::String | Self::ByteString | Self::Symbol)
     }
 }

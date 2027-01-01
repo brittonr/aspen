@@ -116,7 +116,7 @@ pub fn assemble_verified(
     if chunks.len() != manifest.chunks.len() {
         return Err(crate::failures::Failure::invalid_harness("verified payload count does not match manifest"));
     }
-    let manifest_chunk_size = usize::try_from(manifest.chunk_size)
+    let manifest_chunk_size = usize::try_from(manifest.chunk_size_bytes)
         .map_err(|_| crate::failures::Failure::invalid_harness("manifest chunk size does not fit usize"))?;
     let mut bytes = Vec::new();
     for (position, (descriptor, payload)) in manifest.chunks.iter().zip(chunks).enumerate() {
@@ -125,7 +125,7 @@ pub fn assemble_verified(
         }
         let payload_length = u64::try_from(payload.bytes.len())
             .map_err(|_| crate::failures::Failure::invalid_harness("verified payload length does not fit u64"))?;
-        if payload_length != descriptor.length
+        if payload_length != descriptor.length_bytes
             || crate::blocks::hash_chunk(&payload.bytes, manifest_chunk_size) != descriptor.chunk_ref
         {
             return Err(crate::failures::Failure::invalid_harness(
@@ -134,7 +134,7 @@ pub fn assemble_verified(
         }
         bytes.extend_from_slice(&payload.bytes);
     }
-    if u64::try_from(bytes.len()).ok() != Some(manifest.total_length) {
+    if u64::try_from(bytes.len()).ok() != Some(manifest.total_length_bytes) {
         return Err(crate::failures::Failure::invalid_harness("assembled content length does not match manifest"));
     }
     Ok(bytes)
@@ -180,9 +180,9 @@ fn expected_shape(
             let refs = required_chunks_for_range(manifest, range).map_err(|issue| {
                 crate::failures::Failure::invalid_harness(format!("content range denied: {issue:?}"))
             })?;
-            Ok((range.length, refs.len()))
+            Ok((range.length_bytes, refs.len()))
         }
-        None => Ok((manifest.total_length, manifest.chunks.len())),
+        None => Ok((manifest.total_length_bytes, manifest.chunks.len())),
     }
 }
 

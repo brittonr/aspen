@@ -60,7 +60,7 @@ pub(super) fn scheduler_state_value(
     Ok(molten_preserves_shell::record("fabric-time-scheduler-state-v2", vec![
         field("profile-contract-ref", molten_preserves_shell::string(&state.profile_ref)),
         field("generation", molten_preserves_shell::u64_value(state.generation)),
-        field("terminal-retention-limit", molten_preserves_shell::u64_value(state.terminal_retention_limit)),
+        field("terminal-retention-limit", molten_preserves_shell::u64_value(state.terminal_retention_cap)),
         field("highest-occurrence-sequence", molten_preserves_shell::u64_value(state.highest_occurrence_sequence)),
         field("next-enqueue-sequence", molten_preserves_shell::u64_value(state.next_enqueue_sequence)),
         field("choice-sequence", molten_preserves_shell::u64_value(state.choice_sequence)),

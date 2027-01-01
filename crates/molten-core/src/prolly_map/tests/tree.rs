@@ -63,8 +63,8 @@ fn chosen_key_pressure_never_exceeds_the_forced_bound() {
     );
 
     for item in entries() {
-        let encoded_size = profile.max_node_bytes;
-        assert!(boundary_decision(&profile, &item.key, encoded_size).expect("forced boundary"));
+        let encoded_bytes = profile.max_node_bytes;
+        assert!(boundary_decision(&profile, &item.key, encoded_bytes).expect("forced boundary"));
     }
 }
 
@@ -139,18 +139,18 @@ fn malformed_duplicate_overlap_missing_and_tampered_nodes_fail() {
 /// recursion emits them, driven by an explicit stack of `(depth, next index)` frames.
 fn collect_permutations(items: &mut [SemanticEntry], start: usize, output: &mut Vec<Vec<SemanticEntry>>) {
     assert!(items.len() <= PROPERTY_ENTRY_COUNT);
-    let length = items.len();
-    let mut frames = Vec::with_capacity(length + 1);
+    let item_count = items.len();
+    let mut frames = Vec::with_capacity(item_count + 1);
     frames.push((start, start));
     while let Some((depth, next)) = frames.pop() {
-        if depth == length {
+        if depth == item_count {
             output.push(items.to_vec());
             continue;
         }
         if next > depth {
             items.swap(depth, next - 1);
         }
-        if next < length {
+        if next < item_count {
             items.swap(depth, next);
             frames.push((depth, next + 1));
             frames.push((depth + 1, depth + 1));

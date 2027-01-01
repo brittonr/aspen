@@ -47,7 +47,7 @@ fn protocol(group: &crate::fabric_consistency::Group) -> crate::fabric_transport
         extension_id: group.extension_id.clone(),
         service_id: group.service_id.clone(),
         generation: group.service_generation,
-        listener_limit: 1,
+        max_listeners: 1,
         requested_capabilities: vec![
             crate::fabric_transport::TransportCapability::BidirectionalStreams,
             crate::fabric_transport::TransportCapability::UnidirectionalStreams,

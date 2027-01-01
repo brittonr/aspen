@@ -129,9 +129,9 @@ pub fn preflight(bytes: &[u8], maximum_tokens: u64) -> Result<(), PreflightDenie
 
 /// Skips one length-prefixed atom payload and returns the position after it.
 fn skip_atom_payload(bytes: &[u8], position: usize) -> Result<usize, PreflightDenied> {
-    let (length, after_length) = read_varint(bytes, position)?;
-    let length = usize::try_from(length).map_err(|_| PreflightDenied)?;
-    let end = after_length.checked_add(length).ok_or(PreflightDenied)?;
+    let (raw_bytes, after_length) = read_varint(bytes, position)?;
+    let payload_bytes = usize::try_from(raw_bytes).map_err(|_| PreflightDenied)?;
+    let end = after_length.checked_add(payload_bytes).ok_or(PreflightDenied)?;
     if end > bytes.len() {
         return Err(PreflightDenied);
     }

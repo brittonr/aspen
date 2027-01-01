@@ -10,9 +10,9 @@ use crate::no_std_prelude::*;
 #[cfg(feature = "std")]
 mod props;
 
-fn mesh_bounds(capacity: u32, bidi: u32, uni: u32, inflight: u32) -> MeshPoolBounds {
+fn mesh_bounds(max_peers: u32, bidi: u32, uni: u32, inflight: u32) -> MeshPoolBounds {
     MeshPoolBounds {
-        capacity: PeerPoolCapacity::new(capacity).expect("valid capacity"),
+        capacity: PeerPoolCapacity::new(max_peers).expect("valid capacity"),
         stream_budget: StreamBudget {
             max_bidi_streams: BidiStreamLimit::new(bidi).expect("valid bidi"),
             max_uni_streams: UniStreamLimit::new(uni).expect("valid uni"),

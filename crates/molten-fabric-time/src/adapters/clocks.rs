@@ -203,7 +203,7 @@ fn process_supervision_profile() -> super::TimeProfileDescriptor {
         profile_ref: molten_preserves_shell::content_ref_from_bytes(PROCESS_SUPERVISION_PROFILE_ID.as_bytes()),
         kind: super::TimeProfileKind::Live,
         supported_domains: super::REQUIRED_TIME_DOMAINS.to_vec(),
-        max_duration_ticks: PROCESS_SUPERVISION_MAX_TICKS,
+        max_span_ticks: PROCESS_SUPERVISION_MAX_TICKS,
         max_uncertainty_ticks: PROCESS_SUPERVISION_UNIT_BOUND,
         max_timers: PROCESS_SUPERVISION_UNIT_BOUND,
         max_runnables: PROCESS_SUPERVISION_UNIT_BOUND,

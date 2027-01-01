@@ -118,7 +118,7 @@ fn update_bounds(hasher: &mut blake3::Hasher, bounds: &PerfBounds) {
     update_number(hasher, bounds.max_references);
     update_number(hasher, bounds.max_keys);
     update_number(hasher, bounds.max_conflicts);
-    update_number(hasher, bounds.max_duration_nanoseconds);
+    update_number(hasher, bounds.max_duration_ns);
     update_number(hasher, bounds.max_peak_memory_bytes);
 }
 
@@ -138,8 +138,8 @@ fn update_snapshot(hasher: &mut blake3::Hasher, snapshot: Option<&PerfSnapshotBi
 }
 
 fn update_text(hasher: &mut blake3::Hasher, value: &str) -> Result<(), PerfIssue> {
-    let length = u64::try_from(value.len()).map_err(|_| PerfIssue::InvalidReference("identity_length"))?;
-    update_number(hasher, length);
+    let len_bytes = u64::try_from(value.len()).map_err(|_| PerfIssue::InvalidReference("identity_length"))?;
+    update_number(hasher, len_bytes);
     hasher.update(value.as_bytes());
     Ok(())
 }

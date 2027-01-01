@@ -129,19 +129,19 @@ pub fn admit_system_extension_manifest(
     context: SystemExtensionAdmissionContext<'_>,
 ) -> Result<AdmittedSystemExtensionManifest, Vec<ManifestIssue>> {
     let mut issues = Vec::new();
-    super::checks::validate_manifest_identity(input, &mut issues);
-    let callbacks = super::checks::validate_callbacks(input, &mut issues);
-    super::checks::validate_tier(context.tier_admission, &mut issues);
-    super::checks::validate_profile(input, context.admitted_execution_profiles, &mut issues);
-    super::checks::validate_refs(input, &mut issues);
-    super::checks::validate_state(input, &mut issues);
-    super::checks::validate_non_claims(input, &mut issues);
+    super::governance::checks::validate_manifest_identity(input, &mut issues);
+    let callbacks = super::governance::checks::validate_callbacks(input, &mut issues);
+    super::governance::checks::validate_tier(context.tier_admission, &mut issues);
+    super::governance::checks::validate_profile(input, context.admitted_execution_profiles, &mut issues);
+    super::governance::checks::validate_refs(input, &mut issues);
+    super::governance::checks::validate_state(input, &mut issues);
+    super::governance::checks::validate_non_claims(input, &mut issues);
     issues.extend(super::validate_resource_envelope(&input.resources).into_iter().map(ManifestIssue::Resource));
     if let Some(group) = &input.recovery_group {
         // r[impl molten.system_extension.recovery_groups]
         issues.extend(super::validate_recovery_group(group).into_iter().map(ManifestIssue::RecoveryGroup));
     }
-    let (required_bindings, optional_bindings) = super::checks::validate_ports(input, context, &mut issues);
+    let (required_bindings, optional_bindings) = super::governance::checks::validate_ports(input, context, &mut issues);
     if !issues.is_empty() {
         return Err(issues);
     }

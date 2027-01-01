@@ -142,7 +142,7 @@ pub(super) fn protocol() -> crate::fabric_transport::ProtocolDescriptor {
         extension_id: "qualification-transport-extension".to_string(),
         service_id: "qualification-transport-service".to_string(),
         generation: super::GENERATION,
-        listener_limit: 1,
+        max_listeners: 1,
         requested_capabilities: vec![
             crate::fabric_transport::TransportCapability::BidirectionalStreams,
             crate::fabric_transport::TransportCapability::UnidirectionalStreams,

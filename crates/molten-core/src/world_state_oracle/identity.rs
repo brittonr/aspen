@@ -166,8 +166,8 @@ fn push_optional(bytes: &mut Vec<u8>, value: Option<&str>) {
 
 pub(super) fn push_length(bytes: &mut Vec<u8>, value: usize) {
     let native = value.to_be_bytes();
-    let padding_length = usize::saturating_sub(CANONICAL_LENGTH_BYTES, native.len());
+    let padding_bytes = usize::saturating_sub(CANONICAL_LENGTH_BYTES, native.len());
     let padding = [0_u8; CANONICAL_LENGTH_BYTES];
-    bytes.extend_from_slice(&padding[..padding_length]);
+    bytes.extend_from_slice(&padding[..padding_bytes]);
     bytes.extend_from_slice(&native);
 }

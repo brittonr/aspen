@@ -114,65 +114,73 @@ pub struct DurableTransition {
     pub reconciliation_required: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OrderedScanRequest {
-    pub start_inclusive: Option<Vec<u8>>,
-    pub end_exclusive: Option<Vec<u8>>,
-    pub limit: u64,
-}
+mod queries {
+    use super::*;
+    #[cfg(not(any(feature = "std", test)))]
+    #[allow(unused_imports)]
+    use crate::no_std_prelude::*;
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct OrderedScanRequest {
+        pub start_inclusive: Option<Vec<u8>>,
+        pub end_exclusive: Option<Vec<u8>>,
+        pub max_entries: u64,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OrderedScanPage {
-    pub entries: Vec<(Vec<u8>, VersionedValue)>,
-    pub continuation: Option<Vec<u8>>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct OrderedScanPage {
+        pub entries: Vec<(Vec<u8>, VersionedValue)>,
+        pub continuation: Option<Vec<u8>>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LogScanPage {
-    pub records: Vec<LogRecord>,
-    pub continuation: Option<u64>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LogScanPage {
+        pub records: Vec<LogRecord>,
+        pub continuation: Option<u64>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CheckpointRestorePlan {
-    pub snapshot: SnapshotRecord,
-    pub target_generation: u64,
-    pub restored_state_ref: String,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct CheckpointRestorePlan {
+        pub snapshot: SnapshotRecord,
+        pub target_generation: u64,
+        pub restored_state_ref: String,
+    }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum RecoveryDisposition {
-    Admit,
-    RepairRequired,
-    QuarantineRequired,
-    Deny,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum RecoveryDisposition {
+        Admit,
+        RepairRequired,
+        QuarantineRequired,
+        Deny,
+    }
 
-impl RecoveryDisposition {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Admit => "admit",
-            Self::RepairRequired => "repair-required",
-            Self::QuarantineRequired => "quarantine-required",
-            Self::Deny => "deny",
+    impl RecoveryDisposition {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Admit => "admit",
+                Self::RepairRequired => "repair-required",
+                Self::QuarantineRequired => "quarantine-required",
+                Self::Deny => "deny",
+            }
         }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct RecoveryInventory {
+        pub active_generation: u64,
+        pub expected_schema_ref: String,
+        pub permit_repair: bool,
+        pub permit_quarantine: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct RecoveryDecision {
+        pub disposition: RecoveryDisposition,
+        pub diagnostics: Vec<DurabilityIssue>,
+        pub durable_log_tail: Option<u64>,
+        pub snapshot_count: u64,
+        pub unresolved_effect_count: u64,
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecoveryInventory {
-    pub active_generation: u64,
-    pub expected_schema_ref: String,
-    pub permit_repair: bool,
-    pub permit_quarantine: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecoveryDecision {
-    pub disposition: RecoveryDisposition,
-    pub diagnostics: Vec<DurabilityIssue>,
-    pub durable_log_tail: Option<u64>,
-    pub snapshot_count: u64,
-    pub unresolved_effect_count: u64,
-}
+pub use queries::*;

@@ -76,8 +76,8 @@ struct CachedNode {
 /// A bounded cache of verified, decoded immutable nodes.
 #[derive(Debug, Clone)]
 pub struct DecodedNodeMemo {
-    probation_capacity: usize,
-    protected_capacity: usize,
+    max_probation_entries: usize,
+    max_protected_entries: usize,
     retained: u32,
     entries: alloc::collections::BTreeMap<DecodedNodeKey, CachedNode>,
     probation: alloc::collections::BTreeMap<u64, DecodedNodeKey>,
@@ -87,8 +87,8 @@ pub struct DecodedNodeMemo {
 }
 
 /// Clamp one admitted segment capacity to the cache bound.
-fn segment_capacity(capacity: u32) -> usize {
-    match usize::try_from(capacity) {
+fn segment_bound(max_entries: u32) -> usize {
+    match usize::try_from(max_entries) {
         Ok(value) => value.min(MAX_DECODED_NODE_CACHE_SEGMENT),
         Err(_) => MAX_DECODED_NODE_CACHE_SEGMENT,
     }
@@ -96,10 +96,10 @@ fn segment_capacity(capacity: u32) -> usize {
 
 impl DecodedNodeMemo {
     /// A cache with the given segment capacities, each clamped to the bound.
-    pub fn new(probation_capacity: u32, protected_capacity: u32) -> Self {
+    pub fn new(max_probation_entries: u32, max_protected_entries: u32) -> Self {
         Self {
-            probation_capacity: segment_capacity(probation_capacity),
-            protected_capacity: segment_capacity(protected_capacity),
+            max_probation_entries: segment_bound(max_probation_entries),
+            max_protected_entries: segment_bound(max_protected_entries),
             retained: 0,
             entries: alloc::collections::BTreeMap::new(),
             probation: alloc::collections::BTreeMap::new(),
@@ -165,7 +165,7 @@ impl DecodedNodeMemo {
         self.tick = self.tick.saturating_add(1);
         let new_tick = self.tick;
         match segment {
-            Segment::Probation if self.protected_capacity > 0 => {
+            Segment::Probation if self.max_protected_entries > 0 => {
                 self.probation.remove(&old_tick);
                 self.protected.insert(new_tick, key.clone());
                 self.set_position(key, new_tick, Segment::Protected);
@@ -191,7 +191,7 @@ impl DecodedNodeMemo {
     /// An existing entry under the key is never replaced: cached contents are
     /// immutable under their reference.
     pub fn insert(&mut self, key: DecodedNodeKey, bytes: Vec<u8>, node: MerklePage) {
-        if self.probation_capacity == 0 || self.entries.contains_key(&key) {
+        if self.max_probation_entries == 0 || self.entries.contains_key(&key) {
             return;
         }
         self.tick = self.tick.saturating_add(1);
@@ -215,7 +215,7 @@ impl DecodedNodeMemo {
     }
 
     fn demote_protected_overflow(&mut self) {
-        while self.protected.len() > self.protected_capacity {
+        while self.protected.len() > self.max_protected_entries {
             let Some((_, key)) = self.protected.pop_first() else {
                 break;
             };
@@ -228,7 +228,7 @@ impl DecodedNodeMemo {
     }
 
     fn evict_probation_overflow(&mut self) {
-        while self.probation.len() > self.probation_capacity {
+        while self.probation.len() > self.max_probation_entries {
             let Some((_, key)) = self.probation.pop_first() else {
                 break;
             };

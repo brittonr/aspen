@@ -159,13 +159,13 @@ fn decode_until_end(bytes: &[u8], cursor: &mut usize) -> Option<Vec<molten_core:
 }
 
 fn decode_atom<'a>(bytes: &'a [u8], cursor: &mut usize) -> Option<&'a [u8]> {
-    let mut length = 0_usize;
+    let mut len_bytes = 0_usize;
     let mut shift = 0_u32;
     loop {
         let byte = *bytes.get(*cursor)?;
         *cursor = (*cursor).saturating_add(1);
         let payload = usize::from(byte & VARINT_PAYLOAD_MASK);
-        length |= payload.checked_shl(shift)?;
+        len_bytes |= payload.checked_shl(shift)?;
         if byte & VARINT_CONTINUATION == 0 {
             // A zero final group after other groups is a non-minimal varint.
             if shift > 0 && payload == 0 {
@@ -175,7 +175,7 @@ fn decode_atom<'a>(bytes: &'a [u8], cursor: &mut usize) -> Option<&'a [u8]> {
         }
         shift = shift.saturating_add(VARINT_PAYLOAD_BITS);
     }
-    let end = cursor.checked_add(length)?;
+    let end = cursor.checked_add(len_bytes)?;
     let payload = bytes.get(*cursor..end)?;
     *cursor = end;
     Some(payload)

@@ -4,10 +4,12 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub const DIRECT_LAN_STREAM_PROFILE: &str = "molten-iroh-direct-lan-stream-v1";
-pub const MAX_DIRECT_FRAME_BYTES: u64 = 1_048_576;
-pub const MAX_DIRECT_BUFFERED_BYTES: u64 = 67_108_864;
-pub const MAX_DIRECT_DEADLINE_MS: u64 = 300_000;
+mod bounds {
+    pub const DIRECT_LAN_STREAM_PROFILE: &str = "molten-iroh-direct-lan-stream-v1";
+    pub const MAX_DIRECT_FRAME_BYTES: u64 = 1_048_576;
+    pub const MAX_DIRECT_BUFFERED_BYTES: u64 = 67_108_864;
+    pub const MAX_DIRECT_DEADLINE_MS: u64 = 300_000;
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DirectStreamBounds {
@@ -221,3 +223,5 @@ impl DirectStreamPath {
         }
     }
 }
+
+pub use bounds::*;

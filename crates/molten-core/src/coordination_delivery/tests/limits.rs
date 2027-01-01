@@ -52,7 +52,7 @@ fn status_is_bounded_and_never_renders_payloads() {
     let evidence_refs = vec![reference('8')];
     let status = project_dispatch_phase(&claimed_state, &PhaseProjectionInput {
         policy: &policy,
-        requested_limit: STATUS_LIMIT,
+        requested_max_items: STATUS_LIMIT,
         resource_refs: &resource_refs,
         evidence_refs: &evidence_refs,
     })
@@ -71,7 +71,7 @@ fn status_is_bounded_and_never_renders_payloads() {
     let retry = transition(&manifest, &policy, &claimed_state, &nack);
     let retry_status = project_dispatch_phase(&retry.next_state, &PhaseProjectionInput {
         policy: &policy,
-        requested_limit: STATUS_LIMIT,
+        requested_max_items: STATUS_LIMIT,
         resource_refs: &resource_refs,
         evidence_refs: &evidence_refs,
     })
@@ -83,7 +83,7 @@ fn status_is_bounded_and_never_renders_payloads() {
     assert_eq!(
         project_dispatch_phase(&claimed_state, &PhaseProjectionInput {
             policy: &policy,
-            requested_limit: 0,
+            requested_max_items: 0,
             resource_refs: &status.resource_refs,
             evidence_refs: &status.evidence_refs,
         },),

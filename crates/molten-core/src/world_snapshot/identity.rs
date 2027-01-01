@@ -60,14 +60,14 @@ pub fn identify_checkpoint_artifact(
             maximum: super::MAX_SNAPSHOT_CANONICAL_BYTES,
         });
     }
-    let length =
+    let len_bytes =
         u64::try_from(canonical_preserves_bytes.len()).map_err(|_| CheckpointDigestIssue::ByteLengthOverflow)?;
     let mut hasher = blake3::Hasher::new_derive_key(kind.context());
     hasher.update(SNAPSHOT_FRAME_VERSION);
     hasher.update(FRAME_SEPARATOR);
     hasher.update(kind.tag());
     hasher.update(FRAME_SEPARATOR);
-    hasher.update(&length.to_be_bytes());
+    hasher.update(&len_bytes.to_be_bytes());
     hasher.update(canonical_preserves_bytes);
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }

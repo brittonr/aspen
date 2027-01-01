@@ -1,66 +1,70 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-pub const MAX_FEDERATION_ENTRIES: usize = 4096;
-pub const MAX_FEDERATION_PEERS: usize = 256;
+mod catalog {
+    #[cfg(not(any(feature = "std", test)))]
+    #[allow(unused_imports)]
+    use crate::no_std_prelude::*;
+    pub const MAX_FEDERATION_ENTRIES: usize = 4096;
+    pub const MAX_FEDERATION_PEERS: usize = 256;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum RecordPurpose {
-    Announcement,
-    Inventory,
-    Delegate,
-    Request,
-    Response,
-    Receipt,
-}
-impl RecordPurpose {
-    pub const fn domain(self) -> &'static str {
-        match self {
-            Self::Announcement => "molten.federation.announcement.v1",
-            Self::Inventory => "molten.federation.inventory.v1",
-            Self::Delegate => "molten.federation.delegate.v1",
-            Self::Request => "molten.federation.request.v1",
-            Self::Response => "molten.federation.response.v1",
-            Self::Receipt => "molten.federation.receipt.v1",
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum RecordPurpose {
+        Announcement,
+        Inventory,
+        Delegate,
+        Request,
+        Response,
+        Receipt,
+    }
+    impl RecordPurpose {
+        pub const fn domain(self) -> &'static str {
+            match self {
+                Self::Announcement => "molten.federation.announcement.v1",
+                Self::Inventory => "molten.federation.inventory.v1",
+                Self::Delegate => "molten.federation.delegate.v1",
+                Self::Request => "molten.federation.request.v1",
+                Self::Response => "molten.federation.response.v1",
+                Self::Receipt => "molten.federation.receipt.v1",
+            }
         }
     }
-}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LocatorSource {
-    Static,
-    Endpoint,
-    Gossip,
-    Tracker,
-    Dht,
-    Pkarr,
-    Probe,
-    Catalog,
-}
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum LocatorSource {
+        Static,
+        Endpoint,
+        Gossip,
+        Tracker,
+        Dht,
+        Pkarr,
+        Probe,
+        Catalog,
+    }
 
-/// Observations locate candidates only; none are admission evidence.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PeerHint {
-    pub peer_ref: String,
-    pub signer_ref: String,
-    pub source: LocatorSource,
-    pub observed_at: u64,
-    pub expires_at: u64,
-    pub available: bool,
-}
+    /// Observations locate candidates only; none are admission evidence.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct PeerHint {
+        pub peer_ref: String,
+        pub signer_ref: String,
+        pub source: LocatorSource,
+        pub observed_at: u64,
+        pub expires_at: u64,
+        pub available: bool,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InventoryEntry {
-    pub name: String,
-    pub head_ref: String,
-    pub ancestry_ref: String,
-    pub policy_ref: String,
-    pub bytes: u64,
-    pub dag_nodes: u64,
-    pub chunks: u64,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct InventoryEntry {
+        pub name: String,
+        pub head_ref: String,
+        pub ancestry_ref: String,
+        pub policy_ref: String,
+        pub bytes: u64,
+        pub dag_nodes: u64,
+        pub chunks: u64,
+    }
 }
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullBounds {
     pub inventory_entries: usize,
@@ -69,7 +73,7 @@ pub struct PullBounds {
     pub dag_nodes: u64,
     pub content_chunks: u64,
     pub concurrent_sessions: usize,
-    pub query_interval: u64,
+    pub query_cadence_ticks: u64,
     pub freshness: u64,
     pub session_ticks: u64,
     pub retries: u32,
@@ -165,3 +169,5 @@ pub struct ResourceHistory {
     pub dag_nodes: u64,
     pub chunks: u64,
 }
+
+pub use catalog::*;

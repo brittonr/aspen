@@ -78,7 +78,7 @@ pub(super) fn protocol() -> ProtocolDescriptor {
         extension_id: "cross-process-extension".to_string(),
         service_id: "cross-process-service".to_string(),
         generation: GENERATION,
-        listener_limit: 1,
+        max_listeners: 1,
         requested_capabilities: vec![
             TransportCapability::BidirectionalStreams,
             TransportCapability::UnidirectionalStreams,
