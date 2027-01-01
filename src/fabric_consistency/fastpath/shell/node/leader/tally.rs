@@ -4,8 +4,8 @@
 
 type Ledger = molten_fastpath_core::acceleration::ledger::EvidencePayload;
 
-fn record<D, B, R>(node: &mut super::super::FastPathNode<D, B, R>, payload: Ledger) {
-    node.effects.push(super::super::NodeEffect::Evidence(Box::new(payload)));
+fn record<D, B, R>(node: &mut super::super::FastPathReplica<D, B, R>, payload: Ledger) {
+    node.effects.push(super::super::FastPathEffect::Evidence(Box::new(payload)));
 }
 
 /// Close the current view: flush its commit range and fallback counts, and end leadership.
@@ -15,7 +15,7 @@ pub(in super::super) fn close_view<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
 ) {
     let tally = std::mem::take(&mut node.tally);
     let acceleration_view = node.log.scope().acceleration_view;
@@ -53,7 +53,7 @@ pub(in super::super) fn record_recovery<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     planned: &super::recover::Planned,
     marker_index: u64,
 ) {

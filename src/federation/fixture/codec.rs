@@ -3,15 +3,15 @@ use super::*;
 pub(super) fn parse_inventory_payload(value: &IoValue) -> Result<(String, Vec<Resource>, Vec<Delegate>)> {
     let fields = value
         .collect_simple_record("federation-inventory-payload", Some(4))
-        .ok_or_else(|| MoltenError::invalid_harness("expected federation inventory payload"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected federation inventory payload"))?;
     let peer = record_string(&fields[0], "peer")?;
     let resources_field = value_to_iovalue(&fields[1]);
     let resources_record = resources_field
         .collect_simple_record("resources", Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness("expected federation inventory resources"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected federation inventory resources"))?;
     let resource_values = resources_record[0]
         .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness("federation inventory resources must be a sequence"))?;
+        .ok_or_else(|| Failure::invalid_harness("federation inventory resources must be a sequence"))?;
     let resources = resource_values
         .iter()
         .map(|resource| parse_resource(&value_to_iovalue(resource)))
@@ -19,10 +19,10 @@ pub(super) fn parse_inventory_payload(value: &IoValue) -> Result<(String, Vec<Re
     let delegates_field = value_to_iovalue(&fields[2]);
     let delegates_record = delegates_field
         .collect_simple_record("delegates", Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness("expected federation inventory delegates"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected federation inventory delegates"))?;
     let delegate_values = delegates_record[0]
         .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness("federation inventory delegates must be a sequence"))?;
+        .ok_or_else(|| Failure::invalid_harness("federation inventory delegates must be a sequence"))?;
     let delegates = delegate_values
         .iter()
         .map(|delegate| parse_delegate_unverified(&value_to_iovalue(delegate)))
@@ -35,7 +35,7 @@ pub(super) fn parse_inventory_payload(value: &IoValue) -> Result<(String, Vec<Re
 pub(super) fn parse_resource(value: &IoValue) -> Result<Resource> {
     let fields = value
         .collect_simple_record("federated-resource", Some(5))
-        .ok_or_else(|| MoltenError::invalid_harness("expected federated resource"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected federated resource"))?;
     let resource = Resource::new(
         record_string(&fields[0], "type")?,
         record_string(&fields[1], "ref")?,
@@ -55,10 +55,10 @@ pub(super) fn signature_record(
     key: &str,
 ) -> Result<IoValue> {
     if signer.trim().is_empty() {
-        return Err(MoltenError::invalid_harness("federation signer must not be empty"));
+        return Err(Failure::invalid_harness("federation signer must not be empty"));
     }
     if trust_root.trim().is_empty() {
-        return Err(MoltenError::invalid_harness("federation trust root must not be empty"));
+        return Err(Failure::invalid_harness("federation trust root must not be empty"));
     }
     Ok(record("signature", vec![
         record("signer", vec![string(signer)]),
@@ -79,28 +79,28 @@ pub(super) fn verify_signature_record(
     let value = value_to_iovalue(value);
     let fields = value
         .collect_simple_record("signature", Some(5))
-        .ok_or_else(|| MoltenError::invalid_harness("expected federation signature"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected federation signature"))?;
     let signer = record_string(&fields[0], "signer")?;
     let actual_purpose = record_string(&fields[1], "purpose")?;
     if actual_purpose != purpose {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "federation signature purpose {actual_purpose} does not match {purpose}"
         )));
     }
     let actual_trust_root = record_string(&fields[2], "trust-root")?;
     if actual_trust_root != trust_root {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "federation signature trust root {actual_trust_root} does not match {trust_root}"
         )));
     }
     let algorithm = record_string(&fields[3], "algorithm")?;
     if algorithm != SIGNATURE_ALGORITHM {
-        return Err(MoltenError::invalid_harness(format!("unsupported federation signature algorithm {algorithm}")));
+        return Err(Failure::invalid_harness(format!("unsupported federation signature algorithm {algorithm}")));
     }
     let signature = record_string(&fields[4], "value")?;
     let expected = signature_for(payload, &signer, purpose, &actual_trust_root, key)?;
     if signature != expected {
-        return Err(MoltenError::invalid_harness("federation signature verification failed"));
+        return Err(Failure::invalid_harness("federation signature verification failed"));
     }
     Ok((signer, actual_trust_root))
 }
@@ -125,7 +125,7 @@ pub(super) fn validate_resource(resource: &Resource) -> Result<()> {
         &resource.source_peer,
     ];
     if required.iter().any(|field| field.trim().is_empty()) {
-        return Err(MoltenError::invalid_harness("federated resource fields must not be empty"));
+        return Err(Failure::invalid_harness("federated resource fields must not be empty"));
     }
     require_ref(&resource.resource_ref, "federated resource ref")
 }
@@ -143,21 +143,7 @@ pub(super) fn require_ref(reference: &str, field: &str) -> Result<()> {
 }
 
 pub(super) fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
-    let value = value_to_iovalue(value);
-    let record = value
-        .collect_simple_record(label, Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...>")))?;
-    let values = record[0]
-        .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected sequence for {label}")))?;
-    values
-        .iter()
-        .map(|value| {
-            let reference = required_string(value, label)?;
-            require_ref(&reference, label)?;
-            Ok(reference)
-        })
-        .collect()
+    crate::credential::storage::parse_ref_sequence(value, label)
 }
 
 pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
@@ -172,29 +158,21 @@ pub(super) fn record_value(value: &Value<IoValue>, label: &str) -> Result<IoValu
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...>")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected <{label} ...>")))?;
     Ok(value_to_iovalue(&record[0]))
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
-    let value = value_to_iovalue(value);
-    let record = value
-        .collect_simple_record(label, Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...>")))?;
-    required_string(&record[0], label)
+    crate::credential::storage::record_string(value, label)
 }
 
 pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
     crate::codec::require_expected_schema(value, expected, field)
 }
 
-pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
-    crate::codec::required_string_field(value, field)
-}
-
 pub(super) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()> {
     if count > maximum {
-        Err(MoltenError::invalid_harness(format!("{label} count {count} exceeds maximum {maximum}")))
+        Err(Failure::invalid_harness(format!("{label} count {count} exceeds maximum {maximum}")))
     } else {
         Ok(())
     }

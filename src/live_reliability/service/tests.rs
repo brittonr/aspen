@@ -2,15 +2,15 @@ fn reference(label: &str) -> String {
     crate::codec::canonical_hash(&crate::codec::record("registry-unit-input", vec![crate::codec::string(label)]))
         .expect("canonical identity")
 }
-fn registry() -> super::setup::registry::Registry {
-    super::setup::registry::Registry::new(super::setup::registry::RegistryAdmission {
+fn registry() -> super::setup::registry::Catalog {
+    super::setup::registry::Catalog::new(super::setup::registry::CatalogAdmission {
         object_key: "services/example".into(),
         command_schema_ref: reference("schema"),
         endpoints: std::collections::BTreeMap::from([(1, reference("endpoint-one")), (2, reference("endpoint-two"))]),
     })
     .expect("admitted corpus")
 }
-fn command(registry: &super::setup::registry::Registry, value: i64) -> crate::fabric_consistency::raft::Command {
+fn command(registry: &super::setup::registry::Catalog, value: i64) -> crate::fabric_consistency::raft::Command {
     crate::fabric_consistency::raft::Command {
         request_ref: reference(&format!("write-{value}")),
         command_ref: registry.command(value).expect("admitted command"),
@@ -89,7 +89,7 @@ fn invalid_commit_batch_and_snapshot_do_not_partially_mutate_registry() {
 fn distinct_integers_cannot_alias_one_endpoint_state() {
     let endpoint = reference("same-endpoint");
     assert!(
-        super::setup::registry::Registry::new(super::setup::registry::RegistryAdmission {
+        super::setup::registry::Catalog::new(super::setup::registry::CatalogAdmission {
             object_key: "services/example".into(),
             command_schema_ref: reference("schema"),
             endpoints: std::collections::BTreeMap::from([(1, endpoint.clone()), (2, endpoint)]),

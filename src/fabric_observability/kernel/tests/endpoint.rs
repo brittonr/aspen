@@ -76,11 +76,17 @@ fn substituted_bytes_spend_read_capability() {
     let decoded = decode_ebpf_window(&replacement, adapter.max_bytes as u64).unwrap();
     admit_ebpf_window(&adapter, &decoded, window.generation, 10).expect("otherwise valid same-cohort window");
     root.write(&leaf, &replacement).unwrap();
-    assert!(matches!(reader.poll(10, false), Err(EbpfEndpointFailure::Admission(EbpfIssue::Binding))));
+    assert!(matches!(
+        reader.poll(10, PollControl::Active),
+        Err(EbpfEndpointFailure::Admission(EbpfIssue::Binding))
+    ));
 
     root.write(&leaf, &admitted).unwrap();
-    assert!(matches!(reader.poll(10, false), Err(EbpfEndpointFailure::Read(EbpfReadFailure::Closed))));
-    let readback = open().poll(10, false).expect("fresh capability over the exact bytes");
+    assert!(matches!(
+        reader.poll(10, PollControl::Active),
+        Err(EbpfEndpointFailure::Read(EbpfReadFailure::Closed))
+    ));
+    let readback = open().poll(10, PollControl::Active).expect("fresh capability over the exact bytes");
     assert_eq!(readback.wire_ref, selected);
     assert_eq!(readback.endpoint_ref, canonical_ebpf_window_ref(&window).unwrap());
 }
@@ -103,10 +109,16 @@ fn missing_window_spends_read_capability() {
         .unwrap()
     };
     let mut reader = open();
-    assert!(matches!(reader.poll(10, false), Err(EbpfEndpointFailure::Read(EbpfReadFailure::Missing))));
+    assert!(matches!(
+        reader.poll(10, PollControl::Active),
+        Err(EbpfEndpointFailure::Read(EbpfReadFailure::Missing))
+    ));
     root.write(&leaf, &bytes).unwrap();
-    assert!(matches!(reader.poll(10, false), Err(EbpfEndpointFailure::Read(EbpfReadFailure::Closed))));
-    assert_eq!(open().poll(10, false).expect("new read capability").wire_ref, selected);
+    assert!(matches!(
+        reader.poll(10, PollControl::Active),
+        Err(EbpfEndpointFailure::Read(EbpfReadFailure::Closed))
+    ));
+    assert_eq!(open().poll(10, PollControl::Active).expect("new read capability").wire_ref, selected);
 }
 
 // r[verify linux_ebpf_observability.failure]
@@ -166,7 +178,10 @@ fn wire_allowance_must_fit_queue_budget() {
             content_ref: None,
         })
     };
-    let at_bound = open(&profile).unwrap().poll(window.end, false).expect("exact wire budget is admitted");
+    let at_bound = open(&profile)
+        .unwrap()
+        .poll(window.end, PollControl::Active)
+        .expect("exact wire budget is admitted");
     assert_eq!(at_bound.window.encoded_bytes, bytes.len());
 
     profile.bounds.max_queued_bytes -= 1;

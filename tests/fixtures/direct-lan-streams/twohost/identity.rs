@@ -52,7 +52,7 @@ pub fn observe(secret_path: &std::path::Path) -> TestResult<HostObservation> {
 }
 
 /// Child role: reports this host's observation into its explicit role root.
-pub fn run_role(config: &config::RoleConfig) -> TestResult {
+pub fn run_role(config: &config::RoleSpec) -> TestResult {
     let secret_path = config.secret_path.as_deref().ok_or("identity role needs its host's explicit secret path")?;
     atomic_value(&config.root.join(FILE), &observe(secret_path)?.value())
 }

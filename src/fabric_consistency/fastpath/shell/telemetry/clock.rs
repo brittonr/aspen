@@ -7,18 +7,18 @@
 //! microseconds.
 
 #[derive(Clone, Copy)]
-pub struct FastPathClock {
+pub struct FastPathTicker {
     clock: fn() -> std::time::Instant,
     origin: std::time::Instant,
 }
 
-impl std::fmt::Debug for FastPathClock {
+impl std::fmt::Debug for FastPathTicker {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("FastPathClock").field("origin", &self.origin).finish_non_exhaustive()
+        formatter.debug_struct("FastPathTicker").field("origin", &self.origin).finish_non_exhaustive()
     }
 }
 
-impl FastPathClock {
+impl FastPathTicker {
     /// A time port over `clock`, whose tick zero is now.
     pub fn new(clock: fn() -> std::time::Instant) -> Self {
         Self { clock, origin: clock() }

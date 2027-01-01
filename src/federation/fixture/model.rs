@@ -1,6 +1,6 @@
 pub(super) type BtreeSet<T> = std::collections::BTreeSet<T>;
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Failure = crate::failures::Failure;
 pub(super) type Path = std::path::Path;
 pub(super) type Result<T> = crate::failures::Result<T>;
 pub(super) type RuntimeAssertion = crate::engine::RuntimeAssertion;

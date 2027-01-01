@@ -61,7 +61,7 @@ fn input() -> super::Input {
         run_id: "recipe-test".into(),
         group: group(),
         workload,
-        registry: super::super::setup::registry::RegistryAdmission {
+        registry: super::super::setup::registry::CatalogAdmission {
             object_key: "registry".into(),
             command_schema_ref: reference("command-schema"),
             endpoints: [(1, reference("endpoint-value"))].into(),

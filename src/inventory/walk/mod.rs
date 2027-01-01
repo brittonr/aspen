@@ -59,8 +59,11 @@ impl Stores<'_> {
 
     pub(crate) fn search(&self, input: &SearchInput) -> Result<QueryResult> {
         let query = molten_catalog_upgrades_core::inventory::search_query(input)?;
-        let (dependencies, dependents) = (input.include_dependencies, input.include_dependents);
-        let scoped = reach::scoped_refs(self.registry_root, &input.root_refs, dependencies, dependents)?;
+        let edges = reach::TraversalEdges {
+            is_including_dependencies: input.include_dependencies,
+            is_including_dependents: input.include_dependents,
+        };
+        let scoped = reach::scoped_refs(self.registry_root, &input.root_refs, edges)?;
         let mut items = Vec::new();
         for summary in self.summaries(&input.visibility)? {
             let is_in_scope = scoped.is_empty() || scoped.contains(&summary.artifact_ref);

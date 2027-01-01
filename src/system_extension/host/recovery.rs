@@ -71,7 +71,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             checkpoint_ref: None,
             failure_class: None,
         })?;
-        let migration = super::canonical::receipts::canonical_state_migration_receipt(
+        let migration = super::canonical::receipts::state_migration_record(
             super::canonical::receipts::StateMigrationReceiptInput {
                 operation,
                 extension_id: &next.manifest().extension_id,

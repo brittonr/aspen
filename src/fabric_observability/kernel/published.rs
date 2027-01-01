@@ -58,12 +58,12 @@ impl<'a> EbpfEndpointReader<'a> {
     }
 
     /// Attempt one immutable window. Every outcome consumes this read capability.
-    pub fn poll(&mut self, now: u64, cancelled: bool) -> Result<EbpfEndpointReadback, EbpfEndpointFailure> {
+    pub fn poll(&mut self, now: u64, control: PollControl) -> Result<EbpfEndpointReadback, EbpfEndpointFailure> {
         if self.closed {
             return Err(EbpfEndpointFailure::Read(EbpfReadFailure::Closed));
         }
         self.close();
-        if cancelled {
+        if matches!(control, PollControl::Cancelled) {
             return Err(EbpfEndpointFailure::Read(EbpfReadFailure::Cancelled));
         }
         if now > self.selection.deadline {

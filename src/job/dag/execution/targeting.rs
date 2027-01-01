@@ -102,7 +102,7 @@ pub(in super::super) fn check_target_selection_with_root(
 /// The closure refs of a target closure that lacks no ref.
 fn complete_closure_refs(closure: crate::objects::ArtifactClosure) -> super::super::Result<Vec<String>> {
     if !closure.missing_refs.is_empty() {
-        return Err(super::super::MoltenError::invalid_harness(format!(
+        return Err(super::super::Failure::invalid_harness(format!(
             "job execution target closure missing refs: {}",
             closure.missing_refs.join(",")
         )));

@@ -2,7 +2,7 @@ use super::*;
 
 /// Pure, deterministic state machine for multi-peer BLAKE3 chunk pull/push coordination.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TransferCoordinatorState {
+pub struct TransferPlanTracker {
     pub(super) direction: TransferDirection,
     pub(super) config: TransferPlanConfig,
     pub(super) expected: std::collections::BTreeMap<String, u64>,
@@ -14,7 +14,7 @@ pub struct TransferCoordinatorState {
     pub(super) rejections: Vec<TransferRejection>,
 }
 
-impl TransferCoordinatorState {
+impl TransferPlanTracker {
     /// Plan a deterministic multi-peer transfer batch, deduplicating `already_present_refs` and
     /// balancing missing chunks across candidate peers in `peer_inventories`.
     pub fn plan(

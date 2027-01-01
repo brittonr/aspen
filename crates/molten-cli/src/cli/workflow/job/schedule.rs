@@ -1,4 +1,4 @@
-type MoltenError = molten::failures::Failure;
+type Failure = molten::failures::Failure;
 type Path = std::path::Path;
 type Result<T> = molten::failures::Result<T>;
 type ScheduleLocal = super::command::worker::ScheduleLocal;
@@ -136,7 +136,7 @@ pub(crate) fn local(args: ScheduleLocal) -> Result<()> {
         Ok(())
     } else {
         let parsed = molten::workload::parse_job_worker_schedule_receipt_value(&result.receipt_value)?;
-        Err(MoltenError::invalid_harness(format!(
+        Err(Failure::invalid_harness(format!(
             "job worker-schedule-local denied: {}",
             parsed.diagnostics.join("; ")
         )))

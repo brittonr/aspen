@@ -15,15 +15,15 @@ pub(in super::super) fn shell(value: PackedValue) -> super::super::Result<super:
 }
 
 /// The shell failure of a kernel refusal, with the same class and message.
-pub(in super::super) fn denied(error: JobDagError) -> super::super::MoltenError {
-    super::super::MoltenError::from_kernel(error)
+pub(in super::super) fn denied(error: JobDagError) -> super::super::Failure {
+    super::super::Failure::from_kernel(error)
 }
 
 /// The kernel refusal of a shell failure raised inside a kernel port: an invalid-harness failure
 /// keeps its message; any other failure keeps its rendered text.
-pub(in super::super) fn refusal(error: super::super::MoltenError) -> JobDagError {
+pub(in super::super) fn refusal(error: super::super::Failure) -> JobDagError {
     match error {
-        super::super::MoltenError::InvalidHarness(message) => JobDagError::rejected(message),
+        super::super::Failure::InvalidHarness(message) => JobDagError::rejected(message),
         other => JobDagError::rejected(other.to_string()),
     }
 }

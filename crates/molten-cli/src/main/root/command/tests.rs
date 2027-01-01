@@ -18,7 +18,7 @@ fn world_operator_closed_commands_parse_explicit_request_and_plan_output() {
         "gc-plan",
     ];
     for command in commands {
-        let cli = <super::Cli as clap::Parser>::try_parse_from([
+        let cli = <super::RootParser as clap::Parser>::try_parse_from([
             "molten",
             "world",
             command,
@@ -34,7 +34,7 @@ fn world_operator_closed_commands_parse_explicit_request_and_plan_output() {
 
 #[test]
 fn world_operator_rejects_missing_request() {
-    let result = <super::Cli as clap::Parser>::try_parse_from([
+    let result = <super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "world",
         "inspect",
@@ -46,7 +46,7 @@ fn world_operator_rejects_missing_request() {
 
 #[test]
 fn world_commit_operator_commands_parse_explicit_state_and_identity() {
-    let cli = <super::Cli as clap::Parser>::try_parse_from([
+    let cli = <super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "world-commit",
         "plan-restore",
@@ -63,14 +63,14 @@ fn world_commit_operator_commands_parse_explicit_state_and_identity() {
 
 #[test]
 fn world_commit_operator_commands_reject_missing_state_root() {
-    let result = <super::Cli as clap::Parser>::try_parse_from(["molten", "world-commit", "inspect", COMMIT_REF]);
+    let result = <super::RootParser as clap::Parser>::try_parse_from(["molten", "world-commit", "inspect", COMMIT_REF]);
 
     assert!(result.is_err());
 }
 
 #[test]
 fn world_snapshot_clone_plan_parses_explicit_descriptor_bound_and_output() {
-    let cli = <super::Cli as clap::Parser>::try_parse_from([
+    let cli = <super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "world-snapshot",
         "clone-plan",
@@ -88,7 +88,7 @@ fn world_snapshot_clone_plan_parses_explicit_descriptor_bound_and_output() {
 
 #[test]
 fn world_snapshot_restore_rejects_missing_denial_receipt_path() {
-    let result = <super::Cli as clap::Parser>::try_parse_from([
+    let result = <super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "world-snapshot",
         "restore",
@@ -103,7 +103,7 @@ fn world_snapshot_restore_rejects_missing_denial_receipt_path() {
 
 #[test]
 fn world_authority_plan_parses_bounded_request_policy_and_output() {
-    let cli = <super::Cli as clap::Parser>::try_parse_from([
+    let cli = <super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "world-authority",
         "plan",
@@ -121,7 +121,7 @@ fn world_authority_plan_parses_bounded_request_policy_and_output() {
 
 #[test]
 fn world_authority_effect_requires_denial_receipt_path() {
-    let result = <super::Cli as clap::Parser>::try_parse_from([
+    let result = <super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "world-authority",
         "activate",
@@ -136,7 +136,7 @@ fn world_authority_effect_requires_denial_receipt_path() {
 
 #[test]
 fn world_head_plan_parses_every_compare_and_swap_input() {
-    let cli = <super::Cli as clap::Parser>::try_parse_from([
+    let cli = <super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "world-head",
         "plan",
@@ -164,7 +164,7 @@ fn world_head_plan_parses_every_compare_and_swap_input() {
 
 #[test]
 fn world_head_mutation_commands_reject_missing_capability_root() {
-    let result = <super::Cli as clap::Parser>::try_parse_from([
+    let result = <super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "world-head",
         "advance",
@@ -179,7 +179,7 @@ fn world_head_mutation_commands_reject_missing_capability_root() {
 
 #[test]
 fn world_distribution_plan_parses_bounded_identity_and_output() {
-    let cli = <super::Cli as clap::Parser>::try_parse_from([
+    let cli = <super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "world-distribution",
         "sync-plan",
@@ -204,8 +204,13 @@ fn world_distribution_plan_parses_bounded_identity_and_output() {
 
 #[test]
 fn world_distribution_sync_rejects_missing_capability_root() {
-    let result =
-        <super::Cli as clap::Parser>::try_parse_from(["molten", "world-distribution", "sync", "--commit", COMMIT_REF]);
+    let result = <super::RootParser as clap::Parser>::try_parse_from([
+        "molten",
+        "world-distribution",
+        "sync",
+        "--commit",
+        COMMIT_REF,
+    ]);
 
     assert!(result.is_err());
 }

@@ -82,9 +82,17 @@ fn invalid(reason: &str) -> Check {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
+pub enum ApplyOncePolicy {
+    Enforced,
+    Suppressed,
+}
+
 // r[impl molten.chaoscontrol_client.observation]
 // r[impl molten.chaoscontrol_client.controls]
-pub fn check_history(input: &Input, history: &History, is_apply_once_checked: bool) -> Check {
+pub fn check_history(input: &Input, history: &History, apply_once: ApplyOncePolicy) -> Check {
+    let is_apply_once_checked = matches!(apply_once, ApplyOncePolicy::Enforced);
     if input.validate().is_err() || input_ref(input).ok().as_deref() != Some(history.input_ref.as_str()) {
         return invalid("input binding mismatch");
     }

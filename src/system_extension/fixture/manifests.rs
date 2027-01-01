@@ -1,7 +1,7 @@
 use super::*;
 
 /// The admitted fixture manifest, its upgraded successor, and the rollback manifest, in that order.
-pub(crate) fn fixture_manifests(
+pub(crate) fn sample_descriptors(
     profile: super::ExecutionProfile,
 ) -> crate::failures::Result<[super::AdmittedManifest; 3]> {
     let tier = crate::fabric::canonical_extension_tier_admission(&crate::fabric::ExtensionTierRequest {
@@ -226,7 +226,7 @@ mod tests {
     #[test]
     fn recovered_installed_host_activates_from_admission_and_running_host_cannot_reactivate() {
         let profile = super::super::ExecutionProfile::InProcessNative;
-        let [admitted, _, _] = fixture_manifests(profile).expect("fixture manifests");
+        let [admitted, _, _] = sample_descriptors(profile).expect("fixture manifests");
         let generation = admitted.manifest().initial_generation;
         let installed = recovered(generation.get(), super::super::LifecyclePhase::Installed);
         let executor = EchoExecutor::new(profile).expect("executor");

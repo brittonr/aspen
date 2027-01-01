@@ -5,7 +5,7 @@ use preserves::ValueImpl as _;
 
 use super::super::*;
 
-type Counters = crate::fabric_consistency::fastpath::shell::NodeCounters;
+type Counters = crate::fabric_consistency::fastpath::shell::FastPathCounters;
 type Value = preserves::Value<preserves::IOValue>;
 
 const SHELL_ARITY: usize = 13;
@@ -98,9 +98,9 @@ fn reply_of(value: &Value) -> crate::failures::Result<super::state::Reply> {
     })
 }
 
-fn shell_of(value: &Value) -> crate::failures::Result<super::state::ShellState> {
+fn shell_of(value: &Value) -> crate::failures::Result<super::state::ShellSnapshot> {
     let fields = canonical::required_record(value, "shell", SHELL_ARITY)?;
-    Ok(super::state::ShellState {
+    Ok(super::state::ShellSnapshot {
         is_active: canonical::required_bool(&fields[0], "shell active")?,
         inactive: canonical::required_string(&fields[1], "shell inactive reason")?,
         supervision: canonical::required_string(&fields[2], "shell supervision")?,
@@ -117,12 +117,12 @@ fn shell_of(value: &Value) -> crate::failures::Result<super::state::ShellState> 
     })
 }
 
-pub(in super::super) fn state_of(value: &Value) -> crate::failures::Result<super::state::NodeState> {
+pub(in super::super) fn state_of(value: &Value) -> crate::failures::Result<super::state::NodeSnapshot> {
     let fields = canonical::required_record(value, super::state::STATE_SCHEMA, super::state::STATE_ARITY)
         .map_err(|error| crate::failures::Failure::invalid_harness(format!("invalid fast-path live state: {error}")))?;
     let wire = <[u64; 4]>::try_from(numbers_of(&fields[9], "wire counts")?)
         .map_err(|_| crate::failures::Failure::invalid_harness("fast-path live wire counts have the wrong arity"))?;
-    Ok(super::state::NodeState {
+    Ok(super::state::NodeSnapshot {
         node_id: canonical::required_string(&fields[0], "state node")?,
         process_id: canonical::required_u64(&fields[1], "state process")?,
         commands_done: canonical::required_u64(&fields[2], "state commands")?,
@@ -144,14 +144,14 @@ pub(in super::super) fn state_of(value: &Value) -> crate::failures::Result<super
     })
 }
 
-pub(in super::super) fn read_state(path: &std::path::Path) -> crate::failures::Result<super::state::NodeState> {
+pub(in super::super) fn read_state(path: &std::path::Path) -> crate::failures::Result<super::state::NodeSnapshot> {
     let value = read_value(path)?;
     state_of(&value)
 }
 
 #[test]
-fn fastpath_live_state_round_trips_and_rejects_other_schemas() {
-    let state = super::state::NodeState {
+fn child_snapshot_round_trips_and_rejects_other_schemas() {
+    let state = super::state::NodeSnapshot {
         node_id: VOTERS[0].to_owned(),
         process_id: 7,
         commands_done: 3,
@@ -166,7 +166,7 @@ fn fastpath_live_state_round_trips_and_rejects_other_schemas() {
             request_ref: "blake3:marker".to_owned(),
             is_committed: true,
         }],
-        shell: super::state::ShellState {
+        shell: super::state::ShellSnapshot {
             is_active: true,
             supervision: "running".to_owned(),
             view: 2,
@@ -178,7 +178,7 @@ fn fastpath_live_state_round_trips_and_rejects_other_schemas() {
             },
             accepted: vec!["blake3:accepted".to_owned()],
             has_table: true,
-            ..super::state::ShellState::default()
+            ..super::state::ShellSnapshot::default()
         },
         wire: super::state::WireCounts {
             sent: 5,
@@ -194,15 +194,15 @@ fn fastpath_live_state_round_trips_and_rejects_other_schemas() {
         evidence_ref: "blake3:evidence".to_owned(),
         health_ref: "blake3:health".to_owned(),
     };
-    assert_eq!(state_of(&super::state::state_value(&state)).expect("state decodes"), state);
+    assert_eq!(state_of(&super::state::snapshot_value(&state)).expect("state decodes"), state);
     let error = state_of(&crate::codec::record("wrong-schema", Vec::new())).expect_err("wrong schema");
     assert!(error.to_string().contains("fast-path live state"), "{error}");
-    let nested = crate::codec::record(super::state::STATE_SCHEMA, vec![super::state::state_value(&state)]);
+    let nested = crate::codec::record(super::state::STATE_SCHEMA, vec![super::state::snapshot_value(&state)]);
     assert!(state_of(&nested).is_err(), "a state of the wrong arity is refused");
 }
 
 #[test]
-fn fastpath_live_commands_round_trip_and_unknown_commands_are_refused() {
+fn child_commands_round_trip_and_unknown_commands_are_refused() {
     type Command = super::script::Command;
     let puts = vec![super::script::Put::new("session-a", "k1"), super::script::Put::new("session-b", "k1")];
     let commands = [

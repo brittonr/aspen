@@ -3,7 +3,7 @@
 
 use super::*;
 
-type MoltenError = crate::failures::Failure;
+type Failure = crate::failures::Failure;
 
 fn redacted(value: &IoValue, visibility: &VisibilityInput) -> Result<IoValue> {
     crate::vault::redacted_value(value, visibility.redaction_profile_ref.as_deref())
@@ -33,7 +33,7 @@ pub(super) fn view_item(
         return Ok(view);
     }
     let Some(ledger_root) = ledger_root else {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "catalog ref {full_ref} not found in registry and no ledger was supplied"
         )));
     };

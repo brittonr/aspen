@@ -157,7 +157,7 @@ pub(super) fn validate_actor_registry(suite: &super::super::schema::Suite) -> Re
     for step in &suite.steps {
         for actor in super::super::schema::actor_ids_for_step(step) {
             if !ids.contains(actor) {
-                return Err(MoltenError::invalid_harness(format!("unknown actor {actor} in harness step")));
+                return Err(Failure::invalid_harness(format!("unknown actor {actor} in harness step")));
             }
         }
     }

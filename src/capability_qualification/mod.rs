@@ -26,7 +26,7 @@ pub use model::adapter_ref;
 use preserves::ValueImpl as _;
 pub use products::Launcher;
 pub use products::Programs;
-pub use source::ReadbackSource;
+pub use source::ReadbackFeed;
 pub use source::readback;
 
 pub fn fixture(scenario: Scenario) -> crate::failures::Result<preserves::IOValue> {
@@ -172,7 +172,7 @@ fn execution_value(
 // r[impl molten.testing.capability_qualification.exact_evidence]
 // r[impl molten.testing.evidence_matrix_native_producers]
 pub fn validate(
-    source: &ReadbackSource,
+    source: &ReadbackFeed,
     value: &preserves::IOValue,
     expected: &Subject,
 ) -> crate::failures::Result<Validated> {
@@ -231,7 +231,7 @@ pub fn validate(
 }
 
 fn verify_subject(
-    source: &ReadbackSource,
+    source: &ReadbackFeed,
     scenario: Scenario,
     subject: &Subject,
     expected: &Subject,

@@ -45,7 +45,7 @@ fn claims() -> [(Capability, Claim); 7] {
 /// Start a service for `decision` beside `cluster` and check it is an explicit, traffic-free
 /// denial carrying `issue` in its status and admission evidence.
 fn assert_denied_at_start(
-    cluster: &super::super::cluster::Cluster,
+    cluster: &super::super::cluster::ReplicaSet,
     decision: &Decision,
     descriptor: &Descriptor,
     issue: Issue,
@@ -73,9 +73,9 @@ fn assert_denied_at_start(
 // r[verify molten.consensus.fast_path_acceleration.compatibility]
 // r[verify molten.consensus.fast_path_acceleration.nonclaims]
 #[tokio::test]
-async fn every_unsupported_capability_is_denied_at_start_on_both_service_profiles() {
+async fn every_unsupported_capability_is_denied_at_start_on_both_group_sizes() {
     for size in SIZES {
-        let mut cluster = super::super::cluster::Cluster::elected_in(size.group()).await;
+        let mut cluster = super::super::cluster::ReplicaSet::elected_in(size.group()).await;
         let state = cluster.leader.state().clone();
         for (capability, claim) in claims() {
             let mut descriptor = super::rig::descriptor(size, Mode::DeterministicSimulation, ENVIRONMENT);
@@ -100,7 +100,7 @@ async fn every_unsupported_capability_is_denied_at_start_on_both_service_profile
 #[tokio::test]
 async fn a_service_profile_that_leaves_a_denial_undeclared_is_denied() {
     for size in SIZES {
-        let cluster = super::super::cluster::Cluster::elected_in(size.group()).await;
+        let cluster = super::super::cluster::ReplicaSet::elected_in(size.group()).await;
         let state = cluster.leader.state().clone();
         let descriptor = super::rig::descriptor(size, Mode::DeterministicSimulation, ENVIRONMENT);
         for capability in molten_fastpath_core::acceleration::compose::berth::denied_capabilities() {
@@ -122,7 +122,7 @@ async fn each_service_profile_binds_a_group_of_its_own_voter_count() {
     for (size, superquorum, is_every_replica_required) in
         [(super::rig::Size::Three, 3, true), (super::rig::Size::Five, 4, false)]
     {
-        let cluster = super::super::cluster::Cluster::elected_in(size.group()).await;
+        let cluster = super::super::cluster::ReplicaSet::elected_in(size.group()).await;
         let state = cluster.leader.state().clone();
         let descriptor = super::rig::descriptor(size, Mode::DeterministicSimulation, ENVIRONMENT);
         let Decision::Admitted(composite) = super::rig::admit_descriptor(&descriptor, &state) else {
@@ -153,7 +153,7 @@ async fn a_profile_beside_the_other_voter_count_is_denied() {
         (super::rig::Size::Five, super::rig::Size::Three),
         (super::rig::Size::Three, super::rig::Size::Five),
     ] {
-        let cluster = super::super::cluster::Cluster::elected_in(group_size.group()).await;
+        let cluster = super::super::cluster::ReplicaSet::elected_in(group_size.group()).await;
         let state = cluster.leader.state().clone();
         let descriptor = super::rig::descriptor(profile_size, Mode::DeterministicSimulation, ENVIRONMENT);
         let decision = super::rig::admit_descriptor(&descriptor, &state);
@@ -168,7 +168,7 @@ molten_fastpath_core::with_loopback_harness! {
     // r[verify molten.consensus.fast_path_acceleration.production_admission]
     #[tokio::test]
     async fn the_five_replica_profile_runs_live_beside_a_five_voter_group() {
-        let cluster = super::super::cluster::Cluster::elected_in(super::rig::Size::Five.group()).await;
+        let cluster = super::super::cluster::ReplicaSet::elected_in(super::rig::Size::Five.group()).await;
         let state = cluster.leader.state().clone();
         let environment = molten_fastpath_core::acceleration::verdict::LOOPBACK_EXPERIMENTAL_ENVIRONMENT;
         let descriptor = super::rig::descriptor(super::rig::Size::Five, Mode::ExperimentalLoopbackHarness, environment);

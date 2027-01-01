@@ -6,7 +6,7 @@ use crate::fabric_execution::ExecutionFabricPort;
 /// One admitted live execution request whose child starts an effect and leaves
 /// a descendant holding stdout open past teardown, so the run has no definitive
 /// completion.
-pub(super) struct LiveEffect {
+pub(super) struct LiveChild {
     adapter: crate::fabric_execution::Adapter<RetainedPublisher>,
     request: crate::fabric_execution::Request,
     /// The child's working directory; the admitted script creates
@@ -17,7 +17,7 @@ pub(super) struct LiveEffect {
     shell: std::path::PathBuf,
 }
 
-impl LiveEffect {
+impl LiveChild {
     pub(super) fn new(shell: &std::path::Path) -> crate::failures::Result<Self> {
         let descriptor = descriptor();
         let profile = crate::fabric_execution::admit_profile(&descriptor)?;
@@ -114,7 +114,7 @@ impl LiveEffect {
     }
 }
 
-impl Drop for LiveEffect {
+impl Drop for LiveChild {
     fn drop(&mut self) {
         if self.child_started() {
             let _ = std::fs::write(self.workspace.path().join(super::CHILD_RELEASE_MARKER), b"");

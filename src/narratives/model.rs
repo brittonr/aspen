@@ -1,5 +1,5 @@
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Failure = crate::failures::Failure;
 pub(super) type PathBuf = std::path::PathBuf;
 pub(super) type PreservesRecord<T> = preserves::Record<T>;
 pub(super) type PreservesValue<T> = preserves::Value<T>;
@@ -208,7 +208,7 @@ impl TranscriptRunMode {
             "save" => Ok(Self::Save),
             "fork" | "fork-denied" => Ok(Self::ForkDenied),
             "in-place" | "in-place-denied" => Ok(Self::InPlaceDenied),
-            other => Err(MoltenError::invalid_harness(format!("unsupported transcript run mode {other}"))),
+            other => Err(Failure::invalid_harness(format!("unsupported transcript run mode {other}"))),
         }
     }
 }

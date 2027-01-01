@@ -1,6 +1,6 @@
 //! The imperative fast-path service beside one base Raft replica.
 //!
-//! [`FastPathService::start`] is a no-op for every decision but an admitted composite under the
+//! [`FastPathRuntime::start`] is a no-op for every decision but an admitted composite under the
 //! experimental loopback harness selection (operator decision D1, compiled only under
 //! `test-fixtures`): it never opens the fast-acceptance table, never binds or sends on the
 //! fast-path transport, and leaves the base replica's events and evidence exactly as they would be
@@ -49,12 +49,12 @@ impl FastPathClient {
 }
 
 pub(super) struct Active<T, R, B> {
-    pub(super) node: super::FastPathNode<super::RedbAcceptance, B, R>,
+    pub(super) node: super::FastPathReplica<super::RedbAcceptance, B, R>,
     pub(super) transport: T,
     pub(super) send_failures: u64,
 }
 
-pub struct FastPathService<T, R, B> {
+pub struct FastPathRuntime<T, R, B> {
     pub(super) decision: Decision,
     pub(super) descriptor: Descriptor,
     pub(super) node_id: String,
@@ -66,14 +66,14 @@ pub struct FastPathService<T, R, B> {
     pub(super) base_index: u64,
     pub(super) base_term: u64,
     pub(super) ledger: super::FastPathLedger,
-    pub(super) telemetry: super::FastPathTelemetry,
+    pub(super) telemetry: super::FastPathMeter,
     /// The node counters the last aggregate window closed at.
-    pub(super) aggregated: super::NodeCounters,
+    pub(super) aggregated: super::FastPathCounters,
     /// Draining: new submissions are refused as retryable while pending ones settle.
     pub(super) is_draining: bool,
 }
 
-impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBuffer> FastPathService<T, R, B> {
+impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBuffer> FastPathRuntime<T, R, B> {
     /// Start beside `replica`. Only an admitted loopback-harness composite that matches the replica
     /// opens the fast-acceptance table and binds the transport; every other decision is a no-op
     /// that records its admission evidence and leaves the base path untouched.
@@ -82,10 +82,10 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
     pub fn start<P: super::BaseReplica>(
         decision: &Decision,
         replica: &P,
-        ports: super::FastPathPorts<T, R, B>,
+        ports: super::FastPathBindings<T, R, B>,
     ) -> crate::failures::Result<Self> {
         let state = replica.base_state();
-        let super::FastPathPorts {
+        let super::FastPathBindings {
             descriptor,
             service_profile_ref,
             storage,
@@ -95,7 +95,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
             clock,
             sample_interval,
         } = ports;
-        let telemetry = super::FastPathTelemetry::new(super::FastPathClock::new(clock), sample_interval)?;
+        let telemetry = super::FastPathMeter::new(super::FastPathTicker::new(clock), sample_interval)?;
         let mut ledger = super::FastPathLedger::new(
             super::reporting::status::evidence_scope(&descriptor, &service_profile_ref, state),
             descriptor.resources,
@@ -125,7 +125,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
             base_term: state.current_term,
             ledger,
             telemetry,
-            aggregated: super::NodeCounters::default(),
+            aggregated: super::FastPathCounters::default(),
             is_draining: false,
         })
     }
@@ -142,7 +142,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
     }
 
     /// The active node, when the fast path runs.
-    pub fn node(&self) -> Option<&super::FastPathNode<super::RedbAcceptance, B, R>> {
+    pub fn node(&self) -> Option<&super::FastPathReplica<super::RedbAcceptance, B, R>> {
         self.active.as_ref().map(|active| &active.node)
     }
 
@@ -152,7 +152,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
     }
 
     /// The service's measured telemetry.
-    pub fn telemetry(&self) -> &super::FastPathTelemetry {
+    pub fn telemetry(&self) -> &super::FastPathMeter {
         &self.telemetry
     }
 

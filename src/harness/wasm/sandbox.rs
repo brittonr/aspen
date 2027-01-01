@@ -16,7 +16,7 @@ pub(super) fn new_store(engine: &Engine, actor_id: &str) -> Result<Store<WasmExe
     });
     store.limiter(|state| &mut state.limits);
     store.set_fuel(WASM_FUEL_LIMIT).map_err(|error| {
-        MoltenError::invalid_harness(format!("Wasm executor fuel setup failed for actor {actor_id}: {error}"))
+        Failure::invalid_harness(format!("Wasm executor fuel setup failed for actor {actor_id}: {error}"))
     })?;
     Ok(store)
 }
@@ -29,7 +29,7 @@ pub(super) fn require_single_call(
 ) -> Result<()> {
     let expected = std::slice::from_ref(&prepared.operation);
     if hostcalls != expected {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "Wasm executor actor {} requested hostcalls {:?}, expected exactly {:?} for step {sequence} ({step_ref})",
             prepared.actor_id, hostcalls, expected
         )));

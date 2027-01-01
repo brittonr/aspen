@@ -120,37 +120,47 @@ fn persist_claimed_schedules(
     Ok(claimed_schedules)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+enum OutputFormat {
+    Json,
+    Text,
+}
+
 fn print_schedule_due_output(
-    evaluation: molten::rising_tide::ScheduleEvaluation,
-    claimed: bool,
-    as_json: bool,
+    output: super::input::ScheduleDueOutput,
+    format: OutputFormat,
 ) -> molten::failures::Result<()> {
-    if as_json {
-        let output = super::input::ScheduleDueOutput { claimed, evaluation };
-        let rendered = serde_json::to_string_pretty(&output)
-            .map_err(|error| crate::app::shared::safefs::invalid(format!("serialize schedule-due output: {error}")))?;
-        println!("{rendered}");
-    } else {
-        println!(
-            "rising-tide schedule-due host={} arch={} now_unix={} due={} skipped={} claimed={}",
-            evaluation.host,
-            evaluation.arch,
-            evaluation.now_unix_secs,
-            evaluation.due.len(),
-            evaluation.skipped.len(),
-            claimed
-        );
-        for item in &evaluation.due {
-            println!(
-                "  DUE schedule_id={} profile={} fence={} next_due={}",
-                item.schedule_id, item.profile, item.generation_fence, item.next_due_unix_secs
-            );
+    match format {
+        OutputFormat::Json => {
+            let rendered = serde_json::to_string_pretty(&output).map_err(|error| {
+                crate::app::shared::safefs::invalid(format!("serialize schedule-due output: {error}"))
+            })?;
+            println!("{rendered}");
         }
-        for item in &evaluation.skipped {
+        OutputFormat::Text => {
+            let evaluation = &output.evaluation;
             println!(
-                "  SKIP schedule_id={} profile={} reason={:?} detail={}",
-                item.schedule_id, item.profile, item.reason, item.detail
+                "rising-tide schedule-due host={} arch={} now_unix={} due={} skipped={} claimed={}",
+                evaluation.host,
+                evaluation.arch,
+                evaluation.now_unix_secs,
+                evaluation.due.len(),
+                evaluation.skipped.len(),
+                output.claimed
             );
+            for item in &evaluation.due {
+                println!(
+                    "  DUE schedule_id={} profile={} fence={} next_due={}",
+                    item.schedule_id, item.profile, item.generation_fence, item.next_due_unix_secs
+                );
+            }
+            for item in &evaluation.skipped {
+                println!(
+                    "  SKIP schedule_id={} profile={} reason={:?} detail={}",
+                    item.schedule_id, item.profile, item.reason, item.detail
+                );
+            }
         }
     }
     Ok(())
@@ -190,7 +200,16 @@ pub(super) fn run_schedule_due(args: super::input::ScheduleDueArgs) -> molten::f
     if args.claim && !evaluation.due.is_empty() {
         evaluation.due = persist_claimed_schedules(&sched_dir, &evaluation.due, &host_caps, now_unix_secs)?;
     }
-    print_schedule_due_output(evaluation, args.claim, args.json)
+    let output = super::input::ScheduleDueOutput {
+        claimed: args.claim,
+        evaluation,
+    };
+    let output_format = if args.json {
+        OutputFormat::Json
+    } else {
+        OutputFormat::Text
+    };
+    print_schedule_due_output(output, output_format)
 }
 
 #[cfg(test)]

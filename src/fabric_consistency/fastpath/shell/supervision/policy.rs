@@ -1,7 +1,7 @@
 //! The typed supervision policy of the fast-path shell: how many failures it tolerates in a
 //! sliding window, the backoff before each restart, and how long a graceful drain may take.
 //!
-//! Every bound is an explicit field; [`SupervisionPolicy::validate`] refuses a zero window,
+//! Every bound is an explicit field; [`RestartLimits::validate`] refuses a zero window,
 //! backoff, multiplier, or drain timeout, an inverted backoff range, and a restart budget past
 //! [`MAX_SUPERVISED_RESTARTS`], so the supervisor's failure history stays bounded.
 
@@ -9,7 +9,7 @@
 pub const MAX_SUPERVISED_RESTARTS: u32 = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SupervisionPolicy {
+pub struct RestartLimits {
     /// Failures tolerated within `restart_window`; one more exhausts the budget for good.
     pub max_restarts: u32,
     pub restart_window: std::time::Duration,
@@ -24,7 +24,7 @@ pub struct SupervisionPolicy {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
-pub enum SupervisionIssue {
+pub enum RestartLimitIssue {
     RestartBudgetUnbounded,
     ZeroRestartWindow,
     ZeroBackoff,
@@ -33,7 +33,7 @@ pub enum SupervisionIssue {
     ZeroDrainTimeout,
 }
 
-impl std::fmt::Display for SupervisionIssue {
+impl std::fmt::Display for RestartLimitIssue {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let code = match self {
             Self::RestartBudgetUnbounded => "restart-budget-unbounded",
@@ -47,17 +47,17 @@ impl std::fmt::Display for SupervisionIssue {
     }
 }
 
-impl SupervisionPolicy {
+impl RestartLimits {
     /// Every issue of the policy, in order; empty for a usable policy.
-    pub fn issues(&self) -> Vec<SupervisionIssue> {
+    pub fn issues(&self) -> Vec<RestartLimitIssue> {
         let ticks = super::super::telemetry::clock::ticks;
         [
-            (self.max_restarts > MAX_SUPERVISED_RESTARTS).then_some(SupervisionIssue::RestartBudgetUnbounded),
-            (ticks(self.restart_window) == 0).then_some(SupervisionIssue::ZeroRestartWindow),
-            (ticks(self.initial_backoff) == 0).then_some(SupervisionIssue::ZeroBackoff),
-            (self.initial_backoff > self.max_backoff).then_some(SupervisionIssue::BackoffInverted),
-            (self.backoff_multiplier == 0).then_some(SupervisionIssue::ZeroMultiplier),
-            (ticks(self.drain_timeout) == 0).then_some(SupervisionIssue::ZeroDrainTimeout),
+            (self.max_restarts > MAX_SUPERVISED_RESTARTS).then_some(RestartLimitIssue::RestartBudgetUnbounded),
+            (ticks(self.restart_window) == 0).then_some(RestartLimitIssue::ZeroRestartWindow),
+            (ticks(self.initial_backoff) == 0).then_some(RestartLimitIssue::ZeroBackoff),
+            (self.initial_backoff > self.max_backoff).then_some(RestartLimitIssue::BackoffInverted),
+            (self.backoff_multiplier == 0).then_some(RestartLimitIssue::ZeroMultiplier),
+            (ticks(self.drain_timeout) == 0).then_some(RestartLimitIssue::ZeroDrainTimeout),
         ]
         .into_iter()
         .flatten()

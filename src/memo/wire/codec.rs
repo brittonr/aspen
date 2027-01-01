@@ -17,7 +17,7 @@ pub(in super::super) fn parse_checks(value: &PreservesValue<IoValue>) -> Result<
         let name = required_string(&check[0], "check name")?;
         let status = required_string(&check[1], "check status")?;
         if status != "pass" && status != "fail" {
-            return Err(MoltenError::invalid_harness(format!("eval cache check {name} has status {status}")));
+            return Err(Failure::invalid_harness(format!("eval cache check {name} has status {status}")));
         }
         parsed.push(name);
     }
@@ -28,7 +28,7 @@ pub(in super::super) fn require_check(checks: &[String], expected: &str, context
     if checks.iter().any(|check| check == expected) {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("{context} missing {expected} check")))
+        Err(Failure::invalid_harness(format!("{context} missing {expected} check")))
     }
 }
 
@@ -37,7 +37,7 @@ pub(in super::super) fn require_schema(value: &PreservesValue<IoValue>, expected
     if actual == expected {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("unsupported {context} schema {actual}; expected {expected}")))
+        Err(Failure::invalid_harness(format!("unsupported {context} schema {actual}; expected {expected}")))
     }
 }
 
@@ -48,7 +48,7 @@ pub(in super::super) fn simple_record<'a>(
 ) -> Result<std::borrow::Cow<'a, Record<PreservesValue<IoValue>>>> {
     value
         .collect_simple_record(label, Some(arity))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...> with arity {arity}")))
+        .ok_or_else(|| Failure::invalid_harness(format!("expected <{label} ...> with arity {arity}")))
 }
 
 pub(in super::super) fn required_sequence<'a>(
@@ -57,7 +57,7 @@ pub(in super::super) fn required_sequence<'a>(
 ) -> Result<std::borrow::Cow<'a, [PreservesValue<IoValue>]>> {
     match value
         .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected sequence for {field}")))?
+        .ok_or_else(|| Failure::invalid_harness(format!("expected sequence for {field}")))?
     {
         std::borrow::Cow::Borrowed(items) => Ok(std::borrow::Cow::Borrowed(items.as_slice())),
         std::borrow::Cow::Owned(items) => Ok(std::borrow::Cow::Owned(items)),
@@ -68,7 +68,7 @@ pub(in super::super) fn required_string(value: &PreservesValue<IoValue>, field: 
     value
         .as_string()
         .map(|value| value.into_owned())
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {field}")))
+        .ok_or_else(|| Failure::invalid_harness(format!("expected string for {field}")))
 }
 
 pub(in super::super) fn required_ref(value: &PreservesValue<IoValue>, field: &str) -> Result<String> {
@@ -80,12 +80,12 @@ pub(in super::super) fn required_ref(value: &PreservesValue<IoValue>, field: &st
 pub(in super::super) fn required_u64(value: &PreservesValue<IoValue>, field: &str) -> Result<u64> {
     value
         .as_u64()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected u64 for {field}")))?
-        .map_err(|error| MoltenError::invalid_harness(format!("u64 out of range for {field}: {error}")))
+        .ok_or_else(|| Failure::invalid_harness(format!("expected u64 for {field}")))?
+        .map_err(|error| Failure::invalid_harness(format!("u64 out of range for {field}: {error}")))
 }
 
 pub(in super::super) fn checked_table_len(count: u64, label: &str) -> Result<usize> {
-    usize::try_from(count).map_err(|_| MoltenError::invalid_harness(format!("{label} count {count} exceeds usize")))
+    usize::try_from(count).map_err(|_| Failure::invalid_harness(format!("{label} count {count} exceeds usize")))
 }
 
 pub(in super::super) fn push_bounded<T>(
@@ -97,9 +97,9 @@ pub(in super::super) fn push_bounded<T>(
     let total = values
         .item_count()
         .checked_add(1)
-        .ok_or_else(|| MoltenError::invalid_harness(format!("{label} count overflow")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("{label} count overflow")))?;
     if total > maximum {
-        return Err(MoltenError::invalid_harness(format!("{label} count {total} exceeds bound {maximum}")));
+        return Err(Failure::invalid_harness(format!("{label} count {total} exceeds bound {maximum}")));
     }
     values.push_item(value);
     Ok(())
@@ -108,7 +108,7 @@ pub(in super::super) fn push_bounded<T>(
 pub(in super::super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
     validate_non_empty(value_ref, field)?;
     validate_content_ref(value_ref).map_err(|error| {
-        MoltenError::invalid_harness(format!("{field} must be a canonical content ref, got {value_ref}: {error}"))
+        Failure::invalid_harness(format!("{field} must be a canonical content ref, got {value_ref}: {error}"))
     })
 }
 
@@ -155,12 +155,12 @@ pub(in super::super) fn validate_refs(refs: &[String], field: &str) -> Result<()
 
 pub(in super::super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
     if value.is_empty() {
-        Err(MoltenError::invalid_harness(format!("{field} cannot be empty")))
+        Err(Failure::invalid_harness(format!("{field} cannot be empty")))
     } else {
         Ok(())
     }
 }
 
-pub(in super::super) fn index_error(error: impl std::fmt::Display) -> MoltenError {
-    MoltenError::invalid_harness(format!("eval cache redb index error: {error}"))
+pub(in super::super) fn index_error(error: impl std::fmt::Display) -> Failure {
+    Failure::invalid_harness(format!("eval cache redb index error: {error}"))
 }

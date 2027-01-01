@@ -1,7 +1,7 @@
 use crate::tests::*;
 
 #[test]
-fn cli_upgrade_protocol_drain_task_gates_on_ledger_protocol_evidence() {
+fn upgrade_protocol_drain_task_gates_on_ledger_protocol_evidence() {
     let dir = temp_dir("upgrade-cli-protocol-drain");
     let fixture = protocol_drain_fixture(&dir);
     protocol_drain_with_ledger_gate_passes(&fixture);

@@ -12,24 +12,24 @@ const TEST_MAX_CANONICAL_BYTES: usize = 65_536;
 fn document_rejects_raw_command_and_missing_expected_head() {
     let raw_command = valid_document().replace("\"operations\":", "\"raw_command\":\"rm -rf /\",\"operations\":");
     let error =
-        serde_json::from_str::<super::document::WorkflowDocument>(&raw_command).expect_err("raw command field denied");
+        serde_json::from_str::<super::document::WorkflowSpec>(&raw_command).expect_err("raw command field denied");
     assert!(error.to_string().contains("unknown field"));
 
     let missing_head = valid_document().replace(&format!("\"expected_head\":\"{}\",", reference("world")), "");
-    let error = serde_json::from_str::<super::document::WorkflowDocument>(&missing_head)
-        .expect_err("missing expected head denied");
+    let error =
+        serde_json::from_str::<super::document::WorkflowSpec>(&missing_head).expect_err("missing expected head denied");
     assert!(error.to_string().contains("expected_head"));
 }
 
 #[test]
 fn document_parses_only_closed_typed_operation_and_profile_vocabularies() {
-    let document: super::document::WorkflowDocument = serde_json::from_str(&valid_document()).expect("valid document");
+    let document: super::document::WorkflowSpec = serde_json::from_str(&valid_document()).expect("valid document");
     let request = document.into_request().expect("typed request");
     assert_eq!(request.operations.len(), 1);
     assert_eq!(request.operations[0].kind, OpsOperationKind::Inspect);
 
     let unknown_operation = valid_document().replace("\"kind\":\"inspect\"", "\"kind\":\"shell\"");
-    let document: super::document::WorkflowDocument = serde_json::from_str(&unknown_operation).expect("document shape");
+    let document: super::document::WorkflowSpec = serde_json::from_str(&unknown_operation).expect("document shape");
     let error = document.into_request().expect_err("unknown operation denied");
     assert!(error.to_string().contains("unsupported world workflow operation"));
 }
@@ -51,8 +51,7 @@ fn mutation_apply_writes_a_denial_receipt_without_an_admitted_handler() {
     value["operations"] = serde_json::Value::Array(vec![checkpoint]);
     value["operations"][0]["dependencies"] = serde_json::Value::Array(Vec::new());
 
-    let document: super::document::WorkflowDocument =
-        serde_json::from_value(value.clone()).expect("checkpoint document");
+    let document: super::document::WorkflowSpec = serde_json::from_value(value.clone()).expect("checkpoint document");
     let request = document.into_request().expect("checkpoint request");
     let plan = molten::world_operator::plan_workflow_request(&request).expect("checkpoint plan");
 
@@ -65,7 +64,7 @@ fn mutation_apply_writes_a_denial_receipt_without_an_admitted_handler() {
     let summary_path = host_root.join("summary.preserves");
     std::fs::write(&request_path, serde_json::to_vec_pretty(&value).expect("request json")).expect("write request");
 
-    let result = run_world_command(WorldCommand::Checkpoint(WorldMutationArgs {
+    let result = run_operator_command(OperatorCommand::Checkpoint(MutationArgs {
         request: request_path,
         plan_out: plan_path.clone(),
         summary_out: Some(summary_path.clone()),
@@ -95,7 +94,7 @@ fn retained_logical_and_opaque_dogfood_artifacts_are_fresh() {
 }
 
 fn assert_fixture_fresh(request: &str, plan: &[u8], receipt: &[u8], summary: &[u8]) {
-    let document: super::document::WorkflowDocument = serde_json::from_str(request).expect("fixture request document");
+    let document: super::document::WorkflowSpec = serde_json::from_str(request).expect("fixture request document");
     let request = document.into_request().expect("fixture typed request");
     let run = molten::world_operator::plan_workflow_request(&request).expect("fixture workflow plan");
     assert_eq!(run.plan_record.bytes, plan);

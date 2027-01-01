@@ -12,7 +12,11 @@ fn retained_native_healthy_control() {
     )
     .expect("input");
     let history = run(&input, &workspace, &executable).expect("real native execution");
-    let check = crate::fabric_simulation::bounded_client::check_history(&input, &history, true);
+    let check = crate::fabric_simulation::bounded_client::check_history(
+        &input,
+        &history,
+        crate::fabric_simulation::bounded_client::ApplyOncePolicy::Enforced,
+    );
     persist_check(&workspace, &history, &check).expect("retain check");
     retain(&workspace, "healthy").expect("retain native artifacts");
     assert_eq!(check.verdict, crate::fabric_simulation::bounded_client::Verdict::Pass);
@@ -33,7 +37,11 @@ fn retained_native_healthy_control() {
     forge_owner_receipt(&workspace);
     let forged =
         history::collect(&input, &workspace, history.executed_requests).expect("parse forged canonical history");
-    let rejected = crate::fabric_simulation::bounded_client::check_history(&input, &forged, true);
+    let rejected = crate::fabric_simulation::bounded_client::check_history(
+        &input,
+        &forged,
+        crate::fabric_simulation::bounded_client::ApplyOncePolicy::Enforced,
+    );
     assert!(matches!(rejected.verdict, crate::fabric_simulation::bounded_client::Verdict::Invalid { .. }));
     persist_check(&workspace, &forged, &rejected).expect("retain forged check");
     retain(&workspace, "forged-receipt").expect("retain forged receipt control");
@@ -51,7 +59,11 @@ fn retained_native_mutant_repeats_reduces_and_requires_its_property() {
     let executable = measure_running_executable().expect("original running image");
     let original = crate::test_support::process_workspace("client-native-original").expect("original workspace");
     let history = run(&input, &original, &executable).expect("original real native execution");
-    let check = crate::fabric_simulation::bounded_client::check_history(&input, &history, true);
+    let check = crate::fabric_simulation::bounded_client::check_history(
+        &input,
+        &history,
+        crate::fabric_simulation::bounded_client::ApplyOncePolicy::Enforced,
+    );
     persist_check(&original, &history, &check).expect("original check");
     let expected = crate::fabric_simulation::bounded_client::SemanticControlVerdict::ReachedDetected {
         property: crate::fabric_simulation::bounded_client::APPLY_ONCE_PROPERTY.to_string(),
@@ -60,7 +72,11 @@ fn retained_native_mutant_repeats_reduces_and_requires_its_property() {
         retain(&original, "original-unexpected").expect("retain unexpected result");
     }
     assert_eq!(crate::fabric_simulation::bounded_client::classify_semantic_control(&history, &check), expected);
-    let suppressed = crate::fabric_simulation::bounded_client::check_history(&input, &history, false);
+    let suppressed = crate::fabric_simulation::bounded_client::check_history(
+        &input,
+        &history,
+        crate::fabric_simulation::bounded_client::ApplyOncePolicy::Suppressed,
+    );
     assert!(matches!(suppressed.verdict, crate::fabric_simulation::bounded_client::Verdict::Invalid { .. }));
     write_value(
         &original.join("client-property-suppressed.preserves"),
@@ -76,7 +92,11 @@ fn retained_native_mutant_repeats_reduces_and_requires_its_property() {
     // process set uses the same immutable test executable, not saved outcomes.
     let repeated = crate::test_support::process_workspace("client-native-repeat").expect("repeat workspace");
     let repeated_history = run(&input, &repeated, &executable).expect("independent native repeat");
-    let repeated_check = crate::fabric_simulation::bounded_client::check_history(&input, &repeated_history, true);
+    let repeated_check = crate::fabric_simulation::bounded_client::check_history(
+        &input,
+        &repeated_history,
+        crate::fabric_simulation::bounded_client::ApplyOncePolicy::Enforced,
+    );
     persist_check(&repeated, &repeated_history, &repeated_check).expect("repeat check");
     retain(&repeated, "original-repeat").expect("retain repeat");
     assert_eq!(
@@ -91,7 +111,11 @@ fn retained_native_mutant_repeats_reduces_and_requires_its_property() {
     let reduction = crate::fabric_simulation::bounded_client::reduce_valid_prefix(&input, crate::fabric_simulation::bounded_client::APPLY_ONCE_PROPERTY, |candidate, property| {
         let workspace = crate::test_support::process_workspace("client-native-reduction")?;
         let history = run(candidate, &workspace, &executable)?;
-        let check = crate::fabric_simulation::bounded_client::check_history(candidate, &history, true);
+        let check = crate::fabric_simulation::bounded_client::check_history(
+            candidate,
+            &history,
+            crate::fabric_simulation::bounded_client::ApplyOncePolicy::Enforced,
+        );
         persist_check(&workspace, &history, &check)?;
         retain(&workspace, &format!("reduction-prefix-{}", candidate.steps.len()))?;
         Ok(matches!(&check.verdict, crate::fabric_simulation::bounded_client::Verdict::Fail { property: observed, .. } if observed == property))
@@ -144,7 +168,11 @@ fn native_precheckpoint_prefixes_remain_incomplete_without_io_abort() {
             input.steps.iter().map(|step| step.request_ref.clone()).collect::<Vec<_>>()
         );
         assert!(history.participants.is_empty());
-        let check = crate::fabric_simulation::bounded_client::check_history(&input, &history, true);
+        let check = crate::fabric_simulation::bounded_client::check_history(
+            &input,
+            &history,
+            crate::fabric_simulation::bounded_client::ApplyOncePolicy::Enforced,
+        );
         assert!(matches!(check.verdict, crate::fabric_simulation::bounded_client::Verdict::Incomplete { .. }));
         persist_check(&workspace, &history, &check).expect("retain incomplete check");
         retain(&workspace, &format!("precheckpoint-prefix-{length}")).expect("retain prefix evidence");

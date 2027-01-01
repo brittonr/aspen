@@ -63,9 +63,9 @@ fn replay_release_plan(
 pub(in super::super) fn execute_release(
     args: &super::super::input::ComputeReleaseArgs,
 ) -> molten::failures::Result<ComputeReleaseReceipt> {
-    super::super::input::validate_cli_id(&args.lease, "--lease")?;
+    super::super::input::validate_identifier(&args.lease, "--lease")?;
     if let Some(host_id) = args.host_id.as_deref() {
-        super::super::input::validate_cli_id(host_id, "--host-id")?;
+        super::super::input::validate_identifier(host_id, "--host-id")?;
     }
 
     let probed = super::super::probe_live_host_readonly(args.host_id.as_deref(), None)?;

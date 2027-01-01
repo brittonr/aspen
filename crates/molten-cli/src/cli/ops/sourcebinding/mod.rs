@@ -37,7 +37,7 @@ pub(crate) fn run(command: Command) -> molten::failures::Result<()> {
 }
 
 fn verify_attestation(input: VerifyAttestation) -> molten::failures::Result<()> {
-    let verified = molten::daemon_core::verify_source_attestation(&molten::daemon_core::AttestationInput {
+    let verified = molten::daemon_core::verify_source_evidence(&molten::daemon_core::VerificationInput {
         nix: input.nix,
         public_key: input.public_key,
         runtime: input.runtime,

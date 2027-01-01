@@ -23,12 +23,12 @@ const MIN_SAMPLES: u32 = 8;
 
 /// The routing port of one benchmark child.
 #[octet::sealed_enum]
-pub(in super::super) enum ArmRoute {
+pub(in super::super) enum ArmSelector {
     Fixed(super::super::support::profile::FastRoute),
     Adaptive(Box<crate::fabric_consistency::fastpath::shell::HelmRouter>),
 }
 
-impl ArmRoute {
+impl ArmSelector {
     /// The route `shell` runs: adaptive for the adaptive arm, the fixed route otherwise.
     pub(in super::super) fn for_shell(shell: Shell) -> crate::failures::Result<Self> {
         if shell != Shell::Adaptive {
@@ -43,7 +43,7 @@ impl ArmRoute {
     }
 }
 
-impl crate::fabric_consistency::fastpath::shell::FastPathRouter for ArmRoute {
+impl crate::fabric_consistency::fastpath::shell::FastPathRouter for ArmSelector {
     fn route(&mut self, availability: Availability) -> Decision {
         match self {
             Self::Fixed(route) => route.route(availability),

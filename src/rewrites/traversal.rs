@@ -95,11 +95,9 @@ impl<'a> TextTraversal<'a> {
     fn output(mut self) -> Result<IoValue> {
         let output_count = self.outputs.len();
         if output_count != 1 {
-            return Err(MoltenError::invalid_harness(format!("rewrite traversal produced {output_count} outputs")));
+            return Err(Failure::invalid_harness(format!("rewrite traversal produced {output_count} outputs")));
         }
-        self.outputs
-            .pop()
-            .ok_or_else(|| MoltenError::invalid_harness("rewrite traversal produced no output"))
+        self.outputs.pop().ok_or_else(|| Failure::invalid_harness("rewrite traversal produced no output"))
     }
 
     fn visit(&mut self, current: IoValue, current_path: String) -> Result<()> {
@@ -192,7 +190,7 @@ impl<'a> TextTraversal<'a> {
     }
 
     fn take_child_outputs(&mut self, child_count: usize, label: &str) -> Result<Vec<IoValue>> {
-        let start = self.outputs.len().checked_sub(child_count).ok_or_else(|| MoltenError::invalid_harness(label))?;
+        let start = self.outputs.len().checked_sub(child_count).ok_or_else(|| Failure::invalid_harness(label))?;
         Ok(self.outputs.split_off(start))
     }
 

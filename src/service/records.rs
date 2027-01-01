@@ -24,7 +24,7 @@ fn manifest_input() -> crate::registry::UnitManifestInput {
 
 #[test]
 fn ledger_and_catalog_classify_service_records() {
-    let dir = temp_dir("service-catalog");
+    let dir = crate::watchdog_tests::labeled_temp_dir("molten", "service-catalog");
     let catalog_root = dir.join("registry");
     let ledger_root = dir.join("ledger");
     let manifest = crate::registry::unit_manifest_value(&manifest_input()).expect("manifest");
@@ -48,16 +48,4 @@ fn ledger_and_catalog_classify_service_records() {
             .expect("render MCP response")
             .contains("service-manifest")
     );
-}
-
-fn temp_dir(label: &str) -> std::path::PathBuf {
-    crate::test_support::cleanup_stale_molten_temp_dirs();
-    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let id = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("molten-{label}-{}-{id}", std::process::id()));
-    if dir.exists() {
-        std::fs::remove_dir_all(&dir).expect("remove stale temp dir");
-    }
-    std::fs::create_dir_all(&dir).expect("create temp dir");
-    dir
 }

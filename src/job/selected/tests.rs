@@ -6,9 +6,9 @@ fn values(items: &[u64]) -> IoValue {
 
 fn edge(from: &str, port: &str, to: &str, input: &str) -> IoValue {
     let schema = if port == "done" {
-        selected_control_schema()
+        control_schema()
     } else {
-        selected_sequence_schema()
+        sequence_schema()
     }
     .expect("schema");
     job_edge_value(EdgeValueInput {
@@ -24,7 +24,7 @@ fn edge(from: &str, port: &str, to: &str, input: &str) -> IoValue {
 }
 
 fn graph(nodes: Vec<IoValue>, edges: Vec<IoValue>, roots: &[String]) -> Result<IoValue> {
-    selected_dag_value(DagValueInput {
+    stage_dag_value(DagValueInput {
         nodes,
         edges,
         output_roots: roots,
@@ -38,9 +38,9 @@ fn graph(nodes: Vec<IoValue>, edges: Vec<IoValue>, roots: &[String]) -> Result<I
 fn partition_graph(selected: &str) -> IoValue {
     graph(
         vec![
-            selected_node_value("source", "source-u64", values(&[1, 2, 3, 4])).expect("source"),
-            selected_node_value("split", "partition-even-u64", values(&[])).expect("split"),
-            selected_node_value("consumer", "identity-u64", values(&[])).expect("consumer"),
+            stage_node_value("source", "source-u64", values(&[1, 2, 3, 4])).expect("source"),
+            stage_node_value("split", "partition-even-u64", values(&[])).expect("split"),
+            stage_node_value("consumer", "identity-u64", values(&[])).expect("consumer"),
         ],
         vec![
             edge("source", "out", "split", "in"),

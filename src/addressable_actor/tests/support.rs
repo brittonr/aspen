@@ -189,10 +189,12 @@ impl ActorCommitPort for MemoryCommitPort {
                 self.head = Some(request.next.clone());
                 Ok(commit_observation(CommitDisposition::Applied, Some(request.next.state_ref.clone())))
             }
-            CommitMode::UnknownBefore => Err(PortError::new("scripted-unknown", "unknown before apply", true)),
+            CommitMode::UnknownBefore => {
+                Err(PortError::new("scripted-unknown", "unknown before apply", OutcomeCertainty::Unknown))
+            }
             CommitMode::UnknownAfter => {
                 self.head = Some(request.next.clone());
-                Err(PortError::new("scripted-unknown", "unknown after apply", true))
+                Err(PortError::new("scripted-unknown", "unknown after apply", OutcomeCertainty::Unknown))
             }
             CommitMode::Stale => {
                 Ok(commit_observation(CommitDisposition::Stale, self.head.as_ref().map(|head| head.state_ref.clone())))
@@ -283,7 +285,7 @@ pub(super) struct MemoryStatusPort {
 impl ActorStatusPort for MemoryStatusPort {
     fn publish_status(&mut self, status: &EntitySummary) -> PortResult<StatusObservation> {
         let status_ref = identify_canonical_status(status)
-            .map_err(|error| PortError::new("actor-status", error.to_string(), false))?;
+            .map_err(|error| PortError::new("actor-status", error.to_string(), OutcomeCertainty::Known))?;
         self.status_refs.push(status_ref.clone());
         Ok(StatusObservation {
             status_ref: Some(status_ref),

@@ -2,8 +2,8 @@
 //! time port's horizon is its last tick, an in-flight count past its bound is the bound, and
 //! resource use at or past its bound is full use, never more.
 
-type Clock = crate::fabric_consistency::fastpath::shell::FastPathClock;
-type Telemetry = crate::fabric_consistency::fastpath::shell::FastPathTelemetry;
+type Clock = crate::fabric_consistency::fastpath::shell::FastPathTicker;
+type Telemetry = crate::fabric_consistency::fastpath::shell::FastPathMeter;
 type Observation = molten_fastpath_core::acceleration::helm::gauge::Observation;
 
 const HORIZON_SECS: u64 = crate::fabric_consistency::fastpath::shell::TICK_HORIZON_SECS;
@@ -62,7 +62,7 @@ fn an_inflight_count_within_its_bound_is_reported_as_is() {
 
 // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
 #[test]
-fn an_inflight_count_past_its_bound_caps_at_the_bound() {
+fn an_inflight_count_past_its_bound_clamps_at_the_bound() {
     assert_eq!(inflight(5, BOUND), BOUND);
     assert_eq!(inflight(usize::MAX, BOUND), BOUND, "a count past u32 is the bound too");
     assert_eq!(inflight(1, 0), 0, "a zero bound admits no attempt");
@@ -79,7 +79,7 @@ fn resource_use_scales_below_its_bound() {
 
 // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
 #[test]
-fn resource_use_at_or_past_its_bound_caps_at_full() {
+fn resource_use_at_or_past_its_bound_clamps_at_full() {
     assert_eq!(permille(BOUND, BOUND), FULL);
     assert_eq!(permille(BOUND + 1, BOUND), FULL, "past the bound is full use, not more");
     assert_eq!(permille(u32::MAX, 1), FULL);
@@ -91,11 +91,11 @@ fn resource_use_at_or_past_its_bound_caps_at_full() {
 fn a_resource_sample_past_its_bound_reports_full_use() {
     let clock = Clock::new(super::super::supervised::rig::scripted_clock);
     let mut telemetry = Telemetry::new(clock, std::time::Duration::from_millis(1)).expect("telemetry");
-    assert_eq!(telemetry.sample(true, BOUND + 1, BOUND), vec![
-        Observation::FastHealth { healthy: true },
-        Observation::Resource {
+    assert_eq!(
+        telemetry.sample(crate::fabric_consistency::fastpath::shell::SampleHealth::Healthy, BOUND + 1, BOUND),
+        vec![Observation::FastHealth { healthy: true }, Observation::Resource {
             inflight_fast_attempts: BOUND + 1,
             fast_resource_permille: FULL,
-        },
-    ]);
+        },]
+    );
 }

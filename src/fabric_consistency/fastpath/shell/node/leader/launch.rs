@@ -8,7 +8,7 @@ pub(super) fn promise<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &super::super::FastPathNode<D, B, R>,
+    node: &super::super::FastPathReplica<D, B, R>,
 ) -> molten_fastpath_core::quorate::ProposerPromise {
     let is_order_broken = node.lead.as_ref().is_none_or(super::lead::Leadership::is_order_broken);
     molten_fastpath_core::quorate::ProposerPromise {
@@ -25,7 +25,7 @@ pub(in super::super) fn availability<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &super::super::FastPathNode<D, B, R>,
+    node: &super::super::FastPathReplica<D, B, R>,
 ) -> molten_fastpath_core::acceleration::compose::PathAvailability {
     let live = node.config.voters.intersection(&node.reachable).count();
     molten_fastpath_core::acceleration::compose::PathAvailability {
@@ -41,7 +41,7 @@ pub(super) fn start_attempt<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     queued: super::lead::QueuedProposal,
 ) {
     let Some(acknowledgement) = queued.acknowledgement else {

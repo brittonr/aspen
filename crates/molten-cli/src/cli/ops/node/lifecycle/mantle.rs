@@ -76,24 +76,39 @@ pub(crate) fn verify_mantle_trust(
     ))
 }
 
+/// Verification mode for `verify_mantle_trust_file_with_roots`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum MantleTrustVerifyMode {
+    /// Strict Ed25519 verification against the pinned trust root set.
+    StrictVerify,
+    /// Strictly read-only non-admitting diagnostic inspection of legacy JSON bytes.
+    LegacyAuditReadonly,
+}
+
 /// Strictly verifies a canonical `kamacite-preserves-packed-canonical-v2` `source-gate-trust`
 /// envelope against an externally supplied [`PinnedTrustRootSet`] using Ed25519 `verify_strict`.
 pub fn verify_mantle_trust_file_with_roots(
     path: &std::path::Path,
     pinned_roots: &molten::delegation::noble_admit::PinnedTrustRootSet,
-    legacy_audit: bool,
+    mode: MantleTrustVerifyMode,
 ) -> molten::failures::Result<molten::delegation::noble_admit::AdmittedSourceGateTrust> {
     let bytes = io::read_bounded_trust_file(path)?;
-    if legacy_audit {
-        let diag = audit_legacy_mantle_trust_readonly(&bytes);
-        return Err(molten::failures::Failure::invalid_harness(format!(
-            "source-gate-trust --legacy-audit is strictly read-only (is_admitted={} raw_bytes_blake3={})",
-            diag.is_admitted,
-            diag.raw_bytes_blake3.as_hex()
-        )));
+    match mode {
+        MantleTrustVerifyMode::LegacyAuditReadonly => {
+            let diag = audit_legacy_mantle_trust_readonly(&bytes);
+            Err(molten::failures::Failure::invalid_harness(format!(
+                "source-gate-trust --legacy-audit is strictly read-only (is_admitted={} raw_bytes_blake3={})",
+                diag.is_admitted,
+                diag.raw_bytes_blake3.as_hex()
+            )))
+        }
+        MantleTrustVerifyMode::StrictVerify => {
+            molten::delegation::noble_admit::verify_source_gate_trust_ed25519_with_set(&bytes, pinned_roots).map_err(
+                |error| molten::failures::Failure::invalid_harness(format!("source-gate-trust v2 denied: {error}")),
+            )
+        }
     }
-    molten::delegation::noble_admit::verify_source_gate_trust_ed25519_with_set(&bytes, pinned_roots)
-        .map_err(|error| molten::failures::Failure::invalid_harness(format!("source-gate-trust v2 denied: {error}")))
 }
 
 /// Strictly read-only, non-admitting diagnostic inspection of legacy JSON bytes.

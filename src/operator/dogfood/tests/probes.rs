@@ -111,7 +111,7 @@ fn release_evidence_remains_evidence_only_for_subsystem_gates() {
 }
 
 pub(super) fn temp_dir(label: &str) -> PathBuf {
-    crate::test_support::cleanup_stale_molten_temp_dirs();
+    crate::test_support::cleanup_stale_temp_dirs();
     static TEMP_DIR_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let nonce = TEMP_DIR_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("molten-{label}-{}-{nonce}", std::process::id()));

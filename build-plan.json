@@ -162,8 +162,8 @@
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "c1fa0ed76bf54545bdcf5bcdeb08d1a7819b06f4ee975167e831341e1c555d96",
-  "inputsHash": "d7ab5a682d9b210dd7c2f5a0f059256be30ae803ca339fef235cca3904c3f345",
+  "cargoLockHash": "624f93a02d88be551fc68e75e809559c00da47d435581271c5e6540cf5cd3550",
+  "inputsHash": "39ae9e76ec7b66da2e77f0474df4c0c62535ecd917145155ff72005cd7ae105c",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0": {
       "crateName": "basalt",
@@ -6192,6 +6192,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#bytes@1.11.1",
           "externCrateName": "bytes"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-std@3.4.5",
+          "externCrateName": "cap_std"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#clap@4.6.1",

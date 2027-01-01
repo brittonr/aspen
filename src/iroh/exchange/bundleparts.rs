@@ -35,7 +35,7 @@ pub(super) fn anchors(chain: &crate::lineage::ChainScope, artifacts: &[ChainBund
     for artifact in artifacts.iter().filter(|artifact| artifact.kind == "chain-anchor") {
         let anchor = crate::lineage::parse_chain_anchor(&artifact.value)?;
         if anchor.chain != *chain {
-            return Err(MoltenError::invalid_harness("chain bundle anchor belongs to a different chain"));
+            return Err(Failure::invalid_harness("chain bundle anchor belongs to a different chain"));
         }
     }
     Ok(())

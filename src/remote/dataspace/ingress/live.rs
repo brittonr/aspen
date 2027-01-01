@@ -15,7 +15,7 @@ pub async fn publish_live_gossip(
     sender
         .broadcast(canonical_bytes(&envelope.value)?.into())
         .await
-        .map_err(|error| MoltenError::invalid_harness(format!("live Iroh gossip publish failed: {error}")))?;
+        .map_err(|error| Failure::invalid_harness(format!("live Iroh gossip publish failed: {error}")))?;
     Ok(Exchange {
         envelope_ref: envelope.envelope_ref.clone(),
         receipt_value: transport_receipt_value_for_transport(TransportReceiptInput {
@@ -93,13 +93,13 @@ pub fn deliver_live_gossip_bytes_with_root(
     let value = parse_canonical_bytes(bytes)?;
     let envelope = parse_envelope(&value)?;
     if envelope.topic != topic {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "live Iroh envelope topic {} does not match subscribed topic {topic}",
             envelope.topic
         )));
     }
     if envelope.to_peer != receiver_peer && envelope.to_peer != "*" {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "live Iroh envelope target {} does not match receiver {receiver_peer}",
             envelope.to_peer
         )));

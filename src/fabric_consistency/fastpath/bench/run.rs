@@ -8,8 +8,8 @@
 use super::*;
 
 type Put = super::super::codec::script::Put;
-type States = std::collections::BTreeMap<&'static str, super::super::codec::state::NodeState>;
-type Profile = super::profile::BenchProfile;
+type States = std::collections::BTreeMap<&'static str, super::super::codec::state::NodeSnapshot>;
+type Profile = super::profile::WorkloadSpec;
 
 /// The measurements of one arm, before they become a ledger run.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,7 +18,7 @@ pub(super) struct ArmSamples {
     pub(super) batch_operations: u64,
     pub(super) batch_micros: u64,
     pub(super) elapsed_micros: u64,
-    pub(super) processes: Vec<super::probe::ProcessSample>,
+    pub(super) processes: Vec<super::probe::ChildSample>,
     pub(super) network_bytes: u64,
     pub(super) contention: molten_fastpath_core::acceleration::ledger::Contention,
     pub(super) recovery_micros: Option<u64>,
@@ -29,16 +29,16 @@ fn put(arm: super::profile::Arm, phase: &str, number: u64, key: &str) -> Put {
 }
 
 /// Put through the leader and require it committed.
-fn commit(cluster: &mut super::super::cluster::Cluster, leader: &'static str, put: &Put) {
+fn commit(cluster: &mut super::super::cluster::Ensemble, leader: &'static str, put: &Put) {
     let reply = cluster.put(leader, put);
     assert_eq!(reply.outcome, "committed", "benchmark put {} committed", put.request_ref());
 }
 
 /// Run `arm` of `profile`.
-pub(super) fn run_arm(profile: &Profile, arm: super::profile::Arm) -> ArmSamples {
+pub(super) fn measure_arm(profile: &Profile, arm: super::profile::Arm) -> ArmSamples {
     let started = super::probe::now();
     let label = format!("fastpath-bench-{}", arm.label());
-    let mut cluster = super::super::cluster::Cluster::start(&label, profile.replicas, arm.shell());
+    let mut cluster = super::super::cluster::Ensemble::start(&label, profile.replicas, arm.shell());
     let (leader, isolated) = (VOTERS[0], VOTERS[profile.replicas - 1]);
     cluster.elect(leader);
     for number in 0..profile.warmup_operations {
@@ -90,7 +90,7 @@ pub(super) fn run_arm(profile: &Profile, arm: super::profile::Arm) -> ArmSamples
 
 /// Isolate `isolated`, commit one put without it, heal, and time its base log's catch-up.
 fn partition(
-    cluster: &mut super::super::cluster::Cluster,
+    cluster: &mut super::super::cluster::Ensemble,
     arm: super::profile::Arm,
     leader: &'static str,
     isolated: &'static str,
@@ -105,14 +105,14 @@ fn partition(
     super::probe::micros_since(healed)
 }
 
-fn processes(settled: &States) -> Vec<super::probe::ProcessSample> {
+fn processes(settled: &States) -> Vec<super::probe::ChildSample> {
     settled
         .values()
-        .map(|state| super::probe::process(state.process_id).expect("replica process procfs sample"))
+        .map(|state| super::probe::sample_pid(state.process_id).expect("replica process procfs sample"))
         .collect()
 }
 
-fn contention(leader: &super::super::codec::state::NodeState) -> molten_fastpath_core::acceleration::ledger::Contention {
+fn contention(leader: &super::super::codec::state::NodeSnapshot) -> molten_fastpath_core::acceleration::ledger::Contention {
     let counters = leader.shell.counters;
     molten_fastpath_core::acceleration::ledger::Contention {
         fast_commits: counters.fast_commits,
@@ -139,10 +139,10 @@ fn assert_arm_shape(arm: super::profile::Arm, settled: &States) {
 }
 
 /// Run every arm of `profile`, one after another, and record, verify, and deny its benchmark.
-fn run_profile(profile: &Profile) {
+fn measure_profile(profile: &Profile) {
     let runs = super::profile::Arm::ALL
         .iter()
-        .map(|arm| super::record::arm_run(*arm, profile.replicas, &run_arm(profile, *arm)))
+        .map(|arm| super::record::arm_run(*arm, profile.replicas, &measure_arm(profile, *arm)))
         .collect();
     let benchmark = super::record::benchmark(profile, runs).expect("benchmark record");
     for run in &benchmark.runs {
@@ -160,5 +160,5 @@ fn run_profile(profile: &Profile) {
 // r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn loopback_benchmark_smoke_measures_every_arm_and_records_a_denied_non_claim() {
-    run_profile(&super::profile::smoke());
+    measure_profile(&super::profile::smoke());
 }

@@ -43,7 +43,7 @@ pub(super) fn request(
     target_peer: &str,
     extra_evidence_refs: &[String],
 ) -> molten::failures::Result<preserves::IOValue> {
-    let dag = molten::workload::read_job_dag_file_or_registry(source_registry, job)?;
+    let dag = molten::workload::read_job_dag_file_or_ref(source_registry, job)?;
     let mut evidence_refs = vec![synthetic_ref("sync-evidence", &dag.job_ref)?];
     evidence_refs.extend(extra_evidence_refs.iter().cloned());
     molten::workload::job_sync_request_value(molten::workload::SyncRequestValueInput {
@@ -61,7 +61,7 @@ pub(super) fn admission(input: AdmissionInput<'_>) -> molten::failures::Result<p
     let mut capability_refs = input.capability_refs;
     let mut evidence_refs = input.evidence_refs;
     let mut resource_refs = input.resource_refs;
-    let dag = molten::workload::read_job_dag_file_or_registry(input.target_registry, input.job)?;
+    let dag = molten::workload::read_job_dag_file_or_ref(input.target_registry, input.job)?;
     let sync_ref = match input.sync_ref {
         Some(value) => value.to_string(),
         None => synthetic_ref("sync-evidence", &dag.job_ref)?,
@@ -126,7 +126,7 @@ pub(super) fn execution(input: ExecutionInput<'_>) -> molten::failures::Result<p
 pub(super) fn from_admission_ref(
     input: ExecutionFromAdmissionInput<'_>,
 ) -> molten::failures::Result<preserves::IOValue> {
-    let dag = molten::workload::read_job_dag_file_or_registry(input.target_registry, input.job)?;
+    let dag = molten::workload::read_job_dag_file_or_ref(input.target_registry, input.job)?;
     let admission_ref = match input.admission_ref {
         Some(value) => value.to_string(),
         None => synthetic_ref("missing-admission-receipt", &dag.job_ref)?,

@@ -5,7 +5,7 @@ pub(super) type LocalStorePath = crate::local_store::Locator;
 pub(super) type Path = std::path::Path;
 #[cfg(test)]
 pub(super) type PathBuf = std::path::PathBuf;
-pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Failure = crate::failures::Failure;
 pub(super) type Result<T> = crate::failures::Result<T>;
 pub(super) type RuntimeEvent = crate::engine::RuntimeEvent;
 pub(super) type RuntimeState = crate::engine::RuntimeState;
@@ -96,7 +96,7 @@ impl Operation {
             "assert" => Ok(Self::Assert),
             "retract" => Ok(Self::Retract),
             "observe" => Ok(Self::Observe),
-            _ => Err(MoltenError::invalid_harness(format!("unsupported remote dataspace operation {value}"))),
+            _ => Err(Failure::invalid_harness(format!("unsupported remote dataspace operation {value}"))),
         }
     }
 }

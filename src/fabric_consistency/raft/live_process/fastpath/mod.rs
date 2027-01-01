@@ -24,11 +24,6 @@
 //! Non-claims: loopback distinct-process evidence is not cross-host, not production, and not a
 //! performance or benefit claim. No child admits production.
 
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the harness names the base replica, the fast-path shell, and their wire explicitly"
-)]
-
 use super::*;
 
 mod act;
@@ -68,6 +63,26 @@ fn replica_child() {
         let _recorded = write_value(&cluster::failure_path(&run_directory, &node_id), &failure);
         panic!("fast-path live replica child {node_id} failed: {error}");
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+enum NodeFileKind {
+    Snapshot,
+    FastEndpoint,
+}
+
+impl NodeFileKind {
+    const fn suffix(self) -> &'static str {
+        match self {
+            Self::Snapshot => "fastpath-state",
+            Self::FastEndpoint => "fast-endpoint",
+        }
+    }
+}
+
+fn node_file(run_directory: &std::path::Path, node_id: &str, kind: NodeFileKind) -> std::path::PathBuf {
+    run_directory.join(format!("{node_id}-{}.preserves", kind.suffix()))
 }
 
 fn invocation() -> crate::failures::Result<Option<(String, std::path::PathBuf, ChildMode)>> {

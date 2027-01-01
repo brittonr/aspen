@@ -1,10 +1,3 @@
-#![feature(register_tool)]
-#![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "borrowed source fixtures make the structural boundary test explicit"
-)]
-
 const FLUX_REVISION: &str = "2a1916465ae6649aebef3758233cfea98e5d33db";
 const PROFILER_TOKENS: &[&str] = &["flux_profiler", "flux-profiler", "#[timed", "enable_profiler"];
 const MAX_CORE_SOURCE_FILES: usize = 4_096;

@@ -4,7 +4,7 @@
 //! later view change still recovers and resumes. super::super::solo::A started service binds the
 //! 65,536-operation bound (`harness`); these tests bind a small one so the bound is reachable.
 
-type Effect = crate::fabric_consistency::fastpath::shell::NodeEffect;
+type Effect = crate::fabric_consistency::fastpath::shell::FastPathEffect;
 type Message = crate::fabric_consistency::fastpath::shell::FastPathMessage;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 
@@ -79,7 +79,7 @@ fn past_the_tracking_bound_a_submission_fails_closed_to_the_original_path() {
     let over = super::super::operation("session-a", 3);
     trio.submit(&over, "k3");
     let leader = trio.node(super::super::solo::A);
-    assert_eq!(leader.fault(), Some(&crate::fabric_consistency::fastpath::shell::NodeFault::TrackingBound));
+    assert_eq!(leader.fault(), Some(&crate::fabric_consistency::fastpath::shell::FastPathFault::TrackingBound));
     assert_eq!(leader.counters().original_only, 1);
     assert_eq!(proposals_of(&trio, super::super::solo::A, &over), 1, "the base engine still receives it, once");
     assert_eq!(accept_frames(&trio, &over), 0, "no fast fan-out past the bound");

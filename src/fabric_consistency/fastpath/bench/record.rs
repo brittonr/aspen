@@ -75,7 +75,7 @@ fn arm_position(arm: molten_fastpath_core::acceleration::ledger::BenchmarkArm) -
 
 /// The run's ref: the canonical hash of the profile ref and every arm's measurements.
 fn run_ref(
-    profile: &super::profile::BenchProfile,
+    profile: &super::profile::WorkloadSpec,
     runs: &[molten_fastpath_core::acceleration::ledger::ArmRun],
 ) -> crate::failures::Result<String> {
     let arms = runs
@@ -100,7 +100,7 @@ fn run_ref(
 
 /// The loopback non-claim benchmark decision of `runs`.
 pub(super) fn benchmark(
-    profile: &super::profile::BenchProfile,
+    profile: &super::profile::WorkloadSpec,
     runs: Vec<molten_fastpath_core::acceleration::ledger::ArmRun>,
 ) -> crate::failures::Result<Ledger> {
     Ok(Ledger {
@@ -175,7 +175,7 @@ pub(super) fn assert_verifies_and_denies(
     use molten_fastpath_core::acceleration::warrant::BaseProductionAdmissionPort as _;
     let (_root, storage) = storage();
     crate::fabric_consistency::fastpath::shell::write_run(&storage, ledger).expect("write run");
-    let verification = crate::fabric_consistency::fastpath::shell::verify_run(&storage).expect("verify run");
+    let verification = crate::fabric_consistency::fastpath::shell::check_run(&storage).expect("verify run");
     assert!(verification.is_valid(), "{:?}", verification.issues);
     let entry = ledger.entries().iter().find(|entry| entry.record_ref == benchmark_ref).expect("benchmark record");
     let (descriptor, _, _) = admitted_descriptor().expect("benchmark descriptor");

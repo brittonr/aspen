@@ -33,7 +33,7 @@ const EXCLUDED_MOLTEN_TOP_COMMANDS: [&str; 2] = ["spacewasm", "test"];
 /// Locked `molten-cli` contract manifest serialized to `contracts/molten-cli-contract.v1.json`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct MoltenCliContract {
+pub struct CommandContract {
     pub schema: String,
     pub contract_version: u32,
     pub envelope_encoding: String,
@@ -143,12 +143,12 @@ pub fn derive_serialized_object_keys<T: serde::Serialize>(sample: &T) -> molten:
 
 /// Build the complete deterministic contract from the live compiled Clap parsers and real
 /// serialized Rust / Preserves schema samples.
-pub(crate) fn build_contract() -> molten::failures::Result<MoltenCliContract> {
+pub(crate) fn build_contract() -> molten::failures::Result<CommandContract> {
     let mut binaries = std::collections::BTreeMap::new();
     binaries.insert(String::from("aspen"), reflect::introspect_binary("aspen", &crate::aspen_command(), &[])?);
     binaries.insert(
         String::from("molten"),
-        reflect::introspect_binary("molten", &crate::molten_command(), &EXCLUDED_MOLTEN_TOP_COMMANDS)?,
+        reflect::introspect_binary("molten", &crate::root_command(), &EXCLUDED_MOLTEN_TOP_COMMANDS)?,
     );
 
     let payload = ContractPayload {
@@ -158,7 +158,7 @@ pub(crate) fn build_contract() -> molten::failures::Result<MoltenCliContract> {
     };
     let contract_blake3 = compute_payload_digest(&payload)?;
 
-    Ok(MoltenCliContract {
+    Ok(CommandContract {
         schema: String::from(MOLTEN_CLI_CONTRACT_SCHEMA),
         contract_version: 1,
         envelope_encoding: String::from(KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),

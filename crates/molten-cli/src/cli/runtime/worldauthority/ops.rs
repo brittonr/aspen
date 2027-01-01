@@ -256,8 +256,8 @@ impl OperatorRequest {
         molten_core::world_branch_authority::CurrentGovernanceFacts,
     )> {
         let facts = molten_core::world_branch_authority::LineageGovFacts {
-            capability_kind: parse_capability_kind(&self.capability_kind)?,
-            action: parse_action(&self.action)?,
+            capability_kind: capability_kind(&self.capability_kind)?,
+            action: action_kind(&self.action)?,
             source_branch_ref: self.source_branch_ref,
             destination_branch_ref: self.destination_branch_ref,
             capability_ref: self.capability_ref,

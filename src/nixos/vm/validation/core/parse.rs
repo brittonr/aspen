@@ -57,7 +57,7 @@ pub(in super::super) fn parse_topology(value: &IoValue) -> Result<ParsedTopology
 
 pub(in super::super) fn parse_node_evidence_values(values: &[IoValue]) -> Result<Vec<ParsedNodeEvidence>> {
     if values.len() > MAX_VM_VALIDATION_ITEMS {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "VM node evidence count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
             values.len()
         )));
@@ -128,7 +128,7 @@ pub(in super::super) fn parse_test_run(value: &IoValue) -> Result<ParsedTestRun>
 
 pub(in super::super) fn parse_child_receipts(values: &[IoValue]) -> Result<Vec<ParsedChildReceipt>> {
     if values.len() > MAX_VM_VALIDATION_ITEMS {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "VM child artifact count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
             values.len()
         )));
@@ -138,7 +138,7 @@ pub(in super::super) fn parse_child_receipts(values: &[IoValue]) -> Result<Vec<P
     for value in values {
         let receipt = parse_child_receipt(value)?;
         if !refs.insert(receipt.child_ref.clone()) {
-            return Err(MoltenError::invalid_harness(format!("duplicate VM child artifact ref {}", receipt.child_ref)));
+            return Err(Failure::invalid_harness(format!("duplicate VM child artifact ref {}", receipt.child_ref)));
         }
         receipts.push(receipt);
     }
@@ -194,7 +194,7 @@ pub(in super::super) fn child_receipt_operation_id(value: &IoValue) -> Option<St
 
 pub(in super::super) fn parse_fault_descriptors(values: &[IoValue]) -> Result<Vec<ParsedFaultDescriptor>> {
     if values.len() > MAX_VM_VALIDATION_ITEMS {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "VM fault descriptor count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
             values.len()
         )));

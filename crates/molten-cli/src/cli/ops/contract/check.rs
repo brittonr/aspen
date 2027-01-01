@@ -37,7 +37,7 @@ pub fn check_contract_bytes(existing_bytes: &[u8]) -> molten::failures::Result<S
     let existing_text = std::str::from_utf8(existing_bytes).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!("contract drift detected: invalid UTF-8: {err}"))
     })?;
-    let parsed: super::model::MoltenCliContract = serde_json::from_str(existing_text).map_err(|err| {
+    let parsed: super::model::CommandContract = serde_json::from_str(existing_text).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!("contract drift detected: invalid contract JSON: {err}"))
     })?;
 

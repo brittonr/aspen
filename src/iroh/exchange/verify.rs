@@ -6,9 +6,9 @@ pub(super) fn receipts(
 ) -> Result<Vec<ParsedChainVerifyReceipt>> {
     refs.iter()
         .map(|verify_ref| {
-            let artifact = artifacts.get(verify_ref).ok_or_else(|| {
-                MoltenError::invalid_harness(format!("chain bundle missing verify receipt {verify_ref}"))
-            })?;
+            let artifact = artifacts
+                .get(verify_ref)
+                .ok_or_else(|| Failure::invalid_harness(format!("chain bundle missing verify receipt {verify_ref}")))?;
             parse_chain_verify_receipt_value(&artifact.value)
         })
         .collect()
@@ -17,13 +17,13 @@ pub(super) fn receipts(
 pub(super) fn primary(receipts: &[ParsedChainVerifyReceipt]) -> Result<&ParsedChainVerifyReceipt> {
     receipts
         .first()
-        .ok_or_else(|| MoltenError::invalid_harness("chain bundle must contain a verify receipt"))
+        .ok_or_else(|| Failure::invalid_harness("chain bundle must contain a verify receipt"))
 }
 
 pub(super) fn check_primary(input: PrimaryCheck<'_>) -> Result<()> {
     let primary = input.primary;
     if primary.decision != "pass" {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "chain bundle verify receipt decision must be pass, got {}",
             primary.decision
         )));
@@ -32,19 +32,17 @@ pub(super) fn check_primary(input: PrimaryCheck<'_>) -> Result<()> {
         || primary.anchor_ref.as_deref() != input.anchor_ref
         || primary.expected_head.as_deref() != input.head_ref
     {
-        return Err(MoltenError::invalid_harness("chain bundle verify receipt does not match requested chain range"));
+        return Err(Failure::invalid_harness("chain bundle verify receipt does not match requested chain range"));
     }
     let has_fork_diagnostics = primary
         .diagnostics
         .iter()
         .any(|diagnostic| matches!(diagnostic.as_str(), "fork" | "sequence-conflict"));
     if has_fork_diagnostics && input.fork_policy == crate::lineage::ChainForkPolicy::RejectUnexpectedForks {
-        return Err(MoltenError::invalid_harness(
-            "chain bundle contains fork diagnostics rejected by production policy",
-        ));
+        return Err(Failure::invalid_harness("chain bundle contains fork diagnostics rejected by production policy"));
     }
     if has_fork_diagnostics && !input.has_forks {
-        return Err(MoltenError::invalid_harness("chain bundle fork diagnostics require fork evidence artifacts"));
+        return Err(Failure::invalid_harness("chain bundle fork diagnostics require fork evidence artifacts"));
     }
     Ok(())
 }
@@ -55,7 +53,7 @@ pub(super) fn payloads(
 ) -> Result<()> {
     for payload_ref in &verify.payload_refs {
         if !artifacts.contains_key(payload_ref) {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "chain bundle missing payload artifact {payload_ref} named by verify receipt"
             )));
         }
@@ -69,12 +67,12 @@ pub(super) fn predicates(
 ) -> Result<()> {
     for predicate_ref in &verify.predicate_refs {
         let Some(predicate) = predicates.get(predicate_ref) else {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "chain bundle missing predicate receipt {predicate_ref} named by verify receipt"
             )));
         };
         if predicate.decision == "fail" {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "chain bundle predicate receipt {predicate_ref} has failing decision"
             )));
         }
@@ -88,9 +86,9 @@ pub(super) fn checkpoints(
 ) -> Result<Vec<crate::lineage::ChainCheckpoint>> {
     refs.iter()
         .map(|checkpoint_ref| {
-            let artifact = artifacts.get(checkpoint_ref).ok_or_else(|| {
-                MoltenError::invalid_harness(format!("chain bundle missing checkpoint {checkpoint_ref}"))
-            })?;
+            let artifact = artifacts
+                .get(checkpoint_ref)
+                .ok_or_else(|| Failure::invalid_harness(format!("chain bundle missing checkpoint {checkpoint_ref}")))?;
             crate::lineage::parse_chain_checkpoint(&artifact.value)
         })
         .collect()
@@ -103,24 +101,24 @@ pub(super) fn validate_chain_links(
     head_ref: Option<&str>,
 ) -> Result<()> {
     if verify.verified_links.is_empty() {
-        return Err(MoltenError::invalid_harness("chain bundle verify receipt contains no verified links"));
+        return Err(Failure::invalid_harness("chain bundle verify receipt contains no verified links"));
     }
     if let Some(anchor_ref) = anchor_ref
         && verify.verified_links.first().map(String::as_str) != Some(anchor_ref)
     {
-        return Err(MoltenError::invalid_harness("chain bundle segment does not begin at requested anchor"));
+        return Err(Failure::invalid_harness("chain bundle segment does not begin at requested anchor"));
     }
     if let Some(head_ref) = head_ref
         && verify.verified_links.last().map(String::as_str) != Some(head_ref)
     {
-        return Err(MoltenError::invalid_harness("chain bundle segment does not end at requested head"));
+        return Err(Failure::invalid_harness("chain bundle segment does not end at requested head"));
     }
     for (position, link_ref) in verify.verified_links.iter().enumerate() {
         let link = links
             .get(link_ref)
-            .ok_or_else(|| MoltenError::invalid_harness(format!("chain bundle missing verified link {link_ref}")))?;
+            .ok_or_else(|| Failure::invalid_harness(format!("chain bundle missing verified link {link_ref}")))?;
         if link.chain != verify.chain {
-            return Err(MoltenError::invalid_harness("chain bundle link belongs to a different chain scope"));
+            return Err(Failure::invalid_harness("chain bundle link belongs to a different chain scope"));
         }
         if position == 0 && anchor_ref.is_none() {
             crate::lineage::validate_genesis(link)?;
@@ -128,7 +126,7 @@ pub(super) fn validate_chain_links(
         if position > 0 {
             let previous_ref = &verify.verified_links[position.saturating_sub(1)];
             let previous = links.get(previous_ref).ok_or_else(|| {
-                MoltenError::invalid_harness(format!("chain bundle missing previous link {previous_ref}"))
+                Failure::invalid_harness(format!("chain bundle missing previous link {previous_ref}"))
             })?;
             crate::lineage::validate_append(previous, link)?;
         }
@@ -145,28 +143,28 @@ pub(super) fn validate_bundle_checkpoints(
 ) -> Result<()> {
     for checkpoint in checkpoints {
         if &checkpoint.chain != chain {
-            return Err(MoltenError::invalid_harness("chain bundle checkpoint belongs to a different chain"));
+            return Err(Failure::invalid_harness("chain bundle checkpoint belongs to a different chain"));
         }
         if !links.contains_key(&checkpoint.anchor_link_ref) || !links.contains_key(&checkpoint.head_ref) {
-            return Err(MoltenError::invalid_harness("chain bundle checkpoint anchor/head links are unavailable"));
+            return Err(Failure::invalid_harness("chain bundle checkpoint anchor/head links are unavailable"));
         }
         let Some(verify_artifact) = artifacts.get(&checkpoint.verify_receipt_ref) else {
-            return Err(MoltenError::invalid_harness("chain bundle checkpoint verify receipt is unavailable"));
+            return Err(Failure::invalid_harness("chain bundle checkpoint verify receipt is unavailable"));
         };
         let verify = parse_chain_verify_receipt_value(&verify_artifact.value)?;
         if verify.decision != "pass"
             || verify.anchor_ref.as_deref() != Some(&checkpoint.anchor_link_ref)
             || verify.expected_head.as_deref() != Some(&checkpoint.head_ref)
         {
-            return Err(MoltenError::invalid_harness(
+            return Err(Failure::invalid_harness(
                 "chain bundle checkpoint verify receipt does not bind checkpoint range",
             ));
         }
         let Some(predicate) = predicates.get(&checkpoint.range_predicate_ref) else {
-            return Err(MoltenError::invalid_harness("chain bundle checkpoint range predicate is unavailable"));
+            return Err(Failure::invalid_harness("chain bundle checkpoint range predicate is unavailable"));
         };
         if predicate.predicate != crate::lineage::CHECKPOINT_COVERS_RANGE_PREDICATE || predicate.decision != "pass" {
-            return Err(MoltenError::invalid_harness(
+            return Err(Failure::invalid_harness(
                 "chain bundle checkpoint range predicate must be a passing checkpoint coverage receipt",
             ));
         }

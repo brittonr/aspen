@@ -78,6 +78,20 @@ impl AccelerationSubject {
     }
 }
 
+/// Whether an acceleration preflight previews or applies its action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum PreflightMode {
+    DryRun,
+    Apply,
+}
+
+impl PreflightMode {
+    pub const fn is_dry_run(self) -> bool {
+        matches!(self, Self::DryRun)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccelerationPreflight {
     pub dry_run: bool,
@@ -94,12 +108,12 @@ pub trait FastPathOperatorEffects {
 /// The operator rolls back through the supervisor that owns the service, so a rolled-back service
 /// stays original-only and is never restarted.
 // r[impl molten.consensus.fast_path_acceleration.evidence]
-impl<T, R, B, F> FastPathOperatorEffects for crate::fabric_consistency::fastpath::shell::FastPathSupervisor<T, R, B, F>
+impl<T, R, B, F> FastPathOperatorEffects for crate::fabric_consistency::fastpath::shell::FastPathOverseer<T, R, B, F>
 where
     T: crate::fabric_consistency::fastpath::shell::FastPathTransport,
     R: crate::fabric_consistency::fastpath::shell::FastPathRouter,
     B: crate::fabric_consistency::fastpath::shell::ProposalBuffer,
-    F: FnMut() -> crate::failures::Result<crate::fabric_consistency::fastpath::shell::FastPathPorts<T, R, B>>,
+    F: FnMut() -> crate::failures::Result<crate::fabric_consistency::fastpath::shell::FastPathBindings<T, R, B>>,
 {
     fn disable(&mut self, rollback: &Rollback) -> crate::failures::Result<String> {
         Self::disable(self, rollback)
@@ -108,20 +122,23 @@ where
 
 /// Preflight enabling acceleration for the service `status` reads back.
 // r[impl molten.consensus.fast_path_acceleration.nonclaims]
-pub fn plan_enable_acceleration(status: &Status, dry_run: bool) -> crate::failures::Result<AccelerationPreflight> {
+pub fn plan_enable_acceleration(
+    status: &Status,
+    mode: PreflightMode,
+) -> crate::failures::Result<AccelerationPreflight> {
     super::verify_fast_path_status(status)?;
     let subject = AccelerationSubject::Enable {
         evidence_ref: status.evidence_ref.clone(),
         production_admission_ref: status.production_admission_ref.clone(),
     };
-    preflight(dry_run, enable_denial(status, dry_run), subject)
+    preflight(mode.is_dry_run(), enable_denial(status, mode.is_dry_run()), subject)
 }
 
 /// Preflight the rollback from `posture` to the disabled posture; it is never denied.
 // r[impl molten.consensus.fast_path_acceleration.evidence]
 pub fn plan_disable_acceleration(
     posture: &AccelerationPosture,
-    dry_run: bool,
+    mode: PreflightMode,
     reason_ref: &str,
 ) -> crate::failures::Result<AccelerationPreflight> {
     if posture.rollback_posture_ref.trim().is_empty() || reason_ref.trim().is_empty() {
@@ -135,7 +152,7 @@ pub fn plan_disable_acceleration(
         from: posture.enablement,
         to: Posture::Disabled,
     };
-    preflight(dry_run, None, AccelerationSubject::Disable(rollback))
+    preflight(mode.is_dry_run(), None, AccelerationSubject::Disable(rollback))
 }
 
 /// Execute a preflight. Enabling never reaches an effect; disabling applies the rollback unless

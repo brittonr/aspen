@@ -22,7 +22,7 @@ pub(in super::super) fn a_locally_repaired_replica_store_reports_no_rejoin_role(
         super::super::tests::test_ref("repaired-snapshot-store"),
     )
     .expect("replica durability port");
-    port.persist_hard_state(TERM, Some("node-a"), false).expect("durable vote");
+    port.persist_hard_state(TERM, Some("node-a"), HardStateRecovery::NotRequired).expect("durable vote");
     assert_eq!(port.storage_admission().role, Some(molten_core::consensus_recovery::RejoinRole::Voter));
 
     let repaired_disk = disk.power_loss_image();
@@ -226,7 +226,7 @@ pub(in super::super) fn persist_recovery_effects(port: &mut RedbReplicaPort, eff
                 voted_for,
                 is_recovery_required,
             } => {
-                port.persist_hard_state(*term, voted_for.as_deref(), *is_recovery_required)
+                port.persist_hard_state(*term, voted_for.as_deref(), HardStateRecovery::from(*is_recovery_required))
                     .expect("persist recovery fence");
             }
             ReplicaEffect::PersistEntries { truncate_from, entries } => {
@@ -242,7 +242,7 @@ pub(in super::super) fn persist_recovery_effects(port: &mut RedbReplicaPort, eff
                 snapshot,
                 is_suffix_retained,
             } => {
-                port.persist_snapshot(snapshot, *is_suffix_retained, &UNCOMPACTED)
+                port.persist_snapshot(snapshot, SuffixRetention::from(*is_suffix_retained), &UNCOMPACTED)
                     .expect("persist recovery snapshot");
             }
             ReplicaEffect::PersistRebuildMarker { .. }

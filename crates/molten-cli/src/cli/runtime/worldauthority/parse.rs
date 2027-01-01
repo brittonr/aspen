@@ -1,4 +1,4 @@
-pub(super) fn parse_capability_kind(
+pub(super) fn capability_kind(
     value: &str,
 ) -> molten::failures::Result<molten_core::world_branch_authority::CapabilityKind> {
     match value {
@@ -13,9 +13,7 @@ pub(super) fn parse_capability_kind(
     }
 }
 
-pub(super) fn parse_action(
-    value: &str,
-) -> molten::failures::Result<molten_core::world_branch_authority::LineageAction> {
+pub(super) fn action_kind(value: &str) -> molten::failures::Result<molten_core::world_branch_authority::LineageAction> {
     match value {
         "create" => Ok(molten_core::world_branch_authority::LineageAction::Create),
         "activate" => Ok(molten_core::world_branch_authority::LineageAction::Activate),

@@ -153,7 +153,7 @@ pub(in crate::narratives) fn parse_checks(value: &PreservesValue<IoValue>) -> Re
         let name = required_string(&check[0], "check name")?;
         let status = required_string(&check[1], "check status")?;
         if status != "pass" && status != "fail" {
-            return Err(MoltenError::invalid_harness(format!("transcript check {name} has status {status}")));
+            return Err(Failure::invalid_harness(format!("transcript check {name} has status {status}")));
         }
         parsed.push(name);
     }
@@ -164,7 +164,7 @@ pub(in crate::narratives) fn require_check(checks: &[String], expected: &str, co
     if checks.iter().any(|check| check == expected) {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("{context} missing {expected} check")))
+        Err(Failure::invalid_harness(format!("{context} missing {expected} check")))
     }
 }
 
@@ -177,7 +177,7 @@ pub(in crate::narratives) fn require_schema(
     if actual == expected {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("unsupported {context} schema {actual}; expected {expected}")))
+        Err(Failure::invalid_harness(format!("unsupported {context} schema {actual}; expected {expected}")))
     }
 }
 
@@ -188,7 +188,7 @@ pub(in crate::narratives) fn simple_record<'a>(
 ) -> Result<std::borrow::Cow<'a, PreservesRecord<PreservesValue<IoValue>>>> {
     value
         .collect_simple_record(label, Some(arity))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...> with arity {arity}")))
+        .ok_or_else(|| Failure::invalid_harness(format!("expected <{label} ...> with arity {arity}")))
 }
 
 pub(in crate::narratives) fn required_sequence<'a>(
@@ -197,7 +197,7 @@ pub(in crate::narratives) fn required_sequence<'a>(
 ) -> Result<std::borrow::Cow<'a, [PreservesValue<IoValue>]>> {
     match value
         .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected sequence for {field}")))?
+        .ok_or_else(|| Failure::invalid_harness(format!("expected sequence for {field}")))?
     {
         std::borrow::Cow::Borrowed(items) => Ok(std::borrow::Cow::Borrowed(items.as_slice())),
         std::borrow::Cow::Owned(items) => Ok(std::borrow::Cow::Owned(items)),
@@ -208,7 +208,7 @@ pub(in crate::narratives) fn required_string(value: &PreservesValue<IoValue>, fi
     value
         .as_string()
         .map(|value| value.into_owned())
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {field}")))
+        .ok_or_else(|| Failure::invalid_harness(format!("expected string for {field}")))
 }
 
 pub(in crate::narratives) fn required_ref(value: &PreservesValue<IoValue>, field: &str) -> Result<String> {
@@ -220,6 +220,6 @@ pub(in crate::narratives) fn required_ref(value: &PreservesValue<IoValue>, field
 pub(in crate::narratives) fn required_u64(value: &PreservesValue<IoValue>, field: &str) -> Result<u64> {
     value
         .as_u64()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected u64 for {field}")))?
-        .map_err(|error| MoltenError::invalid_harness(format!("u64 out of range for {field}: {error}")))
+        .ok_or_else(|| Failure::invalid_harness(format!("expected u64 for {field}")))?
+        .map_err(|error| Failure::invalid_harness(format!("u64 out of range for {field}: {error}")))
 }

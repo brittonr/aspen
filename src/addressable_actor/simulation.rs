@@ -76,11 +76,15 @@ pub fn simulate_sequence(input: SequenceRunInput<'_>) -> Result<Report> {
         return Err(Error::Port(PortError::new(
             "actor-simulation-script",
             "unused scripted effect outcomes remain",
-            false,
+            OutcomeCertainty::Known,
         )));
     }
     let final_state = commit.state.ok_or_else(|| {
-        Error::Port(PortError::new("actor-simulation-state", "simulation produced no committed actor state", false))
+        Error::Port(PortError::new(
+            "actor-simulation-state",
+            "simulation produced no committed actor state",
+            OutcomeCertainty::Known,
+        ))
     })?;
     Ok(Report {
         receipt_refs,
@@ -163,7 +167,11 @@ struct CommitPort {
 impl ActorCommitPort for CommitPort {
     fn load(&self, actor_key_ref: &str) -> PortResult<Option<PublishedState>> {
         if self.state.as_ref().is_some_and(|published| published.state.actor_key_ref != actor_key_ref) {
-            return Err(PortError::new("actor-simulation-key", "simulation actor key crossed state", false));
+            return Err(PortError::new(
+                "actor-simulation-key",
+                "simulation actor key crossed state",
+                OutcomeCertainty::Known,
+            ));
         }
         Ok(self.state.clone())
     }
@@ -225,10 +233,9 @@ impl ActorEffectPort for EffectPort {
         effect: &EntityEffectIntent,
         admission: &EffectAdmissionObservation,
     ) -> PortResult<EffectObservation> {
-        let disposition = self
-            .scripted
-            .pop_front()
-            .ok_or_else(|| PortError::new("actor-simulation-script", "scripted effect outcome is missing", false))?;
+        let disposition = self.scripted.pop_front().ok_or_else(|| {
+            PortError::new("actor-simulation-script", "scripted effect outcome is missing", OutcomeCertainty::Known)
+        })?;
         Ok(EffectObservation {
             effect_ref: effect.effect_ref.clone(),
             admission_ref: admission.admission_ref.clone(),
@@ -247,7 +254,7 @@ struct StatusPort {
 impl ActorStatusPort for StatusPort {
     fn publish_status(&mut self, status: &EntitySummary) -> PortResult<StatusObservation> {
         let status_ref = identify_canonical_status(status)
-            .map_err(|error| PortError::new("actor-simulation-status", error.to_string(), false))?;
+            .map_err(|error| PortError::new("actor-simulation-status", error.to_string(), OutcomeCertainty::Known))?;
         self.refs.push(status_ref.clone());
         Ok(StatusObservation {
             status_ref: Some(status_ref),

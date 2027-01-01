@@ -62,14 +62,14 @@ pub(crate) fn install(args: super::command::base::Install) -> Result<()> {
 }
 
 pub(crate) fn show(args: super::command::base::Show) -> Result<()> {
-    let dag = molten::workload::read_job_dag_file_or_registry(&args.registry, &args.job)?;
+    let dag = molten::workload::read_job_dag_file_or_ref(&args.registry, &args.job)?;
     println!("{}", molten::workload::dag_summary(&dag));
     println!("{}", molten::codec::to_text(&dag.value)?);
     Ok(())
 }
 
 pub(crate) fn run(args: super::command::base::Run) -> Result<()> {
-    let dag = molten::workload::read_job_dag_file_or_registry(&args.registry, &args.job)?;
+    let dag = molten::workload::read_job_dag_file_or_ref(&args.registry, &args.job)?;
     let request = args
         .output_request
         .as_ref()
@@ -98,7 +98,7 @@ pub(crate) fn run(args: super::command::base::Run) -> Result<()> {
 }
 
 pub(crate) fn plan(args: super::command::base::Plan) -> Result<()> {
-    let dag = molten::workload::read_job_dag_file_or_registry(&args.registry, &args.job)?;
+    let dag = molten::workload::read_job_dag_file_or_ref(&args.registry, &args.job)?;
     let request = args
         .output_request
         .as_ref()
@@ -112,7 +112,7 @@ pub(crate) fn plan(args: super::command::base::Plan) -> Result<()> {
 }
 
 pub(crate) fn profile(args: super::command::base::Profile) -> Result<()> {
-    let dag = molten::workload::read_job_dag_file_or_registry(&args.registry, &args.job)?;
+    let dag = molten::workload::read_job_dag_file_or_ref(&args.registry, &args.job)?;
     let request = args
         .output_request
         .as_ref()
@@ -133,7 +133,7 @@ pub(crate) fn profile(args: super::command::base::Profile) -> Result<()> {
 }
 
 pub(crate) fn fusion_preview(args: super::command::base::FusionPreview) -> Result<()> {
-    let dag = molten::workload::read_job_dag_file_or_registry(&args.registry, &args.job)?;
+    let dag = molten::workload::read_job_dag_file_or_ref(&args.registry, &args.job)?;
     let request = args
         .output_request
         .as_ref()

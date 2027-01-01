@@ -2,7 +2,7 @@
 //! log, fast-path service, fast-path wire, client replies, and base evidence hashes. The parent
 //! waits on these canonical records instead of on time, and asserts on them.
 
-type Counters = crate::fabric_consistency::fastpath::shell::NodeCounters;
+type Counters = crate::fabric_consistency::fastpath::shell::FastPathCounters;
 
 pub(in super::super) const STATE_SCHEMA: &str = "molten.fabric-consistency.fastpath-live-node.v1";
 pub(in super::super) const STATE_ARITY: usize = 13;
@@ -41,7 +41,7 @@ pub(in super::super) struct LogEntry {
 
 /// The fast-path service as its status reads; all empty for a child that runs none.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(in super::super) struct ShellState {
+pub(in super::super) struct ShellSnapshot {
     pub(in super::super) is_active: bool,
     /// Why a started service runs no fast path; empty while it runs one or none was started.
     pub(in super::super) inactive: String,
@@ -82,7 +82,7 @@ pub(in super::super) struct Reply {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in super::super) struct NodeState {
+pub(in super::super) struct NodeSnapshot {
     pub(in super::super) node_id: String,
     pub(in super::super) process_id: u64,
     pub(in super::super) commands_done: u64,
@@ -92,7 +92,7 @@ pub(in super::super) struct NodeState {
     /// Whether a restarted replica still recovers its admission from its peers.
     pub(in super::super) is_recovering: bool,
     pub(in super::super) log: Vec<LogEntry>,
-    pub(in super::super) shell: ShellState,
+    pub(in super::super) shell: ShellSnapshot,
     pub(in super::super) wire: WireCounts,
     pub(in super::super) replies: Vec<Reply>,
     /// The canonical hash of the base replica's evidence record refs, in order.
@@ -101,7 +101,7 @@ pub(in super::super) struct NodeState {
     pub(in super::super) health_ref: String,
 }
 
-impl NodeState {
+impl NodeSnapshot {
     /// The request refs of the committed commands, in log order; no-ops and markers excluded.
     pub(in super::super) fn commands(&self) -> Vec<String> {
         self.log
@@ -129,10 +129,6 @@ impl NodeState {
     pub(in super::super) fn last_index(&self) -> u64 {
         self.log.last().map_or(0, |entry| entry.index)
     }
-}
-
-pub(in super::super) fn state_path(run_directory: &std::path::Path, node_id: &str) -> std::path::PathBuf {
-    run_directory.join(format!("{node_id}-fastpath-state.preserves"))
 }
 
 fn strings(values: &[String]) -> preserves::IOValue {
@@ -165,7 +161,7 @@ fn counter_values(counters: &Counters) -> [u64; COUNTER_COUNT] {
     ]
 }
 
-fn shell_value(shell: &ShellState) -> preserves::IOValue {
+fn shell_value(shell: &ShellSnapshot) -> preserves::IOValue {
     crate::codec::record("shell", vec![
         crate::codec::bool_value(crate::codec::BooleanAtom::from(shell.is_active)),
         crate::codec::string(&shell.inactive),
@@ -201,7 +197,7 @@ fn reply_value(reply: &Reply) -> preserves::IOValue {
     ])
 }
 
-pub(in super::super) fn state_value(state: &NodeState) -> preserves::IOValue {
+pub(in super::super) fn snapshot_value(state: &NodeSnapshot) -> preserves::IOValue {
     let wire = [state.wire.sent, state.wire.received, state.wire.failed, state.wire.dropped];
     crate::codec::record(STATE_SCHEMA, vec![
         crate::codec::string(&state.node_id),

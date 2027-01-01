@@ -1,6 +1,6 @@
 //! Multi-peer pull/push content replication coordinator: pure deterministic state machine
-//! ([`TransferCoordinatorState`]) paired with a verified transfer runner
-//! ([`VerifiedReplicationRunner`]) backed by [`crate::blocks::PersistentBlobStore`].
+//! ([`TransferPlanTracker`]) paired with a verified transfer executor
+//! ([`VerifiedTransferExecutor`]) backed by [`crate::blocks::PersistentBlobStore`].
 //!
 //! Guarantees:
 //! - Deduplicates already-present verified BLAKE3 chunks before scheduling transfers.

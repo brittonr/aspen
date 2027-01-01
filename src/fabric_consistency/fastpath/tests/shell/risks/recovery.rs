@@ -2,7 +2,7 @@
 //! commits, across cascading view changes too, and a recovered command the base engine already
 //! committed is deduplicated by session operation instead of being proposed again.
 
-type Effect = crate::fabric_consistency::fastpath::shell::NodeEffect;
+type Effect = crate::fabric_consistency::fastpath::shell::FastPathEffect;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 
 fn request_ref(operation: &super::super::Operation) -> String {
@@ -33,7 +33,7 @@ fn marker_indexes(trio: &super::super::solo::Trio) -> Vec<u64> {
 
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
-fn client_work_is_held_until_the_recovery_marker_commits() {
+fn client_work_is_held_until_the_view_marker_commits() {
     let mut trio = super::super::solo::Trio::new();
     trio.elect(super::super::solo::A);
     let early = super::super::operation("session-a", 1);
@@ -69,7 +69,7 @@ fn client_work_is_held_until_the_recovery_marker_commits() {
 
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
-fn a_new_leader_after_an_interrupted_recovery_still_holds_client_work() {
+fn a_new_leader_after_an_interrupted_view_change_still_holds_client_work() {
     let mut trio = super::super::solo::Trio::new();
     trio.elect(super::super::solo::A);
     trio.commit_all();
@@ -110,7 +110,7 @@ fn a_new_leader_after_an_interrupted_recovery_still_holds_client_work() {
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 // r[verify molten.consensus.fast_path_acceleration.dual_path]
 #[test]
-fn cascading_recovery_carries_the_order_and_never_applies_a_command_twice() {
+fn cascading_view_changes_carry_the_order_and_never_apply_a_command_twice() {
     let mut trio = super::super::solo::Trio::new();
     trio.elect_and_resume(super::super::solo::A);
     let fast = super::super::operation("session-a", 1);
@@ -159,7 +159,7 @@ fn new_view_work_committed_before_the_marker_fails_validation() {
     trio.commit_all();
     trio.observe();
     let rogue = super::super::operation("session-rogue", 1);
-    trio.append(&crate::fabric_consistency::fastpath::shell::BaseProposal {
+    trio.append(&crate::fabric_consistency::fastpath::shell::OriginProposal {
         request_ref: request_ref(&rogue),
         command_ref: rogue.command_ref.clone(),
         command_schema_ref: super::super::command_schema(),
@@ -167,7 +167,7 @@ fn new_view_work_committed_before_the_marker_fails_validation() {
     trio.append_proposals();
     trio.commit_all();
     let issue = molten_fastpath_core::succession::RecoveryIssue::NewViewWorkBeforeResume;
-    let fault = crate::fabric_consistency::fastpath::shell::NodeFault::Recovery(issue);
+    let fault = crate::fabric_consistency::fastpath::shell::FastPathFault::Recovery(issue);
     assert_eq!(trio.node(super::super::solo::A).fault(), Some(&fault));
     let later = super::super::operation("session-a", 1);
     trio.submit(&later, "k1");

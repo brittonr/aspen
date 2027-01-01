@@ -72,7 +72,7 @@ impl ReplicaDurabilityEffects for DurabilityPort {
         &mut self,
         _term: u64,
         _voted_for: Option<&str>,
-        _is_recovery_required: bool,
+        _recovery: crate::fabric_consistency::raft::HardStateRecovery,
     ) -> crate::failures::Result<String> {
         Ok(test_ref("service-hard-state"))
     }
@@ -96,7 +96,7 @@ impl ReplicaDurabilityEffects for DurabilityPort {
     fn persist_snapshot(
         &mut self,
         _snapshot: &ReplicaSnapshot,
-        _is_suffix_retained: bool,
+        _suffix_retention: crate::fabric_consistency::raft::SuffixRetention,
         _retained: &crate::fabric_consistency::raft::ReplicaRetainedState<'_>,
     ) -> crate::failures::Result<String> {
         Ok(test_ref("service-snapshot"))

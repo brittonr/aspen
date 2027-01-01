@@ -130,7 +130,7 @@ impl UncertaintyPorts {
         let disk = crate::fabric_durability::tests::FaultDisk::default();
         let mut durable = uncertainty_port(&root, &disk);
         durable
-            .persist_hard_state(leader.current_term, leader.voted_for.as_deref(), false)
+            .persist_hard_state(leader.current_term, leader.voted_for.as_deref(), HardStateRecovery::NotRequired)
             .expect("healthy leader's acknowledged election");
         // The election win durably appended the leader's no-op.
         durable.persist_entries(None, &leader.log).expect("the leader's no-op");
@@ -178,8 +178,13 @@ impl ReplicaDurabilityEffects for UncertaintyPorts {
         self.durable.persist_rebuild_marker(rebuild)
     }
 
-    fn persist_hard_state(&mut self, term: u64, vote: Option<&str>, required: bool) -> crate::failures::Result<String> {
-        self.durable.persist_hard_state(term, vote, required)
+    fn persist_hard_state(
+        &mut self,
+        term: u64,
+        vote: Option<&str>,
+        recovery: HardStateRecovery,
+    ) -> crate::failures::Result<String> {
+        self.durable.persist_hard_state(term, vote, recovery)
     }
 
     fn persist_entries(
@@ -210,10 +215,10 @@ impl ReplicaDurabilityEffects for UncertaintyPorts {
     fn persist_snapshot(
         &mut self,
         snapshot: &ReplicaSnapshot,
-        is_suffix_retained: bool,
+        suffix_retention: SuffixRetention,
         retained: &ReplicaRetainedState<'_>,
     ) -> crate::failures::Result<String> {
-        self.durable.persist_snapshot(snapshot, is_suffix_retained, retained)
+        self.durable.persist_snapshot(snapshot, suffix_retention, retained)
     }
 }
 

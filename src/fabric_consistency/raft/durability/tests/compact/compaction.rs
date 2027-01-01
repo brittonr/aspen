@@ -20,7 +20,8 @@ pub(in super::super) fn persist_durable_effects(port: &mut RedbReplicaPort, tran
     for effect in &transition.effects {
         is_guarded |= match effect {
             ReplicaEffect::PersistHardState { term, voted_for, .. } => {
-                port.persist_hard_state(*term, voted_for.as_deref(), true).expect("hard state");
+                port.persist_hard_state(*term, voted_for.as_deref(), HardStateRecovery::Required)
+                    .expect("hard state");
                 true
             }
             ReplicaEffect::PersistEntries { truncate_from, entries } => {
@@ -40,7 +41,8 @@ pub(in super::super) fn persist_durable_effects(port: &mut RedbReplicaPort, tran
                 is_suffix_retained,
             } => {
                 let retained = ReplicaRetainedState::after(&transition.next, snapshot);
-                port.persist_snapshot(snapshot, *is_suffix_retained, &retained).expect("snapshot");
+                port.persist_snapshot(snapshot, SuffixRetention::from(*is_suffix_retained), &retained)
+                    .expect("snapshot");
                 true
             }
             ReplicaEffect::PersistRebuildMarker { .. }
@@ -56,7 +58,7 @@ pub(in super::super) fn persist_durable_effects(port: &mut RedbReplicaPort, tran
     }
     if is_guarded {
         let next = &transition.next;
-        port.persist_hard_state(next.current_term, next.voted_for.as_deref(), false)
+        port.persist_hard_state(next.current_term, next.voted_for.as_deref(), HardStateRecovery::NotRequired)
             .expect("cleared marker");
     }
 }

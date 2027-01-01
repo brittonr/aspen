@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn pinned_redundant_replicas_and_missing_authority_retain_excess() {
     for has_authority in [false, true] {
-        let mut fixture = CleanupFixture::new();
+        let mut fixture = PruneFixture::new();
         if has_authority {
             fixture.content.inventory.replicas[0].pinned = true;
             fixture.content.inventory.replicas[1].pinned = true;
@@ -28,9 +28,9 @@ fn pinned_redundant_replicas_and_missing_authority_retain_excess() {
 
 // r[verify molten.audit_f05.authority_preservation]
 #[test]
-fn runtime_pin_and_stale_clearance_reject_before_content_cleanup() {
+fn runtime_pin_and_stale_clearance_reject_before_replica_pruning() {
     for has_active_pin in [false, true] {
-        let mut fixture = CleanupFixture::new();
+        let mut fixture = PruneFixture::new();
         fixture.retention.has_active_pin = has_active_pin;
         if !has_active_pin {
             fixture.retention.clearance_ref = digest('c');
@@ -50,7 +50,7 @@ fn denied_stale_malformed_or_failed_retention_admission_has_no_deletion() {
         RetentionResponse::Malformed,
         RetentionResponse::AdapterError,
     ] {
-        let mut fixture = CleanupFixture::new();
+        let mut fixture = PruneFixture::new();
         fixture.retention.response = response;
         fixture.assert_rejected_before_deletion();
         assert!(fixture.events.borrow().contains(&"authorize-cleanup"));
@@ -60,9 +60,9 @@ fn denied_stale_malformed_or_failed_retention_admission_has_no_deletion() {
 
 // r[verify molten.audit_f05.authority_preservation]
 #[test]
-fn authority_and_membership_or_placement_epoch_rejection_precedes_cleanup_admission() {
+fn authority_and_membership_or_placement_epoch_denial_precedes_prune_admission() {
     for rejected_gate in ["authority", "membership", "placement"] {
-        let mut fixture = CleanupFixture::new();
+        let mut fixture = PruneFixture::new();
         match rejected_gate {
             "authority" => fixture.facts.authority.admitted = false,
             "membership" => fixture.facts.membership.current = false,
@@ -77,8 +77,8 @@ fn authority_and_membership_or_placement_epoch_rejection_precedes_cleanup_admiss
 
 // r[verify molten.audit_f05.authority_preservation]
 #[test]
-fn content_adapter_denial_preserves_inventory_retention_and_durable_history() {
-    let mut fixture = CleanupFixture::new();
+fn store_adapter_denial_preserves_inventory_retention_and_durable_history() {
+    let mut fixture = PruneFixture::new();
     fixture.content.is_cleanup_denied = true;
     fixture.assert_rejected_before_deletion();
     assert!(fixture.events.borrow().contains(&"authorize-cleanup"));
@@ -87,8 +87,8 @@ fn content_adapter_denial_preserves_inventory_retention_and_durable_history() {
 
 // r[verify molten.audit_f05.validation_claims]
 #[test]
-fn malformed_posteffect_cleanup_result_is_not_a_durable_success_or_a_rollback_claim() {
-    let mut fixture = CleanupFixture::new();
+fn malformed_posteffect_prune_result_is_not_a_durable_success_or_a_rollback_claim() {
+    let mut fixture = PruneFixture::new();
     fixture.content.is_result_malformed = true;
     let retention = fixture.retention_state();
     let history = fixture.effects.durable.history.clone();

@@ -23,7 +23,7 @@ const SEQUENCE_OPERATIONS: [&str; 6] = [
 
 fn signature_rows() -> impl Iterator<Item = (String, String)> {
     SEQUENCE_OPERATIONS.into_iter().map(|operation| {
-        let signature = selected_stage_signature(operation).expect("selected stage signature");
+        let signature = stage_signature(operation).expect("selected stage signature");
         row(&format!("selected.signature.{operation}"), signature)
     })
 }
@@ -32,8 +32,8 @@ fn signature_rows() -> impl Iterator<Item = (String, String)> {
 fn sequence_values_match_base_capture() {
     let value = selected_value();
     let rows = [
-        row("selected.sequence_schema", selected_sequence_schema().expect("sequence schema")),
-        row("selected.control_schema", selected_control_schema().expect("control schema")),
+        row("selected.sequence_schema", sequence_schema().expect("sequence schema")),
+        row("selected.control_schema", control_schema().expect("control schema")),
         row("selected.node.source_123", hashed(&selected_node("source", "source-u64", &[1, 2, 3]))),
         row("selected.node.ident", hashed(&selected_node("ident", "identity-u64", &[]))),
         row("selected.node.total", hashed(&selected_node("total", "sum-u64", &[]))),

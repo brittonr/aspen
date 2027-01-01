@@ -5,21 +5,21 @@
 use super::super::*;
 
 /// Live `content_replication::ContentPort` querying handle-rooted durable peer stores directly.
-pub struct LiveMeshContentPort {
-    peers: std::collections::BTreeMap<String, super::classification::LiveMeshPeerBinding>,
+pub struct PooledStorePort {
+    peers: std::collections::BTreeMap<String, super::classification::PooledPeerBinding>,
 }
 
-impl LiveMeshContentPort {
+impl PooledStorePort {
     /// Construct a live content port over authenticated peer durable stores.
     #[must_use]
-    pub fn new(peers: Vec<super::classification::LiveMeshPeerBinding>) -> Self {
+    pub fn new(peers: Vec<super::classification::PooledPeerBinding>) -> Self {
         Self {
             peers: peers.into_iter().map(|peer| (peer.peer_id.clone(), peer)).collect(),
         }
     }
 }
 
-impl ContentPort for LiveMeshContentPort {
+impl ContentPort for PooledStorePort {
     fn inventory(
         &mut self,
         manifest: &molten_core::content_replication::Manifest,

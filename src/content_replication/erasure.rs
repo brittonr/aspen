@@ -52,13 +52,13 @@ pub fn verify_protected_form_with_barrier(
 /// RetentionPort wrapper that enforces a live [`ErasureBarrierCoordinator`] on
 /// every replication transfer, refusing pins and sync verification for any
 /// forgotten ciphertext digest, punctured key slot, or stale generation.
-pub struct ErasureGuardedRetentionPort<'a, P: RetentionPort> {
+pub struct BarrierGuardedRetentionPort<'a, P: RetentionPort> {
     inner: &'a mut P,
     coordinator: &'a crate::custody::erasure_barrier::ErasureBarrierCoordinator,
     envelopes: std::collections::BTreeMap<String, crate::custody::erasure_barrier::ProtectedForm>,
 }
 
-impl<'a, P: RetentionPort> ErasureGuardedRetentionPort<'a, P> {
+impl<'a, P: RetentionPort> BarrierGuardedRetentionPort<'a, P> {
     /// Wrap `inner` with fail-closed erasure barrier enforcement.
     pub fn new(inner: &'a mut P, coordinator: &'a crate::custody::erasure_barrier::ErasureBarrierCoordinator) -> Self {
         Self {
@@ -76,7 +76,7 @@ impl<'a, P: RetentionPort> ErasureGuardedRetentionPort<'a, P> {
     }
 }
 
-impl<P: RetentionPort> RetentionPort for ErasureGuardedRetentionPort<'_, P> {
+impl<P: RetentionPort> RetentionPort for BarrierGuardedRetentionPort<'_, P> {
     fn acquire_pin(&mut self, action: &Action) -> crate::failures::Result<PinObservation> {
         // Refuse pinning any forgotten ciphertext digest before transfer even begins.
         self.coordinator.verify_digest_not_erased(&action.content_ref)?;

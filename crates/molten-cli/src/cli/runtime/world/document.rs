@@ -3,7 +3,7 @@ use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct WorkflowDocument {
+pub(super) struct WorkflowSpec {
     schema: String,
     request_ref: String,
     world_ref: String,
@@ -12,15 +12,15 @@ pub(super) struct WorkflowDocument {
     expected_generation: u64,
     policy_ref: String,
     authority_observation_ref: String,
-    limits: LimitsDocument,
-    profiles: Vec<ProfileDocument>,
-    observations: Vec<ObservationDocument>,
-    operations: Vec<OperationDocument>,
+    limits: LimitsSpec,
+    profiles: Vec<ProfileSpec>,
+    observations: Vec<ObservationSpec>,
+    operations: Vec<OperationSpec>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct LimitsDocument {
+struct LimitsSpec {
     limits_ref: String,
     max_operations: usize,
     max_dependencies_per_operation: usize,
@@ -30,7 +30,7 @@ struct LimitsDocument {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ProfileDocument {
+struct ProfileSpec {
     profile_ref: String,
     kind: String,
     status: String,
@@ -39,7 +39,7 @@ struct ProfileDocument {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ObservationDocument {
+struct ObservationSpec {
     kind: String,
     observation_ref: String,
     subject_ref: String,
@@ -48,7 +48,7 @@ struct ObservationDocument {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct OperationDocument {
+struct OperationSpec {
     operation_id: String,
     kind: String,
     subject_ref: String,
@@ -56,14 +56,14 @@ struct OperationDocument {
     dependencies: Vec<String>,
 }
 
-pub(super) fn read_world_workflow_request(path: &std::path::Path) -> molten::failures::Result<OpsWorkflowCall> {
-    let document: WorkflowDocument = serde_json::from_slice(&std::fs::read(path)?).map_err(|error| {
+pub(super) fn read_workflow_request(path: &std::path::Path) -> molten::failures::Result<OpsWorkflowCall> {
+    let document: WorkflowSpec = serde_json::from_slice(&std::fs::read(path)?).map_err(|error| {
         molten::failures::Failure::invalid_harness(format!("parse world workflow request: {error}"))
     })?;
     document.into_request()
 }
 
-impl WorkflowDocument {
+impl WorkflowSpec {
     pub(super) fn into_request(self) -> molten::failures::Result<OpsWorkflowCall> {
         Ok(OpsWorkflowCall {
             schema: self.schema,
@@ -81,23 +81,23 @@ impl WorkflowDocument {
             profiles: self
                 .profiles
                 .into_iter()
-                .map(ProfileDocument::into_profile)
+                .map(ProfileSpec::into_profile)
                 .collect::<molten::failures::Result<Vec<_>>>()?,
             observations: self
                 .observations
                 .into_iter()
-                .map(ObservationDocument::into_observation)
+                .map(ObservationSpec::into_observation)
                 .collect::<molten::failures::Result<Vec<_>>>()?,
             operations: self
                 .operations
                 .into_iter()
-                .map(OperationDocument::into_operation)
+                .map(OperationSpec::into_operation)
                 .collect::<molten::failures::Result<Vec<_>>>()?,
         })
     }
 }
 
-impl LimitsDocument {
+impl LimitsSpec {
     fn into_limits(self) -> OpsWorkflowLimits {
         OpsWorkflowLimits {
             limits_ref: self.limits_ref,
@@ -109,7 +109,7 @@ impl LimitsDocument {
     }
 }
 
-impl ProfileDocument {
+impl ProfileSpec {
     fn into_profile(self) -> molten::failures::Result<OpsProfileCapability> {
         Ok(OpsProfileCapability {
             profile_ref: self.profile_ref,
@@ -120,7 +120,7 @@ impl ProfileDocument {
     }
 }
 
-impl ObservationDocument {
+impl ObservationSpec {
     fn into_observation(self) -> molten::failures::Result<OpsExpectedObservation> {
         Ok(OpsExpectedObservation {
             kind: parse_observation_kind(&self.kind)?,
@@ -131,7 +131,7 @@ impl ObservationDocument {
     }
 }
 
-impl OperationDocument {
+impl OperationSpec {
     fn into_operation(self) -> molten::failures::Result<OpsOperationCall> {
         Ok(OpsOperationCall {
             operation_id: self.operation_id,

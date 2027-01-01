@@ -21,9 +21,29 @@ const MEDIAN_PERCENT: usize = 50;
 const TAIL_PERCENT: usize = 99;
 const WHOLE_PERCENT: usize = 100;
 
+/// Observed health of the fast path for one metered sample.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum SampleHealth {
+    Healthy,
+    Degraded,
+}
+
+impl SampleHealth {
+    pub const fn is_healthy(self) -> bool {
+        matches!(self, Self::Healthy)
+    }
+}
+
+impl From<bool> for SampleHealth {
+    fn from(is_healthy: bool) -> Self {
+        if is_healthy { Self::Healthy } else { Self::Degraded }
+    }
+}
+
 /// Outcome counts of one telemetry window.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct TelemetryCounts {
+pub struct WindowCounts {
     pub fast_commits: u64,
     pub conflicts: u64,
     pub fallbacks: u64,
@@ -34,30 +54,30 @@ pub struct TelemetryCounts {
 
 /// One closed telemetry window: its ticks, latency summaries, and outcome counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TelemetrySummary {
+pub struct WindowSummary {
     pub first_tick: u64,
     pub last_tick: u64,
     pub fast_latency: Summary,
     pub base_latency: Summary,
-    pub counts: TelemetryCounts,
+    pub counts: WindowCounts,
 }
 
 #[derive(Debug)]
-pub struct FastPathTelemetry {
-    clock: super::super::FastPathClock,
+pub struct FastPathMeter {
+    clock: super::super::FastPathTicker,
     sample_interval: u64,
     last_sample: Option<u64>,
     submitted: std::collections::BTreeMap<String, u64>,
     fast: std::collections::VecDeque<u64>,
     base: std::collections::VecDeque<u64>,
-    counts: TelemetryCounts,
+    counts: WindowCounts,
     window_start: u64,
 }
 
-impl FastPathTelemetry {
+impl FastPathMeter {
     /// Telemetry over `clock`, sampling health and resources at most once per `sample_interval`.
     pub fn new(
-        clock: super::super::FastPathClock,
+        clock: super::super::FastPathTicker,
         sample_interval: std::time::Duration,
     ) -> crate::failures::Result<Self> {
         let sample_interval = super::clock::ticks(sample_interval);
@@ -73,7 +93,7 @@ impl FastPathTelemetry {
             submitted: std::collections::BTreeMap::new(),
             fast: std::collections::VecDeque::with_capacity(MAX_LATENCY_SAMPLES),
             base: std::collections::VecDeque::with_capacity(MAX_LATENCY_SAMPLES),
-            counts: TelemetryCounts::default(),
+            counts: WindowCounts::default(),
             window_start: clock.tick(),
         })
     }
@@ -98,7 +118,7 @@ impl FastPathTelemetry {
         self.submitted.len()
     }
 
-    pub fn counts(&self) -> TelemetryCounts {
+    pub fn counts(&self) -> WindowCounts {
         self.counts
     }
 
@@ -161,23 +181,28 @@ impl FastPathTelemetry {
 
     /// The health and resource samples due now: none until a sample interval has passed.
     // r[impl molten.consensus.fast_path_acceleration.adaptive_policy]
-    pub fn sample(&mut self, is_healthy: bool, inflight: u32, inflight_bound: u32) -> Vec<Observation> {
+    pub fn sample(&mut self, health: SampleHealth, inflight: u32, inflight_bound: u32) -> Vec<Observation> {
         let now = self.tick();
         if self.last_sample.is_some_and(|last| now.saturating_sub(last) < self.sample_interval) {
             return Vec::new();
         }
         self.last_sample = Some(now);
-        vec![Observation::FastHealth { healthy: is_healthy }, Observation::Resource {
-            inflight_fast_attempts: inflight,
-            fast_resource_permille: resource_permille(inflight, inflight_bound),
-        }]
+        vec![
+            Observation::FastHealth {
+                healthy: health.is_healthy(),
+            },
+            Observation::Resource {
+                inflight_fast_attempts: inflight,
+                fast_resource_permille: resource_permille(inflight, inflight_bound),
+            },
+        ]
     }
 
     /// Close the current window: its latency summaries and counts, then start the next one now.
     // r[impl molten.consensus.fast_path_acceleration.evidence]
-    pub fn take_window(&mut self) -> crate::failures::Result<TelemetrySummary> {
+    pub fn take_window(&mut self) -> crate::failures::Result<WindowSummary> {
         let last_tick = self.tick();
-        let summary = TelemetrySummary {
+        let summary = WindowSummary {
             first_tick: self.window_start.min(last_tick),
             last_tick,
             fast_latency: latency_summary(&self.fast)?,

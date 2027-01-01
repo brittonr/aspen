@@ -58,11 +58,18 @@ pub fn probe_view(session: &super::super::effects::Session<'_>, endpoint: &str) 
     Some((term.flatten()?, response.leader_id))
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
+pub enum ExchangeAccess {
+    ReadOnly,
+    WriteFenced,
+}
+
 /// Signs `request` (writes fenced to the reported term) and sends it to its own endpoint.
 pub fn exchange(
     session: &super::super::effects::Session<'_>,
     request: &crate::live_reliability::protocol::Request,
-    is_write: bool,
+    access: ExchangeAccess,
 ) -> (Option<crate::live_reliability::protocol::Request>, crate::live_reliability::protocol::Response) {
     let denied = |diagnostic: &str| {
         crate::live_reliability::protocol::response(
@@ -72,10 +79,9 @@ pub fn exchange(
             Some(diagnostic.into()),
         )
     };
-    let fence_term = if is_write {
-        probe_view(session, &request.endpoint).map(|(term, _)| term)
-    } else {
-        Some(0)
+    let fence_term = match access {
+        ExchangeAccess::WriteFenced => probe_view(session, &request.endpoint).map(|(term, _)| term),
+        ExchangeAccess::ReadOnly => Some(0),
     };
     let Some(fence_term) = fence_term else {
         return (None, denied("write-fence-term-unavailable"));
@@ -99,7 +105,12 @@ pub fn attempt(
     let started_ns = session.now_ns();
     let request = request(session, operation, ordinal, phase);
     let is_write = operation.function == crate::live_reliability::generator::Function::Write;
-    let (signed, response) = exchange(session, &request, is_write);
+    let access = if is_write {
+        ExchangeAccess::WriteFenced
+    } else {
+        ExchangeAccess::ReadOnly
+    };
+    let (signed, response) = exchange(session, &request, access);
     let validated = crate::live_reliability::protocol::validate_response(signed.as_ref().unwrap_or(&request), response);
     let (outcome, violation) = match validated {
         Ok(response) => (outcome(&response, is_write), None),

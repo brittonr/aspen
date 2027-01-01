@@ -45,9 +45,9 @@ fn find_listed(
 
 fn artifact_ref_in(registry: &(impl ArtifactSource + ?Sized), job_ref: &str) -> super::super::Result<String> {
     super::super::bridge::fields::validate_ref(job_ref, "job artifact lookup ref")?;
-    find_listed(registry, job_ref)?.map(|(artifact_ref, _)| artifact_ref).ok_or_else(|| {
-        super::super::MoltenError::invalid_harness(format!("job artifact {job_ref} not found in registry"))
-    })
+    find_listed(registry, job_ref)?
+        .map(|(artifact_ref, _)| artifact_ref)
+        .ok_or_else(|| super::super::Failure::invalid_harness(format!("job artifact {job_ref} not found in registry")))
 }
 
 /// The graph stored directly under `reference`, if it reads and parses.
@@ -57,7 +57,7 @@ fn direct_dag(registry: &(impl ArtifactSource + ?Sized), reference: &str) -> Opt
 }
 
 fn dag_in(registry: &(impl ArtifactSource + ?Sized), reference: &str) -> super::super::Result<super::super::JobDag> {
-    let missing = || super::super::MoltenError::invalid_harness(format!("job dag {reference} not found in registry"));
+    let missing = || super::super::Failure::invalid_harness(format!("job dag {reference} not found in registry"));
     if super::super::bridge::fields::validate_ref(reference, "job ref").is_err() {
         return Err(missing());
     }
@@ -92,7 +92,7 @@ pub fn read_job_dag_with_root(
     dag_in(registry_root, reference)
 }
 
-pub fn read_job_dag_file_or_registry(
+pub fn read_job_dag_file_or_ref(
     registry_root: &super::super::FilePath,
     spec: &str,
 ) -> super::super::Result<super::super::JobDag> {
@@ -100,7 +100,7 @@ pub fn read_job_dag_file_or_registry(
     if !path.exists() {
         return read_job_dag(registry_root, spec);
     }
-    let text = std::fs::read_to_string(path).map_err(super::super::MoltenError::from)?;
+    let text = std::fs::read_to_string(path).map_err(super::super::Failure::from)?;
     let value = crate::codec::parse_text(&text)?;
     super::super::parse_job_dag_value(&value)
 }

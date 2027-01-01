@@ -5,12 +5,12 @@ pub(crate) const ENVIRONMENT: &str = "synthetic-lan-3host";
 pub(crate) const ADDRESSES: [[u8; 4]; 3] = [[192, 0, 2, 10], [192, 0, 2, 11], [192, 0, 2, 12]];
 
 /// The startup source binding the synthetic policy admits: the runtime its evidence ran on.
-pub(crate) fn source_binding() -> String {
+pub(crate) fn startup_binding() -> String {
     crate::codec::content_ref_from_bytes(b"synthetic evidenced binding.json")
 }
 
 /// Another runtime's startup source binding, such as the binding of an upgraded binary.
-pub(crate) fn upgraded_source_binding() -> String {
+pub(crate) fn upgraded_startup_binding() -> String {
     crate::codec::content_ref_from_bytes(b"synthetic upgraded binding.json")
 }
 
@@ -82,11 +82,11 @@ pub(crate) fn registration_for(failure_model_ref: &str, source_binding_ref: &str
 }
 
 pub(crate) fn registration(failure_model_ref: &str) -> serde_json::Value {
-    registration_for(failure_model_ref, &source_binding())
+    registration_for(failure_model_ref, &startup_binding())
 }
 
 pub(crate) fn policy_bytes() -> Vec<u8> {
-    policy_bytes_bound_to(&source_binding())
+    policy_bytes_bound_to(&startup_binding())
 }
 
 fn policy_bytes_bound_to(source_binding_ref: &str) -> Vec<u8> {
@@ -97,7 +97,7 @@ fn policy_bytes_bound_to(source_binding_ref: &str) -> Vec<u8> {
 }
 
 pub(crate) fn files() -> super::super::AdmissionFiles {
-    files_bound_to(&source_binding())
+    files_bound_to(&startup_binding())
 }
 
 /// The synthetic source whose policy admits `source_binding_ref`.
@@ -112,5 +112,5 @@ pub(crate) fn files_bound_to(source_binding_ref: &str) -> super::super::Admissio
 /// An admission pinned on the binding the synthetic policy names.
 pub(crate) fn pinned() -> super::super::PinnedProductionAdmission {
     let source = super::super::VerifiedAdmission::verify(files()).expect("verified source");
-    super::super::PinnedProductionAdmission::pin(source, &source_binding()).expect("pinned admission")
+    super::super::PinnedProductionAdmission::pin(source, &startup_binding()).expect("pinned admission")
 }

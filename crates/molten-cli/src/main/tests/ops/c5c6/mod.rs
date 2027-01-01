@@ -60,7 +60,7 @@ fn capture_request<'a>(
 
 // r[verify molten.operator_workflow.consolidated_cli_and_readonly_status]
 #[test]
-fn readonly_cli_status_succeeds_against_chmod_0555_state_root_with_zero_writes() {
+fn readonly_status_succeeds_against_chmod_0555_state_root_with_zero_writes() {
     let dir = tempfile::tempdir().expect("tempdir");
     let root = molten_node_host::node_state::DirectoryRoot::open(dir.path()).expect("open root");
     let receipts = root.receipts().expect("receipts ns");
@@ -110,7 +110,7 @@ fn assert_diagnostic_scope_denials(
 // r[verify molten.runtime_spine.causal_index_and_live_capsule_capture]
 // r[verify molten.operator_workflow.live_tui_and_time_travel_debugger]
 #[test]
-fn cli_trace_capture_and_debug_enforce_scope_empty_root_and_first_divergence() {
+fn trace_capture_and_debug_enforce_scope_empty_root_and_first_divergence() {
     let work = tempfile::tempdir().expect("work dir");
     let empty_root = tempfile::tempdir().expect("empty root");
     let fence = molten_node_host::observability::ObserveGrantFence::new(1);
@@ -153,7 +153,7 @@ fn cli_trace_capture_and_debug_enforce_scope_empty_root_and_first_divergence() {
 
 // r[verify molten.fabric_observability.live_telemetry_and_causal_propagation]
 #[test]
-fn cli_verify_net_enforces_explicit_unicast_bind() {
+fn verify_net_enforces_explicit_unicast_bind() {
     let ok = crate::verify_network_bind("127.0.0.1:9191".parse().expect("addr")).expect("unicast");
     assert!(ok.is_loopback);
     assert!(ok.is_unicast);

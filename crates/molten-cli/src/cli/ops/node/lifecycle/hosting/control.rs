@@ -256,7 +256,7 @@ mod tests {
     }
 
     #[test]
-    fn lifecycle_uncertainty_is_selected_by_class_not_message_text() {
+    fn uncertainty_is_selected_by_class_not_message_text() {
         const MESSAGE: &str = "native lifecycle intent remains uncertain; callback is not repeated";
         let uncertain =
             molten::failures::Failure::classified(molten::failures::FailureClass::UncertainExternalOutcome, MESSAGE);

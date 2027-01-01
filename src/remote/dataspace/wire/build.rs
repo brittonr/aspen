@@ -16,7 +16,7 @@ pub enum EnvelopeBuild {
 pub fn build_envelope(input: EnvelopeInput, session: Option<&SenderSessionView<'_>>) -> Result<Envelope> {
     match build_envelope_with_evidence(input, session)? {
         EnvelopeBuild::Built(envelope) => Ok(*envelope),
-        EnvelopeBuild::Denied { receipt_value, .. } => Err(MoltenError::invalid_harness(format!(
+        EnvelopeBuild::Denied { receipt_value, .. } => Err(Failure::invalid_harness(format!(
             "remote envelope build denied: {}",
             crate::codec::to_text(&receipt_value)?
         ))),
@@ -153,7 +153,7 @@ pub(in super::super) fn require_outbound_envelope(
     session: Option<&SenderSessionView<'_>>,
 ) -> Result<()> {
     if let Some(receipt) = outbound_envelope_denial(envelope, session)? {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "remote envelope publication denied: {}",
             crate::codec::to_text(&receipt)?
         )));

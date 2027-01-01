@@ -1,4 +1,4 @@
-pub(super) struct RetryPlanArguments<'a> {
+pub(super) struct PlanArguments<'a> {
     pub state_root: &'a std::path::Path,
     pub request_path: &'a std::path::Path,
     pub authority: &'a std::path::Path,
@@ -9,7 +9,7 @@ pub(super) struct RetryPlanArguments<'a> {
     pub is_acknowledged: bool,
 }
 
-pub(super) fn retry_plan(arguments: RetryPlanArguments<'_>) -> molten::failures::Result<()> {
+pub(super) fn execute_plan(arguments: PlanArguments<'_>) -> molten::failures::Result<()> {
     let operator = molten::world_promotion::read_rollout_grant(arguments.authority, arguments.trusted_signer)?;
     let mut store = super::open_store(arguments.state_root)?;
     let request = super::read_request(arguments.request_path)?;

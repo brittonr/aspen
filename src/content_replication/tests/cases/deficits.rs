@@ -273,7 +273,7 @@ fn an_admitted_publication_carries_the_bound_eligibility_receipt() {
 
 // r[verify molten.observations.eligibility]
 #[test]
-fn a_publication_that_cannot_satisfy_the_profile_never_claims_the_content() {
+fn a_publication_that_cannot_satisfy_the_profile_never_claims_the_artifact() {
     let mut manifest = manifest();
     manifest.policy.minimum_fault_domains = DEFAULT_REPLICAS;
     let mut fixture = EligibilityFixture::new(manifest);

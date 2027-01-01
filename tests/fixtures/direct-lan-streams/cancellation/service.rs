@@ -9,17 +9,17 @@ pub(super) enum OpenAction {
     FailAfterEffect,
 }
 
-pub(super) struct Service {
-    authority: crate::service::SocketService,
+pub(super) struct MockEndpoint {
+    authority: crate::service::ProtectedSocket,
     socket: Option<tokio::net::UnixStream>,
     action: OpenAction,
     release: std::sync::Arc<tokio::sync::Notify>,
 }
 
-impl Service {
+impl MockEndpoint {
     pub(super) fn new(socket: tokio::net::UnixStream, is_client: bool, action: OpenAction) -> crate::TestResult<Self> {
         Ok(Self {
-            authority: crate::service::SocketService {
+            authority: crate::service::ProtectedSocket {
                 path: std::path::PathBuf::new(),
                 expected: crate::config::request(1)?,
                 peer: crate::config::peer(is_client, 1)?,
@@ -37,7 +37,7 @@ impl Service {
     }
 }
 
-impl molten::fabric_transport::ProtectedSocketService for Service {
+impl molten::fabric_transport::ProtectedSocketService for MockEndpoint {
     fn authorize(
         &mut self,
         inbound: molten::fabric_transport::GatedInbound,

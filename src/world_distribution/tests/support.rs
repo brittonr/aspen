@@ -1,9 +1,9 @@
 use super::*;
 
-pub(super) fn claim_context() -> WorldClaimAdmissionContext {
+pub(super) fn claim_context() -> HeadAssertionAdmissionContext {
     let root = commit_ref("claim-root");
     let successor = commit_ref("claim-successor");
-    WorldClaimAdmissionContext {
+    HeadAssertionAdmissionContext {
         current: Some(TipState {
             branch_id: branch(),
             branch_class: TipBranchClass::Local,
@@ -131,7 +131,7 @@ pub(super) fn complete_retention_classes() -> Vec<ReplicaKeepClassObservation> {
         .collect()
 }
 
-pub(super) fn world_bounds() -> RevisionBounds {
+pub(super) fn revision_bounds() -> RevisionBounds {
     RevisionBounds {
         max_parents: MAX_WORLD_COMMIT_PARENTS,
         max_roots: MAX_WORLD_COMMIT_ROOTS,
@@ -157,11 +157,11 @@ pub(super) fn reference(label: &str) -> String {
 }
 
 pub(super) struct ClaimTransport {
-    pub(super) carriers: Vec<WorldClaimCarrier>,
+    pub(super) carriers: Vec<HeadAssertionCarrier>,
 }
 
 impl WorldClaimTransportPort for ClaimTransport {
-    fn receive_claims(&mut self, _maximum: usize) -> crate::failures::Result<Vec<WorldClaimCarrier>> {
+    fn receive_claims(&mut self, _maximum: usize) -> crate::failures::Result<Vec<HeadAssertionCarrier>> {
         Ok(self.carriers.clone())
     }
 }
@@ -171,7 +171,7 @@ pub(super) struct ClaimAuthentication;
 impl WorldClaimAuthenticationPort for ClaimAuthentication {
     fn authenticate_claim(
         &mut self,
-        carrier: &WorldClaimCarrier,
+        carrier: &HeadAssertionCarrier,
     ) -> crate::failures::Result<TipAuthenticationObservation> {
         Ok(TipAuthenticationObservation {
             statement_ref: WorldHeadStatementRef::new(reference("claim-statement")).expect("statement ref"),
@@ -199,9 +199,9 @@ pub(super) struct ClaimAuthority {
 impl WorldClaimAuthorityPort for ClaimAuthority {
     fn observe_claim_authority(
         &mut self,
-        _carrier: &WorldClaimCarrier,
-    ) -> crate::failures::Result<WorldClaimAuthorityFacts> {
-        Ok(WorldClaimAuthorityFacts {
+        _carrier: &HeadAssertionCarrier,
+    ) -> crate::failures::Result<HeadAssertionAuthorityFacts> {
+        Ok(HeadAssertionAuthorityFacts {
             authority: TipAuthorityObservation {
                 authority_ref: WorldHeadAuthorityRef::new(reference("claim-authority")).expect("authority ref"),
                 policy_ref: claim_policy_ref(),
@@ -217,8 +217,8 @@ impl WorldClaimAuthorityPort for ClaimAuthority {
     }
 }
 
-pub(super) fn claim_carrier() -> WorldClaimCarrier {
-    WorldClaimCarrier {
+pub(super) fn claim_carrier() -> HeadAssertionCarrier {
+    HeadAssertionCarrier {
         peer_ref: reference("claim-peer"),
         claim_ref: WorldHeadClaimRef::new(reference("claim-ref")).expect("claim ref"),
         claim: TipClaim {

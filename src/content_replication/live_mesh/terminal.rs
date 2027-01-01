@@ -1,4 +1,4 @@
-//! Terminal-evidence construction and test fault mapping for `LiveMeshTransferAdapter`.
+//! Terminal-evidence construction and test fault mapping for `PooledTransferDriver`.
 
 // r[impl molten.content_replication.live_pooled_mesh_transfer]
 
@@ -52,7 +52,7 @@ pub(super) fn build_verified_envelope(input: VerifiedEnvelopeInput<'_>) -> super
 /// Planted test-only faults verifying strict pre-effect vs post-submission uncertainty laws.
 #[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LiveMeshFault {
+pub enum PooledTransferFault {
     /// Fail before opening a stream or submitting any frame -> `NotDelivered`.
     PreDialAdmissionDenied,
     /// Receiver durably commits Bao-verified blob, then final ACK is dropped -> `Uncertain`.
@@ -64,15 +64,15 @@ pub enum LiveMeshFault {
 }
 
 #[cfg(test)]
-pub(super) fn build_terminal_input(
+pub(super) fn assemble_outcome_input(
     action: &molten_core::content_replication::Action,
     submitted: molten_core::fabric_transport::PendingFrameSubmission,
     fetch_result: std::result::Result<
         crate::content_store_adapter::DurableBlobFetchReceipt,
         crate::content_store_adapter::BlobTransferError,
     >,
-    fault: Option<LiveMeshFault>,
-) -> MeshTransferTerminalInput {
+    fault: Option<PooledTransferFault>,
+) -> TransferTerminalInput {
     match fetch_result {
         Ok(fetch_receipt) => {
             let matching_ack = molten_core::fabric_transport::CompactFrameAck {
@@ -89,25 +89,25 @@ pub(super) fn build_terminal_input(
                 is_bao_verified: true,
             };
             match fault {
-                Some(LiveMeshFault::DropFinalAckAfterReceiverCommit) => MeshTransferTerminalInput {
+                Some(PooledTransferFault::DropFinalAckAfterReceiverCommit) => TransferTerminalInput {
                     pending: submitted,
                     ack_observation: molten_core::fabric_transport::FrameAckObservation::AckTimedOut,
                     durable_commit_receipt: None,
                     has_stream_interruption_after_receipt: false,
                 },
-                Some(LiveMeshFault::TransportAckOnlyWithoutDurableCommit) => MeshTransferTerminalInput {
+                Some(PooledTransferFault::TransportAckOnlyWithoutDurableCommit) => TransferTerminalInput {
                     pending: submitted,
                     ack_observation: molten_core::fabric_transport::FrameAckObservation::AckReceived(matching_ack),
                     durable_commit_receipt: None,
                     has_stream_interruption_after_receipt: false,
                 },
-                Some(LiveMeshFault::DropStreamAfterVerifiedCommitReceipt) => MeshTransferTerminalInput {
+                Some(PooledTransferFault::DropStreamAfterVerifiedCommitReceipt) => TransferTerminalInput {
                     pending: submitted,
                     ack_observation: molten_core::fabric_transport::FrameAckObservation::StreamReset,
                     durable_commit_receipt: Some(durable_receipt),
                     has_stream_interruption_after_receipt: true,
                 },
-                Some(LiveMeshFault::PreDialAdmissionDenied) | None => MeshTransferTerminalInput {
+                Some(PooledTransferFault::PreDialAdmissionDenied) | None => TransferTerminalInput {
                     pending: submitted,
                     ack_observation: molten_core::fabric_transport::FrameAckObservation::AckReceived(matching_ack),
                     durable_commit_receipt: Some(durable_receipt),
@@ -115,7 +115,7 @@ pub(super) fn build_terminal_input(
                 },
             }
         }
-        Err(error) => MeshTransferTerminalInput {
+        Err(error) => TransferTerminalInput {
             pending: submitted,
             ack_observation: map_transfer_error_to_ack_observation(&error),
             durable_commit_receipt: None,
@@ -125,7 +125,7 @@ pub(super) fn build_terminal_input(
 }
 
 #[cfg(not(test))]
-pub(super) fn build_terminal_input(
+pub(super) fn assemble_outcome_input(
     action: &molten_core::content_replication::Action,
     submitted: molten_core::fabric_transport::PendingFrameSubmission,
     fetch_result: std::result::Result<
@@ -133,9 +133,9 @@ pub(super) fn build_terminal_input(
         crate::content_store_adapter::BlobTransferError,
     >,
     _fault: Option<()>,
-) -> MeshTransferTerminalInput {
+) -> TransferTerminalInput {
     match fetch_result {
-        Ok(fetch_receipt) => MeshTransferTerminalInput {
+        Ok(fetch_receipt) => TransferTerminalInput {
             pending: submitted,
             ack_observation: molten_core::fabric_transport::FrameAckObservation::AckReceived(
                 molten_core::fabric_transport::CompactFrameAck {
@@ -154,7 +154,7 @@ pub(super) fn build_terminal_input(
             }),
             has_stream_interruption_after_receipt: false,
         },
-        Err(error) => MeshTransferTerminalInput {
+        Err(error) => TransferTerminalInput {
             pending: submitted,
             ack_observation: map_transfer_error_to_ack_observation(&error),
             durable_commit_receipt: None,

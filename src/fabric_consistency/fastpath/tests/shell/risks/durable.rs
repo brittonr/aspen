@@ -4,12 +4,12 @@
 
 type Redb = crate::fabric_consistency::fastpath::shell::RedbAcceptance;
 type RedbNode =
-    crate::fabric_consistency::fastpath::shell::FastPathNode<Redb, super::super::Fifo, super::super::FixedRoute>;
-type Effect = crate::fabric_consistency::fastpath::shell::NodeEffect;
+    crate::fabric_consistency::fastpath::shell::FastPathReplica<Redb, super::super::Fifo, super::super::FixedRoute>;
+type Effect = crate::fabric_consistency::fastpath::shell::FastPathEffect;
 type Message = crate::fabric_consistency::fastpath::shell::FastPathMessage;
 type Ack = molten_fastpath_core::acceleration::accept::PositionedAcknowledgement;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
-type Table = crate::fabric_consistency::raft::FastAcceptanceTable;
+type Table = crate::fabric_consistency::raft::FastViewTable;
 
 pub(in super::super) fn storage() -> (cap_tempfile::TempDir, molten_node_host::node_state::Scope) {
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary node root");
@@ -24,10 +24,10 @@ pub(in super::super) fn storage() -> (cap_tempfile::TempDir, molten_node_host::n
 fn redb_node(storage: &molten_node_host::node_state::Scope) -> RedbNode {
     let durability = Redb::open(storage).expect("fast-acceptance table");
     let (view, records) = durability.restore().expect("restore");
-    crate::fabric_consistency::fastpath::shell::FastPathNode::open(
+    crate::fabric_consistency::fastpath::shell::FastPathReplica::open(
         super::super::node_config(super::super::solo::B, &super::super::solo::group_ref(), &super::super::solo::VOTERS),
         (durability, super::super::Fifo::default(), super::super::FixedRoute::fast()),
-        crate::fabric_consistency::fastpath::shell::NodeOrigin {
+        crate::fabric_consistency::fastpath::shell::FastPathOrigin {
             view,
             records,
             observed_index: 0,
@@ -40,8 +40,8 @@ fn redb_node(storage: &molten_node_host::node_state::Scope) -> RedbNode {
 
 /// Base term `term`, led by `super::super::solo::A`, as follower `super::super::solo::B` observes
 /// it.
-fn led_by_a(term: u64) -> crate::fabric_consistency::fastpath::shell::BaseView {
-    crate::fabric_consistency::fastpath::shell::BaseView {
+fn led_by_a(term: u64) -> crate::fabric_consistency::fastpath::shell::OriginView {
+    crate::fabric_consistency::fastpath::shell::OriginView {
         node_id: super::super::solo::B.to_owned(),
         term,
         is_leader: false,
@@ -85,7 +85,7 @@ fn operations() -> Vec<super::super::Operation> {
 /// `super::super::solo::B` joins normal view one and accepts `operations` from leader
 /// `super::super::solo::A`.
 fn accept_in_view_one(node: &mut RedbNode, operations: &[super::super::Operation]) -> Vec<Ack> {
-    node.observe_base(&led_by_a(1)).expect("observe term one");
+    node.observe_origin(&led_by_a(1)).expect("observe term one");
     node.on_frame(super::super::solo::frame(super::super::solo::A, super::super::solo::B, 1, Message::Install {
         view: 1,
     }))
@@ -103,7 +103,7 @@ fn accept_in_view_one(node: &mut RedbNode, operations: &[super::super::Operation
 
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
-fn acknowledgements_name_only_durable_redb_records_and_survive_a_restart() {
+fn acknowledgements_name_only_persisted_redb_records_and_survive_a_restart() {
     let (_root, storage) = storage();
     let mut node = redb_node(&storage);
     let operations = operations();
@@ -122,7 +122,7 @@ fn acknowledgements_name_only_durable_redb_records_and_survive_a_restart() {
     let mut restarted = redb_node(&storage);
     assert_eq!(restarted.acceleration_view(), 1);
     assert_eq!(restarted.accepted(), operations, "the restart restores the durable acceptance order");
-    restarted.observe_base(&led_by_a(2)).expect("observe term two");
+    restarted.observe_origin(&led_by_a(2)).expect("observe term two");
     restarted
         .on_frame(super::super::solo::frame(super::super::solo::A, super::super::solo::B, 2, Message::RequestReports))
         .expect("report request");

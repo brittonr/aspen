@@ -2,10 +2,10 @@ use std::os::unix::ffi::OsStrExt;
 
 use crate::*;
 
-type Mutation = fn(&mut twohost::settings::Settings);
+type Mutation = fn(&mut twohost::settings::RunSpec);
 
-fn sample() -> twohost::settings::Settings {
-    twohost::settings::Settings {
+fn sample() -> twohost::settings::RunSpec {
+    twohost::settings::RunSpec {
         schema: twohost::settings::SCHEMA.to_owned(),
         remote_ssh_target: "aspen3-1".to_owned(),
         remote_binary: "/srv/two-host/bin/directlanstreams".into(),

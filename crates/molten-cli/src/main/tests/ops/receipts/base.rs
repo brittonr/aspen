@@ -1,7 +1,7 @@
 use crate::tests::*;
 
 #[test]
-fn cli_receipt_commands_work() {
+fn receipt_commands_work() {
     let dir = temp_dir("receipt-cli");
     let artifact = install_receipt_artifact(&dir);
     let exported = export_receipt_fixture(&dir, &artifact);

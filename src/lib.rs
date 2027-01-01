@@ -1,6 +1,5 @@
 #![register_tool(octet)]
 #![feature(register_tool)]
-#![register_tool(tigerstyle)]
 #![cfg_attr(not(test), forbid(unsafe_code))]
 
 #[cfg(test)]

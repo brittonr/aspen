@@ -9,14 +9,14 @@
 use super::super::*;
 
 type Put = super::super::codec::script::Put;
-type States = std::collections::BTreeMap<&'static str, super::super::codec::state::NodeState>;
+type States = std::collections::BTreeMap<&'static str, super::super::codec::state::NodeSnapshot>;
 
 /// Commit `fast` on the fast path alone, kill and restart every process (removing the followers'
 /// tables first when `is_table_lost`), elect node B, and settle: the restarted followers' states
 /// before the election and the settled states.
-fn restart_after_a_fast_commit(label: &str, fast: &Put, is_table_lost: bool) -> (States, States) {
+fn reboot_after_a_fast_commit(label: &str, fast: &Put, is_table_lost: bool) -> (States, States) {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];
-    let mut cluster = super::super::cluster::Cluster::start(label, THREE_STATIC_VOTERS, super::super::codec::script::Shell::Admitted);
+    let mut cluster = super::super::cluster::Ensemble::start(label, THREE_STATIC_VOTERS, super::super::codec::script::Shell::Admitted);
     cluster.elect(a);
     cluster.settle(a);
     for follower in [b, c] {
@@ -50,9 +50,9 @@ fn restart_after_a_fast_commit(label: &str, fast: &Put, is_table_lost: bool) -> 
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 // r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
-fn three_processes_restore_the_fast_acceptance_table_across_a_full_restart() {
+fn three_children_restore_the_fast_acceptance_table_across_a_full_reboot() {
     let fast = Put::new("restart-fast", "k1");
-    let (restored, settled) = restart_after_a_fast_commit("fastpath-live-restart", &fast, false);
+    let (restored, settled) = reboot_after_a_fast_commit("fastpath-live-restart", &fast, false);
     for node_id in [VOTERS[1], VOTERS[2]] {
         assert!(restored[node_id].shell.has_table, "{node_id} reopened its table");
         assert!(restored[node_id].shell.accepted.contains(&fast.request_ref()), "{node_id} restored the acceptance");
@@ -65,9 +65,9 @@ fn three_processes_restore_the_fast_acceptance_table_across_a_full_restart() {
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 // r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
-fn three_processes_without_their_tables_lose_a_fast_commit_across_a_full_restart() {
+fn three_children_without_their_tables_lose_a_fast_commit_across_a_full_reboot() {
     let fast = Put::new("restart-lost", "k1");
-    let (restored, settled) = restart_after_a_fast_commit("fastpath-live-restart-lost", &fast, true);
+    let (restored, settled) = reboot_after_a_fast_commit("fastpath-live-restart-lost", &fast, true);
     for node_id in [VOTERS[1], VOTERS[2]] {
         assert!(restored[node_id].shell.accepted.is_empty(), "{node_id} restored nothing without its table");
     }

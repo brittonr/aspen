@@ -48,5 +48,5 @@ pub fn operator_dogfood_decision(value: &IoValue) -> Result<OperatorDogfoodDecis
     if let Ok(receipt) = parse_release_export_verify_receipt(value) {
         return Ok(readback("release-export-verify-receipt", receipt.receipt_ref, receipt.decision));
     }
-    Err(MoltenError::invalid_harness("unsupported operator dogfood artifact for decision readback"))
+    Err(Failure::invalid_harness("unsupported operator dogfood artifact for decision readback"))
 }

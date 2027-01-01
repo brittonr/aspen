@@ -46,8 +46,8 @@ pub(super) struct JobAdmission {
 }
 
 #[test]
-fn cli_job_dag_commands_work() {
-    let setup = setup_job_cli_fixture();
+fn job_dag_commands_work() {
+    let setup = setup_job_fixture();
     exercise_job_planning(&setup);
     let sync = exercise_job_sync(&setup);
     let admission = exercise_job_admission(&setup, &sync);

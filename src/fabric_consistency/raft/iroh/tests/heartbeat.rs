@@ -29,9 +29,9 @@ impl<T> ReplicaDurabilityEffects for LeaderPorts<T> {
         &mut self,
         term: u64,
         voted_for: Option<&str>,
-        is_recovery_required: bool,
+        recovery: HardStateRecovery,
     ) -> crate::failures::Result<String> {
-        self.recording.persist_hard_state(term, voted_for, is_recovery_required)
+        self.recording.persist_hard_state(term, voted_for, recovery)
     }
 
     fn persist_entries(
@@ -53,10 +53,10 @@ impl<T> ReplicaDurabilityEffects for LeaderPorts<T> {
     fn persist_snapshot(
         &mut self,
         snapshot: &ReplicaSnapshot,
-        is_suffix_retained: bool,
+        suffix_retention: SuffixRetention,
         retained: &ReplicaRetainedState<'_>,
     ) -> crate::failures::Result<String> {
-        self.recording.persist_snapshot(snapshot, is_suffix_retained, retained)
+        self.recording.persist_snapshot(snapshot, suffix_retention, retained)
     }
 }
 

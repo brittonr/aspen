@@ -2,7 +2,7 @@ use super::super::*;
 
 pub(in super::super) fn parse_fault_receipts(values: &[IoValue]) -> Result<Vec<ParsedFaultReceipt>> {
     if values.len() > MAX_VM_VALIDATION_ITEMS {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "VM fault receipt count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
             values.len()
         )));
@@ -54,7 +54,7 @@ pub(in super::super) fn parse_fault_receipt(value: &IoValue) -> Result<ParsedFau
 
 pub(in super::super) fn parse_prod_soaks(values: &[IoValue]) -> Result<Vec<ParsedProdSoakRun>> {
     if values.len() > MAX_VM_VALIDATION_ITEMS {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "VM prod-soak count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
             values.len()
         )));
@@ -69,7 +69,7 @@ pub(in super::super) fn parse_prod_soaks(values: &[IoValue]) -> Result<Vec<Parse
 pub(in super::super) fn parse_prod_soak_run(value: &IoValue) -> Result<ParsedProdSoakRun> {
     let run = value
         .collect_simple_record("prod-soak-run-v1", None)
-        .ok_or_else(|| MoltenError::invalid_harness("expected prod-soak-run-v1 receipt"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected prod-soak-run-v1 receipt"))?;
     require_schema(&run[0], crate::codec::PROD_SOAK_RUN_SCHEMA, "prod soak run")?;
     Ok(ParsedProdSoakRun {
         decision: required_record_string(&run[SOAK_RUN_DECISION_INDEX], "decision", "prod soak decision")?,
@@ -151,10 +151,10 @@ pub(in super::super) fn canonical_refs(values: &[IoValue]) -> Result<Vec<String>
 
 pub(in super::super) fn validate_manifest_entries(entries: &[VmEvidenceManifestEntry]) -> Result<()> {
     if entries.is_empty() {
-        return Err(MoltenError::invalid_harness("VM evidence manifest requires entries"));
+        return Err(Failure::invalid_harness("VM evidence manifest requires entries"));
     }
     if entries.len() > MAX_VM_VALIDATION_ITEMS {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "VM evidence manifest entry count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
             entries.len()
         )));
@@ -165,7 +165,7 @@ pub(in super::super) fn validate_manifest_entries(entries: &[VmEvidenceManifestE
         validate_text("manifest kind", &entry.kind)?;
         crate::codec::validate_content_ref(&entry.content_ref)?;
         if !paths.insert(entry.path.as_str()) {
-            return Err(MoltenError::invalid_harness(format!("duplicate VM evidence manifest path {}", entry.path)));
+            return Err(Failure::invalid_harness(format!("duplicate VM evidence manifest path {}", entry.path)));
         }
     }
     Ok(())
@@ -175,7 +175,7 @@ pub(in super::super) fn validate_required_artifacts(
     required_artifacts: &[VmEvidenceManifestRequiredArtifact],
 ) -> Result<()> {
     if required_artifacts.len() > MAX_VM_VALIDATION_ITEMS {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "VM required artifact count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
             required_artifacts.len()
         )));

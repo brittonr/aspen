@@ -48,7 +48,7 @@ pub(in super::super) fn prepare_world_for_manifest(
     for node in &manifest.nodes {
         let kind = service_kind_for_node(node)?;
         let implementation_ref = blake3_ref(format!("reference-implementation:{}", kind.as_str()).as_bytes());
-        let input = reference_manifest_input(kind, implementation_ref.clone(), &profiles)?;
+        let input = baseline_manifest_input(kind, implementation_ref.clone(), &profiles)?;
         let admitted = crate::system_extension::admit_manifest(&input, &descriptors, &tier, &[
             crate::system_extension::ExecutionProfile::InProcessNative,
         ])?;

@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "operator command names retain the public world-head protocol spelling"
-)]
-
 #[path = "worldhead/advance.rs"]
 mod advance;
 #[path = "worldhead/ops.rs"]

@@ -132,7 +132,7 @@ fn protected_socket(path: &std::path::Path) -> TestResult<tokio::net::UnixListen
 fn restart_listener(
     workspace: &std::path::Path,
     handoff_path: &std::path::Path,
-    config: &mut config::RoleConfig,
+    config: &mut config::RoleSpec,
     listener: &mut OwnedChild,
 ) -> TestResult {
     let old_handoff = read_endpoint(handoff_path)?;

@@ -1,6 +1,6 @@
 use crate::*;
 
-pub async fn run(config: config::RoleConfig, clock: fn() -> std::time::Instant) -> TestResult {
+pub async fn run(config: config::RoleSpec, clock: fn() -> std::time::Instant) -> TestResult {
     let is_client = config.role != "listener";
     if config.role == "raw" {
         let endpoint = read_endpoint(&config.root.join(if config.case == "restart" {
@@ -14,7 +14,7 @@ pub async fn run(config: config::RoleConfig, clock: fn() -> std::time::Instant) 
     private_directory(socket_path.parent().ok_or("protected socket path has no directory")?)?;
     let local_listener = protected_socket(&socket_path)?;
     let revoked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let mut service = service::SocketService {
+    let mut service = service::ProtectedSocket {
         path: socket_path,
         expected: config::request(config.generation)?,
         peer: config::peer_for(&config, is_client, config.generation)?,
@@ -57,7 +57,7 @@ pub fn socket_path(root: &std::path::Path, is_client: bool, generation: u64) -> 
 
 fn spawn_application(
     listener: tokio::net::UnixListener,
-    config: &config::RoleConfig,
+    config: &config::RoleSpec,
     is_client: bool,
     revoked: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> tokio::task::JoinHandle<TestResult> {
@@ -88,9 +88,9 @@ fn spawn_application(
 }
 
 async fn proxy(
-    config: &config::RoleConfig,
+    config: &config::RoleSpec,
     is_client: bool,
-    service: &mut service::SocketService,
+    service: &mut service::ProtectedSocket,
     cancellation: tokio::sync::watch::Receiver<bool>,
     clock: fn() -> std::time::Instant,
 ) -> TestResult<molten::fabric_transport::direct::Evidence> {
@@ -145,9 +145,9 @@ fn assert_bounds(case: &str, evidence: &molten::fabric_transport::direct::Eviden
 }
 
 fn assert_positive(
-    config: &config::RoleConfig,
+    config: &config::RoleSpec,
     is_client: bool,
-    service: &service::SocketService,
+    service: &service::ProtectedSocket,
     evidence: &molten::fabric_transport::direct::Evidence,
 ) -> TestResult {
     assert_eq!(evidence.terminal, molten::fabric_transport::DirectStreamTerminal::Clean);
@@ -193,7 +193,7 @@ fn assert_positive(
 fn assert_fault(
     case: &str,
     is_client: bool,
-    service: &service::SocketService,
+    service: &service::ProtectedSocket,
     evidence: &molten::fabric_transport::direct::Evidence,
 ) -> TestResult {
     if is_client {

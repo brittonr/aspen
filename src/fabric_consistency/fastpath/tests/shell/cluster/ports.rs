@@ -28,7 +28,7 @@ impl ReplicaDurabilityEffects for Quiet {
         &mut self,
         _term: u64,
         _voted: Option<&str>,
-        _recovery: bool,
+        _recovery: crate::fabric_consistency::raft::HardStateRecovery,
     ) -> crate::failures::Result<String> {
         effect_ref("cluster-hard-state")
     }
@@ -48,7 +48,7 @@ impl ReplicaDurabilityEffects for Quiet {
     fn persist_snapshot(
         &mut self,
         _snapshot: &crate::fabric_consistency::raft::ReplicaSnapshot,
-        _is_suffix_retained: bool,
+        _suffix_retention: crate::fabric_consistency::raft::SuffixRetention,
         _retained: &crate::fabric_consistency::raft::ReplicaRetainedState<'_>,
     ) -> crate::failures::Result<String> {
         effect_ref("cluster-snapshot")

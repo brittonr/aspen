@@ -13,19 +13,19 @@ pub fn deliver_local_gossip_with_root(
     let value = parse_canonical_bytes(&bytes)?;
     let actual_ref = canonical_hash(&value)?;
     if actual_ref != envelope_ref {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "remote dataspace envelope hashes to {actual_ref}, expected {envelope_ref}"
         )));
     }
     let envelope = parse_envelope(&value)?;
     if envelope.topic != topic {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "remote dataspace envelope topic {} does not match requested topic {topic}",
             envelope.topic
         )));
     }
     if envelope.to_peer != receiver_peer && envelope.to_peer != "*" {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "remote dataspace envelope target {} does not match receiver {receiver_peer}",
             envelope.to_peer
         )));

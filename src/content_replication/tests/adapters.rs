@@ -3,14 +3,14 @@ use molten_core::content_replication::*;
 use super::super::*;
 use super::support::*;
 
-pub struct Content {
+pub struct ReplicaStore {
     pub inventory: Inventory,
     pub verify_admitted: bool,
     pub cleanup_count: usize,
     pub events: Events,
 }
 
-impl ContentPort for Content {
+impl ContentPort for ReplicaStore {
     fn inventory(&mut self, _manifest: &Manifest) -> crate::failures::Result<Inventory> {
         self.events.borrow_mut().push("inventory");
         Ok(self.inventory.clone())
@@ -128,7 +128,7 @@ impl DurablePort for Durable {
         Ok(digest('4'))
     }
 
-    fn store_status(&mut self, _status: &CanonicalReplicationRecord) -> crate::failures::Result<String> {
+    fn store_status(&mut self, _status: &CanonicalMirrorEntry) -> crate::failures::Result<String> {
         self.events.borrow_mut().push("store-status");
         self.status_count = self.status_count.saturating_add(1);
         Ok(digest('5'))
@@ -178,17 +178,17 @@ pub struct Observations {
 }
 
 impl ObservationPort for Observations {
-    fn publish_plan(&mut self, _plan: &CanonicalReplicationRecord) -> crate::failures::Result<()> {
+    fn publish_plan(&mut self, _plan: &CanonicalMirrorEntry) -> crate::failures::Result<()> {
         self.events.borrow_mut().push("publish-plan");
         Ok(())
     }
 
-    fn publish_operation(&mut self, _operation: &CanonicalReplicationRecord) -> crate::failures::Result<()> {
+    fn publish_operation(&mut self, _operation: &CanonicalMirrorEntry) -> crate::failures::Result<()> {
         self.events.borrow_mut().push("publish-operation");
         Ok(())
     }
 
-    fn publish_status(&mut self, _status: &CanonicalReplicationRecord) -> crate::failures::Result<()> {
+    fn publish_status(&mut self, _status: &CanonicalMirrorEntry) -> crate::failures::Result<()> {
         self.events.borrow_mut().push("publish-status");
         Ok(())
     }
@@ -200,7 +200,7 @@ pub struct Receipts {
 }
 
 impl ReceiptPort for Receipts {
-    fn publish_receipt(&mut self, _receipt: &CanonicalReplicationRecord) -> crate::failures::Result<()> {
+    fn publish_receipt(&mut self, _receipt: &CanonicalMirrorEntry) -> crate::failures::Result<()> {
         self.events.borrow_mut().push("publish-receipt");
         self.count = self.count.saturating_add(1);
         Ok(())
@@ -208,7 +208,7 @@ impl ReceiptPort for Receipts {
 }
 
 pub struct EffectPorts {
-    pub content: Content,
+    pub content: ReplicaStore,
     pub transport: Transport,
     pub durable: Durable,
     pub retention: Retention,
@@ -219,7 +219,7 @@ pub struct EffectPorts {
 impl EffectPorts {
     pub fn admitted(manifest: &Manifest, events: &Events) -> Self {
         Self {
-            content: Content {
+            content: ReplicaStore {
                 inventory: Inventory {
                     replicas: vec![source_replica(manifest)],
                 },

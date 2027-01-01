@@ -26,7 +26,7 @@ pub(in super::super) fn simple_record<'a>(
 ) -> super::super::Result<Cow<'a, super::super::Record<super::super::Value<super::super::IoValue>>>> {
     value
         .collect_simple_record(label, Some(arity))
-        .ok_or_else(|| super::super::MoltenError::invalid_harness(format!("expected <{label} ...> with arity {arity}")))
+        .ok_or_else(|| super::super::Failure::invalid_harness(format!("expected <{label} ...> with arity {arity}")))
 }
 
 pub(in super::super) fn required_sequence<'a>(
@@ -54,9 +54,7 @@ pub(in super::super) fn ensure_count_at_most(actual: usize, maximum: usize, labe
     if actual <= maximum {
         return Ok(());
     }
-    Err(super::super::MoltenError::invalid_harness(format!(
-        "{label} count {actual} exceeds bound {maximum}"
-    )))
+    Err(super::super::Failure::invalid_harness(format!("{label} count {actual} exceeds bound {maximum}")))
 }
 
 pub(in super::super) fn checked_count_sum(
@@ -67,7 +65,7 @@ pub(in super::super) fn checked_count_sum(
 ) -> super::super::Result<usize> {
     let total = left
         .checked_add(right)
-        .ok_or_else(|| super::super::MoltenError::invalid_harness(format!("{label} count overflow")))?;
+        .ok_or_else(|| super::super::Failure::invalid_harness(format!("{label} count overflow")))?;
     ensure_count_at_most(total, maximum, label)?;
     Ok(total)
 }
@@ -97,7 +95,7 @@ pub(in super::super) fn extend_cloned_bounded<T: Clone>(
 
 pub(in super::super) fn usize_to_u64(value: usize, field: &str) -> super::super::Result<u64> {
     u64::try_from(value)
-        .map_err(|error| super::super::MoltenError::invalid_harness(format!("{field} out of range: {error}")))
+        .map_err(|error| super::super::Failure::invalid_harness(format!("{field} out of range: {error}")))
 }
 
 /// The items of a sequence of stage values.
@@ -157,11 +155,12 @@ pub(in super::super) fn indexed_stage_outputs<'a>(
     node_id: &str,
 ) -> super::super::Result<&'a Vec<super::super::IoValue>> {
     let from_index = *node_index.get(node_id).ok_or_else(|| {
-        super::super::MoltenError::invalid_harness(format!("job edge input from {node_id} lacks node index"))
+        super::super::Failure::invalid_harness(format!("job edge input from {node_id} lacks node index"))
     })?;
-    outputs_by_index.get(from_index).and_then(Option::as_ref).ok_or_else(|| {
-        super::super::MoltenError::invalid_harness(format!("job edge input from {node_id} not available"))
-    })
+    outputs_by_index
+        .get(from_index)
+        .and_then(Option::as_ref)
+        .ok_or_else(|| super::super::Failure::invalid_harness(format!("job edge input from {node_id} not available")))
 }
 
 /// `pass` when `ok`, otherwise `fail`.

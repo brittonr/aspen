@@ -1,7 +1,7 @@
 use crate::tests::*;
 
 #[test]
-fn cli_upgrade_session_commands_work() {
+fn upgrade_session_commands_work() {
     let dir = temp_dir("upgrade-cli");
     let ledger_root = dir.join("ledger");
     let store = dir.join("upgrades");

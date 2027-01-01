@@ -80,9 +80,14 @@ pub fn consume_bundle(
 
     let prepared = mapping::prepare(source, request, &bundle, &producer)?;
     let activation = admission.observe(&prepared.producer.code_root).map_err(ConsumeError::AdmissionPort)?;
+    let requirement = if request.extent_profile_required {
+        molten_core::executable_extent::ProfileRequirement::RequireExtents
+    } else {
+        molten_core::executable_extent::ProfileRequirement::AllowOrdinary
+    };
     let decision = molten_core::executable_extent::admit_code_profile(
         &molten_core::executable_extent::CodeProfile::ExecutableExtent(Box::new(prepared.producer.clone())),
-        request.extent_profile_required,
+        requirement,
         &prepared.remeasured,
         &request.consumer,
         activation,

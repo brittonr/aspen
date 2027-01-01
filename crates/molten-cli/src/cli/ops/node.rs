@@ -17,6 +17,7 @@ mod lifecycle;
 mod workflow;
 
 pub(crate) type Command = command::Top;
+pub use self::lifecycle::MantleTrustVerifyMode;
 pub use self::lifecycle::verify_mantle_trust_file_with_roots;
 
 pub(crate) fn run(command: Command) -> molten::failures::Result<()> {

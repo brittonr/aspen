@@ -70,12 +70,13 @@ pub(in super::super) fn an_empty_start_rebuilds_and_every_restart_resumes_it_unt
     assert_ne!(first, second, "every restart draws a fresh round ref");
 
     let mut port = open_plain_port(&root);
-    port.persist_hard_state(TERM, None, true).expect("an intent fence inside the rebuild");
+    port.persist_hard_state(TERM, None, HardStateRecovery::Required)
+        .expect("an intent fence inside the rebuild");
     drop(port);
     rebuild_round(&recovered_rejoin(&open_plain_port(&root)), RebuildCause::EmptyStart);
     let mut port = open_plain_port(&root);
     port.persist_rebuild_marker(None).expect("admission clears the marker");
-    port.persist_hard_state(TERM, None, false).expect("the cleared fence");
+    port.persist_hard_state(TERM, None, HardStateRecovery::NotRequired).expect("the cleared fence");
     drop(port);
     assert_eq!(recovered_rejoin(&open_plain_port(&root)), ReplicaRejoin::Voter);
 }
@@ -85,7 +86,8 @@ pub(in super::super) fn an_empty_start_rebuilds_and_every_restart_resumes_it_unt
 pub(in super::super) fn a_namespace_holding_state_never_takes_the_empty_start() {
     let root = crate::test_support::process_workspace("live-raft-empty-start-refused").expect("workspace");
     let mut port = open_plain_port(&root);
-    port.persist_hard_state(TERM, Some(super::super::tests::NODE_A), false).expect("a durable vote");
+    port.persist_hard_state(TERM, Some(super::super::tests::NODE_A), HardStateRecovery::NotRequired)
+        .expect("a durable vote");
     let PlannedStart::Recovered(recovered) = planned(&mut port) else {
         panic!("held state is never rebuilt over");
     };
@@ -123,12 +125,18 @@ pub(in super::super) fn compacted_rejoin(label: &str, rebuild: Option<RebuildCau
         ..ReplicaRetainedState::after(&transition.next, snapshot)
     };
     let (term, voted_for) = (transition.next.current_term, transition.next.voted_for.as_deref());
-    durable.port.persist_hard_state(term, voted_for, true).expect("the executor's intent fence");
     durable
         .port
-        .persist_snapshot(snapshot, *is_suffix_retained, &retained)
+        .persist_hard_state(term, voted_for, HardStateRecovery::Required)
+        .expect("the executor's intent fence");
+    durable
+        .port
+        .persist_snapshot(snapshot, SuffixRetention::from(*is_suffix_retained), &retained)
         .expect("compacting snapshot");
-    durable.port.persist_hard_state(term, voted_for, false).expect("the executor's cleared intent");
+    durable
+        .port
+        .persist_hard_state(term, voted_for, HardStateRecovery::NotRequired)
+        .expect("the executor's cleared intent");
     assert!(durable.port.adapter().state().durable_log.first().is_some_and(|record| record.sequence > 0));
     let DurableLeader { port, .. } = durable;
     drop(port);
@@ -162,7 +170,7 @@ pub(in super::super) fn a_marker_only_namespace_recovers_no_committed_history() 
     let marked = planned(&mut port);
     assert!(matches!(marked, PlannedStart::Recovered(_)), "the marked namespace recovers");
     assert!(!marked.has_committed_history(), "the marker alone is no committed history");
-    port.persist_hard_state(TERM, None, false).expect("a durable term");
+    port.persist_hard_state(TERM, None, HardStateRecovery::NotRequired).expect("a durable term");
     port.persist_entries(None, &[entry(ENTRY_INDEX, "uncommitted")]).expect("an entry");
     port.flush_log(ENTRY_INDEX).expect("flushed");
     assert!(!planned(&mut port).has_committed_history(), "nor are hard state and uncommitted entries");

@@ -49,10 +49,10 @@ impl ReplicaDurabilityEffects for RecordingPorts {
         &mut self,
         term: u64,
         voted_for: Option<&str>,
-        is_recovery_required: bool,
+        recovery: HardStateRecovery,
     ) -> crate::failures::Result<String> {
         let reference = self.record(ReplicaEffectKind::PersistHardState)?;
-        self.hard_states.push((term, voted_for.map(str::to_owned), is_recovery_required));
+        self.hard_states.push((term, voted_for.map(str::to_owned), recovery.is_required()));
         Ok(reference)
     }
 
@@ -75,7 +75,7 @@ impl ReplicaDurabilityEffects for RecordingPorts {
     fn persist_snapshot(
         &mut self,
         _snapshot: &ReplicaSnapshot,
-        _is_suffix_retained: bool,
+        _suffix_retention: SuffixRetention,
         _retained: &ReplicaRetainedState<'_>,
     ) -> crate::failures::Result<String> {
         self.record(ReplicaEffectKind::PersistSnapshot)

@@ -36,7 +36,7 @@ pub fn node_state_permission_attempt_value(input: &NodeStateAttemptInput<'_>) ->
         validate_text("node state attempt", value)?;
     }
     if input.target != "health-receipt.preserves" || input.errno != 13 {
-        return Err(MoltenError::invalid_harness(
+        return Err(Failure::invalid_harness(
             "only the actual status health open EACCES is an observed storage denial",
         ));
     }
@@ -79,7 +79,7 @@ pub struct VmStateObservationInput<'a> {
 
 pub fn vm_state_observation_value(input: &VmStateObservationInput<'_>) -> Result<IoValue> {
     if !matches!(input.phase, "pre" | "post") {
-        return Err(MoltenError::invalid_harness("VM state observation phase must be pre or post"));
+        return Err(Failure::invalid_harness("VM state observation phase must be pre or post"));
     }
     for reference in [
         input.tree_ref,
@@ -135,7 +135,7 @@ pub(in super::super) fn parse_state_attempt(value: &IoValue) -> Result<ParsedSta
         || required_record_string(&fields[2], "decision", "attempt decision")? != "deny"
         || required_record_string(&fields[15], "phase", "attempt phase")? != "open-before-write"
     {
-        return Err(MoltenError::invalid_harness("node state attempt is not a denied status health open"));
+        return Err(Failure::invalid_harness("node state attempt is not a denied status health open"));
     }
     let number = |index, label, context| -> Result<String> { required_record_string(&fields[index], label, context) };
     let groups_text = number(12, "groups", "attempt groups")?;
@@ -145,14 +145,14 @@ pub(in super::super) fn parse_state_attempt(value: &IoValue) -> Result<ParsedSta
         groups_text
             .split(',')
             .take(MAX_VM_EFFECTIVE_GROUPS + 1)
-            .map(|part| part.parse::<u32>().map_err(|_| MoltenError::invalid_harness("invalid effective group")))
+            .map(|part| part.parse::<u32>().map_err(|_| Failure::invalid_harness("invalid effective group")))
             .collect::<Result<Vec<_>>>()?
     };
     if groups.len() > MAX_VM_EFFECTIVE_GROUPS {
-        return Err(MoltenError::invalid_harness("effective group count exceeds VM bound"));
+        return Err(Failure::invalid_harness("effective group count exceeds VM bound"));
     }
     let cap_eff = u64::from_str_radix(&number(13, "cap-eff", "attempt capabilities")?, 16)
-        .map_err(|_| MoltenError::invalid_harness("invalid effective capabilities"))?;
+        .map_err(|_| Failure::invalid_harness("invalid effective capabilities"))?;
     Ok(ParsedStateAttempt {
         state_root: number(3, "state-root", "attempt state root")?,
         target: number(4, "target", "attempt target")?,
@@ -163,15 +163,15 @@ pub(in super::super) fn parse_state_attempt(value: &IoValue) -> Result<ParsedSta
         executable_ref: required_record_ref(&fields[9], "executable-ref", "attempt executable")?,
         uid: number(10, "effective-uid", "attempt uid")?
             .parse()
-            .map_err(|_| MoltenError::invalid_harness("invalid effective uid"))?,
+            .map_err(|_| Failure::invalid_harness("invalid effective uid"))?,
         gid: number(11, "effective-gid", "attempt gid")?
             .parse()
-            .map_err(|_| MoltenError::invalid_harness("invalid effective gid"))?,
+            .map_err(|_| Failure::invalid_harness("invalid effective gid"))?,
         groups,
         cap_eff,
         errno: number(14, "errno", "attempt errno")?
             .parse()
-            .map_err(|_| MoltenError::invalid_harness("invalid attempt errno"))?,
+            .map_err(|_| Failure::invalid_harness("invalid attempt errno"))?,
     })
 }
 
@@ -205,17 +205,17 @@ pub(in super::super) fn parse_state_observation(value: &IoValue) -> Result<Parse
         tree_ref: required_record_ref(&fields[5], "tree-ref", "observation tree")?,
         root_uid: field(6, "root-uid", "observation root uid")?
             .parse()
-            .map_err(|_| MoltenError::invalid_harness("invalid observation uid"))?,
+            .map_err(|_| Failure::invalid_harness("invalid observation uid"))?,
         root_gid: field(7, "root-gid", "observation root gid")?
             .parse()
-            .map_err(|_| MoltenError::invalid_harness("invalid observation gid"))?,
+            .map_err(|_| Failure::invalid_harness("invalid observation gid"))?,
         root_mode: field(8, "root-mode", "observation root mode")?
             .parse()
-            .map_err(|_| MoltenError::invalid_harness("invalid observation mode"))?,
+            .map_err(|_| Failure::invalid_harness("invalid observation mode"))?,
         target_absent: match field(9, "target-absent", "observation target absence")?.as_str() {
             "true" => true,
             "false" => false,
-            _ => return Err(MoltenError::invalid_harness("invalid observation target absence")),
+            _ => return Err(Failure::invalid_harness("invalid observation target absence")),
         },
         package_path: field(10, "package-path", "observation package")?,
         executable_ref: required_record_ref(&fields[11], "executable-ref", "observation executable")?,

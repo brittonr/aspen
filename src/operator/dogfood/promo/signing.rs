@@ -56,7 +56,7 @@ pub(in super::super) fn summary_record(
 pub fn parse_release_promotion_summary(value: &IoValue) -> Result<ReleasePromotionSummary> {
     let fields = value
         .collect_simple_record("release-promotion-summary-v1", Some(8))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <release-promotion-summary-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <release-promotion-summary-v1 ...>"))?;
     require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_PROMOTION_SUMMARY_SCHEMA, "release promotion summary")?;
     let promotion_value = crate::codec::value_to_iovalue(&fields[3]);
     let promotion_fields = simple_record(&promotion_value, "promotion", 4)?;
@@ -102,7 +102,7 @@ pub fn release_export_manifest_value(input: &ReleaseExportManifestInput<'_>) -> 
         crate::codec::parse_text(&read_output_text(input.output_path, "release-promotion-summary.preserves")?)?;
     let summary = parse_release_promotion_summary(&summary_value)?;
     if summary.decision != "pass" {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "release export requires pass promotion summary {}; decision is {}",
             summary.summary_ref, summary.decision
         )));
@@ -130,7 +130,7 @@ pub fn release_export_manifest_value(input: &ReleaseExportManifestInput<'_>) -> 
 pub fn parse_release_export_manifest(value: &IoValue) -> Result<ReleaseExportManifest> {
     let fields = value
         .collect_simple_record("release-export-manifest-v1", Some(5))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <release-export-manifest-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <release-export-manifest-v1 ...>"))?;
     require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_EXPORT_MANIFEST_SCHEMA, "release export manifest")?;
     let output_value = crate::codec::value_to_iovalue(&fields[1]);
     let output_fields = simple_record(&output_value, "output", 2)?;
@@ -208,7 +208,7 @@ pub fn verify_release_export(input: &ReleaseExportVerifyInput<'_>) -> Result<Rel
 pub fn parse_release_export_verify_receipt(value: &IoValue) -> Result<ReleaseExportVerifyReceipt> {
     let fields = value
         .collect_simple_record("release-export-verify-receipt-v1", Some(5))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <release-export-verify-receipt-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <release-export-verify-receipt-v1 ...>"))?;
     require_schema(
         &fields[0],
         crate::codec::OPERATOR_RELEASE_EXPORT_VERIFY_RECEIPT_SCHEMA,
@@ -258,7 +258,7 @@ pub(in super::super) fn select_release_promotion_key<'a>(
         matches.push_limited_value(key, MAX_OPERATOR_REFS, "release promotion signed key matches")?;
     }
     if matches.is_empty() {
-        return Err(MoltenError::invalid_harness("no signed receipt key matched promotion policy"));
+        return Err(Failure::invalid_harness("no signed receipt key matched promotion policy"));
     }
     let mut current = Vec::new();
     for key in matches {
@@ -271,9 +271,9 @@ pub(in super::super) fn select_release_promotion_key<'a>(
         current.push_limited_value(key, MAX_OPERATOR_REFS, "release promotion current signed keys")?;
     }
     if current.is_empty() {
-        Err(MoltenError::invalid_harness("matching signed receipt keys are stale or revoked"))
+        Err(Failure::invalid_harness("matching signed receipt keys are stale or revoked"))
     } else if current.len() > 1 {
-        Err(MoltenError::invalid_harness(
+        Err(Failure::invalid_harness(
             "multiple current signed receipt keys matched promotion policy; specify key ref or key id",
         ))
     } else {

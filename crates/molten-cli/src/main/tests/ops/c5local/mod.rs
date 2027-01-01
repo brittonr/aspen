@@ -14,7 +14,7 @@ use crate::cli_dev::receipts::*;
 mod cohort;
 
 fn assert_parses(argv: &[&str], check: fn(&crate::cli_root::TopCommand) -> bool) {
-    let parsed = crate::cli_root::try_parse_cli(argv.iter().copied()).expect("parse cli").expect("subcommand");
+    let parsed = crate::cli_root::try_parse_args(argv.iter().copied()).expect("parse cli").expect("subcommand");
     assert!(check(&parsed), "unexpected parsed command for {argv:?}");
 }
 
@@ -142,7 +142,7 @@ fn cross_domain_and_cross_cluster_dev_tokens_deny_fail_closed() {
 
 // r[verify molten.operator_workflow.consolidated_cli_and_readonly_status]
 #[test]
-fn preserved_molten_reliability_dogfood_test_and_new_c5_cli_commands_parse() {
+fn preserved_reliability_dogfood_test_and_new_c5_commands_parse() {
     let rel = [
         "molten",
         "reliability",

@@ -253,12 +253,17 @@ pub(super) fn start_artifact(
     })
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct CleanupChecks {
+    pub(super) is_listener_exited: bool,
+    pub(super) is_client_exited: bool,
+    pub(super) has_no_orphans: bool,
+}
+
 pub(super) fn cleanup_artifact(
     listener: &ParticipantArtifact,
     client: &ParticipantArtifact,
-    listener_exited: bool,
-    client_exited: bool,
-    no_orphans: bool,
+    state: CleanupChecks,
 ) -> crate::failures::Result<CleanupArtifact> {
     let value = crate::codec::record("fabric-transport-distinct-cleanup-v1", vec![
         crate::codec::string(CLEANUP_SCHEMA),
@@ -266,9 +271,9 @@ pub(super) fn cleanup_artifact(
         crate::codec::string(&client.artifact_ref),
         crate::codec::string(&listener.endpoint_cleanup_ref),
         crate::codec::string(&client.endpoint_cleanup_ref),
-        crate::codec::bool_value(crate::codec::BooleanAtom::from(listener_exited)),
-        crate::codec::bool_value(crate::codec::BooleanAtom::from(client_exited)),
-        crate::codec::bool_value(crate::codec::BooleanAtom::from(no_orphans)),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(state.is_listener_exited)),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(state.is_client_exited)),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(state.has_no_orphans)),
         checks(&[
             "listener-reaped",
             "client-reaped",
@@ -282,9 +287,9 @@ pub(super) fn cleanup_artifact(
         client_terminal_ref: client.artifact_ref.clone(),
         listener_cleanup_ref: listener.endpoint_cleanup_ref.clone(),
         client_cleanup_ref: client.endpoint_cleanup_ref.clone(),
-        listener_exited,
-        client_exited,
-        no_orphans,
+        listener_exited: state.is_listener_exited,
+        client_exited: state.is_client_exited,
+        no_orphans: state.has_no_orphans,
         value,
         artifact_ref,
     })

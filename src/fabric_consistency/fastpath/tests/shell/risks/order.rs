@@ -2,7 +2,7 @@
 //! in exactly its durable acceptance order. super::super::solo::A buffer that reorders breaks the
 //! proposer promise, and every attempt it releases falls back instead of committing fast.
 
-type Effect = crate::fabric_consistency::fastpath::shell::NodeEffect;
+type Effect = crate::fabric_consistency::fastpath::shell::FastPathEffect;
 type Queued = crate::fabric_consistency::fastpath::shell::QueuedProposal;
 type FallbackClass = molten_fastpath_core::acceleration::ledger::FallbackClass;
 type Reason = molten_fastpath_core::quorate::FallbackReason;
@@ -114,7 +114,7 @@ fn hegel_the_leader_proposes_in_acceptance_order(tc: hegel::TestCase) {
 
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
-fn an_order_preserving_buffer_commits_fast_in_acceptance_order() {
+fn a_fifo_buffer_commits_fast_in_acceptance_sequence() {
     let mut trio = super::super::solo::Trio::new();
     let operations = two_submissions(&mut trio);
     assert_eq!(client_proposals(&trio), command_refs(&operations));
@@ -141,7 +141,7 @@ fn a_buffer_that_reorders_breaks_the_proposer_promise_and_falls_back() {
 
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
-fn a_buffer_without_an_order_promise_falls_back_as_a_reordering_proposer() {
+fn a_buffer_without_a_fifo_promise_falls_back_as_a_reordering_proposer() {
     let mut trio = super::super::solo::Trio::<UnorderedBatch>::build(super::super::MAX_TRACKED, &[]);
     let operations = two_submissions(&mut trio);
     assert_eq!(client_proposals(&trio), command_refs(&operations));

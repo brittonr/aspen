@@ -1,5 +1,5 @@
 pub(in super::super) type IoValue = preserves::IOValue;
-pub(in super::super) type MoltenError = crate::failures::Failure;
+pub(in super::super) type Failure = crate::failures::Failure;
 pub(in super::super) type Record<T> = preserves::Record<T>;
 pub(in super::super) type Result<T> = crate::failures::Result<T>;
 pub(in super::super) type Value<T> = preserves::Value<T>;
@@ -235,11 +235,11 @@ pub struct NodeStartupReceipt {
 
 /// A named adapter bound to its canonical profile ref, built by the service FSM kernel.
 pub fn node_adapter_binding(name: &str, profile_ref: &str) -> Result<NodeAdapterBinding> {
-    molten_service_fsm_core::bindings::node_adapter_binding(name, profile_ref).map_err(MoltenError::from_kernel)
+    molten_service_fsm_core::bindings::node_adapter_binding(name, profile_ref).map_err(Failure::from_kernel)
 }
 
 /// The canonical `<node-config-v1 ...>` value the service FSM kernel builds, as an `IOValue`.
 pub fn node_config_value(input: &ConfigValueInput<'_>) -> Result<IoValue> {
-    let value = molten_service_fsm_core::bindings::node_config_value(input).map_err(MoltenError::from_kernel)?;
+    let value = molten_service_fsm_core::bindings::node_config_value(input).map_err(Failure::from_kernel)?;
     crate::codec::iovalue_from_packed(&value)
 }

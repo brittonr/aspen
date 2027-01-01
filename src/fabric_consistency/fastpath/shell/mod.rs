@@ -14,9 +14,9 @@
 //! evidence exactly as it is without the shell. No status, evidence, or decision here admits
 //! production or claims a benefit.
 //!
-//! Supervision (`supervision/`): a [`FastPathSupervisor`] owns the service and steps it itself on
+//! Supervision (`supervision/`): a [`FastPathOverseer`] owns the service and steps it itself on
 //! the replica owner's turns, restarts a failed shell after a bounded backoff from its typed
-//! [`SupervisionPolicy`], keeps the original path serving while it is down or once its restart
+//! [`RestartLimits`], keeps the original path serving while it is down or once its restart
 //! budget is spent, and drains and stops it gracefully. A failed shell never blocks base Raft.
 //!
 //! Time and telemetry (`telemetry/`): the service reads one injected monotonic clock, its time
@@ -28,11 +28,6 @@
 //!
 //! Limits: one shell instance tracks at most [`MAX_TRACKED_OPERATIONS`] session operations and then
 //! fails closed to the original path (no fast acceptance or attempt; the base engine alone).
-
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "fast-path wire and base-replica names stay explicit at the shell boundary"
-)]
 
 // Source files are grouped by responsibility: the frame codec and wire under `framing/`, evidence,
 // status, and the offline verifier under `reporting/`, supervision under `supervision/`, and the

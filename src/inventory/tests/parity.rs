@@ -30,11 +30,19 @@ fn graph(reference: &str, transitive: bool, hidden_refs: Vec<String>) -> GraphIn
     }
 }
 
-fn view_input(reference: &str, include_payload: bool, redacted: bool) -> ViewInput {
+#[derive(Clone, Copy)]
+#[octet::sealed_enum]
+enum ViewMode {
+    Summary,
+    RedactedPayload,
+}
+
+fn view_input(reference: &str, mode: ViewMode) -> ViewInput {
+    let is_redacted_payload = matches!(mode, ViewMode::RedactedPayload);
     ViewInput {
         reference: reference.to_string(),
-        include_payload,
-        redacted,
+        include_payload: is_redacted_payload,
+        redacted: is_redacted_payload,
         visibility: VisibilityInput::default(),
     }
 }
@@ -52,13 +60,17 @@ fn empty_registry_results_and_denials_match_capture() {
         "51852654130385f32a57a3f2a7e2dc22afe8b8e183365e60bba909b2a53c3491",
     );
     assert_eq!(refs(list), expected);
-    let missing = denial(crate::inventory::view(&registry, None, &view_input(&test_ref("missing"), true, true)));
+    let missing = denial(crate::inventory::view(
+        &registry,
+        None,
+        &view_input(&test_ref("missing"), ViewMode::RedactedPayload),
+    ));
     assert_eq!(
         missing,
         "invalid harness artifact: catalog ref blake3:04df33141e286bf008ea6921df2d09c3abbb429339bd32020c15328e1e3d95a9 \
          not found in registry and no ledger was supplied"
     );
-    let short = denial(crate::inventory::view(&registry, None, &view_input("abcdef0123", false, false)));
+    let short = denial(crate::inventory::view(&registry, None, &view_input("abcdef0123", ViewMode::Summary)));
     assert_eq!(short, "invalid harness artifact: short id abcdef0123 did not resolve");
     let empty_prefix = crate::inventory::resolve_short_id(&registry, None, &ShortIdInput {
         prefix: String::new(),
@@ -175,7 +187,7 @@ fn assert_registry_queries(fixture: &Populated) {
             ),
         ),
         (
-            crate::inventory::view(registry, ledger, &view_input(&fixture.secret, true, true)),
+            crate::inventory::view(registry, ledger, &view_input(&fixture.secret, ViewMode::RedactedPayload)),
             (
                 "948cc4edad2bebb3d1a7976080340c10b92bc0ddc5cd503c7d47c581800fc74c",
                 "a613fb10f9907bfadae813bebd6a71d085c3c3f7ab322e8304b009d37215f6f5",

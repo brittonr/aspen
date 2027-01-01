@@ -2,7 +2,7 @@
 //!
 //! A node admits the runtime output of `molten-nix-source-binding-v2` and measures only its
 //! declared runtime closure. The build attestation is verified off-node by
-//! [`verify_source_attestation`].
+//! [`verify_source_evidence`].
 // r[impl molten.audit_f02.real_evidence]
 // r[impl molten.startup_binding.refresh]
 
@@ -34,9 +34,9 @@ mod tcbtests;
 #[path = "tests/tests.rs"]
 pub(super) mod tests;
 
-pub use attestation::AttestationInput;
-pub use attestation::AttestationVerification;
-pub use attestation::verify_source_attestation;
+pub use attestation::VerificationEvidence;
+pub use attestation::VerificationInput;
+pub use attestation::verify_source_evidence;
 pub use crown::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
 pub use crown::DEV_CI_LMS_PUBKEY_BLAKE3_HEX;
 pub use crown::FLEET_TCB_MIN_DUAL_ISA_KERNELS;

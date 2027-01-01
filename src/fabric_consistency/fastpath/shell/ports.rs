@@ -17,7 +17,7 @@ pub trait FastPathTransport {
 }
 
 /// Everything an admitted fast path binds; a service that is not admitted touches none of it.
-pub struct FastPathPorts<T, R, B> {
+pub struct FastPathBindings<T, R, B> {
     pub descriptor: molten_fastpath_core::acceleration::blueprint::ProfileDescriptor,
     pub service_profile_ref: String,
     /// The replica's storage namespace, where the fast-acceptance table is created on start.
@@ -34,13 +34,13 @@ pub struct FastPathPorts<T, R, B> {
 /// The durable acceptance table over the replica's Redb storage.
 #[derive(Debug)]
 pub struct RedbAcceptance {
-    table: crate::fabric_consistency::raft::FastAcceptanceTable,
+    table: crate::fabric_consistency::raft::FastViewTable,
 }
 
 impl RedbAcceptance {
     pub fn open(storage: &molten_node_host::node_state::Scope) -> crate::failures::Result<Self> {
         Ok(Self {
-            table: crate::fabric_consistency::raft::FastAcceptanceTable::open(storage)?,
+            table: crate::fabric_consistency::raft::FastViewTable::open(storage)?,
         })
     }
 

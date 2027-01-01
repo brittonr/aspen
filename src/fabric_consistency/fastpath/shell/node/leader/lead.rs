@@ -69,11 +69,11 @@ pub(in super::super) fn begin_term<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
 ) {
     let is_view_change = node.gate.state().base_view < node.term;
     if is_view_change && let Err(issue) = node.gate.begin_view_change(node.term) {
-        node.set_fault(super::super::NodeFault::Recovery(issue));
+        node.set_fault(super::super::FastPathFault::Recovery(issue));
     }
     let mut reports = std::collections::BTreeMap::new();
     if let Some(report) = node.report.clone().filter(|report| report.base_view == node.term) {
@@ -96,7 +96,7 @@ pub(in super::super) fn begin_term<
 
 /// Leadership ended: every unresolved submission is uncertain, since the base engine may still
 /// commit it under the next leader.
-pub(in super::super) fn close_term<D, B, R>(node: &mut super::super::FastPathNode<D, B, R>) {
+pub(in super::super) fn close_term<D, B, R>(node: &mut super::super::FastPathReplica<D, B, R>) {
     let Some(lead) = node.lead.take() else {
         return;
     };
@@ -112,11 +112,11 @@ pub(in super::super) fn close_term<D, B, R>(node: &mut super::super::FastPathNod
 }
 
 pub(in super::super) fn refuse<D, B, R>(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     operation: super::super::Operation,
     outcome: Outcome,
 ) {
-    node.effects.push(super::super::NodeEffect::Deliver(Delivery { operation, outcome }));
+    node.effects.push(super::super::FastPathEffect::Deliver(Delivery { operation, outcome }));
 }
 
 /// Admit one client submission. Before the recovery marker commits, work is held, never
@@ -127,7 +127,7 @@ pub(in super::super) fn submit<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     operation: super::super::Operation,
     command: super::super::Command,
     fencing_epoch: u64,
@@ -158,7 +158,7 @@ pub(in super::super) fn drain_held<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
 ) {
     let held = node.lead.as_mut().map(|lead| std::mem::take(&mut lead.held)).unwrap_or_default();
     for (operation, command, fencing_epoch) in held {
@@ -167,7 +167,7 @@ pub(in super::super) fn drain_held<
 }
 
 fn admit<D: super::super::AcceptanceDurability, B: super::super::ProposalBuffer, R: super::super::FastPathRouter>(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     operation: super::super::Operation,
     command: super::super::Command,
 ) {
@@ -207,7 +207,7 @@ fn admit<D: super::super::AcceptanceDurability, B: super::super::ProposalBuffer,
 }
 
 pub(in super::super) fn submission<D, B, R>(
-    node: &super::super::FastPathNode<D, B, R>,
+    node: &super::super::FastPathReplica<D, B, R>,
     path: PathKind,
     operation: &super::super::Operation,
 ) -> Submission {
@@ -224,7 +224,7 @@ pub(in super::super) fn submission<D, B, R>(
 }
 
 pub(in super::super) fn wait_for<D, B, R>(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     request_ref: &str,
     operation: &super::super::Operation,
     is_original_only: bool,
@@ -247,7 +247,7 @@ pub(in super::super) fn release<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
 ) {
     for queued in node.buffer.release() {
         let Some(lead) = node.lead.as_mut() else {
@@ -258,7 +258,7 @@ pub(in super::super) fn release<
             node.counters.order_violations = node.counters.order_violations.saturating_add(1);
         }
         lead.next_position = queued.position.saturating_add(1);
-        node.effects.push(super::super::NodeEffect::Propose(super::super::super::BaseProposal {
+        node.effects.push(super::super::FastPathEffect::Propose(super::super::super::OriginProposal {
             request_ref: queued.request_ref.clone(),
             command_ref: queued.operation.command_ref.clone(),
             command_schema_ref: queued.command.command_schema_ref.clone(),
@@ -275,7 +275,7 @@ fn send_accept_frame<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     peer: &str,
     operation: &super::super::Operation,
     command: &super::super::Command,

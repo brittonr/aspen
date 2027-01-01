@@ -1,7 +1,7 @@
 //! The supervised fast-path service: it owns the shell and steps it itself, restarts it with
 //! bounded backoff after a failure, and drains and stops it on request.
 //!
-//! The base replica's owner keeps driving the replica and calls [`FastPathSupervisor::tick`] on
+//! The base replica's owner keeps driving the replica and calls [`FastPathOverseer::tick`] on
 //! its turns; `tick` never fails and never waits on the fast path. A failed shell (a step error,
 //! including a failed fast-path transport, or a restart that cannot reopen) falls back to the
 //! original path at once: pending fast-path answers become uncertain and new submissions go to the
@@ -14,7 +14,7 @@ type Rollback = molten_fastpath_core::acceleration::ledger::RollbackEvidence;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum SupervisionPhase {
+pub enum OverseerPhase {
     /// The service runs as started: live, or original-only when its decision keeps it inactive.
     Running,
     /// The live shell failed; the original path serves until a restart at `restart_tick`.
@@ -33,20 +33,20 @@ pub enum SupervisionPhase {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SupervisionStatus {
-    pub phase: SupervisionPhase,
+pub struct OverseerStatus {
+    pub phase: OverseerPhase,
     pub restarts: u64,
     pub failures: u64,
     pub failures_in_window: usize,
     pub last_failure: Option<String>,
-    pub service: super::super::FastPathStatusSnapshot,
+    pub service: super::super::FastPathReadback,
 }
 
-pub struct FastPathSupervisor<T, R, B, F> {
-    service: super::super::FastPathService<T, R, B>,
+pub struct FastPathOverseer<T, R, B, F> {
+    service: super::super::FastPathRuntime<T, R, B>,
     factory: F,
-    policy: super::super::SupervisionPolicy,
-    phase: SupervisionPhase,
+    policy: super::super::RestartLimits,
+    phase: OverseerPhase,
     /// Ticks of the failures inside the restart window, oldest first; at most one past the budget.
     window: std::collections::VecDeque<u64>,
     restarts: u64,
@@ -54,28 +54,28 @@ pub struct FastPathSupervisor<T, R, B, F> {
     last_failure: Option<String>,
 }
 
-impl<T, R, B, F> FastPathSupervisor<T, R, B, F>
+impl<T, R, B, F> FastPathOverseer<T, R, B, F>
 where
     T: super::super::FastPathTransport,
     R: super::super::FastPathRouter,
     B: super::super::ProposalBuffer,
-    F: FnMut() -> crate::failures::Result<super::super::FastPathPorts<T, R, B>>,
+    F: FnMut() -> crate::failures::Result<super::super::FastPathBindings<T, R, B>>,
 {
     /// Validate `policy` and start the service beside `replica` over the ports `factory` binds;
     /// each restart binds fresh ports from the same factory.
     pub fn start<P: super::super::BaseReplica>(
         decision: &molten_fastpath_core::acceleration::compose::SelectionDecision,
         replica: &P,
-        policy: super::super::SupervisionPolicy,
+        policy: super::super::RestartLimits,
         mut factory: F,
     ) -> crate::failures::Result<Self> {
         policy.validate()?;
-        let service = super::super::FastPathService::start(decision, replica, factory()?)?;
+        let service = super::super::FastPathRuntime::start(decision, replica, factory()?)?;
         Ok(Self {
             service,
             factory,
             policy,
-            phase: SupervisionPhase::Running,
+            phase: OverseerPhase::Running,
             window: std::collections::VecDeque::new(),
             restarts: 0,
             failures: 0,
@@ -87,16 +87,16 @@ where
         self.service.client()
     }
 
-    pub fn service(&self) -> &super::super::FastPathService<T, R, B> {
+    pub fn service(&self) -> &super::super::FastPathRuntime<T, R, B> {
         &self.service
     }
 
-    pub fn phase(&self) -> SupervisionPhase {
+    pub fn phase(&self) -> OverseerPhase {
         self.phase
     }
 
-    pub fn status(&self) -> crate::failures::Result<SupervisionStatus> {
-        Ok(SupervisionStatus {
+    pub fn status(&self) -> crate::failures::Result<OverseerStatus> {
+        Ok(OverseerStatus {
             phase: self.phase,
             restarts: self.restarts,
             failures: self.failures,
@@ -109,11 +109,11 @@ where
     /// One supervised turn beside `replica`: restart when the backoff has passed, step the service,
     /// and finish a drain once it settles. A failure is absorbed here, never returned.
     // r[impl molten.consensus.fast_path_acceleration.dual_path]
-    pub async fn tick<P: super::super::BaseReplica>(&mut self, replica: &mut P) -> SupervisionPhase {
+    pub async fn tick<P: super::super::BaseReplica>(&mut self, replica: &mut P) -> OverseerPhase {
         let now = self.service.telemetry.tick();
         match self.phase {
-            SupervisionPhase::Stopped => return self.phase,
-            SupervisionPhase::BackingOff { restart_tick } if now >= restart_tick && self.service.is_quiescent() => {
+            OverseerPhase::Stopped => return self.phase,
+            OverseerPhase::BackingOff { restart_tick } if now >= restart_tick && self.service.is_quiescent() => {
                 self.restart(replica);
             }
             _ => {}
@@ -121,7 +121,7 @@ where
         if let Err(error) = self.service.step(replica).await {
             self.fail(&error);
         }
-        if let SupervisionPhase::Draining { deadline_tick } = self.phase
+        if let OverseerPhase::Draining { deadline_tick } = self.phase
             && (self.service.is_quiescent() || self.service.telemetry.tick() >= deadline_tick)
         {
             self.stop();
@@ -132,12 +132,12 @@ where
     /// Begin a graceful drain: new submissions are refused as retryable, and the service stops
     /// once its pending submissions settle or the policy's drain timeout passes.
     pub fn drain(&mut self) {
-        if self.phase == SupervisionPhase::Stopped {
+        if self.phase == OverseerPhase::Stopped {
             return;
         }
         let timeout = super::super::telemetry::clock::ticks(self.policy.drain_timeout);
         self.service.begin_drain();
-        self.phase = SupervisionPhase::Draining {
+        self.phase = OverseerPhase::Draining {
             deadline_tick: self.service.telemetry.tick().saturating_add(timeout),
         };
     }
@@ -145,13 +145,13 @@ where
     /// Stop now: buffered submissions are cancelled and pending ones answered uncertain.
     pub fn stop(&mut self) {
         self.service.stop();
-        self.phase = SupervisionPhase::Stopped;
+        self.phase = OverseerPhase::Stopped;
     }
 
     /// Roll the acceleration back; the service stays original-only and is never restarted.
     pub fn disable(&mut self, rollback: &Rollback) -> crate::failures::Result<String> {
-        if !matches!(self.phase, SupervisionPhase::Stopped | SupervisionPhase::Draining { .. }) {
-            self.phase = SupervisionPhase::RolledBack;
+        if !matches!(self.phase, OverseerPhase::Stopped | OverseerPhase::Draining { .. }) {
+            self.phase = OverseerPhase::RolledBack;
         }
         self.service.disable(rollback)
     }
@@ -160,7 +160,7 @@ where
         match (self.factory)().and_then(|ports| self.service.reactivate(replica, ports)) {
             Ok(()) => {
                 self.restarts = self.restarts.saturating_add(1);
-                self.phase = SupervisionPhase::Running;
+                self.phase = OverseerPhase::Running;
                 tracing::info!(target: "molten_fastpath", restarts = self.restarts, "fast-path shell restarted");
             }
             Err(error) => self.fail(&error),
@@ -175,9 +175,9 @@ where
         self.last_failure = Some(error.to_string());
         tracing::warn!(target: "molten_fastpath", %error, failures = self.failures, "fast-path shell failed");
         match self.phase {
-            SupervisionPhase::Draining { .. } => return self.stop(),
-            SupervisionPhase::Exhausted | SupervisionPhase::RolledBack | SupervisionPhase::Stopped => return,
-            SupervisionPhase::Running | SupervisionPhase::BackingOff { .. } => {}
+            OverseerPhase::Draining { .. } => return self.stop(),
+            OverseerPhase::Exhausted | OverseerPhase::RolledBack | OverseerPhase::Stopped => return,
+            OverseerPhase::Running | OverseerPhase::BackingOff { .. } => {}
         }
         let now = self.service.telemetry.tick();
         let window = super::super::telemetry::clock::ticks(self.policy.restart_window);
@@ -188,11 +188,11 @@ where
         let is_exhausted = usize::try_from(self.policy.max_restarts).is_ok_and(|budget| self.window.len() > budget);
         if is_exhausted {
             self.service.deactivate(super::super::InactiveReason::RestartBudgetExhausted);
-            self.phase = SupervisionPhase::Exhausted;
+            self.phase = OverseerPhase::Exhausted;
             return;
         }
         self.service.deactivate(super::super::InactiveReason::ShellFailed);
-        self.phase = SupervisionPhase::BackingOff {
+        self.phase = OverseerPhase::BackingOff {
             restart_tick: now.saturating_add(self.policy.backoff_ticks(self.window.len())),
         };
     }

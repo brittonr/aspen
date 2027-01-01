@@ -22,7 +22,7 @@ pub(super) fn samples() -> super::run::ArmSamples {
         batch_operations: 8,
         batch_micros: 4_000,
         elapsed_micros: 20_000,
-        processes: vec![super::probe::ProcessSample {
+        processes: vec![super::probe::ChildSample {
             cpu_micros: 10_000,
             peak_rss_kib: 2_048,
         }],
@@ -80,10 +80,10 @@ fn the_adaptive_arm_routes_by_its_profile_and_the_fixed_arm_always_attempts() {
         base_available: true,
         fast_available: true,
     };
-    let mut adaptive = super::route::ArmRoute::for_shell(super::super::codec::script::Shell::Adaptive).expect("adaptive route");
+    let mut adaptive = super::route::ArmSelector::for_shell(super::super::codec::script::Shell::Adaptive).expect("adaptive route");
     let without_telemetry = adaptive.route(available);
     assert_eq!(without_telemetry.choice, molten_fastpath_core::acceleration::helm::RouteChoice::OriginalOnly);
-    let mut fixed = super::route::ArmRoute::for_shell(super::super::codec::script::Shell::Admitted).expect("fixed route");
+    let mut fixed = super::route::ArmSelector::for_shell(super::super::codec::script::Shell::Admitted).expect("fixed route");
     assert_eq!(fixed.route(available).choice, molten_fastpath_core::acceleration::helm::RouteChoice::FastAttempt);
     let base = super::route::scale(Observation::BaseLatency { latency_ticks: 4_999 });
     assert_eq!(base, Observation::BaseLatency { latency_ticks: 4 }, "5 ms of the time port is 4 whole routing ticks");
@@ -167,5 +167,5 @@ fn verify_forged(forged: Benchmark) -> crate::fabric_consistency::fastpath::shel
     ]);
     let manifest = crate::codec::canonical_bytes(&manifest).expect("manifest bytes");
     storage.write(&path("fastpath-evidence/manifest.preserves"), &manifest).expect("re-seal manifest");
-    crate::fabric_consistency::fastpath::shell::verify_run(&storage).expect("verify forged run")
+    crate::fabric_consistency::fastpath::shell::check_run(&storage).expect("verify forged run")
 }

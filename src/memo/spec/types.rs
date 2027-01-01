@@ -5,7 +5,7 @@ pub(in super::super) use redb::ReadableTableMetadata;
 pub(in super::super) type BtreeSet<T> = std::collections::BTreeSet<T>;
 pub(in super::super) type Database = redb::Database;
 pub(in super::super) type IoValue = preserves::IOValue;
-pub(in super::super) type MoltenError = crate::failures::Failure;
+pub(in super::super) type Failure = crate::failures::Failure;
 pub(in super::super) type Path = std::path::Path;
 pub(in super::super) type PathBuf = std::path::PathBuf;
 pub(in super::super) type Record<T> = preserves::Record<T>;

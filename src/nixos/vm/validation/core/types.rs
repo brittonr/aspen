@@ -1,7 +1,7 @@
 use super::super::*;
 
 pub(in super::super) type IoValue = preserves::IOValue;
-pub(in super::super) type MoltenError = crate::failures::Failure;
+pub(in super::super) type Failure = crate::failures::Failure;
 pub(in super::super) type Result<T> = crate::failures::Result<T>;
 pub(in super::super) type Record<T> = preserves::Record<T>;
 pub(in super::super) type Value<T> = preserves::Value<T>;

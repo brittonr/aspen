@@ -43,7 +43,7 @@ fn mantle_v2_rejects_one_bit_tamper_in_fleet_tcb_pins_on_disk() {
 }
 
 #[test]
-fn mantle_v2_rejects_one_bit_tamper_in_molten_bin_blake3_and_binary_mismatch() {
+fn mantle_v2_rejects_one_bit_tamper_in_runtime_bin_blake3_and_binary_mismatch() {
     let fixture = super::MantleFixture::new("mantle-v2-tampered-bin", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let trusted_keys = fixture.trusted_pubkeys();
 

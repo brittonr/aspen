@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) type HarnessDivergence = crate::failures::HarnessDivergence;
-pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Failure = crate::failures::Failure;
 pub(super) type Result<T> = crate::failures::Result<T>;
 pub(super) type RuntimeObserver = crate::engine::RuntimeObserver;
 
@@ -61,19 +61,19 @@ pub(super) struct SuiteRunMaterial {
 
 pub(super) fn prepare_suite_run(suite: &super::super::schema::Suite) -> Result<SuiteRunMaterial> {
     if !suite.actors_explicit {
-        return Err(MoltenError::invalid_harness(
+        return Err(Failure::invalid_harness(
             "missing explicit actor registry fixture; inferred actors cannot execute evidence-bearing suites",
         ));
     }
     validate_actor_registry(suite)?;
     super::super::schema::validate_executor_preflight_inputs(suite)?;
     if !suite.capabilities_explicit {
-        return Err(MoltenError::invalid_harness(
+        return Err(Failure::invalid_harness(
             "missing explicit capability fixture; implicit authority cannot execute evidence-bearing suites",
         ));
     }
     if !suite.budget_explicit {
-        return Err(MoltenError::invalid_harness(
+        return Err(Failure::invalid_harness(
             "missing explicit budget fixture; default resource policy cannot execute evidence-bearing suites",
         ));
     }

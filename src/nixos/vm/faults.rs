@@ -73,10 +73,10 @@ pub fn network_control_probe_value(input: &NixosVmNetworkControlProbeInput<'_>) 
 
 pub(super) fn validate_nodes(nodes: &[String]) -> Result<()> {
     if nodes.is_empty() {
-        return Err(MoltenError::invalid_harness("nixos VM topology requires at least one node"));
+        return Err(Failure::invalid_harness("nixos VM topology requires at least one node"));
     }
     if nodes.len() > MAX_VM_NODES {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "nixos VM topology node count {} exceeds bound {MAX_VM_NODES}",
             nodes.len()
         )));
@@ -85,7 +85,7 @@ pub(super) fn validate_nodes(nodes: &[String]) -> Result<()> {
     for node in nodes {
         validate_text_field("node", node)?;
         if !seen.insert(node.as_str()) {
-            return Err(MoltenError::invalid_harness(format!("duplicate nixos VM node {node}")));
+            return Err(Failure::invalid_harness(format!("duplicate nixos VM node {node}")));
         }
     }
     Ok(())
@@ -93,7 +93,7 @@ pub(super) fn validate_nodes(nodes: &[String]) -> Result<()> {
 
 pub(super) fn validate_text_field(label: &str, value: &str) -> Result<()> {
     if value.trim().is_empty() {
-        return Err(MoltenError::invalid_harness(format!("nixos VM {label} must not be empty")));
+        return Err(Failure::invalid_harness(format!("nixos VM {label} must not be empty")));
     }
     Ok(())
 }

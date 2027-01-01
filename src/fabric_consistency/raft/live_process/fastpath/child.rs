@@ -7,15 +7,15 @@
 use super::*;
 
 pub(super) type Node = crate::fabric_consistency::raft::live_cluster::Node;
-pub(super) type Ports = crate::fabric_consistency::fastpath::shell::FastPathPorts<
-    super::support::wire::LiveWire,
-    super::bench::route::ArmRoute,
+pub(super) type Ports = crate::fabric_consistency::fastpath::shell::FastPathBindings<
+    super::support::wire::IrohChannel,
+    super::bench::route::ArmSelector,
     crate::fabric_consistency::fastpath::shell::FifoProposals,
 >;
 pub(super) type Factory = Box<dyn FnMut() -> crate::failures::Result<Ports>>;
-pub(super) type Supervisor = crate::fabric_consistency::fastpath::shell::FastPathSupervisor<
-    super::support::wire::LiveWire,
-    super::bench::route::ArmRoute,
+pub(super) type Supervisor = crate::fabric_consistency::fastpath::shell::FastPathOverseer<
+    super::support::wire::IrohChannel,
+    super::bench::route::ArmSelector,
     crate::fabric_consistency::fastpath::shell::FifoProposals,
     Factory,
 >;
@@ -42,7 +42,7 @@ pub(super) async fn run(
     let is_admitted = matches!(config.shell, super::codec::script::Shell::Admitted | super::codec::script::Shell::Adaptive);
     let fast_listener = if is_admitted {
         let fast = super::support::wire::bind(position, voters).await?;
-        write_value(&super::support::wire::endpoint_file(&run_directory, &node_id), &fast.handoff().value)?;
+        write_value(&super::node_file(&run_directory, &node_id, super::NodeFileKind::FastEndpoint), &fast.handoff().value)?;
         Some(fast)
     } else {
         None
@@ -51,10 +51,12 @@ pub(super) async fn run(
     let mut node = build(&config, &node_id, listener, &endpoints, (&run_directory, mode)).await?;
     let wire = match fast_listener {
         Some(fast) => {
-            let fast_endpoints = read_endpoints(&run_directory, voters, super::support::wire::endpoint_file)?;
-            super::support::wire::LiveWire::bound(&node_id, fast, &fast_endpoints)?
+            let fast_endpoints = read_endpoints(&run_directory, voters, |dir, id| {
+                super::node_file(dir, id, super::NodeFileKind::FastEndpoint)
+            })?;
+            super::support::wire::IrohChannel::bound(&node_id, fast, &fast_endpoints)?
         }
-        None => super::support::wire::LiveWire::default(),
+        None => super::support::wire::IrohChannel::default(),
     };
     let storage = molten_node_host::node_state::DirectoryRoot::open(&run_directory.join(format!("{node_id}-fastpath")))?;
     let shell = start_shell(config.shell, &node, &wire, &storage)?;
@@ -132,7 +134,7 @@ async fn build(
 fn start_shell(
     shell: super::codec::script::Shell,
     node: &Node,
-    wire: &super::support::wire::LiveWire,
+    wire: &super::support::wire::IrohChannel,
     storage: &molten_node_host::node_state::DirectoryRoot,
 ) -> crate::failures::Result<Option<Supervisor>> {
     let is_enabled = match shell {
@@ -144,12 +146,12 @@ fn start_shell(
     let service_profile_ref = super::super::super::tests::test_ref("fastpath-live-service-profile");
     let (wire, storage) = (wire.clone(), storage.clone());
     let factory: Factory = Box::new(move || {
-        Ok(crate::fabric_consistency::fastpath::shell::FastPathPorts {
+        Ok(crate::fabric_consistency::fastpath::shell::FastPathBindings {
             descriptor: descriptor.clone(),
             service_profile_ref: service_profile_ref.clone(),
             storage: storage.namespace(molten_node_host::node_state::NamespaceKind::Storage)?,
             transport: wire.clone(),
-            router: super::bench::route::ArmRoute::for_shell(shell)?,
+            router: super::bench::route::ArmSelector::for_shell(shell)?,
             buffer: crate::fabric_consistency::fastpath::shell::FifoProposals::default(),
             clock: std::time::Instant::now,
             sample_interval: SAMPLE_INTERVAL,

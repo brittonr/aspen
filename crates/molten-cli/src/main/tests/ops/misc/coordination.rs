@@ -1,7 +1,7 @@
 use crate::tests::*;
 
 #[test]
-fn cli_coordination_commands_work() {
+fn coordination_commands_work() {
     let dir = temp_dir("coordination-cli");
     let manifest = coordination_manifest_file(&dir);
     let request = coordination_request_file(&dir);
@@ -32,8 +32,8 @@ fn check_coordination_fixture(dir: &Path) {
 }
 
 fn write_coordination_manifest(dir: &Path) -> PathBuf {
-    let policy_ref = cli_synthetic_ref("coordination-cli-policy").expect("policy ref");
-    let resource_ref = cli_synthetic_ref("coordination-cli-resource").expect("resource ref");
+    let policy_ref = synthetic_ref("coordination-cli-policy").expect("policy ref");
+    let resource_ref = synthetic_ref("coordination-cli-resource").expect("resource ref");
     let generated_manifest = dir.join("coordination.manifest.preserves");
     run_coordination_command(CoordinationCommand::Manifest {
         service_id: "coordination:local".to_string(),
@@ -57,10 +57,10 @@ fn write_coordination_manifest(dir: &Path) -> PathBuf {
 }
 
 fn coordination_request_file(dir: &Path) -> PathBuf {
-    let policy_ref = cli_synthetic_ref("coordination-cli-policy").expect("policy ref");
-    let resource_ref = cli_synthetic_ref("coordination-cli-resource").expect("resource ref");
-    let authority_ref = cli_synthetic_ref("coordination-cli-authority").expect("authority ref");
-    let operation_id_ref = cli_synthetic_ref("coordination-cli-operation").expect("operation ref");
+    let policy_ref = synthetic_ref("coordination-cli-policy").expect("policy ref");
+    let resource_ref = synthetic_ref("coordination-cli-resource").expect("resource ref");
+    let authority_ref = synthetic_ref("coordination-cli-authority").expect("authority ref");
+    let operation_id_ref = synthetic_ref("coordination-cli-operation").expect("operation ref");
     let payload = dir.join("queue-item.preserves");
     write_file(&payload, r#"<item "cli-one">"#).expect("write queue payload");
     let request = dir.join("coordination.request.preserves");

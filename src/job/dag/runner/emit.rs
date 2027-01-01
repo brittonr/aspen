@@ -48,8 +48,8 @@ fn manifest_output(
     )])])
 }
 
-fn unsupported_kind(kind: &str) -> super::super::MoltenError {
-    super::super::MoltenError::invalid_harness(format!("unsupported materialization kind {kind}"))
+fn unsupported_kind(kind: &str) -> super::super::Failure {
+    super::super::Failure::invalid_harness(format!("unsupported materialization kind {kind}"))
 }
 
 fn typed_storage_output(
@@ -59,12 +59,12 @@ fn typed_storage_output(
     options: &super::super::JobRunOptions<'_>,
     effects: &mut impl crate::bounded::VecSink<String>,
 ) -> super::super::Result<Vec<super::super::IoValue>> {
-    let namespace = config.namespace.ok_or_else(|| {
-        super::super::MoltenError::invalid_harness("typed-storage materialization requires namespace")
-    })?;
+    let namespace = config
+        .namespace
+        .ok_or_else(|| super::super::Failure::invalid_harness("typed-storage materialization requires namespace"))?;
     let key = config
         .key
-        .ok_or_else(|| super::super::MoltenError::invalid_harness("typed-storage materialization requires key"))?;
+        .ok_or_else(|| super::super::Failure::invalid_harness("typed-storage materialization requires key"))?;
     let admission = crate::cells::Admission::local_fixture(&format!("job:{namespace}:{key}"));
     let put = crate::cells::put_value(options.storage_root, &crate::cells::PutInput {
         namespace,
@@ -115,7 +115,7 @@ pub(in super::super) fn execute_materialize_with_capabilities(
     let value = crate::codec::sequence(inputs.to_vec());
     match config.kind.as_str() {
         "inline" => Ok(vec![value]),
-        "typed-storage" => Err(super::super::MoltenError::invalid_harness(
+        "typed-storage" => Err(super::super::Failure::invalid_harness(
             "typed-storage job materialization requires a capability-aware typed storage adapter",
         )),
         "chunk-manifest" => {

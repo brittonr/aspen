@@ -1,6 +1,6 @@
 use crate::tests::*;
 
-pub(in crate::tests) fn retention_cli_args(label: &str) -> RetentionEvidenceArgs {
+pub(in crate::tests) fn retention_args(label: &str) -> RetentionEvidenceArgs {
     RetentionEvidenceArgs {
         requester_ref: Some(test_ref(&format!("retention-requester-{label}"))),
         policy_refs: vec![test_ref(&format!("retention-policy-{label}"))],
@@ -17,7 +17,7 @@ pub(in crate::tests) fn retention_cli_args(label: &str) -> RetentionEvidenceArgs
 }
 
 #[derive(Clone, Copy)]
-pub(in crate::tests) struct RetentionCliObject<'a> {
+pub(in crate::tests) struct RetentionTestObject<'a> {
     pub(in crate::tests) root: &'a std::path::Path,
     pub(in crate::tests) label: &'a str,
     pub(in crate::tests) object_ref: &'a str,
@@ -26,24 +26,24 @@ pub(in crate::tests) struct RetentionCliObject<'a> {
     pub(in crate::tests) action: &'a str,
 }
 
-pub(in crate::tests) fn retention_cli_args_for_object(input: RetentionCliObject<'_>) -> RetentionEvidenceArgs {
+pub(in crate::tests) fn retention_args_for_object(input: RetentionTestObject<'_>) -> RetentionEvidenceArgs {
     let requester_ref = test_ref(&format!("retention-requester-{}", input.label));
-    let policy_refs = vec![store_cli_admission(
+    let policy_refs = vec![store_admission(
         input,
         molten::custody::ADMISSION_KIND_POLICY,
         &requester_ref,
     )];
-    let authority_refs = vec![store_cli_admission(
+    let authority_refs = vec![store_admission(
         input,
         molten::custody::ADMISSION_KIND_AUTHORITY,
         &requester_ref,
     )];
-    let evidence_refs = vec![store_cli_admission(
+    let evidence_refs = vec![store_admission(
         input,
         molten::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE,
         &requester_ref,
     )];
-    let reference_index_refs = vec![store_cli_admission(
+    let reference_index_refs = vec![store_admission(
         input,
         molten::custody::ADMISSION_KIND_REFERENCE_INDEX,
         &requester_ref,
@@ -64,7 +64,7 @@ pub(in crate::tests) fn retention_cli_args_for_object(input: RetentionCliObject<
 }
 
 pub(in crate::tests) fn retention_apply_ref(
-    input: RetentionCliObject<'_>,
+    input: RetentionTestObject<'_>,
     subsystem: &str,
     retention_args: &RetentionEvidenceArgs,
 ) -> String {
@@ -87,7 +87,7 @@ pub(in crate::tests) fn retention_apply_ref(
     .apply_ref
 }
 
-pub(in crate::tests) fn store_cli_admission(input: RetentionCliObject<'_>, kind: &str, requester_ref: &str) -> String {
+pub(in crate::tests) fn store_admission(input: RetentionTestObject<'_>, kind: &str, requester_ref: &str) -> String {
     molten::custody::store_evidence_admission(input.root, &molten::custody::EvidenceAdmissionInput {
         kind,
         decision: "pass",
@@ -130,25 +130,25 @@ pub(in crate::tests) fn test_ref(label: &str) -> String {
         .expect("test ref")
 }
 
-pub(in crate::tests) fn install_cli_stage_artifact(registry: &Path, operation: &str) -> String {
+pub(in crate::tests) fn install_stage_artifact(registry: &Path, operation: &str) -> String {
     let payload = molten::workload::builtin_stage_operation_value(operation).expect("stage operation");
     let installed = molten::objects::install_artifact(registry, &molten::objects::ArtifactInstallInput {
         kind: "stage".to_string(),
         payload,
-        schema_refs: vec![cli_synthetic_ref("job-worker-stage-schema").expect("schema")],
+        schema_refs: vec![synthetic_ref("job-worker-stage-schema").expect("schema")],
         dependency_refs: Vec::new(),
         effect_manifest_ref: None,
-        policy_refs: vec![cli_synthetic_ref("job-worker-stage-policy").expect("policy")],
-        evidence_refs: vec![cli_synthetic_ref("job-worker-stage-evidence").expect("evidence")],
-        installer_ref: cli_synthetic_ref("job-worker-stage-installer").expect("installer"),
-        capability_refs: vec![cli_synthetic_ref("job-worker-stage-capability").expect("capability")],
+        policy_refs: vec![synthetic_ref("job-worker-stage-policy").expect("policy")],
+        evidence_refs: vec![synthetic_ref("job-worker-stage-evidence").expect("evidence")],
+        installer_ref: synthetic_ref("job-worker-stage-installer").expect("installer"),
+        capability_refs: vec![synthetic_ref("job-worker-stage-capability").expect("capability")],
     })
     .expect("install stage artifact");
     assert_eq!(installed.decision, "pass");
     installed.artifact_ref
 }
 
-pub(in crate::tests) fn install_cli_clean_octet_gate(registry: &Path) -> String {
+pub(in crate::tests) fn install_clean_octet_gate(registry: &Path) -> String {
     let gate_value = molten::quality::synthetic_clean_lint_receipt_for_tests().expect("clean octet gate");
     let gate_ref = canonical_hash(&gate_value).expect("gate ref");
     let installed = molten::objects::install_artifact(registry, &molten::objects::ArtifactInstallInput {
@@ -157,18 +157,18 @@ pub(in crate::tests) fn install_cli_clean_octet_gate(registry: &Path) -> String 
         schema_refs: Vec::new(),
         dependency_refs: Vec::new(),
         effect_manifest_ref: None,
-        policy_refs: vec![cli_synthetic_ref("job-worker-octet-policy").expect("policy")],
-        evidence_refs: vec![cli_synthetic_ref("job-worker-octet-evidence").expect("evidence")],
-        installer_ref: cli_synthetic_ref("job-worker-octet-installer").expect("installer"),
-        capability_refs: vec![cli_synthetic_ref("job-worker-octet-capability").expect("capability")],
+        policy_refs: vec![synthetic_ref("job-worker-octet-policy").expect("policy")],
+        evidence_refs: vec![synthetic_ref("job-worker-octet-evidence").expect("evidence")],
+        installer_ref: synthetic_ref("job-worker-octet-installer").expect("installer"),
+        capability_refs: vec![synthetic_ref("job-worker-octet-capability").expect("capability")],
     })
     .expect("install octet gate");
     assert_eq!(installed.decision, "pass");
     gate_ref
 }
 
-pub(in crate::tests) fn install_cli_job_execute_authority_context(registry: &Path, job_ref: &str) -> String {
-    let subject_ref = cli_synthetic_ref("job-worker-target-subject").expect("subject");
+pub(in crate::tests) fn install_job_execute_authority_context(registry: &Path, job_ref: &str) -> String {
+    let subject_ref = synthetic_ref("job-worker-target-subject").expect("subject");
     let context_value = molten::delegation::context_value(molten::delegation::ContextValueInput {
         subject_ref: &subject_ref,
         capabilities: &[molten::delegation::Grant {
@@ -181,8 +181,8 @@ pub(in crate::tests) fn install_cli_job_execute_authority_context(registry: &Pat
         expires_at: None,
         revocation_refs: &[],
         key_refs: &[],
-        policy_refs: &[cli_synthetic_ref("job-worker-authority-policy").expect("policy")],
-        evidence_refs: &[cli_synthetic_ref("job-worker-authority-evidence").expect("evidence")],
+        policy_refs: &[synthetic_ref("job-worker-authority-policy").expect("policy")],
+        evidence_refs: &[synthetic_ref("job-worker-authority-evidence").expect("evidence")],
     })
     .expect("authority context");
     let context_ref = canonical_hash(&context_value).expect("authority context ref");
@@ -192,10 +192,10 @@ pub(in crate::tests) fn install_cli_job_execute_authority_context(registry: &Pat
         schema_refs: Vec::new(),
         dependency_refs: Vec::new(),
         effect_manifest_ref: None,
-        policy_refs: vec![cli_synthetic_ref("job-worker-authority-install-policy").expect("policy")],
-        evidence_refs: vec![cli_synthetic_ref("job-worker-authority-install-evidence").expect("evidence")],
-        installer_ref: cli_synthetic_ref("job-worker-authority-installer").expect("installer"),
-        capability_refs: vec![cli_synthetic_ref("job-worker-authority-install-capability").expect("capability")],
+        policy_refs: vec![synthetic_ref("job-worker-authority-install-policy").expect("policy")],
+        evidence_refs: vec![synthetic_ref("job-worker-authority-install-evidence").expect("evidence")],
+        installer_ref: synthetic_ref("job-worker-authority-installer").expect("installer"),
+        capability_refs: vec![synthetic_ref("job-worker-authority-install-capability").expect("capability")],
     })
     .expect("install authority context");
     assert_eq!(installed.decision, "pass");

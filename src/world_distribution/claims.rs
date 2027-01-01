@@ -7,7 +7,7 @@ use super::WorldDistributionReceiptPort;
 const EVIDENCE_REFS_PER_CLAIM: usize = 5;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldClaimCarrier {
+pub struct HeadAssertionCarrier {
     pub peer_ref: String,
     pub claim_ref: molten_core::world_head::WorldHeadClaimRef,
     pub claim: molten_core::world_head::TipClaim,
@@ -15,14 +15,14 @@ pub struct WorldClaimCarrier {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldClaimAuthorityFacts {
+pub struct HeadAssertionAuthorityFacts {
     pub authority: molten_core::world_head::TipAuthorityObservation,
     pub currentness: molten_core::world_head::TipCurrentnessObservation,
     pub evidence_ref: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldClaimAdmissionContext {
+pub struct HeadAssertionAdmissionContext {
     pub current: Option<molten_core::world_head::TipState>,
     pub history: Vec<molten_core::world_head::TipCommitHistoryNode>,
     pub policy: molten_core::world_head::TipPolicy,
@@ -31,24 +31,24 @@ pub struct WorldClaimAdmissionContext {
 }
 
 pub trait WorldClaimTransportPort {
-    fn receive_claims(&mut self, maximum: usize) -> crate::failures::Result<Vec<WorldClaimCarrier>>;
+    fn receive_claims(&mut self, maximum: usize) -> crate::failures::Result<Vec<HeadAssertionCarrier>>;
 }
 
 pub trait WorldClaimAuthenticationPort {
     fn authenticate_claim(
         &mut self,
-        carrier: &WorldClaimCarrier,
+        carrier: &HeadAssertionCarrier,
     ) -> crate::failures::Result<molten_core::world_head::TipAuthenticationObservation>;
 }
 
 pub trait WorldClaimAuthorityPort {
     fn observe_claim_authority(
         &mut self,
-        carrier: &WorldClaimCarrier,
-    ) -> crate::failures::Result<WorldClaimAuthorityFacts>;
+        carrier: &HeadAssertionCarrier,
+    ) -> crate::failures::Result<HeadAssertionAuthorityFacts>;
 }
 
-pub struct WorldClaimPorts<'a, T, A, U, R> {
+pub struct HeadAssertionPorts<'a, T, A, U, R> {
     pub transport: &'a mut T,
     pub authentication: &'a mut A,
     pub authority: &'a mut U,
@@ -56,17 +56,17 @@ pub struct WorldClaimPorts<'a, T, A, U, R> {
 }
 
 #[derive(Debug, Clone)]
-pub struct WorldClaimExchangeOutcome {
+pub struct HeadAssertionExchangeOutcome {
     pub admission: ReplicaClaimAdmission,
     pub evidence_refs: Vec<String>,
-    pub canonical_receipt: super::CanonicalWorldDistributionRecord,
+    pub canonical_receipt: super::CanonicalReplicaEntry,
 }
 
 // r[impl molten.world_distribution.head_claims]
-pub fn run_world_claim_exchange<T, A, U, R>(
-    context: &WorldClaimAdmissionContext,
-    ports: WorldClaimPorts<'_, T, A, U, R>,
-) -> crate::failures::Result<WorldClaimExchangeOutcome>
+pub fn run_head_assertion_exchange<T, A, U, R>(
+    context: &HeadAssertionAdmissionContext,
+    ports: HeadAssertionPorts<'_, T, A, U, R>,
+) -> crate::failures::Result<HeadAssertionExchangeOutcome>
 where
     T: WorldClaimTransportPort,
     A: WorldClaimAuthenticationPort,
@@ -97,12 +97,12 @@ where
         max_claims: context.max_claims,
     })
     .map_err(|issues| crate::failures::Failure::invalid_harness(format!("world claim admission denied: {issues:?}")))?;
-    let canonical_receipt = super::canonical_world_claim_admission(&admission)?;
+    let canonical_receipt = super::canonical_claim_admission(&admission)?;
     ports.receipts.publish_world_distribution_receipt(&canonical_receipt)?;
     evidence_refs.push(canonical_receipt.record_ref.clone());
     evidence_refs.sort();
     evidence_refs.dedup();
-    Ok(WorldClaimExchangeOutcome {
+    Ok(HeadAssertionExchangeOutcome {
         admission,
         evidence_refs,
         canonical_receipt,
@@ -110,7 +110,7 @@ where
 }
 
 fn collect_carrier_claim<A, U>(
-    carrier: WorldClaimCarrier,
+    carrier: HeadAssertionCarrier,
     authentication_port: &mut A,
     authority_port: &mut U,
 ) -> crate::failures::Result<(RemoteReplicaHeadClaim, [String; EVIDENCE_REFS_PER_CLAIM])>

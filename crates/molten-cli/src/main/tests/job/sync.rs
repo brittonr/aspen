@@ -79,13 +79,13 @@ pub(super) fn exercise_job_sync(setup: &JobSetup) -> JobSync {
         canonical_hash(&read_preserves_file(&sync_loopback_receipt).expect("read sync receipt")).expect("sync ref");
     JobSync {
         sync_ref,
-        source_gate_ref: install_cli_clean_octet_gate(&setup.target_registry),
-        admission_policy_ref: cli_synthetic_ref("job-worker-admission-policy").expect("policy ref"),
-        context_ref: install_cli_job_execute_authority_context(&setup.target_registry, &setup.dag.job_ref),
+        source_gate_ref: install_clean_octet_gate(&setup.target_registry),
+        admission_policy_ref: synthetic_ref("job-worker-admission-policy").expect("policy ref"),
+        context_ref: install_job_execute_authority_context(&setup.target_registry, &setup.dag.job_ref),
         worker_resource_refs: vec![
-            cli_synthetic_ref("job-worker-resource-a").expect("resource a"),
-            cli_synthetic_ref("job-worker-resource-b").expect("resource b"),
-            cli_synthetic_ref("job-worker-resource-c").expect("resource c"),
+            synthetic_ref("job-worker-resource-a").expect("resource a"),
+            synthetic_ref("job-worker-resource-b").expect("resource b"),
+            synthetic_ref("job-worker-resource-c").expect("resource c"),
         ],
     }
 }

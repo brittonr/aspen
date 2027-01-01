@@ -68,7 +68,7 @@ pub fn sync_plan_value(
     let roots = sync_roots(source_registry, &dag, &request)?;
     let closure = crate::objects::dependency_closure(source_registry, &roots)?;
     if !closure.missing_refs.is_empty() {
-        return Err(super::super::MoltenError::invalid_harness(format!(
+        return Err(super::super::Failure::invalid_harness(format!(
             "job sync source dependency closure missing refs: {}",
             closure.missing_refs.join(",")
         )));

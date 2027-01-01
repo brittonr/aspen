@@ -4,43 +4,43 @@ use super::*;
 
 #[test]
 fn local_catalog_binds_canonical_commit_and_root_bytes() {
-    let (store, commit) = fixture_store();
-    let projection =
-        load_world_dag_projection(&store, &commit.commit_ref, &world_bounds()).expect("capability-backed projection");
+    let (store, commit) = memory_archive();
+    let projection = load_replica_dag_projection(&store, &commit.commit_ref, &revision_bounds())
+        .expect("capability-backed projection");
     assert_eq!(projection.requested, commit.commit_ref);
     assert_eq!(projection.objects.len(), SnapshotProfileKind::Logical.required_roots().len() + 1);
 
     let mut missing = store;
     let root = commit.core.roots.first().expect("root").as_str().to_string();
     missing.roots.remove(&root);
-    assert!(load_world_dag_projection(&missing, &commit.commit_ref, &world_bounds()).is_err());
+    assert!(load_replica_dag_projection(&missing, &commit.commit_ref, &revision_bounds()).is_err());
 }
 
 // r[verify molten.world_distribution.closure]
 #[test]
 fn local_catalog_admits_the_closure_object_bound_and_denies_one_past() {
-    let (store, commit) = fixture_store();
+    let (store, commit) = memory_archive();
     let object_count = SnapshotProfileKind::Logical.required_roots().len() + 1;
     let exact = RevisionBounds {
         max_closure_objects: object_count,
-        ..world_bounds()
+        ..revision_bounds()
     };
-    let projection = load_world_dag_projection(&store, &commit.commit_ref, &exact).expect("exact closure bound");
+    let projection = load_replica_dag_projection(&store, &commit.commit_ref, &exact).expect("exact closure bound");
     assert_eq!(projection.objects.len(), object_count);
 
     let one_short = RevisionBounds {
         max_closure_objects: object_count - 1,
-        ..world_bounds()
+        ..revision_bounds()
     };
-    assert!(load_world_dag_projection(&store, &commit.commit_ref, &one_short).is_err());
+    assert!(load_replica_dag_projection(&store, &commit.commit_ref, &one_short).is_err());
 }
 
 // r[verify molten.world_distribution.closure]
 // r[verify molten.world_distribution.partial]
 #[test]
 fn content_replication_bridge_completes_sync_and_publishes_domain_receipt_last() {
-    let (store, commit) = fixture_store();
-    let projection = load_world_dag_projection(&store, &commit.commit_ref, &world_bounds()).expect("projection");
+    let (store, commit) = memory_archive();
+    let projection = load_replica_dag_projection(&store, &commit.commit_ref, &revision_bounds()).expect("projection");
     let profile = replication_profile();
     let manifest = replica_mirroring_manifest(&projection, &profile).expect("replication manifest");
     let source_peer = reference("source-peer");
@@ -52,7 +52,7 @@ fn content_replication_bridge_completes_sync_and_publishes_domain_receipt_last()
         observed_tick: CURRENT_GENERATION,
     };
     let replication = plan_replica_mirroring(&projection, &request).expect("replication plan");
-    let bridge = WorldReplicationBridge::new(&replication).expect("replication bridge");
+    let bridge = ReplicationRelay::new(&replication).expect("replication bridge");
     let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut transfer = ReplicationTransport { corrupt: false };
     let mut content = ReplicationContent { corrupt: false };
@@ -68,11 +68,11 @@ fn content_replication_bridge_completes_sync_and_publishes_domain_receipt_last()
     let mut dag_receipts = DagReceipts {
         events: std::rc::Rc::clone(&events),
     };
-    let mut world_receipts = WorldReceipts {
+    let mut world_receipts = ReplicaReceipts {
         events: std::rc::Rc::clone(&events),
         count: 0,
     };
-    let outcome = run_world_sync(&projection, &sync_context(), WorldSyncPorts {
+    let outcome = run_replica_sync(&projection, &sync_context(), ReplicaSyncPorts {
         dag: crate::dag_sync::GraphTransferPorts {
             authority: &mut authority,
             resources: &mut resources,
@@ -90,7 +90,7 @@ fn content_replication_bridge_completes_sync_and_publishes_domain_receipt_last()
     assert!(!outcome.activation_authorized);
     assert_eq!(world_receipts.count, 1);
     assert_eq!(events.borrow().last(), Some(&"world-receipt"));
-    let status = world_distribution_status(&outcome, None, None);
+    let status = replica_summary(&outcome, None, None);
     assert!(status.complete);
     assert!(!status.activation_authorized);
     assert!(!status.deletion_authorized);
@@ -98,9 +98,9 @@ fn content_replication_bridge_completes_sync_and_publishes_domain_receipt_last()
 
 // r[verify molten.world_distribution.verification]
 #[test]
-fn corruption_fails_before_progress_or_world_receipt() {
-    let (store, commit) = fixture_store();
-    let projection = load_world_dag_projection(&store, &commit.commit_ref, &world_bounds()).expect("projection");
+fn corruption_fails_before_progress_or_replica_receipt() {
+    let (store, commit) = memory_archive();
+    let projection = load_replica_dag_projection(&store, &commit.commit_ref, &revision_bounds()).expect("projection");
     let profile = replication_profile();
     let manifest = replica_mirroring_manifest(&projection, &profile).expect("replication manifest");
     let request = ReplicaReplicationPlanRequest {
@@ -111,7 +111,7 @@ fn corruption_fails_before_progress_or_world_receipt() {
         observed_tick: CURRENT_GENERATION,
     };
     let replication = plan_replica_mirroring(&projection, &request).expect("replication plan");
-    let bridge = WorldReplicationBridge::new(&replication).expect("bridge");
+    let bridge = ReplicationRelay::new(&replication).expect("bridge");
     let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut transfer = ReplicationTransport { corrupt: false };
     let mut content = ReplicationContent { corrupt: true };
@@ -127,8 +127,8 @@ fn corruption_fails_before_progress_or_world_receipt() {
     let mut dag_receipts = DagReceipts {
         events: std::rc::Rc::clone(&events),
     };
-    let mut world_receipts = WorldReceipts { events, count: 0 };
-    let result = run_world_sync(&projection, &sync_context(), WorldSyncPorts {
+    let mut world_receipts = ReplicaReceipts { events, count: 0 };
+    let result = run_replica_sync(&projection, &sync_context(), ReplicaSyncPorts {
         dag: crate::dag_sync::GraphTransferPorts {
             authority: &mut authority,
             resources: &mut resources,
@@ -154,8 +154,8 @@ fn claim_exchange_rechecks_local_facts_and_never_mutates_a_head() {
     let mut authentication = ClaimAuthentication;
     let mut authority = ClaimAuthority { admitted: true };
     let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
-    let mut receipts = WorldReceipts { events, count: 0 };
-    let outcome = run_world_claim_exchange(&claim_context(), WorldClaimPorts {
+    let mut receipts = ReplicaReceipts { events, count: 0 };
+    let outcome = run_head_assertion_exchange(&claim_context(), HeadAssertionPorts {
         transport: &mut transport,
         authentication: &mut authentication,
         authority: &mut authority,
@@ -171,11 +171,11 @@ fn claim_exchange_rechecks_local_facts_and_never_mutates_a_head() {
         carriers: vec![claim_carrier()],
     };
     let mut authority = ClaimAuthority { admitted: false };
-    let mut denied_receipts = WorldReceipts {
+    let mut denied_receipts = ReplicaReceipts {
         events: std::rc::Rc::new(std::cell::RefCell::new(Vec::new())),
         count: 0,
     };
-    let denied = run_world_claim_exchange(&claim_context(), WorldClaimPorts {
+    let denied = run_head_assertion_exchange(&claim_context(), HeadAssertionPorts {
         transport: &mut transport,
         authentication: &mut authentication,
         authority: &mut authority,
@@ -190,8 +190,8 @@ fn claim_exchange_rechecks_local_facts_and_never_mutates_a_head() {
 // r[verify molten.world_distribution.gc_boundary]
 #[test]
 fn retention_handoff_preserves_existing_destructive_gates() {
-    let (store, commit) = fixture_store();
-    let projection = load_world_dag_projection(&store, &commit.commit_ref, &world_bounds()).expect("projection");
+    let (store, commit) = memory_archive();
+    let projection = load_replica_dag_projection(&store, &commit.commit_ref, &revision_bounds()).expect("projection");
     let mut classes = complete_retention_classes();
     classes
         .iter_mut()
@@ -225,7 +225,7 @@ fn retention_handoff_preserves_existing_destructive_gates() {
         remote_clearance_refs: Vec::new(),
         is_reference_index_complete: true,
     };
-    let handoff = handoff_world_retention(WorldRetentionHandoffInput {
+    let handoff = handoff_replica_keep(KeepHandoffInput {
         retention_root: &retention_root,
         report: &report,
         object_ref: commit.commit_ref.as_str(),

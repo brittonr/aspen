@@ -16,7 +16,7 @@ fn run_fixture(out: std::path::PathBuf) -> Outcome<()> {
         read_consistency_mode: molten::quorum::READ_CONSISTENCY_LOCAL_COMMITTED.to_string(),
         namespace: "protocol".to_string(),
         name: "proto:request-response".to_string(),
-        authority_refs: vec![cli_synthetic_ref("raft-read-authority")?],
+        authority_refs: vec![crate::app::shared::io::synthetic_remote_ref("raft-read-authority")?],
         resource_refs: runtime.manifest.resource_refs.clone(),
     })?;
     let log_refs = runtime.log_entries.iter().map(|entry| entry.entry_ref.clone()).collect::<Vec<_>>();
@@ -44,13 +44,13 @@ fn run_fixture(out: std::path::PathBuf) -> Outcome<()> {
 }
 
 fn run_membership_preflight(out: std::path::PathBuf, peer: &str) -> Outcome<()> {
-    let evidence_ref = cli_synthetic_ref("membership-evidence")?;
+    let evidence_ref = crate::app::shared::io::synthetic_remote_ref("membership-evidence")?;
     let request = molten::raft_membership_core::ChangeRequest {
-        group_ref: cli_synthetic_ref("raft-group")?,
-        target_peer_ref: cli_synthetic_ref(peer)?,
-        target_session_ref: cli_synthetic_ref(&format!("session:{peer}"))?,
+        group_ref: crate::app::shared::io::synthetic_remote_ref("raft-group")?,
+        target_peer_ref: crate::app::shared::io::synthetic_remote_ref(peer)?,
+        target_session_ref: crate::app::shared::io::synthetic_remote_ref(&format!("session:{peer}"))?,
         requested_role: "voter".to_string(),
-        configuration_ref: cli_synthetic_ref("configuration")?,
+        configuration_ref: crate::app::shared::io::synthetic_remote_ref("configuration")?,
         peer_session_scope: "raft-membership".to_string(),
         authority_refs: vec![evidence_ref.clone()],
         policy_refs: vec![evidence_ref.clone()],
@@ -79,8 +79,4 @@ fn run_show(artifact: std::path::PathBuf) -> Outcome<()> {
     let value = crate::app::shared::io::read_preserves_file(&artifact)?;
     println!("{}", super::io::artifact_summary(&value)?);
     Ok(())
-}
-
-fn cli_synthetic_ref(label: &str) -> Outcome<String> {
-    molten::codec::canonical_hash(&molten::codec::record("remote-cli-ref", vec![molten::codec::string(label)]))
 }

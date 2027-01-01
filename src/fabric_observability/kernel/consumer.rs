@@ -113,7 +113,12 @@ fn read_selected(
     };
     let mut reader = EbpfEndpointReader::open(capability.root, capability.leaf, profile, adapter, selection)
         .map_err(endpoint_fact)?;
-    reader.poll(control.now, control.cancelled).map_err(endpoint_fact)
+    let poll_control = if control.cancelled {
+        PollControl::Cancelled
+    } else {
+        PollControl::Active
+    };
+    reader.poll(control.now, poll_control).map_err(endpoint_fact)
 }
 
 fn endpoint_fact(failure: EbpfEndpointFailure) -> EbpfLifecycleFact {

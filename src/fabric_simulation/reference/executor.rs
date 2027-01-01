@@ -220,7 +220,7 @@ pub fn port_descriptors(profiles: &[SimulatedPortProfile]) -> Vec<crate::fabric:
         .collect()
 }
 
-pub fn reference_manifest_input(
+pub fn baseline_manifest_input(
     kind: crate::fabric::ReferenceSystemKind,
     implementation_ref: String,
     profiles: &[SimulatedPortProfile],

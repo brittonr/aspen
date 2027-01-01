@@ -3,7 +3,7 @@
 
 type Kernel = molten_job_dag_core::denial::WorkflowError;
 
-fn denied(error: Kernel) -> super::super::MoltenError {
+fn denied(error: Kernel) -> super::super::Failure {
     super::super::bridge::convert::denied(error)
 }
 
@@ -91,7 +91,7 @@ const INLINE_TOKENS: [&str; 3] = ["inline-bytes", "inline-executable", "inline-d
 fn reject_inline_text_tokens(value: &super::super::IoValue) -> super::super::Result<()> {
     let text = crate::codec::to_text(value)?;
     match INLINE_TOKENS.iter().find(|token| text.contains(**token)) {
-        Some(token) => Err(super::super::MoltenError::invalid_harness(format!(
+        Some(token) => Err(super::super::Failure::invalid_harness(format!(
             "job ref submission must use content refs, found inline token {token}"
         ))),
         None => Ok(()),

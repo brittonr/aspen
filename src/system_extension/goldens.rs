@@ -62,7 +62,7 @@ fn assert_raw_identity(actual: &preserves::IOValue, reference: &str, expected: &
 #[test]
 fn raw_u64_manifest_lifecycle_callback_and_effect_canonical_identities_match() {
     let run = run_executable(ExecutionProfile::InProcessNative).expect("deterministic extension fixture");
-    let [admitted, ..] = super::fixture::manifests::fixture_manifests(ExecutionProfile::InProcessNative).unwrap();
+    let [admitted, ..] = super::fixture::manifests::sample_descriptors(ExecutionProfile::InProcessNative).unwrap();
     assert_raw_manifest(&run, &admitted);
     assert_raw_lifecycle(&run, &admitted);
     assert_raw_callback(&run, &admitted);

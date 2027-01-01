@@ -3,7 +3,7 @@
 //! measurements. Missing or stale telemetry routes original-only or denies, saturation backs off,
 //! and fresh telemetry lets a bounded probe through.
 
-type Telemetry = crate::fabric_consistency::fastpath::shell::FastPathTelemetry;
+type Telemetry = crate::fabric_consistency::fastpath::shell::FastPathMeter;
 type Observation = molten_fastpath_core::acceleration::helm::gauge::Observation;
 type Outcome = molten_fastpath_core::acceleration::helm::gauge::FastOutcome;
 type Purpose = molten_fastpath_core::acceleration::helm::gauge::AttemptPurpose;
@@ -93,7 +93,7 @@ pub(in super::super) fn router(on_missing: Missing) -> Router {
 }
 
 fn telemetry() -> Telemetry {
-    let clock = crate::fabric_consistency::fastpath::shell::FastPathClock::new(super::rig::scripted_clock);
+    let clock = crate::fabric_consistency::fastpath::shell::FastPathTicker::new(super::rig::scripted_clock);
     Telemetry::new(clock, MILLI).expect("telemetry")
 }
 
@@ -124,7 +124,8 @@ fn route(router: &mut Router) -> molten_fastpath_core::acceleration::helm::Route
 
 /// Feed `router` whatever `telemetry` samples now, plus `measured`, at the time port's tick.
 fn feed(router: &mut Router, telemetry: &mut Telemetry, inflight: u32, measured: &[Observation]) {
-    let mut observations = telemetry.sample(true, inflight, INFLIGHT_BOUND);
+    let mut observations =
+        telemetry.sample(crate::fabric_consistency::fastpath::shell::SampleHealth::Healthy, inflight, INFLIGHT_BOUND);
     observations.extend_from_slice(measured);
     crate::fabric_consistency::fastpath::shell::FastPathRouter::observe(router, telemetry.tick(), &observations);
 }
@@ -214,20 +215,22 @@ fn latency_rings_and_pending_submissions_stay_bounded() {
 // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
 #[test]
 fn health_and_resources_are_sampled_at_most_once_per_interval() {
-    let clock = crate::fabric_consistency::fastpath::shell::FastPathClock::new(super::rig::scripted_clock);
+    let clock = crate::fabric_consistency::fastpath::shell::FastPathTicker::new(super::rig::scripted_clock);
     assert!(Telemetry::new(clock, std::time::Duration::ZERO).is_err(), "a zero interval is refused");
     assert!(Telemetry::new(clock, std::time::Duration::from_nanos(999)).is_err(), "under one tick is refused");
     let mut telemetry = telemetry();
-    assert_eq!(telemetry.sample(true, 2, INFLIGHT_BOUND), vec![
+    let healthy = crate::fabric_consistency::fastpath::shell::SampleHealth::Healthy;
+    let degraded = crate::fabric_consistency::fastpath::shell::SampleHealth::Degraded;
+    assert_eq!(telemetry.sample(healthy, 2, INFLIGHT_BOUND), vec![
         Observation::FastHealth { healthy: true },
         Observation::Resource {
             inflight_fast_attempts: 2,
             fast_resource_permille: 500,
         },
     ]);
-    assert!(telemetry.sample(true, 2, INFLIGHT_BOUND).is_empty(), "not due within the interval");
+    assert!(telemetry.sample(healthy, 2, INFLIGHT_BOUND).is_empty(), "not due within the interval");
     super::rig::advance(MILLI);
-    assert_eq!(telemetry.sample(false, 0, 0).len(), 2, "due again after one interval");
+    assert_eq!(telemetry.sample(degraded, 0, 0).len(), 2, "due again after one interval");
 }
 
 // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]

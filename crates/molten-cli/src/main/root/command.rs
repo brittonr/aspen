@@ -1,6 +1,6 @@
 #[derive(Debug, clap::Parser)]
 #[command(name = "molten", version, about = "Aspen distributed runtime (development preview)")]
-pub(super) struct Cli {
+pub(super) struct RootParser {
     #[command(subcommand)]
     pub(super) command: Option<Top>,
 }
@@ -103,7 +103,7 @@ pub(crate) enum Top {
     },
     World {
         #[command(subcommand)]
-        command: crate::cli_world_operator::WorldCommand,
+        command: crate::cli_world_operator::OperatorCommand,
     },
     WorldCommit {
         #[command(subcommand)]

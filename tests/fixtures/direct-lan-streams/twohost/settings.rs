@@ -8,7 +8,7 @@ const MAX_BUILD_REF_BYTES: usize = 512;
 /// port, key and path is named, and relay/discovery must be stated as disabled.
 #[derive(Clone, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Settings {
+pub struct RunSpec {
     pub schema: String,
     /// ssh destination used only to orchestrate the client host; the stream itself uses the direct
     /// LAN path.
@@ -36,17 +36,17 @@ pub struct Settings {
     pub evidence_dir: std::path::PathBuf,
 }
 
-pub fn load(path: &std::path::Path) -> TestResult<Settings> {
+pub fn load(path: &std::path::Path) -> TestResult<RunSpec> {
     let metadata = std::fs::metadata(path)?;
     if !metadata.is_file() || metadata.len() > MAX_SETTINGS_BYTES {
         return Err("two-host settings must be a bounded regular file".into());
     }
-    let settings = serde_json::from_slice::<Settings>(&std::fs::read(path)?)?;
+    let settings = serde_json::from_slice::<RunSpec>(&std::fs::read(path)?)?;
     validate(&settings)?;
     Ok(settings)
 }
 
-pub fn validate(settings: &Settings) -> Result<(), &'static str> {
+pub fn validate(settings: &RunSpec) -> Result<(), &'static str> {
     if settings.schema != SCHEMA {
         return Err("two-host-settings-schema");
     }
@@ -67,7 +67,7 @@ pub fn validate(settings: &Settings) -> Result<(), &'static str> {
     Ok(())
 }
 
-fn validate_addresses(settings: &Settings) -> Result<(), &'static str> {
+fn validate_addresses(settings: &RunSpec) -> Result<(), &'static str> {
     if !is_explicit_lan_ip(settings.listener_ip) {
         return Err("two-host-listener-ip-not-explicit-unicast");
     }
@@ -86,7 +86,7 @@ fn validate_addresses(settings: &Settings) -> Result<(), &'static str> {
     Ok(())
 }
 
-fn validate_paths(settings: &Settings) -> Result<(), &'static str> {
+fn validate_paths(settings: &RunSpec) -> Result<(), &'static str> {
     if !is_ssh_target(&settings.remote_ssh_target) {
         return Err("two-host-remote-target");
     }

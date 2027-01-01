@@ -8,7 +8,7 @@ type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 
 /// One readback of a fast-path service.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FastPathStatusSnapshot {
+pub struct FastPathReadback {
     pub node_id: String,
     pub is_active: bool,
     pub inactive_reason: Option<super::super::InactiveReason>,
@@ -26,9 +26,9 @@ pub struct FastPathStatusSnapshot {
     pub resources: molten_fastpath_core::acceleration::blueprint::ResourceEnvelope,
     pub inflight_attempts: usize,
     pub peak_inflight_attempts: u32,
-    pub counters: super::super::NodeCounters,
+    pub counters: super::super::FastPathCounters,
     pub send_failures: u64,
-    pub fault: Option<super::super::NodeFault>,
+    pub fault: Option<super::super::FastPathFault>,
     pub is_order_promise_broken: bool,
     /// The routing decision of the latest routed attempt; `None` while inactive or before one.
     pub route: Option<molten_fastpath_core::acceleration::helm::RouteDecision>,
@@ -49,37 +49,37 @@ fn admission_outcome(decision: &Decision) -> molten_fastpath_core::acceleration:
 }
 
 impl<T: super::super::FastPathTransport, R: super::super::FastPathRouter, B: super::super::ProposalBuffer>
-    super::super::FastPathService<T, R, B>
+    super::super::FastPathRuntime<T, R, B>
 {
     /// The current readback.
     // r[impl molten.consensus.fast_path_acceleration.nonclaims]
-    pub fn status(&self) -> crate::failures::Result<FastPathStatusSnapshot> {
+    pub fn status(&self) -> crate::failures::Result<FastPathReadback> {
         let node = self.active.as_ref().map(|active| &active.node);
         let quorums = match &self.decision {
             Decision::Admitted(composite) => Some(composite.quorums),
             Decision::BaseOnly | Decision::FallbackToBase(_) | Decision::Denied(_) => None,
         };
-        Ok(FastPathStatusSnapshot {
+        Ok(FastPathReadback {
             node_id: self.node_id.clone(),
             is_active: node.is_some(),
             inactive_reason: self.inactive,
             admission: admission_outcome(&self.decision),
             issues: self.decision.issues().to_vec(),
             selection: self.descriptor.environment.selection,
-            base_term: node.map_or(self.base_term, super::super::FastPathNode::term),
-            acceleration_view: node.map_or(0, super::super::FastPathNode::acceleration_view),
-            is_leading: node.is_some_and(super::super::FastPathNode::is_leading),
+            base_term: node.map_or(self.base_term, super::super::FastPathReplica::term),
+            acceleration_view: node.map_or(0, super::super::FastPathReplica::acceleration_view),
+            is_leading: node.is_some_and(super::super::FastPathReplica::is_leading),
             recovery_phase: node.map(|node| node.gate().state().phase.clone()),
-            availability: node.map(super::super::FastPathNode::availability),
+            availability: node.map(super::super::FastPathReplica::availability),
             is_every_replica_required: quorums.is_some_and(|quorums| quorums.fast_path_requires_every_replica),
             resources: self.descriptor.resources,
-            inflight_attempts: node.map_or(0, super::super::FastPathNode::inflight_attempts),
-            peak_inflight_attempts: node.map_or(0, super::super::FastPathNode::peak_inflight),
-            counters: node.map(super::super::FastPathNode::counters).unwrap_or_default(),
+            inflight_attempts: node.map_or(0, super::super::FastPathReplica::inflight_attempts),
+            peak_inflight_attempts: node.map_or(0, super::super::FastPathReplica::peak_inflight),
+            counters: node.map(super::super::FastPathReplica::counters).unwrap_or_default(),
             send_failures: self.active.as_ref().map_or(0, |active| active.send_failures),
-            fault: node.and_then(super::super::FastPathNode::fault).cloned(),
-            is_order_promise_broken: node.is_some_and(super::super::FastPathNode::is_order_broken),
-            route: node.and_then(super::super::FastPathNode::last_route),
+            fault: node.and_then(super::super::FastPathReplica::fault).cloned(),
+            is_order_promise_broken: node.is_some_and(super::super::FastPathReplica::is_order_broken),
+            route: node.and_then(super::super::FastPathReplica::last_route),
             evidence_ref: self.ledger.ledger_ref()?,
             evidence_records: self.ledger.entries().len(),
             is_production_admitted: false,

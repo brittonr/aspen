@@ -61,5 +61,5 @@ pub(in super::super) fn bound_job_parameters(value: &serde_json::Value, depth: u
             }
         }
     }
-    Err(MoltenError::invalid_harness("captured parameter traversal exceeded its admitted work bound"))
+    Err(Failure::invalid_harness("captured parameter traversal exceeded its admitted work bound"))
 }

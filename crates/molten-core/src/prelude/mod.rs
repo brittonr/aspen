@@ -15,6 +15,7 @@ mod extent_exports {
     pub use crate::executable_extent::ConsumerProfile;
     pub use crate::executable_extent::ExtentCodeRootProfile;
     pub use crate::executable_extent::ProducerBundleFacts;
+    pub use crate::executable_extent::ProfileRequirement;
     pub use crate::executable_extent::RemeasuredExtent;
     pub use crate::executable_extent::admit_code_profile;
 }

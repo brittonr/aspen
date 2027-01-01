@@ -16,7 +16,7 @@ const LOOPBACK_INTERFACE: &str = "lo:";
 
 /// The resource use of one replica process over its life so far.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct ProcessSample {
+pub(super) struct ChildSample {
     pub(super) cpu_micros: u64,
     pub(super) peak_rss_kib: u64,
 }
@@ -77,8 +77,8 @@ pub(super) fn loopback_bytes_of_dev(dev: &str) -> crate::failures::Result<u64> {
 }
 
 /// The CPU time and peak memory of the live process `pid`.
-pub(super) fn process(pid: u64) -> crate::failures::Result<ProcessSample> {
-    Ok(ProcessSample {
+pub(super) fn sample_pid(pid: u64) -> crate::failures::Result<ChildSample> {
+    Ok(ChildSample {
         cpu_micros: cpu_micros_of_stat(&read(&format!("/proc/{pid}/stat"))?)?,
         peak_rss_kib: peak_rss_kib_of_status(&read(&format!("/proc/{pid}/status"))?)?,
     })

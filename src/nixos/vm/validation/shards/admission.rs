@@ -84,7 +84,7 @@ pub(in super::super) fn parse_derived_shard(fields: &[Value<IoValue>], shard_ref
     let is_unavailable =
         simple_field_record(&fields[SHARD_RUN_UNAVAILABLE_INDEX], "unavailable", "VM shard unavailable")?[0]
             .as_boolean()
-            .ok_or_else(|| MoltenError::invalid_harness("VM shard unavailable must be a boolean"))?;
+            .ok_or_else(|| Failure::invalid_harness("VM shard unavailable must be a boolean"))?;
     Ok(ParsedShardRun {
         shard_ref,
         shard_id: required_record_string(&fields[SHARD_RUN_SHARD_INDEX], "shard", "VM shard id")?,

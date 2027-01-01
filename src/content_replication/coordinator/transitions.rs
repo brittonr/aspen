@@ -1,6 +1,6 @@
 use super::*;
 
-impl TransferCoordinatorState {
+impl TransferPlanTracker {
     /// Pure read-only validation of an incoming chunk BEFORE attempting durable persistence.
     ///
     /// Does not mutate `committed` or `pending_assignments`, so a subsequent storage failure never
@@ -36,10 +36,10 @@ impl TransferCoordinatorState {
     }
 
     /// Record a verified chunk as committed ONLY AFTER durable storage succeeded.
-    pub fn mark_chunk_committed(&mut self, peer_id: &str, chunk_ref: &str) -> CoordinatorDecision {
+    pub fn mark_chunk_committed(&mut self, peer_id: &str, chunk_ref: &str) -> TransferDecision {
         self.pending_assignments.remove(chunk_ref);
         self.committed.insert(chunk_ref.to_owned());
-        CoordinatorDecision::CommitChunk {
+        TransferDecision::CommitChunk {
             chunk_ref: chunk_ref.to_owned(),
             from_peer: peer_id.to_owned(),
         }
@@ -51,7 +51,7 @@ impl TransferCoordinatorState {
         peer_id: &str,
         chunk_ref: &str,
         reason: TransferRejectionReason,
-    ) -> CoordinatorDecision {
+    ) -> TransferDecision {
         self.record_rejection(peer_id, chunk_ref, reason)
     }
 
@@ -63,7 +63,7 @@ impl TransferCoordinatorState {
         chunk_ref: &str,
         observed_ref: &str,
         observed_bytes: u64,
-    ) -> CoordinatorDecision {
+    ) -> TransferDecision {
         match self.validate_incoming_chunk(chunk_ref, observed_ref, observed_bytes) {
             Ok(()) => self.mark_chunk_committed(peer_id, chunk_ref),
             Err(reason) => self.record_rejection(peer_id, chunk_ref, reason),
@@ -72,7 +72,7 @@ impl TransferCoordinatorState {
 
     /// Pure transition evaluated when `peer_id` fails to supply a valid `chunk_ref`: marks that
     /// peer failed for `chunk_ref` and fails over to the next healthy candidate peer if one exists.
-    pub fn on_peer_failure(&mut self, peer_id: &str, chunk_ref: &str) -> CoordinatorDecision {
+    pub fn on_peer_failure(&mut self, peer_id: &str, chunk_ref: &str) -> TransferDecision {
         self.failed_sources.entry(chunk_ref.to_owned()).or_default().insert(peer_id.to_owned());
         let failed = self.failed_sources.get(chunk_ref);
         let next_peer = self.peer_sources.get(chunk_ref).and_then(|peers| {
@@ -81,14 +81,14 @@ impl TransferCoordinatorState {
         match next_peer {
             Some(peer) => {
                 self.pending_assignments.insert(chunk_ref.to_owned(), peer.clone());
-                CoordinatorDecision::ReassignChunk {
+                TransferDecision::ReassignChunk {
                     chunk_ref: chunk_ref.to_owned(),
                     next_peer: peer,
                 }
             }
             None => {
                 self.pending_assignments.remove(chunk_ref);
-                CoordinatorDecision::UnrecoverableChunk {
+                TransferDecision::UnrecoverableChunk {
                     chunk_ref: chunk_ref.to_owned(),
                 }
             }
@@ -100,13 +100,13 @@ impl TransferCoordinatorState {
         peer_id: &str,
         chunk_ref: &str,
         reason: TransferRejectionReason,
-    ) -> CoordinatorDecision {
+    ) -> TransferDecision {
         self.rejections.push(TransferRejection {
             peer_id: peer_id.to_owned(),
             chunk_ref: chunk_ref.to_owned(),
             reason,
         });
-        CoordinatorDecision::RejectChunk {
+        TransferDecision::RejectChunk {
             chunk_ref: chunk_ref.to_owned(),
             from_peer: peer_id.to_owned(),
             reason,

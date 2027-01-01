@@ -27,10 +27,6 @@ fn ordering() -> std::sync::atomic::Ordering {
     std::sync::atomic::Ordering::Relaxed
 }
 
-pub(in super::super) fn endpoint_file(run_directory: &std::path::Path, node_id: &str) -> std::path::PathBuf {
-    run_directory.join(format!("{node_id}-fast-endpoint.preserves"))
-}
-
 fn capability(position: usize) -> crate::failures::Result<crate::fabric_transport::EndpointCapability> {
     crate::fabric_transport::EndpointCapability::from_secret_bytes(
         [FAST_SECRET_BYTES[position]; crate::fabric_transport::IROH_SECRET_KEY_BYTES],
@@ -93,7 +89,7 @@ struct Inner {
 
 /// The wire handle: every clone is the same wire, so a restarted service binds the same one.
 #[derive(Clone, Default)]
-pub(in super::super) struct LiveWire {
+pub(in super::super) struct IrohChannel {
     inner: std::rc::Rc<std::cell::RefCell<Inner>>,
     counts: std::sync::Arc<Counts>,
 }
@@ -115,7 +111,7 @@ async fn drain(
     }
 }
 
-impl LiveWire {
+impl IrohChannel {
     /// The wire of `node_id` over its bound fast-path `listener`, dialing every other voter at
     /// its published fast-path endpoint.
     pub(in super::super) fn bound(
@@ -231,7 +227,7 @@ impl LiveWire {
     }
 }
 
-impl crate::fabric_consistency::fastpath::shell::FastPathTransport for LiveWire {
+impl crate::fabric_consistency::fastpath::shell::FastPathTransport for IrohChannel {
     fn send_frame<'a>(
         &'a mut self,
         frame: &'a Frame,

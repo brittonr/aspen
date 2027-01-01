@@ -1,9 +1,9 @@
 use super::*;
 use crate::tests::*;
 
-pub(super) fn setup_job_cli_fixture() -> JobSetup {
+pub(super) fn setup_job_fixture() -> JobSetup {
     let paths = JobPaths::new();
-    let (dag_value, dag) = build_cli_job_dag(&paths.registry);
+    let (dag_value, dag) = build_job_dag(&paths.registry);
     write_file(&paths.dag_file, &to_text(&dag_value).expect("dag text")).expect("write dag");
     install_job_artifact(&paths, &dag);
     JobSetup {
@@ -49,10 +49,10 @@ impl JobPaths {
     }
 }
 
-fn build_cli_job_dag(registry: &Path) -> (preserves::IOValue, molten::workload::JobDag) {
-    let source_stage = install_cli_stage_artifact(registry, "source");
-    let reduce_stage = install_cli_stage_artifact(registry, "sum-u64");
-    let materialize_stage = install_cli_stage_artifact(registry, "materialize");
+fn build_job_dag(registry: &Path) -> (preserves::IOValue, molten::workload::JobDag) {
+    let source_stage = install_stage_artifact(registry, "source");
+    let reduce_stage = install_stage_artifact(registry, "sum-u64");
+    let materialize_stage = install_stage_artifact(registry, "materialize");
     let dag_value = molten::workload::job_dag_value(molten::workload::DagValueInput {
         nodes: vec![
             source_job_node(&source_stage),

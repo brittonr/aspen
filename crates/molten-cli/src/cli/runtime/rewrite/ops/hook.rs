@@ -27,9 +27,9 @@ impl UpgradePlanRequest {
         let initiator_ref = args.initiator_ref.ok_or_else(|| {
             molten::failures::Failure::invalid_harness("rewrite apply --upgrade-plan-out requires --initiator-ref")
         })?;
-        require_cli_refs(std::slice::from_ref(&initiator_ref), "--initiator-ref")?;
-        require_cli_refs(&args.capability_refs, "--capability-ref")?;
-        require_cli_refs(&args.policy_refs, "--policy-ref")?;
+        require_refs(std::slice::from_ref(&initiator_ref), "--initiator-ref")?;
+        require_refs(&args.capability_refs, "--capability-ref")?;
+        require_refs(&args.policy_refs, "--policy-ref")?;
         let source_state_root = args.source_state_root.ok_or_else(|| {
             molten::failures::Failure::invalid_harness(
                 "rewrite apply --upgrade-plan-out requires --source-state-root with an operator-selected \
@@ -87,7 +87,7 @@ pub(super) fn run_legacy_audit(source_state_root: Option<&std::path::Path>) -> O
     ))
 }
 
-fn require_cli_refs(refs: &[String], flag: &str) -> Outcome<()> {
+fn require_refs(refs: &[String], flag: &str) -> Outcome<()> {
     if refs.is_empty() {
         return Err(molten::failures::Failure::invalid_harness(format!(
             "rewrite apply --upgrade-plan-out requires at least one explicit {flag}"

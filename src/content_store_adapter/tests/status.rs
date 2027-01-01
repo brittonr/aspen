@@ -3,7 +3,7 @@ use super::*;
 // r[verify molten.content_store_adapter.identity_boundary]
 // r[verify molten.content_store_adapter.live_sim_conformance]
 #[tokio::test]
-async fn live_iroh_blobs_stream_preserves_molten_identity_and_uses_opaque_admitted_transport_key() {
+async fn live_iroh_blobs_stream_preserves_domain_identity_and_uses_opaque_admitted_transport_key() {
     let (workspace, root, manifest) = fixture("content-adapter-live-iroh");
     let identity_workspace = temp_dir("content-adapter-live-identity");
     let (namespace, backend_ref, material) = live_transport_identity(&identity_workspace);
@@ -114,13 +114,14 @@ fn status_and_backend_protection_are_redacted_bounded_and_non_authoritative() {
     let status_text = crate::codec::to_text(&status.value).expect("status text");
     assert!(!status_text.contains(backend_label));
     let protection =
-        backend_protection_status(&profile, &test_ref("protected-manifest"), false).expect("unprotect status");
+        backend_protection_status(&profile, &test_ref("protected-manifest"), BackendProtection::Unprotected)
+            .expect("unprotect status");
     assert_eq!(protection.artifact.terminal, ContentTerminal::Verified);
     assert_eq!(backend_protection_effect_grants_authority(), ContentAuthorityDecision::Deny);
 }
 
 pub(super) fn temp_dir(name: &str) -> std::path::PathBuf {
-    crate::test_support::cleanup_stale_molten_temp_dirs();
+    crate::test_support::cleanup_stale_temp_dirs();
     static TEMP_DIR_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let nonce = TEMP_DIR_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("molten-{name}-{}-{nonce}", std::process::id()));

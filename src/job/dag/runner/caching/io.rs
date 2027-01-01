@@ -2,7 +2,7 @@ fn parse_cached_stage_output(
     value: &super::super::super::IoValue,
 ) -> super::super::super::Result<Vec<super::super::super::IoValue>> {
     let Some(items) = value.collect_sequence() else {
-        return Err(super::super::super::MoltenError::invalid_harness("cached job stage output must be a sequence"));
+        return Err(super::super::super::Failure::invalid_harness("cached job stage output must be a sequence"));
     };
     let label = "cached job stage output";
     super::super::super::bridge::fields::ensure_count_at_most(

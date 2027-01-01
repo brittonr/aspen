@@ -128,9 +128,9 @@ impl PinnedProductionAdmission {
 
     /// Whether a claim is exactly this pinned admission.
     // r[impl molten.fabric_consistency.production_admission_consumers]
-    pub fn admits(&self, admitted: bool, decision_ref: &str) -> crate::failures::Result<bool> {
+    pub fn admits(&self, claim: super::super::ProductionClaim, decision_ref: &str) -> crate::failures::Result<bool> {
         self.reverify()?;
-        Ok(admitted && decision_ref == self.decision.receipt_ref)
+        Ok(claim.is_admitted() && decision_ref == self.decision.receipt_ref)
     }
 
     /// Bind `plan` to this pinned admission. The pin admits only the declared three-voter engine,

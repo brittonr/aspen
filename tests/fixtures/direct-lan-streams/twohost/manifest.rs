@@ -153,7 +153,7 @@ pub fn redact(text: &str, redactions: &[(String, &'static str)]) -> String {
 }
 
 pub struct Run<'a> {
-    pub settings: &'a twohost::settings::Settings,
+    pub settings: &'a twohost::settings::RunSpec,
     pub run_id: &'a str,
     pub listener: &'a twohost::identity::HostObservation,
     pub client: &'a twohost::identity::HostObservation,

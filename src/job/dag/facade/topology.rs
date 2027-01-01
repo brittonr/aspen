@@ -3,7 +3,7 @@
 
 type Kernel = molten_job_dag_core::denial::WorkflowError;
 
-fn denied(error: Kernel) -> super::super::MoltenError {
+fn denied(error: Kernel) -> super::super::Failure {
     super::super::bridge::convert::denied(error)
 }
 
@@ -62,9 +62,8 @@ pub(in super::super) struct TrellisExecutionPlan {
 }
 
 fn host_index(entry: (&String, &u64)) -> super::super::Result<(String, usize)> {
-    let index = usize::try_from(*entry.1).map_err(|error| {
-        super::super::MoltenError::invalid_harness(format!("trellis node index out of range: {error}"))
-    })?;
+    let index = usize::try_from(*entry.1)
+        .map_err(|error| super::super::Failure::invalid_harness(format!("trellis node index out of range: {error}")))?;
     Ok((entry.0.clone(), index))
 }
 

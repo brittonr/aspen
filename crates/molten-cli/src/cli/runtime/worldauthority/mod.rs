@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the world-authority CLI keeps operator DTO and denial-receipt ownership explicit"
-)]
-
 mod ops;
 mod parse;
 

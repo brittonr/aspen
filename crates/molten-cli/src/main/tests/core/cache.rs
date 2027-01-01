@@ -1,7 +1,7 @@
 use crate::tests::*;
 
 #[test]
-fn cli_transcript_commands_work() {
+fn transcript_commands_work() {
     let dir = temp_dir("transcript-cli");
     let fixture = parse_transcript_fixture(&dir);
     run_transcript_fixture(&dir, &fixture);
@@ -77,7 +77,7 @@ fn show_transcript_fixture(fixture: TranscriptFixture) {
 }
 
 #[test]
-fn cli_eval_cache_commands_work() {
+fn eval_cache_commands_work() {
     let dir = temp_dir("cache-cli");
     let fixture = put_cache_value(&dir);
     fetch_cache_value(&dir, &fixture);
@@ -189,7 +189,7 @@ fn show_cache_key_and_value(fixture: &CacheFixture) {
 }
 
 fn invalidate_cache_entry(dir: &Path, fixture: CacheFixture) {
-    let retention_object = RetentionCliObject {
+    let retention_object = RetentionTestObject {
         root: &fixture.cache,
         label: "cache-invalidate",
         object_ref: &fixture.key.key_ref,
@@ -197,7 +197,7 @@ fn invalidate_cache_entry(dir: &Path, fixture: CacheFixture) {
         retention_class: molten::custody::CLASS_EPHEMERAL_CACHE,
         action: molten::custody::ACTION_TOMBSTONE,
     };
-    let retention = retention_cli_args_for_object(retention_object);
+    let retention = retention_args_for_object(retention_object);
     let apply_refs = vec![retention_apply_ref(
         retention_object,
         "eval-cache-invalidate",

@@ -5399,6 +5399,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
+ "cap-std 3.4.5",
  "clap 4.6.1",
  "getrandom 0.3.4",
  "hex",

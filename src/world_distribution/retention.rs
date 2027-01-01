@@ -1,6 +1,6 @@
 const WORLD_DISTRIBUTION_SUBSYSTEM: &str = "world-distribution";
 
-pub struct WorldRetentionHandoffInput<'a> {
+pub struct KeepHandoffInput<'a> {
     pub retention_root: &'a std::path::Path,
     pub report: &'a molten_core::world_distribution::ReplicaKeepReport,
     pub object_ref: &'a str,
@@ -11,17 +11,15 @@ pub struct WorldRetentionHandoffInput<'a> {
 }
 
 #[derive(Debug, Clone)]
-pub struct WorldRetentionHandoff {
-    pub report: super::CanonicalWorldDistributionRecord,
+pub struct KeepHandoff {
+    pub report: super::CanonicalReplicaEntry,
     pub plan: crate::custody::GcPlan,
     pub report_granted_deletion_authority: bool,
 }
 
 // r[impl molten.world_distribution.gc_boundary]
-pub fn handoff_world_retention(
-    input: WorldRetentionHandoffInput<'_>,
-) -> crate::failures::Result<WorldRetentionHandoff> {
-    let report = super::canonical_world_retention_report(input.report)?;
+pub fn handoff_replica_keep(input: KeepHandoffInput<'_>) -> crate::failures::Result<KeepHandoff> {
+    let report = super::canonical_retention_report(input.report)?;
     let mut evidence = input.existing_evidence.clone();
     evidence.retained_refs.extend(input.report.retained_refs.iter().cloned());
     evidence.remote_refs.extend(input.report.remote_refs.iter().cloned());
@@ -45,7 +43,7 @@ pub fn handoff_world_retention(
         action: input.action,
         evidence: &evidence,
     })?;
-    Ok(WorldRetentionHandoff {
+    Ok(KeepHandoff {
         report,
         plan,
         report_granted_deletion_authority: false,

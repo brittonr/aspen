@@ -136,7 +136,8 @@ fn read(session: &super::super::effects::Session<'_>, label: &str, endpoint: &st
         endpoint,
         Some(body),
     );
-    let (_, response) = super::super::workload::exchange(session, &request, false);
+    let (_, response) =
+        super::super::workload::exchange(session, &request, super::super::workload::ExchangeAccess::ReadOnly);
     Read {
         endpoint: endpoint.into(),
         outcome: response.outcome,

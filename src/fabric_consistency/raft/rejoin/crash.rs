@@ -197,7 +197,7 @@ fn replay_after_crash(scenario: &CommittedTail, repaired: &ReplicaTransition) ->
         RedbReplicaPort::new(adapter, log_ref.clone(), store_ref.clone()).expect("durability port")
     };
     let mut port = open();
-    port.persist_hard_state(RECOVERY_TERM, None, true).expect("recovery marker");
+    port.persist_hard_state(RECOVERY_TERM, None, HardStateRecovery::Required).expect("recovery marker");
     port.persist_entries(None, &scenario.local).expect("faulty local log");
     port.flush_log(COMMITTED_TAIL_INDEX).expect("durable local log");
     // The process stops after the log repair and before the snapshot is written.

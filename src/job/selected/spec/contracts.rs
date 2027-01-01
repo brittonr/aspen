@@ -60,7 +60,7 @@ fn effect_requirements_and_duplicate_publications_deny_before_stages() {
     assert!(requested_output_roots(&dag, &duplicate).is_err());
     let fields = simple_record(&value, "job-dag-v2", 10).expect("fields");
     let mut changed: Vec<_> = fields.fields_iter().map(crate::codec::value_to_iovalue).collect();
-    let effect = selected_sequence_schema().expect("well-formed reference");
+    let effect = sequence_schema().expect("well-formed reference");
     changed[6] = crate::codec::record("effect-manifests", vec![refs_sequence(&[effect])]);
     let changed = crate::codec::record("job-dag-v2", changed);
     assert!(parse_job_dag_value(&changed).is_err(), "source descriptors cannot authorize effectful execution");
@@ -79,13 +79,13 @@ fn effect_requirements_and_duplicate_publications_deny_before_stages() {
 
 #[test]
 fn conflicting_port_schema_metadata_denies() {
-    let node = selected_node_value("source", "source-u64", values(&[1])).expect("source");
+    let node = stage_node_value("source", "source-u64", values(&[1])).expect("source");
     let fields = simple_record(&node, "job-node-v1", 11).expect("node fields");
     let mut fields: Vec<_> = fields.fields_iter().map(crate::codec::value_to_iovalue).collect();
     fields[5] = crate::codec::record("outputs", vec![crate::codec::sequence(vec![
         crate::codec::record("port", vec![
             crate::codec::string("out"),
-            crate::codec::string(selected_sequence_schema().expect("schema")),
+            crate::codec::string(sequence_schema().expect("schema")),
         ]),
         crate::codec::record("port", vec![crate::codec::string("done"), crate::codec::record("none", Vec::new())]),
     ])]);

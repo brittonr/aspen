@@ -72,11 +72,11 @@ pub struct ConstructedNickelJob {
 // r[impl molten.job_dag.captured_authoring]
 pub fn lower_constructed_nickel_job(input: ConstructedNickelJobInput<'_>) -> Result<ConstructedNickelJob> {
     let parameters = nickel_eval::serialize::render_native_value(input.parameters)
-        .map_err(|_| MoltenError::invalid_harness("construction parameters are not native Nickel data"))?;
+        .map_err(|_| Failure::invalid_harness("construction parameters are not native Nickel data"))?;
     let modules = construction_modules(&input, &parameters)?;
     let (worker_ref, evaluated) = evaluate_construction(&input, &modules)?;
     let evaluator_binding = serde_json::to_vec(&evaluated.binding)
-        .map_err(|error| MoltenError::invalid_harness(format!("construction evaluator binding: {error}")))?;
+        .map_err(|error| Failure::invalid_harness(format!("construction evaluator binding: {error}")))?;
     let registry = job_construction_registry()?;
     let lowerer_ref = construction_lowerer_ref()?;
     let compiled = compile_construction(CompilationRequest {
@@ -115,7 +115,7 @@ fn evaluate_construction(
 ) -> Result<(String, nickel_eval::captured::Evaluated)> {
     let worker_ref = construction_worker_identity(input.worker)?;
     if worker_ref != input.expected_worker_ref {
-        return Err(MoltenError::invalid_harness("construction worker differs from selected executable identity"));
+        return Err(Failure::invalid_harness("construction worker differs from selected executable identity"));
     }
     let admitted = nickel_eval::captured::admit(nickel_eval::captured::Request {
         entry: input.entry,
@@ -124,15 +124,15 @@ fn evaluate_construction(
         policy: nickel_eval::captured::POLICY,
         limits: construction_evaluation_limits(),
     })
-    .map_err(|error| MoltenError::invalid_harness(format!("captured construction admission rejected: {error}")))?;
+    .map_err(|error| Failure::invalid_harness(format!("captured construction admission rejected: {error}")))?;
     let evaluated = nickel_eval::captured::evaluate_isolated(&admitted, input.worker).map_err(|error| {
-        MoltenError::invalid_harness(format!(
+        Failure::invalid_harness(format!(
             "captured construction evaluation rejected at {} ({error}); source locations unavailable",
             input.entry
         ))
     })?;
     if worker_ref != construction_worker_identity(input.worker)? {
-        return Err(MoltenError::invalid_harness("construction worker changed during evaluation"));
+        return Err(Failure::invalid_harness("construction worker changed during evaluation"));
     }
     Ok((worker_ref, evaluated))
 }
@@ -177,7 +177,7 @@ fn compile_construction(request: CompilationRequest<'_>) -> Result<choregraph_ni
         construction_graph_limits(),
     )
     .map_err(|failure| {
-        MoltenError::invalid_harness(format!("graph construction rejected at {} ({failure})", request.input.entry))
+        Failure::invalid_harness(format!("graph construction rejected at {} ({failure})", request.input.entry))
     })
 }
 
@@ -185,16 +185,16 @@ fn compile_construction(request: CompilationRequest<'_>) -> Result<choregraph_ni
 /// This is integrity and currentness of the selected bytes, not executable authorization.
 fn construction_worker_identity(path: &FilePath) -> Result<String> {
     if !path.is_absolute() {
-        return Err(MoltenError::invalid_harness("construction worker path must be absolute"));
+        return Err(Failure::invalid_harness("construction worker path must be absolute"));
     }
-    let file = std::fs::File::open(path).map_err(MoltenError::from)?;
-    if file.metadata().map_err(MoltenError::from)?.len() > JOB_CONSTRUCTION_MAX_WORKER_BYTES {
-        return Err(MoltenError::invalid_harness("construction worker executable exceeds byte bound"));
+    let file = std::fs::File::open(path).map_err(Failure::from)?;
+    if file.metadata().map_err(Failure::from)?.len() > JOB_CONSTRUCTION_MAX_WORKER_BYTES {
+        return Err(Failure::invalid_harness("construction worker executable exceeds byte bound"));
     }
     let mut hasher = blake3::Hasher::new();
     hasher
         .update_reader(std::io::Read::take(file, JOB_CONSTRUCTION_MAX_WORKER_BYTES))
-        .map_err(MoltenError::from)?;
+        .map_err(Failure::from)?;
     Ok(crate::codec::content_ref_from_blake3_hash(hasher.finalize()))
 }
 
@@ -210,7 +210,7 @@ fn construction_modules<'a>(
     let mut author_bytes = parameters.len();
     for module in input.modules {
         if shipped.contains(&module.logical_id) {
-            return Err(MoltenError::invalid_harness("construction module reuses a shipped logical identity"));
+            return Err(Failure::invalid_harness("construction module reuses a shipped logical identity"));
         }
         author_bytes = checked_count_sum(
             author_bytes,
@@ -224,9 +224,9 @@ fn construction_modules<'a>(
         });
     }
     let library = std::str::from_utf8(choregraph_nickel::construction::model::profile::LIBRARY_BYTES)
-        .map_err(|_| MoltenError::invalid_harness("shipped construction library is not UTF-8"))?;
+        .map_err(|_| Failure::invalid_harness("shipped construction library is not UTF-8"))?;
     let contracts = std::str::from_utf8(choregraph_nickel::construction::model::profile::CONTRACTS_BYTES)
-        .map_err(|_| MoltenError::invalid_harness("shipped construction contracts are not UTF-8"))?;
+        .map_err(|_| Failure::invalid_harness("shipped construction contracts are not UTF-8"))?;
     modules.push(nickel_eval::captured::Module {
         name: library_module,
         source: library,

@@ -1,7 +1,7 @@
 use crate::tests::*;
 
 #[test]
-fn cli_artifact_registry_commands_work() {
+fn artifact_registry_commands_work() {
     let dir = temp_dir("artifact-cli");
     let registry = dir.join("registry");
     let (base_ref, dep_ref) = install_artifact_pair(&dir, &registry);

@@ -14,7 +14,7 @@ pub const MAX_REPORT_REQUESTS: u32 = 8;
 /// An agreed recovery: the plan, its marker proposal, and the view it recovers from.
 pub(in super::super) struct Planned {
     pub(in super::super) plan: Plan,
-    pub(in super::super) marker: super::super::super::BaseProposal,
+    pub(in super::super) marker: super::super::super::OriginProposal,
     pub(in super::super) last_normal_view: u64,
 }
 
@@ -23,7 +23,7 @@ pub(in super::super) fn request_reports<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
 ) {
     let peers = node.peers();
     let Some(lead) = node.lead.as_mut() else {
@@ -47,7 +47,7 @@ pub(in super::super) fn on_report<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     from: &str,
     report: Report,
     commands: Vec<super::super::Command>,
@@ -76,8 +76,8 @@ pub(in super::super) fn advance_term<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
-    base: &super::super::super::BaseView,
+    node: &mut super::super::FastPathReplica<D, B, R>,
+    base: &super::super::super::OriginView,
 ) -> crate::failures::Result<()> {
     let Some(lead) = node.lead.as_ref() else {
         return Ok(());
@@ -98,7 +98,10 @@ pub(in super::super) fn advance_term<
 
 /// The anchored base log as operations: reported or known identities, and for any command no
 /// report names an identity that cannot match a report, which only shortens the recovery.
-fn base_log<D, B, R>(node: &super::super::FastPathNode<D, B, R>, reports: &[Report]) -> Vec<super::super::Operation> {
+fn base_log<D, B, R>(
+    node: &super::super::FastPathReplica<D, B, R>,
+    reports: &[Report],
+) -> Vec<super::super::Operation> {
     let reported = reports.iter().flat_map(|report| report.accepted.iter());
     let mut identities: std::collections::BTreeMap<String, super::super::Operation> = node
         .known
@@ -135,7 +138,7 @@ fn plan_catchup<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
 ) -> crate::failures::Result<()> {
     let reports: Vec<Report> =
         node.lead.as_ref().map(|lead| lead.reports.values().cloned().collect()).unwrap_or_default();
@@ -148,7 +151,7 @@ fn plan_catchup<
     let plan = match planned {
         Ok(plan) => plan,
         Err(issue) => {
-            node.set_fault(super::super::NodeFault::Recovery(issue));
+            node.set_fault(super::super::FastPathFault::Recovery(issue));
             return Ok(());
         }
     };
@@ -158,16 +161,16 @@ fn plan_catchup<
         quorums: &quorums,
     };
     if let Err(issue) = node.gate.agree(&plan, evidence) {
-        node.set_fault(super::super::NodeFault::Recovery(issue));
+        node.set_fault(super::super::FastPathFault::Recovery(issue));
         return Ok(());
     }
     if !u32::try_from(plan.ordered.len()).is_ok_and(|len| len <= node.config.resources.max_recovery_set) {
-        node.set_fault(super::super::NodeFault::RecoverySetOverEnvelope);
+        node.set_fault(super::super::FastPathFault::RecoverySetOverEnvelope);
     }
     let marker = super::super::super::marker_proposal(&plan.marker, node.term)?;
     let last_normal_view = node.gate.state().last_normal_view;
     propose_entries(node, &plan);
-    node.effects.push(super::super::NodeEffect::Propose(marker.clone()));
+    node.effects.push(super::super::FastPathEffect::Propose(marker.clone()));
     if let Some(lead) = node.lead.as_mut() {
         lead.recovery = Some(Planned {
             plan,
@@ -183,25 +186,25 @@ fn plan_catchup<
 /// one whose session operation the base engine already committed: that one is observed as
 /// committed instead of being applied twice.
 // r[impl molten.consensus.fast_path_acceleration.dual_path]
-fn propose_entries<D, B, R>(node: &mut super::super::FastPathNode<D, B, R>, plan: &Plan) {
-    let proposals: Vec<super::super::NodeEffect> = plan
+fn propose_entries<D, B, R>(node: &mut super::super::FastPathReplica<D, B, R>, plan: &Plan) {
+    let proposals: Vec<super::super::FastPathEffect> = plan
         .ordered
         .iter()
         .filter(|operation| node.committed.applied_session_operation(operation).is_none())
         .filter_map(|operation| entry_proposal(node, operation))
-        .map(super::super::NodeEffect::Propose)
+        .map(super::super::FastPathEffect::Propose)
         .collect();
     node.effects.extend(proposals);
 }
 
 /// The base proposal of a recovered operation, with the command its reporters accepted.
 fn entry_proposal<D, B, R>(
-    node: &super::super::FastPathNode<D, B, R>,
+    node: &super::super::FastPathReplica<D, B, R>,
     operation: &super::super::Operation,
-) -> Option<super::super::super::BaseProposal> {
+) -> Option<super::super::super::OriginProposal> {
     let request_ref = super::super::super::request_ref(operation).ok()?;
     let (_, command) = node.known.get(&request_ref)?;
-    Some(super::super::super::BaseProposal {
+    Some(super::super::super::OriginProposal {
         command_ref: operation.command_ref.clone(),
         command_schema_ref: command.command_schema_ref.clone(),
         request_ref,
@@ -214,14 +217,14 @@ pub(in super::super) fn drain_duplicates<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
 ) {
     while let Some(next) = node.gate.next_recovery_append().cloned() {
         if node.committed.applied_session_operation(&next).is_none() {
             return;
         }
         if let Err(issue) = node.gate.observe_base_commit(&next) {
-            return node.set_fault(super::super::NodeFault::Recovery(issue));
+            return node.set_fault(super::super::FastPathFault::Recovery(issue));
         }
         node.counters.recovered_duplicates = node.counters.recovered_duplicates.saturating_add(1);
     }
@@ -234,7 +237,7 @@ pub(in super::super) fn resume<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     entry: &super::super::Entry,
 ) -> crate::failures::Result<()> {
     let Some(planned) = node.lead.as_mut().and_then(|lead| lead.recovery.take()) else {
@@ -243,7 +246,7 @@ pub(in super::super) fn resume<
     drain_duplicates(node);
     let resumed = node.gate.commit_marker(&planned.plan.marker).and_then(|()| node.gate.resume(node.term));
     if let Err(issue) = resumed {
-        node.set_fault(super::super::NodeFault::Recovery(issue));
+        node.set_fault(super::super::FastPathFault::Recovery(issue));
         return Ok(());
     }
     node.install_view(node.term);

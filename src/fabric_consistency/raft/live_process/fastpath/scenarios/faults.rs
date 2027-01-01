@@ -17,7 +17,7 @@ type Put = super::super::codec::script::Put;
 fn three_processes_partition_a_minority_and_heal_it() {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];
     let mut cluster =
-        super::super::cluster::Cluster::start("fastpath-live-partition", THREE_STATIC_VOTERS, super::super::codec::script::Shell::Admitted);
+        super::super::cluster::Ensemble::start("fastpath-live-partition", THREE_STATIC_VOTERS, super::super::codec::script::Shell::Admitted);
     cluster.elect(a);
     cluster.set(a, super::super::codec::script::Switch::FastFirst, true);
     let before = Put::new("partition-before", "k1");
@@ -63,7 +63,7 @@ fn three_processes_partition_a_minority_and_heal_it() {
 fn three_processes_recover_a_fast_commit_after_the_proposer_crashes() {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];
     let mut cluster =
-        super::super::cluster::Cluster::start("fastpath-live-proposer-crash", THREE_STATIC_VOTERS, super::super::codec::script::Shell::Admitted);
+        super::super::cluster::Ensemble::start("fastpath-live-proposer-crash", THREE_STATIC_VOTERS, super::super::codec::script::Shell::Admitted);
     cluster.elect(a);
     cluster.settle(a);
     for follower in [b, c] {

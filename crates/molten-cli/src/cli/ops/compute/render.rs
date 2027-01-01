@@ -101,11 +101,19 @@ pub fn render_offers_text(probed: &molten::compute_capacity::ProbedHostResources
     out
 }
 
+/// Presence of the local compute reservation store backing a top snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum ComputeStoreState {
+    Present,
+    Stateless,
+}
+
 /// Render a crisp, bounded, strictly read-only `molten compute top` dashboard.
 #[must_use]
 pub fn render_compute_top(
     probed: &molten::compute_capacity::ProbedHostResources,
-    has_store_db: bool,
+    store_state: ComputeStoreState,
     active_reservations: &[super::book::PersistedReservation],
 ) -> String {
     let inv = &probed.inventory;
@@ -116,7 +124,10 @@ pub fn render_compute_top(
         inv.cpu.architecture,
         probed.offer.compatibility.backend.as_deref().unwrap_or("unknown"),
         probed.offer.compatibility.topology.as_deref().unwrap_or("unknown"),
-        if has_store_db { "present" } else { "stateless" },
+        match store_state {
+            ComputeStoreState::Present => "present",
+            ComputeStoreState::Stateless => "stateless",
+        },
     ));
     out.push_str(&format!(
         "CPU               | {} ({} logical / {} physical, banks={}, amx={})\n",

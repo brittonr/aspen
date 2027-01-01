@@ -156,7 +156,7 @@ fn stage_outputs(
         "filter" => self::builtins::execute_filter(node, inputs),
         "reduce" => self::builtins::execute_reduce(node, inputs),
         "materialize" => state.materialize(node, inputs, effects),
-        _ => Err(super::super::MoltenError::invalid_harness(format!("unsupported job stage kind {}", node.kind))),
+        _ => Err(super::super::Failure::invalid_harness(format!("unsupported job stage kind {}", node.kind))),
     }
 }
 
@@ -182,8 +182,8 @@ pub(in super::super) fn stage_operation(config: &super::super::IoValue) -> super
 fn label_argument(op: &StageOperation, missing: &str, not_string: &str) -> super::super::Result<String> {
     op.argument
         .as_ref()
-        .ok_or_else(|| super::super::MoltenError::invalid_harness(missing))?
+        .ok_or_else(|| super::super::Failure::invalid_harness(missing))?
         .as_string()
         .map(|value| value.into_owned())
-        .ok_or_else(|| super::super::MoltenError::invalid_harness(not_string))
+        .ok_or_else(|| super::super::Failure::invalid_harness(not_string))
 }

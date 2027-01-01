@@ -1,5 +1,5 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorldDistributionStatusView {
+pub struct ReplicaSummaryView {
     pub commit_ref: String,
     pub dag_plan_ref: String,
     pub epoch_ref: String,
@@ -19,11 +19,11 @@ pub struct WorldDistributionStatusView {
     pub non_claims: Vec<String>,
 }
 
-pub fn world_distribution_status(
-    sync: &super::WorldSyncOutcome,
+pub fn replica_summary(
+    sync: &super::ReplicaSyncOutcome,
     claims: Option<&molten_core::world_distribution::ReplicaClaimAdmission>,
     retention: Option<&molten_core::world_distribution::ReplicaKeepReport>,
-) -> WorldDistributionStatusView {
+) -> ReplicaSummaryView {
     let mut missing = sync
         .missing
         .iter()
@@ -43,7 +43,7 @@ pub fn world_distribution_status(
     evidence_refs.push(sync.canonical_receipt.record_ref.clone());
     evidence_refs.sort();
     evidence_refs.dedup();
-    WorldDistributionStatusView {
+    ReplicaSummaryView {
         commit_ref: sync.initial_plan.projection.requested.as_str().to_string(),
         dag_plan_ref: sync.dag.plan.plan_ref.as_str().to_string(),
         epoch_ref: sync.dag.plan.epoch_ref.as_str().to_string(),

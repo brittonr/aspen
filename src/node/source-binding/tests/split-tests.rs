@@ -2,10 +2,7 @@
 
 use super::store::Store;
 
-fn verify(
-    fixture: &super::split_fixture::Pair,
-    rebuild: bool,
-) -> crate::failures::Result<super::AttestationVerification> {
+fn verify(fixture: &super::split_fixture::Pair, rebuild: bool) -> crate::failures::Result<super::VerificationEvidence> {
     super::attestation::verify_with(
         &fixture.store,
         std::path::Path::new(super::split_fixture::RUNTIME),
@@ -14,7 +11,7 @@ fn verify(
     )
 }
 
-fn denial(result: crate::failures::Result<super::AttestationVerification>) -> String {
+fn denial(result: crate::failures::Result<super::VerificationEvidence>) -> String {
     format!("{:?}", result.err().expect("attestation verification denies"))
 }
 

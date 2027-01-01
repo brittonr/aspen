@@ -1,7 +1,7 @@
 use crate::tests::*;
 
 #[test]
-fn cli_dogfood_local_node_commands_work() {
+fn dogfood_local_node_commands_work() {
     let dir = temp_dir("dogfood-cli");
     let fixture = run_dogfood_local_node(&dir);
     exercise_dogfood_receipts(&fixture);
@@ -11,7 +11,7 @@ fn cli_dogfood_local_node_commands_work() {
     show_dogfood_artifacts(fixture, nix);
 }
 
-struct DogfoodCliFixture {
+struct DogfoodFixture {
     dir: PathBuf,
     state_root: PathBuf,
     report: PathBuf,
@@ -27,7 +27,7 @@ struct NixDogfoodFixture {
     verify: PathBuf,
 }
 
-fn run_dogfood_local_node(dir: &Path) -> DogfoodCliFixture {
+fn run_dogfood_local_node(dir: &Path) -> DogfoodFixture {
     let state_root = dir.join("state");
     let report = dir.join("dogfood-report.preserves");
     let release_gate = dir.join("release-gate.preserves");
@@ -45,7 +45,7 @@ fn run_dogfood_local_node(dir: &Path) -> DogfoodCliFixture {
     let parsed = molten::pilot::parse_dogfood_report(&report_value).expect("parse dogfood report");
     assert_eq!(parsed.decision, "pass");
     assert_dogfood_evidence_files(&release_gate, &replay_verify, &replay_index);
-    DogfoodCliFixture {
+    DogfoodFixture {
         dir: dir.to_path_buf(),
         state_root,
         report,
@@ -71,7 +71,7 @@ fn assert_dogfood_evidence_files(release_gate: &Path, replay_verify: &Path, repl
     );
 }
 
-fn exercise_dogfood_receipts(fixture: &DogfoodCliFixture) {
+fn exercise_dogfood_receipts(fixture: &DogfoodFixture) {
     let ledger_root = fixture.state_root.join("ledger");
     run_receipts_command(ReceiptsCommand::List {
         ledger: ledger_root.clone(),
@@ -90,7 +90,7 @@ fn exercise_dogfood_receipts(fixture: &DogfoodCliFixture) {
     export_dogfood_report(fixture, ledger_root);
 }
 
-fn export_dogfood_report(fixture: &DogfoodCliFixture, ledger_root: PathBuf) {
+fn export_dogfood_report(fixture: &DogfoodFixture, ledger_root: PathBuf) {
     let exported_report = fixture.dir.join("exported-dogfood-report.preserves");
     run_receipts_command(ReceiptsCommand::Export {
         receipt_ref: fixture.report_ref.clone(),
@@ -106,7 +106,7 @@ fn export_dogfood_report(fixture: &DogfoodCliFixture, ledger_root: PathBuf) {
     write_dogfood_summary(fixture);
 }
 
-fn write_dogfood_summary(fixture: &DogfoodCliFixture) {
+fn write_dogfood_summary(fixture: &DogfoodFixture) {
     fs::write(
         fixture.dir.join("dogfood-summary.txt"),
         format!(
@@ -119,7 +119,7 @@ fn write_dogfood_summary(fixture: &DogfoodCliFixture) {
     .expect("write summary");
 }
 
-fn export_nix_dogfood(fixture: &DogfoodCliFixture) -> NixDogfoodFixture {
+fn export_nix_dogfood(fixture: &DogfoodFixture) -> NixDogfoodFixture {
     fs::write(fixture.dir.join("after-nextest.txt"), "/nix/store/test-molten-nextest\n").expect("write nextest marker");
     let evidence = fixture.dir.join("nix-dogfood-evidence.preserves");
     let verify = fixture.dir.join("nix-dogfood-verify.preserves");
@@ -140,7 +140,7 @@ fn export_nix_dogfood(fixture: &DogfoodCliFixture) -> NixDogfoodFixture {
     NixDogfoodFixture { evidence, verify }
 }
 
-fn verify_stale_nextest_marker(fixture: &DogfoodCliFixture, nix: &NixDogfoodFixture) {
+fn verify_stale_nextest_marker(fixture: &DogfoodFixture, nix: &NixDogfoodFixture) {
     fs::write(fixture.dir.join("after-nextest.txt"), "/nix/store/stale-molten-nextest\n")
         .expect("tamper nextest marker");
     let stale_verify = fixture.dir.join("nix-dogfood-verify-stale.preserves");
@@ -156,7 +156,7 @@ fn verify_stale_nextest_marker(fixture: &DogfoodCliFixture, nix: &NixDogfoodFixt
     assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("nextest-marker-ref mismatch")));
 }
 
-fn verify_tampered_dogfood_report(fixture: &DogfoodCliFixture, nix: &NixDogfoodFixture) {
+fn verify_tampered_dogfood_report(fixture: &DogfoodFixture, nix: &NixDogfoodFixture) {
     fs::write(&fixture.report, "<tampered-dogfood-report>\n").expect("tamper report");
     let tampered_verify = fixture.dir.join("nix-dogfood-verify-tampered.preserves");
     run_dogfood_command(DogfoodCommand::NixReleaseVerify {
@@ -177,7 +177,7 @@ fn verify_tampered_dogfood_report(fixture: &DogfoodCliFixture, nix: &NixDogfoodF
     fs::write(&fixture.report, to_text(&fixture.report_value).expect("report text")).expect("restore report");
 }
 
-fn show_dogfood_artifacts(fixture: DogfoodCliFixture, nix: NixDogfoodFixture) {
+fn show_dogfood_artifacts(fixture: DogfoodFixture, nix: NixDogfoodFixture) {
     run_dogfood_command(DogfoodCommand::Show {
         artifact: fixture.report.clone(),
     })

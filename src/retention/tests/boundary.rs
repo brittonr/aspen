@@ -4,7 +4,7 @@
 
 use molten_preserves_core::model::*;
 
-/// The rail's denial prefix: `MoltenError::invalid_harness` display plus the family the rail's
+/// The rail's denial prefix: `Failure::invalid_harness` display plus the family the rail's
 /// `validate_boundary_schema` names.
 const DENY: &str = "invalid harness artifact: retention-receipt schema validation deny:";
 

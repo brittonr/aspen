@@ -163,7 +163,7 @@ pub(in super::super) fn reference_nodes(
     let mut nodes = Vec::with_capacity(kinds.len());
     for kind in kinds {
         let implementation_ref = blake3_ref(format!("reference-implementation:{}", kind.as_str()).as_bytes());
-        let input = reference_manifest_input(kind, implementation_ref.clone(), profiles)?;
+        let input = baseline_manifest_input(kind, implementation_ref.clone(), profiles)?;
         let node_id = reference_node_id(kind);
         let identity = ExtensionEngineIdentity {
             implementation_ref,
@@ -193,8 +193,15 @@ pub(in super::super) fn reference_nodes(
     Ok(nodes)
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
+pub enum CompletionTiming {
+    Immediate,
+    Delayed,
+}
+
 // r[impl molten.fabric_simulation.stateful_storage]
-pub fn causal_acknowledgment_manifest(is_completion_delayed: bool) -> crate::failures::Result<SimulatedWorldManifest> {
+pub fn causal_acknowledgment_manifest(timing: CompletionTiming) -> crate::failures::Result<SimulatedWorldManifest> {
     let mut manifest = reference_world_manifest()?;
     let kv_node = reference_node_id(crate::fabric::ReferenceSystemKind::TransactionalKeyValue);
     manifest.nodes.retain(|node| node.node_id == kv_node);
@@ -208,7 +215,7 @@ pub fn causal_acknowledgment_manifest(is_completion_delayed: bool) -> crate::fai
             crate::failures::Failure::invalid_harness("reference world has no durable-state port profile")
         })?;
     let mut faults = Vec::new();
-    if is_completion_delayed {
+    if matches!(timing, CompletionTiming::Delayed) {
         faults.push(SimulationFaultAction {
             fault_id: "storage-completion-delay".to_string(),
             kind: SimulationFaultKind::Delay,

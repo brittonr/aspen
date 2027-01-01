@@ -4,10 +4,10 @@ use super::*;
 
 const RECORD_IDENTITY_CONTEXT: &str = "onixresearch.molten.content-replication.record.v1";
 
-pub type CanonicalReplicationRecord = crate::codec::CanonicalRecord;
+pub type CanonicalMirrorEntry = crate::codec::CanonicalRecord;
 
 // r[impl molten.content_replication.manifest]
-pub fn canonical_manifest(manifest: &Manifest) -> crate::failures::Result<CanonicalReplicationRecord> {
+pub fn canonical_manifest(manifest: &Manifest) -> crate::failures::Result<CanonicalMirrorEntry> {
     canonical(
         "manifest",
         record("content-replication-manifest-v1", vec![
@@ -25,13 +25,13 @@ pub fn canonical_manifest(manifest: &Manifest) -> crate::failures::Result<Canoni
             field("desired-replicas", count(manifest.policy.desired_replicas)?),
             field("minimum-verified", count(manifest.policy.minimum_verified_replicas)?),
             field("minimum-fault-domains", count(manifest.policy.minimum_fault_domains)?),
-            field("contents", sequence(content_values(&manifest.contents))),
+            field("contents", sequence(rule_values(&manifest.contents))),
             non_claims(),
         ]),
     )
 }
 
-pub fn canonical_plan(plan: &Plan) -> crate::failures::Result<CanonicalReplicationRecord> {
+pub fn canonical_plan(plan: &Plan) -> crate::failures::Result<CanonicalMirrorEntry> {
     canonical(
         "plan",
         record("content-replication-plan-v2", vec![
@@ -67,7 +67,7 @@ pub fn canonical_plan(plan: &Plan) -> crate::failures::Result<CanonicalReplicati
     )
 }
 
-pub fn canonical_operation(operation: &PriorOperation) -> crate::failures::Result<CanonicalReplicationRecord> {
+pub fn canonical_operation(operation: &PriorOperation) -> crate::failures::Result<CanonicalMirrorEntry> {
     canonical(
         "operation",
         record("content-replication-operation-v1", vec![
@@ -86,7 +86,7 @@ pub fn canonical_operation(operation: &PriorOperation) -> crate::failures::Resul
     )
 }
 
-pub fn canonical_status(status: &Status) -> crate::failures::Result<CanonicalReplicationRecord> {
+pub fn canonical_status(status: &Status) -> crate::failures::Result<CanonicalMirrorEntry> {
     validate_status(status)?;
     canonical(
         "status",
@@ -106,7 +106,7 @@ pub fn canonical_status(status: &Status) -> crate::failures::Result<CanonicalRep
 }
 
 // r[impl molten.content_replication.final_validation]
-pub fn canonical_receipt(receipt: &ExecutionReceipt) -> crate::failures::Result<CanonicalReplicationRecord> {
+pub fn canonical_receipt(receipt: &ExecutionReceipt) -> crate::failures::Result<CanonicalMirrorEntry> {
     let expected = NON_CLAIMS.iter().map(ToString::to_string).collect::<Vec<_>>();
     if receipt.non_claims != expected {
         return Err(crate::failures::Failure::invalid_harness("content-replication receipt non-claims are incomplete"));
@@ -130,7 +130,7 @@ pub fn canonical_receipt(receipt: &ExecutionReceipt) -> crate::failures::Result<
     )
 }
 
-fn content_values(contents: &[ReplicaRule]) -> Vec<preserves::IOValue> {
+fn rule_values(contents: &[ReplicaRule]) -> Vec<preserves::IOValue> {
     contents
         .iter()
         .map(|content| {
@@ -165,7 +165,7 @@ fn action_value(action: &Action) -> preserves::IOValue {
     ])
 }
 
-pub(super) fn canonical(kind: &str, value: preserves::IOValue) -> crate::failures::Result<CanonicalReplicationRecord> {
+pub(super) fn canonical(kind: &str, value: preserves::IOValue) -> crate::failures::Result<CanonicalMirrorEntry> {
     crate::codec::keyed_canonical_record(RECORD_IDENTITY_CONTEXT, kind, value)
 }
 

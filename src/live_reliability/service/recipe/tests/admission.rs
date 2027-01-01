@@ -55,7 +55,7 @@ fn snapshot_frame_admission_honors_maximum_width_encoded_boundary() {
 
 // r[verify molten.consensus.bounded_request_dedup]
 #[test]
-fn incompatible_configurable_retention_is_denied_before_service_effects() {
+fn incompatible_configurable_retention_is_denied_before_runtime_effects() {
     let input = super::input();
     let group = input.group.open(&input.mechanisms.registration_authority_ref).unwrap();
     let output = super::super::materialize(input).unwrap();

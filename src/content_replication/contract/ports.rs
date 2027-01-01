@@ -47,7 +47,7 @@ pub trait DurablePort {
 
     fn store_operation(&mut self, operation: &PriorOperation) -> crate::failures::Result<String>;
 
-    fn store_status(&mut self, status: &CanonicalReplicationRecord) -> crate::failures::Result<String>;
+    fn store_status(&mut self, status: &CanonicalMirrorEntry) -> crate::failures::Result<String>;
 }
 
 // r[impl molten.content_replication.retention_confidentiality]
@@ -67,13 +67,13 @@ pub trait RetentionPort {
 }
 
 pub trait ObservationPort {
-    fn publish_plan(&mut self, plan: &CanonicalReplicationRecord) -> crate::failures::Result<()>;
+    fn publish_plan(&mut self, plan: &CanonicalMirrorEntry) -> crate::failures::Result<()>;
 
-    fn publish_operation(&mut self, operation: &CanonicalReplicationRecord) -> crate::failures::Result<()>;
+    fn publish_operation(&mut self, operation: &CanonicalMirrorEntry) -> crate::failures::Result<()>;
 
-    fn publish_status(&mut self, status: &CanonicalReplicationRecord) -> crate::failures::Result<()>;
+    fn publish_status(&mut self, status: &CanonicalMirrorEntry) -> crate::failures::Result<()>;
 }
 
 pub trait ReceiptPort {
-    fn publish_receipt(&mut self, receipt: &CanonicalReplicationRecord) -> crate::failures::Result<()>;
+    fn publish_receipt(&mut self, receipt: &CanonicalMirrorEntry) -> crate::failures::Result<()>;
 }

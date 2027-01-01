@@ -132,13 +132,13 @@ impl TransportPort for DistinctProcessTransferAdapter {
 
 // r[impl molten.content_replication.same_core]
 #[derive(Debug, Clone)]
-pub struct SimulatedDurableReplicationAdapter {
+pub struct SimulatedDurableMirrorAdapter {
     inner: SimulatedDurableStateAdapter,
     history: Vec<PriorOperation>,
     next_fault: Option<SimulatedFault>,
 }
 
-impl SimulatedDurableReplicationAdapter {
+impl SimulatedDurableMirrorAdapter {
     pub fn open(manifest: &Manifest, next_fault: Option<SimulatedFault>) -> crate::failures::Result<Self> {
         let profile = durable_profile(&DurableStateProfile {
             schema: DURABLE_STATE_PROFILE_SCHEMA.to_string(),
@@ -196,7 +196,7 @@ impl SimulatedDurableReplicationAdapter {
         &self.history
     }
 
-    fn store_record(&mut self, key: &[u8], record: &CanonicalReplicationRecord) -> crate::failures::Result<String> {
+    fn store_record(&mut self, key: &[u8], record: &CanonicalMirrorEntry) -> crate::failures::Result<String> {
         let request = AtomicBatchRequest {
             domain: self.inner.state().descriptor.atomicity_domain.clone(),
             generation: self.inner.state().descriptor.generation,
@@ -219,7 +219,7 @@ impl SimulatedDurableReplicationAdapter {
     }
 }
 
-impl DurablePort for SimulatedDurableReplicationAdapter {
+impl DurablePort for SimulatedDurableMirrorAdapter {
     fn load_history(&mut self, _manifest: &Manifest) -> crate::failures::Result<Vec<PriorOperation>> {
         Ok(self.history.clone())
     }
@@ -231,7 +231,7 @@ impl DurablePort for SimulatedDurableReplicationAdapter {
         Ok(durable_ref)
     }
 
-    fn store_status(&mut self, status: &CanonicalReplicationRecord) -> crate::failures::Result<String> {
+    fn store_status(&mut self, status: &CanonicalMirrorEntry) -> crate::failures::Result<String> {
         self.store_record(status.record_ref.as_bytes(), status)
     }
 }

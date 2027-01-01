@@ -6,11 +6,6 @@
 //! may acknowledge it, plus the view they belong to. Installing the next view clears the previous
 //! view's records, so the table never holds more than one view's bounded record set.
 
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the fast-acceptance table names stay explicit beside the base Raft durable log"
-)]
-
 use redb::ReadableDatabase;
 use redb::ReadableTable;
 
@@ -28,19 +23,19 @@ const FIRST_SEQUENCE: u64 = 1;
 
 /// The durable records of one acceleration view, in append order.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FastAcceptanceRecords {
+pub struct FastViewRecords {
     pub view: u64,
     /// `(sequence, durability ref, canonical record bytes)` in append order.
     pub records: Vec<(u64, String, Vec<u8>)>,
 }
 
-pub struct FastAcceptanceTable {
+pub struct FastViewTable {
     database: redb::Database,
 }
 
-impl std::fmt::Debug for FastAcceptanceTable {
+impl std::fmt::Debug for FastViewTable {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("FastAcceptanceTable").finish_non_exhaustive()
+        formatter.debug_struct("FastViewTable").finish_non_exhaustive()
     }
 }
 
@@ -56,7 +51,7 @@ fn database_path() -> crate::failures::Result<molten_node_host::node_state::Rela
 }
 
 /// The durability ref of one committed record: its view, sequence, and content.
-fn durability_ref(view: u64, sequence: u64, bytes: &[u8]) -> crate::failures::Result<String> {
+fn record_digest_ref(view: u64, sequence: u64, bytes: &[u8]) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::record("fastpath-acceptance-durable-v1", vec![
         crate::codec::u64_value(view),
         crate::codec::u64_value(sequence),
@@ -64,7 +59,7 @@ fn durability_ref(view: u64, sequence: u64, bytes: &[u8]) -> crate::failures::Re
     ]))
 }
 
-impl FastAcceptanceTable {
+impl FastViewTable {
     /// Open or create the table in the replica's storage namespace.
     // r[impl molten.consensus.fast_path_acceleration.recovery]
     pub fn open(storage: &molten_node_host::node_state::Scope) -> crate::failures::Result<Self> {
@@ -94,7 +89,7 @@ impl FastAcceptanceTable {
     }
 
     /// The view and its durable records, in append order.
-    pub fn load(&self) -> crate::failures::Result<FastAcceptanceRecords> {
+    pub fn load(&self) -> crate::failures::Result<FastViewRecords> {
         let read = self.database.begin_read().map_err(|error| storage_failure("begin read", error))?;
         let view_table = read.open_table(VIEW_TABLE).map_err(|error| storage_failure("view", error))?;
         let view = view_table
@@ -108,10 +103,10 @@ impl FastAcceptanceTable {
             .map(|entry| {
                 let (sequence, bytes) = entry.map_err(|error| storage_failure("record read", error))?;
                 let bytes = bytes.value().to_vec();
-                Ok((sequence.value(), durability_ref(view, sequence.value(), &bytes)?, bytes))
+                Ok((sequence.value(), record_digest_ref(view, sequence.value(), &bytes)?, bytes))
             })
             .collect::<crate::failures::Result<_>>()?;
-        Ok(FastAcceptanceRecords { view, records })
+        Ok(FastViewRecords { view, records })
     }
 
     /// Commit one record of `view` durably and return its durability ref. A record of another view,
@@ -140,7 +135,7 @@ impl FastAcceptanceTable {
             sequence
         };
         write.commit().map_err(|error| storage_failure("commit", error))?;
-        durability_ref(view, sequence, bytes)
+        record_digest_ref(view, sequence, bytes)
     }
 
     /// Install `view`: clear the previous view's records and record the new view, in one commit.

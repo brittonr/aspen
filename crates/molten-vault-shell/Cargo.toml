@@ -16,6 +16,7 @@ path = "src/bin/aspen-vault.rs"
 [dependencies]
 base64 = "0.22"
 bytes = "1"
+cap-std = "3"
 clap = { version = "4", features = ["derive", "env"] }
 getrandom = "0.3"
 hex = "0.4.3"

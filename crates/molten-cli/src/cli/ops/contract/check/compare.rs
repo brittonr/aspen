@@ -25,8 +25,8 @@ impl DiffLog {
 }
 
 pub(super) fn diff_header(
-    expected: &super::super::model::MoltenCliContract,
-    parsed: &super::super::model::MoltenCliContract,
+    expected: &super::super::model::CommandContract,
+    parsed: &super::super::model::CommandContract,
     expected_digest: &str,
     diffs: &mut DiffLog,
 ) -> molten::failures::Result<()> {

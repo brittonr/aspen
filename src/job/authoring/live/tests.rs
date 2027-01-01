@@ -110,7 +110,7 @@ fn captured_graph_matches_independently_authored_preserves_fixture() {
     )
     .expect("lower");
     let fixture = include_str!("../../../../config/job-graphs/source.preserves.in")
-        .replace("@SOURCE_SIGNATURE@", &selected_stage_signature("source-u64").expect("selected implementation"));
+        .replace("@SOURCE_SIGNATURE@", &stage_signature("source-u64").expect("selected implementation"));
     let expected = crate::codec::parse_text(&fixture).expect("independent Preserves fixture");
     assert_eq!(lowered.dag.value, expected);
     assert_eq!(lowered.dag.job_ref, crate::codec::canonical_hash(&expected).expect("canonical identity"));
@@ -130,7 +130,7 @@ fn captured_nickel_live_inline_and_explicit_module_match_canonical_fixture() {
     }];
     let second = live_lower(modular, &modules, &parameters, &workspace).expect("module template");
     let expected = include_str!("../../../../config/job-graphs/source.preserves.in")
-        .replace("@SOURCE_SIGNATURE@", &selected_stage_signature("source-u64").expect("selected implementation"));
+        .replace("@SOURCE_SIGNATURE@", &stage_signature("source-u64").expect("selected implementation"));
     assert_eq!(first.dag.value, crate::codec::parse_text(&expected).expect("Preserves fixture"));
     assert_eq!(first.dag.value, second.dag.value);
     assert_ne!(first.provenance, second.provenance);

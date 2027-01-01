@@ -104,8 +104,8 @@ fn repeated_reference_runs_repeat_their_projection_novelty_and_evidence_identiti
 // r[verify molten.fabric_simulation.protocol_safety]
 #[test]
 fn a_crash_recovery_is_checked_against_the_states_each_participant_held() {
-    for is_delayed in [false, true] {
-        let manifest = causal_acknowledgment_manifest(is_delayed).expect("causal manifest");
+    for timing in [CompletionTiming::Immediate, CompletionTiming::Delayed] {
+        let manifest = causal_acknowledgment_manifest(timing).expect("causal manifest");
         let fixture = run_reference_world(&manifest, DEFAULT_REFERENCE_SEED).expect("causal run");
         let durability = fixture
             .protocol
@@ -114,7 +114,7 @@ fn a_crash_recovery_is_checked_against_the_states_each_participant_held() {
             .iter()
             .find(|result| result.level == molten_core::protocol_oracle::SafetyLevel::Durability)
             .expect("durability result");
-        assert_eq!(durability.verdict, molten_core::protocol_oracle::OracleVerdict::Pass, "delayed={is_delayed}");
+        assert_eq!(durability.verdict, molten_core::protocol_oracle::OracleVerdict::Pass, "timing={timing:?}");
         assert!(
             fixture.protocol.evidence.liveness.iter().all(|result| matches!(
                 result.verdict,

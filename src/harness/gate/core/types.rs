@@ -3,7 +3,7 @@ pub(in super::super) type IoValue = preserves::IOValue;
 pub(in super::super) type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 pub(in super::super) type Record<T> = preserves::Record<T>;
 pub(in super::super) type Value<T> = preserves::Value<T>;
-pub(in super::super) type MoltenError = crate::failures::Failure;
+pub(in super::super) type Failure = crate::failures::Failure;
 pub(in super::super) type Result<T> = crate::failures::Result<T>;
 
 pub(in super::super) const DETERMINISTIC_REPLAY_VERIFY_SCHEMA: &str = crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA;

@@ -18,7 +18,7 @@ pub(super) fn requires_durable_intent(effect: &ReplicaEffect) -> bool {
 pub(super) fn execute_effect<P: LiveReplicaEffectPorts>(
     ports: &mut P,
     effect: &ReplicaEffect,
-    is_intent_required: bool,
+    intent: HardStateRecovery,
     planned: &ReplicaState,
     is_after_timeout: bool,
 ) -> crate::failures::Result<String> {
@@ -27,7 +27,11 @@ pub(super) fn execute_effect<P: LiveReplicaEffectPorts>(
             term,
             voted_for,
             is_recovery_required,
-        } => ports.persist_hard_state(*term, voted_for.as_deref(), is_intent_required || *is_recovery_required),
+        } => ports.persist_hard_state(
+            *term,
+            voted_for.as_deref(),
+            HardStateRecovery::from(intent.is_required() || *is_recovery_required),
+        ),
         ReplicaEffect::PersistRebuildMarker { rebuild } => ports.persist_rebuild_marker(*rebuild),
         ReplicaEffect::PersistEntries { truncate_from, entries } => ports.persist_entries(*truncate_from, entries),
         ReplicaEffect::FlushLog { through_index } => ports.flush_log(*through_index),
@@ -35,7 +39,11 @@ pub(super) fn execute_effect<P: LiveReplicaEffectPorts>(
         ReplicaEffect::PersistSnapshot {
             snapshot,
             is_suffix_retained,
-        } => ports.persist_snapshot(snapshot, *is_suffix_retained, &ReplicaRetainedState::after(planned, snapshot)),
+        } => ports.persist_snapshot(
+            snapshot,
+            SuffixRetention::from(*is_suffix_retained),
+            &ReplicaRetainedState::after(planned, snapshot),
+        ),
         ReplicaEffect::Send { .. } => {
             Err(crate::failures::Failure::invalid_harness("live Raft send effects execute only within a send round"))
         }

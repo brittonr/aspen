@@ -22,7 +22,7 @@ const FAST_HOLD_TURNS: usize = 600;
 pub(super) struct Parts {
     pub(super) node: super::child::Node,
     pub(super) ingress: ReplicaIngressPump,
-    pub(super) wire: super::support::wire::LiveWire,
+    pub(super) wire: super::support::wire::IrohChannel,
     pub(super) storage: molten_node_host::node_state::DirectoryRoot,
     pub(super) shell: Option<super::child::Supervisor>,
 }
@@ -137,7 +137,7 @@ impl Replica {
 
     fn inflight(&self) -> usize {
         let node = self.parts.shell.as_ref().and_then(|shell| shell.service().node());
-        node.map_or(0, crate::fabric_consistency::fastpath::shell::FastPathNode::inflight_attempts)
+        node.map_or(0, crate::fabric_consistency::fastpath::shell::FastPathReplica::inflight_attempts)
     }
 
     fn is_holding_for_fast(&self) -> bool {

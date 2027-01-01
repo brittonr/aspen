@@ -15,7 +15,7 @@ pub(super) struct IntentDocument {
 /// canonical bytes, so the document cannot name one.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct IntentMaterialDocument {
+struct IntentPayload {
     semantic_ref: String,
     handler_ref: String,
     adapter_ref: String,
@@ -45,7 +45,7 @@ pub(super) fn publish_intent(
     state_root: &std::path::Path,
     intent_path: &std::path::Path,
 ) -> molten::failures::Result<()> {
-    let document: IntentMaterialDocument = serde_json::from_slice(&std::fs::read(intent_path)?)
+    let document: IntentPayload = serde_json::from_slice(&std::fs::read(intent_path)?)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("parse intent material: {error}")))?;
     let intent = molten::world_promotion::EffectIntentPayload {
         semantic_ref: molten_core::world_promotion::WorldSemanticIntentRef::new(document.semantic_ref)

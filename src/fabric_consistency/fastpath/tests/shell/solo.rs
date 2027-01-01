@@ -6,8 +6,8 @@
 type Entry = crate::fabric_consistency::raft::ReplicatedEntry;
 type Frame = crate::fabric_consistency::fastpath::shell::FastPathFrame;
 type Message = crate::fabric_consistency::fastpath::shell::FastPathMessage;
-type Effect = crate::fabric_consistency::fastpath::shell::NodeEffect;
-type Proposal = crate::fabric_consistency::fastpath::shell::BaseProposal;
+type Effect = crate::fabric_consistency::fastpath::shell::FastPathEffect;
+type Proposal = crate::fabric_consistency::fastpath::shell::OriginProposal;
 type Delivery = molten_fastpath_core::acceleration::tether::ExtensionDelivery;
 
 pub(super) const A: &str = "node-a";
@@ -27,10 +27,10 @@ pub(super) fn node_with<B>(node_id: &str, durability: super::MemoryAcceptance, b
 where B: crate::fabric_consistency::fastpath::shell::ProposalBuffer + Default {
     let mut config = super::node_config(node_id, &group_ref(), &VOTERS);
     config.max_tracked_operations = bound;
-    crate::fabric_consistency::fastpath::shell::FastPathNode::open(
+    crate::fabric_consistency::fastpath::shell::FastPathReplica::open(
         config,
         (durability, B::default(), super::FixedRoute::fast()),
-        crate::fabric_consistency::fastpath::shell::NodeOrigin {
+        crate::fabric_consistency::fastpath::shell::FastPathOrigin {
             view: 0,
             records: Vec::new(),
             observed_index: 0,
@@ -106,9 +106,9 @@ impl<B: crate::fabric_consistency::fastpath::shell::ProposalBuffer + Default> Tr
         self.nodes.get_mut(id).expect("trio node")
     }
 
-    fn base_view(&self, id: &str) -> crate::fabric_consistency::fastpath::shell::BaseView {
+    fn base_view(&self, id: &str) -> crate::fabric_consistency::fastpath::shell::OriginView {
         let observed = self.node(id).observed_index();
-        crate::fabric_consistency::fastpath::shell::BaseView {
+        crate::fabric_consistency::fastpath::shell::OriginView {
             node_id: id.to_owned(),
             term: self.term,
             is_leader: id == self.leader,
@@ -131,7 +131,7 @@ impl<B: crate::fabric_consistency::fastpath::shell::ProposalBuffer + Default> Tr
         let ids: Vec<String> = self.nodes.keys().cloned().collect();
         for id in &ids {
             let view = self.base_view(id);
-            self.node_mut(id).observe_base(&view).expect("observe base");
+            self.node_mut(id).observe_origin(&view).expect("observe base");
         }
         self.route();
     }

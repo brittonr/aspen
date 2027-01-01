@@ -218,7 +218,9 @@ fn assert_target_mismatch(fixture: &WorkerFixture) {
         "peer:c",
     )
     .expect("deliver mismatch");
-    let log = crate::meshspace::delivery_log(std::slice::from_ref(&delivery), true).expect("mismatch delivery log");
+    let log =
+        crate::meshspace::delivery_log(std::slice::from_ref(&delivery), crate::meshspace::Replayability::Replayable)
+            .expect("mismatch delivery log");
     let denied = execute_worker_delivery(JobWorkerExecuteInput {
         target_registry: &fixture.target,
         storage_root: &fixture.root.join("target-mismatch-storage"),

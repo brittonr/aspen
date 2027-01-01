@@ -31,7 +31,7 @@ pub fn admitted_rotation_receipt_ref(
 pub(super) fn validate_identity_namespace(root: &crate::node_state::Scope) -> Result<()> {
     match root.kind() {
         crate::node_state::NamespaceKind::Identity | crate::node_state::NamespaceKind::Secrets => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!(
+        other => Err(Failure::invalid_harness(format!(
             "node identity requires identity or secrets namespace, got {other:?}"
         ))),
     }
@@ -39,13 +39,13 @@ pub(super) fn validate_identity_namespace(root: &crate::node_state::Scope) -> Re
 
 pub(super) fn validate_config(config: &Config) -> Result<()> {
     if config.node_id.trim().is_empty() {
-        return Err(MoltenError::invalid_harness("node id must not be empty"));
+        return Err(Failure::invalid_harness("node id must not be empty"));
     }
     if config.display_name.trim().is_empty() {
-        return Err(MoltenError::invalid_harness("node display name must not be empty"));
+        return Err(Failure::invalid_harness("node display name must not be empty"));
     }
     if config.data_dir.as_os_str().is_empty() {
-        return Err(MoltenError::invalid_harness("node data dir must not be empty"));
+        return Err(Failure::invalid_harness("node data dir must not be empty"));
     }
     if let Some(backend_ref) = config.secret_backend_ref.as_deref() {
         require_ref(backend_ref, "managed secret backend ref")?;
@@ -66,7 +66,7 @@ pub(super) fn persist_new_secret(
 
 pub(super) fn read_observed_secret(observation: crate::node_state::FileObservation) -> Result<Vec<u8>> {
     let crate::node_state::FileObservation::Regular(file) = observation else {
-        return Err(MoltenError::invalid_harness("persisted endpoint secret changed after source selection"));
+        return Err(Failure::invalid_harness("persisted endpoint secret changed after source selection"));
     };
     file.read_bounded(crate::node_state::MAX_NODE_SECRET_BYTES)
 }
@@ -117,17 +117,17 @@ pub(super) fn validate_endpoint_id(endpoint_id: &str, field: &str) -> Result<()>
     if endpoint_id.starts_with(IROH_ENDPOINT_PREFIX) && endpoint_id.len() > IROH_ENDPOINT_PREFIX.len() {
         return Ok(());
     }
-    Err(MoltenError::invalid_harness(format!("expected Iroh endpoint id for {field}, got {endpoint_id}")))
+    Err(Failure::invalid_harness(format!("expected Iroh endpoint id for {field}, got {endpoint_id}")))
 }
 
-pub(super) fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
+pub(crate) fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...>")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected <{label} ...>")))?;
     let values = record[0]
         .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected sequence for {label}")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected sequence for {label}")))?;
     values
         .iter()
         .map(|value| {
@@ -146,10 +146,10 @@ pub(super) fn require_check(checks: &[(String, String)], name: &str) -> Result<(
     crate::codec::require_passing_check(checks, name, "node identity evidence")
 }
 
-pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
+pub(crate) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...>")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected <{label} ...>")))?;
     required_string(&record[0], label)
 }

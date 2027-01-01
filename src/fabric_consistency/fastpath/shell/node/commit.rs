@@ -6,13 +6,15 @@
 type Phase = molten_fastpath_core::succession::RecoveryPhase;
 type Issue = molten_fastpath_core::succession::RecoveryIssue;
 
-impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPathRouter> super::FastPathNode<D, B, R> {
+impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPathRouter>
+    super::FastPathReplica<D, B, R>
+{
     /// Observe the base replica: term and leadership first, then each newly committed entry in
     /// index order, then the leader's recovery and held work.
     // r[impl molten.consensus.fast_path_acceleration.recovery]
-    pub fn observe_base(&mut self, base: &super::super::BaseView) -> crate::failures::Result<()> {
+    pub fn observe_origin(&mut self, base: &super::super::OriginView) -> crate::failures::Result<()> {
         if base.is_gap {
-            self.set_fault(super::NodeFault::CompactedBeforeObserved);
+            self.set_fault(super::FastPathFault::CompactedBeforeObserved);
         }
         self.observe_view(base)?;
         for entry in &base.committed {
@@ -45,7 +47,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
                 self.counters.duplicates_suppressed = self.counters.duplicates_suppressed.saturating_add(1);
             }
             Ok(_) => {}
-            Err(_) => self.set_fault(super::NodeFault::Ledger),
+            Err(_) => self.set_fault(super::FastPathFault::Ledger),
         }
         self.log.observe_committed(&operation);
         self.observe_gate_commit(Some(&operation));
@@ -60,7 +62,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
             return super::leader::settle::deliver_original(self, request_ref);
         };
         if self.committed.converge(&operation).is_err() {
-            self.set_fault(super::NodeFault::Ledger);
+            self.set_fault(super::FastPathFault::Ledger);
         }
         self.observe_gate_commit(Some(&operation));
         super::leader::settle::deliver_original(self, request_ref);
@@ -74,10 +76,10 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
             return;
         }
         let Some(operation) = operation else {
-            return self.set_fault(super::NodeFault::Recovery(Issue::NewViewWorkBeforeResume));
+            return self.set_fault(super::FastPathFault::Recovery(Issue::NewViewWorkBeforeResume));
         };
         if let Err(issue) = self.gate.observe_base_commit(operation) {
-            return self.set_fault(super::NodeFault::Recovery(issue));
+            return self.set_fault(super::FastPathFault::Recovery(issue));
         }
         self.counters.recovered = self.counters.recovered.saturating_add(1);
         super::leader::recover::drain_duplicates(self);

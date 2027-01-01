@@ -106,17 +106,17 @@ fn capture_members(
         if is_staged_source && !is_selected && !has_shared_role(members, path) {
             continue;
         }
-        let bytes = measure_declared_member(
-            root,
-            staging,
-            FileIdentity {
-                logical_path: path,
-                digest,
-                size,
-            },
-            is_selected,
-            is_staged_source,
-        )?;
+        let identity = FileIdentity {
+            logical_path: path,
+            digest,
+            size,
+        };
+        let bytes = if is_staged_source {
+            measure_member(staging, identity, is_selected, None)?
+        } else {
+            let destination = super::staging::create_member(staging, relative_member(identity.logical_path)?)?;
+            measure_member(root, identity, is_selected, Some(destination))?
+        };
         if path == component_path {
             captured.component_bytes = Some(bytes);
         } else if path == wit_path {
@@ -128,20 +128,6 @@ fn capture_members(
 
 fn has_shared_role(members: &[super::RequiredMember], path: &str) -> bool {
     members.iter().any(|member| member.logical_path == path && member.role != "source-closure")
-}
-
-fn measure_declared_member(
-    root: &cap_std::fs::Dir,
-    staging: &cap_std::fs::Dir,
-    identity: FileIdentity<'_>,
-    is_selected: bool,
-    is_staged_source: bool,
-) -> super::Result<Vec<u8>> {
-    if is_staged_source {
-        return measure_member(staging, identity, is_selected, None);
-    }
-    let destination = super::staging::create_member(staging, relative_member(identity.logical_path)?)?;
-    measure_member(root, identity, is_selected, Some(destination))
 }
 
 fn member_observations(

@@ -11,32 +11,32 @@ use crate::dag_sync::DagTransportPort;
 pub trait WorldDistributionReceiptPort {
     fn publish_world_distribution_receipt(
         &mut self,
-        receipt: &super::CanonicalWorldDistributionRecord,
+        receipt: &super::CanonicalReplicaEntry,
     ) -> crate::failures::Result<()>;
 }
 
-pub struct WorldSyncPorts<'a, A, R, T, C, P, O, E, W> {
+pub struct ReplicaSyncPorts<'a, A, R, T, C, P, O, E, W> {
     pub dag: crate::dag_sync::GraphTransferPorts<'a, A, R, T, C, P, O, E>,
     pub receipts: &'a mut W,
 }
 
 #[derive(Debug, Clone)]
-pub struct WorldSyncOutcome {
+pub struct ReplicaSyncOutcome {
     pub initial_plan: ReplicaBundlePlan,
     pub dag: crate::dag_sync::GraphTransferOutcome,
     pub complete: bool,
     pub missing: Vec<ReplicaObjectRef>,
     pub activation_authorized: bool,
-    pub canonical_receipt: super::CanonicalWorldDistributionRecord,
+    pub canonical_receipt: super::CanonicalReplicaEntry,
 }
 
 // r[impl molten.world_distribution.closure]
 // r[impl molten.world_distribution.partial]
-pub fn run_world_sync<A, R, T, C, P, O, E, W>(
+pub fn run_replica_sync<A, R, T, C, P, O, E, W>(
     projection: &ReplicaDagProjection,
     context: &ReplicaSyncContext,
-    ports: WorldSyncPorts<'_, A, R, T, C, P, O, E, W>,
-) -> crate::failures::Result<WorldSyncOutcome>
+    ports: ReplicaSyncPorts<'_, A, R, T, C, P, O, E, W>,
+) -> crate::failures::Result<ReplicaSyncOutcome>
 where
     A: DagAuthorityPort,
     R: DagResourcePort,
@@ -65,14 +65,19 @@ where
         })
         .collect::<crate::failures::Result<Vec<_>>>()?;
     let is_complete = dag.receipt.decision == molten_core::dag_sync::GraphPullDecision::Complete && missing.is_empty();
-    let canonical_receipt = super::canonical_world_sync_receipt(
+    let completeness = if is_complete {
+        super::SyncCompleteness::Complete
+    } else {
+        super::SyncCompleteness::Partial
+    };
+    let canonical_receipt = super::canonical_sync_receipt(
         &initial_plan,
         &dag.canonical_receipt.record_ref,
-        is_complete,
+        completeness,
         crate::bounded::u64_from_usize(dag.receipt.verified, "world sync verified objects")?,
     )?;
     ports.receipts.publish_world_distribution_receipt(&canonical_receipt)?;
-    Ok(WorldSyncOutcome {
+    Ok(ReplicaSyncOutcome {
         initial_plan,
         dag,
         complete: is_complete,

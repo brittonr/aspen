@@ -104,7 +104,8 @@ fn committed(
             endpoint,
             Some(body),
         );
-        let (signed, response) = super::super::workload::exchange(session, &request, true);
+        let (signed, response) =
+            super::super::workload::exchange(session, &request, super::super::workload::ExchangeAccess::WriteFenced);
         let is_ok = response.outcome == crate::live_reliability::protocol::Outcome::Ok;
         attempts.push(step(session, kind, endpoint, signed.clone(), Some(response)));
         if let (true, Some(signed)) = (is_ok, signed) {

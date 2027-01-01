@@ -9,11 +9,11 @@
 type State = crate::fabric_consistency::raft::ReplicaState;
 type Entry = crate::fabric_consistency::raft::ReplicatedEntry;
 
-pub type BaseProposeFuture<'a> = std::pin::Pin<Box<dyn Future<Output = ProposalReceipt> + 'a>>;
+pub type OriginProposeFuture<'a> = std::pin::Pin<Box<dyn Future<Output = ProposalReceipt> + 'a>>;
 
 /// One original-path proposal the shell feeds the base replica.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BaseProposal {
+pub struct OriginProposal {
     pub request_ref: String,
     pub command_ref: String,
     pub command_schema_ref: String,
@@ -36,7 +36,7 @@ pub enum ProposalReceipt {
 pub trait BaseReplica {
     fn base_state(&self) -> &State;
 
-    fn propose_base<'a>(&'a mut self, proposal: &'a BaseProposal) -> BaseProposeFuture<'a>;
+    fn propose_base<'a>(&'a mut self, proposal: &'a OriginProposal) -> OriginProposeFuture<'a>;
 }
 
 /// The receipt of `request_ref` as the replica's state shows it after the proposal.
@@ -57,7 +57,7 @@ impl<P: crate::fabric_consistency::raft::BoundLiveReplicaEffectPorts> BaseReplic
         self.state()
     }
 
-    fn propose_base<'a>(&'a mut self, proposal: &'a BaseProposal) -> BaseProposeFuture<'a> {
+    fn propose_base<'a>(&'a mut self, proposal: &'a OriginProposal) -> OriginProposeFuture<'a> {
         Box::pin(async move {
             let _outcome = self
                 .handle_event(crate::fabric_consistency::raft::ReplicaEvent::Propose {
@@ -74,7 +74,7 @@ impl<P: crate::fabric_consistency::raft::BoundLiveReplicaEffectPorts> BaseReplic
 /// One observation of the base replica: its term and leadership, epochs, and the committed log
 /// entries the shell has not yet observed.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BaseView {
+pub struct OriginView {
     pub node_id: String,
     pub term: u64,
     pub is_leader: bool,
@@ -91,7 +91,7 @@ pub struct BaseView {
 }
 
 /// Observe `state` after the shell's last observed log index.
-pub fn observe_base(state: &State, observed_index: u64) -> BaseView {
+pub fn observe_origin(state: &State, observed_index: u64) -> OriginView {
     let committed: Vec<Entry> = state
         .log
         .iter()
@@ -100,7 +100,7 @@ pub fn observe_base(state: &State, observed_index: u64) -> BaseView {
         .collect();
     let is_gap = state.commit_index > observed_index
         && committed.first().is_none_or(|entry| entry.index != observed_index.saturating_add(1));
-    BaseView {
+    OriginView {
         node_id: state.node_id.clone(),
         term: state.current_term,
         is_leader: state.role == crate::fabric_consistency::raft::ReplicaRole::Leader,
@@ -125,9 +125,9 @@ pub fn marker_schema_ref() -> crate::failures::Result<String> {
 pub fn marker_proposal(
     marker: &molten_fastpath_core::acceleration::recover::RecoveryMarker,
     term: u64,
-) -> crate::failures::Result<BaseProposal> {
+) -> crate::failures::Result<OriginProposal> {
     let reference = crate::codec::string(marker.reference());
-    Ok(BaseProposal {
+    Ok(OriginProposal {
         request_ref: crate::codec::canonical_hash(&crate::codec::record("fastpath-recovery-marker-request-v1", vec![
             reference.clone(),
             crate::codec::u64_value(term),

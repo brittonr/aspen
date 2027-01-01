@@ -145,7 +145,7 @@ pub fn run_world_head_command(command: WorldHeadCommand) -> molten::failures::Re
             state_root,
             claim,
             signature,
-        } => advance(&state_root, &claim, &signature),
+        } => apply_step(&state_root, &claim, &signature),
         WorldHeadCommand::Conflicts {
             state_root,
             branch,

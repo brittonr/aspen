@@ -2,7 +2,7 @@
 
 mod actions;
 
-type Snapshot = crate::fabric_consistency::fastpath::shell::FastPathStatusSnapshot;
+type Snapshot = crate::fabric_consistency::fastpath::shell::FastPathReadback;
 type Selection = molten_fastpath_core::envelope::SelectionMode;
 type Admission = molten_fastpath_core::acceleration::ledger::AdmissionOutcome;
 type Availability = molten_fastpath_core::acceleration::compose::PathAvailability;
@@ -56,7 +56,7 @@ fn snapshot(selection: Selection, admission: Admission, is_active: bool) -> Snap
         },
         inflight_attempts: usize::from(is_active),
         peak_inflight_attempts: if is_active { 2 } else { 0 },
-        counters: crate::fabric_consistency::fastpath::shell::NodeCounters {
+        counters: crate::fabric_consistency::fastpath::shell::FastPathCounters {
             fast_commits: 5,
             ..Default::default()
         },
@@ -135,7 +135,7 @@ fn fast_health_separates_faults_from_availability() {
     });
     assert_eq!(health(&available), super::PathHealth::Available);
     let mut faulted = available.clone();
-    faulted.fault = Some(crate::fabric_consistency::fastpath::shell::NodeFault::TrackingBound);
+    faulted.fault = Some(crate::fabric_consistency::fastpath::shell::FastPathFault::TrackingBound);
     assert_eq!(health(&faulted), super::PathHealth::Faulted);
     let mut broken = available;
     broken.is_order_promise_broken = true;

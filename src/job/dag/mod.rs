@@ -16,11 +16,11 @@
 
 type FilePath = std::path::Path;
 type IoValue = preserves::IOValue;
-type MoltenError = crate::failures::Failure;
+type Failure = crate::failures::Failure;
 type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 type OrderedSet<T> = std::collections::BTreeSet<T>;
 type Record<T> = preserves::Record<T>;
-type Result<T, E = MoltenError> = std::result::Result<T, E>;
+type Result<T, E = Failure> = std::result::Result<T, E>;
 type Value<T> = preserves::Value<T>;
 
 #[path = "worker/mod.rs"]
@@ -84,11 +84,11 @@ pub use self::authoring_inputs::CapturedNickelJobInput;
 pub use self::authoring_inputs::JobGraphOrigin;
 pub use self::authoring_inputs::LoweredNickelJob;
 pub use self::selected_registry::SELECTED_SEQUENCE_PROFILE;
-pub use self::selected_registry::selected_control_schema;
-pub use self::selected_registry::selected_dag_value;
-pub use self::selected_registry::selected_node_value;
-pub use self::selected_registry::selected_sequence_schema;
-pub use self::selected_registry::selected_stage_signature;
+pub use self::selected_registry::control_schema;
+pub use self::selected_registry::sequence_schema;
+pub use self::selected_registry::stage_dag_value;
+pub use self::selected_registry::stage_node_value;
+pub use self::selected_registry::stage_signature;
 
 #[cfg(test)]
 #[path = "../selected/tests.rs"]

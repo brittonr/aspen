@@ -164,7 +164,7 @@ fn fetch_content(
 
 fn push_error_diagnostic(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-    error: &super::super::MoltenError,
+    error: &super::super::Failure,
 ) -> super::super::Result<()> {
     push_ref(diagnostics, error.to_string(), DIAGNOSTICS_LABEL)
 }
@@ -177,7 +177,7 @@ fn fetch_verified(
 ) -> super::super::Result<Vec<u8>> {
     let manifest = crate::blocks::read_manifest(chunk_root, &content.content_ref)?;
     if manifest.total_len != content.size {
-        return Err(super::super::MoltenError::invalid_harness(format!(
+        return Err(super::super::Failure::invalid_harness(format!(
             "job content {} size hint {} does not match manifest length {}",
             content.content_ref, content.size, manifest.total_len
         )));
@@ -222,9 +222,7 @@ fn run_profile(
 ) -> super::super::Result<Vec<u8>> {
     let profile = submission.handler_profile.as_str();
     if profile != LOCAL_ECHO_PROFILE {
-        return Err(super::super::MoltenError::invalid_harness(format!(
-            "unsupported job ref handler profile {profile}"
-        )));
+        return Err(super::super::Failure::invalid_harness(format!("unsupported job ref handler profile {profile}")));
     }
     let total_len = input_bytes.iter().try_fold(0usize, |sum, bytes| {
         super::super::bridge::fields::checked_count_sum(sum, bytes.len(), MAX_OUTPUT_BYTES, "job ref output bytes")

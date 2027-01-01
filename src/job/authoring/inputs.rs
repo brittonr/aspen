@@ -48,7 +48,7 @@ pub(super) fn captured_source_check(source: &str) -> Result<()> {
     // Deliberately conservative restricted route, including comments and strings.
     // No lexical rewriting of imports and no filesystem resolver is enabled.
     if source.contains("import") || source.contains("%{") {
-        return Err(MoltenError::invalid_harness(
+        return Err(Failure::invalid_harness(
             "captured Nickel forbids raw import/interpolation; select explicit modules",
         ));
     }

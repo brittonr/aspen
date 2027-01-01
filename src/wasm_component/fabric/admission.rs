@@ -63,7 +63,7 @@ pub fn admit_artifact(
         component_bytes,
         wit_bytes,
     })?;
-    let observed = inspect_component_surface(profile, component_bytes)?;
+    let observed = inspect_module_surface(profile, component_bytes)?;
     molten_wasm_policy_core::fabric::capabilities::validate_imports(&observed.imports)?;
     validate_exports(&observed.exports)?;
     Ok(AdmittedArtifact {
@@ -154,7 +154,7 @@ struct ObservedSurface {
     memory_bytes: u64,
 }
 
-fn inspect_component_surface(
+fn inspect_module_surface(
     profile: &molten_wasm_policy_core::fabric::profile::Runtime,
     component_bytes: &[u8],
 ) -> molten_wasm_policy_core::fabric::Result<ObservedSurface> {

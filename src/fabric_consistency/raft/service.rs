@@ -84,7 +84,7 @@ impl<P: BoundLiveReplicaEffectPorts> ScopedLiveReplica<P> {
     }
 
     pub fn aggregate_health_evidence(&self) -> crate::failures::Result<ReplicaAggregateHealth> {
-        self.evidence.aggregate_health(&self.state, self.production_admitted)
+        self.evidence.aggregate_health(&self.state, ProductionClaim::from(self.production_admitted))
     }
 
     pub async fn handle_event(&mut self, event: ReplicaEvent) -> ReplicaExecutionOutcome {

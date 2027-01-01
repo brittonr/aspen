@@ -91,12 +91,8 @@ pub fn admit_manifest(
     required_port_bindings.sort_by(|left, right| left.binding.key.cmp(&right.binding.key));
     optional_port_bindings.sort_by(|left, right| left.binding.key.cmp(&right.binding.key));
 
-    let value = system_extension_manifest_value(
-        &manifest,
-        &tier.admission_ref,
-        &required_port_bindings,
-        &optional_port_bindings,
-    );
+    let value =
+        encode_descriptor_value(&manifest, &tier.admission_ref, &required_port_bindings, &optional_port_bindings);
     let manifest_ref = crate::codec::canonical_hash(&value)?;
     Ok(AdmittedManifest {
         manifest,
@@ -108,7 +104,7 @@ pub fn admit_manifest(
     })
 }
 
-fn system_extension_manifest_value(
+fn encode_descriptor_value(
     manifest: &super::AdmittedSystemExtensionManifest,
     tier_admission_ref: &str,
     required_bindings: &[crate::fabric::CanonicalPortBinding],

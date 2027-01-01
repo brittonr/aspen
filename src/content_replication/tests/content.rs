@@ -16,7 +16,7 @@ const CONTENT_DEADLINE_TICKS: u64 = 64;
 const CONTENT_RETRY_LIMIT: u32 = 4;
 const CONTENT_BYTES_VALUE: u8 = b'x';
 
-pub struct SimulatedContent {
+pub struct SimulatedStore {
     profile: ContentAdapterProfile,
     descriptor: ContentManifestDescriptor,
     chunks: std::collections::BTreeMap<String, Vec<u8>>,
@@ -25,9 +25,9 @@ pub struct SimulatedContent {
     events: Events,
 }
 
-impl SimulatedContent {
+impl SimulatedStore {
     pub fn new(manifest: &Manifest, events: &Events, fault: Option<Fault>) -> crate::failures::Result<Self> {
-        let bytes = content_bytes()?;
+        let bytes = fixture_bytes()?;
         let chunk_size = usize::try_from(CONTENT_BYTES)
             .map_err(|_| crate::failures::Failure::invalid_harness("content fixture size exceeds usize"))?;
         let chunk_ref = crate::blocks::hash_chunk(&bytes, chunk_size);
@@ -46,7 +46,7 @@ impl SimulatedContent {
     }
 }
 
-impl ContentPort for SimulatedContent {
+impl ContentPort for SimulatedStore {
     fn inventory(&mut self, _manifest: &Manifest) -> crate::failures::Result<Inventory> {
         self.events.borrow_mut().push("simulated-inventory");
         Ok(self.inventory.clone())
@@ -81,7 +81,7 @@ impl ContentPort for SimulatedContent {
     }
 }
 
-pub struct LocalContent {
+pub struct LocalStore {
     _temp: cap_tempfile::TempDir,
     root: crate::blocks::CapabilityChunkRoot,
     profile: ContentAdapterProfile,
@@ -91,13 +91,13 @@ pub struct LocalContent {
     events: Events,
 }
 
-impl LocalContent {
+impl LocalStore {
     pub fn new(manifest: &mut Manifest, events: &Events) -> crate::failures::Result<Self> {
         let temp = cap_tempfile::tempdir(cap_tempfile::ambient_authority()).map_err(crate::failures::Failure::from)?;
         let descriptor_path = std::path::PathBuf::from(format!("/proc/self/fd/{}", temp.as_raw_fd()));
         let host_path = std::fs::read_link(descriptor_path).map_err(crate::failures::Failure::from)?;
         let root = crate::blocks::CapabilityChunkRoot::open(&host_path)?;
-        let bytes = content_bytes()?;
+        let bytes = fixture_bytes()?;
         let stored = crate::blocks::put_bytes_with_root(&root, "replication-fixture", &bytes, CONTENT_BYTES)?;
         let stored_manifest = crate::blocks::read_manifest_with_root(&root, &stored.manifest_ref)?;
         let descriptor = manifest_descriptor(&stored_manifest);
@@ -117,7 +117,7 @@ impl LocalContent {
     }
 }
 
-impl ContentPort for LocalContent {
+impl ContentPort for LocalStore {
     fn inventory(&mut self, _manifest: &Manifest) -> crate::failures::Result<Inventory> {
         self.events.borrow_mut().push("local-inventory");
         Ok(self.inventory.clone())
@@ -228,7 +228,7 @@ fn verification(
     })
 }
 
-fn content_bytes() -> crate::failures::Result<Vec<u8>> {
+fn fixture_bytes() -> crate::failures::Result<Vec<u8>> {
     let length = usize::try_from(CONTENT_BYTES)
         .map_err(|_| crate::failures::Failure::invalid_harness("content fixture size exceeds usize"))?;
     Ok(vec![CONTENT_BYTES_VALUE; length])

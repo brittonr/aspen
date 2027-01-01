@@ -8,7 +8,7 @@ mod types;
 use crate::tests::*;
 
 #[test]
-fn cli_secrets_commands_work() {
+fn secrets_commands_work() {
     let dir = temp_dir("secrets-cli");
     let out = dir.join("secrets-fixture");
     run_secrets_command(SecretsCommand::RunFixture { out: out.clone() }).expect("secrets fixture");
@@ -25,7 +25,7 @@ fn cli_secrets_commands_work() {
 }
 
 #[test]
-fn cli_plugin_lifecycle_commands_work() {
+fn plugin_lifecycle_commands_work() {
     let dir = temp_dir("plugin-cli");
     let state_root = dir.join("state");
     let out = dir.join("plugin-fixture");

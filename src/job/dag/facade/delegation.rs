@@ -10,7 +10,7 @@ pub struct JobWorkerEnvelopeInput<'a> {
     pub request_value: &'a super::super::IoValue,
 }
 
-fn denied(error: molten_job_dag_core::denial::WorkflowError) -> super::super::MoltenError {
+fn denied(error: molten_job_dag_core::denial::WorkflowError) -> super::super::Failure {
     super::super::bridge::convert::denied(error)
 }
 
@@ -76,7 +76,7 @@ pub fn job_worker_envelope_with_evidence(
 ) -> super::super::Result<crate::meshspace::EnvelopeBuild> {
     let request = parse_job_worker_request_value(input.request_value)?;
     if input.to_peer != request.target_peer {
-        return Err(super::super::MoltenError::invalid_harness(format!(
+        return Err(super::super::Failure::invalid_harness(format!(
             "job worker envelope target {} does not match request target {}",
             input.to_peer, request.target_peer
         )));

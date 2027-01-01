@@ -78,7 +78,7 @@ pub(super) fn run(
 // r[impl molten.fabric_execution.uncertainty]
 fn execution_unknown_after_start(shell: &std::path::Path) -> crate::failures::Result<super::Evidence> {
     let mut evidence = super::Evidence::default();
-    let mut effect = bounded::LiveEffect::new(shell)?;
+    let mut effect = bounded::LiveChild::new(shell)?;
     evidence.runtime(effect.profile_value());
     let failure = effect.execute(&effect.shell_resolution())?;
     evidence.check("effect-child-process-started", effect.child_started());
@@ -100,7 +100,7 @@ fn execution_unknown_after_start(shell: &std::path::Path) -> crate::failures::Re
 // r[impl molten.fabric_execution.uncertainty]
 fn execution_prestart_definite(shell: &std::path::Path) -> crate::failures::Result<super::Evidence> {
     let mut evidence = super::Evidence::default();
-    let mut effect = bounded::LiveEffect::new(shell)?;
+    let mut effect = bounded::LiveChild::new(shell)?;
 
     let mut crossed = effect.shell_resolution();
     crossed.executable_identity_ref = reference("qualification effect substituted executable measurement");

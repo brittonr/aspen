@@ -215,10 +215,10 @@ impl super::turn::Replica {
 
     /// Write the node's state when it changed since the last publication.
     pub(super) fn publish(&mut self) -> crate::failures::Result<()> {
-        let value = super::codec::state::state_value(&self.observe()?);
+        let value = super::codec::state::snapshot_value(&self.observe()?);
         let bytes = crate::codec::canonical_bytes(&value)?;
         if bytes != self.published {
-            write_value(&super::codec::state::state_path(&self.run_directory, &self.node_id), &value)?;
+            write_value(&super::node_file(&self.run_directory, &self.node_id, super::NodeFileKind::Snapshot), &value)?;
             self.published = bytes;
         }
         Ok(())

@@ -45,9 +45,9 @@ fn build_reservation_allocation(
         .checked_add(args.ttl_secs)
         .ok_or_else(|| molten::failures::Failure::invalid_harness("reservation valid_until timestamp overflow"))?;
     let operation_id = args.operation_id.clone().unwrap_or_else(|| format!("op-{}-{}", args.consumer, now_epoch));
-    super::super::input::validate_cli_id(&operation_id, "operation_id")?;
+    super::super::input::validate_identifier(&operation_id, "operation_id")?;
     let allocation_id = format!("alloc-{operation_id}");
-    super::super::input::validate_cli_id(&allocation_id, "allocation_id")?;
+    super::super::input::validate_identifier(&allocation_id, "allocation_id")?;
 
     let mut authority_ids = Vec::with_capacity(claims.len());
     for claim in claims {
@@ -213,10 +213,10 @@ pub(in super::super) fn run_reserve(args: &super::super::input::ComputeReserveAr
             super::super::MAX_RESERVATION_TTL_SECS
         )));
     }
-    super::super::input::validate_cli_id(&args.view, "--view")?;
-    super::super::input::validate_cli_id(&args.consumer, "--consumer")?;
+    super::super::input::validate_identifier(&args.view, "--view")?;
+    super::super::input::validate_identifier(&args.consumer, "--consumer")?;
     if let Some(op) = args.operation_id.as_deref() {
-        super::super::input::validate_cli_id(op, "--operation-id")?;
+        super::super::input::validate_identifier(op, "--operation-id")?;
     }
 
     let probed = super::super::probe_live_host_readonly(args.host_id.as_deref(), None)?;
@@ -250,11 +250,11 @@ fn parse_single_pool_spec(spec: &str) -> molten::failures::Result<(&str, u64)> {
             "invalid empty pool id or zero quantity in '{spec}'"
         )));
     }
-    super::super::input::validate_cli_id(pool_id, "pool_id")?;
+    super::super::input::validate_identifier(pool_id, "pool_id")?;
     Ok((pool_id, qty))
 }
 
-fn build_pool_claim(pool_id: &str, quantity: u64) -> molten::compute_capacity::Claim {
+fn build_pool_request(pool_id: &str, quantity: u64) -> molten::compute_capacity::Claim {
     molten::compute_capacity::Claim {
         pool_id: pool_id.to_string(),
         quantity,
@@ -277,7 +277,7 @@ pub(in super::super) fn parse_pool_claims(
         if !seen.insert(pool_id) {
             return Err(molten::failures::Failure::invalid_harness(format!("duplicate --pool claim for {pool_id}")));
         }
-        claims.push(build_pool_claim(pool_id, qty));
+        claims.push(build_pool_request(pool_id, qty));
     }
     Ok(claims)
 }

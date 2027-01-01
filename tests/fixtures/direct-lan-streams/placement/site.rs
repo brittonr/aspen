@@ -12,7 +12,7 @@ struct Placement<'a> {
     listener_secret: Option<std::path::PathBuf>,
     client_secret: Option<std::path::PathBuf>,
     identities: Option<config::Identities>,
-    remote: Option<&'a twohost::remote::Remote>,
+    remote: Option<&'a twohost::remote::ClientHost>,
 }
 
 impl Placement<'_> {
@@ -28,8 +28,8 @@ impl Placement<'_> {
         }
     }
 
-    fn listener_config(&self, case: &str, root: &std::path::Path) -> config::RoleConfig {
-        config::RoleConfig {
+    fn listener_config(&self, case: &str, root: &std::path::Path) -> config::RoleSpec {
+        config::RoleSpec {
             role: "listener".to_owned(),
             case: case.to_owned(),
             root: root.to_path_buf(),
@@ -42,7 +42,7 @@ impl Placement<'_> {
         }
     }
 
-    fn client_config(&self, listener: &config::RoleConfig, root: std::path::PathBuf) -> config::RoleConfig {
+    fn client_config(&self, listener: &config::RoleSpec, root: std::path::PathBuf) -> config::RoleSpec {
         let mut client = listener.clone();
         client.root = root;
         client.bind_ip = self.client_ip;
@@ -71,7 +71,7 @@ impl Placement<'_> {
 #[octet::sealed_enum]
 enum ClientSite<'a> {
     Local,
-    Remote(&'a twohost::remote::Remote, std::path::PathBuf),
+    Remote(&'a twohost::remote::ClientHost, std::path::PathBuf),
 }
 
 impl ClientSite<'_> {
@@ -100,7 +100,7 @@ impl ClientSite<'_> {
 
     fn spawn(
         &self,
-        config: &config::RoleConfig,
+        config: &config::RoleSpec,
         log: std::path::PathBuf,
         local: &std::path::Path,
     ) -> TestResult<OwnedChild> {

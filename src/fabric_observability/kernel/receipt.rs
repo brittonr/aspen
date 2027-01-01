@@ -6,6 +6,13 @@ use super::*;
 #[path = "tests/receipt.rs"]
 mod tests;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
+pub enum PollControl {
+    Active,
+    Cancelled,
+}
+
 /// Has no loader, mutable handle, ambient path, credential, or host mutation API.
 pub struct OnixBpfReader<'a> {
     root: &'a crate::node_state::Scope,
@@ -29,11 +36,11 @@ impl<'a> OnixBpfReader<'a> {
     }
 
     // r[impl linux_ebpf_observability.boundary]
-    pub fn poll(&mut self, cancelled: bool) -> Result<OnixBpfStatus, EbpfReadFailure> {
+    pub fn poll(&mut self, control: PollControl) -> Result<OnixBpfStatus, EbpfReadFailure> {
         if self.closed {
             return Err(EbpfReadFailure::Closed);
         }
-        if cancelled {
+        if matches!(control, PollControl::Cancelled) {
             self.close();
             return Err(EbpfReadFailure::Cancelled);
         }

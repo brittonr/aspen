@@ -9,13 +9,13 @@ type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 type Descriptor = molten_fastpath_core::acceleration::blueprint::ProfileDescriptor;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Reason = crate::fabric_consistency::fastpath::shell::InactiveReason;
-type Status = crate::fabric_consistency::fastpath::shell::FastPathStatusSnapshot;
+type Status = crate::fabric_consistency::fastpath::shell::FastPathReadback;
 type Mode = crate::fabric_consistency::fastpath::SelectionMode;
 
 /// Start a service for `decision` on `descriptor` beside a fresh elected replica; report its status
 /// and whether it created the fast-acceptance table.
 async fn started(decision: &Decision, descriptor: Descriptor) -> (Status, bool) {
-    let cluster = super::cluster::Cluster::elected().await;
+    let cluster = super::cluster::ReplicaSet::elected().await;
     let storage = super::cluster::Storage::new();
     let service = super::cluster::start(
         decision,
@@ -50,7 +50,7 @@ async fn an_admitted_simulation_composite_never_runs_live() {
 // r[verify molten.consensus.fast_path_acceleration.dual_path]
 #[tokio::test]
 async fn an_inactive_service_commits_submissions_on_the_original_path() {
-    let mut cluster = super::cluster::Cluster::elected().await;
+    let mut cluster = super::cluster::ReplicaSet::elected().await;
     let storage = super::cluster::Storage::new();
     let wire = super::cluster::ports::Recording::default();
     let mut service = super::cluster::start(&Decision::BaseOnly, base_descriptor(), &cluster.leader, (&storage, &wire));
@@ -97,7 +97,7 @@ molten_fastpath_core::with_loopback_harness! {
     // r[verify molten.consensus.fast_path_acceleration.evidence]
     #[tokio::test]
     async fn a_matching_loopback_composite_runs_live_beside_the_replica() {
-        let cluster = super::cluster::Cluster::elected().await;
+        let cluster = super::cluster::ReplicaSet::elected().await;
         let storage = super::cluster::Storage::new();
         let descriptor = loopback();
         let decision = super::cluster::admit(&descriptor);

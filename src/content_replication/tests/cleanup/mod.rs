@@ -8,14 +8,14 @@ const PEER_C: &str = "peer-c";
 const ZONE_A: &str = "zone-a";
 const ZONE_B: &str = "zone-b";
 
-struct CleanupContent {
+struct PruneStore {
     inventory: Inventory,
     is_cleanup_denied: bool,
     is_result_malformed: bool,
     events: Events,
 }
 
-impl ContentPort for CleanupContent {
+impl ContentPort for PruneStore {
     fn inventory(&mut self, _manifest: &Manifest) -> crate::failures::Result<Inventory> {
         self.events.borrow_mut().push("inventory");
         Ok(self.inventory.clone())
@@ -54,14 +54,14 @@ enum RetentionResponse {
     AdapterError,
 }
 
-struct CleanupRetention {
+struct PruneRetention {
     has_active_pin: bool,
     clearance_ref: String,
     response: RetentionResponse,
     events: Events,
 }
 
-impl RetentionPort for CleanupRetention {
+impl RetentionPort for PruneRetention {
     fn acquire_pin(&mut self, _action: &Action) -> crate::failures::Result<PinObservation> {
         Err(crate::failures::Failure::invalid_harness("cleanup fixture does not acquire transfer pins"))
     }
@@ -100,16 +100,16 @@ impl RetentionPort for CleanupRetention {
     }
 }
 
-struct CleanupFixture {
+struct PruneFixture {
     instance: ServiceInstance,
     facts: FactPorts,
     effects: EffectPorts,
-    content: CleanupContent,
-    retention: CleanupRetention,
+    content: PruneStore,
+    retention: PruneRetention,
     events: Events,
 }
 
-impl CleanupFixture {
+impl PruneFixture {
     fn new() -> Self {
         let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
         let manifest = manifest();
@@ -145,13 +145,13 @@ impl CleanupFixture {
             instance,
             facts,
             effects,
-            content: CleanupContent {
+            content: PruneStore {
                 inventory: Inventory { replicas },
                 is_cleanup_denied: false,
                 is_result_malformed: false,
                 events: events.clone(),
             },
-            retention: CleanupRetention {
+            retention: PruneRetention {
                 has_active_pin: false,
                 clearance_ref: digest('d'),
                 response: RetentionResponse::Valid,
@@ -197,8 +197,8 @@ impl CleanupFixture {
 // r[verify molten.audit_f05.authority_preservation]
 // r[verify molten.audit_f05.validation_claims]
 #[test]
-fn controlled_cleanup_preserves_unique_domain_and_admits_before_deletion() {
-    let mut fixture = CleanupFixture::new();
+fn controlled_pruning_preserves_unique_domain_and_admits_before_deletion() {
+    let mut fixture = PruneFixture::new();
     let retention = fixture.retention_state();
     let outcome = fixture.run().expect("admitted cleanup");
     let peers = fixture

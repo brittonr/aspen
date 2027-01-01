@@ -24,7 +24,7 @@ pub const ASPEN_TOP_LEVEL_NOUNS: [&str; 10] = [
     version,
     about = "Aspen distributed runtime CLI (consolidated 10-noun operator & developer surface)"
 )]
-pub(super) struct AspenCli {
+pub(super) struct AspenParser {
     #[command(subcommand)]
     pub(super) command: Option<AspenTop>,
 }
@@ -62,7 +62,7 @@ pub(crate) enum AspenTop {
     /// World planning, inspection, checkpoints, diffs, promotion, and GC plans.
     World {
         #[command(subcommand)]
-        command: crate::cli_world_operator::WorldCommand,
+        command: crate::cli_world_operator::OperatorCommand,
     },
     /// Content-addressed chunk and blob storage, pinning, Iroh sync, and verification.
     Blob {

@@ -18,7 +18,7 @@ fn runtime_config_command_accepts_typed_config_path() {
 }
 
 #[test]
-fn cli_run_writes_canonical_failure_file() {
+fn run_writes_canonical_failure_file() {
     let dir = temp_dir("run-failure");
     let suite = dir.join("bad.preserves");
     let failure = dir.join("failure.preserves");
@@ -44,11 +44,11 @@ fn cli_run_writes_canonical_failure_file() {
 }
 
 #[test]
-fn cli_gate_rejects_failure_artifact_with_canonical_failure() {
+fn gate_rejects_failure_artifact_with_canonical_failure() {
     let dir = temp_dir("gate-failure");
     let failure_artifact = dir.join("input.failure.preserves");
     let gate_failure = dir.join("gate.failure.preserves");
-    let synthetic = failure_value("preflight", &MoltenError::invalid_harness("synthetic"), Vec::new());
+    let synthetic = failure_value("preflight", &Failure::invalid_harness("synthetic"), Vec::new());
     write_file(&failure_artifact, &to_text(&synthetic).expect("render failure")).expect("write failure");
 
     let error = run_gate_command(GateCommand::Check {
@@ -65,7 +65,7 @@ fn cli_gate_rejects_failure_artifact_with_canonical_failure() {
 }
 
 #[test]
-fn cli_repro_export_and_unpack_round_trip_materialized_members() {
+fn repro_export_and_unpack_round_trip_materialized_members() {
     const SUITE: &str = r#"
 <harness-suite-v1 "molten.harness.suite.v1" "materialization-round-trip" 7
   <budget-v1 "molten.harness.budget.v1" <limits 64 16 256 65536>>
@@ -125,11 +125,11 @@ fn cli_repro_export_and_unpack_round_trip_materialized_members() {
 }
 
 #[test]
-fn cli_repro_export_accepts_failure_artifact() {
+fn repro_export_accepts_failure_artifact() {
     let dir = temp_dir("failure-repro");
     let failure_artifact = dir.join("input.failure.preserves");
     let out = dir.join("bundle");
-    let synthetic = failure_value("execute", &MoltenError::invalid_harness("synthetic"), Vec::new());
+    let synthetic = failure_value("execute", &Failure::invalid_harness("synthetic"), Vec::new());
     write_file(&failure_artifact, &to_text(&synthetic).expect("render failure")).expect("write failure");
 
     run_repro_command(ReproCommand::Export {

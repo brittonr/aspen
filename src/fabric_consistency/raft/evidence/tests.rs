@@ -85,7 +85,7 @@ fn assert_selected_quorum_reads(ledger: &ReplicaLedger, committed: &ReplicaState
     assert!(read.quorum_evidence_ref.is_some());
     assert_eq!(read.quorum_members, vec![super::tests::NODE_A.to_string(), super::tests::NODE_B.to_string()]);
 
-    let health = ledger.aggregate_health(committed, false).expect("aggregate health");
+    let health = ledger.aggregate_health(committed, ProductionClaim::Denied).expect("aggregate health");
     assert_eq!(health.status, "healthy");
     assert!(!health.production_admitted);
     crate::codec::validate_content_ref(&health.evidence_ref).expect("health evidence ref");
@@ -264,7 +264,7 @@ fn transport_loss_degrades_health_until_a_successful_transport_round() {
     assert_eq!(failure.kind, ReplicaKind::Failure);
     assert!(failure.quorum_evidence_ref.is_none());
     assert!(failure.quorum_members.is_empty());
-    let degraded = ledger.aggregate_health(&state, false).expect("degraded health");
+    let degraded = ledger.aggregate_health(&state, ProductionClaim::Denied).expect("degraded health");
     assert_eq!(degraded.status, "degraded");
     assert_eq!(degraded.diagnostic.as_deref(), Some("peer unavailable"));
     assert_eq!(ledger.suppressed_heartbeat_count(), 0);
@@ -275,7 +275,7 @@ fn transport_loss_degrades_health_until_a_successful_transport_round() {
         transport_failures: Vec::new(),
     });
     ledger.observe(&state, &ReplicaEvent::HeartbeatTimeout, &local_only).expect("local event");
-    assert_eq!(ledger.aggregate_health(&state, false).expect("still degraded").status, "degraded");
+    assert_eq!(ledger.aggregate_health(&state, ProductionClaim::Denied).expect("still degraded").status, "degraded");
 
     let delivered = ReplicaExecutionOutcome::Applied(ExecutedReplicaTransition {
         next: state.clone(),
@@ -283,7 +283,7 @@ fn transport_loss_degrades_health_until_a_successful_transport_round() {
         transport_failures: Vec::new(),
     });
     ledger.observe(&state, &ReplicaEvent::HeartbeatTimeout, &delivered).expect("transport recovery");
-    let healthy = ledger.aggregate_health(&state, false).expect("recovered health");
+    let healthy = ledger.aggregate_health(&state, ProductionClaim::Denied).expect("recovered health");
     assert_eq!(healthy.status, "healthy");
     assert!(healthy.diagnostic.is_none());
     assert_ne!(healthy.evidence_ref, degraded.evidence_ref);

@@ -55,7 +55,7 @@ fn stage_artifact_or_builtin_ref(node: &super::super::JobNode) -> super::super::
         "map" | "filter" | "reduce" => super::super::facade::topology::builtin_stage_operation_ref(
             &super::super::runner::operators::stage_operation(&node.config)?.name,
         ),
-        other => Err(super::super::MoltenError::invalid_harness(format!("unsupported stage kind {other}"))),
+        other => Err(super::super::Failure::invalid_harness(format!("unsupported stage kind {other}"))),
     }
 }
 
@@ -63,7 +63,7 @@ fn stage_artifact_or_builtin_ref(node: &super::super::JobNode) -> super::super::
 /// artifact or built-in operation ref.
 fn stage_signature_ref(dag: &super::super::JobDag, node: &super::super::JobNode) -> super::super::Result<String> {
     if dag.version == super::super::SELECTED_SEQUENCE_PROFILE {
-        return super::super::selected_stage_signature(&super::super::selected_registry::selected_operation(node)?.0);
+        return super::super::stage_signature(&super::super::selected_registry::stage_operation(node)?.0);
     }
     stage_artifact_or_builtin_ref(node)
 }

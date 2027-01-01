@@ -172,9 +172,9 @@ pub struct ReconcileOutcome {
     pub status: Status,
     pub receipt: ExecutionReceipt,
     pub resource_refs: Vec<String>,
-    pub canonical_plan: super::super::CanonicalReplicationRecord,
-    pub canonical_status: super::super::CanonicalReplicationRecord,
-    pub canonical_receipt: super::super::CanonicalReplicationRecord,
+    pub canonical_plan: super::super::CanonicalMirrorEntry,
+    pub canonical_status: super::super::CanonicalMirrorEntry,
+    pub canonical_receipt: super::super::CanonicalMirrorEntry,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

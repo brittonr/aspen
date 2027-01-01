@@ -12,7 +12,7 @@ mod review;
 use crate::custody::*;
 
 fn scratch(name: &str) -> std::path::PathBuf {
-    crate::test_support::cleanup_stale_molten_temp_dirs();
+    crate::test_support::cleanup_stale_temp_dirs();
     let dir = std::env::temp_dir().join(format!("molten-{name}-{}", std::process::id()));
     if dir.exists() {
         std::fs::remove_dir_all(&dir).expect("remove stale parity dir");

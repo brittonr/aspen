@@ -6,7 +6,7 @@
 
 use super::super::*;
 
-type State = super::super::codec::state::NodeState;
+type State = super::super::codec::state::NodeSnapshot;
 type States = std::collections::BTreeMap<&'static str, State>;
 
 /// Whether `state` leads with its view resumed: an active shell's recovery marker committed and its
@@ -18,7 +18,7 @@ fn is_resumed(state: &State) -> bool {
     state.log.iter().any(|entry| entry.term == state.term && entry.is_committed)
 }
 
-impl super::super::cluster::Cluster {
+impl super::super::cluster::Ensemble {
     /// Campaign `leader` and wait until it leads a resumed view and every running follower
     /// follows that term (and, with a live fast path, installed its view). No timer fires on its
     /// own here, so the other running voters are first told that their minimum election timeout

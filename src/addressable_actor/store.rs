@@ -85,7 +85,7 @@ impl crate::coordination_delivery::store::CommitAdapter for Adapter {
     }
 
     fn error(code: &'static str, detail: impl Into<String>) -> PortError {
-        PortError::new(code, detail, false)
+        PortError::new(code, detail, OutcomeCertainty::Known)
     }
 }
 
@@ -122,13 +122,13 @@ impl ActorCommitPort for Local {
 }
 
 fn redb_error(error: impl std::fmt::Display) -> PortError {
-    PortError::new("actor-redb", error.to_string(), false)
+    PortError::new("actor-redb", error.to_string(), OutcomeCertainty::Known)
 }
 
 fn codec_error(error: impl std::fmt::Display) -> PortError {
-    PortError::new("actor-state-codec", error.to_string(), false)
+    PortError::new("actor-state-codec", error.to_string(), OutcomeCertainty::Known)
 }
 
 fn port_error(code: &'static str, detail: &'static str) -> PortError {
-    PortError::new(code, detail, false)
+    PortError::new(code, detail, OutcomeCertainty::Known)
 }

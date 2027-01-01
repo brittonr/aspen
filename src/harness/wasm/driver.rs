@@ -22,7 +22,7 @@ pub(super) type Suite = super::super::schema::Suite;
 pub(super) type AbiReceipt = super::super::schema::WasmAbiReceiptInput;
 pub(super) type ExecReceipt<'a> = super::super::schema::WasmExecutionReceiptInput<'a>;
 pub(super) type ModuleConfig = super::super::schema::WasmExecutorConfig;
-pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Failure = crate::failures::Failure;
 pub(super) type Result<T> = crate::failures::Result<T>;
 
 pub(super) fn validate_bound_request(hostcall_request: &PreservesValue, operation: &str) -> Result<()> {
@@ -101,7 +101,7 @@ pub fn execute_wasm_actor_step(input: &WasmActorStepInput<'_>) -> Result<Option<
     })?;
     let mut store = new_store(&compiled.engine, prepared.actor_id)?;
     let instance = linker.instantiate(&mut store, &compiled.module).map_err(|error| {
-        MoltenError::invalid_harness(format!(
+        Failure::invalid_harness(format!(
             "Wasm executor instantiation failed for actor {}; only declared molten:hostcall imports are linked and WASI is unavailable: {error}",
             prepared.actor_id
         ))
@@ -113,7 +113,7 @@ pub fn execute_wasm_actor_step(input: &WasmActorStepInput<'_>) -> Result<Option<
         instance
             .get_typed_func::<(), ()>(&mut store, &prepared.export)
             .map_err(|error| {
-                MoltenError::invalid_harness(format!(
+                Failure::invalid_harness(format!(
                     "Wasm executor actor {} missing required export {} for hostcall operation {}: {error}",
                     prepared.actor_id, prepared.export, prepared.operation
                 ))
@@ -121,14 +121,14 @@ pub fn execute_wasm_actor_step(input: &WasmActorStepInput<'_>) -> Result<Option<
             .call(&mut store, ())
             .map(|()| None)
             .map_err(|error| {
-                MoltenError::invalid_harness(format!(
+                Failure::invalid_harness(format!(
                     "Wasm executor actor {} export {} trapped while requesting hostcall {}: {error}",
                     prepared.actor_id, prepared.export, prepared.operation
                 ))
             })
     };
     if let Some(denied) = store.data().denied_hostcall.as_deref() {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "Wasm executor actor {} hostcall {denied} was denied before dispatch: step {} ({}) admits exactly one {} call",
             prepared.actor_id, input.sequence, input.step_ref, prepared.operation
         )));
@@ -136,10 +136,7 @@ pub fn execute_wasm_actor_step(input: &WasmActorStepInput<'_>) -> Result<Option<
     let abi_receipt = call_result?;
 
     let fuel_remaining = store.get_fuel().map_err(|error| {
-        MoltenError::invalid_harness(format!(
-            "Wasm executor fuel readback failed for actor {}: {error}",
-            prepared.actor_id
-        ))
+        Failure::invalid_harness(format!("Wasm executor fuel readback failed for actor {}: {error}", prepared.actor_id))
     })?;
     let hostcalls = store.data().hostcalls.clone();
     require_single_call(&hostcalls, &prepared, input.sequence, input.step_ref)?;
@@ -183,15 +180,13 @@ pub(super) struct LinkInput<'a> {
 pub(super) fn prepare<'a>(input: &WasmActorStepInput<'a>) -> Result<Option<Prepared<'a>>> {
     let actor_id = input.step.primary_actor();
     let Some(actor) = input.suite.actors.iter().find(|actor| actor.id == actor_id) else {
-        return Err(MoltenError::invalid_harness(format!("actor {actor_id} missing from executor registry")));
+        return Err(Failure::invalid_harness(format!("actor {actor_id} missing from executor registry")));
     };
     if actor.kind != ActorMode::Wasm {
         return Ok(None);
     }
     let Some(ActorConfig::Wasm(config)) = actor.executor.as_ref() else {
-        return Err(MoltenError::invalid_harness(format!(
-            "wasm actor {actor_id} missing Wasm executor preflight fixture"
-        )));
+        return Err(Failure::invalid_harness(format!("wasm actor {actor_id} missing Wasm executor preflight fixture")));
     };
 
     let operation = GateRequest::from_step(input.step).action.as_str().to_string();
@@ -217,9 +212,7 @@ pub(super) fn prepare<'a>(input: &WasmActorStepInput<'a>) -> Result<Option<Prepa
 pub(super) fn compile(actor_id: &str, bytes: &[u8]) -> Result<Compiled> {
     crate::wasm_component::classify_for_profile(crate::wasm_component::RequestedExecutionProfile::LegacyCoreV1, bytes)
         .map_err(|error| {
-            MoltenError::invalid_harness(format!(
-                "Wasm executor artifact profile mismatch for actor {actor_id}: {error}"
-            ))
+            Failure::invalid_harness(format!("Wasm executor artifact profile mismatch for actor {actor_id}: {error}"))
         })?;
     let mut engine_config = Config::new();
     engine_config.consume_fuel(true);
@@ -227,10 +220,10 @@ pub(super) fn compile(actor_id: &str, bytes: &[u8]) -> Result<Compiled> {
     // instead of whatever the host FPU produces.
     engine_config.cranelift_nan_canonicalization(true);
     let engine = Engine::new(&engine_config).map_err(|error| {
-        MoltenError::invalid_harness(format!("Wasm executor engine creation failed for actor {actor_id}: {error}"))
+        Failure::invalid_harness(format!("Wasm executor engine creation failed for actor {actor_id}: {error}"))
     })?;
     let module = Module::from_binary(&engine, bytes).map_err(|error| {
-        MoltenError::invalid_harness(format!(
+        Failure::invalid_harness(format!(
             "Wasm executor module for actor {actor_id} failed Wasmtime compilation; core-module execution is required and components remain fail-closed: {error}"
         ))
     })?;
@@ -239,7 +232,7 @@ pub(super) fn compile(actor_id: &str, bytes: &[u8]) -> Result<Compiled> {
 
 pub(super) fn link_imports(linker: &mut Linker<WasmExecutionState>, input: LinkInput<'_>) -> Result<()> {
     if input.decision_bytes.len() > WASM_ABI_MAX_HOSTCALL_BYTES {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "Wasm executor hostcall decision bytes for actor {} exceed molten.wasm.abi.v1 limit",
             input.actor_id
         )));
@@ -262,7 +255,7 @@ pub(super) fn link_imports(linker: &mut Linker<WasmExecutionState>, input: LinkI
                     },
                 )
                 .map_err(|error| {
-                    MoltenError::invalid_harness(format!(
+                    Failure::invalid_harness(format!(
                         "Wasm executor hostcall linker setup failed for actor {}: {error}",
                         input.actor_id
                     ))
@@ -277,7 +270,7 @@ pub(super) fn link_imports(linker: &mut Linker<WasmExecutionState>, input: LinkI
                     },
                 )
                 .map_err(|error| {
-                    MoltenError::invalid_harness(format!(
+                    Failure::invalid_harness(format!(
                         "Wasm executor hostcall linker setup failed for actor {}: {error}",
                         input.actor_id
                     ))

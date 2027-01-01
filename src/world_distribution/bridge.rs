@@ -4,17 +4,17 @@ use crate::dag_sync::DagContentVerificationPort;
 use crate::dag_sync::DagTransportPort;
 
 #[derive(Debug, Default)]
-struct BridgeState {
+struct RelayState {
     actions: std::collections::BTreeMap<String, Vec<molten_core::content_replication::Action>>,
     envelopes: std::collections::BTreeMap<String, crate::content_replication::TransferEnvelope>,
 }
 
 #[derive(Debug, Clone)]
-pub struct WorldReplicationBridge {
-    state: std::rc::Rc<std::cell::RefCell<BridgeState>>,
+pub struct ReplicationRelay {
+    state: std::rc::Rc<std::cell::RefCell<RelayState>>,
 }
 
-impl WorldReplicationBridge {
+impl ReplicationRelay {
     pub fn new(plan: &molten_core::world_distribution::ReplicaReplicationPlan) -> crate::failures::Result<Self> {
         let mut actions = std::collections::BTreeMap::<String, Vec<molten_core::content_replication::Action>>::new();
         for action in transferable_actions(&plan.shared_plan) {
@@ -29,38 +29,38 @@ impl WorldReplicationBridge {
             ));
         }
         Ok(Self {
-            state: std::rc::Rc::new(std::cell::RefCell::new(BridgeState {
+            state: std::rc::Rc::new(std::cell::RefCell::new(RelayState {
                 actions,
                 envelopes: std::collections::BTreeMap::new(),
             })),
         })
     }
 
-    pub fn transport<'a, T>(&self, inner: &'a mut T) -> WorldReplicationTransport<'a, T>
+    pub fn transport<'a, T>(&self, inner: &'a mut T) -> RelayTransport<'a, T>
     where T: TransportPort {
-        WorldReplicationTransport {
+        RelayTransport {
             state: std::rc::Rc::clone(&self.state),
             inner,
         }
     }
 
-    pub fn verification<'a, C>(&self, inner: &'a mut C) -> WorldReplicationVerification<'a, C>
+    pub fn verification<'a, C>(&self, inner: &'a mut C) -> RelayVerification<'a, C>
     where C: ContentPort {
-        WorldReplicationVerification {
+        RelayVerification {
             state: std::rc::Rc::clone(&self.state),
             inner,
         }
     }
 }
 
-pub struct WorldReplicationTransport<'a, T>
+pub struct RelayTransport<'a, T>
 where T: TransportPort
 {
-    state: std::rc::Rc<std::cell::RefCell<BridgeState>>,
+    state: std::rc::Rc<std::cell::RefCell<RelayState>>,
     inner: &'a mut T,
 }
 
-impl<T> DagTransportPort for WorldReplicationTransport<'_, T>
+impl<T> DagTransportPort for RelayTransport<'_, T>
 where T: TransportPort
 {
     fn request(
@@ -91,14 +91,14 @@ where T: TransportPort
     }
 }
 
-pub struct WorldReplicationVerification<'a, C>
+pub struct RelayVerification<'a, C>
 where C: ContentPort
 {
-    state: std::rc::Rc<std::cell::RefCell<BridgeState>>,
+    state: std::rc::Rc<std::cell::RefCell<RelayState>>,
     inner: &'a mut C,
 }
 
-impl<C> DagContentVerificationPort for WorldReplicationVerification<'_, C>
+impl<C> DagContentVerificationPort for RelayVerification<'_, C>
 where C: ContentPort
 {
     fn verify(
@@ -146,7 +146,7 @@ fn transferable_actions(
 }
 
 fn select_action<'a>(
-    state: &'a BridgeState,
+    state: &'a RelayState,
     request: &molten_core::dag_sync::GraphFetchRequest,
 ) -> crate::failures::Result<&'a molten_core::content_replication::Action> {
     let candidates = state.actions.get(request.object_ref.as_str()).ok_or_else(|| {
@@ -161,7 +161,7 @@ fn select_action<'a>(
 }
 
 fn select_action_for_transfer<'a>(
-    state: &'a BridgeState,
+    state: &'a RelayState,
     transfer: &crate::content_replication::TransferEnvelope,
 ) -> crate::failures::Result<&'a molten_core::content_replication::Action> {
     state

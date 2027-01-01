@@ -110,7 +110,7 @@ pub(crate) fn run_traceability_command(command: TraceabilityCommand) -> Outcome<
             out,
             summary_out,
             readback_out,
-        } => run_scan(ScanInput {
+        } => run_workspace_check(ScanInput {
             root,
             changed_only,
             requirements,

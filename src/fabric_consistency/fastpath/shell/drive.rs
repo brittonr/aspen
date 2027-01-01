@@ -10,7 +10,7 @@ type State = crate::fabric_consistency::raft::ReplicaState;
 const MAX_EFFECT_ROUNDS: usize = 64;
 const MAX_FRAMES_PER_STEP: usize = 256;
 
-impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBuffer> super::FastPathService<T, R, B> {
+impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBuffer> super::FastPathRuntime<T, R, B> {
     /// One bounded turn of the service. An error is a failed shell: its supervisor stops it and
     /// the service carries on as the original path. The routing port first moves to the time
     /// port's current tick, so every routing decision of the turn judges staleness at now.
@@ -29,8 +29,8 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
                     active.node.on_frame(frame)?;
                 }
                 let state = replica.base_state();
-                let observed = super::observe_base(state, active.node.observed_index());
-                active.node.observe_base(&observed)?;
+                let observed = super::observe_origin(state, active.node.observed_index());
+                active.node.observe_origin(&observed)?;
                 self.base_index = state.commit_index;
                 self.base_term = state.current_term;
             }
@@ -69,7 +69,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
                 self.resolve(&request_ref, Outcome::Denied);
                 continue;
             }
-            let proposal = super::BaseProposal {
+            let proposal = super::OriginProposal {
                 request_ref: request_ref.clone(),
                 command_ref: operation.command_ref,
                 command_schema_ref: command.command_schema_ref,
@@ -131,7 +131,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
         let is_healthy = node.fault().is_none() && !node.is_order_broken();
         let bound = node.config().resources.max_inflight_fast_attempts;
         let inflight = super::capped_inflight(node.inflight_attempts(), bound);
-        let observations = self.telemetry.sample(is_healthy, inflight, bound);
+        let observations = self.telemetry.sample(super::SampleHealth::from(is_healthy), inflight, bound);
         if !observations.is_empty() {
             active.node.observe_telemetry(self.telemetry.tick(), &observations);
         }
@@ -151,31 +151,31 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
 
     async fn execute<P: super::BaseReplica>(
         &mut self,
-        effect: super::NodeEffect,
+        effect: super::FastPathEffect,
         replica: &mut P,
     ) -> crate::failures::Result<()> {
         match effect {
-            super::NodeEffect::Send(frame) => {
+            super::FastPathEffect::Send(frame) => {
                 if let Some(active) = self.active.as_mut()
                     && active.transport.send_frame(&frame).await.is_err()
                 {
                     active.send_failures = active.send_failures.saturating_add(1);
                 }
             }
-            super::NodeEffect::Propose(proposal) => {
+            super::FastPathEffect::Propose(proposal) => {
                 let receipt = replica.propose_base(&proposal).await;
                 if let Some(active) = self.active.as_mut() {
                     active.node.on_proposal_receipt(&proposal.request_ref, receipt);
                 }
             }
-            super::NodeEffect::Deliver(delivery) => {
+            super::FastPathEffect::Deliver(delivery) => {
                 let request_ref = super::request_ref(&delivery.operation)?;
                 self.resolve(&request_ref, delivery.outcome);
             }
-            super::NodeEffect::Evidence(payload) => {
+            super::FastPathEffect::Evidence(payload) => {
                 self.ledger.append(*payload)?;
             }
-            super::NodeEffect::Observed(observation) => self.route_measured(&observation),
+            super::FastPathEffect::Observed(observation) => self.route_measured(&observation),
         }
         Ok(())
     }

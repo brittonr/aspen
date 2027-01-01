@@ -94,7 +94,7 @@ pub(in super::super) fn gc_flow(
         profile: crate::custody::CandidateBundleExportProfile::Public,
     })?;
     let profile_value = crate::codec::parse_text(
-        &std::fs::read_to_string(input.bundle_dir.join("bundle-profile.preserves")).map_err(MoltenError::from)?,
+        &std::fs::read_to_string(input.bundle_dir.join("bundle-profile.preserves")).map_err(Failure::from)?,
     )?;
     let profile = crate::custody::parse_candidate_bundle_profile(&profile_value)?;
     let verify = crate::custody::verify_candidate_bundle(crate::custody::CandidateBundleVerifyInput {

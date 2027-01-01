@@ -1,12 +1,12 @@
 use super::*;
 
-/// Transport port used by [`VerifiedReplicationRunner`] to fetch or push raw chunk bytes.
+/// Transport port used by [`VerifiedTransferExecutor`] to fetch or push raw chunk bytes.
 pub trait ChunkPeerTransport {
     fn pull_chunk(&mut self, peer_id: &str, chunk_ref: &str) -> crate::failures::Result<Vec<u8>>;
     fn push_chunk(&mut self, peer_id: &str, chunk_ref: &str, bytes: &[u8]) -> crate::failures::Result<()>;
 }
 
-/// Execution summary emitted by [`VerifiedReplicationRunner`].
+/// Execution summary emitted by [`VerifiedTransferExecutor`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransferExecutionReport {
     pub direction: TransferDirection,
@@ -16,12 +16,12 @@ pub struct TransferExecutionReport {
     pub rejections: Vec<TransferRejection>,
 }
 
-/// Imperative runner executing [`TransferCoordinatorState`] plans against a capability-rooted
+/// Imperative executor running [`TransferPlanTracker`] plans against a capability-rooted
 /// [`crate::blocks::PersistentBlobStore`] and a multi-peer [`ChunkPeerTransport`].
 #[derive(Debug, Clone, Copy, Default)]
-pub struct VerifiedReplicationRunner;
+pub struct VerifiedTransferExecutor;
 
-impl VerifiedReplicationRunner {
+impl VerifiedTransferExecutor {
     /// Pull all missing chunks in `desired` from `peer_inventories` into `local_store`.
     ///
     /// Deduplicates already-present verified BLAKE3 chunks, verifies every received chunk against
@@ -47,13 +47,8 @@ impl VerifiedReplicationRunner {
             }
         }
 
-        let mut state = TransferCoordinatorState::plan(
-            TransferDirection::Pull,
-            config,
-            desired,
-            &already_present,
-            peer_inventories,
-        )?;
+        let mut state =
+            TransferPlanTracker::plan(TransferDirection::Pull, config, desired, &already_present, peer_inventories)?;
         let mut peer_assignments: std::collections::BTreeMap<String, Vec<String>> = std::collections::BTreeMap::new();
 
         while let Some((chunk_ref, peer_id)) =
@@ -156,12 +151,12 @@ impl VerifiedReplicationRunner {
     /// duplicate chunks fail-closed.
     pub fn ingest_pushed_chunk(
         &self,
-        state: &mut TransferCoordinatorState,
+        state: &mut TransferPlanTracker,
         local_store: &crate::blocks::PersistentBlobStore,
         peer_id: &str,
         chunk_ref: &str,
         bytes: &[u8],
-    ) -> crate::failures::Result<CoordinatorDecision> {
+    ) -> crate::failures::Result<TransferDecision> {
         let byte_len = u64::try_from(bytes.len())
             .map_err(|_| crate::failures::Failure::invalid_harness("pushed chunk length does not fit u64"))?;
         let observed_ref = if bytes.len() <= state.config().max_chunk_bytes {
@@ -187,7 +182,7 @@ impl VerifiedReplicationRunner {
 }
 
 struct PullStep<'a> {
-    state: &'a mut TransferCoordinatorState,
+    state: &'a mut TransferPlanTracker,
     local_store: &'a crate::blocks::PersistentBlobStore,
     max_chunk_bytes: usize,
     transport: &'a mut dyn ChunkPeerTransport,
@@ -198,7 +193,7 @@ fn pull_one_chunk(step: &mut PullStep<'_>, peer_id: &str, chunk_ref: &str) -> cr
     let bytes = match step.transport.pull_chunk(peer_id, chunk_ref) {
         Ok(bytes) => bytes,
         Err(error) => {
-            if let CoordinatorDecision::UnrecoverableChunk { .. } = step.state.on_peer_failure(peer_id, chunk_ref) {
+            if let TransferDecision::UnrecoverableChunk { .. } = step.state.on_peer_failure(peer_id, chunk_ref) {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "pull exhausted all peers for chunk {chunk_ref}: {error}"
                 )));
@@ -221,7 +216,7 @@ fn pull_one_chunk(step: &mut PullStep<'_>, peer_id: &str, chunk_ref: &str) -> cr
         }
         Err(reason) => {
             let _decision = step.state.record_rejected_chunk(peer_id, chunk_ref, reason);
-            if let CoordinatorDecision::UnrecoverableChunk { .. } = step.state.on_peer_failure(peer_id, chunk_ref) {
+            if let TransferDecision::UnrecoverableChunk { .. } = step.state.on_peer_failure(peer_id, chunk_ref) {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "pull failed closed for chunk {chunk_ref} from peer {peer_id}: {reason:?}"
                 )));

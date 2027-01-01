@@ -1,7 +1,7 @@
 use crate::tests::*;
 
 #[test]
-fn cli_chain_publish_fetch_commands_work() {
+fn chain_publish_fetch_commands_work() {
     let dir = temp_dir("chain-cli");
     let fixture = chain_publish_fixture(&dir);
     let bundle_ref = publish_chain_segment(&dir, &fixture);

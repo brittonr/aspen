@@ -66,9 +66,9 @@ fn shell_node(node: &molten_job_dag_core::graph::StageNode) -> super::super::Res
 
 fn admit_selected(input: molten_job_dag_core::graph::SequenceAdmissionInput<'_>) -> super::super::Result<()> {
     let nodes = input.nodes.iter().map(shell_node).collect::<super::super::Result<Vec<_>>>()?;
-    super::super::selected_registry::admission::validate_selected_graph(&nodes, input.edges, input.output_roots)?;
+    super::super::selected_registry::admission::validate_graph(&nodes, input.edges, input.output_roots)?;
     let nodes_field = super::super::bridge::convert::shell(input.nodes_field.clone())?;
-    super::super::selected_registry::admission::validate_selected_port_metadata(&nodes_field)
+    super::super::selected_registry::admission::validate_port_metadata(&nodes_field)
 }
 
 impl molten_job_dag_core::graph::SequenceAdmission for SelectedRegistry {

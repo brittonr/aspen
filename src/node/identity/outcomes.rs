@@ -3,12 +3,12 @@ use super::*;
 pub fn parse_bootstrap_handshake(value: &IoValue) -> Result<BootstrapHandshake> {
     let fields = value
         .collect_simple_record("node-identity-bootstrap-v1", Some(5))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <node-identity-bootstrap-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <node-identity-bootstrap-v1 ...>"))?;
     require_schema(&fields[0], crate::codec::NODE_IDENTITY_BOOTSTRAP_SCHEMA, "node identity bootstrap schema")?;
     let node = value_to_iovalue(&fields[1]);
     let node_fields = node
         .collect_simple_record("node", Some(3))
-        .ok_or_else(|| MoltenError::invalid_harness("node bootstrap missing node field"))?;
+        .ok_or_else(|| Failure::invalid_harness("node bootstrap missing node field"))?;
     let checks = parse_checks(&fields[4])?;
     require_check(&checks, "join-admission-still-required")?;
     Ok(BootstrapHandshake {
@@ -86,12 +86,12 @@ pub(super) fn source_denial_checks(key_source_class: &str) -> Vec<&'static str> 
 
 pub(super) fn finish_resolution(input: ResolutionInput<'_>) -> Result<Resolution> {
     if input.secret_record.is_empty() {
-        return Err(MoltenError::invalid_harness("node endpoint key record must not be empty"));
+        return Err(Failure::invalid_harness("node endpoint key record must not be empty"));
     }
     let existing_endpoint = match input.root.observe_file(input.endpoint_path)? {
         crate::node_state::FileObservation::Missing => None,
         crate::node_state::FileObservation::NonRegular(kind) => {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "node endpoint identity leaf must be a regular file, got {kind:?}"
             )));
         }
@@ -99,7 +99,7 @@ pub(super) fn finish_resolution(input: ResolutionInput<'_>) -> Result<Resolution
             let bytes = file.read_bounded(crate::node_state::MAX_NODE_SECRET_BYTES)?;
             Some(
                 String::from_utf8(bytes)
-                    .map_err(|error| MoltenError::invalid_harness(format!("node endpoint id is not UTF-8: {error}")))?
+                    .map_err(|error| Failure::invalid_harness(format!("node endpoint id is not UTF-8: {error}")))?
                     .trim()
                     .to_string(),
             )

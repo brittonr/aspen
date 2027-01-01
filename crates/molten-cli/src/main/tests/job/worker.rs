@@ -58,8 +58,8 @@ impl JobSenderSource {
 
 pub(super) fn exercise_job_worker(setup: &JobSetup, sync: &JobSync, admission: &JobAdmission) {
     let worker_request = setup.dir.join("job-worker-request.preserves");
-    let peer_bootstrap_ref = cli_synthetic_ref("job-worker-peer-bootstrap").expect("peer bootstrap");
-    let identity_ref = cli_synthetic_ref("job-worker-node-identity").expect("node identity");
+    let peer_bootstrap_ref = synthetic_ref("job-worker-peer-bootstrap").expect("peer bootstrap");
+    let identity_ref = synthetic_ref("job-worker-node-identity").expect("node identity");
     run_job_command(JobCommand::WorkerRequest(cli_job::command::worker::Request {
         admission_receipt: admission.admit_loopback_receipt.clone(),
         execution_request: admission.worker_execution_request.clone(),
@@ -133,7 +133,7 @@ fn exercise_job_worker_schedule(
         source: source.args(),
         coordination_authority_refs: vec![sync.context_ref.clone()],
         coordination_resource_refs: sync.worker_resource_refs.clone(),
-        coordination_policy_refs: vec![cli_synthetic_ref("job-worker-schedule-policy").expect("schedule policy")],
+        coordination_policy_refs: vec![synthetic_ref("job-worker-schedule-policy").expect("schedule policy")],
         ledger: Some(setup.ledger_root.clone()),
         out: schedule_out.clone(),
     }))

@@ -32,7 +32,7 @@ fn find(command: Command) -> Outcome<()> {
     else {
         return Err(wrong_handler("find"));
     };
-    let query = rewrite_query(super::params::QueryCliInput {
+    let query = rewrite_query(super::params::QueryRequest {
         pattern_kind,
         pattern,
         artifact_kinds,
@@ -70,7 +70,7 @@ fn preview(command: Command) -> Outcome<()> {
     else {
         return Err(wrong_handler("preview"));
     };
-    let input = rewrite_plan_input(super::params::PlanCliInput {
+    let input = rewrite_plan_input(super::params::PlanRequest {
         from,
         to,
         artifact_kinds,
@@ -117,7 +117,7 @@ fn apply(command: Command) -> Outcome<()> {
     else {
         return Err(wrong_handler("apply"));
     };
-    let input = rewrite_plan_input(super::params::PlanCliInput {
+    let input = rewrite_plan_input(super::params::PlanRequest {
         from,
         to,
         artifact_kinds,
@@ -166,21 +166,21 @@ fn show(artifact: FilePath) -> Outcome<()> {
     Ok(())
 }
 
-fn rewrite_query(input: super::params::QueryCliInput) -> Outcome<molten::transforms::RewriteQueryInput> {
+fn rewrite_query(input: super::params::QueryRequest) -> Outcome<molten::transforms::RewriteQueryInput> {
     Ok(molten::transforms::RewriteQueryInput {
         artifact_kinds: input.artifact_kinds,
         root_refs: input.root_refs,
         include_dependencies: input.dependency_inclusion_enabled,
-        pattern: cli_rewrite_pattern(&input.pattern_kind, &input.pattern)?,
-        policy_refs: vec![cli_rewrite_ref("query-policy", &input.pattern_kind)?],
-        capability_refs: vec![cli_rewrite_ref("query-capability", &input.pattern_kind)?],
+        pattern: parse_rewrite_pattern(&input.pattern_kind, &input.pattern)?,
+        policy_refs: vec![build_rewrite_ref("query-policy", &input.pattern_kind)?],
+        capability_refs: vec![build_rewrite_ref("query-capability", &input.pattern_kind)?],
         hidden_refs: input.hidden_refs,
     })
 }
 
-fn rewrite_plan_input(input: super::params::PlanCliInput) -> Outcome<molten::transforms::RewritePlanInput> {
+fn rewrite_plan_input(input: super::params::PlanRequest) -> Outcome<molten::transforms::RewritePlanInput> {
     Ok(molten::transforms::RewritePlanInput {
-        query: rewrite_query(super::params::QueryCliInput {
+        query: rewrite_query(super::params::QueryRequest {
             pattern_kind: "string-equals".to_string(),
             pattern: input.from.clone(),
             artifact_kinds: input.artifact_kinds,
@@ -192,15 +192,15 @@ fn rewrite_plan_input(input: super::params::PlanCliInput) -> Outcome<molten::tra
             from: input.from.clone(),
             to: input.to,
         },
-        planner_ref: cli_rewrite_ref("planner", &input.from)?,
-        policy_refs: vec![cli_rewrite_ref("plan-policy", &input.from)?],
-        capability_refs: vec![cli_rewrite_ref("plan-capability", &input.from)?],
-        transcript_refs: vec![cli_rewrite_ref("transcript", &input.from)?],
-        schema_migration_recipe_refs: vec![cli_rewrite_ref("schema-migration", &input.from)?],
+        planner_ref: build_rewrite_ref("planner", &input.from)?,
+        policy_refs: vec![build_rewrite_ref("plan-policy", &input.from)?],
+        capability_refs: vec![build_rewrite_ref("plan-capability", &input.from)?],
+        transcript_refs: vec![build_rewrite_ref("transcript", &input.from)?],
+        schema_migration_recipe_refs: vec![build_rewrite_ref("schema-migration", &input.from)?],
     })
 }
 
-fn cli_rewrite_pattern(kind: &str, pattern: &str) -> Outcome<molten::transforms::RewritePattern> {
+fn parse_rewrite_pattern(kind: &str, pattern: &str) -> Outcome<molten::transforms::RewritePattern> {
     match kind {
         "any" => Ok(molten::transforms::RewritePattern::Any),
         "artifact-kind" => Ok(molten::transforms::RewritePattern::ArtifactKind(pattern.to_string())),
@@ -216,7 +216,7 @@ fn cli_rewrite_pattern(kind: &str, pattern: &str) -> Outcome<molten::transforms:
     }
 }
 
-fn cli_rewrite_ref(kind: &str, label: &str) -> Outcome<String> {
+fn build_rewrite_ref(kind: &str, label: &str) -> Outcome<String> {
     molten::transforms::default_local_ref(kind, label)
 }
 

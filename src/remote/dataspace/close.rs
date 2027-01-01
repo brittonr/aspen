@@ -21,7 +21,7 @@ pub fn close_remote_session(
 ) -> Result<ClosedRemoteSession> {
     let session = sessions
         .session(session_ref)
-        .ok_or_else(|| MoltenError::invalid_harness(format!("unknown remote dataspace session {session_ref}")))?
+        .ok_or_else(|| Failure::invalid_harness(format!("unknown remote dataspace session {session_ref}")))?
         .clone();
     let owner = session.owner.clone();
     let before = state.snapshot();
@@ -108,7 +108,7 @@ pub fn replay_delivery_log_for_session(
     log: &DeliveryLog,
 ) -> Result<SessionReplayOutcome> {
     if !log.replayable {
-        return Err(MoltenError::invalid_harness(
+        return Err(Failure::invalid_harness(
             "remote dataspace delivery log is non-replayable and cannot satisfy deterministic replay",
         ));
     }

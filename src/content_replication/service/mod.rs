@@ -110,7 +110,7 @@ pub fn reconcile(
     mut ports: ReconcilePorts<'_>,
 ) -> crate::failures::Result<ReconcileOutcome> {
     require_active(&instance)?;
-    let facts = observe_current_facts(&instance.manifest, FactPorts {
+    let facts = observe_snapshot(&instance.manifest, FactPorts {
         authority_port: &mut *ports.authority,
         identity_port: &mut *ports.identity,
         membership_port: &mut *ports.membership,
@@ -138,9 +138,9 @@ pub fn reconcile(
     // publication. The requirement is the profile's replica policy, and the
     // receipt binds the content, the operation, the receivers, the retention
     // generation, the placement epoch, and the storage guarantee.
-    let eligibility = publication_eligibility(&instance.manifest, &plan, &observed_inventory, &execution.operations)?;
+    let eligibility = evaluate_publication_gate(&instance.manifest, &plan, &observed_inventory, &execution.operations)?;
     evidence_refs.extend(eligibility.iter().map(|receipt| receipt.receipt_ref.clone()));
-    let ExecutionResult {
+    let DispatchOutcome {
         operations,
         durable,
         observations,
@@ -184,12 +184,12 @@ struct Planning {
 /// Plan the reconciliation over the current facts and the observed inventory.
 fn plan_reconciliation(
     manifest: &Manifest,
-    facts: &CurrentFacts,
+    facts: &ObservedSnapshot,
     ports: &mut ReconcilePorts<'_>,
 ) -> crate::failures::Result<Planning> {
     let inventory = ports.content.inventory(manifest)?;
     let observed_inventory = inventory.clone();
-    let repair_plan = plan_closure(&closure_repair_input(manifest, &inventory)).map_err(|issue| {
+    let repair_plan = plan_closure(&closure_plan_input(manifest, &inventory)).map_err(|issue| {
         crate::failures::Failure::invalid_harness(format!("closure repair planning denied: {issue:?}"))
     })?;
     let history = ports.durable.load_history(manifest)?;
@@ -231,7 +231,7 @@ fn publish_status_and_receipt(
     operations: Vec<PriorOperation>,
     ports: PublicationPorts<'_>,
     evidence_refs: Vec<String>,
-) -> crate::failures::Result<(Status, CanonicalReplicationRecord, ExecutionReceipt, CanonicalReplicationRecord)> {
+) -> crate::failures::Result<(Status, CanonicalMirrorEntry, ExecutionReceipt, CanonicalMirrorEntry)> {
     let status = molten_core::content_replication::status(plan, &operations);
     let canonical_status = canonical_status(&status)?;
     let durable_status_ref = ports.durable.store_status(&canonical_status)?;
@@ -242,7 +242,7 @@ fn publish_status_and_receipt(
     evidence_refs.push(canonical_status.record_ref.clone());
     evidence_refs.sort();
     evidence_refs.dedup();
-    let receipt = execution_receipt(ReceiptInput {
+    let receipt = build_receipt(ReceiptInput {
         instance,
         plan,
         status: &status,

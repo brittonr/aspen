@@ -168,7 +168,7 @@ fn idempotent_apply_handles_repeat_and_conflict() {
     let log = delivery_log_with_idempotency_receipts(
         std::slice::from_ref(&delivery),
         std::slice::from_ref(&first.idempotency_receipt_value),
-        true,
+        Replayability::Replayable,
     )
     .expect("idempotent delivery log");
     assert!(crate::codec::to_text(&log.value).expect("log text").contains("idempotency-receipt"));
@@ -223,7 +223,7 @@ fn recorded_delivery_log_replays_without_live_transport() {
     .expect("envelope");
     publish_local_gossip(&root, &envelope, "peer:a", None).expect("publish");
     let delivery = deliver_local_gossip(&root, "services", &envelope.envelope_ref, "peer:b").expect("deliver");
-    let log = delivery_log(std::slice::from_ref(&delivery), true).expect("delivery log");
+    let log = delivery_log(std::slice::from_ref(&delivery), Replayability::Replayable).expect("delivery log");
     assert_eq!(crate::journal::artifact_kind(&log.value), "remote-dataspace-delivery-log");
     std::fs::remove_dir_all(root.join("gossip")).expect("remove live transport bytes");
     let mut observed_state = RuntimeState::new(REPLAY_SEED);
@@ -235,7 +235,8 @@ fn recorded_delivery_log_replays_without_live_transport() {
     assert_eq!(replay_state.snapshot().snapshot_ref(), observed_state_ref);
     assert!(replayed_events.iter().any(|event| matches!(event, RuntimeEvent::AssertionCommitted { .. })));
 
-    let non_replayable = delivery_log(std::slice::from_ref(&delivery), false).expect("non replayable log");
+    let non_replayable =
+        delivery_log(std::slice::from_ref(&delivery), Replayability::NonReplayable).expect("non replayable log");
     let error = replay_delivery_log(&mut RuntimeState::new(REPLAY_SEED), &non_replayable)
         .expect_err("non replayable live run excluded");
     assert!(error.to_string().contains("non-replayable"));
@@ -244,21 +245,21 @@ fn recorded_delivery_log_replays_without_live_transport() {
     let tampered = delivery_log_with_idempotency_receipts(
         std::slice::from_ref(&delivery),
         std::slice::from_ref(&mismatched_receipt),
-        true,
+        Replayability::Replayable,
     )
     .expect_err("mismatched idempotency receipt fails closed");
     assert!(tampered.to_string().contains("operation ref mismatch"));
     let missing_receipt = delivery_log_with_idempotency_receipts(
         std::slice::from_ref(&delivery),
         &[mismatched_receipt, fake_ref_value("extra-receipt")],
-        true,
+        Replayability::Replayable,
     )
     .expect_err("extra idempotency receipt fails closed");
     assert!(missing_receipt.to_string().contains("receipt count must match delivery count"));
     let missing_prior = delivery_log_with_idempotency_receipts(
         std::slice::from_ref(&delivery),
         std::slice::from_ref(&duplicate_receipt_without_prior(&delivery)),
-        true,
+        Replayability::Replayable,
     )
     .expect_err("duplicate receipt without prior fails closed");
     assert!(missing_prior.to_string().contains("missing prior receipt"));

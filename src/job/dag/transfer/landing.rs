@@ -144,14 +144,14 @@ fn install_candidate(
         capability_refs,
     })?;
     if installed.decision != "pass" || installed.artifact_ref != artifact_ref {
-        return Err(super::super::MoltenError::invalid_harness(format!(
+        return Err(super::super::Failure::invalid_harness(format!(
             "job sync install mismatch for {}: decision={} installed={}",
             artifact_ref, installed.decision, installed.artifact_ref
         )));
     }
     let target = crate::objects::read_artifact(target_registry, &artifact_ref)?;
     if target.value != source.value {
-        return Err(super::super::MoltenError::invalid_harness(format!(
+        return Err(super::super::Failure::invalid_harness(format!(
             "job sync target artifact {artifact_ref} differs from source"
         )));
     }

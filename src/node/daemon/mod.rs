@@ -31,8 +31,6 @@ mod wire;
 
 #[path = "../source-binding/mod.rs"]
 mod origin;
-pub use origin::AttestationInput;
-pub use origin::AttestationVerification;
 pub use origin::AuthenticatedGate;
 pub use origin::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
 pub use origin::DEV_CI_LMS_PUBKEY_BLAKE3_HEX;
@@ -84,6 +82,8 @@ pub use origin::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
 pub use origin::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
 pub use origin::TrustDigestInputs;
 pub use origin::TrustedSourceGatePubkeysFile;
+pub use origin::VerificationEvidence;
+pub use origin::VerificationInput;
 pub use origin::authenticated_gate_with_root;
 pub use origin::canonical_signing_message;
 pub use origin::gate_validation_with_root;
@@ -105,7 +105,7 @@ pub use origin::start_runtime_with_root;
 pub use origin::validate_fleet_tcb_pins_bytes;
 pub use origin::validate_npkg_v3_bytes;
 pub use origin::verify_selected_node_output_with_root;
-pub use origin::verify_source_attestation;
+pub use origin::verify_source_evidence;
 
 #[cfg(test)]
 #[path = "protocol/parity.rs"]

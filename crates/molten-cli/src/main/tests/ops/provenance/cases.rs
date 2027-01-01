@@ -1,9 +1,9 @@
 use crate::tests::*;
 
 #[test]
-fn cli_provenance_commands_work() {
+fn provenance_commands_work() {
     let dir = temp_dir("provenance-cli");
-    let artifact_ref = cli_synthetic_ref("provenance-artifact").expect("artifact ref");
+    let artifact_ref = synthetic_ref("provenance-artifact").expect("artifact ref");
     reviewed_provenance_passes(&dir, &artifact_ref);
     sandbox_provenance_denies(&dir);
     let build = write_and_verify_build_record(&dir, &artifact_ref);
@@ -34,19 +34,19 @@ fn reviewed_provenance_passes(dir: &Path, artifact_ref: &str) {
 }
 
 fn sandbox_provenance_denies(dir: &Path) {
-    let sandbox_ref = cli_synthetic_ref("provenance-sandbox-artifact").expect("sandbox ref");
+    let sandbox_ref = synthetic_ref("provenance-sandbox-artifact").expect("sandbox ref");
     let sandbox_out = dir.join("sandbox.preserves");
     run_provenance_command(ProvenanceCommand::Record {
         artifact_ref: sandbox_ref.clone(),
         trust_state: molten::lineage_meta::TRUST_STATE_SANDBOX_ONLY.to_string(),
-        source_refs: vec![cli_synthetic_ref("provenance-source").expect("source ref")],
-        dependency_closure_ref: cli_synthetic_ref("provenance-deps").expect("deps ref"),
-        toolchain_refs: vec![cli_synthetic_ref("provenance-toolchain").expect("toolchain ref")],
-        builder_ref: cli_synthetic_ref("provenance-builder").expect("builder ref"),
+        source_refs: vec![synthetic_ref("provenance-source").expect("source ref")],
+        dependency_closure_ref: synthetic_ref("provenance-deps").expect("deps ref"),
+        toolchain_refs: vec![synthetic_ref("provenance-toolchain").expect("toolchain ref")],
+        builder_ref: synthetic_ref("provenance-builder").expect("builder ref"),
         review_refs: Vec::new(),
         test_refs: Vec::new(),
         source_gate_refs: Vec::new(),
-        policy_refs: vec![cli_synthetic_ref("provenance-policy").expect("policy ref")],
+        policy_refs: vec![synthetic_ref("provenance-policy").expect("policy ref")],
         build_record_refs: Vec::new(),
         out: Some(sandbox_out.clone()),
     })
@@ -60,14 +60,14 @@ fn write_and_verify_build_record(dir: &Path, artifact_ref: &str) -> ProvenanceBu
     let build_record = dir.join("build-record.preserves");
     run_provenance_command(ProvenanceCommand::BuildRecord {
         expected_artifact_ref: artifact_ref.to_string(),
-        source_refs: vec![cli_synthetic_ref("provenance-build-source").expect("build source ref")],
-        dependency_closure_ref: cli_synthetic_ref("provenance-build-deps").expect("build deps ref"),
-        toolchain_refs: vec![cli_synthetic_ref("provenance-build-toolchain").expect("build toolchain ref")],
+        source_refs: vec![synthetic_ref("provenance-build-source").expect("build source ref")],
+        dependency_closure_ref: synthetic_ref("provenance-build-deps").expect("build deps ref"),
+        toolchain_refs: vec![synthetic_ref("provenance-build-toolchain").expect("build toolchain ref")],
         build_params: vec!["target=x86_64-linux".to_string()],
-        builder_ref: cli_synthetic_ref("provenance-build-builder").expect("build builder ref"),
-        nix_derivation_refs: vec![cli_synthetic_ref("provenance-build-derivation").expect("build derivation ref")],
-        policy_refs: vec![cli_synthetic_ref("provenance-build-policy").expect("build policy ref")],
-        evidence_refs: vec![cli_synthetic_ref("provenance-build-evidence").expect("build evidence ref")],
+        builder_ref: synthetic_ref("provenance-build-builder").expect("build builder ref"),
+        nix_derivation_refs: vec![synthetic_ref("provenance-build-derivation").expect("build derivation ref")],
+        policy_refs: vec![synthetic_ref("provenance-build-policy").expect("build policy ref")],
+        evidence_refs: vec![synthetic_ref("provenance-build-evidence").expect("build evidence ref")],
         out: Some(build_record.clone()),
     })
     .expect("write provenance build record");
@@ -81,7 +81,7 @@ fn write_and_verify_build_record(dir: &Path, artifact_ref: &str) -> ProvenanceBu
     ProvenanceBuildFixture {
         build_record,
         build_pass,
-        actual_ref: cli_synthetic_ref("provenance-actual-artifact").expect("actual ref"),
+        actual_ref: synthetic_ref("provenance-actual-artifact").expect("actual ref"),
     }
 }
 
@@ -92,10 +92,10 @@ fn reproducible_provenance_passes(dir: &Path, artifact_ref: &str, build: &Proven
     run_provenance_command(ProvenanceCommand::Record {
         artifact_ref: artifact_ref.to_string(),
         trust_state: molten::lineage_meta::TRUST_STATE_REPRODUCIBLE_VERIFIED.to_string(),
-        source_refs: vec![cli_synthetic_ref("provenance-repro-source").expect("repro source ref")],
-        dependency_closure_ref: cli_synthetic_ref("provenance-repro-deps").expect("repro deps ref"),
-        toolchain_refs: vec![cli_synthetic_ref("provenance-repro-toolchain").expect("repro toolchain ref")],
-        builder_ref: cli_synthetic_ref("provenance-repro-builder").expect("repro builder ref"),
+        source_refs: vec![synthetic_ref("provenance-repro-source").expect("repro source ref")],
+        dependency_closure_ref: synthetic_ref("provenance-repro-deps").expect("repro deps ref"),
+        toolchain_refs: vec![synthetic_ref("provenance-repro-toolchain").expect("repro toolchain ref")],
+        builder_ref: synthetic_ref("provenance-repro-builder").expect("repro builder ref"),
         review_refs: Vec::new(),
         test_refs: Vec::new(),
         source_gate_refs: Vec::new(),

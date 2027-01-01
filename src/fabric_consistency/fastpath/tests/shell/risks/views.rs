@@ -4,7 +4,7 @@
 //! only, so the leader's election no-op and the recovery marker never take a command position.
 
 type Frame = crate::fabric_consistency::fastpath::shell::FastPathFrame;
-type Effect = crate::fabric_consistency::fastpath::shell::NodeEffect;
+type Effect = crate::fabric_consistency::fastpath::shell::FastPathEffect;
 type Message = crate::fabric_consistency::fastpath::shell::FastPathMessage;
 type FallbackClass = molten_fastpath_core::acceleration::ledger::FallbackClass;
 type Reason = molten_fastpath_core::quorate::FallbackReason;

@@ -8,13 +8,13 @@ fn deterministic_durability_commits_or_crashes_before_progress() {
     let mut facts = FactPorts::admitted(&events);
     let instance = active(manifest.clone(), &mut facts);
     let mut effects = EffectPorts::admitted(&manifest, &events);
-    let mut durable = SimulatedDurableReplicationAdapter::open(&manifest, None).expect("durable adapter");
+    let mut durable = SimulatedDurableMirrorAdapter::open(&manifest, None).expect("durable adapter");
     let complete = reconcile(instance.clone(), durable_ports(&mut facts, &mut effects, &mut durable))
         .expect("durable reconciliation");
     assert_eq!(complete.receipt.decision, ReceiptDecision::Complete);
     assert_eq!(durable.history().len(), 1);
 
-    let mut crashed = SimulatedDurableReplicationAdapter::open(
+    let mut crashed = SimulatedDurableMirrorAdapter::open(
         &manifest,
         Some(crate::fabric_durability::SimulatedFault::CrashBeforeMutation),
     )
@@ -30,7 +30,7 @@ fn deterministic_durability_commits_or_crashes_before_progress() {
 // r[verify molten.content_replication.final_validation]
 #[cfg(unix)]
 #[test]
-fn deterministic_adapters_classify_transport_content_and_disk_faults() {
+fn deterministic_adapters_classify_transport_storage_and_disk_faults() {
     let faults = [
         TransferFault::CancelAt { call: 0 },
         TransferFault::PartitionAt { call: 0 },
@@ -43,7 +43,7 @@ fn deterministic_adapters_classify_transport_content_and_disk_faults() {
         let mut facts = FactPorts::admitted(&events);
         let instance = active(manifest.clone(), &mut facts);
         let mut effects = EffectPorts::admitted(&manifest, &events);
-        let mut content = SimulatedContent::new(&manifest, &events, None).expect("simulated content");
+        let mut content = SimulatedStore::new(&manifest, &events, None).expect("simulated content");
         let mut transport =
             FabricTransferAdapter::open(&manifest, TransferProfile::DeterministicSimulation, Some(fault))
                 .expect("faulted transport");
@@ -59,9 +59,8 @@ fn deterministic_adapters_classify_transport_content_and_disk_faults() {
     let mut facts = FactPorts::admitted(&events);
     let instance = active(manifest.clone(), &mut facts);
     let mut effects = EffectPorts::admitted(&manifest, &events);
-    let mut content =
-        SimulatedContent::new(&manifest, &events, Some(crate::content_store_adapter::Fault::CorruptAt(0)))
-            .expect("corrupt content adapter");
+    let mut content = SimulatedStore::new(&manifest, &events, Some(crate::content_store_adapter::Fault::CorruptAt(0)))
+        .expect("corrupt content adapter");
     let mut transport = FabricTransferAdapter::open(&manifest, TransferProfile::DeterministicSimulation, None)
         .expect("simulated transport");
     let corrupt = reconcile(instance, conformance_ports(&mut facts, &mut effects, &mut content, &mut transport));
@@ -72,12 +71,11 @@ fn deterministic_adapters_classify_transport_content_and_disk_faults() {
 // r[verify molten.content_replication.same_core]
 #[cfg(unix)]
 #[test]
-fn same_core_simulated_content_and_live_iroh_local_content_agree() {
+fn same_core_simulated_store_and_live_iroh_local_store_agree() {
     let seed_events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut manifest = manifest();
-    let mut local_content = LocalContent::new(&mut manifest, &seed_events).expect("local content adapter");
-    let mut simulated_content =
-        SimulatedContent::new(&manifest, &seed_events, None).expect("simulated content adapter");
+    let mut local_content = LocalStore::new(&mut manifest, &seed_events).expect("local content adapter");
+    let mut simulated_content = SimulatedStore::new(&manifest, &seed_events, None).expect("simulated content adapter");
 
     let simulated_events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut simulated_facts = FactPorts::admitted(&simulated_events);

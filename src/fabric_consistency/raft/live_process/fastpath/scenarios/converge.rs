@@ -14,10 +14,10 @@ type Command = super::super::codec::script::Command;
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 // r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
-fn three_processes_converge_fast_and_original_paths_and_refuse_reordered_and_forged_frames() {
+fn three_children_unify_fast_and_original_paths_and_refuse_reordered_and_forged_frames() {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];
     let mut cluster =
-        super::super::cluster::Cluster::start("fastpath-live-converge", THREE_STATIC_VOTERS, super::super::codec::script::Shell::Admitted);
+        super::super::cluster::Ensemble::start("fastpath-live-converge", THREE_STATIC_VOTERS, super::super::codec::script::Shell::Admitted);
     let elected = cluster.elect(a);
     assert_eq!(elected.markers().len(), 1, "the first term's recovery commits one marker");
     cluster.set(a, super::super::codec::script::Switch::FastFirst, true);

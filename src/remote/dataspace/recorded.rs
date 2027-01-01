@@ -120,8 +120,8 @@ pub(super) fn recorded_denial(input: &RecordedDenialInput<'_>, diagnostic: Strin
     })
 }
 
-pub(super) fn recorded_error(error: impl std::fmt::Display) -> MoltenError {
-    MoltenError::invalid_harness(format!("recorded remote session: {error}"))
+pub(super) fn recorded_error(error: impl std::fmt::Display) -> Failure {
+    Failure::invalid_harness(format!("recorded remote session: {error}"))
 }
 
 pub(super) fn recorded_identity(root: &crate::node_state::DirectoryRoot) -> Result<crate::credential::Identity> {

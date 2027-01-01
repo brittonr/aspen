@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world operator protocol names remain explicit at the product boundary"
-)]
-
 use molten_core::world_operator::*;
 
 #[path = "world/document.rs"]
@@ -12,26 +7,26 @@ mod output;
 
 #[derive(Debug, clap::Subcommand)]
 #[octet::sealed_enum]
-pub(crate) enum WorldCommand {
-    Plan(WorldPlanArgs),
-    Inspect(WorldReadArgs),
-    Checkpoint(WorldMutationArgs),
-    Branch(WorldMutationArgs),
-    Run(WorldMutationArgs),
-    Diff(WorldReadArgs),
-    Conflicts(WorldReadArgs),
-    Replay(WorldReadArgs),
-    Simulate(WorldReadArgs),
-    Verify(WorldReadArgs),
-    Promote(WorldMutationArgs),
-    Export(WorldReadArgs),
-    Import(WorldMutationArgs),
+pub(crate) enum OperatorCommand {
+    Plan(PlanArgs),
+    Inspect(ReadArgs),
+    Checkpoint(MutationArgs),
+    Branch(MutationArgs),
+    Run(MutationArgs),
+    Diff(ReadArgs),
+    Conflicts(ReadArgs),
+    Replay(ReadArgs),
+    Simulate(ReadArgs),
+    Verify(ReadArgs),
+    Promote(MutationArgs),
+    Export(ReadArgs),
+    Import(MutationArgs),
     #[command(name = "gc-plan")]
-    GarbageCollectionPlan(WorldReadArgs),
+    GarbageCollectionPlan(ReadArgs),
 }
 
 #[derive(Debug, clap::Args)]
-pub(crate) struct WorldPlanArgs {
+pub(crate) struct PlanArgs {
     #[arg(long)]
     request: std::path::PathBuf,
     #[arg(long)]
@@ -43,7 +38,7 @@ pub(crate) struct WorldPlanArgs {
 }
 
 #[derive(Debug, clap::Args)]
-pub(crate) struct WorldReadArgs {
+pub(crate) struct ReadArgs {
     #[arg(long)]
     request: std::path::PathBuf,
     #[arg(long)]
@@ -55,7 +50,7 @@ pub(crate) struct WorldReadArgs {
 }
 
 #[derive(Debug, clap::Args)]
-pub(crate) struct WorldMutationArgs {
+pub(crate) struct MutationArgs {
     #[arg(long)]
     request: std::path::PathBuf,
     #[arg(long)]
@@ -69,40 +64,40 @@ pub(crate) struct WorldMutationArgs {
 }
 
 // r[impl molten.world_operator.commands]
-pub(crate) fn run_world_command(command: WorldCommand) -> molten::failures::Result<()> {
+pub(crate) fn run_operator_command(command: OperatorCommand) -> molten::failures::Result<()> {
     match command {
-        WorldCommand::Plan(args) => plan_complete(args),
-        WorldCommand::Inspect(args) => plan_one(OpsOperationKind::Inspect, args),
-        WorldCommand::Checkpoint(args) => plan_mutation(OpsOperationKind::Checkpoint, args),
-        WorldCommand::Branch(args) => plan_mutation(OpsOperationKind::Branch, args),
-        WorldCommand::Run(args) => plan_mutation(OpsOperationKind::Run, args),
-        WorldCommand::Diff(args) => plan_one(OpsOperationKind::Diff, args),
-        WorldCommand::Conflicts(args) => plan_one(OpsOperationKind::Conflicts, args),
-        WorldCommand::Replay(args) => plan_one(OpsOperationKind::Replay, args),
-        WorldCommand::Simulate(args) => plan_one(OpsOperationKind::Simulate, args),
-        WorldCommand::Verify(args) => plan_one(OpsOperationKind::Verify, args),
-        WorldCommand::Promote(args) => plan_mutation(OpsOperationKind::Promote, args),
-        WorldCommand::Export(args) => plan_one(OpsOperationKind::Export, args),
-        WorldCommand::Import(args) => plan_mutation(OpsOperationKind::Import, args),
-        WorldCommand::GarbageCollectionPlan(args) => plan_one(OpsOperationKind::GarbageCollectionPlan, args),
+        OperatorCommand::Plan(args) => plan_complete(args),
+        OperatorCommand::Inspect(args) => plan_one(OpsOperationKind::Inspect, args),
+        OperatorCommand::Checkpoint(args) => plan_mutation(OpsOperationKind::Checkpoint, args),
+        OperatorCommand::Branch(args) => plan_mutation(OpsOperationKind::Branch, args),
+        OperatorCommand::Run(args) => plan_mutation(OpsOperationKind::Run, args),
+        OperatorCommand::Diff(args) => plan_one(OpsOperationKind::Diff, args),
+        OperatorCommand::Conflicts(args) => plan_one(OpsOperationKind::Conflicts, args),
+        OperatorCommand::Replay(args) => plan_one(OpsOperationKind::Replay, args),
+        OperatorCommand::Simulate(args) => plan_one(OpsOperationKind::Simulate, args),
+        OperatorCommand::Verify(args) => plan_one(OpsOperationKind::Verify, args),
+        OperatorCommand::Promote(args) => plan_mutation(OpsOperationKind::Promote, args),
+        OperatorCommand::Export(args) => plan_one(OpsOperationKind::Export, args),
+        OperatorCommand::Import(args) => plan_mutation(OpsOperationKind::Import, args),
+        OperatorCommand::GarbageCollectionPlan(args) => plan_one(OpsOperationKind::GarbageCollectionPlan, args),
     }
 }
 
-fn plan_complete(args: WorldPlanArgs) -> molten::failures::Result<()> {
-    let request = document::read_world_workflow_request(&args.request)?;
+fn plan_complete(args: PlanArgs) -> molten::failures::Result<()> {
+    let request = document::read_workflow_request(&args.request)?;
     let run = molten::world_operator::plan_workflow_request(&request)?;
     output::write_plan(&run, &args.out, args.receipt_out.as_deref(), args.summary_out.as_deref())
 }
 
-fn plan_one(kind: OpsOperationKind, args: WorldReadArgs) -> molten::failures::Result<()> {
-    let request = document::read_world_workflow_request(&args.request)?;
+fn plan_one(kind: OpsOperationKind, args: ReadArgs) -> molten::failures::Result<()> {
+    let request = document::read_workflow_request(&args.request)?;
     require_one_operation(&request, kind)?;
     let run = molten::world_operator::plan_workflow_request(&request)?;
     output::write_plan(&run, &args.plan_out, args.receipt_out.as_deref(), args.summary_out.as_deref())
 }
 
-fn plan_mutation(kind: OpsOperationKind, args: WorldMutationArgs) -> molten::failures::Result<()> {
-    let request = document::read_world_workflow_request(&args.request)?;
+fn plan_mutation(kind: OpsOperationKind, args: MutationArgs) -> molten::failures::Result<()> {
+    let request = document::read_workflow_request(&args.request)?;
     require_one_operation(&request, kind)?;
     let run = molten::world_operator::plan_workflow_request(&request)?;
     output::write_plan(&run, &args.plan_out, args.receipt_out.as_deref(), args.summary_out.as_deref())?;

@@ -21,18 +21,6 @@ fn test_ref(label: &str) -> String {
     ]))
 }
 
-fn temp_dir(label: &str) -> std::path::PathBuf {
-    crate::test_support::cleanup_stale_molten_temp_dirs();
-    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let id = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!("molten-raft-control-{label}-{}-{id}", std::process::id()));
-    if path.exists() {
-        std::fs::remove_dir_all(&path).expect("remove stale temp dir");
-    }
-    std::fs::create_dir_all(&path).expect("create temp dir");
-    path
-}
-
 #[test]
 fn ledger_catalog_and_mcp_classify_raft_artifacts() {
     let runtime = run_control_registry_fixture().expect("runtime");
@@ -40,9 +28,9 @@ fn ledger_catalog_and_mcp_classify_raft_artifacts() {
     assert_eq!(crate::journal::artifact_kind(&io(&runtime.log_entries[0].value)), "raft-log-entry");
     let registry_receipt = io(&runtime.registry_receipts[0].value);
     assert_eq!(crate::journal::artifact_kind(&registry_receipt), "control-registry-receipt");
-    let ledger_root = temp_dir("ledger");
+    let ledger_root = crate::watchdog_tests::labeled_temp_dir("molten-raft-control", "ledger");
     crate::journal::import_artifact(&ledger_root, &registry_receipt).expect("import registry receipt");
-    let registry = temp_dir("catalog");
+    let registry = crate::watchdog_tests::labeled_temp_dir("molten-raft-control", "catalog");
     let listed = crate::inventory::list(&registry, Some(&ledger_root), &ListInput {
         kind: Some("control-registry-receipt".to_owned()),
         visibility: VisibilityInput::default(),

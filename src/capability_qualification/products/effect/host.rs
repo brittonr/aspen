@@ -126,7 +126,7 @@ impl crate::node_service_hosting::AuthorityPort for Authority {
 /// effect through the live bounded execution adapter.
 pub(super) struct ProcessRuntime {
     instance: crate::system_extension::GuestInstanceRecord,
-    pub(super) effect: super::bounded::LiveEffect,
+    pub(super) effect: super::bounded::LiveChild,
     attempts: std::rc::Rc<std::cell::Cell<u64>>,
 }
 
@@ -164,7 +164,7 @@ impl ProcessRuntime {
                 evidence_refs: Vec::new(),
                 is_accepting_ingress: false,
             },
-            effect: super::bounded::LiveEffect::new(shell)?,
+            effect: super::bounded::LiveChild::new(shell)?,
             attempts,
         })
     }

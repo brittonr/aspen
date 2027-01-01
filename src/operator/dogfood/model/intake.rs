@@ -83,7 +83,7 @@ pub fn verify_nix_dogfood_evidence(input: &NixDogfoodVerifyInput<'_>) -> Result<
 pub fn parse_nix_dogfood_verify_receipt(value: &IoValue) -> Result<NixDogfoodVerifyReceipt> {
     let fields = value
         .collect_simple_record("nix-dogfood-release-verify-receipt-v1", Some(10))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <nix-dogfood-release-verify-receipt-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <nix-dogfood-release-verify-receipt-v1 ...>"))?;
     require_schema(&fields[0], crate::codec::OPERATOR_NIX_DOGFOOD_VERIFY_RECEIPT_SCHEMA, "Nix dogfood verify receipt")?;
     let output_path = crate::codec::value_to_iovalue(&fields[3]);
     let output_fields = simple_record(&output_path, "output-path", 2)?;
@@ -153,7 +153,7 @@ pub fn parse_release_evidence_bundle(value: &IoValue) -> Result<ReleaseEvidenceB
         crate::codec::validate_boundary_schema(value, &crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_BOUNDARY_SCHEMA)?;
     let fields = value
         .collect_simple_record("release-evidence-bundle-v1", Some(8))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <release-evidence-bundle-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <release-evidence-bundle-v1 ...>"))?;
     require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_SCHEMA, "release evidence bundle")?;
     let output_path = crate::codec::value_to_iovalue(&fields[1]);
     let output_fields = simple_record(&output_path, "output-path", 2)?;

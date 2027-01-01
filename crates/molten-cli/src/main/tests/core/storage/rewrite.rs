@@ -1,7 +1,7 @@
 use crate::tests::*;
 
 #[test]
-fn cli_rewrite_commands_work() {
+fn rewrite_commands_work() {
     let dir = temp_dir("rewrite-cli");
     let registry = dir.join("registry");
     install_rewrite_doc(&dir, &registry);
@@ -13,7 +13,7 @@ fn cli_rewrite_commands_work() {
 // r[verify molten.local_rewrite.upgrade_hook_authority]
 // r[verify molten.upgrades.authenticated_source_gate]
 #[test]
-fn cli_rewrite_upgrade_plan_fails_closed_without_authenticated_source_or_refs() {
+fn rewrite_upgrade_plan_fails_closed_without_authenticated_source_or_refs() {
     let dir = temp_dir("rewrite-cli-upgrade-denied");
     let registry = dir.join("registry");
     install_rewrite_doc(&dir, &registry);
@@ -21,9 +21,9 @@ fn cli_rewrite_upgrade_plan_fails_closed_without_authenticated_source_or_refs() 
     let empty_root = dir.join("empty-source-root");
     fs::create_dir_all(&empty_root).expect("create empty source root");
     let forged_root = forged_source_root(&dir);
-    let initiator = Some(cli_synthetic_ref("rewrite-initiator").expect("initiator"));
-    let capabilities = vec![cli_synthetic_ref("rewrite-upgrade-capability").expect("capability")];
-    let policies = vec![cli_synthetic_ref("rewrite-upgrade-policy").expect("policy")];
+    let initiator = Some(synthetic_ref("rewrite-initiator").expect("initiator"));
+    let capabilities = vec![synthetic_ref("rewrite-upgrade-capability").expect("capability")];
+    let policies = vec![synthetic_ref("rewrite-upgrade-policy").expect("policy")];
     let cases = [
         ("no source evidence", None, initiator.clone(), capabilities.clone(), policies.clone()),
         ("no trust selection", Some(empty_root), initiator.clone(), capabilities.clone(), policies.clone()),

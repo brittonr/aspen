@@ -47,7 +47,7 @@ pub(in crate::narratives) fn transcript_run_bindings_value(transcript: &Transcri
 pub(in crate::narratives) fn parse_modifier_token(token: &str) -> Result<TranscriptModifier> {
     let token = token.strip_prefix(':').unwrap_or(token);
     if token.is_empty() {
-        return Err(MoltenError::invalid_harness("empty transcript modifier"));
+        return Err(Failure::invalid_harness("empty transcript modifier"));
     }
     let (name, value) = token.split_once('=').map_or((token, None), |(name, value)| (name, Some(value)));
     validate_modifier(name)?;
@@ -65,11 +65,11 @@ pub(in crate::narratives) fn validate_kind(kind: &str) -> Result<()> {
     if matches!(kind, KIND_MOLTEN_CLI | KIND_PRESERVES | KIND_ARTIFACT | KIND_POLICY | KIND_EXPECT | KIND_COMMENT) {
         Ok(())
     } else if matches!(kind, "shell" | "sh" | "bash") {
-        Err(MoltenError::invalid_harness("ambient shell transcript stanzas are denied by default"))
+        Err(Failure::invalid_harness("ambient shell transcript stanzas are denied by default"))
     } else if matches!(kind, "ucm" | "unison" | "unison-transcript") {
-        Err(MoltenError::invalid_harness("UCM compatibility is denied; Unison transcripts are prior art only"))
+        Err(Failure::invalid_harness("UCM compatibility is denied; Unison transcripts are prior art only"))
     } else {
-        Err(MoltenError::invalid_harness(format!("unsupported transcript stanza kind {kind}")))
+        Err(Failure::invalid_harness(format!("unsupported transcript stanza kind {kind}")))
     }
 }
 
@@ -93,7 +93,7 @@ pub(in crate::narratives) fn validate_modifier(modifier: &str) -> Result<()> {
     ) {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("unsupported transcript modifier {modifier}")))
+        Err(Failure::invalid_harness(format!("unsupported transcript modifier {modifier}")))
     }
 }
 
@@ -104,7 +104,7 @@ pub(in crate::narratives) fn declared_refs_from_modifiers(modifiers: &[Transcrip
             continue;
         }
         let value = modifier.value.as_ref().ok_or_else(|| {
-            MoltenError::invalid_harness(format!("transcript modifier {} requires a ref value", modifier.name))
+            Failure::invalid_harness(format!("transcript modifier {} requires a ref value", modifier.name))
         })?;
         push_ref(&mut refs, value.clone(), "transcript stanza modifier ref")?;
     }
@@ -192,9 +192,10 @@ pub(in crate::narratives) fn effective_ref_bindings(
         if candidate.name != modifier {
             continue;
         }
-        let value = candidate.value.as_ref().ok_or_else(|| {
-            MoltenError::invalid_harness(format!("transcript modifier {modifier} requires a ref value"))
-        })?;
+        let value = candidate
+            .value
+            .as_ref()
+            .ok_or_else(|| Failure::invalid_harness(format!("transcript modifier {modifier} requires a ref value")))?;
         push_ref(&mut refs, value.clone(), modifier)?;
     }
     Ok(sorted_unique(&refs))

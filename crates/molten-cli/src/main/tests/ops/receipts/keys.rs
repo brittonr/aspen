@@ -1,7 +1,7 @@
 use crate::tests::*;
 
 #[test]
-fn cli_receipt_key_commands_work() {
+fn receipt_key_commands_work() {
     let dir = temp_dir("receipt-keys-cli");
     let fixture = receipt_signature_fixture(&dir);
     sign_receipt_fixture(&fixture);
@@ -93,7 +93,7 @@ fn wrong_signature_subject_denies(fixture: &ReceiptSignatureFixture) {
         key_ref: None,
         key_id: None,
         signer: Some(fixture.signer.clone()),
-        subject_ref: Some(cli_synthetic_ref("wrong-receipt-subject").expect("wrong subject ref")),
+        subject_ref: Some(synthetic_ref("wrong-receipt-subject").expect("wrong subject ref")),
     })
     .expect_err("wrong subject should fail verification");
     assert!(denied.to_string().contains("subject"));

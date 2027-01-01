@@ -4,8 +4,10 @@ use super::*;
 // r[verify molten.fabric_simulation.stateful_transport]
 #[test]
 fn delayed_completion_changes_whether_an_acknowledged_write_survives_a_crash() {
-    let durable_manifest = causal_acknowledgment_manifest(false).expect("causal acknowledgment manifest");
-    let delayed_manifest = causal_acknowledgment_manifest(true).expect("delayed causal acknowledgment manifest");
+    let durable_manifest =
+        causal_acknowledgment_manifest(CompletionTiming::Immediate).expect("causal acknowledgment manifest");
+    let delayed_manifest =
+        causal_acknowledgment_manifest(CompletionTiming::Delayed).expect("delayed causal acknowledgment manifest");
     let durable = run_reference_world(&durable_manifest, DEFAULT_REFERENCE_SEED)
         .expect("acknowledgment survives when the completion is not delayed");
     let delayed = run_reference_world(&delayed_manifest, DEFAULT_REFERENCE_SEED)

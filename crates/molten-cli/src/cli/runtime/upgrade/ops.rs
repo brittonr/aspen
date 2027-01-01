@@ -71,10 +71,10 @@ fn plan_name_move(command: Command) -> Outcome<()> {
             name: name.clone(),
             from_ref,
             to_ref,
-            initiator_ref: cli_upgrade_ref("initiator", &name)?,
-            capability_refs: vec![cli_upgrade_ref("capability", &name)?],
-            policy_refs: vec![cli_upgrade_ref("policy", &name)?],
-            evidence_refs: vec![cli_upgrade_ref("transcript", &name)?],
+            initiator_ref: build_upgrade_ref("initiator", &name)?,
+            capability_refs: vec![build_upgrade_ref("capability", &name)?],
+            policy_refs: vec![build_upgrade_ref("policy", &name)?],
+            evidence_refs: vec![build_upgrade_ref("transcript", &name)?],
             source_gate_receipt_values,
         },
     )?;
@@ -183,7 +183,7 @@ fn cleanup_check(
     Ok(())
 }
 
-fn cli_upgrade_ref(kind: &str, label: &str) -> Outcome<String> {
+fn build_upgrade_ref(kind: &str, label: &str) -> Outcome<String> {
     molten::codec::canonical_hash(&molten::codec::record("upgrade-cli-ref", vec![
         molten::codec::string(kind),
         molten::codec::string(label),

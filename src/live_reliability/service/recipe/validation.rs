@@ -13,7 +13,7 @@ pub(super) fn input(input: &super::Input) -> crate::failures::Result<()> {
     }
     super::super::super::profile::admit(&input.workload)
         .map_err(|issue| super::invalid(format!("workload admission: {issue:?}")))?;
-    super::super::setup::registry::Registry::new(input.registry.clone())?;
+    super::super::setup::registry::Catalog::new(input.registry.clone())?;
     let is_group_mismatch =
         input.workload.group != input.group.group_id || input.workload.service != input.group.service_id;
     let workload_values: std::collections::BTreeSet<_> = input.workload.values.iter().copied().collect();

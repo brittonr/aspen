@@ -223,16 +223,12 @@ pub(super) fn parse_remote_operation(operation: &str) -> Outcome<molten::meshspa
 
 fn remote_evidence_fixture() -> Outcome<molten::meshspace::DeliveryEvidence> {
     Ok(molten::meshspace::DeliveryEvidence {
-        peer_bootstrap_refs: vec![remote_cli_synthetic_ref("remote-bootstrap")?],
-        capability_refs: vec![remote_cli_synthetic_ref("remote-capability")?],
-        policy_refs: vec![remote_cli_synthetic_ref("remote-policy")?],
-        resource_refs: vec![remote_cli_synthetic_ref("remote-resource")?],
-        authority_refs: vec![remote_cli_synthetic_ref("remote-authority")?],
+        peer_bootstrap_refs: vec![crate::app::shared::io::synthetic_remote_ref("remote-bootstrap")?],
+        capability_refs: vec![crate::app::shared::io::synthetic_remote_ref("remote-capability")?],
+        policy_refs: vec![crate::app::shared::io::synthetic_remote_ref("remote-policy")?],
+        resource_refs: vec![crate::app::shared::io::synthetic_remote_ref("remote-resource")?],
+        authority_refs: vec![crate::app::shared::io::synthetic_remote_ref("remote-authority")?],
     })
-}
-
-fn remote_cli_synthetic_ref(label: &str) -> Outcome<String> {
-    molten::codec::canonical_hash(&molten::codec::record("remote-cli-ref", vec![molten::codec::string(label)]))
 }
 
 fn remote_gate_turn_context_ref(gate_receipt: &preserves::IOValue) -> Outcome<String> {

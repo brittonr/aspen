@@ -84,7 +84,7 @@ pub(crate) async fn discard_frame(receive: &mut iroh::endpoint::RecvStream) -> T
     Ok((bytes[0], value))
 }
 
-async fn bind_endpoint(config: &config::RoleConfig, alpn: &[u8]) -> TestResult<iroh::Endpoint> {
+async fn bind_endpoint(config: &config::RoleSpec, alpn: &[u8]) -> TestResult<iroh::Endpoint> {
     let mut builder = iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .relay_mode(iroh::RelayMode::Disabled)
         .clear_ip_transports()
@@ -101,7 +101,7 @@ async fn bind_endpoint(config: &config::RoleConfig, alpn: &[u8]) -> TestResult<i
     Ok(builder.bind().await?)
 }
 
-pub async fn run(config: &config::RoleConfig, handoff: molten::fabric_transport::Endpoint) -> TestResult {
+pub async fn run(config: &config::RoleSpec, handoff: molten::fabric_transport::Endpoint) -> TestResult {
     if config.case == "queue-probe" {
         return refuse_concurrent(config, &handoff, config::protocol(config.generation, &config.case)?.alpn.as_bytes())
             .await;
@@ -162,7 +162,7 @@ pub async fn run(config: &config::RoleConfig, handoff: molten::fabric_transport:
 }
 
 async fn refuse_concurrent(
-    config: &config::RoleConfig,
+    config: &config::RoleSpec,
     handoff: &molten::fabric_transport::Endpoint,
     alpn: &[u8],
 ) -> TestResult {

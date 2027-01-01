@@ -130,7 +130,7 @@ pub(in super::super) fn descriptor(state: &State) -> crate::failures::Result<Des
 }
 
 /// The service profile declaring the replica that runs `state` under `descriptor`.
-fn service_profile(
+fn build_service_binding(
     descriptor: &Descriptor,
     state: &State,
 ) -> molten_fastpath_core::acceleration::compose::berth::ServiceProfile {
@@ -172,7 +172,7 @@ pub(in super::super) fn admit(descriptor: &Descriptor, state: &State) -> Decisio
         identity: descriptor.identity.clone(),
         current_generation: descriptor.generation,
     }];
-    let profile = service_profile(descriptor, state);
+    let profile = build_service_binding(descriptor, state);
     let running = crate::fabric_consistency::fastpath::shell::replica_binding(descriptor, state);
     let input = molten_fastpath_core::acceleration::compose::berth::ServiceAdmissionInput {
         profile: &profile,
@@ -258,8 +258,8 @@ pub(in super::super) fn request_ref(session: &str, sequence: u64) -> String {
 /// would make it.
 pub(in super::super) fn base_proposal(
     submission: &Submission,
-) -> crate::failures::Result<crate::fabric_consistency::fastpath::shell::BaseProposal> {
-    Ok(crate::fabric_consistency::fastpath::shell::BaseProposal {
+) -> crate::failures::Result<crate::fabric_consistency::fastpath::shell::OriginProposal> {
+    Ok(crate::fabric_consistency::fastpath::shell::OriginProposal {
         request_ref: crate::fabric_consistency::fastpath::shell::request_ref(&submission.operation)?,
         command_ref: submission.operation.command_ref.clone(),
         command_schema_ref: submission.command.command_schema_ref.clone(),
@@ -287,8 +287,8 @@ impl crate::fabric_consistency::fastpath::shell::FastPathRouter for FastRoute {
 
 /// The supervision policy every child runs under; no scenario fails the shell on purpose, so a
 /// restart or exhausted budget shows up as a non-running phase the scenarios refuse.
-pub(in super::super) fn policy() -> crate::fabric_consistency::fastpath::shell::SupervisionPolicy {
-    crate::fabric_consistency::fastpath::shell::SupervisionPolicy {
+pub(in super::super) fn policy() -> crate::fabric_consistency::fastpath::shell::RestartLimits {
+    crate::fabric_consistency::fastpath::shell::RestartLimits {
         max_restarts: 2,
         restart_window: std::time::Duration::from_secs(60),
         initial_backoff: std::time::Duration::from_millis(100),

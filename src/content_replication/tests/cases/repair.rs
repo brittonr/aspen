@@ -31,7 +31,7 @@ impl StatusFixture {
 
 // r[verify molten.closure_repair.boundary]
 #[test]
-fn the_operator_status_reports_a_complete_closure_repair_with_the_bytes_not_authority_claim() {
+fn the_operator_status_reports_a_complete_closure_recovery_with_the_bytes_not_authority_claim() {
     let mut fixture = StatusFixture::new();
     let outcome = fixture.run().expect("reconciliation");
     let view = operator_status(&outcome);
@@ -41,12 +41,12 @@ fn the_operator_status_reports_a_complete_closure_repair_with_the_bytes_not_auth
         view.repair_non_claims.iter().any(|claim| claim == REPAIR_BYTES_NOT_AUTHORITY),
         "the operator status carries the bytes-not-authority claim"
     );
-    assert!(canonical_operator_status(&view).is_ok());
+    assert!(canonical_service_status(&view).is_ok());
 }
 
 // r[verify molten.closure_repair.incomplete_outcome]
 #[test]
-fn an_incomplete_closure_repair_names_the_unrecoverable_identity() {
+fn an_incomplete_closure_recovery_names_the_unrecoverable_identity() {
     let mut fixture = StatusFixture::new();
     let replica = fixture.effects.content.inventory.replicas[0].clone();
     fixture.effects.content.inventory.replicas[0].present = false;
@@ -55,7 +55,7 @@ fn an_incomplete_closure_repair_names_the_unrecoverable_identity() {
     let view = operator_status(&outcome);
     assert_eq!(view.repair_completeness, REPAIR_INCOMPLETE);
     assert_eq!(view.repair_unrecoverable, vec![replica.content_ref]);
-    assert!(canonical_operator_status(&view).is_ok());
+    assert!(canonical_service_status(&view).is_ok());
 }
 
 // r[verify molten.closure_repair.boundary]
@@ -67,14 +67,14 @@ fn the_operator_status_refuses_a_missing_claim_an_unknown_completeness_or_an_unn
 
     let mut without_claim = base.clone();
     without_claim.repair_non_claims.retain(|claim| claim != REPAIR_BYTES_NOT_AUTHORITY);
-    assert!(canonical_operator_status(&without_claim).is_err());
+    assert!(canonical_service_status(&without_claim).is_err());
 
     let mut unknown_completeness = base.clone();
     unknown_completeness.repair_completeness = "mostly-complete".to_string();
-    assert!(canonical_operator_status(&unknown_completeness).is_err());
+    assert!(canonical_service_status(&unknown_completeness).is_err());
 
     let mut unnamed_incomplete = base;
     unnamed_incomplete.repair_completeness = REPAIR_INCOMPLETE.to_string();
     unnamed_incomplete.repair_unrecoverable.clear();
-    assert!(canonical_operator_status(&unnamed_incomplete).is_err());
+    assert!(canonical_service_status(&unnamed_incomplete).is_err());
 }

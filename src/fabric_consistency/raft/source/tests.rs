@@ -30,15 +30,15 @@ fn declaration_ref() -> String {
 // r[verify molten.fabric_consistency.production_admission_source_binding]
 #[test]
 fn a_declared_environment_admits_only_on_the_binding_its_policy_names() {
-    let pinned = pin_on(files(), &source_binding()).expect("admitted on the evidenced binding");
+    let pinned = pin_on(files(), &startup_binding()).expect("admitted on the evidenced binding");
     assert!(pinned.decision().is_admitted());
     assert_eq!(pinned.decision().environment, ENVIRONMENT);
-    assert_eq!(pinned.decision().source_binding_ref.as_deref(), Some(source_binding().as_str()));
+    assert_eq!(pinned.decision().source_binding_ref.as_deref(), Some(startup_binding().as_str()));
     assert_ne!(pinned.decision().environment, molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_PRODUCTION);
 
-    let upgraded = upgraded_source_binding();
+    let upgraded = upgraded_startup_binding();
     let error = pin_on(files(), &upgraded).expect_err("an upgraded runtime is not admitted");
-    let expected = format!("admits startup source binding {}, not this node's {upgraded}", source_binding());
+    let expected = format!("admits startup source binding {}, not this node's {upgraded}", startup_binding());
     assert!(error.to_string().contains(&expected), "{error}");
     let denial = verify(files()).expect("verified").decide(&upgraded).expect("decision");
     assert!(!denial.is_admitted());
@@ -54,7 +54,7 @@ fn policies_for_another_environment_or_without_full_evidence_do_not_pin() {
         .expect("evidence")
         .remove("operator-recovery");
     assert!(verify(policy_files(&partial)).is_ok(), "the parser admits; the decision denies");
-    let error = pin_on(policy_files(&partial), &source_binding()).expect_err("partial evidence");
+    let error = pin_on(policy_files(&partial), &startup_binding()).expect_err("partial evidence");
     assert!(error.to_string().contains("binds no accepted operator-recovery evidence"), "{error}");
     let mut reselected = files();
     reselected.environment = "another-lan".into();
@@ -105,23 +105,27 @@ fn a_declaration_names_distinct_member_probe_keys_and_the_controller_client_key(
 fn pinned_receipt_reverifies_and_is_the_only_admission_consumers_accept() {
     let pinned = pinned();
     let receipt = pinned.decision().receipt_ref.clone();
-    assert!(pinned.admits(true, &receipt).expect("pinned claim"));
-    assert!(pinned.admits(true, &receipt).expect("the same claim again"), "the ref is stable once pinned");
-    assert!(!pinned.admits(false, &receipt).expect("unclaimed admission"));
+    let admitted = crate::fabric_consistency::raft::ProductionClaim::Admitted;
+    let denied = crate::fabric_consistency::raft::ProductionClaim::Denied;
+    assert!(pinned.admits(admitted, &receipt).expect("pinned claim"));
+    assert!(pinned.admits(admitted, &receipt).expect("the same claim again"), "the ref is stable once pinned");
+    assert!(!pinned.admits(denied, &receipt).expect("unclaimed admission"));
     let substituted = crate::codec::content_ref_from_bytes(b"substituted-production-decision");
-    assert!(!pinned.admits(true, &substituted).expect("rebound claim"));
-    let upgraded = upgraded_source_binding();
+    assert!(!pinned.admits(admitted, &substituted).expect("rebound claim"));
+    let upgraded = upgraded_startup_binding();
     let rebound = pin_on(policy_files(&registration_for(&declaration_ref(), &upgraded)), &upgraded)
         .expect("a policy re-authored for the upgraded runtime");
     assert_ne!(rebound.decision().receipt_ref, receipt, "each runtime's admission is its own receipt");
-    assert!(!rebound.admits(true, &receipt).expect("the older runtime's receipt"));
+    assert!(!rebound.admits(admitted, &receipt).expect("the older runtime's receipt"));
 
     let denial = crate::fabric_consistency::raft::production_admission_decision().expect("denial").receipt_ref;
-    assert!(crate::fabric_consistency::raft::is_production_accepted(false, &denial, Some(&pinned)).expect("denial"));
-    assert!(crate::fabric_consistency::raft::is_production_accepted(true, &receipt, Some(&pinned)).expect("pinned"));
-    assert!(!crate::fabric_consistency::raft::is_production_accepted(true, &receipt, None).expect("unpinned"));
-    assert!(!crate::fabric_consistency::raft::is_production_denial(true, &receipt).expect("collaboration"));
-    assert!(!crate::fabric_consistency::raft::is_production_denial(false, &receipt).expect("collaboration"));
+    assert!(crate::fabric_consistency::raft::is_production_accepted(denied, &denial, Some(&pinned)).expect("denial"));
+    assert!(
+        crate::fabric_consistency::raft::is_production_accepted(admitted, &receipt, Some(&pinned)).expect("pinned")
+    );
+    assert!(!crate::fabric_consistency::raft::is_production_accepted(admitted, &receipt, None).expect("unpinned"));
+    assert!(!crate::fabric_consistency::raft::is_production_denial(admitted, &receipt).expect("collaboration"));
+    assert!(!crate::fabric_consistency::raft::is_production_denial(denied, &receipt).expect("collaboration"));
 }
 
 // r[verify molten.fabric_consistency.production_admission_decision]

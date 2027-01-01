@@ -120,7 +120,9 @@ fn assert_pinned_verify_legacy_denial_and_summary(
     super::seal_mantle_trust(fx.seal_args("britton-mac-pro", fixed_key_path.clone(), out_fixed.clone()))
         .expect("seal with fixed operator key");
 
-    let admitted = super::verify_mantle_trust_file_with_roots(&out_fixed, pinned_set, false)
+    let strict = super::MantleTrustVerifyMode::StrictVerify;
+    let legacy = super::MantleTrustVerifyMode::LegacyAuditReadonly;
+    let admitted = super::verify_mantle_trust_file_with_roots(&out_fixed, pinned_set, strict)
         .expect("v2 envelope verifies strictly against PinnedTrustRootSet");
     assert_eq!(admitted.claims.host, "britton-mac-pro");
     assert_eq!(admitted.claims.molten_bin_blake3.as_hex(), blake3::hash(fx.bin_bytes).to_hex().as_str());
@@ -128,13 +130,13 @@ fn assert_pinned_verify_legacy_denial_and_summary(
     assert_eq!(admitted.signature_scheme, molten::delegation::noble_admit::SignatureScheme::Ed25519Strict);
     assert!(admitted.non_claims.is_asymmetric_signature_verified);
     assert!(!admitted.non_claims.is_legacy_json_fallback_used);
-    assert!(super::verify_mantle_trust_file_with_roots(self_signed_path, pinned_set, false).is_err());
+    assert!(super::verify_mantle_trust_file_with_roots(self_signed_path, pinned_set, strict).is_err());
 
     let legacy_path = fx.workspace.join("state/legacy-source-gate-trust.json");
     let legacy_json = br#"{"schema":"molten-node-source-trust-v2-mantle","host":"britton-mac-pro"}"#;
     std::fs::write(&legacy_path, legacy_json).expect("write legacy json");
-    assert!(super::verify_mantle_trust_file_with_roots(&legacy_path, pinned_set, false).is_err());
-    let audit_err = super::verify_mantle_trust_file_with_roots(&legacy_path, pinned_set, true)
+    assert!(super::verify_mantle_trust_file_with_roots(&legacy_path, pinned_set, strict).is_err());
+    let audit_err = super::verify_mantle_trust_file_with_roots(&legacy_path, pinned_set, legacy)
         .expect_err("--legacy-audit must never admit");
     assert!(audit_err.to_string().contains("is_admitted=false"));
     let diag = super::audit_legacy_mantle_trust_readonly(legacy_json);
@@ -217,13 +219,15 @@ fn assert_daemon_json_and_prev_gen_companions(
 
         let companion_v2_path =
             daemon_state.join(format!("source-gate-trust.{}.v2.preserves", &expected_hash.to_hex().as_str()[..16]));
-        let admitted_v2 = super::verify_mantle_trust_file_with_roots(&companion_v2_path, pinned_set, false)
+        let strict = super::MantleTrustVerifyMode::StrictVerify;
+        let admitted_v2 = super::verify_mantle_trust_file_with_roots(&companion_v2_path, pinned_set, strict)
             .expect("companion v2 verifies");
         assert_eq!(admitted_v2.claims.molten_bin_blake3.as_hex(), expected_hash.to_hex().as_str(), "{label}");
     }
     let sibling_v2 = daemon_state.join(molten::delegation::noble_admit::SOURCE_GATE_TRUST_V2_FILE);
     let admitted_primary_v2 =
-        super::verify_mantle_trust_file_with_roots(&sibling_v2, pinned_set, false).expect("sibling v2 verifies");
+        super::verify_mantle_trust_file_with_roots(&sibling_v2, pinned_set, super::MantleTrustVerifyMode::StrictVerify)
+            .expect("sibling v2 verifies");
     assert_eq!(admitted_primary_v2.claims.molten_bin_blake3.as_hex(), hash_b.to_hex().as_str());
 
     let daemon_root = molten::node_state::DirectoryRoot::open_existing(&daemon_state).expect("open daemon state");
@@ -256,7 +260,8 @@ fn seal_mantle_trust_generates_0600_key_seals_v2_envelope_verifies_against_pinne
     self_args.molten_bin = None;
     super::seal_mantle_trust(self_args).expect("seal-mantle-trust defaults --molten-bin to /proc/self/exe");
     let admitted_self =
-        super::verify_mantle_trust_file_with_roots(&out_self, &pinned_set, false).expect("verify self-exe v2 envelope");
+        super::verify_mantle_trust_file_with_roots(&out_self, &pinned_set, super::MantleTrustVerifyMode::StrictVerify)
+            .expect("verify self-exe v2 envelope");
     let expected_self_path = std::fs::canonicalize("/proc/self/exe").expect("canonical /proc/self/exe");
     assert_eq!(admitted_self.claims.molten_bin_path, expected_self_path.to_str().expect("utf8 self exe"));
     assert_eq!(

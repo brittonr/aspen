@@ -8,7 +8,7 @@ type Message = super::super::FastPathMessage;
 
 /// The acceptance scope of `view` for this replica.
 pub(super) fn scope(
-    config: &super::NodeConfig,
+    config: &super::FastPathConfig,
     view: u64,
 ) -> molten_fastpath_core::acceleration::accept::AcceptanceScope {
     molten_fastpath_core::acceleration::accept::AcceptanceScope {
@@ -20,7 +20,9 @@ pub(super) fn scope(
     }
 }
 
-impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPathRouter> super::FastPathNode<D, B, R> {
+impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPathRouter>
+    super::FastPathReplica<D, B, R>
+{
     /// Stage, persist, and only then accept `operation`. Nothing is acknowledged when the record is
     /// not durable: the durability port's ref is the only way into the acceptance log.
     // r[impl molten.consensus.fast_path_acceleration.recovery]
@@ -45,7 +47,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
                 Some(acceptance)
             }
             Err(issue) => {
-                self.set_fault(super::NodeFault::Acceptance(issue));
+                self.set_fault(super::FastPathFault::Acceptance(issue));
                 None
             }
         }
@@ -53,9 +55,9 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
 
     /// Follow the base term, leadership, and epochs. A new term pauses the acceptance log and
     /// reports its order to the term's leader; a fencing change stops fast attempts.
-    pub(super) fn observe_view(&mut self, base: &super::super::BaseView) -> crate::failures::Result<()> {
+    pub(super) fn observe_view(&mut self, base: &super::super::OriginView) -> crate::failures::Result<()> {
         if base.fencing_epoch != self.fencing_epoch {
-            self.set_fault(super::NodeFault::FencingChanged);
+            self.set_fault(super::FastPathFault::FencingChanged);
             self.fencing_epoch = base.fencing_epoch;
         }
         self.config_epoch = base.config_epoch;
@@ -82,7 +84,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         }
         match self.log.pause(term) {
             Ok(report) => self.report = Some(report),
-            Err(issue) => self.set_fault(super::NodeFault::Acceptance(issue)),
+            Err(issue) => self.set_fault(super::FastPathFault::Acceptance(issue)),
         }
     }
 
@@ -181,7 +183,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
             return;
         }
         if let Err(issue) = self.log.install(view, Vec::new()) {
-            self.set_fault(super::NodeFault::Acceptance(issue));
+            self.set_fault(super::FastPathFault::Acceptance(issue));
             return;
         }
         if let Err(error) = self.durability.install(view) {
@@ -206,7 +208,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
             Phase::Paused if entry.term > state.last_normal_view && entry.term < state.base_view => {
                 self.gate = super::Gate::new(entry.term);
                 if let Err(issue) = self.gate.begin_view_change(state.base_view) {
-                    self.set_fault(super::NodeFault::Recovery(issue));
+                    self.set_fault(super::FastPathFault::Recovery(issue));
                 }
             }
             Phase::Normal | Phase::Paused | Phase::Agreed | Phase::MarkerCommitted => {}

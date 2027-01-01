@@ -1,7 +1,6 @@
 #![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
-#![register_tool(tigerstyle)]
 //! Native Aspen Vault Authority runtime: durable envelope-encrypted catalog store, wire-compatible
 //! HTTP `/v1/secrets/*` server & client (`hyper`), and direct-LAN Iroh ALPN `/onix/secrets/1`.
 //!
@@ -234,12 +233,9 @@ pub trait VaultClock: Send + Sync + std::fmt::Debug {
 pub struct SystemAuthorityClock;
 
 impl VaultClock for SystemAuthorityClock {
-    #[allow(
-        tigerstyle::ambient_clock,
-        reason = "SystemVaultClock is the single live OS wall-clock adapter for aspen-vault; core token validation receives injected now_ms"
-    )]
     fn now_ms(&self) -> u64 {
-        match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        let clock = cap_std::time::SystemClock::new(cap_std::ambient_authority());
+        match clock.now().into_std().duration_since(std::time::UNIX_EPOCH) {
             Ok(dur) => dur.as_secs().saturating_mul(1_000).saturating_add(u64::from(dur.subsec_millis())),
             Err(_) => u64::MAX,
         }

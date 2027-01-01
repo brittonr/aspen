@@ -64,7 +64,7 @@ impl RemoteSessionRegistry {
         validate_name(topic, "topic")?;
         let session_ref = remote_session_ref(receiver_peer, topic, generation)?;
         if let Some(existing) = self.sessions.get(&session_ref) {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "remote dataspace session identity {session_ref} is already recorded as {} and cannot be reused",
                 existing.state.as_str()
             )));
@@ -183,7 +183,7 @@ pub fn admit_and_apply_delivered_envelope_for_session(
     }
     let session = sessions
         .session(session_ref)
-        .ok_or_else(|| MoltenError::invalid_harness(format!("declared owner session is unknown: {session_ref}")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("declared owner session is unknown: {session_ref}")))?;
     let owner = session.owner.clone();
     let introduced = IntroducedReferences::derive(state, &owner, &session.bootstrap_references);
     let unintroduced = if delivery.envelope.operation == Operation::Message {

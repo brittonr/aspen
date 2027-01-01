@@ -1,6 +1,6 @@
 #[test]
 fn world_promotion_plan_requires_explicit_request_and_output() {
-    let cli = <super::super::Cli as clap::Parser>::try_parse_from([
+    let cli = <super::super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "world-promotion",
         "plan",
@@ -16,7 +16,7 @@ fn world_promotion_plan_requires_explicit_request_and_output() {
 
 #[test]
 fn world_promotion_mutation_rejects_missing_capability_root() {
-    let result = <super::super::Cli as clap::Parser>::try_parse_from([
+    let result = <super::super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "world-promotion",
         "promote",
@@ -29,7 +29,7 @@ fn world_promotion_mutation_rejects_missing_capability_root() {
 
 #[test]
 fn world_merge_plan_parses_explicit_base_sources_and_policy() {
-    let cli = <super::super::Cli as clap::Parser>::try_parse_from([
+    let cli = <super::super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "world-merge",
         "merge-plan",
@@ -55,7 +55,7 @@ fn world_merge_plan_parses_explicit_base_sources_and_policy() {
 
 #[test]
 fn world_merge_publish_rejects_missing_capability_root() {
-    let result = <super::super::Cli as clap::Parser>::try_parse_from([
+    let result = <super::super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "world-merge",
         "merge-publish",
@@ -68,7 +68,7 @@ fn world_merge_publish_rejects_missing_capability_root() {
 
 #[test]
 fn progressive_operator_commands_parse_dev_up_cluster_join_top_and_continuous_serve() {
-    let dev_up = <super::super::Cli as clap::Parser>::try_parse_from([
+    let dev_up = <super::super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "dev",
         "up",
@@ -79,7 +79,7 @@ fn progressive_operator_commands_parse_dev_up_cluster_join_top_and_continuous_se
     .expect("dev up");
     assert!(matches!(dev_up.command, Some(super::super::Top::Dev { .. })));
 
-    let cluster_join = <super::super::Cli as clap::Parser>::try_parse_from([
+    let cluster_join = <super::super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "cluster",
         "join",
@@ -97,7 +97,7 @@ fn progressive_operator_commands_parse_dev_up_cluster_join_top_and_continuous_se
     .expect("cluster join");
     assert!(matches!(cluster_join.command, Some(super::super::Top::Cluster { .. })));
 
-    let top = <super::super::Cli as clap::Parser>::try_parse_from([
+    let top = <super::super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "top",
         "--state-root",
@@ -107,7 +107,7 @@ fn progressive_operator_commands_parse_dev_up_cluster_join_top_and_continuous_se
     .expect("top");
     assert!(matches!(top.command, Some(super::super::Top::Dashboard(_))));
 
-    let continuous_serve = <super::super::Cli as clap::Parser>::try_parse_from([
+    let continuous_serve = <super::super::RootParser as clap::Parser>::try_parse_from([
         "molten",
         "node",
         "serve",

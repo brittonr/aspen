@@ -23,9 +23,9 @@ fn closure_env_dictionary() -> IoValue {
 }
 
 /// The message of an invalid-harness refusal, the class the shell refused ambient tokens with.
-fn harness_message(error: MoltenError) -> String {
+fn harness_message(error: Failure) -> String {
     match error {
-        MoltenError::InvalidHarness(message) => message,
+        Failure::InvalidHarness(message) => message,
         other => panic!("expected an invalid-harness refusal, got {other:?}"),
     }
 }

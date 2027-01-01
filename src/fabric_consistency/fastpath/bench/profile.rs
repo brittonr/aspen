@@ -63,7 +63,7 @@ pub(super) enum FaultSchedule {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct BenchProfile {
+pub(super) struct WorkloadSpec {
     pub(super) benchmark_id: &'static str,
     pub(super) version: u64,
     pub(super) replicas: usize,
@@ -75,7 +75,7 @@ pub(super) struct BenchProfile {
     pub(super) fault: FaultSchedule,
 }
 
-impl BenchProfile {
+impl WorkloadSpec {
     /// The profile's ref: its benchmark id and version.
     pub(super) fn profile_ref(&self) -> String {
         format!("{}@{}", self.benchmark_id, self.version)
@@ -84,8 +84,8 @@ impl BenchProfile {
 
 /// `loopback_smoke`: the CI smoke run. Its puts fit the live base replica's durable log, which
 /// never compacts and holds 128 records, with every arm's election and partition beside them.
-pub(super) fn smoke() -> BenchProfile {
-    BenchProfile {
+pub(super) fn smoke() -> WorkloadSpec {
+    WorkloadSpec {
         benchmark_id: "fastpath-loopback-smoke-v1",
         version: 1,
         replicas: crate::fabric_consistency::raft::THREE_STATIC_VOTERS,

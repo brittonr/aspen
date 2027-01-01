@@ -228,7 +228,7 @@ impl Drop for ReapingChild {
 pub fn execute_distinct_process_run(input: &DistinctProcessRunInput) -> crate::failures::Result<DistinctProcessRun> {
     validate_run_input(input)?;
     prepare_run_directory(&input.run_directory, input.force)?;
-    match execute_prepared_distinct_process_transport_run(input) {
+    match run_prepared_distinct_process(input) {
         Ok(run) => Ok(run),
         Err(error) => {
             let failure =

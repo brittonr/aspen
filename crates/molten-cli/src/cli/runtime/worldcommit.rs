@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the CLI command keeps the public world-commit spelling used by the top-level command"
-)]
-
 use molten::world_commit::WorldCommitPublicationPort;
 use molten::world_commit::WorldImmutableObjectPort;
 
@@ -211,7 +206,12 @@ fn observe_parent_graph(
 }
 
 fn operator_bounds() -> molten_core::world_commit::RevisionBounds {
-    molten_core::world_commit::RevisionBounds::default()
+    molten_core::world_commit::RevisionBounds {
+        max_parents: molten_core::world_commit::MAX_WORLD_COMMIT_PARENTS,
+        max_roots: molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS,
+        max_revision_fences: molten_core::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
+        max_closure_objects: molten_core::world_commit::MAX_WORLD_COMMIT_CLOSURE_OBJECTS,
+    }
 }
 
 fn write_optional(path: Option<&std::path::Path>, bytes: &[u8]) -> molten::failures::Result<()> {

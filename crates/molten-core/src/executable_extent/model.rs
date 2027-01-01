@@ -149,6 +149,16 @@ pub enum CodeProfile {
     ExecutableExtent(Box<ProducerBundleFacts>),
 }
 
+/// Whether admission accepts weaker ordinary artifacts or requires executable extents.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
+pub enum ProfileRequirement {
+    /// Explicit weaker ordinary-artifact fallback is permitted.
+    AllowOrdinary,
+    /// Only the executable-extent profile satisfies admission policy.
+    RequireExtents,
+}
+
 /// Reason that valid extent facts remain inert.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ActivationDenial {

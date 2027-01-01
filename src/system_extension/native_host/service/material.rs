@@ -47,7 +47,7 @@ where
         next.profile_ref = replacement.admission.profile.profile.profile_ref.clone();
         next.state_schema_ref = replacement.admission.executable.executable.state_schema_ref.clone();
         next.is_accepting_ingress = false;
-        let migration = crate::system_extension::canonical::receipts::canonical_state_migration_receipt(
+        let migration = crate::system_extension::canonical::receipts::state_migration_record(
             crate::system_extension::canonical::receipts::StateMigrationReceiptInput {
                 operation: MigrationOperation::Upgrade,
                 extension_id: &replacement.admission.admitted.manifest().extension_id,

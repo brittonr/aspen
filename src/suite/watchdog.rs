@@ -11,11 +11,11 @@ type PackedValue = molten_preserves_core::model::PackedValue;
 type ListInput = crate::inventory::ListInput;
 type VisibilityInput = crate::inventory::VisibilityInput;
 
-fn temp_dir(label: &str) -> std::path::PathBuf {
-    crate::test_support::cleanup_stale_molten_temp_dirs();
+pub(crate) fn labeled_temp_dir(prefix: &str, label: &str) -> std::path::PathBuf {
+    crate::test_support::cleanup_stale_temp_dirs();
     static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let id = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!("molten-{label}-{}-{id}", std::process::id()));
+    let path = std::env::temp_dir().join(format!("{prefix}-{label}-{}-{id}", std::process::id()));
     if path.exists() {
         std::fs::remove_dir_all(&path).expect("remove stale temp dir");
     }
@@ -60,7 +60,7 @@ fn ledger_catalog_and_mcp_classify_supervision_artifacts() {
     assert_eq!(crate::journal::artifact_kind(&shell(&denied.retractions[0])), "service-retraction");
     assert_eq!(crate::journal::artifact_kind(&shell(&denied.retention_inputs[0])), "service-retention-input");
 
-    let dir = temp_dir("service-supervision-catalog");
+    let dir = labeled_temp_dir("molten", "service-supervision-catalog");
     let catalog_root = dir.join("registry");
     let ledger_root = dir.join("ledger");
     let imported = crate::journal::import_artifact(&ledger_root, &report).expect("ledger import supervision report");

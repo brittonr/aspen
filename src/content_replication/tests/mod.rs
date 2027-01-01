@@ -101,7 +101,7 @@ fn receiver_driven_reconcile_pins_verifies_persists_and_receipts_last() {
     assert_eq!(readback.resource_refs, vec![digest('0')]);
     assert!(!readback.evidence_refs.is_empty());
     assert_eq!(readback.non_claims.len(), NON_CLAIMS.len());
-    assert!(canonical_operator_status(&readback).is_ok());
+    assert!(canonical_service_status(&readback).is_ok());
     let events = events.borrow();
     let pin = events.iter().position(|event| *event == "pin").expect("pin event");
     let transport = events.iter().position(|event| *event == "transport").expect("transport event");

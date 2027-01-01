@@ -1,4 +1,4 @@
-//! `LiveMeshTransferAdapter` and `LiveMeshContentPort` bridging handle-rooted durable
+//! `PooledTransferDriver` and `PooledStorePort` bridging handle-rooted durable
 //! `/iroh-bytes/4` blob streaming and compact ACK uncertainty classification into
 //! `content_replication`.
 
@@ -11,11 +11,11 @@ use super::terminal::*;
 
 /// Live `content_replication::TransportPort` executing deficit repairs over handle-rooted
 /// durable `/iroh-bytes/4` streaming with strict post-submission uncertainty enforcement.
-pub struct LiveMeshTransferAdapter {
+pub struct PooledTransferDriver {
     runtime: tokio::runtime::Handle,
     client_endpoint: iroh::Endpoint,
     manifest_refs: std::collections::BTreeMap<String, String>,
-    peers: std::collections::BTreeMap<String, LiveMeshPeerBinding>,
+    peers: std::collections::BTreeMap<String, PooledPeerBinding>,
     generation: u64,
     membership_epoch: u64,
     placement_epoch: u64,
@@ -25,14 +25,14 @@ pub struct LiveMeshTransferAdapter {
     next_sequence: u64,
     wire_transfer_attempts: u64,
     reconciliation: DurableReconciliationLedger,
-    records: Vec<LiveMeshTransferRecord>,
+    records: Vec<PooledTransferRecord>,
     #[cfg(test)]
-    next_fault: Option<LiveMeshFault>,
+    next_fault: Option<PooledTransferFault>,
 }
 
-impl LiveMeshTransferAdapter {
+impl PooledTransferDriver {
     /// Construct a validated live transfer adapter bound to `config.manifest` and live peers.
-    pub fn open(config: LiveMeshTransferConfig) -> crate::failures::Result<Self> {
+    pub fn open(config: PooledTransferConfig) -> crate::failures::Result<Self> {
         if config.max_blob_bytes == 0 || config.max_blob_bytes > crate::blocks::DEFAULT_MAX_BLOB_BYTES {
             return Err(crate::failures::Failure::invalid_harness(
                 "live mesh transfer max_blob_bytes outside admitted bound",
@@ -46,7 +46,7 @@ impl LiveMeshTransferAdapter {
                 ));
             }
             if peers.insert(peer.peer_id.clone(), peer).is_some() {
-                return Err(crate::failures::Failure::invalid_harness("duplicate peer_id in LiveMeshTransferAdapter"));
+                return Err(crate::failures::Failure::invalid_harness("duplicate peer_id in PooledTransferDriver"));
             }
         }
         let manifest_refs = config
@@ -76,7 +76,7 @@ impl LiveMeshTransferAdapter {
     }
 
     #[cfg(test)]
-    pub fn arm_fault(&mut self, fault: LiveMeshFault) {
+    pub fn arm_fault(&mut self, fault: PooledTransferFault) {
         self.next_fault = Some(fault);
     }
 
@@ -86,7 +86,7 @@ impl LiveMeshTransferAdapter {
     }
 
     #[must_use]
-    pub fn records(&self) -> &[LiveMeshTransferRecord] {
+    pub fn records(&self) -> &[PooledTransferRecord] {
         &self.records
     }
 
@@ -137,7 +137,7 @@ impl LiveMeshTransferAdapter {
         let is_pre_dial_denied = {
             #[cfg(test)]
             {
-                matches!(active_fault, Some(LiveMeshFault::PreDialAdmissionDenied))
+                matches!(active_fault, Some(PooledTransferFault::PreDialAdmissionDenied))
             }
             #[cfg(not(test))]
             {
@@ -172,7 +172,7 @@ impl LiveMeshTransferAdapter {
         )
         .await;
 
-        let terminal_input = build_terminal_input(action, submitted, fetch_result, active_fault);
+        let terminal_input = assemble_outcome_input(action, submitted, fetch_result, active_fault);
         self.finalize_transfer(action, source_peer_id, manifest_ref, terminal_input)
     }
 
@@ -181,16 +181,12 @@ impl LiveMeshTransferAdapter {
         action: &molten_core::content_replication::Action,
         source_peer_id: &str,
         manifest_ref: String,
-        terminal_input: MeshTransferTerminalInput,
+        terminal_input: TransferTerminalInput,
     ) -> crate::failures::Result<TransferOutcome> {
-        let classification = classify_live_mesh_transfer(&terminal_input);
-        let evidence_ref = classification_evidence_ref(
-            &action.operation_id,
-            &action.content_ref,
-            &action.target_peer,
-            &classification,
-        );
-        self.records.push(LiveMeshTransferRecord {
+        let classification = evaluate_pooled_transfer(&terminal_input);
+        let evidence_ref =
+            verdict_evidence_ref(&action.operation_id, &action.content_ref, &action.target_peer, &classification);
+        self.records.push(PooledTransferRecord {
             operation_id: action.operation_id.clone(),
             content_ref: action.content_ref.clone(),
             source_peer: source_peer_id.to_owned(),
@@ -254,19 +250,15 @@ impl LiveMeshTransferAdapter {
         source_peer_id: &str,
         pending: molten_core::fabric_transport::PendingFrameSubmission,
     ) -> crate::failures::Result<TransferOutcome> {
-        let classification = classify_live_mesh_transfer(&MeshTransferTerminalInput {
+        let classification = evaluate_pooled_transfer(&TransferTerminalInput {
             pending,
             ack_observation: molten_core::fabric_transport::FrameAckObservation::ConnectionClosed,
             durable_commit_receipt: None,
             has_stream_interruption_after_receipt: false,
         });
-        let evidence_ref = classification_evidence_ref(
-            &action.operation_id,
-            &action.content_ref,
-            &action.target_peer,
-            &classification,
-        );
-        self.records.push(LiveMeshTransferRecord {
+        let evidence_ref =
+            verdict_evidence_ref(&action.operation_id, &action.content_ref, &action.target_peer, &classification);
+        self.records.push(PooledTransferRecord {
             operation_id: action.operation_id.clone(),
             content_ref: action.content_ref.clone(),
             source_peer: source_peer_id.to_owned(),
@@ -278,7 +270,7 @@ impl LiveMeshTransferAdapter {
     }
 }
 
-impl TransportPort for LiveMeshTransferAdapter {
+impl TransportPort for PooledTransferDriver {
     fn fetch(&mut self, action: &molten_core::content_replication::Action) -> crate::failures::Result<TransferOutcome> {
         let handle = self.runtime.clone();
         if tokio::runtime::Handle::try_current().is_ok() {

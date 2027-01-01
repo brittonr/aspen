@@ -3,24 +3,24 @@ use super::super::*;
 // r[verify molten.consensus.storage_fault_recovery]
 #[test]
 pub(in super::super) fn redb_restart_retains_explicit_suffix_across_mismatching_snapshot_boundary() {
-    assert_snapshot_suffix_restart("raft-retained-snapshot-suffix", true, false);
+    assert_snapshot_suffix_restart("raft-retained-snapshot-suffix", SuffixRetention::Retain, false);
 }
 
 // r[verify molten.consensus.storage_fault_recovery]
 #[test]
 pub(in super::super) fn redb_restart_discards_explicit_suffix_across_mismatching_snapshot_boundary() {
-    assert_snapshot_suffix_restart("raft-discarded-snapshot-suffix", false, false);
+    assert_snapshot_suffix_restart("raft-discarded-snapshot-suffix", SuffixRetention::Discard, false);
 }
 
 // r[verify molten.consensus.storage_fault_recovery]
 #[test]
 pub(in super::super) fn redb_restart_retains_committed_suffix_across_mismatching_snapshot_boundary() {
-    assert_snapshot_suffix_restart("raft-committed-snapshot-suffix", true, true);
+    assert_snapshot_suffix_restart("raft-committed-snapshot-suffix", SuffixRetention::Retain, true);
 }
 
 pub(in super::super) fn assert_snapshot_suffix_restart(
     label: &str,
-    is_suffix_retained: bool,
+    suffix_retention: SuffixRetention,
     is_suffix_committed: bool,
 ) {
     let root = crate::test_support::process_workspace(label).expect("isolated suffix workspace");
@@ -29,7 +29,8 @@ pub(in super::super) fn assert_snapshot_suffix_restart(
     let log_ref = super::super::tests::test_ref(&format!("{label}-log"));
     let store_ref = super::super::tests::test_ref(&format!("{label}-store"));
     let mut port = open_snapshot_suffix_port(&root, &log_ref, &store_ref);
-    port.persist_hard_state(2, None, false).expect("hard state without recovery marker");
+    port.persist_hard_state(2, None, HardStateRecovery::NotRequired)
+        .expect("hard state without recovery marker");
     let boundary = entry(ENTRY_INDEX, &format!("{label}-boundary"));
     let mut suffix = entry(SECOND_ENTRY_INDEX, &format!("{label}-suffix"));
     suffix.term = 2;
@@ -53,7 +54,7 @@ pub(in super::super) fn assert_snapshot_suffix_restart(
         completed_requests: Default::default(),
     };
     snapshot.snapshot_ref = snapshot_ref(&snapshot).expect("peer snapshot identity");
-    port.persist_snapshot(&snapshot, is_suffix_retained, &UNCOMPACTED)
+    port.persist_snapshot(&snapshot, suffix_retention, &UNCOMPACTED)
         .expect("explicit snapshot suffix disposition");
     drop(port);
 
@@ -70,7 +71,7 @@ pub(in super::super) fn assert_snapshot_suffix_restart(
     assert_eq!(recovered.start_plan.state.commit_index, commit_index);
     assert_eq!(recovered.start_plan.state.last_applied, commit_index);
     assert_eq!(recovered.replay_entry_count, usize::from(is_suffix_committed));
-    if is_suffix_retained {
+    if suffix_retention.is_retained() {
         assert_eq!(recovered.start_plan.state.log, vec![suffix.clone()]);
     } else {
         assert!(recovered.start_plan.state.log.is_empty());

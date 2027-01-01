@@ -60,10 +60,10 @@ pub(super) fn validate_plan_input(input: &RewritePlanInput) -> Result<()> {
     validate_refs(&input.transcript_refs, "rewrite plan transcript ref")?;
     validate_refs(&input.schema_migration_recipe_refs, "rewrite plan schema migration recipe ref")?;
     if input.policy_refs.is_empty() {
-        return Err(MoltenError::invalid_harness("rewrite plan requires explicit policy refs"));
+        return Err(Failure::invalid_harness("rewrite plan requires explicit policy refs"));
     }
     if input.capability_refs.is_empty() {
-        return Err(MoltenError::invalid_harness("rewrite plan requires explicit capability refs"));
+        return Err(Failure::invalid_harness("rewrite plan requires explicit capability refs"));
     }
     match &input.replacement {
         RewriteReplacement::StringValue { from, .. } => validate_non_empty(from, "rewrite replacement from string"),
@@ -198,7 +198,7 @@ pub(super) fn push_bounded<T>(
 pub(super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
     validate_non_empty(value_ref, field)?;
     validate_content_ref(value_ref).map_err(|error| {
-        MoltenError::invalid_harness(format!("{field} must be a canonical content ref, got {value_ref}: {error}"))
+        Failure::invalid_harness(format!("{field} must be a canonical content ref, got {value_ref}: {error}"))
     })
 }
 
@@ -208,7 +208,7 @@ pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
 
 pub(super) fn require_refs(refs: &[String], field: &str) -> Result<()> {
     if refs.is_empty() {
-        return Err(MoltenError::invalid_harness(format!("{field} requires at least one explicit ref")));
+        return Err(Failure::invalid_harness(format!("{field} requires at least one explicit ref")));
     }
     validate_refs(refs, field)
 }

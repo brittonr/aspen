@@ -103,7 +103,7 @@ fn scan_stage(
         stage_diagnostics.push(format!("unsatisfied selected-stage dependencies for {}", input.node_id));
     }
     let node = input.node_map.get(input.node_id).ok_or_else(|| {
-        super::super::MoltenError::invalid_harness(format!("job admission missing node {}", input.node_id))
+        super::super::Failure::invalid_harness(format!("job admission missing node {}", input.node_id))
     })?;
     if node.stage_artifact_ref.is_none() {
         scan.has_executable_artifacts = false;
@@ -122,7 +122,7 @@ fn scan_stage(
         STAGE_VERDICTS,
     )?;
     let node_index = *input.plan.node_index.get(input.node_id).ok_or_else(|| {
-        super::super::MoltenError::invalid_harness(format!("job admission missing trellis index for {}", input.node_id))
+        super::super::Failure::invalid_harness(format!("job admission missing trellis index for {}", input.node_id))
     })?;
     super::super::bridge::fields::push_bounded(
         &mut scan.stage_order,

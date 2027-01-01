@@ -75,7 +75,7 @@ pub struct Port {
 pub fn normalize(binding: &super::Group, plan: &super::PortPlan, input: Input) -> crate::failures::Result<Port> {
     validate_input(&input)?;
     validate_binding(binding, plan, &input)?;
-    validate_outcome_kind(plan, input.kind)?;
+    validate_kind(plan, input.kind)?;
     validate_shape(&input)?;
     let value = super::canonical::outcome_value(&plan.plan_ref, binding, &input, input.kind);
     let outcome_ref = crate::codec::canonical_hash(&value)?;
@@ -130,7 +130,7 @@ fn validate_binding(binding: &super::Group, plan: &super::PortPlan, input: &Inpu
     Ok(())
 }
 
-fn validate_outcome_kind(plan: &super::PortPlan, kind: Kind) -> crate::failures::Result<()> {
+fn validate_kind(plan: &super::PortPlan, kind: Kind) -> crate::failures::Result<()> {
     if plan.decision == super::PlanDecision::Denied {
         if kind == Kind::Denied {
             return Ok(());

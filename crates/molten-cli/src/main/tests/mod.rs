@@ -12,7 +12,7 @@ pub(crate) fn temp_dir(label: &str) -> crate::test_support::ProcessWorkspace {
 
 pub(in crate::tests) type Path = std::path::Path;
 pub(in crate::tests) type PathBuf = std::path::PathBuf;
-pub(in crate::tests) type MoltenError = molten::failures::Failure;
+pub(in crate::tests) type Failure = molten::failures::Failure;
 pub(in crate::tests) type Result<T> = molten::failures::Result<T>;
 pub(in crate::tests) type Top = crate::cli_chunk::Top;
 pub(in crate::tests) type CoordinationCommand = crate::cli_coordination::CoordinationCommand;
@@ -86,7 +86,7 @@ pub(in crate::tests) fn to_text(value: &preserves::IOValue) -> Result<String> {
 
 pub(in crate::tests) fn failure_value(
     phase: &str,
-    error: &MoltenError,
+    error: &Failure,
     diagnostics: Vec<preserves::IOValue>,
 ) -> preserves::IOValue {
     molten::testbed::failure_value(phase, error, diagnostics)
@@ -180,18 +180,18 @@ pub(in crate::tests) fn run_upgrade_command(command: UpgradeCommand) -> Result<(
     crate::cli_upgrade::run_upgrade_command(command)
 }
 
-pub(in crate::tests) fn cli_synthetic_ref(label: &str) -> Result<String> {
-    canonical_hash(&record("remote-cli-ref", vec![string(label)]))
+pub(in crate::tests) fn synthetic_ref(label: &str) -> Result<String> {
+    crate::app::shared::io::synthetic_remote_ref(label)
 }
 
 pub(in crate::tests) fn read_preserves_file(path: &Path) -> Result<preserves::IOValue> {
-    let text = fs::read_to_string(path).map_err(MoltenError::from)?;
+    let text = fs::read_to_string(path).map_err(Failure::from)?;
     parse_text(&text)
 }
 
 pub(in crate::tests) fn write_file(path: &Path, contents: &str) -> Result<()> {
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(MoltenError::from)?;
+        fs::create_dir_all(parent).map_err(Failure::from)?;
     }
-    fs::write(path, contents).map_err(MoltenError::from)
+    fs::write(path, contents).map_err(Failure::from)
 }

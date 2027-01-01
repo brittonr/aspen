@@ -64,9 +64,9 @@ fn record(root: &crate::node_state::DirectoryRoot) -> super::super::PersistedDec
 #[test]
 fn an_unselected_state_dir_keeps_the_bound_denial() {
     let (_workspace, root) = workspace("production-admission-unselected");
-    assert!(start(&root, &source_binding()).expect("unselected start").is_none());
+    assert!(start(&root, &startup_binding()).expect("unselected start").is_none());
     assert!(super::super::read_record(&root).expect("no record").is_none());
-    let reloaded = super::super::PinnedProductionAdmission::load_pinned(&root, &source_binding());
+    let reloaded = super::super::PinnedProductionAdmission::load_pinned(&root, &startup_binding());
     assert!(reloaded.expect("no pin").is_none());
 }
 
@@ -76,22 +76,26 @@ fn an_unselected_state_dir_keeps_the_bound_denial() {
 fn a_start_on_the_bound_runtime_pins_once_and_readers_reverify_the_persisted_pin() {
     let (_workspace, root) = workspace("production-admission-pinned");
     install(&root, &files());
-    let pinned = start(&root, &source_binding()).expect("pinned start").expect("selected environment");
+    let pinned = start(&root, &startup_binding()).expect("pinned start").expect("selected environment");
     assert_eq!(record(&root).decision, molten_coordination_core::roster::ENGINE_DECISION_PASS);
     assert_eq!(record(&root).receipt_ref, pinned.decision().receipt_ref);
-    let reloaded = super::super::PinnedProductionAdmission::load_pinned(&root, &source_binding())
+    let reloaded = super::super::PinnedProductionAdmission::load_pinned(&root, &startup_binding())
         .expect("reverified pin")
         .expect("persisted pin");
     assert_eq!(reloaded, pinned);
-    assert!(reloaded.admits(true, &pinned.decision().receipt_ref).expect("pinned claim"));
-    let other_runtime = super::super::PinnedProductionAdmission::load_pinned(&root, &upgraded_source_binding());
+    assert!(
+        reloaded
+            .admits(crate::fabric_consistency::raft::ProductionClaim::Admitted, &pinned.decision().receipt_ref)
+            .expect("pinned claim")
+    );
+    let other_runtime = super::super::PinnedProductionAdmission::load_pinned(&root, &upgraded_startup_binding());
     assert!(other_runtime.is_err(), "a pin made on another runtime is not this node's");
 
     let path = crate::node_state::RelativePath::parse(super::super::PIN_FILE).expect("pin path");
     let mut tampered = record(&root);
     tampered.receipt_ref = crate::codec::content_ref_from_bytes(b"substituted-production-decision");
     root.write(&path, &serde_json::to_vec(&tampered).expect("record")).expect("rewrite pin");
-    assert!(super::super::PinnedProductionAdmission::load_pinned(&root, &source_binding()).is_err());
+    assert!(super::super::PinnedProductionAdmission::load_pinned(&root, &startup_binding()).is_err());
 }
 
 // r[verify molten.fabric_consistency.production_admission_source_binding]
@@ -99,9 +103,9 @@ fn a_start_on_the_bound_runtime_pins_once_and_readers_reverify_the_persisted_pin
 fn an_upgraded_node_keeps_serving_in_the_bound_denial_with_the_mismatch_recorded() {
     let (_workspace, root) = workspace("production-admission-upgraded");
     install(&root, &files());
-    assert!(start(&root, &source_binding()).expect("evidenced start").is_some());
+    assert!(start(&root, &startup_binding()).expect("evidenced start").is_some());
 
-    let upgraded = upgraded_source_binding();
+    let upgraded = upgraded_startup_binding();
     let restarted = start(&root, &upgraded).expect("an upgraded start runs instead of failing");
     assert!(restarted.is_none(), "the upgraded start holds no pin");
     let denied = record(&root);
@@ -109,21 +113,35 @@ fn an_upgraded_node_keeps_serving_in_the_bound_denial_with_the_mismatch_recorded
     assert_eq!(denied.source_binding_ref, upgraded);
     let expected = format!(
         "production policy synthetic-lan-policy admits startup source binding {}, not this node's {upgraded}",
-        source_binding()
+        startup_binding()
     );
     assert_eq!(denied.diagnostics, vec![expected]);
     let reloaded = super::super::PinnedProductionAdmission::load_pinned(&root, &upgraded).expect("denial record");
     assert!(reloaded.is_none(), "readers of the upgraded node see no admission");
 
     let denial = crate::fabric_consistency::raft::production_admission_decision().expect("bound denial");
-    assert!(crate::fabric_consistency::raft::is_production_accepted(false, &denial.receipt_ref, None).expect("denial"));
+    assert!(
+        crate::fabric_consistency::raft::is_production_accepted(
+            crate::fabric_consistency::raft::ProductionClaim::Denied,
+            &denial.receipt_ref,
+            None,
+        )
+        .expect("denial")
+    );
     let earlier = super::super::PinnedProductionAdmission::pin(
         super::super::VerifiedAdmission::verify(files()).expect("source"),
-        &source_binding(),
+        &startup_binding(),
     )
     .expect("the evidenced runtime's receipt");
     let claim = &earlier.decision().receipt_ref;
-    assert!(!crate::fabric_consistency::raft::is_production_accepted(true, claim, None).expect("old receipt"));
+    assert!(
+        !crate::fabric_consistency::raft::is_production_accepted(
+            crate::fabric_consistency::raft::ProductionClaim::Admitted,
+            claim,
+            None,
+        )
+        .expect("old receipt")
+    );
 }
 
 // r[verify molten.fabric_consistency.production_admission_consumers]
@@ -132,7 +150,7 @@ fn an_out_of_cohort_or_still_denying_start_fails_instead_of_denying() {
     let (_workspace, root) = workspace("production-admission-refused");
     install(&root, &files());
     let (voters, endpoints) = cohort_parts();
-    let binding = source_binding();
+    let binding = startup_binding();
     let start_in = |cohort: &super::super::CohortMembership<'_>| {
         super::super::PinnedProductionAdmission::pin_at_start(&root, cohort, &binding)
     };
@@ -166,5 +184,5 @@ fn a_selection_with_missing_files_is_an_error() {
     let policy = crate::node_state::RelativePath::parse(super::super::POLICY_FILE).expect("policy path");
     root.remove_regular_file(&policy).expect("remove policy");
     assert!(super::super::VerifiedAdmission::load(&root).is_err());
-    assert!(start(&root, &source_binding()).is_err());
+    assert!(start(&root, &startup_binding()).is_err());
 }

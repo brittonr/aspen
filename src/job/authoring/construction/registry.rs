@@ -27,7 +27,7 @@ pub fn job_construction_registry() -> Result<choregraph_nickel::construction::mo
      -> Result<choregraph_nickel::construction::model::host::OperationSignature> {
         Ok(choregraph_nickel::construction::model::host::OperationSignature {
             operation: operation.to_owned(),
-            implementation: selected_stage_signature(implementation)?,
+            implementation: stage_signature(implementation)?,
             inputs: Vec::new(),
             outputs: vec![boundary("out")],
             invocation: Vec::new(),
@@ -69,7 +69,7 @@ pub fn job_construction_registry() -> Result<choregraph_nickel::construction::mo
         },
     ];
     let selected = serde_json::to_vec(&(&types, &operations))
-        .map_err(|error| MoltenError::invalid_harness(format!("construction registry encoding: {error}")))?;
+        .map_err(|error| Failure::invalid_harness(format!("construction registry encoding: {error}")))?;
     Ok(choregraph_nickel::construction::model::host::TargetRegistry {
         schema: choregraph_nickel::construction::model::profile::REGISTRY_SCHEMA.to_owned(),
         target: JOB_CONSTRUCTION_TARGET.to_owned(),

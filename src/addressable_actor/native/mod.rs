@@ -84,5 +84,10 @@ fn invalid(message: impl Into<String>) -> crate::failures::Failure {
 }
 
 fn port_error(error: impl std::fmt::Debug, unknown: bool) -> super::PortError {
-    super::PortError::new("public-native-actor", format!("{error:?}"), unknown)
+    let certainty = if unknown {
+        super::OutcomeCertainty::Unknown
+    } else {
+        super::OutcomeCertainty::Known
+    };
+    super::PortError::new("public-native-actor", format!("{error:?}"), certainty)
 }

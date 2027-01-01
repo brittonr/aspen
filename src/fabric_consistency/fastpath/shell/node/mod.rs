@@ -37,7 +37,7 @@ pub const MAX_HELD_SUBMISSIONS: usize = 64;
 
 /// One replica's binding inside the admitted composite.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NodeConfig {
+pub struct FastPathConfig {
     pub node_id: String,
     pub group_binding_ref: String,
     pub voters: std::collections::BTreeSet<String>,
@@ -50,7 +50,7 @@ pub struct NodeConfig {
 
 /// Where a node starts: its durable acceptance records and the base replica's position.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NodeOrigin {
+pub struct FastPathOrigin {
     pub view: u64,
     pub records: Vec<(Persisted, Command)>,
     pub observed_index: u64,
@@ -60,9 +60,9 @@ pub struct NodeOrigin {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
-pub enum NodeEffect {
+pub enum FastPathEffect {
     Send(super::FastPathFrame),
-    Propose(super::BaseProposal),
+    Propose(super::OriginProposal),
     Deliver(molten_fastpath_core::acceleration::tether::ExtensionDelivery),
     Evidence(Box<Payload>),
     Observed(PathObservation),
@@ -77,8 +77,8 @@ struct Tally {
     fallbacks: std::collections::BTreeMap<FallbackClass, u64>,
 }
 
-pub struct FastPathNode<D, B, R> {
-    config: NodeConfig,
+pub struct FastPathReplica<D, B, R> {
+    config: FastPathConfig,
     marker_schema_ref: String,
     durability: D,
     buffer: B,
@@ -103,14 +103,14 @@ pub struct FastPathNode<D, B, R> {
     tally: Tally,
     peak_inflight: u32,
     last_route: Option<molten_fastpath_core::acceleration::helm::RouteDecision>,
-    effects: Vec<NodeEffect>,
-    counters: NodeCounters,
-    fault: Option<NodeFault>,
+    effects: Vec<FastPathEffect>,
+    counters: FastPathCounters,
+    fault: Option<FastPathFault>,
 }
 
-impl<D: AcceptanceDurability, B: ProposalBuffer, R: FastPathRouter> FastPathNode<D, B, R> {
+impl<D: AcceptanceDurability, B: ProposalBuffer, R: FastPathRouter> FastPathReplica<D, B, R> {
     /// A node restored from the durable acceptance records of its last view.
-    pub fn open(config: NodeConfig, ports: (D, B, R), origin: NodeOrigin) -> crate::failures::Result<Self> {
+    pub fn open(config: FastPathConfig, ports: (D, B, R), origin: FastPathOrigin) -> crate::failures::Result<Self> {
         let (durability, buffer, router) = ports;
         let records: Vec<Persisted> = origin.records.iter().map(|(persisted, _)| persisted.clone()).collect();
         let log = molten_fastpath_core::acceleration::accept::AcceptanceLog::restore(
@@ -143,7 +143,7 @@ impl<D: AcceptanceDurability, B: ProposalBuffer, R: FastPathRouter> FastPathNode
             peak_inflight: 0,
             last_route: None,
             effects: Vec::new(),
-            counters: NodeCounters::default(),
+            counters: FastPathCounters::default(),
             fault: None,
             config,
         };
@@ -154,15 +154,15 @@ impl<D: AcceptanceDurability, B: ProposalBuffer, R: FastPathRouter> FastPathNode
         Ok(node)
     }
 
-    pub fn config(&self) -> &NodeConfig {
+    pub fn config(&self) -> &FastPathConfig {
         &self.config
     }
 
-    pub fn counters(&self) -> NodeCounters {
+    pub fn counters(&self) -> FastPathCounters {
         self.counters
     }
 
-    pub fn fault(&self) -> Option<&NodeFault> {
+    pub fn fault(&self) -> Option<&FastPathFault> {
         self.fault.as_ref()
     }
 
@@ -208,7 +208,7 @@ impl<D: AcceptanceDurability, B: ProposalBuffer, R: FastPathRouter> FastPathNode
     }
 
     /// The effects produced since the last drain, in the order the service must execute them.
-    pub fn drain_effects(&mut self) -> Vec<NodeEffect> {
+    pub fn drain_effects(&mut self) -> Vec<FastPathEffect> {
         std::mem::take(&mut self.effects)
     }
 
@@ -229,7 +229,7 @@ impl<D: AcceptanceDurability, B: ProposalBuffer, R: FastPathRouter> FastPathNode
         leader::settle::on_proposal_receipt(self, request_ref, receipt);
     }
 
-    fn set_fault(&mut self, fault: NodeFault) {
+    fn set_fault(&mut self, fault: FastPathFault) {
         if self.fault.is_none() {
             tracing::warn!(target: "molten_fastpath", node = %self.config.node_id, ?fault, "fast path stopped routing");
             self.fault = Some(fault);
@@ -259,7 +259,7 @@ impl<D: AcceptanceDurability, B: ProposalBuffer, R: FastPathRouter> FastPathNode
 
     fn send(&mut self, frame: super::FastPathFrame) {
         self.counters.frames_sent = self.counters.frames_sent.saturating_add(1);
-        self.effects.push(NodeEffect::Send(frame));
+        self.effects.push(FastPathEffect::Send(frame));
     }
 
     fn peers(&self) -> Vec<String> {
@@ -272,7 +272,7 @@ impl<D: AcceptanceDurability, B: ProposalBuffer, R: FastPathRouter> FastPathNode
             return true;
         }
         if self.tracked >= self.config.max_tracked_operations {
-            self.set_fault(NodeFault::TrackingBound);
+            self.set_fault(FastPathFault::TrackingBound);
             return false;
         }
         self.tracked = self.tracked.saturating_add(1);

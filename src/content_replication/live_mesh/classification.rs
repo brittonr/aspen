@@ -1,5 +1,5 @@
 //! Strict post-submission uncertainty & durable-commit outcome classification for
-//! `LiveMeshTransferAdapter`.
+//! `PooledTransferDriver`.
 //!
 //! Enforces three non-negotiable laws:
 //! 1. A post-transfer Bao-verified durable commit receipt establishes `Delivered` repair and MUST
@@ -14,17 +14,17 @@
 
 /// Live authenticated peer binding backed by an open handle-rooted durable blob store.
 #[derive(Clone)]
-pub struct LiveMeshPeerBinding {
+pub struct PooledPeerBinding {
     pub peer_id: String,
     pub fault_domain: String,
     pub endpoint_addr: iroh::EndpointAddr,
     pub store: std::sync::Arc<crate::blocks::PersistentBlobStore>,
 }
 
-/// Initialization parameters for [`super::adapter::LiveMeshTransferAdapter`].
-pub struct LiveMeshTransferConfig {
+/// Initialization parameters for [`super::adapter::PooledTransferDriver`].
+pub struct PooledTransferConfig {
     pub manifest: molten_core::content_replication::Manifest,
-    pub peers: Vec<LiveMeshPeerBinding>,
+    pub peers: Vec<PooledPeerBinding>,
     pub client_endpoint: iroh::Endpoint,
     pub runtime: tokio::runtime::Handle,
     pub max_blob_bytes: usize,
@@ -32,14 +32,14 @@ pub struct LiveMeshTransferConfig {
 }
 
 /// Audit record retained for every transfer attempt evaluated by
-/// [`super::adapter::LiveMeshTransferAdapter`].
+/// [`super::adapter::PooledTransferDriver`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LiveMeshTransferRecord {
+pub struct PooledTransferRecord {
     pub operation_id: String,
     pub content_ref: String,
     pub source_peer: String,
     pub target_peer: String,
-    pub classification: LiveMeshTransferClassification,
+    pub classification: TransferVerdict,
     pub evidence_ref: String,
 }
 
@@ -69,7 +69,7 @@ impl DurableCommitReceipt {
 
 /// Complete terminal evidence observed for one live mesh replication transfer.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MeshTransferTerminalInput {
+pub struct TransferTerminalInput {
     pub pending: molten_core::fabric_transport::PendingFrameSubmission,
     pub ack_observation: molten_core::fabric_transport::FrameAckObservation,
     pub durable_commit_receipt: Option<DurableCommitReceipt>,
@@ -78,7 +78,7 @@ pub struct MeshTransferTerminalInput {
 
 /// Normalized replication transfer verdict binding transport ACK and durable commit evidence.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LiveMeshTransferClassification {
+pub struct TransferVerdict {
     pub delivery_outcome: molten_core::fabric_transport::DeliveryOutcome,
     pub retry_disposition: molten_core::fabric_transport::RetryDisposition,
     pub is_durable_repair_verified: bool,
@@ -89,7 +89,7 @@ pub struct LiveMeshTransferClassification {
 
 /// Normalize one live mesh transfer outcome according to Aspen's strict uncertainty law.
 #[must_use]
-pub fn classify_live_mesh_transfer(input: &MeshTransferTerminalInput) -> LiveMeshTransferClassification {
+pub fn evaluate_pooled_transfer(input: &TransferTerminalInput) -> TransferVerdict {
     // Law 1: A valid post-transfer Bao-verified durable commit receipt establishes Delivered
     // repair and MUST NEVER be downgraded by a later stream drop or transport anomaly.
     if let Some(receipt) = &input.durable_commit_receipt
@@ -101,7 +101,7 @@ pub fn classify_live_mesh_transfer(input: &MeshTransferTerminalInput) -> LiveMes
         } else {
             "durable-commit-receipt-verified"
         };
-        return LiveMeshTransferClassification {
+        return TransferVerdict {
             delivery_outcome: molten_core::fabric_transport::DeliveryOutcome::Delivered,
             retry_disposition: molten_core::fabric_transport::RetryDisposition::NotApplicable,
             is_durable_repair_verified: true,
@@ -116,7 +116,7 @@ pub fn classify_live_mesh_transfer(input: &MeshTransferTerminalInput) -> LiveMes
     // Law 2: NotDelivered is permitted ONLY on proven pre-effect failure before submission.
     if input.pending.progress == molten_core::fabric_transport::SubmissionProgress::PreSubmit {
         return match ack_verdict.outcome {
-            molten_core::fabric_transport::DeliveryOutcome::NotDelivered => LiveMeshTransferClassification {
+            molten_core::fabric_transport::DeliveryOutcome::NotDelivered => TransferVerdict {
                 delivery_outcome: molten_core::fabric_transport::DeliveryOutcome::NotDelivered,
                 retry_disposition: molten_core::fabric_transport::RetryDisposition::HigherLevelPolicyRequired,
                 is_durable_repair_verified: false,
@@ -127,7 +127,7 @@ pub fn classify_live_mesh_transfer(input: &MeshTransferTerminalInput) -> LiveMes
             molten_core::fabric_transport::DeliveryOutcome::Delivered
             | molten_core::fabric_transport::DeliveryOutcome::Uncertain
             | molten_core::fabric_transport::DeliveryOutcome::NotAttempted
-            | molten_core::fabric_transport::DeliveryOutcome::Pending => LiveMeshTransferClassification {
+            | molten_core::fabric_transport::DeliveryOutcome::Pending => TransferVerdict {
                 delivery_outcome: molten_core::fabric_transport::DeliveryOutcome::Uncertain,
                 retry_disposition: molten_core::fabric_transport::RetryDisposition::UnsafeWithoutReconciliation,
                 is_durable_repair_verified: false,
@@ -147,7 +147,7 @@ pub fn classify_live_mesh_transfer(input: &MeshTransferTerminalInput) -> LiveMes
         }
         Some(_) | None => "missing-or-unverified-post-submission-outcome-classified-uncertain",
     };
-    LiveMeshTransferClassification {
+    TransferVerdict {
         delivery_outcome: molten_core::fabric_transport::DeliveryOutcome::Uncertain,
         retry_disposition: molten_core::fabric_transport::RetryDisposition::UnsafeWithoutReconciliation,
         is_durable_repair_verified: false,
@@ -159,11 +159,11 @@ pub fn classify_live_mesh_transfer(input: &MeshTransferTerminalInput) -> LiveMes
 
 /// Deterministic canonical evidence reference binding one live transfer classification.
 #[must_use]
-pub fn classification_evidence_ref(
+pub fn verdict_evidence_ref(
     operation_id: &str,
     content_ref: &str,
     target_peer: &str,
-    classification: &LiveMeshTransferClassification,
+    classification: &TransferVerdict,
 ) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"onixresearch.molten.content-replication.live-mesh-verdict.v1\0");

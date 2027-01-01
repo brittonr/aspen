@@ -8,7 +8,7 @@ pub fn parse_envelope(value: &IoValue) -> Result<Envelope> {
             (
                 value
                     .collect_simple_record("remote-dataspace-envelope-v1", Some(10))
-                    .ok_or_else(|| MoltenError::invalid_harness("expected <remote-dataspace-envelope-v1 ...>"))?,
+                    .ok_or_else(|| Failure::invalid_harness("expected <remote-dataspace-envelope-v1 ...>"))?,
                 false,
             )
         };
@@ -109,7 +109,7 @@ fn parsed_ref(input: RefParts<'_>) -> Result<String> {
         sequence: input.sequence,
     })?;
     if operation_ref != expected_operation_ref {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "remote dataspace operation ref {operation_ref} does not match canonical ref {expected_operation_ref}"
         )));
     }
@@ -136,7 +136,7 @@ pub enum EnvelopePublication {
 fn require_publication(outcome: EnvelopePublication) -> Result<Exchange> {
     match outcome {
         EnvelopePublication::Published(exchange) => Ok(exchange),
-        EnvelopePublication::Denied { receipt_value } => Err(MoltenError::invalid_harness(format!(
+        EnvelopePublication::Denied { receipt_value } => Err(Failure::invalid_harness(format!(
             "remote envelope publication denied: {}",
             crate::codec::to_text(&receipt_value)?
         ))),

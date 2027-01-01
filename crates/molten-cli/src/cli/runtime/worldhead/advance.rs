@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn advance(
+pub(super) fn apply_step(
     state_root: &std::path::Path,
     claim_path: &std::path::Path,
     signature_path: &std::path::Path,

@@ -9,12 +9,12 @@ pub(crate) type TestCommand = command::Test;
 pub(crate) type TopCommand = command::Top;
 
 #[cfg(test)]
-pub(crate) fn try_parse_cli<I, T>(args: I) -> Result<Option<TopCommand>, clap::Error>
+pub(crate) fn try_parse_args<I, T>(args: I) -> Result<Option<TopCommand>, clap::Error>
 where
     I: IntoIterator<Item = T>,
     T: Into<std::ffi::OsString> + Clone,
 {
-    <command::Cli as clap::Parser>::try_parse_from(args).map(|cli| cli.command)
+    <command::RootParser as clap::Parser>::try_parse_from(args).map(|cli| cli.command)
 }
 
 #[derive(Debug, Clone, clap::Args)]
@@ -61,11 +61,11 @@ impl RetentionEvidenceArgs {
     }
 }
 pub(crate) fn command() -> clap::Command {
-    <command::Cli as clap::CommandFactory>::command()
+    <command::RootParser as clap::CommandFactory>::command()
 }
 
 pub(crate) fn run() -> molten::failures::Result<()> {
-    let cli = <command::Cli as clap::Parser>::parse();
+    let cli = <command::RootParser as clap::Parser>::parse();
     match cli.command {
         None => {
             println!("{}", molten::greeting());
@@ -104,7 +104,7 @@ pub(crate) fn run() -> molten::failures::Result<()> {
         Some(command::Top::FabricSimulation { command }) => crate::cli_fabric_simulation::run_command(command),
         Some(command::Top::SystemExtension { command }) => crate::cli_system_extension::run_command(command),
         Some(command::Top::Vault { command }) => crate::cli_vault::ops::run_vault_command(command),
-        Some(command::Top::World { command }) => crate::cli_world_operator::run_world_command(command),
+        Some(command::Top::World { command }) => crate::cli_world_operator::run_operator_command(command),
         Some(command::Top::WorldCommit { command }) => crate::cli_world_commit::run_world_commit_command(command),
         Some(command::Top::WorldSnapshot { command }) => crate::cli_world_snapshot::run_world_snapshot_command(command),
         Some(command::Top::WorldAuthority { command }) => {

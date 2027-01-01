@@ -1,7 +1,6 @@
 #![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
-#![register_tool(tigerstyle)]
 
 #[cfg(test)]
 #[path = "../../../src/test/support.rs"]
@@ -37,6 +36,7 @@ pub use crate::app::engine::transform::admit_source_gate_trust_v2_from_root;
 pub use crate::app::ops::capacity::ComputeExecReceipt;
 pub use crate::app::ops::capacity::ComputeReleaseReceipt;
 pub use crate::app::ops::capacity::ComputeServeSummary;
+pub use crate::app::ops::capacity::ComputeStoreState;
 pub use crate::app::ops::capacity::MAX_COMPUTE_TOP_RENDER_BYTES;
 pub use crate::app::ops::capacity::PersistedReservation;
 pub use crate::app::ops::capacity::load_live_reservations_readonly;
@@ -44,6 +44,7 @@ pub use crate::app::ops::capacity::probe_live_host_readonly;
 pub use crate::app::ops::capacity::render_compute_top;
 pub use crate::app::ops::capacity::render_offers_json;
 pub use crate::app::ops::capacity::render_offers_text;
+pub use crate::app::ops::host::MantleTrustVerifyMode;
 pub use crate::app::ops::host::verify_mantle_trust_file_with_roots;
 pub use crate::app::ops::manifest::CURRENT_JSON_ENVELOPE_ENCODING;
 pub use crate::app::ops::manifest::CURRENT_PRESERVES_TEXT_ENCODING;
@@ -257,7 +258,7 @@ pub(crate) type TestCommand = cli_root::TestCommand;
 
 pub use crate::launch::aspen_command;
 pub use crate::launch::front::ASPEN_TOP_LEVEL_NOUNS;
-pub use crate::launch::molten_command;
+pub use crate::launch::root_command;
 pub use crate::launch::run;
 pub use crate::launch::run_aspen;
 pub use crate::launch::run_aspen_entrypoint;

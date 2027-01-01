@@ -9,7 +9,7 @@ const ALPN: &str = "molten/direct-protected-unix/v1";
 const MIN_PROFILE_BUFFER_BYTES: u64 = 4096;
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
-pub struct RoleConfig {
+pub struct RoleSpec {
     pub role: String,
     pub case: String,
     pub root: std::path::PathBuf,
@@ -135,7 +135,7 @@ pub fn read_secret(path: &std::path::Path) -> TestResult<[u8; 32]> {
 
 /// Same-host roles use the fixed fixture keys. Two-host roles read only their own host's secret and
 /// fail closed unless it derives the public identity the other host was given.
-pub fn secret_for(config: &RoleConfig, is_client: bool) -> TestResult<[u8; 32]> {
+pub fn secret_for(config: &RoleSpec, is_client: bool) -> TestResult<[u8; 32]> {
     let (path, identities) = match (&config.secret_path, &config.identities) {
         (None, None) => return Ok(secret(is_client)),
         (Some(path), Some(identities)) => (path, identities),
@@ -148,17 +148,14 @@ pub fn secret_for(config: &RoleConfig, is_client: bool) -> TestResult<[u8; 32]> 
     Ok(secret)
 }
 
-pub fn identity_for(config: &RoleConfig, is_client: bool) -> String {
+pub fn identity_for(config: &RoleSpec, is_client: bool) -> String {
     match &config.identities {
         Some(identities) => identities.of(is_client).to_owned(),
         None => identity(is_client),
     }
 }
 
-pub fn capability_for(
-    config: &RoleConfig,
-    is_client: bool,
-) -> TestResult<molten::fabric_transport::EndpointCapability> {
+pub fn capability_for(config: &RoleSpec, is_client: bool) -> TestResult<molten::fabric_transport::EndpointCapability> {
     Ok(molten::fabric_transport::EndpointCapability::from_secret_bytes(
         secret_for(config, is_client)?,
         reference(if is_client {
@@ -183,7 +180,7 @@ pub fn peer(is_client: bool, generation: u64) -> TestResult<molten::fabric_trans
 }
 
 pub fn peer_for(
-    config: &RoleConfig,
+    config: &RoleSpec,
     is_client: bool,
     generation: u64,
 ) -> TestResult<molten::fabric_transport::DirectPeerBinding> {
@@ -209,7 +206,7 @@ fn peer_with(
     })
 }
 
-pub fn listener_input(config: &RoleConfig) -> TestResult<molten::fabric_transport::ListenerInput> {
+pub fn listener_input(config: &RoleSpec) -> TestResult<molten::fabric_transport::ListenerInput> {
     Ok(molten::fabric_transport::ListenerInput {
         profile: profile(&config.case)?,
         protocol: protocol(config.generation, &config.case)?,
@@ -240,7 +237,7 @@ pub fn listener_input(config: &RoleConfig) -> TestResult<molten::fabric_transpor
 }
 
 pub fn client_input(
-    config: &RoleConfig,
+    config: &RoleSpec,
     endpoint: molten::fabric_transport::Endpoint,
 ) -> TestResult<molten::fabric_transport::ClientInput> {
     let d = &endpoint.descriptor;

@@ -4,7 +4,7 @@
 use super::super::*;
 
 type Phase = molten_fastpath_core::succession::RecoveryPhase;
-type Supervision = crate::fabric_consistency::fastpath::shell::SupervisionPhase;
+type Supervision = crate::fabric_consistency::fastpath::shell::OverseerPhase;
 
 fn recovery_phase(phase: &Phase) -> String {
     match phase {
@@ -29,7 +29,7 @@ fn supervision_phase(phase: Supervision) -> String {
 }
 
 impl super::super::turn::Replica {
-    pub(in super::super) fn observe(&self) -> crate::failures::Result<super::state::NodeState> {
+    pub(in super::super) fn observe(&self) -> crate::failures::Result<super::state::NodeSnapshot> {
         let state = self.state();
         let marker_schema_ref = crate::fabric_consistency::fastpath::shell::marker_schema_ref()?;
         let log = state
@@ -55,7 +55,7 @@ impl super::super::turn::Replica {
             crate::codec::canonical_hash(&crate::codec::record("fastpath-live-base-evidence-v1", vec![
                 crate::codec::sequence(record_refs.map(crate::codec::string).collect()),
             ]))?;
-        Ok(super::state::NodeState {
+        Ok(super::state::NodeSnapshot {
             node_id: self.node_id.clone(),
             process_id: u64::from(std::process::id()),
             commands_done: self.commands_done,
@@ -72,13 +72,13 @@ impl super::super::turn::Replica {
         })
     }
 
-    fn shell_state(&self) -> crate::failures::Result<super::state::ShellState> {
+    fn shell_state(&self) -> crate::failures::Result<super::state::ShellSnapshot> {
         let storage = self.parts.storage.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
-        let has_table = crate::fabric_consistency::raft::FastAcceptanceTable::exists(&storage)?;
+        let has_table = crate::fabric_consistency::raft::FastViewTable::exists(&storage)?;
         let Some(shell) = self.parts.shell.as_ref() else {
-            return Ok(super::state::ShellState {
+            return Ok(super::state::ShellSnapshot {
                 has_table,
-                ..super::state::ShellState::default()
+                ..super::state::ShellSnapshot::default()
             });
         };
         let status = shell.service().status()?;
@@ -93,7 +93,7 @@ impl super::super::turn::Replica {
             })
             .transpose()?
             .unwrap_or_default();
-        Ok(super::state::ShellState {
+        Ok(super::state::ShellSnapshot {
             is_active: status.is_active,
             inactive: status.inactive_reason.map(|reason| format!("{reason:?}")).unwrap_or_default(),
             supervision: supervision_phase(shell.phase()),

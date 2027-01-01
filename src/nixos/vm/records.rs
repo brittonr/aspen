@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Failure = crate::failures::Failure;
 pub(super) type Result<T> = crate::failures::Result<T>;
 
 pub(super) const NIXOS_VM_NODE_EVIDENCE_SCHEMA: &str = crate::codec::NIXOS_VM_NODE_EVIDENCE_SCHEMA;
@@ -219,7 +219,7 @@ pub fn vm_fault_descriptor_value(input: &NixosVmFaultDescriptorInput<'_>) -> Res
     validate_text_field("fault command profile", input.command_profile)?;
     validate_text_field("fault expected outcome", input.expected_outcome)?;
     if input.duration_millis < NIXOS_VM_FAULT_DESCRIPTOR_MIN_DURATION_MILLIS {
-        return Err(MoltenError::invalid_harness("nixos VM fault duration must be positive"));
+        return Err(Failure::invalid_harness("nixos VM fault duration must be positive"));
     }
     validate_text_field("fault trigger", input.trigger)?;
     validate_ref_slice("fault preflight", input.preflight_refs)?;

@@ -19,8 +19,8 @@ pub struct ChunkDescriptor {
     pub expected_bytes: u64,
 }
 
-/// Bounded configuration for [`super::TransferCoordinatorState`] and
-/// [`super::VerifiedReplicationRunner`].
+/// Bounded configuration for [`super::TransferPlanTracker`] and
+/// [`super::VerifiedTransferExecutor`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TransferPlanConfig {
     pub max_chunk_bytes: usize,
@@ -86,9 +86,9 @@ pub struct TransferRejection {
     pub reason: TransferRejectionReason,
 }
 
-/// Deterministic decision returned by [`super::TransferCoordinatorState`] transitions.
+/// Deterministic decision returned by [`super::TransferPlanTracker`] transitions.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CoordinatorDecision {
+pub enum TransferDecision {
     CommitChunk {
         chunk_ref: String,
         from_peer: String,

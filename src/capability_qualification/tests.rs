@@ -27,7 +27,7 @@ fn programs() -> Programs {
 
 // Explicit cfg(test) source token. It never calls/stands in for production
 // authentication and cannot be constructed through the public readback API.
-fn fixture_source(scenarios: &[Scenario]) -> (ReadbackSource, preserves::IOValue) {
+fn fixture_source(scenarios: &[Scenario]) -> (ReadbackFeed, preserves::IOValue) {
     let binding = crate::core_api::startup_binding::Binding {
         schema: crate::core_api::startup_binding::SCHEMA.to_string(),
         producer_profile: crate::core_api::startup_binding::PRODUCER_PROFILE.to_string(),
@@ -42,7 +42,7 @@ fn fixture_source(scenarios: &[Scenario]) -> (ReadbackSource, preserves::IOValue
     };
     let validation = crate::codec::record("qualification-test-source-fixture-v1", Vec::new());
     let observed_subjects = model::subjects(&binding).expect("test subjects");
-    let mut source = ReadbackSource {
+    let mut source = ReadbackFeed {
         binding_ref: reference("test binding"),
         validation_ref: crate::codec::canonical_hash(&validation).expect("test gate ref"),
         binding,
@@ -59,7 +59,7 @@ fn fixture_source(scenarios: &[Scenario]) -> (ReadbackSource, preserves::IOValue
     (source, validation)
 }
 
-fn recorded(source: &ReadbackSource, validation: preserves::IOValue, scenario: Scenario) -> preserves::IOValue {
+fn recorded(source: &ReadbackFeed, validation: preserves::IOValue, scenario: Scenario) -> preserves::IOValue {
     let suite = fixture(scenario).expect("real fixed suite");
     let (artifact, decision) = execute(scenario, &suite, &programs()).expect("actual native runtime run");
     assert_eq!(decision, "pass", "{} artifact: {artifact:?}", scenario.id());

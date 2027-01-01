@@ -15,7 +15,7 @@ type Forgery = super::super::codec::script::Forgery;
 fn three_processes_fence_stale_term_stale_epoch_foreign_and_non_leader_fast_frames() {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];
     let mut cluster =
-        super::super::cluster::Cluster::start("fastpath-live-fencing", THREE_STATIC_VOTERS, super::super::codec::script::Shell::Admitted);
+        super::super::cluster::Ensemble::start("fastpath-live-fencing", THREE_STATIC_VOTERS, super::super::codec::script::Shell::Admitted);
     cluster.elect(a);
     cluster.set(a, super::super::codec::script::Switch::FastFirst, true);
     let first = Put::new("fencing-first", "k1");

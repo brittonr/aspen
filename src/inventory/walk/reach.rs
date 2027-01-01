@@ -3,7 +3,7 @@
 
 use super::*;
 
-type MoltenError = crate::failures::Failure;
+type Failure = crate::failures::Failure;
 type ShortIdResolution = molten_catalog_upgrades_core::inventory::ShortIdResolution;
 type Set<T> = std::collections::BTreeSet<T>;
 
@@ -27,13 +27,14 @@ pub(super) fn direct_dependents(registry_root: &Path, artifact_ref: &str) -> Res
     Ok(dependents)
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct TraversalEdges {
+    pub(super) is_including_dependencies: bool,
+    pub(super) is_including_dependents: bool,
+}
+
 /// The refs reachable from `root_refs` through dependencies and/or dependents.
-pub(super) fn scoped_refs(
-    registry_root: &Path,
-    root_refs: &[String],
-    include_dependencies: bool,
-    include_dependents: bool,
-) -> Result<Set<String>> {
+pub(super) fn scoped_refs(registry_root: &Path, root_refs: &[String], edges: TraversalEdges) -> Result<Set<String>> {
     molten_catalog_upgrades_core::inventory::validate_refs(root_refs, "catalog scope ref")?;
     let mut scoped = Set::new();
     crate::bounded::ensure_count_at_most(root_refs.len(), MAX_CATALOG_REFS, "catalog scope roots")?;
@@ -44,10 +45,14 @@ pub(super) fn scoped_refs(
         }
         insert_bounded(&mut scoped, current.clone(), MAX_CATALOG_REFS, "catalog scoped refs")?;
         let mut next = Vec::new();
-        if include_dependencies && let Ok(dependencies) = crate::objects::direct_dependencies(registry_root, &current) {
+        if edges.is_including_dependencies
+            && let Ok(dependencies) = crate::objects::direct_dependencies(registry_root, &current)
+        {
             next.extend(dependencies);
         }
-        if include_dependents && let Ok(dependents) = direct_dependents(registry_root, &current) {
+        if edges.is_including_dependents
+            && let Ok(dependents) = direct_dependents(registry_root, &current)
+        {
             next.extend(dependents);
         }
         for reference in next {
@@ -129,5 +134,5 @@ pub(super) fn resolve_reference(
     })?;
     resolution
         .full_ref
-        .ok_or_else(|| MoltenError::invalid_harness(format!("short id {reference} did not resolve")))
+        .ok_or_else(|| Failure::invalid_harness(format!("short id {reference} did not resolve")))
 }

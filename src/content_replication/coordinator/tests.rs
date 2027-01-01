@@ -79,7 +79,7 @@ fn multi_peer_pull_deduplicates_present_chunks_verifies_blake3_and_fails_over_fr
         },
     ];
 
-    let runner = VerifiedReplicationRunner;
+    let runner = VerifiedTransferExecutor;
     let report = runner
         .run_pull(
             &store,
@@ -145,7 +145,7 @@ fn push_deduplicates_remote_peers_and_receiver_rejects_corrupt_oversized_unexpec
         max_chunk_bytes: 64,
         ..TransferPlanConfig::default()
     };
-    let runner = VerifiedReplicationRunner;
+    let runner = VerifiedTransferExecutor;
     let mut transport = MockMultiPeerTransport::new();
     let push_report = runner
         .run_push(&src_store, cfg, &[d1.clone(), d2.clone()], &target_inventories, &mut transport)
@@ -154,7 +154,7 @@ fn push_deduplicates_remote_peers_and_receiver_rejects_corrupt_oversized_unexpec
     assert_eq!(push_report.peer_assignments.get("peer-2"), Some(&vec![d1.chunk_ref.clone(), d2.chunk_ref.clone()]));
 
     // Receiver-side push state machine & verified ingest gate:
-    let mut rx_state = TransferCoordinatorState::plan(
+    let mut rx_state = TransferPlanTracker::plan(
         TransferDirection::Push,
         cfg,
         &[d1.clone(), d2.clone()],
@@ -186,7 +186,7 @@ fn push_deduplicates_remote_peers_and_receiver_rejects_corrupt_oversized_unexpec
 
     // 5. Admit valid d1, then reject duplicate push of already-committed d1!
     let committed = ingest(&d1.chunk_ref, &b1).expect("valid d1 commits");
-    assert_eq!(committed, CoordinatorDecision::CommitChunk {
+    assert_eq!(committed, TransferDecision::CommitChunk {
         chunk_ref: d1.chunk_ref.clone(),
         from_peer: "peer-src".to_owned(),
     });
@@ -203,7 +203,7 @@ fn push_deduplicates_remote_peers_and_receiver_rejects_corrupt_oversized_unexpec
 }
 
 #[test]
-fn storage_write_failure_leaves_coordinator_uncommitted_and_retryable() {
+fn storage_write_failure_leaves_tracker_uncommitted_and_retryable() {
     let tiny_dir = tempfile::tempdir().expect("tiny tempdir");
     let ok_dir = tempfile::tempdir().expect("ok tempdir");
     // Store rejects payloads > 8 bytes while the coordinator config admits up to 64 bytes.
@@ -216,7 +216,7 @@ fn storage_write_failure_leaves_coordinator_uncommitted_and_retryable() {
         max_chunk_bytes: 64,
         ..TransferPlanConfig::default()
     };
-    let mut rx_state = TransferCoordinatorState::plan(
+    let mut rx_state = TransferPlanTracker::plan(
         TransferDirection::Push,
         cfg,
         std::slice::from_ref(&d1),
@@ -225,7 +225,7 @@ fn storage_write_failure_leaves_coordinator_uncommitted_and_retryable() {
     )
     .expect("plan");
 
-    let runner = VerifiedReplicationRunner;
+    let runner = VerifiedTransferExecutor;
     let err = runner
         .ingest_pushed_chunk(&mut rx_state, &tiny_store, "peer-src", &d1.chunk_ref, &b1)
         .expect_err("storage bound failure must return Err");
@@ -238,7 +238,7 @@ fn storage_write_failure_leaves_coordinator_uncommitted_and_retryable() {
     let decision = runner
         .ingest_pushed_chunk(&mut rx_state, &ok_store, "peer-src", &d1.chunk_ref, &b1)
         .expect("retry after storage failure must succeed");
-    assert_eq!(decision, CoordinatorDecision::CommitChunk {
+    assert_eq!(decision, TransferDecision::CommitChunk {
         chunk_ref: d1.chunk_ref.clone(),
         from_peer: "peer-src".to_owned(),
     });

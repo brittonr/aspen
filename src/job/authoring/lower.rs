@@ -11,7 +11,7 @@ pub(super) fn lower_job_graph_export(
     let nodes = lower_graph_instances(&dto)?;
     let edges = lower_graph_connections(&dto)?;
     validate_graph_origins(&dto, modules)?;
-    let value = selected_dag_value(DagValueInput {
+    let value = stage_dag_value(DagValueInput {
         nodes,
         edges,
         output_roots: &dto.outputs,
@@ -44,13 +44,13 @@ fn lower_graph_instances(dto: &super::authoring_model::JobGraphExport) -> Result
     for instance in &dto.instances {
         ensure_count_at_most(instance.id.len(), 128, "captured instance identifier")?;
         if !instance_ids.insert(instance.id.as_str()) {
-            return Err(MoltenError::invalid_harness(format!("captured instance collision: {}", instance.id)));
+            return Err(Failure::invalid_harness(format!("captured instance collision: {}", instance.id)));
         }
         ensure_count_at_most(instance.values.len(), MAX_JOB_STAGE_VALUES, "expanded instance values")?;
         if instance.operation != "source-u64" && !instance.values.is_empty() {
-            return Err(MoltenError::invalid_harness("non-source captured instance has source values"));
+            return Err(Failure::invalid_harness("non-source captured instance has source values"));
         }
-        nodes.push(selected_node_value(
+        nodes.push(stage_node_value(
             &instance.id,
             &instance.operation,
             crate::codec::sequence(instance.values.iter().copied().map(crate::codec::u64_value).collect()),
@@ -71,9 +71,9 @@ fn lower_graph_connections(dto: &super::authoring_model::JobGraphExport) -> Resu
             ensure_count_at_most(item.len(), 128, "captured handle identifier")?;
         }
         let schema = if connection.from.port == "done" {
-            selected_control_schema()?
+            control_schema()?
         } else {
-            selected_sequence_schema()?
+            sequence_schema()?
         };
         edges.push(job_edge_value(EdgeValueInput {
             from_node: &connection.from.instance,
@@ -97,21 +97,21 @@ fn validate_graph_origins(
     for origin in &dto.origins {
         let instance = instances
             .get(origin.instance.as_str())
-            .ok_or_else(|| MoltenError::invalid_harness("captured origin instance unavailable"))?;
+            .ok_or_else(|| Failure::invalid_harness("captured origin instance unavailable"))?;
         if !origin_ids.insert((origin.instance.as_str(), origin.port.as_deref())) {
-            return Err(MoltenError::invalid_harness("captured origin has repeated instance/port"));
+            return Err(Failure::invalid_harness("captured origin has repeated instance/port"));
         }
         for item in [&origin.instance, &origin.template, &origin.module] {
             ensure_count_at_most(item.len(), 128, "captured origin identifier")?;
             validate_node_id(item)?;
         }
         if origin.module != "main" && !modules.contains_key(&origin.module) {
-            return Err(MoltenError::invalid_harness("captured origin module was not captured"));
+            return Err(Failure::invalid_harness("captured origin module was not captured"));
         }
         if let Some(port) = &origin.port {
-            let (inputs, outputs) = super::selected_registry::selected_ports(&instance.operation);
+            let (inputs, outputs) = super::selected_registry::stage_ports(&instance.operation);
             if !inputs.contains(port) && !outputs.contains(port) {
-                return Err(MoltenError::invalid_harness("captured origin port is not declared"));
+                return Err(Failure::invalid_harness("captured origin port is not declared"));
             }
         }
     }
@@ -150,7 +150,7 @@ fn graph_lowering_provenance(
                 include_str!("../selected/routing.rs")
             ),
         )]))?;
-    let origins = serde_json::to_string(origins).map_err(|error| MoltenError::invalid_harness(error.to_string()))?;
+    let origins = serde_json::to_string(origins).map_err(|error| Failure::invalid_harness(error.to_string()))?;
     Ok(crate::codec::record("job-nickel-lowering-v1", vec![
         crate::codec::string("molten.job-nickel-lowering.v1"),
         crate::codec::string(SELECTED_SEQUENCE_PROFILE),

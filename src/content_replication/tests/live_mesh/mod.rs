@@ -1,4 +1,4 @@
-//! Positive and planted-negative verification for `LiveMeshTransferAdapter` over
+//! Positive and planted-negative verification for `PooledTransferDriver` over
 //! handle-rooted durable `/iroh-bytes/4` streaming and strict post-submission uncertainty.
 
 #[path = "../mesh/fixture.rs"]
@@ -8,12 +8,12 @@ use super::*;
 
 // r[verify molten.content_replication.live_pooled_mesh_transfer]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn live_replication_repairs_large_blob_and_preserves_verified_commit_across_later_stream_drop() {
-    let mut cluster = fixture::LiveClusterHarness::start("repair-and-post-commit-drop", 1).await;
-    let (mut facts, mut effects) = fixture::live_facts_and_effects(&cluster.manifest);
+async fn pooled_transfer_repairs_large_blob_and_preserves_verified_commit_across_later_stream_drop() {
+    let mut cluster = fixture::PooledClusterHarness::start("repair-and-post-commit-drop", 1).await;
+    let (mut facts, mut effects) = fixture::pooled_facts_and_effects(&cluster.manifest);
 
     // Arm a stream drop AFTER caller already holds the Bao-verified durable commit receipt.
-    cluster.adapter.arm_fault(LiveMeshFault::DropStreamAfterVerifiedCommitReceipt);
+    cluster.adapter.arm_fault(PooledTransferFault::DropStreamAfterVerifiedCommitReceipt);
     let outcome = cluster.run_reconcile(&mut facts, &mut effects);
     assert_eq!(outcome.receipt.decision, ReceiptDecision::Complete);
     assert_eq!(outcome.status.verified_replicas, DEFAULT_REPLICAS);
@@ -50,9 +50,9 @@ async fn pre_effect_denial_is_not_delivered_while_transport_ack_only_and_lost_ac
 }
 
 async fn assert_pre_effect_denial_is_not_delivered() {
-    let mut pre_cluster = fixture::LiveClusterHarness::start("pre-effect-denial", 2).await;
-    let (mut pre_facts, mut pre_effects) = fixture::live_facts_and_effects(&pre_cluster.manifest);
-    pre_cluster.adapter.arm_fault(LiveMeshFault::PreDialAdmissionDenied);
+    let mut pre_cluster = fixture::PooledClusterHarness::start("pre-effect-denial", 2).await;
+    let (mut pre_facts, mut pre_effects) = fixture::pooled_facts_and_effects(&pre_cluster.manifest);
+    pre_cluster.adapter.arm_fault(PooledTransferFault::PreDialAdmissionDenied);
     let pre_outcome = pre_cluster.run_reconcile(&mut pre_facts, &mut pre_effects);
     assert_eq!(pre_outcome.receipt.decision, ReceiptDecision::Partial);
     assert_eq!(pre_outcome.status.under_replicated, vec![pre_cluster.content_ref.clone()]);
@@ -68,9 +68,9 @@ async fn assert_pre_effect_denial_is_not_delivered() {
 }
 
 async fn assert_transport_ack_only_is_uncertain() {
-    let mut ack_cluster = fixture::LiveClusterHarness::start("transport-ack-only", 3).await;
-    let (mut ack_facts, mut ack_effects) = fixture::live_facts_and_effects(&ack_cluster.manifest);
-    ack_cluster.adapter.arm_fault(LiveMeshFault::TransportAckOnlyWithoutDurableCommit);
+    let mut ack_cluster = fixture::PooledClusterHarness::start("transport-ack-only", 3).await;
+    let (mut ack_facts, mut ack_effects) = fixture::pooled_facts_and_effects(&ack_cluster.manifest);
+    ack_cluster.adapter.arm_fault(PooledTransferFault::TransportAckOnlyWithoutDurableCommit);
     let ack_outcome = ack_cluster.run_reconcile(&mut ack_facts, &mut ack_effects);
     assert_eq!(ack_outcome.receipt.decision, ReceiptDecision::Partial);
     assert_eq!(ack_outcome.status.under_replicated, vec![ack_cluster.content_ref.clone()]);
@@ -87,9 +87,9 @@ async fn assert_transport_ack_only_is_uncertain() {
 }
 
 async fn assert_lost_final_ack_reconciles_before_retry() {
-    let mut lost_cluster = fixture::LiveClusterHarness::start("lost-ack-reconcile", 4).await;
-    let (mut lost_facts, mut lost_effects) = fixture::live_facts_and_effects(&lost_cluster.manifest);
-    lost_cluster.adapter.arm_fault(LiveMeshFault::DropFinalAckAfterReceiverCommit);
+    let mut lost_cluster = fixture::PooledClusterHarness::start("lost-ack-reconcile", 4).await;
+    let (mut lost_facts, mut lost_effects) = fixture::pooled_facts_and_effects(&lost_cluster.manifest);
+    lost_cluster.adapter.arm_fault(PooledTransferFault::DropFinalAckAfterReceiverCommit);
     let lost_outcome = lost_cluster.run_reconcile(&mut lost_facts, &mut lost_effects);
     assert_eq!(lost_outcome.receipt.decision, ReceiptDecision::Partial);
     assert_eq!(lost_outcome.status.under_replicated, vec![lost_cluster.content_ref.clone()]);

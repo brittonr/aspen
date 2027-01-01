@@ -146,7 +146,7 @@ fn tampered_policy_decision_reports_policy_divergence_with_failure_diagnostics()
     let tampered_report = parse_text(&tampered_text).expect("parse tampered policy decision report");
     let error = replay_report_value(&tampered_report).expect_err("tampered policy decision diverges");
     match &error {
-        MoltenError::HarnessDivergence(divergence) => {
+        AppFailure::HarnessDivergence(divergence) => {
             assert_eq!(divergence.kind, "policy-decision");
             assert_eq!(divergence.step, Some(0));
         }

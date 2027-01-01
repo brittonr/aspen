@@ -36,7 +36,7 @@ pub(super) type Bound<'a, T, R, B> = (&'a molten_node_host::node_state::Scope, T
 
 /// The composite a live shell may run beside `state`, or why it must stay inactive.
 // r[impl molten.consensus.fast_path_acceleration.production_admission]
-pub(super) fn activation<'a>(
+pub(super) fn admitted_composite<'a>(
     decision: &'a Decision,
     descriptor: &Descriptor,
     state: &State,
@@ -69,12 +69,12 @@ pub(super) fn activate<T, R: super::FastPathRouter, B: super::ProposalBuffer>(
     bound: Bound<'_, T, R, B>,
 ) -> crate::failures::Result<Result<super::service::Active<T, R, B>, InactiveReason>> {
     let (storage, transport, router, buffer) = bound;
-    let composite = match activation(decision, descriptor, state) {
+    let composite = match admitted_composite(decision, descriptor, state) {
         Ok(composite) => composite,
         Err(reason) => return Ok(Err(reason)),
     };
     let (durability, config, origin) = open_node(composite, state, descriptor, storage)?;
-    let node = super::FastPathNode::open(config, (durability, buffer, router), origin)?;
+    let node = super::FastPathReplica::open(config, (durability, buffer, router), origin)?;
     Ok(Ok(super::service::Active {
         node,
         transport,
@@ -88,10 +88,10 @@ fn open_node(
     state: &State,
     descriptor: &Descriptor,
     storage: &molten_node_host::node_state::Scope,
-) -> crate::failures::Result<(super::RedbAcceptance, super::NodeConfig, super::NodeOrigin)> {
+) -> crate::failures::Result<(super::RedbAcceptance, super::FastPathConfig, super::FastPathOrigin)> {
     let durability = super::RedbAcceptance::open(storage)?;
     let (view, records) = durability.restore()?;
-    let config = super::NodeConfig {
+    let config = super::FastPathConfig {
         node_id: state.node_id.clone(),
         group_binding_ref: state.profile.group_binding_ref.clone(),
         voters: composite.membership.clone(),
@@ -100,7 +100,7 @@ fn open_node(
         resources: descriptor.resources,
         max_tracked_operations: super::MAX_TRACKED_OPERATIONS,
     };
-    let origin = super::NodeOrigin {
+    let origin = super::FastPathOrigin {
         view,
         records,
         observed_index: state.commit_index,

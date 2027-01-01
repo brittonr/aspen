@@ -1,6 +1,5 @@
 #![register_tool(octet)]
 #![feature(register_tool)]
-#![register_tool(tigerstyle)]
 
 //! Installed native collaboration effect rail: authored inputs and the real three-process driver.
 

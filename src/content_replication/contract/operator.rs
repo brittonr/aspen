@@ -7,8 +7,8 @@ use super::super::*;
 /// identities, and the repair non-claims. A status without the
 /// bytes-not-authority claim is refused: recovered bytes never make a replica
 /// the current placement and never decide which head is authoritative.
-pub fn canonical_operator_status(view: &OperatorStatusView) -> crate::failures::Result<CanonicalReplicationRecord> {
-    validate_operator_status(view)?;
+pub fn canonical_service_status(view: &OperatorStatusView) -> crate::failures::Result<CanonicalMirrorEntry> {
+    validate_service_status(view)?;
     canonical(
         "operator-status",
         record("content-replication-operator-status-v2", vec![
@@ -36,7 +36,7 @@ const REPAIR_COMPLETE: &str = "complete";
 const REPAIR_INCOMPLETE: &str = "incomplete";
 const REPAIR_BYTES_NOT_AUTHORITY: &str = "repair-recovered-bytes-are-not-authority";
 
-fn validate_operator_status(view: &OperatorStatusView) -> crate::failures::Result<()> {
+fn validate_service_status(view: &OperatorStatusView) -> crate::failures::Result<()> {
     if view.repair_completeness != REPAIR_COMPLETE && view.repair_completeness != REPAIR_INCOMPLETE {
         return Err(crate::failures::Failure::invalid_harness(
             "content-replication operator status repair completeness is outside the closed vocabulary",

@@ -1,7 +1,7 @@
 use crate::tests::*;
 
 #[test]
-fn cli_chunk_store_commands_work() {
+fn chunk_store_commands_work() {
     let dir = temp_dir("chunk-cli");
     let fixture = create_chunk_manifest(&dir);
     read_chunk_ranges(&dir, &fixture);
@@ -162,7 +162,7 @@ fn pin_and_collect_chunks(dir: &Path, fixture: ChunkFixture) {
         store: fixture.store,
         dry_run: false,
         apply_refs: Vec::new(),
-        retention: retention_cli_args("chunk-gc"),
+        retention: retention_args("chunk-gc"),
         receipt_out: Some(dir.join("gc-receipt.preserves")),
     })
     .expect("chunk gc");

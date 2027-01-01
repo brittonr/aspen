@@ -19,7 +19,7 @@ pub fn aspen_command() -> clap::Command {
 }
 
 #[must_use]
-pub fn molten_command() -> clap::Command {
+pub fn root_command() -> clap::Command {
     entry::command()
 }
 

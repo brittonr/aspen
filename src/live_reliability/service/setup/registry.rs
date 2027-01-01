@@ -1,21 +1,21 @@
 /// Values are an explicitly admitted integer-to-endpoint corpus, identical on all voters.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct RegistryAdmission {
+pub struct CatalogAdmission {
     pub object_key: String,
     pub command_schema_ref: String,
     pub endpoints: std::collections::BTreeMap<i64, String>,
 }
 
-pub struct Registry {
-    admission: RegistryAdmission,
+pub struct Catalog {
+    admission: CatalogAdmission,
     commands: std::collections::BTreeMap<String, i64>,
     snapshots: std::collections::BTreeMap<String, Option<i64>>,
     current: Option<i64>,
 }
 
-impl Registry {
-    pub fn new(admission: RegistryAdmission) -> crate::failures::Result<Self> {
+impl Catalog {
+    pub fn new(admission: CatalogAdmission) -> crate::failures::Result<Self> {
         let is_bad_key = admission.object_key.is_empty() || admission.object_key.len() > 256;
         let is_bad_endpoints = admission.endpoints.is_empty() || admission.endpoints.len() > 256;
         if is_bad_key || is_bad_endpoints {
@@ -77,7 +77,7 @@ impl Registry {
     }
 }
 
-impl crate::fabric_consistency::raft::CommittedBatchHandler for Registry {
+impl crate::fabric_consistency::raft::CommittedBatchHandler for Catalog {
     fn restore_snapshot(
         &mut self,
         snapshot: &crate::fabric_consistency::raft::SnapshotRestore,
@@ -111,7 +111,7 @@ impl crate::fabric_consistency::raft::CommittedBatchHandler for Registry {
     }
 }
 
-fn command_ref(admission: &RegistryAdmission, integer: i64) -> crate::failures::Result<String> {
+fn command_ref(admission: &CatalogAdmission, integer: i64) -> crate::failures::Result<String> {
     let endpoint = admission
         .endpoints
         .get(&integer)

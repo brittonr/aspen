@@ -41,13 +41,13 @@ fn apply_map_op(
                 "project-field label must be a string",
             )?;
             let fields = value.collect_simple_record(&label, Some(1)).ok_or_else(|| {
-                super::super::super::MoltenError::invalid_harness(format!(
+                super::super::super::Failure::invalid_harness(format!(
                     "project-field did not match record label {label}"
                 ))
             })?;
             Ok(crate::codec::value_to_iovalue(&fields[0]))
         }
-        other => Err(super::super::super::MoltenError::invalid_harness(format!("unsupported map operation {other}"))),
+        other => Err(super::super::super::Failure::invalid_harness(format!("unsupported map operation {other}"))),
     }
 }
 
@@ -67,9 +67,7 @@ fn apply_filter_op(
             )?;
             Ok(value.collect_simple_record(&label, None).is_some())
         }
-        other => {
-            Err(super::super::super::MoltenError::invalid_harness(format!("unsupported filter operation {other}")))
-        }
+        other => Err(super::super::super::Failure::invalid_harness(format!("unsupported filter operation {other}"))),
     }
 }
 
@@ -104,9 +102,7 @@ pub(super) fn execute_reduce(
         }
         "sum-u64" | "sum-integers" => sum_u64(inputs),
         "concat-lists" => concat_lists(inputs),
-        other => {
-            Err(super::super::super::MoltenError::invalid_harness(format!("unsupported reduce operation {other}")))
-        }
+        other => Err(super::super::super::Failure::invalid_harness(format!("unsupported reduce operation {other}"))),
     }
 }
 
@@ -115,7 +111,7 @@ fn sum_u64(inputs: &[super::super::super::IoValue]) -> super::super::super::Resu
     for value in inputs {
         sum = sum
             .checked_add(super::super::super::bridge::fields::required_u64_value(value, "sum-u64 input")?)
-            .ok_or_else(|| super::super::super::MoltenError::invalid_harness("sum-u64 reducer overflowed u64"))?;
+            .ok_or_else(|| super::super::super::Failure::invalid_harness("sum-u64 reducer overflowed u64"))?;
     }
     Ok(vec![crate::codec::u64_value(sum)])
 }
@@ -126,9 +122,7 @@ fn concat_lists(
     let mut values = Vec::new();
     for value in inputs {
         let Some(items) = value.collect_sequence() else {
-            return Err(super::super::super::MoltenError::invalid_harness(
-                "concat-lists reducer requires sequence inputs",
-            ));
+            return Err(super::super::super::Failure::invalid_harness("concat-lists reducer requires sequence inputs"));
         };
         for item in items.iter() {
             super::super::super::bridge::fields::push_bounded(

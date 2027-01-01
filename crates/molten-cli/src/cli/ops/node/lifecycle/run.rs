@@ -27,7 +27,7 @@ pub(crate) fn init(input: super::super::command::base::Init) -> molten::failures
         overrideable_fields,
         override_state_root_ref,
     } = input;
-    let profile = profile_ref.map(|profile_ref| CheckedNodeProfileCliInput {
+    let profile = profile_ref.map(|profile_ref| CheckedNodeProfileInput {
         profile_ref,
         actual_profile_ref,
         profile_source_kind,
@@ -69,13 +69,13 @@ pub(crate) fn init(input: super::super::command::base::Init) -> molten::failures
 fn init_node(
     state_root: &std::path::Path,
     node_id: &str,
-    profile: Option<CheckedNodeProfileCliInput>,
+    profile: Option<CheckedNodeProfileInput>,
     override_state_root_ref: Option<String>,
 ) -> molten::failures::Result<molten::daemon_core::Init> {
     let Some(profile) = profile else {
         return molten::daemon_core::init_local(&molten::daemon_core::InitInput { state_root, node_id });
     };
-    let profile = checked_node_profile_from_cli(profile)?;
+    let profile = checked_node_profile_from_input(profile)?;
     let overrides = molten::node_profile_config_core::Overrides {
         state_root_ref: override_state_root_ref,
         adapters: None,
@@ -89,7 +89,7 @@ fn init_node(
     })
 }
 
-struct CheckedNodeProfileCliInput {
+struct CheckedNodeProfileInput {
     profile_ref: String,
     actual_profile_ref: Option<String>,
     profile_source_kind: String,
@@ -107,8 +107,8 @@ struct CheckedNodeProfileCliInput {
     overrideable_fields: Vec<String>,
 }
 
-fn checked_node_profile_from_cli(
-    input: CheckedNodeProfileCliInput,
+fn checked_node_profile_from_input(
+    input: CheckedNodeProfileInput,
 ) -> molten::failures::Result<molten::node_profile_config_core::Checked> {
     let profile_identity = input.profile_identity.unwrap_or_else(|| "profile-backed-node".to_string());
     let profile_state_root_ref = input.profile_state_root_ref.ok_or_else(|| {

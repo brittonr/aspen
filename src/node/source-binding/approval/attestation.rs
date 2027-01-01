@@ -5,10 +5,6 @@
 //! the attestation's `build-closure` bytes, measures every build path, and, when asked, rebuilds
 //! the candidate derivation and requires bit-identical outputs.
 // r[impl molten.startup_binding.attestation_verification]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the approval-host API keeps the attestation names it is exported under from `node_daemon`"
-)]
 
 use super::store::Store;
 
@@ -18,7 +14,7 @@ const DERIVATION_FILE: &str = "candidate.drv";
 const DERIVATION_MAX_BYTES: u64 = 16_777_216;
 
 /// Operator selection: the verifier, the signer's full public key and the two exact outputs.
-pub struct AttestationInput {
+pub struct VerificationInput {
     pub nix: std::path::PathBuf,
     pub public_key: String,
     pub runtime: std::path::PathBuf,
@@ -27,14 +23,14 @@ pub struct AttestationInput {
 }
 
 /// Approval evidence only: it grants no startup admission and no production authority.
-pub struct AttestationVerification {
+pub struct VerificationEvidence {
     pub binding_ref: String,
     pub provenance_ref: String,
     pub verification_ref: String,
     pub verification_value: preserves::IOValue,
 }
 
-pub fn verify_source_attestation(input: &AttestationInput) -> crate::failures::Result<AttestationVerification> {
+pub fn verify_source_evidence(input: &VerificationInput) -> crate::failures::Result<VerificationEvidence> {
     if !input.nix.is_absolute() {
         return Err(super::invalid("the attestation verifier needs an absolute Nix executable"));
     }
@@ -53,7 +49,7 @@ pub(super) fn verify_with(
     runtime_path: &std::path::Path,
     attestation_path: &std::path::Path,
     rebuild: bool,
-) -> crate::failures::Result<AttestationVerification> {
+) -> crate::failures::Result<VerificationEvidence> {
     let runtime = store.open(runtime_path)?;
     let attestation = store.open(attestation_path)?;
     let (binding, binding_ref, profile) = super::admission::read_retained(&runtime)?;
@@ -92,7 +88,7 @@ pub(super) fn verify_with(
         crate::codec::string(rebuilt),
         crate::codec::string("approval-evidence-only-no-startup-or-production-authority"),
     ]);
-    Ok(AttestationVerification {
+    Ok(VerificationEvidence {
         binding_ref,
         provenance_ref: binding.provenance_ref,
         verification_ref: crate::codec::canonical_hash(&value)?,

@@ -140,16 +140,24 @@ pub fn assemble_verified(
     Ok(bytes)
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
+pub enum BackendProtection {
+    Unprotected,
+    Protected,
+}
+
 pub fn backend_protection_status(
     profile: &ContentAdapterProfile,
     manifest_ref: &str,
-    protected: bool,
+    protection: BackendProtection,
 ) -> crate::failures::Result<Artifact<ContentEvent>> {
+    let is_protected = matches!(protection, BackendProtection::Protected);
     let terminal = ContentTerminal::Verified;
     let event = ContentEvent {
         schema: CONTENT_EVENT_SCHEMA.to_string(),
         operation_ref: crate::codec::content_ref_from_bytes(
-            format!("protection\0{manifest_ref}\0{protected}").as_bytes(),
+            format!("protection\0{manifest_ref}\0{is_protected}").as_bytes(),
         ),
         manifest_ref: manifest_ref.to_string(),
         sequence: 0,

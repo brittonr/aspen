@@ -9,7 +9,7 @@ pub(in super::super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(Stri
     )?;
     for (name, status) in &pairs {
         if status != "pass" && status != "fail" && status != "diagnostic" {
-            return Err(MoltenError::invalid_harness(format!("operator check {name} has status {status}")));
+            return Err(Failure::invalid_harness(format!("operator check {name} has status {status}")));
         }
     }
     Ok(pairs)
@@ -23,7 +23,7 @@ pub(in super::super) fn require_check(checks: &[(String, String)], expected: &st
     if checks.iter().any(|(name, _)| name == expected) {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("{context} missing {expected} check")))
+        Err(Failure::invalid_harness(format!("{context} missing {expected} check")))
     }
 }
 
@@ -56,18 +56,14 @@ pub(in super::super) fn record_string(value: &Value<IoValue>, label: &str) -> Re
 pub(in super::super) fn record_bool(value: &Value<IoValue>, label: &str) -> Result<bool> {
     let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
-    fields[0]
-        .as_boolean()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected bool for {label}")))
+    fields[0].as_boolean().ok_or_else(|| Failure::invalid_harness(format!("expected bool for {label}")))
 }
 
 pub(in super::super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
     let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
-    let number = fields[0]
-        .as_u64()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected u64 for {label}")))?;
-    number.map_err(|_| MoltenError::invalid_harness(format!("u64 out of range for {label}")))
+    let number = fields[0].as_u64().ok_or_else(|| Failure::invalid_harness(format!("expected u64 for {label}")))?;
+    number.map_err(|_| Failure::invalid_harness(format!("u64 out of range for {label}")))
 }
 
 pub(in super::super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {
@@ -136,7 +132,7 @@ pub(in super::super) fn member_ref(value: &Value<IoValue>, expected_name: &str) 
     record_file_refs(value, "members")?
         .into_iter()
         .find_map(|(name, reference)| (name == expected_name).then_some(reference))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("release evidence bundle missing member {expected_name}")))
+        .ok_or_else(|| Failure::invalid_harness(format!("release evidence bundle missing member {expected_name}")))
 }
 
 pub(in super::super) fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<String>> {
@@ -160,7 +156,7 @@ pub(in super::super) fn required_ref(value: &Value<IoValue>, field: &str) -> Res
 }
 
 pub(in super::super) fn usize_to_u64(value: usize, field: &str) -> Result<u64> {
-    u64::try_from(value).map_err(|error| MoltenError::invalid_harness(format!("{field} overflows u64: {error}")))
+    u64::try_from(value).map_err(|error| Failure::invalid_harness(format!("{field} overflows u64: {error}")))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

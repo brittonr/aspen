@@ -14,7 +14,7 @@ pub struct StaleDeliveryProbe {
 pub fn probe_stale_delivery_after_restart(
     profile: super::ExecutionProfile,
 ) -> crate::failures::Result<StaleDeliveryProbe> {
-    let [admitted, ..] = super::manifests::fixture_manifests(profile)?;
+    let [admitted, ..] = super::manifests::sample_descriptors(profile)?;
     let mut host = super::Dispatcher::new(admitted, EchoExecutor::new(profile)?)?;
     host.activate(START_TICK)?;
     host.checkpoint(CHECKPOINT_TICK)?;

@@ -30,8 +30,8 @@ fn outputs_execute_and_cache_without_cross_port_leakage() {
     let right_key = stage_cache_key_input(&right_dag, &right_request, &right_dag.nodes[2], &[]).expect("key");
     assert_ne!(left_key.input_ref, right_key.input_ref);
     assert_ne!(
-        selected_stage_signature("identity-u64").expect("signature"),
-        selected_stage_signature("concat-u64").expect("signature")
+        stage_signature("identity-u64").expect("signature"),
+        stage_signature("concat-u64").expect("signature")
     );
     assert_ne!(
         first.stage_receipt_refs, second.stage_receipt_refs,
@@ -52,7 +52,7 @@ fn admission_denies_direction_required_multiplicity_schema_profile_and_signature
                 edges.pop();
             }
             3 => edges.push(edges[1].clone()),
-            4 => edges[1].schema_ref = Some(selected_control_schema().expect("schema")),
+            4 => edges[1].schema_ref = Some(control_schema().expect("schema")),
             5 => nodes[1].output_ports.reverse(),
             6 => nodes[1].kind = "filter".into(),
             7 => {
@@ -70,16 +70,12 @@ fn admission_denies_direction_required_multiplicity_schema_profile_and_signature
             }
         }
         assert!(
-            super::super::super::selected_registry::admission::validate_selected_graph(
-                &nodes,
-                &edges,
-                &base.output_roots
-            )
-            .is_err(),
+            super::super::super::selected_registry::admission::validate_graph(&nodes, &edges, &base.output_roots)
+                .is_err(),
             "mutation {mutate}"
         );
     }
-    assert!(selected_node_value("bad", "unsupported-profile", values(&[])).is_err());
+    assert!(stage_node_value("bad", "unsupported-profile", values(&[])).is_err());
     let mut dag = base;
     dag.nodes[0].id = "tampered".into();
     assert!(super::super::super::steer::validate_selected_current(&dag).is_err());
@@ -89,10 +85,10 @@ fn admission_denies_direction_required_multiplicity_schema_profile_and_signature
 fn shared_diamond_has_one_producer_and_deterministic_fan_in() {
     let value = graph(
         vec![
-            selected_node_value("source", "source-u64", values(&[9, 2])).expect("source"),
-            selected_node_value("right", "identity-u64", values(&[])).expect("right"),
-            selected_node_value("left", "identity-u64", values(&[])).expect("left"),
-            selected_node_value("join", "concat-u64", values(&[])).expect("join"),
+            stage_node_value("source", "source-u64", values(&[9, 2])).expect("source"),
+            stage_node_value("right", "identity-u64", values(&[])).expect("right"),
+            stage_node_value("left", "identity-u64", values(&[])).expect("left"),
+            stage_node_value("join", "concat-u64", values(&[])).expect("join"),
         ],
         vec![
             edge("source", "out", "right", "in"),
@@ -124,8 +120,8 @@ fn shared_diamond_has_one_producer_and_deterministic_fan_in() {
 fn unit_dependencies_survive_planning_and_empty_data() {
     let value = graph(
         vec![
-            selected_node_value("z_first", "source-u64", values(&[])).expect("first"),
-            selected_node_value("a_second", "source-u64", values(&[7])).expect("second"),
+            stage_node_value("z_first", "source-u64", values(&[])).expect("first"),
+            stage_node_value("a_second", "source-u64", values(&[7])).expect("second"),
         ],
         vec![edge("z_first", "done", "a_second", "after")],
         &["a_second".into()],
@@ -142,8 +138,7 @@ fn bounds_cover_expansion_source_and_routed_fan_in() {
     assert!(
         graph(
             vec![
-                selected_node_value("source", "source-u64", values(&vec![1; MAX_JOB_STAGE_VALUES + 1]))
-                    .expect("encoded")
+                stage_node_value("source", "source-u64", values(&vec![1; MAX_JOB_STAGE_VALUES + 1])).expect("encoded")
             ],
             vec![],
             &["source".into()]
@@ -152,9 +147,9 @@ fn bounds_cover_expansion_source_and_routed_fan_in() {
     );
     let value = graph(
         vec![
-            selected_node_value("a", "source-u64", values(&vec![1; MAX_JOB_STAGE_VALUES])).expect("a"),
-            selected_node_value("b", "source-u64", values(&[2])).expect("b"),
-            selected_node_value("join", "concat-u64", values(&[])).expect("join"),
+            stage_node_value("a", "source-u64", values(&vec![1; MAX_JOB_STAGE_VALUES])).expect("a"),
+            stage_node_value("b", "source-u64", values(&[2])).expect("b"),
+            stage_node_value("join", "concat-u64", values(&[])).expect("join"),
         ],
         vec![edge("a", "out", "join", "in"), edge("b", "out", "join", "in")],
         &["join".into()],

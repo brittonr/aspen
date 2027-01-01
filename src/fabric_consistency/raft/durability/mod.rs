@@ -213,7 +213,7 @@ impl ReplicaDurabilityEffects for RedbReplicaPort {
         &mut self,
         term: u64,
         voted_for: Option<&str>,
-        is_recovery_required: bool,
+        recovery: HardStateRecovery,
     ) -> crate::failures::Result<String> {
         let vote = voted_for.map_or_else(
             || crate::codec::record("none", Vec::new()),
@@ -223,7 +223,7 @@ impl ReplicaDurabilityEffects for RedbReplicaPort {
             crate::codec::record("raft-hard-state-v2", vec![
                 crate::codec::u64_value(term),
                 vote,
-                crate::codec::bool_value(crate::codec::BooleanAtom::from(is_recovery_required)),
+                crate::codec::bool_value(crate::codec::BooleanAtom::from(recovery.is_required())),
             ]),
             crate::fabric_durability::DurabilityLevel::MachineLoss,
         )
@@ -264,11 +264,11 @@ impl ReplicaDurabilityEffects for RedbReplicaPort {
     fn persist_snapshot(
         &mut self,
         snapshot: &ReplicaSnapshot,
-        is_suffix_retained: bool,
+        suffix_retention: SuffixRetention,
         retained: &ReplicaRetainedState<'_>,
     ) -> crate::failures::Result<String> {
         let stop = Some(CompactionStep::RecordsTruncated);
-        flow::persist_snapshot_through(self, snapshot, is_suffix_retained, retained, stop)
+        flow::persist_snapshot_through(self, snapshot, suffix_retention.is_retained(), retained, stop)
     }
 }
 

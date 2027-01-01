@@ -74,7 +74,7 @@ pub(crate) fn process_workspace(logical_label: &str) -> FixtureResult<ProcessWor
     ProcessWorkspace::new(logical_label)
 }
 
-pub(crate) fn cleanup_stale_molten_temp_dirs() {
+pub(crate) fn cleanup_stale_temp_dirs() {
     // Compatibility no-op for suites not yet migrated. Broad ambient-prefix cleanup is
     // intentionally removed.
 }

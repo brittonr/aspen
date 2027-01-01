@@ -29,10 +29,10 @@ pub(in super::super) fn admitted_gate_scan(
     let has_expected_ref =
         input.source_gate_receipt_refs.len() == 1 && input.source_gate_receipt_refs[0] == gate.gate_ref;
     if !has_expected_ref || input.source_gate_receipt_values.len() != 1 {
-        return Err(MoltenError::invalid_harness("admitted source gate does not match runtime input"));
+        return Err(Failure::invalid_harness("admitted source gate does not match runtime input"));
     }
     if canonical_hash(&input.source_gate_receipt_values[0])? != gate.gate_ref {
-        return Err(MoltenError::invalid_harness("admitted source gate does not match runtime input"));
+        return Err(Failure::invalid_harness("admitted source gate does not match runtime input"));
     }
     Ok(GateScan {
         validation_refs: vec![gate.validation_ref.clone()],
@@ -47,7 +47,7 @@ pub(in super::super) fn fixture_gate_scan(
     if input.source_gate_receipt_refs.as_slice() != [fixture.gate_ref()]
         || input.source_gate_receipt_values.as_slice() != std::slice::from_ref(fixture.value())
     {
-        return Err(MoltenError::invalid_harness("unqualified fixture gate does not match runtime input"));
+        return Err(Failure::invalid_harness("unqualified fixture gate does not match runtime input"));
     }
     Ok(GateScan {
         validation_refs: vec![fixture.validation_ref().to_string()],

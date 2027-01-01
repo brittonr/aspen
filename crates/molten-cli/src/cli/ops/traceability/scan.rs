@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn run_scan(input: ScanInput) -> Outcome<()> {
+pub(super) fn run_workspace_check(input: ScanInput) -> Outcome<()> {
     let sources = collect_spec_sources(&input.root)?;
     let mut requirements = molten::trace_core::requirements_from_sources(&sources)?;
     if input.changed_only {

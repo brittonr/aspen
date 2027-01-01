@@ -99,7 +99,7 @@ pub(in super::super) fn execute_source(
         let read = crate::blocks::read_object(options.chunk_root, &manifest_ref?)?;
         return chunk_values(&read, effects);
     }
-    Err(super::super::MoltenError::invalid_harness(
+    Err(super::super::Failure::invalid_harness(
         "unsupported source config; expected <source <values [...]>>, <source <value ...>>, <source <typed-storage ...>>, or <source <chunk-manifest ...>>",
     ))
 }
@@ -114,7 +114,7 @@ pub(in super::super) fn execute_source_with_capabilities(
         return values;
     }
     if payload.collect_simple_record("typed-storage", Some(TYPED_STORAGE_SOURCE_FIELD_COUNT)).is_some() {
-        return Err(super::super::MoltenError::invalid_harness(
+        return Err(super::super::Failure::invalid_harness(
             "typed-storage job sources require a capability-aware typed storage adapter",
         ));
     }
@@ -122,7 +122,7 @@ pub(in super::super) fn execute_source_with_capabilities(
         let read = crate::blocks::read_object_with_root(options.chunk_root, &manifest_ref?)?;
         return chunk_values(&read, effects);
     }
-    Err(super::super::MoltenError::invalid_harness(
+    Err(super::super::Failure::invalid_harness(
         "unsupported source config; expected inline values or a chunk manifest under capability-rooted node execution",
     ))
 }

@@ -14,11 +14,6 @@
 //!   `rig` and `mesh`;
 //! - the time port's horizon and the telemetry shell's resource caps: `caps`.
 
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "tests name the synthetic replicas and the fast-path concepts they exercise explicitly"
-)]
-
 // The per-risk test files live under `shell/risks/` and the supervised-service tests and their
 // fixtures under `shell/supervised/`; the fixtures (`cluster`, `solo`) and the wire, ALPN,
 // evidence, harness, and cap tests stay in `shell/`. The module paths stay flat.
@@ -37,7 +32,7 @@ type Contract = molten_fastpath_core::acceleration::charter::ConflictClassifierC
 type Envelope = molten_fastpath_core::acceleration::blueprint::ResourceEnvelope;
 type Record = molten_fastpath_core::acceleration::accept::AcceptanceRecord;
 type RouteDecision = molten_fastpath_core::acceleration::helm::RouteDecision;
-type Node<B> = crate::fabric_consistency::fastpath::shell::FastPathNode<MemoryAcceptance, B, FixedRoute>;
+type Node<B> = crate::fabric_consistency::fastpath::shell::FastPathReplica<MemoryAcceptance, B, FixedRoute>;
 type Fifo = crate::fabric_consistency::fastpath::shell::FifoProposals;
 
 const APPLICATION_SCHEMA: &str = "molten-kv-application-v1";
@@ -107,9 +102,9 @@ fn node_config(
     node_id: &str,
     group_binding_ref: &str,
     voters: &[&str],
-) -> crate::fabric_consistency::fastpath::shell::NodeConfig {
+) -> crate::fabric_consistency::fastpath::shell::FastPathConfig {
     let count = u32::try_from(voters.len()).expect("voter count");
-    crate::fabric_consistency::fastpath::shell::NodeConfig {
+    crate::fabric_consistency::fastpath::shell::FastPathConfig {
         node_id: node_id.to_owned(),
         group_binding_ref: group_binding_ref.to_owned(),
         voters: voters.iter().map(|voter| (*voter).to_owned()).collect(),
@@ -176,9 +171,9 @@ fn closed_fallbacks<P>(trio: &solo::Trio<P>) -> Vec<molten_fastpath_core::accele
 }
 
 fn fallback_classes(
-    effect: &crate::fabric_consistency::fastpath::shell::NodeEffect,
+    effect: &crate::fabric_consistency::fastpath::shell::FastPathEffect,
 ) -> Option<Vec<molten_fastpath_core::acceleration::ledger::FallbackClass>> {
-    let crate::fabric_consistency::fastpath::shell::NodeEffect::Evidence(payload) = effect else {
+    let crate::fabric_consistency::fastpath::shell::FastPathEffect::Evidence(payload) = effect else {
         return None;
     };
     let molten_fastpath_core::acceleration::ledger::EvidencePayload::Fallback(tally) = payload.as_ref() else {

@@ -4,7 +4,7 @@ pub(in crate::narratives) fn ensure_count_at_most(actual: usize, maximum: usize,
     if actual <= maximum {
         return Ok(());
     }
-    Err(MoltenError::invalid_harness(format!("{label} count {actual} exceeds bound {maximum}")))
+    Err(Failure::invalid_harness(format!("{label} count {actual} exceeds bound {maximum}")))
 }
 
 pub(in crate::narratives) fn push_bounded<T>(
@@ -16,7 +16,7 @@ pub(in crate::narratives) fn push_bounded<T>(
     let total = values
         .item_count()
         .checked_add(1)
-        .ok_or_else(|| MoltenError::invalid_harness(format!("{label} count overflow")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("{label} count overflow")))?;
     ensure_count_at_most(total, maximum, label)?;
     values.push_item(value);
     Ok(())
@@ -24,7 +24,7 @@ pub(in crate::narratives) fn push_bounded<T>(
 
 pub(in crate::narratives) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
     validate_content_ref(value_ref).map_err(|error| {
-        MoltenError::invalid_harness(format!("{field} must be a canonical content ref, got {value_ref}: {error}"))
+        Failure::invalid_harness(format!("{field} must be a canonical content ref, got {value_ref}: {error}"))
     })
 }
 

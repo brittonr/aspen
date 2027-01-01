@@ -1,7 +1,7 @@
 use super::super::*;
 
 #[test]
-fn recorded_only_receipts_bind_runs_comparisons_and_external_evidence() {
+fn recorded_only_receipts_bind_runs_comparisons_and_external_records() {
     // r[verify molten.wasm_performance.evidence]
     let profile = supported().expect("supported performance profile");
     let bytes = super::support::fixture_component_bytes();

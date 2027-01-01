@@ -8,7 +8,7 @@ use molten_core::content_replication::*;
 
 use super::*;
 
-pub(super) struct CurrentFacts {
+pub(super) struct ObservedSnapshot {
     pub(super) authority: AuthorityObservation,
     pub(super) identity: IdentityObservation,
     pub(super) membership: MembershipObservation,
@@ -16,7 +16,7 @@ pub(super) struct CurrentFacts {
     pub(super) time: TimeObservation,
 }
 
-impl CurrentFacts {
+impl ObservedSnapshot {
     pub(super) fn evidence_refs(&self) -> Vec<String> {
         vec![
             self.authority.observation_ref.clone(),
@@ -36,10 +36,7 @@ pub(super) struct FactPorts<'a> {
     pub(super) time_port: &'a mut dyn TimePort,
 }
 
-pub(super) fn observe_current_facts(
-    manifest: &Manifest,
-    input: FactPorts<'_>,
-) -> crate::failures::Result<CurrentFacts> {
+pub(super) fn observe_snapshot(manifest: &Manifest, input: FactPorts<'_>) -> crate::failures::Result<ObservedSnapshot> {
     let FactPorts {
         authority_port,
         identity_port,
@@ -57,7 +54,7 @@ pub(super) fn observe_current_facts(
     validate_placement(manifest, &placement)?;
     let time = time_port.observe(manifest)?;
     validate_ref(&time.observation_ref, "replication time observation")?;
-    Ok(CurrentFacts {
+    Ok(ObservedSnapshot {
         authority,
         identity,
         membership,

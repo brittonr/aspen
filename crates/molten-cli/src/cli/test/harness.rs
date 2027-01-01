@@ -1,6 +1,6 @@
 type PathBuf = std::path::PathBuf;
 type IoValue = preserves::IOValue;
-type MoltenError = molten::failures::Failure;
+type Failure = molten::failures::Failure;
 type Result<T> = molten::failures::Result<T>;
 
 fn replay_report_value(report_value: &IoValue) -> Result<molten::testbed::ReplayOutcome> {
@@ -11,7 +11,7 @@ fn run_suite_value(value: &IoValue) -> Result<molten::testbed::HarnessRun> {
     molten::testbed::run_suite_value(value)
 }
 
-fn suite_failure_value(phase: &str, error: &MoltenError, suite_value: &IoValue) -> Result<IoValue> {
+fn suite_failure_value(phase: &str, error: &Failure, suite_value: &IoValue) -> Result<IoValue> {
     molten::testbed::suite_failure_value(phase, error, suite_value)
 }
 
@@ -63,22 +63,22 @@ pub(crate) fn run_harness_replay_command(report: PathBuf, failure_out: Option<Pa
     Ok(())
 }
 
-fn run_failure_phase(error: &MoltenError) -> &'static str {
+fn run_failure_phase(error: &Failure) -> &'static str {
     match error {
-        MoltenError::InvalidHarness(_) => "preflight",
-        MoltenError::Io(_)
-        | MoltenError::NodeStateWriteOpenDenied { .. }
-        | MoltenError::NodeStatusHealthOpenDenied { .. }
-        | MoltenError::Preserves(_)
-        | MoltenError::HarnessDivergence(_)
-        | MoltenError::Classified { .. } => "execute",
+        Failure::InvalidHarness(_) => "preflight",
+        Failure::Io(_)
+        | Failure::NodeStateWriteOpenDenied { .. }
+        | Failure::NodeStatusHealthOpenDenied { .. }
+        | Failure::Preserves(_)
+        | Failure::HarnessDivergence(_)
+        | Failure::Classified { .. } => "execute",
     }
 }
 
 fn write_optional_suite_failure(
     path: Option<&PathBuf>,
     phase: &'static str,
-    error: &MoltenError,
+    error: &Failure,
     suite_value: &IoValue,
 ) -> Result<()> {
     let failure = suite_failure_value(phase, error, suite_value)?;

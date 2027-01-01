@@ -5,11 +5,11 @@ pub(in super::super) fn validate_tool_record(value: &Value<IoValue>) -> Result<(
     let tool = simple_record(&value, "tool", 2)?;
     let name = required_string(&tool[0], "gate receipt tool name")?;
     if name != "molten" {
-        return Err(MoltenError::invalid_harness(format!("unsupported gate receipt tool {name}")));
+        return Err(Failure::invalid_harness(format!("unsupported gate receipt tool {name}")));
     }
     let version = required_string(&tool[1], "gate receipt tool version")?;
     if version.is_empty() {
-        return Err(MoltenError::invalid_harness("gate receipt tool version must not be empty"));
+        return Err(Failure::invalid_harness("gate receipt tool version must not be empty"));
     }
     Ok(())
 }
@@ -34,7 +34,7 @@ pub(in super::super) fn require_artifact_ref(refs: &[(String, String)], kind: &s
     if refs.iter().any(|(actual_kind, actual_ref)| actual_kind == kind && actual_ref == expected) {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("gate receipt artifact refs missing {kind} ref {expected}")))
+        Err(Failure::invalid_harness(format!("gate receipt artifact refs missing {kind} ref {expected}")))
     }
 }
 
@@ -49,7 +49,7 @@ pub(in super::super) fn require_artifact_kind(refs: &[(String, String)], kind: &
     if refs.iter().any(|(actual_kind, _)| actual_kind == kind) {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("gate receipt artifact refs missing {kind} ref")))
+        Err(Failure::invalid_harness(format!("gate receipt artifact refs missing {kind} ref")))
     }
 }
 
@@ -78,7 +78,7 @@ pub(in super::super) fn required_record_optional_hash(
     } else if let Some(some) = optional.collect_simple_record("some", Some(1)) {
         required_hash(&some[0], field).map(Some)
     } else {
-        Err(MoltenError::invalid_harness(format!("expected <none> or <some ref> for {field}")))
+        Err(Failure::invalid_harness(format!("expected <none> or <some ref> for {field}")))
     }
 }
 

@@ -4,7 +4,7 @@ pub const JOB_CACHE_OPERATION: &str = "job-stage";
 
 type Analysis<'a, V> = molten_job_dag_core::estimates::AnalysisInput<'a, V, super::super::IoValue>;
 
-fn denied(error: molten_job_dag_core::denial::WorkflowError) -> super::super::MoltenError {
+fn denied(error: molten_job_dag_core::denial::WorkflowError) -> super::super::Failure {
     super::super::bridge::convert::denied(error)
 }
 

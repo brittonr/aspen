@@ -19,7 +19,7 @@ pub(in super::super) fn on_acknowledgement<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     acknowledgement: Ack,
 ) {
     let Ok(request_ref) = super::super::super::request_ref(&acknowledgement.acknowledgement.operation) else {
@@ -47,7 +47,7 @@ pub(in super::super) fn decide_attempt<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     request_ref: &str,
 ) {
     let quorums = node.config.quorums;
@@ -76,21 +76,21 @@ pub(in super::super) fn decide_attempt<
     }
 }
 
-pub(in super::super) fn end_attempt<D, B, R>(node: &mut super::super::FastPathNode<D, B, R>, request_ref: &str) {
+pub(in super::super) fn end_attempt<D, B, R>(node: &mut super::super::FastPathReplica<D, B, R>, request_ref: &str) {
     if let Some(lead) = node.lead.as_mut() {
         lead.attempts.remove(request_ref);
     }
 }
 
 fn converge<D: super::super::AcceptanceDurability, B: super::super::ProposalBuffer, R: super::super::FastPathRouter>(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     bound: &Canonical,
     result: &PathResult,
 ) {
     match molten_fastpath_core::acceleration::tether::converge_path_result(&mut node.delivered, bound, result) {
-        Ok(Some(delivery)) => node.effects.push(super::super::NodeEffect::Deliver(delivery)),
+        Ok(Some(delivery)) => node.effects.push(super::super::FastPathEffect::Deliver(delivery)),
         Ok(None) => node.counters.duplicates_suppressed = node.counters.duplicates_suppressed.saturating_add(1),
-        Err(_) => node.set_fault(super::super::NodeFault::Ledger),
+        Err(_) => node.set_fault(super::super::FastPathFault::Ledger),
     }
 }
 
@@ -99,19 +99,19 @@ fn commit_fast<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     request_ref: &str,
     bound: &Canonical,
     result: &PathResult,
     position: usize,
 ) {
     let Ok(position) = u64::try_from(position) else {
-        return node.set_fault(super::super::NodeFault::Ledger);
+        return node.set_fault(super::super::FastPathFault::Ledger);
     };
     node.observe_attempt(request_ref, FastOutcome::Committed);
     end_attempt(node, request_ref);
     if let Err(issue) = node.gate.record_fast_commit(&bound.identity) {
-        return node.set_fault(super::super::NodeFault::Recovery(issue));
+        return node.set_fault(super::super::FastPathFault::Recovery(issue));
     }
     node.counters.fast_commits = node.counters.fast_commits.saturating_add(1);
     node.tally.first = Some(node.tally.first.map_or(position, |first| first.min(position)));
@@ -129,7 +129,7 @@ pub(in super::super) fn deliver_original<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     request_ref: &str,
 ) {
     let Some(waiter) = node.lead.as_mut().and_then(|lead| lead.waiting.remove(request_ref)) else {
@@ -144,7 +144,7 @@ pub(in super::super) fn deliver_original<
             operation: waiter.bound.identity,
             outcome: Outcome::Committed,
         };
-        return node.effects.push(super::super::NodeEffect::Deliver(delivery));
+        return node.effects.push(super::super::FastPathEffect::Deliver(delivery));
     }
     let result = PathResult {
         submission: waiter.original,
@@ -162,7 +162,7 @@ pub(in super::super) fn bypass<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     request_ref: String,
     operation: super::super::Operation,
     command: &super::super::Command,
@@ -170,7 +170,7 @@ pub(in super::super) fn bypass<
     super::lead::wait_for(node, &request_ref, &operation, true);
     node.count_fallback(super::super::FallbackClass::ResourceExhausted);
     node.counters.original_only = node.counters.original_only.saturating_add(1);
-    node.effects.push(super::super::NodeEffect::Propose(super::super::super::BaseProposal {
+    node.effects.push(super::super::FastPathEffect::Propose(super::super::super::OriginProposal {
         request_ref,
         command_ref: operation.command_ref,
         command_schema_ref: command.command_schema_ref.clone(),
@@ -184,7 +184,7 @@ pub(in super::super) fn on_proposal_receipt<
     B: super::super::ProposalBuffer,
     R: super::super::FastPathRouter,
 >(
-    node: &mut super::super::FastPathNode<D, B, R>,
+    node: &mut super::super::FastPathReplica<D, B, R>,
     request_ref: &str,
     receipt: super::super::super::ProposalReceipt,
 ) {

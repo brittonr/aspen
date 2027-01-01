@@ -136,7 +136,7 @@ fn require_production_decision(
 ) -> Result<(), crate::live_reliability::evidence::Issue> {
     let issue = crate::live_reliability::evidence::Issue::Recovery;
     let is_production_denied = crate::fabric_consistency::raft::is_production_denial(
-        proof.production_admitted,
+        crate::fabric_consistency::raft::ProductionClaim::from(proof.production_admitted),
         &proof.production_admission_ref,
     )
     .map_err(|_| issue)?;
@@ -162,7 +162,13 @@ pub(crate) fn require_admitted_production(
         crate::fabric_consistency::raft::source::VerifiedAdmission::verify(files.clone()).map_err(|_| issue)?;
     let pinned = crate::fabric_consistency::raft::source::PinnedProductionAdmission::pin(source, source_binding_ref)
         .map_err(|_| issue)?;
-    if pinned.admits(proof.production_admitted, &proof.production_admission_ref).map_err(|_| issue)? {
+    if pinned
+        .admits(
+            crate::fabric_consistency::raft::ProductionClaim::from(proof.production_admitted),
+            &proof.production_admission_ref,
+        )
+        .map_err(|_| issue)?
+    {
         return Ok(());
     }
     Err(issue)

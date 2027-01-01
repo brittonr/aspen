@@ -7,7 +7,7 @@ type Observation = molten_fastpath_core::acceleration::helm::gauge::Observation;
 
 /// Why the shell stopped routing new fast attempts; acceptance, recovery, and gating continue.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum NodeFault {
+pub enum FastPathFault {
     TrackingBound,
     FencingChanged,
     CompactedBeforeObserved,
@@ -18,7 +18,7 @@ pub enum NodeFault {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct NodeCounters {
+pub struct FastPathCounters {
     pub accepted: u64,
     pub acknowledged: u64,
     pub withheld: u64,
@@ -59,7 +59,9 @@ pub struct PathObservation {
     pub outcome: PathOutcome,
 }
 
-impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPathRouter> super::FastPathNode<D, B, R> {
+impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPathRouter>
+    super::FastPathReplica<D, B, R>
+{
     /// The routing port this node consults.
     pub fn router(&self) -> &R {
         &self.router
@@ -76,7 +78,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
     }
 
     pub(super) fn observe_path(&mut self, request_ref: &str, outcome: PathOutcome) {
-        self.effects.push(super::NodeEffect::Observed(PathObservation {
+        self.effects.push(super::FastPathEffect::Observed(PathObservation {
             request_ref: request_ref.to_owned(),
             outcome,
         }));

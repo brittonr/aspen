@@ -11,12 +11,12 @@ type State = crate::fabric_consistency::raft::ReplicaState;
 type Mode = crate::fabric_consistency::fastpath::SelectionMode;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Operation = crate::fabric_consistency::fastpath::shell::FastPathOperation;
-pub(in super::super) type Ports = crate::fabric_consistency::fastpath::shell::FastPathPorts<
+pub(in super::super) type Ports = crate::fabric_consistency::fastpath::shell::FastPathBindings<
     super::super::cluster::ports::Recording,
     super::super::FixedRoute,
     super::super::Fifo,
 >;
-pub(in super::super) type Supervisor<F> = crate::fabric_consistency::fastpath::shell::FastPathSupervisor<
+pub(in super::super) type Supervisor<F> = crate::fabric_consistency::fastpath::shell::FastPathOverseer<
     super::super::cluster::ports::Recording,
     super::super::FixedRoute,
     super::super::Fifo,
@@ -44,8 +44,8 @@ pub(in super::super) fn advance(by: std::time::Duration) {
     ELAPSED.with(|elapsed| elapsed.set(elapsed.get() + by));
 }
 
-pub(in super::super) fn policy() -> crate::fabric_consistency::fastpath::shell::SupervisionPolicy {
-    crate::fabric_consistency::fastpath::shell::SupervisionPolicy {
+pub(in super::super) fn policy() -> crate::fabric_consistency::fastpath::shell::RestartLimits {
+    crate::fabric_consistency::fastpath::shell::RestartLimits {
         max_restarts: MAX_RESTARTS,
         restart_window: RESTART_WINDOW,
         initial_backoff: BACKOFF,
@@ -186,7 +186,7 @@ pub(in super::super) fn submission(state: &State, session: &str, sequence: u64, 
 pub(in super::super) fn supervise<'a>(
     decision: &Decision,
     descriptor: &'a Descriptor,
-    cluster: &super::super::cluster::Cluster,
+    cluster: &super::super::cluster::ReplicaSet,
     bound: (&'a super::super::cluster::Storage, &'a super::super::cluster::ports::Recording),
 ) -> Supervisor<impl FnMut() -> crate::failures::Result<Ports> + 'a> {
     let factory = move || {
@@ -197,14 +197,14 @@ pub(in super::super) fn supervise<'a>(
             scripted_clock,
         ))
     };
-    crate::fabric_consistency::fastpath::shell::FastPathSupervisor::start(decision, &cluster.leader, policy(), factory)
+    crate::fabric_consistency::fastpath::shell::FastPathOverseer::start(decision, &cluster.leader, policy(), factory)
         .expect("supervised fast-path start")
 }
 
 /// Submit `operation` through the supervisor and tick it beside the cluster until it resolves.
 pub(in super::super) async fn submit<F>(
     supervisor: &mut Supervisor<F>,
-    cluster: &mut super::super::cluster::Cluster,
+    cluster: &mut super::super::cluster::ReplicaSet,
     operation: Operation,
 ) -> Outcome
 where

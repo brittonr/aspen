@@ -131,13 +131,21 @@ fn barrier_effect<P: LiveReplicaEffectPorts>(
     index: usize,
 ) -> crate::failures::Result<String> {
     match effect_at(planned, admission, index) {
-        Some(effect) => {
-            effects::execute_effect(ports, effect, admission.is_guarded, &planned.next, admission.is_after_timeout)
-        }
+        Some(effect) => effects::execute_effect(
+            ports,
+            effect,
+            HardStateRecovery::from(admission.is_guarded),
+            &planned.next,
+            admission.is_after_timeout,
+        ),
         None if admission.has_prepend && index == 0 => {
-            ports.persist_hard_state(retained.current_term, retained.voted_for.as_deref(), true)
+            ports.persist_hard_state(retained.current_term, retained.voted_for.as_deref(), HardStateRecovery::Required)
         }
-        None => ports.persist_hard_state(planned.next.current_term, planned.next.voted_for.as_deref(), false),
+        None => ports.persist_hard_state(
+            planned.next.current_term,
+            planned.next.voted_for.as_deref(),
+            HardStateRecovery::NotRequired,
+        ),
     }
 }
 

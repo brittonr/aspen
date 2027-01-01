@@ -25,19 +25,16 @@ pub struct ReleaseCairnValidationInput<'a> {
 /// Called only after a strict run exited successfully; promotion re-derives every binding.
 pub fn release_cairn_validation_value(input: &ReleaseCairnValidationInput<'_>) -> Result<IoValue> {
     let text = std::str::from_utf8(input.receipt_json)
-        .map_err(|error| MoltenError::invalid_harness(format!("Cairn receipt is not UTF-8: {error}")))?;
+        .map_err(|error| Failure::invalid_harness(format!("Cairn receipt is not UTF-8: {error}")))?;
     let document = serde_json::from_str::<serde_json::Value>(text)
-        .map_err(|error| MoltenError::invalid_harness(format!("Cairn receipt JSON: {error}")))?;
-    let receipt = document
-        .as_object()
-        .ok_or_else(|| MoltenError::invalid_harness("Cairn receipt is not a JSON object"))?;
+        .map_err(|error| Failure::invalid_harness(format!("Cairn receipt JSON: {error}")))?;
+    let receipt = document.as_object().ok_or_else(|| Failure::invalid_harness("Cairn receipt is not a JSON object"))?;
     let paths = validated_document_paths(receipt)
-        .ok_or_else(|| MoltenError::invalid_harness("Cairn receipt has no validated document inventory"))?;
+        .ok_or_else(|| Failure::invalid_harness("Cairn receipt has no validated document inventory"))?;
     let mut documents = Vec::with_capacity(paths.len());
     for path in paths {
-        let digest = candidate_document_ref(input.candidate_root, &path)?.ok_or_else(|| {
-            MoltenError::invalid_harness(format!("validated Cairn document {path} is not in the tree"))
-        })?;
+        let digest = candidate_document_ref(input.candidate_root, &path)?
+            .ok_or_else(|| Failure::invalid_harness(format!("validated Cairn document {path} is not in the tree")))?;
         documents
             .push(crate::codec::record("document", vec![crate::codec::string(&path), crate::codec::string(&digest)]));
     }
@@ -73,7 +70,7 @@ pub(in super::super) fn candidate_document_ref(root: &cap_std::fs::Dir, path: &s
     if !metadata.is_file() || metadata.len() > MAX_CAIRN_DOCUMENT_BYTES {
         return Ok(None);
     }
-    let bytes = root.read(path).map_err(MoltenError::from)?;
+    let bytes = root.read(path).map_err(Failure::from)?;
     Ok(Some(crate::codec::content_ref_from_bytes(&bytes)))
 }
 
@@ -114,7 +111,7 @@ pub(in super::super) fn parse_cairn_binding(value: &IoValue) -> Result<CairnBind
     let documents_value = crate::codec::value_to_iovalue(&fields[4]);
     let entries = simple_record(&documents_value, "documents", 1)?[0]
         .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness("expected Cairn document sequence"))?
+        .ok_or_else(|| Failure::invalid_harness("expected Cairn document sequence"))?
         .iter()
         .map(|entry| {
             let entry = crate::codec::value_to_iovalue(entry);
@@ -124,7 +121,7 @@ pub(in super::super) fn parse_cairn_binding(value: &IoValue) -> Result<CairnBind
         .collect::<Result<Vec<_>>>()?;
     let documents = entries.iter().cloned().collect::<std::collections::BTreeMap<_, _>>();
     if documents.len() != entries.len() {
-        return Err(MoltenError::invalid_harness("duplicate Cairn document path"));
+        return Err(Failure::invalid_harness("duplicate Cairn document path"));
     }
     Ok(CairnBinding {
         value: value.clone(),

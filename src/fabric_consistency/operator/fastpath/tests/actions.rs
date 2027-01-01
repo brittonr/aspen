@@ -27,14 +27,16 @@ fn posture(enablement: Posture) -> super::super::AccelerationPosture {
     }
 }
 
+type Mode = super::super::PreflightMode;
+
 fn enable(
     selection: Selection,
     admission: Admission,
     is_active: bool,
-    dry_run: bool,
+    mode: Mode,
 ) -> super::super::AccelerationPreflight {
     let status = super::status(selection, admission, is_active);
-    super::super::plan_enable_acceleration(&status, dry_run).expect("enable preflight")
+    super::super::plan_enable_acceleration(&status, mode).expect("enable preflight")
 }
 
 // r[verify molten.consensus.fast_path_acceleration.production_admission]
@@ -46,13 +48,13 @@ fn enable_denies_live_and_production_selections() {
         (Selection::Live, Denial::LiveSelection),
         (Selection::Production, Denial::ProductionSelection),
     ] {
-        for (admission, is_active, dry_run) in [
-            (Admission::Denied, false, true),
-            (Admission::Denied, false, false),
-            (Admission::Admitted, true, true),
-            (Admission::Admitted, true, false),
+        for (admission, is_active, mode) in [
+            (Admission::Denied, false, Mode::DryRun),
+            (Admission::Denied, false, Mode::Apply),
+            (Admission::Admitted, true, Mode::DryRun),
+            (Admission::Admitted, true, Mode::Apply),
         ] {
-            let preflight = enable(selection, admission, is_active, dry_run);
+            let preflight = enable(selection, admission, is_active, mode);
             assert_eq!(preflight.denial, Some(denial));
             let execution = super::super::execute_acceleration_action(&preflight, &mut effects).expect("denied enable");
             assert_eq!(execution.status, Status::Denied);
@@ -67,7 +69,7 @@ fn enable_denies_live_and_production_selections() {
 #[test]
 fn enable_dry_runs_only_for_an_admitted_active_loopback_harness() {
     let mut effects = RecordingEffects::default();
-    let preflight = enable(Selection::ExperimentalLoopbackHarness, Admission::Admitted, true, true);
+    let preflight = enable(Selection::ExperimentalLoopbackHarness, Admission::Admitted, true, Mode::DryRun);
     assert_eq!(preflight.denial, None);
     let execution = super::super::execute_acceleration_action(&preflight, &mut effects).expect("enable dry run");
     assert_eq!(execution.status, Status::DryRun);
@@ -75,15 +77,45 @@ fn enable_dry_runs_only_for_an_admitted_active_loopback_harness() {
     assert_eq!(execution.plan_ref, preflight.preflight_ref);
     crate::codec::validate_content_ref(&execution.execution_ref).expect("execution ref");
 
-    for (selection, admission, is_active, dry_run, denial) in [
-        (Selection::ExperimentalLoopbackHarness, Admission::Admitted, true, false, Denial::ApplyWithheld),
-        (Selection::DeterministicSimulation, Admission::Admitted, true, true, Denial::SelectionNotLiveHarness),
-        (Selection::PureModel, Admission::Admitted, true, true, Denial::SelectionNotLiveHarness),
-        (Selection::ExperimentalLoopbackHarness, Admission::BaseOnly, false, true, Denial::NotAdmitted),
-        (Selection::ExperimentalLoopbackHarness, Admission::FallbackToBase, false, true, Denial::NotAdmitted),
-        (Selection::ExperimentalLoopbackHarness, Admission::Admitted, false, true, Denial::ServiceInactive),
+    for (selection, admission, is_active, mode, denial) in [
+        (
+            Selection::ExperimentalLoopbackHarness,
+            Admission::Admitted,
+            true,
+            Mode::Apply,
+            Denial::ApplyWithheld,
+        ),
+        (
+            Selection::DeterministicSimulation,
+            Admission::Admitted,
+            true,
+            Mode::DryRun,
+            Denial::SelectionNotLiveHarness,
+        ),
+        (Selection::PureModel, Admission::Admitted, true, Mode::DryRun, Denial::SelectionNotLiveHarness),
+        (
+            Selection::ExperimentalLoopbackHarness,
+            Admission::BaseOnly,
+            false,
+            Mode::DryRun,
+            Denial::NotAdmitted,
+        ),
+        (
+            Selection::ExperimentalLoopbackHarness,
+            Admission::FallbackToBase,
+            false,
+            Mode::DryRun,
+            Denial::NotAdmitted,
+        ),
+        (
+            Selection::ExperimentalLoopbackHarness,
+            Admission::Admitted,
+            false,
+            Mode::DryRun,
+            Denial::ServiceInactive,
+        ),
     ] {
-        let preflight = enable(selection, admission, is_active, dry_run);
+        let preflight = enable(selection, admission, is_active, mode);
         assert_eq!(preflight.denial, Some(denial));
         let execution = super::super::execute_acceleration_action(&preflight, &mut effects).expect("denied enable");
         assert_eq!(execution.status, Status::Denied);
@@ -97,13 +129,13 @@ fn enable_dry_runs_only_for_an_admitted_active_loopback_harness() {
 fn disable_is_permitted_from_every_posture() {
     let mut effects = RecordingEffects::default();
     for enablement in [Posture::Enabled, Posture::Disabled] {
-        let dry_run = super::super::plan_disable_acceleration(&posture(enablement), true, "operator-rollback")
+        let dry_run = super::super::plan_disable_acceleration(&posture(enablement), Mode::DryRun, "operator-rollback")
             .expect("disable dry run preflight");
         assert_eq!(dry_run.denial, None);
         let previewed = super::super::execute_acceleration_action(&dry_run, &mut effects).expect("disable dry run");
         assert_eq!((previewed.status, previewed.effect_ref), (Status::DryRun, None));
 
-        let preflight = super::super::plan_disable_acceleration(&posture(enablement), false, "operator-rollback")
+        let preflight = super::super::plan_disable_acceleration(&posture(enablement), Mode::Apply, "operator-rollback")
             .expect("disable preflight");
         let applied = super::super::execute_acceleration_action(&preflight, &mut effects).expect("disable");
         assert_eq!(applied.status, Status::Applied);
@@ -115,10 +147,10 @@ fn disable_is_permitted_from_every_posture() {
     }
     assert_eq!(effects.rollbacks.len(), 2);
 
-    super::super::plan_disable_acceleration(&posture(Posture::Enabled), false, " ").expect_err("empty reason");
+    super::super::plan_disable_acceleration(&posture(Posture::Enabled), Mode::Apply, " ").expect_err("empty reason");
     let mut unnamed = posture(Posture::Enabled);
     unnamed.rollback_posture_ref.clear();
-    super::super::plan_disable_acceleration(&unnamed, false, "operator-rollback").expect_err("empty posture");
+    super::super::plan_disable_acceleration(&unnamed, Mode::Apply, "operator-rollback").expect_err("empty posture");
 }
 
 // r[verify molten.consensus.fast_path_acceleration.nonclaims]
@@ -128,9 +160,9 @@ fn enable_and_disable_refuse_substituted_receipts_and_tampered_preflights() {
     let mut effects = RecordingEffects::default();
     let mut status = super::status(Selection::ExperimentalLoopbackHarness, Admission::Admitted, true);
     status.production_admission_ref = super::test_ref("substituted-receipt");
-    super::super::plan_enable_acceleration(&status, true).expect_err("substituted status receipt");
+    super::super::plan_enable_acceleration(&status, Mode::DryRun).expect_err("substituted status receipt");
 
-    let mut rebound = enable(Selection::ExperimentalLoopbackHarness, Admission::Admitted, true, true);
+    let mut rebound = enable(Selection::ExperimentalLoopbackHarness, Admission::Admitted, true, Mode::DryRun);
     rebound.subject = super::super::AccelerationSubject::Enable {
         evidence_ref: super::test_ref("ledger"),
         production_admission_ref: super::test_ref("substituted-receipt"),
@@ -140,13 +172,14 @@ fn enable_and_disable_refuse_substituted_receipts_and_tampered_preflights() {
     let error = super::super::execute_acceleration_action(&rebound, &mut effects).expect_err("substituted receipt");
     assert!(error.to_string().contains("production denial"));
 
-    let mut cleared = enable(Selection::Production, Admission::Denied, false, true);
+    let mut cleared = enable(Selection::Production, Admission::Denied, false, Mode::DryRun);
     cleared.denial = None;
     let error = super::super::execute_acceleration_action(&cleared, &mut effects).expect_err("cleared denial");
     assert!(error.to_string().contains("identity mismatch"));
 
-    let mut flipped = super::super::plan_disable_acceleration(&posture(Posture::Enabled), true, "operator-rollback")
-        .expect("disable preflight");
+    let mut flipped =
+        super::super::plan_disable_acceleration(&posture(Posture::Enabled), Mode::DryRun, "operator-rollback")
+            .expect("disable preflight");
     flipped.dry_run = false;
     super::super::execute_acceleration_action(&flipped, &mut effects).expect_err("flipped dry run");
     assert!(effects.rollbacks.is_empty());

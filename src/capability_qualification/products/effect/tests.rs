@@ -3,7 +3,7 @@
 // r[verify molten.system_extension.native_effect_uncertainty]
 // r[verify molten.fabric_execution.uncertainty]
 #[test]
-fn no_started_child_or_untyped_failure_is_not_uncertain_effect_evidence() {
+fn no_started_child_or_untyped_failure_is_not_uncertain_evidence() {
     let attempts = std::rc::Rc::new(std::cell::Cell::new(0_u64));
     let shell = crate::system_extension::tests::interpreter::non_multicall_shell();
     let mut runtime = super::host::ProcessRuntime::new(attempts.clone(), &shell).expect("effect runtime");

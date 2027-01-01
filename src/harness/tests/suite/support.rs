@@ -1,6 +1,6 @@
 use super::super::*;
 
-pub(in super::super) type MoltenError = crate::failures::Failure;
+pub(in super::super) type AppFailure = crate::failures::Failure;
 
 pub(in super::super) fn canonical_bytes(value: &preserves::IOValue) -> crate::failures::Result<Vec<u8>> {
     crate::codec::canonical_bytes(value)
@@ -71,7 +71,7 @@ pub(in super::super) const WASM_WASI_FD_WRITE_IMPORT_MODULE_HEX: &str =
 pub(in super::super) const WASM_ENV_READ_IMPORT_MODULE_HEX: &str =
     "0061736d01000000010401600000020c0103656e7604726561640000";
 
-pub(in super::super) fn error_contains_any(error: &MoltenError, needles: &[&str]) -> bool {
+pub(in super::super) fn error_contains_any(error: &AppFailure, needles: &[&str]) -> bool {
     let message = error.to_string();
     needles.iter().any(|needle| message.contains(needle))
 }

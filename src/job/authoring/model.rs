@@ -35,10 +35,10 @@ pub(super) struct JobGraphHandle {
 pub(super) fn parse_graph_export(export: &str) -> Result<JobGraphExport> {
     ensure_count_at_most(export.len(), super::authoring_inputs::MAX_JOB_AUTHORING_BYTES, "job graph export bytes")?;
     let mut dto: JobGraphExport = serde_json::from_str(export).map_err(|_| {
-        MoltenError::invalid_harness("captured graph export violates closed DTO; origin unavailable before decoding")
+        Failure::invalid_harness("captured graph export violates closed DTO; origin unavailable before decoding")
     })?;
     if dto.profile != SELECTED_SEQUENCE_PROFILE {
-        return Err(MoltenError::invalid_harness("unsupported captured JobDag profile"));
+        return Err(Failure::invalid_harness("unsupported captured JobDag profile"));
     }
     ensure_count_at_most(dto.instances.len(), MAX_JOB_NODES, "expanded graph instances")?;
     ensure_count_at_most(dto.connections.len(), MAX_JOB_EDGES, "expanded graph connections")?;

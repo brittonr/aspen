@@ -15,8 +15,8 @@ type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Operation = crate::fabric_consistency::fastpath::shell::FastPathOperation;
 type Queues = std::rc::Rc<std::cell::RefCell<std::collections::BTreeMap<String, std::collections::VecDeque<Frame>>>>;
-pub(in super::super) type MeshService<R> =
-    crate::fabric_consistency::fastpath::shell::FastPathService<MeshWire, R, super::super::Fifo>;
+pub(in super::super) type PeerRuntime<R> =
+    crate::fabric_consistency::fastpath::shell::FastPathRuntime<PeerWire, R, super::super::Fifo>;
 
 const MAX_ROUNDS: usize = 16;
 const MAX_BASE_ROUNDS: usize = 32;
@@ -60,8 +60,8 @@ impl crate::fabric_consistency::fastpath::shell::BaseReplica for KernelReplica {
 
     fn propose_base<'a>(
         &'a mut self,
-        proposal: &'a crate::fabric_consistency::fastpath::shell::BaseProposal,
-    ) -> crate::fabric_consistency::fastpath::shell::BaseProposeFuture<'a> {
+        proposal: &'a crate::fabric_consistency::fastpath::shell::OriginProposal,
+    ) -> crate::fabric_consistency::fastpath::shell::OriginProposeFuture<'a> {
         Box::pin(async move {
             self.apply(Event::Propose {
                 request_ref: proposal.request_ref.clone(),
@@ -75,12 +75,12 @@ impl crate::fabric_consistency::fastpath::shell::BaseReplica for KernelReplica {
 
 /// One node's end of the in-memory fast-path wire.
 #[derive(Clone)]
-pub(in super::super) struct MeshWire {
+pub(in super::super) struct PeerWire {
     id: String,
     queues: Queues,
 }
 
-impl crate::fabric_consistency::fastpath::shell::FastPathTransport for MeshWire {
+impl crate::fabric_consistency::fastpath::shell::FastPathTransport for PeerWire {
     fn send_frame<'a>(
         &'a mut self,
         frame: &'a Frame,
@@ -94,14 +94,14 @@ impl crate::fabric_consistency::fastpath::shell::FastPathTransport for MeshWire 
     }
 }
 
-pub(in super::super) struct Mesh<R> {
+pub(in super::super) struct PeerGroup<R> {
     pub(in super::super) replicas: std::collections::BTreeMap<String, KernelReplica>,
-    pub(in super::super) services: std::collections::BTreeMap<String, MeshService<R>>,
+    pub(in super::super) services: std::collections::BTreeMap<String, PeerRuntime<R>>,
     /// Each service's storage root, kept alive for the mesh's lifetime.
     _storages: std::collections::BTreeMap<String, super::super::cluster::Storage>,
 }
 
-impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> Mesh<R> {
+impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> PeerGroup<R> {
     /// Elect node A of the three-voter group, then start a service for `decision` on `descriptor`
     /// beside every replica, each routed by `router(node)` and timed by the scripted time port.
     pub(in super::super) fn start(decision: &Decision, descriptor: &Descriptor, router: impl Fn(&str) -> R) -> Self {
@@ -128,11 +128,11 @@ impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> Mesh<R> {
         mesh.route_base();
         for id in super::super::cluster::voters() {
             let storage = super::super::cluster::Storage::new();
-            let ports = crate::fabric_consistency::fastpath::shell::FastPathPorts {
+            let ports = crate::fabric_consistency::fastpath::shell::FastPathBindings {
                 descriptor: descriptor.clone(),
                 service_profile_ref: super::super::test_ref("mesh-service-profile"),
                 storage: storage.scope(),
-                transport: MeshWire {
+                transport: PeerWire {
                     id: id.clone(),
                     queues: queues.clone(),
                 },
@@ -142,18 +142,18 @@ impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> Mesh<R> {
                 sample_interval: super::super::cluster::SAMPLE_INTERVAL,
             };
             let replica = mesh.replicas.get(&id).expect("replica");
-            let service = MeshService::start(decision, replica, ports).expect("mesh service start");
+            let service = PeerRuntime::start(decision, replica, ports).expect("mesh service start");
             mesh.services.insert(id.clone(), service);
             mesh._storages.insert(id, storage);
         }
         mesh
     }
 
-    pub(in super::super) fn leader(&self) -> &MeshService<R> {
+    pub(in super::super) fn leader(&self) -> &PeerRuntime<R> {
         self.services.get(super::super::cluster::LEADER).expect("leader service")
     }
 
-    pub(in super::super) fn leader_mut(&mut self) -> &mut MeshService<R> {
+    pub(in super::super) fn leader_mut(&mut self) -> &mut PeerRuntime<R> {
         self.services.get_mut(super::super::cluster::LEADER).expect("leader service")
     }
 

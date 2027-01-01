@@ -3,6 +3,13 @@ use molten_core::addressable_actor::*;
 const BLAKE3_REFERENCE_PREFIX: &str = "blake3:";
 const BLAKE3_HEX_LENGTH: usize = 64;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
+pub enum OutcomeCertainty {
+    Known,
+    Unknown,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PortError {
     pub code: &'static str,
@@ -11,11 +18,11 @@ pub struct PortError {
 }
 
 impl PortError {
-    pub fn new(code: &'static str, detail: impl Into<String>, outcome_unknown: bool) -> Self {
+    pub fn new(code: &'static str, detail: impl Into<String>, certainty: OutcomeCertainty) -> Self {
         Self {
             code,
             detail: detail.into(),
-            outcome_unknown,
+            outcome_unknown: matches!(certainty, OutcomeCertainty::Unknown),
         }
     }
 }

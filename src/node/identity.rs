@@ -5,7 +5,7 @@ mod lifecycle;
 #[path = "identity/outcomes.rs"]
 mod outcomes;
 #[path = "identity/storage.rs"]
-mod storage;
+pub(crate) mod storage;
 #[path = "identity/types.rs"]
 mod types;
 

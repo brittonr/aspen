@@ -7,7 +7,7 @@ pub(super) fn remote_clearance_roundtrip(dir: &Path, fixture: &RetentionFixture)
         dir,
         fixture,
         &clearance,
-        vec![cli_synthetic_ref("retention-peer-evidence").expect("peer evidence ref")],
+        vec![synthetic_ref("retention-peer-evidence").expect("peer evidence ref")],
         Vec::new(),
         "remote-clearance-response.preserves",
     );
@@ -23,8 +23,8 @@ pub(super) fn remote_clearance_roundtrip(dir: &Path, fixture: &RetentionFixture)
 
 fn write_remote_clearance(dir: &Path, fixture: &RetentionFixture) -> ClearanceFixture {
     let clearance_out = dir.join("remote-clearance.preserves");
-    let remote_ref = cli_synthetic_ref("retention-remote").expect("remote ref");
-    let peer_ref = cli_synthetic_ref("retention-peer").expect("peer ref");
+    let remote_ref = synthetic_ref("retention-remote").expect("remote ref");
+    let peer_ref = synthetic_ref("retention-peer").expect("peer ref");
     run_retention_command(RetentionCommand::Clearance(cli_retention::command::base::Record {
         root: fixture.root.clone(),
         decision: "pass".to_string(),
@@ -121,7 +121,7 @@ fn import_clearance(
 }
 
 pub(super) fn retained_clearance_is_denied(dir: &Path, fixture: &RetentionFixture, clearance: ClearanceFixture) {
-    let retained_refs = vec![cli_synthetic_ref("retention-remote-retained").expect("remote retained ref")];
+    let retained_refs = vec![synthetic_ref("retention-remote-retained").expect("remote retained ref")];
     let response = respond_to_clearance(
         dir,
         fixture,

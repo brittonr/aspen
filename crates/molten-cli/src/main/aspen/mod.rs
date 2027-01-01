@@ -11,12 +11,12 @@ pub use self::def::ASPEN_TOP_LEVEL_NOUNS;
 /// Return the compiled Clap [`clap::Command`] tree for the primary `aspen` binary.
 #[must_use]
 pub(crate) fn command() -> clap::Command {
-    self::def::AspenCli::command()
+    self::def::AspenParser::command()
 }
 
 /// Parse CLI arguments from the process environment and dispatch the `aspen` command.
 pub(crate) fn run() -> molten::failures::Result<()> {
-    let cli = <self::def::AspenCli as clap::Parser>::parse();
+    let cli = <self::def::AspenParser as clap::Parser>::parse();
     dispatch(cli.command)
 }
 
@@ -31,7 +31,7 @@ fn dispatch(command: Option<self::def::AspenTop>) -> molten::failures::Result<()
         Some(self::def::AspenTop::Cluster { command }) => dispatch_cluster(command),
         Some(self::def::AspenTop::Actor { command }) => molten::addressable_actor::command::run(command),
         Some(self::def::AspenTop::Dataspace { command }) => dispatch_dataspace(command),
-        Some(self::def::AspenTop::World { command }) => crate::cli_world_operator::run_world_command(command),
+        Some(self::def::AspenTop::World { command }) => crate::cli_world_operator::run_operator_command(command),
         Some(self::def::AspenTop::Blob { command }) => crate::cli_chunk::run(command),
         Some(self::def::AspenTop::Trace { command }) => crate::cli_trace::run(command),
         Some(self::def::AspenTop::Verify { command }) => dispatch_verify(command),

@@ -2,8 +2,8 @@ use super::*;
 use crate::tests::*;
 
 pub(super) fn audit_retention_gc(dir: &Path, root: &Path) {
-    let audit_object_ref = cli_synthetic_ref("retention-audit-object").expect("audit object ref");
-    let audit_object = RetentionCliObject {
+    let audit_object_ref = synthetic_ref("retention-audit-object").expect("audit object ref");
+    let audit_object = RetentionTestObject {
         root,
         label: "retention-audit",
         object_ref: &audit_object_ref,
@@ -11,7 +11,7 @@ pub(super) fn audit_retention_gc(dir: &Path, root: &Path) {
         retention_class: molten::custody::CLASS_PRIVATE_SECRET_REF,
         action: molten::custody::ACTION_DELETE,
     };
-    let retention_args = retention_cli_args_for_object(audit_object);
+    let retention_args = retention_args_for_object(audit_object);
     let audit_apply_ref = retention_apply_ref(audit_object, "ledger-gc", &retention_args);
     let audit_execution = store_audit_execution(root, &audit_object_ref, &audit_apply_ref);
     let audit_out = dir.join("gc-audit.preserves");

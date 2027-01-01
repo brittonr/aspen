@@ -21,7 +21,7 @@ pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, c
     if actual == expected {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("unexpected {context} schema {actual}; expected {expected}")))
+        Err(Failure::invalid_harness(format!("unexpected {context} schema {actual}; expected {expected}")))
     }
 }
 
@@ -40,7 +40,7 @@ pub(in super::super) fn simple_field_record<'a>(
 ) -> Result<std::borrow::Cow<'a, Record<Value<IoValue>>>> {
     value
         .collect_simple_record(label, Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...> for {context}")))
+        .ok_or_else(|| Failure::invalid_harness(format!("expected <{label} ...> for {context}")))
 }
 
 pub(in super::super) fn required_string(value: &Value<IoValue>, context: &str) -> Result<String> {
@@ -49,7 +49,7 @@ pub(in super::super) fn required_string(value: &Value<IoValue>, context: &str) -
 
 pub(in super::super) fn validate_ref_list(label: &str, refs: &[String]) -> Result<()> {
     if refs.len() > MAX_VM_VALIDATION_ITEMS {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "VM {label} ref count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
             refs.len()
         )));
@@ -62,7 +62,7 @@ pub(in super::super) fn validate_ref_list(label: &str, refs: &[String]) -> Resul
 
 pub(in super::super) fn validate_strings(label: &str, values: &[String]) -> Result<()> {
     if values.len() > MAX_VM_VALIDATION_ITEMS {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "VM {label} count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
             values.len()
         )));
@@ -80,7 +80,7 @@ pub(in super::super) fn validate_text(label: &str, value: &str) -> Result<()> {
 pub(in super::super) fn validate_decision(decision: &str) -> Result<()> {
     match decision {
         "pass" | "deny" => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!("unsupported VM decision {other}; expected pass or deny"))),
+        other => Err(Failure::invalid_harness(format!("unsupported VM decision {other}; expected pass or deny"))),
     }
 }
 
@@ -101,7 +101,7 @@ pub(in super::super) fn push_diagnostic(
 ) -> Result<()> {
     validate_text("diagnostic", &diagnostic)?;
     if diagnostics.item_count() >= MAX_VM_VALIDATION_ITEMS {
-        return Err(MoltenError::invalid_harness("VM validation diagnostics exceeded bound"));
+        return Err(Failure::invalid_harness("VM validation diagnostics exceeded bound"));
     }
     diagnostics.push_item(diagnostic);
     Ok(())
@@ -137,7 +137,7 @@ pub(in super::super) fn node_names(value: &Value<IoValue>) -> Result<Vec<String>
     for item in sequence.iter() {
         let node = item
             .collect_simple_record("node", Some(1))
-            .ok_or_else(|| MoltenError::invalid_harness("topology node must be <node string>"))?;
+            .ok_or_else(|| Failure::invalid_harness("topology node must be <node string>"))?;
         nodes.push(required_string(&node[0], "topology node")?);
     }
     Ok(nodes)
@@ -174,6 +174,6 @@ pub(in super::super) fn required_sequence_record(
     let record = simple_field_record(value, label, context)?;
     let sequence = record[0]
         .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected sequence for {context}")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected sequence for {context}")))?;
     Ok(sequence.into_owned())
 }

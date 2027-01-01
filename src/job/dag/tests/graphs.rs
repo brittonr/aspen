@@ -277,5 +277,5 @@ fn profile_reports_a_bad_topology_before_an_unreadable_cache() {
     });
     let error = profile_job_dag(&cyclic, None, Some(&cache_file)).expect_err("cyclic graph");
     let expected = "trellis topo_sort rejected cyclic job dag";
-    assert!(matches!(&error, MoltenError::InvalidHarness(message) if message == expected), "{error:?}");
+    assert!(matches!(&error, Failure::InvalidHarness(message) if message == expected), "{error:?}");
 }

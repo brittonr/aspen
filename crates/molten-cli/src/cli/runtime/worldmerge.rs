@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "operator commands retain the public world-merge protocol spelling"
-)]
-
 #[path = "worldmerge/helpers.rs"]
 mod helpers;
 #[path = "worldmerge/ops.rs"]

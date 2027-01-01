@@ -57,7 +57,7 @@ fn read_endpoint(path: &std::path::Path) -> TestResult<molten::fabric_transport:
     Ok(molten::fabric_transport::parse_endpoint(&value)?)
 }
 
-fn write_config(config: &config::RoleConfig) -> TestResult<std::path::PathBuf> {
+fn write_config(config: &config::RoleSpec) -> TestResult<std::path::PathBuf> {
     let path = config.root.join(format!("{}-{}.json", config.role, config.generation));
     std::fs::write(&path, serde_json::to_vec(config)?)?;
     Ok(path)
@@ -88,7 +88,7 @@ fn direct_stream_child_role() -> TestResult {
     if !metadata.is_file() || metadata.len() > MAX_ARTIFACT_BYTES {
         return Err("invalid explicit role configuration type or size".into());
     }
-    let config = serde_json::from_slice::<config::RoleConfig>(&std::fs::read(path)?)?;
+    let config = serde_json::from_slice::<config::RoleSpec>(&std::fs::read(path)?)?;
     match config.role.as_str() {
         "identity" => twohost::identity::run_role(&config),
         "listener" | "client" | "raw" => tokio::runtime::Builder::new_current_thread()

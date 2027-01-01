@@ -1,6 +1,6 @@
 use super::*;
 
-struct ExecutionPorts<'a> {
+struct DispatchPorts<'a> {
     content: &'a mut dyn ContentPort,
     transport: &'a mut dyn TransportPort,
     durable: &'a mut dyn DurablePort,
@@ -15,7 +15,7 @@ struct ActionPorts<'a> {
     retention: &'a mut dyn RetentionPort,
 }
 
-pub(super) struct ExecutionResult<'a> {
+pub(super) struct DispatchOutcome<'a> {
     pub(super) operations: Vec<PriorOperation>,
     pub(super) durable: &'a mut dyn DurablePort,
     pub(super) observations: &'a mut dyn ObservationPort,
@@ -28,9 +28,9 @@ pub(super) fn execute_actions<'a>(
     history: &[PriorOperation],
     evidence_refs: &mut impl crate::bounded::VecSink<String>,
     ports: ReconcilePorts<'a>,
-) -> crate::failures::Result<ExecutionResult<'a>> {
+) -> crate::failures::Result<DispatchOutcome<'a>> {
     let replays = index_replays(plan, history)?;
-    let execution_ports = ExecutionPorts {
+    let execution_ports = DispatchPorts {
         content: ports.content,
         transport: ports.transport,
         durable: ports.durable,
@@ -63,7 +63,7 @@ pub(super) fn execute_actions<'a>(
             operations.push(operation);
         }
     }
-    Ok(ExecutionResult {
+    Ok(DispatchOutcome {
         operations,
         durable: execution_ports.durable,
         observations: execution_ports.observations,
@@ -170,14 +170,14 @@ pub(super) struct ReceiptInput<'a> {
     pub(super) instance: &'a ServiceInstance,
     pub(super) plan: &'a Plan,
     pub(super) status: &'a Status,
-    pub(super) canonical_status: &'a CanonicalReplicationRecord,
+    pub(super) canonical_status: &'a CanonicalMirrorEntry,
     pub(super) operations: Vec<PriorOperation>,
     pub(super) evidence_refs: Vec<String>,
 }
 
 // r[impl molten.audit_f07.receipt_decision]
 // r[impl molten.audit_f05.authority_preservation]
-pub(super) fn execution_receipt(input: ReceiptInput<'_>) -> ExecutionReceipt {
+pub(super) fn build_receipt(input: ReceiptInput<'_>) -> ExecutionReceipt {
     let ReceiptInput {
         instance,
         plan,

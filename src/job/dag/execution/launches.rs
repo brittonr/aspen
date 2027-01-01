@@ -66,7 +66,7 @@ fn has_failed_check(checks: &[(&'static str, &'static str)]) -> bool {
 }
 
 /// The deny result when the target graph cannot be read.
-fn missing_target(mut vetted: Vetted, error: &super::super::MoltenError) -> super::super::Result<JobExecutionLoopback> {
+fn missing_target(mut vetted: Vetted, error: &super::super::Failure) -> super::super::Result<JobExecutionLoopback> {
     vetted.diagnostics.push(format!("target job unavailable before execution: {error}"));
     deny_result(vetted, &MISSING_TARGET_CHECKS)
 }

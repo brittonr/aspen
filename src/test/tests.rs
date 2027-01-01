@@ -9,7 +9,7 @@ const OWNER_READ_WRITE_MODE: u32 = 0o600;
 fn concurrent_workspaces_and_typed_subroots_are_isolated() {
     // r[verify molten.testing.cap_std_workspace]
     // r[verify molten.testing.cap_std_subroots]
-    cleanup_stale_molten_temp_dirs();
+    cleanup_stale_temp_dirs();
     let handles = (0..CONCURRENT_WORKSPACE_COUNT)
         .map(|index| {
             std::thread::spawn(move || {

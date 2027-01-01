@@ -1,6 +1,6 @@
 //! `IOValue` faces of the kernel's job, admission, execution, and blob-ref receipts.
 
-fn denied(error: molten_job_dag_core::denial::WorkflowError) -> super::super::MoltenError {
+fn denied(error: molten_job_dag_core::denial::WorkflowError) -> super::super::Failure {
     super::super::bridge::convert::denied(error)
 }
 

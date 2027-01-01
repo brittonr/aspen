@@ -21,7 +21,7 @@ pub fn apply_with_upgrade_plan(
         source_scope: Vec::new(),
     })?;
     if validation.decision != "pass" {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "rewrite upgrade source gate validation failed: {}",
             validation.diagnostics.join("; "),
         )));

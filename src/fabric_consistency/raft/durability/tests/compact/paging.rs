@@ -24,7 +24,7 @@ pub(in super::super) fn redb_replica_port_pages_a_catch_up_batch_over_one_durabl
     let store_ref = super::super::tests::test_ref("paged-snapshot-store");
     let mut port =
         RedbReplicaPort::new(paged_adapter(&root), log_ref.clone(), store_ref.clone()).expect("Redb replica port");
-    port.persist_hard_state(TERM, None, false).expect("hard state");
+    port.persist_hard_state(TERM, None, HardStateRecovery::NotRequired).expect("hard state");
     let first = entry(ENTRY_INDEX, "paged-first");
     port.persist_entries(None, &[first.clone(), entry(SECOND_ENTRY_INDEX, "paged-stale")])
         .expect("one page");

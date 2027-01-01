@@ -1,16 +1,16 @@
 use crate::tests::*;
 
 #[test]
-fn cli_schema_identity_commands_work() {
+fn schema_identity_commands_work() {
     let dir = temp_dir("schema-cli");
-    let files = schema_cli_files(&dir);
+    let files = schema_files(&dir);
     write_file(&files.shape, schema_shape()).expect("write shape");
     let refs = run_schema_identities(&dir, &files);
     run_schema_alias_and_compat(&dir, &files, &refs);
     run_schema_fingerprint_search(&dir.join("registry"), schema_shape());
 }
 
-struct SchemaCliFiles {
+struct SchemaFiles {
     shape: PathBuf,
     expected_identity: PathBuf,
     actual_identity: PathBuf,
@@ -18,7 +18,7 @@ struct SchemaCliFiles {
     compat: PathBuf,
 }
 
-struct SchemaCliRefs {
+struct SchemaRefs {
     expected: String,
     actual: String,
 }
@@ -27,8 +27,8 @@ fn schema_shape() -> &'static str {
     r#"<shape "record" "profile" [<shape "field" "name" <shape "string">> <shape "field" "age" <shape "u64">>]>"#
 }
 
-fn schema_cli_files(dir: &Path) -> SchemaCliFiles {
-    SchemaCliFiles {
+fn schema_files(dir: &Path) -> SchemaFiles {
+    SchemaFiles {
         shape: dir.join("shape.preserves"),
         expected_identity: dir.join("expected-identity.preserves"),
         actual_identity: dir.join("actual-identity.preserves"),
@@ -37,7 +37,7 @@ fn schema_cli_files(dir: &Path) -> SchemaCliFiles {
     }
 }
 
-fn run_schema_identities(dir: &Path, files: &SchemaCliFiles) -> SchemaCliRefs {
+fn run_schema_identities(dir: &Path, files: &SchemaFiles) -> SchemaRefs {
     let expected = test_ref("expected-schema-cli");
     let actual = test_ref("actual-schema-cli");
     crate::cli_schema::run(crate::cli_schema::Command::Identity {
@@ -58,10 +58,10 @@ fn run_schema_identities(dir: &Path, files: &SchemaCliFiles) -> SchemaCliRefs {
         receipt_out: Some(dir.join("actual-identity-receipt.preserves")),
     })
     .expect("schema actual identity");
-    SchemaCliRefs { expected, actual }
+    SchemaRefs { expected, actual }
 }
 
-fn run_schema_alias_and_compat(dir: &Path, files: &SchemaCliFiles, refs: &SchemaCliRefs) {
+fn run_schema_alias_and_compat(dir: &Path, files: &SchemaFiles, refs: &SchemaRefs) {
     crate::cli_schema::run(crate::cli_schema::Command::Alias {
         from_ref: refs.actual.clone(),
         to_ref: refs.expected.clone(),

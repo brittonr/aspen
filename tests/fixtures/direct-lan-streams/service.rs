@@ -1,6 +1,6 @@
 use crate::*;
 
-pub struct SocketService {
+pub struct ProtectedSocket {
     pub path: std::path::PathBuf,
     pub expected: molten::fabric_transport::DirectStreamRequest,
     pub peer: molten::fabric_transport::DirectPeerBinding,
@@ -8,7 +8,7 @@ pub struct SocketService {
     pub opens: usize,
 }
 
-impl SocketService {
+impl ProtectedSocket {
     fn current(&self, request: &molten::fabric_transport::DirectStreamRequest) -> molten::fabric::BoundaryResult<()> {
         if self.revoked.load(std::sync::atomic::Ordering::SeqCst) {
             return Err(molten::fabric::BoundaryError::capability("consumer operation authority revoked"));
@@ -24,7 +24,7 @@ impl SocketService {
     }
 }
 
-impl molten::fabric_transport::ProtectedSocketService for SocketService {
+impl molten::fabric_transport::ProtectedSocketService for ProtectedSocket {
     fn authorize(
         &mut self,
         gated: molten::fabric_transport::GatedInbound,

@@ -34,7 +34,7 @@ type Suite = super::schema::Suite;
 type RunReceipt<'a> = super::schema::SteelExecutionReceiptInput<'a>;
 type ResourceReceipt = super::schema::SteelResourceReceiptInput;
 type SourceConfig = super::schema::SteelExecutorConfig;
-type MoltenError = crate::failures::Failure;
+type Failure = crate::failures::Failure;
 type Result<T> = crate::failures::Result<T>;
 
 fn validate_bound_request(hostcall_request: &PreservesValue, operation: &str) -> Result<()> {
@@ -145,13 +145,13 @@ pub fn execute_steel_actor_step(
 ) -> Result<Option<PreservesValue>> {
     let actor_id = step.primary_actor();
     let Some(actor) = suite.actors.iter().find(|actor| actor.id == actor_id) else {
-        return Err(MoltenError::invalid_harness(format!("actor {actor_id} missing from executor registry")));
+        return Err(Failure::invalid_harness(format!("actor {actor_id} missing from executor registry")));
     };
     if actor.kind != ActorMode::Steel {
         return Ok(None);
     }
     let Some(ActorConfig::Steel(config)) = actor.executor.as_ref() else {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "steel actor {actor_id} missing reviewed Steel executor preflight fixture"
         )));
     };
@@ -214,16 +214,16 @@ struct SteelRun {
 impl SteelRun {
     fn into_result(self, actor_id: &str) -> Result<Execution> {
         if let Some(exhaustion) = self.meter.exhaustion {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "Steel executor actor {actor_id} exhausted its deterministic {} limit; the run is denied",
                 exhaustion.as_str()
             )));
         }
         let output_text = self.outcome.map_err(|error| {
-            MoltenError::invalid_harness(format!("Steel executor actor {actor_id} failed in the sandboxed VM: {error}"))
+            Failure::invalid_harness(format!("Steel executor actor {actor_id} failed in the sandboxed VM: {error}"))
         })?;
         if output_text.len() > STEEL_MAX_OUTPUT_BYTES {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "Steel executor output for actor {actor_id} exceeds deterministic resource limit"
             )));
         }
@@ -248,13 +248,13 @@ struct FinishInput<'a> {
 
 fn prepare_run(actor_id: &str, source: &str, callable: &str, actor_input: &PreservesValue) -> Result<Prepared> {
     if source.len() > STEEL_MAX_SOURCE_BYTES {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "Steel executor source for actor {actor_id} exceeds deterministic resource limit"
         )));
     }
     let input_text = to_text(actor_input)?;
     if input_text.len() > STEEL_MAX_INPUT_BYTES {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "Steel executor input for actor {actor_id} exceeds deterministic resource limit"
         )));
     }
@@ -263,7 +263,7 @@ fn prepare_run(actor_id: &str, source: &str, callable: &str, actor_input: &Prese
         on_sandbox_thread(|| compile_program(source, callable))
             .and_then(|compiled| compiled)
             .map_err(|issue| {
-                MoltenError::invalid_harness(format!(
+                Failure::invalid_harness(format!(
                     "Steel executor source for actor {actor_id} is outside the reviewed Steel sandbox: {issue}"
                 ))
             })?;

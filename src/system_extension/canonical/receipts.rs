@@ -187,7 +187,7 @@ pub(crate) struct StateMigrationReceiptInput<'a> {
     pub generation: u64,
 }
 
-pub(crate) fn canonical_state_migration_receipt(
+pub(crate) fn state_migration_record(
     input: StateMigrationReceiptInput<'_>,
 ) -> crate::failures::Result<StateMigrationReceipt> {
     let value = crate::codec::record("system-extension-state-migration-v1", vec![

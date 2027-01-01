@@ -174,7 +174,7 @@ async fn checkpoint(
         )?;
     }
     if !crate::fabric_consistency::raft::is_production_denial(
-        node.service.production_admitted(),
+        crate::fabric_consistency::raft::ProductionClaim::from(node.service.production_admitted()),
         node.service.production_admission_ref(),
     )? {
         return Err(invalid("experimental service was production promoted"));

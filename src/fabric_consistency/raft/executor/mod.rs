@@ -117,12 +117,53 @@ impl<'a> ReplicaRetainedState<'a> {
     }
 }
 
+/// Whether persisting hard state must mark the replica as requiring recovery on restart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum HardStateRecovery {
+    NotRequired,
+    Required,
+}
+
+impl HardStateRecovery {
+    pub const fn is_required(self) -> bool {
+        matches!(self, Self::Required)
+    }
+}
+
+impl From<bool> for HardStateRecovery {
+    fn from(is_required: bool) -> Self {
+        if is_required { Self::Required } else { Self::NotRequired }
+    }
+}
+
+/// Whether log entries above the snapshot boundary are kept or discarded when persisting a
+/// snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum SuffixRetention {
+    Discard,
+    Retain,
+}
+
+impl SuffixRetention {
+    pub const fn is_retained(self) -> bool {
+        matches!(self, Self::Retain)
+    }
+}
+
+impl From<bool> for SuffixRetention {
+    fn from(is_retained: bool) -> Self {
+        if is_retained { Self::Retain } else { Self::Discard }
+    }
+}
+
 pub trait ReplicaDurabilityEffects {
     fn persist_hard_state(
         &mut self,
         term: u64,
         voted_for: Option<&str>,
-        is_recovery_required: bool,
+        recovery: HardStateRecovery,
     ) -> crate::failures::Result<String>;
 
     /// Durably record that this member rebuilds after losing its Raft state (`Some(cause)`), or
@@ -142,7 +183,7 @@ pub trait ReplicaDurabilityEffects {
     fn persist_snapshot(
         &mut self,
         snapshot: &ReplicaSnapshot,
-        is_suffix_retained: bool,
+        suffix_retention: SuffixRetention,
         retained: &ReplicaRetainedState<'_>,
     ) -> crate::failures::Result<String>;
 }

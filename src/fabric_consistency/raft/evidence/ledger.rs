@@ -99,9 +99,9 @@ impl ReplicaLedger {
     pub fn aggregate_health(
         &self,
         state: &ReplicaState,
-        production_admitted: bool,
+        claim: ProductionClaim,
     ) -> crate::failures::Result<ReplicaAggregateHealth> {
-        health::aggregate(self, state, production_admitted)
+        health::aggregate(self, state, claim.is_admitted())
     }
 
     pub(in super::super) fn observe_transport(

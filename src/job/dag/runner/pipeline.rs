@@ -143,7 +143,7 @@ where
     };
     for node_id in &plan.kernel.order_ids {
         if !super::super::facade::topology::dependencies_ready(plan, node_id, &stages.completed_indices) {
-            return Err(super::super::MoltenError::invalid_harness(format!(
+            return Err(super::super::Failure::invalid_harness(format!(
                 "trellis dependency readiness failed for job node {node_id}"
             )));
         }
@@ -195,15 +195,16 @@ fn record_stage(
         super::super::bridge::fields::MAX_JOB_NODES,
         "job stage receipt refs",
     )?;
-    let node_index = *plan.node_index.get(node_id).ok_or_else(|| {
-        super::super::MoltenError::invalid_harness(format!("trellis node index missing for {node_id}"))
-    })?;
+    let node_index = *plan
+        .node_index
+        .get(node_id)
+        .ok_or_else(|| super::super::Failure::invalid_harness(format!("trellis node index missing for {node_id}")))?;
     let output_refs_slot = stages.output_refs_by_index.get_mut(node_index).ok_or_else(|| {
-        super::super::MoltenError::invalid_harness(format!("job output refs index {node_index} outside node set"))
+        super::super::Failure::invalid_harness(format!("job output refs index {node_index} outside node set"))
     })?;
     *output_refs_slot = Some(stage.output_refs);
     let output_slot = stages.outputs_by_index.get_mut(node_index).ok_or_else(|| {
-        super::super::MoltenError::invalid_harness(format!("job output index {node_index} outside node set"))
+        super::super::Failure::invalid_harness(format!("job output index {node_index} outside node set"))
     })?;
     *output_slot = Some(stage.output_values);
     super::super::bridge::fields::push_bounded(

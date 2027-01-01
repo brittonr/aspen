@@ -10,7 +10,7 @@ type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Rollback = molten_fastpath_core::acceleration::ledger::RollbackEvidence;
 
 impl<T: super::super::FastPathTransport, R: super::super::FastPathRouter, B: super::super::ProposalBuffer>
-    super::super::FastPathService<T, R, B>
+    super::super::FastPathRuntime<T, R, B>
 {
     /// Whether no client waits on an answer from this service.
     pub fn is_quiescent(&self) -> bool {
@@ -32,7 +32,7 @@ impl<T: super::super::FastPathTransport, R: super::super::FastPathRouter, B: sup
     pub(in super::super) fn reactivate<P: super::super::BaseReplica>(
         &mut self,
         replica: &P,
-        ports: super::super::FastPathPorts<T, R, B>,
+        ports: super::super::FastPathBindings<T, R, B>,
     ) -> crate::failures::Result<()> {
         if ports.descriptor != self.descriptor {
             return Err(crate::failures::Failure::invalid_harness("fast-path restart ports name another descriptor"));
@@ -47,7 +47,7 @@ impl<T: super::super::FastPathTransport, R: super::super::FastPathRouter, B: sup
             Ok(active) => {
                 self.active = Some(active);
                 self.inactive = None;
-                self.aggregated = super::super::NodeCounters::default();
+                self.aggregated = super::super::FastPathCounters::default();
                 Ok(())
             }
             Err(reason) => {

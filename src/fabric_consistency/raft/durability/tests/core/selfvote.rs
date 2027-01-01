@@ -75,7 +75,7 @@ pub(in super::super) fn peer_admission_durably_clears_the_recovery_marker_and_re
     let startup =
         || recovery_start_plan(&group, super::super::tests::started_state(&group, super::super::tests::NODE_A));
     let mut port = open_admission_port(&root, "admission-restart-log", "admission-restart-snapshots");
-    port.persist_hard_state(TERM, None, true).expect("durable recovery marker");
+    port.persist_hard_state(TERM, None, HardStateRecovery::Required).expect("durable recovery marker");
     let recovery = port.plan_recovery(startup()).expect("recover marked empty log");
     persist_recovery_effects(&mut port, &recovery.start_plan.initial_effects);
     let state = run_recovery_peer_exchange(&group, &mut port, recovery.start_plan.state);
@@ -129,7 +129,8 @@ pub(in super::super) fn legacy_hard_state_history_remains_readable_before_v2_rec
     assert_eq!(legacy.rejoin, ReplicaRejoin::Voter);
     assert_eq!(legacy.current_term, TERM);
     assert_eq!(legacy.voted_for.as_deref(), Some(super::super::tests::NODE_B));
-    port.persist_hard_state(TERM, Some(super::super::tests::NODE_B), true).expect("v2 durable marker");
+    port.persist_hard_state(TERM, Some(super::super::tests::NODE_B), HardStateRecovery::Required)
+        .expect("v2 durable marker");
     let marked = port.plan_recovery(startup()).expect("mixed version history").start_plan.state;
     assert!(matches!(marked.rejoin, ReplicaRejoin::Recovering(_)));
     assert_eq!(marked.current_term, TERM);

@@ -26,9 +26,9 @@ impl Buffer {
 
 fn nickel_quoted(value: &str) -> Result<String> {
     if value.contains("%{") {
-        return Err(MoltenError::invalid_harness("captured parameter interpolation is unsupported"));
+        return Err(Failure::invalid_harness("captured parameter interpolation is unsupported"));
     }
-    serde_json::to_string(value).map_err(|error| MoltenError::invalid_harness(error.to_string()))
+    serde_json::to_string(value).map_err(|error| Failure::invalid_harness(error.to_string()))
 }
 
 pub(in super::super) fn job_nickel_literal(value: &serde_json::Value, depth: usize) -> Result<String> {
@@ -55,7 +55,7 @@ pub(in super::super) fn job_nickel_literal(value: &serde_json::Value, depth: usi
                     serde_json::Value::Number(value) => {
                         let value = value
                             .as_u64()
-                            .ok_or_else(|| MoltenError::invalid_harness("captured numbers must be lossless u64"))?;
+                            .ok_or_else(|| Failure::invalid_harness("captured numbers must be lossless u64"))?;
                         output.append_u64(value)?;
                     }
                     serde_json::Value::String(value) => output.append(&nickel_quoted(value)?)?,
@@ -98,5 +98,5 @@ pub(in super::super) fn job_nickel_literal(value: &serde_json::Value, depth: usi
             }
         }
     }
-    Err(MoltenError::invalid_harness("captured literal traversal exceeded its admitted work bound"))
+    Err(Failure::invalid_harness("captured literal traversal exceeded its admitted work bound"))
 }

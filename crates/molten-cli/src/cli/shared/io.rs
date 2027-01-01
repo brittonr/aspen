@@ -208,3 +208,7 @@ pub(crate) fn read_preserves_file_with_failure(
         }
     }
 }
+
+pub(crate) fn synthetic_remote_ref(label: &str) -> molten::failures::Result<String> {
+    molten::codec::canonical_hash(&molten::codec::record("remote-cli-ref", vec![molten::codec::string(label)]))
+}

@@ -3,7 +3,7 @@ use super::super::*;
 pub fn parse_node_health_receipt(value: &IoValue) -> Result<NodeHealthReceipt> {
     let fields = value
         .collect_simple_record("node-health-receipt-v1", Some(11))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <node-health-receipt-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <node-health-receipt-v1 ...>"))?;
     require_schema(&fields[0], crate::codec::NODE_HEALTH_RECEIPT_SCHEMA, "node health receipt")?;
     let checks = parse_checks(&fields[10])?;
     require_check(&checks, "canonical-receipt", "node health receipt")?;
@@ -55,7 +55,7 @@ pub fn node_restart_health_receipt_value(input: &RestartHealthReceiptValueInput<
 pub fn parse_node_startup_receipt(value: &IoValue) -> Result<NodeStartupReceipt> {
     let fields = value
         .collect_simple_record("node-startup-receipt-v1", Some(14))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <node-startup-receipt-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <node-startup-receipt-v1 ...>"))?;
     require_schema(&fields[0], NODE_STARTUP_RECEIPT_SCHEMA, "node startup receipt")?;
     let checks = parse_checks(&fields[13])?;
     require_check(&checks, "canonical-receipt", "node startup receipt")?;
@@ -106,7 +106,7 @@ pub(in super::super) fn missing_required_adapters(adapters: &[NodeAdapterBinding
 pub(in super::super) fn ensure_unique_adapter_names(adapters: &[NodeAdapterBinding]) -> Result<()> {
     for (index, adapter) in adapters.iter().enumerate() {
         if adapters.iter().skip(index.saturating_add(1)).any(|other| other.name == adapter.name) {
-            return Err(MoltenError::invalid_harness(format!("duplicate node adapter name {}", adapter.name)));
+            return Err(Failure::invalid_harness(format!("duplicate node adapter name {}", adapter.name)));
         }
     }
     Ok(())
@@ -254,5 +254,5 @@ pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, c
 }
 
 pub(in super::super) fn validate_adapter_name(name: &str) -> Result<()> {
-    molten_service_fsm_core::bindings::validate_adapter_name(name).map_err(MoltenError::from_kernel)
+    molten_service_fsm_core::bindings::validate_adapter_name(name).map_err(Failure::from_kernel)
 }

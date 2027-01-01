@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn transport_profile(kind: TransportAdapterKind) -> crate::failures::Result<Profile> {
+pub(super) fn transport_spec(kind: TransportAdapterKind) -> crate::failures::Result<Profile> {
     profile(&TransportProfile {
         schema: TRANSPORT_PROFILE_SCHEMA.to_string(),
         profile_id: format!("content-replication-{}", kind.as_str()),

@@ -70,13 +70,33 @@ pub fn production_admission_decision_in(
     .map_err(crate::failures::Failure::from_kernel)
 }
 
-/// Whether `admitted` and `decision_ref` are exactly the denial [`production_admission_decision`]
+/// Whether a claim or replica asserts production admission.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum ProductionClaim {
+    Denied,
+    Admitted,
+}
+
+impl ProductionClaim {
+    pub const fn is_admitted(self) -> bool {
+        matches!(self, Self::Admitted)
+    }
+}
+
+impl From<bool> for ProductionClaim {
+    fn from(is_admitted: bool) -> Self {
+        if is_admitted { Self::Admitted } else { Self::Denied }
+    }
+}
+
+/// Whether `claim` and `decision_ref` are exactly the denial [`production_admission_decision`]
 /// returns. A nonproduction surface accepts nothing else: neither an admitted claim nor a claim
 /// bound to another decision receipt.
 // r[impl molten.fabric_consistency.production_admission_consumers]
-pub fn is_production_denial(admitted: bool, decision_ref: &str) -> crate::failures::Result<bool> {
+pub fn is_production_denial(claim: ProductionClaim, decision_ref: &str) -> crate::failures::Result<bool> {
     let decision = production_admission_decision()?;
-    Ok(!admitted && !decision.is_admitted() && decision.receipt_ref == decision_ref)
+    Ok(!claim.is_admitted() && !decision.is_admitted() && decision.receipt_ref == decision_ref)
 }
 
 /// [`is_production_denial`] for a start plan's production fields, against the decision of the
@@ -90,14 +110,14 @@ pub fn is_plan_production_denial(plan: &super::ReplicaStartPlan) -> crate::failu
 /// `pinned` holds for its declared environment after re-verifying it.
 // r[impl molten.fabric_consistency.production_admission_consumers]
 pub fn is_production_accepted(
-    admitted: bool,
+    claim: ProductionClaim,
     decision_ref: &str,
     pinned: Option<&super::source::PinnedProductionAdmission>,
 ) -> crate::failures::Result<bool> {
-    if is_production_denial(admitted, decision_ref)? {
+    if is_production_denial(claim, decision_ref)? {
         return Ok(true);
     }
-    pinned.map_or(Ok(false), |pinned| pinned.admits(admitted, decision_ref))
+    pinned.map_or(Ok(false), |pinned| pinned.admits(claim, decision_ref))
 }
 
 /// [`is_production_accepted`] for a start plan's production fields: the denial of the plan's own
@@ -113,5 +133,7 @@ pub fn is_plan_production_accepted(
     if super::plan_voter_count(plan)? != super::StaticVoterCount::Three {
         return Ok(false);
     }
-    pinned.map_or(Ok(false), |pinned| pinned.admits(plan.production_admitted, &plan.production_admission_ref))
+    pinned.map_or(Ok(false), |pinned| {
+        pinned.admits(ProductionClaim::from(plan.production_admitted), &plan.production_admission_ref)
+    })
 }

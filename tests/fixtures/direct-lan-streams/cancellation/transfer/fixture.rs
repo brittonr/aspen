@@ -13,7 +13,7 @@ pub(super) enum Event {
 pub(super) type Events = tokio::sync::mpsc::Receiver<Event>;
 
 pub(super) struct Service {
-    authority: crate::service::SocketService,
+    authority: crate::service::ProtectedSocket,
     socket: Option<tokio::net::UnixStream>,
     events: tokio::sync::mpsc::Sender<Event>,
 }
@@ -86,7 +86,7 @@ fn service(is_client: bool) -> crate::TestResult<(Service, tokio::net::UnixStrea
     let (events, receiver) = tokio::sync::mpsc::channel(EVENT_CAPACITY);
     Ok((
         Service {
-            authority: crate::service::SocketService {
+            authority: crate::service::ProtectedSocket {
                 path: std::path::PathBuf::new(),
                 expected: crate::config::request(1)?,
                 peer: crate::config::peer(is_client, 1)?,
@@ -101,8 +101,8 @@ fn service(is_client: bool) -> crate::TestResult<(Service, tokio::net::UnixStrea
     ))
 }
 
-fn role() -> crate::config::RoleConfig {
-    crate::config::RoleConfig {
+fn role() -> crate::config::RoleSpec {
+    crate::config::RoleSpec {
         role: "listener".to_owned(),
         case: "positive".to_owned(),
         root: std::path::PathBuf::new(),
@@ -115,14 +115,14 @@ fn role() -> crate::config::RoleConfig {
     }
 }
 
-pub(super) struct Fixture {
+pub(super) struct Harness {
     pub(super) listener: molten::fabric_transport::direct::Acceptor,
     pub(super) service: Service,
     pub(super) peer: tokio::net::UnixStream,
     pub(super) events: Events,
 }
 
-impl Fixture {
+impl Harness {
     pub(super) async fn new(clock: fn() -> std::time::Instant) -> crate::TestResult<Self> {
         let listener = molten::fabric_transport::direct::Acceptor::bind(molten::fabric_transport::direct::Config {
             listener: crate::config::listener_input(&role())?,

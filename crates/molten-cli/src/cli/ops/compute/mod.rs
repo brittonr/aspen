@@ -20,6 +20,7 @@ pub use self::actions::teardown::ComputeReleaseReceipt;
 pub use self::book::PersistedReservation;
 pub use self::book::load_live_reservations_readonly;
 pub use self::daemon::ComputeServeSummary;
+pub use self::format::ComputeStoreState;
 pub use self::format::MAX_COMPUTE_TOP_RENDER_BYTES;
 pub use self::format::render_compute_top;
 pub use self::format::render_offers_json;
@@ -129,7 +130,12 @@ fn run_top(args: &self::input::ComputeTopArgs) -> molten::failures::Result<()> {
             .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
         println!("{rendered}");
     } else {
-        print!("{}", render_compute_top(&probed, has_store_db, &active_reservations));
+        let store_state = if has_store_db {
+            ComputeStoreState::Present
+        } else {
+            ComputeStoreState::Stateless
+        };
+        print!("{}", render_compute_top(&probed, store_state, &active_reservations));
     }
     Ok(())
 }

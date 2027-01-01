@@ -1,14 +1,14 @@
 use crate::tests::*;
 
 #[test]
-fn cli_catalog_commands_work() {
+fn catalog_commands_work() {
     let dir = temp_dir("catalog-cli");
     let fixture = catalog_install_fixture(&dir);
     catalog_query_fixture(&dir, &fixture);
     catalog_mcp_fixture(&dir, fixture);
 }
 
-struct CatalogCliFixture {
+struct CatalogFixture {
     registry: PathBuf,
     ledger_root: PathBuf,
     base_ref: String,
@@ -17,7 +17,7 @@ struct CatalogCliFixture {
     view_receipt: PathBuf,
 }
 
-fn catalog_install_fixture(dir: &Path) -> CatalogCliFixture {
+fn catalog_install_fixture(dir: &Path) -> CatalogFixture {
     let registry = dir.join("registry");
     let ledger_root = dir.join("ledger");
     write_file(&dir.join("catalog-base.preserves"), r#"<schema "catalog-base">"#).expect("write catalog base payload");
@@ -26,7 +26,7 @@ fn catalog_install_fixture(dir: &Path) -> CatalogCliFixture {
     let base = install_catalog_artifact(dir, &registry, "catalog-base", "schema", Vec::new());
     let dep = install_catalog_artifact(dir, &registry, "catalog-dependent", "doc", vec![base.artifact_ref.clone()]);
     molten::journal::import_artifact(&ledger_root, &dep.value).expect("import dep artifact to ledger");
-    CatalogCliFixture {
+    CatalogFixture {
         registry,
         ledger_root,
         base_ref: base.artifact_ref,
@@ -59,13 +59,13 @@ fn install_catalog_artifact(
         .expect("parse catalog artifact")
 }
 
-fn catalog_query_fixture(dir: &Path, fixture: &CatalogCliFixture) {
+fn catalog_query_fixture(dir: &Path, fixture: &CatalogFixture) {
     catalog_list_and_view(fixture);
     catalog_search_and_links(dir, fixture);
     catalog_short_id(dir, fixture);
 }
 
-fn catalog_list_and_view(fixture: &CatalogCliFixture) {
+fn catalog_list_and_view(fixture: &CatalogFixture) {
     crate::cli_catalog::run(crate::cli_catalog::Command::List {
         registry: fixture.registry.clone(),
         ledger: Some(fixture.ledger_root.clone()),
@@ -86,7 +86,7 @@ fn catalog_list_and_view(fixture: &CatalogCliFixture) {
     .expect("catalog view");
 }
 
-fn catalog_search_and_links(dir: &Path, fixture: &CatalogCliFixture) {
+fn catalog_search_and_links(dir: &Path, fixture: &CatalogFixture) {
     crate::cli_catalog::run(crate::cli_catalog::Command::Search(Box::new(crate::cli_catalog::def::SearchArgs {
         registry: fixture.registry.clone(),
         ledger: Some(fixture.ledger_root.clone()),
@@ -115,7 +115,7 @@ fn catalog_search_and_links(dir: &Path, fixture: &CatalogCliFixture) {
     catalog_dependency_views(dir, fixture);
 }
 
-fn catalog_dependency_views(dir: &Path, fixture: &CatalogCliFixture) {
+fn catalog_dependency_views(dir: &Path, fixture: &CatalogFixture) {
     crate::cli_catalog::run(crate::cli_catalog::Command::Deps {
         reference: fixture.dep_ref.clone(),
         registry: fixture.registry.clone(),
@@ -136,7 +136,7 @@ fn catalog_dependency_views(dir: &Path, fixture: &CatalogCliFixture) {
     .expect("catalog dependents");
 }
 
-fn catalog_short_id(dir: &Path, fixture: &CatalogCliFixture) {
+fn catalog_short_id(dir: &Path, fixture: &CatalogFixture) {
     crate::cli_catalog::run(crate::cli_catalog::Command::ShortId {
         prefix: fixture.dep_ref[7..19].to_string(),
         registry: fixture.registry.clone(),
@@ -148,7 +148,7 @@ fn catalog_short_id(dir: &Path, fixture: &CatalogCliFixture) {
     .expect("catalog short id");
 }
 
-fn catalog_mcp_fixture(dir: &Path, fixture: CatalogCliFixture) {
+fn catalog_mcp_fixture(dir: &Path, fixture: CatalogFixture) {
     let mcp_request = dir.join("catalog-mcp-request.preserves");
     let mcp_response = dir.join("catalog-mcp-response.preserves");
     let mcp_receipt = dir.join("catalog-mcp-receipt.preserves");

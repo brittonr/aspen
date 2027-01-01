@@ -1,7 +1,7 @@
 use crate::tests::*;
 
 #[test]
-fn cli_typed_storage_commands_work() {
+fn typed_storage_commands_work() {
     let dir = temp_dir("storage-cli");
     let store = dir.join("typed-storage");
     let typed = put_profile_value(&dir, &store);

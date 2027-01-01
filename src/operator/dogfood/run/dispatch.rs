@@ -64,7 +64,7 @@ pub(in super::super) fn validate_release_workflow_stage(stage: &str) -> Result<(
     if RELEASE_WORKFLOW_STAGES.contains(&stage) {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("unsupported release workflow required stage {stage}")))
+        Err(Failure::invalid_harness(format!("unsupported release workflow required stage {stage}")))
     }
 }
 

@@ -204,7 +204,7 @@ fn replay_for_closed_session_stays_diagnostic_and_requires_reassertion() {
     let session = sessions.open_session(session_fixture_peer(), session_fixture_topic(), 1).expect("open session");
     let mut state = RuntimeState::new(1);
     session_admit(&mut state, &sessions, &session.session_ref, &delivery);
-    let log = delivery_log(std::slice::from_ref(&delivery), true).expect("delivery log");
+    let log = delivery_log(std::slice::from_ref(&delivery), Replayability::Replayable).expect("delivery log");
     close_remote_session_for_disconnect(&mut state, &mut sessions, &session.session_ref).expect("close session");
     let after_close_ref = state.snapshot().snapshot_ref();
     let replayed = replay_delivery_log_for_session(&mut state, &sessions, &session.session_ref, &log)
@@ -240,7 +240,7 @@ fn open_session_replay_matches_observed_session_apply() {
     let mut observed_state = RuntimeState::new(REPLAY_SEED);
     let observed = session_admit(&mut observed_state, &sessions, &session.session_ref, &delivery);
     let observed_state_ref = observed_state.snapshot().snapshot_ref();
-    let log = delivery_log(std::slice::from_ref(&delivery), true).expect("delivery log");
+    let log = delivery_log(std::slice::from_ref(&delivery), Replayability::Replayable).expect("delivery log");
     let mut replay_state = RuntimeState::new(REPLAY_SEED);
     let replayed = replay_delivery_log_for_session(&mut replay_state, &sessions, &session.session_ref, &log)
         .expect("session replay");

@@ -46,23 +46,23 @@ struct Observed {
 
 // r[verify molten.fabric_transport.direct_stream_bounds]
 #[tokio::test]
-async fn interrupted_open_never_reports_definite_non_delivery() -> crate::TestResult {
-    interrupted_open(Interruption::Cancel, std::time::Instant::now).await
+async fn interrupted_handshake_never_reports_definite_non_delivery() -> crate::TestResult {
+    run_interrupted_handshake(Interruption::Cancel, std::time::Instant::now).await
 }
 
 // r[verify molten.fabric_transport.direct_stream_bounds]
 #[tokio::test]
-async fn timed_out_open_retains_possible_protected_effects() -> crate::TestResult {
-    interrupted_open(Interruption::IdleDeadline, std::time::Instant::now).await
+async fn timed_out_handshake_retains_possible_protected_effects() -> crate::TestResult {
+    run_interrupted_handshake(Interruption::IdleDeadline, std::time::Instant::now).await
 }
 
 // r[verify molten.fabric_transport.direct_stream_bounds]
 #[tokio::test]
-async fn failed_open_retains_observed_protected_effects() -> crate::TestResult {
-    interrupted_open(Interruption::ServiceError, std::time::Instant::now).await
+async fn failed_handshake_retains_observed_protected_effects() -> crate::TestResult {
+    run_interrupted_handshake(Interruption::ServiceError, std::time::Instant::now).await
 }
 
-async fn interrupted_open(interruption: Interruption, clock: fn() -> std::time::Instant) -> crate::TestResult {
+async fn run_interrupted_handshake(interruption: Interruption, clock: fn() -> std::time::Instant) -> crate::TestResult {
     let super::Pair {
         mut listener,
         outbound,
@@ -109,7 +109,7 @@ async fn interrupted_open(interruption: Interruption, clock: fn() -> std::time::
     let mut remaining = [0_u8; 1];
     let count = tokio::time::timeout(crate::CHILD_BUDGET, listener_peer.read(&mut remaining)).await??;
     let cleanup = listener.drain_and_close(molten::fabric_transport::ListenerDrainReason::OperatorRequest).await?;
-    assert_interrupted_open(interruption, &Observed {
+    assert_interrupted_handshake(interruption, &Observed {
         effect_at,
         cancellation_at,
         terminal_at,
@@ -121,7 +121,7 @@ async fn interrupted_open(interruption: Interruption, clock: fn() -> std::time::
     Ok(())
 }
 
-fn assert_interrupted_open(interruption: Interruption, observed: &Observed) {
+fn assert_interrupted_handshake(interruption: Interruption, observed: &Observed) {
     println!(
         "direct-stream-cancellation-observation {}",
         serde_json::json!({
@@ -156,7 +156,7 @@ fn assert_interrupted_open(interruption: Interruption, observed: &Observed) {
 
 // r[verify molten.fabric_transport.direct_stream_bounds]
 #[tokio::test]
-async fn cancellation_before_admission_retains_known_non_delivery() -> crate::TestResult {
+async fn abort_before_admission_retains_known_non_delivery() -> crate::TestResult {
     let super::Pair {
         mut listener,
         mut listener_service,

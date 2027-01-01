@@ -25,7 +25,7 @@ fn payload_bytes(len: usize, seed: u8) -> Vec<u8> {
     bytes
 }
 
-fn live_manifest(content_ref: &str, encoded_bytes: u64) -> Manifest {
+fn pooled_manifest(content_ref: &str, encoded_bytes: u64) -> Manifest {
     let mut base = manifest();
     base.resources.max_transfer_bytes = encoded_bytes.saturating_mul(4);
     base.contents = vec![ReplicaRule {
@@ -39,7 +39,7 @@ fn live_manifest(content_ref: &str, encoded_bytes: u64) -> Manifest {
     base
 }
 
-fn live_gate(client_id: iroh::EndpointId, blob_ref: &str) -> crate::content_store_adapter::BasaltBlobGate {
+fn pooled_gate(client_id: iroh::EndpointId, blob_ref: &str) -> crate::content_store_adapter::BasaltBlobGate {
     let issuer_seed = [51u8; 32];
     let holder_seed = [52u8; 32];
     let issuer = basalt::ucan::Ed25519InMemorySigner::from_seed_bytes(issuer_seed);
@@ -83,7 +83,7 @@ fn live_gate(client_id: iroh::EndpointId, blob_ref: &str) -> crate::content_stor
     .expect("gate")
 }
 
-pub(super) struct LiveClusterHarness {
+pub(super) struct PooledClusterHarness {
     pub(super) dir_a: std::path::PathBuf,
     pub(super) dir_b: std::path::PathBuf,
     pub(super) provider_a: crate::content_store_adapter::DurableBlobNode,
@@ -92,11 +92,11 @@ pub(super) struct LiveClusterHarness {
     pub(super) manifest: Manifest,
     pub(super) payload: Vec<u8>,
     pub(super) content_ref: String,
-    pub(super) adapter: LiveMeshTransferAdapter,
-    pub(super) content_port: LiveMeshContentPort,
+    pub(super) adapter: PooledTransferDriver,
+    pub(super) content_port: PooledStorePort,
 }
 
-impl LiveClusterHarness {
+impl PooledClusterHarness {
     pub(super) async fn start(label: &str, seed_offset: u8) -> Self {
         let payload = payload_bytes(LARGE_REPLICATION_BYTES, seed_offset);
         let content_ref = crate::codec::content_ref_from_bytes(&payload);
@@ -114,22 +114,22 @@ impl LiveClusterHarness {
             start_provider(&dir_b, client_endpoint.id(), &content_ref, 80u8.wrapping_add(seed_offset)).await;
         let published = provider_a.publish_blob(Some(&content_ref), &payload).expect("publish on A");
         assert!(published.exceeds_control_frame_bound);
-        let manifest = live_manifest(&content_ref, published.byte_len);
+        let manifest = pooled_manifest(&content_ref, published.byte_len);
         let peers = vec![
-            LiveMeshPeerBinding {
+            PooledPeerBinding {
                 peer_id: "peer-a".to_owned(),
                 fault_domain: "zone-a".to_owned(),
                 endpoint_addr: provider_a.endpoint_addr().clone(),
                 store: std::sync::Arc::clone(provider_a.store()),
             },
-            LiveMeshPeerBinding {
+            PooledPeerBinding {
                 peer_id: "peer-b".to_owned(),
                 fault_domain: "zone-b".to_owned(),
                 endpoint_addr: provider_b.endpoint_addr().clone(),
                 store: std::sync::Arc::clone(provider_b.store()),
             },
         ];
-        let adapter = LiveMeshTransferAdapter::open(LiveMeshTransferConfig {
+        let adapter = PooledTransferDriver::open(PooledTransferConfig {
             manifest: manifest.clone(),
             peers: peers.clone(),
             client_endpoint: client_endpoint.clone(),
@@ -138,7 +138,7 @@ impl LiveClusterHarness {
             timeout: std::time::Duration::from_secs(LIVE_TIMEOUT_SECS),
         })
         .expect("live mesh adapter");
-        let content_port = LiveMeshContentPort::new(peers);
+        let content_port = PooledStorePort::new(peers);
         Self {
             dir_a,
             dir_b,
@@ -174,7 +174,7 @@ async fn start_provider(
     content_ref: &str,
     key_byte: u8,
 ) -> crate::content_store_adapter::DurableBlobNode {
-    let access = crate::content_store_adapter::ProviderAccessGate::basalt_ucan(live_gate(client_id, content_ref));
+    let access = crate::content_store_adapter::ProviderAccessGate::basalt_ucan(pooled_gate(client_id, content_ref));
     let root = crate::node_state::DirectoryRoot::open(dir).expect("open provider root");
     crate::content_store_adapter::DurableBlobNode::start_from_node_state(
         &root,
@@ -189,7 +189,7 @@ async fn start_provider(
     .expect("start provider")
 }
 
-pub(super) fn live_facts_and_effects(manifest: &Manifest) -> (FactPorts, EffectPorts) {
+pub(super) fn pooled_facts_and_effects(manifest: &Manifest) -> (FactPorts, EffectPorts) {
     let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut facts = FactPorts::admitted(&events);
     let capacity = manifest.resources.max_transfer_bytes;

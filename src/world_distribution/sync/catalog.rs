@@ -1,7 +1,7 @@
 use crate::world_commit::WorldCommitPublicationPort;
 use crate::world_commit::WorldImmutableObjectPort;
 
-pub fn load_world_dag_projection<S>(
+pub fn load_replica_dag_projection<S>(
     store: &S,
     requested: &molten_core::world_commit::WorldCommitRef,
     bounds: &molten_core::world_commit::RevisionBounds,

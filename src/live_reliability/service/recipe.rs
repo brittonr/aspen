@@ -15,7 +15,7 @@ pub struct Input {
     pub run_id: String,
     pub group: super::setup::consensus::Group,
     pub workload: super::super::profile::Register,
-    pub registry: super::setup::registry::RegistryAdmission,
+    pub registry: super::setup::registry::CatalogAdmission,
     pub operator: OperatorInput,
     pub mechanisms: MechanismInput,
     /// Exactly the static voter count the group's engine implementation profile binds.

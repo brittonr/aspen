@@ -13,7 +13,7 @@ type Put = super::super::codec::script::Put;
 #[test]
 fn three_processes_lose_the_fast_path_with_one_replica_down_and_keep_committing() {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];
-    let mut cluster = super::super::cluster::Cluster::start(
+    let mut cluster = super::super::cluster::Ensemble::start(
         "fastpath-live-availability-three",
         THREE_STATIC_VOTERS,
         super::super::codec::script::Shell::Admitted,
@@ -46,7 +46,7 @@ fn three_processes_lose_the_fast_path_with_one_replica_down_and_keep_committing(
 fn five_processes_keep_the_fast_path_through_one_loss_and_the_base_through_two() {
     let [a, _b, _c, d, e] = VOTERS;
     let mut cluster =
-        super::super::cluster::Cluster::start("fastpath-live-availability-five", FIVE_STATIC_VOTERS, super::super::codec::script::Shell::Admitted);
+        super::super::cluster::Ensemble::start("fastpath-live-availability-five", FIVE_STATIC_VOTERS, super::super::codec::script::Shell::Admitted);
     let elected = cluster.elect(a);
     assert!(!elected.shell.is_every_replica_required, "five replicas tolerate a fast-path loss");
     cluster.set(a, super::super::codec::script::Switch::FastFirst, true);

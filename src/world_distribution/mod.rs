@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world distribution protocol names remain explicit at the product boundary"
-)]
-
 mod bridge;
 #[path = "sync/catalog.rs"]
 mod catalog;

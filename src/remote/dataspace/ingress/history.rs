@@ -3,7 +3,7 @@ use super::super::*;
 pub fn parse_delivery_log(value: &IoValue) -> Result<DeliveryLog> {
     let fields = value
         .collect_simple_record("remote-dataspace-delivery-log-v1", Some(4))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <remote-dataspace-delivery-log-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <remote-dataspace-delivery-log-v1 ...>"))?;
     require_schema(&fields[0], DELIVERY_LOG_SCHEMA, "remote dataspace delivery log schema")?;
     let is_replayable = record_bool(&fields[1], "replayable")?;
     let entry_values = field_sequence(&fields[2], "entries")?;
@@ -16,17 +16,25 @@ pub fn parse_delivery_log(value: &IoValue) -> Result<DeliveryLog> {
     })
 }
 
-pub fn delivery_log(deliveries: &[Delivery], replayable: bool) -> Result<DeliveryLog> {
-    delivery_log_with_idempotency_receipts(deliveries, &[], replayable)
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
+pub enum Replayability {
+    Replayable,
+    NonReplayable,
+}
+
+pub fn delivery_log(deliveries: &[Delivery], replayability: Replayability) -> Result<DeliveryLog> {
+    delivery_log_with_idempotency_receipts(deliveries, &[], replayability)
 }
 
 pub fn delivery_log_with_idempotency_receipts(
     deliveries: &[Delivery],
     idempotency_receipts: &[IoValue],
-    replayable: bool,
+    replayability: Replayability,
 ) -> Result<DeliveryLog> {
+    let is_replayable = matches!(replayability, Replayability::Replayable);
     if !idempotency_receipts.is_empty() && idempotency_receipts.len() != deliveries.len() {
-        return Err(MoltenError::invalid_harness(
+        return Err(Failure::invalid_harness(
             "remote delivery log idempotency receipt count must match delivery count",
         ));
     }
@@ -41,7 +49,7 @@ pub fn delivery_log_with_idempotency_receipts(
         if let Some(receipt) = idempotency_receipts.get(index) {
             let parsed = crate::dedupe::parse_receipt(receipt)?;
             if parsed.operation_ref != delivery.envelope.operation_ref {
-                return Err(MoltenError::invalid_harness("remote delivery log idempotency operation ref mismatch"));
+                return Err(Failure::invalid_harness("remote delivery log idempotency operation ref mismatch"));
             }
             validate_replay_idempotency_receipt(&parsed)?;
             fields.push(record("idempotency-receipt", vec![receipt.clone()]));
@@ -51,7 +59,7 @@ pub fn delivery_log_with_idempotency_receipts(
     let idempotency_status = if idempotency_receipts.is_empty() { "n/a" } else { "pass" };
     let value = record("remote-dataspace-delivery-log-v1", vec![
         string(DELIVERY_LOG_SCHEMA),
-        record("replayable", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(replayable))]),
+        record("replayable", vec![crate::codec::bool_value(crate::codec::BooleanAtom::from(is_replayable))]),
         record("entries", vec![sequence(entries)]),
         record("checks", vec![sequence(vec![
             record("check", vec![string("recorded-canonical-envelopes"), string("pass")]),
@@ -62,7 +70,7 @@ pub fn delivery_log_with_idempotency_receipts(
     ]);
     Ok(DeliveryLog {
         log_ref: canonical_hash(&value)?,
-        replayable,
+        replayable: is_replayable,
         entries: deliveries.to_vec(),
         value,
     })
@@ -72,16 +80,16 @@ pub(in super::super) fn validate_replay_idempotency_receipt(receipt: &crate::ded
     match receipt.decision.as_str() {
         "first" => Ok(()),
         "duplicate" if receipt.prior_receipt_ref.is_some() => Ok(()),
-        "duplicate" => Err(MoltenError::invalid_harness(
-            "remote delivery log duplicate idempotency receipt missing prior receipt",
-        )),
-        _ => Err(MoltenError::invalid_harness("remote delivery log idempotency receipt is not replay-admissible")),
+        "duplicate" => {
+            Err(Failure::invalid_harness("remote delivery log duplicate idempotency receipt missing prior receipt"))
+        }
+        _ => Err(Failure::invalid_harness("remote delivery log idempotency receipt is not replay-admissible")),
     }
 }
 
 pub fn replay_delivery_log(state: &mut RuntimeState, log: &DeliveryLog) -> Result<Vec<RuntimeEvent>> {
     if !log.replayable {
-        return Err(MoltenError::invalid_harness(
+        return Err(Failure::invalid_harness(
             "remote dataspace delivery log is non-replayable and cannot satisfy deterministic replay",
         ));
     }
@@ -100,12 +108,10 @@ pub fn gate_receipt_value(
     turn_context_refs: &[String],
 ) -> Result<IoValue> {
     if !delivery_log.replayable {
-        return Err(MoltenError::invalid_harness("remote dataspace gate receipt requires a replayable delivery log"));
+        return Err(Failure::invalid_harness("remote dataspace gate receipt requires a replayable delivery log"));
     }
     if admission_receipts.is_empty() {
-        return Err(MoltenError::invalid_harness(
-            "remote dataspace gate receipt requires at least one admission receipt",
-        ));
+        return Err(Failure::invalid_harness("remote dataspace gate receipt requires at least one admission receipt"));
     }
     validate_refs(turn_context_refs, "turn journal context ref")?;
     let admission_refs: Vec<String> = admission_receipts.iter().map(canonical_hash).collect::<Result<Vec<_>>>()?;
@@ -151,7 +157,7 @@ pub fn two_peer_service_ready_harness(root: &Path, evidence: DeliveryEvidence) -
     publish_local_gossip(root, &envelope, "peer:a", None)?;
     let delivery = deliver_local_gossip(root, "services", &envelope.envelope_ref, "peer:b")?;
     let applied = admit_and_apply_delivered_envelope(&mut peer_b, &delivery, &evidence)?;
-    let delivery_log = delivery_log(std::slice::from_ref(&delivery), true)?;
+    let delivery_log = delivery_log(std::slice::from_ref(&delivery), Replayability::Replayable)?;
     let mut replay_peer_b = RuntimeState::new(1);
     replay_peer_b.apply_step(&RuntimeStep::Observe {
         actor: "consumer".to_owned(),

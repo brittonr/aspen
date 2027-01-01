@@ -2,12 +2,12 @@ use super::support::*;
 use super::*;
 
 #[derive(Default)]
-pub(super) struct FixtureStore {
+pub(super) struct MemoryArchive {
     pub(super) commits: std::collections::BTreeMap<String, Vec<u8>>,
     pub(super) roots: std::collections::BTreeMap<String, Vec<u8>>,
 }
 
-impl WorldCommitPublicationPort for FixtureStore {
+impl WorldCommitPublicationPort for MemoryArchive {
     fn publish_commit(
         &mut self,
         _commit_ref: &WorldCommitRef,
@@ -27,7 +27,7 @@ impl WorldCommitPublicationPort for FixtureStore {
     }
 }
 
-impl WorldImmutableObjectPort for FixtureStore {
+impl WorldImmutableObjectPort for MemoryArchive {
     fn contains_root(
         &self,
         root: &RevisionRootRef,
@@ -54,8 +54,8 @@ impl WorldImmutableObjectPort for FixtureStore {
     }
 }
 
-pub(super) fn fixture_store() -> (FixtureStore, crate::world_commit::CanonicalRevision) {
-    let mut store = FixtureStore::default();
+pub(super) fn memory_archive() -> (MemoryArchive, crate::world_commit::CanonicalRevision) {
+    let mut store = MemoryArchive::default();
     let roots = SnapshotProfileKind::Logical
         .required_roots()
         .iter()
@@ -80,7 +80,7 @@ pub(super) fn fixture_store() -> (FixtureStore, crate::world_commit::CanonicalRe
         roots,
         completeness: CompletenessClaim::for_profile(SnapshotProfileKind::Logical),
     };
-    let commit = crate::world_commit::canonical_revision(&core, &world_bounds()).expect("canonical commit");
+    let commit = crate::world_commit::canonical_revision(&core, &revision_bounds()).expect("canonical commit");
     store.commits.insert(commit.commit_ref.as_str().to_string(), commit.bytes.clone());
     (store, commit)
 }
@@ -232,16 +232,13 @@ impl DagReceiptPort for DagReceipts {
     }
 }
 
-pub(super) struct WorldReceipts {
+pub(super) struct ReplicaReceipts {
     pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<&'static str>>>,
     pub(super) count: usize,
 }
 
-impl WorldDistributionReceiptPort for WorldReceipts {
-    fn publish_world_distribution_receipt(
-        &mut self,
-        _receipt: &CanonicalWorldDistributionRecord,
-    ) -> crate::failures::Result<()> {
+impl WorldDistributionReceiptPort for ReplicaReceipts {
+    fn publish_world_distribution_receipt(&mut self, _receipt: &CanonicalReplicaEntry) -> crate::failures::Result<()> {
         self.events.borrow_mut().push("world-receipt");
         self.count = self.count.saturating_add(1);
         Ok(())

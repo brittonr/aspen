@@ -11,14 +11,14 @@ mod transfer;
 struct Pair {
     listener: molten::fabric_transport::direct::Acceptor,
     outbound: molten::fabric_transport::direct::Outbound,
-    listener_service: service::Service,
-    client_service: service::Service,
+    listener_service: service::MockEndpoint,
+    client_service: service::MockEndpoint,
     listener_peer: tokio::net::UnixStream,
     client_peer: tokio::net::UnixStream,
 }
 
-fn configuration() -> crate::config::RoleConfig {
-    crate::config::RoleConfig {
+fn configuration() -> crate::config::RoleSpec {
+    crate::config::RoleSpec {
         role: "listener".to_owned(),
         case: "positive".to_owned(),
         root: std::path::PathBuf::new(),
@@ -65,8 +65,8 @@ async fn pair(action: service::OpenAction, clock: fn() -> std::time::Instant) ->
     Ok(Pair {
         listener,
         outbound,
-        listener_service: service::Service::new(listener_socket, false, action)?,
-        client_service: service::Service::new(client_socket, true, service::OpenAction::Ready)?,
+        listener_service: service::MockEndpoint::new(listener_socket, false, action)?,
+        client_service: service::MockEndpoint::new(client_socket, true, service::OpenAction::Ready)?,
         listener_peer,
         client_peer,
     })

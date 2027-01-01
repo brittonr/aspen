@@ -3,28 +3,28 @@ use super::*;
 pub(super) fn parse_chain_bundle_artifacts(value: &Value<IoValue>) -> Result<Vec<ChainBundleArtifact>> {
     let artifacts = value
         .collect_simple_record("artifacts", Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness("expected <artifacts ...> field"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <artifacts ...> field"))?;
     let sequence = artifacts[0]
         .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness("chain bundle artifacts must be a sequence"))?;
+        .ok_or_else(|| Failure::invalid_harness("chain bundle artifacts must be a sequence"))?;
     let mut parsed = Vec::new();
     for item in sequence.iter() {
         let item = value_to_iovalue(item);
         let artifact = item
             .collect_simple_record("artifact", Some(3))
-            .ok_or_else(|| MoltenError::invalid_harness("expected <artifact kind ref value> in chain bundle"))?;
+            .ok_or_else(|| Failure::invalid_harness("expected <artifact kind ref value> in chain bundle"))?;
         let kind = required_string(&artifact[0], "chain bundle artifact kind")?;
         let artifact_ref = required_ref(&artifact[1], "chain bundle artifact ref")?;
         let value = value_to_iovalue(&artifact[2]);
         let actual_ref = canonical_hash(&value)?;
         if actual_ref != artifact_ref {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "chain bundle artifact ref mismatch: got {actual_ref}, expected {artifact_ref}"
             )));
         }
         let actual_kind = crate::journal::artifact_kind(&value);
         if actual_kind != kind {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "chain bundle artifact {artifact_ref} kind mismatch: declared {kind}, parsed {actual_kind}"
             )));
         }
@@ -40,7 +40,7 @@ pub(super) fn parse_chain_bundle_artifacts(value: &Value<IoValue>) -> Result<Vec
         )?;
     }
     if parsed.is_empty() {
-        return Err(MoltenError::invalid_harness("chain bundle must contain artifacts"));
+        return Err(Failure::invalid_harness("chain bundle must contain artifacts"));
     }
     Ok(parsed)
 }
@@ -48,7 +48,7 @@ pub(super) fn parse_chain_bundle_artifacts(value: &Value<IoValue>) -> Result<Vec
 pub(super) fn parse_chain_verify_receipt_value(value: &IoValue) -> Result<ParsedChainVerifyReceipt> {
     let receipt = value
         .collect_simple_record("chain-verify-receipt-v1", Some(11))
-        .ok_or_else(|| MoltenError::invalid_harness("expected chain verify receipt in chain bundle"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected chain verify receipt in chain bundle"))?;
     require_schema(&receipt[0], EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA, "chain verify receipt schema")?;
     let diagnostics = parse_diagnostic_kinds(&receipt[9])?;
     Ok(ParsedChainVerifyReceipt {
@@ -67,17 +67,17 @@ pub(super) fn parse_chain_verify_receipt_value(value: &IoValue) -> Result<Parsed
 fn parse_diagnostic_kinds(value: &Value<IoValue>) -> Result<Vec<String>> {
     let diagnostics = value
         .collect_simple_record("diagnostics", Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness("expected chain verify diagnostics field"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected chain verify diagnostics field"))?;
     let values = diagnostics[0]
         .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness("chain verify diagnostics must be a sequence"))?;
+        .ok_or_else(|| Failure::invalid_harness("chain verify diagnostics must be a sequence"))?;
     values
         .iter()
         .map(|diagnostic| {
             let diagnostic = value_to_iovalue(diagnostic);
             let record = diagnostic
                 .collect_simple_record("diagnostic", Some(3))
-                .ok_or_else(|| MoltenError::invalid_harness("expected diagnostic record"))?;
+                .ok_or_else(|| Failure::invalid_harness("expected diagnostic record"))?;
             required_string(&record[0], "diagnostic kind")
         })
         .collect()

@@ -61,7 +61,7 @@ pub fn run(settings_path: &std::path::Path, shell: &Shell) -> TestResult {
     let control = test_support::process_workspace("direct-stream-two-host")?;
     // The client-side run directory carries only this parent's pid, not the full run id, so the
     // protected sockets below it keep room under the Unix socket address limit.
-    let remote = remote::Remote::connect(&settings, &control, &format!("run-{}", std::process::id()))?;
+    let remote = remote::ClientHost::connect(&settings, &control, &format!("run-{}", std::process::id()))?;
     let outcome = qualify(&settings, &remote, &control, shell).and_then(|qualified| {
         manifest::write(&manifest::Run {
             settings: &settings,
@@ -87,8 +87,8 @@ pub fn run(settings_path: &std::path::Path, shell: &Shell) -> TestResult {
 
 /// Observes both hosts, then runs every case; a failed case is recorded rather than ending the run.
 fn qualify(
-    settings: &settings::Settings,
-    remote: &remote::Remote,
+    settings: &settings::RunSpec,
+    remote: &remote::ClientHost,
     control: &std::path::Path,
     shell: &Shell,
 ) -> TestResult<Qualified> {
@@ -137,12 +137,12 @@ fn qualify(
 
 /// Runs the identity role on the client host with only that host's secret path.
 fn observe_client(
-    remote: &remote::Remote,
-    settings: &settings::Settings,
+    remote: &remote::ClientHost,
+    settings: &settings::RunSpec,
     control: &std::path::Path,
 ) -> TestResult<identity::HostObservation> {
     let root = remote.case_root("identity")?;
-    let config = config::RoleConfig {
+    let config = config::RoleSpec {
         role: "identity".to_owned(),
         case: "identity".to_owned(),
         root: root.clone(),
@@ -176,7 +176,7 @@ fn contained(case: impl FnOnce() -> TestResult<CaseArtifacts>) -> TestResult<Cas
 /// Host-local paths, host names and LAN addresses that must not reach published evidence (see
 /// CONTRIBUTING.md, "Publishing evidence"), longest first so nested paths keep their own label.
 fn redactions(
-    settings: &settings::Settings,
+    settings: &settings::RunSpec,
     shell: &Shell,
     listener: &identity::HostObservation,
     client: &identity::HostObservation,

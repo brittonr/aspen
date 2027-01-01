@@ -30,7 +30,7 @@ pub(in super::super) fn cross_node_transport(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<Vec<String>> {
     if values.len() > MAX_VM_VALIDATION_ITEMS {
-        return Err(MoltenError::invalid_harness("VM shard transport receipt count exceeds bound"));
+        return Err(Failure::invalid_harness("VM shard transport receipt count exceeds bound"));
     }
     if observations.len() < 2 && values.is_empty() {
         return Ok(Vec::new());

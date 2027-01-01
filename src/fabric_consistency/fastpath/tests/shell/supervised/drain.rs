@@ -4,9 +4,9 @@
 
 type Decision = molten_fastpath_core::acceleration::compose::SelectionDecision;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
-type Phase = crate::fabric_consistency::fastpath::shell::SupervisionPhase;
-type Issue = crate::fabric_consistency::fastpath::shell::SupervisionIssue;
-type Policy = crate::fabric_consistency::fastpath::shell::SupervisionPolicy;
+type Phase = crate::fabric_consistency::fastpath::shell::OverseerPhase;
+type Issue = crate::fabric_consistency::fastpath::shell::RestartLimitIssue;
+type Policy = crate::fabric_consistency::fastpath::shell::RestartLimits;
 type Mutation = fn(&mut Policy);
 type Mode = crate::fabric_consistency::fastpath::SelectionMode;
 
@@ -18,8 +18,8 @@ fn base_only_descriptor() -> molten_fastpath_core::acceleration::blueprint::Prof
 
 // r[verify molten.consensus.long_running_service_bounds]
 #[tokio::test]
-async fn a_quiescent_drain_stops_on_its_next_tick_and_cancels_later_work() {
-    let mut cluster = super::super::cluster::Cluster::elected().await;
+async fn a_quiescent_shutdown_stops_on_its_next_tick_and_cancels_later_work() {
+    let mut cluster = super::super::cluster::ReplicaSet::elected().await;
     let (storage, wire) = (super::super::cluster::Storage::new(), super::super::cluster::ports::Recording::default());
     let descriptor = base_only_descriptor();
     let mut supervisor = super::rig::supervise(&Decision::BaseOnly, &descriptor, &cluster, (&storage, &wire));
@@ -38,8 +38,8 @@ async fn a_quiescent_drain_stops_on_its_next_tick_and_cancels_later_work() {
 
 // r[verify molten.consensus.long_running_service_bounds]
 #[tokio::test]
-async fn a_drain_refuses_new_work_and_stops_once_pending_work_settles() {
-    let mut cluster = super::super::cluster::Cluster::elected().await;
+async fn a_graceful_stop_refuses_new_work_and_halts_once_pending_work_settles() {
+    let mut cluster = super::super::cluster::ReplicaSet::elected().await;
     let (storage, wire) = (super::super::cluster::Storage::new(), super::super::cluster::ports::Recording::default());
     let descriptor = base_only_descriptor();
     let mut supervisor = super::rig::supervise(&Decision::BaseOnly, &descriptor, &cluster, (&storage, &wire));
@@ -92,7 +92,7 @@ fn the_backoff_multiplies_up_to_its_bound() {
 // r[verify molten.consensus.long_running_service_bounds]
 #[tokio::test]
 async fn an_invalid_policy_starts_nothing() {
-    let cluster = super::super::cluster::Cluster::elected().await;
+    let cluster = super::super::cluster::ReplicaSet::elected().await;
     let (storage, wire) = (super::super::cluster::Storage::new(), super::super::cluster::ports::Recording::default());
     let descriptor = base_only_descriptor();
     let mut policy = super::rig::policy();
@@ -108,7 +108,7 @@ async fn an_invalid_policy_starts_nothing() {
             clock,
         ))
     };
-    let started = crate::fabric_consistency::fastpath::shell::FastPathSupervisor::start(
+    let started = crate::fabric_consistency::fastpath::shell::FastPathOverseer::start(
         &Decision::BaseOnly,
         &cluster.leader,
         policy,
@@ -121,8 +121,8 @@ async fn an_invalid_policy_starts_nothing() {
 molten_fastpath_core::with_loopback_harness! {
     // r[verify molten.consensus.long_running_service_bounds]
     #[tokio::test]
-    async fn a_drain_that_cannot_settle_stops_at_its_timeout() {
-        let mut cluster = super::super::cluster::Cluster::elected().await;
+    async fn a_graceful_stop_that_cannot_settle_halts_at_its_timeout() {
+        let mut cluster = super::super::cluster::ReplicaSet::elected().await;
         let (storage, wire) = (super::super::cluster::Storage::new(), super::super::cluster::ports::Recording::default());
         let environment = molten_fastpath_core::acceleration::verdict::LOOPBACK_EXPERIMENTAL_ENVIRONMENT;
         let descriptor = super::rig::descriptor(super::rig::Size::Three, Mode::ExperimentalLoopbackHarness, environment);

@@ -184,7 +184,7 @@ fn readiness_import_accepts_only_the_admission_its_own_source_rederives_on_the_n
 
     // A policy for another runtime admits nothing on this node, so the claim is refused, while the
     // bound denial the node reports in that case still imports.
-    let other = crate::fabric_consistency::raft::source::tests::fixtures::upgraded_source_binding();
+    let other = crate::fabric_consistency::raft::source::tests::fixtures::upgraded_startup_binding();
     expected.production = Some(fixtures(&other));
     assert!(verify(expected.clone(), proof).is_err());
     let (_, denied) = fixture("127.0.0.1:9000");

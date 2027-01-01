@@ -1,7 +1,7 @@
 //! The operator surface of the default-off consensus fast path: a status readback and the
 //! enable and disable workflows.
 //!
-//! [`fast_path_status`] is the one mapping from the shell's `FastPathStatusSnapshot` to the
+//! [`fast_path_status`] is the one mapping from the shell's `FastPathReadback` to the
 //! operator's [`FastPathStatus`]. It reports base-path and fast-path health separately, the
 //! three-replica limit, the routing decision, the recovery phase, resource use, the evidence
 //! ledger, and the non-claims. Its `production_admitted` is false and bound to the live Raft
@@ -16,7 +16,7 @@ mod tests;
 
 pub use toggle::*;
 
-type Snapshot = crate::fabric_consistency::fastpath::shell::FastPathStatusSnapshot;
+type Snapshot = crate::fabric_consistency::fastpath::shell::FastPathReadback;
 type Availability = molten_fastpath_core::acceleration::compose::PathAvailability;
 type Route = molten_fastpath_core::acceleration::helm::RouteDecision;
 
@@ -72,8 +72,8 @@ pub struct FastPathStatus {
     pub route: Option<Route>,
     pub recovery_phase: Option<molten_fastpath_core::succession::RecoveryPhase>,
     pub resources: FastPathResourceUse,
-    pub counters: crate::fabric_consistency::fastpath::shell::NodeCounters,
-    pub fault: Option<crate::fabric_consistency::fastpath::shell::NodeFault>,
+    pub counters: crate::fabric_consistency::fastpath::shell::FastPathCounters,
+    pub fault: Option<crate::fabric_consistency::fastpath::shell::FastPathFault>,
     pub is_order_promise_broken: bool,
     /// The fast-path evidence ledger's ref and record count.
     pub evidence_ref: String,
@@ -135,7 +135,10 @@ pub fn verify_fast_path_status(status: &FastPathStatus) -> crate::failures::Resu
 }
 
 fn verify_production_denial(admitted: bool, decision_ref: &str) -> crate::failures::Result<()> {
-    if crate::fabric_consistency::raft::is_production_denial(admitted, decision_ref)? {
+    if crate::fabric_consistency::raft::is_production_denial(
+        crate::fabric_consistency::raft::ProductionClaim::from(admitted),
+        decision_ref,
+    )? {
         return Ok(());
     }
     Err(crate::failures::Failure::invalid_harness(

@@ -4,7 +4,7 @@ mod introduction;
 type RequestCommand = super::command::worker::Request;
 type RunLocalCommand = super::command::worker::RunLocal;
 type ScheduleLocalCommand = super::command::worker::ScheduleLocal;
-type CliError = molten::failures::Failure;
+type Failure = molten::failures::Failure;
 type FsPath = std::path::Path;
 type IoValue = preserves::IOValue;
 type JobWorkerExecution = molten::workload::JobWorkerExecution;
@@ -39,7 +39,7 @@ pub(super) struct RunInput<'a> {
     pub(super) out: &'a FsPath,
 }
 
-pub(crate) fn request(args: RequestCommand) -> Result<(), CliError> {
+pub(crate) fn request(args: RequestCommand) -> Result<(), Failure> {
     let admission_value = crate::app::shared::io::read_preserves_file(&args.admission_receipt)?;
     let execution_request_value = crate::app::shared::io::read_preserves_file(&args.execution_request)?;
     let request_value = request_value(RequestInput {
@@ -66,7 +66,7 @@ pub(crate) fn request(args: RequestCommand) -> Result<(), CliError> {
     Ok(())
 }
 
-pub(crate) fn run_local(args: RunLocalCommand) -> Result<(), CliError> {
+pub(crate) fn run_local(args: RunLocalCommand) -> Result<(), Failure> {
     let request_value = crate::app::shared::io::read_preserves_file(&args.request)?;
     let admission_value = crate::app::shared::io::read_preserves_file(&args.admission_receipt)?;
     let execution_request_value = crate::app::shared::io::read_preserves_file(&args.execution_request)?;
@@ -98,27 +98,27 @@ pub(crate) fn run_local(args: RunLocalCommand) -> Result<(), CliError> {
     if executed.result.decision == "pass" {
         Ok(())
     } else {
-        Err(CliError::invalid_harness(format!(
+        Err(Failure::invalid_harness(format!(
             "job worker-run-local denied: {}",
             executed.result.diagnostics.join("; ")
         )))
     }
 }
 
-pub(crate) fn schedule_local(args: ScheduleLocalCommand) -> Result<(), CliError> {
+pub(crate) fn schedule_local(args: ScheduleLocalCommand) -> Result<(), Failure> {
     super::plan::local(args)
 }
 
-fn request_value(input: RequestInput<'_>) -> Result<IoValue, CliError> {
+fn request_value(input: RequestInput<'_>) -> Result<IoValue, Failure> {
     let admission = molten::workload::parse_job_admission_receipt_value(input.admission_value)?;
     let execution_request = molten::workload::parse_job_execution_request_value(input.execution_request_value)?;
     let admission_ref = molten::codec::canonical_hash(input.admission_value)?;
     let execution_request_ref = molten::codec::canonical_hash(input.execution_request_value)?;
     if execution_request.admission_ref != admission_ref {
-        return Err(CliError::invalid_harness("job worker execution request does not bind admission receipt"));
+        return Err(Failure::invalid_harness("job worker execution request does not bind admission receipt"));
     }
     if execution_request.job_ref != admission.job_ref {
-        return Err(CliError::invalid_harness("job worker execution request job ref mismatches admission"));
+        return Err(Failure::invalid_harness("job worker execution request job ref mismatches admission"));
     }
     let sync_ref = input.sync_ref.map(str::to_string).unwrap_or_else(|| admission.sync_ref.clone());
     let stage_ids = if input.stages.is_empty() {
@@ -153,7 +153,7 @@ fn evidence_refs(
     sync_ref: &str,
     admission_ref: &str,
     execution_request_ref: &str,
-) -> Result<Vec<String>, CliError> {
+) -> Result<Vec<String>, Failure> {
     let mut refs = super::core::Items::new(super::JOB_WORKER_CLI_REF_LIMIT, "job worker evidence refs");
     for reference in &input.evidence_refs {
         refs.push_unique(reference.clone())?;
@@ -170,7 +170,7 @@ fn evidence_refs(
     Ok(refs.into_vec())
 }
 
-pub(super) fn run_local_execution(input: RunInput<'_>) -> Result<JobWorkerExecution, CliError> {
+pub(super) fn run_local_execution(input: RunInput<'_>) -> Result<JobWorkerExecution, Failure> {
     let request = molten::workload::parse_job_worker_request_value(input.request_value)?;
     let source = crate::cli_remote::session::source(input.source)?;
     let view = source.as_ref().map(|source| source.view(input.topic)).transpose()?;
@@ -210,7 +210,8 @@ pub(super) fn run_local_execution(input: RunInput<'_>) -> Result<JobWorkerExecut
     if let Some(source) = source.as_ref() {
         introduction::receive(input.out, source, &delivery.envelope)?;
     }
-    let delivery_log = molten::meshspace::delivery_log(std::slice::from_ref(&delivery), true)?;
+    let delivery_log =
+        molten::meshspace::delivery_log(std::slice::from_ref(&delivery), molten::meshspace::Replayability::Replayable)?;
     let executed = molten::workload::execute_worker_delivery(molten::workload::JobWorkerExecuteInput {
         target_registry: input.target_registry,
         storage_root: input.storage_root,
@@ -242,8 +243,8 @@ struct WriteInput<'a> {
     executed: &'a molten::workload::JobWorkerExecution,
 }
 
-fn write_execution(input: WriteInput<'_>) -> Result<(), CliError> {
-    std::fs::create_dir_all(input.run.out).map_err(CliError::from)?;
+fn write_execution(input: WriteInput<'_>) -> Result<(), Failure> {
+    std::fs::create_dir_all(input.run.out).map_err(Failure::from)?;
     crate::app::shared::io::write_file(
         &input.run.out.join("request.preserves"),
         &molten::codec::to_text(input.run.request_value)?,

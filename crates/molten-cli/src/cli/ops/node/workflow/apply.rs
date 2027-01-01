@@ -2,7 +2,14 @@ pub(crate) fn run(input: super::super::command::live::Apply) -> molten::failures
     let loaded = Loaded::read(&input)?;
     let applied = execute(&input, &loaded)?;
     write_outputs(&input, &applied)?;
-    print_next_step(&applied, loaded.request_value.is_some(), input.send);
+    let dispatch = if input.send {
+        LiveDispatchOutcome::Sent
+    } else if loaded.request_value.is_some() {
+        LiveDispatchOutcome::DryRunWithRequest
+    } else {
+        LiveDispatchOutcome::NoRequest
+    };
+    print_next_step(&applied, dispatch);
     Ok(())
 }
 
@@ -151,22 +158,30 @@ fn write_outputs(
     Ok(())
 }
 
-fn print_next_step(
-    applied: &molten::daemon_core::ControlLiveWorkflowBundleApply,
-    has_request: bool,
-    was_send_requested: bool,
-) {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+enum LiveDispatchOutcome {
+    Sent,
+    DryRunWithRequest,
+    NoRequest,
+}
+
+fn print_next_step(applied: &molten::daemon_core::ControlLiveWorkflowBundleApply, dispatch: LiveDispatchOutcome) {
     if applied.decision == "pass" {
-        if was_send_requested {
-            println!("next-step=inspect-live-send-receipt command=\"molten node show <send-receipt>\"");
-        } else if has_request {
-            println!(
-                "next-step=send-live-workflow-bundle command=\"molten node live-workflow-bundle-apply ... --send\""
-            );
-        } else {
-            println!(
-                "next-step=dry-run-or-send-request command=\"molten node live-workflow-bundle-apply ... --request <request> [--send]\""
-            );
+        match dispatch {
+            LiveDispatchOutcome::Sent => {
+                println!("next-step=inspect-live-send-receipt command=\"molten node show <send-receipt>\"");
+            }
+            LiveDispatchOutcome::DryRunWithRequest => {
+                println!(
+                    "next-step=send-live-workflow-bundle command=\"molten node live-workflow-bundle-apply ... --send\""
+                );
+            }
+            LiveDispatchOutcome::NoRequest => {
+                println!(
+                    "next-step=dry-run-or-send-request command=\"molten node live-workflow-bundle-apply ... --request <request> [--send]\""
+                );
+            }
         }
         return;
     }

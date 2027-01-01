@@ -1,7 +1,7 @@
 use crate::tests::*;
 
 #[test]
-fn cli_protocol_commands_work() {
+fn protocol_commands_work() {
     let dir = temp_dir("protocol-cli");
     let lifecycle = run_protocol_lifecycle(&dir);
     gate_protocol_lifecycle(&dir, &lifecycle);
@@ -51,7 +51,7 @@ fn install_protocol_manifest(fixture: ProtocolFixture) {
 }
 
 #[test]
-fn cli_raft_commands_work() {
+fn raft_commands_work() {
     let dir = temp_dir("raft-cli");
     let out = dir.join("fixture");
     run_raft_command(RaftCommand::RunFixture { out: out.clone() }).expect("run raft fixture");
@@ -66,7 +66,7 @@ fn cli_raft_commands_work() {
 }
 
 #[test]
-fn cli_delivery_idempotency_commands_work() {
+fn delivery_idempotency_commands_work() {
     let dir = temp_dir("delivery-cli");
     let root = dir.join("store");
     let fixture = write_delivery_scope_and_operation(&dir);
@@ -84,10 +84,10 @@ struct DeliveryFixture {
 
 fn write_delivery_scope_and_operation(dir: &Path) -> DeliveryFixture {
     let fixture = DeliveryFixture {
-        policy_ref: cli_synthetic_ref("delivery-policy").expect("policy ref"),
-        evidence_ref: cli_synthetic_ref("delivery-evidence").expect("evidence ref"),
-        payload_ref: cli_synthetic_ref("delivery-payload").expect("payload ref"),
-        result_ref: cli_synthetic_ref("delivery-result").expect("result ref"),
+        policy_ref: synthetic_ref("delivery-policy").expect("policy ref"),
+        evidence_ref: synthetic_ref("delivery-evidence").expect("evidence ref"),
+        payload_ref: synthetic_ref("delivery-payload").expect("payload ref"),
+        result_ref: synthetic_ref("delivery-result").expect("result ref"),
     };
     let scope_out = dir.join("scope.preserves");
     run_delivery_command(DeliveryCommand::Scope {

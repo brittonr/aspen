@@ -31,7 +31,7 @@ type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Operation = crate::fabric_consistency::fastpath::shell::FastPathOperation;
 type Mode = crate::fabric_consistency::fastpath::SelectionMode;
 pub(super) type Service =
-    crate::fabric_consistency::fastpath::shell::FastPathService<ports::Recording, super::FixedRoute, super::Fifo>;
+    crate::fabric_consistency::fastpath::shell::FastPathRuntime<ports::Recording, super::FixedRoute, super::Fifo>;
 
 pub(super) const LEADER: &str = "node-a";
 const MAX_ROUTING_ROUNDS: usize = 16;
@@ -64,7 +64,7 @@ impl Storage {
 
     /// Whether the fast-acceptance table's file exists in the storage namespace.
     pub(super) fn has_table(&self) -> bool {
-        crate::fabric_consistency::raft::FastAcceptanceTable::exists(&self.scope()).expect("table probe")
+        crate::fabric_consistency::raft::FastViewTable::exists(&self.scope()).expect("table probe")
     }
 }
 
@@ -130,12 +130,12 @@ pub(super) fn voters() -> std::collections::BTreeSet<String> {
 }
 
 /// The scoped leader and its two kernel followers.
-pub(super) struct Cluster {
+pub(super) struct ReplicaSet {
     pub(super) leader: Replica,
     followers: std::collections::BTreeMap<String, State>,
 }
 
-impl Cluster {
+impl ReplicaSet {
     /// Start node A and elect it leader of the first term.
     pub(super) async fn elected() -> Self {
         Self::elected_in(group()).await
@@ -214,7 +214,7 @@ impl Cluster {
         &mut self,
         operation: &Operation,
     ) -> crate::fabric_consistency::fastpath::shell::ProposalReceipt {
-        let proposal = crate::fabric_consistency::fastpath::shell::BaseProposal {
+        let proposal = crate::fabric_consistency::fastpath::shell::OriginProposal {
             request_ref: crate::fabric_consistency::fastpath::shell::request_ref(&operation.operation)
                 .expect("request ref"),
             command_ref: operation.operation.command_ref.clone(),
@@ -269,8 +269,8 @@ pub(super) fn ports<R>(
     (storage, wire): (&Storage, &ports::Recording),
     router: R,
     clock: fn() -> std::time::Instant,
-) -> crate::fabric_consistency::fastpath::shell::FastPathPorts<ports::Recording, R, super::Fifo> {
-    crate::fabric_consistency::fastpath::shell::FastPathPorts {
+) -> crate::fabric_consistency::fastpath::shell::FastPathBindings<ports::Recording, R, super::Fifo> {
+    crate::fabric_consistency::fastpath::shell::FastPathBindings {
         descriptor,
         service_profile_ref: super::test_ref("cluster-service-profile"),
         storage: storage.scope(),
@@ -283,7 +283,7 @@ pub(super) fn ports<R>(
 }
 
 /// Submit `operation` through `service` and drive the service and the cluster until it resolves.
-pub(super) async fn submit(service: &mut Service, cluster: &mut Cluster, operation: Operation) -> Outcome {
+pub(super) async fn submit(service: &mut Service, cluster: &mut ReplicaSet, operation: Operation) -> Outcome {
     let client = service.client();
     let pending = tokio::spawn(async move { client.submit(operation).await });
     for _ in 0..MAX_ROUTING_ROUNDS {

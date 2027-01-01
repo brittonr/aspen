@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "operator commands retain the public world distribution protocol spelling"
-)]
-
 use molten::world_head::WorldHeadConflictPort;
 
 #[derive(Debug, clap::Subcommand)]
@@ -144,7 +139,7 @@ fn sync_plan(input: SyncPlanInput) -> molten::failures::Result<()> {
         },
     )
     .map_err(|issues| molten::failures::Failure::invalid_harness(format!("world sync planning denied: {issues:?}")))?;
-    let canonical = molten::world_distribution::canonical_world_closure_plan(&plan)?;
+    let canonical = molten::world_distribution::canonical_closure_plan(&plan)?;
     std::fs::write(&input.out, &canonical.bytes)?;
     println!("commit_ref={}", projection.requested);
     println!("plan_ref={}", plan.shared_plan.plan_ref);
@@ -241,7 +236,7 @@ fn local_projection(
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
     let store = molten::world_commit::LocalRevisionArchive::open(&storage)?;
-    molten::world_distribution::load_world_dag_projection(&store, commit, &world_bounds())
+    molten::world_distribution::load_replica_dag_projection(&store, commit, &world_bounds())
 }
 
 fn parse_commit_ref(value: &str) -> molten::failures::Result<molten_core::world_commit::WorldCommitRef> {

@@ -110,7 +110,7 @@ fn executable_outcome_bank_preserves_negative_and_incomplete_classifications() {
     for case in cases.as_array().expect("case list") {
         let (input, mut history) = fixture();
         change_case(case["scenario"].as_str().expect("scenario"), &mut history);
-        let result = check_history(&input, &history, true);
+        let result = check_history(&input, &history, ApplyOncePolicy::Enforced);
         let observed = match result.verdict {
             Verdict::Pass => "pass",
             Verdict::Fail { .. } => "fail",
@@ -130,20 +130,20 @@ fn control_attribution_requires_reached_divergence_and_intended_property() {
     input.control = SemanticControl::DuplicateApplication;
     history.input_ref = input_ref(&input).expect("binding");
     history.deployed_control = input.control;
-    let check = check_history(&input, &history, true);
+    let check = check_history(&input, &history, ApplyOncePolicy::Enforced);
     assert_eq!(classify_semantic_control(&history, &check), SemanticControlVerdict::NotReached);
     history.is_control_reached = true;
     assert_eq!(classify_semantic_control(&history, &check), SemanticControlVerdict::ReachedSurvived);
     history.participants[0].application_count = 2;
-    let detected = check_history(&input, &history, true);
+    let detected = check_history(&input, &history, ApplyOncePolicy::Enforced);
     assert_eq!(classify_semantic_control(&history, &detected), SemanticControlVerdict::ReachedDetected {
         property: APPLY_ONCE_PROPERTY.to_string()
     });
-    let suppressed = check_history(&input, &history, false);
+    let suppressed = check_history(&input, &history, ApplyOncePolicy::Suppressed);
     assert_eq!(classify_semantic_control(&history, &suppressed), SemanticControlVerdict::Invalid);
     history.participants[0].application_count = 1;
     history.participants[2].end_term = Some(1);
-    let unrelated = check_history(&input, &history, true);
+    let unrelated = check_history(&input, &history, ApplyOncePolicy::Enforced);
     assert_eq!(classify_semantic_control(&history, &unrelated), SemanticControlVerdict::Incomplete);
 }
 
@@ -164,7 +164,10 @@ fn noop_workload_executor_cannot_substitute_for_observed_execution() {
         crate::fabric_simulation::execute_workload(&mut Unobserved, &input.differential_workload().expect("workload"));
     assert!(outcomes.iter().all(|outcome| *outcome == Some(crate::fabric_simulation::OutcomeClass::Delivered)));
     history.participants.clear();
-    assert!(matches!(check_history(&input, &history, true).verdict, Verdict::Incomplete { .. }));
+    assert!(matches!(
+        check_history(&input, &history, ApplyOncePolicy::Enforced).verdict,
+        Verdict::Incomplete { .. }
+    ));
 }
 
 // r[verify molten.chaoscontrol_client.observation]
@@ -174,12 +177,15 @@ fn receipt_validation_and_apply_once_keep_observation_order() {
     let (input, mut history) = fixture();
     history.participants[0].is_receipt_bound = false;
     history.participants[0].application_count = 2;
-    assert!(matches!(check_history(&input, &history, true).verdict, Verdict::Invalid { .. }));
+    assert!(matches!(
+        check_history(&input, &history, ApplyOncePolicy::Enforced).verdict,
+        Verdict::Invalid { .. }
+    ));
 
     let (input, mut history) = fixture();
     history.participants[0].application_count = 2;
     history.participants[1].is_receipt_bound = false;
-    assert!(matches!(check_history(&input, &history, true).verdict,
+    assert!(matches!(check_history(&input, &history, ApplyOncePolicy::Enforced).verdict,
         Verdict::Fail { property, participant }
         if property == APPLY_ONCE_PROPERTY && participant == input.participants[0]));
 }
@@ -194,9 +200,15 @@ fn prefix_divergence_is_detected_without_qualifying_missing_recovery() {
     history.executed_requests.truncate(3);
     history.fault = FaultApplication::Requested;
     history.participants[0].application_count = 2;
-    assert!(matches!(check_history(&prefix, &history, true).verdict,
+    assert!(matches!(check_history(&prefix, &history, ApplyOncePolicy::Enforced).verdict,
         Verdict::Fail { property, .. } if property == APPLY_ONCE_PROPERTY));
-    assert!(matches!(check_history(&prefix, &history, false).verdict, Verdict::Invalid { .. }));
+    assert!(matches!(
+        check_history(&prefix, &history, ApplyOncePolicy::Suppressed).verdict,
+        Verdict::Invalid { .. }
+    ));
     history.participants[0].application_count = 1;
-    assert!(matches!(check_history(&prefix, &history, true).verdict, Verdict::Incomplete { .. }));
+    assert!(matches!(
+        check_history(&prefix, &history, ApplyOncePolicy::Enforced).verdict,
+        Verdict::Incomplete { .. }
+    ));
 }

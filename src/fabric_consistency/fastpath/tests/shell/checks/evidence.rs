@@ -3,7 +3,7 @@
 //! validation, and the verifier re-derives every ref from the run directory alone: it accepts the
 //! directory the shell wrote and rejects one whose records were tampered with.
 
-type Effect = crate::fabric_consistency::fastpath::shell::NodeEffect;
+type Effect = crate::fabric_consistency::fastpath::shell::FastPathEffect;
 type Payload = molten_fastpath_core::acceleration::ledger::EvidencePayload;
 type Ledger = crate::fabric_consistency::fastpath::shell::FastPathLedger;
 type RunIssue = crate::fabric_consistency::fastpath::shell::RunIssue;
@@ -76,14 +76,14 @@ fn record_path(sequence: usize) -> molten_node_host::node_state::RelativePath {
 
 // r[verify molten.consensus.fast_path_acceleration.evidence]
 #[test]
-fn the_verifier_accepts_the_run_directory_the_shell_wrote() {
+fn the_verifier_accepts_the_run_directory_the_runtime_wrote() {
     let ledger = run_ledger();
     let is_recovered = ledger.entries().iter().any(|entry| matches!(entry.record.payload, Payload::Recovery(_)));
     assert!(is_recovered, "the run recorded its recovery");
     assert!(ledger.entries().len() >= 4, "admission, recovery, view transition, fast-commit range");
     let (_root, storage) = super::super::risks::durable::storage();
     crate::fabric_consistency::fastpath::shell::write_run(&storage, &ledger).expect("write run");
-    let verification = crate::fabric_consistency::fastpath::shell::verify_run(&storage).expect("verify run");
+    let verification = crate::fabric_consistency::fastpath::shell::check_run(&storage).expect("verify run");
     assert!(verification.is_valid(), "{:?}", verification.issues);
     let refs: Vec<String> = ledger.entries().iter().map(|entry| entry.record_ref.clone()).collect();
     assert_eq!(verification.record_refs, refs);
@@ -101,7 +101,7 @@ fn the_verifier_rejects_tampered_and_swapped_records() {
     tampered[last] ^= 1;
     storage.write(&record_path(1), &tampered).expect("tamper");
     storage.write(&record_path(2), &ledger.entries()[3].bytes).expect("swap");
-    let verification = crate::fabric_consistency::fastpath::shell::verify_run(&storage).expect("verify run");
+    let verification = crate::fabric_consistency::fastpath::shell::check_run(&storage).expect("verify run");
     assert!(!verification.is_valid());
     assert_eq!(verification.issues, vec![RunIssue::RecordRefMismatch(1), RunIssue::RecordRefMismatch(2)]);
 }
@@ -110,7 +110,7 @@ fn the_verifier_rejects_tampered_and_swapped_records() {
 #[test]
 fn a_run_directory_without_its_manifest_does_not_verify() {
     let (_root, storage) = super::super::risks::durable::storage();
-    assert!(crate::fabric_consistency::fastpath::shell::verify_run(&storage).is_err());
+    assert!(crate::fabric_consistency::fastpath::shell::check_run(&storage).is_err());
 }
 
 // r[verify molten.consensus.fast_path_acceleration.evidence]

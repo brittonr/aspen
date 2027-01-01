@@ -121,7 +121,7 @@ fn remeasured() -> [RemeasuredExtent; 1] {
 fn admits_exact_extents_with_closed_wx_plan() {
     let decision = admit_code_profile(
         &CodeProfile::ExecutableExtent(Box::new(bundle())),
-        true,
+        ProfileRequirement::RequireExtents,
         &remeasured(),
         &consumer(),
         activation(),
@@ -143,7 +143,7 @@ fn valid_extents_remain_inert_without_current_authority() {
     };
     let decision = admit_code_profile(
         &CodeProfile::ExecutableExtent(Box::new(bundle())),
-        true,
+        ProfileRequirement::RequireExtents,
         &remeasured(),
         &consumer(),
         denied,
@@ -162,7 +162,7 @@ fn rejects_identity_length_and_layout_drift() {
     assert_eq!(
         admit_code_profile(
             &CodeProfile::ExecutableExtent(Box::new(bundle())),
-            true,
+            ProfileRequirement::RequireExtents,
             &identity_drift,
             &consumer(),
             activation(),
@@ -174,7 +174,7 @@ fn rejects_identity_length_and_layout_drift() {
     assert_eq!(
         admit_code_profile(
             &CodeProfile::ExecutableExtent(Box::new(bundle())),
-            true,
+            ProfileRequirement::RequireExtents,
             &length_drift,
             &consumer(),
             activation(),
@@ -186,7 +186,7 @@ fn rejects_identity_length_and_layout_drift() {
     assert_eq!(
         admit_code_profile(
             &CodeProfile::ExecutableExtent(Box::new(layout_drift)),
-            true,
+            ProfileRequirement::RequireExtents,
             &remeasured(),
             &consumer(),
             activation(),
@@ -202,7 +202,7 @@ fn rejects_target_page_closure_and_cohort_mismatch() {
     assert!(matches!(
         admit_code_profile(
             &CodeProfile::ExecutableExtent(Box::new(bundle())),
-            true,
+            ProfileRequirement::RequireExtents,
             &remeasured(),
             &target,
             activation(),
@@ -214,7 +214,7 @@ fn rejects_target_page_closure_and_cohort_mismatch() {
     assert!(matches!(
         admit_code_profile(
             &CodeProfile::ExecutableExtent(Box::new(bundle())),
-            true,
+            ProfileRequirement::RequireExtents,
             &remeasured(),
             &page,
             activation(),
@@ -226,7 +226,7 @@ fn rejects_target_page_closure_and_cohort_mismatch() {
     assert_eq!(
         admit_code_profile(
             &CodeProfile::ExecutableExtent(Box::new(incomplete)),
-            true,
+            ProfileRequirement::RequireExtents,
             &remeasured(),
             &consumer(),
             activation(),
@@ -238,7 +238,7 @@ fn rejects_target_page_closure_and_cohort_mismatch() {
     assert_eq!(
         admit_code_profile(
             &CodeProfile::ExecutableExtent(Box::new(bundle())),
-            true,
+            ProfileRequirement::RequireExtents,
             &remeasured(),
             &cohort,
             activation(),
@@ -251,11 +251,23 @@ fn rejects_target_page_closure_and_cohort_mismatch() {
 fn ordinary_artifact_fallback_is_explicit_and_weaker() {
     let identity = BuiltArtifactIdentity::from_bytes(digest(DIGEST_BYTE));
     assert_eq!(
-        admit_code_profile(&CodeProfile::OrdinaryArtifact(identity), false, &[], &consumer(), activation(),),
+        admit_code_profile(
+            &CodeProfile::OrdinaryArtifact(identity),
+            ProfileRequirement::AllowOrdinary,
+            &[],
+            &consumer(),
+            activation(),
+        ),
         Ok(AdmissionDecision::OrdinaryArtifact(identity))
     );
     assert_eq!(
-        admit_code_profile(&CodeProfile::OrdinaryArtifact(identity), true, &[], &consumer(), activation(),),
+        admit_code_profile(
+            &CodeProfile::OrdinaryArtifact(identity),
+            ProfileRequirement::RequireExtents,
+            &[],
+            &consumer(),
+            activation(),
+        ),
         Err(AdmissionError::ExtentProfileRequired)
     );
 }

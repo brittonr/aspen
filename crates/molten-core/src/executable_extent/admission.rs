@@ -16,18 +16,20 @@ const SUPPORTED_FORMAT: &str = "mantle-flat-page-v1";
 /// compatibility, or W^X transition denial.
 pub fn admit_code_profile(
     profile: &crate::executable_extent::CodeProfile,
-    extent_profile_required: bool,
+    requirement: crate::executable_extent::ProfileRequirement,
     remeasured: &[crate::executable_extent::RemeasuredExtent],
     consumer: &crate::executable_extent::ConsumerProfile,
     activation: crate::executable_extent::ActivationFacts,
 ) -> Result<crate::executable_extent::AdmissionDecision, crate::executable_extent::AdmissionError> {
     match profile {
-        crate::executable_extent::CodeProfile::OrdinaryArtifact(identity) => {
-            if extent_profile_required {
-                return Err(crate::executable_extent::AdmissionError::ExtentProfileRequired);
+        crate::executable_extent::CodeProfile::OrdinaryArtifact(identity) => match requirement {
+            crate::executable_extent::ProfileRequirement::RequireExtents => {
+                Err(crate::executable_extent::AdmissionError::ExtentProfileRequired)
             }
-            Ok(crate::executable_extent::AdmissionDecision::OrdinaryArtifact(*identity))
-        }
+            crate::executable_extent::ProfileRequirement::AllowOrdinary => {
+                Ok(crate::executable_extent::AdmissionDecision::OrdinaryArtifact(*identity))
+            }
+        },
         crate::executable_extent::CodeProfile::ExecutableExtent(bundle) => {
             admit_extents(bundle, remeasured, consumer, activation)
                 .map(|plan| crate::executable_extent::AdmissionDecision::ExecutableExtents(Box::new(plan)))

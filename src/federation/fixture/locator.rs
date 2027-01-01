@@ -165,13 +165,13 @@ fn validate_locator_identity(peer_ref: &str, subject_ref: &str) -> Result<()> {
 fn validate_availability(value: &str) -> Result<()> {
     match value {
         LOCATOR_COMPLETE | LOCATOR_PARTIAL | LOCATOR_UNKNOWN => Ok(()),
-        _ => Err(MoltenError::invalid_harness(format!("unsupported locator availability {value}"))),
+        _ => Err(Failure::invalid_harness(format!("unsupported locator availability {value}"))),
     }
 }
 
 fn validate_freshness(value: &str) -> Result<()> {
     match value {
         LOCATOR_FRESH | LOCATOR_STALE => Ok(()),
-        _ => Err(MoltenError::invalid_harness(format!("unsupported locator freshness {value}"))),
+        _ => Err(Failure::invalid_harness(format!("unsupported locator freshness {value}"))),
     }
 }

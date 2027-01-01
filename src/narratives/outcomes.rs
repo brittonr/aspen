@@ -9,7 +9,7 @@ pub(super) fn execute_storage_cli(state: &mut RunnerState, args: &[&str]) -> Res
             let value = state
                 .last_output
                 .clone()
-                .ok_or_else(|| MoltenError::invalid_harness("storage put requires prior preserves output"))?;
+                .ok_or_else(|| Failure::invalid_harness("storage put requires prior preserves output"))?;
             let admission = crate::cells::Admission::local_fixture(&format!("transcript:{namespace}:{key}"));
             let put = crate::cells::put_value(&state.storage, &crate::cells::PutInput {
                 namespace,
@@ -31,8 +31,8 @@ pub(super) fn execute_storage_cli(state: &mut RunnerState, args: &[&str]) -> Res
             let get = crate::cells::get_value(&state.storage, namespace, key, schema_ref, &admission)?;
             Ok(Some(get.value))
         }
-        Some(other) => Err(MoltenError::invalid_harness(format!("unsupported transcript storage command {other}"))),
-        None => Err(MoltenError::invalid_harness("missing transcript storage command")),
+        Some(other) => Err(Failure::invalid_harness(format!("unsupported transcript storage command {other}"))),
+        None => Err(Failure::invalid_harness("missing transcript storage command")),
     }
 }
 
@@ -53,8 +53,8 @@ pub(super) fn execute_cache_cli(state: &mut RunnerState, args: &[&str]) -> Resul
                 entries.iter().map(|entry| string(&entry.key_ref)).collect(),
             )])))
         }
-        Some(other) => Err(MoltenError::invalid_harness(format!("unsupported transcript cache command {other}"))),
-        None => Err(MoltenError::invalid_harness("missing transcript cache command")),
+        Some(other) => Err(Failure::invalid_harness(format!("unsupported transcript cache command {other}"))),
+        None => Err(Failure::invalid_harness("missing transcript cache command")),
     }
 }
 
@@ -62,7 +62,7 @@ pub(super) fn execute_report_cli(state: &RunnerState) -> Result<Option<IoValue>>
     let value = state
         .last_output
         .as_ref()
-        .ok_or_else(|| MoltenError::invalid_harness("report command requires prior output"))?;
+        .ok_or_else(|| Failure::invalid_harness("report command requires prior output"))?;
     let validation = crate::testbed::validate_report_value(value)?;
     Ok(Some(record("report-validation", vec![string(validation.report_ref)])))
 }
@@ -83,9 +83,9 @@ pub(super) fn execute_expectation(state: &RunnerState, content: &str) -> Result<
         let actual = state
             .last_decision
             .as_ref()
-            .ok_or_else(|| MoltenError::invalid_harness("expect-decision requires previous outcome"))?;
+            .ok_or_else(|| Failure::invalid_harness("expect-decision requires previous outcome"))?;
         if &expected != actual {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "expect-decision mismatch: expected {expected}, got {actual}"
             )));
         }
@@ -118,7 +118,7 @@ fn execute_state_expectation(state: &RunnerState, expectation: IoValue) -> Resul
     }
     if expectation.collect_simple_record("expect-output-absent", Some(0)).is_some() {
         if state.last_output.is_some() {
-            return Err(MoltenError::invalid_harness("expect-output-absent mismatch: previous output was present"));
+            return Err(Failure::invalid_harness("expect-output-absent mismatch: previous output was present"));
         }
         return Ok(Some(expectation));
     }
@@ -127,11 +127,9 @@ fn execute_state_expectation(state: &RunnerState, expectation: IoValue) -> Resul
         let actual = state
             .last_kind
             .as_ref()
-            .ok_or_else(|| MoltenError::invalid_harness("expect-kind requires previous outcome"))?;
+            .ok_or_else(|| Failure::invalid_harness("expect-kind requires previous outcome"))?;
         if &expected != actual {
-            return Err(MoltenError::invalid_harness(format!(
-                "expect-kind mismatch: expected {expected}, got {actual}"
-            )));
+            return Err(Failure::invalid_harness(format!("expect-kind mismatch: expected {expected}, got {actual}")));
         }
         return Ok(Some(expectation));
     }
@@ -139,18 +137,18 @@ fn execute_state_expectation(state: &RunnerState, expectation: IoValue) -> Resul
         let needle = required_string(&fields[0], "expected error substring")?;
         let haystack = state.last_diagnostics.join("\n");
         if !haystack.contains(&needle) {
-            return Err(MoltenError::invalid_harness(format!("expected previous diagnostics to contain {needle:?}")));
+            return Err(Failure::invalid_harness(format!("expected previous diagnostics to contain {needle:?}")));
         }
         return Ok(Some(expectation));
     }
     if expectation.collect_simple_record("expect-stdout", Some(1)).is_some()
         || expectation.collect_simple_record("expect-raw-output", Some(1)).is_some()
     {
-        return Err(MoltenError::invalid_harness(
+        return Err(Failure::invalid_harness(
             "raw transcript output is diagnostic-only; use a canonical Preserves value or receipt oracle",
         ));
     }
-    Err(MoltenError::invalid_harness("unsupported transcript expectation"))
+    Err(Failure::invalid_harness("unsupported transcript expectation"))
 }
 
 fn expect_value_ref(state: &RunnerState, expected_ref: &str) -> Result<()> {
@@ -158,10 +156,10 @@ fn expect_value_ref(state: &RunnerState, expected_ref: &str) -> Result<()> {
     let actual = state
         .last_output
         .as_ref()
-        .ok_or_else(|| MoltenError::invalid_harness("canonical value expectation requires previous output"))?;
+        .ok_or_else(|| Failure::invalid_harness("canonical value expectation requires previous output"))?;
     let actual_ref = canonical_hash(actual)?;
     if expected_ref != actual_ref {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "expect-value-ref mismatch: expected {expected_ref}, got {actual_ref}"
         )));
     }
@@ -172,9 +170,9 @@ fn expect_receipt(state: &RunnerState, expected_kind: &str, expected_decision: O
     let actual = state
         .last_output
         .as_ref()
-        .ok_or_else(|| MoltenError::invalid_harness("receipt expectation requires previous output"))?;
+        .ok_or_else(|| Failure::invalid_harness("receipt expectation requires previous output"))?;
     if actual.collect_simple_record(expected_kind, None).is_none() {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "expect-receipt mismatch: previous output is not {expected_kind}"
         )));
     }
@@ -182,7 +180,7 @@ fn expect_receipt(state: &RunnerState, expected_kind: &str, expected_decision: O
         validate_decision_or_receipt_decision(expected_decision)?;
         let actual_decision = receipt_decision(actual, expected_kind)?;
         if actual_decision != expected_decision {
-            return Err(MoltenError::invalid_harness(format!(
+            return Err(Failure::invalid_harness(format!(
                 "expect-receipt decision mismatch: expected {expected_decision}, got {actual_decision}"
             )));
         }
@@ -194,14 +192,14 @@ fn expect_failure_class(state: &RunnerState, expected: &str) -> Result<()> {
     let decision = state
         .last_decision
         .as_ref()
-        .ok_or_else(|| MoltenError::invalid_harness("failure-class expectation requires previous outcome"))?;
+        .ok_or_else(|| Failure::invalid_harness("failure-class expectation requires previous outcome"))?;
     if decision != DECISION_DENY && decision != DECISION_ERROR && decision != DECISION_KNOWN_BUG {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "expect-failure-class mismatch: previous decision was {decision}"
         )));
     }
     if !state.last_diagnostics.iter().any(|diagnostic| diagnostic.contains(expected)) {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "expect-failure-class mismatch: diagnostics did not contain {expected:?}"
         )));
     }
@@ -213,10 +211,10 @@ fn expect_trace_marker(state: &RunnerState, expected_ref: &str) -> Result<()> {
     let actual = state
         .last_output
         .as_ref()
-        .ok_or_else(|| MoltenError::invalid_harness("trace marker expectation requires previous output"))?;
+        .ok_or_else(|| Failure::invalid_harness("trace marker expectation requires previous output"))?;
     let actual_text = to_text(actual)?;
     if !actual_text.contains(expected_ref) && canonical_hash(actual)? != expected_ref {
-        return Err(MoltenError::invalid_harness(format!(
+        return Err(Failure::invalid_harness(format!(
             "expect-trace-marker mismatch: previous output did not bind {expected_ref}"
         )));
     }
@@ -231,7 +229,7 @@ fn receipt_decision(value: &IoValue, expected_kind: &str) -> Result<String> {
         }
         "eval-cache-receipt-v1" => crate::memo::parse_receipt(value).map(|receipt| receipt.decision),
         "transcript-run-receipt-v1" => parse_transcript_run_receipt(value).map(|receipt| receipt.decision),
-        other => Err(MoltenError::invalid_harness(format!("unsupported transcript receipt oracle kind {other}"))),
+        other => Err(Failure::invalid_harness(format!("unsupported transcript receipt oracle kind {other}"))),
     }
 }
 
@@ -239,7 +237,7 @@ fn validate_decision_or_receipt_decision(decision: &str) -> Result<()> {
     if matches!(decision, "pass" | "deny" | "error" | "skip" | "known-bug" | "trace-only") {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("unsupported receipt decision {decision}")))
+        Err(Failure::invalid_harness(format!("unsupported receipt decision {decision}")))
     }
 }
 

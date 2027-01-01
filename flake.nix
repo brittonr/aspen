@@ -76,8 +76,7 @@
     # every focused `*-octet-deny-all` consumer check, the nominal provider catalog and the archived
     # standalone-Valence cutover evidence. Its Cairn input follows the single reviewed `cairn-validator`.
     octet-toolchain = {
-      url = "github:OnixResearch/octet?rev=3f7abb641ee604f54629da415bc7686f89662065";
-      inputs.cairn.follows = "cairn-validator";
+      url = "github:OnixResearch/octet?rev=644af4834aaddc68649dfd6ad3824c4d808f9081";
       inputs.valence.url = "github:OnixResearch/valence/7546a78b4eeef8686c6837e187aa12420f4f03bb";
     };
     valence-src = {
@@ -483,7 +482,7 @@
           };
         executableExtentRevision = "025d9636f0161777710dac37b3c210ca0ad9483f";
         executableExtentRepository = "https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git";
-        octetRevision = "3f7abb641ee604f54629da415bc7686f89662065";
+        octetRevision = "644af4834aaddc68649dfd6ad3824c4d808f9081";
         octetToolchainAdmitted =
           assert pkgs.lib.assertMsg (octet-toolchain.rev == octetRevision) "Molten Octet input drifted";
           true;

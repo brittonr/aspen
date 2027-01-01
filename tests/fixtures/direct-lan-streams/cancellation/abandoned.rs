@@ -1,14 +1,14 @@
 use tokio::io::AsyncReadExt;
 
-struct Abandoned {
+struct DroppedRun {
     listener: molten::fabric_transport::direct::Acceptor,
-    service: super::service::Service,
+    service: super::service::MockEndpoint,
     started: std::time::Instant,
     dropped_after: std::time::Duration,
     client: molten::fabric_transport::direct::Evidence,
 }
 
-async fn abandon_at_protected_effect(clock: fn() -> std::time::Instant) -> crate::TestResult<Abandoned> {
+async fn abandon_at_protected_effect(clock: fn() -> std::time::Instant) -> crate::TestResult<DroppedRun> {
     let super::Pair {
         mut listener,
         outbound,
@@ -46,7 +46,7 @@ async fn abandon_at_protected_effect(clock: fn() -> std::time::Instant) -> crate
     );
     let client = tokio::time::timeout(crate::CHILD_BUDGET, &mut client_run).await??;
     drop(client_peer);
-    Ok(Abandoned {
+    Ok(DroppedRun {
         listener,
         service: listener_service,
         started,
@@ -58,7 +58,7 @@ async fn abandon_at_protected_effect(clock: fn() -> std::time::Instant) -> crate
 // r[verify molten.fabric_transport.direct_stream_bounds]
 #[tokio::test]
 async fn dropped_outer_open_quarantines_capacity_and_rejects_stale_generation() -> crate::TestResult {
-    let Abandoned {
+    let DroppedRun {
         mut listener,
         mut service,
         started,
@@ -67,7 +67,7 @@ async fn dropped_outer_open_quarantines_capacity_and_rejects_stale_generation() 
     } = abandon_at_protected_effect(std::time::Instant::now).await?;
     let next_outbound = super::outbound(&listener, std::time::Instant::now)?;
     let (socket, _peer) = tokio::net::UnixStream::pair()?;
-    let mut next_service = super::service::Service::new(socket, true, super::service::OpenAction::Ready)?;
+    let mut next_service = super::service::MockEndpoint::new(socket, true, super::service::OpenAction::Ready)?;
     let (_listener_owner, listener_cancel) = tokio::sync::watch::channel(false);
     let (_client_owner, client_cancel) = tokio::sync::watch::channel(false);
     let request = crate::config::request(1)?;

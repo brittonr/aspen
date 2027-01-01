@@ -4,7 +4,7 @@ mod cases;
 use crate::tests::*;
 
 #[test]
-fn cli_service_runtime_commands_work() {
+fn service_runtime_commands_work() {
     let dir = temp_dir("service-cli");
     let out = dir.join("two-service");
     run_service_command(ServiceCommand::RunTwoService { out: out.clone() }).expect("run two-service service runtime");
@@ -22,7 +22,7 @@ fn cli_service_runtime_commands_work() {
 }
 
 #[test]
-fn cli_service_supervision_commands_work() {
+fn service_supervision_commands_work() {
     let dir = temp_dir("service-supervision-cli");
     let out = dir.join("supervision");
     run_service_command(ServiceCommand::RunSupervisionFixture { out: out.clone() })
@@ -48,7 +48,7 @@ fn cli_service_supervision_commands_work() {
 }
 
 #[test]
-fn cli_remote_dataspace_commands_work() {
+fn remote_dataspace_commands_work() {
     let dir = temp_dir("remote-cli");
     let envelope_out = build_remote_envelope(&dir);
     let envelope = read_remote_envelope(&envelope_out);
@@ -69,8 +69,8 @@ fn build_remote_envelope(dir: &Path) -> PathBuf {
             operation: "assert".to_owned(),
             payload,
             content_refs: Vec::new(),
-            capability_refs: vec![cli_synthetic_ref("remote-capability").expect("remote capability ref")],
-            evidence_refs: vec![cli_synthetic_ref("remote-evidence").expect("remote evidence ref")],
+            capability_refs: vec![synthetic_ref("remote-capability").expect("remote capability ref")],
+            evidence_refs: vec![synthetic_ref("remote-evidence").expect("remote evidence ref")],
             out: envelope_out.clone(),
             source: Default::default(),
             receipt_out: None,

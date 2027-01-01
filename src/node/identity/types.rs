@@ -10,7 +10,7 @@ pub(super) const GROUP_OR_OTHER_SECRET_PERMISSION_BITS: u32 = 0o077;
 pub(super) const IDENTITY_NAMESPACE_LABEL: &str = "node-state/identity";
 
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Failure = crate::failures::Failure;
 pub(super) type Result<T> = crate::failures::Result<T>;
 pub(super) type Value<T> = preserves::Value<T>;
 

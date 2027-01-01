@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn execute_prepared_distinct_process_transport_run(
+pub(super) fn run_prepared_distinct_process(
     input: &DistinctProcessRunInput,
 ) -> crate::failures::Result<DistinctProcessRun> {
     let timeout = std::time::Duration::from_millis(input.child_timeout_ms);
@@ -45,7 +45,11 @@ pub(super) fn execute_prepared_distinct_process_transport_run(
 
     let listener_terminal = read_participant(&input.run_directory.join(LISTENER_TERMINAL_FILE))?;
     let client_terminal = read_participant(&input.run_directory.join(CLIENT_TERMINAL_FILE))?;
-    let cleanup = cleanup_artifact(&listener_terminal, &client_terminal, true, true, true)?;
+    let cleanup = cleanup_artifact(&listener_terminal, &client_terminal, CleanupChecks {
+        is_listener_exited: true,
+        is_client_exited: true,
+        has_no_orphans: true,
+    })?;
     write_preserves(&input.run_directory.join(CLEANUP_FILE), &cleanup.value)?;
     let run_artifacts = RunArtifacts {
         listener_start: &listener_start,
@@ -180,7 +184,11 @@ pub(super) fn verify_distinct_process_run_directory_inner(
     let listener_terminal = read_participant(&run_directory.join(LISTENER_TERMINAL_FILE))?;
     let client_terminal = read_participant(&run_directory.join(CLIENT_TERMINAL_FILE))?;
     let actual_cleanup = read_cleanup(&run_directory.join(CLEANUP_FILE))?;
-    let expected_cleanup = cleanup_artifact(&listener_terminal, &client_terminal, true, true, true)?;
+    let expected_cleanup = cleanup_artifact(&listener_terminal, &client_terminal, CleanupChecks {
+        is_listener_exited: true,
+        is_client_exited: true,
+        has_no_orphans: true,
+    })?;
     if actual_cleanup.value != expected_cleanup.value {
         diagnostics.push("cleanup-artifact-mismatch".to_string());
     }

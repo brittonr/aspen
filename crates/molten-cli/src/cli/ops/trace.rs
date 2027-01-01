@@ -172,7 +172,7 @@ pub fn run_trace_debug_file(
 
 fn run_capture(args: TraceCaptureArgs) -> molten::failures::Result<()> {
     let fence = molten_node_host::observability::ObserveGrantFence::new(args.grant_generation);
-    let recorder = sample_cli_flight_recorder();
+    let recorder = sample_flight_recorder();
     let grant = molten_node_host::observability::ObserveGrant {
         grant_id: args.grant_id,
         scope: args.scope,
@@ -233,7 +233,7 @@ fn run_debug(args: TraceDebugArgs) -> molten::failures::Result<()> {
     Ok(())
 }
 
-fn sample_cli_flight_recorder() -> molten_node_host::observability::FlightRecorder {
+fn sample_flight_recorder() -> molten_node_host::observability::FlightRecorder {
     let b3 = |seed: u8| format!("blake3:{seed:064x}");
     let mut start = std::collections::BTreeMap::new();
     start.insert(String::from("counter"), b"0".to_vec());

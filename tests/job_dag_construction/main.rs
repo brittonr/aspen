@@ -78,7 +78,7 @@ fn values(items: &[u64]) -> IoValue {
 }
 
 fn data_edge(from_node: &str, from_port: &str, to_node: &str, to_port: &str) -> TestResult<IoValue> {
-    let schema = molten::workload::selected_sequence_schema()?;
+    let schema = molten::workload::sequence_schema()?;
     Ok(molten::workload::job_edge_value(molten::workload::EdgeValueInput {
         from_node,
         from_port,
@@ -91,7 +91,7 @@ fn data_edge(from_node: &str, from_port: &str, to_node: &str, to_port: &str) -> 
 }
 
 fn direct_dag(nodes: Vec<IoValue>, edges: Vec<IoValue>, root: &str) -> TestResult<IoValue> {
-    Ok(molten::workload::selected_dag_value(molten::workload::DagValueInput {
+    Ok(molten::workload::stage_dag_value(molten::workload::DagValueInput {
         nodes,
         edges,
         output_roots: &[root.to_owned()],
@@ -125,9 +125,9 @@ fn constructed_sequence_executes_like_the_direct_graph() -> TestResult {
     assert_eq!(job.projection.control_edges.len(), 2, "sequence carries exit/entry barriers");
     let direct = direct_dag(
         vec![
-            molten::workload::selected_node_value(&emit, "source-u64", values(&[1, 2, 3, 4]))?,
-            molten::workload::selected_node_value(&copy, "identity-u64", values(&[]))?,
-            molten::workload::selected_node_value(&total, "sum-u64", values(&[]))?,
+            molten::workload::stage_node_value(&emit, "source-u64", values(&[1, 2, 3, 4]))?,
+            molten::workload::stage_node_value(&copy, "identity-u64", values(&[]))?,
+            molten::workload::stage_node_value(&total, "sum-u64", values(&[]))?,
         ],
         vec![
             data_edge(&emit, "out", &copy, "in")?,
@@ -154,10 +154,10 @@ fn shared_diamond_runs_one_producer_and_joins_both_arms() -> TestResult {
     assert_eq!(job.dag.nodes.len(), 4, "the reused output handle retains one producer");
     let direct = direct_dag(
         vec![
-            molten::workload::selected_node_value(&emit, "source-u64", values(&[1, 2, 3, 4]))?,
-            molten::workload::selected_node_value(&left, "identity-u64", values(&[]))?,
-            molten::workload::selected_node_value(&right, "identity-u64", values(&[]))?,
-            molten::workload::selected_node_value(&join, "sum-u64", values(&[]))?,
+            molten::workload::stage_node_value(&emit, "source-u64", values(&[1, 2, 3, 4]))?,
+            molten::workload::stage_node_value(&left, "identity-u64", values(&[]))?,
+            molten::workload::stage_node_value(&right, "identity-u64", values(&[]))?,
+            molten::workload::stage_node_value(&join, "sum-u64", values(&[]))?,
         ],
         vec![
             data_edge(&emit, "out", &left, "in")?,
@@ -195,9 +195,9 @@ fn reusable_module_template_instances_stay_distinct() -> TestResult {
     assert_eq!(job.dag.nodes.len(), 3);
     let direct = direct_dag(
         vec![
-            molten::workload::selected_node_value(&first, "source-u64", values(&[1, 2]))?,
-            molten::workload::selected_node_value(&second, "source-u64", values(&[3, 4]))?,
-            molten::workload::selected_node_value(&join, "sum-u64", values(&[]))?,
+            molten::workload::stage_node_value(&first, "source-u64", values(&[1, 2]))?,
+            molten::workload::stage_node_value(&second, "source-u64", values(&[3, 4]))?,
+            molten::workload::stage_node_value(&join, "sum-u64", values(&[]))?,
         ],
         vec![
             data_edge(&first, "out", &join, "in")?,
@@ -226,8 +226,7 @@ fn zero_data_sequence_retains_its_dependency() -> TestResult {
 #[test]
 fn constructed_graph_matches_independent_canonical_fixture() -> TestResult {
     let job = lower(&inline(SINGLE, serde_json::json!({}), &[&["single", "root", "emit"]]))?;
-    let fixture =
-        SINGLE_FIXTURE.replace("@SOURCE_SIGNATURE@", &molten::workload::selected_stage_signature("source-u64")?);
+    let fixture = SINGLE_FIXTURE.replace("@SOURCE_SIGNATURE@", &molten::workload::stage_signature("source-u64")?);
     let expected = molten::codec::parse_text(&fixture)?;
     assert_eq!(job.dag.value, expected);
     assert_eq!(job.dag.job_ref, molten::codec::canonical_hash(&expected)?);

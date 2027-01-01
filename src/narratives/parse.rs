@@ -49,12 +49,10 @@ pub fn parse_markdown(source: &str, input: &TranscriptParseInput) -> Result<Tran
 pub fn parse_transcript_artifact(value: &IoValue) -> Result<TranscriptArtifact> {
     let fields = value
         .collect_simple_record("transcript-artifact-v1", None)
-        .ok_or_else(|| MoltenError::invalid_harness("expected <transcript-artifact-v1 ...>"))?;
+        .ok_or_else(|| Failure::invalid_harness("expected <transcript-artifact-v1 ...>"))?;
     let field_count = fields.fields_iter().count();
     if field_count != TRANSCRIPT_ARTIFACT_FIELD_COUNT && field_count != TRANSCRIPT_ARTIFACT_LEGACY_FIELD_COUNT {
-        return Err(MoltenError::invalid_harness(format!(
-            "transcript artifact field count {field_count} is unsupported"
-        )));
+        return Err(Failure::invalid_harness(format!("transcript artifact field count {field_count} is unsupported")));
     }
     require_schema(&fields[0], TRANSCRIPT_ARTIFACT_SCHEMA, "transcript artifact")?;
     let deps = value_to_iovalue(&fields[3]);
@@ -176,6 +174,6 @@ pub(super) fn validate_decision(decision: &str) -> Result<()> {
     if matches!(decision, DECISION_PASS | DECISION_DENY | DECISION_ERROR | DECISION_SKIP | DECISION_KNOWN_BUG) {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("unsupported transcript decision {decision}")))
+        Err(Failure::invalid_harness(format!("unsupported transcript decision {decision}")))
     }
 }

@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "replication boundary names stay explicit when imported by product adapters"
-)]
-
 mod conformance;
 mod contract;
 mod coordinator;

@@ -134,7 +134,7 @@ fn recipe_input(
         run_id: RUN_ID.into(),
         group: super::super::support::register::group(),
         workload,
-        registry: super::super::super::setup::registry::RegistryAdmission {
+        registry: super::super::super::setup::registry::CatalogAdmission {
             object_key: OBJECT_KEY.into(),
             command_schema_ref: reference("command-schema"),
             endpoints: VALUES.map(|value| (value, reference(&format!("registry-value-{value}")))).into(),

@@ -10,7 +10,7 @@ use molten_core::content_replication::*;
 const MAX_ELIGIBILITY_RECEIVERS: usize = 64;
 
 /// The publication eligibility receipts for the published content.
-pub(super) fn publication_eligibility(
+pub(super) fn evaluate_publication_gate(
     manifest: &Manifest,
     plan: &Plan,
     inventory: &Inventory,

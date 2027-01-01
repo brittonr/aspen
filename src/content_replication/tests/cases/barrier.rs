@@ -58,7 +58,7 @@ fn run_guarded_reconcile(
     let instance = active(manifest.clone(), &mut facts);
     let mut effects = EffectPorts::admitted(manifest, events);
     let result = {
-        let mut guarded = ErasureGuardedRetentionPort::new(&mut effects.retention, coordinator);
+        let mut guarded = BarrierGuardedRetentionPort::new(&mut effects.retention, coordinator);
         guarded.register_envelope(envelope.clone());
         reconcile(instance, ReconcilePorts {
             authority: &mut facts.authority,

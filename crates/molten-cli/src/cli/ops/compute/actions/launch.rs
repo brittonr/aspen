@@ -80,9 +80,9 @@ fn resolve_exec_env(
 }
 
 fn validate_exec_args(args: &super::super::input::ComputeExecArgs) -> molten::failures::Result<(&str, &[String])> {
-    super::super::input::validate_cli_id(&args.lease, "--lease")?;
+    super::super::input::validate_identifier(&args.lease, "--lease")?;
     if let Some(host_id) = args.host_id.as_deref() {
-        super::super::input::validate_cli_id(host_id, "--host-id")?;
+        super::super::input::validate_identifier(host_id, "--host-id")?;
     }
     let Some((program, cmd_args)) = args.command.split_first() else {
         return Err(molten::failures::Failure::invalid_harness("compute exec requires a command after '--'"));

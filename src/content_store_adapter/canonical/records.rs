@@ -61,12 +61,12 @@ pub fn status(
 
 pub fn port_descriptors(profile_ref: &str) -> Vec<FabricPortDescriptor> {
     vec![
-        content_exchange_port_descriptor(profile_ref),
-        content_store_port_descriptor(profile_ref),
+        blob_exchange_port_descriptor(profile_ref),
+        blob_persistence_port_descriptor(profile_ref),
     ]
 }
 
-fn content_exchange_port_descriptor(profile_ref: &str) -> FabricPortDescriptor {
+fn blob_exchange_port_descriptor(profile_ref: &str) -> FabricPortDescriptor {
     FabricPortDescriptor {
         schema: FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
         port_id: "content-exchange".to_string(),
@@ -106,7 +106,7 @@ fn content_exchange_port_descriptor(profile_ref: &str) -> FabricPortDescriptor {
     }
 }
 
-fn content_store_port_descriptor(profile_ref: &str) -> FabricPortDescriptor {
+fn blob_persistence_port_descriptor(profile_ref: &str) -> FabricPortDescriptor {
     FabricPortDescriptor {
         schema: FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
         port_id: "content-store".to_string(),

@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "operator commands retain the public world promotion protocol spelling"
-)]
-
 use molten_core::world_promotion::*;
 use serde::Deserialize;
 
@@ -135,7 +130,7 @@ pub(crate) fn run_world_promotion_command(command: WorldPromotionCommand) -> mol
             attempt_ref,
             next_attempt_ref,
             acknowledge_duplicate_risk,
-        } => retry::retry_plan(retry::RetryPlanArguments {
+        } => retry::execute_plan(retry::PlanArguments {
             state_root: &state_root,
             request_path: &request,
             authority: &authority,

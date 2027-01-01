@@ -1,4 +1,4 @@
-pub struct ReadbackSource {
+pub struct ReadbackFeed {
     pub(super) binding_ref: String,
     pub(super) validation_ref: String,
     pub(super) binding: crate::core_api::startup_binding::Binding,
@@ -6,7 +6,7 @@ pub struct ReadbackSource {
     pub(super) observed_receipts: std::collections::BTreeMap<String, String>,
 }
 
-impl ReadbackSource {
+impl ReadbackFeed {
     pub(super) fn subject_for(&self, scenario: super::Scenario) -> crate::failures::Result<&super::Subject> {
         self.observed_subjects
             .get(scenario.definition().capability.id)
@@ -15,7 +15,7 @@ impl ReadbackSource {
 }
 
 pub(super) struct Current {
-    pub source: ReadbackSource,
+    pub source: ReadbackFeed,
     pub validation_value: preserves::IOValue,
 }
 
@@ -26,7 +26,7 @@ pub(super) struct Current {
 pub fn readback(
     root: &crate::node_state::DirectoryRoot,
     root_path: &std::path::Path,
-) -> crate::failures::Result<ReadbackSource> {
+) -> crate::failures::Result<ReadbackFeed> {
     let validated = crate::daemon_core::verify_selected_node_output_with_root(root)?;
     let (binding, output) = selected(root, &validated.binding_ref)?;
     let observed = describe(&output, root_path)?;
@@ -42,7 +42,7 @@ pub fn readback(
     if !is_refs_match || !is_capability_set_exact || !has_matching_subjects {
         return Err(super::invalid("admitted executable readback differs from selected source/build/closure"));
     }
-    Ok(ReadbackSource {
+    Ok(ReadbackFeed {
         binding_ref: observed.binding_ref,
         validation_ref: observed.validation_ref,
         binding,
@@ -56,7 +56,7 @@ pub(super) fn current(root: &crate::node_state::DirectoryRoot) -> crate::failure
     let (binding, _) = selected(root, &validated.binding_ref)?;
     let observed_subjects = super::model::subjects(&binding)?;
     Ok(Current {
-        source: ReadbackSource {
+        source: ReadbackFeed {
             binding_ref: validated.binding_ref,
             validation_ref: validated.validation_ref,
             binding,

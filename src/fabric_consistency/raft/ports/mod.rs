@@ -84,9 +84,9 @@ impl<D: ReplicaDurabilityEffects, N, T, A, C> ReplicaDurabilityEffects for Repli
         &mut self,
         term: u64,
         voted_for: Option<&str>,
-        is_recovery_required: bool,
+        recovery: HardStateRecovery,
     ) -> crate::failures::Result<String> {
-        self.durability.persist_hard_state(term, voted_for, is_recovery_required)
+        self.durability.persist_hard_state(term, voted_for, recovery)
     }
 
     fn persist_entries(
@@ -108,10 +108,10 @@ impl<D: ReplicaDurabilityEffects, N, T, A, C> ReplicaDurabilityEffects for Repli
     fn persist_snapshot(
         &mut self,
         snapshot: &ReplicaSnapshot,
-        is_suffix_retained: bool,
+        suffix_retention: SuffixRetention,
         retained: &ReplicaRetainedState<'_>,
     ) -> crate::failures::Result<String> {
-        self.durability.persist_snapshot(snapshot, is_suffix_retained, retained)
+        self.durability.persist_snapshot(snapshot, suffix_retention, retained)
     }
 }
 

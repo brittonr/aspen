@@ -5,7 +5,7 @@ type CompoundClass = preserves::CompoundClass;
 type Record<T> = preserves::Record<T>;
 type Value<T> = preserves::Value<T>;
 type ValueClass = preserves::ValueClass;
-type MoltenError = crate::failures::Failure;
+type Failure = crate::failures::Failure;
 type Result<T> = crate::failures::Result<T>;
 
 use preserves::ValueImpl;

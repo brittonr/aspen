@@ -21,7 +21,7 @@ const SSH_OPTIONS: [&str; 8] = [
 /// private, create-only run root. ssh hands each script to the client user's login shell, which
 /// need not be POSIX (aspen3's is fish), so scripts use only what POSIX sh and fish parse alike:
 /// simple commands joined by `;`, `&&` and `||`, with words from `quote`.
-pub struct Remote {
+pub struct ClientHost {
     target: String,
     binary: std::path::PathBuf,
     run_root: std::path::PathBuf,
@@ -29,11 +29,11 @@ pub struct Remote {
     master: std::process::Child,
 }
 
-impl Remote {
+impl ClientHost {
     /// `run_dir` names this run's create-only directory under `remote_root`. It is kept short
     /// because every client role's protected Unix socket lives below it.
     pub fn connect(
-        settings: &twohost::settings::Settings,
+        settings: &twohost::settings::RunSpec,
         control_dir: &std::path::Path,
         run_dir: &str,
     ) -> TestResult<Self> {
@@ -158,7 +158,7 @@ impl Remote {
     /// with a cleared environment, mirroring a local role child.
     pub fn spawn_role(
         &self,
-        config: &config::RoleConfig,
+        config: &config::RoleSpec,
         root: &std::path::Path,
         log: std::path::PathBuf,
     ) -> TestResult<OwnedChild> {
@@ -200,7 +200,7 @@ pub fn check_socket_paths(run_root: &std::path::Path) -> TestResult {
     }
 }
 
-impl Drop for Remote {
+impl Drop for ClientHost {
     fn drop(&mut self) {
         let _terminated = self.master.kill();
         let _reaped = self.master.wait();

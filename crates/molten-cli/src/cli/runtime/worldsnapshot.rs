@@ -1,8 +1,3 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the public world-snapshot spelling remains searchable at the command boundary"
-)]
-
 #[path = "worldsnapshot/ops.rs"]
 mod ops;
 

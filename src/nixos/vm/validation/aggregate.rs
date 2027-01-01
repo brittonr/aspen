@@ -30,7 +30,7 @@ pub fn evaluate_vm_aggregate(input: &NixosVmAggregateInput<'_>) -> Result<NixosV
     validate_text("VM aggregate package", input.package_ref)?;
     crate::codec::validate_content_ref(input.manifest_ref)?;
     if input.shard_values.len() > MAX_VM_VALIDATION_ITEMS {
-        return Err(MoltenError::invalid_harness("VM aggregate shard count exceeds bound"));
+        return Err(Failure::invalid_harness("VM aggregate shard count exceeds bound"));
     }
     let mut diagnostics = Vec::new();
     let mut shards = Vec::with_capacity(input.shard_values.len());

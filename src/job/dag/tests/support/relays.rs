@@ -155,8 +155,13 @@ pub(crate) fn deliver_worker_request(
         target_peer,
     )
     .expect("deliver worker request");
+    let replayability = if replayable {
+        crate::meshspace::Replayability::Replayable
+    } else {
+        crate::meshspace::Replayability::NonReplayable
+    };
     let delivery_log =
-        crate::meshspace::delivery_log(std::slice::from_ref(&delivery), replayable).expect("worker delivery log");
+        crate::meshspace::delivery_log(std::slice::from_ref(&delivery), replayability).expect("worker delivery log");
     (delivery, delivery_log)
 }
 

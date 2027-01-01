@@ -84,9 +84,9 @@ pub(super) fn sum_dag() -> JobDag {
 /// A selected-sequence edge: the control schema on `done` ports, the sequence schema otherwise.
 pub(super) fn selected_edge(from_node: &str, from_port: &str, to_node: &str, to_port: &str) -> IoValue {
     let schema = if from_port == "done" {
-        selected_control_schema()
+        control_schema()
     } else {
-        selected_sequence_schema()
+        sequence_schema()
     };
     let schema = schema.expect("selected schema");
     job_edge_value(EdgeValueInput {
@@ -102,13 +102,13 @@ pub(super) fn selected_edge(from_node: &str, from_port: &str, to_node: &str, to_
 }
 
 pub(super) fn selected_node(id: &str, operation: &str, payload: &[u64]) -> IoValue {
-    selected_node_value(id, operation, u64s(payload)).expect("selected node")
+    stage_node_value(id, operation, u64s(payload)).expect("selected node")
 }
 
 /// gate(source-u64 []) -done->after-> source(source-u64 [1 2 3]) -> ident(identity-u64) ->
 /// total(sum-u64).
 pub(super) fn selected_value() -> IoValue {
-    selected_dag_value(DagValueInput {
+    stage_dag_value(DagValueInput {
         nodes: vec![
             selected_node("gate", "source-u64", &[]),
             selected_node("source", "source-u64", &[1, 2, 3]),

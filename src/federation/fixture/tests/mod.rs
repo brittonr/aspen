@@ -20,7 +20,7 @@ fn ref_for(label: &str) -> String {
 }
 
 fn temp_dir(name: &str) -> std::path::PathBuf {
-    crate::test_support::cleanup_stale_molten_temp_dirs();
+    crate::test_support::cleanup_stale_temp_dirs();
     static TEMP_DIR_COUNTER: AtomicCounter = AtomicCounter::new(0);
     let nonce = TEMP_DIR_COUNTER.fetch_add(1, AtomicOrdering::Relaxed);
     let dir = std::env::temp_dir().join(format!("molten-{name}-{}-{nonce}", std::process::id()));

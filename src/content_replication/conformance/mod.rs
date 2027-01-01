@@ -73,7 +73,7 @@ impl FabricTransferAdapter {
     ) -> crate::failures::Result<Self> {
         let mechanism = match profile {
             TransferProfile::DeterministicSimulation => Mechanism::Deterministic(DeterministicAdapter::new(
-                transport_profile(TransportAdapterKind::DeterministicSimulation)?,
+                transport_spec(TransportAdapterKind::DeterministicSimulation)?,
             )?),
             TransferProfile::IrohLiveLoopback => {
                 if fault.is_some() {
@@ -85,7 +85,7 @@ impl FabricTransferAdapter {
                     crate::failures::Failure::invalid_harness(format!("replication runtime failed: {error}"))
                 })?;
                 Mechanism::IrohLive {
-                    adapter: IrohAdapter::new(transport_profile(TransportAdapterKind::IrohLive)?)?,
+                    adapter: IrohAdapter::new(transport_spec(TransportAdapterKind::IrohLive)?)?,
                     runtime,
                 }
             }

@@ -29,6 +29,7 @@ pub use model::MappingTransition;
 pub use model::PolicyIdentity;
 pub use model::ProducerBundleFacts;
 pub use model::ProducerReceiptIdentity;
+pub use model::ProfileRequirement;
 pub use model::RemeasuredExtent;
 pub use model::RuntimeCohortIdentity;
 pub use model::SemanticCodeIdentity;

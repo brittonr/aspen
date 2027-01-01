@@ -91,7 +91,7 @@ pub fn write_run(
 /// Verify a run directory offline. A missing or malformed manifest is an error; every problem in
 /// the records it names is reported as an issue.
 // r[impl molten.consensus.fast_path_acceleration.evidence]
-pub fn verify_run(storage: &molten_node_host::node_state::Scope) -> crate::failures::Result<RunVerification> {
+pub fn check_run(storage: &molten_node_host::node_state::Scope) -> crate::failures::Result<RunVerification> {
     let manifest = crate::codec::strict_canonical_decode(&storage.read(&path(MANIFEST_FILE)?, MAX_RUN_FILE_BYTES)?)?;
     let fields = super::super::framing::codec::fields(&manifest.value, "fastpath-evidence-run-v1", MANIFEST_ARITY)?;
     if super::super::framing::codec::string_of(&fields[0], "run schema")? != FAST_PATH_RUN_SCHEMA {

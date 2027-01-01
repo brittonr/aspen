@@ -37,7 +37,8 @@ pub(super) fn large_suffix_fixture(
     initial.profile.max_log_entries = 4_096;
     initial.profile.snapshot_threshold_entries = 2_048;
     let mut port = open_large_suffix_port(root);
-    port.persist_hard_state(3, Some(super::tests::NODE_B), false).expect("term and vote");
+    port.persist_hard_state(3, Some(super::tests::NODE_B), HardStateRecovery::NotRequired)
+        .expect("term and vote");
     let boundary = entry(1, "large-suffix-boundary");
     port.persist_entries(None, std::slice::from_ref(&boundary)).expect("boundary entry");
     let suffix = (0..LARGE_SUFFIX_ENTRIES)
@@ -104,8 +105,10 @@ pub(super) fn compaction_reopens_512_distinct_committed_suffix_entries_with_the_
         entries: &suffix,
         rebuild: None,
     };
-    port.persist_snapshot(&snapshot, true, &retained).expect("bounded complete compaction");
-    port.persist_hard_state(3, Some(super::tests::NODE_B), false).expect("completed effect batch");
+    port.persist_snapshot(&snapshot, SuffixRetention::Retain, &retained)
+        .expect("bounded complete compaction");
+    port.persist_hard_state(3, Some(super::tests::NODE_B), HardStateRecovery::NotRequired)
+        .expect("completed effect batch");
     let records = &port.adapter().state().durable_log;
     assert_eq!(records.len(), LARGE_SUFFIX_ENTRIES + 3, "header, individual entries, footer and cleared marker");
     assert!(records.first().expect("base").sequence > 0);
@@ -251,7 +254,9 @@ pub(super) fn interrupted_base_writes_reopen_with_the_original_full_suffix_and_r
         assert!(matches!(recovery.start_plan.state.rejoin, ReplicaRejoin::Recovering(_)));
         // Startup's marker terminates the abandoned frame. Another restart must still recover
         // the original suffix, never interpret later ordinary writes as completing that base.
-        reopened.persist_hard_state(3, Some(super::tests::NODE_B), true).expect("startup recovery marker");
+        reopened
+            .persist_hard_state(3, Some(super::tests::NODE_B), HardStateRecovery::Required)
+            .expect("startup recovery marker");
         drop(reopened);
         let reopened_again = open_large_suffix_port(&root);
         let recovered_again =

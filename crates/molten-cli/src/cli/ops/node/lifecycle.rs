@@ -12,4 +12,5 @@ pub(crate) mod rootkey;
 mod stdio;
 
 use self::evidence::*;
+pub use self::rootkey::MantleTrustVerifyMode;
 pub use self::rootkey::verify_mantle_trust_file_with_roots;

@@ -8,11 +8,16 @@ const RETENTION_REPORT_RECORD: &str = "molten-world-retention-roots-v1";
 const SYNC_RECEIPT_RECORD: &str = "molten-world-closure-report-v1";
 const REACHABILITY_RECEIPT_RECORD: &str = "molten-world-reachability-receipt-v1";
 
-pub type CanonicalWorldDistributionRecord = crate::codec::CanonicalRecord;
+#[octet::sealed_enum]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SyncCompleteness {
+    Complete,
+    Partial,
+}
 
-pub fn canonical_world_sync_request(
-    plan: &ReplicaBundlePlan,
-) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
+pub type CanonicalReplicaEntry = crate::codec::CanonicalRecord;
+
+pub fn canonical_sync_request(plan: &ReplicaBundlePlan) -> crate::failures::Result<CanonicalReplicaEntry> {
     require_non_claims(&plan.non_claims)?;
     canonical(
         "sync-request",
@@ -40,9 +45,7 @@ pub fn canonical_world_sync_request(
     )
 }
 
-pub fn canonical_world_closure_plan(
-    plan: &ReplicaBundlePlan,
-) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
+pub fn canonical_closure_plan(plan: &ReplicaBundlePlan) -> crate::failures::Result<CanonicalReplicaEntry> {
     require_non_claims(&plan.non_claims)?;
     canonical(
         "closure-plan",
@@ -67,9 +70,7 @@ pub fn canonical_world_closure_plan(
     )
 }
 
-pub fn canonical_world_claim_admission(
-    admission: &ReplicaClaimAdmission,
-) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
+pub fn canonical_claim_admission(admission: &ReplicaClaimAdmission) -> crate::failures::Result<CanonicalReplicaEntry> {
     require_non_claims(&admission.non_claims)?;
     let conflict = admission.conflict.as_ref().map_or_else(
         || record("none", Vec::new()),
@@ -127,9 +128,7 @@ pub fn canonical_world_claim_admission(
     )
 }
 
-pub fn canonical_world_retention_report(
-    report: &ReplicaKeepReport,
-) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
+pub fn canonical_retention_report(report: &ReplicaKeepReport) -> crate::failures::Result<CanonicalReplicaEntry> {
     require_non_claims(&report.non_claims)?;
     canonical(
         "retention-report",
@@ -154,10 +153,8 @@ pub fn canonical_world_retention_report(
     )
 }
 
-pub fn canonical_world_reachability_receipt(
-    report: &ReplicaKeepReport,
-) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
-    let roots = canonical_world_retention_report(report)?;
+pub fn canonical_reachability_receipt(report: &ReplicaKeepReport) -> crate::failures::Result<CanonicalReplicaEntry> {
+    let roots = canonical_retention_report(report)?;
     canonical(
         "reachability-receipt",
         record(REACHABILITY_RECEIPT_RECORD, vec![
@@ -173,12 +170,12 @@ pub fn canonical_world_reachability_receipt(
     )
 }
 
-pub fn canonical_world_sync_receipt(
+pub fn canonical_sync_receipt(
     plan: &ReplicaBundlePlan,
     dag_receipt_ref: &str,
-    complete: bool,
+    completeness: SyncCompleteness,
     verified: u64,
-) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
+) -> crate::failures::Result<CanonicalReplicaEntry> {
     crate::codec::validate_content_ref(dag_receipt_ref)
         .map_err(|_| crate::failures::Failure::invalid_harness("world sync DAG receipt ref is invalid"))?;
     require_non_claims(&plan.non_claims)?;
@@ -188,7 +185,7 @@ pub fn canonical_world_sync_receipt(
             field("commit-ref", string(plan.projection.requested.as_str())),
             field("dag-plan-ref", string(plan.shared_plan.plan_ref.as_str())),
             field("dag-receipt-ref", string(dag_receipt_ref)),
-            field("complete", boolean(complete)),
+            field("complete", boolean(completeness == SyncCompleteness::Complete)),
             field("verified", crate::codec::u64_value(verified)),
             field("activation-authorized", boolean(false)),
             non_claims(),
@@ -213,7 +210,7 @@ fn classification(value: artifact_binding_core::RetirementClassification) -> &'s
     }
 }
 
-fn canonical(kind: &str, value: preserves::IOValue) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
+fn canonical(kind: &str, value: preserves::IOValue) -> crate::failures::Result<CanonicalReplicaEntry> {
     crate::codec::keyed_canonical_record(WORLD_DISTRIBUTION_RECORD_CONTEXT, kind, value)
 }
 

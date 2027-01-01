@@ -1,6 +1,6 @@
 pub type Ports = crate::fabric_consistency::raft::ConcreteReplicaPortBundle<
     crate::fabric_time::OperatingSystemEntropySource,
-    super::super::setup::registry::Registry,
+    super::super::setup::registry::Catalog,
 >;
 
 /// Effect authority is supplied by the node owner, never manufactured from references.
@@ -16,7 +16,7 @@ pub struct Startup {
     pub listener: crate::fabric_transport::Listener,
     pub ingress: crate::fabric_consistency::raft::ReplicaIngressConfig,
     pub timer: crate::fabric_consistency::raft::TokioReplicaConfig,
-    pub registry: super::super::setup::registry::Registry,
+    pub registry: super::super::setup::registry::Catalog,
     pub handler_ref: String,
     pub host: super::super::runner::runtime::HostAdmission,
     pub is_recovery: bool,
@@ -147,7 +147,7 @@ fn admit_production(
     Ok(())
 }
 
-/// Registry profile, public peer cohort and durable state must match the admitted group before
+/// Catalog profile, public peer cohort and durable state must match the admitted group before
 /// planning.
 fn admit_cohort(input: &Startup) -> crate::failures::Result<()> {
     let is_identity_mismatch = input.host.profile.group != input.group.group_id
@@ -191,10 +191,9 @@ fn replica_bindings(bindings: Vec<PortBinding>) -> Vec<crate::fabric_consistency
 fn application_port(
     plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
     handler_ref: String,
-    registry: super::super::setup::registry::Registry,
-) -> crate::failures::Result<
-    crate::fabric_consistency::raft::AdmittedReplicaPort<super::super::setup::registry::Registry>,
-> {
+    registry: super::super::setup::registry::Catalog,
+) -> crate::failures::Result<crate::fabric_consistency::raft::AdmittedReplicaPort<super::super::setup::registry::Catalog>>
+{
     crate::fabric_consistency::raft::AdmittedReplicaPort::new(
         crate::fabric_consistency::raft::ServiceReplicaConfig {
             group_binding_ref: plan.state.profile.group_binding_ref.clone(),

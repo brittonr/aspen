@@ -32,7 +32,7 @@ pub(in super::super) fn observe_nodes(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<Vec<NodeObservation>> {
     if receipt_values.len() > MAX_VM_VALIDATION_ITEMS {
-        return Err(MoltenError::invalid_harness("VM shard node receipt count exceeds bound"));
+        return Err(Failure::invalid_harness("VM shard node receipt count exceeds bound"));
     }
     let receipts = receipt_values
         .iter()

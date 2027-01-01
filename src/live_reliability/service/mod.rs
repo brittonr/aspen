@@ -25,8 +25,8 @@ pub use self::setup::launch::Startup;
 pub use self::setup::launch::start;
 pub use self::setup::network::Peer;
 pub use self::setup::network::Transport;
-pub use self::setup::registry::Registry;
-pub use self::setup::registry::RegistryAdmission;
+pub use self::setup::registry::Catalog;
+pub use self::setup::registry::CatalogAdmission;
 
 // The harness claims ports through Linux abstract Unix sockets and reads the kernel's ephemeral
 // range.

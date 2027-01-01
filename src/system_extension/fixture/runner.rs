@@ -223,7 +223,7 @@ pub fn run_executable(profile: super::ExecutionProfile) -> crate::failures::Resu
             "the deterministic fixture admits in-process-native or sandboxed-component profiles only",
         ));
     }
-    let [admitted, upgrade_manifest, rollback_manifest] = super::manifests::fixture_manifests(profile)?;
+    let [admitted, upgrade_manifest, rollback_manifest] = super::manifests::sample_descriptors(profile)?;
     let manifest_ref = admitted.manifest_ref().to_string();
     let manifest_value = admitted.value().clone();
     let mut host = super::Dispatcher::new(admitted, EchoExecutor::new(profile)?)?;

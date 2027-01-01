@@ -28,7 +28,12 @@ pub(super) fn conservative_profile(
 }
 
 pub(super) fn operator_world_bounds() -> molten_core::world_commit::RevisionBounds {
-    molten_core::world_commit::RevisionBounds::default()
+    molten_core::world_commit::RevisionBounds {
+        max_parents: molten_core::world_commit::MAX_WORLD_COMMIT_PARENTS,
+        max_roots: molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS,
+        max_revision_fences: molten_core::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
+        max_closure_objects: molten_core::world_commit::MAX_WORLD_COMMIT_CLOSURE_OBJECTS,
+    }
 }
 
 pub(super) fn parse_commit_ref(value: &str) -> molten::failures::Result<molten_core::world_commit::WorldCommitRef> {

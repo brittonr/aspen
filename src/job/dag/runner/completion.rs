@@ -68,7 +68,7 @@ fn output_root_index(
     root: &str,
 ) -> super::super::Result<usize> {
     plan.node_index.get(root).copied().ok_or_else(|| {
-        super::super::MoltenError::invalid_harness(format!("job output root {root} missing from node index"))
+        super::super::Failure::invalid_harness(format!("job output root {root} missing from node index"))
     })
 }
 
@@ -80,7 +80,7 @@ fn output_values_for_root<'a>(
     outputs_by_index
         .get(root_index)
         .and_then(Option::as_deref)
-        .ok_or_else(|| super::super::MoltenError::invalid_harness(format!("job output root {root} was not executed")))
+        .ok_or_else(|| super::super::Failure::invalid_harness(format!("job output root {root} was not executed")))
 }
 
 fn ensure_final_output_ref(
