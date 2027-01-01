@@ -50,138 +50,27 @@ impl DurableScheduleRegistry {
         self.advance_tick(now_tick)?;
 
         let bound = self.schedules.len().min(super::MAX_DURABLE_SCHEDULES);
-        let mut expired_claims = Vec::with_capacity(bound);
-        let mut skipped_missed = std::collections::BTreeMap::new();
-        let mut due_slots = Vec::with_capacity(bound);
+        let mut outcome = super::ScheduleTickOutcome {
+            now_tick,
+            expired_claims: Vec::with_capacity(bound),
+            skipped_missed: std::collections::BTreeMap::new(),
+            due_slots: Vec::with_capacity(bound),
+        };
 
         for schedule in self.schedules.values_mut() {
             if !schedule.enabled {
                 continue;
             }
-
-            // 1. Check active claim for lease expiry.
-            if let Some(claim) = schedule.active_claim.as_ref() {
-                if claim.lease_until_tick <= now_tick {
-                    if let Some(expired) = schedule.active_claim.take() {
-                        if expired_claims.len() >= super::MAX_DURABLE_SCHEDULES {
-                            return Err(super::DurableScheduleError::CapacityExceeded(super::MAX_DURABLE_SCHEDULES));
-                        }
-                        schedule.pending_takeover_slot = Some(expired.slot_epoch);
-                        expired_claims.push(expired);
-                    }
-                } else {
-                    // Active unexpired claim owns the current execution window.
-                    continue;
-                }
-            }
-
-            // 2. If a prior claim expired and that slot has not completed, emit automatic takeover.
-            if let Some(takeover_slot) = schedule.pending_takeover_slot {
-                let key = (schedule.schedule_id.clone(), takeover_slot);
-                if !self.completed_slots.contains_key(&key) {
-                    if due_slots.len() >= super::MAX_DURABLE_SCHEDULES {
-                        return Err(super::DurableScheduleError::CapacityExceeded(super::MAX_DURABLE_SCHEDULES));
-                    }
-                    due_slots.push(super::DueScheduleSlot {
-                        schedule_id: schedule.schedule_id.clone(),
-                        target_job: schedule.target_job.clone(),
-                        slot_epoch: takeover_slot,
-                        is_takeover: true,
-                        missed_slots_collapsed: 0,
-                    });
-                    continue;
-                }
-                schedule.pending_takeover_slot = None;
-            }
-
-            // 3. Evaluate cadence against next_due_tick and CatchUpPolicy.
-            if now_tick < schedule.next_due_tick {
+            if !reap_or_keep_active_claim(schedule, now_tick, &mut outcome.expired_claims)? {
                 continue;
             }
-            let Some(latest_due) = schedule.cadence.latest_slot_at_or_before(now_tick) else {
-                continue;
-            };
-            if latest_due < schedule.next_due_tick {
+            if emit_pending_takeover(schedule, &self.completed_slots, &mut outcome.due_slots)? {
                 continue;
             }
-            let total_in_window = schedule.cadence.count_slots_in_range(schedule.next_due_tick, latest_due);
-            let next_future = schedule.cadence.next_slot_after(now_tick).unwrap_or_else(|| now_tick.saturating_add(1));
-
-            match schedule.catch_up {
-                super::CatchUpPolicy::SkipMissed => {
-                    if latest_due == now_tick {
-                        let skipped = total_in_window.saturating_sub(1);
-                        if skipped > 0 {
-                            if skipped_missed.len() >= super::MAX_DURABLE_SCHEDULES {
-                                return Err(super::DurableScheduleError::CapacityExceeded(
-                                    super::MAX_DURABLE_SCHEDULES,
-                                ));
-                            }
-                            skipped_missed.insert(schedule.schedule_id.clone(), skipped);
-                        }
-                        if self.completed_slots.contains_key(&(schedule.schedule_id.clone(), latest_due)) {
-                            schedule.next_due_tick = next_future;
-                        } else {
-                            if due_slots.len() >= super::MAX_DURABLE_SCHEDULES {
-                                return Err(super::DurableScheduleError::CapacityExceeded(
-                                    super::MAX_DURABLE_SCHEDULES,
-                                ));
-                            }
-                            schedule.next_due_tick = latest_due;
-                            due_slots.push(super::DueScheduleSlot {
-                                schedule_id: schedule.schedule_id.clone(),
-                                target_job: schedule.target_job.clone(),
-                                slot_epoch: latest_due,
-                                is_takeover: false,
-                                missed_slots_collapsed: skipped,
-                            });
-                        }
-                    } else {
-                        // All slots in [next_due_tick, latest_due] are strictly in the past.
-                        if total_in_window > 0 {
-                            if skipped_missed.len() >= super::MAX_DURABLE_SCHEDULES {
-                                return Err(super::DurableScheduleError::CapacityExceeded(
-                                    super::MAX_DURABLE_SCHEDULES,
-                                ));
-                            }
-                            skipped_missed.insert(schedule.schedule_id.clone(), total_in_window);
-                        }
-                        schedule.next_due_tick = next_future;
-                    }
-                }
-                super::CatchUpPolicy::RunLatestOnce => {
-                    let collapsed = total_in_window.saturating_sub(1);
-                    if collapsed > 0 {
-                        if skipped_missed.len() >= super::MAX_DURABLE_SCHEDULES {
-                            return Err(super::DurableScheduleError::CapacityExceeded(super::MAX_DURABLE_SCHEDULES));
-                        }
-                        skipped_missed.insert(schedule.schedule_id.clone(), collapsed);
-                    }
-                    if self.completed_slots.contains_key(&(schedule.schedule_id.clone(), latest_due)) {
-                        schedule.next_due_tick = next_future;
-                    } else {
-                        if due_slots.len() >= super::MAX_DURABLE_SCHEDULES {
-                            return Err(super::DurableScheduleError::CapacityExceeded(super::MAX_DURABLE_SCHEDULES));
-                        }
-                        schedule.next_due_tick = latest_due;
-                        due_slots.push(super::DueScheduleSlot {
-                            schedule_id: schedule.schedule_id.clone(),
-                            target_job: schedule.target_job.clone(),
-                            slot_epoch: latest_due,
-                            is_takeover: false,
-                            missed_slots_collapsed: collapsed,
-                        });
-                    }
-                }
-            }
+            evaluate_schedule_cadence(schedule, now_tick, &self.completed_slots, &mut outcome)?;
         }
 
-        Ok(super::ScheduleTickOutcome {
-            now_tick,
-            expired_claims,
-            skipped_missed,
-            due_slots,
-        })
+        Ok(outcome)
     }
 
     pub(super) fn check_tick_monotonic(&self, now_tick: u64) -> Result<(), super::DurableScheduleError> {
@@ -199,4 +88,116 @@ impl DurableScheduleRegistry {
         self.logical_tick = now_tick;
         Ok(())
     }
+}
+
+/// Returns `true` when the schedule has no active unexpired claim and may be evaluated further.
+fn reap_or_keep_active_claim(
+    schedule: &mut super::DurableScheduleV1,
+    now_tick: u64,
+    expired_claims: &mut Vec<super::ScheduleTriggerClaim>,
+) -> Result<bool, super::DurableScheduleError> {
+    let Some(claim) = schedule.active_claim.as_ref() else {
+        return Ok(true);
+    };
+    if claim.lease_until_tick > now_tick {
+        return Ok(false);
+    }
+    if let Some(expired) = schedule.active_claim.take() {
+        if expired_claims.len() >= super::MAX_DURABLE_SCHEDULES {
+            return Err(super::DurableScheduleError::CapacityExceeded(super::MAX_DURABLE_SCHEDULES));
+        }
+        schedule.pending_takeover_slot = Some(expired.slot_epoch);
+        expired_claims.push(expired);
+    }
+    Ok(true)
+}
+
+/// Emits a takeover due slot if an expired slot has not yet completed; returns `true` if emitted.
+fn emit_pending_takeover(
+    schedule: &mut super::DurableScheduleV1,
+    completed_slots: &std::collections::BTreeMap<(String, u64), super::CompletedSlotReceipt>,
+    due_slots: &mut Vec<super::DueScheduleSlot>,
+) -> Result<bool, super::DurableScheduleError> {
+    let Some(takeover_slot) = schedule.pending_takeover_slot else {
+        return Ok(false);
+    };
+    let key = (schedule.schedule_id.clone(), takeover_slot);
+    if completed_slots.contains_key(&key) {
+        schedule.pending_takeover_slot = None;
+        return Ok(false);
+    }
+    push_due_slot(due_slots, super::DueScheduleSlot {
+        schedule_id: schedule.schedule_id.clone(),
+        target_job: schedule.target_job.clone(),
+        slot_epoch: takeover_slot,
+        is_takeover: true,
+        missed_slots_collapsed: 0,
+    })?;
+    Ok(true)
+}
+
+fn evaluate_schedule_cadence(
+    schedule: &mut super::DurableScheduleV1,
+    now_tick: u64,
+    completed_slots: &std::collections::BTreeMap<(String, u64), super::CompletedSlotReceipt>,
+    outcome: &mut super::ScheduleTickOutcome,
+) -> Result<(), super::DurableScheduleError> {
+    if now_tick < schedule.next_due_tick {
+        return Ok(());
+    }
+    let Some(latest_due) = schedule.cadence.latest_slot_at_or_before(now_tick) else {
+        return Ok(());
+    };
+    if latest_due < schedule.next_due_tick {
+        return Ok(());
+    }
+    let total_in_window = schedule.cadence.count_slots_in_range(schedule.next_due_tick, latest_due);
+    let next_future = schedule.cadence.next_slot_after(now_tick).unwrap_or_else(|| now_tick.saturating_add(1));
+
+    if schedule.catch_up == super::CatchUpPolicy::SkipMissed && latest_due != now_tick {
+        record_skipped_missed(&mut outcome.skipped_missed, &schedule.schedule_id, total_in_window)?;
+        schedule.next_due_tick = next_future;
+        return Ok(());
+    }
+
+    let collapsed = total_in_window.saturating_sub(1);
+    record_skipped_missed(&mut outcome.skipped_missed, &schedule.schedule_id, collapsed)?;
+    if completed_slots.contains_key(&(schedule.schedule_id.clone(), latest_due)) {
+        schedule.next_due_tick = next_future;
+        return Ok(());
+    }
+    schedule.next_due_tick = latest_due;
+    push_due_slot(&mut outcome.due_slots, super::DueScheduleSlot {
+        schedule_id: schedule.schedule_id.clone(),
+        target_job: schedule.target_job.clone(),
+        slot_epoch: latest_due,
+        is_takeover: false,
+        missed_slots_collapsed: collapsed,
+    })
+}
+
+fn record_skipped_missed(
+    skipped_missed: &mut std::collections::BTreeMap<String, u64>,
+    schedule_id: &str,
+    count: u64,
+) -> Result<(), super::DurableScheduleError> {
+    if count == 0 {
+        return Ok(());
+    }
+    if skipped_missed.len() >= super::MAX_DURABLE_SCHEDULES {
+        return Err(super::DurableScheduleError::CapacityExceeded(super::MAX_DURABLE_SCHEDULES));
+    }
+    skipped_missed.insert(schedule_id.to_owned(), count);
+    Ok(())
+}
+
+fn push_due_slot(
+    due_slots: &mut Vec<super::DueScheduleSlot>,
+    slot: super::DueScheduleSlot,
+) -> Result<(), super::DurableScheduleError> {
+    if due_slots.len() >= super::MAX_DURABLE_SCHEDULES {
+        return Err(super::DurableScheduleError::CapacityExceeded(super::MAX_DURABLE_SCHEDULES));
+    }
+    due_slots.push(slot);
+    Ok(())
 }

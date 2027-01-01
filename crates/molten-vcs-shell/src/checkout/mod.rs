@@ -55,28 +55,7 @@ pub fn create_workspace_with_id(
     let base_commit = store.get_commit(&base_commit_digest)?;
     let base_tree_digest = base_commit.tree_digest.clone();
 
-    let receipt = store.apply_command(molten_vcs_core::VcsCommand::AcquireWorkspaceLease {
-        workspace_id: workspace_id.to_string(),
-        repo: repo_name.to_string(),
-        base_ref: ref_name.to_string(),
-        base_commit: base_commit_digest.clone(),
-        agent_id: agent_id.to_string(),
-        now_tick,
-        lease_ttl_ticks,
-    })?;
-    let (fence_token, expires_at_tick) = match receipt.outcome {
-        molten_vcs_core::VcsApplyOutcome::WorkspaceLeaseAcquired {
-            fence_token,
-            expires_at_tick,
-            ..
-        } => (fence_token, expires_at_tick),
-        other => {
-            return Err(crate::store::VcsStoreError::InvalidData {
-                context: "AcquireWorkspaceLease outcome".to_string(),
-                message: format!("unexpected outcome: {other:?}"),
-            });
-        }
-    };
+    let (fence_token, expires_at_tick) = acquire_workspace_lease(workspace_id, request, &base_commit_digest, store)?;
 
     crate::git_bridge::export_commit_tree(repo_name, ref_name, &base_commit_digest, workspace_dir, store)?;
 
@@ -161,6 +140,34 @@ pub fn flush_workspace(
         upserts_count,
         deletes_count,
     })
+}
+
+fn acquire_workspace_lease(
+    workspace_id: &str,
+    request: &LeaseProvisionRequest<'_>,
+    base_commit: &molten_vcs_core::VcsDigest,
+    store: &mut crate::store::AspenVcsStore,
+) -> Result<(u64, u64), crate::store::VcsStoreError> {
+    let receipt = store.apply_command(molten_vcs_core::VcsCommand::AcquireWorkspaceLease {
+        workspace_id: workspace_id.to_string(),
+        repo: request.repo_name.to_string(),
+        base_ref: request.ref_name.to_string(),
+        base_commit: base_commit.clone(),
+        agent_id: request.agent_id.to_string(),
+        now_tick: request.now_tick,
+        lease_ttl_ticks: request.lease_ttl_ticks,
+    })?;
+    match receipt.outcome {
+        molten_vcs_core::VcsApplyOutcome::WorkspaceLeaseAcquired {
+            fence_token,
+            expires_at_tick,
+            ..
+        } => Ok((fence_token, expires_at_tick)),
+        other => Err(crate::store::VcsStoreError::InvalidData {
+            context: "AcquireWorkspaceLease outcome".to_string(),
+            message: format!("unexpected outcome: {other:?}"),
+        }),
+    }
 }
 
 fn load_and_verify_lease(

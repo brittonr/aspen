@@ -199,6 +199,29 @@ pub fn run_vat_snapshot_fixture() -> Result<VatSnapshotFixture> {
 }
 
 pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
+    let receipts = build_vat_promise_receipts()?;
+    let diagnostics = fixture_diagnostics(&receipts);
+    let value = self::types::record("vat-promise-fixture-v1", vec![
+        self::types::string(self::types::RUNTIME_VAT_PROMISE_FIXTURE_SCHEMA),
+        self::types::string(self::types::LOCAL_VAT_ID),
+        self::types::sequence(receipt_values(&receipts)?),
+        self::types::sequence(diagnostics.iter().map(self::types::string).collect()),
+    ]);
+    let fixture_ref = self::types::canonical_hash(&value)?;
+    Ok(VatPromiseFixture {
+        value,
+        fixture_ref,
+        receipts,
+        diagnostics,
+    })
+}
+
+/// The receipt for settling the pending promise `promise_id` into `terminal`.
+fn settle_pending(promise_id: &str, terminal: &crate::RuntimePromiseState) -> crate::RuntimePredicateReceipt {
+    crate::evaluate_promise_state_transition(&crate::RuntimePromiseState::pending(promise_id), terminal).receipt
+}
+
+fn build_vat_promise_receipts() -> Result<Vec<crate::RuntimePredicateReceipt>> {
     let result_ref = self::types::canonical_hash(&self::types::string("far-call-result"))?;
     let cause_ref = self::types::canonical_hash(&self::types::string("target-turn-aborted"))?;
     let pending = crate::RuntimePromiseState::pending("promise:far-call");
@@ -208,13 +231,8 @@ pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
     let timed_out = crate::RuntimePromiseState::timed_out("promise:timeout-call", "logical timeout elapsed");
     let changed_terminal = crate::RuntimePromiseState::broken("promise:far-call", "late failure", Vec::new());
 
-    let resolve_receipt = crate::evaluate_promise_state_transition(&pending, &resolved).receipt;
-    let broken_receipt = settle_pending("promise:failed-call", &broken);
-    let cancel_receipt = settle_pending("promise:cancelled-call", &cancelled);
-    let timeout_receipt = settle_pending("promise:timeout-call", &timed_out);
-    let terminal_denial = crate::evaluate_promise_state_transition(&resolved, &changed_terminal).receipt;
     let pipeline_cleanup = crate::evaluate_promise_pipeline(&crate::RuntimePromisePipelineState::new(
-        broken,
+        broken.clone(),
         self::types::PIPELINE_MAX_QUEUE,
         vec![crate::RuntimePromisePipelineEntry::new(
             1,
@@ -244,33 +262,14 @@ pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
     })
     .receipt;
 
-    let receipts = vec![
-        resolve_receipt,
-        broken_receipt,
-        cancel_receipt,
-        timeout_receipt,
-        terminal_denial,
+    Ok(vec![
+        crate::evaluate_promise_state_transition(&pending, &resolved).receipt,
+        settle_pending("promise:failed-call", &broken),
+        settle_pending("promise:cancelled-call", &cancelled),
+        settle_pending("promise:timeout-call", &timed_out),
+        crate::evaluate_promise_state_transition(&resolved, &changed_terminal).receipt,
         pipeline_cleanup,
         resolved_use,
         unresolved_use_denial,
-    ];
-    let diagnostics = fixture_diagnostics(&receipts);
-    let value = self::types::record("vat-promise-fixture-v1", vec![
-        self::types::string(self::types::RUNTIME_VAT_PROMISE_FIXTURE_SCHEMA),
-        self::types::string(self::types::LOCAL_VAT_ID),
-        self::types::sequence(receipt_values(&receipts)?),
-        self::types::sequence(diagnostics.iter().map(self::types::string).collect()),
-    ]);
-    let fixture_ref = self::types::canonical_hash(&value)?;
-    Ok(VatPromiseFixture {
-        value,
-        fixture_ref,
-        receipts,
-        diagnostics,
-    })
-}
-
-/// The receipt for settling the pending promise `promise_id` into `terminal`.
-fn settle_pending(promise_id: &str, terminal: &crate::RuntimePromiseState) -> crate::RuntimePredicateReceipt {
-    crate::evaluate_promise_state_transition(&crate::RuntimePromiseState::pending(promise_id), terminal).receipt
+    ])
 }

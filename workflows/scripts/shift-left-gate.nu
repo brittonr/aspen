@@ -17,6 +17,18 @@ def resolve_bin [name: string] {
     ""
 }
 
+def count_guard_rule [parsed: record, rule_name: string] {
+    $parsed.files?
+    | default []
+    | each {|entry|
+        $entry.findings?
+        | default []
+        | where {|f| (($f.rule? | default ($f.rule_id? | default "")) == $rule_name) }
+        | length
+    }
+    | math sum
+}
+
 def "main preflight" [] {
     let root = (repo_root)
     let head_res = (^git -C $root rev-parse HEAD | complete)
@@ -281,18 +293,9 @@ def "main pure-core-guard" [] {
     let parsed = ($stdout | from json)
     let error_count = ($parsed.error_count? | default 0)
     let finding_count = ($parsed.finding_count? | default 0)
-    let function_length_count = (
-        $parsed.files?
-        | default []
-        | each {|entry|
-            $entry.findings?
-            | default []
-            | where {|f| (($f.rule? | default ($f.rule_id? | default "")) == "octet.guard.function_length") }
-            | length
-        }
-        | math sum
-    )
-    let ok = ($res.exit_code == 0) and ($error_count == 0) and ($function_length_count == 0)
+    let function_length_count = (count_guard_rule $parsed "octet.guard.function_length")
+    let nested_conditionals_count = (count_guard_rule $parsed "octet.guard.nested_conditionals")
+    let ok = ($res.exit_code == 0) and ($error_count == 0) and ($function_length_count == 0) and ($nested_conditionals_count == 0)
     {
         arm: "pure_core_guard"
         passed: $ok
@@ -302,6 +305,7 @@ def "main pure-core-guard" [] {
         finding_count: $finding_count
         error_count: $error_count
         function_length_count: $function_length_count
+        nested_conditionals_count: $nested_conditionals_count
     } | to json -r | print
     if not $ok {
         exit 1
@@ -336,7 +340,9 @@ def "main shell-guard" [] {
     let parsed = ($stdout | from json)
     let error_count = ($parsed.error_count? | default 0)
     let finding_count = ($parsed.finding_count? | default 0)
-    let ok = ($res.exit_code == 0) and ($error_count == 0)
+    let function_length_count = (count_guard_rule $parsed "octet.guard.function_length")
+    let nested_conditionals_count = (count_guard_rule $parsed "octet.guard.nested_conditionals")
+    let ok = ($res.exit_code == 0) and ($error_count == 0) and ($function_length_count == 0) and ($nested_conditionals_count == 0)
     {
         arm: "shell_guard"
         passed: $ok
@@ -345,6 +351,8 @@ def "main shell-guard" [] {
         elapsed_ms: ($parsed.elapsed_ms? | default 0)
         finding_count: $finding_count
         error_count: $error_count
+        function_length_count: $function_length_count
+        nested_conditionals_count: $nested_conditionals_count
     } | to json -r | print
     if not $ok {
         exit 1
@@ -381,7 +389,8 @@ def "main workspace-crates-guard" [] {
     let parsed = ($stdout | from json)
     let error_count = ($parsed.error_count? | default 0)
     let finding_count = ($parsed.finding_count? | default 0)
-    let ok = ($res.exit_code == 0) and ($error_count == 0)
+    let nested_conditionals_count = (count_guard_rule $parsed "octet.guard.nested_conditionals")
+    let ok = ($res.exit_code == 0) and ($error_count == 0) and ($nested_conditionals_count == 0)
     {
         arm: "workspace_crates_guard"
         passed: $ok
@@ -390,6 +399,7 @@ def "main workspace-crates-guard" [] {
         elapsed_ms: ($parsed.elapsed_ms? | default 0)
         finding_count: $finding_count
         error_count: $error_count
+        nested_conditionals_count: $nested_conditionals_count
     } | to json -r | print
     if not $ok {
         exit 1
@@ -419,7 +429,8 @@ def "main root-src-guard" [] {
     let parsed = ($stdout | from json)
     let error_count = ($parsed.error_count? | default 0)
     let finding_count = ($parsed.finding_count? | default 0)
-    let ok = ($res.exit_code == 0) and ($error_count == 0)
+    let nested_conditionals_count = (count_guard_rule $parsed "octet.guard.nested_conditionals")
+    let ok = ($res.exit_code == 0) and ($error_count == 0) and ($nested_conditionals_count == 0)
     {
         arm: "root_src_guard"
         passed: $ok
@@ -427,6 +438,7 @@ def "main root-src-guard" [] {
         elapsed_ms: ($parsed.elapsed_ms? | default 0)
         finding_count: $finding_count
         error_count: $error_count
+        nested_conditionals_count: $nested_conditionals_count
     } | to json -r | print
     if not $ok {
         exit 1

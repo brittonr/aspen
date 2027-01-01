@@ -145,40 +145,7 @@ impl AspenVcsStore {
         let tmp_path = self.tmp_dir.join(tmp_name);
         super::fs::reject_if_symlink(&tmp_path)?;
 
-        let write_result = (|| -> Result<(), super::fault::VcsStoreError> {
-            let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp_path).map_err(|err| {
-                super::fault::VcsStoreError::Io {
-                    context: format!("create temp blob {}", tmp_path.display()),
-                    message: err.to_string(),
-                }
-            })?;
-            file.write_all(bytes).map_err(|err| super::fault::VcsStoreError::Io {
-                context: format!("write temp blob {}", tmp_path.display()),
-                message: err.to_string(),
-            })?;
-            file.sync_all().map_err(|err| super::fault::VcsStoreError::Io {
-                context: format!("sync temp blob {}", tmp_path.display()),
-                message: err.to_string(),
-            })?;
-            drop(file);
-
-            // Re-read & verify temp file BLAKE3 with bounded read before publishing.
-            let written = super::fs::read_regular_file_bounded(&tmp_path, max_blob_bytes, "blob")?;
-            let actual = molten_vcs_core::VcsDigest::of_bytes(&written);
-            if actual != digest {
-                return Err(super::fault::VcsStoreError::IntegrityMismatch {
-                    object_kind: "blob",
-                    expected: digest.clone(),
-                    actual,
-                });
-            }
-
-            std::fs::rename(&tmp_path, &final_path).map_err(|err| super::fault::VcsStoreError::Io {
-                context: format!("publish CAS blob {}", final_path.display()),
-                message: err.to_string(),
-            })?;
-            Ok(())
-        })();
+        let write_result = write_and_publish_temp_blob(&tmp_path, &final_path, bytes, &digest, max_blob_bytes);
 
         if let Err(err) = write_result {
             if let Err(cleanup_err) = std::fs::remove_file(&tmp_path)
@@ -242,4 +209,44 @@ impl AspenVcsStore {
             known_objects_count: self.state.known_object_digests().len(),
         }
     }
+}
+
+fn write_and_publish_temp_blob(
+    tmp_path: &std::path::Path,
+    final_path: &std::path::Path,
+    bytes: &[u8],
+    digest: &molten_vcs_core::VcsDigest,
+    max_blob_bytes: u64,
+) -> Result<(), super::fault::VcsStoreError> {
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(tmp_path).map_err(|err| {
+        super::fault::VcsStoreError::Io {
+            context: format!("create temp blob {}", tmp_path.display()),
+            message: err.to_string(),
+        }
+    })?;
+    file.write_all(bytes).map_err(|err| super::fault::VcsStoreError::Io {
+        context: format!("write temp blob {}", tmp_path.display()),
+        message: err.to_string(),
+    })?;
+    file.sync_all().map_err(|err| super::fault::VcsStoreError::Io {
+        context: format!("sync temp blob {}", tmp_path.display()),
+        message: err.to_string(),
+    })?;
+    drop(file);
+
+    // Re-read & verify temp file BLAKE3 with bounded read before publishing.
+    let written = super::fs::read_regular_file_bounded(tmp_path, max_blob_bytes, "blob")?;
+    let actual = molten_vcs_core::VcsDigest::of_bytes(&written);
+    if &actual != digest {
+        return Err(super::fault::VcsStoreError::IntegrityMismatch {
+            object_kind: "blob",
+            expected: digest.clone(),
+            actual,
+        });
+    }
+
+    std::fs::rename(tmp_path, final_path).map_err(|err| super::fault::VcsStoreError::Io {
+        context: format!("publish CAS blob {}", final_path.display()),
+        message: err.to_string(),
+    })
 }

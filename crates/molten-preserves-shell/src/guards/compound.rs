@@ -116,30 +116,13 @@ pub(crate) fn validate_hostcall_descriptor_boundary_record(
     let descriptor_ref = ensure_content_ref_string(&descriptor_record[0], "descriptor", spec, schema_ref)?;
     validate_ref_record(&fields[HOSTCALL_DESCRIPTOR_INPUT_SCHEMA_INDEX], "input-schema", spec, schema_ref)?;
     validate_ref_record(&fields[HOSTCALL_DESCRIPTOR_OUTPUT_SCHEMA_INDEX], "output-schema", spec, schema_ref)?;
-    validate_ref_sequence_record_with_contract(RefSequenceContractInput {
-        value: &fields[HOSTCALL_DESCRIPTOR_AUTHORITY_INDEX],
-        label: "authority",
-        spec,
-        schema_ref,
-        require_non_empty: true,
-        require_unique: true,
-    })?;
-    validate_ref_sequence_record_with_contract(RefSequenceContractInput {
-        value: &fields[HOSTCALL_DESCRIPTOR_RESOURCE_INDEX],
-        label: "resource",
-        spec,
-        schema_ref,
-        require_non_empty: true,
-        require_unique: true,
-    })?;
-    validate_ref_sequence_record_with_contract(RefSequenceContractInput {
-        value: &fields[HOSTCALL_DESCRIPTOR_EFFECTS_INDEX],
-        label: "effects",
-        spec,
-        schema_ref,
-        require_non_empty: true,
-        require_unique: true,
-    })?;
+    for (index, label) in [
+        (HOSTCALL_DESCRIPTOR_AUTHORITY_INDEX, "authority"),
+        (HOSTCALL_DESCRIPTOR_RESOURCE_INDEX, "resource"),
+        (HOSTCALL_DESCRIPTOR_EFFECTS_INDEX, "effects"),
+    ] {
+        validate_required_unique_ref_sequence(&fields[index], label, spec, schema_ref)?;
+    }
     let replay_record =
         boundary_record(&fields[HOSTCALL_DESCRIPTOR_REPLAY_INDEX], "replay", FIELD_ARITY_ONE, spec, schema_ref)?;
     let replay = ensure_string(&replay_record[0], "replay", spec, schema_ref)?;
@@ -149,15 +132,24 @@ pub(crate) fn validate_hostcall_descriptor_boundary_record(
             spec.family, schema_ref
         ))
     })?;
+    validate_required_unique_ref_sequence(&fields[HOSTCALL_DESCRIPTOR_ERRORS_INDEX], "errors", spec, schema_ref)?;
+    Ok(format!("{}:{}", operation.as_ref(), descriptor_ref))
+}
+
+fn validate_required_unique_ref_sequence(
+    value: &Value<IoValue>,
+    label: &str,
+    spec: &BoundarySchemaSpec,
+    schema_ref: &ContentRef,
+) -> Result<()> {
     validate_ref_sequence_record_with_contract(RefSequenceContractInput {
-        value: &fields[HOSTCALL_DESCRIPTOR_ERRORS_INDEX],
-        label: "errors",
+        value,
+        label,
         spec,
         schema_ref,
         require_non_empty: true,
         require_unique: true,
-    })?;
-    Ok(format!("{}:{}", operation.as_ref(), descriptor_ref))
+    })
 }
 
 const HOSTCALL_DESCRIPTOR_ARITY: usize = 9;

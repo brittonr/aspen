@@ -34,57 +34,21 @@ impl super::VaultAuthorityService {
             Err(err) => return crate::VaultResponse::from_secret_error(&err),
         };
 
-        let effective_machine = match (verified_machine, parsed.machine.as_deref()) {
-            (Some(verified), Some(requested)) if verified != requested => {
-                self.store.record_external_fetch_denial(
-                    Some(id),
-                    verified,
-                    Some(parsed.unit.as_str()),
-                    "machine_identity_mismatch",
-                    now_ms,
-                );
-                return crate::VaultResponse::error(
-                    403,
-                    "secret_machine_spoof",
-                    format!("authenticated peer `{verified}` cannot fetch secrets for `{requested}`"),
-                );
-            }
-            (Some(verified), _) => verified,
-            (None, Some(requested)) => requested,
-            (None, None) => {
-                return crate::VaultResponse::error(400, "secret_validation", "field `machine` is required");
-            }
-        };
-
-        let effective_uki =
-            match super::payload::reconcile_measured_uki(header_measured_uki, parsed.measured_uki_blake3.as_deref()) {
-                Ok(measured) => measured,
-                Err(()) => {
-                    let denial = molten_vault_core::UkiAttestationDenial::MeasurementConflict {
-                        machine: String::from(effective_machine),
-                    };
-                    self.store.record_uki_attestation_denial(
-                        Some(id),
-                        effective_machine,
-                        Some(parsed.unit.as_str()),
-                        denial.reason_code(),
-                        now_ms,
-                    );
-                    return crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string());
-                }
+        let effective_machine =
+            match self.resolve_fetch_machine(&id, &parsed.unit, verified_machine, parsed.machine.as_deref(), now_ms) {
+                Ok(machine) => machine,
+                Err(resp) => return resp,
             };
-
-        if let Err(denial) = self.uki_policy.verify(effective_machine, effective_uki) {
-            self.store.record_uki_attestation_denial(
-                Some(id),
-                effective_machine,
-                Some(parsed.unit.as_str()),
-                denial.reason_code(),
-                now_ms,
-            );
-            return crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string());
+        if let Err(resp) = self.verify_fetch_uki(
+            &id,
+            effective_machine,
+            &parsed.unit,
+            header_measured_uki,
+            parsed.measured_uki_blake3.as_deref(),
+            now_ms,
+        ) {
+            return resp;
         }
-
         match self.store.authorize_and_open(
             &id,
             effective_machine,
@@ -92,26 +56,96 @@ impl super::VaultAuthorityService {
             parsed.capability_token.as_deref(),
             now_ms,
         ) {
-            Ok((authorized, plaintext)) => {
-                let mut plaintext_b64 = base64::engine::general_purpose::STANDARD.encode(plaintext.as_bytes());
-                drop(plaintext);
-                let resp = crate::VaultResponse::ok(serde_json::json!({
-                    "id": authorized.id,
-                    "id_canonical": authorized.id.canonical_string(),
-                    "version": authorized.envelope.version,
-                    "plaintext_b64": plaintext_b64,
-                    "ciphertext_blake3": authorized.envelope.ciphertext_blake3,
-                    "aad_blake3": authorized.envelope.aad_blake3,
-                    "commitment": authorized.encrypted_ref.ciphertext_ref,
-                    "lease_secs": authorized.lease_secs,
-                    "allow_offline_cache": authorized.allow_offline_cache,
-                    "encrypted_ref": authorized.encrypted_ref,
-                    "reveal_receipt": authorized.reveal_receipt,
-                }));
-                zeroize::Zeroize::zeroize(&mut plaintext_b64);
-                resp
-            }
+            Ok((authorized, plaintext)) => encode_authorized_fetch_response(&authorized, plaintext),
             Err(err) => crate::VaultResponse::from_secret_error(&err),
         }
     }
+
+    fn resolve_fetch_machine<'a>(
+        &self,
+        id: &molten_vault_core::SecretId,
+        unit: &str,
+        verified_machine: Option<&'a str>,
+        requested_machine: Option<&'a str>,
+        now_ms: u64,
+    ) -> Result<&'a str, crate::VaultResponse> {
+        match (verified_machine, requested_machine) {
+            (Some(verified), Some(requested)) if verified != requested => {
+                self.store.record_external_fetch_denial(
+                    Some(id.clone()),
+                    verified,
+                    Some(unit),
+                    "machine_identity_mismatch",
+                    now_ms,
+                );
+                Err(crate::VaultResponse::error(
+                    403,
+                    "secret_machine_spoof",
+                    format!("authenticated peer `{verified}` cannot fetch secrets for `{requested}`"),
+                ))
+            }
+            (Some(verified), _) => Ok(verified),
+            (None, Some(requested)) => Ok(requested),
+            (None, None) => Err(crate::VaultResponse::error(400, "secret_validation", "field `machine` is required")),
+        }
+    }
+
+    fn verify_fetch_uki(
+        &self,
+        id: &molten_vault_core::SecretId,
+        effective_machine: &str,
+        unit: &str,
+        header_measured_uki: Option<&str>,
+        body_measured_uki: Option<&str>,
+        now_ms: u64,
+    ) -> Result<(), crate::VaultResponse> {
+        let effective_uki =
+            super::payload::reconcile_measured_uki(header_measured_uki, body_measured_uki).map_err(|()| {
+                let denial = molten_vault_core::UkiAttestationDenial::MeasurementConflict {
+                    machine: String::from(effective_machine),
+                };
+                self.store.record_uki_attestation_denial(
+                    Some(id.clone()),
+                    effective_machine,
+                    Some(unit),
+                    denial.reason_code(),
+                    now_ms,
+                );
+                crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string())
+            })?;
+        if let Err(denial) = self.uki_policy.verify(effective_machine, effective_uki) {
+            self.store.record_uki_attestation_denial(
+                Some(id.clone()),
+                effective_machine,
+                Some(unit),
+                denial.reason_code(),
+                now_ms,
+            );
+            return Err(crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string()));
+        }
+        Ok(())
+    }
+}
+
+fn encode_authorized_fetch_response(
+    authorized: &molten_vault_core::AuthorizedFetch,
+    plaintext: molten_vault_core::SecretPlaintext,
+) -> crate::VaultResponse {
+    let mut plaintext_b64 = base64::engine::general_purpose::STANDARD.encode(plaintext.as_bytes());
+    drop(plaintext);
+    let resp = crate::VaultResponse::ok(serde_json::json!({
+        "id": authorized.id,
+        "id_canonical": authorized.id.canonical_string(),
+        "version": authorized.envelope.version,
+        "plaintext_b64": plaintext_b64,
+        "ciphertext_blake3": authorized.envelope.ciphertext_blake3,
+        "aad_blake3": authorized.envelope.aad_blake3,
+        "commitment": authorized.encrypted_ref.ciphertext_ref,
+        "lease_secs": authorized.lease_secs,
+        "allow_offline_cache": authorized.allow_offline_cache,
+        "encrypted_ref": authorized.encrypted_ref,
+        "reveal_receipt": authorized.reveal_receipt,
+    }));
+    zeroize::Zeroize::zeroize(&mut plaintext_b64);
+    resp
 }
