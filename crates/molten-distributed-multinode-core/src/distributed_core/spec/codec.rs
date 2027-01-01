@@ -192,15 +192,14 @@ pub(crate) fn record_string_sequence(
     let sequence = record[0]
         .collect_sequence()
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected sequence for {context}")))?;
-    let mut output = Vec::with_capacity(sequence.len());
-    for item in sequence.iter() {
-        output.push(
+    sequence
+        .iter()
+        .map(|item| {
             item.as_string()
                 .map(|value| value.to_string())
-                .ok_or_else(|| MoltenError::invalid_harness(format!("expected string sequence item for {context}")))?,
-        );
-    }
-    Ok(output)
+                .ok_or_else(|| MoltenError::invalid_harness(format!("expected string sequence item for {context}")))
+        })
+        .collect()
 }
 
 pub(crate) fn record_ref_sequence(

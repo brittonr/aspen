@@ -79,12 +79,11 @@ fn apply_notes(
     if apply.plan_ref != apply.recomputed_plan_ref {
         push_note(&mut diagnostics, "retention-gc-execute-apply-plan-drift", EXECUTION_DIAGNOSTICS)?;
     }
-    if apply.subsystem != input.subsystem
-        || apply.action != input.action
-        || apply.object_ref != input.object_ref
+    let has_action_mismatch = apply.subsystem != input.subsystem || apply.action != input.action;
+    let has_object_mismatch = apply.object_ref != input.object_ref
         || apply.object_kind != input.object_kind
-        || apply.retention_class != input.retention_class
-    {
+        || apply.retention_class != input.retention_class;
+    if has_action_mismatch || has_object_mismatch {
         push_note(&mut diagnostics, "retention-gc-execute-apply-scope-mismatch", EXECUTION_DIAGNOSTICS)?;
     }
     Ok(diagnostics)
@@ -110,11 +109,9 @@ fn receipt_notes<S: crate::port::Store + ?Sized>(
     if receipt.decision != "pass" {
         push_note(&mut diagnostics, "retention-gc-execute-retention-receipt-not-pass", EXECUTION_DIAGNOSTICS)?;
     }
-    if receipt.object_ref != input.object_ref
-        || receipt.object_kind != input.object_kind
-        || receipt.retention_class != input.retention_class
-        || receipt.action != input.action
-    {
+    let has_object_mismatch = receipt.object_ref != input.object_ref || receipt.object_kind != input.object_kind;
+    let has_scope_mismatch = receipt.retention_class != input.retention_class || receipt.action != input.action;
+    if has_object_mismatch || has_scope_mismatch {
         push_note(&mut diagnostics, "retention-gc-execute-retention-receipt-scope-mismatch", EXECUTION_DIAGNOSTICS)?;
     }
     Ok(diagnostics)
@@ -153,11 +150,9 @@ fn tombstone_notes<S: crate::port::Store + ?Sized>(
             return Ok(diagnostics);
         }
     };
-    if tombstone.object_ref != input.object_ref
-        || tombstone.object_kind != input.object_kind
-        || tombstone.retention_class != input.retention_class
-        || tombstone.action != input.action
-    {
+    let has_object_mismatch = tombstone.object_ref != input.object_ref || tombstone.object_kind != input.object_kind;
+    let has_scope_mismatch = tombstone.retention_class != input.retention_class || tombstone.action != input.action;
+    if has_object_mismatch || has_scope_mismatch {
         push_note(&mut diagnostics, "retention-gc-execute-tombstone-scope-mismatch", EXECUTION_DIAGNOSTICS)?;
     }
     if receipt_ref.is_some_and(|expected| tombstone.receipt_ref != expected) {

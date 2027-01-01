@@ -45,11 +45,10 @@ impl crate::engine::VcsStateMachine {
 
         let log_state = self.jj_ops.entry(repo.clone()).or_default();
         if let Some(existing) = log_state.operations.get(&op_id) {
-            if existing.parent_ops == parent_ops
+            let has_same_digests = existing.parent_ops == parent_ops
                 && existing.view_digest == view_digest
-                && existing.working_copy_commit == working_copy_commit
-                && existing.origin_node == origin_node
-            {
+                && existing.working_copy_commit == working_copy_commit;
+            if has_same_digests && existing.origin_node == origin_node {
                 return Ok(crate::engine::VcsApplyOutcome::JjOpAppended {
                     repo,
                     op_id,

@@ -137,11 +137,11 @@ impl QuorumRoundTracker {
     /// `active_config.quorum_count()`. Stale or mismatched grants add zero credit and return
     /// `false`.
     pub fn record_grant(&mut self, grant: &QuorumGrant<'_>, active_config: &super::types::MembershipConfig) -> bool {
-        if grant.config_epoch != self.active_config_epoch
-            || grant.config_ref != self.active_config_ref
-            || active_config.config_epoch != self.active_config_epoch
-            || active_config.config_ref != self.active_config_ref
-        {
+        let has_grant_mismatch =
+            grant.config_epoch != self.active_config_epoch || grant.config_ref != self.active_config_ref;
+        let has_active_mismatch = active_config.config_epoch != self.active_config_epoch
+            || active_config.config_ref != self.active_config_ref;
+        if has_grant_mismatch || has_active_mismatch {
             return false;
         }
         if !active_config.voting_members().contains(grant.voter_id) {

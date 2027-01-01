@@ -136,7 +136,7 @@ pub(super) fn collect_equality_class_diagnostics(
     if distinct_refs.len() > 1 {
         match equality.variance_ref.as_deref() {
             Some(variance_ref) if input.allowed_variance_refs.iter().any(|allowed| allowed == variance_ref) => Ok(()),
-            _ => push_diagnostic(diagnostics, format!("divergent-ref-class:{}", equality.name)),
+            Some(_) | None => push_diagnostic(diagnostics, format!("divergent-ref-class:{}", equality.name)),
         }?;
     }
     Ok(())

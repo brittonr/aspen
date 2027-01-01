@@ -140,9 +140,6 @@ pub fn verify_and_build_break_glass_receipt(
     }
 
     let mut seen_custodians = alloc::collections::BTreeSet::new();
-    let mut raw_shares = alloc::vec::Vec::with_capacity(custodian_shares.len());
-    let mut attestations = alloc::vec::Vec::with_capacity(custodian_shares.len());
-
     for &(custodian_id, share) in custodian_shares {
         crate::identity::validate_slug("custodian_id", custodian_id)?;
         if !policy.custodians.contains(custodian_id) {
@@ -162,13 +159,16 @@ pub fn verify_and_build_break_glass_receipt(
                 policy.threshold
             )));
         }
-        raw_shares.push(share.clone());
-        attestations.push(BreakGlassCustodianAttestation {
+    }
+    let raw_shares: alloc::vec::Vec<_> = custodian_shares.iter().map(|&(_, share)| share.clone()).collect();
+    let attestations: alloc::vec::Vec<_> = custodian_shares
+        .iter()
+        .map(|&(custodian_id, share)| BreakGlassCustodianAttestation {
             custodian_id: alloc::string::String::from(custodian_id),
             share_index: share.index,
             commitment_blake3: share.commitment_hex(),
-        });
-    }
+        })
+        .collect();
 
     let kek = crate::threshold::combine_cluster_kek(&raw_shares)
         .map_err(|err| crate::identity::SecretError::Crypto(alloc::format!("break-glass KEK unseal failed: {err}")))?;

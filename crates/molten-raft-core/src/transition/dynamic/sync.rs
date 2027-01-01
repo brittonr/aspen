@@ -166,11 +166,11 @@ pub(in crate::transition) fn on_snapshot_installed(
     let boundary = transition.dynamic_payload.snapshot_config.clone().ok_or(crate::denial::ReplicaError::Denied(
         "dynamic Raft InstallSnapshot requires verified SnapshotConfigBoundary",
     ))?;
-    if boundary.last_included_index != snapshot.last_included_index
-        || boundary.last_included_term != snapshot.last_included_term
-        || boundary.config.config_epoch != snapshot.config_epoch
-        || boundary.config.config_ref != snapshot.membership_ref
-    {
+    let has_boundary_mismatch = boundary.last_included_index != snapshot.last_included_index
+        || boundary.last_included_term != snapshot.last_included_term;
+    let has_config_mismatch =
+        boundary.config.config_epoch != snapshot.config_epoch || boundary.config.config_ref != snapshot.membership_ref;
+    if has_boundary_mismatch || has_config_mismatch {
         return Err(crate::denial::ReplicaError::Denied(
             "dynamic Raft InstallSnapshot boundary disagrees with snapshot header",
         ));

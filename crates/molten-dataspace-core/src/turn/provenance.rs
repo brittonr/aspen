@@ -111,20 +111,20 @@ impl CausalParentRef {
     /// Parse 64 lowercase hexadecimal characters into a `CausalParentRef`.
     pub fn parse_hex(hex: &str) -> Result<Self, RuntimeCauseIssue> {
         let raw = hex.as_bytes();
-        if raw.len() != 64 {
-            return Err(RuntimeCauseIssue::MalformedCausalParentRef(format!(
-                "expected 64 hex chars, got {}",
-                raw.len()
-            )));
+        let len = raw.len();
+        if len != 64 {
+            return Err(RuntimeCauseIssue::MalformedCausalParentRef(format!("expected 64 hex chars, got {len}")));
         }
         let mut out = [0_u8; 32];
-        for (index, slot) in out.iter_mut().enumerate() {
-            let offset = index.saturating_mul(2);
-            let high = decode_lower_hex_nibble(raw[offset])
-                .ok_or_else(|| RuntimeCauseIssue::MalformedCausalParentRef("non-hex character".to_string()))?;
-            let low = decode_lower_hex_nibble(raw[offset.saturating_add(1)])
-                .ok_or_else(|| RuntimeCauseIssue::MalformedCausalParentRef("non-hex character".to_string()))?;
-            *slot = (high << 4) | low;
+        let mut has_bad_hex = false;
+        for (slot, pair) in out.iter_mut().zip(raw.chunks_exact(2)) {
+            match decode_lower_hex_nibble(pair[0]).zip(decode_lower_hex_nibble(pair[1])) {
+                Some((high, low)) => *slot = (high << 4) | low,
+                None => has_bad_hex = true,
+            }
+        }
+        if has_bad_hex {
+            return Err(RuntimeCauseIssue::MalformedCausalParentRef("non-hex character".to_string()));
         }
         Self::from_bytes(out)
     }

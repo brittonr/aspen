@@ -130,17 +130,21 @@ pub fn validate(profile: &super::model::Profile) -> super::model::Result<()> {
 fn validate_reviewed_limits(profile: &super::model::Profile) -> alloc::vec::Vec<alloc::string::String> {
     let mut blockers = alloc::vec::Vec::new();
     let comparison = &profile.comparison;
-    if comparison.parts_per_million != PARTS_PER_MILLION
-        || comparison.basis_points != BASIS_POINTS
-        || comparison.confidence_basis_points != CONFIDENCE_BASIS_POINTS
-        || comparison.practical_threshold_ppm != PRACTICAL_THRESHOLD_PPM
-        || comparison.max_sample_value != MAX_SAMPLE_VALUE
-        || comparison.max_sightglass_output_bytes != MAX_SIGHTGLASS_OUTPUT_BYTES
-        || comparison.max_sightglass_runner_bytes != MAX_SIGHTGLASS_RUNNER_BYTES
-        || comparison.max_sightglass_engine_bytes != MAX_SIGHTGLASS_ENGINE_BYTES
-        || comparison.max_sightglass_benchmark_bytes != MAX_SIGHTGLASS_BENCHMARK_BYTES
-        || comparison.max_sightglass_run_seconds != MAX_SIGHTGLASS_RUN_SECONDS
-    {
+    let has_matching_scale = comparison.parts_per_million == PARTS_PER_MILLION
+        && comparison.basis_points == BASIS_POINTS
+        && comparison.confidence_basis_points == CONFIDENCE_BASIS_POINTS;
+    let has_matching_thresholds = comparison.practical_threshold_ppm == PRACTICAL_THRESHOLD_PPM
+        && comparison.max_sample_value == MAX_SAMPLE_VALUE
+        && comparison.max_sightglass_run_seconds == MAX_SIGHTGLASS_RUN_SECONDS;
+    let has_matching_byte_caps = [
+        (comparison.max_sightglass_output_bytes, MAX_SIGHTGLASS_OUTPUT_BYTES),
+        (comparison.max_sightglass_runner_bytes, MAX_SIGHTGLASS_RUNNER_BYTES),
+        (comparison.max_sightglass_engine_bytes, MAX_SIGHTGLASS_ENGINE_BYTES),
+        (comparison.max_sightglass_benchmark_bytes, MAX_SIGHTGLASS_BENCHMARK_BYTES),
+    ]
+    .into_iter()
+    .all(|(actual, expected)| actual == expected);
+    if !has_matching_scale || !has_matching_thresholds || !has_matching_byte_caps {
         blockers.push("performance comparison constants differ from the reviewed deterministic profile".into());
     }
     if !super::optimization::limits_match_reviewed_caps(&profile.optimization_limits) {
@@ -188,22 +192,29 @@ fn validate_suite(
         expected.bundle_refs.iter().map(|value| (*value).to_string()).collect::<alloc::vec::Vec<_>>();
     let expected_workloads =
         expected.workload_refs.iter().map(|value| (*value).to_string()).collect::<alloc::vec::Vec<_>>();
-    if suite.materialization_bundle_refs != expected_bundles
-        || suite.workload_refs != expected_workloads
-        || suite.materialization_bundle_refs.iter().any(|value| !super::model::valid_content_ref(value))
-        || suite.workload_refs.iter().any(|value| !super::model::valid_content_ref(value))
-    {
+    let has_expected_fixtures =
+        suite.materialization_bundle_refs == expected_bundles && suite.workload_refs == expected_workloads;
+    let has_valid_fixture_refs = suite
+        .materialization_bundle_refs
+        .iter()
+        .chain(&suite.workload_refs)
+        .all(|value| super::model::valid_content_ref(value));
+    if !has_expected_fixtures || !has_valid_fixture_refs {
         blockers.push(alloc::format!(
             "{} performance suite fixture identities are stale or malformed",
             expected.lane.as_str()
         ));
     }
-    if suite.host_class_ref != HOST_CLASS_REF
-        || suite.resource_envelope_ref != RESOURCE_ENVELOPE_REF
-        || suite.engine_cohort_ref != ENGINE_COHORT_REF
-        || suite.engine_artifact_ref != ENGINE_ARTIFACT_REF
-        || suite.runner_artifact_ref != RUNNER_ARTIFACT_REF
-    {
+    let has_expected_environment = [
+        (suite.host_class_ref.as_str(), HOST_CLASS_REF),
+        (suite.resource_envelope_ref.as_str(), RESOURCE_ENVELOPE_REF),
+        (suite.engine_cohort_ref.as_str(), ENGINE_COHORT_REF),
+        (suite.engine_artifact_ref.as_str(), ENGINE_ARTIFACT_REF),
+        (suite.runner_artifact_ref.as_str(), RUNNER_ARTIFACT_REF),
+    ]
+    .into_iter()
+    .all(|(actual, expected_ref)| actual == expected_ref);
+    if !has_expected_environment {
         blockers.push(alloc::format!("{} performance suite environment identity is stale", expected.lane.as_str()));
     }
     if suite.phases != super::model::Phase::ALL {
@@ -211,12 +222,12 @@ fn validate_suite(
             .push(alloc::format!("{} performance suite collapses or changes required phases", expected.lane.as_str()));
     }
     let expected_samples = suite.sampling.expected_samples_per_phase();
-    if suite.sampling.processes != expected.processes
-        || suite.sampling.iterations_per_process != expected.iterations
-        || expected_samples.as_ref().ok() != Some(&suite.sampling.min_samples_per_phase)
-        || suite.sampling.max_samples_per_phase != expected.max_samples
-        || suite.sampling.max_samples_per_phase < suite.sampling.min_samples_per_phase
-    {
+    let has_expected_counts =
+        suite.sampling.processes == expected.processes && suite.sampling.iterations_per_process == expected.iterations;
+    let has_expected_sample_bounds = expected_samples.as_ref().ok() == Some(&suite.sampling.min_samples_per_phase)
+        && suite.sampling.max_samples_per_phase == expected.max_samples
+        && suite.sampling.max_samples_per_phase >= suite.sampling.min_samples_per_phase;
+    if !has_expected_counts || !has_expected_sample_bounds {
         blockers.push(alloc::format!("{} performance suite sampling plan is unsupported", expected.lane.as_str()));
     }
     blockers

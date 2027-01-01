@@ -130,11 +130,12 @@ pub(super) fn parsed_ref(value: &PackedValue) -> String {
 
 /// The identity the specific reader of the record's kind reports.
 pub(super) fn typed_ref(value: &PackedValue) -> String {
-    let label = match value {
-        PackedValue::Record(record) => record.label.as_symbol().unwrap_or_default().to_string(),
-        _ => String::new(),
+    let label = if let PackedValue::Record(record) = value {
+        record.label.as_symbol().unwrap_or_default()
+    } else {
+        ""
     };
-    match label.as_str() {
+    match label {
         "service-manifest-v1" => parse_service_manifest(value).map(|record| record.manifest_ref),
         "service-demand-v1" => parse_service_demand(value).map(|record| record.demand_ref),
         "service-status-v1" => parse_service_status(value).map(|record| record.status_ref),

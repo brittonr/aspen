@@ -46,17 +46,15 @@ fn compile_choice(choice: &crate::manifest::ProtocolChoiceInput, registries: &Pr
 }
 
 fn compile_script(steps: &[crate::manifest::ProtocolCommInput], registries: &ProtocolRegistries) -> Result<Global> {
-    let mut global = Global::End;
-    for step in steps.iter().rev() {
-        global = Global::Comm {
+    steps.iter().rev().try_fold(Global::End, |next, step| {
+        Ok(Global::Comm {
             from: crate::manifest::registry_id(&registries.roles, &step.from_role, "comm from role")?,
             to: crate::manifest::registry_id(&registries.roles, &step.to_role, "comm to role")?,
             label: crate::manifest::registry_id(&registries.labels, &step.label, "comm label")?,
             payload_tag: crate::manifest::registry_id(&registries.payloads, &step.payload_tag, "comm payload tag")?,
-            next: Box::new(global),
-        };
-    }
-    Ok(global)
+            next: Box::new(next),
+        })
+    })
 }
 
 /// Compiles `global`, projects it onto every registered role, and lowers each projection to its

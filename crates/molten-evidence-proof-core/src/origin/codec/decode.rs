@@ -201,22 +201,23 @@ fn record_build_params_sequence(
     value: &molten_preserves_core::model::PackedValue,
     tag: &str,
 ) -> Result<Vec<BuildParam>> {
-    let items = tagged_items(value, tag, crate::origin::MAX_BUILD_PARAMS)?;
-    let mut params = Vec::with_capacity(items.len());
-    for item in items {
-        let fields = crate::packed::fields(item, "build-param", 2)
-            .ok_or_else(|| EvidenceError::invalid(format!("{tag} item must be <build-param key value>")))?;
-        let key = fields[0]
-            .as_str()
-            .ok_or_else(|| EvidenceError::invalid(format!("{tag} build param key must be a string")))?;
-        let value = fields[1]
-            .as_str()
-            .ok_or_else(|| EvidenceError::invalid(format!("{tag} build param value must be a string")))?;
-        params.push(BuildParam {
-            key: key.to_owned(),
-            value: value.to_owned(),
-        });
-    }
+    let params = tagged_items(value, tag, crate::origin::MAX_BUILD_PARAMS)?
+        .iter()
+        .map(|item| {
+            let fields = crate::packed::fields(item, "build-param", 2)
+                .ok_or_else(|| EvidenceError::invalid(format!("{tag} item must be <build-param key value>")))?;
+            let key = fields[0]
+                .as_str()
+                .ok_or_else(|| EvidenceError::invalid(format!("{tag} build param key must be a string")))?;
+            let value = fields[1]
+                .as_str()
+                .ok_or_else(|| EvidenceError::invalid(format!("{tag} build param value must be a string")))?;
+            Ok(BuildParam {
+                key: key.to_owned(),
+                value: value.to_owned(),
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
     validate_build_params(&params)?;
     Ok(params)
 }

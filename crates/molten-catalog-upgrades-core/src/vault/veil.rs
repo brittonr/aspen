@@ -85,7 +85,7 @@ pub fn contains_secret_marker(value: &PackedValue) -> Result<bool> {
 fn redaction_reason(first_sensitive_marker: Option<String>) -> String {
     match first_sensitive_marker {
         Some(marker) if matches!(marker.as_str(), "credential" | "private" | "encrypted-ref") => marker,
-        _ => "secret".to_string(),
+        Some(_) | None => "secret".to_string(),
     }
 }
 

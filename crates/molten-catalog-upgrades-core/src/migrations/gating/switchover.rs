@@ -126,17 +126,17 @@ where
 /// gates readiness and diagnoses without a check of its own.
 fn readiness_outcome(conditions: &[(&'static str, bool, &str)]) -> crate::failure::Result<TaskOutcome> {
     let is_ready = conditions.iter().all(|(_, holds, _)| *holds);
-    let mut diagnostics = Vec::new();
-    for (_, holds, diagnostic) in conditions {
-        if !holds {
-            codec::push(
-                &mut diagnostics,
-                diagnostic.to_string(),
-                MAX_UPGRADE_DIAGNOSTICS,
-                "upgrade cutover diagnostics",
-            )?;
-        }
-    }
+    let failed_count = conditions.iter().filter(|(_, holds, _)| !holds).count();
+    molten_preserves_core::bounded::ensure_count_at_most(
+        failed_count,
+        MAX_UPGRADE_DIAGNOSTICS,
+        "upgrade cutover diagnostics",
+    )?;
+    let diagnostics: Vec<String> = conditions
+        .iter()
+        .filter(|(_, holds, _)| !holds)
+        .map(|(_, _, diagnostic)| (*diagnostic).to_string())
+        .collect();
     let mut checks: Vec<_> = conditions
         .iter()
         .filter(|(name, _, _)| !name.is_empty())

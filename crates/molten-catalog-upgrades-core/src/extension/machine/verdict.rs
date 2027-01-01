@@ -35,12 +35,13 @@ struct DecisionRecord<'a> {
 }
 
 fn guard_refs(snapshot: &GuardSnapshot<'_>) -> Result<Vec<String>> {
-    let mut refs = Vec::with_capacity(snapshot.refs.len());
+    let mut count = 0_usize;
     for reference in snapshot.refs.into_iter().flatten() {
         rule::reference(reference, "plugin lifecycle FSM guard ref")?;
-        refs.push_limited(reference.to_owned(), MAX_PLUGIN_REFS, "plugin lifecycle FSM guard refs")?;
+        count = count.saturating_add(1);
+        ensure_count_at_most(count, MAX_PLUGIN_REFS, "plugin lifecycle FSM guard refs")?;
     }
-    Ok(refs)
+    Ok(snapshot.refs.into_iter().flatten().map(str::to_owned).collect())
 }
 
 fn decision_value(input: &DecisionRecord<'_>) -> Result<PackedValue> {

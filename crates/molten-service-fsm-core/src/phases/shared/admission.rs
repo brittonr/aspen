@@ -94,11 +94,12 @@ fn demand_diagnostics(input: &ServiceDemandEvaluationInput<'_>) -> Vec<String> {
         (input.resource_refs, "service start requires resource evidence"),
         (input.evidence_refs, "service start requires lifecycle evidence"),
     ];
-    for (refs, diagnostic) in evidence {
-        if refs.is_empty() {
-            diagnostics.push(diagnostic.to_owned());
-        }
-    }
+    diagnostics.extend(
+        evidence
+            .into_iter()
+            .filter(|(refs, _)| refs.is_empty())
+            .map(|(_, diagnostic)| diagnostic.to_owned()),
+    );
     diagnostics
 }
 

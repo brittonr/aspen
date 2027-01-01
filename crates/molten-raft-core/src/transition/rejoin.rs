@@ -227,12 +227,11 @@ fn receive(transition: &mut MessagePlan<'_>, from: String, message: Message) -> 
     let Some(observation) = round.peers.get_mut(&from) else {
         return Ok(());
     };
-    if observation.observation_ref != observation_ref
-        || observation.current_term != term
-        || observation.commit_index != commit_index
+    let has_identity_mismatch = observation.observation_ref != observation_ref || observation.current_term != term;
+    let has_extent_mismatch = observation.commit_index != commit_index
         || observation.last_log_index != last_log_index
-        || observation.snapshot != snapshot
-    {
+        || observation.snapshot != snapshot;
+    if has_identity_mismatch || has_extent_mismatch {
         round.peers.remove(&from);
         transition.effects.push(query(&transition.next, from, INITIAL_LOG_INDEX)?);
         return Ok(());

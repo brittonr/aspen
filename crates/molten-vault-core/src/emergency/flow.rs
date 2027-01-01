@@ -209,11 +209,11 @@ impl BreakGlassLocalRecoveryMachine {
                 "console recovery challenge has expired",
             )));
         }
-        if challenge.key_id != req.key_id
-            || challenge.local_console_tty != req.local_console_tty
-            || challenge.node_id != self.anchor.node_id
-            || challenge.generation != self.anchor.generation
-        {
+        let has_console_mismatch =
+            challenge.key_id != req.key_id || challenge.local_console_tty != req.local_console_tty;
+        let has_anchor_mismatch =
+            challenge.node_id != self.anchor.node_id || challenge.generation != self.anchor.generation;
+        if has_console_mismatch || has_anchor_mismatch {
             return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                 "console recovery challenge binding mismatch",
             )));

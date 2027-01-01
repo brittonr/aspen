@@ -150,14 +150,7 @@ where F: FnOnce(&Register) -> Result<alloc::string::String, Issue> {
     if profile.values.is_empty() || profile.values.len() > 256 || !unique(&profile.values) {
         return Err(Issue::Values);
     }
-    if profile.clients.is_empty()
-        || profile.clients.len() > 64
-        || !unique(&profile.clients)
-        || profile.clients.iter().any(|value| !bounded_name(value))
-        || profile.endpoints.is_empty()
-        || profile.endpoints.len() > MAX_ENDPOINTS
-        || !unique(&profile.endpoints)
-        || profile.endpoints.iter().any(|value| !bounded_name(value))
+    if !is_valid_participant_list(&profile.clients, 64) || !is_valid_participant_list(&profile.endpoints, MAX_ENDPOINTS)
     {
         return Err(Issue::Clients);
     }
@@ -165,12 +158,9 @@ where F: FnOnce(&Register) -> Result<alloc::string::String, Issue> {
     if profile.consistency_model != "register" {
         return Err(Issue::Model);
     }
-    if profile.recovery.timeout_ms == 0
-        || profile.recovery.timeout_ms > MAX_RECOVERY_TIMEOUT_MS
-        || profile.recovery.stable_membership_observations == 0
-        || profile.recovery.stable_membership_observations > 1_024
-        || !profile.recovery.require_all_endpoint_reads
-    {
+    let is_timeout_valid = (1..=MAX_RECOVERY_TIMEOUT_MS).contains(&profile.recovery.timeout_ms);
+    let is_stability_valid = (1..=1_024).contains(&profile.recovery.stable_membership_observations);
+    if !is_timeout_valid || !is_stability_valid || !profile.recovery.require_all_endpoint_reads {
         return Err(Issue::Recovery);
     }
     Ok(Admitted {
@@ -179,36 +169,41 @@ where F: FnOnce(&Register) -> Result<alloc::string::String, Issue> {
     })
 }
 
+fn is_valid_participant_list(list: &[alloc::string::String], max_len: usize) -> bool {
+    if list.is_empty() || list.len() > max_len {
+        return false;
+    }
+    unique(list) && list.iter().all(|value| bounded_name(value))
+}
+
 fn validate_bounds(profile: &Register) -> Result<(), Issue> {
     let evidence = &profile.evidence;
     let attempts = u64::from(profile.operations).saturating_mul(u64::from(evidence.max_attempts_per_operation));
-    if profile.operations == 0
-        || profile.operations > 4_096
-        || profile.control_operations == 0
-        || profile.control_operations > profile.operations
-        || profile.concurrency == 0
-        || u64::from(profile.concurrency) > profile.clients.len() as u64
-        || profile.read_weight == 0
-        || profile.write_weight == 0
-        || profile.read_weight.checked_add(profile.write_weight).is_none()
-        || evidence.max_attempts_per_operation == 0
-        || evidence.max_attempts_per_operation > 16
-        || u64::from(profile.control_operations).saturating_add(profile.endpoints.len() as u64)
-            > u64::from(profile.operations)
-        || u64::from(evidence.max_events) < attempts.saturating_mul(2)
-        || evidence.max_events > MAX_EVIDENCE_EVENTS
-        || u64::from(evidence.max_uncertain) > attempts
-        || evidence.max_bytes == 0
-        || evidence.max_bytes > MAX_EVIDENCE_BYTES
-        || evidence.checker_states == 0
-        || evidence.checker_states > 1_000_000
-        || evidence.checker_branches == 0
-        || evidence.checker_branches > 10_000_000
-        || evidence.checker_memo_bytes == 0
-        || evidence.checker_memo_bytes > MAX_CHECKER_MEMO_BYTES
-        || evidence.checker_reductions == 0
-        || evidence.checker_reductions > 1_000_000
-    {
+    let is_operation_count_valid =
+        (1..=4_096).contains(&profile.operations) && (1..=profile.operations).contains(&profile.control_operations);
+    let is_concurrency_valid =
+        profile.concurrency > 0 && u64::from(profile.concurrency) <= profile.clients.len() as u64;
+    let is_weights_valid = profile.read_weight > 0
+        && profile.write_weight > 0
+        && profile.read_weight.checked_add(profile.write_weight).is_some();
+    if !is_operation_count_valid || !is_concurrency_valid || !is_weights_valid {
+        return Err(Issue::Bounds);
+    }
+    let is_attempts_valid = (1..=16).contains(&evidence.max_attempts_per_operation)
+        && u64::from(profile.control_operations).saturating_add(profile.endpoints.len() as u64)
+            <= u64::from(profile.operations);
+    let is_events_valid = u64::from(evidence.max_events) >= attempts.saturating_mul(2)
+        && evidence.max_events <= MAX_EVIDENCE_EVENTS
+        && u64::from(evidence.max_uncertain) <= attempts;
+    let is_bytes_valid = (1..=MAX_EVIDENCE_BYTES).contains(&evidence.max_bytes);
+    if !is_attempts_valid || !is_events_valid || !is_bytes_valid {
+        return Err(Issue::Bounds);
+    }
+    let is_checker_space_valid =
+        (1..=1_000_000).contains(&evidence.checker_states) && (1..=10_000_000).contains(&evidence.checker_branches);
+    let is_checker_budget_valid = (1..=MAX_CHECKER_MEMO_BYTES).contains(&evidence.checker_memo_bytes)
+        && (1..=1_000_000).contains(&evidence.checker_reductions);
+    if !is_checker_space_valid || !is_checker_budget_valid {
         return Err(Issue::Bounds);
     }
     Ok(())

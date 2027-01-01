@@ -22,12 +22,11 @@ pub(super) struct CrossIsaChaosSim {
 
 impl CrossIsaChaosSim {
     pub(super) fn new(config: super::super::types::CrossIsaFleetConfig) -> Self {
-        let mut nodes = Vec::with_capacity(super::super::types::HETEROGENEOUS_FLEET_5.len());
-        let mut node_arches = Vec::with_capacity(super::super::types::HETEROGENEOUS_FLEET_5.len());
-        for (name, arch) in super::super::types::HETEROGENEOUS_FLEET_5 {
-            nodes.push(super::super::journal::SimNode::new(name.to_string()));
-            node_arches.push(arch);
-        }
+        let nodes = super::super::types::HETEROGENEOUS_FLEET_5
+            .iter()
+            .map(|(name, _)| super::super::journal::SimNode::new((*name).to_string()))
+            .collect();
+        let node_arches = super::super::types::HETEROGENEOUS_FLEET_5.iter().map(|(_, arch)| *arch).collect();
         Self {
             config,
             rng: super::super::types::SplitMix64::new(config.seed),

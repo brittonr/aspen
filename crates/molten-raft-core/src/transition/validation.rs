@@ -109,12 +109,12 @@ fn validate_pending_reads(state: &ReplicaState) -> crate::denial::Result<()> {
     }
     for (request_ref, pending) in &state.pending_reads {
         validate_content_ref(request_ref, "Raft pending read ref")?;
-        if request_ref != &pending.request_ref
+        let has_header_mismatch = request_ref != &pending.request_ref
             || pending.term != state.current_term
-            || pending.required_index > state.commit_index
-            || !pending.acknowledgements.contains(&state.node_id)
-            || pending.acknowledgements.iter().any(|node_id| !state.membership.voters.contains(node_id))
-        {
+            || pending.required_index > state.commit_index;
+        let has_ack_mismatch = !pending.acknowledgements.contains(&state.node_id)
+            || pending.acknowledgements.iter().any(|node_id| !state.membership.voters.contains(node_id));
+        if has_header_mismatch || has_ack_mismatch {
             return Err(crate::denial::ReplicaError::Denied("Raft pending read state is inconsistent"));
         }
     }
@@ -143,11 +143,10 @@ fn validate_snapshot(
         }
         RaftEngineProfile::Dynamic => true,
     };
-    if snapshot.group_binding_ref != state.profile.group_binding_ref
+    let has_binding_mismatch = snapshot.group_binding_ref != state.profile.group_binding_ref
         || !is_membership_bound
-        || snapshot.fencing_epoch != state.profile.fencing_epoch
-        || snapshot.snapshot_ref != support::snapshot_ref(snapshot, identity)?
-    {
+        || snapshot.fencing_epoch != state.profile.fencing_epoch;
+    if has_binding_mismatch || snapshot.snapshot_ref != support::snapshot_ref(snapshot, identity)? {
         return Err(crate::denial::ReplicaError::Denied("Raft snapshot binding or identity mismatch"));
     }
     validate_snapshot_requests(snapshot, state.profile.request_retention_entries)?;

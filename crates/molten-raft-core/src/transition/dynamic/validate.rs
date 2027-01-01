@@ -35,17 +35,21 @@ pub(in crate::transition) fn validate_dynamic_state(state: &ReplicaState) -> cra
     validate_dynamic_snapshot_boundary(state, dynamic.snapshot_boundary())
 }
 
+fn snapshot_matches_boundary(snapshot: &ReplicaSnapshot, boundary: &crate::reconfig::SnapshotConfigBoundary) -> bool {
+    let has_same_position = snapshot.last_included_index == boundary.last_included_index
+        && snapshot.last_included_term == boundary.last_included_term;
+    let has_same_config =
+        snapshot.config_epoch == boundary.config.config_epoch && snapshot.membership_ref == boundary.config.config_ref;
+    has_same_position && has_same_config
+}
+
 fn validate_dynamic_snapshot_boundary(
     state: &ReplicaState,
     boundary: &crate::reconfig::SnapshotConfigBoundary,
 ) -> crate::denial::Result<()> {
     match &state.snapshot {
         Some(snapshot) => {
-            if snapshot.last_included_index != boundary.last_included_index
-                || snapshot.last_included_term != boundary.last_included_term
-                || snapshot.config_epoch != boundary.config.config_epoch
-                || snapshot.membership_ref != boundary.config.config_ref
-            {
+            if !snapshot_matches_boundary(snapshot, boundary) {
                 return Err(crate::denial::ReplicaError::Denied(
                     "dynamic Raft snapshot disagrees with SnapshotConfigBoundary",
                 ));
@@ -142,11 +146,7 @@ fn validate_install_snapshot_config_payload(
             "InstallSnapshot dynamic message requires a SnapshotConfigBoundary",
         ));
     };
-    if boundary.last_included_index != snapshot.last_included_index
-        || boundary.last_included_term != snapshot.last_included_term
-        || boundary.config.config_epoch != snapshot.config_epoch
-        || boundary.config.config_ref != snapshot.membership_ref
-    {
+    if !snapshot_matches_boundary(snapshot, boundary) {
         return Err(crate::denial::ReplicaError::Denied(
             "InstallSnapshot SnapshotConfigBoundary disagrees with snapshot header",
         ));

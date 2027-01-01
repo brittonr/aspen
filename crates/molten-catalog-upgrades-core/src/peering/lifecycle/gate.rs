@@ -94,13 +94,12 @@ pub(super) fn transition_guard_refs(input: TransitionView<'_>) -> Result<Vec<Str
         input.required_recovery_ref,
         input.revocation_ref,
     ];
-    let mut guard_refs = Vec::with_capacity(refs.len());
     for reference in refs.into_iter().flatten() {
         validate_ref(reference)?;
-        guard_refs.push(reference.to_string());
     }
-    ensure_count_at_most(guard_refs.len(), MAX_PEER_SESSION_GUARD_REFS, "peer session guard refs")?;
-    Ok(guard_refs)
+    let count = refs.into_iter().flatten().count();
+    ensure_count_at_most(count, MAX_PEER_SESSION_GUARD_REFS, "peer session guard refs")?;
+    Ok(refs.into_iter().flatten().cloned().collect())
 }
 
 fn transition_allowed(prior: StateKind, event: EventKind, target: StateKind) -> bool {

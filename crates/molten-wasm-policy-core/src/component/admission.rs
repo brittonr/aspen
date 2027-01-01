@@ -237,12 +237,15 @@ fn validate_imports(
         }
         let grant = matching[0];
         used_grants.push(grant.import.clone());
-        if grant.capability.trim().is_empty()
-            || !super::model::valid_content_ref(&grant.policy_ref)
-            || !super::model::valid_content_ref(&grant.authority_ref)
-            || !super::model::valid_content_ref(&grant.resource_ref)
-            || !super::model::valid_content_ref(&grant.recorded_effect_ref)
-        {
+        let has_valid_evidence_refs = [
+            &grant.policy_ref,
+            &grant.authority_ref,
+            &grant.resource_ref,
+            &grant.recorded_effect_ref,
+        ]
+        .into_iter()
+        .all(|reference| super::model::valid_content_ref(reference));
+        if grant.capability.trim().is_empty() || !has_valid_evidence_refs {
             blockers.push(alloc::format!("component import {import} has incomplete capability or evidence bindings"));
             continue;
         }

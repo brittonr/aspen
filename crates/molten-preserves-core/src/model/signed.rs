@@ -49,7 +49,7 @@ impl PackedInteger {
         }
         let magnitude = match self.0.split_first() {
             Some((0, rest)) => rest,
-            _ => self.0.as_slice(),
+            Some(_) | None => self.0.as_slice(),
         };
         if magnitude.len() > I128_WIDTH {
             return None;

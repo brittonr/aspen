@@ -167,11 +167,15 @@ pub(super) fn validate_authority(
             "UCAN authority grant is revoked or expired",
         ));
     }
-    if !crate::refs::valid_content_ref(&authority.policy_ref)
-        || !crate::refs::valid_content_ref(&authority.ucan_token_ref)
-        || !crate::refs::valid_content_ref(&authority.holder_signature_ref)
-        || !crate::refs::valid_content_ref(&authority.nonce_ref)
-    {
+    let has_valid_authority_refs = [
+        &authority.policy_ref,
+        &authority.ucan_token_ref,
+        &authority.holder_signature_ref,
+        &authority.nonce_ref,
+    ]
+    .into_iter()
+    .all(|reference| crate::refs::valid_content_ref(reference));
+    if !has_valid_authority_refs {
         return Err(super::build_denial_receipt(
             crate::witrpc::model::DenialClass::InvalidEvidenceRef,
             "authority binding requires canonical blake3 refs for policy, token, holder signature, and nonce",

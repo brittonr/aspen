@@ -72,11 +72,10 @@ pub fn validate_ref_name(ref_name: &str) -> Result<(), super::VcsModelError> {
 
 /// Validates a generic single or scoped identifier (workspace id, agent id, actor id, cob type/id).
 pub fn validate_identifier(kind: &str, value: &str) -> Result<(), super::VcsModelError> {
-    if value.is_empty()
-        || value.len() > super::MAX_IDENTIFIER_BYTES
-        || value.contains("..")
-        || !value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b':' | b'/'))
-    {
+    let has_invalid_length = value.is_empty() || value.len() > super::MAX_IDENTIFIER_BYTES;
+    let has_invalid_chars = value.contains("..")
+        || !value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b':' | b'/'));
+    if has_invalid_length || has_invalid_chars {
         return Err(super::VcsModelError::InvalidIdentifier {
             kind: kind.to_string(),
             value: value.to_string(),
@@ -92,24 +91,19 @@ pub fn validate_identifier(kind: &str, value: &str) -> Result<(), super::VcsMode
 }
 
 fn validate_hierarchical_identifier(kind: &str, value: &str) -> Result<(), super::VcsModelError> {
-    if value.is_empty()
-        || value.len() > super::MAX_IDENTIFIER_BYTES
-        || value.starts_with('/')
-        || value.ends_with('/')
-        || value.contains("//")
-    {
+    let has_invalid_length = value.is_empty() || value.len() > super::MAX_IDENTIFIER_BYTES;
+    let has_invalid_slashes = value.starts_with('/') || value.ends_with('/') || value.contains("//");
+    if has_invalid_length || has_invalid_slashes {
         return Err(super::VcsModelError::InvalidIdentifier {
             kind: kind.to_string(),
             value: value.to_string(),
         });
     }
     for segment in value.split('/') {
-        if segment.is_empty()
-            || segment == "."
-            || segment == ".."
-            || segment.starts_with('.')
-            || !segment.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'+'))
-        {
+        let has_invalid_prefix = segment.is_empty() || segment.starts_with('.');
+        let has_valid_chars =
+            segment.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'+'));
+        if has_invalid_prefix || !has_valid_chars {
             return Err(super::VcsModelError::InvalidIdentifier {
                 kind: kind.to_string(),
                 value: value.to_string(),

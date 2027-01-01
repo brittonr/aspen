@@ -130,35 +130,37 @@ fn project_fleet_capability_matrix_with_slot_limit(
     let (latest_by_slot, rejected_receipts, unmapped_receipt_blake3s) =
         collect_latest_matrix_slots(receipts, trusted_pubkeys, max_slots);
 
-    let mut rows = alloc::vec::Vec::with_capacity(crate::rising_tide::RISING_TIDE_REPOS.len());
-    for repo in crate::rising_tide::RISING_TIDE_REPOS {
-        let mut cells: alloc::collections::BTreeMap<super::MatrixColumn, super::MatrixCell> =
-            crate::rising_tide::RisingTideProvenanceClass::ALL
-                .into_iter()
-                .map(|class| {
-                    let matching: alloc::vec::Vec<(&str, &crate::rising_tide::RisingTideReceipt)> = latest_by_slot
-                        .iter()
-                        .filter(|((slot_repo, slot_class, _), _)| *slot_repo == repo && *slot_class == class)
-                        .map(|(_, (id, receipt))| (id.as_str(), *receipt))
-                        .collect();
-                    let cell = super::cells::build_provenance_cell(
-                        &matching,
-                        expected_repo_revs,
-                        expected_host_gens,
-                        now_unix_secs,
-                    );
-                    (super::MatrixColumn::from_provenance(class), cell)
-                })
-                .collect();
-        let promotion_cell = super::cells::build_world_promotion_cell(&cells);
-        cells.insert(super::MatrixColumn::WorldPromotion, promotion_cell);
+    let rows = crate::rising_tide::RISING_TIDE_REPOS
+        .into_iter()
+        .map(|repo| {
+            let mut cells: alloc::collections::BTreeMap<super::MatrixColumn, super::MatrixCell> =
+                crate::rising_tide::RisingTideProvenanceClass::ALL
+                    .into_iter()
+                    .map(|class| {
+                        let matching: alloc::vec::Vec<(&str, &crate::rising_tide::RisingTideReceipt)> = latest_by_slot
+                            .iter()
+                            .filter(|((slot_repo, slot_class, _), _)| *slot_repo == repo && *slot_class == class)
+                            .map(|(_, (id, receipt))| (id.as_str(), *receipt))
+                            .collect();
+                        let cell = super::cells::build_provenance_cell(
+                            &matching,
+                            expected_repo_revs,
+                            expected_host_gens,
+                            now_unix_secs,
+                        );
+                        (super::MatrixColumn::from_provenance(class), cell)
+                    })
+                    .collect();
+            let promotion_cell = super::cells::build_world_promotion_cell(&cells);
+            cells.insert(super::MatrixColumn::WorldPromotion, promotion_cell);
 
-        rows.push(super::RepoCapabilityRow {
-            repo: alloc::string::String::from(repo),
-            expected_git_rev: expected_repo_revs.get(repo).cloned(),
-            cells,
-        });
-    }
+            super::RepoCapabilityRow {
+                repo: alloc::string::String::from(repo),
+                expected_git_rev: expected_repo_revs.get(repo).cloned(),
+                cells,
+            }
+        })
+        .collect();
 
     super::FleetCapabilityMatrix {
         schema: alloc::string::String::from(crate::rising_tide::RISING_TIDE_MATRIX_SCHEMA),

@@ -50,24 +50,28 @@ pub(super) fn removal_targets_protected_rescue(removal: &str) -> bool {
     })
 }
 
+const fn is_valid_containment_text(text: &str) -> bool {
+    !text.is_empty() && (text.len() as u64) <= super::allowlist::MAX_CONTAINMENT_TEXT_BYTES
+}
+
 pub(super) fn validate_observation_bounds(
     obs: &super::model::EbpfContainmentObservation,
 ) -> Result<(), super::model::ContainmentPolicyError> {
-    if !is_canonical_blake3_ref(&obs.window_ref)
-        || obs.unit_name.is_empty()
-        || (obs.unit_name.len() as u64) > super::allowlist::MAX_CONTAINMENT_TEXT_BYTES
-        || obs.cgroup_path.is_empty()
-        || (obs.cgroup_path.len() as u64) > super::allowlist::MAX_CONTAINMENT_TEXT_BYTES
-        || obs.executable_path.is_empty()
-        || (obs.executable_path.len() as u64) > super::allowlist::MAX_CONTAINMENT_TEXT_BYTES
-    {
+    let has_valid_texts = is_valid_containment_text(&obs.unit_name)
+        && is_valid_containment_text(&obs.cgroup_path)
+        && is_valid_containment_text(&obs.executable_path);
+    if !is_canonical_blake3_ref(&obs.window_ref) || !has_valid_texts {
         return Err(super::model::ContainmentPolicyError::InvalidObservationRef);
     }
-    if (obs.active_lease_refs.len() as u64) > super::allowlist::MAX_CONTAINMENT_REFS
-        || (obs.active_session_refs.len() as u64) > super::allowlist::MAX_CONTAINMENT_REFS
-        || (obs.active_stream_refs.len() as u64) > super::allowlist::MAX_CONTAINMENT_REFS
-        || (obs.active_assertion_refs.len() as u64) > super::allowlist::MAX_CONTAINMENT_REFS
-    {
+    let exceeds_ref_limit = [
+        obs.active_lease_refs.len(),
+        obs.active_session_refs.len(),
+        obs.active_stream_refs.len(),
+        obs.active_assertion_refs.len(),
+    ]
+    .into_iter()
+    .any(|len| (len as u64) > super::allowlist::MAX_CONTAINMENT_REFS);
+    if exceeds_ref_limit {
         return Err(super::model::ContainmentPolicyError::ObservationCollectionLimitExceeded);
     }
     Ok(())
@@ -139,12 +143,9 @@ pub(super) fn is_clean_immutable_store_path(path: &str, required_prefix: &str) -
     let Some(rest) = path.strip_prefix(required_prefix) else {
         return false;
     };
-    if rest.is_empty()
-        || (path.len() as u64) > super::allowlist::MAX_CONTAINMENT_TEXT_BYTES
-        || path.contains("//")
-        || path.contains('\0')
-        || path.bytes().any(|b| b.is_ascii_control())
-    {
+    let has_invalid_length = rest.is_empty() || (path.len() as u64) > super::allowlist::MAX_CONTAINMENT_TEXT_BYTES;
+    let has_forbidden_bytes = path.contains("//") || path.contains('\0') || path.bytes().any(|b| b.is_ascii_control());
+    if has_invalid_length || has_forbidden_bytes {
         return false;
     }
     let mut has_store_entry = false;

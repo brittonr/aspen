@@ -214,7 +214,10 @@ impl Envelope<'_> {
         let mut refs = Vec::new();
         molten_preserves_core::bounded::push(&mut refs, self.request_ref.to_string(), MAX_REFS, label)?;
         molten_preserves_core::bounded::push(&mut refs, response_ref.to_string(), MAX_REFS, label)?;
-        for reference in self.result_ref.into_iter().chain(self.catalog_receipt_ref) {
+        if let Some(reference) = self.result_ref {
+            molten_preserves_core::bounded::push(&mut refs, reference.to_string(), MAX_REFS, label)?;
+        }
+        if let Some(reference) = self.catalog_receipt_ref {
             molten_preserves_core::bounded::push(&mut refs, reference.to_string(), MAX_REFS, label)?;
         }
         Ok(refs)

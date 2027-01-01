@@ -222,13 +222,15 @@ fn cleanup_targets(owned_state: &ServiceOwnedState) -> Result<Vec<CleanupTarget>
         .try_fold(0_usize, |total, (_, refs)| total.checked_add(refs.len()))
         .ok_or_else(|| denied("service cleanup target count overflow"))?;
     ensure_count_at_most(total, "service cleanup targets")?;
-    let mut targets = BTreeSet::new();
-    for (kind, refs) in groups {
-        targets.extend(refs.iter().map(|target_ref| CleanupTarget {
-            kind: kind.to_string(),
-            target_ref: target_ref.clone(),
-        }));
-    }
+    let targets: BTreeSet<CleanupTarget> = groups
+        .into_iter()
+        .flat_map(|(kind, refs)| {
+            refs.iter().map(move |target_ref| CleanupTarget {
+                kind: kind.to_string(),
+                target_ref: target_ref.clone(),
+            })
+        })
+        .collect();
     Ok(targets.into_iter().collect())
 }
 

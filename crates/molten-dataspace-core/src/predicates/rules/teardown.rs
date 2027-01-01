@@ -145,11 +145,12 @@ fn validate_revocation_cleanup(state: &RuntimeRevocationCleanupState) -> Vec<Str
         (&state.remaining_pending_call_refs, "revoked-pending-call-not-cleaned"),
         (&state.remaining_child_refs, "revoked-child-ref-not-cleaned"),
     ];
-    for (refs, diagnostic) in leaks {
-        if has_revoked_intersection(&revoked_refs, refs) {
-            diagnostics.push(diagnostic.to_string());
-        }
-    }
+    diagnostics.extend(
+        leaks
+            .into_iter()
+            .filter(|(refs, _)| has_revoked_intersection(&revoked_refs, refs))
+            .map(|(_, diagnostic)| diagnostic.to_string()),
+    );
     normalized(diagnostics)
 }
 
@@ -178,10 +179,12 @@ fn validate_vat_rollback_cleanup(state: &RuntimeVatRollbackCleanupState) -> Vec<
         diagnostics.push("vat-rollback-final-snapshot-changed".to_string());
     }
     let rolled_back_refs = string_set(&state.rolled_back_refs);
-    for (refs, _, leak) in lists.into_iter().skip(1) {
-        if has_revoked_intersection(&rolled_back_refs, refs) {
-            diagnostics.push(leak.to_string());
-        }
-    }
+    diagnostics.extend(
+        lists
+            .into_iter()
+            .skip(1)
+            .filter(|(refs, _, _)| has_revoked_intersection(&rolled_back_refs, refs))
+            .map(|(_, _, leak)| leak.to_string()),
+    );
     normalized(diagnostics)
 }

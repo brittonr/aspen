@@ -93,11 +93,13 @@ fn incoming_counts(edges: &[(u64, u64)], node_count: usize) -> Result<Vec<usize>
 /// Each node's sorted, distinct dependency indices.
 pub(super) fn dependency_index_map(mapping: &GraphIndex) -> Result<alloc::collections::BTreeMap<String, Vec<u64>>> {
     let counts = incoming_counts(&mapping.edges, mapping.node_ids.len())?;
-    let mut dependency_indices = alloc::collections::BTreeMap::new();
-    for (node_id, count) in mapping.node_ids.iter().zip(counts) {
-        let entry = (node_id.clone(), Vec::with_capacity(count));
-        insert_bounded(&mut dependency_indices, entry, MAX_JOB_NODES, "trellis dependency index")?;
-    }
+    ensure_count_at_most(mapping.node_ids.len(), MAX_JOB_NODES, "trellis dependency index")?;
+    let mut dependency_indices: alloc::collections::BTreeMap<String, Vec<u64>> = mapping
+        .node_ids
+        .iter()
+        .zip(counts)
+        .map(|(node_id, count)| (node_id.clone(), Vec::with_capacity(count)))
+        .collect();
     for (from, to) in &mapping.edges {
         let to_node = node_at(&mapping.node_ids, *to)
             .ok_or_else(|| JobDagError::rejected(format!("trellis dependency index {to} outside node set")))?;

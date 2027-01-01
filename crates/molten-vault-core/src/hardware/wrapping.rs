@@ -170,12 +170,9 @@ pub fn seal_bound_signer(
 }
 
 fn validate_meta_field(field: &str, value: &str) -> core::result::Result<(), crate::identity::SecretError> {
-    if value.is_empty()
-        || value.len() > MAX_SIGNER_META_BYTES
-        || !value.is_ascii()
-        || value.trim() != value
-        || value.bytes().any(|b| b.is_ascii_control())
-    {
+    let has_invalid_length = value.is_empty() || value.len() > MAX_SIGNER_META_BYTES;
+    let has_invalid_chars = !value.is_ascii() || value.trim() != value || value.bytes().any(|b| b.is_ascii_control());
+    if has_invalid_length || has_invalid_chars {
         return Err(crate::identity::SecretError::validation(alloc::format!(
             "{field} must be non-empty bounded trimmed ASCII"
         )));

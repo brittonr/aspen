@@ -97,9 +97,8 @@ pub fn split_kek(
             }
         }
 
-        for share_pos in 0..n_usize {
-            let x = u8::try_from(share_pos.saturating_add(1))
-                .map_err(|_| ThresholdError::InvalidParameters(alloc::string::String::from("share index overflow")))?;
+        for x in 1..=total_n {
+            let share_pos = usize::from(x.saturating_sub(1));
             let y = field::eval_polynomial(&coeffs, x);
             if let Some(share_buf) = payloads.get_mut(share_pos)
                 && let Some(slot) = share_buf.get_mut(byte_idx)
@@ -110,19 +109,18 @@ pub fn split_kek(
         zeroize::Zeroize::zeroize(coeffs.as_mut_slice());
     }
 
-    let mut shares = alloc::vec::Vec::with_capacity(n_usize);
-    for (share_pos, payload) in payloads.iter().enumerate() {
-        let index = u8::try_from(share_pos.saturating_add(1))
-            .map_err(|_| ThresholdError::InvalidParameters(alloc::string::String::from("share index overflow")))?;
-        shares.push(KekShare {
-            schema: alloc::string::String::from(KEK_SHARE_SCHEMA),
+    let schema = alloc::string::String::from(KEK_SHARE_SCHEMA);
+    let shares: alloc::vec::Vec<KekShare> = (1..=total_n)
+        .zip(payloads.iter())
+        .map(|(index, payload)| KekShare {
+            schema: schema.clone(),
             index,
             threshold_k,
             total_n,
             payload: *payload,
             commitment_blake3,
-        });
-    }
+        })
+        .collect();
 
     Ok(shares)
 }
@@ -164,9 +162,9 @@ pub fn combine_kek(
                 "shares disagree on commitment_blake3 (shares belong to different KEKs)",
             )));
         }
-        let idx_slot = seen
-            .get_mut(usize::from(share.index))
-            .ok_or_else(|| ThresholdError::InvalidShare(alloc::string::String::from("share index out of range")))?;
+        let Some(idx_slot) = seen.get_mut(usize::from(share.index)) else {
+            return Err(ThresholdError::InvalidShare(alloc::string::String::from("share index out of range")));
+        };
         if *idx_slot {
             return Err(ThresholdError::DuplicateShareIndex(share.index));
         }

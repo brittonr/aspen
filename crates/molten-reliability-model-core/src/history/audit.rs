@@ -44,19 +44,21 @@ where
     let profile = admitted.profile();
     let bounds = &history.profile.bounds;
     let attempts = u64::from(profile.operations).saturating_mul(u64::from(profile.evidence.max_attempts_per_operation));
-    if history.schema_version != 2
+    let has_identity_mismatch = history.schema_version != 2
         || history.workload_profile != admitted.profile_ref()
-        || history.profile.profile_id != admitted.profile_ref()
-        || history.profile.model != "register"
+        || history.profile.profile_id != admitted.profile_ref();
+    let has_model_mismatch = history.profile.model != "register"
         || history.profile.independent_key_decomposition
-        || !crate::profile::is_ref(&history.source_artifact)
-        || bounds.max_operations != attempts
-        || bounds.max_depth != attempts
-        || bounds.max_states != profile.evidence.checker_states
-        || bounds.max_branches != profile.evidence.checker_branches
-        || bounds.max_memo_bytes != profile.evidence.checker_memo_bytes
-        || bounds.max_reductions != profile.evidence.checker_reductions
-    {
+        || !crate::profile::is_ref(&history.source_artifact);
+    let has_operation_bound_mismatch = bounds.max_operations != attempts || bounds.max_depth != attempts;
+    let has_checker_mismatch = bounds.max_states != profile.evidence.checker_states
+        || bounds.max_branches != profile.evidence.checker_branches;
+    let has_resource_mismatch = bounds.max_memo_bytes != profile.evidence.checker_memo_bytes
+        || bounds.max_reductions != profile.evidence.checker_reductions;
+    if has_identity_mismatch || has_model_mismatch || has_operation_bound_mismatch {
+        return Err(super::Issue::Profile);
+    }
+    if has_checker_mismatch || has_resource_mismatch {
         return Err(super::Issue::Profile);
     }
     if history.events.len() as u64 > u64::from(profile.evidence.max_events)
@@ -177,13 +179,13 @@ fn validate_invoke<'a>(
         return Err(super::Issue::Bounds);
     }
     let previous = ordinal.checked_sub(1).map(|previous| super::attempt_id(operation, previous));
-    if invocation.id != &super::attempt_id(operation, ordinal)
-        || invocation.retry_of_attempt != &previous
-        || invocation.process != &operation.process
-        || invocation.object_key != &operation.object_key
-        || invocation.input != &super::operation_input(operation)
-        || invocation.source_artifact != &context.history.source_artifact
-    {
+    let has_attempt_mismatch =
+        invocation.id != &super::attempt_id(operation, ordinal) || invocation.retry_of_attempt != &previous;
+    let has_target_mismatch =
+        invocation.process != &operation.process || invocation.object_key != &operation.object_key;
+    let has_payload_mismatch = invocation.input != &super::operation_input(operation)
+        || invocation.source_artifact != &context.history.source_artifact;
+    if has_attempt_mismatch || has_target_mismatch || has_payload_mismatch {
         return Err(super::Issue::Identity);
     }
     // A retry follows only a completed attempt that did not succeed: an uncertain one, or a definite

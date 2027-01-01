@@ -88,7 +88,7 @@ fn reject_slot(
     receipt_id: &str,
     receipt: &crate::rising_tide::RisingTideReceipt,
     reason: crate::rising_tide::ReceiptRejectionReason,
-    detail: alloc::string::String,
+    detail: alloc::borrow::Cow<'_, str>,
 ) -> crate::rising_tide::RejectedReceipt {
     crate::rising_tide::RejectedReceipt {
         receipt_blake3: alloc::string::String::from(receipt_id),
@@ -96,7 +96,7 @@ fn reject_slot(
         host: receipt.host.clone(),
         provenance_class: receipt.provenance_class,
         reason,
-        detail,
+        detail: detail.into_owned(),
     }
 }
 
@@ -121,10 +121,10 @@ pub(super) fn apply_promotion_slots(
                 receipt_id,
                 receipt,
                 crate::rising_tide::ReceiptRejectionReason::ProvenanceSubstitution,
-                alloc::format!(
+                alloc::borrow::Cow::Owned(alloc::format!(
                     "provenance class `{}` cannot satisfy any required class",
                     receipt.provenance_class.as_str()
-                ),
+                )),
             ));
             continue;
         }
@@ -144,12 +144,12 @@ pub(super) fn apply_promotion_slots(
                     receipt_id,
                     receipt,
                     crate::rising_tide::ReceiptRejectionReason::StatusNotVerified,
-                    alloc::format!(
+                    alloc::borrow::Cow::Owned(alloc::format!(
                         "latest receipt for ({}, {}, {}) has status `failed`; blocks promotion",
                         receipt.repo,
                         receipt.provenance_class.as_str(),
                         receipt.host
-                    ),
+                    )),
                 ));
             }
             crate::rising_tide::RisingTideStatus::NotApplicable => {
@@ -157,7 +157,7 @@ pub(super) fn apply_promotion_slots(
                     receipt_id,
                     receipt,
                     crate::rising_tide::ReceiptRejectionReason::StatusNotVerified,
-                    alloc::string::String::from(
+                    alloc::borrow::Cow::Borrowed(
                         "receipt status is `not_applicable`; only `verified` satisfies world promotion",
                     ),
                 ));

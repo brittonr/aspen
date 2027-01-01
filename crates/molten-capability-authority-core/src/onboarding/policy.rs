@@ -117,25 +117,22 @@ pub fn reject_unsigned_iroh_ticket(raw: &str) -> core::result::Result<(), JoinTo
     if trimmed.starts_with(JOIN_TOKEN_WIRE_PREFIX) {
         return Ok(());
     }
+    const ENDPOINT_PREFIXES: [&str; 4] = ["endpoint", "node", "iroh-endpoint:", "iroh-node:"];
+    const ENDPOINT_MARKERS: [&str; 3] = ["EndpointTicket", "\"endpoint_addr\"", "\"node_addr\""];
+    const BLOB_PREFIXES: [&str; 2] = ["blob", "iroh-blob:"];
+    const BLOB_MARKERS: [&str; 3] = ["BlobTicket", "\"blob_format\"", "\"hash_and_format\""];
+
     let lowered = trimmed.to_ascii_lowercase();
-    if lowered.starts_with("endpoint")
-        || lowered.starts_with("node")
-        || lowered.starts_with("iroh-endpoint:")
-        || lowered.starts_with("iroh-node:")
-        || trimmed.contains("EndpointTicket")
-        || trimmed.contains("\"endpoint_addr\"")
-        || trimmed.contains("\"node_addr\"")
-    {
+    let is_endpoint_ticket = ENDPOINT_PREFIXES.iter().any(|prefix| lowered.starts_with(prefix))
+        || ENDPOINT_MARKERS.iter().any(|marker| trimmed.contains(marker));
+    if is_endpoint_ticket {
         return Err(JoinTokenDenial::UnsignedRoutingTicketRejected {
             ticket_kind: "iroh_tickets::endpoint::EndpointTicket",
         });
     }
-    if lowered.starts_with("blob")
-        || lowered.starts_with("iroh-blob:")
-        || trimmed.contains("BlobTicket")
-        || trimmed.contains("\"blob_format\"")
-        || trimmed.contains("\"hash_and_format\"")
-    {
+    let is_blob_ticket = BLOB_PREFIXES.iter().any(|prefix| lowered.starts_with(prefix))
+        || BLOB_MARKERS.iter().any(|marker| trimmed.contains(marker));
+    if is_blob_ticket {
         return Err(JoinTokenDenial::UnsignedRoutingTicketRejected {
             ticket_kind: "iroh_blobs::ticket::BlobTicket",
         });

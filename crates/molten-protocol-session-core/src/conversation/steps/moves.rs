@@ -61,11 +61,9 @@ fn transition_send(input: Input<'_>) -> Result<Moved> {
     };
     let peer = input.peer.unwrap_or_default();
     let payload_tag = input.payload_tag.unwrap_or_default();
-    if action.direction != "send"
-        || action.peer != peer
-        || action.label != input.label
-        || action.payload_tag != payload_tag
-    {
+    let has_direction_or_peer_mismatch = action.direction != "send" || action.peer != peer;
+    let has_label_or_payload_mismatch = action.label != input.label || action.payload_tag != payload_tag;
+    if has_direction_or_peer_mismatch || has_label_or_payload_mismatch {
         return Ok(denied(
             input,
             format!("{} label={}", super::super::PROTOCOL_TRANSITION_SEND_MISMATCH, action.label),

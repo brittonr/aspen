@@ -100,16 +100,14 @@ fn local_terminal_value(terminal: &ProtocolLocalTerminal) -> Result<Value> {
     }
 }
 
+fn local_branch_value(branch: &ProtocolLocalBranch) -> Result<Value> {
+    let actions = branch.actions.iter().map(local_action_value).collect::<Result<Vec<_>>>()?;
+    Ok(record("branch", vec![string(&branch.label), sequence(actions)]))
+}
+
 fn local_branch_sequence(branches: &[ProtocolLocalBranch]) -> Result<Value> {
     crate::rules::ensure_count_at_most(branches.len(), MAX_PROTOCOL_ITEMS, "protocol local branches")?;
-    let mut values = Vec::with_capacity(branches.len());
-    for branch in branches {
-        let mut actions = Vec::with_capacity(branch.actions.len());
-        for action in &branch.actions {
-            actions.push(local_action_value(action)?);
-        }
-        values.push(record("branch", vec![string(&branch.label), sequence(actions)]));
-    }
+    let values = branches.iter().map(local_branch_value).collect::<Result<Vec<_>>>()?;
     Ok(sequence(values))
 }
 

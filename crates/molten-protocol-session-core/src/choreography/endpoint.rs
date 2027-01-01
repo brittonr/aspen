@@ -107,6 +107,41 @@ fn linear_actions(local: &Local, registries: &ProtocolRegistries) -> Result<Vec<
     }
 }
 
+#[octet::sealed_enum]
+enum PrefixStep<'a> {
+    Action(ProtocolLocalAction, &'a Local),
+    Stop(Tail<'a>),
+}
+
+fn next_prefix_step<'a>(current: &'a Local, registries: &ProtocolRegistries) -> Result<PrefixStep<'a>> {
+    let (direction, peer, label, payload_tag, next) = match current {
+        Local::End => return Ok(PrefixStep::Stop(Tail::End)),
+        Local::InternalChoice { branches } => return Ok(PrefixStep::Stop(Tail::InternalChoice(branches))),
+        Local::Offer { from, branches } => return Ok(PrefixStep::Stop(Tail::Offer(*from, branches))),
+        Local::Send {
+            peer,
+            label,
+            payload_tag,
+            next,
+        } => ("send", *peer, *label, *payload_tag, next),
+        Local::Recv {
+            peer,
+            label,
+            payload_tag,
+            next,
+        } => ("recv", *peer, *label, *payload_tag, next),
+    };
+    Ok(PrefixStep::Action(
+        ProtocolLocalAction {
+            direction: direction.to_string(),
+            peer: crate::manifest::registry_name(&registries.roles, peer, "local action peer")?,
+            label: crate::manifest::registry_name(&registries.labels, label, "local action label")?,
+            payload_tag: crate::manifest::registry_name(&registries.payloads, payload_tag, "local action payload")?,
+        },
+        next,
+    ))
+}
+
 /// The send and receive actions leading `local`, and the terminal they stop at.
 fn action_prefix<'a>(
     local: &'a Local,
@@ -117,30 +152,13 @@ fn action_prefix<'a>(
     let mut current = local;
     for _step in 0..=MAX_PROTOCOL_STEPS {
         crate::rules::ensure_count_at_most(actions.len(), MAX_PROTOCOL_STEPS, labels.actions)?;
-        let (direction, peer, label, payload_tag, next) = match current {
-            Local::End => return Ok((actions, Tail::End)),
-            Local::InternalChoice { branches } => return Ok((actions, Tail::InternalChoice(branches))),
-            Local::Offer { from, branches } => return Ok((actions, Tail::Offer(*from, branches))),
-            Local::Send {
-                peer,
-                label,
-                payload_tag,
-                next,
-            } => ("send", *peer, *label, *payload_tag, next),
-            Local::Recv {
-                peer,
-                label,
-                payload_tag,
-                next,
-            } => ("recv", *peer, *label, *payload_tag, next),
-        };
-        actions.push(ProtocolLocalAction {
-            direction: direction.to_string(),
-            peer: crate::manifest::registry_name(&registries.roles, peer, "local action peer")?,
-            label: crate::manifest::registry_name(&registries.labels, label, "local action label")?,
-            payload_tag: crate::manifest::registry_name(&registries.payloads, payload_tag, "local action payload")?,
-        });
-        current = next;
+        match next_prefix_step(current, registries)? {
+            PrefixStep::Stop(tail) => return Ok((actions, tail)),
+            PrefixStep::Action(action, next) => {
+                actions.push(action);
+                current = next;
+            }
+        }
     }
     Err(crate::denial::ProtocolError::artifact(labels.overflow))
 }

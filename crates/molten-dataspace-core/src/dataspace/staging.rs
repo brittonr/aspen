@@ -74,7 +74,7 @@ pub(crate) fn stage_observe(
     for assertion in matching.filter(|assertion| notified.insert(assertion.value.clone())) {
         // r[impl molten.preserves_boundary_codegen.pattern_routing]
         turn.events.push(RuntimeEvent::AssertionObserved {
-            observer: actor.to_string(),
+            observer: observer.actor.clone(),
             owner: assertion.actor.clone(),
             value: assertion.value.clone(),
         });
@@ -143,9 +143,10 @@ fn notify_observers(
     value: &RuntimeValue,
     change: VisibilityChange,
 ) {
+    let owner_name = owner.to_string();
     for observer in state.observers.iter().filter(|observer| observe_value_matches(&observer.pattern, value)) {
         // r[impl molten.preserves_boundary_codegen.pattern_routing]
-        turn.events.push(change.event(observer.actor.clone(), owner.to_string(), value.clone()));
+        turn.events.push(change.event(observer.actor.clone(), owner_name.clone(), value.clone()));
     }
 }
 

@@ -160,13 +160,13 @@ fn summarize_entries(
     entries: &[(&str, &crate::rising_tide::RisingTideReceipt)],
     stale_reasons: alloc::vec::Vec<alloc::string::String>,
 ) -> super::MatrixCell {
-    let mut refs = alloc::collections::BTreeSet::new();
+    let mut refs: alloc::collections::BTreeSet<&str> = alloc::collections::BTreeSet::new();
     let mut hosts = alloc::collections::BTreeSet::new();
     let mut non_claims = alloc::collections::BTreeSet::new();
     let mut dedup_stale = alloc::collections::BTreeSet::new();
 
     for &(id, receipt) in entries {
-        refs.insert(alloc::string::String::from(id));
+        refs.insert(id);
         hosts.insert(receipt.host.clone());
         for nc in &receipt.non_claims {
             non_claims.insert(nc.clone());
@@ -178,7 +178,7 @@ fn summarize_entries(
 
     super::MatrixCell {
         state,
-        receipt_blake3_refs: refs.into_iter().collect(),
+        receipt_blake3_refs: refs.into_iter().map(alloc::string::String::from).collect(),
         hosts: hosts.into_iter().collect(),
         non_claims: non_claims.into_iter().collect(),
         stale_reasons: dedup_stale.into_iter().collect(),

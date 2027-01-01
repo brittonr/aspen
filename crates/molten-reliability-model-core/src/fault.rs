@@ -254,12 +254,9 @@ fn admit_partition(
 ) -> Result<(), Issue> {
     let left_set: Endpoints = left.iter().cloned().collect();
     let right_set: Endpoints = right.iter().cloned().collect();
-    if left_set.is_empty()
-        || right_set.is_empty()
-        || left_set.len() != left.len()
-        || right_set.len() != right.len()
-        || !left_set.is_disjoint(&right_set)
-    {
+    let has_empty_side = left_set.is_empty() || right_set.is_empty();
+    let has_duplicates = left_set.len() != left.len() || right_set.len() != right.len();
+    if has_empty_side || has_duplicates || !left_set.is_disjoint(&right_set) {
         return Err(Issue::InvalidPartitionSides);
     }
     if left_set.union(&right_set).cloned().collect::<Endpoints>() != *endpoints {

@@ -119,17 +119,17 @@ impl crate::engine::VcsStateMachine {
             self.policy.validate_proof_bundle(&repo, &ref_name, proof_bundle.as_ref(), &touched_paths)?;
         }
 
-        if let Some(old_commit) = &actual_old
-            && old_commit != &new_commit
-            && !self.is_ancestor(old_commit, &new_commit)
-            && (is_protected || !is_force_allowed)
-        {
-            return Err(crate::engine::VcsStateError::NonFastForward {
-                repo,
-                ref_name,
-                old_commit: old_commit.clone(),
-                new_commit,
-            });
+        let is_non_ff_forbidden = is_protected || !is_force_allowed;
+        if let Some(old_commit) = &actual_old {
+            let is_non_fast_forward = old_commit != &new_commit && !self.is_ancestor(old_commit, &new_commit);
+            if is_non_fast_forward && is_non_ff_forbidden {
+                return Err(crate::engine::VcsStateError::NonFastForward {
+                    repo,
+                    ref_name,
+                    old_commit: old_commit.clone(),
+                    new_commit,
+                });
+            }
         }
 
         self.known_objects.insert(new_commit.clone());

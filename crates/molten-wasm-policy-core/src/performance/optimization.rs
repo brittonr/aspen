@@ -21,15 +21,16 @@ pub fn validate_profile(
     {
         blockers.push("Wasm optimization profile id is not reviewed".to_string());
     }
-    if optimization.max_concurrency == 0
-        || optimization.max_concurrency > performance_profile.optimization_limits.max_concurrency
-        || optimization.max_queue_depth == 0
-        || optimization.max_queue_depth > performance_profile.optimization_limits.max_queue_depth
-        || optimization.max_pool_memories == 0
-        || optimization.max_pool_memories > performance_profile.optimization_limits.max_pool_memories
-        || optimization.max_pool_tables == 0
-        || optimization.max_pool_tables > performance_profile.optimization_limits.max_pool_tables
-    {
+    let limits = &performance_profile.optimization_limits;
+    let is_within_limits = [
+        (optimization.max_concurrency, limits.max_concurrency),
+        (optimization.max_queue_depth, limits.max_queue_depth),
+        (optimization.max_pool_memories, limits.max_pool_memories),
+        (optimization.max_pool_tables, limits.max_pool_tables),
+    ]
+    .into_iter()
+    .all(|(actual, max)| actual > 0 && actual <= max);
+    if !is_within_limits {
         blockers.push("Wasm optimization profile exceeds a reviewed resource or capacity bound".to_string());
     }
     if !super::model::valid_content_ref(&optimization.deterministic_conformance_ref) {
@@ -137,11 +138,10 @@ pub fn validate_conformance(
     if !super::model::valid_ref_collection(&record.recorded_effect_refs) {
         blockers.push("optimization conformance recorded-effect refs are missing, duplicate, or malformed".to_string());
     }
-    if !record.passed
-        || record.baseline_output_ref != record.optimized_output_ref
-        || record.baseline_terminal_class != record.optimized_terminal_class
-        || record.baseline_terminal_class.trim().is_empty()
-    {
+    let has_matching_output = record.passed && record.baseline_output_ref == record.optimized_output_ref;
+    let has_matching_terminal = record.baseline_terminal_class == record.optimized_terminal_class
+        && !record.baseline_terminal_class.trim().is_empty();
+    if !has_matching_output || !has_matching_terminal {
         blockers.push("optimization conformance does not preserve output and terminal classification".to_string());
     }
     if blockers.is_empty() {

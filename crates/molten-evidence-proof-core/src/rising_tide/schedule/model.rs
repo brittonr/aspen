@@ -84,7 +84,7 @@ impl RisingTideSchedule {
     pub fn from_durable_schedule_v1(durable: &DurableScheduleV1) -> Result<Self, crate::rising_tide::RisingTideError> {
         durable.validate()?;
         let mut is_required_verify_kvm = false;
-        let mut required_arch = None;
+        let mut required_arch: Option<&str> = None;
         for cap in &durable.required_capabilities {
             if cap == "verify_kvm" {
                 is_required_verify_kvm = true;
@@ -99,7 +99,7 @@ impl RisingTideSchedule {
                         "durable schedule must declare at most one arch:<target> capability",
                     )));
                 }
-                required_arch = Some(alloc::string::String::from(arch));
+                required_arch = Some(arch);
             } else {
                 return Err(crate::rising_tide::RisingTideError::InvalidSchedule(alloc::format!(
                     "unrecognized durable schedule capability `{cap}` (fail-closed)"
@@ -111,7 +111,7 @@ impl RisingTideSchedule {
             schedule_id: durable.schedule_id.clone(),
             profile: durable.target_job.clone(),
             required_verify_kvm: is_required_verify_kvm,
-            required_arch,
+            required_arch: required_arch.map(alloc::string::String::from),
             interval_secs: durable.every_ticks,
             generation_fence: durable.fence_index,
             next_due_unix_secs: durable.next_due_tick,

@@ -210,11 +210,9 @@ pub(super) fn evaluate_world_promotion_with_slot_limit(
     verdict.uncovered_repos =
         input.expected_repo_revs.keys().filter(|repo| !covered_repos.contains(*repo)).cloned().collect();
 
-    if !slot_limit_exceeded
-        && verdict.missing_classes.is_empty()
-        && verdict.uncovered_repos.is_empty()
-        && failed_required_classes.is_empty()
-    {
+    let is_coverage_complete = verdict.missing_classes.is_empty() && verdict.uncovered_repos.is_empty();
+    let is_promotion_clean = !slot_limit_exceeded && failed_required_classes.is_empty();
+    if is_coverage_complete && is_promotion_clean {
         verdict.allowed = true;
         verdict.decision = PromotionDecision::Allow;
         verdict

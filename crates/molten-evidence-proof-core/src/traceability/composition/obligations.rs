@@ -53,23 +53,28 @@ pub fn coverage_from_aggregate_proof<V>(
         }));
     }
     let mut coverage = alloc::collections::BTreeMap::<String, CoverageInput>::new();
+    let target = format!("aggregate-proof:{}", manifest.manifest_id);
+    let command = "molten test traceability scan --receipt aggregate-proof".to_owned();
+    let source = "aggregate-proof".to_owned();
+    let artifact_present = crate::refs::is_content_ref(&manifest.manifest_ref);
     for obligation in &manifest.obligations {
         let Some(kind) = obligation.coverage_kind.as_deref() else {
             continue;
         };
         validate_coverage_kind(kind)?;
+        let expected_decision = expected_decision_string(&obligation.class)?;
         for requirement_id in &obligation.requirement_ids {
             let entry = coverage.entry(requirement_id.clone()).or_insert_with(|| empty_coverage(requirement_id));
             let evidence = VerificationEvidence {
-                target: format!("aggregate-proof:{}", manifest.manifest_id),
-                command: "molten test traceability scan --receipt aggregate-proof".to_owned(),
+                target: target.clone(),
+                command: command.clone(),
                 artifact_ref: manifest.manifest_ref.clone(),
                 artifact_refs: obligation.receipt_refs.clone(),
                 target_exists,
-                artifact_present: crate::refs::is_content_ref(&manifest.manifest_ref),
-                source: "aggregate-proof".to_owned(),
+                artifact_present,
+                source: source.clone(),
                 receipt_ref: Some(manifest.manifest_ref.clone()),
-                expected_decision: obligation_expected_decision(&obligation.class)?.to_owned(),
+                expected_decision: expected_decision.clone(),
                 receipt_diagnostics: Vec::new(),
             };
             match kind {
@@ -79,6 +84,10 @@ pub fn coverage_from_aggregate_proof<V>(
         }
     }
     Ok(coverage.into_values().collect())
+}
+
+fn expected_decision_string(class: &str) -> Result<String> {
+    Ok(obligation_expected_decision(class)?.to_owned())
 }
 
 fn aggregate_proof_diagnostics(input: &AggregateProofInput) -> Result<Vec<String>> {

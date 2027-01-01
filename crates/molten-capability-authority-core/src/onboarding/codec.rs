@@ -51,11 +51,9 @@ pub(super) fn compute_bound_digest(inputs: &BoundDigestInputs<'_>) -> String {
 }
 
 pub(super) fn validate_bound_slug(value: &str, reason: &'static str) -> core::result::Result<(), JoinTokenDenial> {
-    if value.is_empty()
-        || value.len() > crate::join_token::MAX_JOIN_IDENTIFIER_BYTES
-        || value.starts_with('.')
-        || value.contains("..")
-    {
+    let has_invalid_length = value.is_empty() || value.len() > crate::join_token::MAX_JOIN_IDENTIFIER_BYTES;
+    let has_invalid_dots = value.starts_with('.') || value.contains("..");
+    if has_invalid_length || has_invalid_dots {
         return Err(JoinTokenDenial::InvalidField(reason));
     }
     let is_valid = value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b':'));

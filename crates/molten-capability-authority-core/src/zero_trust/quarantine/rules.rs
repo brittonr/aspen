@@ -88,13 +88,10 @@ fn is_clean_immutable_store_binary(path: &str, required_prefix: &str, required_s
     let Some(rest) = path.strip_prefix(required_prefix) else {
         return false;
     };
-    if rest.is_empty()
-        || path.len() > MAX_RESCUE_STORE_PATH_BYTES
-        || path.contains("//")
-        || path.contains('\0')
-        || path.bytes().any(|b| b.is_ascii_control())
-        || !path.ends_with(required_suffix)
-    {
+    let has_invalid_shape =
+        rest.is_empty() || path.len() > MAX_RESCUE_STORE_PATH_BYTES || !path.ends_with(required_suffix);
+    let has_forbidden_bytes = path.contains("//") || path.contains('\0') || path.bytes().any(|b| b.is_ascii_control());
+    if has_invalid_shape || has_forbidden_bytes {
         return false;
     }
     rest.split('/').all(|seg| !seg.is_empty() && seg != "." && seg != "..")

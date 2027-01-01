@@ -73,6 +73,22 @@ pub fn parse_confidential_label(value: &PackedValue) -> Result<ConfidentialLabel
     })
 }
 
+fn build_fixture_label(
+    surface: &str,
+    field_path: &str,
+    schema_ref: &str,
+    policy_refs: &[String],
+) -> Result<ConfidentialLabel> {
+    let value = confidential_label_value(&ConfidentialLabelInput {
+        surface: surface.to_string(),
+        field_path: field_path.to_string(),
+        classification: "secret".to_string(),
+        schema_ref: schema_ref.to_string(),
+        policy_refs: policy_refs.to_vec(),
+    })?;
+    parse_confidential_label(&value)
+}
+
 /// The secret labels of the confidentiality fixture, one per surface that can carry a secret.
 pub fn fixture_field_labels() -> Result<Vec<ConfidentialLabel>> {
     let schema = fixture_ref("field-label-schema");
@@ -88,16 +104,9 @@ pub fn fixture_field_labels() -> Result<Vec<ConfidentialLabel>> {
         ("report", "/observations/*/value"),
         ("bundle", "/artifacts/report"),
     ];
-    let mut labels = Vec::new();
+    let mut labels = Vec::with_capacity(surfaces.len());
     for (surface, field_path) in surfaces {
-        let value = confidential_label_value(&ConfidentialLabelInput {
-            surface: surface.to_string(),
-            field_path: field_path.to_string(),
-            classification: "secret".to_string(),
-            schema_ref: schema.clone(),
-            policy_refs: policy.clone(),
-        })?;
-        let label = parse_confidential_label(&value)?;
+        let label = build_fixture_label(surface, field_path, &schema, &policy)?;
         molten_preserves_core::bounded::push(&mut labels, label, MAX_SECRET_MARKERS, "confidential labels")?;
     }
     Ok(labels)

@@ -145,18 +145,14 @@ pub fn validate_continuity_payload(
             .map_err(|err| ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
                 detail: format!("{err}"),
             })?;
-    let label = match &decoded {
-        molten_preserves_core::model::PackedValue::Record(record) => {
-            record.label.as_symbol().ok_or_else(|| ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
-                detail: "Continuity assertion record label must be a symbol".to_string(),
-            })?
-        }
-        _ => {
-            return Err(ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
-                detail: "Continuity assertion payload must be a symbol-labelled Preserves record".to_string(),
-            });
-        }
+    let molten_preserves_core::model::PackedValue::Record(record) = &decoded else {
+        return Err(ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
+            detail: "Continuity assertion payload must be a symbol-labelled Preserves record".to_string(),
+        });
     };
+    let label = record.label.as_symbol().ok_or_else(|| ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
+        detail: "Continuity assertion record label must be a symbol".to_string(),
+    })?;
     let Some(kind) = ContinuityAssertionKind::from_record_label(label) else {
         return Err(ContinuityDataspaceError::UndeclaredRecordKind {
             label: label.to_string(),

@@ -144,7 +144,7 @@ fn first_revoked_ref(
 fn base_grant_prefix(grant_id: &str) -> &str {
     match grant_id.rsplit_once("-e") {
         Some((prefix, suffix)) if !prefix.is_empty() && suffix.bytes().all(|b| b.is_ascii_digit()) => prefix,
-        _ => grant_id,
+        Some(_) | None => grant_id,
     }
 }
 

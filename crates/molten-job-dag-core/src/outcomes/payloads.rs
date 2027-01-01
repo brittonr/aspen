@@ -122,7 +122,10 @@ fn blob_ref_bound_refs<V>(input: &BlobRefReceiptValueInput<'_, V>) -> Result<Vec
     for incoming in ref_lists {
         extend_cloned_bounded(&mut refs, incoming, MAX_JOB_REFS, LABEL)?;
     }
-    for output_ref in [input.output_manifest_ref, input.output_put_ref].into_iter().flatten() {
+    if let Some(output_ref) = input.output_manifest_ref {
+        push_bounded(&mut refs, output_ref.to_string(), MAX_JOB_REFS, LABEL)?;
+    }
+    if let Some(output_ref) = input.output_put_ref {
         push_bounded(&mut refs, output_ref.to_string(), MAX_JOB_REFS, LABEL)?;
     }
     Ok(refs)

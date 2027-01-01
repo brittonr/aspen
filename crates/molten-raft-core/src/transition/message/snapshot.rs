@@ -61,11 +61,10 @@ fn validate_binding(
         }
         RaftEngineProfile::Dynamic => true,
     };
-    if snapshot.group_binding_ref != state.profile.group_binding_ref
+    let has_binding_mismatch = snapshot.group_binding_ref != state.profile.group_binding_ref
         || !is_membership_bound
-        || snapshot.fencing_epoch != state.profile.fencing_epoch
-        || snapshot.snapshot_ref != support::snapshot_ref(snapshot, identity)?
-    {
+        || snapshot.fencing_epoch != state.profile.fencing_epoch;
+    if has_binding_mismatch || snapshot.snapshot_ref != support::snapshot_ref(snapshot, identity)? {
         return Err(crate::denial::ReplicaError::Denied("Raft installed snapshot binding or identity mismatch"));
     }
     Ok(())

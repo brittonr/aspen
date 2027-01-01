@@ -17,13 +17,13 @@ pub struct ZeroTrustRolloutMachine {
 impl ZeroTrustRolloutMachine {
     /// Initializes a new cohort rollout machine strictly in [`RolloutPhase::Audit`].
     pub fn new(policy: ZeroTrustRolloutPolicy) -> core::result::Result<Self, RolloutTransitionError> {
-        if !crate::zero_trust::attestation::is_valid_cohort_ref(&policy.cohort_id)
-            || policy.target_generation == 0
-            || policy.min_soak_duration_secs == 0
-            || policy.min_soak_duration_secs > MAX_AUDIT_SOAK_DURATION_SECS
-            || policy.max_receipt_age_secs == 0
-            || policy.max_receipt_age_secs > MAX_ROLLOUT_PREREQUISITE_AGE_SECS
-        {
+        let has_invalid_identity =
+            !crate::zero_trust::attestation::is_valid_cohort_ref(&policy.cohort_id) || policy.target_generation == 0;
+        let has_invalid_soak =
+            policy.min_soak_duration_secs == 0 || policy.min_soak_duration_secs > MAX_AUDIT_SOAK_DURATION_SECS;
+        let has_invalid_age =
+            policy.max_receipt_age_secs == 0 || policy.max_receipt_age_secs > MAX_ROLLOUT_PREREQUISITE_AGE_SECS;
+        if has_invalid_identity || has_invalid_soak || has_invalid_age {
             return Err(RolloutTransitionError::InvalidPolicyBounds);
         }
         Ok(Self {

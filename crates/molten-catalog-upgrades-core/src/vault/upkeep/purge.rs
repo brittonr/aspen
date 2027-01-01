@@ -108,7 +108,7 @@ fn retention_evidence(input: &SecretCleanupInput) -> Result<(RetentionEvidence, 
         matching_pass_refs: RefSet::new(),
         tombstone_receipt_refs: RefSet::new(),
     };
-    let mut diagnostics =
+    let mut raw_diagnostics: Vec<&'static str> =
         Vec::with_capacity(input.retention_tombstones.len().saturating_add(input.retention_receipts.len()));
     for tombstone_value in &input.retention_tombstones {
         match molten_retention_core::holds::verdict::parse_tombstone(tombstone_value) {
@@ -116,12 +116,12 @@ fn retention_evidence(input: &SecretCleanupInput) -> Result<(RetentionEvidence, 
                 evidence.tombstone_receipt_refs.insert(tombstone.receipt_ref);
             }
             Ok(_) => {}
-            Err(_) => diagnostics.push("secret cleanup retention tombstone invalid".to_string()),
+            Err(_) => raw_diagnostics.push("secret cleanup retention tombstone invalid"),
         }
     }
     for receipt_value in &input.retention_receipts {
         let Ok(receipt) = molten_retention_core::holds::verdict::parse_receipt(receipt_value) else {
-            diagnostics.push("secret cleanup retention receipt invalid".to_string());
+            raw_diagnostics.push("secret cleanup retention receipt invalid");
             continue;
         };
         if is_cleanup_pass(&receipt, &input.secret_ref) {
@@ -129,7 +129,8 @@ fn retention_evidence(input: &SecretCleanupInput) -> Result<(RetentionEvidence, 
         }
         evidence.actual_refs.insert(receipt.receipt_ref);
     }
-    let diagnostics = bounded_diagnostics(diagnostics, DIAGNOSTICS_LABEL)?;
+    let diagnostics =
+        bounded_diagnostics(raw_diagnostics.into_iter().map(str::to_string).collect(), DIAGNOSTICS_LABEL)?;
     Ok((evidence, diagnostics))
 }
 

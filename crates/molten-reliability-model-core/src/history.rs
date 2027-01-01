@@ -262,11 +262,11 @@ where
     let invocations = state.attempts.len() as u64;
     let completions = state.attempts.values().filter(|(_, outcome)| outcome.is_some()).count() as u64;
     let pending = invocations.saturating_sub(completions);
-    if state.logical.len() != plan.operations.len()
-        || history.completeness.invocations != invocations
-        || history.completeness.completions != completions
-        || history.completeness.pending != pending
-    {
+    let has_op_mismatch =
+        state.logical.len() != plan.operations.len() || history.completeness.invocations != invocations;
+    let has_completion_mismatch =
+        history.completeness.completions != completions || history.completeness.pending != pending;
+    if has_op_mismatch || has_completion_mismatch {
         return Err(Issue::Incomplete);
     }
     if history.completeness.applied_faults != state.applied || history.completeness.observed_faults != state.observed {

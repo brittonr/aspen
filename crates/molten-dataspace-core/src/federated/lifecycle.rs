@@ -218,7 +218,7 @@ impl FederatedDataspaceState {
             if self.is_value_visible(&assertion.value) {
                 continue;
             }
-            if !notified_values.insert(assertion.value.value_ref().to_owned()) {
+            if !notified_values.insert(assertion.value.value_ref()) {
                 continue;
             }
             for observer in &self.observers {

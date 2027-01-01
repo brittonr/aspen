@@ -129,11 +129,9 @@ pub fn apply_operational_grant_swap(
     let next_grant = input.next_grant;
     let plan = input.expected_plan;
 
-    if next_grant.grant_id != plan.next_grant_id
-        || next_grant.subject_ref != plan.subject_ref
-        || next_grant.issuer_ref != plan.issuer_ref
-        || next_grant.scope != plan.scope
-    {
+    let has_identity_mismatch = next_grant.grant_id != plan.next_grant_id || next_grant.subject_ref != plan.subject_ref;
+    let has_binding_mismatch = next_grant.issuer_ref != plan.issuer_ref || next_grant.scope != plan.scope;
+    if has_identity_mismatch || has_binding_mismatch {
         return Err(HotRotationDenial::InvalidGrant(
             "replacement operational grant does not match hot-rotation plan bindings",
         ));

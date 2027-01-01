@@ -19,12 +19,11 @@ pub fn validate_envelope(
     if envelope.from == envelope.to {
         return Err(crate::denial::ReplicaError::Denied("Raft wire sender and recipient must differ"));
     }
-    if envelope.service_generation == 0
-        || (envelope.message.term() == 0
-            && !matches!(envelope.message, Message::RecoveryQuery { .. } | Message::RecoveryReport { .. }))
-        || envelope.message.config_epoch() == 0
-        || envelope.message.fencing_epoch() == 0
-    {
+    let is_recovery_message =
+        matches!(envelope.message, Message::RecoveryQuery { .. } | Message::RecoveryReport { .. });
+    let has_zero_term = envelope.message.term() == 0 && !is_recovery_message;
+    let has_zero_epoch = envelope.message.config_epoch() == 0 || envelope.message.fencing_epoch() == 0;
+    if envelope.service_generation == 0 || has_zero_term || has_zero_epoch {
         return Err(crate::denial::ReplicaError::Denied("Raft wire generation, term, and epochs must be positive"));
     }
     validate_embedded_sender(envelope)?;
@@ -120,11 +119,10 @@ fn validate_snapshot(
     ] {
         crate::denial::refs::validate_content_ref(reference)?;
     }
-    if snapshot.snapshot_ref != identity.snapshot_ref(snapshot)?
-        || snapshot.last_included_index == INITIAL_COMMIT_INDEX
+    let has_invalid_boundary = snapshot.last_included_index == INITIAL_COMMIT_INDEX
         || snapshot.last_included_term == INITIAL_TERM
-        || snapshot.completed_requests.len() > MAX_REPLICA_LOG_ENTRIES
-    {
+        || snapshot.completed_requests.len() > MAX_REPLICA_LOG_ENTRIES;
+    if snapshot.snapshot_ref != identity.snapshot_ref(snapshot)? || has_invalid_boundary {
         return Err(crate::denial::ReplicaError::Denied("Raft wire snapshot identity or boundary is invalid"));
     }
     for (request_ref, index) in &snapshot.completed_requests {
@@ -218,12 +216,11 @@ fn validate_recovery_snapshot(
     else {
         return Err(crate::denial::ReplicaError::Denied("expected a recovery report"));
     };
-    if snapshot.group_binding_ref != envelope.group_binding_ref
+    let has_epoch_mismatch = snapshot.group_binding_ref != envelope.group_binding_ref
         || snapshot.config_epoch != *config_epoch
-        || snapshot.fencing_epoch != *fencing_epoch
-        || snapshot.last_included_term > *term
-        || snapshot.last_included_index > *commit_index
-    {
+        || snapshot.fencing_epoch != *fencing_epoch;
+    let has_boundary_mismatch = snapshot.last_included_term > *term || snapshot.last_included_index > *commit_index;
+    if has_epoch_mismatch || has_boundary_mismatch {
         return Err(crate::denial::ReplicaError::Denied(
             "Raft recovery snapshot binding, epochs, or boundary is invalid",
         ));

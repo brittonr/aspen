@@ -22,12 +22,9 @@ pub fn validate_safe_stem(value: &str, field: &'static str) -> Result<(), Mantle
             detail: "exceeds maximum safe stem length of 128 bytes",
         });
     }
-    if value == "."
-        || value == ".."
-        || value.starts_with('.')
-        || value.contains("..")
-        || !value.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
-    {
+    let has_invalid_dots = value.starts_with('.') || value.contains("..");
+    let has_valid_chars = value.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'));
+    if has_invalid_dots || !has_valid_chars {
         return Err(MantleCoordError::InvalidSafeStem {
             field,
             value: alloc::string::String::from(value),

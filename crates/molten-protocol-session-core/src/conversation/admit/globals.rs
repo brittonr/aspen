@@ -36,19 +36,17 @@ pub fn protocol_global_script_value(steps: &[ProtocolCommInput]) -> Result<Value
     Ok(record("global-script", vec![sequence(values)]))
 }
 
+fn protocol_branch_value(branch: &crate::manifest::ProtocolBranchInput) -> Result<Value> {
+    crate::rules::validate_name(&branch.label, "protocol branch label")?;
+    crate::rules::ensure_count_at_most(branch.steps.len(), MAX_PROTOCOL_STEPS, "protocol branch steps")?;
+    let steps = branch.steps.iter().map(protocol_comm_value).collect::<Result<Vec<_>>>()?;
+    Ok(record("branch", vec![string(&branch.label), sequence(steps)]))
+}
+
 pub fn protocol_global_choice_value(input: &crate::manifest::ProtocolChoiceInput) -> Result<Value> {
     crate::rules::validate_name(&input.decider, "protocol choice decider")?;
     crate::rules::ensure_count_at_most(input.branches.len(), MAX_PROTOCOL_ITEMS, "protocol choice branches")?;
-    let mut branches = Vec::with_capacity(input.branches.len());
-    for branch in &input.branches {
-        crate::rules::validate_name(&branch.label, "protocol branch label")?;
-        crate::rules::ensure_count_at_most(branch.steps.len(), MAX_PROTOCOL_STEPS, "protocol branch steps")?;
-        let mut steps = Vec::with_capacity(branch.steps.len());
-        for step in &branch.steps {
-            steps.push(protocol_comm_value(step)?);
-        }
-        branches.push(record("branch", vec![string(&branch.label), sequence(steps)]));
-    }
+    let branches = input.branches.iter().map(protocol_branch_value).collect::<Result<Vec<_>>>()?;
     Ok(record("global-choice", vec![
         record("decider", vec![string(&input.decider)]),
         record("branches", vec![sequence(branches)]),

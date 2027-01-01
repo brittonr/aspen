@@ -72,7 +72,15 @@ fn indexed_children<'v>(value: &'v PackedValue, label: &str) -> crate::failure::
     let values: &[PackedValue] = match value {
         PackedValue::Record(record) => &record.fields,
         PackedValue::Sequence(items) => items,
-        _ => &[],
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::String(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => &[],
     };
     let mut children = Vec::new();
     for child in values.iter().enumerate() {
@@ -183,7 +191,15 @@ where M: molten_preserves_core::bounded::VecSink<String>
                 count: record.fields.len(),
             },
             PackedValue::Sequence(items) => Frame::Sequence { count: items.len() },
-            _ => return self.push_result(value.clone()),
+            PackedValue::Boolean(_)
+            | PackedValue::Double(_)
+            | PackedValue::SignedInteger(_)
+            | PackedValue::ByteString(_)
+            | PackedValue::String(_)
+            | PackedValue::Symbol(_)
+            | PackedValue::Set(_)
+            | PackedValue::Dictionary(_)
+            | PackedValue::Embedded(_) => return self.push_result(value.clone()),
         };
         let children = indexed_children(value, "retention bundle redaction children")?;
         self.push_frame(frame)?;

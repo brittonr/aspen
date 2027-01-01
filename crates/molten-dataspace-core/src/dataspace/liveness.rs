@@ -145,18 +145,22 @@ impl ServiceDemandSet {
             .iter()
             .map(|assertion| assertion.value.as_packed())
             .filter(|value| is_demand_record(value));
+        let mut is_bound_exceeded = false;
         for value in records {
             match ServiceDemandAssertion::from_value(value) {
                 // r[impl molten.runtime_spine.dataspace_determinism_and_rollback_integrity]
                 Ok(demand) => {
-                    let Some(merged) = set.merge(demand) else {
-                        diagnostics.push("the live service demand set exceeds its bound".to_string());
-                        return Err(diagnostics);
-                    };
-                    set = merged;
+                    if !set.merge(demand) {
+                        is_bound_exceeded = true;
+                        break;
+                    }
                 }
                 Err(error) => diagnostics.push(error.shell_display()),
             }
+        }
+        if is_bound_exceeded {
+            diagnostics.push("the live service demand set exceeds its bound".to_string());
+            return Err(diagnostics);
         }
         if diagnostics.is_empty() {
             Ok(set)
@@ -166,8 +170,8 @@ impl ServiceDemandSet {
     }
 
     /// Merges one demand: a higher-precedence form replaces the same demander's demand for the same
-    /// service. `None` when a new demand would exceed the bound.
-    fn merge(mut self, demand: ServiceDemandAssertion) -> Option<Self> {
+    /// service. Returns `false` when a new demand would exceed the bound.
+    fn merge(&mut self, demand: ServiceDemandAssertion) -> bool {
         let position = self.demands.iter().position(|existing| {
             existing.demander_ref == demand.demander_ref && existing.service_ref == demand.service_ref
         });
@@ -176,12 +180,12 @@ impl ServiceDemandSet {
                 if demand.kind.precedence() > self.demands[index].kind.precedence() {
                     self.demands[index] = demand;
                 }
-                Some(self)
+                true
             }
-            None if self.demands.len() >= MAX_SERVICE_DEMAND_RECORDS => None,
+            None if self.demands.len() >= MAX_SERVICE_DEMAND_RECORDS => false,
             None => {
                 self.demands.push(demand);
-                Some(self)
+                true
             }
         }
     }

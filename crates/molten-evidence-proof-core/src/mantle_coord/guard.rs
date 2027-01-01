@@ -124,6 +124,23 @@ fn normalize_plan_inputs(
     Ok((evict, candidates, protected))
 }
 
+fn normalize_lease_pins(lease: &MantleGcLease) -> Result<alloc::vec::Vec<alloc::string::String>, LeaseCollectError> {
+    let mut normalized_pins = alloc::vec::Vec::with_capacity(lease.pinned_store_paths.len());
+    for pin in &lease.pinned_store_paths {
+        match normalize_and_validate_store_path(pin, "pinned_store_paths") {
+            Ok(norm) => normalized_pins.push(norm),
+            Err(error) => {
+                return Err((
+                    alloc::vec![pin.clone()],
+                    alloc::vec![lease.lease_id.clone()],
+                    alloc::format!("malformed lease `{}` path: {error}", lease.lease_id),
+                ));
+            }
+        }
+    }
+    Ok(normalized_pins)
+}
+
 fn collect_active_leases(
     active_leases: &[MantleGcLease],
     fabric_time_ms: u64,
@@ -142,19 +159,7 @@ fn collect_active_leases(
             ));
         }
         if lease.is_active(fabric_time_ms) {
-            let mut normalized_pins = alloc::vec::Vec::with_capacity(lease.pinned_store_paths.len());
-            for pin in &lease.pinned_store_paths {
-                match normalize_and_validate_store_path(pin, "pinned_store_paths") {
-                    Ok(norm) => normalized_pins.push(norm),
-                    Err(error) => {
-                        return Err((
-                            alloc::vec![pin.clone()],
-                            alloc::vec![lease.lease_id.clone()],
-                            alloc::format!("malformed lease `{}` path: {error}", lease.lease_id),
-                        ));
-                    }
-                }
-            }
+            let normalized_pins = normalize_lease_pins(lease)?;
             active_lease_ids.insert(lease.lease_id.clone());
             unexpired_leases.push((lease.lease_id.as_str(), normalized_pins));
         }
@@ -173,7 +178,7 @@ fn collect_gc_conflicts(
     alloc::collections::BTreeSet<alloc::string::String>,
 ) {
     let mut conflicting_paths = alloc::collections::BTreeSet::new();
-    let mut blocking_lease_ids = alloc::collections::BTreeSet::new();
+    let mut blocking_lease_ids: alloc::collections::BTreeSet<&str> = alloc::collections::BTreeSet::new();
     let mut conflict_reasons = alloc::collections::BTreeSet::new();
 
     for evict in normalized_evict {
@@ -181,7 +186,7 @@ fn collect_gc_conflicts(
             for pin in pins {
                 if store_paths_overlap(evict, pin) {
                     conflicting_paths.insert(evict.clone());
-                    blocking_lease_ids.insert(alloc::string::String::from(*lease_id));
+                    blocking_lease_ids.insert(*lease_id);
                     conflict_reasons.insert(alloc::format!(
                         "evict path `{evict}` overlaps active lease `{lease_id}` pinned path `{pin}`"
                     ));
@@ -205,6 +210,7 @@ fn collect_gc_conflicts(
         }
     }
 
+    let blocking_lease_ids = blocking_lease_ids.into_iter().map(alloc::string::String::from).collect();
     (conflicting_paths, blocking_lease_ids, conflict_reasons)
 }
 

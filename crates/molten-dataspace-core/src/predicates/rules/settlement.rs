@@ -122,18 +122,30 @@ fn validate_promise_pipeline(state: &RuntimePromisePipelineState) -> Vec<String>
     }
     let mut previous_sequence = None;
     let mut seen_sequences = BTreeSet::new();
+    let mut has_duplicate_sequence = false;
+    let mut has_order_violation = false;
+    let mut has_empty_operation = false;
     for entry in &state.entries {
         if !seen_sequences.insert(entry.sequence) {
-            diagnostics.push("pipeline-forwarding-sequence-duplicate".to_string());
+            has_duplicate_sequence = true;
         }
         if previous_sequence.is_some_and(|previous| entry.sequence <= previous) {
-            diagnostics.push("pipeline-forwarding-order-violation".to_string());
+            has_order_violation = true;
         }
         previous_sequence = Some(entry.sequence);
         if entry.operation.is_empty() {
-            diagnostics.push("pipeline-operation-empty".to_string());
+            has_empty_operation = true;
         }
         diagnostics.extend(noncanonical_diagnostic(&entry.target_ref, "pipeline-target-ref-noncanonical"));
+    }
+    if has_duplicate_sequence {
+        diagnostics.push("pipeline-forwarding-sequence-duplicate".to_string());
+    }
+    if has_order_violation {
+        diagnostics.push("pipeline-forwarding-order-violation".to_string());
+    }
+    if has_empty_operation {
+        diagnostics.push("pipeline-operation-empty".to_string());
     }
     normalized(diagnostics)
 }

@@ -81,9 +81,10 @@ fn collected_refs(input: &JobWorkerScheduleReceiptValueInput<'_>) -> Result<Vec<
         input.request_ref.to_string(),
         input.coordination_report_ref.to_string(),
     ];
-    for reference in optional_refs(input).into_iter().filter_map(|(_, reference)| reference) {
-        push_bounded(&mut refs, reference.to_string(), MAX_JOB_REFS, SCHEDULE_REFS_LABEL)?;
-    }
+    let optional_count = optional_refs(input).into_iter().filter_map(|(_, reference)| reference).count();
+    let next_len = refs.len().saturating_add(optional_count);
+    ensure_count_at_most(next_len, MAX_JOB_REFS, SCHEDULE_REFS_LABEL)?;
+    refs.extend(optional_refs(input).into_iter().filter_map(|(_, reference)| reference).map(str::to_string));
     extend_cloned_bounded(&mut refs, input.refs, MAX_JOB_REFS, SCHEDULE_REFS_LABEL)?;
     Ok(refs)
 }

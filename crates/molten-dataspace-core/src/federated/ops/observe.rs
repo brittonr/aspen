@@ -55,7 +55,7 @@ pub(super) fn register_subscription(
     let mut seen_values = BTreeSet::new();
     for assertion in state.assertions.values() {
         if crate::dataspace::staging::observe_value_matches(&observer.pattern, &assertion.value)
-            && seen_values.insert(assertion.value.value_ref().to_owned())
+            && seen_values.insert(assertion.value.value_ref())
         {
             if notifications.len() >= MAX_FEDERATED_ASSERTIONS {
                 return Err(FederatedDataspaceError::CapacityExceeded("observer-notifications"));

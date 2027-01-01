@@ -92,35 +92,67 @@ pub fn control_registry_fixture_manifest_value() -> super::denial::Result<molten
     })
 }
 
+struct FixtureCommandSpec {
+    operation: &'static str,
+    namespace: &'static str,
+    name: &'static str,
+    target: &'static str,
+}
+
+fn propose_fixture_command(
+    runtime: &mut super::types::ControlRegistryRuntime,
+    screen: &dyn CommandScreen,
+    index: usize,
+    spec: FixtureCommandSpec,
+) -> super::denial::Result<()> {
+    let command = super::directive::control_registry_command_value(&super::types::ControlRegistryCommandInput {
+        operation: spec.operation.to_owned(),
+        namespace: spec.namespace.to_owned(),
+        name: spec.name.to_owned(),
+        target_ref: Some(super::synthetic_ref(spec.target)),
+    })?;
+    let sequence = u64::try_from(index.saturating_add(1)).map_err(super::denial::RegistryError::FixtureSequence)?;
+    let envelope = super::directive::raft_command_envelope_value(&super::types::RaftCommandEnvelopeInput {
+        group_ref: runtime.manifest.manifest_ref.clone(),
+        client_session: "client:fixture".to_owned(),
+        sequence,
+        command,
+        authority_refs: vec![super::synthetic_ref("authority")],
+        policy_refs: runtime.manifest.policy_refs.clone(),
+        resource_refs: runtime.manifest.resource_refs.clone(),
+        evidence_refs: vec![super::synthetic_ref("proposal-evidence")],
+    })?;
+    super::submission::propose_control_registry_command(runtime, &envelope, screen)?;
+    Ok(())
+}
+
 /// The fixture group after committing one protocol, one policy and one receipt-index command.
 pub fn run_control_registry_fixture(
     screen: &dyn CommandScreen,
 ) -> super::denial::Result<super::types::ControlRegistryRuntime> {
     let mut runtime = new_control_registry_model_runtime(&control_registry_fixture_manifest_value()?)?;
     let commands = [
-        ("install-protocol", "protocol", "proto:request-response", "protocol-install"),
-        ("set-policy-version", "policy", "service-runtime", "policy-v1"),
-        ("set-receipt-index", "receipt-index", "harness-gate", "checkpoint"),
+        FixtureCommandSpec {
+            operation: "install-protocol",
+            namespace: "protocol",
+            name: "proto:request-response",
+            target: "protocol-install",
+        },
+        FixtureCommandSpec {
+            operation: "set-policy-version",
+            namespace: "policy",
+            name: "service-runtime",
+            target: "policy-v1",
+        },
+        FixtureCommandSpec {
+            operation: "set-receipt-index",
+            namespace: "receipt-index",
+            name: "harness-gate",
+            target: "checkpoint",
+        },
     ];
-    for (index, (operation, namespace, name, target)) in commands.into_iter().enumerate() {
-        let command = super::directive::control_registry_command_value(&super::types::ControlRegistryCommandInput {
-            operation: operation.to_owned(),
-            namespace: namespace.to_owned(),
-            name: name.to_owned(),
-            target_ref: Some(super::synthetic_ref(target)),
-        })?;
-        let sequence = u64::try_from(index.saturating_add(1)).map_err(super::denial::RegistryError::FixtureSequence)?;
-        let envelope = super::directive::raft_command_envelope_value(&super::types::RaftCommandEnvelopeInput {
-            group_ref: runtime.manifest.manifest_ref.clone(),
-            client_session: "client:fixture".to_owned(),
-            sequence,
-            command,
-            authority_refs: vec![super::synthetic_ref("authority")],
-            policy_refs: runtime.manifest.policy_refs.clone(),
-            resource_refs: runtime.manifest.resource_refs.clone(),
-            evidence_refs: vec![super::synthetic_ref("proposal-evidence")],
-        })?;
-        super::submission::propose_control_registry_command(&mut runtime, &envelope, screen)?;
+    for (index, spec) in commands.into_iter().enumerate() {
+        propose_fixture_command(&mut runtime, screen, index, spec)?;
     }
     Ok(runtime)
 }

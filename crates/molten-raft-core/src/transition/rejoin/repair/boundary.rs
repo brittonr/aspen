@@ -146,6 +146,28 @@ fn contradicts_snapshot(state: &ReplicaState, snapshot: &ReplicaSnapshot, entry:
         || recorded_request.is_some_and(|request| *request != entry.request_ref)
 }
 
+fn resolve_post_boundary_entry(
+    state: &ReplicaState,
+    entry: &ReplicatedEntry,
+    decision: Option<&molten_core::consensus_recovery::EntryRepairDecision>,
+    identity: &dyn crate::identity::ReplicaIdentity,
+) -> crate::denial::Result<Option<ReplicatedEntry>> {
+    match decision {
+        Some(molten_core::consensus_recovery::EntryRepairDecision::ReplaceWithCommitted {
+            from_peer,
+            entry: committed,
+        }) => committed_replacement(state, from_peer, entry.index, committed, identity),
+        Some(molten_core::consensus_recovery::EntryRepairDecision::KeepLocal) => Ok(Some(entry.clone())),
+        Some(
+            molten_core::consensus_recovery::EntryRepairDecision::FetchCommitted { .. }
+            | molten_core::consensus_recovery::EntryRepairDecision::RemoveUncommitted
+            | molten_core::consensus_recovery::EntryRepairDecision::Wait
+            | molten_core::consensus_recovery::EntryRepairDecision::ConflictingHistory,
+        )
+        | None => Ok(None),
+    }
+}
+
 fn rewrite_mismatched_log(
     state: &ReplicaState,
     snapshot: &ReplicaSnapshot,
@@ -158,30 +180,30 @@ fn rewrite_mismatched_log(
     let mut is_truncating = false;
     for entry in &state.log {
         let decision = decisions.iter().find(|(index, _)| *index == entry.index).map(|(_, decision)| decision);
-        let resolved = match decision {
-            Some(molten_core::consensus_recovery::EntryRepairDecision::RemoveUncommitted) if entry.index > boundary => {
-                is_truncating = true;
-                rewrite_from.get_or_insert(entry.index);
-                continue;
-            }
-            // Nothing that may be committed follows an established-uncommitted entry in a
-            // consistent report; keep the evidence rather than drop it.
-            _ if is_truncating => return Ok(MismatchedLog::Deferred),
+        if entry.index > boundary
+            && matches!(decision, Some(molten_core::consensus_recovery::EntryRepairDecision::RemoveUncommitted))
+        {
+            is_truncating = true;
+            rewrite_from.get_or_insert(entry.index);
+            continue;
+        }
+        // Nothing that may be committed follows an established-uncommitted entry in a
+        // consistent report; keep the evidence rather than drop it.
+        if is_truncating {
+            return Ok(MismatchedLog::Deferred);
+        }
+        let resolved = if entry.index <= boundary {
             // The snapshot covers this index. A faulty local copy is replaced by the verified
             // committed copy (agreeing with the snapshot at its boundary) so the rewritten log stays
             // in term order until the snapshot lands; without one the local entry is kept.
-            _ if entry.index <= boundary => verified_committed_copy(state, entry.index)
+            verified_committed_copy(state, entry.index)
                 .filter(|copy| entry.index != boundary || copy.term == snapshot.last_included_term)
-                .unwrap_or_else(|| entry.clone()),
-            Some(molten_core::consensus_recovery::EntryRepairDecision::ReplaceWithCommitted {
-                from_peer,
-                entry: committed,
-            }) => match committed_replacement(state, from_peer, entry.index, committed, identity)? {
-                Some(replacement) => replacement,
-                None => return Ok(MismatchedLog::Deferred),
-            },
-            Some(molten_core::consensus_recovery::EntryRepairDecision::KeepLocal) => entry.clone(),
-            _ => return Ok(MismatchedLog::Deferred),
+                .unwrap_or_else(|| entry.clone())
+        } else {
+            let Some(resolved) = resolve_post_boundary_entry(state, entry, decision, identity)? else {
+                return Ok(MismatchedLog::Deferred);
+            };
+            resolved
         };
         if resolved != *entry {
             rewrite_from.get_or_insert(entry.index);

@@ -43,10 +43,10 @@ fn extract_requirement_ids(markdown: &str) -> Result<Vec<String>> {
         };
         let id = &after_marker[..end];
         validate_requirement_id(id)?;
-        ids.insert(id.to_owned());
+        ids.insert(id);
         rest = &after_marker[end.saturating_add("]".len())..];
     }
-    Ok(ids.into_iter().collect())
+    Ok(ids.into_iter().map(str::to_owned).collect())
 }
 
 /// Derives one entry per requirement plus one per stale coverage item, and the manifest decision.

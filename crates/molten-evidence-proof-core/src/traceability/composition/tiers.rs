@@ -148,11 +148,12 @@ pub fn layer_cycles(by_id: &LayersById<'_>) -> Result<Vec<String>> {
     let mut cycles = alloc::collections::BTreeSet::new();
     let mut finished = alloc::collections::BTreeSet::new();
     let mut active = alloc::collections::BTreeSet::new();
+    let mut path: Vec<(&String, &ProofLayerInput, usize)> = Vec::with_capacity(by_id.len());
     for (root_id, root_layer) in by_id {
         if finished.contains(root_id) {
             continue;
         }
-        let mut path: Vec<(&String, &ProofLayerInput, usize)> = Vec::with_capacity(by_id.len());
+        path.clear();
         molten_preserves_core::bounded::push(
             &mut path,
             (root_id, *root_layer, 0),
