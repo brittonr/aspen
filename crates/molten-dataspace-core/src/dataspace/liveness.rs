@@ -149,12 +149,14 @@ impl ServiceDemandSet {
         for value in records {
             match ServiceDemandAssertion::from_value(value) {
                 // r[impl molten.runtime_spine.dataspace_determinism_and_rollback_integrity]
-                Ok(demand) => {
-                    if !set.merge(demand) {
+                Ok(demand) => match set.merge(demand) {
+                    Ok(next_set) => set = next_set,
+                    Err(prev_set) => {
+                        set = prev_set;
                         is_bound_exceeded = true;
                         break;
                     }
-                }
+                },
                 Err(error) => diagnostics.push(error.shell_display()),
             }
         }
@@ -170,8 +172,8 @@ impl ServiceDemandSet {
     }
 
     /// Merges one demand: a higher-precedence form replaces the same demander's demand for the same
-    /// service. Returns `false` when a new demand would exceed the bound.
-    fn merge(&mut self, demand: ServiceDemandAssertion) -> bool {
+    /// service. Returns `Err(self)` when a new demand would exceed the bound.
+    fn merge(mut self, demand: ServiceDemandAssertion) -> core::result::Result<Self, Self> {
         let position = self.demands.iter().position(|existing| {
             existing.demander_ref == demand.demander_ref && existing.service_ref == demand.service_ref
         });
@@ -180,12 +182,12 @@ impl ServiceDemandSet {
                 if demand.kind.precedence() > self.demands[index].kind.precedence() {
                     self.demands[index] = demand;
                 }
-                true
+                Ok(self)
             }
-            None if self.demands.len() >= MAX_SERVICE_DEMAND_RECORDS => false,
+            None if self.demands.len() >= MAX_SERVICE_DEMAND_RECORDS => Err(self),
             None => {
                 self.demands.push(demand);
-                true
+                Ok(self)
             }
         }
     }

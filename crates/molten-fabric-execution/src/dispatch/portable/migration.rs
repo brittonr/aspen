@@ -192,11 +192,13 @@ impl super::broker::ClusterActorRouter {
             snapshot.idempotency_keys.insert(key);
         }
         snapshot.snapshot_digest = snapshot.compute_digest();
+        let actor_id_owned = actor_id.to_string();
+        let source_node_owned = source_node.to_string();
         for cmd_id in &snapshot.idempotency_keys {
-            self.applied_commands.entry((actor_id.to_string(), cmd_id.clone())).or_insert_with(|| {
+            self.applied_commands.entry((actor_id_owned.clone(), cmd_id.clone())).or_insert_with(|| {
                 super::types::ActorExecutionReceipt {
-                    actor_id: actor_id.to_string(),
-                    node_id: source_node.to_string(),
+                    actor_id: actor_id_owned.clone(),
+                    node_id: source_node_owned.clone(),
                     placement_epoch: previous_epoch,
                     seq: snapshot.committed_seq,
                     command_id: cmd_id.clone(),

@@ -14,7 +14,7 @@ pub(super) fn repository_spec_paths() -> CliResult<Vec<String>> {
     for change in std::fs::read_dir(root.join(".cairn/changes"))? {
         roots.push(std::path::Path::new(".cairn/changes").join(change?.file_name()).join("specs"));
     }
-    let mut paths = Vec::new();
+    let mut raw_paths = Vec::with_capacity(64);
     while let Some(relative) = roots.pop() {
         let absolute = root.join(&relative);
         if absolute.is_dir() {
@@ -22,12 +22,13 @@ pub(super) fn repository_spec_paths() -> CliResult<Vec<String>> {
                 roots.push(relative.join(entry?.file_name()));
             }
         } else if relative.ends_with("spec.md") {
-            if paths.len() >= 100_000 {
+            if raw_paths.len() >= 100_000 {
                 return Err("spec inventory exceeds its bound".into());
             }
-            paths.extend([relative.display().to_string()]);
+            raw_paths.push(relative);
         }
     }
+    let mut paths: Vec<String> = raw_paths.into_iter().map(|path| path.display().to_string()).collect();
     paths.sort();
     Ok(paths)
 }

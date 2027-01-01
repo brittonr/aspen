@@ -95,7 +95,7 @@ pub fn identify_plan(
         update(&mut hasher, &action.operation_id)?;
         update(&mut hasher, action.kind.as_str())?;
         number.clear();
-        let _ = core::fmt::write(&mut number, format_args!("{}", action.attempt));
+        core::fmt::write(&mut number, format_args!("{}", action.attempt)).map_err(|_| Issue::InvalidReference)?;
         update(&mut hasher, &number)?;
         update(&mut hasher, &action.content_ref)?;
         update(&mut hasher, action.source_peer.as_deref().unwrap_or("none"))?;
@@ -105,7 +105,8 @@ pub fn identify_plan(
     for deficit in replica_deficits {
         update(&mut hasher, &deficit.content_ref)?;
         number.clear();
-        let _ = core::fmt::write(&mut number, format_args!("{}", deficit.missing_replicas));
+        core::fmt::write(&mut number, format_args!("{}", deficit.missing_replicas))
+            .map_err(|_| Issue::InvalidReference)?;
         update(&mut hasher, &number)?;
     }
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))

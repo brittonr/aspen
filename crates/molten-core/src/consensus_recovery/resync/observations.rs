@@ -68,7 +68,7 @@ pub(super) fn reconcile_snapshot(input: &ReconcileInput, peers: &[PeerSnapshotRe
 }
 
 pub(super) fn validated_indices(input: &ReconcileInput) -> Option<alloc::collections::BTreeSet<u64>> {
-    let within_bounds =
+    let is_within_bounds =
         input.peers.len() <= MAX_RECOVERY_PEER_REPORTS && input.local_entries.len() <= MAX_RECONCILED_INDICES;
     let has_valid_local = input.voters.contains(&input.participant_id)
         && !input.local_entries.contains_key(&0)
@@ -76,7 +76,7 @@ pub(super) fn validated_indices(input: &ReconcileInput) -> Option<alloc::collect
             .local_snapshot
             .as_ref()
             .is_none_or(|snapshot| snapshot.last_included_index <= input.local_commit_index);
-    if !within_bounds || !has_valid_local {
+    if !is_within_bounds || !has_valid_local {
         return None;
     }
     let mut identities = alloc::collections::BTreeSet::new();

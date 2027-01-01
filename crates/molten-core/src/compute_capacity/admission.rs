@@ -41,11 +41,11 @@ pub fn validate_offer(offer: &Offer) -> Result<(), CapacityIssue> {
         return Err(CapacityIssue::InvalidInput);
     }
     for pool in &offer.pools {
-        let within_total = pool.allocatable <= pool.total
+        let is_within_total = pool.allocatable <= pool.total
             && pool.observed_used.is_none_or(|used| used <= pool.total)
             && pool.observed_free.is_none_or(|free| free <= pool.total)
             && !matches!((pool.observed_used, pool.observed_free), (Some(used), Some(free)) if used.checked_add(free).is_none_or(|sum| sum > pool.total));
-        if !valid_id(&pool.authority_id) || !within_total {
+        if !valid_id(&pool.authority_id) || !is_within_total {
             return Err(CapacityIssue::InvalidInput);
         }
     }
@@ -169,12 +169,12 @@ pub fn eligibility(state: &CapacityState, input: &ReservationInput) -> Eligibili
 fn admit(state: &CapacityState, input: &ReservationInput) -> Result<(), CapacityIssue> {
     let offer = state.offers.get(&input.host_id).ok_or(CapacityIssue::Unavailable)?;
     check_request_shape(offer, input)?;
-    let matches_offer = input.host_incarnation == offer.host_incarnation
+    let is_offer_matched = input.host_incarnation == offer.host_incarnation
         && input.device_incarnation == offer.device_incarnation
         && input.offer_revision == offer.revision
         && input.topology_generation == offer.topology_generation;
-    let within_window = input.now >= offer.observed_at && input.now < offer.expires_at;
-    if !matches_offer || !within_window {
+    let is_within_window = input.now >= offer.observed_at && input.now < offer.expires_at;
+    if !is_offer_matched || !is_within_window {
         return Err(CapacityIssue::Stale);
     }
     if offer.health != Health::Healthy {
@@ -235,11 +235,11 @@ fn check_grant(input: &ReservationInput) -> Result<(), CapacityIssue> {
     if input.grant.is_revoked {
         return Err(CapacityIssue::RevokedGrant);
     }
-    let grant_matches = input.grant.is_valid
+    let is_grant_matched = input.grant.is_valid
         && input.grant.grant_ref == input.grant_ref
         && input.grant.consumer_id == input.consumer_id
         && input.now < input.grant.expires_at;
-    if !grant_matches {
+    if !is_grant_matched {
         return Err(CapacityIssue::InvalidGrant);
     }
     Ok(())

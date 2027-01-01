@@ -77,10 +77,10 @@ pub fn validate_quarantined_successor(
                 QuarantineReconciliationBasis::LegacyRecord { transition_ref }
                     if predecessor.transition_refs.last() != Some(transition_ref)
             );
-            let matches_record = record.assignment_id == predecessor.assignment_id
+            let is_record_matched = record.assignment_id == predecessor.assignment_id
                 && record.quarantined_assignment_ref == predecessor_ref
                 && record.reconcile_ref == evidence.clearance.reconciliation_ref;
-            if !matches_record || is_legacy_mismatch {
+            if !is_record_matched || is_legacy_mismatch {
                 issues.push(AssignmentIssue::QuarantineReconciliationMismatch);
             }
         }
@@ -103,10 +103,10 @@ fn validate_successor_binding(
 ) -> Vec<AssignmentIssue> {
     let mut issues = validate_assignment(predecessor);
     issues.extend(validate_assignment(successor));
-    let same_slot = predecessor.extension_id == successor.extension_id
+    let is_same_slot = predecessor.extension_id == successor.extension_id
         && predecessor.service_id == successor.service_id
         && predecessor.role_id == successor.role_id;
-    if !same_slot || predecessor.assignment_id == successor.assignment_id {
+    if !is_same_slot || predecessor.assignment_id == successor.assignment_id {
         issues.push(AssignmentIssue::RoleOwnershipMismatch);
     }
     if successor.predecessor_assignment_ref.as_deref() != Some(predecessor_ref)

@@ -95,14 +95,14 @@ fn validate_request(
     binding: &ScopedResourceBinding,
     request: &AudienceRequest,
 ) -> Result<(), Denial> {
-    let scope_matches = request.scope_revision == scope.revision
+    let is_scope_matched = request.scope_revision == scope.revision
         && request.membership_epoch == scope.membership_epoch
         && binding.reference == request.binding
         && binding.owner_scope == scope.reference;
-    let policy_matches = request.scope_policy == scope.policy
+    let is_policy_matched = request.scope_policy == scope.policy
         && request.resource_policy == binding.policy
         && request.organization_floor == scope.organization_floor;
-    if !scope_matches || !policy_matches {
+    if !is_scope_matched || !is_policy_matched {
         return Err(Denial::Stale);
     }
     if !binding.required_abilities.contains(&request.ability) {
@@ -161,8 +161,8 @@ pub fn validate_state(state: &State) -> Result<(), Denial> {
                 && !member.abilities.is_empty()
                 && member.start_epoch > 0
                 && member.start_epoch <= scope.membership_epoch;
-            let role_matches_owner = (member.role == MembershipRole::Owner) == (subject == &scope.owner);
-            if !has_valid_member || !role_matches_owner {
+            let is_role_matched_owner = (member.role == MembershipRole::Owner) == (subject == &scope.owner);
+            if !has_valid_member || !is_role_matched_owner {
                 return Err(Denial::Membership);
             }
             if scope.kind == ScopeKind::Personal && subject != &scope.owner {
@@ -172,9 +172,9 @@ pub fn validate_state(state: &State) -> Result<(), Denial> {
     }
     for (resource, binding) in &state.bindings {
         let scope = state.scopes.get(&binding.owner_scope).ok_or(Denial::Owner)?;
-        let matches_owner = resource == &binding.resource && scope.owner == binding.owner;
+        let is_owner_matched = resource == &binding.resource && scope.owner == binding.owner;
         let has_valid_binding = binding.revision > 0 && !binding.required_abilities.is_empty();
-        if !matches_owner || !has_valid_binding {
+        if !is_owner_matched || !has_valid_binding {
             return Err(Denial::Owner);
         }
     }

@@ -63,7 +63,7 @@ pub(super) fn validate_observation_bounds(
     if !is_canonical_blake3_ref(&obs.window_ref) || !has_valid_texts {
         return Err(super::model::ContainmentPolicyError::InvalidObservationRef);
     }
-    let exceeds_ref_limit = [
+    let is_over_ref_limit = [
         obs.active_lease_refs.len(),
         obs.active_session_refs.len(),
         obs.active_stream_refs.len(),
@@ -71,7 +71,7 @@ pub(super) fn validate_observation_bounds(
     ]
     .into_iter()
     .any(|len| (len as u64) > super::allowlist::MAX_CONTAINMENT_REFS);
-    if exceeds_ref_limit {
+    if is_over_ref_limit {
         return Err(super::model::ContainmentPolicyError::ObservationCollectionLimitExceeded);
     }
     Ok(())

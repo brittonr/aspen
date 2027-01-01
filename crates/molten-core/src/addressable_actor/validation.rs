@@ -46,12 +46,12 @@ pub fn validate_addressable_actor_profile(profile: &AddressableActorProfile) -> 
     if !crate::fabric::valid_fabric_token(&profile.profile_id) {
         issues.push(ActorIssue::MalformedActorKey);
     }
-    let matches_source = profile.reference_source.repository == RIVET_ACTORS_REPOSITORY
+    let is_source_matched = profile.reference_source.repository == RIVET_ACTORS_REPOSITORY
         && profile.reference_source.revision == RIVET_ACTORS_REVISION
         && profile.reference_source.license == RIVET_ACTORS_LICENSE;
-    let matches_concepts =
+    let is_concepts_matched =
         profile.reference_source.selected_concepts.iter().map(String::as_str).eq(REQUIRED_SELECTED_CONCEPTS);
-    if !matches_source || !matches_concepts {
+    if !is_source_matched || !is_concepts_matched {
         issues.push(ActorIssue::ReferenceSourceMismatch);
     }
     let references = [

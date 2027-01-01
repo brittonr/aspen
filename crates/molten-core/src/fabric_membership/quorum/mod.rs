@@ -281,9 +281,9 @@ pub fn verify_committed_owner_incarnation(check: OwnerIncarnationCheck<'_>) -> R
         });
     }
     let has_valid_fence = check.expected_placement_epoch > 0 && check.expected_incarnation_id > 0;
-    let matches_fence = check.presented_placement_epoch == check.expected_placement_epoch
+    let is_fence_matched = check.presented_placement_epoch == check.expected_placement_epoch
         && check.presented_incarnation_id == check.expected_incarnation_id;
-    if !has_valid_fence || !matches_fence {
+    if !has_valid_fence || !is_fence_matched {
         return Err(EpochAuthorityIssue::StaleIncarnationFence {
             expected_epoch: check.expected_placement_epoch,
             expected_incarnation: check.expected_incarnation_id,

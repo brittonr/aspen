@@ -59,7 +59,7 @@ pub fn acknowledge_activation(
         };
     }
     if existing.status == ReservationStatus::Active {
-        let matches_active = evidence.allocation_id == existing.id
+        let is_active_matched = evidence.allocation_id == existing.id
             && evidence.owner_generation == existing.owner_generation
             && evidence.is_active
             && evidence.enforcement == existing.enforcement
@@ -67,7 +67,7 @@ pub fn acknowledge_activation(
         return LifecycleOutcome {
             state: state.clone(),
             effects: vec![],
-            issue: if matches_active {
+            issue: if is_active_matched {
                 None
             } else {
                 Some(CapacityIssue::InsufficientEvidence)

@@ -1,5 +1,3 @@
-use super::*;
-
 pub(super) fn parse_capability_kind(
     value: &str,
 ) -> molten::failures::Result<molten_core::world_branch_authority::CapabilityKind> {
@@ -50,8 +48,6 @@ pub(super) fn read_bounded(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     fn content_ref(label: &str) -> String {
         let mut hasher = blake3::Hasher::new_derive_key("onixresearch.molten.world-authority-cli-test.v1");
         hasher.update(label.as_bytes());
@@ -59,9 +55,10 @@ mod tests {
     }
 
     fn request_json(extra: &str) -> Vec<u8> {
+        let schema = super::super::ops::OPERATOR_REQUEST_SCHEMA;
         format!(
             r#"{{
-  "schema":"{OPERATOR_REQUEST_SCHEMA}",
+  "schema":"{schema}",
   "capability_kind":"public-artifact",
   "action":"create",
   "source_branch_ref":"{}",
@@ -91,7 +88,7 @@ mod tests {
 
     #[test]
     fn operator_request_maps_to_closed_public_facts() {
-        let request = parse_request(&request_json("")).expect("valid request");
+        let request = super::super::ops::parse_request(&request_json("")).expect("valid request");
         let (facts, current) = request.into_facts().expect("closed facts");
         assert_eq!(facts.capability_kind, molten_core::world_branch_authority::CapabilityKind::PublicArtifact);
         assert_eq!(facts.action, molten_core::world_branch_authority::WorldBranchAction::Create);
@@ -102,14 +99,14 @@ mod tests {
 
     #[test]
     fn unknown_fields_kinds_and_bearer_text_fail_closed() {
-        let unknown = parse_request(&request_json(",\"unexpected\":true"));
+        let unknown = super::super::ops::parse_request(&request_json(",\"unexpected\":true"));
         assert!(unknown.is_err());
 
-        let mut request = parse_request(&request_json("")).expect("valid request");
+        let mut request = super::super::ops::parse_request(&request_json("")).expect("valid request");
         request.capability_kind = "ambient-superuser".to_string();
         assert!(request.into_facts().is_err());
 
-        let mut request = parse_request(&request_json("")).expect("valid request");
+        let mut request = super::super::ops::parse_request(&request_json("")).expect("valid request");
         request.source_scope.resource = "secret=private".to_string();
         assert!(request.into_facts().is_err());
     }
@@ -120,7 +117,7 @@ mod tests {
 
     #[test]
     fn runtime_denial_receipt_excludes_raw_scope_and_policy_material() {
-        let request = parse_request(&request_json("")).expect("valid request");
+        let request = super::super::ops::parse_request(&request_json("")).expect("valid request");
         let (facts, current) = request.into_facts().expect("closed facts");
         let plan = molten_core::world_branch_authority::plan_world_branch_authority(
             basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,

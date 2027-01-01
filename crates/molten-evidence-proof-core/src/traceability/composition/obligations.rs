@@ -56,7 +56,7 @@ pub fn coverage_from_aggregate_proof<V>(
     let target = format!("aggregate-proof:{}", manifest.manifest_id);
     let command = "molten test traceability scan --receipt aggregate-proof".to_owned();
     let source = "aggregate-proof".to_owned();
-    let artifact_present = crate::refs::is_content_ref(&manifest.manifest_ref);
+    let has_artifact = crate::refs::is_content_ref(&manifest.manifest_ref);
     for obligation in &manifest.obligations {
         let Some(kind) = obligation.coverage_kind.as_deref() else {
             continue;
@@ -71,7 +71,7 @@ pub fn coverage_from_aggregate_proof<V>(
                 artifact_ref: manifest.manifest_ref.clone(),
                 artifact_refs: obligation.receipt_refs.clone(),
                 target_exists,
-                artifact_present,
+                artifact_present: has_artifact,
                 source: source.clone(),
                 receipt_ref: Some(manifest.manifest_ref.clone()),
                 expected_decision: expected_decision.clone(),

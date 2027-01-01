@@ -199,10 +199,11 @@ pub(crate) fn start_listener_at(
 pub(crate) fn corrupt_processed_receipts(receiver: &Receiver) -> StepResult<()> {
     let outbox = receiver.state_root.join("control").join("outbox");
     let entries = std::fs::read_dir(&outbox).map_err(|_| ScenarioStop::Unsupported("outbox-listing".to_string()))?;
+    let corruption_reason = "outbox-corruption".to_string();
     for entry in entries.flatten() {
         if entry.file_name().to_string_lossy().ends_with(".control-receipt.preserves") {
             std::fs::write(entry.path(), b"<not-a-control-receipt")
-                .map_err(|_| ScenarioStop::Unsupported("outbox-corruption".to_string()))?;
+                .map_err(|_| ScenarioStop::Unsupported(corruption_reason.clone()))?;
         }
     }
     Ok(())

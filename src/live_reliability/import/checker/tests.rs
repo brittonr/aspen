@@ -4,7 +4,7 @@ fn executes_only_the_pinned_image_for_both_actions() {
     use std::os::unix::fs::PermissionsExt;
 
     // A shell fixture exercises execution and substitution, not register semantics.
-    let script = "#!/bin/sh\nset -eu\ncase \"$1\" in\ncheck) printf '%s\\n' '{\"verdict\":\"valid\"}' > \"$3\"; [ -f \"${3%/*}/rewrite\" ] && printf '#!/bin/sh\\nexit 0\\n' > \"${3%/*}/checker\" ;;\nvalidate) [ ! -f \"${3%/*}/rewrite\" ] ;;\n*) exit 2 ;;\nesac\n";
+    let script = "#!/bin/sh\nset -eu\ncase \"$1\" in\ncheck) printf '%s\\n' '{\"verdict\":\"valid\"}' > \"$3\"; if [ -f \"${3%/*}/rewrite\" ]; then printf '#!/bin/sh\\nexit 0\\n' > \"${3%/*}/checker\"; fi ;;\nvalidate) [ ! -f \"${3%/*}/rewrite\" ] ;;\n*) exit 2 ;;\nesac\n";
     let workspace = crate::test_support::process_workspace("live-checker-image").expect("owned workspace");
     let root: &std::path::Path = workspace.as_ref();
     let directory =

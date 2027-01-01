@@ -123,8 +123,8 @@ impl super::broker::ClusterActorRouter {
         let existing_replica = self.node_replicas.get(&(plan.target_node.to_string(), actor_id.to_string())).cloned();
         let (start_seq, mut state_bytes) = match existing_replica {
             Some(rep) if rep.last_seq <= snapshot.last_seq => (rep.last_seq, rep.state_bytes),
-            _ if log.is_empty() => (snapshot.last_seq, snapshot.state_bytes.clone()),
-            _ => (0, initial_state),
+            Some(_) | None if log.is_empty() => (snapshot.last_seq, snapshot.state_bytes.clone()),
+            Some(_) | None => (0, initial_state),
         };
         let replayed = self.replay_committed_log(&plan, &log, start_seq, &mut state_bytes, replay_handler)?;
         let verified_state_ref = self.verify_replayed_snapshot(&plan, &log, &snapshot, &state_bytes, replayed)?;

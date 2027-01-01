@@ -1,5 +1,3 @@
-use super::*;
-
 pub(super) fn conservative_profile(
     profile_ref: &str,
     policy_ref: &str,

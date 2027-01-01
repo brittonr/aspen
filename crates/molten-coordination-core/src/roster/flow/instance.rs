@@ -100,11 +100,11 @@ struct FixtureCommandSpec {
 }
 
 fn propose_fixture_command(
-    runtime: &mut super::types::ControlRegistryRuntime,
+    mut runtime: super::types::ControlRegistryRuntime,
     screen: &dyn CommandScreen,
     index: usize,
     spec: FixtureCommandSpec,
-) -> super::denial::Result<()> {
+) -> super::denial::Result<super::types::ControlRegistryRuntime> {
     let command = super::directive::control_registry_command_value(&super::types::ControlRegistryCommandInput {
         operation: spec.operation.to_owned(),
         namespace: spec.namespace.to_owned(),
@@ -122,8 +122,8 @@ fn propose_fixture_command(
         resource_refs: runtime.manifest.resource_refs.clone(),
         evidence_refs: vec![super::synthetic_ref("proposal-evidence")],
     })?;
-    super::submission::propose_control_registry_command(runtime, &envelope, screen)?;
-    Ok(())
+    super::submission::propose_control_registry_command(&mut runtime, &envelope, screen)?;
+    Ok(runtime)
 }
 
 /// The fixture group after committing one protocol, one policy and one receipt-index command.
@@ -152,7 +152,7 @@ pub fn run_control_registry_fixture(
         },
     ];
     for (index, spec) in commands.into_iter().enumerate() {
-        propose_fixture_command(&mut runtime, screen, index, spec)?;
+        runtime = propose_fixture_command(runtime, screen, index, spec)?;
     }
     Ok(runtime)
 }
