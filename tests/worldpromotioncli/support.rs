@@ -8,9 +8,9 @@ pub(super) fn run_reconcile(root: &std::path::Path) -> TestResult<String> {
 /// stopped before recording the dispatcher result (a lost completion).
 pub(super) fn interrupt_attempt(
     storage: &molten_node_host::node_state::Scope,
-) -> TestResult<(String, WorldReleaseAttemptRef)> {
-    let attempt_ref =
-        WorldReleaseAttemptRef::new(reference("interrupted-attempt")).map_err(|err| fail("attempt ref", err))?;
+) -> TestResult<(String, molten_core::world_promotion::WorldReleaseAttemptRef)> {
+    let attempt_ref = molten_core::world_promotion::WorldReleaseAttemptRef::new(reference("interrupted-attempt"))
+        .map_err(|err| fail("attempt ref", err))?;
     let mut store = LocalWorldPromotionStore::open(storage).map_err(|err| fail("promotion store", err))?;
     let reservations = store.list_reservations().map_err(|err| fail("reservations", err))?;
     let reservation_ref =
@@ -19,15 +19,15 @@ pub(super) fn interrupt_attempt(
         .claim_reservation(&reservation_ref)
         .map_err(|err| fail("claim", err))?
         .ok_or_else(|| "missing claimed reservation".to_string())?;
-    reservation.state = WorldReleaseState::Attempting;
+    reservation.state = molten_core::world_promotion::WorldReleaseState::Attempting;
     store.update_reservation(&reservation).map_err(|err| fail("attempting reservation", err))?;
     store
-        .store_attempt(&WorldAttemptRecord {
+        .store_attempt(&molten_core::world_promotion::WorldAttemptRecord {
             reservation_ref: reservation_ref.clone(),
             attempt_ref: attempt_ref.clone(),
-            state: WorldReleaseState::Attempting,
+            state: molten_core::world_promotion::WorldReleaseState::Attempting,
             observation_ref: None,
-            outcome: WorldAttemptOutcome::Unknown,
+            outcome: molten_core::world_promotion::WorldAttemptOutcome::Unknown,
             external_completion_proven: false,
         })
         .map_err(|err| fail("attempting attempt", err))?;

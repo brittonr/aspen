@@ -111,7 +111,13 @@ impl VerifiedBundle {
         let verification_report = published_root
             .verify_bundle(bundle)
             .map_err(|_| Denial::new("published Mantle byte verifier could not resolve staged members"))?;
-        finalize_verified_bundle(structural_report, verification_report, measured, &members, profile_ref, evidence_refs)
+        finalize_verified_bundle(
+            (structural_report, verification_report),
+            measured,
+            &members,
+            profile_ref,
+            evidence_refs,
+        )
     }
 
     pub const fn component_bytes(&self) -> &[u8] {
@@ -222,13 +228,16 @@ fn verify_structural_and_profile(
 }
 
 fn finalize_verified_bundle(
-    structural_report: mantle_wasm_consumer_verifier::ConsumerVerificationReport,
-    verification_report: mantle_wasm_consumer_verifier::ConsumerVerificationReport,
+    reports: (
+        mantle_wasm_consumer_verifier::ConsumerVerificationReport,
+        mantle_wasm_consumer_verifier::ConsumerVerificationReport,
+    ),
     measured: measurement::MeasuredMembers,
     members: &[RequiredMember],
     profile_ref: String,
     mut evidence_refs: Vec<String>,
 ) -> Result<VerifiedBundle> {
+    let (structural_report, verification_report) = reports;
     require_complete(&structural_report, &verification_report, &measured.observations)?;
     let bundle_ref = structural_report
         .bundle_identity_blake3

@@ -9,11 +9,10 @@ where
         &mut self,
         operation_ref: &str,
         envelope: &CanonicalCallbackEnvelope,
-        state: NativeOperationState,
         receipt_ref: String,
-        lifecycle: ExecutionLifecycleState,
-        diagnostic_code: Option<&'static str>,
+        outcome: (NativeOperationState, ExecutionLifecycleState, Option<&'static str>),
     ) -> Result<(), CallbackFailure> {
+        let (state, lifecycle, diagnostic_code) = outcome;
         self.complete_callback(CallbackCompletionInput {
             operation_ref,
             envelope_ref: &envelope.envelope_ref,
@@ -39,10 +38,8 @@ where
             self.finish_receipt(
                 operation_ref,
                 envelope,
-                NativeOperationState::Terminal,
                 receipt.receipt_ref,
-                receipt.process.lifecycle,
-                Some(CALLBACK_DIAGNOSTIC_CODE),
+                (NativeOperationState::Terminal, receipt.process.lifecycle, Some(CALLBACK_DIAGNOSTIC_CODE)),
             )?;
             return Err(CallbackFailure::ProcessObservation(CALLBACK_DIAGNOSTIC_CODE));
         }
@@ -58,10 +55,8 @@ where
                 self.finish_receipt(
                     operation_ref,
                     envelope,
-                    NativeOperationState::Terminal,
                     receipt.receipt_ref,
-                    ExecutionLifecycleState::Exited,
-                    Some(CALLBACK_WIRE_CODE),
+                    (NativeOperationState::Terminal, ExecutionLifecycleState::Exited, Some(CALLBACK_WIRE_CODE)),
                 )?;
                 return Err(CallbackFailure::Wire(error.to_string()));
             }
@@ -78,10 +73,8 @@ where
             self.finish_receipt(
                 operation_ref,
                 envelope,
-                NativeOperationState::Terminal,
                 receipt.receipt_ref,
-                ExecutionLifecycleState::Exited,
-                Some(CALLBACK_WIRE_CODE),
+                (NativeOperationState::Terminal, ExecutionLifecycleState::Exited, Some(CALLBACK_WIRE_CODE)),
             )?;
             return Err(CallbackFailure::Admission(format!("callback outcome denied: {issues:?}")));
         }
@@ -91,10 +84,8 @@ where
         self.finish_receipt(
             operation_ref,
             envelope,
-            NativeOperationState::Terminal,
             receipt.receipt_ref,
-            ExecutionLifecycleState::Exited,
-            None,
+            (NativeOperationState::Terminal, ExecutionLifecycleState::Exited, None),
         )?;
         Ok(outcome)
     }
@@ -116,10 +107,8 @@ where
         self.finish_receipt(
             operation_ref,
             envelope,
-            state,
             receipt_ref,
-            ExecutionLifecycleState::Exited,
-            Some(CALLBACK_VALUE_CODE),
+            (state, ExecutionLifecycleState::Exited, Some(CALLBACK_VALUE_CODE)),
         )?;
         Err(error)
     }

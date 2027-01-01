@@ -97,14 +97,17 @@ impl LiveClock {
     }
 
     /// One reading of the node monotonic source through the fabric-time live clock adapter.
-    pub(super) fn observe_instant(&self) -> crate::fabric::FabricPortResult<std::time::Instant> {
+    pub(super) fn observe_instant(&self) -> crate::fabric::FabricPortResult<molten_node_host::host_clock::HostInstant> {
         self.adapter
             .observe_monotonic_instant()
             .ok_or_else(|| crate::fabric::FabricPortError::malformed("node monotonic reading overflows Instant"))
     }
 
     /// This basis's ticks at one reading of the node monotonic source.
-    pub(super) fn ticks_at(&self, instant: std::time::Instant) -> crate::fabric::FabricPortResult<u64> {
+    pub(super) fn ticks_at(
+        &self,
+        instant: molten_node_host::host_clock::HostInstant,
+    ) -> crate::fabric::FabricPortResult<u64> {
         let elapsed = instant.checked_duration_since(self.adapter.monotonic_origin()).ok_or_else(|| {
             crate::fabric::FabricPortError::malformed("node monotonic reading precedes the coordination clock origin")
         })?;

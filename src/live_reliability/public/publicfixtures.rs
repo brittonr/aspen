@@ -237,7 +237,7 @@ fn history(
 fn completions(
     observation: &Observation,
 ) -> Vec<(super::super::history::Outcome, Option<super::super::generator::Value>)> {
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(observation.history.events.len());
     for event in &observation.history.events {
         if let super::super::history::Event::Complete { outcome, output, .. } = event {
             out.push((*outcome, *output));

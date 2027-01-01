@@ -37,9 +37,10 @@ enum SortStep<'a> {
 }
 
 fn sorted(value: &serde_json::Value) -> serde_json::Value {
-    let mut work = vec![SortStep::Visit(value)];
-    let mut built = Vec::new();
-    let mut entries: Vec<(String, serde_json::Value)> = Vec::new();
+    let mut work = Vec::with_capacity(16);
+    work.push(SortStep::Visit(value));
+    let mut built = Vec::with_capacity(16);
+    let mut entries: Vec<(String, serde_json::Value)> = Vec::with_capacity(16);
     while let Some(step) = work.pop() {
         match step {
             SortStep::Visit(serde_json::Value::Object(object)) => {

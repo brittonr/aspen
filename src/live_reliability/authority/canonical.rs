@@ -7,8 +7,9 @@ enum Frame<'a> {
 }
 
 pub fn value(input: &serde_json::Value) -> crate::failures::Result<preserves::IOValue> {
-    let mut work = vec![Frame::Visit(input)];
-    let mut out = Vec::new();
+    let mut work = Vec::with_capacity(16);
+    work.push(Frame::Visit(input));
+    let mut out = Vec::with_capacity(16);
     while let Some(frame) = work.pop() {
         match frame {
             Frame::Visit(node) => push_visit(node, &mut work, &mut out)?,

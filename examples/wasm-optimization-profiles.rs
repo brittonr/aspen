@@ -136,14 +136,24 @@ fn phase(mut samples: Vec<std::time::Duration>) -> serde_json::Value {
     serde_json::json!({"median": median, "p90": p90, "max": max})
 }
 
-fn measure_profile(
-    profile: Profile,
-    wat: &str,
+struct WorkloadSpec<'a> {
+    wat: &'a str,
     budget: i64,
     samples: u64,
     is_short_lived: bool,
+}
+
+fn measure_profile(
+    profile: Profile,
+    spec: &WorkloadSpec<'_>,
     clock: &cap_std::time::MonotonicClock,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+    let WorkloadSpec {
+        wat,
+        budget,
+        samples,
+        is_short_lived,
+    } = *spec;
     let engine = engine(profile)?;
     let module = wasmtime::Module::new(&engine, wat)?;
     let linker: wasmtime::Linker<()> = wasmtime::Linker::new(&engine);
@@ -205,8 +215,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let clock = cap_std::time::MonotonicClock::new(cap_std::ambient_authority());
     let mut profiles = Vec::with_capacity(PROFILES.len());
+    let spec = WorkloadSpec {
+        wat,
+        budget,
+        samples,
+        is_short_lived,
+    };
     for profile in PROFILES.iter() {
-        profiles.push(measure_profile(*profile, wat, budget, samples, is_short_lived, &clock)?);
+        profiles.push(measure_profile(*profile, &spec, &clock)?);
     }
     let report = serde_json::json!({
         "workload": if is_short_lived { "short-lived-instances-v1" } else { "bounded-integer-loop-v1" },

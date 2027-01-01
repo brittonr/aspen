@@ -51,8 +51,9 @@ enum ReplaceFrame<'a> {
 /// `value` with its first (pre-order) subtree equal to `from` replaced by `to`.
 fn replace_first(value: &PackedValue, from: &PackedValue, to: &PackedValue) -> PackedValue {
     let mut is_done = false;
-    let mut frames = vec![ReplaceFrame::Visit(value)];
-    let mut results: Vec<PackedValue> = Vec::new();
+    let mut frames = Vec::with_capacity(16);
+    frames.push(ReplaceFrame::Visit(value));
+    let mut results: Vec<PackedValue> = Vec::with_capacity(16);
     while let Some(frame) = frames.pop() {
         match frame {
             ReplaceFrame::Visit(current) => {

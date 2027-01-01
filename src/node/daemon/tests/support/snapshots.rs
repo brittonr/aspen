@@ -4,8 +4,9 @@ pub(in super::super) type Files = std::collections::BTreeMap<std::path::PathBuf,
 
 /// Regular files under `directory`, depth first; the state root is a shallow, test-owned tree.
 fn regular_files(directory: &std::path::Path) -> Vec<std::path::PathBuf> {
-    let mut pending = vec![directory.to_path_buf()];
-    let mut files = Vec::new();
+    let mut pending = Vec::with_capacity(16);
+    pending.push(directory.to_path_buf());
+    let mut files = Vec::with_capacity(16);
     while let Some(dir) = pending.pop() {
         for entry in std::fs::read_dir(&dir).expect("read state directory").flatten() {
             let kind = entry.file_type().expect("state entry type");

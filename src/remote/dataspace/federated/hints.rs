@@ -167,11 +167,8 @@ impl ScopedHintVault {
 
         let plaintext = serialize_hint_plaintext(member_id, new_addr, relay_url);
         let sealed = self.encrypt_hint_envelope(
-            scope_id,
-            active.key_id,
-            active.membership_epoch,
-            secret,
-            nonce,
+            (scope_id, active.key_id, active.membership_epoch),
+            (secret, nonce),
             &plaintext,
             signature,
         )?;
@@ -181,14 +178,17 @@ impl ScopedHintVault {
 
     fn encrypt_hint_envelope(
         &self,
-        scope_id: molten_core::fabric_transport::mesh_relay::RecipientScopeId,
-        scope_key_id: molten_core::fabric_transport::mesh_relay::ScopeKeyId,
-        membership_epoch: molten_core::fabric_transport::mesh_relay::MembershipEpoch,
-        secret: [u8; 32],
-        nonce: [u8; molten_core::fabric_transport::mesh_relay::HINT_NONCE_BYTES],
+        scope: (
+            molten_core::fabric_transport::mesh_relay::RecipientScopeId,
+            molten_core::fabric_transport::mesh_relay::ScopeKeyId,
+            molten_core::fabric_transport::mesh_relay::MembershipEpoch,
+        ),
+        crypto: ([u8; 32], [u8; molten_core::fabric_transport::mesh_relay::HINT_NONCE_BYTES]),
         plaintext: &[u8],
         signature: Vec<u8>,
     ) -> Result<ScopedRebindHint, FederatedShellError> {
+        let (scope_id, scope_key_id, membership_epoch) = scope;
+        let (secret, nonce) = crypto;
         let mut envelope = molten_core::fabric_transport::mesh_relay::EncryptedHintEnvelope {
             profile_id: molten_core::fabric_transport::mesh_relay::MESH_RELAY_PROFILE_ID.to_owned(),
             cluster_id: self.registry.cluster_id.clone(),

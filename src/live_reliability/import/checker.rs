@@ -214,8 +214,9 @@ enum ProjectStep<'a> {
 }
 
 fn project(root: &serde_json::Value, depth: usize, remaining: &mut u64) -> Result<preserves::IOValue, String> {
-    let mut work = vec![ProjectStep::Visit(root, depth)];
-    let mut out = Vec::new();
+    let mut work = Vec::with_capacity(16);
+    work.push(ProjectStep::Visit(root, depth));
+    let mut out = Vec::with_capacity(16);
     while let Some(step) = work.pop() {
         match step {
             ProjectStep::Visit(value, depth) => project_visit(value, depth, remaining, &mut work, &mut out)?,
