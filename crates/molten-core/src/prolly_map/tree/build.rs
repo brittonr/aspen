@@ -199,8 +199,7 @@ fn chunk_children(profile: &ProllyProfile, children: Vec<ChildRange>) -> Result<
     if !current.is_empty() {
         groups.push(current);
     }
-    rebalance::rebalance_last_group(profile, &mut groups)?;
-    Ok(groups)
+    Ok(rebalance::rebalance_last_group(profile, groups)?.groups)
 }
 
 fn range_for_entries(entries: &[SemanticEntry], block: &EncodedBlock) -> Result<ChildRange, Vec<ProllyIssue>> {

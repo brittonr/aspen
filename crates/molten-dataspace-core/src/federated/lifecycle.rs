@@ -239,4 +239,19 @@ impl FederatedDataspaceState {
         }
         notifications
     }
+
+    /// Reconnect-before-expiry session handoff on `(origin_node, facet_id)`.
+    ///
+    /// Atomically fences `..new_generation`, retracts every old-generation assertion not refreshed
+    /// by `replacement_assertions`, and admits the replacement set at `new_generation` in one
+    /// deterministic turn without ghost assertions.
+    pub fn handoff_facet_session(
+        &mut self,
+        origin_node: &str,
+        facet_id: &str,
+        new_generation: u64,
+        replacement_assertions: Vec<FederatedAssertion>,
+    ) -> Result<FacetHandoffReport, FederatedDataspaceError> {
+        super::transfer::execute_facet_handoff(self, origin_node, facet_id, new_generation, replacement_assertions)
+    }
 }

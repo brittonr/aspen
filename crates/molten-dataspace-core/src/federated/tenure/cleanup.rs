@@ -207,4 +207,23 @@ impl FederatedDataspaceState {
             notifications,
         })
     }
+
+    /// Produces the full-state [`super::AntiEntropyDigest`] summarizing assertions, tombstones, and
+    /// monotonic session fences.
+    pub fn anti_entropy_digest(&self, origin_node: impl Into<alloc::string::String>) -> super::AntiEntropyDigest {
+        super::checksum::build_anti_entropy_digest(self, origin_node)
+    }
+
+    /// Applies an anti-entropy delta: merges monotonic session fences and revocation tombstones
+    /// FIRST, prunes any newly fenced local assertions, and then merges assertions
+    /// deterministically.
+    pub fn apply_anti_entropy_delta(
+        &mut self,
+        tombstones: alloc::vec::Vec<RevocationTombstone>,
+        facet_fences: alloc::vec::Vec<((alloc::string::String, alloc::string::String), FacetSessionFence)>,
+        peer_retracted_epochs: alloc::vec::Vec<(alloc::string::String, u64)>,
+        assertions: alloc::vec::Vec<FederatedAssertion>,
+    ) -> Result<super::AntiEntropyApplyReport, FederatedDataspaceError> {
+        super::checksum::apply_anti_entropy_delta(self, tombstones, facet_fences, peer_retracted_epochs, assertions)
+    }
 }

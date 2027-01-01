@@ -105,129 +105,129 @@ pub struct AntiEntropyApplyReport {
     pub stale_assertions_pruned: usize,
 }
 
-impl FederatedDataspaceState {
-    /// Produces the full-state [`AntiEntropyDigest`] summarizing assertions, tombstones, and
-    /// monotonic session fences.
-    pub fn anti_entropy_digest(&self, origin_node: impl Into<String>) -> AntiEntropyDigest {
-        let full_range = self.range_summary(&RangeBounds::full());
-        AntiEntropyDigest {
-            origin_node: origin_node.into(),
-            logical_tick: self.logical_tick,
-            assertion_count: full_range.count,
-            tombstone_count: self.tombstones.len(),
-            root_fingerprint: full_range.fingerprint,
-            tombstones_fingerprint: self.tombstones_fingerprint(),
-            fences_fingerprint: self.fences_fingerprint(),
+pub(super) fn build_anti_entropy_digest(
+    state: &FederatedDataspaceState,
+    origin_node: impl Into<String>,
+) -> AntiEntropyDigest {
+    let full_range = state.range_summary(&RangeBounds::full());
+    AntiEntropyDigest {
+        origin_node: origin_node.into(),
+        logical_tick: state.logical_tick,
+        assertion_count: full_range.count,
+        tombstone_count: state.tombstones.len(),
+        root_fingerprint: full_range.fingerprint,
+        tombstones_fingerprint: tombstones_fingerprint(state),
+        fences_fingerprint: fences_fingerprint(state),
+    }
+}
+
+pub(super) fn apply_anti_entropy_delta(
+    state: &mut FederatedDataspaceState,
+    tombstones: Vec<RevocationTombstone>,
+    facet_fences: Vec<((String, String), FacetSessionFence)>,
+    peer_retracted_epochs: Vec<(String, u64)>,
+    assertions: Vec<FederatedAssertion>,
+) -> Result<AntiEntropyApplyReport, FederatedDataspaceError> {
+    let mut report = AntiEntropyApplyReport::default();
+    for (peer, retracted_through) in peer_retracted_epochs {
+        let existing = state.peer_retracted_through_epoch.get(&peer).copied();
+        if existing.is_none_or(|prev| retracted_through > prev) {
+            state.peer_retracted_through_epoch.insert(peer, retracted_through);
+            report.fences_advanced = report.fences_advanced.saturating_add(1);
         }
     }
+    for (facet_key, remote_fence) in facet_fences {
+        let current = state.facet_sessions.get(&facet_key).copied().unwrap_or_default();
+        let merged = current.merge_watermark(remote_fence);
+        if merged != current {
+            state.facet_sessions.insert(facet_key, merged);
+            report.fences_advanced = report.fences_advanced.saturating_add(1);
+        }
+    }
+    let fenced_keys: Vec<FederatedAssertionKey> = state
+        .assertions
+        .iter()
+        .filter(|(k, a)| is_assertion_fenced(state, k, a))
+        .map(|(k, _)| k.clone())
+        .collect();
+    let mut pruned = Vec::with_capacity(fenced_keys.len());
+    for key in fenced_keys {
+        if let Some(removed) = state.assertions.remove(&key) {
+            pruned.push(removed);
+        }
+    }
+    report.stale_assertions_pruned = pruned.len();
+    let mut prune_notes = state.notify_disappeared(&pruned, RetractionReason::PeerSessionDisconnected);
+    let mut merge = state.merge_gossip(tombstones, assertions)?;
+    prune_notes.append(&mut merge.notifications);
+    merge.notifications = prune_notes;
+    report.merge = merge;
+    Ok(report)
+}
 
-    /// Applies an anti-entropy delta: merges monotonic session fences and revocation tombstones
-    /// FIRST, prunes any newly fenced local assertions, and then merges assertions
-    /// deterministically.
-    pub fn apply_anti_entropy_delta(
-        &mut self,
-        tombstones: Vec<RevocationTombstone>,
-        facet_fences: Vec<((String, String), FacetSessionFence)>,
-        peer_retracted_epochs: Vec<(String, u64)>,
-        assertions: Vec<FederatedAssertion>,
-    ) -> Result<AntiEntropyApplyReport, FederatedDataspaceError> {
-        let mut report = AntiEntropyApplyReport::default();
-        for (peer, retracted_through) in peer_retracted_epochs {
-            let existing = self.peer_retracted_through_epoch.get(&peer).copied();
-            if existing.is_none_or(|prev| retracted_through > prev) {
-                self.peer_retracted_through_epoch.insert(peer, retracted_through);
-                report.fences_advanced = report.fences_advanced.saturating_add(1);
+fn is_assertion_fenced(
+    state: &FederatedDataspaceState,
+    key: &FederatedAssertionKey,
+    assertion: &FederatedAssertion,
+) -> bool {
+    if let Some(retracted_through) = state.peer_retracted_through_epoch(&key.origin_node)
+        && assertion.lease_epoch <= retracted_through
+    {
+        return true;
+    }
+    if let Some(fence) = state.facet_session_fence(&key.origin_node, &key.facet_id)
+        && fence.is_stale(assertion.lease_epoch)
+    {
+        return true;
+    }
+    false
+}
+
+fn tombstones_fingerprint(state: &FederatedDataspaceState) -> String {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(&(state.tombstones.len() as u64).to_le_bytes());
+    for tombstone in state.tombstones.values() {
+        match &tombstone.subject {
+            RevocationSubject::ValueRef(v) => {
+                append_len_str(&mut bytes, "value");
+                append_len_str(&mut bytes, v);
+            }
+            RevocationSubject::Capability(c) => {
+                append_len_str(&mut bytes, "cap");
+                append_len_str(&mut bytes, c);
+            }
+            RevocationSubject::PeerFacet { origin_node, facet_id } => {
+                append_len_str(&mut bytes, "facet");
+                append_len_str(&mut bytes, origin_node);
+                append_len_str(&mut bytes, facet_id);
             }
         }
-        for (facet_key, remote_fence) in facet_fences {
-            let current = self.facet_sessions.get(&facet_key).copied().unwrap_or_default();
-            let merged = current.merge_watermark(remote_fence);
-            if merged != current {
-                self.facet_sessions.insert(facet_key, merged);
-                report.fences_advanced = report.fences_advanced.saturating_add(1);
-            }
-        }
-        let fenced_keys: Vec<FederatedAssertionKey> = self
-            .assertions
-            .iter()
-            .filter(|(k, a)| self.is_assertion_fenced(k, a))
-            .map(|(k, _)| k.clone())
-            .collect();
-        let mut pruned = Vec::with_capacity(fenced_keys.len());
-        for key in fenced_keys {
-            if let Some(removed) = self.assertions.remove(&key) {
-                pruned.push(removed);
-            }
-        }
-        report.stale_assertions_pruned = pruned.len();
-        let mut prune_notes = self.notify_disappeared(&pruned, RetractionReason::PeerSessionDisconnected);
-        let mut merge = self.merge_gossip(tombstones, assertions)?;
-        prune_notes.append(&mut merge.notifications);
-        merge.notifications = prune_notes;
-        report.merge = merge;
-        Ok(report)
+        bytes.extend_from_slice(&tombstone.revocation_epoch.to_le_bytes());
     }
+    molten_preserves_core::identity::domain_ref(TOMBSTONE_FINGERPRINT_DOMAIN, &bytes).into_string()
+}
 
-    fn is_assertion_fenced(&self, key: &FederatedAssertionKey, assertion: &FederatedAssertion) -> bool {
-        if let Some(retracted_through) = self.peer_retracted_through_epoch(&key.origin_node)
-            && assertion.lease_epoch <= retracted_through
-        {
-            return true;
-        }
-        if let Some(fence) = self.facet_session_fence(&key.origin_node, &key.facet_id)
-            && fence.is_stale(assertion.lease_epoch)
-        {
-            return true;
-        }
-        false
+fn fences_fingerprint(state: &FederatedDataspaceState) -> String {
+    let peer_bytes: usize = state
+        .peer_retracted_through_epoch
+        .keys()
+        .fold(8_usize, |acc, peer| acc.saturating_add(16).saturating_add(peer.len()));
+    let session_bytes: usize = state.facet_sessions.keys().fold(8_usize, |acc, (peer, facet)| {
+        acc.saturating_add(33).saturating_add(peer.len()).saturating_add(facet.len())
+    });
+    let mut bytes = Vec::with_capacity(peer_bytes.saturating_add(session_bytes));
+    bytes.extend_from_slice(&(state.peer_retracted_through_epoch.len() as u64).to_le_bytes());
+    for (peer, epoch) in &state.peer_retracted_through_epoch {
+        append_len_str(&mut bytes, peer);
+        bytes.extend_from_slice(&epoch.to_le_bytes());
     }
-
-    fn tombstones_fingerprint(&self) -> String {
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(&(self.tombstones.len() as u64).to_le_bytes());
-        for tombstone in self.tombstones.values() {
-            match &tombstone.subject {
-                RevocationSubject::ValueRef(v) => {
-                    append_len_str(&mut bytes, "value");
-                    append_len_str(&mut bytes, v);
-                }
-                RevocationSubject::Capability(c) => {
-                    append_len_str(&mut bytes, "cap");
-                    append_len_str(&mut bytes, c);
-                }
-                RevocationSubject::PeerFacet { origin_node, facet_id } => {
-                    append_len_str(&mut bytes, "facet");
-                    append_len_str(&mut bytes, origin_node);
-                    append_len_str(&mut bytes, facet_id);
-                }
-            }
-            bytes.extend_from_slice(&tombstone.revocation_epoch.to_le_bytes());
-        }
-        molten_preserves_core::identity::domain_ref(TOMBSTONE_FINGERPRINT_DOMAIN, &bytes).into_string()
+    bytes.extend_from_slice(&(state.facet_sessions.len() as u64).to_le_bytes());
+    for ((peer, facet), fence) in &state.facet_sessions {
+        append_len_str(&mut bytes, peer);
+        append_len_str(&mut bytes, facet);
+        bytes.extend_from_slice(&fence.active_generation.to_le_bytes());
+        bytes.extend_from_slice(&fence.fenced_through_generation.unwrap_or(0).to_le_bytes());
+        bytes.push(u8::from(fence.fenced_through_generation.is_some()));
     }
-
-    fn fences_fingerprint(&self) -> String {
-        let peer_bytes: usize = self
-            .peer_retracted_through_epoch
-            .keys()
-            .fold(8_usize, |acc, peer| acc.saturating_add(16).saturating_add(peer.len()));
-        let session_bytes: usize = self.facet_sessions.keys().fold(8_usize, |acc, (peer, facet)| {
-            acc.saturating_add(33).saturating_add(peer.len()).saturating_add(facet.len())
-        });
-        let mut bytes = Vec::with_capacity(peer_bytes.saturating_add(session_bytes));
-        bytes.extend_from_slice(&(self.peer_retracted_through_epoch.len() as u64).to_le_bytes());
-        for (peer, epoch) in &self.peer_retracted_through_epoch {
-            append_len_str(&mut bytes, peer);
-            bytes.extend_from_slice(&epoch.to_le_bytes());
-        }
-        bytes.extend_from_slice(&(self.facet_sessions.len() as u64).to_le_bytes());
-        for ((peer, facet), fence) in &self.facet_sessions {
-            append_len_str(&mut bytes, peer);
-            append_len_str(&mut bytes, facet);
-            bytes.extend_from_slice(&fence.active_generation.to_le_bytes());
-            bytes.extend_from_slice(&fence.fenced_through_generation.unwrap_or(0).to_le_bytes());
-            bytes.push(u8::from(fence.fenced_through_generation.is_some()));
-        }
-        molten_preserves_core::identity::domain_ref(FENCE_FINGERPRINT_DOMAIN, &bytes).into_string()
-    }
+    molten_preserves_core::identity::domain_ref(FENCE_FINGERPRINT_DOMAIN, &bytes).into_string()
 }

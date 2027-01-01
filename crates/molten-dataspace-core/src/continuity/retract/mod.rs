@@ -60,13 +60,13 @@ impl ContinuityDataspaceReplica {
         now_tick: u64,
     ) -> Result<ContinuityRetractionOutcome, ContinuityDataspaceError> {
         self.advance_tick(now_tick)?;
-        let ns_gen = self.authorize_session_retraction(
+        let ns_gen = auth::authorize_session_retraction(self, auth::SessionWithdrawalCheck {
             authenticated_sender,
-            &input.namespace_id,
-            &input.origin_node,
-            &input.owner_session,
+            namespace_id: &input.namespace_id,
+            origin_node: &input.origin_node,
+            owner_session: &input.owner_session,
             now_tick,
-        )?;
+        })?;
         let key = (input.namespace_id.clone(), input.origin_node.clone(), input.owner_session.clone());
         let prior = self.session_fences.get(&key).copied().unwrap_or_default();
         let current_fence = prior.active_generation.max(ns_gen);
@@ -117,13 +117,13 @@ impl ContinuityDataspaceReplica {
         now_tick: u64,
     ) -> Result<ContinuityRetractionOutcome, ContinuityDataspaceError> {
         self.advance_tick(now_tick)?;
-        let ns_gen = self.authorize_session_retraction(
+        let ns_gen = auth::authorize_session_retraction(self, auth::SessionWithdrawalCheck {
             authenticated_sender,
-            &input.namespace_id,
-            &input.origin_node,
-            &input.owner_session,
+            namespace_id: &input.namespace_id,
+            origin_node: &input.origin_node,
+            owner_session: &input.owner_session,
             now_tick,
-        )?;
+        })?;
         let key = (input.namespace_id.clone(), input.origin_node.clone(), input.owner_session.clone());
         let prior = self.session_fences.get(&key).copied().unwrap_or_default();
         auth::validate_rotation_bounds(
@@ -178,7 +178,7 @@ impl ContinuityDataspaceReplica {
         now_tick: u64,
     ) -> Result<ContinuityRetractionOutcome, ContinuityDataspaceError> {
         self.advance_tick(now_tick)?;
-        let ns_gen = self.authorize_authority_revocation(authenticated_sender, input, now_tick)?;
+        let ns_gen = auth::authorize_authority_revocation(self, authenticated_sender, input, now_tick)?;
         let key = (input.namespace_id.clone(), input.origin_node.clone(), input.owner_session.clone());
         let prior = self.session_fences.get(&key).copied().unwrap_or_default();
         let current_fence = prior.active_generation.max(prior.active_lease_epoch).max(ns_gen);
@@ -225,5 +225,26 @@ impl ContinuityDataspaceReplica {
             receipt,
             notifications: filter_namespace_notifications(&input.namespace_id, report.notifications),
         })
+    }
+
+    /// Deterministically expires every lease whose `lease_expires_tick <= now_tick` using injected
+    /// logical time and emits canonical retraction boundary receipts per affected owner session.
+    // r[impl molten.remote_dataspace.lease_bound_convergent_retraction]
+    pub fn expire_leases(
+        &mut self,
+        now_tick: u64,
+    ) -> Result<Vec<ContinuityRetractionOutcome>, ContinuityDataspaceError> {
+        auth::expire_leases(self, now_tick)
+    }
+
+    /// Applies one replicated Continuity event deterministically under transport-authenticated
+    /// `authenticated_sender` (shared by live and simulated `IrohPeerMesh` transport adapters).
+    pub fn apply_replicated_event(
+        &mut self,
+        authenticated_sender: &str,
+        event: &ContinuityReplicationEvent,
+        now_tick: u64,
+    ) -> Result<String, Box<ContinuityDenialReceipt>> {
+        auth::apply_replicated_event(self, authenticated_sender, event, now_tick)
     }
 }

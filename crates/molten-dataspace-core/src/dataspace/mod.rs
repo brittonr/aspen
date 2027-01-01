@@ -112,6 +112,15 @@ impl RuntimeState {
         }
     }
 
+    /// Reconstruct committed state only. This does not restore authority, activate handlers, run
+    /// facet cleanup, or replay outstanding effects.
+    pub fn from_snapshot(snapshot: RuntimeSnapshot) -> crate::denial::Result<Self> {
+        snapshot.validate_for_restore()?;
+        let mut state = Self::new(snapshot.rng_state);
+        state.overwrite_from_snapshot(snapshot);
+        Ok(state)
+    }
+
     pub fn snapshot(&self) -> RuntimeSnapshot {
         RuntimeSnapshot {
             logical_time: self.logical_time,

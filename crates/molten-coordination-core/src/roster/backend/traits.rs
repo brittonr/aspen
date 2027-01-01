@@ -54,11 +54,7 @@ pub trait ControlPlaneConsensusEngine:
         runtime: &mut crate::roster::types::ControlRegistryRuntime,
         envelope_value: &molten_preserves_core::model::PackedValue,
         screen: &dyn CommandScreen,
-    ) -> crate::roster::denial::Result<crate::roster::types::ControlRegistryProposal> {
-        let transition = self.propose_transition(runtime, envelope_value, screen)?;
-        crate::roster::submission::apply_control_registry_transition(runtime, &transition);
-        Ok(transition.proposal)
-    }
+    ) -> crate::roster::denial::Result<crate::roster::types::ControlRegistryProposal>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,7 +108,18 @@ impl ConsensusEngineRecovery for RaftControlPlaneEngine {
     }
 }
 
-impl ControlPlaneConsensusEngine for RaftControlPlaneEngine {}
+impl ControlPlaneConsensusEngine for RaftControlPlaneEngine {
+    fn propose(
+        &self,
+        runtime: &mut crate::roster::types::ControlRegistryRuntime,
+        envelope_value: &molten_preserves_core::model::PackedValue,
+        screen: &dyn CommandScreen,
+    ) -> crate::roster::denial::Result<crate::roster::types::ControlRegistryProposal> {
+        let transition = self.propose_transition(runtime, envelope_value, screen)?;
+        crate::roster::submission::apply_control_registry_transition(runtime, &transition);
+        Ok(transition.proposal)
+    }
+}
 
 pub fn unsupported_consensus_capability(engine_profile: &str, capability: &str) -> crate::roster::denial::Result<()> {
     Err(crate::roster::denial::RegistryError::UnsupportedCapability {

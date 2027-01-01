@@ -186,30 +186,31 @@ fn plan_identity(input: &PlanIdentityInput<'_>) -> String {
         input.source_branch_ref,
         input.destination_branch_ref,
     ] {
-        update_text(&mut hasher, value);
+        hasher = update_text(hasher, value);
     }
-    update_text(&mut hasher, input.mode.map_or("none", WorldBranchMode::as_str));
+    hasher = update_text(hasher, input.mode.map_or("none", WorldBranchMode::as_str));
     for obligation in input.obligations {
-        update_text(&mut hasher, obligation.as_str());
+        hasher = update_text(hasher, obligation.as_str());
     }
     format!("blake3:{}", hasher.finalize().to_hex())
 }
 
-fn update_text(hasher: &mut blake3::Hasher, value: &str) {
+fn update_text(mut hasher: blake3::Hasher, value: &str) -> blake3::Hasher {
     let length = match u64::try_from(value.len()) {
         Ok(length) => length,
         Err(_) => {
             let fallback = b"length-overflow";
             let Ok(fallback_length) = u64::try_from(fallback.len()) else {
-                return;
+                return hasher;
             };
             hasher.update(&fallback_length.to_le_bytes());
             hasher.update(fallback);
-            return;
+            return hasher;
         }
     };
     hasher.update(&length.to_le_bytes());
     hasher.update(value.as_bytes());
+    hasher
 }
 
 fn non_claims() -> Vec<String> {

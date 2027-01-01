@@ -54,7 +54,7 @@ impl RuntimeState {
     /// Begin a turn whose cause names why the turn runs.
     pub fn begin_turn_with_cause(&self, step: &RuntimeStep, cause: &RuntimeTurnCause) -> PendingTurn {
         let mut turn = PendingTurn::with_cause(step.primary_actor().to_string(), cause.clone());
-        self.stage_step(&mut turn, step);
+        staging::stage_step(self, &mut turn, step);
         turn
     }
 

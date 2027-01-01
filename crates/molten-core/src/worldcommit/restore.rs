@@ -22,8 +22,8 @@ mod graph;
 
 // r[impl molten.world_commit.restore]
 pub fn validate_closure(request: &ClosureRequest) -> ClosureReport {
-    let mut issues = Vec::new();
-    if !validate_closure_bound(request, &mut issues) {
+    let mut issues = validate_closure_bound(request);
+    if !issues.is_empty() {
         issues.sort();
         issues.dedup();
         return ClosureReport {
@@ -41,8 +41,9 @@ pub fn validate_closure(request: &ClosureRequest) -> ClosureReport {
             request.core.clone()
         }
     };
-    let first_missing_root = validate_root_objects(request, &core, &mut issues);
-    validate_parent_graph(request, &core, &mut issues);
+    let (first_missing_root, root_issues) = validate_root_objects(request, &core);
+    issues.extend(root_issues);
+    issues.extend(validate_parent_graph(request, &core));
     issues.sort();
     issues.dedup();
     ClosureReport {
@@ -68,29 +69,29 @@ pub fn plan_restore(
     let core =
         super::validate_and_normalize_core(core, &super::protocol_bounds()).map_err(|_| RestoreIssue::InvalidCore)?;
     let mut steps = Vec::with_capacity(core.roots.len().saturating_add(TERMINAL_RESTORE_STEP_COUNT));
-    push_root_step(&core, RootKind::Schema, RestoreStepKind::VerifySchema, &mut steps)?;
-    push_root_step(&core, RootKind::Artifact, RestoreStepKind::MaterializeArtifacts, &mut steps)?;
-    push_root_step(&core, RootKind::Policy, RestoreStepKind::AdmitPolicy, &mut steps)?;
-    push_root_step(&core, RootKind::RuntimeProfile, RestoreStepKind::AdmitRuntimeProfile, &mut steps)?;
-    push_optional_root_step(&core, RootKind::DurableState, RestoreStepKind::RestoreDurableState, &mut steps);
-    push_optional_root_step(&core, RootKind::History, RestoreStepKind::RestoreHistory, &mut steps);
-    push_optional_root_step(&core, RootKind::Tasks, RestoreStepKind::RestoreTasks, &mut steps);
-    push_optional_root_step(&core, RootKind::Scheduler, RestoreStepKind::RestoreScheduler, &mut steps);
-    push_optional_root_step(&core, RootKind::Time, RestoreStepKind::RestoreTime, &mut steps);
-    push_optional_root_step(&core, RootKind::Entropy, RestoreStepKind::RestoreEntropy, &mut steps);
-    push_optional_root_step(&core, RootKind::Effects, RestoreStepKind::RestoreEffects, &mut steps);
-    push_optional_root_step(
-        &core,
-        RootKind::AuthorityObservation,
-        RestoreStepKind::RecordAuthorityObservation,
-        &mut steps,
-    );
-    push_optional_root_step(
-        &core,
-        RootKind::OpaqueMachineSnapshot,
-        RestoreStepKind::RestoreOpaqueMachineSnapshot,
-        &mut steps,
-    );
+    for (kind, step) in [
+        (RootKind::Schema, RestoreStepKind::VerifySchema),
+        (RootKind::Artifact, RestoreStepKind::MaterializeArtifacts),
+        (RootKind::Policy, RestoreStepKind::AdmitPolicy),
+        (RootKind::RuntimeProfile, RestoreStepKind::AdmitRuntimeProfile),
+    ] {
+        steps.push(build_root_step(&core, kind, step)?);
+    }
+    for (kind, step) in [
+        (RootKind::DurableState, RestoreStepKind::RestoreDurableState),
+        (RootKind::History, RestoreStepKind::RestoreHistory),
+        (RootKind::Tasks, RestoreStepKind::RestoreTasks),
+        (RootKind::Scheduler, RestoreStepKind::RestoreScheduler),
+        (RootKind::Time, RestoreStepKind::RestoreTime),
+        (RootKind::Entropy, RestoreStepKind::RestoreEntropy),
+        (RootKind::Effects, RestoreStepKind::RestoreEffects),
+        (RootKind::AuthorityObservation, RestoreStepKind::RecordAuthorityObservation),
+        (RootKind::OpaqueMachineSnapshot, RestoreStepKind::RestoreOpaqueMachineSnapshot),
+    ] {
+        if let Some(built) = build_optional_root_step(&core, kind, step) {
+            steps.push(built);
+        }
+    }
     steps.push(RestoreStep {
         kind: RestoreStepKind::RecheckCurrentAdmission,
         root: None,
@@ -115,20 +116,18 @@ pub fn plan_restore(
     })
 }
 
-fn validate_closure_bound(request: &ClosureRequest, issues: &mut Vec<ClosureIssue>) -> bool {
+fn validate_closure_bound(request: &ClosureRequest) -> Vec<ClosureIssue> {
     let bound_issues = super::validate_bounds(&request.bounds);
     if !bound_issues.is_empty() {
-        issues.extend(bound_issues.into_iter().map(ClosureIssue::InvalidCore));
-        return false;
+        return bound_issues.into_iter().map(ClosureIssue::InvalidCore).collect();
     }
     let direct_objects = request.roots.len().saturating_add(request.parent_graph.len());
     if direct_objects > request.bounds.max_closure_objects {
-        issues.push(ClosureIssue::BoundExceeded {
+        return vec![ClosureIssue::BoundExceeded {
             field: "closure-objects",
             actual: direct_objects,
             maximum: request.bounds.max_closure_objects,
-        });
-        return false;
+        }];
     }
     let actual_parent_max = request
         .parent_graph
@@ -138,12 +137,11 @@ fn validate_closure_bound(request: &ClosureRequest, issues: &mut Vec<ClosureIssu
         .max()
         .unwrap_or(0);
     if actual_parent_max > request.bounds.max_parents {
-        issues.push(ClosureIssue::BoundExceeded {
+        return vec![ClosureIssue::BoundExceeded {
             field: "parent-edges-per-commit",
             actual: actual_parent_max,
             maximum: request.bounds.max_parents,
-        });
-        return false;
+        }];
     }
     let parent_edges = request
         .parent_graph
@@ -152,21 +150,17 @@ fn validate_closure_bound(request: &ClosureRequest, issues: &mut Vec<ClosureIssu
         .fold(request.core.parents.len(), usize::saturating_add);
     let observed = direct_objects.saturating_add(parent_edges);
     if observed > request.bounds.max_closure_objects {
-        issues.push(ClosureIssue::BoundExceeded {
+        return vec![ClosureIssue::BoundExceeded {
             field: "closure-objects-and-edges",
             actual: observed,
             maximum: request.bounds.max_closure_objects,
-        });
-        return false;
+        }];
     }
-    true
+    Vec::new()
 }
 
-fn validate_root_objects(
-    request: &ClosureRequest,
-    core: &WorldCommitCore,
-    issues: &mut Vec<ClosureIssue>,
-) -> Option<RootKind> {
+fn validate_root_objects(request: &ClosureRequest, core: &WorldCommitCore) -> (Option<RootKind>, Vec<ClosureIssue>) {
+    let mut issues = Vec::with_capacity(request.roots.len().saturating_add(core.roots.len()));
     let mut observations = BTreeMap::new();
     for observation in &request.roots {
         let kind = observation.root.kind();
@@ -196,14 +190,15 @@ fn validate_root_objects(
             issues.push(ClosureIssue::RootSchemaMismatch(kind));
         }
     }
-    first_missing
+    (first_missing, issues)
 }
 
-fn validate_parent_graph(request: &ClosureRequest, core: &WorldCommitCore, issues: &mut Vec<ClosureIssue>) {
+fn validate_parent_graph(request: &ClosureRequest, core: &WorldCommitCore) -> Vec<ClosureIssue> {
+    let mut issues = Vec::with_capacity(request.parent_graph.len().saturating_add(core.parents.len()));
     let mut graph = BTreeMap::<WorldCommitRef, Vec<WorldCommitRef>>::new();
     graph.insert(request.commit_ref.clone(), core.parents.clone());
     for observation in &request.parent_graph {
-        super::validate_parent_edges(&observation.commit_ref, &observation.parents, &request.bounds, issues);
+        super::validate_parent_edges(&observation.commit_ref, &observation.parents, &request.bounds, &mut issues);
         if graph.insert(observation.commit_ref.clone(), observation.parents.clone()).is_some() {
             issues.push(ClosureIssue::DuplicateParentObservation(observation.commit_ref.as_str().to_string()));
         }
@@ -211,7 +206,7 @@ fn validate_parent_graph(request: &ClosureRequest, core: &WorldCommitCore, issue
             issues.push(ClosureIssue::MissingParentObject(observation.commit_ref.as_str().to_string()));
         }
     }
-    super::validate_parent_edges(&request.commit_ref, &core.parents, &request.bounds, issues);
+    super::validate_parent_edges(&request.commit_ref, &core.parents, &request.bounds, &mut issues);
     for (commit_ref, parents) in &graph {
         for parent in parents {
             if !graph.contains_key(parent) {
@@ -231,32 +226,20 @@ fn validate_parent_graph(request: &ClosureRequest, core: &WorldCommitCore, issue
     if let Some(cycle) = graph::first_cycle(&request.commit_ref, &graph) {
         issues.push(ClosureIssue::ParentCycle(cycle.as_str().to_string()));
     }
+    issues
 }
 
-fn push_root_step(
-    core: &WorldCommitCore,
-    kind: RootKind,
-    step: RestoreStepKind,
-    steps: &mut Vec<RestoreStep>,
-) -> Result<(), RestoreIssue> {
+fn build_root_step(core: &WorldCommitCore, kind: RootKind, step: RestoreStepKind) -> Result<RestoreStep, RestoreIssue> {
     let root = root_for_kind(&core.roots, kind).cloned().ok_or(RestoreIssue::RootUnavailable(kind))?;
-    steps.push(RestoreStep {
+    Ok(RestoreStep {
         kind: step,
         root: Some(root),
-    });
-    Ok(())
+    })
 }
 
-fn push_optional_root_step(
-    core: &WorldCommitCore,
-    kind: RootKind,
-    step: RestoreStepKind,
-    steps: &mut Vec<RestoreStep>,
-) {
-    if let Some(root) = root_for_kind(&core.roots, kind) {
-        steps.push(RestoreStep {
-            kind: step,
-            root: Some(root.clone()),
-        });
-    }
+fn build_optional_root_step(core: &WorldCommitCore, kind: RootKind, step: RestoreStepKind) -> Option<RestoreStep> {
+    root_for_kind(&core.roots, kind).map(|root| RestoreStep {
+        kind: step,
+        root: Some(root.clone()),
+    })
 }

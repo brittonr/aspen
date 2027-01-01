@@ -51,7 +51,7 @@ pub fn reconstruct_root_kek_two_of_four(
         )));
     }
 
-    let (raw_shares, participating_slots, participating_indices) = validate_primary_domain_shares(shares)?;
+    let (raw_shares, participating_slots, participating_indices) = validate_primary_domain_entries(shares)?;
 
     let kek = crate::threshold::combine_cluster_kek(&raw_shares).map_err(|err| {
         crate::identity::SecretError::Crypto(alloc::format!("2-of-4 KEK reconstruction failed: {err}"))
@@ -79,7 +79,7 @@ pub fn reconstruct_root_kek_two_of_four(
     Ok((kek, receipt))
 }
 
-fn validate_primary_domain_shares(
+fn validate_primary_domain_entries(
     shares: &[super::DomainAssignedKekShare],
 ) -> core::result::Result<
     (

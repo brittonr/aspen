@@ -32,23 +32,20 @@ pub fn validate_compatibility_rows(
     };
     let mut prior = None;
     for row in rows {
-        validate_row(row, prior, &mut ids, &mut issues);
+        let is_duplicate = !ids.insert(row.id.as_str());
+        issues.extend(validate_row(row, prior, is_duplicate));
         prior = Some(row.id.as_str());
-        increment_status(&mut summary, row.status);
+        summary = increment_status(summary, row.status);
     }
-    validate_limits(&summary, limits, &mut issues);
+    issues.extend(validate_limits(&summary, limits));
     issues.sort();
     issues.dedup();
     if issues.is_empty() { Ok(summary) } else { Err(issues) }
 }
 
-fn validate_row<'a>(
-    row: &'a CompatibilityRow,
-    prior: Option<&str>,
-    ids: &mut BTreeSet<&'a str>,
-    issues: &mut Vec<OracleIssue>,
-) {
-    if !ids.insert(row.id.as_str()) {
+fn validate_row(row: &CompatibilityRow, prior: Option<&str>, is_duplicate: bool) -> Vec<OracleIssue> {
+    let mut issues = Vec::new();
+    if is_duplicate {
         issues.push(OracleIssue::DuplicateCompatibilityRow(row.id.clone()));
     }
     if prior.is_some_and(|prior_id| prior_id >= row.id.as_str()) {
@@ -66,9 +63,11 @@ fn validate_row<'a>(
     if row.status.requires_issue() && row.issue.as_deref().is_none_or(str::is_empty) {
         issues.push(OracleIssue::CompatibilityIssueMissing(row.id.clone()));
     }
+    issues
 }
 
-fn validate_limits(summary: &CompatibilitySummary, limits: CompatibilityLimits, issues: &mut Vec<OracleIssue>) {
+fn validate_limits(summary: &CompatibilitySummary, limits: CompatibilityLimits) -> Vec<OracleIssue> {
+    let mut issues = Vec::with_capacity(4);
     for (status, actual, maximum) in [
         (CompatibilityStatus::Adapted, summary.adapted, limits.max_adapted),
         (CompatibilityStatus::Intentional, summary.intentional, limits.max_intentional),
@@ -79,9 +78,10 @@ fn validate_limits(summary: &CompatibilitySummary, limits: CompatibilityLimits, 
             issues.push(OracleIssue::CompatibilityLimitExceeded(status));
         }
     }
+    issues
 }
 
-fn increment_status(summary: &mut CompatibilitySummary, status: CompatibilityStatus) {
+fn increment_status(mut summary: CompatibilitySummary, status: CompatibilityStatus) -> CompatibilitySummary {
     match status {
         CompatibilityStatus::Compatible => summary.compatible = summary.compatible.saturating_add(1),
         CompatibilityStatus::Adapted => summary.adapted = summary.adapted.saturating_add(1),
@@ -89,4 +89,5 @@ fn increment_status(summary: &mut CompatibilitySummary, status: CompatibilitySta
         CompatibilityStatus::Unsupported => summary.unsupported = summary.unsupported.saturating_add(1),
         CompatibilityStatus::EngineGap => summary.engine_gap = summary.engine_gap.saturating_add(1),
     }
+    summary
 }

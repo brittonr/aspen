@@ -88,7 +88,7 @@ pub fn preview_runnable_choice(
         _ => deterministic_index,
     };
     if let Some(maximum) = profile.fairness_bound_turns {
-        check_fairness_bound(maximum, policy.ordering, profile.fairness_bound_turns, state, index, ready())?;
+        check_fairness_bound(maximum, policy.ordering, state, index, ready())?;
     }
     ensure_wait_turns_advance(state, index)?;
     Ok(SchedulerChoiceDecision {
@@ -101,7 +101,6 @@ pub fn preview_runnable_choice(
 fn check_fairness_bound<'a>(
     maximum: u64,
     ordering: super::SchedulerOrdering,
-    fairness_bound: Option<u64>,
     state: &super::SchedulerState,
     chosen: usize,
     ready: impl Iterator<Item = (usize, &'a super::RunnableState)>,
@@ -109,7 +108,7 @@ fn check_fairness_bound<'a>(
     let overdue = ready.filter(|(_, runnable)| runnable.wait_turns >= maximum).max_by(|(_, left), (_, right)| {
         left.wait_turns
             .cmp(&right.wait_turns)
-            .then_with(|| compare_ready(left, right, ordering, fairness_bound))
+            .then_with(|| compare_ready(left, right, ordering, Some(maximum)))
     });
     if let Some((_, overdue)) = overdue
         && state.runnables[chosen].as_ref().is_some_and(|runnable| runnable.wait_turns < overdue.wait_turns)

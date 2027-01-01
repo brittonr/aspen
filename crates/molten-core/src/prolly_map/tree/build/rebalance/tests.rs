@@ -55,13 +55,11 @@ fn a_byte_split_last_group_is_never_overfilled_by_borrowing_or_merging() {
     assert!(group_bytes(&profile, &[smalls[2].clone(), large.clone()]) > profile.max_node_bytes);
 
     let borrow = vec![smalls.clone(), vec![large.clone()]];
-    let mut groups = borrow.clone();
-    rebalance_last_group(&profile, &mut groups).expect("rebalance");
+    let groups = rebalance_last_group(&profile, borrow.clone()).expect("rebalance").groups;
     assert_eq!(groups, borrow, "a borrow that would exceed max_node_bytes is refused");
 
     let merge = vec![smalls[..2].to_vec(), vec![large.clone()]];
-    let mut groups = merge.clone();
-    rebalance_last_group(&profile, &mut groups).expect("rebalance");
+    let groups = rebalance_last_group(&profile, merge.clone()).expect("rebalance").groups;
     assert_eq!(groups, merge, "a merge that would exceed max_node_bytes is refused");
     for group in &groups {
         encode_internal(&profile, group).expect("every rebalanced group encodes");
@@ -74,12 +72,14 @@ fn rebalancing_still_borrows_and_merges_when_bytes_allow() {
     let profile = bounded_profile(MAX_NODE_BYTES, MIN_FANOUT);
     let children = (0..4).map(|index| child(index, SMALL_KEY_BYTES)).collect::<Vec<_>>();
 
-    let mut groups = vec![children[..3].to_vec(), vec![children[3].clone()]];
-    rebalance_last_group(&profile, &mut groups).expect("rebalance");
+    let groups = rebalance_last_group(&profile, vec![children[..3].to_vec(), vec![children[3].clone()]])
+        .expect("rebalance")
+        .groups;
     assert_eq!(groups, vec![children[..2].to_vec(), children[2..].to_vec()], "borrow tops up the last group");
 
-    let mut groups = vec![children[..2].to_vec(), vec![children[2].clone()]];
-    rebalance_last_group(&profile, &mut groups).expect("rebalance");
+    let groups = rebalance_last_group(&profile, vec![children[..2].to_vec(), vec![children[2].clone()]])
+        .expect("rebalance")
+        .groups;
     assert_eq!(groups, vec![children[..3].to_vec()], "merge absorbs an underfull last group");
 }
 
@@ -118,8 +118,12 @@ fn exhaustive_small_group_shapes_respect_both_bounds_and_rebalance_maximally() {
                     let small = group_bytes(&base, &input[..1]) - group_bytes(&base, &[]);
                     for slack in [0, 1, small - 1, small, 2 * small, 4 * small] {
                         let profile = bounded_profile(floor + slack, min_fanout);
-                        let mut groups = vec![input[..previous_len].to_vec(), input[previous_len..].to_vec()];
-                        rebalance_last_group(&profile, &mut groups).expect("rebalance");
+                        let groups = rebalance_last_group(&profile, vec![
+                            input[..previous_len].to_vec(),
+                            input[previous_len..].to_vec(),
+                        ])
+                        .expect("rebalance")
+                        .groups;
                         assert_within_bounds(&profile, &groups, &input);
                         assert_maximal(&profile, &groups);
                         cases += 1;

@@ -5,7 +5,7 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-const TRUE_VALUE: &str = "true";
+mod lookup;
 
 /// Why an explanation is not grounded in the named snapshot.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -175,7 +175,7 @@ fn verify_field<'a>(
     if (relation, field) != slot {
         return Err(ReferenceIssue::SupportShape { rule: explanation.rule });
     }
-    let resolved = resolve_field(snapshot, explanation.rule, relation, occurrence, field)?;
+    let resolved = lookup::resolve_field(snapshot, explanation.rule, relation, occurrence, field)?;
     if resolved.key != explanation.subject {
         return Err(ReferenceIssue::CrossSubject { relation, occurrence });
     }
@@ -186,126 +186,10 @@ fn verify_field<'a>(
             field,
         });
     }
-    if let Some(effective) = effective_occurrence(snapshot, relation, resolved.key)
+    if let Some(effective) = lookup::effective_occurrence(snapshot, relation, resolved.key)
         && effective != occurrence
     {
         return Err(ReferenceIssue::NonEffectiveOccurrence { relation, occurrence });
     }
     Ok(resolved.value)
-}
-
-/// One referenced field: the row's join key and the value (`None` for a present row with a missing
-/// field).
-struct ResolvedField<'a> {
-    key: &'a str,
-    value: Option<&'a str>,
-}
-
-fn resolve_field(
-    snapshot: &ReleaseDependencyInput,
-    rule: ExplanationRule,
-    relation: FactRelation,
-    occurrence: usize,
-    field: ExplainedField,
-) -> Result<ResolvedField<'_>, ReferenceIssue> {
-    let missing = ReferenceIssue::MissingOccurrence { relation, occurrence };
-    let shape = ReferenceIssue::SupportShape { rule };
-    let (key, value) = match relation {
-        FactRelation::DependencyExpectation => {
-            let row = snapshot.dependencies.get(occurrence).ok_or(missing)?;
-            let value = match field {
-                ExplainedField::SourceCoordinate => &row.source_coordinate,
-                ExplainedField::ImmutableRevision => &row.immutable_revision,
-                _ => return Err(shape),
-            };
-            (&row.manifest_dependency, Some(value.as_str()))
-        }
-        FactRelation::DependencyObservation => {
-            let row = snapshot.observations.get(occurrence).ok_or(missing)?;
-            let value = match field {
-                ExplainedField::LockSourceCoordinate => &row.lock_source_coordinate,
-                ExplainedField::LockRevision => &row.lock_revision,
-                _ => return Err(shape),
-            };
-            (&row.manifest_dependency, value.as_deref())
-        }
-        FactRelation::RegistryExpectation => {
-            let row = snapshot.registry_dependencies.get(occurrence).ok_or(missing)?;
-            let value = match field {
-                ExplainedField::PackageVersion => &row.package_version,
-                ExplainedField::SourceCoordinate => &row.source_coordinate,
-                ExplainedField::Checksum => &row.checksum,
-                _ => return Err(shape),
-            };
-            (&row.manifest_dependency, Some(value.as_str()))
-        }
-        FactRelation::RegistryObservation => {
-            let row = snapshot.registry_observations.get(occurrence).ok_or(missing)?;
-            let value = match field {
-                ExplainedField::LockPackageVersion => &row.lock_package_version,
-                ExplainedField::LockSourceCoordinate => &row.lock_source_coordinate,
-                ExplainedField::LockChecksum => &row.lock_checksum,
-                _ => return Err(shape),
-            };
-            (&row.manifest_dependency, value.as_deref())
-        }
-        FactRelation::ArchiveExpectation | FactRelation::ArchiveObservation => {
-            return resolve_archive_field(snapshot, relation, occurrence, field, missing, shape);
-        }
-    };
-    Ok(ResolvedField { key, value })
-}
-
-fn resolve_archive_field(
-    snapshot: &ReleaseDependencyInput,
-    relation: FactRelation,
-    occurrence: usize,
-    field: ExplainedField,
-    missing: ReferenceIssue,
-    shape: ReferenceIssue,
-) -> Result<ResolvedField<'_>, ReferenceIssue> {
-    match relation {
-        FactRelation::ArchiveExpectation => {
-            let row = snapshot.archive_receipts.get(occurrence).ok_or(missing)?;
-            if field != ExplainedField::ArchivePath {
-                return Err(shape);
-            }
-            Ok(ResolvedField {
-                key: &row.id,
-                value: Some(row.archive_path.as_str()),
-            })
-        }
-        FactRelation::ArchiveObservation => {
-            let row = snapshot.archive_observations.get(occurrence).ok_or(missing)?;
-            if field != ExplainedField::ArchivePresent {
-                return Err(shape);
-            }
-            Ok(ResolvedField {
-                key: &row.id,
-                value: Some(if row.archive_present {
-                    TRUE_VALUE
-                } else {
-                    REPORTED_ABSENT_VALUE
-                }),
-            })
-        }
-        _ => Err(shape),
-    }
-}
-
-/// For observation relations, the occurrence the validator reads for `key`: the last row with that
-/// key.
-fn effective_occurrence(snapshot: &ReleaseDependencyInput, relation: FactRelation, key: &str) -> Option<usize> {
-    match relation {
-        FactRelation::DependencyObservation => {
-            snapshot.observations.iter().rposition(|row| row.manifest_dependency == key)
-        }
-        FactRelation::RegistryObservation => {
-            snapshot.registry_observations.iter().rposition(|row| row.manifest_dependency == key)
-        }
-        FactRelation::ArchiveObservation => snapshot.archive_observations.iter().rposition(|row| row.id == key),
-        FactRelation::DependencyExpectation | FactRelation::RegistryExpectation | FactRelation::ArchiveExpectation => {
-            None
-        }
-    }
 }

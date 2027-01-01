@@ -93,21 +93,21 @@ impl RuntimeState {
     pub fn apply_facet_assert(&mut self, actor: &str, facet_id: &str, value: &RuntimeValue) -> Result<TurnReceipt> {
         self.require_running_facet(actor, facet_id)?;
         let mut turn = facet_turn(actor);
-        self.stage_assert(&mut turn, actor, value, Some(facet_id));
+        stage_assert(self, &mut turn, actor, value, Some(facet_id));
         self.commit_turn_with_predicate_receipt(turn)
     }
 
     pub fn apply_facet_observe(&mut self, actor: &str, facet_id: &str, pattern: &RuntimeValue) -> Result<TurnReceipt> {
         self.require_running_facet(actor, facet_id)?;
         let mut turn = facet_turn(actor);
-        self.stage_observe(&mut turn, actor, pattern, Some(facet_id));
+        stage_observe(self, &mut turn, actor, pattern, Some(facet_id));
         self.commit_turn_with_predicate_receipt(turn)
     }
 
     pub fn apply_facet_retract(&mut self, actor: &str, facet_id: &str, value: &RuntimeValue) -> Result<TurnReceipt> {
         self.require_running_facet(actor, facet_id)?;
         let mut turn = facet_turn(actor);
-        self.stage_retract(&mut turn, actor, value, Some(facet_id));
+        stage_retract(self, &mut turn, actor, value, Some(facet_id));
         self.commit_turn_with_predicate_receipt(turn)
     }
 
@@ -188,7 +188,7 @@ impl RuntimeState {
         let remaining = scope
             .remaining_owners
             .entry(assertion.value.clone())
-            .or_insert_with(|| self.visible_owner_count(&assertion.value));
+            .or_insert_with(|| visible_owner_count(self, &assertion.value));
         *remaining = remaining.saturating_sub(1);
         if *remaining == 0 {
             let survivors = self.observers.iter().filter(|observer| {

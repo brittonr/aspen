@@ -17,19 +17,17 @@ mod tests;
 /// with its sibling. The last group then stays below `min_fanout`: every group
 /// still satisfies both upper bounds, and readers do not require a minimum
 /// fanout, so the build never produces a node it cannot encode.
-#[cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "deterministic rebalancing must pop and merge the bounded group vector"
-    )
-)]
+/// Domain result of rebalancing internal child groups.
+pub(super) struct BalancedGroups {
+    pub(super) groups: Vec<Vec<ChildRange>>,
+}
+
 pub(super) fn rebalance_last_group(
     profile: &ProllyProfile,
-    groups: &mut Vec<Vec<ChildRange>>,
-) -> Result<(), ProllyIssue> {
+    mut groups: Vec<Vec<ChildRange>>,
+) -> Result<BalancedGroups, ProllyIssue> {
     if groups.len() < 2 {
-        return Ok(());
+        return Ok(BalancedGroups { groups });
     }
     let minimum = usize::from(profile.min_fanout);
     let maximum = usize::from(profile.max_fanout);
@@ -51,16 +49,16 @@ pub(super) fn rebalance_last_group(
             .checked_add(groups[last_index].len())
             .ok_or(ProllyIssue::InternalFanoutExceeded)?;
         if combined > maximum {
-            return Ok(());
+            return Ok(BalancedGroups { groups });
         }
         let mut merged = Vec::with_capacity(combined);
         merged.extend(groups[last_index - 1].iter().cloned());
         merged.extend(groups[last_index].iter().cloned());
         if internal_encoded_len(profile, &merged)? > profile.max_node_bytes {
-            return Ok(());
+            return Ok(BalancedGroups { groups });
         }
         groups.pop();
         groups[last_index - 1] = merged;
     }
-    Ok(())
+    Ok(BalancedGroups { groups })
 }

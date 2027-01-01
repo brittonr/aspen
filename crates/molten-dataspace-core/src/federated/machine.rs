@@ -173,7 +173,7 @@ impl FederatedDataspaceState {
                 presented_epoch: assertion.lease_epoch,
             });
         }
-        self.check_tombstones(assertion)?;
+        super::observe::check_tombstones(self, assertion)?;
 
         let key = assertion.key();
         if let Some(existing) = self.assertions.get(&key)
@@ -231,5 +231,32 @@ impl FederatedDataspaceState {
         };
         let removed = self.assertions.remove(&key).ok_or(FederatedDataspaceError::AssertionNotFound(key))?;
         Ok(self.notify_disappeared(&[removed], RetractionReason::Explicit))
+    }
+
+    pub fn apply_assert_authorized(
+        &mut self,
+        grant: &FederatedNamespaceGrant,
+        assertion: FederatedAssertion,
+    ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
+        super::observe::admit_authorized_assertion(self, grant, assertion)
+    }
+
+    /// Capability-checked observe registration: validates pattern bounds & namespace grant
+    /// fail-closed before mutating state.
+    pub fn apply_observe_authorized(
+        &mut self,
+        grant: &FederatedNamespaceGrant,
+        observer: FederatedObserver,
+    ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
+        super::observe::admit_authorized_subscription(self, grant, observer)
+    }
+
+    /// Register a peer observer and immediately emit `Asserted` notifications for every currently
+    /// visible matching assertion (deduplicated per value, deterministic order).
+    pub fn apply_observe(
+        &mut self,
+        observer: FederatedObserver,
+    ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
+        super::observe::register_subscription(self, observer)
     }
 }

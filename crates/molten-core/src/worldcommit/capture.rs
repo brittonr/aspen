@@ -93,7 +93,7 @@ pub struct RevisionComparison {
 // r[impl molten.world_commit.capture]
 pub fn plan_capture(request: &CaptureRequest) -> Result<CapturePlan, Vec<CaptureIssue>> {
     let mut issues = validate_bounds(&request.bounds);
-    validate_observation_bound(request, &mut issues);
+    issues.extend(validate_observation_bound(request));
     if request.parents.len() > request.bounds.max_parents {
         issues.push(CaptureIssue::BoundExceeded {
             field: "parents",
@@ -111,7 +111,7 @@ pub fn plan_capture(request: &CaptureRequest) -> Result<CapturePlan, Vec<Capture
     let mut revision_fences = Vec::with_capacity(request.bounds.max_revision_fences);
     let mut fence_sources = BTreeSet::new();
     for observation in &request.observations {
-        validate_observation(observation, &mut issues);
+        issues.extend(validate_observation(observation));
         roots.push(observation.root.clone());
         if !observation.durable {
             roots_to_persist.push(observation.root.clone());
@@ -182,7 +182,7 @@ pub fn compare_revision_rechecks(plan: &CapturePlan, rechecks: &[RevisionRecheck
             issues.push(CaptureIssue::MissingRecheck(source_id.to_string()));
             continue;
         };
-        compare_recheck(fence, recheck, &mut issues);
+        issues.extend(compare_recheck(fence, recheck));
     }
     for source_id in actual.keys() {
         issues.push(CaptureIssue::UnexpectedRecheck((*source_id).to_string()));
@@ -195,17 +195,16 @@ pub fn compare_revision_rechecks(plan: &CapturePlan, rechecks: &[RevisionRecheck
     }
 }
 
-fn validate_observation_bound(request: &CaptureRequest, issues: &mut Vec<CaptureIssue>) {
-    if request.observations.len() > request.bounds.max_roots {
-        issues.push(CaptureIssue::BoundExceeded {
-            field: "root-observations",
-            actual: request.observations.len(),
-            maximum: request.bounds.max_roots,
-        });
-    }
+fn validate_observation_bound(request: &CaptureRequest) -> Option<CaptureIssue> {
+    (request.observations.len() > request.bounds.max_roots).then_some(CaptureIssue::BoundExceeded {
+        field: "root-observations",
+        actual: request.observations.len(),
+        maximum: request.bounds.max_roots,
+    })
 }
 
-fn validate_observation(observation: &super::RootObservation, issues: &mut Vec<CaptureIssue>) {
+fn validate_observation(observation: &super::RootObservation) -> Vec<CaptureIssue> {
+    let mut issues = Vec::new();
     if observation.root.kind() != observation.source_kind {
         issues.push(CaptureIssue::RootDomainMismatch {
             expected: observation.root.kind(),
@@ -226,9 +225,11 @@ fn validate_observation(observation: &super::RootObservation, issues: &mut Vec<C
             fence: fence.root_kind,
         });
     }
+    issues
 }
 
-fn compare_recheck(fence: &RevisionFence, recheck: &RevisionRecheck, issues: &mut Vec<CaptureIssue>) {
+fn compare_recheck(fence: &RevisionFence, recheck: &RevisionRecheck) -> Vec<CaptureIssue> {
+    let mut issues = Vec::new();
     if recheck.root_kind != fence.root_kind {
         issues.push(CaptureIssue::FenceRootMismatch {
             root: fence.root_kind,
@@ -245,4 +246,5 @@ fn compare_recheck(fence: &RevisionFence, recheck: &RevisionRecheck, issues: &mu
     if !recheck.inventory_complete {
         issues.push(CaptureIssue::RecheckInventoryIncomplete(fence.source_id.clone()));
     }
+    issues
 }

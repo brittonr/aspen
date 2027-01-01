@@ -200,7 +200,11 @@ fn resolve_next_effect_phase(
         } else {
             EffectTransactionPhase::ReconciledAborted
         }),
-        _ => Err(vec![DurabilityIssue::EffectReconciliationRequired]),
+        EffectAction::Commit
+        | EffectAction::Abort
+        | EffectAction::Expire
+        | EffectAction::MarkUncertain
+        | EffectAction::Reconcile(_) => Err(vec![DurabilityIssue::EffectReconciliationRequired]),
     }
 }
 

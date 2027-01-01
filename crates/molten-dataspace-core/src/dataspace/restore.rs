@@ -11,17 +11,6 @@ fn snapshot_error(message: &str) -> DataspaceError {
     DataspaceError::Snapshot(message.to_string())
 }
 
-impl RuntimeState {
-    /// Reconstruct committed state only. This does not restore authority, activate handlers, run
-    /// facet cleanup, or replay outstanding effects.
-    pub fn from_snapshot(snapshot: RuntimeSnapshot) -> Result<Self> {
-        snapshot.validate_for_restore()?;
-        let mut state = Self::new(snapshot.rng_state);
-        state.overwrite_from_snapshot(snapshot);
-        Ok(state)
-    }
-}
-
 impl RuntimeSnapshot {
     fn exceeds_restore_bounds(&self) -> bool {
         self.rng_state == 0

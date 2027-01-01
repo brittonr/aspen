@@ -104,15 +104,13 @@ pub fn identify_delivery_request(request: &DeliveryRequest) -> String {
     for reference in &request.evidence_refs {
         framed.text("evidence-ref", reference);
     }
-    hash_operation(&mut framed, &request.operation);
-    framed.finish()
+    hash_operation(framed, &request.operation).finish()
 }
 
 #[must_use]
 pub fn identify_delivery_token(token: &DeliveryToken) -> String {
-    let mut framed = FramedHasher::new(TOKEN_IDENTITY_DOMAIN);
-    hash_token_fields(&mut framed, token, false);
-    framed.finish()
+    let framed = FramedHasher::new(TOKEN_IDENTITY_DOMAIN);
+    hash_token_fields(framed, token, false).finish()
 }
 
 #[must_use]
@@ -128,16 +126,16 @@ pub fn identify_delivery_state(state: &DeliveryState) -> String {
     framed.number("next-fencing-token", state.next_fencing_token);
     for (item_ref, ready) in &state.ready {
         framed.text("ready-key", item_ref);
-        hash_ready(&mut framed, ready);
+        framed = hash_ready(framed, ready);
     }
     for (item_ref, active) in &state.in_flight {
         framed.text("in-flight-key", item_ref);
-        hash_item(&mut framed, &active.item);
-        hash_token_fields(&mut framed, &active.token, true);
+        framed = hash_item(framed, &active.item);
+        framed = hash_token_fields(framed, &active.token, true);
     }
     for (item_ref, dead_letter) in &state.dead_letter {
         framed.text("dead-letter-key", item_ref);
-        hash_item(&mut framed, &dead_letter.item);
+        framed = hash_item(framed, &dead_letter.item);
         framed.number("dead-letter-entered-at", dead_letter.entered_at_tick);
         framed.number("dead-letter-cycle", u64::from(dead_letter.cycle));
         framed.number("dead-letter-cycle-attempts", dead_letter.attempts_in_cycle);
@@ -146,7 +144,7 @@ pub fn identify_delivery_state(state: &DeliveryState) -> String {
     }
     for (item_ref, completed) in &state.completed {
         framed.text("completed-key", item_ref);
-        hash_item(&mut framed, &completed.item);
+        framed = hash_item(framed, &completed.item);
         framed.text("completed-delivery-id", &completed.delivery_id);
         framed.number("completed-at", completed.acknowledged_at_tick);
         framed.number("completed-total-attempts", completed.total_attempts);
@@ -154,7 +152,7 @@ pub fn identify_delivery_state(state: &DeliveryState) -> String {
     for (item_ref, attempts) in &state.attempts {
         framed.text("attempt-key", item_ref);
         for attempt in attempts {
-            hash_attempt(&mut framed, attempt);
+            framed = hash_attempt(framed, attempt);
         }
     }
     for (operation_id, operation) in &state.operations {
@@ -205,7 +203,7 @@ pub fn identify_delivery_timer(input: TimerIdentityInput<'_>) -> String {
     framed.finish()
 }
 
-fn hash_operation(framed: &mut FramedHasher, operation: &DeliveryOperation) {
+fn hash_operation(mut framed: FramedHasher, operation: &DeliveryOperation) -> FramedHasher {
     framed.text("operation-kind", operation.kind());
     match operation {
         DeliveryOperation::Enqueue {
@@ -222,9 +220,9 @@ fn hash_operation(framed: &mut FramedHasher, operation: &DeliveryOperation) {
         DeliveryOperation::Claim => {}
         DeliveryOperation::Acknowledge { token }
         | DeliveryOperation::ExtendLease { token }
-        | DeliveryOperation::ExpireLease { token } => hash_token_fields(framed, token, true),
+        | DeliveryOperation::ExpireLease { token } => return hash_token_fields(framed, token, true),
         DeliveryOperation::NegativeAcknowledge { token, failure_class } => {
-            hash_token_fields(framed, token, true);
+            framed = hash_token_fields(framed, token, true);
             framed.text("failure-class", failure_class);
         }
         DeliveryOperation::Redrive { item_ref } => framed.text("item-ref", item_ref),
@@ -232,25 +230,28 @@ fn hash_operation(framed: &mut FramedHasher, operation: &DeliveryOperation) {
             framed.number("through-tick", *through_tick);
         }
     }
+    framed
 }
 
-fn hash_ready(framed: &mut FramedHasher, ready: &ReadyDelivery) {
-    hash_item(framed, &ready.item);
+fn hash_ready(mut framed: FramedHasher, ready: &ReadyDelivery) -> FramedHasher {
+    framed = hash_item(framed, &ready.item);
     framed.number("ready-eligible-at", ready.eligible_at_tick);
     framed.number("ready-cycle", u64::from(ready.cycle));
     framed.number("ready-attempts", ready.attempts_in_cycle);
+    framed
 }
 
-fn hash_item(framed: &mut FramedHasher, item: &DeliveryItem) {
+fn hash_item(mut framed: FramedHasher, item: &DeliveryItem) -> FramedHasher {
     framed.text("item-ref", &item.item_ref);
     framed.text("content-ref", &item.content_ref);
     framed.text("metadata-ref", &item.metadata_ref);
     framed.number("metadata-bytes", u64::from(item.metadata_bytes));
     framed.number("enqueue-sequence", item.enqueue_sequence);
     framed.text("item-policy-ref", &item.policy_ref);
+    framed
 }
 
-fn hash_token_fields(framed: &mut FramedHasher, token: &DeliveryToken, include_token_ref: bool) {
+fn hash_token_fields(mut framed: FramedHasher, token: &DeliveryToken, include_token_ref: bool) -> FramedHasher {
     if include_token_ref {
         framed.text("token-ref", &token.token_ref);
     }
@@ -266,9 +267,10 @@ fn hash_token_fields(framed: &mut FramedHasher, token: &DeliveryToken, include_t
     framed.number("token-consistency-epoch", token.consistency_epoch);
     framed.number("token-service-generation", token.service_generation);
     framed.text("token-policy-ref", &token.policy_ref);
+    framed
 }
 
-fn hash_attempt(framed: &mut FramedHasher, attempt: &DeliveryAttempt) {
+fn hash_attempt(mut framed: FramedHasher, attempt: &DeliveryAttempt) -> FramedHasher {
     framed.text("attempt-delivery-id", &attempt.delivery_id);
     framed.text("attempt-item-ref", &attempt.item_ref);
     framed.text("attempt-consumer-id", &attempt.consumer_id);
@@ -277,4 +279,5 @@ fn hash_attempt(framed: &mut FramedHasher, attempt: &DeliveryAttempt) {
     framed.text("attempt-outcome", &attempt.outcome);
     framed.text("attempt-operation-id", &attempt.operation_id);
     framed.number("attempt-observed-at", attempt.observed_at_tick);
+    framed
 }

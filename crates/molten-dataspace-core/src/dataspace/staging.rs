@@ -16,119 +16,136 @@ pub(crate) fn observe_value_matches(pattern_value: &RuntimeValue, candidate: &Ru
         .unwrap_or(false)
 }
 
-impl RuntimeState {
-    pub(crate) fn has_visible_assertion(&self, value: &RuntimeValue) -> bool {
-        self.assertions.iter().any(|assertion| assertion.value == *value)
-    }
+pub(crate) fn has_visible_assertion(state: &RuntimeState, value: &RuntimeValue) -> bool {
+    state.assertions.iter().any(|assertion| assertion.value == *value)
+}
 
-    pub(crate) fn holds_assertion(&self, actor: &str, facet: Option<&str>, value: &RuntimeValue) -> bool {
-        self.assertions.iter().any(|assertion| {
-            assertion.actor == actor && assertion.facet.as_deref() == facet && assertion.value == *value
-        })
-    }
+pub(crate) fn holds_assertion(state: &RuntimeState, actor: &str, facet: Option<&str>, value: &RuntimeValue) -> bool {
+    state
+        .assertions
+        .iter()
+        .any(|assertion| assertion.actor == actor && assertion.facet.as_deref() == facet && assertion.value == *value)
+}
 
-    pub(crate) fn visible_owner_count(&self, value: &RuntimeValue) -> usize {
-        self.assertions.iter().filter(|assertion| assertion.value == *value).count()
-    }
+pub(crate) fn visible_owner_count(state: &RuntimeState, value: &RuntimeValue) -> usize {
+    state.assertions.iter().filter(|assertion| assertion.value == *value).count()
+}
 
-    pub(crate) fn stage_step(&self, turn: &mut PendingTurn, step: &RuntimeStep) {
-        match step {
-            RuntimeStep::Send { from, to, body } => {
-                let message = RuntimeMessage {
-                    from: from.clone(),
-                    to: to.clone(),
-                    body: body.clone(),
-                };
-                turn.events.push(RuntimeEvent::MessageDelivered {
-                    from: from.clone(),
-                    to: to.clone(),
-                    body: body.clone(),
-                });
-                turn.actions.push(TurnAction::Send(message));
-            }
-            RuntimeStep::Observe { actor, pattern } => self.stage_observe(turn, actor, pattern, None),
-            RuntimeStep::Assert { actor, value } => self.stage_assert(turn, actor, value, None),
-            RuntimeStep::Retract { actor, value } => self.stage_retract(turn, actor, value, None),
-            RuntimeStep::Clock { .. } | RuntimeStep::Random { .. } => {}
-        }
-    }
-
-    pub(crate) fn stage_observe(
-        &self,
-        turn: &mut PendingTurn,
-        actor: &str,
-        pattern: &RuntimeValue,
-        facet: Option<&str>,
-    ) {
-        let observer = RuntimeObserver {
-            actor: actor.to_string(),
-            pattern: pattern.clone(),
-            facet: facet.map(str::to_string),
-        };
-        turn.events.push(RuntimeEvent::ObserveRegistered {
-            actor: actor.to_string(),
-            pattern: pattern.clone(),
-        });
-        let mut notified = BTreeSet::new();
-        let matching = self.assertions.iter().filter(|assertion| observe_value_matches(pattern, &assertion.value));
-        for assertion in matching.filter(|assertion| notified.insert(assertion.value.clone())) {
-            // r[impl molten.preserves_boundary_codegen.pattern_routing]
-            turn.events.push(RuntimeEvent::AssertionObserved {
-                observer: actor.to_string(),
-                owner: assertion.actor.clone(),
-                value: assertion.value.clone(),
+pub(crate) fn stage_step(state: &RuntimeState, turn: &mut PendingTurn, step: &RuntimeStep) {
+    match step {
+        RuntimeStep::Send { from, to, body } => {
+            let message = RuntimeMessage {
+                from: from.clone(),
+                to: to.clone(),
+                body: body.clone(),
+            };
+            turn.events.push(RuntimeEvent::MessageDelivered {
+                from: from.clone(),
+                to: to.clone(),
+                body: body.clone(),
             });
+            turn.actions.push(TurnAction::Send(message));
         }
-        turn.actions.push(TurnAction::Observe(observer));
+        RuntimeStep::Observe { actor, pattern } => stage_observe(state, turn, actor, pattern, None),
+        RuntimeStep::Assert { actor, value } => stage_assert(state, turn, actor, value, None),
+        RuntimeStep::Retract { actor, value } => stage_retract(state, turn, actor, value, None),
+        RuntimeStep::Clock { .. } | RuntimeStep::Random { .. } => {}
     }
+}
 
-    pub(crate) fn stage_assert(&self, turn: &mut PendingTurn, actor: &str, value: &RuntimeValue, facet: Option<&str>) {
-        let assertion = RuntimeAssertion {
-            actor: actor.to_string(),
-            value: value.clone(),
-            facet: facet.map(str::to_string),
-        };
-        let is_newly_visible = !self.has_visible_assertion(value);
-        turn.events.push(RuntimeEvent::AssertionCommitted {
-            actor: actor.to_string(),
-            value: value.clone(),
+pub(crate) fn stage_observe(
+    state: &RuntimeState,
+    turn: &mut PendingTurn,
+    actor: &str,
+    pattern: &RuntimeValue,
+    facet: Option<&str>,
+) {
+    let observer = RuntimeObserver {
+        actor: actor.to_string(),
+        pattern: pattern.clone(),
+        facet: facet.map(str::to_string),
+    };
+    turn.events.push(RuntimeEvent::ObserveRegistered {
+        actor: actor.to_string(),
+        pattern: pattern.clone(),
+    });
+    let mut notified = BTreeSet::new();
+    let matching = state.assertions.iter().filter(|assertion| observe_value_matches(pattern, &assertion.value));
+    for assertion in matching.filter(|assertion| notified.insert(assertion.value.clone())) {
+        // r[impl molten.preserves_boundary_codegen.pattern_routing]
+        turn.events.push(RuntimeEvent::AssertionObserved {
+            observer: actor.to_string(),
+            owner: assertion.actor.clone(),
+            value: assertion.value.clone(),
         });
-        if is_newly_visible {
-            self.notify_observers(turn, actor, value, VisibilityChange::Appeared);
-        }
-        turn.actions.push(TurnAction::Assert(assertion));
     }
+    turn.actions.push(TurnAction::Observe(observer));
+}
 
-    pub(crate) fn stage_retract(&self, turn: &mut PendingTurn, actor: &str, value: &RuntimeValue, facet: Option<&str>) {
-        if !self.holds_assertion(actor, facet, value) {
-            turn.events.push(RuntimeEvent::TurnRolledBack {
-                actor: actor.to_string(),
-                reason: RETRACTION_WITHOUT_ASSERTION.to_string(),
-            });
-            return;
-        }
-        let assertion = RuntimeAssertion {
+pub(crate) fn stage_assert(
+    state: &RuntimeState,
+    turn: &mut PendingTurn,
+    actor: &str,
+    value: &RuntimeValue,
+    facet: Option<&str>,
+) {
+    let assertion = RuntimeAssertion {
+        actor: actor.to_string(),
+        value: value.clone(),
+        facet: facet.map(str::to_string),
+    };
+    let is_newly_visible = !has_visible_assertion(state, value);
+    turn.events.push(RuntimeEvent::AssertionCommitted {
+        actor: actor.to_string(),
+        value: value.clone(),
+    });
+    if is_newly_visible {
+        notify_observers(state, turn, actor, value, VisibilityChange::Appeared);
+    }
+    turn.actions.push(TurnAction::Assert(assertion));
+}
+
+pub(crate) fn stage_retract(
+    state: &RuntimeState,
+    turn: &mut PendingTurn,
+    actor: &str,
+    value: &RuntimeValue,
+    facet: Option<&str>,
+) {
+    if !holds_assertion(state, actor, facet, value) {
+        turn.events.push(RuntimeEvent::TurnRolledBack {
             actor: actor.to_string(),
-            value: value.clone(),
-            facet: facet.map(str::to_string),
-        };
-        let is_last_owner = self.visible_owner_count(value) == 1;
-        turn.events.push(RuntimeEvent::AssertionRetracted {
-            actor: actor.to_string(),
-            value: value.clone(),
+            reason: RETRACTION_WITHOUT_ASSERTION.to_string(),
         });
-        if is_last_owner {
-            self.notify_observers(turn, actor, value, VisibilityChange::Disappeared);
-        }
-        turn.actions.push(TurnAction::Retract(assertion));
+        return;
     }
+    let assertion = RuntimeAssertion {
+        actor: actor.to_string(),
+        value: value.clone(),
+        facet: facet.map(str::to_string),
+    };
+    let is_last_owner = visible_owner_count(state, value) == 1;
+    turn.events.push(RuntimeEvent::AssertionRetracted {
+        actor: actor.to_string(),
+        value: value.clone(),
+    });
+    if is_last_owner {
+        notify_observers(state, turn, actor, value, VisibilityChange::Disappeared);
+    }
+    turn.actions.push(TurnAction::Retract(assertion));
+}
 
-    /// Stage one notification event per observer whose pattern matches.
-    fn notify_observers(&self, turn: &mut PendingTurn, owner: &str, value: &RuntimeValue, change: VisibilityChange) {
-        for observer in self.observers.iter().filter(|observer| observe_value_matches(&observer.pattern, value)) {
-            // r[impl molten.preserves_boundary_codegen.pattern_routing]
-            turn.events.push(change.event(observer.actor.clone(), owner.to_string(), value.clone()));
-        }
+/// Stage one notification event per observer whose pattern matches.
+fn notify_observers(
+    state: &RuntimeState,
+    turn: &mut PendingTurn,
+    owner: &str,
+    value: &RuntimeValue,
+    change: VisibilityChange,
+) {
+    for observer in state.observers.iter().filter(|observer| observe_value_matches(&observer.pattern, value)) {
+        // r[impl molten.preserves_boundary_codegen.pattern_routing]
+        turn.events.push(change.event(observer.actor.clone(), owner.to_string(), value.clone()));
     }
 }
 

@@ -56,7 +56,7 @@ pub fn identify_addressable_actor_profile(profile: &AddressableActorProfile) -> 
     framed.text("evidence-profile-ref", &profile.evidence_profile_ref);
     framed.number("idle-after-ticks", profile.idle_after_ticks);
     framed.number("maximum-drain-items", u64::from(profile.maximum_drain_items));
-    hash_survival_matrix(&mut framed, &profile.survival);
+    framed = hash_survival_matrix(framed, &profile.survival);
     for non_claim in &profile.non_claims {
         framed.text("non-claim", non_claim);
     }
@@ -103,24 +103,22 @@ pub fn identify_actor_request(request: &ActorRequest) -> String {
     framed.number("extension-generation", request.extension_generation);
     framed.number("expected-lifecycle-sequence", request.expected_lifecycle_sequence);
     framed.number("logical-tick", request.logical_tick);
-    hash_admission(&mut framed, &request.admission);
-    hash_operation(&mut framed, &request.operation);
+    framed = hash_admission(framed, &request.admission);
+    framed = hash_operation(framed, &request.operation);
     framed.finish()
 }
 
 #[must_use]
 pub fn identify_actor_wake(reason: &WakeReason) -> String {
-    let mut framed = FramedHasher::new(WAKE_IDENTITY_DOMAIN);
-    hash_wake(&mut framed, reason);
-    framed.finish()
+    let framed = FramedHasher::new(WAKE_IDENTITY_DOMAIN);
+    hash_wake(framed, reason).finish()
 }
 
 #[must_use]
 pub fn identify_actor_operation(request_ref: &str, operation: &ActorOperation) -> String {
     let mut framed = FramedHasher::new(OPERATION_IDENTITY_DOMAIN);
     framed.text("request-ref", request_ref);
-    hash_operation(&mut framed, operation);
-    framed.finish()
+    hash_operation(framed, operation).finish()
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -155,16 +153,17 @@ pub fn identify_actor_effect(input: ActorEffectIdentityInput<'_>) -> String {
     framed.finish()
 }
 
-fn hash_survival_matrix(framed: &mut FramedHasher, matrix: &ActorSurvivalMatrix) {
+fn hash_survival_matrix(mut framed: FramedHasher, matrix: &ActorSurvivalMatrix) -> FramedHasher {
     framed.text("survival-schema", &matrix.schema);
     framed.number("survival-version", u64::from(matrix.profile_version));
     for rule in &matrix.rules {
         framed.text("survival-class", rule.class.as_str());
         framed.text("survival-disposition", rule.disposition.as_str());
     }
+    framed
 }
 
-fn hash_admission(framed: &mut FramedHasher, admission: &ActorAdmissionFacts) {
+fn hash_admission(mut framed: FramedHasher, admission: &ActorAdmissionFacts) -> FramedHasher {
     framed.text("admission-profile-ref", &admission.profile_ref);
     framed.text("admission-system-extension-manifest-ref", &admission.system_extension_manifest_ref);
     framed.text("authority-ref", &admission.authority_ref);
@@ -176,12 +175,13 @@ fn hash_admission(framed: &mut FramedHasher, admission: &ActorAdmissionFacts) {
     framed.boolean("generation-current", admission.generation_current);
     framed.boolean("resources-admitted", admission.resources_admitted);
     framed.boolean("adapter-admitted", admission.adapter_admitted);
+    framed
 }
 
-fn hash_operation(framed: &mut FramedHasher, operation: &ActorOperation) {
+fn hash_operation(mut framed: FramedHasher, operation: &ActorOperation) -> FramedHasher {
     framed.text("operation-kind", operation.kind());
     match operation {
-        ActorOperation::Wake { reason } => hash_wake(framed, reason),
+        ActorOperation::Wake { reason } => return hash_wake(framed, reason),
         ActorOperation::StartSucceeded { wake_ref } => framed.text("wake-ref", wake_ref),
         ActorOperation::IdleSleep {
             checkpoint_ref,
@@ -237,9 +237,10 @@ fn hash_operation(framed: &mut FramedHasher, operation: &ActorOperation) {
             framed.text("checkpoint-ref", checkpoint_ref);
         }
     }
+    framed
 }
 
-fn hash_wake(framed: &mut FramedHasher, reason: &WakeReason) {
+fn hash_wake(mut framed: FramedHasher, reason: &WakeReason) -> FramedHasher {
     framed.text("wake-kind", reason.kind());
     match reason {
         WakeReason::Message {
@@ -253,4 +254,5 @@ fn hash_wake(framed: &mut FramedHasher, reason: &WakeReason) {
         WakeReason::Connection { connection_ref } => framed.text("connection-ref", connection_ref),
         WakeReason::Operator { operator_request_ref } => framed.text("operator-request-ref", operator_request_ref),
     }
+    framed
 }

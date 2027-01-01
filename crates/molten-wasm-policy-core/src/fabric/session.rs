@@ -208,12 +208,14 @@ impl Policy {
             match replay::validate_canonical_output(response_bytes, self.budget.limits().max_single_hostcall_bytes) {
                 Ok(reference) => reference,
                 Err(denial) => {
-                    self.mark_poisoned(token, PoisonReason::NonCanonicalHostResponse);
+                    self.next_expected_sequence = self.next_expected_sequence.saturating_add(1);
+                    self.state = poisoned_outcome(token, PoisonReason::NonCanonicalHostResponse).0;
                     return Err(denial);
                 }
             };
         if let Err(denial) = self.budget.commit_response_bytes(response_len_bytes) {
-            self.mark_poisoned(token, PoisonReason::PostReservationHostFailure);
+            self.next_expected_sequence = self.next_expected_sequence.saturating_add(1);
+            self.state = poisoned_outcome(token, PoisonReason::PostReservationHostFailure).0;
             return Err(denial);
         }
         self.next_expected_sequence = self.next_expected_sequence.saturating_add(1);
@@ -235,23 +237,10 @@ impl Policy {
         reason: PoisonReason,
     ) -> super::Result<RecordedEffectEntry> {
         self.verify_active_reservation(&token)?;
-        Ok(self.mark_poisoned(token, reason))
-    }
-
-    fn mark_poisoned(&mut self, token: ReservationToken, reason: PoisonReason) -> RecordedEffectEntry {
+        let (next_state, entry) = poisoned_outcome(token, reason);
         self.next_expected_sequence = self.next_expected_sequence.saturating_add(1);
-        self.state = State::Poisoned {
-            sequence: token.sequence,
-            request_ref: token.request_ref.clone(),
-            reason,
-        };
-        RecordedEffectEntry {
-            fence: token.fence,
-            sequence: token.sequence,
-            operation: token.operation,
-            request_ref: token.request_ref,
-            outcome: HostcallOutcome::Uncertain { reason },
-        }
+        self.state = next_state;
+        Ok(entry)
     }
 
     fn ensure_ready_for_reservation(&self) -> super::Result<()> {
@@ -291,4 +280,20 @@ impl Policy {
             )),
         }
     }
+}
+
+fn poisoned_outcome(token: ReservationToken, reason: PoisonReason) -> (State, RecordedEffectEntry) {
+    let state = State::Poisoned {
+        sequence: token.sequence,
+        request_ref: token.request_ref.clone(),
+        reason,
+    };
+    let entry = RecordedEffectEntry {
+        fence: token.fence,
+        sequence: token.sequence,
+        operation: token.operation,
+        request_ref: token.request_ref,
+        outcome: HostcallOutcome::Uncertain { reason },
+    };
+    (state, entry)
 }
