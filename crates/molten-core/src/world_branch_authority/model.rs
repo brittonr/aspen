@@ -146,11 +146,11 @@ impl NormalizedCapabilityScope {
     ) -> Result<Self, WorldBranchAuthorityDiagnostic> {
         let resource = resource.into();
         let abilities = abilities.into_iter().collect::<alloc::collections::BTreeSet<_>>();
-        if !valid_normalized_text(&resource)
-            || abilities.is_empty()
-            || abilities.len() > MAXIMUM_SCOPE_ABILITIES
-            || abilities.iter().any(|ability| !valid_normalized_text(ability))
-        {
+        let is_resource_valid = valid_normalized_text(&resource);
+        let has_valid_abilities = !abilities.is_empty()
+            && abilities.len() <= MAXIMUM_SCOPE_ABILITIES
+            && abilities.iter().all(|ability| valid_normalized_text(ability));
+        if !is_resource_valid || !has_valid_abilities {
             return Err(WorldBranchAuthorityDiagnostic::InvalidInput);
         }
         Ok(Self {

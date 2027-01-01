@@ -107,12 +107,11 @@ pub(super) fn validate_distribution(
     diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
 ) {
     let profile = &input.distribution;
-    if profile.license != REQUIRED_AGPL_LICENSE
+    let has_invalid_source = profile.license != REQUIRED_AGPL_LICENSE
         || !profile.source_coordinate.starts_with(REQUIRED_HTTPS_PREFIX)
-        || !is_exact_revision(&profile.source_revision)
-        || profile.notice_artifacts.is_empty()
-        || profile.source_export_artifacts.is_empty()
-    {
+        || !is_exact_revision(&profile.source_revision);
+    let has_missing_artifacts = profile.notice_artifacts.is_empty() || profile.source_export_artifacts.is_empty();
+    if has_invalid_source || has_missing_artifacts {
         push_diagnostic(
             diagnostics,
             DiagnosticCode::InvalidDistributionProfile,

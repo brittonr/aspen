@@ -69,7 +69,7 @@ fn binding_blockers(
     }
     match identify_replay_observation_ledger(ledger) {
         Ok(identity) if identity == ledger.ledger_ref => {}
-        _ => blockers.push(ReplayBoundaryBlocker::LedgerIdentityMismatch),
+        Ok(_) | Err(_) => blockers.push(ReplayBoundaryBlocker::LedgerIdentityMismatch),
     }
     blockers
 }
@@ -172,7 +172,7 @@ fn sealing_blockers(
     let mut blockers = Vec::with_capacity(MAX_REPLAY_BOUNDARY_BLOCKERS);
     match identify_recorded_replay_observation(observation) {
         Ok(identity) if identity == observation.observation_ref => {}
-        _ => blockers.push(ReplayBoundaryBlocker::ObservationIdentityMismatch(reference.clone())),
+        Ok(_) | Err(_) => blockers.push(ReplayBoundaryBlocker::ObservationIdentityMismatch(reference.clone())),
     }
     if observation.adapter_cohort_ref != inventory.adapter_cohort_ref {
         blockers.push(ReplayBoundaryBlocker::AdapterDrift(reference.clone()));

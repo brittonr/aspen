@@ -163,12 +163,14 @@ pub fn validate_committed_epoch_token(token: &CommittedEpochToken) -> Result<(),
     if token.schema != COMMITTED_EPOCH_TOKEN_SCHEMA {
         return Err(EpochAuthorityIssue::SchemaMismatch);
     }
-    if token.membership_epoch == 0
-        || token.placement_epoch == 0
-        || token.raft_term == 0
-        || token.raft_log_index == 0
-        || token.fencing_token == 0
-    {
+    let required_nonzero = [
+        token.membership_epoch,
+        token.placement_epoch,
+        token.raft_term,
+        token.raft_log_index,
+        token.fencing_token,
+    ];
+    if required_nonzero.contains(&0) {
         return Err(EpochAuthorityIssue::ZeroEpochOrTerm);
     }
     if !crate::fabric::valid_blake3_ref(&token.commit_receipt_ref) {
@@ -278,11 +280,10 @@ pub fn verify_committed_owner_incarnation(check: OwnerIncarnationCheck<'_>) -> R
             node_id: check.owner_node.to_string(),
         });
     }
-    if check.expected_placement_epoch == 0
-        || check.expected_incarnation_id == 0
-        || check.presented_placement_epoch != check.expected_placement_epoch
-        || check.presented_incarnation_id != check.expected_incarnation_id
-    {
+    let has_valid_fence = check.expected_placement_epoch > 0 && check.expected_incarnation_id > 0;
+    let matches_fence = check.presented_placement_epoch == check.expected_placement_epoch
+        && check.presented_incarnation_id == check.expected_incarnation_id;
+    if !has_valid_fence || !matches_fence {
         return Err(EpochAuthorityIssue::StaleIncarnationFence {
             expected_epoch: check.expected_placement_epoch,
             expected_incarnation: check.expected_incarnation_id,

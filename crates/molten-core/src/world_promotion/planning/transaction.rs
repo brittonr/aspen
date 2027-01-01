@@ -154,33 +154,36 @@ fn transactional_release_operations(
     plan: &transactional_reconciliation_core::ImmutablePlan,
     reservations: &[WorldReleaseReservation],
 ) -> Result<Vec<TransactionalReleaseOperation>, Vec<WorldPromotionIssue>> {
-    let mut operations = Vec::with_capacity(reservations.len());
-    for reservation in reservations {
-        let semantic = identity(reservation.semantic_ref.as_str())?;
-        let intent = identity(reservation.intent_ref.as_str())?;
-        let shared = plan
-            .operations()
-            .iter()
-            .find(|operation| operation.subject() == semantic && operation.input() == intent)
-            .ok_or_else(|| {
-                vec![WorldPromotionIssue::TransactionalMapping(
-                    "release-operation-missing".to_string(),
-                )]
-            })?;
-        let attempt_identity = identity(&super::derived_reference(super::TRANSACTION_ATTEMPT_CONTEXT, &[
-            reservation.reservation_ref.as_str(),
-            reservation.operation_ref.as_str(),
-        ])?)?;
-        let initial_attempt =
-            transactional_reconciliation_core::reserve_attempt(plan, shared.idempotency_identity(), attempt_identity)
-                .map_err(transaction_error)?;
-        operations.push(TransactionalReleaseOperation {
-            reservation_ref: reservation.reservation_ref.clone(),
-            shared_operation_identity: shared.idempotency_identity(),
-            initial_attempt,
-        });
-    }
-    Ok(operations)
+    reservations.iter().map(|reservation| build_release_operation(plan, reservation)).collect()
+}
+
+fn build_release_operation(
+    plan: &transactional_reconciliation_core::ImmutablePlan,
+    reservation: &WorldReleaseReservation,
+) -> Result<TransactionalReleaseOperation, Vec<WorldPromotionIssue>> {
+    let semantic = identity(reservation.semantic_ref.as_str())?;
+    let intent = identity(reservation.intent_ref.as_str())?;
+    let shared = plan
+        .operations()
+        .iter()
+        .find(|operation| operation.subject() == semantic && operation.input() == intent)
+        .ok_or_else(|| {
+            vec![WorldPromotionIssue::TransactionalMapping(
+                "release-operation-missing".to_string(),
+            )]
+        })?;
+    let attempt_identity = identity(&super::derived_reference(super::TRANSACTION_ATTEMPT_CONTEXT, &[
+        reservation.reservation_ref.as_str(),
+        reservation.operation_ref.as_str(),
+    ])?)?;
+    let initial_attempt =
+        transactional_reconciliation_core::reserve_attempt(plan, shared.idempotency_identity(), attempt_identity)
+            .map_err(transaction_error)?;
+    Ok(TransactionalReleaseOperation {
+        reservation_ref: reservation.reservation_ref.clone(),
+        shared_operation_identity: shared.idempotency_identity(),
+        initial_attempt,
+    })
 }
 
 fn hex_nibble(byte: u8) -> Result<u8, Vec<WorldPromotionIssue>> {

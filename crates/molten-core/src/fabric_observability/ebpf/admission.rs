@@ -12,25 +12,31 @@ pub fn validate_ebpf_profile(
     adapter: &EbpfProfile,
 ) -> Result<(), EbpfIssue> {
     validate_ebpf_binding(&adapter.binding)?;
-    if adapter.max_records == 0
-        || adapter.max_records > 65536
-        || adapter.max_bytes == 0
+    if adapter.max_records == 0 || adapter.max_records > 65536 {
+        return Err(EbpfIssue::Bounds);
+    }
+    if adapter.max_bytes == 0
         || adapter.max_bytes > 4 * 1024 * 1024
         || adapter.max_bytes as u64 > profile.bounds.max_queued_bytes
-        || adapter.max_streams == 0
-        || adapter.max_streams > 4096
-        || adapter.window_ticks == 0
-        || adapter.freshness_ticks == 0
     {
+        return Err(EbpfIssue::Bounds);
+    }
+    if adapter.max_streams == 0 || adapter.max_streams > 4096 {
+        return Err(EbpfIssue::Bounds);
+    }
+    if adapter.window_ticks == 0 || adapter.freshness_ticks == 0 {
         return Err(EbpfIssue::Bounds);
     }
     if !super::super::validate_observation_profile(profile).is_empty()
         || adapter.mappings.len() > profile.bounds.max_descriptors
         || adapter.mappings.len() > profile.bounds.max_series
-        || adapter
-            .mappings
-            .iter()
-            .any(|mapping| !super::super::validate_metric_descriptor(profile, &mapping.descriptor).is_empty())
+    {
+        return Err(EbpfIssue::Canonical);
+    }
+    if adapter
+        .mappings
+        .iter()
+        .any(|mapping| !super::super::validate_metric_descriptor(profile, &mapping.descriptor).is_empty())
     {
         return Err(EbpfIssue::Canonical);
     }
@@ -53,9 +59,10 @@ pub fn validate_ebpf_profile(
 }
 
 pub fn validate_ebpf_binding(binding: &EbpfBinding) -> Result<(), EbpfIssue> {
-    if !crate::fabric::valid_fabric_token(&binding.machine)
-        || !crate::fabric::valid_fabric_token(&binding.generation)
-        || binding.machine.len() > 256
+    if !crate::fabric::valid_fabric_token(&binding.machine) || binding.machine.len() > 256 {
+        return Err(EbpfIssue::Binding);
+    }
+    if !crate::fabric::valid_fabric_token(&binding.generation)
         || binding.generation.len() > 256
         || binding.schema != EBPF_WINDOW_SCHEMA
     {

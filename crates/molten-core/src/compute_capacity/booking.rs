@@ -36,22 +36,22 @@ fn unchanged(state: &CapacityState, decision: ReservationOutcome) -> TransitionO
 
 /// A repeated operation ID replays its live allocation only for the same owner and request.
 fn replay_decision(allocation: &Allocation, input: &ReservationInput) -> ReservationOutcome {
-    if allocation.consumer_id == input.consumer_id
+    let same_owner = allocation.consumer_id == input.consumer_id
         && allocation.attempt_id == input.attempt_id
         && allocation.owner_generation == input.owner_generation
-        && allocation.status != ReservationStatus::Released
-        && allocation.host_id == input.host_id
+        && allocation.status != ReservationStatus::Released;
+    let same_offer = allocation.host_id == input.host_id
         && allocation.host_incarnation == input.host_incarnation
         && allocation.device_incarnation == input.device_incarnation
         && allocation.offer_revision == input.offer_revision
-        && allocation.topology_generation == input.topology_generation
-        && allocation.view_id == input.view_id
+        && allocation.topology_generation == input.topology_generation;
+    let same_claim = allocation.view_id == input.view_id
         && allocation.granularity == input.granularity
         && allocation.grant_ref == input.grant_ref
         && allocation.claims == input.claims
         && allocation.kind == input.kind
-        && allocation.serving_allocation_id == input.serving_allocation_id
-    {
+        && allocation.serving_allocation_id == input.serving_allocation_id;
+    if same_owner && same_offer && same_claim {
         ReservationOutcome::Existing {
             allocation: allocation.clone(),
         }

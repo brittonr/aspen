@@ -176,15 +176,24 @@ fn validate_intents(intents: &[WorldEffectIntent], issues: &mut Vec<WorldPromoti
     let mut intent_refs = alloc::collections::BTreeSet::new();
     let mut semantic_refs = alloc::collections::BTreeSet::new();
     for intent in intents {
-        if !intent_refs.insert(intent.intent_ref.clone()) {
-            issues.push(WorldPromotionIssue::DuplicateIntent(intent.intent_ref.as_str().to_string()));
-        }
-        if !semantic_refs.insert(intent.semantic_ref.clone()) {
-            issues.push(WorldPromotionIssue::DuplicateSemanticIntent(intent.semantic_ref.as_str().to_string()));
-        }
-        if intent.release_class.is_none() {
-            issues.push(WorldPromotionIssue::IntentUnclassified(intent.intent_ref.as_str().to_string()));
-        }
+        validate_intent_entry(intent, &mut intent_refs, &mut semantic_refs, issues);
+    }
+}
+
+fn validate_intent_entry<'a>(
+    intent: &'a WorldEffectIntent,
+    intent_refs: &mut alloc::collections::BTreeSet<&'a str>,
+    semantic_refs: &mut alloc::collections::BTreeSet<&'a str>,
+    issues: &mut impl crate::accumulate::VecSink<WorldPromotionIssue>,
+) {
+    if !intent_refs.insert(intent.intent_ref.as_str()) {
+        issues.push_item(WorldPromotionIssue::DuplicateIntent(intent.intent_ref.as_str().to_string()));
+    }
+    if !semantic_refs.insert(intent.semantic_ref.as_str()) {
+        issues.push_item(WorldPromotionIssue::DuplicateSemanticIntent(intent.semantic_ref.as_str().to_string()));
+    }
+    if intent.release_class.is_none() {
+        issues.push_item(WorldPromotionIssue::IntentUnclassified(intent.intent_ref.as_str().to_string()));
     }
 }
 
@@ -202,19 +211,26 @@ fn identify_promotion(
     update(&mut hasher, request.policy_ref.as_str())?;
     update(&mut hasher, request.authority.authority_ref.as_str())?;
     for intent in intents {
-        update(&mut hasher, intent.intent_ref.as_str())?;
-        update(&mut hasher, intent.semantic_ref.as_str())?;
-        update(&mut hasher, intent.handler_ref.as_str())?;
-        update(&mut hasher, intent.adapter_ref.as_str())?;
-        let release_class = intent.release_class.ok_or_else(|| {
-            vec![WorldPromotionIssue::IntentUnclassified(
-                intent.intent_ref.as_str().to_string(),
-            )]
-        })?;
-        update(&mut hasher, release_class.as_str())?;
+        hash_promotion_intent(&mut hasher, intent)?;
     }
     WorldPromotionPlanRef::new(format!("blake3:{}", hasher.finalize().to_hex()))
         .map_err(|error| vec![WorldPromotionIssue::TransactionalMapping(format!("{error:?}"))])
+}
+
+fn hash_promotion_intent(
+    hasher: &mut blake3::Hasher,
+    intent: &WorldEffectIntent,
+) -> Result<(), Vec<WorldPromotionIssue>> {
+    update(hasher, intent.intent_ref.as_str())?;
+    update(hasher, intent.semantic_ref.as_str())?;
+    update(hasher, intent.handler_ref.as_str())?;
+    update(hasher, intent.adapter_ref.as_str())?;
+    let release_class = intent.release_class.ok_or_else(|| {
+        vec![WorldPromotionIssue::IntentUnclassified(
+            intent.intent_ref.as_str().to_string(),
+        )]
+    })?;
+    update(hasher, release_class.as_str())
 }
 
 fn release_reservation(

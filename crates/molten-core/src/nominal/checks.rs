@@ -6,7 +6,8 @@ pub fn decide_authority(
     is_revoked: bool,
 ) -> super::AuthorityDecision {
     let is_exact_roles_match = supplied == expected;
-    if is_exact_roles_match && policy_allows && !is_expired && !is_revoked {
+    let is_active = !is_expired && !is_revoked;
+    if is_exact_roles_match && policy_allows && is_active {
         super::AuthorityDecision::Allow
     } else {
         super::AuthorityDecision::Deny

@@ -83,11 +83,7 @@ pub(super) fn compare_turn_outcome(
             &actual.after_state_root,
         ));
     }
-    if actual.cause_kind != expected.cause_kind
-        || actual.causal_parent_ref != expected.causal_parent_ref
-        || actual.actor_incarnation_id != expected.actor_incarnation_id
-        || actual.actor_generation != expected.actor_generation
-    {
+    if has_causal_index_mismatch(expected, actual) {
         return Some(divergence_without_diff(
             expected.turn_index,
             TimeTravelDivergenceKind::CausalIndexMismatch,
@@ -175,6 +171,14 @@ pub(super) fn compute_state_diff(from: StateSnapshotView<'_>, to: StateSnapshotV
         removed,
         changed,
     }
+}
+
+fn has_causal_index_mismatch(expected: &CapsuleTurnRecord, actual: &ReplayTurnOutcome) -> bool {
+    let is_same_cause =
+        actual.cause_kind == expected.cause_kind && actual.causal_parent_ref == expected.causal_parent_ref;
+    let is_same_actor = actual.actor_incarnation_id == expected.actor_incarnation_id
+        && actual.actor_generation == expected.actor_generation;
+    !is_same_cause || !is_same_actor
 }
 
 fn divergence_without_diff(

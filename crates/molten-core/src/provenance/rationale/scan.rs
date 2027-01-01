@@ -176,6 +176,28 @@ fn push_drift(
     Ok(())
 }
 
+fn archive_absence_evidence(
+    receipt: &ArchiveReceiptExpectation,
+    observations: &alloc::collections::BTreeMap<&str, usize>,
+    archive_observations: &[ArchiveReceiptObservation],
+) -> Option<(ExplanationRule, SupportRef)> {
+    match observations.get(receipt.id.as_str()) {
+        None => Some((ExplanationRule::ArchiveObservationAbsent, SupportRef::Absent {
+            relation: FactRelation::ArchiveObservation,
+            key: receipt.id.clone(),
+        })),
+        Some(&observed) if !archive_observations[observed].archive_present => {
+            Some((ExplanationRule::ArchiveReportedAbsent, SupportRef::Field {
+                relation: FactRelation::ArchiveObservation,
+                occurrence: observed,
+                field: ExplainedField::ArchivePresent,
+                value: Some(REPORTED_ABSENT_VALUE.to_owned()),
+            }))
+        }
+        Some(_) => None,
+    }
+}
+
 fn derive_archive_absence(
     snapshot: &ReleaseDependencyInput,
     meter: &mut StepMeter,
@@ -184,20 +206,9 @@ fn derive_archive_absence(
     let observations = effective_occurrences(&snapshot.archive_observations, |row| row.id.as_str(), meter)?;
     for (expected, receipt) in snapshot.archive_receipts.iter().enumerate() {
         meter.charge()?;
-        let (rule, evidence) = match observations.get(receipt.id.as_str()) {
-            None => (ExplanationRule::ArchiveObservationAbsent, SupportRef::Absent {
-                relation: FactRelation::ArchiveObservation,
-                key: receipt.id.clone(),
-            }),
-            Some(&observed) if !snapshot.archive_observations[observed].archive_present => {
-                (ExplanationRule::ArchiveReportedAbsent, SupportRef::Field {
-                    relation: FactRelation::ArchiveObservation,
-                    occurrence: observed,
-                    field: ExplainedField::ArchivePresent,
-                    value: Some(REPORTED_ABSENT_VALUE.to_owned()),
-                })
-            }
-            Some(_) => continue,
+        let Some((rule, evidence)) = archive_absence_evidence(receipt, &observations, &snapshot.archive_observations)
+        else {
+            continue;
         };
         meter.charge()?;
         let expectation = SupportRef::Field {

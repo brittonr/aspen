@@ -90,8 +90,10 @@ fn action_progress<'a>(plan: &'a Plan, history: &[PriorOperation]) -> ActionProg
             Some(operation) if operation.outcome != OperationOutcome::Planned => {
                 progress.failures.push(action.operation_id.clone());
             }
-            _ if action.kind != ActionKind::Cleanup => progress.active_operations.push(action.operation_id.clone()),
-            _ => {}
+            Some(_) | None if action.kind != ActionKind::Cleanup => {
+                progress.active_operations.push(action.operation_id.clone());
+            }
+            Some(_) | None => {}
         }
     }
     progress.active_operations.sort();

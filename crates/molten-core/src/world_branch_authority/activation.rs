@@ -40,19 +40,26 @@ fn activation_diagnostic(
     if !plan.allowed || plan.mode.is_none() || plan.obligations.contains(&WorldBranchObligation::DenyActivation) {
         return WorldBranchAuthorityDiagnostic::NonBranchable;
     }
-    if !valid_content_ref(&plan.plan_ref)
-        || !valid_content_ref(&plan.policy_ref)
-        || !valid_content_ref(&plan.capability_ref)
-        || !valid_content_ref(&observation.operation_ref)
-        || !valid_content_ref(&current.observation_ref)
-    {
+    let has_invalid_ref = [
+        plan.plan_ref.as_str(),
+        plan.policy_ref.as_str(),
+        plan.capability_ref.as_str(),
+        observation.operation_ref.as_str(),
+        current.observation_ref.as_str(),
+    ]
+    .iter()
+    .any(|reference| !valid_content_ref(reference));
+    if has_invalid_ref {
         return WorldBranchAuthorityDiagnostic::InvalidInput;
     }
-    if observation.plan_ref != plan.plan_ref
-        || observation.policy_ref != plan.policy_ref
-        || observation.capability_ref != plan.capability_ref
-        || observation.destination_scope != plan.destination_scope
-    {
+    let is_observation_mismatch = [
+        observation.plan_ref != plan.plan_ref,
+        observation.policy_ref != plan.policy_ref,
+        observation.capability_ref != plan.capability_ref,
+        observation.destination_scope != plan.destination_scope,
+    ]
+    .contains(&true);
+    if is_observation_mismatch {
         return WorldBranchAuthorityDiagnostic::ObservationMismatch;
     }
     if !current.policy_current {

@@ -195,7 +195,17 @@ fn transition_diagnostic(error: &artifact_binding_core::TransitionError) -> supe
         artifact_binding_core::TransitionError::SuccessorReachabilityMissing
         | artifact_binding_core::TransitionError::SuccessorReachabilityBindingMismatch
         | artifact_binding_core::TransitionError::SuccessorUnreachable => super::DeployDiagnostic::UnreachableSuccessor,
-        _ => super::DeployDiagnostic::StaleCompareAndSwap,
+        artifact_binding_core::TransitionError::StaleBindingKey
+        | artifact_binding_core::TransitionError::StaleRevision { .. }
+        | artifact_binding_core::TransitionError::StaleTarget
+        | artifact_binding_core::TransitionError::SnapshotMismatch
+        | artifact_binding_core::TransitionError::CurrentBindingInactive
+        | artifact_binding_core::TransitionError::SuccessorKeyMismatch
+        | artifact_binding_core::TransitionError::RevisionOverflow
+        | artifact_binding_core::TransitionError::NonSuccessorRevision { .. }
+        | artifact_binding_core::TransitionError::SuccessorSnapshotMismatch => {
+            super::DeployDiagnostic::StaleCompareAndSwap
+        }
     }
 }
 
@@ -204,32 +214,44 @@ pub fn diagnose_transition(error: &artifact_binding_core::TransitionError) -> Ve
     vec![transition_diagnostic(error)]
 }
 
+fn retirement_issue_diagnostic(issue: &artifact_binding_core::RetirementIssue) -> Option<super::DeployDiagnostic> {
+    match issue {
+        artifact_binding_core::RetirementIssue::IncompleteRootClass { class }
+        | artifact_binding_core::RetirementIssue::UndeclaredRootClass { class } => {
+            Some(super::DeployDiagnostic::IncompleteRootInventory {
+                root_class: class.as_str().to_string(),
+            })
+        }
+        artifact_binding_core::RetirementIssue::MalformedSharedAttribution { .. }
+        | artifact_binding_core::RetirementIssue::ContradictoryAttribution { .. } => {
+            Some(super::DeployDiagnostic::AmbiguousAttribution)
+        }
+        artifact_binding_core::RetirementIssue::EdgeInventoryIncomplete
+        | artifact_binding_core::RetirementIssue::AttributionInventoryIncomplete
+        | artifact_binding_core::RetirementIssue::MissingAttribution { .. }
+        | artifact_binding_core::RetirementIssue::GenerationScopedRootLive { .. }
+        | artifact_binding_core::RetirementIssue::ExclusiveArtifactLive { .. }
+        | artifact_binding_core::RetirementIssue::IssuesTruncated { .. } => None,
+    }
+}
+
+fn live_pin_path_diagnostic(path: &artifact_binding_core::PinPath) -> super::DeployDiagnostic {
+    super::DeployDiagnostic::LivePinPath {
+        root_class: path.root_class.as_str().to_string(),
+        root_id: path.root_id.as_str().to_string(),
+        target: path.target.as_str().to_string(),
+    }
+}
+
 // r[impl molten.retirement.trace_report]
 pub fn diagnose_retirement(report: &super::MoltenRetirementReport) -> Vec<super::DeployDiagnostic> {
-    let mut diagnostics =
-        Vec::with_capacity(report.decision.issues.len().saturating_add(report.decision.pin_paths.len()));
-    for issue in &report.decision.issues {
-        match issue {
-            artifact_binding_core::RetirementIssue::IncompleteRootClass { class }
-            | artifact_binding_core::RetirementIssue::UndeclaredRootClass { class } => {
-                diagnostics.push(super::DeployDiagnostic::IncompleteRootInventory {
-                    root_class: class.as_str().to_string(),
-                });
-            }
-            artifact_binding_core::RetirementIssue::MalformedSharedAttribution { .. }
-            | artifact_binding_core::RetirementIssue::ContradictoryAttribution { .. } => {
-                diagnostics.push(super::DeployDiagnostic::AmbiguousAttribution);
-            }
-            _ => {}
-        }
-    }
-    for path in &report.decision.pin_paths {
-        diagnostics.push(super::DeployDiagnostic::LivePinPath {
-            root_class: path.root_class.as_str().to_string(),
-            root_id: path.root_id.as_str().to_string(),
-            target: path.target.as_str().to_string(),
-        });
-    }
+    let mut diagnostics: Vec<super::DeployDiagnostic> = report
+        .decision
+        .issues
+        .iter()
+        .filter_map(retirement_issue_diagnostic)
+        .chain(report.decision.pin_paths.iter().map(live_pin_path_diagnostic))
+        .collect();
     diagnostics.sort_by(|left, right| format!("{left:?}").cmp(&format!("{right:?}")));
     diagnostics.dedup();
     diagnostics

@@ -154,7 +154,9 @@ pub fn evaluate_drain(
         return Err(issues);
     }
     let is_handoff_satisfied = !progress.handoff_required || progress.handoff_complete;
-    if progress.new_work_stopped && is_handoff_satisfied && progress.role_stopped && progress.release_acknowledged {
+    let is_ready_to_release =
+        progress.new_work_stopped && is_handoff_satisfied && progress.role_stopped && progress.release_acknowledged;
+    if is_ready_to_release {
         return Ok(DrainDecision::ReadyToRelease);
     }
     if progress.now_ticks >= progress.grace_deadline_ticks {

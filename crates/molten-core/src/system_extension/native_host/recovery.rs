@@ -185,16 +185,17 @@ pub fn admit_native_effect_completion(
             active: instance.lifecycle.generation.get(),
         });
     }
-    for (field, reference) in [
-        ("completion-ref", input.completion_ref.as_str()),
-        ("port-binding-ref", input.port_binding_ref.as_str()),
-    ] {
-        if !super::super::valid_ref(reference) {
-            issues.push(NativeHostIssue::MalformedRef {
-                field,
-                value: reference.to_string(),
-            });
-        }
+    if !super::super::valid_ref(&input.completion_ref) {
+        issues.push(NativeHostIssue::MalformedRef {
+            field: "completion-ref",
+            value: input.completion_ref.clone(),
+        });
+    }
+    if !super::super::valid_ref(&input.port_binding_ref) {
+        issues.push(NativeHostIssue::MalformedRef {
+            field: "port-binding-ref",
+            value: input.port_binding_ref.clone(),
+        });
     }
     if !issues.is_empty() {
         return Err(issues);

@@ -110,11 +110,15 @@ pub fn validate_storage_fault_receipt(
     }
     for non_claim in STORAGE_FAULT_NON_CLAIMS {
         if !receipt.non_claims.iter().any(|stated| stated == non_claim) {
-            issues.push(StorageFaultReceiptIssue::MissingNonClaim((*non_claim).to_string()));
+            issues.push(missing_non_claim_issue(non_claim));
         }
     }
     if identify_storage_fault_receipt(receipt) != receipt.receipt_ref {
         issues.push(StorageFaultReceiptIssue::IdentityMismatch);
     }
     issues
+}
+
+fn missing_non_claim_issue(non_claim: &str) -> StorageFaultReceiptIssue {
+    StorageFaultReceiptIssue::MissingNonClaim(non_claim.to_string())
 }

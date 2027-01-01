@@ -225,14 +225,14 @@ fn normalize_and_validate(
         });
     }
     let mut seen_names = BTreeSet::new();
-    let mut normalized = Vec::with_capacity(labels.len());
     for &(name, value) in labels {
         validate_label_pair(config, name, value)?;
         if !seen_names.insert(name) {
             return Err(CardinalityIssue::DuplicateLabelName(name.to_string()));
         }
-        normalized.push((name.to_string(), value.to_string()));
     }
+    let mut normalized: Vec<(String, String)> =
+        labels.iter().map(|&(name, value)| (name.to_string(), value.to_string())).collect();
     normalized.sort();
     Ok(normalized)
 }

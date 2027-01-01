@@ -68,13 +68,13 @@ pub fn admit_integrity_mutation(
     let Some(authority) = authority else {
         return AuthorityDecision::Deny;
     };
-    if authority.schema != INTEGRITY_MUTATION_AUTHORITY_SCHEMA
-        || !crate::fabric::valid_blake3_ref(&authority.authority_ref)
-        || !crate::fabric::valid_blake3_ref(&authority.policy_ref)
-        || !crate::fabric::valid_blake3_ref(finding_ref)
-        || !authority.finding_refs.iter().any(|candidate| candidate == finding_ref)
-        || authority.finding_refs.iter().any(|candidate| !crate::fabric::valid_blake3_ref(candidate))
-    {
+    let has_valid_authority = authority.schema == INTEGRITY_MUTATION_AUTHORITY_SCHEMA
+        && crate::fabric::valid_blake3_ref(&authority.authority_ref)
+        && crate::fabric::valid_blake3_ref(&authority.policy_ref);
+    let has_valid_findings = crate::fabric::valid_blake3_ref(finding_ref)
+        && authority.finding_refs.iter().any(|candidate| candidate == finding_ref)
+        && authority.finding_refs.iter().all(|candidate| crate::fabric::valid_blake3_ref(candidate));
+    if !has_valid_authority || !has_valid_findings {
         return AuthorityDecision::Deny;
     }
     AuthorityDecision::Admit

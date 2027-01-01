@@ -77,6 +77,18 @@ const HYBRID_PQ_TRANSCRIPT_DOMAIN: &[u8] = b"aspen-mesh-hybrid-pq-transcript-v1\
 const HYBRID_PQ_INITIATOR_TX_CONTEXT: &str = "aspen-mesh-hybrid-pq-v1/initiator-to-responder";
 const HYBRID_PQ_RESPONDER_TX_CONTEXT: &str = "aspen-mesh-hybrid-pq-v1/responder-to-initiator";
 
+const DOWNGRADE_SUITE_MARKERS: [&str; 9] = [
+    "classical",
+    "x25519-only",
+    "ed25519-only",
+    "mlkem768",
+    "ml-kem-768",
+    "mlkem512",
+    "ml-kem-512",
+    "mldsa65",
+    "ml-dsa-65",
+];
+
 /// Validate that `suite_id` equals [`HYBRID_PQ_SUITE_ID`], distinguishing classical/PQ downgrades
 /// from unknown suite identifiers fail-closed.
 // r[impl molten.fabric_transport.hybrid_pq_mesh_key_exchange]
@@ -85,16 +97,7 @@ pub fn validate_hybrid_pq_suite_id(suite_id: &str) -> Result<(), HybridPqIssue> 
         return Ok(());
     }
     let lower = suite_id.to_ascii_lowercase();
-    if lower.contains("classical")
-        || lower.contains("x25519-only")
-        || lower.contains("ed25519-only")
-        || lower.contains("mlkem768")
-        || lower.contains("ml-kem-768")
-        || lower.contains("mlkem512")
-        || lower.contains("ml-kem-512")
-        || lower.contains("mldsa65")
-        || lower.contains("ml-dsa-65")
-    {
+    if DOWNGRADE_SUITE_MARKERS.iter().any(|marker| lower.contains(marker)) {
         return Err(HybridPqIssue::ClassicalOrDowngradeSuiteRejected);
     }
     Err(HybridPqIssue::UnknownSuiteRejected)
@@ -192,7 +195,10 @@ fn validate_transcript_and_bundle_binding(
 ) -> Result<(), HybridPqIssue> {
     if !crate::shared::is_canonical_blake3_ref(&offer.local_transcript_ref)
         || !crate::shared::is_canonical_blake3_ref(&offer.remote_transcript_ref)
-        || offer.local_transcript_ref != offer.remote_transcript_ref
+    {
+        return Err(HybridPqIssue::TranscriptMismatch);
+    }
+    if offer.local_transcript_ref != offer.remote_transcript_ref
         || offer.verified_signatures.transcript_ref() != offer.local_transcript_ref
     {
         return Err(HybridPqIssue::TranscriptMismatch);

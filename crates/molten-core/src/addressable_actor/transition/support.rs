@@ -94,37 +94,46 @@ fn build_effects(
 ) -> Result<Vec<ActorEffectIntent>, ActorIssue> {
     let mut effects = Vec::with_capacity(drafts.len());
     for (ordinal, draft) in drafts.into_iter().enumerate() {
-        let ordinal = u64::try_from(ordinal).map_err(|_| ActorIssue::CounterOverflow)?;
-        let effect_ref = identify_actor_effect(ActorEffectIdentityInput {
-            request_ref,
-            ordinal,
-            kind: draft.kind,
-            actor_key_ref: &state.actor_key_ref,
-            profile_ref: &state.profile_ref,
-            system_extension_manifest_ref: &state.system_extension_manifest_ref,
-            placement_ref: &state.placement_ref,
-            extension_generation: state.extension_generation,
-            lifecycle_sequence: state.lifecycle_sequence,
-            wake_ref: draft.wake_ref.as_deref(),
-            subject_ref: draft.subject_ref.as_deref(),
-        });
-        effects.push(ActorEffectIntent {
-            schema: ACTOR_EFFECT_INTENT_SCHEMA.to_string(),
-            effect_ref,
-            request_ref: request_ref.to_string(),
-            kind: draft.kind,
-            actor_key_ref: state.actor_key_ref.clone(),
-            profile_ref: state.profile_ref.clone(),
-            system_extension_manifest_ref: state.system_extension_manifest_ref.clone(),
-            placement_ref: state.placement_ref.clone(),
-            extension_generation: state.extension_generation,
-            lifecycle_sequence: state.lifecycle_sequence,
-            wake_ref: draft.wake_ref,
-            subject_ref: draft.subject_ref,
-            requires_fresh_admission: true,
-        });
+        effects.push(build_effect_intent(state, request_ref, ordinal, draft)?);
     }
     Ok(effects)
+}
+
+fn build_effect_intent(
+    state: &ActorState,
+    request_ref: &str,
+    ordinal: usize,
+    draft: super::EffectDraft,
+) -> Result<ActorEffectIntent, ActorIssue> {
+    let ordinal = u64::try_from(ordinal).map_err(|_| ActorIssue::CounterOverflow)?;
+    let effect_ref = identify_actor_effect(ActorEffectIdentityInput {
+        request_ref,
+        ordinal,
+        kind: draft.kind,
+        actor_key_ref: &state.actor_key_ref,
+        profile_ref: &state.profile_ref,
+        system_extension_manifest_ref: &state.system_extension_manifest_ref,
+        placement_ref: &state.placement_ref,
+        extension_generation: state.extension_generation,
+        lifecycle_sequence: state.lifecycle_sequence,
+        wake_ref: draft.wake_ref.as_deref(),
+        subject_ref: draft.subject_ref.as_deref(),
+    });
+    Ok(ActorEffectIntent {
+        schema: ACTOR_EFFECT_INTENT_SCHEMA.to_string(),
+        effect_ref,
+        request_ref: request_ref.to_string(),
+        kind: draft.kind,
+        actor_key_ref: state.actor_key_ref.clone(),
+        profile_ref: state.profile_ref.clone(),
+        system_extension_manifest_ref: state.system_extension_manifest_ref.clone(),
+        placement_ref: state.placement_ref.clone(),
+        extension_generation: state.extension_generation,
+        lifecycle_sequence: state.lifecycle_sequence,
+        wake_ref: draft.wake_ref,
+        subject_ref: draft.subject_ref,
+        requires_fresh_admission: true,
+    })
 }
 
 pub(super) fn duplicate_or_deny(

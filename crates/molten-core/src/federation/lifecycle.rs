@@ -81,7 +81,10 @@ pub fn advance_session(
     if state.plan.missing.len() > bounds.inventory_entries
         || state.verified.len() > bounds.inventory_entries
         || state.admitted.len() > bounds.inventory_entries
-        || state.committed.len() > bounds.inventory_entries
+    {
+        return Err(SessionIssue::Bounds);
+    }
+    if state.committed.len() > bounds.inventory_entries
         || state.evidence_refs.len() > bounds.retained_status
         || bounds.retained_status == 0
     {

@@ -42,16 +42,11 @@ pub fn project_delivery_status(
     state: &DeliveryState,
     input: &StatusProjectionInput<'_>,
 ) -> Result<DeliveryStatus, DeliveryIssue> {
-    if input.requested_limit == 0
-        || input.requested_limit > input.policy.status_item_limit
-        || input.resource_refs.is_empty()
-        || input.evidence_refs.is_empty()
-        || input
-            .resource_refs
-            .iter()
-            .chain(input.evidence_refs)
-            .any(|reference| !valid_delivery_ref(reference))
-    {
+    let has_valid_limit = input.requested_limit > 0 && input.requested_limit <= input.policy.status_item_limit;
+    let has_valid_refs = !input.resource_refs.is_empty()
+        && !input.evidence_refs.is_empty()
+        && input.resource_refs.iter().chain(input.evidence_refs).all(|reference| valid_delivery_ref(reference));
+    if !has_valid_limit || !has_valid_refs {
         return Err(DeliveryIssue::InvalidPolicy);
     }
     let mut active_claims = state

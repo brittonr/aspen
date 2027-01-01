@@ -52,18 +52,18 @@ impl Tpm2SealedPolicy {
         // TPM2B_PUBLIC: SHA256 keyed-hash, fixedTPM|fixedParent, policy-only,
         // SHA256 authPolicy, NULL keyed-hash scheme and SHA256 unique value.
         // In particular userWithAuth MUST NOT permit empty-password unseal.
-        if p.len() != 80
-            || p[..12] != [0, 78, 0, 8, 0, 11, 0, 0, 0, 18, 0, 32]
-            || p[12..44].iter().all(|byte| *byte == 0)
-            || p[44..48] != [0, 16, 0, 32]
-            || self.pcrs.is_empty()
-            || self.pcrs.len() > 24
-            || self.pcrs.iter().any(|pcr| *pcr > 23)
-            || self.pcrs.windows(2).any(|pair| pair[0] >= pair[1])
-            || !(0x8100_0000..=0x81ff_ffff).contains(&self.persistent_handle)
-            || !crate::fabric::valid_blake3_ref(&self.provider_ref)
-            || !crate::fabric::valid_blake3_ref(&self.executable_ref)
-        {
+        let has_valid_public = p.len() == 80
+            && p[..12] == [0, 78, 0, 8, 0, 11, 0, 0, 0, 18, 0, 32]
+            && p[12..44].iter().any(|byte| *byte != 0)
+            && p[44..48] == [0, 16, 0, 32];
+        let has_valid_pcrs = !self.pcrs.is_empty()
+            && self.pcrs.len() <= 24
+            && self.pcrs.iter().all(|pcr| *pcr <= 23)
+            && self.pcrs.windows(2).all(|pair| pair[0] < pair[1]);
+        let has_valid_binding = (0x8100_0000..=0x81ff_ffff).contains(&self.persistent_handle)
+            && crate::fabric::valid_blake3_ref(&self.provider_ref)
+            && crate::fabric::valid_blake3_ref(&self.executable_ref);
+        if !has_valid_public || !has_valid_pcrs || !has_valid_binding {
             return Err(Tpm2IdentityFailure::InvalidPolicy);
         }
         Ok(())

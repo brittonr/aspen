@@ -60,10 +60,7 @@ pub fn decode_catalog(bytes: &[u8]) -> Result<MarbleCatalog, MarbleStoreIssue> {
     let mut heads = alloc::collections::BTreeMap::new();
     // Every pass inserts one strictly greater key or returns, so this runs exactly `head_count` times.
     while heads.len() < expected_heads {
-        let map_id = core::str::from_utf8(reader.take_field(MAX_MAP_ID_BYTES)?)
-            .map_err(|_| MarbleStoreIssue::InvalidCatalog("map-id-utf8"))?
-            .to_owned();
-        let head = reader.take_field(MAX_HEAD_BYTES)?.to_vec();
+        let (map_id, head) = reader.take_head()?;
         if heads.last_key_value().is_some_and(|(last, _)| *last >= map_id) {
             return Err(MarbleStoreIssue::InvalidCatalog("head-order"));
         }
@@ -132,5 +129,13 @@ impl<'a> Reader<'a> {
         let (field, rest) = self.rest.split_at(length);
         self.rest = rest;
         Ok(field)
+    }
+
+    fn take_head(&mut self) -> Result<(String, Vec<u8>), MarbleStoreIssue> {
+        let map_id = core::str::from_utf8(self.take_field(MAX_MAP_ID_BYTES)?)
+            .map_err(|_| MarbleStoreIssue::InvalidCatalog("map-id-utf8"))?
+            .to_owned();
+        let head = self.take_field(MAX_HEAD_BYTES)?.to_vec();
+        Ok((map_id, head))
     }
 }

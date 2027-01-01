@@ -79,7 +79,7 @@ pub fn reference_local_violations(
         (_, ReferenceServiceState::TransactionalKeyValue(next)) => {
             let previous_version = match previous {
                 Some(ReferenceServiceState::TransactionalKeyValue(previous)) => previous.version,
-                _ => next.version,
+                Some(_) | None => next.version,
             };
             if class != crate::protocol_oracle::TransitionClass::Recovered && next.version < previous_version {
                 violations.push(TRANSACTION_VERSION_MONOTONIC);

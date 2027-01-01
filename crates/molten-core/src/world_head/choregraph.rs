@@ -50,10 +50,10 @@ pub(crate) fn build_choregraph_history(
         choregraph_history::identity::Digest::derive(WORLD_HISTORY_SCHEMA_DOMAIN, WORLD_HISTORY_SCHEMA_LABEL);
     let policy_identity = digest_from_reference(policy_ref.as_str()).map_err(|issue| vec![issue])?;
 
+    let mut next_pending = Vec::with_capacity(pending.len());
     while !pending.is_empty() {
-        let mut next_pending = Vec::with_capacity(pending.len());
         let mut admitted_count = 0_usize;
-        for node in pending {
+        for node in pending.drain(..) {
             if !node.parents.iter().all(|parent| events.contains_key(parent)) {
                 next_pending.push(node);
                 continue;
@@ -71,7 +71,7 @@ pub(crate) fn build_choregraph_history(
         if admitted_count == 0 {
             return Err(vec![super::WorldHeadIssue::HistoryCycle]);
         }
-        pending = next_pending;
+        core::mem::swap(&mut pending, &mut next_pending);
     }
 
     Ok(ChoregraphWorldHistory { graph, events })

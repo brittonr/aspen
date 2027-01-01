@@ -49,16 +49,7 @@ pub fn project_ebpf_window(
     let mut samples = Vec::with_capacity(totals.len());
     for (signal, value) in totals {
         let mapping = adapter.mappings.iter().find(|mapping| mapping.signal == signal).ok_or(EbpfIssue::Mapping)?;
-        let sample = super::MetricSample {
-            schema: super::METRIC_SAMPLE_SCHEMA.to_string(),
-            // A finite declaration seed; the shell derives its observation
-            // identity from canonical packed Preserves, not Rust/debug bytes.
-            sample_ref: mapping.descriptor.descriptor_ref.clone(),
-            descriptor_ref: mapping.descriptor.descriptor_ref.clone(),
-            context: context.clone(),
-            labels: Vec::new(),
-            value,
-        };
+        let sample = build_ebpf_sample(mapping, context, value);
         samples.push(
             super::validate_metric_sample(profile, &mapping.descriptor, &sample, now)
                 .map_err(|_| EbpfIssue::Canonical)?,
@@ -80,6 +71,19 @@ pub fn project_ebpf_window(
         health,
         complete: is_complete,
     })
+}
+
+fn build_ebpf_sample(mapping: &EbpfMapping, context: &super::ObservationContext, value: i64) -> super::MetricSample {
+    super::MetricSample {
+        schema: super::METRIC_SAMPLE_SCHEMA.to_string(),
+        // A finite declaration seed; the shell derives its observation
+        // identity from canonical packed Preserves, not Rust/debug bytes.
+        sample_ref: mapping.descriptor.descriptor_ref.clone(),
+        descriptor_ref: mapping.descriptor.descriptor_ref.clone(),
+        context: context.clone(),
+        labels: Vec::new(),
+        value,
+    }
 }
 
 fn validate_binding(adapter: &EbpfProfile, window: &EbpfWindow) -> Result<(), EbpfIssue> {
@@ -107,23 +111,22 @@ fn validate_binding(adapter: &EbpfProfile, window: &EbpfWindow) -> Result<(), Eb
 }
 
 fn validate_window(adapter: &EbpfProfile, window: &EbpfWindow, now: u64) -> Result<(), EbpfIssue> {
-    if adapter.max_records == 0
-        || adapter.max_records > 65536
-        || adapter.max_bytes == 0
-        || adapter.max_bytes > 4 * 1024 * 1024
-        || adapter.max_streams == 0
-        || adapter.max_streams > 4096
-        || window.records.len() > adapter.max_records
-        || window.encoded_bytes > adapter.max_bytes
-    {
+    if adapter.max_records == 0 || adapter.max_records > 65536 || window.records.len() > adapter.max_records {
+        return Err(EbpfIssue::Bounds);
+    }
+    if adapter.max_bytes == 0 || adapter.max_bytes > 4 * 1024 * 1024 || window.encoded_bytes > adapter.max_bytes {
+        return Err(EbpfIssue::Bounds);
+    }
+    if adapter.max_streams == 0 || adapter.max_streams > 4096 {
         return Err(EbpfIssue::Bounds);
     }
     if adapter.window_ticks == 0
         || adapter.freshness_ticks == 0
         || window.end.checked_sub(window.start) != Some(adapter.window_ticks)
-        || now < window.end
-        || now.saturating_sub(window.end) > adapter.freshness_ticks
     {
+        return Err(EbpfIssue::Stale);
+    }
+    if now < window.end || now.saturating_sub(window.end) > adapter.freshness_ticks {
         return Err(EbpfIssue::Stale);
     }
     if window.cross_stream_total_order_claimed {
@@ -157,7 +160,7 @@ fn aggregate(
                     return Err(EbpfIssue::Sequence);
                 }
             }
-            _ => {
+            Some(_) | None => {
                 stream_count = stream_count.saturating_add(1);
                 if stream_count > adapter.max_streams {
                     return Err(EbpfIssue::Bounds);

@@ -146,7 +146,7 @@ pub fn validate_replay_source_inventory(inventory: &ReplaySourceInventory) -> Ve
     blockers.extend(source_blockers(&inventory.sources));
     match identify_replay_source_inventory(inventory) {
         Ok(identity) if identity == inventory.inventory_ref => {}
-        _ => blockers.push(ReplayBoundaryBlocker::InventoryIdentityMismatch),
+        Ok(_) | Err(_) => blockers.push(ReplayBoundaryBlocker::InventoryIdentityMismatch),
     }
     blockers
 }

@@ -7,11 +7,13 @@ pub(super) fn validate_shape(
     input: &InstalledWorldInput,
     registry: &[InstalledExtensionProfile],
 ) -> Result<(), InstalledWorldIssue> {
-    if registry.is_empty()
-        || registry.len() > MAX_INSTALLED_SIMULATION_ITEMS
-        || input.nodes.is_empty()
-        || input.nodes.len() > MAX_INSTALLED_SIMULATION_ITEMS
-        || input.workload.is_empty()
+    if registry.is_empty() || registry.len() > MAX_INSTALLED_SIMULATION_ITEMS {
+        return Err(InstalledWorldIssue::Bound);
+    }
+    if input.nodes.is_empty() || input.nodes.len() > MAX_INSTALLED_SIMULATION_ITEMS {
+        return Err(InstalledWorldIssue::Bound);
+    }
+    if input.workload.is_empty()
         || input.workload.len() as u64 > input.mechanisms.bounds.max_choices
         || input.invariants.len() > MAX_INSTALLED_SIMULATION_ITEMS
     {
@@ -39,10 +41,13 @@ pub(super) fn profile_registry(
         if profile.service_generation == 0
             || profile.max_nodes == 0
             || profile.max_nodes > MAX_INSTALLED_SIMULATION_ITEMS as u64
-            || profile.max_steps == 0
-            || profile.max_steps > 4096
-            || profile.required_invariants.is_empty()
-            || profile.required_invariants.len() > MAX_INSTALLED_SIMULATION_ITEMS
+        {
+            return Err(InstalledWorldIssue::InvalidProfile);
+        }
+        if profile.max_steps == 0 || profile.max_steps > 4096 {
+            return Err(InstalledWorldIssue::InvalidProfile);
+        }
+        if profile.required_invariants.is_empty() || profile.required_invariants.len() > MAX_INSTALLED_SIMULATION_ITEMS
         {
             return Err(InstalledWorldIssue::InvalidProfile);
         }

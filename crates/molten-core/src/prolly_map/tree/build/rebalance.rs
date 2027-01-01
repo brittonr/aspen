@@ -32,16 +32,18 @@ pub(super) fn rebalance_last_group(
     let minimum = usize::from(profile.min_fanout);
     let maximum = usize::from(profile.max_fanout);
     let last_index = groups.len().saturating_sub(1);
+    let mut candidate = Vec::with_capacity(minimum);
     while groups[last_index].len() < minimum && groups[last_index.saturating_sub(1)].len() > minimum {
         let moved = groups[last_index.saturating_sub(1)].last().ok_or(ProllyIssue::InternalFanoutExceeded)?;
-        let mut candidate = Vec::with_capacity(groups[last_index].len().saturating_add(1));
+        candidate.clear();
         candidate.push(moved.clone());
         candidate.extend(groups[last_index].iter().cloned());
         if internal_encoded_len(profile, &candidate)? > profile.max_node_bytes {
             break;
         }
         groups[last_index.saturating_sub(1)].pop();
-        groups[last_index] = candidate;
+        groups[last_index].clear();
+        groups[last_index].extend(candidate.drain(..));
     }
     if groups[last_index].len() < minimum {
         let combined = groups[last_index.saturating_sub(1)]

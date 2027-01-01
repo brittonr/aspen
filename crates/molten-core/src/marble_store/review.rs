@@ -130,11 +130,12 @@ pub fn validate_spike_decision(decision: &SpikeDecision) -> Vec<SpikeDecisionIss
     if decision.verdict == SpikeVerdict::Replace {
         check_replacement(&values, &mut issues);
     }
-    for non_claim in SPIKE_NON_CLAIMS {
-        if !decision.non_claims.iter().any(|stated| stated == non_claim) {
-            issues.insert(SpikeDecisionIssue::MissingNonClaim((*non_claim).to_owned()));
-        }
-    }
+    issues.extend(
+        SPIKE_NON_CLAIMS
+            .iter()
+            .filter(|non_claim| !decision.non_claims.iter().any(|stated| stated == *non_claim))
+            .map(|non_claim| SpikeDecisionIssue::MissingNonClaim((*non_claim).to_owned())),
+    );
     issues.into_iter().collect()
 }
 

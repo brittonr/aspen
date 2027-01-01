@@ -141,16 +141,17 @@ fn validate_effect(
     if !super::valid_token(&effect.operation) {
         issues.push_item(EffectIssue::MalformedOperation(effect.operation.clone()));
     }
-    for (field, schema_ref) in [
-        ("input-schema-ref", effect.input_schema_ref.as_str()),
-        ("output-schema-ref", effect.output_schema_ref.as_str()),
-    ] {
-        if !super::valid_token(schema_ref) {
-            issues.push_item(EffectIssue::MalformedSchemaRef {
-                field,
-                value: schema_ref.to_string(),
-            });
-        }
+    if !super::valid_token(&effect.input_schema_ref) {
+        issues.push_item(EffectIssue::MalformedSchemaRef {
+            field: "input-schema-ref",
+            value: effect.input_schema_ref.clone(),
+        });
+    }
+    if !super::valid_token(&effect.output_schema_ref) {
+        issues.push_item(EffectIssue::MalformedSchemaRef {
+            field: "output-schema-ref",
+            value: effect.output_schema_ref.clone(),
+        });
     }
     if !super::valid_ref(&effect.request_ref) {
         issues.push_item(EffectIssue::MalformedRef {

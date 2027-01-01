@@ -97,11 +97,12 @@ fn validate_collection_bounds(
 
 fn validate_parents(core: &super::WorldCommitCore, issues: &mut Vec<super::CaptureIssue>) {
     let mut seen = alloc::collections::BTreeSet::new();
-    for parent in &core.parents {
-        if !seen.insert(parent.as_str()) {
-            issues.push(super::CaptureIssue::DuplicateParent(parent.as_str().to_string()));
-        }
-    }
+    issues.extend(
+        core.parents
+            .iter()
+            .filter(|parent| !seen.insert(parent.as_str()))
+            .map(|parent| super::CaptureIssue::DuplicateParent(parent.as_str().to_string())),
+    );
 }
 
 fn validate_roots(core: &super::WorldCommitCore, issues: &mut Vec<super::CaptureIssue>) {
@@ -114,7 +115,7 @@ fn validate_roots(core: &super::WorldCommitCore, issues: &mut Vec<super::Capture
             issues.push(super::CaptureIssue::DuplicateRootKind(kind));
         }
         if !seen_refs.insert(root.as_str()) {
-            issues.push(super::CaptureIssue::DuplicateRootRef(root.as_str().to_string()));
+            issues.push(duplicate_root_ref_issue(root));
         }
         if !required.contains(&kind) && kind != super::RootKind::AuthorityObservation {
             issues.push(super::CaptureIssue::UnexpectedRoot(kind));
@@ -125,6 +126,10 @@ fn validate_roots(core: &super::WorldCommitCore, issues: &mut Vec<super::Capture
             issues.push(super::CaptureIssue::MissingRequiredRoot(*kind));
         }
     }
+}
+
+fn duplicate_root_ref_issue(root: &super::WorldRootRef) -> super::CaptureIssue {
+    super::CaptureIssue::DuplicateRootRef(root.as_str().to_string())
 }
 
 fn validate_completeness(core: &super::WorldCommitCore, issues: &mut Vec<super::CaptureIssue>) {
@@ -173,14 +178,12 @@ pub(crate) fn validate_parent_edges(
         });
     }
     let mut seen = alloc::collections::BTreeSet::new();
-    for parent in parents {
-        if !seen.insert(parent) {
-            issues.push(super::ClosureIssue::DuplicateParentEdge {
-                commit_ref: commit_ref.as_str().to_string(),
-                parent_ref: parent.as_str().to_string(),
-            });
+    issues.extend(parents.iter().filter(|parent| !seen.insert(*parent)).map(|parent| {
+        super::ClosureIssue::DuplicateParentEdge {
+            commit_ref: commit_ref.as_str().to_string(),
+            parent_ref: parent.as_str().to_string(),
         }
-    }
+    }));
 }
 
 pub(crate) fn protocol_bounds() -> super::WorldCommitBounds {

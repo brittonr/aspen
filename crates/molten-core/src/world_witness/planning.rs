@@ -77,12 +77,16 @@ pub fn plan_finalization(input: &FinalizationInput) -> Result<FinalizationPlan, 
     }
     validate_transition(&input.staged.transition)?;
     validate_authority(&input.authority, &input.staged.transition)?;
-    if input.currentness.subject != subject(&input.staged)
-        || input.currentness.operation_id != input.staged.operation_id
-        || input.currentness.selected_profile != input.staged.selected_profile
-        || input.currentness.retained != input.staged.retained
-        || input.currentness.local_generation != input.current_head.as_ref().map_or(0, |head| head.generation)
-    {
+    let expected_generation = input.current_head.as_ref().map_or(0, |head| head.generation);
+    let is_currentness_mismatch = [
+        input.currentness.subject != subject(&input.staged),
+        input.currentness.operation_id != input.staged.operation_id,
+        input.currentness.selected_profile != input.staged.selected_profile,
+        input.currentness.retained != input.staged.retained,
+        input.currentness.local_generation != expected_generation,
+    ]
+    .contains(&true);
+    if is_currentness_mismatch {
         return Err(super::domain::WitnessIssue::InvalidStage);
     }
     let currentness = super::validation::validate_currentness(&input.currentness)?;

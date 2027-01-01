@@ -59,14 +59,13 @@ fn validate_archive_expectation(
     receipt: &ArchiveReceiptExpectation,
     diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
 ) {
-    if receipt.id.trim().is_empty()
+    let has_missing_identity = receipt.id.trim().is_empty()
         || receipt.source_coordinate.trim().is_empty()
-        || receipt.nix_input.trim().is_empty()
-        || !is_safe_relative_path(&receipt.archive_path)
+        || receipt.nix_input.trim().is_empty();
+    let has_invalid_binding = !is_safe_relative_path(&receipt.archive_path)
         || receipt.evidence_files.is_empty()
-        || !is_exact_revision(&receipt.source_revision)
-        || receipt.status != REQUIRED_ARCHIVE_STATUS
-    {
+        || !is_exact_revision(&receipt.source_revision);
+    if has_missing_identity || has_invalid_binding || receipt.status != REQUIRED_ARCHIVE_STATUS {
         push_diagnostic(
             diagnostics,
             DiagnosticCode::InvalidArchiveReceipt,

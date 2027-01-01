@@ -139,17 +139,20 @@ fn validate_bounds(profile: &WorldBenchmarkProfile) -> Vec<WorldBenchmarkIssue> 
         issues.push(WorldBenchmarkIssue::RepetitionLimitExceeded);
     }
     let bounds = &profile.bounds;
-    if bounds.max_operations == 0
-        || bounds.max_repetitions == 0
-        || bounds.max_logical_bytes == 0
-        || bounds.max_physical_bytes == 0
-        || bounds.max_objects == 0
-        || bounds.max_pages == 0
-        || bounds.max_references == 0
-        || bounds.max_keys == 0
-        || bounds.max_duration_nanoseconds == 0
-        || bounds.max_peak_memory_bytes == 0
-    {
+    let has_zero_bound = [
+        bounds.max_operations == 0,
+        bounds.max_repetitions == 0,
+        bounds.max_logical_bytes == 0,
+        bounds.max_physical_bytes == 0,
+        bounds.max_objects == 0,
+        bounds.max_pages == 0,
+        bounds.max_references == 0,
+        bounds.max_keys == 0,
+        bounds.max_duration_nanoseconds == 0,
+        bounds.max_peak_memory_bytes == 0,
+    ]
+    .contains(&true);
+    if has_zero_bound {
         issues.push(WorldBenchmarkIssue::DatasetBoundsExceeded("zero_bound"));
     }
     issues

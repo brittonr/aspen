@@ -56,11 +56,15 @@ pub fn validate_world_benchmark_receipt(
     if receipt.schema != WORLD_BENCHMARK_RECEIPT_SCHEMA {
         issues.push(WorldBenchmarkIssue::SchemaMismatch);
     }
-    if !super::valid_reference(&receipt.receipt_ref)
-        || !super::valid_reference(&receipt.plan_ref)
-        || !super::valid_reference(&receipt.profile_ref)
-        || !super::valid_reference(&receipt.dataset_ref)
-    {
+    let has_invalid_ref = [
+        receipt.receipt_ref.as_str(),
+        receipt.plan_ref.as_str(),
+        receipt.profile_ref.as_str(),
+        receipt.dataset_ref.as_str(),
+    ]
+    .iter()
+    .any(|reference| !super::valid_reference(reference));
+    if has_invalid_ref {
         issues.push(WorldBenchmarkIssue::InvalidReference("receipt_binding"));
     }
     if !super::valid_revision(&receipt.source_revision) {
@@ -93,13 +97,16 @@ pub fn compare_world_benchmark_receipts(
     if left.class != right.class {
         diagnostics.push("benchmark-class-mismatch".to_string());
     }
-    if left.profile_ref != right.profile_ref
-        || left.dataset_ref != right.dataset_ref
-        || left.source_revision != right.source_revision
-        || left.preparation != right.preparation
-        || left.hardware_cohort != right.hardware_cohort
-        || left.adapters != right.adapters
-    {
+    let is_cohort_mismatch = [
+        left.profile_ref != right.profile_ref,
+        left.dataset_ref != right.dataset_ref,
+        left.source_revision != right.source_revision,
+        left.preparation != right.preparation,
+        left.hardware_cohort != right.hardware_cohort,
+        left.adapters != right.adapters,
+    ]
+    .contains(&true);
+    if is_cohort_mismatch {
         diagnostics.push("benchmark-cohort-mismatch".to_string());
     }
     WorldBenchmarkComparison {

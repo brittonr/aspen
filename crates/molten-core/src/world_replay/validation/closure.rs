@@ -35,26 +35,34 @@ pub fn required_world_replay_closure(
             role: WorldReplayCapsuleMemberRole::TransitionInput,
         });
     }
-    for commit in commits {
-        requirements.insert(WorldReplayClosureRequirement {
-            object_ref: commit.commit_ref.as_str().to_string(),
-            role: WorldReplayCapsuleMemberRole::WorldCommit,
-        });
-        for root in &commit.roots {
-            requirements.insert(WorldReplayClosureRequirement {
-                object_ref: root.as_str().to_string(),
-                role: WorldReplayCapsuleMemberRole::TypedRoot(root.kind()),
-            });
-            if let Some(role) = semantic_root_role(root.kind()) {
-                requirements.insert(WorldReplayClosureRequirement {
-                    object_ref: root.as_str().to_string(),
-                    role,
-                });
-            }
-        }
-    }
+    requirements.extend(commits.iter().flat_map(commit_closure_requirements));
     requirements.extend(additional.iter().cloned());
     requirements.into_iter().collect()
+}
+
+fn commit_closure_requirements(commit: &WorldReplayCommitClosure) -> Vec<WorldReplayClosureRequirement> {
+    let mut entries = Vec::with_capacity(commit.roots.len().saturating_mul(2).saturating_add(1));
+    entries.push(WorldReplayClosureRequirement {
+        object_ref: commit.commit_ref.as_str().to_string(),
+        role: WorldReplayCapsuleMemberRole::WorldCommit,
+    });
+    entries.extend(commit.roots.iter().flat_map(root_closure_requirements));
+    entries
+}
+
+fn root_closure_requirements(
+    root: &crate::world_commit::WorldRootRef,
+) -> impl Iterator<Item = WorldReplayClosureRequirement> {
+    let object_ref = root.as_str().to_string();
+    let semantic = semantic_root_role(root.kind()).map(|role| WorldReplayClosureRequirement {
+        object_ref: object_ref.clone(),
+        role,
+    });
+    let typed = WorldReplayClosureRequirement {
+        object_ref,
+        role: WorldReplayCapsuleMemberRole::TypedRoot(root.kind()),
+    };
+    core::iter::once(typed).chain(semantic)
 }
 
 /// The capsule members the observation boundary requires: the inventory, the
@@ -89,15 +97,23 @@ pub(crate) fn validate_commit_closure(
     for commit in commits {
         let key = commit.commit_ref.as_str();
         if by_ref.insert(key, commit).is_some() {
-            issues.push(WorldReplayIssue::DuplicateCommit(key.to_string()));
+            issues.push(duplicate_commit_issue(key));
         }
         if !commit.canonical_identity_verified {
-            issues.push(WorldReplayIssue::CommitIdentityUnverified(key.to_string()));
+            issues.push(unverified_commit_issue(key));
         }
         issues.extend(validate_commit_roots(commit));
     }
     issues.extend(validate_required_commits(trace, &by_ref));
     super::bounded_sorted_issues(issues, MAX_WORLD_REPLAY_DIAGNOSTICS)
+}
+
+fn duplicate_commit_issue(commit_ref: &str) -> WorldReplayIssue {
+    WorldReplayIssue::DuplicateCommit(commit_ref.to_string())
+}
+
+fn unverified_commit_issue(commit_ref: &str) -> WorldReplayIssue {
+    WorldReplayIssue::CommitIdentityUnverified(commit_ref.to_string())
 }
 
 pub(crate) fn validate_capsule_closure(
@@ -151,17 +167,16 @@ fn semantic_root_role(kind: crate::world_commit::RootKind) -> Option<WorldReplay
 }
 
 fn validate_commit_roots(commit: &WorldReplayCommitClosure) -> Vec<WorldReplayIssue> {
-    let mut issues = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
     let mut root_kinds = alloc::collections::BTreeSet::new();
-    for root in &commit.roots {
-        if !root_kinds.insert(root.kind()) {
-            issues.push(WorldReplayIssue::DuplicateCommitRoot {
-                commit_ref: commit.commit_ref.as_str().to_string(),
-                root_kind: root.kind(),
-            });
-        }
-    }
-    issues
+    commit
+        .roots
+        .iter()
+        .filter(|root| !root_kinds.insert(root.kind()))
+        .map(|root| WorldReplayIssue::DuplicateCommitRoot {
+            commit_ref: commit.commit_ref.as_str().to_string(),
+            root_kind: root.kind(),
+        })
+        .collect()
 }
 
 fn validate_required_commits<'a>(
@@ -172,19 +187,29 @@ fn validate_required_commits<'a>(
     let mut required = alloc::collections::BTreeSet::new();
     required.insert(trace.initial_commit.as_str());
     for step in &trace.steps {
-        required.insert(step.expected_successor.as_str());
-        let Some(successor) = by_ref.get(step.expected_successor.as_str()) else {
-            issues.push(WorldReplayIssue::MissingCommit(step.expected_successor.as_str().to_string()));
+        let successor_ref = step.expected_successor.as_str();
+        required.insert(successor_ref);
+        let Some(successor) = by_ref.get(successor_ref) else {
+            issues.push(missing_commit_issue(successor_ref));
             continue;
         };
         if !successor.parents.iter().any(|parent| parent == &step.expected_parent) {
-            issues.push(WorldReplayIssue::CommitParentMismatch(step.expected_successor.as_str().to_string()));
+            issues.push(commit_parent_mismatch_issue(successor_ref));
         }
     }
-    for required_ref in required {
-        if !by_ref.contains_key(required_ref) {
-            issues.push(WorldReplayIssue::MissingCommit(required_ref.to_string()));
-        }
-    }
+    issues.extend(
+        required
+            .into_iter()
+            .filter(|required_ref| !by_ref.contains_key(*required_ref))
+            .map(missing_commit_issue),
+    );
     issues
+}
+
+fn missing_commit_issue(commit_ref: &str) -> WorldReplayIssue {
+    WorldReplayIssue::MissingCommit(commit_ref.to_string())
+}
+
+fn commit_parent_mismatch_issue(commit_ref: &str) -> WorldReplayIssue {
+    WorldReplayIssue::CommitParentMismatch(commit_ref.to_string())
 }

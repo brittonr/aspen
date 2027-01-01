@@ -108,7 +108,7 @@ fn validate_retention_observations(
     let mut issues = Vec::with_capacity(MAX_WORLD_DISTRIBUTION_EVIDENCE_REFS);
     for observation in &request.classes {
         if by_class.insert(observation.class, observation).is_some() {
-            issues.push(WorldDistributionIssue::DuplicateRetentionClass(observation.class.as_str().to_string()));
+            issues.push(duplicate_retention_class_issue(observation.class));
         }
         validate_class_observation(observation, &known, &mut issues);
     }
@@ -116,9 +116,11 @@ fn validate_retention_observations(
         .into_iter()
         .filter(|class| by_class.get(class).is_none_or(|observation| !observation.observed))
         .collect::<Vec<_>>();
-    for class in &missing_classes {
-        issues.push(WorldDistributionIssue::MissingRetentionClass(class.as_str().to_string()));
-    }
+    issues.extend(
+        missing_classes
+            .iter()
+            .map(|class| WorldDistributionIssue::MissingRetentionClass(class.as_str().to_string())),
+    );
     let mut unresolved_remote = Vec::with_capacity(request.remote_leases.len());
     for lease in &request.remote_leases {
         validate_remote_lease(lease, &known, &mut issues);
@@ -135,6 +137,10 @@ fn validate_retention_observations(
         missing_classes,
         unresolved_remote,
     })
+}
+
+fn duplicate_retention_class_issue(class: WorldRetentionClass) -> WorldDistributionIssue {
+    WorldDistributionIssue::DuplicateRetentionClass(class.as_str().to_string())
 }
 
 fn collect_retention_inputs(

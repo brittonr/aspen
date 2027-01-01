@@ -218,40 +218,51 @@ pub fn authorize_capsule_seal(auth: CapsuleSealAuthorization) -> Result<(), Caps
 /// Produce a scrubbed `CapsuleKind::DiagnosticRedacted` copy of a capsule using `redaction`.
 // r[impl molten.runtime_spine.causal_index_and_live_capsule_capture]
 pub fn seal_diagnostic_capsule(capsule: &FlightCapsule, redaction: &RedactionPolicy) -> FlightCapsule {
-    let mut turns = Vec::with_capacity(capsule.turns.len());
-    for turn in &capsule.turns {
-        let mut effects = Vec::with_capacity(turn.effects.len());
-        for effect in &turn.effects {
-            let input = redaction.redact_bytes(&effect.effect_kind, &effect.input_bytes);
-            let output = redaction.redact_bytes(&effect.effect_kind, &effect.output_bytes);
-            let is_redacted = effect.is_redacted || effect.is_non_exportable || input.is_redacted || output.is_redacted;
-            let input_bytes = if effect.is_non_exportable {
-                redaction.marker().as_bytes().to_vec()
-            } else {
-                input.bytes
-            };
-            let output_bytes = if effect.is_non_exportable {
-                redaction.marker().as_bytes().to_vec()
-            } else {
-                output.bytes
-            };
-            effects.push(CapsuleEffectRecord {
-                sequence: effect.sequence,
-                effect_kind: effect.effect_kind.clone(),
-                input_bytes,
-                output_bytes,
-                is_redacted,
-                is_non_exportable: effect.is_non_exportable,
-            });
-        }
-        turns.push(CapsuleTurnRecord {
-            effects,
-            ..turn.clone()
-        });
-    }
+    let marker_bytes = redaction.marker().as_bytes().to_vec();
+    let turns = capsule.turns.iter().map(|turn| seal_diagnostic_turn(turn, redaction, &marker_bytes)).collect();
     FlightCapsule {
         kind: CapsuleKind::DiagnosticRedacted,
         turns,
         ..capsule.clone()
+    }
+}
+
+fn seal_diagnostic_turn(
+    turn: &CapsuleTurnRecord,
+    redaction: &RedactionPolicy,
+    marker_bytes: &[u8],
+) -> CapsuleTurnRecord {
+    let effects = turn.effects.iter().map(|effect| seal_diagnostic_effect(effect, redaction, marker_bytes)).collect();
+    CapsuleTurnRecord {
+        effects,
+        ..turn.clone()
+    }
+}
+
+fn seal_diagnostic_effect(
+    effect: &CapsuleEffectRecord,
+    redaction: &RedactionPolicy,
+    marker_bytes: &[u8],
+) -> CapsuleEffectRecord {
+    let input = redaction.redact_bytes(&effect.effect_kind, &effect.input_bytes);
+    let output = redaction.redact_bytes(&effect.effect_kind, &effect.output_bytes);
+    let is_redacted = effect.is_redacted || effect.is_non_exportable || input.is_redacted || output.is_redacted;
+    let input_bytes = if effect.is_non_exportable {
+        marker_bytes.to_vec()
+    } else {
+        input.bytes
+    };
+    let output_bytes = if effect.is_non_exportable {
+        marker_bytes.to_vec()
+    } else {
+        output.bytes
+    };
+    CapsuleEffectRecord {
+        sequence: effect.sequence,
+        effect_kind: effect.effect_kind.clone(),
+        input_bytes,
+        output_bytes,
+        is_redacted,
+        is_non_exportable: effect.is_non_exportable,
     }
 }

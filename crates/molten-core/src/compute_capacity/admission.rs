@@ -5,59 +5,57 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+fn has_invalid_optional_ids(ids: [Option<&str>; 4]) -> bool {
+    ids.into_iter().flatten().any(|id| !valid_id(id))
+}
+
 // r[impl molten.compute_capacity.offers]
 pub fn validate_offer(offer: &Offer) -> Result<(), CapacityIssue> {
-    if offer.schema != OFFER_SCHEMA
-        || ![
-            &offer.host_id,
-            &offer.host_incarnation,
-            &offer.device_incarnation,
-            &offer.provider_profile_ref,
-            &offer.source_profile_ref,
-        ]
-        .into_iter()
-        .all(|id| valid_id(id))
-        || offer.revision == 0
-        || offer.topology_generation == 0
-        || offer.expires_at <= offer.observed_at
-        || offer.pools.is_empty()
-        || offer.views.is_empty()
-        || offer.pools.len() > MAX_ITEMS
-        || offer.views.len() > MAX_ITEMS
-        || !bounded_unique(offer.pools.iter().map(|pool| pool.id.as_str()))
-        || !bounded_unique(offer.views.iter().map(|view| view.id.as_str()))
-        || offer.compatibility.qualification_refs.len() > MAX_ITEMS
-        || !bounded_unique(offer.compatibility.qualification_refs.iter().map(String::as_str))
-        || [
+    let header_ids = [
+        &offer.host_id,
+        &offer.host_incarnation,
+        &offer.device_incarnation,
+        &offer.provider_profile_ref,
+        &offer.source_profile_ref,
+    ];
+    let has_valid_header = offer.schema == OFFER_SCHEMA
+        && header_ids.into_iter().all(|id| valid_id(id))
+        && offer.revision > 0
+        && offer.topology_generation > 0
+        && offer.expires_at > offer.observed_at;
+    let has_valid_collections = !offer.pools.is_empty()
+        && !offer.views.is_empty()
+        && offer.pools.len() <= MAX_ITEMS
+        && offer.views.len() <= MAX_ITEMS
+        && bounded_unique(offer.pools.iter().map(|pool| pool.id.as_str()))
+        && bounded_unique(offer.views.iter().map(|view| view.id.as_str()));
+    let has_valid_compat = offer.compatibility.qualification_refs.len() <= MAX_ITEMS
+        && bounded_unique(offer.compatibility.qualification_refs.iter().map(String::as_str))
+        && !has_invalid_optional_ids([
             offer.compatibility.backend.as_deref(),
             offer.compatibility.runtime.as_deref(),
             offer.compatibility.architecture.as_deref(),
             offer.compatibility.topology.as_deref(),
-        ]
-        .into_iter()
-        .flatten()
-        .any(|id| !valid_id(id))
-    {
+        ]);
+    if !has_valid_header || !has_valid_collections || !has_valid_compat {
         return Err(CapacityIssue::InvalidInput);
     }
     for pool in &offer.pools {
-        if !valid_id(&pool.authority_id)
-            || pool.allocatable > pool.total
-            || pool.observed_used.is_some_and(|used| used > pool.total)
-            || pool.observed_free.is_some_and(|free| free > pool.total)
-            || matches!((pool.observed_used, pool.observed_free), (Some(used), Some(free)) if used.checked_add(free).is_none_or(|sum| sum > pool.total))
-        {
+        let within_total = pool.allocatable <= pool.total
+            && pool.observed_used.is_none_or(|used| used <= pool.total)
+            && pool.observed_free.is_none_or(|free| free <= pool.total)
+            && !matches!((pool.observed_used, pool.observed_free), (Some(used), Some(free)) if used.checked_add(free).is_none_or(|sum| sum > pool.total));
+        if !valid_id(&pool.authority_id) || !within_total {
             return Err(CapacityIssue::InvalidInput);
         }
     }
     for view in &offer.views {
-        if !valid_id(&view.device_id)
-            || view.partition_id.as_deref().is_some_and(|id| !valid_id(id))
-            || view.backing_pools.is_empty()
-            || view.backing_pools.len() > MAX_ITEMS
-            || !bounded_unique(view.backing_pools.iter().map(String::as_str))
-            || view.backing_pools.iter().any(|id| !offer.pools.iter().any(|pool| pool.id == *id))
-        {
+        let has_valid_view_ids = valid_id(&view.device_id) && view.partition_id.as_deref().is_none_or(valid_id);
+        let has_valid_backing = !view.backing_pools.is_empty()
+            && view.backing_pools.len() <= MAX_ITEMS
+            && bounded_unique(view.backing_pools.iter().map(String::as_str))
+            && view.backing_pools.iter().all(|id| offer.pools.iter().any(|pool| pool.id == *id));
+        if !has_valid_view_ids || !has_valid_backing {
             return Err(CapacityIssue::InvalidInput);
         }
     }
@@ -119,7 +117,7 @@ fn compatibility_issue(actual: &Compatibility, required: &RequiredCompatibility)
             match actual {
                 None => return Some(CapacityIssue::InsufficientEvidence),
                 Some(actual) if actual != required => return Some(CapacityIssue::Incompatible),
-                _ => {}
+                Some(_) => {}
             }
         }
     }
@@ -171,13 +169,12 @@ pub fn eligibility(state: &CapacityState, input: &ReservationInput) -> Eligibili
 fn admit(state: &CapacityState, input: &ReservationInput) -> Result<(), CapacityIssue> {
     let offer = state.offers.get(&input.host_id).ok_or(CapacityIssue::Unavailable)?;
     check_request_shape(offer, input)?;
-    if input.host_incarnation != offer.host_incarnation
-        || input.device_incarnation != offer.device_incarnation
-        || input.offer_revision != offer.revision
-        || input.topology_generation != offer.topology_generation
-        || input.now < offer.observed_at
-        || input.now >= offer.expires_at
-    {
+    let matches_offer = input.host_incarnation == offer.host_incarnation
+        && input.device_incarnation == offer.device_incarnation
+        && input.offer_revision == offer.revision
+        && input.topology_generation == offer.topology_generation;
+    let within_window = input.now >= offer.observed_at && input.now < offer.expires_at;
+    if !matches_offer || !within_window {
         return Err(CapacityIssue::Stale);
     }
     if offer.health != Health::Healthy {
@@ -205,34 +202,30 @@ fn admit(state: &CapacityState, input: &ReservationInput) -> Result<(), Capacity
 }
 
 fn check_request_shape(offer: &Offer, input: &ReservationInput) -> Result<(), CapacityIssue> {
-    if validate_offer(offer).is_err()
-        || input.claims.is_empty()
-        || input.claims.len() > MAX_ITEMS
-        || !bounded_unique(input.claims.iter().map(|claim| claim.pool_id.as_str()))
-        || ![
-            &input.consumer_id,
-            &input.operation_id,
-            &input.attempt_id,
-            &input.grant_ref,
-            &input.view_id,
-            &input.host_incarnation,
-            &input.device_incarnation,
-        ]
-        .into_iter()
-        .all(|id| valid_id(id))
-        || input.serving_allocation_id.as_deref().is_some_and(|id| !valid_id(id))
-        || [
+    let required_ids = [
+        &input.consumer_id,
+        &input.operation_id,
+        &input.attempt_id,
+        &input.grant_ref,
+        &input.view_id,
+        &input.host_incarnation,
+        &input.device_incarnation,
+    ];
+    let has_valid_claims = validate_offer(offer).is_ok()
+        && !input.claims.is_empty()
+        && input.claims.len() <= MAX_ITEMS
+        && bounded_unique(input.claims.iter().map(|claim| claim.pool_id.as_str()))
+        && input.claims.iter().all(|claim| claim.quantity > 0);
+    let has_valid_ids = required_ids.into_iter().all(|id| valid_id(id))
+        && input.serving_allocation_id.as_deref().is_none_or(valid_id)
+        && input.owner_generation > 0
+        && !has_invalid_optional_ids([
             input.compatibility.backend.as_deref(),
             input.compatibility.runtime.as_deref(),
             input.compatibility.architecture.as_deref(),
             input.compatibility.topology.as_deref(),
-        ]
-        .into_iter()
-        .flatten()
-        .any(|id| !valid_id(id))
-        || input.owner_generation == 0
-        || input.claims.iter().any(|claim| claim.quantity == 0)
-    {
+        ]);
+    if !has_valid_claims || !has_valid_ids {
         return Err(CapacityIssue::InvalidInput);
     }
     Ok(())
@@ -242,11 +235,11 @@ fn check_grant(input: &ReservationInput) -> Result<(), CapacityIssue> {
     if input.grant.is_revoked {
         return Err(CapacityIssue::RevokedGrant);
     }
-    if !input.grant.is_valid
-        || input.grant.grant_ref != input.grant_ref
-        || input.grant.consumer_id != input.consumer_id
-        || input.now >= input.grant.expires_at
-    {
+    let grant_matches = input.grant.is_valid
+        && input.grant.grant_ref == input.grant_ref
+        && input.grant.consumer_id == input.consumer_id
+        && input.now < input.grant.expires_at;
+    if !grant_matches {
         return Err(CapacityIssue::InvalidGrant);
     }
     Ok(())

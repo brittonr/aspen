@@ -45,7 +45,10 @@ pub const ONIX_BPF_STATUS_MAX_BYTES: u64 = 256 * 1024;
 const MAX_GENERATIONS: usize = 32;
 
 pub fn validate_onix_bpf_status(status: &OnixBpfStatus) -> Result<(), EbpfReadFailure> {
-    if status.schema_version != 1 || !status.read_only || status.mutable_handles_exposed || status.credentials_exposed {
+    if status.schema_version != 1 || !status.read_only {
+        return Err(EbpfReadFailure::Binding);
+    }
+    if status.mutable_handles_exposed || status.credentials_exposed {
         return Err(EbpfReadFailure::Binding);
     }
     if status.generations.len() > MAX_GENERATIONS {
@@ -114,14 +117,13 @@ pub fn admit_onix_bpf_status(
         .iter()
         .find(|generation| generation.generation == expected.generation)
         .ok_or(EbpfReadFailure::Binding)?;
-    if generation.state != "active"
-        || generation.pack_identity != expected.pack
-        || generation.kernel_build_identity != expected.kernel
-        || generation.btf_blake3 != expected.btf
-        || generation.object_blake3 != expected.object
-        || generation.loader_blake3 != expected.loader
-        || generation.attach_target != expected.attachment
-    {
+    let has_valid_build = generation.state == "active"
+        && generation.pack_identity == expected.pack
+        && generation.kernel_build_identity == expected.kernel;
+    let has_valid_hashes = generation.btf_blake3 == expected.btf
+        && generation.object_blake3 == expected.object
+        && generation.loader_blake3 == expected.loader;
+    if !has_valid_build || !has_valid_hashes || generation.attach_target != expected.attachment {
         return Err(EbpfReadFailure::Binding);
     }
     Ok(())

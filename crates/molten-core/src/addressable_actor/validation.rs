@@ -19,15 +19,15 @@ pub fn validate_actor_key(key: &ActorKey) -> Vec<ActorIssue> {
     if key.schema != ACTOR_KEY_SCHEMA {
         issues.push(ActorIssue::SchemaMismatch);
     }
-    if !crate::fabric::valid_blake3_ref(&key.namespace_ref)
-        || !crate::fabric::valid_fabric_token(&key.actor_type)
-        || key.key.is_empty()
-        || key.key.len() > MAX_ACTOR_KEY_BYTES
-        || !key
+    let has_valid_scope =
+        crate::fabric::valid_blake3_ref(&key.namespace_ref) && crate::fabric::valid_fabric_token(&key.actor_type);
+    let has_valid_key = !key.key.is_empty()
+        && key.key.len() <= MAX_ACTOR_KEY_BYTES
+        && key
             .key
             .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':' | b'/'))
-    {
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':' | b'/'));
+    if !has_valid_scope || !has_valid_key {
         issues.push(ActorIssue::MalformedActorKey);
     }
     issues
@@ -46,12 +46,12 @@ pub fn validate_addressable_actor_profile(profile: &AddressableActorProfile) -> 
     if !crate::fabric::valid_fabric_token(&profile.profile_id) {
         issues.push(ActorIssue::MalformedActorKey);
     }
-    if profile.reference_source.repository != RIVET_ACTORS_REPOSITORY
-        || profile.reference_source.revision != RIVET_ACTORS_REVISION
-        || profile.reference_source.license != RIVET_ACTORS_LICENSE
-        || profile.reference_source.selected_concepts
-            != REQUIRED_SELECTED_CONCEPTS.iter().map(|value| (*value).to_string()).collect::<Vec<_>>()
-    {
+    let matches_source = profile.reference_source.repository == RIVET_ACTORS_REPOSITORY
+        && profile.reference_source.revision == RIVET_ACTORS_REVISION
+        && profile.reference_source.license == RIVET_ACTORS_LICENSE;
+    let matches_concepts =
+        profile.reference_source.selected_concepts.iter().map(String::as_str).eq(REQUIRED_SELECTED_CONCEPTS);
+    if !matches_source || !matches_concepts {
         issues.push(ActorIssue::ReferenceSourceMismatch);
     }
     let references = [
@@ -92,18 +92,16 @@ pub fn validate_actor_state(state: &ActorState) -> Vec<ActorIssue> {
         &state.system_extension_manifest_ref,
         &state.placement_ref,
     ];
-    if required_refs.iter().any(|reference| !crate::fabric::valid_blake3_ref(reference))
-        || state.checkpoint_ref.as_ref().is_some_and(|reference| !crate::fabric::valid_blake3_ref(reference))
-        || state
-            .durable_state_ref
-            .as_ref()
-            .is_some_and(|reference| !crate::fabric::valid_blake3_ref(reference))
-        || state.active_wake_ref.as_ref().is_some_and(|reference| !crate::fabric::valid_blake3_ref(reference))
-        || state
-            .unknown_effect_ref
-            .as_ref()
-            .is_some_and(|reference| !crate::fabric::valid_blake3_ref(reference))
-    {
+    let optional_refs = [
+        state.checkpoint_ref.as_deref(),
+        state.durable_state_ref.as_deref(),
+        state.active_wake_ref.as_deref(),
+        state.unknown_effect_ref.as_deref(),
+    ];
+    let has_invalid_required = required_refs.iter().any(|reference| !crate::fabric::valid_blake3_ref(reference));
+    let has_invalid_optional =
+        optional_refs.into_iter().flatten().any(|reference| !crate::fabric::valid_blake3_ref(reference));
+    if has_invalid_required || has_invalid_optional {
         issues.push(ActorIssue::MalformedReference);
     }
     if state.extension_generation < ADDRESSABLE_ACTOR_INITIAL_GENERATION {

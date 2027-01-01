@@ -68,15 +68,14 @@ fn validate_item_key(
     item_refs: &mut alloc::collections::BTreeSet<String>,
     issues: &mut Vec<DeliveryIssue>,
 ) {
-    if key != item.item_ref
-        || !item_refs.insert(key.to_string())
-        || !valid_delivery_ref(&item.item_ref)
-        || !valid_delivery_ref(&item.content_ref)
-        || !valid_delivery_ref(&item.metadata_ref)
-        || item.metadata_bytes > policy.metadata_byte_limit
-        || item.policy_ref != identify_delivery_policy(policy)
-        || item.enqueue_sequence == 0
-    {
+    let has_unique_key = key == item.item_ref && item_refs.insert(key.to_string());
+    let has_valid_refs = valid_delivery_ref(&item.item_ref)
+        && valid_delivery_ref(&item.content_ref)
+        && valid_delivery_ref(&item.metadata_ref);
+    let has_valid_item = item.metadata_bytes <= policy.metadata_byte_limit
+        && item.policy_ref == identify_delivery_policy(policy)
+        && item.enqueue_sequence > 0;
+    if !has_unique_key || !has_valid_refs || !has_valid_item {
         issues.push(DeliveryIssue::InvalidState);
     }
 }

@@ -104,9 +104,8 @@ fn validate_cases(
             issues.push(WorldFaultIssue::CaseMutationMissing(case.mutation));
             continue;
         };
-        match adapters.get(&case.adapter_id) {
-            Some(adapter_owner) if adapter_owner == owner => {}
-            _ => issues.push(WorldFaultIssue::CaseAdapterMissing(case.adapter_id.clone())),
+        if adapters.get(&case.adapter_id) != Some(owner) {
+            issues.push(WorldFaultIssue::CaseAdapterMissing(case.adapter_id.clone()));
         }
         if !required_phases.get(&case.mutation).is_some_and(|phases| phases.contains(&case.phase)) {
             issues.push(WorldFaultIssue::CasePhaseNotRequired {
@@ -150,7 +149,7 @@ fn validate_schedules(profile: &WorldFaultProfile, issues: &mut Vec<WorldFaultIs
             issues.push(WorldFaultIssue::DuplicateSchedule(schedule.schedule_id.clone()));
         }
         if !mutations.insert(schedule.mutation) {
-            issues.push(WorldFaultIssue::DuplicateSchedule(schedule.mutation.as_str().to_string()));
+            issues.push(duplicate_mutation_issue(schedule.mutation));
         }
         total_steps = total_steps.saturating_add(schedule.steps.len());
         validate_schedule(schedule, issues);
@@ -166,6 +165,10 @@ fn validate_schedules(profile: &WorldFaultProfile, issues: &mut Vec<WorldFaultIs
             issues.push(WorldFaultIssue::ScheduleMutationMismatch(mutation));
         }
     }
+}
+
+fn duplicate_mutation_issue(mutation: WorldMutationKind) -> WorldFaultIssue {
+    WorldFaultIssue::DuplicateSchedule(mutation.as_str().to_string())
 }
 
 fn validate_schedule(schedule: &ConcurrentSchedule, issues: &mut Vec<WorldFaultIssue>) {

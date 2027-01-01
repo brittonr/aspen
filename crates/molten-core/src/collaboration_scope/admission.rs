@@ -95,14 +95,14 @@ fn validate_request(
     binding: &ScopedResourceBinding,
     request: &AudienceRequest,
 ) -> Result<(), Denial> {
-    if request.scope_revision != scope.revision
-        || request.membership_epoch != scope.membership_epoch
-        || binding.reference != request.binding
-        || binding.owner_scope != scope.reference
-        || request.scope_policy != scope.policy
-        || request.resource_policy != binding.policy
-        || request.organization_floor != scope.organization_floor
-    {
+    let scope_matches = request.scope_revision == scope.revision
+        && request.membership_epoch == scope.membership_epoch
+        && binding.reference == request.binding
+        && binding.owner_scope == scope.reference;
+    let policy_matches = request.scope_policy == scope.policy
+        && request.resource_policy == binding.policy
+        && request.organization_floor == scope.organization_floor;
+    if !scope_matches || !policy_matches {
         return Err(Denial::Stale);
     }
     if !binding.required_abilities.contains(&request.ability) {
@@ -150,22 +150,19 @@ pub fn validate_state(state: &State) -> Result<(), Denial> {
         return Err(Denial::Stale);
     }
     for (reference, scope) in &state.scopes {
-        if reference != &scope.reference
-            || scope.members.len() > MAX_MEMBERS
-            || scope.members.is_empty()
-            || scope.revision == 0
-            || scope.membership_epoch == 0
-            || !scope.members.contains_key(&scope.owner)
-        {
+        let has_valid_identity = reference == &scope.reference && scope.revision > 0 && scope.membership_epoch > 0;
+        let has_valid_members =
+            !scope.members.is_empty() && scope.members.len() <= MAX_MEMBERS && scope.members.contains_key(&scope.owner);
+        if !has_valid_identity || !has_valid_members {
             return Err(Denial::Membership);
         }
         for (subject, member) in &scope.members {
-            if subject != &member.subject
-                || member.abilities.is_empty()
-                || member.start_epoch == 0
-                || member.start_epoch > scope.membership_epoch
-                || (member.role == MembershipRole::Owner) != (subject == &scope.owner)
-            {
+            let has_valid_member = subject == &member.subject
+                && !member.abilities.is_empty()
+                && member.start_epoch > 0
+                && member.start_epoch <= scope.membership_epoch;
+            let role_matches_owner = (member.role == MembershipRole::Owner) == (subject == &scope.owner);
+            if !has_valid_member || !role_matches_owner {
                 return Err(Denial::Membership);
             }
             if scope.kind == ScopeKind::Personal && subject != &scope.owner {
@@ -175,11 +172,9 @@ pub fn validate_state(state: &State) -> Result<(), Denial> {
     }
     for (resource, binding) in &state.bindings {
         let scope = state.scopes.get(&binding.owner_scope).ok_or(Denial::Owner)?;
-        if resource != &binding.resource
-            || scope.owner != binding.owner
-            || binding.revision == 0
-            || binding.required_abilities.is_empty()
-        {
+        let matches_owner = resource == &binding.resource && scope.owner == binding.owner;
+        let has_valid_binding = binding.revision > 0 && !binding.required_abilities.is_empty();
+        if !matches_owner || !has_valid_binding {
             return Err(Denial::Owner);
         }
     }

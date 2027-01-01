@@ -68,25 +68,24 @@ pub(super) fn reconcile_snapshot(input: &ReconcileInput, peers: &[PeerSnapshotRe
 }
 
 pub(super) fn validated_indices(input: &ReconcileInput) -> Option<alloc::collections::BTreeSet<u64>> {
-    if input.peers.len() > MAX_RECOVERY_PEER_REPORTS
-        || input.local_entries.len() > MAX_RECONCILED_INDICES
-        || !input.voters.contains(&input.participant_id)
-        || input.local_entries.contains_key(&0)
-        || input
+    let within_bounds =
+        input.peers.len() <= MAX_RECOVERY_PEER_REPORTS && input.local_entries.len() <= MAX_RECONCILED_INDICES;
+    let has_valid_local = input.voters.contains(&input.participant_id)
+        && !input.local_entries.contains_key(&0)
+        && input
             .local_snapshot
             .as_ref()
-            .is_some_and(|snapshot| snapshot.last_included_index > input.local_commit_index)
-    {
+            .is_none_or(|snapshot| snapshot.last_included_index <= input.local_commit_index);
+    if !within_bounds || !has_valid_local {
         return None;
     }
     let mut identities = alloc::collections::BTreeSet::new();
     for peer in &input.peers {
-        if !peer.is_complete
-            || peer.entries.len() > MAX_RECONCILED_INDICES
-            || !identities.insert(&peer.peer_id)
-            || peer.peer_id == input.participant_id
-            || !input.voters.contains(&peer.peer_id)
-        {
+        let is_valid_peer = peer.is_complete && peer.entries.len() <= MAX_RECONCILED_INDICES;
+        let is_unique_voter = identities.insert(&peer.peer_id)
+            && peer.peer_id != input.participant_id
+            && input.voters.contains(&peer.peer_id);
+        if !is_valid_peer || !is_unique_voter {
             return None;
         }
         let snapshot_index = peer.snapshot.as_ref().map_or(0, |snapshot| snapshot.last_included_index);
@@ -149,9 +148,10 @@ pub(super) fn decide_unreadable(input: &ReconcileInput, index: u64, local: Optio
     if index <= input.local_commit_index || lacking < quorum(&input.voters) {
         return EntryRepairDecision::Wait;
     }
-    match local {
-        Some(LocalEntry::Faulty) => EntryRepairDecision::RemoveUncommitted,
-        _ => EntryRepairDecision::KeepLocal,
+    if let Some(LocalEntry::Faulty) = local {
+        EntryRepairDecision::RemoveUncommitted
+    } else {
+        EntryRepairDecision::KeepLocal
     }
 }
 

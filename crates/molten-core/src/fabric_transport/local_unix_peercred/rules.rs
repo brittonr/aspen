@@ -56,11 +56,15 @@ pub fn validate_local_peer_policy(policy: &LocalPeerAdmissionPolicy) -> Result<(
     if policy.expected_socket_generation == 0
         || policy.allowed_uids.is_empty()
         || (policy.allowed_uids.len() as u64) > MAX_LOCAL_PEER_POLICY_ENTRIES
-        || policy.allowed_cgroup_prefixes.is_empty()
-        || (policy.allowed_cgroup_prefixes.len() as u64) > MAX_LOCAL_PEER_POLICY_ENTRIES
-        || policy.allowed_units.is_empty()
-        || (policy.allowed_units.len() as u64) > MAX_LOCAL_PEER_POLICY_ENTRIES
     {
+        return Err(LocalPeerCredIssue::InvalidPolicyBounds);
+    }
+    if policy.allowed_cgroup_prefixes.is_empty()
+        || (policy.allowed_cgroup_prefixes.len() as u64) > MAX_LOCAL_PEER_POLICY_ENTRIES
+    {
+        return Err(LocalPeerCredIssue::InvalidPolicyBounds);
+    }
+    if policy.allowed_units.is_empty() || (policy.allowed_units.len() as u64) > MAX_LOCAL_PEER_POLICY_ENTRIES {
         return Err(LocalPeerCredIssue::InvalidPolicyBounds);
     }
     if policy.allowed_cgroup_prefixes.iter().any(|prefix| !is_valid_cgroup_class_ref(prefix)) {

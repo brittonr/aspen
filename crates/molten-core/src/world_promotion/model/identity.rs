@@ -79,19 +79,26 @@ fn canonical_request_identity(
         u8::from(request.simulation_only),
     ]);
     for intent in intents {
-        update(&mut hasher, intent.intent_ref.as_str())?;
-        update(&mut hasher, intent.semantic_ref.as_str())?;
-        update(&mut hasher, intent.handler_ref.as_str())?;
-        update(&mut hasher, intent.adapter_ref.as_str())?;
-        let release_class = intent.release_class.ok_or_else(|| {
-            vec![super::WorldPromotionIssue::IntentUnclassified(
-                intent.intent_ref.as_str().to_string(),
-            )]
-        })?;
-        update(&mut hasher, release_class.as_str())?;
+        hash_intent(&mut hasher, intent)?;
     }
     super::WorldPromotionRequestRef::new(format!("blake3:{}", hasher.finalize().to_hex()))
         .map_err(|error| vec![super::WorldPromotionIssue::TransactionalMapping(format!("{error:?}"))])
+}
+
+fn hash_intent(
+    hasher: &mut blake3::Hasher,
+    intent: &super::WorldEffectIntent,
+) -> Result<(), Vec<super::WorldPromotionIssue>> {
+    update(hasher, intent.intent_ref.as_str())?;
+    update(hasher, intent.semantic_ref.as_str())?;
+    update(hasher, intent.handler_ref.as_str())?;
+    update(hasher, intent.adapter_ref.as_str())?;
+    let release_class = intent.release_class.ok_or_else(|| {
+        vec![super::WorldPromotionIssue::IntentUnclassified(
+            intent.intent_ref.as_str().to_string(),
+        )]
+    })?;
+    update(hasher, release_class.as_str())
 }
 
 fn derived_reference(context: &str, fields: &[&str]) -> Result<String, Vec<super::WorldPromotionIssue>> {

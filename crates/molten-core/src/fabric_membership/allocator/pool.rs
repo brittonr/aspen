@@ -160,22 +160,12 @@ pub(super) fn eligible_candidates(
             continue;
         }
         let preference_score = score_preferred_labels(descriptor, &request.requirements.preferred_labels);
-        let mut reasons = vec![
-            "membership-and-descriptor-admitted".to_string(),
-            "capacity-available".to_string(),
-        ];
-        if preference_score > 0 {
-            reasons.push("preferred-locality-matched".to_string());
-        }
-        if is_failure_avoided {
-            reasons.push("degraded-failure-observation-accepted".to_string());
-        }
         candidates.push(PlacementCandidate {
             node_id: member.node_id.clone(),
             descriptor_ref: member.descriptor_ref.clone(),
             preference_score,
             degraded: is_failure_avoided,
-            reasons,
+            reasons: candidate_reasons(preference_score, failure_class),
         });
     }
     // Healthy nodes rank strictly ahead of degraded ones regardless of preference score.
@@ -187,6 +177,20 @@ pub(super) fn eligible_candidates(
             .then_with(|| left.node_id.cmp(&right.node_id))
     });
     candidates
+}
+
+fn candidate_reasons(preference_score: u64, failure_class: Option<FailureObservationClass>) -> Vec<String> {
+    let mut reasons = vec![
+        "membership-and-descriptor-admitted".to_string(),
+        "capacity-available".to_string(),
+    ];
+    if preference_score > 0 {
+        reasons.push("preferred-locality-matched".to_string());
+    }
+    if matches!(failure_class, Some(FailureObservationClass::Suspected | FailureObservationClass::Unavailable)) {
+        reasons.push("degraded-failure-observation-accepted".to_string());
+    }
+    reasons
 }
 
 fn score_preferred_labels(descriptor: &NodeDescriptor, preferred_labels: &[PreferredLabel]) -> u64 {

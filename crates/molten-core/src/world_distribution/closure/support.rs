@@ -33,7 +33,9 @@ pub(super) fn validate_commit(
 ) {
     match crate::world_commit::identify_world_commit(&commit.canonical_bytes) {
         Ok(identity) if identity == commit.commit_ref => {}
-        _ => issues.push(WorldDistributionIssue::CommitIdentityMismatch(commit.commit_ref.as_str().to_string())),
+        Ok(_) | Err(_) => {
+            issues.push(WorldDistributionIssue::CommitIdentityMismatch(commit.commit_ref.as_str().to_string()));
+        }
     }
     match crate::world_commit::validate_and_normalize_core(&commit.core, bounds) {
         Ok(normalized) if normalized == commit.core => {}
@@ -49,18 +51,20 @@ pub(super) fn validate_dependencies(
     roots: &alloc::collections::BTreeMap<crate::world_commit::WorldRootRef, &WorldRootObject>,
     issues: &mut Vec<WorldDistributionIssue>,
 ) {
-    for commit in commits.values() {
-        for parent in &commit.core.parents {
-            if !commits.contains_key(parent) {
-                issues.push(WorldDistributionIssue::MissingParent(parent.as_str().to_string()));
-            }
-        }
-        for root in &commit.core.roots {
-            if !roots.contains_key(root) {
-                issues.push(WorldDistributionIssue::MissingRoot(root.as_str().to_string()));
-            }
-        }
-    }
+    issues.extend(
+        commits
+            .values()
+            .flat_map(|commit| commit.core.parents.iter())
+            .filter(|parent| !commits.contains_key(*parent))
+            .map(|parent| WorldDistributionIssue::MissingParent(parent.as_str().to_string())),
+    );
+    issues.extend(
+        commits
+            .values()
+            .flat_map(|commit| commit.core.roots.iter())
+            .filter(|root| !roots.contains_key(*root))
+            .map(|root| WorldDistributionIssue::MissingRoot(root.as_str().to_string())),
+    );
 }
 
 pub(super) fn add_bytes(current: u64, additional: u64) -> Result<u64, Vec<WorldDistributionIssue>> {

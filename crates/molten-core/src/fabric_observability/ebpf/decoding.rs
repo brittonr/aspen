@@ -75,13 +75,13 @@ pub fn checked_ebpf_profile(
 }
 
 fn validate_export(export: &EbpfProfileExport, profile: &ObservationProfile) -> Result<(), EbpfIssue> {
-    if export.schema != "molten.linux-ebpf-observation.profile.v1"
-        || export.profile_ref != profile.profile_ref
-        || export.scope != "local-component"
-        || export.loss_policy != "incomplete-on-any-loss-or-missing-accounting"
-        || export.event_detail != "status-only"
-        || export.redaction != "deny-unmapped-and-all-free-text"
-    {
+    let has_valid_header = export.schema == "molten.linux-ebpf-observation.profile.v1"
+        && export.profile_ref == profile.profile_ref
+        && export.scope == "local-component";
+    let has_valid_policy = export.loss_policy == "incomplete-on-any-loss-or-missing-accounting"
+        && export.event_detail == "status-only"
+        && export.redaction == "deny-unmapped-and-all-free-text";
+    if !has_valid_header || !has_valid_policy {
         return Err(EbpfIssue::Mapping);
     }
     if !export
@@ -92,21 +92,25 @@ fn validate_export(export: &EbpfProfileExport, profile: &ObservationProfile) -> 
     {
         return Err(EbpfIssue::Canonical);
     }
-    if export.mappings.is_empty()
-        || export.mappings.len() > 6
-        || export.max_events != 1
-        || export.max_series == 0
-        || export.max_series > 6
-        || export.max_series > profile.bounds.max_series
-        || export.mappings.len() > export.max_series
+    if export.mappings.is_empty() || export.mappings.len() > 6 || export.max_events != 1 {
+        return Err(EbpfIssue::Bounds);
+    }
+    if export.max_series == 0 || export.max_series > 6 || export.max_series > profile.bounds.max_series {
+        return Err(EbpfIssue::Bounds);
+    }
+    if export.mappings.len() > export.max_series
         || export.max_queue_records < export.max_records
         || export.max_queue_records > 65536
-        || export.max_queue_bytes < export.max_bytes as u64
+    {
+        return Err(EbpfIssue::Bounds);
+    }
+    if export.max_queue_bytes < export.max_bytes as u64
         || export.max_queue_bytes > profile.bounds.max_queued_bytes
         || export.max_queue_bytes > 4 * 1024 * 1024
-        || export.window_ticks > MAX_EBPF_WINDOW_TICKS
-        || export.freshness_ticks > MAX_EBPF_WINDOW_TICKS
     {
+        return Err(EbpfIssue::Bounds);
+    }
+    if export.window_ticks > MAX_EBPF_WINDOW_TICKS || export.freshness_ticks > MAX_EBPF_WINDOW_TICKS {
         return Err(EbpfIssue::Bounds);
     }
     Ok(())

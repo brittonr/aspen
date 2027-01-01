@@ -60,10 +60,32 @@ pub fn native_identity_ref(parts: &[&str]) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"molten-native-host-v2\0");
     for part in parts {
-        hasher.update(part.len().to_string().as_bytes());
+        update_decimal_usize(&mut hasher, part.len());
         hasher.update(b":");
         hasher.update(part.as_bytes());
         hasher.update(b"\0");
     }
     format!("blake3:{}", hasher.finalize().to_hex())
+}
+
+fn update_decimal_usize(hasher: &mut blake3::Hasher, mut value: usize) {
+    const MAX_USIZE_DECIMAL_DIGITS: usize = 20;
+    const DECIMAL_BASE: usize = 10;
+    const DIGITS: &[u8; DECIMAL_BASE] = b"0123456789";
+    if value == 0 {
+        hasher.update(b"0");
+        return;
+    }
+    let mut buf = [0_u8; MAX_USIZE_DECIMAL_DIGITS];
+    let mut start = MAX_USIZE_DECIMAL_DIGITS;
+    while value > 0 {
+        start = start.saturating_sub(1);
+        if let (Some(slot), Some(digit)) = (buf.get_mut(start), DIGITS.get(value % DECIMAL_BASE)) {
+            *slot = *digit;
+        }
+        value /= DECIMAL_BASE;
+    }
+    if let Some(slice) = buf.get(start..) {
+        hasher.update(slice);
+    }
 }

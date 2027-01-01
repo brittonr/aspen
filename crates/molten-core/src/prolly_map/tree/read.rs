@@ -51,8 +51,8 @@ pub fn validate_snapshot_cached(
     walk.node(&snapshot.root.top_node_ref, snapshot.root.height, &mut state)?;
     let unexpected = blocks
         .keys()
-        .filter(|node_ref| !state.closure.contains(node_ref.as_str()))
-        .map(|node_ref| ProllyIssue::UnexpectedBlock(node_ref.clone()))
+        .filter(|node_ref| !state.closure.contains(**node_ref))
+        .map(|node_ref| ProllyIssue::UnexpectedBlock((*node_ref).to_string()))
         .collect::<Vec<_>>();
     if !unexpected.is_empty() {
         return Err(unexpected);
@@ -115,7 +115,7 @@ struct WalkState {
 
 struct Walk<'a, 'c> {
     profile: &'a ProllyProfile,
-    blocks: &'a alloc::collections::BTreeMap<String, &'a EncodedBlock>,
+    blocks: &'a alloc::collections::BTreeMap<&'a str, &'a EncodedBlock>,
     cache: &'c mut DecodedNodeCache,
 }
 
@@ -238,19 +238,28 @@ fn validate_root(profile: &ProllyProfile, root: &ProllyRoot, issues: &mut Vec<Pr
 fn block_index<'a>(
     blocks: &'a [EncodedBlock],
     issues: &mut Vec<ProllyIssue>,
-) -> alloc::collections::BTreeMap<String, &'a EncodedBlock> {
+) -> alloc::collections::BTreeMap<&'a str, &'a EncodedBlock> {
     let mut index = alloc::collections::BTreeMap::new();
     for block in blocks {
-        if !is_content_ref(block.node_ref.as_str()) {
-            issues.push(ProllyIssue::MalformedReference(block.node_ref.as_str().to_string()));
-        }
-        if let Some(prior) = index.insert(block.node_ref.as_str().to_string(), block) {
-            issues.push(if prior.bytes == block.bytes {
-                ProllyIssue::DuplicateBlock(block.node_ref.as_str().to_string())
-            } else {
-                ProllyIssue::BlockBytesMismatch(block.node_ref.as_str().to_string())
-            });
-        }
+        index_block_entry(&mut index, block, issues);
     }
     index
+}
+
+fn index_block_entry<'a>(
+    index: &mut alloc::collections::BTreeMap<&'a str, &'a EncodedBlock>,
+    block: &'a EncodedBlock,
+    issues: &mut Vec<ProllyIssue>,
+) {
+    let node_ref = block.node_ref.as_str();
+    if !is_content_ref(node_ref) {
+        issues.push(ProllyIssue::MalformedReference(node_ref.to_string()));
+    }
+    if let Some(prior) = index.insert(node_ref, block) {
+        issues.push(if prior.bytes == block.bytes {
+            ProllyIssue::DuplicateBlock(node_ref.to_string())
+        } else {
+            ProllyIssue::BlockBytesMismatch(node_ref.to_string())
+        });
+    }
 }

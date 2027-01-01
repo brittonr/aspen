@@ -120,12 +120,10 @@ fn validate_promotion_facts(
     if facts.dispatch_authorized {
         return Err(WorldBranchAuthorityDiagnostic::PromotionDispatchOverclaim);
     }
-    if !facts.reservation_committed
-        || !facts.complete_reservation_set
-        || !facts.reservation_matches_plan
-        || !facts.candidate_matches
-        || facts.external_effects_completed
-    {
+    let is_reservation_ready =
+        facts.reservation_committed && facts.complete_reservation_set && facts.reservation_matches_plan;
+    let is_candidate_ready = facts.candidate_matches && !facts.external_effects_completed;
+    if !is_reservation_ready || !is_candidate_ready {
         return Err(WorldBranchAuthorityDiagnostic::PromotionReservationMissing);
     }
     Ok(())

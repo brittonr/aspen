@@ -110,7 +110,7 @@ pub fn validate_operator_relay_url(raw_url: &str) -> Result<(), MeshRelayIssue> 
     let Some(rest) = raw_url.strip_prefix(HTTPS_PREFIX) else {
         return Err(MeshRelayIssue::InvalidRelayUrl);
     };
-    if rest.is_empty() || rest.contains('@') || rest.contains('?') || rest.contains('#') {
+    if rest.is_empty() || rest.contains(['@', '?', '#']) {
         return Err(MeshRelayIssue::InvalidRelayUrl);
     }
     let Some(authority) = rest.split('/').next() else {
@@ -168,7 +168,10 @@ pub fn validate_direct_socket(socket: core::net::SocketAddr, policy: AddressClas
 }
 
 fn validate_ipv4(addr: core::net::Ipv4Addr, policy: AddressClassPolicy) -> Result<(), MeshRelayIssue> {
-    if addr.is_unspecified() || addr.is_multicast() || addr.is_broadcast() || addr.is_documentation() {
+    if addr.is_unspecified() || addr.is_multicast() {
+        return Err(MeshRelayIssue::ProhibitedAddress);
+    }
+    if addr.is_broadcast() || addr.is_documentation() {
         return Err(MeshRelayIssue::ProhibitedAddress);
     }
     if addr.is_loopback() {

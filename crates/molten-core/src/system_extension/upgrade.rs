@@ -20,15 +20,18 @@ pub fn plan_state_migration(
     source_schema: &str,
     target_schema: &str,
 ) -> Result<StateMigrationPlan, Vec<StateMigrationIssue>> {
-    let schemas = [("source-schema", source_schema), ("target-schema", target_schema)];
-    let mut issues = Vec::with_capacity(schemas.len());
-    for (field, schema) in schemas {
-        if !super::valid_token(schema) {
-            issues.push(StateMigrationIssue::MalformedSchema {
-                field,
-                value: schema.to_string(),
-            });
-        }
+    let mut issues = Vec::new();
+    if !super::valid_token(source_schema) {
+        issues.push(StateMigrationIssue::MalformedSchema {
+            field: "source-schema",
+            value: source_schema.to_string(),
+        });
+    }
+    if !super::valid_token(target_schema) {
+        issues.push(StateMigrationIssue::MalformedSchema {
+            field: "target-schema",
+            value: target_schema.to_string(),
+        });
     }
     if !manifest.compatible_state_schemas.iter().any(|schema| schema == source_schema) {
         issues.push(StateMigrationIssue::SourceSchemaNotCompatible(source_schema.to_string()));

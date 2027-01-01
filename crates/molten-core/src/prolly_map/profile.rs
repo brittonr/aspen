@@ -125,18 +125,16 @@ fn update_bounds(hasher: &mut content_identity_core::IdentityHasher, profile: &P
 }
 
 fn validate_node_bounds(profile: &ProllyProfile, issues: &mut Vec<ProllyIssue>) {
-    if profile.min_node_bytes == 0
-        || profile.min_node_bytes > profile.target_node_bytes
-        || profile.target_node_bytes >= profile.max_node_bytes
-        || profile.max_node_bytes > MAX_NODE_BYTES
-    {
+    let is_node_bytes_ordered = profile.min_node_bytes > 0
+        && profile.min_node_bytes <= profile.target_node_bytes
+        && profile.target_node_bytes < profile.max_node_bytes;
+    if !is_node_bytes_ordered || profile.max_node_bytes > MAX_NODE_BYTES {
         issues.push(ProllyIssue::ProfileBoundInvalid("node-bytes"));
     }
-    if profile.min_fanout < MIN_FANOUT
-        || profile.min_fanout > profile.target_fanout
-        || profile.target_fanout >= profile.max_fanout
-        || profile.max_fanout > MAX_FANOUT
-    {
+    let is_fanout_ordered = profile.min_fanout >= MIN_FANOUT
+        && profile.min_fanout <= profile.target_fanout
+        && profile.target_fanout < profile.max_fanout;
+    if !is_fanout_ordered || profile.max_fanout > MAX_FANOUT {
         issues.push(ProllyIssue::ProfileBoundInvalid("fanout"));
     }
 }

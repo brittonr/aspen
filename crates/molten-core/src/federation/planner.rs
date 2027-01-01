@@ -62,20 +62,25 @@ pub fn plan_pull(input: &PullInput<'_>) -> Result<PullPlan, PullIssue> {
     Ok(plan)
 }
 
-fn validate_input(input: &PullInput<'_>) -> Result<(), PullIssue> {
-    let bounds = input.bounds;
+const fn validate_pull_bounds(bounds: &PullBounds, configured_len: usize) -> Result<(), PullIssue> {
     if bounds.inventory_entries == 0
         || bounds.inventory_entries > MAX_FEDERATION_ENTRIES
         || bounds.concurrent_sessions == 0
-        || bounds.retained_status == 0
-        || bounds.retained_status > MAX_FEDERATION_ENTRIES
-        || bounds.freshness == 0
-        || bounds.session_ticks == 0
-        || bounds.inventory_bytes == 0
-        || input.configured.len() > MAX_FEDERATION_PEERS
     {
         return Err(PullIssue::Bounds);
     }
+    if bounds.retained_status == 0 || bounds.retained_status > MAX_FEDERATION_ENTRIES || bounds.freshness == 0 {
+        return Err(PullIssue::Bounds);
+    }
+    if bounds.session_ticks == 0 || bounds.inventory_bytes == 0 || configured_len > MAX_FEDERATION_PEERS {
+        return Err(PullIssue::Bounds);
+    }
+    Ok(())
+}
+
+fn validate_input(input: &PullInput<'_>) -> Result<(), PullIssue> {
+    let bounds = input.bounds;
+    validate_pull_bounds(bounds, input.configured.len())?;
     if !input.receiver_requested {
         return Err(PullIssue::Unsolicited);
     }
@@ -98,11 +103,10 @@ fn validate_input(input: &PullInput<'_>) -> Result<(), PullIssue> {
     if peer.observed_at > input.now || inventory.issued_at > input.now {
         return Err(PullIssue::Clock);
     }
-    if peer.expires_at < input.now
-        || inventory.expires_at < input.now
-        || inventory.expires_at < inventory.issued_at
-        || input.now.saturating_sub(inventory.issued_at) > bounds.freshness
-    {
+    if peer.expires_at < input.now || inventory.expires_at < input.now {
+        return Err(PullIssue::Stale);
+    }
+    if inventory.expires_at < inventory.issued_at || input.now.saturating_sub(inventory.issued_at) > bounds.freshness {
         return Err(PullIssue::Stale);
     }
     if let Some(last) = input.last_query {
@@ -114,11 +118,10 @@ fn validate_input(input: &PullInput<'_>) -> Result<(), PullIssue> {
     if input.active_sessions >= bounds.concurrent_sessions {
         return Err(PullIssue::Sessions);
     }
-    if inventory.encoded_bytes > bounds.inventory_bytes
-        || inventory.encoded_bytes == 0
-        || inventory.entries.len() > bounds.inventory_entries
-        || input.local.len() > MAX_FEDERATION_ENTRIES
-    {
+    if inventory.encoded_bytes == 0 || inventory.encoded_bytes > bounds.inventory_bytes {
+        return Err(PullIssue::Inventory);
+    }
+    if inventory.entries.len() > bounds.inventory_entries || input.local.len() > MAX_FEDERATION_ENTRIES {
         return Err(PullIssue::Inventory);
     }
     validate_entries(&inventory.entries)?;
@@ -127,13 +130,10 @@ fn validate_input(input: &PullInput<'_>) -> Result<(), PullIssue> {
 
 fn validate_entries(entries: &[InventoryEntry]) -> Result<(), PullIssue> {
     for (index, entry) in entries.iter().enumerate() {
-        if entry.name.is_empty()
-            || entry.name.len() > 256
-            || entry.bytes == 0
-            || !canonical_ref(&entry.head_ref)
-            || !canonical_ref(&entry.ancestry_ref)
-            || !canonical_ref(&entry.policy_ref)
-        {
+        if entry.name.is_empty() || entry.name.len() > 256 || entry.bytes == 0 {
+            return Err(PullIssue::Inventory);
+        }
+        if !canonical_ref(&entry.head_ref) || !canonical_ref(&entry.ancestry_ref) || !canonical_ref(&entry.policy_ref) {
             return Err(PullIssue::Inventory);
         }
         if entries[..index].iter().any(|previous| previous.name == entry.name) {
@@ -157,11 +157,10 @@ fn check_resources(
         return Err(PullIssue::ResourceHistory);
     }
     for item in history {
-        if !canonical_ref(&item.head_ref)
-            || item.window_started > item.last_query
-            || item.last_query > now
-            || item.attempts == 0
-        {
+        if !canonical_ref(&item.head_ref) || item.attempts == 0 {
+            return Err(PullIssue::ResourceHistory);
+        }
+        if item.window_started > item.last_query || item.last_query > now {
             return Err(PullIssue::ResourceHistory);
         }
     }

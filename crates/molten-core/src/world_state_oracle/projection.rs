@@ -65,11 +65,9 @@ pub fn validate_oracle_projection(projection: &OracleEvidenceProjection) -> Vec<
             issues.push(OracleIssue::MalformedReference(reference.clone()));
         }
     }
-    if projection.backend_root_included
-        || projection.authority_granted
-        || projection.correctness_proven
-        || projection.non_claims != REQUIRED_ORACLE_NON_CLAIMS
-    {
+    let has_overclaim_flag =
+        projection.backend_root_included || projection.authority_granted || projection.correctness_proven;
+    if has_overclaim_flag || projection.non_claims != REQUIRED_ORACLE_NON_CLAIMS {
         issues.push(OracleIssue::ProjectionOverclaim);
     }
     if projection.projection_ref != identify_projection(projection) {

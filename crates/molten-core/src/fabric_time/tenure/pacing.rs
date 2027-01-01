@@ -150,10 +150,10 @@ fn capped_exponential_delay(policy: RetryPolicy, attempt: u64) -> u64 {
 }
 
 fn validate_retry_policy(policy: RetryPolicy) -> Result<(), super::DeadlineLeaseError> {
-    if policy.maximum_attempts == 0
-        || policy.base_delay_ticks == 0
-        || policy.maximum_delay_ticks == 0
-        || policy.base_delay_ticks > policy.maximum_delay_ticks
+    if policy.maximum_attempts == 0 || policy.base_delay_ticks == 0 || policy.maximum_delay_ticks == 0 {
+        return Err(super::DeadlineLeaseError::InvalidRetryPolicy);
+    }
+    if policy.base_delay_ticks > policy.maximum_delay_ticks
         || matches!(policy.jitter, RetryJitter::Bounded { maximum_ticks: 0 })
     {
         return Err(super::DeadlineLeaseError::InvalidRetryPolicy);

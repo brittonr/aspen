@@ -18,14 +18,15 @@ fn validate_request_shape(
     issues: &mut alloc::collections::BTreeSet<DagSyncIssue>,
 ) {
     let bounds = request.bounds;
-    if bounds.max_nodes == 0
-        || bounds.max_edges == 0
-        || bounds.max_roots == 0
-        || bounds.max_depth == 0
-        || bounds.max_bytes == 0
-        || bounds.max_steps == 0
-        || bounds.max_peers == 0
-    {
+    let count_bounds = [
+        bounds.max_nodes,
+        bounds.max_edges,
+        bounds.max_roots,
+        bounds.max_depth,
+        bounds.max_steps,
+        bounds.max_peers,
+    ];
+    if bounds.max_bytes == 0 || count_bounds.contains(&0) {
         issues.insert(DagSyncIssue::InvalidBounds);
     }
     if request.generation == 0 {

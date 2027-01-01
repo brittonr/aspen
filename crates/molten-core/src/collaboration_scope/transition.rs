@@ -109,12 +109,12 @@ fn validate_authority(state: &State, request: &MutationRequest, decisions: &[Aut
         if matching.next().is_some() {
             return Err(Denial::Authority);
         }
-        if !fact.is_allowed
-            || fact.subject != request.actor
-            || fact.request != request.reference
-            || fact.ability != request.mutation.ability()
-            || fact.currentness != request.currentness
-        {
+        let matches_decision = fact.is_allowed
+            && fact.subject == request.actor
+            && fact.request == request.reference
+            && fact.ability == request.mutation.ability()
+            && fact.currentness == request.currentness;
+        if !matches_decision {
             return Err(Denial::Authority);
         }
     }

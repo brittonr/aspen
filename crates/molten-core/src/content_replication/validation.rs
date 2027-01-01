@@ -24,12 +24,9 @@ pub fn validate_manifest(manifest: &Manifest) -> Vec<Issue> {
 }
 
 fn validate_manifest_fields(manifest: &Manifest, issues: &mut alloc::collections::BTreeSet<Issue>) {
-    if !valid_id(&manifest.service_id)
-        || manifest.generation == 0
-        || manifest.membership_epoch == 0
-        || manifest.placement_epoch == 0
-        || manifest.contents.is_empty()
-    {
+    let has_valid_identity = valid_id(&manifest.service_id) && !manifest.contents.is_empty();
+    let has_valid_epochs = manifest.generation > 0 && manifest.membership_epoch > 0 && manifest.placement_epoch > 0;
+    if !has_valid_identity || !has_valid_epochs {
         issues.insert(Issue::InvalidManifest);
     }
     for reference in manifest_refs(manifest) {
@@ -67,28 +64,27 @@ fn validate_ports(manifest: &Manifest, issues: &mut alloc::collections::BTreeSet
 // r[impl molten.content_replication.resources_failures]
 fn validate_policy(manifest: &Manifest, issues: &mut alloc::collections::BTreeSet<Issue>) {
     let policy = &manifest.policy;
-    if policy.desired_replicas == 0
-        || policy.minimum_verified_replicas == 0
-        || policy.minimum_verified_replicas > policy.desired_replicas
-        || policy.desired_replicas > MAX_PEERS
-        || policy.minimum_fault_domains == 0
-        || policy.minimum_fault_domains > policy.desired_replicas
-        || policy.minimum_fault_domains > MAX_FAULT_DOMAINS
-        || manifest.repair.max_attempts == 0
-        || manifest.repair.max_attempts > MAX_REPAIR_ATTEMPTS
-    {
+    let has_valid_replicas = policy.desired_replicas > 0
+        && policy.desired_replicas <= MAX_PEERS
+        && policy.minimum_verified_replicas > 0
+        && policy.minimum_verified_replicas <= policy.desired_replicas;
+    let has_valid_domains = policy.minimum_fault_domains > 0
+        && policy.minimum_fault_domains <= policy.desired_replicas
+        && policy.minimum_fault_domains <= MAX_FAULT_DOMAINS;
+    let has_valid_repair = manifest.repair.max_attempts > 0 && manifest.repair.max_attempts <= MAX_REPAIR_ATTEMPTS;
+    if !has_valid_replicas || !has_valid_domains || !has_valid_repair {
         issues.insert(Issue::InvalidPolicy);
     }
     let resources = &manifest.resources;
-    if resources.max_concurrent_transfers == 0
-        || resources.max_transfer_bytes == 0
-        || resources.max_transfer_bytes > MAX_REPLICATION_BYTES
-        || resources.max_queue_depth == 0
-        || resources.max_queue_depth > MAX_QUEUE_DEPTH
-        || resources.max_timers == 0
-        || resources.max_diagnostics == 0
-        || resources.max_diagnostics > MAX_DIAGNOSTICS
-    {
+    let has_valid_transfers = resources.max_concurrent_transfers > 0
+        && resources.max_transfer_bytes > 0
+        && resources.max_transfer_bytes <= MAX_REPLICATION_BYTES;
+    let has_valid_queues = resources.max_queue_depth > 0
+        && resources.max_queue_depth <= MAX_QUEUE_DEPTH
+        && resources.max_timers > 0
+        && resources.max_diagnostics > 0
+        && resources.max_diagnostics <= MAX_DIAGNOSTICS;
+    if !has_valid_transfers || !has_valid_queues {
         issues.insert(Issue::InvalidResourceLimit);
     }
 }
@@ -102,13 +98,13 @@ fn validate_contents(manifest: &Manifest, issues: &mut alloc::collections::BTree
         if !refs.insert(&content.content_ref) {
             issues.insert(Issue::DuplicateContent);
         }
-        if content.encoded_bytes == 0
-            || content.encoded_bytes > manifest.resources.max_transfer_bytes
-            || !valid_ref(&content.content_ref)
-            || !valid_ref(&content.manifest_ref)
-            || content.transform_ref.as_ref().is_some_and(|reference| !valid_ref(reference))
-            || content.cleanup_authority_ref.as_ref().is_some_and(|reference| !valid_ref(reference))
-        {
+        let has_valid_size =
+            content.encoded_bytes > 0 && content.encoded_bytes <= manifest.resources.max_transfer_bytes;
+        let has_valid_refs = valid_ref(&content.content_ref)
+            && valid_ref(&content.manifest_ref)
+            && content.transform_ref.as_deref().is_none_or(valid_ref)
+            && content.cleanup_authority_ref.as_deref().is_none_or(valid_ref);
+        if !has_valid_size || !has_valid_refs {
             issues.insert(Issue::InvalidReference);
         }
     }
@@ -123,11 +119,9 @@ fn validate_peers(input: &ReconcileInput, issues: &mut alloc::collections::BTree
         if !peers.insert(&peer.peer_id) {
             issues.insert(Issue::DuplicatePeer);
         }
-        if !valid_id(&peer.peer_id)
-            || !valid_id(&peer.fault_domain)
-            || peer.membership_epoch == 0
-            || peer.placement_epoch == 0
-        {
+        let has_valid_ids = valid_id(&peer.peer_id) && valid_id(&peer.fault_domain);
+        let has_valid_epochs = peer.membership_epoch > 0 && peer.placement_epoch > 0;
+        if !has_valid_ids || !has_valid_epochs {
             issues.insert(Issue::InvalidManifest);
         }
     }
@@ -139,12 +133,11 @@ fn validate_inventory(input: &ReconcileInput, issues: &mut alloc::collections::B
         if !replicas.insert((&replica.content_ref, &replica.peer_id)) {
             issues.insert(Issue::DuplicateReplica);
         }
-        if !valid_ref(&replica.content_ref)
-            || !valid_ref(&replica.manifest_ref)
-            || !valid_id(&replica.peer_id)
-            || !valid_id(&replica.fault_domain)
-            || replica.cleanup_clearance_ref.as_ref().is_some_and(|reference| !valid_ref(reference))
-        {
+        let has_valid_refs = valid_ref(&replica.content_ref)
+            && valid_ref(&replica.manifest_ref)
+            && replica.cleanup_clearance_ref.as_deref().is_none_or(valid_ref);
+        let has_valid_peer = valid_id(&replica.peer_id) && valid_id(&replica.fault_domain);
+        if !has_valid_refs || !has_valid_peer {
             issues.insert(Issue::InvalidReference);
         }
     }
@@ -154,12 +147,11 @@ fn validate_inventory(input: &ReconcileInput, issues: &mut alloc::collections::B
 fn validate_history(input: &ReconcileInput, issues: &mut alloc::collections::BTreeSet<Issue>) {
     let mut operations = alloc::collections::BTreeMap::new();
     for operation in &input.history {
-        if !valid_ref(&operation.operation_id)
-            || !valid_ref(&operation.content_ref)
-            || !valid_id(&operation.target_peer)
-            || operation.source_peer.as_ref().is_some_and(|peer| !valid_id(peer))
-            || operation.result_ref.as_ref().is_some_and(|reference| !valid_ref(reference))
-        {
+        let has_valid_refs = valid_ref(&operation.operation_id)
+            && valid_ref(&operation.content_ref)
+            && operation.result_ref.as_deref().is_none_or(valid_ref);
+        let has_valid_peers = valid_id(&operation.target_peer) && operation.source_peer.as_deref().is_none_or(valid_id);
+        if !has_valid_refs || !has_valid_peers {
             issues.insert(Issue::InvalidReference);
         }
         if let Some(prior) = operations.insert(&operation.operation_id, operation) {

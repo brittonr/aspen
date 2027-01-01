@@ -70,35 +70,58 @@ pub fn validate_direct_stream_bounds(
     protocol: &ProtocolDescriptor,
     bounds: &DirectStreamBounds,
 ) -> Result<(), DirectStreamIssue> {
-    if profile.profile_id != DIRECT_LAN_STREAM_PROFILE
-        || profile.adapter_kind != TransportAdapterKind::IrohLive
-        || validate_transport_profile(profile).is_err()
-        || validate_protocol_descriptor(profile, protocol).is_err()
-    {
+    if profile.profile_id != DIRECT_LAN_STREAM_PROFILE || profile.adapter_kind != TransportAdapterKind::IrohLive {
+        return Err(DirectStreamIssue::InvalidProfile);
+    }
+    if validate_transport_profile(profile).is_err() || validate_protocol_descriptor(profile, protocol).is_err() {
         return Err(DirectStreamIssue::InvalidProfile);
     }
     // This profile deliberately serializes one admitted operation/connection and
     // one bidirectional stream. No hidden task or transfer queue is created.
-    let required_buffers = bounds.max_frame_bytes.checked_mul(6).and_then(|n| n.checked_add(1_024));
-    if bounds.max_connections != 1
-        || profile.limits.max_sessions != 1
-        || profile.limits.max_streams_per_session != 1
-        || bounds.max_frame_bytes == 0
+    validate_direct_stream_size_bounds(profile, protocol, bounds)?;
+    validate_direct_stream_timeout_bounds(bounds)
+}
+
+fn validate_direct_stream_size_bounds(
+    profile: &TransportProfile,
+    protocol: &ProtocolDescriptor,
+    bounds: &DirectStreamBounds,
+) -> Result<(), DirectStreamIssue> {
+    if bounds.max_connections != 1 || profile.limits.max_sessions != 1 || profile.limits.max_streams_per_session != 1 {
+        return Err(DirectStreamIssue::InvalidBounds);
+    }
+    if bounds.max_frame_bytes == 0
         || bounds.max_frame_bytes > MAX_DIRECT_FRAME_BYTES
         || bounds.max_frame_bytes > protocol.framing.max_frame_bytes
-        || bounds.max_frame_bytes > profile.limits.max_queued_bytes
+    {
+        return Err(DirectStreamIssue::InvalidBounds);
+    }
+    if bounds.max_frame_bytes > profile.limits.max_queued_bytes
         || bounds.max_frame_bytes > profile.limits.max_inflight_bytes
         || bounds.max_total_bytes < bounds.max_frame_bytes
-        || bounds.max_frames == 0
-        || bounds.max_frames > u64::MAX.saturating_sub(2) / 2
-        || required_buffers.is_none_or(|n| n > bounds.max_buffered_bytes)
+    {
+        return Err(DirectStreamIssue::InvalidBounds);
+    }
+    if bounds.max_frames == 0 || bounds.max_frames > u64::MAX.saturating_sub(2) / 2 {
+        return Err(DirectStreamIssue::InvalidBounds);
+    }
+    let required_buffers = bounds.max_frame_bytes.checked_mul(6).and_then(|n| n.checked_add(1_024));
+    if required_buffers.is_none_or(|n| n > bounds.max_buffered_bytes)
         || bounds.max_buffered_bytes > MAX_DIRECT_BUFFERED_BYTES
-        || bounds.idle_timeout_ms == 0
+    {
+        return Err(DirectStreamIssue::InvalidBounds);
+    }
+    Ok(())
+}
+
+const fn validate_direct_stream_timeout_bounds(bounds: &DirectStreamBounds) -> Result<(), DirectStreamIssue> {
+    if bounds.idle_timeout_ms == 0
         || bounds.idle_timeout_ms > bounds.total_timeout_ms
         || bounds.total_timeout_ms > MAX_DIRECT_DEADLINE_MS
-        || bounds.cleanup_timeout_ms == 0
-        || bounds.cleanup_timeout_ms > MAX_DIRECT_DEADLINE_MS
     {
+        return Err(DirectStreamIssue::InvalidBounds);
+    }
+    if bounds.cleanup_timeout_ms == 0 || bounds.cleanup_timeout_ms > MAX_DIRECT_DEADLINE_MS {
         return Err(DirectStreamIssue::InvalidBounds);
     }
     Ok(())

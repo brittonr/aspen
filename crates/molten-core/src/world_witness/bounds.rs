@@ -9,7 +9,7 @@ pub(super) fn validate(input: &super::domain::CurrentnessInput) -> Result<(), su
     match input.observation.as_ref() {
         Some(super::domain::WitnessObservation::Available(value)) => count(value.quorum.witnesses.len())?,
         Some(super::domain::WitnessObservation::Fork { checkpoint_ids, .. }) => count(checkpoint_ids.len())?,
-        _ => {}
+        Some(super::domain::WitnessObservation::Unavailable { .. }) | None => {}
     }
     label(&input.operation_id)?;
     contract(&input.policy.provider)?;
@@ -24,7 +24,7 @@ pub(super) fn validate(input: &super::domain::CurrentnessInput) -> Result<(), su
             label(provider_id)?;
             labels(checkpoint_ids)
         }
-        _ => Ok(()),
+        Some(super::domain::WitnessObservation::Unavailable { .. }) | None => Ok(()),
     }
 }
 

@@ -146,24 +146,24 @@ fn mapped_valence_rows(
     envelope: &StackEvidenceEnvelope<'_>,
     rows: &[ValenceStackAdapterRow<'_>],
 ) -> Vec<ValenceStackAdapterReportRow> {
-    let mut mapped_rows = Vec::with_capacity(REQUIRED_ROLE_COUNT);
-    for role in REQUIRED_ROLES {
-        // Validation admits only an envelope with one member and one row for every required role,
-        // so both lookups find a value on this path.
-        let (Some(member), Some(row)) = (
-            matching_role_members(envelope.members, role).into_iter().next(),
-            matching_valence_rows(rows, role).into_iter().next(),
-        ) else {
-            continue;
-        };
-        mapped_rows.push(ValenceStackAdapterReportRow {
-            molten_role: role,
-            molten_schema: row.molten_schema.to_string(),
-            valence_role: row.valence_role.to_string(),
-            valence_schema: row.valence_schema.to_string(),
-            artifact_ref: member.artifact_ref.to_string(),
-            verification_role: member.verification_role.to_string(),
-        });
-    }
-    mapped_rows
+    REQUIRED_ROLES.into_iter().filter_map(|role| mapped_valence_row(envelope, rows, role)).collect()
+}
+
+fn mapped_valence_row(
+    envelope: &StackEvidenceEnvelope<'_>,
+    rows: &[ValenceStackAdapterRow<'_>],
+    role: StackEvidenceRole,
+) -> Option<ValenceStackAdapterReportRow> {
+    // Validation admits only an envelope with one member and one row for every required role,
+    // so both lookups find a value on this path.
+    let member = matching_role_members(envelope.members, role).into_iter().next()?;
+    let row = matching_valence_rows(rows, role).into_iter().next()?;
+    Some(ValenceStackAdapterReportRow {
+        molten_role: role,
+        molten_schema: row.molten_schema.to_string(),
+        valence_role: row.valence_role.to_string(),
+        valence_schema: row.valence_schema.to_string(),
+        artifact_ref: member.artifact_ref.to_string(),
+        verification_role: member.verification_role.to_string(),
+    })
 }

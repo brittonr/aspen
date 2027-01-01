@@ -164,13 +164,13 @@ pub fn compare_revision_rechecks(plan: &CapturePlan, rechecks: &[RevisionRecheck
     }
     for (source_id, fence) in expected {
         let Some(recheck) = actual.remove(source_id) else {
-            issues.push(CaptureIssue::MissingRecheck(source_id.to_string()));
+            issues.push(CaptureIssue::MissingRecheck(fence.source_id.clone()));
             continue;
         };
         issues.extend(compare_recheck(fence, recheck));
     }
-    for source_id in actual.keys() {
-        issues.push(CaptureIssue::UnexpectedRecheck((*source_id).to_string()));
+    for recheck in actual.into_values() {
+        issues.push(CaptureIssue::UnexpectedRecheck(recheck.source_id.clone()));
     }
     issues.sort();
     issues.dedup();

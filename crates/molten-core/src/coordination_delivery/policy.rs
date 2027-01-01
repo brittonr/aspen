@@ -21,16 +21,16 @@ pub fn validate_delivery_policy(policy: &DeliveryPolicy) -> Result<(), Vec<Deliv
     if policy.schema != DELIVERY_POLICY_SCHEMA || !valid_delivery_id(&policy.policy_id) {
         issues.push(DeliveryIssue::InvalidPolicy);
     }
-    if policy.visibility_timeout_ticks == 0
-        || policy.visibility_timeout_ticks > MAX_DELIVERY_TICKS
-        || policy.maximum_attempts == 0
-        || policy.maximum_attempts > MAX_DELIVERY_ATTEMPTS
-        || policy.retry_base_delay_ticks == 0
-        || policy.retry_base_delay_ticks > policy.retry_maximum_delay_ticks
-        || policy.retry_maximum_delay_ticks > MAX_DELIVERY_TICKS
-        || policy.dead_letter_retention_ticks == 0
-        || policy.dead_letter_retention_ticks > MAX_DELIVERY_TICKS
-    {
+    let has_valid_timeouts = policy.visibility_timeout_ticks > 0
+        && policy.visibility_timeout_ticks <= MAX_DELIVERY_TICKS
+        && policy.dead_letter_retention_ticks > 0
+        && policy.dead_letter_retention_ticks <= MAX_DELIVERY_TICKS;
+    let has_valid_retries = policy.maximum_attempts > 0
+        && policy.maximum_attempts <= MAX_DELIVERY_ATTEMPTS
+        && policy.retry_base_delay_ticks > 0
+        && policy.retry_base_delay_ticks <= policy.retry_maximum_delay_ticks
+        && policy.retry_maximum_delay_ticks <= MAX_DELIVERY_TICKS;
+    if !has_valid_timeouts || !has_valid_retries {
         issues.push(DeliveryIssue::InvalidPolicy);
     }
     for capacity in [
@@ -43,26 +43,27 @@ pub fn validate_delivery_policy(policy: &DeliveryPolicy) -> Result<(), Vec<Deliv
             issues.push(DeliveryIssue::InvalidPolicy);
         }
     }
-    if policy.metadata_byte_limit == 0
-        || policy.metadata_byte_limit > MAX_DELIVERY_METADATA_BYTES
-        || policy.status_item_limit == 0
-        || policy.status_item_limit > MAX_DELIVERY_STATUS_ITEMS
-    {
+    let has_valid_metadata =
+        policy.metadata_byte_limit > 0 && policy.metadata_byte_limit <= MAX_DELIVERY_METADATA_BYTES;
+    let has_valid_status = policy.status_item_limit > 0 && policy.status_item_limit <= MAX_DELIVERY_STATUS_ITEMS;
+    if !has_valid_metadata || !has_valid_status {
         issues.push(DeliveryIssue::InvalidPolicy);
     }
+    let authority_refs = [
+        &policy.completion_authority_ref,
+        &policy.expiry_authority_ref,
+        &policy.redrive_authority_ref,
+        &policy.retention_authority_ref,
+    ];
     if !valid_delivery_id(&policy.dead_letter_queue_id)
-        || !valid_delivery_ref(&policy.completion_authority_ref)
-        || !valid_delivery_ref(&policy.expiry_authority_ref)
-        || !valid_delivery_ref(&policy.redrive_authority_ref)
-        || !valid_delivery_ref(&policy.retention_authority_ref)
+        || authority_refs.into_iter().any(|reference| !valid_delivery_ref(reference))
     {
         issues.push(DeliveryIssue::InvalidReference);
     }
-    if policy.retryable_failure_classes.is_empty()
-        || policy.retryable_failure_classes.iter().any(|value| !valid_failure_class(value))
-        || policy.poison_failure_classes.iter().any(|value| !valid_failure_class(value))
-        || !policy.retryable_failure_classes.is_disjoint(&policy.poison_failure_classes)
-    {
+    let has_valid_classes = !policy.retryable_failure_classes.is_empty()
+        && policy.retryable_failure_classes.iter().all(|value| valid_failure_class(value))
+        && policy.poison_failure_classes.iter().all(|value| valid_failure_class(value));
+    if !has_valid_classes || !policy.retryable_failure_classes.is_disjoint(&policy.poison_failure_classes) {
         issues.push(DeliveryIssue::InvalidPolicy);
     }
     if policy.non_claims != required_delivery_non_claims() {
@@ -76,13 +77,13 @@ pub fn validate_delivery_manifest(
     policy: &DeliveryPolicy,
 ) -> Result<(), Vec<DeliveryIssue>> {
     let mut issues = Vec::with_capacity(MAX_VALIDATION_ISSUES);
-    if manifest.schema != DELIVERY_MANIFEST_SCHEMA
-        || !valid_delivery_id(&manifest.extension_id)
-        || !valid_delivery_id(&manifest.service_id)
-        || manifest.service_generation == 0
-        || !valid_delivery_ref(&manifest.implementation_ref)
-        || !valid_delivery_ref(&manifest.time_profile_ref)
-    {
+    let has_valid_identity = manifest.schema == DELIVERY_MANIFEST_SCHEMA
+        && valid_delivery_id(&manifest.extension_id)
+        && valid_delivery_id(&manifest.service_id)
+        && manifest.service_generation > 0;
+    let has_valid_refs =
+        valid_delivery_ref(&manifest.implementation_ref) && valid_delivery_ref(&manifest.time_profile_ref);
+    if !has_valid_identity || !has_valid_refs {
         issues.push(DeliveryIssue::InvalidManifest);
     }
     if manifest.policy_ref != identify_delivery_policy(policy) {
@@ -109,13 +110,11 @@ pub fn validate_delivery_state(
     policy: &DeliveryPolicy,
 ) -> Result<(), Vec<DeliveryIssue>> {
     let mut issues = Vec::with_capacity(MAX_VALIDATION_ISSUES);
-    if state.schema != DELIVERY_STATE_SCHEMA
-        || !valid_delivery_id(&state.queue_id)
-        || state.service_generation != manifest.service_generation
-        || state.consistency_epoch == 0
-        || state.next_sequence == 0
-        || state.next_fencing_token == 0
-    {
+    let has_valid_header = state.schema == DELIVERY_STATE_SCHEMA
+        && valid_delivery_id(&state.queue_id)
+        && state.service_generation == manifest.service_generation;
+    let has_valid_cursors = state.consistency_epoch > 0 && state.next_sequence > 0 && state.next_fencing_token > 0;
+    if !has_valid_header || !has_valid_cursors {
         issues.push(DeliveryIssue::InvalidState);
     }
     if state.policy_ref != manifest.policy_ref || state.policy_ref != identify_delivery_policy(policy) {

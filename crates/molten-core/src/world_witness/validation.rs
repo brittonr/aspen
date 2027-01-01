@@ -122,12 +122,11 @@ fn validate_checkpoint(
     if !value.consistency.verified || value.consistency.checkpoint_id != checkpoint.checkpoint_id {
         return Err(super::domain::WitnessIssue::FailedConsistency);
     }
-    if !value.quorum.verified
-        || value.quorum.checkpoint_id != checkpoint.checkpoint_id
-        || input.policy.minimum_quorum == 0
-        || value.quorum.witnesses.len() < input.policy.minimum_quorum
-        || !value.quorum.witnesses.is_subset(&input.policy.allowed_witnesses)
-    {
+    let is_quorum_bound = value.quorum.verified && value.quorum.checkpoint_id == checkpoint.checkpoint_id;
+    let has_valid_members = input.policy.minimum_quorum > 0
+        && value.quorum.witnesses.len() >= input.policy.minimum_quorum
+        && value.quorum.witnesses.is_subset(&input.policy.allowed_witnesses);
+    if !is_quorum_bound || !has_valid_members {
         return Err(super::domain::WitnessIssue::InsufficientQuorum);
     }
     Ok(())

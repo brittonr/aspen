@@ -134,16 +134,20 @@ impl Triage {
 fn require_indexed_kinds(indexed_kinds: &alloc::collections::BTreeSet<&str>, triage: &mut Triage) {
     for required_kind in REQUIRED_CLUSTER_RUN_ARTIFACT_KINDS {
         if !indexed_kinds.contains(required_kind) {
-            triage.diverge(format!("cluster-run-missing-required-kind:{required_kind}"), |reason| FirstDivergence {
-                relative_path: "<index>".to_string(),
-                artifact_kind: (*required_kind).to_string(),
-                expected: "present".to_string(),
-                observed: "missing".to_string(),
-                reason,
-                diagnostic_only: true,
-            });
+            record_missing_kind(triage, required_kind);
         }
     }
+}
+
+fn record_missing_kind(triage: &mut Triage, required_kind: &str) {
+    triage.diverge(format!("cluster-run-missing-required-kind:{required_kind}"), |reason| FirstDivergence {
+        relative_path: "<index>".to_string(),
+        artifact_kind: required_kind.to_string(),
+        expected: "present".to_string(),
+        observed: "missing".to_string(),
+        reason,
+        diagnostic_only: true,
+    });
 }
 
 fn reject_unindexed_observations(
@@ -153,18 +157,22 @@ fn reject_unindexed_observations(
 ) {
     for observation in observations {
         if !indexed_paths.contains(observation.relative_path.as_str()) {
-            triage.diverge(format!("cluster-run-unexpected-artifact:{}", observation.relative_path), |reason| {
-                FirstDivergence {
-                    relative_path: observation.relative_path.clone(),
-                    artifact_kind: observation.artifact_kind.clone(),
-                    expected: "absent".to_string(),
-                    observed: observation.observed_ref.clone().unwrap_or_else(|| "unreadable".to_string()),
-                    reason,
-                    diagnostic_only: true,
-                }
-            });
+            record_unexpected_observation(triage, observation);
         }
     }
+}
+
+fn record_unexpected_observation(triage: &mut Triage, observation: &RunArtifactObservation) {
+    triage.diverge(format!("cluster-run-unexpected-artifact:{}", observation.relative_path), |reason| {
+        FirstDivergence {
+            relative_path: observation.relative_path.clone(),
+            artifact_kind: observation.artifact_kind.clone(),
+            expected: "absent".to_string(),
+            observed: observation.observed_ref.clone().unwrap_or_else(|| "unreadable".to_string()),
+            reason,
+            diagnostic_only: true,
+        }
+    });
 }
 
 fn collect_observations<'a>(
@@ -174,22 +182,26 @@ fn collect_observations<'a>(
     let mut by_path = alloc::collections::BTreeMap::new();
     for observation in observations.iter().take(MAX_RUN_ARTIFACTS) {
         if by_path.insert(observation.relative_path.as_str(), observation).is_some() {
-            triage.diverge(format!("cluster-run-duplicate-observation:{}", observation.relative_path), |reason| {
-                FirstDivergence {
-                    relative_path: observation.relative_path.clone(),
-                    artifact_kind: observation.artifact_kind.clone(),
-                    expected: "one-observation".to_string(),
-                    observed: "duplicate-observation".to_string(),
-                    reason,
-                    diagnostic_only: true,
-                }
-            });
+            record_duplicate_observation(triage, observation);
         }
     }
     if observations.len() > MAX_RUN_ARTIFACTS {
         triage.push(format!("cluster-run-observation-set-too-large:{}", observations.len()));
     }
     by_path
+}
+
+fn record_duplicate_observation(triage: &mut Triage, observation: &RunArtifactObservation) {
+    triage.diverge(format!("cluster-run-duplicate-observation:{}", observation.relative_path), |reason| {
+        FirstDivergence {
+            relative_path: observation.relative_path.clone(),
+            artifact_kind: observation.artifact_kind.clone(),
+            expected: "one-observation".to_string(),
+            observed: "duplicate-observation".to_string(),
+            reason,
+            diagnostic_only: true,
+        }
+    });
 }
 
 fn validate_index_entry(entry: &RunArtifactIndexEntry, previous_path: Option<&str>, triage: &mut Triage) {

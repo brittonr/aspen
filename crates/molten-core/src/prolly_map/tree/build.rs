@@ -167,12 +167,20 @@ fn build_internal_level(
     let groups = chunk_children(profile, ranges).map_err(|issue| vec![issue])?;
     let mut next = Vec::with_capacity(groups.len());
     for group in groups {
-        let block = encode_internal(profile, &group)?;
-        let range = range_for_children(&group, &block)?;
-        blocks.insert(block.node_ref.as_str().to_string(), block.clone());
-        next.push(LevelNode { range, block });
+        next.push(encode_internal_level_node(profile, &group, blocks)?);
     }
     Ok(next)
+}
+
+fn encode_internal_level_node(
+    profile: &ProllyProfile,
+    group: &[ChildRange],
+    blocks: &mut alloc::collections::BTreeMap<String, EncodedBlock>,
+) -> Result<LevelNode, Vec<ProllyIssue>> {
+    let block = encode_internal(profile, group)?;
+    let range = range_for_children(group, &block)?;
+    blocks.insert(block.node_ref.as_str().to_string(), block.clone());
+    Ok(LevelNode { range, block })
 }
 
 fn chunk_children(profile: &ProllyProfile, children: Vec<ChildRange>) -> Result<Vec<Vec<ChildRange>>, ProllyIssue> {

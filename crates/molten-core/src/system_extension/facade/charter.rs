@@ -151,29 +151,29 @@ pub fn admit_facade_manifest(input: &FacadeManifestInput) -> Result<AdmittedFaca
 
 fn validate_manifest_refs(input: &FacadeManifestInput, issues: &mut impl VecSink<FacadeAdmissionIssue>) {
     for (field, value) in [
-        ("extension-manifest-ref", input.extension_manifest_ref.as_str()),
-        ("event-schema-ref", input.event_schema_ref.as_str()),
-        ("state-schema-ref", input.state_schema_ref.as_str()),
-        ("reply-schema-ref", input.reply_schema_ref.as_str()),
+        ("extension-manifest-ref", &input.extension_manifest_ref),
+        ("event-schema-ref", &input.event_schema_ref),
+        ("state-schema-ref", &input.state_schema_ref),
+        ("reply-schema-ref", &input.reply_schema_ref),
     ] {
         if value.is_empty() {
             issues.push_item(FacadeAdmissionIssue::MissingRef { field });
         } else if !super::super::valid_ref(value) {
             issues.push_item(FacadeAdmissionIssue::MalformedRef {
                 field,
-                value: value.to_string(),
+                value: value.clone(),
             });
         }
     }
     for (field, value) in [
-        ("event-schema-ref", input.event_schema_ref.as_str()),
-        ("state-schema-ref", input.state_schema_ref.as_str()),
-        ("reply-schema-ref", input.reply_schema_ref.as_str()),
+        ("event-schema-ref", &input.event_schema_ref),
+        ("state-schema-ref", &input.state_schema_ref),
+        ("reply-schema-ref", &input.reply_schema_ref),
     ] {
         if !value.is_empty() && !super::super::valid_token(value) {
             issues.push_item(FacadeAdmissionIssue::MalformedToken {
                 field,
-                value: value.to_string(),
+                value: value.clone(),
             });
         }
     }
@@ -213,15 +213,15 @@ fn validate_phase_table(input: &FacadeManifestInput, issues: &mut impl VecSink<F
         return;
     }
     let phases: Vec<&str> = input.phase_table.iter().map(|entry| entry.phase.as_str()).collect();
-    if super::super::duplicates(&phases) {
-        for phase in &phases {
-            if input.phase_table.iter().filter(|entry| entry.phase == *phase).count() > 1 {
-                issues.push_item(FacadeAdmissionIssue::DuplicatePhase {
-                    phase: (*phase).to_string(),
-                });
-                break;
-            }
-        }
+    if super::super::duplicates(&phases)
+        && let Some(phase) = phases
+            .iter()
+            .copied()
+            .find(|phase| input.phase_table.iter().filter(|entry| entry.phase == *phase).count() > 1)
+    {
+        issues.push_item(FacadeAdmissionIssue::DuplicatePhase {
+            phase: phase.to_string(),
+        });
     }
     for entry in &input.phase_table {
         validate_phase_entry(entry, issues);

@@ -137,12 +137,14 @@ fn validate_expectation(
     expectation: &DependencyExpectation,
     diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
 ) {
-    if expectation.manifest_dependency.trim().is_empty()
-        || expectation.package_name.trim().is_empty()
-        || expectation.package_version.trim().is_empty()
-        || expectation.source_coordinate.trim().is_empty()
-        || expectation.nix_input.trim().is_empty()
-    {
+    let required_fields = [
+        expectation.manifest_dependency.as_str(),
+        expectation.package_name.as_str(),
+        expectation.package_version.as_str(),
+        expectation.source_coordinate.as_str(),
+        expectation.nix_input.as_str(),
+    ];
+    if required_fields.iter().any(|field| field.trim().is_empty()) {
         push_diagnostic(
             diagnostics,
             DiagnosticCode::InvalidSourceRow,

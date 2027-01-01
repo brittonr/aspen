@@ -15,11 +15,13 @@ pub fn compare_world_replay(
         .map(|commit| (commit.commit_ref.as_str(), commit))
         .collect::<alloc::collections::BTreeMap<_, _>>();
     let mut issues = validate_observations(observations, bounds);
-    for step in &trace.steps {
-        if !expected.contains_key(step.expected_successor.as_str()) {
-            issues.push(WorldReplayIssue::MissingCommit(step.expected_successor.as_str().to_string()));
-        }
-    }
+    issues.extend(
+        trace
+            .steps
+            .iter()
+            .filter(|step| !expected.contains_key(step.expected_successor.as_str()))
+            .map(|step| WorldReplayIssue::MissingCommit(step.expected_successor.as_str().to_string())),
+    );
     if !issues.is_empty() {
         return Err(sorted_issues(issues));
     }
@@ -145,17 +147,17 @@ fn validate_observations(
 }
 
 fn validate_observed_roots(observation: &WorldReplayTransitionObservation) -> Vec<WorldReplayIssue> {
-    let mut issues = Vec::with_capacity(observation.actual.roots.len());
     let mut root_kinds = alloc::collections::BTreeSet::new();
-    for root in &observation.actual.roots {
-        if !root_kinds.insert(root.kind()) {
-            issues.push(WorldReplayIssue::DuplicateCommitRoot {
-                commit_ref: observation.actual.commit_ref.as_str().to_string(),
-                root_kind: root.kind(),
-            });
-        }
-    }
-    issues
+    observation
+        .actual
+        .roots
+        .iter()
+        .filter(|root| !root_kinds.insert(root.kind()))
+        .map(|root| WorldReplayIssue::DuplicateCommitRoot {
+            commit_ref: observation.actual.commit_ref.as_str().to_string(),
+            root_kind: root.kind(),
+        })
+        .collect()
 }
 
 fn first_root_difference(

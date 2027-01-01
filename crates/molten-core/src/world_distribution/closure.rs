@@ -57,16 +57,16 @@ fn index_and_validate_dag_inputs(
 
     for commit in &input.commits {
         if commits.insert(commit.commit_ref.clone(), commit).is_some() {
-            issues.push(WorldDistributionIssue::DuplicateCommit(commit.commit_ref.as_str().to_string()));
+            issues.push(duplicate_commit_issue(&commit.commit_ref));
         }
         validate_commit(commit, &input.bounds, &mut issues);
     }
     for root in &input.roots {
         if roots.insert(root.root.clone(), root).is_some() {
-            issues.push(WorldDistributionIssue::DuplicateRoot(root.root.as_str().to_string()));
+            issues.push(duplicate_root_issue(&root.root));
         }
         if root.encoded_bytes == 0 {
-            issues.push(WorldDistributionIssue::EmptyRootObject(root.root.as_str().to_string()));
+            issues.push(empty_root_issue(&root.root));
         }
     }
     if !commits.contains_key(&input.requested) {
@@ -79,6 +79,18 @@ fn index_and_validate_dag_inputs(
     Ok((commits, roots))
 }
 
+fn duplicate_commit_issue(commit_ref: &crate::world_commit::WorldCommitRef) -> WorldDistributionIssue {
+    WorldDistributionIssue::DuplicateCommit(commit_ref.as_str().to_string())
+}
+
+fn duplicate_root_issue(root: &crate::world_commit::WorldRootRef) -> WorldDistributionIssue {
+    WorldDistributionIssue::DuplicateRoot(root.as_str().to_string())
+}
+
+fn empty_root_issue(root: &crate::world_commit::WorldRootRef) -> WorldDistributionIssue {
+    WorldDistributionIssue::EmptyRootObject(root.as_str().to_string())
+}
+
 fn project_commit_nodes(
     commits: &alloc::collections::BTreeMap<crate::world_commit::WorldCommitRef, &WorldCommitObject>,
     commit_schema: &crate::dag_sync::DagSchemaRef,
@@ -87,42 +99,52 @@ fn project_commit_nodes(
     let mut objects = Vec::with_capacity(commits.len());
     let mut total_bytes = 0_u64;
     for commit in commits.values() {
-        let encoded_bytes =
-            u64::try_from(commit.canonical_bytes.len()).map_err(|_| vec![WorldDistributionIssue::ByteLimitExceeded])?;
+        let (node, object, encoded_bytes) = project_commit_node(commit, commit_schema)?;
         total_bytes = add_bytes(total_bytes, encoded_bytes)?;
-        let mut edges = Vec::with_capacity(commit.core.parents.len().saturating_add(commit.core.roots.len()));
-        for parent in &commit.core.parents {
-            edges.push(crate::dag_sync::DagEdge {
-                kind: crate::dag_sync::DagEdgeKind::Child,
-                target: node_ref(parent.as_str())?,
-            });
-        }
-        for root in &commit.core.roots {
-            edges.push(crate::dag_sync::DagEdge {
-                kind: crate::dag_sync::DagEdgeKind::Dependency,
-                target: node_ref(root.as_str())?,
-            });
-        }
-        edges.sort();
-        nodes.push(crate::dag_sync::DagNode {
-            node_ref: node_ref(commit.commit_ref.as_str())?,
-            schema_ref: commit_schema.clone(),
-            payload_ref: None,
-            encoded_bytes,
-            edges,
-        });
-        objects.push(WorldObjectDescriptor {
-            object_ref: WorldObjectRef::Commit(commit.commit_ref.clone()),
-            domain: WorldObjectDomain::Commit,
-            schema_ref: commit_schema.clone(),
-            encoded_bytes,
-        });
+        nodes.push(node);
+        objects.push(object);
     }
     Ok(ProjectedDagParts {
         nodes,
         objects,
         total_bytes,
     })
+}
+
+fn project_commit_node(
+    commit: &WorldCommitObject,
+    commit_schema: &crate::dag_sync::DagSchemaRef,
+) -> Result<(crate::dag_sync::DagNode, WorldObjectDescriptor, u64), Vec<WorldDistributionIssue>> {
+    let encoded_bytes =
+        u64::try_from(commit.canonical_bytes.len()).map_err(|_| vec![WorldDistributionIssue::ByteLimitExceeded])?;
+    let mut edges = Vec::with_capacity(commit.core.parents.len().saturating_add(commit.core.roots.len()));
+    for parent in &commit.core.parents {
+        edges.push(crate::dag_sync::DagEdge {
+            kind: crate::dag_sync::DagEdgeKind::Child,
+            target: node_ref(parent.as_str())?,
+        });
+    }
+    for root in &commit.core.roots {
+        edges.push(crate::dag_sync::DagEdge {
+            kind: crate::dag_sync::DagEdgeKind::Dependency,
+            target: node_ref(root.as_str())?,
+        });
+    }
+    edges.sort();
+    let node = crate::dag_sync::DagNode {
+        node_ref: node_ref(commit.commit_ref.as_str())?,
+        schema_ref: commit_schema.clone(),
+        payload_ref: None,
+        encoded_bytes,
+        edges,
+    };
+    let object = WorldObjectDescriptor {
+        object_ref: WorldObjectRef::Commit(commit.commit_ref.clone()),
+        domain: WorldObjectDomain::Commit,
+        schema_ref: commit_schema.clone(),
+        encoded_bytes,
+    };
+    Ok((node, object, encoded_bytes))
 }
 
 fn project_root_nodes(

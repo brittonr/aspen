@@ -170,7 +170,10 @@ pub fn benchmark_map(
     gc: &GcPlan,
     restart_verified: bool,
 ) -> Result<ProllyBenchmarkResult, Vec<ProllyIssue>> {
-    if !diff.complete || diff.selects_merge_winner || gc.deletion_authorized || !restart_verified {
+    if !diff.complete || diff.selects_merge_winner {
+        return Err(vec![ProllyIssue::BenchmarkOverclaim]);
+    }
+    if gc.deletion_authorized || !restart_verified {
         return Err(vec![ProllyIssue::BenchmarkOverclaim]);
     }
     Ok(ProllyBenchmarkResult {

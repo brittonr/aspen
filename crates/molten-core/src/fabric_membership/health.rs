@@ -105,7 +105,7 @@ fn keep_highest_basis_rank<'a>(
 ) -> alloc::collections::BTreeMap<(&'a str, &'a str), &'a FailureObservation> {
     match per_basis.get(&key) {
         Some(current) if same_basis_rank(current) >= same_basis_rank(observation) => {}
-        _ => {
+        Some(_) | None => {
             per_basis.insert(key, observation);
         }
     }
@@ -119,7 +119,7 @@ fn keep_most_severe_class(
 ) -> alloc::collections::BTreeMap<String, ReducedFailureObservation> {
     match reduced.get(subject) {
         Some(current) if current.class.precedence() >= observation.class.precedence() => {}
-        _ => {
+        Some(_) | None => {
             reduced.insert(subject.to_string(), ReducedFailureObservation {
                 subject_node_id: observation.subject_node_id.clone(),
                 class: observation.class,

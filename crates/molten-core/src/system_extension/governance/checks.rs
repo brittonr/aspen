@@ -13,16 +13,17 @@ pub(super) fn validate_manifest_identity(
             expected: super::SYSTEM_EXTENSION_MANIFEST_SCHEMA.to_string(),
         });
     }
-    for (field, value) in [
-        ("extension-id", input.extension_id.as_str()),
-        ("service-id", input.service_id.as_str()),
-    ] {
-        if !super::valid_token(value) {
-            issues.push_item(super::ManifestIssue::MalformedIdentifier {
-                field,
-                value: value.to_string(),
-            });
-        }
+    if !super::valid_token(&input.extension_id) {
+        issues.push_item(super::ManifestIssue::MalformedIdentifier {
+            field: "extension-id",
+            value: input.extension_id.clone(),
+        });
+    }
+    if !super::valid_token(&input.service_id) {
+        issues.push_item(super::ManifestIssue::MalformedIdentifier {
+            field: "service-id",
+            value: input.service_id.clone(),
+        });
     }
     if !super::valid_ref(&input.implementation_ref) {
         issues.push_item(super::ManifestIssue::MalformedRef {

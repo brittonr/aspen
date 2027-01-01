@@ -226,9 +226,10 @@ fn validate_inner_outer_binding(
     hint: &SignedAddressHint,
     envelope: &EncryptedHintEnvelope,
 ) -> Result<(), MeshRelayIssue> {
-    if hint.profile_id != envelope.profile_id
-        || hint.cluster_id != envelope.cluster_id
-        || hint.allowed_recipient_scope != envelope.allowed_recipient_scope
+    if hint.profile_id != envelope.profile_id || hint.cluster_id != envelope.cluster_id {
+        return Err(MeshRelayIssue::InnerOuterBindingMismatch);
+    }
+    if hint.allowed_recipient_scope != envelope.allowed_recipient_scope
         || hint.membership_epoch != envelope.membership_epoch
     {
         return Err(MeshRelayIssue::InnerOuterBindingMismatch);

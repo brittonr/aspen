@@ -211,7 +211,7 @@ pub fn admit_content_read(authority: Option<&ContentProtectionAuthority>) -> Con
         {
             ContentAuthorityDecision::Admit
         }
-        _ => ContentAuthorityDecision::Deny,
+        Some(_) | None => ContentAuthorityDecision::Deny,
     }
 }
 
@@ -226,7 +226,7 @@ pub fn admit_content_deletion(authority: Option<&ContentProtectionAuthority>) ->
         {
             ContentAuthorityDecision::Admit
         }
-        _ => ContentAuthorityDecision::Deny,
+        Some(_) | None => ContentAuthorityDecision::Deny,
     }
 }
 

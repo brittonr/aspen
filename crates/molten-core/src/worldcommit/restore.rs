@@ -189,10 +189,10 @@ fn validate_parent_graph(request: &super::ClosureRequest, core: &super::WorldCom
     for observation in &request.parent_graph {
         super::validate_parent_edges(&observation.commit_ref, &observation.parents, &request.bounds, &mut issues);
         if graph.insert(observation.commit_ref.clone(), observation.parents.clone()).is_some() {
-            issues.push(super::ClosureIssue::DuplicateParentObservation(observation.commit_ref.as_str().to_string()));
+            issues.push(duplicate_parent_observation_issue(&observation.commit_ref));
         }
         if !observation.object_present {
-            issues.push(super::ClosureIssue::MissingParentObject(observation.commit_ref.as_str().to_string()));
+            issues.push(missing_parent_object_issue(&observation.commit_ref));
         }
     }
     super::validate_parent_edges(&request.commit_ref, &core.parents, &request.bounds, &mut issues);
@@ -209,13 +209,23 @@ fn validate_parent_graph(request: &super::ClosureRequest, core: &super::WorldCom
     }
     // Every supplied observation must belong to the subject's ancestry, and cycle detection
     // starts from every node so a detached `X -> Y -> X` component cannot hide from the walk.
-    for unreachable in graph::unreachable_observations(&request.commit_ref, &graph) {
-        issues.push(super::ClosureIssue::UnreachableParentObservation(unreachable.as_str().to_string()));
-    }
+    issues.extend(
+        graph::unreachable_observations(&request.commit_ref, &graph)
+            .into_iter()
+            .map(|unreachable| super::ClosureIssue::UnreachableParentObservation(unreachable.as_str().to_string())),
+    );
     if let Some(cycle) = graph::first_cycle(&request.commit_ref, &graph) {
         issues.push(super::ClosureIssue::ParentCycle(cycle.as_str().to_string()));
     }
     issues
+}
+
+fn duplicate_parent_observation_issue(commit_ref: &super::WorldCommitRef) -> super::ClosureIssue {
+    super::ClosureIssue::DuplicateParentObservation(commit_ref.as_str().to_string())
+}
+
+fn missing_parent_object_issue(commit_ref: &super::WorldCommitRef) -> super::ClosureIssue {
+    super::ClosureIssue::MissingParentObject(commit_ref.as_str().to_string())
 }
 
 fn build_root_step(

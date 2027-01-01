@@ -216,7 +216,7 @@ impl<'a> PlanningState<'a> {
         match prior {
             Some(replica) if !replica.identity_verified => ActionKind::Repair,
             Some(_) if self.input.manifest.repair.allow_handoff => ActionKind::Handoff,
-            _ => ActionKind::Transfer,
+            Some(_) | None => ActionKind::Transfer,
         }
     }
 

@@ -49,6 +49,16 @@ struct DrawFrame {
     items: Vec<molten_core::protocol_oracle::CanonicalValue>,
 }
 
+impl DrawFrame {
+    fn new(is_record: bool, remaining: usize) -> Self {
+        Self {
+            is_record,
+            remaining,
+            items: Vec::with_capacity(remaining),
+        }
+    }
+}
+
 fn draw_value(tc: &hegel::TestCase) -> molten_core::protocol_oracle::CanonicalValue {
     let mut stack: Vec<DrawFrame> = Vec::with_capacity(usize::from(MAX_DEPTH));
     loop {
@@ -66,11 +76,7 @@ fn draw_value(tc: &hegel::TestCase) -> molten_core::protocol_oracle::CanonicalVa
                     let is_record = kind == 4;
                     let count = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(MAX_ITEMS));
                     if count > 0 {
-                        stack.push(DrawFrame {
-                            is_record,
-                            remaining: count,
-                            items: Vec::with_capacity(count),
-                        });
+                        stack.push(DrawFrame::new(is_record, count));
                         continue;
                     }
                     if is_record {

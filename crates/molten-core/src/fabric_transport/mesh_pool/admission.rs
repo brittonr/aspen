@@ -52,12 +52,12 @@ pub fn validate_mesh_pool_profile(
     }
     let total_streams = bounds.stream_budget.total_streams_per_connection()?;
     let frame_bytes = bounds.max_frame_bytes.get();
-    if u64::from(bounds.capacity.get()) > profile.limits.max_sessions
-        || total_streams > profile.limits.max_streams_per_session
-        || frame_bytes > protocol.framing.max_frame_bytes
+    let is_over_session_or_stream_limit = u64::from(bounds.capacity.get()) > profile.limits.max_sessions
+        || total_streams > profile.limits.max_streams_per_session;
+    let is_over_frame_limit = frame_bytes > protocol.framing.max_frame_bytes
         || frame_bytes > profile.limits.max_queued_bytes
-        || frame_bytes > profile.limits.max_inflight_bytes
-    {
+        || frame_bytes > profile.limits.max_inflight_bytes;
+    if is_over_session_or_stream_limit || is_over_frame_limit {
         return Err(MeshPoolIssue::BoundExceeded {
             field: "profile-limits",
             actual: frame_bytes,

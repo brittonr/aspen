@@ -105,11 +105,9 @@ fn validate_bindings(
         issues.push(WorldFaultIssue::SubscriberObservationMismatch("restart-count"));
     }
     let checkpoint = &observation.checkpoint_before;
-    if checkpoint.service_id != case.service_id
-        || checkpoint.stream_epoch != case.stream_epoch
-        || checkpoint.revision != 1
-        || checkpoint.ordinal != 1
-    {
+    let is_checkpoint_bound = checkpoint.service_id == case.service_id && checkpoint.stream_epoch == case.stream_epoch;
+    let is_checkpoint_initial = checkpoint.revision == 1 && checkpoint.ordinal == 1;
+    if !is_checkpoint_bound || !is_checkpoint_initial {
         issues.push(WorldFaultIssue::SubscriberObservationMismatch("checkpoint-binding"));
     }
     if observation.checkpoint_after_restart != observation.checkpoint_before {
@@ -124,12 +122,14 @@ fn validate_published(
 ) {
     let payload_ref = reference("committed-subscriber:published-payload");
     for (event, ordinal) in observation.published.iter().zip(0..case.event_count) {
-        if event.service_id != case.service_id
-            || event.stream_epoch != case.stream_epoch
-            || event.revision != SUBSCRIBER_PUBLISHED_REVISION
-            || event.ordinal != ordinal
-            || event.payload_ref != payload_ref
-            || event.committed_at_tick != SUBSCRIBER_PUBLISHED_TICK
+        let is_stream_match = event.service_id == case.service_id
+            && event.stream_epoch == case.stream_epoch
+            && event.revision == SUBSCRIBER_PUBLISHED_REVISION;
+        let is_payload_match = event.ordinal == ordinal
+            && event.payload_ref == payload_ref
+            && event.committed_at_tick == SUBSCRIBER_PUBLISHED_TICK;
+        if !is_stream_match
+            || !is_payload_match
             || event.event_ref != crate::committed_stream::committed_change_identity(event)
         {
             issues.push(WorldFaultIssue::SubscriberObservationMismatch("published-event"));

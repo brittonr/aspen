@@ -24,11 +24,13 @@ pub(super) fn validate_class_observation(
     if observation.roots.len() > MAX_WORLD_RETENTION_ROOTS_PER_CLASS {
         issues.push(WorldDistributionIssue::RetentionRootLimitExceeded(observation.class.as_str().to_string()));
     }
-    for root in &observation.roots {
-        if !known.contains(root) {
-            issues.push(WorldDistributionIssue::RetentionRootUnknown(root.as_str().to_string()));
-        }
-    }
+    issues.extend(
+        observation
+            .roots
+            .iter()
+            .filter(|root| !known.contains(*root))
+            .map(|root| WorldDistributionIssue::RetentionRootUnknown(root.as_str().to_string())),
+    );
     for evidence in &observation.evidence_refs {
         if validate_content_ref(evidence, "evidence").is_err() {
             issues.push(WorldDistributionIssue::RetentionOwnerInvalid(evidence.clone()));
@@ -55,11 +57,13 @@ pub(super) fn validate_remote_lease(
     if lease.roots.len() > MAX_WORLD_RETENTION_ROOTS_PER_CLASS {
         issues.push(WorldDistributionIssue::RetentionRootLimitExceeded("remote-lease".to_string()));
     }
-    for root in &lease.roots {
-        if !known.contains(root) {
-            issues.push(WorldDistributionIssue::RetentionRootUnknown(root.as_str().to_string()));
-        }
-    }
+    issues.extend(
+        lease
+            .roots
+            .iter()
+            .filter(|root| !known.contains(*root))
+            .map(|root| WorldDistributionIssue::RetentionRootUnknown(root.as_str().to_string())),
+    );
 }
 
 pub(super) fn binding_root(

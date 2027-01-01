@@ -89,11 +89,14 @@ pub fn identify_plan(
     update(&mut hasher, &manifest.placement_epoch.to_string())?;
     update(&mut hasher, &observed_tick.to_string())?;
     update(&mut hasher, &actions.len().to_string())?;
+    let mut number = String::new();
     for action in actions {
         update(&mut hasher, &action.action_id)?;
         update(&mut hasher, &action.operation_id)?;
         update(&mut hasher, action.kind.as_str())?;
-        update(&mut hasher, &action.attempt.to_string())?;
+        number.clear();
+        let _ = core::fmt::write(&mut number, format_args!("{}", action.attempt));
+        update(&mut hasher, &number)?;
         update(&mut hasher, &action.content_ref)?;
         update(&mut hasher, action.source_peer.as_deref().unwrap_or("none"))?;
         update(&mut hasher, &action.target_peer)?;
@@ -101,7 +104,9 @@ pub fn identify_plan(
     update(&mut hasher, &replica_deficits.len().to_string())?;
     for deficit in replica_deficits {
         update(&mut hasher, &deficit.content_ref)?;
-        update(&mut hasher, &deficit.missing_replicas.to_string())?;
+        number.clear();
+        let _ = core::fmt::write(&mut number, format_args!("{}", deficit.missing_replicas));
+        update(&mut hasher, &number)?;
     }
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }

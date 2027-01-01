@@ -59,28 +59,28 @@ pub fn acknowledge_activation(
         };
     }
     if existing.status == ReservationStatus::Active {
+        let matches_active = evidence.allocation_id == existing.id
+            && evidence.owner_generation == existing.owner_generation
+            && evidence.is_active
+            && evidence.enforcement == existing.enforcement
+            && existing.activation_backend_ref.as_deref() == Some(evidence.backend_ref.as_str());
         return LifecycleOutcome {
             state: state.clone(),
             effects: vec![],
-            issue: if evidence.allocation_id == existing.id
-                && evidence.owner_generation == existing.owner_generation
-                && evidence.is_active
-                && evidence.enforcement == existing.enforcement
-                && existing.activation_backend_ref.as_deref() == Some(evidence.backend_ref.as_str())
-            {
+            issue: if matches_active {
                 None
             } else {
                 Some(CapacityIssue::InsufficientEvidence)
             },
         };
     }
-    if existing.status != ReservationStatus::Intent
-        || evidence.allocation_id != existing.id
-        || evidence.owner_generation != owner.owner_generation
-        || !valid_id(&evidence.backend_ref)
-        || !evidence.is_active
-        || evidence.enforcement == EnforcementStrength::LogicalFenceOnly
-    {
+    let has_valid_activation = existing.status == ReservationStatus::Intent
+        && evidence.allocation_id == existing.id
+        && evidence.owner_generation == owner.owner_generation
+        && valid_id(&evidence.backend_ref)
+        && evidence.is_active
+        && evidence.enforcement != EnforcementStrength::LogicalFenceOnly;
+    if !has_valid_activation {
         return LifecycleOutcome {
             state: state.clone(),
             effects: vec![],
@@ -206,12 +206,12 @@ pub fn release(state: &CapacityState, input: &ReleaseInput) -> LifecycleOutcome 
             issue: Some(CapacityIssue::UncertainRelease),
         };
     };
-    if evidence.allocation_id != existing.id
-        || evidence.owner_generation != existing.owner_generation
-        || !valid_id(&evidence.backend_ref)
-        || !evidence.is_released
-        || evidence.enforcement == EnforcementStrength::LogicalFenceOnly
-    {
+    let has_valid_release = evidence.allocation_id == existing.id
+        && evidence.owner_generation == existing.owner_generation
+        && valid_id(&evidence.backend_ref)
+        && evidence.is_released
+        && evidence.enforcement != EnforcementStrength::LogicalFenceOnly;
+    if !has_valid_release {
         return LifecycleOutcome {
             state: state.clone(),
             effects: vec![],

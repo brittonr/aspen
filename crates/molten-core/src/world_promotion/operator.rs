@@ -44,7 +44,7 @@ pub fn validate_operator_authority(input: WorldOperatorAuthorityInput<'_>) -> Re
                 issues.push(WorldPromotionIssue::AuthorityHeadStale);
             }
         }
-        _ => issues.push(WorldPromotionIssue::AuthorityHeadStale),
+        Some(_) | None => issues.push(WorldPromotionIssue::AuthorityHeadStale),
     }
     let plan = input.plan;
     let reservation = input.reservation;
