@@ -141,7 +141,8 @@ fn operation(admitted: &crate::profile::Admitted, choice: &Choice) -> Result<Pla
     let weight =
         core::num::NonZeroU64::new(u64::from(profile.read_weight).saturating_add(u64::from(profile.write_weight)))
             .ok_or(PlanIssue::Bounds)?;
-    let final_start = profile.operations.saturating_sub(profile.endpoints.len() as u32);
+    let endpoint_count = u32::try_from(profile.endpoints.len()).map_err(|_| PlanIssue::Bounds)?;
+    let final_start = profile.operations.saturating_sub(endpoint_count);
     let final_index = choice.operation.checked_sub(final_start);
     let function = if final_index.is_some() || choice.function_draw % weight < u64::from(profile.read_weight) {
         Function::Read

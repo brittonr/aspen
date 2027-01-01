@@ -266,13 +266,10 @@ fn req_str(
 }
 
 fn req_u64(value: &molten_preserves_core::model::PackedValue, label: &'static str) -> Result<u64, MantleCoordError> {
-    match value {
-        molten_preserves_core::model::PackedValue::SignedInteger(integer) => integer
-            .to_i128()
-            .and_then(|num| u64::try_from(num).ok())
-            .ok_or(MantleCoordError::MalformedEnvelopePayload(label)),
-        _ => Err(MantleCoordError::MalformedEnvelopePayload(label)),
-    }
+    crate::packed::integer(value)
+        .and_then(|integer| integer.to_i128())
+        .and_then(|num| u64::try_from(num).ok())
+        .ok_or(MantleCoordError::MalformedEnvelopePayload(label))
 }
 
 fn req_str_seq(

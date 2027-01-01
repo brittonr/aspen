@@ -121,7 +121,20 @@ pub(super) fn replicate_dynamic_step(
     for follower in &mut followers {
         let Some(append) = leader_step.effects.iter().find_map(|eff| match eff {
             ReplicaEffect::Send { envelope } if envelope.to == follower.node_id => Some(envelope.clone()),
-            _ => None,
+            ReplicaEffect::Send { .. }
+            | ReplicaEffect::PersistHardState { .. }
+            | ReplicaEffect::PersistRebuildMarker { .. }
+            | ReplicaEffect::PersistEntries { .. }
+            | ReplicaEffect::FlushLog { .. }
+            | ReplicaEffect::PersistCommit { .. }
+            | ReplicaEffect::PersistSnapshot { .. }
+            | ReplicaEffect::ArmElectionTimer { .. }
+            | ReplicaEffect::ArmHeartbeatTimer
+            | ReplicaEffect::RestoreApplicationSnapshot { .. }
+            | ReplicaEffect::ApplyCommitted { .. }
+            | ReplicaEffect::ProposalOutcome { .. }
+            | ReplicaEffect::ReadOutcome { .. }
+            | ReplicaEffect::LifecycleChanged { .. } => None,
         }) else {
             continue;
         };

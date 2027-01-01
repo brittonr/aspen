@@ -63,7 +63,16 @@ pub(crate) fn is_record(value: &Value, label: &str, arity: u64) -> bool {
 pub(crate) fn as_sequence(value: &Value) -> Option<&[Value]> {
     match value {
         Value::Sequence(values) => Some(values),
-        _ => None,
+        Value::Boolean(_)
+        | Value::Double(_)
+        | Value::SignedInteger(_)
+        | Value::String(_)
+        | Value::ByteString(_)
+        | Value::Symbol(_)
+        | Value::Record(_)
+        | Value::Set(_)
+        | Value::Dictionary(_)
+        | Value::Embedded(_) => None,
     }
 }
 

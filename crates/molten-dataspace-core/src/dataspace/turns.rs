@@ -167,6 +167,18 @@ impl RuntimeState {
 fn staged_rollback(turn: &PendingTurn) -> Option<(String, String)> {
     turn.events.iter().find_map(|event| match event {
         RuntimeEvent::TurnRolledBack { actor, reason } => Some((actor.clone(), reason.clone())),
-        _ => None,
+        RuntimeEvent::MessageDelivered { .. }
+        | RuntimeEvent::ObserveRegistered { .. }
+        | RuntimeEvent::AssertionObserved { .. }
+        | RuntimeEvent::AssertionCommitted { .. }
+        | RuntimeEvent::AssertionRetracted { .. }
+        | RuntimeEvent::AssertionRetractionObserved { .. }
+        | RuntimeEvent::FacetCreated { .. }
+        | RuntimeEvent::FacetStopped { .. }
+        | RuntimeEvent::FacetStopHandlerRan { .. }
+        | RuntimeEvent::EffectRequest { .. }
+        | RuntimeEvent::EffectResponse { .. }
+        | RuntimeEvent::AdmissionDecision { .. }
+        | RuntimeEvent::TurnCommitted { .. } => None,
     })
 }

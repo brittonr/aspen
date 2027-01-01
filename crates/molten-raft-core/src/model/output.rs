@@ -48,6 +48,7 @@ impl ReadDisposition {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplicaEffect {
     PersistHardState {
         term: u64,

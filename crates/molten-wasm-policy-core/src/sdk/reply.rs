@@ -165,9 +165,21 @@ pub(super) fn expect_sequence<'a>(
     value: &'a molten_preserves_core::model::PackedValue,
     field: &str,
 ) -> Result<&'a [molten_preserves_core::model::PackedValue], super::EffectCodecError> {
+    type PackedValue = molten_preserves_core::model::PackedValue;
     match value {
-        molten_preserves_core::model::PackedValue::Sequence(items) => Ok(items),
-        _ => Err(super::EffectCodecError::InvalidEnvelope(alloc::format!("expected sequence for {field}"))),
+        PackedValue::Sequence(items) => Ok(items),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => {
+            Err(super::EffectCodecError::InvalidEnvelope(alloc::format!("expected sequence for {field}")))
+        }
     }
 }
 
@@ -175,9 +187,21 @@ pub(super) fn expect_string<'a>(
     value: &'a molten_preserves_core::model::PackedValue,
     field: &str,
 ) -> Result<&'a str, super::EffectCodecError> {
+    type PackedValue = molten_preserves_core::model::PackedValue;
     match value {
-        molten_preserves_core::model::PackedValue::String(s) => Ok(s.as_str()),
-        _ => Err(super::EffectCodecError::InvalidEnvelope(alloc::format!("expected string for {field}"))),
+        PackedValue::String(s) => Ok(s.as_str()),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Sequence(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => {
+            Err(super::EffectCodecError::InvalidEnvelope(alloc::format!("expected string for {field}")))
+        }
     }
 }
 
@@ -185,9 +209,21 @@ pub(super) fn expect_bytes<'a>(
     value: &'a molten_preserves_core::model::PackedValue,
     field: &str,
 ) -> Result<&'a [u8], super::EffectCodecError> {
+    type PackedValue = molten_preserves_core::model::PackedValue;
     match value {
-        molten_preserves_core::model::PackedValue::ByteString(b) => Ok(b.as_slice()),
-        _ => Err(super::EffectCodecError::InvalidEnvelope(alloc::format!("expected byte string for {field}"))),
+        PackedValue::ByteString(b) => Ok(b.as_slice()),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Sequence(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => {
+            Err(super::EffectCodecError::InvalidEnvelope(alloc::format!("expected byte string for {field}")))
+        }
     }
 }
 
@@ -195,8 +231,9 @@ pub(super) fn expect_u64(
     value: &molten_preserves_core::model::PackedValue,
     field: &str,
 ) -> Result<u64, super::EffectCodecError> {
+    type PackedValue = molten_preserves_core::model::PackedValue;
     match value {
-        molten_preserves_core::model::PackedValue::SignedInteger(n) => {
+        PackedValue::SignedInteger(n) => {
             let signed = n.to_i128().ok_or_else(|| {
                 super::EffectCodecError::InvalidEnvelope(alloc::format!("integer overflow for {field}"))
             })?;
@@ -204,7 +241,18 @@ pub(super) fn expect_u64(
                 super::EffectCodecError::InvalidEnvelope(alloc::format!("expected non-negative u64 for {field}"))
             })
         }
-        _ => Err(super::EffectCodecError::InvalidEnvelope(alloc::format!("expected integer for {field}"))),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Sequence(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => {
+            Err(super::EffectCodecError::InvalidEnvelope(alloc::format!("expected integer for {field}")))
+        }
     }
 }
 

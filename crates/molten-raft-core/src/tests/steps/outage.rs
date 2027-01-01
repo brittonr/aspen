@@ -46,7 +46,20 @@ fn read_disposition(effects: &[ReplicaEffect], label: &str) -> Option<ReadDispos
             disposition,
             ..
         } if *outcome_ref == request_ref => Some(*disposition),
-        _ => None,
+        ReplicaEffect::ReadOutcome { .. }
+        | ReplicaEffect::PersistHardState { .. }
+        | ReplicaEffect::PersistRebuildMarker { .. }
+        | ReplicaEffect::PersistEntries { .. }
+        | ReplicaEffect::FlushLog { .. }
+        | ReplicaEffect::PersistCommit { .. }
+        | ReplicaEffect::PersistSnapshot { .. }
+        | ReplicaEffect::Send { .. }
+        | ReplicaEffect::ArmElectionTimer { .. }
+        | ReplicaEffect::ArmHeartbeatTimer
+        | ReplicaEffect::RestoreApplicationSnapshot { .. }
+        | ReplicaEffect::ApplyCommitted { .. }
+        | ReplicaEffect::ProposalOutcome { .. }
+        | ReplicaEffect::LifecycleChanged { .. } => None,
     })
 }
 

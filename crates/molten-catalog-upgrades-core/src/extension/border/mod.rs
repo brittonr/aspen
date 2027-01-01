@@ -57,7 +57,16 @@ impl Judge {
     fn items<'a>(&self, value: &'a PackedValue, label: &str) -> Result<&'a [PackedValue]> {
         match value {
             PackedValue::Sequence(items) => Ok(items),
-            _ => Err(self.deny_field(label, "sequence")),
+            PackedValue::Boolean(_)
+            | PackedValue::Double(_)
+            | PackedValue::SignedInteger(_)
+            | PackedValue::String(_)
+            | PackedValue::ByteString(_)
+            | PackedValue::Symbol(_)
+            | PackedValue::Record(_)
+            | PackedValue::Set(_)
+            | PackedValue::Dictionary(_)
+            | PackedValue::Embedded(_) => Err(self.deny_field(label, "sequence")),
         }
     }
 

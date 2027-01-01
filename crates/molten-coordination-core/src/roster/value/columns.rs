@@ -76,9 +76,19 @@ pub(crate) fn record_bool(
     value: &molten_preserves_core::model::PackedValue,
     label: &'static str,
 ) -> super::denial::Result<bool> {
+    type PackedValue = molten_preserves_core::model::PackedValue;
     match single_field(value, label)? {
-        molten_preserves_core::model::PackedValue::Boolean(flag) => Ok(*flag),
-        _ => Err(super::denial::RegistryError::ExpectedBool { field: label }),
+        PackedValue::Boolean(flag) => Ok(*flag),
+        PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Sequence(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => Err(super::denial::RegistryError::ExpectedBool { field: label }),
     }
 }
 
@@ -119,9 +129,19 @@ pub(crate) fn field_sequence<'a>(
     value: &'a molten_preserves_core::model::PackedValue,
     label: &'static str,
 ) -> super::denial::Result<&'a [molten_preserves_core::model::PackedValue]> {
+    type PackedValue = molten_preserves_core::model::PackedValue;
     match single_field(value, label)? {
-        molten_preserves_core::model::PackedValue::Sequence(items) => Ok(items),
-        _ => Err(super::denial::RegistryError::ExpectedSequence { field: label }),
+        PackedValue::Sequence(items) => Ok(items),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => Err(super::denial::RegistryError::ExpectedSequence { field: label }),
     }
 }
 

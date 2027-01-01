@@ -40,7 +40,16 @@ pub(super) fn record_ref(value: &PackedValue, label: &str, field: &'static str) 
 pub(super) fn record_bool(value: &PackedValue, label: &str, field: &'static str) -> Result<bool> {
     match single_record_field(value, label)? {
         PackedValue::Boolean(flag) => Ok(*flag),
-        _ => Err(RecordError::ExpectedBoolean { field }.into()),
+        PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Sequence(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => Err(RecordError::ExpectedBoolean { field }.into()),
     }
 }
 

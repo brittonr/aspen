@@ -82,14 +82,32 @@ impl PackedValue {
     pub fn as_str(&self) -> Option<&str> {
         match self {
             Self::String(text) => Some(text),
-            _ => None,
+            Self::Boolean(_)
+            | Self::Double(_)
+            | Self::SignedInteger(_)
+            | Self::ByteString(_)
+            | Self::Symbol(_)
+            | Self::Record(_)
+            | Self::Sequence(_)
+            | Self::Set(_)
+            | Self::Dictionary(_)
+            | Self::Embedded(_) => None,
         }
     }
 
     pub fn as_symbol(&self) -> Option<&str> {
         match self {
             Self::Symbol(name) => Some(name),
-            _ => None,
+            Self::Boolean(_)
+            | Self::Double(_)
+            | Self::SignedInteger(_)
+            | Self::String(_)
+            | Self::ByteString(_)
+            | Self::Record(_)
+            | Self::Sequence(_)
+            | Self::Set(_)
+            | Self::Dictionary(_)
+            | Self::Embedded(_) => None,
         }
     }
 

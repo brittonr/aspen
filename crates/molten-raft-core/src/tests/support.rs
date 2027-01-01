@@ -230,7 +230,20 @@ pub fn sent_envelope_to(transition: &ReplicaTransition, recipient: &str) -> Repl
         .iter()
         .find_map(|effect| match effect {
             ReplicaEffect::Send { envelope } if envelope.to == recipient => Some(envelope.clone()),
-            _ => None,
+            ReplicaEffect::Send { .. }
+            | ReplicaEffect::PersistHardState { .. }
+            | ReplicaEffect::PersistRebuildMarker { .. }
+            | ReplicaEffect::PersistEntries { .. }
+            | ReplicaEffect::FlushLog { .. }
+            | ReplicaEffect::PersistCommit { .. }
+            | ReplicaEffect::PersistSnapshot { .. }
+            | ReplicaEffect::ArmElectionTimer { .. }
+            | ReplicaEffect::ArmHeartbeatTimer
+            | ReplicaEffect::RestoreApplicationSnapshot { .. }
+            | ReplicaEffect::ApplyCommitted { .. }
+            | ReplicaEffect::ProposalOutcome { .. }
+            | ReplicaEffect::ReadOutcome { .. }
+            | ReplicaEffect::LifecycleChanged { .. } => None,
         })
         .expect("sent Raft envelope")
 }

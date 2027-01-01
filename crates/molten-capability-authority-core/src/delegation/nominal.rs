@@ -53,48 +53,57 @@ pub struct HistoricalWireDto {
     pub current_authority: bool,
 }
 
+macro_rules! admit_role {
+    ($role:ident, $value:expr) => {{
+        admit_reference(ReferenceRole::$role, $value).map(|admitted| match admitted {
+            AdmittedReference::$role(value) => value,
+            _ => unreachable!("admit_reference returned mismatched role variant"),
+        })
+    }};
+}
+
 // r[impl molten.authority.nominal_references.wire_boundary.valid]
 // r[impl molten.authority.nominal_references.wire_boundary.invalid]
 pub fn admit_authority_wire(wire: &AuthorityWireDto) -> Result<AuthorityReferenceSet, ReferenceError> {
     Ok(AuthorityReferenceSet {
-        holder: PrincipalRef::new(wire.holder.clone())?,
-        session: SessionRef::new(wire.session.clone())?,
-        context: AuthorityContextRef::new(wire.context.clone())?,
-        delegation: DelegationRef::new(wire.delegation.clone())?,
-        revocation: RevocationRef::new(wire.revocation.clone())?,
-        key: KeyRef::new(wire.key.clone())?,
-        policy: PolicyRef::new(wire.policy.clone())?,
-        resource: ResourceRef::new(wire.resource.clone())?,
-        evidence: EvidenceRef::new(wire.evidence.clone())?,
+        holder: admit_role!(Principal, &wire.holder)?,
+        session: admit_role!(Session, &wire.session)?,
+        context: admit_role!(AuthorityContext, &wire.context)?,
+        delegation: admit_role!(Delegation, &wire.delegation)?,
+        revocation: admit_role!(Revocation, &wire.revocation)?,
+        key: admit_role!(Key, &wire.key)?,
+        policy: admit_role!(Policy, &wire.policy)?,
+        resource: admit_role!(Resource, &wire.resource)?,
+        evidence: admit_role!(Evidence, &wire.evidence)?,
     })
 }
 
 pub fn admit_execution_wire(wire: &ExecutionWireDto) -> Result<ExecutionReferenceSet, ReferenceError> {
     Ok(ExecutionReferenceSet {
-        node: NodeRef::new(wire.node.clone())?,
-        actor: ActorRef::new(wire.actor.clone())?,
-        service: ServiceRef::new(wire.service.clone())?,
-        session: SessionRef::new(wire.session.clone())?,
-        operation: OperationRef::new(wire.operation.clone())?,
-        resource: ResourceRef::new(wire.resource.clone())?,
+        node: admit_role!(Node, &wire.node)?,
+        actor: admit_role!(Actor, &wire.actor)?,
+        service: admit_role!(Service, &wire.service)?,
+        session: admit_role!(Session, &wire.session)?,
+        operation: admit_role!(Operation, &wire.operation)?,
+        resource: admit_role!(Resource, &wire.resource)?,
     })
 }
 
 pub fn admit_artifact_wire(wire: &ArtifactWireDto) -> Result<ArtifactReferenceSet, ReferenceError> {
     Ok(ArtifactReferenceSet {
-        artifact: ArtifactRef::new(wire.artifact.clone())?,
-        evidence: EvidenceRef::new(wire.evidence.clone())?,
-        operation: OperationRef::new(wire.operation.clone())?,
-        receipt: ReceiptRef::new(wire.receipt.clone())?,
+        artifact: admit_role!(Artifact, &wire.artifact)?,
+        evidence: admit_role!(Evidence, &wire.evidence)?,
+        operation: admit_role!(Operation, &wire.operation)?,
+        receipt: admit_role!(Receipt, &wire.receipt)?,
     })
 }
 
 // r[impl molten.authority.nominal_references.evidence_core.replay]
 pub fn admit_historical_wire(wire: &HistoricalWireDto) -> Result<HistoricalReferenceSet, ReferenceError> {
     Ok(HistoricalReferenceSet {
-        artifact: ArtifactRef::new(wire.artifact.clone())?,
-        evidence: EvidenceRef::new(wire.evidence.clone())?,
-        receipt: ReceiptRef::new(wire.receipt.clone())?,
+        artifact: admit_role!(Artifact, &wire.artifact)?,
+        evidence: admit_role!(Evidence, &wire.evidence)?,
+        receipt: admit_role!(Receipt, &wire.receipt)?,
         current_authority: wire.current_authority,
     })
 }
@@ -153,13 +162,13 @@ pub struct AdmittedCurrentnessRequest {
 
 pub fn admit_context_refs<V>(context: &super::Context<V>) -> crate::denial::Result<AdmittedContextRefs> {
     Ok(AdmittedContextRefs {
-        context: AuthorityContextRef::new(context.context_ref.clone()).map_err(reference_error)?,
-        subject: PrincipalRef::new(context.subject_ref.clone()).map_err(reference_error)?,
-        delegations: admit_many(&context.delegation_refs, |value| DelegationRef::new(value))?,
-        revocations: admit_many(&context.revocation_refs, |value| RevocationRef::new(value))?,
-        keys: admit_many(&context.key_refs, |value| KeyRef::new(value))?,
-        policies: admit_many(&context.policy_refs, |value| PolicyRef::new(value))?,
-        evidence: admit_many(&context.evidence_refs, |value| EvidenceRef::new(value))?,
+        context: admit_role!(AuthorityContext, &context.context_ref).map_err(reference_error)?,
+        subject: admit_role!(Principal, &context.subject_ref).map_err(reference_error)?,
+        delegations: admit_many(&context.delegation_refs, |value| admit_role!(Delegation, value))?,
+        revocations: admit_many(&context.revocation_refs, |value| admit_role!(Revocation, value))?,
+        keys: admit_many(&context.key_refs, |value| admit_role!(Key, value))?,
+        policies: admit_many(&context.policy_refs, |value| admit_role!(Policy, value))?,
+        evidence: admit_many(&context.evidence_refs, |value| admit_role!(Evidence, value))?,
     })
 }
 
@@ -169,9 +178,9 @@ pub fn admit_currentness_request(
     current_key_refs: &[String],
 ) -> crate::denial::Result<AdmittedCurrentnessRequest> {
     Ok(AdmittedCurrentnessRequest {
-        principal: PrincipalRef::new(requested_principal_ref).map_err(reference_error)?,
-        operation: OperationRef::new(requested_operation).map_err(reference_error)?,
-        current_keys: admit_many(current_key_refs, |value| KeyRef::new(value))?,
+        principal: admit_role!(Principal, requested_principal_ref).map_err(reference_error)?,
+        operation: admit_role!(Operation, requested_operation).map_err(reference_error)?,
+        current_keys: admit_many(current_key_refs, |value| admit_role!(Key, value))?,
     })
 }
 

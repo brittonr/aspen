@@ -166,11 +166,8 @@ fn req_u64(
     value: &molten_preserves_core::model::PackedValue,
     label: &'static str,
 ) -> Result<u64, super::RisingTideError> {
-    match value {
-        molten_preserves_core::model::PackedValue::SignedInteger(integer) => integer
-            .to_i128()
-            .and_then(|num| u64::try_from(num).ok())
-            .ok_or_else(|| super::RisingTideError::ParseError(alloc::format!("expected u64 for {label}"))),
-        _ => Err(super::RisingTideError::ParseError(alloc::format!("expected u64 for {label}"))),
-    }
+    crate::packed::integer(value)
+        .and_then(|integer| integer.to_i128())
+        .and_then(|num| u64::try_from(num).ok())
+        .ok_or_else(|| super::RisingTideError::ParseError(alloc::format!("expected u64 for {label}")))
 }

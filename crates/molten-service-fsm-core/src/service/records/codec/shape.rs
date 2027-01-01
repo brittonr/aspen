@@ -45,7 +45,16 @@ pub(super) fn parse_string_sequence(value: &PackedValue, label: &str) -> Result<
 fn field_sequence<'a>(value: &'a PackedValue, label: &str) -> Result<&'a [PackedValue]> {
     match single_field(value, label)? {
         PackedValue::Sequence(values) => Ok(values),
-        _ => Err(denied(format!("expected sequence for {label}"))),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => Err(denied(format!("expected sequence for {label}"))),
     }
 }
 

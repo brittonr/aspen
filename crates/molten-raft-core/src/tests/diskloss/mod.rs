@@ -63,7 +63,19 @@ fn rebuild_scenario(voters: StaticVoterCount) {
     let retry = cohort.timeout(WIPED);
     let queried = retry.effects.iter().filter_map(|effect| match effect {
         ReplicaEffect::Send { envelope } => Some(envelope.to.as_str()),
-        _ => None,
+        ReplicaEffect::PersistHardState { .. }
+        | ReplicaEffect::PersistRebuildMarker { .. }
+        | ReplicaEffect::PersistEntries { .. }
+        | ReplicaEffect::FlushLog { .. }
+        | ReplicaEffect::PersistCommit { .. }
+        | ReplicaEffect::PersistSnapshot { .. }
+        | ReplicaEffect::ArmElectionTimer { .. }
+        | ReplicaEffect::ArmHeartbeatTimer
+        | ReplicaEffect::RestoreApplicationSnapshot { .. }
+        | ReplicaEffect::ApplyCommitted { .. }
+        | ReplicaEffect::ProposalOutcome { .. }
+        | ReplicaEffect::ReadOutcome { .. }
+        | ReplicaEffect::LifecycleChanged { .. } => None,
     });
     assert_eq!(queried.collect::<Vec<_>>(), vec![straggler], "only the unreported peer is queried again");
     cohort.settle();

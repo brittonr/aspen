@@ -228,9 +228,19 @@ fn req_byte_vec(
     value: &molten_preserves_core::model::PackedValue,
     field: &'static str,
 ) -> Result<alloc::vec::Vec<u8>, super::fault::NobleAdmitError> {
+    type PackedValue = molten_preserves_core::model::PackedValue;
     match value {
-        molten_preserves_core::model::PackedValue::ByteString(bytes) => Ok(bytes.clone()),
-        _ => Err(super::fault::NobleAdmitError::MalformedClaim(field)),
+        PackedValue::ByteString(bytes) => Ok(bytes.clone()),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Sequence(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => Err(super::fault::NobleAdmitError::MalformedClaim(field)),
     }
 }
 

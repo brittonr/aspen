@@ -46,7 +46,18 @@ pub fn stale_timer_event(state: &ReplicaState, event: &ReplicaEvent) -> Option<S
         ReplicaEvent::HeartbeatTimeout if state.role != ReplicaRole::Leader => {
             Some(StaleTimerEvent::HeartbeatAtNonLeader)
         }
-        _ => None,
+        ReplicaEvent::HeartbeatTimeout
+        | ReplicaEvent::Message { .. }
+        | ReplicaEvent::Propose { .. }
+        | ReplicaEvent::Read { .. }
+        | ReplicaEvent::CreateSnapshot { .. }
+        | ReplicaEvent::BeginDrain
+        | ReplicaEvent::Stop
+        | ReplicaEvent::LeaderContactLapsed
+        | ReplicaEvent::TransferLeadership { .. }
+        | ReplicaEvent::ProposeConfigChange { .. }
+        | ReplicaEvent::DynamicMessage { .. }
+        | ReplicaEvent::AdvanceRebuildConfig { .. } => None,
     }
 }
 

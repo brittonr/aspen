@@ -38,10 +38,7 @@ pub(super) fn determinism_retraction_notices(events: &[RuntimeEvent]) -> Vec<&Ru
 pub(super) fn determinism_committed_actor(events: &[RuntimeEvent]) -> String {
     events
         .iter()
-        .find_map(|event| match event {
-            RuntimeEvent::TurnCommitted { actor, .. } => Some(actor.clone()),
-            _ => None,
-        })
+        .find_map(|event| event.causal_turn_entry().map(|entry| entry.actor))
         .expect("the committed turn record")
 }
 

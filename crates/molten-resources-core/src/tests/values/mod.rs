@@ -43,10 +43,22 @@ fn consume(grant_value: &PackedValue, amount: u64, logical_time: u64, is_revoked
 
 /// Whether `value` holds a string equal to `needle` anywhere in its tree.
 fn contains_string(value: &PackedValue, needle: &str) -> bool {
-    match value {
-        PackedValue::String(text) => text == needle,
-        PackedValue::Record(record) => record.fields.iter().any(|field| contains_string(field, needle)),
-        PackedValue::Sequence(items) => items.iter().any(|item| contains_string(item, needle)),
-        _ => false,
+    let mut stack = vec![value];
+    while let Some(current) = stack.pop() {
+        match current {
+            PackedValue::String(text) if text == needle => return true,
+            PackedValue::Record(record) => stack.extend(record.fields.iter()),
+            PackedValue::Sequence(items) => stack.extend(items.iter()),
+            PackedValue::String(_)
+            | PackedValue::Boolean(_)
+            | PackedValue::Double(_)
+            | PackedValue::SignedInteger(_)
+            | PackedValue::ByteString(_)
+            | PackedValue::Symbol(_)
+            | PackedValue::Set(_)
+            | PackedValue::Dictionary(_)
+            | PackedValue::Embedded(_) => {}
+        }
     }
+    false
 }

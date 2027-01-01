@@ -179,12 +179,6 @@ fn matches_filter<V>(summary: &crate::inventory::Summary<V>, filter: &Filter, pu
         }
         Filter::DependencyRef(value_ref) => summary.dependency_refs.contains(value_ref),
         Filter::DependentRef(value_ref) => summary.dependent_refs.contains(value_ref),
-        _ => matches_text_filter(filter, public_text),
-    }
-}
-
-fn matches_text_filter(filter: &Filter, public_text: &str) -> bool {
-    match filter {
         Filter::ReceiptOperation(operation) => receipt_label_matches(public_text, "operation", operation),
         Filter::ReceiptDecision(decision) => receipt_label_matches(public_text, "decision", decision),
         Filter::TranscriptStatus(status) => public_text.contains(&format!("transcript-status:{status}")),
@@ -193,7 +187,6 @@ fn matches_text_filter(filter: &Filter, public_text: &str) -> bool {
         Filter::StructuralFingerprint(value_ref) | Filter::CapabilityRef(value_ref) => {
             public_text.contains(value_ref.as_str())
         }
-        _ => false,
     }
 }
 

@@ -21,37 +21,87 @@ fn ref_for(label: &str) -> String {
 
 /// Whether any string inside `value` contains `needle`.
 fn contains_text(value: &PackedValue, needle: &str) -> bool {
-    match value {
-        PackedValue::String(text) => text.contains(needle),
-        PackedValue::Record(inner) => inner.fields.iter().any(|field| contains_text(field, needle)),
-        PackedValue::Sequence(items) => items.iter().any(|item| contains_text(item, needle)),
-        _ => false,
+    let mut stack = vec![value];
+    while let Some(current) = stack.pop() {
+        match current {
+            PackedValue::String(text) if text.contains(needle) => return true,
+            PackedValue::Record(inner) => stack.extend(inner.fields.iter()),
+            PackedValue::Sequence(items) => stack.extend(items.iter()),
+            PackedValue::String(_)
+            | PackedValue::Boolean(_)
+            | PackedValue::Double(_)
+            | PackedValue::SignedInteger(_)
+            | PackedValue::ByteString(_)
+            | PackedValue::Symbol(_)
+            | PackedValue::Set(_)
+            | PackedValue::Dictionary(_)
+            | PackedValue::Embedded(_) => {}
+        }
     }
+    false
+}
+
+#[octet::sealed_enum]
+enum ReplaceFrame<'a> {
+    Visit(&'a PackedValue),
+    Record { label: &'a PackedValue, count: usize },
+    Sequence { count: usize },
 }
 
 /// `value` with its first (pre-order) subtree equal to `from` replaced by `to`.
 fn replace_first(value: &PackedValue, from: &PackedValue, to: &PackedValue) -> PackedValue {
     let mut is_done = false;
-    let replaced = replace(value, from, to, &mut is_done);
-    assert!(is_done, "no {from:?} in {value:?}");
-    replaced
-}
-
-fn replace(value: &PackedValue, from: &PackedValue, to: &PackedValue, is_done: &mut bool) -> PackedValue {
-    if !*is_done && value == from {
-        *is_done = true;
-        return to.clone();
-    }
-    match value {
-        PackedValue::Record(inner) => PackedValue::record(
-            (*inner.label).clone(),
-            inner.fields.iter().map(|field| replace(field, from, to, is_done)).collect(),
-        ),
-        PackedValue::Sequence(items) => {
-            PackedValue::Sequence(items.iter().map(|item| replace(item, from, to, is_done)).collect())
+    let mut frames = vec![ReplaceFrame::Visit(value)];
+    let mut results: Vec<PackedValue> = Vec::new();
+    while let Some(frame) = frames.pop() {
+        match frame {
+            ReplaceFrame::Visit(current) => {
+                if !is_done && current == from {
+                    is_done = true;
+                    results.push(to.clone());
+                    continue;
+                }
+                match current {
+                    PackedValue::Record(inner) => {
+                        frames.push(ReplaceFrame::Record {
+                            label: &inner.label,
+                            count: inner.fields.len(),
+                        });
+                        for field in inner.fields.iter().rev() {
+                            frames.push(ReplaceFrame::Visit(field));
+                        }
+                    }
+                    PackedValue::Sequence(items) => {
+                        frames.push(ReplaceFrame::Sequence { count: items.len() });
+                        for item in items.iter().rev() {
+                            frames.push(ReplaceFrame::Visit(item));
+                        }
+                    }
+                    PackedValue::Boolean(_)
+                    | PackedValue::Double(_)
+                    | PackedValue::SignedInteger(_)
+                    | PackedValue::String(_)
+                    | PackedValue::ByteString(_)
+                    | PackedValue::Symbol(_)
+                    | PackedValue::Set(_)
+                    | PackedValue::Dictionary(_)
+                    | PackedValue::Embedded(_) => results.push(current.clone()),
+                }
+            }
+            ReplaceFrame::Record { label, count } => {
+                let start = results.len().saturating_sub(count);
+                let fields = results.split_off(start);
+                results.push(PackedValue::record(label.clone(), fields));
+            }
+            ReplaceFrame::Sequence { count } => {
+                let start = results.len().saturating_sub(count);
+                let items = results.split_off(start);
+                results.push(PackedValue::Sequence(items));
+            }
         }
-        other => other.clone(),
     }
+    assert!(is_done, "no {from:?} in {value:?}");
+    results.pop().expect("replaced root value")
 }
 
 /// The fields of a record.

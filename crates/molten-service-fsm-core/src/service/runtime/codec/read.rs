@@ -58,7 +58,16 @@ fn field_sequence<'a>(value: &'a PackedValue, label: &str) -> Result<&'a [Packed
     let fields = simple_record(value, label, 1)?;
     match &fields[0] {
         PackedValue::Sequence(values) => Ok(values),
-        _ => Err(denial(format!("expected sequence for {label}"))),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => Err(denial(format!("expected sequence for {label}"))),
     }
 }
 

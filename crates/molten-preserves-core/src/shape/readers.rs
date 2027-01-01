@@ -63,7 +63,16 @@ pub fn optional_content_ref_string(value: &PackedValue, field: &str) -> Result<O
 pub fn required_sequence_field<'a>(value: &'a PackedValue, field: &str) -> Result<&'a [PackedValue], ViewError> {
     match value {
         PackedValue::Sequence(items) => Ok(items),
-        _ => Err(ViewError::ExpectedSequence {
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => Err(ViewError::ExpectedSequence {
             field: field.to_owned(),
         }),
     }

@@ -17,6 +17,7 @@ pub mod gauge;
 type Policy = course::AdaptivePolicy;
 type Window = gauge::TelemetryWindow;
 type Check = fn(&Policy, &Window) -> Option<RouteDecision>;
+type Obs = gauge::Observation;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RouteChoice {
@@ -118,37 +119,37 @@ fn at_least(count: usize, minimum: u32) -> bool {
 
 fn health_of(observation: &gauge::Observation) -> Option<bool> {
     match observation {
-        gauge::Observation::FastHealth { healthy } => Some(*healthy),
-        _ => None,
+        Obs::FastHealth { healthy } => Some(*healthy),
+        Obs::Resource { .. } | Obs::BaseLatency { .. } | Obs::FastAttempt { .. } => None,
     }
 }
 
 /// `(inflight fast attempts, fast resource use in permille)`.
 fn resource_of(observation: &gauge::Observation) -> Option<(u32, u32)> {
     match observation {
-        gauge::Observation::Resource {
+        Obs::Resource {
             inflight_fast_attempts,
             fast_resource_permille,
         } => Some((*inflight_fast_attempts, *fast_resource_permille)),
-        _ => None,
+        Obs::FastHealth { .. } | Obs::BaseLatency { .. } | Obs::FastAttempt { .. } => None,
     }
 }
 
 fn base_latency_of(observation: &gauge::Observation) -> Option<u64> {
     match observation {
-        gauge::Observation::BaseLatency { latency_ticks } => Some(*latency_ticks),
-        _ => None,
+        Obs::BaseLatency { latency_ticks } => Some(*latency_ticks),
+        Obs::FastHealth { .. } | Obs::Resource { .. } | Obs::FastAttempt { .. } => None,
     }
 }
 
 fn fast_of(observation: &gauge::Observation) -> Option<(u64, gauge::FastOutcome, gauge::AttemptPurpose)> {
     match observation {
-        gauge::Observation::FastAttempt {
+        Obs::FastAttempt {
             latency_ticks,
             outcome,
             purpose,
         } => Some((*latency_ticks, *outcome, *purpose)),
-        _ => None,
+        Obs::FastHealth { .. } | Obs::Resource { .. } | Obs::BaseLatency { .. } => None,
     }
 }
 

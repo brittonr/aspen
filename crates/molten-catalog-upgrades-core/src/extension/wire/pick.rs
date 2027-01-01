@@ -15,7 +15,17 @@ use crate::prelude::*;
 pub(crate) fn record_any<'a>(value: &'a PackedValue, label: &str) -> Result<&'a [PackedValue]> {
     match value {
         PackedValue::Record(record) if record.label.as_symbol() == Some(label) => Ok(&record.fields),
-        _ => Err(KernelError::invalid_harness(format!("expected <{label} ...>"))),
+        PackedValue::Record(_)
+        | PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Sequence(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => Err(KernelError::invalid_harness(format!("expected <{label} ...>"))),
     }
 }
 

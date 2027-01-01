@@ -23,9 +23,33 @@ fn read_probes(transition: &ReplicaTransition) -> Vec<(String, String)> {
         .filter_map(|effect| match effect {
             ReplicaEffect::Send { envelope } => match &envelope.message {
                 Message::ReadProbe { request_ref, .. } => Some((envelope.to.clone(), request_ref.clone())),
-                _ => None,
+                Message::RecoveryQuery { .. }
+                | Message::RecoveryReport { .. }
+                | Message::RequestVote { .. }
+                | Message::VoteResponse { .. }
+                | Message::PreVote { .. }
+                | Message::PreVoteResponse { .. }
+                | Message::AppendEntries { .. }
+                | Message::AppendResponse { .. }
+                | Message::ReadAcknowledgement { .. }
+                | Message::InstallSnapshot { .. }
+                | Message::SnapshotResponse { .. }
+                | Message::RebuildRequired { .. }
+                | Message::TimeoutNow { .. } => None,
             },
-            _ => None,
+            ReplicaEffect::PersistHardState { .. }
+            | ReplicaEffect::PersistRebuildMarker { .. }
+            | ReplicaEffect::PersistEntries { .. }
+            | ReplicaEffect::FlushLog { .. }
+            | ReplicaEffect::PersistCommit { .. }
+            | ReplicaEffect::PersistSnapshot { .. }
+            | ReplicaEffect::ArmElectionTimer { .. }
+            | ReplicaEffect::ArmHeartbeatTimer
+            | ReplicaEffect::RestoreApplicationSnapshot { .. }
+            | ReplicaEffect::ApplyCommitted { .. }
+            | ReplicaEffect::ProposalOutcome { .. }
+            | ReplicaEffect::ReadOutcome { .. }
+            | ReplicaEffect::LifecycleChanged { .. } => None,
         })
         .collect()
 }
@@ -40,7 +64,20 @@ fn read_probe_to(transition: &ReplicaTransition, recipient: &str) -> ReplicaMess
             {
                 Some(envelope.clone())
             }
-            _ => None,
+            ReplicaEffect::Send { .. }
+            | ReplicaEffect::PersistHardState { .. }
+            | ReplicaEffect::PersistRebuildMarker { .. }
+            | ReplicaEffect::PersistEntries { .. }
+            | ReplicaEffect::FlushLog { .. }
+            | ReplicaEffect::PersistCommit { .. }
+            | ReplicaEffect::PersistSnapshot { .. }
+            | ReplicaEffect::ArmElectionTimer { .. }
+            | ReplicaEffect::ArmHeartbeatTimer
+            | ReplicaEffect::RestoreApplicationSnapshot { .. }
+            | ReplicaEffect::ApplyCommitted { .. }
+            | ReplicaEffect::ProposalOutcome { .. }
+            | ReplicaEffect::ReadOutcome { .. }
+            | ReplicaEffect::LifecycleChanged { .. } => None,
         })
         .expect("sent ReadProbe")
 }
@@ -52,7 +89,20 @@ fn read_disposition(transition: &ReplicaTransition, request_ref: &str) -> Option
             disposition,
             ..
         } if outcome_ref == request_ref => Some(*disposition),
-        _ => None,
+        ReplicaEffect::ReadOutcome { .. }
+        | ReplicaEffect::PersistHardState { .. }
+        | ReplicaEffect::PersistRebuildMarker { .. }
+        | ReplicaEffect::PersistEntries { .. }
+        | ReplicaEffect::FlushLog { .. }
+        | ReplicaEffect::PersistCommit { .. }
+        | ReplicaEffect::PersistSnapshot { .. }
+        | ReplicaEffect::Send { .. }
+        | ReplicaEffect::ArmElectionTimer { .. }
+        | ReplicaEffect::ArmHeartbeatTimer
+        | ReplicaEffect::RestoreApplicationSnapshot { .. }
+        | ReplicaEffect::ApplyCommitted { .. }
+        | ReplicaEffect::ProposalOutcome { .. }
+        | ReplicaEffect::LifecycleChanged { .. } => None,
     })
 }
 

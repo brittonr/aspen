@@ -41,7 +41,16 @@ pub(crate) fn required_u64(value: &PackedValue, field: &str) -> Result<u64> {
 pub(crate) fn required_bool(value: &PackedValue, field: &str) -> Result<bool> {
     match value {
         PackedValue::Boolean(value) => Ok(*value),
-        _ => Err(KernelError::invalid_harness(format!("expected bool for {field}"))),
+        PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Sequence(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => Err(KernelError::invalid_harness(format!("expected bool for {field}"))),
     }
 }
 

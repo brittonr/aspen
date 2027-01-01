@@ -45,9 +45,19 @@ fn read_seq<'a>(
     value: &'a molten_preserves_core::model::PackedValue,
     field: &str,
 ) -> Result<&'a [molten_preserves_core::model::PackedValue], super::super::fault::ReplicatedCoordinationError> {
+    type PackedValue = molten_preserves_core::model::PackedValue;
     match value {
-        molten_preserves_core::model::PackedValue::Sequence(items) => Ok(items.as_slice()),
-        _ => Err(super::super::fault::ReplicatedCoordinationError::SnapshotDecode(format!(
+        PackedValue::Sequence(items) => Ok(items.as_slice()),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => Err(super::super::fault::ReplicatedCoordinationError::SnapshotDecode(format!(
             "expected sequence for {field}"
         ))),
     }

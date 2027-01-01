@@ -174,7 +174,19 @@ fn suffix_decision(plan: &MessagePlan<'_>) -> molten_core::consensus_recovery::E
 fn suffix_retention(plan: &MessagePlan<'_>) -> Option<bool> {
     plan.effects.iter().find_map(|effect| match effect {
         ReplicaEffect::PersistSnapshot { is_suffix_retained, .. } => Some(*is_suffix_retained),
-        _ => None,
+        ReplicaEffect::PersistHardState { .. }
+        | ReplicaEffect::PersistRebuildMarker { .. }
+        | ReplicaEffect::PersistEntries { .. }
+        | ReplicaEffect::FlushLog { .. }
+        | ReplicaEffect::PersistCommit { .. }
+        | ReplicaEffect::Send { .. }
+        | ReplicaEffect::ArmElectionTimer { .. }
+        | ReplicaEffect::ArmHeartbeatTimer
+        | ReplicaEffect::RestoreApplicationSnapshot { .. }
+        | ReplicaEffect::ApplyCommitted { .. }
+        | ReplicaEffect::ProposalOutcome { .. }
+        | ReplicaEffect::ReadOutcome { .. }
+        | ReplicaEffect::LifecycleChanged { .. } => None,
     })
 }
 

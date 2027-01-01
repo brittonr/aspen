@@ -25,7 +25,19 @@ fn sent(transition: &ReplicaTransition) -> Vec<&Message> {
         .iter()
         .filter_map(|effect| match effect {
             ReplicaEffect::Send { envelope } => Some(&envelope.message),
-            _ => None,
+            ReplicaEffect::PersistHardState { .. }
+            | ReplicaEffect::PersistRebuildMarker { .. }
+            | ReplicaEffect::PersistEntries { .. }
+            | ReplicaEffect::FlushLog { .. }
+            | ReplicaEffect::PersistCommit { .. }
+            | ReplicaEffect::PersistSnapshot { .. }
+            | ReplicaEffect::ArmElectionTimer { .. }
+            | ReplicaEffect::ArmHeartbeatTimer
+            | ReplicaEffect::RestoreApplicationSnapshot { .. }
+            | ReplicaEffect::ApplyCommitted { .. }
+            | ReplicaEffect::ProposalOutcome { .. }
+            | ReplicaEffect::ReadOutcome { .. }
+            | ReplicaEffect::LifecycleChanged { .. } => None,
         })
         .collect()
 }

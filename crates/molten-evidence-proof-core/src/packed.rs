@@ -17,9 +17,19 @@ pub(crate) fn fields<'a>(
 pub(crate) fn items(
     value: &molten_preserves_core::model::PackedValue,
 ) -> Option<&[molten_preserves_core::model::PackedValue]> {
+    type PackedValue = molten_preserves_core::model::PackedValue;
     match value {
-        molten_preserves_core::model::PackedValue::Sequence(items) => Some(items),
-        _ => None,
+        PackedValue::Sequence(items) => Some(items),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => None,
     }
 }
 
@@ -27,9 +37,19 @@ pub(crate) fn items(
 pub(crate) fn integer(
     value: &molten_preserves_core::model::PackedValue,
 ) -> Option<&molten_preserves_core::model::signed::PackedInteger> {
+    type PackedValue = molten_preserves_core::model::PackedValue;
     match value {
-        molten_preserves_core::model::PackedValue::SignedInteger(integer) => Some(integer),
-        _ => None,
+        PackedValue::SignedInteger(integer) => Some(integer),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Sequence(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => None,
     }
 }
 

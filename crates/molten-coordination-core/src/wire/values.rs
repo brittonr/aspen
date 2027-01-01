@@ -58,9 +58,19 @@ pub fn required_sequence<'a>(
     value: &'a molten_preserves_core::model::PackedValue,
     field: &str,
 ) -> crate::denial::Result<&'a [molten_preserves_core::model::PackedValue]> {
+    type PackedValue = molten_preserves_core::model::PackedValue;
     match value {
-        molten_preserves_core::model::PackedValue::Sequence(items) => Ok(items),
-        _ => Err(invalid!("expected sequence for {field}")),
+        PackedValue::Sequence(items) => Ok(items),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => Err(invalid!("expected sequence for {field}")),
     }
 }
 

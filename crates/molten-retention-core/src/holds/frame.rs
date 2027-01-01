@@ -153,10 +153,8 @@ impl Contract {
     }
 
     fn items<'a>(&self, value: &'a PackedValue, label: &str) -> crate::failure::Result<&'a [PackedValue]> {
-        match value {
-            PackedValue::Sequence(items) => Ok(items),
-            _ => Err(self.deny_field(label, "sequence")),
-        }
+        molten_preserves_core::view::required_sequence_field(value, label)
+            .map_err(|_| self.deny_field(label, "sequence"))
     }
 
     fn content_ref<'a>(&self, value: &'a PackedValue, label: &str) -> crate::failure::Result<&'a str> {

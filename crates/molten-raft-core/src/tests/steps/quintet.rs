@@ -195,7 +195,20 @@ fn a_heartbeat_reprobes_only_the_voters_that_have_not_acknowledged_a_read() {
             ReplicaEffect::Send { envelope } if matches!(envelope.message, Message::ReadProbe { .. }) => {
                 Some(envelope.to.as_str())
             }
-            _ => None,
+            ReplicaEffect::Send { .. }
+            | ReplicaEffect::PersistHardState { .. }
+            | ReplicaEffect::PersistRebuildMarker { .. }
+            | ReplicaEffect::PersistEntries { .. }
+            | ReplicaEffect::FlushLog { .. }
+            | ReplicaEffect::PersistCommit { .. }
+            | ReplicaEffect::PersistSnapshot { .. }
+            | ReplicaEffect::ArmElectionTimer { .. }
+            | ReplicaEffect::ArmHeartbeatTimer
+            | ReplicaEffect::RestoreApplicationSnapshot { .. }
+            | ReplicaEffect::ApplyCommitted { .. }
+            | ReplicaEffect::ProposalOutcome { .. }
+            | ReplicaEffect::ReadOutcome { .. }
+            | ReplicaEffect::LifecycleChanged { .. } => None,
         })
         .collect();
     assert_eq!(reprobed, [NODE_C, NODE_D, NODE_E]);

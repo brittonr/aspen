@@ -15,7 +15,17 @@ use crate::prelude::*;
 pub(crate) fn symbol_record_any<'a>(value: &'a PackedValue, label: &str) -> Option<&'a [PackedValue]> {
     match value {
         PackedValue::Record(record) if record.label.as_symbol() == Some(label) => Some(&record.fields),
-        _ => None,
+        PackedValue::Record(_)
+        | PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Sequence(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => None,
     }
 }
 

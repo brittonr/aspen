@@ -44,7 +44,19 @@ fn proposal_outcome(transition: &ReplicaTransition) -> Option<(ProposalDispositi
             committed_index,
             ..
         } => Some((*disposition, *committed_index)),
-        _ => None,
+        ReplicaEffect::PersistHardState { .. }
+        | ReplicaEffect::PersistRebuildMarker { .. }
+        | ReplicaEffect::PersistEntries { .. }
+        | ReplicaEffect::FlushLog { .. }
+        | ReplicaEffect::PersistCommit { .. }
+        | ReplicaEffect::PersistSnapshot { .. }
+        | ReplicaEffect::Send { .. }
+        | ReplicaEffect::ArmElectionTimer { .. }
+        | ReplicaEffect::ArmHeartbeatTimer
+        | ReplicaEffect::RestoreApplicationSnapshot { .. }
+        | ReplicaEffect::ApplyCommitted { .. }
+        | ReplicaEffect::ReadOutcome { .. }
+        | ReplicaEffect::LifecycleChanged { .. } => None,
     })
 }
 
@@ -72,18 +84,7 @@ impl Pair {
         let committed = apply(&proposal.next, ReplicaEvent::Message {
             envelope: support::sent_envelope_to(&replicated, support::NODE_A),
         });
-        let outcome = committed
-            .effects
-            .iter()
-            .find_map(|effect| match effect {
-                ReplicaEffect::ProposalOutcome {
-                    disposition,
-                    committed_index,
-                    ..
-                } => Some((*disposition, *committed_index)),
-                _ => None,
-            })
-            .expect("commit outcome");
+        let outcome = proposal_outcome(&committed).expect("commit outcome");
         self.follower = replicated.next;
         self.leader = snapshot_if_due(committed.next);
         self.sync_follower(follower_snapshots);

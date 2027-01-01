@@ -195,11 +195,21 @@ fn decode_request_variant(
 }
 
 fn decode_unknown_request(effect_id: &str, args: &[molten_preserves_core::model::PackedValue]) -> EffectRequest {
+    type PackedValue = molten_preserves_core::model::PackedValue;
     let payload = args
         .first()
         .and_then(|v| match v {
-            molten_preserves_core::model::PackedValue::ByteString(b) => Some(b.clone()),
-            _ => None,
+            PackedValue::ByteString(b) => Some(b.clone()),
+            PackedValue::Boolean(_)
+            | PackedValue::Double(_)
+            | PackedValue::SignedInteger(_)
+            | PackedValue::String(_)
+            | PackedValue::Symbol(_)
+            | PackedValue::Record(_)
+            | PackedValue::Sequence(_)
+            | PackedValue::Set(_)
+            | PackedValue::Dictionary(_)
+            | PackedValue::Embedded(_) => None,
         })
         .unwrap_or_default();
     EffectRequest::Unknown {

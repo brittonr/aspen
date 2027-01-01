@@ -51,7 +51,19 @@ fn read_disposition(transition: &ReplicaTransition) -> Option<(ReadDisposition, 
             observed_index,
             ..
         } => Some((*disposition, *observed_index)),
-        _ => None,
+        ReplicaEffect::PersistHardState { .. }
+        | ReplicaEffect::PersistRebuildMarker { .. }
+        | ReplicaEffect::PersistEntries { .. }
+        | ReplicaEffect::FlushLog { .. }
+        | ReplicaEffect::PersistCommit { .. }
+        | ReplicaEffect::PersistSnapshot { .. }
+        | ReplicaEffect::Send { .. }
+        | ReplicaEffect::ArmElectionTimer { .. }
+        | ReplicaEffect::ArmHeartbeatTimer
+        | ReplicaEffect::RestoreApplicationSnapshot { .. }
+        | ReplicaEffect::ApplyCommitted { .. }
+        | ReplicaEffect::ProposalOutcome { .. }
+        | ReplicaEffect::LifecycleChanged { .. } => None,
     })
 }
 

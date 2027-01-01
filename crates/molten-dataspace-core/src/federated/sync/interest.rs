@@ -142,9 +142,19 @@ pub fn validate_interest_pattern(
 /// Extracts the top-level symbol record label of a [`RuntimeValue`], if it is a symbol-labelled
 /// Preserves record.
 pub fn value_record_label(value: &RuntimeValue) -> Option<&str> {
+    type PackedValue = molten_preserves_core::model::PackedValue;
     match value.as_packed() {
-        molten_preserves_core::model::PackedValue::Record(record) => record.label.as_symbol(),
-        _ => None,
+        PackedValue::Record(record) => record.label.as_symbol(),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Sequence(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => None,
     }
 }
 

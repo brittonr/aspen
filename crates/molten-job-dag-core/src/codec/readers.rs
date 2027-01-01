@@ -21,7 +21,16 @@ pub(crate) fn top_record<'a>(value: &'a PackedValue, label: &str, arity: u64) ->
 pub(crate) fn required_sequence<'a>(value: &'a PackedValue, field: &str) -> Result<&'a [PackedValue]> {
     match value {
         PackedValue::Sequence(items) => Ok(items),
-        _ => Err(JobDagError::rejected(format!("expected sequence for {field}"))),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => Err(JobDagError::rejected(format!("expected sequence for {field}"))),
     }
 }
 

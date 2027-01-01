@@ -127,9 +127,24 @@ pub fn recorded_effect_response_transition(
         } => recorded_random(before, actor, *sequence, *upper, value),
         RuntimeEvent::EffectRequest {
             effect: RuntimeEffect::Random,
+            upper: None,
             ..
         } => Err(DataspaceError::Effect("recorded random effect request missing upper bound".into())),
-        _ => Err(DataspaceError::Effect("recorded effect response requires an effect request".into())),
+        RuntimeEvent::MessageDelivered { .. }
+        | RuntimeEvent::ObserveRegistered { .. }
+        | RuntimeEvent::AssertionObserved { .. }
+        | RuntimeEvent::AssertionCommitted { .. }
+        | RuntimeEvent::AssertionRetracted { .. }
+        | RuntimeEvent::AssertionRetractionObserved { .. }
+        | RuntimeEvent::FacetCreated { .. }
+        | RuntimeEvent::FacetStopped { .. }
+        | RuntimeEvent::FacetStopHandlerRan { .. }
+        | RuntimeEvent::EffectResponse { .. }
+        | RuntimeEvent::AdmissionDecision { .. }
+        | RuntimeEvent::TurnRolledBack { .. }
+        | RuntimeEvent::TurnCommitted { .. } => {
+            Err(DataspaceError::Effect("recorded effect response requires an effect request".into()))
+        }
     }
 }
 

@@ -107,13 +107,23 @@ pub fn record_pattern_validate(label: &str, entries: &[RecordPatternEntry]) -> R
 
 /// The nesting depth of a pattern, counting the record forms.
 pub(crate) fn record_pattern_depth(pattern: &RuntimePattern) -> usize {
-    match pattern {
-        RuntimePattern::Exact(_) | RuntimePattern::Wildcard { .. } => 0,
-        RuntimePattern::Record { entries, .. } => usize::saturating_add(
-            1,
-            entries.iter().map(|entry| record_pattern_depth(&entry.pattern)).max().unwrap_or(0),
-        ),
+    let mut max_depth = 0_usize;
+    let mut stack = vec![(pattern, 0_usize)];
+    while let Some((current, depth)) = stack.pop() {
+        match current {
+            RuntimePattern::Exact(_) | RuntimePattern::Wildcard { .. } => {
+                max_depth = max_depth.max(depth);
+            }
+            RuntimePattern::Record { entries, .. } => {
+                let next_depth = depth.saturating_add(1);
+                max_depth = max_depth.max(next_depth);
+                for entry in entries {
+                    stack.push((&entry.pattern, next_depth));
+                }
+            }
+        }
     }
+    max_depth
 }
 
 /// Match a candidate against a record pattern.

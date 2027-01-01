@@ -36,7 +36,16 @@ pub(super) fn record_u64(value: &PackedValue, label: &str) -> Result<u64> {
 pub(super) fn field_sequence<'a>(value: &'a PackedValue, label: &str) -> Result<&'a [PackedValue]> {
     match labelled(value, label)? {
         PackedValue::Sequence(items) => Ok(items),
-        _ => Err(KernelError::invalid_harness(format!("expected sequence for {label}"))),
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => Err(KernelError::invalid_harness(format!("expected sequence for {label}"))),
     }
 }
 

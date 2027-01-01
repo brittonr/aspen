@@ -30,7 +30,19 @@ fn proposal_outcome_refs(transition: &ReplicaTransition) -> Vec<&str> {
         .iter()
         .filter_map(|effect| match effect {
             ReplicaEffect::ProposalOutcome { request_ref, .. } => Some(request_ref.as_str()),
-            _ => None,
+            ReplicaEffect::PersistHardState { .. }
+            | ReplicaEffect::PersistRebuildMarker { .. }
+            | ReplicaEffect::PersistEntries { .. }
+            | ReplicaEffect::FlushLog { .. }
+            | ReplicaEffect::PersistCommit { .. }
+            | ReplicaEffect::PersistSnapshot { .. }
+            | ReplicaEffect::Send { .. }
+            | ReplicaEffect::ArmElectionTimer { .. }
+            | ReplicaEffect::ArmHeartbeatTimer
+            | ReplicaEffect::RestoreApplicationSnapshot { .. }
+            | ReplicaEffect::ApplyCommitted { .. }
+            | ReplicaEffect::ReadOutcome { .. }
+            | ReplicaEffect::LifecycleChanged { .. } => None,
         })
         .collect()
 }
@@ -41,7 +53,19 @@ fn applied_entries(transition: &ReplicaTransition) -> Vec<ReplicatedEntry> {
         .iter()
         .filter_map(|effect| match effect {
             ReplicaEffect::ApplyCommitted { entries } => Some(entries.clone()),
-            _ => None,
+            ReplicaEffect::PersistHardState { .. }
+            | ReplicaEffect::PersistRebuildMarker { .. }
+            | ReplicaEffect::PersistEntries { .. }
+            | ReplicaEffect::FlushLog { .. }
+            | ReplicaEffect::PersistCommit { .. }
+            | ReplicaEffect::PersistSnapshot { .. }
+            | ReplicaEffect::Send { .. }
+            | ReplicaEffect::ArmElectionTimer { .. }
+            | ReplicaEffect::ArmHeartbeatTimer
+            | ReplicaEffect::RestoreApplicationSnapshot { .. }
+            | ReplicaEffect::ProposalOutcome { .. }
+            | ReplicaEffect::ReadOutcome { .. }
+            | ReplicaEffect::LifecycleChanged { .. } => None,
         })
         .flatten()
         .collect()

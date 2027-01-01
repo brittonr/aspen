@@ -65,7 +65,18 @@ pub fn arg_bool(args: &[PackedValue], label: &str, default: bool) -> Result<bool
     };
     match field {
         PackedValue::Boolean(value) => Ok(*value),
-        _ => Err(KernelError::invalid_harness(format!("catalog MCP arg {label} must be bool"))),
+        PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::String(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Record(_)
+        | PackedValue::Sequence(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => {
+            Err(KernelError::invalid_harness(format!("catalog MCP arg {label} must be bool")))
+        }
     }
 }
 

@@ -53,7 +53,15 @@ fn sensitive_token(value: &PackedValue) -> Option<&str> {
     let token = match value {
         PackedValue::Record(record) => record.label.as_symbol(),
         PackedValue::String(text) => Some(text.as_str()),
-        _ => None,
+        PackedValue::Boolean(_)
+        | PackedValue::Double(_)
+        | PackedValue::SignedInteger(_)
+        | PackedValue::ByteString(_)
+        | PackedValue::Symbol(_)
+        | PackedValue::Sequence(_)
+        | PackedValue::Set(_)
+        | PackedValue::Dictionary(_)
+        | PackedValue::Embedded(_) => None,
     };
     token.filter(|token| is_sensitive_token(token))
 }

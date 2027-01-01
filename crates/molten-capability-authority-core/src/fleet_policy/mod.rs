@@ -101,9 +101,9 @@ pub fn source_gate_trust_from_claims(
     quorum_auth_policy: QuorumAuthPolicy,
     non_claims: alloc::vec::Vec<alloc::string::String>,
 ) -> Result<SourceGateTrust, DomainTypeError> {
-    let molten_bin_blake3 = Blake3Hex::new(claims.molten_bin_blake3.as_hex())?;
-    let fleet_tcb_pins_blake3 = Blake3Hex::new(claims.fleet_tcb_pins_blake3.as_hex())?;
-    let claimed_signer_pubkey_hex = Blake3Hex::new(encode_pubkey_hex(&claims.claimed_signer_pubkey))?;
+    let molten_bin_blake3 = Blake3Hex::try_from(claims.molten_bin_blake3.as_hex())?;
+    let fleet_tcb_pins_blake3 = Blake3Hex::try_from(claims.fleet_tcb_pins_blake3.as_hex())?;
+    let claimed_signer_pubkey_hex = Blake3Hex::try_from(encode_pubkey_hex(&claims.claimed_signer_pubkey))?;
     Ok(SourceGateTrust {
         schema: alloc::string::String::from(SourceGateTrust::SCHEMA_VERSION),
         host: claims.host.clone(),
